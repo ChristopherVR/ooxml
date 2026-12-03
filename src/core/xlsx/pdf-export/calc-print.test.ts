@@ -78,6 +78,24 @@ it('fills adjacent Calc cells in one path when they share a background', async (
 	expect(content).toMatch(/1 0 0 rg\n[^\n]+ re\n[^\n]+ re\nf/u);
 });
 
+it('positions scaled Calc headers and footers on the zoomed twip grid', async () => {
+	const workbook = createWorkbook();
+	createEditSession(workbook).setPageSetup(0, {
+		paperSize: 1,
+		scale: 90,
+		margins: { ...PRINT_MARGINS, header: 0.7875, footer: 0.7875 },
+		header: '&C&"Fixture,Regular"&12A',
+		footer: '&C&"Fixture,Regular"&12B',
+	});
+	const { bytes } = await exportXlsxPdf(workbook, {
+		printProfile: 'calc',
+		fonts: [{ family: 'Fixture', data: syntheticTrueType() }],
+	});
+	const { spans } = await (await openPdf(bytes)).page(0);
+	expect(spans.find(({ text }) => text === 'A')?.y).toBeCloseTo(65.34, 3);
+	expect(spans.find(({ text }) => text === 'B')?.y).toBeCloseTo(733.005, 3);
+});
+
 it('continues the Calc page numbers across sheets and honors an explicit restart', async () => {
 	const workbook = createWorkbook({ sheets: ['First', 'Restarts', 'Continues'] });
 	const edit = createEditSession(workbook);

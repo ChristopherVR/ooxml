@@ -320,6 +320,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       radius and its second adjustment for the upper-right chamfer.
 - [x] **P2** Calc PDF uses the workbook's default font for headers and footers and accounts for
       the measured header height when positioning the worksheet body.
+- [x] **P2** Calc PDF positions scaled header and footer text in whole document twips and truncates
+      cumulative glyph advances. The scaled-page workbook matches the Calc reference.
 - [x] **P2** Calc PDF paints conditional data bars with Calc's imported lengths, gradients, and
       zero-axis strokes.
 - [x] **P2** Calc PDF resolves system theme colours through Calc's import palette and snaps

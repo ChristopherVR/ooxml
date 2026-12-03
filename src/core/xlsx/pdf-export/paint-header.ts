@@ -29,9 +29,8 @@ export function paintPrintHeaders(
 		1;
 	const bands = pageHeaderFooter(setup, physicalPage, number);
 	const alignMargins = setup.alignWithMargins === false ? PRINT_MARGINS : layout.margins;
-	const left = alignMargins.left * 96;
-	const right = layout.paperWidth - alignMargins.right * 96;
-	const scale = (96 / 72) * (setup.scaleWithDoc === false ? 1 : layout.scale);
+	const zoom = setup.scaleWithDoc === false ? 1 : layout.scale;
+	const scale = (96 / 72) * zoom;
 	const defaultSize = calcProfile ? (workbookFont?.font.size ?? 10) : 11;
 	const defaultFamily = calcProfile
 		? workbookFont && workbookFont.font.name
@@ -39,6 +38,21 @@ export function paintPrintHeaders(
 			: 'Arial'
 		: 'Calibri';
 	const twips = 15;
+	const deviceUnit = zoom / twips;
+	// Calc's header engine works in whole twips and measures from inclusive sheet edges.
+	const physicalTwips = (pixels: number) => Math.round(pixels * twips);
+	const atZoom = (position: number) => Math.floor(position / zoom + 1e-9);
+	const near = (margin: number) => atZoom(physicalTwips(margin * 96)) * deviceUnit;
+	const far = (extent: number, margin: number) =>
+		atZoom(physicalTwips(extent) - physicalTwips(margin * 96) - 1);
+	const left = calcProfile ? near(alignMargins.left) : alignMargins.left * 96;
+	const right = calcProfile
+		? (far(layout.paperWidth, alignMargins.right) + 1) * deviceUnit
+		: layout.paperWidth - alignMargins.right * 96;
+	const headerTop = calcProfile ? near(layout.margins.header) : layout.margins.header * 96;
+	const footerBottom = calcProfile
+		? (far(layout.paperHeight, layout.margins.footer) - 1) * deviceUnit
+		: layout.paperHeight - layout.margins.footer * 96;
 	let bodyInset = 0;
 	for (const kind of ['header', 'footer'] as const) {
 		if (!bands[kind]) continue;
@@ -71,16 +85,29 @@ export function paintPrintHeaders(
 				const italic = style.italic ?? (calcProfile && !!workbookFont?.font.italic);
 				const face = calcProfile && fonts.has(family) && fonts.pick(family, bold, italic, '')?.font;
 				const ascent = face
-					? Math.round((face.ascent / face.unitsPerEm) * size * twips) / twips
+					? Math.round((face.ascent / face.unitsPerEm) * (size / deviceUnit)) * deviceUnit
 					: size * 0.905;
 				const descent = face
-					? Math.floor((-face.descent / face.unitsPerEm) * size * twips) / twips
+					? Math.floor((-face.descent / face.unitsPerEm) * (size / deviceUnit)) * deviceUnit
 					: size * 0.212;
 				const parts = run.text.split(/\r\n|\r|\n/);
 				for (const [index, value] of parts.entries()) {
 					if (index) lines.push([]);
 					if (!value) continue;
-					const text = staticPdfText(value, { family, size, bold, italic }, fonts);
+					const text = staticPdfText(
+						value,
+						{
+							family,
+							size,
+							bold,
+							italic,
+							...(calcProfile && {
+								glyphPositionUnit: deviceUnit,
+								roundGlyphPositions: 'truncateCumulative',
+							}),
+						},
+						fonts,
+					);
 					if (text.missingGlyphs) warn('Some header or footer characters have no available font.');
 					lines.at(-1)!.push({
 						text,
@@ -108,10 +135,7 @@ export function paintPrintHeaders(
 				if ((layout.margins.top - layout.margins.header) * 96 >= nominalHeight)
 					bodyInset = Math.max(bodyInset, contentHeight - nominalHeight);
 			}
-			let top =
-				kind === 'header'
-					? layout.margins.header * 96
-					: layout.paperHeight - layout.margins.footer * 96 - contentHeight;
+			let top = kind === 'header' ? headerTop : footerBottom - contentHeight;
 			for (const [index, line] of lines.entries()) {
 				const width = line.reduce((total, run) => total + run.text.width, 0);
 				let x =
@@ -120,6 +144,7 @@ export function paintPrintHeaders(
 						: alignment === 'right'
 							? right - width
 							: left;
+				if (calcProfile) x = Math.round(x / deviceUnit) * deviceUnit;
 				const metrics = lineMetrics[index]!;
 				for (const run of line) {
 					const color = parseColor(run.color);
