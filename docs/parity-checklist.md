@@ -561,6 +561,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `tdf99135` now shows the same source region as the native Word PDF.
 - [x] **P2** Use nominal full and half em advances for East Asian form glyphs when the PDF
       font-file measurer estimates unavailable glyphs. Word's MS Gothic PDF verifies both widths.
+- [x] **P2** Use known Office font metrics when exporting without any font files. Native Word
+      PDFs verify line breaks for wide glyphs in Arial, Calibri and Times New Roman.
 - [x] **P2** Place facing-page drawing anchors using the displayed page number, including
       numbering restarts. Verified with native inside and outside anchors.
 - [x] **P2** Align drawing effect bounds with Word's anchor frames. Native facing-page and

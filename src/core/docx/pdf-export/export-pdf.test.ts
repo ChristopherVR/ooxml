@@ -68,6 +68,18 @@ async function issueDocument(name: string) {
 }
 
 describe('exportDocxPdf', () => {
+	it('wraps text using the requested font metrics when it has no font file', async () => {
+		const { model } = await docx(
+			paragraph('WWWW WWWW', '<w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="24"/>'),
+		);
+		const narrow = {
+			...model,
+			sections: model.sections!.map((section) => ({ ...section, pageWidthTwips: twips(4180) })),
+		};
+		const { bytes } = await exportDocxPdf(narrow);
+		expect(await pdfLines(bytes)).toEqual([['WWWW', 'WWWW']]);
+	});
+
 	it('wraps GPOS-only fonts with the kerning rules of the document compatibility mode', async () => {
 		const { model } = await docx(
 			paragraph('To To', '<w:rFonts w:ascii="Carlito"/><w:kern w:val="16"/><w:sz w:val="22"/>'),

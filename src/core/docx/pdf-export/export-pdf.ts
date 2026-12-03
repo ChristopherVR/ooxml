@@ -17,7 +17,6 @@ import {
 import { symbolBullets } from '../symbol-bullets';
 import { compatibilityProfile } from '../compatibility';
 import {
-	createFakeMeasurer,
 	createPageStories,
 	type PlacedStory,
 	layoutDocumentModel,
@@ -30,7 +29,11 @@ import type { PdfFontFile, PdfPairKerning } from '../../pdf/write/pdf-embedded-f
 import { DocxPdfFontSet } from './pdf-font-set';
 import { buildVectorPdf, PdfVectorPage, type PdfVectorOptions } from '../../pdf/write/pdf-vector';
 import { DocxPdfFontFiles } from './font-files';
-import { createFontFileMeasurer, type FontFileMeasurer } from './font-measurer';
+import {
+	createEstimatedMeasurer,
+	createFontFileMeasurer,
+	type FontFileMeasurer,
+} from './font-measurer';
 import type { DocxPdfMarkupBalloons } from './pdf-balloon-items';
 import { paintBlock, type DocxPdfPainter } from './pdf-blocks';
 import { paintFootnotes } from './pdf-footnotes';
@@ -155,8 +158,8 @@ export interface DocxPdfOptions extends PdfOptimizeOptions {
 	/**
 	 * Measures text for the layout. By default the supplied `fonts` measure it
 	 * (`createFontFileMeasurer`: their advance widths, Word's kerning and line heights; families with
-	 * no file are estimated and listed in `report.fontMeasurement`), and without fonts a fixed
-	 * formula does. `ooxml-ui/docx`'s `exportDocxPdf` passes the canvas measurer Print Layout uses.
+	 * no file are estimated and listed in `report.fontMeasurement`). Without font files, it uses
+	 * known Office font metrics and estimates other advances. The UI supplies the canvas measurer.
 	 */
 	measurer?: TextMeasurer;
 	/** How to paginate a `w:cantSplit` row taller than an empty page/column (`'split'` by default). */
@@ -299,7 +302,7 @@ export async function exportDocxPdf(
 		options.measurer || !files.faces.length
 			? undefined
 			: createFontFileMeasurer(files, { symbolGlyph, pairKerning: readKerning });
-	const measurer = options.measurer ?? fileMeasurer ?? createFakeMeasurer();
+	const measurer = options.measurer ?? fileMeasurer ?? createEstimatedMeasurer();
 	const report = new DocxPdfReportBuilder();
 	const glyphFallback = files.faces.length ? files.glyphFallback.bind(files) : undefined;
 	const hasSymbolFont = files.faces.length
