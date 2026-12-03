@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import native from './__fixtures__/word-theme-colors.json';
-import { isThemeColorToken, resolveThemeColorReference, themeByteToFraction } from './theme-color';
+import {
+	applyThemeTint,
+	isThemeColorToken,
+	resolveThemeColorReference,
+	themeByteToFraction,
+} from './theme-color';
 import type { ThemeColorReference } from './theme-model';
 import { parseTheme } from './theme';
 
@@ -25,6 +30,15 @@ function reference(entry: NativeColor): ThemeColorReference {
 }
 
 describe('native Word theme colours', () => {
+	it.each([
+		['5B9BD5', 0x66, '#BDD6EE'],
+		['5B9BD5', 0x99, '#9CC2E5'],
+		['5B9BD5', 0xcc, '#7BAEDD'],
+		['4EA72E', 0x99, '#8DD873'],
+	])('matches the native tint of %s for byte %i', (base, tint, expected) => {
+		expect(applyThemeTint(base, tint / 255)).toBe(expected);
+	});
+
 	it.each(native.backgrounds)('matches a native page background: $expected', (entry) => {
 		expect(resolveThemeColorReference(reference(entry), theme)).toBe(`#${entry.expected}`);
 	});
