@@ -24,6 +24,14 @@ it('applies native font and RGB controls to fields, toggles styles and isolates 
 	]);
 });
 
+it.each(['Normal', 'Normál'])('uses the named regular header face for %s', (style) => {
+	const { sections, unsupported } = renderHeaderFooterRuns(`&B&I&"Calibri,${style}"&A`, context);
+	expect(sections.center).toEqual([
+		{ text: 'Report', style: { font: 'Calibri', bold: false, italic: false } },
+	]);
+	expect(unsupported).toEqual([]);
+});
+
 // Ground truth: Excel 16 exported "[&P+2]" as 3, 4, 5 on pages 1..3, and these colours for
 // "&K05+000", "&K05+040", "&K05-040", "&K00+000" and "&K03+000" in the Office 2023 theme
 // (E97132, F1A983, 983F10, FFFFFF, 0E2841).

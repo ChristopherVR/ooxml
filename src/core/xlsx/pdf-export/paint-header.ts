@@ -1,4 +1,6 @@
 import { parseColor, staticPdfText, type PdfFontSet, type PdfVectorPage } from '../../pdf/write';
+import type { PdfEmbeddedFont } from '../../pdf/write/pdf-embedded-font';
+import type { TrueTypeFont } from '../../text/truetype/parse';
 import { fontFamilyName } from '../layout/style-view';
 import type { Font, ThemePalette } from '../model';
 import {
@@ -9,6 +11,33 @@ import {
 	type PrintLayout,
 	type Worksheet,
 } from '..';
+
+function headerFallbackInk(
+	text: ReturnType<typeof staticPdfText>,
+	value: string,
+	size: number,
+	deviceUnit: number,
+	metrics: PdfEmbeddedFont,
+	ink: PdfEmbeddedFont,
+) {
+	// Calc keeps the reference-device advances when the requested face is unavailable for paint.
+	const deviceSize = Math.round(size / deviceUnit);
+	if (!deviceSize) return text;
+	let cumulative = 0;
+	const adjustments = [...value].slice(0, -1).map((character) => {
+		const position = Math.floor(cumulative / 1000);
+		cumulative += Math.floor(metrics.width(character) * 1000) * deviceSize;
+		const advance = Math.floor(cumulative / 1000) - position;
+		const paintWidth = ink.pdfWidth?.(character) ?? Math.floor(ink.width(character) * 1000);
+		return Math.round(paintWidth - (advance * 1000) / deviceSize);
+	});
+	return {
+		...text,
+		paint(page: PdfVectorPage, x: number, y: number) {
+			page.embeddedText(ink, size, x, y, value, { adjustments });
+		},
+	};
+}
 
 export function paintPrintHeaders(
 	page: PdfVectorPage,
@@ -39,6 +68,19 @@ export function paintPrintHeaders(
 		: 'Calibri';
 	const twips = 15;
 	const deviceUnit = zoom / twips;
+	const lineMetricsFor = (face: TrueTypeFont | undefined, size: number) => ({
+		ascent: face
+			? Math.round((face.ascent / face.unitsPerEm) * (size / deviceUnit)) * deviceUnit
+			: size * 0.905,
+		descent: face
+			? Math.floor((-face.descent / face.unitsPerEm) * (size / deviceUnit)) * deviceUnit
+			: size * 0.212,
+	});
+	const defaultFace =
+		calcProfile && fonts.has(defaultFamily)
+			? fonts.pick(defaultFamily, !!workbookFont?.font.bold, !!workbookFont?.font.italic, '')
+			: undefined;
+	const minimumLine = defaultFace && lineMetricsFor(defaultFace.font, defaultSize * scale);
 	// Calc's header engine works in whole twips and measures from inclusive sheet edges.
 	const physicalTwips = (pixels: number) => Math.round(pixels * twips);
 	const atZoom = (position: number) => Math.floor(position / zoom + 1e-9);
@@ -80,21 +122,17 @@ export function paintPrintHeaders(
 				const { style } = run;
 				const script = style.superscript || style.subscript;
 				const size = (style.size ?? defaultSize) * scale * (script ? 0.7 : 1);
-				const family = style.font ?? defaultFamily;
+				const missingFace = calcProfile && style.font !== undefined && !fonts.has(style.font);
+				const family = missingFace ? defaultFamily : (style.font ?? defaultFamily);
 				const bold = style.bold ?? (calcProfile && !!workbookFont?.font.bold);
 				const italic = style.italic ?? (calcProfile && !!workbookFont?.font.italic);
-				const face = calcProfile && fonts.has(family) && fonts.pick(family, bold, italic, '')?.font;
-				const ascent = face
-					? Math.round((face.ascent / face.unitsPerEm) * (size / deviceUnit)) * deviceUnit
-					: size * 0.905;
-				const descent = face
-					? Math.floor((-face.descent / face.unitsPerEm) * (size / deviceUnit)) * deviceUnit
-					: size * 0.212;
+				const metrics = calcProfile && fonts.has(family) && fonts.pick(family, bold, italic, '');
+				const { ascent, descent } = lineMetricsFor(metrics ? metrics.font : undefined, size);
 				const parts = run.text.split(/\r\n|\r|\n/);
 				for (const [index, value] of parts.entries()) {
 					if (index) lines.push([]);
 					if (!value && !run.picture) continue;
-					const text = value
+					let text = value
 						? staticPdfText(
 								value,
 								{
@@ -110,6 +148,11 @@ export function paintPrintHeaders(
 								fonts,
 							)
 						: undefined;
+					if (text && missingFace && metrics && fonts.has('DejaVu Sans')) {
+						const ink = fonts.pick('DejaVu Sans', bold, italic, value);
+						if (ink?.family.toLowerCase() === 'dejavu sans')
+							text = headerFallbackInk(text, value, size, deviceUnit, metrics, ink);
+					}
 					if (text?.missingGlyphs) warn('Some header or footer characters have no available font.');
 					lines.at(-1)!.push({
 						text,
@@ -128,7 +171,13 @@ export function paintPrintHeaders(
 					return { nominal, height: nominal * 1.2, ascent: nominal * 0.96 };
 				const ascent = Math.max(...line.map((run) => run.ascent));
 				const descent = Math.max(...line.map((run) => run.descent));
-				return { nominal, height: ascent + descent, ascent };
+				const height = ascent + descent;
+				// A Calc header line retains the default font's height when shorter glyphs are used.
+				const extra = minimumLine
+					? Math.max(0, minimumLine.ascent + minimumLine.descent - height)
+					: 0;
+				const top = Math.floor(extra / (2 * deviceUnit) + 1e-9) * deviceUnit;
+				return { nominal, height: height + extra, ascent: ascent + top };
 			});
 			const contentHeight = lineMetrics.reduce((total, line) => total + line.height, 0);
 			if (calcProfile && kind === 'header' && lines.some((line) => line.length)) {

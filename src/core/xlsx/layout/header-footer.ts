@@ -149,11 +149,12 @@ export function parseHeaderFooter(value: string): ParsedHeaderFooter {
 			i += 2;
 			continue;
 		}
-		const font = /^&"([^",]+),(Regular|Bold|Italic|Bold Italic)"/.exec(value.slice(i));
+		const font = /^&"([^",]+),(Regular|Norm[aá]l|Bold|Italic|Bold Italic)"/iu.exec(value.slice(i));
 		if (font) {
+			const style = font[2]!.toLowerCase();
 			format('font', font[1]!, font[0]);
-			format('bold', font[2]!.includes('Bold'), font[0]);
-			format('italic', font[2]!.includes('Italic'), font[0]);
+			format('bold', style.includes('bold'), font[0]);
+			format('italic', style.includes('italic'), font[0]);
 			i += font[0].length;
 			continue;
 		}

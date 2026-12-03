@@ -227,6 +227,25 @@ it('positions scaled Calc headers and footers on the zoomed twip grid', async ()
 	expect(spans.find(({ text }) => text === 'B')?.y).toBeCloseTo(733.005, 3);
 });
 
+it('keeps the Calc header advance when drawing a locally substituted face', async () => {
+	const workbook = createWorkbook();
+	workbook.styles[0]!.font = { name: 'Fixture', size: 10 };
+	createEditSession(workbook).setPageSetup(0, { header: '&L&"Unavailable,Normál"&10CB' });
+	const { bytes, report } = await exportXlsxPdf(workbook, {
+		printProfile: 'calc',
+		fonts: [
+			{ family: 'Fixture', data: syntheticTrueType([[67, 2]]) },
+			{ family: 'DejaVu Sans', data: syntheticTrueType([[67, 1]]) },
+		],
+	});
+	expect(report.embeddedFonts).toContain('DejaVu Sans');
+	const doc = await PdfDocument.open(bytes);
+	const stream = await doc.resolve(doc.pages[0]?.dict.get('Contents'));
+	if (!(stream instanceof PdfStream)) throw new Error('Expected the header content');
+	const content = new TextDecoder().decode(await doc.streamBytes(stream));
+	expect(content).toMatch(/\/E0 13\.333333 Tf[^\n]+\[<0001> -100 <0002>\] TJ/u);
+});
+
 it.each([
 	[37, 4.101, 4.405],
 	[97, 10.696, 11.603],
