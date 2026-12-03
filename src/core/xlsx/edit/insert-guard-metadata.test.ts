@@ -82,14 +82,18 @@ describe('insertion preserves metadata on empty boundary cells', () => {
 				expect(saved.sheets[sheetIndex]?.drawings[0]?.anchor).toMatchObject(drawing.anchor);
 			});
 
-	for (const ref of ['B1048576', 'A1048576:B1048576'])
-		it(`allows a band insertion that leaves the rule at ${ref} in place`, () => {
+	for (const [ref, kept] of [
+		['B1048576', 'B1048576'],
+		// The part of the rule inside the band is pushed off the sheet with its cells (Excel splits it).
+		['A1048576:B1048576', 'B1048576'],
+	] as const)
+		it(`allows a band insertion over the rule at ${ref}`, () => {
 			const wb = createWorkbook();
 			const sheet = wb.sheets[0]!;
 			sheet.dataValidations.push({ ranges: [range(ref)], type: 'whole', formula1: '1' });
 			putCell(sheet, 0, 0, { value: 'move' });
 			createEditSession(wb).insertCellsShift(0, range('A1'), 'down');
-			expect(sheet.dataValidations[0]?.ranges).toEqual([range(ref)]);
+			expect(sheet.dataValidations[0]?.ranges).toEqual([range(kept)]);
 			expect(getCell(sheet, 1, 0)?.value).toBe('move');
 		});
 

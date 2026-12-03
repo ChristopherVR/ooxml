@@ -14,7 +14,10 @@ import {
 	shiftRange,
 	shiftRangeInBand,
 	shiftSpan,
+	splitRangeInBand,
 } from './range-math';
+import { shiftSortStates } from './shift-sort-states';
+import { tableMover, tornByBand } from './band-guards';
 
 /** Limits a shift to the cells between `lo` and `hi` on the other axis (insert/delete cells). */
 export interface Band {
@@ -33,15 +36,24 @@ export function shiftSheetContent(sheet: Worksheet, shift: AxisShift, band?: Ban
 	assertInsertFits(sheet, shift, band);
 	const moveRange = (range: CellRange): CellRange | undefined =>
 		band ? shiftRangeInBand(range, shift, band.lo, band.hi) : shiftRange(range, shift);
+	// A conditional format or validation range crossing the band's edge splits: the part inside
+	// the band moves, the rest stays.
+	const moveRanges = (range: CellRange): CellRange[] =>
+		band ? splitRangeInBand(range, shift, band.lo, band.hi) : toList(shiftRange(range, shift));
+	const moveTable = (t: Table) => tableMover(t, shift, band, moveRange);
+	shiftSortStates(sheet, moveRange, moveTable);
 	shiftCells(sheet, shift, band, moveRange);
+	// Excel unmerges (after asking) a merged range crossing the band's edge.
+	const torn = band ? tornByBand(shift, band) : () => false;
 	sheet.merges = sheet.merges
+		.filter((m) => !torn(m))
 		.map(moveRange)
 		.filter((m): m is CellRange => !!m && (m.start.row !== m.end.row || m.start.col !== m.end.col));
 	sheet.conditionalFormats = sheet.conditionalFormats
-		.map((cf) => ({ ...cf, ranges: cf.ranges.map(moveRange).filter((r): r is CellRange => !!r) }))
+		.map((cf) => ({ ...cf, ranges: cf.ranges.flatMap(moveRanges) }))
 		.filter((cf) => cf.ranges.length > 0);
 	sheet.dataValidations = sheet.dataValidations
-		.map((dv) => ({ ...dv, ranges: dv.ranges.map(moveRange).filter((r): r is CellRange => !!r) }))
+		.map((dv) => ({ ...dv, ranges: dv.ranges.flatMap(moveRanges) }))
 		.filter((dv) => dv.ranges.length > 0);
 	// The Error Checking rules switched off for ranges move with their cells.
 	if (sheet.ignoredErrors) {
@@ -62,7 +74,7 @@ export function shiftSheetContent(sheet: Worksheet, shift: AxisShift, band?: Ban
 		const range = moveRange({ start: c.address, end: c.address });
 		return range ? [{ ...c, address: range.start }] : [];
 	});
-	sheet.tables = sheet.tables.flatMap((t) => shiftTable(sheet, t, shift, moveRange));
+	sheet.tables = sheet.tables.flatMap((t) => shiftTable(sheet, t, shift, moveTable(t)));
 	shiftDataTables(sheet, moveRange);
 	shiftScenarios(sheet, moveRange);
 	for (const pivot of sheet.pivotTables ?? []) {
@@ -101,8 +113,10 @@ export function shiftSheetContent(sheet: Worksheet, shift: AxisShift, band?: Ban
 		if (moved) sheet.pageSetup.printArea = moved;
 		else delete sheet.pageSetup.printArea;
 	}
-	shiftPreservedXml(sheet, shift, moveRange, !!band);
+	shiftPreservedXml(sheet, shift, moveRange, !!band, moveRanges);
 }
+
+const toList = (range: CellRange | undefined): CellRange[] => (range ? [range] : []);
 
 function shiftCells(
 	sheet: Worksheet,

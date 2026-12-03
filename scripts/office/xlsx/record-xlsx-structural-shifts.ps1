@@ -1,0 +1,303 @@
+# Records how desktop Excel moves stored references for row/column inserts and deletes and for
+# Insert/Delete cells (a band shift): sort states, Data > Consolidate sources, and ranges that
+# straddle a band edge. Uses its own hidden Excel instance and temporary workbooks only.
+param([string]$OutputFile = (Join-Path $env:TEMP 'xlsx-structural-shifts.json'))
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+function Invoke-Retry([scriptblock]$Action) {
+    for ($i = 0; $i -lt 20; $i++) {
+        try { return & $Action } catch {
+            if ($_.Exception.Message -match '0x80010001|RPC_E_CALL_REJECTED|rejected') { Start-Sleep -Milliseconds 300; continue }
+            throw
+        }
+    }
+}
+
+function Read-Part([string]$File, [string]$Pattern) {
+    $zip = [IO.Compression.ZipFile]::OpenRead($File)
+    try {
+        $out = @()
+        foreach ($e in $zip.Entries) {
+            if ($e.FullName -match $Pattern) {
+                $r = New-Object IO.StreamReader($e.Open())
+                $out += @{ part = $e.FullName; xml = $r.ReadToEnd() }
+                $r.Close()
+            }
+        }
+        return $out
+    } finally { $zip.Dispose() }
+}
+
+$excel = New-Object -ComObject Excel.Application
+$excel.Visible = $false
+$excel.DisplayAlerts = $false
+$tmp = Join-Path $env:TEMP ('shifts-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $tmp | Out-Null
+$sortCases = @(); $consolidateCases = @(); $bandCases = @()
+
+function New-Book {
+    $wb = $excel.Workbooks.Add()
+    while ($wb.Worksheets.Count -lt 2) { [void]$wb.Worksheets.Add([Type]::Missing, $wb.Worksheets.Item($wb.Worksheets.Count)) }
+    $wb.Worksheets.Item(1).Name = 'S'
+    $wb.Worksheets.Item(2).Name = 'Src'
+    return $wb
+}
+
+function Fill-Data($ws) {
+    for ($r = 1; $r -le 9; $r++) { for ($c = 1; $c -le 5; $c++) {
+        $cell = $ws.Range(([string][char](64 + $c)) + $r)
+        if ($r -eq 1) { $cell.Value2 = 'H' + $c } else { $cell.Value2 = [double](($r * 7 + $c * 3) % 11) }
+    } }
+}
+
+# ---- sort states ---------------------------------------------------------------------------
+$sortOps = @(
+    @{ n = 'insert-col-before-range'; f = { param($ws) $ws.Columns('A').Insert() } },
+    @{ n = 'insert-col-at-B'; f = { param($ws) $ws.Columns('B').Insert() } },
+    @{ n = 'insert-col-at-C'; f = { param($ws) $ws.Columns('C').Insert() } },
+    @{ n = 'delete-col-A'; f = { param($ws) $ws.Columns('A').Delete() } },
+    @{ n = 'delete-col-B-key'; f = { param($ws) $ws.Columns('B').Delete() } },
+    @{ n = 'delete-col-C-nonkey'; f = { param($ws) $ws.Columns('C').Delete() } },
+    @{ n = 'delete-col-D-key'; f = { param($ws) $ws.Columns('D').Delete() } },
+    @{ n = 'delete-col-B-and-D'; f = { param($ws) $ws.Range('B:B,D:D').Delete() } },
+    @{ n = 'delete-col-E-after-range'; f = { param($ws) $ws.Columns('E').Delete() } },
+    @{ n = 'insert-row-1'; f = { param($ws) $ws.Rows(1).Insert() } },
+    @{ n = 'insert-row-4'; f = { param($ws) $ws.Rows(4).Insert() } },
+    @{ n = 'delete-row-1-header'; f = { param($ws) $ws.Rows(1).Delete() } },
+    @{ n = 'delete-row-4'; f = { param($ws) $ws.Rows(4).Delete() } },
+    @{ n = 'delete-row-9-last'; f = { param($ws) $ws.Rows(9).Delete() } },
+    @{ n = 'delete-rows-2-to-9'; f = { param($ws) $ws.Rows('2:9').Delete() } }
+)
+foreach ($host_ in @('sheet', 'autofilter', 'table')) {
+    foreach ($op in $sortOps) {
+        $wb = New-Book
+        try {
+            $ws = $wb.Worksheets.Item(1)
+            Fill-Data $ws
+            $rng = $ws.Range('A1:D9')
+            switch ($host_) {
+                'sheet' {
+                    $ws.Sort.SortFields.Clear()
+                    [void]$ws.Sort.SortFields.Add($ws.Range('B2:B9'), 0, 1)
+                    [void]$ws.Sort.SortFields.Add($ws.Range('D2:D9'), 0, 2)
+                    $ws.Sort.SetRange($rng); $ws.Sort.Header = 1; $ws.Sort.Apply()
+                }
+                'autofilter' {
+                    [void]$rng.AutoFilter(1)
+                    $ws.AutoFilter.Sort.SortFields.Clear()
+                    [void]$ws.AutoFilter.Sort.SortFields.Add($ws.Range('B2:B9'), 0, 1)
+                    [void]$ws.AutoFilter.Sort.SortFields.Add($ws.Range('D2:D9'), 0, 2)
+                    $ws.AutoFilter.Sort.Header = 1; $ws.AutoFilter.Sort.Apply()
+                }
+                'table' {
+                    $lo = $ws.ListObjects.Add(1, $rng, $null, 1)
+                    $lo.Sort.SortFields.Clear()
+                    [void]$lo.Sort.SortFields.Add($ws.Range('B2:B9'), 0, 1)
+                    [void]$lo.Sort.SortFields.Add($ws.Range('D2:D9'), 0, 2)
+                    $lo.Sort.Header = 1; $lo.Sort.Apply()
+                }
+            }
+            $err = $null
+            try { Invoke-Retry { & $op.f $ws } } catch { $err = $_.Exception.Message }
+            $file = Join-Path $tmp ("sort-$host_-" + $op.n + '.xlsx')
+            $wb.SaveCopyAs($file)
+            $parts = Read-Part $file '^xl/(worksheets/sheet1|tables/table1)\.xml$'
+            $xml = ($parts | ForEach-Object { $_.xml }) -join ''
+            $states = [regex]::Matches($xml, '<sortState[\s\S]*?</sortState>') | ForEach-Object { $_.Value }
+            $sortCases += @{ host = $host_; op = $op.n; error = $err; sortState = @($states) }
+        } finally { $wb.Close($false) }
+    }
+}
+
+# ---- sort state whose header is not on row 1 (start row behaviour) ------------------------------
+$offsetOps = @(
+    @{ n = 'delete-row-1'; f = { param($ws) $ws.Rows(1).Delete() } },
+    @{ n = 'delete-rows-1-to-2'; f = { param($ws) $ws.Rows('1:2').Delete() } },
+    @{ n = 'delete-row-4-above-header'; f = { param($ws) $ws.Rows(4).Delete() } },
+    @{ n = 'delete-row-5-header'; f = { param($ws) $ws.Rows(5).Delete() } },
+    @{ n = 'delete-rows-4-to-5'; f = { param($ws) $ws.Rows('4:5').Delete() } },
+    @{ n = 'delete-row-6-first-data'; f = { param($ws) $ws.Rows(6).Delete() } },
+    @{ n = 'delete-rows-3-to-6'; f = { param($ws) $ws.Rows('3:6').Delete() } },
+    @{ n = 'delete-rows-5-to-7'; f = { param($ws) $ws.Rows('5:7').Delete() } },
+    @{ n = 'delete-rows-12-to-14-tail'; f = { param($ws) $ws.Rows('12:14').Delete() } },
+    @{ n = 'insert-row-5-header'; f = { param($ws) $ws.Rows(5).Insert() } },
+    @{ n = 'insert-row-6-first-data'; f = { param($ws) $ws.Rows(6).Insert() } }
+)
+$offsetCases = @()
+foreach ($op in $offsetOps) {
+    $wb = New-Book
+    try {
+        $ws = $wb.Worksheets.Item(1)
+        for ($r = 5; $r -le 13; $r++) { for ($c = 1; $c -le 4; $c++) {
+            $cell = $ws.Range(([string][char](64 + $c)) + $r)
+            if ($r -eq 5) { $cell.Value2 = 'H' + $c } else { $cell.Value2 = [double](($r * 7 + $c * 3) % 11) }
+        } }
+        $ws.Sort.SortFields.Clear()
+        [void]$ws.Sort.SortFields.Add($ws.Range('B6:B13'), 0, 1)
+        $ws.Sort.SetRange($ws.Range('A5:D13')); $ws.Sort.Header = 1; $ws.Sort.Apply()
+        $err = $null
+        try { Invoke-Retry { & $op.f $ws } } catch { $err = $_.Exception.Message }
+        $file = Join-Path $tmp ('off-' + $op.n + '.xlsx')
+        $wb.SaveCopyAs($file)
+        $xml = (Read-Part $file '^xl/worksheets/sheet1\.xml$' | ForEach-Object { $_.xml }) -join ''
+        $st = [regex]::Matches($xml, '<sortState[\s\S]*?</sortState>') | ForEach-Object { $_.Value }
+        $offsetCases += @{ op = $op.n; error = $err; sortState = @($st) }
+    } finally { $wb.Close($false) }
+}
+
+# ---- sort state without a header row ---------------------------------------------------------
+$noHeaderOps = @(
+    @{ n = 'delete-row-4-above'; f = { param($ws) $ws.Rows(4).Delete() } },
+    @{ n = 'delete-row-5-first'; f = { param($ws) $ws.Rows(5).Delete() } },
+    @{ n = 'delete-rows-4-to-5'; f = { param($ws) $ws.Rows('4:5').Delete() } },
+    @{ n = 'insert-row-5-first'; f = { param($ws) $ws.Rows(5).Insert() } },
+    @{ n = 'insert-row-6'; f = { param($ws) $ws.Rows(6).Insert() } }
+)
+$noHeaderCases = @()
+foreach ($op in $noHeaderOps) {
+    $wb = New-Book
+    try {
+        $ws = $wb.Worksheets.Item(1)
+        for ($r = 5; $r -le 13; $r++) { for ($c = 1; $c -le 4; $c++) {
+            $ws.Range(([string][char](64 + $c)) + $r).Value2 = [double](($r * 7 + $c * 3) % 11)
+        } }
+        $ws.Sort.SortFields.Clear()
+        [void]$ws.Sort.SortFields.Add($ws.Range('B5:B13'), 0, 1)
+        $ws.Sort.SetRange($ws.Range('A5:D13')); $ws.Sort.Header = 2; $ws.Sort.Apply()
+        $err = $null
+        try { Invoke-Retry { & $op.f $ws } } catch { $err = $_.Exception.Message }
+        $file = Join-Path $tmp ('nohdr-' + $op.n + '.xlsx')
+        $wb.SaveCopyAs($file)
+        $xml = (Read-Part $file '^xl/worksheets/sheet1\.xml$' | ForEach-Object { $_.xml }) -join ''
+        $st = [regex]::Matches($xml, '<sortState[\s\S]*?</sortState>') | ForEach-Object { $_.Value }
+        $noHeaderCases += @{ op = $op.n; error = $err; sortState = @($st) }
+    } finally { $wb.Close($false) }
+}
+
+# ---- Data > Consolidate sources --------------------------------------------------------------
+$consOps = @(
+    @{ n = 'src-insert-row-1'; f = { param($s) $s.Rows(1).Insert() } },
+    @{ n = 'src-insert-row-3-inside-first'; f = { param($s) $s.Rows(3).Insert() } },
+    @{ n = 'src-insert-row-5-between'; f = { param($s) $s.Rows(5).Insert() } },
+    @{ n = 'src-insert-row-6-top-of-second'; f = { param($s) $s.Rows(6).Insert() } },
+    @{ n = 'src-insert-row-10-after'; f = { param($s) $s.Rows(10).Insert() } },
+    @{ n = 'src-delete-row-1'; f = { param($s) $s.Rows(1).Delete() } },
+    @{ n = 'src-delete-row-3'; f = { param($s) $s.Rows(3).Delete() } },
+    @{ n = 'src-delete-row-5-between'; f = { param($s) $s.Rows(5).Delete() } },
+    @{ n = 'src-delete-row-4-last-of-first'; f = { param($s) $s.Rows(4).Delete() } },
+    @{ n = 'src-delete-rows-1-to-4-whole-first'; f = { param($s) $s.Rows('1:4').Delete() } },
+    @{ n = 'src-delete-rows-6-to-9-whole-second'; f = { param($s) $s.Rows('6:9').Delete() } },
+    @{ n = 'src-insert-col-1'; f = { param($s) $s.Columns('A').Insert() } },
+    @{ n = 'src-insert-col-2'; f = { param($s) $s.Columns('B').Insert() } },
+    @{ n = 'src-insert-col-4-after'; f = { param($s) $s.Columns('D').Insert() } },
+    @{ n = 'src-delete-col-1'; f = { param($s) $s.Columns('A').Delete() } },
+    @{ n = 'src-delete-col-2'; f = { param($s) $s.Columns('B').Delete() } },
+    @{ n = 'src-delete-col-3-last'; f = { param($s) $s.Columns('C').Delete() } },
+    @{ n = 'src-delete-cols-1-to-3-all'; f = { param($s) $s.Columns('A:C').Delete() } },
+    @{ n = 'dest-insert-row-1'; f = { param($s, $d) $d.Rows(1).Insert() } }
+)
+foreach ($op in $consOps) {
+    $wb = New-Book
+    try {
+        $d = $wb.Worksheets.Item(1); $s = $wb.Worksheets.Item(2)
+        Fill-Data $s
+        [void]$d.Range('K1').Consolidate(@('Src!R1C1:R4C3', 'Src!R6C1:R9C3'), -4157, $true, $true, $false)
+        $err = $null
+        try { Invoke-Retry { & $op.f $s $d } } catch { $err = $_.Exception.Message }
+        $file = Join-Path $tmp ("cons-" + $op.n + '.xlsx')
+        $wb.SaveCopyAs($file)
+        $parts = Read-Part $file '^xl/worksheets/sheet\d\.xml$'
+        $xml = ($parts | ForEach-Object { $_.xml }) -join ''
+        $m = [regex]::Matches($xml, '<dataConsolidate[\s\S]*?</dataConsolidate>') | ForEach-Object { $_.Value }
+        $consolidateCases += @{ op = $op.n; error = $err; dataConsolidate = @($m) }
+    } finally { $wb.Close($false) }
+}
+
+# ---- band shifts over straddling ranges -----------------------------------------------------
+function Setup-Object($wb, $ws, [string]$kind, [string]$obj) {
+    $ws.Range('B2:D6').Value2 = 1
+    foreach ($c in 'B2', 'C2', 'D2') { $ws.Range($c).Value2 = 'h' + $c }
+    switch ($kind) {
+        'merge' { $ws.Range($obj).Merge() }
+        'cf' { [void]$ws.Range($obj).FormatConditions.Add(1, 5, '=0') }
+        'dv' { $ws.Range($obj).Validation.Add(1, 1, 1, '0', '100') }
+        'name-workbook' { [void]$wb.Names.Add('Nm', "=S!$($ws.Range($obj).Address())") }
+        'name-sheet' { [void]$ws.Names.Add('Ns', "=S!$($ws.Range($obj).Address())") }
+        'table' { [void]$ws.ListObjects.Add(1, $ws.Range($obj), $null, 1) }
+        'autofilter' { [void]$ws.Range($obj).AutoFilter(1) }
+        'autofilter-criteria' { [void]$ws.Range($obj).AutoFilter(1, '>0') }
+        'printarea' { $ws.PageSetup.PrintArea = $obj }
+    }
+}
+function Read-Object($wb, $ws, [string]$kind) {
+    switch ($kind) {
+        'merge' {
+            $set = @{}
+            foreach ($cell in $ws.Range('A1:H12').Cells) { if ($cell.MergeCells) { $set[$cell.MergeArea.Address($false, $false)] = 1 } }
+            return @($set.Keys)
+        }
+        'cf' { $a = @(); foreach ($fc in $ws.Cells.FormatConditions) { $a += $fc.AppliesTo.Address($false, $false) }; return $a }
+        'dv' { try { return @($ws.Cells.SpecialCells(-4174).Address($false, $false)) } catch { return @() } }
+        'name-workbook' { try { return @($wb.Names.Item('Nm').RefersTo) } catch { return @('<deleted>') } }
+        'name-sheet' { try { return @($ws.Names.Item('Ns').RefersTo) } catch { return @('<deleted>') } }
+        'table' { if ($ws.ListObjects.Count) { return @($ws.ListObjects.Item(1).Range.Address($false, $false)) } else { return @() } }
+        { $_ -in 'autofilter', 'autofilter-criteria' } { if ($ws.AutoFilterMode) { return @($ws.AutoFilter.Range.Address($false, $false)) } else { return @() } }
+        'printarea' { return @($ws.PageSetup.PrintArea) }
+    }
+}
+$kinds = @('merge', 'cf', 'dv', 'name-workbook', 'name-sheet', 'table', 'autofilter', 'autofilter-criteria', 'printarea')
+$objectRange = 'B2:D6'
+$bands = @(
+    @{ n = 'inside-across'; band = 'C3:C3' },
+    @{ n = 'right-edge-straddle'; band = 'C3:E3' },
+    @{ n = 'left-edge-straddle'; band = 'A3:C3' },
+    @{ n = 'contains'; band = 'A3:F3' },
+    @{ n = 'exact-columns'; band = 'B3:D3' },
+    @{ n = 'disjoint'; band = 'F3:G3' },
+    @{ n = 'band-starts-above-object'; band = 'C1:C1' }
+)
+$verbs = @(
+    @{ n = 'insert-down'; call = { param($r) [void]$r.Insert(-4121) } },
+    @{ n = 'delete-up'; call = { param($r) [void]$r.Delete(-4162) } }
+)
+# insert right / delete left use row bands (transposed): object B2:D6, rows straddle.
+$rowBands = @(
+    @{ n = 'inside-across'; band = 'C3:C3' },
+    @{ n = 'bottom-edge-straddle'; band = 'C4:C8' },
+    @{ n = 'top-edge-straddle'; band = 'C1:C3' },
+    @{ n = 'contains'; band = 'C1:C8' },
+    @{ n = 'exact-rows'; band = 'C2:C6' },
+    @{ n = 'disjoint'; band = 'C8:C9' }
+)
+$hverbs = @(
+    @{ n = 'insert-right'; call = { param($r) [void]$r.Insert(-4161) } },
+    @{ n = 'delete-left'; call = { param($r) [void]$r.Delete(-4159) } }
+)
+function Run-Band($kind, $verb, $bandName, $bandAddr) {
+    $wb = New-Book
+    try {
+        $ws = $wb.Worksheets.Item(1)
+        Setup-Object $wb $ws $kind $objectRange
+        $before = Read-Object $wb $ws $kind
+        $err = $null
+        try { Invoke-Retry { & $verb.call $ws.Range($bandAddr) } } catch { $err = $_.Exception.Message }
+        $after = Read-Object $wb $ws $kind
+        $file = Join-Path $tmp ('band-' + [guid]::NewGuid().ToString('N') + '.xlsx')
+        $wb.SaveCopyAs($file)
+        $xml = (Read-Part $file '^xl/(workbook|worksheets/sheet1)\.xml$' | ForEach-Object { $_.xml }) -join ''
+        $stored = @([regex]::Matches($xml, '<(mergeCell |autoFilter |dataValidation |conditionalFormatting |definedName )[^>]*>(?:[^<]*</definedName>)?') | ForEach-Object { $_.Value })
+        return @{ kind = $kind; verb = $verb.n; band = $bandName; bandRange = $bandAddr; object = $objectRange; before = @($before); after = @($after); stored = $stored; error = $err }
+    } finally { $wb.Close($false) }
+}
+foreach ($k in $kinds) {
+    foreach ($v in $verbs) { foreach ($b in $bands) { $bandCases += Run-Band $k $v $b.n $b.band } }
+    foreach ($v in $hverbs) { foreach ($b in $rowBands) { $bandCases += Run-Band $k $v $b.n $b.band } }
+}
+
+@{ version = $excel.Version; build = $excel.Build; sort = $sortCases; sortOffset = $offsetCases; sortNoHeader = $noHeaderCases; consolidate = $consolidateCases; band = $bandCases } |
+    ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $OutputFile -Encoding utf8
+Write-Output ("Excel $($excel.Version): sort=$($sortCases.Count) consolidate=$($consolidateCases.Count) band=$($bandCases.Count)")
+$excel.Quit()
+[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($excel)
+Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue

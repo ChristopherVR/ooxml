@@ -146,11 +146,12 @@ describe('rule anchor shifts', () => {
 		expect(wb.sheets[0]?.dataValidations[0]?.formula1).toBe('B1>0');
 		expect(validateCellInput(wb, 0, 0, 0, 21).ok).toBe(true);
 	});
-	it('leaves rules straddling a cell-shift band anchored in place', () => {
+	it('splits rules straddling a cell-shift band and keeps their anchor', () => {
 		const { wb, s } = validationBook();
 		wb.sheets[0]!.dataValidations[0]!.ranges = [range('A1:B3')];
 		s.deleteCellsShift(0, range('A1'), 'up');
-		expect(wb.sheets[0]?.dataValidations[0]?.ranges).toEqual([range('A1:B3')]);
+		// A1 is deleted and A2:A3 move up; column B stays.
+		expect(wb.sheets[0]?.dataValidations[0]?.ranges).toEqual([range('A1:A2'), range('B1:B3')]);
 		expect(wb.sheets[0]?.dataValidations[0]?.formula1).toBe('B1>0');
 	});
 });

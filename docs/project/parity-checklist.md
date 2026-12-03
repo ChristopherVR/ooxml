@@ -526,16 +526,30 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Collaboration does not share filters, panes and views, page setup, protection,
       floating images and drawings or document properties (PivotTables and in-cell pictures are
       shared, see above and Ribbon).
-- [ ] **P2** `dataConsolidate` references (Data > Consolidate sources) are kept as written: a `dataRef`
-      names its source sheet, and a row or column insert or delete on that sheet does not move it.
+- [x] **P2** `dataConsolidate` references (Data > Consolidate sources) are kept as written when
+      rows or columns are inserted or deleted on their source sheet. Excel 16 does the same: 19
+      inserts and deletes of rows and columns (before, inside and between the sources, whole source
+      deleted) left every `dataRef` unchanged
+      (`xlsx/__fixtures__/excel-structural-shifts.json`, `xlsx/edit/structural-shifts.test.ts`).
       The edit ranges, cell watches, smart tags and ignored errors of a sheet do move
-      (`xlsx/edit/shift-protected-ranges.test.ts`). Not measured against Excel.
-- [ ] **P2** Insert cells and delete cells (a band) leave a range that straddles the band's edge
-      where it is, for every range type including the edit ranges: cells that move through it
-      become part of it (`xlsx/edit/range-math.ts` `shiftRangeInBand`). Not measured against Excel.
-- [ ] **P2** A sort state (`sortState` of the sheet, an auto-filter or a table) is not moved by a row or
-      column insert or delete (`xlsx/edit/shift-sheet.ts`), so Reapply reads the old column
-      (`keysOfSortState` in `xlsx/edit/sort-reapply.ts`).
+      (`xlsx/edit/shift-protected-ranges.test.ts`).
+- [x] **P2** Insert cells and delete cells (a band) treat a range crossing the band's edge as Excel
+      does (measured, `scripts/office/xlsx/record-xlsx-structural-shifts.ps1`): conditional-format
+      and validation ranges (and their x14 copies) split, the part inside the band moving
+      (`xlsx/edit/range-math.ts` `splitRangeInBand`); a merged range is unmerged; defined names and
+      the print area stay; a table is moved only when the band spans exactly its columns (rows) or,
+      for a delete, lies inside them below the header, and the shift is refused otherwise
+      (`xlsx/edit/band-guards.ts`). Still open: the edit ranges, ignored errors and hyperlinks of a
+      sheet use the old rule (a crossing range stays where it is); the auto-filter, whose live
+      range and saved range disagree after a band shift in Excel 16, keeps the saved-markup rule
+      (a crossing range stays); a table delete that leaves Excel's one blank data row.
+- [x] **P2** A sort state (`sortState` of the sheet, an auto-filter or a table) follows row and
+      column inserts and deletes, as in Excel: every `sortState` and `sortCondition` reference
+      moves, a level whose column was deleted is dropped, a state left without levels or data rows
+      is removed, and a deleted header row leaves the data range starting where it did
+      (`xlsx/edit/shift-sort-states.ts`). Not covered: Excel drops an auto-filter, and with it its
+      sort, when its header row is deleted; the model keeps the filter. Left-to-right sorts
+      (`columnSort`) move like plain ranges (not measured).
 
 ### Calculation
 

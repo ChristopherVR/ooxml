@@ -103,7 +103,7 @@ Excel options, interactions or visual details in that area are implemented.
    auto-filter: `sortBy`, `dxfId`, `iconSet`, `iconId`, `customList`, `caseSensitive`,
    `columnSort`) and round-trip, a table's sort in its own part (`table.sortState`, patched into
    `xl/tables/tableN.xml`). Data > Reapply re-runs the saved sort (table, filter or sheet) and
-   the filter criteria (`edit/sort-reapply.ts`). Typed custom lists persist in browser
+   the filter criteria (`edit/sort-reapply.ts`); row and column inserts and deletes move the saved sort's references (`edit/shift-sort-states.ts`, measured against Excel). Typed custom lists persist in browser
    localStorage (`dialogs/custom-lists.ts`). Not done: an Options > Edit Custom Lists manager
    (rename, delete, import from cells) and a roaming store; hidden columns are skipped but not
    checked against Excel when sorting left to right.

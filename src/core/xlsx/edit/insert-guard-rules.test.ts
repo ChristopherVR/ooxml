@@ -239,11 +239,12 @@ describe('content that would really be lost is still refused', () => {
 		expect(() => x14.s.insertRows(0, 0, 1)).toThrow(REFUSED);
 	});
 
-	it('a cell insert whose band does not cover a rule leaves it alone, even when the rule starts in the rows that fall off', () => {
+	it('a cell insert splits a rule it only partly covers, even when the rule starts in the rows that fall off', () => {
 		const { s, sheet } = open();
 		s.setDataValidation(0, LIST, rect(MAX_ROW, 1, MAX_ROW, 5));
 		s.insertCellsShift(0, rect(2, 1, 2, 1), 'down');
-		expect(ranges(sheet.dataValidations)).toEqual([rect(MAX_ROW, 1, MAX_ROW, 5)]);
+		// Column B of the last row falls off the sheet with its cells; the rest of the rule stays.
+		expect(ranges(sheet.dataValidations)).toEqual([rect(MAX_ROW, 2, MAX_ROW, 5)]);
 	});
 
 	it('a rule starting in the rows that fall off is refused even when it reaches the edge', () => {

@@ -132,16 +132,11 @@ function removeUpwards(node: XmlElement, root: XmlElement): void {
  * Shifts every `xm:sqref` in an extension list. A sparkline, conditional format or validation
  * whose cells were all deleted is removed, with any container it leaves empty.
  */
-function shiftSqrefs(
-	root: XmlElement,
-	moveRange: (range: CellRange) => CellRange | undefined,
-): Outcome {
+function shiftSqrefs(root: XmlElement, moveRanges: (range: CellRange) => CellRange[]): Outcome {
 	let changed = false;
 	for (const sqref of descendants(root, XM, 'sqref')) {
 		const old = sqref.textContent ?? '';
-		const ranges = parseSqref(old)
-			.map(moveRange)
-			.filter((r): r is CellRange => !!r);
+		const ranges = parseSqref(old).flatMap(moveRanges);
 		const text = ranges.map(formatRange).join(' ');
 		if (text === old.trim()) continue;
 		changed = true;
@@ -160,7 +155,8 @@ function shiftSqrefs(
  * The preserved worksheet elements whose attribute holds cell references, as [kept element, the
  * element carrying the attribute, the attribute]. `protectedRange@sqref` is
  * Excel's "Allow Edit Ranges" (a password-free edit range), `cellWatch@r` a Watch Window cell and
- * `cellSmartTags@r` a cell with smart tags. `dataConsolidate` is not here: see `docs/project/parity-checklist.md`.
+ * `cellSmartTags@r` a cell with smart tags. `dataConsolidate` is not here: Excel keeps its `dataRef` sources as written
+ * (measured, `__fixtures__/excel-structural-shifts.json`).
  */
 const REFERENCE_ATTRIBUTES: readonly (readonly [string, string, string])[] = [
 	['protectedRanges', 'protectedRange', 'sqref'],
@@ -228,6 +224,10 @@ export function shiftPreservedXml(
 	shift: AxisShift,
 	moveRange: (range: CellRange) => CellRange | undefined,
 	banded: boolean,
+	moveRanges: (range: CellRange) => CellRange[] = (range) => {
+		const moved = moveRange(range);
+		return moved ? [moved] : [];
+	},
 ): void {
 	if (!banded)
 		editEntries(
@@ -239,7 +239,7 @@ export function shiftPreservedXml(
 	editEntries(
 		sheet,
 		'extLst',
-		(root) => shiftSqrefs(root, moveRange),
+		(root) => shiftSqrefs(root, moveRanges),
 		(xml) => xml.includes('sqref'),
 	);
 	for (const [key, element, attribute] of REFERENCE_ATTRIBUTES)

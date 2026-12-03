@@ -1,27 +1,21 @@
-import { type CellRange, MAX_COL, MAX_ROW, normalizeRange, rangesIntersect } from '../address';
+import { type CellRange, normalizeRange } from '../address';
 import type { Worksheet } from '../model';
 import { shiftFormulaInBand } from './band-formulas';
 import { assertInsertFits } from './insert-guard';
 import { type EditContext, isWholeColumns, isWholeRows, sheetAt } from './context';
 import type { AxisShift } from './range-math';
-import { cellRange } from './range-math';
 import { rewriteFormulas } from './shift-formulas';
 import { rebaseRulesForDeletion } from './shift-rule-anchors';
+import { tableReach } from './band-guards';
 import { type Band, shiftSheetContent } from './shift-sheet';
 import { deleteColumns, deleteRows, insertColumns, insertRows } from './structure';
 
-/** Merges and tables cut by the band's edge would be torn apart; Excel refuses those shifts. */
+/**
+ * Excel refuses a band shift that reaches a table it cannot move whole (merged ranges crossing the
+ * band's edge are unmerged instead, see `shiftSheetContent`).
+ */
 function assertBandIntact(sheet: Worksheet, shift: AxisShift, band: Band): void {
-	const zone =
-		shift.axis === 'row'
-			? cellRange(shift.at, band.lo, MAX_ROW, band.hi)
-			: cellRange(band.lo, shift.at, band.hi, MAX_COL);
-	const other = shift.axis === 'row' ? 'col' : 'row';
-	const torn = (r: CellRange): boolean =>
-		rangesIntersect(r, zone) && (r.start[other] < band.lo || r.end[other] > band.hi);
-	if (sheet.merges.some(torn))
-		throw new Error('Cannot shift cells: a merged range would be split.');
-	if (sheet.tables.some((t) => torn(t.range)))
+	if (sheet.tables.some((t) => tableReach(t, shift, band) === 'refused'))
 		throw new Error('Cannot shift cells: a table would be split.');
 }
 

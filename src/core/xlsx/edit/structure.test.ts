@@ -317,9 +317,12 @@ describe('insert / delete cells with shift', () => {
 		s.deleteCellsShift(0, R('A1'), 'up');
 		expect(cell(wb, 'D1')?.formula).toBe('SUM(A2:B2)+#REF!');
 	});
-	it('refuses to split a merged range', () => {
-		const { s } = setup();
+	it('unmerges a merged range the band cuts, as Excel does after asking', () => {
+		const { wb, s } = setup();
 		s.merge(0, R('A3:B3'), 'merge');
-		expect(() => s.insertCellsShift(0, R('A1'), 'down')).toThrow(/merged/);
+		s.insertCellsShift(0, R('A1'), 'down');
+		expect(wb.sheets[0]?.merges).toEqual([]);
+		s.undo();
+		expect(wb.sheets[0]?.merges).toEqual([R('A3:B3')]);
 	});
 });

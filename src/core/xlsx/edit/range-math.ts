@@ -95,6 +95,36 @@ export function shiftRangeInBand(
 	return range;
 }
 
+/**
+ * Moves a range that may straddle a band edge the way Excel moves a conditional-format or
+ * data-validation range for Insert/Delete cells: the part of the range between `lo` and `hi` on
+ * the other axis moves (and widens or shrinks) with the shifted cells, the rest stays, so the
+ * range splits into pieces (measured, `scripts/office/xlsx/record-xlsx-structural-shifts.ps1`).
+ * Pieces are ordered by their first cell. An empty result means every cell was deleted.
+ */
+export function splitRangeInBand(
+	range: CellRange,
+	shift: AxisShift,
+	lo: number,
+	hi: number,
+): CellRange[] {
+	const other = shift.axis === 'row' ? 'col' : 'row';
+	if (range.end[other] < lo || range.start[other] > hi) return [range];
+	if (range.start[other] >= lo && range.end[other] <= hi) {
+		const moved = shiftRange(range, shift);
+		return moved ? [moved] : [];
+	}
+	const strip: CellRange = {
+		start: { ...range.start, [other]: Math.max(range.start[other], lo) },
+		end: { ...range.end, [other]: Math.min(range.end[other], hi) },
+	};
+	const moved = shiftRange(strip, shift);
+	if (moved && sameRange(moved, strip)) return [range];
+	const pieces = subtractRange(range, strip);
+	if (moved) pieces.push(moved);
+	return pieces.sort((a, b) => a.start.row - b.start.row || a.start.col - b.start.col);
+}
+
 /** `a` minus `b`: up to four rectangles covering what of `a` lies outside `b`. */
 export function subtractRange(a: CellRange, b: CellRange): CellRange[] {
 	if (!rangesIntersect(a, b)) return [a];

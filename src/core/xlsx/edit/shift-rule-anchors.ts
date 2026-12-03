@@ -16,14 +16,9 @@ export function rebaseRulesForDeletion(sheet: Worksheet, shift: AxisShift, band?
 		shift.axis === 'row'
 			? cellRange(shift.at, band?.lo ?? 0, last, band?.hi ?? MAX_COL)
 			: cellRange(band?.lo ?? 0, shift.at, band?.hi ?? MAX_ROW, last);
-	const other = shift.axis === 'row' ? 'col' : 'row';
-	/** Finds surviving covered cells, leaving ranges crossing a band edge anchored in place. */
+	/** The cells of the ranges that survive the deletion (a range crossing the band's edge splits). */
 	const surviving = (ranges: CellRange[]): CellRange[] =>
-		ranges.flatMap((range) =>
-			band && (range.start[other] < band.lo || range.end[other] > band.hi)
-				? [range]
-				: subtractRange(range, removed),
-		);
+		ranges.flatMap((range) => subtractRange(range, removed));
 	sheet.conditionalFormats = sheet.conditionalFormats.map((format) => {
 		const ranges = surviving(format.ranges);
 		return ranges.length
