@@ -11,10 +11,11 @@ import {
 } from '../layout/units';
 import type { Font, Workbook, Worksheet } from '../model';
 import { styleAt } from '../styles';
-import { CALC_CELL_PADDING } from './calc-print';
+import { CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
 
 interface PdfGridMetrics extends GridMetrics {
 	printRowHeight?: (row: number) => number;
+	printColWidth?: (col: number) => number;
 }
 
 const DIGITS = '0123456789';
@@ -103,10 +104,9 @@ function calcGridMetrics(
 	};
 	const defaultRow = row(sheet.defaultRowHeight);
 	// Calc's printer maps an implicit screen row to whole hundredths of a millimeter.
-	const hundredthsOfMillimeter = 2540 / 96;
-	const implicitHeight = calcAuthored
-		? defaultRow
-		: Math.floor(defaultRow * hundredthsOfMillimeter) / hundredthsOfMillimeter;
+	const deviceUnits = (value: number): number =>
+		Math.floor(value / CALC_PRINT_UNIT + 1e-9) * CALC_PRINT_UNIT;
+	const implicitHeight = calcAuthored ? defaultRow : deviceUnits(defaultRow);
 	const metrics = createPrintGridMetrics(sheet, {
 		defaultColumn,
 		defaultRow: sheet.format?.zeroHeight ? 0 : defaultRow,
@@ -119,7 +119,11 @@ function calcGridMetrics(
 			? metrics.rowHeight(index)
 			: implicitHeight;
 	};
-	return { ...metrics, printRowHeight };
+	return {
+		...metrics,
+		printRowHeight,
+		printColWidth: (index: number) => deviceUnits(metrics.colWidth(index)),
+	};
 }
 
 export function pdfGridMetrics(

@@ -3,8 +3,9 @@ import type { GridMetrics } from '../layout/metrics';
 import { hasPrintContent, type PrintPage } from '../layout/print-layout';
 import type { Workbook, Worksheet } from '../model';
 
-/** Roughly one point from either edge in the native Calc print device. */
-export const CALC_CELL_PADDING = 4 / 3;
+export const CALC_PRINT_UNIT = 96 / 2540;
+/** The Calc print device rounds the one-point cell inset up to a whole coordinate. */
+export const CALC_CELL_PADDING = 36 * CALC_PRINT_UNIT;
 
 /** Calc skips pages without cell content or intersecting drawing bounds. */
 export function calcPrintPages(

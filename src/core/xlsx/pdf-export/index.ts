@@ -22,7 +22,7 @@ import {
 	type Workbook,
 	type Worksheet,
 } from '..';
-import { calcPrintPages } from './calc-print';
+import { CALC_PRINT_UNIT, calcPrintPages } from './calc-print';
 import { calcPrintBorders } from './calc-print-borders';
 import { calcFormulaCaptions } from './calc-formula-caption';
 import { calcDataTablePrintValues } from './calc-data-table-print';
@@ -282,11 +282,20 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 				? Math.max(0, (layout.contentHeight - (printed.height + headings) * scale) / 2)
 				: 0;
 			page.save();
-			page.rect(left, top, layout.contentWidth, layout.contentHeight);
+			// Outer worksheet edges can extend past Calc's nominal first row and column.
+			const strokeInset = calcProfile ? (5 / 3) * scale + CALC_PRINT_UNIT : 0;
+			page.rect(
+				left - strokeInset,
+				top - strokeInset,
+				layout.contentWidth + strokeInset,
+				layout.contentHeight + strokeInset,
+			);
 			page.op('W n');
 			page.concat([scale, 0, 0, scale, left + dx, top + dy]);
-			const x = offsets(printed.columns, metrics.colWidth, headings);
-			const y = offsets(printed.rows, metrics.printRowHeight ?? metrics.rowHeight, headings);
+			// Calc's inclusive cell rectangle starts one print unit before its nominal origin.
+			const origin = headings - (calcProfile ? CALC_PRINT_UNIT / scale : 0);
+			const x = offsets(printed.columns, metrics.printColWidth ?? metrics.colWidth, origin);
+			const y = offsets(printed.rows, metrics.printRowHeight ?? metrics.rowHeight, origin);
 			const firstCol = printed.columns.findIndex((col) => col >= printed.range.start.col);
 			// Calc paints text past the used grid on the final horizontal slice of an implicit area.
 			const spillRight =
@@ -438,8 +447,8 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			if (drawings.length && firstRow >= 0 && firstCol >= 0) {
 				const sheetLeft = metrics.colLeft(printed.range.start.col);
 				const sheetTop = metrics.rowTop(printed.range.start.row);
-				const ox = x[firstCol]!;
-				const oy = y[firstRow]!;
+				const ox = offsets(printed.columns.slice(0, firstCol), metrics.colWidth, headings).at(-1)!;
+				const oy = offsets(printed.rows.slice(0, firstRow), metrics.rowHeight, headings).at(-1)!;
 				const right = x.at(-1)!;
 				const bottom = y.at(-1)!;
 				page.save();

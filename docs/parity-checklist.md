@@ -304,6 +304,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       charts. The second and third chart-family pages retain their extracted text match.
 - [x] **P2** Calc PDF paints Light 8 and Light 9 table styles. Automatic row measurements
       include implicit heights and the font used by the expanded pivot's printed captions.
+- [x] **P2** Calc PDF maps cell rectangles and text insets to the print device's physical units.
+      The outer worksheet borders remain visible at the first printed row and column.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
       closer visual agreement on worksheet cells, drawings and charts.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
