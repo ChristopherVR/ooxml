@@ -36,6 +36,19 @@ def image(page):
     return Image.frombytes("RGB", (raster.width, raster.height), raster.samples)
 
 
+def exact_pixels(left, right):
+    """Count changed RGB pixels and pixels present in only one raster."""
+    width = min(left.width, right.width)
+    height = min(left.height, right.height)
+    pixels = left.width * left.height + right.width * right.height - width * height
+    if left.size != right.size:
+        rect = (0, 0, width, height)
+        left, right = left.crop(rect), right.crop(rect)
+    red, green, blue = ImageChops.difference(left, right).split()
+    matches = ImageChops.lighter(ImageChops.lighter(red, green), blue).histogram()[0]
+    return pixels - matches, pixels
+
+
 def different_pixels(left, right, *, exact=False):
     size = (max(left.width, right.width), max(left.height, right.height))
     if size[0] * size[1] > MAX_RASTER_PIXELS:
@@ -61,7 +74,8 @@ def different_pixels(left, right, *, exact=False):
     return (size[0] * size[1] - sum(mask.histogram()[: PIXEL_TOLERANCE + 1]), size[0] * size[1])
 
 
-def compare_pdfs(reference, candidate, *, max_pages=None, allow_empty=False, explain_text=None, exact=False):
+def compare_pdfs(reference, candidate, *, max_pages=None, allow_empty=False, explain_text=None,
+                 exact=False, count_exact=False):
     with fitz.open(reference) as reference_pdf, fitz.open(candidate) as candidate_pdf:
         if (not reference_pdf.is_pdf or not candidate_pdf.is_pdf
                 or (not allow_empty and (not reference_pdf.page_count or not candidate_pdf.page_count))):
@@ -75,7 +89,8 @@ def compare_pdfs(reference, candidate, *, max_pages=None, allow_empty=False, exp
                 abs(reference_page.rect.width - candidate_page.rect.width) <= size_tolerance
                 and abs(reference_page.rect.height - candidate_page.rect.height) <= size_tolerance
             )
-            changed, pixels = different_pixels(image(reference_page), image(candidate_page), exact=exact)
+            reference_raster, candidate_raster = image(reference_page), image(candidate_page)
+            changed, pixels = different_pixels(reference_raster, candidate_raster, exact=exact)
             reference_spans = list(text_line_spans(reference_page))
             candidate_spans = list(text_line_spans(candidate_page))
             reference_lines = text_lines(reference_spans)
@@ -89,6 +104,9 @@ def compare_pdfs(reference, candidate, *, max_pages=None, allow_empty=False, exp
                 "pixels": pixels,
                 "pixelDifference": round(changed / pixels, 6),
             }
+            if count_exact:
+                exact_changed, exact_total = exact_pixels(reference_raster, candidate_raster)
+                measures.update(exactDifferentPixels=exact_changed, exactPixels=exact_total)
             if different_lines and explain_text:
                 measures["textDifference"] = explain_text(reference_spans, candidate_spans)
             pages.append(measures)

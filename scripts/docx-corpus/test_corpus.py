@@ -9,12 +9,14 @@ from tempfile import TemporaryDirectory
 import unittest
 
 import fitz
+from PIL import Image
 
 from compare import (
     STRICT_CASE_ID, STRICT_LOAD_ERROR, STRICT_OPEN_MANIFEST, STRICT_REJECTED_MANIFEST,
     baseline_recoveries, browser_font_digest, compare, digest_file, regressions,
 )
 from manifest import DEFAULT_MANIFEST, document_url, read_manifest
+from pdf_metrics import different_pixels, exact_pixels
 
 
 def write_pdf(path, pages):
@@ -27,6 +29,50 @@ def write_pdf(path, pages):
 
 
 class CorpusTests(unittest.TestCase):
+    def test_exact_raster_counts_single_channel_changes_and_missing_pixels(self):
+        reference = Image.new("RGB", (3, 2), "white")
+        candidate = reference.copy()
+        candidate.putpixel((1, 1), (255, 254, 255))
+        self.assertEqual(different_pixels(reference, candidate), (0, 6))
+        self.assertEqual(exact_pixels(reference, candidate), (1, 6))
+        self.assertEqual(exact_pixels(reference, candidate.crop((0, 0, 2, 2))), (3, 6))
+        self.assertEqual(exact_pixels(reference, reference), (0, 6))
+
+    def test_exact_gate_rejects_subtle_visual_differences_even_with_matching_text(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            id_ = "c" * 64
+            manifest = root / "sample.json"
+            manifest.write_text(json.dumps({"documents": [{"id": id_, "sha256": id_}]}))
+            references, candidates = root / "references", root / "candidates"
+            references.mkdir()
+            candidates.mkdir()
+            reference = references / f"{id_}.pdf"
+            candidate = candidates / reference.name
+            write_pdf(reference, [["One"]])
+            candidate.write_bytes(reference.read_bytes())
+            facts = {"sourceSha256": id_, "pdfSha256": digest_file(reference),
+                     "wordVersion": "16.0", "wordBuild": "16.0.20625"}
+            reference.with_suffix(".json").write_text(json.dumps(facts))
+            report = root / "report.json"
+            cmd = [sys.executable, str(DEFAULT_MANIFEST.with_name("compare.py")), str(references),
+                   str(candidates), str(report), "--manifest", str(manifest), "--require-exact"]
+            run = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            baseline = root / "exacts.json"
+            baseline.write_bytes(report.read_bytes())
+            with fitz.open(candidate) as doc:
+                doc[0].draw_rect((50, 50, 60, 60), color=None, fill=(0.98, 0.98, 0.98))
+                doc.saveIncr()
+            run = subprocess.run([*cmd, "--baseline", str(baseline)], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 1, run.stderr)
+            data = json.loads(report.read_text())
+            self.assertEqual(data["sameLines"], 1)
+            self.assertEqual(data["meanPixelDifference"], 0)
+            self.assertEqual(data["sameExactRaster"], 0)
+            self.assertGreater(data["exactDifferentPixels"], 0)
+            self.assertIn("A pixel-exact raster match with Word was lost", run.stderr)
+
     def test_pinned_manifest_covers_all_four_sources(self):
         sample = read_manifest(DEFAULT_MANIFEST)
         rows = sample["documents"]
