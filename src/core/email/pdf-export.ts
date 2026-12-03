@@ -1,0 +1,77 @@
+// `exportEmailPdf`: options, report and result types, and the entry that loads the renderer (and
+// with it the PDF writer) on first use, so reading mail does not download the writer.
+
+import type { PdfFontFile } from '../pdf/write/pdf-embedded-font';
+import type { EmailAttachment, EmailMessage } from './model';
+
+export interface EmailPdfLabels {
+	from: string;
+	sent: string;
+	to: string;
+	cc: string;
+	bcc: string;
+	subject: string;
+	attachments: string;
+}
+
+export interface EmailPdfOptions {
+	/** `a4` (default), `letter`, or a size in points. */
+	pageSize?: 'a4' | 'letter' | { width: number; height: number };
+	/** Page margin in points; 54 (three quarters of an inch) by default. */
+	margin?: number;
+	/** Body font size in points; 11 by default. */
+	fontSize?: number;
+	/** The text family; `Calibri` by default (a standard PDF font stands in unless `fonts` has it). */
+	fontFamily?: string;
+	/** The family of preformatted and code text; `Courier New` by default. */
+	monospaceFamily?: string;
+	/** Font files to embed. Needed for text outside Windows-1252 and for PDF/A. */
+	fonts?: readonly PdfFontFile[];
+	/** Write a PDF/A-2 file (B, or U when every font is embedded). */
+	pdfA?: boolean;
+	/** A line printed above the header block, as Outlook prints the mailbox owner's name. */
+	heading?: string;
+	/** Header labels, for another language. */
+	labels?: Partial<EmailPdfLabels>;
+	/** The locale and time zone of the Sent date; the runtime's by default. */
+	locale?: string;
+	timeZone?: string;
+	/** Print Bcc recipients when the message has them; false by default, as Outlook does. */
+	includeBcc?: boolean;
+	/** Stop with a RangeError past this many pages; 2000 by default. */
+	maxPages?: number;
+	/** The PDF creation date; now by default. */
+	date?: Date;
+}
+
+export interface EmailPdfReport {
+	pages: number;
+	/** Which body was printed. */
+	body: 'html' | 'text' | 'none';
+	embeddedFonts: string[];
+	/** Standard PDF fonts written in place of the requested family. */
+	substitutedFonts: string[];
+	/** What was left out or drawn differently, one entry per kind. */
+	omitted: { kind: string; reason: string }[];
+	notes: string[];
+	pdfA?: { part: 2; level: 'B' | 'U'; conformant: boolean };
+}
+
+export interface EmailPdfResult {
+	bytes: Uint8Array;
+	report: EmailPdfReport;
+	/** The listed attachments (not the inline pictures), for the caller to save or convert. */
+	attachments: EmailAttachment[];
+}
+
+/** Print a parsed message as a PDF: Outlook's header block, then the body. */
+export async function exportEmailPdf(
+	message: EmailMessage,
+	options: EmailPdfOptions = {},
+): Promise<EmailPdfResult> {
+	const [writer, { renderEmailPdf }] = await Promise.all([
+		import('../pdf/write/index'),
+		import('./pdf-render'),
+	]);
+	return renderEmailPdf(writer, message, options);
+}

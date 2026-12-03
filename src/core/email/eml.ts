@@ -1,0 +1,185 @@
+// `parseEml`: an RFC 5322 message with MIME (RFC 2045-2047, 2231) to the shared message model.
+// The message is read as a binary string, one character per byte, so offsets are byte offsets.
+
+import { decodeText, latin1 } from './charsets';
+import { EmailBudget, EmailFormatError, EmailLimitError, type EmailReadOptions } from './limits';
+import {
+	decodeEncodedWords,
+	headerValue,
+	parseAddressList,
+	parseHeaderFields,
+	parseMailDate,
+	parseParameterized,
+	splitHeaders,
+	type HeaderField,
+} from './mime-headers';
+import type { EmailAttachment, EmailMessage } from './model';
+import { attachmentName, markInlineAttachments } from './attachments';
+import { decodeTransfer } from './transfer';
+
+interface Context {
+	source: string;
+	budget: EmailBudget;
+	message: EmailMessage;
+}
+
+/** Parse an `.eml` file (RFC 5322 / MIME). Throws `EmailLimitError` past a limit. */
+export function parseEml(input: Uint8Array | ArrayBuffer, options: EmailReadOptions = {}) {
+	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+	const budget = new EmailBudget(options.limits);
+	budget.input(bytes.length);
+	if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0)
+		throw new EmailFormatError('This is an Outlook .msg file; read it with parseMsg.');
+	return parseMessage(latin1(bytes), budget, 0);
+}
+
+function parseMessage(source: string, budget: EmailBudget, depth: number): EmailMessage {
+	budget.depth(depth);
+	budget.part();
+	const { headerEnd, bodyStart } = splitWindow(source, 0, source.length, budget);
+	const headers = parseHeaderFields(source.slice(0, headerEnd));
+	if (!headers.length) throw new EmailFormatError('The file has no message header fields.');
+	const message: EmailMessage = {
+		format: 'eml',
+		subject: decodeEncodedWords(headerValue(headers, 'subject') ?? ''),
+		to: parseAddressList(headerValue(headers, 'to')),
+		cc: parseAddressList(headerValue(headers, 'cc')),
+		bcc: parseAddressList(headerValue(headers, 'bcc')),
+		headers: headers.map(({ name, raw }) => ({ name, value: decodeEncodedWords(raw) })),
+		body: {},
+		attachments: [],
+		warnings: [],
+	};
+	budget.recipients(message.to.length + message.cc.length + message.bcc.length);
+	const from = parseAddressList(headerValue(headers, 'from') ?? headerValue(headers, 'sender'))[0];
+	if (from) message.from = from;
+	const date = parseMailDate(headerValue(headers, 'date'));
+	if (date) message.date = date;
+	const context: Context = { source, budget, message };
+	walkPart(context, headers, bodyStart, source.length, depth, false);
+	markInlineAttachments(message);
+	return message;
+}
+
+/** Header section bounds, searched only within the header size limit. */
+function splitWindow(source: string, from: number, to: number, budget: EmailBudget) {
+	const window = Math.min(to, from + budget.limits.maxHeaderBytes + 4);
+	const found = splitHeaders(source, from, window);
+	if (found.headerEnd === window && window < to) budget.header(window - from);
+	return found;
+}
+
+function walkPart(
+	context: Context,
+	headers: readonly HeaderField[],
+	start: number,
+	end: number,
+	depth: number,
+	inAlternative: boolean,
+): void {
+	const { message, budget, source } = context;
+	budget.depth(depth);
+	const type = parseParameterized(headerValue(headers, 'content-type') ?? 'text/plain');
+	const mime = type.value || 'text/plain';
+	if (mime.startsWith('multipart/')) {
+		const boundary = type.params.get('boundary');
+		if (!boundary) {
+			message.warnings.push(`A ${mime} part has no boundary; it was read as text.`);
+		} else {
+			const alternative = mime === 'multipart/alternative';
+			for (const part of splitMultipart(source, start, end, boundary, budget)) {
+				const split = splitWindow(source, part.start, part.end, budget);
+				const childHeaders = parseHeaderFields(source.slice(part.start, split.headerEnd));
+				walkPart(context, childHeaders, split.bodyStart, part.end, depth + 1, alternative);
+			}
+			return;
+		}
+	}
+	const raw = source.slice(start, end);
+	const bytes = decodeTransfer(raw, headerValue(headers, 'content-transfer-encoding'));
+	budget.decoded(bytes.length);
+	const disposition = parseParameterized(headerValue(headers, 'content-disposition'));
+	const filename = disposition.params.get('filename') ?? type.params.get('name');
+	const isAttachment = disposition.value === 'attachment' || filename !== undefined;
+	const warn = (text: string) => message.warnings.push(text);
+	if (!isAttachment && (mime === 'text/plain' || mime === 'text/html')) {
+		const key = mime === 'text/html' ? 'html' : 'text';
+		if (message.body[key] === undefined || inAlternative) {
+			let text = decodeText(bytes, type.params.get('charset'), warn);
+			if (key === 'text' && type.params.get('format')?.toLowerCase() === 'flowed')
+				text = unflow(text, type.params.get('delsp')?.toLowerCase() === 'yes');
+			if (key === 'html') Object.assign(message.body, { html: text, htmlSource: 'html' });
+			else Object.assign(message.body, { text, textSource: 'text' });
+			return;
+		}
+	}
+	budget.attachment();
+	const contentId = headerValue(headers, 'content-id')?.trim().replace(/^<|>$/g, '');
+	const attachment: EmailAttachment = {
+		name: filename || attachmentName(message.attachments.length + 1, mime),
+		mimeType: mime,
+		bytes,
+		...(contentId && { contentId }),
+		inline: false,
+	};
+	if (mime === 'message/rfc822') {
+		try {
+			attachment.message = parseMessage(latin1(bytes), budget, depth + 1);
+			if (!filename && attachment.message.subject)
+				attachment.name = `${attachment.message.subject.slice(0, 120)}.eml`;
+		} catch (error) {
+			if (error instanceof EmailLimitError) throw error;
+			warn(`An attached message could not be read: ${(error as Error).message}`);
+		}
+	}
+	message.attachments.push(attachment);
+}
+
+/** The byte ranges of a multipart body's parts, between its boundary delimiter lines. */
+function splitMultipart(
+	source: string,
+	start: number,
+	end: number,
+	boundary: string,
+	budget: EmailBudget,
+): { start: number; end: number }[] {
+	const delimiter = `--${boundary}`;
+	const parts: { start: number; end: number }[] = [];
+	let partStart = -1;
+	let position = start;
+	for (;;) {
+		const at = source.indexOf(delimiter, position);
+		if (at < 0 || at >= end) break;
+		position = at + delimiter.length;
+		const after = source[position];
+		const close = source.startsWith('--', position);
+		const atLineStart = at === start || source[at - 1] === '\n';
+		if (!atLineStart || (!close && after !== undefined && !/[ \t\r\n]/.test(after))) continue;
+		if (partStart >= 0) {
+			let stop = at;
+			if (source[stop - 1] === '\n') stop--;
+			if (source[stop - 1] === '\r') stop--;
+			parts.push({ start: partStart, end: Math.max(partStart, stop) });
+		}
+		if (close) return parts;
+		budget.part();
+		const lineEnd = source.indexOf('\n', position);
+		partStart = lineEnd < 0 || lineEnd >= end ? end : lineEnd + 1;
+		position = partStart;
+	}
+	if (partStart >= 0 && partStart < end) parts.push({ start: partStart, end });
+	return parts;
+}
+
+/** RFC 3676 `format=flowed`: a line ending in a space continues on the next line. */
+function unflow(text: string, delsp: boolean): string {
+	const lines = text.split(/\r?\n/);
+	let out = '';
+	for (const line of lines) {
+		const unstuffed = line.startsWith(' ') ? line.slice(1) : line;
+		if (unstuffed.endsWith(' ') && unstuffed !== '-- ')
+			out += delsp ? unstuffed.slice(0, -1) : unstuffed;
+		else out += `${unstuffed}\n`;
+	}
+	return out.replace(/\n$/, '');
+}

@@ -231,6 +231,11 @@
 			"import": "./dist/pdf/write/index.mjs",
 			"require": "./dist/pdf/write/index.cjs"
 		},
+		"./email": {
+			"types": "./dist/email/index.d.ts",
+			"import": "./dist/email/index.mjs",
+			"require": "./dist/email/index.cjs"
+		},
 		"./visio": {
 			"types": "./dist/visio/index.d.ts",
 			"import": "./dist/visio/index.mjs",

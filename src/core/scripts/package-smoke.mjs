@@ -44,11 +44,13 @@ try {
 		'a runtime dependency uses file:',
 	);
 
-	// The legacy .doc and .xls loaders, the package encryption (its CFB container) and the PDF
-	// reader (its AES primitives) inline ole2: consumers must not need it.
+	// The legacy .doc and .xls loaders, the package encryption (its CFB container), the Outlook
+	// message reader and the PDF reader (its AES primitives) inline ole2: consumers must not need it.
 	for (const file of [
 		'dist/crypto/index.mjs',
 		'dist/crypto/index.cjs',
+		'dist/email/index.mjs',
+		'dist/email/index.cjs',
 		'dist/docx/load/index.mjs',
 		'dist/docx/load/index.cjs',
 		'dist/pdf/index.mjs',

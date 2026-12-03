@@ -227,6 +227,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `src/ui/src/pptx/render` are re-export facades over `ooxml-core/math`; none contains duplicate
       conversion logic. The shared math suite and four facade regression files pass (192 and
       170 tests).
+- [ ] **P2** E-mail to PDF (`ooxml-core/email`, [e-mail import](email.md)) prints HTML bodies as a
+      paragraph flow without CSS layout: tables become one line per row, and only PNG and JPEG
+      pictures from `cid:` and `data:` are drawn (web pictures are never fetched). A `.msg` with a
+      plain RTF body keeps only its text; OLE object attachments, S/MIME and calendar items are not
+      interpreted, and attached files are returned, not appended (`src/core/email/pdf-render.ts`).
 
 ## Excel
 
