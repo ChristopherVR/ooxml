@@ -167,6 +167,7 @@ export interface LayoutFloat extends LayoutObject {
 	offsetYPercent?: number;
 	/** Clear space left and right of a wrapping object (`distL`/`distR` plus `effectExtent`). */
 	wrapSidesPx?: { left: number; right: number };
+	wrapVerticalPx?: { top: number; bottom: number };
 	wrapPolygon?: NonNullable<import('../inline-model').PicturePlacement['wrapPolygon']>;
 	behindText?: boolean;
 	wrap?: string;

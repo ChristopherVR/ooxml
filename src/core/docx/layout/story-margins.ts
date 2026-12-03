@@ -53,11 +53,12 @@ export function createStoryMargins(
 		widthPx: number,
 		page: LayoutPageBox,
 		number: number,
+		footerDistancePx?: number,
 	): number => {
 		let heights = cache!.get(content);
 		if (!heights) cache!.set(content, (heights = new Map()));
 		const sizePage = drawingSizePage(page, number);
-		const key = drawingSizeKey(sizePage);
+		const key = `${drawingSizeKey(sizePage)}:${footerDistancePx ?? ''}`;
 		const cached = heights.get(key);
 		if (cached !== undefined) return cached;
 		const height = flowStory(
@@ -68,6 +69,7 @@ export function createStoryMargins(
 			options,
 			note,
 			sizePage,
+			footerDistancePx,
 		).heightPx;
 		heights.set(key, height);
 		return height;
@@ -84,7 +86,9 @@ export function createStoryMargins(
 		// A negative margin tells Word to use the exact distance, allowing story overlap.
 		if (nominal < 0) return -nominal;
 		const content = headerFooterForPage(model, page, number, kind);
-		const height = content ? heightOf(content, width, page, number) : 0;
+		const height = content
+			? heightOf(content, width, page, number, kind === 'footers' ? distance : undefined)
+			: 0;
 		return height ? Math.max(nominal, distance + height) : nominal;
 	};
 	const fn: StoryMargins = (pages) => {

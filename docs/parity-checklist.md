@@ -771,6 +771,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       bevel, extrusion or contour.
 - [x] **P2** Preserve the trailing space after dotted leaders before the next text. This keeps the
       dots and page numbers separate in extracted text from `tdf164905`.
+- [x] **P2** Reflow a footer around square-wrapped drawings anchored to the bottom margin, including
+      their vertical text clearance. The blue footer rule in `tdf164905` matches at 96 DPI on all
+      three pages.
 - [x] **P2** Draw charts inside Word drawing groups in the editor, Print Layout and PDF export.
       The chart in `tdf124398_groupshapeChart` is visible and its original part survives a text edit.
 - [x] **P2** Keep authored X coordinates when scatter caches contain blanks, and draw scatter

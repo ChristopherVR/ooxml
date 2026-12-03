@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
-import { loadDocx } from '../index';
+import { loadDocx, twips, type InlineImage, type Paragraph } from '../index';
 import { createFakeMeasurer, createPageStories, layoutDocumentModel } from './index';
 import type { LayoutPageBox } from './result';
 import { at } from './test-helpers';
@@ -111,6 +111,63 @@ it('wraps body lines around the same shape anchored in a footer', async () => {
 	expect(beside.length).toBeGreaterThan(0);
 	const inset = picture.xPx + picture.widthPx + 12 - page.marginLeftPx;
 	expect(beside.every((line) => Math.abs(at(line.fragments, 0).xPx - inset) < 0.01)).toBe(true);
+});
+
+it('grows a footer upward around a drawing anchored to the bottom margin', async () => {
+	const model = await load('header-shape-wrap-square');
+	const section = at(model.sections, 0);
+	const paragraph = (id: string): Paragraph => ({
+		type: 'paragraph',
+		id,
+		runs: [{ text: id }],
+		spacingBeforeTwips: twips(0),
+		spacingAfterTwips: twips(0),
+	});
+	const drawing = (wrap: 'none' | 'square'): InlineImage => ({
+		relId: 'footer-rule',
+		partName: 'word/media/footer-rule.png',
+		contentType: 'image/png',
+		anchored: true,
+		widthPx: 720,
+		heightPx: 3,
+		placement: {
+			wrap,
+			relativeFrom: 'margin',
+			relativeFromV: 'bottomMargin',
+			offsetYPx: 30,
+			wrapVerticalPx: { top: 5, bottom: 6 },
+		},
+	});
+	model.blocks = [paragraph('body')];
+	section.endsAtBlockId = 'body';
+	section.marginBottomTwips = twips(1350);
+	section.footerDistanceTwips = twips(0);
+	delete section.headers;
+	const measurer = { widthOf: (text: string) => text.length * 8, lineHeightOf: () => 20 };
+	const place = (wrap: 'none' | 'square') => {
+		const anchor = paragraph('second');
+		anchor.runs.push({ text: '', image: drawing(wrap) });
+		section.footers = {
+			default: { blocks: [paragraph('first'), anchor, paragraph('third'), paragraph('last')] },
+		};
+		const { pages } = layoutDocumentModel(model, measurer);
+		return { page: at(pages, 0), footer: at(createPageStories(model, pages, measurer)(0), 0) };
+	};
+	const before = place('none');
+	const after = place('square');
+	const lineTops = ({ footer }: typeof after) =>
+		footer.blocks.flatMap((block) =>
+			block.kind === 'paragraph' ? block.lines.map((line) => footer.y + block.yPx + line.yPx) : [],
+		);
+	const beforeTops = lineTops(before);
+	const afterTops = lineTops(after);
+	const second = at(beforeTops, 1);
+	const growth = 39 - (second - at(beforeTops, 0));
+	expect(at(afterTops, 0)).toBeCloseTo(at(beforeTops, 0) - growth);
+	for (const index of [1, 2, 3]) expect(at(afterTops, index)).toBeCloseTo(at(beforeTops, index));
+	expect(at(after.footer.floats, 0).yPx).toBeCloseTo(second - 9);
+	expect(after.footer.heightPx).toBeCloseTo(before.footer.heightPx + growth);
+	expect(after.page.marginBottomPx).toBeCloseTo(after.footer.heightPx);
 });
 
 it('keeps wrapping on pages that only exist after reflow', async () => {

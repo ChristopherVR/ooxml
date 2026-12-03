@@ -1,7 +1,7 @@
 import type { Block, DocumentModel, HeaderFooterContent } from '../model';
 import { withComputedFieldRuns } from './computed-field-runs';
 import { adaptDocumentModel } from './adapter';
-import type { LayoutDocumentInput, LayoutTextFrame } from './input';
+import type { LayoutBlock, LayoutDocumentInput, LayoutTextFrame } from './input';
 import type { TextMeasurer } from './measure';
 import {
 	headerFooterForPage,
@@ -28,8 +28,27 @@ import { resolveRunFormatting } from '../run-formatting';
 import { NO_TWIPS, twipsToPx } from './units';
 import { textBoxGrids } from './text-box-grid';
 import { applyDocumentGrid } from './document-grid';
+import { footerWrapExclusions } from './footer-wrap';
 
 const DEFAULT_DISTANCE_PX = 48;
+
+function storyHeight(boxes: readonly LayoutBlockBox[], blocks: readonly LayoutBlock[]): number {
+	let heightPx = 0;
+	let lastBox: LayoutBlockBox | undefined;
+	for (const box of boxes) {
+		if (!inFlow(box)) continue;
+		const bottom = box.yPx + box.heightPx;
+		if (bottom >= heightPx) lastBox = box;
+		heightPx = Math.max(heightPx, bottom);
+	}
+	// Word keeps the last paragraph's space after inside the header or footer.
+	if (lastBox?.kind === 'paragraph') {
+		const block = blocks.find((candidate) => candidate.id === lastBox.blockId);
+		if (block?.kind === 'paragraph' && block.spacingAfterTwips)
+			heightPx += twipsToPx(block.spacingAfterTwips);
+	}
+	return heightPx;
+}
 
 /** Uses the body layout for story paragraphs, tables and text boxes at the page's text width. */
 export function flowStory(
@@ -40,6 +59,7 @@ export function flowStory(
 	options: LayoutReviewOptions,
 	note: (message: string) => void,
 	physicalPage?: DrawingSizePage,
+	footerDistancePx?: number,
 ) {
 	const {
 		sections: _sections,
@@ -81,7 +101,19 @@ export function flowStory(
 	};
 	const computedInput = withComputedFieldRuns(input, doc, undefined, options.now);
 	let result = layoutSections(computedInput, measurer);
-	// Wrap header/footer text around paragraph/line-anchored floating pictures (not page-anchored body wraps) (#589).
+	const storyPageBeforeWrap = result.pages[0];
+	const footerExclusions =
+		physicalPage && footerDistancePx !== undefined && storyPageBeforeWrap
+			? footerWrapExclusions(
+					computedInput,
+					storyPageBeforeWrap,
+					physicalPage,
+					footerDistancePx,
+					storyHeight(storyPageBeforeWrap.columns[0]?.blocks ?? [], storyBlocks),
+				)
+			: [];
+	// Paragraph and line anchors wrap within their stories, as do intersecting bottom-margin
+	// anchors in footers. Other page-anchored drawings can wrap the body without reflowing the story.
 	const storyFloatExclusions = () => {
 		const paragraphFloatKeys = new Set(
 			(computedInput.sections[0]?.blocks ?? []).flatMap((block) =>
@@ -96,14 +128,17 @@ export function flowStory(
 					: [],
 			),
 		);
-		if (!paragraphFloatKeys.size) return new Map();
-		const filtered = result.pages.map((page) => ({
-			...page,
-			floats: (page.floats ?? []).filter((float) =>
-				paragraphFloatKeys.has(`${float.blockId}:${float.index}`),
-			),
-		}));
-		return wrapExclusions(filtered);
+		const exclusions = wrapExclusions(
+			result.pages.map((page) => ({
+				...page,
+				floats: (page.floats ?? []).filter((float) =>
+					paragraphFloatKeys.has(`${float.blockId}:${float.index}`),
+				),
+			})),
+		);
+		if (footerExclusions.length)
+			exclusions.set(0, [...(exclusions.get(0) ?? []), ...footerExclusions]);
+		return exclusions;
 	};
 	if (positionFloats(computedInput, result.pages)) {
 		let exclusions = storyFloatExclusions();
@@ -141,21 +176,15 @@ export function flowStory(
 				heightPx: Math.max(box.heightPx, next.yPx - box.yPx) - (box.frame.topPx ?? 0),
 			};
 	}
-	let heightPx = 0;
-	let lastBox: (typeof boxes)[number] | undefined;
-	for (const box of boxes) {
-		if (!inFlow(box)) continue;
-		const bottom = box.yPx + box.heightPx;
-		if (bottom >= heightPx) lastBox = box;
-		heightPx = Math.max(heightPx, bottom);
-	}
-	// Word keeps the space after the story's last paragraph inside the header or footer.
-	if (lastBox?.kind === 'paragraph') {
-		const block = story?.blocks.find((candidate) => candidate.id === lastBox.blockId);
-		if (block?.kind === 'paragraph' && block.spacingAfterTwips)
-			heightPx += twipsToPx(block.spacingAfterTwips);
-	}
-	return { input, storyPage, column, heightPx, textFrames };
+	const heightPx = storyHeight(boxes, storyBlocks);
+	return {
+		input,
+		storyPage,
+		column,
+		heightPx,
+		textFrames,
+		wrappedFooter: footerExclusions.length > 0,
+	};
 }
 
 /** Move out-of-flow text frames from the measuring page to the physical page's anchors. */
@@ -294,7 +323,6 @@ export function createPageStories(
 		const section = model.sections?.[page.sectionIndex];
 		const widthPx = Math.max(1, page.widthPx - page.marginLeftPx - page.marginRightPx);
 		const sizePage = drawingSizePage(page, pageNumber);
-		const sizeKey = drawingSizeKey(sizePage);
 		const values = {
 			page: formatNoteNumber(pageNumber, section?.pageNumbering?.format ?? 'decimal'),
 			numPages: String(pages.length),
@@ -306,20 +334,33 @@ export function createPageStories(
 			const content = headerFooterForPage(model, page, pageNumber, `${kind}s`);
 			if (!content) continue;
 			const source = fillFields(styleRefs.content(content, index).blocks, values, model);
+			const distance =
+				kind === 'header' ? section?.headerDistanceTwips : section?.footerDistanceTwips;
+			const distancePx = distance === undefined ? DEFAULT_DISTANCE_PX : distance / 15;
+			const footerDistancePx = kind === 'footer' ? distancePx : undefined;
+			const sizeKey = `${drawingSizeKey(sizePage)}:${footerDistancePx ?? ''}`;
 			let widths = cache.get(source);
 			if (!widths) cache.set(source, (widths = new Map()));
 			let flow = widths.get(sizeKey);
 			if (!flow) {
-				flow = flowStory(model, source, widthPx, measurer, { ...options, now }, note, sizePage);
+				flow = flowStory(
+					model,
+					source,
+					widthPx,
+					measurer,
+					{ ...options, now },
+					note,
+					sizePage,
+					footerDistancePx,
+				);
 				widths.set(sizeKey, flow);
 			}
-			const distance =
-				kind === 'header' ? section?.headerDistanceTwips : section?.footerDistanceTwips;
-			const distancePx = distance === undefined ? DEFAULT_DISTANCE_PX : distance / 15;
 			const y = kind === 'header' ? distancePx : page.heightPx - distancePx - flow.heightPx;
 			const column = storyColumn(flow, page, y);
 			const { floats: _bodyFloats, ...pageFrame } = page;
 			const frame: LayoutPageBox = { ...pageFrame, columns: column ? [column] : [] };
+			if (flow.wrappedFooter)
+				frame.marginBottomPx = Math.max(sizePage.marginBottomPx, distancePx + flow.heightPx);
 			positionFloats(flow.input, [frame], y, pageNumber);
 			placed.push({
 				kind,

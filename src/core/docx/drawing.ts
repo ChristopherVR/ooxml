@@ -460,6 +460,11 @@ function parsePlacement(anchor: XmlElement): PicturePlacement {
 	};
 	if (effects.left || effects.top || effects.right || effects.bottom)
 		placement.effectExtentPx = effects;
+	if (wrap !== 'none') {
+		const top = (side(wrapElement, 'distT') ?? side(anchor, 'distT') ?? 0) + effects.top;
+		const bottom = (side(wrapElement, 'distB') ?? side(anchor, 'distB') ?? 0) + effects.bottom;
+		if (top || bottom) placement.wrapVerticalPx = { top, bottom };
+	}
 	// Text keeps `distL`/`distR` plus the `wp:effectExtent` margins clear of a wrapping object.
 	if (wrap !== 'none' && wrap !== 'topAndBottom') {
 		const left = side(anchor, 'distL');

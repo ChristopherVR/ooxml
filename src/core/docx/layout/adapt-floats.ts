@@ -117,6 +117,7 @@ export function paragraphFloats(
 				? { offsetYPercent: placement.offsetYPercent }
 				: {}),
 			...(placement?.wrapSidesPx ? { wrapSidesPx: placement.wrapSidesPx } : {}),
+			...(placement?.wrapVerticalPx ? { wrapVerticalPx: placement.wrapVerticalPx } : {}),
 			...(placement?.effectExtentPx ? { effectExtentPx: placement.effectExtentPx } : {}),
 			...(placement?.alignToTwips ? { alignToTwips: true } : {}),
 			...(placement?.truncateOffsetsToTwips && (placement.align || placement.alignV || relativeSize)

@@ -201,6 +201,8 @@ export interface PicturePlacement {
 	 * `distR` (1/8 in when absent) plus the `wp:effectExtent` margin on that side.
 	 */
 	wrapSidesPx?: { left: number; right: number };
+	/** Clear space above and below a wrapping drawing, from `distT`/`distB` and `effectExtent`. */
+	wrapVerticalPx?: { top: number; bottom: number };
 	/** Authored wrap vertices as fractions of the extent, with distances from the contour. */
 	wrapPolygon?: {
 		vertices: readonly import('../geometry/element-transform').Point[];
