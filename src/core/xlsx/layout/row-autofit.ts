@@ -144,6 +144,8 @@ export function fitRowHeights(
 	print?: {
 		columnWidth: (col: number) => number;
 		wrappedHeight?: (row: number, sizePt: number, lines: number, font: FontView) => number;
+		/** The printed height of one line in a cell's font, when it differs from the screen. */
+		lineHeight?: (sizePt: number, font: FontView) => number | undefined;
 		literalLineBreaks?: boolean;
 	},
 ): Map<number, number> {
@@ -177,15 +179,17 @@ export function fitRowHeights(
 			const wrap =
 				alignment?.wrapText === true || horizontal === 'justify' || horizontal === 'distributed';
 			const numFmt = style.numFmt || 'General';
+			const view = print?.lineHeight ? fontView(baseFont, workbook.theme) : undefined;
 			info = {
 				wrap,
 				sizePt,
-				lineHeight: lineHeightPoints(sizePt),
+				lineHeight: (view && print?.lineHeight?.(sizePt, view)) ?? lineHeightPoints(sizePt),
 				numFmt,
 				plainFmt: numFmt === 'General' || numFmt === '@',
 				horizontal,
 				indent: alignment?.indent ?? 0,
 				baseFont,
+				...(view && { fontView: view }),
 			};
 			styleCache.set(styleId, info);
 		}
