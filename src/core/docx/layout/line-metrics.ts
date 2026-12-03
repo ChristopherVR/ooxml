@@ -212,13 +212,14 @@ export function lineMetrics(
 			token &&
 			run &&
 			object &&
-			(object.textBox ||
-				(paragraph.usePictureRunFontForLeading &&
-					!object.chart &&
-					!object.rule &&
-					!object.noteSeparator))
+			(object.textBox || (!object.chart && object.contentType.startsWith('image/')))
 		) {
-			const { ascent, descent } = fontMetrics(measurer, fonts[token.runIndex] ?? fontOf(run));
+			// Word 2010 and earlier use the paragraph mark. Newer modes use the picture run.
+			const leadingFont =
+				object.textBox || paragraph.usePictureRunFontForLeading
+					? (fonts[token.runIndex] ?? fontOf(run))
+					: (paragraph.emptyLineFont ?? fontOf({ text: '' }));
+			const { ascent, descent } = fontMetrics(measurer, leadingFont);
 			scaled = natural + Math.min(natural, ascent + descent) * (multiple - 1);
 		}
 		const heightPx = Math.max(objectAscent + below, scaled);

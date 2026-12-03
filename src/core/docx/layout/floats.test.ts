@@ -4,7 +4,8 @@ import { FLOAT_WRAP_NOTE } from './floats';
 import type { LayoutDocumentInput, LayoutFloat, LayoutParagraph } from './input';
 import type { TextMeasurer } from './measure';
 import { at } from './test-helpers';
-import { signedTwips } from '../index';
+import { createDocument, signedTwips } from '../index';
+import { layoutDocumentModel } from './index';
 
 const measurer: TextMeasurer = { widthOf: (text) => text.length * 10, lineHeightOf: () => 20 };
 const picture = {
@@ -113,6 +114,32 @@ describe('pictures in pagination', () => {
 			heightPx: 60,
 			baselinePx: 50,
 			extraBelowPx: 10,
+		});
+	});
+
+	it.each([
+		[12, 58],
+		[14, 58],
+		[15, 66],
+	])('uses the matching font for standalone picture leading in Word mode %i', (mode, height) => {
+		const model = createDocument();
+		model.compatibilityMode = mode;
+		model.blocks = [
+			{
+				type: 'paragraph',
+				id: 'picture',
+				lineSpacingTwips: signedTwips(360),
+				lineSpacingRule: 'auto',
+				sourceParagraphPropertiesXml:
+					'<w:pPr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:rPr><w:sz w:val="24"/></w:rPr></w:pPr>',
+				runs: [{ text: '', fontSize: 24, image: { relId: 'picture', ...picture } }],
+			},
+		];
+		const result = layoutDocumentModel(model, { ...measurer, lineHeightOf: (font) => font.sizePx });
+		const block = result.pages[0]?.columns[0]?.blocks[0];
+		expect(block?.kind === 'paragraph' && block.lines[0]).toMatchObject({
+			heightPx: height,
+			baselinePx: 50,
 		});
 	});
 

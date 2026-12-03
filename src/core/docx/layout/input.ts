@@ -260,6 +260,7 @@ export interface LayoutParagraph {
 	kind: 'paragraph';
 	id: string;
 	runs: LayoutRun[];
+	/** The paragraph mark font when it supplies line metrics. */
 	emptyLineFont?: import('./measure').LayoutFontSpec;
 	/** The final line carries only a table cell mark, which can be excluded from row height. */
 	hideCellEndMark?: true;

@@ -806,6 +806,11 @@ export function adaptDocumentModel(
 		const mark = runs.some((run) => !run.hidden && (run.text || run.object))
 			? undefined
 			: markRun();
+		const legacyPictureLeading =
+			compatibility.generation !== 'modern' &&
+			(resolved.lineSpacingRule ?? 'auto') === 'auto' &&
+			(resolved.lineSpacingTwips ?? 240) > 240 &&
+			runs.some((run) => run.object?.contentType.startsWith('image/') && !run.object.chart);
 		// Word formats the number with the paragraph mark (`w:pPr/w:rPr`, the style, the defaults),
 		// never with the first run of the text.
 		const marker = label ? labelRun(label, mark ?? markRun()) : undefined;
@@ -847,7 +852,8 @@ export function adaptDocumentModel(
 					model.defaultTabStopTwips !== undefined
 						? twipsToPx(model.defaultTabStopTwips)
 						: undefined,
-				emptyLineFont: mark ? fontOf(withFontFallback(mark)) : undefined,
+				emptyLineFont:
+					mark || legacyPictureLeading ? fontOf(withFontFallback(mark ?? markRun())) : undefined,
 				align:
 					paragraph.runs.find((run) => run.image?.horizontalRule)?.image?.horizontalRule?.align ??
 					resolved.align ??
