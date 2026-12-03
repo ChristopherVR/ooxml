@@ -56,11 +56,15 @@ function isPersonRecords(raw: unknown): raw is Record<string, string> {
 	);
 }
 
+/** Decoded comments whose peer said `threaded: false`: they hold no replies to carry over. */
+const explicitNotes = new WeakSet<Comment>();
+
 export const commentSpec: PartSpec<Comment> = {
 	encode: (c) => ({
 		a: formatAddress(c.address),
 		author: c.author,
 		text: c.text,
+		threaded: c.replies !== undefined,
 		...(c.date !== undefined ? { date: c.date } : {}),
 		...(c.threadedXml !== undefined ? { threadedXml: c.threadedXml } : {}),
 		...(c.resolved !== undefined ? { resolved: c.resolved } : {}),
@@ -71,6 +75,7 @@ export const commentSpec: PartSpec<Comment> = {
 		if (!isRecord(raw) || !isText(raw.a, 12) || !isText(raw.author, 1024) || !isText(raw.text))
 			return undefined;
 		if (raw.date !== undefined && !isText(raw.date, 64)) return undefined;
+		if (raw.threaded !== undefined && typeof raw.threaded !== 'boolean') return undefined;
 		if (raw.threadedXml !== undefined && !isText(raw.threadedXml, 1_048_576)) return undefined;
 		if (raw.resolved !== undefined && typeof raw.resolved !== 'boolean') return undefined;
 		if (raw.regenerateThreadIds !== undefined && typeof raw.regenerateThreadIds !== 'boolean')
@@ -78,11 +83,13 @@ export const commentSpec: PartSpec<Comment> = {
 		if (raw.threadedPersons !== undefined && !isPersonRecords(raw.threadedPersons))
 			return undefined;
 		const address = parseAddress(raw.a);
-		return address
+		const comment: Comment | undefined = address
 			? {
 					address,
 					author: raw.author,
 					text: raw.text,
+					// A thread with no replies yet is still a thread, not a note.
+					...(raw.threaded === true ? { replies: [] } : {}),
 					...(raw.date !== undefined ? { date: raw.date } : {}),
 					...(raw.threadedXml !== undefined ? { threadedXml: raw.threadedXml } : {}),
 					...(raw.resolved !== undefined ? { resolved: raw.resolved } : {}),
@@ -94,10 +101,13 @@ export const commentSpec: PartSpec<Comment> = {
 						: {}),
 				}
 			: undefined;
+		if (comment && raw.threaded === false) explicitNotes.add(comment);
+		return comment;
 	},
 	fixedKey: (e) => String((e as { a?: unknown }).a),
 	adopt: (decoded, local) => {
-		if (local?.replies) decoded.replies = local.replies;
+		// Replies are separate entries; an explicit note (`threaded: false`) has none to keep.
+		if (local?.replies && !explicitNotes.has(decoded)) decoded.replies = local.replies;
 	},
 };
 

@@ -191,6 +191,23 @@ describe('sharing comments, rules, links, tables and charts', () => {
 		}
 	});
 
+	it('shares a note converted to a comment and a new thread without replies', async () => {
+		const [a, b] = await pair();
+		a.edit.setComment(0, at(0, 0), 'a note', 'Ann');
+		a.edit.setComment(0, at(2, 2), 'a thread', 'Ann', true);
+		sync(a, b);
+		const find = (p: Peer, text: string) =>
+			p.edit.workbook.sheets[0]?.comments.find((c) => c.text === text);
+		expect(find(b, 'a note')?.replies).toBeUndefined();
+		expect(find(b, 'a thread')?.replies).toEqual([]);
+		a.edit.convertNotesToComments();
+		sync(a, b);
+		expect(find(b, 'a note')?.replies).toEqual([]);
+		a.edit.undo();
+		sync(a, b);
+		expect(find(b, 'a note')?.replies).toBeUndefined();
+	});
+
 	it('shares conditional formats, validations and links; one rule per entry', async () => {
 		const [a, b] = await pair();
 		const before = b.edit.workbook.sheets[0]?.conditionalFormats.length ?? 0;
