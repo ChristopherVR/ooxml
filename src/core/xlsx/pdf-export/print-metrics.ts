@@ -89,13 +89,15 @@ function calcGridMetrics(
 			? Math.floor(suppliedAdvance * (font.size ?? 11) * 20 + 1e-7) / 15
 			: digit;
 	const column = (width: number) => Math.max(0, Math.round(width * digit * 15) / 15);
+	const authoredColumn = (width: number) =>
+		Math.max(0, Math.round(width * explicitDigit * 15) / 15);
 	const base = sheet.format?.baseColWidth;
 	const displayPadding = (COLUMN_PADDING_PX * displayScale) / digit;
 	// With no authored base, the default width already includes the reference screen's padding.
 	const implicitWidth = 8.5 + (COLUMN_PADDING_PX * (displayScale - 1)) / digit;
 	const defaultColumn =
 		sheet.defaultColWidth && sheet.defaultColWidth > 0
-			? column(sheet.defaultColWidth)
+			? authoredColumn(sheet.defaultColWidth)
 			: base && base > 0
 				? column(base + displayPadding)
 				: name === 'arial'
@@ -116,7 +118,7 @@ function calcGridMetrics(
 	const metrics = createPrintGridMetrics(sheet, {
 		defaultColumn,
 		defaultRow: sheet.format?.zeroHeight ? 0 : defaultRow,
-		column: (width) => Math.max(0, Math.round(width * explicitDigit * 15) / 15),
+		column: authoredColumn,
 		row,
 	});
 	return {

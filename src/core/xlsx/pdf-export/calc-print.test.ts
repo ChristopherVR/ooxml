@@ -121,6 +121,24 @@ it('truncates each Calc-authored row to the printer grid', async () => {
 	expect(third.y - first.y).toBeCloseTo((2 * 449 * 72) / 2540, 3);
 });
 
+it('converts authored Calc default and individual column widths alike', async () => {
+	const workbook = createWorkbook();
+	workbook.styles[0]!.font = { name: 'Calibri', size: 11 };
+	workbook.sheets[0]!.defaultColWidth = 8.70703125;
+	const edit = createEditSession(workbook);
+	edit.setColumnWidth(0, [1], 8.70703125);
+	for (const [col, label] of ['First', 'Second', 'Third'].entries())
+		edit.setCellValue(0, 0, col, label);
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const { spans } = await (await openPdf(bytes)).page(0);
+	const first = spans.find(({ text }) => text === 'First');
+	const second = spans.find(({ text }) => text === 'Second');
+	const third = spans.find(({ text }) => text === 'Third');
+	if (!first || !second || !third) throw new Error('Expected text from all three columns');
+	expect(second.x - first.x).toBeCloseTo(48.274, 2);
+	expect(third.x - second.x).toBeCloseTo(48.274, 2);
+});
+
 it('recomputes an automatically sized Calc row with a saved thick border flag', () => {
 	const workbook = createWorkbook();
 	const sheet = workbook.sheets[0]!;

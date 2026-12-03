@@ -357,6 +357,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       table-style fixture matches the reference.
 - [x] **P2** Calc PDF snaps each row of a Calc-authored sheet to the printer grid. This keeps
       shaded rows aligned across the page-view workbook.
+- [x] **P2** Calc PDF imports authored default and individual column widths using the same
+      character-width conversion. Both pages of the saved 10 mm row-height workbook match.
 - [x] **P2** Calc PDF respects regular header and footer font styles saved as Normal or Normál.
       It keeps the reference-device spacing when a local fallback font supplies the glyphs.
 - [x] **P2** Calc PDF positions header and footer fields using the advances of the preceding
