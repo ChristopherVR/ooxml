@@ -180,11 +180,17 @@ function region(
 	};
 }
 
-/** The column a line sits in from edge to edge, if it crosses no gutter. */
+/**
+ * The column a line sits in, if it crosses no gutter: it stays clear of the columns on either
+ * side, which tolerates a line a little wider than the region's own lines of that column.
+ */
 function columnOf(line: Line, band: ColumnBand): number {
 	const slack = Math.max(2, line.size * 0.2);
-	return band.bounds.findIndex(
-		([left, right]) => line.left >= left - slack && line.right <= right + slack,
+	const { bounds } = band;
+	return bounds.findIndex(
+		([left, right], index) =>
+			line.left >= (index > 0 ? bounds[index - 1]![1] : left) - slack &&
+			line.right <= (index < bounds.length - 1 ? bounds[index + 1]![0] : right) + slack,
 	);
 }
 
@@ -192,7 +198,9 @@ function columnOf(line: Line, band: ColumnBand): number {
  * How many of the lines just above a column region belong to it: columns whose first lines never
  * share a baseline (paragraph spacing offsets them) start above the first line with ink on both
  * sides of the gutter. Each such line stays inside one column, and together they reach more than
- * one column, so a heading over the first column alone stays above the region (#695).
+ * one column, so a heading over the first column alone stays above the region (#695). The end
+ * of a full-width paragraph (lines in the first column right under a line that crosses the
+ * gutter) stays above too.
  */
 function linesAbove(single: Line[], band: ColumnBand): number {
 	let count = 0;
@@ -205,6 +213,19 @@ function linesAbove(single: Line[], band: ColumnBand): number {
 		reached.add(column);
 		below = line.baseline;
 		count++;
+	}
+	let begin = single.length - count;
+	let previous = single[begin - 1];
+	if (previous && columnOf(previous, band) < 0) {
+		while (
+			begin < single.length &&
+			columnOf(single[begin]!, band) === 0 &&
+			single[begin]!.baseline - previous.baseline <= 1.6 * single[begin]!.size
+		)
+			previous = single[begin++]!;
+		count = single.length - begin;
+		reached.clear();
+		for (const line of single.slice(begin)) reached.add(columnOf(line, band));
 	}
 	if (reached.size < 2) return 0;
 	const above = single.slice(single.length - count);

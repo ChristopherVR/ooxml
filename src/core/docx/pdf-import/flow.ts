@@ -136,8 +136,16 @@ export function pageFlow(
 			// Equal columns can share a continuous paragraph. Unequal columns keep their own flow.
 			const last = previous[previous.length - 1];
 			const first = items[0];
+			// A column can start lower than the region (the columns' first lines alternate); a
+			// larger first line on the region's first baseline does not.
+			const drop = first ? itemTop(first) - band.top : 0;
+			const offset =
+				first?.kind === 'paragraph' && drop > Math.max(2, 0.4 * first.lines[0]!.size) ? drop : 0;
 			if (layout.widths) {
-				if (k > 0 && first?.kind === 'paragraph') first.columnBreakBefore = true;
+				if (k > 0 && first?.kind === 'paragraph') {
+					first.columnBreakBefore = true;
+					if (offset) first.spaceBefore = Math.max(first.spaceBefore, offset);
+				}
 			} else if (
 				last?.kind === 'paragraph' &&
 				first?.kind === 'paragraph' &&
@@ -153,11 +161,13 @@ export function pageFlow(
 				spaceFromAbove(items);
 				// The gap before a column region belongs above both columns. Spacing the
 				// first paragraph alone would put the second column higher on the page.
+				// Only the part down to the region's top: the first column keeps its own offset.
 				const above = flow.items.at(-1);
 				if (above?.kind === 'paragraph' && first?.kind === 'paragraph' && first.spaceBefore) {
-					above.spaceAfter = first.spaceBefore;
-					first.spaceBefore = 0;
-				}
+					above.spaceAfter = Math.max(0, first.spaceBefore - offset);
+					first.spaceBefore = Math.min(first.spaceBefore, offset);
+				} else if (first?.kind === 'paragraph' && offset)
+					first.spaceBefore = Math.max(first.spaceBefore, offset);
 			}
 			flow.items.push(...items);
 			flow.layouts.push(...items.map(() => layout));
