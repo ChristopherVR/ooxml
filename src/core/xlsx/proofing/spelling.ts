@@ -1,32 +1,13 @@
 // The text Review > Spelling walks: the worksheet's text constants in row-major order, split into
-// words, and the replacement of one word of a cell's text.
+// words by the shared tokenizer (`text/spelling-tokens`).
 import type { CellAddress } from '../address';
 import type { Worksheet } from '../model';
-
-export interface SpellingToken {
-	word: string;
-	/** Offset of the word in the cell's text. */
-	start: number;
-}
+import { spellingTokens, type SpellingToken } from '../../text/spelling-tokens';
 
 export interface SpellingTarget {
 	at: CellAddress;
 	text: string;
 	tokens: SpellingToken[];
-}
-
-const WORD = /[\p{L}\p{M}][\p{L}\p{M}\p{N}'’]*/gu;
-const SKIP = /^(https?:\/\/|www\.|mailto:)|@/iu;
-
-/** The words of `text` worth checking: letters only, two or more, no URLs or addresses. */
-export function spellingTokens(text: string): SpellingToken[] {
-	if (SKIP.test(text.trim())) return [];
-	const out: SpellingToken[] = [];
-	for (const match of text.matchAll(WORD)) {
-		const word = match[0].replace(/['’]+$/u, '');
-		if (word.length >= 2 && !/^\p{Lu}+$/u.test(word)) out.push({ word, start: match.index });
-	}
-	return out;
 }
 
 /**
@@ -61,9 +42,4 @@ export function spellingTargets(
 		}
 	}
 	return { targets, skipped };
-}
-
-/** `text` with the word at `start` (as long as `word`) replaced. */
-export function replaceWordAt(text: string, start: number, word: string, to: string): string {
-	return text.slice(0, start) + to + text.slice(start + word.length);
 }

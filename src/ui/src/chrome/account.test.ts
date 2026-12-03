@@ -94,3 +94,30 @@ describe('office-ui-account', () => {
 		expect(root.activeElement?.getAttribute('data-color')).toBe('#ca8a04');
 	});
 });
+
+describe('host profile', () => {
+	it('shows a signed-in card with https links only and announces sign-out', async () => {
+		const account = document.createElement('office-ui-account') as HTMLElement & {
+			hostProfile?: unknown;
+			updateComplete: Promise<unknown>;
+		};
+		document.body.append(account);
+		account.hostProfile = {
+			name: 'Ada Lovelace',
+			email: 'ada@example.com',
+			avatarUrl: 'javascript:alert(1)',
+			manageUrl: 'https://example.com/account',
+			canSignOut: true,
+		};
+		await account.updateComplete;
+		const root = account.shadowRoot!;
+		expect(root.querySelector('.name')?.textContent).toBe('Ada Lovelace');
+		expect(root.querySelector('img')).toBeNull();
+		expect(root.querySelector('a')?.getAttribute('href')).toBe('https://example.com/account');
+		expect(root.querySelector('input')).toBeNull();
+		const signOut = vi.fn();
+		account.addEventListener('office-account-sign-out', signOut);
+		root.querySelector<HTMLButtonElement>('.actions button')!.click();
+		expect(signOut).toHaveBeenCalledOnce();
+	});
+});

@@ -214,7 +214,21 @@ export function reviewCommands(): Command[] {
 			run: async (ctx) => {
 				const t = target(ctx);
 				if (!t) return;
-				const count = t.workbook.sheets.reduce((n, s) => n + s.comments.filter(isNote).length, 0);
+				// A sheet whose objects are protected keeps its notes, as Excel refuses to edit them.
+				const sheets = t.workbook.sheets.flatMap((sheet, index) =>
+					sheet.comments.some(isNote) ? [{ sheet, index }] : [],
+				);
+				const open = sheets.filter(
+					({ sheet }) => !sheet.protection?.sheet || sheet.protection.allow?.includes('objects'),
+				);
+				const skipped = sheets.filter((entry) => !open.includes(entry));
+				if (!open.length)
+					return void ctx.toast(
+						ctx.t('Notes on protected sheets were not converted: {sheets}.', {
+							sheets: skipped.map(({ sheet }) => sheet.name).join(', '),
+						}),
+						'warning',
+					);
 				const ok = await confirmDialog(ctx, {
 					heading: 'Convert to Comments',
 					message:
@@ -222,8 +236,26 @@ export function reviewCommands(): Command[] {
 					okLabel: 'Convert',
 				});
 				if (!ok) return;
-				t.session.convertNotesToComments();
-				ctx.toast(ctx.t('{count} notes converted to comments.', { count }), 'info');
+				let count = 0;
+				t.session.batch('Convert notes to comments', () => {
+					for (const { index } of open) count += t.session.convertNotesToComments(index);
+				});
+				ctx.toast(
+					ctx.t(
+						count === 1
+							? '{count} note converted to a comment.'
+							: '{count} notes converted to comments.',
+						{ count },
+					),
+					'info',
+				);
+				if (skipped.length)
+					ctx.toast(
+						ctx.t('Notes on protected sheets were not converted: {sheets}.', {
+							sheets: skipped.map(({ sheet }) => sheet.name).join(', '),
+						}),
+						'warning',
+					);
 			},
 		}),
 		viewing({

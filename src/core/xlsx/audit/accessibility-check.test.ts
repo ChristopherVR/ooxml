@@ -36,3 +36,31 @@ it('caps findings per rule and flags truncation', () => {
 	expect(report.issues).toHaveLength(2);
 	expect(report.truncated).toBe(true);
 });
+
+it('reports pale text on the default white background', () => {
+	const workbook = createWorkbook({ sheets: ['Data'] });
+	const session = createEditSession(workbook);
+	session.setCellInput(0, 0, 0, 'faint');
+	session.applyStyle(0, [{ start: { row: 0, col: 0 }, end: { row: 0, col: 0 } }], {
+		font: { color: { rgb: 'FFEEEEEE' } },
+	});
+	session.setCellInput(0, 1, 0, 'plain');
+	const rules = checkAccessibility(workbook).issues.filter((i) => i.rule === 'low-contrast');
+	expect(rules.map((i) => i.subject)).toEqual(['faint']);
+});
+
+it('flags unclear link text from indexed hyperlinks', () => {
+	const workbook = createWorkbook({ sheets: ['Data'] });
+	const session = createEditSession(workbook);
+	session.setCellInput(0, 0, 0, 'click here');
+	session.setCellInput(0, 1, 0, 'Annual report');
+	session.setHyperlink(
+		0,
+		{ start: { row: 0, col: 0 }, end: { row: 1, col: 0 } },
+		{
+			target: 'https://example.com/',
+		},
+	);
+	const found = checkAccessibility(workbook).issues.filter((i) => i.rule === 'unclear-hyperlink');
+	expect(found.map((i) => i.subject)).toEqual(['click here']);
+});

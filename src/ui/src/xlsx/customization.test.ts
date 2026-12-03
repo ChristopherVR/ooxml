@@ -74,7 +74,7 @@ describe('<xlsx-editor> customization', () => {
 				],
 			},
 		});
-		expect(navIds(element)).toEqual(['info', 'save', 'print', 'share', 'close', 'host.policies']);
+		expect(navIds(element)).toEqual(['info', 'save', 'print', 'share', 'host.policies']);
 		backstage(element).dispatchEvent(
 			new CustomEvent('office-backstage-select', {
 				detail: { id: 'host.policies' },

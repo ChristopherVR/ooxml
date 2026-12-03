@@ -44,3 +44,4 @@ export {
 	tokenizeHtml,
 	type HtmlToken,
 } from './html-tokens';
+export { replaceWordAt, spellingTokens, type SpellingToken } from './spelling-tokens';

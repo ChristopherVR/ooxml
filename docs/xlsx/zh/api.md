@@ -103,7 +103,7 @@ editor.customization = {
 | `readonly-change`      | `{ readOnly, locked, hostReadOnly }`                                                                  |                                                                |
 | `ribbon-action`        | `{ id }`                                                                                              | 执行了一个功能区命令。                                         |
 | `ribbon-customize`     | `{ hiddenActions }`                                                                                   | 用户更改了显示哪些功能区命令（“文件 > 选项 > 自定义功能区”）。 |
-| `file-command`         | `{ command: 'new' \| 'open' \| 'save' \| 'saveAs' \| 'export' \| 'exportCsv' \| 'print' \| 'share' }` | **可取消**：调用 `preventDefault()` 以自行处理。               |
+| `file-command`         | `{ command: 'new' \| 'open' \| 'save' \| 'saveAs' \| 'export' \| 'exportCsv' \| 'print' \| 'share' \| 'close' }` | **可取消**：调用 `preventDefault()` 以自行处理。               |
 | `selection-change`     | `{ sheet, ref, active }`                                                                              | `ref` 为所选区域，`active` 为活动单元格。                      |
 | `sheet-change`         | `{ index, name }`                                                                                     |                                                                |
 | `dirty-change`         | `{ dirty }`                                                                                           |                                                                |

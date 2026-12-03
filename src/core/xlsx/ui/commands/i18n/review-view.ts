@@ -23,6 +23,30 @@ export const REVIEW_VIEW_STRINGS: Translations = {
 		'¿Convertir todas las notas de este libro en comentarios? Las notas se convierten en comentarios encadenados.',
 		'要将此工作簿中的所有批注转换为注释吗？批注将变为带线索的注释。',
 	],
+	'{count} note converted to a comment.': [
+		'{count} note convertie en commentaire.',
+		'{count} Notiz in einen Kommentar konvertiert.',
+		'{count} nota convertida en comentario.',
+		'已将 {count} 条批注转换为注释。',
+	],
+	'Notes on protected sheets were not converted: {sheets}.': [
+		'Les notes des feuilles protégées n’ont pas été converties : {sheets}.',
+		'Notizen auf geschützten Blättern wurden nicht konvertiert: {sheets}.',
+		'Las notas de las hojas protegidas no se convirtieron: {sheets}.',
+		'受保护工作表上的批注未转换：{sheets}。',
+	],
+	'Formulas, spilled or array results and cells with mixed formatting cannot be replaced.': [
+		'Les formules, les résultats répandus ou matriciels et les cellules à mise en forme mixte ne peuvent pas être remplacés.',
+		'Formeln, übergelaufene oder Matrixergebnisse und Zellen mit gemischter Formatierung können nicht ersetzt werden.',
+		'No se pueden reemplazar fórmulas, resultados derramados o de matriz ni celdas con formato mixto.',
+		'无法替换公式、溢出或数组结果以及包含混合格式的单元格。',
+	],
+	'Type a name first.': [
+		'Saisissez d’abord un nom.',
+		'Geben Sie zuerst einen Namen ein.',
+		'Escriba primero un nombre.',
+		'请先输入名称。',
+	],
 	'{count} notes converted to comments.': [
 		'{count} notes converties en commentaires.',
 		'{count} Notizen in Kommentare konvertiert.',
@@ -56,6 +80,7 @@ export const REVIEW_VIEW_STRINGS: Translations = {
 	'Translating...': ['Traduction...', 'Übersetzung läuft...', 'Traduciendo...', '正在翻译...'],
 	'Look Up': ['Rechercher', 'Nachschlagen', 'Buscar', '查找'],
 	'Look up': ['Rechercher', 'Nachschlagen', 'Buscar', '查找'],
+	'Checking...': ['Vérification...', 'Prüfung läuft...', 'Comprobando...', '正在检查...'],
 	'Looking up...': ['Recherche...', 'Suche läuft...', 'Buscando...', '正在查找...'],
 	Synonyms: ['Synonymes', 'Synonyme', 'Sinónimos', '同义词'],
 	'No synonyms found.': [
@@ -285,6 +310,36 @@ export const REVIEW_VIEW_STRINGS: Translations = {
 	],
 	Training: ['Formation', 'Schulung', 'Formación', '培训'],
 	Feedback: ['Commentaires', 'Feedback', 'Comentarios', '反馈'],
+	'Notes: edit, delete, show or hide, and convert to comments': [
+		'Notes : modifier, supprimer, afficher ou masquer, et convertir en commentaires',
+		'Notizen: bearbeiten, löschen, anzeigen oder ausblenden und in Kommentare konvertieren',
+		'Notas: editar, eliminar, mostrar u ocultar y convertir en comentarios',
+		'批注：编辑、删除、显示或隐藏，以及转换为注释',
+	],
+	'Check Accessibility pane with go-to and fixes': [
+		'Volet Vérifier l’accessibilité avec accès direct et corrections',
+		'Bereich „Barrierefreiheit prüfen“ mit Sprung zur Stelle und Korrekturen',
+		'Panel Comprobar accesibilidad con ir a y correcciones',
+		'检查辅助功能窗格，支持转到和修复',
+	],
+	'Spelling, Thesaurus and Translate through host-supplied providers': [
+		'Orthographe, synonymes et traduction via des fournisseurs de l’hôte',
+		'Rechtschreibung, Thesaurus und Übersetzung über Anbieter des Hosts',
+		'Ortografía, sinónimos y traducción mediante proveedores del host',
+		'通过宿主提供的服务实现拼写检查、同义词库和翻译',
+	],
+	'Macros (VBA is kept in the file but never run or listed)': [
+		'Macros (VBA est conservé dans le fichier mais jamais exécuté ni listé)',
+		'Makros (VBA bleibt in der Datei erhalten, wird aber weder ausgeführt noch aufgelistet)',
+		'Macros (VBA se conserva en el archivo, pero nunca se ejecuta ni se enumera)',
+		'宏（VBA 保留在文件中，但从不运行或列出）',
+	],
+	'The View > Window group (New Window, Arrange All, Side by Side): one window per workbook': [
+		'Le groupe Affichage > Fenêtre (Nouvelle fenêtre, Réorganiser tout, Côte à côte) : une fenêtre par classeur',
+		'Die Gruppe Ansicht > Fenster (Neues Fenster, Alle anordnen, Nebeneinander): ein Fenster pro Arbeitsmappe',
+		'El grupo Vista > Ventana (Nueva ventana, Organizar todo, En paralelo): una ventana por libro',
+		'“视图”>“窗口”组（新建窗口、全部重排、并排查看）：每个工作簿一个窗口',
+	],
 	'Discard unsaved changes and close this workbook?': [
 		'Abandonner les modifications non enregistrées et fermer ce classeur ?',
 		'Nicht gespeicherte Änderungen verwerfen und diese Arbeitsmappe schließen?',

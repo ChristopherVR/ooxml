@@ -123,6 +123,13 @@ for (const framework of FRAMEWORKS)
 				'Your host did not configure this proofing service.',
 			);
 		}
+		// F7 and Shift+F7 are bound, but with no provider they open nothing.
+		await grid(page).focus();
+		await page.keyboard.press('F7');
+		await page.keyboard.press('Shift+F7');
+		await expect(
+			editor(page).locator('[data-dialog="spelling"], [data-dialog="thesaurus"]'),
+		).toHaveCount(0);
 		// An edit makes the workbook dirty, so Close prompts; Cancel keeps it, Discard closes it.
 		await goToCell(page, 'B2');
 		await page.keyboard.type('x');

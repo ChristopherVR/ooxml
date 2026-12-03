@@ -5,6 +5,8 @@ export * from './cloud-files';
 export * from './backstage';
 export * from './capabilities';
 export * from './customization';
+export * from './proofing';
+export * from './host-account';
 export * from './menu-commands';
 export * from './regions';
 export * from './versioned-storage';

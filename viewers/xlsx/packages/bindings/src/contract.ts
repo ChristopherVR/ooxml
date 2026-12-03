@@ -124,7 +124,7 @@ export interface EditorEventOptions {
 		  ) => void)
 		| undefined;
 	/**
-	 * A File command (new, open, save, saveAs, export, exportCsv, print) is about to run. The event is
+	 * A File command (new, open, save, saveAs, export, exportCsv, print, share, close) is about to run. The event is
 	 * cancelable: call `event.preventDefault()` to take the command over yourself.
 	 */
 	onFileCommand?: ((event: CustomEvent<FileCommandDetail>) => void) | undefined;

@@ -1,13 +1,8 @@
 // Review > Spelling (F7): walks the active sheet's text constants from the active cell with a
 // host-supplied provider (`customization.proofing.spelling`). Nothing is checked, and nothing
 // leaves the editor, until the user starts the command.
-import {
-	replaceWordAt,
-	spellingTargets,
-	type CellAddress,
-	type SpellingTarget,
-	spellingTokens,
-} from 'ooxml-core/xlsx';
+import { spellingTargets, type CellAddress, type SpellingTarget } from 'ooxml-core/xlsx';
+import { replaceWordAt, spellingTokens } from 'ooxml-core/text';
 import { target as sheetTarget, type EditorContext } from 'ooxml-core/xlsx/ui';
 import { customizationOf } from '../customization';
 import { button, showDialog } from './frame';
@@ -18,6 +13,7 @@ const CHUNK = 400;
 async function misspelled(
 	ctx: EditorContext,
 	targets: readonly SpellingTarget[],
+	signal: AbortSignal,
 ): Promise<Map<string, readonly string[]>> {
 	const provider = customizationOf(ctx).proofing.spelling;
 	const words = [...new Set(targets.flatMap((t) => t.tokens.map((token) => token.word)))];
@@ -25,7 +21,8 @@ async function misspelled(
 	if (!provider) return found;
 	const language = customizationOf(ctx).proofing.language ?? ctx.locale();
 	for (let i = 0; i < words.length; i += CHUNK) {
-		const result = await provider.check(words.slice(i, i + CHUNK), { language });
+		if (signal.aborted) return found;
+		const result = await provider.check(words.slice(i, i + CHUNK), { language, signal });
 		for (const [word, suggestions] of Object.entries(result)) found.set(word, suggestions);
 	}
 	return found;
@@ -51,11 +48,8 @@ export async function openSpelling(ctx: EditorContext): Promise<void> {
 		(target) => target.at.row > at.row || (target.at.row === at.row && target.at.col >= at.col),
 	);
 	const targets = startIndex <= 0 ? all : [...all.slice(startIndex), ...all.slice(0, startIndex)];
-	const unknown = await misspelled(ctx, targets).catch(() => undefined);
-	if (!unknown) {
-		ctx.toast(ctx.t('The spelling provider could not check this sheet.'), 'error');
-		return;
-	}
+	let unknown = new Map<string, readonly string[]>();
+	const abort = new AbortController();
 	const ignored = new Set<string>();
 	let cell = 0;
 	let offset = 0;
@@ -175,6 +169,20 @@ export async function openSpelling(ctx: EditorContext): Promise<void> {
 			status,
 			row(ctx, ...actions),
 		],
-		opened: show,
+		opened: () => {
+			for (const action of actions) action.disabled = true;
+			status.textContent = ctx.t('Checking...');
+			void misspelled(ctx, targets, abort.signal)
+				.then((found) => {
+					if (abort.signal.aborted) return;
+					unknown = found;
+					show();
+				})
+				.catch(() => {
+					if (abort.signal.aborted) return;
+					status.textContent = ctx.t('The spelling provider could not check this sheet.');
+				});
+		},
 	});
+	abort.abort();
 }

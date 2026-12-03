@@ -63,3 +63,16 @@ it('edits, deletes, pins and converts notes without touching threads', async () 
 	expect(workbook.sheets[0]!.comments.map((c) => c.text)).toEqual(['A thread']);
 	expect(on('review.convert-to-comments')).toBe(false);
 });
+
+it('does not convert notes on sheets whose objects are protected', async () => {
+	const workbook = createWorkbook({ sheets: ['Open', 'Locked'] });
+	const ctx = createTestContext(workbook, { grid: {} });
+	ctx.commands.registerAll(reviewCommands());
+	ctx.session()!.setComment(1, { row: 0, col: 0 }, 'Held note', 'Ana');
+	workbook.sheets[1]!.protection = { sheet: true } as never;
+	await ctx.commands.run('review.convert-to-comments');
+	expect(workbook.sheets[1]!.comments[0]!.replies).toBeUndefined();
+	expect(ctx.toasts.map((t) => t.message)).toEqual([
+		'Notes on protected sheets were not converted: Locked.',
+	]);
+});

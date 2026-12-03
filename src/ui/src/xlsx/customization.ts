@@ -20,16 +20,14 @@ import {
 	type EditorContext,
 	type ExcelBackstagePage,
 	type ExcelCapabilityId,
-	type ExcelAccountProfile,
 	type ExcelCustomization,
-	type ExcelHelpLinks,
 	type ExcelMenuCommand,
 	type ExcelMenuContext,
 	type ExcelMenuKind,
 	activeRef,
 	selectionRef,
 } from 'ooxml-core/xlsx/ui';
-import type { ExcelProofingProviders } from 'ooxml-core/xlsx';
+import type { HostAccountProfile, HostHelpLinks, ProofingProviders } from 'ooxml-core/embedding';
 import { helpLinkUsable } from './help-links';
 
 /** A customisation resolved into what each render site asks. */
@@ -49,9 +47,9 @@ export interface ResolvedExcelCustomization {
 	readonly fileHidden: boolean;
 	/** Help tab buttons without a host link. */
 	readonly hiddenHelp: ReadonlySet<string>;
-	readonly proofing: ExcelProofingProviders;
-	readonly account: ExcelAccountProfile | undefined;
-	readonly help: ExcelHelpLinks;
+	readonly proofing: ProofingProviders;
+	readonly account: HostAccountProfile | undefined;
+	readonly help: HostHelpLinks;
 }
 
 /** Resolves a host customisation (none: everything on, nothing added). */

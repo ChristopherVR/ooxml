@@ -12,7 +12,9 @@
  */
 import type { HostBackstagePage } from './backstage';
 import type { EditorCapabilities } from './capabilities';
+import type { HostAccountProfile, HostHelpLinks } from './host-account';
 import type { HostMenuCommand } from './menu-commands';
+import type { ProofingProviders } from './proofing';
 
 /** The id every product gives its File tab (and the backstage behind it) in `ribbon.hiddenTabs`. */
 export const FILE_RIBBON_TAB = 'file';
@@ -46,6 +48,12 @@ export interface EditorCustomization<
 	ribbon?: EditorRibbonCustomization<Tab>;
 	backstage?: EditorBackstageCustomization<Renderer>;
 	contextMenu?: EditorContextMenuCustomization<MenuContext>;
+	/** Bring-your-own Spelling, Thesaurus and Translate; each command is disabled without one. */
+	proofing?: ProofingProviders;
+	/** The profile File > Account shows. */
+	account?: HostAccountProfile;
+	/** Help, Training and Feedback links; a button without a link is hidden. */
+	help?: HostHelpLinks;
 }
 
 /** Right-click menu customisation every product supports. */

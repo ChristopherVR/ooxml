@@ -13,7 +13,6 @@ import {
 } from 'ooxml-core/xlsx';
 import { readableTextColor } from 'ooxml-core/color';
 import { sheetLocked, type EditorContext } from 'ooxml-core/xlsx/ui';
-import { textPrompt } from './dialogs/prompts';
 import { setDrawingSelection } from './drawing-selection';
 
 const SECTIONS: readonly AccessibilitySeverity[] = ['error', 'warning', 'tip'];
@@ -139,17 +138,7 @@ async function fix(ctx: EditorContext, issue: AccessibilityIssue): Promise<void>
 			return;
 		}
 		case 'default-sheet-name':
-			await textPrompt(ctx, {
-				name: 'rename-sheet-accessibility',
-				heading: 'Rename Sheet',
-				label: 'Sheet name',
-				value: sheet.name,
-				validate: (value) => (value.trim() ? undefined : 'Type a name first.'),
-				apply: (value) => {
-					const index = session.workbook.sheets.indexOf(sheet);
-					if (index >= 0) session.renameSheet(index, value.trim());
-				},
-			});
+			await ctx.dialogs.open('rename-sheet', issue.sheet);
 			return;
 		default:
 			return;
@@ -189,7 +178,9 @@ export function createAccessibilityPane(ctx: EditorContext, element: HTMLElement
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const rescan = () => {
 		const workbook = ctx.workbook();
-		const report = workbook ? checkAccessibility(workbook) : { issues: [], truncated: false };
+		const report = workbook
+			? checkAccessibility(workbook, { maxCells: 50_000 })
+			: { issues: [], truncated: false };
 		issues = report.issues;
 		truncated = report.truncated;
 		dirty = false;

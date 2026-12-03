@@ -97,6 +97,17 @@ describe('installKeyboard', () => {
 		expect(actions).toEqual(['help']);
 	});
 
+	it('binds F7 to Spelling and Shift+F7 to Thesaurus', () => {
+		const { core, host } = setup();
+		const spelling = spyCommand('review.spelling');
+		const thesaurus = spyCommand('review.thesaurus');
+		core.commands.registerAll([spelling, thesaurus]);
+		expect(press(host, { key: 'F7' }).defaultPrevented).toBe(true);
+		expect(press(host, { key: 'F7', shiftKey: true }).defaultPrevented).toBe(true);
+		expect(spelling.runs).toHaveLength(1);
+		expect(thesaurus.runs).toHaveLength(1);
+	});
+
 	it('leaves handled events and typing in text fields alone, except global shortcuts', () => {
 		const { host, bold, save, input } = setup();
 		const handled = new KeyboardEvent('keydown', {

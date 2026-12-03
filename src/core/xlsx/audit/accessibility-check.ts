@@ -4,7 +4,9 @@
 import { contrastRatio, WCAG_TEXT_CONTRAST } from '../../color/contrast';
 import type { CellAddress, CellRange } from '../address';
 import { forEachCell } from '../cells';
-import { cellView } from '../layout/cell-view';
+import { cellView, effectiveStyleId } from '../layout/cell-view';
+import { cellKey } from '../address';
+import { styleAt } from '../styles';
 import type { Hyperlink, Workbook, Worksheet } from '../model';
 
 export type AccessibilitySeverity = 'error' | 'warning' | 'tip';
@@ -39,7 +41,7 @@ export interface AccessibilityIssue {
 export interface AccessibilityCheckOptions {
 	/** Findings kept per rule and sheet (default 100); the rest are counted in `truncated`. */
 	maxPerRule?: number;
-	/** Cells scanned for contrast, merges and links in all (default 250000). */
+	/** Cells scanned for contrast and links in all (default 250000). */
 	maxCells?: number;
 }
 
@@ -79,14 +81,24 @@ function drawingAlt(drawing: Worksheet['drawings'][number]): string | undefined 
 	}
 }
 
-const hasLink = (links: readonly Hyperlink[], row: number, col: number) =>
-	links.find(
-		(l) =>
-			row >= l.range.start.row &&
-			row <= l.range.end.row &&
-			col >= l.range.start.col &&
-			col <= l.range.end.col,
-	);
+/** Hyperlinked cells by key (small links) and the links too large to index. */
+function linkIndex(links: readonly Hyperlink[]): {
+	cells: Set<number>;
+	large: readonly Hyperlink[];
+} {
+	const cells = new Set<number>();
+	const large: Hyperlink[] = [];
+	for (const link of links) {
+		const { start, end } = link.range;
+		if ((end.row - start.row + 1) * (end.col - start.col + 1) > 4096) {
+			large.push(link);
+			continue;
+		}
+		for (let r = start.row; r <= end.row; r++)
+			for (let c = start.col; c <= end.col; c++) cells.add(cellKey(r, c));
+	}
+	return { cells, large };
+}
 
 /** Scans the workbook for what Excel's Accessibility Checker reports (errors, warnings, tips). */
 export function checkAccessibility(
@@ -141,20 +153,37 @@ export function checkAccessibility(
 			truncated = true;
 			return;
 		}
+		const links = linkIndex(sheet.hyperlinks);
+		const linked = (row: number, col: number) =>
+			links.cells.has(cellKey(row, col)) ||
+			links.large.some(
+				(l) =>
+					row >= l.range.start.row &&
+					row <= l.range.end.row &&
+					col >= l.range.start.col &&
+					col <= l.range.end.col,
+			);
 		forEachCell(sheet, (cell, row, col) => {
 			if (budget-- <= 0) {
 				truncated = true;
 				return;
 			}
 			if (typeof cell.value !== 'string' || !cell.value.trim()) return;
-			const link = hasLink(sheet.hyperlinks, row, col);
-			if (link) {
+			if (linked(row, col)) {
 				const text = cell.value.trim();
 				if (UNCLEAR_LINK.test(text) || URL_TEXT.test(text))
 					add('unclear-hyperlink', { kind: 'cell', at: { row, col } }, text);
 			}
+			// Default black text on no fill passes; only styled cells need resolving.
+			const style = styleAt(workbook, effectiveStyleId(sheet, row, col));
+			if (!style.font?.color && !style.fill) return;
 			const view = cellView(workbook, index, row, col);
-			const fill = view.fill && 'background' in view.fill ? view.fill.background : undefined;
+			// A gradient or pattern has no single background; no fill is the white page.
+			const fill = !view.fill
+				? '#ffffff'
+				: 'background' in view.fill
+					? view.fill.background
+					: undefined;
 			if (fill === undefined) return;
 			const ratio = contrastRatio(view.font.color, fill);
 			if (ratio !== undefined && ratio < WCAG_TEXT_CONTRAST)

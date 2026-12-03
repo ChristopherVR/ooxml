@@ -93,6 +93,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
 	{ keys: ['Mod+T', 'Mod+L'], label: 'Create a table', command: 'insert.table' },
 	{ keys: ['Mod+K'], label: 'Insert link', command: 'insert.link' },
 	{ keys: ['Shift+F2'], label: 'New comment', command: 'review.new-comment' },
+	{ keys: ['F7'], label: 'Spelling', command: 'review.spelling' },
+	{ keys: ['Shift+F7'], label: 'Thesaurus', command: 'review.thesaurus' },
 	{ keys: ['Mod+-'], label: 'Delete cells', command: 'cells.delete' },
 	{ keys: ['Mod+Shift++', 'Mod++', 'Mod+Shift+='], label: 'Insert cells', command: 'cells.insert' },
 	{ keys: ['F9'], label: 'Calculate Now', command: 'formulas.calculate-now' },

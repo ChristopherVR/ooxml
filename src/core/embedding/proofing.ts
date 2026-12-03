@@ -1,5 +1,5 @@
-// Host-supplied proofing providers for Review > Spelling, Thesaurus and Translate. Core and the
-// editor ship no dictionary and make no network request: a host that wants these commands passes
+// Host-supplied proofing providers for Spelling, Thesaurus and Translate. Core and the
+// editors ship no dictionary and make no network request: a host that wants these commands passes
 // its own providers (a local dictionary, a service it runs or chooses) in
 // `customization.proofing`; without one the commands are disabled with a reason. Text only leaves
 // the editor for the provider the host configured, and only after the user starts the command.
@@ -37,7 +37,7 @@ export interface TranslationProvider {
 	): Promise<string>;
 }
 
-export interface ExcelProofingProviders {
+export interface ProofingProviders {
 	spelling?: SpellingProvider;
 	thesaurus?: ThesaurusProvider;
 	translation?: TranslationProvider;
