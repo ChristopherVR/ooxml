@@ -104,6 +104,32 @@ export function calcExtendedAxisTicks(
 	);
 }
 
+// The chart drawing device maps the inside of its frame back onto the worksheet.
+export function calcChartDrawingScale(width: number, height: number) {
+	const frameStroke = 27 * CSS_PX_PER_HUNDREDTH_MM;
+	const scale = (extent: number) =>
+		Math.max(CSS_PX_PER_HUNDREDTH_MM, extent - frameStroke) / extent;
+	return { x: scale(width), y: scale(height) };
+}
+
+/** The printer scales a whole-pixel font through the chart's local drawing geometry. */
+export function calcChartDeviceText(
+	size: number,
+	layoutSize: number,
+	scale: { x: number; y: number },
+) {
+	const printerHeight =
+		Math.round((size * scale.y) / CALC_CHART_PRINTER_PIXEL) * CALC_CHART_PRINTER_PIXEL;
+	const fontHeight = Math.round(printerHeight / (CSS_PX_PER_HUNDREDTH_MM * scale.y));
+	return {
+		size: fontHeight * CSS_PX_PER_HUNDREDTH_MM * scale.y,
+		precisePosition: true,
+		pdfDeviceFontSize: fontHeight,
+		pdfLayoutFontSize: layoutSize / CSS_PX_PER_HUNDREDTH_MM,
+		pdfWidthScale: scale.x / scale.y,
+	};
+}
+
 export function calcChartPlaceholderSvg(
 	width: number,
 	height: number,
@@ -117,28 +143,20 @@ export function calcChartPlaceholderSvg(
 	} as const;
 	const first = 'One or more chart types are unsupported in this version';
 	const second = 'of LibreOffice';
-	// The chart drawing device maps the inside of its frame back onto the worksheet.
-	const frameStroke = 27 * CSS_PX_PER_HUNDREDTH_MM;
-	const scaleX = Math.max(CSS_PX_PER_HUNDREDTH_MM, width - frameStroke) / width;
-	const scaleY = Math.max(CSS_PX_PER_HUNDREDTH_MM, height - frameStroke) / height;
-	const fontHeight = Math.round(chartPointsToPixels(10) / CSS_PX_PER_HUNDREDTH_MM) + 1;
+	const scale = calcChartDrawingScale(width, height);
 	const printAttrs = {
 		...attrs,
-		size: fontHeight * CSS_PX_PER_HUNDREDTH_MM * scaleY,
-		precisePosition: true,
-		pdfDeviceFontSize: fontHeight,
-		pdfLayoutFontSize: attrs.size / CSS_PX_PER_HUNDREDTH_MM,
-		pdfWidthScale: scaleX / scaleY,
+		...calcChartDeviceText(chartPointsToPixels(10), attrs.size, scale),
 	};
 	const textWidth = (label: string) =>
-		calcChartTickPosition(chartTextWidth(label, attrs, options)) * scaleX;
+		calcChartTickPosition(chartTextWidth(label, attrs, options)) * scale.x;
 	const messageWidth = textWidth(first) + 3 * CSS_PX_PER_HUNDREDTH_MM;
 	const center = calcChartTickPosition(width / 2);
 	const firstBaseline = calcChartTickPosition(height / 2 - 3);
 	return (
 		rect(center - messageWidth / 2, height / 2 - 15, messageWidth, 30, '#FFFFFF') +
 		text(center, firstBaseline, first, { ...printAttrs, length: messageWidth }) +
-		text(center, firstBaseline + 397 * CSS_PX_PER_HUNDREDTH_MM * scaleY, second, {
+		text(center, firstBaseline + 397 * CSS_PX_PER_HUNDREDTH_MM * scale.y, second, {
 			...printAttrs,
 			length: textWidth(second) + 2 * CSS_PX_PER_HUNDREDTH_MM,
 		})

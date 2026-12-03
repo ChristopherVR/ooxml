@@ -154,7 +154,7 @@ describe('histogram painting', () => {
 		expect(lengths).toContain(11);
 		expect(lengths).toContain(9);
 		expect(svg).toMatch(
-			/<text [^>]*textLength="[\d.]+" data-pdf-proportional-advances="true"[^>]*>[[(]/u,
+			/<text [^>]*textLength="[\d.]+" data-pdf-device-font-size="354"[^>]*>[[(]/u,
 		);
 	});
 

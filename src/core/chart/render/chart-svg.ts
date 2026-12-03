@@ -12,8 +12,11 @@ import { chartAreaRect, chartTextAttributes, chartGradientPaint } from './chart-
 import { chartLegendSvg } from './chart-svg-legend';
 import { chartRichTitleSvg } from './chart-svg-title-text';
 import {
+	calcChartDeviceText,
+	calcChartDrawingScale,
 	calcChartPlaceholder,
 	calcChartPlaceholderSvg,
+	calcChartTickPosition,
 	calcChartTitleInset,
 	CSS_PX_PER_HUNDREDTH_MM,
 	CALC_CHART_PRINTER_PIXEL,
@@ -116,12 +119,25 @@ export function renderChartSvg(
 			: 8 + size + calcInset - (calcExtended ? 2 : 0);
 		const titleCenter =
 			w / 2 - (calcTitleFont && printTitleLayout ? CSS_PX_PER_HUNDREDTH_MM * 2.5 : 0);
-		const titleMarkup = text(titleCenter, baseline, label, {
-			anchor: 'middle',
-			fill: '#404040',
-			...attrs,
-			...(calcTitleFont && calcChartPrintAdvances(label, attrs, options, printTitleLayout)),
-		});
+		const drawingScale = calcExtended ? calcChartDrawingScale(w, h) : undefined;
+
+		const titleMarkup = text(
+			drawingScale ? calcChartTickPosition(titleCenter) : titleCenter,
+			drawingScale ? calcChartTickPosition(baseline) : baseline,
+			label,
+			{
+				anchor: 'middle',
+				fill: '#404040',
+				...attrs,
+				...(calcTitleFont && calcChartPrintAdvances(label, attrs, options, printTitleLayout)),
+				...(drawingScale && {
+					...calcChartDeviceText(size, Math.round(size), drawingScale),
+					length:
+						calcChartTickPosition(calcChartPrintAdvances(label, attrs, options).length) *
+						drawingScale.x,
+				}),
+			},
+		);
 		if (options.calcPrint) foregroundTitle = titleMarkup;
 		else out.push(titleMarkup);
 		if (!model.titleOverlay)

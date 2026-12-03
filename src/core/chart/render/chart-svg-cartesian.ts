@@ -16,10 +16,13 @@ import { pointLabels, type PointMark } from './chart-svg-labels';
 import {
 	CALC_AXIS_LABEL_GAP,
 	CALC_CHART_MARGIN,
+	CALC_CHART_PRINTER_PIXEL,
 	CALC_EXTENDED_AXIS_COLOR,
 	CALC_EXTENDED_AXIS_STROKE,
 	CALC_EXTENDED_VALUE_LABEL_GAP,
 	CSS_PX_PER_HUNDREDTH_MM,
+	calcChartDeviceText,
+	calcChartDrawingScale,
 	calcChartFontSize,
 	calcChartPrintAdvances,
 	calcChartTickPosition,
@@ -96,7 +99,7 @@ export function cartesianAxes(
 				: stockOrCombo
 					? 8 - plotBottomAdjustment + (combo ? 0.065 : 0)
 					: columnMargin
-						? columnMargin + 1.91
+						? columnMargin + 1.91 - CSS_PX_PER_HUNDREDTH_MM
 						: 0
 		: 0;
 	const calcTop = histogram
@@ -106,7 +109,7 @@ export function cartesianAxes(
 			: stockOrCombo
 				? 5 + plotTopAdjustment + (combo ? 0.127 : 0)
 				: columnMargin
-					? columnMargin + 0.83
+					? columnMargin + 0.83 - 2 * CSS_PX_PER_HUNDREDTH_MM
 					: 0;
 	const cats = Math.max(1, model.categories.length);
 	const catW = Math.min(
@@ -298,10 +301,28 @@ export function cartesianAxes(
 					: columnMargin
 						? CALC_AXIS_LABEL_GAP - 2 * CSS_PX_PER_HUNDREDTH_MM
 						: 4;
+	const columnScale =
+		columnMargin && size ? calcChartDrawingScale(size.width, size.height) : undefined;
+	const columnValueBaseline = (t: number, scaleY: number) => {
+		const unit = CSS_PX_PER_HUNDREDTH_MM;
+		// Calc places each tick between integer plot boundaries before drawing the label.
+		const top = Math.floor(plot.y / (scaleY * unit));
+		const bottom = Math.floor((plot.y + plot.h) / (scaleY * unit));
+		const fraction = chartAxisRatio(t, scale, model.axes?.value);
+		const tick = Math.floor(bottom - (bottom - top) * fraction + 1e-9);
+		return (tick + Math.round(valueSize / 3 / unit)) * unit * scaleY;
+	};
+	const columnDeviceFont = columnScale
+		? (Math.round((valueSize * columnScale.y) / CALC_CHART_PRINTER_PIXEL) *
+				CALC_CHART_PRINTER_PIXEL) /
+			(CSS_PX_PER_HUNDREDTH_MM * columnScale.y)
+		: 0;
 	// The extended value labels are vertically centered on the tick on the chart drawing grid.
 	const valueBaseline = extended
 		? calcChartTickPosition(valueSize * 0.345)
 		: valueSize * (columnMargin ? 1 / 3 : calcPlot ? 0.37 : 0.3);
+	const categoryDevice =
+		extended && size ? calcChartDrawingScale(size.width, size.height) : undefined;
 	const categoryLabelGap = extended ? 8 : 3 - plotBottomAdjustment;
 	const columnLabelBaseline = calcHorizontalAxisBaseline(
 		plot.y + plot.h - CSS_PX_PER_HUNDREDTH_MM,
@@ -326,18 +347,32 @@ export function cartesianAxes(
 			if (valueLabels)
 				valueText.push(
 					text(
-						plot.x - valueLabelGap,
-						(columnMargin || combo || extended
-							? calcChartTickPosition(valueLabelY(p))
-							: valueLabelY(p)) + valueBaseline,
+						plot.x -
+							(columnScale
+								? (CALC_AXIS_LABEL_GAP - CSS_PX_PER_HUNDREDTH_MM * 0.75) * columnScale.x
+								: valueLabelGap),
+						columnScale
+							? columnValueBaseline(t, columnScale.y)
+							: (combo || extended ? calcChartTickPosition(valueLabelY(p)) : valueLabelY(p)) +
+									valueBaseline,
 						label,
 						{
 							anchor: 'end',
 							...valueAttrs,
 							...(calcPlot && { size: calcChartFontSize(valueSize), precisePosition: true }),
-							...((extended || columnMargin) &&
-								options &&
-								calcChartPrintAdvances(label, valueAttrs, options)),
+							...(extended && options && calcChartPrintAdvances(label, valueAttrs, options)),
+							...(columnScale &&
+								options && {
+									...calcChartDeviceText(valueSize, Math.round(valueSize), columnScale),
+									length:
+										Math.round(
+											calcChartPrintAdvances(label, valueAttrs, options).length /
+												CSS_PX_PER_HUNDREDTH_MM,
+										) *
+										CSS_PX_PER_HUNDREDTH_MM *
+										columnScale.x,
+									pdfDeviceFontSize: columnDeviceFont,
+								}),
 						},
 					),
 				);
@@ -424,19 +459,31 @@ export function cartesianAxes(
 		else
 			out.push(
 				text(
-					columnMargin ? calcChartTickPosition(p + CSS_PX_PER_HUNDREDTH_MM / 2) : p,
+					columnMargin || categoryDevice
+						? calcChartTickPosition(p + CSS_PX_PER_HUNDREDTH_MM / 2)
+						: p,
 					columnMargin
 						? columnLabelBaseline
 						: (waterfall ? zero : plot.y + plot.h) +
-								(printPlot ? categorySize * 1.58 : categorySize + categoryLabelGap),
+								(printPlot
+									? categorySize * 1.58
+									: categorySize +
+										categoryLabelGap +
+										(categoryDevice ? CSS_PX_PER_HUNDREDTH_MM : 0)),
 					label,
 					{
 						anchor: 'middle',
 						...categoryAttrs,
 						...(columnMargin && { size: calcChartFontSize(categorySize), precisePosition: true }),
-						...((extended || columnMargin) &&
-							options &&
-							calcChartPrintAdvances(label, categoryAttrs, options)),
+						...(columnMargin && options && calcChartPrintAdvances(label, categoryAttrs, options)),
+						...(categoryDevice &&
+							options && {
+								...calcChartDeviceText(categorySize, Math.round(categorySize), categoryDevice),
+								length:
+									calcChartTickPosition(
+										calcChartPrintAdvances(label, categoryAttrs, options).length,
+									) * categoryDevice.x,
+							}),
 					},
 				),
 			);
