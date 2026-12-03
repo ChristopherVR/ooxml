@@ -24,6 +24,18 @@ async function fixture(styles = stylesXml, documentXml = docXml) {
 }
 
 describe('paragraph style catalog', () => {
+	it.each([
+		['', { spacingAfterTwips: 160, lineSpacingTwips: 278, lineSpacingRule: 'auto' }],
+		['<w:pPrDefault/>', {}],
+		['<w:pPrDefault><w:pPr/></w:pPrDefault>', {}],
+	])('resolves Word spacing when document defaults contain %j', async (defaults, expected) => {
+		const styles = `<w:styles xmlns:w="${ns}"><w:docDefaults><w:rPrDefault/>${defaults}</w:docDefaults></w:styles>`;
+		const bytes = await fixture(styles);
+		const loaded = await loadDocx(bytes);
+		expect(loaded.model.paragraphStyles?.docDefaults).toEqual(expected);
+		expect(await loaded.save()).toEqual(bytes);
+	});
+
 	it('uses the last paragraph style marked as default without changing explicitly styled paragraphs', async () => {
 		const zip = await fixture(
 			stylesXml.replace('w:styleId="Derived"', 'w:styleId="Derived" w:default="1"'),

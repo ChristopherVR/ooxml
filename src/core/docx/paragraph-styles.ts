@@ -27,6 +27,7 @@ import { mergeTabStops, parseTabStops } from './tab-stops';
 import { parseParagraphBorders, parseShadingFill } from './table-borders';
 import { alignFromJustification, parseJustification } from './paragraph-alignment';
 import { definedProps } from './defined-props';
+import { twips } from './units';
 import {
 	onOffElement,
 	parseInteger,
@@ -174,8 +175,14 @@ function parseStyleNumbering(
 
 export function parseParagraphStyleCatalog(xml: string | XmlElement): ParagraphStyleCatalog {
 	const root = typeof xml === 'string' ? parseXml(xml).documentElement : xml;
-	const defaults = first(first(root, 'docDefaults'), 'pPrDefault');
-	const pDefaults = first(defaults, 'pPr');
+	const documentDefaults = first(root, 'docDefaults');
+	const paragraphDefaults = first(documentDefaults, 'pPrDefault');
+	// Word uses these settings when the defaults omit pPrDefault entirely. An empty element
+	// sets single spacing with no paragraph gap, just as explicit zero spacing does.
+	const docDefaults: ParagraphFormatting =
+		documentDefaults && !paragraphDefaults
+			? { spacingAfterTwips: twips(160), lineSpacingTwips: twips(278), lineSpacingRule: 'auto' }
+			: parseFormatting(first(paragraphDefaults, 'pPr'));
 	const styles = Object.create(null) as Record<string, ParagraphStyleDefinition>;
 	for (const element of children(root, 'style')) {
 		if (getW(element, 'type') !== 'paragraph') continue;
@@ -195,7 +202,7 @@ export function parseParagraphStyleCatalog(xml: string | XmlElement): ParagraphS
 	const warnings = inheritanceCycleEntries(styles).map(
 		(id) => `Paragraph style inheritance cycle detected at “${id}”; cyclic inheritance is ignored.`,
 	);
-	return { docDefaults: parseFormatting(pDefaults), styles, warnings };
+	return { docDefaults, styles, warnings };
 }
 
 type Resolver<R> = (id: string | undefined) => R | undefined;
