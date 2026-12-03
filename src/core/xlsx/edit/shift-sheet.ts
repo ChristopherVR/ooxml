@@ -1,7 +1,14 @@
 import type { CellRange } from '../address';
 import { putCell } from '../cells';
 import { clearFilteredRows } from '../filter-rows';
-import type { Cell, DrawingAnchor, Table, TableColumn, Worksheet } from '../model';
+import type {
+	Cell,
+	ConditionalFormat,
+	DrawingAnchor,
+	Table,
+	TableColumn,
+	Worksheet,
+} from '../model';
 import { normalizeColumns } from './columns';
 import { assertInsertFits } from './insert-guard';
 import { shiftDataTables } from './shift-data-tables';
@@ -17,8 +24,14 @@ import {
 	splitRangeInBand,
 } from './range-math';
 import { shiftSortStates } from './shift-sort-states';
-import { crossesBand, tornByBand } from './band-guards';
-import { rebaseFormatInBand, rebaseValidationInBand } from './band-rule-anchors';
+import { tornByBand } from './band-guards';
+import {
+	type PristineRules,
+	needsPerRange,
+	numberSplitPriorities,
+	splitFormatInBand,
+	splitValidationInBand,
+} from './band-rule-anchors';
 
 /** Limits a shift to the cells between `lo` and `hi` on the other axis (insert/delete cells). */
 export interface Band {
@@ -33,29 +46,17 @@ export interface Band {
  * breaks, sparklines, x14 extensions, edit ranges, cell watches and smart tags kept as XML. Formulas
  * are rewritten separately (they live on every sheet).
  */
-export function shiftSheetContent(sheet: Worksheet, shift: AxisShift, band?: Band): void {
+export function shiftSheetContent(
+	sheet: Worksheet,
+	shift: AxisShift,
+	band?: Band,
+	pristine?: PristineRules,
+): void {
 	assertInsertFits(sheet, shift, band);
 	const moveRange = (range: CellRange): CellRange | undefined =>
 		band ? shiftRangeInBand(range, shift, band.lo, band.hi) : shiftRange(range, shift);
-	// A conditional format or validation range crossing the band's edge splits: the part inside
-	// the band moves, the rest stays.
-	const cut = band ? crossesBand(shift, band) : () => false;
 	const moveRanges = (range: CellRange): CellRange[] =>
 		band ? splitRangeInBand(range, shift, band.lo, band.hi) : toList(shiftRange(range, shift));
-	// Excel lists the ranges a shift splits along its axis after the ones it leaves whole.
-	const moveAll = (ranges: CellRange[]): CellRange[] => {
-		const other = shift.axis === 'row' ? 'col' : 'row';
-		const splits = (r: CellRange): boolean =>
-			!!band &&
-			r.start[shift.axis] < shift.at &&
-			r.end[shift.axis] >= shift.at &&
-			r.end[other] >= band.lo &&
-			r.start[other] <= band.hi;
-		return [
-			...ranges.filter((r) => !splits(r)).flatMap(moveRanges),
-			...ranges.filter(splits).flatMap(moveRanges),
-		];
-	};
 	// A band shift moves a sort state the band covers whole (its header row included, which the
 	// state does not name: the row above its first row is taken for it).
 	if (band) {
@@ -76,21 +77,33 @@ export function shiftSheetContent(sheet: Worksheet, shift: AxisShift, band?: Ban
 		.filter((m) => !torn(m))
 		.map(moveRange)
 		.filter((m): m is CellRange => !!m && (m.start.row !== m.end.row || m.start.col !== m.end.col));
+	// A rule with several ranges, or one cut by the band's edge, is rebased per range: it splits
+	// into rules when its ranges no longer share a formula (`band-rule-anchors`).
+	const bumps: { above: number; by: number }[] = [];
+	const splitCopies = new Set<ConditionalFormat>();
 	sheet.conditionalFormats = sheet.conditionalFormats
-		.map((cf) => {
-			const ranges = moveAll(cf.ranges);
-			return band && ranges.length && (cf.ranges.length > 1 || cf.ranges.some(cut))
-				? rebaseFormatInBand(cf, ranges, shift, band)
-				: { ...cf, ranges };
+		.flatMap((cf) => {
+			if (!band || !needsPerRange(cf.ranges, shift, band))
+				return [{ ...cf, ranges: cf.ranges.flatMap(moveRanges) }];
+			const copies = splitFormatInBand(pristine?.formats.get(cf) ?? cf, sheet.name, shift, band);
+			const bump = numberSplitPriorities(copies);
+			if (bump) {
+				bumps.push(bump);
+				for (const copy of copies) splitCopies.add(copy);
+			}
+			return copies;
 		})
 		.filter((cf) => cf.ranges.length > 0);
+	for (const cf of sheet.conditionalFormats)
+		if (!splitCopies.has(cf))
+			for (const rule of cf.rules)
+				for (const { above, by } of bumps) if (rule.priority > above) rule.priority += by;
 	sheet.dataValidations = sheet.dataValidations
-		.map((dv) => {
-			const ranges = moveAll(dv.ranges);
-			return band && ranges.length && (dv.ranges.length > 1 || dv.ranges.some(cut))
-				? rebaseValidationInBand(dv, ranges, shift, band)
-				: { ...dv, ranges };
-		})
+		.flatMap((dv) =>
+			band && needsPerRange(dv.ranges, shift, band)
+				? splitValidationInBand(pristine?.validations.get(dv) ?? dv, sheet.name, shift, band)
+				: [{ ...dv, ranges: dv.ranges.flatMap(moveRanges) }],
+		)
 		.filter((dv) => dv.ranges.length > 0);
 	// The Error Checking rules switched off for ranges move with their cells.
 	if (sheet.ignoredErrors) {

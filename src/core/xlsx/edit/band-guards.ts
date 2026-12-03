@@ -16,6 +16,14 @@ export function bandZone(shift: AxisShift, band: Band): CellRange {
 		: cellRange(band.lo, shift.at, band.hi, MAX_COL);
 }
 
+/** The cells a delete removes: the deleted span across the band. */
+export function deletedCells(shift: AxisShift, band: Band): CellRange {
+	const last = shift.at - shift.count - 1;
+	return shift.axis === 'row'
+		? cellRange(shift.at, band.lo, last, band.hi)
+		: cellRange(band.lo, shift.at, band.hi, last);
+}
+
 /** Whether `range` lies across the band's edge and reaches the cells the shift moves. */
 export function tornByBand(shift: AxisShift, band: Band): (range: CellRange) => boolean {
 	const zone = bandZone(shift, band);

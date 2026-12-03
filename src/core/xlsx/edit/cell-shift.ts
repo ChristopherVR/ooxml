@@ -4,6 +4,7 @@ import { shiftFormulaInBand } from './band-formulas';
 import { assertInsertFits } from './insert-guard';
 import { type EditContext, isWholeColumns, isWholeRows, sheetAt } from './context';
 import type { AxisShift } from './range-math';
+import { capturePristine } from './band-rule-anchors';
 import { rewriteFormulas } from './shift-formulas';
 import { rebaseRulesForDeletion } from './shift-rule-anchors';
 import { tableReach, tornByBand, widenBandForTables } from './band-guards';
@@ -86,10 +87,11 @@ function shiftBand(ctx: EditContext, s: number, range: CellRange, direction: Dir
 		[{ kind: 'shift', sheet: s, shift, band }],
 		() => {
 			rebaseRulesForDeletion(sheet, shift, band);
+			const pristine = capturePristine(sheet, shift, band);
 			rewriteFormulas(ctx.workbook, (formula, formulaSheet) =>
 				shiftFormulaInBand(formula, formulaSheet, sheet.name, shift, band),
 			);
-			shiftSheetContent(sheet, shift, band);
+			shiftSheetContent(sheet, shift, band, pristine);
 		},
 		{ sheet: s, ranges: [r], structural: true },
 	);

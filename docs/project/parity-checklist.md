@@ -545,8 +545,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       A table is moved only when the band spans exactly its columns (rows); a delete inside its
       columns (rows) below the header deletes across the whole table, header names included; every
       other case is refused (`xlsx/edit/band-guards.ts`). Defined names and the print area stay.
-      A rule with several ranges is rebased through the bounding-box anchor when a band moves one
-      range and not another (measured). A sort state moves only when the band covers its whole
+      A rule with several ranges has its formula rewritten for each range as its cells move and
+      splits into one rule per distinct result, as Excel does (measured). A sort state moves only when the band covers its whole
       range, header row included (measured).
 - [ ] **P2** Insert cells and delete cells (a band) still leave a range that crosses the band's edge
       where it is for the edit ranges, ignored errors and hyperlinks of a sheet (not measured); the
@@ -554,7 +554,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (a filtered range often refuses the shift), keeps the saved-markup rule; a column inserted
       into a table by Insert cells is named `Column1` where Excel named it after an old header in
       the recording; deleting every data row of a table keeps a one-row table in Excel, not here;
-      a multi-range rule is not extended into cells inserted inside its bounding box, and Excel's
+      a rule whose bounding-box anchor lies in none of its ranges (Excel splits off the deleted
+      cell with `#REF!` and wraps the other formula to `B1048575`) is not reproduced; Insert cells
+      right over part of a filtered range is not refused as Excel refuses it; a multi-range rule is
+      not extended into cells inserted inside its bounding box, and Excel's
       piece order for the other multi-range bands is not replicated.
 - [x] **P2** A sort state (`sortState` of the sheet, an auto-filter or a table) follows row and
       column inserts and deletes, as Excel does after it reopens a file: every `sortState` and

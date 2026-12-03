@@ -1,6 +1,6 @@
 import { MAX_COL, MAX_ROW, type CellRange } from '../address';
 import type { Worksheet } from '../model';
-import { crossesBand } from './band-guards';
+import { needsPerRange } from './band-rule-anchors';
 import { rebaseConditionalFormat } from './clipboard-conditional';
 import { cellRange, subtractRange, type AxisShift } from './range-math';
 import type { Band } from './shift-sheet';
@@ -14,7 +14,6 @@ import { rebaseValidation } from './validation-ranges';
  */
 export function rebaseRulesForDeletion(sheet: Worksheet, shift: AxisShift, band?: Band): void {
 	if (shift.count >= 0) return;
-	const cut = band ? crossesBand(shift, band) : () => false;
 	const last = shift.at - shift.count - 1;
 	const removed =
 		shift.axis === 'row'
@@ -24,14 +23,14 @@ export function rebaseRulesForDeletion(sheet: Worksheet, shift: AxisShift, band?
 	const surviving = (ranges: CellRange[]): CellRange[] =>
 		ranges.flatMap((range) => subtractRange(range, removed));
 	sheet.conditionalFormats = sheet.conditionalFormats.map((format) => {
-		if (band && (format.ranges.length > 1 || format.ranges.some(cut))) return format;
+		if (band && needsPerRange(format.ranges, shift, band)) return format;
 		const ranges = surviving(format.ranges);
 		return ranges.length
 			? { ...rebaseConditionalFormat(format, ranges), ranges: format.ranges }
 			: format;
 	});
 	sheet.dataValidations = sheet.dataValidations.map((rule) => {
-		if (band && (rule.ranges.length > 1 || rule.ranges.some(cut))) return rule;
+		if (band && needsPerRange(rule.ranges, shift, band)) return rule;
 		const ranges = surviving(rule.ranges);
 		return ranges.length ? { ...rebaseValidation(rule, ranges), ranges: rule.ranges } : rule;
 	});

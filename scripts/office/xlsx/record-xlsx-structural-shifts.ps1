@@ -406,7 +406,54 @@ foreach ($k in $kinds) {
     foreach ($v in $hverbs) { foreach ($b in $rowBands) { $bandCases += Run-Band $k $v $b.n $b.band } }
 }
 
-@{ version = $excel.Version; build = $excel.Build; sort = $sortCases; sortOffset = $offsetCases; sortNoHeader = $noHeaderCases; sortReload = $reloadCases; sortBand = $sortBandCases; consolidate = $consolidateCases; band = $bandCases } |
+# ---- rules with several ranges, formulas rewritten per range ---------------------------------
+# Excel rewrites a rule's relative formula for each of its ranges as the cells move, then keeps one
+# rule when every range gives the same formula and splits it into one rule per formula otherwise.
+$multiSpecs = @(
+    @{ n = 'delete-b1-anchor-range-start'; ranges = 'B1:B5,D2:D6'; active = 'B1'; formula = '=B1>0'; band = 'B1:B1'; verb = 'delete-up' },
+    @{ n = 'delete-d1-split'; ranges = 'B2:B6,D2:D6'; active = 'B2'; formula = '=D2>0'; band = 'D1:D1'; verb = 'delete-up' },
+    @{ n = 'delete-b1-split'; ranges = 'B1:B5,D2:D6'; active = 'B1'; formula = '=D1>0'; band = 'B1:B1'; verb = 'delete-up' },
+    @{ n = 'insert-d1-split'; ranges = 'B2:B6,D2:D6'; active = 'B2'; formula = '=D2>0'; band = 'D1:D1'; verb = 'insert-down' },
+    @{ n = 'insert-b1-split'; ranges = 'B1:B5,D2:D6'; active = 'B1'; formula = '=D1>0'; band = 'B1:B1'; verb = 'insert-down' },
+    @{ n = 'insert-b1-self'; ranges = 'B1:B5,D2:D6'; active = 'B1'; formula = '=B1>0'; band = 'B1:B1'; verb = 'insert-down' },
+    @{ n = 'delete-anchor-in-no-range'; ranges = 'B3:B5,D1:D2'; active = 'B1'; formula = '=B1>0'; band = 'B1:B1'; verb = 'delete-up'; knownGap = $true }
+)
+$multiRuleCases = @()
+foreach ($spec in $multiSpecs) {
+    foreach ($kind in 'cf', 'dv') {
+        $wb = New-Book
+        try {
+            $ws = $wb.Worksheets.Item(1)
+            for ($r = 1; $r -le 7; $r++) { for ($c = 2; $c -le 4; $c++) {
+                $ws.Range(([string][char](64 + $c)) + $r).Value2 = [double]((($r + $c) % 2))
+            } }
+            [void]$ws.Activate()
+            [void]$ws.Range($spec.active).Select()
+            if ($kind -eq 'cf') { $fc = $ws.Range($spec.ranges).FormatConditions.Add(2, 0, $spec.formula); $fc.Interior.Color = 255 }
+            else { $ws.Range($spec.ranges).Validation.Add(7, 1, 1, $spec.formula) }
+            $err = $null
+            try {
+                Invoke-Retry {
+                    if ($spec.verb -eq 'delete-up') { [void]$ws.Range($spec.band).Delete(-4162) } else { [void]$ws.Range($spec.band).Insert(-4121) }
+                }
+            } catch { $err = $_.Exception.Message }
+            $file = Join-Path $tmp ('multi-' + [guid]::NewGuid().ToString('N') + '.xlsx')
+            $wb.SaveCopyAs($file)
+            $xml = (Read-Part $file '^xl/worksheets/sheet1\.xml$' | ForEach-Object { $_.xml }) -join ''
+            $stored = @([regex]::Matches($xml, '<conditionalFormatting[\s\S]*?</conditionalFormatting>|<dataValidation [\s\S]*?</dataValidation>') | ForEach-Object { $_.Value })
+            $flags = @()
+            foreach ($cell in $ws.Range('A1:H12').Cells) {
+                $hit = $false
+                if ($kind -eq 'cf') { $hit = ($cell.DisplayFormat.Interior.Color -eq 255) }
+                else { try { $hit = [bool]$cell.Validation.Value } catch { $hit = $false } }
+                if ($hit) { $flags += $cell.Address($false, $false) }
+            }
+            $multiRuleCases += @{ kind = $kind; name = $spec.n; ranges = $spec.ranges; formula = $spec.formula; band = $spec.band; verb = $spec.verb; knownGap = [bool]$spec.knownGap; error = $err; stored = $stored; flags = $flags }
+        } finally { $wb.Close($false) }
+    }
+}
+
+@{ version = $excel.Version; build = $excel.Build; sort = $sortCases; sortOffset = $offsetCases; sortNoHeader = $noHeaderCases; sortReload = $reloadCases; sortBand = $sortBandCases; consolidate = $consolidateCases; band = $bandCases; multiRule = $multiRuleCases } |
     ConvertTo-Json -Depth 8 |
     ForEach-Object { $_ -replace ' xmlns:xlrd2=\\"[^"\\]*\\"', '' -replace ' xr:uid=\\"[^"\\]*\\"', '' } |
     Set-Content -LiteralPath $OutputFile -Encoding utf8
