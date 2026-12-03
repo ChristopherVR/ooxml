@@ -134,7 +134,13 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 			? {
 					...options,
 					truncateWidths: true,
-					fontSubstitutions: { 'Aptos Narrow': 'Arial Narrow', ...options.fontSubstitutions },
+					fontSubstitutions: {
+						'Aptos Narrow': 'Arial Narrow',
+						宋体: 'SimSun',
+						新宋体: 'NSimSun',
+						微软雅黑: 'Microsoft YaHei',
+						...options.fontSubstitutions,
+					},
 				}
 			: options,
 		pairKerning,

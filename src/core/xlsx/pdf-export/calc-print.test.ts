@@ -286,6 +286,19 @@ it('aligns centered Calc cell text on the printer grid', async () => {
 	expect(deviceUnits).toBeCloseTo(Math.round(deviceUnits), 1);
 });
 
+it('embeds supplied fonts requested by their localized Chinese family names', async () => {
+	const workbook = createWorkbook();
+	workbook.styles[0]!.font = { name: '宋体', size: 11 };
+	createEditSession(workbook).setCellValue(0, 0, 0, 'AB');
+	const { bytes, report } = await exportXlsxPdf(workbook, {
+		printProfile: 'calc',
+		fonts: [{ family: 'SimSun', data: syntheticTrueType() }],
+	});
+	expect(report.embeddedFonts).toContain('SimSun');
+	const { spans } = await (await openPdf(bytes)).page(0);
+	expect(spans[0]?.text).toBe('AB');
+});
+
 it('centers the Calc worksheet on a zoomed print page in whole document twips', async () => {
 	const workbook = createWorkbook();
 	workbook.styles[0]!.font = { name: 'Calibri', size: 11 };
