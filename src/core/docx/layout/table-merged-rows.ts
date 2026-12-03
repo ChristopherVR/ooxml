@@ -1,5 +1,6 @@
 import type { LayoutTableRow } from './input';
 import type { RowLayout } from './table-layout';
+import { rowStartHeight } from './table-keep-next';
 
 /**
  * Heights of rows that a vertical merge spans. Word sizes every row from its own cells, then lets
@@ -35,7 +36,12 @@ export class MergedRowPlan {
 	}
 
 	/** Plans the rows a merge starting at `index` covers, given the room left for them. */
-	plan(index: number, layout: (row: LayoutTableRow) => RowLayout, availablePx: number): void {
+	plan(
+		index: number,
+		layout: (row: LayoutTableRow) => RowLayout,
+		availablePx: number,
+		freshAvailablePx?: () => number,
+	): void {
 		const start = this.rows[index];
 		const spans = start?.cells.map((cell) => cell.rowSpan ?? 1) ?? [];
 		const longest = Math.max(1, ...spans);
@@ -59,9 +65,17 @@ export class MergedRowPlan {
 		});
 		// A merge whose text already fits the rows it covers changes no row, so a last row that
 		// breaks across pages leaves the first row at its natural height, as in Word.
-		if (grows && heights.reduce((sum, h) => sum + h, 0) > availablePx) {
-			this.legacy.add(start);
-			return;
+		const spanHeight = heights.reduce((sum, h) => sum + h, 0);
+		if (grows && spanHeight > availablePx) {
+			// If the first row moves intact, measure the merge against its new column.
+			const first = natural[0]!;
+			if (
+				rowStartHeight(start, first) <= availablePx ||
+				spanHeight > (freshAvailablePx?.() ?? availablePx)
+			) {
+				this.legacy.add(start);
+				return;
+			}
 		}
 		covered.forEach((row, at) => {
 			const grown = heights[at]! - natural[at]!.heightPx;

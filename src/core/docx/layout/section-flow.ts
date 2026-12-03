@@ -408,6 +408,7 @@ export class SectionFlow {
 	}
 
 	run(): void {
+		let keepChainStart: { column: PageCursor['column']; y: number } | undefined;
 		for (let index = this.resume?.startIndex ?? 0; index < this.blocks.length; index++) {
 			const block = expectDefined(this.blocks[index], 'flow block index');
 			if (block.kind === 'table') {
@@ -431,11 +432,14 @@ export class SectionFlow {
 					this.oversizedCantSplitRow,
 					{
 						followingHeight: () => this.requiredKeepHeight(index + 1),
+						precedingHeightPx:
+							keepChainStart?.column === this.cursor.column ? this.cursor.y - keepChainStart.y : 0,
 						releaseRowLinks,
 					},
 					this.pinnedFloatingTables,
 					this.exclusions,
 				);
+				keepChainStart = undefined;
 				const next = this.blocks[index + 1];
 				this.overflowingKeepChainColumn =
 					continuesOversizedChain && next?.kind === 'paragraph' && next.keepNext
@@ -448,6 +452,7 @@ export class SectionFlow {
 			}
 			if (block.afterTableSectionBreak) this.cursor.endBalance();
 			if (block.textFrame) {
+				keepChainStart = undefined;
 				const group = [block];
 				while (index + 1 < this.blocks.length) {
 					const next = this.blocks[index + 1];
@@ -474,7 +479,10 @@ export class SectionFlow {
 				continue;
 			const footnotes = (lines: readonly LayoutLine[], includeUnanchored: boolean) =>
 				this.referenceFootnotes(block, lines, includeUnanchored);
-			if (!block.keepNext) this.overflowingKeepChainColumn = undefined;
+			if (!block.keepNext) {
+				this.overflowingKeepChainColumn = undefined;
+				keepChainStart = undefined;
+			}
 			const firstLine = layout.lines[0];
 			const leadingPageBreak = Boolean(
 				firstLine &&
@@ -512,6 +520,7 @@ export class SectionFlow {
 			)
 				this.balanceValid = false;
 			const columnBefore = this.cursor.column;
+			const yBefore = this.cursor.y;
 			placeParagraph(
 				this.cursor,
 				{
@@ -551,6 +560,11 @@ export class SectionFlow {
 				this.note,
 			);
 			if (block.keepNext) {
+				if (keepChainStart?.column !== this.cursor.column)
+					keepChainStart = {
+						column: this.cursor.column,
+						y: this.cursor.column === columnBefore ? yBefore : 0,
+					};
 				if (keepNextChainPx > this.cursor.columnHeightPx + 1e-6) {
 					this.overflowingKeepChainColumn = this.cursor.column;
 				} else if (inOverflowingKeepChain && this.cursor.column !== columnBefore) {

@@ -61,7 +61,7 @@ export function placeTable(
 	note: (message: string) => void,
 	resolveFootnotes?: ReferenceFootnotes,
 	oversizedCantSplitRow: OversizedCantSplitRow = 'split',
-	keeps?: { followingHeight: () => number; releaseRowLinks?: boolean },
+	keeps?: { followingHeight: () => number; precedingHeightPx?: number; releaseRowLinks?: boolean },
 	pinnedFloatingTables?: Map<string, { pageIndex: number; yPx: number }>,
 	exclusions?: (pageIndex: number) => readonly import('./wrap').Exclusion[] | undefined,
 ): boolean {
@@ -501,6 +501,10 @@ export function placeTable(
 	const merged = new MergedRowPlan(table.rows);
 	let overflowingKeepColumn: import('./result').LayoutColumnBox | undefined;
 	const rowKeeps = table.rows.map((row) => tableKeepNext(row, !keeps?.releaseRowLinks));
+	const lastRow = table.rows.at(-1);
+	const lastKeep = rowKeeps.at(-1);
+	const linksToFollowing =
+		keeps?.releaseRowLinks && lastRow ? tableKeepNext(lastRow)?.trailsRow : lastKeep?.trailsRow;
 	const followingHeights = new Map<number, number>();
 	const followingHeightAtWidth = () => {
 		const width = cursor.columnWidthPx;
@@ -510,9 +514,35 @@ export function placeTable(
 		followingHeights.set(width, height);
 		return height;
 	};
-	const followingOverflows = () =>
-		!table.floating && followingHeightAtWidth() > cursor.physicalColumnHeightPx + 1e-6;
-	// An oversized paragraph chain continues after the table. It cannot pull just the last row.
+	const followingChainHeights = new Map<number, number>();
+	const followingOverflows = () => {
+		if (table.floating || !linksToFollowing) return false;
+		const width = cursor.columnWidthPx;
+		let height = followingChainHeights.get(width);
+		if (height === undefined) {
+			height = followingHeightAtWidth();
+			if (height && (lastKeep?.wholeRow || (lastRow?.cantSplit && lastKeep?.trailsRow))) {
+				let start = table.rows.length - 1;
+				while (start > 0) {
+					const prior = rowKeeps[start - 1];
+					if (!prior?.wholeRow && !(table.rows[start - 1]?.cantSplit && prior?.trailsRow)) break;
+					start--;
+				}
+				const measureRow = (source: LayoutTableRow) => layoutRow(source, width, measurer, () => {});
+				height +=
+					keptRowsHeight({
+						table,
+						start,
+						first: measureRow(table.rows[start]!),
+						rowKeeps,
+						measureRow,
+					}) + (keeps?.precedingHeightPx ?? 0);
+			}
+			followingChainHeights.set(width, height);
+		}
+		return height > cursor.physicalColumnHeightPx + 1e-6;
+	};
+	// Keep the row chain intact when the combined chain cannot fit a fresh column.
 	const followingKeepHeight = () => (followingOverflows() ? 0 : followingHeightAtWidth());
 	for (const [index, source] of table.rows.entries()) {
 		merged.plan(
@@ -520,6 +550,13 @@ export function placeTable(
 			(candidate) =>
 				layoutRow(candidate, cursor.columnWidthPx, measurer, () => {}, undefined, source),
 			cursor.remainingHeightPx() - fragmentHeight,
+			() =>
+				cursor.columnHeightPx -
+				(headersPlaced
+					? groupHeight(
+							headerRows.map((row) => layoutRow(row, cursor.columnWidthPx, measurer, () => {})),
+						)
+					: 0),
 		);
 		const row = merged.effective(source);
 		if (row !== source) nativeFragments.set(row, nativeFragments.get(source) ?? false);
@@ -612,7 +649,7 @@ export function placeTable(
 		if (index === headerRows.length - 1) headersPlaced = true;
 	}
 	flushFragment();
-	return Boolean(rowKeeps.at(-1)?.trailsRow && followingOverflows());
+	return followingOverflows();
 }
 
 /**
