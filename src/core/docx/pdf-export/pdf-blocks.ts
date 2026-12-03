@@ -400,6 +400,7 @@ function paintTable(
 	box.rows.forEach((row, rowIndex) => {
 		const rowY = tableY + row.yPx;
 		const lastRow = rowIndex === box.rows.length - 1;
+		const previousRightCell = box.rows[rowIndex - 1]?.geometry?.at(-1);
 		hooks?.beginRow(row, rowIndex, rowY);
 		row.cells.forEach((paragraphs, cellIndex) => {
 			hooks?.beginCell(cellIndex, tableX, rowY, row.heightPx);
@@ -426,6 +427,7 @@ function paintTable(
 							firstRow: rowIndex === 0,
 							lastRow,
 							positionedByOffset: box.floating?.positionedByOffset === true,
+							previousRightCell,
 						},
 					)
 				: box.rows.length === 1 &&

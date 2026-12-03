@@ -297,6 +297,7 @@ export function adaptTable(
 						lastColumn: start + span - 1,
 						rowCount: table.rows.length,
 						columnCount,
+						lastCellInRow: cellIndex === row.length - 1,
 					},
 					model.tableStyles,
 					model.theme,

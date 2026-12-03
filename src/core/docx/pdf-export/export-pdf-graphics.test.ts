@@ -7,7 +7,7 @@ import { encodePng } from '../../drawingml/raster-encode';
 import { openPdf } from '../../pdf';
 import { loadDocx } from '../index';
 import { createFakeMeasurer, createPageStories, layoutDocumentModel } from '../layout/index';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 import {
 	anchor,
 	CHART_PARTS,
@@ -255,6 +255,38 @@ describe('exportDocxPdf graphics', () => {
 		expect(content).toMatch(
 			/185\.69 675\.58 119\.52 0\.48 re\nf\*\n0 0 0 rg\n305\.21 676\.06 0\.48 44\.04 re\nf\*/,
 		);
+	});
+
+	it('joins the right border of a short row to the next row’s top rule', async () => {
+		const rule = 'w:val="single" w:sz="6" w:color="000000"';
+		const borders = ['top', 'left', 'bottom', 'right']
+			.map((side) => `<w:${side} ${rule}/>`)
+			.join('');
+		const row = (width: number, span: number, text: string) =>
+			`<w:tr><w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/><w:gridSpan w:val="${span}"/>
+				<w:tcBorders><w:top ${rule}/><w:bottom w:val="nil"/></w:tcBorders>
+				</w:tcPr>${para(text)}</w:tc></w:tr>`;
+		const { model } = await docx(
+			`<w:tbl><w:tblPr><w:tblW w:w="3600" w:type="dxa"/><w:tblLayout w:type="fixed"/>
+				<w:tblBorders>${borders}</w:tblBorders></w:tblPr>
+				<w:tblGrid><w:gridCol w:w="1200"/><w:gridCol w:w="2400"/></w:tblGrid>
+				${row(1200, 1, 'Short')}${row(3600, 2, 'Wide')}</w:tbl>`,
+		);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const { content } = inspect(bytes);
+		const squares = [...content.matchAll(/^([\d.]+) ([\d.]+) 0\.72 0\.72 re\nf\*/gm)];
+		const shortRowRight = squares[2];
+		assert(shortRowRight);
+		const join = squares.find(
+			(square) => square[1] === shortRowRight[1] && square[2] !== shortRowRight[2],
+		);
+		assert(join);
+		expect(
+			squares.some(
+				(square) =>
+					square[2] === join[2] && Math.abs(Number(square[1]) - Number(join[1]) - 0.72) < 0.001,
+			),
+		).toBe(true);
 	});
 
 	it.each([

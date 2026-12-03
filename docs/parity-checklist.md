@@ -1188,6 +1188,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       grows past its preferred width (#654). Layout is approximate when a fixed `noWrap` cell is
       wider than the available text area. Remaining gaps include `gridBefore`/`gridAfter`, cell
       spacing, negative indents and conflicting preferred widths on merged cells.
+- [x] **P2** An outside table border follows the end of a short row. PDF export joins its solid
+      right border to a top rule of matching weight and colour on the wider row beneath it,
+      matching Word in `tdf44986.docx`.
 - [x] **P2** Missing cell margins on a resolved table style default to zero. Word probes cover
       named and default styles, absent and unresolved styles, and fixed and AutoFit tables.
 - [x] **P2** In Print Layout and PDF export, contextual spacing compares the last paragraph

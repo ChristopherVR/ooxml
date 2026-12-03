@@ -20,12 +20,14 @@ export function paintPageCellBorders(
 		firstRow,
 		lastRow,
 		positionedByOffset,
+		previousRightCell,
 	}: {
 		firstCell: boolean;
 		lastCell: boolean;
 		firstRow: boolean;
 		lastRow: boolean;
 		positionedByOffset: boolean;
+		previousRightCell: LayoutCellGeometry | undefined;
 	},
 ): boolean {
 	const { borders, widthPx: width } = geometry;
@@ -60,11 +62,16 @@ export function paintPageCellBorders(
 	};
 	const lineWidth = (border: LayoutBorder) => floorWordPdfPx(border.widthPx);
 	const rail = borders.left;
+	const sameStroke = (border: LayoutBorder | undefined) =>
+		border?.style === 'solid' &&
+		!border.compound &&
+		border.color === rail?.color &&
+		border.widthPx === rail.widthPx;
 	if (
 		rail &&
-		[borders.top, borders.right, borders.bottom].every(
-			(border) => border?.color === rail.color && border.widthPx === rail.widthPx,
-		)
+		sameStroke(borders.top) &&
+		sameStroke(borders.right) &&
+		(borders.bottom ? sameStroke(borders.bottom) : firstCell && lastCell)
 	) {
 		const strokePx = lineWidth(rail);
 		const stroke = strokePx * pt;
@@ -72,31 +79,46 @@ export function paintPageCellBorders(
 		const leftRail = firstCell ? left : pageX(x + inset);
 		const rightRail = pageX(x + width + inset - (lastCell ? rail.widthPx : 0));
 		const topBand = pageY(wordPdfPx(rowY) + strokePx + wordPdfPx(geometry.borderTopMarginPx ?? 0));
-		const bottomBand = lastRow ? pageY(rowY + rowHeight - strokePx) : bottom;
+		const hasBottomEdge = lastRow && borders.bottom;
+		const bottomBand = hasBottomEdge ? pageY(rowY + rowHeight - strokePx) : bottom;
+		const previousRail =
+			previousRightCell && sameStroke(previousRightCell.borders?.right)
+				? pageX(tableX + previousRightCell.xPx + previousRightCell.widthPx + inset - rail.widthPx)
+				: rightRail;
+		const startsRightRail = firstRow || previousRail < rightRail;
 		if (stroke > 0 && topBand >= bottomBand && rightRail > leftRail + stroke) {
 			inWordPdfPagePoints(page, pageHeight, () => {
 				const vertical = (x: number, high: number, low: number) =>
 					rect(rail, x, low, stroke, high - low);
-				const horizontal = (y: number) =>
-					rect(rail, leftRail + stroke, y, rightRail - leftRail - stroke, stroke);
+				const horizontal = (y: number, from = leftRail + stroke, to = rightRail) =>
+					rect(rail, from, y, to - from, stroke);
 				const corner = (x: number, y: number) => rect(rail, x, y, stroke, stroke);
 				const topOfLeft = firstRow && !firstCell ? top - stroke : top;
 				vertical(leftRail, topOfLeft, topBand);
 				if (firstRow) corner(leftRail, top - stroke);
-				horizontal(top - stroke);
+				// The previous row's right edge terminates in this top rule when the row widens.
+				const topRule = top - stroke;
+				if (previousRail > leftRail + stroke && previousRail + 2 * stroke <= rightRail) {
+					horizontal(topRule, leftRail + stroke, previousRail);
+					corner(previousRail, topRule);
+					corner(previousRail + stroke, topRule);
+					horizontal(topRule, previousRail + 2 * stroke);
+				} else {
+					horizontal(topRule);
+				}
 				if (lastCell) {
 					vertical(rightRail, top, topBand);
-					if (firstRow) corner(rightRail, top - stroke);
+					if (startsRightRail) corner(rightRail, topRule);
 				}
 				vertical(leftRail, topBand, bottomBand);
-				if (lastRow) {
+				if (hasBottomEdge) {
 					corner(leftRail, bottomBand - stroke);
 					if (firstCell) corner(leftRail, bottomBand - stroke);
 					horizontal(bottomBand - stroke);
 				}
 				if (lastCell) {
 					vertical(rightRail, topBand, bottomBand);
-					if (lastRow) {
+					if (hasBottomEdge) {
 						corner(rightRail, bottomBand - stroke);
 						corner(rightRail, bottomBand - stroke);
 					}
