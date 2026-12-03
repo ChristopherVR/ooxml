@@ -144,6 +144,8 @@ export interface LayoutObject {
 export interface LayoutFloat extends LayoutObject {
 	effectExtentPx?: import('../inline-model').PicturePlacement['effectExtentPx'];
 	alignToTwips?: true;
+	/** In mixed alignment and offset positioning, Word measures the offset from the effect box. */
+	offsetFromEffectBounds?: true;
 	relativeHeight?: number;
 	/** Which of the paragraph's floating pictures this is, in run order. */
 	index?: number;

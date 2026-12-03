@@ -167,6 +167,13 @@ export function parseShapeElement(
 		parsedLine?.fill || styleGives(style, 'lnRef')
 			? parsedLine
 			: { ...parsedLine, fill: { kind: 'none' } };
+	const lineRefNode = child(style, A_NS, 'lnRef');
+	const lineRefIndex = Number(lineRefNode?.getAttribute('idx'));
+	const lineRefColor = parseDrawingColorIn(lineRefNode);
+	const lineRef =
+		Number.isSafeInteger(lineRefIndex) && lineRefIndex > 0
+			? { index: lineRefIndex, ...(lineRefColor && { color: lineRefColor }) }
+			: undefined;
 	const effects = parseDrawingEffects(child(spPr, A_NS, 'effectLst'));
 	const effect = child(style, A_NS, 'effectRef');
 	const effectIndex = Number(effect?.getAttribute('idx'));
@@ -188,6 +195,7 @@ export function parseShapeElement(
 		...(fill && fill.kind !== 'unsupported' ? { fill } : {}),
 		...(fillRef ? { fillRef } : {}),
 		...(line ? { line } : {}),
+		...(lineRef ? { lineRef } : {}),
 		...(effects ? { effects } : {}),
 		...(effectRef ? { effectRef } : {}),
 		...(fontColor ? { fontColor } : {}),

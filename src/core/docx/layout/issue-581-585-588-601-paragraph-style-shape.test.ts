@@ -214,6 +214,33 @@ describe('paragraph, style, border, vanish, TOC, and shape fixes (#581-#585, #58
 		expect(look.fill.toUpperCase()).toBe('#FFFFFF');
 	});
 
+	it.each([
+		['', 2, '#4BACC6'],
+		['<a:ln w="50800"/>', 4, '#4BACC6'],
+		['<a:ln><a:solidFill><a:srgbClr val="AA0055"/></a:solidFill></a:ln>', 2, '#AA0055'],
+		['<a:ln><a:noFill/></a:ln>', 2, 'none'],
+	])('inherits the themed outline with direct properties %s', (direct, widthPt, color) => {
+		const wsp = parseXml(
+			`<wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+				<wps:spPr><a:prstGeom prst="rect"/>${direct}</wps:spPr>
+				<wps:style><a:lnRef idx="2"><a:schemeClr val="accent5"/></a:lnRef></wps:style>
+			</wps:wsp>`,
+		).documentElement;
+		const formatScheme = parseThemeFormatScheme(
+			parseXml(`<a:fmtScheme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+				<a:lnStyleLst><a:ln w="9525"/><a:ln w="25400"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst>
+			</a:fmtScheme>`).documentElement,
+		)!;
+		const appearance = shapeAppearance(parseShapeElement(wsp)!, {
+			colors: { accent5: '#4BACC6' },
+			colorMapping: {},
+			fonts: { major: {}, minor: {} },
+			formatScheme,
+		});
+		expect(appearance.strokeWidthPx * 0.75).toBeCloseTo(widthPt, 8);
+		expect(appearance.stroke.toLowerCase()).toBe(color.toLowerCase());
+	});
+
 	it('#588: joins paragraphs with hidden paragraph mark (w:pPr/w:rPr/w:vanish) and drops empty ones', () => {
 		const pHidden: Paragraph = {
 			type: 'paragraph',

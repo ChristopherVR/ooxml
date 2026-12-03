@@ -1,7 +1,11 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Draws a shape as SVG from its preset geometry (the shared DrawingML geometry tables), fill and
 // outline, with its text centred inside. The editor, Print Layout and tests all use this one drawing.
-import { resolveThemeEffectStyle, resolveThemeFillStyle } from '../drawingml/format-scheme';
+import {
+	resolveThemeEffectStyle,
+	resolveThemeFillStyle,
+	resolveThemeLineStyle,
+} from '../drawingml/format-scheme';
 import {
 	drawingColorCss,
 	resolveDrawingColor,
@@ -82,7 +86,12 @@ function resolvedShapeFill(spec: ShapeSpec, theme?: ThemeCatalog): DrawingFill |
 
 /** The paint a shape ends up with, with Word's default style behind whatever the shape sets. */
 export function shapeAppearance(spec: ShapeSpec, theme?: ThemeCatalog): ShapeAppearance {
-	const line = spec.line;
+	const reference = spec.lineRef;
+	const themed =
+		reference && theme?.formatScheme
+			? resolveThemeLineStyle(theme.formatScheme, reference.index, reference.color)
+			: undefined;
+	const line = themed ? { ...themed, ...spec.line } : spec.line;
 	const strokeWidthPx = (line?.widthEmu ?? DEFAULT_SHAPE_LINE_EMU) / EMU_PER_PIXEL;
 	const dashUnits = dashPatternUnits(line?.dash);
 	return {

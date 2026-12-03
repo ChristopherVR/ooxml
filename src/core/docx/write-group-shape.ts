@@ -94,7 +94,12 @@ function shapeStyle(doc: XmlDocument, spec: ShapeSpec): XmlElement {
 	};
 	return add(
 		el(doc, WPS_NS, 'wps:style'),
-		ref('lnRef', '2', 'accent1', '50000'),
+		spec.lineRef
+			? add(
+					attrs(el(doc, A_NS, 'a:lnRef'), { idx: String(spec.lineRef.index) }),
+					...(spec.lineRef.color ? importFragment(doc, drawingColorXml(spec.lineRef.color)) : []),
+				)
+			: ref('lnRef', '2', 'accent1', '50000'),
 		ref('fillRef', '1', 'accent1'),
 		spec.effectRef?.color
 			? add(

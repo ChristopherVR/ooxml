@@ -366,5 +366,6 @@ export function storyTextBoxLayouts(
 		},
 		measurer,
 		note,
+		model.theme,
 	);
 }

@@ -21,6 +21,7 @@ export type FloatFrame = Pick<
 	| 'offsetYPercent'
 	| 'effectExtentPx'
 	| 'alignToTwips'
+	| 'offsetFromEffectBounds'
 >;
 
 export interface Span {
@@ -177,7 +178,7 @@ export function placeInFrames(
 					? 'left'
 					: 'right'
 				: float.alignH;
-	const x = place(
+	let x = place(
 		h,
 		float.widthPx,
 		horizontalAlignment,
@@ -186,7 +187,7 @@ export function placeInFrames(
 		float.effectExtentPx?.left,
 		float.effectExtentPx?.right,
 	);
-	const y = place(
+	let y = place(
 		v,
 		float.heightPx,
 		float.alignV,
@@ -195,6 +196,10 @@ export function placeInFrames(
 		float.effectExtentPx?.top,
 		float.effectExtentPx?.bottom,
 	);
+	if (float.offsetFromEffectBounds) {
+		if (!horizontalAlignment) x += float.effectExtentPx?.left ?? 0;
+		if (!float.alignV) y += float.effectExtentPx?.top ?? 0;
+	}
 	return {
 		xPx: float.alignToTwips && horizontalAlignment ? twipsToPx(pxToTwips(x)) : x,
 		yPx: float.alignToTwips && float.alignV ? twipsToPx(pxToTwips(y)) : y,
