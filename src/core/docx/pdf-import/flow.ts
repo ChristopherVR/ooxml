@@ -137,7 +137,9 @@ export function pageFlow(
 			const last = previous[previous.length - 1];
 			const first = items[0];
 			// A column can start lower than the region (the columns' first lines alternate); a
-			// larger first line on the region's first baseline does not.
+			// larger first line on the region's first baseline does not. Lines whose text overlaps
+			// in height are one line here, sharing one top, so tops measure the drop: a larger
+			// line that starts at the region's top has a lower baseline but no offset.
 			const drop = first ? itemTop(first) - band.top : 0;
 			const offset =
 				first?.kind === 'paragraph' && drop > Math.max(2, 0.4 * first.lines[0]!.size) ? drop : 0;

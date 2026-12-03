@@ -12,12 +12,12 @@ const FONT: PdfFontInfo = {
 	serif: false,
 	monospace: false,
 };
-const span = (text: string, x: number, y: number, width: number): PdfTextSpan => ({
+const span = (text: string, x: number, y: number, width: number, fontSize = 10): PdfTextSpan => ({
 	text,
 	x,
 	y,
 	width,
-	fontSize: 10,
+	fontSize,
 	font: FONT,
 	color: '#000000',
 	angle: 0,
@@ -84,6 +84,25 @@ describe('column regions whose columns start on different baselines', () => {
 		const [sideFirst, ...rest] = items;
 		const mainFirst = rest.find((item) => item.kind === 'paragraph' && item.columnBreakBefore);
 		expect(sideFirst?.kind === 'paragraph' && sideFirst.spaceBefore).toBeCloseTo(42, 0);
+		expect(mainFirst?.kind === 'paragraph' && mainFirst.spaceBefore).toBe(0);
+	});
+
+	it('does not offset a column whose first line shares the first baseline of the region', () => {
+		// A 20 pt heading tops the side column on the same baseline as the main column's 10 pt
+		// text. Neither column starts lower than the region, whatever the heading's size.
+		const side = (y: number) => span('lorem ipsum dolor', 70.8, y, 129);
+		const main = (y: number) => span(`${WORDS} tempor incididunt`, 240, y, 284.4);
+		const spans = [
+			span('Heading', 70.8, 104, 80, 20),
+			...Array.from({ length: 16 }, (_, k) => main(104 + 12 * k)),
+			...Array.from({ length: 12 }, (_, k) => side(128 + 12 * k)),
+		];
+		const { lines } = pageLines(0, spans);
+		const { items, layouts } = pageFlow({ lines, pictures: [] }, AREA, 10);
+		expect(layouts.every((layout) => layout?.widths?.length === 2)).toBe(true);
+		const [sideFirst, ...rest] = items;
+		const mainFirst = rest.find((item) => item.kind === 'paragraph' && item.columnBreakBefore);
+		expect(sideFirst?.kind === 'paragraph' && sideFirst.spaceBefore).toBe(0);
 		expect(mainFirst?.kind === 'paragraph' && mainFirst.spaceBefore).toBe(0);
 	});
 });

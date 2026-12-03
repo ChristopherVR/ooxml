@@ -214,6 +214,10 @@ function linesAbove(single: Line[], band: ColumnBand): number {
 		below = line.baseline;
 		count++;
 	}
+	// Trade-off: when the region's first column starts a line's distance under a line that
+	// crosses the gutter, with no paragraph spacing between them, its first lines are read as
+	// the end of that full-width paragraph and stay above the region. The end of a paragraph is
+	// far more common there than a column that starts with no space before it.
 	let begin = single.length - count;
 	let previous = single[begin - 1];
 	if (previous && columnOf(previous, band) < 0) {
