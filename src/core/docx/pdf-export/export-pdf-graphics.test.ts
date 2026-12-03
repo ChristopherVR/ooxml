@@ -238,10 +238,12 @@ describe('exportDocxPdf graphics', () => {
 			.join('');
 		const cell = (text: string, side: 'top' | 'bottom', margin: number) =>
 			`<w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/><w:tcMar><w:${side} w:w="${margin}" w:type="dxa"/></w:tcMar></w:tcPr>${para(text)}</w:tc>`;
+		const row = (left: string, right: string) =>
+			`<w:tr><w:trPr><w:trHeight w:val="800" w:hRule="atLeast"/></w:trPr>${cell(left, 'top', 60)}${cell(right, 'bottom', 80)}</w:tr>`;
 		const { model } = await docx(
 			`<w:tbl><w:tblPr><w:tblW w:w="4800" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${borders}</w:tblBorders></w:tblPr>
 			<w:tblGrid><w:gridCol w:w="2400"/><w:gridCol w:w="2400"/></w:tblGrid>
-			<w:tr><w:trPr><w:trHeight w:val="800" w:hRule="atLeast"/></w:trPr>${cell('Alpha', 'top', 60)}${cell('Beta', 'bottom', 80)}</w:tr></w:tbl>`,
+			${row('Alpha', 'Beta')}${row('Gamma', 'Delta')}</w:tbl>`,
 			{ pageWidthTwips: 11906, pageHeightTwips: 16838, pageMarginTwips: 1417 },
 		);
 		const { bytes } = await exportDocxPdf(model, { measurer });
@@ -249,6 +251,9 @@ describe('exportDocxPdf graphics', () => {
 		expect(content).toContain('65.184 767.64 0.48 3.48 re\nf*\n');
 		expect(content).toContain('65.184 770.64 0.48 0.48 re\nf*\n');
 		expect(content).toContain('185.21 767.64 0.48 3 re\nf*\n');
+		expect(content).toMatch(
+			/185\.69 675\.58 119\.52 0\.48 re\nf\*\n0 0 0 rg\n305\.21 676\.06 0\.48 44\.04 re\nf\*/,
+		);
 	});
 
 	it('paints an inline text box with Word page coordinates and round corner joins', async () => {

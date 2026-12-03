@@ -85,12 +85,14 @@ export function paintPageCellBorders(
 					if (firstRow) corner(rightRail, top - stroke);
 				}
 				vertical(leftRail, topBand, bottomBand);
-				if (lastCell) vertical(rightRail, topBand, bottomBand);
 				if (lastRow) {
 					corner(leftRail, bottomBand - stroke);
 					if (firstCell) corner(leftRail, bottomBand - stroke);
 					horizontal(bottomBand - stroke);
-					if (lastCell) {
+				}
+				if (lastCell) {
+					vertical(rightRail, topBand, bottomBand);
+					if (lastRow) {
 						corner(rightRail, bottomBand - stroke);
 						corner(rightRail, bottomBand - stroke);
 					}
