@@ -82,44 +82,81 @@ function flate(data: Uint8Array, max: number): Uint8Array {
 	}
 }
 
+/** The most entries an LZW table holds (12 bit codes); a decoder adds no more after that. */
+const LZW_TABLE = 4096;
+
 function lzw(data: Uint8Array, max: number, earlyChange: number): Uint8Array {
-	const sink: number[] = [];
-	let table: number[][] = [];
-	const reset = () => {
-		table = Array.from({ length: 258 }, (_, index) => (index < 256 ? [index] : []));
+	// Entries are a prefix code and a last byte, so the table is a fixed 4096 slots however many
+	// codes the stream holds, and the output grows only as far as its limit allows.
+	const prefix = new Int32Array(LZW_TABLE);
+	const suffix = new Uint8Array(LZW_TABLE);
+	const lengths = new Int32Array(LZW_TABLE);
+	for (let code = 0; code < 256; code++) {
+		suffix[code] = code;
+		lengths[code] = 1;
+	}
+	let out = new Uint8Array(Math.min(max, Math.max(1024, data.length * 4)));
+	let size = 0;
+	const write = (code: number): number => {
+		const length = lengths[code]!;
+		if (size + length > max)
+			throw new PdfLimitError('A PDF stream decodes to more than the size limit.');
+		if (size + length > out.length) {
+			const grown = new Uint8Array(Math.min(max, Math.max(size + length, out.length * 2)));
+			grown.set(out.subarray(0, size));
+			out = grown;
+		}
+		let at = size + length;
+		for (let current = code; at > size; current = prefix[current]!) out[--at] = suffix[current]!;
+		size += length;
+		return out[size - length]!;
 	};
-	reset();
+	let entries = 258;
 	let codeLength = 9;
 	let buffer = 0;
 	let bits = 0;
-	let previous: number[] | undefined;
+	let previous = -1;
 	for (const byte of data) {
-		buffer = (buffer << 8) | byte;
+		buffer = ((buffer << 8) | byte) & 0xffffff;
 		bits += 8;
 		while (bits >= codeLength) {
 			const code = (buffer >> (bits - codeLength)) & ((1 << codeLength) - 1);
 			bits -= codeLength;
 			if (code === 256) {
-				reset();
+				entries = 258;
 				codeLength = 9;
-				previous = undefined;
+				previous = -1;
 				continue;
 			}
-			if (code === 257) return Uint8Array.from(sink);
-			let entry = table[code];
-			if (!entry || (!entry.length && code >= 258)) {
-				if (!previous) return Uint8Array.from(sink);
-				entry = [...previous, previous[0]!];
+			if (code === 257) return out.slice(0, size);
+			let first: number;
+			if (code < entries) first = write(code);
+			else {
+				if (previous < 0) return out.slice(0, size);
+				// A code not yet in the table is the previous string and its own first byte.
+				const start = size;
+				write(previous);
+				first = out[start]!;
+				if (size + 1 > max)
+					throw new PdfLimitError('A PDF stream decodes to more than the size limit.');
+				if (size + 1 > out.length) {
+					const grown = new Uint8Array(Math.min(max, out.length * 2));
+					grown.set(out.subarray(0, size));
+					out = grown;
+				}
+				out[size++] = first;
 			}
-			sink.push(...entry);
-			if (sink.length > max)
-				throw new PdfLimitError('A PDF stream decodes to more than the size limit.');
-			if (previous) table.push([...previous, entry[0]!]);
-			previous = entry;
-			if (table.length + earlyChange >= 1 << codeLength && codeLength < 12) codeLength++;
+			if (previous >= 0 && entries < LZW_TABLE) {
+				prefix[entries] = previous;
+				suffix[entries] = first;
+				lengths[entries] = lengths[previous]! + 1;
+				entries++;
+			}
+			previous = code < entries ? code : entries - 1;
+			if (entries + earlyChange >= 1 << codeLength && codeLength < 12) codeLength++;
 		}
 	}
-	return Uint8Array.from(sink);
+	return out.slice(0, size);
 }
 
 function asciiHex(data: Uint8Array): Uint8Array {

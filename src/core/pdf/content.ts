@@ -88,6 +88,8 @@ function intersect(clip: ClipBox | undefined, next: ClipBox | undefined): ClipBo
 
 const MAX_RULES = 20_000;
 const MAX_PATHS = 2_000;
+/** The text spans one page lists (a very dense page holds some tens of thousands). */
+const MAX_SPANS = 500_000;
 /** The pictures one page lists (each draw of an image is one). */
 const MAX_IMAGES = 20_000;
 const MAX_FORM_DEPTH = 12;
@@ -579,6 +581,10 @@ export class ContentReader {
 
 	#emit(text: string, start: Matrix, advance: number, state: State, size: number): void {
 		if (!text.trim() && !text.includes(' ')) return;
+		if (this.result.spans.length >= MAX_SPANS) {
+			this.result.notes.add('The page shows too much text; the rest was not read.');
+			return;
+		}
 		const text2page = multiply(start, multiply(state.ctm, this.page));
 		const trm = multiply([size * state.scale, 0, 0, size, 0, 0], text2page);
 		// The baseline at zero rise; the rise (super- and subscripts) is kept apart.

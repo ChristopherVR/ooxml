@@ -74,3 +74,50 @@ export function distinctImagesPdf(count: number, side: number): Uint8Array {
 		),
 	);
 }
+
+const latin1 = (text: string) => Uint8Array.from(text, (char) => char.charCodeAt(0) & 0xff);
+
+/**
+ * An LZW stream (12 bit codes once the table fills) of `codes` literal zero codes that never
+ * clears its table: a decoder that keeps adding entries past 4096 builds one per code.
+ */
+export function lzwNoClearBytes(codes: number): Uint8Array {
+	const out = new Uint8Array(Math.ceil((codes * 12) / 8) + 16);
+	let bit = 0;
+	let width = 9;
+	let table = 258;
+	const emit = (code: number, length: number) => {
+		for (let i = length - 1; i >= 0; i--) {
+			if ((code >> i) & 1) out[bit >> 3]! |= 0x80 >> (bit & 7);
+			bit++;
+		}
+	};
+	emit(256, 9);
+	for (let k = 0; k < codes; k++) {
+		emit(0, width);
+		if (k > 0) table++;
+		if (table + 1 >= 1 << width && width < 12) width++;
+	}
+	emit(257, width);
+	return out.subarray(0, (bit + 7) >> 3);
+}
+
+/** A page whose content stream is LZW data `body`. */
+export function lzwContentPdf(body: Uint8Array): Uint8Array {
+	return onePagePdf(
+		new Uint8Array([
+			...latin1(`<< /Filter /LZWDecode /Length ${body.length} >>\nstream\n`),
+			...body,
+			...latin1('\nendstream'),
+		]),
+		'',
+	);
+}
+
+/** A page that shows `count` one-letter strings in a standard font, one operator each. */
+export function manyTinyTextPdf(count: number): Uint8Array {
+	return onePagePdf(
+		`BT /F1 1 Tf ${'(a) Tj '.repeat(count)}ET`,
+		'/Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >>',
+	);
+}

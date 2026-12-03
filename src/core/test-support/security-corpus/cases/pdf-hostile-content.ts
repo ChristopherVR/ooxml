@@ -2,6 +2,9 @@ import { openPdf } from '../../../pdf/index';
 import {
 	cyclicFunctionPdf,
 	distinctImagesPdf,
+	lzwContentPdf,
+	lzwNoClearBytes,
+	manyTinyTextPdf,
 	manyStopsPdf,
 	paddedPatternPdf,
 	repeatedImagePdf,
@@ -51,6 +54,27 @@ export const cases: readonly SecurityCase[] = [
 			return { refused: refused > 0, drawn: page.images.length };
 		},
 		expected: { refused: true, drawn: 12 },
+	},
+	{
+		name: 'an LZW stream that never clears its table keeps at most 4096 entries',
+		limits: { ms: 3_000, heapMb: 160 },
+		async run() {
+			const pdf = await openPdf(lzwContentPdf(lzwNoClearBytes(9_000_000)));
+			return { page: (await pdf.page(0)).spans.length };
+		},
+		expected: { page: 0 },
+	},
+	{
+		name: 'a page of a million one-letter text operators lists a bounded number of spans',
+		limits: { ms: 6_000, heapMb: 384 },
+		async run() {
+			const page = await (await openPdf(manyTinyTextPdf(1_500_000))).page(0);
+			return {
+				capped: page.spans.length < 1_500_000,
+				said: page.notes?.includes('The page shows too much text; the rest was not read.'),
+			};
+		},
+		expected: { capped: true, said: true },
 	},
 	{
 		name: 'a tiling pattern set many times is read once and charged to the document byte budget',
