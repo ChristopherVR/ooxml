@@ -26,7 +26,7 @@ async function content(name: string): Promise<string> {
 function paths(stream: string) {
 	return [
 		...stream.matchAll(
-			/([\d.]+ [\d.]+ [\d.]+) rg\n([\d.]+ [\d.]+ [\d.]+) RG\n([\d.]+) w 0 J 1 j \[\] 0 d\n((?:[^\n]+ [mlc]\n)+)h B\*/g,
+			/([\d.]+(?: [\d.]+ [\d.]+)?) (?:g|rg)\n([\d.]+ [\d.]+ [\d.]+) RG\n([\d.]+) w 0 J 1 j \[\] 0 d\n((?:[^\n]+ [mlc]\n)+)h B\*/g,
 		),
 	].map(([, fill, stroke, width, body]) => ({
 		fill,
@@ -70,7 +70,7 @@ describe('content control tags in PDF', () => {
 
 	it('marks paragraph, row and cell tags with an arrow and bar', async () => {
 		const stream = await content('block-content-control-tags.docx');
-		const outlines = paths(stream).filter((path) => path.fill === '0.988235 0.988235 0.988235');
+		const outlines = paths(stream).filter((path) => path.fill === '0.988235');
 		expect(outlines).toHaveLength(6);
 		const arrows = [
 			...stream.matchAll(

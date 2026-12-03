@@ -669,6 +669,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       outline geometry still differing.
 - [x] **P2** Write solid chart fills and strokes with Word's three-decimal PDF RGB channels.
       The solid series fill in `tdf130031` now matches the native PDF.
+- [x] **P2** Use DeviceGray for neutral solid fills and strokes in Word PDF export. Native
+      chart gridlines, character highlights and grouped drawing fills have fewer raster differences.
 - [x] **P2** Reserve the Word plot's margins for automatically placed date axes and their
       labels. In `tdf130031`, the series bounds now match within 0.02 pt.
 - [ ] **P2** Match exact date-axis chart strokes, tick labels and data labels in Word PDFs,

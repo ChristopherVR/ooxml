@@ -167,8 +167,8 @@ describe('Word PDF export regressions', () => {
 		const highlight = streams((await exportFixture('highlight')).bytes);
 		expect(highlight.match(/ re\nf$/gm)).toHaveLength(2);
 		const shading = streams((await exportFixture('run-shading')).bytes);
-		expect(shading).toMatch(/1 1 1 rg\nBT/);
-		expect(shading).toMatch(/0 0 0 rg\nBT/);
+		expect(shading).toMatch(/1 g\nBT/);
+		expect(shading).toMatch(/0 g\nBT/);
 	});
 
 	it('uses the complex-script face and size over the whole Latin run', async () => {

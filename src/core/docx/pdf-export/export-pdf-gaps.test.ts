@@ -194,7 +194,7 @@ describe('exportDocxPdf remaining Issue #318 gaps', () => {
 		const scaledPdf = inspect(
 			(await exportDocxPdf(scaled.model, { measurer, media: scaled.media! })).bytes,
 		);
-		expect(scaledPdf.content).toMatch(/0 0 0 rg\n[\d.]+ [\d.]+ 192 144 re\nf/);
+		expect(scaledPdf.content).toMatch(/0 g\n[\d.]+ [\d.]+ 192 144 re\nf/);
 	});
 
 	it('paints chart SVG text drop shadows instead of dropping them', async () => {

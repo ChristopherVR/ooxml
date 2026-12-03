@@ -327,7 +327,7 @@ describe('exportDocxPdf', () => {
 		expect(pdf.text).toMatch(/amet\s*Block/);
 		expect(pdf.text).toMatch(/adipiscing\s*Cells/);
 		expect(pdf.text).toMatch(/eiusmod\s*Rows/);
-		expect(pdf.content.match(/0\.988235 0\.988235 0\.988235 rg/g)).toHaveLength(6);
+		expect(pdf.content.match(/0\.988235 g/g)).toHaveLength(6);
 		expect(pdf.content.match(/0\.627451 0\.745098 0\.843137 RG/g)).toHaveLength(6);
 	});
 

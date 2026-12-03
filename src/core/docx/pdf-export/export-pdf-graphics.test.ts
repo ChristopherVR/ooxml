@@ -590,7 +590,7 @@ describe('exportDocxPdf graphics', () => {
 		expect(pdf.content).toMatch(/ m\n[\d. ]+ l\n[SB]\n/);
 		expect(pdf.content).toMatch(/ l\nh\nf\n/);
 		expect(pdf.content).toContain('0.082 0.376 0.51 rg');
-		expect(pdf.content).toContain('0.851 0.851 0.851 RG');
+		expect(pdf.content).toContain('0.851 G');
 		expect(pdf.text).toContain('Sales by region');
 		expect(pdf.text).toContain('North');
 		expect(omittedKinds(report)).not.toContain('chart');
@@ -725,7 +725,7 @@ describe('exportDocxPdf graphics', () => {
 		const { bytes, report } = await exportDocxPdf(document.model, { measurer });
 		const { content } = inspect(bytes);
 		expect(content).toContain('1 0 0 1 0 20 cm\n1 0 0 -1 0 0 cm');
-		expect(content).toContain('0 0 0 RG\n1 w 0 J 0 j [] 0 d\n0 0 m\n40 20 l\nS');
+		expect(content).toContain('0 G\n1 w 0 J 0 j [] 0 d\n0 0 m\n40 20 l\nS');
 		expect(report.omitted).toEqual([]);
 		const saved = await JSZip.loadAsync(await document.save(document.model));
 		const xml = await saved.file('word/document.xml')?.async('string');

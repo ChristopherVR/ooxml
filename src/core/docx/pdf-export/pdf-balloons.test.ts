@@ -150,7 +150,7 @@ describe('exportDocxPdf markup balloons', () => {
 		expect(pdf.content).not.toContain('(Deleted: ) Tj');
 		// The dotted connectors and the pane.
 		expect(pdf.content).toContain('0.6 w 0 J 0 j [1 1] 0 d');
-		expect(pdf.content).toMatch(/0\.94902 0\.94902 0\.94902 rg\n732 0 [\d.]+ 1056 re\nf/);
+		expect(pdf.content).toMatch(/0\.94902 g\n732 0 [\d.]+ 1056 re\nf/);
 		// The comment stays a PDF note, placed on its balloon in the pane; links follow the shrink.
 		const note = /\/Subtype \/Text \/Rect \[([\d. ]+)\]/.exec(pdf.raw);
 		expect(note).not.toBeNull();

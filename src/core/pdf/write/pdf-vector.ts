@@ -194,6 +194,8 @@ export class PdfVectorPage {
 		/** Page size in points. */
 		readonly width: number,
 		readonly height: number,
+		/** Selects the PDF DeviceGray space for neutral solid fills and strokes. */
+		private readonly paintOptions?: { deviceGrayForNeutral?: boolean },
 	) {
 		if (!(width > 0 && height > 0) || !Number.isFinite(width + height))
 			throw new Error('PDF page sizes must be positive and finite.');
@@ -311,13 +313,20 @@ export class PdfVectorPage {
 		this.op(`${m.map(num).join(' ')} cm`);
 	}
 	fillColor(r: number, g: number, b: number): void {
-		const color = `${num(r)} ${num(g)} ${num(b)} rg`;
+		const color =
+			this.paintOptions?.deviceGrayForNeutral && r === g && g === b
+				? `${num(r)} g`
+				: `${num(r)} ${num(g)} ${num(b)} rg`;
 		if (color === this.#fillColor) return;
 		this.op(color);
 		if (this.op === PdfVectorPage.prototype.op) this.#fillColor = color;
 	}
 	strokeColor(r: number, g: number, b: number): void {
-		this.op(`${num(r)} ${num(g)} ${num(b)} RG`);
+		this.op(
+			this.paintOptions?.deviceGrayForNeutral && r === g && g === b
+				? `${num(r)} G`
+				: `${num(r)} ${num(g)} ${num(b)} RG`,
+		);
 	}
 	lineStyle(width: number, cap: number, join: number, dash: readonly number[] = []): void {
 		this.op(`${num(width)} w ${cap} J ${join} j [${dash.map(num).join(' ')}] 0 d`);

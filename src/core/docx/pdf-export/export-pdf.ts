@@ -435,6 +435,7 @@ export async function exportDocxPdf(
 		const pdf = new PdfVectorPage(
 			wordPdfPt(page.widthPx * PT_PER_PX),
 			wordPdfPt(page.heightPx * PT_PER_PX),
+			{ deviceGrayForNeutral: true },
 		);
 		if (background && background.a > 0) {
 			if (hooks.tagger.enabled) pdf.beginArtifact('Layout');
