@@ -57,7 +57,8 @@ function textOrigins(ops: string, pageHeight: number): Origin[] {
 			const tm = /^BT \/\w+ [\d.]+ Tf 1 0 0 -1 (-?[\d.]+) (-?[\d.]+) Tm.*\[([^\]]*)\] TJ ET/.exec(
 				line,
 			);
-			if (!tm) continue;
+			// The body paragraph mark is outside the text box's clipped graphics state.
+			if (!tm || !stack.length) continue;
 			const [a, b, , , e, f] = times([1, 0, 0, 1, Number(tm[1]), Number(tm[2])], ctm);
 			const glyphs = (tm[3]!.match(/<([0-9a-f]+)>/g) ?? []).join('').match(/[0-9a-f]{4}/g) ?? [];
 			// PDF user space is y up; the page is read from the top, as Word's positions are.

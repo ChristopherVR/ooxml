@@ -62,7 +62,7 @@ export interface LayoutLine {
 	};
 	/** The paragraph base direction, independent of each fragment's visual direction. */
 	rightToLeft?: true;
-	/** The space Word writes for an otherwise empty paragraph in a PDF table cell. */
+	/** The space Word writes for an otherwise empty paragraph in PDF. */
 	emptyMark?: LayoutFragment;
 	/** Distance from the line's top to its baseline. */
 	baselinePx?: number;

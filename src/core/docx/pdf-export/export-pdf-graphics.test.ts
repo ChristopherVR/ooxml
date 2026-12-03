@@ -133,11 +133,18 @@ const omittedKinds = (report: { omitted: { kind: string }[] }) => report.omitted
 afterEach(() => vi.unstubAllGlobals());
 
 describe('exportDocxPdf graphics', () => {
+	it('keeps empty body paragraph marks as spaces in the PDF text stream', async () => {
+		const { model } = await docx('<w:p/>' + para('Middle') + '<w:p/>');
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const { text } = inspect(bytes);
+		expect(text.split('|')).toEqual([' ', 'Middle', ' ']);
+	});
+
 	it('writes the blank paragraph mark within a table cell', async () => {
 		const cell =
 			'<w:tc><w:p><w:pPr><w:jc w:val="center"/></w:pPr></w:p>' + para('Title') + '</w:tc>';
 		const { model } = await docx(
-			`<w:p/><w:tbl><w:tblGrid><w:gridCol w:w="3600"/></w:tblGrid><w:tr>${cell}</w:tr></w:tbl>`,
+			`<w:tbl><w:tblGrid><w:gridCol w:w="3600"/></w:tblGrid><w:tr>${cell}</w:tr></w:tbl>`,
 		);
 		const { bytes } = await exportDocxPdf(model, { measurer });
 		const { text } = inspect(bytes);

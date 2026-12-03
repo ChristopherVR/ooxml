@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { loadDocx } from '../index';
 import { exportDocxPdf } from './index';
 import { referenceFonts } from './__fixtures__/word-reference/reference';
+import { pdfGlyphLines } from './__fixtures__/word-sizes/pdf-glyphs';
 
 /** The decoded content streams of a PDF (fonts and images left out). */
 function content(bytes: Uint8Array): string {
@@ -29,10 +30,10 @@ async function exported(name: string) {
 		now: new Date('2026-11-28T00:00:00Z'),
 	});
 	const ops = content(bytes);
-	// The content is drawn in px, under a 0.75 scale: everything below is in points.
-	const baselines = [...ops.matchAll(/Tm\b/g)].length
-		? [...ops.matchAll(/1 0 0 -1 [\d.]+ ([\d.]+) Tm/g)].map((match) => Number(match[1]) * 0.75)
-		: [];
+	const height = Number(
+		/\/MediaBox \[0 0 [\d.]+ ([\d.]+)\]/.exec(Buffer.from(bytes).toString('latin1'))?.[1],
+	);
+	const baselines = (await pdfGlyphLines(bytes)).map(({ y }) => height - y);
 	const fills = [
 		...ops.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) rg\n([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re\nf/g),
 	].map((match) => ({

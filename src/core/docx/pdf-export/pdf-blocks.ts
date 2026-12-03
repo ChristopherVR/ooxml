@@ -198,7 +198,6 @@ export function paintParagraph(
 	box: LayoutParagraphBox,
 	originX: number,
 	originY: number,
-	inCell = false,
 ): void {
 	const { page, text, pictures, hooks } = painter;
 	const x = originX + (box.xPx ?? 0);
@@ -213,7 +212,7 @@ export function paintParagraph(
 	text.paragraphXPx = x;
 	for (const line of box.lines) {
 		const lineTop = y + line.yPx;
-		if (inCell && line.emptyMark) {
+		if (line.emptyMark) {
 			const mark = line.emptyMark;
 			const markX = x + mark.xPx;
 			const fragment = hooks?.fragment(box, mark, markX, lineTop, line) ?? mark;
@@ -434,7 +433,7 @@ function paintTable(
 					const ty = rowY + rotation.yPx;
 					page.concat([0, direction, -direction, 0, tx, ty]);
 					const paint = () => {
-						for (const paragraph of paragraphs) paintParagraph(painter, paragraph, 0, 0, true);
+						for (const paragraph of paragraphs) paintParagraph(painter, paragraph, 0, 0);
 						hooks?.close();
 					};
 					if (hooks)
@@ -448,7 +447,7 @@ function paintTable(
 						page.op('W n');
 					}
 					for (const paragraph of paragraphs)
-						paintParagraph(cellPainter, paragraph, contentX, contentY, true);
+						paintParagraph(cellPainter, paragraph, contentX, contentY);
 					hooks?.close();
 					if (clip) page.restore();
 				}
