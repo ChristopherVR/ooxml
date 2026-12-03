@@ -328,6 +328,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       zero-axis strokes.
 - [x] **P2** Calc PDF draws clipped colour bands for gradient data bars on the print device grid.
       All five gradient bars in the Excel features workbook match the reference.
+- [x] **P2** Calc PDF paints conditional-format icons at the cell's lower left. The traffic
+      lights in the Excel features workbook match, and other sets use the shared icon artwork.
 - [x] **P2** Calc PDF resolves system theme colours through Calc's import palette and snaps
       dashed zero axes to the print device grid. The theme-colour data bar PDF matches.
 - [x] **P2** Calc PDF evaluates standalone x14 cell comparisons and expressions using their

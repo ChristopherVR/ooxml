@@ -86,6 +86,20 @@ it('prints a vector gradient for Calc data bars', async () => {
 	}
 });
 
+it('renders conditional traffic light icons and keeps their cell values in Calc PDFs', async () => {
+	const workbook = await loadXlsx(
+		readFileSync(new URL('../__fixtures__/excel-features.xlsx', import.meta.url)),
+	);
+	const { bytes, report } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const page = await (await openPdf(bytes)).page(0);
+	const fills = page.paths?.map(({ fill }) => fill);
+	expect(fills?.filter((fill) => fill === '#ed3d3b')).toHaveLength(2);
+	expect(fills?.filter((fill) => fill === '#ed8733')).toHaveLength(2);
+	expect(fills?.filter((fill) => fill === '#309048')).toHaveLength(1);
+	expect(page.spans.map(({ text }) => text)).toEqual(expect.arrayContaining(['3.75', '93.75']));
+	expect(report.omitted.map(({ kind }) => kind)).not.toContain('cell decoration');
+});
+
 it('uses print area, titles, manual breaks and first-page numbering in the PDF', async () => {
 	const workbook = createWorkbook();
 	const edit = createEditSession(workbook);
