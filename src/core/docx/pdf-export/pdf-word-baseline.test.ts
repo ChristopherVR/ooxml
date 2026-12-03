@@ -11,8 +11,9 @@ import { wordPdfTextOriginPx } from './pdf-units';
 it('writes the next formatting session origin at its absolute printer column', () => {
 	// Word's centered Times New Roman heading begins in column 1332 and changes session after 1949 columns.
 	const points = 0.75;
-	const start = 159.864 / points;
 	const width = 595.32 / points;
+	const start = wordPdfLineXPx({}, {}, (1332 * 96) / 600, width);
+	expect(start * points).toBeCloseTo(159.86, 5);
 	expect(wordPdfTextOriginPx(advanceWordPdfColumnPx(start, 1949, width)) * points).toBeCloseTo(
 		393.79,
 		5,

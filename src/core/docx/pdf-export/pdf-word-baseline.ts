@@ -3,7 +3,7 @@
  * the way it writes device rows as PDF y (issue #382). Loaded with the PDF export's text extras
  * (`pdf-text-extras`), not with the eager entry. DOM-free.
  */
-import { wordPdfPx } from './pdf-units';
+import { wordPdfPx, wordPdfTextOriginPx } from './pdf-units';
 import type { LayoutLine } from '../layout/index';
 
 /** 1/600 inch device rows per CSS pixel. */
@@ -160,8 +160,9 @@ let lastShiftPx = 0;
 /**
  * `xPx` on `line` moved with the line's start, which Word writes at its whole column's place on
  * a page `pageWidthPx` wide (`wordPdfAxisPx`): an A4 line at a 1417 twip margin starts at
- * 70.824 pt, not 70.85. The first fragment drawn sets the line's move; the rest keep their places
- * relative to it. Tab leaders keep theirs: their dots are on the page's own grid (#432).
+ * 70.824 pt, not 70.85. Word writes the start with five significant digits. The first fragment
+ * sets the line's move; the rest keep their places relative to it. Tab leaders retain the
+ * page's own grid (#432).
  */
 export function wordPdfLineXPx(
 	line: Pick<LayoutLine, 'horizontalAlignment' | 'rightToLeft'>,
@@ -176,7 +177,7 @@ export function wordPdfLineXPx(
 			line.horizontalAlignment && fragment.xPx !== undefined
 				? wordPdfAlignedColumnRows(line.horizontalAlignment, xPx - fragment.xPx, line.rightToLeft)
 				: wordPdfColumnRows(xPx) + (line.rightToLeft ? 1 : 0);
-		lastShiftPx = wordPdfAxisPx(rows, wordPdfPx(pageWidthPx)) - xPx;
+		lastShiftPx = wordPdfTextOriginPx(wordPdfAxisPx(rows, wordPdfPx(pageWidthPx))) - xPx;
 	}
 	return line === lastLine ? xPx + lastShiftPx : xPx;
 }
