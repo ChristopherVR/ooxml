@@ -36,6 +36,7 @@ import {
 } from '..';
 import { isFormControl } from '../read/form-control';
 import { calcFormControlSvg } from '../layout/form-control-view';
+import { CALC_CONTROL_UNIT } from '../layout/calc-range-control-view';
 import { CALC_PRINT_UNIT } from './calc-print';
 import { smartArtSvg } from './paint-smart-art';
 import { prepareWorksheetPicture } from './paint-picture';
@@ -143,6 +144,15 @@ export async function prepareDrawings(
 		const face = fonts.has(name) ? fonts.pick(name, bold, italic, '')?.font : undefined;
 		return face ? face.ascent / face.unitsPerEm : undefined;
 	};
+	const measureCaption = (text: string, family: string, size: number) => {
+		const name = printFont(`${family},Arial,sans-serif`);
+		const face = fonts.has(name) ? fonts.pick(name, false, false, '')?.font : undefined;
+		return {
+			width: staticPdfText(text, { family: name, size }, fonts).width,
+			ascent: face ? (face.ascent * size) / face.unitsPerEm : size * 1.08,
+			descent: face ? (-face.descent * size) / face.unitsPerEm : size * 0.25,
+		};
+	};
 	for (const drawing of sheet.drawings) {
 		if (drawingIsHidden(drawing)) continue;
 		if (drawing.kind === 'formControl' && drawing.printObject === false) continue;
@@ -153,6 +163,17 @@ export async function prepareDrawings(
 				: drawing.anchor;
 		const rotation = drawing.kind === 'image' ? drawing.rotation : shape?.rotation;
 		const placement = anchorToPixelBox(sheet, anchor, metrics);
+		if (calcPrint && drawing.kind === 'formControl' && drawing.controlType === 'groupBox') {
+			const { y, h } = placement;
+			// The saved group box starts at its frame line. Calc moves the control up
+			// half the caption font size before putting the caption above that line.
+			const halfFont = (drawing.captionFont?.sizePt ?? 8) * (2 / 3);
+			const top = drawing.caption
+				? Math.floor(Math.max(0, y - halfFont) / CALC_CONTROL_UNIT) * CALC_CONTROL_UNIT
+				: y;
+			placement.y = top;
+			placement.h = h + (y - top);
+		}
 		const box =
 			calcPrint && drawing.kind === 'image'
 				? calcPicturePlacement(drawing, placement)
@@ -222,7 +243,14 @@ export async function prepareDrawings(
 				const { state } = controlStateIn(workbook, sheetIndex, controls, drawing);
 				const items = controlListItems(workbook, sheetIndex, drawing);
 				if (calcPrint)
-					controlDrawing = calcFormControlSvg(drawing, state, box, calcDisplayScale, items);
+					controlDrawing = calcFormControlSvg(
+						drawing,
+						state,
+						box,
+						calcDisplayScale,
+						items,
+						measureCaption,
+					);
 				markup = controlDrawing?.markup ?? formControlSvg(drawing, state, box.w, box.h, { items });
 			}
 			const svg = markup && (await parseSvgMarkup(markup));
