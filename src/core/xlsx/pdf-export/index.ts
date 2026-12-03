@@ -50,12 +50,15 @@ import { calcCompactCells, calcCompactReports, calcCompactText } from './calc-pi
 import { refreshedPivotsOnPage } from './calc-pivot-paint-refresh';
 import { SourceIndex } from '../read/package';
 import { pairKerning } from '../../text/truetype/kerning';
+import { PIXELS_PER_INCH } from '../../units/constants';
 
 export interface XlsxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions {
 	/** Defaults to visible worksheets. Explicit indices are zero-based. */
 	sheets?: 'visible' | 'active' | 'all' | readonly number[];
 	/** Use Calc's print geometry, empty-page rules and imported formula display. Defaults to Excel. */
 	printProfile?: 'excel' | 'calc';
+	/** Display DPI for Calc's imported screen-pixel dimensions. Defaults to 96. */
+	calcDisplayDpi?: number;
 	now?: Date;
 	fileName?: string;
 	locale?: string;
@@ -106,6 +109,10 @@ const HEADING_PIXELS = 24;
 export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions = {}) {
 	const selected = selectSheets(workbook, options.sheets ?? 'visible');
 	const calcProfile = options.printProfile === 'calc';
+	const displayDpi = calcProfile ? (options.calcDisplayDpi ?? PIXELS_PER_INCH) : PIXELS_PER_INCH;
+	const displayScale = PIXELS_PER_INCH / displayDpi;
+	if (!Number.isFinite(displayScale) || displayScale <= 0)
+		throw new RangeError('Calc display DPI must be a positive finite number.');
 	const calcSource =
 		calcProfile && workbook.source ? new SourceIndex(workbook.source.parts) : undefined;
 	const calcPivots = calcProfile
@@ -176,6 +183,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			fonts,
 			calcProfile,
 			compactReports.length ? (row, col) => calcCompactText(compactReports, row, col) : undefined,
+			displayScale,
 		);
 		const drawings = await prepareDrawings(
 			workbook,
@@ -188,7 +196,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			() => {
 				downsampledPictures++;
 			},
-			calcProfile,
+			calcProfile ? displayScale : undefined,
 		);
 		const printBounds = [
 			...drawings.map(({ bounds }) => bounds),

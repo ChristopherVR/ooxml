@@ -32,10 +32,23 @@ def compare_case(args, row, references):
         errors["input"] = str(error)
         return result
 
+    native = {}
+    reference_errors = {}
+    for engine, directory in references.items():
+        try:
+            native[engine] = read_reference(directory, row, engine)
+        except FileNotFoundError:
+            reference_errors[f"{engine}Reference"] = "The recorded PDF or reference metadata is missing."
+        except (OSError, ValueError, KeyError) as error:
+            reference_errors[f"{engine}Reference"] = str(error)
+
     output = args.output / row["id"]
     output.mkdir()
     command = [args.bun, str(HERE / "render.ts"), str(source.resolve()), str(output.resolve()), row["sha256"]]
     command.extend([str(args.fonts.resolve()) if args.fonts else "", args.print_profile])
+    calc_reference = native.get("calc")
+    if args.print_profile == "calc" and calc_reference and "displayDpi" in calc_reference[1]:
+        command.append(str(calc_reference[1]["displayDpi"]))
     try:
         proc = subprocess.run(command, cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace", timeout=args.timeout)
         if proc.returncode:
@@ -44,18 +57,13 @@ def compare_case(args, row, references):
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         errors["core"] = str(error)
     errors = result["errors"]
+    errors.update(reference_errors)
 
     candidate = output / "output.pdf"
-    for engine, directory in references.items():
-        try:
-            reference, facts = read_reference(directory, row, engine)
-        except FileNotFoundError:
-            errors[f"{engine}Reference"] = "The recorded PDF or reference metadata is missing."
-            continue
-        except (OSError, ValueError, KeyError) as error:
-            errors[f"{engine}Reference"] = str(error)
-            continue
+    for engine, (reference, facts) in native.items():
         reference_stamp = {"referenceSha256": facts["pdfSha256"], "version": facts["version"]}
+        if engine == "calc" and "displayDpi" in facts:
+            reference_stamp["referenceDisplayDpi"] = facts["displayDpi"]
         if engine == "excel" and "sheets" in result:
             result["excelSheets"] = facts.get("sheets")
             if result["excelSheets"] != result["sheets"]:
@@ -126,6 +134,9 @@ def regressions(baseline, current):
             if not new or new["referenceSha256"] != old["referenceSha256"] or new["version"] != old["version"]:
                 changes.append(f"{prefix}: comparison missing or reference changed.")
                 continue
+            dpi = old.get("referenceDisplayDpi")
+            if dpi is not None and new.get("referenceDisplayDpi") != dpi:
+                changes.append(f"{prefix}: recorded display DPI changed.")
             if abs(new["referencePages"] - new["outputPages"]) > abs(old["referencePages"] - old["outputPages"]):
                 changes.append(f"{prefix}: page count moved farther from the reference.")
             for page, (left, right) in enumerate(zip(old["pages"], new["pages"]), 1):

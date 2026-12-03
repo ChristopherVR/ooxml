@@ -67,6 +67,7 @@ function calcGridMetrics(
 	fonts: PdfFontSet,
 	calcAuthored: boolean,
 	exactRows: ReadonlySet<number>,
+	displayScale: number,
 ) {
 	const face = fonts.has(family)
 		? fonts.pick(family, !!font.bold, !!font.italic, DIGITS)
@@ -86,14 +87,17 @@ function calcGridMetrics(
 			: digit;
 	const column = (width: number) => Math.max(0, Math.round(width * digit * 15) / 15);
 	const base = sheet.format?.baseColWidth;
+	const displayPadding = (COLUMN_PADDING_PX * displayScale) / digit;
+	// With no authored base, the default width already includes the reference screen's padding.
+	const implicitWidth = 8.5 + (COLUMN_PADDING_PX * (displayScale - 1)) / digit;
 	const defaultColumn =
 		sheet.defaultColWidth && sheet.defaultColWidth > 0
 			? column(sheet.defaultColWidth)
 			: base && base > 0
-				? column(base + COLUMN_PADDING_PX / digit)
+				? column(base + displayPadding)
 				: name === 'arial'
-					? column(8 + COLUMN_PADDING_PX / digit)
-					: column(8.5);
+					? column(8 + displayPadding)
+					: column(implicitWidth);
 	// The native Calc references retain twip heights on Calc-authored files. Imported
 	// Excel heights follow Calc's integer screen-pixel compatibility layout.
 	const row = (points: number, index?: number) => {
@@ -134,6 +138,7 @@ export function pdfGridMetrics(
 	fonts: PdfFontSet,
 	calcProfile = false,
 	printTextAt?: (row: number, col: number) => string | undefined,
+	displayScale = 1,
 ): PdfGridMetrics {
 	const font = workbook.styles[0]?.font ?? {};
 	const family = fontFamilyName(font, workbook.theme).trim().toLowerCase();
@@ -160,7 +165,7 @@ export function pdfGridMetrics(
 	const exactRows = new Set<number>();
 	const createMetrics = (model: Worksheet) =>
 		calcProfile
-			? calcGridMetrics(model, font, family, fonts, calcAuthored, exactRows)
+			? calcGridMetrics(model, font, family, fonts, calcAuthored, exactRows, displayScale)
 			: createPrintGridMetrics(model, {
 					column: (width) => columnWidthToPixels(width, digits.screen) * columnScale,
 					defaultColumn: defaultColumnPixels(model.defaultColWidth, digits.screen) * columnScale,

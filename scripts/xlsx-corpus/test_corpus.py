@@ -47,8 +47,16 @@ class CorpusTests(unittest.TestCase):
             write_pdf(pdf, "reference")
             facts = {"engine": "calc", "version": "LibreOffice test", "sourceSha256": row["sha256"],
                      "pdfSha256": digest_file(pdf)}
-            pdf.with_suffix(".json").write_text(json.dumps(facts), encoding="utf-8")
+            metadata = pdf.with_suffix(".json")
+            metadata.write_text(json.dumps(facts), encoding="utf-8")
             self.assertEqual(read_reference(directory, row, "calc"), (pdf, facts))
+            facts["displayDpi"] = 144
+            metadata.write_text(json.dumps(facts), encoding="utf-8")
+            self.assertEqual(read_reference(directory, row, "calc"), (pdf, facts))
+            metadata.write_text(json.dumps(facts | {"displayDpi": 0}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid Calc display DPI"):
+                read_reference(directory, row, "calc")
+            metadata.write_text(json.dumps(facts), encoding="utf-8")
             pdf.write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError, "recorded PDF bytes"):
                 read_reference(directory, row, "calc")

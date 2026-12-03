@@ -28,6 +28,8 @@ The run opens, saves and reloads each workbook through `ooxml-core`. It records 
 
 The PDF exporter runs on the original workbook. The report compares its output with each application's reference by page count, page size, extracted text and tolerant raster differences. Raster checks use the [Word corpus settings](docx-public-corpus.md#run-the-comparison). Zero printable pages are recorded as a page-count outcome. With `--soffice`, Calc also exports the saved workbook so the report can measure what the round trip changed in the same reference application. PDFs, saved XLSX files and `report.json` land in a fresh output directory. The report includes exporter warnings, omitted objects and substituted fonts when the exporter produces pages.
 
+Calc uses the display DPI when it imports the five-pixel padding of a base column width and legacy VML control offsets. Pass `--display-dpi` to `references.py` with the DPI of the LibreOffice session that records the PDFs. The recorder saves that value in each reference sidecar and `run.py` passes it to the Calc print profile. References without a recorded setting use 96 DPI. This setting is independent of the raster comparison's DPI.
+
 Excel and Calc can print different page counts from the same workbook. For example, Excel produces no printable pages for the all-rows-hidden fixture, and Calc produces a blank page. The headless exporter defaults to Excel print behavior. To measure the Calc print profile against the recorded Calc PDFs, use a separate output directory and baseline.
 
 ```powershell
@@ -36,6 +38,8 @@ python scripts/xlsx-corpus/run.py "$cache/documents" "$cache/calc-results-1" `
 ```
 
 Call `exportXlsxPdf(workbook, { printProfile: 'calc' })` to use the same profile in an application. The profile uses Calc-style grid measurements, includes hidden drawing bounds in the print area, and skips empty pages when other pages contain printable content. The exporter produces a single page with the worksheet's header and footer when the selected workbook would otherwise be empty. Supply Arial Narrow in the font manifest to use it where the native Calc references substitute it for Aptos Narrow. The Chinese measure caption in `excel-pivot-captions-zh-compact` uses Microsoft YaHei in the native reference. Include the installed `msyh.ttc` as family `Microsoft YaHei` or supply an embeddable CJK font with the required glyphs.
+
+Pass `calcDisplayDpi` when the target Calc session uses a display DPI other than 96.
 
 `--calc`, `--excel` and `--fonts` can be omitted for a core-only run. `--soffice` requires `--calc` and the Calc version used to record those references. `fonts.json` uses the [Word font manifest format](docx-public-corpus.md#prepare-the-local-cache). Pass the same `--limit` to the Python commands and `-Limit` to the Excel recorder for a smoke run. Native PDF content can vary with printers, fonts, locale and volatile date or time fields. The headless run uses a fixed date and locale.
 

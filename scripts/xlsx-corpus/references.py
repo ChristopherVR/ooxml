@@ -23,7 +23,13 @@ def read_reference(directory, row, engine):
         raise ValueError(f"{metadata['stage']}: {metadata['error']}")
     if metadata["pdfSha256"] != digest_file(pdf):
         raise ValueError(f"{pdf.name} differs from the recorded PDF bytes.")
+    if engine == "calc" and "displayDpi" in metadata and not valid_display_dpi(metadata["displayDpi"]):
+        raise ValueError(f"{pdf.name} has an invalid Calc display DPI.")
     return pdf, metadata
+
+
+def valid_display_dpi(dpi):
+    return type(dpi) in (int, float) and 0 < dpi < float("inf")
 
 
 def calc_version(soffice):
@@ -62,10 +68,14 @@ def record(args, row, version):
             _, facts = read_reference(args.references, row, "calc")
             if facts["version"] != version:
                 raise ValueError("Use a fresh reference directory for a different Calc version.")
+            if args.display_dpi is not None and facts.get("displayDpi") != args.display_dpi:
+                raise ValueError("Use a fresh reference directory to record a different display DPI.")
             return True
         print(f"Recording {case}", flush=True)
         calc_pdf(args.soffice, source, pdf, args.timeout)
         facts = {"engine": "calc", "version": version, "sourceSha256": row["sha256"], "pdfSha256": digest_file(pdf)}
+        if args.display_dpi is not None:
+            facts["displayDpi"] = args.display_dpi
         temporary = metadata.with_suffix(".partial")
         temporary.write_text(json.dumps(facts) + "\n", encoding="utf-8")
         temporary.replace(metadata)
@@ -80,11 +90,14 @@ def main():
     p.add_argument("documents", type=Path)
     p.add_argument("references", type=Path)
     p.add_argument("--soffice", default=which("soffice"))
+    p.add_argument("--display-dpi", type=float, help="Record the display DPI of this Calc session")
     p.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     p.add_argument("--limit", type=int)
     p.add_argument("--timeout", type=int, default=60)
     p.add_argument("--workers", type=int, default=2, choices=range(1, 5))
     args = p.parse_args()
+    if args.display_dpi is not None and not valid_display_dpi(args.display_dpi):
+        p.error("--display-dpi must be a positive finite number.")
     _, rows = read_manifest(args.manifest, args.limit)
     version = calc_version(args.soffice)
     args.references.mkdir(parents=True, exist_ok=True)

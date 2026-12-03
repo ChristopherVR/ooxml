@@ -345,14 +345,27 @@ it('uses the legacy form control position in a Calc PDF', async () => {
 		caption: 'Include tax',
 		sourceXml: '',
 	});
-	const caption = async () => {
-		const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const caption = async (calcDisplayDpi = 96) => {
+		const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc', calcDisplayDpi });
 		const page = await (await openPdf(bytes)).page(0);
 		return page.spans.find(({ text }) => text === 'Include tax')?.x;
 	};
 	const legacyPosition = await caption();
+	const higherDpiPosition = await caption(144);
 	const control = workbook.sheets[0]!.drawings[0]!;
 	if (control.kind === 'formControl') delete control.legacyAnchor;
 	const defaultPosition = await caption();
 	expect(legacyPosition! - defaultPosition!).toBeCloseTo(20, 3);
+	expect(higherDpiPosition! - defaultPosition!).toBeCloseTo(40 / 3, 3);
+});
+
+it('uses the Calc display DPI for implicit column padding', async () => {
+	const workbook = createWorkbook();
+	createEditSession(workbook).setCellValue(0, 0, 1, 'Second column');
+	const position = async (calcDisplayDpi: number) => {
+		const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc', calcDisplayDpi });
+		const page = await (await openPdf(bytes)).page(0);
+		return page.spans.find(({ text }) => text === 'Second column')?.x;
+	};
+	expect((await position(96))! - (await position(144))!).toBeCloseTo(1.25, 2);
 });

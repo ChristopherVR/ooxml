@@ -68,7 +68,11 @@ function drawingIsHidden(drawing: DrawingObject) {
 	);
 }
 
-function calcControlAnchor(anchor: DrawingAnchor, metrics: GridMetrics): DrawingAnchor {
+function calcControlAnchor(
+	anchor: DrawingAnchor,
+	metrics: GridMetrics,
+	displayScale: number,
+): DrawingAnchor {
 	const clamp = (marker: DrawingAnchor['from']) => {
 		// Calc keeps each marker at least one twip inside the far edge of its cell.
 		const twip = EMU_PER_POINT / TWIPS_PER_POINT;
@@ -76,8 +80,8 @@ function calcControlAnchor(anchor: DrawingAnchor, metrics: GridMetrics): Drawing
 		const maxRowOffset = Math.max(0, metrics.rowHeight(marker.row) * EMU_PER_PIXEL - twip);
 		return {
 			...marker,
-			colOffset: Math.min(marker.colOffset, maxColOffset),
-			rowOffset: Math.min(marker.rowOffset, maxRowOffset),
+			colOffset: Math.min(marker.colOffset * displayScale, maxColOffset),
+			rowOffset: Math.min(marker.rowOffset * displayScale, maxRowOffset),
 		};
 	};
 	return { from: clamp(anchor.from), ...(anchor.to && { to: clamp(anchor.to) }) };
@@ -105,8 +109,9 @@ export async function prepareDrawings(
 	omit: (kind: string, reason: string) => void,
 	optimize: PdfOptimizeOptions = {},
 	onDownsampled?: () => void,
-	calcPrint = false,
+	calcDisplayScale?: number,
 ): Promise<WorksheetDrawing[]> {
+	const calcPrint = calcDisplayScale !== undefined;
 	const sheet = workbook.sheets[sheetIndex]!;
 	const refs = createRefEvaluator(workbook, calc, { sheet: sheetIndex });
 	const results: WorksheetDrawing[] = [];
@@ -124,7 +129,7 @@ export async function prepareDrawings(
 		const shape = drawing.kind === 'unsupported' ? drawing.shape : undefined;
 		const anchor =
 			calcPrint && drawing.kind === 'formControl' && drawing.legacyAnchor
-				? calcControlAnchor(drawing.legacyAnchor, metrics)
+				? calcControlAnchor(drawing.legacyAnchor, metrics, calcDisplayScale)
 				: drawing.anchor;
 		const box = shapePlacement(anchorToPixelBox(sheet, anchor, metrics), shape?.rotation);
 		if (!(box.w > 0 && box.h > 0) || !Number.isFinite(box.x + box.y + box.w + box.h)) continue;
