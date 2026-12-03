@@ -10,6 +10,7 @@ import { parseRange } from '../address';
 import { createEditSession } from '../edit/session';
 import { putCell } from '../cells';
 import { PRINT_MARGINS } from '../layout/print-layout';
+import { shapeSvg } from '../layout/shape-view';
 import { loadXlsx } from '../read';
 import { parseStyles } from '../read/styles';
 import { parseTheme } from '../read/theme';
@@ -782,11 +783,17 @@ it('keeps fractional authored row heights when Calc saved the workbook', async (
 	expect((await pdf.page(1)).spans.map(({ text }) => text)).toEqual(['26']);
 });
 
-it('prints the complete equation fallback on the drawing page', async () => {
+it('prints the complete equation fallback using its authored font', async () => {
 	const bytes = readFileSync(
 		new URL('../__fixtures__/excel-equation-native.xlsx', import.meta.url),
 	);
 	const workbook = await loadXlsx(bytes);
+	const drawing = workbook.sheets[0]?.drawings[0];
+	if (drawing?.kind !== 'unsupported' || !drawing.shape)
+		throw new Error('Expected an equation shape');
+	const svg = shapeSvg(drawing.shape, 140, 22, { calcPrint: true, theme: workbook.theme });
+	expect(svg).toContain('font-family="&quot;Cambria Math&quot;');
+	expect(svg).not.toContain('<clipPath');
 	const { bytes: output, report } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
 	expect(report.pages).toBe(1);
 	const pdf = await openPdf(output);

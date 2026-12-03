@@ -58,7 +58,19 @@ export function readShapeNode(element: XmlElement): ShapeNode | undefined {
 		if (first(body, 'bodyPr', NS.a)?.getAttribute('wrap') === 'none') node.wrapText = false;
 		const text = parseDrawingTextBody(body);
 		const equations = readEquationParagraphs(element, branches?.fallback);
-		if (equations) node.equationParagraphs = equations;
+		if (equations) {
+			node.equationParagraphs = equations;
+			const fallback = xdr(branches?.fallback, 'txBody');
+			const fallbackText = parseDrawingTextBody(fallback);
+			const properties = first(fallback, 'bodyPr', NS.a);
+			if (fallbackText?.text) {
+				node.equationFallbackText = {
+					body: fallbackText,
+					...(first(properties, 'spAutoFit', NS.a) && { autoFit: true }),
+					...(att(properties, 'wrap') === 'none' && { noWrap: true }),
+				};
+			}
+		}
 		if (text && (text.text || equations)) node.text = text;
 		const wordArt = node.textBox && readWordArtShape(body);
 		if (wordArt) node.wordArt = wordArt;

@@ -41,6 +41,8 @@ export interface ShapeNode {
 	/** Independent label frame in the same coordinate space as `frame`. */
 	textFrame?: DrawingFrame;
 	equationParagraphs?: import('./shape-equations').EquationParagraphs;
+	/** The authored text body in the alternate branch for consumers that do not paint Office Math. */
+	equationFallbackText?: { body: DrawingTextBody; autoFit?: true; noWrap?: true };
 	wordArt?: import('../drawingml/word-art').WordArtStyle;
 	/** A group's children and the child coordinate space they are drawn in. */
 	children?: ShapeNode[];

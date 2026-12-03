@@ -87,7 +87,8 @@ function paragraphText(body: DrawingTextBody, paragraph: DrawingTextParagraph) {
 }
 
 function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
-	const body = node.text;
+	const fallback = ctx.equations ? undefined : node.equationFallbackText;
+	const body = fallback?.body ?? node.text;
 	if (!body) return '';
 	if (node.wordArt) {
 		return renderWordArtSvg({
@@ -125,14 +126,17 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 		align: string;
 		family: string;
 	}[] = [];
-	const paragraphs = node.equationParagraphs
-		? node.equationParagraphs.map((segments, index) => ({
-				...body.paragraphs[index],
-				runs: [
-					{ text: segments.map((run) => (run.kind === 'text' ? run.text : run.fallback)).join('') },
-				],
-			}))
-		: body.paragraphs;
+	const paragraphs =
+		node.equationParagraphs && !fallback
+			? node.equationParagraphs.map((segments, index) => ({
+					...body.paragraphs[index],
+					runs: [
+						{
+							text: segments.map((run) => (run.kind === 'text' ? run.text : run.fallback)).join(''),
+						},
+					],
+				}))
+			: body.paragraphs;
 	for (const paragraph of paragraphs) {
 		const info = paragraphText(body, paragraph);
 		const fontPx = info.sizePt * POINT_PX * ctx.scale;
@@ -147,10 +151,9 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 				(node.style?.font?.idx === 'major' ? ctx.theme?.majorFont : ctx.theme?.minorFont),
 		);
 		const authoredLines = info.text.split(/\r\n|\r|\n/u);
-		const wrapped =
-			node.wrapText === false
-				? authoredLines
-				: authoredLines.flatMap((line) => wrapShapeLine(line, innerW, fontPx, spacingPx));
+		const wrapped = (fallback ? fallback.noWrap : node.wrapText === false)
+			? authoredLines
+			: authoredLines.flatMap((line) => wrapShapeLine(line, innerW, fontPx, spacingPx));
 		const spacing = (value: DrawingTextSpacing | undefined, fallback: number) =>
 			ctx.useParagraphSpacing && value
 				? value.value * (value.unit === 'points' ? POINT_PX * ctx.scale : fontPx)
@@ -178,10 +181,15 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 	let y =
 		rect.y +
 		(anchor === 'ctr' ? (rect.h - total) / 2 : anchor === 'b' ? rect.h - total - bottom : top);
-	const clip = `${ctx.prefix}c${ctx.counter.n++}`;
-	ctx.defs.push(
-		`<clipPath id="${escapeXml(clip)}"><rect x="${round(rect.x)}" y="${round(rect.y)}" width="${round(rect.w)}" height="${round(rect.h)}"/></clipPath>`,
-	);
+	// Calc expands the unwrapped fallback text box to fit its authored equation line.
+	const clip =
+		ctx.calcPrint && fallback?.autoFit && fallback.noWrap
+			? undefined
+			: `${ctx.prefix}c${ctx.counter.n++}`;
+	if (clip)
+		ctx.defs.push(
+			`<clipPath id="${escapeXml(clip)}"><rect x="${round(rect.x)}" y="${round(rect.y)}" width="${round(rect.w)}" height="${round(rect.h)}"/></clipPath>`,
+		);
 	const spans = lines.map((line) => {
 		const x =
 			line.align === 'ctr'
@@ -195,7 +203,7 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 		y += line.before + line.height + line.after;
 		return `<text x="${round(x)}" y="${round(baseline)}" font-family="${escapeXml(line.family)}" font-size="${round(line.fontPx)}" fill="${escapeXml(line.color)}" text-anchor="${anchorAttr}"${line.spacingPx ? ` letter-spacing="${round(line.spacingPx)}"` : ''}${line.kerning ? ` font-kerning="${line.kerning}"` : ''}${line.bold ? ' font-weight="bold"' : ''}${line.italic ? ' font-style="italic"' : ''}>${escapeXml(line.text)}</text>`;
 	});
-	return `<g clip-path="url(#${escapeXml(clip)})">${spans.join('')}</g>`;
+	return clip ? `<g clip-path="url(#${escapeXml(clip)})">${spans.join('')}</g>` : spans.join('');
 }
 
 function markerDef(
