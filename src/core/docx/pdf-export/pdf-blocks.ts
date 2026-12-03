@@ -25,6 +25,7 @@ import { floorWordPdfPx } from './pdf-units';
 import { paintNestedCellBorder } from './pdf-nested-cell-border';
 import { paintPageCellBorders } from './pdf-page-cell-border';
 import { wordPdfLegacyCellColumnRows } from './pdf-word-baseline';
+import { hasSingleLeadingSpace } from './pdf-leading-space';
 
 export interface DocxPdfPainter {
 	page: PdfVectorPage;
@@ -233,6 +234,7 @@ export function paintParagraph(
 		}
 		let wordBeforeSpaces: LayoutFragment | undefined;
 		let listTabBeforeSpaces = false;
+		const leadingSpace = hasSingleLeadingSpace(line);
 		line.fragments.forEach((laid, index) => {
 			if (laid.text !== ' ') {
 				wordBeforeSpaces = laid.text.trim() && !laid.object ? laid : undefined;
@@ -284,13 +286,14 @@ export function paintParagraph(
 			const gap = spaced
 				? Math.max(0, next.xPx + next.widthPx - fragment.xPx - fragment.widthPx)
 				: 0;
-			// Word writes authored spaces after a list tab. Within uninterrupted left-to-right
-			// text the preceding word writes the first space, so write the rest separately.
+			// A single leading space and spaces after a list tab are separate PDF text.
+			// Between words, the preceding word writes the first space.
 			const extraSpace =
 				fragment.text === ' ' &&
 				!line.rightToLeft &&
 				fragment.bidiDirection !== 'rtl' &&
-				(listTabBeforeSpaces ||
+				((index === 0 && leadingSpace) ||
+					listTabBeforeSpaces ||
 					(line.fragments[index - 1]?.text === ' ' &&
 						wordBeforeSpaces &&
 						wordBeforeSpaces.fontFamily === fragment.fontFamily &&

@@ -1407,6 +1407,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       its entry, leader and page number.
 - [x] **P2** PDF exports keep consecutive authored spaces in uninterrupted left-to-right text,
       including across run boundaries at the same font, size and baseline.
+- [x] **P2** PDF exports retain a single authored leading space and include it when placing the
+      following text, as measured against Word on the Polish reference document (`2e8509004f95`).
+- [ ] **P2** Match Word's PDF placement and extraction for runs of repeated leading spaces.
 - [x] **P2** PDF exports retain a regular list tab as a selectable space and preserve authored
       spaces that follow it. Word 16 does this for Wingdings, Symbol and text-font bullets
       (`6accef9a6d19` in the public corpus).

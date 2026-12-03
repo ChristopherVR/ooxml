@@ -223,6 +223,22 @@ describe('exportDocxPdf', () => {
 		expect(starts[1]! - starts[0]!).toBeCloseTo(20.96496, 5);
 	});
 
+	it('writes an authored leading space and includes it in the word’s device advance', async () => {
+		const { model } = await docx(paragraph(' AB', '<w:sz w:val="22"/>'));
+		const fonts = [{ family: 'Calibri', data: syntheticTrueType() }];
+		const { bytes } = await exportDocxPdf(model, { fonts });
+		const { spans } = await (await openPdf(bytes)).page(0);
+		expect(
+			spans
+				.map(({ text }) => text)
+				.join('')
+				.trimEnd(),
+		).toBe(' AB');
+		const word = spans.find(({ text }) => text === 'AB');
+		// The 0.3 em space advances 28 printer units and gets a -3 TJ correction.
+		expect(word!.x - spans[0]!.x).toBeCloseTo(0.303 * 11.04, 5);
+	});
+
 	it('writes the blank en spaces of an empty legacy form field at their laid-out positions', async () => {
 		const { model } = await docx(`<w:p>
 			<w:r><w:fldChar w:fldCharType="begin"><w:ffData><w:name w:val="Blank"/><w:textInput/></w:ffData></w:fldChar></w:r>

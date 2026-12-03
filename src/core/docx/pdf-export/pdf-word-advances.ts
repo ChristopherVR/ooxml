@@ -16,6 +16,7 @@ import type { FontGlyphCluster } from '../../text/truetype/ligature-substitution
 import { usesStandardLigatures } from '../ligatures';
 import { roundWordPdfAdvance, wordPdfPx, wordPdfTextOriginPx } from './pdf-units';
 import { advanceWordPdfColumnPx } from './pdf-word-baseline';
+import { hasSingleLeadingSpace } from './pdf-leading-space';
 
 /** 1/600 inch device rows per CSS pixel. */
 const ROWS_PER_PX = 600 / 96;
@@ -232,6 +233,7 @@ function planLine(
 ): Map<number, WordFragmentPlacement> {
 	const placements = new Map<number, WordFragmentPlacement>();
 	const fragments = line.fragments;
+	const leading = hasSingleLeadingSpace(line);
 	const textPieces = new Map<number, number>();
 	for (const fragment of fragments)
 		if (fragment.text.trim())
@@ -248,7 +250,7 @@ function planLine(
 	let previousPaint: { fragment: LayoutFragment; font: PdfEmbeddedFont } | undefined;
 
 	const flush = () => {
-		if (!runWords.length) return;
+		if (!runNominal.length) return;
 		const drawPx = wordPdfPx(runSizePx);
 		const advances = wordGlyphAdvances(runNominal, runBase);
 		for (let i = 0; i < advances.length; i++) advances[i] = advances[i]! - runCut[i]!;
@@ -258,7 +260,7 @@ function planLine(
 		let penPx = runStartXPx;
 		let penRows = 0;
 		let cursor = 0;
-		let baselineTop = runWords[0]!.topPx;
+		let baselineTop = runWords[0]?.topPx ?? 0;
 		for (const word of runWords) {
 			while (cursor < word.startGlyph) {
 				penPx += (runWidthEm[cursor]! / 1000) * drawPx - (offsets[cursor]! / 1000) * drawPx;
@@ -304,7 +306,8 @@ function planLine(
 		const fragment = fragments[index]!;
 		const text = cleanText(fragment.text);
 		const whitespace = !text.trim();
-		if (whitespace && (!runFont || fragment.text !== ' ')) {
+		const leadingSpace = index === 0 && leading;
+		if (whitespace && ((!runFont && !leadingSpace) || fragment.text !== ' ')) {
 			flush();
 			continue;
 		}
@@ -319,7 +322,7 @@ function planLine(
 		// Weight and slant changes share a printer advance within a font family and size.
 		if (runFont?.family !== font.family || !sameSize || !adjacent) {
 			flush();
-			if (whitespace) continue;
+			if (whitespace && !leadingSpace) continue;
 			runSizePx = sizePx;
 			runStartXPx = lineOriginXPx + fragment.xPx;
 		}
