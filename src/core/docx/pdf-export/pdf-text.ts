@@ -300,12 +300,21 @@ export class DocxPdfText {
 					break;
 				last = next;
 			}
+			const rawStart = x + first.xPx;
+			const rawEnd = x + last.xPx + last.widthPx;
+			const pageWidthPx = (page.width * 4) / 3;
+			const start = this.origin
+				? rawStart
+				: (this.leaders?.wordPdfPageColumnPx(rawStart, pageWidthPx) ?? rawStart);
+			const end = this.origin
+				? rawEnd
+				: (this.leaders?.wordPdfPageColumnPx(rawEnd, pageWidthPx) ?? rawEnd);
 			const rule = this.#underline(first, this.#font(first));
 			const baseline = this.#wordBaseline(first, line, top);
 			this.#rule(
 				page,
-				{ ...first, widthPx: last.xPx + last.widthPx - first.xPx },
-				x + first.xPx,
+				{ ...first, widthPx: end - start },
+				start,
 				baseline + rule.offset,
 				rule.width,
 			);

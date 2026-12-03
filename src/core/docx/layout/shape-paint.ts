@@ -135,7 +135,9 @@ export function shapePaint(
 			? shapeAppearance(spec, theme)
 			: undefined;
 	const pageShape: NonNullable<LayoutObject['chart']>['pageShape'] =
-		kind && solid && !solid.dash ? { ...solid, kind } : undefined;
+		kind && solid && !solid.dash
+			? { ...solid, kind, ...(spec.legacyVml ? { legacyVml: true } : {}) }
+			: undefined;
 	if (!image.textBoxContent) {
 		return {
 			chart: {

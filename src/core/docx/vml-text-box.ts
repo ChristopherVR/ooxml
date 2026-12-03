@@ -54,6 +54,7 @@ function shapeStyle(shape: XmlElement): ShapeSpec | undefined {
 	const stroke = first(shape, 'stroke', VML_NS);
 	return {
 		preset,
+		legacyVml: true,
 		fill: paint(
 			fill?.getAttribute('color') ?? shape.getAttribute('fillcolor'),
 			'FFFFFF',
@@ -75,6 +76,7 @@ function shapeStyle(shape: XmlElement): ShapeSpec | undefined {
 
 const textFrameOnly: ShapeSpec = {
 	preset: 'rect',
+	legacyVml: true,
 	fill: { kind: 'none' },
 	line: { fill: { kind: 'none' } },
 };

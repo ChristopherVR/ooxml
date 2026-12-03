@@ -9,6 +9,7 @@
  * `pdf-text-effects.ts`.
  */
 import type { LayoutBlockBox } from '../layout/index';
+import { pxToTwips, twipsToPx } from '../layout/units';
 import {
 	wordArtGlowGeometry,
 	wordArtReflectionGeometry,
@@ -258,6 +259,10 @@ export class DocxPdfDrawings {
 			x -= 1 / 15;
 			y -= 1 / 15;
 		}
+		if (chart.pageShape?.legacyVml) {
+			x = twipsToPx(pxToTwips(x));
+			y = twipsToPx(pxToTwips(y));
+		}
 		const topEffect = object.inFloatingTable ? (object.inlineEffectExtentPx?.top ?? 0) : 0;
 		const textY = y + wordPdfPx(topEffect) - topEffect;
 		const kind = chart.equation ? 'equation' : chart.shape ? 'shape' : 'chart';
@@ -388,8 +393,9 @@ export class DocxPdfDrawings {
 		const { frame, rotation } = layout;
 		const length = rotation ? frame.heightPx : frame.widthPx;
 		const depth = rotation ? frame.widthPx : frame.heightPx;
-		const ox = x + frame.xPx;
-		const oy = y + frame.yPx;
+		const legacyVml = object.chart?.pageShape?.legacyVml;
+		const ox = x + (legacyVml ? twipsToPx(pxToTwips(frame.xPx)) : frame.xPx);
+		const oy = y + (legacyVml ? twipsToPx(pxToTwips(frame.yPx)) : frame.yPx);
 		const mapPoint = (lx: number, ly: number): [number, number] => {
 			if (rotation === 90) return [ox + depth - ly, oy + lx];
 			if (rotation === 270) return [ox + ly, oy + length - lx];

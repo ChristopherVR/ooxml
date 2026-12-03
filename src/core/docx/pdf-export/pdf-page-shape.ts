@@ -2,6 +2,7 @@ import { parsePath, pathOperators, type PathSegment } from '../../pdf/write/pdf-
 import { childElements } from '../../pdf/write/pdf-svg-dom';
 import { parseTransform, type Rgba } from '../../pdf/write/pdf-svg-style';
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
+import { pxToTwips } from '../layout/units';
 import type { DocxPdfPicture } from './pdf-pictures';
 import { cssRgba } from './pdf-css-color';
 import { inWordPdfPagePoints } from './pdf-units';
@@ -131,12 +132,13 @@ export function paintPageShape(
 ): void {
 	const stroke = cssRgba(shape.stroke);
 	const fill = shape.kind === 'rect' ? cssRgba(shape.fill) : null;
-	const positionTwips = inline ? (px: number) => Math.round(px * 15) : drawingTwips;
+	const positionTwips = inline || shape.legacyVml ? pxToTwips : drawingTwips;
 	const xTwips = positionTwips(x);
 	const yTwips = positionTwips(y);
 	const pageY = (twips: number) => Number((page.height - twips / 20).toFixed(2));
-	const width = drawingTwips(extent.widthPx);
-	const height = drawingTwips(extent.heightPx);
+	const extentTwips = shape.legacyVml ? pxToTwips : drawingTwips;
+	const width = extentTwips(extent.widthPx);
+	const height = extentTwips(extent.heightPx);
 	const rect = () => page.rect(xTwips / 20, pageY(yTwips + height), width / 20, height / 20);
 	inWordPdfPagePoints(page, layoutHeight, () => {
 		if (fill && fill.a > 0) {

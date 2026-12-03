@@ -113,7 +113,7 @@ export interface LayoutObject {
 		textColor?: string;
 		rotation?: number | undefined;
 		/** Paint for an unrotated rectangle or level line that can use Word's page coordinates. */
-		pageShape?: { kind: 'line' | 'rect' } & Pick<
+		pageShape?: { kind: 'line' | 'rect'; legacyVml?: true } & Pick<
 			import('../shape-svg').ShapeAppearance,
 			'fill' | 'stroke' | 'strokeWidthPx' | 'lineCap' | 'lineJoin'
 		>;

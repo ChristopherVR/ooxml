@@ -20,6 +20,8 @@ export interface GroupShapeChild {
 export interface ShapeSpec {
 	/** `a:prstGeom/@prst`, e.g. `rect`, `roundRect`, `rightArrow`, `line`. */
 	preset: string;
+	/** The shape comes from a legacy VML drawing. */
+	legacyVml?: true;
 	/** Source-backed custom geometry; retained verbatim through formatting and resize edits. */
 	customGeometryXml?: string;
 	/** Child shapes when this drawing is a `wpg:wgp` group. */

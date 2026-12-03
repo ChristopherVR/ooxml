@@ -133,6 +133,25 @@ const omittedKinds = (report: { omitted: { kind: string }[] }) => report.omitted
 afterEach(() => vi.unstubAllGlobals());
 
 describe('exportDocxPdf graphics', () => {
+	it('rounds the origin and extent of a VML text frame as Word does', async () => {
+		const style =
+			'position:absolute;margin-left:94.03pt;margin-top:116.13pt;width:456.53pt;height:204.83pt;' +
+			'mso-position-horizontal-relative:page;mso-position-vertical-relative:page';
+		const { model } = await docx(`<w:p><w:r><w:pict>
+			<v:rect xmlns:v="urn:schemas-microsoft-com:vml" style="${style}" fillcolor="#E8E8E8">
+				<v:textbox><w:txbxContent>${para('Inside')}</w:txbxContent></v:textbox>
+			</v:rect></w:pict></w:r></w:p>`);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		expect(inspect(bytes).content).toContain('94.05 471 456.55 204.85 re');
+	});
+
+	it('places the ends of a body underline on the Word PDF column grid', async () => {
+		const { model } = await docx(`<w:p><w:pPr><w:ind w:left="675"/></w:pPr>
+			<w:r><w:rPr><w:sz w:val="22"/><w:u w:val="single"/></w:rPr><w:t>foo</w:t></w:r></w:p>`);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		expect(inspect(bytes).content).toMatch(/^140\.992 [\d.]+ 26\.4 [\d.]+ re\nf$/m);
+	});
+
 	it('keeps empty body paragraph marks as spaces in the PDF text stream', async () => {
 		const { model } = await docx('<w:p/>' + para('Middle') + '<w:p/>');
 		const { bytes } = await exportDocxPdf(model, { measurer });
