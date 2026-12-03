@@ -16,10 +16,21 @@
 					"members": [
 						{
 							"kind": "field",
+							"name": "hostLabels"
+						},
+						{
+							"kind": "field",
+							"name": "hostProfile"
+						},
+						{
+							"kind": "field",
 							"name": "profile"
 						}
 					],
 					"events": [
+						{
+							"name": "office-account-sign-out"
+						},
 						{
 							"name": "office-profile-change"
 						}
