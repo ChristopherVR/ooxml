@@ -1126,7 +1126,8 @@ function measureParagraph(
 		line.yPx = y;
 		y += line.heightPx;
 	}
-	const frameIndents = borders ? paragraphBorderIndents(paragraph) : { leftPx, rightPx };
+	const frameIndents =
+		borders || paragraph.shading ? paragraphBorderIndents(paragraph) : { leftPx, rightPx };
 	const sideInset = borders ? PARAGRAPH_BORDER_SIDE_INSET_PX : 0;
 	const frameLeft = frameIndents.leftPx - extent('left') - sideInset;
 	const frameRight = frameIndents.rightPx - extent('right') - sideInset;

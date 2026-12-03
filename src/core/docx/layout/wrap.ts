@@ -269,7 +269,7 @@ export function lineBoxesFor(
 			minimumSidePx = Math.max(minimumSidePx, minSide);
 			if (exclusion.fromTable) overlappingTables++;
 			const tooNarrow =
-				exclusion.minSideWidthPx !== undefined
+				exclusion.fromTable
 					? Math.max(left, right) <= minSide + 1e-6
 				: Math.max(left, right) + 1e-6 < minSide;
 			if (exclusion.topAndBottom || tooNarrow) {
