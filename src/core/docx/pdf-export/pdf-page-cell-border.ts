@@ -5,7 +5,103 @@ import { cssRgba, wordPdfColorChannel } from './pdf-css-color';
 import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
 import { wordPdfBoxOriginPx, wordPdfPageColumnPx, wordPdfPageRowPt } from './pdf-word-baseline';
 
-/** Word snaps a body table's solid border geometry to printer rows and columns before painting. */
+const pt = 0.75;
+const native = (value: number) => Number(value.toPrecision(5));
+const lineWidth = (border: LayoutBorder | undefined) => wordPdfBorderPx(border?.widthPx ?? 0);
+
+function cellPageGrid(
+	page: PdfVectorPage,
+	pageHeight: number,
+	columnX: number,
+	tableTop: number | undefined,
+) {
+	const column = tableTop === undefined ? wordPdfBoxOriginPx(columnX) : wordPdfPx(columnX);
+	const row = tableTop === undefined ? undefined : wordPdfBoxOriginPx(tableTop);
+	return {
+		x: (offset: number) =>
+			wordPdfPageColumnPx(column + wordPdfPx(offset - columnX), page.width / pt) * pt,
+		y: (offset: number) =>
+			wordPdfPageRowPt(
+				row === undefined || tableTop === undefined ? offset : row + wordPdfPx(offset - tableTop),
+				pageHeight,
+			),
+	};
+}
+
+function pageCellRect(
+	page: PdfVectorPage,
+	pageHeight: number,
+	colorValue: string,
+	left: number,
+	bottom: number,
+	width: number,
+	height: number,
+): void {
+	const color = cssRgba(colorValue);
+	if (!color || color.a === 0 || !(width > 0 && height > 0)) return;
+	// Word subtracts the single-precision edges in page-top coordinates.
+	const boxHeight = wordPdfPx(pageHeight) * pt;
+	const drawnWidth = native(Math.fround(left + width) - Math.fround(left));
+	const drawnHeight = native(
+		Math.fround(boxHeight - bottom) - Math.fround(boxHeight - (bottom + height)),
+	);
+	if (!(drawnWidth > 0 && drawnHeight > 0)) return;
+	page.fillColor(
+		wordPdfColorChannel(color.r),
+		wordPdfColorChannel(color.g),
+		wordPdfColorChannel(color.b),
+	);
+	page.rect(native(left), native(bottom), drawnWidth, drawnHeight);
+	page.op('f*');
+}
+
+/** Word fills only the area inside the rails of a framed floating table. */
+export function paintFramedCellShading(
+	page: PdfVectorPage,
+	pageHeight: number,
+	geometry: LayoutCellGeometry,
+	frame: {
+		tableX: number;
+		tableY: number;
+		rowY: number;
+		rowHeight: number;
+		firstCell: boolean;
+		lastCell: boolean;
+		lastRow: boolean;
+	},
+): boolean {
+	const { borders, shading } = geometry;
+	if (!geometry.borderInsetsReserved || !borders || !shading) return false;
+	if (Object.values(borders).some((border) => border.style !== 'solid' || border.compound))
+		return false;
+	const { tableX, tableY, rowY, rowHeight, firstCell, lastCell, lastRow } = frame;
+	const { x: pageX, y: pageY } = cellPageGrid(page, pageHeight, tableX, tableY);
+	const x = tableX + geometry.xPx;
+	const right = borders.right;
+	const leftStroke = lineWidth(borders.left);
+	const leftInset = firstCell ? 0 : ((borders.left?.widthPx ?? 0) - leftStroke) / 2;
+	const rightStroke = lineWidth(right);
+	const rightInset =
+		((right?.widthPx ?? 0) - rightStroke) / 2 - (lastCell ? (right?.widthPx ?? 0) : 0);
+	const insideLeft = pageX(x + leftInset) + leftStroke * pt;
+	const insideRight = pageX(x + geometry.widthPx + rightInset);
+	const top = pageY(rowY + lineWidth(borders.top));
+	const bottom = pageY(rowY + rowHeight - (lastRow ? lineWidth(borders.bottom) : 0));
+	inWordPdfPagePoints(page, pageHeight, () =>
+		pageCellRect(
+			page,
+			pageHeight,
+			shading,
+			insideLeft,
+			bottom,
+			insideRight - insideLeft,
+			top - bottom,
+		),
+	);
+	return true;
+}
+
+/** Word snaps solid table borders to printer rows and columns before painting. */
 export function paintPageCellBorders(
 	page: PdfVectorPage,
 	pageHeight: number,
@@ -20,54 +116,33 @@ export function paintPageCellBorders(
 		lastCell,
 		firstRow,
 		lastRow,
+		tableTop,
 	}: {
 		firstCell: boolean;
 		lastCell: boolean;
 		firstRow: boolean;
 		lastRow: boolean;
+		tableTop?: number;
 	},
 ): boolean {
 	const { borders, widthPx: width } = geometry;
 	if (!geometry.borderInsetsReserved || !borders) return false;
 	if (Object.values(borders).some((border) => border.style !== 'solid' || border.compound))
 		return false;
-	const pt = 0.75;
-	const column = wordPdfBoxOriginPx(columnX);
-	const pageX = (offset: number) =>
-		wordPdfPageColumnPx(column + wordPdfPx(offset - columnX), page.width / pt) * pt;
-	const pageY = (offset: number) => wordPdfPageRowPt(offset, pageHeight);
+	const { x: pageX, y: pageY } = cellPageGrid(page, pageHeight, columnX, tableTop);
 	const x = tableX + geometry.xPx;
-	const rowTop = wordPdfBoxOriginPx(rowY);
+	const rowTop = tableTop === undefined ? wordPdfBoxOriginPx(rowY) : rowY;
 	const top = pageY(rowTop);
 	const bottom = pageY(rowY + rowHeight);
 	const left = pageX(x);
 	const horizontal = pageX(x + width) - left;
-	const boxHeight = wordPdfPx(pageHeight) * pt;
-	const native = (value: number) => Number(value.toPrecision(5));
 	const rect = (
 		border: LayoutBorder,
 		left: number,
 		bottom: number,
 		width: number,
 		height: number,
-	) => {
-		const color = cssRgba(border.color);
-		if (!color || color.a === 0 || !(width > 0 && height > 0)) return;
-		// Word subtracts the single-precision edges in page-top coordinates.
-		const drawnWidth = native(Math.fround(left + width) - Math.fround(left));
-		const drawnHeight = native(
-			Math.fround(boxHeight - bottom) - Math.fround(boxHeight - (bottom + height)),
-		);
-		if (!(drawnWidth > 0 && drawnHeight > 0)) return;
-		page.fillColor(
-			wordPdfColorChannel(color.r),
-			wordPdfColorChannel(color.g),
-			wordPdfColorChannel(color.b),
-		);
-		page.rect(native(left), native(bottom), drawnWidth, drawnHeight);
-		page.op('f*');
-	};
-	const lineWidth = (border: LayoutBorder) => wordPdfBorderPx(border.widthPx);
+	) => pageCellRect(page, pageHeight, border.color, left, bottom, width, height);
 	const rail = borders.left;
 	if (
 		rail &&

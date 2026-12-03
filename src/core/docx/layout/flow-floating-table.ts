@@ -157,10 +157,12 @@ export function placeFloatingTable(
 		heightPx += edge(table.rows[0], 'top') + edge(table.rows.at(-1), 'bottom');
 	}
 	const frame = table.floating;
+	// The grid ends at the middle of the two outside rails. Align the outside of the frame.
+	const frameWidthPx = widthPx + (profile ? (profile.leftPx + profile.rightPx) / 2 : 0);
 	const computePosition = (yPx = cursor.y) =>
 		floatPosition(
 			{
-				widthPx,
+				widthPx: frameWidthPx,
 				heightPx,
 				relativeFromH: frame.relativeFromH,
 				...(frame.alignH ? { alignH: frame.alignH } : {}),
@@ -242,6 +244,7 @@ export function placeFloatingTable(
 			floating: {
 				...frame.distance,
 				...(allowsOverlap ? {} : { allowOverlap: false }),
+				...(frame.alignH ? { alignH: frame.alignH } : {}),
 			},
 		};
 		cursor.place(box, 0, top - cursor.page.marginTopPx - cursor.y);

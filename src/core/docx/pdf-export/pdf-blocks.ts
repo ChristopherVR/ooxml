@@ -20,7 +20,7 @@ import {
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfPictures } from './pdf-pictures';
-import { paintPageCellBorders } from './pdf-page-cell-border';
+import { paintFramedCellShading, paintPageCellBorders } from './pdf-page-cell-border';
 import { paintShortDashCellBorder } from './pdf-short-dash-border';
 import { paintPageTextFrameBorders } from './pdf-text-frame-border';
 import { cssRgba, fillWith, type DocxPdfText } from './pdf-text';
@@ -559,14 +559,29 @@ function paintCellShading(
 	tableX: number,
 	tableY: number,
 ): void {
-	const { page, hooks } = painter;
+	const { page, hooks, pageHeightPx } = painter;
+	const alignedFrame = box.floating?.alignH && !painter.text.origin;
 	let started = false;
-	for (const row of box.rows) {
+	for (const [rowIndex, row] of box.rows.entries()) {
 		row.cells.forEach((_cell, cellIndex) => {
 			const geometry = cellGeometry(box, row, cellIndex);
 			if (!geometry.shading || !setShadingColor(page, geometry.shading)) return;
 			if (!started) hooks?.decoration();
 			started = true;
+			if (
+				alignedFrame &&
+				pageHeightPx &&
+				paintFramedCellShading(page, pageHeightPx, geometry, {
+					tableX,
+					tableY,
+					rowY: tableY + row.yPx,
+					rowHeight: row.heightPx,
+					firstCell: cellIndex === 0,
+					lastCell: cellIndex === row.cells.length - 1,
+					lastRow: rowIndex === box.rows.length - 1,
+				})
+			)
+				return;
 			page.rect(tableX + geometry.xPx, tableY + row.yPx, geometry.widthPx, row.heightPx);
 			page.op('f');
 		});
@@ -661,15 +676,27 @@ function paintTable(
 			const borders = geometry.borders;
 			const lastCell = cellIndex === row.cells.length - 1;
 			const pageHeight = painter.pageHeightPx;
-			const pageCoordinates = pageHeight && withText && !painter.text.origin && !box.floating;
+			const pageCoordinates = pageHeight && withText && !painter.text.origin;
+			const alignedFrame = box.floating?.alignH !== undefined;
 			const pageBorders =
 				pageCoordinates &&
-				paintPageCellBorders(page, pageHeight, originX, tableX, rowY, height, geometry, topMargin, {
-					firstCell: cellIndex === 0,
-					lastCell,
-					firstRow: rowIndex === 0,
-					lastRow,
-				});
+				paintPageCellBorders(
+					page,
+					pageHeight,
+					alignedFrame ? tableX : originX,
+					tableX,
+					rowY,
+					height,
+					geometry,
+					topMargin,
+					{
+						firstCell: cellIndex === 0,
+						lastCell,
+						firstRow: rowIndex === 0,
+						lastRow,
+						...(alignedFrame ? { tableTop: tableY } : {}),
+					},
+				);
 			if (!pageBorders) {
 				const resolve = (b: LayoutBorder | undefined) =>
 					b ? (b.compound ? b : deviceBorder(b)) : undefined;
@@ -680,6 +707,7 @@ function paintTable(
 				const cell = { columnX: originX, x, y: rowY, width, height };
 				if (
 					!pageCoordinates ||
+					box.floating ||
 					painter.opaqueBorders ||
 					!paintShortDashCellBorder(
 						page,
@@ -702,6 +730,7 @@ function paintTable(
 				if (
 					lastCell &&
 					(!pageCoordinates ||
+						box.floating ||
 						painter.opaqueBorders ||
 						!paintShortDashCellBorder(
 							page,

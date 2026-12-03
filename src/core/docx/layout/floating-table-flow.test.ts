@@ -57,6 +57,25 @@ const tables = (result: ReturnType<typeof layoutDocument>) =>
 const words = Array.from({ length: 80 }, () => 'word').join(' ');
 
 describe('floating table placement', () => {
+	it.each([
+		['left', 0],
+		['center', 198.5],
+		['right', 397],
+	] as const)('aligns the outside frame of a %s floating table', (alignH, xPx) => {
+		const source = floatingTable(
+			1,
+			{ floating: { ...frame, alignH } },
+			{
+				borders: {
+					left: { widthPx: 2, style: 'solid', color: '#000000' },
+					right: { widthPx: 4, style: 'solid', color: '#000000' },
+				},
+			},
+		);
+		const [table] = tables(layoutDocument(input([source]), measurer));
+		expect(table).toMatchObject({ xPx, floating: { alignH } });
+	});
+
 	it('takes no room from the flow and wraps the next paragraph beside it', () => {
 		const result = layoutDocument(input([floatingTable(3), paragraph('after', words)]), measurer);
 		const [table] = tables(result);

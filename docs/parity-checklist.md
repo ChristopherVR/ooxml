@@ -590,6 +590,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       The first baseline on each of the four `tdf119908_smart_hyphenation` pages matches Word.
 - [x] **P2** Paint solid body-table borders and corner joins on the PDF page grid. The border
       raster in `tdf133647` matches Word, and 13 fixtures have fewer differing pixels.
+- [x] **P2** Align floating tables by their outside borders and snap solid rules and cell shading
+      to the printer grid. Native left, center and right alignment controls verify the frame position.
+- [ ] **P2** Match PDF corner joins where neighboring table borders have different widths.
+      `tdf95755` still has small differences where its thick and thin rules meet.
 - [x] **P2** Use each row's greatest top padding when splitting its vertical borders, and
       measure border dimensions between their snapped endpoints before formatting them. The
       border-only rasters of all 12 native padding and page-size probes match pixel for pixel.
