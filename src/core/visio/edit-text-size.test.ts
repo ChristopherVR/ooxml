@@ -259,3 +259,25 @@ describe('shapes that size themselves from their text', () => {
 		expect(sizing(saved)).toEqual([]);
 	});
 });
+
+describe('a page sheet formula that reads a shape sized from its text', () => {
+	it('is not left stale: the size is kept and reported', async () => {
+		const bytes = await fixture({
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes>${shape('1', len('PinX', 3) + len('PinY', 3) + len('Width', 1, 'GUARD(TEXTWIDTH(TheText))') + len('Height', 0.5) + style() + rectangle + '<Text>Process</Text>')}</Shapes>`,
+					pageCells: `<Section N="User"><Row N="W"><Cell N="Value" V="1" U="DL" F="Sheet.1!Width*1"/></Row></Section>`,
+				},
+			],
+		});
+		const saved = await editVsdx(bytes, [replace(FOX)]).then(
+			(result) => result,
+			(error: { code?: string }) => error,
+		);
+		if (!('bytes' in saved)) throw new Error(saved.code);
+		const codes = saved.diagnostics.map((item) => item.code);
+		expect(codes).toContain('edit-text-size-kept');
+		expect(codes).not.toContain('edit-text-size');
+	});
+});

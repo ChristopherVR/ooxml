@@ -1,7 +1,8 @@
 import { executableCellFormula } from './cell-formula';
 import { glueParticipants } from './edit-connector';
 import { rerouteConnector } from './edit-connector-reroute';
-import { assertNoPageDependents } from './edit-instance-checks';
+import { assertNoPageDependents, storedSheetsOf } from './edit-instance-checks';
+import { registerVisioRecalculationContext } from './edit-recalculate-context';
 import { recalculateInstanceCaches } from './edit-instance-recalculate';
 import { instanceSheet, writeInstanceCell } from './edit-instance-sheet';
 import type { MasterTemplate } from './edit-text-instance';
@@ -108,6 +109,7 @@ export async function refreshTextSizes<T extends Result>(
 		const { pkg, parts, pages } = await openEditablePackage(result.bytes, limits, check);
 		const template = masterTemplate(pkg);
 		const roots = new Map<string, Element>();
+		await registerVisioRecalculationContext(pkg, roots);
 		const readRoot = async (pageId: string, path: string): Promise<Element> => {
 			const cached = roots.get(pageId);
 			if (cached) return cached;
@@ -167,6 +169,7 @@ export async function refreshTextSizes<T extends Result>(
 						],
 					]),
 					check,
+					storedSheetsOf(roots, target.pageId),
 				);
 				for (const write of writes) {
 					const own = write.cell.local;

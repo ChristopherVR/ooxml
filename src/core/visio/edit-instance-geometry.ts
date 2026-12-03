@@ -7,7 +7,12 @@ import {
 	recalculateInstanceCaches,
 	type InstanceCacheWrite,
 } from './edit-instance-recalculate';
-import { assertNoPageDependents, assertPartsFollow, inchTagged } from './edit-instance-checks';
+import {
+	assertNoPageDependents,
+	assertPartsFollow,
+	inchTagged,
+	storedSheetsOf,
+} from './edit-instance-checks';
 import { instanceScope, isGroupInstance } from './edit-instance-scope';
 import {
 	effectiveNode,
@@ -307,7 +312,7 @@ export async function applyInstanceGeometryEdit(
 	};
 	touch(sheet, [...local.keys()]);
 	for (const write of writes) touch(write.sheet, write.cell.names);
-	assertNoPageDependents(root, target.instance, changed, check);
+	assertNoPageDependents(root, target.instance, changed, check, storedSheetsOf(roots, edit.pageId));
 	writeInstanceResult(sheet, cell, local, writes, check);
 	return [...new Set([edit.pageId, ...followConnectors(roots, edit.pageId, edit.shapeId, check)])];
 }

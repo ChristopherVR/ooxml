@@ -1,6 +1,6 @@
 import { executableCellFormula } from './cell-formula';
 import { followConnectors } from './edit-instance-geometry';
-import { assertNoPageDependents } from './edit-instance-checks';
+import { assertNoPageDependents, storedSheetsOf } from './edit-instance-checks';
 import { assertOverridable, recalculateInstanceCaches } from './edit-instance-recalculate';
 import { instanceScope, singleScope, type InstanceScope } from './edit-instance-scope';
 import {
@@ -91,7 +91,8 @@ export function commitSheetCells(
 	};
 	for (const write of writes) touch(scope.owner(write.cell), write.cell.names);
 	for (const cache of caches) touch(cache.sheet, cache.cell.names);
-	assertNoPageDependents(root, sheet.instance, changed, check);
+	// The page sheet of this page and the document sheet may read the shape too.
+	assertNoPageDependents(root, sheet.instance, changed, check, storedSheetsOf(roots, pageId));
 	for (const write of writes) {
 		const created = !write.cell.local;
 		const node = writeInstanceCell(scope.owner(write.cell), write.cell, format(write.value));

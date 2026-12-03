@@ -90,8 +90,12 @@ export function parseRelationshipsPart(xml: string): Relationship[] {
 /** Whether a stored item is read as a relationships part. */
 export const isRelationshipsItem = (name: string): boolean => partNameKey(name).endsWith('.rels');
 
-const escapeAttr = (value: string) =>
-	value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+// A function declaration, not a `const` arrow: a bundle that wraps this module in a lazy initialiser
+// (the SmartArt entry does, through its import cycle) hoists the declarations but can drop the
+// `const` assignment, leaving `escapeAttr` undefined when `buildRelationshipsXml` runs.
+function escapeAttr(value: string): string {
+	return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
 
 /** A relationship to serialize; its id is the key of the map it is stored in. */
 export type RelationshipInput = Omit<Relationship, 'id'> & { id?: string };

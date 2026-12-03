@@ -7,6 +7,15 @@ import { analyzeVisioFormula } from './formula';
 import { fail } from './package-common';
 import { attribute } from './sheet';
 import { isRelationshipsOnly } from './container-relationships';
+import { visioRecalculationContext } from './edit-recalculate-context';
+
+/** The page sheet of a page and the document sheet: formulas outside the page contents that read them. */
+export function storedSheetsOf(roots: ReadonlyMap<string, Element>, pageId: string): Element[] {
+	const context = visioRecalculationContext(roots);
+	return [context?.pageSheets.get(pageId), context?.documentSheet].filter(
+		(node): node is Element => node !== undefined,
+	);
+}
 
 /**
  * Formulas of other shapes on the page that read the cells this edit changes are not
@@ -17,10 +26,16 @@ export function assertNoPageDependents(
 	instance: Element,
 	changed: ReadonlyMap<string, ReadonlySet<string>>,
 	check: () => void,
+	/** The page sheet and document sheet formulas, which sit outside the page and read it as well. */
+	sheets: readonly Element[] = [],
 ): void {
 	// The instance's own cells were recalculated with it.
 	const own = new Set<Element>(Array.from(instance.getElementsByTagName('*')));
-	for (const node of Array.from(root.getElementsByTagName('*'))) {
+	const nodes = [
+		...Array.from(root.getElementsByTagName('*')),
+		...sheets.flatMap((sheet) => [sheet, ...Array.from(sheet.getElementsByTagName('*'))]),
+	];
+	for (const node of nodes) {
 		check();
 		if (own.has(node)) continue;
 		const source = executableCellFormula(attribute(node, 'F'));
