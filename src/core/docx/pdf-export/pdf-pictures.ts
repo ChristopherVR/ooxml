@@ -295,6 +295,12 @@ export class DocxPdfPictures {
 		page.save();
 		page.rect(x, y, width, height);
 		page.op('W n');
+		const opacity =
+			picture.pictureFill?.effects?.reduce(
+				(alpha, effect) => (effect.kind === 'alphaModFix' ? alpha * effect.amount : alpha),
+				1,
+			) ?? 1;
+		if (opacity < 1) page.alpha(Math.max(0, opacity));
 		if (!resource) {
 			page.concat([1, 0, 0, 1, x - left * fullWidth, y - top * fullHeight]);
 			this.drawings?.drawMetafile(page, picture.partName, fullWidth, fullHeight);

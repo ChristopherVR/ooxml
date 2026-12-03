@@ -128,6 +128,14 @@ async function cellFloatDocx(entry: CellFloatCase) {
 }
 
 const para = (text: string) => `<w:p><w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
+
+function anchoredPng(id: number, vertical: string, effects = ''): string {
+	return anchor(id, 'margin:0', vertical, 'none', 1).replace(
+		/<a:graphic>[\s\S]*<\/a:graphic>/,
+		`<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:blipFill><a:blip r:embed="rId5">${effects}</a:blip></pic:blipFill></pic:pic></a:graphicData></a:graphic>`,
+	);
+}
+
 const omittedKinds = (report: { omitted: { kind: string }[] }) => report.omitted.map((o) => o.kind);
 
 afterEach(() => vi.unstubAllGlobals());
@@ -564,10 +572,7 @@ describe('exportDocxPdf graphics', () => {
 	it.each(['paragraph', 'page'])(
 		'uses the Word PDF page origin for a footer picture anchored to %s',
 		async (from) => {
-			const picture = anchor(9, 'margin:0', `${from}:30`, 'none', 1).replace(
-				/<a:graphic>[\s\S]*<\/a:graphic>/,
-				'<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:blipFill><a:blip r:embed="rId5"/></pic:blipFill></pic:pic></a:graphicData></a:graphic>',
-			);
+			const picture = anchoredPng(9, `${from}:30`);
 			const { model, media } = await docx(para('Body'), {
 				footer: `<w:p>${picture}<w:r><w:t>Footer</w:t></w:r></w:p>`,
 				pageHeightTwips: 8391,
@@ -583,6 +588,20 @@ describe('exportDocxPdf graphics', () => {
 			expect(topPt).toBeCloseTo(expectedTopPt - (from === 'page' ? 0.03 : 0), 4);
 		},
 	);
+
+	it('applies DrawingML picture opacity per drawing when pictures share media', async () => {
+		const translucent = anchoredPng(9, 'page:30', '<a:alphaModFix amt="99000"/>');
+		const opaque = anchoredPng(10, 'page:90');
+		const { model, media } = await docx(para('Body'), {
+			header: `<w:p>${translucent}${opaque}</w:p>`,
+		});
+		const { bytes, report } = await exportDocxPdf(model, { measurer, media: media! });
+		const { raw, content } = inspect(bytes);
+		expect(raw).toContain('/ca 0.99');
+		expect(content.match(/^\/GS0 gs$/gm)).toHaveLength(1);
+		expect(content.match(/^\/Im0 Do$/gm)).toHaveLength(2);
+		expect(report.omitted).toEqual([]);
+	});
 
 	it('draws page borders and line numbers', async () => {
 		const border = 'w:val="single" w:sz="12" w:space="24" w:color="FF0000"';
