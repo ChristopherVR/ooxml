@@ -329,3 +329,30 @@ it('prints a worksheet with only form controls and respects Print Object', async
 	const page = await (await openPdf(bytes)).page(0);
 	expect(page.spans.map(({ text }) => text)).toEqual(['Include tax']);
 });
+
+it('uses the legacy form control position in a Calc PDF', async () => {
+	const workbook = createWorkbook();
+	const marker = { row: 1, col: 0, colOffset: 0, rowOffset: 0 };
+	workbook.sheets[0]!.drawings.push({
+		kind: 'formControl',
+		controlType: 'checkbox',
+		shapeId: 1,
+		anchor: { from: marker, to: { ...marker, col: 2, row: 3 } },
+		legacyAnchor: {
+			from: { ...marker, colOffset: 254000 },
+			to: { ...marker, col: 2, row: 3, colOffset: 254000 },
+		},
+		caption: 'Include tax',
+		sourceXml: '',
+	});
+	const caption = async () => {
+		const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+		const page = await (await openPdf(bytes)).page(0);
+		return page.spans.find(({ text }) => text === 'Include tax')?.x;
+	};
+	const legacyPosition = await caption();
+	const control = workbook.sheets[0]!.drawings[0]!;
+	if (control.kind === 'formControl') delete control.legacyAnchor;
+	const defaultPosition = await caption();
+	expect(legacyPosition! - defaultPosition!).toBeCloseTo(20, 3);
+});

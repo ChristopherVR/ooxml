@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
+import { EMU_PER_PIXEL } from '../../units/constants';
 import type { FormControlObject, UnsupportedDrawingObject } from '../model';
 import { createEditSession } from '../edit/index';
 import { saveXlsx } from '../write/index';
@@ -59,6 +60,10 @@ describe('worksheet shapes and form controls', () => {
 			caption: 'Enable',
 			linkedCell: '$C$1',
 			checked: 'checked',
+			legacyAnchor: {
+				from: { col: 0, row: 15, colOffset: 40 * EMU_PER_PIXEL, rowOffset: 25 * EMU_PER_PIXEL },
+				to: { col: 2, row: 17, colOffset: 88 * EMU_PER_PIXEL, rowOffset: 7 * EMU_PER_PIXEL },
+			},
 		});
 		expect(controls[1]).toMatchObject({ caption: 'One', firstButton: true });
 		expect(controls[3]).toMatchObject({ listRange: '$A$2:$A$4', selected: 2, dropStyle: 'combo' });

@@ -137,6 +137,7 @@ export function setDrawingAnchor(
 		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
 		() => {
 			drawing.anchor = structuredClone(anchor);
+			if (drawing.kind === 'formControl') delete drawing.legacyAnchor;
 			if (extent) {
 				if (drawing.kind === 'image') drawing.resized = extent;
 				if (drawing.kind === 'unsupported' && shape) {

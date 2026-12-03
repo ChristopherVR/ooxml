@@ -72,7 +72,11 @@ export function shiftSheetContent(sheet: Worksheet, shift: AxisShift, band?: Ban
 			pivot.dirty = true;
 		}
 	}
-	for (const drawing of sheet.drawings) shiftAnchor(drawing.anchor, shift, band);
+	for (const drawing of sheet.drawings) {
+		shiftAnchor(drawing.anchor, shift, band);
+		if (drawing.kind === 'formControl' && drawing.legacyAnchor)
+			shiftAnchor(drawing.legacyAnchor, shift, band);
+	}
 	if (!band) shiftAxisFormats(sheet, shift);
 	if (sheet.autoFilter) {
 		const old = sheet.autoFilter.range;

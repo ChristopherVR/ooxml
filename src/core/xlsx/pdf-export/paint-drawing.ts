@@ -1,4 +1,5 @@
 import { rotateDelta } from '../../geometry/element-transform';
+import { EMU_PER_PIXEL, EMU_PER_POINT, TWIPS_PER_POINT } from '../../units/constants';
 import { calcChartPlaceholder } from '../../chart/render/chart-svg-calc-print';
 import { primaryFamily } from '../../pdf/write/pdf-drawing-font';
 import {
@@ -26,6 +27,7 @@ import {
 	shapeSvg,
 	workbookFontFamily,
 	type CalcEngine,
+	type DrawingAnchor,
 	type DrawingObject,
 	type GridMetrics,
 	type PixelBox,
@@ -64,6 +66,21 @@ function drawingIsHidden(drawing: DrawingObject) {
 		('hidden' in drawing && drawing.hidden) ||
 		(drawing.kind === 'unsupported' && drawing.shape?.hidden)
 	);
+}
+
+function calcControlAnchor(anchor: DrawingAnchor, metrics: GridMetrics): DrawingAnchor {
+	const clamp = (marker: DrawingAnchor['from']) => {
+		// Calc keeps each marker at least one twip inside the far edge of its cell.
+		const twip = EMU_PER_POINT / TWIPS_PER_POINT;
+		const maxColOffset = Math.max(0, metrics.colWidth(marker.col) * EMU_PER_PIXEL - twip);
+		const maxRowOffset = Math.max(0, metrics.rowHeight(marker.row) * EMU_PER_PIXEL - twip);
+		return {
+			...marker,
+			colOffset: Math.min(marker.colOffset, maxColOffset),
+			rowOffset: Math.min(marker.rowOffset, maxRowOffset),
+		};
+	};
+	return { from: clamp(anchor.from), ...(anchor.to && { to: clamp(anchor.to) }) };
 }
 
 /** Calc counts hidden drawings in the print bounds even though it suppresses the artwork. */
@@ -105,7 +122,11 @@ export async function prepareDrawings(
 		if (drawingIsHidden(drawing)) continue;
 		if (drawing.kind === 'formControl' && drawing.printObject === false) continue;
 		const shape = drawing.kind === 'unsupported' ? drawing.shape : undefined;
-		const box = shapePlacement(anchorToPixelBox(sheet, drawing.anchor, metrics), shape?.rotation);
+		const anchor =
+			calcPrint && drawing.kind === 'formControl' && drawing.legacyAnchor
+				? calcControlAnchor(drawing.legacyAnchor, metrics)
+				: drawing.anchor;
+		const box = shapePlacement(anchorToPixelBox(sheet, anchor, metrics), shape?.rotation);
 		if (!(box.w > 0 && box.h > 0) || !Number.isFinite(box.x + box.y + box.w + box.h)) continue;
 		if (drawing.kind === 'image') {
 			const bytes = workbook.source?.parts.get(drawing.partName);

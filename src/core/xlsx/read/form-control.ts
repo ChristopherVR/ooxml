@@ -2,7 +2,9 @@
 // bar, group box, label). The drawing part holds each control as an `mc:AlternateContent` anchor
 // around a hidden shape; the sheet's `<controls>` link the shape id to a `formControlPr` part, and
 // the legacy VML drawing holds the caption. The XML of every part is kept verbatim for saving.
+import { EMU_PER_PIXEL } from '../../units/constants';
 import { NS, elements, first, parseXml, relAttr, type XmlElement } from '../../xml/index';
+import { MAX_COL, MAX_ROW } from '../address';
 import type { DrawingAnchor, DrawingObject, FormControlObject, Worksheet } from '../model';
 import type { FormControlType } from '../model-shapes';
 import type { SourceIndex } from './package';
@@ -104,6 +106,25 @@ function vmlShape(vml: string, shapeId: number): string | undefined {
 	return vml.slice(start, end < 0 ? undefined : end);
 }
 
+function vmlControlAnchor(shape: string): DrawingAnchor | undefined {
+	const raw = /<([\w.-]+:)?Anchor\b[^>]*>([-,+\d\s]+)<\/\1Anchor\s*>/.exec(shape)?.[2];
+	if (!raw) return undefined;
+	const values = raw.split(',').map((value) => value.trim());
+	if (values.length !== 8 || values.some((value) => !/^[+-]?\d+$/.test(value))) return undefined;
+	const marker = ([col, x, row, y]: number[]): DrawingAnchor['from'] | undefined => {
+		if (col === undefined || row === undefined || x === undefined || y === undefined) return;
+		if (col < 0 || col > MAX_COL || row < 0 || row > MAX_ROW) return;
+		const colOffset = x * EMU_PER_PIXEL;
+		const rowOffset = y * EMU_PER_PIXEL;
+		if (Number.isSafeInteger(colOffset) && Number.isSafeInteger(rowOffset))
+			return { col, row, colOffset, rowOffset };
+	};
+	const coordinates = values.map(Number);
+	const from = marker(coordinates.slice(0, 4));
+	const to = marker(coordinates.slice(4));
+	return from && to ? { from, to } : undefined;
+}
+
 /** The caption of the VML shape `_x0000_s<id>`: the text of its `v:textbox`. */
 export function vmlCaption(vml: string, shapeId: number): string | undefined {
 	const shape = vmlShape(vml, shapeId);
@@ -177,6 +198,8 @@ export function attachFormControls(
 		const shape = vml ? vmlShape(vml, control.shapeId) : undefined;
 		const caption = shape === undefined ? undefined : captionInShape(shape);
 		if (caption) control.caption = caption;
+		const legacyAnchor = shape && vmlControlAnchor(shape);
+		if (legacyAnchor) control.legacyAnchor = legacyAnchor;
 		if (
 			keepOffPaper.has(control.shapeId) ||
 			(shape && /<x:PrintObject\b[^>]*>\s*(?:false|0)\s*<\/x:PrintObject\s*>/i.test(shape))

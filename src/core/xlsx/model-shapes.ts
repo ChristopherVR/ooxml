@@ -68,6 +68,8 @@ export type FormControlType =
 export interface FormControlObject {
 	kind: 'formControl';
 	anchor: DrawingAnchor;
+	/** An alternate anchor from the legacy VML drawing. Calc uses it to position the control. */
+	legacyAnchor?: DrawingAnchor;
 	name?: string;
 	/** `cNvPr/@id`, which `<control shapeId>` and the VML `_x0000_s<id>` shape share. */
 	shapeId: number;
