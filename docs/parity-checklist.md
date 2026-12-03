@@ -565,6 +565,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       origins match, and `tdf135035` has fewer differing pixels.
 - [x] **P2** Place text matrices after list-number tabs relative to the paragraph column.
       The heading origins in `tdf133605` match Word.
+- [x] **P2** Apply Word's advance scaling to the ends of complete glyph chunks.
+      Native PDF offsets in `tdf119908_smart_hyphenation` verify the rounding.
 - [ ] **P2** Match framed paragraph border geometry and heights in `tdf135035`.
 - [x] **P2** Clear inherited paragraph shading with a direct automatic fill, as Word does
       in `tdf121111_fillStyleNone`.

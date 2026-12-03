@@ -40,7 +40,7 @@ const cleanText = (text: string) => text.replace(/[\t\n\r]/g, ' ').replaceAll('\
  *   chunk's nominal right edge (`x + base[i] + base[i+1] - floor((nom + nom[i] + nom[i+1]) *
  *   (1 + 1/12800) + 0.5)`): if `>= 2` it takes 1 row off `adv[i]`; if `<= -2` it adds 1 row.
  * - At the end of a complete chunk (`chunkEnd < n`), the last glyph absorbs the remainder so the
- *   chunk ends at `round(sum(nominalRows))`, and the next chunk restarts from 0.
+ *   chunk reaches the same scaled nominal target, and the next chunk restarts from 0.
  * - The final glyph of a trailing incomplete chunk keeps `baseRows[i]`.
  */
 export function wordGlyphAdvances(
@@ -70,7 +70,7 @@ export function wordGlyphAdvances(
 				const error = x + base + baseRows[i + 1]! - target;
 				advances[i] = error >= 2 ? base - 1 : error <= -2 ? base + 1 : base;
 			} else if (chunkEnd < count) {
-				advances[i] = Math.round(chunkNominal) - x;
+				advances[i] = Math.round(chunkNominal * (1 + CHUNK_SLOPE)) - x;
 			}
 			x += advances[i]!;
 			nom += nominalRows[i]!;
