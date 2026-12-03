@@ -1,7 +1,11 @@
 import { executableCellFormula } from './cell-formula';
 import { glueParticipants } from './edit-connector';
 import { rerouteConnector } from './edit-connector-reroute';
-import { assertNoPageDependents, storedSheetsOf } from './edit-instance-checks';
+import {
+	assertNoCrossPageReaders,
+	assertNoPageDependents,
+	storedSheetsOf,
+} from './edit-instance-checks';
 import { registerVisioRecalculationContext } from './edit-recalculate-context';
 import { recalculateInstanceCaches } from './edit-instance-recalculate';
 import { instanceSheet, writeInstanceCell } from './edit-instance-sheet';
@@ -157,20 +161,26 @@ export async function refreshTextSizes<T extends Result>(
 					visioTextExtents(text),
 				);
 				if (!writes.length) continue;
+				const changed = new Map([
+					[
+						attribute(found.node, 'ID')!,
+						new Set(writes.flatMap((write) => write.cell.names).map((name) => name.toLowerCase())),
+					],
+				]);
 				assertNoPageDependents(
 					copy,
 					found.node,
-					new Map([
-						[
-							attribute(found.node, 'ID')!,
-							new Set(
-								writes.flatMap((write) => write.cell.names).map((name) => name.toLowerCase()),
-							),
-						],
-					]),
+					changed,
 					check,
 					storedSheetsOf(roots, target.pageId),
 				);
+				// A page that names another page anywhere may read this one; the others stay unread.
+				for (const [id, path] of pages) {
+					const bytes = parts.get(path);
+					if (id !== target.pageId && bytes && /pages\s*\[/i.test(new TextDecoder().decode(bytes)))
+						await readRoot(id, path);
+				}
+				assertNoCrossPageReaders(roots, target.pageId, changed, check);
 				for (const write of writes) {
 					const own = write.cell.local;
 					if (own && executableCellFormula(attribute(own, 'F'))) {
