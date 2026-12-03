@@ -213,3 +213,12 @@ describe('dateTimeParts', () => {
 		expect(dateTimeParts(format, value)).toEqual(expected);
 	});
 });
+
+describe('compiled format cache', () => {
+	it('compiles each format code once and reuses it for every value', async () => {
+		const { compileFormat } = await import('./compile');
+		const first = compileFormat('#,##0.00;[Red]-#,##0.00');
+		for (let i = 0; i < 100; i++) formatValue(i * 1.5, '#,##0.00;[Red]-#,##0.00');
+		expect(compileFormat('#,##0.00;[Red]-#,##0.00')).toBe(first);
+	});
+});
