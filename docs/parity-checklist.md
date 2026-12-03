@@ -606,6 +606,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Capture native Word PDFs for the 96 expanded fixtures. Word 16.0.20625 used
       Open and Repair for one fixture and Microsoft Print to PDF for another. The reference cache
       records these modes separately from the 94 standard exports.
+- [x] **P2** Read fractional page settings as whole twips in the document model and section
+      layout. Five public corpus exports now use the same A4 paper size as Word.
+- [ ] **P2** Match Word's page flow on the corrected A4 paper size in the fractional page
+      settings fixtures. Three of the five still differ in page count.
 - [ ] **P2** The native Word and LibreOffice PDFs differ on missing bookmark fields in
       `tdf164905`, equation punctuation in `tdf170171`, and tab-separated text in
       `tdf106690-cell`. The export follows the observed Word behavior for those cases.

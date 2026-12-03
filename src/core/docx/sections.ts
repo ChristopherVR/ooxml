@@ -117,6 +117,33 @@ function pageBordersOf(element: XmlElement | undefined) {
 	return borders ? { pageBorders: borders } : {};
 }
 
+/** Word reads unitless fractional page settings as whole twips. */
+export function parseSectionPaper(section: XmlElement | undefined) {
+	const size = first(section, 'pgSz');
+	const margins = first(section, 'pgMar');
+	const paperValue = (element: XmlElement | undefined, name: string) => {
+		const text = getW(element, name);
+		return /^(-?\d+)\.\d+$/.exec(text?.trim() ?? '')?.[1] ?? text;
+	};
+	const headerDistance = twipInt(paperValue(margins, 'header'));
+	const footerDistance = twipInt(paperValue(margins, 'footer'));
+	const gutter = twipInt(paperValue(margins, 'gutter'));
+	const orientation: RawSection['orientation'] =
+		getW(size, 'orient') === 'landscape' ? 'landscape' : 'portrait';
+	return {
+		pageWidthTwips: twipInt(paperValue(size, 'w')) ?? twips(12240),
+		pageHeightTwips: twipInt(paperValue(size, 'h')) ?? twips(15840),
+		orientation,
+		marginTopTwips: signedTwipInt(paperValue(margins, 'top')) ?? twips(1440),
+		marginRightTwips: twipInt(paperValue(margins, 'right')) ?? twips(1440),
+		marginBottomTwips: signedTwipInt(paperValue(margins, 'bottom')) ?? twips(1440),
+		marginLeftTwips: twipInt(paperValue(margins, 'left')) ?? twips(1440),
+		...(headerDistance !== undefined && { headerDistanceTwips: headerDistance }),
+		...(footerDistance !== undefined && { footerDistanceTwips: footerDistance }),
+		...(gutter !== undefined && { gutterTwips: gutter }),
+	};
+}
+
 function documentGridOf(element: XmlElement | undefined): SectionProperties['documentGrid'] {
 	if (!element) return undefined;
 	const type = enumValue(isStDocGrid, getW(element, 'type'), 'w:docGrid/@w:type');
@@ -140,14 +167,9 @@ function parseOneSection(section: XmlElement, endsAtBlockId: string): RawSection
 			'val',
 		),
 	);
-	const size = first(section, 'pgSz');
-	const margins = first(section, 'pgMar');
 	const typeValue = enumValue(isStSectionMark, getW(first(section, 'type'), 'val'), 'w:type');
 	const pgNum = first(section, 'pgNumType');
 	const vAlignValue = enumValue(isStVerticalJc, getW(first(section, 'vAlign'), 'val'), 'w:vAlign');
-	const headerDistance = twipInt(getW(margins, 'header'));
-	const footerDistance = twipInt(getW(margins, 'footer'));
-	const gutter = twipInt(getW(margins, 'gutter'));
 	const paperSource = first(section, 'paperSrc');
 	const firstTray = parseUnsignedInteger(getW(paperSource, 'first'));
 	const otherTray = parseUnsignedInteger(getW(paperSource, 'other'));
@@ -158,16 +180,7 @@ function parseOneSection(section: XmlElement, endsAtBlockId: string): RawSection
 	return {
 		endsAtBlockId,
 		type: typeValue ?? 'nextPage',
-		pageWidthTwips: twipInt(getW(size, 'w')) ?? twips(12240),
-		pageHeightTwips: twipInt(getW(size, 'h')) ?? twips(15840),
-		orientation: getW(size, 'orient') === 'landscape' ? 'landscape' : 'portrait',
-		marginTopTwips: signedTwipInt(getW(margins, 'top')) ?? twips(1440),
-		marginRightTwips: twipInt(getW(margins, 'right')) ?? twips(1440),
-		marginBottomTwips: signedTwipInt(getW(margins, 'bottom')) ?? twips(1440),
-		marginLeftTwips: twipInt(getW(margins, 'left')) ?? twips(1440),
-		...(headerDistance !== undefined ? { headerDistanceTwips: headerDistance } : {}),
-		...(footerDistance !== undefined ? { footerDistanceTwips: footerDistance } : {}),
-		...(gutter !== undefined ? { gutterTwips: gutter } : {}),
+		...parseSectionPaper(section),
 		...(firstTray !== undefined || otherTray !== undefined
 			? {
 					paperSource: {
