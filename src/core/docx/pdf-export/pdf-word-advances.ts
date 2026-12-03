@@ -474,11 +474,16 @@ function planLine(
 				const spaceNominal = (gap + spaceCut * ROW_PX) * ROWS_PER_PX;
 				const spaceWidth = font.width(' ');
 				const naturalSpace = spaceWidth * sizePx * ROWS_PER_PX;
+				const deviceSpace = roundDevice(spaceWidth * ppem);
+				const stretch = spaceNominal - naturalSpace;
+				// Word adds whole printer columns of justification to the rounded space glyph.
 				runNominal.push(spaceNominal);
 				runBase.push(
-					Math.abs(spaceNominal - naturalSpace) < 1e-3
-						? roundDevice(spaceWidth * ppem)
-						: Math.round(spaceNominal),
+					line.justifyAlign
+						? deviceSpace + Math.round(stretch)
+						: Math.abs(stretch) < 1e-3
+							? deviceSpace
+							: Math.round(spaceNominal),
 				);
 				runCut.push(spaceCut);
 				runWidthEm.push(font.pdfWidth?.(' ') ?? Math.round(spaceWidth * 1000));

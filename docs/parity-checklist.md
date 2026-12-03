@@ -639,6 +639,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       All three pages of `tdf75573_lostTable` match Word pixel for pixel at 96 DPI.
 - [ ] **P2** Match Word's PDF advance chunk boundaries for stretched justified text.
       The native `tdf119908_smart_hyphenation` pages still have small glyph-position differences.
+- [x] **P2** Add whole printer columns of justification to each rounded space glyph in the PDF.
+      Native Calibri, Arial and Times New Roman controls cover compatibility modes 14 and 15.
 - [x] **P2** Place right-aligned bidirectional text in the native Word PDF column in `tdf69648`.
       The full page now matches the native raster pixel for pixel.
 - [ ] **P2** Match first-line placement for the remaining centered and bidirectional grouped-text

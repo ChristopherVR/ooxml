@@ -94,6 +94,41 @@ describe("Word's PDF TJ writer (wordPdfTjOffsets, #382 & #415)", () => {
 	});
 });
 
+it('rounds the extra justification separately from the drawn space glyph', () => {
+	const data = readFileSync(
+		new URL('./__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf', import.meta.url),
+	);
+	const fontFamily = 'Calibri';
+	const fonts = new PdfFontSet([{ data, family: fontFamily }], {
+		roundWidths: roundWordPdfAdvance,
+	});
+	const face = fonts.pick(fontFamily, false, false, 'had not')!;
+	const fontSizePt = 13.5;
+	const word = {
+		text: 'had',
+		xPx: 0,
+		widthPx: face.width('had') * 18,
+		runIndex: 0,
+		fontFamily,
+		fontSizePt,
+	};
+	const gap = 28.33 / 6.25;
+	const line: LayoutLine = {
+		yPx: 0,
+		heightPx: 22,
+		sourceStart: 0,
+		sourceEnd: 7,
+		justifyAlign: true,
+		fragments: [
+			word,
+			{ ...word, text: ' ', xPx: word.widthPx, widthPx: gap },
+			{ ...word, text: 'not', xPx: word.widthPx + gap, widthPx: face.width('not') * 18 },
+		],
+	};
+	// Word's tdf121111_fillStyleNone PDF advances the first space with a -27 adjustment.
+	expect(wordFragmentPlacement(line, word, 100.34 / 0.75, fonts)?.adjustments[3]).toBe(-27);
+});
+
 describe('Word PDF uniform character spacing', () => {
 	it('uses a single sub-threshold correction for two glyphs and consistent gaps', () => {
 		const drawPx = 12;
