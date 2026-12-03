@@ -116,6 +116,8 @@ export function splitRangeInBand(
 		const moved = shiftRange(range, shift);
 		return moved ? [moved] : [];
 	}
+	// Excel leaves a range alone when the deleted span runs past its far edge.
+	if (shift.count < 0 && shift.at - shift.count - 1 > range.end[shift.axis]) return [range];
 	const zone: CellRange = {
 		start: {
 			...range.start,

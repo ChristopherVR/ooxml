@@ -207,6 +207,49 @@ foreach ($hdr in @(1, 2)) {
     }
 }
 
+# ---- sort states and Insert/Delete cells (a band) ---------------------------------------------
+$sortBandOps = @(
+    @{ n = 'insert-down-A3:D3'; f = { param($ws) [void]$ws.Range('A3:D3').Insert(-4121) } },
+    @{ n = 'delete-up-A3:D3'; f = { param($ws) [void]$ws.Range('A3:D3').Delete(-4162) } },
+    @{ n = 'insert-down-A1:D1-above'; f = { param($ws) [void]$ws.Range('A1:D1').Insert(-4121) } },
+    @{ n = 'delete-up-A2:D2'; f = { param($ws) [void]$ws.Range('A2:D2').Delete(-4162) } },
+    @{ n = 'insert-down-A3:F3-wider'; f = { param($ws) [void]$ws.Range('A3:F3').Insert(-4121) } },
+    @{ n = 'insert-down-B3:C3-partial'; f = { param($ws) [void]$ws.Range('B3:C3').Insert(-4121) } },
+    @{ n = 'delete-up-B3:C3-partial'; f = { param($ws) [void]$ws.Range('B3:C3').Delete(-4162) } },
+    @{ n = 'insert-right-A2:A9'; f = { param($ws) [void]$ws.Range('A2:A9').Insert(-4161) } },
+    @{ n = 'delete-left-A2:A9'; f = { param($ws) [void]$ws.Range('A2:A9').Delete(-4159) } },
+    @{ n = 'insert-right-A1:A9-with-header'; f = { param($ws) [void]$ws.Range('A1:A9').Insert(-4161) } },
+    @{ n = 'insert-right-A3:A4-partial'; f = { param($ws) [void]$ws.Range('A3:A4').Insert(-4161) } }
+)
+$sortBandCases = @()
+foreach ($host_ in @('sheet', 'autofilter')) {
+    foreach ($op in $sortBandOps) {
+        $wb = New-Book
+        try {
+            $ws = $wb.Worksheets.Item(1)
+            Fill-Data $ws
+            $rng = $ws.Range('A1:D9')
+            if ($host_ -eq 'sheet') {
+                $ws.Sort.SortFields.Clear()
+                [void]$ws.Sort.SortFields.Add($ws.Range('B2:B9'), 0, 1)
+                $ws.Sort.SetRange($rng); $ws.Sort.Header = 1; $ws.Sort.Apply()
+            } else {
+                [void]$rng.AutoFilter(1)
+                $ws.AutoFilter.Sort.SortFields.Clear()
+                [void]$ws.AutoFilter.Sort.SortFields.Add($ws.Range('B2:B9'), 0, 1)
+                $ws.AutoFilter.Sort.Header = 1; $ws.AutoFilter.Sort.Apply()
+            }
+            $err = $null
+            try { Invoke-Retry { & $op.f $ws } } catch { $err = $_.Exception.Message }
+            $file = Join-Path $tmp ('sortband-' + [guid]::NewGuid().ToString('N') + '.xlsx')
+            $wb.SaveCopyAs($file)
+            $xml = (Read-Part $file '^xl/worksheets/sheet1\.xml$' | ForEach-Object { $_.xml }) -join ''
+            $st = [regex]::Matches($xml, '<sortState[\s\S]*?</sortState>') | ForEach-Object { $_.Value }
+            $sortBandCases += @{ host = $host_; op = $op.n; error = $err; sortState = @($st) }
+        } finally { $wb.Close($false) }
+    }
+}
+
 # ---- Data > Consolidate sources --------------------------------------------------------------
 $consOps = @(
     @{ n = 'src-insert-row-1'; f = { param($s) $s.Rows(1).Insert() } },
@@ -250,7 +293,7 @@ foreach ($op in $consOps) {
 function Setup-Object($wb, $ws, [string]$kind, [string]$obj) {
     $ws.Range('B2:D6').Value2 = 1
     foreach ($c in 'B2', 'C2', 'D2') { $ws.Range($c).Value2 = 'h' + $c }
-    if ($kind -in 'cf-rel', 'dv-rel') {
+    if ($kind -in 'cf-rel', 'dv-rel', 'cf-multi', 'dv-multi') {
         # Values alternate so a rule that tests the wrong cell shows in the per-cell results.
         for ($r = 2; $r -le 6; $r++) { for ($c = 2; $c -le 4; $c++) {
             $ws.Range(([string][char](64 + $c)) + $r).Value2 = [double]((($r + $c) % 2))
@@ -260,6 +303,8 @@ function Setup-Object($wb, $ws, [string]$kind, [string]$obj) {
     }
     switch ($kind) {
         'cf-rel' { $fc = $ws.Range($obj).FormatConditions.Add(2, 0, '=B2>0'); $fc.Interior.Color = 255 }
+        'cf-multi' { $fc = $ws.Range('B2:B6,D2:D6').FormatConditions.Add(2, 0, '=B2>0'); $fc.Interior.Color = 255 }
+        'dv-multi' { $ws.Range('B2:B6,D2:D6').Validation.Add(7, 1, 1, '=B2>0') }
         'dv-rel' { $ws.Range($obj).Validation.Add(7, 1, 1, '=B2>0') }
         'merge' { $ws.Range($obj).Merge() }
         'cf' { [void]$ws.Range($obj).FormatConditions.Add(1, 5, '=0') }
@@ -279,8 +324,8 @@ function Read-Object($wb, $ws, [string]$kind) {
             foreach ($cell in $ws.Range('A1:H12').Cells) { if ($cell.MergeCells) { $set[$cell.MergeArea.Address($false, $false)] = 1 } }
             return @($set.Keys)
         }
-        { $_ -in 'cf', 'cf-rel' } { $a = @(); foreach ($fc in $ws.Cells.FormatConditions) { $a += $fc.AppliesTo.Address($false, $false) }; return $a }
-        { $_ -in 'dv', 'dv-rel' } { try { return @($ws.Cells.SpecialCells(-4174).Address($false, $false)) } catch { return @() } }
+        { $_ -in 'cf', 'cf-rel', 'cf-multi' } { $a = @(); foreach ($fc in $ws.Cells.FormatConditions) { $a += $fc.AppliesTo.Address($false, $false) }; return $a }
+        { $_ -in 'dv', 'dv-rel', 'dv-multi' } { try { return @($ws.Cells.SpecialCells(-4174).Address($false, $false)) } catch { return @() } }
         'name-workbook' { try { return @($wb.Names.Item('Nm').RefersTo) } catch { return @('<deleted>') } }
         'name-sheet' { try { return @($ws.Names.Item('Ns').RefersTo) } catch { return @('<deleted>') } }
         'table' { if ($ws.ListObjects.Count) { return @($ws.ListObjects.Item(1).Range.Address($false, $false)) } else { return @() } }
@@ -288,7 +333,7 @@ function Read-Object($wb, $ws, [string]$kind) {
         'printarea' { return @($ws.PageSetup.PrintArea) }
     }
 }
-$kinds = @('merge', 'cf', 'dv', 'cf-rel', 'dv-rel', 'name-workbook', 'name-sheet', 'table', 'autofilter', 'autofilter-criteria', 'printarea')
+$kinds = @('merge', 'cf', 'dv', 'cf-rel', 'dv-rel', 'cf-multi', 'dv-multi', 'name-workbook', 'name-sheet', 'table', 'autofilter', 'autofilter-criteria', 'printarea')
 $objectRange = 'B2:D6'
 $bands = @(
     @{ n = 'inside-across'; band = 'C3:C3' },
@@ -297,7 +342,11 @@ $bands = @(
     @{ n = 'contains'; band = 'A3:F3' },
     @{ n = 'exact-columns'; band = 'B3:D3' },
     @{ n = 'disjoint'; band = 'F3:G3' },
-    @{ n = 'band-starts-above-object'; band = 'C1:C1' }
+    @{ n = 'band-starts-above-object'; band = 'C1:C1' },
+    @{ n = 'band-d1'; band = 'D1:D1' },
+    @{ n = 'band-b1'; band = 'B1:B1' },
+    @{ n = 'tall-below'; band = 'C5:C9' },
+    @{ n = 'tall-full'; band = 'C3:C9' }
 )
 $verbs = @(
     @{ n = 'insert-down'; call = { param($r) [void]$r.Insert(-4121) } },
@@ -310,7 +359,8 @@ $rowBands = @(
     @{ n = 'top-edge-straddle'; band = 'C1:C3' },
     @{ n = 'contains'; band = 'C1:C8' },
     @{ n = 'exact-rows'; band = 'C2:C6' },
-    @{ n = 'disjoint'; band = 'C8:C9' }
+    @{ n = 'disjoint'; band = 'C8:C9' },
+    @{ n = 'wide-beyond'; band = 'C3:F3' }
 )
 $hverbs = @(
     @{ n = 'insert-right'; call = { param($r) [void]$r.Insert(-4161) } },
@@ -332,11 +382,11 @@ function Run-Band($kind, $verb, $bandName, $bandAddr) {
         $stored += @([regex]::Matches($xml, '<conditionalFormatting[\s\S]*?</conditionalFormatting>|<dataValidation [\s\S]*?</dataValidation>') | ForEach-Object { $_.Value })
         $case = @{ kind = $kind; verb = $verb.n; band = $bandName; bandRange = $bandAddr; object = $objectRange; before = @($before); after = @($after); stored = $stored; error = $err }
         # Which cells the rule formats / rejects, and (tables) what the cells and columns hold.
-        if ($kind -in 'cf-rel', 'dv-rel') {
+        if ($kind -in 'cf-rel', 'dv-rel', 'cf-multi', 'dv-multi') {
             $flags = @()
             foreach ($cell in $ws.Range('A1:H12').Cells) {
                 $hit = $false
-                if ($kind -eq 'cf-rel') { $hit = ($cell.DisplayFormat.Interior.Color -eq 255) }
+                if ($kind -in 'cf-rel', 'cf-multi') { $hit = ($cell.DisplayFormat.Interior.Color -eq 255) }
                 else { try { $hit = [bool]$cell.Validation.Value } catch { $hit = $false } }
                 if ($hit) { $flags += $cell.Address($false, $false) }
             }
@@ -356,7 +406,7 @@ foreach ($k in $kinds) {
     foreach ($v in $hverbs) { foreach ($b in $rowBands) { $bandCases += Run-Band $k $v $b.n $b.band } }
 }
 
-@{ version = $excel.Version; build = $excel.Build; sort = $sortCases; sortOffset = $offsetCases; sortNoHeader = $noHeaderCases; sortReload = $reloadCases; consolidate = $consolidateCases; band = $bandCases } |
+@{ version = $excel.Version; build = $excel.Build; sort = $sortCases; sortOffset = $offsetCases; sortNoHeader = $noHeaderCases; sortReload = $reloadCases; sortBand = $sortBandCases; consolidate = $consolidateCases; band = $bandCases } |
     ConvertTo-Json -Depth 8 |
     ForEach-Object { $_ -replace ' xmlns:xlrd2=\\"[^"\\]*\\"', '' -replace ' xr:uid=\\"[^"\\]*\\"', '' } |
     Set-Content -LiteralPath $OutputFile -Encoding utf8

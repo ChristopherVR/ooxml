@@ -95,7 +95,6 @@ export function parseAddress(ref: string): CellAddress | undefined {
 	return { row, col };
 }
 
-/** Orders a range so `start` is the top-left corner. */
 /**
  * The top-left cell of the bounding box of `ranges`: the cell a conditional-format or validation
  * formula's relative references are written against (Excel stores them this way, measured in
@@ -111,6 +110,7 @@ export function boundingStart(ranges: readonly CellRange[]): CellAddress | undef
 	return ranges.length ? { row, col } : undefined;
 }
 
+/** Orders a range so `start` is the top-left corner. */
 export function normalizeRange(range: CellRange): CellRange {
 	return {
 		start: {

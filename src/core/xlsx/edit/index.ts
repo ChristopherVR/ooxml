@@ -19,7 +19,7 @@ export { CUT_MULTIPLE, MULTIPLE_SELECTIONS, areaLayout, pasteAreas } from './cli
 export { resolvePasteOptions } from './paste-options';
 export { currentRegion } from './filter';
 export { mergeWouldDiscard } from './merge';
-export { bandShiftUnmerges } from './cell-shift';
+export { bandShiftAllowed, bandShiftUnmerges } from './cell-shift';
 export { queryPattern, replaceText } from './find';
 export { cellInputText, formulaBarText, numberInputText } from './input-text';
 export { presetEdges } from './borders';

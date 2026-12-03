@@ -89,6 +89,7 @@
 	"autoFitRowHeight",
 	"autoGrowRows",
 	"autoSeriesColor",
+	"bandShiftAllowed",
 	"bandShiftUnmerges",
 	"betweenFilter",
 	"bordersView",

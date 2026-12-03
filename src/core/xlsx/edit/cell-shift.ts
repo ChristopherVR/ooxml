@@ -55,6 +55,22 @@ export function bandShiftUnmerges(
 	return sheet.merges.some(torn);
 }
 
+/**
+ * Whether Excel would carry out inserting or deleting the cells of `range` (it refuses when a
+ * table the band reaches cannot move whole). A host checks this before it asks about unmerging.
+ */
+export function bandShiftAllowed(
+	sheet: Worksheet,
+	range: CellRange,
+	direction: Direction,
+): boolean {
+	const r = normalizeRange(range);
+	const { shift, band } = bandOf(r, direction);
+	return !sheet.tables.some(
+		(t) => tableReach(t, shift, widenBandForTables(sheet, shift, band)) === 'refused',
+	);
+}
+
 /** Runs one atomic cell-band edit after checking the ranges that must move together. */
 function shiftBand(ctx: EditContext, s: number, range: CellRange, direction: Direction): void {
 	const sheet = sheetAt(ctx.workbook, s);

@@ -17,9 +17,8 @@ import {
 	splitRangeInBand,
 } from './range-math';
 import { shiftSortStates } from './shift-sort-states';
-import { tornByBand } from './band-guards';
-import { rebaseConditionalFormat } from './clipboard-conditional';
-import { rebaseValidation } from './validation-ranges';
+import { crossesBand, tornByBand } from './band-guards';
+import { rebaseFormatInBand, rebaseValidationInBand } from './band-rule-anchors';
 
 /** Limits a shift to the cells between `lo` and `hi` on the other axis (insert/delete cells). */
 export interface Band {
@@ -40,24 +39,36 @@ export function shiftSheetContent(sheet: Worksheet, shift: AxisShift, band?: Ban
 		band ? shiftRangeInBand(range, shift, band.lo, band.hi) : shiftRange(range, shift);
 	// A conditional format or validation range crossing the band's edge splits: the part inside
 	// the band moves, the rest stays.
-	// Relative formulas are written against the top-left of the ranges' bounding box, which a split
-	// can move; the rule keeps testing the same cells relative to it.
-	const rebased = <T extends { ranges: CellRange[] }>(
-		rule: T,
-		ranges: CellRange[],
-		rebase: (rule: T, ranges: CellRange[]) => T,
-	): T =>
-		band && ranges.length && rule.ranges.some(cut) ? rebase(rule, ranges) : { ...rule, ranges };
-	const cut = (range: CellRange): boolean =>
-		!!band &&
-		range.end[shift.axis === 'row' ? 'col' : 'row'] >= band.lo &&
-		range.start[shift.axis === 'row' ? 'col' : 'row'] <= band.hi &&
-		(range.start[shift.axis === 'row' ? 'col' : 'row'] < band.lo ||
-			range.end[shift.axis === 'row' ? 'col' : 'row'] > band.hi);
+	const cut = band ? crossesBand(shift, band) : () => false;
 	const moveRanges = (range: CellRange): CellRange[] =>
 		band ? splitRangeInBand(range, shift, band.lo, band.hi) : toList(shiftRange(range, shift));
-	// Excel leaves sort states alone on a band shift (not measured): only whole rows and columns move them.
-	if (!band) shiftSortStates(sheet, moveRange);
+	// Excel lists the ranges a shift splits along its axis after the ones it leaves whole.
+	const moveAll = (ranges: CellRange[]): CellRange[] => {
+		const other = shift.axis === 'row' ? 'col' : 'row';
+		const splits = (r: CellRange): boolean =>
+			!!band &&
+			r.start[shift.axis] < shift.at &&
+			r.end[shift.axis] >= shift.at &&
+			r.end[other] >= band.lo &&
+			r.start[other] <= band.hi;
+		return [
+			...ranges.filter((r) => !splits(r)).flatMap(moveRanges),
+			...ranges.filter(splits).flatMap(moveRanges),
+		];
+	};
+	// A band shift moves a sort state the band covers whole (its header row included, which the
+	// state does not name: the row above its first row is taken for it).
+	if (band) {
+		const other = shift.axis === 'row' ? 'col' : 'row';
+		shiftSortStates(
+			sheet,
+			(range) => shiftRange(range, shift),
+			(range) => {
+				const first = range.start[other] - (other === 'row' && range.start.row > 0 ? 1 : 0);
+				return first >= band.lo && range.end[other] <= band.hi;
+			},
+		);
+	} else shiftSortStates(sheet, moveRange);
 	shiftCells(sheet, shift, band, moveRange);
 	// Excel unmerges (after asking) a merged range crossing the band's edge.
 	const torn = band ? tornByBand(shift, band) : () => false;
@@ -66,10 +77,20 @@ export function shiftSheetContent(sheet: Worksheet, shift: AxisShift, band?: Ban
 		.map(moveRange)
 		.filter((m): m is CellRange => !!m && (m.start.row !== m.end.row || m.start.col !== m.end.col));
 	sheet.conditionalFormats = sheet.conditionalFormats
-		.map((cf) => rebased(cf, cf.ranges.flatMap(moveRanges), rebaseConditionalFormat))
+		.map((cf) => {
+			const ranges = moveAll(cf.ranges);
+			return band && ranges.length && (cf.ranges.length > 1 || cf.ranges.some(cut))
+				? rebaseFormatInBand(cf, ranges, shift, band)
+				: { ...cf, ranges };
+		})
 		.filter((cf) => cf.ranges.length > 0);
 	sheet.dataValidations = sheet.dataValidations
-		.map((dv) => rebased(dv, dv.ranges.flatMap(moveRanges), rebaseValidation))
+		.map((dv) => {
+			const ranges = moveAll(dv.ranges);
+			return band && ranges.length && (dv.ranges.length > 1 || dv.ranges.some(cut))
+				? rebaseValidationInBand(dv, ranges, shift, band)
+				: { ...dv, ranges };
+		})
 		.filter((dv) => dv.ranges.length > 0);
 	// The Error Checking rules switched off for ranges move with their cells.
 	if (sheet.ignoredErrors) {

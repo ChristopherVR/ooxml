@@ -100,9 +100,9 @@ export function rewriteSheetFormulas(
 				rewriteConditionalRule(rule, (f) => rewrite(f, name, boundingStart(cf.ranges)));
 		for (const dv of sheet.dataValidations) {
 			if (dv.formula1 !== undefined)
-				dv.formula1 = safe(rewrite, dv.formula1, name, dv.ranges[0]?.start);
+				dv.formula1 = safe(rewrite, dv.formula1, name, boundingStart(dv.ranges));
 			if (dv.formula2 !== undefined)
-				dv.formula2 = safe(rewrite, dv.formula2, name, dv.ranges[0]?.start);
+				dv.formula2 = safe(rewrite, dv.formula2, name, boundingStart(dv.ranges));
 		}
 		for (const link of sheet.hyperlinks)
 			if (link.location && /![A-Za-z$]/.test(link.location))

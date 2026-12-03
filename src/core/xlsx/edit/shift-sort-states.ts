@@ -2,7 +2,9 @@
 // column insert or delete, so Data > Reapply keeps reading the columns the sort was made on.
 // Measured against Excel (`__fixtures__/excel-structural-shifts.json`): every reference of the
 // state moves like a range; a level whose column was deleted is dropped; a state left without
-// levels, or whose data rows were all deleted, is dropped.
+// levels, or whose data rows were all deleted, is dropped. Insert cells and Delete cells move a
+// state only when the band covers its whole range, header row included (measured; a band over the
+// data rows alone, or one cutting the columns, leaves it where it is).
 //
 // Excel reopening a file moves the data range as a plain range, which is what this does. It does
 // not mirror two quirks: inside the session that made the sort, Excel keeps the header with the
@@ -26,22 +28,31 @@ export function shiftSortState(state: SortState, moveRange: MoveRange): SortStat
 	return conditions.length ? { ...state, range, conditions } : undefined;
 }
 
-/** Moves the sort states a sheet holds: its own, its auto-filter's and its tables'. */
-export function shiftSortStates(sheet: Worksheet, moveRange: MoveRange): void {
+/**
+ * Moves the sort states a sheet holds: its own, its auto-filter's and its tables'. With `covers`
+ * (Insert cells / Delete cells) only the states it accepts move; the others stay as they are.
+ */
+export function shiftSortStates(
+	sheet: Worksheet,
+	moveRange: MoveRange,
+	covers: (range: CellRange) => boolean = () => true,
+): void {
+	const apply = (state: SortState): SortState | undefined =>
+		covers(state.range) ? shiftSortState(state, moveRange) : state;
 	if (sheet.sortState) {
-		const next = shiftSortState(sheet.sortState, moveRange);
+		const next = apply(sheet.sortState);
 		if (next) sheet.sortState = next;
 		else delete sheet.sortState;
 	}
 	const filter = sheet.autoFilter;
 	if (filter?.sortState) {
-		const next = shiftSortState(filter.sortState, moveRange);
+		const next = apply(filter.sortState);
 		if (next) filter.sortState = next;
 		else delete filter.sortState;
 	}
 	for (const table of sheet.tables) {
 		if (!table.sortState) continue;
-		const next = shiftSortState(table.sortState, moveRange);
+		const next = apply(table.sortState);
 		if (next) table.sortState = next;
 		else delete table.sortState;
 	}

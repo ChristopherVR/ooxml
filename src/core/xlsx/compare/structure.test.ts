@@ -179,6 +179,24 @@ describe('compareWorkbooks structure', () => {
 		]);
 	});
 
+	it('does not report a conditional format whose ranges Excel re-sorted on save', () => {
+		const rule = (ranges: string[]): ConditionalFormat => ({
+			ranges: ranges.map(R),
+			rules: [
+				{ type: 'expression', formula: 'B2>0', style: { font: { bold: true } }, priority: 1 },
+			],
+		});
+		const before = createWorkbook();
+		const after = createWorkbook();
+		// The formula is anchored at the bounding box (B1 here), whatever the order of the ranges.
+		before.sheets[0]!.conditionalFormats = [rule(['B2:B6', 'D2:D6', 'C1:C5'])];
+		after.sheets[0]!.conditionalFormats = [rule(['C1:C5', 'B2:B6', 'D2:D6'])];
+		expect(compareWorkbooks(before, after).count).toBe(0);
+		// A different bounding box start changes what the formula tests.
+		after.sheets[0]!.conditionalFormats = [rule(['B2:B6', 'D2:D6'])];
+		expect(compareWorkbooks(before, after).count).toBeGreaterThan(0);
+	});
+
 	it('reports a conditional format that moved above or below other rules', () => {
 		const before = createWorkbook();
 		const after = createWorkbook();
@@ -294,7 +312,7 @@ describe('compareWorkbooks structure', () => {
 		});
 	});
 
-	it('keeps the anchor of a rule with relative formulas, not of one without', () => {
+	it('keys a rule with relative formulas on its bounding box start, not on range order', () => {
 		const format = (
 			refs: string[],
 			rule: ConditionalFormat['rules'][number],
@@ -311,14 +329,18 @@ describe('compareWorkbooks structure', () => {
 			format(['D1', 'E1'], blanks),
 		];
 		const after = createWorkbook();
+		// Reordered ranges keep the bounding start A1: no change.
 		after.sheets[0]!.conditionalFormats = [
 			format(['B1', 'A1'], expression),
 			format(['E1', 'D1'], blanks),
 		];
-		expect(compareWorkbooks(before, after).sheets[0]!.structure.map((d) => d.kind)).toEqual([
-			'conditionalFormatRemoved',
-			'conditionalFormatAdded',
-		]);
+		expect(compareWorkbooks(before, after).count).toBe(0);
+		// Dropping A1 moves the bounding start to B1: the formula tests other cells.
+		after.sheets[0]!.conditionalFormats = [
+			format(['B1', 'C1'], expression),
+			format(['D1', 'E1'], blanks),
+		];
+		expect(compareWorkbooks(before, after).count).toBeGreaterThan(0);
 	});
 
 	it('ignores data validation defaults spelled out', () => {

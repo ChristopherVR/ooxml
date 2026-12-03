@@ -3,7 +3,7 @@
 // each. So each rule is compared on its own, with the ranges of its format, matched by content
 // (priority aside); neither renumbered priorities nor the order a file stores rules in is a change.
 // The order rules are evaluated in is compared on its own.
-import { formatAddress, formatRange } from '../address';
+import { boundingStart, formatAddress, formatRange } from '../address';
 import type { CfvoThreshold, ConditionalFormat, ConditionalRule } from '../model';
 import { stableKey } from '../stable-key';
 import { withCanonicalColors } from './format-key';
@@ -68,13 +68,13 @@ const hasFormulas = (rule: ConditionalRule) =>
 
 /**
  * Units keyed by sorted ranges and rule content. A rule with formulas also keeps the top-left cell
- * of its format's first range, where relative references are anchored (`cf-evaluator`), since
- * reordering the ranges then changes which cells the rule matches.
+ * of its format's bounding box, where relative references are anchored (`cf-evaluator`); the order
+ * of the ranges alone (Excel re-sorts them on save) is not a change.
  */
 const unitsOf = (formats: readonly ConditionalFormat[]): Unit[] =>
 	formats.flatMap((format) => {
 		const ranges = format.ranges.map(formatRange).sort();
-		const start = format.ranges[0]?.start;
+		const start = boundingStart(format.ranges);
 		const anchor = start ? formatAddress(start) : '';
 		return format.rules.map((rule) => ({
 			format,

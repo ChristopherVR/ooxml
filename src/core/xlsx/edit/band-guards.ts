@@ -24,6 +24,15 @@ export function tornByBand(shift: AxisShift, band: Band): (range: CellRange) => 
 		rangesIntersect(range, zone) && (range.start[other] < band.lo || range.end[other] > band.hi);
 }
 
+/** Whether `range` lies across the band's edge (it overlaps the band without being inside it). */
+export function crossesBand(shift: AxisShift, band: Band): (range: CellRange) => boolean {
+	const other = shift.axis === 'row' ? 'col' : 'row';
+	return (range) =>
+		range.end[other] >= band.lo &&
+		range.start[other] <= band.hi &&
+		(range.start[other] < band.lo || range.end[other] > band.hi);
+}
+
 /** How a band shift treats a table it reaches. */
 export type TableReach = 'clear' | 'whole' | 'inside' | 'refused';
 
@@ -32,12 +41,14 @@ export function tableReach(table: Table, shift: AxisShift, band: Band): TableRea
 	const other = shift.axis === 'row' ? 'col' : 'row';
 	const { start, end } = table.range;
 	if (band.lo === start[other] && band.hi === end[other]) return 'whole';
-	// A delete starting within the table's data rows (columns); one starting above refuses.
+	// A delete lying within the table's data rows (columns); one starting above the data or
+	// reaching past the table's last row (column) is refused (Excel would move cells below it).
 	if (
 		shift.count < 0 &&
 		band.lo >= start[other] &&
 		band.hi <= end[other] &&
-		shift.at > start[shift.axis]
+		shift.at > start[shift.axis] &&
+		shift.at - shift.count - 1 <= end[shift.axis]
 	)
 		return 'inside';
 	return 'refused';
