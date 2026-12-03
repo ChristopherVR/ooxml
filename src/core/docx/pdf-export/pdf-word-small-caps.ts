@@ -6,7 +6,7 @@ import {
 	wordPdfColumnRows,
 	wordPdfPageColumnPx,
 } from './pdf-word-baseline';
-import { roundWordPdfAdvance, wordPdfPx } from './pdf-units';
+import { roundWordPdfAdvance, wordPdfPx, wordPdfTextOriginPx } from './pdf-units';
 import {
 	wordGlyphAdvances,
 	wordPdfCharacterSpacing,
@@ -112,7 +112,7 @@ export function planWordSmallCapsLine(
 				: [];
 		// Word writes the page coordinate in points, to five significant digits.
 		const columnPx = wordPdfPageColumnPx(startRow * ROW_PX, pageWidthPx);
-		let xPx = Number((columnPx * 0.75).toPrecision(5)) / 0.75;
+		let xPx = wordPdfTextOriginPx(columnPx);
 		startRow += widths.reduce((sum, width) => sum + width, 0);
 		for (let start = 0; start < count;) {
 			const owner = ownerXPx[glyph + start]!;

@@ -13,7 +13,7 @@ import type { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
 import type { PdfTextSpacing } from '../../pdf/write/pdf-vector';
 import { encodeWinAnsi } from '../../pdf/write/pdf-fonts';
 import { isSymbolEncodedFont } from '../../text/index';
-import { roundWordPdfAdvance, wordPdfPx } from './pdf-units';
+import { roundWordPdfAdvance, wordPdfPx, wordPdfTextOriginPx } from './pdf-units';
 
 /** 1/600 inch device rows per CSS pixel. */
 const ROWS_PER_PX = 600 / 96;
@@ -89,11 +89,13 @@ export function wordPdfTjOffsets(
 	advanceRows: readonly number[],
 	widthsEm: readonly number[],
 	drawSizePx: number,
+	resetAt?: ReadonlySet<number>,
 ): { offsets: number[]; penDeltaPx: number } {
 	const offsets: number[] = [];
 	let accRows = 0;
 	let penDeltaPx = 0;
 	for (let i = 0; i < advanceRows.length; i++) {
+		if (resetAt?.has(i)) accRows = 0;
 		const widthPx = (widthsEm[i]! / 1000) * drawSizePx;
 		accRows += widthPx * ROWS_PER_PX - advanceRows[i]!;
 		let tj = 0;
@@ -142,6 +144,18 @@ interface PendingWord {
 	glyphCount: number;
 	topPx: number;
 	allowUniformSpacing: boolean;
+	resetPen?: true;
+}
+
+function changesPaint(previous: LayoutFragment, next: LayoutFragment): boolean {
+	return (
+		previous.runIndex !== next.runIndex &&
+		(previous.color !== next.color ||
+			previous.background !== next.background ||
+			previous.underline !== next.underline ||
+			previous.strike !== next.strike ||
+			previous.kerningThresholdPt !== next.kerningThresholdPt)
+	);
 }
 
 const fragmentKey = (xPx: number) => Math.round(xPx * 1000);
@@ -212,13 +226,16 @@ function planLine(
 	let runCut: number[] = [];
 	let runWidthEm: number[] = [];
 	let runWords: PendingWord[] = [];
+	let previousPaint: LayoutFragment | undefined;
 
 	const flush = () => {
 		if (!runWords.length) return;
 		const drawPx = wordPdfPx(runSizePx);
 		const advances = wordGlyphAdvances(runNominal, runBase);
 		for (let i = 0; i < advances.length; i++) advances[i] = advances[i]! - runCut[i]!;
-		const { offsets } = wordPdfTjOffsets(advances, runWidthEm, drawPx);
+		let resets: Set<number> | undefined;
+		for (const word of runWords) if (word.resetPen) (resets ??= new Set()).add(word.startGlyph);
+		const { offsets } = wordPdfTjOffsets(advances, runWidthEm, drawPx, resets);
 		let penPx = runStartXPx;
 		let penRows = 0;
 		let cursor = 0;
@@ -234,6 +251,8 @@ function planLine(
 				penPx = runStartXPx + penRows * ROW_PX;
 				baselineTop = word.topPx;
 			}
+			// A paint change starts a new PDF text run at the shared device advance.
+			if (word.resetPen) penPx = wordPdfTextOriginPx(runStartXPx + penRows * ROW_PX);
 			const startX = penPx;
 			const spacing = word.allowUniformSpacing
 				? wordPdfCharacterSpacing(advances, runWidthEm, drawPx, word.startGlyph, word.glyphCount)
@@ -258,6 +277,7 @@ function planLine(
 		runCut = [];
 		runWidthEm = [];
 		runWords = [];
+		previousPaint = undefined;
 	};
 
 	for (let index = 0; index < fragments.length; index++) {
@@ -334,7 +354,9 @@ function planLine(
 			glyphCount,
 			topPx: fragment.topPx ?? 0,
 			allowUniformSpacing: !tagCut && textPieces.get(fragment.runIndex) === 1,
+			...(previousPaint && changesPaint(previousPaint, fragment) ? { resetPen: true } : {}),
 		});
+		previousPaint = fragment;
 		runEndLayoutXPx = endLayoutX;
 	}
 	flush();

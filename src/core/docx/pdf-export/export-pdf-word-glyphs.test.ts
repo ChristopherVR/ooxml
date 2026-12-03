@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { loadDocx } from '../index';
+import { createDocument, loadDocx } from '../index';
 import { exportDocxPdf } from './index';
 import { referenceFonts } from './__fixtures__/word-reference/reference';
 import { pdfGlyphLines, type PdfGlyphLine } from './__fixtures__/word-sizes/pdf-glyphs';
@@ -32,6 +32,38 @@ async function exported(name: keyof typeof WORD): Promise<PdfGlyphLine[]> {
 const rms = (values: number[]) =>
 	Math.sqrt(values.reduce((sum, value) => sum + value * value, 0) / values.length);
 const worst = (values: number[]) => Math.max(...values.map(Math.abs));
+
+it('places colour changes at the Word device advance within a word', async () => {
+	const model = createDocument();
+	model.page = {
+		width: 816,
+		height: 1056,
+		marginTop: 96,
+		marginBottom: 96,
+		marginLeft: 96,
+		marginRight: 96,
+	};
+	model.blocks = [
+		{
+			type: 'paragraph',
+			id: 'p',
+			runs: ['Befor', 'e the sh', 'op clo', 'ses, we need to order paper and ink.'].map(
+				(text, i) => ({
+					text,
+					fontFamily: 'Liberation Sans',
+					fontSize: 12,
+					...(i % 2 ? { color: '#A00000' } : {}),
+				}),
+			),
+		},
+	];
+	const { bytes } = await exportDocxPdf(model, { fonts: referenceFonts() });
+	const [line] = await pdfGlyphLines(bytes);
+	// The three origins of the changed-colour runs measured in Word's PDF.
+	expect([line?.x[5], line?.x[11], line?.x[16]].map((x) => Number(x?.toFixed(3)))).toEqual([
+		100.82, 143.42, 175.58,
+	]);
+});
 
 /**
  * The tolerances each document reaches today: baseline rms and worst, pitch share, glyph x. The
