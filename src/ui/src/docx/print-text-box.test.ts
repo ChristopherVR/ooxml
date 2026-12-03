@@ -41,6 +41,7 @@ describe('text boxes in Print Layout', () => {
 		expect(layer.style.left).toBe(`${layout.frame.xPx}px`);
 		expect(layer.style.width).toBe(`${layout.frame.widthPx}px`);
 		expect(layer.style.height).toBe(`${layout.frame.heightPx}px`);
+		expect(layer.style.clipPath).toBe('inset(0px -9.6px)');
 		const lines = lineTexts(wrapped);
 		expect(lines[0]).toBe('Wrapped word1 word2');
 		expect(lines.length).toBe(

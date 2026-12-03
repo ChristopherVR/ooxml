@@ -1269,6 +1269,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       Word PDF probes cover both bounds, signed bottom extents and compatibility modes 12 to 15.
 - [x] **P2** Export places flat inline text boxes on Word's PDF page grid. The frame and text in
       `tdf109077.docx` match Word pixel for pixel with Times New Roman.
+- [x] **P2** Horizontal text boxes let hanging text paint into the side insets in Print Layout
+      and PDF. Word's clip excludes the outline. The Afrikaans corpus PDF (`76bd5e6037b6`)
+      retains the four bullets on page two that the inset clip removed.
 - [x] **P2** Print Layout and PDF hide cached `SET` field results and keep the field in the
       source, as in `105975.docx`.
 - [x] **P2** DrawingML outlines inherit the width, paint, dash, cap and join of their theme line

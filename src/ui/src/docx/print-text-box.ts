@@ -26,6 +26,11 @@ export function textBoxLayer(
 		width: `${layout.frame.widthPx}px`,
 		height: `${layout.frame.heightPx}px`,
 	});
+	if (layout.horizontalOverflowPx) {
+		const { left, right } = layout.horizontalOverflowPx;
+		frame.style.overflow = 'visible';
+		frame.style.clipPath = `inset(0 ${-right}px 0 ${-left}px)`;
+	}
 	if (color && /^#[0-9a-f]{6}$/i.test(color)) frame.style.color = color;
 	const length = layout.rotation ? layout.frame.heightPx : layout.frame.widthPx;
 	const depth = layout.rotation ? layout.frame.widthPx : layout.frame.heightPx;

@@ -23,6 +23,8 @@ export interface TextBoxLayout {
 	 * insets and half the outline.
 	 */
 	frame: { xPx: number; yPx: number; widthPx: number; heightPx: number };
+	/** Space the horizontal text can paint into on either side of the inset frame. */
+	horizontalOverflowPx?: { left: number; right: number };
 	/**
 	 * `vert` (and the East Asian and WordArt vertical kinds) turns the text a quarter turn clockwise,
 	 * so lines run down and the first is at the right; `vert270` a quarter turn anticlockwise.
@@ -77,17 +79,19 @@ function paddingOf(box: Sized, content: TextBoxContent) {
 		: look && look.stroke !== 'none'
 			? look.strokeWidthPx / 2
 			: 0;
+	const horizontalOverflowPx = {
+		left: px(content.insetLeftEmu, DEFAULT_INSETS_EMU.left),
+		right: px(content.insetRightEmu, DEFAULT_INSETS_EMU.right),
+	};
 	return {
-		left: (area?.l ?? 0) + px(content.insetLeftEmu, DEFAULT_INSETS_EMU.left) + half,
+		left: (area?.l ?? 0) + horizontalOverflowPx.left + half,
 		top: (area?.t ?? 0) + px(content.insetTopEmu, DEFAULT_INSETS_EMU.top) + half,
-		right:
-			(area ? box.widthPx - area.r : 0) +
-			px(content.insetRightEmu, DEFAULT_INSETS_EMU.right) +
-			half,
+		right: (area ? box.widthPx - area.r : 0) + horizontalOverflowPx.right + half,
 		bottom:
 			(area ? box.heightPx - area.b : 0) +
 			px(content.insetBottomEmu, DEFAULT_INSETS_EMU.bottom) +
 			half,
+		horizontalOverflowPx,
 	};
 }
 
@@ -222,6 +226,8 @@ export function layoutTextBoxChain(
 			widthPx: resized ? frame.widthPx + inset.left + inset.right : item.box.widthPx,
 			heightPx: resized ? frame.heightPx + inset.top + inset.bottom : item.box.heightPx,
 			frame,
+			// Word wraps at the padded width and clips the horizontal ink at the shape's text rectangle.
+			...(!rotation ? { horizontalOverflowPx: inset.horizontalOverflowPx } : {}),
 			...(rotation ? { rotation } : {}),
 			blocks: shift ? blocksIn.map((block) => ({ ...block, yPx: block.yPx + shift })) : blocksIn,
 		};

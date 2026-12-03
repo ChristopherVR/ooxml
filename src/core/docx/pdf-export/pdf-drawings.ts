@@ -412,7 +412,7 @@ export class DocxPdfDrawings {
 		alignToPage = false,
 	): void {
 		const layout = object.textBoxLayout!;
-		const { frame, rotation } = layout;
+		const { frame, rotation, horizontalOverflowPx } = layout;
 		const length = rotation ? frame.heightPx : frame.widthPx;
 		const depth = rotation ? frame.widthPx : frame.heightPx;
 		const legacyVml = object.chart?.pageShape?.legacyVml;
@@ -428,7 +428,9 @@ export class DocxPdfDrawings {
 		page.save();
 		// The shape's own rotation turns the box and its text about the shape's centre (#441).
 		const turned = this.#wordArt?.turnTextBox(page, object, x, y, mapPoint);
-		page.rect(ox, oy, frame.widthPx, frame.heightPx);
+		const overflowLeft = horizontalOverflowPx?.left ?? 0;
+		const overflowRight = horizontalOverflowPx?.right ?? 0;
+		page.rect(ox - overflowLeft, oy, frame.widthPx + overflowLeft + overflowRight, frame.heightPx);
 		page.op('W n');
 		page.concat([1, 0, 0, 1, ox, oy]);
 		// Turned about the frame's top-left: `vert` puts the first line at the right, `vert270` left.

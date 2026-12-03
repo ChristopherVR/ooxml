@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { loadDocx } from '../index';
+import { textBoxLayoutFixture } from '../test-support/text-box-layout-fixture';
 import { exportDocxPdf } from './index';
 import { referenceFonts } from './__fixtures__/word-reference/reference';
 
@@ -18,6 +19,31 @@ function content(bytes: Uint8Array): string {
 	}
 	return streams.join('\n');
 }
+
+it('clips hanging text at the shape outline and keeps the text inset for layout', async () => {
+	const { model } = await loadDocx(
+		await textBoxLayoutFixture([
+			{
+				id: 1,
+				name: 'Hanging text',
+				x: 1.5,
+				y: 2,
+				width: 2,
+				height: 0.84,
+				bodyPr: { lIns: '182880' },
+				content: '<w:p><w:pPr><w:ind w:hanging="100"/></w:pPr><w:r><w:t>Hanging</w:t></w:r></w:p>',
+			},
+		]),
+	);
+	const { bytes } = await exportDocxPdf(model, { fonts: referenceFonts() });
+	const ops = content(bytes);
+	const clip = /(-?[\d.]+) [-\d.]+ ([\d.]+) [\d.]+ re\nW n\n1 0 0 1 ([\d.]+) /.exec(ops);
+	expect(clip).not.toBeNull();
+	// Word 16 clips this outline at x = 108.38 pt and wraps from the 0.2 inch text inset.
+	expect(Number(clip?.[1]) * 0.75).toBeCloseTo(108.38, 1);
+	expect(Number(clip?.[2]) * 0.75).toBeCloseTo(143.3, 0);
+	expect((Number(clip?.[3]) - Number(clip?.[1])) * 0.75).toBeCloseTo(14.4, 5);
+});
 
 /** Where a text object starts (pt, y down), its direction, and whether it is a run of one glyph. */
 interface Origin {
