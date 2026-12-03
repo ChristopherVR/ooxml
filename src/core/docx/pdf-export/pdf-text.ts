@@ -216,15 +216,7 @@ export class DocxPdfText {
 			!fragment.leader && fragment.bidiDirection === 'rtl'
 				? visualBidiText(rawText, 'rtl', fragment.bidiOverride)
 				: rawText;
-		if (fragment.leader === 'underscore' || fragment.leader === 'heavy') {
-			this.#rule(
-				page,
-				fragment,
-				x,
-				baseline + font.sizePx * 0.1,
-				fragment.leader === 'heavy' ? 2 : 1,
-			);
-		} else if (
+		if (
 			fragment.listTab &&
 			fragment.widthPx > 0 &&
 			fragment.bidiDirection !== 'rtl' &&

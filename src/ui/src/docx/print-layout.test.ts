@@ -411,11 +411,11 @@ describe('Print Layout tab leaders', () => {
 			);
 		const { element } = renderPrintLayout(result);
 		const leaders = element.querySelectorAll<HTMLElement>('.dve-print-leader');
-		const [dots, rule] = [at(leaders, 0), at(leaders, 1)];
+		const [dots, underscores] = [at(leaders, 0), at(leaders, 1)];
 		expect(dots.style.width).toBe('120px');
 		expect(dots.textContent).toMatch(/^\.{10,}$/);
-		expect(rule.textContent).toBe('');
-		expect(rule.style.borderBottom).toContain('solid');
+		expect(underscores.style.width).toBe('30px');
+		expect(underscores.textContent).toMatch(/^_+$/);
 	});
 });
 

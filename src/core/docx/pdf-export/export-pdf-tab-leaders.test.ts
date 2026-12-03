@@ -4,6 +4,7 @@ import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
 import { loadDocx } from '../index';
+import { packProbe } from '../word-spacing-docs';
 import { exportDocxPdf } from './index';
 import { referenceFonts } from './__fixtures__/word-reference/reference';
 
@@ -19,6 +20,22 @@ function content(bytes: Uint8Array): string {
 	}
 	return streams.join('\n');
 }
+
+it.each(['underscore', 'heavy'])('exports %s tab leaders as underscore text', async (leader) => {
+	const { model } = await loadDocx(
+		await packProbe(
+			`<w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="6780" w:leader="${leader}"/></w:tabs></w:pPr>
+			<w:r><w:t>Signature</w:t></w:r><w:r><w:tab/></w:r><w:r><w:t>Date</w:t></w:r></w:p>`,
+			undefined,
+			15,
+			false,
+		),
+	);
+	const { bytes } = await exportDocxPdf(model);
+	const { spans } = await (await openPdf(bytes)).page(0);
+	const text = spans.map((span) => span.text).join('');
+	expect(text).toMatch(/^Signature +_{20,} *Date/);
+});
 
 describe('exportDocxPdf dot tab leaders (#396)', async () => {
 	const docx = readFileSync(

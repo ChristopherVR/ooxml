@@ -63,8 +63,7 @@ export interface PrintLayoutHandle {
 }
 
 /**
- * A tab's leader: repeated characters (dots, hyphens) placed where Word puts them, on its page grid
- * (`tabLeaderRun`, shared with the PDF export), or a rule (underscore, heavy) across its width.
+ * A tab's leader: repeated glyphs placed on the page grid shared with PDF export.
  * `originXPx` is where the paragraph's left edge is on the page.
  */
 function leaderElement(
@@ -78,7 +77,8 @@ function leaderElement(
 	const scale = effectiveTextScalePercent(fragment.textScalePercent) / 100;
 	el.style.width = `${fragment.widthPx / scale}px`;
 	el.style.overflow = 'hidden';
-	if (leaderCharacter(fragment.leader)) {
+	const character = leaderCharacter(fragment.leader);
+	if (character) {
 		const sizePt = runFontSizePt(fragment.fontSizePt, Boolean(fragment.script));
 		const font = {
 			family: fragment.fontFamily ?? DEFAULT_FONT_FAMILY,
@@ -101,20 +101,16 @@ function leaderElement(
 			el.style.left = `${run.xPx}px`;
 			el.style.width = `${run.widthPx / scale}px`;
 			el.textContent = run.text;
-			// Each dot sits on its own cell of the grid, so the spacing is the grid's, not the font's.
-			el.style.letterSpacing = `${(run.advancePx - media.measurer!.widthOf(leaderCharacter(fragment.leader)!, font)) / scale}px`;
+			// A glyph occupies one grid cell, whose width may differ from its font advance.
+			el.style.letterSpacing = `${(run.advancePx - media.measurer!.widthOf(character, font)) / scale}px`;
 			return el;
 		}
 		// No measurer to place them with: enough characters to fill the tab, clipped on the left.
 		el.style.textAlign = 'right';
-		el.textContent = leaderCharacter(fragment.leader)!.repeat(
+		el.textContent = character.repeat(
 			Math.ceil(fragment.widthPx / (scale * font.sizePx * 0.25)) + 1,
 		);
 		el.style.direction = 'rtl';
-	} else {
-		el.classList.remove('dve-print-text');
-		el.style.height = '1em';
-		el.style.borderBottom = `${fragment.leader === 'heavy' ? 2 : 1}px solid currentColor`;
 	}
 	return el;
 }

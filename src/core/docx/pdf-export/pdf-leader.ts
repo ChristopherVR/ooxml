@@ -10,7 +10,7 @@ import { wordPdfPx } from './pdf-units';
 
 /**
  * The characters of `fragment`'s leader and where they go in the space `text` draws in, from `x`,
- * where the text before the tab ends. `undefined` for a rule leader.
+ * where the text before the tab ends.
  */
 export function leaderRun(
 	text: Pick<DocxPdfText, 'measurer' | 'origin' | 'paragraphXPx'>,

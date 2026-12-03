@@ -11,7 +11,13 @@ import type { LayoutFontSpec, TextMeasurer } from './measure';
 const UNITS_PER_PX = 600 / 96;
 /** A cell may overhang the text after the tab by this share of an advance, to absorb rounding. */
 const END_TOLERANCE = 0.01;
-const CHARACTERS: Record<string, string> = { dot: '.', hyphen: '-', middleDot: '·' };
+const CHARACTERS: Record<string, string> = {
+	dot: '.',
+	hyphen: '-',
+	middleDot: '·',
+	underscore: '_',
+	heavy: '_',
+};
 
 export interface TabLeaderRun {
 	text: string;
@@ -23,14 +29,14 @@ export interface TabLeaderRun {
 	advancePx: number;
 }
 
-/** The character a leader style repeats, `undefined` for a rule (underscore, heavy) or no leader. */
+/** The character a leader style repeats, or `undefined` for no leader. */
 export const leaderCharacter = (leader: string | undefined): string | undefined =>
 	leader === undefined ? undefined : CHARACTERS[leader];
 
 /**
  * The characters of a `leader` tab that is `widthPx` wide and starts `xPx` from the left edge of
  * its paragraph, whose left edge is `paragraphLeftPx` from the page's (in the space the text is
- * drawn in: a text box's own origin is added by the caller). `undefined` for a rule leader.
+ * drawn in: a text box's own origin is added by the caller).
  */
 export function tabLeaderRun(
 	measurer: Pick<TextMeasurer, 'widthOf'>,
