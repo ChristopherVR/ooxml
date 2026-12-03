@@ -127,6 +127,22 @@ describe('calendar category axis', () => {
 		expect(labelX).toBeCloseTo(lastX);
 		expect(labelX + 50).toBeLessThanOrEqual(400);
 	});
+
+	it('reserves the margins measured in Word around both ends of a date scale', () => {
+		const space = parseChartSpace(dateFixture('minMax', false, 37261)).chartSpace;
+		// Word measures the 9 pt endpoint labels at about 42 pt wide. The plot starts 32 pt
+		// from the frame edge, including the 11 pt outer margin.
+		const svg = renderChartSpaceSvg(space, {
+			width: 576,
+			height: 336,
+			wordAxisTitleLayout: true,
+			measureText: (value) => (value.includes('-') ? 56 : value.length * 6),
+		});
+		const left = Number(/<text x="([\d.]+)"[^>]*>2002-01-05<\/text>/u.exec(svg)?.[1]);
+		const right = Number(/<text x="([\d.]+)"[^>]*>2002-01-15<\/text>/u.exec(svg)?.[1]);
+		expect(left * 0.75).toBeCloseTo(32, 1);
+		expect((576 - right) * 0.75).toBeCloseTo(32, 1);
+	});
 });
 
 describe('chart data tables', () => {

@@ -5,7 +5,14 @@ import type { Rect } from './chart-svg-util';
 import { text } from './chart-svg-util';
 import { chartTextAttributes } from './chart-svg-appearance';
 import { strokeAttributes } from './chart-svg-analysis';
-import { chartTextWidth, type ChartSvgOptions } from './chart-svg-text-metrics';
+import { chartFontMetrics, chartTextWidth, type ChartSvgOptions } from './chart-svg-text-metrics';
+import { chartPointsToPixels } from './chart-appearance';
+
+interface DateAxisValueLabels {
+	width: number;
+	size: number;
+	lineHeight: number;
+}
 
 /** A date axis keeps source indices while ordering its marks on a continuous calendar scale. */
 export function chartDateAxis(
@@ -14,6 +21,7 @@ export function chartDateAxis(
 	out: string[],
 	labelBounds?: Rect,
 	options: ChartSvgOptions = {},
+	valueLabels?: DateAxisValueLabels,
 ) {
 	const axis = model.axes?.category?.source;
 	const values = model.dateCategories;
@@ -54,15 +62,46 @@ export function chartDateAxis(
 			: formatDate(excelSerialToDate(serial, model.date1904), unit, formatCode),
 	);
 	let plot = auto;
+	let wordLabelBaseline: number | undefined;
+	let wordValueLabelGap: number | undefined;
 	if (labelBounds && !model.horizontal) {
 		// A date scale centres its end labels on the plot edges. Reserve enough room for each
 		// label before placing the grid, ticks and series on the same shortened scale.
 		let halfLabel = 0;
 		for (const label of labels)
 			if (label) halfLabel = Math.max(halfLabel, chartTextWidth(label, attrs, options) / 2);
-		const left = Math.max(auto.x, labelBounds.x + halfLabel);
-		const right = Math.min(auto.x + auto.w, labelBounds.x + labelBounds.w - halfLabel);
-		if (right > left) plot = { ...auto, x: left, w: right - left };
+		if (options.wordAxisTitleLayout && axis.position === 'b' && !model.secondaryAxis) {
+			// Word's automatic plot adds 5 pt to the 6 pt frame inset for long end labels.
+			// The first and last date labels share the plot's origin and terminate at that inset.
+			const padding = chartPointsToPixels(5);
+			const labelInset = chartPointsToPixels(0.5);
+			const valueLabelGap = 0.925 * (valueLabels?.size ?? 0);
+			const leftInset = valueLabels ? labelInset + valueLabels.width + valueLabelGap : 0;
+			const topInset = Math.max(
+				padding,
+				(valueLabels?.lineHeight ?? 0) / 2 - chartPointsToPixels(1),
+			);
+			const font = chartFontMetrics(attrs, options);
+			const descent = font?.descent ?? 0.27 * size;
+			const naturalHeight = font ? font.ascent + font.descent : 1.22 * size;
+			// Native chart PDFs keep the baseline near the frame bottom as the label band grows
+			// upward with the date's line height and the gap above the label.
+			const reserve = labels.some(Boolean)
+				? labelInset + naturalHeight + descent + (11 / 30) * size
+				: padding;
+			const left = labelBounds.x + Math.max(leftInset, padding + halfLabel);
+			const right = labelBounds.x + labelBounds.w - padding - halfLabel;
+			const height = labelBounds.h - topInset - reserve;
+			if (right > left && height > 0) {
+				plot = { x: left, y: labelBounds.y + topInset, w: right - left, h: height };
+				wordLabelBaseline = labelBounds.y + labelBounds.h - labelInset - descent;
+				wordValueLabelGap = valueLabelGap;
+			}
+		} else {
+			const left = Math.max(auto.x, labelBounds.x + halfLabel);
+			const right = Math.min(auto.x + auto.w, labelBounds.x + labelBounds.w - halfLabel);
+			if (right > left) plot = { ...auto, x: left, w: right - left };
+		}
 	}
 	const position = (value: number) => {
 		const ratio = max === min ? 0.5 : (value - min) / (max - min);
@@ -112,10 +151,17 @@ export function chartDateAxis(
 						? plot.y + plot.h
 						: y;
 			out.push(
-				text(position(serial), baseline + (above ? -4 : size + 3), label, {
-					...attrs,
-					anchor: 'middle',
-				}),
+				text(
+					position(serial),
+					!above && wordLabelBaseline !== undefined
+						? wordLabelBaseline
+						: baseline + (above ? -4 : size + 3),
+					label,
+					{
+						...attrs,
+						anchor: 'middle',
+					},
+				),
 			);
 		}
 	});
@@ -130,6 +176,7 @@ export function chartDateAxis(
 			mark(serial, axis.minorTickMark, 2.5);
 	return {
 		plot,
+		wordValueLabelGap,
 		order: visible.map((p) => p.index),
 		band: (index: number) => position(values[index] ?? min),
 		bandSize: (model.horizontal ? plot.h : plot.w) / Math.max(1, max - min + 1),

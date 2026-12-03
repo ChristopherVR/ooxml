@@ -10,7 +10,12 @@ import { fit, n, text, textWidth, type Rect } from './chart-svg-util';
 import { extentOf } from '../extent';
 import { categoryTotals, type ChartViewModel } from './chart-view';
 import { chartAreaRect, chartTextAttributes } from './chart-svg-appearance';
-import { chartTextWidth, fitChartText, type ChartSvgOptions } from './chart-svg-text-metrics';
+import {
+	chartFontMetrics,
+	chartTextWidth,
+	fitChartText,
+	type ChartSvgOptions,
+} from './chart-svg-text-metrics';
 import { powerpointPrintPlot } from './chart-svg-powerpoint-print';
 import { pointLabels, type PointMark } from './chart-svg-labels';
 
@@ -126,7 +131,28 @@ export function cartesianAxes(
 	const dateMarkup: string[] = [];
 	const dateLabelBounds =
 		categoryLabels && !printPlot && !hasManualLayoutFields(model.plotLayout) ? area : undefined;
-	const dates = chartDateAxis(model, initialPlot, dateMarkup, dateLabelBounds, options);
+	const measureWordDatePlot =
+		options?.wordAxisTitleLayout && model.axes?.category?.source.kind === 'date' && dateLabelBounds;
+	const wordValueFont =
+		measureWordDatePlot && valueLabels ? chartFontMetrics(valueAttrs, options) : undefined;
+	const wordValueLabels =
+		measureWordDatePlot && valueLabels
+			? {
+					width: Math.max(0, ...labels.map((label) => chartTextWidth(label, valueAttrs, options))),
+					size: valueSize,
+					lineHeight: wordValueFont
+						? wordValueFont.ascent + wordValueFont.descent
+						: 1.22 * valueSize,
+				}
+			: undefined;
+	const dates = chartDateAxis(
+		model,
+		initialPlot,
+		dateMarkup,
+		dateLabelBounds,
+		options,
+		wordValueLabels,
+	);
 	const plot = dates?.plot ?? initialPlot;
 	const value = horizontal
 		? (v: number): number => plot.x + chartAxisRatio(v, scale, model.axes?.value) * plot.w
@@ -153,6 +179,9 @@ export function cartesianAxes(
 			),
 		);
 
+	const wordValueLabelGap = dates?.wordValueLabelGap;
+	const valueLabelGap = wordValueLabelGap ?? (printPlot ? valueSize * 0.92 : 4);
+	const valueLabelBaseline = valueSize * (wordValueLabelGap === undefined ? 0.3 : 0.28);
 	scale.ticks.forEach((t, i) => {
 		const p = value(t);
 		const label = labels[i] ?? '';
@@ -164,7 +193,7 @@ export function cartesianAxes(
 		} else {
 			if (valueLabels)
 				out.push(
-					text(plot.x - (printPlot ? valueSize * 0.92 : 4), p + valueSize * 0.3, label, {
+					text(plot.x - valueLabelGap, p + valueLabelBaseline, label, {
 						anchor: 'end',
 						...valueAttrs,
 					}),
