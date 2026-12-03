@@ -4,6 +4,7 @@ import { applyChartAxisGridlinesToXml } from './chart-axis-gridlines-serializer'
 import { applyChartAxisLabelFormatting } from './chart-axis-label-formatting';
 import { applyChartAxisScaling, upsertChartAxisChild } from './chart-axis-scaling';
 import { applyChartDateAxisUnits } from './chart-date-axis';
+import { writeChartShapeProps } from './chart-shape-props-writer';
 
 /** Build a generated classic ChartML category, date, value, or series axis. */
 export function buildGeneratedChartAxis(
@@ -12,6 +13,7 @@ export function buildGeneratedChartAxis(
 	pos: string,
 	formatting?: PptxChartAxisFormatting,
 ): XmlObject {
+	const localName = (key: string) => key.replace(/^.*:/u, '');
 	const axis: XmlObject = {
 		'c:axId': { '@_val': String(axId) },
 		'c:scaling': { 'c:orientation': { '@_val': 'minMax' } },
@@ -25,10 +27,12 @@ export function buildGeneratedChartAxis(
 					: { '@_sourceLinked': formatting.numFmt.sourceLinked ? '1' : '0' }),
 			},
 		}),
+		...(formatting?.spPr && {
+			'c:spPr': writeChartShapeProps(undefined, formatting.spPr, localName),
+		}),
 		'c:crossAx': { '@_val': String(crossId) },
 	};
 	if (formatting) {
-		const localName = (key: string) => key.replace(/^.*:/u, '');
 		applyChartAxisScaling(axis['c:scaling'] as XmlObject, formatting, localName);
 		applyChartAxisLabelFormatting(axis, formatting, localName);
 		upsertChartAxisChild(
@@ -49,7 +53,7 @@ export function buildGeneratedChartAxis(
 		applyChartAxisGridlinesToXml(axis, formatting, localName);
 	}
 	if (formatting?.displayUnits) {
-		applyChartAxisDisplayUnitsToXml(axis, formatting, (key) => key.replace(/^.*:/u, ''));
+		applyChartAxisDisplayUnitsToXml(axis, formatting, localName);
 	}
 	return axis;
 }

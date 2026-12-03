@@ -1,16 +1,20 @@
 import { buildMarkerPrimitive, markerRadius } from '../marker-shape';
 import type { ChartMarkerSeriesView } from './chart-view-markers';
 import { esc, n } from './chart-svg-util';
+import { chartPointsToPixels } from './chart-appearance';
 
 /** Radius for label placement, including an individual point's marker size. */
 export function chartMarkerRadius(
 	series: ChartMarkerSeriesView,
 	index: number,
 	defaultRadius = 3,
+	physicalSize = false,
 ): number {
 	const marker = { ...series.marker, ...series.pointMarkers?.[index] };
 	if (marker.symbol === 'none') return 0;
-	const radius = markerRadius(marker.size, defaultRadius);
+	const size =
+		physicalSize && marker.size !== undefined ? chartPointsToPixels(marker.size) : marker.size;
+	const radius = markerRadius(size, defaultRadius);
 	return marker.symbol === 'dot' ? Math.max(radius * 0.6, 1) : radius;
 }
 
@@ -21,12 +25,14 @@ export function chartSeriesMarkerSvg(
 	cx: number,
 	cy: number,
 	defaultRadius = 3,
+	physicalSize = false,
 ): string {
 	const marker = { ...series.marker, ...series.pointMarkers?.[index] };
 	const primitive = buildMarkerPrimitive({
 		...marker,
 		symbol: marker.symbol,
-		size: marker.size,
+		size:
+			physicalSize && marker.size !== undefined ? chartPointsToPixels(marker.size) : marker.size,
 		cx,
 		cy,
 		fill: marker.fill ?? series.pointColors?.[index] ?? series.color,

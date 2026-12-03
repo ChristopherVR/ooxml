@@ -118,8 +118,11 @@ export function composeDataLabelText(input: DataLabelTextInput): DataLabelText |
 	if (flags.showCategory && input.category) parts.push(input.category);
 	if (flags.showValue) {
 		const formatted = formatChartNumberWithColor(value, numberFormat);
-		parts.push(formatted?.text ?? (input.formatValue ?? String)(value, numberFormat));
-		valueColor = formatted?.color;
+		const text = formatted?.text ?? (input.formatValue ?? String)(value, numberFormat);
+		if (text) {
+			parts.push(text);
+			valueColor = formatted?.color;
+		}
 	}
 	if (flags.showPercent) {
 		const base = input.percentBase;

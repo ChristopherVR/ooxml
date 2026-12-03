@@ -380,6 +380,27 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 					bodyInsetBottom: el.textStyle?.bodyInsetBottom ?? 4.8,
 				}
 			: el.textStyle;
+	if (
+		defaults.physicalTextSize &&
+		el.type === 'shape' &&
+		getShapeType(el.shapeType) === 'roundRect'
+	) {
+		const rect = evaluatePresetShape(
+			'roundRect',
+			el.width,
+			el.height,
+			el.shapeAdjustments,
+		)?.textRect;
+		if (rect) {
+			style = {
+				...style,
+				bodyInsetLeft: (style?.bodyInsetLeft ?? 4) + rect.l,
+				bodyInsetRight: (style?.bodyInsetRight ?? 4) + el.width - rect.r,
+				bodyInsetTop: (style?.bodyInsetTop ?? 4) + rect.t,
+				bodyInsetBottom: (style?.bodyInsetBottom ?? 4) + el.height - rect.b,
+			};
+		}
+	}
 	const direction = style?.textDirection;
 	const sideways =
 		direction === 'vertical' ||

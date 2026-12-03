@@ -3,6 +3,8 @@ export interface WrapStyledRunsOptions {
 	breakWords?: boolean;
 	/** Available width of the first line when its start differs from the remaining lines. */
 	firstLineWidth?: number;
+	/** Allow a line to end after a hyphen that follows a letter. */
+	breakAfterHyphen?: boolean;
 }
 
 interface Piece<T> {
@@ -28,11 +30,19 @@ export function wrapStyledRuns<T extends { text: string }>(
 	options: WrapStyledRunsOptions = {},
 ): T[][] {
 	const groups: Group<T>[] = [];
+	const separators = options.breakAfterHyphen
+		? /(\r\n|[\r\n]|[ \t]+)|(?<=-)/u
+		: /(\r\n|[\r\n]|[ \t]+)/u;
 	for (const [source, run] of runs.entries()) {
-		for (const token of run.text.split(/(\r\n|[\r\n]|[ \t]+)/u).filter(Boolean)) {
+		for (const token of run.text.split(separators).filter(Boolean)) {
 			const kind = /^[\r\n]+$/u.test(token) ? 'break' : /^[ \t]+$/u.test(token) ? 'space' : 'word';
 			let group = groups.at(-1);
-			if (!group || group.kind !== kind || kind === 'break') {
+			const previous = group?.pieces.at(-1)?.text ?? '';
+			const afterHyphen =
+				options.breakAfterHyphen &&
+				(/\p{L}-$/u.test(previous) ||
+					(previous === '-' && /\p{L}$/u.test(group?.pieces.at(-2)?.text ?? '')));
+			if (!group || group.kind !== kind || kind === 'break' || afterHyphen) {
 				group = { kind, pieces: [] };
 				groups.push(group);
 			}

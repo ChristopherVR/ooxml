@@ -11,7 +11,7 @@ import {
 	FONT_ADVANCE_TABLES,
 } from '../../text/font-metrics/font-advance-widths.generated';
 import { measureTextWidth } from '../../diagram/layout/smartart-text-wrap-fit';
-import { wrapStyledRuns } from '../../text/wrap-styled-runs';
+import { wrapStyledRuns, type WrapStyledRunsOptions } from '../../text/wrap-styled-runs';
 import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../units/constants';
 
 const PIXELS_PER_POINT = EMU_PER_POINT / EMU_PER_PIXEL;
@@ -59,7 +59,7 @@ export function svgTextLines(
 	fontSize: number,
 	fontFamily: string,
 	measure?: SvgTextMeasurer,
-	firstLineWidth?: number,
+	options?: WrapStyledRunsOptions,
 ): TextSegment[][] {
 	return wrapStyledRuns(
 		segments.map((segment) => ({
@@ -68,7 +68,7 @@ export function svgTextLines(
 		})),
 		width,
 		(content, segment) => measureSvgTextRun(content, segment, fontSize, fontFamily, measure),
-		firstLineWidth === undefined ? {} : { firstLineWidth },
+		options,
 	);
 }
 

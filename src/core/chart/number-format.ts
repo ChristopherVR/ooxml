@@ -9,61 +9,22 @@
  * only thing that says so.
  *
  * This covers the codes charts actually use - literal text, digit placeholders,
- * thousands separators, percent, scientific notation, and the
- * `positive;negative;zero` section split - and deliberately stops short of a
+ * thousands separators, percent, scientific notation, and
+ * conditional or positive/negative/zero sections - and stops short of a
  * full Excel format engine. Anything it does not recognise falls back to the
  * caller's default rendering, so an exotic code degrades to today's output
  * rather than to a wrong number. The numeric-placeholder pattern engine itself
  * lives in `chart-number-format-pattern.ts`.
  */
 import { applyPattern, parsePattern } from './number-format-pattern';
+import {
+	chooseNumberFormatSection,
+	numberFormatCondition,
+} from '../text/number-format/section-choice';
+import { splitSections } from '../text/number-format/tokenizer';
 
 /** Format codes that mean "no explicit format"; the caller's default wins. */
 const GENERAL = new Set(['', 'general', '@']);
-
-/** Split a format code into its `positive;negative;zero;text` sections. */
-function sections(code: string): string[] {
-	const out: string[] = [];
-	let current = '';
-	let inQuotes = false;
-	for (let i = 0; i < code.length; i += 1) {
-		const ch = code[i];
-		if (ch === '"') {
-			inQuotes = !inQuotes;
-			current += ch;
-			continue;
-		}
-		if (ch === '\\') {
-			current += ch + (code[i + 1] ?? '');
-			i += 1;
-			continue;
-		}
-		if (ch === ';' && !inQuotes) {
-			out.push(current);
-			current = '';
-			continue;
-		}
-		current += ch;
-	}
-	out.push(current);
-	return out;
-}
-
-/** Pick the section that applies to `value` (positive / negative / zero). */
-function sectionFor(value: number, parts: string[]): { code: string; forcePositive: boolean } {
-	if (parts.length === 1) {
-		return { code: parts[0] ?? '', forcePositive: false };
-	}
-	if (value < 0 && parts[1] !== undefined) {
-		// A dedicated negative section supplies its own sign (often none, or
-		// parentheses), so the magnitude is formatted unsigned.
-		return { code: parts[1] ?? '', forcePositive: true };
-	}
-	if (value === 0 && parts[2] !== undefined) {
-		return { code: parts[2] ?? '', forcePositive: false };
-	}
-	return { code: parts[0] ?? '', forcePositive: false };
-}
 
 /** A formatted number, plus a colour from its section's `[Red]`/`[Blue]`/etc. token, when present. */
 export interface FormattedChartNumber {
@@ -94,13 +55,28 @@ export function formatChartNumberWithColor(
 	if (/(?:^|[^\\"])(?:yy|mm?m|dd?|hh|ss)/iu.test(code) && !/[0#?]/u.test(code)) {
 		return undefined;
 	}
-	const { code: section, forcePositive } = sectionFor(value, sections(code));
-	const pattern = parsePattern(section);
+	const sections = splitSections(code)
+		.slice(0, 3)
+		.map((part) => {
+			const prefix = /^(?:\[[^\]]*\])*/u.exec(part)?.[0] ?? '';
+			for (const [, token] of prefix.matchAll(/\[([^\]]*)\]/gu)) {
+				const condition = numberFormatCondition(token ?? '');
+				if (condition) return { part, prefix, condition };
+			}
+			return { part, prefix };
+		});
+	const conditional = sections.some((section) => section.condition !== undefined);
+	const choice = chooseNumberFormatSection(sections, value, conditional);
+	if (!choice) return undefined;
+	const { part, prefix } = choice.section;
+	const literal = part.slice(prefix.length);
+	if (literal === '' || literal === '""') return { text: '' };
+	const pattern = parsePattern(part);
 	if (!pattern) {
 		return undefined;
 	}
 	try {
-		return { text: applyPattern(value, pattern, forcePositive), color: pattern.color };
+		return { text: applyPattern(value, pattern, choice.abs), color: pattern.color };
 	} catch {
 		return undefined;
 	}

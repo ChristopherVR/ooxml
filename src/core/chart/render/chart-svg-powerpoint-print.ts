@@ -6,6 +6,40 @@ import type { ChartViewModel } from './chart-view';
 
 export const POWERPOINT_PRINT_CHART_INSET = chartPointsToPixels(11);
 
+/** Number of category bands available before a centred label would overlap its neighbours. */
+export function sparsePowerpointLabelSpans(
+	categories: readonly string[],
+	defaultStep: number,
+	authoredStep?: number,
+): ReadonlyMap<number, number> | undefined {
+	if (categories.every((label) => label.trim())) return undefined;
+	const visible: number[] = [];
+	for (const [index, label] of categories.entries()) {
+		if (!label.trim()) continue;
+		const previous = visible.at(-1);
+		if (
+			authoredStep
+				? index % authoredStep !== 0
+				: previous !== undefined && index - previous < defaultStep
+		)
+			continue;
+		visible.push(index);
+	}
+	return new Map(
+		visible.map((index, i) => {
+			const previous = visible[i - 1];
+			const next = visible[i + 1];
+			return [
+				index,
+				Math.min(
+					previous === undefined ? categories.length : index - previous,
+					next === undefined ? categories.length : next - index,
+				),
+			];
+		}),
+	);
+}
+
 interface PrintPlotMetrics {
 	frame: ChartFrameSize;
 	top: number;
@@ -16,6 +50,11 @@ interface PrintPlotMetrics {
 	categoryLabels: boolean;
 	rightCategoryHalfWidth: number;
 	legendLabelWidth?: number;
+	horizontalLabels?: {
+		categoryWidth: number;
+		leftValueHalfWidth: number;
+		rightValueHalfWidth: number;
+	};
 }
 
 /** Chart-frame and font-relative reservations observed in PowerPoint 16 PDF exports. */
@@ -24,8 +63,7 @@ export function powerpointPrintPlot(
 	metrics: PrintPlotMetrics,
 ): Rect | undefined {
 	if (
-		!['column', 'line', 'area', 'scatter', 'bubble'].includes(model.type) ||
-		model.horizontal ||
+		!['bar', 'column', 'line', 'area', 'scatter', 'bubble'].includes(model.type) ||
 		model.dataTable ||
 		model.axes?.category?.source.position === 't' ||
 		hasManualLayoutFields(model.plotLayout) ||
@@ -55,6 +93,22 @@ export function powerpointPrintPlot(
 	const sideBand = (metrics.legendLabelWidth ?? 0) + (legendAttrs.size ?? 10) * 1.83;
 	const topBand = legend === 't' ? legendBand : legend === 'tr' ? legendBand * 1.5 : 0;
 	const bottomBand = legend === 'b' ? legendBand : legend === 'tr' ? CHART_INSET_PX : 0;
+
+	if (metrics.horizontalLabels) {
+		const { categoryWidth, leftValueHalfWidth, rightValueHalfWidth } = metrics.horizontalLabels;
+		const labelBand = metrics.valueLabelWidth === undefined ? 0 : metrics.valueFontSize * 1.4;
+		const high = model.axes?.value?.source.tickLabelPosition === 'high';
+		const x = inset + Math.max(categoryWidth, leftValueHalfWidth) + (legend === 'l' ? sideBand : 0);
+		const y = inset + titleBand + topBand + (high ? labelBand : 0);
+		const w =
+			metrics.frame.width -
+			x -
+			inset -
+			rightValueHalfWidth -
+			(legend === 'r' || legend === 'tr' ? sideBand : 0);
+		const h = metrics.frame.height - y - inset - (high ? 0 : labelBand) - bottomBand;
+		return w > 0 && h > 0 ? { x, y, w, h } : undefined;
+	}
 
 	const x = inset + valueBand + (legend === 'l' ? sideBand : 0);
 	const y = inset + titleBand + topBand;

@@ -1,4 +1,5 @@
-import type { Condition, ConditionOp, DatePart, Section, SectionKind, Token } from './types';
+import { numberFormatCondition } from './section-choice';
+import type { Condition, DatePart, Section, SectionKind, Token } from './types';
 
 const NAMED_COLORS: Readonly<Record<string, string>> = {
 	black: '#000000',
@@ -117,8 +118,8 @@ function parseBracket(content: string): BracketResult {
 		const hex = PALETTE_56[Number(indexed[1]) - 1];
 		return hex ? { color: `#${hex}` } : {};
 	}
-	const cond = /^(<=|>=|<>|<|>|=)\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)$/i.exec(content);
-	if (cond) return { condition: { op: cond[1] as ConditionOp, value: Number(cond[2]) } };
+	const condition = numberFormatCondition(content);
+	if (condition) return { condition };
 	if (/^(h+|m+|s+)$/i.test(content)) {
 		const unit = lower.charAt(0) as 'h' | 'm' | 's';
 		return { token: { t: 'elapsed', unit, width: content.length } };

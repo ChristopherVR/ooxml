@@ -126,14 +126,10 @@ export function layoutSvgParagraphs(options: Options): SvgPhysicalTextLine[] {
 		}
 		const width = (offset: number) =>
 			body?.textWrap === 'none' ? Number.POSITIVE_INFINITY : Math.max(1, end - left - offset);
-		const lines = svgTextLines(
-			prepared,
-			width(margin),
-			fontSize,
-			fontFamily,
-			measure,
-			width(start),
-		);
+		const lines = svgTextLines(prepared, width(margin), fontSize, fontFamily, measure, {
+			firstLineWidth: width(start),
+			breakAfterHyphen: true,
+		});
 		const props = resolveParagraphSpacingProperties(own, body, carrier?.paragraphLevel);
 		const applyEdgeSpacing = body?.spaceFirstLastParagraph === true;
 		return lines.map((runs, index) => {

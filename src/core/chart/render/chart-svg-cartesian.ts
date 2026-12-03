@@ -11,7 +11,7 @@ import { extentOf } from '../extent';
 import { categoryTotals, type ChartViewModel } from './chart-view';
 import { chartAreaRect, chartStroke, chartTextAttributes } from './chart-svg-appearance';
 import { chartTextWidth, fitChartText, type ChartSvgOptions } from './chart-svg-text-metrics';
-import { powerpointPrintPlot } from './chart-svg-powerpoint-print';
+import { powerpointPrintPlot, sparsePowerpointLabelSpans } from './chart-svg-powerpoint-print';
 import { pointLabels, type PointMark } from './chart-svg-labels';
 import {
 	CALC_AXIS_LABEL_GAP,
@@ -175,6 +175,8 @@ export function cartesianAxes(
 					(!!printOptions && model.type === 'area' && !model.axes?.value?.source.crossBetween))));
 	const reverseCategories = model.axes?.category?.range.reverseOrder;
 	const rightCategory = model.categories[reverseCategories ? 0 : cats - 1] ?? '';
+	const categoryPrintGap = categorySize * 0.86;
+	const reverseValues = model.axes?.value?.range.reverseOrder;
 	const printPlot =
 		printOptions &&
 		size &&
@@ -187,6 +189,32 @@ export function cartesianAxes(
 				? Math.max(0, ...labels.map((label) => chartTextWidth(label, valueAttrs, printOptions)))
 				: undefined,
 			categoryLabels,
+			...(horizontal && {
+				horizontalLabels: {
+					categoryWidth: categoryLabels
+						? Math.max(
+								0,
+								...model.categories.map((label) =>
+									chartTextWidth(label, categoryAttrs, printOptions),
+								),
+							) + categoryPrintGap
+						: 0,
+					leftValueHalfWidth: valueLabels
+						? chartTextWidth(
+								(reverseValues ? labels.at(-1) : labels[0]) ?? '',
+								valueAttrs,
+								printOptions,
+							) / 2
+						: 0,
+					rightValueHalfWidth: valueLabels
+						? chartTextWidth(
+								(reverseValues ? labels[0] : labels.at(-1)) ?? '',
+								valueAttrs,
+								printOptions,
+							) / 2
+						: 0,
+				},
+			}),
 			...(secondLabelsVisible && {
 				secondaryLabelWidth: Math.max(
 					0,
@@ -280,7 +308,14 @@ export function cartesianAxes(
 		if (horizontal) {
 			if (valueLabels)
 				valueText.push(
-					text(p, plot.y + plot.h + valueSize + 2, label, { anchor: 'middle', ...valueAttrs }),
+					text(
+						p,
+						printPlot && model.axes?.value?.source.tickLabelPosition === 'high'
+							? plot.y - valueSize * 0.42
+							: plot.y + plot.h + valueSize + 2,
+						label,
+						{ anchor: 'middle', ...valueAttrs },
+					),
 				);
 		} else {
 			if (valueLabels)
@@ -327,24 +362,57 @@ export function cartesianAxes(
 				zero,
 			),
 		);
+	const valueAxis = model.axes?.value;
+	if (printOptions && valueAxis?.source.spPr?.line) {
+		const x = valueAxis.source.position === 'r' ? plot.x + plot.w : plot.x;
+		out.push(
+			horizontal
+				? axisLine(
+						model,
+						valueAxis,
+						'valueAxis',
+						plot.x,
+						plot.y + plot.h,
+						plot.x + plot.w,
+						plot.y + plot.h,
+					)
+				: axisLine(model, valueAxis, 'valueAxis', x, plot.y, x, plot.y + plot.h),
+		);
+	}
 	out.push(...dateMarkup);
 	const step = Math.max(
 		1,
 		Math.ceil(cats / Math.max(1, Math.floor((horizontal ? plot.h : plot.w) / 14))),
 	);
+	const sparseSpans =
+		printOptions && !horizontal && categoryLabels && !dates
+			? sparsePowerpointLabelSpans(
+					model.categories,
+					step,
+					model.axes?.category?.source.tickLabelSkip,
+				)
+			: undefined;
 	model.categories.forEach((c, i) => {
-		if (dates || !categoryLabels || i % step !== 0) return;
+		const span = sparseSpans?.get(i);
+		if (dates || !categoryLabels || (sparseSpans ? span === undefined : i % step !== 0)) return;
 		const p = band(i);
 		const label =
 			printPlot && printOptions
-				? fitChartText(c, bandSize * step, categoryAttrs, printOptions)
+				? fitChartText(c, bandSize * (span ?? step), categoryAttrs, printOptions)
 				: fit(c, bandSize * step, categorySize);
 		if (horizontal)
 			out.push(
-				text(plot.x - 4, p + categorySize * 0.3, fit(c, catW - 6, categorySize), {
-					anchor: 'end',
-					...categoryAttrs,
-				}),
+				text(
+					plot.x - (printPlot ? categoryPrintGap : 4),
+					p + categorySize * 0.3,
+					printPlot && printOptions
+						? fitChartText(c, plot.x - categoryPrintGap, categoryAttrs, printOptions)
+						: fit(c, catW - 6, categorySize),
+					{
+						anchor: 'end',
+						...categoryAttrs,
+					},
+				),
 			);
 		else
 			out.push(
@@ -452,7 +520,7 @@ export function linesAndAreas(model: ChartViewModel, frame: Frame, out: string[]
 				index: i,
 				x: frame.band(i),
 				y: frame.value(top),
-				radius: area ? 0 : chartMarkerRadius(s, i, 2.5),
+				radius: area ? 0 : chartMarkerRadius(s, i, 2.5, frame.powerpointPrint),
 			});
 			lower.push([frame.band(i), frame.value(below)]);
 		});
@@ -487,7 +555,16 @@ export function linesAndAreas(model: ChartViewModel, frame: Frame, out: string[]
 		flush();
 		points.forEach(([x, y], index) => {
 			if (!Number.isNaN(x))
-				out.push(chartSeriesMarkerSvg(series, frame.order?.[index] ?? index, x, y, 2.5));
+				out.push(
+					chartSeriesMarkerSvg(
+						series,
+						frame.order?.[index] ?? index,
+						x,
+						y,
+						2.5,
+						frame.powerpointPrint,
+					),
+				);
 		});
 	}
 	pointLabels(model, marks, out);

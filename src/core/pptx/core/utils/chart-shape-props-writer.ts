@@ -113,14 +113,24 @@ export function writeChartShapeProps(
 			localName,
 		);
 	}
-	const hasLine = style.strokeColor || style.strokeWidth !== undefined || style.strokeDashStyle;
+	const hasLine =
+		style.lineNoFill ||
+		style.strokeColor ||
+		style.strokeWidth !== undefined ||
+		style.strokeDashStyle;
 	if (hasLine) {
 		const key = findChildKey(spPr, 'ln', localName) ?? 'a:ln';
 		const line: XmlObject = { ...((spPr[key] as XmlObject | undefined) ?? {}) };
 		if (style.strokeWidth !== undefined) {
 			line['@_w'] = String(Math.round(style.strokeWidth * 12700));
 		}
-		if (style.strokeColor) {
+		if (style.lineNoFill) {
+			for (const name of ['solidFill', 'gradFill', 'pattFill']) {
+				const existing = findChildKey(line, name, localName);
+				if (existing) delete line[existing];
+			}
+			setDrawingChild(line, 'noFill', {}, LN_ORDER, localName);
+		} else if (style.strokeColor) {
 			const noFill = findChildKey(line, 'noFill', localName);
 			if (noFill) {
 				delete line[noFill];
