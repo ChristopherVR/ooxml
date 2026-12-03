@@ -35,6 +35,7 @@ interface Context {
 		| undefined;
 	textAscent?: ((family: string, bold: boolean, italic: boolean) => number | undefined) | undefined;
 	useParagraphSpacing?: boolean;
+	calcPrint?: boolean;
 }
 
 const escapeXml = (text: string) =>
@@ -137,8 +138,8 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 		const fontPx = info.sizePt * POINT_PX * ctx.scale;
 		const spacingPx = info.spacingPt * POINT_PX * ctx.scale;
 		const color =
-			shapeColor(info.color, ctx.theme) ??
-			shapeColor(node.style?.font?.color, ctx.theme) ??
+			shapeColor(info.color, ctx.theme, ctx.calcPrint) ??
+			shapeColor(node.style?.font?.color, ctx.theme, ctx.calcPrint) ??
 			'#000000';
 		// A shape without a typeface draws in the theme's minor font (Excel's `fontRef` default).
 		const family = workbookFontFamily(
@@ -254,9 +255,10 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 		return `${open}${inner}</g>`;
 	}
 	const id = `${ctx.prefix}g${ctx.counter.n++}`;
-	const paint = shapeFill(node, id, ctx.theme);
+	const paint = shapeFill(node, id, ctx.theme, ctx.calcPrint);
 	if (paint.defs) ctx.defs.push(paint.defs);
-	const stroke = shapeStroke(node, ctx.scale, ctx.theme);
+	const stroke = shapeStroke(node, ctx.scale, ctx.theme, ctx.calcPrint);
+	const strokeWidth = ctx.calcPrint ? stroke.width.toFixed(6) : round(stroke.width);
 	let paths: { d: string; fill?: string | undefined; stroke?: boolean | undefined }[] = [];
 	let fillNone = false;
 	let textRect: { l: number; t: number; r: number; b: number } | undefined;
@@ -284,7 +286,7 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 			const fill =
 				fillNone || path.fill === 'none' || node.kind === 'connector' ? 'none' : paint.fill;
 			const line = path.stroke === false ? 'none' : stroke.stroke;
-			return `<path d="${escapeXml(path.d)}" transform="translate(${round(box.x)} ${round(box.y)})" fill="${escapeXml(fill)}" stroke="${escapeXml(line)}" stroke-width="${round(stroke.width)}" stroke-linejoin="miter"${stroke.dash ? ` stroke-dasharray="${escapeXml(stroke.dash)}"` : ''}${head ? ` marker-start="url(#${escapeXml(head)})"` : ''}${tail ? ` marker-end="url(#${escapeXml(tail)})"` : ''}/>`;
+			return `<path d="${escapeXml(path.d)}" transform="translate(${round(box.x)} ${round(box.y)})" fill="${escapeXml(fill)}" stroke="${escapeXml(line)}" stroke-width="${strokeWidth}" stroke-linejoin="miter"${stroke.dash ? ` stroke-dasharray="${escapeXml(stroke.dash)}"` : ''}${head ? ` marker-start="url(#${escapeXml(head)})"` : ''}${tail ? ` marker-end="url(#${escapeXml(tail)})"` : ''}/>`;
 		})
 		.join('');
 	const labelFrame = node.textFrame;
@@ -344,6 +346,7 @@ export function shapeSvg(
 		textAscent?: Context['textAscent'];
 		/** Include authored line heights and paragraph spacing in the text layout. */
 		useParagraphSpacing?: boolean;
+		calcPrint?: boolean;
 	} = {},
 ): string {
 	const w = Math.max(1, widthPx);
@@ -358,6 +361,7 @@ export function shapeSvg(
 		equations: options.equations,
 		textAscent: options.textAscent,
 		...(options.useParagraphSpacing && { useParagraphSpacing: true }),
+		...(options.calcPrint && { calcPrint: true }),
 	};
 	const source = options.contentBox ?? { x: 0, y: 0, w, h };
 	const artwork = drawNode(

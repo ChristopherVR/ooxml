@@ -175,7 +175,12 @@ function normalizeValidHex(raw: string): string | undefined {
 export function resolveDrawingColor(
 	color: DrawingColor,
 	theme?: DrawingColorTheme,
-	options?: { hslRounding?: 'nearest' | 'halfDown'; transformOrder?: 'legacy' | 'document' },
+	options?: {
+		hslRounding?: 'nearest' | 'halfDown';
+		transformOrder?: 'legacy' | 'document';
+		/** Resolve sequential shades and tints with LibreOffice's fixed-point gamma. */
+		libreOfficeGamma?: boolean;
+	},
 ): ResolvedDrawingColor | undefined {
 	const base = baseHex(color, theme);
 	if (!base) return undefined;
@@ -186,8 +191,8 @@ export function resolveDrawingColor(
 	}
 	const rgb = hexToRgbChannels(base);
 	if (!rgb) return undefined;
-	if (options?.transformOrder === 'document') {
-		const value = orderedColorTransforms(rgb, color.transforms);
+	if (options?.transformOrder === 'document' || options?.libreOfficeGamma) {
+		const value = orderedColorTransforms(rgb, color.transforms, options.libreOfficeGamma);
 		const round =
 			options.hslRounding === 'halfDown'
 				? (channel: number) => Math.ceil(channel - 0.5)

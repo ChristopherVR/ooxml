@@ -8,10 +8,20 @@ import {
 import { linearToSrgb255, srgb255ToLinear } from '../color/color-linear';
 import type { DrawingColor } from './types';
 
+function libreOfficeShadeTint(channel: number, fraction: number, tint: boolean): number {
+	// LibreOffice converts between RGB bytes and fixed-point scRGB using gamma 2.3.
+	const limit = 100000;
+	const srgb = Math.floor(clampUnitInterval(channel / 255) * limit) / limit;
+	const linear = Math.round(srgb ** 2.3 * limit);
+	const mixed = Math.floor(tint ? limit - (limit - linear) * fraction : linear * fraction);
+	return Math.floor((Math.round((mixed / limit) ** (1 / 2.3) * limit) * 255) / limit);
+}
+
 /** Apply transforms in document order, keeping fractional channels until the final quantization. */
 export function orderedColorTransforms(
 	channels: { r: number; g: number; b: number },
 	transforms: DrawingColor['transforms'],
+	libreOfficeGamma = false,
 ): { r: number; g: number; b: number; alpha: number } {
 	let { r, g, b } = channels;
 	let alpha = 1;
@@ -28,11 +38,13 @@ export function orderedColorTransforms(
 		else if (name === 'gray') r = g = b = 0.299 * r + 0.587 * g + 0.114 * b;
 		else if ((name === 'shade' || name === 'tint') && fraction !== undefined) {
 			const mix = (channel: number) =>
-				linearToSrgb255(
-					name === 'shade'
-						? srgb255ToLinear(channel) * fraction
-						: 1 - (1 - srgb255ToLinear(channel)) * fraction,
-				);
+				libreOfficeGamma
+					? libreOfficeShadeTint(channel, clampUnitInterval(fraction), name === 'tint')
+					: linearToSrgb255(
+							name === 'shade'
+								? srgb255ToLinear(channel) * fraction
+								: 1 - (1 - srgb255ToLinear(channel)) * fraction,
+						);
 			[r, g, b] = [mix(r), mix(g), mix(b)];
 		} else {
 			const hsl = rgbToHsl(r, g, b);

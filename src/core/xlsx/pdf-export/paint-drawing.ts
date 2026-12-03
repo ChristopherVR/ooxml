@@ -205,7 +205,7 @@ export async function prepareDrawings(
 			} else if (shape)
 				markup = shapeSvg(shape, box.w, box.h, {
 					theme: workbook.theme,
-					...(calcPrint && { textAscent }),
+					...(calcPrint && { calcPrint, textAscent }),
 				});
 			else if (drawing.kind === 'smartArt') {
 				const anchor = anchorToPixelBox(

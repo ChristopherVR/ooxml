@@ -507,6 +507,36 @@ it('skips leading blank pages when only a drawing occupies the print area', asyn
 	expect((await exportXlsxPdf(workbook, { printProfile: 'calc' })).report.pages).toBe(1);
 });
 
+it('prints a shaded DrawingML outline with Calc color and stroke precision', async () => {
+	const workbook = createWorkbook();
+	workbook.sheets[0]!.drawings.push({
+		kind: 'unsupported',
+		description: 'shape',
+		anchor: {
+			from: { row: 0, col: 0, rowOffset: 0, colOffset: 0 },
+			ext: { cx: 500000, cy: 400000 },
+		},
+		shape: {
+			kind: 'shape',
+			frame: { x: 0, y: 0, width: 500000, height: 400000 },
+			geometry: 'rect',
+			line: {
+				widthEmu: 12700,
+				fill: {
+					kind: 'solid',
+					color: { kind: 'srgb', value: '4472C4', transforms: [{ name: 'shade', value: '50000' }] },
+				},
+			},
+		},
+	});
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const doc = await PdfDocument.open(bytes);
+	const stream = await doc.resolve(doc.pages[0]?.dict.get('Contents'));
+	if (!(stream instanceof PdfStream)) throw new Error('Expected the drawing on the printed page');
+	const content = new TextDecoder().decode(await doc.streamBytes(stream));
+	expect(content).toMatch(/0\.196078 0\.329412 0\.564706 RG\n1\.322835 w/u);
+});
+
 it('includes hidden drawing bounds in pagination without painting the object', async () => {
 	const workbook = createWorkbook();
 	createEditSession(workbook).setCellValue(0, 0, 0, 'Visible');
