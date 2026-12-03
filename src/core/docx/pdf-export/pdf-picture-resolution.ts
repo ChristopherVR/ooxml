@@ -23,9 +23,18 @@ export function reduceIndexedPdfPicture(
 	if (!decoded || decoded.filter || decoded.alpha) return undefined;
 	const width = Math.max(1, Math.floor((drawnWidth * targetPpi) / PIXELS_PER_INCH));
 	const height = Math.max(1, Math.floor((drawnHeight * targetPpi) / PIXELS_PER_INCH));
+	return resizePdfRgb(decoded, width, height);
+}
+
+/** Reduce an opaque RGB image after the picture's sample effects have been applied. */
+export function resizePdfRgb(
+	resource: PdfImageResource,
+	width: number,
+	height: number,
+): PdfImageResource {
 	return {
 		width,
 		height,
-		data: reduceRasterArea(decoded.data, decoded.width, decoded.height, width, height),
+		data: reduceRasterArea(resource.data, resource.width, resource.height, width, height),
 	};
 }

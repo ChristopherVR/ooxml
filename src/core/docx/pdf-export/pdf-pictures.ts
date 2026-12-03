@@ -24,6 +24,7 @@ import { pictureTree } from './pdf-objects';
 import type { DocxPdfReportBuilder } from './pdf-report';
 import { cssRgba } from './pdf-text';
 import { paintHorizontalRule } from './pdf-horizontal-rule';
+import { monochromePdfPicture, pictureTone } from './pdf-picture-tone';
 import { paintWashoutLayer, washedOutResource } from './pdf-washout';
 
 /** RGBA pixels a host decoder returns for a picture format the export cannot read itself. */
@@ -109,6 +110,7 @@ function fromRgba(picture: DecodedPicture): PdfImageResource | undefined {
 /** Reads, decodes and caches each picture part once per export. */
 export class DocxPdfPictures {
 	readonly #resources = new Map<string, PdfImageResource | null>();
+	readonly #toneResources = new Map<string, PdfImageResource | null>();
 	readonly #groupResources = new Map<string, Promise<PdfImageResource | null>>();
 	/** Draws charts, shapes and text boxes; without it they are reported as left out. */
 	drawings: DocxPdfDrawings | undefined;
@@ -128,6 +130,7 @@ export class DocxPdfPictures {
 	async prepare(pictures: Iterable<DocxPdfPicture>): Promise<void> {
 		const list = [...pictureTree(pictures)];
 		const maxDrawn = new Map<string, { width: number; height: number }>();
+		const reducedIndexedParts = new Set<string>();
 		for (const picture of list) {
 			if (!picture.partName || picture.chart) continue;
 			const prior = maxDrawn.get(picture.partName);
@@ -171,6 +174,7 @@ export class DocxPdfPictures {
 						const reduced = reduceIndexedPdfPicture(bytes, resource, drawn.width, drawn.height);
 						if (reduced) {
 							resource = reduced;
+							reducedIndexedParts.add(picture.partName);
 							this.report.downsampledPicture();
 						}
 					}
@@ -180,6 +184,27 @@ export class DocxPdfPictures {
 				picture.partName,
 				resource?.filter === 'DCTDecode' ? { ...resource, interpolate: true } : resource,
 			);
+		}
+		for (const picture of list) {
+			const tone = pictureTone(picture.pictureFill?.effects);
+			if (tone === undefined) continue;
+			const key = JSON.stringify([picture.partName, tone]);
+			if (this.#toneResources.has(key)) continue;
+			const resource = this.#resources.get(picture.partName);
+			const decode = () => {
+				const bytes = this.#bytes(picture.partName);
+				return bytes ? this.decode(bytes, picture.contentType) : Promise.resolve(null);
+			};
+			const reduced = reducedIndexedParts.has(picture.partName) ? resource : undefined;
+			const source = reduced ? await decode() : resource;
+			let monochrome = source && (await monochromePdfPicture(source, tone, decode));
+			if (monochrome && reduced) {
+				const { resizePdfRgb } = await import('./pdf-picture-resolution');
+				monochrome = resizePdfRgb(monochrome, reduced.width, reduced.height);
+			}
+			this.#toneResources.set(key, monochrome ?? null);
+			if (!monochrome && (resource || this.drawings?.hasMetafile(picture.partName)))
+				this.report.note('A picture could not be converted to grayscale or black and white.');
 		}
 	}
 
@@ -289,7 +314,11 @@ export class DocxPdfPictures {
 				);
 			return;
 		}
-		const resource = this.#resources.get(picture.partName);
+		const tone = pictureTone(picture.pictureFill?.effects);
+		const resource =
+			(tone !== undefined
+				? this.#toneResources.get(JSON.stringify([picture.partName, tone]))
+				: undefined) ?? this.#resources.get(picture.partName);
 		if (!resource && !this.drawings?.hasMetafile(picture.partName)) {
 			this.report.omitted(
 				'picture',

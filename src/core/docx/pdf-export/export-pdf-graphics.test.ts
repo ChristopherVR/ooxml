@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateSync, inflateSync } from 'node:zlib';
 import JSZip from 'jszip';
+import { encodePng } from '../../drawingml/raster-encode';
 import { openPdf } from '../../pdf';
 import { loadDocx } from '../index';
 import { createFakeMeasurer, createPageStories, layoutDocumentModel } from '../layout/index';
@@ -709,6 +710,29 @@ describe('exportDocxPdf graphics', () => {
 		expect(raw).toContain('/ca 0.99');
 		expect(content.match(/^\/GS0 gs$/gm)).toHaveLength(1);
 		expect(content.match(/^\/Im0 Do$/gm)).toHaveLength(2);
+		expect(report.omitted).toEqual([]);
+	});
+
+	it('keeps colour, grayscale and black-and-white uses of the same picture distinct', async () => {
+		const color = anchoredPng(9, 'page:30');
+		const grayscale = anchoredPng(10, 'page:90', '<a:grayscl/>');
+		const bilevel = anchoredPng(11, 'page:150', '<a:grayscl/><a:biLevel thresh="50200"/>');
+		const rgb = Uint8Array.of(255, 0, 0, 0, 255, 0, 52, 31, 191, 201, 191, 217, 182, 103, 224);
+		const { model, media } = await docx(para('Body'), {
+			header: `<w:p>${color}${grayscale}${bilevel}</w:p>`,
+			png: encodePng(5, 1, rgb, Uint8Array.of(255, 128, 255, 255, 255)),
+		});
+		const { bytes, report } = await exportDocxPdf(model, { measurer, media: media! });
+		const { raw, images } = inspect(bytes);
+		expect(images).toHaveLength(3);
+		expect(images.map((pixels) => [...pixels])).toEqual(
+			expect.arrayContaining([
+				[...rgb],
+				[54, 54, 54, 182, 182, 182, 46, 46, 46, 195, 195, 195, 128, 128, 128],
+				[0, 0, 0, 255, 255, 255, 0, 0, 0, 255, 255, 255, 255, 255, 255],
+			]),
+		);
+		expect(raw.match(/\/SMask \d+ 0 R/g)).toHaveLength(3);
 		expect(report.omitted).toEqual([]);
 	});
 

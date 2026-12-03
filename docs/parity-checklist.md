@@ -768,6 +768,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       dense, matching the image dimensions in corpus document `51e4f98000e5`.
 - [ ] **P2** Match standard Word PDF export's resampling for true-colour, grayscale and
       transparent pictures, and the precise density cutoff for indexed PNGs.
+- [x] **P2** Word PDF paints raster picture grayscale and black-and-white effects per placement
+      while retaining the source opacity, including the header logo in corpus document `51e4f98000e5`.
 - [ ] **P2** Word PDF export sometimes converts opaque PNG pictures to JPEG. In the Czech events
       calendar (`3e36f285247c` in the public corpus), Word keeps one PNG lossless and uses JPEG with
       4:2:0 chroma sampling for the other. The browser currently keeps both lossless.
