@@ -50,7 +50,7 @@ import {
 } from './pdf-story-graphics';
 import { DocxPdfText } from './pdf-text';
 import { cssRgba } from './pdf-css-color';
-import { wordPdfPt } from './pdf-units';
+import { wordPdfFontWidth, wordPdfPt } from './pdf-units';
 import { pairKerning } from '../../text/truetype/kerning';
 import type { PdfAProfile } from '../../pdf/write/pdf-archive';
 import type { PdfAttachment } from '../../pdf/write/pdf-attachments';
@@ -336,6 +336,7 @@ export async function exportDocxPdf(
 				files.match(family, model.fontFallbacks?.get(family.toLowerCase()))?.family,
 			symbolGlyph,
 			pairKerning,
+			roundWidths: wordPdfFontWidth,
 			symbolUnicode: (family, code) =>
 				symbolBullets(family)
 					?.get(code - 0xf000)

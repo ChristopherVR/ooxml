@@ -6,6 +6,7 @@ import { loadDocx, saveDocx } from '../index';
 import { createFakeMeasurer } from '../layout/index';
 import { expectParagraph } from '../test-support/access';
 import { describe, expect, it } from 'vitest';
+import { parseTrueType } from '../../text/truetype/parse';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
 import { exportDocxPdf } from './export-pdf';
 
@@ -64,6 +65,18 @@ async function issueDocument(name: string) {
 }
 
 describe('exportDocxPdf', () => {
+	it('writes the measured Word PDF width for a glyph just under a half unit', async () => {
+		const data = syntheticTrueType();
+		const font = parseTrueType(data)!;
+		const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+		view.setUint16(font.tables.get('head')!.offset + 18, 2048);
+		view.setUint16(font.tables.get('hmtx')!.offset + 4, 470);
+		const { model } = await docx(paragraph('A'));
+		const { bytes } = await exportDocxPdf(model, { fonts: [{ family: 'Calibri', data }] });
+		// Word stores 470 / 2048 em as 230 thousandths in the PDF font.
+		expect(inspect(bytes).raw).toContain('/W [0 [244 230]]');
+	});
+
 	it('starts a run on the device advance when text changes baseline', async () => {
 		const { model } = await docx(`<w:p>
 			<w:r><w:rPr><w:position w:val="-1"/><w:sz w:val="22"/></w:rPr><w:t>AB</w:t></w:r>
