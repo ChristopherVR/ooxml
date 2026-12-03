@@ -2,12 +2,17 @@
 // position, like floating pictures, without taking room from the flow; the text of their page
 // wraps around them on the next layout pass (wrap.ts).
 import { floatPosition } from './floats';
-import { layoutBorderedRow, TableFragmentBorders } from './table-border-layout';
+import {
+	layoutBorderedRow,
+	restoreFloatingEdges,
+	TableFragmentBorders,
+} from './table-border-layout';
 import { nestedFrameProfile } from './nested-frame-profile';
 import { cellParagraphs } from './table-cell-layout';
 import { alignMergedCells, MergedRowPlan } from './table-merged-rows';
 import { deferRotatedCellText, layOutRotatedCellText } from './table-rotated-text';
 import { tableKeepNext } from './table-keep-next';
+import { FLOATING_TABLE_MIN_SIDE_WIDTH_PX } from './wrap';
 import type { PageCursor } from './page-cursor';
 import type { TextMeasurer } from './measure';
 import type { LayoutTable, LayoutTableRow } from './input';
@@ -17,6 +22,11 @@ export const FLOATING_TABLE_NOTE =
 	'Text wraps around the rectangular bounds of floating tables; narrow gaps beside them stay empty.';
 export const FLOATING_TABLE_IN_FLOW_NOTE =
 	'Floating tables that do not fit on their page or hold footnote references are laid out in the text flow.';
+
+type PaginateFloatingRows = (
+	topPx: number,
+	bottomPx: number,
+) => readonly (LayoutTableBox | undefined)[] | undefined;
 
 /** Whole floating tables with note references still use the page's ordinary note flow. */
 function floatable(table: LayoutTable): boolean {
@@ -79,6 +89,7 @@ export function placeFloatingTable(
 	measurer: TextMeasurer,
 	note: (message: string) => void,
 	pinnedY?: Map<string, { pageIndex: number; yPx: number }>,
+	paginateRows?: PaginateFloatingRows,
 ): boolean {
 	if (!floatable(table)) {
 		note(FLOATING_TABLE_IN_FLOW_NOTE);
@@ -193,12 +204,18 @@ export function placeFloatingTable(
 	} else topPx = adjusted;
 	alignMergedCells(rows);
 	layOutRotatedCellText(rows, sources, measurer, note);
-	const place = (x: number, top: number, fragmentHeight: number, fragment: LayoutTableRowBox[]) => {
+	const place = (
+		x: number,
+		top: number,
+		fragmentHeight: number,
+		fragment: LayoutTableRowBox[],
+		paintWidth = widthPx,
+	) => {
 		const box: LayoutTableBox = {
 			kind: 'table',
 			blockId: table.id,
 			xPx: x - cursor.page.marginLeftPx - cursor.column.xPx,
-			widthPx,
+			widthPx: paintWidth,
 			yPx: 0,
 			heightPx: fragmentHeight,
 			rows: fragment,
@@ -216,19 +233,58 @@ export function placeFloatingTable(
 		place(position.xPx, topPx, heightPx, rows);
 		return true;
 	}
-	// Positive offsets anchored to body text have the same horizontal frame on continuation pages.
-	// Repeated headers and rows that cannot fit whole still use the ordinary table pagination.
+	// Nonnegative offsets anchored to body text share the horizontal frame on continuation pages.
+	const intactRows = table.rows.every((row, index) => {
+		if (row.cantSplit || row.heightRule === 'exact') return true;
+		const laidOut = rows[index]!;
+		return (
+			!laidOut.cellTables?.some((cell) => cell.length) &&
+			laidOut.cells.every((cell) => cell.reduce((lines, p) => lines + p.lines.length, 0) <= 1)
+		);
+	});
+	const hasMerge = table.rows.some((row) => row.cells.some((cell) => (cell.rowSpan ?? 1) > 1));
 	if (
 		frame.keepWhole ||
 		frame.relativeFromV !== 'paragraph' ||
 		frame.alignV ||
 		frame.offsetYPx < 0 ||
 		cursor.page.columns.length !== 1 ||
-		table.rows.some((row) => row.isHeader) ||
-		!table.rows.some((row) => row.cells.some((cell) => (cell.rowSpan ?? 1) > 1))
+		table.rows.some((row) => row.isHeader)
 	) {
 		note(FLOATING_TABLE_IN_FLOW_NOTE);
 		return false;
+	}
+	if (!intactRows && !hasMerge) {
+		const start = position.xPx - cursor.page.marginLeftPx - cursor.column.xPx;
+		const left = start - frame.distance.leftPx;
+		const right = cursor.columnWidthPx - start - widthPx - frame.distance.rightPx;
+		// Full-width tables use the ordinary flow until their positioned fragments can
+		// share space across intervening body pages.
+		const fragments =
+			Math.max(left, right) > FLOATING_TABLE_MIN_SIDE_WIDTH_PX + 1e-6
+				? paginateRows?.(topPx, bottomLimit())
+				: undefined;
+		if (!fragments?.length) {
+			note(FLOATING_TABLE_IN_FLOW_NOTE);
+			return false;
+		}
+		note(FLOATING_TABLE_NOTE);
+		for (const [index, fragment] of fragments.entries()) {
+			if (index > 0) cursor.newPage();
+			if (fragment) {
+				const x = index === 0 ? position.xPx : computePosition().xPx;
+				const top = cursor.page.marginTopPx + fragment.yPx;
+				const bordered = restoreFloatingEdges(
+					fragment,
+					table,
+					index > 0,
+					index + 1 < fragments.length,
+				);
+				const box = top + bordered.heightPx <= bottomLimit() + 1e-6 ? bordered : fragment;
+				place(x, top, box.heightPx, box.rows, box.widthPx);
+			}
+		}
+		return true;
 	}
 	const boundaries = breakableRows(table.rows);
 	const rowBottom = (end: number) => {

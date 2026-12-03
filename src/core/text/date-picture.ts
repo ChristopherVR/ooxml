@@ -18,6 +18,8 @@ export interface DatePictureOptions {
 	utc?: boolean;
 	/** Use a contextual month name when a day-of-month token precedes it, as Word fields do. */
 	monthAfterDay?: boolean;
+	/** Use capital letters for an explicit am/pm designator, as in Word fields. */
+	uppercasePeriod?: boolean;
 }
 
 const TOKENS =
@@ -111,7 +113,7 @@ export function formatDatePicture(
 			case 'AM/PM':
 				return hours < 12 ? 'AM' : 'PM';
 			case 'am/pm':
-				return hours < 12 ? 'am' : 'pm';
+				return options.uppercasePeriod ? (hours < 12 ? 'AM' : 'PM') : hours < 12 ? 'am' : 'pm';
 			case 'A/P':
 				return hours < 12 ? 'A' : 'P';
 			case 'a/p':

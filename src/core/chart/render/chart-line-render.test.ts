@@ -113,6 +113,20 @@ describe('calendar category axis', () => {
 		expect(render(dateFixture('minMax', true))).toContain('1904-01-01');
 		expect(render(dateFixture('minMax', false, 45292))).toContain('2024-01-01');
 	});
+
+	it('keeps the entire final date inside the chart and centred on its plotted point', () => {
+		const space = parseChartSpace(dateFixture('minMax', true)).chartSpace;
+		const svg = renderChartSpaceSvg(space, {
+			width: 400,
+			height: 300,
+			measureText: (value) => value.length * 10,
+		});
+		const labelX = Number(/<text x="([\d.]+)"[^>]*>1904-01-11<\/text>/u.exec(svg)?.[1]);
+		const points = /<polyline points="([^"]+)"/u.exec(svg)?.[1];
+		const lastX = Number(points?.split(' ').at(-1)?.split(',')[0]);
+		expect(labelX).toBeCloseTo(lastX);
+		expect(labelX + 50).toBeLessThanOrEqual(400);
+	});
 });
 
 describe('chart data tables', () => {

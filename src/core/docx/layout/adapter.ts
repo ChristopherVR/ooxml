@@ -27,6 +27,8 @@ import {
 } from '../index';
 import { floatsOf } from './adapt-floats';
 import { equationObject } from './equation-object';
+import { overstrikeFields, overstrikeObject } from './legacy-eq';
+import type { TextMeasurer } from './measure';
 import { standaloneMathAlignment } from '../equation';
 import { resolveStyleListIndents } from '../paragraph-styles';
 import { shapePaint } from './shape-paint';
@@ -59,6 +61,7 @@ import { paragraphMarkRun } from '../paragraph-mark';
 import { parseRunProperties } from '../run-properties';
 import { first, parseXml } from '../xml';
 import { isEmptyParagraph } from '../paragraph-content';
+import { isLineHeightSpacing } from './line-metrics';
 import { fontOf } from './paragraph-tokens';
 import { adaptTable, border } from './adapt-table';
 import {
@@ -80,7 +83,7 @@ import {
 import { foldDropCaps } from './adapt-drop-cap';
 import { adaptTextFrame } from './flow-text-frame';
 import { groupParagraphBorders, paragraphBox } from './adapt-paragraph-box';
-import { endnoteParagraphs, noteLabels, paragraphFootnotes } from './adapt-notes';
+import { endnoteBlocks, noteLabels, paragraphFootnotes } from './adapt-notes';
 import { inlineRevisionStyle } from '../review-colors';
 import { isRunHiddenForReview } from '../review-formatting-display';
 import {
@@ -258,6 +261,10 @@ interface AdaptContextFingerprint {
 	kinsoku: DocumentModel['kinsoku'];
 	reviewMode: NonNullable<LayoutReviewOptions['reviewDisplayMode']>;
 	fontForGrapheme: LayoutReviewOptions['fontForGrapheme'];
+	chartMeasurer: LayoutReviewOptions['chartMeasurer'];
+	englishHyphenation: LayoutReviewOptions['englishHyphenation'];
+	textMeasurer: TextMeasurer | undefined;
+	shortDateFormat: LayoutReviewOptions['shortDateFormat'];
 	hasTextBoxes: boolean;
 }
 
@@ -299,6 +306,10 @@ function sameAdaptFingerprint(a: AdaptContextFingerprint, b: AdaptContextFingerp
 		a.kinsoku === b.kinsoku &&
 		a.reviewMode === b.reviewMode &&
 		a.fontForGrapheme === b.fontForGrapheme &&
+		a.chartMeasurer === b.chartMeasurer &&
+		a.englishHyphenation === b.englishHyphenation &&
+		a.textMeasurer === b.textMeasurer &&
+		a.shortDateFormat === b.shortDateFormat &&
 		a.hasTextBoxes === b.hasTextBoxes
 	);
 }
@@ -348,6 +359,7 @@ export function adaptDocumentModel(
 	options: LayoutReviewOptions = {},
 	textBoxes?: TextBoxLayouts,
 	sessionCache?: AdaptBlockCache,
+	textMeasurer?: TextMeasurer,
 ): LayoutDocumentInput {
 	const reviewMode = options.reviewDisplayMode ?? 'all';
 	const visibleModel = visibleReviewModel(model, reviewMode);
@@ -405,6 +417,10 @@ export function adaptDocumentModel(
 			kinsoku: model.kinsoku,
 			reviewMode,
 			fontForGrapheme: options.fontForGrapheme,
+			chartMeasurer: options.chartMeasurer,
+			englishHyphenation: options.englishHyphenation,
+			textMeasurer,
+			shortDateFormat: options.shortDateFormat,
 			hasTextBoxes,
 		};
 		if (!sessionCache.fingerprint || !sameAdaptFingerprint(sessionCache.fingerprint, fingerprint)) {
@@ -414,7 +430,7 @@ export function adaptDocumentModel(
 		cacheVersion = sessionCache.version;
 	}
 
-	const now = new Date();
+	const now = options.now ?? new Date();
 	const theme = model.theme;
 	const tocHyperlinkRuns = collectTocHyperlinkRuns(visibleModel.blocks);
 	/** Effective run formatting: document defaults, paragraph and character styles, theme fonts. */
@@ -587,10 +603,21 @@ export function adaptDocumentModel(
 											image.heightPx,
 											theme,
 											image.altText,
+											options.chartMeasurer,
+											options.shortDateFormat,
 										),
 									}
 								: {}),
-							...(image.shape ? shapePaint(image, theme, textBoxes) : {}),
+							...(image.shape
+								? shapePaint(
+										image,
+										theme,
+										textBoxes,
+										undefined,
+										options.shortDateFormat,
+										options.chartMeasurer,
+									)
+								: {}),
 							...inkPaint(image),
 						}
 					: undefined);
@@ -620,6 +647,7 @@ export function adaptDocumentModel(
 		if (formatting.ligatures !== undefined) adapted.ligatures = formatting.ligatures;
 		if (formatting.textShadow !== undefined) adapted.textShadow = formatting.textShadow;
 		if (formatting.caps) adapted.capsLanguage = formatting.language ?? '';
+		if (model.autoHyphenation && formatting.language) adapted.language = formatting.language;
 		if (!formatting.caps && formatting.smallCaps !== undefined)
 			adapted.smallCaps = formatting.smallCaps;
 		if (background !== undefined) adapted.background = background;
@@ -759,10 +787,30 @@ export function adaptDocumentModel(
 		const indents = levelWins ? paragraph : (styleListIndents ?? resolved);
 		const ownFirstLine = indents.firstLineTwips !== undefined || indents.hangingTwips !== undefined;
 		const mathAlignment = standaloneMathAlignment(paragraph.runs, model.mathDisplayAlignment);
+		const overstrikes =
+			textMeasurer && paragraph.runs.some((run) => run.fieldChar === 'begin')
+				? overstrikeFields(paragraph.runs)
+				: undefined;
+		function adaptOperand(run: TextRun): LayoutRun[] {
+			const { adapted, formatting } = adaptRunWithFormatting(
+				run,
+				paragraph.style,
+				markLabel,
+				tableStyleRun,
+			);
+			return (formatting ? scriptLayoutRuns(adapted, formatting, theme) : [adapted]).flatMap(
+				(item) => runsWithGlyphFallback(withFontFallback(item), options.fontForGrapheme),
+			);
+		}
 		// A symbol that shares its run with text is drawn in its own font, the text in the run's.
 		const runs = adaptContentControlTags(
 			paragraph.runs,
 			(run) => {
+				const overlay = overstrikes?.get(run);
+				if (overlay && textMeasurer && !isRunHiddenForReview(run, reviewMode)) {
+					const object = overstrikeObject(overlay, adaptOperand, textMeasurer);
+					if (object) return [{ text: '', sourceLength: 1, object }];
+				}
 				const dropHyperlinkStyle = tocHyperlinkRuns.has(run);
 				return symbolSegments(run).flatMap((segment) => {
 					const math = segment.equation;
@@ -794,13 +842,16 @@ export function adaptDocumentModel(
 				),
 		);
 		const visible = visibleReviewParagraph(paragraph, reviewMode);
-		const footnotes = paragraphFootnotes(visible, visibleModel, noteLabel, adaptParagraph);
+		const footnotes =
+			markLabel === undefined
+				? paragraphFootnotes(visible, visibleModel, noteLabel, adaptNoteBlock)
+				: [];
 		const { betweenBorder, ...box } = paragraphBox(resolved, model.theme);
 		const edges = blockTags.get(paragraph);
 		const taggedRuns = edges ? adaptBlockContentControlTags(runs, edges) : runs;
 		const markRun = () =>
 			adaptRun(paragraphMarkRun(paragraph), paragraph.style, undefined, tableStyleRun);
-		const mark = runs.some((run) => !run.hidden && (run.text || run.object))
+		const mark = runs.some((run) => !run.hidden && (run.object || !isLineHeightSpacing(run.text)))
 			? undefined
 			: markRun();
 		// Word formats the number with the paragraph mark (`w:pPr/w:rPr`, the style, the defaults),
@@ -834,8 +885,14 @@ export function adaptDocumentModel(
 					}
 				: {}),
 			// Every run counts in the anchors' source offsets, as in the lines; hidden ones float nothing.
-			...floatsOf(paragraph, model.theme, textBoxes, honoursLayoutInCell(compatibility), (run) =>
-				isRunHiddenForReview(run, reviewMode),
+			...floatsOf(
+				paragraph,
+				model.theme,
+				textBoxes,
+				honoursLayoutInCell(compatibility),
+				(run) => isRunHiddenForReview(run, reviewMode),
+				options.chartMeasurer,
+				options.shortDateFormat,
 			),
 			...definedProps({
 				defaultTabStopPx:
@@ -883,6 +940,7 @@ export function adaptDocumentModel(
 			...(model.autoHyphenation && !resolved.suppressAutoHyphens
 				? {
 						hyphenation: {
+							...(options.englishHyphenation && { englishDictionary: options.englishHyphenation }),
 							...(model.hyphenationZoneTwips !== undefined
 								? { zoneTwips: model.hyphenationZoneTwips }
 								: {}),
@@ -959,9 +1017,17 @@ export function adaptDocumentModel(
 		return adaptTable(block, model, adaptParagraph);
 	}
 
+	function adaptNoteBlock(block: Block, markLabel: string): LayoutBlock {
+		return block.type === 'paragraph'
+			? adaptParagraph(block, markLabel)
+			: adaptTable(block, model, (paragraph, _, style, suppressAutoBefore) =>
+					adaptParagraph(paragraph, markLabel, style, suppressAutoBefore),
+				);
+	}
+
 	const blocks = [
 		...model.blocks.map(adaptBlock),
-		...endnoteParagraphs(visibleModel, noteLabel, adaptParagraph),
+		...endnoteBlocks(visibleModel, noteLabel, adaptNoteBlock),
 	];
 	const hiddenDropped = joinHiddenMarkParagraphs(model.blocks, blocks);
 	groupParagraphBorders(blocks, betweenBorders);

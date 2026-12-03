@@ -338,6 +338,10 @@ state. Omit the collaboration configuration or leave the room to keep future edi
   omitted from the preview. Rendering or editing Office Math can load bundled equation code from
   the same origin. These requests carry only the application asset URL. The file still opens and
   retains its equations if that code is unavailable.
+- Word can load its bundled US English hyphenation patterns from the app's own origin when it
+  paginates a modern document with automatic hyphenation enabled. The request carries the asset
+  URL and standard browser metadata. Layout > Hyphenation > None skips the request. If the asset
+  is unavailable offline, pagination uses the built-in hyphenation fallback.
 - Loading a Visio drawing with an embedded workbook chart or an admitted metafile can request
   the corresponding bundled reader from the app's own origin. Excel loads its bundled XPath
   code when a workbook contains FILTERXML or the formula is entered, including in a conditional

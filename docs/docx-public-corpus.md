@@ -35,6 +35,10 @@ The report records the commit, document and page counts, the number of documents
 
 Pass `--baseline <previous-report.json>` to detect new page-size mismatches, more differing lines on a page, page counts moving farther from Word, and increases of more than 0.1 percentage points in page-level pixel differences. The comparison checks the baseline's exact document set, manifest, Word PDF digests, font hashes and renderer versions. It fails for missing documents or regressions. Add `--require-reference-metadata` to verify the source and PDF digests from the Word recorder. Use `--without-word` to exercise either candidate path while the native cache is being prepared.
 
+Pass `--require-exact` to require verified reference metadata and zero differences in page counts, word sequences per line, and RGB rasters at 96 DPI. The report includes the exact number of differing pixels and compared pixels alongside the tolerance-based score used to rank regressions.
+
+Use `--clock` to match the reference export time for date and time fields and `--short-date-format` to match the reference machine's regional short date for linked chart axes. The report records both options in its comparison profile.
+
 ## Compare with LibreOffice Writer
 
 [`writer-regressions.json`](../scripts/docx-corpus/writer-regressions.json) adds 96 distinct DOCX fixtures from the same pinned LibreOffice Core revision. It covers Writer layout (24), OOXML import (20), OOXML export (24), editor behaviour (16), the Word 97 filter suite (8), cross-filter behaviour (3), and CJK text (1). The pinned release sample and its private baseline still run as before. LibreOffice's intentionally malformed equation fixture is excluded from PDF comparisons because its upstream test expects the document to fail to open.

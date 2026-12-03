@@ -20,6 +20,7 @@ import { definedProps } from './defined-props';
 import { parseWatermarkShape } from './watermark';
 import { parsePictureWatermarkShape } from './picture-watermark';
 import { parseVmlInk } from './vml-ink';
+import { parseVmlLine } from './vml-line';
 import { vmlFloat, vmlPictureShape, VML_NS } from './vml-placement';
 import { parseVmlTextBox } from './vml-text-box';
 import { parseSignatureLineShape } from './signature-line';
@@ -332,6 +333,26 @@ const WRAPS: [string, PicturePlacement['wrap']][] = [
 	['wrapNone', 'none'],
 ];
 
+function authoredWrapVertices(wrap: XmlElement | undefined) {
+	const polygon = firstNS(wrap, WP_NS, 'wrapPolygon');
+	if (!polygon || !/^(?:1|true|on)$/.test(polygon.getAttribute('edited') ?? '')) return undefined;
+	const start = firstNS(polygon, WP_NS, 'start');
+	if (!start) return undefined;
+	const ends = Array.from(polygon.childNodes).filter(
+		(node): node is XmlElement =>
+			isElement(node) && node.namespaceURI === WP_NS && node.localName === 'lineTo',
+	);
+	const vertices = [];
+	for (const vertex of [start, ...ends]) {
+		const x = Number(vertex.getAttribute('x')?.trim() || NaN);
+		const y = Number(vertex.getAttribute('y')?.trim() || NaN);
+		if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return undefined;
+		// MS-OI29500 20.4.2.9: Word uses a fixed 21,600-by-21,600 coordinate space.
+		vertices.push({ x: x / 21600, y: y / 21600 });
+	}
+	return vertices.length >= 3 ? vertices : undefined;
+}
+
 /** Wrapping and position of a floating `wp:anchor` picture. */
 function parsePlacement(anchor: XmlElement): PicturePlacement {
 	const wrap = WRAPS.find(([local]) => firstNS(anchor, WP_NS, local))?.[1] ?? 'none';
@@ -407,6 +428,14 @@ function parsePlacement(anchor: XmlElement): PicturePlacement {
 				left: (left ?? DEFAULT_WRAP_DISTANCE_PX) + effectLeft,
 				right: (right ?? DEFAULT_WRAP_DISTANCE_PX) + effectRight,
 			};
+		const vertices =
+			wrap === 'tight' || wrap === 'through' ? authoredWrapVertices(wrapElement) : undefined;
+		if (vertices)
+			placement.wrapPolygon = {
+				vertices,
+				leftPx: left ?? DEFAULT_WRAP_DISTANCE_PX,
+				rightPx: right ?? DEFAULT_WRAP_DISTANCE_PX,
+			};
 	}
 	return placement;
 }
@@ -470,6 +499,8 @@ function parseVmlPicture(node: XmlElement, context: DrawingContext): InlineImage
 		return { ...picture, widthPx, heightPx, ...(signatureLine ? { signatureLine } : {}) };
 	const box = parseVmlTextBox(node, context);
 	if (box) return box;
+	const line = parseVmlLine(node);
+	if (line) return line;
 	const legacy = parseVmlLegacyInk(shape, widthPx, heightPx);
 	if (legacy) return legacy;
 	return {

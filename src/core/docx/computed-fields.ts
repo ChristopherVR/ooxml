@@ -24,6 +24,7 @@ import type { ListNumberFields } from './list-number-fields';
 import { computeListNumbering } from './numbering-format';
 import { symbolFieldResult } from './symbol-field';
 import { fieldName } from './field-runs';
+import { sequenceFieldResults } from './sequence-fields';
 import { withFieldResults, type FieldResultSpan } from './field-result-spans';
 import { withStoryBlocks } from './field-stories';
 import type { DocumentPropertySet } from '../opc/properties/types';
@@ -79,15 +80,22 @@ export const COMPUTED_FIELD_NAMES: ReadonlySet<string> = new Set([
  */
 export function computedFields(
 	model: DocumentModel,
-	options: { errors?: boolean; bookmarkBlocks?: readonly Block[] } = {},
+	options: { errors?: boolean; bookmarkBlocks?: readonly Block[]; sequences?: boolean } = {},
 ): ComputedFields {
 	let properties: DocumentPropertySet | undefined;
 	let autoNumbers: Map<string, AutoNumberState> | undefined;
 	let listNumbers: ListNumberFields | undefined;
 	let bookmarks: Set<string> | undefined;
+	let sequences: ReturnType<typeof sequenceFieldResults> | undefined;
 	return {
 		result(field, paragraph) {
 			const name = normalizedFieldName(field.instr);
+			if (name === 'SEQ' && options.sequences) {
+				const text = (sequences ??= sequenceFieldResults(model.blocks))
+					.get(paragraph)
+					?.get(field.from);
+				return text === undefined ? undefined : { text };
+			}
 			if (options.bookmarkBlocks && (name === 'PAGEREF' || name === 'REF' || name === 'NOTEREF')) {
 				const target = fieldTokens(field.instr)[1];
 				if (target?.kind !== 'text' || !target.value) return undefined;

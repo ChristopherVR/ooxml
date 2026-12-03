@@ -1,11 +1,18 @@
 import type { DocumentModel, Paragraph, TextRun } from '../model';
 import { mapDocumentParagraphs } from '../document-paragraphs';
 import { isRunHiddenForReview, type ReviewDisplayMode } from '../review-formatting-display';
-import type { OversizedCantSplitRow } from './input';
-import type { LayoutFontSpec } from './measure';
+import type { LayoutHyphenation, OversizedCantSplitRow } from './input';
+import type { LayoutFontSpec, TextMeasurer } from './measure';
 
 export interface LayoutReviewOptions {
 	reviewDisplayMode?: ReviewDisplayMode;
+	chartMeasurer?: TextMeasurer;
+	/** An English dictionary prepared for the document's automatic hyphenation. */
+	englishHyphenation?: NonNullable<LayoutHyphenation['englishDictionary']>;
+	/** Localized built-in short date for linked chart axes. */
+	shortDateFormat?: string;
+	/** Time of pagination, shared by the document's date and time fields. */
+	now?: Date;
 	/** A host's supplied fallback face for a grapheme that the requested font lacks. */
 	fontForGrapheme?: (grapheme: string, font: LayoutFontSpec) => string | undefined;
 	/** Whether the host has a symbol-encoded font face for `family` (e.g. Wingdings, Symbol) (#586). */

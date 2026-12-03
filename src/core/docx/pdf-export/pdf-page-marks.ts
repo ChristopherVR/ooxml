@@ -15,6 +15,7 @@ import {
 	DEFAULT_FONT_SIZE_PT,
 	layoutBorder,
 	type LayoutFragment,
+	type LayoutLine,
 	type LayoutPageBox,
 	type TextMeasurer,
 } from '../layout/index';
@@ -30,7 +31,7 @@ import type { DocxPdfReportBuilder } from './pdf-report';
 /** The marks of one page. */
 export interface DocxPdfPageMarks {
 	borders?: PageBorders;
-	lineNumbers: LineNumberMark[];
+	lineNumbers: ReadonlyMap<LayoutLine, LineNumberMark>;
 }
 
 /** Every page's marks; line numbers count through all pages, written or not. */
@@ -44,9 +45,14 @@ export function pageMarks(
 	const counter = { next: 1, section: -1 };
 	return pages.map((page) => {
 		const borders = model.sections?.[page.sectionIndex]?.pageBorders;
+		const lineNumbers = new Map<LayoutLine, LineNumberMark>();
+		if (numbered)
+			pageLineNumberMarks(page, numbering, counter, suppressed, (line, mark) =>
+				lineNumbers.set(line, mark),
+			);
 		return {
 			...(borders ? { borders } : {}),
-			lineNumbers: numbered ? pageLineNumberMarks(page, numbering, counter, suppressed) : [],
+			lineNumbers,
 		};
 	});
 }
@@ -103,13 +109,13 @@ function lineNumberFont(model: DocumentModel) {
 	};
 }
 
-function paintLineNumbers(
+export function lineNumberPainter(
 	painter: DocxPdfPainter,
-	marks: readonly LineNumberMark[],
+	marks: ReadonlyMap<LayoutLine, LineNumberMark> | undefined,
 	model: DocumentModel,
 	measurer: TextMeasurer,
-): void {
-	if (!marks.length) return;
+): ((line: LayoutLine) => void) | undefined {
+	if (!marks?.size) return undefined;
 	const font = lineNumberFont(model);
 	const spec = {
 		family: font.fontFamily,
@@ -117,7 +123,10 @@ function paintLineNumbers(
 		...(font.bold ? { bold: true } : {}),
 		...(font.italic ? { italic: true } : {}),
 	};
-	for (const mark of marks) {
+	return (bodyLine) => {
+		const mark = marks.get(bodyLine);
+		if (!mark) return;
+		painter.hooks?.decoration();
 		const text = String(mark.number);
 		const widthPx = measurer.widthOf(text, spec);
 		const fragment: LayoutFragment = { ...font, text, xPx: 0, widthPx, runIndex: 0 };
@@ -130,12 +139,12 @@ function paintLineNumbers(
 			sourceEnd: 0,
 		};
 		painter.text.draw(painter.page, fragment, mark.rightPx - widthPx, line, mark.topPx);
-	}
+	};
 }
 
 /**
  * Draws a page's marks: `back` the borders set behind the text (`w:zOrder="back"`), `front` the
- * line numbers and the other borders.
+ * the remaining borders.
  */
 export function paintPageMarks(
 	painter: DocxPdfPainter,
@@ -143,12 +152,10 @@ export function paintPageMarks(
 	marks: DocxPdfPageMarks | undefined,
 	layer: 'back' | 'front',
 	model: DocumentModel,
-	measurer: TextMeasurer,
 	report: DocxPdfReportBuilder,
 ): void {
 	if (!marks) return;
 	const back = marks.borders?.zOrder === 'back';
 	if (marks.borders && back === (layer === 'back'))
 		paintBorders(painter, page, marks.borders, model, report);
-	if (layer === 'front') paintLineNumbers(painter, marks.lineNumbers, model, measurer);
 }

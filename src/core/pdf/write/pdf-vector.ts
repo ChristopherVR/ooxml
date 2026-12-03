@@ -432,6 +432,8 @@ export interface PdfVectorOptions {
 	keywords?: string;
 	/** Natural language of the document (`/Lang` in the catalog), e.g. `en-US`. */
 	language?: string;
+	/** Composite each page in the DeviceRGB color space. Ignored for PDF/A-1. */
+	deviceRgbPageGroup?: boolean;
 	/**
 	 * The logical structure (usually one `Document` element): the file becomes a tagged PDF whose
 	 * elements refer to the pages' marked content (`PdfVectorPage.beginMarked`).
@@ -652,6 +654,8 @@ export function buildVectorPdfChunks(
 			if (key !== undefined) annotationIds.set(annotation, { id, key: nextKey++ });
 		}
 		let extra = annots.length ? ` /Annots [${annots.join(' ')}]` : '';
+		if (options.deviceRgbPageGroup && !(options.pdfA && options.pdfAPart === 1))
+			extra += ' /Group << /Type /Group /S /Transparency /CS /DeviceRGB >>';
 		if (structure) {
 			extra += ' /Tabs /S';
 			if (page.markedContentCount) {

@@ -38,7 +38,7 @@ export function parseCellMargins(element: XmlElement | undefined): TableCellMarg
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 type Margins = Record<(typeof SIDES)[number], SignedTwips>;
 
-/** Word's built-in Normal Table margins, for a model that carries no styles part at all. */
+/** Word's built-in Normal Table margins, for programmatic models without a style catalog. */
 const BUILT_IN: Margins = {
 	top: signedTwips(0),
 	right: signedTwips(108),
@@ -61,8 +61,8 @@ const UNSTYLED: Margins = {
  * A table's default cell margins, side by side: its own `w:tblCellMar`, then its table style and
  * the styles that one is based on, then the document's default table style and its chain
  * (measured, `__fixtures__/table-autofit/style-*`). A side none of them sets takes Word's fallback
- * (`UNSTYLED`). A model without a styles part keeps Word's built-in Normal Table margins (108 twips left
- * and right), as the editor's new documents do.
+ * (`UNSTYLED`). A programmatic model without a catalog uses Word's built-in Normal Table margins
+ * (108 twips left and right), as the editor's new documents do.
  */
 export function resolveTableCellMargins(
 	table: Pick<Table, 'cellMargins' | 'style'>,

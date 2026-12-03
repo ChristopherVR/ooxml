@@ -1,5 +1,5 @@
-import { rect, text, type Rect } from './chart-svg-util';
-import type { ChartViewModel } from './chart-view';
+import { n, rect, text, type Rect } from './chart-svg-util';
+import type { ChartSeriesView, ChartViewModel } from './chart-view';
 import { chartAreaRect, chartTextAttributes } from './chart-svg-appearance';
 import {
 	chartTextWidth,
@@ -12,6 +12,7 @@ import { hasManualLayoutFields, resolveManualLayoutRect } from '../manual-layout
 import { chartPointsToPixels } from './chart-appearance';
 import { strokeAttributes } from './chart-svg-analysis';
 import type { ChartStrokeView } from './chart-view-analysis';
+import { chartSeriesMarkerSvg } from './chart-svg-markers';
 
 /** Keep the automatic reservation when a legend is moved; overlay releases it. */
 export function chartLegendSvg(
@@ -82,6 +83,7 @@ interface LegendEntry {
 	label: string;
 	color: string;
 	stroke?: ChartStrokeView;
+	series?: ChartSeriesView;
 }
 
 const TREND_NAMES = {
@@ -172,6 +174,7 @@ function legendEntries(model: ChartViewModel): LegendEntry[] {
 	return [...model.series, ...(model.extraGroups ?? []).flatMap((g) => g.series)].map((s) => ({
 		label: s.name,
 		color: s.color,
+		...(model.type === 'scatter' ? { series: s } : {}),
 	}));
 }
 
@@ -198,7 +201,12 @@ function automaticLegend(
 	const pos = model.legendPosition;
 	const attrs = chartTextAttributes(model, 'legend')!;
 	const size = attrs.size ?? 10;
-	const rowH = Math.max(16, size * 1.4);
+	const wordScatter =
+		options.wordAxisTitleLayout &&
+		model.type === 'scatter' &&
+		(pos === 'l' || pos === 'r') &&
+		!hasManualLayoutFields(model.legendLayout);
+	const rowH = Math.max(16, size * (wordScatter ? 1.875 : 1.4));
 	if (printHorizontalLegend(model, area, printEntries, out, options, bounds)) {
 		const reserve = rowH + 4;
 		return { ...area, y: area.y + (pos === 't' ? reserve : 0), h: area.h - reserve };
@@ -229,9 +237,13 @@ function automaticLegend(
 			? { x: area.x, y: area.y + rowH + 4, w: area.w, h: area.h - rowH - 4 }
 			: { x: area.x, y: area.y, w: area.w, h: area.h - rowH - 4 };
 	}
+	const keyWidth = wordScatter ? chartPointsToPixels(19.2) : 8;
+	const labelInset = wordScatter ? keyWidth + size * 0.23 : 12;
 	const width = Math.min(
 		area.w * 0.35,
-		extentOf(entries.map((e) => chartTextWidth(e.label, attrs, options))).max + 22,
+		extentOf(entries.map((e) => chartTextWidth(e.label, attrs, options))).max +
+			labelInset +
+			(wordScatter ? chartPointsToPixels(4.2) : 10),
 	);
 	if (options.powerpointPrint?.measureText && !hasManualLayoutFields(model.legendLayout)) {
 		const metrics = { ...options, measureText: options.powerpointPrint.measureText };
@@ -279,8 +291,27 @@ function automaticLegend(
 	entries.forEach((e, i) => {
 		const y = y0 + i * rowH;
 		if (y + rowH > area.y + area.h + 2) return;
-		out.push(rect(x, y + 3, 8, 8, e.color));
-		out.push(text(x + 12, y + 11, fitChartText(e.label, width - 16, attrs, options), attrs));
+		const baseline = y + (wordScatter ? rowH - size / 3 : 11);
+		if (wordScatter && e.series) {
+			const center = baseline - size * 0.29;
+			if (e.series.showLine !== false) {
+				const stroke = e.series.stroke ?? { color: e.color, width: 2 };
+				out.push(
+					`<line x1="${n(x)}" x2="${n(x + keyWidth)}" y1="${n(center)}" y2="${n(center)}" ${strokeAttributes(stroke)}/>`,
+				);
+			}
+			const marker = e.series.marker;
+			if (marker)
+				out.push(chartSeriesMarkerSvg({ color: e.color, marker }, 0, x + keyWidth / 2, center));
+		} else out.push(rect(x, y + 3, 8, 8, e.color));
+		out.push(
+			text(
+				x + labelInset,
+				baseline,
+				fitChartText(e.label, width - labelInset - 4, attrs, options),
+				attrs,
+			),
+		);
 	});
 	return pos === 'l'
 		? { x: area.x + width + 8, y: area.y, w: area.w - width - 8, h: area.h }

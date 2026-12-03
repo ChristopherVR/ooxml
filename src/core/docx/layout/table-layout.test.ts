@@ -61,6 +61,67 @@ describe('layoutRow', () => {
 		expect(at(at(row.cells, 1), 0).lines).toHaveLength(2);
 	});
 
+	it('adds the largest bottom cell margin to an exact row height', () => {
+		const row = layoutRow(
+			{
+				heightRule: 'exact',
+				heightPx: 25,
+				cells: [
+					{
+						paragraphs: [cellParagraph('a', 'One')],
+						padding: { top: 9, right: 0, bottom: 2, left: 0 },
+					},
+					{
+						paragraphs: [cellParagraph('b', 'Two')],
+						padding: { top: 0, right: 0, bottom: 5, left: 0 },
+					},
+				],
+			},
+			200,
+			measurer,
+			noop,
+		);
+		expect(row.heightPx).toBe(30);
+	});
+
+	it('places a cell-width floating table and its trailing empty anchor in the same band', () => {
+		const before = cellParagraph('before', 'Before');
+		const anchor = cellParagraph('anchor', '');
+		const nested = cellParagraph('nested-text', 'Inside');
+		const row = layoutRow(
+			{
+				cells: [
+					{
+						paragraphs: [before, anchor],
+						blocks: [
+							before,
+							{
+								kind: 'table',
+								id: 'nested',
+								widthPx: 200,
+								floating: {
+									relativeFromH: 'margin',
+									relativeFromV: 'paragraph',
+									offsetXPx: -5,
+									offsetYPx: 3,
+									distance: { topPx: 0, rightPx: 0, bottomPx: 2, leftPx: 0 },
+								},
+								rows: [{ cells: [{ paragraphs: [nested] }] }],
+							},
+							anchor,
+						],
+					},
+				],
+			},
+			200,
+			measurer,
+			noop,
+		);
+		expect(row.heightPx).toBe(45);
+		expect(row.cellTables?.[0]?.[0]).toMatchObject({ xPx: -5, yPx: 23, heightPx: 20 });
+		expect(row.cells[0]?.find((box) => box.blockId === 'anchor')?.yPx).toBe(20);
+	});
+
 	it('splits the table width evenly across cells without explicit widths', () => {
 		const row = layoutRow(
 			{

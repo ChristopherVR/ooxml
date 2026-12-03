@@ -238,13 +238,13 @@ export function floatExceedsBottomLimit(
 	const containsTable = float.textBoxLayout?.blocks.some((block) => block.kind === 'table');
 	const frames = pageFrames(page, column, paragraph, anchorPoint(lines, float.sourceOffset));
 	const { yPx } = placeBodyFloat(float, frames, keepWrappingFloatsAboveBottomMargin);
-	const limit = keepWrappingFloatsAboveBottomMargin
-		? page.heightPx - page.marginBottomPx
-		: page.heightPx;
-	if (float.textBox?.autofit === 'shape') {
-		// Ordinary autofitted text boxes can extend past the anchor. Moving a table-bearing box
-		// that fits on a fresh page keeps its rows within the printable area.
-		if (!crowdedAnchor && !containsTable) return false;
+	const autoFit = float.textBox?.autofit === 'shape';
+	const usesBottomMargin =
+		keepWrappingFloatsAboveBottomMargin && (!autoFit || crowdedAnchor || containsTable);
+	const limit = usesBottomMargin ? page.heightPx - page.marginBottomPx : page.heightPx;
+	if (autoFit) {
+		// Ordinary autofitted text boxes can use the bottom margin. Move the anchor when the
+		// box would pass the paper edge and there is room on a fresh page.
 		const fresh = pageFrames(
 			page,
 			column,
@@ -313,6 +313,7 @@ export function floatBox(
 		...(float.wrap ? { wrap: float.wrap } : {}),
 		...(float.wrapText ? { wrapText: float.wrapText } : {}),
 		...(float.wrapSidesPx ? { wrapSidesPx: float.wrapSidesPx } : {}),
+		...(float.wrapPolygon ? { wrapPolygon: float.wrapPolygon } : {}),
 		...(inCell ? { inCell: true } : {}),
 	};
 }

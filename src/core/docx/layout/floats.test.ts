@@ -239,22 +239,25 @@ describe('pictures in pagination', () => {
 		expect(at(pages, 0).floats?.[0]).toMatchObject({ blockId: 'chart', yPx: 800 });
 	});
 
-	it('keeps an auto-fitted square-wrapped text box with its anchor near the bottom', () => {
+	it.each([
+		[100, 0],
+		[160, 1],
+	])('places an autofitted square-wrapped box %i px high on page index %i', (heightPx, page) => {
 		const filler: LayoutParagraph = {
 			kind: 'paragraph',
 			id: 'filler',
 			runs: [{ text: Array(38).fill('x').join('\n') }],
 		};
 		const box = anchoredIn('textbox', {
-			heightPx: 100,
+			heightPx,
 			wrap: 'square',
 			textBox: { blocks: [], autofit: 'shape' },
 		});
 		const data = input([filler, box]);
 		at(data.sections, 0).keepWrappingFloatsAboveBottomMargin = true;
 		const { pages } = layoutDocument(data, measurer);
-		expect(pages).toHaveLength(1);
-		expect(pages[0]?.floats?.[0]?.blockId).toBe('textbox');
+		expect(pages).toHaveLength(page + 1);
+		expect(pages[page]?.floats?.[0]?.blockId).toBe('textbox');
 	});
 
 	it('keeps a wrapping float that reaches the paper edge in legacy layout', () => {

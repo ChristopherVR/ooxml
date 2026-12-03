@@ -84,6 +84,17 @@ describe('resolveTableAutofit', () => {
 		expect(resolveTableAutofit(fixed, 600, courier)).toBe(fixed);
 	});
 
+	it('keeps preferred widths that fit between the outer cell margins in legacy AutoFit', () => {
+		const source = table(['Left', 'Right']);
+		source.autofit!.legacyMargins = true;
+		for (const cell of source.rows[0]!.cells) {
+			cell.preferredWidthPx = 100;
+			cell.padding = { top: 0, right: 10, bottom: 0, left: 10 };
+		}
+		const resolved = resolveTableAutofit(source, 180, courier);
+		expect(resolved.rows[0]!.cells.map((cell) => cell.widthPx)).toEqual([100, 100]);
+	});
+
 	it('sizes columns to their content and keeps one object per text column width', () => {
 		const source = table(['A', 'Hello world']);
 		const resolved = resolveTableAutofit(source, 600, courier);

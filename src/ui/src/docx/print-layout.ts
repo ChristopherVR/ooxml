@@ -459,10 +459,10 @@ function footnoteArea(
 			top: `${note.yPx}px`,
 			height: `${note.heightPx}px`,
 		});
-		for (const paragraph of note.paragraphs)
+		for (const block of note.blocks ?? note.paragraphs)
 			noteEl.append(
 				renderBlock(
-					paragraph,
+					block,
 					hitboxes,
 					media,
 					note.widthPx ?? widthPx,

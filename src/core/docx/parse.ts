@@ -203,6 +203,7 @@ export async function readPackage(
 		);
 	} else if (contentTypesFile && zip.file('_rels/.rels')) {
 		model.usesImplicitNormalStyle = true;
+		model.tableStyles = { styles: {}, warnings: [] };
 	}
 	const fontTablePart = documentPartPath(drawings.rels, 'fontTable', 'word/fontTable.xml');
 	const fontTable = zip.file(fontTablePart);

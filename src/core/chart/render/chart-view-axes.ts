@@ -4,7 +4,7 @@ import { EMU_PER_PIXEL } from '../../units/constants';
 import { computeLogValueRange, withAxisBounds } from '../axis-range';
 import { generateAxisTicks, generateMinorAxisTicks } from '../axis-ticks';
 import type { ChartAxisOptions, ChartAxisRange } from '../axis-range-types';
-import type { AxisScale } from './chart-scale';
+import { niceScale, type AxisScale } from './chart-scale';
 import type { ChartSummary, ChartThemePalette } from './summary';
 import type { ChartViewModel } from './chart-view';
 import { chartAxisTitleText } from './chart-title-text';
@@ -99,6 +99,10 @@ export function applyChartAxes(
 		if (scale) {
 			scale.min = range.min;
 			scale.max = range.max;
+			// A fixed bound changes the span, and numeric scatter axes still use a round
+			// automatic major unit. Preserve the bounds and take only the computed unit.
+			if (xy && !range.logScale && range.majorUnit === undefined && opts.majorUnit === undefined)
+				range.majorUnit = niceScale(range.min, range.max, { noZero: true }).majorUnit;
 			scale.ticks = generateAxisTicks(range, opts, 5);
 		}
 		const title = chartAxisTitleText(axis.title, chart, theme);

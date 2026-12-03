@@ -30,6 +30,22 @@ describe('shared native chart axes', () => {
 		const hidden = render(xml('<c:delete val="1"/>' + title('Hidden value axis')));
 		expect(hidden).not.toContain('Hidden value axis');
 	});
+	it('moves a rotated axis title in physical chart coordinates', () => {
+		const title = (y: number) =>
+			`<c:title><c:tx><c:rich><a:bodyPr/><a:p><a:r><a:t>Voltage</a:t></a:r></a:p></c:rich></c:tx><c:layout><c:manualLayout><c:yMode val="edge"/><c:y val="${y}"/></c:manualLayout></c:layout></c:title>`;
+		const position = (y: number) => {
+			const svg = render(xml(title(y)));
+			const match =
+				/data-chart-axis-title="l" transform="translate\(([^ ]+) ([^)]+)\) rotate\(-90\)"/u.exec(
+					svg,
+				);
+			return [Number(match?.[1]), Number(match?.[2])];
+		};
+		const [x1 = NaN, y1 = NaN] = position(0.3);
+		const [x2 = NaN, y2 = NaN] = position(0.5);
+		expect(x2 - x1).toBe(0);
+		expect(y2 - y1).toBeCloseTo(60, 2);
+	});
 
 	it('draws only the gridlines declared on the axis, including native line styling', () => {
 		const plain = render(xml());
@@ -94,6 +110,16 @@ describe('shared native chart axes', () => {
 		const model = view(source);
 		expect(model.series[0]?.xValues).toEqual([10_000, null, 10_000_000, null]);
 		expect(model.xAxis?.ticks).toEqual([10_000, 100_000, 1_000_000, 10_000_000]);
+		const fixedMinimum = view(
+			source
+				.replace('<c:v>2</c:v>', '<c:v>-35</c:v>')
+				.replace('<c:v>4</c:v>', '<c:v>1.9173</c:v>')
+				.replace(
+					'<c:scaling/><c:axPos val="l"/>',
+					'<c:scaling><c:min val="-35"/></c:scaling><c:axPos val="l"/>',
+				),
+		);
+		expect(fixedMinimum.valueAxis?.ticks).toEqual([-35, -30, -25, -20, -15, -10, -5, 0, 5]);
 	});
 	it('draws scatter groups sharing the same axes with their own line styles', () => {
 		const scatter = (style: string, name: string, seriesId: number, x: number, axisIds: string) =>

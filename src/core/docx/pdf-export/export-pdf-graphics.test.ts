@@ -444,6 +444,32 @@ describe('exportDocxPdf graphics', () => {
 		expect(report.omitted).toEqual([]);
 	});
 
+	it('writes Word’s shape fill precision and page blending space', async () => {
+		const shape =
+			'<w:p><w:r><w:drawing><wp:inline><wp:extent cx="360000" cy="360000"/><wp:docPr id="1" name="Box"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="360000" cy="360000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="0D2C40"><a:alpha val="68000"/></a:srgbClr></a:solidFill><a:ln><a:noFill/></a:ln></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+		const { model } = await docx(shape);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const pdf = inspect(bytes);
+		const match = /\/ca ([\d.]+)/u.exec(pdf.raw);
+		expect(Number(match?.[1])).toBeCloseTo(173 / 255, 5);
+		expect(pdf.content).toContain('0.051 0.173 0.251 rg');
+		expect(pdf.raw).toContain('/Group << /Type /Group /S /Transparency /CS /DeviceRGB >>');
+	});
+
+	it('draws a mirrored VML line as a vector and preserves its source on save', async () => {
+		const line =
+			'<v:line xmlns:v="urn:schemas-microsoft-com:vml" style="position:absolute;flip:y" from="0,20pt" to="30pt,35pt"/>';
+		const document = await docx(`<w:p><w:r><w:pict>${line}</w:pict></w:r></w:p>`);
+		const { bytes, report } = await exportDocxPdf(document.model, { measurer });
+		const { content } = inspect(bytes);
+		expect(content).toContain('1 0 0 1 0 20 cm\n1 0 0 -1 0 0 cm');
+		expect(content).toContain('0 0 0 RG\n1 w 0 J 0 j [] 0 d\n0 0 m\n40 20 l\nS');
+		expect(report.omitted).toEqual([]);
+		const saved = await JSZip.loadAsync(await document.save(document.model));
+		const xml = await saved.file('word/document.xml')?.async('string');
+		expect(xml).toContain(line);
+	});
+
 	it('draws page borders and line numbers', async () => {
 		const border = 'w:val="single" w:sz="12" w:space="24" w:color="FF0000"';
 		const { model } = await docx(para('one two three') + para('four'), {
@@ -454,7 +480,7 @@ describe('exportDocxPdf graphics', () => {
 		// 24 pt from each edge (32 px), 1.5 pt wide (2 px), red.
 		expect(pdf.content).toContain('1 0 0 rg\n32 32 752 2 re\nf');
 		expect(pdf.content).toContain('32 32 2 992 re\nf');
-		expect(pdf.text).toBe('one |two |three|four|1|2');
+		expect(pdf.text).toBe('one |two |three|1|four|2');
 		expect(report.omitted).toEqual([]);
 		// Word's PDF: line numbers end 0.25 in left of the text, on the line's baseline.
 		expect(pdf.content).toMatch(/1 0 0 -1 (\d+(\.\d+)?) [\d.]+ Tm[^\n]*\(1\) Tj/);

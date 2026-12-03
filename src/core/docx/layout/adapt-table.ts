@@ -8,7 +8,11 @@ import {
 	type Table,
 	type TableBorderSide,
 } from '../index';
-import { resolveTableStyleFormattingCached, tableStyleRegionMask } from '../resolve-table';
+import {
+	resolveTableStyleFormattingCached,
+	tableLookForRow,
+	tableStyleRegionMask,
+} from '../resolve-table';
 import { expectDefined } from '../expect-defined';
 import {
 	addsParagraphSpacing,
@@ -20,7 +24,7 @@ import { floatingFrame } from './adapt-table-floating';
 import { withAutoTextColor } from './auto-text-color';
 import { resolveTableCellMargins } from '../table-margins';
 import { cellSourceBlocks } from '../cell-blocks';
-import type { TableStyleConditionalFormatting } from '../table-model';
+import type { TableLook, TableStyleConditionalFormatting } from '../table-model';
 import type {
 	LayoutBorder,
 	LayoutCellBorders,
@@ -143,7 +147,6 @@ export function adaptTable(
 		tableStyle?: TableStyleConditionalFormatting,
 		suppressAutoBefore?: boolean,
 	) => LayoutParagraph,
-	_nested = false,
 ): LayoutTable {
 	const grid = table.grid?.map(twipsToPx);
 	const rowOverrides = table.rows.map((_, index) => table.rowProperties?.[index]?.tableOverrides);
@@ -175,11 +178,11 @@ export function adaptTable(
 	// Default cell margins: the table's own, its style chain, then the default table style.
 	const tableMargins = resolveTableCellMargins(table, model.tableStyles);
 	const defaultPadding = cellPaddingPx(tableMargins);
-	// With compatibilityMode 11-14, left-aligned tables hang left by the first cell's left margin (#587).
+	// In modes 11–14, Word aligns the first cell's text to the table indent (#587).
+	// With no mode supplied, Word does this for an explicit w:tblInd (tdf128375).
 	const firstCellLeftMarginPx =
-		profile.mode !== undefined &&
-		profile.mode < 15 &&
-		!table.floating &&
+		profile.generation === 'legacy' &&
+		(profile.mode !== undefined || indent !== undefined) &&
 		(!table.alignment || table.alignment === 'left') &&
 		table.rows[0]?.[0]
 			? cellPaddingPx({
@@ -188,17 +191,22 @@ export function adaptTable(
 					...table.rows[0][0].margins,
 				}).left
 			: 0;
-	const effectiveIndentPx = (indent ? twipsToPx(indent) : 0) - firstCellLeftMarginPx;
+	const effectiveIndentPx =
+		(indent ? twipsToPx(indent) : 0) - (table.floating ? 0 : firstCellLeftMarginPx);
 	const styleByMask = new Map<number, TableStyleConditionalFormatting>();
-	const tableStyleFor = (rowIndex: number, start: number): TableStyleConditionalFormatting => {
+	const tableStyleFor = (
+		rowIndex: number,
+		start: number,
+		look: TableLook,
+	): TableStyleConditionalFormatting => {
 		if (!table.style || !model.tableStyles) return {};
-		const mask = tableStyleRegionMask(table.look, rowIndex, table.rows.length, start, columnCount);
+		const mask = tableStyleRegionMask(look, rowIndex, table.rows.length, start, columnCount);
 		let cached = styleByMask.get(mask);
 		if (!cached) {
 			cached = resolveTableStyleFormattingCached(
 				table.style,
 				model.tableStyles,
-				table.look,
+				look,
 				rowIndex,
 				table.rows.length,
 				start,
@@ -214,6 +222,7 @@ export function adaptTable(
 		return position >= 0 ? table.rows[rowIndex]?.[position] : undefined;
 	};
 	const rows: LayoutTableRow[] = table.rows.map((row, rowIndex) => {
+		const look = tableLookForRow(table, rowIndex);
 		const overrides = rowOverrides[rowIndex];
 		const layout = rowLayout(table.rowProperties?.[rowIndex]);
 		const tableBorders = overrides?.borders
@@ -225,7 +234,7 @@ export function adaptTable(
 			cells: row.map((cell, cellIndex): LayoutTableCell => {
 				const start = expectDefined(gridIndexes[rowIndex]?.[cellIndex], 'table cell grid index');
 				const span = cell.gridSpan ?? 1;
-				const tableStyle = tableStyleFor(rowIndex, start);
+				const tableStyle = tableStyleFor(rowIndex, start, look);
 				const visuals = resolveCellVisuals(
 					tableBorders,
 					cell,
@@ -302,7 +311,7 @@ export function adaptTable(
 								blocks: blocks.map((block) =>
 									block.type === 'paragraph'
 										? adaptCellParagraph(block)
-										: adaptTable(block, model, adaptParagraph, true),
+										: adaptTable(block, model, adaptParagraph),
 								),
 							}
 						: {}),
@@ -343,10 +352,14 @@ export function adaptTable(
 					},
 				}
 			: {}),
-		...(table.floating && !_nested
+		...(table.floating
 			? {
 					floating: {
 						...floatingFrame(table.floating),
+						...(table.floating.horizontalAnchor === 'margin' &&
+							!table.floating.xAlign &&
+							table.floating.xTwips === undefined &&
+							firstCellLeftMarginPx !== 0 && { offsetXPx: -firstCellLeftMarginPx }),
 						...(model.doNotBreakWrappedTables ? { keepWhole: true as const } : {}),
 					},
 				}

@@ -16,9 +16,9 @@ Paths below are relative to `sw/qa/`.
 | #625       | `extras/ooxmlimport/data` | `tdf48658_transparentOLEheader.docx`                                    |
 | #626       | `extras/ooxmlexport/data` | `tdf95777.docx`                                                        |
 
-The one-page expectation for `tdf123243.docx` follows the LibreOffice test and #521.
-Word 16 on the verification machine exported that control on two pages. Word 16
-exported the other six pagination fixtures with the page counts asserted here.
+Word 16 on the verification machine exported `tdf123243.docx` on two pages.
+The PDF test follows the Word result. The LibreOffice test expects one page.
+Word 16 exported the other six pagination fixtures with the page counts asserted here.
 
 [`tdf117982.docx`](https://github.com/LibreOffice/core/blob/8d2c7f9d472e7445b58f10df5fb1a365ebbb5573/sw/qa/extras/layout/data/tdf117982.docx)
 comes from the revision pinned by the public Word corpus and is also under MPL 2.0. Word 16.0.20625

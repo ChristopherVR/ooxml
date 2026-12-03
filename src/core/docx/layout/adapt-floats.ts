@@ -6,6 +6,7 @@ import { shapePaint } from './shape-paint';
 import type { LayoutFloat } from './input';
 import { reviewSourceLength } from './review-display';
 import type { TextBoxLayouts } from './text-box-layout';
+import type { TextMeasurer } from './measure';
 
 /**
  * Floating pictures, shapes and charts anchored in a paragraph, with their `wp:positionH`/
@@ -21,6 +22,8 @@ export function paragraphFloats(
 	textBoxes?: TextBoxLayouts,
 	pageInCells = false,
 	hidden?: (run: TextRun) => boolean,
+	measurer?: TextMeasurer,
+	shortDateFormat?: string,
 ): LayoutFloat[] {
 	const floats: LayoutFloat[] = [];
 	let sourceOffset = 0;
@@ -46,7 +49,15 @@ export function paragraphFloats(
 				: {}),
 			...(image.chart
 				? {
-						chart: docxChartPaint(image.chart, image.widthPx, image.heightPx, theme, image.altText),
+						chart: docxChartPaint(
+							image.chart,
+							image.widthPx,
+							image.heightPx,
+							theme,
+							image.altText,
+							measurer,
+							shortDateFormat,
+						),
 					}
 				: {}),
 			partName: image.partName,
@@ -57,7 +68,7 @@ export function paragraphFloats(
 			contentType: image.contentType,
 			widthPx: image.widthPx,
 			heightPx: image.heightPx,
-			...shapePaint(image, theme, textBoxes),
+			...shapePaint(image, theme, textBoxes, undefined, shortDateFormat, measurer),
 			...inkPaint(image),
 			...(placement?.relativeFrom ? { relativeFromH: placement.relativeFrom } : {}),
 			...(placement?.align ? { alignH: placement.align } : {}),
@@ -70,6 +81,7 @@ export function paragraphFloats(
 				? { offsetYPercent: placement.offsetYPercent }
 				: {}),
 			...(placement?.wrapSidesPx ? { wrapSidesPx: placement.wrapSidesPx } : {}),
+			...(placement?.wrapPolygon ? { wrapPolygon: placement.wrapPolygon } : {}),
 			...(placement?.alignV ? { alignV: placement.alignV } : {}),
 			...(placement?.offsetYPx !== undefined ? { offsetYPx: placement.offsetYPx } : {}),
 			...(placement?.behindText ? { behindText: true } : {}),
@@ -86,7 +98,17 @@ export function floatsOf(
 	textBoxes?: TextBoxLayouts,
 	pageInCells = false,
 	hidden?: (run: TextRun) => boolean,
+	measurer?: TextMeasurer,
+	shortDateFormat?: string,
 ): { floats?: LayoutFloat[] } {
-	const floats = paragraphFloats(paragraph, theme, textBoxes, pageInCells, hidden);
+	const floats = paragraphFloats(
+		paragraph,
+		theme,
+		textBoxes,
+		pageInCells,
+		hidden,
+		measurer,
+		shortDateFormat,
+	);
 	return floats.length ? { floats } : {};
 }

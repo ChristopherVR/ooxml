@@ -309,7 +309,14 @@ export function tokenizeParagraph(paragraph: LayoutParagraph): {
 			});
 			tokens.push(...tokenizeRun(run.text.slice(run.marker.length), runIndex));
 		} else {
-			tokens.push(...tokenizeRun(run.text, runIndex, runKinsoku(paragraph, run)));
+			tokens.push(
+				...tokenizeRun(
+					run.text,
+					runIndex,
+					runKinsoku(paragraph, run),
+					paragraph.ideographicSpaceIsPadding,
+				),
+			);
 			glueAcrossRuns(paragraph, tokens, start);
 			// A page-relative text box needs a line on the new page, even without trailing text.
 			if (pastPageBreak && tokens.length === start && floatOffsets?.has(cursor))

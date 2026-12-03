@@ -54,12 +54,11 @@ export function vmlPictureShape(pict: XmlElement): XmlElement | undefined {
 /** The model fields of a resolved absolute VML picture. */
 export function vmlFloat(
 	shape: XmlElement,
-	data: XmlElement,
+	data?: XmlElement,
 ):
-	| Pick<
-			InlineImage,
-			'widthPx' | 'heightPx' | 'anchored' | 'placement' | 'pictureFill' | 'vmlFloat'
-	  >
+	| (Pick<InlineImage, 'widthPx' | 'heightPx' | 'anchored' | 'pictureFill' | 'vmlFloat'> & {
+			placement: PicturePlacement;
+	  })
 	| undefined {
 	const style = parseCssDeclarations(shape.getAttribute('style') ?? '');
 	const property = (name: string) => style.get(name)?.toLowerCase();
@@ -105,7 +104,7 @@ export function vmlFloat(
 		anchored: true,
 		vmlFloat: true,
 		placement,
-		...(isVmlPictureWashout(data)
+		...(data && isVmlPictureWashout(data)
 			? {
 					// Match the watermark painter's linear washout (`WASHOUT_SLOPE`, `WASHOUT_INTERCEPT`).
 					pictureFill: {

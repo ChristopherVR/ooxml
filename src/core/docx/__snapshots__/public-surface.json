@@ -404,6 +404,7 @@
 	"listMergeFields",
 	"listRevisions",
 	"loadDocx",
+	"loadWordHyphenation",
 	"matchesFormatCriteria",
 	"matchesParagraphFormat",
 	"mergeDocxSnapshots",

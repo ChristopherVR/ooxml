@@ -549,6 +549,18 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       non-interlaced PNGs still decode to pixels (#515).
 - [x] **P2** Compare headless export with Word on a pinned public DOCX sample. The comparison
       records page count, word sequences per line, and pixel differences (#492).
+- [ ] **P1** All 96 expanded fixtures must match native Word's page counts, text lines and RGB
+      raster pixels at 96 DPI. Run `scripts/docx-corpus/compare.py --require-exact` to enforce it.
+- [x] **P2** Clear inherited paragraph shading with a direct automatic fill, as Word does
+      in `tdf121111_fillStyleNone`.
+- [x] **P2** Write Word shape paths with 8-bit opacity and three-decimal RGB channels and
+      composite PDF pages in DeviceRGB. The interior fill in `tdf117028` matches Word, with
+      outline geometry still differing.
+- [x] **P2** Evaluate rounded-rectangle outlines at the whole-twip extent measured from Word's
+      native PDFs. The path and text placement in `tdf117028` still have small raster differences.
+- [x] **P2** Resolve horizontal text origins through the printer's physical grid and round PDF
+      text-matrix coordinates to Word's point precision. `tdf157628` now matches Word's raster
+      at 96 DPI, and the 1134-twip margin in `tdf119908_smart_hyphenation` uses Word's device column.
 - [x] **P2** Open the pinned public DOCX sample through the browser viewer, measure Print Layout
       page counts, and compare PDFs downloaded through File > Export with cached Word references
       (#492).
@@ -579,25 +591,48 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Centre flat area-chart labels between the top and bottom of their filled segment
       and use the authored fill opacity. The native PDF comparison for `tdf130031`
       shows its value labels inside the filled area.
-- [ ] **P2** Honour Windows short-date formats for applicable source-linked chart date axes
-      and keep the final date label within the chart frame (`tdf130031`).
+- [x] **P2** Reserve room in an automatic horizontal date axis for the first and final date
+      labels. `tdf130031` retains the complete final year in PDF.
+- [x] **P2** Use the source cell's date format and the host's short date for linked chart
+      axes. `tdf130031` now matches Word's extracted PDF text with the reference regional format.
+- [x] **P2** Move a wrapping autofitted text box and its anchor to the next page when the box
+      crosses the paper edge and fits on a fresh page. `tdf115719b` now matches Word's text lines.
+- [x] **P2** Preserve literal Unicode separators when reading XML 1.0 content. In
+      `tdf152983-1-min`, Word keeps the line separators inside the same text line.
+- [x] **P2** Match Word's line height for blank paragraphs and cells containing ordinary, en,
+      em or four-per-em spaces in an oversized font. `tdf153136` now matches Word's text lines.
+- [x] **P2** Use Word's unstyled cell margins in DOCX packages without a styles part.
+      `tdf109524` now matches Word pixel for pixel under the pinned comparison profile.
 - [x] **P2** Capture native Word PDFs for the 96 expanded fixtures. Word 16.0.20625 used
       Open and Repair for one fixture and Microsoft Print to PDF for another. The reference cache
       records these modes separately from the 94 standard exports.
 - [ ] **P2** The native Word and LibreOffice PDFs differ on missing bookmark fields in
       `tdf164905`, equation punctuation in `tdf170171`, and tab-separated text in
       `tdf106690-cell`. The export follows the observed Word behavior for those cases.
+- [ ] **P2** Draw run-level `w14:scene3d` text effects. In `tdf164905`, Word exports the
+      affected digits in the table of contents and headings as images, while the current
+      PDF export emits them as selectable text.
 - [x] **P2** Draw charts inside Word drawing groups in the editor, Print Layout and PDF export.
       The chart in `tdf124398_groupshapeChart` is visible and its original part survives a text edit.
 - [x] **P2** Keep authored X coordinates when scatter caches contain blanks, and draw scatter
       groups that share an axis pair with each group's line and marker styles.
       `tdf124398_groupshapeChart` shows both series and Word's four logarithmic X-axis ticks.
-- [ ] **P2** Match the vertical axis ticks and caption in `tdf124398_groupshapeChart` and support
-      editing and ungrouping chart members from the Word UI.
+- [x] **P2** Use round automatic tick units on scatter axes with fixed bounds and position rotated
+      manual axis titles in chart-frame coordinates. Charts inside drawing groups use the document
+      font metrics. The scatter chart in `tdf124398_groupshapeChart` has Word's nine vertical ticks.
+- [x] **P2** Use scatter series lines and markers in Word's automatic side legend. Recalculate
+      caption sequences in the text box story when laying out the page.
+      `tdf124398_groupshapeChart` matches Word's extracted text line by line.
+- [ ] **P2** Match the scatter chart's remaining visual geometry and support editing and ungrouping
+      chart members from the Word UI. Chapter resets and bookmark references in `SEQ` need native
+      verification.
 - [x] **P2** Keep the first paragraph visible in fixed-height table rows with automatic top
       paragraph spacing, as measured against Word and LibreOffice (`tdf117982`).
 - [x] **P2** Draw authored cartesian chart axis titles in Word Print Layout and PDF export,
       including wrapped text and the vertical placement of side titles (`tdf134676`).
+- [x] **P2** Measure Word's chart titles with the document font metrics and give the automatic
+      bottom axis title the same wrapping width and margin as Word. The native PDF text lines
+      match in `tdf134676`.
 - [x] **P2** Keep a rotated, vertically merged table cell in its printed page fragment. `tdf127118`
       now exports on two pages, as in Word and LibreOffice.
 - [ ] **P2** Explicit chart axis title positioning and text rotation need further native checks.
@@ -622,6 +657,15 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Keep modern continuous sections with the same bottom margin on the physical
       page that owns their footnote area. The LibreOffice `tdf139336` corpus case keeps all
       ten notes and paginates on one page, as Word does (#492).
+- [x] **P2** Lay out and draw tables inside footnotes and endnotes. `tdf146346` matches Word's
+      extracted PDF text line by line.
+- [x] **P2** Reserve the final paragraph's after spacing when splitting a table cell. Word's
+      widow control moves the whole row in `Cool15942_tableSplitRowReformat`, and both pages now
+      match its extracted PDF text line by line.
+- [x] **P2** Exact table row heights include the largest bottom cell margin, as documented in
+      MS-OI29500 17.4.80. This also sets the height of a header's table when it pushes body text down.
+- [ ] **P2** Footnote tables continue at whole-row boundaries. Layout within a split row
+      and vertical merges spanning a note continuation need native verification.
 - [x] **P2** Absorb a final manual page break carried by the section-ending paragraph when
       the boundary starts a page, or when the boundary is continuous in legacy compatibility
       mode. Preserve the separate paragraph mark when `w:splitPgBreakAndParaMark` is enabled
@@ -637,8 +681,28 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       wraps that anchor down the page. The release-corpus case beginning `25ec01633db3` matches
       Word's five-page pagination.
 - [ ] **P1** Exact text wrapping, borders and cell placement still differ across the 13-page
-      floating-table case. Unmerged floating continuations and continuations with repeated
-      headers, note references, or row groups too tall for a page still use the in-flow fallback.
+      floating-table case. Continuations with repeating headers, footnote references, or full-width
+      overlap still need native verification.
+- [x] **P2** Keep unmerged floating table fragments anchored when they break between intact
+      rows. The native PDF for `floattable-nosection-7in` shows the next paragraph next to the
+      continuation table. Word also writes line numbers with the body text before drawing the
+      floating table, as in `tdf167526`.
+- [x] **P2** Honor legacy floating-table position for margin-anchored tables and pictures positioned
+      outside a table cell. Export isolated solid vertical rules on Word's PDF device grid.
+      `tdf78727` now matches every raster pixel at 96 DPI.
+- [x] **P2** Position a nested floating table at its margin and text offsets when it fills the cell
+      beside an empty trailing anchor. Preserve the PDF paragraph mark after an explicit final
+      line break. `tdf170477` matches Word's extracted text on all five pages.
+- [x] **P2** Wrap text around an authored DrawingML contour using the polygon's extent on each
+      line. The chevron in `tdf143760_ContourToWrapOff` matches Word's extracted text line by line.
+- [x] **P2** Use the source edge regions when `tblLook` leaves those flags unspecified, and start
+      vertical banding after the first styled column. PDF shading uses Word's color precision
+      and gray color space. `tdf138020_all_rows_tblHeader` still differs at borders and fill edges.
+- [ ] **P2** Verify generated and rotated wrap contours and the gaps between disjoint parts of a
+      polygon. Remaining geometry and drawing differences in `tdf143760_ContourToWrapOff` still
+      change the raster.
+- [x] **P2** Preserve the table paragraph's terminating space in selectable PDF text. Adjacent
+      cell text joins on the same extracted line in `tdf133647`.
 - [x] **P2** Load Strict WordprocessingML in the shared Word loader used by the editor and PDF
       exporter. Strict namespace declarations, related SmartArt and universal page measurements
       load through the existing model; edited saves restore Strict namespace declarations (#517).
@@ -710,6 +774,15 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** Legacy form fields (FORMTEXT, FORMCHECKBOX, FORMDROPDOWN) are filled, toggled and
       picked, but their entry and exit macros, calculated results and number or date formats are
       not applied (`docx/parse-warnings.ts`).
+- [x] **P2** Refresh unlocked legacy form date and time results from their nested fields when
+      paginating. The PDF for `tdf79435_legacyInputFields` matches Word line by line when
+      replaying the reference export time.
+- [ ] **P2** Word uses the machine's configured date and time formats for a clock field without
+      an explicit picture. The shared exporter still uses its built-in defaults for these fields.
+- [x] **P2** Display legacy EQ overstrikes with independently raised and lowered text, preserving
+      instruction-run formatting. `tdf66401` matches the native PDF text with Arial Black supplied.
+- [ ] **P2** Legacy EQ arrays, fractions, radicals, nested expressions and other switches still
+      need display support. Overstrikes support left, center and right alignment.
 - [ ] **P2** DATE and TIME results name months and weekdays in the result run's `w:lang/@w:val`
       (through styles and document defaults; a month after a day number takes the contextual
       form, measured for Russian in Word 16), but AM/PM designators stay English, the `w:bidi`
@@ -721,6 +794,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       (`docx/layout/adapter.ts`, `src/ui/src/docx/list-marker-display.ts`).
 - [ ] **P1** Legacy VML text boxes and groups are preserved, but their geometry, text and
       placement are incomplete in Print Layout and PDF export (#511).
+- [x] **P2** Draw straight VML lines with authored endpoints, anchors and flips. The mirrored
+      line in `tdf137678_testVmlLineShapeMirroredY` matches Word's PDF raster at 96 DPI.
+- [x] **P2** Render a saved WMF preview inside an embedded OLE object without activating the
+      object. The selectable equation text in `tdf138465min` now matches Word's PDF lines.
+- [ ] **P2** Rectangular metafile clips keep the embedded equation in `mathtype` selectable
+      in PDF. Font substitution and placement still differ from the Word print reference.
 - [ ] **P1** Canvases (`wpc`), arbitrary VML text-box outlines, legacy VML WordArt and gradient
       or picture fills are preserved; rendering remains incomplete.
       DrawingML ink (`w14:contentPart`) is drawn and edited on the Draw tab (`docx/ink.test.ts`);
@@ -928,18 +1007,28 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       (`text/hyphenation.ts`, `docx/layout/hyphenate-line.ts`; verified in
       `text/hyphenation.test.ts`, `docx/hyphenation.test.ts`, `docx/layout/hyphenation.test.ts`).
       Non-English hyphenation dictionaries remain open.
+- [x] **P1** Modern justification avoids automatic hyphens when expanding spaces is sufficient.
+      Use a US English dictionary and limit compression when accepting a new hyphen.
+      `tdf119908_smart_hyphenation` matches Word's extracted text on all four pages.
+- [ ] **P2** Match the exact glyph advances and justified spacing in `tdf119908_smart_hyphenation`.
+- [x] **P2** Preserve ideographic spaces and use the fallback for localized font names saved with an
+      English alias. `tdf128375` matches Word's PDF text lines, and the stacked equation in
+      `tdf66401` keeps the full width of its padding spaces.
+- [ ] **P2** Match the glyph advances, first-line baseline and line-grid spacing in `tdf128375`.
 - [x] **P1** Body paragraph track-bottom hyphenation: `useWord2013TrackBottomHyphenation` moves
       the line (or only the word when explicitly false) to the next page or column.
       `allowHyphenationAtTrackBottom` keeps the hyphenated line in place (#519).
 - [ ] **P1** Compatibility mode: `docx/compatibility.ts` reads `w:compat` into one profile; mode 15
       versus 14 and earlier changes page-break spacing, footnote separators and columns, and the
-      width AutoFit tables size against (measured in modes 12, 14 and no mode). Legacy tables are
-      not outdented by the cell margin, and the other mode-dependent rules and most `w:compat`
+      width AutoFit tables size against (measured in modes 12, 14 and no mode). In a document without
+      a mode, Word aligns the first cell's text to an explicit table indent (`tdf128375`). Other
+      mode-dependent rules and most `w:compat`
       options (including `growAutofit` and `autofitToFirstFixedWidthCell`) are not applied.
 - [ ] **P1** Floating tables (`w:tblpPr`) are positioned by their anchors, offsets and alignment and
       text wraps on both sides (`layout/flow-floating-table.ts`, checked against Word 16 in
-      `__fixtures__/floating-table`). They stay on the page where they occur; tables that do not
-      fit, hold footnotes or merge cells vertically fall back to the flow. Tests cover the first
+      `__fixtures__/floating-table`). Splittable rows in ordinary single-column floats continue on
+      the next page and the body wraps beside them. `floattable-split` matches Word's extracted text.
+      Tables with footnotes and some anchored or merged cases still fall back to the flow. Tests cover the first
       fragment and continuation of oversized tables after a deleted anchor or a keep-with-next
       paragraph (#623, #624). Exact wrap and anchor positions for split floating tables, narrow
       wrap gaps, and floating tables in cells or on multi-column pages remain open.
@@ -948,6 +1037,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `w`/`h`/`hRule`), grouping consecutive matching paragraphs into one frame and registering
       wrap exclusions (`around`, `notBeside`, `none`) (`docx/layout/flow-text-frame.ts`,
       `docx/layout/text-frame.test.ts`).
+- [x] **P2** Move an overlapping body table below a text frame. In `tdf164500_framePrBeforeTable`,
+      the framed paragraphs and following tables match Word's extracted text lines.
 - [ ] **P2** East Asian layout: kinsoku (per-language default sets measured from Word 16,
       `w:strictFirstAndLastChars`, `w:noLineBreaksBefore`/`After`), `w:autoSpaceDE`/`DN` (a quarter
       em) and hanging punctuation in justified paragraphs (`w:overflowPunct`) are applied
@@ -958,9 +1049,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Body paragraphs with a `linesAndChars` document grid now apply the East Asian
       character-spacing adjustment and line pitch in Print Layout and PDF. The two lines and their
       baselines match LibreOffice on `tdf107359-char-pitch.docx` (`layout/document-grid.test.ts`).
-- [ ] **P2** Document grids still need exact horizontal distribution, the line-only and
-      `snapToChars` modes, and table-cell compatibility settings. Native Word reference PDFs
-      for the character-grid fixture remain pending.
+- [x] **P2** Body paragraphs with a line-only document grid respect its pitch. The native Word
+      PDF for `image-hyperlink` matches pixel for pixel at 96 DPI.
+- [ ] **P2** Document grids still need exact horizontal distribution in `snapToChars` mode and
+      table-cell compatibility settings.
 - [x] **P1** Thai, Lao, Khmer and Myanmar text breaks between grapheme clusters as Word 16 does
       (never inside a cluster; U+200B always breaks) (`text/complex-breaks.ts`). Measured on an
       install without a Thai editing language; dictionary word breaking is not modelled.

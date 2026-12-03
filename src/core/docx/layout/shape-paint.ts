@@ -4,6 +4,7 @@ import { drawingShapeSvg, shapeDefaultTextColor } from '../shape-svg';
 import type { ThemeCatalog } from '../theme-model';
 import type { LayoutObject } from './input';
 import type { TextBoxLayout, TextBoxLayouts } from './text-box-layout';
+import type { TextMeasurer } from './measure';
 
 /** One child text box inside a `wpg:wgp` group, positioned in the group's output pixel space. */
 export interface GroupTextBoxPaint {
@@ -88,6 +89,8 @@ export function shapePaint(
 	theme?: ThemeCatalog,
 	textBoxes?: TextBoxLayouts,
 	idPrefix?: string,
+	shortDateFormat?: string,
+	chartMeasurer?: TextMeasurer,
 ): Pick<LayoutObject, 'chart' | 'textBox' | 'textBoxLayout' | 'groupTextBoxes'> &
 	Partial<Pick<LayoutObject, 'widthPx' | 'heightPx'>> {
 	const layout = image.shape && image.textBoxContent ? textBoxes?.layout(image) : undefined;
@@ -111,6 +114,8 @@ export function shapePaint(
 		{ ...image, ...(shapeForSvg ? { shape: shapeForSvg } : {}), ...size },
 		theme,
 		idPrefix,
+		shortDateFormat,
+		chartMeasurer,
 	);
 	if (!svg || !image.shape) return {};
 	if (!image.textBoxContent) {

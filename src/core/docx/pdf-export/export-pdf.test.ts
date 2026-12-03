@@ -65,6 +65,35 @@ async function issueDocument(name: string) {
 }
 
 describe('exportDocxPdf', () => {
+	it('exports formatted EQ overstrikes as selectable text at their authored baselines', async () => {
+		const { model } = await docx(
+			'<w:p><w:r><w:t>Before</w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
+				'<w:r><w:instrText> EQ \\o(\\s\\up 12(</w:instrText></w:r>' +
+				'<w:r><w:rPr><w:sz w:val="24"/></w:rPr><w:instrText>Top\\</w:instrText></w:r>' +
+				'<w:r><w:rPr><w:sz w:val="24"/></w:rPr><w:instrText>,</w:instrText></w:r>' +
+				'<w:r><w:instrText>),\\s\\do 4(</w:instrText></w:r>' +
+				'<w:r><w:rPr><w:sz w:val="24"/></w:rPr><w:instrText>Bottom</w:instrText></w:r>' +
+				'<w:r><w:instrText>))</w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>' +
+				'<w:r><w:t>After</w:t></w:r></w:p>',
+		);
+		const reopened = await loadDocx(await saveDocx(model));
+		for (const doc of [model, reopened.model]) {
+			const { bytes } = await exportDocxPdf(doc, { measurer });
+			const { spans } = await (await openPdf(bytes)).page(0);
+			expect(spans.map(({ text }) => text).join('')).toContain('BeforeTop,BottomAfter');
+			const before = spans.find((span) => span.text === 'Before')!;
+			const top = spans.find((span) => span.text.startsWith('Top'))!;
+			const bottom = spans.find((span) => span.text === 'Bottom')!;
+			const after = spans.find((span) => span.text === 'After')!;
+			expect(top.fontSize).toBeCloseTo(12);
+			expect(before.y - top.y).toBeCloseTo(12, 0);
+			expect(bottom.y - before.y).toBeCloseTo(4, 0);
+			expect(bottom.x).toBeLessThan(top.x);
+			expect(after.x).toBeGreaterThan(bottom.x + bottom.width - 0.5);
+			expect(after.y).toBeCloseTo(before.y);
+		}
+	});
+
 	it('clears inherited colour for directly automatic text and list marks across save (#489)', async () => {
 		const { model } = await issueDocument('auto-color-over-style');
 		for (const document of [model, (await loadDocx(await saveDocx(model))).model]) {
@@ -151,6 +180,30 @@ describe('exportDocxPdf', () => {
 			expect(content).toContain('0.27451 0.509804 0.705882 rg');
 			expect(report.omitted).toEqual([]);
 		}
+	});
+
+	it('draws the cached WMF preview of an embedded OLE object as vectors', async () => {
+		// Placeable WMF with a single black diagonal.
+		const wmf = Buffer.from(
+			'183GmgAAAAAAABQAFABgAAAAAABxVwEACQAAAxYAAAABAAUAAAAAAAUAAAAUAgIAAgAFAAAAEwISABIAAwAAAAAA',
+			'base64',
+		);
+		const { model, media } = await docx(
+			`<w:p><w:r><w:object xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+				<v:shape style="width:15pt;height:15pt"><v:imagedata r:id="preview"/></v:shape>
+				<o:OLEObject Type="Embed" ProgID="Equation.3" r:id="equation"/>
+			</w:object></w:r></w:p>`,
+			{
+				'[Content_Types].xml':
+					'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="wmf" ContentType="image/x-wmf"/></Types>',
+				'word/media/preview.wmf': wmf,
+			},
+			`<Relationship Id="preview" Type="${R}/image" Target="media/preview.wmf"/>`,
+		);
+		const { bytes, report } = await exportDocxPdf(model, { measurer, ...(media && { media }) });
+		const { content } = inspect(bytes);
+		expect(content).toContain('2.5 2.5 m\n18.5 18.5 l\nS');
+		expect(report.omitted).toEqual([]);
 	});
 
 	it('paints the six block, row and cell tags in the Word tag colours', async () => {

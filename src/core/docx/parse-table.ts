@@ -1,7 +1,13 @@
 import { parsePercentageShading } from './percentage-shading';
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import { buildXml } from '../xml/index';
-import type { NestedTablePreview, TableCell, TableLook, TableRowProperties } from './table-model';
+import type {
+	NestedTablePreview,
+	TableCell,
+	TableConditionalEdges,
+	TableLook,
+	TableRowProperties,
+} from './table-model';
 import type { Paragraph, Revision, Table } from './model';
 import { children, first, getW, type XmlElement, WORD_NS } from './xml';
 import { canEditTableStructure, canRestructureTable } from './table-structure-check';
@@ -49,6 +55,36 @@ function nestedPreview(node: XmlElement): NestedTablePreview {
 	};
 }
 
+/** The first four bits of the transitional mask are the row and column edges. */
+function parseConditionalEdges(
+	properties: XmlElement | undefined,
+): TableConditionalEdges | undefined {
+	const style = first(properties, 'cnfStyle');
+	if (!style) return undefined;
+	const flags = ['firstRow', 'lastRow', 'firstColumn', 'lastColumn'] as const;
+	const names = [
+		...flags,
+		'oddVBand',
+		'evenVBand',
+		'oddHBand',
+		'evenHBand',
+		'firstRowFirstColumn',
+		'firstRowLastColumn',
+		'lastRowFirstColumn',
+		'lastRowLastColumn',
+	];
+	const val = getW(style, 'val');
+	const packed =
+		val && /^[01]{12}$/u.test(val) && !names.some((name) => getW(style, name) !== undefined)
+			? val
+			: undefined;
+	const edges: TableConditionalEdges = {};
+	for (const [i, name] of flags.entries()) {
+		if (onOffAttribute(style, name) === true || packed?.[i] === '1') edges[name] = true;
+	}
+	return Object.keys(edges).length ? edges : undefined;
+}
+
 function parseCell(
 	cell: XmlElement,
 	parseParagraph: (p: XmlElement, id: string) => Paragraph,
@@ -67,6 +103,8 @@ function parseCell(
 		),
 	};
 	if (control) result.contentControl = control;
+	const conditionalEdges = parseConditionalEdges(props);
+	if (conditionalEdges) result.conditionalEdges = conditionalEdges;
 	const gridSpan = parseUnsignedInteger(getW(first(props, 'gridSpan'), 'val'));
 	if (gridSpan !== undefined) result.gridSpan = gridSpan;
 	const vMerge = first(props, 'vMerge');
@@ -180,6 +218,8 @@ function parsePropertyChange(
 function parseRowProperties(row: XmlElement): TableRowProperties {
 	const trPr = first(row, 'trPr');
 	const result: TableRowProperties = {};
+	const conditionalEdges = parseConditionalEdges(trPr);
+	if (conditionalEdges) result.conditionalEdges = conditionalEdges;
 	const exceptions = first(row, 'tblPrEx');
 	if (exceptions) {
 		const layout = getW(first(exceptions, 'tblLayout'), 'type');

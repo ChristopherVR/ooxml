@@ -1,10 +1,13 @@
 import type { LineBoxFn } from './paragraph-layout';
 import type { LayoutFloatBox, LayoutPageBox } from './result';
+import type { Point } from '../../geometry/element-transform';
 
 /** Word's default distance between wrapped text and a picture's sides (`distL`/`distR`, 1/8 in). */
 const SIDE_DISTANCE_PX = 12;
 /** Narrower than this, a side is left empty and the line moves below the picture. */
 const MIN_SIDE_WIDTH_PX = 48;
+/** Word fills a side beside a floating table once it is wider than 18 pt (#594). */
+export const FLOATING_TABLE_MIN_SIDE_WIDTH_PX = 24;
 
 /** Where text may not go on a page, in page coordinates (CSS pixels). */
 export interface Exclusion {
@@ -20,6 +23,10 @@ export interface Exclusion {
 	minSideWidthPx?: number;
 	/** True when this exclusion comes from a floating table (`w:tblpPr`). */
 	fromTable?: true;
+	/** True when this exclusion comes from a legacy paragraph frame (`w:framePr`). */
+	fromTextFrame?: true;
+	/** The transformed wrap contour, with padding applied to the line's occupied interval. */
+	contour?: { vertices: Point[]; left: number; right: number };
 }
 
 /** Whether text wraps around a floating object (any wrapping but none, in front or behind). */
@@ -31,19 +38,66 @@ export function wrapsText(float: Pick<LayoutFloatBox, 'wrap'>): boolean {
 export function floatExclusion(
 	float: Pick<
 		LayoutFloatBox,
-		'xPx' | 'yPx' | 'widthPx' | 'heightPx' | 'wrap' | 'wrapText' | 'wrapSidesPx'
+		'xPx' | 'yPx' | 'widthPx' | 'heightPx' | 'wrap' | 'wrapText' | 'wrapSidesPx' | 'wrapPolygon'
 	>,
 ): Exclusion {
-	const left = float.wrapSidesPx?.left ?? SIDE_DISTANCE_PX;
-	const right = float.wrapSidesPx?.right ?? SIDE_DISTANCE_PX;
+	const authored =
+		float.wrap === 'tight' || float.wrap === 'through' ? float.wrapPolygon : undefined;
+	const left = authored?.leftPx ?? float.wrapSidesPx?.left ?? SIDE_DISTANCE_PX;
+	const right = authored?.rightPx ?? float.wrapSidesPx?.right ?? SIDE_DISTANCE_PX;
+	const vertices = authored?.vertices.map(({ x, y }) => ({
+		x: float.xPx + x * float.widthPx,
+		y: float.yPx + y * float.heightPx,
+	}));
+	let top = float.yPx;
+	let bottom = top + float.heightPx;
+	for (const point of vertices ?? []) {
+		top = Math.min(top, point.y);
+		bottom = Math.max(bottom, point.y);
+	}
 	return {
 		xPx: float.xPx - left,
-		yPx: float.yPx,
+		yPx: top,
 		widthPx: float.widthPx + left + right,
-		heightPx: float.heightPx,
+		heightPx: bottom - top,
 		topAndBottom: float.wrap === 'topAndBottom',
 		...(float.wrapText === 'bothSides' ? { bothSides: true } : {}),
+		...(vertices && { contour: { vertices, left, right } }),
 	};
+}
+
+/** Project a polygon's edges within the line's vertical band onto the horizontal axis. */
+function contourRange(contour: NonNullable<Exclusion['contour']>, top: number, bottom: number) {
+	let min = Infinity;
+	let max = -Infinity;
+	const include = (x: number) => {
+		min = Math.min(min, x);
+		max = Math.max(max, x);
+	};
+	const { vertices } = contour;
+	let a = vertices.at(-1)!;
+	for (const b of vertices) {
+		if (b.y >= top && b.y <= bottom) include(b.x);
+		const low = Math.min(a.y, b.y);
+		const high = Math.max(a.y, b.y);
+		for (const edge of [top, bottom])
+			if (edge > low && edge < high) include(a.x + ((b.x - a.x) * (edge - a.y)) / (b.y - a.y));
+		a = b;
+	}
+	return min <= max ? { start: min - contour.left, end: max + contour.right } : undefined;
+}
+
+function sameContour(a: Exclusion['contour'], b: Exclusion['contour']): boolean {
+	if (!a || !b) return a === b;
+	return (
+		a.left === b.left &&
+		a.right === b.right &&
+		a.vertices.length === b.vertices.length &&
+		a.vertices.every((p, i) => {
+			const q = b.vertices[i];
+			return q && Math.round(p.x) === Math.round(q.x) && Math.round(p.y) === Math.round(q.y);
+		})
+	);
 }
 
 export function floatExclusions(floats: readonly LayoutFloatBox[]): Exclusion[] {
@@ -70,6 +124,7 @@ export function wrapExclusions(pages: LayoutPageBox[]): Map<number, Exclusion[]>
 						widthPx: (block.widthPx ?? 0) + frame.hSpacePx * 2,
 						heightPx: frame.frameHeightPx + frame.vSpacePx * 2,
 						topAndBottom: frame.wrap === 'notBeside',
+						fromTextFrame: true,
 						...(frame.wrap === 'around' ? { bothSides: true } : {}),
 					});
 					continue;
@@ -83,8 +138,7 @@ export function wrapExclusions(pages: LayoutPageBox[]): Map<number, Exclusion[]>
 					heightPx: block.heightPx + distance.topPx + distance.bottomPx,
 					topAndBottom: false,
 					bothSides: true,
-					// Word fills side space beside a floating table once it is wider than 18 pt (24 px) (#594).
-					minSideWidthPx: 24,
+					minSideWidthPx: FLOATING_TABLE_MIN_SIDE_WIDTH_PX,
 					fromTable: true,
 				});
 			}
@@ -109,6 +163,7 @@ function sameExclusionList(
 			Math.round(x.widthPx) !== Math.round(y.widthPx) ||
 			Math.round(x.heightPx) !== Math.round(y.heightPx) ||
 			x.topAndBottom !== y.topAndBottom ||
+			!sameContour(x.contour, y.contour) ||
 			Boolean(x.bothSides) !== Boolean(y.bothSides)
 		)
 			return false;
@@ -162,9 +217,12 @@ export function lineBoxesFor(
 		for (const exclusion of exclusions) {
 			const overlapsLine =
 				exclusion.yPx < top + heightPx && exclusion.yPx + exclusion.heightPx > top;
-			const start = exclusion.xPx - columnLeftPx;
-			const end = start + exclusion.widthPx;
-			if (!overlapsLine || end <= 0 || start >= columnWidthPx) continue;
+			if (!overlapsLine) continue;
+			const interval = exclusion.contour && contourRange(exclusion.contour, top, top + heightPx);
+			if (exclusion.contour && !interval) continue;
+			const start = (interval?.start ?? exclusion.xPx) - columnLeftPx;
+			const end = (interval?.end ?? exclusion.xPx + exclusion.widthPx) - columnLeftPx;
+			if (end <= 0 || start >= columnWidthPx) continue;
 			if (
 				track &&
 				exclusion.yPx <= track.topPx &&

@@ -90,6 +90,28 @@ describe('automatic hyphenation in layoutParagraph', () => {
 		expect(allLines(input, 100)).toEqual(['See', 'formatting']);
 	});
 
+	it('expands spaces on a justified line before inserting an automatic hyphen', () => {
+		const words = Array<string>(13).fill('a').join(' ');
+		const input = paragraph([{ text: `${words} formatting` }], {
+			align: 'justify',
+			hyphenation: { zoneTwips: twips(0) },
+		});
+		expect(allLines(input, 300)).toEqual([words, 'formatting']);
+		expect(allLines({ ...input, squeezeJustifiedSpaces: false }, 300)).toEqual([
+			`${words} for-`,
+			'matting',
+		]);
+	});
+
+	it('chooses the automatic break that keeps justified spaces closer to natural width', () => {
+		const words = Array<string>(10).fill('a').join(' ');
+		const input = paragraph([{ text: `${words} formatting` }], {
+			align: 'justify',
+			hyphenation: { zoneTwips: twips(0) },
+		});
+		expect(allLines(input, 250)).toEqual([`${words} for-`, 'matting']);
+	});
+
 	it('splits overflowing words with a visible hyphen and preserves source offsets', () => {
 		const text = 'See formatting';
 		const input = paragraph([{ text }], { hyphenation: { zoneTwips: twips(0) } });

@@ -6,7 +6,11 @@ import type { DrawingTextSpacing } from '../../drawingml/types';
 import { chartPointsToPixels } from './chart-appearance';
 import type { ChartTitleText } from './chart-title-text';
 import { wrapStyledRuns } from '../../text/wrap-styled-runs';
-import { hasManualLayoutFields, resolveManualLayoutRect } from '../manual-layout';
+import {
+	hasManualLayoutFields,
+	resolveManualLayoutRect,
+	type ChartLayoutRect,
+} from '../manual-layout';
 
 function spacing(
 	value: DrawingTextSpacing | undefined,
@@ -30,12 +34,13 @@ export function chartRichTitleSvg(
 	options: ChartSvgOptions = {},
 	frameHeight = 400,
 	part: 'title' | 'axisTitle' = 'title',
-): { markup: string; height: number } | undefined {
+	wrapWidth = width,
+): { markup: string; height: number; bounds: ChartLayoutRect } | undefined {
 	if (!model.title) return undefined;
 	const base = chartTextAttributes(model, part, part === 'axisTitle' ? 12 : 14);
 	// Native automatic title boxes use 80% of chart width, with 8 CSS pixels of inner padding.
 	// Manual text boxes and platform-specific font layout still need separate comparisons.
-	const capacity = Math.max(1, width * 0.8 - 8);
+	const capacity = Math.max(1, Math.min(width - 8, wrapWidth * 0.8 - 8));
 	if (
 		part === 'title' &&
 		!model.titleText &&
@@ -180,5 +185,6 @@ export function chartRichTitleSvg(
 			? `<g data-chart-title-layout="true" transform="translate(${n(manual.x - automatic.x)} ${n(manual.y - automatic.y)})">${markup}</g>`
 			: markup,
 		height: Math.max(24, height),
+		bounds: automatic,
 	};
 }

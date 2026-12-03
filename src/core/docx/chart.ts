@@ -190,6 +190,18 @@ export async function resolveChartPart(
 		const palette = colorsXml ? chartColorStyleId(colorsXml) : undefined;
 		if (palette !== undefined) chart.colorPalette = palette;
 		if (readBytes) {
+			if (
+				chart.workbookPartName &&
+				chartSpace.plotArea.axes.some(
+					(axis) => axis.kind === 'date' && axis.numberFormat?.sourceLinked,
+				)
+			) {
+				const workbook = chart.workbookPartName;
+				const { readDateAxisSourceFormats } = await import('../chart/workbook/date-axis-formats');
+				await readDateAxisSourceFormats(chartSpace, () => readBytes(workbook)).catch(() => {
+					// Broken or unavailable workbook, so the axis still has its cached chart format.
+				});
+			}
 			const pictures = await chartSpacePictureSources(chartSpace, chart.partName, rels, readBytes);
 			if (Object.keys(pictures).length) chartSpace.pictureSources = pictures;
 		}

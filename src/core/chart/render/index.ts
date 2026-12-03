@@ -21,6 +21,7 @@ export type {
 	ChartTrendlineView,
 } from './chart-view-analysis';
 export { renderChartSvg, type ChartSvgOptions } from './chart-svg';
+export { chartFontSpec } from './chart-svg-text-metrics';
 export {
 	chartAccessibleName,
 	chartDataDescription,

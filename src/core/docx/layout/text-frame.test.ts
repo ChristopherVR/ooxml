@@ -306,6 +306,42 @@ describe('text frame positioning', () => {
 });
 
 describe('consecutive framed paragraphs and wrapping', () => {
+	it('places an overlapping body table below the text frame', () => {
+		const result = layoutDocument(
+			{
+				sections: [
+					{
+						page,
+						blocks: [
+							paragraph('frame', 'Framed', {
+								textFrame: {
+									widthPx: 200,
+									relativeFromH: 'column',
+									relativeFromV: 'paragraph',
+									offsetXPx: 0,
+									offsetYPx: 0,
+									hSpacePx: 0,
+									vSpacePx: 0,
+									wrap: 'around',
+								},
+							}),
+							{
+								kind: 'table',
+								id: 'table',
+								widthPx: 80,
+								rows: [{ cells: [{ widthPx: 80, paragraphs: [paragraph('cell')] }] }],
+							},
+						],
+					},
+				],
+			},
+			measurer,
+		);
+		const table = result.pages[0]?.columns[0]?.blocks.find((block) => block.kind === 'table');
+		expect(table?.yPx).toBe(20);
+		expect(table?.xPx ?? 0).toBe(0);
+	});
+
 	it('groups consecutive paragraphs with matching framePr into one frame and wraps text around the whole frame', () => {
 		const sharedFrame: ParagraphFrame = {
 			widthTwips: twips(3000), // 200px

@@ -33,9 +33,11 @@ export function applyDocumentGrid(
 	block: LayoutBlock,
 	grid: SectionDocumentGrid | undefined,
 ): LayoutBlock {
-	if (block.kind !== 'paragraph' || grid?.type !== 'linesAndChars') return block;
+	if (block.kind !== 'paragraph' || (grid?.type !== 'linesAndChars' && grid?.type !== 'lines'))
+		return block;
 	const gridLinePitchPx = grid.linePitchTwips ? twipsToPx(grid.linePitchTwips) : 0;
-	const spacingPx = ptToPx((grid.charSpace ?? 0) / CHAR_SPACE_UNITS_PER_POINT);
+	const spacingPx =
+		grid.type === 'linesAndChars' ? ptToPx((grid.charSpace ?? 0) / CHAR_SPACE_UNITS_PER_POINT) : 0;
 	return {
 		...block,
 		...(gridLinePitchPx > 0 && block.snapToGrid !== false && { gridLinePitchPx }),

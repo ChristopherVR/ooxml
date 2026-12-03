@@ -6,6 +6,7 @@ import { twips } from '../units';
 import { applyDocumentGrid } from './document-grid';
 import { layoutDocumentModel } from './layout';
 import { createFakeMeasurer } from './measure';
+import { layoutParagraph } from './paragraph-layout';
 
 describe('Word section document grid', () => {
 	it('wraps the saved CJK text into the two grid lines produced by LibreOffice', async () => {
@@ -47,5 +48,30 @@ describe('Word section document grid', () => {
 			],
 		});
 		expect(block).not.toHaveProperty('gridLinePitchPx');
+	});
+
+	it('uses the line-only pitch in layout without changing East Asian advances', () => {
+		const paragraph = {
+			kind: 'paragraph' as const,
+			id: 'line-grid',
+			runs: [{ text: '中文\n中文', fontSizePt: 12 }],
+		};
+		const grid = {
+			type: 'lines' as const,
+			linePitchTwips: twips(360),
+			charSpace: 4096 * 6,
+		};
+		const withGrid = applyDocumentGrid(paragraph, grid);
+		const optedOut = applyDocumentGrid({ ...paragraph, snapToGrid: false }, grid);
+		if (withGrid.kind !== 'paragraph' || optedOut.kind !== 'paragraph')
+			throw new Error('Expected paragraph layout inputs');
+		const measurer = createFakeMeasurer();
+		const snapped = layoutParagraph(withGrid, 400, measurer, () => {}).lines;
+		const natural = layoutParagraph(optedOut, 400, measurer, () => {}).lines;
+		expect(snapped.map(({ heightPx }) => heightPx)).toEqual([24, 24]);
+		expect(natural[0]!.heightPx).toBeLessThan(24);
+		expect(snapped[0]?.fragments.map(({ widthPx }) => widthPx)).toEqual(
+			natural[0]?.fragments.map(({ widthPx }) => widthPx),
+		);
 	});
 });

@@ -180,7 +180,7 @@ export function layoutRow(
 	const minimumHeightPx = row.heightRule !== 'exact' && row.heightPx ? row.heightPx + topBorder : 0;
 	const heightPx =
 		row.heightRule === 'exact' && row.heightPx !== undefined
-			? row.heightPx
+			? row.heightPx + Math.max(0, ...row.cells.map((cell) => cell.padding?.bottom ?? 0))
 			: Math.max(content, minimumHeightPx);
 	if (frameBorders) for (const cell of geometry) cell.alignmentHeightPx = heightPx;
 	const trailing = laidOut.map((cell) => cell.trailingPx);

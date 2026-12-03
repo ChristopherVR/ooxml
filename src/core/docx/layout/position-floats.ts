@@ -79,7 +79,10 @@ function tableFloats(
 								true,
 							),
 						);
-					else if (float.layoutInCell === false)
+					else if (float.layoutInCell === false) {
+						// Word's legacy paragraph frame inside a floating table starts at the
+						// row's offset in the story, before the page's top margin is added.
+						const paragraphTop = table.floating ? rowTop - originYPx : rowTop;
 						boxes.push(
 							floatBox(
 								box.blockId,
@@ -87,10 +90,11 @@ function tableFloats(
 								index,
 								placeInFrames(
 									float,
-									pageFrames(page, column, { topPx: rowTop, heightPx: row.heightPx }),
+									pageFrames(page, column, { topPx: paragraphTop, heightPx: row.heightPx }),
 								),
 							),
 						);
+					}
 				}
 			}
 		});

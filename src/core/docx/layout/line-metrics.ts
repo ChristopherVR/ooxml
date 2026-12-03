@@ -86,6 +86,11 @@ export function tokenExtent(
 /** Where Word puts the baseline of a line with exact spacing, as a share of the line height. */
 const EXACT_BASELINE_RATIO = 0.8;
 
+/** Word treats en, em and four-per-em spaces like ordinary spaces for line height. */
+export function isLineHeightSpacing(text: string): boolean {
+	return /^[ \t\n\u2002\u2003\u2005]*$/u.test(text);
+}
+
 /**
  * A line's height and baseline: the tallest extent above and below the baseline over its tokens
  * (inline pictures sit on the baseline), scaled by the paragraph's line spacing. At-least
@@ -114,9 +119,11 @@ export function lineMetrics(
 	let textSizePx = 0;
 	let marker: { above: number; below: number; sizePx: number } | undefined;
 	// A run that holds only spaces or tabs does not make a line taller than its other text (#393, #602).
-	const spaceOnly = (token: BreakToken) =>
-		(token.kind === 'space' || token.kind === 'tab') &&
-		!paragraph.runs[token.runIndex]?.text.trim();
+	const spaceOnly = (token: BreakToken) => {
+		const text = paragraph.runs[token.runIndex]?.text;
+		if (token.kind === 'space' || token.kind === 'tab') return !text?.trim();
+		return token.kind === 'word' && !!text && isLineHeightSpacing(text);
+	};
 	const hasText = placed.some(
 		({ token }) => !spaceOnly(token) && !paragraph.runs[token.runIndex]?.marker,
 	);
@@ -129,7 +136,7 @@ export function lineMetrics(
 	}
 	for (const { token } of placed) {
 		const run = paragraph.runs[token.runIndex];
-		if (hasText && spaceOnly(token)) continue;
+		if (!run?.marker && (hasText || paragraph.emptyLineFont) && spaceOnly(token)) continue;
 		const metrics = run?.object?.noteSeparator
 			? fontMetrics(measurer, fonts[token.runIndex] ?? fontOf(run))
 			: undefined;

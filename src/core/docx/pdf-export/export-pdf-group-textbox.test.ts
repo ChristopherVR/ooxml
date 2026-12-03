@@ -23,7 +23,7 @@ const A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const WPS_NS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
 const WPG_NS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup';
 
-function makeShapeXml(wEmu: number, hEmu: number): string {
+function makeShapeXml(wEmu: number, hEmu: number, caption = ''): string {
 	return `<wps:wsp>
   <wps:cNvPr id="2" name="Box"/>
   <wps:cNvSpPr txBox="1"/>
@@ -63,16 +63,17 @@ function makeShapeXml(wEmu: number, hEmu: number): string {
           <w:t>Yellow</w:t>
         </w:r>
       </w:p>
+      ${caption}
     </w:txbxContent>
   </wps:txbx>
   <wps:bodyPr lIns="91440" tIns="45720" rIns="91440" bIns="45720" anchor="t"/>
 </wps:wsp>`;
 }
 
-function makeDocxBytes(grouped: boolean): Uint8Array {
+function makeDocxBytes(grouped: boolean, fields?: { box: string; body: string }): Uint8Array {
 	const wEmu = 3657600; // 4 in = 288 pt
 	const hEmu = 1828800; // 2 in = 144 pt
-	const wsp = makeShapeXml(wEmu, hEmu);
+	const wsp = makeShapeXml(wEmu, hEmu, fields?.box);
 	const graphicData = grouped
 		? `<a:graphicData uri="${WPG_NS}"><wpg:wgp>
   <wpg:cNvGrpSpPr/>
@@ -84,6 +85,7 @@ function makeDocxBytes(grouped: boolean): Uint8Array {
 	const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="${W_NS}" xmlns:wp="${WP_NS}" xmlns:a="${A_NS}" xmlns:wps="${WPS_NS}" xmlns:wpg="${WPG_NS}">
   <w:body>
+    ${fields?.body ?? ''}
     <w:p>
       <w:r>
         <w:drawing>
@@ -118,6 +120,27 @@ function makeDocxBytes(grouped: boolean): Uint8Array {
 }
 
 describe('PDF export of a grouped text box (#565)', () => {
+	it('updates the caption sequence in the box independently of the body', async () => {
+		const caption = (label: string, switches: string) =>
+			`<w:p><w:r><w:t xml:space="preserve">${label} </w:t></w:r><w:fldSimple w:instr="SEQ Figure ${switches}"><w:r><w:t>77</w:t></w:r></w:fldSimple></w:p>`;
+		const { model } = await loadDocx(
+			makeDocxBytes(true, {
+				body: caption('Body', '\\r 8'),
+				box:
+					caption('Figure', '\\* ARABIC') +
+					caption('Repeated', '\\c') +
+					caption('Next', '\\* Roman'),
+			}),
+		);
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		const text = page.spans.map((span) => span.text).join('');
+		expect(text).toContain('Body 8');
+		expect(text).toContain('Figure 1');
+		expect(text).toContain('Repeated 1');
+		expect(text).toContain('Next II');
+	});
+
 	it('preserves run formatting and top anchor just like a standalone text box', async () => {
 		const groupedModel = (await loadDocx(makeDocxBytes(true))).model;
 		const standaloneModel = (await loadDocx(makeDocxBytes(false))).model;

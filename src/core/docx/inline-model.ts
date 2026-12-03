@@ -178,6 +178,12 @@ export interface PicturePlacement {
 	 * `distR` (1/8 in when absent) plus the `wp:effectExtent` margin on that side.
 	 */
 	wrapSidesPx?: { left: number; right: number };
+	/** Authored wrap vertices as fractions of the extent, with distances from the contour. */
+	wrapPolygon?: {
+		vertices: readonly import('../geometry/element-transform').Point[];
+		leftPx: number;
+		rightPx: number;
+	};
 	/**
 	 * `layoutInCell="0"`: an object anchored in a table cell is positioned on the page instead of in
 	 * the cell. Word honours it only before compatibility mode 15; absent means the default, `1`.

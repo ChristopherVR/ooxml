@@ -27,6 +27,6 @@ export function* pictureTree(pictures: Iterable<DocxPdfPicture>): Generator<Docx
 
 export function* pagePictures(page: LayoutPageBox): Generator<DocxPdfPicture> {
 	for (const column of page.columns) yield* blockPictures(column.blocks);
-	for (const note of page.footnotes ?? []) yield* blockPictures(note.paragraphs);
+	for (const note of page.footnotes ?? []) yield* blockPictures(note.blocks ?? note.paragraphs);
 	yield* page.floats ?? [];
 }

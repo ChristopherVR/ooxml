@@ -77,6 +77,8 @@ export interface LayoutRun {
 	 * `w:lang/@w:eastAsia`); absent, the run's characters are never kept off a line start or end.
 	 */
 	kinsokuLanguage?: import('../../text/kinsoku').KinsokuLanguage;
+	/** Proofing language inherited from the Word run, for automatic hyphenation. */
+	language?: string;
 	/** Bidirectional embedding (`w:dir`) and override (`w:bdo`) wrappers around this run, outermost first. */
 	bidiControls?: readonly import('../../text/bidi').BidiControl[];
 	/** Run-level RTL flag (`w:rtl`). */
@@ -115,6 +117,8 @@ export interface LayoutObject {
 	textBox?: import('../inline-model').TextBoxContent;
 	/** That content laid out by this engine inside the shape (`text-box-layout.ts`), for Print Layout. */
 	textBoxLayout?: import('./text-box-layout').TextBoxLayout;
+	/** Formatted text drawn inside an inline equation field. */
+	inlineText?: import('./text-box-layout').TextBoxLayout;
 	/** Child text boxes of a `wpg:wgp` group, laid out inside their respective child shapes. */
 	groupTextBoxes?: import('./shape-paint').GroupTextBoxPaint[];
 	/** Native note separator rule, drawn without loading a media part. */
@@ -151,6 +155,7 @@ export interface LayoutFloat extends LayoutObject {
 	offsetYPercent?: number;
 	/** Clear space left and right of a wrapping object (`distL`/`distR` plus `effectExtent`). */
 	wrapSidesPx?: { left: number; right: number };
+	wrapPolygon?: NonNullable<import('../inline-model').PicturePlacement['wrapPolygon']>;
 	behindText?: boolean;
 	wrap?: string;
 	/** `wrapText` of a square, tight or through wrap (bothSides, left, right, largest). */
@@ -188,6 +193,8 @@ export interface LayoutParagraphBorders {
 export interface LayoutNote {
 	id: string;
 	paragraphs: LayoutParagraph[];
+	/** Ordered story content when the note includes tables. */
+	blocks?: LayoutBlock[];
 }
 
 export type ParagraphAlign = 'left' | 'center' | 'right' | 'justify';
@@ -201,6 +208,7 @@ export interface LayoutHyphenation {
 	consecutiveLimit?: number;
 	/** `w:doNotHyphenateCaps`: skip ALL-CAPS words during automatic hyphenation. */
 	doNotHyphenateCaps?: boolean;
+	englishDictionary?: import('../../text/hyphenation').HyphenationDictionary;
 }
 
 /** A text frame (`w:framePr`) placing one or more consecutive paragraphs out of the text flow. */
@@ -230,6 +238,8 @@ export interface LayoutParagraph {
 	squeezeJustifiedSpaces?: false;
 	/** Soft line breaks leave justified lines at their natural width. */
 	doNotExpandShiftReturn?: true;
+	/** An overstrike operand uses ideographic spaces as fixed-width padding. */
+	ideographicSpaceIsPadding?: true;
 	/** Mandatory paragraph after a table, outside the preceding table's column balance. */
 	afterTableSectionBreak?: boolean;
 	kind: 'paragraph';

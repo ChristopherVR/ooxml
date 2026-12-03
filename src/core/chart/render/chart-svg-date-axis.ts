@@ -5,9 +5,16 @@ import type { Rect } from './chart-svg-util';
 import { text } from './chart-svg-util';
 import { chartTextAttributes } from './chart-svg-appearance';
 import { strokeAttributes } from './chart-svg-analysis';
+import { chartTextWidth, type ChartSvgOptions } from './chart-svg-text-metrics';
 
 /** A date axis keeps source indices while ordering its marks on a continuous calendar scale. */
-export function chartDateAxis(model: ChartViewModel, plot: Rect, out: string[]) {
+export function chartDateAxis(
+	model: ChartViewModel,
+	auto: Rect,
+	out: string[],
+	labelBounds?: Rect,
+	options: ChartSvgOptions = {},
+) {
 	const axis = model.axes?.category?.source;
 	const values = model.dateCategories;
 	if (axis?.kind !== 'date' || !values?.length) return undefined;
@@ -20,11 +27,6 @@ export function chartDateAxis(model: ChartViewModel, plot: Rect, out: string[]) 
 	const min = axis.scaling.min ?? points[0]!.value;
 	const max = axis.scaling.max ?? points.at(-1)!.value;
 	if (!Number.isFinite(min) || !Number.isFinite(max) || max < min) return undefined;
-	const position = (value: number) => {
-		const ratio = max === min ? 0.5 : (value - min) / (max - min);
-		const t = axis.scaling.orientation === 'maxMin' ? 1 - ratio : ratio;
-		return model.horizontal ? plot.y + plot.h * (1 - t) : plot.x + plot.w * t;
-	};
 	const visible = points.filter((p) => p.value >= min && p.value <= max);
 	const unitOf = (unit: string | undefined): 'days' | 'months' | 'years' =>
 		unit === 'months' || unit === 'years' ? unit : 'days';
@@ -38,6 +40,35 @@ export function chartDateAxis(model: ChartViewModel, plot: Rect, out: string[]) 
 	);
 	const attrs = chartTextAttributes(model, 'categoryAxis')!;
 	const size = attrs.size ?? 10;
+	const source = axis.numberFormat?.sourceLinked ? axis.dateAxisSourceFormat : undefined;
+	const formatCode =
+		source?.code ??
+		(source?.id === 14 ? options.shortDateFormat : undefined) ??
+		axis.numberFormat?.formatCode;
+	const labels = ticks.map((serial, index) =>
+		axis.deleted ||
+		model.dataTable ||
+		axis.tickLabelPosition === 'none' ||
+		index % Math.max(1, axis.tickLabelSkip ?? 1)
+			? undefined
+			: formatDate(excelSerialToDate(serial, model.date1904), unit, formatCode),
+	);
+	let plot = auto;
+	if (labelBounds && !model.horizontal) {
+		// A date scale centres its end labels on the plot edges. Reserve enough room for each
+		// label before placing the grid, ticks and series on the same shortened scale.
+		let halfLabel = 0;
+		for (const label of labels)
+			if (label) halfLabel = Math.max(halfLabel, chartTextWidth(label, attrs, options) / 2);
+		const left = Math.max(auto.x, labelBounds.x + halfLabel);
+		const right = Math.min(auto.x + auto.w, labelBounds.x + labelBounds.w - halfLabel);
+		if (right > left) plot = { ...auto, x: left, w: right - left };
+	}
+	const position = (value: number) => {
+		const ratio = max === min ? 0.5 : (value - min) / (max - min);
+		const t = axis.scaling.orientation === 'maxMin' ? 1 - ratio : ratio;
+		return model.horizontal ? plot.y + plot.h * (1 - t) : plot.x + plot.w * t;
+	};
 	const y = axis.position === 't' ? plot.y : plot.y + plot.h;
 	const paint = model.axes?.category?.line;
 	const stroke = { color: paint?.color ?? '#BFBFBF', width: paint?.width ?? 1 };
@@ -66,18 +97,8 @@ export function chartDateAxis(model: ChartViewModel, plot: Rect, out: string[]) 
 	};
 	ticks.forEach((serial, index) => {
 		if (index % Math.max(1, axis.tickMarkSkip ?? 1) === 0) mark(serial, axis.majorTickMark, 4);
-		if (
-			axis.deleted ||
-			model.dataTable ||
-			axis.tickLabelPosition === 'none' ||
-			index % Math.max(1, axis.tickLabelSkip ?? 1)
-		)
-			return;
-		const label = formatDate(
-			excelSerialToDate(serial, model.date1904),
-			unit,
-			axis.numberFormat?.formatCode,
-		);
+		const label = labels[index];
+		if (label === undefined) return;
 		if (model.horizontal)
 			out.push(text(plot.x - 4, position(serial) + size * 0.3, label, { ...attrs, anchor: 'end' }));
 		else {
@@ -108,6 +129,7 @@ export function chartDateAxis(model: ChartViewModel, plot: Rect, out: string[]) 
 		))
 			mark(serial, axis.minorTickMark, 2.5);
 	return {
+		plot,
 		order: visible.map((p) => p.index),
 		band: (index: number) => position(values[index] ?? min),
 		bandSize: (model.horizontal ? plot.h : plot.w) / Math.max(1, max - min + 1),

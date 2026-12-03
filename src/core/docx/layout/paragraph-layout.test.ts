@@ -97,6 +97,7 @@ describe('layoutParagraph alignment', () => {
 			// The paragraph mark after a terminal break takes an empty line of its own (#429).
 			'',
 		]);
+		expect(result.lines.at(-1)?.trailingBreakMark).toMatchObject({ xPx: 0 });
 		expect(
 			result.lines.flatMap((line) =>
 				line.fragments.filter((f) => f.text === ' ').map((f) => f.widthPx),

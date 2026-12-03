@@ -70,7 +70,7 @@ export const FONT_SUBSTITUTION_MAP: Record<string, readonly string[]> = {
 	'MS PGothic': ['Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', 'sans-serif'],
 	'MS PMincho': ['Noto Serif CJK JP', 'Hiragino Mincho ProN', 'Yu Mincho', 'serif'],
 	'MS Gothic': ['Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', 'sans-serif'],
-	'MS Mincho': ['Noto Serif CJK JP', 'Hiragino Mincho ProN', 'Yu Mincho', 'serif'],
+	'MS Mincho': ['Noto Serif CJK JP', 'Hiragino Mincho ProN', 'Yu Mincho', 'Yu Gothic', 'serif'],
 	SimSun: ['Noto Serif CJK SC', 'STSong', 'serif'],
 	SimHei: ['Noto Sans CJK SC', 'STHeiti', 'sans-serif'],
 	'Microsoft YaHei': ['Noto Sans CJK SC', 'PingFang SC', 'sans-serif'],

@@ -18,7 +18,8 @@ async function exportFixture(name: string) {
 	return { pdf: await openPdf(bytes), report, media };
 }
 
-const linesOf = (page: PdfPageContent) => pageLines(page.index, page.spans).lines;
+const linesOf = (page: PdfPageContent) =>
+	pageLines(page.index, page.spans).lines.map((line) => ({ ...line, text: line.text.trimEnd() }));
 const compact = (text: string) => text.replace(/\s+/gu, '');
 
 describe('Word PDF export with LibreOffice regression fixtures', () => {
@@ -32,7 +33,12 @@ describe('Word PDF export with LibreOffice regression fixtures', () => {
 		expect(Math.max(...body.map((span) => span.y))).toBeLessThan(
 			Math.min(...footer.map((span) => span.y)),
 		);
-		expect(linesOf(await pdf.page(1)).map((line) => line.text)).toContain('Shape: Rectangle');
+		const second = await pdf.page(1);
+		const rightColumnText = second.spans
+			.filter((span) => span.x > second.width / 2)
+			.map((span) => span.text)
+			.join(' ');
+		expect(rightColumnText).toMatch(/Shape:\s+Rectangle/u);
 		const landscape = await pdf.page(2);
 		expect(landscape.width).toBeGreaterThan(landscape.height);
 		expect(landscape.spans).toEqual([]);
@@ -63,12 +69,11 @@ describe('Word PDF export with LibreOffice regression fixtures', () => {
 		const { pdf, report } = await exportFixture('tdf134676');
 		expect(pdf.pageCount).toBe(1);
 		expect(report.omitted).toEqual([]);
-		const text = linesOf(await pdf.page(0))
-			.map((line) => line.text)
-			.join(' ');
-		expect(text).toContain(
-			'In Word the default length of the axis title box is about to 80% of the length of the chart area.',
+		const lines = linesOf(await pdf.page(0)).map((line) => line.text);
+		expect(lines).toContain(
+			'In Word the default length of the axis title box is about to 80% of the length of the',
 		);
+		expect(lines).toContain('chart area.');
 	});
 
 	it('paginates a merged cell with bottom-to-top text across two pages (tdf127118)', async () => {
@@ -91,7 +96,7 @@ describe('Word PDF export with LibreOffice regression fixtures', () => {
 			page.index,
 			page.spans.filter((span) => span.x > 200),
 		).lines.filter((line) => line.text.startsWith('18pt row height'));
-		expect(right.map((line) => line.text)).toEqual([
+		expect(right.map((line) => line.text.trimEnd())).toEqual([
 			'18pt row height + 20 pt below paragraph',
 			'18pt row height + 20 pt above paragraph',
 			'18pt row height + 20 pt below paragraph + 20 pt above',
@@ -104,13 +109,11 @@ describe('Word PDF export with LibreOffice regression fixtures', () => {
 		'keeps both text boxes visible on the expected page in %s (#521, #621)',
 		async (name) => {
 			const { pdf } = await exportFixture(name);
-			const count = name === 'tdf123243' ? 1 : 2;
-			expect(pdf.pageCount).toBe(count);
+			expect(pdf.pageCount).toBe(2);
 			const first = await pdf.page(0);
 			expect(linesOf(first).map(({ text }) => compact(text))).toContain('Firstpara.');
-			if (count === 2)
-				expect(first.spans.map(({ text }) => text).join('')).not.toContain('TextBox');
-			const page = await pdf.page(count - 1);
+			expect(first.spans.map(({ text }) => text).join('')).not.toContain('TextBox');
+			const page = await pdf.page(1);
 			const lines = linesOf(page);
 			const text = compact(lines.map((line) => line.text).join(' '));
 			for (const side of ['Left', 'Right']) {

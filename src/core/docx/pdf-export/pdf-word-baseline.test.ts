@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { wordBaselinePx, wordPdfLineXPx, wordPdfPageBaselinePx } from './pdf-word-baseline';
+import {
+	wordBaselinePx,
+	wordPdfLineXPx,
+	wordPdfPageBaselinePx,
+	wordPdfPageColumnPx,
+} from './pdf-word-baseline';
+
+it('places a vertical table rule on the column used by the native PDF', () => {
+	// tdf78727: left edge of the 0.48 pt right-hand border of the floating table.
+	expect(wordPdfPageColumnPx(89.81 / 0.75, 595.32 / 0.75) * 0.75).toBeCloseTo(89.784, 6);
+});
 
 describe("Word's baselines (wordBaselinePx)", () => {
 	const rows = (px: number) => Math.round((px * 600) / 96);
@@ -181,6 +191,12 @@ describe("Word's PDF positions for device rows and columns (#382)", () => {
 			for (const [column, x] of xs) expect(Math.abs(pdfX(column, w / 20) - x)).toBeLessThan(0.0051);
 		},
 	);
+
+	it('uses the printer position for a text margin halfway between device columns', () => {
+		const marginPx = (1134 / 20) * (4 / 3);
+		const widthPx = (11906 / 20) * (4 / 3);
+		expect(wordPdfLineXPx({}, {}, marginPx, widthPx) * 0.75).toBeCloseTo(56.64, 6);
+	});
 
 	it('steps where Word does, not every (rows - 1) / 4.8 rows of the box', () => {
 		const near = (value: number, word: number) =>

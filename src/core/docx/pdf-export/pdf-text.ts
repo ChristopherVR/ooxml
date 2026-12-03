@@ -182,7 +182,7 @@ export class DocxPdfText {
 				baseline + font.sizePx * 0.1,
 				fragment.leader === 'heavy' ? 2 : 1,
 			);
-		} else if (text.trim()) {
+		} else if (text.trim() || (text === '\u3000' && fragment.widthPx > 0)) {
 			const tag = fragment.contentControlTag;
 			fillWith(page, tag ? contentControlTagStyle.text : fragment.color);
 			if (tag) {

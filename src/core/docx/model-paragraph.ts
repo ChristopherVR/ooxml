@@ -129,7 +129,7 @@ export interface Paragraph {
 	frame?: ParagraphFrame;
 	/** `w:pBdr`; read-only (preserved in the source XML, not written for new paragraphs). */
 	borders?: import('./table-model').ParagraphBorders;
-	/** `w:shd/@w:fill` as `#rrggbb`; read-only like `borders`. */
+	/** `w:shd/@w:fill` as `#rrggbb`, or `auto` to clear inherited shading. */
 	shadingFill?: string;
 	percentageShading?: import('./percentage-shading').PercentageShading;
 	/**

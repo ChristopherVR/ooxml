@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutParagraph, LayoutTable } from './input';
 import { layoutSections } from './page-flow';
+import { twips } from '../units';
 
 const measure = { widthOf: (text: string) => text.length * 5, lineHeightOf: () => 16 };
 const paragraph = (id: string, widowControl: boolean): LayoutParagraph => ({
@@ -25,20 +26,22 @@ const table = (widowControl: boolean): LayoutTable => ({
 	})),
 });
 /** Each page's rows, as the lines of their first cell. */
-function pages(widowControl: boolean) {
+function pages(widowControl: boolean, trailingSpace = false) {
+	const input = table(widowControl);
+	if (trailingSpace) input.rows[2]!.cells[0]!.paragraphs[0]!.spacingAfterTwips = twips(120);
 	const result = layoutSections(
 		{
 			sections: [
 				{
 					page: {
 						widthPx: 200,
-						heightPx: 80,
+						heightPx: trailingSpace ? 100 : 80,
 						marginTopPx: 0,
 						marginRightPx: 0,
 						marginBottomPx: 0,
 						marginLeftPx: 0,
 					},
-					blocks: [table(widowControl)],
+					blocks: [input],
 				},
 			],
 		},
@@ -75,5 +78,10 @@ describe('table rows and widow control', () => {
 			],
 			[[[1], []]],
 		]);
+	});
+	it('keeps the final paragraph spacing with its line when a row almost fits', () => {
+		const whole = [[2], [1]];
+		expect(pages(true, true)).toEqual([[whole, whole], [whole]]);
+		expect(pages(false, true)).toEqual([[whole, whole, [[1], [1]]], [[[1], []]]]);
 	});
 });

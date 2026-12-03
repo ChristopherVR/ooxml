@@ -28,9 +28,13 @@ import { appendSvg, createSvg, setSvgAttributes } from '../drawingml/svg-element
 import { appendShapeEffectFilter } from '../drawingml/shape-effect-filter';
 import { appendShapeReflection } from '../drawingml/shape-reflection';
 import { buildXml, parseXml, type XmlElement } from '../xml/index';
+import { PIXELS_PER_INCH, TWIPS_PER_INCH } from '../units/constants';
 import { EMU_PER_PIXEL } from './units';
+import type { TextMeasurer } from './layout/measure';
 
 const round = (value: number) => Math.round(value * 100) / 100;
+const TWIPS_PER_PIXEL = TWIPS_PER_INCH / PIXELS_PER_INCH;
+const wordShapeExtentPx = (px: number) => Math.floor(px * TWIPS_PER_PIXEL + 1e-9) / TWIPS_PER_PIXEL;
 
 /** A colour as CSS, resolved through the document theme. */
 export function shapeColorCss(color: DrawingColor, theme?: ThemeCatalog): string | undefined {
@@ -79,7 +83,7 @@ function resolvedShapeFill(spec: ShapeSpec, theme?: ThemeCatalog): DrawingFill |
 /** The paint a shape ends up with, with Word's default style behind whatever the shape sets. */
 export function shapeAppearance(spec: ShapeSpec, theme?: ThemeCatalog): ShapeAppearance {
 	const line = spec.line;
-	const strokeWidthPx = round((line?.widthEmu ?? DEFAULT_SHAPE_LINE_EMU) / EMU_PER_PIXEL);
+	const strokeWidthPx = (line?.widthEmu ?? DEFAULT_SHAPE_LINE_EMU) / EMU_PER_PIXEL;
 	const dashUnits = dashPatternUnits(line?.dash);
 	return {
 		fill: isLinePreset(spec.preset) ? 'none' : fillPaint(resolvedShapeFill(spec, theme), theme),
@@ -155,6 +159,11 @@ const EFFECT_PAD = 200;
 
 /** The preset's geometry at its true size, or at a pixel minimum when a zero extent breaks it. */
 function presetGeometry(spec: ShapeSpec, w: number, h: number) {
+	if (spec.preset === 'roundRect') {
+		// Word takes this outline's extent in whole twips before evaluating its corner guides.
+		w = wordShapeExtentPx(w);
+		h = wordShapeExtentPx(h);
+	}
 	const exact = evaluatePresetShape(spec.preset, w, h, spec.adjustments);
 	if (!exact || (w >= 1 && h >= 1)) return exact;
 	const sound = exact.paths.every((path) => !/NaN|Infinity/.test(path.d));
@@ -171,6 +180,8 @@ function appendShapeContent(
 	theme: ThemeCatalog | undefined,
 	defs: ReturnType<typeof createSvg>,
 	idPrefix: string,
+	shortDateFormat?: string,
+	chartMeasurer?: TextMeasurer,
 ): boolean {
 	if (spec.groupChildren?.length) {
 		const extent = spec.groupExtent ?? { xPx: 0, yPx: 0, widthPx: w, heightPx: h };
@@ -202,8 +213,21 @@ function appendShapeContent(
 					theme,
 					child.altText,
 					childPrefix,
+					shortDateFormat,
+					chartMeasurer,
 				);
-			else appendShapeContent(childGroup, child.shape, width, height, theme, defs, childPrefix);
+			else
+				appendShapeContent(
+					childGroup,
+					child.shape,
+					width,
+					height,
+					theme,
+					defs,
+					childPrefix,
+					shortDateFormat,
+					chartMeasurer,
+				);
 		});
 		return true;
 	}
@@ -305,6 +329,8 @@ export function shapeSvg(
 	heightPx: number,
 	theme?: ThemeCatalog,
 	idPrefix = 'shape',
+	shortDateFormat?: string,
+	chartMeasurer?: TextMeasurer,
 ): string | undefined {
 	// The drawing keeps its true extent (a line or connector may have none across it, and stays
 	// level); only the svg box is at least a pixel.
@@ -324,7 +350,8 @@ export function shapeSvg(
 				: 'Shape',
 	});
 	const defs = appendSvg(svg, 'defs');
-	if (!appendShapeContent(svg, spec, w, h, theme, defs, idPrefix)) return undefined;
+	if (!appendShapeContent(svg, spec, w, h, theme, defs, idPrefix, shortDateFormat, chartMeasurer))
+		return undefined;
 	if (!defs.childNodes.length) svg.removeChild(defs);
 	return buildXml(svg);
 }
@@ -337,6 +364,8 @@ export function drawingShapeSvg(
 	image: Pick<InlineImage, 'shape' | 'textBoxContent' | 'widthPx' | 'heightPx'>,
 	theme?: ThemeCatalog,
 	idPrefix?: string,
+	shortDateFormat?: string,
+	chartMeasurer?: TextMeasurer,
 ): string | undefined {
 	if (!image.shape) return undefined;
 	const { text: _text, ...geometry } = image.shape;
@@ -346,5 +375,7 @@ export function drawingShapeSvg(
 		image.heightPx,
 		theme,
 		idPrefix,
+		shortDateFormat,
+		chartMeasurer,
 	);
 }

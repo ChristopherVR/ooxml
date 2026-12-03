@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { DOMSerializer, Schema } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
+import JSZip from 'jszip';
 import { chartsIn, loadDocx, type DocxChart } from './index';
+import { resolveChartPart } from './chart';
 import { docxChartPaint } from './chart-paint';
 import { adaptDocumentModel } from './layout/adapter';
 import { imageNodeSpec } from './ui/inline-content-schema';
@@ -24,6 +26,59 @@ const seriesMarks = (svg: string, series: number) =>
 	svg.match(new RegExp(`<g data-chart-series="${series}"[^>]*><[a-z]+ [^>]*>`, 'g')) ?? [];
 
 describe('Word charts are drawn', () => {
+	it.each([
+		{ linked: true, custom: false, expected: '2002-01-05' },
+		{ linked: true, custom: true, expected: '05.01.2002' },
+		{ linked: false, custom: false, expected: '1/5/2002' },
+	])(
+		'applies the worksheet date format only when linked ($expected)',
+		async ({ linked, custom, expected }) => {
+			const zip = new JSZip();
+			const relationship = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+			const rels = (type: string, target: string) =>
+				`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${relationship}/${type}" Target="${target}"/></Relationships>`;
+			zip.file(
+				'xl/workbook.xml',
+				`<workbook xmlns:r="${relationship}"><sheets><sheet name="Data" r:id="rId1"/></sheets></workbook>`,
+			);
+			zip.file('xl/_rels/workbook.xml.rels', rels('worksheet', 'worksheets/sheet1.xml'));
+			zip.file(
+				'xl/worksheets/sheet1.xml',
+				'<worksheet><sheetData><row r="3"><c r="A3" s="1"><v>37261</v></c></row></sheetData></worksheet>',
+			);
+			zip.file(
+				'xl/styles.xml',
+				`<styleSheet>${custom ? '<numFmts><numFmt numFmtId="165" formatCode="dd.mm.yyyy"/></numFmts>' : ''}<cellXfs><xf numFmtId="0"/><xf numFmtId="${custom ? 165 : 14}"/></cellXfs></styleSheet>`,
+			);
+			const workbook = await zip.generateAsync({ type: 'uint8array' });
+			const chart: DocxChart = {
+				placement: 'inline',
+				partName: 'word/charts/chart1.xml',
+				notice: '',
+				issues: [],
+			};
+			const xml = `<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="${relationship}"><c:chart><c:plotArea>
+			<c:areaChart><c:grouping val="standard"/><c:ser><c:cat><c:numRef><c:f>Data!$A$2:$A$3</c:f><c:numCache><c:ptCount val="2"/><c:pt idx="1"><c:v>37261</c:v></c:pt></c:numCache></c:numRef></c:cat><c:val><c:numLit><c:ptCount val="2"/><c:pt idx="1"><c:v>32</c:v></c:pt></c:numLit></c:val></c:ser><c:axId val="1"/><c:axId val="2"/></c:areaChart>
+			<c:dateAx><c:axId val="1"/><c:axPos val="b"/><c:numFmt formatCode="m/d/yyyy" sourceLinked="${Number(linked)}"/><c:crossAx val="2"/></c:dateAx>
+			<c:valAx><c:axId val="2"/><c:axPos val="l"/><c:crossAx val="1"/></c:valAx>
+			</c:plotArea></c:chart><c:externalData r:id="rId1"/></c:chartSpace>`;
+			const parts = new Map([
+				[chart.partName!, xml],
+				['word/charts/_rels/chart1.xml.rels', rels('package', '../embeddings/data.xlsx')],
+			]);
+			await resolveChartPart(
+				chart,
+				async (name) => parts.get(name),
+				async () => workbook,
+			);
+			expect(chart.issues).toEqual([]);
+			expect(chart.chartSpace?.plotArea.axes[0]?.numberFormat?.formatCode).toBe('m/d/yyyy');
+			expect(
+				docxChartPaint(chart, 400, 240, undefined, undefined, undefined, 'yyyy-mm-dd').svg,
+			).toContain(`>${expected}</text>`);
+		},
+	);
+
 	it('reads the formatting and colour style the painter needs', async () => {
 		const { chart } = await loadChart();
 		expect(chart.formatting).toBeDefined();

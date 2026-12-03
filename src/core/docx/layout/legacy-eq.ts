@@ -1,0 +1,171 @@
+import type { TextRun } from '../model';
+import type { LayoutObject, LayoutRun } from './input';
+import type { TextMeasurer } from './measure';
+import { layoutParagraph } from './paragraph-layout';
+import type { LayoutParagraphBox } from './result';
+import { ptToPx } from './units';
+
+interface Operand {
+	offsetPt: number;
+	runs: TextRun[];
+}
+
+interface Overstrike {
+	align: 'l' | 'c' | 'r';
+	operands: Operand[];
+}
+
+/** EQ display-only fields store their output as formatted instruction runs. */
+export function overstrikeFields(runs: TextRun[]): Map<TextRun, Overstrike> {
+	const fields = new Map<TextRun, Overstrike>();
+	let depth = 0;
+	let begin: TextRun | undefined;
+	let codes: TextRun[] = [];
+	for (const run of runs) {
+		if (run.fieldChar === 'begin') {
+			depth++;
+			begin = depth === 1 ? run : undefined;
+			codes = [];
+		} else if (run.fieldChar === 'end') {
+			if (begin && depth === 1) {
+				const overstrike = parseOverstrike(codes);
+				if (overstrike) fields.set(begin, overstrike);
+			}
+			depth = Math.max(0, depth - 1);
+			begin = undefined;
+		} else if (begin) {
+			if (run.fieldCode === undefined) begin = undefined;
+			else codes.push(run);
+		}
+	}
+	return fields;
+}
+
+/** Overstruck plain text and raised/lowered text, with Word's escaped punctuation. */
+function parseOverstrike(runs: TextRun[]): Overstrike | undefined {
+	const code = runs.map((run) => run.fieldCode).join('');
+	const opening = /^\s*EQ\s+\\o\s*(?:\\a([lcr])\s*)?\(/iu.exec(code);
+	if (!opening) return undefined;
+	const align = opening[1]?.toLowerCase();
+	let position = opening[0].length;
+	const operands: Operand[] = [];
+	const shifted = /[ \t]*\\s\s*\\(up|do)\s*(\d{1,3})?[ \t]*\(/iuy;
+	const literal = /(?:\\[(),;\\]|[^\\(),;])+/uy;
+	const delimiter = /[ \t]*([,;)])/uy;
+	let index = 0;
+	let runStart = 0;
+	for (;;) {
+		shifted.lastIndex = position;
+		const shift = shifted.exec(code);
+		const distance = shift ? Number(shift[2] ?? 2) : 0;
+		if (distance > 127) return undefined;
+		const offsetPt = shift?.[1]?.toLowerCase() === 'do' ? -distance : distance;
+		if (shift) position = shifted.lastIndex;
+		literal.lastIndex = position;
+		if (!literal.test(code)) return undefined;
+		const end = literal.lastIndex;
+		const pieces: TextRun[] = [];
+		const escapes = [...code.slice(position, end).matchAll(/\\[(),;\\]/gu)].map(
+			(match) => position + match.index,
+		);
+		let escapeIndex = 0;
+		// Assign each piece the formatting from the instruction characters that produced it.
+		while (position < end && index < runs.length) {
+			const run = runs[index]!;
+			const runEnd = runStart + (run.fieldCode?.length ?? 0);
+			if (position >= runEnd) {
+				index++;
+				runStart = runEnd;
+				continue;
+			}
+			const boundary = Math.min(end, runEnd);
+			const chunks: string[] = [];
+			let escaped = escapes[escapeIndex] ?? end;
+			while (escaped < boundary) {
+				chunks.push(code.slice(position, escaped));
+				position = escaped + 1;
+				escaped = escapes[++escapeIndex] ?? end;
+			}
+			chunks.push(code.slice(position, boundary));
+			const text = chunks.join('');
+			if (text) {
+				const { fieldCode: _code, ...style } = run;
+				pieces.push({ ...style, text });
+			}
+			position = boundary;
+		}
+		operands.push({ offsetPt, runs: pieces });
+		if (shift && code[position++] !== ')') return undefined;
+		delimiter.lastIndex = position;
+		const endOfOperand = delimiter.exec(code);
+		if (!endOfOperand) return undefined;
+		position = delimiter.lastIndex;
+		if (endOfOperand[1] === ')') break;
+	}
+	if (code.slice(position).trim()) return undefined;
+	return { align: align === 'l' || align === 'r' ? align : 'c', operands };
+}
+
+export function overstrikeObject(
+	field: Overstrike,
+	adapt: (run: TextRun) => LayoutRun[],
+	measurer: TextMeasurer,
+): LayoutObject | undefined {
+	const fieldMeasurer: TextMeasurer = {
+		...measurer,
+		// An ideographic space in an EQ character box occupies a full em even when the
+		// resolved font does not have that glyph.
+		widthOf: (text, font) =>
+			text
+				.split('\u3000')
+				.reduce(
+					(width, part, index) => width + measurer.widthOf(part, font) + (index ? font.sizePx : 0),
+					0,
+				),
+	};
+	const rows = field.operands.flatMap(({ offsetPt, runs }, index) => {
+		const id = 'eq-' + index;
+		const input = {
+			kind: 'paragraph' as const,
+			id,
+			runs: runs.flatMap(adapt),
+			ideographicSpaceIsPadding: true as const,
+		};
+		const result = layoutParagraph(input, Number.MAX_SAFE_INTEGER, fieldMeasurer, () => {});
+		const line = result.lines[0];
+		if (!line || result.lines.length !== 1) return [];
+		const widthPx = line.fragments.reduce(
+			(width, part) => Math.max(width, part.xPx + part.widthPx),
+			0,
+		);
+		const above = (line.baselinePx ?? line.heightPx) + ptToPx(offsetPt);
+		return [{ id, line, above, widthPx }];
+	});
+	if (rows.length !== field.operands.length) return undefined;
+	let widthPx = 0;
+	let ascentPx = 0;
+	let descentPx = 0;
+	for (const row of rows) {
+		widthPx = Math.max(widthPx, row.widthPx);
+		ascentPx = Math.max(ascentPx, row.above);
+		descentPx = Math.max(descentPx, row.line.heightPx - row.above);
+	}
+	const heightPx = ascentPx + descentPx;
+	if (!(widthPx > 0) || !(heightPx > 0)) return undefined;
+	const blocks = rows.map<LayoutParagraphBox>(({ id, line, above, widthPx: width }) => ({
+		kind: 'paragraph',
+		blockId: id,
+		xPx: field.align === 'l' ? 0 : (widthPx - width) / (field.align === 'r' ? 1 : 2),
+		yPx: ascentPx - above,
+		heightPx: line.heightPx,
+		lines: [line],
+	}));
+	return {
+		partName: '',
+		contentType: '',
+		widthPx,
+		heightPx,
+		descentPx,
+		inlineText: { widthPx, heightPx, frame: { xPx: 0, yPx: 0, widthPx, heightPx }, blocks },
+	};
+}

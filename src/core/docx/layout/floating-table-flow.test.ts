@@ -69,13 +69,53 @@ describe('floating table placement', () => {
 		expect(result.approximations).toContain(FLOATING_TABLE_NOTE);
 	});
 
-	it('lays a table taller than the page out in the flow, split across pages', () => {
-		const result = layoutDocument(input([floatingTable(60), paragraph('after')]), measurer);
-		const boxes = tables(result);
-		expect(boxes.length).toBeGreaterThan(1);
-		expect(boxes.every((box) => !box.floating)).toBe(true);
-		expect(result.approximations).toContain(FLOATING_TABLE_IN_FLOW_NOTE);
+	it('splits a row across floating fragments and wraps body text beside the continuation', () => {
+		const source = floatingTable(1);
+		source.rows[0]!.cells[0]!.paragraphs.push(paragraph('second'));
+		const before = paragraph('before', Array<string>(39).fill('filler').join('\n'));
+		const result = layoutDocument(input([before, source, paragraph('after')]), measurer);
+		const fragments = tables(result);
+		expect(fragments.map((box) => box.rows[0]?.cells[0]?.map((item) => item.blockId))).toEqual([
+			['c0'],
+			['second'],
+		]);
+		expect(fragments.every((box) => box.floating)).toBe(true);
+		expect(result.approximations).not.toContain(FLOATING_TABLE_IN_FLOW_NOTE);
+		const after = result.pages[1]!.columns[0]!.blocks.find((block) => block.blockId === 'after');
+		expect(after?.kind === 'paragraph' && after.lines[0]?.fragments[0]?.xPx).toBe(210);
 	});
+
+	it('draws the outside rule on both sides of a page split in an unruled table', () => {
+		const source = floatingTable(3);
+		const rule = { style: 'solid' as const, widthPx: 2, color: '#000000' };
+		source.rows[0]!.cells[0]!.borders = { top: rule };
+		source.rows[1]!.cells[0]!.paragraphs.push(paragraph('tail'));
+		source.rows[2]!.cells[0]!.borders = { bottom: rule };
+		const before = paragraph('before', Array<string>(37).fill('filler').join('\n'));
+		const [first, second] = tables(layoutDocument(input([before, source]), measurer));
+		expect(first?.rows.at(-1)?.geometry?.[0]?.borders?.bottom).toEqual(rule);
+		expect(second?.rows[0]?.geometry?.[0]?.borders?.top).toEqual(rule);
+		expect(second?.rows[0]?.cells[0]?.[0]).toMatchObject({ blockId: 'tail', yPx: 2 });
+	});
+
+	it.each(['exact', 'atLeast'] as const)(
+		'wraps text beside a continuation with %s single-line rows',
+		(heightRule) => {
+			const source = floatingTable(2);
+			source.rows = source.rows.map((row) => ({ ...row, heightPx: 450, heightRule }));
+			const result = layoutDocument(
+				input([paragraph('before'), source, paragraph('after')]),
+				measurer,
+			);
+			expect(result.pages).toHaveLength(2);
+			const fragments = tables(result);
+			expect(fragments.map((table) => table.rows.length)).toEqual([1, 1]);
+			expect(fragments.every((table) => table.floating)).toBe(true);
+			const after = result.pages[1]!.columns[0]!.blocks.find((block) => block.blockId === 'after');
+			expect(after?.yPx).toBe(0);
+			expect(after?.kind === 'paragraph' && after.lines[0]?.fragments[0]?.xPx).toBe(210);
+		},
+	);
 
 	it('keeps floating tables with footnote references in the flow', () => {
 		const note = { id: 'n1', paragraphs: [paragraph('n1p', 'note')] };

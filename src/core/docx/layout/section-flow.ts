@@ -1,4 +1,5 @@
 import { createReferenceFootnotes, type ReferenceFootnotes } from './reference-footnotes';
+import { layoutFootnoteStory, remainingNoteBlocks } from './footnote-story';
 import { cellParagraphs } from './table-cell-layout';
 import { NO_TWIPS } from './units';
 import { PageCursor } from './page-cursor';
@@ -100,6 +101,8 @@ export class SectionFlow {
 				[...ids],
 				box.sourceTokenStarts,
 				box.sourceTokenOffsets,
+				box.sourceRowStarts,
+				box.blocks?.map((block) => block.blockId),
 			]);
 			const cached = reflowCache.get(key);
 			if (cached) return { ...cached, continued: !!box.continued };
@@ -110,12 +113,18 @@ export class SectionFlow {
 						? { ...paragraph, spacingBeforeTwips: NO_TWIPS }
 						: paragraph,
 				);
-			const stacked = stackParagraphs(
-				paragraphs,
+			const blocks =
+				source.blocks &&
+				remainingNoteBlocks(
+					source.blocks,
+					box,
+					new Map(paragraphs.map((paragraph) => [paragraph.id, paragraph])),
+				);
+			const stacked = layoutFootnoteStory(
+				{ id: source.id, paragraphs, ...(blocks ? { blocks } : {}) },
 				width,
 				measurer,
 				note,
-				0,
 				new Map(
 					Object.entries(box.sourceTokenStarts ?? {}).map(([id, index]) => [
 						id,
@@ -123,7 +132,7 @@ export class SectionFlow {
 					]),
 				),
 			);
-			const result = { ...box, yPx: 0, heightPx: stacked.heightPx, paragraphs: stacked.boxes };
+			const result = { ...box, ...stacked };
 			reflowCache.set(key, result);
 			return result;
 		};

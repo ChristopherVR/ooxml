@@ -61,6 +61,7 @@ describe('exportDocxPdf PDF/A', () => {
 		expect(raw).toContain('<pdfaid:conformance>B</pdfaid:conformance>');
 		expect(raw.startsWith(part === 1 ? '%PDF-1.4' : '%PDF-1.7')).toBe(true);
 		expect(raw.includes('/CIDSet')).toBe(part === 1);
+		expect(raw.includes('/Group << /Type /Group /S /Transparency')).toBe(part !== 1);
 		expect(raw).not.toContain('/StructTreeRoot');
 		expect(report.pdfA).toEqual({ conformant: true, part, level: 'B', issues: [] });
 	});

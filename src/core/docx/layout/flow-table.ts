@@ -8,7 +8,7 @@ import { nestedFrameProfile } from './nested-frame-profile';
 import { cellParagraphs } from './table-cell-layout';
 import { TableFootnotes } from './table-footnotes';
 import type { ReferenceFootnotes } from './reference-footnotes';
-import type { PageCursor } from './page-cursor';
+import { PageCursor } from './page-cursor';
 import { alignMergedCells, MergedRowPlan } from './table-merged-rows';
 import { deferRotatedCellText, layOutRotatedCellText } from './table-rotated-text';
 import { splitRowAtHeight, type RowLayout } from './table-layout';
@@ -50,6 +50,10 @@ export function placeTable(
 			measurer,
 			note,
 			pinnedFloatingTables,
+			(top, bottom) => {
+				const { floating: _floating, autofit: _autofit, ...resolved } = table;
+				return paginateFloatingRows(cursor, resolved, measurer, top, bottom);
+			},
 		)
 	)
 		return;
@@ -88,8 +92,8 @@ export function placeTable(
 			'Ordinary table border occupancy remains approximate for missing edges, non-solid or conflicting shared borders and changing row grids.',
 		);
 
-	// A normal table does not overlap a floating table on the same page: place it beside when
-	// there is room, otherwise move it below the floating table (#595).
+	// Word moves an in-flow table below an overlapping text frame. It can place the same
+	// table beside a floating table when there is enough room (#595).
 	const pageExclusions = exclusions?.(cursor.page.index);
 	if (!table.floating && pageExclusions?.length) {
 		const tableWidth =
@@ -102,15 +106,15 @@ export function placeTable(
 			const tableRight = tableLeft + tableWidth;
 			const blocker = pageExclusions.find(
 				(ex) =>
-					ex.fromTable &&
+					(ex.fromTable || ex.fromTextFrame) &&
 					ex.yPx < tableTop + 1 &&
 					ex.yPx + ex.heightPx > tableTop + 1e-6 &&
-					ex.xPx < tableRight - 1e-6 &&
-					ex.xPx + ex.widthPx > tableLeft + 1e-6,
+					(ex.topAndBottom ||
+						(ex.xPx < tableRight - 1e-6 && ex.xPx + ex.widthPx > tableLeft + 1e-6)),
 			);
 			if (!blocker) break;
 			const rightStart = blocker.xPx + blocker.widthPx - columnLeft;
-			if (rightStart + tableWidth <= cursor.columnWidthPx + 1e-6) {
+			if (blocker.fromTable && rightStart + tableWidth <= cursor.columnWidthPx + 1e-6) {
 				sideOffsetXPx = rightStart;
 				break;
 			}
@@ -396,7 +400,10 @@ export function placeTable(
 				remainingRow === initial &&
 				row.heightPx &&
 				!fresh &&
-				row.heightPx + minimumTopBorder + (initial.borderBottomPx ?? 0) > remaining + 1e-6
+				(row.heightRule === 'exact'
+					? initial.heightPx
+					: row.heightPx + minimumTopBorder + (initial.borderBottomPx ?? 0)) >
+					remaining + 1e-6
 			) {
 				startNewFragment();
 				remainingRow = layoutRow(row, cursor.columnWidthPx, measurer, note);
@@ -553,6 +560,46 @@ export function placeTable(
 		if (index === headerRows.length - 1) headersPlaced = true;
 	}
 	flushFragment();
+}
+
+/** Plan row cuts with ordinary table pagination before placing the physical floating fragments. */
+function paginateFloatingRows(
+	cursor: PageCursor,
+	table: LayoutTable,
+	measurer: TextMeasurer,
+	topPx: number,
+	bottomPx: number,
+): (LayoutTableBox | undefined)[] | undefined {
+	const { page, columnWidthPx } = cursor;
+	const { marginTopPx, marginBottomPx } = page;
+	if (topPx < marginTopPx || bottomPx <= marginTopPx) return undefined;
+	const scratch = new PageCursor(
+		[],
+		{
+			widthPx: columnWidthPx,
+			heightPx: page.heightPx,
+			marginTopPx,
+			marginBottomPx,
+			marginLeftPx: 0,
+			marginRightPx: 0,
+		},
+		{ count: 1, gapPx: 0 },
+		0,
+		undefined,
+		{ pageIndex: 0, heightPx: bottomPx - marginTopPx },
+	);
+	scratch.advanceTo(topPx - marginTopPx);
+	placeTable(scratch, table, measurer, () => {});
+	const fragments = scratch.pages.map((item) =>
+		item.columns[0]?.blocks.find((block): block is LayoutTableBox => block.kind === 'table'),
+	);
+	const fits = fragments.every(
+		(fragment, index) =>
+			!fragment ||
+			fragment.yPx + fragment.heightPx <=
+				(index === 0 ? bottomPx : page.heightPx - marginBottomPx) - marginTopPx + 1e-6,
+	);
+	return fits ? fragments : undefined;
 }
 
 function rowStartHeight(source: LayoutTableRow, row: RowLayout): number {

@@ -2,6 +2,7 @@ import type { LayoutTableRow } from './input';
 import { adjustForWidowOrphan, widowControlEnabled } from './keep-rules';
 import type { RowLayout } from './table-layout';
 import { cellParagraphs } from './table-cell-layout';
+import { cellLineBottom } from './table-content';
 
 /**
  * The height a row split at `available` (bottom padding included, as `splitRowAtHeight` takes it)
@@ -25,9 +26,8 @@ export function widowControlCut(
 		const cut = available - padding;
 		for (const box of cell) {
 			const bottom = box.tableFragmentBottomPx ?? box.tableFrameInsets?.bottom ?? 0;
-			const fitting = box.lines.filter(
-				(line) => box.yPx + line.yPx + line.heightPx + bottom <= cut,
-			).length;
+			const trailing = box === cell.at(-1) ? (row.trailingPx?.[index] ?? 0) : 0;
+			const fitting = box.lines.filter((line) => cellLineBottom(box, line, trailing) <= cut).length;
 			if (fitting === 0 || fitting >= box.lines.length) continue;
 			const paragraph = paragraphs.get(box.blockId);
 			if (!paragraph) continue;

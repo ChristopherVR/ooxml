@@ -7,6 +7,8 @@ import { wordPdfPx } from './pdf-units';
 
 /** 1/600 inch device rows per CSS pixel. */
 const ROWS_PER_PX = 600 / 96;
+/** Hundredths of a millimetre per CSS pixel, used by Word's printer geometry. */
+const HIMETRIC_PER_PX = 2540 / 96;
 const row = (value: number) => Math.floor(value + 0.5 + 1e-9);
 
 /**
@@ -70,6 +72,12 @@ function wordPdfAxisPx(rows: number, boxPx: number): number {
 	return Math.floor((5 * rows * box) / (box - SHORT_ROWS) + 0.531) * 0.032;
 }
 
+/** Word writes text-matrix origins to 0.001 pt below 100 pt and 0.01 pt above it. */
+function wordPdfCoordinatePx(px: number): number {
+	const pt = px * 0.75;
+	return Number(pt.toFixed(Math.abs(pt) < 100 ? 3 : 2)) / 0.75;
+}
+
 /**
  * `baselinePx`, a baseline on the 1/600 inch rows of a page `pageHeightPx` tall (counted from the
  * page's top, which the export draws from its own height: 841.9 pt for A4), moved to where Word's
@@ -79,7 +87,13 @@ function wordPdfAxisPx(rows: number, boxPx: number): number {
 export function wordPdfPageBaselinePx(baselinePx: number, pageHeightPx: number): number {
 	if (!(pageHeightPx > 0)) return baselinePx;
 	const boxPx = wordPdfPx(pageHeightPx);
-	return wordPdfAxisPx(row(baselinePx * ROWS_PER_PX), boxPx) - (boxPx - pageHeightPx);
+	const fromTop = wordPdfAxisPx(row(baselinePx * ROWS_PER_PX), boxPx);
+	return pageHeightPx - wordPdfCoordinatePx(boxPx - fromTop);
+}
+
+/** A vertical rule's device column, measured from the left edge of the PDF page. */
+export function wordPdfPageColumnPx(xPx: number, pageWidthPx: number): number {
+	return wordPdfAxisPx(row(xPx * ROWS_PER_PX), wordPdfPx(pageWidthPx));
 }
 
 /**
@@ -127,7 +141,9 @@ export function wordPdfLineXPx(
 	if (fragment.leader) return xPx;
 	if (line !== lastLine && pageWidthPx > 0) {
 		lastLine = line;
-		lastShiftPx = wordPdfAxisPx(row(xPx * ROWS_PER_PX), wordPdfPx(pageWidthPx)) - xPx;
+		const physicalX = row(xPx * HIMETRIC_PER_PX) / HIMETRIC_PER_PX;
+		const drawn = wordPdfAxisPx(row(physicalX * ROWS_PER_PX), wordPdfPx(pageWidthPx));
+		lastShiftPx = wordPdfCoordinatePx(drawn) - xPx;
 	}
 	return line === lastLine ? xPx + lastShiftPx : xPx;
 }

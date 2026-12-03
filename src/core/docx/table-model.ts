@@ -66,6 +66,8 @@ export interface TableFloatingPosition {
 }
 /** Row-level properties (`w:trPr`): height, keep-together and repeat-as-header. */
 export interface TableRowProperties {
+	/** Edge-region hints from source `w:cnfStyle`, used when the table leaves a flag unspecified. */
+	conditionalEdges?: TableConditionalEdges;
 	/** The row's table property exceptions. */
 	tableOverrides?: Pick<
 		import('./model').Table,
@@ -93,6 +95,8 @@ export interface NestedTablePreview {
 }
 export interface TableCell {
 	paragraphs: Paragraph[];
+	/** Edge-region hints from source `w:cnfStyle`, used when the table leaves a flag unspecified. */
+	conditionalEdges?: TableConditionalEdges;
 	/** The `w:sdt` around this cell: saving patches what changed, and wraps or unwraps the cell. */
 	contentControl?: import('./content-control-model').ContentControl;
 	/** `w:gridSpan`; number of grid columns this cell occupies (horizontal merge). */
@@ -129,6 +133,10 @@ export interface TableLook {
 	noHBand?: boolean;
 	noVBand?: boolean;
 }
+export type TableConditionalEdges = Pick<
+	TableLook,
+	'firstRow' | 'lastRow' | 'firstColumn' | 'lastColumn'
+>;
 export type TableConditionalRegion =
 	| 'wholeTable'
 	| 'firstRow'

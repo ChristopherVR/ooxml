@@ -50,10 +50,15 @@ describe('table margins, auto-fit, noWrap, borders, banding, and cell spacing (#
 		});
 		const mode11 = adaptDocumentModel(minimalModel([makeTable()], { compatibilityMode: 11 }));
 		const mode15 = adaptDocumentModel(minimalModel([makeTable()], { compatibilityMode: 15 }));
+		const implicit = adaptDocumentModel(minimalModel([makeTable()]));
+		const { indentTwips: _indent, ...withoutIndent } = makeTable();
+		const defaultTable = adaptDocumentModel(minimalModel([withoutIndent]));
 		const t11 = mode11.sections[0]!.blocks[0] as LayoutTable;
 		const t15 = mode15.sections[0]!.blocks[0] as LayoutTable;
 		expect(t15.indentPx).toBeCloseTo(48, 4); // 720 twips = 48 px
 		expect(t11.indentPx).toBeCloseTo(28, 4); // (720 - 300) twips = 28 px
+		expect(implicit.sections[0]!.blocks[0]).toMatchObject({ indentPx: 28 });
+		expect(defaultTable.sections[0]!.blocks[0]).not.toHaveProperty('indentPx');
 	});
 
 	it('#592: honors w:noWrap in AutoFit cells without a fixed preferred width', () => {

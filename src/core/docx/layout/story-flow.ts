@@ -50,6 +50,8 @@ export function flowStory(
 		note,
 		options,
 		storyTextBoxLayouts(doc, blocks, measurer, options, note),
+		undefined,
+		measurer,
 	).sections;
 	let storyBlocks = story?.blocks ?? [];
 	const first = storyBlocks[0];
@@ -72,7 +74,7 @@ export function flowStory(
 			},
 		],
 	};
-	const computedInput = withComputedFieldRuns(input, doc);
+	const computedInput = withComputedFieldRuns(input, doc, undefined, options.now);
 	let result = layoutSections(computedInput, measurer);
 	// Wrap header/footer text around paragraph/line-anchored floating pictures (not page-anchored body wraps) (#589).
 	const storyFloatExclusions = () => {
@@ -301,7 +303,7 @@ export function createPageStories(
 			if (!widths) cache.set(source, (widths = new Map()));
 			let flow = widths.get(widthPx);
 			if (!flow) {
-				flow = flowStory(model, source, widthPx, measurer, options, note);
+				flow = flowStory(model, source, widthPx, measurer, { ...options, now }, note);
 				widths.set(widthPx, flow);
 			}
 			const distance =
@@ -351,7 +353,13 @@ export function storyTextBoxLayouts(
 	} = model;
 	return createTextBoxLayouts(
 		story,
-		(blocks) => adaptDocumentModel({ ...base, blocks }, note, options).sections[0]?.blocks ?? [],
+		(blocks) => {
+			const textBox = { ...base, blocks };
+			const input = adaptDocumentModel(textBox, note, options, undefined, undefined, measurer);
+			return (
+				withComputedFieldRuns(input, textBox, undefined, options.now).sections[0]?.blocks ?? []
+			);
+		},
 		measurer,
 		note,
 	);

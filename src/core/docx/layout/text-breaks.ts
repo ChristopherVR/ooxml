@@ -98,7 +98,12 @@ function isPlainAscii(text: string): boolean {
  * click-to-place-cursor mapping in the Print Layout view). `kinsoku` is the
  * run's prohibition sets, when kinsoku applies to it.
  */
-export function tokenizeRun(text: string, runIndex: number, kinsoku?: KinsokuSets): BreakToken[] {
+export function tokenizeRun(
+	text: string,
+	runIndex: number,
+	kinsoku?: KinsokuSets,
+	ideographicSpaceIsPadding = false,
+): BreakToken[] {
 	const tokens: BreakToken[] = [];
 	const len = text.length;
 	if (len === 0) return tokens;
@@ -171,7 +176,12 @@ export function tokenizeRun(text: string, runIndex: number, kinsoku?: KinsokuSet
 	};
 	let offset = 0;
 	for (const { segment: ch } of graphemeSegmenter.segment(text)) {
-		if (ch === '\n' || ch === '\t' || ch === ' ') {
+		if (
+			ch === '\n' ||
+			ch === '\t' ||
+			ch === ' ' ||
+			(ch === '\u3000' && !ideographicSpaceIsPadding)
+		) {
 			flushWord();
 			previous = '';
 			if (ch === '\n') tokens.push({ kind: 'lineBreak', runIndex, sourceStart: offset });

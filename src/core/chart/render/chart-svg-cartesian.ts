@@ -2,7 +2,7 @@ import { chartTableMetrics } from './chart-svg-data-table';
 import { chartDateAxis } from './chart-svg-date-axis';
 import { chartLineSvg } from './chart-svg-line';
 import { chartPlotRect } from './chart-svg-plot-layout';
-import type { ChartFrameSize } from '../manual-layout';
+import { hasManualLayoutFields, type ChartFrameSize } from '../manual-layout';
 import { chartMarkerRadius, chartSeriesMarkerSvg } from './chart-svg-markers';
 import { axisTickText, axisGridlines, axisLine } from './chart-svg-axes';
 import { chartAxisRatio, chartAxisLabels } from './chart-view-axes';
@@ -122,12 +122,15 @@ export function cartesianAxes(
 					? chartTextWidth(rightCategory, categoryAttrs, printOptions) / 2
 					: 0,
 		});
-	const plot = printPlot || chartPlotRect(model, auto, area, size);
+	const initialPlot = printPlot || chartPlotRect(model, auto, area, size);
+	const dateMarkup: string[] = [];
+	const dateLabelBounds =
+		categoryLabels && !printPlot && !hasManualLayoutFields(model.plotLayout) ? area : undefined;
+	const dates = chartDateAxis(model, initialPlot, dateMarkup, dateLabelBounds, options);
+	const plot = dates?.plot ?? initialPlot;
 	const value = horizontal
 		? (v: number): number => plot.x + chartAxisRatio(v, scale, model.axes?.value) * plot.w
 		: (v: number): number => plot.y + plot.h - chartAxisRatio(v, scale, model.axes?.value) * plot.h;
-	const dateMarkup: string[] = [];
-	const dates = chartDateAxis(model, plot, dateMarkup);
 	const bandSize =
 		dates?.bandSize ?? (horizontal ? plot.h : plot.w) / (crossesOnCategory ? cats - 1 : cats);
 	const index = (i: number): number => (reverseCategories ? cats - 1 - i : i);

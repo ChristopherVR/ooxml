@@ -59,6 +59,56 @@ const linked = () =>
 	);
 
 describe('exportDocxPdf navigation and structure', () => {
+	it('writes each margin number after its body line and paints the floating table afterward', async () => {
+		const table = `<w:tbl><w:tblPr><w:tblW w:type="dxa" w:w="1350"/><w:tblpPr w:vertAnchor="text" w:tblpY="1" w:rightFromText="180"/></w:tblPr><w:tblGrid><w:gridCol w:w="1350"/></w:tblGrid><w:tr><w:tc><w:p>${run('Floating')}</w:p></w:tc></w:tr></w:tbl>`;
+		const { model } = await docx(
+			`<w:p>${run('First')}</w:p>${table}<w:p>${run('Second')}</w:p>`,
+			{},
+			'',
+			'<w:lnNumType w:countBy="1"/>',
+		);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const page = await (await openPdf(bytes)).page(0);
+		expect(page.spans.map((span) => span.text)).toEqual([
+			'First',
+			'1',
+			'Second',
+			'2',
+			'Floating',
+			' ',
+		]);
+		expect(page.spans.filter((span) => span.artifact).map((span) => span.text)).toEqual(['1', '2']);
+	});
+
+	it('renders a legacy form from its nested clock and retains a locked result', async () => {
+		const char = (kind: string, inner = '', attrs = '') =>
+			`<w:r><w:fldChar w:fldCharType="${kind}" ${attrs}>${inner}</w:fldChar></w:r>`;
+		const code = (instr: string) =>
+			`<w:r><w:instrText xml:space="preserve"> ${instr} </w:instrText></w:r>`;
+		const form =
+			'<w:ffData><w:textInput><w:type w:val="currentDate"/><w:format w:val="dd/MM/yyyy"/></w:textInput></w:ffData>';
+		const formRun = (locked: boolean) =>
+			char('begin', form, locked ? 'w:fldLock="true"' : '') +
+			code('FORMTEXT') +
+			char('begin') +
+			code('TIME \\@ "h:mm am/pm"') +
+			char('separate') +
+			code('Old time') +
+			char('end') +
+			char('separate') +
+			run('Saved') +
+			char('end');
+		const { model } = await docx(`<w:p>${formRun(false)}</w:p><w:p>${formRun(true)}</w:p>`);
+		const { bytes } = await exportDocxPdf(model, { measurer, now: new Date(2026, 8, 7, 14, 5) });
+		const page = await (await openPdf(bytes)).page(0);
+		expect(
+			page.spans
+				.map((span) => span.text)
+				.join('')
+				.replace(/\s+/g, ' '),
+		).toBe('2:05 PMSaved');
+	});
+
 	it('prints bold errors for unresolved bookmark fields and retains locked results', async () => {
 		const simple = (instruction: string, cache: string, locked = false) =>
 			`<w:p><w:fldSimple w:instr="${instruction}"${locked ? ' w:fldLock="true"' : ''}>${run(cache)}</w:fldSimple></w:p>`;

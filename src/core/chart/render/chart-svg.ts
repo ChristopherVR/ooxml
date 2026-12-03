@@ -112,7 +112,7 @@ export function renderChartSvg(
 		else if (model.type === 'treemap') out.push(treemapSvg(model, area));
 		else if (model.type === 'sunburst') out.push(sunburstSvg(model, area));
 		else {
-			const axes = chartAxisTitlesSvg(model, area, options);
+			const axes = chartAxisTitlesSvg(model, area, { width: w, height: h }, options);
 			out.push(cartesianSvg(model, axes.plot, { width: w, height: h }, options), axes.markup);
 		}
 	}

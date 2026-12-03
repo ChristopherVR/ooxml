@@ -22,16 +22,34 @@ import type { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfPictures } from './pdf-pictures';
 import { cssRgba, fillWith, type DocxPdfText } from './pdf-text';
 import { wordPdfBorderPx } from './pdf-units';
+import { wordPdfPageBaselinePx, wordPdfPageColumnPx } from './pdf-word-baseline';
 
 export interface DocxPdfPainter {
 	page: PdfVectorPage;
 	text: DocxPdfText;
 	pictures: DocxPdfPictures;
+	/** The unrounded layout height, for artwork drawn in page coordinates. */
+	pageHeightPx?: number;
 	/** Tags, links and markup (`pdf-hooks.ts`); absent, blocks are only painted. */
 	hooks?: DocxPdfHooks;
+	/** The numbered body line's margin mark follows its text in Word's PDF. */
+	afterLine?: (line: LayoutLine) => void;
 }
 
 const borderWidth = (border: LayoutBorder | undefined) => (border ? border.widthPx : 0);
+
+/** Word writes WordprocessingML shading with three decimal places and a gray operator for neutrals. */
+function setShadingColor(page: PdfVectorPage, color: string): boolean {
+	const rgba = cssRgba(color);
+	if (!rgba || !rgba.a) return false;
+	const component = (value: number) => Math.round(value * 1000) / 1000;
+	const r = component(rgba.r);
+	const g = component(rgba.g);
+	const b = component(rgba.b);
+	if (rgba.r === rgba.g && rgba.g === rgba.b) page.op(`${r} g`);
+	else page.fillColor(r, g, b);
+	return true;
+}
 
 /** One border side as filled rectangles (double lines as two, dashes and dots as a stroke). */
 export function drawBorder(
@@ -90,7 +108,7 @@ export function paragraphFrame(
 	quantize = true,
 ) {
 	const left = x + frame.leftPx;
-	if (frame.shading && fillWith(page, frame.shading, 'transparent')) {
+	if (frame.shading && setShadingColor(page, frame.shading)) {
 		page.rect(left, y, frame.widthPx, height);
 		page.op('f');
 	}
@@ -196,6 +214,8 @@ export function paintParagraph(
 	box: LayoutParagraphBox,
 	originX: number,
 	originY: number,
+	cellText = false,
+	preserveSpaces = false,
 ): void {
 	const { page, text, pictures, hooks } = painter;
 	const x = originX + (box.xPx ?? 0);
@@ -210,6 +230,28 @@ export function paintParagraph(
 	text.paragraphXPx = x;
 	for (const line of box.lines) {
 		const lineTop = y + line.yPx;
+		if (line.trailingBreakMark) {
+			const { font, xPx } = line.trailingBreakMark;
+			hooks?.decoration();
+			text.drawSpace(
+				page,
+				{
+					text: ' ',
+					xPx,
+					widthPx: font.sizePx,
+					runIndex: 0,
+					tab: true,
+					fontFamily: font.family,
+					fontSizePt: font.sizePx * 0.75,
+					...(font.fallback && { fontFallback: font.fallback }),
+					...(font.bold && { bold: true }),
+					...(font.italic && { italic: true }),
+				},
+				x + xPx,
+				line,
+				lineTop,
+			);
+		}
 		if (
 			line.fragments.some(
 				(fragment) => fragment.background || fragment.textBorder || fragment.underline,
@@ -236,16 +278,34 @@ export function paintParagraph(
 			}
 			const fragment = hooks ? hooks.fragment(box, laid, x + laid.xPx, lineTop, line) : laid;
 			if (fragment.object) {
-				pictures.draw(page, fragment.object, x + fragment.xPx, lineTop + (fragment.topPx ?? 0));
+				const left = x + fragment.xPx;
+				const top = lineTop + (fragment.topPx ?? 0);
+				const { object } = fragment;
+				if (object.inlineText) {
+					const { hooks: _hooks, ...inlinePainter } = painter;
+					for (const block of object.inlineText.blocks)
+						if (block.kind === 'paragraph')
+							paintParagraph(inlinePainter, block, left, top, false, true);
+					text.paragraphXPx = x;
+				} else {
+					pictures.draw(page, object, left, top);
+				}
 				return;
 			}
 			// A tab without a leader still separates its neighbours in selectable text.
 			// The first space is emitted with the previous word; keep later authored spaces too.
 			if (
 				(fragment.tab && !fragment.leader) ||
-				(fragment.text === ' ' && line.fragments[index - 1]?.text === ' ')
+				(fragment.text === ' ' && line.fragments[index - 1]?.text === ' ') ||
+				(preserveSpaces && !!fragment.text && !fragment.text.trim())
 			) {
-				text.drawSpace(page, fragment, x + fragment.xPx, line, lineTop);
+				text.drawSpace(
+					page,
+					preserveSpaces ? { ...fragment, tab: true } : fragment,
+					x + fragment.xPx,
+					line,
+					lineTop,
+				);
 				return;
 			}
 			if (!fragment.text && !fragment.leader && !fragment.background) return;
@@ -253,7 +313,13 @@ export function paintParagraph(
 			// the space's laid-out width (justified lines widen it); its own fragment then draws only
 			// its highlight and lines.
 			const next = line.fragments[index + 1];
-			const spaced = !!fragment.text.trim() && !!next?.text && !next.object && !next.text.trim();
+			const spaced =
+				!preserveSpaces &&
+				!!fragment.text.trim() &&
+				!!next?.text &&
+				next.text !== '\u3000' &&
+				!next.object &&
+				!next.text.trim();
 			const gap = spaced
 				? Math.max(0, next.xPx + next.widthPx - fragment.xPx - fragment.widthPx)
 				: 0;
@@ -271,6 +337,17 @@ export function paintParagraph(
 				gap,
 			);
 		});
+		if (cellText && line === box.lines.at(-1)) {
+			// Word writes the table paragraph mark as a space at the end of its last line.
+			for (let index = line.fragments.length - 1; index >= 0; index--) {
+				const end = line.fragments[index]!;
+				if (!end.text && !end.object) continue;
+				if (end.text.trim() && !/\s$/.test(end.text))
+					text.drawSpace(page, { ...end, tab: true }, x + end.xPx + end.widthPx, line, lineTop);
+				break;
+			}
+		}
+		painter.afterLine?.(line);
 	}
 	hooks?.endParagraph();
 }
@@ -304,7 +381,7 @@ function paintCellShading(
 	for (const row of box.rows) {
 		row.cells.forEach((_cell, cellIndex) => {
 			const geometry = cellGeometry(box, row, cellIndex);
-			if (!geometry.shading || !fillWith(page, geometry.shading, 'transparent')) return;
+			if (!geometry.shading || !setShadingColor(page, geometry.shading)) return;
 			if (!started) hooks?.decoration();
 			started = true;
 			page.rect(tableX + geometry.xPx, tableY + row.yPx, geometry.widthPx, row.heightPx);
@@ -339,6 +416,35 @@ export function drawTableBorder(
 	}
 }
 
+function drawTableVerticalBorder(
+	painter: DocxPdfPainter,
+	line: LayoutBorder | undefined,
+	x: number,
+	y: number,
+	height: number,
+	pageHeightPx: number | undefined,
+): void {
+	if (!line) return;
+	const { page } = painter;
+	if (pageHeightPx && line.style === 'solid' && !line.compound) {
+		const top = wordPdfPageBaselinePx(y, pageHeightPx);
+		const bottom = wordPdfPageBaselinePx(y + height, pageHeightPx);
+		// Word emits isolated solid rules as rectangles in PDF points. The page transform's
+		// floating-point error otherwise changes the antialiasing at their endpoints.
+		page.save();
+		page.concat([4 / 3, 0, 0, -4 / 3, 0, pageHeightPx]);
+		drawBorder(
+			page,
+			{ ...line, widthPx: line.widthPx * 0.75 },
+			wordPdfPageColumnPx(x, page.width / 0.75) * 0.75,
+			(pageHeightPx - bottom) * 0.75,
+			(bottom - top) * 0.75,
+			false,
+		);
+		page.restore();
+	} else drawTableBorder(page, line, x, y, height, false);
+}
+
 function paintTable(
 	painter: DocxPdfPainter,
 	box: LayoutTableBox,
@@ -349,6 +455,11 @@ function paintTable(
 	const { page, hooks } = painter;
 	const tableX = originX + (box.xPx ?? 0);
 	const tableY = originY + box.yPx;
+	const borderGridHeight = box.rows.every((row) =>
+		row.geometry?.every(({ borders }) => !borders?.top && !borders?.bottom),
+	)
+		? painter.pageHeightPx
+		: undefined;
 	hooks?.beginTable(box.blockId, withText, tableX, tableY, box.heightPx);
 	paintCellShading(painter, box, tableX, tableY);
 	box.rows.forEach((row, rowIndex) => {
@@ -371,22 +482,22 @@ function paintTable(
 			const right = resolve(borders?.right);
 			const lastCell = cellIndex === row.cells.length - 1;
 			drawTableBorder(page, top, x, rowY, width, true);
-			drawTableBorder(
-				page,
+			drawTableVerticalBorder(
+				painter,
 				left,
 				x + (borderWidth(borders?.left) - borderWidth(left)) / 2,
 				rowY,
 				height,
-				false,
+				borderGridHeight,
 			);
 			if (lastCell)
-				drawTableBorder(
-					page,
+				drawTableVerticalBorder(
+					painter,
 					right,
 					x + width - (borderWidth(borders?.right) + borderWidth(right)) / 2,
 					rowY,
 					height,
-					false,
+					borderGridHeight,
 				);
 			if (lastRow)
 				drawTableBorder(page, bottom, x, rowY + height - borderWidth(bottom), width, true);
@@ -426,7 +537,7 @@ function paintTable(
 					painter.text.origin = previousOrigin;
 				} else {
 					for (const paragraph of paragraphs)
-						paintParagraph(painter, paragraph, contentX, contentY);
+						paintParagraph(painter, paragraph, contentX, contentY, true);
 				}
 				hooks?.close();
 				if (clip) page.restore();

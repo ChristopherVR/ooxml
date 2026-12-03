@@ -24,7 +24,7 @@ import {
 	mergeDefined,
 } from './style-inheritance';
 import { mergeTabStops, parseTabStops } from './tab-stops';
-import { parseParagraphBorders, parseShadingFill } from './table-borders';
+import { parseParagraphBorders, parseParagraphShadingFill } from './table-borders';
 import { alignFromJustification, parseJustification } from './paragraph-alignment';
 import { definedProps } from './defined-props';
 import {
@@ -122,7 +122,7 @@ export function parseFormatting(pPr: XmlElement | undefined): ParagraphFormattin
 	const borders = parseParagraphBorders(first(pPr, 'pBdr'));
 	if (borders) result.borders = borders;
 	const shadingElement = first(pPr, 'shd');
-	const shading = parseShadingFill(shadingElement);
+	const shading = parseParagraphShadingFill(shadingElement);
 	const pattern = parsePercentageShading(shadingElement);
 	if (pattern) result.percentageShading = pattern;
 	if (shading) result.shadingFill = shading;
@@ -219,6 +219,10 @@ function mergeParagraphFormatting(
 	// Direct or derived w:pBdr merges side by side with inherited borders (#582).
 	if (base.borders && override.borders) merged.borders = { ...base.borders, ...override.borders };
 	if (base.frame && override.frame) merged.frame = { ...base.frame, ...override.frame };
+	if (override.shadingFill !== undefined && override.percentageShading === undefined)
+		delete merged.percentageShading;
+	if (override.percentageShading !== undefined && override.shadingFill === undefined)
+		delete merged.shadingFill;
 	const tabStops = mergeTabStops(base.tabStops, override.tabStops);
 	if (tabStops) merged.tabStops = tabStops;
 	else delete merged.tabStops;

@@ -64,6 +64,8 @@ export interface LayoutLine {
 	extraBelowPx?: number;
 	/** Space after the paragraph on its final line, for Word's baseline grid (#382). */
 	spaceAfterPx?: number;
+	/** The paragraph mark on the empty line following a terminal text-wrapping break. */
+	trailingBreakMark?: { xPx: number; font: import('./measure').LayoutFontSpec };
 	/** Character range within the paragraph's concatenated run text, for hit-testing. */
 	sourceStart: number;
 	sourceEnd: number;
@@ -302,6 +304,8 @@ export interface LayoutFootnoteBox {
 	sourceTokenStarts?: Record<string, number>;
 	/** Offsets within the start tokens of paragraphs continued inside an oversized word. */
 	sourceTokenOffsets?: Record<string, number>;
+	/** First unplaced source row of each continued table. */
+	sourceRowStarts?: Record<string, number>;
 	id: string;
 	/** This fragment continues the same note from an earlier page or a legacy body column. */
 	continued?: boolean;
@@ -309,6 +313,16 @@ export interface LayoutFootnoteBox {
 	yPx: number;
 	heightPx: number;
 	paragraphs: LayoutParagraphBox[];
+	/** Ordered story boxes when the note includes tables. */
+	blocks?: LayoutBlockBox[];
+}
+
+/** Keep the direct paragraphs available to callers of the paragraph-only layout API. */
+export function noteBoxes(blocks: LayoutBlockBox[]): {
+	blocks: LayoutBlockBox[];
+	paragraphs: LayoutParagraphBox[];
+} {
+	return { blocks, paragraphs: blocks.filter((block) => block.kind === 'paragraph') };
 }
 
 export interface LayoutFloatBox {
@@ -349,6 +363,7 @@ export interface LayoutFloatBox {
 	wrapText?: string;
 	/** Clear space left and right of the object for wrapping text, from `distL`/`distR` and `effectExtent`. */
 	wrapSidesPx?: { left: number; right: number };
+	wrapPolygon?: NonNullable<import('../inline-model').PicturePlacement['wrapPolygon']>;
 	/** Laid out in its table cell: the cell's text wraps around it, the page's other text does not. */
 	inCell?: true;
 }

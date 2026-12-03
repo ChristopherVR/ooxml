@@ -1,6 +1,7 @@
 import { XMLBuilder } from 'fast-xml-parser';
 import {
 	chartDrawingColorFromHex,
+	chartFontSpec,
 	chartSummaryFromSpace,
 	chartSummaryView,
 	chartThemePalette,
@@ -126,18 +127,8 @@ function chartXmlForPdf(data: PptxChartData): XmlObject {
 
 function chartPdfTextWidth(fonts: PdfFontSet): NonNullable<ChartSvgOptions['measureText']> {
 	return (content, font) => {
-		const match = /^(normal|italic) (normal|bold) ([0-9.]+)px (.+)$/u.exec(font);
-		if (!match?.[4]) return NaN;
-		return staticPdfText(
-			content,
-			{
-				family: match[4],
-				size: Number(match[3]),
-				bold: match[2] === 'bold',
-				italic: match[1] === 'italic',
-			},
-			fonts,
-		).width;
+		const spec = chartFontSpec(font);
+		return spec ? staticPdfText(content, { ...spec, size: spec.sizePx }, fonts).width : NaN;
 	};
 }
 

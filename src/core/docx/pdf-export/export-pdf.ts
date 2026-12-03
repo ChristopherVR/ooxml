@@ -7,6 +7,7 @@
  * print dialog opens. DOM-free: give a measurer to run it without a canvas.
  */
 import {
+	loadWordHyphenation,
 	refreshComputedFields,
 	reviewDocumentFormatting,
 	reviewFormattingWarnings,
@@ -19,6 +20,7 @@ import {
 	createPageStories,
 	type PlacedStory,
 	layoutDocumentModel,
+	type LayoutBlockBox,
 	type LayoutPageBox,
 	type OversizedCantSplitRow,
 	type TextMeasurer,
@@ -34,7 +36,12 @@ import { paintFootnotes } from './pdf-footnotes';
 import { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfBookmarks } from './pdf-navigation';
 import { blockPictures, pagePictures } from './pdf-objects';
-import { pageMarks, paintPageMarks, type DocxPdfPageMarks } from './pdf-page-marks';
+import {
+	lineNumberPainter,
+	pageMarks,
+	paintPageMarks,
+	type DocxPdfPageMarks,
+} from './pdf-page-marks';
 import { DocxPdfPictures, type DocxPdfMedia, type DocxPdfPictureDecoder } from './pdf-pictures';
 import {
 	DocxPdfReportBuilder,
@@ -126,6 +133,8 @@ export interface DocxPdfOptions extends PdfOptimizeOptions {
 	pdfUa?: boolean;
 	/** Natural language of the document, e.g. `en-US`. */
 	language?: string;
+	/** Localized short-date number format for charts linked to workbook format ID 14. */
+	shortDateFormat?: string;
 	/**
 	 * Font files to embed (TrueType). Text in a family with no file is written with the supplied
 	 * file `fontSubstitutions` or the substitution table names for it (Carlito for Calibri,
@@ -183,23 +192,24 @@ interface PageExtras {
 
 /** Paints one laid-out page. */
 function paintPage(
-	painter: DocxPdfPainter,
+	basePainter: DocxPdfPainter,
 	page: LayoutPageBox,
 	stories: readonly PlacedStory[],
 	model: DocumentModel,
 	report: DocxPdfReportBuilder,
 	{ marks, graphics, measurer, watermark }: PageExtras,
 ): void {
+	const painter = { ...basePainter, pageHeightPx: page.heightPx };
 	const pdf = painter.page;
 	// Word measures down from the page's own height (16838 twips is 841.9 pt), not from the page box
 	// it rounds up to 1/600 inch: its baselines are 841.9 pt less whole 1/600 inch steps (#382).
 	pdf.concat([PT_PER_PX, 0, 0, -PT_PER_PX, 0, page.heightPx * PT_PER_PX]);
 	const hooks = painter.hooks;
 	hooks?.startPage(pdf, page);
-	// Page borders, line numbers, watermarks and floats behind the header and footer are
+	// Page borders, watermarks and floats behind the header and footer are
 	// pagination artifacts in a tagged PDF (PDF/UA: all content is tagged or an artifact).
 	const decoration = (paint: () => void) => (hooks ? hooks.tagger.asArtifact(paint) : paint());
-	const marked = !!marks?.borders || !!marks?.lineNumbers.length;
+	const marked = Boolean(marks?.borders);
 	if (
 		marked ||
 		graphics?.watermark ||
@@ -207,7 +217,7 @@ function paintPage(
 		graphics?.floats.some((float) => float.behindText)
 	)
 		decoration(() => {
-			paintPageMarks(painter, page, marks, 'back', model, measurer, report);
+			paintPageMarks(painter, page, marks, 'back', model, report);
 			watermark?.(painter, graphics, page, measurer);
 			paintStoryFloats(painter, graphics, 'header', true);
 			paintStoryFloats(painter, graphics, 'footer', true);
@@ -234,15 +244,21 @@ function paintPage(
 			? hooks.tagger.asArtifact(paint, subtype)
 			: paint();
 	artifact(() => paintStories('header'), 'Header');
+	const afterLine = lineNumberPainter(painter, marks?.lineNumbers, model, measurer);
+	const body = afterLine ? { ...painter, afterLine } : painter;
+	const anchored: { block: LayoutBlockBox; x: number }[] = [];
 	for (const column of page.columns) {
-		for (const block of column.blocks)
-			paintBlock(painter, block, page.marginLeftPx + column.xPx, page.marginTopPx);
+		const x = page.marginLeftPx + column.xPx;
+		for (const block of column.blocks) {
+			if (block.floating) anchored.push({ block, x });
+			else paintBlock(body, block, x, page.marginTopPx);
+		}
 	}
 	paintFootnotes(painter, page);
 	artifact(() => paintStories('footer'), 'Footer');
+	for (const { block, x } of anchored) paintBlock(painter, block, x, page.marginTopPx);
 	for (const float of floats) if (!float.behindText) placeFloat(float);
-	if (marked)
-		decoration(() => paintPageMarks(painter, page, marks, 'front', model, measurer, report));
+	if (marked) decoration(() => paintPageMarks(painter, page, marks, 'front', model, report));
 	hooks?.endPage();
 }
 
@@ -265,10 +281,11 @@ export async function exportDocxPdf(
 		: supplied;
 	const files = new DocxPdfFontFiles(fonts, options.fontSubstitutions);
 	// The symbol fonts' glyph tables load with the export, not with the docx entry points.
-	const [symbols, extras, { DocxPdfDrawings }] = await Promise.all([
+	const [symbols, extras, { DocxPdfDrawings }, englishHyphenation] = await Promise.all([
 		import('../../text/symbol-fonts'),
 		import('./pdf-text-extras'),
 		import('./pdf-drawings'),
+		loadWordHyphenation(model),
 	]);
 	const symbolGlyph = extras.wordSymbolGlyph();
 	const fileMeasurer: FontFileMeasurer | undefined =
@@ -292,9 +309,14 @@ export async function exportDocxPdf(
 		mode,
 	);
 	const balloonMode = options.markupBalloons ?? 'commentsAndFormatting';
+	const now = options.now ?? new Date();
+	const shortDate = options.shortDateFormat ? { shortDateFormat: options.shortDateFormat } : {};
 	// Deletions shown in balloons leave the text, as Word's "Show revisions in balloons" does.
 	const layout = layoutDocumentModel(projected.model, measurer, {
 		reviewDisplayMode: mode === 'all' && balloonMode === 'all' ? 'simple' : mode,
+		now,
+		...shortDate,
+		...(englishHyphenation && { englishHyphenation }),
 		...(glyphFallback ? { fontForGrapheme: glyphFallback } : {}),
 		...(hasSymbolFont ? { hasSymbolFont } : {}),
 		...(options.oversizedCantSplitRow
@@ -314,11 +336,13 @@ export async function exportDocxPdf(
 		measurer,
 		{
 			reviewDisplayMode: mode,
+			...shortDate,
+			...(englishHyphenation && { englishHyphenation }),
 			...(glyphFallback ? { fontForGrapheme: glyphFallback } : {}),
 			...(hasSymbolFont ? { hasSymbolFont } : {}),
 		},
 		(message) => report.note(message),
-		options.now,
+		now,
 	);
 	const selectedSet = indices.length === layout.pages.length ? undefined : new Set(indices);
 	const stories = layout.pages.map((_, index) =>
@@ -447,6 +471,7 @@ export async function exportDocxPdf(
 	if (archive) built.pdfA = pdfAConformance(built, pages, check, archive.profile, archive.issues);
 	if (options.pdfUa) built.pdfUa = pdfUaConformance(built, pages, check);
 	const info: PdfVectorOptions = {
+		deviceRgbPageGroup: true,
 		...(properties?.title ? { title: properties.title } : {}),
 		...(properties?.creator ? { author: properties.creator } : {}),
 		...(properties?.subject ? { subject: properties.subject } : {}),

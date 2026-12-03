@@ -52,7 +52,10 @@ export function nestedFrameProfile(
 		),
 	);
 	if (sides.every((side) => !side)) return { leftPx: 0, rightPx: 0, bottomPx: 0 };
-	// Top and bottom edges are complete; a table may have no vertical edges (inside, or outer ones).
+	// Shared inside edges can be absent. A table with only vertical rules has no horizontal frame.
+	const hasHorizontal = table.rows.some((row) =>
+		row.cells.some((cell) => cell.borders?.top || cell.borders?.bottom),
+	);
 	const solid = (side: LayoutBorder | undefined) => side?.style === 'solid' && side.widthPx > 0;
 	if (
 		!table.rows.every((row) =>
@@ -69,7 +72,11 @@ export function nestedFrameProfile(
 			row.cells.every((cell, column) =>
 				(['top', 'bottom'] as const).every(
 					(side) =>
-						mergedAway(table, rowIndex, column, side, merges) || solid(cell.borders?.[side]),
+						mergedAway(table, rowIndex, column, side, merges) ||
+						solid(cell.borders?.[side]) ||
+						(!cell.borders?.[side] &&
+							(!hasHorizontal ||
+								(side === 'top' ? rowIndex > 0 : rowIndex + 1 < table.rows.length))),
 				),
 			),
 		)
@@ -109,8 +116,8 @@ export function nestedFrameProfile(
 			const reference = (side: 'top' | 'bottom') =>
 				row.cells.find((_, at) => !mergedAway(table, index, at, side, merges))?.borders?.[side];
 			if (
-				(!topAway && !equal(cell.borders?.top, reference('top'))) ||
-				(!bottomAway && !equal(cell.borders?.bottom, reference('bottom')))
+				(!topAway && !same(cell.borders?.top, reference('top'))) ||
+				(!bottomAway && !same(cell.borders?.bottom, reference('bottom')))
 			)
 				return undefined;
 			if (column && !same(row.cells[column - 1]?.borders?.right, cell.borders?.left))
@@ -126,7 +133,7 @@ export function nestedFrameProfile(
 				if (
 					!previous ||
 					(!gridKnown && (previous.xPx !== cell.xPx || previous.widthPx !== cell.widthPx)) ||
-					(!merges && !topAway && !equal(previous.borders?.bottom, cell.borders?.top))
+					(!merges && !topAway && !same(previous.borders?.bottom, cell.borders?.top))
 				)
 					return undefined;
 			}
@@ -135,6 +142,6 @@ export function nestedFrameProfile(
 	return {
 		leftPx: left?.widthPx ?? 0,
 		rightPx: right?.widthPx ?? 0,
-		bottomPx: table.rows.at(-1)!.cells[0]!.borders!.bottom!.widthPx,
+		bottomPx: table.rows.at(-1)?.cells[0]?.borders?.bottom?.widthPx ?? 0,
 	};
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DocumentModel, Paragraph } from '../index';
+import { twips, type DocumentModel, type Paragraph, type Table } from '../index';
 import { layoutDocumentModel } from './layout';
 import type { LayoutParagraphBox } from './result';
 import type { TextMeasurer } from './measure';
@@ -59,6 +59,29 @@ const lines = (id: string, count: number): Paragraph => ({
 	runs: [{ text: Array.from({ length: count }, () => 'x').join('\n') }],
 });
 
+const noteTable = (id: string, rowCount: number): Table => ({
+	type: 'table',
+	id,
+	layout: 'fixed',
+	grid: [twips(2400), twips(2400)],
+	rows: Array.from({ length: rowCount }, (_, index) =>
+		['left', 'right'].map((side) => ({
+			paragraphs: [
+				{
+					type: 'paragraph',
+					id: side + index,
+					runs: [
+						...(index === 0 && side === 'left'
+							? [{ text: '', noteMark: 'footnote' as const }]
+							: []),
+						{ text: side },
+					],
+				},
+			],
+		})),
+	),
+});
+
 describe('notes in Print Layout', () => {
 	it('shows reference numbers raised and puts the footnote at the bottom of its page', () => {
 		const result = layoutDocumentModel(model([withNote('p', 'Claim')]), measurer);
@@ -88,6 +111,31 @@ describe('notes in Print Layout', () => {
 		expect(at(at(result.pages, 1).footnotes, 0).id).toBe('1');
 	});
 
+	it('places footnote table cells side by side and continues their rows in order', () => {
+		const table = noteTable('note-table', 14);
+		const result = layoutDocumentModel(
+			model([withNote('p', 'Claim')], {
+				footnotes: [{ id: '1', blocks: [table, lines('after-table', 1)] }],
+			}),
+			measurer,
+		);
+		expect(result.pages).toHaveLength(2);
+		const [first, second] = result.pages.flatMap((page) => page.footnotes ?? []);
+		expect(first?.continued).toBeUndefined();
+		expect(second?.continued).toBe(true);
+		const tables = [first, second]
+			.flatMap((note) => note?.blocks ?? [])
+			.filter((block) => block.kind === 'table');
+		expect(tables).toHaveLength(2);
+		const rows = tables.flatMap((block) => block.rows);
+		expect(rows.map((row) => row.cells.map((cell) => cell[0]?.blockId))).toEqual(
+			table.rows.map((row) => row.map((cell) => cell.paragraphs[0]?.id)),
+		);
+		expect(rows[0]?.cells[0]?.[0]?.lines[0]?.fragments[0]).toMatchObject({ text: '1' });
+		expect(rows[0]?.geometry?.map((cell) => cell.xPx)).toEqual([0, 160]);
+		expect(second?.blocks?.at(-1)?.blockId).toBe('after-table');
+	});
+
 	it('places endnotes after the last paragraph, in reference order', () => {
 		const body: Paragraph = {
 			type: 'paragraph',
@@ -105,5 +153,21 @@ describe('notes in Print Layout', () => {
 			text: 'i',
 			script: 'super',
 		});
+	});
+
+	it('places an endnote table after the body', () => {
+		const body: Paragraph = {
+			type: 'paragraph',
+			id: 'p',
+			runs: [{ text: 'End' }, { text: '', noteReference: { kind: 'endnote', id: '7' } }],
+		};
+		const result = layoutDocumentModel(
+			model([body], { endnotes: [{ id: '7', blocks: [noteTable('endnote-table', 1)] }] }),
+			measurer,
+		);
+		expect(result.pages[0]?.columns[0]?.blocks.map(({ kind }) => kind)).toEqual([
+			'paragraph',
+			'table',
+		]);
 	});
 });

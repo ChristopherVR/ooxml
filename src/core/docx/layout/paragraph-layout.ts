@@ -37,6 +37,8 @@ import { SOFT_HYPHEN, stripSoftHyphens } from '../../text/hyphenation';
 const SPACE_SHRINK = 0.25;
 const WORD_SHRINK = 0.3325;
 const WORD_SHRINK_PER_SPACE = 0.25;
+/** Modern justification can widen interword spaces by half before considering a hyphen. */
+const SPACE_EXPANSION_BEFORE_HYPHEN = 0.5;
 
 /** An inline object's width; a horizontal line spans a share of the paragraph's body width. */
 function objectWidth(object: LayoutObject | undefined, bodyWidth: number): number {
@@ -534,18 +536,36 @@ function measureParagraph(
 		const hyphenation = suppressHyphenOnLines?.has(lines.length)
 			? undefined
 			: paragraph.hyphenation;
-		if (!hyphenation && !word.includes(SOFT_HYPHEN)) return undefined;
+		const hasSoftHyphen = word.includes(SOFT_HYPHEN);
+		if (!hyphenation && !hasSoftHyphen) return undefined;
 		let prefixWidth = lineWidthPx;
 		for (let i = beforeWord; i < placed.length; i++) {
 			const piece = expectDefined(placed[i], 'placed word piece');
 			prefixWidth -= piece.advancePx ?? piece.widthPx;
 		}
+		const usedWithoutWord = lineUsedWidthPx(placed, prefixWidth, beforeWord);
+		const gapPx = limitPx - usedWithoutWord;
+		const spacesWithoutWord = lineSpacePx - (prefixWidth - usedWithoutWord);
+		const smartHyphenation =
+			effectiveAlign === 'justify' && paragraph.squeezeJustifiedSpaces !== false;
+		if (
+			smartHyphenation &&
+			spacesWithoutWord > 0 &&
+			gapPx <= spacesWithoutWord * SPACE_EXPANSION_BEFORE_HYPHEN &&
+			!hasSoftHyphen
+		)
+			return undefined;
 		// Locate a break in the whole word, then render each piece in its own run. A
 		// hyphen at a run boundary takes the preceding piece's formatting.
+		// Word 16 admits a new automatic hyphen with less compression than a whole word.
+		const hyphenSqueeze =
+			smartHyphenation && !hasSoftHyphen
+				? Math.min(squeezePx, (fonts[wordToken.runIndex]?.sizePx ?? 0) / 2)
+				: squeezePx;
 		const split = findHyphenSplit(
 			word,
-			limitPx + squeezePx - prefixWidth,
-			limitPx - lineUsedWidthPx(placed, prefixWidth, beforeWord),
+			limitPx + hyphenSqueeze - prefixWidth,
+			gapPx,
 			hyphenation,
 			consecutiveHyphens,
 			(offset) => {
@@ -563,6 +583,8 @@ function measureParagraph(
 				}
 				return undefined;
 			},
+			smartHyphenation ? limitPx - prefixWidth : undefined,
+			run?.language,
 		);
 		if (!split) return undefined;
 		const { endIndex, endWidth, piece, prefix, displayText } = split;
@@ -906,6 +928,12 @@ function measureParagraph(
 		const line = lines[index]!;
 		const hole = boxes[index]?.hole;
 		const startX = lineStart(index);
+		if (endsWithLineBreak && index === lastIndex && !line.fragments.length) {
+			line.trailingBreakMark = {
+				xPx: startX,
+				font: paragraph.emptyLineFont ?? fonts.at(-1) ?? fontOf({ text: '' }),
+			};
+		}
 		const width = hole
 			? Math.min(availableWidth(index), hole.startPx - startX)
 			: availableWidth(index);

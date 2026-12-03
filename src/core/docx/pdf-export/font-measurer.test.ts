@@ -53,6 +53,19 @@ describe('createFontFileMeasurer', () => {
 		expect(fresh.families.has('Nowhere')).toBe(true);
 	});
 
+	it('resolves a semicolon-delimited East Asian font alias before its fallback', () => {
+		const family = 'ＭＳ 明朝;MS Mincho';
+		const data = font('LiberationSerif-Regular');
+		const measure = createFontFileMeasurer([{ family: 'Yu Gothic', data }]);
+		expect(measure.files.match(family)).toEqual({ family: 'Yu Gothic', source: 'substitute' });
+
+		const withRequested = createFontFileMeasurer([
+			{ family: 'Yu Gothic', data },
+			{ family: 'MS Mincho', data },
+		]);
+		expect(withRequested.files.match(family)).toEqual({ family: 'MS Mincho', source: 'supplied' });
+	});
+
 	it('estimates a family with no file from the Office advance tables', () => {
 		const estimate = createEstimatedMeasurer();
 		const fresh = createFontFileMeasurer([]);

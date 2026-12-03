@@ -104,6 +104,7 @@ export function pictureElement(
 		};
 		textBox?: TextBoxContent;
 		textBoxLayout?: TextBoxLayout;
+		inlineText?: TextBoxLayout;
 		groupTextBoxes?: {
 			xPx: number;
 			yPx: number;
@@ -154,6 +155,17 @@ export function pictureElement(
 			borderTop: '1px solid currentColor',
 		});
 		return rule;
+	}
+	if (object.inlineText && textBoxLayer) {
+		const box = document.createElement('div');
+		box.className = 'dve-print-picture';
+		Object.assign(box.style, {
+			position: 'absolute',
+			width: object.widthPx + 'px',
+			height: object.heightPx + 'px',
+		});
+		box.append(textBoxLayer(object.inlineText, undefined));
+		return box;
 	}
 	if (object.chart) {
 		const element = chartElement(object.chart);

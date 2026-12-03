@@ -182,6 +182,16 @@ describe('shape palette', () => {
 });
 
 describe('shape drawing', () => {
+	it('draws a rounded rectangle at the whole-twip extent Word uses for its outline', () => {
+		const spec = newShape('roundRect');
+		const path = (width: number, height: number) =>
+			parseXml(shapeSvg(spec, width, height)!)
+				.documentElement.getElementsByTagName('path')[0]
+				?.getAttribute('d');
+		expect(path(20.05, 25.06)).toBe(path(20, 25));
+		expect(path(20.07, 25.07)).not.toBe(path(20, 25));
+	});
+
 	it('draws preset geometry with the default style, an explicit fill and text', () => {
 		const plain = shapeSvg(newShape('rect'), 100, 50)!;
 		expect(plain).toContain('fill="#4472C4"');

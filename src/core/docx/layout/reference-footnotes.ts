@@ -1,7 +1,7 @@
 import type { LayoutParagraph } from './input';
 import type { LayoutFootnoteBox, LayoutLine } from './result';
 import type { TextMeasurer } from './measure';
-import { stackParagraphs } from './table-layout';
+import { layoutFootnoteStory } from './footnote-story';
 export type ReferenceFootnotes = (
 	paragraph: LayoutParagraph,
 	lines: readonly LayoutLine[],
@@ -27,8 +27,7 @@ export function createReferenceFootnotes(
 				const key = `${note.id}:${width()}`;
 				const prior = cache.get(key);
 				if (prior) return prior;
-				const stacked = stackParagraphs(note.paragraphs, width(), measurer, report);
-				const box = { id: note.id, yPx: 0, heightPx: stacked.heightPx, paragraphs: stacked.boxes };
+				const box = layoutFootnoteStory(note, width(), measurer, report);
 				cache.set(key, box);
 				return box;
 			});

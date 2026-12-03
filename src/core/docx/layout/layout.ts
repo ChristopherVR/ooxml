@@ -132,6 +132,8 @@ export function layoutDocumentModel(
 	adaptCache?: AdaptBlockCache,
 ): LayoutResult {
 	const projected = reviewDocumentFormatting(model, options.reviewDisplayMode ?? 'all');
+	const now = options.now ?? new Date();
+	options = { ...options, now, ...(measurer.ascentOf ? { chartMeasurer: measurer } : {}) };
 	const approximations = reviewFormattingWarnings(projected.diagnostics);
 	// Computed fields (DOCPROPERTY, AUTONUM, LISTNUM, SYMBOL...) show what the document gives them.
 	const note = (message: string) => approximations.push(message);
@@ -143,9 +145,10 @@ export function layoutDocumentModel(
 		note,
 	);
 	const input = withComputedFieldRuns(
-		adaptDocumentModel(projected.model, note, options, textBoxes, adaptCache),
+		adaptDocumentModel(projected.model, note, options, textBoxes, adaptCache, measurer),
 		projected.model,
 		projected.model.blocks,
+		now,
 	);
 	const storyMargins = createStoryMargins(projected.model, measurer, options, note);
 	if (storyMargins) input.storyMargins = storyMargins;

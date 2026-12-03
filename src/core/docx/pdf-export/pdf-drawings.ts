@@ -22,6 +22,7 @@ import { PDF_SVG_NOTES } from '../../pdf/write/pdf-svg-notes';
 import { PdfFallback } from '../../pdf/write/pdf-svg-style';
 import { viewBoxMatrix } from '../../pdf/write/pdf-svg-viewbox';
 import { PdfVectorPage, type PdfImageResource } from '../../pdf/write/pdf-vector';
+import { signedTwipsFromPixels, twipsToPixels } from '../../units/index';
 import { paintBlock } from './pdf-blocks';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DecodedPicture, DocxPdfPicture, DocxPdfPictures } from './pdf-pictures';
@@ -33,6 +34,7 @@ import {
 	paintTextReflection,
 	paintTextShadow,
 } from './pdf-text-effects';
+import { wordPdfPx } from './pdf-units';
 
 interface PreparedSvg {
 	svg: Element;
@@ -43,6 +45,11 @@ type DrawingSource = 'svg' | 'emf';
 
 const DATA_URL = /^data:([\w.+-]+\/[\w.+-]+)?((?:;[\w-]+=[^;,]*)*)(;base64)?,(.*)$/s;
 const PNG_IEND = [0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
+/** Word writes shape opacity from an 8-bit value and RGB channels to three decimal places. */
+const WORD_SHAPE_PAINT = {
+	mapOpacity: (value: number) => Math.round(value * 255) / 255,
+	mapColorChannel: (value: number) => Math.round(value * 1000) / 1000,
+};
 const METAFILE_OPTIONS = {
 	dpiScale: 1,
 	maxWidth: 2048,
@@ -219,8 +226,8 @@ export class DocxPdfDrawings {
 			if (image) images.set(href, image);
 		}
 		try {
-			// Metafile path clips can depend on raster operations the vector replay approximates.
-			// Reject those during the trial, before any of the drawing reaches a page.
+			// Complex metafile clips can depend on raster operations the vector replay approximates.
+			// Reject them before any of the drawing reaches a page.
 			drawSvgSubtree(new PdfVectorPage(10, 10), svg, images, this.text.fonts, 1, source !== 'emf');
 		} catch (error) {
 			if (error instanceof PdfFallback)
@@ -337,10 +344,23 @@ export class DocxPdfDrawings {
 		if (!shape) {
 			page.rect(x, y, object.widthPx, object.heightPx);
 			page.op('W n');
+		} else {
+			// Word places shape paths on the twip grid measured from the PDF page box.
+			const height = this.text.pageHeightPx;
+			x = twipsToPixels(signedTwipsFromPixels(x));
+			y = twipsToPixels(signedTwipsFromPixels(y)) - (wordPdfPx(height) - height);
 		}
 		page.concat([1, 0, 0, 1, x, y]);
 		page.concat(viewBoxMatrix(svg, size('width', object.widthPx), size('height', object.heightPx)));
-		for (const code of drawSvgSubtree(page, svg, images, this.text.fonts))
+		for (const code of drawSvgSubtree(
+			page,
+			svg,
+			images,
+			this.text.fonts,
+			1,
+			true,
+			shape ? WORD_SHAPE_PAINT : undefined,
+		))
 			this.report.note(PDF_SVG_NOTES[code]);
 		page.restore();
 	}

@@ -36,9 +36,8 @@ it('paints legacy group geometry in physical coordinates while keeping the outli
 	expect(svg).toBeDefined();
 	const root = parseXml(svg ?? '').documentElement;
 	const paths = Array.from(root.getElementsByTagName('path'));
-	expect(paths.map((path) => Number(path.getAttribute('stroke-width')))).toEqual([
-		0.33, 0.33, 0.33,
-	]);
+	expect(paths).toHaveLength(3);
+	for (const path of paths) expect(Number(path.getAttribute('stroke-width'))).toBeCloseTo(1 / 3, 5);
 	expect(at(paths, 1).getAttribute('d')).toMatch(/^M 0 0 L 21[0-9]/);
 	// Grouped child text boxes are now laid out through the page engine (#565) rather than SVG <text>.
 	const childBox = at(group.groupTextBoxes, 0);
