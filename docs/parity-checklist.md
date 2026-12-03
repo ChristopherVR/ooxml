@@ -1278,6 +1278,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `footer-nowrap-object.docx` has an identical raster with the reference's Liberation Serif.
 - [x] **P2** Save as PDF draws unrotated closed paths in floating shape groups in page coordinates.
       `wpg-only.docx` matches Word's raster, including separate fills and outlines.
+- [x] **P2** Save as PDF writes a space for an empty table-cell paragraph. This preserves Word's
+      extracted text order when the blank paragraph separates text in adjacent cells.
+- [x] **P2** An empty cell-ending paragraph immediately after a nested table takes no vertical
+      space. Word exports its paragraph mark as a half-point space at the end of the table.
 - [x] **P1** Save as PDF writes charts and shapes without a DOM (their SVG is read with the DOM-free
       XML parser when there is no `DOMParser`), draws shadow blur as a soft-masked raster under the
       vector shapes, draws WordArt warps from bent glyph outlines of the embedded fonts (with

@@ -933,6 +933,23 @@ function measureParagraph(
 			for (let f = 0; f < aligned.length; f++) aligned[f]!.xPx += startX;
 		}
 		line.fragments = aligned;
+		if (tokens.length === 0 && paragraph.runs.every((run) => !run.text && !run.object)) {
+			const font = paragraph.emptyLineFont ?? fonts[0] ?? fontOf({ text: '' });
+			const space = measurer.widthOf(' ', font);
+			const room = Math.max(0, width - space);
+			line.emptyMark = {
+				text: ' ',
+				runIndex: 0,
+				xPx:
+					startX + (effectiveAlign === 'center' ? room / 2 : effectiveAlign === 'right' ? room : 0),
+				widthPx: space,
+				fontFamily: font.family,
+				fontSizePt: font.sizePx * 0.75,
+				...(font.fallback ? { fontFallback: font.fallback } : {}),
+				...(font.bold ? { bold: true } : {}),
+				...(font.italic ? { italic: true } : {}),
+			};
+		}
 	}
 
 	// Borders sit outside the text: top and bottom lines (with their gaps) add to the height, and

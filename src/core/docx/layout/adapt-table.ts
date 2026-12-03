@@ -20,6 +20,9 @@ import { floatingFrame } from './adapt-table-floating';
 import { withAutoTextColor } from './auto-text-color';
 import { resolveTableCellMargins } from '../table-margins';
 import { cellSourceBlocks } from '../cell-blocks';
+import { isEmptyParagraph } from '../paragraph-content';
+import { fontOf } from './paragraph-tokens';
+import { NO_TWIPS, ptToPx } from './units';
 import type { TableStyleConditionalFormatting } from '../table-model';
 import type {
 	LayoutBorder,
@@ -279,12 +282,31 @@ export function adaptTable(
 				const rowSpan = merges && entry ? rowSpanOf(merges, entry) : 1;
 				const blocks = cellSourceBlocks(cell);
 				const last = blocks.at(-1);
+				const nestedTableEnd = blocks.at(-2)?.type === 'table';
 				const adaptCellParagraph = (paragraph: Paragraph): LayoutParagraph => {
 					const laidOut = adaptParagraph(paragraph, undefined, tableStyle);
 					const adapted = withAutoTextColor(laidOut, laidOut.shading ?? fill);
-					return cell.hideMark && last?.id === paragraph.id
-						? { ...adapted, hideCellEndMark: true }
-						: adapted;
+					if (last?.id !== paragraph.id) return adapted;
+					if (cell.hideMark) return { ...adapted, hideCellEndMark: true };
+					if (
+						!nestedTableEnd ||
+						!isEmptyParagraph(paragraph) ||
+						adapted.runs.some((run) => run.text || run.object || run.breakAfter)
+					)
+						return adapted;
+					// Word gives the required empty paragraph immediately after a nested table no
+					// layout height, but writes its mark as a half-point space in the PDF.
+					return {
+						...adapted,
+						emptyLineFont: {
+							...(adapted.emptyLineFont ?? fontOf({ text: '' })),
+							sizePx: ptToPx(0.5),
+						},
+						spacingBeforeTwips: NO_TWIPS,
+						spacingAfterTwips: NO_TWIPS,
+						lineSpacingRule: 'exact',
+						lineSpacingTwips: NO_TWIPS,
+					};
 				};
 				return {
 					paragraphs: cell.paragraphs.map(adaptCellParagraph),

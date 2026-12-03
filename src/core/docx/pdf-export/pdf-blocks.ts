@@ -195,6 +195,7 @@ export function paintParagraph(
 	box: LayoutParagraphBox,
 	originX: number,
 	originY: number,
+	inCell = false,
 ): void {
 	const { page, text, pictures, hooks } = painter;
 	const x = originX + (box.xPx ?? 0);
@@ -209,6 +210,12 @@ export function paintParagraph(
 	text.paragraphXPx = x;
 	for (const line of box.lines) {
 		const lineTop = y + line.yPx;
+		if (inCell && line.emptyMark) {
+			const mark = line.emptyMark;
+			const markX = x + mark.xPx;
+			const fragment = hooks?.fragment(box, mark, markX, lineTop, line) ?? mark;
+			text.draw(page, fragment, markX, line, lineTop, 0, true);
+		}
 		if (
 			line.fragments.some(
 				(fragment) => fragment.background || fragment.textBorder || fragment.underline,
@@ -395,7 +402,8 @@ function paintTable(
 					page.rect(x, rowY, width, height);
 					page.op('W n');
 				}
-				for (const paragraph of paragraphs) paintParagraph(painter, paragraph, contentX, contentY);
+				for (const paragraph of paragraphs)
+					paintParagraph(painter, paragraph, contentX, contentY, true);
 				hooks?.close();
 				if (clip) page.restore();
 			}

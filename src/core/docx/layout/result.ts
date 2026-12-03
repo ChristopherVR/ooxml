@@ -51,6 +51,8 @@ export interface LayoutLine {
 	yPx: number;
 	heightPx: number;
 	fragments: LayoutFragment[];
+	/** The space Word writes for an otherwise empty paragraph in a PDF table cell. */
+	emptyMark?: LayoutFragment;
 	/** Distance from the line's top to its baseline. */
 	baselinePx?: number;
 	/** Space skipped above this line to clear a picture wrapped top-and-bottom; `yPx` is below it. */

@@ -133,6 +133,39 @@ const omittedKinds = (report: { omitted: { kind: string }[] }) => report.omitted
 afterEach(() => vi.unstubAllGlobals());
 
 describe('exportDocxPdf graphics', () => {
+	it('writes the blank paragraph mark within a table cell', async () => {
+		const cell =
+			'<w:tc><w:p><w:pPr><w:jc w:val="center"/></w:pPr></w:p>' + para('Title') + '</w:tc>';
+		const { model } = await docx(
+			`<w:p/><w:tbl><w:tblGrid><w:gridCol w:w="3600"/></w:tblGrid><w:tr>${cell}</w:tr></w:tbl>`,
+		);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const { text } = inspect(bytes);
+		const [mark, ...title] = text.split('|');
+		expect(mark).toBe(' ');
+		expect(title.join('')).toBe('Title');
+	});
+
+	it('collapses the required empty paragraph immediately after a nested table', async () => {
+		const table = (story: string) =>
+			`<w:tbl><w:tblGrid><w:gridCol w:w="3600"/></w:tblGrid><w:tr><w:tc>${story}</w:tc></w:tr></w:tbl>`;
+		const nested = table(para('Nested'));
+		const cellParagraphs = async (tail: string) => {
+			const { model } = await docx(table(nested + tail) + para('After'));
+			const box = layoutDocumentModel(model, measurer).pages[0]!.columns[0]!.blocks[0];
+			if (box?.kind !== 'table') throw new Error('Expected a table');
+			return box.rows[0]!.cells[0]!;
+		};
+		const blank = await cellParagraphs('<w:p><w:r><w:rPr><w:b/></w:rPr></w:r></w:p>');
+		expect(blank).toHaveLength(2);
+		expect(blank[1]).toMatchObject({
+			heightPx: 0,
+			lines: [{ baselinePx: 0, emptyMark: { text: ' ', fontSizePt: 0.5 } }],
+		});
+		const literal = await cellParagraphs('<w:p><w:r><w:t xml:space="preserve"> </w:t></w:r></w:p>');
+		expect(literal[1]?.heightPx).toBeGreaterThan(0);
+	});
+
 	it('keeps a large opaque PNG stream compressed in PDF and ignores unused PNG metadata', async () => {
 		const picture = `<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:160pt;height:160pt"><v:imagedata r:id="rId5"/></v:shape></w:pict></w:r></w:p>`;
 		const png = Buffer.concat([blackPng(160, 160, true), Buffer.of(10)]);
