@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { unzipSync, strFromU8 } from 'fflate';
+import { openPdf, type PdfPageRule } from '../../pdf/index';
 import { simplePdf } from '../../pdf/test-support/build';
 import { convertPdf } from './import';
+import { applyHighlights, pageLines } from './lines';
 import { learnNoBreakSpaces, markNoBreakSpaces, spaceContext, type SpacedText } from './no-break';
 
 const NB = String.fromCharCode(0xa0);
@@ -24,7 +26,21 @@ describe('no-break spaces from a justified line', () => {
 	});
 
 	it('reads squeezed lines the same way', () => {
-		expect(line(['a', 'b', 'c', 'd'], [-0.4, 0, -0.4]).text).toBe(`a b${NB}c d`);
+		expect(line(['a', 'b', 'c', 'd'], [-1.2, 0, -1.2]).text).toBe(`a b${NB}c d`);
+	});
+
+	it('does not read pair kerning after spaces as justification', () => {
+		// Space-A kerning (about 0.055 em) on two spaces of a line set at its natural width.
+		expect(line(['Send', 'it', 'to', 'Alice', 'and', 'Anna'], [0, 0, -0.55, 0, -0.55])).toEqual({
+			text: 'Send it to Alice and Anna',
+			turned: 0,
+			justified: 0,
+		});
+		// A shared move large enough, but the moved spaces do not outnumber the others.
+		expect(line(['a', 'b', 'c', 'd', 'e'], [1.5, 0, 1.5, 0])).toMatchObject({
+			turned: 0,
+			justified: 0,
+		});
 	});
 
 	it('leaves a line alone without two spaces moved by one amount', () => {
@@ -96,6 +112,18 @@ describe('no-break spaces learnt from the justified lines', () => {
 		expect(lines[3]!.fragments[0]!.text).toBe(lines[3]!.text);
 	});
 
+	it('keeps the line text in step with its rewritten fragments', () => {
+		const stale = { ...make('x : y'), text: 'x :  y' };
+		const lines = [
+			make(`a${NB}: b`, true),
+			make(`c${NB}: d`, true),
+			make(`e${NB}: f`, true),
+			stale,
+		];
+		expect(learnNoBreakSpaces(lines)).toBe(1);
+		expect(stale.text).toBe(`x${NB}: y`);
+	});
+
 	it('learns nothing from too few or contradicted cases', () => {
 		const few = [make(`a${NB}: b c d`, true), make('x : y')];
 		expect(learnNoBreakSpaces(few)).toBe(0);
@@ -108,6 +136,56 @@ describe('no-break spaces learnt from the justified lines', () => {
 		];
 		expect(learnNoBreakSpaces(mixed)).toBe(0);
 		expect(mixed[4]!.text).toBe('x : y');
+	});
+});
+
+describe('no-break spaces in the line reader', () => {
+	it('leaves a kerned line that is not justified alone', async () => {
+		const content =
+			'BT /F1 10 Tf 72 700 Td [(Send it to ) 55 (Alice and ) 55 (Anna by noon)] TJ ET';
+		const page = await (await openPdf(simplePdf(content))).page(0);
+		const [read] = pageLines(0, page.spans).lines;
+		expect(read!.text).toBe('Send it to Alice and Anna by noon');
+		expect(read!.text).not.toContain(NB);
+		expect(read!.justified).toBeUndefined();
+	});
+
+	it('splits a highlight at a no-break space', () => {
+		const font = {
+			name: 'Arial',
+			family: 'Arial',
+			bold: false,
+			italic: false,
+			serif: false,
+			monospace: false,
+		};
+		const text = `aaaa${NB}bbbb cccc`;
+		const span = {
+			text,
+			x: 0,
+			y: 100,
+			width: 140,
+			fontSize: 10,
+			font,
+			color: '#000000',
+			angle: 0,
+			rise: 0,
+		};
+		const { lines } = pageLines(0, [span]);
+		const rule: PdfPageRule = {
+			x0: 0,
+			y0: 92,
+			x1: 34,
+			y1: 102,
+			kind: 'rect',
+			stroked: false,
+			filled: true,
+			color: '#ffff00',
+			lineWidth: 0,
+		};
+		applyHighlights(lines, [rule]);
+		const shaded = lines[0]!.fragments.filter((fragment) => fragment.shading);
+		expect(shaded.map((fragment) => fragment.text)).toEqual(['aaaa']);
 	});
 });
 

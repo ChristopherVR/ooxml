@@ -1,8 +1,9 @@
 /**
  * No-break spaces read from a justified line's geometry. Justification moves every word space of
  * a line by one shared amount (wider, or narrower when the producer squeezes) and leaves a
- * no-break space at its own width: in a line where at least two spaces moved by the same amount,
- * a space drawn at its width is a no-break space. Text after a tab is justified apart (Word
+ * no-break space at its own width: in a line where at least two spaces moved by the same amount
+ * (well beyond what pair kerning moves a space by) and they clearly outnumber the spaces drawn at
+ * their width, a space drawn at its width is a no-break space. Text after a tab is justified apart (Word
  * justifies only the text after a line's last tab), so each stretch between tabs is read alone.
  */
 
@@ -12,6 +13,14 @@ export const NO_BREAK_SPACE = '\u00a0';
 const MOVED = 0.03;
 /** A space within this share of its font size of its own width was left alone. */
 const KEPT = 0.015;
+/**
+ * The shared move of a justified stretch is at least this share of the font size. Pair kerning
+ * after a space (space-A, space-T, space-Y) reaches about 0.055 em in common fonts and up to about
+ * 0.09 em in some, so a smaller shared move can be kerning, not justification.
+ */
+const JUSTIFIED_MOVE = 0.1;
+/** Moved spaces outnumber the spaces left at their width at least this many times over. */
+const OUTNUMBER = 2;
 /** The spread allowed between the moved spaces of one stretch: this share of the size... */
 const SPREAD = 0.02;
 /** ...or this share of the amount they moved by, whichever is larger. */
@@ -70,9 +79,14 @@ export function markNoBreakSpaces<T extends SpacedText>(
 		const median = amounts[amounts.length >> 1]!;
 		const size = Math.max(...moved.map(({ piece }) => piece.size));
 		if (high - low > Math.max(SPREAD * size, SPREAD_SHARE * Math.abs(median))) continue;
+		// Kerning moves a few spaces by a small amount; justification moves most of them further.
+		if (Math.abs(median) < JUSTIFIED_MOVE * size) continue;
+		const kept = spaces.filter(
+			({ piece, gap }) => gap !== undefined && Math.abs(gap) <= KEPT * piece.size,
+		);
+		if (moved.length < OUTNUMBER * kept.length) continue;
 		justified++;
-		for (const space of spaces) {
-			if (space.gap === undefined || Math.abs(space.gap) > KEPT * space.piece.size) continue;
+		for (const space of kept) {
 			const list = turned.get(space.piece) ?? [];
 			list.push(space.index);
 			turned.set(space.piece, list);
@@ -161,8 +175,7 @@ export function learnNoBreakSpaces(lines: readonly SpacedLine[]): number {
 			offset += fragment.text.length;
 			fragment.text = units.join('');
 		}
-		if (changed && line.text === before)
-			line.text = line.fragments.map((fragment) => fragment.text).join('');
+		if (changed) line.text = line.fragments.map((fragment) => fragment.text).join('');
 	}
 	return count;
 }

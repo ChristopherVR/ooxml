@@ -5,7 +5,7 @@
  * they belong to as super- or subscripts.
  */
 import type { PdfFontInfo, PdfPageLink, PdfPageRule, PdfTextSpan } from '../../pdf/index';
-import { markNoBreakSpaces } from './no-break';
+import { markNoBreakSpaces, NO_BREAK_SPACE } from './no-break';
 
 export interface Fragment {
 	text: string;
@@ -86,6 +86,10 @@ function dominantSize(fragments: Fragment[]): number {
 	for (const [size, count] of weight) if (count > max) [best, max] = [size, count];
 	return best;
 }
+
+/** A breaking or no-break space at `index` of `text`. */
+const spaceAt = (text: string, index: number) =>
+	text[index] === ' ' || text[index] === NO_BREAK_SPACE;
 
 function finish(page: number, baseline: number, spans: PdfTextSpan[]): Line {
 	spans.sort((a, b) => a.x - b.x);
@@ -278,10 +282,10 @@ export function applyHighlights(lines: Line[], rules: readonly PdfPageRule[]): S
 			const snap = (raw: number, preferRight: boolean) => {
 				const clamped = Math.max(0, Math.min(len, Math.round(raw)));
 				if (clamped > 0 && clamped < len) {
-					if (fragment.text[clamped - 1] === ' ') return clamped;
-					if (fragment.text[clamped] === ' ') return preferRight ? clamped + 1 : clamped;
-					if (clamped > 1 && fragment.text[clamped - 2] === ' ') return clamped - 1;
-					if (clamped + 1 < len && fragment.text[clamped + 1] === ' ')
+					if (spaceAt(fragment.text, clamped - 1)) return clamped;
+					if (spaceAt(fragment.text, clamped)) return preferRight ? clamped + 1 : clamped;
+					if (clamped > 1 && spaceAt(fragment.text, clamped - 2)) return clamped - 1;
+					if (clamped + 1 < len && spaceAt(fragment.text, clamped + 1))
 						return preferRight ? clamped + 2 : clamped + 1;
 				}
 				return clamped;
