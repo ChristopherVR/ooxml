@@ -699,6 +699,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       The heading origins in `tdf133605` match Word.
 - [x] **P2** Round the text column and indent separately for justified PDF lines. The native
       controls match all 770 line origins in compatibility modes 14 and 15.
+- [x] **P2** Match Word's centre and right positional tab stops and round the aligned run on
+      the printer grid. All 24 native control PDFs match the raster, including dot leaders and
+      positive and negative indents. Two dot-leader controls still differ in extracted spacing.
 - [x] **P2** Apply Word's advance scaling to the ends of complete glyph chunks.
       Native PDF offsets in `tdf119908_smart_hyphenation` verify the rounding.
 - [x] **P2** Carry kerned glyph advances into the following words on the same PDF line.

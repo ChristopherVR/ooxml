@@ -361,4 +361,5 @@ export interface PlacedToken {
 	/** Part of `widthPx`: the kerning pair this token's last glyph makes with the next token's first. */
 	kernAfterPx?: number;
 	leader?: LayoutFragment['leader'];
+	positionalTab?: LayoutFragment['positionalTab'];
 }

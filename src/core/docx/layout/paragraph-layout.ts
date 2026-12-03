@@ -693,6 +693,7 @@ function measureParagraph(
 			continue;
 		}
 		let leader: LayoutFragment['leader'];
+		let positionalTab: LayoutFragment['positionalTab'];
 		let width = expectDefined(widths[tokenIndex], 'token width');
 		const marker = paragraph.runs[token.runIndex]?.marker;
 		const markerFactor =
@@ -709,12 +710,12 @@ function measureParagraph(
 		const positional = token.kind === 'tab' && paragraph.runs[token.runIndex]?.positionalTab;
 		if (positional) {
 			const { followingPx } = segmentAfter(tokenIndex);
-			// Word aligns to the closer of the indent and the margin: never past the margins, and a
-			// tab to the left margin of an indented paragraph leaves its text at the indent.
-			const [startPx, endPx] =
-				positional.relativeTo === 'indent'
-					? [Math.max(leftPx, 0), Math.min(contentWidthPx - rightPx, contentWidthPx)]
-					: [0, contentWidthPx];
+			// Word centres between the chosen left edge and the right margin. A right tab
+			// stops at the paragraph's right indent when it sits inside that margin.
+			const { alignment, relativeTo } = positional;
+			const indentStartPx = alignment === 'center' ? leftPx : Math.max(leftPx, 0);
+			const startPx = relativeTo === 'indent' ? indentStartPx : 0;
+			const endPx = alignment === 'right' ? contentWidthPx - Math.max(rightPx, 0) : contentWidthPx;
 			const placeAt = (positionPx: number) =>
 				placePositionalTab(positionPx, positional, startPx, endPx, followingPx);
 			let tab = placeAt(lineStart(lines.length) + lineWidthPx);
@@ -728,6 +729,8 @@ function measureParagraph(
 			width = tab?.widthPx ?? 0;
 			leader = tab?.leader === 'none' ? undefined : tab?.leader;
 			alignedEndPx = tab?.endPx;
+			if (alignedEndPx !== undefined && followingPx > 0 && alignment !== 'left')
+				positionalTab = { alignment, followingPx };
 			if (positional.relativeTo === 'margin')
 				marginReachPx = contentWidthPx - lineStart(lines.length);
 		} else if (token.kind === 'tab' && paragraph.runs[token.runIndex]?.marker?.legacy) {
@@ -911,6 +914,7 @@ function measureParagraph(
 			widthPx: width,
 			...(kernAfterPx ? { kernAfterPx } : {}),
 			...(leader ? { leader } : {}),
+			...(positionalTab ? { positionalTab } : {}),
 			...(markerFactor ? { xOffsetPx: -width * markerFactor } : {}),
 			...(markerFactor || spacePx ? { advancePx: advance + spacePx } : {}),
 		});

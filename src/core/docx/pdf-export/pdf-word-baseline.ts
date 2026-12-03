@@ -4,7 +4,7 @@
  * (`pdf-text-extras`), not with the eager entry. DOM-free.
  */
 import { wordPdfCoordinatePt, wordPdfPx } from './pdf-units';
-import type { LayoutLine } from '../layout/result';
+import type { LayoutFragment, LayoutLine } from '../layout/result';
 
 /** 1/600 inch device rows per CSS pixel. */
 const ROWS_PER_PX = 600 / 96;
@@ -169,9 +169,28 @@ export function wordTextRunStartColumn(
 			return lineStart + indentColumns(offsetPx - first.xPx) + rtlShift;
 		}
 	}
-	const afterTab = line.fragments?.some(
-		(fragment) => fragment.tab && fragment.xPx + fragment.widthPx <= offsetPx + 1e-6,
-	);
+	let afterTab: LayoutFragment | undefined;
+	for (let index = (line.fragments?.length ?? 0) - 1; index >= 0; index--) {
+		const fragment = line.fragments?.[index];
+		if (fragment?.tab && fragment.xPx + fragment.widthPx <= offsetPx + 1e-6) {
+			afterTab = fragment;
+			break;
+		}
+	}
+	if (afterTab?.positionalTab) {
+		const { alignment, followingPx } = afterTab.positionalTab;
+		const textStart = afterTab.xPx + afterTab.widthPx;
+		const divisor = alignment === 'center' ? 2 : 1;
+		const stop = row((textStart + followingPx / divisor) * ROWS_PER_PX);
+		const shift = Math.floor(row(followingPx * ROWS_PER_PX) / divisor);
+		return (
+			physicalDevicePosition(paragraphXPx) +
+			stop -
+			shift +
+			indentColumns(offsetPx - textStart) +
+			rtlShift
+		);
+	}
 	if (line.textIndentPx !== undefined || afterTab)
 		return physicalDevicePosition(paragraphXPx) + indentColumns(offsetPx) + rtlShift;
 	return physicalDevicePosition(paragraphXPx + offsetPx) + rtlShift;

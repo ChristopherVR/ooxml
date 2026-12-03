@@ -81,6 +81,30 @@ it('uses Word’s first device column for right-aligned bidirectional text', () 
 	expect(wordTextRunStartColumn(rtl, origin, fragment.xPx)).toBe(4199);
 });
 
+it('rounds a centered positional tab and the following text width separately', () => {
+	const followingPx = 90.4296875;
+	const textStartPx = (11906 - 1417 - 1558) / 30 - followingPx / 2;
+	const line: LayoutLine = {
+		yPx: 0,
+		heightPx: 16,
+		sourceStart: 0,
+		sourceEnd: 15,
+		fragments: [
+			{
+				text: '',
+				xPx: followingPx,
+				widthPx: textStartPx - followingPx,
+				runIndex: 1,
+				tab: true,
+				positionalTab: { alignment: 'center', followingPx },
+			},
+		],
+	};
+	const column = wordTextRunStartColumn(line, 1417 / 15, textStartPx);
+	// The second header placeholder in tdf164905 starts at 260.33 pt in Word.
+	expect(wordPdfTextRunColumnPx(column, 595.32 / 0.75) * 0.75).toBeCloseTo(260.33, 6);
+});
+
 it('centers a PDF text line using the device columns its full span occupies', () => {
 	// The first and last words in the centered DejaVu Sans heading in tdf136613.
 	const origin = 44.96;

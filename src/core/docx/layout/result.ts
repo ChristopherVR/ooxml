@@ -43,6 +43,8 @@ export interface LayoutFragment {
 	boxHeightPx?: number;
 	/** This fragment advances to a tab stop. */
 	tab?: true;
+	/** Width of the text aligned at an absolute centre or right tab stop, before device rounding. */
+	positionalTab?: { alignment: 'center' | 'right'; followingPx: number };
 	/** A tab's leader fill (dots, hyphens, a line…) drawn across its width. */
 	leader?: 'dot' | 'hyphen' | 'underscore' | 'heavy' | 'middleDot';
 	/** The preceding plain tab stop, measured from the start of the line, for leader placement. */

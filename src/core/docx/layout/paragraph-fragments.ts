@@ -78,6 +78,7 @@ export function buildFragments(
 		if (raw.includes('\u2011')) fragment.nonBreakingHyphen = true;
 		if (token.kind === 'tab') {
 			fragment.tab = true;
+			if (entry.positionalTab) fragment.positionalTab = entry.positionalTab;
 			if (entry.leader) {
 				fragment.leader = entry.leader;
 				if (previousTabStop !== undefined) fragment.leaderPreviousStopPx = previousTabStop;
