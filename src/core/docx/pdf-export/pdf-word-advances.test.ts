@@ -190,6 +190,43 @@ it('carries a kerned pair through the advance of the next word', () => {
 	expect((second?.xPx ?? 0) * 0.75).toBeCloseTo(116.01876, 4);
 });
 
+it('starts a standalone dash on the Word printer grid', () => {
+	const data = readFileSync(
+		new URL('./__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf', import.meta.url),
+	);
+	const fontFamily = 'Carlito';
+	const fonts = new PdfFontSet([{ data, family: fontFamily }]);
+	const face = fonts.pick(fontFamily, false, false, 'RK - Risk / EH&S')!;
+	const fontSizePt = 11;
+	let left = 0;
+	const fragments = ['RK', ' ', '-', ' ', 'Risk', ' ', '/', ' ', 'EH&S'].map((text) => {
+		const widthPx = (face.width(text) * fontSizePt) / 0.75;
+		const fragment = { text, runIndex: 0, xPx: left, widthPx, fontFamily, fontSizePt };
+		left += widthPx;
+		return fragment;
+	});
+	const line: LayoutLine = {
+		yPx: 0,
+		heightPx: 16,
+		fragments,
+		sourceStart: 0,
+		sourceEnd: 16,
+	};
+	const dash = fragments[2]!;
+	const shift = 96;
+	const placed = wordFragmentPlacement(
+		line,
+		dash,
+		shift + dash.xPx,
+		fonts,
+		shift,
+		595.32 / 0.75,
+		841.92 / 0.75,
+	);
+	// Native Word places the Calibri dash in tdf134572 at 86.304 pt.
+	expect((placed?.xPx ?? 0) * 0.75).toBeCloseTo(86.304, 4);
+});
+
 it('starts Word PDF matrices on the device grid across editing-session boundaries', () => {
 	const data = readFileSync(
 		new URL('./__fixtures__/fonts/LiberationSerif-Regular.subset.ttf', import.meta.url),

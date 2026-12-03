@@ -272,10 +272,14 @@ function planLine(
 	let groupStarts: number[] = [];
 	let previousProperties: string | undefined;
 	let groupStartsWithSpace = false;
+	let previousDash = false;
 
 	const recordGroup = (fragment: LayoutFragment, space = false) => {
+		// Word restarts the PDF matrix on both sides of a standalone dash sequence.
+		const dash = !space && !fragment.nonBreakingHyphen && /^[-\u2013\u2014]+$/.test(fragment.text);
 		if (
 			!groupStarts.length ||
+			previousDash !== dash ||
 			fragment.textRunProperties !== previousProperties ||
 			(groupStartsWithSpace && !space)
 		) {
@@ -283,6 +287,7 @@ function planLine(
 			previousProperties = fragment.textRunProperties;
 			groupStartsWithSpace = space;
 		}
+		previousDash = dash;
 	};
 
 	const flush = () => {

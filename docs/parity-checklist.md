@@ -636,6 +636,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Keep Word's glyph advances across editing-session and proofing changes and place
       the resulting PDF text matrices on the printer grid. Native centered and right-aligned
       probes verify the matrix origins. `tdf131963` still has smaller glyph and paint differences.
+- [x] **P2** Restart Word PDF text matrices around standalone dash sequences. Native Calibri,
+      Arial and Times New Roman controls verify the placement, and `tdf134572` matches exactly.
+- [ ] **P2** Match PDF dash positions within words and for all nonbreaking hyphens.
 - [x] **P2** Place page-anchored frame text on Word's horizontal printer grid. All 48 probe
       origins match, and `tdf135035` has fewer differing pixels.
 - [x] **P2** Measure text clearance beside paragraph frames in Word modes 14 and 15. The native

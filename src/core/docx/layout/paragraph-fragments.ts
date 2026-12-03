@@ -75,6 +75,7 @@ export function buildFragments(
 					runIndex,
 				};
 		if (entry.kernAfterPx) fragment.kernAfterPx = entry.kernAfterPx;
+		if (raw.includes('\u2011')) fragment.nonBreakingHyphen = true;
 		if (token.kind === 'tab') {
 			fragment.tab = true;
 			if (entry.leader) {

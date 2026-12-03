@@ -5,6 +5,8 @@ export interface LayoutFragment {
 	widthPx: number;
 	runIndex: number;
 	textRunProperties?: string;
+	/** The source contains a nonbreaking hyphen represented by the ordinary hyphen glyph. */
+	nonBreakingHyphen?: true;
 	/** Paragraph source range represented by this fragment; generated list labels have an empty range. */
 	sourceStart?: number;
 	sourceEnd?: number;
