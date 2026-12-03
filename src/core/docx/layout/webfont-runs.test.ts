@@ -63,6 +63,25 @@ describe('collectDocxWebfontRuns', () => {
 		expect(families).toContain('MS Mincho');
 	});
 
+	it('loads the inherited complex-script face and emphasis for right-to-left runs', () => {
+		const model = modelWithStyles();
+		model.characterStyles!.styles['Rtl'] = {
+			id: 'Rtl',
+			type: 'character',
+			formatting: { rtl: true, fontFamilyComplexScript: 'Arial', boldComplexScript: true },
+		};
+		model.blocks = [
+			paragraph('p', [
+				{ text: 'A', style: 'Rtl' },
+				{ text: 'B', style: 'Rtl', rtl: false },
+			]),
+		];
+		expect(collectDocxWebfontRuns(model).slice(0, 2)).toEqual([
+			{ family: 'Arial', bold: true, italic: false, text: 'A' },
+			{ family: 'Aptos', bold: false, italic: false, text: 'B' },
+		]);
+	});
+
 	it('defaults an unstyled run to Calibri and skips hidden text', () => {
 		const model = createDocument();
 		model.blocks = [

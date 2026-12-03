@@ -1446,6 +1446,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       character spacing for those corrections (#476, #477).
 - [x] **P2** Word PDF export measures and draws explicitly enabled standard Latin ligatures from
       supplied fonts. The PDF maps each ligature back to its source text.
+- [x] **P2** Right-to-left Word runs use the complex-script face, size, and emphasis in page
+      layout and PDF export. The layout also respects right-to-left formatting inherited from a style.
+- [ ] **P2** Word PDF still needs contextual glyph shaping and positioning for Arabic text. Native
+      Word can also select the Western face for Western numbers in a right-to-left run.
 - [x] **P2** Word PDF carries the spaces for paragraph ends and manual line breaks, with the
       mark's font and size. RTL marks use the complex-script size and the printer position measured
       in Word's RTL controls. The spaces preserve adjacent table text when it is extracted.

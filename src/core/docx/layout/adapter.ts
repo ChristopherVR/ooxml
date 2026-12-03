@@ -1,7 +1,7 @@
 import { withAutoTextColor } from './auto-text-color';
 import { resolveThemeFontReference } from '../default-theme';
 import { applyLineGrid } from './line-grid';
-import { scriptLayoutRuns } from './script-fonts';
+import { complexScriptFamily, scriptLayoutRuns } from './script-fonts';
 import type {
 	Block,
 	ContentControl,
@@ -457,10 +457,8 @@ export function adaptDocumentModel(
 			formatting.fontFamily;
 		const family =
 			(symbolOnly(run) && run.symbol?.font) ||
-			(formatting.forceComplexScript
-				? resolveThemeFontReference(theme, formatting.fontTheme?.cs, 'cs') ||
-					formatting.fontFamilyComplexScript ||
-					latin
+			(formatting.forceComplexScript || formatting.rtl
+				? complexScriptFamily(formatting, theme) || latin
 				: latin);
 		const color =
 			(formatting.colorTheme && theme
@@ -490,7 +488,7 @@ export function adaptDocumentModel(
 			dropHyperlinkStyle,
 		);
 		const reviewStyle = reviewMode === 'all' ? inlineRevisionStyle(run.revision) : undefined;
-		const complex = formatting.forceComplexScript;
+		const complex = formatting.forceComplexScript || formatting.rtl;
 		const size = complex
 			? (formatting.fontSizeComplexScript ?? formatting.fontSize)
 			: formatting.fontSize;
@@ -669,7 +667,7 @@ export function adaptDocumentModel(
 		if (run.break) adapted.breakAfter = run.break;
 		if (script) adapted.script = script;
 		if (run.bidiControls?.length) adapted.bidiControls = run.bidiControls;
-		if (run.rtl) adapted.rtl = true;
+		if (formatting.rtl) adapted.rtl = true;
 		const eastAsiaLang = resolveEastAsiaLanguage(run, {
 			runCatalog,
 			paragraphCatalog: catalog,

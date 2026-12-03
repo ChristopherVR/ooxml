@@ -127,6 +127,29 @@ describe('exportDocxPdf', () => {
 		expect((text?.x ?? 0) - (end?.x ?? 0)).toBeCloseTo(11.28, 4);
 	});
 
+	it('draws right-to-left runs in their complex-script face and size', async () => {
+		const props =
+			'<w:rFonts w:ascii="Calibri" w:cs="Arial"/><w:sz w:val="20"/><w:szCs w:val="32"/>';
+		const { model } = await docx(
+			paragraph('A', `${props}<w:rtl/><w:bCs/>`) +
+				paragraph('B', `${props}<w:rtl w:val="0"/><w:bCs/>`),
+		);
+		const data = syntheticTrueType();
+		const { bytes } = await exportDocxPdf(model, {
+			fonts: [
+				{ family: 'Arial', bold: true, data },
+				{ family: 'Calibri', data },
+			],
+		});
+		const { spans } = await (await openPdf(bytes)).page(0);
+		const rtl = spans.find(({ text }) => text.includes('A'));
+		const latin = spans.find(({ text }) => text.includes('B'));
+		expect(rtl?.font).toMatchObject({ family: 'Arial', bold: true });
+		expect(rtl?.fontSize).toBeCloseTo(15.96, 2);
+		expect(latin?.font).toMatchObject({ family: 'Calibri', bold: false });
+		expect(latin?.fontSize).toBeCloseTo(9.96, 2);
+	});
+
 	it('fits enabled standard ligatures and preserves their text in the exported PDF', async () => {
 		const text = (value: string) =>
 			paragraph(

@@ -51,7 +51,7 @@ export function runPropertyChanged(
 /** Direct properties shared by ordinary runs and restored formatting snapshots. */
 export function parseDirectRunProperties(
 	props: XmlElement | undefined,
-): RunFormatting & Pick<TextRun, 'eastAsiaLanguage' | 'bidiLanguage' | 'rtl' | 'style'> {
+): RunFormatting & Pick<TextRun, 'eastAsiaLanguage' | 'bidiLanguage' | 'style'> {
 	if (!props) return {};
 	const properties = firstWordChildren(props);
 	const result: ReturnType<typeof parseDirectRunProperties> = parseIndexedRunProperties(
@@ -66,8 +66,6 @@ export function parseDirectRunProperties(
 		const value = getW(language, attribute);
 		if (value !== undefined) result[key] = value;
 	}
-	const rtl = onOffElement(properties.get('rtl'));
-	if (rtl !== undefined) result.rtl = rtl;
 	const style = getW(properties.get('rStyle'), 'val');
 	if (style) result.style = style;
 	return result;
@@ -97,6 +95,7 @@ function parseIndexedRunProperties(
 		['bCs', 'boldComplexScript'],
 		['iCs', 'italicComplexScript'],
 		['cs', 'forceComplexScript'],
+		['rtl', 'rtl'],
 		['caps', 'caps'],
 		['smallCaps', 'smallCaps'],
 		['vanish', 'vanish'],

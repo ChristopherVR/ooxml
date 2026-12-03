@@ -34,6 +34,7 @@ const OVERRIDE_KEYS = [
 	'fontFamilyEastAsia',
 	'fontFamilyComplexScript',
 	'forceComplexScript',
+	'rtl',
 	'fontTheme',
 	'color',
 	'colorTheme',
@@ -55,7 +56,6 @@ export const DIRECT_RUN_PROPERTY_KEYS = [
 	...FONT_SIZE_KEYS,
 	'eastAsiaLanguage',
 	'bidiLanguage',
-	'rtl',
 	'style',
 ] as const satisfies readonly (keyof TextRun)[];
 

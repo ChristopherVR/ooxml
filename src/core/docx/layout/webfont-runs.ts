@@ -12,7 +12,7 @@
  * @module docx/layout/webfont-runs
  */
 import { resolveThemeFontReference } from '../default-theme';
-import { hAnsiFont, segmentByFontSlot } from './script-fonts';
+import { complexScriptFamily, hAnsiFont, segmentByFontSlot } from './script-fonts';
 import type { WebfontRun } from '../../text/webfonts';
 import { documentBlockLists } from '../document-paragraphs';
 import type { Block, DocumentModel, Paragraph, Table } from '../model';
@@ -38,16 +38,34 @@ export function collectDocxWebfontRuns(model: DocumentModel): WebfontRun[] {
 		resolveThemeFontReference(theme, formatting.fontTheme?.ascii, 'ascii') ?? formatting.fontFamily;
 	/** The font an empty paragraph (and the caret in it) is drawn in: no text, but a face to load. */
 	const emptyRun = (formatting: RunFormatting): void => {
+		const complex = formatting.forceComplexScript || formatting.rtl;
 		runs.push({
-			family: familyOf(formatting) ?? DEFAULT_FONT_FAMILY,
-			bold: formatting.bold === true,
-			italic: formatting.italic === true,
+			family:
+				(complex && complexScriptFamily(formatting, theme)) ||
+				familyOf(formatting) ||
+				DEFAULT_FONT_FAMILY,
+			bold: (complex ? formatting.boldComplexScript : formatting.bold) === true,
+			italic: (complex ? formatting.italicComplexScript : formatting.italic) === true,
 			text: '',
 		});
 	};
 
-	const emit = (text: string, formatting: RunFormatting, family: string | undefined): void => {
+	const emit = (
+		text: string,
+		formatting: RunFormatting,
+		family: string | undefined,
+		symbol = false,
+	): void => {
 		const latin = family || DEFAULT_FONT_FAMILY;
+		if (formatting.forceComplexScript || formatting.rtl) {
+			push({
+				family: (symbol ? undefined : complexScriptFamily(formatting, theme)) || latin,
+				bold: formatting.boldComplexScript === true,
+				italic: formatting.italicComplexScript === true,
+				text,
+			});
+			return;
+		}
 		const bold = formatting.bold === true;
 		const italic = formatting.italic === true;
 		const fonts = {
@@ -101,11 +119,13 @@ export function collectDocxWebfontRuns(model: DocumentModel): WebfontRun[] {
 				if (textBox && !content) emit(textBox.join('\n'), {}, DEFAULT_FONT_FAMILY);
 				if (!run.text || run.image) continue;
 				// Word draws a symbol (`w:sym`) in its own font, whatever the run's font is.
-				const family = (symbolOnly(run) && run.symbol?.font) || familyOf(formatting);
+				const symbolFont = symbolOnly(run) ? run.symbol?.font : undefined;
+				const family = symbolFont || familyOf(formatting);
 				emit(
 					formatting.caps ? allCapsText(run.text, formatting.language) : run.text,
 					formatting,
 					family,
+					Boolean(symbolFont),
 				);
 			}
 		}

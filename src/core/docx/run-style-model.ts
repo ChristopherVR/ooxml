@@ -27,6 +27,7 @@ export type RunFormatting = Pick<
 	| 'fontFamilyEastAsia'
 	| 'fontFamilyComplexScript'
 	| 'forceComplexScript'
+	| 'rtl'
 	| 'fontSizeComplexScript'
 	| 'boldComplexScript'
 	| 'italicComplexScript'
