@@ -509,7 +509,7 @@
         "yjs": "^13.6.33",
       },
       "devDependencies": {
-        "@christophervr/ole2": "0.14.1",
+        "@christophervr/ole2": "0.14.2",
         "@modelcontextprotocol/sdk": "^1.32.2",
         "@napi-rs/canvas": "^1.2.1",
         "@types/node": "^26.6.11",
@@ -1835,7 +1835,7 @@
 
     "@bufbuild/protobuf": ["@bufbuild/protobuf@2.17.0", "", {}, "sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw=="],
 
-    "@christophervr/ole2": ["@christophervr/ole2@0.14.1", "", {}, "sha512-/t3GrKovJlV9h5asmnsuHouqKvPKrInesPvDO7XN5P6walfinTL7DxF6Rr+T7w3aThDWAZ2TBBfwYc3wQGoCoQ=="],
+    "@christophervr/ole2": ["@christophervr/ole2@0.14.2", "", {}, "sha512-8qS4F8z2U0xxWLYl4CcnxW6p86DKfWE/g+xScABmekB1XZ13RGQDVSuvG/aot0aji77aBo3FzB+ByThID07h6A=="],
 
     "@christophervr/pptx-viewer": ["@christophervr/pptx-viewer@workspace:viewers/pptx/packages/cli"],
 

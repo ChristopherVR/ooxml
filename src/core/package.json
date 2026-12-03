@@ -395,7 +395,7 @@
 		"yjs": "^13.6.33"
 	},
 	"devDependencies": {
-		"@christophervr/ole2": "0.14.1",
+		"@christophervr/ole2": "0.14.2",
 		"@modelcontextprotocol/sdk": "^1.32.2",
 		"@napi-rs/canvas": "^1.2.1",
 		"@types/node": "^26.6.11",
