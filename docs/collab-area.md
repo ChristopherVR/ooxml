@@ -83,6 +83,10 @@ Excel spends three structs per cell (the map entry, its `any` content and the ce
 
 A y-webrtc provider applies peer messages inside y-webrtc with no hook, so it is not scanned; what one WebRTC data channel message can allocate is bounded only by the browser's maximum message size (256 KiB in Chromium, larger in Firefox). A provider a host supplies itself is the host's to guard; `guardProviderUpdates` covers y-websocket ones.
 
+## Awareness limits (`scanAwarenessUpdate`)
+
+Presence is bounded separately from document updates, because a refused presence message must not end the session. `scanAwarenessUpdate(update, known, limits)` reads an awareness update without parsing any state and refuses one that lists more than `maxAwarenessEntries` clients (default 1024), carries a state over `maxAwarenessStateChars` characters (65536, the reference server's per-client limit) or would make this copy track more than `maxAwarenessPeers` clients (4096). `transportProvider` and `guardProviderUpdates` run it on every inbound awareness message and drop one over budget (reported as an `error` event, or through `onAwarenessRejected`). The Teams server refuses an awareness message listing more than 256 clients (`maxEntries` of `filterAwareness`) as `1009 presence too large`; a connection speaks for at most a few client ids. y-webrtc is not covered, as above.
+
 ## Refusals (`UpdateRefusedError`)
 
 A refused update would leave the copy without it, and without every later change built on it, so a refusal stops the sync instead of letting the copy drift silently. `transportProvider` and `adaptYjsProvider` disconnect, report status `error` and emit an `UpdateRefusedError` (reason first, so a listener that hears the status change already knows why). The session records the code as `refusal` until it connects again, `collaborationStateOf` reports it, and the document is never changed by the refused update. The WebSocket transport turns the server's refusals into the same error: a close with code 1009 (a change too large or too complex, or a full document) stops at once, and a repeated 1008 `update rejected` stops after `maxRejectedRetries`.
