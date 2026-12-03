@@ -1249,12 +1249,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       text one box cannot fit continues in the next box of the chain, in `seq` order, reflowed at
       that box's width; the last box keeps the rest clipped, as Word 16 draws it. Saved byte for byte
       (`docx/layout/text-box-layout.test.ts`).
-- [x] **P2** A wrapping floating object positioned from its paragraph or line moves its paragraph
-      to the next page when it would cross the bottom margin in compatibility mode 15, and only
-      when it would pass the paper edge in earlier modes; a `wrapNone` object (in front of or
-      behind the text) stays with its anchor and may overlap the margin and the paper edge, as
-      measured in Word 16 (#354, `layout/floats.ts` `floatExceedsBottomLimit`,
-      `layout/floats.test.ts`, `e2e/docx/print-cell-floats.spec.ts`).
+- [x] **P2** A wrapping object positioned from its paragraph or line can move up to fit below its
+      anchor text. Word uses the bottom margin in compatibility mode 15 and the paper edge in
+      earlier modes. If the object would cover the anchor line, both move to the next page.
+      Objects using `wrapNone` may overlap the margin and paper edge (#354, `layout/floats.test.ts`).
 - [x] **P2** A wrapping picture anchored after a paragraph's final explicit page break
       follows the break onto the next page when the body continues. The Word PDF corpus case
       `tdf153613_anchoredAfterPgBreak3.docx` verifies the picture's page and the following text wrap.

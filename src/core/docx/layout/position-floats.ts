@@ -22,6 +22,7 @@ import {
 /** Every paragraph with floating objects, in the body and in table cells (nested ones too). */
 function anchorParagraphs(
 	input: LayoutDocumentInput,
+	bottomMarginAnchors: Set<string>,
 	flowWraps?: WeakSet<LayoutFloat>,
 ): Map<string, LayoutFloat[]> {
 	const floatsById = new Map<string, LayoutFloat[]>();
@@ -32,6 +33,8 @@ function anchorParagraphs(
 		for (const block of section.blocks)
 			if (block.kind === 'paragraph') {
 				add(block);
+				if (section.keepWrappingFloatsAboveBottomMargin && block.floats?.length)
+					bottomMarginAnchors.add(block.id);
 				if (flowWraps)
 					for (const float of paragraphStartWraps(block, section.columns) ?? [])
 						flowWraps.add(float);
@@ -119,7 +122,8 @@ export function positionFloats(
 	flowedWraps?: WeakSet<LayoutFloatBox>,
 ): boolean {
 	const flowWraps = flowedWraps && new WeakSet<LayoutFloat>();
-	const floatsById = anchorParagraphs(input, flowWraps);
+	const bottomMarginAnchors = new Set<string>();
+	const floatsById = anchorParagraphs(input, bottomMarginAnchors, flowWraps);
 	if (!floatsById.size) return false;
 	const followingSegment = new Map<LayoutParagraphBox, number>();
 	const lastSegment = new Map<string, LayoutParagraphBox>();
@@ -135,7 +139,6 @@ export function positionFloats(
 			}
 	const placed = new Set<string>();
 	const placedFloats = new Set<LayoutFloat>();
-	const placeFloat = storyTopPx === undefined ? placeInPageFrames : placeInFrames;
 	for (const page of pages) {
 		const boxes: LayoutFloatBox[] = [];
 		const originYPx = storyTopPx ?? page.marginTopPx;
@@ -166,7 +169,10 @@ export function positionFloats(
 						paragraph,
 						anchorPoint(block.lines, float.sourceOffset),
 					);
-					const placedAt = placeFloat(float, frames);
+					const placedAt =
+						storyTopPx === undefined
+							? placeInPageFrames(float, frames, bottomMarginAnchors.has(block.blockId))
+							: placeInFrames(float, frames);
 					// An autofitted box kept with its anchor can move up to the paper edge
 					// when it would otherwise cut off its last lines.
 					if (

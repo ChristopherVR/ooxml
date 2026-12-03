@@ -58,6 +58,13 @@ async function rewrap(drawing: string, wrap: (typeof DRAWING_WRAPS)[number]) {
 }
 
 describe('Wrap Text on a picture', () => {
+	it('reads top clearance from the wrap override and the picture effect extent', async () => {
+		const drawing = anchor('<wp:wrapTopAndBottom distT="19050"/>')
+			.replace('distT="0"', 'distT="38100"')
+			.replace('l="0" t="0" r="0" b="0"', 'l="0" t="9525" r="0" b="0"');
+		expect(pictureOf(await load(drawing)).placement?.wrapTopPx).toBe(3);
+	});
+
 	it('maps each choice onto the model and back', () => {
 		const image: InlineImage = {
 			relId: 'r',

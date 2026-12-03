@@ -223,10 +223,16 @@ export function placeInFrames(float: FloatFrame, frames: FloatFrames, sizing = f
 	};
 }
 
-/** Places a float in the paper's coordinate space, including Word's oversize picture placement. */
+function wrappingBottomLimit(frames: FloatFrames, keepAboveMargin: boolean): number {
+	const area = keepAboveMargin ? frames.marginV : frames.pageV;
+	return area.start + area.size;
+}
+
+/** Places a float on the page, applying Word's constraints at the edges. */
 export function placeInPageFrames(
 	float: LayoutFloat,
 	frames: FloatFrames,
+	keepWrappingFloatsAboveBottomMargin = false,
 ): ReturnType<typeof placeInFrames> {
 	const position = placeInFrames(float, frames);
 	if (
@@ -239,6 +245,14 @@ export function placeInPageFrames(
 	) {
 		// Word starts an overwide wrapping picture at the paper edge and clips its right side.
 		position.xPx = frames.page.start;
+	}
+	if (wrapsText(float) && isParagraphAnchoredV(float)) {
+		const anchorLine = frames.line ?? frames.paragraph;
+		const top =
+			wrappingBottomLimit(frames, keepWrappingFloatsAboveBottomMargin) - position.heightPx;
+		// Word shifts a wrapping object upward when there is room below the anchor line.
+		if (top >= anchorLine.start + anchorLine.size + (float.wrapTopPx ?? 0) - 1e-6)
+			position.yPx = Math.min(position.yPx, top);
 	}
 	return position;
 }
@@ -283,8 +297,7 @@ export function hasCrowdedFloatAnchor(floats: readonly LayoutFloat[], textWidth:
 
 /**
  * Only a wrapping float positioned from its paragraph or line can force its anchor to the
- * next page. Legacy modes allow the bottom margin; beyond the paper edge this check defers
- * the anchor because it does not model Word's upward repositioning and rewrap.
+ * next page. An object that can shift upward without covering its anchor line stays on its page.
  */
 export function floatExceedsBottomLimit(
 	page: LayoutPageBox,
@@ -298,10 +311,8 @@ export function floatExceedsBottomLimit(
 	if (!wrapsText(float) || !isParagraphAnchoredV(float)) return false;
 	const containsTable = float.textBoxLayout?.blocks.some((block) => block.kind === 'table');
 	const frames = pageFrames(page, column, paragraph, anchorPoint(lines, float.sourceOffset));
-	const { yPx, heightPx } = placeInFrames(float, frames);
-	const limit = keepWrappingFloatsAboveBottomMargin
-		? page.heightPx - page.marginBottomPx
-		: page.heightPx;
+	const { yPx, heightPx } = placeInPageFrames(float, frames, keepWrappingFloatsAboveBottomMargin);
+	const limit = wrappingBottomLimit(frames, keepWrappingFloatsAboveBottomMargin);
 	if (float.textBox?.autofit === 'shape') {
 		// Ordinary autofitted text boxes can extend past the anchor. Moving a table-bearing box
 		// that fits on a fresh page keeps its rows within the printable area.
@@ -312,10 +323,10 @@ export function floatExceedsBottomLimit(
 			{ topPx: page.marginTopPx, heightPx: paragraph.heightPx },
 			anchorPoint(lines, float.sourceOffset),
 		);
-		const placed = placeInFrames(float, fresh);
+		const placed = placeInPageFrames(float, fresh, keepWrappingFloatsAboveBottomMargin);
 		if (placed.yPx + placed.heightPx > limit) return false;
 	}
-	return yPx + heightPx > limit;
+	return yPx + heightPx > limit + 1e-6;
 }
 
 /**

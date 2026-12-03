@@ -174,6 +174,8 @@ export interface LayoutFloat extends LayoutObject {
 	offsetYPercent?: number;
 	/** Clear space left and right of a wrapping object (`distL`/`distR` plus `effectExtent`). */
 	wrapSidesPx?: { left: number; right: number };
+	/** Clearance above a wrapping object. */
+	wrapTopPx?: number;
 	behindText?: boolean;
 	wrap?: string;
 	/** `wrapText` of a square, tight or through wrap (bothSides, left, right, largest). */

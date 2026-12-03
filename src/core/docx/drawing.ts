@@ -437,13 +437,18 @@ function parsePlacement(anchor: XmlElement): PicturePlacement {
 	if (offsetV && /^-?\d+$/.test(offsetV)) placement.offsetYPx = emuToPx(offsetV);
 	const percentY = percentOffset(positionV, 'pctPosVOffset');
 	if (percentY !== undefined) placement.offsetYPercent = percentY;
+	const side = (element: XmlElement | undefined, name: string) => {
+		const value = element?.getAttribute(name);
+		return value && /^\d+$/.test(value) ? emuToPx(value) : undefined;
+	};
+	const extent = firstNS(anchor, WP_NS, 'effectExtent');
+	if (wrap !== 'none') {
+		const top =
+			(side(wrapElement, 'distT') ?? side(anchor, 'distT') ?? 0) + (side(extent, 't') ?? 0);
+		if (top) placement.wrapTopPx = top;
+	}
 	// Text keeps `distL`/`distR` plus the `wp:effectExtent` margins clear of a wrapping object.
 	if (wrap !== 'none' && wrap !== 'topAndBottom') {
-		const extent = firstNS(anchor, WP_NS, 'effectExtent');
-		const side = (element: XmlElement | undefined, name: string) => {
-			const value = element?.getAttribute(name);
-			return value && /^\d+$/.test(value) ? emuToPx(value) : undefined;
-		};
 		const left = side(anchor, 'distL');
 		const right = side(anchor, 'distR');
 		const effectLeft = side(extent, 'l') ?? 0;

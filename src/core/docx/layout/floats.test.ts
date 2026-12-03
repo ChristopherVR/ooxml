@@ -366,6 +366,29 @@ describe('pictures in pagination', () => {
 		expect(page1Ids).toEqual(['chart']);
 	});
 
+	it.each([
+		['topAndBottom', true, 0, 1, 600],
+		['square', true, 0, 1, 600],
+		['topAndBottom', true, 1, 2, 250],
+		['topAndBottom', false, 0, 1, 700],
+	] as const)(
+		'places a %s drawing at the page limit (mode 15: %s, top clearance: %d)',
+		(wrap, keepAboveMargin, wrapTopPx, pageCount, yPx) => {
+			const data = input([
+				{ kind: 'paragraph', id: 'filler', runs: [{ text: Array(24).fill('x').join('\n') }] },
+				anchoredIn('drawing', { widthPx: 600, heightPx: 300, offsetYPx: 150, wrap, wrapTopPx }),
+			]);
+			if (keepAboveMargin) at(data.sections, 0).keepWrappingFloatsAboveBottomMargin = true;
+			const { pages } = layoutDocument(data, measurer);
+			expect(pages).toHaveLength(pageCount);
+			const page = at(pages, pageCount - 1);
+			expect(page.floats).toEqual(
+				expect.arrayContaining([expect.objectContaining({ blockId: 'drawing', yPx })]),
+			);
+			expect(page.columns[0]?.blocks.some((block) => block.blockId === 'drawing')).toBe(true);
+		},
+	);
+
 	it('keeps an auto-fitted square-wrapped text box with its anchor near the bottom', () => {
 		const filler: LayoutParagraph = {
 			kind: 'paragraph',

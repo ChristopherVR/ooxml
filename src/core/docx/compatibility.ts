@@ -103,7 +103,7 @@ export function squeezesJustifiedSpaces(profile: CompatibilityProfile): boolean 
 	return profile.generation === 'modern';
 }
 
-/** Word mode 15 moves an anchor with its wrapping float when the float exceeds the text area. */
+/** Word mode 15 fits wrapping floats to the bottom margin. Earlier modes use the paper edge. */
 export function keepsWrappingFloatsAboveBottomMargin(profile: CompatibilityProfile): boolean {
 	return profile.mode === 15;
 }
