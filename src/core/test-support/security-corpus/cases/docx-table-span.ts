@@ -28,11 +28,11 @@ export const cases: readonly SecurityCase[] = [
 	// 1,000 rows took about 20 s and 2 GB), not the cells a row has.
 	{
 		name: 'a wide table grid costs layout in proportion to its cells, not rows times grid columns',
-		limits: { ms: 4_000, heapMb: 450 },
+		limits: { ms: 5_000, heapMb: 450 },
 		async run() {
-			const cells = 50;
+			const cells = 100;
 			const span = 1_000;
-			const rows = 300;
+			const rows = 400;
 			const grid = '<w:gridCol w:w="20"/>'.repeat(cells * span);
 			const cell = `<w:tc><w:tcPr><w:gridSpan w:val="${span}"/></w:tcPr>${p('x')}</w:tc>`;
 			const row = `<w:tr>${cell.repeat(cells)}</w:tr>`;

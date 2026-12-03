@@ -27,6 +27,11 @@ export interface TableGrid {
 	 * so the grid costs memory in proportion to its cells, never to rows times grid columns.
 	 */
 	cellAt(row: number, col: number): GridCell | undefined;
+	/**
+	 * `cover[row][col]`: the physical cell occupying that grid position.
+	 * @deprecated Built on first read at rows x columns cost; use `cellAt`.
+	 */
+	readonly cover: (GridCell | undefined)[][];
 }
 
 /**
@@ -73,7 +78,20 @@ export function tableGrid(table: Table): TableGrid | undefined {
 		}
 		return undefined;
 	};
-	const grid: TableGrid = { columns, rows, cellAt };
+	let cover: (GridCell | undefined)[][] | undefined;
+	const grid: TableGrid = {
+		columns,
+		rows,
+		cellAt,
+		get cover() {
+			cover ??= rows.map((cells) => {
+				const line: (GridCell | undefined)[] = new Array(columns);
+				for (const entry of cells) for (let k = 0; k < entry.span; k++) line[entry.col + k] = entry;
+				return line;
+			});
+			return cover;
+		},
+	};
 	for (const entry of rows.flat())
 		if (entry.cell.verticalMerge === 'continue') {
 			const above = entry.row > 0 ? cellAt(entry.row - 1, entry.col) : undefined;

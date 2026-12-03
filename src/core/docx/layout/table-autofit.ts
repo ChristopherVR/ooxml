@@ -10,6 +10,7 @@
 //   - widths are whole twips adding up to the table width.
 import type { LayoutBlock, LayoutTable, LayoutTableCell } from './input';
 import type { TextMeasurer } from './measure';
+import { DIRECT_SPAN_SUM } from './grid-sums';
 import { cellRange, TWIP_PX, type ContentRange } from './table-autofit-measure';
 import { distributeColumns, type AutofitColumn } from './table-autofit-distribute';
 
@@ -85,8 +86,12 @@ function measureColumns(
 	for (const { placed, range } of spans) {
 		const key = `${placed.start}:${placed.span}:${range.minPx}:${range.maxPx}:${placed.cell.preferredWidthPx}`;
 		if (placed.cell.preferredWidthPx !== undefined) note(AUTOFIT_SPAN_PREFERRED_NOTE);
-		if (applied.has(key)) continue;
-		applied.add(key);
+		// Only wide spans are deduplicated: re-spreading a short one can still move columns by a
+		// pixel, and ordinary tables keep the widths they always had.
+		if (placed.span > DIRECT_SPAN_SUM) {
+			if (applied.has(key)) continue;
+			applied.add(key);
+		}
 		const covered = columns.slice(placed.start, placed.start + placed.span);
 		const preferred = placed.cell.preferredWidthPx;
 		const maxPx = Math.max(range.maxPx, preferred ?? 0);
@@ -189,7 +194,8 @@ export function resolveTableAutofit(
 					const end = Math.min(widths.length, start + span);
 					// Short spans are summed directly (exact); a wide one is a difference of offsets.
 					let spanWidth = 0;
-					if (end - start <= 16) for (let k = start; k < end; k++) spanWidth += widths[k]!;
+					if (end - start <= DIRECT_SPAN_SUM)
+						for (let k = start; k < end; k++) spanWidth += widths[k]!;
 					else spanWidth = offsets[end]! - offsets[start]!;
 					return {
 						...cell,

@@ -1,4 +1,5 @@
 import { rowSpanOf, tableGrid } from '../table-grid';
+import { gridPrefixSums, spanWidth } from './grid-sums';
 import {
 	resolveCellVisuals,
 	resolveThemeColorReference,
@@ -216,16 +217,18 @@ export function adaptTable(
 	const cellAt = (rowIndex: number, gridIndex: number) => {
 		const starts = gridIndexes[rowIndex];
 		if (!starts) return undefined;
+		// Leftmost match: a zero-span cell shares its start with the next one, and the first wins.
 		let low = 0;
 		let high = starts.length - 1;
+		let found = -1;
 		while (low <= high) {
 			const mid = (low + high) >> 1;
 			const at = starts[mid]!;
-			if (at === gridIndex) return table.rows[rowIndex]?.[mid];
+			if (at === gridIndex) found = mid;
 			if (at < gridIndex) low = mid + 1;
 			else high = mid - 1;
 		}
-		return undefined;
+		return found < 0 ? undefined : table.rows[rowIndex]?.[found];
 	};
 	const rows: LayoutTableRow[] = table.rows.map((row, rowIndex) => {
 		const overrides = rowOverrides[rowIndex];
@@ -420,28 +423,4 @@ function resolveSharedCellBorders(rows: LayoutTableRow[], gridIndexes: number[][
 			}
 		}
 	}
-}
-
-/** `sums[i]` is the width of the first `i` grid columns, added left to right. */
-function gridPrefixSums(grid: readonly number[]): number[] {
-	const sums: number[] = new Array(grid.length + 1);
-	let total = 0;
-	sums[0] = 0;
-	for (let i = 0; i < grid.length; i++) sums[i + 1] = total += grid[i]!;
-	return sums;
-}
-
-/** Spans up to this many columns are summed directly, which keeps their float result exact. */
-const DIRECT_SPAN_SUM = 16;
-
-/** Width of `span` grid columns from `start`, past the grid end counting nothing. */
-function spanWidth(grid: readonly number[], sums: readonly number[], start: number, span: number) {
-	if (start === 0) return sums[Math.min(span, grid.length)]!;
-	if (span <= DIRECT_SPAN_SUM) {
-		let width = 0;
-		for (let i = start; i < start + span && i < grid.length; i++) width += grid[i]!;
-		return width;
-	}
-	const from = Math.min(start, grid.length);
-	return sums[Math.min(start + span, grid.length)]! - sums[from]!;
 }
