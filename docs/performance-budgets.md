@@ -40,6 +40,19 @@ fails when:
 - a measurement has no limit (a new entry point or screen), or a limit has no measurement (one
   was removed).
 
+### Shared areas are not in an entry's number
+
+A package budget follows an entry's relative imports only. An ESM bundle that takes a shared area
+from its published entry (`import ... from 'ooxml-core/geometry'`, see
+`src/core/scripts/shared-area-entries.ts`: the geometry preset shape data and the SmartArt
+engine) imports it by name, so that area's bytes count once, in its own `package/ooxml-core/<area>`
+budget, and not again in every entry that uses it. A host that loads several products downloads the
+area once; the suite budgets measure exactly that. When you add an area to the list, check the
+suite screens that load only a small part of it (Visio, Teams): a bundler keeps every export any
+importer uses, so a flat entry shared with a big consumer can make those screens heavier, which is
+why `chart` is not on the list yet. `bun run build` fails when a bundle imports a name an entry does
+not export (`scripts/checks/check-area-entry-imports.mjs`).
+
 ### When CI runs them
 
 The `perf-budgets` job runs whenever the plan's `budgets` flag is set (`scripts/ci/ci-plan.mjs`):

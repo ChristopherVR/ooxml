@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Options } from 'tsup';
+import { withSharedAreaEntries } from './scripts/shared-area-entries';
 import { xlsxCjsLocaleImports, xlsxCommandLocales } from './scripts/xlsx-command-locales';
 
 const pdfEntries = {
@@ -209,7 +210,7 @@ const ownChunks = (name: string, file: string, chunks: string): Options => ({
 	},
 });
 
-export default defineConfig([
+const configs: Options[] = [
 	{
 		...shared,
 		entry: {
@@ -437,4 +438,6 @@ export default defineConfig([
 		external: [...shared.external, 'ooxml-core/xml'],
 		esbuildPlugins: [siblingEntries],
 	},
-]);
+];
+
+export default defineConfig(configs.map(withSharedAreaEntries));

@@ -2,6 +2,7 @@ import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { defineConfig, type Options } from 'tsup';
+import { withSharedAreaEntries } from './scripts/shared-area-entries';
 import { pptxEditorCommonJs, pptxEditorEntries } from './tsup.pptx-editor.config';
 
 const coreRoot = dirname(fileURLToPath(import.meta.url));
@@ -111,13 +112,15 @@ const shared: Options = {
 // The ESM build splits shared code into chunks: without it every subpath entry (for example
 // `pptx` and `pptx/automation`) carries its own copy of the engine, and a consumer that imports
 // both ships it twice. The CJS build keeps one self-contained file per entry.
-export default defineConfig([
-	{
-		...shared,
-		entry: { ...shared.entry, ...pptxEditorEntries },
-		format: ['esm'],
-		splitting: true,
-	},
-	{ ...shared, format: ['cjs'] },
-	pptxEditorCommonJs,
-]);
+export default defineConfig(
+	[
+		{
+			...shared,
+			entry: { ...shared.entry, ...pptxEditorEntries },
+			format: ['esm'],
+			splitting: true,
+		},
+		{ ...shared, format: ['cjs'] },
+		pptxEditorCommonJs,
+	].map(withSharedAreaEntries),
+);
