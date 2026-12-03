@@ -65,6 +65,15 @@ export class SharedStringTable {
 		return id;
 	}
 
+	/** How many cells and headers have referenced the table so far (the `count` attribute). */
+	get referenceCount(): number {
+		return this.references;
+	}
+
+	set referenceCount(count: number) {
+		this.references = count;
+	}
+
 	get size(): number {
 		return this.items.length;
 	}
