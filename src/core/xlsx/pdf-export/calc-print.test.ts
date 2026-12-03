@@ -77,6 +77,34 @@ it('recomputes an automatically sized Calc row with a saved thick border flag', 
 	expect(sheet.rowInfo.get(0)?.height).toBe(15);
 });
 
+it('fits automatic Calc color-scale rows to the reference display', () => {
+	const workbook = createWorkbook();
+	workbook.properties.application = 'LibreOffice 26.8';
+	workbook.styles[0]!.font = { name: 'Fixture', size: 10 };
+	const sheet = workbook.sheets[0]!;
+	sheet.defaultRowHeight = 11.5;
+	putCell(sheet, 0, 0, { value: 1 });
+	putCell(sheet, 1, 0, { value: 2 });
+	sheet.rowInfo.set(1, { height: 11.5, customHeight: true });
+	sheet.conditionalFormats.push({
+		ranges: [parseRange('A1:A2')!],
+		rules: [
+			{
+				type: 'colorScale',
+				thresholds: [{ type: 'min' }, { type: 'max' }],
+				colors: [{ rgb: '000000' }, { rgb: 'FFFFFF' }],
+				priority: 1,
+			},
+		],
+	});
+	const fonts = staticPdfFonts({ fonts: [{ family: 'Fixture', data: syntheticTrueType() }] });
+	const original = pdfGridMetrics(workbook, 0, sheet, fonts, true);
+	const highDpi = pdfGridMetrics(workbook, 0, sheet, fonts, true, undefined, 96 / 144);
+	expect(original.rowHeight(0) * 0.75).toBeCloseTo(11.5);
+	expect(highDpi.rowHeight(0) * 0.75).toBeCloseTo(12);
+	expect(highDpi.rowHeight(1) * 0.75).toBeCloseTo(11.5);
+});
+
 it('fills adjacent Calc cells in one path when they share a background', async () => {
 	const workbook = createWorkbook();
 	const edit = createEditSession(workbook);

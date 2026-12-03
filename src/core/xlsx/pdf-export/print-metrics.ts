@@ -1,5 +1,6 @@
 import { staticPdfText, type PdfFontSet } from '../../pdf/write';
 import { isEastAsianLetter } from '../../text/east-asian';
+import { rangeContains } from '../address';
 import { createPrintGridMetrics, type GridMetrics } from '../layout/metrics';
 import { fitRowHeights } from '../layout/row-autofit';
 import { cellFont, fontFamilyName } from '../layout/style-view';
@@ -178,10 +179,40 @@ export function pdfGridMetrics(
 	if ((!wrappingStyles.size && !calcProfile) || sheet.format?.customHeight) return metrics;
 	const automaticRows: number[] = [];
 	const flattenedRows = new Set<number>();
+	// Calc remeasures the numeric cells in a color scale when the display device changes.
+	const scaledColorRanges =
+		calcProfile && calcAuthored && displayScale !== 1
+			? sheet.conditionalFormats.flatMap(({ ranges, rules }) =>
+					rules.some(({ type }) => type === 'colorScale') ? ranges : [],
+				)
+			: [];
+	const displayPixelsPerPoint = SCREEN_DPI / (displayScale * 72);
 	let rowInfo: Worksheet['rowInfo'] | undefined;
 	for (const [row, cells] of sheet.rows) {
 		const info = sheet.rowInfo.get(row);
 		const savedHeight = info?.height ?? sheet.defaultRowHeight;
+		if (scaledColorRanges.length && !info?.customHeight && !info?.hidden) {
+			let height = savedHeight;
+			for (const [col, cell] of cells) {
+				if (
+					typeof cell.value !== 'number' ||
+					!scaledColorRanges.some((range) => rangeContains(range, { row, col }))
+				)
+					continue;
+				const style = styleAt(workbook, cell.styleId ?? info?.styleId);
+				const own = cellFont(style.font, font);
+				const family = fontFamilyName(own, workbook.theme);
+				const face = fonts.has(family) && fonts.pick(family, !!own.bold, !!own.italic, '')?.font;
+				if (!face) continue;
+				const em = ((own.size ?? 11) * displayPixelsPerPoint) / face.unitsPerEm;
+				const pixels = Math.round(face.ascent * em) + Math.round(-face.descent * em);
+				height = Math.max(height, pixels / displayPixelsPerPoint + 2);
+			}
+			if (height > savedHeight) {
+				(rowInfo ??= new Map(sheet.rowInfo)).set(row, { ...info, height });
+				exactRows.add(row);
+			}
+		}
 		if (
 			calcProfile &&
 			!calcAuthored &&
