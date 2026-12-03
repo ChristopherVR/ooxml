@@ -623,8 +623,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       boxes in `shape-anchored-in-follow` now resize to their text and center it vertically.
 - [x] **P2** Apply the anchor section's document grid to body text boxes. The line pitch of both
       text boxes in `shape-anchored-in-follow` now matches Word.
-- [ ] **P2** Match the text box insets and surrounding column line breaks in
-      `shape-anchored-in-follow`.
+- [x] **P2** Position the text frame on the resized outline of unwrapped text boxes. The inset
+      of the ellipse in `shape-anchored-in-follow` follows its displayed width.
+- [ ] **P2** Match the surrounding column line breaks in `shape-anchored-in-follow`.
 - [ ] **P2** Resolve relative `PAGEREF` switches and locate bookmarks within paragraphs that span
       pages. Header and footer cross-references still need pagination support.
 - [x] **P2** Rasterize flat front-facing `w14:scene3d` effects on runs and list markers. The third

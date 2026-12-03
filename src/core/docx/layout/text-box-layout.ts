@@ -206,17 +206,28 @@ export function layoutTextBoxChain(
 						? free
 						: 0;
 		const { inset, rotation, lengthPx } = item;
+		// Only autofit and `wrap="none"` resize the shape; otherwise it keeps its extent.
+		const resized = depthPx !== item.depthPx || item.content.wrap === 'none';
+		const widthPx = resized
+			? (rotation ? depthPx : lengthPx) + inset.left + inset.right
+			: item.box.widthPx;
+		const heightPx = resized
+			? (rotation ? lengthPx : depthPx) + inset.top + inset.bottom
+			: item.box.heightPx;
+		// Preset text rectangles such as the ellipse use the displayed shape's proportions.
+		const textInset =
+			resized && item.box.shape
+				? paddingOf({ ...item.box, widthPx, heightPx }, item.content)
+				: inset;
 		const frame = {
-			xPx: inset.left,
-			yPx: inset.top,
+			xPx: textInset.left,
+			yPx: textInset.top,
 			widthPx: rotation ? depthPx : lengthPx,
 			heightPx: rotation ? lengthPx : depthPx,
 		};
-		// Only autofit and `wrap="none"` resize the shape; otherwise it keeps its extent.
-		const resized = depthPx !== item.depthPx || item.content.wrap === 'none';
 		return {
-			widthPx: resized ? frame.widthPx + inset.left + inset.right : item.box.widthPx,
-			heightPx: resized ? frame.heightPx + inset.top + inset.bottom : item.box.heightPx,
+			widthPx,
+			heightPx,
 			frame,
 			...(rotation ? { rotation } : {}),
 			blocks: shift ? blocksIn.map((block) => ({ ...block, yPx: block.yPx + shift })) : blocksIn,

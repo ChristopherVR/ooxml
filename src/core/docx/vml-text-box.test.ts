@@ -36,6 +36,21 @@ describe('VML-only text boxes in PDF export (#511)', () => {
 		expect(box?.textBoxLayout?.blocks[0]?.yPx).toBeGreaterThan(0);
 	});
 
+	it('positions text inside the resized ellipse', async () => {
+		const { model } = await loadDocx(
+			minimalDocx(`
+			<w:p><w:r><w:pict>
+				<v:oval stroked="f" style="position:absolute;width:180pt;height:60pt;mso-wrap-style:none">
+					<v:textbox inset="0,0,0,0"><w:txbxContent><w:p><w:r><w:t>Label</w:t></w:r></w:p></w:txbxContent></v:textbox>
+				</v:oval>
+			</w:pict></w:r></w:p>`),
+		);
+		const { pages } = layoutDocumentModel(model, createFakeMeasurer());
+		const box = pages[0]?.floats?.[0]?.textBoxLayout;
+		expect(box?.widthPx).toBeLessThan(240);
+		expect(box?.frame.xPx).toBeCloseTo((box?.widthPx ?? 0) * (0.5 - Math.SQRT2 / 4), 2);
+	});
+
 	it('spaces the text box paragraphs on the grid of the anchor section', async () => {
 		const { model } = await loadDocx(
 			minimalDocx(`
