@@ -5,8 +5,11 @@ import {
 	distinctFlateImagePagesPdf,
 	flateJpegBombsPdf,
 	logoAfterCrowdedPagePdf,
+	corruptImagePagesPdf,
+	sharedAbbreviatedJpegPagesPdf,
 	sharedFlateJpegPagesPdf,
 	sharedImagePagesPdf,
+	sharedLetterheadPdf,
 } from './test-support/shared-image-pdf';
 import { distinctImagesPdf, repeatedImagePdf } from './test-support/hostile-pdf';
 
@@ -59,24 +62,47 @@ describe('picture bytes a document keeps', () => {
 describe('picture reuse and refusals', () => {
 	const MIB = 1024 * 1024;
 
-	it('charges every draw of a kept JPEG bomb to the document', async () => {
+	it('shares the bytes of a kept JPEG bomb drawn many times', async () => {
 		const pdf = await openPdf(sharedFlateJpegPagesPdf(1, 60 * MIB, 40));
-		const kinds = (await pdf.page(0)).images.map((image) => image.format);
-		expect(kinds.filter((kind) => kind === 'jpeg').length).toBeLessThan(40);
-		expect(kinds.at(-1)).toBe('unsupported');
+		const images = (await pdf.page(0)).images;
+		expect(images).toHaveLength(40);
+		expect(new Set(images.map((image) => image.data)).size).toBe(1);
 	});
 
-	it('charges a bomb shared by many pages to the document', async () => {
+	it('shares one copy of a bomb used by many pages', async () => {
 		const pdf = await openPdf(sharedFlateJpegPagesPdf(30, 60 * MIB));
-		let jpegs = 0;
-		let last = '';
-		for (let page = 0; page < 30; page++) {
-			const images = (await pdf.page(page)).images;
-			jpegs += images.filter((image) => image.format === 'jpeg').length;
-			last = images.at(-1)!.format;
+		const copies = new Set<unknown>();
+		for (let page = 0; page < 30; page++)
+			for (const image of (await pdf.page(page)).images) copies.add(image.data);
+		expect(copies.size).toBe(1);
+	});
+
+	it('keeps a letterhead drawn on every page of a long document', async () => {
+		// 3 MB drawn on 500 pages is 1.5 GB if every draw were charged; it is 3 MB once.
+		const pdf = await openPdf(sharedLetterheadPdf(500, 3 * MIB));
+		let missing = 0;
+		for (let page = 0; page < 500; page++)
+			if ((await pdf.page(page)).images[0]?.format !== 'jpeg') missing++;
+		expect(missing).toBe(0);
+	});
+
+	it('still reads the text of every page when a shared image is corrupt', async () => {
+		for (const inline of [false, true]) {
+			const pdf = await openPdf(corruptImagePagesPdf(14, inline));
+			for (let page = 0; page < 14; page++)
+				expect(
+					(await pdf.page(page)).spans.length,
+					`page ${page} inline=${inline}`,
+				).toBeGreaterThan(0);
 		}
-		expect(jpegs).toBeLessThan(30);
-		expect(last).toBe('unsupported');
+	});
+
+	it('does not inflate a JPEG with an abbreviated filter once the allowance is spent', async () => {
+		const pdf = await openPdf(sharedAbbreviatedJpegPagesPdf(12, 60 * MIB));
+		await pdf.page(0);
+		const started = performance.now();
+		for (let page = 1; page < 12; page++) await pdf.page(page);
+		expect(performance.now() - started).toBeLessThan(4_000);
 	});
 
 	it('does not inflate a JPEG again once the document allowance is spent', async () => {

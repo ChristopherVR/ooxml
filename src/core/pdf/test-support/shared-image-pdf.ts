@@ -194,3 +194,68 @@ export function logoAfterCrowdedPagePdf(big: number, side: number): Uint8Array {
 		...images,
 	]);
 }
+
+/** A JPEG image object of `bytes` bytes (a valid header, then zeros). */
+function jpegImage(bytes: number): Uint8Array {
+	const data = jpegBomb(64, bytes);
+	return Uint8Array.from([
+		...latin1(
+			`<< /Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${data.length} >>\nstream\n`,
+		),
+		...data,
+		...latin1('\nendstream'),
+	]);
+}
+
+/** `pages` pages that each draw once one letterhead JPEG of `bytes` bytes (not Flate coded). */
+export function sharedLetterheadPdf(pages: number, bytes: number): Uint8Array {
+	return imagePagesPdf(pages, [jpegImage(bytes)], () => 0, 1);
+}
+
+/**
+ * `pages` pages sharing one content stream that draws one image whose data is `/Filter [/FlateDecode
+ * /DCT]` (the abbreviation) and inflates to `bytes` of a 2 component JPEG, which is refused.
+ */
+export function sharedAbbreviatedJpegPagesPdf(pages: number, bytes: number): Uint8Array {
+	const data = jpegBomb(64, bytes);
+	data[11] = 2; // two components
+	const body = zlibSync(data);
+	const image = Uint8Array.from([
+		...latin1(
+			`<< /Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/FlateDecode /DCT] /Length ${body.length} >>\nstream\n`,
+		),
+		...body,
+		...latin1('\nendstream'),
+	]);
+	return imagePagesPdf(pages, [image], () => 0, 1);
+}
+
+/**
+ * `pages` pages that share one content stream drawing a 4 by 4 `/FlateDecode` image whose data is
+ * garbage (`inline` draws it as an inline image instead) and then the text "Hello".
+ */
+export function corruptImagePagesPdf(pages: number, inline = false): Uint8Array {
+	const kids = Array.from({ length: pages }, (_, k) => `${7 + k} 0 R`);
+	const garbage = '\x01\x02\x03\x04\x05\x06\x07\x08';
+	const draw = inline
+		? `q 100 0 0 100 0 0 cm BI /W 4 /H 4 /CS /G /BPC 8 /F /Fl ID ${garbage} EI Q `
+		: 'q 100 0 0 100 0 0 cm /I Do Q ';
+	return buildPdf([
+		'<< /Type /Catalog /Pages 2 0 R >>',
+		`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages} >>`,
+		stream('', `${draw}BT /F1 12 Tf 10 700 Td (Hello) Tj ET`),
+		'<< /XObject << /I 5 0 R >> /Font << /F1 6 0 R >> >>',
+		Uint8Array.from([
+			...latin1(
+				'<< /Type /XObject /Subtype /Image /Width 4 /Height 4 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length 8 >>\nstream\n',
+			),
+			...latin1(garbage),
+			...latin1('\nendstream'),
+		]),
+		'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+		...kids.map(
+			() =>
+				'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 3 0 R /Resources 4 0 R >>',
+		),
+	]);
+}

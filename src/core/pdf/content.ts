@@ -658,23 +658,24 @@ export class ContentReader {
 		const kept = mask
 			? undefined
 			: (this.#images.get(stream) ?? this.document.work.images.get(stream));
-		if (kept) {
-			this.document.work.keptBytesLeft -= kept.data?.length ?? 0;
-			if (this.document.work.keptBytesLeft < 0)
-				return this.#addImage({
-					...box,
-					pixelWidth: kept.pixelWidth,
-					pixelHeight: kept.pixelHeight,
-					format: 'unsupported',
-					reason: 'the document draws more picture data than can be read',
-				});
-			return this.#addImage({ ...kept, ...box });
-		}
+		// A picture drawn again shares the bytes of its first draw (the Word import writes one media
+		// part for it), so only that first draw is charged, in the work below.
+		if (kept) return this.#addImage({ ...kept, ...box });
 		const image = await xobjectImage(this.document, stream, box, {
 			fill: state.fill,
 			budget: this.#imageBudget,
 		});
 		if (!mask) {
+			// Distinct kept pictures are bounded by the document, whatever the number of draws.
+			this.document.work.keptBytesLeft -= image.data?.length ?? 0;
+			if (this.document.work.keptBytesLeft < 0)
+				return this.#addImage({
+					...box,
+					pixelWidth: image.pixelWidth,
+					pixelHeight: image.pixelHeight,
+					format: 'unsupported',
+					reason: 'the document holds more picture data than can be read',
+				});
 			this.#images.set(stream, { ...image });
 			this.document.work.keepImage(stream, { ...image });
 		}

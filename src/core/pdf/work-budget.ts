@@ -32,8 +32,9 @@ export class PdfWork {
 	 */
 	jpegBytesLeft: number;
 	/**
-	 * Picture bytes pages may be handed again when they draw an image that is already decoded. Reuse
-	 * shares the bytes, but a consumer that writes one copy per draw pays for each.
+	 * Bytes of the distinct pictures the document's pages keep. A picture drawn again shares the
+	 * bytes of its first draw (and the Word import writes one media part for it), so only the first
+	 * draw is charged.
 	 */
 	keptBytesLeft: number;
 	readonly expansion: ExpansionBudget;

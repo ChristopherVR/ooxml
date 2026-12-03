@@ -18,6 +18,7 @@ import {
 	flateJpegBombsPdf,
 	hugeArrayShadingPdf,
 	sharedFunctionShadingsPdf,
+	sharedAbbreviatedJpegPagesPdf,
 	sharedFlateJpegPagesPdf,
 	sharedImagePagesPdf,
 } from '../../../pdf/test-support/shared-image-pdf';
@@ -77,25 +78,39 @@ export const cases: readonly SecurityCase[] = [
 		expected: { capped: true, refused: 'unsupported' },
 	},
 	{
-		name: 'one Flate wrapped JPEG bomb shared by many pages stops at the document budget',
+		name: 'one Flate wrapped JPEG bomb shared by many pages is kept once',
 		limits: { ms: 8_000, heapMb: 900 },
 		async run() {
 			const pdf = await openPdf(sharedFlateJpegPagesPdf(40, 60 * 1024 * 1024));
-			let jpegs = 0;
+			const copies = new Set<unknown>();
 			for (let page = 0; page < 40; page++)
-				jpegs += (await pdf.page(page)).images.filter((image) => image.format === 'jpeg').length;
-			return { capped: jpegs < 40 };
+				for (const image of (await pdf.page(page)).images) copies.add(image.data);
+			return { copies: copies.size };
 		},
-		expected: { capped: true },
+		expected: { copies: 1 },
 	},
 	{
-		name: 'one Flate wrapped JPEG bomb drawn many times on a page stops at the document budget',
+		name: 'one Flate wrapped JPEG bomb drawn many times on a page is kept once',
 		limits: { ms: 8_000, heapMb: 900 },
 		async run() {
 			const page = await (await openPdf(sharedFlateJpegPagesPdf(1, 60 * 1024 * 1024, 200))).page(0);
-			return { capped: page.images.filter((image) => image.format === 'jpeg').length < 200 };
+			return { copies: new Set(page.images.map((image) => image.data)).size };
 		},
-		expected: { capped: true },
+		expected: { copies: 1 },
+	},
+	{
+		name: 'a Flate then DCT image refused on every page is not inflated again past the allowance',
+		limits: { ms: 3_000, heapMb: 900 },
+		async run() {
+			const pdf = await openPdf(sharedAbbreviatedJpegPagesPdf(60, 60 * 1024 * 1024));
+			let refused = 0;
+			for (let page = 0; page < 60; page++)
+				refused += (await pdf.page(page)).images.filter(
+					(image) => image.format === 'unsupported',
+				).length;
+			return { refused };
+		},
+		expected: { refused: 60 },
 	},
 	{
 		name: 'a document writes one media part for a bomb drawn on many pages',
