@@ -15,6 +15,7 @@
  *
  * @module chart-axis
  */
+import { valueTickLabelsAtCategoryHighEnd } from 'ooxml-core/chart';
 import type { PptxChartAxisFormatting, PptxChartDataTable, PptxChartSeries } from 'ooxml-core/pptx';
 
 export {
@@ -124,6 +125,8 @@ export interface LayoutOptions {
 	categoryAxisAtTop?: boolean;
 	hasDataTable?: boolean;
 	dataTableRowCount?: number;
+	/** The primary value-axis labels sit right of the plot (`high`, or `nextTo` with `maxMin`). */
+	valueLabelsAtRight?: boolean;
 }
 
 /** Check whether any axis in the list is a secondary value axis (position "r"). */
@@ -164,6 +167,33 @@ export function isPrimaryCategoryAxisAtTop(axes: PptxChartAxisFormatting[] | und
 	}
 	const primary = cats.find((a) => a.axPos !== 't') ?? cats[0];
 	return primary.axPos === 't';
+}
+
+/** The primary category axis runs `maxMin` (its first category at the far end). */
+export function isPrimaryCategoryAxisReversed(
+	axes: PptxChartAxisFormatting[] | undefined,
+): boolean {
+	const cats = categoryAxes(axes);
+	const primary = cats.find((a) => a.axPos !== 't') ?? cats[0];
+	return primary?.orientation === 'maxMin';
+}
+
+/**
+ * Whether the primary value axis draws its tick labels at the high end of the category axis
+ * (above a bar chart's plot, right of a column chart's), by the shared PowerPoint rule.
+ */
+export function primaryValueLabelsAtCategoryHighEnd(
+	axes: PptxChartAxisFormatting[] | undefined,
+): boolean {
+	const value =
+		axes?.find((a) => a.axisType === 'valAx' && a.axPos !== 'r') ??
+		axes?.find((a) => a.axisType === 'valAx');
+	return (
+		!!value &&
+		value.tickLblPos !== 'none' &&
+		!value.deleted &&
+		valueTickLabelsAtCategoryHighEnd(value.tickLblPos, isPrimaryCategoryAxisReversed(axes))
+	);
 }
 
 /** Get the secondary value axis formatting, if present. */

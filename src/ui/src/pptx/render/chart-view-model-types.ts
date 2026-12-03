@@ -59,6 +59,8 @@ export interface PlotLayoutOptions {
 	categoryAxisAtTop?: boolean;
 	hasDataTable?: boolean;
 	dataTableRowCount?: number;
+	/** The primary value-axis labels sit right of the plot (`high`, or `nextTo` with `maxMin`). */
+	valueLabelsAtRight?: boolean;
 	/**
 	 * Pixel width of the widest category label, for a horizontal-bar chart's
 	 * LEFT axis band (PowerPoint's "Bar" type transposes the chart, so text

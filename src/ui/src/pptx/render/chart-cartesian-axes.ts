@@ -1,6 +1,6 @@
 import type { PptxChartData } from 'ooxml-core/pptx';
 
-import { getSecondaryValueAxis } from './chart-axis';
+import { getSecondaryValueAxis, isPrimaryCategoryAxisReversed } from './chart-axis';
 import { verticalAxisX } from './chart-axis-crossing';
 import { buildPrimaryAxis, buildSecondaryAxis } from './chart-axis-render';
 import { chartAxisTextStyle } from './chart-axis-style';
@@ -18,6 +18,8 @@ export interface CartesianAxesResult {
 function hasRicherAxisFeatures(chartData: PptxChartData): boolean {
 	return Boolean(
 		chartData.dataTable ||
+		// A reversed category axis moves the value labels' end (`valueAxisLabelPlacement`).
+		isPrimaryCategoryAxisReversed(chartData.axes) ||
 		chartData.axes?.some(
 			(axis) =>
 				axis.crosses !== undefined ||
@@ -86,6 +88,7 @@ export function buildCartesianAxes(
 		primaryAxis,
 		axisX(primaryAxis?.crossAxisId, 'left'),
 		showMajorGridlines,
+		isPrimaryCategoryAxisReversed(chartData.axes),
 	);
 	if (!secondaryRange) {
 		return { ...primary, secondaryGridlines: undefined, secondaryAxisLabels: undefined };

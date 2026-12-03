@@ -345,7 +345,7 @@ describe('buildHorizontalBarViewModel', () => {
 		// in consecutive categories (pointIndex 0 vs. pointIndex 1).
 		const firstOfCategory = (pointIndex: number) =>
 			bars.find((b) => b.part?.seriesIndex === 0 && b.part?.pointIndex === pointIndex);
-		const band = (firstOfCategory(1)?.y ?? 0) - (firstOfCategory(0)?.y ?? 0);
+		const band = Math.abs((firstOfCategory(1)?.y ?? 0) - (firstOfCategory(0)?.y ?? 0));
 		expect(bars[0].h / band).toBeCloseTo(0.176, 2);
 	});
 

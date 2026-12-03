@@ -17,6 +17,7 @@ import type { PptxChartData, PptxElement } from 'ooxml-core/pptx';
 import { clusteredBarGeometry } from './chart-bar-cluster-geometry';
 
 import { resolveChartTitleText } from './chart-auto-title';
+import { isPrimaryCategoryAxisReversed, primaryValueLabelsAtCategoryHighEnd } from './chart-axis';
 import { computeStackedValueRangeForAxis, computeValueRangeForChart } from './chart-axis-range';
 import { resolveBarLabelPlacement } from './chart-data-label-anchor';
 import { dataLabelFontOverride, resolveDataLabelTextStyle } from './chart-data-label-text';
@@ -60,9 +61,16 @@ export function buildHorizontalBarViewModel(
 	chartData: PptxChartData,
 	categoryLabels: ReadonlyArray<string>,
 ): ChartViewModel {
-	const layout = computePlotLayout(element.width, element.height, chartData, true, {
+	// PowerPoint lists a `minMax` bar chart's first category at the bottom; `maxMin` puts it at
+	// the top. The value labels follow the shared high/low-end rule (#690).
+	const reversed = isPrimaryCategoryAxisReversed(chartData.axes),
+		valueLabelsAtTop = primaryValueLabelsAtCategoryHighEnd(chartData.axes),
+		layout = computePlotLayout(element.width, element.height, chartData, true, {
 			leftCategoryLabelWidth: widestCategoryLabelWidth(categoryLabels, DEFAULT_CHART_TEXT_PX),
+			categoryAxisAtTop: valueLabelsAtTop,
 		}),
+		rowY = (top: number, height: number): number =>
+			reversed ? top : layout.plotTop + layout.plotBottom - top - height,
 		catCount = Math.max(categoryLabels.length, 1),
 		series = chartData.series,
 		grouping = chartData.grouping ?? 'clustered',
@@ -80,6 +88,7 @@ export function buildHorizontalBarViewModel(
 			layout,
 			valueAxis,
 			shouldRenderMajorGridlines(chartData),
+			valueLabelsAtTop,
 		),
 		zeroX = valueToX(0, range, layout.plotLeft, layout.plotRight),
 		zeroLine: SvgLine | undefined =
@@ -119,7 +128,7 @@ export function buildHorizontalBarViewModel(
 		for (let ci = 0; ci < catCount; ci++) {
 			for (let si = 0; si < series.length; si++) {
 				const val = series[si].values[ci] ?? 0,
-					y = layout.plotTop + band * ci + groupOffset + step * si,
+					y = rowY(layout.plotTop + band * ci + groupOffset + step * si, singleBarHeight),
 					valX = valueToX(val, range, layout.plotLeft, layout.plotRight),
 					x = Math.min(zeroX, valX),
 					w = Math.max(Math.abs(valX - zeroX), 1);
@@ -191,7 +200,7 @@ export function buildHorizontalBarViewModel(
 				if (!segment) {
 					continue;
 				}
-				const y = layout.plotTop + band * ci + barOffset,
+				const y = rowY(layout.plotTop + band * ci + barOffset, barH),
 					{ start: x, size: w } = stackedSegmentExtent(
 						valueToX(isNeg ? segment.high : segment.low, range, layout.plotLeft, layout.plotRight),
 						valueToX(isNeg ? segment.low : segment.high, range, layout.plotLeft, layout.plotRight),
@@ -278,7 +287,7 @@ export function buildHorizontalBarViewModel(
 		gridlines,
 		axisLabels,
 		zeroLine,
-		categoryLabels: buildSideCategoryLabels(categoryLabels, layout),
+		categoryLabels: buildSideCategoryLabels(categoryLabels, layout, reversed),
 		primitives,
 		dataLabels,
 		legend: chartData.style?.hasLegend ? legend : [],

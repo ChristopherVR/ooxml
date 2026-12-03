@@ -130,7 +130,7 @@ export function computePlotLayout(
 		plotLeft += 20;
 	}
 	// Secondary value axis on the right.
-	if (options?.hasSecondaryValueAxis) {
+	if (options?.hasSecondaryValueAxis || options?.valueLabelsAtRight) {
 		plotRight -= 40;
 	}
 	// Secondary category axis on the top.
