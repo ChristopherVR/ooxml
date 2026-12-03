@@ -103,11 +103,12 @@ export function paragraphBox(
 export function groupParagraphBorders(
 	blocks: LayoutBlock[],
 	between: Map<LayoutParagraph, LayoutParagraphBorders['top']>,
+	dropped?: ReadonlySet<LayoutBlock>,
 ): void {
 	// Keys come from the original borders, before any paragraph in the group is adjusted. A
 	// paragraph with only a `between` line is grouped too (#417).
 	const keys = blocks.map((block) => {
-		if (block.kind !== 'paragraph') return undefined;
+		if (block.kind !== 'paragraph' || dropped?.has(block)) return undefined;
 		const line = between.get(block);
 		// Consecutive paragraphs share a border box only when borders and left/right indents match (#584).
 		return block.borders || line
