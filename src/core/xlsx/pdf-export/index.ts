@@ -323,10 +323,11 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		const printEnd = explicitPrintArea ? undefined : worksheetRange?.end;
 		const bodyMargin = (inches: number, centered: boolean | undefined) => {
 			const pixels = inches * PIXELS_PER_INCH;
-			if (!calcProfile || layout.scale !== 1 || centered) return pixels;
-			// Calc imports the margin in twips and truncates its unzoomed print origin.
-			const twips = Math.round(inches * TWIPS_PER_INCH);
-			return Math.floor((twips * 2540) / TWIPS_PER_INCH) * CALC_PRINT_UNIT;
+			if (!calcProfile || centered) return pixels;
+			// Calc truncates the inverse zoom in twips before mapping the margin to its draw grid.
+			const twips = Math.trunc(Math.round(inches * TWIPS_PER_INCH) / layout.scale);
+			const printUnits = Math.floor((twips * 2540) / TWIPS_PER_INCH);
+			return printUnits * CALC_PRINT_UNIT * layout.scale;
 		};
 		const left = bodyMargin(layout.margins.left, sheet.printOptions?.horizontalCentered);
 		const bodyTop = bodyMargin(layout.margins.top, sheet.printOptions?.verticalCentered);
@@ -356,7 +357,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 			page.op('W n');
 			page.concat([scale, 0, 0, scale, left + dx, top + dy]);
 			// Calc's inclusive cell rectangle starts one print unit before its nominal origin.
-			const origin = headings - (calcProfile ? CALC_PRINT_UNIT / scale : 0);
+			const origin = headings - (calcProfile ? CALC_PRINT_UNIT : 0);
 			const x = offsets(printed.columns, metrics.printColWidth ?? metrics.colWidth, origin);
 			const y = offsets(printed.rows, metrics.printRowHeight ?? metrics.rowHeight, origin);
 			const firstCol = printed.columns.findIndex((col) => col >= printed.range.start.col);

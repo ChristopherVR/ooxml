@@ -392,14 +392,17 @@ it.each([
 	expect(spans.find(({ text }) => text === 'Size 12')?.fontSize).toBeCloseTo(large, 3);
 });
 
-it('positions the Calc worksheet origin from the imported margin in whole print units', async () => {
+it.each([
+	[100, 0.511811024, 37.814],
+	[37, 0.7, 50.752],
+])('positions the Calc worksheet origin at %i%% in whole print units', async (scale, left, x) => {
 	const workbook = createWorkbook();
 	const edit = createEditSession(workbook);
 	edit.setCellValue(0, 0, 0, 'Cell text');
-	edit.setPageSetup(0, { margins: { ...PRINT_MARGINS, left: 0.511811024 } });
+	edit.setPageSetup(0, { scale, margins: { ...PRINT_MARGINS, left } });
 	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
 	const { spans } = await (await openPdf(bytes)).page(0);
-	expect(spans.find(({ text }) => text === 'Cell text')?.x).toBeCloseTo(37.814, 2);
+	expect(spans.find(({ text }) => text === 'Cell text')?.x).toBeCloseTo(x, 3);
 });
 
 it('aligns centered Calc cell text on the printer grid', async () => {
@@ -439,7 +442,7 @@ it('centers a scaled Calc title using its unrounded font size', async () => {
 	});
 	const { spans } = await (await openPdf(bytes)).page(0);
 	expect(spans).toHaveLength(1);
-	expect(spans[0]?.x).toBeCloseTo(56.387, 3);
+	expect(spans[0]?.x).toBeCloseTo(56.353, 3);
 });
 
 it('positions scaled Calc baselines for bottom and center alignment', async () => {
@@ -464,8 +467,8 @@ it('positions scaled Calc baselines for bottom and center alignment', async () =
 	});
 	const { spans } = await (await openPdf(bytes)).page(0);
 	expect(spans.map(({ text }) => text)).toEqual(['Bottom', 'Center']);
-	expect(spans[0]?.y).toBeCloseTo(63.348, 3);
-	expect(spans[1]?.y).toBeCloseTo(60.647, 3);
+	expect(spans[0]?.y).toBeCloseTo(63.359, 3);
+	expect(spans[1]?.y).toBeCloseTo(60.653, 3);
 });
 
 it('embeds supplied fonts requested by their localized Chinese family names', async () => {

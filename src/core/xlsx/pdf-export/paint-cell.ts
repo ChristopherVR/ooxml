@@ -360,7 +360,7 @@ export function paintCellText(
 	let firstBaseline =
 		y +
 		(calcProfile && view.vAlign === 'center' ? top : Math.max(1, top)) +
-		(centerAscent === undefined ? style.size * ascent : centerAscent + CALC_PRINT_UNIT / 2);
+		(centerAscent === undefined ? style.size * ascent : centerAscent + CALC_PRINT_UNIT);
 	if (
 		printFont &&
 		view.vAlign === 'bottom' &&
@@ -381,8 +381,8 @@ export function paintCellText(
 			const face = fonts.has(font.family) && fonts.pick(font.family, font.bold, font.italic, '');
 			if (face) descent = Math.max(descent, descentFor(face, printSize(font.sizePx)));
 		}
-		// Calc converts the scaled text margin from 20 twips to 35 whole document units.
-		const bottomPad = deviceScale === 1 ? CALC_CELL_PADDING : 35 * CALC_PRINT_UNIT;
+		// The inclusive print row contributes one unit to the zoomed 20-twip inset.
+		const bottomPad = deviceScale === 1 ? CALC_CELL_PADDING : 34 * CALC_PRINT_UNIT;
 		firstBaseline = y + h - bottomPad - descent - (lines.length - 1) * lineHeight;
 	}
 	const ink = parseColor(font.color);
@@ -448,7 +448,7 @@ export function paintCellText(
 			calcProfile && !view.shrink && !rich ? (width * font.sizePx) / style.size : width;
 		const centered = view.hAlign === 'center' || view.hAlign === 'centerContinuous';
 		const left = centered
-			? (w - (scaledPrintFont ? alignmentWidth : width)) / 2
+			? (w - (scaledPrintFont ? alignmentWidth + CALC_PRINT_UNIT : width)) / 2
 			: view.hAlign === 'right'
 				? w -
 					padding -
@@ -464,10 +464,10 @@ export function paintCellText(
 			continue;
 		const baseline = firstBaseline + line * lineHeight;
 		if (!view.rotation && baseline > y + h + style.size) break;
-		let pen =
-			calcProfile && (view.hAlign === 'right' || centered)
-				? Math.round((x + left) / penGrid) * penGrid
-				: x + left;
+		let pen = x + left;
+		if (centered && scaledPrintFont) pen = Math.floor(pen / penGrid) * penGrid;
+		else if (calcProfile && (view.hAlign === 'right' || centered))
+			pen = Math.round(pen / penGrid) * penGrid;
 		for (const run of rich ??
 			(text ? [{ font: { ...font, sizePx: style.size }, layout: text }] : [])) {
 			const { layout, font } = run;
