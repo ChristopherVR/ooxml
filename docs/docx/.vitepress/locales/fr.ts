@@ -57,6 +57,7 @@ export const fr = {
 				text: 'Référence',
 				items: [
 					{ text: 'API de l’élément et événements', link: '/fr/api' },
+					{ text: 'Intégration OneDrive', link: '/fr/onedrive' },
 					{ text: 'Thèmes', link: '/fr/theming' },
 				],
 			},
@@ -81,8 +82,9 @@ export const fr = {
 			{
 				text: 'État du projet',
 				items: [
-					{ text: 'Feuille de route de la prise en charge', link: '/parity-roadmap' },
-					{ text: 'Travaux restants', link: '/outstanding-work' },
+					{ text: 'Feuille de route de la prise en charge', link: '/fr/parity-roadmap' },
+					{ text: 'Fonctions prises en charge et préservation', link: '/fr/preservation' },
+					{ text: 'Corpus de vérification (anglais)', link: '/verification' },
 					{ text: 'Publication des paquets', link: '/fr/releasing' },
 				],
 			},

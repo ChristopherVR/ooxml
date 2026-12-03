@@ -51,7 +51,7 @@ editing surface remains continuous, and Print Layout pages are editable too: the
 selection and IME run through the editor's ProseMirror input and are painted on the pages
 (`print-editing.spec.ts`, `print-cursor.spec.ts`). Headers, footers, footnotes and endnotes
 are edited in place on the pages (double-click a header or footer; press a note's text),
-and floating pictures are selectable there (see `outstanding-work.md`). Merged table cells
+and floating pictures are selectable there (see the [Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md)). Merged table cells
 are read-only on pages, and caret placement at line
 and page boundaries is heuristic. Pagination is approximate.
 
@@ -71,7 +71,7 @@ of unsupported OOXML properties or objects.
 
 ## Next implementation priorities
 
-This is the one live list of open work. [Outstanding work](/outstanding-work) records the
+This is the one live list of open work. The [Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md) records the
 detail and limits of each feature already built.
 
 1. **Reliable layout.** Print Layout pages are editable (caret, selection, IME and
@@ -106,38 +106,21 @@ detail and limits of each feature already built.
    assets, and rendering of reflection, effect DAGs and 3D styles remain open. The built-in names
    follow the [Word Design gallery](https://support.microsoft.com/en-gb/word/training/design-and-edit-in-word)
    and [documented historical catalogue](https://learn.microsoft.com/en-us/answers/questions/4838663/office-2013-themes-missing).
-   Mailings supports letters and directories with local or host recipients, field authoring,
-   preview, validation, and DOCX or print output; email delivery and envelope and label layouts
-   remain open. Layout, Picture Format and Shape Format offer Arrange commands for pictures and
-   shapes. Wrap point editing, grouping pictures or formatted objects, vertically laid-out
-   table cells in Print Layout and PDF, and more coverage of page-anchored objects remain open.
-   Other remaining work includes citations/bibliography/index/Table of Authorities, recalculating IF,
-   `=`, DOCPROPERTY and INCLUDE fields, Read Mode, Web Layout and Outline views,
-   wildcard and formatting Find & Replace, and accessibility inspection. Unsupported imported content must remain visible or explicitly
-   remain open. Other remaining work includes object
-   theme, colour and font catalogue, custom colours and fonts, paragraph spacing presets and a
-   custom dialog, three shadow presets, and host-managed defaults for new documents. The full
-   Word catalogue, theme file import/export, and broader DrawingML effect rendering remain open.
    Mailings supports letters, directories, envelopes and preset label sheets, local or host
    recipients, native address and greeting fields, interactive merge prompts, DOCX and print
    output, and email drafts or host-provided delivery. Custom label stock, printer-specific
    envelope feed settings and full regional address and greeting formats remain open.
-   Other remaining work includes object
-   Mailings supports letters and directories with local or host recipients, field authoring,
-   preview, validation, and DOCX or print output; email delivery and envelope and label layouts
-   remain open. References can generate an index, citations, a bibliography, and a table of
-   authorities from Word fields and document sources. The References browser fixture reopens in
-   Word 16 and retains the same visible result text after `Fields.Update`. Word adds paragraph
-   and section delimiters when regenerating the block fields. Broader bibliography formats,
-   shared sources, exact bookmark endpoints, mixed authority formatting, and less common field
-   switches remain open. Other remaining work includes object
-   positioning and wrapping (no Layout > Arrange group, no Picture
-   Format tab), citations/bibliography/index/Table of Authorities, recalculating IF,
-   `=`, DOCPROPERTY and INCLUDE fields, wildcard and formatting Find & Replace, and accessibility inspection. Unsupported imported content must remain visible or explicitly
-   Format tab), recalculating IF,
-   `=`, DOCPROPERTY and INCLUDE fields, Read Mode, Web Layout and Outline views,
-   wildcard and formatting Find & Replace, and accessibility inspection. Unsupported imported content must remain visible or explicitly
-   identified and preserved.
+   References can generate an index, citations, a bibliography, and a table of authorities from
+   Word fields and document sources. The References browser fixture reopens in Word 16 and retains
+   the same visible result text after `Fields.Update`. Word adds paragraph and section delimiters
+   when regenerating the block fields. Broader bibliography formats, shared sources, exact bookmark
+   endpoints, mixed authority formatting, and less common field switches remain open.
+   Layout, Picture Format and Shape Format offer Arrange commands for pictures and shapes. Wrap
+   point editing, grouping pictures or formatted objects, vertically laid-out table cells in Print
+   Layout and PDF, and more coverage of page-anchored objects remain open.
+   Other remaining work includes recalculating IF, `=`, DOCPROPERTY and INCLUDE fields, wildcard
+   and formatting Find & Replace, and accessibility inspection. Unsupported imported content must
+   remain visible or explicitly identified and preserved.
 5. **Production review and integration.** Add proofing services, compare/protection
    and application persistence as explicit contracts. Complete cross-browser,
    keyboard/screen-reader, large-document and concurrent-editing coverage before
@@ -182,7 +165,7 @@ For each supported feature, require:
 The Word reference corpus, how to regenerate it and its current results are in
 [verification](/verification).
 
-The existing Word COM checks documented in [outstanding work](/outstanding-work)
+The existing Word COM checks documented in the [Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md)
 validate specific exported properties. They are useful evidence for those cases,
 not a complete rendered-document comparison corpus or proof of full parity.
 
@@ -194,6 +177,6 @@ dependencies before committing, and reject copied core/binary logic. No unsuppor
 feature may disappear silently. Record known approximations in the UI/docs and
 require evidence for each capability claim.
 
-[Outstanding work](/outstanding-work) records detailed implemented behavior and its
+The [Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md) records implemented behavior and its
 limits. [Editing text](/editing) and [collaboration](/collaboration) describe the
 current integration contracts.

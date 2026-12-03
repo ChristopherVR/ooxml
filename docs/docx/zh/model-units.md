@@ -66,8 +66,8 @@ section.pageWidthTwips = twipsFromPixels(page.width);
 
 ## 解析遵循架构的符号性 {#parsing-follows-the-schema-signedness}
 
-由于模型现在区分有符号和无符号长度，解析器会按属性应用架构中的类型。以下属性的负值会被拒绝（字段保持未定义）：`w:spacing/@before|@after`、`w:ind/@firstLine|@hanging`、页面的 `w:pgMar/@left|@right|@header|@footer|@gutter`、表格网格、宽度和行高。而以下属性的负值会被保留：`w:ind/@left|@right|@start|@end`、`w:spacing/@line`、`w:tab/@pos`、`w:pgMar/@top|@bottom`、`w:tblInd`，以及 `w:spacing`（字符间距）。`validateModel`（保存前的验证器）采用相同的分类方式，并拒绝非整数。
+由于模型现在区分有符号和无符号长度，解析器会按属性应用架构中的类型。以下属性的负值会被拒绝（字段保持未定义）：`w:spacing/@before|@after`、`w:ind/@firstLine|@hanging`、页面的 `w:pgMar/@left|@right|@header|@footer|@gutter`、表格网格、宽度和行高。而以下属性的负值会被保留：`w:ind/@left|@right|@start|@end`、`w:spacing/@line`、`w:tab/@pos`、`w:pgMar/@top|@bottom`、`w:tblInd`，以及 `w:spacing`（字符间距）。`validateDocumentModel`（保存前的验证器）采用相同的分类方式，并拒绝非整数。
 
 ## 编辑器属性边界 {#editor-attribute-boundary}
 
-ProseMirror 节点属性没有类型。编辑器在一个地方将它们转换为模型（`web-component` 中的 `attr-units.ts`）：数值会被取整为整数缇；非数字、非有限或（对于无符号字段）为负的值会被丢弃，而不会被写入。
+ProseMirror 节点属性没有类型。编辑器在一个地方将它们转换为模型（共享核心 `docx` 区域中的 `attr-units.ts`）：数值会被取整为整数缇；非数字、非有限或（对于无符号字段）为负的值会被丢弃，而不会被写入。

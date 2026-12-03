@@ -42,6 +42,7 @@ export const es = {
 				text: 'Referencia',
 				items: [
 					{ text: 'API del elemento y eventos', link: '/es/api' },
+					{ text: 'Integración con OneDrive', link: '/es/onedrive' },
 					{ text: 'Temas', link: '/es/theming' },
 				],
 			},
@@ -66,8 +67,9 @@ export const es = {
 			{
 				text: 'Estado del proyecto',
 				items: [
-					{ text: 'Hoja de ruta de compatibilidad', link: '/parity-roadmap' },
-					{ text: 'Trabajo pendiente', link: '/outstanding-work' },
+					{ text: 'Hoja de ruta de compatibilidad', link: '/es/parity-roadmap' },
+					{ text: 'Funciones admitidas y conservación', link: '/es/preservation' },
+					{ text: 'Corpus de verificación (inglés)', link: '/verification' },
 					{ text: 'Publicación de paquetes', link: '/es/releasing' },
 				],
 			},

@@ -36,7 +36,7 @@ export const es: LandingCopy = {
 			{
 				title: 'Estructura del documento',
 				copy: 'Estilos, listas numeradas y con viñetas, tablas, secciones y columnas, encabezados y pies de página, notas al pie y campos, incluida la tabla de contenido. Se pueden insertar cuadros de texto en línea, una marca de agua en el encabezado y bordes de página.',
-				link: { text: 'Trabajo pendiente', href: '/outstanding-work' },
+				link: { text: 'Hoja de ruta de compatibilidad', href: '/es/parity-roadmap' },
 			},
 			{
 				title: 'Cambios con seguimiento y comentarios',
@@ -68,7 +68,7 @@ export const es: LandingCopy = {
 	status: {
 		kicker: 'Estado',
 		title: 'Sinceros sobre lo que falta.',
-		copy: 'Estable significa una API comprometida y una garantía de preservación por escrito, no equivalencia con Microsoft Word: la paginación es aproximada, muchas funciones no se representan con la fidelidad de Word, los archivos protegidos con contraseña no son compatibles y Exportar DOCX no puede recuperar el contenido que el modelo omite. Las páginas de la hoja de ruta de compatibilidad y del trabajo pendiente detallan las carencias.',
+		copy: 'Estable significa una API comprometida y una garantía de preservación por escrito, no equivalencia con Microsoft Word: la paginación es aproximada, muchas funciones no se representan con la fidelidad de Word, los archivos protegidos con contraseña no son compatibles y Exportar DOCX no puede recuperar el contenido que el modelo omite. La hoja de ruta de compatibilidad detalla las carencias.',
 		link: { text: 'Hoja de ruta de compatibilidad', href: '/parity-roadmap' },
 		roadmapTitle: 'Nota de la hoja de ruta',
 		roadmapCopy:
@@ -174,7 +174,6 @@ export const es: LandingCopy = {
 					{ text: 'Arquitectura', href: '/es/architecture' },
 					{ text: 'Edición de texto', href: '/es/editing' },
 					{ text: 'Hoja de ruta de compatibilidad', href: '/parity-roadmap' },
-					{ text: 'Trabajo pendiente', href: '/outstanding-work' },
 				],
 			},
 			{

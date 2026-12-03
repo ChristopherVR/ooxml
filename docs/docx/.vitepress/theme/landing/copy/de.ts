@@ -35,7 +35,7 @@ export const de: LandingCopy = {
 			{
 				title: 'Dokumentstruktur',
 				copy: 'Formatvorlagen, nummerierte Listen und Aufzählungen, Tabellen, Abschnitte und Spalten, Kopf- und Fußzeilen, Fußnoten und Felder einschließlich Inhaltsverzeichnis. Inline-Textfelder, ein Kopfzeilen-Wasserzeichen und Seitenränder lassen sich einfügen.',
-				link: { text: 'Offene Arbeiten', href: '/outstanding-work' },
+				link: { text: 'Roadmap zur Unterstützung', href: '/de/parity-roadmap' },
 			},
 			{
 				title: 'Änderungen nachverfolgen und Kommentare',
@@ -67,7 +67,7 @@ export const de: LandingCopy = {
 	status: {
 		kicker: 'Status',
 		title: 'Ehrlich über das, was noch fehlt.',
-		copy: 'Stabil bedeutet eine verbindliche API und eine schriftliche Erhaltungsgarantie, keine Parität mit Microsoft Word: Die Paginierung ist näherungsweise, viele Funktionen werden nicht originalgetreu zu Word dargestellt, passwortgeschützte Dateien werden nicht unterstützt, und „DOCX exportieren“ kann Inhalte nicht wiederherstellen, die das Modell auslässt. Die Seiten zur Roadmap und zu offenen Arbeiten listen die Lücken im Einzelnen auf.',
+		copy: 'Stabil bedeutet eine verbindliche API und eine schriftliche Erhaltungsgarantie, keine Parität mit Microsoft Word: Die Paginierung ist näherungsweise, viele Funktionen werden nicht originalgetreu zu Word dargestellt, passwortgeschützte Dateien werden nicht unterstützt, und „DOCX exportieren“ kann Inhalte nicht wiederherstellen, die das Modell auslässt. Die Roadmap zur Unterstützung listet die Lücken im Einzelnen auf.',
 		link: { text: 'Roadmap zur Unterstützung', href: '/parity-roadmap' },
 		roadmapTitle: 'Hinweis zur Roadmap',
 		roadmapCopy:
@@ -173,7 +173,6 @@ export const de: LandingCopy = {
 					{ text: 'Architektur', href: '/de/architecture' },
 					{ text: 'Text bearbeiten', href: '/de/editing' },
 					{ text: 'Roadmap zur Unterstützung', href: '/parity-roadmap' },
-					{ text: 'Offene Arbeiten', href: '/outstanding-work' },
 				],
 			},
 			{

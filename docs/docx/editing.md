@@ -1,6 +1,6 @@
 # Editing text
 
-Insert > Pages offers Cover Page, Blank Page and Page Break. Column Break is under Layout > Breaks.
+Insert > Pages offers Cover page, Blank page and Page Break. Column Break is under Layout > Breaks.
 Insert > Comment opens the same anchored comment editor as Review > Add comment. Open a
 header or footer to use Link to Previous on its contextual tab. Insert > Symbols contains Equation
 and Symbol. Insert > Media shows Online Video as unavailable.
@@ -12,7 +12,7 @@ shortcuts, search, language metadata and document conversion have one implementa
 
 Use **Find and replace** or **Ctrl+F** (**Command+F** on macOS) while the editor is
 focused. Enter a search phrase and use **Find next** or **Find previous** to move
-through matches. **More >>** shows the other options: **Find whole words only**,
+through matches. **Match case** controls case sensitivity. **More >>** shows the other options: **Find whole words only**,
 **Use wildcards**, **Match prefix**, **Match suffix**, **Ignore punctuation
 characters** and **Ignore white-space characters**. **Special characters** inserts
 Word's codes (such as `^p` for a paragraph mark, `^t` for a tab, or `^?` for any

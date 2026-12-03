@@ -1,6 +1,6 @@
 # Theming
 
-Der Editor gestaltet seine eigene Oberfläche selbst (Titelleiste, Multifunktionsleiste, Bereiche, Statusleiste, Dialoge). Die Dokumentseite bleibt immer weiß, wie die Seite in Word.
+Der Editor gestaltet seine eigene Oberfläche selbst (Titelleiste, Multifunktionsleiste, Bereiche, Statusleiste, Dialoge). Die Dokumentseite bleibt standardmäßig weiß, wie die Seite in Word.
 
 ## Hell, dunkel und automatisch {#light-dark-and-auto}
 
@@ -54,7 +54,7 @@ editor.themeColors = {
 | `secondary`, `secondaryForeground`     | Sekundäre Flächen                                                                                      |
 | `muted`, `mutedForeground`             | Gedämpfte Fläche, auch der Bereich hinter den Seiten                                                   |
 | `accent`, `accentForeground`           | Hervorhebung bei Hover und Auswahl                                                                     |
-| `destructive`, `destructiveForeground` | Aktionen, die Daten löschen                                                                            |
+| `destructive`, `destructiveForeground` | Destruktive Aktionen                                                                                   |
 | `border`, `input`, `ring`              | Rahmen, Umrisse von Eingabefeldern, Fokusring                                                          |
 | `radius`                               | Grundlegender Eckenradius, zum Beispiel `4px`                                                          |
 

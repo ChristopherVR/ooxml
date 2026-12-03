@@ -11,16 +11,16 @@ del repositorio. Nunca ejecute `npm publish` ni envíe etiquetas de publicación
 Cada paquete tiene su propia línea de versiones y su propia etiqueta de git `<npm-name>@<version>`. La
 correspondencia entre directorio y nombre de npm está en `scripts/release/viewer-packages.mjs`, en la raíz del repositorio.
 
-| Paquete               | Directorio         | Notas                                                            |
-| --------------------- | ------------------ | ---------------------------------------------------------------- |
-| `docx-core`           | `packages/core`    | Reexportación fina de `ooxml-core/docx` y `/docx/embedded`.      |
-| `docx-react-viewer`   | `packages/react`   | Entrada de React (`WordEditor`).                                 |
-| `docx-vue-viewer`     | `packages/vue`     | Entrada de Vue 3.                                                |
-| `docx-angular-viewer` | `packages/angular` | Entrada de Angular (`WordEditorComponent`).                      |
-| `docx-svelte-viewer`  | `packages/svelte`  | Entrada de Svelte 5.                                             |
-| `docx-solid-viewer`   | `packages/solid`   | Entrada de Solid.                                                |
-| `docx-vanilla-viewer` | `packages/vanilla` | Registro de `<docx-editor>` nativo y `mountEditor`.              |
-| `docx-viewer-mcp`     | `mcp`              | El servidor MCP de Word (consulte su README y el `mcp.md` raíz). |
+| Paquete               | Directorio         | Notas                                                                                           |
+| --------------------- | ------------------ | ----------------------------------------------------------------------------------------------- |
+| `docx-core`           | `packages/core`    | Reexportación fina de `ooxml-core/docx` y `/docx/embedded`.                                     |
+| `docx-react-viewer`   | `packages/react`   | Entrada de React (`WordEditor`).                                                                |
+| `docx-vue-viewer`     | `packages/vue`     | Entrada de Vue 3.                                                                               |
+| `docx-angular-viewer` | `packages/angular` | Entrada de Angular (`WordEditorComponent`).                                                     |
+| `docx-svelte-viewer`  | `packages/svelte`  | Entrada de Svelte 5.                                                                            |
+| `docx-solid-viewer`   | `packages/solid`   | Entrada de Solid.                                                                               |
+| `docx-vanilla-viewer` | `packages/vanilla` | Registro de `<docx-editor>` nativo y `mountEditor`.                                             |
+| `docx-viewer-mcp`     | `mcp`              | El servidor MCP de Word (consulte su README y `docs/shared/mcp.md` de la raíz del repositorio). |
 
 `web-component` y `bindings` son `private: true` y nunca se publican.
 `scripts/build-packages.mjs` los empaqueta en cada paquete de framework, de modo que un tarball solo importa

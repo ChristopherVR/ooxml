@@ -34,7 +34,7 @@ export const zh: LandingCopy = {
 			{
 				title: '文档结构',
 				copy: '样式、编号与项目符号列表、表格、节与分栏、页眉页脚、脚注，以及包含目录（TOC）在内的域。可插入内联文本框、页眉水印和页面边框。',
-				link: { text: '待完成工作', href: '/outstanding-work' },
+				link: { text: '支持路线图', href: '/zh/parity-roadmap' },
 			},
 			{
 				title: '修订与批注',
@@ -66,7 +66,7 @@ export const zh: LandingCopy = {
 	status: {
 		kicker: '状态',
 		title: '坦率说明尚未完成的部分。',
-		copy: '稳定版意味着承诺的 API 和书面的内容保留保证，但并不等同于 Microsoft Word：分页只是近似的，许多功能的呈现与 Word 并不一致，不支持受密码保护的文件，导出 DOCX 也无法恢复模型所省略的内容。支持路线图和待完成工作页面详细列出了这些差距。',
+		copy: '稳定版意味着承诺的 API 和书面的内容保留保证，但并不等同于 Microsoft Word：分页只是近似的，许多功能的呈现与 Word 并不一致，不支持受密码保护的文件，导出 DOCX 也无法恢复模型所省略的内容。支持路线图详细列出了这些差距。',
 		link: { text: '支持路线图', href: '/parity-roadmap' },
 		roadmapTitle: '路线图说明',
 		roadmapCopy:
@@ -171,7 +171,6 @@ export const zh: LandingCopy = {
 					{ text: '架构', href: '/zh/architecture' },
 					{ text: '编辑文本', href: '/zh/editing' },
 					{ text: '支持路线图', href: '/parity-roadmap' },
-					{ text: '待完成工作', href: '/outstanding-work' },
 				],
 			},
 			{

@@ -1,6 +1,6 @@
 # Thèmes
 
-L'éditeur applique son propre thème à son habillage (barre de titre, ruban, panneaux, barre d'état, boîtes de dialogue). Le papier du document reste toujours blanc, comme la page de Word.
+L'éditeur applique son propre thème à son habillage (barre de titre, ruban, panneaux, barre d'état, boîtes de dialogue). Le papier du document reste blanc par défaut, comme la page de Word.
 
 ## Clair, sombre et automatique {#light-dark-and-auto}
 

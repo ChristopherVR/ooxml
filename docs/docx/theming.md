@@ -1,6 +1,6 @@
 # Theming
 
-The editor themes its own chrome (title bar, ribbon, panels, status bar, dialogs). The document paper always stays white, like Word's page.
+The editor themes its own chrome (title bar, ribbon, panels, status bar, dialogs). The document paper stays white by default, like Word's page.
 
 ## Light, dark and auto
 

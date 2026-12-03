@@ -7,7 +7,7 @@
 使用 `loadDocx` 加载的文件会保留其原始包。`save` 会重新打开该包，仅修改编辑所涉及的部分：
 
 - `word/document.xml` 被解析为 DOM，并从 DOM 写回。正文按块进行修补：模型未更改的段落、表格或节会保留其源 XML；已更改的块中，模型未包含的标记（未知元素、扩展属性、`mc:` 替代内容、书签、修订标记包装器）则保留在原位置。
-- 只有当模型更改了某个部件所包含的内容时，该部件才会被重写：页眉、页脚、脚注或尾注部件，批注及其扩展/标识元数据部件，`word/numbering.xml`，为编辑段落样式格式而需要改动的样式部件，`docProps/core.xml`，编辑器所拥有的 `word/settings.xml` 标志，已编辑的图表和 SmartArt 部件，以及已编辑的数据绑定控件所绑定的 `customXml` 项。
+- 只有当模型更改了某个部件所包含的内容时，该部件才会被重写：页眉、页脚、脚注或尾注部件，批注及其扩展/标识元数据部件，`word/numbering.xml`，已编辑的样式定义和潜在样式所在的样式部件，已编辑的主题部件，`docProps/core.xml`，编辑器所拥有的 `word/settings.xml` 标志，已编辑的图表和 SmartArt 部件，以及已编辑的数据绑定控件所绑定的 `customXml` 项。
 - `[Content_Types].xml` 和关系部件仅在保存过程新增部件或关系时才会更改，以注册这些新增项。
 - 其他所有条目均按读取时的原样写回：相同的名称、相同的字节。对未更改的模型进行保存，将返回原始字节。
 
@@ -62,7 +62,11 @@
 
 对此类表格进行结构性修改时，`saveDocx` 会抛出 `Cannot change the structure of a merged, nested, or complex table. The original DOCX package remains unchanged.`，包不会被修改。
 
-除表格属性对话框所编辑的页边距之外，其他表格级属性（宽度、对齐方式、缩进、边框、样式、外观）会被渲染并保留，但不可编辑：在模型中修改它们会抛出 `Cannot edit table grid widths, width, alignment, indent, borders, or style; ...`。
+除表格属性对话框所编辑的页边距之外，其他表格级属性（宽度、对齐方式、缩进、边框、样式、外观）会被渲染并保留，但无法通过模型编辑。
+
+## 样式与主题 {#styles-and-themes}
+
+保存会在源包中更新段落样式、字符样式、链接样式和表格样式，以及潜在样式设置。保留下来的样式定义会保留未建模的子元素和扩展。核心还会写入对主题颜色、字体、格式方案和颜色映射的更改。
 
 ## 带诊断信息的拒绝 {#refused-with-a-diagnostic}
 
@@ -73,7 +77,7 @@
 - 请求的图片、超链接、形状或图表需要一个调用方无法分配的关系；
 - 未通过模型验证（`assertValidDocumentModel`：例如文档没有节）。
 
-加载限制为每个包 50 MB、5,000 个条目以及展开后 200 MB（`DOCX_ZIP_LIMITS`）；超出限制的包会在读取任何部件之前被拒绝。
+加载限制为每个包 50 MB、5,000 个条目以及展开后 200 MB（`DEFAULT_DOCX_LOAD_LIMITS`）；超出限制的包会在读取任何部件之前被拒绝。
 
 ## 加载时报告，保存不做更改 {#reported-at-load-not-changed-by-a-save}
 

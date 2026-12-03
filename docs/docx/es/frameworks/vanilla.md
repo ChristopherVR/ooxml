@@ -13,4 +13,4 @@ const editor = mountEditor(document.querySelector('#editor'), {
 });
 ```
 
-El elemento personalizado también puede registrarse directamente con `registerDocxEditor` desde `docx-vanilla-viewer`. Consulte el [contrato completo de los adaptadores](/es/bindings) o [pruebe la demo de JavaScript nativo](/demo-vanilla/).
+`mountEditor` registra el elemento personalizado `<docx-editor>` la primera vez que se ejecuta. Consulte el [contrato completo de los adaptadores](/es/bindings) o [pruebe la demo de JavaScript nativo](/demo-vanilla/).

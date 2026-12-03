@@ -24,7 +24,7 @@ published, one per framework (self-contained bundles)
 
 `ooxml-core/docx/load` 会检测容器签名，并选择 DOCX 或旧版 DOC。其旧版读取器会从 Word 97-2003 文件中提取正文段落，使用 ole2 编解码器（由核心内联）处理 CFB 和二进制 Word 结构，并将提取的文本转换为通用模型。其编辑路径只在通过安全检查时才接受纯段落文本。`ooxml-core/docx/layout` 是不依赖 DOM 的分页引擎；编辑器会注入其基于画布的 `TextMeasurer`。实时协作辅助功能（校验、标识、排序规则）来自 `ooxml-core/collab`；`prosemirror-collab` 客户端和权威端、在线状态插件以及装饰仍保留在编辑器（`ooxml-ui/docx`）中。
 
-`<docx-editor>` 元素（源码位于 `ooxml-ui/docx`，由 `web-component` 重新导出）是唯一的编辑界面。它把模型转换为 ProseMirror，应用编辑事务并修复块标识，发出模型变更，并调用已加载会话的保存函数。命令集涵盖功能区中的编辑、格式、表格、审阅、插入和视图命令；[支持路线图](/parity-roadmap)列出了哪些已支持以及支持到何处为止。页面布局视图是来自 `ooxml-core/docx/layout` 的近似分页视图，并非 Word 的分页。Shadow DOM 限定了工具栏和页面样式的作用域。注册仅在浏览器中进行，并且是幂等的。浏览器测试通过每个绑定来检验同一份约定。
+`<docx-editor>` 元素（源码位于 `ooxml-ui/docx`，由 `web-component` 重新导出）是唯一的编辑界面。它把模型转换为 ProseMirror，应用编辑事务并修复块标识，发出模型变更，并调用已加载会话的保存函数。命令集涵盖功能区中的编辑、格式、表格、审阅、插入和视图命令；[支持路线图](/zh/parity-roadmap)列出了哪些已支持以及支持到何处为止。页面布局视图是来自 `ooxml-core/docx/layout` 的近似分页视图，并非 Word 的分页。Shadow DOM 限定了工具栏和页面样式的作用域。注册仅在浏览器中进行，并且是幂等的。浏览器测试通过每个绑定来检验同一份约定。
 
 `bindings` 只负责框架集成：挂载/卸载、属性更新、事件转发和命令式引用。新的编辑器功能应放在 Web Component 中；只有框架生命周期或 API 的要求才能成为修改包装层的理由。
 
@@ -36,7 +36,7 @@ CFB 读写器和 Word 二进制内部实现的规范版本位于 `ole2` 包（`@
 
 ## 构建与发布边界
 
-共发布八个包（`docx-core`、六个框架包和 `docx-viewer-mcp`；参见[发布](/releasing)），并通过自动化流程发布到 npm。共享的 CFB 包不包含任何 DOCX 编解码器。
+共发布八个包（`docx-core`、六个框架包和 `docx-viewer-mcp`；参见[发布](/zh/releasing)），并通过自动化流程发布到 npm。共享的 CFB 包不包含任何 DOCX 编解码器。
 
 `docx-core` 仍是每个框架包的真实依赖，而不是被打包进去：应用会直接从中导入 `createDocument` 和模型类型，因此共用同一份副本可确保两侧的 `DocumentModel` 完全一致。ProseMirror 库作为 `ooxml-ui` 的真实依赖引入，而非打包内容，这样包管理器就可以为编辑器和应用中任何其他 ProseMirror 代码去重出一份副本。`ooxml-core` 也是真实依赖（它带来布局、加载和协作）。其余内部内容都会被打包，因此下游使用方不需要同级源码检出，也不需要未发布的包；ole2 内联在核心中，不是这里任何内容的依赖。
 

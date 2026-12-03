@@ -21,7 +21,7 @@ Die Startseite bettet sie mit einem Framework-Umschalter ein: [zum Abschnitt der
 
 ## Kollaborations-Demo {#collaboration-demo}
 
-Fügen Sie `?room=<session>` an die URL einer Demo an, um einer gemeinsamen Sitzung im selben Browser beizutreten. Das Fenster, das außerdem `sample=1` hat, hostet die Sitzung. Die anderen treten über den Namen bei, in jedem beliebigen Framework: zum Beispiel `/demo-vue/?sample=1&room=my-room` und `/demo-solid/?room=my-room` in zwei Tabs. Die Startseite zeigt zwei Bereiche mit je einer Framework-Auswahl. Die [Seite mit zwei Teilnehmern](/demo/collaboration.html){target="_self"} fügt eine Schaltfläche Pause der Zustellung für gleichzeitige Bearbeitungen hinzu. Was unterstützt wird und was nicht, steht unter [Zusammenarbeit](/de/collaboration).
+Fügen Sie `?room=<session>` an die URL einer Demo an, um einer gemeinsamen Sitzung im selben Browser beizutreten. Das Fenster, das außerdem `sample=1` hat, hostet die Sitzung. Die anderen treten über den Namen bei, in jedem beliebigen Framework: zum Beispiel `/demo-vue/?sample=1&room=my-room` und `/demo-solid/?room=my-room` in zwei Tabs. Die Startseite zeigt zwei Bereiche mit je einer Framework-Auswahl. Die [Seite mit zwei Teilnehmern](/demo/collaboration.html){target="_self"} fügt eine Schaltfläche **Pause delivery** für gleichzeitige Bearbeitungen hinzu. Was unterstützt wird und was nicht, steht unter [Zusammenarbeit](/de/collaboration).
 
 ## Hier eingebettet {#embedded-here}
 

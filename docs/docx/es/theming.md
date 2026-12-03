@@ -1,7 +1,7 @@
 # Temas
 
 El editor da tema a su propia interfaz (barra de título, cinta, paneles, barra de estado, diálogos). El papel del
-documento siempre permanece blanco, como la página de Word.
+documento permanece blanco por defecto, como la página de Word.
 
 ## Claro, oscuro y automático {#light-dark-and-auto}
 

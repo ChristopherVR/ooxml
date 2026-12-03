@@ -13,4 +13,4 @@ const editor = mountEditor(document.querySelector('#editor'), {
 });
 ```
 
-Das Custom Element kann auch direkt mit `registerDocxEditor` aus `docx-vanilla-viewer` registriert werden. Siehe den [vollständigen Binding-Vertrag](/de/bindings) oder [probieren Sie die Vanilla-Demo aus](/demo-vanilla/).
+Das Custom Element wird beim ersten Aufruf von `mountEditor` registriert. Siehe den [vollständigen Binding-Vertrag](/de/bindings) oder [probieren Sie die Vanilla-Demo aus](/demo-vanilla/).

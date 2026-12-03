@@ -73,7 +73,7 @@ Esto se aplica a `docx-react-viewer`, `docx-vue-viewer`, `docx-angular-viewer`, 
 
 La [referencia de OneDrive de Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#word-docx)
 contiene la matriz de paquetes, la configuración de autenticación, los ámbitos de compartición y la
-recuperación de conflictos. La [guía de pruebas](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md)
+recuperación de conflictos. La [guía de pruebas](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing)
 separa los transportes locales de prueba de la aceptación en vivo con Microsoft. No se incluye ninguna
 interfaz ni servicio de simulación.
 

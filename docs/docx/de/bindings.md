@@ -2,6 +2,8 @@
 
 Alle Bindings binden `<docx-editor>` über dieselbe Funktion `mountEditor` ein. Eine Zuweisung einer Eigenschaft ist ein externer Austausch des Dokuments und kein Bearbeitungsereignis. `document-change` liefert ein `DocumentModel` direkt, `document-error` liefert einen `Error`. Beide Ereignisse werden über die Shadow-Grenze hinweg weitergereicht.
 
+Alle Bindings, einschließlich `mountEditorSurface`, akzeptieren `limits?: DocxLoadLimits`. Übergeben Sie zum Beispiel `limits: { maxInputBytes: 100 * 1024 * 1024 }`, um DOCX-Pakete bis 100 MiB statt der standardmäßigen 50 MiB zuzulassen. Ausgelassene Felder behalten ihre Standardwerte. Änderungen gelten für nachfolgende Ladevorgänge, einschließlich `load(bytes)` und Datei > Öffnen. Setzen Sie `<docx-editor>.limits`, wenn Sie das Element direkt verwenden.
+
 React:
 
 ```tsx

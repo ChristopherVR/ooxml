@@ -21,7 +21,7 @@ La page d'accueil les intègre avec un sélecteur de framework : [ouvrir la sect
 
 ## Démo de collaboration {#collaboration-demo}
 
-Ajoutez `?room=<session>` à l'URL d'une démo pour rejoindre une session partagée du même navigateur. La fenêtre qui a aussi `sample=1` héberge la session ; les autres la rejoignent par son nom, quel que soit le framework : par exemple `/demo-vue/?sample=1&room=my-room` et `/demo-solid/?room=my-room` dans deux onglets. La page d'accueil affiche deux volets avec un sélecteur de framework pour chacun. La [page à deux pairs](/demo/collaboration.html){target="_self"} ajoute un bouton Pause de la diffusion pour les modifications simultanées. Consultez [collaboration](/fr/collaboration) pour savoir ce qui est pris en charge ou non.
+Ajoutez `?room=<session>` à l'URL d'une démo pour rejoindre une session partagée du même navigateur. La fenêtre qui a aussi `sample=1` héberge la session ; les autres la rejoignent par son nom, quel que soit le framework : par exemple `/demo-vue/?sample=1&room=my-room` et `/demo-solid/?room=my-room` dans deux onglets. La page d'accueil affiche deux volets avec un sélecteur de framework pour chacun. La [page à deux pairs](/demo/collaboration.html){target="_self"} ajoute un bouton **Pause delivery** pour les modifications simultanées. Consultez [collaboration](/fr/collaboration) pour savoir ce qui est pris en charge ou non.
 
 ## Intégré ici {#embedded-here}
 

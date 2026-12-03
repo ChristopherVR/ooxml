@@ -10,7 +10,7 @@ Jedes Framework bindet denselben Web-Component-Editor ein. Befehle, Tastenkürze
 
 ## Suchen und Ersetzen
 
-Verwenden Sie **Suchen und Ersetzen** oder **Strg+F** (**Befehl+F** unter macOS), solange der Editor den Fokus hat. Geben Sie eine Suchphrase ein und springen Sie mit **Weitersuchen** oder **Vorheriges suchen** durch die Treffer. **Erweitern >>** zeigt weitere Optionen: **Nur ganze Wörter suchen**, **Platzhalter verwenden**, **Präfix beachten**, **Suffix beachten**, **Interpunktionszeichen ignorieren** und **Leerzeichen ignorieren**. **Sonderzeichen** fügt Word-Codes (etwa `^p` für eine Absatzmarke, `^t` für einen Tabulator oder `^?` für ein beliebiges Zeichen) in das fokussierte Feld ein. Mit Escape schließen Sie das Panel und der Fokus kehrt zum Dokument zurück.
+Verwenden Sie **Suchen und Ersetzen** oder **Strg+F** (**Befehl+F** unter macOS), solange der Editor den Fokus hat. Geben Sie eine Suchphrase ein und springen Sie mit **Weitersuchen** oder **Vorheriges suchen** durch die Treffer. **Groß-/Kleinschreibung beachten** steuert die Unterscheidung von Groß- und Kleinschreibung. **Erweitern >>** zeigt weitere Optionen: **Nur ganze Wörter suchen**, **Platzhalter verwenden**, **Präfix beachten**, **Suffix beachten**, **Interpunktionszeichen ignorieren** und **Leerzeichen ignorieren**. **Sonderzeichen** fügt Word-Codes (etwa `^p` für eine Absatzmarke, `^t` für einen Tabulator oder `^?` für ein beliebiges Zeichen) in das fokussierte Feld ein. Mit Escape schließen Sie das Panel und der Fokus kehrt zum Dokument zurück.
 
 Platzhalter folgen der Word-Syntax (`?`, `*`, `@`, `<`, `>`, `[abc]`, `[a-z]`, `[!x]`, `{n,m}`, `( )`-Gruppen und Escape-Sequenzen mit `\`). Bei aktivierten Platzhaltern sind die Optionen für ganze Wörter, Präfix, Suffix und das Ignorieren von Zeichen wie in Word deaktiviert. Unter **Ersetzen durch** fügen `\1` bis `\9` die Gruppen eines Platzhaltermusters und `^&` den gefundenen Text ein.
 
@@ -44,8 +44,7 @@ und Tabellenformatvorlagen erstellen. Über **Ändern** bearbeiten Sie Namen, Ba
 sowie grundlegende Schrift- und Absatzformatierung. Änderungen an der Vorlage und ihrer Anwendung
 auf die Auswahl lassen sich rückgängig machen und wiederholen.
 
-Beim Speichern werden die Definitionen in die DOCX-Datei geschrieben. Nicht modellierte Elemente
-der ursprünglichen Definitionen bleiben bei bearbeiteten Dokumenten erhalten. Das Erstellen von
+Beim Speichern werden die Definitionen in die DOCX-Datei geschrieben. Wenn Sie ein geladenes Dokument bearbeiten, bleiben beim Speichern nicht modellierte Kindelemente der Formatvorlagen im ursprünglichen Paket erhalten. Das Erstellen von
 Vorlagen ist in lokalen, ungeschützten Dokumenten verfügbar. Eine neue Tabellenvorlage wird auf die
 ausgewählte Tabelle angewendet, wenn ihre Struktur bearbeitbar ist. Ihre Absatzformatierung wird
 gespeichert und kann im Editor abweichend dargestellt werden.

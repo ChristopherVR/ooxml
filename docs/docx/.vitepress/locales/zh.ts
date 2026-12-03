@@ -57,6 +57,7 @@ export const zh = {
 				text: '参考',
 				items: [
 					{ text: '元素 API 与事件', link: '/zh/api' },
+					{ text: 'OneDrive 集成', link: '/zh/onedrive' },
 					{ text: '主题', link: '/zh/theming' },
 				],
 			},
@@ -81,8 +82,9 @@ export const zh = {
 			{
 				text: '项目状态',
 				items: [
-					{ text: '支持路线图', link: '/parity-roadmap' },
-					{ text: '待完成工作', link: '/outstanding-work' },
+					{ text: '支持路线图', link: '/zh/parity-roadmap' },
+					{ text: '支持的功能与保留', link: '/zh/preservation' },
+					{ text: '验证语料库（英文）', link: '/verification' },
 					{ text: '软件包发布', link: '/zh/releasing' },
 				],
 			},

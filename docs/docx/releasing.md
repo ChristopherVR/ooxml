@@ -11,16 +11,16 @@ one-time setup) is described in the repository's
 Each package has its own version line and its own `<npm-name>@<version>` git tag. The mapping from
 directory to npm name is `scripts/release/viewer-packages.mjs` at the repository root.
 
-| Package               | Dir                | Notes                                                       |
-| --------------------- | ------------------ | ----------------------------------------------------------- |
-| `docx-core`           | `packages/core`    | Thin re-export of `ooxml-core/docx` and `/docx/embedded`.   |
-| `docx-react-viewer`   | `packages/react`   | React entry (`WordEditor`).                                 |
-| `docx-vue-viewer`     | `packages/vue`     | Vue 3 entry.                                                |
-| `docx-angular-viewer` | `packages/angular` | Angular entry (`WordEditorComponent`).                      |
-| `docx-svelte-viewer`  | `packages/svelte`  | Svelte 5 entry.                                             |
-| `docx-solid-viewer`   | `packages/solid`   | Solid entry.                                                |
-| `docx-vanilla-viewer` | `packages/vanilla` | Plain `<docx-editor>` registration and `mountEditor`.       |
-| `docx-viewer-mcp`     | `mcp`              | The Word MCP server (see its README and the root `mcp.md`). |
+| Package               | Dir                | Notes                                                                           |
+| --------------------- | ------------------ | ------------------------------------------------------------------------------- |
+| `docx-core`           | `packages/core`    | Thin re-export of `ooxml-core/docx` and `/docx/embedded`.                       |
+| `docx-react-viewer`   | `packages/react`   | React entry (`WordEditor`).                                                     |
+| `docx-vue-viewer`     | `packages/vue`     | Vue 3 entry.                                                                    |
+| `docx-angular-viewer` | `packages/angular` | Angular entry (`WordEditorComponent`).                                          |
+| `docx-svelte-viewer`  | `packages/svelte`  | Svelte 5 entry.                                                                 |
+| `docx-solid-viewer`   | `packages/solid`   | Solid entry.                                                                    |
+| `docx-vanilla-viewer` | `packages/vanilla` | Plain `<docx-editor>` registration and `mountEditor`.                           |
+| `docx-viewer-mcp`     | `mcp`              | The Word MCP server (see its README and the repository's `docs/shared/mcp.md`). |
 
 `web-component` and `bindings` are `private: true` and are never published.
 `scripts/build-packages.mjs` bundles them into every framework package, so a tarball imports only

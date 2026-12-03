@@ -6,16 +6,16 @@ Die Word-Viewer-Pakete werden über den eigenen Ablauf des Repositorys `ooxml` v
 
 Jedes Paket hat seine eigene Versionslinie und seinen eigenen Git-Tag `<npm-name>@<version>`. Die Zuordnung von Verzeichnis zu npm-Name steht in `scripts/release/viewer-packages.mjs` im Root des Repositorys.
 
-| Paket                 | Verzeichnis        | Hinweise                                                             |
-| --------------------- | ------------------ | -------------------------------------------------------------------- |
-| `docx-core`           | `packages/core`    | Schlanke Neuexportierung von `ooxml-core/docx` und `/docx/embedded`. |
-| `docx-react-viewer`   | `packages/react`   | React-Einstiegspunkt (`WordEditor`).                                 |
-| `docx-vue-viewer`     | `packages/vue`     | Vue-3-Einstiegspunkt.                                                |
-| `docx-angular-viewer` | `packages/angular` | Angular-Einstiegspunkt (`WordEditorComponent`).                      |
-| `docx-svelte-viewer`  | `packages/svelte`  | Svelte-5-Einstiegspunkt.                                             |
-| `docx-solid-viewer`   | `packages/solid`   | Solid-Einstiegspunkt.                                                |
-| `docx-vanilla-viewer` | `packages/vanilla` | Einfache Registrierung von `<docx-editor>` und `mountEditor`.        |
-| `docx-viewer-mcp`     | `mcp`              | Der Word-MCP-Server (siehe sein README und das Root-`mcp.md`).       |
+| Paket                 | Verzeichnis        | Hinweise                                                                                  |
+| --------------------- | ------------------ | ----------------------------------------------------------------------------------------- |
+| `docx-core`           | `packages/core`    | Schlanke Neuexportierung von `ooxml-core/docx` und `/docx/embedded`.                      |
+| `docx-react-viewer`   | `packages/react`   | React-Einstiegspunkt (`WordEditor`).                                                      |
+| `docx-vue-viewer`     | `packages/vue`     | Vue-3-Einstiegspunkt.                                                                     |
+| `docx-angular-viewer` | `packages/angular` | Angular-Einstiegspunkt (`WordEditorComponent`).                                           |
+| `docx-svelte-viewer`  | `packages/svelte`  | Svelte-5-Einstiegspunkt.                                                                  |
+| `docx-solid-viewer`   | `packages/solid`   | Solid-Einstiegspunkt.                                                                     |
+| `docx-vanilla-viewer` | `packages/vanilla` | Einfache Registrierung von `<docx-editor>` und `mountEditor`.                             |
+| `docx-viewer-mcp`     | `mcp`              | Der Word-MCP-Server (siehe sein README und `docs/shared/mcp.md` im Root des Repositorys). |
 
 `web-component` und `bindings` sind `private: true` und werden nie veröffentlicht. `scripts/build-packages.mjs` bündelt sie in jedes Framework-Paket. Ein Tarball importiert daher nur `docx-core`, `ooxml-core`, `ooxml-ui`, die ProseMirror-Bibliotheken und seine Framework-Peer-Abhängigkeit. `ooxml-ui` und `docx-core` bleiben echte Abhängigkeiten aus der Registry (nie gebündelt), und die älteren `.doc`-Codecs aus `ole2` sind in `ooxml-core` eingebettet. Deshalb ist `ole2` für nichts hier eine Abhängigkeit.
 

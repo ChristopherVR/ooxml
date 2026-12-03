@@ -100,10 +100,10 @@ type per attribute. Negative `w:spacing/@before|@after`, `w:ind/@firstLine|@hang
 `w:pgMar/@left|@right|@header|@footer|@gutter`, table grid, widths and row heights are rejected
 (the field is left undefined), while negative `w:ind/@left|@right|@start|@end`, `w:spacing/@line`,
 `w:tab/@pos`, `w:pgMar/@top|@bottom`, `w:tblInd` and `w:spacing` (character spacing) are kept.
-`validateModel` (the pre-save validator) applies the same classification and rejects non-integers.
+`validateDocumentModel` (the pre-save validator) applies the same classification and rejects non-integers.
 
 ## Editor attribute boundary
 
 ProseMirror node attributes are untyped. The editor converts them into the model in one place
-(`attr-units.ts` in `web-component`): values are rounded to whole twips, and non-numeric, non-finite
+(`attr-units.ts` in the shared core `docx` area, `src/core/docx/attr-units.ts`): values are rounded to whole twips, and non-numeric, non-finite
 or (for unsigned fields) negative values are dropped rather than written.

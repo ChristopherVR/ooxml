@@ -2,6 +2,8 @@
 
 所有绑定都通过同一个 `mountEditor` 函数挂载 `<docx-editor>`。对属性的赋值属于外部替换文档，不会触发编辑事件。`document-change` 直接携带一个 `DocumentModel`，`document-error` 携带一个 `Error`。两个事件都会穿越 Shadow DOM 边界冒泡。
 
+所有绑定（包括 `mountEditorSurface`）都接受 `limits?: DocxLoadLimits`。例如，传入 `limits: { maxInputBytes: 100 * 1024 * 1024 }` 即可允许最大 100 MiB 的 DOCX 包，而不是默认的 50 MiB。省略的字段保留其默认值。更新会应用于之后的加载，包括 `load(bytes)` 和“文件 > 打开”。直接使用元素时，请设置 `<docx-editor>.limits`。
+
 React：
 
 ```tsx

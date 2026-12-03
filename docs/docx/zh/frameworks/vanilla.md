@@ -13,4 +13,4 @@ const editor = mountEditor(document.querySelector('#editor'), {
 });
 ```
 
-也可以直接使用 `docx-vanilla-viewer` 中的 `registerDocxEditor` 注册自定义元素。参见[完整的绑定契约](/zh/bindings)或[试用原生 JavaScript 演示](/demo-vanilla/)。
+`mountEditor` 会在首次运行时注册 `<docx-editor>` 自定义元素。参见[完整的绑定契约](/zh/bindings)或[试用原生 JavaScript 演示](/demo-vanilla/)。

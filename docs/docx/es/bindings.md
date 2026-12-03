@@ -2,6 +2,8 @@
 
 Todos los adaptadores montan `<docx-editor>` mediante la misma función `mountEditor`. Una asignación de propiedad es una sustitución externa del documento, no un evento de edición. `document-change` transporta directamente un `DocumentModel`; `document-error` transporta un `Error`. Ambos eventos burbujean a través del límite del shadow DOM.
 
+Todos los adaptadores, incluido `mountEditorSurface`, aceptan `limits?: DocxLoadLimits`. Por ejemplo, pase `limits: { maxInputBytes: 100 * 1024 * 1024 }` para admitir paquetes DOCX de hasta 100 MiB en lugar de los 50 MiB predeterminados. Los campos omitidos conservan sus valores predeterminados. Los cambios se aplican a las cargas posteriores, incluidas `load(bytes)` y Archivo > Abrir. Si usa el elemento directamente, defina `<docx-editor>.limits`.
+
 React:
 
 ```tsx

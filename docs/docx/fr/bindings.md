@@ -2,6 +2,8 @@
 
 Tous les adaptateurs montent `<docx-editor>` par la même fonction `mountEditor`. Une affectation de propriété est un remplacement externe du document, et non un événement de modification. `document-change` transporte directement un `DocumentModel` ; `document-error` transporte une `Error`. Les deux événements remontent à travers la frontière du shadow DOM.
 
+Tous les adaptateurs, y compris `mountEditorSurface`, acceptent `limits?: DocxLoadLimits`. Par exemple, passez `limits: { maxInputBytes: 100 * 1024 * 1024 }` pour autoriser des paquets DOCX jusqu'à 100 Mio au lieu des 50 Mio par défaut. Les champs omis gardent leurs valeurs par défaut. Les mises à jour s'appliquent aux chargements suivants, y compris `load(bytes)` et Fichier > Ouvrir. Définissez `<docx-editor>.limits` quand vous utilisez l'élément directement.
+
 React :
 
 ```tsx

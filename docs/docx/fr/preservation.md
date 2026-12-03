@@ -7,7 +7,7 @@ Cette page est la liste écrite des fonctionnalités et la garantie de préserva
 Un fichier chargé avec `loadDocx` conserve son paquet d'origine. `save` rouvre ce paquet et ne modifie que les parties atteintes par les modifications :
 
 - `word/document.xml` est analysé en DOM puis réécrit à partir de celui-ci. Le corps est corrigé bloc par bloc : un paragraphe, un tableau ou une section que le modèle n'a pas modifié conserve son XML source, et le balisage que le modèle ne contient pas à l'intérieur d'un bloc modifié (éléments inconnus, attributs d'extension, contenu alternatif `mc:`, signets, enveloppes de suivi des modifications) reste à sa place.
-- Une partie n'est réécrite que lorsque le modèle a modifié ce qu'elle contient : une partie d'en-tête, de pied de page, de note de bas de page ou de fin de document, les commentaires et leurs parties de métadonnées étendues et d'identité, `word/numbering.xml`, les parties de styles pour la mise en forme de style de paragraphe modifiée, `docProps/core.xml`, les indicateurs de `word/settings.xml` que l'éditeur gère, les parties de graphique et de SmartArt modifiées, et l'élément `customXml` lié d'un contrôle lié à des données modifié.
+- Une partie n'est réécrite que lorsque le modèle a modifié ce qu'elle contient : une partie d'en-tête, de pied de page, de note de bas de page ou de fin de document, les commentaires et leurs parties de métadonnées étendues et d'identité, `word/numbering.xml`, les parties de styles pour les définitions de style modifiées et les styles latents, la partie de thème modifiée, `docProps/core.xml`, les indicateurs de `word/settings.xml` que l'éditeur gère, les parties de graphique et de SmartArt modifiées, et l'élément `customXml` lié d'un contrôle lié à des données modifié.
 - `[Content_Types].xml` et les parties de relations ne changent que pour enregistrer une partie ou une relation ajoutée par l'enregistrement.
 - Toute autre entrée est réécrite telle qu'elle a été lue : même nom, mêmes octets. L'enregistrement d'un modèle non modifié renvoie les octets d'origine.
 
@@ -62,7 +62,11 @@ Refusé (la commande est désactivée, et une modification du modèle que l'écr
 
 `saveDocx` lève l'erreur `Cannot change the structure of a merged, nested, or complex table. The original DOCX package remains unchanged.` pour une modification de structure d'un tel tableau ; le paquet n'est pas modifié.
 
-Les propriétés de tableau autres que les marges modifiées par la boîte de dialogue Propriétés du tableau (largeur, alignement, retrait, bordures, style, apparence) sont rendues et préservées, mais non modifiables : changer ces valeurs dans le modèle lève `Cannot edit table grid widths, width, alignment, indent, borders, or style; ...`.
+Les propriétés de tableau autres que les marges modifiées par la boîte de dialogue Propriétés du tableau (largeur, alignement, retrait, bordures, style, apparence) sont rendues et préservées, mais non modifiables par le modèle.
+
+## Styles et thèmes {#styles-and-themes}
+
+L'enregistrement met à jour les styles de paragraphe, de caractère, liés et de tableau ainsi que les paramètres des styles latents dans le paquet source. Les définitions de style conservées gardent leurs éléments enfants et extensions non modélisés. Le cœur écrit aussi les modifications des couleurs, des polices, de la combinaison de mise en forme et du mappage des couleurs du thème.
 
 ## Refusé avec un diagnostic {#refused-with-a-diagnostic}
 
@@ -73,7 +77,7 @@ L'enregistrement lève une erreur, qui nomme la raison et laisse le paquet sourc
 - demande une image, un lien, une forme ou un graphique qui nécessite une relation que l'appelant ne peut pas allouer ;
 - échoue à la validation du modèle (`assertValidDocumentModel`, par exemple un document sans section).
 
-Le chargement est limité à 50 Mo par paquet, 5 000 entrées et 200 Mo décompressés (`DOCX_ZIP_LIMITS`) ; un paquet qui dépasse une limite est rejeté avant la lecture de la moindre partie.
+Le chargement est limité à 50 Mo par paquet, 5 000 entrées et 200 Mo décompressés (`DEFAULT_DOCX_LOAD_LIMITS`) ; un paquet qui dépasse une limite est rejeté avant la lecture de la moindre partie.
 
 ## Signalé au chargement, non modifié par un enregistrement {#reported-at-load-not-changed-by-a-save}
 

@@ -6,16 +6,16 @@ Word 查看器软件包由 `ooxml` 仓库自身的流程发布，与 `ooxml-core
 
 每个软件包都有自己的版本线以及自己的 `<npm-name>@<version>` git 标签。目录与 npm 名称之间的对应关系，记录在仓库根目录的 `scripts/release/viewer-packages.mjs` 中。
 
-| 软件包                | 目录               | 说明                                                      |
-| --------------------- | ------------------ | --------------------------------------------------------- |
-| `docx-core`           | `packages/core`    | 对 `ooxml-core/docx` 与 `/docx/embedded` 的轻量重新导出。 |
-| `docx-react-viewer`   | `packages/react`   | React 入口（`WordEditor`）。                              |
-| `docx-vue-viewer`     | `packages/vue`     | Vue 3 入口。                                              |
-| `docx-angular-viewer` | `packages/angular` | Angular 入口（`WordEditorComponent`）。                   |
-| `docx-svelte-viewer`  | `packages/svelte`  | Svelte 5 入口。                                           |
-| `docx-solid-viewer`   | `packages/solid`   | Solid 入口。                                              |
-| `docx-vanilla-viewer` | `packages/vanilla` | 普通的 `<docx-editor>` 注册以及 `mountEditor`。           |
-| `docx-viewer-mcp`     | `mcp`              | Word MCP 服务器（参见其 README 和根目录的 `mcp.md`）。    |
+| 软件包                | 目录               | 说明                                                                   |
+| --------------------- | ------------------ | ---------------------------------------------------------------------- |
+| `docx-core`           | `packages/core`    | 对 `ooxml-core/docx` 与 `/docx/embedded` 的轻量重新导出。              |
+| `docx-react-viewer`   | `packages/react`   | React 入口（`WordEditor`）。                                           |
+| `docx-vue-viewer`     | `packages/vue`     | Vue 3 入口。                                                           |
+| `docx-angular-viewer` | `packages/angular` | Angular 入口（`WordEditorComponent`）。                                |
+| `docx-svelte-viewer`  | `packages/svelte`  | Svelte 5 入口。                                                        |
+| `docx-solid-viewer`   | `packages/solid`   | Solid 入口。                                                           |
+| `docx-vanilla-viewer` | `packages/vanilla` | 普通的 `<docx-editor>` 注册以及 `mountEditor`。                        |
+| `docx-viewer-mcp`     | `mcp`              | Word MCP 服务器（参见其 README 和仓库根目录的 `docs/shared/mcp.md`）。 |
 
 `web-component` 和 `bindings` 设置了 `private: true`，从不发布。`scripts/build-packages.mjs` 会将它们打包进每个框架包，因此一个 tarball 只会导入 `docx-core`、`ooxml-core`、`ooxml-ui`、ProseMirror 相关库及其框架 peer。`ooxml-ui` 和 `docx-core` 仍是真正的注册表依赖（不会被打包），而来自 `ole2` 的旧版 `.doc` 编解码器则内联在 `ooxml-core` 中，因此这里的任何内容都不依赖 `ole2`。
 

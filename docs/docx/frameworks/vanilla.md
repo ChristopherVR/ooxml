@@ -13,4 +13,4 @@ const editor = mountEditor(document.querySelector('#editor'), {
 });
 ```
 
-The custom element can also be registered directly with `registerDocxEditor` from `docx-vanilla-viewer`. See the [complete binding contract](/bindings) or [try the vanilla demo](/demo-vanilla/).
+`mountEditor` registers the `<docx-editor>` custom element the first time it runs. See the [complete binding contract](/bindings) or [try the vanilla demo](/demo-vanilla/).

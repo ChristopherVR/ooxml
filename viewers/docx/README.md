@@ -70,7 +70,7 @@ Word is **Stable** under the [stability policy](../../docs/project/stability.md)
 - Collaboration covers the body and comments; headers, footers and notes are incomplete.
 - Draw's Ink to Math and the Equation tab's Ink Equation need a handwriting recognizer the host supplies (`setInkMathRecognizer`); none is built in, and legacy VML ink is shown read only; inserted or edited SmartArt uses an approximate layout until Word lays it out again.
 
-The [support roadmap](../../docs/docx/parity-roadmap.md), [outstanding work](../../docs/docx/outstanding-work.md) and the [parity checklist](../../docs/project/parity-checklist.md) list every known gap.
+The [support roadmap](../../docs/docx/parity-roadmap.md) and the [parity checklist](../../docs/project/parity-checklist.md) list every known gap.
 
 ## Privacy and network use
 

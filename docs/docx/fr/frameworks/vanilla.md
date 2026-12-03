@@ -13,4 +13,4 @@ const editor = mountEditor(document.querySelector('#editor'), {
 });
 ```
 
-L'élément personnalisé peut aussi être enregistré directement avec `registerDocxEditor` depuis `docx-vanilla-viewer`. Consultez le [contrat complet des adaptateurs](/fr/bindings) ou [essayez la démo JavaScript natif](/demo-vanilla/).
+`mountEditor` enregistre l'élément personnalisé `<docx-editor>` à sa première exécution. Consultez le [contrat complet des adaptateurs](/fr/bindings) ou [essayez la démo JavaScript natif](/demo-vanilla/).

@@ -7,7 +7,7 @@ Diese Seite ist die schriftliche Funktionsliste und Erhaltungsgarantie, die die 
 Eine mit `loadDocx` geladene Datei behält ihr ursprüngliches Paket. `save` öffnet dieses Paket erneut und ändert nur die Teile, die von den Bearbeitungen betroffen sind:
 
 - `word/document.xml` wird in ein DOM geparst und aus diesem zurückgeschrieben. Der Textkörper wird Block für Block gepatcht: Ein Absatz, eine Tabelle oder ein Abschnitt, den das Modell nicht geändert hat, behält sein Quell-XML. Auszeichnungen, die das Modell in einem geänderten Block nicht führt (unbekannte Elemente, Erweiterungsattribute, `mc:`-Alternativinhalte, Lesezeichen, Umhüllungen von Änderungsverfolgung), bleiben an ihrer Stelle.
-- Ein Teil wird nur dann neu geschrieben, wenn das Modell den Inhalt geändert hat: ein Kopf- oder Fußbereich, eine Fußnote oder Endnote, die Kommentare und ihre Metadatenteile für erweiterte und Identitätsdaten, `word/numbering.xml`, die Style-Teile für bearbeitete Absatzformatierungen, `docProps/core.xml`, die Einstellungs-Flags von `word/settings.xml`, die der Editor verwaltet, die bearbeiteten Diagramm- und SmartArt-Teile sowie das gebundene Element `customXml` eines bearbeiteten datengebundenen Steuerelements.
+- Ein Teil wird nur dann neu geschrieben, wenn das Modell den Inhalt geändert hat: ein Kopf- oder Fußbereich, eine Fußnote oder Endnote, die Kommentare und ihre Metadatenteile für erweiterte und Identitätsdaten, `word/numbering.xml`, die Style-Teile für bearbeitete Formatvorlagendefinitionen und latente Formatvorlagen, der bearbeitete Designteil, `docProps/core.xml`, die Einstellungs-Flags von `word/settings.xml`, die der Editor verwaltet, die bearbeiteten Diagramm- und SmartArt-Teile sowie das gebundene Element `customXml` eines bearbeiteten datengebundenen Steuerelements.
 - `[Content_Types].xml` und die Beziehungsteile ändern sich nur, um einen Teil oder eine Beziehung zu registrieren, die der Speichervorgang hinzufügt.
 - Jeder andere Eintrag wird so zurückgeschrieben, wie er gelesen wurde: gleicher Name, gleiche Bytes. Ein Speichern eines Modells, das sich nicht geändert hat, liefert die ursprünglichen Bytes zurück.
 
@@ -63,7 +63,11 @@ Abgelehnt (der Befehl ist deaktiviert, und eine Modelländerung, die der Schreib
 `saveDocx` wirft `Cannot change the structure of a merged, nested, or complex table. The original
 DOCX package remains unchanged.` bei einer Strukturänderung einer solchen Tabelle; das Paket wird nicht verändert.
 
-Tabelleneigenschaften außer den Rändern, die der Dialog „Tabelleneigenschaften“ bearbeitet (Breite, Ausrichtung, Einzug, Rahmen, Formatvorlage, Darstellung), werden dargestellt und erhalten, sind aber nicht bearbeitbar: Eine Änderung dieser Werte im Modell löst `Cannot edit table grid widths, width, alignment, indent, borders, or style; ...` aus.
+Tabelleneigenschaften außer den Rändern, die der Dialog „Tabelleneigenschaften“ bearbeitet (Breite, Ausrichtung, Einzug, Rahmen, Formatvorlage, Darstellung), werden dargestellt und erhalten, sind aber über das Modell nicht bearbeitbar.
+
+## Stile und Designs {#styles-and-themes}
+
+Beim Speichern werden Absatz-, Zeichen-, verknüpfte und Tabellenformatvorlagen sowie die Einstellungen latenter Formatvorlagen im Quellpaket aktualisiert. Erhaltene Formatvorlagendefinitionen behalten nicht modellierte Kindelemente und Erweiterungen. Der Kern schreibt außerdem Änderungen an Designfarben, Schriftarten, dem Formatschema und der Farbzuordnung.
 
 ## Abgelehnt mit einer Diagnose {#refused-with-a-diagnostic}
 
@@ -74,7 +78,7 @@ Beim Speichern wirft der Editor einen Fehler, der den Grund nennt und das Quellp
 - ein Bild, einen Hyperlink, eine Form oder ein Diagramm verlangt, das eine Beziehung braucht, die der Aufrufer nicht zuweisen kann;
 - die Modellprüfung nicht besteht (`assertValidDocumentModel`: zum Beispiel ein Dokument ohne Abschnitt).
 
-Das Laden ist auf 50 MB pro Paket, 5.000 Einträge und 200 MB entpackt begrenzt (`DOCX_ZIP_LIMITS`). Ein Paket, das eine Grenze überschreitet, wird abgelehnt, bevor ein Teil gelesen wird.
+Das Laden ist auf 50 MB pro Paket, 5.000 Einträge und 200 MB entpackt begrenzt (`DEFAULT_DOCX_LOAD_LIMITS`). Ein Paket, das eine Grenze überschreitet, wird abgelehnt, bevor ein Teil gelesen wird.
 
 ## Beim Laden gemeldet, durch ein Speichern nicht verändert {#reported-at-load-not-changed-by-a-save}
 

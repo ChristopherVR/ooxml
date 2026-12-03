@@ -42,7 +42,7 @@ Word 演示默认传入 `demos/onedrive` 中的 `createDemoOneDriveProvider`。�
 
 这适用于 `docx-react-viewer`、`docx-vue-viewer`、`docx-angular-viewer`、`docx-svelte-viewer`、`docx-solid-viewer` 和 `docx-vanilla-viewer`。它们各自转发相同的 `storage` 和 `readOnly` 属性/选项。`docx-core` 是模型门面，不实现 Microsoft 登录。
 
-[Office OneDrive 参考文档](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#word-docx)包含包矩阵、身份验证设置、共享范围以及可操作的冲突恢复方法。[测试指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md)区分了测试专用的传输与真实的 Microsoft 验收测试。本项目不提供模拟界面或模拟服务。
+[Office OneDrive 参考文档](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#word-docx)包含包矩阵、身份验证设置、共享范围以及可操作的冲突恢复方法。[测试指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing)区分了测试专用的传输与真实的 Microsoft 验收测试。本项目不提供模拟界面或模拟服务。
 
 将 `ooxml-core/docx` 中的 `mergeDocxSnapshots` 注册为会话的 `merge` 回调，以便在保存时合并相互独立的文本和属性编辑。套件会自动启用此功能。结构不明确或替换内容不兼容时，会同时保留两个版本以便恢复。这并不会将 Word 协作房间连接到 Microsoft Office 共同创作。现有的[保留限制](/zh/preservation)仍然适用。
 

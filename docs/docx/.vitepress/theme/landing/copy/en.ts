@@ -35,7 +35,7 @@ export const en: LandingCopy = {
 			{
 				title: 'Document structure',
 				copy: 'Styles, numbered and bulleted lists, tables, sections and columns, headers and footers, footnotes, and fields including TOC. Inline text boxes, a header watermark, and page borders can be inserted.',
-				link: { text: 'Outstanding work', href: '/outstanding-work' },
+				link: { text: 'Support roadmap', href: '/parity-roadmap' },
 			},
 			{
 				title: 'Tracked changes and comments',
@@ -67,7 +67,7 @@ export const en: LandingCopy = {
 	status: {
 		kicker: 'Status',
 		title: 'Honest about what is not done.',
-		copy: 'Stable means a committed API and a written preservation guarantee, not Microsoft Word parity: pagination is approximate, many features are not rendered with Word fidelity, password-protected files are unsupported, and Export DOCX cannot recover content the model omits. The support roadmap and outstanding-work pages list the gaps in detail.',
+		copy: 'Stable means a committed API and a written preservation guarantee, not Microsoft Word parity: pagination is approximate, many features are not rendered with Word fidelity, password-protected files are unsupported, and Export DOCX cannot recover content the model omits. The support roadmap lists the gaps in detail.',
 		link: { text: 'Support roadmap', href: '/parity-roadmap' },
 		roadmapTitle: 'Roadmap note',
 		roadmapCopy:
@@ -173,7 +173,6 @@ export const en: LandingCopy = {
 					{ text: 'Architecture', href: '/architecture' },
 					{ text: 'Editing text', href: '/editing' },
 					{ text: 'Support roadmap', href: '/parity-roadmap' },
-					{ text: 'Outstanding work', href: '/outstanding-work' },
 				],
 			},
 			{

@@ -1,0 +1,182 @@
+# Hitos de paridad con Word
+
+Estado revisado frente al modelo actual, el editor compartido y las pruebas de regresión el
+2026-10-03. Revisado el 2026-10-15 para la continuación de notas al pie, las tablas anidadas, Actualizar campos,
+el dibujo de gráficos y las páginas editables de Diseño de impresión. La equivalencia con Microsoft Word es el objetivo, no una afirmación de capacidad para
+esta versión. La importación, el diseño visual, la edición, la exportación, la conservación y la accesibilidad
+deben demostrarse cada una por separado. Conservar el XML no demuestra que se renderice
+ni se recalcule correctamente.
+
+## Base actual
+
+Un único `<docx-editor>` implementa la interfaz para seis adaptadores de ciclo de vida: React, Vue,
+Angular, Svelte, Solid y Vanilla. Toda la lógica del documento pertenece a `ooxml-core/docx`
+y a sus subrutas de diseño y carga; `docx-core` es una reexportación ligera. La lógica compartida de dibujo,
+diagramas, matemáticas y colaboración pertenece a las áreas correspondientes del núcleo.
+`ole2` posee los códecs binarios heredados. Corrija un comportamiento una sola vez en el editor compartido
+y después compruébelo a través de cada adaptador.
+
+El subconjunto implementado actualmente incluye:
+
+| Área                   | Comportamiento disponible                                                                                                                                                                                                                    | Evidencia y límite pendiente                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Texto y formato        | Edición, deshacer/rehacer, estilos de párrafo y de carácter, fuentes y colores del tema, formato directo, metadatos de dirección e idioma, escala, espaciado, posición e interletraje de fuente, y ligaduras                                 | `editor.spec.ts`, `advanced-font-preservation.spec.ts`, `font-advanced-controls.spec.ts`, pruebas del núcleo de estilos, tema y alternancia. El modelado del navegador y las métricas de glifos de Word pueden diferir.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Listas                 | Viñetas, numeración, definiciones multinivel, esquemas vinculados a títulos, reglas de reinicio y alineación de marcadores                                                                                                                   | `numbering-restart.spec.ts`, `heading-numbering.spec.ts`, `multilevel-list-dialog.spec.ts`, pruebas de numeración del núcleo. Las viñetas de imagen y parte de la numeración vinculada a estilos o personalizada siguen siendo limitadas.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Tablas                 | Comandos de filas y columnas rectangulares, propiedades de alto, repetición y división de filas, márgenes predeterminados y de celdas seleccionadas, bordes de celda y sombreado sólido de celda o tabla                                     | `table-properties.spec.ts`, `table-borders.spec.ts`, `table-shading.spec.ts`, `table-cell-margins.spec.ts`, pruebas de conservación de tablas del núcleo. Las tablas combinadas y anidadas admiten los comandos de fila, columna, combinación y división (ajustados a Word, consulte [conservación](/es/preservation)); las tablas con desplazamientos de fila, cambios controlados de fila o marcado en línea en las celdas siguen protegidas. No hay plumas de borde por lado ni editor de relleno de trama.                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Secciones e historias  | Configuración de página y saltos por sección, encabezados, pies y notas editables, variantes de primera página, par y predeterminada, Vincular al anterior, campos de número de página                                                       | Contratos de navegador para el contexto de encabezado y pie, las variantes, el vínculo y el historial, y pruebas del núcleo de creación y edición de historias. Faltan las galerías decorativas y el diseño completo de historias de Word.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Referencias y revisión | Resultados de campo editables, tabla de contenido y tabla de ilustraciones, títulos y referencias cruzadas, Actualizar campos explícito, comentarios y comandos de cambios controlados                                                       | `fields.spec.ts` y pruebas del editor compartido y del núcleo de campos, títulos, comentarios y revisiones. Los modificadores de campo no admitidos y el recálculo automático siguen siendo limitados.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Imágenes y objetos     | Imágenes, diseño admitido de imágenes flotantes, vínculos y marcadores, cuadros de texto simples en línea, visualización, inserción y edición de nodos, texto, diseño, estilo y color de SmartArt, edición de gráficos y de ChartEx admitido | Las pruebas de navegador del núcleo compartido de gráficos y diagramas y del producto cubren el historial y el guardado y la reapertura en seis bindings. El panel Formato expone los efectos admitidos, 3D de forma, texto, relleno de trama, análisis, marcadores y títulos de eje; la asignación de medios de imagen, más casos combinados y la fidelidad nativa de tipografía y efectos siguen siendo limitadas. SmartArt usa el intérprete neutral con alternativa explícita y cachés 2D generadas de forma conservadora; Estilos y Cambiar colores conservan las anulaciones de nodo. Siguen incompletos más estilos nativos, la creación de 3D complejo y texto enriquecido, y los dibujos en historias de página. Las comprobaciones semánticas de reapertura nativa en Word y Excel se delimitan en el [registro de entrega compartido](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md). |
+| Archivo y preferencias | Inicio de Archivo, Información y propiedades, Nuevo, Abrir, Guardar, Guardar como, Exportar e Imprimir; idioma de visualización, tema, autor de revisión, preferencias de ortografía, regla, marcas y miniaturas                             | `file-tab.spec.ts`, `document-properties.spec.ts`, pruebas de Backstage y del marco. Las preferencias se aplican a esta sesión del editor; faltan los archivos recientes y el uso compartido de cuenta o en la nube. La protección para rellenar formularios se aplica (`form-fields.spec.ts`); las demás restricciones de edición se conservan pero no se aplican.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Búsqueda y coautoría   | Buscar y reemplazar literal compatible con Unicode, sincronización de pasos basada en una autoridad y cursores de otros participantes                                                                                                        | Pruebas de búsqueda, del controlador y de colaboración, además de la demostración local de coautoría. La red, los permisos, la persistencia y la coordinación del guardado compartido corresponden al anfitrión.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+
+Los gráficos dentro de grupos de dibujo aparecen en el editor, en Diseño de impresión y en los PDF exportados.
+
+Hay cinco idiomas de visualización disponibles: inglés, francés, alemán, español y
+chino simplificado. Se trata de la localización de la interfaz, independiente del idioma del
+documento y de la ortografía. La ortografía usa el servicio del navegador; no se incluye ningún
+motor de gramática ni de revisión equivalente al de Word.
+
+Las ecuaciones en línea y de presentación importadas se renderizan ahora con MathML nativo mediante
+`ooxml-core/math`. **Insertar > Ecuación** añade ecuaciones nuevas desde LaTeX o desde la galería, y la
+ecuación seleccionada se puede editar. Una ecuación importada que no se edita conserva su OMML
+original cuando se edita y guarda el texto que la rodea. Las vistas previas de ecuaciones no admitidas muestran un aviso
+visible. Diseño de impresión dibuja las ecuaciones como SVG a partir del modelo de cajas compartido de `ooxml-core/math`
+(el marcador `[Equation]` solo aparece cuando no hay ningún objeto dibujado disponible); esto no
+reproduce el diseño de ecuaciones de Word.
+
+Diseño de impresión ya pagina mediante `ooxml-core/docx/layout`, incluidas
+secciones y columnas, reglas de mantener con, fragmentación de filas de tabla, encabezados de tabla repetidos,
+notas al pie, encabezados y pies, campos de página e imágenes flotantes admitidas. La superficie
+de edición principal sigue siendo continua, y las páginas de Diseño de impresión también son editables: el cursor,
+la selección y el IME pasan por la entrada ProseMirror del editor y se pintan en las páginas
+(`print-editing.spec.ts`, `print-cursor.spec.ts`). Los encabezados, pies, notas al pie y notas finales
+se editan en su lugar en las páginas (haga doble clic en un encabezado o pie; pulse el texto de una nota),
+y las imágenes flotantes se pueden seleccionar allí (consulte la [lista de paridad de Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md)). Las celdas de tabla combinadas
+son de solo lectura en las páginas, y la colocación del cursor en los límites de línea
+y de página es heurística. La paginación es aproximada.
+
+Diseño de tabla y Presentación de tabla aparecen cuando la selección entra en una tabla. En las tablas
+rectangulares del cuerpo, las pestañas ofrecen estilos integrados, estilos del documento, opciones de aspecto del estilo,
+sombreado y bordes de celda, tamaño de filas y columnas, Autoajustar, alineación de celdas, márgenes,
+repetir encabezados, fórmulas posicionales, ordenación de texto y numérica, y conversión a texto.
+Las vistas previas de estilo se aproximan a la galería de Word. Copiar bordes aplica la pluma a
+los bordes existentes. Dibujar tabla a mano alzada y el Borrador no están disponibles. Los resultados de las fórmulas
+se almacenan en caché al insertarlas. Consulte `table-tabs.spec.ts`,
+`table-cell-alignment.spec.ts` y las pruebas de edición de tablas del núcleo.
+
+Los comandos de portapapeles de la barra de herramientas y del menú contextual conservan
+el formato HTML admitido y las tablas en el cuerpo y en las historias (`formatted-clipboard.spec.ts`);
+las API del navegador que solo admiten texto sin formato siguen funcionando. El HTML externo no garantiza la conservación
+de las propiedades u objetos OOXML no admitidos.
+
+## Próximas prioridades de implementación
+
+Esta es la única lista viva de trabajo pendiente. La [lista de paridad de Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md) registra el
+detalle y los límites de cada función ya construida.
+
+1. **Diseño fiable.** Las páginas de Diseño de impresión son editables (cursor, selección, IME e
+   historias). Lo que queda es la fidelidad: celdas combinadas en las páginas, colocación del cursor en los límites de línea
+   y de página, guionado (`autoHyphenation` se lee pero nunca se aplica), polígonos de ajuste
+   para el ajuste estrecho y transparente, autoajuste de tablas, objetos flotantes dentro de celdas de tabla,
+   diseño de cuadros de texto, texto vertical y de Asia oriental, escrituras complejas y sustitución de fuentes
+   frente a referencias renderizadas por Word.
+2. **Conservación del documento con ediciones más ricas.** Existen la combinación y división de celdas y los comandos de fila y
+   columna. Queda trabajo en los controles de justificación y sangría de tablas,
+   el formato contextual para tablas combinadas o anidadas, y las revisiones modeladas de la estructura de tabla (`cellIns`, `cellDel`,
+   `cellMerge`, `tblPrChange`, `trPrChange`, `tcPrChange`), las tablas que siguen
+   rechazadas (`gridBefore`/`gridAfter`, `hMerge`, SDT de fila, marcado en línea en las celdas),
+   el deshacer que tiene en cuenta la identidad y las pruebas de guardado y reapertura, y la cobertura del portapapeles con formato entre
+   párrafos, celdas e historias. La importación de `.doc` heredado se limita al texto del cuerpo principal y necesita
+   tablas, encabezados, imágenes, campos y formato.
+3. **Dibujos y objetos incrustados.** SmartArt, los gráficos clásicos y la edición de ChartEx admitido
+   se ejecutan sobre el núcleo neutral respecto al formato y los elementos compartidos de `ooxml-ui`. Las galerías de estilo y color de SmartArt
+   y las cachés 2D generadas admitidas están implementadas. Lo siguiente son más estilos nativos, tipografía y 3D
+   complejos, la creación de relaciones de imágenes y formas más allá de la geometría predefinida. Añada cada uno solo después de que los contratos de modelo, analizador, diseño y
+   serializador conserven el paquete de origen. Mantenga los controles de la interfaz en `ooxml-ui`
+   y los adaptadores de framework en el visor.
+4. **Amplitud de creación en Word.** Word puede crear y modificar estilos desde la cinta Inicio, y
+   la exportación DOCX escribe catálogos de estilos, estilos latentes y ediciones del tema. Diseño ofrece un catálogo
+   compartido de nombres de temas actuales e históricos, combinaciones personalizadas de colores y fuentes con nombre y
+   reutilización gestionada por el anfitrión, controles de espaciado entre párrafos y valores predeterminados para nuevos documentos en blanco. Buscar
+   temas importa paletas, fuentes y matrices de estilos de archivos `.thmx` autónomos, incluidos los archivos
+   guardados por PowerPoint 16. PowerPoint 16 aplicó una exportación de Guardar tema actual mediante COM y
+   devolvió el color de énfasis esperado.
+   La galería Efectos muestra los estilos de efecto de DrawingML, y las formas de Word pintan sombras exteriores e
+   interiores normales, iluminados y bordes suaves. Siguen pendientes los valores exactos de los temas históricos, las variantes de tema y los recursos
+   relacionados, y el renderizado de la reflexión, los DAG de efectos y los estilos 3D. Los nombres integrados
+   siguen la [galería Diseño de Word](https://support.microsoft.com/en-gb/word/training/design-and-edit-in-word)
+   y el [catálogo histórico documentado](https://learn.microsoft.com/en-us/answers/questions/4838663/office-2013-themes-missing).
+   Correspondencia admite cartas, directorios, sobres y hojas de etiquetas predefinidas, destinatarios locales o del
+   anfitrión, campos nativos de dirección y saludo, solicitudes de combinación interactivas, salida DOCX e
+   impresa, y borradores de correo electrónico o entrega proporcionada por el anfitrión. Siguen pendientes las etiquetas personalizadas, la configuración de alimentación
+   de sobres específica de la impresora y los formatos regionales completos de dirección y saludo.
+   Referencias puede generar un índice, citas, una bibliografía y una tabla de autoridades a partir de
+   campos de Word y fuentes del documento. El fixture de navegador de Referencias se vuelve a abrir en Word 16 y conserva
+   el mismo texto de resultado visible después de `Fields.Update`. Word añade delimitadores de párrafo y de sección
+   al regenerar los campos de bloque. Siguen pendientes más formatos de bibliografía, las fuentes compartidas, los extremos exactos de los marcadores,
+   el formato mixto de autoridades y los modificadores de campo menos comunes.
+   Disposición, Formato de imagen y Formato de forma ofrecen comandos Organizar para imágenes y formas. Siguen pendientes la edición
+   de puntos de ajuste, la agrupación de imágenes u objetos con formato, las celdas de tabla con texto vertical en Diseño
+   de impresión y PDF, y una mayor cobertura de los objetos anclados a la página.
+   Otro trabajo pendiente incluye recalcular los campos IF, `=`, DOCPROPERTY e INCLUDE, Buscar y reemplazar con comodines
+   y con formato, y la inspección de accesibilidad. El contenido importado no admitido debe
+   seguir visible o identificado explícitamente y conservado.
+5. **Revisión e integración para producción.** Añadir servicios de revisión, comparación y protección,
+   y persistencia de la aplicación como contratos explícitos. Completar la cobertura entre navegadores,
+   de teclado y lector de pantalla, de documentos grandes y de edición simultánea antes de
+   anunciar una fiabilidad de nivel sustitutivo.
+
+## Vistas del documento
+
+La pestaña Vista y la barra de estado ofrecen Borrador, Diseño de impresión, Diseño web, Modo lectura,
+Esquema y Concentración. Diseño web fluye a lo ancho del editor y muestra el
+color de página del documento. Modo lectura distribuye el cuerpo en una o dos columnas por
+pantalla, con botones de página y navegación por teclado. Escape vuelve a la
+vista anterior del editor. Concentración oculta la cinta y los paneles circundantes
+y mantiene editable el diseño actual.
+
+Esquema muestra los títulos de nivel superior y los bloques del cuerpo. Admite el filtrado por nivel,
+expandir y contraer ramas, el formato del texto y la visualización de la primera línea, las ediciones de nivel
+de esquema que se pueden deshacer, y mover ramas de títulos adyacentes dentro de una sección.
+Las ediciones de nivel conservan el estilo existente del párrafo. Los comandos de estructura de Esquema
+no están disponibles mientras se controlan los cambios, se colabora o se edita un documento
+restringido. Modo lectura usa el diseño de columnas del navegador y muestra el cuerpo principal.
+
+## Aceptación para la equivalencia con Word
+
+Crear un corpus versionado de archivos DOCX creados en Word con páginas de referencia
+renderizadas por Word y expectativas semánticas. Incluir documentos empresariales corrientes y casos
+difíciles: varias secciones, tablas complejas, historias vinculadas, cambios controlados, campos,
+dibujos flotantes, SmartArt, gráficos y ecuaciones, RTL y CJK, sustituciones de fuentes y archivos
+grandes. Contrastar con otro renderizador cuando sea útil, pero Word es la referencia
+principal para el objetivo indicado.
+
+Para cada función admitida, exigir:
+
+- Diagnósticos de importación y el modelo y texto esperados, incluido el contenido no admitido.
+- Edición desde la interfaz, deshacer/rehacer, selección y comportamiento del teclado en los seis bindings.
+- Validación de la exportación, reapertura en Word y en este editor, y comprobaciones de que las partes,
+  relaciones y tipos de contenido no relacionados y el XML de origen opaco permanecen intactos.
+- Recuentos de páginas, posiciones de líneas y formas, y comparaciones visuales con tolerancias
+  registradas. Una prueba de serializador superada no establece la paridad visual.
+- Cobertura de accesibilidad, portapapeles e IME; versiones del navegador y de las fuentes registradas
+  con las referencias visuales para poder investigar las diferencias.
+
+El corpus de referencia de Word, cómo regenerarlo y sus resultados actuales están en
+[verificación](/verification) (inglés).
+
+Las comprobaciones COM de Word existentes documentadas en la [lista de paridad de Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md)
+validan propiedades exportadas concretas. Son una evidencia útil para esos casos,
+no un corpus completo de comparación de documentos renderizados ni una prueba de paridad total.
+
+## Puertas de publicación
+
+Ejecutar las comprobaciones de CI del repositorio, los contratos de navegador de los frameworks y las comprobaciones
+independientes de consumidor empaquetado. Consumir una versión publicada del núcleo, restaurar las dependencias `file:`
+temporales antes de confirmar y rechazar la lógica de núcleo o binaria copiada. Ninguna función no admitida
+puede desaparecer en silencio. Registrar las aproximaciones conocidas en la interfaz y la documentación y
+exigir evidencia para cada afirmación de capacidad.
+
+La [lista de paridad de Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md) registra el comportamiento implementado y sus
+límites. [Edición de texto](/es/editing) y [colaboración](/es/collaboration) describen los
+contratos de integración actuales.

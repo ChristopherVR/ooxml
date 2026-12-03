@@ -35,7 +35,7 @@ export const fr: LandingCopy = {
 			{
 				title: 'Structure du document',
 				copy: 'Styles, listes numérotées et à puces, tableaux, sections et colonnes, en-têtes et pieds de page, notes de bas de page et champs, dont la table des matières. Des zones de texte en ligne, un filigrane d’en-tête et des bordures de page peuvent être insérés.',
-				link: { text: 'Travaux restants', href: '/outstanding-work' },
+				link: { text: 'Feuille de route de la prise en charge', href: '/fr/parity-roadmap' },
 			},
 			{
 				title: 'Modifications suivies et commentaires',
@@ -67,7 +67,7 @@ export const fr: LandingCopy = {
 	status: {
 		kicker: 'État',
 		title: 'Honnête sur ce qui n’est pas terminé.',
-		copy: 'Stable signifie une API engagée et une garantie de préservation écrite, pas la parité avec Microsoft Word : la pagination est approximative, de nombreuses fonctionnalités ne sont pas rendues avec la fidélité de Word, les fichiers protégés par mot de passe ne sont pas pris en charge, et l’export DOCX ne peut pas récupérer le contenu que le modèle omet. Les pages de feuille de route et de travaux restants détaillent les lacunes.',
+		copy: 'Stable signifie une API engagée et une garantie de préservation écrite, pas la parité avec Microsoft Word : la pagination est approximative, de nombreuses fonctionnalités ne sont pas rendues avec la fidélité de Word, les fichiers protégés par mot de passe ne sont pas pris en charge, et l’export DOCX ne peut pas récupérer le contenu que le modèle omet. La feuille de route de la prise en charge détaille les lacunes.',
 		link: { text: 'Feuille de route de la prise en charge', href: '/parity-roadmap' },
 		roadmapTitle: 'Note de feuille de route',
 		roadmapCopy:
@@ -173,7 +173,6 @@ export const fr: LandingCopy = {
 					{ text: 'Architecture', href: '/fr/architecture' },
 					{ text: 'Édition du texte', href: '/fr/editing' },
 					{ text: 'Feuille de route de la prise en charge', href: '/parity-roadmap' },
-					{ text: 'Travaux restants', href: '/outstanding-work' },
 				],
 			},
 			{

@@ -185,7 +185,7 @@ the ribbon and the status bar stay.
 ## Cloud places in File > Open
 
 `fileProviders` (a property of the element and a prop of every binding) takes
-`CloudFileProvider`s from `ooxml-core/embedding`, for example `createOneDriveFileProvider`. File >
+`CloudFileProvider`s from `ooxml-core/embedding`, for example `createOneDriveFileProvider` from `ooxml-core/embedding/onedrive`. File >
 Open then lists "This device" and one place per provider. A file opened from a place saves through
 its own storage and is read-only when the provider says it cannot be edited; see
 [OneDrive integration](/onedrive#open-from-onedrive-in-file-open).

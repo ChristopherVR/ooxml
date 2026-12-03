@@ -71,7 +71,7 @@ props/options. `docx-core` is a model facade and does not implement Microsoft si
 
 The [Office OneDrive reference](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#word-docx)
 contains the package matrix, auth setup, sharing scopes and actionable conflict recovery. The
-[testing guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md) separates
+[testing guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing) separates
 test-local transports from live Microsoft acceptance. No simulation UI or service is shipped.
 
 Register `mergeDocxSnapshots` from `ooxml-core/docx` as the session's `merge` callback to combine

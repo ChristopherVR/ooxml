@@ -17,7 +17,8 @@ solo las partes que alcanzan las ediciones:
   alternativo `mc:`, marcadores, envoltorios de cambios controlados) permanece donde estaba.
 - Una parte solo se reescribe cuando el modelo cambió lo que contiene: una parte de encabezado, pie, nota al
   pie o nota final, los comentarios y sus partes de metadatos extendidos e de identidad, `word/numbering.xml`,
-  las partes de estilos para el formato de estilo de párrafo editado, `docProps/core.xml`, las marcas de
+  las partes de estilos de las definiciones de estilo editadas y de los estilos latentes, la parte de tema
+  editada, `docProps/core.xml`, las marcas de
   `word/settings.xml` que gestiona el editor, las partes de gráficos y SmartArt editadas, y el elemento
   `customXml` vinculado de un control con datos enlazados editado.
 - `[Content_Types].xml` y las partes de relaciones solo cambian para registrar una parte o relación que añade el guardado.
@@ -107,8 +108,15 @@ puede contener:
 DOCX package remains unchanged.` ante un cambio estructural en una tabla así; el paquete no se modifica.
 
 Las propiedades de nivel de tabla distintas de los márgenes que edita el diálogo Propiedades de tabla (ancho,
-alineación, sangría, bordes, estilo, aspecto) se muestran y se conservan, pero no son editables: cambiarlas en el
-modelo lanza `Cannot edit table grid widths, width, alignment, indent, borders, or style; ...`.
+alineación, sangría, bordes, estilo, aspecto) se muestran y se conservan, pero no son editables mediante el
+modelo.
+
+## Estilos y temas {#styles-and-themes}
+
+Guardar actualiza en el paquete de origen los estilos de párrafo, de carácter, vinculados y de tabla, y la
+configuración de los estilos latentes. Las definiciones de estilo que se conservan mantienen los elementos
+secundarios y las extensiones no modelados. El núcleo también escribe los cambios en los colores y las fuentes
+del tema, la combinación de formatos y la asignación de colores.
 
 ## Rechazado con un diagnóstico {#refused-with-a-diagnostic}
 
@@ -119,7 +127,7 @@ Guardar lanza una excepción, indicando el motivo y dejando el paquete de origen
 - solicita una imagen, un vínculo, una forma o un gráfico que necesita una relación que el llamador no puede asignar;
 - no supera la validación del modelo (`assertValidDocumentModel`: por ejemplo, un documento sin sección).
 
-La carga está limitada a 50 MB por paquete, 5.000 entradas y 200 MB descomprimidos (`DOCX_ZIP_LIMITS`); un paquete que
+La carga está limitada a 50 MB por paquete, 5.000 entradas y 200 MB descomprimidos (`DEFAULT_DOCX_LOAD_LIMITS`); un paquete que
 supere un límite se rechaza antes de leer ninguna parte.
 
 ## Informado al cargar, no modificado por un guardado {#reported-at-load-not-changed-by-a-save}

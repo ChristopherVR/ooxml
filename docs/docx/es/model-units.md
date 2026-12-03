@@ -105,11 +105,11 @@ atributo por atributo. Se rechazan (el campo queda sin definir) los valores nega
 `w:spacing/@before|@after`, `w:ind/@firstLine|@hanging`, `w:pgMar/@left|@right|@header|@footer|@gutter`,
 la cuadrícula de tablas, los anchos y las alturas de fila; en cambio se conservan los negativos de
 `w:ind/@left|@right|@start|@end`, `w:spacing/@line`, `w:tab/@pos`, `w:pgMar/@top|@bottom`, `w:tblInd` y
-`w:spacing` (espaciado de caracteres). `validateModel` (el validador previo al guardado) aplica la misma
+`w:spacing` (espaciado de caracteres). `validateDocumentModel` (el validador previo al guardado) aplica la misma
 clasificación y rechaza los valores no enteros.
 
 ## Frontera de atributos del editor {#editor-attribute-boundary}
 
 Los atributos de nodo de ProseMirror no tienen tipo. El editor los convierte en el modelo en un único punto
-(`attr-units.ts` en `web-component`): los valores se redondean a twips enteros, y los valores no numéricos,
+(`attr-units.ts` en el área `docx` del núcleo compartido): los valores se redondean a twips enteros, y los valores no numéricos,
 no finitos o (para los campos sin signo) negativos se descartan en lugar de escribirse.

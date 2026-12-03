@@ -13,16 +13,25 @@ tienen una única implementación.
 ## Buscar y reemplazar
 
 Use **Buscar y reemplazar** o **Ctrl+F** (**Comando+F** en macOS) mientras el editor
-tenga el foco. Escriba una frase de búsqueda literal y use **Buscar siguiente** o
+tenga el foco. Escriba una frase de búsqueda y use **Buscar siguiente** o
 **Buscar anterior** para recorrer las coincidencias. **Coincidir mayúsculas y minúsculas**
-controla la distinción entre mayúsculas y minúsculas. Escape cierra el panel y devuelve
-el foco al documento.
+controla la distinción entre mayúsculas y minúsculas. **Más >>** muestra las demás opciones:
+**Buscar solo palabras completas**, **Usar comodines**, **Coincidir con el prefijo**,
+**Coincidir con el sufijo**, **Ignorar signos de puntuación** e **Ignorar espacios en blanco**.
+**Caracteres especiales** inserta los códigos de Word (como `^p` para una marca de párrafo,
+`^t` para una tabulación o `^?` para cualquier carácter) en el campo que tiene el foco.
+Escape cierra el panel y devuelve el foco al documento.
+
+Los comodines siguen la sintaxis de Word (`?`, `*`, `@`, `<`, `>`, `[abc]`, `[a-z]`, `[!x]`,
+`{n,m}`, grupos `( )` y escapes `\`). Con los comodines activados, las opciones de palabras
+completas, prefijo, sufijo e ignorar se deshabilitan, como en Word. En **Reemplazar con**,
+de `\1` a `\9` insertan los grupos de un patrón con comodines y `^&` inserta el texto encontrado.
 
 La búsqueda abarca fragmentos de texto contiguos con distinto formato. Una búsqueda
 normal no coincide entre párrafos, celdas de tabla ni saltos de línea forzados; `^p`
 busca a través de una marca de párrafo. Evita las coincidencias que dividirían un
-grafema Unicode, como parte de una secuencia combinada o de un emoji compuesto. Los
-comodines siguen la sintaxis de Word. La búsqueda por formato no se admite.
+grafema Unicode, como parte de una secuencia combinada o de un emoji compuesto. La
+búsqueda por formato no se admite.
 
 **Reemplazar** cambia la coincidencia actual; **Reemplazar todo** cambia todas las
 coincidencias del documento en una única operación que se puede deshacer. El texto de
