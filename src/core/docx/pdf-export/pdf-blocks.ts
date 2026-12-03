@@ -21,6 +21,7 @@ import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfPictures } from './pdf-pictures';
 import { paintPageCellBorders } from './pdf-page-cell-border';
+import { paintShortDashTopBorder } from './pdf-short-dash-border';
 import { paintPageTextFrameBorders } from './pdf-text-frame-border';
 import { cssRgba, fillWith, type DocxPdfText } from './pdf-text';
 import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
@@ -38,6 +39,8 @@ export interface DocxPdfPainter {
 	pictures: DocxPdfPictures;
 	/** The unrounded layout height, for artwork drawn in page coordinates. */
 	pageHeightPx?: number;
+	/** PDF/A-1 cannot use the transparent masks of patterned borders. */
+	opaqueBorders?: boolean;
 	/** Tags, links and markup (`pdf-hooks.ts`); absent, blocks are only painted. */
 	hooks?: DocxPdfHooks;
 	/** The numbered body line's margin mark follows its text in Word's PDF. */
@@ -658,11 +661,9 @@ function paintTable(
 			const borders = geometry.borders;
 			const lastCell = cellIndex === row.cells.length - 1;
 			const pageHeight = painter.pageHeightPx;
+			const pageCoordinates = pageHeight && withText && !painter.text.origin && !box.floating;
 			const pageBorders =
-				pageHeight &&
-				withText &&
-				!painter.text.origin &&
-				!box.floating &&
+				pageCoordinates &&
 				paintPageCellBorders(page, pageHeight, originX, tableX, rowY, height, geometry, topMargin, {
 					firstCell: cellIndex === 0,
 					lastCell,
@@ -676,7 +677,21 @@ function paintTable(
 				const bottom = resolve(borders?.bottom);
 				const left = resolve(borders?.left);
 				const right = resolve(borders?.right);
-				drawTableBorder(page, top, x, rowY, width, true);
+				if (
+					!pageCoordinates ||
+					painter.opaqueBorders ||
+					!paintShortDashTopBorder(
+						page,
+						borders?.top,
+						lastCell ? borders?.right : undefined,
+						pageHeight,
+						originX,
+						x,
+						rowY,
+						width,
+					)
+				)
+					drawTableBorder(page, top, x, rowY, width, true);
 				drawTableVerticalBorder(
 					painter,
 					left,

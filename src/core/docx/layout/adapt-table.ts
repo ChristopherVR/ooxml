@@ -108,6 +108,7 @@ export function border(
 		widthPx,
 		style,
 		color: themed ?? hex ?? '#000000',
+		...(side.style === 'dashSmallGap' ? { shortDash: true } : {}),
 		...(compound ? { compound } : {}),
 	};
 	if (!entry) {

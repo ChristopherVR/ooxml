@@ -332,6 +332,8 @@ export interface LayoutBorder {
 	widthPx: number;
 	style: 'solid' | 'double' | 'dotted' | 'dashed';
 	color: string;
+	/** The authored WordprocessingML dashSmallGap variant. */
+	shortDash?: true;
 	/** Alternating stroke and gap widths, ordered from the outside of the frame in. */
 	compound?: readonly number[];
 }

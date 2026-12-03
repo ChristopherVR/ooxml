@@ -448,7 +448,13 @@ export async function exportDocxPdf(
 		const shrink = hooks.options.balloons?.frame(page);
 		if (shrink) pdf.concat(shrink.matrix);
 		paintPage(
-			{ page: pdf, text, pictures, hooks },
+			{
+				page: pdf,
+				text,
+				pictures,
+				hooks,
+				opaqueBorders: typeof options.pdfA === 'object' && options.pdfA.part === 1,
+			},
 			page,
 			stories[index] ?? [],
 			projected.model,

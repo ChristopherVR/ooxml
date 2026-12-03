@@ -839,7 +839,7 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Reserve top border space in table row layout for text, nested tables and anchors.
       Native probes verify automatic, minimum and exact heights with shared and outside top edges.
 - [ ] **P2** Match the PDF short-dash border tile pattern, phase and endpoints used by Word.
-      `tdf136613` still has raster differences along both dashed edges.
+      The top edge of `tdf136613` now matches at 96 DPI. The right edge still differs.
 - [ ] **P2** Footnote tables continue at whole-row boundaries. Layout within a split row
       and vertical merges spanning a note continuation need native verification.
 - [x] **P2** Absorb a final manual page break carried by the section-ending paragraph when

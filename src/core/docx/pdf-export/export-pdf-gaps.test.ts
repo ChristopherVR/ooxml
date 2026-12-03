@@ -92,6 +92,36 @@ async function makeDocx(
 	return loadDocx(await zip.generateAsync({ type: 'uint8array' }));
 }
 
+describe('Word table borders in PDF', () => {
+	const table = (style: string) =>
+		makeDocx(`<w:tbl><w:tblPr><w:tblW w:type="dxa" w:w="2000"/></w:tblPr>
+<w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid>
+<w:tr><w:tc><w:tcPr><w:tcW w:type="dxa" w:w="2000"/><w:tcBorders>
+<w:top w:val="${style}" w:sz="4" w:color="AB1000"/></w:tcBorders></w:tcPr>
+<w:p/></w:tc></w:tr></w:tbl>`);
+
+	it('repeats the 2.4 pt short-dash mask and crops the last tile', async () => {
+		const { model } = await table('dashSmallGap');
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const pdf = inspect(bytes);
+		expect(pdf.raw).toContain('/Subtype /Image /Width 6 /Height 1 /ColorSpace /DeviceGray');
+		expect(pdf.content.match(/2\.4 0 0 [\d.]+ [\d.]+ [\d.]+ cm\n\/Im0 Do/g)).toHaveLength(41);
+		expect(pdf.content).toContain('1.56 0 0 0.47998 170.42 719.52 cm\n/Im1 Do');
+	});
+
+	it('preserves vector strokes for ordinary dashes and for PDF/A-1', async () => {
+		const dashed = await table('dashed');
+		const short = await table('dashSmallGap');
+		const normal = await exportDocxPdf(dashed.model, { measurer });
+		const archive = await exportDocxPdf(short.model, { measurer, pdfA: { part: 1, level: 'B' } });
+		for (const { bytes } of [normal, archive]) {
+			const pdf = inspect(bytes);
+			expect(pdf.raw).not.toContain('/SMask');
+			expect(pdf.content).toMatch(/\[[\d.]+ [\d.]+\] 0 d/);
+		}
+	});
+});
+
 describe('exportDocxPdf remaining Issue #318 gaps', () => {
 	it('stretches text watermarks to their VML shape without an approximation note', async () => {
 		const watermark =
