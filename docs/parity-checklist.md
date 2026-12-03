@@ -645,6 +645,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       All 23 native border probes match at 96 DPI.
 - [x] **P2** Retain the base PDF character spacing for equal-width glyphs with small advance drift
       while writing individual glyph adjustments. `tdf135035` now matches every pixel at 96 DPI.
+- [x] **P2** Keep visible insertions and moved text in their PDF placement groups in the final
+      review view. `tdf104797` now matches every pixel at 96 DPI.
+- [ ] **P2** Preserve PDF placement boundaries across hidden tracked deletions in the final review
+      view. Native probes split otherwise identical text runs where the deleted text was hidden.
 - [x] **P2** Clear inherited paragraph shading with a direct automatic fill, as Word does
       in `tdf121111_fillStyleNone`.
 - [x] **P2** Write Word shape paths with 8-bit opacity and three-decimal RGB channels and

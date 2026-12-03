@@ -651,12 +651,21 @@ export function adaptDocumentModel(
 		if (formatting.caps) adapted.capsLanguage = formatting.language ?? '';
 		if (model.autoHyphenation && formatting.language) adapted.language = formatting.language;
 		const sessions = run.revisionSessions;
-		if (sessions || formatting.language || formatting.noProof) {
+		const revision = run.revision?.kind;
+		const textRevision =
+			revision === 'insert' ||
+			revision === 'delete' ||
+			revision === 'moveFrom' ||
+			revision === 'moveTo'
+				? revision
+				: undefined;
+		if (sessions || formatting.language || formatting.noProof || textRevision) {
 			adapted.textRunProperties = [
 				sessions?.text,
 				sessions?.formatting,
 				formatting.language,
 				formatting.noProof ? '1' : '',
+				textRevision,
 			].join('\0');
 		}
 		if (!formatting.caps && formatting.smallCaps !== undefined)
