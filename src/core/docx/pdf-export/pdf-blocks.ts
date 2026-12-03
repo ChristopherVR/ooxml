@@ -22,11 +22,13 @@ import type { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfPictures } from './pdf-pictures';
 import { paintPageCellBorders } from './pdf-page-cell-border';
 import { cssRgba, fillWith, type DocxPdfText } from './pdf-text';
-import { wordPdfBorderPx } from './pdf-units';
+import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
 import {
 	wordFrameTextOriginPx,
+	wordPdfBoxOriginPx,
 	wordPdfPageBaselinePx,
 	wordPdfPageColumnPx,
+	wordPdfPageRowPt,
 } from './pdf-word-baseline';
 
 export interface DocxPdfPainter {
@@ -101,6 +103,32 @@ function deviceBorder<T extends LayoutBorder>(border: T): T {
 	return border.style === 'solid'
 		? { ...border, widthPx: wordPdfBorderPx(border.widthPx) }
 		: border;
+}
+
+/** An unbordered body paragraph's fill extends twelve printer columns past its indents. */
+function paintPageParagraphShading(
+	page: PdfVectorPage,
+	shading: string,
+	frame: LayoutParagraphFrame,
+	pageHeightPx: number,
+	x: number,
+	y: number,
+	height: number,
+): void {
+	const origin = wordPdfBoxOriginPx(x);
+	const outset = (12 * 96) / 600;
+	const column = (offset: number) =>
+		Math.fround(wordPdfPageColumnPx(origin + wordPdfPx(offset), page.width / 0.75) * 0.75);
+	const left = column(frame.leftPx - outset);
+	const right = column(frame.leftPx + frame.widthPx + outset);
+	const top = Math.fround(wordPdfPageRowPt(y, pageHeightPx));
+	const bottom = Math.fround(wordPdfPageRowPt(y + height, pageHeightPx));
+	const native = (value: number) => Number(value.toPrecision(5));
+	inWordPdfPagePoints(page, pageHeightPx, () => {
+		if (!setShadingColor(page, shading)) return;
+		page.rect(native(left), native(bottom), native(right - left), native(top - bottom));
+		page.op('f*');
+	});
 }
 
 /** Shading and borders inside a box `frame.widthPx` wide and `height` tall (a CSS border box). */
@@ -221,6 +249,7 @@ export function paintParagraph(
 	originY: number,
 	cellText = false,
 	preserveSpaces = false,
+	next?: LayoutBlockBox,
 ): void {
 	const { page, text, pictures, hooks } = painter;
 	const frameX = originX + (box.xPx ?? 0);
@@ -230,7 +259,38 @@ export function paintParagraph(
 	if (box.frame) {
 		hooks?.decoration();
 		const { topPx, heightPx } = paragraphFrameBounds(box.frame, box.heightPx);
-		paragraphFrame(page, box.frame, frameX, y + topPx, heightPx);
+		const pageHeight = painter.pageHeightPx;
+		if (
+			pageHeight &&
+			box.frame.shading &&
+			!box.frame.borders &&
+			!text.origin &&
+			!box.floating &&
+			!cellText
+		) {
+			const nextFrame = next?.kind === 'paragraph' && !next.floating ? next.frame : undefined;
+			const extendsToNext =
+				nextFrame?.shading &&
+				!nextFrame.borders &&
+				nextFrame.leftPx === box.frame.leftPx &&
+				nextFrame.widthPx === box.frame.widthPx &&
+				(next?.xPx ?? 0) === (box.xPx ?? 0);
+			const top = y + topPx;
+			const bottom =
+				extendsToNext && next
+					? Math.max(top + heightPx, originY + next.yPx + (nextFrame.topPx ?? 0))
+					: top + heightPx;
+			const paintTop = top === originY ? wordPdfBoxOriginPx(top) : top;
+			paintPageParagraphShading(
+				page,
+				box.frame.shading,
+				box.frame,
+				pageHeight,
+				frameX,
+				paintTop,
+				bottom - paintTop,
+			);
+		} else paragraphFrame(page, box.frame, frameX, y + topPx, heightPx);
 	}
 	hooks?.beginParagraph(box, x, y);
 	text.paragraphXPx = x;
@@ -582,7 +642,8 @@ export function paintBlock(
 	box: LayoutBlockBox,
 	originX: number,
 	originY: number,
+	next?: LayoutBlockBox,
 ): void {
-	if (box.kind === 'paragraph') paintParagraph(painter, box, originX, originY);
+	if (box.kind === 'paragraph') paintParagraph(painter, box, originX, originY, false, false, next);
 	else paintTable(painter, box, originX, originY);
 }

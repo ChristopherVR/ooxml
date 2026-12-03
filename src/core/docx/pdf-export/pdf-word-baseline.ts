@@ -94,9 +94,13 @@ export function wordPdfFontSizePx(sizePx: number, pageHeightPx: number): number 
  */
 export function wordPdfPageBaselinePx(baselinePx: number, pageHeightPx: number): number {
 	if (!(pageHeightPx > 0)) return baselinePx;
+	return pageHeightPx - wordPdfCoordinatePt(wordPdfPageRowPt(baselinePx, pageHeightPx)) / 0.75;
+}
+
+/** The unrounded absolute PDF point coordinate of a printer row. */
+export function wordPdfPageRowPt(yPx: number, pageHeightPx: number): number {
 	const boxPx = wordPdfPx(pageHeightPx);
-	const fromTop = wordPdfAxisPx(row(baselinePx * ROWS_PER_PX), boxPx);
-	return pageHeightPx - wordPdfCoordinatePx(boxPx - fromTop);
+	return (boxPx - wordPdfAxisPx(row(yPx * ROWS_PER_PX), boxPx)) * 0.75;
 }
 
 /** A vertical rule's device column, measured from the left edge of the PDF page. */

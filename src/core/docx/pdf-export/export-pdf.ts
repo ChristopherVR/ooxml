@@ -238,7 +238,8 @@ function paintPage(
 		for (const story of stories)
 			if (story.kind === kind) {
 				hooks?.story(story.source);
-				for (const block of story.blocks) paintBlock(painter, block, story.x, story.y);
+				for (const [index, block] of story.blocks.entries())
+					paintBlock(painter, block, story.x, story.y, story.blocks[index + 1]);
 				hooks?.story(undefined);
 			}
 		paintStoryFloats(painter, graphics, kind, false);
@@ -256,9 +257,9 @@ function paintPage(
 	const anchored: { block: LayoutBlockBox; x: number }[] = [];
 	for (const column of page.columns) {
 		const x = page.marginLeftPx + column.xPx;
-		for (const block of column.blocks) {
+		for (const [index, block] of column.blocks.entries()) {
 			if (block.floating) anchored.push({ block, x });
-			else paintBlock(body, block, x, page.marginTopPx);
+			else paintBlock(body, block, x, page.marginTopPx, column.blocks[index + 1]);
 		}
 	}
 	paintFootnotes(painter, page);

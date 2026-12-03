@@ -127,6 +127,25 @@ const omittedKinds = (report: { omitted: { kind: string }[] }) => report.omitted
 afterEach(() => vi.unstubAllGlobals());
 
 describe('exportDocxPdf graphics', () => {
+	it('paints borderless paragraph shading past the hanging indent on the Word page grid', async () => {
+		const { model } = await docx(
+			'<w:p><w:pPr><w:ind w:left="400" w:right="360" w:hanging="210"/><w:shd w:val="clear" w:fill="FFFF00"/><w:spacing w:line="425" w:lineRule="exact"/></w:pPr><w:r><w:t>A paragraph</w:t></w:r></w:p>',
+		);
+		model.compatibilityMode = 15;
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		expect(page.rules).toContainEqual(
+			expect.objectContaining({
+				filled: true,
+				color: '#ffff00',
+				x0: expect.closeTo(80.064, 3),
+				x1: expect.closeTo(523.534, 3),
+				y0: expect.closeTo(71.996, 3),
+				y1: expect.closeTo(93.26, 3),
+			}),
+		);
+	});
+
 	it('paints solid table corner and rail bounds on the Word device grid', async () => {
 		const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
 			.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)

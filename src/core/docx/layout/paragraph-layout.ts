@@ -996,7 +996,7 @@ function measureParagraph(
 		line.yPx = y;
 		y += line.heightPx;
 	}
-	const hanging = borders ? Math.min(0, firstLineExtraPx) : 0;
+	const hanging = borders || paragraph.shading ? Math.min(0, firstLineExtraPx) : 0;
 	const rtl = paragraph.direction === 'rtl';
 	const frame =
 		borders || paragraph.shading

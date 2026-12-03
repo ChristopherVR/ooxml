@@ -593,6 +593,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Use each row's greatest top padding when splitting its vertical borders, and
       measure outer border widths between their snapped endpoints. Native padding and page-size
       probes confirm the joins, including half-row and half-column margin ties.
+- [x] **P2** Paint unbordered paragraph shading past the indents and through shared spacing.
+      Native indented and spaced paragraphs verify the bounds, and page one of `tdf153136` is exact.
 - [x] **P2** Round glyph advance widths through Word's fractional PDF width grid. The native
       `/Widths` in `tdf69648` verify the changed Calibri advances.
 - [x] **P2** Place right-aligned bidirectional text in the native Word PDF column in `tdf69648`.
