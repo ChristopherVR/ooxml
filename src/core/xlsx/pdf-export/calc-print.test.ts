@@ -6,6 +6,7 @@ import { PdfStream } from '../../pdf/objects';
 import { staticPdfFonts } from '../../pdf/write';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
 import { NS } from '../../xml';
+import { parseRange } from '../address';
 import { createEditSession } from '../edit/session';
 import { putCell } from '../cells';
 import { PRINT_MARGINS } from '../layout/print-layout';
@@ -17,6 +18,22 @@ import { pivotValueKey } from '../pivot/data';
 import { calcHiddenDates } from './calc-pivot-refresh';
 import { exportXlsxPdf } from './index';
 import { pdfGridMetrics } from './print-metrics';
+
+it('overpaints Calc clipping borders until worksheet text extends beyond them', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	edit.setBorders(0, parseRange('A1')!, 'right', { style: 'thick', color: { rgb: 'FF0000' } });
+	const rightFrame = async (text: string) => {
+		edit.setCellValue(0, 0, 0, text);
+		const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+		const page = await (await openPdf(bytes)).page(0);
+		return page.rules.filter(
+			({ stroked, lineWidth, x0, x1 }) => stroked && lineWidth >= 1.9 && x0 === x1,
+		);
+	};
+	expect(await rightFrame('Fits')).toHaveLength(2);
+	expect(await rightFrame('This text extends past the single cell')).toHaveLength(1);
+});
 
 it('continues the Calc page numbers across sheets and honors an explicit restart', async () => {
 	const workbook = createWorkbook({ sheets: ['First', 'Restarts', 'Continues'] });

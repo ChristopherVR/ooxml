@@ -1,5 +1,7 @@
-import type { PdfVectorPage } from '../../pdf/write';
-import type { EdgeView } from '../layout/types';
+import { staticPdfText, type PdfFontSet, type PdfVectorPage } from '../../pdf/write';
+import type { PixelBox } from '../layout/anchors';
+import type { CellView, EdgeView } from '../layout/types';
+import { CALC_CELL_PADDING } from './calc-print';
 import { paintCellEdge, type CellEdgePainter } from './paint-cell';
 
 interface Segment {
@@ -15,9 +17,26 @@ const sameEdge = (a: EdgeView | undefined, b: EdgeView | undefined): boolean =>
 
 const coordinate = (value: number): number => Math.round(value * 10000) / 10000;
 
-/** Calc paints the shared frame edges once over the completed worksheet background. */
-export function calcPrintBorders(page: PdfVectorPage) {
+/** Paint the shared frame edges over the completed worksheet background. */
+export function calcPrintBorders(page: PdfVectorPage, right: number, bottom: number) {
 	const edges = new Map<string, Segment>();
+	let lastColumnEdge = coordinate(right);
+	const lastRowEdge = coordinate(bottom);
+	const extendRight = (right: number): void => {
+		lastColumnEdge = Math.max(lastColumnEdge, coordinate(right));
+	};
+	const extendForSpill = (
+		view: CellView,
+		box: PixelBox,
+		fonts: PdfFontSet,
+		spillBounds: (width: number) => { right: number },
+	): void => {
+		if (view.wrap || view.shrink || view.hAlign !== 'left' || view.isNumber || view.rotation)
+			return;
+		const width = staticPdfText(view.text, { ...view.font, size: view.font.sizePx }, fonts).width;
+		const right = box.x + CALC_CELL_PADDING + view.indentPx + width;
+		if (right > lastColumnEdge) extendRight(Math.min(right, spillBounds(width).right));
+	};
 	const add: CellEdgePainter = (edge, grid, x, y, toX, toY) => {
 		if (!edge && !grid) return;
 		const vertical = x === toX;
@@ -31,8 +50,11 @@ export function calcPrintBorders(page: PdfVectorPage) {
 			edges.set(key, { vertical, axis, start, end, edge });
 	};
 	const paint = ({ vertical, axis, start, end, edge }: Segment): void => {
-		if (vertical) paintCellEdge(page, edge, true, axis, start, axis, end, true);
-		else paintCellEdge(page, edge, true, start, axis, end, axis, true);
+		const [x, y, toX, toY] = vertical ? [axis, start, axis, end] : [start, axis, end, axis];
+		paintCellEdge(page, edge, true, x, y, toX, toY, true);
+		// Calc's frame includes the final cell and the adjoining clip cell at these edges.
+		if (edge && axis === (vertical ? lastColumnEdge : lastRowEdge))
+			paintCellEdge(page, edge, true, x, y, toX, toY, true);
 	};
 	const flush = (): void => {
 		const ordered = [...edges.values()].sort(
@@ -56,5 +78,5 @@ export function calcPrintBorders(page: PdfVectorPage) {
 		if (line) paint(line);
 		edges.clear();
 	};
-	return { add, flush };
+	return { add, extendRight, extendForSpill, flush };
 }

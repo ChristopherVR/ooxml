@@ -359,7 +359,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 					value.paint(page, (headings - value.width) / 2, (y[r]! + y[r + 1]!) / 2 + 4);
 				});
 			}
-			const edges = calcProfile ? calcPrintBorders(page) : undefined;
+			const edges = calcProfile ? calcPrintBorders(page, x.at(-1)!, y.at(-1)!) : undefined;
 			const plainText: (() => void)[] = [];
 			const editText: (() => void)[] = [];
 			for (const [r, row] of printed.rows.entries()) {
@@ -389,6 +389,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 					const projected = !merge && compactAt?.(row, col, view, box);
 					if (projected) {
 						for (const cell of projected) {
+							edges?.extendRight(cell.box.x + cell.box.w);
 							paintCellSurface(page, cell.view, cell.box, warn, calcProfile);
 							paintCellBorders(page, cell.view.borders, cell.box, grid, edges?.add);
 							if (cell.view.text) textCells.push({ c, col, ...cell });
@@ -449,6 +450,8 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 									}
 								: undefined;
 					if (calcProfile) {
+						if (spillBounds && !explicitPrintArea)
+							edges?.extendForSpill(view, box, fonts, spillBounds);
 						const target = calcUsesEditText(view, box, fonts) ? editText : plainText;
 						target.push(() =>
 							paintCellText(page, view, box, fonts, warn, spillBounds, true, clip, scale),
