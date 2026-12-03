@@ -116,6 +116,24 @@ describe('pictures in pagination', () => {
 		});
 	});
 
+	it('reserves an inline text box’s vertical effect bounds without resizing the shape', () => {
+		const result = layoutDocument(
+			input([
+				{
+					kind: 'paragraph',
+					id: 'p',
+					runs: [{ text: '', object: { ...picture, inlineEffectExtentPx: { top: 4, bottom: 2 } } }],
+				},
+			]),
+			measurer,
+		);
+		const block = result.pages[0]?.columns[0]?.blocks[0];
+		expect(block?.kind === 'paragraph' && block.lines[0]).toMatchObject({
+			heightPx: 56,
+			fragments: [{ topPx: 4, object: { heightPx: 50 } }],
+		});
+	});
+
 	it('positions floats from their reference frame, alignment and offsets', () => {
 		const result = layoutDocument(
 			input([

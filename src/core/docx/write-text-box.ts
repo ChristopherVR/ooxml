@@ -4,6 +4,7 @@
 // its XML untouched.
 import type { InlineImage } from './model';
 import { EMU_PER_PIXEL } from './drawing';
+import { drawingEffectExtent } from './write-drawing-wrap';
 import { isElement, makeNS, makeW, type XmlDocument, type XmlElement } from './xml';
 import { readWordArtStyle, wordArtRunProperties } from './word-art';
 import { applyWordArtWarp, wordArtPaintEquals, type WordArtStyle } from '../drawingml/word-art';
@@ -70,8 +71,7 @@ export function buildTextBoxDrawing(
 	const extent = el(doc, WP_NS, 'wp:extent');
 	extent.setAttribute('cx', emu(image.widthPx));
 	extent.setAttribute('cy', emu(image.heightPx));
-	const effect = el(doc, WP_NS, 'wp:effectExtent');
-	for (const side of ['l', 't', 'r', 'b']) effect.setAttribute(side, '0');
+	const effect = drawingEffectExtent(doc, image.inlineEffectExtentPx);
 	const docPr = el(doc, WP_NS, 'wp:docPr');
 	docPr.setAttribute('id', docPrId);
 	docPr.setAttribute('name', `${wordArt ? 'WordArt' : 'Text Box'} ${docPrId}`);

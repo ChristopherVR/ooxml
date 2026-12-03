@@ -1,7 +1,7 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Wrap Text in the XML: the wrap element of a floating drawing, and turning a kept `wp:inline`
 // into a `wp:anchor` (or back) while its extent, ids, `wp:docPr`, locks and graphic survive.
-import type { DrawingRelativeSize, PicturePlacement } from './inline-model';
+import type { DrawingRelativeSize, InlineImage, PicturePlacement } from './inline-model';
 import { EMU_PER_PIXEL } from './units';
 import { isElement, makeNS, type XmlDocument, type XmlElement } from './xml';
 
@@ -25,6 +25,19 @@ const wpChildren = (parent: XmlElement) =>
 	Array.from(parent.childNodes).filter(
 		(node): node is XmlElement => isElement(node) && node.namespaceURI === WP_NS,
 	);
+
+export function drawingEffectExtent(
+	doc: XmlDocument,
+	insets?: InlineImage['inlineEffectExtentPx'],
+): XmlElement {
+	const emu = (px: number | undefined) => String(Math.round((px ?? 0) * EMU_PER_PIXEL));
+	return attrs(el(doc, 'wp:effectExtent'), {
+		l: emu(insets?.left),
+		t: emu(insets?.top),
+		r: emu(insets?.right),
+		b: emu(insets?.bottom),
+	});
+}
 
 /** A rectangle wrap polygon in Word's 21600-unit square, marked unedited. */
 function rectanglePolygon(doc: XmlDocument): XmlElement {

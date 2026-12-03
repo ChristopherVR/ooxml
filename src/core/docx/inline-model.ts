@@ -64,6 +64,8 @@ export interface InlineImage {
 	/** Display size in CSS pixels (96 dpi), derived from the drawing extent in EMU (may be fractional). */
 	widthPx: number;
 	heightPx: number;
+	/** Space outside an inline shape's extent reserved by `wp:effectExtent`. */
+	inlineEffectExtentPx?: { left: number; top: number; right: number; bottom: number };
 	/** Picture rotation and flips, from its DrawingML transform. */
 	transform?: DrawingTransform;
 	/** From `wp:docPr/@descr`. */

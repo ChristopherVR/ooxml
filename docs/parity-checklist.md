@@ -1086,6 +1086,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** Multiple line spacing around inline pictures. Word 2013+ adds leading from the
       picture's run font on a line that contains only the picture. Mixed text and picture lines
       and the paragraph-mark metrics used by older modes still need layout coverage.
+- [x] **P2** Standalone inline text boxes take extra line spacing from the run font. Print Layout
+      includes the shape's vertical effect bounds in the line box without resizing the shape.
+      Word PDF probes cover both bounds, signed bottom extents and compatibility modes 12 to 15.
 - [x] **P2** Print Layout and PDF hide cached `SET` field results and keep the field in the
       source, as in `105975.docx`.
 - [x] **P2** DrawingML outlines inherit the width, paint, dash, cap and join of their theme line

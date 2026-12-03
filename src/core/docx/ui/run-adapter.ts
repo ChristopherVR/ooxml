@@ -91,6 +91,9 @@ export function runToInlineNodes(
 					drawingName: run.image.drawingName ?? null,
 					anchored: Boolean(run.image.anchored),
 					placement: run.image.placement ? JSON.stringify(run.image.placement) : null,
+					inlineEffectExtentPx: run.image.inlineEffectExtentPx
+						? JSON.stringify(run.image.inlineEffectExtentPx)
+						: null,
 					svgPartName: run.image.svgPartName ?? null,
 					transform: run.image.transform ? JSON.stringify(run.image.transform) : null,
 					pictureFill: run.image.pictureFill ? JSON.stringify(run.image.pictureFill) : null,
@@ -275,6 +278,9 @@ export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void 
 					: {}),
 				...(typeof child.attrs.placement === 'string'
 					? { placement: JSON.parse(child.attrs.placement) }
+					: {}),
+				...(typeof child.attrs.inlineEffectExtentPx === 'string'
+					? { inlineEffectExtentPx: JSON.parse(child.attrs.inlineEffectExtentPx) }
 					: {}),
 				...(typeof child.attrs.textBoxText === 'string'
 					? { textBoxText: JSON.parse(child.attrs.textBoxText) }

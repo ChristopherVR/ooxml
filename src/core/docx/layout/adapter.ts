@@ -582,6 +582,9 @@ export function adaptDocumentModel(
 							contentType: image.contentType,
 							widthPx: image.widthPx,
 							heightPx: image.heightPx,
+							...(image.inlineEffectExtentPx
+								? { inlineEffectExtentPx: image.inlineEffectExtentPx }
+								: {}),
 							...(image.chart
 								? {
 										chart: docxChartPaint(

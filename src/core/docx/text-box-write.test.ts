@@ -87,13 +87,17 @@ describe('inserted text boxes', () => {
 		const loaded = await loadDocx(await blank());
 		(loaded.model.blocks[0] as Paragraph).runs.push({
 			text: '',
-			image: newBox(['Hello', '', ' padded ']),
+			image: {
+				...newBox(['Hello', '', ' padded ']),
+				inlineEffectExtentPx: { left: 0, top: 4, right: 2, bottom: -2 },
+			},
 		});
 		const saved = await loaded.save();
 		const xml = await xmlOf(saved);
 		expect(xml).toContain('<wp:inline');
 		expect(xml).toContain('txBox="1"');
 		expect(xml).toMatch(/<wp:extent cx="1828800" cy="914400"\/>/);
+		expect(xml).toContain('<wp:effectExtent l="0" t="38100" r="19050" b="-19050"');
 		expect(xml).toContain('<w:p/>');
 		expect(xml).toContain('xml:space="preserve"> padded </w:t>');
 		const reopened = await loadDocx(saved);
@@ -104,6 +108,7 @@ describe('inserted text boxes', () => {
 			textBoxBorder: true,
 			widthPx: 192,
 			heightPx: 96,
+			inlineEffectExtentPx: { left: 0, top: 4, right: 2, bottom: -2 },
 		});
 		expect(image.textBoxText).toEqual(['Hello', '', ' padded ']);
 	});

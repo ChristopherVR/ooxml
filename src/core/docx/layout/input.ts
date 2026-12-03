@@ -93,6 +93,11 @@ export interface LayoutObject {
 	heightPx: number;
 	/** How far the object extends below the baseline (an equation's descent); 0 sits on it. */
 	descentPx?: number;
+	/** The inline shape's vertical effect bounds extend its line box beyond the drawing. */
+	inlineEffectExtentPx?: Pick<
+		NonNullable<import('../inline-model').InlineImage['inlineEffectExtentPx']>,
+		'top' | 'bottom'
+	>;
 	/**
 	 * A chart drawn at this size: the painted SVG markup, or only its frame label.
 	 * `shape` marks a drawing shape painted the same way, whose outline may reach

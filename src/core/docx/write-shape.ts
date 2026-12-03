@@ -9,6 +9,7 @@ import { A_NS, WPS_NS } from './shape-parse';
 import { EMU_PER_PIXEL } from './units';
 import {
 	appendRelativeDrawingSize,
+	drawingEffectExtent,
 	positionElement as position,
 	wrapElement,
 } from './write-drawing-wrap';
@@ -80,7 +81,7 @@ export function buildShapeDrawing(
 	add(
 		holder,
 		attrs(el(doc, WP_NS, 'wp:extent'), { cx: emu(image.widthPx), cy: emu(image.heightPx) }),
-		attrs(el(doc, WP_NS, 'wp:effectExtent'), { l: '0', t: '0', r: '0', b: '0' }),
+		drawingEffectExtent(doc, anchored ? undefined : image.inlineEffectExtentPx),
 	);
 	if (anchored) add(holder, wrapElement(doc, placement ?? { wrap: 'none' }));
 	const docPr = attrs(el(doc, WP_NS, 'wp:docPr'), {

@@ -53,6 +53,16 @@ export function tokenExtent(
 		}
 		const below = Math.min(run.object.descentPx ?? 0, run.object.heightPx);
 		const above = run.object.heightPx - below;
+		const effect = run.object.inlineEffectExtentPx;
+		if (effect) {
+			// The baseline is below the bottom effect. The top effect only increases the line box.
+			return {
+				above: above + effect.bottom + (forLine ? effect.top : 0),
+				below,
+				ascent: above,
+				descent: below,
+			};
+		}
 		return { above, below, ascent: above, descent: below };
 	}
 	if (run?.contentControlTag) return tagExtent;

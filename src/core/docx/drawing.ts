@@ -336,12 +336,21 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 		? textBoxContent(graphicData, context, `txbx${docPr?.getAttribute('id') ?? ''}-`)
 		: undefined;
 	const wordArt = richText && readWordArtStyle(graphicData);
+	const effectExtent = isShapeGraphic ? firstNS(inline, WP_NS, 'effectExtent') : undefined;
+	const edge = (name: string) => emuToPx(effectExtent?.getAttribute(name) ?? null);
+	const inlineEffectExtentPx = {
+		left: edge('l'),
+		top: edge('t'),
+		right: edge('r'),
+		bottom: edge('b'),
+	};
 	return {
 		relId: relId ?? '',
 		partName: '',
 		contentType: 'application/octet-stream',
 		widthPx,
 		heightPx,
+		...(Object.values(inlineEffectExtentPx).some(Boolean) ? { inlineEffectExtentPx } : {}),
 		...definedProps({ altText, title, drawingName, anchored }),
 		unsupported: textBox ? 'Text box' : unsupportedKindLabel(uri),
 		...(diagram ? { diagram } : {}),
