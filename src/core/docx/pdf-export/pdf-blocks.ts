@@ -215,7 +215,7 @@ export function paintParagraph(
 			const mark = line.emptyMark;
 			const markX = x + mark.xPx;
 			const fragment = hooks?.fragment(box, mark, markX, lineTop, line) ?? mark;
-			text.draw(page, fragment, markX, line, lineTop, 0, true);
+			text.draw(page, fragment, markX, line, lineTop, 0, 'empty');
 		}
 		if (
 			line.fragments.some(
@@ -282,6 +282,11 @@ export function paintParagraph(
 				gap,
 			);
 		});
+		if (line.endMark) {
+			const markX = x + line.endMark.xPx;
+			const mark = hooks?.fragment(box, line.endMark, markX, lineTop, line) ?? line.endMark;
+			text.draw(page, mark, markX, line, lineTop, 0, 'end');
+		}
 	}
 	hooks?.endParagraph();
 }

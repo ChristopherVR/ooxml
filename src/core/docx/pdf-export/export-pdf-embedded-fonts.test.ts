@@ -44,6 +44,7 @@ describe('exportDocxPdf embedded fonts', () => {
 		expect(report.embeddedFonts).toEqual(['Chivo']);
 		expect(raw).toMatch(/\/FontFile2/);
 		expect(report.fontMeasurement).toEqual([
+			{ family: 'Calibri', font: null, source: 'estimated' },
 			{ family: 'Chivo', font: 'Chivo', source: 'supplied' },
 		]);
 	});

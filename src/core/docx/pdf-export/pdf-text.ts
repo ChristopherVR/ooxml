@@ -151,7 +151,7 @@ export class DocxPdfText {
 		line: LayoutLine,
 		lineTop: number,
 		gapPx = 0,
-		emptyMark = false,
+		mark?: 'empty' | 'end',
 	): void {
 		const font = this.#font(fragment);
 		if (this.#line !== line) {
@@ -174,6 +174,22 @@ export class DocxPdfText {
 		const baseline = this.#wordBaseline(fragment, line, lineTop + oy) - oy;
 		x += ox;
 		x = (this.leaders?.wordPdfLineXPx(line, fragment, x, (page.width * 4) / 3) ?? x) - ox;
+		if (mark === 'end') {
+			// A structural space is separate from its neighboring text and draws no ink.
+			const size = wordPdfPx(font.sizePx);
+			fillWith(page, fragment.color);
+			if (this.fonts.size || this.fonts.embedAll) {
+				const face =
+					this.fonts.pick(font.family, !!font.bold, !!font.italic, ' ') ?? this.fonts.textLayer;
+				const scale = (fragment.widthPx * 100) / (face.width(' ') * size);
+				page.embeddedText(face, size, x, baseline, ' ', { scale });
+			} else {
+				const base = pdfBaseFont(font.family, !!font.bold, !!font.italic);
+				const scale = (fragment.widthPx * 100) / (pdfTextWidth(' ', base) * size);
+				page.text(base, size, x, baseline, ' ', { scale });
+			}
+			return;
+		}
 		const top = fragment.topPx !== undefined ? lineTop + fragment.topPx : lineTop;
 		if (fragment.contentControlTag) paintContentControlTag(page, fragment, x, top);
 		else if (fragment.background && fragment.widthPx > 0) {
@@ -218,7 +234,7 @@ export class DocxPdfText {
 			const space = this.measurer.widthOf(' ', tabFont);
 			if (fillWith(page, fragment.color))
 				this.#text(page, ' ', tabFont, x, baseline, { ...fragment, widthPx: space }, 0);
-		} else if (text.trim() || emptyMark) {
+		} else if (text.trim() || mark) {
 			const tag = fragment.contentControlTag;
 			fillWith(page, tag ? contentControlTagStyle.text : fragment.color);
 			if (tag) {

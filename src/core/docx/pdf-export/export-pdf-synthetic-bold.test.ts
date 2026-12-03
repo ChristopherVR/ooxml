@@ -36,14 +36,17 @@ describe('PDF export of bold text in a family without a bold face', () => {
 	it('fills and strokes the regular face, keeping its advances', async () => {
 		const content = await pdfContent(run('') + run('<w:b/>'), [regular]);
 		const blocks = content.match(/BT [^]*? ET/g)!;
-		expect(blocks).toHaveLength(2);
+		expect(blocks).toHaveLength(3);
 		expect(blocks[0]).not.toContain(' Tr');
 		expect(blocks[1]).toContain(' 2 Tr');
 		// The pen is the text colour; the width is measured on Word below.
 		expect(content).toMatch(/0 0 0 RG\n0\.608 w 0 J 0 j/);
 		// Same glyphs, same advances: only the render mode differs.
 		const text = (block: string) =>
-			block.replace(/ 2 Tr| 0 Tr/g, '').replace(/ -?[0-9.]+ [0-9.]+ Tm/, ' Tm');
+			block
+				.slice(0, block.indexOf(' TJ') + 3)
+				.replace(/ 2 Tr| 0 Tr/g, '')
+				.replace(/ -?[0-9.]+ [0-9.]+ Tm/, ' Tm');
 		expect(text(blocks[1]!)).toBe(text(blocks[0]!));
 	});
 

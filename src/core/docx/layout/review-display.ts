@@ -6,6 +6,8 @@ import type { LayoutFontSpec } from './measure';
 
 export interface LayoutReviewOptions {
 	reviewDisplayMode?: ReviewDisplayMode;
+	/** Keep paragraph and manual line break marks for PDF text extraction. */
+	includeLineEndMarks?: true;
 	/** A host's supplied fallback face for a grapheme that the requested font lacks. */
 	fontForGrapheme?: (grapheme: string, font: LayoutFontSpec) => string | undefined;
 	/** Whether the host has a symbol-encoded font face for `family` (e.g. Wingdings, Symbol) (#586). */

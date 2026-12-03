@@ -38,7 +38,7 @@ describe('PDF export of italic text in a family without an italic face', () => {
 		const content = await pdfContent(run('') + run('<w:i/>') + run('<w:b/><w:i/>'));
 		const matrices = [...content.matchAll(/1 0 ([\d.]+) -1 [\d.]+ [\d.]+ Tm/g)].map((m) => m[1]);
 		// Regular text stays upright; italic and bold italic lean by Word's slope.
-		expect(matrices).toEqual(['0', '0.333333', '0.333333']);
+		expect(matrices).toEqual(['0', '0', '0.333333', '0', '0.333333', '0']);
 		// The text itself is unchanged (once the TJ offsets of the rounded size are left out).
 		expect(content.replace(/> -?\d+ </g, '').match(/<00010002>/g)).toHaveLength(3);
 	});

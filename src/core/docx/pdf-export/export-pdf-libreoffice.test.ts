@@ -30,7 +30,7 @@ describe('Word PDF export with LibreOffice regression fixtures', () => {
 			page.index,
 			page.spans.filter((span) => span.x > 200),
 		).lines.filter((line) => line.text.startsWith('18pt row height'));
-		expect(right.map((line) => line.text)).toEqual([
+		expect(right.map((line) => line.text.trimEnd())).toEqual([
 			'18pt row height + 20 pt below paragraph',
 			'18pt row height + 20 pt above paragraph',
 			'18pt row height + 20 pt below paragraph + 20 pt above',
@@ -64,7 +64,7 @@ describe('Word PDF export with LibreOffice regression fixtures', () => {
 		const { pdf } = await exportFixture('tdf137655');
 		expect(pdf.pageCount).toBe(2);
 		const continuation = await pdf.page(1);
-		const header = linesOf(continuation).findIndex(({ text }) => text === 'aaaaaaa');
+		const header = linesOf(continuation).findIndex(({ text }) => text.trimEnd() === 'aaaaaaa');
 		expect(header).toBeGreaterThanOrEqual(0);
 		const rows = linesOf(continuation).slice(header + 1, header + 20);
 		expect(rows.map(({ text }) => compact(text))).toEqual(
@@ -79,7 +79,7 @@ describe('Word PDF export with LibreOffice regression fixtures', () => {
 		expect(pdf.pageCount).toBe(3);
 		const first = await pdf.page(0);
 		const last = await pdf.page(2);
-		expect(linesOf(first).map(({ text }) => text)).toContain('Talking Points');
+		expect(linesOf(first).map(({ text }) => text.trimEnd())).toContain('Talking Points');
 		expect(compact(last.spans.map(({ text }) => text).join(' '))).toContain(
 			'Lynccontactlistforquickcalling.',
 		);
@@ -105,12 +105,12 @@ describe('Word PDF export with LibreOffice regression fixtures', () => {
 		const first = linesOf(await pdf.page(0));
 		const second = linesOf(await pdf.page(1));
 		expect(first.map(({ text }) => compact(text))).toContain('Keep-with-nextparagraph');
-		expect(first.map(({ text }) => text)).toContain('Inner table A1');
+		expect(first.map(({ text }) => text.trimEnd())).toContain('Inner table A1');
 		const rowNumbers = [...first, ...second].flatMap(
-			({ text }) => /^Inner table A(\d+)$/u.exec(text)?.[1] ?? [],
+			({ text }) => /^Inner table A(\d+)$/u.exec(text.trimEnd())?.[1] ?? [],
 		);
 		expect(rowNumbers).toEqual(Array.from({ length: 56 }, (_, index) => String(index + 1)));
-		expect(second.at(-1)?.text).toBe('Inner table A56');
+		expect(second.at(-1)?.text.trimEnd()).toBe('Inner table A56');
 	});
 
 	it.each([

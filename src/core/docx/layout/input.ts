@@ -268,6 +268,8 @@ export interface LayoutParagraph {
 	runs: LayoutRun[];
 	/** The paragraph mark font when it supplies line metrics. */
 	emptyLineFont?: import('./measure').LayoutFontSpec;
+	/** Font of the trailing space Word writes for the paragraph mark in PDF. */
+	paragraphMarkFont?: import('./measure').LayoutFontSpec;
 	/** The final line carries only a table cell mark, which can be excluded from row height. */
 	hideCellEndMark?: true;
 	align?: ParagraphAlign;

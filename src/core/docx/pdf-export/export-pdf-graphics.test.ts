@@ -181,7 +181,7 @@ describe('exportDocxPdf graphics', () => {
 		const { model } = await docx('<w:p/>' + para('Middle') + '<w:p/>');
 		const { bytes } = await exportDocxPdf(model, { measurer });
 		const { text } = inspect(bytes);
-		expect(text.split('|')).toEqual([' ', 'Middle', ' ']);
+		expect(text.split('|')).toEqual([' ', 'Middle', ' ', ' ']);
 	});
 
 	it('writes the blank paragraph mark within a table cell', async () => {
@@ -194,7 +194,7 @@ describe('exportDocxPdf graphics', () => {
 		const { text } = inspect(bytes);
 		const [mark, ...title] = text.split('|');
 		expect(mark).toBe(' ');
-		expect(title.join('')).toBe('Title');
+		expect(title.join('')).toBe('Title ');
 	});
 
 	it('collapses the required empty paragraph immediately after a nested table', async () => {
@@ -571,7 +571,7 @@ describe('exportDocxPdf graphics', () => {
 		});
 		const { bytes, report } = await exportDocxPdf(model, { measurer });
 		const pdf = inspect(bytes);
-		expect(pdf.text.split('|')).toEqual(['DRAFT', 'Head', 'Body']);
+		expect(pdf.text.split('|')).toEqual(['DRAFT', 'Head', ' ', 'Body', ' ']);
 		expect(pdf.content).toMatch(/\/GS\d gs\n0\.707107 -0\.707107 0\.707107 0\.707107 408 528 cm/);
 		expect(pdf.raw).toMatch(/\/GS\d << \/ca 0\.5 \/CA 0\.5 >>/);
 		expect(omittedKinds(report)).not.toContain('watermark');
@@ -701,7 +701,7 @@ describe('exportDocxPdf graphics', () => {
 		// 24 pt from each edge (32 px), 1.5 pt wide (2 px), red.
 		expect(pdf.content).toContain('1 0 0 rg\n32 32 752 2 re\nf');
 		expect(pdf.content).toContain('32 32 2 992 re\nf');
-		expect(pdf.text).toBe('one |two |three|four|1|2');
+		expect(pdf.text).toBe('one |two |three| |four| |1|2');
 		expect(report.omitted).toEqual([]);
 		// Word's PDF: line numbers end 0.25 in left of the text, on the line's baseline.
 		expect(pdf.content).toMatch(/1 0 0 -1 (\d+(\.\d+)?) [\d.]+ Tm[^\n]*\(1\) Tj/);

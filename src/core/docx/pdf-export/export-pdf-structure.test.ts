@@ -107,7 +107,7 @@ describe('exportDocxPdf navigation and structure', () => {
 		expect(pdf.raw).toContain('/StructParents 0');
 		expect(pdf.raw).toContain('/Tabs /S');
 		expect(pdf.content).toMatch(
-			/\/H1 <<\/MCID 0>> BDC\n(?:[^\n]*\n)?BT [^\n]*\(Intro\) Tj ET[^\n]*\nEMC/,
+			/\/H1 <<\/MCID 0>> BDC\n(?:[^\n]*\n)?BT [^\n]*\(Intro\) Tj ET[^\n]*\nBT [^\n]*\( \) Tj ET[^\n]*\nEMC/,
 		);
 		expect(pdf.content).toMatch(
 			/\/Link <<\/MCID \d+>> BDC\n(?:[^\n]*\n)?BT [^\n]*\(the \) Tj[^\n]*\n(?:[^\n]*\n)?BT [^\n]*\(site ?\) Tj[^\n]*\nEMC\n\/P <<\/MCID/,
@@ -133,7 +133,7 @@ describe('exportDocxPdf navigation and structure', () => {
 		);
 		const pdf = inspect((await exportDocxPdf(zip.model, { measurer })).bytes);
 		expect(pdf.content).toMatch(
-			/\/Artifact <<\/Type \/Pagination \/Subtype \/Footer>> BDC\n[^]*?\(Footer \) Tj[^]*?\(text\) Tj[^\n]*\nEMC$/,
+			/\/Artifact <<\/Type \/Pagination \/Subtype \/Footer>> BDC\n[^]*?\(Footer \) Tj[^]*?\(text\) Tj[^]*?\( \) Tj[^\n]*\nEMC$/,
 		);
 	});
 

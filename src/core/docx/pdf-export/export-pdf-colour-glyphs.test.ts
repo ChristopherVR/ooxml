@@ -32,11 +32,11 @@ async function streamOf(text: string, data: Uint8Array, color = '') {
 	return out.join('\n');
 }
 
-/** The page content: its colour operators and text operators in order. */
+/** The page colours and text operators for the 18 pt glyphs under test. */
 const operators = (stream: string) =>
 	[
 		...stream.matchAll(
-			/^([\d. ]+) rg$|^BT .* ([\d.]+) ([\d.]+) Tm .*\[(<[^\]]*>)[^\]]*\] TJ ET$/gm,
+			/^([\d. ]+) rg$|^(?:BT )?\/E\d+ 24 Tf .* ([\d.]+) ([\d.]+) Tm .*\[(<[^\]]*>)[^\]]*\] TJ(?: ET)?$/gm,
 		),
 	].map((m) => (m[1] ? `rg ${m[1]}` : `Tm ${m[2]} ${m[4]}`));
 

@@ -306,6 +306,7 @@ export async function exportDocxPdf(
 	// Deletions shown in balloons leave the text, as Word's "Show revisions in balloons" does.
 	const layout = layoutDocumentModel(projected.model, measurer, {
 		reviewDisplayMode: mode === 'all' && balloonMode === 'all' ? 'simple' : mode,
+		includeLineEndMarks: true,
 		...(glyphFallback ? { fontForGrapheme: glyphFallback } : {}),
 		...(hasSymbolFont ? { hasSymbolFont } : {}),
 		...(options.oversizedCantSplitRow
@@ -325,6 +326,7 @@ export async function exportDocxPdf(
 		measurer,
 		{
 			reviewDisplayMode: mode,
+			includeLineEndMarks: true,
 			...(glyphFallback ? { fontForGrapheme: glyphFallback } : {}),
 			...(hasSymbolFont ? { hasSymbolFont } : {}),
 		},

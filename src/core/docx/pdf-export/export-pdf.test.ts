@@ -91,7 +91,21 @@ describe('exportDocxPdf', () => {
 		const objects = content.match(/\bBT\b[^]*?\bET\b/g) ?? [];
 		expect(objects).toHaveLength(2);
 		expect(objects.every((object) => object.includes(' TJ'))).toBe(true);
-		expect(content).toMatch(/\bET\s+0 0 0 rg\s+BT\b/);
+		expect(content).toMatch(/\bET(?: 100 Tz)?\s+0 0 0 rg\s+BT\b/);
+	});
+
+	it('writes spaces for a manual break and a styled paragraph mark', async () => {
+		const { model } = await docx(`<w:p><w:pPr><w:rPr><w:rFonts w:ascii="Times New Roman"/>
+			<w:sz w:val="32"/></w:rPr></w:pPr><w:r><w:t>A</w:t></w:r>
+			<w:r><w:rPr><w:rFonts w:ascii="Verdana"/><w:sz w:val="28"/></w:rPr><w:br/></w:r>
+			<w:r><w:t>B</w:t></w:r></w:p>`);
+		const { bytes } = await exportDocxPdf(model, {
+			fonts: [{ family: 'Calibri', data: syntheticTrueType() }],
+		});
+		const { spans } = await (await openPdf(bytes)).page(0);
+		expect(spans.map(({ text }) => text).join('')).toBe('A B ');
+		expect(spans[1]?.fontSize).toBeCloseTo(14.04, 2);
+		expect(spans.at(-1)?.fontSize).toBeCloseTo(15.96, 2);
 	});
 
 	it('fits enabled standard ligatures and preserves their text in the exported PDF', async () => {
@@ -109,7 +123,7 @@ describe('exportDocxPdf', () => {
 		const { bytes } = await exportDocxPdf(narrow, { fonts });
 		expect(await pdfLines(bytes)).toEqual([['ABAB', 'AB', 'AB']]);
 		const { spans } = await (await openPdf(bytes)).page(0);
-		expect(spans.map(({ text }) => text).join('')).toBe('AB ABABAB');
+		expect(spans.map(({ text }) => text).join('')).toBe('AB AB ABAB ');
 		expect(inspect(bytes).content).toMatch(/<[\da-f]{4}> <00410042>/i);
 	});
 
@@ -122,7 +136,7 @@ describe('exportDocxPdf', () => {
 		const { model } = await docx(paragraph('A'));
 		const { bytes } = await exportDocxPdf(model, { fonts: [{ family: 'Calibri', data }] });
 		// Word stores 470 / 2048 em as 230 thousandths in the PDF font.
-		expect(inspect(bytes).raw).toContain('/W [0 [244 230]]');
+		expect(inspect(bytes).raw).toContain('/W [0 [244 230 146]]');
 	});
 
 	it('starts a run on the device advance when text changes baseline', async () => {
@@ -134,7 +148,7 @@ describe('exportDocxPdf', () => {
 		const { bytes } = await exportDocxPdf(model, { fonts });
 		const { content } = inspect(bytes);
 		const starts = [...content.matchAll(/\b1 0 0 -1 ([\d.]+) [\d.]+ Tm/g)];
-		expect(starts).toHaveLength(2);
+		expect(starts).toHaveLength(3);
 		// The first two glyphs advance 55 and 64 device units at 1/600 inch each.
 		expect((Number(starts[1]?.[1]) - Number(starts[0]?.[1])) * 0.75).toBeCloseTo(14.28, 5);
 	});
@@ -147,7 +161,7 @@ describe('exportDocxPdf', () => {
 		const fonts = [{ family: 'Calibri', data: syntheticTrueType() }];
 		const { bytes } = await exportDocxPdf(model, { fonts });
 		const starts = [...inspect(bytes).content.matchAll(/\b1 0 0 -1 ([\d.]+) [\d.]+ Tm/g)];
-		expect(starts).toHaveLength(2);
+		expect(starts).toHaveLength(3);
 		// The 1.9 em nominal advance takes a net 0.001 em device correction across the two spaces.
 		expect((Number(starts[1]?.[1]) - Number(starts[0]?.[1])) * 0.75).toBeCloseTo(20.96496, 5);
 	});
@@ -216,7 +230,7 @@ describe('exportDocxPdf', () => {
 				? [{ family: 'Symbol', data: syntheticTrueType([[0xf0b7, 1]], 0) }]
 				: [];
 		const { bytes } = await exportDocxPdf(model, { measurer, fonts });
-		expect(inspect(bytes).texts.filter(Boolean).join('\n')).toBe(item.extracted);
+		expect(inspect(bytes).texts.filter(Boolean).join('\n').trimEnd()).toBe(item.extracted);
 	});
 
 	it.each([
@@ -356,7 +370,7 @@ describe('exportDocxPdf', () => {
 		expect(pdf.pages).toBe(1);
 		expect(pdf.raw).toContain('/MediaBox [0 0 612 792]');
 		expect(pdf.raw).not.toContain('/Subtype /Image');
-		expect(pdf.text).toBe('Hello PDFSecond (line)');
+		expect(pdf.text).toBe('Hello PDF Second (line) ');
 		expect(pdf.raw).toContain('/BaseFont /Helvetica-Bold');
 		expect(report.pages).toBe(1);
 		expect(report.substitutedFonts).toContainEqual({
@@ -418,7 +432,7 @@ describe('exportDocxPdf', () => {
 		const pdf = inspect(some.bytes);
 		expect(pdf.pages).toBe(2);
 		expect(some.report.pages).toBe(2);
-		expect(pdf.texts).toEqual(['TwoPage 2', 'ThreePage 3']);
+		expect(pdf.texts).toEqual(['Two Page 2 ', 'Three Page 3 ']);
 		await expect(exportDocxPdf(model, { measurer, pages: { from: 9, to: 9 } })).rejects.toThrow(
 			RangeError,
 		);

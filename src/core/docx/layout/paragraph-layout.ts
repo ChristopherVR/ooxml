@@ -1015,6 +1015,25 @@ function measureParagraph(
 				...(font.italic ? { italic: true } : {}),
 			};
 		}
+		const last = aligned.at(-1);
+		const breakToken = line.nextToken === undefined ? undefined : tokens[line.nextToken - 1];
+		const lineBreak = breakToken?.kind === 'lineBreak';
+		const markFont = paragraph.paragraphMarkFont;
+		if (markFont && last && (index === lastIndex || lineBreak)) {
+			const endFont = lineBreak ? (fonts[breakToken.runIndex] ?? markFont) : markFont;
+			const widthPx = measurer.widthOf(' ', endFont);
+			line.endMark = {
+				text: ' ',
+				runIndex: -1,
+				xPx: line.rightToLeft ? (aligned[0]?.xPx ?? startX) - widthPx : last.xPx + last.widthPx,
+				widthPx,
+				fontFamily: endFont.family,
+				fontSizePt: endFont.sizePx * 0.75,
+				...(endFont.fallback ? { fontFallback: endFont.fallback } : {}),
+				...(endFont.bold ? { bold: true } : {}),
+				...(endFont.italic ? { italic: true } : {}),
+			};
+		}
 	}
 
 	// Borders sit outside the text: top and bottom lines (with their gaps) add to the height, and

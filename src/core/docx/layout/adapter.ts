@@ -870,6 +870,9 @@ export function adaptDocumentModel(
 						: undefined,
 				emptyLineFont:
 					mark || legacyPictureLeading ? fontOf(withFontFallback(mark ?? markRun())) : undefined,
+				paragraphMarkFont: options.includeLineEndMarks
+					? fontOf(withFontFallback(mark ?? markRun()))
+					: undefined,
 				align:
 					paragraph.runs.find((run) => run.image?.horizontalRule)?.image?.horizontalRule?.align ??
 					resolved.align ??
