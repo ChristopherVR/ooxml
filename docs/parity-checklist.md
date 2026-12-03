@@ -347,6 +347,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Calc PDF cell text uses standard Latin ligatures from supplied fonts and preserves
       the original text for selection and extraction.
 - [x] **P2** Calc PDF embeds glyph advances at Calc's whole-thousandth-of-an-em precision.
+- [x] **P2** Calc PDF rounds worksheet drawing font heights to the same printer grid as
+      chart text, including equation fallback text.
 - [x] **P2** Calc PDF positions unscaled, uncentered worksheet margins on the printer grid.
       The hidden named-ranges workbook matches the reference.
 - [x] **P2** Calc PDF centers horizontally centered worksheets in whole document twips before

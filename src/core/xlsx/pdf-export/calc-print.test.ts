@@ -999,5 +999,7 @@ it('prints the complete equation fallback using its authored font', async () => 
 	const { bytes: output, report } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
 	expect(report.pages).toBe(1);
 	const pdf = await openPdf(output);
-	expect((await pdf.page(0)).spans.map(({ text }) => text)).toEqual(['"Type equation here."']);
+	const { spans } = await pdf.page(0);
+	expect(spans.map(({ text }) => text)).toEqual(['"Type equation here."']);
+	expect(spans[0]?.fontSize).toBeCloseTo(10.998, 3);
 });
