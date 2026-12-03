@@ -131,6 +131,14 @@ describe('estimateMediaDurationFromPrefix', () => {
 		expect(asked.length).toBeGreaterThan(1);
 	});
 
+	it('defers a moov after the media data without inflating it twice', async () => {
+		const mp4 = join(ftyp, box('mdat', noise(5_000_000)), box('moov', mvhd(1000, 9000)));
+		const { value, asked } = await fromPrefix(mp4);
+		expect(value).toBeNull();
+		expect(Math.max(...asked)).toBeLessThanOrEqual(2 * 1024 * 1024);
+		expect(asked.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(mp4.length);
+	});
+
 	it.each([
 		[
 			'an MP4 with moov after the media data',
@@ -160,6 +168,10 @@ describe('estimateMediaDurationFromPrefix', () => {
 	});
 });
 
+interface Streaming {
+	internalStream: (type: string) => { on(event: string, fn: (chunk: Uint8Array) => void): unknown };
+}
+
 describe('readZipEntryPrefix', () => {
 	it('returns the first bytes of a deflated entry and stops inflating', async () => {
 		const content = cbrMp3(3_000_000);
@@ -168,8 +180,20 @@ describe('readZipEntryPrefix', () => {
 		});
 		const loaded = await JSZip.loadAsync(await zip.generateAsync({ type: 'uint8array' }));
 		const file = loaded.file('ppt/media/media1.mp3')!;
+		let emitted = 0;
+		const original = (file as unknown as Streaming).internalStream.bind(file);
+		(file as unknown as Streaming).internalStream = (type: string) => {
+			const stream = original(type);
+			stream.on('data', (chunk: Uint8Array) => {
+				emitted += chunk.length;
+			});
+			return stream;
+		};
 		const prefix = await readZipEntryPrefix(file, 70_000);
 		expect(prefix.length).toBe(70_000);
+		// Inflation paused near the requested size, far below the 3 MB entry.
+		expect(emitted).toBeLessThan(600_000);
+		(file as unknown as Streaming).internalStream = original;
 		expect(Array.from(prefix.subarray(0, 4))).toEqual(MP3_FRAME);
 		expect(prefix).toEqual(content.subarray(0, 70_000));
 		// Asking for more than the entry holds returns all of it.

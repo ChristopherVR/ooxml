@@ -120,7 +120,8 @@ Additional round-trip and rendering tests cover the work removed from common edi
   data, from the first kilobytes of the part when the archive's central directory gives its size,
   instead of inflating a deflated multi-megabyte part at load. Anything else reads the whole part
   as before. The test asserts how many bytes are requested and that the duration equals the
-  whole-file one.
+  whole-file one. An MP4 whose `moov` box comes after the media data is deferred to the
+  whole-part read, since each prefix read restarts inflation at byte 0.
   `src/core/pptx/core/utils/media-duration-prefix.test.ts`.
 - Visio reuses the edit worker, reads drawing parts with the read-only parser, and keeps the
   visible SVG when an edit changes a different page. A text-sizing test checks reads of an

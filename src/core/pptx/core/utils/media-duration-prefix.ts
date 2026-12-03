@@ -5,7 +5,7 @@
  * read a few kilobytes of header dominated the load of decks with narration. When the archive
  * tells us the part's total size, the formats whose duration lives at the start of the file can
  * be read from a prefix: an MP3 (first frame, optional VBR header, and the total length) and an
- * ISO-BMFF file whose `moov` box precedes its media data. Every other case answers `null`, and the
+ * ISO-BMFF file whose `moov` box sits within the first couple of megabytes, before the media data. Every other case answers `null`, and the
  * caller reads the whole part exactly as before, so a duration never changes, only how much is
  * inflated to get it.
  *
@@ -24,6 +24,12 @@ const MIN_PREFIX_BYTES = 512 * 1024;
 const FIRST_READ_BYTES = 64 * 1024;
 /** The most this module inflates before it gives up and lets the caller read everything. */
 const MAX_PREFIX_BYTES = 8 * 1024 * 1024;
+/**
+ * The most an ISO-BMFF probe requests across all its reads. A `moov` box that has not shown up
+ * within this much of the start means the media data comes first, and every read restarts the
+ * inflation at byte 0, so the whole-part read is cheaper.
+ */
+const MAX_MOOV_PROBE_BYTES = 2 * 1024 * 1024;
 /** Bytes after an MP3's first frame that must be present for its header checks to match. */
 const MP3_FRAME_SLACK = 4096;
 
@@ -45,7 +51,12 @@ async function isoBmffDuration(
 		if (plan.status === 'found') {
 			return estimateIsoBmffDurationMs(prefix.subarray(0, plan.end));
 		}
-		if (plan.status === 'unknown' || plan.bytes > MAX_PREFIX_BYTES || plan.bytes > totalBytes) {
+		if (
+			plan.status === 'unknown' ||
+			plan.bytes > MAX_PREFIX_BYTES ||
+			plan.bytes > MAX_MOOV_PROBE_BYTES ||
+			plan.bytes > totalBytes
+		) {
 			return null;
 		}
 		prefix = await read(plan.bytes);
