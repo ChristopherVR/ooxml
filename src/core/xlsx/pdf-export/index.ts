@@ -50,6 +50,8 @@ import { calcPivotPrint } from './calc-pivot-print';
 import { calcCompactCells, calcCompactReports, calcCompactText } from './calc-pivot-compact';
 import { refreshedPivotsOnPage } from './calc-pivot-paint-refresh';
 import { SourceIndex } from '../read/package';
+import { sheetSparklineGroups } from '../read/sparklines';
+import { SheetOverlayIndex } from '../layout/sheet-overlay-index';
 import { pairKerning } from '../../text/truetype/kerning';
 import { PIXELS_PER_INCH } from '../../units/constants';
 
@@ -201,7 +203,23 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 			},
 			calcProfile ? displayScale : undefined,
 		);
+		const sparklineGroups = calcProfile ? sheetSparklineGroups(sheet) : [];
+		const sparklineBounds = sparklineGroups.flatMap(({ sparklines }) =>
+			sparklines.flatMap(({ host }) => {
+				const { row, col } = host.start;
+				if (metrics.isRowHidden(row) || metrics.isColHidden(col)) return [];
+				return [
+					{
+						x: metrics.colLeft(col),
+						y: metrics.rowTop(row),
+						w: metrics.colWidth(col),
+						h: metrics.rowHeight(row),
+					},
+				];
+			}),
+		);
 		const printBounds = [
+			...sparklineBounds,
 			...drawings.map(({ bounds }) => bounds),
 			...(calcProfile ? hiddenDrawingBounds(sheet, metrics) : []),
 		];
@@ -255,11 +273,13 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		);
 		const tableStyleAt = calcProfile ? calcTableStyles(workbook, sheet) : undefined;
 		const pivotView = calcPivots[index];
+		const overlay = sparklineGroups.length ? new SheetOverlayIndex(sheet) : undefined;
 		const baseViewAt = (row: number, col: number, merged = false) => {
 			const tableStyle = tableStyleAt?.(row, col);
 			const view = cellView(printValues, index, row, col, cf, {
 				merged,
 				calcPrint: calcProfile,
+				...(overlay && { overlay }),
 				...(tableStyle ? { tableStyle } : {}),
 			});
 			if (calcProfile && view.text) {
@@ -432,7 +452,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 							textCells.push({ c, col, view, box: mergedBox, clip: box });
 						} else textCells.push({ c, col, view, box });
 					}
-					if (view.icon || view.sparkline || view.picture)
+					if (view.icon || (!calcProfile && view.sparkline) || view.picture)
 						omit('cell decoration', 'A cell icon, sparkline or in-cell picture was left out.');
 				}
 				for (const { c, col, view, box, clip, spillRight: pivotSpill } of textCells) {

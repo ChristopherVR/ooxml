@@ -282,7 +282,14 @@ export function cellView(
 	if (conditional?.dataBar) view.dataBar = conditional.dataBar;
 	if (conditional?.icon) view.icon = conditional.icon;
 	if (sheet.preserved.has('extLst')) {
-		const sparkline = sparklineViewAt(workbook, sheetIndex, row, col, overlay?.sparklineGroups);
+		const sparkline = sparklineViewAt(
+			workbook,
+			sheetIndex,
+			row,
+			col,
+			overlay?.sparklineGroups,
+			options.calcPrint,
+		);
 		if (sparkline) view.sparkline = sparkline;
 	}
 

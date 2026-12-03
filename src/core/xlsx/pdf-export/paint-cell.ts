@@ -10,6 +10,7 @@ import type { BordersView, CellView, DataBarView, EdgeView, FontView } from '../
 import { formatGeneral } from '../numfmt/general';
 import { isEastAsianLetter } from '../../text/east-asian';
 import { CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
+import { paintCalcSparkline } from './paint-sparkline';
 import type { calcPrintFills } from './calc-print-fills';
 
 export function fillRect(page: PdfVectorPage, box: PixelBox, color: string): void {
@@ -142,8 +143,10 @@ export function paintCellSurface(
 		} else warn('Gradient cell fills were left out.');
 	}
 	const edges = view.borders;
-	if (!view.dataBar && !edges.diagonalUp && !edges.diagonalDown) return;
+	const sparkline = calcProfile ? view.sparkline : undefined;
+	if (!sparkline && !view.dataBar && !edges.diagonalUp && !edges.diagonalDown) return;
 	const decorate = () => {
+		if (sparkline) paintCalcSparkline(page, sparkline, box);
 		if (view.dataBar && calcProfile) paintCalcDataBar(page, view.dataBar, box);
 		else if (view.dataBar) {
 			const { start = 0, fraction, color } = view.dataBar;

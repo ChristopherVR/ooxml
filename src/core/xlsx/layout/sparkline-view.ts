@@ -187,6 +187,7 @@ export function sparklineView(
 	data: SparklineData,
 	scale: SparklineScale | undefined,
 	theme: ThemePalette,
+	calcPrint = false,
 ): SparklineView {
 	const colors = resolveColors(group, theme);
 	const view: SparklineView = {
@@ -226,7 +227,7 @@ export function sparklineView(
 	} else {
 		const dates = group.dateAxis && data.dates ? extent(data.dates) : undefined;
 		const slot = dates ? 1 / Math.max(1, dates.max - dates.min + 1) : 1 / n;
-		const w = slot * (1 - COLUMN_GAP);
+		const w = slot * (calcPrint ? 0.7 : 1 - COLUMN_GAP);
 		// Columns grow from zero, or from the scale's edge when zero is outside it.
 		const base = yOf(Math.max(scale.min, Math.min(scale.max, 0)));
 		values.forEach((v, i) => {
@@ -240,9 +241,11 @@ export function sparklineView(
 			// A flat scale: every column fills the cell.
 			else if (!range) [top, bottom] = [0, 1];
 			else [top, bottom] = [Math.min(base, yOf(v)), Math.max(base, yOf(v))];
-			const centre = flip(slot / 2 + position * (1 - slot));
+			const left = calcPrint
+				? flip(position) * (1 - slot)
+				: flip(slot / 2 + position * (1 - slot)) - w / 2;
 			const color = pointColor(group, v, i, facts, colors, false) ?? view.color;
-			view.columns.push({ x: centre - w / 2, y: top, w, h: bottom - top, color });
+			view.columns.push({ x: left, y: top, w, h: bottom - top, color });
 		});
 	}
 	if (group.type === 'stacked') {

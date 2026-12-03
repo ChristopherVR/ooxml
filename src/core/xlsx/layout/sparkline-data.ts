@@ -134,6 +134,7 @@ export function sparklineViewAt(
 	row: number,
 	col: number,
 	groupCache?: Map<SparklineGroup, SparklineData[]>,
+	calcPrint = false,
 ): SparklineView | undefined {
 	const sheet = workbook.sheets[sheetIndex];
 	if (!sheet || !sheet.preserved.has('extLst')) return undefined;
@@ -159,5 +160,6 @@ export function sparklineViewAt(
 		data[at] ?? { values: [] },
 		sparklineScale(group, data, at),
 		workbook.theme,
+		calcPrint,
 	);
 }

@@ -51,6 +51,24 @@ it('reserves the Calc header line for a picture on the first page', async () => 
 	expect(pictureHeader).toBeGreaterThan(withoutHeader!);
 });
 
+it('prints a Calc sheet with a sparkline and no stored cell values', async () => {
+	const workbook = createWorkbook({ sheets: ['Data', 'Summary'] });
+	const edit = createEditSession(workbook);
+	edit.setRangeValues(0, { row: 0, col: 0 }, [[2, -1, 3]]);
+	edit.createSparklineGroup(1, 'Data!A1:C1', parseRange('F1')!, {
+		type: 'column',
+		negative: true,
+		colorSeries: { rgb: '376092' },
+		colorNegative: { rgb: 'D00000' },
+	});
+	const { bytes, report } = await exportXlsxPdf(workbook, { printProfile: 'calc', sheets: [1] });
+	expect(report.pages).toBe(1);
+	expect(report.omitted).toEqual([]);
+	const page = await (await openPdf(bytes)).page(0);
+	const bars = page.rules.filter(({ kind, filled, x0 }) => kind === 'rect' && filled && x0 > 250);
+	expect(bars.map(({ color }) => color)).toEqual(['#376092', '#d00000', '#376092']);
+});
+
 it('prints a vector gradient for Calc data bars', async () => {
 	const bytes = readFileSync(new URL('../__fixtures__/excel-features.xlsx', import.meta.url));
 	const result = await exportXlsxPdf(await loadXlsx(bytes), { printProfile: 'calc' });
