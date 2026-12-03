@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { RECTS_SNIPS_PRESET_DEFINITIONS } from './preset-shape-definitions-rects-snips';
+import { evaluatePresetShape } from './preset-shape-evaluator';
 
 const REQUIRED_SHAPES = [
 	'round1Rect',
@@ -76,6 +77,11 @@ describe('preset shape geometry — rects/snips/foldedCorner/teardrop/corner', (
 
 	it('teardrop default adj is 100000 (nominal point)', () => {
 		expect(RECTS_SNIPS_PRESET_DEFINITIONS.teardrop?.avLst?.adj).toBe(100000);
+	});
+
+	it('leaves the top left square when only the top right is snipped', () => {
+		const shape = evaluatePresetShape('snipRoundRect', 200, 100, { adj1: 0, adj2: 50000 });
+		expect(shape?.paths[0]?.d).toBe('M 0 0 L 150 0 L 200 50 L 200 100 L 0 100 L 0 0 Z');
 	});
 
 	it('teardrop bulges its point OUTWARDS through the frame corner', () => {

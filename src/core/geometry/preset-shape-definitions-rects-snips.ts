@@ -8,7 +8,7 @@
  *  • `round1Rect`       — 1 rounded corner (top-right). adj1 = radius/ss.
  *  • `round2SameRect`   — 2 same-side rounded corners (top). adj1 + adj2.
  *  • `round2DiagRect`   — 2 diagonal rounded corners (TL + BR). adj1 + adj2.
- *  • `snipRoundRect`    — 1 snipped (TL) + 1 rounded (TR). adj1 + adj2.
+ *  • `snipRoundRect`    — 1 rounded (TL) + 1 snipped (TR). adj1 + adj2.
  *  • `snip1Rect`        — 1 chamfered corner (TR). adj1.
  *  • `snip2SameRect`    — 2 same-side chamfered corners (top). adj1 + adj2.
  *  • `snip2DiagRect`    — 2 diagonal chamfered corners (TR + BL). adj1 + adj2.
@@ -137,8 +137,7 @@ const round2DiagRect: PresetShapeGeometryDefinition = {
 	],
 };
 
-// snipRoundRect — top-left snipped (chamfered) by adj1, top-right rounded by
-// adj2.
+// snipRoundRect — adj1 rounds the top-left corner and adj2 snips the top-right corner.
 const snipRoundRect: PresetShapeGeometryDefinition = {
 	name: 'snipRoundRect',
 	avLst: { adj1: 16667, adj2: 16667 },
@@ -148,14 +147,7 @@ const snipRoundRect: PresetShapeGeometryDefinition = {
 		gd('x1', '*/ ss a1 100000'),
 		gd('x2', '*/ ss a2 100000'),
 		gd('x3', '+- r 0 x2'),
-		// COM-measured at 200x100pt: `l`/`t` inset by the SNIPPED top-left
-		// corner's fillet factor (`x1 * (1 - cos45deg)`, the same factor as a
-		// ROUNDED corner elsewhere in this family - not the chamfer's own tight
-		// `leg/2` value, so this is a COM-measured fact rather than a re-derived
-		// one). `r` insets by the ROUNDED top-right corner's `radius/2`
-		// (`x2 * 0.5` - the mathematically tight value for a fillet's 45deg
-		// touch point measured from BOTH adjacent edges, halved since only one
-		// edge, `r`, carries it here). `b` stays full (bottom corners square).
+		// The text bounds inset the round side by its 45° tangent and the snip side by half its leg.
 		gd('ilTL', '*/ x1 29289 100000'),
 		gd('ilTR', '*/ x2 1 2'),
 	],
@@ -163,12 +155,13 @@ const snipRoundRect: PresetShapeGeometryDefinition = {
 	pathLst: [
 		{
 			commands: [
-				{ kind: 'moveTo', x: 'l', y: 'x1' },
-				{ kind: 'lnTo', x: 'x1', y: 't' },
+				{ kind: 'moveTo', x: 'x1', y: 't' },
 				{ kind: 'lnTo', x: 'x3', y: 't' },
-				{ kind: 'arcTo', wR: 'x2', hR: 'x2', stAng: '3cd4', swAng: 'cd4' },
+				{ kind: 'lnTo', x: 'r', y: 'x2' },
 				{ kind: 'lnTo', x: 'r', y: 'b' },
 				{ kind: 'lnTo', x: 'l', y: 'b' },
+				{ kind: 'lnTo', x: 'l', y: 'x1' },
+				{ kind: 'arcTo', wR: 'x1', hR: 'x1', stAng: 'cd2', swAng: 'cd4' },
 				{ kind: 'close' },
 			],
 		},
