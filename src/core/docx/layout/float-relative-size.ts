@@ -59,8 +59,8 @@ function heightBase(
 		case 'bottomMargin':
 			return page.marginBottomPx;
 		case 'insideMargin':
-			return page.insideOnRight ? page.marginBottomPx : page.marginTopPx;
 		case 'outsideMargin':
+			// Word uses the bottom on odd pages and the top on even pages for both references.
 			return page.insideOnRight ? page.marginTopPx : page.marginBottomPx;
 	}
 }
@@ -74,23 +74,16 @@ export function sizeRelativeFloat(
 	const { width, height } = float.relativeSize;
 	const effects = float.effectExtentPx;
 	const widthPx = width
-		? relativeSizePx(
-				width,
-				widthBase(page, width.from),
-				effects?.left ?? 0,
-				effects?.right ?? 0,
-			)
+		? relativeSizePx(width, widthBase(page, width.from), effects?.left ?? 0, effects?.right ?? 0)
 		: float.widthPx;
 	const heightPx = height
-		? relativeSizePx(
-				height,
-				heightBase(page, height.from),
-				effects?.top ?? 0,
-				effects?.bottom ?? 0,
-			)
+		? relativeSizePx(height, heightBase(page, height.from), effects?.top ?? 0, effects?.bottom ?? 0)
 		: float.heightPx;
 	const { relativeSize: _size, paintAtSize, ...anchor } = float;
-	const paint = widthPx !== float.widthPx || heightPx !== float.heightPx ? paintAtSize?.(widthPx, heightPx) : undefined;
+	const paint =
+		widthPx !== float.widthPx || heightPx !== float.heightPx
+			? paintAtSize?.(widthPx, heightPx)
+			: undefined;
 	return { ...anchor, widthPx, heightPx, ...paint };
 }
 
