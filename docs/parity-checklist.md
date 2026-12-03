@@ -933,6 +933,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       separately, use the automatic distance when the authored distance is zero, and place each
       digit with its rounded advance. Native controls cover 11 and 12 pt Calibri, explicit and
       automatic distances, and the change from two digits to three.
+- [x] **P2** Paint isolated solid paragraph side borders on the PDF printer grid, one rectangle
+      per text line. Native controls cover both sides, paragraph spacing and two-column sections.
+      Page 3 of `tdf164905` now matches Word in the side border pixels.
+- [ ] **P2** Resolve legacy left and right indents for bidirectional paragraphs. An asymmetric
+      pair of indents shifts the text and side borders away from their native Word positions.
 - [x] **P2** Honor legacy floating-table position for margin-anchored tables and pictures positioned
       outside a table cell. Export isolated solid vertical rules on Word's PDF device grid.
       `tdf78727` now matches every raster pixel at 96 DPI.

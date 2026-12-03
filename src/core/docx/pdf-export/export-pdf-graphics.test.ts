@@ -145,6 +145,39 @@ describe('exportDocxPdf graphics', () => {
 		);
 	});
 
+	it('puts side rules on the Word page grid and covers the spacing between paragraphs', async () => {
+		const bordered = (text: string, before: number, after: number, secondLine = '') =>
+			`<w:p><w:pPr>
+				<w:pBdr><w:left w:val="single" w:sz="4" w:space="4" w:color="0066CC"/></w:pBdr>
+				<w:spacing w:before="${before}" w:after="${after}" w:line="360" w:lineRule="exact"/>
+				<w:ind w:left="709" w:hanging="1"/>
+			</w:pPr><w:r><w:t>${text}</w:t>${secondLine && `<w:br/><w:t>${secondLine}</w:t>`}</w:r></w:p>`;
+		const { model } = await docx(
+			bordered('Paragraph 1', 0, 160, 'Second line') +
+				bordered('Paragraph 2', 300, 0) +
+				bordered('Paragraph 3', 300, 160),
+		);
+		model.compatibilityMode = 15;
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const page = await (await openPdf(bytes)).page(0);
+		expect(page.rules).toEqual(
+			[
+				[71.996, 90.02],
+				[90.02, 116.06],
+				[116.06, 141.02],
+				[141.02, 182.06],
+			].map(([y0, y1]) =>
+				expect.objectContaining({
+					filled: true,
+					x0: expect.closeTo(101.54, 2),
+					x1: expect.closeTo(102.02, 2),
+					y0: expect.closeTo(y0!, 2),
+					y1: expect.closeTo(y1!, 2),
+				}),
+			),
+		);
+	});
+
 	it('paints a top rule above an empty paragraph in a page-anchored frame', async () => {
 		const { model } = await docx(
 			para('Body') +
