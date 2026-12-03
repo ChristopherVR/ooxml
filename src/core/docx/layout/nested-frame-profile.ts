@@ -73,11 +73,11 @@ export function nestedFrameProfile(
 	)
 		return undefined;
 	if (
+		!merges &&
 		!table.rows.every((row, rowIndex) =>
-			row.cells.every((cell, column) =>
+			row.cells.every((cell) =>
 				(['top', 'bottom'] as const).every(
 					(side) =>
-						mergedAway(table, rowIndex, column, side, merges) ||
 						solid(cell.borders?.[side]) ||
 						(!cell.borders?.[side] &&
 							(!hasHorizontal ||
@@ -104,10 +104,8 @@ export function nestedFrameProfile(
 					!same(row.cells.at(-1)?.borders?.right, right)))
 		)
 			return undefined;
-		const reference = (side: 'top' | 'bottom') => row.cells.find((_, i) => !mergedAway(table, index, i, side, merges))?.borders?.[side];
+		const horizontal = row.cells[0]?.borders;
 		for (const [column, cell] of row.cells.entries()) {
-			const topAway = mergedAway(table, index, column, 'top', merges);
-			const bottomAway = mergedAway(table, index, column, 'bottom', merges);
 			const sourceWidth =
 				cell.widthPx ?? (tableWidthPx === undefined ? undefined : tableWidthPx / row.cells.length);
 			const paintWidth =
@@ -119,8 +117,9 @@ export function nestedFrameProfile(
 			if (paintWidth !== undefined && paintWidth <= 0) return undefined;
 
 			if (
-				(!topAway && !same(cell.borders?.top, reference('top'))) ||
-				(!bottomAway && !same(cell.borders?.bottom, reference('bottom')))
+				!merges &&
+				(!same(cell.borders?.top, horizontal?.top) ||
+					!same(cell.borders?.bottom, horizontal?.bottom))
 			)
 				return undefined;
 			if (column && !same(row.cells[column - 1]?.borders?.right, cell.borders?.left))
@@ -136,7 +135,7 @@ export function nestedFrameProfile(
 				if (
 					!previous ||
 					(!gridKnown && (previous.xPx !== cell.xPx || previous.widthPx !== cell.widthPx)) ||
-					(!merges && !topAway && !same(previous.borders?.bottom, cell.borders?.top))
+					(!merges && !same(previous.borders?.bottom, cell.borders?.top))
 				)
 					return undefined;
 			}
