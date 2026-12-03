@@ -256,6 +256,26 @@ describe('exportDocxPdf graphics', () => {
 		);
 	});
 
+	it('centers a floating table on its outside borders and paints the Word corner', async () => {
+		const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
+			.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
+			.join('');
+		const row =
+			`<w:tr><w:trPr><w:trHeight w:val="416"/></w:trPr>` +
+			`<w:tc><w:tcPr><w:tcW w:w="1555" w:type="dxa"/></w:tcPr>${para('First')}</w:tc>` +
+			`<w:tc><w:tcPr><w:tcW w:w="992" w:type="dxa"/></w:tcPr>${para('Second')}</w:tc></w:tr>`;
+		const { model } = await docx(
+			para('Heading') +
+				`<w:tbl><w:tblPr><w:tblpPr w:horzAnchor="margin" w:vertAnchor="text" w:tblpXSpec="center" w:tblpY="1"/>
+				<w:tblOverlap w:val="never"/><w:tblW w:w="2547" w:type="dxa"/><w:tblLayout w:type="fixed"/>
+				<w:tblBorders>${borders}</w:tblBorders></w:tblPr>
+				<w:tblGrid><w:gridCol w:w="1555"/><w:gridCol w:w="992"/></w:tblGrid>${row}${row}</w:tbl>` +
+				para('After'),
+		);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		expect(inspect(bytes).content).toMatch(/242\.09 [\d.]+ 0\.48 0\.48 re\nf\*/);
+	});
+
 	it('paints an inline text box with Word page coordinates and round corner joins', async () => {
 		const { model } = await docx(`<w:p><w:r><w:drawing><wp:inline>
 			<wp:extent cx="1524000" cy="635000"/><wp:docPr id="1" name="Inline box"/>

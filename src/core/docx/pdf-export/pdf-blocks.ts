@@ -382,7 +382,6 @@ function paintTable(
 			const lastCell = cellIndex === row.cells.length - 1;
 			const drawn = withText
 				? !painter.text.origin &&
-					!box.floating &&
 					paintPageCellBorders(
 						page,
 						painter.text.pageHeightPx,

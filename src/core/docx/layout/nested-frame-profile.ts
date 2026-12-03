@@ -4,6 +4,11 @@ export interface NestedFrameProfile {
 	rightPx: number;
 	bottomPx: number;
 }
+
+/** The grid width plus the part of the outside strokes that extends beyond it. */
+export function tableFrameWidth(widthPx: number, profile: NestedFrameProfile | undefined): number {
+	return widthPx + ((profile?.leftPx ?? 0) + (profile?.rightPx ?? 0)) / 2;
+}
 const equal = (a: LayoutBorder | undefined, b: LayoutBorder | undefined) =>
 	a !== undefined &&
 	b !== undefined &&

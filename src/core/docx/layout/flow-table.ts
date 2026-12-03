@@ -10,7 +10,7 @@ import {
 } from './table-keep-next';
 import { independentNoteStories, measuredNoteReferences } from './table-note-stories';
 import { layoutBorderedRow, TableFragmentBorders } from './table-border-layout';
-import { nestedFrameProfile } from './nested-frame-profile';
+import { nestedFrameProfile, tableFrameWidth } from './nested-frame-profile';
 import { cellParagraphs } from './table-cell-layout';
 import { TableFootnotes } from './table-footnotes';
 import type { ReferenceFootnotes } from './reference-footnotes';
@@ -118,14 +118,11 @@ export function placeTable(
 	let sideOffsetXPx: number | undefined;
 	const xPosition = () => {
 		if (sideOffsetXPx !== undefined) return sideOffsetXPx;
+		const width = tableFrameWidth(table.widthPx ?? cursor.columnWidthPx, profile);
 		if (table.floating) {
-			const width = table.widthPx ?? cursor.columnWidthPx;
 			const { xPx } = floatingTablePosition(cursor, table.floating, width, 0);
 			return xPx - cursor.page.marginLeftPx - cursor.column.xPx;
 		}
-		const width =
-			(table.widthPx ?? cursor.columnWidthPx) +
-			(activeBorders ? (profile!.leftPx + profile!.rightPx) / 2 : 0);
 		// A table wider than the text column still aligns: it overhangs the margins (#387).
 		return table.alignment === 'center'
 			? (cursor.columnWidthPx - width) / 2
@@ -143,9 +140,7 @@ export function placeTable(
 	// there is room, otherwise move it below the floating table (#595).
 	const pageExclusions = exclusions?.(cursor.page.index);
 	if (!table.floating && pageExclusions?.length) {
-		const tableWidth =
-			(table.widthPx ?? cursor.columnWidthPx) +
-			(activeBorders ? (profile!.leftPx + profile!.rightPx) / 2 : 0);
+		const tableWidth = tableFrameWidth(table.widthPx ?? cursor.columnWidthPx, profile);
 		const columnLeft = cursor.page.marginLeftPx + cursor.column.xPx;
 		for (let guard = 0; guard < 8; guard++) {
 			const tableTop = cursor.page.marginTopPx + cursor.y;
@@ -245,10 +240,7 @@ export function placeTable(
 			kind: 'table',
 			blockId: table.id,
 			...(activeBorders
-				? {
-						widthPx:
-							(table.widthPx ?? cursor.columnWidthPx) + (profile!.leftPx + profile!.rightPx) / 2,
-					}
+				? { widthPx: tableFrameWidth(table.widthPx ?? cursor.columnWidthPx, profile) }
 				: {}),
 			...(xPx ? { xPx } : {}),
 			yPx: 0,

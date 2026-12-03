@@ -3,7 +3,7 @@
 // wraps around them on the next layout pass (wrap.ts).
 import { floatPosition } from './floats';
 import { layoutBorderedRow, TableFragmentBorders } from './table-border-layout';
-import { nestedFrameProfile } from './nested-frame-profile';
+import { nestedFrameProfile, tableFrameWidth } from './nested-frame-profile';
 import { cellParagraphs } from './table-cell-layout';
 import type { PageCursor } from './page-cursor';
 import type { TextMeasurer } from './measure';
@@ -129,7 +129,8 @@ export function placeFloatingTable(
 		heightPx += edge(table.rows[0], 'top') + edge(table.rows.at(-1), 'bottom');
 	}
 	const frame = table.floating;
-	const computePosition = () => floatingTablePosition(cursor, frame, widthPx, heightPx);
+	const paintedWidth = tableFrameWidth(widthPx, profile);
+	const computePosition = () => floatingTablePosition(cursor, frame, paintedWidth, heightPx);
 	let position = computePosition();
 	// A negative-offset table stays pinned when its own wrap moves the preceding line (#593).
 	// An earlier table can also move that line. In that case an overlapping pin is stale.
@@ -140,7 +141,7 @@ export function placeFloatingTable(
 	const reusePin =
 		pinned?.pageIndex === cursor.page.index &&
 		(pinned.yPx >= topPx ||
-			!overlapsEarlierTable(cursor, position.xPx, pinned.yPx, widthPx, heightPx));
+			!overlapsEarlierTable(cursor, position.xPx, pinned.yPx, paintedWidth, heightPx));
 	if (reusePin) topPx = pinned.yPx;
 	let movedForFit = false;
 	// With negative w:tblpY, a floating table that does not fit in the remaining space moves
@@ -166,7 +167,7 @@ export function placeFloatingTable(
 	if (
 		isNegativeParagraphAnchor &&
 		(!reusePin || pinned.pageIndex !== page.index) &&
-		!overlapsEarlierTable(cursor, position.xPx, topPx, widthPx, heightPx)
+		!overlapsEarlierTable(cursor, position.xPx, topPx, paintedWidth, heightPx)
 	) {
 		pinnedY?.set(table.id, { pageIndex: page.index, yPx: topPx });
 	}
@@ -175,7 +176,7 @@ export function placeFloatingTable(
 		kind: 'table',
 		blockId: table.id,
 		xPx: position.xPx - page.marginLeftPx - column.xPx,
-		widthPx,
+		widthPx: paintedWidth,
 		yPx: 0,
 		heightPx,
 		rows,

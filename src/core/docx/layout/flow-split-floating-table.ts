@@ -1,4 +1,5 @@
 import { floatingTablePosition } from './flow-floating-table';
+import { nestedFrameProfile, tableFrameWidth } from './nested-frame-profile';
 import type { LayoutTable, LayoutTableFloating } from './input';
 import { PageCursor } from './page-cursor';
 import { cellParagraphs } from './table-cell-layout';
@@ -32,7 +33,8 @@ export function placeSplitFloatingTable(
 		return false;
 
 	const width = table.widthPx ?? cursor.columnWidthPx;
-	const { xPx, yPx } = floatingTablePosition(cursor, frame, width, 0);
+	const paintedWidth = tableFrameWidth(width, nestedFrameProfile(table, width, true));
+	const { xPx, yPx } = floatingTablePosition(cursor, frame, paintedWidth, 0);
 	// A wrapping picture can shorten the track available to a floating table on its continuations.
 	if (
 		exclusionsAt?.(page.index)?.some(
@@ -41,7 +43,7 @@ export function placeSplitFloatingTable(
 				exclusion.yPx < page.heightPx - page.marginBottomPx &&
 				exclusion.yPx + exclusion.heightPx > page.marginTopPx &&
 				(exclusion.topAndBottom ||
-					(exclusion.xPx < xPx + width && exclusion.xPx + exclusion.widthPx > xPx)),
+					(exclusion.xPx < xPx + paintedWidth && exclusion.xPx + exclusion.widthPx > xPx)),
 		)
 	)
 		return false;
@@ -53,7 +55,7 @@ export function placeSplitFloatingTable(
 			if (block.kind !== 'table' || !block.floating) continue;
 			hasEarlierFloat = true;
 			const left = columnLeft + (block.xPx ?? 0);
-			if (left < xPx + width && left + (block.widthPx ?? column.widthPx) > xPx)
+			if (left < xPx + paintedWidth && left + (block.widthPx ?? column.widthPx) > xPx)
 				top = Math.max(top, block.yPx + block.heightPx);
 		}
 	}
@@ -82,7 +84,7 @@ export function placeSplitFloatingTable(
 				{
 					...box,
 					xPx: xPx - cursor.page.marginLeftPx - cursor.column.xPx,
-					widthPx: box.widthPx ?? width,
+					widthPx: box.widthPx ?? paintedWidth,
 					floating: wrapInset
 						? { ...frame.distance, topPx: frame.distance.topPx - wrapInset }
 						: frame.distance,

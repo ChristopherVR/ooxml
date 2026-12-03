@@ -5,7 +5,7 @@ import { cssRgba } from './pdf-css-color';
 import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
 import { wordPdfPageBaselinePx, wordPdfPageColumnPx } from './pdf-word-baseline';
 
-/** Word snaps a body table's solid border geometry to printer rows and columns before painting. */
+/** Word snaps page-level table borders to printer rows and columns before painting. */
 export function paintPageCellBorders(
 	page: PdfVectorPage,
 	pageHeight: number,
