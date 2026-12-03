@@ -11,6 +11,7 @@ import { putCell } from '../cells';
 import { PRINT_MARGINS } from '../layout/print-layout';
 import { loadXlsx } from '../read';
 import { parseStyles } from '../read/styles';
+import { parseTheme } from '../read/theme';
 import { createWorkbook } from '../workbook';
 import { pivotValueKey } from '../pivot/data';
 import { calcHiddenDates } from './calc-pivot-refresh';
@@ -247,6 +248,23 @@ it('uses the priority of a standalone x14 conditional formula in Calc PDFs', asy
 	if (!(stream instanceof PdfStream)) throw new Error('Expected an exported page content stream');
 	const content = new TextDecoder().decode(await document.streamBytes(stream));
 	expect(content).toContain('0 0.690196 0.313725 rg');
+});
+
+it('uses the Calc system colour for themed worksheet text', async () => {
+	const workbook = createWorkbook();
+	workbook.theme = parseTheme(
+		`<a:theme xmlns:a="${NS.a}"><a:themeElements><a:clrScheme name="System">
+			<a:dk1><a:sysClr val="windowText" lastClr="00FF00"/></a:dk1>
+		</a:clrScheme></a:themeElements></a:theme>`,
+	);
+	workbook.styles[0]!.font = { name: 'Arial', color: { theme: 1 } };
+	putCell(workbook.sheets[0]!, 0, 0, { value: 'System colour' });
+	const color = async (printProfile: 'excel' | 'calc') => {
+		const { bytes } = await exportXlsxPdf(workbook, { printProfile });
+		return (await (await openPdf(bytes)).page(0)).spans[0]?.color;
+	};
+	expect(await color('calc')).toBe('#000000');
+	expect(await color('excel')).toBe('#00ff00');
 });
 
 it('prints referenced array formulas in Calc syntax without changing the workbook', async () => {

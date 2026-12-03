@@ -22,7 +22,7 @@ import {
 	type Workbook,
 	type Worksheet,
 } from '..';
-import { CALC_PRINT_UNIT, calcPrintPages } from './calc-print';
+import { CALC_PRINT_UNIT, calcPrintingTheme, calcPrintPages } from './calc-print';
 import { calcPrintBorders } from './calc-print-borders';
 import { calcFormulaCaptions } from './calc-formula-caption';
 import { calcDataTablePrintValues } from './calc-data-table-print';
@@ -106,9 +106,11 @@ const POINTS_PER_PIXEL = 72 / 96;
 const HEADING_PIXELS = 24;
 
 /** Uses the workbook's print settings to write selectable text and vector cells without a DOM. */
-export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions = {}) {
-	const selected = selectSheets(workbook, options.sheets ?? 'visible');
+export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {}) {
 	const calcProfile = options.printProfile === 'calc';
+	const theme = calcProfile ? calcPrintingTheme(input.theme) : input.theme;
+	const workbook = theme === input.theme ? input : { ...input, theme };
+	const selected = selectSheets(workbook, options.sheets ?? 'visible');
 	const displayDpi = calcProfile ? (options.calcDisplayDpi ?? PIXELS_PER_INCH) : PIXELS_PER_INCH;
 	const displayScale = PIXELS_PER_INCH / displayDpi;
 	if (!Number.isFinite(displayScale) || displayScale <= 0)

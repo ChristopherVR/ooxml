@@ -1050,6 +1050,8 @@ export interface DefinedName {
 /** The workbook theme's colour palette and fonts, resolved for rendering. */
 export interface ThemePalette extends ChartThemePalette {
 	formatScheme?: ThemeFormatScheme;
+	/** System color names and their resolved RGB at load time, indexed by theme slot. */
+	systemColors?: Readonly<Record<number, { name: string; rgb: string }>>;
 }
 
 /**

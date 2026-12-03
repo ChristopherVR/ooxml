@@ -177,10 +177,12 @@ function paintCalcDataBar(page: PdfVectorPage, bar: DataBarView, { x, y, w, h }:
 	if (bar.axis) {
 		const ink = parseColor(bar.axis.color);
 		if (!ink) return;
-		const axis = x + inset + innerWidth * bar.axis.fraction;
+		// Calc snaps the dashed zero axis to the print device's drawing grid.
+		const position = x + inset + innerWidth * bar.axis.fraction;
+		const axis = Math.round(position / CALC_PRINT_UNIT) * CALC_PRINT_UNIT;
 		const dash = 3 * CALC_PRINT_UNIT;
 		page.strokeColor(ink.r, ink.g, ink.b);
-		page.lineStyle(CALC_PRINT_UNIT, 0, 0, [dash, dash]);
+		page.lineStyle(CALC_PRINT_UNIT, 0, 1, [dash, dash, dash, dash, dash, dash, dash]);
 		page.op(`${axis} ${y} m ${axis} ${y + h} l S`);
 	}
 }

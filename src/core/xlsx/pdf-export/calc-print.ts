@@ -1,11 +1,53 @@
+import { DRAWING_SYSTEM_COLORS } from '../../drawingml/preset-colors';
 import type { PixelBox } from '../layout/anchors';
 import type { GridMetrics } from '../layout/metrics';
 import { hasPrintContent, type PrintPage } from '../layout/print-layout';
-import type { Workbook, Worksheet } from '../model';
+import type { ThemePalette, Workbook, Worksheet } from '../model';
 
 export const CALC_PRINT_UNIT = 96 / 2540;
 /** The Calc print device rounds the one-point cell inset up to a whole coordinate. */
 export const CALC_CELL_PADDING = 36 * CALC_PRINT_UNIT;
+
+// Colours that differ from the shared DrawingML defaults in Calc's import palette.
+const CALC_SYSTEM_COLORS = new Map([
+	['scrollBar', '#D4D0C8'],
+	['background', '#004E98'],
+	['inactiveCaption', '#7A96DF'],
+	['menu', '#FFFFFF'],
+	['windowFrame', '#000000'],
+	['captionText', '#FFFFFF'],
+	['activeBorder', '#D4D0C8'],
+	['inactiveBorder', '#D4D0C8'],
+	['appWorkspace', '#808080'],
+	['highlight', '#316AC5'],
+	['btnFace', '#ECE9D8'],
+	['btnShadow', '#ACA899'],
+	['grayText', '#ACA899'],
+	['inactiveCaptionText', '#D8E4F8'],
+	['3dDkShadow', '#716F64'],
+	['3dLight', '#F1EFE2'],
+	['hotLight', '#000080'],
+	['gradientActiveCaption', '#3D95FF'],
+	['gradientInactiveCaption', '#D8E4F8'],
+	['menuHighlight', '#316AC5'],
+	['menuBar', '#ECE9D8'],
+]);
+
+/** Calc resolves system color names for import, even if the workbook supplies a last-used RGB. */
+export function calcPrintingTheme(theme: ThemePalette): ThemePalette {
+	if (!theme.systemColors) return theme;
+	const colors = theme.colors.map((color, index) => {
+		const system = theme.systemColors?.[index];
+		if (!system || color !== system.rgb) return color;
+		const shared = Object.hasOwn(DRAWING_SYSTEM_COLORS, system.name)
+			? DRAWING_SYSTEM_COLORS[system.name]
+			: undefined;
+		return (CALC_SYSTEM_COLORS.get(system.name) ?? shared)?.slice(1) ?? color;
+	});
+	return colors.every((color, index) => color === theme.colors[index])
+		? theme
+		: { ...theme, colors };
+}
 
 /** Calc skips pages without cell content or intersecting drawing bounds. */
 export function calcPrintPages(

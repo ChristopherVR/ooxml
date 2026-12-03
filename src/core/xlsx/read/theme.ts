@@ -35,10 +35,14 @@ export function parseTheme(xml: string | undefined): ThemePalette {
 	const palette: ThemePalette = { ...DEFAULT_THEME, colors: [...DEFAULT_THEME.colors] };
 	if (!xml) return palette;
 	const theme = parseDrawingTheme(parseXml(xml, { label: 'XLSX theme' }));
-	palette.colors = PALETTE_SLOTS.map(
-		(slot, index) =>
-			paletteHex(theme.colorScheme.colors[slot]) ?? DEFAULT_THEME.colors[index] ?? '000000',
-	);
+	const systemColors: Record<number, { name: string; rgb: string }> = {};
+	palette.colors = PALETTE_SLOTS.map((slot, index) => {
+		const color = theme.colorScheme.colors[slot];
+		const rgb = paletteHex(color) ?? DEFAULT_THEME.colors[index] ?? '000000';
+		if (color?.kind === 'system') systemColors[index] = { name: color.value, rgb };
+		return rgb;
+	});
+	if (Object.keys(systemColors).length) palette.systemColors = systemColors;
 	palette.majorFont = theme.fontScheme.major.latin ?? palette.majorFont;
 	palette.minorFont = theme.fontScheme.minor.latin ?? palette.minorFont;
 	if (theme.formatScheme) palette.formatScheme = theme.formatScheme;
