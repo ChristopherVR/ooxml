@@ -69,3 +69,54 @@ describe('guardProviderUpdates', () => {
 		expect(guardProviderUpdates({})).toBe(false);
 	});
 });
+
+describe('guardProviderUpdates awareness', () => {
+	/** An awareness message as y-websocket's handler receives it, after the message type. */
+	function awarenessMessage(clients: number, stateChars = 2): decoding.Decoder {
+		const body = encoding.createEncoder();
+		encoding.writeVarUint(body, clients);
+		for (let i = 0; i < clients; i++) {
+			encoding.writeVarUint(body, 500 + i);
+			encoding.writeVarUint(body, 1);
+			encoding.writeVarString(body, `"${'x'.repeat(Math.max(0, stateChars - 2))}"`);
+		}
+		const e = encoding.createEncoder();
+		encoding.writeVarUint8Array(e, encoding.toUint8Array(body));
+		return decoding.createDecoder(encoding.toUint8Array(e));
+	}
+
+	it('passes ordinary presence on and drops an oversized crowd or state without ending sync', () => {
+		const sync = vi.fn();
+		const awareness = vi.fn();
+		const onRejected = vi.fn();
+		const onAwarenessRejected = vi.fn();
+		const owner = { awareness: { getStates: () => new Map() } };
+		const provider = { messageHandlers: [sync, awareness] };
+		guardProviderUpdates(provider, {
+			maxAwarenessEntries: 10,
+			maxAwarenessStateChars: 100,
+			onRejected,
+			onAwarenessRejected,
+		});
+
+		provider.messageHandlers[1]!({}, awarenessMessage(2), owner);
+		expect(awareness).toHaveBeenCalledOnce();
+		// The provider still reads the message from where it started.
+		expect(
+			decoding.readVarUint8Array(awareness.mock.calls[0]![1] as decoding.Decoder).length,
+		).toBeGreaterThan(0);
+
+		provider.messageHandlers[1]!({}, awarenessMessage(11), owner);
+		provider.messageHandlers[1]!({}, awarenessMessage(1, 500), owner);
+		expect(awareness).toHaveBeenCalledOnce();
+		expect(onAwarenessRejected).toHaveBeenCalledTimes(2);
+		expect(onRejected).not.toHaveBeenCalled();
+	});
+
+	it('leaves a provider without an awareness handler alone', () => {
+		const sync = vi.fn();
+		const provider = { messageHandlers: [sync] };
+		expect(guardProviderUpdates(provider)).toBe(true);
+		expect(provider.messageHandlers).toHaveLength(1);
+	});
+});
