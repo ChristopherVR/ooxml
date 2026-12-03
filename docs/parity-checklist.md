@@ -314,6 +314,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       the measured header height when positioning the worksheet body.
 - [x] **P2** Calc PDF paints conditional data bars with Calc's imported lengths, gradients, and
       zero-axis strokes.
+- [x] **P2** Calc PDF evaluates standalone x14 cell comparisons and expressions using their
+      original priority and inline style. Both pages of the conditional-priority workbook match.
 - [x] **P2** Calc PDF places major and minor tick marks on histogram and waterfall axes using
       the extended chart plot bounds and stroke widths.
 - [x] **P2** Calc PDF positions extended-chart and stock legend labels using their printed

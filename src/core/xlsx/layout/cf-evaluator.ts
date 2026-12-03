@@ -1,5 +1,6 @@
 import { cellKey } from '../address';
 import { forEachCellInRange, getValue } from '../cells';
+import { extendedConditionalFormulas } from '../conditional-extensions';
 import { compileFormulaTemplate, type FormulaTemplate } from '../formula/transform';
 import { inTimePeriod } from '../time-period';
 import { iconIndex, literal, localTodaySerial, mergeDxf, scaleColor } from './cf-helpers';
@@ -39,7 +40,7 @@ export interface ConditionalFormatOptions {
 	 * `TODAY()` through the evaluator, then to the local clock.
 	 */
 	today?: () => number;
-	/** Use Calc's imported data-bar length rules for the PDF renderer. */
+	/** Use Calc's imported conditional formatting rules for the PDF renderer. */
 	calcPrint?: boolean;
 }
 
@@ -68,7 +69,10 @@ export function createConditionalFormatEvaluator(
 	const templates = customTranslate ? undefined : new Map<string, FormulaTemplate>();
 	const entries: Entry[] = [];
 	let order = 0;
-	for (const format of sheet.conditionalFormats)
+	const formats = options.calcPrint
+		? [...sheet.conditionalFormats, ...extendedConditionalFormulas(sheet)]
+		: sheet.conditionalFormats;
+	for (const format of formats)
 		for (const rule of format.rules) entries.push({ format, rule, order: order++ });
 	entries.sort((a, b) => a.rule.priority - b.rule.priority || a.order - b.order);
 

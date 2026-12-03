@@ -1,4 +1,4 @@
-import { NS, first, type XmlElement } from '../../xml/index';
+import { NS, children, first, type XmlElement } from '../../xml/index';
 import type {
 	CfvoThreshold,
 	Color,
@@ -12,6 +12,7 @@ import { TIME_PERIODS } from '../model';
 import { stripFuturePrefixes } from './formula-text';
 import { parseSqref } from './sheet-props';
 import { parseColor } from './style-parts';
+import { parseDxf } from './styles';
 import { att, boolAttr, numAttr, xChildren, xFirst } from './xml-util';
 
 const CFVO_TYPES = new Set(['min', 'max', 'num', 'percent', 'percentile', 'formula']);
@@ -27,8 +28,11 @@ function cfvo(node: XmlElement): CfvoThreshold {
 	return threshold;
 }
 
-const formulasOf = (rule: XmlElement) =>
-	xChildren(rule, 'formula').map((f) => stripFuturePrefixes(f.textContent ?? ''));
+function formulasOf(rule: XmlElement) {
+	const nodes =
+		rule.namespaceURI === NS.x14 ? children(rule, 'f', NS.xm) : xChildren(rule, 'formula');
+	return nodes.map((f) => stripFuturePrefixes(f.textContent ?? ''));
+}
 
 const SIMPLE_TYPES = new Set([
 	'duplicateValues',
@@ -59,7 +63,10 @@ function readRuleBody(
 	const type = att(rule, 'type') ?? '';
 	const priority = numAttr(rule, 'priority') ?? 1;
 	const dxfId = numAttr(rule, 'dxfId');
-	const style: DifferentialStyle = structuredClone(dxfId === undefined ? {} : (dxfs[dxfId] ?? {}));
+	const inline = first(rule, 'dxf', NS.x14);
+	const style = inline
+		? parseDxf(inline, new Map(), palette)
+		: structuredClone(dxfId === undefined ? {} : (dxfs[dxfId] ?? {}));
 	const colors = (parent: XmlElement | undefined): Color[] =>
 		parent
 			? xChildren(parent, 'color')
@@ -167,6 +174,14 @@ export function readConditionalFormats(
 		if (ranges.length && rules.length) out.push({ ranges, rules });
 	}
 	return out;
+}
+
+/** Standalone formula rules in the modern extension have their own priority and inline style. */
+export function readExtendedConditionalFormula(rule: XmlElement): ConditionalRule | undefined {
+	const type = att(rule, 'type');
+	if (type !== 'cellIs' && type !== 'expression') return undefined;
+	if ((numAttr(rule, 'priority') ?? 0) <= 0) return undefined;
+	return readRule(rule, [], undefined);
 }
 
 export { readDataValidations } from './data-validations';

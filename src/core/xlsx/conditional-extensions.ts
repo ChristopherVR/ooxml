@@ -1,11 +1,30 @@
 import { NS, buildXml, children, elements, first, parseXml, type XmlElement } from '../xml/index';
-import type { ConditionalRule, Worksheet } from './model';
+import type { ConditionalFormat, ConditionalRule, Worksheet } from './model';
 import { formatRange } from './address';
+import { readExtendedConditionalFormula } from './read/conditional';
+import { parseSqref } from './read/sheet-props';
 import { descendants, selfContainedXml, numAttr } from './read/xml-util';
 import { inlineFragment } from './write/xml-out';
 
-const XM = 'http://schemas.microsoft.com/office/excel/2006/main';
 const URI = '{78C0D931-6437-407d-A8EE-F0AAD7539E65}';
+
+/** Project preserved standalone formulas for print evaluation against the base rules. */
+export function extendedConditionalFormulas(sheet: Worksheet): ConditionalFormat[] {
+	const formats: ConditionalFormat[] = [];
+	for (const xml of sheet.preserved.get('extLst') ?? []) {
+		if (!xml.includes('conditionalFormattings')) continue;
+		const root = parseXml(xml).documentElement;
+		for (const group of descendants(root, 'conditionalFormatting', NS.x14)) {
+			const ranges = parseSqref(first(group, 'sqref', NS.xm)?.textContent ?? undefined);
+			if (!ranges.length) continue;
+			const rules = children(group, 'cfRule', NS.x14)
+				.map(readExtendedConditionalFormula)
+				.filter((rule) => rule !== undefined);
+			if (rules.length) formats.push({ ranges, rules });
+		}
+	}
+	return formats;
+}
 
 /** Keep typed edits authoritative without downgrading untouched automatic limits. */
 function writeSettings(
@@ -27,11 +46,11 @@ function writeSettings(
 		)
 			continue;
 		target.setAttribute('type', threshold.type);
-		const formula = first(target, 'f', XM);
+		const formula = first(target, 'f', NS.xm);
 		if (threshold.value === undefined) {
 			if (formula) target.removeChild(formula);
 		} else {
-			const value = formula ?? target.ownerDocument.createElementNS(XM, 'xm:f');
+			const value = formula ?? target.ownerDocument.createElementNS(NS.xm, 'xm:f');
 			value.textContent = threshold.value;
 			if (!formula) target.appendChild(value);
 		}
@@ -111,7 +130,7 @@ export function rewriteConditionalExtension(
 	if (!rule.extensionXml) return;
 	const doc = parseXml(rule.extensionXml);
 	let changed = false;
-	for (const formula of descendants(doc.documentElement, 'f', XM)) {
+	for (const formula of descendants(doc.documentElement, 'f', NS.xm)) {
 		const before = formula.textContent ?? '';
 		const next = rewrite(before);
 		if (before !== next) {
@@ -149,7 +168,7 @@ export function conditionalExtensionsXml(sheet: Worksheet): string {
 			node.setAttribute('id', rule.extensionId);
 			if (node.hasAttribute('priority')) node.setAttribute('priority', String(rule.priority));
 			group.appendChild(node);
-			const sqref = doc.createElementNS(XM, 'xm:sqref');
+			const sqref = doc.createElementNS(NS.xm, 'xm:sqref');
 			sqref.textContent = format.ranges.map(formatRange).join(' ');
 			group.appendChild(sqref);
 			collection.appendChild(group);

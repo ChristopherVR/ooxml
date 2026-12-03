@@ -48,6 +48,8 @@ export const NS = {
 	xdr: 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing',
 	/** SpreadsheetML 2009 extensions (`x14:conditionalFormatting`, `x14:dataBar`). */
 	x14: 'http://schemas.microsoft.com/office/spreadsheetml/2009/9/main',
+	/** SpreadsheetML extension formulas and ranges (`xm:f`, `xm:sqref`). */
+	xm: 'http://schemas.microsoft.com/office/excel/2006/main',
 	/** SpreadsheetML 2009 attribute extensions (`x14ac:dyDescent`). */
 	x14ac: 'http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac',
 	/** SpreadsheetML revision ids (`xr:uid`). */

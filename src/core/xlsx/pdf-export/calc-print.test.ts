@@ -5,6 +5,7 @@ import { PdfDocument } from '../../pdf/document';
 import { PdfStream } from '../../pdf/objects';
 import { staticPdfFonts } from '../../pdf/write';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
+import { NS } from '../../xml';
 import { createEditSession } from '../edit/session';
 import { putCell } from '../cells';
 import { PRINT_MARGINS } from '../layout/print-layout';
@@ -211,6 +212,41 @@ it('keeps the earlier run font after flattening a paragraph break in Calc', asyn
 		['Bold', true],
 		['Plain', false],
 	]);
+});
+
+it('uses the priority of a standalone x14 conditional formula in Calc PDFs', async () => {
+	const workbook = createWorkbook({ sheets: ['Report', 'Criterion'] });
+	const [report, criterion] = workbook.sheets;
+	putCell(report!, 0, 0, { value: 'Match' });
+	putCell(criterion!, 0, 0, { value: 'Match' });
+	report!.conditionalFormats.push({
+		ranges: [{ start: { row: 0, col: 0 }, end: { row: 0, col: 0 } }],
+		rules: [
+			{
+				type: 'containsText',
+				text: 'Match',
+				priority: 2,
+				style: {
+					fill: { type: 'pattern', pattern: 'solid', bgColor: { rgb: 'FF0000' } },
+				},
+			},
+		],
+	});
+	report!.preserved.set('extLst', [
+		`<extLst xmlns="${NS.x}" xmlns:x14="${NS.x14}" xmlns:xm="${NS.xm}">
+			<ext uri="{78C0D931-6437-407d-A8EE-F0AAD7539E65}"><x14:conditionalFormattings>
+				<x14:conditionalFormatting><x14:cfRule type="cellIs" operator="equal" priority="1">
+					<xm:f>Criterion!$A$1</xm:f><x14:dxf><fill><patternFill><bgColor rgb="FF00B050"/></patternFill></fill></x14:dxf>
+				</x14:cfRule><xm:sqref>A1</xm:sqref></x14:conditionalFormatting>
+			</x14:conditionalFormattings></ext>
+		</extLst>`,
+	]);
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc', sheets: [0] });
+	const document = await PdfDocument.open(bytes);
+	const stream = await document.resolve(document.pages[0]?.dict.get('Contents'));
+	if (!(stream instanceof PdfStream)) throw new Error('Expected an exported page content stream');
+	const content = new TextDecoder().decode(await document.streamBytes(stream));
+	expect(content).toContain('0 0.690196 0.313725 rg');
 });
 
 it('prints referenced array formulas in Calc syntax without changing the workbook', async () => {
