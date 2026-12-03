@@ -165,9 +165,13 @@ describe('columns (colonnes.pdf, exported by Word 16)', async () => {
 			'Cinquième',
 			'Sixième',
 			'Retour',
-			'Page',
 		]);
 		expect(body.some((text) => text.includes('\t'))).toBe(false);
+	});
+
+	it('takes the foot of its only page to the footer', () => {
+		const footer = paragraphs(model.sections![0]!.footers!.default!.blocks).map(textOf);
+		expect(footer).toEqual([expect.stringMatching(/^Page /)]);
 	});
 
 	it('puts it in a continuous two-column section between one-column ones', () => {

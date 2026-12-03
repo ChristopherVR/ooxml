@@ -40,6 +40,27 @@ function pdfWithImage(
 }
 
 describe('PDF import picture placement (#568, #569)', () => {
+	it('keeps a picture drawn over text (a signature) where it was instead of pushing the text down', async () => {
+		const pdf = pdfWithImage([
+			{
+				imgX: 90,
+				imgY: 300,
+				imgW: 80,
+				imgH: 60,
+				text: 'Closing line under the signature',
+				textY: 330,
+			},
+		]);
+		const { model } = await importPdf(pdf);
+		expect(model.blocks).toHaveLength(1);
+		const first = model.blocks[0]!;
+		if (first.type !== 'paragraph') throw new Error('paragraph expected');
+		const image = first.runs.find((r) => r.image)?.image;
+		expect(image?.anchored).toBe(true);
+		expect(image?.placement?.behindText).toBeFalsy();
+		expect(first.runs.map((r) => r.text).join('')).toContain('Closing line under the signature');
+	});
+
 	it('anchors a single-page header-band picture at its PDF coordinates without pushing text down (#568)', async () => {
 		const pdf = pdfWithImage([
 			{ imgX: 71, imgY: 35, imgW: 113, imgH: 45, text: 'Body starts at 89 pt', textY: 100 },
@@ -113,5 +134,19 @@ describe('PDF import picture placement (#568, #569)', () => {
 		expect(headerPic?.placement?.behindText).toBe(true);
 		expect(headerPic?.widthPx).toBeCloseTo((595 * 96) / 72, 0);
 		expect(document.media?.size).toBe(1);
+	});
+});
+
+describe('PDF import picture beside text', () => {
+	it('anchors a picture that shares its rows with a line of text beside it', async () => {
+		const pdf = pdfWithImage([
+			{ imgX: 300, imgY: 400, imgW: 80, imgH: 40, text: 'Line beside the logo', textY: 420 },
+		]);
+		const { model } = await importPdf(pdf);
+		const runs = model.blocks.flatMap((block) => (block.type === 'paragraph' ? block.runs : []));
+		const image = runs.find((r) => r.image)?.image;
+		expect(image?.anchored).toBe(true);
+		expect(image?.placement?.behindText).toBeFalsy();
+		expect(runs.map((r) => r.text).join('')).toContain('Line beside the logo');
 	});
 });
