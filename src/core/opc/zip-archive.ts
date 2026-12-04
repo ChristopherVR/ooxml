@@ -2,6 +2,7 @@
 // passthrough ZIP writer. Untouched entries are copied verbatim as raw compressed bytes with their
 // stored CRC-32; only modified or added entries are compressed.
 import { Inflate, deflateSync } from 'fflate';
+import { ieeeCrc32 } from '../digest/crc32';
 import { OFFICE_ZIP_DATE } from './reproducible';
 import { decodeZipPath, safeZipPath } from './zip-headers';
 import {
@@ -126,42 +127,9 @@ const utf8Fatal = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const latin1 = new TextDecoder('latin1');
 const utf8Encode = new TextEncoder();
 
-// Precomputed slice-by-4 IEEE 802.3 CRC-32 tables (4 KiB total).
-const CRC_TABLES = (() => {
-	const t0 = new Uint32Array(256);
-	const t1 = new Uint32Array(256);
-	const t2 = new Uint32Array(256);
-	const t3 = new Uint32Array(256);
-	for (let i = 0; i < 256; i++) {
-		let c = i;
-		for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-		t0[i] = c >>> 0;
-	}
-	for (let i = 0; i < 256; i++) {
-		const c0 = t0[i]!;
-		const c1 = t0[c0 & 0xff]! ^ (c0 >>> 8);
-		const c2 = t0[c1 & 0xff]! ^ (c1 >>> 8);
-		const c3 = t0[c2 & 0xff]! ^ (c2 >>> 8);
-		t1[i] = c1 >>> 0;
-		t2[i] = c2 >>> 0;
-		t3[i] = c3 >>> 0;
-	}
-	return [t0, t1, t2, t3] as const;
-})();
-
 /** Computes the unsigned IEEE 802.3 CRC-32 checksum of `bytes`. */
 export function crc32(bytes: Uint8Array): number {
-	const [t0, t1, t2, t3] = CRC_TABLES;
-	let c = 0xffffffff;
-	let i = 0;
-	const end4 = bytes.length - 3;
-	while (i < end4) {
-		c ^= (bytes[i]! | (bytes[i + 1]! << 8) | (bytes[i + 2]! << 16) | (bytes[i + 3]! << 24)) >>> 0;
-		c = t3[c & 0xff]! ^ t2[(c >>> 8) & 0xff]! ^ t1[(c >>> 16) & 0xff]! ^ t0[(c >>> 24) & 0xff]!;
-		i += 4;
-	}
-	while (i < bytes.length) c = t0[(c ^ bytes[i++]!) & 0xff]! ^ (c >>> 8);
-	return (c ^ 0xffffffff) >>> 0;
+	return ieeeCrc32(bytes);
 }
 
 function makeLimitError(
