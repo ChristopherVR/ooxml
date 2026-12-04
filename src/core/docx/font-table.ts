@@ -1,4 +1,4 @@
-import { children, first, getR, getW, parseXml } from './xml';
+import { children, first, getR, getW, parseReadOnly } from './xml';
 
 export interface FontFallback {
 	alternate?: string;
@@ -18,7 +18,7 @@ const families: ReadonlyMap<string, NonNullable<FontFallback['generic']>> = new 
 /** Font substitutions declared in the document, keyed by case-insensitive font name. */
 export function parseFontTable(source: string): ReadonlyMap<string, FontFallback> {
 	const result = new Map<string, FontFallback>();
-	for (const font of children(parseXml(source).documentElement, 'font')) {
+	for (const font of children(parseReadOnly(source).documentElement, 'font')) {
 		const name = getW(font, 'name')?.trim();
 		if (!name) continue;
 		const alternate = getW(first(font, 'altName'), 'val')?.trim();
@@ -63,7 +63,7 @@ export function parseEmbeddedFonts(
 	target: (relationshipId: string) => string | undefined,
 ): EmbeddedFontRef[] {
 	const result: EmbeddedFontRef[] = [];
-	for (const font of children(parseXml(source).documentElement, 'font')) {
+	for (const font of children(parseReadOnly(source).documentElement, 'font')) {
 		const family = getW(font, 'name')?.trim();
 		if (!family) continue;
 		for (const [local, bold, italic] of EMBEDS) {

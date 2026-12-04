@@ -19,7 +19,7 @@ import {
 	relationshipsPartFor,
 	resolvePartPath,
 } from '../opc/index';
-import { buildXml, children, first, getW, parseXml, type XmlDocument } from './xml';
+import { buildXml, children, first, getW, parseReadOnly, parseXml, type XmlDocument } from './xml';
 import { remember, saveDocx } from './save';
 import { sourceBookmarkEnds } from './bookmarks';
 import { parseParagraphStyleCatalog } from './paragraph-styles';
@@ -186,7 +186,7 @@ export async function readPackage(
 	if (signatures) model.signatures = signatures;
 	const stylesFile = zip.file(documentPartPath(drawings.rels, 'styles', 'word/styles.xml'));
 	if (stylesFile) {
-		const stylesRoot = parseXml(await stylesFile.async('string')).documentElement;
+		const stylesRoot = parseReadOnly(await stylesFile.async('string')).documentElement;
 		const catalogs = withParseWarnings(schemaWarnings, () => ({
 			paragraph: parseParagraphStyleCatalog(stylesRoot),
 			character: parseRunStyleCatalog(stylesRoot),
@@ -235,7 +235,7 @@ export async function readPackage(
 	const settingsXml = await zip
 		.file(documentPartPath(drawings.rels, 'settings', 'word/settings.xml'))
 		?.async('string');
-	const settingsRoot = settingsXml ? parseXml(settingsXml).documentElement : null;
+	const settingsRoot = settingsXml ? parseReadOnly(settingsXml).documentElement : null;
 	if (themeFile) {
 		model.theme = await readWordThemeMedia(
 			zip,

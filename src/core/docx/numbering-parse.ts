@@ -9,7 +9,7 @@ import type {
 	NumLevelOverride,
 } from './numbering-model';
 import { parseNumberingPictureBullets, type NumberingRelationships } from './numbering-picture';
-import { children, first, getW, named, parseXml, type XmlElement } from './xml';
+import { children, first, getW, named, parseReadOnly, type XmlElement } from './xml';
 import { isStNumberFormat } from './generated/wml-simple-types';
 import { enumValue } from './parse-diagnostics';
 import { onOffElement, parseInteger, parseSignedTwips, parseTwips } from './simple-types';
@@ -142,7 +142,7 @@ export function parseNumberingCatalog(
 	xml: string,
 	relationships?: NumberingRelationships,
 ): NumberingCatalog {
-	const document = parseXml(xml);
+	const document = parseReadOnly(xml);
 	const root = document.documentElement;
 	const abstractNums = dictionary<AbstractNumDefinition>();
 	const warnings: string[] = [];

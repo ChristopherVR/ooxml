@@ -1,7 +1,7 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import type JSZip from 'jszip';
 import { ensureContentTypeOverride } from './zip-parts';
-import { buildXml, elements, parseXml, textContent, type XmlElement } from './xml';
+import { buildXml, elements, parseReadOnly, parseXml, textContent, type XmlElement } from './xml';
 
 /** Direct child by local name; core properties live in the cp/dc namespaces, not `w:`. */
 const child = (parent: XmlElement, local: string): XmlElement | undefined =>
@@ -44,7 +44,7 @@ const CORE_REL =
 	'http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties';
 
 export function parseCoreProperties(xml: string): DocumentProperties | undefined {
-	const root = parseXml(xml).documentElement;
+	const root = parseReadOnly(xml).documentElement;
 	const result: DocumentProperties = {};
 	for (const field of PROPERTY_FIELDS) {
 		const element = child(root, field);

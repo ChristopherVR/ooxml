@@ -6,7 +6,7 @@ import {
 	type ThemeFontCollection,
 } from '../drawingml/theme-model';
 import { themeSlotHex } from '../drawingml/theme-color';
-import { parseXml, WORD_NS, getW, type XmlElement } from './xml';
+import { parseReadOnly, parseXml, WORD_NS, getW, type XmlElement } from './xml';
 import type { ThemeCatalog, ThemeColorSlot, ThemeFontSet } from './theme-model';
 import { isStWmlColorSchemeIndex, type StWmlColorSchemeIndex } from './generated/wml-simple-types';
 import { enumValue } from './parse-diagnostics';
@@ -108,5 +108,5 @@ export function parseColorSchemeMappingFromRoot(
 
 /** Parses `word/settings.xml`'s `w:clrSchemeMapping`, mapping logical bg/tx slots to scheme slots. */
 export function parseColorSchemeMapping(xml: string): ThemeCatalog['colorMapping'] {
-	return parseColorSchemeMappingFromRoot(parseXml(xml).documentElement as XmlElement | null);
+	return parseColorSchemeMappingFromRoot(parseReadOnly(xml).documentElement as XmlElement | null);
 }

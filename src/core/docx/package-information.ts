@@ -11,7 +11,7 @@ import {
 	relationshipsPartFor,
 } from '../opc/index';
 import { children as nsChildren } from '../xml/index';
-import { parseXml, WORD_NS, type XmlElement } from './xml';
+import { parseReadOnly, WORD_NS, type XmlElement } from './xml';
 import { W15_NS } from './comment-parts';
 import { readBibliographyPart, type BibliographyPart } from './bibliography-part';
 import {
@@ -70,7 +70,7 @@ export const settingsChild = (
 async function readSettings(zip: JSZip, info: PackageInformation, path: string): Promise<void> {
 	const xml = await text(zip, path);
 	if (!xml) return;
-	const root = parseXml(xml).documentElement as XmlElement;
+	const root = parseReadOnly(xml).documentElement as XmlElement;
 	if (settingsChild(root, 'removePersonalInformation')) info.removePersonalInformation = true;
 	if (settingsChild(root, 'removeDateAndTime')) info.removeDateAndTime = true;
 	if (settingsChild(root, 'docId', W15_NS)) info.documentId = true;

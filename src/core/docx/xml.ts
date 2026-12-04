@@ -11,6 +11,7 @@ import {
 	isElement,
 	makeNS,
 	named as nsNamed,
+	parseReadOnlyXml,
 	parseXml as parseOoxml,
 	relAttr,
 	textContent,
@@ -27,6 +28,11 @@ export const REL_NS = NS.r;
 export type { XmlDocument, XmlElement, XmlNode };
 
 export const parseXml = (xml: string): XmlDocument => parseOoxml(xml, { label: 'DOCX' });
+/**
+ * Parses a part only to read it, with the lightweight parser where it can: the tree must not be
+ * changed, and has no `parentNode`, backward sibling links or text node objects.
+ */
+export const parseReadOnly = (xml: string): XmlDocument => parseReadOnlyXml(xml, { label: 'DOCX' });
 export { buildXml, elements, isElement, makeNS, textContent };
 
 export const named = (element: XmlElement | null | undefined, local: string): boolean =>

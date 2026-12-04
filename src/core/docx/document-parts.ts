@@ -4,7 +4,7 @@
 import type JSZip from 'jszip';
 import type { Block, HeaderFooterSlots, Note, SectionProperties } from './model';
 import type { Twips } from './units';
-import { first, getW, parseXml, type XmlElement } from './xml';
+import { first, getW, parseReadOnly, type XmlElement } from './xml';
 import { readMathDisplayAlignment, type MathDisplayAlignment } from './equation';
 import { readCompatibilitySettings, type CompatibilitySettings } from './compatibility';
 import { onOffElement, parseTwips, parseUnsignedInteger } from './simple-types';
@@ -91,7 +91,7 @@ function parseSettingsFromRoot(root: XmlElement | null | undefined): SettingsInf
 
 function parseSettings(xml: string | undefined): SettingsInfo {
 	if (!xml) return { evenAndOddHeaders: false, autoHyphenation: false };
-	return parseSettingsFromRoot(parseXml(xml).documentElement);
+	return parseSettingsFromRoot(parseReadOnly(xml).documentElement);
 }
 
 async function resolveSlots(
@@ -115,7 +115,7 @@ async function resolveSlots(
 			if (xml === undefined) continue;
 			if (FIELD_MARKUP.test(xml)) fieldMarkup.seen = true;
 			const context = await partContext(zip, path, drawings);
-			const root = parseXml(xml).documentElement;
+			const root = parseReadOnly(xml).documentElement;
 			blocks = withParseWarnings(sink, () =>
 				parseBlocksFromContainer(root, `${path.replace(/[^a-z0-9]+/gi, '')}-`, context),
 			);

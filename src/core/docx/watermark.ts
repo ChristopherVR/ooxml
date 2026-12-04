@@ -44,7 +44,9 @@ export function parseWatermarkShape(shape: XmlElement | undefined): InlineImage 
 	const type = shape.getAttribute('type');
 	const basePath =
 		type?.startsWith('#') &&
-		Array.from(shape.parentElement?.getElementsByTagNameNS(VML_NS, 'shapetype') ?? [])
+		Array.from(
+			(shape.parentNode as XmlElement | null)?.getElementsByTagNameNS(VML_NS, 'shapetype') ?? [],
+		)
 			.find((candidate) => candidate.getAttribute('id') === type.slice(1))
 			?.getElementsByTagNameNS(VML_NS, 'textpath')[0];
 	const fit = path.getAttribute('fitshape') ?? (basePath || undefined)?.getAttribute('fitshape');

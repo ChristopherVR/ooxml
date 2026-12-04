@@ -8,7 +8,16 @@ import { isStDocProtect } from './generated/wml-simple-types';
 import type { DocumentProtection } from './form-field-model';
 import { readProtectionPassword } from './protection';
 import type JSZip from 'jszip';
-import { buildXml, children, getW, makeW, parseXml, type XmlElement, WORD_NS } from './xml';
+import {
+	buildXml,
+	children,
+	getW,
+	makeW,
+	parseReadOnly,
+	parseXml,
+	type XmlElement,
+	WORD_NS,
+} from './xml';
 import { ensureContentTypeOverride, ensureDocumentRelationship } from './zip-parts';
 import { WORD_COMPAT_URI } from './compatibility';
 
@@ -133,7 +142,7 @@ export function parseTrackChangesFromRoot(root: XmlElement | null): boolean {
 
 /** Reads Word's Track Changes toggle (`w:trackRevisions`; `w:trackChanges` is accepted too). */
 export function parseTrackChangesSetting(xml: string): boolean {
-	return parseTrackChangesFromRoot(parseXml(xml).documentElement as XmlElement | null);
+	return parseTrackChangesFromRoot(parseReadOnly(xml).documentElement as XmlElement | null);
 }
 
 /**
@@ -174,7 +183,7 @@ export function parseFormSettings(xml: string): {
 	protection?: DocumentProtection;
 	formFieldShading?: false;
 } {
-	return parseFormSettingsFromRoot(parseXml(xml).documentElement as XmlElement | null);
+	return parseFormSettingsFromRoot(parseReadOnly(xml).documentElement as XmlElement | null);
 }
 
 /** Word's negative flags disable individual revision kinds while text tracking stays enabled. */
@@ -194,7 +203,7 @@ export function parseReviewPreferences(xml: string): {
 	trackFormatting: boolean;
 	trackMoves: boolean;
 } {
-	return parseReviewPreferencesFromRoot(parseXml(xml).documentElement as XmlElement | null);
+	return parseReviewPreferencesFromRoot(parseReadOnly(xml).documentElement as XmlElement | null);
 }
 
 /**

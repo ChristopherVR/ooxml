@@ -46,6 +46,15 @@ describe('text watermarks', () => {
 		});
 	});
 
+	it('reads the shape type fit setting in a header or the body', async () => {
+		const fitted = WATERMARK_RUN.replace(
+			'o:spt="136"/>',
+			'o:spt="136"><v:textpath fitshape="f"/></v:shapetype>',
+		);
+		const loaded = await loadDocx(await fixture(fitted));
+		expect(watermarkRun(loaded)!.image!.watermark).toMatchObject({ fitShape: false });
+	});
+
 	it('keeps the original shape when only the header text changes', async () => {
 		const bytes = await fixture(WATERMARK_RUN);
 		const loaded = await loadDocx(bytes);

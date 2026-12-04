@@ -1,6 +1,6 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import type { Comment } from './model';
-import { getW, parseXml, type XmlElement, WORD_NS, WORD_DATE_UTC_NS } from './xml';
+import { getW, parseReadOnly, type XmlElement, WORD_NS, WORD_DATE_UTC_NS } from './xml';
 import { paragraphText } from './paragraph-text';
 import { W14_NS, W15_NS, W16CID_NS, W16CEX_NS } from './comment-parts';
 
@@ -17,7 +17,7 @@ export function parseComments(
 	idsXml?: string,
 	extensibleXml?: string,
 ): Comment[] {
-	const doc = parseXml(commentsXml);
+	const doc = parseReadOnly(commentsXml);
 	const commentElements = Array.from(
 		doc.getElementsByTagNameNS(WORD_NS, 'comment'),
 	) as XmlElement[];
@@ -43,7 +43,7 @@ export function parseComments(
 	const byParagraph = (id: string | null) =>
 		byId.get(paraIdToCommentId.get(id?.toUpperCase() ?? '') ?? '');
 	if (extendedXml) {
-		const extended = parseXml(extendedXml);
+		const extended = parseReadOnly(extendedXml);
 		for (const entry of Array.from(
 			extended.getElementsByTagNameNS(W15_NS, 'commentEx'),
 		) as XmlElement[]) {
@@ -60,14 +60,14 @@ export function parseComments(
 	if (idsXml && extensibleXml) {
 		const byDurableId = new Map<string, Comment>();
 		for (const entry of Array.from(
-			parseXml(idsXml).getElementsByTagNameNS(W16CID_NS, 'commentId'),
+			parseReadOnly(idsXml).getElementsByTagNameNS(W16CID_NS, 'commentId'),
 		)) {
 			const comment = byParagraph(entry.getAttributeNS(W16CID_NS, 'paraId'));
 			const durableId = entry.getAttributeNS(W16CID_NS, 'durableId');
 			if (comment && durableId) byDurableId.set(durableId.toUpperCase(), comment);
 		}
 		for (const entry of Array.from(
-			parseXml(extensibleXml).getElementsByTagNameNS(W16CEX_NS, 'commentExtensible'),
+			parseReadOnly(extensibleXml).getElementsByTagNameNS(W16CEX_NS, 'commentExtensible'),
 		)) {
 			const comment = byDurableId.get(
 				entry.getAttributeNS(W16CEX_NS, 'durableId')?.toUpperCase() ?? '',

@@ -19,6 +19,7 @@ import {
 	getR,
 	getW,
 	makeW,
+	parseReadOnly,
 	parseXml,
 	WORD_NS,
 	type XmlElement,
@@ -95,7 +96,7 @@ export async function readMailMergeSettings(
 ): Promise<MailMergeSettings | undefined> {
 	const path = settingsPath(documentRelationships);
 	const xml = canonicalSettings ?? (await zip.file(path)?.async('string'));
-	const merge = xml && first(parseXml(xml).documentElement, 'mailMerge');
+	const merge = xml && first(parseReadOnly(xml).documentElement, 'mailMerge');
 	if (!merge) return undefined;
 	const settings: MailMergeSettings = {};
 	for (const key of VALUES) {
