@@ -50,7 +50,7 @@ export function wrappedLineCount(
  * the largest font's line height, times the wrapped line count for cells with wrap text
  * (measured against the column width less the cell padding). Cells inside merges are ignored,
  * as Excel does. A row without text gets the sheet's default height. Line heights follow the
- * font's family and size ({@link lineHeightPoints}).
+ * font's family, face and size ({@link lineHeightPoints}).
  */
 export function autoFitRowHeight(
 	workbook: Workbook,
@@ -147,7 +147,8 @@ export function fitRowHeights(
 				alignment?.wrapText === true || horizontal === 'justify' || horizontal === 'distributed';
 			const numFmt = style.numFmt || 'General';
 			const view = print?.lineHeight ? fontView(baseFont, workbook.theme) : undefined;
-			const screenLine = lineHeightPoints(sizePt, fontFamilyName(baseFont, workbook.theme));
+			const family = fontFamilyName(baseFont, workbook.theme);
+			const screenLine = lineHeightPoints(sizePt, family, baseFont);
 			info = {
 				wrap,
 				sizePt,
@@ -218,7 +219,7 @@ export function fitRowHeights(
 						const merged = mergeFont(info.baseFont, run.font);
 						const pt = merged.size && merged.size > 0 ? merged.size : 11;
 						if (pt > sizePt) sizePt = pt;
-						const runLine = lineHeightPoints(pt, fontFamilyName(merged, workbook.theme));
+						const runLine = lineHeightPoints(pt, fontFamilyName(merged, workbook.theme), merged);
 						if (runLine > lineHeight) lineHeight = runLine;
 					}
 					// The cell's own line (printed, when printing) stands when no run needs more.

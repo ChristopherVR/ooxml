@@ -474,9 +474,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the font family as well as the size (#738): Excel's measured rows for 27 families
       (`src/core/xlsx/layout/row-line-heights.generated.ts`). Calibri and unmeasured families keep
       Calibri's table.
-- [ ] **P3** Automatic rows of bold faces use the regular face's rows; Excel rows bold Arial and
-      Times New Roman up to a pixel apart at some sizes. Rows for 96 dpi outside the sizes measured
-      at 96 dpi come from a 144 dpi measurement at the same pixel em, which can be a pixel off.
+- [x] **P3** Automatic rows follow the bold, italic and bold italic faces too: Excel's measured
+      rows for the same families and Calibri, kept as the pixels each face adds to the regular row
+      where it differs (23 family faces, among them bold Arial, Times New Roman and Courier New).
+- [ ] **P3** Rows for 96 dpi outside the sizes measured at 96 dpi (every face but the regular
+      one) come from a 144 dpi measurement at the same pixel em, which can be a pixel off.
 
 ### File format and preservation
 

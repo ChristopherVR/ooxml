@@ -12,7 +12,7 @@ import { printAutomaticRowPoints } from './print-line-height';
 /**
  * The sheet's row information with a printed height for every row that has cells but no saved,
  * hidden or authored height, or undefined when no row needs one. A row takes the line height of
- * the tallest font among its cells, by size and family (cells inside a merge of more than one
+ * the tallest font among its cells, by size, family and face (cells inside a merge of more than one
  * cell are ignored, as Excel's AutoFit ignores them) when it is taller than the sheet's default
  * height, converted for the printer when the default font is measured. A sheet that declares no
  * default height takes one line of the default font as its floor, and every row with cells is
@@ -32,14 +32,16 @@ export function fontFittedRowInfo(
 		if (height === undefined) {
 			const font = cellFont(styleAt(workbook, styleId).font, defaultFont);
 			const size = font.size && font.size > 0 ? font.size : defaultSize;
-			height = lineHeightPoints(size, fontFamilyName(font, workbook.theme));
+			height = lineHeightPoints(size, fontFamilyName(font, workbook.theme), font);
 			lineHeights.set(styleId, height);
 		}
 		return height;
 	};
 	// Without sheetFormatPr Excel takes one line of the default font, not 15 pt.
 	const implicit = hasImplicitDefaultRowHeight(sheet);
-	const floor = implicit ? lineHeightPoints(defaultSize, family) : sheet.defaultRowHeight;
+	const floor = implicit
+		? lineHeightPoints(defaultSize, family, defaultFont)
+		: sheet.defaultRowHeight;
 	const merges = new MergeSweep(sheet.merges);
 	let rowInfo: Worksheet['rowInfo'] | undefined;
 	for (const row of [...sheet.rows.keys()].sort((a, b) => a - b)) {

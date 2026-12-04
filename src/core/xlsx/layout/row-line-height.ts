@@ -1,7 +1,10 @@
-// The height Excel gives one line of text in an automatic row, by font size and family.
+// The height Excel gives one line of text in an automatic row, by font size, family and face.
 import {
+	FACE_PIXELS,
+	FACE_PIXELS_OFFSET,
 	ROW_PIXELS,
 	ROW_PIXELS_FIRST_EM,
+	ROW_PIXELS_LAST_EM,
 	ROW_PIXELS_STEP_OFFSET,
 } from './row-line-heights.generated';
 
@@ -62,24 +65,60 @@ function familyRowPixels(family: string): readonly number[] | undefined {
 	return familyRows.get(family.trim().toLowerCase());
 }
 
+/** The pixels a face adds to a family's regular row, by `family|face`, read on first use. */
+let facePixels: Map<string, string> | undefined;
+
+/**
+ * Pixels `face` adds to the regular row of `family` at the pixel em `em`; past the measured pixel
+ * ems, the nearest measured one's, scaled to the em as the rows themselves are.
+ */
+function facePixelsAdded(family: string, face: LineFace, em: number): number {
+	const code = face.bold ? (face.italic ? 'bi' : 'b') : face.italic ? 'i' : '';
+	if (!code) return 0;
+	if (!facePixels) {
+		facePixels = new Map();
+		for (const line of FACE_PIXELS.split('\n')) {
+			const [name, faceCode, added] = line.split('|');
+			if (name && faceCode && added) facePixels.set(`${name}|${faceCode}`, added);
+		}
+	}
+	const added = facePixels.get(`${family.trim().toLowerCase()}|${code}`);
+	if (!added) return 0;
+	const measured = Math.min(Math.max(Math.round(em), ROW_PIXELS_FIRST_EM), ROW_PIXELS_LAST_EM);
+	const index = measured - ROW_PIXELS_FIRST_EM;
+	// Pixel ems past the end of a line add nothing.
+	if (index >= added.length) return 0;
+	const pixels = added.charCodeAt(index) - 97 - FACE_PIXELS_OFFSET;
+	return measured === Math.round(em) ? pixels : (pixels * em) / measured;
+}
+
+/** The face of a font: bold, italic, both or neither (a cell's `Font` will do). */
+export interface LineFace {
+	readonly bold?: boolean | undefined;
+	readonly italic?: boolean | undefined;
+}
+
 /**
  * Points one line of text in a font of `sizePt` needs in an automatic row, in whole pixels at
- * 96 dpi. Excel sizes the row to the font family as well as the size: families with measured rows
- * (`row-line-heights.generated`) are read at the font's whole pixel em; Calibri, the families
- * whose rows match it and families that were not measured follow Calibri's table. Rows for the
- * regular face serve bold and italic too, which Excel rows the same or a pixel apart.
+ * 96 dpi. Excel sizes the row to the font family and face as well as the size: families with
+ * measured rows (`row-line-heights.generated`) are read at the font's whole pixel em; Calibri,
+ * the families whose rows match it and families that were not measured follow Calibri's table.
+ * Bold, italic and bold italic add the pixels Excel's rows for that face differ by from the
+ * regular face's where they were measured to differ (`FACE_PIXELS`); the other faces, Calibri's
+ * among them, take the regular rows.
  */
-export function lineHeightPoints(sizePt: number, family?: string): number {
+export function lineHeightPoints(sizePt: number, family?: string, face?: LineFace): number {
 	const rows = family ? familyRowPixels(family) : undefined;
+	const em = (sizePt * 96) / 72;
 	let pixels: number;
 	if (rows) {
-		const em = (sizePt * 96) / 72;
 		const index = Math.round(em) - ROW_PIXELS_FIRST_EM;
 		const last = rows.length - 1;
 		if (index < 0) pixels = ((rows[0] as number) * em) / ROW_PIXELS_FIRST_EM;
 		else if (index > last) pixels = ((rows[last] as number) * em) / (ROW_PIXELS_FIRST_EM + last);
 		else pixels = rows[index] as number;
 	} else pixels = calibriLinePoints(sizePt) / PIXEL_POINTS;
+	if (family && face) pixels += facePixelsAdded(family, face, em);
 	// Row heights are whole pixels (0.75 pt at 96 dpi).
 	return Math.max(PIXEL_POINTS, Math.ceil(pixels - 1e-9) * PIXEL_POINTS);
 }
