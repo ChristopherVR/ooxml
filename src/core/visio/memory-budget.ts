@@ -12,8 +12,24 @@ const SMALL_FILE_BUDGET = 64 * 1024 * 1024;
  * part it reads, and two of each part it reads again to check what it saved.
  */
 export const EDIT_HEAP_READS = 4;
-/** The ShapeSheet cells an edit indexes at most (`maxCells` of its dependency index). */
-export const EDIT_MAX_CELLS = 100_000;
+/** The fewest ShapeSheet cells an edit may index, whatever its memory budget. */
+export const EDIT_MIN_CELLS = 100_000;
+/**
+ * Heap the dependency index keeps for each cell it holds: 265 to 341 bytes measured on generated
+ * pages of 1,000 and 4,000 shapes (Bun), rounded up.
+ */
+const INDEX_BYTES_PER_CELL = 400;
+/**
+ * The ShapeSheet cells an edit indexes at most (`maxCells` of its dependency index): as many as
+ * fit in a sixteenth of the edit's memory budget `limit`, and never fewer than
+ * {@link EDIT_MIN_CELLS}. Every indexed cell is an XML element the budget already charges about
+ * 1,600 bytes for, four times over in an edit, so the index adds at most a sixteenth to what the
+ * budget admits, and a drawing that fits the budget is not refused for its cell count alone. The
+ * time an edit takes stays bounded by its deadline.
+ */
+export function editMaxCells(limit: number = DEFAULTS.maxXmlHeapBytes): number {
+	return Math.max(EDIT_MIN_CELLS, Math.floor(limit / 16 / INDEX_BYTES_PER_CELL));
+}
 /**
  * The budget of the read or edit these limits belong to. It rides on the limits object, so every
  * package an operation opens (an edit re-reads its output, a nested read follows an edit) shares
@@ -99,8 +115,9 @@ export function operationMemory(
  * ShapeSheet cells (`cells`, from {@link editCellCount}) than an edit can follow.
  */
 export function editSizeRefusal(xmlHeap: number, cells: number, limit: number): string | undefined {
-	if (cells > EDIT_MAX_CELLS)
-		return `This drawing is too large to edit here: its pages hold about ${cells} ShapeSheet cells, more than the ${EDIT_MAX_CELLS} an edit can follow.`;
+	const maxCells = editMaxCells(limit);
+	if (cells > maxCells)
+		return `This drawing is too large to edit here: its pages hold about ${cells} ShapeSheet cells, more than the ${maxCells} an edit can follow.`;
 	if (xmlHeap * EDIT_HEAP_READS > limit)
 		return `This drawing is too large to edit here: an edit would need more than ${Math.round(limit / 1048576)} MB of memory.`;
 	return undefined;

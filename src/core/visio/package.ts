@@ -125,6 +125,10 @@ export class VisioPackage {
 		this.memory.used -= this.xmlHeap * this.copies;
 		this.xmlHeap = 0;
 	}
+	/** The memory budget this reader was opened with (`maxXmlHeapBytes`). */
+	get maxXmlHeapBytes(): number {
+		return this.limits.maxXmlHeapBytes;
+	}
 	get xmlNodeCount(): number {
 		return this.totalXmlNodes;
 	}

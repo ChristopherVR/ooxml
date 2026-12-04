@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { createVsdx } from './create-document';
 import { editVsdx, parseVsdx } from './index';
+import { editMaxCells } from './memory-budget';
 
 const MiB = 1024 * 1024;
 
@@ -68,16 +69,37 @@ describe('memory budget of a read or an edit', () => {
 		await expect(parseVsdx(bytes, { limits: { maxXmlHeapBytes: 2 * MiB } })).resolves.toBeDefined();
 	});
 
+	it('follows as many cells in an edit as its memory budget has room for', () => {
+		// Never fewer than 100,000; a sixteenth of the budget at 400 bytes a cell above that.
+		expect(editMaxCells(480 * MiB)).toBe(100_000);
+		expect(editMaxCells(2048 * MiB)).toBe(335_544);
+		expect(editMaxCells(4096 * MiB)).toBe(671_088);
+	});
+
 	it('says a drawing whose pages hold more cells than an edit follows is too large to edit', async () => {
-		const document = await parseVsdx(await drawing(4_600), {
-			limits: { maxRuntimeMs: 120_000, maxXmlHeapBytes: 4096 * MiB },
+		const bytes = await drawing(4_600);
+		// 4,600 shapes are 101,200 cells: more than a 600 MiB budget follows, which fits their XML.
+		const tight = await parseVsdx(bytes, {
+			limits: { maxRuntimeMs: 120_000, maxXmlHeapBytes: 600 * MiB },
 		});
-		expect(document.diagnostics).toContainEqual(
+		expect(tight.diagnostics).toContainEqual(
 			expect.objectContaining({
 				code: 'edit-size-limit',
 				message:
 					'This drawing is too large to edit here: its pages hold about 101200 ShapeSheet cells, more than the 100000 an edit can follow.',
 			}),
 		);
-	}, 60_000);
+		// A budget with room for them leaves the drawing editable, and the edit follows them.
+		const limits = { maxRuntimeMs: 120_000, maxXmlHeapBytes: 4096 * MiB };
+		const roomy = await parseVsdx(bytes, { limits });
+		expect(roomy.diagnostics.some((item) => item.code === 'edit-size-limit')).toBe(false);
+		const edited = await editVsdx(
+			bytes,
+			[{ type: 'replace-plain-text', pageId: '0', shapeId: '7', text: 'Edited' }],
+			{ limits },
+		);
+		expect((await parseVsdx(edited.bytes, { limits })).pages[0]!.shapes[6]!.text?.plainText).toBe(
+			'Edited',
+		);
+	}, 120_000);
 });

@@ -3,7 +3,7 @@ import { isLocalForeignFrameShape } from './edit-foreign-frame';
 import { VISIO_NS, VISIO_LEGACY_NS, children, attribute } from './sheet';
 import { fail } from './package-common';
 import { forEachDescendantNS } from '../xml/index';
-import { EDIT_MAX_CELLS } from './memory-budget';
+import { editMaxCells } from './memory-budget';
 import { independentTextFieldFormula } from './text-field-independent';
 import { parseVisioFormula, analyzeVisioFormula } from './formula';
 import {
@@ -62,7 +62,7 @@ export function indexCells(
 	const context = options.context ?? visioRecalculationContext(roots);
 	if (context) cellContexts.set(cells, context);
 	const stored = options.follow === true || options.storedSheets === true;
-	const maxCells = bound(options.maxCells, EDIT_MAX_CELLS);
+	const maxCells = bound(options.maxCells, context?.maxCells ?? editMaxCells());
 	const add = (item: IndexedCell) => {
 		const id = key(item);
 		if (cells.has(id)) fail('EDIT_AMBIGUOUS_CELL', 'Duplicate local ShapeSheet cell.');

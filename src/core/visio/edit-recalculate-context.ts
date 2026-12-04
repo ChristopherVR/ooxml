@@ -4,6 +4,7 @@ import { attribute, children } from './sheet';
 import { readPageQualifier } from './formula-page-qualifier';
 import type { VisioFormulaReference } from './formula';
 import { fail } from './package-common';
+import { editMaxCells } from './memory-budget';
 
 /**
  * What a formula needs to read another page or the document: the page names `Pages[name]!` resolves
@@ -24,6 +25,8 @@ export interface VisioRecalculationContext {
 	dirtySheets: Set<'pages' | 'document'>;
 	/** Bounds the work spent scanning formulas too long to parse. */
 	longScan: LongFormulaScan;
+	/** The cells one dependency index may hold, from the edit's memory budget (`editMaxCells`). */
+	maxCells?: number;
 }
 
 export interface SheetPart {
@@ -58,6 +61,8 @@ export function createVisioRecalculationContext(
 		documentPath?: string;
 		/** Budget for scanning formulas over `MAX_FORMULA` characters, in characters. */
 		maxLongScanBytes?: number;
+		/** The cells one dependency index may hold. */
+		maxCells?: number;
 	} = {},
 ): VisioRecalculationContext {
 	const pageNamesU = new Map<string, string | null>();
@@ -90,6 +95,7 @@ export function createVisioRecalculationContext(
 		sheetParts,
 		dirtySheets: new Set(),
 		longScan: { remaining: options.maxLongScanBytes ?? 64 * 1024 * 1024, memo: new Map() },
+		...(options.maxCells === undefined ? {} : { maxCells: options.maxCells }),
 	};
 }
 
@@ -239,6 +245,7 @@ export async function registerVisioRecalculationContext(
 				pagesPath: pagesPart,
 				documentPath: documentPart,
 				...(maxLongScanBytes === undefined ? {} : { maxLongScanBytes }),
+				maxCells: editMaxCells(pkg.maxXmlHeapBytes),
 			},
 		),
 	);
