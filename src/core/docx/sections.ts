@@ -74,17 +74,21 @@ function parseHeaderFooterRefs(section: XmlElement, localName: string): RawHeade
 	return refs;
 }
 
-/** `lineNumbering` and its values from `w:lnNumType`. */
+/**
+ * `lineNumbering` and its values from `w:lnNumType`. Word numbers lines only when `w:countBy` is
+ * at least 1: an element without it (`<w:lnNumType w:distance="0"/>`) leaves line numbering off.
+ */
 function lineNumbering(
 	element: XmlElement | undefined,
 ): Pick<RawSection, 'lineNumbering' | 'lineNumberSettings'> {
-	if (!element) return {};
+	const countBy = parseUnsignedInteger(getW(element, 'countBy'));
+	if (!element || !countBy) return {};
 	const restart = getW(element, 'restart');
 	const distance = twipInt(getW(element, 'distance'));
 	return {
 		lineNumbering: true,
 		lineNumberSettings: {
-			countBy: Math.max(1, parseUnsignedInteger(getW(element, 'countBy')) ?? 1),
+			countBy,
 			start: (parseUnsignedInteger(getW(element, 'start')) ?? 0) + 1,
 			restart: restart === 'continuous' || restart === 'newSection' ? restart : 'newPage',
 			...(distance !== undefined ? { distanceTwips: distance } : {}),

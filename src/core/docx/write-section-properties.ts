@@ -210,8 +210,8 @@ function writeLineNumbers(doc: XmlDocument, sectPr: XmlElement, section: Section
 	const line = section.lineNumberSettings;
 	if (line) {
 		const lnNum = child(doc, sectPr, 'lnNumType', AFTER_LNNUM);
-		if (line.countBy > 1) setW(lnNum, 'countBy', String(line.countBy));
-		else lnNum.removeAttributeNS(WORD_NS, 'countBy');
+		// Word numbers no line of a w:lnNumType without w:countBy, so even 1 is written.
+		setW(lnNum, 'countBy', String(line.countBy));
 		if (line.start !== 1) setW(lnNum, 'start', String(line.start - 1));
 		else lnNum.removeAttributeNS(WORD_NS, 'start');
 		if (line.distanceTwips !== undefined) setW(lnNum, 'distance', String(line.distanceTwips));
