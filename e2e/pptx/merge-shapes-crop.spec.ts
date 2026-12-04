@@ -96,7 +96,18 @@ async function dragBy(page: Page, target: Locator, dx: number, dy: number): Prom
 
 async function pictureWidth(page: Page): Promise<number> {
 	// Read canvas units so changing ribbon height or selection cannot change the measured width.
-	return picture(page).evaluate((element) => Number.parseFloat(getComputedStyle(element).width));
+	// Selecting the picture repaints the slide, and an element replaced between the locator's
+	// match and the read has no computed width: read again until the live element answers.
+	let width = Number.NaN;
+	await expect
+		.poll(async () => {
+			width = await picture(page).evaluate((element) =>
+				element.isConnected ? Number.parseFloat(getComputedStyle(element).width) : Number.NaN,
+			);
+			return Number.isFinite(width);
+		})
+		.toBe(true);
+	return width;
 }
 
 async function openPictureFormat(page: Page): Promise<void> {
