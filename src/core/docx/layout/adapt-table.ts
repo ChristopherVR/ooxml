@@ -13,6 +13,7 @@ import {
 } from '../index';
 import {
 	resolveTableStyleFormattingCached,
+	bandingTableLook,
 	tableLookForRow,
 	tableStyleRegionMask,
 } from '../resolve-table';
@@ -253,7 +254,13 @@ export function adaptTable(
 		look: TableLook,
 	): TableStyleConditionalFormatting => {
 		if (!table.style || !model.tableStyles) return {};
-		const mask = tableStyleRegionMask(look, rowIndex, table.rows.length, start, columnCount);
+		const mask = tableStyleRegionMask(
+			bandingTableLook(look, table.style, model.tableStyles),
+			rowIndex,
+			table.rows.length,
+			start,
+			columnCount,
+		);
 		let cached = styleByMask.get(mask);
 		if (!cached) {
 			cached = resolveTableStyleFormattingCached(

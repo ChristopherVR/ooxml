@@ -23,6 +23,58 @@ export function tableLookForRow(table: Table, rowIndex: number): TableLook {
 	};
 }
 
+type HeaderEdges = { firstRow: boolean; firstCol: boolean };
+/** Per catalog `styles` record: which header edges each style's chain gives formatting. */
+const headerEdgeResolvers = new WeakMap<
+	object,
+	(id: string | undefined) => HeaderEdges | undefined
+>();
+
+const hasFormatting = (formatting: TableStyleConditionalFormatting | undefined): boolean =>
+	formatting !== undefined &&
+	Object.values(formatting).some(
+		(value) => value !== undefined && (typeof value !== 'object' || Object.keys(value).length > 0),
+	);
+
+/**
+ * `look` as banding sees it for a table of style `tableStyleId`. Word leaves the first row or
+ * column out of the bands only when the style (or one it is based on) formats that edge: with
+ * `tblLook` naming a first column the style never formats, column 1 is still the first band
+ * (checked against Word's own PDFs, rows and columns alike). The edge itself has nothing to add,
+ * so turning its flag off changes only where the bands start.
+ */
+export function bandingTableLook(
+	look: TableLook,
+	tableStyleId: string | undefined,
+	catalog: TableStyleCatalog | undefined,
+): TableLook {
+	if (!look.firstRow && !look.firstColumn) return look;
+	if (!tableStyleId || !catalog) return look;
+	let resolve = headerEdgeResolvers.get(catalog.styles);
+	if (!resolve) {
+		resolve = chainResolver<TableStyleDefinition, HeaderEdges>(
+			catalog.styles,
+			(style) => ({
+				firstRow: hasFormatting(style.conditional.firstRow),
+				firstCol: hasFormatting(style.conditional.firstCol),
+			}),
+			(base, own) => ({
+				firstRow: base.firstRow || own.firstRow,
+				firstCol: base.firstCol || own.firstCol,
+			}),
+			{ firstRow: false, firstCol: false },
+		);
+		headerEdgeResolvers.set(catalog.styles, resolve);
+	}
+	const edges = resolve(tableStyleId);
+	if (!edges) return look;
+	const firstRow = Boolean(look.firstRow && edges.firstRow);
+	const firstColumn = Boolean(look.firstColumn && edges.firstCol);
+	return firstRow === Boolean(look.firstRow) && firstColumn === Boolean(look.firstColumn)
+		? look
+		: { ...look, firstRow, firstColumn };
+}
+
 /** Bitmask encoding which conditional regions apply to a cell (at most 36 reachable states). */
 export function tableStyleRegionMask(
 	look: TableLook | undefined,
@@ -81,7 +133,14 @@ export function resolveTableStyleFormattingCached(
 ): TableStyleConditionalFormatting {
 	if (!tableStyleId || !catalog) return EMPTY_FORMATTING;
 	const mask =
-		precomputedMask ?? tableStyleRegionMask(look, rowIndex, rowCount, colIndex, colCount);
+		precomputedMask ??
+		tableStyleRegionMask(
+			bandingTableLook(look ?? DEFAULT_TABLE_LOOK, tableStyleId, catalog),
+			rowIndex,
+			rowCount,
+			colIndex,
+			colCount,
+		);
 	let byRegions = resolvers.get(catalog.styles);
 	if (!byRegions) {
 		byRegions = new Map();
