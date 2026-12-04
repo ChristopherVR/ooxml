@@ -78,7 +78,7 @@
 		"package/ooxml-ui/presence": 11264,
 		"package/ooxml-ui/smartart": 35840,
 		"package/ooxml-ui/suite": 5120,
-		"package/ooxml-ui/teams": 324608,
+		"package/ooxml-ui/teams": 165888,
 		"package/ooxml-ui/theme": 10240,
 		"package/ooxml-ui/visio": 537600,
 		"package/ooxml-ui/xlsx": 499712,
@@ -92,7 +92,7 @@
 		"suite/route/new word": 2291712,
 		"suite/route/powerpoint landing": 63488,
 		"suite/route/start chooser": 11264,
-		"suite/route/teams": 695296,
+		"suite/route/teams": 308224,
 		"suite/route/visio landing": 63488,
 		"suite/route/word landing": 63488,
 		"work/pptx/large deck missed first-slide previews": 0

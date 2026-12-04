@@ -29,7 +29,12 @@ import {
 } from 'ooxml-core/teams';
 // Registered from the leaf modules, not the package root: the root imports this folder through
 // `teams/index`, so importing it back would make `OFFICE_UI_TAGS` read `TEAMS_TAGS` too early.
-import { registerControls } from '../../controls';
+// Only the shared controls the workspace renders: the whole controls entry would also bring the
+// chart format pane and its chart engine, which Teams never shows.
+import { defineMenuButton } from '../../menu/menu-button';
+import { defineMenuItem } from '../../menu/menu-item';
+import { defineSwitch } from '../../form/switch';
+import { defineMessageDialog } from '../../dialog/message-dialog';
 import { definePresence } from '../../presence';
 import { installOfficeUiTheme, THEME_CSS } from '../../theme';
 import { registerTeams } from '../index';
@@ -282,7 +287,10 @@ export class TeamsApp extends TeamsLitElement {
 
 	override connectedCallback(): void {
 		installOfficeUiTheme();
-		registerControls();
+		defineMenuItem();
+		defineMenuButton();
+		defineSwitch();
+		defineMessageDialog();
 		definePresence();
 		registerTeams();
 		defineTeamsSettings();

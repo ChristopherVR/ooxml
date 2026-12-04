@@ -76,6 +76,26 @@ describe('<teams-app>', () => {
 		el.remove();
 	});
 
+	it('defines every shared control its shell renders', async () => {
+		const el = await mount({
+			'workspace-id': 'ta-controls',
+			'user-name': 'Ada',
+			'user-id': 'ada',
+			'server-config': LOCAL,
+		});
+		const tags = new Set<string>();
+		const walk = (root: ParentNode): void => {
+			for (const node of root.querySelectorAll('*')) {
+				if (node.localName.startsWith('office-ui-')) tags.add(node.localName);
+				if (node.shadowRoot) walk(node.shadowRoot);
+			}
+		};
+		walk(el.shadowRoot!);
+		expect(tags.size).toBeGreaterThan(0);
+		for (const tag of tags) expect(customElements.get(tag), tag).toBeDefined();
+		el.remove();
+	});
+
 	it('creates a channel, posts through the composer and shows the message', async () => {
 		const el = await mount({
 			'workspace-id': 'ta-post',
