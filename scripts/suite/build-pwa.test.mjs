@@ -155,11 +155,17 @@ const MARK_GRACE = 60_000;
  * browser would. `stores` is Cache Storage, shared by every worker of the origin.
  */
 function worker(out, { network = site(out), stores = new Map(), clients = [] } = {}) {
+	/** Every response Cache Storage handed the worker. */
+	const matched = new WeakSet();
 	const open = async (name) => {
 		if (!stores.has(name)) stores.set(name, new Map());
 		const store = stores.get(name);
 		return {
-			match: async (href) => store.get(href)?.clone(),
+			match: async (href) => {
+				const response = store.get(href)?.clone();
+				if (response) matched.add(response);
+				return response;
+			},
 			put: async (href, response) => void store.set(href, response),
 			delete: async (href) => store.delete(href),
 			keys: async () => [...store.keys()].map((url) => ({ url })),
@@ -219,7 +225,7 @@ function worker(out, { network = site(out), stores = new Map(), clients = [] } =
 			.toString()
 			.match(/VERSION="(\w+)"/u)[1]
 	}`;
-	return { run, stores, fetches, name, cache: () => stores.get(name) };
+	return { run, stores, fetches, matched, name, cache: () => stores.get(name) };
 }
 
 const request = (url) => ({ method: 'GET', mode: 'no-cors', url });
@@ -278,6 +284,29 @@ test('the worker serves a saved file only while it is the one the build shipped'
 		read(builds.A, 'suite.js').toString(),
 		'and replaced',
 	);
+});
+
+test('a saved file is served as the bytes the worker checked, not streamed from the cache', async () => {
+	const { run, fetches, matched, cache } = await runningA();
+	const suite = [...cache().keys()].find((href) => /suite\.js\?v=/u.test(href));
+	cache().set(
+		suite,
+		new Response(read(builds.A, 'suite.js'), {
+			status: 200,
+			statusText: 'OK',
+			headers: { 'content-type': 'text/javascript' },
+		}),
+	);
+	fetches.length = 0;
+	const served = await run('fetch', { request: request(suite) });
+	assert.deepEqual(fetches, [], 'it comes from the cache');
+	// Chromium cancels some scripts it streams from Cache Storage entries when a reload asks for
+	// a few hundred at once, which failed the reloaded window's import of an editor.
+	assert.equal(matched.has(served), false, 'a new response, not the entry Cache Storage returned');
+	assert.equal(await served.text(), read(builds.A, 'suite.js').toString());
+	assert.equal(served.status, 200);
+	assert.equal(served.statusText, 'OK');
+	assert.equal(served.headers.get('content-type'), 'text/javascript');
 });
 
 test('a changed saved shell is not served when the network is down', async () => {

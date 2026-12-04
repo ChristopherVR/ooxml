@@ -169,9 +169,9 @@ try {
 	assert.deepEqual(await effect.first().locator('td').allTextContents(), ['C1', '8400', '12200']);
 	await page.getByRole('button', { name: 'Apply changes', exact: true }).click();
 	await page.getByRole('button', { name: 'Undo these changes' }).waitFor();
-	// Playwright's request interception and a service worker do not mix: while a route is set, a
-	// reload of a page the worker controls loses some of its module requests (net::ERR_ABORTED as
-	// they start, about one reload in three; never with no route set). The model is not called again.
+	// The model is not called again. The reload below used to lose module requests now and then
+	// (net::ERR_ABORTED), more often with a route set; the cause was the worker answering with Cache
+	// Storage's own responses (`saved` in scripts/pwa/service-worker.js), not the route.
 	await page.unrouteAll();
 	const savedDocs = await page.evaluate(
 		() =>

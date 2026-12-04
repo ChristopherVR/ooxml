@@ -33,25 +33,40 @@ const sha256 = async (data) =>
 	);
 const hex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 
-/** Whether `response` is the file `build` shipped at `href`. */
-async function genuine(build, href, response) {
+/** Whether `bytes` are the file `build` shipped at `href`. */
+async function shipped(build, href, bytes) {
 	const hash = build.files.get(href);
-	if (!hash) return false;
-	const bytes = await sha256(await response.clone().arrayBuffer());
-	return btoa(String.fromCharCode(...bytes)) === hash;
+	return !!hash && btoa(String.fromCharCode(...(await sha256(bytes)))) === hash;
 }
+/** Whether `response` is the file `build` shipped at `href`. */
+const genuine = async (build, href, response) =>
+	shipped(build, href, await response.clone().arrayBuffer());
 /** Saves a network response when it is this build's file; anything else is not saved. */
 async function keep(href, response) {
 	if (response.ok && !response.redirected && (await genuine(current, href, response)))
 		await (await caches.open(CACHE)).put(href, response.clone());
 	return response;
 }
-/** `build`'s saved copy of `href`, or undefined when there is none or it has been changed. */
+/**
+ * `build`'s saved copy of `href`, or undefined when there is none or it has been changed. The copy
+ * is a new response holding the bytes that were checked, not the one Cache Storage returned, so a
+ * window gets exactly what was verified and its load is not tied to the saved entry. Chromium
+ * keeps a script's compiled code with the Cache Storage entry it was served from; when a reload
+ * asks for a few hundred such scripts at once (an editor's chunks, which the window before it ran),
+ * some were cancelled now and then (net::ERR_ABORTED), failing the window's dynamic import of the
+ * editor until the next reload. Answering with a second, unread match after the check fails the
+ * same way, and would serve bytes that were not checked. The price is that compiled code: opening
+ * an editor in a new browser session runs about 30-40 ms more script.
+ */
 async function saved(build, href) {
 	const cache = await caches.open(build.cache);
 	const response = await cache.match(href);
 	if (!response) return undefined;
-	if (await genuine(build, href, response)) return response;
+	const bytes = await response.arrayBuffer();
+	if (await shipped(build, href, bytes)) {
+		const { status, statusText, headers } = response;
+		return new Response(bytes, { status, statusText, headers });
+	}
 	await cache.delete(href);
 	return undefined;
 }
