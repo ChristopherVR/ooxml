@@ -24,6 +24,9 @@ import { sameModel } from './snapshot';
 import type { StyleWriter } from './styles';
 import { stripNoteShapes, vmlAllocatorFor, vmlIdmapBlocks } from './vml-ids';
 import { unresolvedTable } from './sort-state';
+import { sourceRelIds } from './source-rel-ids';
+
+export { sourceRelIds };
 import { patchTableXml } from './table-patch';
 import { resolveTableColumns, resolveTableNames, tableXml, totalsRowFormulas } from './tables';
 
@@ -53,19 +56,6 @@ export interface SaveContext {
 	 */
 	metadata?: MetadataPlan;
 	richValues?: import('./rich-values').RichValueWritePlan;
-}
-
-export function sourceRelIds(
-	source: SourceIndex,
-	partName: string,
-): { drawing?: string; legacy?: string } {
-	const xml = source.text(partName) ?? '';
-	const out: { drawing?: string; legacy?: string } = {};
-	const drawing = /<(?:\w+:)?drawing\b[^>]*\br:id="([^"]+)"/.exec(xml)?.[1];
-	if (drawing) out.drawing = drawing;
-	const legacy = /<(?:\w+:)?legacyDrawing\b[^>]*\br:id="([^"]+)"/.exec(xml)?.[1];
-	if (legacy) out.legacy = legacy;
-	return out;
 }
 
 export function writeComments(
