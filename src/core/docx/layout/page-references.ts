@@ -2,6 +2,7 @@ import { documentParagraphs } from '../cell-blocks';
 import { fieldResultSpans } from '../field-result-spans';
 import type { DocumentModel } from '../model';
 import { pageReferenceBookmark } from '../page-reference-field';
+import { textBoxBookmarks } from '../text-box-bookmarks';
 import { pageNumbers } from './page-fields';
 import { printBlockPages } from './print-block-pages';
 import type { LayoutResult } from './result';
@@ -20,7 +21,8 @@ export function pageReferenceTargets(model: DocumentModel): ReadonlyMap<string, 
 	const targets = new Map<string, string>();
 	if (names.size) {
 		for (const paragraph of paragraphs) {
-			for (const name of paragraph.bookmarks ?? []) {
+			// A bookmark inside a text box takes the page of the paragraph that anchors the box.
+			for (const name of [...(paragraph.bookmarks ?? []), ...textBoxBookmarks(paragraph)]) {
 				const key = name.toLowerCase();
 				if (names.delete(key)) targets.set(key, paragraph.id);
 			}
