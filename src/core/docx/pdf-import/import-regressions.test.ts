@@ -164,7 +164,7 @@ describe('PDF import: pages that Word started on purpose', () => {
 
 	it('keeps a blank last page', async () => {
 		const xml = await documentXml(a4Pdf([lines(48), '']));
-		expect(xml).toMatch(new RegExp(`${BLANK.replace(/[/]/g, '\/')}<w:sectPr`));
+		expect(xml).toContain(`${BLANK}<w:sectPr`);
 	});
 
 	it('starts a new page where the page before left room for several lines', async () => {
