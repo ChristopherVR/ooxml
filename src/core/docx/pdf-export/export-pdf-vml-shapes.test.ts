@@ -61,6 +61,29 @@ it.each(fixtures)('keeps the %s VML source on an adjacent text edit (#657)', asy
 	expect(saved.match(pict)?.[0]).toBe((await xml(bytes)).match(pict)?.[0]);
 });
 
+it.each([
+	['-2050306fd', -2050306 / 65536],
+	['30', 30],
+])('turns an absolute VML rectangle by its style rotation %s', async (rotation, degrees) => {
+	const zip = await JSZip.loadAsync(await readFile(fixture('vml-rect-absolute-control')));
+	const xml = await zip.file('word/document.xml')?.async('string');
+	if (!xml) throw new Error('Expected the body part');
+	zip.file('word/document.xml', xml.replace('height:120pt;', `height:120pt;rotation:${rotation};`));
+	const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+	const { bytes } = await exportDocxPdf(model, { fonts: referenceFonts() });
+	const page = await (await openPdf(bytes)).page(0);
+	const shape = page.paths?.find(({ fill }) => fill === '#d9d9d9');
+	// Word turns the 205 by 120 pt box about its centre (216.15, 198.25): tdf76446's rectangle
+	// turned by -2050306fd has the corners of the Word 16 PDF to within 0.01 pt.
+	const turn = (degrees * Math.PI) / 180;
+	const halfWidth = 102.5 * Math.abs(Math.cos(turn)) + 60 * Math.abs(Math.sin(turn));
+	const halfHeight = 102.5 * Math.abs(Math.sin(turn)) + 60 * Math.abs(Math.cos(turn));
+	expect(shape?.x0).toBeCloseTo(216.15 - halfWidth, 1);
+	expect(shape?.x1).toBeCloseTo(216.15 + halfWidth, 1);
+	expect(Math.abs((shape?.y0 ?? Infinity) - (198.25 - halfHeight))).toBeLessThan(1);
+	expect((shape?.y1 ?? 0) - (shape?.y0 ?? 0)).toBeCloseTo(2 * halfHeight, 1);
+});
+
 it('keeps unsupported absolute freeform geometry out of the text flow (#657)', async () => {
 	const zip = await JSZip.loadAsync(await readFile(fixture('vml-shape-absolute')));
 	const xml = await zip.file('word/document.xml')?.async('string');

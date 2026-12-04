@@ -1,5 +1,5 @@
 import type { DrawingFill } from '../drawingml/types';
-import { parseCssColorHex } from '../text/html-tokens';
+import { parseCssColorHex, parseCssDeclarations } from '../text/html-tokens';
 import { elements, first, NS } from '../xml/index';
 import type { InlineImage } from './inline-model';
 import type { ShapeSpec } from './shape-model';
@@ -28,6 +28,25 @@ function paint(color: string | null | undefined, fallback: string, enabled: bool
 	};
 }
 
+/**
+ * The turn and flips a VML shape's style gives its box: `rotation` in degrees, or in 1/65536 of a
+ * degree with an `fd` suffix (`rotation:-2050306fd`), clockwise about the box's centre, and `flip`
+ * naming `x` and/or `y`.
+ */
+function vmlTransform(shape: XmlElement): Pick<ShapeSpec, 'rotation' | 'flipH' | 'flipV'> {
+	const style = parseCssDeclarations(shape.getAttribute('style') ?? '');
+	const result: Pick<ShapeSpec, 'rotation' | 'flipH' | 'flipV'> = {};
+	const turn = /^(-?\d+(?:\.\d+)?)(fd)?$/i.exec(style.get('rotation')?.trim() ?? '');
+	if (turn) {
+		const degrees = (((Number(turn[1]) / (turn[2] ? 65536 : 1)) % 360) + 360) % 360;
+		if (degrees) result.rotation = degrees;
+	}
+	const flip = (style.get('flip') ?? '').toLowerCase().split(/\s+/);
+	if (flip.includes('x')) result.flipH = true;
+	if (flip.includes('y')) result.flipV = true;
+	return result;
+}
+
 /** The shared shape paint for a supported VML drawing. */
 export function vmlShapeSpec(shape: XmlElement, customGeometryXml?: string): ShapeSpec | undefined {
 	const type =
@@ -42,6 +61,7 @@ export function vmlShapeSpec(shape: XmlElement, customGeometryXml?: string): Sha
 	return {
 		preset,
 		legacyVml: true,
+		...vmlTransform(shape),
 		...(customGeometryXml ? { customGeometryXml } : {}),
 		fill: paint(
 			fill?.getAttribute('color') ?? shape.getAttribute('fillcolor'),
