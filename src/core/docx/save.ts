@@ -62,6 +62,7 @@ import {
 } from './package-parts';
 import { sharedWeakMap } from './shared-state';
 import { scanUsedRelationshipIds } from './relationship-allocator';
+import { ReplayableIds, spliceIndex, trySplice } from './save-splice';
 import {
 	hasPlainTextChanges,
 	rememberSavedTextBody,
@@ -152,10 +153,11 @@ export async function saveDocx(
 	const previousTextBody = textBody && binding ? takeSavedTextBody(binding, textBody) : undefined;
 	const maxSourceId = binding ? (binding.sourceMaxWordId ??= maxWordId(binding.sourceXml)) : -1;
 	model = numberMoveNames(numberRevisionIds(numberCommentIds(model), maxSourceId));
-	let source = previousTextBody ?? takeSourceDocument(binding);
+	// The source DOM is parsed only when the body cannot be spliced (save-body-splice.ts).
+	let source: { document: XmlDocument; serialize: (document: XmlDocument) => string } | undefined =
+		previousTextBody;
 	let originalBlocks = previousTextBody?.blocks ?? binding?.base.blocks ?? [];
-	const keepTextBody =
-		textBody && (previousTextBody || hasPlainTextChanges(source.document, textBody));
+	const index = spliceIndex(binding, Boolean(copies?.size), Boolean(previousTextBody));
 	const zip = binding ? await openZip(binding.original, binding.zipLimits) : new JSZip();
 	let zipSnapshot: ZipSaveSnapshot | null | undefined;
 	if (binding) {
@@ -173,6 +175,9 @@ export async function saveDocx(
 	// The clock and id source every writer of this save reads (`saveEnvironmentOf(zip)`).
 	const minorFont = model.theme?.fonts.minor.latin;
 	const env = { ...saveEnvironment(options), ...(minorFont && { minorFont }) };
+	// An abandoned splice gives its ids back to the writers after it.
+	const replayable = index ? new ReplayableIds(env.ids) : undefined;
+	if (replayable) env.ids = replayable;
 	bindSaveEnvironment(zip, env);
 	const sourceEntries = entryNames(zip);
 	const docPrIds = new DocPrIdAllocator();
@@ -200,37 +205,74 @@ export async function saveDocx(
 	const existingRelationships = parseRelationships(
 		await zip.file(documentRelationshipsPart(zip))?.async('string'),
 	);
-	const sourceIds = binding
-		? (binding.sourceRelationshipIds ??= scanUsedRelationshipIds(source.document))
-		: [];
-	const reservedRelationships = [...sourceIds, ...existingRelationships.keys()];
-	const write = (target: XmlDocument, source: DocumentModel) =>
-		applyModel(
-			target,
-			source,
-			originalBlocks,
-			reservedRelationships,
-			binding?.base.sections ?? [],
-			docPrIds,
-			headerFooterIds,
-			copies,
-		);
 	// The body's computed field results (DOCPROPERTY...) are saved up to date; a body the writer
 	// cannot rebuild with them is written as the model holds it.
 	const preferred = bodyResults(model);
-	let document = bindSaveEnvironment(source.document, env);
-	let written: ReturnType<typeof write> | undefined;
-	if (preferred)
-		try {
-			written = write(document, preferred);
-		} catch {
-			source = takeSourceDocument(binding);
-			document = bindSaveEnvironment(source.document, env);
-			originalBlocks = binding?.base.blocks ?? [];
-		}
-	const { newRelationships } = written ?? write(document, model);
-	if (model.pageColor !== binding?.base.pageColor) applyPageBackground(document, model.pageColor);
-	zip.file(mainPart, source.serialize(document));
+	const spliced =
+		binding && index && replayable
+			? trySplice(
+					binding,
+					index,
+					preferred ? [preferred, model] : [model],
+					docPrIds,
+					replayable,
+					(target, next, original, scope) =>
+						applyModel(
+							bindSaveEnvironment(target, env),
+							next,
+							original,
+							[
+								...(binding.sourceRelationshipIds ??= index.relationshipIds),
+								...existingRelationships.keys(),
+							],
+							binding.base.sections ?? [],
+							docPrIds,
+							headerFooterIds,
+							copies,
+							scope,
+						),
+				)
+			: undefined;
+	let document: XmlDocument | undefined;
+	let keepTextBody: boolean | undefined;
+	let newRelationships: ReturnType<typeof applyModel>['newRelationships'];
+	if (spliced) {
+		zip.file(mainPart, spliced.xml);
+		newRelationships = spliced.result.newRelationships;
+	} else {
+		source ??= takeSourceDocument(binding);
+		keepTextBody = Boolean(
+			textBody && (previousTextBody || hasPlainTextChanges(source.document, textBody)),
+		);
+		const sourceIds = binding
+			? (binding.sourceRelationshipIds ??= scanUsedRelationshipIds(source.document))
+			: [];
+		const reservedRelationships = [...sourceIds, ...existingRelationships.keys()];
+		const write = (target: XmlDocument, next: DocumentModel) =>
+			applyModel(
+				target,
+				next,
+				originalBlocks,
+				reservedRelationships,
+				binding?.base.sections ?? [],
+				docPrIds,
+				headerFooterIds,
+				copies,
+			);
+		document = bindSaveEnvironment(source.document, env);
+		let written: ReturnType<typeof write> | undefined;
+		if (preferred)
+			try {
+				written = write(document, preferred);
+			} catch {
+				source = takeSourceDocument(binding);
+				document = bindSaveEnvironment(source.document, env);
+				originalBlocks = binding?.base.blocks ?? [];
+			}
+		({ newRelationships } = written ?? write(document, model));
+		if (model.pageColor !== binding?.base.pageColor) applyPageBackground(document, model.pageColor);
+		zip.file(mainPart, source.serialize(document));
+	}
 	await writeNewRelationships(zip, mainPart, newRelationships, pendingMedia);
 	if (binding) await applyDiagramEdits(zip, model.blocks, binding.base.blocks, pendingMedia);
 	await applyGeneratedDiagramCaches(zip, model.blocks, binding?.base.blocks ?? [], model.theme);
@@ -334,7 +376,7 @@ export async function saveDocx(
 	keepCompressedMedia(zip);
 	dateZipEntries(zip, env.zipDate);
 	const bytes = await generateZipIncremental(zip, zipSnapshot, { date: env.zipDate, level: 3 });
-	if (binding && textBody && keepTextBody && !preferred)
+	if (binding && textBody && keepTextBody && !preferred && document && source)
 		rememberSavedTextBody(binding, textBody, document, source.serialize);
 	return bytes;
 }

@@ -30,11 +30,16 @@ export interface CommentSpans {
  * Hands out annotation `w:id`s (bookmarks, move ranges) after the largest id already in the part
  * or among the model's revisions, so new markers never collide with existing ones.
  */
-export function annotationIdAllocator(doc: XmlDocument, blocks: Block[]): () => string {
+export function annotationIdAllocator(
+	doc: XmlDocument,
+	blocks: Block[],
+	/** The largest id in parts of the document `doc` does not hold. */
+	outsideMax = -1,
+): () => string {
 	let next: number | undefined;
 	return () => {
 		if (next === undefined) {
-			let max = -1;
+			let max = outsideMax;
 			const reserve = (id: string | undefined) => {
 				const value = Number(id);
 				if (id && Number.isSafeInteger(value) && value > max) max = value;

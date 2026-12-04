@@ -80,6 +80,17 @@ function baseMap(blocks: Block[]): Map<string, Block> {
 }
 
 /**
+ * The whole story when only some of its blocks are written (`save-body-splice.ts`): ranges and
+ * new annotation ids are worked out over every block, as a write of the whole part would.
+ */
+export interface WriteScope {
+	blocks: Block[];
+	original: Block[];
+	/** The largest annotation `w:id` in the part outside the XML being written. */
+	documentMaxId: number;
+}
+
+/**
  * Applies `blocks` to the paragraphs and tables directly inside `container` (the document body, or
  * a header, footer or note root), rewriting only blocks that changed relative to `original`.
  * Without an allocator, new pictures and external links are rejected (their relationships would
@@ -95,12 +106,13 @@ export function applyBlocks(
 	anchor: XmlElement | null = null,
 	copies?: BlockCopies,
 	styles?: ParagraphStyleCatalog,
+	scope?: WriteScope,
 ): void {
-	const nextId = annotationIdAllocator(doc, blocks);
+	const nextId = annotationIdAllocator(doc, scope?.blocks ?? blocks, scope?.documentMaxId);
 	const spans: CommentSpans = {
-		next: commentContinuations(blocks),
-		original: commentContinuations(original),
-		rangeIds: newMoveRangeIds(blocks, nextId),
+		next: commentContinuations(scope?.blocks ?? blocks),
+		original: commentContinuations(scope?.original ?? original),
+		rangeIds: newMoveRangeIds(scope?.blocks ?? blocks, nextId),
 		nextId,
 	};
 	const boundWriteParagraph = (
@@ -203,6 +215,7 @@ export function applyModel(
 	/** Relationship ids of header/footer parts created for this save, by part name. */
 	headerFooterReferences: ReadonlyMap<string, string> = new Map(),
 	copies?: BlockCopies,
+	scope?: WriteScope,
 ): ApplyModelResult {
 	const body = firstBody(doc);
 	if (!body) throw new Error('DOCX document.xml has no w:body');
@@ -221,6 +234,7 @@ export function applyModel(
 		children(body, 'sectPr').at(-1) ?? null,
 		copies,
 		model.paragraphStyles,
+		scope,
 	);
 	let section = children(body, 'sectPr').at(-1);
 	if (!section) {

@@ -1,0 +1,260 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import JSZip from 'jszip';
+import type { IdSource } from '../opc/reproducible';
+import type { Block, DocumentModel, Paragraph, Table } from './model';
+import { loadDocx } from './parse';
+import { DocPrIdAllocator } from './docpr-ids';
+import { bodySplicing, ReplayableIds } from './save-splice';
+import { buildXml, parseXml } from './xml';
+
+const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const WP = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
+const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+
+const run = (text: string, rsid = '00A1B2C3') =>
+	`<w:r w:rsidR="${rsid}"><w:t xml:space="preserve">${text}</w:t></w:r>`;
+const paragraph = (inner: string, rsid = '00A1B2C3') =>
+	`<w:p w:rsidR="${rsid}" w:rsidRDefault="${rsid}" w:rsidP="00D4E5F6">${inner}</w:p>`;
+const picture = (id: number) =>
+	`<w:r><w:drawing><wp:inline><wp:extent cx="9525" cy="9525"/><wp:docPr id="${id}" name="Picture ${id}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"/></a:graphic></wp:inline></w:drawing></w:r>`;
+
+/** A body with every kind of markup a splice has to leave or carry across correctly. */
+const BODY = [
+	paragraph(`${run('Title text')}`),
+	// A bookmark and a comment that span paragraphs, starting at body level.
+	'<w:bookmarkStart w:id="0" w:name="Span"/>',
+	paragraph(`<w:commentRangeStart w:id="1"/>${run('Comment starts here')}`),
+	paragraph(run('Inside the comment and the bookmark')),
+	paragraph(
+		`${run('Comment ends')}<w:commentRangeEnd w:id="1"/><w:r><w:commentReference w:id="1"/></w:r>`,
+	),
+	'<w:bookmarkEnd w:id="0"/>',
+	// A complex field and a simple field.
+	paragraph(
+		`${run('Page ')}<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>${run('1')}<w:r><w:fldChar w:fldCharType="end"/></w:r>${run(' of the field paragraph')}`,
+	),
+	paragraph(
+		`<w:fldSimple w:instr=" AUTHOR "><w:r><w:t>Someone</w:t></w:r></w:fldSimple>${run(' wrote this')}`,
+	),
+	// Tracked changes.
+	paragraph(
+		`${run('Kept ')}<w:ins w:id="5" w:author="A" w:date="2026-01-01T00:00:00Z">${run('inserted ')}</w:ins><w:del w:id="6" w:author="A" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>deleted </w:delText></w:r></w:del>${run('tail')}`,
+	),
+	// A section break inside the body.
+	`<w:p><w:pPr><w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:pPr>${run('Section one ends')}</w:p>`,
+	`<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid><w:gridCol w:w="4000"/><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc>${paragraph(run('Cell one'))}</w:tc><w:tc>${paragraph(run('Cell two'))}</w:tc></w:tr></w:tbl>`,
+	paragraph(`${run('With a picture ')}${picture(7)}`),
+	'<w:proofErr w:type="spellStart"/>',
+	paragraph(run('Last paragraph')),
+].join('');
+
+const DOCUMENT = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:document xmlns:w="${W}" xmlns:r="${R}" xmlns:wp="${WP}" xmlns:a="${A}"><w:body>${BODY}<w:sectPr w:rsidR="00A1B2C3"><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:body></w:document>`;
+const COMMENTS = `<?xml version="1.0"?><w:comments xmlns:w="${W}"><w:comment w:id="1" w:author="A" w:date="2026-01-01T00:00:00Z" w:initials="A"><w:p>${run('A note')}</w:p></w:comment></w:comments>`;
+
+async function fixture(document = DOCUMENT): Promise<Uint8Array> {
+	const zip = new JSZip();
+	zip.file(
+		'[Content_Types].xml',
+		'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/></Types>',
+	);
+	zip.file(
+		'_rels/.rels',
+		'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+	);
+	zip.file(
+		'word/_rels/document.xml.rels',
+		'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/></Relationships>',
+	);
+	zip.file('word/document.xml', document);
+	zip.file('word/comments.xml', COMMENTS);
+	return zip.generateAsync({ type: 'uint8array' });
+}
+
+const now = new Date(Date.UTC(2026, 0, 1));
+const seeded = (): IdSource => {
+	let state = 7;
+	return { next: () => (state = (Math.imul(state, 1103515245) + 12345) >>> 0) };
+};
+
+type Edit = (model: DocumentModel) => DocumentModel;
+
+const withBlock = (model: DocumentModel, index: number, block: Block): DocumentModel => {
+	const blocks = model.blocks.slice();
+	blocks[index] = block;
+	return { ...model, blocks };
+};
+const paragraphAt = (model: DocumentModel, index: number) => model.blocks[index] as Paragraph;
+const findBlock = (model: DocumentModel, text: string) =>
+	model.blocks.findIndex(
+		(block) => block.type === 'paragraph' && block.runs.some((each) => each.text.includes(text)),
+	);
+const editRuns = (text: string, change: (runs: Paragraph['runs']) => Paragraph['runs']): Edit => {
+	return (model) => {
+		const index = findBlock(model, text);
+		const block = paragraphAt(model, index);
+		return withBlock(model, index, { ...block, runs: change(block.runs.slice()) });
+	};
+};
+const typeInto = (text: string, typed = 'X'): Edit =>
+	editRuns(text, (runs) =>
+		runs.map((each) => (each.text.includes(text) ? { ...each, text: each.text + typed } : each)),
+	);
+
+const EDITS: Record<string, Edit> = {
+	'types into the first paragraph': typeInto('Title text'),
+	'types into the last paragraph': typeInto('Last paragraph'),
+	'types inside a comment and a bookmark that span paragraphs': typeInto('Inside the comment'),
+	'types where a comment starts and where it ends': (model) =>
+		typeInto('Comment ends')(typeInto('Comment starts')(model)),
+	'takes the last paragraph out of a spanning comment': editRuns('Comment ends', (runs) =>
+		runs.map(({ commentIds: _ids, ...rest }) => rest),
+	),
+	'removes the comment from every paragraph': (model) => ({
+		...model,
+		blocks: model.blocks.map((block) =>
+			block.type === 'paragraph'
+				? { ...block, runs: block.runs.map(({ commentIds: _ids, ...rest }) => rest) }
+				: block,
+		),
+	}),
+	'types around a complex field': typeInto(' of the field paragraph'),
+	'types after a simple field': typeInto(' wrote this'),
+	'types into tracked changes': (model) => typeInto('tail')(typeInto('inserted')(model)),
+	'types into the paragraph that ends a section': typeInto('Section one ends'),
+	'formats a paragraph': (model) => {
+		const index = findBlock(model, 'Title text');
+		return withBlock(model, index, { ...paragraphAt(model, index), align: 'center' });
+	},
+	'bolds a run': editRuns('Last paragraph', (runs) =>
+		runs.map((each) => ({ ...each, bold: true })),
+	),
+	'types into a table cell': (model) => {
+		const index = model.blocks.findIndex((block) => block.type === 'table');
+		const table = model.blocks[index] as Table;
+		const cell = table.rows[0]![1]!;
+		const first = cell.paragraphs[0]!;
+		const rows = [
+			[
+				table.rows[0]![0]!,
+				{
+					...cell,
+					paragraphs: [
+						{ ...first, runs: first.runs.map((each) => ({ ...each, text: `${each.text}!` })) },
+					],
+				},
+			],
+		];
+		return withBlock(model, index, { ...table, rows });
+	},
+	'types next to a picture': typeInto('With a picture'),
+	'edits paragraphs far apart': (model) =>
+		typeInto('Last paragraph')(typeInto('Title text')(model)),
+};
+
+async function partsOf(bytes: Uint8Array) {
+	const zip = await JSZip.loadAsync(bytes);
+	const parts: Record<string, string> = {};
+	for (const name of Object.keys(zip.files).sort())
+		parts[name] = (await zip.file(name)?.async('string')) ?? '';
+	return parts;
+}
+
+/** Saves with and without splicing; returns both packages' parts. */
+async function bothWays(bytes: Uint8Array, edits: readonly Edit[]) {
+	const results = [];
+	for (const enabled of [true, false]) {
+		bodySplicing.enabled = enabled;
+		const loaded = await loadDocx(bytes);
+		let output: Uint8Array | undefined;
+		for (const edit of edits)
+			output = await loaded.save(edit(loaded.model), undefined, { now, ids: seeded() });
+		results.push(await partsOf(output!));
+	}
+	bodySplicing.enabled = true;
+	return { spliced: results[0]!, full: results[1]! };
+}
+
+const canonical = (xml: string) => buildXml(parseXml(xml));
+
+afterEach(() => {
+	bodySplicing.enabled = true;
+});
+
+describe('saving an edit by splicing the changed body blocks', () => {
+	for (const [name, edit] of Object.entries(EDITS))
+		it(`${name}, as a full save does`, async () => {
+			const before = bodySplicing.spliced;
+			const { spliced, full } = await bothWays(await fixture(), [edit]);
+			expect(bodySplicing.spliced).toBe(before + 1);
+			expect(Object.keys(spliced)).toEqual(Object.keys(full));
+			for (const part of Object.keys(full))
+				if (part === 'word/document.xml')
+					expect(canonical(spliced[part]!)).toBe(canonical(full[part]!));
+				else expect(spliced[part], part).toBe(full[part]);
+		});
+
+	it('keeps the source bytes of every block it did not change', async () => {
+		const { spliced } = await bothWays(await fixture(), [
+			EDITS['types inside a comment and a bookmark that span paragraphs']!,
+		]);
+		const xml = spliced['word/document.xml']!;
+		const edited = DOCUMENT.indexOf(paragraph(run('Inside the comment and the bookmark')));
+		expect(xml.startsWith(DOCUMENT.slice(0, edited))).toBe(true);
+		const after = DOCUMENT.indexOf('</w:p>', edited) + '</w:p>'.length;
+		// The final section properties are written as a full save writes them (with page margins).
+		const section = DOCUMENT.lastIndexOf('<w:sectPr');
+		expect(xml).toContain(`X</w:t></w:r></w:p>${DOCUMENT.slice(after, section)}<w:sectPr`);
+		expect(xml).toContain('Inside the comment and the bookmarkX');
+	});
+
+	it('saves again from the loaded source after an earlier save', async () => {
+		const { spliced, full } = await bothWays(await fixture(), [
+			EDITS['types into the first paragraph']!,
+			EDITS['types into a table cell']!,
+			EDITS['types into tracked changes']!,
+		]);
+		expect(canonical(spliced['word/document.xml']!)).toBe(canonical(full['word/document.xml']!));
+		expect(spliced['word/document.xml']).not.toContain('Title textX');
+	});
+
+	it('takes the full path for a block content control', async () => {
+		const withControl = DOCUMENT.replace(
+			'<w:proofErr w:type="spellStart"/>',
+			`<w:sdt><w:sdtPr><w:id w:val="12"/></w:sdtPr><w:sdtContent>${paragraph(run('In a control'))}</w:sdtContent></w:sdt>`,
+		);
+		const before = bodySplicing.spliced;
+		const { spliced, full } = await bothWays(await fixture(withControl), [
+			EDITS['types into the first paragraph']!,
+		]);
+		expect(bodySplicing.spliced).toBe(before);
+		expect(spliced['word/document.xml']).toBe(full['word/document.xml']);
+	});
+
+	it('takes the full path when blocks are added or removed', async () => {
+		const before = bodySplicing.spliced;
+		const { spliced, full } = await bothWays(await fixture(), [
+			(model) => ({ ...model, blocks: model.blocks.slice(0, -1) }),
+		]);
+		expect(bodySplicing.spliced).toBe(before);
+		expect(spliced['word/document.xml']).toBe(full['word/document.xml']);
+	});
+
+	it('gives back the ids and drawing ids an abandoned attempt took', () => {
+		const ids = new ReplayableIds(seeded());
+		const reference = seeded();
+		const expected = [reference.next(), reference.next(), reference.next()];
+		expect(ids.next()).toBe(expected[0]);
+		const mark = ids.mark();
+		ids.next();
+		ids.next();
+		ids.rollback(mark);
+		expect([ids.next(), ids.next()]).toEqual(expected.slice(1));
+		const drawings = new DocPrIdAllocator();
+		drawings.reserve(4);
+		const restore = drawings.checkpoint();
+		expect(drawings.next()).toBe('5');
+		restore();
+		expect(drawings.next()).toBe('5');
+	});
+});

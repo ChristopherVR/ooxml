@@ -41,6 +41,19 @@ export class DocPrIdAllocator {
 		);
 	}
 
+	/** Returns a function that puts the allocator back as it is now. */
+	checkpoint(): () => void {
+		const max = this.max;
+		const used = new Set(this.used);
+		const kept = new Map(this.keptInk);
+		return () => {
+			this.max = max;
+			this.used = used;
+			this.keptInk.clear();
+			for (const [ink, part] of kept) this.keptInk.set(ink, part);
+		};
+	}
+
 	next(preferred?: string): string {
 		const id = preferred && /^\d+$/.test(preferred) ? Number(preferred) : NaN;
 		if (Number.isInteger(id) && id <= 0xffffffff && !this.used.has(id)) {
