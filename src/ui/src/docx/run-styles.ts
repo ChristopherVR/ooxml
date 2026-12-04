@@ -1,18 +1,17 @@
 import { onFontSetChange } from '../fonts/font-set-events';
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
-import { Decoration, DecorationSet } from 'prosemirror-view';
+import { Decoration } from 'prosemirror-view';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import {
 	resolveRunFormatting,
-	resolveThemeColorReference,
 	reviewRunFormatting,
 	type DocumentModel,
 	type RunFormatting,
 	type TextRun,
 } from 'ooxml-core/docx';
 import { appendInlineNode } from './run-adapter';
-import { ligatureStyle, resolveThemeFontReference, smallCapsRuns } from 'ooxml-core/docx/ui';
-import { cssFontStack, runFontSizePt } from 'ooxml-core/docx/layout';
+import { smallCapsRuns } from 'ooxml-core/docx/ui';
+import { runFontSizePt } from 'ooxml-core/docx/layout';
 import { smallCapsPieceCss } from './small-caps-dom';
 import { segmentByScript } from 'ooxml-core/text';
 import { scaledSegments, scaleMeasurer } from './run-scale';
@@ -22,79 +21,13 @@ import { displayParagraph } from './review-paragraph-display';
 import { reviewRunCss } from './review-run-css';
 import { DecorationCache } from './decoration-cache';
 import { ParagraphDecorationCache, ParagraphDecorationBuilder } from './paragraph-decoration-cache';
-import { visitStyledParagraphs } from './styled-paragraphs';
+import { tableStyleAt, visitStyledParagraphs } from './styled-paragraphs';
+import { textblockEdit } from './textblock-edit';
+import { createDecorationSet } from './decoration-tree';
+import { decorationsWithin } from './decoration-ranges';
+import { runFormattingCss, themeFontOf } from './run-formatting-css';
 
-type Theme = NonNullable<DocumentModel['theme']>;
-
-export function themeFontOf(
-	formatting: RunFormatting,
-	theme: Theme | undefined,
-): string | undefined {
-	return theme ? resolveThemeFontReference(theme, formatting.fontTheme?.ascii, 'ascii') : undefined;
-}
-
-const safeColor = (value: string | undefined) =>
-	value && /^#[0-9a-f]{6}$/i.test(value) ? value : undefined;
-
-/** CSS for inherited run formatting; direct formatting still renders through the run's own marks. */
-export function runFormattingCss(
-	formatting: RunFormatting,
-	theme?: Theme,
-	direct: RunFormatting = {},
-	fontFallbacks?: DocumentModel['fontFallbacks'],
-): string {
-	const css: string[] = [];
-	const script =
-		formatting.verticalAlign === 'superscript' || formatting.verticalAlign === 'subscript';
-	if (formatting.ligatures) css.push(ligatureStyle(formatting.ligatures));
-	// Word toggle properties cancel out when set at an odd number of levels; a direct toggle that the
-	// hierarchy cancels still renders its mark, so the decoration (inside the mark) resets it.
-	if (formatting.bold) css.push('font-weight:700');
-	else if (direct.bold) css.push('font-weight:400');
-	if (formatting.italic) css.push('font-style:italic');
-	else if (direct.italic) css.push('font-style:normal');
-	const lines = [
-		formatting.underline ? 'underline' : '',
-		formatting.strike || formatting.doubleStrike ? 'line-through' : '',
-	].filter(Boolean);
-	if (lines.length) css.push(`text-decoration-line:${lines.join(' ')}`);
-	if (formatting.caps) css.push('text-transform:uppercase');
-	else if (direct.caps) css.push('text-transform:none');
-	// The longhand: the font-variant shorthand would turn the run's ligatures back on (#444).
-	if (formatting.smallCaps) css.push('font-variant-caps:small-caps');
-	else if (direct.smallCaps) css.push('font-variant-caps:normal');
-	if (formatting.fontSize) css.push(`font-size:${runFontSizePt(formatting.fontSize, script)}pt`);
-	if (formatting.verticalAlign && direct.verticalAlign === undefined)
-		css.push(
-			`vertical-align:${formatting.verticalAlign === 'baseline' ? 'baseline' : formatting.verticalAlign === 'superscript' ? 'super' : 'sub'}`,
-		);
-	const family = themeFontOf(formatting, theme) ?? formatting.fontFamily;
-	// The metric-compatible stack Print Layout measures with (Calibri, then Carlito), so a loaded
-	// clone paints here too and Web Layout breaks lines like the pages.
-	if (family)
-		css.push(`font-family:${cssFontStack(family, fontFallbacks?.get(family.toLowerCase()))}`);
-	const color =
-		(formatting.colorTheme && theme
-			? safeColor(resolveThemeColorReference(formatting.colorTheme, theme))
-			: undefined) ?? safeColor(formatting.color);
-	if (color) css.push(`color:${color}`);
-	if (formatting.characterSpacingTwips !== undefined)
-		css.push(`letter-spacing:${formatting.characterSpacingTwips / 20}pt`);
-	// Direct position lives on its mark, including in read-only previews. Applying it to an inner
-	// decoration too would move the baseline twice.
-	if (formatting.positionHalfPoints !== undefined && direct.positionHalfPoints === undefined) {
-		if (script && direct.verticalAlign === undefined)
-			css.push('position:relative', `top:${-formatting.positionHalfPoints / 2}pt`);
-		else css.push(`vertical-align:${formatting.positionHalfPoints / 2}pt`);
-	}
-	if (formatting.kerningHalfPoints !== undefined) {
-		const threshold = formatting.kerningHalfPoints / 2;
-		css.push(
-			`font-kerning:${threshold > 0 && (formatting.fontSize ?? 11) >= threshold ? 'normal' : 'none'}`,
-		);
-	}
-	return css.join(';');
-}
+export { runFormattingCss, themeFontOf } from './run-formatting-css';
 
 /** The run an inline node stands for, with its marks or attributes as direct formatting. */
 export function runOf(node: ProseMirrorNode): TextRun | undefined {
@@ -170,8 +103,8 @@ export function runStylesPlugin(
 				];
 				const cached = cache.get(state.doc, inputs);
 				if (cached) return cached;
-				const decorations: Decoration[] = [];
 				const visitParagraph = (
+					decorations: Decoration[],
 					paragraph: ProseMirrorNode,
 					position: number,
 					tableStyleRun?: RunFormatting,
@@ -291,10 +224,33 @@ export function runStylesPlugin(
 					const value = paragraphs.set(paragraph, inputs, builder, hasScale);
 					decorations.push(...paragraphs.place(value, position));
 				};
+				// An edit inside one paragraph redraws only that paragraph's runs.
+				const previous = cache.previous(inputs);
+				const edit = previous && textblockEdit(previous.doc, state.doc);
+				if (edit && edit.after.type.name === 'paragraph') {
+					const fresh: Decoration[] = [];
+					visitParagraph(
+						fresh,
+						edit.after,
+						edit.pos + 1,
+						tableStyleAt(state.doc, edit.pos + 1, model)?.run,
+					);
+					const stale = decorationsWithin(
+						previous.value,
+						edit.pos,
+						edit.pos + edit.before.nodeSize,
+					);
+					return cache.set(
+						state.doc,
+						inputs,
+						previous.value.remove(stale).map(edit.map, state.doc).add(state.doc, fresh),
+					);
+				}
+				const decorations: Decoration[] = [];
 				visitStyledParagraphs(state.doc, model, (node, pos, tableStyle) =>
-					visitParagraph(node, pos + 1, tableStyle?.run),
+					visitParagraph(decorations, node, pos + 1, tableStyle?.run),
 				);
-				return cache.set(state.doc, inputs, DecorationSet.create(state.doc, decorations));
+				return cache.set(state.doc, inputs, createDecorationSet(state.doc, decorations));
 			},
 		},
 	});

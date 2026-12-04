@@ -1,7 +1,7 @@
 import { onFontSetChange } from '../fonts/font-set-events';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
-import { Decoration, DecorationSet } from 'prosemirror-view';
+import { Decoration } from 'prosemirror-view';
 import {
 	contextualSpacingTwips,
 	contextualStyleId,
@@ -22,6 +22,8 @@ import { displayParagraph, ORIGINAL_PARAGRAPH_RESET } from './review-paragraph-d
 import { AttributeCache, DecorationCache } from './decoration-cache';
 import { visitStyledParagraphs } from './styled-paragraphs';
 import { appendInlineNode } from './run-adapter';
+import { textblockEdit } from './textblock-edit';
+import { createDecorationSet, withChildLookup } from './decoration-tree';
 
 /** Derived display formatting stays out of document attributes and collaboration steps. */
 export function paragraphStylesPlugin(
@@ -31,6 +33,8 @@ export function paragraphStylesPlugin(
 ) {
 	let measurer = scaleMeasurer();
 	const cache = new DecorationCache();
+	// Paragraphs whose display reads their content: a list label (its first run) or a section break.
+	let contentSensitive = new WeakSet<ProseMirrorNode>();
 	const projections = new AttributeCache<ReturnType<typeof displayParagraph>>();
 	const attributes = new AttributeCache<Parameters<typeof Decoration.node>[2]>();
 	const formatting = new AttributeCache<ReturnType<typeof resolveParagraphFormatting>>();
@@ -53,6 +57,9 @@ export function paragraphStylesPlugin(
 			decorations(state) {
 				const model = getModel();
 				const mode = getMode();
+				// Sections matter only by where they break (labels and section-end paragraphs); the
+				// model rebuilds its section list on every edit.
+				const breaks = model.sections?.slice(0, -1).map((section) => section.endsAtBlockId);
 				const inputs = [
 					model.paragraphStyles,
 					model.tableStyles,
@@ -60,7 +67,7 @@ export function paragraphStylesPlugin(
 					model.numberingCatalog,
 					model.theme,
 					model.characterStyles,
-					model.sections,
+					JSON.stringify(breaks),
 					model.latentStyles,
 					model.usesImplicitNormalStyle,
 					model.doNotUseHtmlParagraphAutoSpacing,
@@ -68,14 +75,24 @@ export function paragraphStylesPlugin(
 				];
 				const cached = cache.get(state.doc, inputs);
 				if (cached) return cached;
+				// Text typed, deleted or pasted inside one paragraph changes no paragraph's display: the
+				// decorations depend on attributes, neighbours and labels, which such an edit keeps.
+				const previous = cache.previous(inputs);
+				const edit = previous && textblockEdit(previous.doc, state.doc);
+				if (edit && edit.before.type.name === 'paragraph' && !contentSensitive.has(edit.before))
+					return cache.set(
+						state.doc,
+						inputs,
+						withChildLookup(previous.value.map(edit.map, state.doc)),
+					);
+				contentSensitive = new WeakSet();
 				const catalog = model.paragraphStyles;
 				const paragraphs: Paragraph[] = [];
-				const sectionBreaks = new Set(
-					model.sections?.slice(0, -1).map((section) => section.endsAtBlockId),
-				);
+				const sectionBreaks = new Set(breaks);
 				state.doc.descendants((node) => {
 					if (node.type.name !== 'paragraph') return;
 					const paragraph = project(node, mode).value;
+					if (sectionBreaks.has(paragraph.id)) contentSensitive.add(node);
 					if (sectionBreaks.has(paragraph.id) && node.childCount) {
 						const runs: TextRun[] = [];
 						node.forEach((child) => appendInlineNode(runs, child));
@@ -145,6 +162,7 @@ export function paragraphStylesPlugin(
 					const group = groups[index];
 					const contextual = { ...contextuals[index], ...group?.spacing };
 					const label = labels.get(String(node.attrs.id));
+					if (label || node.attrs.listLabelText != null) contentSensitive.add(node);
 					const dependencies = [
 						catalog,
 						JSON.stringify(tableParagraph),
@@ -211,7 +229,11 @@ export function paragraphStylesPlugin(
 					});
 					decorations.push(Decoration.node(pos, pos + node.nodeSize, rendered));
 				});
-				return cache.set(state.doc, inputs, DecorationSet.create(state.doc, decorations));
+				return cache.set(
+					state.doc,
+					inputs,
+					withChildLookup(createDecorationSet(state.doc, decorations)),
+				);
 			},
 		},
 	});

@@ -8,11 +8,21 @@ export class DecorationCache {
 	private value: DecorationSet | undefined;
 
 	get(doc: Node, inputs: readonly unknown[]): DecorationSet | undefined {
-		return doc === this.doc &&
+		return doc === this.doc && this.sameInputs(inputs) ? this.value : undefined;
+	}
+
+	/** The last set and its document when it was built from the same inputs, to update in place. */
+	previous(inputs: readonly unknown[]): { doc: Node; value: DecorationSet } | undefined {
+		return this.doc && this.value && this.sameInputs(inputs)
+			? { doc: this.doc, value: this.value }
+			: undefined;
+	}
+
+	private sameInputs(inputs: readonly unknown[]): boolean {
+		return (
 			inputs.length === this.inputs.length &&
 			inputs.every((input, index) => input === this.inputs[index])
-			? this.value
-			: undefined;
+		);
 	}
 
 	set(doc: Node, inputs: readonly unknown[], value: DecorationSet): DecorationSet {
