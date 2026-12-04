@@ -44,3 +44,17 @@ describe('Get Data into a new sheet', () => {
 		expect(() => importAsTable(s, createWorkbook())).toThrow(GetDataError);
 	});
 });
+
+describe('Get Data sheet names', () => {
+	it('drops apostrophes around the source name in linear time', () => {
+		const wb = createWorkbook({ sheets: ['Main'] });
+		importAsTable(createEditSession(wb), csvToWorkbook('A\n1\n', { sheetName: "''people''" }));
+		expect(wb.sheets[1]?.name).toBe('people');
+		const started = performance.now();
+		importAsTable(
+			createEditSession(createWorkbook({ sheets: ['Main'] })),
+			csvToWorkbook('A\n1\n', { sheetName: `a${"'".repeat(100_000)}b` }),
+		);
+		expect(performance.now() - started).toBeLessThan(2000);
+	});
+});

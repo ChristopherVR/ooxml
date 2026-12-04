@@ -21,3 +21,10 @@ it('replaces one word at an offset without treating $ patterns specially', () =>
 	expect(replaceWordAt('a tset b', 2, 'tset', 'test')).toBe('a test b');
 	expect(replaceWordAt('a tset b', 2, 'tset', '$&')).toBe('a $& b');
 });
+
+it('trims trailing apostrophes in linear time', () => {
+	expect(spellingTokens("dogs' rock’’").map((t) => t.word)).toEqual(['dogs', 'rock']);
+	const started = performance.now();
+	spellingTokens(`a${"'".repeat(100_000)}x`);
+	expect(performance.now() - started).toBeLessThan(1000);
+});

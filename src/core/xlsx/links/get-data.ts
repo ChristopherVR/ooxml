@@ -21,11 +21,18 @@ export interface GetDataResult {
 
 export class GetDataError extends Error {}
 
+/** `text` without leading and trailing apostrophes, in linear time. */
+function trimQuotes(text: string): string {
+	let start = 0;
+	let end = text.length;
+	while (start < end && text[start] === "'") start++;
+	while (end > start && text[end - 1] === "'") end--;
+	return text.slice(start, end);
+}
+
 /** A valid, unused sheet name close to `wanted`. */
 function sheetNameFor(workbook: Workbook, wanted: string): string {
-	const base = wanted
-		.replace(/[\/?*[\]:]/g, ' ')
-		.replace(/^'+|'+$/g, '')
+	const base = trimQuotes(wanted.replace(/[\/?*[\]:]/g, ' '))
 		.trim()
 		.slice(0, 28);
 	for (const candidate of [base, ...Array.from({ length: 99 }, (_, i) => `${base} ${i + 2}`)])

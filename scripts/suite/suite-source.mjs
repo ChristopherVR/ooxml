@@ -38,7 +38,7 @@ function exported(exports, subpath) {
 	if (exports[subpath]?.import) return exports[subpath].import;
 	for (const [pattern, value] of Object.entries(exports))
 		if (pattern.endsWith('/*') && subpath.startsWith(pattern.slice(0, -1)))
-			return value.import?.replace('*', subpath.slice(pattern.length - 1));
+			return value.import?.replaceAll('*', subpath.slice(pattern.length - 1));
 	return undefined;
 }
 

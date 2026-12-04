@@ -34,9 +34,19 @@ export function canGroupDrawings(sheet: Worksheet, indices: readonly number[]): 
 	return sorted.length > 1 && sorted.every((index) => groupable(sheet.drawings[index]));
 }
 
+/** `base` without a trailing whitespace-and-digits suffix ("Group 8"), in linear time. */
+function withoutNumberSuffix(base: string): string {
+	let end = base.length;
+	while (end > 0 && /\d/.test(base[end - 1] ?? '')) end--;
+	if (end === base.length) return base;
+	let space = end;
+	while (space > 0 && /\s/.test(base[space - 1] ?? '')) space--;
+	return space === end ? base : base.slice(0, space);
+}
+
 /** Excel numbers new groups ("Group 8"): the base name plus one more than the highest in use. */
 export function nextGroupName(sheet: Worksheet, base: string): string {
-	const stem = base.replace(/\s+\d+$/, '');
+	const stem = withoutNumberSuffix(base);
 	const escaped = stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 	const pattern = new RegExp(`^${escaped} (\\d+)$`);
 	let highest = 0;

@@ -248,6 +248,8 @@ async function keepLoaded(urls) {
 	);
 }
 self.addEventListener('message', (event) => {
+	// Only this origin's pages may ask the worker to cache files.
+	if (event.origin !== self.location.origin) return;
 	if (event.data?.type === 'ooxml-loaded' && Array.isArray(event.data.urls))
 		event.waitUntil(keepLoaded(event.data.urls));
 });

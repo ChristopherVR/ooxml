@@ -173,7 +173,7 @@ function worker(out, { network = site(out), stores = new Map(), clients = [] } =
 	};
 	const listeners = {};
 	const self = {
-		location: { href: `${ORIGIN}sw.js` },
+		location: { href: `${ORIGIN}sw.js`, origin: new URL(ORIGIN).origin },
 		addEventListener: (type, listener) => (listeners[type] = listener),
 		skipWaiting: async () => {},
 		clients: { claim: async () => {}, matchAll: async () => clients.map((id) => ({ id })) },
@@ -564,7 +564,14 @@ test('files a window loaded before the worker controlled it are kept when it lis
 	await app.run('install');
 	await app.run('activate');
 	app.fetches.length = 0;
+	// A page of another origin cannot ask the worker to cache anything.
 	await app.run('message', {
+		origin: 'https://elsewhere.test',
+		data: { type: 'ooxml-loaded', urls: [`${ORIGIN}suite-assets/editor-1.js`] },
+	});
+	assert.deepEqual(app.fetches, [], 'a foreign message is ignored');
+	await app.run('message', {
+		origin: new URL(ORIGIN).origin,
 		data: {
 			type: 'ooxml-loaded',
 			urls: [
@@ -583,6 +590,7 @@ test('files a window loaded before the worker controlled it are kept when it lis
 	// A listed file that is not the build's own is not kept.
 	const forged = worker(builds.A, { network: () => new Response('globalThis.owned = true;') });
 	await forged.run('message', {
+		origin: new URL(ORIGIN).origin,
 		data: { type: 'ooxml-loaded', urls: [`${ORIGIN}suite-assets/editor-1.js`] },
 	});
 	assert.equal(forged.cache()?.has(`${ORIGIN}suite-assets/editor-1.js`) ?? false, false);

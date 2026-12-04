@@ -42,7 +42,7 @@ async function notesMenu(page: Page) {
 const item = (page: Page, name: string) =>
 	editor(page)
 		.locator('[role="menuitem"], [role="menuitemcheckbox"]')
-		.filter({ hasText: new RegExp(`^\s*${name.replace('/', '\/')}\s*$`) });
+		.filter({ hasText: new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`) });
 
 for (const framework of FRAMEWORKS)
 	test(`${framework}: Notes menu edits, deletes and converts notes, and Convert undoes`, async ({
