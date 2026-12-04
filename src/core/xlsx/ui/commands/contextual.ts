@@ -11,14 +11,7 @@ import type { Command } from '../commands';
 import type { EditorContext } from '../context';
 import { icon } from './icons';
 import { editing, tableAt, target } from './util';
-import { chartColorPalettePatch } from '../../edit/chart-colors';
-import {
-	chartQuickLayoutPatch,
-	chartStylePresetPatch,
-	chartTakesQuickLayout,
-	switchXlsxChartRowColumnPatch,
-	toggleXlsxChartDataLabelsPatch,
-} from '../../edit/chart-design';
+import { loadedXlsxChartKit } from '../../chart-engine';
 
 export const activeTable = (ctx: EditorContext): Table | undefined => {
 	const t = target(ctx);
@@ -100,7 +93,7 @@ export function contextualCommands(): Command[] {
 				const t = target(ctx);
 				const found = activeChart(ctx);
 				if (!t || !found) return;
-				const patch = chartColorPalettePatch(found.chart, id);
+				const patch = loadedXlsxChartKit()?.chartColorPalettePatch(found.chart, id);
 				if (patch) t.session.updateChart(t.sheet, found.index, patch);
 			},
 		}),
@@ -112,7 +105,7 @@ export function contextualCommands(): Command[] {
 				if (typeof arg !== 'string') return;
 				const t = target(ctx);
 				const found = activeChart(ctx);
-				const patch = found && chartStylePresetPatch(found.chart, arg);
+				const patch = found && loadedXlsxChartKit()?.chartStylePresetPatch(found.chart, arg);
 				if (t && found && patch) t.session.updateChart(t.sheet, found.index, patch);
 			},
 		}),
@@ -122,14 +115,16 @@ export function contextualCommands(): Command[] {
 			icon: icon('quickLayout'),
 			enabled: (ctx) => {
 				const found = activeChart(ctx);
-				return !!found && chartTakesQuickLayout(found.chart);
+				return !!found && !!loadedXlsxChartKit()?.chartTakesQuickLayout(found.chart);
 			},
 			run: (ctx, arg) => {
 				const n = typeof arg === 'string' ? Number(/^layout(\d+)$/u.exec(arg)?.[1]) : Number(arg);
 				const t = target(ctx);
 				const found = activeChart(ctx);
 				const patch =
-					found && Number.isInteger(n) ? chartQuickLayoutPatch(found.chart, n) : undefined;
+					found && Number.isInteger(n)
+						? loadedXlsxChartKit()?.chartQuickLayoutPatch(found.chart, n)
+						: undefined;
 				if (t && found && patch) t.session.updateChart(t.sheet, found.index, patch);
 			},
 		}),
@@ -226,7 +221,11 @@ export function contextualCommands(): Command[] {
 			icon: icon('chartTitle'),
 			checked: (ctx) =>
 				!!activeChart(ctx)?.chart.series.some((s) => s.dataLabels?.chart?.showValue),
-			run: (ctx) => editChart(ctx, (chart) => toggleXlsxChartDataLabelsPatch(chart)),
+			run: (ctx) =>
+				editChart(
+					ctx,
+					(chart) => loadedXlsxChartKit()?.toggleXlsxChartDataLabelsPatch(chart) ?? {},
+				),
 		}),
 		chartCmd({
 			id: 'chart.add-element',
@@ -240,7 +239,8 @@ export function contextualCommands(): Command[] {
 			icon: icon('chartType'),
 			enabled: (ctx) => !activeChart(ctx)?.chart.chartSpace?.pivotSource,
 			unavailable: 'Use the PivotTable fields to change PivotChart data.',
-			run: (ctx) => editChart(ctx, (chart) => switchXlsxChartRowColumnPatch(chart) ?? {}),
+			run: (ctx) =>
+				editChart(ctx, (chart) => loadedXlsxChartKit()?.switchXlsxChartRowColumnPatch(chart) ?? {}),
 		}),
 		chartCmd({
 			id: 'chart.select-data',

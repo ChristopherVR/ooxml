@@ -7,6 +7,8 @@ import {
 	normalizeRange,
 	parseRange,
 	serialToDate,
+	loadXlsxChartEngine,
+	xlsxChartEngineReady,
 } from 'ooxml-core/xlsx';
 import {
 	createForecastSheet,
@@ -121,6 +123,8 @@ export function openForecastSheet(ctx: EditorContext): Promise<number | undefine
 	interval.input.addEventListener('change', syncEnabled);
 	for (const input of seasonMode.inputs) input.addEventListener('change', syncEnabled);
 	syncEnabled();
+	// OK draws a chart, so the chart engine starts loading now (a workbook without one has not).
+	void loadXlsxChartEngine().catch(() => undefined);
 	return showDialog<number>(ctx, {
 		name: 'forecast-sheet',
 		heading: 'Create Forecast Worksheet',
@@ -150,26 +154,30 @@ export function openForecastSheet(ctx: EditorContext): Promise<number | undefine
 				end.focus();
 				return undefined;
 			}
-			try {
-				const result = createForecastSheet(t.session, {
-					sheet: t.sheet,
-					timeline: timelineRange,
-					values: valuesRange,
-					end: endValue,
-					confidence: interval.input.checked ? Number(level.value) / 100 : null,
-					seasonality: seasonMode.get() === 'manual' ? Number(season.value) : 'auto',
-					fill: fill.value === 'zeros' ? 'zeros' : 'interpolate',
-					aggregate: Number(aggregate.value),
-					statistics: statistics.input.checked,
-					chart: chart.value === 'column' ? 'column' : 'line',
-				});
-				ctx.setActiveSheet(result.sheet);
-				return result.sheet;
-			} catch (error) {
-				if (!(error instanceof ForecastError)) throw error;
-				ctx.toast(ctx.t(forecastMessage(error.problem)), 'warning');
-				return undefined;
-			}
+			const create = () => {
+				try {
+					const result = createForecastSheet(t.session, {
+						sheet: t.sheet,
+						timeline: timelineRange,
+						values: valuesRange,
+						end: endValue,
+						confidence: interval.input.checked ? Number(level.value) / 100 : null,
+						seasonality: seasonMode.get() === 'manual' ? Number(season.value) : 'auto',
+						fill: fill.value === 'zeros' ? 'zeros' : 'interpolate',
+						aggregate: Number(aggregate.value),
+						statistics: statistics.input.checked,
+						chart: chart.value === 'column' ? 'column' : 'line',
+					});
+					ctx.setActiveSheet(result.sheet);
+					return result.sheet;
+				} catch (error) {
+					if (!(error instanceof ForecastError)) throw error;
+					ctx.toast(ctx.t(forecastMessage(error.problem)), 'warning');
+					return undefined;
+				}
+			};
+			// The forecast draws a chart with the chart engine, which started loading with the dialog.
+			return xlsxChartEngineReady() ? create() : loadXlsxChartEngine().then(create);
 		},
 	});
 }

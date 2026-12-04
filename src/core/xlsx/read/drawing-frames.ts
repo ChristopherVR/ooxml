@@ -13,8 +13,7 @@ import { DOM_3D_READER } from '../../drawingml/read-text-3d';
 import { NS, elements, first, relAttr, type XmlElement } from '../../xml/index';
 import type { ChartObject, DrawingAnchor, DrawingObject } from '../model';
 import type { Relationship } from '../../opc/index';
-import { parseChart } from './chart';
-import { readChartPaletteId, readChartStylePart } from './chart-colors';
+import { xlsxChartKit } from '../chart-engine';
 import type { SourceIndex } from './package';
 import { embeddedPicture, type EmbeddedObjectDeclarations } from './local-object';
 import { readDrawingShadow } from './drawing-format';
@@ -119,6 +118,8 @@ export function readChartFrame(
 	const chartXml = target ? source.text(target) : undefined;
 	if (!target || !chartXml) return undefined;
 	try {
+		// The chart engine has loaded: `loadXlsx` waits for it when the package has a chart part.
+		const { parseChart, readChartPaletteId, readChartStylePart } = xlsxChartKit();
 		const cuts = source.chartPoints.cuts;
 		const chart = parseChart(chartXml, anchor, target, name, source.chartPoints);
 		// The frame's alt text is what a reader is told the chart shows; a picture has

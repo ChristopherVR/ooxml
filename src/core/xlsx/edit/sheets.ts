@@ -8,7 +8,8 @@ import { rewriteFormulas, rewriteSheetFormulas } from './shift-formulas';
 import { reservedPivotNames } from './pivots';
 import { resetCommentIdentities } from './comment-identities';
 import { pivotChartSource } from '../pivot/chart-binding';
-import { applyPivotChartUpdates, detachPivotCharts } from './pivot-charts';
+import { applyPivotChartUpdates } from './pivot-chart-updates';
+import { chartKitFor } from '../chart-engine';
 import { copySlicerObjects, uniqueCodeName } from './sheet-copy-objects';
 
 function assertUnlocked(workbook: Workbook): void {
@@ -88,7 +89,7 @@ export function deleteSheet(ctx: EditContext, index: number): void {
 			for (const pivot of sheet.pivotTables ?? [])
 				applyPivotChartUpdates(
 					workbook,
-					detachPivotCharts(workbook, sheet.name, pivot.name, index),
+					chartKitFor(workbook)?.detachPivotCharts(workbook, sheet.name, pivot.name, index),
 				);
 			const tables = sheet.tables.map((t) => t.name);
 			workbook.sheets.splice(index, 1);

@@ -20,6 +20,7 @@ import { openTextToColumns } from './text-to-columns';
 import { openZoom } from './zoom';
 import { openDataTable, openGoalSeek } from './what-if';
 import { openForecastSheet } from './forecast-sheet';
+import { loadChartUiKit } from '../chart-loader';
 import { openScenarioManager } from './scenario-manager';
 import { openCustomViews } from './custom-views';
 import { openCreateSparklines, openSparklineSettings } from './sparklines';
@@ -69,7 +70,8 @@ export function registerToolDialogs(ctx: EditorContext): void {
 	);
 	d.register('sparkline-settings', (c) => openSparklineSettings(c));
 	d.register('insert-chart', async (c, p) => {
-		const { openInsertChart } = await import('./insert-chart');
+		// The chart engine loads with the dialog: a workbook without a chart has not loaded it.
+		const [{ openInsertChart }] = await Promise.all([import('./insert-chart'), loadChartUiKit()]);
 		return openInsertChart(c, props<InsertChartProps>(p));
 	});
 	d.register('paste-special', (c) => openPasteSpecial(c));

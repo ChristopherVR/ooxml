@@ -18,23 +18,11 @@ import {
 	usedRange,
 } from '../../index';
 import { buildChart, evaluateRef } from './insert-chart-model';
+import { loadXlsxChartEngine } from '../../chart-engine';
 import { xlsxChartExSpace } from '../../edit/chart-ex';
 import { chartExSummaryFromModel } from '../../../chart';
 
-/** The chart types Insert Chart offers, in Office's order, with their English names. */
-export const INSERT_CHART_TYPES: ReadonlyArray<readonly [type: ChartType, label: string]> = [
-	['column', 'Column'],
-	['line', 'Line'],
-	['pie', 'Pie'],
-	['bar', 'Bar'],
-	['area', 'Area'],
-	['scatter', 'Scatter'],
-	['doughnut', 'Doughnut'],
-	['radar', 'Radar'],
-];
-
-/** The types whose bars can be stacked (Insert Chart shows a Grouping choice for these). */
-export const GROUPED_CHART_TYPES: readonly ChartType[] = ['column', 'bar'];
+export { GROUPED_CHART_TYPES, INSERT_CHART_TYPES } from './chart-types';
 
 /** Largest grid read from pasted text: far beyond a readable chart, small enough to stay cheap. */
 export const MAX_GRID_ROWS = 100;
@@ -119,6 +107,7 @@ export async function gridChartWorkbook(
 		to: { row: EMBED_ANCHOR.rows, col: EMBED_ANCHOR.toCol, colOffset: 0, rowOffset: 0 },
 	};
 	const { kind: _kind, ...model } = chart;
+	await loadXlsxChartEngine();
 	createEditSession(workbook).addChart(0, model);
 	workbook.oleSize = `${formatAddress({ row: 0, col: EMBED_ANCHOR.fromCol })}:${formatAddress({
 		row: EMBED_ANCHOR.rows - 1,

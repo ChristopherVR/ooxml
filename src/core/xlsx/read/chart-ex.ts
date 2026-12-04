@@ -3,8 +3,9 @@
 // `_xlchart.v1.N` defined names. The frame stays an unsupported drawing object (its anchor XML is
 // kept verbatim on save); the families the chart painter draws also carry their summary, so the
 // grid can paint them from live cells.
-import { parseChartExSpace } from '../../chart/ex/parse';
-import { chartExSummaryFromModel } from '../../chart/render/summary-from-chartex';
+// The part is read by the chart engine (`chart-engine.ts`), which a package with a chart part has
+// loaded before its sheets are read.
+import { xlsxChartKit } from '../chart-engine';
 import { NS, children, first, relAttr, type XmlElement } from '../../xml/index';
 import type { DrawingAnchor, UnsupportedDrawingObject } from '../model';
 import type { SourceIndex } from './package';
@@ -45,6 +46,7 @@ export function readChartExFrame(
 	};
 	if (!xml) return object;
 	try {
+		const { parseChartExSpace, chartExSummaryFromModel } = xlsxChartKit();
 		const parsed = parseChartExSpace(xml, { pointBudget: source.chartPoints });
 		object.chartExSpace = parsed.chartExSpace;
 		object.chartExIssues = parsed.issues;

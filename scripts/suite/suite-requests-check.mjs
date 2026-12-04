@@ -5,10 +5,10 @@
  * - the home and the product landing pages load neither the Teams core nor the package tooling;
  * - New in each app loads neither the automation bundle nor the SmartArt definitions, which
  *   wait for an assistant request or a SmartArt;
- * - a new Word document or Visio drawing loads no chart engine, which waits for a document with a
- *   chart; a new Word document no SmartArt engine or SmartArt UI, which wait for a document with
- *   SmartArt or Insert > SmartArt; and a new drawing no legacy binary reader, which waits for a
- *   .vsd file;
+ * - a new Word document, Excel workbook or Visio drawing loads no chart engine, which waits for a
+ *   document with a chart; a new Word document no SmartArt engine or SmartArt UI, which wait for a
+ *   document with SmartArt or Insert > SmartArt; and a new drawing no legacy binary reader, which
+ *   waits for a .vsd file;
  * - no new document loads the collaboration runtime (Yjs), which waits for a document to be
  *   shared.
  */
@@ -33,7 +33,8 @@ const ENGINES = {
 		['the SmartArt picker', 'office-ui-smartart-picker'],
 		COLLABORATION,
 	],
-	xlsx: [COLLABORATION],
+	// Excel's grid names `data-chart-series` itself; this text is the chart painter's own.
+	xlsx: [['the chart engine', 'charts are not drawn'], COLLABORATION],
 	pptx: [COLLABORATION],
 	vsdx: [
 		['the chart engine', 'data-chart-series'],

@@ -178,14 +178,4 @@ export function detachPivotCharts(
 	return updates;
 }
 
-export function applyPivotChartUpdates(
-	workbook: Workbook,
-	updates?: Map<number, Map<ChartObject, ChartObject>>,
-): void {
-	for (const [index, replacements] of updates ?? []) {
-		const host = sheetAt(workbook, index);
-		host.drawings = host.drawings.map((drawing) =>
-			drawing.kind === 'chart' ? (replacements.get(drawing) ?? drawing) : drawing,
-		);
-	}
-}
+export { applyPivotChartUpdates } from './pivot-chart-updates';

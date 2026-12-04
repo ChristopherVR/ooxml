@@ -7,6 +7,7 @@ import {
 	createEditSession,
 	createWorkbook,
 	formatAddress,
+	loadXlsxChartEngine,
 	saveXlsx,
 	type CellValue,
 	type ChartObject,
@@ -102,6 +103,7 @@ export async function gridChartExWorkbook(
 		to: { row: EMBED_ANCHOR.rows, col: EMBED_ANCHOR.toCol, colOffset: 0, rowOffset: 0 },
 	};
 	if (built.chartEx) built.chartEx.anchor = built.anchor;
+	await loadXlsxChartEngine();
 	createEditSession(workbook).addChartEx(0, built);
 	workbook.oleSize = `${formatAddress({ row: 0, col: EMBED_ANCHOR.fromCol })}:${formatAddress({
 		row: EMBED_ANCHOR.rows - 1,

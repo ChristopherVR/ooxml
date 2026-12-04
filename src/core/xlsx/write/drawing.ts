@@ -3,9 +3,8 @@ import { MODEL3D_REL } from '../../drawingml/model3d';
 import { applyPictureLayout } from '../../drawingml/picture-layout';
 import { applyPictureEffects, parsePictureEffects } from '../../drawingml/picture-effects';
 import { applyPictureCrop, parsePictureCrop } from '../../drawingml/picture-crop';
-import { writeChartExSpaceOverSource } from '../../chart/ex/keep-source';
-import { writeInsertedChartEx } from './chart-ex';
 import { RELATIONSHIP_TYPES } from '../../opc/index';
+import { xlsxChartKit } from '../chart-engine';
 import { NS, buildXml, elements, first, parseXml } from '../../xml/index';
 import type {
 	ChartObject,
@@ -19,19 +18,6 @@ import type {
 import { anchorToPixelBox } from '../layout/anchors';
 import { createGridMetrics } from '../layout/metrics';
 import { CONTENT_TYPES } from '../read/package';
-import { chartXml } from './chart';
-import { writeChartColorStyle } from './chart-colors';
-import { writeCopiedChartPart } from './chart-copy';
-import { parseChartSpace } from '../../chart/parse-space';
-import { writeChartSpace } from '../../chart/write-space';
-import { withUnmodelledChartChildren } from '../../chart/keep-unmodelled';
-import { CHART_MEDIA_FOLDERS, embedChartPartPictures } from '../../chart/picture-parts';
-import { isPendingChartPicture } from '../../chart/edit/picture';
-import {
-	chartIssuesLostOnWrite,
-	patchChartFormulas,
-	sameChartModel,
-} from '../../chart/keep-source';
 import { sameModel } from './snapshot';
 import { RelationshipSet, type PackageWriter } from './package-writer';
 import {
@@ -161,84 +147,6 @@ function frameXml(chart: ChartObject, id: number, relId: string): string {
 		'<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>' +
 		`<a:graphic><a:graphicData uri="${NS.c}"><c:chart xmlns:c="${NS.c}" r:id="${relId}"/></a:graphicData></a:graphic></xdr:graphicFrame>`
 	);
-}
-
-/**
- * The part to write for a kept chart, or `undefined` when its model is the source part's (the part
- * is then copied byte for byte). An edited model is written with `writeChartSpace` in the source's
- * declaration style, keeping the source's unmodelled top-level children.
- */
-export function editedChartPart(source: string, chart: ChartObject): string | undefined {
-	if (!chart.chartSpace) return undefined;
-	let parsed;
-	try {
-		parsed = parseChartSpace(source);
-	} catch {
-		return undefined;
-	}
-	const loaded = parsed.chartSpace;
-	// The pictures the painter reads are not part of the XML.
-	const { pictureSources: _pictures, ...model } = chart.chartSpace;
-	if (sameChartModel(loaded, model)) return undefined;
-	// A part with unmodelled content below the top level keeps its bytes (reference moves only).
-	if (chartIssuesLostOnWrite(parsed.issues).length)
-		return patchChartFormulas(source, loaded, chart.chartSpace);
-	const declarationBreak = (/^<\?xml[^>]*\?>(\r\n|\n)?/.exec(source)?.[1] ?? '') as
-		| ''
-		| '\n'
-		| '\r\n';
-	return withUnmodelledChartChildren(
-		source,
-		writeChartSpace(chart.chartSpace, { declarationBreak }),
-		chart.chartSpace.protection === null,
-		!!loaded.pivotSource && !chart.chartSpace.pivotSource,
-	);
-}
-
-/** Writes (or keeps) the chart part behind a chart object and returns its part name. */
-function writeChart(writer: PackageWriter, chart: ChartObject): string {
-	const source = writer.source;
-	if (chart.partName && source?.has(chart.partName)) {
-		if (writer.has(chart.partName)) return chart.partName;
-		const edited = editedChartPart(source.text(chart.partName) ?? '', chart);
-		writer.carry(chart.partName);
-		if (edited) writer.add(chart.partName, edited, CONTENT_TYPES.chart);
-		writeChartColorStyle(writer, chart.partName, chart);
-		storeChartPictures(writer, chart.partName, chart);
-		return chart.partName;
-	}
-	// A chart a sheet copy made starts from the part it was copied from.
-	if (!chart.partName && chart.copiedFrom && source?.has(chart.copiedFrom)) {
-		const text = source.text(chart.copiedFrom) ?? '';
-		return writeCopiedChartPart(
-			writer,
-			chart,
-			chart.copiedFrom,
-			editedChartPart(text, chart),
-			relativeTarget,
-		);
-	}
-	const part = writer.uniqueName(
-		(n) => `xl/charts/chart${n}.xml`,
-		source ? new Set(source.parts.keys()) : undefined,
-	);
-	const xml = chart.chartSpace
-		? writeChartSpace(chart.chartSpace, { declarationBreak: '\n' })
-		: chartXml(chart);
-	writer.add(part, xml, CONTENT_TYPES.chart);
-	writeChartColorStyle(writer, part, chart);
-	storeChartPictures(writer, part, chart);
-	return part;
-}
-
-/**
- * Pictures chosen in the Format pane this session are written under pending ids; once the package
- * is zipped they become media parts of the chart part (`chart/picture-parts`), ids rewritten.
- */
-function storeChartPictures(writer: PackageWriter, part: string, chart: ChartObject): void {
-	const sources = chart.chartSpace?.pictureSources;
-	if (!sources || !Object.keys(sources).some(isPendingChartPicture)) return;
-	writer.finish((zip) => embedChartPartPictures(zip, part, CHART_MEDIA_FOLDERS.xlsx, sources));
 }
 
 /**
@@ -416,7 +324,7 @@ export function writeDrawing(
 			!object.chartExPartName &&
 			!object.sourceXml
 		) {
-			const frame = writeInsertedChartEx(
+			const frame = xlsxChartKit().writeInsertedChartEx(
 				writer,
 				object.chartExSpace,
 				rels,
@@ -428,7 +336,7 @@ export function writeDrawing(
 		if (object.kind === 'unsupported' && object.chartExSpace && object.chartExPartName) {
 			const original = source?.text(object.chartExPartName);
 			if (!original) throw new Error('The source extended chart part is missing.');
-			const written = writeChartExSpaceOverSource(original, object.chartExSpace);
+			const written = xlsxChartKit().writeChartExSpaceOverSource(original, object.chartExSpace);
 			if (written !== original) writer.add(object.chartExPartName, written);
 		}
 		if (object.kind === 'smartArt' && object.edited && sourceDrawing)
@@ -547,7 +455,7 @@ export function writeDrawing(
 				? reanchor(written.kept, object.anchor)
 				: anchorXml(object.anchor, written.content, 'oneCell');
 		}
-		const chartPart = writeChart(writer, object);
+		const chartPart = xlsxChartKit().writeChart(writer, object);
 		const relId = rels.ensure(RELATIONSHIP_TYPES.chart, relativeTarget(partName, chartPart));
 		return anchorXml(object.anchor, frameXml(object, nextId++, relId));
 	};

@@ -1,8 +1,9 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { createWorkbook } from 'ooxml-core/xlsx';
 import { createTestContext } from './test-context';
 import { GridView } from './grid-view';
 import { DrawingLayer } from './drawings';
+import { loadChartPainter } from './chart-painter';
 
 afterEach(() => document.body.replaceChildren());
 it.each(['pointercancel', 'lostpointercapture', 'Escape'])(
@@ -91,7 +92,9 @@ it('shows an SVG picture from an opaque-origin data URL, never a blob of this or
 	view.destroy();
 });
 
-it('names a chart by its alt text and offers its data to assistive technology', () => {
+it('names a chart by its alt text and offers its data to assistive technology', async () => {
+	// An editor shows a workbook with a chart once the chart painter has loaded.
+	await loadChartPainter();
 	const wb = createWorkbook();
 	wb.sheets[0]!.drawings.push({
 		kind: 'chart',
@@ -118,6 +121,53 @@ it('names a chart by its alt text and offers its data to assistive technology', 
 	expect(node.querySelector(`#${describedBy}`)?.textContent).toBe('Week: One 10; Two 20.');
 	layer.destroy();
 	view.destroy();
+});
+
+it('paints a chart met before the chart engine as its frame, then the chart once it loads', async () => {
+	// A blank workbook has not loaded the engine or the painter; a collaborator's chart can still
+	// arrive. The engine registry is shared on globalThis, so the test unloads it and puts the kit
+	// back; fresh modules start without the painter.
+	const state = (globalThis as Record<symbol, { kit?: unknown; loading?: unknown }>)[
+		Symbol.for('ooxml-core.xlsx.chartEngine.v1')
+	]!;
+	const { kit, loading } = state;
+	state.kit = undefined;
+	state.loading = undefined;
+	try {
+		const wb = createWorkbook();
+		wb.sheets[0]!.drawings.push({
+			kind: 'chart',
+			chartType: 'column',
+			title: 'Sales',
+			showLegend: false,
+			series: [{ name: 'Week', categories: ['One', 'Two'], values: [10, 20] }],
+			anchor: {
+				from: { row: 0, col: 2, rowOffset: 0, colOffset: 0 },
+				ext: { cx: 2857500, cy: 1428750 },
+			},
+		});
+		vi.resetModules();
+		const [{ createTestContext }, { GridView }, { DrawingLayer }] = await Promise.all([
+			import('./test-context'),
+			import('./grid-view'),
+			import('./drawings'),
+		]);
+		const ctx = createTestContext(wb);
+		const container = document.createElement('div');
+		ctx.root.append(container);
+		const view = new GridView(ctx, container);
+		const layer = new DrawingLayer(view);
+		layer.render();
+		const frame = container.querySelector<HTMLElement>('.xg-chart')!;
+		expect(frame.getAttribute('aria-label')).toBe('Sales');
+		expect(frame.querySelector('svg')).toBeNull();
+		await vi.waitFor(() => expect(container.querySelector('.xg-chart svg')).not.toBeNull());
+		layer.destroy();
+		view.destroy();
+	} finally {
+		state.kit ??= kit;
+		state.loading = loading;
+	}
 });
 
 it('exposes each picture once, named by its alt text or else its name', () => {

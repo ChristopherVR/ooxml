@@ -21,7 +21,7 @@ import {
 	type DrawingFrameFormat,
 } from '../write/drawing-format';
 import { nativeShapeXml } from '../write/native-shape';
-import { newMediaPart } from './charts';
+import { newMediaPart } from './images';
 import { type EditContext, sheetAt, sheetDrawingAt } from './context';
 import { setDrawingAnchor } from './drawings';
 import { editDrawings, isWorksheetShape } from './native-shapes';

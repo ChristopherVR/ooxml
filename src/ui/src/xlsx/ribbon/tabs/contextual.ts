@@ -21,14 +21,7 @@ import { SLICER_SIZE_OPTIONS, slicerStyleGalleryItems } from '../../commands/sli
 import { CHART_TYPES, selectedSvg } from '../../commands/insert';
 import { selectedEmbeddedObject } from '../../commands/local-object';
 import { tableStyleGalleryItems } from '../../commands/styles';
-import {
-	chartColorGalleryItems,
-	chartColorGallerySections,
-	chartQuickLayoutGalleryItems,
-	chartQuickLayoutGallerySections,
-	chartStyleGalleryItems,
-	chartStyleGallerySections,
-} from '../../commands/chart-design';
+import { loadChartUiKit, loadedChartUiKit, type ChartUiKit } from '../../chart-loader';
 
 export function graphicsFormatTab(): RibbonTab {
 	return {
@@ -327,6 +320,23 @@ export function smartArtDesignTab(): RibbonTab {
 	};
 }
 
+/**
+ * A Chart Design gallery's state from the chart UI while a chart is selected. Empty without one,
+ * and in the moment before the chart UI has loaded, when the ribbon paints again once it has.
+ */
+function withChartUiKit<T>(pick: (kit: ChartUiKit) => (ctx: EditorContext) => T[]) {
+	return (ctx: EditorContext): T[] => {
+		if (!activeChart(ctx)) return [];
+		const kit = loadedChartUiKit();
+		if (kit) return pick(kit)(ctx);
+		void loadChartUiKit().then(
+			() => ctx.requestRender(),
+			() => undefined,
+		);
+		return [];
+	};
+}
+
 export function chartDesignTab(): RibbonTab {
 	return {
 		id: 'chart-design',
@@ -340,14 +350,14 @@ export function chartDesignTab(): RibbonTab {
 					{
 						kind: 'gallery',
 						command: 'chart.styles',
-						items: chartStyleGalleryItems,
-						sections: chartStyleGallerySections,
+						items: withChartUiKit((kit) => kit.chartStyleGalleryItems),
+						sections: withChartUiKit((kit) => kit.chartStyleGallerySections),
 					},
 					{
 						kind: 'gallery',
 						command: 'chart.colors',
-						items: chartColorGalleryItems,
-						sections: chartColorGallerySections,
+						items: withChartUiKit((kit) => kit.chartColorGalleryItems),
+						sections: withChartUiKit((kit) => kit.chartColorGallerySections),
 					},
 				],
 			},
@@ -368,8 +378,8 @@ export function chartDesignTab(): RibbonTab {
 					{
 						kind: 'gallery',
 						command: 'chart.quick-layout',
-						items: chartQuickLayoutGalleryItems,
-						sections: chartQuickLayoutGallerySections,
+						items: withChartUiKit((kit) => kit.chartQuickLayoutGalleryItems),
+						sections: withChartUiKit((kit) => kit.chartQuickLayoutGallerySections),
 					},
 					{ kind: 'button', command: 'chart.title', size: 'large' },
 					{ kind: 'toggle', command: 'chart.legend', size: 'large' },

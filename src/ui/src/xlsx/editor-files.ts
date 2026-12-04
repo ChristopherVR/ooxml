@@ -29,6 +29,7 @@ import type { SaveState } from './title-bar';
 import { createWorkbookOpener, type WorkbookOpener } from './workbook-opener';
 import { saveProgressLabel } from '../files/save-progress-label';
 import { hostFontsSettled } from '../fonts/font-set-events';
+import { prepareChartPainter } from './grid/chart-painter';
 
 /** Chrome callbacks the file actions report to (title bar save state, backstage). */
 export interface FileChrome {
@@ -112,7 +113,12 @@ export async function loadInto(
 		if (generation !== core.loadGeneration) return;
 		// The webfont fallback (`googleFonts`, off by default, bounded) and the host's `fonts` wait
 		// here, so the workbook is first measured and shown with its faces; `loading` stays true.
-		await Promise.all([core.webfonts.prepare(workbook), hostFontsSettled(core.hostFonts)]);
+		// The chart painter loads alongside, so the charts of the workbook are drawn as it shows.
+		await Promise.all([
+			core.webfonts.prepare(workbook),
+			hostFontsSettled(core.hostFonts),
+			prepareChartPainter(workbook),
+		]);
 		if (generation !== core.loadGeneration) return;
 		const stoppedOnPage = showWorkbook(
 			core,

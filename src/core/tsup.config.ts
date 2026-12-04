@@ -137,6 +137,47 @@ const visioChartReaderInline: NonNullable<Options['esbuildPlugins']>[number] = {
 	},
 };
 
+/**
+ * Excel's chart engine (`xlsx/chart-kit.ts`) is a dynamic import of `xlsx/chart-engine.ts`, so a
+ * program compiled from source (the suite) downloads it only for a workbook with a chart. The
+ * synchronous public APIs of the entries in `XLSX_CHART_API_ENTRIES` (`EditSession.addChart`, the
+ * chart painters) need it registered, so their builds import it statically, in split builds too: it
+ * registers itself as it is evaluated, and those entries keep working exactly as before. The other
+ * entries that carry Excel code (the loader, collaboration, automation, Visio) only reach charts
+ * through `loadXlsx` and `saveXlsx`, which load the engine first, so it stays a chunk of its own
+ * there (or, in a build that does not split, code that runs on first use).
+ */
+const XLSX_ENGINE_LOADER = /[\\/]xlsx[\\/]chart-engine\.ts$/;
+const xlsxChartEngineInline: NonNullable<Options['esbuildPlugins']>[number] = {
+	name: 'xlsx-chart-engine-inline',
+	setup(build) {
+		build.onLoad({ filter: XLSX_ENGINE_LOADER }, async ({ path }) => {
+			const source = await readFile(path, 'utf8');
+			const contents = source.replace(
+				/(?<!typeof )import\('\.\/chart-kit'\)/g,
+				'Promise.resolve(__xlsxChartKit)',
+			);
+			return {
+				contents: `import * as __xlsxChartKit from './chart-kit';\n${contents}`,
+				loader: 'ts',
+			};
+		});
+	},
+};
+const XLSX_CHART_API_ENTRIES = new Set([
+	'index',
+	'xlsx/index',
+	'xlsx/ui/index',
+	'xlsx/embedded-chart',
+	'xlsx/pdf-export/index',
+]);
+/** Adds the plugin above to every build of an entry in `XLSX_CHART_API_ENTRIES`. */
+const withXlsxChartEngineInline = (config: Options): Options => {
+	const entries = config.entry && !Array.isArray(config.entry) ? Object.keys(config.entry) : [];
+	if (!entries.some((name) => XLSX_CHART_API_ENTRIES.has(name))) return config;
+	return { ...config, esbuildPlugins: [...(config.esbuildPlugins ?? []), xlsxChartEngineInline] };
+};
+
 const xlsxEntries = {
 	'xlsx/index': 'xlsx/index.ts',
 	'xlsx/ui/index': 'xlsx/ui/index.ts',
@@ -552,4 +593,6 @@ const configs: Options[] = [
 	},
 ];
 
-export default defineConfig(configs.map(withSharedAreaEntries));
+export default defineConfig(
+	configs.map((config) => withSharedAreaEntries(withXlsxChartEngineInline(config))),
+);

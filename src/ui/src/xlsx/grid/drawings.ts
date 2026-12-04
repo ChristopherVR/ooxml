@@ -13,12 +13,8 @@ import { imageRectFromCrop } from 'ooxml-core/geometry';
 // shared selection model (`selection.drawing`), so the Chart Design tab and Delete follow it.
 import {
 	anchorToPixelBox,
-	chartAccessibleName,
-	chartDataDescription,
-	chartView,
 	createRefEvaluator,
 	pixelBoxToAnchor,
-	renderChartSvg,
 	CHART_FILL_PARTS,
 	type ChartFillPart,
 	type ChartObject,
@@ -34,6 +30,7 @@ import { paintTimeline, periodAt, timelineOf } from './timeline';
 import { paintSlicer, slicerClickResult, slicerOf, type SlicerUiState } from './slicer';
 import { loadSmartArtKit, loadedSmartArtKit } from '../smartart-loader';
 import { paintFormControl, paintShape, pressFormControl } from './shapes';
+import { loadChartPainter, loadedChartPainter, type ChartPainter } from './chart-painter';
 import { selectionOfPeriods } from 'ooxml-core/xlsx';
 import { applyDragDelta, applyResize, type ResizeHandleId } from 'ooxml-core/geometry';
 import { trackPointerGesture } from '../../pointer-gesture';
@@ -68,6 +65,8 @@ export class DrawingLayer {
 	/** Index of the form control drop-down whose list is open. */
 	#openDrop: number | undefined;
 	#closeDrop: (() => void) | undefined;
+	/** The chart engine's load, while a chart waits for it. */
+	#chartWait: Promise<void> | undefined;
 
 	constructor(view: GridView) {
 		this.#view = view;
@@ -386,6 +385,9 @@ export class DrawingLayer {
 		}
 		const workbook = this.#view.workbook();
 		if (member?.kind !== 'chart' || !workbook) return '';
+		const kit = this.#chartKit();
+		if (!kit) return '';
+		const { chartView, renderChartSvg } = kit;
 		try {
 			const evaluate = createRefEvaluator(workbook, this.#view.ctx.session()?.calc, {
 				sheet: this.#view.sheetIndex(),
@@ -402,13 +404,33 @@ export class DrawingLayer {
 		}
 	}
 
+	/**
+	 * The chart painter, or undefined while it loads: a workbook with a chart has loaded it before it
+	 * is shown, so this only waits for a chart that arrived another way (a collaborator's insert).
+	 * The chart shows its labelled frame until the painter is ready and the sheet repaints.
+	 */
+	#chartKit(): ChartPainter | undefined {
+		const kit = loadedChartPainter();
+		if (!kit && !this.#chartWait)
+			this.#chartWait = loadChartPainter().then(
+				() => {
+					this.redraw();
+					this.render();
+				},
+				() => (this.#chartWait = undefined),
+			);
+		return kit;
+	}
+
 	#paintChart(node: HTMLElement, drawing: ChartObject, box: Box): void {
 		const view = this.#view;
 		const doc = view.doc;
 		node.classList.add('xg-chart');
 		const workbook = view.workbook();
+		const kit = workbook && this.#chartKit();
 		let readout = '';
-		if (workbook) {
+		if (workbook && kit) {
+			const { chartDataDescription, chartView, renderChartSvg } = kit;
 			try {
 				const evaluate = createRefEvaluator(workbook, view.ctx.session()?.calc, {
 					sheet: view.sheetIndex(),
@@ -430,10 +452,12 @@ export class DrawingLayer {
 			}
 		}
 		node.setAttribute('role', 'img');
-		node.setAttribute(
-			'aria-label',
-			chartAccessibleName(drawing, drawing.description) ?? view.ctx.t('Chart'),
-		);
+		// The name the engine gives a chart (its alt text, else its title); a frame met before the
+		// engine has loaded is named by the same rule.
+		const name = kit
+			? kit.chartAccessibleName(drawing, drawing.description)
+			: drawing.description?.trim() || drawing.title?.trim();
+		node.setAttribute('aria-label', name || view.ctx.t('Chart'));
 		// `role="img"` prunes the SVG, so its own `<desc>` never reaches a reader: the frame carries
 		// the data readout itself. A description target may be hidden and is still announced.
 		if (readout) {

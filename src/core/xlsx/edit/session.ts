@@ -48,14 +48,13 @@ import { insertLocalObject } from './local-object';
 import * as sparklines from './sparklines';
 import * as pivots from './pivots';
 import { refreshAllPivotTables, refreshPivotTable, updatePivotTable } from './pivot-refresh';
-import * as pivotCharts from './pivot-charts';
 import * as slicers from './slicers';
 import * as timelines from './timelines';
 import { rangesIntersect } from '../address';
 import * as cellStyle from './cell-style';
 import * as cfEdits from './conditional-formats';
-import * as charts from './charts';
-import * as chartEx from './chart-ex';
+import * as images from './images';
+import { xlsxChartKit } from '../chart-engine';
 import * as smartArt from './smart-art';
 import * as tableEdits from './table-edits';
 import * as duplicates from './duplicates';
@@ -374,9 +373,9 @@ export function createEditSession(
 		refreshAllPivotTables: () =>
 			session.batch('Refresh All PivotTables', () => refreshAllPivotTables(ctx)),
 		addPivotChart: (s, pivotSheet, name, anchor) =>
-			pivotCharts.addPivotChart(ctx, s, pivotSheet, name, anchor),
+			xlsxChartKit().addPivotChart(ctx, s, pivotSheet, name, anchor),
 		showPivotChartButtons: (s, index, visible) =>
-			pivotCharts.showPivotChartButtons(ctx, s, index, visible),
+			xlsxChartKit().showPivotChartButtons(ctx, s, index, visible),
 		deletePivotTable: (s, name) => pivots.deletePivotTable(ctx, s, name),
 		setSlicerSelection: (cache, keys) => slicers.setSlicerSelection(ctx, cache, keys),
 		updateSlicer: (name, patch) => slicers.updateSlicer(ctx, name, patch),
@@ -405,13 +404,15 @@ export function createEditSession(
 		ungroupSparklines: (s, ranges) => sparklineGrouping.ungroupSparklines(ctx, s, ranges),
 		deleteSparklines: (s, ranges, wholeGroups) =>
 			sparklines.deleteSparklines(ctx, s, ranges, wholeGroups),
-		addChart: (s, chart) => charts.addChart(ctx, s, chart),
-		updateChart: (s, index, patch) => charts.updateChart(ctx, s, index, patch),
-		editChart: (s, index, intent) => charts.editChart(ctx, s, index, intent),
-		editChartEx: (s, index, operation) => chartEx.editChartEx(ctx, s, index, operation),
-		addChartEx: (s, chart) => chartEx.addChartEx(ctx, s, chart),
+		// Charts are edited with the chart engine, which the editor loads before it inserts one
+		// and a workbook with a chart has loaded (`chart-engine.ts`).
+		addChart: (s, chart) => xlsxChartKit().addChart(ctx, s, chart),
+		updateChart: (s, index, patch) => xlsxChartKit().updateChart(ctx, s, index, patch),
+		editChart: (s, index, intent) => xlsxChartKit().editChart(ctx, s, index, intent),
+		editChartEx: (s, index, operation) => xlsxChartKit().editChartEx(ctx, s, index, operation),
+		addChartEx: (s, chart) => xlsxChartKit().addChartEx(ctx, s, chart),
 		addImage: (s, bytes, type, anchor, name, svg) =>
-			charts.addImage(ctx, s, bytes, type, anchor, name, svg),
+			images.addImage(ctx, s, bytes, type, anchor, name, svg),
 		addCellPicture: (s, at, bytes, text) => pictures.addCellPicture(ctx, s, at, bytes, text),
 		placePictureInCell: (s, index) => pictures.placePictureInCell(ctx, s, index),
 		placePictureOverCells: (s, at) => pictures.placePictureOverCells(ctx, s, at),

@@ -148,6 +148,11 @@ function project(
 			name,
 			include,
 			isolate: options.isolate,
+			// Excel's chart engine registered as the published core bundles register it; a file that
+			// mocks a module (`-isolated`) must import the modules it mocks first, so it goes without.
+			...(area === 'ui' && !options.isolate
+				? { setupFiles: [...base.test.setupFiles, './vitest.xlsx-chart-kit.setup.ts'] }
+				: {}),
 			...(options.environment ? { environment: options.environment } : {}),
 			// Importing a whole registration entry in a fresh worker is the slow part of the SSR files:
 			// 15-35 s alone, and past 60 s while `verify` runs the other suites in parallel.

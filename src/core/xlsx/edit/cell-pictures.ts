@@ -4,7 +4,7 @@ import { pictureAnchorAt } from '../layout/anchors';
 import { cellError, type ImageObject } from '../model';
 import { cellPictureInfo, embeddedPicture, type EmbeddedCellPicture } from '../rich-values';
 import { clearContents } from './cell-values';
-import { newMediaPart } from './charts';
+import { newMediaPart } from './images';
 import { ensureCell, pruneCell, sheetAt, sheetDrawingAt, type EditContext } from './context';
 
 function checkAddress(at: CellAddress): void {

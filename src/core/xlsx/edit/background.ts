@@ -1,4 +1,4 @@
-import { IMAGE_EXTENSIONS, newMediaPart } from './charts';
+import { IMAGE_EXTENSIONS, newMediaPart } from './images';
 import { type EditContext, sheetAt } from './context';
 
 export function setSheetBackground(

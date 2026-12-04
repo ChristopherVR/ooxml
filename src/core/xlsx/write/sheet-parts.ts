@@ -11,7 +11,7 @@ import {
 import { parseDrawing } from '../read/drawing';
 import { CONTENT_TYPES, type SourceIndex } from '../read/package';
 import { parseTable } from '../read/tables';
-import { chartWithCurrentCaches } from './chart-cache';
+import { xlsxChartKit } from '../chart-engine';
 import { commentParts, type PersonRegistry } from './comments';
 import { CommentIds } from './comment-ids';
 import { createGridMetrics } from '../layout/metrics';
@@ -258,7 +258,7 @@ export function writeSheetDrawing(
 		.map((object) =>
 			mapCharts(object, (chart) =>
 				!chart.partName || !source?.has(chart.partName)
-					? chartWithCurrentCaches(ctx.workbook, sheet, chart)
+					? xlsxChartKit().chartWithCurrentCaches(ctx.workbook, sheet, chart)
 					: chart,
 			),
 		);

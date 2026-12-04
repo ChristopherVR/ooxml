@@ -1,7 +1,7 @@
 import { isSelfContainedGlb } from '../../drawingml/glb-import';
 import { MAX_LOCAL_OBJECT_BYTES, type EmbeddableOfficePackage } from '../../opc/index';
 import type { DrawingAnchor, EmbeddedDocumentObject, Model3DObject } from '../model';
-import { newMediaPart } from './charts';
+import { newMediaPart } from './images';
 import { sheetAt, type EditContext } from './context';
 import { checkAnchor } from './drawings';
 

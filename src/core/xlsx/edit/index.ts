@@ -31,7 +31,8 @@ export {
 } from './text-columns';
 export { validateDefinedName } from './view';
 export { uniqueHeaders } from './tables';
-export { IMAGE_EXTENSIONS, chartSpaceOf, newMediaPart, type ChartPatch } from './charts';
+export { IMAGE_EXTENSIONS, newMediaPart } from './images';
+export { chartSpaceOf, type ChartPatch } from './charts';
 export { workbookChartRangeNumbers } from './chart-range-numbers';
 export type { LocalObjectInsertion } from './local-object';
 export type { SmartArtEditResult, SmartArtInsertion, SmartArtLayoutChange } from './smart-art';

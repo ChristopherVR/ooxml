@@ -11,6 +11,7 @@ import { regionOf, tableAt, target, type EditorContext, type Target } from 'ooxm
 import { el, field, select, text } from './fields';
 import { showDialog } from './frame';
 import { openPivotTable } from './pivots';
+import { loadChartUiKit } from '../chart-loader';
 
 function selectedPivotSource(t: Target): string {
 	if (t.ranges.length !== 1) throw new Error('Select the source range or a table.');
@@ -37,6 +38,8 @@ function pivotChartAnchor(pivot: PivotTable): DrawingAnchor {
 export async function insertPivotChart(ctx: EditorContext): Promise<void> {
 	const t = target(ctx);
 	if (!t) return;
+	// A PivotChart is a chart: the chart engine loads before one is added.
+	await loadChartUiKit();
 	const pivot = pivotTableAt(t.ws, t.active);
 	if (!pivot) {
 		await openPivotTable(ctx, {

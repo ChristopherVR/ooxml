@@ -5,7 +5,7 @@ import { getCell } from '../cells';
 import type { CellPosition } from './deps';
 import { rewritePreservedFormulas } from './shift-preserved';
 import { rewriteConditionalRule } from './conditional-formulas';
-import { rewriteChartSpaceReferences } from './chart-space-series';
+import { xlsxChartKit } from '../chart-engine';
 
 /**
  * Rewrites one formula; `formulaSheet` is the sheet unqualified references point at.
@@ -114,7 +114,9 @@ export function rewriteSheetFormulas(
 				if (series.valuesRef) series.valuesRef = safe(rewrite, series.valuesRef, name);
 			}
 			if (drawing.chartSpace)
-				rewriteChartSpaceReferences(drawing.chartSpace, (formula) => safe(rewrite, formula, name));
+				xlsxChartKit().rewriteChartSpaceReferences(drawing.chartSpace, (formula) =>
+					safe(rewrite, formula, name),
+				);
 		});
 	}
 }

@@ -10,7 +10,7 @@
 // refuses to place one while shared) reaches peers as the cell's `#VALUE!` fallback only.
 import type * as Y from 'yjs';
 import { sha256 } from '../../digest/sha256';
-import { newMediaPart } from '../edit/charts';
+import { newMediaPart } from '../edit/images';
 import type { Cell, Workbook } from '../model';
 import {
 	MAX_SHARED_CELL_PICTURE_BYTES,

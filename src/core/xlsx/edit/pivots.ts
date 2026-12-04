@@ -21,7 +21,8 @@ import { normalizedPivotMeasures } from '../pivot/measures';
 import { pivotDateFieldsOf, roundDateRecords } from '../pivot/dates';
 import { reconcileDateAxes } from '../pivot/date-axes';
 import { normalizedFieldSubtotals } from '../pivot/subtotals';
-import { applyPivotChartUpdates, detachPivotCharts, pivotChartUpdates } from './pivot-charts';
+import { applyPivotChartUpdates } from './pivot-chart-updates';
+import { chartKitFor } from '../chart-engine';
 import {
 	pivotHasSlicers,
 	removeSlicers,
@@ -137,7 +138,7 @@ export function writePivot(
 	const { grid, location } = plan(ctx, s, pivot, old, fromCache);
 	const next = { ...pivot, location, dirty: true };
 	const charts = old
-		? pivotChartUpdates(ctx.workbook, sheet.name, next, grid, old.name)
+		? chartKitFor(ctx.workbook)?.pivotChartUpdates(ctx.workbook, sheet.name, next, grid, old.name)
 		: undefined;
 	const ranges = [...(old ? [old.location] : []), location];
 	ctx.run(
@@ -274,7 +275,8 @@ export function createPivotTable(
 export function deletePivotTable(ctx: EditContext, s: number, name: string): void {
 	const sheet = sheetAt(ctx.workbook, s);
 	const pivot = pivotAt(ctx, s, name);
-	const charts = detachPivotCharts(ctx.workbook, sheet.name, name);
+	const charts =
+		chartKitFor(ctx.workbook)?.detachPivotCharts(ctx.workbook, sheet.name, name) ?? new Map();
 	ctx.run(
 		'Delete PivotTable',
 		'annotations',

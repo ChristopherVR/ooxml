@@ -123,6 +123,7 @@ const ENGINES = {
 		/\/node_modules\/(?:yjs|y-protocols|y-prosemirror|prosemirror-collab|lib0)\/|^src\/core\/collab\/(?:session|codec|embedding|transport-provider|provider-guard)\.ts$/,
 	"Word's collaboration bindings":
 		/^src\/core\/docx\/ui\/(?:collaboration|yjs-collaboration|yjs-presence|yjs-comments|yjs-media)\.ts$/,
+	'the chart editor': /^src\/core\/chart\/edit\/(?:intent|series|type)\./,
 };
 
 const PRODUCTS = {
@@ -143,7 +144,13 @@ const PRODUCTS = {
 	},
 	Excel: {
 		entry: 'src/ui/src/xlsx/index.ts',
-		absent: ['the collaboration runtime'],
+		absent: [
+			'the chart painter',
+			'the chart reader',
+			'the chart writer',
+			'the chart editor',
+			'the collaboration runtime',
+		],
 	},
 	PowerPoint: {
 		entry: 'viewers/pptx/packages/vanilla/src/viewer/PptxViewer.ts',

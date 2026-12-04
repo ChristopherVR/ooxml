@@ -10,8 +10,9 @@ import type { ChartPatch } from './charts';
 import { chartDrawingColor } from './chart-series-fill';
 import { chartGradientFillEdit, type ChartGradientEdit } from './chart-series-gradient';
 
-export const CHART_FILL_PARTS = ['chartArea', 'plotArea', 'title', 'legend'] as const;
-export type ChartFillPart = (typeof CHART_FILL_PARTS)[number];
+import { CHART_FILL_PARTS, type ChartFillPart } from './chart-fill-parts';
+
+export { CHART_FILL_PARTS, type ChartFillPart } from './chart-fill-parts';
 export type ChartElementFills = Partial<Record<ChartFillPart, DrawingFill>>;
 const white = (): DrawingColor => ({ kind: 'scheme', value: 'lt1', transforms: [] });
 

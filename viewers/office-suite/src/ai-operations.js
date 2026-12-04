@@ -86,16 +86,20 @@ export async function inspect(doc, budget = 150000, { includeHidden = false } = 
 }
 
 /**
+ * Excel's address formatter. Destructured where it is imported, so the bundle keeps only what it
+ * uses of the Excel entry: the whole namespace would hold the chart engine, and the chunk that
+ * holds it would join every Excel workbook's download.
+ */
+const addressFormatter = () => import('ooxml-core/xlsx').then(({ formatAddress }) => formatAddress);
+
+/**
  * Throws when a proposed cell edit or new workbook holds a formula the core refuses: one that can
  * reach outside the workbook, calls an AI service or refers to another workbook or a file,
  * wherever the function appears (`refusedFormula` in `ooxml-core/automation`). The core refuses
  * them again when the edit is applied or the file is built.
  */
 export async function checkFormulas({ changes = [], create = [] }) {
-	const [{ refusedFormula }, { formatAddress }] = await Promise.all([
-		automation(),
-		import('ooxml-core/xlsx'),
-	]);
+	const [{ refusedFormula }, formatAddress] = await Promise.all([automation(), addressFormatter()]);
 	const check = (where, input) => {
 		const why = refusedFormula(input);
 		if (why)
@@ -188,9 +192,9 @@ const shown = (value) =>
 export async function reviewSpreadsheet(changes, doc, limit = 50) {
 	const edits = cellEdits(changes, doc.id);
 	if (!edits.length) return { effects: [], more: 0 };
-	const [{ proposeXlsxEdits }, { formatAddress }] = await Promise.all([
+	const [{ proposeXlsxEdits }, formatAddress] = await Promise.all([
 		automation(),
-		import('ooxml-core/xlsx'),
+		addressFormatter(),
 	]);
 	const { proposal, comparison } = await proposeXlsxEdits(doc.bytes, edits);
 	const typed = new Set(

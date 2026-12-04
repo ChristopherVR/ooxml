@@ -4,7 +4,7 @@
 // Insert Shapes and Arrange are the Shape Format tab's own commands. The pane stays for detailed
 // options: Format Selection opens it on the picked element.
 import { chartFormatTargetKey, parseChartFormatTargetKey } from 'ooxml-core/chart';
-import { chartSpaceOf } from 'ooxml-core/xlsx';
+import { loadedXlsxChartKit } from 'ooxml-core/xlsx';
 import { activeChart, editing, type Command, type EditorContext } from 'ooxml-core/xlsx/ui';
 import { translateChartFormatText } from '../../chart/format-pane-common';
 import { chartSpaceTargetOptions } from '../../chart/format-pane-space-targets';
@@ -19,7 +19,10 @@ function selected(ctx: EditorContext) {
 	const found = activeChart(ctx);
 	const book = ctx.workbook();
 	if (!found || !book || found.chart.editBlocked) return undefined;
-	return { ...found, space: chartSpaceOf(book, found.chart), sheet: ctx.activeSheet() };
+	// A selected chart has loaded the chart engine (the workbook had one, or one was inserted).
+	const kit = loadedXlsxChartKit();
+	if (!kit) return undefined;
+	return { ...found, space: kit.chartSpaceOf(book, found.chart), sheet: ctx.activeSheet() };
 }
 
 /** The Chart Elements entries of the selected chart, captioned in the display language. */

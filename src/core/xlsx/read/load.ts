@@ -4,6 +4,7 @@ import {
 	oversizedPropertyPartWarning,
 } from '../../opc/index';
 import { resolveWorkbookInk } from './ink';
+import { loadXlsxChartEngine, packageHasCharts } from '../chart-engine';
 import { detectDigitalSignatures } from '../../opc/signature/detection';
 import { parseRange } from '../address';
 import { readFilteredRows } from '../filter-rows';
@@ -105,6 +106,8 @@ export async function loadXlsx(
 		warn,
 		maxXmlElements: limits.maxXmlElements,
 	};
+	// The chart engine loads only for a package with a chart, before the sheets that draw it.
+	if (packageHasCharts(parts.keys(), (name) => source.text(name))) await loadXlsxChartEngine();
 	const rels = source.rels(workbookPart);
 	const sheets: Worksheet[] = book.sheets.map((entry) => {
 		const rel = rels.get(entry.relId);
