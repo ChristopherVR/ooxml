@@ -29,6 +29,7 @@ import { NO_TWIPS, twipsToPx } from './units';
 import { textBoxGrids } from './text-box-grid';
 import { applyDocumentGrid } from './document-grid';
 import { footerWrapExclusions } from './footer-wrap';
+import { compatibilityProfile } from '../compatibility';
 
 const DEFAULT_DISTANCE_PX = 48;
 
@@ -117,10 +118,13 @@ export function flowStory(
 			: [];
 	// Paragraph and line anchors wrap within their stories, as do intersecting bottom-margin
 	// anchors in footers. Other page-anchored drawings can wrap the body without reflowing the story.
+	// Before compatibility mode 15 no drawing wraps the text of its own header or footer: the
+	// drawings only wrap the body.
+	const wrapsStoryText = compatibilityProfile(model).generation === 'modern';
 	const storyFloatExclusions = () => {
 		const paragraphFloatKeys = new Set(
 			(computedInput.sections[0]?.blocks ?? []).flatMap((block) =>
-				block.kind === 'paragraph'
+				block.kind === 'paragraph' && wrapsStoryText
 					? (block.floats ?? []).flatMap((float, index) =>
 							isParagraphAnchoredV(float) && !(float.behindText && float.wrap === 'tight')
 								? [`${block.id}:${float.index ?? index}`]
