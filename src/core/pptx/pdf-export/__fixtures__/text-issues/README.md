@@ -22,3 +22,10 @@ placeholder that takes `cap="all"` from the master's `p:titleStyle`, a body
 placeholder whose layout levels set `cap="all"` and `cap="small"`, and a run
 that sets `cap="none"`. PowerPoint 16 writes the title as
 `TITLE IN MIXED CASE`, 334.21 pt wide at 32 pt.
+
+`flipped-text.pptx` is a deck built for the flip checks: text boxes with a
+36 pt left inset, not flipped, flipped horizontally, vertically, both ways,
+turned and flipped, and inside a group flipped horizontally. PowerPoint 16
+keeps the glyphs unmirrored and the inset on the left after a horizontal flip,
+and turns the text by half a turn after a vertical one. The positions come
+from its PowerPoint 16 PDF export.
