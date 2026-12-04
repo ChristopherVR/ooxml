@@ -27,6 +27,9 @@ export function splitHeaders(source: string, from = 0, to = source.length) {
 	return { headerEnd: from + lf, bodyStart: from + lf + 2 };
 }
 
+/** C0 control characters other than tab, CR and LF, and DEL: never meaningful in a header. */
+export const CONTROL_CHARACTERS = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g;
+
 const headerText = (raw: string): string => decodeText(binaryBytes(raw), undefined);
 
 /**
@@ -44,7 +47,11 @@ export function parseHeaderFields(section: string, binary = true): HeaderField[]
 		if (colon <= 0) continue;
 		fields.push({ name: line.slice(0, colon).trim(), raw: line.slice(colon + 1).trim() });
 	}
-	if (binary) for (const field of fields) field.raw = headerText(field.raw);
+	for (const field of fields) {
+		if (binary) field.raw = headerText(field.raw);
+		// Mail readers drop a stray control character from a field value rather than the message.
+		field.raw = field.raw.replace(CONTROL_CHARACTERS, '');
+	}
 	return fields;
 }
 

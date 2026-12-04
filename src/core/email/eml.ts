@@ -4,6 +4,7 @@
 import { decodeText, latin1 } from './charsets';
 import { EmailBudget, EmailFormatError, EmailLimitError, type EmailReadOptions } from './limits';
 import {
+	CONTROL_CHARACTERS,
 	decodeEncodedWords,
 	headerValue,
 	parseAddressList,
@@ -52,11 +53,14 @@ const FIELD_LINE = /^[\x21-\x39\x3b-\x7e]{1,76}[ \t]*:/;
 
 /**
  * Whether `section` reads as an RFC 5322 header: it starts with a field (white space before it is
- * tolerated), has no control characters, and nearly every line is a field or a folded
- * continuation of one. A PDF, a picture, HTML, CSV or random bytes do not.
+ * tolerated) and nearly every line is a field or a folded continuation of one. A stray control
+ * character in a field value does not disqualify it, as mail clients keep such a message; a
+ * section where control characters are frequent is binary. A PDF, a picture, HTML, CSV or random
+ * bytes do not pass.
  */
 function isMailHeader(section: string): boolean {
-	if (/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(section)) return false;
+	const controls = section.match(CONTROL_CHARACTERS)?.length ?? 0;
+	if (controls > 8 && controls * 16 > section.length) return false;
 	const lines = section.split(/\r?\n/);
 	if (!FIELD_LINE.test(lines[0]!.replace(/^[ \t]+/, ''))) return false;
 	let fields = 1;
