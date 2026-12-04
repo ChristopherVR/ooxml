@@ -52,7 +52,7 @@
 		"package/ooxml-core/units": 2048,
 		"package/ooxml-core/visio": 627712,
 		"package/ooxml-core/visio/collab": 33792,
-		"package/ooxml-core/visio/load": 346112,
+		"package/ooxml-core/visio/load": 254976,
 		"package/ooxml-core/visio/ui": 648192,
 		"package/ooxml-core/xlsx": 1050624,
 		"package/ooxml-core/xlsx/collab": 646144,

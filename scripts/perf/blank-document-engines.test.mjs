@@ -63,12 +63,23 @@ const ENGINES = {
 	'the chart painter': /^src\/core\/chart\/render\/chart-svg/,
 	'the chart reader': /^src\/core\/chart\/parse-space/,
 	'the chart writer': /^src\/core\/chart\/write-space/,
+	// ole2's format dispatcher and the binary document models it builds (.vsd, .doc, .xls, .ppt).
+	'the legacy binary readers': /@christophervr\/ole2\/dist\/(?:ole2|vsd|doc|xls|ppt)-document\.js$/,
 };
 
 const PRODUCTS = {
 	Word: {
 		entry: 'src/ui/src/docx/index.ts',
 		absent: ['the chart painter', 'the chart reader', 'the chart writer'],
+	},
+	Visio: {
+		entry: 'src/ui/src/visio/index.ts',
+		absent: ['the legacy binary readers'],
+	},
+	// A drawing is read in the parse worker, which loads the .vsd reader only for a .vsd file.
+	'Visio (parse worker)': {
+		entry: 'src/ui/src/visio/parse-worker.ts',
+		absent: ['the legacy binary readers'],
 	},
 };
 
