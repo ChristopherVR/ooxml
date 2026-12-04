@@ -7,7 +7,13 @@ import { hslToRgb, toHex } from 'ooxml-core/color';
 import type { MessageParams } from 'ooxml-core/i18n';
 import { OfficeElement, controlStyles } from '../base';
 import { inheritLocale, LOCALE_HOST, pushLocale, type LocaleHost } from './i18n/runtime';
-import { teamsI18n, type TeamsI18n, type TeamsKey, type TeamsPluralKey } from './i18n/translator';
+import {
+	requestTeamsMessages,
+	teamsI18n,
+	type TeamsI18n,
+	type TeamsKey,
+	type TeamsPluralKey,
+} from './i18n/translator';
 import resetCss from './reset.css?raw';
 
 /** An element's style list: the shared control base, the team reset and its own .css file. */
@@ -55,6 +61,8 @@ export class TeamsElement extends OfficeElement {
 	}
 
 	protected override update(changed: PropertyValues): void {
+		// Another language's dictionary loads on first use; English renders until it has arrived.
+		requestTeamsMessages(this.locale, () => this.requestUpdate());
 		super.update(changed);
 		const label = this.hostLabel();
 		if (label !== undefined) this.setAttribute('aria-label', label);

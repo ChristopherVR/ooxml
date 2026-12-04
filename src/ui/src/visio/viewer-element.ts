@@ -63,7 +63,12 @@ import {
 	indexedDbRecoveryStore,
 	storageRecoveryStore,
 } from './viewer-autorecover';
-import { normalizeVisioLocale, translateRibbonText } from './ribbon-locale';
+import {
+	hasVisioRibbonStrings,
+	loadVisioRibbonStrings,
+	normalizeVisioLocale,
+	translateRibbonText,
+} from './ribbon-locale';
 import type { CloudFileProvider, CloudOpenedFile, DocumentStorage } from 'ooxml-core/embedding';
 import { announceFileCommand } from './viewer-file-commands';
 import { RecoverDialog } from './viewer-recover-dialog';
@@ -1039,6 +1044,13 @@ export class VisioViewerElement extends BaseElement {
 	}
 	#localizeRibbon(): void {
 		if (this.#disposed || !this.#overflow) return;
+		// Another language's dictionary loads on first use; the ribbon is translated again then.
+		const locale = normalizeVisioLocale(this.#locale());
+		if (!hasVisioRibbonStrings(locale))
+			void loadVisioRibbonStrings(locale).then(
+				() => this.#localizeRibbon(),
+				() => undefined,
+			);
 		// Translation rewrites tooltips from their full text, so the style is applied afterwards.
 		restoreScreenTips(this.#toolbar);
 		localizeRibbon(this.#toolbar, this.#locale());

@@ -25,6 +25,7 @@ import { releaseStateCaches } from './state-caches';
 import type { CollaborationConfig, ClientReceiveResult, StepBatch } from 'ooxml-core/docx/ui';
 import { watchWordAddIns } from './add-in-mount';
 import { normalizeEditorLocale } from './localization';
+import { hasEditorStrings, loadEditorStrings } from './localization-strings';
 import {
 	applyThemeColors,
 	normalizeThemeMode,
@@ -252,6 +253,15 @@ export class DocxEditorElement extends DocxEditorApi {
 		core.collab.presence?.relocalize();
 		if (core.collab.yjs && core.view) core.view.dispatch(refreshWordYjsPresence(core.view.state));
 		reflectAttribute(this, 'locale', core.locale);
+		// Another language's dictionary loads on first use; English shows until it has arrived.
+		const asked = core.locale;
+		if (!hasEditorStrings(asked))
+			void loadEditorStrings(asked).then(
+				() => {
+					if (this.core.locale === asked) this.locale = asked;
+				},
+				() => undefined,
+			);
 	}
 
 	get documentModel() {

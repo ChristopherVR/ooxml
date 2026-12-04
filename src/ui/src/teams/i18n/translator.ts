@@ -9,11 +9,7 @@ import {
 	type MessageParams,
 	type OfficeLocale,
 } from 'ooxml-core/i18n';
-import { de } from './locales/de';
 import { en } from './locales/en';
-import { es } from './locales/es';
-import { fr } from './locales/fr';
-import { zhCN } from './locales/zh-CN';
 
 export type TeamsLocale = OfficeLocale;
 export const TEAMS_LOCALES = SUPPORTED_OFFICE_LOCALES;
@@ -43,21 +39,74 @@ export interface TeamsI18n {
 	readonly tn: TeamsPlural;
 }
 
-/** Every locale's dictionary. */
+type TranslatedLocale = Exclude<TeamsLocale, 'en'>;
+const loaders: Readonly<Record<TranslatedLocale, () => Promise<MessageDictionary>>> = {
+	de: () => import('./locales/de').then((m) => m.de),
+	es: () => import('./locales/es').then((m) => m.es),
+	fr: () => import('./locales/fr').then((m) => m.fr),
+	'zh-CN': () => import('./locales/zh-CN').then((m) => m.zhCN),
+};
+const loaded: Partial<Record<TranslatedLocale, MessageDictionary>> = {};
+const pending = new Map<TranslatedLocale, Promise<void>>();
+/** Translators by the asked tag. */
+const cache = new Map<string, TeamsI18n>();
+
+/**
+ * Every locale's dictionary. Another language reads as English until `loadTeamsMessages` has
+ * loaded it, so an English workspace never downloads the translations.
+ */
 export const TEAMS_MESSAGES: Readonly<Record<TeamsLocale, MessageDictionary>> = {
 	en,
-	de,
-	es,
-	fr,
-	'zh-CN': zhCN,
+	get de() {
+		return loaded.de ?? en;
+	},
+	get es() {
+		return loaded.es ?? en;
+	},
+	get fr() {
+		return loaded.fr ?? en;
+	},
+	get 'zh-CN'() {
+		return loaded['zh-CN'] ?? en;
+	},
 };
+
+/** Whether a locale's dictionary has loaded (English always has). */
+export function hasTeamsMessages(locale: TeamsLocale): boolean {
+	return locale === 'en' || loaded[locale] !== undefined;
+}
+
+/**
+ * Loads one language's dictionary, once; translators made before it arrived are dropped so the
+ * next `teamsI18n` call speaks it. A failed load keeps English and is retried on the next call.
+ */
+export function loadTeamsMessages(locale: TeamsLocale): Promise<void> {
+	if (locale === 'en' || loaded[locale]) return Promise.resolve();
+	const loading = pending.get(locale);
+	if (loading) return loading;
+	const request = loaders[locale]()
+		.then((dictionary) => {
+			loaded[locale] = dictionary;
+			for (const [asked, made] of cache) if (made.locale === locale) cache.delete(asked);
+		})
+		.finally(() => pending.delete(locale));
+	pending.set(locale, request);
+	return request;
+}
+
+/**
+ * Starts loading the dictionary of the locale `tag` names when it has not loaded, and calls
+ * `loaded` once it has (an element renders again). English and loaded locales do nothing.
+ */
+export function requestTeamsMessages(tag: string | null | undefined, loaded: () => void): void {
+	const locale = normalizeTeamsLocale(tag);
+	if (!hasTeamsMessages(locale)) void loadTeamsMessages(locale).then(loaded, () => undefined);
+}
 
 /** Maps any BCP 47 tag (`de-AT`, `zh-Hans`, `fr_CA`) to a shipped locale, else English. */
 export function normalizeTeamsLocale(input: string | null | undefined): TeamsLocale {
 	return normalizeLocale(input, TEAMS_LOCALES, 'en');
 }
-
-const cache = new Map<string, TeamsI18n>();
 
 /** The translator for a locale tag. Cached; an empty tag means English with the browser's dates. */
 export function teamsI18n(input?: string | null): TeamsI18n {

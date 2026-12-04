@@ -6,67 +6,100 @@
  * and sentence-by-sentence lookup.
  */
 import { interpolate, normalizeLocale } from 'ooxml-core/i18n';
-import { deCommands } from './locales/de-commands';
-import { deBackstage } from './locales/de-backstage';
-import { deText } from './locales/de-text';
 import { enCommands } from './locales/en-commands';
 import { enText } from './locales/en-text';
 import { enBackstage } from './locales/en-backstage';
-import { esCommands } from './locales/es-commands';
-import { esText } from './locales/es-text';
-import { esBackstage } from './locales/es-backstage';
-import { frCommands } from './locales/fr-commands';
-import { frText } from './locales/fr-text';
-import { frBackstage } from './locales/fr-backstage';
-import { zhCNCommands } from './locales/zh-CN-commands';
-import { zhCNText } from './locales/zh-CN-text';
-import { zhCNBackstage } from './locales/zh-CN-backstage';
 import { VISIO_TRUST_STRINGS } from './locales/trust-center';
 
 export const VISIO_LOCALES = ['en', 'de', 'es', 'fr', 'zh-CN'] as const;
 export type VisioLocale = (typeof VISIO_LOCALES)[number];
+type Dictionary = Readonly<Record<string, string>>;
+type TranslatedLocale = Exclude<VisioLocale, 'en'>;
 
-/** Every dictionary, English first: its keys are the contract the other locales must meet. */
-export const VISIO_RIBBON_STRINGS: Readonly<Record<VisioLocale, Readonly<Record<string, string>>>> =
-	{
-		en: {
-			...enCommands,
-			...enText,
-			...enBackstage,
-			...VISIO_TRUST_STRINGS.en,
-		},
-		de: {
-			...deCommands,
-			...deText,
-			...deBackstage,
-			...VISIO_TRUST_STRINGS.de,
-		},
-		es: {
-			...esCommands,
-			...esText,
-			...esBackstage,
-			...VISIO_TRUST_STRINGS.es,
-		},
-		fr: {
-			...frCommands,
-			...frText,
-			...frBackstage,
-			...VISIO_TRUST_STRINGS.fr,
-		},
-		'zh-CN': {
-			...zhCNCommands,
-			...zhCNText,
-			...zhCNBackstage,
-			...VISIO_TRUST_STRINGS['zh-CN'],
-		},
-	};
+const english: Dictionary = {
+	...enCommands,
+	...enText,
+	...enBackstage,
+	...VISIO_TRUST_STRINGS.en,
+};
+
+/** Each translation's command, text and backstage tables, loaded with `loadVisioRibbonStrings`. */
+const loaders: Readonly<Record<TranslatedLocale, () => Promise<Dictionary[]>>> = {
+	de: () =>
+		Promise.all([
+			import('./locales/de-commands').then((m) => m.deCommands),
+			import('./locales/de-text').then((m) => m.deText),
+			import('./locales/de-backstage').then((m) => m.deBackstage),
+		]),
+	es: () =>
+		Promise.all([
+			import('./locales/es-commands').then((m) => m.esCommands),
+			import('./locales/es-text').then((m) => m.esText),
+			import('./locales/es-backstage').then((m) => m.esBackstage),
+		]),
+	fr: () =>
+		Promise.all([
+			import('./locales/fr-commands').then((m) => m.frCommands),
+			import('./locales/fr-text').then((m) => m.frText),
+			import('./locales/fr-backstage').then((m) => m.frBackstage),
+		]),
+	'zh-CN': () =>
+		Promise.all([
+			import('./locales/zh-CN-commands').then((m) => m.zhCNCommands),
+			import('./locales/zh-CN-text').then((m) => m.zhCNText),
+			import('./locales/zh-CN-backstage').then((m) => m.zhCNBackstage),
+		]),
+};
+const loaded: Partial<Record<TranslatedLocale, Dictionary>> = {};
+/** Each locale's `{name}` templates, built on first use (see `templatesOf`). */
+const templateCache = new Map<VisioLocale, [RegExp, string, string[]][]>();
+const pending = new Map<TranslatedLocale, Promise<void>>();
+
+/**
+ * Every dictionary, English first: its keys are the contract the other locales must meet. Another
+ * language reads as English until `loadVisioRibbonStrings` has loaded it, so an English page never
+ * downloads the translations.
+ */
+export const VISIO_RIBBON_STRINGS: Readonly<Record<VisioLocale, Dictionary>> = {
+	en: english,
+	get de() {
+		return loaded.de ?? english;
+	},
+	get es() {
+		return loaded.es ?? english;
+	},
+	get fr() {
+		return loaded.fr ?? english;
+	},
+	get 'zh-CN'() {
+		return loaded['zh-CN'] ?? english;
+	},
+};
+
+/** Whether `locale`'s dictionary has loaded (English always has). */
+export function hasVisioRibbonStrings(locale: VisioLocale): boolean {
+	return locale === 'en' || loaded[locale] !== undefined;
+}
+
+/** Loads one language's ribbon dictionary, once; a failed load keeps English and is retried. */
+export function loadVisioRibbonStrings(locale: VisioLocale): Promise<void> {
+	if (locale === 'en' || loaded[locale]) return Promise.resolve();
+	const loading = pending.get(locale);
+	if (loading) return loading;
+	const request = loaders[locale]()
+		.then((tables) => {
+			loaded[locale] = Object.assign({}, ...tables, VISIO_TRUST_STRINGS[locale]) as Dictionary;
+			templateCache.delete(locale);
+		})
+		.finally(() => pending.delete(locale));
+	pending.set(locale, request);
+	return request;
+}
 
 /** Maps any BCP 47 tag to a supported locale (`de-AT` is German, `zh-Hans` Chinese), else English. */
 export function normalizeVisioLocale(value: string | null | undefined): VisioLocale {
 	return normalizeLocale(value, VISIO_LOCALES, 'en');
 }
-
-const templateCache = new Map<VisioLocale, [RegExp, string, string[]][]>();
 
 /** The `{name}` templates of a locale as [matcher, translation, placeholder names]. */
 function templatesOf(locale: VisioLocale): [RegExp, string, string[]][] {

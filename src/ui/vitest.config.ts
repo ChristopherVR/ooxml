@@ -100,7 +100,11 @@ const AREAS = {
 			// 4-9s per test even alone, so a loaded CI runner passed 20s (fixture tests then timed out).
 			testTimeout: 60_000,
 			css,
-			setupFiles: ['./vitest.setup.ts', './vitest.dom-hygiene.setup.ts'],
+			setupFiles: [
+				'./vitest.setup.ts',
+				'./vitest.locales.setup.ts',
+				'./vitest.dom-hygiene.setup.ts',
+			],
 			// Vitest does not always run the setup files again for each file of a shared worker.
 			runner: './vitest.runner.ts',
 		},

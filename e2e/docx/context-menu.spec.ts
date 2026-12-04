@@ -181,6 +181,8 @@ test('labels are localized', async ({ page }) => {
 	await editor(page).evaluate((element) => {
 		(element as HTMLElement & { locale: string }).locale = 'fr';
 	});
+	// The French dictionary loads on first use; the ribbon shows it once it has arrived.
+	await expect(editor(page).getByRole('tab', { name: 'Accueil', exact: true })).toBeVisible();
 	await surface(page).click({ button: 'right' });
 	await expect(menu(page)).toHaveAccessibleName('Menu contextuel');
 	await expect(menu(page).getByRole('menuitem', { name: 'Coller', exact: true })).toBeVisible();

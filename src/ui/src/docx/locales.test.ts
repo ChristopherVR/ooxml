@@ -17,6 +17,10 @@ import { strings as base, type LocaleStrings } from './localization-strings';
 import { tableTabTranslations } from './locales/table-tab-translations';
 import { insertPartsTranslations } from './locales/insert-parts-translations';
 import { enInsertParts } from './locales/insert-parts';
+import { de } from './locales/de';
+import { es } from './locales/es';
+import { fr } from './locales/fr';
+import { zhCN } from './locales/zh-CN';
 import { RIBBON_ACTION_LABELS } from 'ooxml-core/docx/ui';
 import { createRibbon, setRibbonLocale } from './ribbon';
 
@@ -24,12 +28,14 @@ registerDocxEditor();
 
 const strings: Readonly<Record<EditorLocale, LocaleStrings>> = {
 	en: { ...base.en, ...enInsertParts },
-	de: { ...tableTabTranslations.de, ...insertPartsTranslations.de, ...base.de },
-	es: { ...tableTabTranslations.es, ...insertPartsTranslations.es, ...base.es },
-	fr: { ...tableTabTranslations.fr, ...insertPartsTranslations.fr, ...base.fr },
+	// The dictionaries themselves: `base` holds another language only once it has loaded.
+	de: { ...tableTabTranslations.de, ...insertPartsTranslations.de, ...de, ...base.de },
+	es: { ...tableTabTranslations.es, ...insertPartsTranslations.es, ...es, ...base.es },
+	fr: { ...tableTabTranslations.fr, ...insertPartsTranslations.fr, ...fr, ...base.fr },
 	'zh-CN': {
 		...tableTabTranslations['zh-CN'],
 		...insertPartsTranslations['zh-CN'],
+		...zhCN,
 		...base['zh-CN'],
 	},
 };

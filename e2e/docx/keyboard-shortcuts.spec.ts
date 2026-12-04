@@ -105,6 +105,9 @@ test('Ctrl+/ and F1 open a localized shortcut help dialog that Escape closes', a
 	await editor(page).evaluate((element) => {
 		(element as HTMLElement & { locale: string }).locale = 'fr';
 	});
+	// The French dictionary loads on first use; the ribbon shows it once it has arrived.
+	await expect(editor(page).getByRole('tab', { name: 'Accueil', exact: true })).toBeVisible();
+	await surface(page).focus();
 	await page.keyboard.press('F1');
 	await expect(dialogByHeading(editor(page), 'Raccourcis clavier')).toBeVisible();
 	await page.keyboard.press('Escape');

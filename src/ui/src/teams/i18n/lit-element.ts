@@ -3,7 +3,13 @@
 import { LitElement, type PropertyDeclarations, type PropertyValues } from 'lit';
 import type { MessageParams } from 'ooxml-core/i18n';
 import { inheritLocale, LOCALE_HOST, pushLocale, type LocaleHost } from './runtime';
-import { teamsI18n, type TeamsI18n, type TeamsKey, type TeamsPluralKey } from './translator';
+import {
+	requestTeamsMessages,
+	teamsI18n,
+	type TeamsI18n,
+	type TeamsKey,
+	type TeamsPluralKey,
+} from './translator';
 
 export class TeamsLitElement extends LitElement {
 	static override properties: PropertyDeclarations = { locale: { type: String } };
@@ -35,6 +41,8 @@ export class TeamsLitElement extends LitElement {
 	}
 
 	protected override update(changed: PropertyValues): void {
+		// Another language's dictionary loads on first use; English renders until it has arrived.
+		requestTeamsMessages(this.locale, () => this.requestUpdate());
 		super.update(changed);
 		if (changed.has('locale')) pushLocale(this as unknown as LocaleHost);
 	}
