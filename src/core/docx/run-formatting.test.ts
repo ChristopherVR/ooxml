@@ -107,6 +107,36 @@ describe('character style catalog and run formatting resolution', () => {
 		expect(bold({ text: 'x', bold: false }, 'Heading')).toBeUndefined();
 	});
 
+	it('puts the table style under every paragraph style, the default one included', () => {
+		// Word 16: a table style's font and color win over the document defaults only.
+		const styles = (normal: string) => `<w:styles xmlns:w="${ns}">
+<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/></w:rPr></w:rPrDefault></w:docDefaults>
+<w:style w:type="paragraph" w:styleId="Normal" w:default="1"><w:name w:val="Normal"/>${normal}</w:style>
+<w:style w:type="paragraph" w:styleId="Body"><w:basedOn w:val="Normal"/><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/><w:color w:val="0000FF"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Plain"><w:basedOn w:val="Normal"/><w:rPr><w:b/></w:rPr></w:style>
+</w:styles>`;
+		const resolve = (normal: string, paragraphStyleId?: string) => {
+			const xml = styles(normal);
+			const { fontFamily, color } = resolveRunFormatting(
+				{ text: 'x' },
+				{
+					paragraphCatalog: parseParagraphStyleCatalog(xml),
+					runCatalog: parseRunStyleCatalog(xml),
+					tableStyleRun: { fontFamily: 'Courier New', color: '#FF0000' },
+					...(paragraphStyleId !== undefined && { paragraphStyleId }),
+				},
+			);
+			return { fontFamily, color };
+		};
+		const table = { fontFamily: 'Courier New', color: '#FF0000' };
+		expect(resolve('')).toEqual(table);
+		expect(resolve('', 'Plain')).toEqual(table);
+		expect(resolve('', 'Body')).toEqual({ fontFamily: 'Georgia', color: '#0000FF' });
+		const verdana = '<w:rPr><w:rFonts w:ascii="Verdana" w:hAnsi="Verdana"/></w:rPr>';
+		expect(resolve(verdana)).toEqual({ fontFamily: 'Verdana', color: '#FF0000' });
+		expect(resolve(verdana, 'Plain')).toEqual({ fontFamily: 'Verdana', color: '#FF0000' });
+	});
+
 	it('applies the table size exception to sizes declared by the default style only', () => {
 		const styles = `<w:styles xmlns:w="${ns}">
 <w:style w:type="paragraph" w:styleId="Base"><w:rPr><w:sz w:val="20"/><w:szCs w:val="22"/></w:rPr></w:style>
