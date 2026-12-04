@@ -13,7 +13,7 @@ export function mountCloudBrowser({ cloud, options, open, refresh }) {
 		if (element) return;
 		host.innerHTML = `<div class="cloud-view-head"><h1>${escape(options.label)}</h1><p>Browse your ${escape(options.label)} files and open them in Word, Excel, PowerPoint or Visio. Save updates the same file. Live Microsoft coauthoring is not enabled.</p></div>`;
 		// The element and its Lit runtime load on first use, not with the shell.
-		const { defineCloudFiles } = await import('ooxml-ui/controls');
+		const { defineCloudFiles } = await import('ooxml-ui/files');
 		defineCloudFiles();
 		element = document.createElement('office-ui-cloud-files');
 		element.id = 'cloud-files';

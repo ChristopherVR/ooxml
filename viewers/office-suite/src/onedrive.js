@@ -5,9 +5,12 @@ import { takeLaunchLink } from './launch-link.js';
 import { conflictDetailsHtml } from './onedrive-conflict.js';
 
 let labels;
-/** The shared save progress text (the same as in every product), loaded with the file browser. */
+/**
+ * The shared save progress text (the same as in every product), loaded with the file browser.
+ * `ooxml-ui/files` is the file browser's part of `ooxml-ui/controls` (src/ui/src/files.ts).
+ */
 const saveProgressText = async (step) =>
-	(await (labels ??= import('ooxml-ui/controls'))).saveProgressLabel(step);
+	(await (labels ??= import('ooxml-ui/files'))).saveProgressLabel(step);
 import { $, choose, download, escape, notify, task } from './ui.js';
 
 /** Shared shell controls for Word, Excel, PowerPoint and Visio, including standalone apps. */
@@ -218,7 +221,7 @@ function mountConnectedServices(provider) {
 	let element;
 	menu.addEventListener('beforetoggle', (event) => {
 		if (event.newState !== 'open') return;
-		void import('ooxml-ui/controls').then(({ defineConnectedServices }) => {
+		void import('ooxml-ui/files').then(({ defineConnectedServices }) => {
 			defineConnectedServices();
 			if (!element) {
 				element = document.createElement('office-ui-connected-services');
