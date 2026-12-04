@@ -310,7 +310,13 @@ describe('AutoRecover offering', () => {
 
 describe('stores', () => {
 	it('has no IndexedDB store where the browser has none', () => {
-		expect(indexedDbRecoveryStore(undefined)).toBeUndefined();
+		// Another file in the same worker may have installed an IndexedDB shim on the global.
+		vi.stubGlobal('indexedDB', undefined);
+		try {
+			expect(indexedDbRecoveryStore(undefined)).toBeUndefined();
+		} finally {
+			vi.unstubAllGlobals();
+		}
 	});
 
 	it('the memory store keeps its own copy of the bytes', async () => {
