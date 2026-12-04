@@ -2,6 +2,14 @@ name: Word PDF corpus
 
 on:
   workflow_dispatch:
+    inputs:
+      accept:
+        description: >-
+          Advance the private baseline to this revision even when single pages regress, provided
+          every document compares and the corpus totals are no worse. Review the reports first.
+        required: false
+        default: false
+        type: boolean
   workflow_call:
     inputs:
       revision:
@@ -12,9 +20,10 @@ on:
 permissions:
   contents: read
 
-# Only release calls can write the private baseline. Manual checks have their own queue.
+# Only release calls and accepted manual runs write the private baseline, so they share one
+# queue. Other manual checks have their own.
 concurrency:
-  group: ${{ inputs.revision != '' && 'word-pdf-corpus-release' || format('word-pdf-corpus-manual-{0}', github.run_id) }}
+  group: ${{ (inputs.revision != '' || inputs.accept) && 'word-pdf-corpus-release' || format('word-pdf-corpus-manual-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -63,11 +72,13 @@ jobs:
       - name: Compare headless and viewer exports against Word
         shell: pwsh
         env:
-          PROMOTE_BASELINE: ${{ inputs.revision != '' }}
+          PROMOTE_BASELINE: ${{ inputs.revision != '' || inputs.accept }}
+          ACCEPT_REGRESSIONS: ${{ inputs.accept == true }}
         run: |
           $cache = Join-Path $env:GITHUB_WORKSPACE 'word-corpus-cache'
           $output = Join-Path $env:RUNNER_TEMP "word-corpus-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          scripts/docx-corpus/run-release.ps1 -Cache $cache -Output $output -Promote:($env:PROMOTE_BASELINE -eq 'true')
+          scripts/docx-corpus/run-release.ps1 -Cache $cache -Output $output `
+            -Promote:($env:PROMOTE_BASELINE -eq 'true') -AcceptRegressions:($env:ACCEPT_REGRESSIONS -eq 'true')
           exit $LASTEXITCODE
       - name: Upload comparison reports
         if: always()
@@ -80,7 +91,7 @@ jobs:
           overwrite: true
           retention-days: 90
       - name: Upload the accepted baseline for promotion
-        if: inputs.revision != ''
+        if: inputs.revision != '' || inputs.accept
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: word-pdf-corpus-accepted-baseline
@@ -91,7 +102,7 @@ jobs:
 
   promote:
     needs: compare
-    if: inputs.revision != ''
+    if: inputs.revision != '' || inputs.accept
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: word-corpus-write
@@ -112,15 +123,18 @@ jobs:
           persist-credentials: true
       - name: Advance the accepted private baseline
         env:
-          RELEASE_SHA: ${{ inputs.revision }}
+          RELEASE_SHA: ${{ inputs.revision || github.sha }}
+          ACCEPT_REGRESSIONS: ${{ inputs.accept == true }}
         run: |
           current=word-corpus-cache/release-baseline.json
           next=accepted-baseline/release-baseline.json
           prior=$(jq -er 'select(.headless.revision == .viewer.revision) | .headless.revision' "$current")
-          jq -e --arg release "$RELEASE_SHA" '
+          # A manual acceptance may carry reviewed page regressions; a release run may not.
+          jq -e --arg release "$RELEASE_SHA" --arg accept "$ACCEPT_REGRESSIONS" '
             [.headless, .viewer] | all(
               .revision == $release and
-              .compared + .knownLoadFailures == .total and (.regressions | length) == 0
+              .compared + .knownLoadFailures == .total and
+              ($accept == "true" or (.regressions | length) == 0)
             )
           ' "$next" > /dev/null
           if [ "$prior" = "$RELEASE_SHA" ]; then exit 0; fi

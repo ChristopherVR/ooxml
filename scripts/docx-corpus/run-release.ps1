@@ -1,7 +1,9 @@
 param(
 	[Parameter(Mandatory)][string]$Cache,
 	[Parameter(Mandatory)][string]$Output,
-	[switch]$Promote
+	[switch]$Promote,
+	# Promote despite page regressions when every document compares and no corpus total is worse.
+	[switch]$AcceptRegressions
 )
 
 $ErrorActionPreference = 'Stop'
@@ -59,7 +61,28 @@ try {
 
 python $compare $references $env:OOXML_DOCX_CORPUS_VIEWER_OUTPUT $viewerReport @viewerOptions
 $viewerExit = $LASTEXITCODE
-if ($headlessExit -or $browserExit -or $viewerExit) { exit 1 }
+if ($browserExit) { exit 1 }
+if ($headlessExit -or $viewerExit) {
+	if (-not ($AcceptRegressions -and $Promote -and $baseline)) { exit 1 }
+	foreach ($kind in 'headless', 'viewer') {
+		$path = if ($kind -eq 'headless') { $headlessReport } else { $viewerReport }
+		$report = Get-Content -Raw -LiteralPath $path | ConvertFrom-Json -AsHashtable
+		$before = $baseline[$kind]
+		$problems = @()
+		if ($report.compared + $report.knownLoadFailures -ne $report.total) { $problems += 'not every document compared' }
+		foreach ($key in 'samePageCount', 'sameLines') {
+			if ($report[$key] -lt $before[$key]) { $problems += "$key fell from $($before[$key]) to $($report[$key])" }
+		}
+		if ($report.meanPixelDifference -gt $before.meanPixelDifference) {
+			$problems += "meanPixelDifference rose from $($before.meanPixelDifference) to $($report.meanPixelDifference)"
+		}
+		if ($problems) {
+			Write-Host "::error::The $kind comparison cannot be accepted: $($problems -join '; ')."
+			exit 1
+		}
+		Write-Host "::warning::Accepting $($report.regressions.Count) $kind page regressions against $($before.revision). samePageCount $($before.samePageCount) -> $($report.samePageCount), sameLines $($before.sameLines) -> $($report.sameLines), meanPixelDifference $($before.meanPixelDifference) -> $($report.meanPixelDifference)."
+	}
+}
 
 if ($Promote) {
 	$next = [ordered]@{
