@@ -655,7 +655,14 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   Arrange commands may load bundled editor code from the app's origin when invoked. These asset
   requests carry no drawing or document data.
 - **Suite:** the document library, attachments, versions and chat history in IndexedDB per
-  profile; profiles, favourites, theme (`ooxml-suite-theme`), fonts (`ooxml-suite-fonts`), the
+  profile. The library database (`ooxml-suite-documents`, or `ooxml-suite-documents-<profile id>`)
+  keeps each document's bytes in `documents`, with an index built from them, `info` (since
+  version 3): each document's name, type, size, revision, modified time, embedding parent,
+  source address and, for a connected document, its provider identity and save state, so the
+  file list loads without reading any document. Opening a library written by an earlier version
+  builds the index once, on this device, and drops version 2's `cloud` index, which it replaces;
+  removing a document removes its index entry.
+  Profiles, favourites, theme (`ooxml-suite-theme`), fonts (`ooxml-suite-fonts`), the
   other Settings (`ooxml-suite-settings`) and AI preferences in localStorage; AI keys in session
   storage only. Settings > Privacy shows how
   much space the app uses and can ask the browser to keep it when space runs low

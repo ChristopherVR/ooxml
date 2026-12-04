@@ -316,6 +316,29 @@ test('an unedited earlier copy with the published bytes is reused', async () => 
 	assert.equal(await untouchedCopy([copy], found, { subtle: null }), copy);
 });
 
+test('the bytes-free library index reads only the copies whose size matches', async () => {
+	const sample = manifest.samples[0];
+	const bytes = new Uint8Array(readFileSync(join(SAMPLES, sample.file)));
+	const found = { url: 'https://example.invalid/a.docx', size: sample.size, sha256: sample.sha256 };
+	const stored = new Map([
+		['small', new Uint8Array(3)],
+		['same', bytes],
+	]);
+	const reads = [];
+	const read = async (id) => {
+		reads.push(id);
+		return { bytes: stored.get(id) };
+	};
+	const small = { id: 'small', revision: 1, size: 3 };
+	const same = { id: 'same', revision: 1, size: bytes.length };
+	assert.equal(await untouchedCopy([small, same], found, { read }), same);
+	assert.deepEqual(reads, ['same']);
+	// Without Web Crypto, only a copy fetched from the sample's own address is taken for it.
+	const fetched = { ...same, sourceUrl: found.url };
+	assert.equal(await untouchedCopy([fetched], found, { read, subtle: null }), fetched);
+	assert.equal(await untouchedCopy([same], found, { read, subtle: null }), undefined);
+});
+
 test('a sample that cannot be opened is said in a notice with a link to the gallery', () => {
 	const element = (tag) => ({
 		tag,

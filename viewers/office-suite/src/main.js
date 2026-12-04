@@ -103,7 +103,7 @@ function chooseOpen() {
 }
 
 async function refresh() {
-	files = await store.list();
+	files = await store.listInfo();
 	renderFiles();
 	renderTabs();
 }
@@ -339,7 +339,7 @@ async function openSample() {
 		if (!link.id) throw new Error('That sample is not available.');
 		notify('Opening the sample...');
 		const sample = await samples.findSample(link.id, { base: suiteBase });
-		const existing = await samples.untouchedCopy(files, sample);
+		const existing = await samples.untouchedCopy(files, sample, { read: (id) => store.get(id) });
 		const doc =
 			existing ??
 			(await store.create(sample.name, await samples.downloadSample(sample), {
@@ -394,7 +394,7 @@ async function embeddings() {
 					download({ name: item.name, bytes: item.bytes });
 					return;
 				}
-				const existing = (await store.list()).find(
+				const existing = (await store.listInfo()).find(
 					(d) =>
 						d.parent?.id === doc.id &&
 						d.parent.path === item.path &&

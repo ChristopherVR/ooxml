@@ -43,7 +43,7 @@ export function mountFileActions({
 		content.querySelector('[data-cancel-remove]').onclick = () => $('dialog').close();
 		content.querySelector('[data-confirm-remove]').onclick = () =>
 			task(async () => {
-				const all = await store.list();
+				const all = await store.listInfo();
 				const ids = new Set([id]);
 				let count = 0;
 				while (count !== ids.size) {

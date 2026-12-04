@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect } from 'vitest';
 import { SuiteDocumentStore, suiteFileKind } from './document-store';
-import type { SuiteCloudSource, SuiteFileKind } from './document-store';
+import type { SuiteCloudSource, SuiteDocument, SuiteFileKind } from './document-store';
 
 for (const kind of ['docx', 'xlsx', 'pptx', 'vsdx'] as SuiteFileKind[]) {
 	it(`${kind} derives pending cloud state for direct writes and clears it only with an acknowledged baseline`, async () => {
@@ -169,4 +169,114 @@ describe('connected document index', () => {
 		expect(listed.map((d) => d.id)).toEqual([a.id]);
 		expect(listed.some((d) => d.id === local.id)).toBe(false);
 	});
+});
+
+describe('library index', () => {
+	it('lists the library without bytes and follows create, commit and remove', async () => {
+		const store = new SuiteDocumentStore(`info-${crypto.randomUUID()}`);
+		const parent = await store.create('parent.docx', new Uint8Array([1, 2, 3]), {
+			sourceUrl: 'https://example.invalid/parent.docx',
+		});
+		const child = await store.create('child.xlsx', new Uint8Array([4]), {
+			parent: { id: parent.id, path: 'embedding', revision: 1 },
+		});
+		let listed = await store.listInfo();
+		expect(listed.map((d) => d.id).sort()).toEqual([parent.id, child.id].sort());
+		expect(listed.some((d) => 'bytes' in d)).toBe(false);
+		expect(listed.find((d) => d.id === parent.id)).toMatchObject({
+			name: 'parent.docx',
+			kind: 'docx',
+			revision: 1,
+			size: 3,
+			sourceUrl: 'https://example.invalid/parent.docx',
+		});
+		await store.commit([
+			{
+				document: { ...parent, name: 'renamed.docx', bytes: new Uint8Array(5), revision: 2 },
+				expected: 1,
+			},
+		]);
+		expect((await store.listInfo()).find((d) => d.id === parent.id)).toMatchObject({
+			name: 'renamed.docx',
+			revision: 2,
+			size: 5,
+		});
+		const removed = await store.remove(parent.id, 2);
+		expect(removed.map((d) => d.id).sort()).toEqual([parent.id, child.id].sort());
+		expect(Array.from(removed.find((d) => d.id === child.id)!.bytes)).toEqual([4]);
+		expect(await store.listInfo()).toEqual([]);
+		await store.commit(removed.map((document) => ({ document, expected: 0 })));
+		listed = await store.listInfo();
+		expect(listed.find((d) => d.id === child.id)?.parent?.id).toBe(parent.id);
+	});
+	it('keeps the connected source without its baseline', async () => {
+		const store = new SuiteDocumentStore(`info-cloud-${crypto.randomUUID()}`);
+		const cloud: SuiteCloudSource = {
+			file: { driveId: 'd', itemId: 'i', name: 'F.docx', kind: 'docx', access: 'write' },
+			baseline: new Uint8Array([1]),
+			pending: false,
+		};
+		await store.create('F.docx', cloud.baseline, { cloud });
+		const [info] = await store.listInfo();
+		expect(info?.cloud).toMatchObject({ file: { itemId: 'i' }, pending: false });
+		expect(JSON.stringify(info)).not.toContain('baseline');
+	});
+
+	/** A library written by an earlier version of the store, without the newer indexes. */
+	async function legacyLibrary(name: string, version: 1 | 2, docs: SuiteDocument[]) {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const request = indexedDB.open(name, version);
+			request.onupgradeneeded = () => {
+				request.result.createObjectStore('documents', { keyPath: 'id' });
+				if (version === 2) request.result.createObjectStore('cloud', { keyPath: 'id' });
+			};
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction('documents', 'readwrite');
+			for (const doc of docs) tx.objectStore('documents').put(doc);
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	}
+	const legacy = (id: string, extra: Partial<SuiteDocument> = {}): SuiteDocument => ({
+		id,
+		name: `${id}.docx`,
+		kind: 'docx',
+		bytes: new Uint8Array(id.length),
+		revision: 3,
+		modified: 1700000000000,
+		...extra,
+	});
+
+	for (const version of [1, 2] as const)
+		it(`migrates a version ${version} library without losing a document`, async () => {
+			const name = `legacy-${version}-${crypto.randomUUID()}`;
+			const cloud: SuiteCloudSource = {
+				file: { driveId: 'd', itemId: 'x', name: 'cloud.docx', kind: 'docx', access: 'write' },
+				baseline: new Uint8Array(5),
+				pending: false,
+			};
+			const docs = [
+				legacy('a'),
+				legacy('bb', { parent: { id: 'a', path: 'word/embeddings/x.docx', revision: 3 } }),
+				legacy('cloud', { cloud }),
+			];
+			await legacyLibrary(name, version, docs);
+			const store = new SuiteDocumentStore(name);
+			const listed = await store.listInfo();
+			expect(listed.map((d) => [d.id, d.size, d.revision]).sort()).toEqual([
+				['a', 1, 3],
+				['bb', 2, 3],
+				['cloud', 5, 3],
+			]);
+			expect(listed.find((d) => d.id === 'bb')?.parent?.id).toBe('a');
+			// The index also answers for the connected documents (version 2 kept them in `cloud`).
+			expect((await store.listCloud()).map((d) => d.id)).toEqual(['cloud']);
+			for (const doc of docs) expect(await store.get(doc.id)).toEqual(doc);
+			// A second open of the migrated library changes nothing.
+			expect((await new SuiteDocumentStore(name).listInfo()).length).toBe(3);
+		});
 });

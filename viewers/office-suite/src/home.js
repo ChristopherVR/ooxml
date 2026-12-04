@@ -90,7 +90,7 @@ export function renderLibrary(files, filter) {
 		);
 	for (const button of document.querySelectorAll('[data-file-filter]'))
 		button.setAttribute('aria-pressed', String(button.dataset.fileFilter === (app ? filter : '')));
-	const bytes = files.reduce((sum, d) => sum + d.bytes.length, 0);
+	const bytes = files.reduce((sum, d) => sum + d.size, 0);
 	$('storage-summary').textContent =
 		`${files.filter((d) => !d.parent).length} files · ${bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`}`;
 }

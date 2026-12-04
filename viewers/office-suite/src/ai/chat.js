@@ -110,7 +110,7 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 		input,
 		items: async () => {
 			if (!feature('attachFiles')) return [];
-			const docs = (await store.list()).filter((d) => !d.parent);
+			const docs = (await store.listInfo()).filter((d) => !d.parent);
 			const ids = openIds();
 			return [
 				...docs.filter((d) => ids.includes(d.id)).map((d) => ({ ...d, group: 'Open tabs' })),
@@ -145,7 +145,7 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 	};
 
 	async function renderAttachments() {
-		const docs = new Map((await store.list()).map((d) => [d.id, d]));
+		const docs = new Map((await store.listInfo()).map((d) => [d.id, d]));
 		for (const id of attached) if (!docs.has(id)) attached.delete(id);
 		const chips = [...attached].map((id) => [id, badge(docs.get(id).kind), docs.get(id).name]);
 		notes.forEach((note, i) => chips.push([`note:${i}`, noteBadge(), note.name]));
@@ -283,7 +283,7 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 		});
 		const shared =
 			convo.shared && feature('sharedChats') ? await joinRoom(convo.shared.room) : null;
-		const listed = (await store.list()).filter((d) => attached.has(d.id));
+		const listed = (await store.listInfo()).filter((d) => attached.has(d.id));
 		const author = { id: me(), name: currentProfile().name };
 		if (!again)
 			convo.messages.push({

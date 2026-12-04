@@ -153,7 +153,7 @@ export function mountDiskSearch({ store, open, refresh }) {
 				return;
 			}
 			const sources = await locationRecords('sources', 'getAll');
-			const docs = await store.list();
+			const docs = await store.listInfo();
 			const previous = sources.find(
 				(s) =>
 					s.folderId === entry.folderId && s.path === entry.path && docs.some((d) => d.id === s.id),

@@ -77,7 +77,7 @@ export async function mountTeams(host, store, open, refresh) {
 			}
 			let id = localDocumentId(sourceUrl);
 			if (!id) {
-				const existing = (await store.list()).find((d) => d.sourceUrl === sourceUrl);
+				const existing = (await store.listInfo()).find((d) => d.sourceUrl === sourceUrl);
 				if (existing) id = existing.id;
 				else {
 					if (!url || !/^https?:$/u.test(new URL(url).protocol))

@@ -96,16 +96,18 @@ export async function downloadSample(
 /**
  * The library copy to reuse for `sample`: one that has never been edited and still holds exactly
  * the published bytes, so opening a sample twice does not fill the library with duplicates.
+ * `documents` may be the bytes-free library index (`size` instead of `bytes`): `read(id)` then
+ * loads the bytes of a candidate whose size matches, and only those.
  */
 export async function untouchedCopy(
 	documents,
 	sample,
-	{ subtle = globalThis.crypto?.subtle } = {},
+	{ subtle = globalThis.crypto?.subtle, read } = {},
 ) {
 	for (const doc of documents) {
 		if (doc.revision !== 1 || doc.cloud || doc.parent) continue;
-		if (doc.bytes?.length !== sample.size) continue;
-		const hash = await sha256Hex(doc.bytes, subtle);
+		if ((doc.bytes?.length ?? doc.size) !== sample.size) continue;
+		const hash = await sha256Hex(doc.bytes ?? (await read(doc.id)).bytes, subtle);
 		// Without Web Crypto, only a copy fetched from the sample's own address is taken for it.
 		if (hash === undefined ? doc.sourceUrl === sample.url : hash === sample.sha256) return doc;
 	}

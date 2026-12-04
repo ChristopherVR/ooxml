@@ -186,7 +186,7 @@ ${own.length || keyed.length ? '<h3>Models</h3>' : ''}
 
 /** Lets the user pick the files (and optionally the Teams channel) sent with the next request. */
 export async function chooseContext({ store, selected, teamsChannel, channel, openIds, onDone }) {
-	const docs = (await store.list()).filter((d) => !d.parent);
+	const docs = (await store.listInfo()).filter((d) => !d.parent);
 	const open = docs.filter((d) => openIds.includes(d.id));
 	const rest = docs.filter((d) => !openIds.includes(d.id));
 	const option = (d) =>
