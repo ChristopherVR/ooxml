@@ -6,7 +6,12 @@
 import { pageFlow, itemBottom, itemTop, type ColumnLayout, type FlowItem } from './flow';
 import type { Line } from './lines';
 import type { PictureBlock, SectionLayout } from './package';
-import { continuesOnNextPage, RIGHT_MARGIN_CUSHION, type TextArea } from './paragraphs';
+import {
+	continuesOnNextPage,
+	RIGHT_MARGIN_CUSHION,
+	type ParagraphBlock,
+	type TextArea,
+} from './paragraphs';
 import { BAND, type RepeatedStory } from './stories';
 import { joinTables, type TableBlock } from './tables';
 
@@ -140,6 +145,37 @@ function pageEndedEarly(
 	return remaining > Math.max(textHeight * 0.18, 6 * bodySize) && remaining > needed + 2 * bodySize;
 }
 
+/**
+ * The room above the first line of a page that ended early, to keep as space before (#737). Word
+ * starts the page at its top margin, so text lower down sits under something the PDF does not
+ * draw: blank paragraphs, a taller first-page header, a space before shown after the break. Word
+ * keeps a space before under `w:pageBreakBefore` in the compatibility mode the package is written
+ * in (14), though not at a natural page break. The part the paragraph's own line height explains
+ * is left out. The room is kept only when it and
+ * the paragraph's first lines would have fitted on the previous page: otherwise that page may
+ * have ended for want of room, the space above coming from the flow (a blank paragraph that did
+ * not fit), and keeping it would push the drift of the pages before onto another page.
+ */
+function roomAbove(
+	prevPage: AssemblePage,
+	first: ParagraphBlock,
+	section: SectionLayout,
+	bodySize: number,
+): number {
+	const line = first.lines[0]!;
+	// Line tops are measured to the glyphs: a taller line pitch than the body's puts them lower.
+	const leading = (size: number, pitch: number) => pitch - 1.05 * size;
+	const pitch = first.exactLineSpacing ?? line.size * 1.2 * first.lineSpacing;
+	const own = Math.max(0, leading(line.size, pitch) - leading(bodySize, bodySize * 1.2));
+	// The section's top margin sits 2 points above the highest text (`sectionFor`).
+	const above = itemTop(first) - (section.laterTop ?? section.margins.top) - 2 - own;
+	if (above < bodySize) return 0;
+	const lines = first.lines;
+	const needed = (lines[Math.min(1, lines.length - 1)]!.bottom - line.top) * 1.1;
+	const room = prevPage.height - section.margins.bottom - pageContentBottom(prevPage);
+	return room > above + needed + bodySize ? above : 0;
+}
+
 export function assemble(
 	pages: AssemblePage[],
 	area: TextArea,
@@ -224,6 +260,10 @@ export function assemble(
 			else {
 				const cellPara = first.cells[0]?.blocks[0];
 				if (cellPara) cellPara.pageBreakBefore = true;
+			}
+			if (first.kind === 'paragraph' && prevPage && activeSection) {
+				const above = roomAbove(prevPage, first, activeSection, bodySize);
+				if (above) first.spaceBefore = Math.max(first.spaceBefore, above);
 			}
 		}
 		if (index === 0 || sizeOf(pages[index - 1]!) !== sizeOf(page)) {
