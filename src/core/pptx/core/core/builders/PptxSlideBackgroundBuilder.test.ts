@@ -402,6 +402,35 @@ describe('pptxSlideBackgroundBuilder', () => {
 		expect((bgPr['a:blipFill'] as XmlObject)['a:blip']).toStrictEqual({ '@_r:embed': 'rId4' });
 	});
 
+	// The loader paints a picture with colour effects from a recoloured copy, a data URL where the
+	// runtime has no Blob URLs: that copy is the authored picture, and the save keeps the original.
+	it.each([
+		['keeps the authored blipFill and its effects', 'data:image/png;base64,AUTHORED', 'rId4'],
+		['replaces it when the picture changed', 'data:image/png;base64,REPLACED', 'rId10'],
+	])('%s for a data-URL picture the loader produced', async (_name, backgroundImage, rId) => {
+		const blip = { '@_r:embed': 'rId4', 'a:duotone': { 'a:srgbClr': [{}, {}] } };
+		const slideNode: XmlObject = {
+			'p:cSld': {
+				'p:bg': { 'p:bgPr': { 'a:blipFill': { 'a:blip': blip }, 'a:effectLst': {} } },
+				'p:spTree': { 'p:sp': [] },
+			},
+		};
+		const input = {
+			...createInput({ backgroundColor: '#FF0000', backgroundImage }, slideNode),
+			authoredBackground: {
+				authored: true,
+				color: '#FFFFFF',
+				image: 'data:image/png;base64,AUTHORED',
+			},
+		};
+		await builder.applyBackground(input);
+
+		const bgPr = ((slideNode['p:cSld'] as XmlObject)['p:bg'] as XmlObject)['p:bgPr'] as XmlObject;
+		const written = (bgPr['a:blipFill'] as XmlObject)['a:blip'] as XmlObject;
+		expect(written['@_r:embed']).toBe(rId);
+		expect(written['a:duotone'] !== undefined).toBe(rId === 'rId4');
+	});
+
 	// ── Untouched solid/pattern background round-trip (issue #288) ────────
 
 	it('preserves a:alpha on an untouched solid-fill background across save', async () => {

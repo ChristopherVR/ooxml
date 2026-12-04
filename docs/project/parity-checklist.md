@@ -2557,10 +2557,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** A slide background picture's crop (`a:srcRect`) and tile (`a:tile`) are drawn only
       by React (`SlideBackgroundImageLayer`, with the shared picture fit and tiling styles); Vue,
       Svelte, Angular and vanilla stretch the whole picture over the slide
-      (`getSlideBackgroundStyle`). The same holds for the colour effects (duotone, grey scale,
-      colour change) of a background picture the part sets itself (`p:bgPr`), which the PDF
-      export does not bake either; a theme picture reached through `p:bgRef` is recoloured when
-      the deck loads, so every binding and the PDF draw it as PowerPoint does.
+      (`getSlideBackgroundStyle`), and they leave out its transparency (`a:alphaModFix`). Its
+      colour effects (duotone, grey scale, colour change, brightness and contrast, ...) are baked
+      into the picture when the deck loads, for a picture the slide, layout or master sets itself
+      (`p:bgPr`) and a theme picture reached through `p:bgRef` alike, so every binding and the PDF
+      draw it recoloured and a save writes the original picture and effects. Still drawn
+      recoloured only by React: a picture the part sets itself that is not a PNG or JPEG, or whose
+      effects include one that cannot be baked (an artistic effect, for one); such a theme
+      picture paints the flat `bgRef` colour everywhere.
 - [x] **P1** Save as PDF writes vector pages at the slide size: shapes, gradients, pictures, inline
       SVG charts and selectable text with the deck's embedded fonts subset in; hidden slides are
       left out unless Options > Advanced > Save as PDF includes them; effects PDF cannot express

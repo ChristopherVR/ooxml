@@ -1,11 +1,11 @@
 import type { PptxImageEffects, PptxImageProperties, XmlObject } from '../../types';
-import {
-	hasBakeablePictureEffects,
-	resolveBakedEffectSpec,
-} from '../../utils/baked-picture-effects';
+import { hasBakeablePictureEffects } from '../../utils/baked-picture-effects';
 import { withThemePlaceholderColor } from '../../utils/theme-style-reference';
 import { xmlAttrNumber, xmlChild, xmlHasChild, xmlPath } from '../../utils/xml-access';
-import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeColorAndEffects';
+import {
+	keepOnlyAlpha,
+	PptxHandlerRuntime as PptxHandlerRuntimeBase,
+} from './PptxHandlerRuntimeBakedBackgroundPicture';
 
 /** The picture fill a part's `p:bgRef` selects from the theme's style matrices. */
 interface ThemeBackgroundPicture {
@@ -127,10 +127,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const effects = picture.effects;
 		delete properties.imageEffects;
 		if (effects && hasBakeablePictureEffects(effects)) {
-			if (effects.alphaModFix !== undefined) {
-				properties.imageEffects = { alphaModFix: effects.alphaModFix };
-			}
-		} else if (effects) {
+			return keepOnlyAlpha({ ...properties, imageEffects: effects });
+		}
+		if (effects) {
 			properties.imageEffects = effects;
 		}
 		return Object.keys(properties).length > 0 ? properties : undefined;
@@ -162,26 +161,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!effects || !hasBakeablePictureEffects(effects)) {
 			return this.getImageData(imagePath);
 		}
-		const cacheKey = `${imagePath}\u0000baked\u0000${JSON.stringify(resolveBakedEffectSpec(effects) ?? null)}`;
-		const cached = this.imageDataCache.get(cacheKey);
-		if (cached !== undefined) {
-			return cached || undefined;
-		}
-		let url = '';
-		try {
-			const bytes = await this.zip.file(imagePath)?.async('uint8array');
-			if (bytes) {
-				const { bakePictureColorEffects } = await import('../../utils/bake-picture-bytes');
-				const png = await bakePictureColorEffects(bytes, effects);
-				if (png) {
-					url = this.createImageUrl(png.slice().buffer as ArrayBuffer, 'image/png');
-				}
-			}
-		} catch (error) {
-			console.warn('Failed to recolour the theme background picture:', error);
-		}
-		this.imageDataCache.set(cacheKey, url);
-		return url || undefined;
+		return this.bakedPictureUrl(imagePath, effects);
 	}
 
 	/**

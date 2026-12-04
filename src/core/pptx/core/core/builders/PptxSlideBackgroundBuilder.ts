@@ -112,6 +112,9 @@ export class PptxSlideBackgroundBuilder implements IPptxSlideBackgroundBuilder {
 		// presence alone must not clobber a slide-level blipFill. We only
 		// regenerate on a data-URL image (a direct override), OR when the
 		// model's `backgroundImage` no longer matches what was authored at load.
+		// A data URL the loader itself produced (runtimes without Blob URLs, or
+		// the picture recoloured by its colour effects at load) is the authored
+		// image, not an override, so for a parsed slide only a change counts.
 		// The latter catches an explicit removal (e.g. the inspector's "remove
 		// background image" button, which only clears `backgroundImage` and
 		// leaves whatever fallback `backgroundColor` the loader resolved
@@ -125,7 +128,9 @@ export class PptxSlideBackgroundBuilder implements IPptxSlideBackgroundBuilder {
 		const backgroundImageUnchangedFromAuthored =
 			init.authoredBackground === undefined ||
 			rawBackgroundImage === (init.authoredBackground.image ?? '');
-		if (!hasDataUrlBackgroundImage && existingHasBlipFill && backgroundImageUnchangedFromAuthored) {
+		const backgroundImageIsOverride =
+			hasDataUrlBackgroundImage && init.authoredBackground === undefined;
+		if (!backgroundImageIsOverride && existingHasBlipFill && backgroundImageUnchangedFromAuthored) {
 			// OOXML CT_CommonSlideData requires child order: bg, spTree, ...
 			// Reorder cSld so p:bg comes first while preserving the raw node.
 			this.reorderCSldBgFirst(cSld, existingBg!);

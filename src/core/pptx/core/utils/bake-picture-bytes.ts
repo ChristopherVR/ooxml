@@ -1,6 +1,7 @@
 // Bake a picture's colour effects into a new PNG, for a picture every renderer must paint
-// recoloured without carrying the effects itself (a theme background picture, see
-// `PptxHandlerRuntimeBackgroundParsing`). Loaded on demand: only such a picture needs a decoder.
+// recoloured without carrying the effects itself (a background picture, see
+// `PptxHandlerRuntimeBakedBackgroundPicture`). Loaded on demand: only such a picture needs a
+// decoder.
 import { decodeInspectedJpeg } from '../../../drawingml/jpeg-raster';
 import { decodeInspectedPng, type DecodedRaster } from '../../../drawingml/raster-decode';
 import { encodePng } from '../../../drawingml/raster-encode';

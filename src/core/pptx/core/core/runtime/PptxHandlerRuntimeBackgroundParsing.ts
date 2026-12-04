@@ -20,7 +20,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		try {
 			const blipFill = xmlPath(slideXml, rootElement, 'p:cSld', 'p:bg', 'p:bgPr', 'a:blipFill');
 			if (blipFill) {
-				return this.readBlipFillImageProperties(blipFill);
+				return this.withoutBakedColorEffects(blipFill, this.readBlipFillImageProperties(blipFill));
 			}
 			return this.themeBackgroundPictureProperties(slideXml, rootElement);
 		} catch (error) {
@@ -35,17 +35,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		rootElement: string = 'p:sld',
 	): Promise<string | undefined> {
 		try {
-			const blip = xmlPath(
-				slideXml,
-				rootElement,
-				'p:cSld',
-				'p:bg',
-				'p:bgPr',
-				'a:blipFill',
-				'a:blip',
-			);
-			const rEmbed = xmlAttr(blip, 'r:embed');
-			if (!rEmbed) {
+			const blipFill = xmlPath(slideXml, rootElement, 'p:cSld', 'p:bg', 'p:bgPr', 'a:blipFill');
+			const rEmbed = xmlAttr(xmlChild(blipFill, 'a:blip'), 'r:embed');
+			if (!blipFill || !rEmbed) {
 				// A `p:bgRef` into the theme can select a picture fill.
 				return await this.loadThemeBackgroundPicture(slideXml, rootElement);
 			}
@@ -65,8 +57,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				}
 				return target;
 			}
-			const imagePath = this.resolveImagePath(slidePath, target);
-			return this.getImageData(imagePath);
+			// Recoloured by its colour effects, so every renderer paints what PowerPoint does.
+			return await this.loadOwnBackgroundPicture(
+				blipFill,
+				this.resolveImagePath(slidePath, target),
+			);
 		} catch (e) {
 			console.warn('Failed to extract background image:', e);
 		}
@@ -527,9 +522,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					: `ppt/${stripParentDirSegments(target)}`;
 			try {
 				const masterXmlObj = await this.resolveCachedMasterXml(masterPath);
-				return masterXmlObj
-					? this.extractBackgroundImageProperties(masterXmlObj, 'p:sldMaster')
-					: undefined;
+				if (!masterXmlObj) {
+					return undefined;
+				}
+				// The properties depend on whether the picture's colour effects were baked into it.
+				if (!this.slideRelsMap.has(masterPath)) {
+					await this.loadSlideRelationships(masterPath, partRelsPath(masterPath));
+				}
+				await this.extractBackgroundImage(masterXmlObj, masterPath, 'p:sldMaster');
+				return this.extractBackgroundImageProperties(masterXmlObj, 'p:sldMaster');
 			} catch {
 				return undefined;
 			}

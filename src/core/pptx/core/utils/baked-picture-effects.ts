@@ -1,7 +1,7 @@
 // The picture colour effects (`a:blip` children) that can be baked into the pixels of a decoded
 // raster: grey scale, black and white, brightness and contrast, saturation, duotone, colour change
-// and colour wash. The PDF export bakes a picture's effects this way, and the loader bakes a theme
-// background picture's (`p:bgRef` into an `a:blipFill`), so every renderer paints the same pixels.
+// and colour wash. The PDF export bakes a picture's effects this way, and the loader bakes a
+// background picture's (a part's own or the theme's), so every renderer paints the same pixels.
 import { hslToRgb, rgbToHsl } from '../../../color/color-primitives';
 import { pictureLuminanceTransfer } from '../../../drawingml/picture-effects';
 import { parseColor } from '../../../pdf/write/pdf-svg-style';
