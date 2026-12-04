@@ -22,6 +22,12 @@ export {
 	type ContextualSpacingParagraph,
 	type SpacedParagraph,
 } from './contextual-spacing';
+export {
+	groupedBorderSides,
+	paragraphBorderJoins,
+	type GroupedBorderSides,
+	type ParagraphBorderJoin,
+} from './paragraph-border-groups';
 export * from './underline';
 export { parseRunStyleCatalog } from './character-styles';
 export { parseTableStyleCatalog } from './table-styles';

@@ -7,7 +7,13 @@ import {
 	commentHistoryAttributes,
 	commentPointNodeSpec,
 } from 'ooxml-core/docx/ui';
-import { paragraphBoxCss, tableGridColumns, tableStyle, tableCellStyle } from 'ooxml-core/docx/ui';
+import {
+	paragraphBoxCss,
+	tableGridColumns,
+	tableStyle,
+	tableCellStyle,
+	type ParagraphBoxGroup,
+} from 'ooxml-core/docx/ui';
 import { imageNodeSpec } from 'ooxml-core/docx/ui';
 import { controlFromData, markSpecs } from 'ooxml-core/docx/ui';
 import { equationNodeSpec } from './equation-schema';
@@ -63,7 +69,12 @@ export function paragraphStyle(attrs: Record<string, unknown>): string {
 						? `max(${NATURAL_LINE_HEIGHT}em, ${Number(attrs.lineSpacingTwips) / 15}px)`
 						: `${Number(attrs.lineSpacingTwips) / 15}px`
 			}`,
-		...paragraphBoxCss(attrs.borders, attrs.shadingFill, attrs.percentageShading),
+		...paragraphBoxCss(
+			attrs.borders,
+			attrs.shadingFill,
+			attrs.percentageShading,
+			attrs.borderGroup as ParagraphBoxGroup | undefined,
+		),
 		...dropCapCss(attrs.dropCap),
 	].filter(Boolean);
 	return declarations.join(';');

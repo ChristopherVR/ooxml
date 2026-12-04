@@ -59,6 +59,7 @@ export * from './schema-marks';
 export * from './smartart-theme';
 export * from './smartart-approximate';
 export * from './table-render';
+export * from './paragraph-box-groups';
 export * from './table-cell-views';
 export * from './table-visuals';
 export * from './theme/css-vars';
