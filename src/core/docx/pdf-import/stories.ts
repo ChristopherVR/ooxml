@@ -15,6 +15,8 @@ export interface RepeatedStory {
 }
 
 const BAND = 0.12;
+/** Points by which the baselines of one running line may differ from page to page. */
+const BASELINE_REACH = 3;
 const key = (line: Line) => line.text.replace(/\d+/g, '#').replace(/\s+/g, ' ').trim();
 const picKey = (pic: PictureBlock & { x: number }) =>
 	`${Math.round(pic.x / 4)}:${Math.round(pic.top / 4)}:${Math.round(pic.width / 4)}:${Math.round(pic.height / 4)}:${pic.data.byteLength}`;
@@ -113,7 +115,24 @@ export function extractStories(
 		headerBottoms.some(
 			(bottom) => line.top >= bottom - 2 && line.baseline <= bottom + 2 * line.size,
 		);
-	const lineKey = (line: Line) => `${key(line)}@${Math.round(line.baseline / 6)}`;
+	// A running line repeats at the same baseline give or take a point: Word moves it a little on
+	// a different first page, or with the width of its page number. Each line joins the first
+	// baseline seen with its text within BASELINE_REACH, instead of a fixed 6 pt bucket that splits
+	// two baselines a point apart across its edge.
+	const baselines = new Map<string, number[]>();
+	const lineKeys = new WeakMap<Line, string>();
+	const lineKey = (line: Line) => {
+		const known = lineKeys.get(line);
+		if (known) return known;
+		const text = key(line);
+		const seen = baselines.get(text) ?? [];
+		let at = seen.findIndex((baseline) => Math.abs(baseline - line.baseline) <= BASELINE_REACH);
+		if (at < 0) at = seen.push(line.baseline) - 1;
+		baselines.set(text, seen);
+		const id = `${text}@${at}`;
+		lineKeys.set(line, id);
+		return id;
+	};
 	for (const kind of ['header', 'footer'] as const) {
 		const inBand = (line: Line, page: (typeof pages)[number]) =>
 			kind === 'header'
