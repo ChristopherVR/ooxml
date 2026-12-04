@@ -40,6 +40,27 @@ function pdfWithImage(
 }
 
 describe('PDF import picture placement (#568, #569)', () => {
+	it('keeps a picture drawn over text (a signature) where it was instead of pushing the text down', async () => {
+		const pdf = pdfWithImage([
+			{
+				imgX: 90,
+				imgY: 300,
+				imgW: 80,
+				imgH: 60,
+				text: 'Closing line under the signature',
+				textY: 330,
+			},
+		]);
+		const { model } = await importPdf(pdf);
+		expect(model.blocks).toHaveLength(1);
+		const first = model.blocks[0]!;
+		if (first.type !== 'paragraph') throw new Error('paragraph expected');
+		const image = first.runs.find((r) => r.image)?.image;
+		expect(image?.anchored).toBe(true);
+		expect(image?.placement?.behindText).toBeFalsy();
+		expect(first.runs.map((r) => r.text).join('')).toContain('Closing line under the signature');
+	});
+
 	it('anchors a single-page header-band picture at its PDF coordinates without pushing text down (#568)', async () => {
 		const pdf = pdfWithImage([
 			{ imgX: 71, imgY: 35, imgW: 113, imgH: 45, text: 'Body starts at 89 pt', textY: 100 },
@@ -113,5 +134,51 @@ describe('PDF import picture placement (#568, #569)', () => {
 		expect(headerPic?.placement?.behindText).toBe(true);
 		expect(headerPic?.widthPx).toBeCloseTo((595 * 96) / 72, 0);
 		expect(document.media?.size).toBe(1);
+	});
+});
+
+describe('PDF import picture beside text', () => {
+	it('anchors a picture that shares its rows with a line of text beside it', async () => {
+		const pdf = pdfWithImage([
+			{ imgX: 300, imgY: 400, imgW: 80, imgH: 40, text: 'Line beside the logo', textY: 420 },
+		]);
+		const { model } = await importPdf(pdf);
+		const runs = model.blocks.flatMap((block) => (block.type === 'paragraph' ? block.runs : []));
+		const image = runs.find((r) => r.image)?.image;
+		expect(image?.anchored).toBe(true);
+		expect(image?.placement?.behindText).toBeFalsy();
+		expect(runs.map((r) => r.text).join('')).toContain('Line beside the logo');
+	});
+});
+
+describe('PDF import picture in a column', () => {
+	it('keeps a picture in the flow of its column when only the next column shares its rows', async () => {
+		const H = 842;
+		const rgb = new Uint8Array([0, 80, 160, 0, 80, 160, 0, 80, 160, 0, 80, 160]);
+		const line = (x: number, top: number, n: number) =>
+			`BT /F1 11 Tf ${x} ${H - top} Td (Column text line number ${n} goes on here) Tj ET`;
+		const ops: string[] = [];
+		// Two columns (71 to 280 and 316 to 525); the picture fills the first between its lines.
+		for (let top = 100, n = 1; top <= 600; top += 14, n++) {
+			if (top < 300 || top > 420) ops.push(line(71, top, n));
+			ops.push(line(316, top, n));
+		}
+		ops.push(`q 200 0 0 90 71 ${H - 400} cm /Im1 Do Q`);
+		const pdf = buildPdf([
+			'<< /Type /Catalog /Pages 2 0 R >>',
+			'<< /Type /Pages /Count 1 /Kids [5 0 R] >>',
+			'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+			stream(
+				'/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8',
+				rgb,
+			),
+			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 ${H}] /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> /Contents 6 0 R >>`,
+			stream('', ops.join('\n')),
+		]);
+		const { model } = await importPdf(pdf);
+		const runs = model.blocks.flatMap((block) => (block.type === 'paragraph' ? block.runs : []));
+		const image = runs.find((r) => r.image)?.image;
+		expect(image).toBeDefined();
+		expect(image?.anchored).toBeFalsy();
 	});
 });

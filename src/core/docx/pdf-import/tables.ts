@@ -24,6 +24,8 @@ export interface TableCellBlock {
 export interface TableBlock {
 	kind: 'table';
 	page: number;
+	/** Blank pages (only a header and a footer) that come before this block in the PDF. */
+	blankPagesBefore?: number;
 	top: number;
 	bottom: number;
 	left: number;

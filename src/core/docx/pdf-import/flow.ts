@@ -59,10 +59,14 @@ function layoutOf(band: ColumnBand, area: TextArea): ColumnLayout {
 	if (!equal) {
 		// Leave room for the widest line's advances without moving the next column's start.
 		const cushion = Math.min(3, band.space / 4);
+		// The last column runs to the right margin, as the columns of the source fill the text
+		// width: cut at its ink edge, a line that fills it (a run of leader dots) wraps in Word.
+		const lastLeft = band.bounds.at(-1)![0];
+		const lastWidth = Math.max(widths.at(-1)!, area.right + RIGHT_MARGIN_CUSHION - lastLeft);
 		return {
 			count,
 			space: band.space - cushion,
-			widths: widths.map((width, index) => (index < count - 1 ? width + cushion : width)),
+			widths: widths.map((width, index) => (index < count - 1 ? width + cushion : lastWidth)),
 		};
 	}
 	// Recover the observed column starts despite small underestimates of the right ink edge.

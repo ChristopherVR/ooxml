@@ -7,6 +7,14 @@ import { markerOf } from './list-markers';
 import type { Fragment, Line } from './lines';
 import type { ListItem } from './lists';
 import type { FloatingText } from './rotated';
+import {
+	ASCENT_SHARE,
+	elementChange,
+	joinLines,
+	lineHeight,
+	singleSpacing,
+	wordStarts,
+} from './paragraph-lines';
 import { firstWordWidth } from './sublines';
 
 /** Allow for sub-point differences between PDF text extents and Word line fitting. */
@@ -59,61 +67,15 @@ export interface ParagraphBlock {
 	shading?: string;
 	/** Start this paragraph on a new page (`w:pageBreakBefore`, #608). */
 	pageBreakBefore?: boolean;
+	/** Blank pages (only a header and a footer) that come before this block in the PDF. */
+	blankPagesBefore?: number;
 	/** Start this paragraph in the next column. */
 	columnBreakBefore?: boolean;
 }
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
-/** Whether two lines belong to different structure elements of a tagged file. */
-function elementChange(previous: Line, line: Line): boolean {
-	const last = [...previous.fragments].reverse().find((fragment) => fragment.text.trim());
-	const first = line.fragments.find((fragment) => fragment.text.trim());
-	return (
-		last?.element !== undefined && first?.element !== undefined && last.element !== first.element
-	);
-}
-
 const TERMINAL = /[.!?:;\u2026\u00bb\u201d"')\]]\s*$/;
-/** The first fragment of the line's text: a list marker drawn on its own is skipped (#697). */
-function textFragment(line: Line): Fragment | undefined {
-	const inked = line.fragments.filter((fragment) => fragment.text.trim());
-	const marker = inked.length > 1 ? markerOf(line) : undefined;
-	if (marker && inked[0]!.text.trim() === marker.label) return inked[1];
-	return inked[0];
-}
-
-/**
- * Single spacing as a multiple of the font size, when the face's line height is known. The face
- * is the item text's, not a bullet's drawn in a symbol or other face before it (#697).
- */
-function singleSpacing(line: Line): number | undefined {
-	const font = textFragment(line)?.font;
-	if (font?.lineHeightEm !== undefined) return font.lineHeightEm;
-	const family = font?.family.toLowerCase() ?? '';
-	if (/^(calibri|cambria|candara|consolas|corbel|constantia)$/.test(family)) return 1.2236;
-	if (/^(arial|helvetica|times new roman|courier new)$/.test(family)) return 1.15;
-	return undefined;
-}
-
-/** Joins a paragraph's lines into fragments, rejoining hyphenated words and adding line spaces. */
-function joinLines(lines: Line[]): Fragment[] {
-	const out: Fragment[] = [];
-	lines.forEach((line, index) => {
-		const fragments = line.fragments.map((fragment) => ({ ...fragment }));
-		const next = lines[index + 1];
-		const last = fragments[fragments.length - 1];
-		if (last && next) {
-			const hyphen =
-				/[-\u00ad]$/.test(last.text.trimEnd()) && /^\s*[a-z\u00df-\u00ff]/.test(next.text);
-			if (hyphen) last.text = last.text.trimEnd().replace(/[-\u00ad]$/, '');
-			else if (!/\s$/.test(last.text)) last.text += ' ';
-		}
-		out.push(...fragments);
-	});
-	if (out.length) out[out.length - 1]!.text = out[out.length - 1]!.text.trimEnd();
-	return out;
-}
 
 function alignment(lines: Line[], area: TextArea, pageWidth?: number): Alignment {
 	const width = area.right - area.left;
@@ -178,7 +140,6 @@ export function buildParagraphs(
 			? previous.baseline - preceding.baseline
 			: single * (options.wrapped ? 1.2 : 1.1);
 		const sizeChange = Math.abs(line.size - previous.size) > 0.1 * previous.size;
-		const weightChange = line.bold !== previous.bold;
 		const shortLine =
 			previous.right < area.right - Math.max(3 * previous.size, 0.12 * (area.right - area.left)) &&
 			!(
@@ -187,8 +148,28 @@ export function buildParagraphs(
 			);
 		const firstLineIndent = current.length === 1 && line.left < previous.left - 1;
 		const listContinuation = !!markerOf(current[0]!) && line.left > current[0]!.left + 2;
+		// A hanging paragraph: the second line starts under a word of the first (the text after a
+		// typed label and a tab), the first ran on to the right edge.
+		const hanging =
+			current.length === 1 &&
+			line.left > previous.left + 1 &&
+			!shortLine &&
+			wordStarts(previous).some((x) => Math.abs(x - line.left) < Math.max(1.5, 0.15 * line.size));
 		const leftShift =
-			Math.abs(line.left - previous.left) > previous.size && !firstLineIndent && !listContinuation;
+			Math.abs(line.left - previous.left) > previous.size &&
+			!firstLineIndent &&
+			!listContinuation &&
+			!hanging;
+		// A line that runs to the right edge (justified) is not a paragraph's last: a bold line in it
+		// (a name, a defined term) goes on with the same paragraph.
+		const full =
+			area.right - previous.right < Math.max(3, 0.4 * previous.size) &&
+			(Math.abs(line.left - previous.left) <= previous.size || hanging);
+		const weightChange = line.bold !== previous.bold && !full;
+		// A number or a dash typed in running text that wraps to the start of a line ("... under
+		// article 12, / 1° of the code") is not a list item: the line before ran on to the edge.
+		const marker = markerOf(line);
+		const inText = !!marker && !marker.strong && marker.gap < 0.6 * line.size && full;
 		const centeredRun =
 			alignment([previous], area) === 'center' && alignment([line], area) === 'center';
 		const brk =
@@ -199,7 +180,7 @@ export function buildParagraphs(
 			previous.paragraphFrame !== line.paragraphFrame ||
 			sizeChange ||
 			weightChange ||
-			!!markerOf(line) ||
+			(!!marker && !inText) ||
 			elementChange(previous, line) ||
 			(shortLine && !centeredRun) ||
 			(leftShift && !centeredRun);
@@ -213,6 +194,7 @@ export function buildParagraphs(
 	const blocks: ParagraphBlock[] = [];
 	let previousBottom: number | undefined;
 	let previousSpacing = 0;
+	let previousHeight = 0;
 	for (const group of groups) {
 		const first = group[0]!;
 		const frame = first.paragraphFrame;
@@ -237,7 +219,11 @@ export function buildParagraphs(
 		const exact = meanGap > 0 && (!single || rawSpacing < 0.985 || rawSpacing > 3);
 		const lineSpacing =
 			exact || Math.abs(rawSpacing - 1) < 0.015 ? 1 : Math.round(rawSpacing * 240) / 240;
-		const normal = previousSpacing || first.size * (single ?? 1.17);
+		// From the previous baseline: the previous line's part below its baseline, then this line's
+		// part above its own; a taller or shorter line than the one before moves its baseline.
+		const normal = previousSpacing
+			? previousSpacing + ASCENT_SHARE * (lineHeight(first) - previousHeight)
+			: first.size * (single ?? 1.17);
 		const spaceBefore =
 			previousBottom === undefined ? 0 : Math.max(0, first.baseline - previousBottom - normal);
 		const block: ParagraphBlock = {
@@ -271,7 +257,8 @@ export function buildParagraphs(
 			block.heading = 1;
 		blocks.push(block);
 		previousBottom = group[group.length - 1]!.baseline;
-		previousSpacing = meanGap || first.size * (single ?? 1.17) * lineSpacing;
+		previousSpacing = meanGap || lineHeight(first) * lineSpacing;
+		previousHeight = exact ? meanGap : lineHeight(group[group.length - 1]!);
 	}
 	return blocks;
 }

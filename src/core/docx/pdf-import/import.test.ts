@@ -19,11 +19,18 @@ describe('importPdf on a Word PDF (rapport.pdf, exported by Word 16)', async () 
 	const body = paragraphs(model.blocks);
 
 	it('keeps the text in reading order, as flowing paragraphs', () => {
+		// The source types "1. " to "8. " before its items: they become a numbered list.
+		const items = body.filter((paragraph) => paragraph.numbering);
+		const label = (paragraph: Paragraph) =>
+			paragraph.numbering ? `${items.indexOf(paragraph) + 1}. ` : '';
 		const expected = words(paragraphs(source.model.blocks).map(textOf).join(' '));
-		expect(words(body.map(textOf).join(' '))).toBe(expected);
+		expect(words(body.map((paragraph) => label(paragraph) + textOf(paragraph)).join(' '))).toBe(
+			expected,
+		);
+		expect(items).toHaveLength(8);
+		expect(new Set(items.map((item) => item.numbering!.numId)).size).toBe(1);
 		// The long paragraph that crosses the page break is one paragraph again.
-		expect(body.map(textOf).filter((text) => text.startsWith('4. '))).toHaveLength(1);
-		expect(body.find((paragraph) => textOf(paragraph).startsWith('4. '))!.align).toBe('justify');
+		expect(items[3]!.align).toBe('justify');
 	});
 
 	it('keeps character formatting', () => {

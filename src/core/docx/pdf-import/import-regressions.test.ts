@@ -1,33 +1,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { buildPdf, stream } from '../../pdf/test-support/build';
 import { convertPdf, importPdf } from './index';
-
-const text = (x: number, y: number, words: string, size = 11, font = 'F1') =>
-	`BT /${font} ${size} Tf ${x} ${y} Td (${words}) Tj ET `;
-
-/** Builds a multi-page A4 PDF (595.3 x 841.9 pt) with Helvetica regular (/F1) and bold (/F2). */
-function a4Pdf(pageStreams: string[]): Uint8Array {
-	// Object 1: Catalog, 2: Pages, 3: F1, 4: F2, then for each page: Page obj + Content stream obj.
-	const pageIds: number[] = [];
-	const objects: (string | Uint8Array)[] = [
-		'<< /Type /Catalog /Pages 2 0 R >>',
-		'', // placeholder for Pages
-		'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-		'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
-	];
-	for (const content of pageStreams) {
-		const pageId = objects.length + 1;
-		const contentId = pageId + 1;
-		pageIds.push(pageId);
-		objects.push(
-			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.3 841.9] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`,
-		);
-		objects.push(stream('', content));
-	}
-	objects[1] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
-	return buildPdf(objects);
-}
+import { a4Pdf, documentXml, pdfText as text } from './test-support/helpers';
 
 describe('PDF import regressions (#608, #609, #611)', () => {
 	it('adds w:pageBreakBefore when a page ends early and continues at the top of the next (#608)', async () => {
@@ -166,5 +140,82 @@ describe('PDF import regressions (#608, #609, #611)', () => {
 			expect(p2Block.indentLeftTwips).toBeGreaterThan(7300);
 			expect(p2Block.indentLeftTwips).toBeLessThan(7450);
 		}
+	});
+});
+
+describe('PDF import: pages that Word started on purpose', () => {
+	const lines = (count: number, from = 760, label = 'Line') =>
+		Array.from({ length: count }, (_, i) =>
+			text(70.8, from - i * 14.5, `${label} ${i + 1} of the body text on this page.`),
+		).join('');
+	const BLANK =
+		'<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="0"/></w:pPr></w:p>';
+
+	it('keeps a blank page between two pages of text', async () => {
+		const xml = await documentXml(
+			a4Pdf([lines(48), '', text(70.8, 760, 'Text after the blank page.')]),
+		);
+		expect(xml.split(BLANK).length - 1).toBe(1);
+		const after = xml.slice(xml.indexOf(BLANK) + BLANK.length);
+		expect(after.indexOf('<w:pageBreakBefore/>')).toBeLessThan(
+			after.indexOf('Text after the blank page.'),
+		);
+	});
+
+	it('keeps a blank last page', async () => {
+		const xml = await documentXml(a4Pdf([lines(48), '']));
+		expect(xml).toMatch(new RegExp(`${BLANK.replace(/[/]/g, '\/')}<w:sectPr`));
+	});
+
+	it('starts a new page where the page before left room for several lines', async () => {
+		const xml = await documentXml(
+			a4Pdf([lines(48), lines(42, 760, 'Second'), text(70.8, 760, 'Heading of the third page')]),
+		);
+		const at = xml.indexOf('Heading of the third page');
+		expect(xml.slice(0, at).lastIndexOf('<w:pageBreakBefore/>')).toBeGreaterThan(
+			xml.lastIndexOf('Second 42'),
+		);
+	});
+
+	it('does not start a new page where only one line would have fitted', async () => {
+		const xml = await documentXml(
+			a4Pdf([lines(48), lines(47, 760, 'Second'), text(70.8, 760, 'Text of the third page')]),
+		);
+		expect(xml).not.toContain('<w:pageBreakBefore/>');
+	});
+});
+
+describe('PDF import: running feet', () => {
+	const bodyLines = (count: number) =>
+		Array.from({ length: count }, (_, i) =>
+			text(70.8, 760 - i * 14.5, `Line ${i + 1} of the body text on this page.`),
+		).join('');
+
+	it('takes a repeated page number set right above the footer band into the footer', async () => {
+		// The footer block sits in the bottom band; the page number just above it, outside the band.
+		const page = (n: number) =>
+			bodyLines(20) +
+			text(70.8, 95, `Page ${n}`) +
+			text(70.8, 72, 'Company name and street address') +
+			text(70.8, 60, 'Second line of the footer block');
+		const xml = await documentXml(a4Pdf([page(1), page(2), page(3)]));
+		expect(xml).not.toContain('Page 1');
+		expect(xml).not.toContain('Company name');
+	});
+});
+
+describe('PDF import: one page of a longer PDF', () => {
+	it('finds the foot of the only page imported, as for a one-page PDF', async () => {
+		const page = (n: number) =>
+			Array.from({ length: 20 }, (_, i) =>
+				text(70.8, 760 - i * 14.5, `Line ${i + 1} of page ${n}.`),
+			).join('') + text(70.8, 60, `Company name and street address ${n}`, 9);
+		const { docx } = await convertPdf(a4Pdf([page(1), page(2)]), { pages: { from: 2, to: 2 } });
+		const zip = await JSZip.loadAsync(docx);
+		expect(await zip.file('word/document.xml')!.async('string')).not.toContain('Company name');
+		const footers = await Promise.all(
+			zip.file(/^word\/footer\d*\.xml$/).map((file) => file.async('string')),
+		);
+		expect(footers.some((xml) => xml.includes('Company name and street address'))).toBe(true);
 	});
 });

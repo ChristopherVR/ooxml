@@ -60,7 +60,15 @@ function sectionFor(
 		page.height / 3,
 	);
 	// On a single-page PDF the text stops wherever the document ends, not at the bottom margin.
-	const bottom = pages.length === 1 ? Math.min(top, measuredBottom) : measuredBottom;
+	// Its footer, though, is where the page really ends: the text may run down to it, as in the
+	// source, instead of overflowing to a second page at the first point of drift.
+	const footerTop = Math.min(
+		...(footer?.lines ?? []).map((line) => line.top),
+		...(footer?.pictures ?? []).map((pic) => pic.anchor?.y ?? pic.top),
+	);
+	const footerRoom = Number.isFinite(footerTop) ? page.height + 2 - footerTop : Infinity;
+	const bottom =
+		pages.length === 1 ? Math.max(18, Math.min(top, measuredBottom, footerRoom)) : measuredBottom;
 	return {
 		width: page.width,
 		height: page.height,
@@ -112,6 +120,16 @@ function pageEndedEarly(
 	if (textHeight <= 0) return false;
 	const remaining = expectedBottom - prevBottom;
 	if (itemTop(first) > section.margins.top + textHeight * 0.25) return false;
+	if (first.kind === 'paragraph') {
+		// Word splits a paragraph once two of its lines fit (widow control), so a page that left
+		// room for its first two lines and a margin of error broke there on purpose: a page break,
+		// or a heading kept with what follows it.
+		// The room is measured to the lowest text of the pages (the section's bottom margin).
+		const lines = first.lines;
+		const needed = (lines[Math.min(1, lines.length - 1)]!.bottom - lines[0]!.top) * 1.1;
+		const room = prevPage.height - section.margins.bottom - prevBottom;
+		return room > 4 * bodySize && room > needed + 2 * bodySize;
+	}
 	const needed =
 		first.kind === 'picture'
 			? first.height
@@ -124,8 +142,10 @@ export function assemble(
 	area: TextArea,
 	bodySize: number,
 	repeated: RepeatedStory[],
-): { blocks: FlowItem[]; sections: SectionLayout[] } {
+): { blocks: FlowItem[]; sections: SectionLayout[]; trailingBlankPages: number } {
 	const blocks: FlowItem[] = [];
+	// Pages without any body content (blank pages, or only a header and a footer) in a row.
+	let blankRun = 0;
 	const sections: SectionLayout[] = [];
 	const textWidth = area.right - area.left;
 	const sizeOf = (page: AssemblePage) => `${Math.round(page.width)}x${Math.round(page.height)}`;
@@ -146,6 +166,13 @@ export function assemble(
 						: 'left';
 		}
 		const { items, layouts } = pageFlow(page, area, bodySize);
+		const prevPage = index > 0 ? pages[index - 1] : undefined;
+		const sameSize = !!prevPage && sizeOf(prevPage) === sizeOf(page);
+		if (!items.length && sameSize && blocks.length) {
+			// Word only makes such a page from a page break: keep it as one.
+			blankRun++;
+			return;
+		}
 		// Space around pictures and tables comes from where they sit, since paragraphs measure only text.
 		items.forEach((item, at) => {
 			const previous = items[at - 1];
@@ -157,14 +184,15 @@ export function assemble(
 		// A paragraph or a table cut by the page break goes on as one, unless the previous page ended early.
 		const last = blocks[blocks.length - 1];
 		const first = items[0];
-		const prevPage = index > 0 ? pages[index - 1] : undefined;
-		const sameSize = !!prevPage && sizeOf(prevPage) === sizeOf(page);
 		const activeSection = sections[sections.length - 1];
+		const blankBefore = first ? blankRun : 0;
+		if (first) blankRun = 0;
 		const endedEarly =
-			sameSize &&
-			!!first &&
-			!!activeSection &&
-			pageEndedEarly(prevPage, first, activeSection, bodySize);
+			blankBefore > 0 ||
+			(sameSize &&
+				!!first &&
+				!!activeSection &&
+				pageEndedEarly(prevPage, first, activeSection, bodySize));
 		const sameLayout = layoutKey(currentLayout) === layoutKey(layouts[0]);
 		if (last && first && sameLayout && !endedEarly) {
 			let joined = false;
@@ -188,6 +216,7 @@ export function assemble(
 				layouts.shift();
 			}
 		} else if (endedEarly && first) {
+			if (blankBefore) first.blankPagesBefore = blankBefore;
 			if (first.kind === 'paragraph' || first.kind === 'picture') first.pageBreakBefore = true;
 			else {
 				const cellPara = first.cells[0]?.blocks[0];
@@ -215,5 +244,5 @@ export function assemble(
 			blocks.push(item);
 		});
 	});
-	return { blocks, sections };
+	return { blocks, sections, trailingBlankPages: blankRun };
 }

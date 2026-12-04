@@ -55,9 +55,17 @@ function supported(
 	if (marker.gap >= 0.6 * size) return true;
 	const second = block.lines[1];
 	if (second && second.left > marker.x + 2 && Math.abs(second.left - marker.textX) < 3) return true;
-	return (
-		block.lines.length === 1 &&
-		neighbours.some((other) => other?.format === marker.format && Math.abs(other.x - marker.x) < 3)
+	const like = (other: ListMarker | undefined) =>
+		other?.format === marker.format && Math.abs(other.x - marker.x) < 3;
+	if (block.lines.length === 1) return neighbours.some(like);
+	// A longer item typed with a space after its marker, its lines wrapping back under the marker:
+	// an item when the paragraph next to it starts with the same marker at the same place.
+	return neighbours.some(
+		(other) =>
+			like(other) &&
+			other!.suffix === marker.suffix &&
+			other!.prefix === marker.prefix &&
+			other!.bullet?.char === marker.bullet?.char,
 	);
 }
 
@@ -150,8 +158,27 @@ export function assignLists(
 ): ListDefinition[] {
 	const paragraphs = blocks.map((block) => (isBlock(block) ? block : undefined));
 	const markers = paragraphs.map((block) => (block ? candidate(block) : undefined));
+	// Numbers that follow each other ("1°" ... "2°", "a)" ... "b)") at the same place make items even
+	// with other paragraphs between them, typed with a plain space after the number.
+	const SEQUENCE_REACH = 30;
+	const inSequence = (marker: ListMarker, at: number) =>
+		marker.format !== 'bullet' &&
+		markers.some((other, index) => {
+			if (!other || index === at || Math.abs(index - at) > SEQUENCE_REACH) return false;
+			const step = index < at ? -1 : 1;
+			return (
+				other.format === marker.format &&
+				other.prefix === marker.prefix &&
+				other.suffix === marker.suffix &&
+				other.depth === marker.depth &&
+				Math.abs(other.x - marker.x) < 3 &&
+				other.value === marker.value + step
+			);
+		});
 	const items = markers.map((marker, at) =>
-		marker && supported(paragraphs[at]!, marker, [markers[at - 1], markers[at + 1]])
+		marker &&
+		(supported(paragraphs[at]!, marker, [markers[at - 1], markers[at + 1]]) ||
+			inSequence(marker, at))
 			? marker
 			: undefined,
 	);
@@ -231,9 +258,34 @@ export function assignLists(
 				counters.set(definition.numId, next);
 				block.list = { numId: definition.numId, level, mark: { ...mark } };
 				strip(block, marker.length);
+				// The level draws the bullet in its own font; the paragraph mark keeps the text's.
+				// With the bullet's font (Courier New, Wingdings, an East Asian font) the mark would
+				// set the height of the item's last line.
+				const text = block.fragments.find((fragment) => fragment.text.trim());
+				const level0 = definition.levels[level];
+				if (level0?.format === 'bullet' && level0.font && text)
+					block.list.mark.font = {
+						...text.font,
+						bold: mark.font.bold,
+						italic: mark.font.italic,
+					};
 			}
-			block.indentLeft = left;
-			block.firstLine = -(marker.textX - marker.x);
+			const rest = block.lines.slice(1).filter((line) => line.text.trim());
+			if (
+				block.list &&
+				marker.textX - marker.x > 3 &&
+				rest.length &&
+				rest.every((line) => Math.abs(line.left - marker.x) < 3)
+			) {
+				// The item's next lines go back under its marker: no hanging indent, a tab stop after
+				// the marker. A hanging indent would wrap every line of it narrower.
+				block.indentLeft = marker.x - base(block);
+				block.firstLine = 0;
+				(block.tabs ??= []).push({ position: left, align: 'left' });
+			} else {
+				block.indentLeft = left;
+				block.firstLine = -(marker.textX - marker.x);
+			}
 		}
 		at = end;
 	}
