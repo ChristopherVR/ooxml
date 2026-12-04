@@ -51,17 +51,40 @@ test('Position presets place an ellipse at the top, center and bottom of the pri
 				centerY: bounds.top + bounds.height / 2 - margins.top - margins.height / 2,
 			};
 		});
+	// Word aligns a drawing's effect bounds, not its extent, with the frame (floats.test.ts,
+	// "aligns a floating drawing by the outside edges of its effect bounds"). The ellipse's
+	// wp:effectExtent is r="25400" b="25400", so its right and bottom edges sit that far inside the
+	// margins and its center sits half of it up and left of the margin center.
+	const effect = 25400 / 9525;
 	for (const [preset, edges] of [
-		['Top Right', ['top', 'right']],
-		['Bottom Right', ['bottom', 'right']],
-		['Middle Center', ['centerX', 'centerY']],
+		[
+			'Top Right',
+			[
+				['top', 0],
+				['right', effect],
+			],
+		],
+		[
+			'Bottom Right',
+			[
+				['bottom', effect],
+				['right', effect],
+			],
+		],
+		[
+			'Middle Center',
+			[
+				['centerX', -effect / 2],
+				['centerY', -effect / 2],
+			],
+		],
 	] as const) {
 		await choosePosition(editor, preset);
-		for (const edge of edges)
+		for (const [edge, expected] of edges)
 			await expect
 				.poll(async () => {
 					const measured = await measure();
-					return measured ? Math.abs(measured[edge]) : Number.POSITIVE_INFINITY;
+					return measured ? Math.abs(measured[edge] - expected) : Number.POSITIVE_INFINITY;
 				})
 				.toBeLessThan(1);
 	}
@@ -275,8 +298,12 @@ test('one floating shape aligns to the margin or page and leaves Group disabled'
 					if (!element || !sheet) return Infinity;
 					const reference = sheet.matches(selector) ? sheet : sheet.querySelector(selector);
 					if (!reference) return Infinity;
+					// Word aligns the effect bounds: the ellipse's wp:effectExtent r="25400" stays inside.
+					const effect = 25400 / 9525;
 					return Math.abs(
-						reference.getBoundingClientRect().right - element.getBoundingClientRect().right,
+						reference.getBoundingClientRect().right -
+							element.getBoundingClientRect().right -
+							effect,
 					);
 				}, selector),
 			)
