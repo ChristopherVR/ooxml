@@ -82,7 +82,7 @@ class Engine extends EngineStructure implements CalcEngine {
 	}
 
 	discardPreparation(): void {
-		this.valueGeneration++;
+		this.anythingChanged();
 		if (!this.fresh || this.needsFull) return;
 		this.preparation = undefined;
 		this.prepared = undefined;
@@ -150,6 +150,7 @@ class Engine extends EngineStructure implements CalcEngine {
 
 	recalculateAll(): void {
 		this.begin();
+		this.changeLog.reset(this.valueGeneration);
 		this.fresh = false;
 		this.prepared = undefined;
 		if (this.needsFull) this.releaseAllSpills();
@@ -162,6 +163,16 @@ class Engine extends EngineStructure implements CalcEngine {
 	}
 
 	recalculateFrom(changes: CellPosition[]): void {
+		try {
+			this.recalculateChanges(changes);
+		} catch (error) {
+			// Values may have changed where the log did not reach: callers keep nothing.
+			this.anythingChanged();
+			throw error;
+		}
+	}
+
+	private recalculateChanges(changes: CellPosition[]): void {
 		this.begin();
 		const seeds = new Set<FormulaNode>();
 		if (this.fresh && !this.needsFull) {
@@ -230,14 +241,18 @@ class Engine extends EngineStructure implements CalcEngine {
 		this.takeStructuralSeeds(seeds);
 		const reverse = this.reverse();
 		// Formulas reading any changed cell: one query per rectangle of them, not per cell.
-		for (const area of [...changed, ...changeAreas(written)])
+		for (const area of [...changed, ...changeAreas(written)]) {
+			this.changeLog.note(this.valueGeneration, area.sheet, area.range);
 			reverse.dependents(area.sheet, area.range, seeds);
+		}
 		for (const node of this.volatiles()) seeds.add(node);
 		this.runWithin(seeds, false);
 	}
 
 	recalculateFilterDependents(sheet?: number): void {
 		this.begin();
+		// What filtering hides is not a value change, but its readers are not tracked here.
+		this.changeLog.reset(this.valueGeneration);
 		const seeds = new Set<FormulaNode>();
 		if (this.fresh && !this.needsFull) {
 			this.fresh = false;
@@ -346,7 +361,7 @@ class Engine extends EngineStructure implements CalcEngine {
 	}
 
 	invalidate(): void {
-		this.valueGeneration++;
+		this.anythingChanged();
 		this.structuralSeeds.clear();
 		this.releaseAllSpills();
 		this.preparation = undefined;

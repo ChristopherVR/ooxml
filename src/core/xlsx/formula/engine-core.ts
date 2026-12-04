@@ -348,6 +348,7 @@ export abstract class EngineCore extends EngineHost {
 			this.footprintIndex = undefined;
 			this.passCache.clear();
 		}
+		if (this.changeLog.wants(this.valueGeneration)) this.noteStored(node, before);
 		if (node.spill || node.blockedSpill || node.arrayRange) this.footprints.add(node);
 		else this.footprints.delete(node);
 		if (!sameRange(before, node.spill)) {
@@ -363,6 +364,15 @@ export abstract class EngineCore extends EngineHost {
 				bounds.cols = Math.max(bounds.cols, node.spill.end.col + 1);
 			}
 		}
+	}
+
+	/** Logs the cells a stored result may have changed: its cell or array, old and new spill. */
+	private noteStored(node: FormulaNode, before: CellRange | undefined): void {
+		const { row, col } = node;
+		let reach: CellRange = node.arrayRange ?? { start: { row, col }, end: { row, col } };
+		if (before || node.spill)
+			reach = boundingBox([reach, before, node.spill].filter((r) => r !== undefined));
+		this.changeLog.note(this.valueGeneration, node.sheet, reach);
 	}
 
 	/** New spill edges may reuse the order only when every reader already follows its anchor. */

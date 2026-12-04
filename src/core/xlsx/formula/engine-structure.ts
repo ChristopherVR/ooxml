@@ -73,7 +73,7 @@ export abstract class EngineStructure extends EngineCore {
 	 * and anything unexpected fall back to a rebuild on the next recalculation.
 	 */
 	shiftCells(sheet: number, shift: GraphShift): void {
-		this.valueGeneration++;
+		this.anythingChanged();
 		if (!this.graphReady() || !this.shiftable(sheet, shift)) {
 			this.invalidate();
 			return;
@@ -229,7 +229,7 @@ export abstract class EngineStructure extends EngineCore {
 	 * (CELL, SHEET, FORMULATEXT) or read defined names whose areas changed are recalculated.
 	 */
 	renameSheet(from: string, to: string): void {
-		this.valueGeneration++;
+		this.anythingChanged();
 		if (!this.graphReady()) {
 			this.invalidate();
 			return;

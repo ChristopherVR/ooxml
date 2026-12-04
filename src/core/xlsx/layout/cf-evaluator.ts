@@ -15,6 +15,7 @@ import type {
 	Worksheet,
 } from '../model';
 import { isCellError } from '../model';
+import type { ConditionalStatsCache } from './cf-stats-cache';
 import { resolveColor } from './colors';
 import { dataBarAppearance } from './data-bar-appearance';
 import { dataBarGeometry } from './data-bar-geometry';
@@ -48,6 +49,11 @@ export interface ConditionalFormatOptions {
 	 * `sort` or `counts`. For work-count tests; each happens at most once per format.
 	 */
 	onStatistics?: (work: StatsWork, format: ConditionalFormat) => void;
+	/**
+	 * Statistics kept across evaluators (the grid's, from one edit to the next); its owner drops
+	 * the formats a change reached (`ConditionalStatsCache.forget`) before making an evaluator.
+	 */
+	statsCache?: ConditionalStatsCache;
 }
 
 const GRAPHIC_RULES = new Set(['colorScale', 'dataBar', 'iconSet']);
@@ -87,10 +93,9 @@ export function createConditionalFormatEvaluator(
 		let cached = statsCache.get(format);
 		if (!cached) {
 			const hook = options.onStatistics;
-			cached = computeStats(
-				formatValues(sheet, format),
-				hook ? (work) => hook(work, format) : undefined,
-			);
+			const compute = () =>
+				computeStats(formatValues(sheet, format), hook ? (work) => hook(work, format) : undefined);
+			cached = options.statsCache ? options.statsCache.stats(sheet, format, compute) : compute();
 			statsCache.set(format, cached);
 		}
 		return cached;

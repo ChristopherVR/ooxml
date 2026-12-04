@@ -53,6 +53,17 @@ export interface CalcEngine {
 	 * new scope after changing the workbook without telling the engine.
 	 */
 	readScope(): (formula: string, at: CellPosition) => CellValue;
+	/**
+	 * A count that moves whenever stored values may have changed (a recalculation, or the engine
+	 * told of a change); with `changedSince`, for caches that keep what values did not change.
+	 */
+	generation(): number;
+	/**
+	 * The areas whose values recalculations changed after `generation` (edited cells, formulas
+	 * computed, spills moved), or undefined when anything may have changed (a full or structural
+	 * recalculation, a change the engine was told of without recalculating, or too many areas).
+	 */
+	changedSince(generation: number): readonly { sheet: number; range: CellRange }[] | undefined;
 	/** Forgets the dependency graph (after structural edits); the next recalculation rebuilds it. */
 	invalidate(): void;
 	/**

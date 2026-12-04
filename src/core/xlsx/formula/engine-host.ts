@@ -9,6 +9,7 @@ import type { CalcEngineOptions, CalcExternalProviders } from './engine-types';
 import type { FormulaOrder } from './engine-order';
 import { analyze, type FormulaNode } from './graph';
 import { AreaIndex, ColumnIndex, ReverseIndex } from './graph-index';
+import { type ChangedArea, ChangeLog } from './change-log';
 import { ParseCache } from './parse-cache';
 import { PassCache } from './pass-cache';
 import { sheetBounds } from './sheet-scan';
@@ -55,6 +56,8 @@ export abstract class EngineHost implements EvalHost {
 	 * changes: it moves whenever stored values may have changed.
 	 */
 	protected valueGeneration = 0;
+	/** The areas recalculations changed, by value generation (see `changedSince`). */
+	protected readonly changeLog = new ChangeLog();
 	/** The cache of the read scope evaluating now, outside a recalculation. */
 	protected scopeCache: PassCache | undefined;
 	/** Counts reads that hit a formula still being evaluated (a circular reference). */
@@ -234,6 +237,20 @@ export abstract class EngineHost implements EvalHost {
 			this.scopeCache?.clear();
 			this.options.waitForAdHocFunction?.(ready);
 		}
+	}
+
+	generation(): number {
+		return this.valueGeneration;
+	}
+
+	changedSince(generation: number): ChangedArea[] | undefined {
+		return this.changeLog.since(generation);
+	}
+
+	/** Anything may have changed: read scopes and every cache that keeps values start over. */
+	protected anythingChanged(): void {
+		this.valueGeneration++;
+		this.changeLog.reset(this.valueGeneration);
 	}
 
 	// ---- graph ----
