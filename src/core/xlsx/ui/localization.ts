@@ -3,7 +3,8 @@
  * templates); each locale folder merges the shell, grid and command string files of that locale.
  * This locale never changes the workbook's own language or number formats.
  */
-import { createTranslator, interpolate, normalizeLocale } from '../../i18n/index';
+import { normalizeLocale } from '../../i18n/locale';
+import { createTranslator, interpolate } from '../../i18n/translator';
 import { en } from './locales/en/index';
 
 export type EditorLocale = 'en' | 'fr' | 'de' | 'es' | 'zh-CN';

@@ -1,4 +1,4 @@
-import { mergeMessageModules } from '../../../i18n/index';
+import { mergeMessageModules } from '../../../i18n/dictionary';
 
 /**
  * Merges the string files of one locale folder (`shell.ts`, `grid.ts`, `commands.ts`, ...). Each

@@ -1,6 +1,6 @@
 // Sharing and co-editing strings (File > Share, the title bar's Share button and the
 // connection notices). English key -> zh-CN text.
-import { collabStrings } from '../../../../i18n/index';
+import { collabStrings } from '../../../../i18n/collab-strings';
 
 export const collab: Record<string, string> = {
 	// Refusals and left-out content, shared by every product.

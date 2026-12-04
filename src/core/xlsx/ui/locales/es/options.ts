@@ -1,6 +1,6 @@
 // File > Options strings: the shared Office option strings plus Excel's Formulas, Data and Trust
 // Center panes.
-import { optionStrings } from '../../../../i18n/index';
+import { optionStrings } from '../../../../i18n/option-strings';
 
 export const options: Record<string, string> = {
 	...optionStrings.es,

@@ -1,4 +1,4 @@
-import { normalizeOfficeLocale } from '../../i18n/index';
+import { normalizeOfficeLocale } from '../../i18n/locale';
 import type { PivotAggregate, PivotCaptionOverrides, PivotCaptions, PivotTable } from '../model';
 import { LOCALIZED_PIVOT_CAPTIONS } from './captions-locales';
 

@@ -1,9 +1,10 @@
 // File > Options strings: the shared Office option strings plus Excel's Formulas, Data and Trust
 // Center panes.
-import { optionStrings } from '../../../../i18n/index';
+// The English table only: the shared table of every locale stays out of the eager bundle.
+import { enOptionStrings } from '../../../../i18n/option-strings-en';
 
 export const options: Record<string, string> = {
-	...optionStrings.en,
+	...enOptionStrings,
 	'Change options related to formula calculation, performance, and error handling.':
 		'Change options related to formula calculation, performance, and error handling.',
 	'Calculation options': 'Calculation options',
