@@ -113,4 +113,36 @@ describe('shared revision resolution', () => {
 		expect(editor.state.doc.textContent).toBe('Grace');
 		expect(collectRevisionRanges(editor.state.doc)[0]!.author).toBe('Grace');
 	});
+
+	it('collects ranges again only in the blocks an edit replaced', () => {
+		const insert = (id: string) => schema.marks.insertion!.create({ id, author: 'Ada' });
+		const remove = (id: string) => schema.marks.deletion!.create({ id, author: 'Grace' });
+		const doc = schema.node('doc', null, [
+			schema.node('paragraph', null, [schema.text('Kept '), schema.text('added', [insert('1')])]),
+			schema.node('paragraph', null, [schema.text('Plain text')]),
+			schema.node('paragraph', null, [
+				schema.text('gone', [remove('2')]),
+				schema.text('more', [remove('2')]),
+				schema.text(' tail'),
+			]),
+		]);
+		const fresh = (node: typeof doc) => schema.nodeFromJSON(node.toJSON());
+		expect(collectRevisionRanges(doc)).toEqual(collectRevisionRanges(fresh(doc)));
+		let state = EditorState.create({ doc });
+		state = state.apply(state.tr.insertText('typed ', 1));
+		const untouched = vi.spyOn(state.doc.child(2), 'descendants');
+		try {
+			const ranges = collectRevisionRanges(state.doc);
+			expect(untouched).not.toHaveBeenCalled();
+			expect(ranges).toEqual(collectRevisionRanges(fresh(state.doc)));
+			expect(ranges.map(({ kind, from, to }) => [kind, from, to])).toEqual([
+				['insert', 12, 17],
+				['delete', 31, 39],
+			]);
+		} finally {
+			untouched.mockRestore();
+		}
+		state = state.apply(state.tr.split(3));
+		expect(collectRevisionRanges(state.doc)).toEqual(collectRevisionRanges(fresh(state.doc)));
+	});
 });

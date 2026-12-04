@@ -39,10 +39,35 @@ function reviewQuery(doc: Node) {
 	return cached;
 }
 
+// Each top-level block's ranges, relative to its start: an edit replaces one block and shares the
+// rest, so the ranges of a long document are collected again only where it changed.
+const blockRanges = new WeakMap<Node, readonly RevisionRange[]>();
+
 /** Merges adjacent inline nodes sharing the same revision identity into one range. */
 export function collectRevisionRanges(doc: import('prosemirror-model').Node): RevisionRange[] {
 	const ranges: RevisionRange[] = [];
-	doc.descendants((node, pos) => {
+	doc.forEach((block, offset) => {
+		let local = blockRanges.get(block);
+		if (!local) {
+			local = collectBlockRanges(block);
+			blockRanges.set(block, local);
+		}
+		for (const range of local)
+			ranges.push({
+				...range,
+				from: range.from + offset,
+				to: range.to + offset,
+				...(range.paragraphPos === undefined ? {} : { paragraphPos: range.paragraphPos + offset }),
+			});
+	});
+	// Blocks do not overlap, so each block's sorted ranges concatenate in order.
+	return ranges;
+}
+
+/** The ranges of one top-level block, positioned from its start. */
+function collectBlockRanges(block: Node): RevisionRange[] {
+	const ranges: RevisionRange[] = [];
+	const visit = (node: Node, pos: number) => {
 		const mark = paragraphMarkRevision(node);
 		if (mark)
 			ranges.push({
@@ -103,7 +128,9 @@ export function collectRevisionRanges(doc: import('prosemirror-model').Node): Re
 				author,
 				...(move ? { move } : {}),
 			});
-	});
+	};
+	visit(block, 0);
+	block.descendants((node, pos) => visit(node, pos + 1));
 	return ranges.sort((a, b) => a.from - b.from);
 }
 
