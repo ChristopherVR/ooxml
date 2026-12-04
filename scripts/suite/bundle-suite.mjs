@@ -6,6 +6,8 @@ import { createRequire } from 'node:module';
 import { rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { packageSources } from './suite-source.mjs';
+import { chunkFileNames, deferredImports } from './suite-chunks.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -27,8 +29,10 @@ export async function bundleSuite(outfile, { logLevel = 'info' } = {}) {
 		root: join(ROOT, 'viewers/office-suite/src'),
 		base: './',
 		publicDir: false,
+		plugins: [packageSources(ROOT), deferredImports()],
 		worker: {
 			format: 'es',
+			plugins: () => [packageSources(ROOT)],
 			rolldownOptions: {
 				output: {
 					entryFileNames: 'suite-assets/[name]-[hash].js',
@@ -51,8 +55,6 @@ export async function bundleSuite(outfile, { logLevel = 'info' } = {}) {
 					find: /^pptx-viewer-core$/,
 					replacement: join(ROOT, 'viewers/pptx/packages/core/src/index.ts'),
 				},
-				{ find: /^ooxml-ui\/suite$/, replacement: join(ROOT, 'src/ui/src/suite/index.ts') },
-				{ find: /^ooxml-core\/opc$/, replacement: join(ROOT, 'src/core/opc/index.ts') },
 			],
 		},
 		build: {
@@ -67,7 +69,7 @@ export async function bundleSuite(outfile, { logLevel = 'info' } = {}) {
 					// them; suite.js below only imports it. A versioned suite.js?v= URL in a page then
 					// cannot load the shared code a second time under another URL.
 					entryFileNames: 'suite-assets/boot-[hash].js',
-					chunkFileNames: 'suite-assets/[name]-[hash].js',
+					chunkFileNames,
 					assetFileNames: 'suite-assets/[name]-[hash][extname]',
 				},
 			},

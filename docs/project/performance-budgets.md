@@ -47,8 +47,8 @@ A package budget follows an entry's relative imports and its imports of the pack
 that entry downloads. An ESM bundle takes the geometry preset shape data and the SmartArt engine
 from their published entries instead of inlining a private copy
 (`src/core/scripts/shared-area-entries.ts`; only the `geometry` and `diagram` areas, also for the
-root entry), so a host that loads several products downloads each once, and the suite budgets
-measure exactly that. A single entry that loads one of them (`docx`, `pptx`, `xlsx`) pays for the
+root entry), so a host that loads several products downloads each once (the suite goes further,
+see below). A single entry that loads one of them (`docx`, `pptx`, `xlsx`) pays for the
 whole entry of the area, which carries its own copies of the small `xml`, `opc` and `drawingml` code.
 Redirected files are the ones the area index re-exports, with `export *` or by name. When you add an
 area to the list, check the suite screens that load only a small part of it (Visio, Teams): a bundler
@@ -56,6 +56,22 @@ keeps every export any importer uses, so a flat entry shared with a big consumer
 screens heavier, which is why `chart` is not on the list yet. `bun run build` fails when a bundle
 imports a name an entry does not export, or a default import from one
 (`scripts/checks/check-area-entry-imports.mjs`).
+
+### The suite compiles the packages from source
+
+The suite does not load the published bundles. `scripts/suite/bundle-suite.mjs` resolves every
+`ooxml-core` and `ooxml-ui` import to its source module (`scripts/suite/suite-source.mjs`), so the
+whole application is one module graph and each module is in exactly one chunk: the `xml`, `opc`,
+`drawingml` and `chart` code the published entries each inline is downloaded once. The same module
+repeats what the packages' own builds do with plugins: the core's `#xpath-runtime`,
+`#inkml-runtime` and `#embedded-workbook-chart` imports, Excel's command dictionaries projected per
+language, and component styles (`./x.css?raw`) imported as text, minified. A new plugin in
+`src/core/tsup.config.ts` or `src/ui/tsup.config.ts` that changes what a module contains (not
+only how entries are split) needs its counterpart there.
+
+Shared chunks are named by their hash, which keeps the lists of files a dynamic import preloads
+short, and the assistant's automation bundle is imported through a chunk of its own that holds its
+list (`scripts/suite/suite-chunks.mjs`).
 
 ### When CI runs them
 

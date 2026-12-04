@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative, resolve } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { chunkFileNames, deferredImports } from './suite-chunks.mjs';
+import { packageSources, sourceOf } from './suite-source.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const source = (id) => relative(ROOT, sourceOf(ROOT, id)).replaceAll('\\', '/');
+
+test('every published entry of both packages has a source module', () => {
+	for (const [name, dir] of [
+		['ooxml-core', 'src/core'],
+		['ooxml-ui', 'src/ui'],
+	]) {
+		const { exports } = JSON.parse(readFileSync(join(ROOT, dir, 'package.json'), 'utf8'));
+		for (const [key, value] of Object.entries(exports)) {
+			if (!value.import || key.includes('*')) continue;
+			const id = key === '.' ? name : `${name}/${key.slice(2)}`;
+			assert.ok(existsSync(sourceOf(ROOT, id)), id);
+		}
+	}
+});
+
+test('entries resolve to the module their package build bundles', () => {
+	assert.equal(source('ooxml-core'), 'src/core/index.ts');
+	assert.equal(source('ooxml-core/opc'), 'src/core/opc/index.ts');
+	assert.equal(source('ooxml-core/xml'), 'src/core/xml/public.ts');
+	assert.equal(source('ooxml-core/docx/embedded'), 'src/core/docx/embedded.ts');
+	assert.equal(source('ooxml-core/pptx/editor/ink'), 'src/core/pptx/editor/ink/index.ts');
+	assert.equal(
+		source('ooxml-core/pptx/editor/render/clone'),
+		'src/core/pptx/editor/render/clone.ts',
+	);
+	assert.equal(source('#xpath-runtime'), 'src/core/xml/xpath-runtime.ts');
+	assert.equal(source('#inkml-runtime'), 'src/core/drawingml/inkml/runtime.ts');
+	assert.equal(
+		source('#embedded-workbook-chart'),
+		'src/core/xlsx/ui/dialogs/embedded-chart-entry.ts',
+	);
+	assert.equal(source('ooxml-ui'), 'src/ui/src/index.ts');
+	assert.equal(source('ooxml-ui/teams'), 'src/ui/src/teams/index.ts');
+	assert.equal(
+		source('ooxml-ui/chart-format-locales'),
+		'src/ui/src/chart/format-pane-locales/index.ts',
+	);
+	assert.equal(source('ooxml-ui/pptx/dom'), 'src/ui/src/pptx/dom/index.ts');
+	assert.equal(sourceOf(ROOT, 'lit'), undefined);
+	assert.equal(sourceOf(ROOT, 'ooxml-core-extra'), undefined);
+});
+
+test('component styles load as minified text', async () => {
+	const dir = mkdtempSync(join(tmpdir(), 'ooxml-suite-css-'));
+	try {
+		const file = join(dir, 'button.css');
+		writeFileSync(
+			file,
+			':host {\n\tcolor: var(--office-text);\n}\n\n/* note */\n.a  .b { margin: 0px; }\n',
+		);
+		const code = await packageSources(ROOT).load(`${file}?raw`);
+		const css = JSON.parse(code.replace(/^export default /, '').replace(/;$/, ''));
+		assert.equal(css, ':host{color:var(--office-text)}.a .b{margin:0}');
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("Excel's command dictionaries carry one language each", async () => {
+	const plugin = packageSources(ROOT);
+	await plugin.buildStart();
+	const locales = join(ROOT, 'src/core/xlsx/ui/locales');
+	const english = await plugin.load(join(locales, 'en/commands.ts'));
+	const french = await plugin.load(join(locales, 'fr/commands.ts'));
+	assert.match(english, /^export const commands = Object\.fromEntries\(\[/);
+	assert.match(french, /^import \{ commands as english \} from '\.\.\/en\/commands';/);
+	assert.equal(await plugin.load(join(locales, 'en/grid.ts')), undefined);
+});
+
+test('shared chunks are named by hash, entries and checked chunks by name', () => {
+	const facade = (path) => ({ name: 'x', facadeModuleId: path });
+	assert.equal(
+		chunkFileNames(facade('/r/src/core/xlsx/ui/locales/zh-CN/index.ts')),
+		'suite-assets/xlsx-locale-zh-CN-[hash].js',
+	);
+	assert.equal(
+		chunkFileNames(facade('/r/src/core/teams/index.ts')),
+		'suite-assets/[name]-[hash].js',
+	);
+	assert.equal(
+		chunkFileNames({ name: 'opc', facadeModuleId: null }),
+		'suite-assets/[name]-[hash].js',
+	);
+	assert.equal(
+		chunkFileNames({ name: 'content-types', facadeModuleId: null }),
+		'suite-assets/[hash].js',
+	);
+});
+
+test('the automation bundle is imported through a chunk of its own', () => {
+	const plugin = deferredImports();
+	const code = "const automation = () => import('ooxml-core/automation');";
+	const { code: out } = plugin.transform(code, '/r/ai-operations.js');
+	assert.equal(
+		out,
+		"const automation = () => import('suite-deferred:ooxml-core/automation').then((deferred) => deferred.load());",
+	);
+	const id = plugin.resolveId('suite-deferred:ooxml-core/automation');
+	assert.equal(plugin.load(id), "export const load = () => import('ooxml-core/automation');");
+	assert.equal(plugin.transform("import('ooxml-core/docx')", '/r/a.js'), undefined);
+});
