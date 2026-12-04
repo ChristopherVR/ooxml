@@ -16,7 +16,8 @@
 import type { PptxHandler, PptxHandlerLoadOptions } from 'ooxml-core/pptx';
 
 import { onFontSetChange } from '../../fonts/font-set-events';
-import { createDefaultRegistry } from '../dom/elements';
+import { onPptxChartEngine } from '../dom/chart-engine';
+import { createLazyChartRegistry } from '../dom/elements';
 import { renderSlideStage } from '../dom/slide-stage';
 import type { Translator } from '../i18n/translator';
 import { PREVIEW_THUMBNAIL_COUNT } from './progressive-slide-preview';
@@ -31,7 +32,7 @@ export function makePreview(host: HTMLElement, t: Translator, progress: SlidePro
 	const root = doc.createElement('div');
 	const canvas = doc.createElement('div');
 	const rail = doc.createElement('div');
-	const registry = createDefaultRegistry();
+	const registry = createLazyChartRegistry();
 	const size = { width: progress.width, height: progress.height };
 	/** What each drawn slot shows, so a change of the page's faces can draw it again. */
 	const drawn = new Map<HTMLElement, () => void>();
@@ -42,6 +43,10 @@ export function makePreview(host: HTMLElement, t: Translator, progress: SlidePro
 			frame = undefined;
 			for (const redraw of drawn.values()) redraw();
 		});
+	});
+	// A chart drawn before the chart engine loaded is drawn again when it has.
+	const unwatchCharts = onPptxChartEngine(() => {
+		for (const redraw of drawn.values()) redraw();
 	});
 	const thumbs = Array.from({ length: Math.min(progress.total, PREVIEW_THUMBNAIL_COUNT) }, () => {
 		const slot = doc.createElement('div');
@@ -114,6 +119,7 @@ export function makePreview(host: HTMLElement, t: Translator, progress: SlidePro
 		addSlide,
 		dispose: () => {
 			unwatchFonts();
+			unwatchCharts();
 			if (frame !== undefined) view?.cancelAnimationFrame(frame);
 			drawn.clear();
 			root.remove();

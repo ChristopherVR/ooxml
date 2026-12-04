@@ -44,7 +44,7 @@ import type {
 
 import type { Translator } from '../i18n';
 import { createTranslator } from '../i18n';
-import { createDefaultRegistry, renderSlideStage } from '../render';
+import { createLazyChartRegistry, renderSlideStage } from '../render';
 import type { ElementRendererRegistry } from '../render';
 import { createThumbnailRail } from './thumbnails';
 import type { ThumbnailRail, ThumbnailRailMenuDeps, ThumbnailSectionActions } from './thumbnails';
@@ -207,7 +207,7 @@ export function createSlidesPane(container: HTMLElement, initial: SlidesPaneOpti
 	let defaultRegistry: ElementRendererRegistry | undefined;
 	const translator = (): Translator => options.t ?? (defaultTranslator ??= createTranslator());
 	const registry = (): ElementRendererRegistry =>
-		options.registry ?? (defaultRegistry ??= createDefaultRegistry());
+		options.registry ?? (defaultRegistry ??= createLazyChartRegistry());
 
 	// Deck-wide field context, rebuilt with each render pass; every thumbnail
 	// re-points the slide number and title at its own slide.

@@ -11,7 +11,8 @@
  *   waits for a .vsd file;
  * - no new document loads the collaboration runtime (Yjs), which waits for a document to be
  *   shared;
- * - a new PowerPoint deck loads no symbol face data, which waits for text in a symbol font.
+ * - a new PowerPoint deck loads no symbol face data, which waits for text in a symbol font, and no
+ *   chart engine, which waits for a deck with a chart or Insert > Chart.
  */
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
@@ -40,6 +41,8 @@ const ENGINES = {
 		COLLABORATION,
 		// The start of the bundled symbol face's woff2 data (`src/ui/src/fonts/assets`).
 		['the symbol face data', 'data:font/woff2;base64,d09GMgABAAAAATQE'],
+		// The class of the frame a chart the engine cannot draw gets (`dom/elements/chart.ts`).
+		['the chart engine', 'pptxv-placeholder pptxv-chart-placeholder'],
 	],
 	vsdx: [
 		['the chart engine', 'data-chart-series'],

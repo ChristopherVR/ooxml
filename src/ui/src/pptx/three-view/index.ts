@@ -12,12 +12,11 @@
  */
 export { defineThreeViewElement, THREE_VIEW_MARKER_ATTR, THREE_VIEW_TAG } from './element';
 export {
-	chartThreeViewSpec,
 	isChart3DViewEnabled,
-	resolveChartThreeViewSpec,
 	resolveSmartArtThreeViewSpec,
 	smartArtThreeViewSpec,
 } from './view-spec';
+export { chartThreeViewSpec, resolveChartThreeViewSpec } from './view-spec-chart';
 export type { Chart3DFlags } from './view-spec';
 export {
 	applyChart3DDrag,

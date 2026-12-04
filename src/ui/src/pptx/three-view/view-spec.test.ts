@@ -8,12 +8,11 @@ import type { PptxElement } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
 import {
-	chartThreeViewSpec,
 	differsOnlyInPosition,
 	isChart3DViewEnabled,
-	resolveChartThreeViewSpec,
 	resolveSmartArtThreeViewSpec,
 } from './view-spec';
+import { chartThreeViewSpec, resolveChartThreeViewSpec } from './view-spec-chart';
 
 function chartElement(chartType: string): PptxElement {
 	return {

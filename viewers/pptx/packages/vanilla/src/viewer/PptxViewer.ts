@@ -138,7 +138,7 @@ import type { PresenterCaptions, PresenterViewHandle, PresenterViewOptions } fro
 import { renderAudienceEffects } from './presenter-console';
 import { createRegionSupport } from './region-support';
 import type { ElementRendererRegistry } from './render';
-import { createDefaultRegistry } from './render';
+import { createLazyChartRegistry, onPptxChartEngine } from './render';
 import type { RenderController } from './render-controller';
 import { createRenderController } from './render-controller';
 import type { RulerController } from './ruler-controller';
@@ -216,6 +216,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	/** The progress of a save to the open document's storage, shown by the status bar. */
 	private readonly saveProgress = createSaveProgressController();
 	private unsubscribeSaveProgress: (() => void) | undefined;
+	/** Repaints the charts drawn before the chart engine had loaded. */
+	private unsubscribeChartEngine: (() => void) | undefined;
 	lifecycle!: ChromeLifecycle;
 	editor!: EditorController;
 	protected readonly exporter: ExportLifecycle;
@@ -368,7 +370,12 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.unsubscribeSaveProgress = this.saveProgress.subscribe(() =>
 			this.lifecycle?.chrome.statusBar?.setSaveProgress(this.saveProgress.getSnapshot()),
 		);
-		this.registry = options.registry ?? createDefaultRegistry();
+		// The chart engine loads with the first deck that has a chart (or a chart's first
+		// paint); charts drawn before it arrives repaint when it does.
+		this.registry = options.registry ?? createLazyChartRegistry();
+		this.unsubscribeChartEngine = onPptxChartEngine(() => {
+			if (!this.destroyed) this.renderer.renderAll();
+		});
 		this.store = createStore(createInitialViewerState(options.inspectorInitiallyOpen));
 		this.readOnlyActions = readOnlySessionActions(readOnlySessionStore(this.store), {
 			recommendation: () => this.store.get().readOnlyRecommendation,
@@ -2449,6 +2456,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		}
 		this.destroyed = true;
 		this.unsubscribeSaveProgress?.();
+		this.unsubscribeChartEngine?.();
 		this.slidePackageClipboard.dispose();
 		this.customization.destroy();
 		this.dialogRegions?.destroy();

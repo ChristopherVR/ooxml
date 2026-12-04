@@ -1,9 +1,11 @@
 import { createElementRendererRegistry } from '../registry';
 import type { ElementRendererRegistry } from '../types';
+import { renderLazyChartElement } from '../chart-engine';
 import { renderConnectorElement } from './connector';
 import { renderGroupElement } from './group';
 import { renderImageElement } from './image';
 import { renderPlaceholderElement } from './placeholder';
+import { renderTableElement } from './table';
 import { registerExtraRenderers } from './register-extras';
 import { registerRichMediaRenderers } from './register-rich-media';
 import { registerTableChartRenderers } from './register-table-chart';
@@ -32,6 +34,20 @@ export { collectThreeViews, withReusableThreeViews } from './three-view-reuse';
 export { renderTextBlock } from './text-block';
 export { renderTextShapeElement } from './text-shape';
 
+/** The built-in renderers but `table` and `chart`, and the typed placeholder fallback. */
+function registerBuiltInRenderers(registry: ElementRendererRegistry): ElementRendererRegistry {
+	registry.register('text', renderTextShapeElement);
+	registry.register('shape', renderTextShapeElement);
+	registry.register('image', renderImageElement);
+	registry.register('picture', renderImageElement);
+	registry.register('group', renderGroupElement);
+	registry.register('connector', renderConnectorElement);
+	registerRichMediaRenderers(registry);
+	registerExtraRenderers(registry);
+	registry.setFallback(renderPlaceholderElement);
+	return registry;
+}
+
 /**
  * The registry the viewer uses by default.
  *
@@ -41,16 +57,20 @@ export { renderTextShapeElement } from './text-shape';
  * through to the typed placeholder fallback.
  */
 export function createDefaultRegistry(): ElementRendererRegistry {
-	const registry = createElementRendererRegistry();
-	registry.register('text', renderTextShapeElement);
-	registry.register('shape', renderTextShapeElement);
-	registry.register('image', renderImageElement);
-	registry.register('picture', renderImageElement);
-	registry.register('group', renderGroupElement);
-	registry.register('connector', renderConnectorElement);
+	const registry = registerBuiltInRenderers(createElementRendererRegistry());
 	registerTableChartRenderers(registry);
-	registerRichMediaRenderers(registry);
-	registerExtraRenderers(registry);
-	registry.setFallback(renderPlaceholderElement);
+	return registry;
+}
+
+/**
+ * {@link createDefaultRegistry} with the chart engine loaded on demand
+ * (`renderLazyChartElement`, `../chart-engine.ts`): a page that draws no chart never downloads
+ * it. The host prepares the engine before it draws a deck with charts and repaints when it
+ * arrives (`loadPptxChartEngine`, `onPptxChartEngine`), as the vanilla viewer does.
+ */
+export function createLazyChartRegistry(): ElementRendererRegistry {
+	const registry = registerBuiltInRenderers(createElementRendererRegistry());
+	registry.register('table', renderTableElement);
+	registry.register('chart', renderLazyChartElement);
 	return registry;
 }

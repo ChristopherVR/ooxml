@@ -9,7 +9,7 @@ import type { PptxChartHistogramOptions } from 'ooxml-core/pptx';
 import { computeHistogramBins as computeCoreHistogramBins } from 'ooxml-core/chart';
 import type { HistogramBin } from 'ooxml-core/chart';
 
-import { formatAxisValue } from './chart-view-model';
+import { formatAxisValue } from './chart-view-model-scale';
 
 export { aggregateByCategory, scottBinCount } from 'ooxml-core/chart';
 export type { HistogramBin } from 'ooxml-core/chart';

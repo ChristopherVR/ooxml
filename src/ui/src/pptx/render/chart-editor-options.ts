@@ -14,7 +14,7 @@
 import type { PptxChartData, PptxChartDataLabelPosition, PptxChartType } from 'ooxml-core/pptx';
 import { chartDataChangeType } from 'ooxml-core/pptx';
 
-import { applyParetoConversion } from './chart-pareto';
+import { applyParetoConversion } from './chart-pareto-data';
 
 /** Display units selectable for a value axis (empty string = none). */
 export type ChartDisplayUnitsValue =

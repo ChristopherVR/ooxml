@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { EditActions } from '../editor';
 import { createTranslator } from '../i18n';
+import { loadPptxChartEngine } from '../render';
 import { createInitialViewerState, createStore } from '../state';
 import type { ViewerState } from '../state';
 import { menuButtons } from './context-menu.test-support';
@@ -471,7 +472,9 @@ describe('mountElementContextMenu', () => {
 		shapes.destroy();
 	});
 
-	it('names the chart format entry after the clicked chart element and opens the pane on it', () => {
+	it('names the chart format entry after the clicked chart element and opens the pane on it', async () => {
+		// The chart under the cursor was drawn by the chart engine, so the engine has loaded.
+		await loadPptxChartEngine();
 		const slide = {
 			id: 's1',
 			slideNumber: 1,

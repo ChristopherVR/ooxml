@@ -4,7 +4,7 @@ import type { PptxSlide } from 'pptx-viewer-core';
 
 import type { Translator } from '../../../i18n';
 import type { ElementRendererRegistry } from '../../../render';
-import { createDefaultRegistry, createEl, renderSlideStage } from '../../../render';
+import { createEl, createLazyChartRegistry, renderSlideStage } from '../../../render';
 
 /**
  * Live-rendered miniature of a slide template, mirroring React's
@@ -39,7 +39,7 @@ export function renderSlideTemplatePreview(
 	templateId: SlideTemplateId,
 	scheme?: Record<string, string>,
 ): HTMLElement {
-	previewRegistry ??= createDefaultRegistry();
+	previewRegistry ??= createLazyChartRegistry();
 	const content = buildSlideTemplateContent(templateId, {
 		slideWidth: PREVIEW_CANVAS_WIDTH,
 		slideHeight: PREVIEW_CANVAS_HEIGHT,

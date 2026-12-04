@@ -35,7 +35,7 @@ const footerButton = (host: HTMLElement, id: string) =>
 	).shadowRoot.querySelector<HTMLButtonElement>(`button[data-action="${id}"]`)!;
 
 describe('pptx-ui-insert-chart-dialog', () => {
-	it('opens the shared picker over every insert chart type, translated', () => {
+	it('opens the shared picker over every insert chart type, translated', async () => {
 		const host = chartDialog();
 		host.translateLabel = (key) => (key === 'pptx.insertChart.title' ? 'Diagramm einfügen' : key);
 		expect(dialogOf(host).open).toBe(false);
@@ -48,10 +48,13 @@ describe('pptx-ui-insert-chart-dialog', () => {
 		};
 		expect(picker.types.map((type) => type.id)).toContain('pareto');
 		expect(picker.value).toMatchObject({ type: 'column', title: 'Chart Title' });
-		// Each tile previews the chart the slide would show, drawn by the slide's renderer.
-		expect(
-			picker.shadowRoot.querySelectorAll('office-ui-gallery .tile svg').length,
-		).toBeGreaterThan(4);
+		// Each tile previews the chart the slide would show, drawn by the slide's renderer once it
+		// has loaded (a deck without charts never loads it before the dialog opens).
+		await vi.waitFor(() =>
+			expect(
+				picker.shadowRoot.querySelectorAll('office-ui-gallery .tile svg').length,
+			).toBeGreaterThan(4),
+		);
 		expect(picker.shadowRoot.querySelector('.preview svg')).not.toBeNull();
 	});
 

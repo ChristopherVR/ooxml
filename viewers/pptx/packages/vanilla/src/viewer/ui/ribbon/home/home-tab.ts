@@ -5,7 +5,7 @@ import { hasShapeProperties } from 'pptx-viewer-core';
 import type { EditActions } from '../../../editor/editor-edit-ops';
 import { canFormatText, readTextFormatState } from '../../../editor/editor-format-mutations';
 import type { Translator } from '../../../i18n';
-import { createDefaultRegistry, createEl, renderSlideStage } from '../../../render';
+import { createEl, createLazyChartRegistry, renderSlideStage } from '../../../render';
 import type { RibbonGalleryHub } from '../gallery/gallery-hub';
 import { createRibbonGalleryHub } from '../gallery/gallery-hub';
 import type { LayoutOption } from '../ribbon-types';
@@ -119,7 +119,7 @@ export function createHomeTab(doc: Document, t: Translator, deps: HomeTabDeps): 
 				canvasSize: { width: geometry.surfaceWidth, height: geometry.surfaceHeight },
 				// Images in a layout preview arrive already decoded as data URLs.
 				mediaDataUrls: new Map<string, string>(),
-				registry: createDefaultRegistry(),
+				registry: createLazyChartRegistry(),
 				t,
 				exposeElementIds: false,
 			}),

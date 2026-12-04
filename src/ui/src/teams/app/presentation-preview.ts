@@ -6,6 +6,49 @@ import { styleMap } from 'lit/directives/style-map.js';
 import type { LoadedPresentation, ElementRendererRegistry } from 'ooxml-ui/pptx/dom';
 import css from './presentation-preview.css?raw';
 
+/**
+ * What the preview uses of the DOM renderer. It is read from the module by name (never kept as
+ * the whole namespace), so a bundle leaves out the renderer's other parts, such as the chart
+ * engine, which loads only for a deck with charts.
+ */
+type PreviewRenderer = Pick<
+	typeof import('ooxml-ui/pptx/dom'),
+	| 'buildEmbeddedFontStyles'
+	| 'buildFieldSubstitutionContext'
+	| 'createLazyChartRegistry'
+	| 'createTranslator'
+	| 'disposePptxRenderStage'
+	| 'glyphOutlineFontCache'
+	| 'loadPresentation'
+	| 'renderSlideStage'
+	| 'revokeBlobUrls'
+>;
+
+async function loadPreviewRenderer(): Promise<PreviewRenderer> {
+	const {
+		buildEmbeddedFontStyles,
+		buildFieldSubstitutionContext,
+		createLazyChartRegistry,
+		createTranslator,
+		disposePptxRenderStage,
+		glyphOutlineFontCache,
+		loadPresentation,
+		renderSlideStage,
+		revokeBlobUrls,
+	} = await import('ooxml-ui/pptx/dom');
+	return {
+		buildEmbeddedFontStyles,
+		buildFieldSubstitutionContext,
+		createLazyChartRegistry,
+		createTranslator,
+		disposePptxRenderStage,
+		glyphOutlineFontCache,
+		loadPresentation,
+		renderSlideStage,
+		revokeBlobUrls,
+	};
+}
+
 /** An embedded reading surface over the shared PowerPoint DOM renderer. */
 export class TeamsPresentationPreview extends TeamsLitElement {
 	static override styles = unsafeCSS(withTokens(css));
@@ -23,7 +66,7 @@ export class TeamsPresentationPreview extends TeamsLitElement {
 	declare availableWidth: number;
 	declare availableHeight: number;
 	declare fontCss: string;
-	private renderer: typeof import('ooxml-ui/pptx/dom') | undefined;
+	private renderer: PreviewRenderer | undefined;
 	private registry: ElementRendererRegistry | undefined;
 	private stageNode: HTMLElement | null = null;
 	private observer: ResizeObserver | undefined;
@@ -46,7 +89,7 @@ export class TeamsPresentationPreview extends TeamsLitElement {
 	async load(bytes: Uint8Array): Promise<void> {
 		const generation = ++this.generation;
 		this.clear();
-		const renderer = await import('ooxml-ui/pptx/dom');
+		const renderer = await loadPreviewRenderer();
 		if (generation !== this.generation || !this.isConnected) return;
 		const data = await renderer.loadPresentation(new Uint8Array(bytes).buffer, {
 			allowExternalImages: false,
@@ -63,7 +106,8 @@ export class TeamsPresentationPreview extends TeamsLitElement {
 			if (!(width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height)))
 				throw new Error(this.t('pptx.badSize'));
 			this.renderer = renderer;
-			this.registry = renderer.createDefaultRegistry();
+			// `loadPresentation` loaded the chart engine for a deck with charts.
+			this.registry = renderer.createLazyChartRegistry();
 			this.data = data;
 			this.slide = 0;
 			this.warnings = [

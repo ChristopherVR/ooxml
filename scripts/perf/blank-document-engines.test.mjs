@@ -125,6 +125,10 @@ const ENGINES = {
 		/^src\/core\/docx\/ui\/(?:collaboration|yjs-collaboration|yjs-presence|yjs-comments|yjs-media)\.ts$/,
 	'the chart editor': /^src\/core\/chart\/edit\/(?:intent|series|type)\./,
 	'the symbol face data': /^src\/ui\/src\/fonts\/assets\/symbol-fallback-data/,
+	// PowerPoint's chart drawing and on-canvas chart editing (`src/ui/src/pptx/dom/chart-engine.ts`)
+	// and its 3D chart scenes (the guarded `three` import of the 3D view aside).
+	'the PowerPoint chart engine':
+		/^src\/ui\/src\/pptx\/(?:dom\/elements\/chart(?:-svg|-editable|-title-editor)?|render\/chart-3d-(?!three-loader)[a-z-]+)\.ts$/,
 };
 
 const PRODUCTS = {
@@ -155,7 +159,7 @@ const PRODUCTS = {
 	},
 	PowerPoint: {
 		entry: 'viewers/pptx/packages/vanilla/src/viewer/PptxViewer.ts',
-		absent: ['the collaboration runtime', 'the symbol face data'],
+		absent: ['the collaboration runtime', 'the symbol face data', 'the PowerPoint chart engine'],
 	},
 	Visio: {
 		entry: 'src/ui/src/visio/index.ts',

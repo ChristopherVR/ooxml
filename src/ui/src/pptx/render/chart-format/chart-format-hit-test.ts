@@ -17,7 +17,7 @@ import { findChartPartElementInEvent } from '../chart-event-target';
 import type { ChartPathEvent } from '../chart-event-target';
 import { CHART_PART_ATTR, CHART_PART_SERIES_ATTR } from '../chart-interaction';
 import { computeChartLegendLayout } from '../chart-legend-layout';
-import { buildChartViewModel } from '../chart-view-model';
+import { buildChartViewModel } from '../chart-view-model-build';
 import type { ChartViewModel, SvgLine, SvgText } from '../chart-view-model';
 import { chartAxisIndex, chartPlotBounds, chartTextBox } from './chart-format-geometry';
 

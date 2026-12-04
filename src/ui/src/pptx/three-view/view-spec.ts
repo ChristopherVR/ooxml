@@ -8,7 +8,8 @@
  * and `smartArt3D` covers every SmartArt graphic. A plain 2D chart never
  * picks up its 3D sibling: the flags gate on the RAW `c:chartType`.
  *
- * Specs are memoised per element object, so a binding that re-renders with
+ * The chart half is `view-spec-chart.ts`: a SmartArt graphic's spec does not load the chart
+ * renderer. Specs are memoised per element object, so a binding that re-renders with
  * the same element hands the element the same spec object and the view never
  * remounts; a new element object (the data changed) yields a new spec.
  *
@@ -16,7 +17,6 @@
  */
 import type { PptxElement } from 'ooxml-core/pptx';
 
-import { buildChart3DSpecForElement } from '../render/chart-3d-spec';
 import type { Rendering3DFlags } from '../render/options/viewer-options-apply';
 import { buildSmartArt3DSpecForElement } from '../render/smartart-3d-element';
 import type { ThreeViewSpec } from './types';
@@ -51,11 +51,9 @@ export function isChart3DViewEnabled(
 	}
 }
 
-const chartSpecs = new WeakMap<PptxElement, ThreeViewSpec | null>();
 const smartArtSpecs = new WeakMap<PptxElement, ThreeViewSpec | null>();
 
-/** The last element (and its spec) seen per element id, per kind. */
-const lastByIdChart = new Map<string, { element: PptxElement; view: ThreeViewSpec | null }>();
+/** The last element (and its spec) seen per element id. */
 const lastByIdSmartArt = new Map<string, { element: PptxElement; view: ThreeViewSpec | null }>();
 
 /** Fields a spec never reads: moving an element must not rebuild its scene. */
@@ -79,7 +77,7 @@ export function differsOnlyInPosition(a: PptxElement, b: PptxElement): boolean {
 	return true;
 }
 
-function memoised(
+export function memoised(
 	element: PptxElement,
 	byObject: WeakMap<PptxElement, ThreeViewSpec | null>,
 	byId: Map<string, { element: PptxElement; view: ThreeViewSpec | null }>,
@@ -95,34 +93,12 @@ function memoised(
 	return view;
 }
 
-/** The (memoised) chart spec for an element, ignoring flags; `null` when it is not a 3D chart. */
-export function chartThreeViewSpec(element: PptxElement): ThreeViewSpec | null {
-	return memoised(element, chartSpecs, lastByIdChart, () => {
-		const spec = buildChart3DSpecForElement(element);
-		return spec ? { kind: 'chart', spec } : null;
-	});
-}
-
 /** The (memoised) SmartArt spec for an element; `null` when it has nothing to draw. */
 export function smartArtThreeViewSpec(element: PptxElement): ThreeViewSpec | null {
 	return memoised(element, smartArtSpecs, lastByIdSmartArt, () => {
 		const spec = buildSmartArt3DSpecForElement(element);
 		return spec ? { kind: 'smartart', spec } : null;
 	});
-}
-
-/**
- * The spec a chart element's `<pptx-three-view>` gets, or `null` for the
- * plain 2D path (flag off for this chart type, or no 3D spec).
- */
-export function resolveChartThreeViewSpec(
-	element: PptxElement,
-	flags: Partial<Chart3DFlags> | null | undefined,
-): ThreeViewSpec | null {
-	if (element.type !== 'chart' || !isChart3DViewEnabled(flags, element.chartData?.chartType)) {
-		return null;
-	}
-	return chartThreeViewSpec(element);
 }
 
 /**

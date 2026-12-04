@@ -1,4 +1,5 @@
 export * from './activex-controls-overlay';
+export * from './chart-engine';
 export * from './comment-markers';
 export * from './dom';
 export * from './element-styles';

@@ -29,8 +29,8 @@
  */
 import type { ChartSeriesInput, PptxChartHistogramOptions, PptxChartType } from 'ooxml-core/pptx';
 
-import { computeHistogramBins } from './chart-histogram';
-import { cumulativePercentOfTotal, orderParetoEntries } from './chart-pareto';
+import { computeHistogramBins } from './chart-histogram-binning';
+import { cumulativePercentOfTotal, orderParetoEntries } from './chart-pareto-data';
 
 /**
  * The chart-family tokens `buildChartExInsertData` can be asked to shape.

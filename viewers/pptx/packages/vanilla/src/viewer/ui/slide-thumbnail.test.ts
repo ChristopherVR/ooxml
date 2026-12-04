@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { ensureBarFacePicturePixelSampled, releasePptxRenderCaches } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 // Import through the package entry so the test also covers the public export.
 import { disposePptxRenderStage, renderSlideThumbnail } from '../../index';
+import { loadPptxChartEngine } from '../render';
 
 function shape(id: string, x = 0): PptxElement {
 	return {
@@ -113,6 +114,11 @@ describe('renderSlideThumbnail cleanup contract', () => {
 	} as unknown as PptxElement;
 	const rows: HTMLElement[] = [];
 	let sampleIndex = 0;
+	// A thumbnail draws charts through the chart engine, which the viewer loads with a deck that
+	// has charts; before that a chart is a pending frame the viewer repaints.
+	beforeAll(async () => {
+		await loadPptxChartEngine();
+	});
 	/** Resolve one picture colour sample: every subscribed chart repaints its svg. */
 	async function sample(): Promise<void> {
 		ensureBarFacePicturePixelSampled(`blob:thumbnail-${sampleIndex++}`, async () => '#123456');

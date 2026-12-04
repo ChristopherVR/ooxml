@@ -1,12 +1,15 @@
 import { defineElement } from '../../registry';
 import { defineChartPicker } from '../../dialog/chart-picker';
-import type { OfficeChartValue, OfficeUiChartPicker } from '../../dialog/chart-picker';
+import type {
+	OfficeChartPreview,
+	OfficeChartValue,
+	OfficeUiChartPicker,
+} from '../../dialog/chart-picker';
 import {
 	DEFAULT_INSERT_CHART_KIND,
 	GROUPED_INSERT_CHART_KINDS,
 	INSERT_CHART_GROUPINGS,
 	INSERT_CHART_TYPES,
-	insertChartPreviewSvg,
 } from '../render';
 import type { InsertChartGrouping, InsertChartKind } from '../render';
 import { createInsertDialogFrame, insertDialogText } from '../../dialog/insert-dialog-frame';
@@ -25,6 +28,25 @@ export interface PptxUiInsertChartDialogElement extends HTMLElement {
 	/** The chart type selected when the dialog opens. */
 	kind: InsertChartKind;
 	translateLabel: InsertDialogTranslate | undefined;
+}
+
+type PreviewModule = typeof import('../render/insert-chart-preview');
+let previewModule: PreviewModule | undefined;
+let previewLoading: Promise<PreviewModule> | undefined;
+
+/**
+ * The previews draw with the slide's chart renderer, which a deck without charts never loads, so
+ * it loads when the dialog is first built. A failed load is retried on the next build.
+ */
+function loadPreview(): Promise<PreviewModule> {
+	previewLoading ??= import('../render/insert-chart-preview').then(
+		(loaded) => (previewModule = loaded),
+		(error: unknown) => {
+			previewLoading = undefined;
+			throw error;
+		},
+	);
+	return previewLoading;
 }
 
 /** Sample title of a new chart, as `createDefaultChartElement` writes it. */
@@ -100,8 +122,20 @@ export function definePptxInsertChartDialog(registry: CustomElementRegistry): vo
 				'office-ui-chart-picker',
 			) as OfficeUiChartPicker;
 			picker.groupedTypes = [...GROUPED_INSERT_CHART_KINDS];
-			picker.drawPreview = (value, size, tile) =>
-				insertChartPreviewSvg(this.ownerDocument, value, size, tile, (key) => this.#text(key, key));
+			const draw: OfficeChartPreview = (value, size, tile) =>
+				previewModule?.insertChartPreviewSvg(this.ownerDocument, value, size, tile, (key) =>
+					this.#text(key, key),
+				) ?? '';
+			picker.drawPreview = draw;
+			if (!previewModule) {
+				// Setting the same drawer again draws the previews once the renderer is in.
+				loadPreview().then(
+					() => {
+						if (this.#picker === picker) picker.drawPreview = draw;
+					},
+					() => undefined,
+				);
+			}
 			this.#picker = picker;
 			this.#frame = createInsertDialogFrame(
 				this,

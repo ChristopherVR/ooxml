@@ -29,6 +29,7 @@ import type {
 import { PptxHandler } from 'ooxml-core/pptx';
 import type { CanvasSize, SlideSizeEmu } from '../index';
 import { resolveImageUrls } from '../loader/resolve-image-urls';
+import { deckHasPptxCharts, loadPptxChartEngine } from './chart-engine';
 import {
 	DEFAULT_CANVAS_HEIGHT,
 	DEFAULT_CANVAS_WIDTH,
@@ -202,6 +203,8 @@ export async function loadPresentation(
 		);
 		const tableStyleMap = await resolveTableStyleImageUrls(parsed.tableStyleMap, getImageData);
 		const slides = await resolveTextFillBlipUrls(tableCellResolvedSlides, getImageData);
+		// A deck with charts draws them on its first paint (`chart-engine.ts`).
+		if (deckHasPptxCharts(slides)) await loadPptxChartEngine().catch(() => undefined);
 
 		return {
 			handler,

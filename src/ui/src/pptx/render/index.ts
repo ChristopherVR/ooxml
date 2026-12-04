@@ -166,7 +166,7 @@ export * from './chart-editor-options';
 // chart is `chartType: 'histogram'` plus a `paretoLine`-layout series, with no
 // `PptxChartType` of its own, so pickers/inspectors resolve what to show via
 // `resolveDisplayedChartType` instead of reading `chartType` raw.
-export { isParetoChart, resolveDisplayedChartType } from './chart-pareto';
+export { isParetoChart, resolveDisplayedChartType } from './chart-pareto-data';
 // Per-type default categories/series/categoryLevels for the six ChartEx kinds
 // (histogram, funnel, treemap, sunburst, boxWhisker, regionMap) an insert
 // needs to actually look like that chart type.

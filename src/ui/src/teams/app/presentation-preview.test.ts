@@ -16,7 +16,7 @@ vi.mock('ooxml-ui/pptx/dom', () => ({
 	loadPresentation: engine.load,
 	revokeBlobUrls: engine.revoke,
 	disposePptxRenderStage: engine.disposeStage,
-	createDefaultRegistry: () => ({}),
+	createLazyChartRegistry: () => ({}),
 	createTranslator: () => (key: string) => key,
 	buildFieldSubstitutionContext: engine.fieldContext,
 	buildEmbeddedFontStyles: () => ({ fontFaceCss: '', objectUrls: [] }),

@@ -16,7 +16,6 @@
 import {
 	buildContextMenuEntries,
 	canCropElement,
-	chartFormatTargetFromEvent,
 	canInteractWithElement,
 	canMergeShapes,
 	contextMenuViewItems,
@@ -31,6 +30,7 @@ import type { CustomizedContextMenuEntry, ResolvedCustomization } from 'ooxml-ui
 import { findActiveElement } from '../editor/editor-active-elements';
 import { resolveTopLevelElementId } from '../editor/element-hit';
 import type { Translator } from '../i18n';
+import { pptxChartEngine } from '../render';
 import { mountContextMenuSurface } from './context-menu-surface';
 import type { ContextMenuSurface } from './context-menu-surface';
 import type {
@@ -148,11 +148,13 @@ export function mountElementContextMenu(deps: ElementContextMenuDeps): ElementCo
 		}
 
 		// A chart names its format entry after the chart element under the cursor
-		// ("Format Data Series..."), which the entry then opens the pane on.
+		// ("Format Data Series..."), which the entry then opens the pane on. A chart is drawn
+		// by the chart engine, so a chart under the cursor means the engine has loaded.
 		const clicked = findActiveElement(store.get(), id) ?? null;
+		const chartEngine = clicked?.type === 'chart' ? pptxChartEngine() : undefined;
 		const chartFormatTarget =
-			clicked?.type === 'chart'
-				? chartFormatTargetFromEvent(
+			clicked && chartEngine
+				? chartEngine.chartFormatTargetFromEvent(
 						event,
 						event.target instanceof Element ? event.target.closest('[data-element-id]') : null,
 						clicked,

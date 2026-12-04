@@ -16,7 +16,7 @@ import {
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 
 import { createTranslator } from '../i18n';
-import { createDefaultRegistry, createEl, renderSlideStage } from '../render';
+import { createEl, createLazyChartRegistry, renderSlideStage } from '../render';
 import type { SlidesPaneOptions } from './slides-pane';
 
 /**
@@ -132,7 +132,7 @@ export function renderSlideThumbnail(options: SlideThumbnailOptions): HTMLElemen
 		formatScheme: options.formatScheme,
 		tableStyleMap: options.tableStyleMap,
 		fieldContext: deriveSlideFieldContext(deckFieldContext, slide),
-		registry: options.registry ?? createDefaultRegistry(),
+		registry: options.registry ?? createLazyChartRegistry(),
 		t,
 		scale: layout.scale,
 		slides: options.slides,
