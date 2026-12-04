@@ -57,7 +57,7 @@ import {
 import { withParseWarnings } from './parse-diagnostics';
 import { picturePartNames } from './picture-part-names';
 import { imageAndBookmarkWarnings, indexWordElements, warningsFor } from './parse-warnings';
-import { diagramWarnings, resolveDocumentDiagrams } from './diagram-document';
+import { diagramsIn, diagramWarnings } from './diagram-document';
 import { chartsIn, documentDrawingBlocks, prepareDocxChartLayout } from './chart-model';
 import { resolveDocumentInk } from './ink';
 import { readPlaceholderTexts } from './glossary';
@@ -379,9 +379,13 @@ export async function readPackage(
 		);
 	// Every block that can hold a drawing: body, headers, footers, footnotes and endnotes.
 	const pictureBlocks = documentDrawingBlocks({ ...model, blocks });
-	await resolveDocumentDiagrams(pictureBlocks, async (partName) =>
-		zip.file(partName)?.async('string'),
-	);
+	// The SmartArt loader and layout engine load only for a document with a diagram.
+	if (diagramsIn(pictureBlocks).length) {
+		const { resolveDocumentDiagrams } = await import('./diagram-resolve');
+		await resolveDocumentDiagrams(pictureBlocks, async (partName) =>
+			zip.file(partName)?.async('string'),
+		);
+	}
 	// The chart engine loads only for a document with a chart, and before its first layout.
 	if (chartsIn(pictureBlocks).length) {
 		const [{ resolveDocumentCharts }] = await Promise.all([

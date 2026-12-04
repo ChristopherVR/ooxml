@@ -48,8 +48,7 @@ import { applyComments } from './write-comments';
 import { numberCommentIds } from './comment-spans';
 import { refreshStyleRefFields } from './style-ref-fields';
 import { refreshComputedFields } from './computed-fields';
-import { applyDiagramEdits } from './diagram-save';
-import { applyGeneratedDiagramCaches } from './diagram-cache';
+import { diagramsIn } from './diagram-document';
 import { applyInkPartEdits } from './ink-save';
 
 import { maxWordId, numberRevisionIds } from './revision-ids';
@@ -274,8 +273,15 @@ export async function saveDocx(
 		zip.file(mainPart, source.serialize(document));
 	}
 	await writeNewRelationships(zip, mainPart, newRelationships, pendingMedia);
-	if (binding) await applyDiagramEdits(zip, model.blocks, binding.base.blocks, pendingMedia);
-	await applyGeneratedDiagramCaches(zip, model.blocks, binding?.base.blocks ?? [], model.theme);
+	// The SmartArt writers load only when the document or its loaded base has a diagram.
+	if (diagramsIn(model.blocks).length || (binding && diagramsIn(binding.base.blocks).length)) {
+		const [{ applyDiagramEdits }, { applyGeneratedDiagramCaches }] = await Promise.all([
+			import('./diagram-save'),
+			import('./diagram-cache'),
+		]);
+		if (binding) await applyDiagramEdits(zip, model.blocks, binding.base.blocks, pendingMedia);
+		await applyGeneratedDiagramCaches(zip, model.blocks, binding?.base.blocks ?? [], model.theme);
+	}
 	await applyHeaderFooterEdits(
 		zip,
 		model,

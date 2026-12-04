@@ -2,11 +2,8 @@
 // The run of a SmartArt graphic: an edited diagram keeps its `w:drawing` markup (only the extent
 // can change; its parts are rewritten by diagram-save.ts) and an inserted one gets a new
 // `wp:inline` with `dgm:relIds`, registering its four parts with the relationship allocator.
-import { saveEnvironmentOf } from '../opc/reproducible';
-import { createOfficeGuid } from '../crypto/uuid';
-import { DIAGRAM_CONTENT_TYPES, DIAGRAM_RELATIONSHIP_TYPES } from '../diagram/index';
+import { DIAGRAM_CONTENT_TYPES, DIAGRAM_RELATIONSHIP_TYPES } from '../diagram/relationships';
 import type { DocxDiagram } from './diagram';
-import { insertedDiagramDataXml } from './diagram-save';
 import type { InlineImage } from './model';
 import type { RelationshipAllocator } from './relationship-allocator';
 import { clearNonProperties } from './write-drawing-patch';
@@ -48,13 +45,12 @@ export function buildInsertedDiagramDrawing(
 			type: DIAGRAM_RELATIONSHIP_TYPES[name],
 			contentType: DIAGRAM_CONTENT_TYPES[name],
 			...(content !== undefined ? { content } : {}),
+			// The data part is serialised by the relationships writer (`writeNewRelationships`),
+			// which loads the diagram data writer only when a document has a new diagram.
+			...(name === 'data' ? { diagramData: diagram } : {}),
 		});
 	};
-	const { ids } = saveEnvironmentOf(doc);
-	const dm = part(
-		'data',
-		insertedDiagramDataXml(diagram, () => createOfficeGuid(ids)),
-	);
+	const dm = part('data');
 	const lo = part('layout', diagram.layoutSource?.layoutXml);
 	const qs = part('quickStyle', diagram.layoutSource?.quickStyleXml);
 	const cs = part('colors', diagram.layoutSource?.colorsXml);

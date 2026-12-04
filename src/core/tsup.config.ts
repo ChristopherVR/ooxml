@@ -84,10 +84,11 @@ const layoutSharedAreas: NonNullable<Options['esbuildPlugins']>[number] = {
 
 /**
  * Word loads its chart engine on demand (`docx/chart-engine.ts`, `parse.ts`, `save.ts`,
- * `part-relationships.ts`), which splits the engine off in the split builds. A build that does
- * not split would wrap every module behind those imports for lazy evaluation and keep whole
- * barrels it reaches, so there the imports stay static, as before: the engine is in that bundle
- * anyway.
+ * `part-relationships.ts`), and its SmartArt reader and writers (`parse.ts`, `save.ts`,
+ * `part-relationships.ts`) only for a document with a diagram, which splits those engines off in
+ * the split builds. A build that does not split would wrap every module behind those imports for
+ * lazy evaluation and keep whole barrels it reaches, so there the imports stay static, as before:
+ * the engines are in that bundle anyway.
  */
 const DOCX_CHART_LOADERS = /[\\/]docx[\\/](?:chart-engine|parse|save|part-relationships)\.ts$/;
 const docxChartEngineInline: NonNullable<Options['esbuildPlugins']>[number] = {
@@ -98,7 +99,7 @@ const docxChartEngineInline: NonNullable<Options['esbuildPlugins']>[number] = {
 			const source = await readFile(path, 'utf8');
 			const modules: string[] = [];
 			const contents = source.replace(
-				/(?<!typeof )import\('(\.\/chart(?:-paint|-save)?)'\)/g,
+				/(?<!typeof )import\('(\.\/(?:chart(?:-paint|-save)?|diagram-(?:resolve|save|cache|data-xml)))'\)/g,
 				(_, specifier: string) => {
 					modules.push(specifier);
 					return `Promise.resolve(__docxChartEngine${modules.length - 1})`;

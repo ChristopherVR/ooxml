@@ -7,7 +7,6 @@
 import type JSZip from 'jszip';
 import {
 	writeEditedDiagramData,
-	writeInsertedDiagramData,
 	withDiagramPictureSources,
 	diagramPictureRelationships,
 } from '../diagram/index';
@@ -24,23 +23,6 @@ import { relationshipsPartFor } from './part-relationships';
 
 const nodesOf = (diagram: DocxDiagram) =>
 	diagram.nodes.map(({ id, text, parentId, nodeType }) => ({ id, text, parentId, nodeType }));
-
-/** The data part of an inserted diagram (the shared `writeInsertedDiagramData`). */
-export function insertedDiagramDataXml(
-	diagram: DocxDiagram,
-	createModelId: () => string = createOfficeGuid,
-): string {
-	return writeInsertedDiagramData(
-		{
-			nodes: diagram.nodes,
-			layoutId: diagram.layout?.uniqueId ?? '',
-			layoutCategory: diagram.layout?.family,
-			quickStyleId: diagram.quickStyleId ?? '',
-			colorsId: diagram.colorsId ?? '',
-		},
-		createModelId,
-	);
-}
 
 /** Removes a relationship from the document's `.rels` and the part it targets. */
 async function dropDrawingPart(

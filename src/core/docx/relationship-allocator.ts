@@ -3,6 +3,7 @@
 // newly inserted picture, and records what save.ts must add to word/_rels/document.xml.rels.
 import { RELATIONSHIP_TYPES, isSafeHyperlinkHref, nextRelationshipId } from '../opc/index';
 import type { ChartExSpace, ChartSpace } from '../chart/index';
+import type { DocxDiagram } from './diagram';
 import { INK_RELATIONSHIP, type DocxInk } from './ink';
 import { DocPrIdAllocator } from './docpr-ids';
 import { isWordNavigableHref } from './hyperlink';
@@ -33,14 +34,20 @@ export interface NewRelationship {
 	chartEx?: ChartExSpace;
 	/** Ink drawn in this session: its InkML part (`word/ink/inkN.xml`) is written and named on save. */
 	ink?: DocxInk;
+	/** A diagram inserted in this session: its data part is written with the relationships. */
+	diagramData?: DocxDiagram;
 }
 
-/** A part a new diagram adds: its relationship type and, for the data part, its text. */
+/**
+ * A part a new diagram adds: its relationship type and its text, or for the data part the
+ * diagram, whose data the relationships writer serialises (loading that writer only then).
+ */
 export interface NewDiagramPart {
 	partName: string;
 	type: string;
 	contentType: string;
 	content?: string;
+	diagramData?: DocxDiagram;
 }
 
 /** Walks every element/attribute in a parsed document.xml to find relationship ids already in use. */
@@ -127,6 +134,7 @@ export class RelationshipAllocator {
 			partName: part.partName,
 			overrideContentType: part.contentType,
 			...(part.content !== undefined ? { content: part.content } : {}),
+			...(part.diagramData ? { diagramData: part.diagramData } : {}),
 		});
 		return id;
 	}

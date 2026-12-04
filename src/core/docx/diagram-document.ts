@@ -1,7 +1,7 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Document-level SmartArt handling: completes every diagram found in the parsed blocks and reports
 // what the model does and does not provide for them.
-import { resolveDiagramParts, type DocxDiagram } from './diagram';
+import type { DocxDiagram } from './diagram';
 import type { Block } from './model';
 import { forEachParagraph } from './parse-warnings';
 
@@ -12,14 +12,6 @@ export function diagramsIn(blocks: Block[]): DocxDiagram[] {
 		for (const run of paragraph.runs) if (run.image?.diagram) diagrams.push(run.image.diagram);
 	});
 	return diagrams;
-}
-
-/** Reads the parts of every diagram in `blocks` (body, headers, footers, notes) through `readText`. */
-export async function resolveDocumentDiagrams(
-	blocks: Block[],
-	readText: (partName: string) => Promise<string | undefined>,
-): Promise<void> {
-	for (const diagram of diagramsIn(blocks)) await resolveDiagramParts(diagram, readText);
 }
 
 /** Model-level warnings about SmartArt, honest about the cached drawing being a snapshot. */

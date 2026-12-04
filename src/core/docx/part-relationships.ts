@@ -19,6 +19,7 @@ import type { DocPrIdAllocator } from './docpr-ids';
 import { ensureContentTypeOverride } from './zip-parts';
 import type { XmlDocument } from './xml';
 import { writeNewInkPart } from './ink-save';
+import { createOfficeGuid } from '../crypto/uuid';
 import { INK_RELATIONSHIP } from './ink';
 
 const CONTENT_TYPES_PART = '[Content_Types].xml';
@@ -91,6 +92,17 @@ export async function writeNewRelationships(
 				relationship.id,
 				relativeTarget(partName, await writeNewInkPart(zip, relationship.ink)),
 			);
+	// The data part of a diagram inserted in this session, with the diagram data writer, which
+	// loads only then.
+	const diagramData = created.some((relationship) => relationship.diagramData)
+		? await import('./diagram-data-xml')
+		: undefined;
+	const ids = diagramData && saveEnvironmentOf(zip).ids;
+	const contentOf = (relationship: NewRelationship): string | undefined =>
+		relationship.content ??
+		(relationship.diagramData && diagramData && ids
+			? diagramData.insertedDiagramDataXml(relationship.diagramData, () => createOfficeGuid(ids))
+			: undefined);
 	let contentTypesXml = await zip.file(CONTENT_TYPES_PART)?.async('string');
 	const overrides: NewRelationship[] = [];
 	for (const relationship of created) {
@@ -109,7 +121,7 @@ export async function writeNewRelationships(
 		if (!relationship.partName) continue;
 		if (relationship.overrideContentType) {
 			const bytes =
-				relationship.content ?? pendingMedia?.get(relationship.partName)?.bytes ?? undefined;
+				contentOf(relationship) ?? pendingMedia?.get(relationship.partName)?.bytes ?? undefined;
 			if (bytes === undefined)
 				throw new Error(`Missing content for newly inserted part: ${relationship.partName}`);
 			zip.file(relationship.partName, bytes);
