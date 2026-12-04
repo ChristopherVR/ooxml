@@ -20,6 +20,7 @@ import {
 	type Workbook,
 	type XlsxLoadLimits,
 } from 'ooxml-core/xlsx';
+import { loadOptions, readWorkbook } from './workbook-read';
 
 /** What the worker is asked to calculate. */
 export interface CalculateRequest {
@@ -103,12 +104,6 @@ type Outcome =
 	| { kind: 'stopped' }
 	/** No worker could run it: the page calculates instead. */
 	| { kind: 'unavailable' };
-
-const loadOptions = (options: OpenOptions) => ({
-	...(options.fileName === undefined ? {} : { fileName: options.fileName }),
-	...(options.password === undefined ? {} : { password: options.password }),
-	...(options.limits === undefined ? {} : { limits: options.limits }),
-});
 
 /** How long a worker that finished a calculation stays for the next one. */
 const IDLE_MS = 30_000;
@@ -257,9 +252,8 @@ export function createWorkbookOpener(
 	const pool = create && new WorkerPool(create);
 	const whole = { timeLimitMs: limits.calculateMs };
 	return async (bytes, options) => {
-		const { loadWorkbook } = await import('ooxml-core/xlsx/load');
 		const started = performance.now();
-		const workbook = await loadWorkbook(bytes, loadOptions(options));
+		const workbook = await readWorkbook(bytes, options);
 		if (options.deferCalculation || !needsCalculationOnOpen(workbook))
 			return { workbook, calculated: false, calculationStopped: false };
 		if (!pool) return calculateOnPage(workbook, whole);

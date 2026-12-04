@@ -8,7 +8,7 @@ import {
 	type CloudOpenedFile,
 	type DocumentSaveReason,
 } from 'ooxml-core/embedding';
-import { createWorkbook, type Workbook } from 'ooxml-core/xlsx';
+import { createWorkbook, saveXlsx, type Workbook } from 'ooxml-core/xlsx';
 import { createTemplateWorkbook, formatNotes, type TemplateId } from './backstage';
 import type { EditorCore } from './editor-core';
 import { DEFAULT_FILE_NAME } from './editor-attributes';
@@ -83,7 +83,6 @@ export async function loadInto(
 	try {
 		// The file's fonts start downloading while it parses.
 		core.webfonts.prefetch(bytes);
-		const { isOoxmlCryptoError } = await import('ooxml-core/xlsx/load');
 		let password: string | undefined;
 		let workbook: Workbook;
 		let calculationStopped = false;
@@ -100,6 +99,8 @@ export async function loadInto(
 				break;
 			} catch (error) {
 				if (generation !== core.loadGeneration) return;
+				// Password errors come from the format loader, which only such a file loads.
+				const { isOoxmlCryptoError } = await import('ooxml-core/xlsx/load');
 				if (!isOoxmlCryptoError(error) || error.code === 'data-integrity' || !core.host.isConnected)
 					throw error;
 				if (error.code === 'incorrect-password')
@@ -215,6 +216,8 @@ export async function saveBytes(
 	const grid = core.ctx.grid();
 	if (grid?.isEditing() && !grid.commitEdit())
 		throw new Error(core.ctx.t('Finish or cancel the current cell edit before saving.'));
+	// A plain package is written by the main entry; the format loader (CSV, password) loads on use.
+	if (format === 'xlsx' && core.savePassword === undefined) return saveXlsx(core.workbook);
 	const { saveWorkbook } = await import('ooxml-core/xlsx/load');
 	return saveWorkbook(core.workbook, format, {
 		sheetIndex: core.activeSheet,
