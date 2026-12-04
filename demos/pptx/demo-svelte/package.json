@@ -9,11 +9,11 @@
 		"preview": "vite preview"
 	},
 	"dependencies": {
-		"@ai-sdk/openai-compatible": "^3.0.96",
-		"@ai-sdk/svelte": "^5.0.184",
-		"@lucide/svelte": "^1.83.0",
-		"ai": "^7.0.184",
-		"emf-converter": "5.0.2",
+		"@ai-sdk/openai-compatible": "^3.0.97",
+		"@ai-sdk/svelte": "^5.0.186",
+		"@lucide/svelte": "^1.84.0",
+		"ai": "^7.0.186",
+		"emf-converter": "5.0.3",
 		"fast-xml-parser": "^5.12.1",
 		"jszip": "^3.10.2",
 		"ooxml-demo-onedrive": "workspace:*",
