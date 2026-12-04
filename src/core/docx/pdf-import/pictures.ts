@@ -51,8 +51,10 @@ const MIN_GUTTER = 12;
 
 /**
  * Whether `box`, sharing rows with `picture`, sits across a column gutter from it: the picture's
- * column has text near it, and no run of text near it bridges the white gap between the two. A logo next
- * to an address has full-width text above or below it, or no column text at all.
+ * column has text near it, the next column goes on above or below the picture's rows too, and no run
+ * of text near it enters the white band between the ink of the two columns. A logo next to an
+ * address has full-width text above or below it, no column text at all, or text beside it only in
+ * the picture's rows.
  */
 function acrossGutter(picture: PlacedPicture, box: Box, lines: readonly Line[]): boolean {
 	const right = picture.x + picture.width;
@@ -73,7 +75,34 @@ function acrossGutter(picture: PlacedPicture, box: Box, lines: readonly Line[]):
 			.map((fragment) => ({ left: fragment.x, right: fragment.x + fragment.width })),
 	);
 	const inColumn = runs.some((run) => run.left < right && run.right > picture.x);
-	return inColumn && !runs.some((run) => run.left < gapStart + 2 && run.right > gapEnd - 2);
+	// The ink of the picture's column, which may run past the picture; text in the rows beside it
+	// may be ragged (short lines) or indented, so the next column's ink is read above and below too.
+	const columnInk = after
+		? Math.max(
+				right,
+				...runs.filter((run) => run.left < right && run.right < gapEnd - 2).map((run) => run.right),
+			)
+		: Math.min(
+				picture.x,
+				...runs
+					.filter((run) => run.right > picture.x && run.left > gapStart + 2)
+					.map((run) => run.left),
+			);
+	// Short lines under a logo leave the gap white; an address beside it stops with its rows.
+	const nextColumn = runs.filter((run) =>
+		after ? run.left >= columnInk + MIN_GUTTER : run.right <= columnInk - MIN_GUTTER,
+	);
+	// The gutter is the white band between the ink of the two columns: no run near the picture may
+	// enter it, not even one that starts past the picture (a centred title that crosses the gap).
+	const [whiteStart, whiteEnd] = after
+		? [columnInk, Math.min(gapEnd, ...nextColumn.map((run) => run.left))]
+		: [Math.max(gapStart, ...nextColumn.map((run) => run.right)), columnInk];
+	return (
+		inColumn &&
+		nextColumn.length > 0 &&
+		whiteEnd - whiteStart >= MIN_GUTTER &&
+		!runs.some((run) => run.left < whiteEnd - 2 && run.right > whiteStart + 2)
+	);
 }
 
 /**
