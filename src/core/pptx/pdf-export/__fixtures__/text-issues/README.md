@@ -16,3 +16,8 @@ for the Wingdings glyph selection checks.
 that takes `spc="-300"` from the master's `p:titleStyle`, next to run,
 no-spacing and `a:lstStyle` controls. The widths come from its PowerPoint 16
 PDF export.
+
+`empty-bullets.pptx` is a deck built for the bullet checks: bulleted
+paragraphs with text, without text and with a single space, next to numbered
+paragraphs with an empty one. PowerPoint 16 draws no bullet and no number on a
+paragraph without text, and draws the bullet of the paragraph holding a space.
