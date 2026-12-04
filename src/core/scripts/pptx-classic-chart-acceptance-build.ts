@@ -12,6 +12,10 @@ import { PptxHandler } from '../pptx/core/PptxHandler';
 import { setChartSeriesChartType } from '../pptx/core/builders/sdk/chart-operations';
 import type { ChartPptxElement, PptxChartData } from '../pptx/core/types';
 import { planWithLeftovers } from '../pptx/core/utils/chart-neutral-save-plan';
+import {
+	chartDataFromBaseline,
+	type ChartDataBaseline,
+} from '../pptx/core/core/runtime/chart-data-baseline';
 
 const output = process.argv[2];
 if (!output) throw new Error('Expected an output directory.');
@@ -58,10 +62,10 @@ async function save(
 	const expected = structuredClone(element.chartData!);
 	// Which writer saves the part: the neutral plan, or the object-tree writers for unclaimed fields.
 	const baseline = (
-		handler as unknown as { runtime: { chartDataBaselines: Map<string, string> } }
+		handler as unknown as { runtime: { chartDataBaselines: Map<string, ChartDataBaseline> } }
 	).runtime.chartDataBaselines.get(expected.chartPartPath!);
 	const unclaimed = baseline
-		? planWithLeftovers(JSON.parse(baseline) as PptxChartData, expected).unclaimed
+		? planWithLeftovers(chartDataFromBaseline(baseline), expected).unclaimed
 		: ['(no baseline)'];
 	const bytes = await handler.save(deck.slides);
 	const reopened = await new PptxHandler().load(bytes);

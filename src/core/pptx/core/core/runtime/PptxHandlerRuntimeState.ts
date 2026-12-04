@@ -70,6 +70,7 @@ import type {
 import type { IPptxRuntimeDependencyFactory } from '../factories';
 import type { ChartWorkbookCellsWritten } from './chart-external-workbook-save';
 import { ChartPartRevisions } from './chart-part-revisions';
+import type { ChartDataBaseline } from './chart-data-baseline';
 import type { ChartDataSheets } from '../../utils/chart-workbook-sheets';
 import { LoadPartReader, readPartText, readPartXml } from './load-part-reader';
 import { TemplateElementBaselineTracker } from './template-element-baselines';
@@ -150,7 +151,7 @@ export class PptxHandlerRuntime {
 
 	/**
 	 * `chartData` as parsed or last serialized into the current ZIP,
-	 * serialized to JSON and keyed by `chartPartPath`. The save pipeline used
+	 * recorded by `chartDataBaseline` and keyed by `chartPartPath`. The save pipeline used
 	 * to re-serialize EVERY chart part on any slide rewrite regardless of
 	 * whether the chart itself was touched, which materializes the load-time
 	 * resolved model back into the file: an inherited title font/color gets
@@ -161,7 +162,7 @@ export class PptxHandlerRuntime {
 	 * modeled. Comparing the current `chartData` against this baseline lets an
 	 * untouched chart part pass through byte-for-byte instead.
 	 */
-	protected chartDataBaselines: Map<string, string> = new Map();
+	protected chartDataBaselines: Map<string, ChartDataBaseline> = new Map();
 	/** Pending chart requests also retain warned workbook writes for later retry. */
 	protected pendingChartUpdates?:
 		| Array<{ chartData: PptxChartData; slidePath: string }>

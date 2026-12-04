@@ -1,5 +1,5 @@
 import { PptxSlide, XmlObject, TextStyle } from '../../types';
-import type { PptxChartData, PptxElementAnimation, PptxSlideTransition } from '../../types';
+import type { PptxElementAnimation, PptxSlideTransition } from '../../types';
 import { parseDataUrlToBytes, fetchUrlToBytes } from '../../utils/data-url-utils';
 import { clampLineSpacingMultiplier } from '../../utils/paragraph-properties-parser';
 import { objectTextSpacing } from '../../utils/paragraph-properties-neutral';
@@ -7,6 +7,7 @@ import type { PptxSlideReferenceRemap } from '../../utils/presentation-collectio
 import type { PptxSaveState, IPptxSlideRelationshipRegistry } from '../builders';
 import { copiesRelationshipTarget, remapPartPaths } from '../builders/duplicate-slide-parts';
 import { bindElementParts, type ElementSourceRelationships } from './element-part-binding';
+import { editChartDataBaseline, type ChartDataBaseline } from './chart-data-baseline';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimePresentationProps';
 
 /** Context {@link PptxHandlerRuntime.embedTransitionSound} needs from the slide save writer. */
@@ -127,14 +128,13 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		copies: ReadonlyMap<string, string>,
 		renames: ReadonlyMap<string, string> = new Map(),
 	): void {
-		const remapped = (json: string) => {
-			const data = JSON.parse(json) as PptxChartData;
-			remapPartPaths(data, copies);
-			// A copy saved on another relationship id still has the source's data.
-			const renamed = data.chartRelationshipId && renames.get(data.chartRelationshipId);
-			if (renamed) data.chartRelationshipId = renamed;
-			return JSON.stringify(data);
-		};
+		const remapped = (baseline: ChartDataBaseline) =>
+			editChartDataBaseline(baseline, (data) => {
+				remapPartPaths(data, copies);
+				// A copy saved on another relationship id still has the source's data.
+				const renamed = data.chartRelationshipId && renames.get(data.chartRelationshipId);
+				if (renamed) data.chartRelationshipId = renamed;
+			});
 		for (const [source, destination] of copies) {
 			this.chartPartRevisions.copy(source, destination);
 			// A copied workbook holds copies of the chart data sheets this session allocated.

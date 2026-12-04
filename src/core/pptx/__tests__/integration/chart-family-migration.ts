@@ -25,7 +25,7 @@ export interface FamilyEdit {
 	read: (chart: PptxChartData) => unknown;
 }
 
-type WithRuntime = { runtime: { chartDataBaselines: Map<string, string> } };
+type WithRuntime = { runtime: { chartDataBaselines: Map<string, unknown> } };
 const baselines = (handler: PptxHandler) =>
 	(handler as unknown as WithRuntime).runtime.chartDataBaselines;
 

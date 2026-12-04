@@ -126,6 +126,11 @@ import {
 	type ReadChartSource,
 } from './chart-neutral-workbook-save';
 import { copyParsedXmlWithOrder } from './load-part-reader';
+import {
+	chartDataBaseline,
+	chartDataFromBaseline,
+	matchesChartDataBaseline,
+} from './chart-data-baseline';
 import { xmlChild, xmlPath } from '../../utils/xml-access';
 import { applyChartExUpdate, chartExLayoutChanged } from './chart-cx-update';
 import {
@@ -348,7 +353,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			return;
 		}
 		this.chartPartRevisions.start(chartData.chartPartPath, chartData);
-		this.chartDataBaselines.set(chartData.chartPartPath, JSON.stringify(chartData));
+		this.chartDataBaselines.set(chartData.chartPartPath, chartDataBaseline(chartData));
 		this.chartWorkbookDataBaselines.set(chartData.chartPartPath, {
 			signature: chartWorkbookDataSignature(chartData),
 		});
@@ -406,7 +411,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (
 				chartData.chartPartPath &&
 				!this.chartWorkbookDataBaselines.get(chartData.chartPartPath)?.retry &&
-				this.chartDataBaselines.get(chartData.chartPartPath) === JSON.stringify(chartData)
+				matchesChartDataBaseline(this.chartDataBaselines.get(chartData.chartPartPath), chartData)
 			) {
 				continue;
 			}
@@ -491,8 +496,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				// keeps every element the neutral model holds as written); anything else falls
 				// through to the object-tree writers below.
 				const latest = this.chartDataBaselines.get(chartPartPath);
-				const baselineData =
-					sourceData ?? (latest ? (JSON.parse(latest) as PptxChartData) : undefined);
+				const baselineData = sourceData ?? (latest ? chartDataFromBaseline(latest) : undefined);
 				// Elements PowerPoint's codecs encode and the user shapes drawing part, written once
 				// and shared by whichever path saves the part.
 				const packageElements: NeutralChartPackageElements = baselineData
@@ -1425,7 +1429,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const previousSignature =
 			workbookBaseline?.signature ??
 			(serializedBaseline
-				? chartWorkbookDataSignature(JSON.parse(serializedBaseline) as PptxChartData)
+				? chartWorkbookDataSignature(chartDataFromBaseline(serializedBaseline))
 				: undefined);
 		const retry = workbookBaseline?.retry;
 		const previousXml = await this.zip.file(chartPartPath)?.async('string');
@@ -1490,7 +1494,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (previousXml !== undefined)
 			this.chartPartRevisions.record(chartPartPath, previousXml, chartData);
 		// Subsequent saves compare against the model now stored in this mutable ZIP.
-		this.chartDataBaselines.set(chartPartPath, JSON.stringify(chartData));
+		this.chartDataBaselines.set(chartPartPath, chartDataBaseline(chartData));
 	}
 
 	/**
@@ -1540,7 +1544,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 						this.zip,
 						chartPartPath,
 						chartXmlStr,
-						JSON.parse(baseline) as PptxChartData,
+						chartDataFromBaseline(baseline),
 						chartData,
 						this.chartDataSheetsOfSession(),
 					)
@@ -1548,7 +1552,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (neutralXml !== undefined) {
 			this.zip.file(chartPartPath, neutralXml);
 			delete chartData.structureEdits;
-			this.chartDataBaselines.set(chartPartPath, JSON.stringify(chartData));
+			this.chartDataBaselines.set(chartPartPath, chartDataBaseline(chartData));
 			return true;
 		}
 		if (
