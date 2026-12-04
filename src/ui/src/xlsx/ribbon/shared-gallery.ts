@@ -41,7 +41,7 @@ export function renderSharedGallery(
 		// A tile's context menu entry (a pen's Delete Pen) runs the command with the entry's id.
 		void ctx.commands.run(command.id, pick.detail.action ?? pick.detail.itemId);
 	});
-	scope.updates.push(() => {
+	const update = () => {
 		gallery.state = {
 			id: command.id,
 			label: ctx.t(command.label),
@@ -58,6 +58,26 @@ export function renderSharedGallery(
 				trigger.disabled ? disabledReason(ctx, command) : undefined,
 			);
 		}
-	});
+	};
+	scope.updates.push(update);
+	const { loadSections } = control;
+	if (loadSections) {
+		// What the sections draw with loads once, as the user reaches for the gallery.
+		const load = () => {
+			gallery.removeEventListener('pointerenter', load);
+			gallery.removeEventListener('focusin', load);
+			loadSections(ctx).then(
+				() => {
+					if (gallery.isConnected) update();
+				},
+				() => {
+					gallery.addEventListener('pointerenter', load);
+					gallery.addEventListener('focusin', load);
+				},
+			);
+		};
+		gallery.addEventListener('pointerenter', load);
+		gallery.addEventListener('focusin', load);
+	}
 	return gallery;
 }

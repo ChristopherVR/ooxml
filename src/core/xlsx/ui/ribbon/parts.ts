@@ -63,6 +63,11 @@ export type RibbonControl =
 			items: (ctx: EditorContext) => RibbonGalleryItem[];
 			loadItems?: (ctx: EditorContext) => Promise<RibbonGalleryItem[]>;
 			columns?: number;
+			/**
+			 * Loads what `sections` draws with (the Shapes gallery's preset geometry). The gallery calls
+			 * it when the pointer or focus first reaches it and paints its sections again once it has.
+			 */
+			loadSections?: (ctx: EditorContext) => Promise<unknown>;
 			/** Sectioned dropdown rendered through the shared Office gallery. */
 			sections?: (ctx: EditorContext) => {
 				title?: string;

@@ -4,7 +4,7 @@
 import type { RibbonControl, RibbonTab } from 'ooxml-core/xlsx/ui';
 import { activeChart } from 'ooxml-core/xlsx/ui';
 import { chartElementOptions } from '../../commands/chart-format-tab';
-import { shapeSections } from '../../commands/insert-shapes';
+import { shapeGallery } from '../../commands/insert-shapes';
 import { arrangeGroup } from './arrange';
 
 const button = (command: string, size: 'large' | 'small' = 'large'): RibbonControl => ({
@@ -51,10 +51,7 @@ export function chartFormatTab(): RibbonTab {
 			{
 				id: 'insert-shapes',
 				label: 'Insert Shapes',
-				controls: [
-					{ kind: 'gallery', command: 'insert.shapes', items: () => [], sections: shapeSections },
-					button('insert.text-box'),
-				],
+				controls: [shapeGallery(), button('insert.text-box')],
 			},
 			{
 				id: 'shape-styles',

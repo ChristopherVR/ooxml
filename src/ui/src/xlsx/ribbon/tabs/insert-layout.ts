@@ -1,7 +1,7 @@
 // Insert and Page Layout tabs.
 import type { RibbonMenuItem, RibbonTab } from 'ooxml-core/xlsx/ui';
 import { arrangeGroup } from './arrange';
-import { shapeSections } from '../../commands/insert-shapes';
+import { shapeGallery } from '../../commands/insert-shapes';
 import { CHART_TYPES } from '../../commands/insert';
 import { MARGIN_PRESETS, PAPER_SIZES } from 'ooxml-core/xlsx/ui';
 import { icon } from 'ooxml-core/xlsx/ui';
@@ -47,7 +47,7 @@ export function insertTab(): RibbonTab {
 							{ command: 'picture.cell-alt-text' },
 						],
 					},
-					{ kind: 'gallery', command: 'insert.shapes', items: () => [], sections: shapeSections },
+					shapeGallery(),
 					{ kind: 'button', command: 'insert.icons', size: 'large' },
 					{ kind: 'button', command: 'insert.3d-models', size: 'large' },
 					{ kind: 'button', command: 'insert.smartart', size: 'large' },

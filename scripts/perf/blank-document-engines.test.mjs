@@ -135,6 +135,9 @@ const ENGINES = {
 	// and its 3D chart scenes (the guarded `three` import of the 3D view aside).
 	'the PowerPoint chart engine':
 		/^src\/ui\/src\/pptx\/(?:dom\/elements\/chart(?:-svg|-editable|-title-editor)?|render\/chart-3d-(?!three-loader)[a-z-]+)\.ts$/,
+	// The preset shape definitions and their evaluator (the shape names alone are light).
+	'the preset shape geometry':
+		/^src\/core\/geometry\/preset-(?:shape-(?:definitions|evaluator|exact-dsl)|text-rect|connection-sites)/,
 	// Excel's SmartArt reader of the diagram parts and its engine (edits and part writers).
 	'the Excel SmartArt reader and engine':
 		/^src\/core\/xlsx\/(?:read\/smart-art-resolve|smart-art-kit|edit\/smart-art|write\/smart-art)\.ts$/,
@@ -165,6 +168,7 @@ const PRODUCTS = {
 			'the chart writer',
 			'the chart editor',
 			'the SmartArt engine',
+			'the preset shape geometry',
 			'the Excel SmartArt reader and engine',
 			'the collaboration runtime',
 			'the Google Fonts catalogue',

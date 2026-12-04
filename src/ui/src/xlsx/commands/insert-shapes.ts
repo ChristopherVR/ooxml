@@ -1,8 +1,14 @@
 import { SHAPE_PALETTE } from 'ooxml-core/drawingml';
-import { pictureAnchorAt } from 'ooxml-core/xlsx';
-import { editing, icon, target, type EditorContext } from 'ooxml-core/xlsx/ui';
+import {
+	currentXlsxGeometryKit,
+	loadedXlsxGeometryKit,
+	loadXlsxGeometryEngine,
+	pictureAnchorAt,
+	type XlsxGeometryKit,
+} from 'ooxml-core/xlsx';
+import { editing, icon, target, type EditorContext, type RibbonControl } from 'ooxml-core/xlsx/ui';
 import { deShapes, enShapes, esShapes, frShapes, zhShapes } from '../../ribbon/shape-names';
-import { SHAPE_THUMB_VIEW_BOX, shapeThumbnailPath } from '../../ribbon/shape-thumbnail';
+import { SHAPE_THUMB_VIEW_BOX, shapeThumbnailPathWith } from '../../ribbon/shape-thumbnail-path';
 import { field, textArea } from '../dialogs/fields';
 import { showDialog } from '../dialogs/frame';
 
@@ -19,7 +25,8 @@ const shapeNames: Record<string, Readonly<Record<string, string>>> = {
 const translateShape = (ctx: EditorContext, name: string) =>
 	shapeNames[ctx.locale().split('-')[0] ?? 'en']?.[name] ?? name;
 
-function buildSections(names: Readonly<Record<string, string>>) {
+/** The sections, with outline thumbnails when the shape geometry has loaded (`kit`). */
+function buildSections(names: Readonly<Record<string, string>>, kit: XlsxGeometryKit | undefined) {
 	return SHAPE_PALETTE.map((group) => ({
 		title: names[group.name] ?? group.name,
 		columns: 8,
@@ -28,7 +35,11 @@ function buildSections(names: Readonly<Record<string, string>>) {
 		items: group.shapes.map(({ preset: id, name }) => ({
 			id,
 			label: names[name] ?? name,
-			preview: `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="${SHAPE_THUMB_VIEW_BOX}"><path d="${shapeThumbnailPath(id)}" fill="none" stroke="currentColor"/></svg>`,
+			...(kit
+				? {
+						preview: `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="${SHAPE_THUMB_VIEW_BOX}"><path d="${shapeThumbnailPathWith(kit.evaluatePresetShape, id)}" fill="none" stroke="currentColor"/></svg>`,
+					}
+				: {}),
 		})),
 	}));
 }
@@ -38,14 +49,33 @@ const sectionsByLanguage = new Map<
 	ReturnType<typeof buildSections>
 >();
 
+/**
+ * The Shapes gallery. Its thumbnails are drawn with the preset geometry, which a workbook without a
+ * shape has not loaded: until it has, the tiles show their names only, and the gallery loads it when
+ * the pointer or focus first reaches it (`loadShapeSections`) and paints again.
+ */
 export function shapeSections(ctx: EditorContext) {
 	const names = shapeNames[ctx.locale().split('-')[0] ?? 'en'] ?? enShapes;
+	const kit = currentXlsxGeometryKit();
+	if (!kit) return buildSections(names, undefined);
 	const saved = sectionsByLanguage.get(names);
 	if (saved) return saved;
-	const sections = buildSections(names);
+	const sections = buildSections(names, kit);
 	sectionsByLanguage.set(names, sections);
 	return sections;
 }
+
+/** Loads what the Shapes gallery draws its thumbnails with. */
+export const loadShapeSections = (): Promise<void> => loadXlsxGeometryEngine();
+
+/** The Shapes gallery control of the Insert and the Format tabs. */
+export const shapeGallery = (command = 'insert.shapes'): RibbonControl => ({
+	kind: 'gallery',
+	command,
+	items: () => [],
+	sections: shapeSections,
+	loadSections: loadShapeSections,
+});
 
 function textBox(ctx: EditorContext, edit: boolean) {
 	const t = target(ctx);
@@ -89,16 +119,22 @@ export function insertShapeCommands() {
 			icon: icon('shapes'),
 			lock: 'objects',
 			run: (ctx, arg) => {
-				const t = target(ctx);
 				const name = typeof arg === 'string' ? presets.get(arg) : undefined;
-				if (!t || !name || typeof arg !== 'string') return;
-				const size = 100;
-				const index = t.session.addShape(t.sheet, pictureAnchorAt(t.active, size, size * 0.7), {
-					kind: 'preset',
-					preset: arg,
-					name: translateShape(ctx, name),
-				});
-				ctx.selection.set({ drawing: index });
+				if (!name || typeof arg !== 'string') return;
+				const insert = () => {
+					const t = target(ctx);
+					if (!t) return;
+					const size = 100;
+					const index = t.session.addShape(t.sheet, pictureAnchorAt(t.active, size, size * 0.7), {
+						kind: 'preset',
+						preset: arg,
+						name: translateShape(ctx, name),
+					});
+					ctx.selection.set({ drawing: index });
+				};
+				// The shape is drawn with the preset geometry, which a workbook without a shape has not
+				// loaded: insert once it has, so the new shape is never shown as its box first.
+				return loadedXlsxGeometryKit() ? insert() : loadXlsxGeometryEngine().then(insert);
 			},
 		}),
 		...([false, true] as const).map((edit) =>

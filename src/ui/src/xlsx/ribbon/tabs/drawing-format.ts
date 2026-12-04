@@ -1,15 +1,10 @@
 import type { RibbonControl, RibbonTab } from 'ooxml-core/xlsx/ui';
 import { formatTabContext, type DrawingFormatAction } from '../../commands/drawing-format';
-import { shapeSections } from '../../commands/insert-shapes';
+import { shapeGallery } from '../../commands/insert-shapes';
 import { arrangeGroup } from './arrange';
 
 const button = (command: string): RibbonControl => ({ kind: 'button', command, size: 'large' });
-const shapes = (command: string): RibbonControl => ({
-	kind: 'gallery',
-	command,
-	items: () => [],
-	sections: shapeSections,
-});
+const shapes = (command: string): RibbonControl => shapeGallery(command);
 const effects = (label: string, command: DrawingFormatAction): RibbonControl => ({
 	kind: 'menu',
 	label,
