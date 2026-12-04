@@ -93,3 +93,7 @@ if ($Promote) {
 	[IO.File]::Move("$bundle.partial", $bundle, $true)
 	Write-Host "Saved the successful comparison for $($next.headless.revision) as the next release baseline."
 }
+
+# The comparisons above leave their exit code in $LASTEXITCODE, and the Actions pwsh wrapper exits
+# with it: an accepted run whose checks passed must end successfully, or the promote job never runs.
+exit 0
