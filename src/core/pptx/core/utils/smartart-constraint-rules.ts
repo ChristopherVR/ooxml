@@ -12,7 +12,7 @@ import type {
 	PptxSmartArtNumericRule,
 	XmlObject,
 } from '../types';
-import { cloneXmlObject } from './clone-utils';
+import { cloneXmlObject, deepCloneData } from './clone-utils';
 
 export { validateSmartArtConstraintRules } from '../../../diagram/layout/smartart-constraint-rules';
 
@@ -39,24 +39,33 @@ function children(node: XmlObject, name: string, localName: LocalName): XmlObjec
 	return value && typeof value === 'object' ? [value as XmlObject] : [];
 }
 
-function attr(node: XmlObject, name: string, localName: LocalName): string | undefined {
-	const key = Object.keys(node).find(
-		(candidate) => candidate.startsWith('@_') && localName(candidate.replace(/^@_/u, '')) === name,
-	);
-	return key && node[key] !== undefined ? String(node[key]) : undefined;
-}
-
-/** Reads attributes by local name for the neutral `diagram` parsers. */
+/**
+ * Reads attributes by local name for the neutral `diagram` parsers. The first attribute with a
+ * local name wins, as before; the names are read once per node rather than once per lookup.
+ */
 function reader(node: XmlObject, localName: LocalName): (name: string) => string | undefined {
-	return (name) => attr(node, name, localName);
+	let byName: Map<string, string | undefined> | undefined;
+	return (name) => {
+		if (!byName) {
+			byName = new Map();
+			for (const key of Object.keys(node)) {
+				if (!key.startsWith('@_')) continue;
+				const local = localName(key.slice(2));
+				if (byName.has(local)) continue;
+				const value = node[key];
+				byName.set(local, value === undefined ? undefined : String(value));
+			}
+		}
+		return byName.get(name);
+	};
 }
 
 export function parseConstraint(node: XmlObject, localName: LocalName): PptxSmartArtConstraint {
-	return parseConstraintAttributes(reader(node, localName), cloneXmlObject(node));
+	return parseConstraintAttributes(reader(node, localName), deepCloneData(node));
 }
 
 export function parseRule(node: XmlObject, localName: LocalName): PptxSmartArtNumericRule {
-	return parseRuleAttributes(reader(node, localName), cloneXmlObject(node));
+	return parseRuleAttributes(reader(node, localName), deepCloneData(node));
 }
 
 export function parseSmartArtConstraintRules(

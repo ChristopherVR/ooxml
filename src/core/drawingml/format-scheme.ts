@@ -142,16 +142,29 @@ export function drawingThemeFormatSchemeXml(scheme: ThemeFormatScheme): string {
 	return buildXml(doc);
 }
 
+/**
+ * A deep copy of plain DrawingML model data (objects, arrays and primitives only), so a resolved
+ * style never shares structure with the scheme it came from. Several times faster than
+ * `structuredClone` for these small objects, which theme references resolve once per use.
+ */
+function copyData<T>(value: T): T {
+	if (value === null || typeof value !== 'object') return value;
+	if (Array.isArray(value)) return value.map(copyData) as T;
+	const copy: Record<string, unknown> = {};
+	for (const key of Object.keys(value))
+		copy[key] = copyData((value as Record<string, unknown>)[key]);
+	return copy as T;
+}
+
 /** Substitutes phClr without flattening either the reference's theme token or its transforms. */
 export function substituteDrawingPlaceholder(
 	color: DrawingColor,
 	placeholder?: DrawingColor,
 ): DrawingColor {
-	if (color.kind !== 'scheme' || color.value !== 'phClr' || !placeholder)
-		return structuredClone(color);
+	if (color.kind !== 'scheme' || color.value !== 'phClr' || !placeholder) return copyData(color);
 	return {
-		...structuredClone(placeholder),
-		transforms: [...structuredClone(placeholder.transforms), ...structuredClone(color.transforms)],
+		...copyData(placeholder),
+		transforms: [...copyData(placeholder.transforms), ...copyData(color.transforms)],
 	};
 }
 
@@ -160,7 +173,7 @@ function fillPlaceholder(fill: DrawingFill, placeholder?: DrawingColor): Drawing
 		return { ...fill, color: substituteDrawingPlaceholder(fill.color, placeholder) };
 	if (fill.kind === 'gradient')
 		return {
-			...structuredClone(fill),
+			...copyData(fill),
 			stops: fill.stops.map((stop) => ({
 				...stop,
 				color: substituteDrawingPlaceholder(stop.color, placeholder),
@@ -176,7 +189,7 @@ function fillPlaceholder(fill: DrawingFill, placeholder?: DrawingColor): Drawing
 				? { background: substituteDrawingPlaceholder(fill.background, placeholder) }
 				: {}),
 		};
-	return structuredClone(fill);
+	return copyData(fill);
 }
 
 export function resolveThemeFillStyle(
@@ -199,7 +212,7 @@ export function resolveThemeLineStyle(
 	const style = scheme.lineStyles[index - 1];
 	return style
 		? {
-				...structuredClone(style),
+				...copyData(style),
 				...(style.fill ? { fill: fillPlaceholder(style.fill, placeholder) } : {}),
 			}
 		: undefined;
@@ -214,9 +227,9 @@ export function resolveThemeEffectStyle(
 	const list = scheme.effectStyles[index - 1]?.effects;
 	if (!list) return undefined;
 	return {
-		...structuredClone(list),
+		...copyData(list),
 		effects: list.effects.map((effect) => ({
-			...structuredClone(effect),
+			...copyData(effect),
 			...('color' in effect && effect.color
 				? { color: substituteDrawingPlaceholder(effect.color, placeholder) }
 				: {}),

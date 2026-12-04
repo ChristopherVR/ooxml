@@ -120,30 +120,37 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 
 		try {
-			const stylePart = await this.readXmlPartByRelationshipId(slidePath, styleRelId);
+			const stylePart = await this.readPartTextByRelationshipId(slidePath, styleRelId);
 			if (!stylePart) {
 				return undefined;
 			}
-
-			const styleDef = this.xmlLookupService.getChildByLocalName(stylePart.xml, 'styleDef');
-			if (!styleDef) {
-				return undefined;
-			}
-
-			const localName = (key: string) => this.compatibilityService.getXmlLocalName(key);
-			const styleLbls = this.xmlLookupService.getChildrenArrayByLocalName(styleDef, 'styleLbl');
-			// G13: theme-resolved fill/line/effect/font per label, instead of only
-			// the coarse subtle/moderate/intense enum.
-			return buildSmartArtQuickStyle(styleDef, localName, styleLbls, {
-				resolveThemeFillRef: this.resolveThemeFillRef.bind(this),
-				resolveThemeLineRef: this.resolveThemeLineRef.bind(this),
-				resolveThemeEffectRef: this.resolveThemeEffectRef.bind(this),
-				resolveThemeTypeface: this.resolveThemeTypeface.bind(this),
-				parseColor: (node) => this.parseColor(node),
-			});
+			return this.parsedParts.resolve(
+				this.themeResolutionScope('quickStyle'),
+				stylePart.text,
+				() => this.buildSmartArtQuickStyleFromXml(this.parser.parse(stylePart.text) as XmlObject),
+			);
 		} catch {
 			return undefined;
 		}
+	}
+
+	private buildSmartArtQuickStyleFromXml(styleXml: XmlObject): PptxSmartArtQuickStyle | undefined {
+		const styleDef = this.xmlLookupService.getChildByLocalName(styleXml, 'styleDef');
+		if (!styleDef) {
+			return undefined;
+		}
+
+		const localName = (key: string) => this.compatibilityService.getXmlLocalName(key);
+		const styleLbls = this.xmlLookupService.getChildrenArrayByLocalName(styleDef, 'styleLbl');
+		// G13: theme-resolved fill/line/effect/font per label, instead of only
+		// the coarse subtle/moderate/intense enum.
+		return buildSmartArtQuickStyle(styleDef, localName, styleLbls, {
+			resolveThemeFillRef: this.resolveThemeFillRef.bind(this),
+			resolveThemeLineRef: this.resolveThemeLineRef.bind(this),
+			resolveThemeEffectRef: this.resolveThemeEffectRef.bind(this),
+			resolveThemeTypeface: this.resolveThemeTypeface.bind(this),
+			parseColor: (node) => this.parseColor(node),
+		});
 	}
 
 	/**

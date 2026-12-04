@@ -18,10 +18,11 @@ import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRunti
 import { firstParagraphRuns, parseSmartArtTextParagraphs } from './smartart-text-paragraphs';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
-	protected async readXmlPartByRelationshipId(
+	/** The path and text of the part `relationshipId` of `slidePath` names, when it has any. */
+	protected async readPartTextByRelationshipId(
 		slidePath: string,
 		relationshipId: string,
-	): Promise<{ xml: XmlObject; partPath: string; text: string } | undefined> {
+	): Promise<{ partPath: string; text: string } | undefined> {
 		const normalizedRelationshipId = String(relationshipId || '').trim();
 		if (normalizedRelationshipId.length === 0) {
 			return undefined;
@@ -34,10 +35,19 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 
 		const partPath = this.resolveImagePath(slidePath, target);
-		const xmlString = await this.readPartText(partPath);
-		if (!xmlString) {
+		const text = await this.readPartText(partPath);
+		return text ? { partPath, text } : undefined;
+	}
+
+	protected async readXmlPartByRelationshipId(
+		slidePath: string,
+		relationshipId: string,
+	): Promise<{ xml: XmlObject; partPath: string; text: string } | undefined> {
+		const part = await this.readPartTextByRelationshipId(slidePath, relationshipId);
+		if (!part) {
 			return undefined;
 		}
+		const { partPath, text: xmlString } = part;
 
 		return {
 			xml: this.parser.parse(xmlString) as XmlObject,
@@ -244,58 +254,67 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 
 		try {
-			const colorsPart = await this.readXmlPartByRelationshipId(slidePath, colorsRelId);
+			const colorsPart = await this.readPartTextByRelationshipId(slidePath, colorsRelId);
 			if (!colorsPart) {
 				return undefined;
 			}
-
-			const colorsDef = this.xmlLookupService.getChildByLocalName(colorsPart.xml, 'colorsDef');
-			if (!colorsDef) {
-				return undefined;
-			}
-
-			const localName = (key: string) => this.compatibilityService.getXmlLocalName(key);
-			const metadata = parseSmartArtDefinitionMetadata(colorsDef, localName);
-			const labels = parseSmartArtColorStyleLabels(colorsDef, localName);
-			const name =
-				metadata.titles?.[0]?.value ||
-				String(colorsDef['@_title'] || colorsDef['@_uniqueId'] || '').trim() ||
-				undefined;
-
-			// Resolve the FULL per-styleLbl colour lists (fill/line/text/effect)
-			// plus their span/cycle/hueDir interpolation metadata, so multi-colour
-			// "colorful" schemes spread across nodes instead of collapsing to the
-			// first accent. See {@link buildSmartArtColorLists}.
-			const styleLbls = this.xmlLookupService.getChildrenArrayByLocalName(colorsDef, 'styleLbl');
-			const colorListDeps = {
-				getChild: (node: XmlObject | undefined, childName: string) =>
-					this.xmlLookupService.getChildByLocalName(node, childName),
-				parseColorChoice: (colorChoice: XmlObject | undefined) => this.parseColor(colorChoice),
-				resolveScheme: (colorNode: XmlObject | undefined) =>
-					this.resolveSmartArtSchemeColor(colorNode),
-			};
-			const colorLists = buildSmartArtColorLists(styleLbls, colorListDeps);
-
-			if (colorLists.fillColors.length === 0 && colorLists.lineColors.length === 0) {
-				return undefined;
-			}
-
-			// Every styleLbl's OWN resolved colour list (not just the collapsed
-			// "primary" one `colorLists` carries), so a node can be coloured from
-			// its own quick-style role (`node.styleRole`) instead of the generic
-			// cycled palette. See `applySmartArtRoleColors`.
-			const roleColors = buildSmartArtColorRoleMap(styleLbls, colorListDeps);
-
-			return {
-				...metadata,
-				name,
-				...colorLists,
-				...(Object.keys(roleColors).length > 0 ? { roleColors } : {}),
-				labels,
-			};
+			return this.parsedParts.resolve(
+				this.themeResolutionScope('colors'),
+				colorsPart.text,
+				() => this.buildSmartArtColorTransform(this.parser.parse(colorsPart.text) as XmlObject),
+			);
 		} catch {
 			return undefined;
 		}
+	}
+
+	private buildSmartArtColorTransform(
+		colorsXml: XmlObject,
+	): PptxSmartArtColorTransform | undefined {
+		const colorsDef = this.xmlLookupService.getChildByLocalName(colorsXml, 'colorsDef');
+		if (!colorsDef) {
+			return undefined;
+		}
+
+		const localName = (key: string) => this.compatibilityService.getXmlLocalName(key);
+		const metadata = parseSmartArtDefinitionMetadata(colorsDef, localName);
+		const labels = parseSmartArtColorStyleLabels(colorsDef, localName);
+		const name =
+			metadata.titles?.[0]?.value ||
+			String(colorsDef['@_title'] || colorsDef['@_uniqueId'] || '').trim() ||
+			undefined;
+
+		// Resolve the FULL per-styleLbl colour lists (fill/line/text/effect)
+		// plus their span/cycle/hueDir interpolation metadata, so multi-colour
+		// "colorful" schemes spread across nodes instead of collapsing to the
+		// first accent. See {@link buildSmartArtColorLists}.
+		const styleLbls = this.xmlLookupService.getChildrenArrayByLocalName(colorsDef, 'styleLbl');
+		const colorListDeps = {
+			getChild: (node: XmlObject | undefined, childName: string) =>
+				this.xmlLookupService.getChildByLocalName(node, childName),
+			parseColorChoice: (colorChoice: XmlObject | undefined) => this.parseColor(colorChoice),
+			resolveScheme: (colorNode: XmlObject | undefined) =>
+				this.resolveSmartArtSchemeColor(colorNode),
+		};
+		const colorLists = buildSmartArtColorLists(styleLbls, colorListDeps);
+
+		if (colorLists.fillColors.length === 0 && colorLists.lineColors.length === 0) {
+			return undefined;
+		}
+
+		// Every styleLbl's OWN resolved colour list (not just the collapsed
+		// "primary" one `colorLists` carries), so a node can be coloured from
+		// its own quick-style role (`node.styleRole`) instead of the generic
+		// cycled palette. See `applySmartArtRoleColors`.
+		const roleColors = buildSmartArtColorRoleMap(styleLbls, colorListDeps);
+
+		return {
+			...metadata,
+			name,
+			...colorLists,
+			...(Object.keys(roleColors).length > 0 ? { roleColors } : {}),
+			labels,
+		};
 	}
 
 	/**

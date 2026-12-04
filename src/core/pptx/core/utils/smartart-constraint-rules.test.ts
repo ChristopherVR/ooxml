@@ -47,6 +47,25 @@ describe('diagramML constraint and rule codec', () => {
 		expect(Number.isNaN(parsed.rules?.[0].max)).toBeTruthy();
 	});
 
+	it('reads the first attribute of a local name and keeps its own copy of the XML', () => {
+		const constr: XmlObject = {
+			'@_a:type': 'w',
+			'@_b:type': 'h',
+			'@_val': '2',
+			'dgm:extLst': { 'dgm:ext': { '@_uri': 'keep' } },
+		};
+		const parsed = parseSmartArtConstraintRules(
+			{ 'dgm:constrLst': { 'dgm:constr': constr } },
+			localName,
+		);
+		const constraint = at(parsed.constraints ?? [], 0);
+		expect(constraint).toMatchObject({ type: 'w', value: 2 });
+		const raw = constraint.rawXml as XmlObject;
+		expect(raw).toEqual(constr);
+		expect(raw).not.toBe(constr);
+		expect(raw['dgm:extLst']).not.toBe(constr['dgm:extLst']);
+	});
+
 	it('applies typed edits while preserving foreign attributes and extensions', () => {
 		const node: XmlObject = {
 			'x:constrLst': {

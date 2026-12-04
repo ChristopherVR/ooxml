@@ -111,3 +111,31 @@ describe('smartArt text order scan', () => {
 		expect(smartArtChildOrder(second)).toStrictEqual(['r', 'br', 'r']);
 	});
 });
+
+describe('smartArt text order guard', () => {
+	it('leaves a part without any paragraph element unwalked', () => {
+		const parsed = {
+			get 'dgm:layoutDef'(): never {
+				throw new Error('walked a part without paragraphs');
+			},
+		};
+		const layout =
+			'<dgm:layoutDef xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"><dgm:layoutNode name="p"><dgm:presOf/></dgm:layoutNode></dgm:layoutDef>';
+		expect(() => annotateSmartArtTextOrder(layout, parsed)).not.toThrow();
+	});
+
+	it.each(['<a:p>', '<p>', '<a:p/>', '<a:p\n>', '<p dir="rtl">'])(
+		'still walks a part with %j',
+		(tag) => {
+			let walked = false;
+			const parsed = {
+				get t() {
+					walked = true;
+					return undefined;
+				},
+			};
+			annotateSmartArtTextOrder(`<dgm:t>${tag}</dgm:t>`, parsed);
+			expect(walked).toBe(true);
+		},
+	);
+});

@@ -89,6 +89,21 @@ describe('shared theme format scheme', () => {
 			substituteDrawingPlaceholder({ kind: 'scheme', value: 'phClr', transforms: [] }),
 		).toEqual({ kind: 'scheme', value: 'phClr', transforms: [] });
 	});
+	it('returns resolved styles that share no structure with the scheme', () => {
+		const scheme = parseThemeFormatScheme(root(matrix))!;
+		const before = structuredClone(scheme);
+		const line = resolveThemeLineStyle(scheme, 1)!;
+		line.join!.kind = 'bevel';
+		line.headEnd!.type = 'none';
+		if (line.fill?.kind === 'solid') line.fill.color.transforms.push({ name: 'alpha', value: '1' });
+		const fill = resolveThemeFillStyle(scheme, 1)!;
+		if (fill.kind === 'solid') fill.color.transforms[0]!.value = '1';
+		const effects = resolveThemeEffectStyle(scheme, 1)!;
+		const glow = effects.effects[0]!;
+		if ('color' in glow && glow.color) glow.color.transforms.length = 0;
+		effects.effects.length = 0;
+		expect(scheme).toEqual(before);
+	});
 	it('does not synthesize missing matrix lists in an override', () => {
 		const xml = `<a:fmtScheme xmlns:a="${NS.a}" name="Partial"><a:lnStyleLst/></a:fmtScheme>`;
 		expect(drawingThemeFormatSchemeXml(parseThemeFormatScheme(root(xml))!)).toBe(xml);

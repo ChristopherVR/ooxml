@@ -71,6 +71,7 @@ import type { IPptxRuntimeDependencyFactory } from '../factories';
 import type { ChartWorkbookCellsWritten } from './chart-external-workbook-save';
 import { ChartPartRevisions } from './chart-part-revisions';
 import type { ChartDataBaseline } from './chart-data-baseline';
+import { ParsedPartCache } from './parsed-part-cache';
 import type { ChartDataSheets } from '../../utils/chart-workbook-sheets';
 import { LoadPartReader, readPartText, readPartXml } from './load-part-reader';
 import { TemplateElementBaselineTracker } from './template-element-baselines';
@@ -163,6 +164,8 @@ export class PptxHandlerRuntime {
 	 * untouched chart part pass through byte-for-byte instead.
 	 */
 	protected chartDataBaselines: Map<string, ChartDataBaseline> = new Map();
+	/** Parsed SmartArt layout, colour and quick-style parts, shared by identical parts. */
+	protected parsedParts = new ParsedPartCache();
 	/** Pending chart requests also retain warned workbook writes for later retry. */
 	protected pendingChartUpdates?:
 		| Array<{ chartData: PptxChartData; slidePath: string }>
@@ -711,6 +714,22 @@ export class PptxHandlerRuntime {
 		if (externalIds.size > 0) {
 			this.externalRelsMap.set(partPath, externalIds);
 		}
+	}
+
+	/**
+	 * The theme state a part resolved through the theme (a SmartArt colour or quick-style part, a
+	 * chart style) depends on: the format scheme, the colour and font maps and the active colour
+	 * map override. Identical parts share their result only within one such state and `kind`
+	 * (see `ParsedPartCache`).
+	 */
+	protected themeResolutionScope(kind: string): string {
+		return [
+			kind,
+			this.parsedParts.identity(this.themeFormatScheme),
+			JSON.stringify(this.themeColorMap),
+			JSON.stringify(this.themeFontMap),
+			JSON.stringify(this.currentSlideClrMapOverride ?? this.currentMasterClrMap),
+		].join('\u0000');
 	}
 
 	/**

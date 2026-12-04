@@ -118,34 +118,19 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const layoutRelationshipId = parsedRelationshipIds?.layoutRelId ?? '';
 		const layoutPart =
 			layoutRelationshipId.length > 0
-				? await this.readXmlPartByRelationshipId(slidePath, layoutRelationshipId)
+				? await this.readPartTextByRelationshipId(slidePath, layoutRelationshipId)
 				: undefined;
 		const layoutType =
 			layoutPart?.partPath
 				?.split('/')
 				.pop()
 				?.replace(/\.[^.]+$/u, '') || undefined;
-
-		// The filename ("layout1") says nothing about the algorithm; the layout
-		// definition's categories / uniqueId do. Without this, any diagram with
-		// no cached drawing part renders as a plain list after reload.
-		const layoutDefXml = this.xmlLookupService.getChildByLocalName(layoutPart?.xml, 'layoutDef');
-		const layoutDefinition = parseSmartArtLayoutDefinition(layoutDefXml, (key) =>
-			this.compatibilityService.getXmlLocalName(key),
-		);
-		if (layoutDefinition && layoutPart?.text) {
-			layoutDefinition.rawXmlText = layoutPart.text;
-		}
-		const layoutCategories = this.xmlLookupService
-			.getChildrenArrayByLocalName(
-				this.xmlLookupService.getChildByLocalName(layoutDefXml, 'catLst'),
-				'cat',
-			)
-			.map((cat) => String(cat?.['@_type'] || ''));
-		const resolvedLayoutType = resolveSmartArtLayoutCategory(
-			String(layoutDefXml?.['@_uniqueId'] || ''),
-			layoutCategories,
-		);
+		// Identical layout parts are parsed once (see `ParsedPartCache`).
+		const { layoutDefinition, resolvedLayoutType } = layoutPart
+			? this.parsedParts.resolve('layout', layoutPart.text, () =>
+					this.readSmartArtLayout(this.parser.parse(layoutPart.text) as XmlObject, layoutPart.text),
+				)
+			: this.readSmartArtLayout(undefined, undefined);
 
 		// ── Parse background (dgm:bg) and outline (dgm:whole) ───────────
 		const chrome = this.parseSmartArtChrome(dataModel);
@@ -295,6 +280,35 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			colorsRelId: colorsRelationshipId.length > 0 ? colorsRelationshipId : undefined,
 			styleRelId: styleRelationshipId.length > 0 ? styleRelationshipId : undefined,
 		};
+	}
+
+	/**
+	 * The layout definition of a layout part and the layout family it names. The filename
+	 * ("layout1") says nothing about the algorithm; the layout definition's categories / uniqueId
+	 * do. Without this, any diagram with no cached drawing part renders as a plain list after reload.
+	 */
+	private readSmartArtLayout(
+		layoutXml: XmlObject | undefined,
+		text: string | undefined,
+	): Pick<PptxSmartArtData, 'layoutDefinition' | 'resolvedLayoutType'> {
+		const layoutDefXml = this.xmlLookupService.getChildByLocalName(layoutXml, 'layoutDef');
+		const layoutDefinition = parseSmartArtLayoutDefinition(layoutDefXml, (key) =>
+			this.compatibilityService.getXmlLocalName(key),
+		);
+		if (layoutDefinition && text) {
+			layoutDefinition.rawXmlText = text;
+		}
+		const layoutCategories = this.xmlLookupService
+			.getChildrenArrayByLocalName(
+				this.xmlLookupService.getChildByLocalName(layoutDefXml, 'catLst'),
+				'cat',
+			)
+			.map((cat) => String(cat?.['@_type'] || ''));
+		const resolvedLayoutType = resolveSmartArtLayoutCategory(
+			String(layoutDefXml?.['@_uniqueId'] || ''),
+			layoutCategories,
+		);
+		return { layoutDefinition, resolvedLayoutType };
 	}
 
 	private resolveSmartArtDrawingPart(

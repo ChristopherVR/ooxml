@@ -59,8 +59,16 @@ interface OrderCursor {
 	order: string[];
 }
 
+/**
+ * Whether `xml` has an element whose local name is `p` (`<a:p>`, `<p/>`...). Without one the
+ * parsed tree holds no paragraph, and the SmartArt definition parts (layout, colours, quick
+ * style), which share the diagram namespace with the data part, skip the tree walk.
+ */
+const PARAGRAPH_TAG = /<(?:[^\s<>/:!?]+:)?p[\s/>]/u;
+
 /** Attach source item order to parsed SmartArt paragraph objects. */
 export function annotateSmartArtTextOrder(xml: string, parsed: unknown): void {
+	if (!PARAGRAPH_TAG.test(xml)) return;
 	const paragraphs = collectParsedParagraphs(parsed);
 	if (paragraphs.length === 0) return;
 	const items = new Map<string, XmlObject[]>([
