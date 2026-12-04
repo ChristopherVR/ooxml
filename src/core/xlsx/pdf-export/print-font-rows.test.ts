@@ -102,6 +102,13 @@ describe('printed rows without a saved height', () => {
 		expect(await printedPoints({ family: 'Arial', size: 10, style: 3 })).toBe(20.28);
 	});
 
+	it('sizes a row to the family of its font, not to Calibri at that size (#738)', async () => {
+		// Fonts whose print device is not measured keep the screen rows Excel gives them.
+		expect(await printedPoints({ family: 'Arial', size: 13, style: 0 })).toBe(16.5);
+		expect(await printedPoints({ family: 'Verdana', size: 16, style: 0 })).toBe(19.5);
+		expect(await printedPoints({ family: 'Segoe UI', size: 11, style: 0 })).toBe(16.5);
+	});
+
 	it('counts a formatted empty cell, as Excel does', async () => {
 		expect(await printedPoints({ style: 1, empty: true })).toBe(16.68);
 	});

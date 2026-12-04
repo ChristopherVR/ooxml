@@ -470,6 +470,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       pictures, some cell decorations and some drawing effects. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual
       differences with Excel and Calc still need parity work.
+- [x] **P2** Automatic rows (AutoFit, rows without a saved height on screen and in print) follow
+      the font family as well as the size (#738): Excel's measured rows for 27 families
+      (`src/core/xlsx/layout/row-line-heights.generated.ts`). Calibri and unmeasured families keep
+      Calibri's table.
+- [ ] **P3** Automatic rows of bold faces use the regular face's rows; Excel rows bold Arial and
+      Times New Roman up to a pixel apart at some sizes. Rows for 96 dpi outside the sizes measured
+      at 96 dpi come from a 144 dpi measurement at the same pixel em, which can be a pixel off.
 
 ### File format and preservation
 

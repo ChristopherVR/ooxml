@@ -7,48 +7,12 @@ import type { MeasureText } from './autofit';
 import { generalAlignment } from './cell-view';
 import { MergeSweep } from './merge-sweep';
 import { createColumnWidths } from './metrics';
-import { cellFont, fontView, mergeFont } from './style-view';
+import { lineHeightPoints } from './row-line-height';
+import { cellFont, fontFamilyName, fontView, mergeFont } from './style-view';
 import type { FontView } from './types';
 import { COLUMN_PADDING_PX, INDENT_PX_PER_LEVEL } from './units';
 
-/** Excel's row heights (points) for Calibri at common font sizes (points). */
-const LINE_HEIGHTS: readonly [number, number][] = [
-	[6, 8.25],
-	[8, 11.25],
-	[9, 12],
-	[10, 12.75],
-	[11, 15],
-	[12, 15.75],
-	[14, 18.75],
-	[16, 21],
-	[18, 23.25],
-	[20, 26.25],
-	[22, 28.5],
-	[24, 31.5],
-	[26, 33.75],
-	[28, 36.75],
-	[36, 46.5],
-	[48, 63],
-	[72, 93.75],
-];
-
-/** Points one line of text in a font of `sizePt` needs (interpolated, whole pixels). */
-export function lineHeightPoints(sizePt: number): number {
-	const first = LINE_HEIGHTS[0] as [number, number];
-	const last = LINE_HEIGHTS[LINE_HEIGHTS.length - 1] as [number, number];
-	let height: number;
-	if (sizePt <= first[0]) height = (first[1] / first[0]) * sizePt;
-	else if (sizePt >= last[0]) height = (last[1] / last[0]) * sizePt;
-	else {
-		let i = 1;
-		while ((LINE_HEIGHTS[i] as [number, number])[0] < sizePt) i++;
-		const [s0, h0] = LINE_HEIGHTS[i - 1] as [number, number];
-		const [s1, h1] = LINE_HEIGHTS[i] as [number, number];
-		height = h0 + ((h1 - h0) * (sizePt - s0)) / (s1 - s0);
-	}
-	// Row heights are whole pixels (0.75 pt at 96 dpi).
-	return Math.max(0.75, Math.ceil(height / 0.75 - 1e-9) * 0.75);
-}
+export { lineHeightPoints } from './row-line-height';
 
 /** How many lines `text` wraps into within `width` px (word wrap, explicit line breaks kept). */
 export function wrappedLineCount(
@@ -85,8 +49,8 @@ export function wrappedLineCount(
  * The height in points that fits every cell of `row`, as Excel's row AutoFit computes it:
  * the largest font's line height, times the wrapped line count for cells with wrap text
  * (measured against the column width less the cell padding). Cells inside merges are ignored,
- * as Excel does. A row without text gets the sheet's default height. Line heights follow
- * Calibri metrics, so other fonts are approximate.
+ * as Excel does. A row without text gets the sheet's default height. Line heights follow the
+ * font's family and size ({@link lineHeightPoints}).
  */
 export function autoFitRowHeight(
 	workbook: Workbook,
@@ -100,6 +64,9 @@ export function autoFitRowHeight(
 interface FitStyleInfo {
 	readonly wrap: boolean;
 	readonly sizePt: number;
+	/** One line of the cell's font on screen. */
+	readonly screenLine: number;
+	/** One line of the cell's font where the row is laid out (the printer when printing). */
 	readonly lineHeight: number;
 	readonly numFmt: string;
 	readonly plainFmt: boolean;
@@ -180,10 +147,12 @@ export function fitRowHeights(
 				alignment?.wrapText === true || horizontal === 'justify' || horizontal === 'distributed';
 			const numFmt = style.numFmt || 'General';
 			const view = print?.lineHeight ? fontView(baseFont, workbook.theme) : undefined;
+			const screenLine = lineHeightPoints(sizePt, fontFamilyName(baseFont, workbook.theme));
 			info = {
 				wrap,
 				sizePt,
-				lineHeight: (view && print?.lineHeight?.(sizePt, view)) ?? lineHeightPoints(sizePt),
+				screenLine,
+				lineHeight: (view && print?.lineHeight?.(sizePt, view)) ?? screenLine,
 				numFmt,
 				plainFmt: numFmt === 'General' || numFmt === '@',
 				horizontal,
@@ -241,13 +210,19 @@ export function fitRowHeights(
 				const text = cellTextForFit(workbook, cell, info.numFmt, showFormulas, showZeros, fmtOpts);
 				if (!text) continue;
 				let sizePt = info.sizePt;
+				let lineHeight = info.lineHeight;
 				if (cell.richText?.length && typeof value === 'string') {
 					sizePt = 0;
+					lineHeight = 0;
 					for (const run of cell.richText) {
 						const merged = mergeFont(info.baseFont, run.font);
 						const pt = merged.size && merged.size > 0 ? merged.size : 11;
 						if (pt > sizePt) sizePt = pt;
+						const runLine = lineHeightPoints(pt, fontFamilyName(merged, workbook.theme));
+						if (runLine > lineHeight) lineHeight = runLine;
 					}
+					// The cell's own line (printed, when printing) stands when no run needs more.
+					if (sizePt === info.sizePt && lineHeight <= info.screenLine) lineHeight = info.lineHeight;
 				}
 				let lines = literalLines;
 				if (info.wrap) {
@@ -272,7 +247,7 @@ export function fitRowHeights(
 								lines,
 								(info.fontView ??= fontView(info.baseFont, workbook.theme)),
 							)
-						: lines * (sizePt === info.sizePt ? info.lineHeight : lineHeightPoints(sizePt));
+						: lines * lineHeight;
 				if (height > tallest) tallest = height;
 			}
 		}
