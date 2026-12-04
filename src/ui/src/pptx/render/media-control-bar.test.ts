@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { disposePptxRenderStage } from '../dom/slide-stage';
 import {
 	attachMediaControlBar,
+	disposeMediaControlBars,
 	mediaControlBarEnabled,
 	mediaControlBarVisible,
 } from './media-control-bar';
@@ -81,5 +83,30 @@ describe('attachMediaControlBar', () => {
 		expect(bar.element.getAttribute('data-pptx-media-chrome')).toBe('control-bar');
 		bar.dispose();
 		host.remove();
+	});
+
+	it('is retired with the stage that holds it, so a dropped stage stops listening', () => {
+		const { host } = setup();
+		const stage = document.createElement('div');
+		stage.append(host);
+		document.body.append(stage);
+		const removed = vi.spyOn(document, 'removeEventListener');
+		disposePptxRenderStage(stage);
+		expect(removed).toHaveBeenCalledWith('pointermove', expect.any(Function), true);
+		expect(stage.querySelector('[data-pptx-media-bar]')).toBeNull();
+		// Idempotent: a second retirement finds nothing left to dispose.
+		removed.mockClear();
+		disposeMediaControlBars(stage);
+		expect(removed).not.toHaveBeenCalled();
+		stage.remove();
+	});
+
+	it('does not measure a host that has left the page', () => {
+		const { host, bar } = setup();
+		host.remove();
+		const measure = vi.spyOn(host, 'getBoundingClientRect');
+		document.dispatchEvent(new MouseEvent('pointermove', { clientX: 50, clientY: 50 }));
+		expect(measure).not.toHaveBeenCalled();
+		bar.dispose();
 	});
 });

@@ -10,7 +10,9 @@
  *
  * One imperative helper serves all five bindings: each hands it the element's
  * host box and the `<video>`/`<audio>` it already renders, plus whether the
- * element is selected, and disposes it with the component.
+ * element is selected, and disposes it with the component. A renderer that
+ * drops whole stages instead of components (the shared DOM renderer) retires
+ * them with {@link disposeMediaControlBars}.
  */
 import { MEDIA_CHROME_ATTRIBUTE, type MediaSurface } from './media-playback';
 
@@ -49,6 +51,20 @@ const BODY_STYLE =
 	'background:#262626;color:#fff;border-radius:4px;font:12px sans-serif;';
 const BUTTON_STYLE =
 	'all:unset;cursor:pointer;width:20px;text-align:center;line-height:20px;color:inherit;';
+
+/** Live bars by their element, for renderers that retire a whole stage at once. */
+const liveBars = new WeakMap<Element, MediaControlBar>();
+const BAR_SELECTOR = '[data-pptx-media-bar]';
+
+/**
+ * Dispose every control bar in `root` (itself included). Each bar listens on its document, so a
+ * stage that is dropped without this keeps its whole DOM alive and keeps measuring on every
+ * pointer move.
+ */
+export function disposeMediaControlBars(root: Element): void {
+	if (root.matches(BAR_SELECTOR)) liveBars.get(root)?.dispose();
+	for (const bar of root.querySelectorAll(BAR_SELECTOR)) liveBars.get(bar)?.dispose();
+}
 
 export function attachMediaControlBar(
 	host: HTMLElement,
@@ -112,6 +128,8 @@ export function attachMediaControlBar(
 		}
 	};
 	const onMove = (event: Event): void => {
+		// A detached host (kept by a framework cache, or dropped without a dispose) has no box.
+		if (!host.isConnected) return;
 		const pointer = event as MouseEvent;
 		setHovered(
 			within(host.getBoundingClientRect(), pointer) ||
@@ -151,13 +169,14 @@ export function attachMediaControlBar(
 	}
 	refresh();
 
-	return {
+	const control: MediaControlBar = {
 		element: bar,
 		setSelected(next) {
 			selected = next;
 			refresh();
 		},
 		dispose() {
+			liveBars.delete(bar);
 			doc.removeEventListener('pointermove', onMove, true);
 			doc.documentElement.removeEventListener('pointerleave', onLeaveDocument);
 			for (const type of mediaEvents) {
@@ -166,4 +185,6 @@ export function attachMediaControlBar(
 			bar.remove();
 		},
 	};
+	liveBars.set(bar, control);
+	return control;
 }

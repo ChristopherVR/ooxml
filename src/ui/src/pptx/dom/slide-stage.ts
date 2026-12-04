@@ -38,6 +38,7 @@ import type { ElementRenderErrorHandler, ElementRenderFailures } from '../index'
 import type { Translator } from '../i18n/translator';
 import { buildActiveXControlsOverlay } from './activex-controls-overlay';
 import { createEl } from './dom';
+import { disposeMediaControlBars } from '../render/media-control-bar';
 import { disposeChartPixelSubscriptions } from './chart-pixel-subscriptions';
 import type { ChartPartSelection, ElementRenderContext, ElementRendererRegistry } from './types';
 
@@ -273,7 +274,7 @@ export function renderSlideStage(options: SlideStageOptions): HTMLElement {
 					failures: options.elementRenderFailures,
 					onFailure: () => {
 						for (const orphan of renderedNodes?.splice(before) ?? []) {
-							disposeChartPixelSubscriptions(orphan);
+							disposePptxRenderStage(orphan);
 						}
 					},
 				},
@@ -380,7 +381,7 @@ export function renderSlideStage(options: SlideStageOptions): HTMLElement {
 		return stage;
 	} catch (error) {
 		// A nested group may fail before its already-rendered charts reach stage.
-		for (const node of renderedNodes ?? []) disposeChartPixelSubscriptions(node);
+		for (const node of renderedNodes ?? []) disposePptxRenderStage(node);
 		disposePptxRenderStage(stage);
 		throw error;
 	} finally {
@@ -431,6 +432,7 @@ function modelCallback<A extends unknown[]>(
  * Retire raw-DOM render subscriptions before removing/replacing a stage or host.
  * Idempotent; does not remove DOM, clear other viewers' caches or revoke URLs.
  */
-export function disposePptxRenderStage(stage: HTMLElement): void {
+export function disposePptxRenderStage(stage: Element): void {
 	disposeChartPixelSubscriptions(stage);
+	disposeMediaControlBars(stage);
 }

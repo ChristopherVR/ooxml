@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import type { PptxElement } from 'ooxml-core/pptx';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { createTranslator } from '../../i18n/translator';
 import { createElementRendererRegistry } from '../registry';
+import { disposePptxRenderStage } from '../slide-stage';
 import type { ElementRenderContext } from '../types';
 import { renderMediaElement } from './media';
 
@@ -56,21 +57,32 @@ const video = {
 
 const bar = (node: HTMLElement) => node.querySelector<HTMLElement>('[data-pptx-media-bar]');
 
+/** A stage on the page holding `node`, retired after the test as the viewer retires it. */
+function mount(node: HTMLElement): HTMLElement {
+	const stage = document.createElement('div');
+	stage.append(node);
+	document.body.append(stage);
+	return node;
+}
+
+afterEach(() => {
+	disposePptxRenderStage(document.body);
+	document.body.replaceChildren();
+});
+
 describe('vanilla media control bar', () => {
 	it('is hidden at rest, with no native transport', () => {
-		const node = renderMediaElement(video, 0, context()) as HTMLElement;
+		const node = mount(renderMediaElement(video, 0, context()) as HTMLElement);
 		expect(bar(node)?.hidden).toBe(true);
 		expect(node.querySelector('video')?.controls).toBe(false);
 	});
 
 	it('shows for a selected element and on hover', () => {
-		const selected = renderMediaElement(
-			video,
-			0,
-			context({ selectedElementIds: new Set(['v1']) }),
-		) as HTMLElement;
+		const selected = mount(
+			renderMediaElement(video, 0, context({ selectedElementIds: new Set(['v1']) })) as HTMLElement,
+		);
 		expect(bar(selected)?.hidden).toBe(false);
-		const node = renderMediaElement(video, 0, context()) as HTMLElement;
+		const node = mount(renderMediaElement(video, 0, context()) as HTMLElement);
 		pointerOver(node, true);
 		expect(bar(node)?.hidden).toBe(false);
 	});

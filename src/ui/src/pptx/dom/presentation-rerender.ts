@@ -1,5 +1,6 @@
 import type { PptxElement } from 'ooxml-core/pptx';
 
+import { disposeMediaControlBars } from '../render/media-control-bar';
 import type { ElementRenderContext } from './types';
 import {
 	adoptChartPixelSubscription,
@@ -73,6 +74,7 @@ export function reRenderPresentationElements(
 			old.replaceChildren(...Array.from(fresh.childNodes));
 		} else {
 			disposeChartPixelSubscriptions(old);
+			disposeMediaControlBars(old);
 			old.replaceWith(fresh);
 		}
 	}
