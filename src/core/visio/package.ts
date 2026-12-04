@@ -1,5 +1,4 @@
-import type JSZip from 'jszip';
-import { openZip } from '../opc/zip-limits';
+import { inflateRawCapped } from '../opc/inflate-raw';
 import { parseReadOnlyXml, parseXml, xmlEncodingOf } from '../xml/index';
 import {
 	DEFAULTS,
@@ -8,7 +7,6 @@ import {
 	safePath,
 	decodePath,
 	crc32,
-	visioZipLimits,
 	type Entry,
 	type VisioPackageLimits,
 	type VisioPackageRelationship,
@@ -54,7 +52,8 @@ export class VisioPackage {
 	/** Estimated heap of the XML this package has parsed, one copy of each part. */
 	xmlHeap = 0;
 	private constructor(
-		private readonly zip: JSZip,
+		/** The validated archive, owned by this reader; parts inflate from it on first read. */
+		private readonly bytes: Uint8Array,
 		private readonly entries: Map<string, Entry>,
 		private readonly limits: VisioPackageLimits,
 		private readonly deadline: number,
@@ -92,16 +91,12 @@ export class VisioPackage {
 		// Own the bytes so the caller cannot mutate names or sizes after validation.
 		const bytes = new Uint8Array(source);
 		try {
+			// One reader validates every central and local header; parts are inflated from the
+			// entries it recorded, so no second zip parser can see different names or sizes.
 			const entries = inspectZipHeaders(bytes, limits, fail, check);
-			const zip = await openZip(bytes, visioZipLimits(limits));
 			check();
-			if (
-				Object.keys(zip.files).length !== entries.size ||
-				Object.keys(zip.files).some((name) => !entries.has(name))
-			)
-				fail('ZIP_MISMATCH', 'ZIP loader changed validated entry names');
 			return new VisioPackage(
-				zip,
+				bytes,
 				entries,
 				limits,
 				deadline,
@@ -204,81 +199,61 @@ export class VisioPackage {
 	}
 
 	private async loadBytes(path: string): Promise<Uint8Array> {
-		const entry = this.entries.get(path),
-			file = this.zip.file(path);
-		if (!entry || entry.directory || !file)
-			return fail('MISSING_PART', `Missing package part: ${path}`);
-		// JSZip's public stream API avoids its unbounded async()/accumulate() allocation.
-		return new Promise<Uint8Array>((resolve, reject) => {
-			const stream = (
-				file as JSZip.JSZipObject & {
-					internalStream(type: 'uint8array'): JSZip.JSZipStreamHelper<Uint8Array>;
+		const entry = this.entries.get(path);
+		if (!entry || entry.directory) return fail('MISSING_PART', `Missing package part: ${path}`);
+		this.check();
+		const raw = this.bytes.subarray(entry.dataOffset, entry.dataOffset + entry.compressed);
+		let result: Uint8Array;
+		if (entry.method === 0) {
+			// The headers hold a stored entry's size to its declared one, within every limit. A copy:
+			// a part must not keep the whole archive alive.
+			result = raw.slice();
+		} else {
+			const limits = this.limits;
+			const ratioBound = Math.max(1, entry.compressed) * limits.maxCompressionRatio;
+			const leftOfTotal = limits.maxTotalBytes - this.totalOutput;
+			const inflate = (cap: number, overflow: (produced: number) => Error) => {
+				try {
+					return inflateRawCapped(raw, Math.max(0, cap), overflow, {
+						maxTransientBytes: limits.maxEntryBytes,
+					});
+				} catch (error) {
+					if (error instanceof VisioPackageError) throw error;
+					return fail('INVALID_ZIP', `Cannot inflate ${path}: ${String(error)}`);
 				}
-			).internalStream('uint8array');
-			let chunks: Uint8Array[] = [],
-				size = 0,
-				crc = 0xffffffff,
-				settled = false;
-			const abort = (error: unknown) => {
-				if (settled) return;
-				settled = true;
-				stream.pause();
-				chunks = [];
-				clearTimeout(timer);
-				reject(
-					error instanceof VisioPackageError
-						? error
-						: new VisioPackageError('INVALID_ZIP', `Cannot inflate ${path}: ${String(error)}`),
-				);
 			};
-			const timer = setTimeout(
-				() =>
-					abort(
-						new VisioPackageError('LIMIT_RUNTIME', 'Visio package processing deadline exceeded'),
-					),
-				Math.max(1, this.deadline - Date.now()),
+			// Inflating stops at the declared size. An entry that runs past it is inflated again up to
+			// the nearest limit, at most `maxEntryBytes`, only to name the limit it breaks.
+			const pastDeclared = new VisioPackageError(
+				'ZIP_MISMATCH',
+				`Actual ZIP entry exceeds declared size: ${path}`,
 			);
-			stream
-				.on('data', (chunk: Uint8Array) => {
-					if (settled) return;
-					try {
-						this.check();
-						size += chunk.length;
-						this.totalOutput += chunk.length;
-						if (size > this.limits.maxEntryBytes)
-							fail('LIMIT_ENTRY', `Actual inflated entry exceeds limit: ${path}`);
-						if (this.totalOutput > this.limits.maxTotalBytes)
-							fail('LIMIT_TOTAL', 'Actual inflated ZIP total exceeds limit');
-						if (size > Math.max(1, entry.compressed) * this.limits.maxCompressionRatio)
-							fail('LIMIT_RATIO', `Actual ZIP compression ratio exceeds limit: ${path}`);
-						if (size > entry.size)
-							fail('ZIP_MISMATCH', `Actual ZIP entry exceeds declared size: ${path}`);
-						crc = crc32(chunk, crc);
-						chunks.push(chunk);
-					} catch (error) {
-						abort(error);
-					}
-				})
-				.on('error', abort)
-				.on('end', () => {
-					if (settled) return;
-					if (size !== entry.size || (crc ^ 0xffffffff) >>> 0 !== entry.crc) {
-						abort(new VisioPackageError('ZIP_MISMATCH', `Inflated size or CRC mismatch: ${path}`));
-						return;
-					}
-					settled = true;
-					clearTimeout(timer);
-					const result = new Uint8Array(size);
-					let offset = 0;
-					for (const chunk of chunks) {
-						result.set(chunk, offset);
-						offset += chunk.length;
-					}
-					chunks = [];
-					resolve(result);
-				})
-				.resume();
-		});
+			try {
+				result = inflate(Math.min(entry.size, leftOfTotal), () => pastDeclared);
+			} catch (error) {
+				if (error !== pastDeclared) throw error;
+				const limit = Math.min(limits.maxEntryBytes, leftOfTotal, ratioBound);
+				inflate(limit, (produced) => {
+					if (produced > limits.maxEntryBytes)
+						return new VisioPackageError(
+							'LIMIT_ENTRY',
+							`Actual inflated entry exceeds limit: ${path}`,
+						);
+					if (produced > leftOfTotal)
+						return new VisioPackageError('LIMIT_TOTAL', 'Actual inflated ZIP total exceeds limit');
+					return new VisioPackageError(
+						'LIMIT_RATIO',
+						`Actual ZIP compression ratio exceeds limit: ${path}`,
+					);
+				});
+				throw pastDeclared;
+			}
+		}
+		this.totalOutput += result.byteLength;
+		this.check();
+		if (result.byteLength !== entry.size || (crc32(result) ^ 0xffffffff) >>> 0 !== entry.crc)
+			fail('ZIP_MISMATCH', `Inflated size or CRC mismatch: ${path}`);
+		return result;
 	}
 
 	private async loadXml(path: string): Promise<Element> {

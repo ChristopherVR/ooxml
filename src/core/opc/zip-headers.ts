@@ -34,6 +34,10 @@ export interface ZipEntryHeader {
 	size: number;
 	crc: number;
 	directory: boolean;
+	/** `0` (STORE) or `8` (DEFLATE). */
+	method: number;
+	/** Where the entry's compressed bytes start in the inspected archive. */
+	dataOffset: number;
 }
 
 /** Inspect central AND local headers before JSZip can sanitize names or inflate anything. */
@@ -175,7 +179,7 @@ export function inspectZipHeaders(
 		}
 		if (dataEnd > centralStart) fail('ZIP_MISMATCH', 'ZIP entry overlaps the central directory');
 		spans.push({ start: local, end: dataEnd });
-		entries.set(name, { name, compressed, size, crc, directory });
+		entries.set(name, { name, compressed, size, crc, directory, method, dataOffset: dataStart });
 		offset += 46 + nameLength + extraLength + commentLength;
 	}
 	if (offset !== end) fail('INVALID_ZIP', 'Central directory length or count mismatch');
