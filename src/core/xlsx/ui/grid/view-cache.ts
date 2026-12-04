@@ -102,10 +102,13 @@ export class CellViewCache {
 		const sheet = this.#source.sheet();
 		if (!workbook || !sheet?.conditionalFormats.length) return undefined;
 		try {
+			// One read scope per evaluator: the ranges and aggregates its formulas read are kept
+			// until the next model change drops this evaluator.
+			const evaluate = session?.calc.readScope();
 			this.#cf = createConditionalFormatEvaluator(
 				workbook,
 				this.#source.sheetIndex(),
-				(formula, at) => (session ? session.calc.evaluate(formula, at) : null),
+				(formula, at) => (evaluate ? evaluate(formula, at) : null),
 			);
 		} catch {
 			this.#cf = undefined;

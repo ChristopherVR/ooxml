@@ -46,6 +46,13 @@ export interface CalcEngine {
 	recalculateFilterDependents(sheet?: number): void;
 	/** Evaluates an ad hoc formula at a position (status bar, conditional formats, validation). */
 	evaluate(formula: string, at: CellPosition): CellValue;
+	/**
+	 * An ad hoc evaluator for many formulas over the same values (conditional formats across a
+	 * viewport): range reads, aggregates and exact lookups are kept between its calls, as within
+	 * one recalculation, and dropped when the engine recalculates or is told of a change. Make a
+	 * new scope after changing the workbook without telling the engine.
+	 */
+	readScope(): (formula: string, at: CellPosition) => CellValue;
 	/** Forgets the dependency graph (after structural edits); the next recalculation rebuilds it. */
 	invalidate(): void;
 	/**

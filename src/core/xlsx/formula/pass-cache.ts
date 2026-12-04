@@ -86,6 +86,11 @@ export class PassCache {
 		this.results.clear();
 	}
 
+	/** How many entries are kept (to bound a long-lived read scope). */
+	size(): number {
+		return this.blocks.size + this.searches.size + this.results.size;
+	}
+
 	/** `read()`, kept in `entries` unless it saw a formula in progress or a `clear`. */
 	remember<T>(entries: Map<string, T>, key: string, read: () => T): T {
 		if (!this.state.active()) return read();

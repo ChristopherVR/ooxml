@@ -50,6 +50,13 @@ export abstract class EngineHost implements EvalHost {
 		active: () => !!this.pending && !this.iterating,
 		cycleReads: () => this.cycleReads,
 	});
+	/**
+	 * Read scope caches (see `CalcEngine.readScope`) keep what ad hoc formulas read until this
+	 * changes: it moves whenever stored values may have changed.
+	 */
+	protected valueGeneration = 0;
+	/** The cache of the read scope evaluating now, outside a recalculation. */
+	protected scopeCache: PassCache | undefined;
 	/** Counts reads that hit a formula still being evaluated (a circular reference). */
 	protected cycleReads = 0;
 	protected computeDepth = 0;
@@ -126,8 +133,9 @@ export abstract class EngineHost implements EvalHost {
 	 */
 	readBlock(sheet: number, range: CellRange): Matrix {
 		const { start, end } = range;
-		return this.passCache.remember(
-			this.passCache.blocks,
+		const cache = this.readCache();
+		return cache.remember(
+			cache.blocks,
 			`${sheet}:${start.row}:${start.col}:${end.row}:${end.col}`,
 			() =>
 				Matrix.build(end.row - start.row + 1, end.col - start.col + 1, (r, c) =>
@@ -137,7 +145,8 @@ export abstract class EngineHost implements EvalHost {
 	}
 
 	memoized(key: string, compute: () => Value): Value {
-		return this.passCache.remember(this.passCache.results, key, compute);
+		const cache = this.readCache();
+		return cache.remember(cache.results, key, compute);
 	}
 
 	findExact(
@@ -148,7 +157,12 @@ export abstract class EngineHost implements EvalHost {
 		reverse: boolean,
 		rule: TextRule,
 	): number | undefined {
-		return this.passCache.findExact(vector, length, read, lookup, reverse, rule);
+		return this.readCache().findExact(vector, length, read, lookup, reverse, rule);
+	}
+
+	/** The pass's cache during a recalculation, else the read scope's (if one is evaluating). */
+	private readCache(): PassCache {
+		return this.pending ? this.passCache : (this.scopeCache ?? this.passCache);
 	}
 
 	forEachStored(
@@ -215,7 +229,11 @@ export abstract class EngineHost implements EvalHost {
 
 	waitForFunction(ready: Promise<void>): void {
 		if (this.pending) this.options.waitForFunction?.(ready);
-		else this.options.waitForAdHocFunction?.(ready);
+		else {
+			// What was read around code still loading must not outlive this evaluation.
+			this.scopeCache?.clear();
+			this.options.waitForAdHocFunction?.(ready);
+		}
 	}
 
 	// ---- graph ----

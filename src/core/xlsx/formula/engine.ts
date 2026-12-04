@@ -12,6 +12,7 @@ import type { CalcEngine, CalcEngineOptions, CalculationStop, CellPosition } fro
 import { rangeHas, sameRange } from './engine-util';
 import { evaluateNode } from './evaluator';
 import { analyze, type FormulaNode } from './graph';
+import { PassCache } from './pass-cache';
 import { implicitIntersection, toMatrix } from './references';
 import { CalculationStopped } from './recalc-limits';
 import { clearFootprint, isSpilledCell } from './spill';
@@ -59,6 +60,9 @@ export {
 	type WebserviceProvider,
 } from './engine-types';
 
+/** Entries a read scope keeps before starting over (relative ranges never repeat). */
+const MAX_SCOPE_ENTRIES = 4096;
+
 class Engine extends EngineStructure implements CalcEngine {
 	private preparation: GraphPreparation | undefined;
 	/** The prepared formulas the first recalculation checks (see `trustsStoredValues`). */
@@ -78,6 +82,7 @@ class Engine extends EngineStructure implements CalcEngine {
 	}
 
 	discardPreparation(): void {
+		this.valueGeneration++;
 		if (!this.fresh || this.needsFull) return;
 		this.preparation = undefined;
 		this.prepared = undefined;
@@ -270,6 +275,7 @@ class Engine extends EngineStructure implements CalcEngine {
 	}
 
 	private begin(): void {
+		this.valueGeneration++;
 		this.stopped = undefined;
 		this.limits.begin();
 	}
@@ -340,6 +346,7 @@ class Engine extends EngineStructure implements CalcEngine {
 	}
 
 	invalidate(): void {
+		this.valueGeneration++;
 		this.structuralSeeds.clear();
 		this.releaseAllSpills();
 		this.preparation = undefined;
@@ -376,6 +383,26 @@ class Engine extends EngineStructure implements CalcEngine {
 		const frame = this.frameFor(at.sheet, at.row, at.col, undefined);
 		const scalar = implicitIntersection(value, frame);
 		return typeof scalar === 'number' && !Number.isFinite(scalar) ? ERR.NUM : scalar;
+	}
+
+	readScope(): (formula: string, at: CellPosition) => CellValue {
+		const cache = new PassCache({ active: () => true, cycleReads: () => this.cycleReads });
+		let generation = this.valueGeneration;
+		return (formula, at) => {
+			if (generation !== this.valueGeneration || cache.size() > MAX_SCOPE_ENTRIES) {
+				cache.clear();
+				generation = this.valueGeneration;
+			}
+			// Inside a recalculation the pass's own cache applies.
+			if (this.pending) return this.evaluate(formula, at);
+			const outer = this.scopeCache;
+			this.scopeCache = cache;
+			try {
+				return this.evaluate(formula, at);
+			} finally {
+				this.scopeCache = outer;
+			}
+		};
 	}
 
 	evaluateArray(formula: string, at: CellPosition): CellValue[][] {

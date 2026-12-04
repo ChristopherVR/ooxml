@@ -298,12 +298,9 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 				omit('drawing', 'The sheet has drawings but no printable cell range.');
 			continue;
 		}
-		const cf = createConditionalFormatEvaluator(
-			printValues,
-			index,
-			(formula, at) => calc.evaluate(formula, at),
-			{ calcPrint: calcProfile },
-		);
+		const cf = createConditionalFormatEvaluator(printValues, index, calc.readScope(), {
+			calcPrint: calcProfile,
+		});
 		const tableStyleAt = calcProfile ? calcTableStyles(workbook, sheet) : undefined;
 		const pivotView = calcPivots[index];
 		const overlay = sparklineGroups.length ? new SheetOverlayIndex(sheet) : undefined;
