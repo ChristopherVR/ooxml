@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { encode as encodeJpeg } from 'jpeg-js';
 import { decodeBmp } from './bmp-inspection';
 import { RASTER_IMAGE_LIMITS } from './raster-image';
-import { decodeTiffPicture, inspectTiff } from './tiff-picture';
+import { decodeTiffPicture } from './tiff-decode';
+import { inspectTiff } from './tiff-picture';
 
 const faxCases = JSON.parse(
 	readFileSync(new URL('../pdf/__fixtures__/ccitt.json', import.meta.url), 'utf8'),

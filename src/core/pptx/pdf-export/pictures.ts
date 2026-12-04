@@ -146,8 +146,10 @@ async function decodePptxPictureBytes(bytes: Uint8Array): Promise<PdfImageResour
 		}
 	} else if (bytes[0] === bytes[1] && (bytes[0] === 0x49 || bytes[0] === 0x4d)) {
 		try {
-			const { decodeTiffPicture, hasTiffSignature, inspectTiff } =
-				await import('../../drawingml/tiff-picture');
+			const [{ hasTiffSignature, inspectTiff }, { decodeTiffPicture }] = await Promise.all([
+				import('../../drawingml/tiff-picture'),
+				import('../../drawingml/tiff-decode'),
+			]);
 			const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 			if (hasTiffSignature(view)) {
 				const { width, height, rgb, alpha } = await decodeTiffPicture(

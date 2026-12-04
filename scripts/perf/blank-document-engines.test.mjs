@@ -116,6 +116,8 @@ const ENGINES = {
 		/^src\/ui\/src\/(?:smartart\/|docx\/smartart-(?:kit|controller|view|commands|dialog|format-galleries)\.ts)/,
 	// The chart Format pane and Edit Data elements (`registerControls` leaves them to the chart UI).
 	'the chart editing elements': /^src\/ui\/src\/chart\/(?:format-pane|data-sheet)\.(?:ts|css)$/,
+	// The TIFF decoder (pixels and PNG): a reader inspects a TIFF picture without it.
+	'the TIFF decoder': /^src\/core\/drawingml\/tiff-(?:decode|color)\.ts$/,
 	// Word's SmartArt reader and writers.
 	'the Word SmartArt reader and writers':
 		/^src\/core\/docx\/diagram-(?:resolve|save|cache|edit|data-xml)\.ts$/,
@@ -170,6 +172,7 @@ const PRODUCTS = {
 			'the legacy binary readers',
 			'the chart editing elements',
 			'the collaboration runtime',
+			'the TIFF decoder',
 		],
 	},
 	// A drawing is read in the parse worker, which loads the .vsd reader only for a .vsd file and

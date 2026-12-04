@@ -3,7 +3,6 @@ import { VisioPackage, VisioPackageError } from './package';
 import { children, type Report } from './sheet';
 import { inspectPicture, inspectPictureInput, type VisioPictureInfo } from './picture-inspection';
 import { svgPictureBytes } from '../drawingml/static-svg-picture';
-import { tiffPictureToPng } from '../drawingml/tiff-picture';
 import type { VisioImage } from './model';
 
 export type { VisioPictureInfo } from './picture-inspection';
@@ -163,6 +162,8 @@ async function prepareImage(
 				'image-limit',
 				'Document TIFF previews exceed the decoded pixel limit.',
 			);
+		// The decoder loads with the first TIFF picture; a drawing without one never downloads it.
+		const { tiffPictureToPng } = await import('../drawingml/tiff-decode');
 		const preview = await tiffPictureToPng(info.tiff);
 		cache.tiffPreviewBytes += preview.length;
 		if (
