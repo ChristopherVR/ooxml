@@ -8,7 +8,7 @@ import { Checker } from './validate-issues';
 
 afterEach(() => vi.restoreAllMocks());
 
-/** Calls of `structuredClone` on a whole document model while `run` runs. */
+/** Calls of `structuredClone` on a whole document model while `run` runs (the load base is a plain copy). */
 async function modelCopies(run: () => Promise<unknown>): Promise<number> {
 	const clone = vi.spyOn(globalThis, 'structuredClone');
 	try {
@@ -21,11 +21,11 @@ async function modelCopies(run: () => Promise<unknown>): Promise<number> {
 }
 
 describe('docx load and save work', () => {
-	it('copies the model once to load, and never to save it or an edited copy', async () => {
+	it('never structured-clones the whole model to load, save it or save an edited copy', async () => {
 		const body = Array.from({ length: 50 }, (_, index) => p(`Paragraph ${index}`)).join('');
 		const bytes = await docx(body);
 		let loaded!: Awaited<ReturnType<typeof loadDocx>>;
-		expect(await modelCopies(async () => (loaded = await loadDocx(bytes)))).toBe(1);
+		expect(await modelCopies(async () => (loaded = await loadDocx(bytes)))).toBe(0);
 		expect(await modelCopies(() => loaded.save())).toBe(0);
 		const edited: DocumentModel = { ...loaded.model, blocks: loaded.model.blocks.slice(1) };
 		let saved!: Uint8Array;

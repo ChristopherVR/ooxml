@@ -21,6 +21,7 @@ import {
 } from '../opc/index';
 import { buildXml, children, first, getW, parseReadOnly, parseXml, type XmlDocument } from './xml';
 import { remember, saveDocx } from './save';
+import { clonePlain } from './deep-clone';
 import { sourceBookmarkEnds } from './bookmarks';
 import { parseParagraphStyleCatalog } from './paragraph-styles';
 import { implicitNormalParagraphStyles, implicitNormalRunStyles } from './default-styles';
@@ -415,7 +416,7 @@ export async function readPackage(
 		...(document instanceof LiteDocument
 			? {}
 			: { sourceDocument: { ref: new WeakRef(document), serialize: buildXml } }),
-		base: structuredClone(model),
+		base: clonePlain(model),
 	};
 	remember(model, context);
 	return { model, context, media };
