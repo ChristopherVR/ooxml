@@ -42,6 +42,7 @@ describe('floating tables and header/footer picture wrapping (#589, #593-#596)',
 			},
 			blocks: [],
 			warnings: [],
+			compatibilityMode: 15,
 		};
 		const withWrap = flowStory(
 			model,
@@ -112,6 +113,62 @@ describe('floating tables and header/footer picture wrapping (#589, #593-#596)',
 			() => {},
 		);
 		expect(withWrap.heightPx).toBeGreaterThan(withNone.heightPx + 35);
+	});
+
+	it('leaves header and footer text over their own wrapping pictures before compatibility mode 15', () => {
+		const story = (wrap: 'none' | 'topAndBottom' | 'square', compatibilityMode?: number) =>
+			flowStory(
+				{
+					page: {
+						width: 600,
+						height: 800,
+						marginTop: 72,
+						marginRight: 72,
+						marginBottom: 72,
+						marginLeft: 72,
+					},
+					blocks: [],
+					warnings: [],
+					...(compatibilityMode !== undefined ? { compatibilityMode } : {}),
+				},
+				[
+					{
+						type: 'paragraph',
+						id: 'f1',
+						runs: [
+							{
+								text: '',
+								image: {
+									relId: 'rId1',
+									partName: 'word/media/img1.png',
+									contentType: 'image/png',
+									widthPx: 456,
+									heightPx: 40,
+									anchored: true,
+									placement: {
+										wrap,
+										relativeFrom: 'margin',
+										relativeFromV: 'paragraph',
+										offsetYPx: 4,
+									},
+								},
+							},
+							{ text: 'www.example.com' },
+						],
+					},
+				],
+				456,
+				measurer,
+				{},
+				() => {},
+			).heightPx;
+		// Word 16 lays the header or footer of a document without compatibility mode 15 (no mode, 11,
+		// 12 or 14) out as if its pictures did not wrap; they still wrap the body.
+		for (const mode of [undefined, 11, 12, 14]) {
+			expect(story('topAndBottom', mode)).toBe(story('none', mode));
+			expect(story('square', mode)).toBe(story('none', mode));
+		}
+		expect(story('topAndBottom', 15)).toBeGreaterThan(story('none', 15) + 35);
 	});
 
 	it('#593: keeps a negative-offset floating table pinned when the previous line moves below it', () => {
