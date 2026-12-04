@@ -27,6 +27,11 @@ export function pageReferenceTargets(model: DocumentModel): ReadonlyMap<string, 
 				if (names.delete(key)) targets.set(key, paragraph.id);
 			}
 		}
+		// A bookmark whose start sits between blocks takes the page of the paragraph it opens.
+		for (const [name, id] of model.blockBookmarks ?? []) {
+			const key = name.toLowerCase();
+			if (names.delete(key)) targets.set(key, id);
+		}
 	}
 	return targets;
 }

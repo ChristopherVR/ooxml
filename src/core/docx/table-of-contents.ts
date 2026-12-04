@@ -2,6 +2,7 @@
 // Table of contents fields (`TOC \o "1-3"`): builds entries from heading paragraphs and finds or
 // refreshes an existing TOC field that spans body paragraphs.
 import { expectDefined } from './expect-defined';
+import { blockBookmarksByParagraph } from './block-bookmarks';
 import { fieldName } from './field-runs';
 import { resolveParagraphFormatting } from './paragraph-styles';
 import { tocSwitches, type TocSwitches } from './toc-switches';
@@ -169,13 +170,17 @@ export function tocBookmarks(
 			paragraphs.set(paragraph.id, paragraph);
 			for (const name of paragraph.bookmarks ?? []) used.add(name);
 		}
+	for (const [name] of model.blockBookmarks ?? []) used.add(name);
+	// A heading's `_Toc` bookmark may start just before it, between blocks.
+	const between = blockBookmarksByParagraph(model);
 	const bookmarks = new Map<string, string>();
 	const added = new Map<string, string>();
 	let seed = 100000000;
 	for (const entry of entries) {
-		const existing = paragraphs
-			.get(entry.blockId)
-			?.bookmarks?.find((name) => name.startsWith('_Toc'));
+		const existing = [
+			...(between.get(entry.blockId) ?? []),
+			...(paragraphs.get(entry.blockId)?.bookmarks ?? []),
+		].find((name) => name.startsWith('_Toc'));
 		if (existing) {
 			bookmarks.set(entry.blockId, existing);
 			continue;

@@ -178,6 +178,13 @@ export interface DocumentModel {
 	packageInformation?: import('./package-information').PackageInformation;
 	/** Existing bookmarks crossing paragraphs, as `[name, closingParagraphId]` pairs. */
 	sourceBookmarkEnds?: [string, string][];
+	/**
+	 * Bookmarks whose `w:bookmarkStart` sits between blocks of the body (a child of `w:body`,
+	 * `w:tc` or `w:sdtContent`), as `[name, paragraphId]` pairs naming the paragraph each opens, as
+	 * Word reads them. Read only: paragraph `bookmarks` do not list them and their markers stay
+	 * where they are on save. Cross-references (REF, PAGEREF) and PDF links find them.
+	 */
+	blockBookmarks?: [string, string][];
 	/** Mail merge template settings and source relationship targets. */
 	mailMerge?: import('./mail-merge/settings').MailMergeSettings;
 	/** Whether `settings.xml` requests separate even-page headers/footers (`w:evenAndOddHeaders`). */

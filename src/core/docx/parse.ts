@@ -23,6 +23,7 @@ import { buildXml, children, first, getW, parseReadOnly, parseXml, type XmlDocum
 import { remember, saveDocx } from './save';
 import { clonePlain } from './deep-clone';
 import { sourceBookmarkEnds } from './bookmarks';
+import { blockBookmarkTargets } from './block-bookmarks';
 import { parseParagraphStyleCatalog } from './paragraph-styles';
 import { implicitNormalParagraphStyles, implicitNormalRunStyles } from './default-styles';
 import { parseBlocksFromContainer } from './block-parser';
@@ -183,6 +184,8 @@ export async function readPackage(
 	if (scanned.has('bookmarkEnd')) {
 		const ends = sourceBookmarkEnds(blocks);
 		if (ends.length) model.sourceBookmarkEnds = ends;
+		const starts = blockBookmarkTargets(blocks);
+		if (starts.length) model.blockBookmarks = starts;
 	}
 	if (signatures) model.signatures = signatures;
 	const stylesFile = zip.file(documentPartPath(drawings.rels, 'styles', 'word/styles.xml'));

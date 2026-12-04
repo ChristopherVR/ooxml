@@ -18,6 +18,7 @@ import {
 	type TextRun,
 } from '../index';
 import { reviewSourceLength } from '../layout/index';
+import { blockBookmarksByParagraph } from '../block-bookmarks';
 import { hyperlinkPolicy } from '../../opc/index';
 import type {
 	PdfDestination,
@@ -181,17 +182,22 @@ export class DocxPdfNavigation {
 	readonly #bookmarks: PdfOutlineItem[] = [];
 	readonly #links: PendingLink[] = [];
 	readonly #seen = new Set<string>();
+	/** Bookmarks whose start sits between blocks, by the paragraph each opens. */
+	readonly #blockBookmarks: Map<string, string[]>;
 	constructor(
 		readonly model: DocumentModel,
 		readonly bookmarks: DocxPdfBookmarks,
 		readonly mode: ReviewDisplayMode,
-	) {}
+	) {
+		this.#blockBookmarks = blockBookmarksByParagraph(model);
+	}
 
 	/** Records where a paragraph starts: its bookmarks and, if it is a heading, its outline entry. */
 	paragraphStart(paragraph: Paragraph, dest: PdfDestination): void {
 		if (this.#seen.has(paragraph.id)) return;
 		this.#seen.add(paragraph.id);
-		for (const name of paragraph.bookmarks ?? []) {
+		const blockBookmarks = this.#blockBookmarks.get(paragraph.id) ?? [];
+		for (const name of [...blockBookmarks, ...(paragraph.bookmarks ?? [])]) {
 			if (this.#destinations.has(name)) continue;
 			this.#destinations.set(name, dest);
 			if (this.bookmarks === 'wordBookmarks' && !name.startsWith('_'))

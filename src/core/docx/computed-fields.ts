@@ -87,15 +87,21 @@ export const COMPUTED_FIELD_NAMES: ReadonlySet<string> = new Set([
 
 /**
  * The bookmark names (lower case) of `blocks`, the text boxes anchored in them included: a
- * cross-reference to a heading inside a text box finds its bookmark in Word.
+ * cross-reference to a heading inside a text box finds its bookmark in Word. `between` are the
+ * bookmarks whose start sits between blocks (`DocumentModel.blockBookmarks`).
  */
-function bookmarkNames(blocks: readonly Block[]): Set<string> {
+function bookmarkNames(
+	blocks: readonly Block[],
+	between: readonly [string, string][] = [],
+): Set<string> {
 	return new Set(
-		documentParagraphs(blocks).flatMap((paragraph) =>
-			[...(paragraph.bookmarks ?? []), ...textBoxBookmarks(paragraph)].map((name) =>
-				name.toLowerCase(),
-			),
-		),
+		[
+			...documentParagraphs(blocks).flatMap((paragraph) => [
+				...(paragraph.bookmarks ?? []),
+				...textBoxBookmarks(paragraph),
+			]),
+			...between.map(([name]) => name),
+		].map((name) => name.toLowerCase()),
 	);
 }
 
@@ -135,7 +141,7 @@ export function computedFields(
 				}
 				const target = fieldTokens(field.instr)[1];
 				if (target?.kind !== 'text' || !target.value) return undefined;
-				bookmarks ??= bookmarkNames(options.bookmarkBlocks);
+				bookmarks ??= bookmarkNames(options.bookmarkBlocks, model.blockBookmarks);
 				if (bookmarks.has(target.value.toLowerCase())) return undefined;
 				return {
 					text:

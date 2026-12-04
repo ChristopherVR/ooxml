@@ -11,6 +11,7 @@ import { parseTable as parseTableWithFidelity } from './parse-table';
 import { parseDrawing, type DrawingContext } from './drawing';
 import { resolveHyperlink, parseSimpleHyperlinkField } from './hyperlink';
 import { paragraphBookmarkNames } from './bookmarks';
+import { blockBookmarkReader } from './block-bookmarks';
 import {
 	readBlockPermissionMarkers,
 	readParagraphPermissionMarkers,
@@ -335,6 +336,7 @@ function parseContainer(
 	fields: FieldResultMetadata | undefined,
 ): Block[] {
 	const blocks: Block[] = [];
+	const bookmarks = blockBookmarkReader();
 	let markers: XmlElement[] = [];
 	let index = 0;
 	for (const { element: node, control, outer } of flatChildren(container, [
@@ -342,9 +344,14 @@ function parseContainer(
 		'tbl',
 		'permStart',
 		'permEnd',
+		'bookmarkStart',
 	])) {
 		if (named(node, 'permStart') || named(node, 'permEnd')) {
 			markers.push(node);
+			continue;
+		}
+		if (named(node, 'bookmarkStart')) {
+			bookmarks.marker(node);
 			continue;
 		}
 		const block = named(node, 'p')
@@ -356,8 +363,10 @@ function parseContainer(
 			readBlockPermissionMarkers(markers, blocks.at(-1), block);
 			markers = [];
 		}
+		bookmarks.block(block);
 		blocks.push(block);
 	}
+	bookmarks.end();
 	readBlockPermissionMarkers(markers, blocks.at(-1));
 	resolvePermissions(blocks);
 	return blocks;

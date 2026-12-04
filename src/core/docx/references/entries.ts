@@ -47,6 +47,8 @@ export function referenceEntries(model: DocumentModel) {
 		}
 		return paragraph;
 	});
+	for (const [name, id] of model.blockBookmarks ?? [])
+		if (!bookmarks.has(name)) bookmarks.set(name, { start: id, end: id });
 	return { entries, bookmarks };
 }
 

@@ -14,7 +14,8 @@ import { canEditTableStructure, canRestructureTable } from './table-structure-ch
 import { MAX_GRID_SPAN, tableGrid } from './table-grid';
 import { rowRevision } from './parse-revisions';
 import type { ContentControl } from './content-control-model';
-import { flatCellParagraphs, flatCells, flatRows } from './parse-content-control';
+import { flatCells, flatChildren, flatRows } from './parse-content-control';
+import { blockBookmarkReader } from './block-bookmarks';
 import { isStJcTable, isStTextDirection, isStVerticalJc } from './generated/wml-simple-types';
 import { enumValue } from './parse-diagnostics';
 import {
@@ -92,16 +93,24 @@ function parseCell(
 	control?: ContentControl,
 ): TableCell {
 	const props = first(cell, 'tcPr');
-	const result: TableCell = {
-		paragraphs: flatCellParagraphs(cell).map(
-			({ element, control: paragraphControl, outer }, pi) => {
-				const paragraph = parseParagraph(element, `${id}p${pi}`);
-				if (paragraphControl) paragraph.contentControl = paragraphControl;
-				if (outer) paragraph.outerContentControls = outer.map((entry) => entry.control);
-				return paragraph;
-			},
-		),
-	};
+	const paragraphs: Paragraph[] = [];
+	const bookmarks = blockBookmarkReader();
+	for (const { element, control: paragraphControl, outer } of flatChildren(cell, [
+		'p',
+		'bookmarkStart',
+	])) {
+		if (element.localName === 'bookmarkStart') {
+			bookmarks.marker(element);
+			continue;
+		}
+		const paragraph = parseParagraph(element, `${id}p${paragraphs.length}`);
+		if (paragraphControl) paragraph.contentControl = paragraphControl;
+		if (outer) paragraph.outerContentControls = outer.map((entry) => entry.control);
+		bookmarks.block(paragraph);
+		paragraphs.push(paragraph);
+	}
+	bookmarks.end();
+	const result: TableCell = { paragraphs };
 	if (control) result.contentControl = control;
 	const conditionalEdges = parseConditionalEdges(props);
 	if (conditionalEdges) result.conditionalEdges = conditionalEdges;
