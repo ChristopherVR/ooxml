@@ -12,7 +12,7 @@ import { createSizePosition, ViewerSizePosition } from './viewer-size-position';
 import type { CancellableEditor } from './worker-editor';
 import { mountViewer } from './binding';
 import { emitRibbonAction } from './ribbon-action';
-import { openRibbonTab } from './__fixtures__/full-ribbon';
+import { openRibbonMenu, openRibbonTab } from './__fixtures__/full-ribbon';
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -224,9 +224,12 @@ it('routes the shared ribbon pane action and close button through the mounted el
 	expect(pane.hidden).toBe(true);
 	emitRibbonAction(root, { type: 'sizePosition' });
 	expect(pane.hidden).toBe(false);
-	// The View tab is built the first time it opens, with the pane's state.
+	// The View tab is built the first time it opens, and its Task Panes items the first time that
+	// menu opens, with the pane's state.
 	expect(root.querySelector('[command="size-position"]')).toBeNull();
 	openRibbonTab(root, 'view');
+	expect(root.querySelector('[command="size-position"]')).toBeNull();
+	openRibbonMenu(root, 'task-panes');
 	expect(root.querySelector('[command="size-position"]')!.getAttribute('checked')).toBe('true');
 	pane.querySelector<HTMLButtonElement>('button')!.click();
 	expect(pane.hidden).toBe(true);

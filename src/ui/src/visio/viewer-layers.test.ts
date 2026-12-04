@@ -4,6 +4,7 @@ import { ViewerController } from './controller';
 import { mountViewer } from './binding';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { renderPage } from './render-svg';
+import { openRibbonMenu } from './__fixtures__/full-ribbon';
 import {
 	VIEWER_LAYER_LIMITS,
 	documentVisibility,
@@ -252,7 +253,8 @@ describe('shared viewer display layer state', () => {
 
 /** Home > Layers > Layer Properties, and the dialog's OK. */
 function layerProperties(root: ShadowRoot) {
-	const open = () =>
+	const open = () => {
+		openRibbonMenu(root, 'layers');
 		root.querySelector('[command="layer-properties"]')!.dispatchEvent(
 			new CustomEvent('office-command', {
 				detail: { command: 'layer-properties' },
@@ -260,6 +262,7 @@ function layerProperties(root: ShadowRoot) {
 				composed: true,
 			}),
 		);
+	};
 	const dialog = () =>
 		root.querySelector<HTMLElement & { open: boolean }>('.layer-properties-dialog')!;
 	const ok = () =>

@@ -35,3 +35,19 @@ export function prepareRibbonPanels(
 		refitInlineGalleries(context.root, panel);
 	}
 }
+
+/**
+ * Gives menus that built their items on first open what the rest of the ribbon has: the ribbon's
+ * language, the ScreenTip style and the host's capabilities. Menu items take no KeyTips.
+ */
+export function prepareRibbonMenus(
+	menus: readonly HTMLElement[],
+	context: Omit<RibbonPanelContext, 'root'>,
+): void {
+	const locale = ribbonLocale(context.ribbon);
+	for (const menu of menus) {
+		localizeWording(menu.querySelectorAll('*'), locale);
+		applyScreenTips(menu, context.screenTips);
+		applyVisioCommandVisibility(menu, context.customization);
+	}
+}

@@ -168,6 +168,34 @@ describe('office-ui-menu-button', () => {
 		expect(el.open).toBe(false);
 		expect(seen).toEqual([]);
 	});
+
+	it('announces each opening first, so items a host adds then are part of the menu', () => {
+		const el = make<MenuButton>('<office-ui-menu-button label="Line"></office-ui-menu-button>');
+		let opened = 0;
+		el.addEventListener('office-menu-open', () => {
+			opened++;
+			if (el.childElementCount) return;
+			const item = document.createElement('office-ui-menu-item');
+			item.setAttribute('label', 'Weight');
+			item.setAttribute('command', 'weight');
+			el.append(item);
+		});
+		const main = el.shadowRoot!.querySelector<HTMLButtonElement>('.main')!;
+		main.click();
+		expect(opened).toBe(1);
+		expect(el.open).toBe(true);
+		expect(document.activeElement).toBe(el.querySelector('office-ui-menu-item'));
+		// Pressing ArrowDown in an open menu moves focus; it is no new opening.
+		key(main, 'ArrowDown');
+		expect(opened).toBe(1);
+		key(el.querySelector('office-ui-menu-item')!, 'Escape');
+		main.click();
+		expect(opened).toBe(2);
+		el.setAttribute('disabled', '');
+		key(el.querySelector('office-ui-menu-item')!, 'Escape');
+		main.click();
+		expect(opened).toBe(2);
+	});
 });
 
 describe('office-ui-ribbon-stack and group launcher', () => {

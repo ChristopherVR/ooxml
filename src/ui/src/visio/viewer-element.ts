@@ -16,7 +16,12 @@ import {
 	createRibbon,
 	type RibbonPanelsBuiltEvent,
 } from './ribbon';
-import { prepareRibbonPanels } from './viewer-ribbon-panels';
+import { prepareRibbonMenus, prepareRibbonPanels } from './viewer-ribbon-panels';
+import {
+	RIBBON_MENUS_BUILT,
+	buildAllMenuContent,
+	type RibbonMenusBuiltEvent,
+} from './ribbon-menu-content';
 import { onVisioChartPainter } from './chart-painter';
 import { wireInlineGalleries } from './ribbon-inline-galleries';
 import { syncRibbonAddIns, type RibbonAddInTab } from '../ribbon/add-in-tabs';
@@ -436,11 +441,11 @@ export class VisioViewerElement extends BaseElement {
 			this.#rotationHandle.render(this.controller.state);
 		};
 		this.#panZoom = new ViewerPanZoom(this.#root, this.#viewport, this.controller, zoom, (open) =>
-			this.#root.querySelector('[command="pan-zoom"]')?.setAttribute('checked', String(open)),
+			this.#checkCommand('pan-zoom', open),
 		);
 		this.#inlineSize = new ViewerInlineSize(this.#root, this.controller);
 		this.#sizePosition = new ViewerSizePosition(this.#root, this.controller, (open) =>
-			this.#root.querySelector('[command="size-position"]')?.setAttribute('checked', String(open)),
+			this.#checkCommand('size-position', open),
 		);
 		this.#replace = new ViewerReplace(this.#findBar, this.controller, (message) => {
 			this.#announcement = message;
@@ -618,6 +623,9 @@ export class VisioViewerElement extends BaseElement {
 		this.#unsubscribe = this.controller.subscribe((state) => this.#render(state));
 		this.#toolbar.addEventListener(RIBBON_PANELS_BUILT, (event) =>
 			this.#ribbonPanelsBuilt((event as RibbonPanelsBuiltEvent).detail.panels),
+		);
+		this.#toolbar.addEventListener(RIBBON_MENUS_BUILT, (event) =>
+			this.#ribbonMenusBuilt((event as RibbonMenusBuiltEvent).detail.menus),
 		);
 		this.#eventUnsubscribe = this.controller.onEvent((name, detail) => {
 			this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
@@ -1142,7 +1150,10 @@ export class VisioViewerElement extends BaseElement {
 				});
 			},
 		);
-		const disposeTellMe = wireTellMe(this.#root, () => buildRibbonPanels(this.#toolbar));
+		const disposeTellMe = wireTellMe(this.#root, () => {
+			buildRibbonPanels(this.#toolbar);
+			buildAllMenuContent(this.#toolbar);
+		});
 		const disposeGalleries = wireInlineGalleries(this, this.#root);
 		const keyTips = attachKeyTips(this.#root);
 		const disposePanZoom = this.#panZoom.wire();
@@ -1239,15 +1250,36 @@ export class VisioViewerElement extends BaseElement {
 			screenTips: this.#behaviour.screenTips,
 			customization: this.#custom.resolved,
 		});
+		this.#ribbonGrew();
+	}
+	/**
+	 * Menus that built their items on first open: prepare the items as the ribbon was, then render,
+	 * so every module writes its state (checks, availability) into them before the menu shows.
+	 */
+	#ribbonMenusBuilt(menus: readonly HTMLElement[]): void {
+		if (this.#disposed) return;
+		prepareRibbonMenus(menus, {
+			ribbon: this.#toolbar,
+			screenTips: this.#behaviour.screenTips,
+			customization: this.#custom.resolved,
+		});
+		this.#ribbonGrew();
+	}
+	/** Writes the viewer's state into ribbon controls built after it last wrote it. */
+	#ribbonGrew(): void {
 		this.#commands.ribbonBuilt();
 		this.#chrome.syncRibbon();
-		this.#root
-			.querySelector('[command="pan-zoom"]')
-			?.setAttribute('checked', String(this.#panZoom.open));
-		this.#root
-			.querySelector('[command="size-position"]')
-			?.setAttribute('checked', String(this.#sizePosition.open));
+		this.#checkCommand('pan-zoom', this.#panZoom.open);
+		this.#checkCommand('size-position', this.#sizePosition.open);
 		this.#render(this.controller.state);
+	}
+	/**
+	 * Checks every control of a pane command (View's Task Panes item and the format tabs' button),
+	 * whichever of them the ribbon has built.
+	 */
+	#checkCommand(name: string, on: boolean): void {
+		for (const control of this.#root.querySelectorAll(`[command="${name}"]`))
+			control.setAttribute('checked', String(on));
 	}
 	#assertAlive(): void {
 		if (this.#disposed) throw new Error('The viewer has been destroyed.');

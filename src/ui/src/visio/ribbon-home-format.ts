@@ -1,5 +1,6 @@
 import { combo, command, group, menu, stack, type CommandSpec } from './ribbon-parts';
 import { colorGrid } from './ribbon-color-menu';
+import { deferMenuItem } from './ribbon-menu-content';
 
 const caseItems: CommandSpec[] = (
 	[
@@ -24,7 +25,7 @@ export function fontColorMenu(doc: Document, label = 'Font Color') {
 		action: { type: 'font-color' },
 		items: [],
 	});
-	el.append(colorGrid(doc, 'font'));
+	deferMenuItem(el, () => colorGrid(doc, 'font'));
 	return el;
 }
 

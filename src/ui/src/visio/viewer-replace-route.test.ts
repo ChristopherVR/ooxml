@@ -3,6 +3,7 @@ import { mountViewer } from './binding';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { replaceFixture } from './__fixtures__/replace-viewer';
 import type { FindBar } from './viewer-search';
+import { openRibbonMenu } from './__fixtures__/full-ribbon';
 
 afterEach(() => document.body.replaceChildren());
 it('routes Home Replace and CtrlH into shared occurrence mode, and CtrlF restores ordinary Find', async () => {
@@ -11,6 +12,7 @@ it('routes Home Replace and CtrlH into shared occurrence mode, and CtrlF restore
 	const viewer = mountViewer(host, { document: demoDocument });
 	const root = viewer.element.shadowRoot!,
 		viewport = root.querySelector<HTMLElement>('.viewport')!;
+	openRibbonMenu(root, 'find');
 	const button = root.querySelector<HTMLElement & { disabled: boolean }>('[command="replace"]')!;
 	const bar = root.querySelector<FindBar>('office-ui-find-bar')!;
 	expect(button.disabled).toBe(true);

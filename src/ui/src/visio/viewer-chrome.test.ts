@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountViewer } from './binding';
 import { demoDocument } from 'ooxml-core/visio/ui';
+import { openRibbonMenu } from './__fixtures__/full-ribbon';
 
 type Slider = HTMLElement & { value: number; disabled: boolean };
 function setup() {
@@ -134,6 +135,7 @@ describe('shared Office-style viewer chrome', () => {
 		// Visio's default: the Shapes window is open.
 		const shapes = root.querySelector<HTMLElement>('.shapes-pane')!;
 		expect(shapes.hidden).toBe(false);
+		openRibbonMenu(root, 'task-panes');
 		press('shapes');
 		expect(shapes.hidden).toBe(true);
 		expect(command('shapes').getAttribute('checked')).toBe('false');
@@ -166,6 +168,7 @@ describe('shared Office-style viewer chrome', () => {
 		range.value = '250';
 		range.dispatchEvent(new Event('input'));
 		expect(viewer.element.zoom).toBe(2.5);
+		openRibbonMenu(root, 'zoom');
 		press('zoom-100');
 		expect(viewer.element.zoom).toBe(1);
 		viewer.element.zoom = 2;
@@ -179,6 +182,7 @@ describe('shared Office-style viewer chrome', () => {
 	});
 	it('uses disabled states honestly and keeps a model-only drawing out of text editing', () => {
 		const { viewer, root, command, slider, tab } = setup();
+		openRibbonMenu(root, 'layers');
 		expect(command('layer-properties').hasAttribute('disabled')).toBe(true);
 		// The sample is a model-only document: no source bytes means no drawing or deletion.
 		expect(command('rectangle').disabled).toBe(true);
@@ -222,6 +226,7 @@ describe('shared Office-style viewer chrome', () => {
 	it('aborts chrome, command and zoom listeners, then reconnects exactly one set', () => {
 		const { host, viewer, root, press, strip, zoomButton, tab } = setup();
 		tab('view').click();
+		openRibbonMenu(root, 'zoom');
 		const grid = () => root.querySelector<HTMLElement>('[data-check="grid"]')!.click();
 		const next = () =>
 			strip().querySelector<HTMLButtonElement>('[aria-label="Next page"]')!.click();
@@ -242,6 +247,7 @@ describe('shared Office-style viewer chrome', () => {
 		next();
 		expect(viewer.element.pageIndex).toBe(1);
 		const zoomIn = zoomButton('Zoom in');
+		openRibbonMenu(root, 'task-panes');
 		const inspector = root
 			.querySelector('[command="shapes"]')!
 			.shadowRoot!.querySelector('button')!;

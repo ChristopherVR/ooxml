@@ -59,7 +59,11 @@ test('applies a page theme and variant, shape effects and Format Shape values', 
 	// the page's current font scheme.
 	const fonts = viewer.locator('[data-menu="theme-fonts"]');
 	await expect(fonts).not.toHaveAttribute('disabled', '');
+	await viewer.locator('[data-menu="variant-options"] button').first().click();
+	await fonts.locator('button').first().click();
 	await expect(fonts.locator('[command="fonts-harbor"]')).toHaveAttribute('checked', 'true');
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Escape');
 	await variants.locator('.trigger').click();
 	await variants.locator('.popup [data-gallery-item="variant-2"]').click();
 	await expect(shape.locator('[data-geometry]').first()).toHaveAttribute('fill', '#1f78b4');

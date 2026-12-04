@@ -4,6 +4,7 @@ import { command, commandRow, group, menu, stack } from './ribbon-parts';
 import { sizeFields } from './ribbon-size-fields';
 
 import { colorGrid } from './ribbon-color-menu';
+import { deferMenuItem } from './ribbon-menu-content';
 
 /** Contextual shape styles, label formatting, Arrange, and Size & Position. */
 export function buildShapeFormatPanel(doc: Document, panel: HTMLElement): void {
@@ -16,7 +17,7 @@ export function buildShapeFormatPanel(doc: Document, panel: HTMLElement): void {
 		action: { type: 'text-outline' },
 		items: [],
 	});
-	outline.append(colorGrid(doc, 'text-outline'));
+	deferMenuItem(outline, () => colorGrid(doc, 'text-outline'));
 	const effects = menu(doc, {
 		id: 'text-effects',
 		label: 'Text Effects',

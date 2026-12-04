@@ -1,4 +1,5 @@
 import { emitRibbonAction, type VisioRibbonAction } from './ribbon-action';
+import { deferMenuItem } from './ribbon-menu-content';
 
 /** A shared `office-ui-*` command element with Visio state hooks. */
 export type RibbonCommand = HTMLElement & { disabled: boolean };
@@ -64,7 +65,10 @@ export function command(doc: Document, spec: CommandSpec): RibbonCommand {
 	return el;
 }
 
-/** A shared `office-ui-menu-button` (dropdown or split) with typed actions per item. */
+/**
+ * A shared `office-ui-menu-button` (dropdown or split) with typed actions per item. The items are
+ * built the first time the menu opens (`ribbon-menu-content.ts`).
+ */
 export function menu(doc: Document, spec: MenuSpec, submenu = false): RibbonCommand {
 	const el = doc.createElement('office-ui-menu-button') as RibbonCommand;
 	const actions = new Map<string, VisioRibbonAction | undefined>();
@@ -94,13 +98,16 @@ export function menu(doc: Document, spec: MenuSpec, submenu = false): RibbonComm
 		actions.set(item.id, item.action);
 		item.items?.forEach(collect);
 	};
+	// Submenus are built now (their triggers take KeyTips); the items wait for the menu to open.
 	for (const item of spec.items) {
-		const entry = item.items
-			? menu(doc, { ...item, items: item.items }, true)
-			: doc.createElement('office-ui-menu-item');
-		if (!item.items) decorate(entry, item);
+		if (item.items) el.append(menu(doc, { ...item, items: item.items }, true));
+		else
+			deferMenuItem(el, () => {
+				const entry = doc.createElement('office-ui-menu-item');
+				decorate(entry, item);
+				return entry;
+			});
 		collect(item);
-		el.append(entry);
 	}
 	if (!submenu)
 		el.addEventListener('office-command', (event) => {

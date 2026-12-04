@@ -84,8 +84,11 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		];
 		await expect.poll(() => pins(viewer)).toEqual(original);
 		await selectAll(viewer);
+		// Rotate Shapes (under Position) is unavailable for this selection.
 		await expect(
-			viewer.locator('[data-ribbon-tab]:not([data-contextual]) [command="rotate-left"] button'),
+			viewer
+				.locator('[data-ribbon-tab]:not([data-contextual]) [data-menu="rotate"] button')
+				.first(),
 		).toBeDisabled();
 		await viewer
 			.locator('[data-ribbon-tab]:not([data-contextual]) [data-menu="align"] button')

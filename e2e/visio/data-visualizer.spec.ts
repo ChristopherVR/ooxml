@@ -39,13 +39,12 @@ test('Data Visualizer draws a flowchart from a table and redraws it from the edi
 	});
 	await expect(viewer.locator('svg.paper')).toContainText('Process target');
 	await viewer.getByRole('tab', { name: 'Data', exact: true }).click();
+	// Basic flowchart from the table; nothing to refresh before it is drawn.
+	await viewer.getByRole('button', { name: 'Data Visualizer', exact: true }).click();
 	await expect(viewer.locator(`${ribbon}[command="visualizer-refresh"]`)).toHaveAttribute(
 		'disabled',
 		'',
 	);
-
-	// Basic flowchart from the table.
-	await viewer.getByRole('button', { name: 'Data Visualizer', exact: true }).click();
 	await viewer.locator('office-ui-menu-item[command="visualizer-basic"]').click();
 	await expect(viewer.locator('[data-status]')).toHaveText(/Drew 5 process steps from process.csv/);
 	const paper = viewer.locator('svg.paper');

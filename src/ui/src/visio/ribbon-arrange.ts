@@ -2,6 +2,7 @@ import { paintOptions } from './ribbon-style-options';
 import { colorGrid, type ColorTarget } from './ribbon-color-menu';
 import { effectsOptions, quickStyleGallery } from './ribbon-shape-styles';
 import { group, menu, stack, type RibbonCommand } from './ribbon-parts';
+import { deferMenuItem } from './ribbon-menu-content';
 
 const ARRANGE = 'Select shapes to align, distribute, rotate or flip them.';
 
@@ -14,7 +15,7 @@ function paintMenu(doc: Document, target: Extract<ColorTarget, 'fill' | 'line'>,
 		size: 'small',
 		items: paintOptions(target),
 	});
-	el.prepend(colorGrid(doc, target));
+	deferMenuItem(el, () => colorGrid(doc, target), true);
 	return el;
 }
 

@@ -22,7 +22,8 @@ function menuOwner(element: Element): OfficeUiMenuButton | undefined {
  * overflow never clips it. Keyboard: Enter, Space or ArrowDown open; arrows, Home and End move;
  * Escape and Tab close; focus returns to the trigger. Choosing an item closes the menu; its
  * `office-command` bubbles to the host. A child marked `data-menu-item` (a colour grid, say) takes
- * part in that focus order through its own `focus()`.
+ * part in that focus order through its own `focus()`. Just before the menu shows it emits
+ * `office-menu-open`, so a host can build the items of a menu nobody has opened yet.
  */
 export class OfficeUiMenuButton extends OfficeElement {
 	static override styles = controlStyles(css);
@@ -123,6 +124,8 @@ export class OfficeUiMenuButton extends OfficeElement {
 			this.items()[focusIndex]?.focus();
 			return;
 		}
+		// A host that builds a menu's items on first open adds them here, before they are counted.
+		this.fire('office-menu-open', {});
 		const parent = menuOwner(this);
 		for (const sibling of parent?.items() ?? [])
 			if (sibling !== this && sibling instanceof OfficeUiMenuButton) sibling.hide(false);
