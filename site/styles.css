@@ -55,9 +55,10 @@ body {
 			color var(--open) var(--ease),
 			border-color var(--open) var(--ease);
 	}
-	/* The home settles in once, on the first paint of the workspace. */
+	/* The home settles in once, on the first paint of the workspace. It moves only: the content is
+	   visible from the first frame, so nothing waits on the entrance to be seen. */
 	body.entering .home > * {
-		animation: rise var(--enter) var(--ease) both;
+		animation: settle var(--enter) var(--ease) both;
 	}
 	body.entering .home > :nth-child(2) {
 		animation-delay: 0.08s;
@@ -72,8 +73,16 @@ body {
 		animation-delay: 0.32s;
 	}
 	body.entering .create-row > button {
-		animation: rise var(--enter) var(--ease) both;
+		animation: settle var(--enter) var(--ease) both;
 		animation-delay: calc(0.2s + var(--i, 0) * 0.06s);
+	}
+	@keyframes settle {
+		from {
+			transform: translateY(10px);
+		}
+		to {
+			transform: none;
+		}
 	}
 	@keyframes rise {
 		from {
@@ -296,11 +305,18 @@ p:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 .rings {
 	position: absolute;
 	z-index: -1;
+	aspect-ratio: 1;
 	fill: none;
 	stroke: var(--line);
 	stroke-width: 0.22;
-	overflow: visible;
 	pointer-events: none;
+}
+/* The drawing fills its box; the box (an HTML element) is what turns, see below. */
+.rings > svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
 }
 .rings circle:nth-child(1) {
 	stroke: var(--blue);
@@ -329,11 +345,11 @@ p:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 	.rings circle:nth-child(3) {
 		animation-delay: 0.2s;
 	}
-	/* The site's one ambient motion: the outer ring turns once every two minutes. */
-	.rings circle:nth-child(1) {
-		animation:
-			ring-draw 1.4s var(--ease) both,
-			ring-turn 120s linear 1.4s infinite;
+	/* The site's one ambient motion: the rings turn once every two minutes. Their box turns
+	   (`rotate` on the HTML element around the drawing), which the compositor runs on its own; a
+	   turning SVG element (a circle, or the <svg> itself) restyles the page on every frame. */
+	.rings {
+		animation: ring-turn 120s linear 1.4s infinite;
 	}
 	@keyframes ring-draw {
 		from {
@@ -345,11 +361,8 @@ p:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 		}
 	}
 	@keyframes ring-turn {
-		from {
-			transform: rotate(-90deg);
-		}
 		to {
-			transform: rotate(270deg);
+			rotate: 360deg;
 		}
 	}
 }

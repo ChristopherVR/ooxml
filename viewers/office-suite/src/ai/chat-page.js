@@ -82,7 +82,7 @@ export function mountChatPage({ host, deps, onRoute }) {
 		},
 	});
 	function renderHero() {
-		hero.innerHTML = `<svg class="rings" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="33"/><circle cx="50" cy="50" r="19"/></svg>
+		hero.innerHTML = `<div class="rings" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="33"/><circle cx="50" cy="50" r="19"/></svg></div>
 <span class="chat-hero-mark" aria-hidden="true">${icon('spark')}</span>
 <h1>${escape(greeting())}</h1>
 <p>What can I help you create today? I can draft documents, build workbooks and decks, and work across the files in your library.</p>

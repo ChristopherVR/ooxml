@@ -612,7 +612,8 @@
 	width: 420px;
 	left: 50%;
 	top: -150px;
-	transform: translateX(-50%);
+	/* `translate`, not `transform`: the rings turn about their own centre (styles.css). */
+	translate: -50% 0;
 	z-index: -1;
 	fill: none;
 	stroke: var(--line);

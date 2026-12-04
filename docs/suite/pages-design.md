@@ -187,8 +187,9 @@ composable per site; the hub in `site/docs/docs.css`; the release post in
 - **Start screen** (`site/`, before the suite loads): a full page, not a dialog. The workspace
   sits in the centre of a ring with the five products around it, and the documentation and the
   sample files side by side beneath;
-  the rings draw in, the centre settles, the products arrive one after another, and the outer
-  ring turns once every two minutes (the site's one ambient motion). Narrow or short screens show
+  the rings draw in, the centre settles, the products arrive one after another, and the rings
+  turn once every two minutes (the site's one ambient motion, run by the compositor: the HTML box
+  around the drawing turns, never an SVG element). Narrow or short screens show
   the same buttons as a list.
 - **Suite home**: a headline that asks what to work on, the create tiles as tool cards (one per
   app plus "Open a file"), the library below it in a framed table. The sidebar groups Workspace,
