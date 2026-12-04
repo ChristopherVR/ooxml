@@ -48,7 +48,7 @@ export const EDITOR_CONTROLS_CSS = `
   ${R} [data-pptx-chrome="split-button"] {
     position: relative; display: inline-flex; align-items: stretch; gap: 0; padding: 0; border: 0; background: transparent;
   }
-  ${R} [data-pptx-chrome="split-button"]:has([data-size="large"]) { flex-direction: column; }
+  ${R} [data-pptx-chrome="split-button"][data-split-size="large"] { flex-direction: column; }
   ${R} button[data-pptx-chrome="split-main"][data-size="large"] { height: 52px; min-height: 52px; border-radius: 4px 4px 0 0; }
   /* WCAG 2.5.8: the strip is a 24px target. Its face stays 14px tall, as in PowerPoint; the 10px
      under it is a clear border that hangs into the group label, so nothing moves. */

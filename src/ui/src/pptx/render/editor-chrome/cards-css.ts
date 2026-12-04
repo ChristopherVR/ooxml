@@ -1,3 +1,5 @@
+import { BODY_SLOT_ATTRIBUTE, VIEWPORT_HOST_ATTRIBUTE } from './chrome-state';
+
 /**
  * The cards look (`data-office-look="cards"` on the editor or an ancestor, see `ooxml-ui/theme`):
  * the ribbon, thumbnail rail, canvas, notes and side pane float as cards on a workspace
@@ -50,7 +52,7 @@ export const EDITOR_CARDS_CSS = `
   ${C} [data-pptx-chrome="slide-row"] { border-radius: var(--office-radius-control, 7px); }
   ${C} [data-pptx-chrome="slide-frame"] { border-radius: 4px; }
   ${C} [data-pptx-chrome="slide-footer"] { border-top-color: transparent; }
-  ${C} [data-pptx-chrome="body"] :has(> [data-pptx-viewport]) { background: transparent; }
+  ${C} [data-pptx-chrome="body"] [${VIEWPORT_HOST_ATTRIBUTE}] { background: transparent; }
   ${C} [data-pptx-chrome="body"] [data-pptx-viewport] {
     box-sizing: border-box; border: 1px solid var(--_pptx-card-edge);
     border-radius: var(--office-radius-surface, 14px);
@@ -62,7 +64,7 @@ export const EDITOR_CARDS_CSS = `
   ${C} pptx-ui-status-bar::part(bar) { padding-inline: calc(var(--_pptx-gap) + 2px); }
 
   /* The side pane: 320px, a segmented tab strip and a roomier Format pane. */
-  ${C} [data-pptx-chrome="body"] > :has(> [data-pptx-chrome="inspector"]),
+  ${C} [data-pptx-chrome="body"] > [${BODY_SLOT_ATTRIBUTE}~="inspector-host"],
   ${C} [data-pptx-chrome="inspector"] { min-width: var(--office-side-pane-width, 320px); }
   ${C} [data-pptx-chrome="inspector-header"] {
     padding: 10px 12px; border-bottom-color: color-mix(in oklab, var(--pptx-border) 60%, transparent);

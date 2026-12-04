@@ -1,10 +1,14 @@
+import { BODY_SLOT_ATTRIBUTE, TASK_PANE_ATTRIBUTE } from './chrome-state';
+
 const BODY = '[data-pptx-editor-chrome] [data-pptx-chrome="body"]';
 const COMMENTS = '[data-pptx-comments-panel]';
 const SELECTION = '[data-pptx-selection-pane]';
 const ADD_IN = 'office-ui-add-in-pane';
-const PANE_CONTENT = `:is(${COMMENTS}, ${SELECTION}, ${ADD_IN})`;
-const PANE = `:is(${PANE_CONTENT}, :has(${PANE_CONTENT}))`;
 const INSPECTOR = ':is([data-pptx-inspector], [data-pptx-chrome="inspector"])';
+/** Slots and pane state are written by `observeEditorChromeState` (see `chrome-state.ts`). */
+const SLOT = (token: string): string => `[${BODY_SLOT_ATTRIBUTE}~="${token}"]`;
+const PANES = (token: string): string => `[${TASK_PANE_ATTRIBUTE}~="${token}"]`;
+const PANE = SLOT('pane');
 
 /** Keep the task pane in the right rail without taking a second column from the canvas. */
 export const EDITOR_TASK_PANE_CSS = `
@@ -42,12 +46,12 @@ ${COMMENTS} button[data-pptx-comment-post]:hover:enabled { filter: brightness(.9
     min-block-size: 0;
   }
   ${BODY} > ${PANE} :is(${INSPECTOR}, ${SELECTION}) { inline-size: 100% !important; min-inline-size: 0; }
-  ${BODY}:has(> ${ADD_IN}) > ${PANE}:not(${ADD_IN}),
-  ${BODY}:has(${SELECTION}) > :is(${COMMENTS}, :has(${COMMENTS})):not(:has(${SELECTION})) {
+  ${BODY}${PANES('add-in')} > ${PANE}:not(${ADD_IN}),
+  ${BODY}${PANES('selection')} > ${SLOT('comments')}:not(${SLOT('selection')}) {
     display: none;
   }
-  ${BODY}:has(${PANE_CONTENT}) > :is(${INSPECTOR}, :has(> ${INSPECTOR})):not(${PANE}),
-  ${BODY}:has(${PANE_CONTENT}) > [role="separator"]:has(+ ${INSPECTOR}) {
+  ${BODY}${PANES('open')} > ${SLOT('inspector')}:not(${PANE}),
+  ${BODY}${PANES('open')} > [role="separator"]${SLOT('inspector-separator')} {
     display: none;
   }
 }

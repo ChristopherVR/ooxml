@@ -1,3 +1,5 @@
+import { HOME_RIBBON_ATTRIBUTE } from './chrome-state';
+
 /**
  * Home group shells and rows. Every binding emits the same `data-ribbon-group`, `data-ribbon-control`
  * and `data-pptx-chrome` hooks, so one stylesheet gives all five Office's layout: groups that stretch
@@ -42,7 +44,7 @@ export const EDITOR_HOME_LAYOUT_CSS = `
     content: ""; position: absolute; top: 6px; bottom: 6px; right: 0; width: 1px;
     background: color-mix(in oklab, var(--pptx-border) 80%, transparent);
   }
-  ${R}:has([data-ribbon-group="home.font"]) :is(.w-px.self-stretch, .pptx-rb-sep, [data-pptx-chrome="ribbon-sep"]),
+  ${R}[${HOME_RIBBON_ATTRIBUTE}] :is(.w-px.self-stretch, .pptx-rb-sep, [data-pptx-chrome="ribbon-sep"]),
   [data-pptx-editor-chrome] [data-pptx-chrome="home-content"] > .pptx-svelte-hometab-sep { display: none; }
   ${R} [data-pptx-chrome="ribbon-group-label"] {
     flex: none; max-width: 100%; height: 16px; font-size: 11px; line-height: 16px; font-weight: 400;

@@ -11,6 +11,7 @@ import { EDITOR_TASK_PANE_CSS } from './task-pane-css';
 import { EDITOR_THUMBNAIL_CSS } from './thumbnail-css';
 
 export { EDITOR_CARDS_CSS, EDITOR_CARDS_ROOT } from './cards-css';
+export * from './chrome-state';
 export * from './metrics';
 
 /** Bundled with each binding, so consuming apps need no separate CSS import. */

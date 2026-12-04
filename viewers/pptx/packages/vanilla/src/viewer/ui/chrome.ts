@@ -6,7 +6,7 @@ import type {
 	RunProgramNotice,
 	ToolbarActionId,
 } from 'ooxml-ui/pptx';
-import { observeElementHeight, signatureStatusView } from 'ooxml-ui/pptx';
+import { observeEditorChromeState, observeElementHeight, signatureStatusView } from 'ooxml-ui/pptx';
 import type { SignatureSummary, TextSegment } from 'pptx-viewer-core';
 
 import type { Translator } from '../i18n';
@@ -516,6 +516,8 @@ export function buildViewerChrome(
 	errorOverlay.appendChild(errorMessage);
 	errorOverlay.hidden = true;
 	root.appendChild(errorOverlay);
+	// The shared chrome sheet selects panes and wrappers by the attributes this writes.
+	const stopChromeState = observeEditorChromeState(root);
 
 	return {
 		root,
@@ -537,6 +539,7 @@ export function buildViewerChrome(
 		regions,
 		dispose() {
 			stopNotesHeight();
+			stopChromeState();
 		},
 		setLoading(loading, fontProgress) {
 			loadingOverlay.hidden = !loading;

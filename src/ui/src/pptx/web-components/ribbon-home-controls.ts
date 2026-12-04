@@ -53,6 +53,8 @@ export function buildPopupControl(
 	let caret: HTMLButtonElement | undefined;
 	if (control.caret) {
 		slot.dataset.pptxChrome = 'split-button';
+		// The sheets stack a large split button by this attribute, not by `:has()`.
+		if (control.large) slot.dataset.splitSize = 'large';
 		main.dataset.pptxChrome ??= 'split-main';
 		caret = makeHomeButton(doc, control, () => popup.toggle(), 'caret');
 		caret.dataset.pptxChrome = 'split-caret';

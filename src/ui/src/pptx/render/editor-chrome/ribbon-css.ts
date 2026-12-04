@@ -1,3 +1,5 @@
+import { ARRANGE_HOST_ATTRIBUTE, MANIFEST_TAB_ATTRIBUTE } from './chrome-state';
+
 const FORMAT_ARRANGE = `[data-pptx-editor-chrome] :is(
   [data-ribbon-group="videoFormat.arrange"],
   [data-ribbon-group="audioFormat.arrange"],
@@ -5,7 +7,7 @@ const FORMAT_ARRANGE = `[data-pptx-editor-chrome] :is(
 )`;
 
 export const EDITOR_RIBBON_CSS = `
-[data-pptx-chrome="ribbon"]:has(pptx-ui-ribbon-tabs[data-manifest-tab-active])
+[data-pptx-chrome="ribbon"][${MANIFEST_TAB_ATTRIBUTE}]
   :is([data-pptx-chrome="ribbon-content"], [data-pptx-chrome="ribbon-primary"]) {
   display: none !important;
 }
@@ -30,7 +32,7 @@ export const EDITOR_RIBBON_CSS = `
   box-sizing: border-box; width: 18px; height: 18px; padding: 0; border: 0; background: transparent;
 }
 @media (min-width: 901px) and (pointer: fine) {
-  ${FORMAT_ARRANGE} :is(div:has(> [data-pptx-chrome="arrange-controls"]), [data-pptx-chrome="arrange-controls"], [data-pptx-chrome="arrange-extras"], [data-pptx-chrome="control-fragment"]) {
+  ${FORMAT_ARRANGE} :is(div[${ARRANGE_HOST_ATTRIBUTE}], [data-pptx-chrome="arrange-controls"], [data-pptx-chrome="arrange-extras"], [data-pptx-chrome="control-fragment"]) {
     display: contents;
   }
   ${FORMAT_ARRANGE} .pptx-rb-sep { display: none; }
