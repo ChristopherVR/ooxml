@@ -306,6 +306,71 @@ describe('text frame positioning', () => {
 	});
 });
 
+describe('w:framePr that Word ignores', () => {
+	// Word 16 probes: framed paragraphs on both sides of a floating table, each with the w:framePr
+	// below; those after the table go back up beside the first ones only when Word makes a frame.
+	const cases: [string, boolean][] = [
+		['w:wrap="auto"', false],
+		['w:hAnchor="text"', false],
+		['w:vAnchor="page"', false],
+		['w:vAnchor="margin"', false],
+		['w:x="0" w:y="0" w:xAlign="left"', false],
+		['w:hRule="exact" w:hSpace="180" w:vSpace="180"', false],
+		['w:wrap="around"', true],
+		['w:wrap="none"', true],
+		['w:w="3000"', true],
+		['w:h="600"', true],
+		['w:x="500"', true],
+		['w:y="500"', true],
+		['w:xAlign="center"', true],
+		['w:yAlign="top"', true],
+		['w:hAnchor="margin"', true],
+		['w:hAnchor="page"', true],
+		['w:vAnchor="text"', true],
+		['w:wrap="auto" w:hAnchor="text" w:vAnchor="text"', true],
+	];
+	it.each(cases)('<w:framePr %s/> frames the paragraph: %s', (attributes, framed) => {
+		const frame = parseDirectParagraphProperties(pPrXml(`<w:framePr ${attributes}/>`)).frame;
+		const result = layoutDocumentModel(
+			modelOf([
+				{ type: 'paragraph', id: 'before', runs: [{ text: 'before' }] },
+				{
+					type: 'paragraph',
+					id: 'framed',
+					runs: [{ text: 'framed' }],
+					...(frame ? { frame } : {}),
+				},
+			]),
+			measurer,
+		);
+		expect(boxOf(result, 'framed').floating !== undefined).toBe(framed);
+	});
+
+	it('keeps paragraphs of a style holding only w:wrap="auto" in the text flow', () => {
+		const catalog = parseParagraphStyleCatalog(`
+			<w:styles xmlns:w="${W_NS}">
+				<w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+					<w:pPr><w:framePr w:wrap="auto"/></w:pPr>
+				</w:style>
+			</w:styles>
+		`);
+		const result = layoutDocumentModel(
+			modelOf(
+				[
+					{ type: 'paragraph', id: 'one', runs: [{ text: 'one' }] },
+					{ type: 'paragraph', id: 'two', runs: [{ text: 'two' }] },
+				],
+				catalog,
+			),
+			measurer,
+		);
+		const two = boxOf(result, 'two');
+		expect(boxOf(result, 'one').floating).toBeUndefined();
+		expect(two.floating).toBeUndefined();
+		expect(two.yPx).toBe(20);
+	});
+});
+
 describe('consecutive framed paragraphs and wrapping', () => {
 	it('gives grouped paragraphs without an explicit width the column and shades their spacing', () => {
 		const textFrame: LayoutTextFrame = {
