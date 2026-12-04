@@ -1,25 +1,7 @@
 // Raw DEFLATE (RFC 1951) inflation that stops as soon as the output passes a cap, so a zip entry
 // whose header understates its size is refused before the rest of it is inflated.
 import { Inflate } from 'fflate';
-
-type NativeInflateRaw = (data: Uint8Array, options: { maxOutputLength: number }) => Uint8Array;
-let native: NativeInflateRaw | undefined | null = null;
-
-function nativeInflateRaw(): NativeInflateRaw | undefined {
-	if (native !== null) return native;
-	try {
-		const proc = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } })
-			.process;
-		const mod = proc?.getBuiltinModule?.('node:zlib') as { inflateRawSync?: unknown } | undefined;
-		native =
-			typeof mod?.inflateRawSync === 'function'
-				? (mod.inflateRawSync as NativeInflateRaw)
-				: undefined;
-	} catch {
-		native = undefined;
-	}
-	return native;
-}
+import { nodeZlib } from '../digest/node-zlib';
 
 /** The largest output one DEFLATE input byte can produce (258-byte matches in 2 bits, rounded). */
 const WORST_DEFLATE_RATIO = 1032;
@@ -42,14 +24,11 @@ export function inflateSliceBytes(cap: number, maxTransientBytes: number): numbe
 	return Math.min(allowed, Math.max(512, Math.ceil(cap / 4)));
 }
 
-function plain(out: Uint8Array): Uint8Array {
-	// A short native result can sit in Node's shared pool: give callers a buffer of their own.
-	// (`Buffer#slice` would share memory, so copy through the plain constructor.)
-	if (out.byteOffset !== 0 || out.buffer.byteLength !== out.byteLength) return new Uint8Array(out);
-	return out.constructor === Uint8Array
-		? out
-		: new Uint8Array(out.buffer, out.byteOffset, out.byteLength);
-}
+/** A short native result can sit in Node's shared pool: give callers a plain buffer of their own. */
+const plain = (out: Uint8Array): Uint8Array =>
+	out.byteOffset || out.buffer.byteLength !== out.byteLength
+		? new Uint8Array(out)
+		: new Uint8Array(out.buffer);
 
 /**
  * Inflates raw DEFLATE `data`, throwing `overflow(produced)` as soon as more than `cap` bytes come
@@ -63,7 +42,7 @@ export function inflateRawCapped(
 	overflow: (produced: number) => Error,
 	options: InflateRawCappedOptions = {},
 ): Uint8Array {
-	const fast = options.scriptOnly ? undefined : nativeInflateRaw();
+	const fast = options.scriptOnly ? undefined : nodeZlib()?.inflateRawSync;
 	if (fast) {
 		let out: Uint8Array;
 		try {
