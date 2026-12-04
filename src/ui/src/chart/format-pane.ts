@@ -20,7 +20,8 @@ import {
 import { chartFormatFieldIntent } from './format-pane-intent';
 import { buildChartFormatModel } from './format-pane-model';
 import { chartSpaceFormatSource } from './format-pane-space';
-import { chartFormatTranslator } from './format-pane-translate';
+import { requestChartFormatStrings } from './format-pane-strings';
+import { chartFormatLocale, chartFormatTranslator } from './format-pane-translate';
 import type {
 	ChartFormatFieldValue,
 	ChartFormatPaneMode,
@@ -191,6 +192,8 @@ export class OfficeUiChartFormatPane extends OfficeElement {
 	set locale(value: string | undefined) {
 		this.localeValue = value || 'en';
 		this.captions = chartFormatTranslator(this.localeValue, this.translator);
+		// Another language's captions load on first use; English shows until they have arrived.
+		requestChartFormatStrings(chartFormatLocale(this.localeValue), () => this.requestUpdate());
 		this.requestUpdate('locale');
 	}
 

@@ -31,6 +31,22 @@ export const rawCss = {
 	},
 };
 
+/**
+ * The chart Format pane loads its translations on first use (`chart/format-pane-strings.ts`), which
+ * keeps them out of a page that bundles the sources (the suite). This package's `controls` and
+ * `chart-format-locales` entries export the whole table (`CHART_FORMAT_STRINGS`) anyway, so here
+ * the pane reads it at once (`format-pane-strings-static.ts`): split out, the table would only be
+ * gzipped as more, smaller files.
+ */
+export const chartFormatStringsStatic = {
+	name: 'chart-format-strings-static',
+	setup(build: { onResolve: Function }) {
+		build.onResolve({ filter: /^\.\/format-pane-strings$/ }, (args: { resolveDir: string }) => ({
+			path: resolve(args.resolveDir, 'format-pane-strings-static.ts'),
+		}));
+	},
+};
+
 // ESM only: custom elements need a browser (or a DOM) anyway. Declarations come from tsc
 // (tsconfig.build.json). The core package stays external: it is a real dependency.
 export default defineConfig({
@@ -63,7 +79,7 @@ export default defineConfig({
 	tsconfig: 'tsconfig.build.json',
 	format: ['esm'],
 	dts: false,
-	esbuildPlugins: [rawCss],
+	esbuildPlugins: [rawCss, chartFormatStringsStatic],
 	// Shared helpers (registry, styles, icons) would otherwise be duplicated per entry, which
 	// would break the idempotent registration across entries.
 	splitting: true,
