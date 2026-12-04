@@ -31,24 +31,35 @@ export function parseEml(input: Uint8Array | ArrayBuffer, options: EmailReadOpti
 	if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0)
 		throw new EmailFormatError('This is an Outlook .msg file; read it with parseMsg.');
 	let source = latin1(bytes);
-	// A UTF-8 byte order mark, and the `From ` separator line of an mbox export, precede the header.
+	// A UTF-8 byte order mark, and the `From sender date` separator line of an mbox export,
+	// precede the header. `From : x` is a header field, not a separator.
 	if (source.startsWith('\xef\xbb\xbf')) source = source.slice(3);
-	if (source.startsWith('From ')) source = source.slice(source.indexOf('\n') + 1 || source.length);
+	if (/^From [^\s:]\S* /.test(source))
+		source = source.slice(source.indexOf('\n') + 1 || source.length);
 	return parseMessage(source, budget, 0);
 }
 
-/** Header fields every mail client writes; a header section has at least one. */
-const MAIL_FIELDS =
-	/^(from|to|cc|bcc|subject|date|sender|reply-to|message-id|in-reply-to|references|received|return-path|delivered-to|mime-version|content-type|content-transfer-encoding|x-[\w-]+|arc-[\w-]+|dkim-signature|authentication-results|thread-topic|thread-index|importance)$/i;
+/** A header field line: a name of printable ASCII other than the colon, then a colon. */
+const FIELD_LINE = /^[\x21-\x39\x3b-\x7e]{1,76}[ \t]*:/;
 
 /**
- * Whether `section` reads as a mail header: it starts with a header field (a name of printable
- * ASCII and a colon) and names at least one field mail carries. A PDF, a picture or random bytes
- * do not.
+ * Whether `section` reads as an RFC 5322 header: it starts with a field (white space before it is
+ * tolerated), has no control characters, and nearly every line is a field or a folded
+ * continuation of one. A PDF, a picture, HTML, CSV or random bytes do not.
  */
-function isMailHeader(section: string, headers: readonly HeaderField[]): boolean {
-	if (!/^[\x21-\x39\x3b-\x7e]{1,76}[ \t]*:/.test(section)) return false;
-	return headers.some((field) => MAIL_FIELDS.test(field.name));
+function isMailHeader(section: string): boolean {
+	if (/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(section)) return false;
+	const lines = section.split(/\r?\n/);
+	if (!FIELD_LINE.test(lines[0]!.replace(/^[ \t]+/, ''))) return false;
+	let fields = 1;
+	let other = 0;
+	for (let index = 1; index < lines.length; index++) {
+		const line = lines[index]!;
+		if (/^[ \t]/.test(line)) continue;
+		if (FIELD_LINE.test(line)) fields++;
+		else other++;
+	}
+	return other * 4 <= fields;
 }
 
 function parseMessage(source: string, budget: EmailBudget, depth: number): EmailMessage {
@@ -56,7 +67,7 @@ function parseMessage(source: string, budget: EmailBudget, depth: number): Email
 	budget.part();
 	const { headerEnd, bodyStart } = splitWindow(source, 0, source.length, budget);
 	const headers = parseHeaderFields(source.slice(0, headerEnd));
-	if (!headers.length || !isMailHeader(source.slice(0, Math.min(headerEnd, 200)), headers))
+	if (!headers.length || !isMailHeader(source.slice(0, headerEnd)))
 		throw new EmailFormatError('The file has no message header fields.');
 	const message: EmailMessage = {
 		format: 'eml',

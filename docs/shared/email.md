@@ -36,10 +36,12 @@ Every reader takes `{ limits }` (`DEFAULT_EMAIL_LIMITS`): the input size, the ne
 multiparts and attached messages, the number of parts and attachments, the decoded bytes, the size
 of a header section, the number of recipients and the declared size of a compressed RTF body.
 Past a limit the reader throws `EmailLimitError` with a `code` before doing the work. Bytes that are
-not a message of the requested format throw `EmailFormatError`: an `.eml` must start with a header
-field and name at least one field mail carries (`From`, `Subject`, `Date`, `Received`...), so a
-PDF, a picture or random bytes are refused. A UTF-8 byte order mark and an mbox `From ` line
-before the header are skipped.
+not a message of the requested format throw `EmailFormatError`: an `.eml` must start with a
+well-formed RFC 5322 header block (white space before the first field is tolerated): no control
+characters, and nearly every line a `name: value` field or a folded continuation, whatever the
+field names. A PDF, a picture, HTML, CSV or random bytes are refused. A UTF-8 byte order mark and
+an mbox separator line (`From sender date`, not the field `From : x`) before the header are
+skipped.
 
 A `From` field with several mailboxes keeps them all in `authors` (`from` is the first). Every
 `text/html` (or `text/plain`) part of a `multipart/mixed` message joins the body in order; a later

@@ -151,7 +151,38 @@ describe('parseEml', () => {
 			() => (seed = (seed * 1103515245 + 12345) >>> 0) >>> 24,
 		);
 		expect(() => parseEmail(noise)).toThrow(EmailFormatError);
-		expect(() => parseEml(encode('Hello: world\n\nbody'))).toThrow(EmailFormatError);
+		for (const text of [
+			'<!DOCTYPE html>\n<html><body>x</body></html>',
+			'<html>\n<p style="color: red">x</p>',
+			'name,email\nAnn,ann@example.test\n',
+			'Note: a\nthis is prose\nmore prose\n\nbody',
+			'Subject: x\u0001y\n\nbody',
+		])
+			expect(() => parseEml(encode(text)), text).toThrow(EmailFormatError);
+	});
+
+	it('reads any well-formed header block, indented or with fields mail rarely lists', () => {
+		expect(parseEml(encode('  Subject: indented\nTo: a@example.test\n\nbody')).subject).toBe(
+			'indented',
+		);
+		const status = parseEml(encode('Status: RO\nEnvelope-to: x\n\nbody'));
+		expect(status.headers.map((field) => field.name)).toEqual(['Status', 'Envelope-to']);
+		expect(status.body.text).toBe('body');
+		const attached = parseEml(
+			encode(`Subject: outer
+Content-Type: multipart/mixed; boundary="m"
+
+--m
+Content-Type: message/rfc822
+
+Status: RO
+Envelope-to: x
+
+inner body
+--m--
+`),
+		);
+		expect(attached.attachments[0]?.message?.body.text).toContain('inner body');
 	});
 
 	it('reads a message after a byte order mark or an mbox separator line', () => {
@@ -160,6 +191,8 @@ describe('parseEml', () => {
 		expect(
 			parseEml(encode('From a@example.test Mon Jan  1 12:00:00 2024\nSubject: Hi\n\nb')).subject,
 		).toBe('Hi');
+		const field = parseEml(encode('From : ann@example.test\nSubject: Hi\n\nb'));
+		expect(field.from).toEqual({ address: 'ann@example.test' });
 	});
 
 	it('keeps every author of a From field', () => {
