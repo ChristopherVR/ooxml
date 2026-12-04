@@ -1,4 +1,4 @@
-import JSZip from 'jszip';
+import type JSZip from 'jszip';
 import { decodeXmlPartText } from '../xml/decode';
 import { findRepeatedEntryName } from './zip-names';
 
@@ -402,7 +402,10 @@ export async function openZip(
 		);
 	let zip: JSZip;
 	try {
-		zip = await JSZip.loadAsync(bytes);
+		// Loaded on first open: a reader that never opens a JSZip package (the zip-archive path)
+		// does not pay for evaluating JSZip.
+		const { default: Zip } = await import('jszip');
+		zip = await Zip.loadAsync(bytes);
 	} catch (error) {
 		throw limits.createOpenError?.(error) ?? error;
 	}
