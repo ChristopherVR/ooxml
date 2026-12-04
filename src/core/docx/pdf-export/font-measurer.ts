@@ -14,6 +14,7 @@ import type { PdfPairKerning, PdfSymbolGlyph } from '../../pdf/write/pdf-embedde
 import { pairKerning, type PairKerning } from '../../text/truetype/kerning';
 import { substituteLigatures } from '../../text/truetype/ligature-substitution';
 import { ligatureFeatureTags } from '../ligatures';
+import { officeAverageCharWidthEm } from '../../text/font-metrics/average-char-width';
 import { smallCapsRuns } from '../caps-display';
 import { DocxPdfFontFiles, type DocxPdfFontMatch, type FontFace } from './font-files';
 
@@ -213,6 +214,14 @@ export function createFontFileMeasurer(
 			const metrics = vertical(spec);
 			if (metrics) return metrics.ascent * spec.sizePx;
 			return estimate.ascentOf?.(spec) ?? estimate.lineHeightOf(spec) * 0.8;
+		},
+		averageCharWidthOf(spec) {
+			// A stand-in file stores its own average: Word reads the original font's.
+			const office = officeAverageCharWidthEm(spec.family, spec.bold, spec.italic);
+			if (office !== undefined) return office * spec.sizePx;
+			const face = faceOf(spec);
+			const units = face?.font.averageCharWidth;
+			return face && units ? (units / face.font.unitsPerEm) * spec.sizePx : undefined;
 		},
 	};
 }

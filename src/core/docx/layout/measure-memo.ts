@@ -6,6 +6,7 @@ interface Face {
 	kerns?: Map<string, number>;
 	lineHeight?: number;
 	ascent?: number;
+	averageCharWidth?: number | undefined;
 }
 
 interface Memo {
@@ -63,8 +64,8 @@ function remember(memo: Memo, map: Map<string, number>, key: string, value: numb
 }
 
 /**
- * `measurer` with every width, line height and ascent remembered per face and text, for the
- * lifetime of the returned object. Layout asks for the same few hundred widths (single glyphs and
+ * `measurer` with every width, line height, ascent and average character width remembered per face
+ * and text, for the lifetime of the returned object. Layout asks for the same few hundred widths (single glyphs and
  * kerning pairs above all) over a million times on a long document. The measurer must give the
  * same answer for the same text and face while the wrapper lives: a layout session is renewed
  * when font metrics change, and a single layout call never outlives a font load. Wrapping a
@@ -97,6 +98,12 @@ export function memoizedMeasurer(
 		wrapped.ascentOf = (font) => {
 			const face = faceOf(memo, font);
 			return (face.ascent ??= source.ascentOf!(font));
+		};
+	if (source.averageCharWidthOf)
+		wrapped.averageCharWidthOf = (font) => {
+			const face = faceOf(memo, font);
+			if (!('averageCharWidth' in face)) face.averageCharWidth = source.averageCharWidthOf!(font);
+			return face.averageCharWidth;
 		};
 	memos.set(wrapped, memo);
 	return wrapped;

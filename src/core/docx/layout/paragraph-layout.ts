@@ -1,4 +1,4 @@
-import type { TextMeasurer } from './measure';
+import type { LayoutFontSpec, TextMeasurer } from './measure';
 import { gluedCarry, tokenPosition, type BreakToken, type TokenPosition } from './text-breaks';
 import { findHyphenSplit, lineUsedWidthPx } from './hyphenate-line';
 import { fittingWordPrefix } from './word-overflow';
@@ -288,6 +288,12 @@ function measureParagraph(
 	};
 	const availableWidth = (lineIndex: number) =>
 		Math.max(1, contentWidthPx - lineStart(lineIndex) - lineEnd(lineIndex));
+	const balancedSpacePx = (balanced: 'average' | number, font: LayoutFontSpec | undefined) =>
+		font === undefined
+			? undefined
+			: balanced === 'average'
+				? measurer.averageCharWidthOf?.(font)
+				: balanced * font.sizePx;
 	const tokenWidth = (token: BreakToken): number => {
 		const run = token.kind === 'word' ? paragraph.runs[token.runIndex] : undefined;
 		const font = fonts[token.runIndex];
@@ -378,10 +384,18 @@ function measureParagraph(
 	};
 	const kerns = new Float64Array(tokens.length);
 	const widths: number[] = new Array(tokens.length);
+	const balanced = paragraph.balancedSpaces;
+	const isSpace = (token: BreakToken | undefined) => token?.kind === 'space' && token.text === ' ';
 	for (let i = 0; i < tokens.length; i++) {
 		const k = kernAfter(i);
 		kerns[i] = k;
-		widths[i] = tokenWidth(tokens[i]!) + k;
+		const token = tokens[i]!;
+		// w:balanceSingleByteDoubleByteWidth: a space next to another one measures an average character.
+		const balancedPx =
+			balanced !== undefined && isSpace(token) && (isSpace(tokens[i - 1]) || isSpace(tokens[i + 1]))
+				? balancedSpacePx(balanced, fonts[token.runIndex])
+				: undefined;
+		widths[i] = (balancedPx ?? tokenWidth(token)) + k;
 	}
 	const ends = new Set(['tab', 'lineBreak', 'pageBreak', 'columnBreak']);
 	const beforeStart = tokens[startIndex - 1]?.kind;

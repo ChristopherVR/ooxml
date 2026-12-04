@@ -44,6 +44,7 @@ import { inlinePictureFrame } from '../drawing-transform';
 import { pictureBulletSizePt } from '../numbering-picture';
 import { definedProps } from '../defined-props';
 import { deepEqual } from '../deep-equal';
+import { balancedSpaceWidth } from '../balanced-space-width';
 import { contextualStyleId } from '../contextual-spacing';
 import { effectiveTextScalePercent } from '../simple-types';
 import { kinsokuLanguage } from '../../text/kinsoku';
@@ -374,6 +375,10 @@ export function adaptDocumentModel(
 		model.characterStyles ?? (model.usesImplicitNormalStyle ? implicitNormalRunStyles : undefined);
 	const compatibility = compatibilityProfile(model);
 	const openType = enablesOpenTypeFeatures(model);
+	const balancedSpaces = balancedSpaceWidth(
+		model.balanceSingleByteDoubleByteWidth,
+		runCatalog?.docDefaults,
+	);
 	const addParagraphSpacing = addsParagraphSpacing(compatibility);
 	const squeeze = squeezesJustifiedSpaces(compatibility);
 	const forgetLastTab = forgetsLastTabAlignment(compatibility);
@@ -409,7 +414,7 @@ export function adaptDocumentModel(
 			tableStyles: model.tableStyles,
 			theme: model.theme,
 			fontFallbacks: model.fontFallbacks,
-			compatibilityKey: `${addParagraphSpacing ? 1 : 0}${squeeze ? 1 : 0}${keepSpaceBeforePageBreak ? 1 : 0}${keepWrappingFloatsAboveBottomMargin ? 1 : 0}${compatibility.doNotExpandShiftReturn ? 1 : 0}${forgetLastTab ? 1 : 0}${honoursLayoutInCell(compatibility) ? 1 : 0}${model.doNotBreakWrappedTables ? 1 : 0}${openType ? 1 : 0}${model.usesImplicitNormalStyle ? 1 : 0}${model.compatibilityMode ?? ''}`,
+			compatibilityKey: `${addParagraphSpacing ? 1 : 0}${squeeze ? 1 : 0}${keepSpaceBeforePageBreak ? 1 : 0}${keepWrappingFloatsAboveBottomMargin ? 1 : 0}${compatibility.doNotExpandShiftReturn ? 1 : 0}${forgetLastTab ? 1 : 0}${honoursLayoutInCell(compatibility) ? 1 : 0}${model.doNotBreakWrappedTables ? 1 : 0}${openType ? 1 : 0}${model.usesImplicitNormalStyle ? 1 : 0}${model.compatibilityMode ?? ''}${balancedSpaces ?? ''}`,
 			defaultTabStopTwips: model.defaultTabStopTwips,
 			formFieldShading: model.formFieldShading,
 			overrideTableStyleFontSizeAndJustification: model.overrideTableStyleFontSizeAndJustification,
@@ -936,6 +941,7 @@ export function adaptDocumentModel(
 			...(compatibility.generation === 'modern' ? { usePictureRunFontForLeading: true } : {}),
 			...(resolved.snapToGrid === false ? { snapToGrid: false as const } : {}),
 			...(forgetLastTab ? { forgetLastTabAlignment: true } : {}),
+			...(balancedSpaces !== undefined ? { balancedSpaces } : {}),
 			...(tabsPastMargin ? { tabsPastMarginStayOnLine: true as const } : {}),
 			// Measured in Word 16: distributed paragraphs still expand lines ending in a soft break.
 			...(compatibility.doNotExpandShiftReturn && resolved.justification !== 'distribute'

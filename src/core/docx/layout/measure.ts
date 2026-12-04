@@ -21,6 +21,8 @@ export interface TextMeasurer {
 	lineHeightOf(font: LayoutFontSpec): number;
 	/** Height above the baseline within that line height; about 80% when not provided. */
 	ascentOf?(font: LayoutFontSpec): number;
+	/** The font's average character width (`OS/2` `xAvgCharWidth`) in CSS pixels, when known. */
+	averageCharWidthOf?(font: LayoutFontSpec): number | undefined;
 }
 
 /** A font's ascent and descent (together its single line height), for baseline alignment. */
