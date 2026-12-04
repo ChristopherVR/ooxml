@@ -22,6 +22,22 @@ const picKey = (pic: PictureBlock & { x: number }) =>
 	`${Math.round(pic.x / 4)}:${Math.round(pic.top / 4)}:${Math.round(pic.width / 4)}:${Math.round(pic.height / 4)}:${pic.data.byteLength}`;
 
 /**
+ * Whether the numbers of a line without letters, seen on several pages, read as a running line:
+ * each of them stays the same or goes up with the page. Lines with letters always do.
+ */
+function runningNumbers(seen: { page: number; values: number[] }[] | undefined): boolean {
+	if (!seen?.length) return true;
+	const count = seen[0]!.values.length;
+	if (seen.some(({ values }) => values.length !== count)) return false;
+	for (let at = 0; at < count; at++) {
+		const fixed = new Set(seen.map(({ values }) => values[at]));
+		const paged = new Set(seen.map(({ page, values }) => values[at]! - page));
+		if (fixed.size > 1 && paged.size > 1) return false;
+	}
+	return true;
+}
+
+/**
  * Removes repeated top and bottom lines (and repeated header/footer/background pictures) from
  * `pages` (in place) and returns the header and footer taken from the first page that has them.
  */
@@ -139,6 +155,9 @@ export function extractStories(
 				? line.bottom < page.height * BAND || picturePageNumber(line, page)
 				: line.top > page.height * (1 - BAND);
 		const counts = new Map<string, Set<number>>();
+		// The numbers of lines without letters, per page: a page number or a fixed number repeats
+		// as a running line, a list label ("12/", "13/") at the top of most pages does not.
+		const numbers = new Map<string, { page: number; values: number[] }[]>();
 		pages.forEach((page, index) => {
 			for (const line of page.lines) {
 				if (!inBand(line, page)) continue;
@@ -146,10 +165,15 @@ export function extractStories(
 				const entry = counts.get(id) ?? new Set<number>();
 				entry.add(index);
 				counts.set(id, entry);
+				if (/\p{L}/u.test(line.text)) continue;
+				const values = (line.text.match(/\d+/g) ?? []).map(Number);
+				numbers.set(id, [...(numbers.get(id) ?? []), { page: index, values }]);
 			}
 		});
 		const repeated = new Set(
-			[...counts].filter(([, entry]) => entry.size >= needed).map(([id]) => id),
+			[...counts]
+				.filter(([id, entry]) => entry.size >= needed && runningNumbers(numbers.get(id)))
+				.map(([id]) => id),
 		);
 		if (!repeated.size) continue;
 		// The story's lines on each page; a repeated line just outside the band that touches them
