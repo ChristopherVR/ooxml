@@ -52,6 +52,7 @@ import { calcIconPainter } from './paint-conditional-icon';
 import { paintPrintHeaders } from './paint-header';
 import { paintMergedBorders } from './paint-merged-borders';
 import { pdfGridMetrics } from './print-metrics';
+import { excelPrintPages } from './print-pages';
 import { calcTableStyles } from '../layout/table-style';
 import { calcPivotPrint } from './calc-pivot-print';
 import { calcCompactCells, calcCompactReports, calcCompactText } from './calc-pivot-compact';
@@ -285,6 +286,9 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		const calcFirstNumber = calcProfile
 			? sheet.pageSetup?.firstPageNumber || nextCalcPage
 			: undefined;
+		// Excel prints every page of a print area, and drops the blank pages ending a used range.
+		if (!calcProfile && !explicitPrintArea)
+			layout.pages = excelPrintPages(workbook, sheet, metrics, layout.pages, printBounds);
 		if (calcProfile) {
 			layout.pages = calcPrintPages(workbook, sheet, metrics, layout.pages, printBounds);
 			firstCalcLayout ??= layout;
