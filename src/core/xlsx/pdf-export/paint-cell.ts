@@ -14,6 +14,7 @@ import { calcBorderWidth, CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-prin
 import { paintCalcDataBarGradient } from './paint-data-bar-gradient';
 import { paintCalcSparkline } from './paint-sparkline';
 import { paintTextDecoration } from './paint-text-decoration';
+import { printLinePoints } from './print-line-height';
 import type { calcPrintFills } from './calc-print-fills';
 
 export function fillRect(page: PdfVectorPage, box: PixelBox, color: string): void {
@@ -348,15 +349,27 @@ export function paintCellText(
 	const centerAscent = scaledCenter
 		? printerMetric(style.size, face.ascent / face.unitsPerEm)
 		: undefined;
+	// Excel spaces the lines of a cell by its printed row line height (#710).
+	const printPoints =
+		!calcProfile && lines.length > 1
+			? printLinePoints(font.family, style.size * 0.75, font.bold, font.italic)
+			: undefined;
+	const printPitch = printPoints === undefined ? undefined : (printPoints * 96) / 72;
 	const lineHeight =
-		centerAscent !== undefined && face
-			? centerAscent + printerMetric(style.size, -face.descent / face.unitsPerEm)
-			: face && calcMultiline
-				? editMetric((style.size * face.ascent) / face.unitsPerEm) +
-					editMetric((-style.size * face.descent) / face.unitsPerEm)
-				: style.size *
-					(face ? (face.ascent - face.descent) / face.unitsPerEm : calcMultiline ? 1 : 1.2);
-	const textHeight = lines.length * lineHeight;
+		printPitch !== undefined
+			? printPitch
+			: centerAscent !== undefined && face
+				? centerAscent + printerMetric(style.size, -face.descent / face.unitsPerEm)
+				: face && calcMultiline
+					? editMetric((style.size * face.ascent) / face.unitsPerEm) +
+						editMetric((-style.size * face.descent) / face.unitsPerEm)
+					: style.size *
+						(face ? (face.ascent - face.descent) / face.unitsPerEm : calcMultiline ? 1 : 1.2);
+	// The last line keeps the single-line text height, so its baseline matches a one-line cell.
+	const textHeight =
+		printPitch !== undefined
+			? (lines.length - 1) * printPitch + style.size * 1.2
+			: lines.length * lineHeight;
 	const top =
 		view.vAlign === 'center'
 			? (h - textHeight) / 2

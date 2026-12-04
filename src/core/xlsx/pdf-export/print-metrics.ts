@@ -16,6 +16,7 @@ import type { Font, Workbook, Worksheet } from '../model';
 import { hasImplicitDefaultRowHeight } from '../read/worksheet';
 import { styleAt } from '../styles';
 import { CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
+import { printLinePoints } from './print-line-height';
 
 interface PdfGridMetrics extends GridMetrics {
 	printRowHeight?: (row: number) => number;
@@ -142,18 +143,10 @@ export function pdfGridMetrics(
 	const font = workbook.styles[0]?.font ?? {};
 	const family = fontFamilyName(font, workbook.theme).trim().toLowerCase();
 	let points = sheet.defaultRowHeight;
-	if (
-		!sheet.format?.customHeight &&
-		(font.size ?? 11) === 11 &&
-		!font.bold &&
-		!font.italic &&
-		points >= 14.5 &&
-		points <= 15
-	) {
+	if (!sheet.format?.customHeight && points >= 14.5 && points <= 15) {
 		// Excel recomputes these automatic row heights for its print device. An authored
 		// sheet or row height remains in points.
-		if (family === 'calibri') points = 14.52;
-		else if (family === 'aptos narrow') points = 15.24;
+		points = printLinePoints(family, font.size ?? 11, !!font.bold, !!font.italic) ?? points;
 	}
 	const digits = digitWidths(font, family, fonts);
 	const columnScale = digits.print / digits.screen;
@@ -181,6 +174,8 @@ export function pdfGridMetrics(
 	if ((!wrappingStyles.size && !calcProfile) || sheet.format?.customHeight) return metrics;
 	const automaticRows: number[] = [];
 	const flattenedRows = new Set<number>();
+	// Excel remeasures an automatic row with wrapped text for the printer, even with a saved height.
+	const savedRows = new Map<number, number>();
 	// Calc remeasures wrapped text and cells covered by color scales on the display device.
 	const remeasureDisplay = calcProfile && calcAuthored && displayScale !== 1;
 	const scaledColorRanges = remeasureDisplay
@@ -317,7 +312,7 @@ export function pdfGridMetrics(
 				}
 			}
 		}
-		if (info?.height !== undefined || exactRows.has(row)) continue;
+		if ((calcProfile && info?.height !== undefined) || exactRows.has(row)) continue;
 		for (const cell of cells.values()) {
 			const literalBreak =
 				calcProfile &&
@@ -327,6 +322,7 @@ export function pdfGridMetrics(
 				/[\r\n]/u.test(cell.value);
 			if (literalBreak || (cell.value !== null && wrappingStyles.has(cell.styleId ?? 0))) {
 				automaticRows.push(row);
+				if (info?.height !== undefined) savedRows.set(row, info.height);
 				break;
 			}
 		}
@@ -350,13 +346,19 @@ export function pdfGridMetrics(
 						},
 						literalLineBreaks: true,
 					}
-				: {}),
+				: {
+						lineHeight: (sizePt: number, { family, bold, italic }: FontView) =>
+							printLinePoints(family, sizePt, bold, italic),
+					}),
 		},
 	);
 	rowInfo ??= new Map(sheet.rowInfo);
 	for (const [row, height] of fitted) {
+		const saved = savedRows.get(row);
 		if (flattenedRows.has(row))
 			rowInfo.set(row, { ...rowInfo.get(row), height: Math.max(height, sheet.defaultRowHeight) });
+		else if (saved !== undefined)
+			rowInfo.set(row, { ...rowInfo.get(row), height: Math.max(height, Math.min(saved, points)) });
 		else if (height > sheet.defaultRowHeight && height > points) {
 			rowInfo.set(row, { ...rowInfo.get(row), height });
 			if (measuredRows.has(row)) exactRows.add(row);
