@@ -10,6 +10,8 @@ import {
 	servedGoogleFontsFamily,
 } from './index';
 import { metricFontFamily } from '../metric-font-family';
+import { findGoogleFontsFamily } from './google-fonts-lookup';
+import { METRIC_COMPATIBLE_CLONES, findMetricCompatibleGoogleFontsFamily } from './metric-clones';
 
 describe('shared webfont request', () => {
 	it('lets each product choose what an unset option means', () => {
@@ -31,6 +33,16 @@ describe('shared webfont request', () => {
 		} finally {
 			warn.mockRestore();
 		}
+	});
+
+	it('names metric clones without the catalogue: no font served as itself, every clone served', () => {
+		for (const [family, clone] of Object.entries(METRIC_COMPATIBLE_CLONES)) {
+			expect(findGoogleFontsFamily(family), family).toBeNull();
+			expect(findGoogleFontsFamily(clone), clone).toBe(clone);
+			expect(findMetricCompatibleGoogleFontsFamily(` ${family} `)).toBe(clone);
+		}
+		expect(findMetricCompatibleGoogleFontsFamily('Roboto')).toBeNull();
+		expect(findMetricCompatibleGoogleFontsFamily('constructor')).toBeNull();
 	});
 
 	it('requests a catalogue family as itself and an Office font as its metric clone', () => {

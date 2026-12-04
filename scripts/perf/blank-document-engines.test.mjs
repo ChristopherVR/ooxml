@@ -118,6 +118,10 @@ const ENGINES = {
 	'the chart editing elements': /^src\/ui\/src\/chart\/(?:format-pane|data-sheet)\.(?:ts|css)$/,
 	// The TIFF decoder (pixels and PNG): a reader inspects a TIFF picture without it.
 	'the TIFF decoder': /^src\/core\/drawingml\/tiff-(?:decode|color)\.ts$/,
+	// The Google Fonts catalogue and the measured look-alikes: only requesting webfonts reads them,
+	// and Word, Excel and Visio request none until the reader or host turns downloads on.
+	'the Google Fonts catalogue':
+		/^src\/core\/text\/webfonts\/(?:google-fonts-catalogue|look-alikes)\.ts$/,
 	// Word's SmartArt reader and writers.
 	'the Word SmartArt reader and writers':
 		/^src\/core\/docx\/diagram-(?:resolve|save|cache|edit|data-xml)\.ts$/,
@@ -147,6 +151,7 @@ const PRODUCTS = {
 			'the chart editing elements',
 			'the collaboration runtime',
 			"Word's collaboration bindings",
+			'the Google Fonts catalogue',
 		],
 	},
 	Excel: {
@@ -157,6 +162,7 @@ const PRODUCTS = {
 			'the chart writer',
 			'the chart editor',
 			'the collaboration runtime',
+			'the Google Fonts catalogue',
 		],
 	},
 	PowerPoint: {
@@ -173,6 +179,7 @@ const PRODUCTS = {
 			'the chart editing elements',
 			'the collaboration runtime',
 			'the TIFF decoder',
+			'the Google Fonts catalogue',
 		],
 	},
 	// A drawing is read in the parse worker, which loads the .vsd reader only for a .vsd file and

@@ -9,7 +9,7 @@
  * @module text/webfonts/webfont-faces
  */
 import { resolveFontItalic, resolveFontWeight } from './font-weight-names';
-import { servedGoogleFontsFamily, type WebfontServeOptions } from './google-fonts-request';
+import { servedGoogleFontsFamily, type WebfontServeOptions } from './google-fonts-match';
 
 /** One run of text: its family, emphasis and characters. */
 export interface WebfontRun {

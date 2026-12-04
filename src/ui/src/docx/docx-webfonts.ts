@@ -26,13 +26,12 @@ import {
 } from 'ooxml-core/text';
 import {
 	prefetchLinkId,
-	prefetchWebfonts,
-	prepareWebfonts,
 	syncGoogleWebfontStylesheet,
 	webfontRunsKey,
-	type PrepareWebfontsOptions,
 	type WebfontReadiness,
-} from '../fonts/webfonts';
+} from '../fonts/webfonts-browser';
+import type { PrepareWebfontsOptions } from '../fonts/webfont-request';
+import { prefetchWebfontsLazily, prepareWebfontsLazily } from '../fonts/webfonts-lazy';
 import { effectiveFontDownloads, fontDownloadLock } from '../fonts/font-download-policy';
 import { DocxEmbeddedFonts } from './embedded-fonts';
 import { readerAllowsFontDownloads, setReaderAllowsFontDownloads } from './font-downloads';
@@ -157,14 +156,17 @@ export class DocxWebfonts {
 		const runs = runsOf(model);
 		this.#lastKey = webfontRunsKey(base, runs);
 		try {
-			return await prepareWebfonts({
-				document: doc,
-				linkId: this.linkId,
-				runs,
-				embedded: this.embedded.families,
-				base,
-				...wait,
-			});
+			return await prepareWebfontsLazily(
+				{
+					document: doc,
+					linkId: this.linkId,
+					runs,
+					embedded: this.embedded.families,
+					base,
+					...wait,
+				},
+				() => this.base(),
+			);
 		} catch {
 			return OFF;
 		}
@@ -182,13 +184,16 @@ export class DocxWebfonts {
 		const key = webfontRunsKey(base, runs);
 		if (key === this.#lastKey) return Promise.resolve(OFF);
 		this.#lastKey = key;
-		return prepareWebfonts({
-			document: doc,
-			linkId: this.linkId,
-			runs,
-			embedded: this.embedded.families,
-			base,
-		}).catch(() => OFF);
+		return prepareWebfontsLazily(
+			{
+				document: doc,
+				linkId: this.linkId,
+				runs,
+				embedded: this.embedded.families,
+				base,
+			},
+			() => this.base(),
+		).catch(() => OFF);
 	}
 
 	/**
@@ -224,12 +229,15 @@ export class DocxWebfonts {
 	 */
 	prefetch(doc: Document | undefined, bytes: Uint8Array | ArrayBuffer): void {
 		if (!doc?.head) return;
-		prefetchWebfonts({
-			document: doc,
-			linkId: this.linkId,
-			bytes,
-			base: this.base(),
-		});
+		prefetchWebfontsLazily(
+			{
+				document: doc,
+				linkId: this.linkId,
+				bytes,
+				base: this.base(),
+			},
+			() => this.base(),
+		);
 	}
 
 	/** Whether this editor's `<link>` (or its early `-prefetch` one) is in `doc`. */

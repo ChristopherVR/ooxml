@@ -18,12 +18,11 @@ import type { Workbook } from 'ooxml-core/xlsx';
 import { collectWorkbookWebfontRuns } from 'ooxml-core/xlsx';
 import { resolveGoogleFontsCss2Base, type GoogleFontsOption } from 'ooxml-core/text';
 import {
-	prefetchWebfonts,
-	prepareWebfonts,
 	syncGoogleWebfontStylesheet,
 	webfontRunsKey,
 	type WebfontReadiness,
-} from '../fonts/webfonts';
+} from '../fonts/webfonts-browser';
+import { prefetchWebfontsLazily, prepareWebfontsLazily } from '../fonts/webfonts-lazy';
 import { effectiveFontDownloads, fontDownloadLock } from '../fonts/font-download-policy';
 import { onFontSetChange } from '../fonts/font-set-events';
 import { readerAllowsFontDownloads, setReaderAllowsFontDownloads } from './font-downloads';
@@ -121,7 +120,9 @@ export class XlsxWebfonts {
 	prefetch(bytes: Uint8Array | ArrayBuffer): void {
 		const doc = this.#owner.host.ownerDocument;
 		if (!doc?.head) return;
-		prefetchWebfonts({ document: doc, linkId: this.linkId, bytes, base: this.base() });
+		prefetchWebfontsLazily({ document: doc, linkId: this.linkId, bytes, base: this.base() }, () =>
+			this.base(),
+		);
 	}
 
 	/**
@@ -145,7 +146,9 @@ export class XlsxWebfonts {
 		}
 		this.#lastKey = webfontRunsKey(base, runs);
 		const entry: Prepared = { base, settled: false, promise: Promise.resolve(OFF) };
-		entry.promise = prepareWebfonts({ document: doc, linkId: this.linkId, runs, base })
+		entry.promise = prepareWebfontsLazily({ document: doc, linkId: this.linkId, runs, base }, () =>
+			this.base(),
+		)
 			.catch(() => OFF)
 			.finally(() => {
 				entry.settled = true;

@@ -48,8 +48,9 @@ describe('Excel Trust Center font downloads', () => {
 		const { fonts, remeasure, link } = setup();
 		fonts.setReaderAllows(true);
 		expect(localStorage.getItem(FONT_DOWNLOADS_KEY)).toBe('true');
-		expect(link()?.getAttribute('href')).toMatch(/^https:\/\/fonts\.googleapis\.com\/css2\?/);
+		// The request code (and the catalogue) loads on first use, then links the stylesheet.
 		await settle();
+		expect(link()?.getAttribute('href')).toMatch(/^https:\/\/fonts\.googleapis\.com\/css2\?/);
 		expect(remeasure).toHaveBeenCalledTimes(1);
 		// Another editor (or a reload) reads the stored choice.
 		expect(setup().fonts.allowed()).toBe(true);
@@ -60,10 +61,11 @@ describe('Excel Trust Center font downloads', () => {
 		expect(remeasure).toHaveBeenCalledTimes(2);
 		// On again: the stylesheet comes back (the earlier wait is not reused).
 		fonts.setReaderAllows(true);
+		await settle();
 		expect(link()).not.toBeNull();
 	});
 
-	it('lets the host value win and lock the toggle to it', () => {
+	it('lets the host value win and lock the toggle to it', async () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 		const { fonts, link } = setup();
 		fonts.setReaderAllows(true);
@@ -79,6 +81,7 @@ describe('Excel Trust Center font downloads', () => {
 		fonts.apply();
 		expect(fonts.lock()).toBe(true);
 		expect(fonts.allowed()).toBe(true);
+		await settle();
 		expect(link()?.getAttribute('href')).toMatch(/^https:\/\/fonts\.example\/css2\?/);
 	});
 });

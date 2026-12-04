@@ -9,5 +9,6 @@ export { getGoogleFontsVariants, type GoogleFontsVariant } from './google-fonts-
 export { findLookAlikeGoogleFontsFamily } from './look-alikes';
 export { findMetricCompatibleGoogleFontsFamily } from './metric-clones';
 export * from './font-weight-names';
+export * from './google-fonts-match';
 export * from './google-fonts-request';
 export * from './webfont-faces';

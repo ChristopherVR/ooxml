@@ -2,12 +2,11 @@ import { collectVisioWebfontRuns, type VisioDocument } from 'ooxml-core/visio';
 import { resolveGoogleFontsCss2Base, type GoogleFontsOption } from 'ooxml-core/text';
 import { FONT_DOWNLOADS_DEFAULT, effectiveFontDownloads } from '../fonts/font-download-policy';
 import {
-	prefetchWebfonts,
-	prepareWebfonts,
 	syncGoogleWebfontStylesheet,
 	webfontRunsKey,
 	type WebfontReadiness,
-} from '../fonts/webfonts';
+} from '../fonts/webfonts-browser';
+import { prefetchWebfontsLazily, prepareWebfontsLazily } from '../fonts/webfonts-lazy';
 
 /** The managed `<link>` id of the first viewer in a document; later ones add a number. */
 export const VISIO_WEBFONT_LINK_ID = 'visio-viewer-webfonts';
@@ -29,7 +28,7 @@ export class ViewerWebfonts {
 	#lastKey: string | undefined;
 	constructor(
 		private readonly host: () => Document,
-		private readonly prepare: typeof prepareWebfonts = prepareWebfonts,
+		private readonly prepare: typeof prepareWebfontsLazily = prepareWebfontsLazily,
 	) {
 		const index = ++viewers;
 		this.linkId = index === 1 ? VISIO_WEBFONT_LINK_ID : `${VISIO_WEBFONT_LINK_ID}-${index}`;
@@ -79,12 +78,15 @@ export class ViewerWebfonts {
 		this.#lastKey = webfontRunsKey(base, runs);
 		let readiness: WebfontReadiness;
 		try {
-			readiness = await this.prepare({
-				document: this.host(),
-				linkId: this.linkId,
-				runs,
-				base,
-			});
+			readiness = await this.prepare(
+				{
+					document: this.host(),
+					linkId: this.linkId,
+					runs,
+					base,
+				},
+				() => this.base(),
+			);
 		} catch {
 			return undefined;
 		}
@@ -108,7 +110,15 @@ export class ViewerWebfonts {
 	 */
 	prefetch(bytes: Uint8Array | ArrayBuffer): void {
 		try {
-			prefetchWebfonts({ document: this.host(), linkId: this.linkId, bytes, base: this.base() });
+			prefetchWebfontsLazily(
+				{
+					document: this.host(),
+					linkId: this.linkId,
+					bytes,
+					base: this.base(),
+				},
+				() => this.base(),
+			);
 		} catch {
 			// A detached or closed document has no head to add to.
 		}

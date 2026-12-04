@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { matchGoogleWebfontFragments, servedGoogleFontsFamily } from './google-fonts-request';
+import { matchGoogleWebfontFragments, servedGoogleFontsFamily } from './google-fonts-match';
 import { findLookAlikeGoogleFontsFamily, findLookAlikeWeights } from './look-alikes';
 import { collectWebfontFaces } from './webfont-faces';
 

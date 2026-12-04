@@ -9,8 +9,6 @@
  *
  * @module render/google-webfonts-metric-clones
  */
-import { findGoogleFontsFamily } from './google-fonts-lookup';
-
 /**
  * Office/system font -> its VERIFIED metric-compatible clone, restricted to
  * the pairs actually built by copying the original's advance-width table
@@ -28,7 +26,7 @@ import { findGoogleFontsFamily } from './google-fonts-lookup';
  * "aptos metric-compatible match" suite). Its letterforms differ, though; PowerPoint, which
  * corrects widths itself, asks for the look-alike in `look-alikes.ts` instead.
  */
-const METRIC_COMPATIBLE_CLONES: Readonly<Record<string, string>> = {
+export const METRIC_COMPATIBLE_CLONES: Readonly<Record<string, string>> = {
 	Calibri: 'Carlito',
 	'Calibri Light': 'Carlito',
 	Cambria: 'Caladea',
@@ -62,9 +60,11 @@ const METRIC_COMPATIBLE_CLONES: Readonly<Record<string, string>> = {
  * advance widths.
  */
 export function findMetricCompatibleGoogleFontsFamily(family: string): string | null {
-	if (findGoogleFontsFamily(family) !== null) {
-		return null;
-	}
-	const clone = METRIC_COMPATIBLE_CLONES[family.trim()];
-	return clone ? findGoogleFontsFamily(clone) : null;
+	// No key is served under its own name and every clone is a catalogue spelling
+	// (`webfonts.test.ts` checks both), so this needs no catalogue lookup: Excel's layout reads it
+	// for every workbook without loading the catalogue.
+	const name = family.trim();
+	return Object.hasOwn(METRIC_COMPATIBLE_CLONES, name)
+		? (METRIC_COMPATIBLE_CLONES[name] ?? null)
+		: null;
 }
