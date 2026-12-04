@@ -63,6 +63,76 @@ describe('tabs, line height, symbols, bullets, and list numbering (#586, #590, #
 		expect(endOf(b)).toBeCloseTo(endOf(a), 4);
 	});
 
+	it('#605: lets trailing spaces hang past a right tab stop before the next tab too', () => {
+		const runs = (tail: string) => [
+			{ text: 'Label', fontSizePt: 10 },
+			{ text: '	', fontSizePt: 10 },
+			{ text: `1,234.00${tail}`, fontSizePt: 10 },
+			{ text: '	', fontSizePt: 10 },
+			{ text: 'x', fontSizePt: 10 },
+		];
+		const paragraph = (id: string, tail: string): LayoutParagraph => ({
+			kind: 'paragraph',
+			id,
+			tabStops: [{ posPx: 300, align: 'right' }],
+			runs: runs(tail),
+		});
+		const endOf = (res: ReturnType<typeof layoutParagraph>) => {
+			const frag = res.lines[0]!.fragments.find((f) => f.text.startsWith('1,234.00'))!;
+			return frag.xPx + measurer.widthOf('1,234.00', { family: 'Calibri', sizePx: (10 * 96) / 72 });
+		};
+		const a = layoutParagraph(paragraph('p1', ''), 400, measurer, () => {});
+		const b = layoutParagraph(paragraph('p2', ' '), 400, measurer, () => {});
+		expect(endOf(b)).toBeCloseTo(endOf(a), 4);
+	});
+
+	it('justifies the whole line when it ends at a tab that wraps after a right-tab segment', () => {
+		const paragraph = (align: 'justify' | 'left'): LayoutParagraph => ({
+			kind: 'paragraph',
+			id: align,
+			align,
+			tabStops: [{ posPx: 380, align: 'right' }],
+			runs: [
+				{ text: '	', fontSizePt: 10 },
+				{ text: 'Title of the generic case ', fontSizePt: 10 },
+				{ text: '	', fontSizePt: 10 },
+				{ text: 'Second part', fontSizePt: 10 },
+			],
+		});
+		const firstLine = (align: 'justify' | 'left') => {
+			const res = layoutParagraph(paragraph(align), 400, measurer, () => {});
+			expect(res.lines).toHaveLength(2);
+			return res.lines[0]!.fragments.filter((f) => f.text.trim());
+		};
+		const justified = firstLine('justify');
+		expect(justified[0]!.xPx).toBeCloseTo(0, 4);
+		const last = justified.at(-1)!;
+		expect(last.xPx + last.widthPx).toBeCloseTo(400, 1);
+		const left = firstLine('left');
+		expect(left.at(-1)!.xPx + left.at(-1)!.widthPx).toBeCloseTo(380, 1);
+	});
+
+	it('keeps the tabs of a justified tab-only line that has no space to stretch', () => {
+		const paragraph = (align: 'justify' | 'left'): LayoutParagraph => ({
+			kind: 'paragraph',
+			id: align,
+			align,
+			tabStops: [{ posPx: 380, align: 'right' }],
+			runs: [{ text: 'Name	Value	Next', fontSizePt: 10 }],
+		});
+		const words = (align: 'justify' | 'left') => {
+			const res = layoutParagraph(paragraph(align), 400, measurer, () => {});
+			expect(res.lines).toHaveLength(2);
+			return res.lines[0]!.fragments.filter((f) => f.text.trim());
+		};
+		const justified = words('justify');
+		const value = justified.find((f) => f.text === 'Value')!;
+		expect(value.xPx + value.widthPx).toBeCloseTo(380, 1);
+		expect(justified.map((f) => [f.text, f.xPx])).toEqual(
+			words('left').map((f) => [f.text, f.xPx]),
+		);
+	});
+
 	it('#602: ignores the font size of a tab-only run when computing line height', () => {
 		const normal: LayoutParagraph = {
 			kind: 'paragraph',

@@ -191,6 +191,24 @@ export class DocxPdfText {
 				this.fonts,
 			);
 		}
+		// A line run on past the margin after a tab: Word draws only the characters that start before
+		// the page's right edge (measured in compatibility mode 14).
+		if (line.pastMargin && !fragment.leader) {
+			const edge = (page.width * 4) / 3;
+			if (x >= edge) return;
+			if (x + fragment.widthPx > edge) {
+				const chars = [...fragment.text];
+				let kept = 0;
+				while (
+					kept < chars.length &&
+					x + this.measurer.widthOf(chars.slice(0, kept).join(''), font) < edge
+				)
+					kept++;
+				const text = chars.slice(0, kept).join('');
+				fragment = { ...fragment, text, widthPx: this.measurer.widthOf(text, font) };
+				gapPx = 0;
+			}
+		}
 		// Word puts baselines on whole 1/600 inch steps of the space the text is drawn in.
 		const origin = this.#lineHasLeader ? undefined : this.pageTextOrigin;
 		const ox = origin?.x ?? 0;

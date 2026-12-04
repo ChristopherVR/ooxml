@@ -34,17 +34,7 @@ export function placeTab(
 	rightEdgePx = Infinity,
 	options?: { listSuffix?: boolean; forgetLastAlignment?: true },
 ): TabPlacement {
-	const reaches = (stop: number) =>
-		options?.listSuffix ? stop >= positionPx - 1e-6 : stop > positionPx + 0.5;
-	const custom = stops
-		.filter((stop) => stop.align !== 'clear' && stop.align !== 'bar')
-		.sort((a, b) => a.posPx - b.posPx)
-		.find((stop) => reaches(stop.posPx));
-	// The hanging indent is a stop of its own: a custom stop past it does not take the tab (#422).
-	const hangingFirst =
-		hangingStopPx !== undefined &&
-		reaches(hangingStopPx) &&
-		(!custom || hangingStopPx < custom.posPx - (options?.listSuffix ? 1e-6 : 0.5));
+	const { custom, hangingFirst } = nextStop(positionPx, stops, hangingStopPx, options?.listSuffix);
 	if (custom && !hangingFirst) {
 		const rightAligned = custom.align === 'right' || custom.align === 'end';
 		const stopPx =
@@ -69,11 +59,45 @@ export function placeTab(
 			...(custom.leader && custom.leader !== 'none' ? { leader: custom.leader } : {}),
 		};
 	}
-	if (hangingFirst) return { widthPx: Math.max(0, hangingStopPx - positionPx) };
+	if (hangingFirst && hangingStopPx !== undefined)
+		return { widthPx: Math.max(0, hangingStopPx - positionPx) };
 	if (defaultStopPx <= 0) return { widthPx: 0 };
 	// Guard against IEEE-754 rounding when positionPx lands on a multiple of defaultStopPx (#606).
 	const next = (Math.floor((positionPx + 1e-6) / defaultStopPx) + 1) * defaultStopPx;
 	return { widthPx: next - positionPx };
+}
+
+/**
+ * The custom stop a tab at `positionPx` goes to, and whether the hanging indent (an implicit stop
+ * that comes before any custom stop past it, #422) takes the tab first.
+ */
+function nextStop(
+	positionPx: number,
+	stops: readonly LayoutTabStop[],
+	hangingStopPx: number | undefined,
+	listSuffix = false,
+): { custom: LayoutTabStop | undefined; hangingFirst: boolean } {
+	const reaches = (stop: number) =>
+		listSuffix ? stop >= positionPx - 1e-6 : stop > positionPx + 0.5;
+	const custom = stops
+		.filter((stop) => stop.align !== 'clear' && stop.align !== 'bar')
+		.sort((a, b) => a.posPx - b.posPx)
+		.find((stop) => reaches(stop.posPx));
+	const hangingFirst =
+		hangingStopPx !== undefined &&
+		reaches(hangingStopPx) &&
+		(!custom || hangingStopPx < custom.posPx - (listSuffix ? 1e-6 : 0.5));
+	return { custom, hangingFirst };
+}
+
+/** Whether a tab at `positionPx` goes to a custom stop, of any alignment, rather than a default one. */
+export function goesToCustomStop(
+	positionPx: number,
+	stops: readonly LayoutTabStop[],
+	hangingStopPx: number | undefined,
+): boolean {
+	const { custom, hangingFirst } = nextStop(positionPx, stops, hangingStopPx);
+	return custom !== undefined && !hangingFirst;
 }
 
 /**

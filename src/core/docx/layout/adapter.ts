@@ -83,6 +83,7 @@ import {
 	honoursLayoutInCell,
 	keepsSpaceBeforePageBreak,
 	keepsKeepNextParagraphsWhole,
+	keepsTabsPastTheMargin,
 	keepsWrappingFloatsAboveBottomMargin,
 	usesModernFootnoteLayout,
 	squeezesJustifiedSpaces,
@@ -376,6 +377,7 @@ export function adaptDocumentModel(
 	const addParagraphSpacing = addsParagraphSpacing(compatibility);
 	const squeeze = squeezesJustifiedSpaces(compatibility);
 	const forgetLastTab = forgetsLastTabAlignment(compatibility);
+	const tabsPastMargin = keepsTabsPastTheMargin(compatibility);
 	const keepSpaceBeforePageBreak = keepsSpaceBeforePageBreak(compatibility);
 	const keepNextParagraphsWhole = keepsKeepNextParagraphsWhole(compatibility);
 	const keepWrappingFloatsAboveBottomMargin = keepsWrappingFloatsAboveBottomMargin(compatibility);
@@ -934,6 +936,7 @@ export function adaptDocumentModel(
 			...(compatibility.generation === 'modern' ? { usePictureRunFontForLeading: true } : {}),
 			...(resolved.snapToGrid === false ? { snapToGrid: false as const } : {}),
 			...(forgetLastTab ? { forgetLastTabAlignment: true } : {}),
+			...(tabsPastMargin ? { tabsPastMarginStayOnLine: true as const } : {}),
 			// Measured in Word 16: distributed paragraphs still expand lines ending in a soft break.
 			...(compatibility.doNotExpandShiftReturn && resolved.justification !== 'distribute'
 				? { doNotExpandShiftReturn: true }
@@ -1171,7 +1174,10 @@ export function adaptDocumentModel(
 					...(compatibility.generation === 'legacy' ? { nonWrappingFloatsFollowText: true } : {}),
 					...(modernFootnoteSeparator ? { modernFootnoteSeparator: true } : {}),
 					...(legacyFootnoteColumns ? { legacyFootnoteColumns: true } : {}),
-					blocks: blocks.filter((block) => !folded.has(block)),
+					blocks: withPageEdgeRoom(
+						model.page.marginRight,
+						blocks.filter((block) => !folded.has(block)),
+					),
 				},
 			],
 		};
@@ -1303,58 +1309,66 @@ export function adaptDocumentModel(
 			...(section.verticalAlign ? { verticalAlign: section.verticalAlign } : {}),
 			// Empty text break markers share the preceding line. The mandatory
 			// paragraph after a table has its own line, after balancing the table.
-			blocks: slice.flatMap<LayoutBlock>((sourceBlock, offset) => {
-				if (folded.has(sourceBlock)) return [];
-				let block = applyDocumentGrid(sourceBlock, section.documentGrid);
-				if (
-					block.kind === 'paragraph' &&
-					block.align === 'justify' &&
-					nextSection &&
-					block.id === section.endsAtBlockId &&
-					compatibility.generation === 'legacy' &&
-					!compatibility.doNotExpandShiftReturn
-				)
-					block = { ...block, justifySectionEnd: true };
-				if (
-					block.kind === 'paragraph' &&
-					sourceBlock === terminalParagraph &&
-					ignoredBreakRun !== -1
-				) {
-					const runs = [...block.runs];
-					const { breakAfter: _break, ...rest } = runs[ignoredBreakRun]!;
-					runs[ignoredBreakRun] = rest;
-					const emptyPageMarker =
-						ignoredBreak === 'page' &&
-						!markerId &&
-						!block.floats?.length &&
-						!block.footnotes?.length &&
-						!runs.some((run) => run.text || run.object || run.breakAfter);
-					return [{ ...block, runs, ...(emptyPageMarker ? { beforePageSectionBreak: true } : {}) }];
-				}
-				if (block.kind !== 'paragraph') return [block];
-				if (block.id !== markerId) {
-					const legacy = compatibility.generation === 'legacy';
-					if (!nextSectionStart || block.id !== section.endsAtBlockId) return [block];
-					if (splitTerminalPageMark) return [{ ...block, terminalSectionPageBreak: 'splitMark' }];
-					// Legacy Word also consumes a trailing page break at a continuous boundary.
-					return nextSectionStart !== 'continuous' || legacy
-						? [{ ...block, terminalSectionPageBreak: 'absorb' }]
+			// Only a single column ends at the text area's right edge; a tab past a narrower column's
+			// end moves to the next line, as in mode 15.
+			blocks: withPageEdgeRoom(
+				section.columns.count > 1 ? undefined : marginRight,
+				slice.flatMap<LayoutBlock>((sourceBlock, offset) => {
+					if (folded.has(sourceBlock)) return [];
+					let block = applyDocumentGrid(sourceBlock, section.documentGrid);
+					if (
+						block.kind === 'paragraph' &&
+						block.align === 'justify' &&
+						nextSection &&
+						block.id === section.endsAtBlockId &&
+						compatibility.generation === 'legacy' &&
+						!compatibility.doNotExpandShiftReturn
+					)
+						block = { ...block, justifySectionEnd: true };
+					if (
+						block.kind === 'paragraph' &&
+						sourceBlock === terminalParagraph &&
+						ignoredBreakRun !== -1
+					) {
+						const runs = [...block.runs];
+						const { breakAfter: _break, ...rest } = runs[ignoredBreakRun]!;
+						runs[ignoredBreakRun] = rest;
+						const emptyPageMarker =
+							ignoredBreak === 'page' &&
+							!markerId &&
+							!block.floats?.length &&
+							!block.footnotes?.length &&
+							!runs.some((run) => run.text || run.object || run.breakAfter);
+						return [
+							{ ...block, runs, ...(emptyPageMarker ? { beforePageSectionBreak: true } : {}) },
+						];
+					}
+					if (block.kind !== 'paragraph') return [block];
+					if (block.id !== markerId) {
+						const legacy = compatibility.generation === 'legacy';
+						if (!nextSectionStart || block.id !== section.endsAtBlockId) return [block];
+						if (splitTerminalPageMark) return [{ ...block, terminalSectionPageBreak: 'splitMark' }];
+						// Legacy Word also consumes a trailing page break at a continuous boundary.
+						return nextSectionStart !== 'continuous' || legacy
+							? [{ ...block, terminalSectionPageBreak: 'absorb' }]
+							: [block];
+					}
+					// A section at the top of a new page can consist of a single formatted mark.
+					// Its line stays above the following continuous section on the same page.
+					if (
+						sectionStart !== 'continuous' &&
+						slice.length === 1 &&
+						nextSectionStart === 'continuous'
+					)
+						return [block];
+					if (slice[offset - 1]?.kind !== 'table') return [];
+					if (nextSectionStart === 'continuous')
+						return [{ ...block, afterTableSectionBreak: true }];
+					return nextSectionStart === 'nextPage'
+						? [{ ...block, beforePageSectionBreak: true }]
 						: [block];
-				}
-				// A section at the top of a new page can consist of a single formatted mark.
-				// Its line stays above the following continuous section on the same page.
-				if (
-					sectionStart !== 'continuous' &&
-					slice.length === 1 &&
-					nextSectionStart === 'continuous'
-				)
-					return [block];
-				if (slice[offset - 1]?.kind !== 'table') return [];
-				if (nextSectionStart === 'continuous') return [{ ...block, afterTableSectionBreak: true }];
-				return nextSectionStart === 'nextPage'
-					? [{ ...block, beforePageSectionBreak: true }]
-					: [block];
-			}),
+				}),
+			),
 		};
 	});
 	// Word collapses the first paragraph's space before with the previous section's last space after.
@@ -1381,4 +1395,18 @@ export function adaptDocumentModel(
 				: withGrid;
 		}),
 	};
+}
+
+/**
+ * Gives the paragraphs whose tabs may run past the margin the room from the text's right margin
+ * (with a right-hand gutter) to the page's right edge, which decides whether the text after such a
+ * tab stays on its line. Without a room (several columns) such a tab moves to the next line.
+ */
+function withPageEdgeRoom(roomPx: number | undefined, blocks: LayoutBlock[]): LayoutBlock[] {
+	if (roomPx === undefined) return blocks;
+	return blocks.map((block) =>
+		block.kind === 'paragraph' && block.tabsPastMarginStayOnLine
+			? { ...block, pageEdgeRoomPx: roomPx }
+			: block,
+	);
 }

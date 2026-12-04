@@ -289,6 +289,16 @@ export interface LayoutParagraph {
 	snapToGrid?: false;
 	/** Older Word compatibility modes wrap before tightening justified spaces. */
 	squeezeJustifiedSpaces?: false;
+	/**
+	 * Compatibility modes before 15: a tab that reaches past the line's right limit stays on the
+	 * line, and the text after it goes on on that line, past the margin, up to the next line break.
+	 */
+	tabsPastMarginStayOnLine?: true;
+	/**
+	 * Room from the text's right margin to the page's right edge, for `tabsPastMarginStayOnLine`:
+	 * the tab stays on its line only when the first word after it ends before the page edge.
+	 */
+	pageEdgeRoomPx?: number;
 	/** Soft line breaks leave justified lines at their natural width. */
 	doNotExpandShiftReturn?: true;
 	/** Omit the width of the final aligned tab when centring or right-aligning a line. */

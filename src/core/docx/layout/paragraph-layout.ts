@@ -9,7 +9,7 @@ import type { LayoutObject, LayoutParagraph } from './input';
 import { NO_TWIPS, ptToPx, twipsToPx } from './units';
 import { legacyTextStartPx } from './legacy-marker';
 import { contentControlTagMetrics } from './content-control-tag-metrics';
-import { placePositionalTab, placeTab } from './tab-stops';
+import { goesToCustomStop, placePositionalTab, placeTab } from './tab-stops';
 import {
 	fontOf,
 	pairKerningPx,
@@ -218,6 +218,13 @@ function measureParagraph(
 	let marginReachPx = 0;
 	// Where the text after the line's last right, centre or decimal tab ends (see `TabPlacement`).
 	let alignedEndPx: number | undefined;
+	// Whether the current line holds a right, centre or decimal tab.
+	let lineHasAlignedTab = false;
+	/** The tab being placed follows a right, centre or decimal tab on its line. */
+	let followsAlignedTab = false;
+	// The current line holds a tab past its right limit that stays on it (`tabsPastMarginStayOnLine`):
+	// the rest of the line is not wrapped.
+	let pastMargin = false;
 	let consecutiveHyphens = 0;
 	let tokenCursor: TokenPosition = startToken;
 	let firstToken: TokenPosition = startToken;
@@ -388,13 +395,9 @@ function measureParagraph(
 		let followingPx = 0;
 		let beforeDecimalPx: number | undefined;
 		let trailingSpacePx = 0;
-		let stoppedAtTab = false;
 		for (let next = index + 1; next < tokens.length; next++) {
 			const token = expectDefined(tokens[next], 'token index');
-			if (ends.has(token.kind)) {
-				stoppedAtTab = token.kind === 'tab';
-				break;
-			}
+			if (ends.has(token.kind)) break;
 			if (beforeDecimalPx === undefined && token.kind === 'word' && /[.,]/.test(token.text)) {
 				const prefix = token.text.slice(0, token.text.search(/[.,]/));
 				beforeDecimalPx =
@@ -409,8 +412,9 @@ function measureParagraph(
 			followingPx += w;
 			trailingSpacePx = token.kind === 'space' ? trailingSpacePx + w : 0;
 		}
-		// Trailing spaces at the end of a line hang past a right tab stop (#605).
-		if (!stoppedAtTab && trailingSpacePx > 0) followingPx -= trailingSpacePx;
+		// Trailing spaces hang past a right tab stop (#605), at the end of the line and before the
+		// next tab alike: Word 16 ends `0,00 ` + tab at the stop, as `0,00` alone.
+		if (trailingSpacePx > 0) followingPx -= trailingSpacePx;
 		return { followingPx, beforeDecimalPx: beforeDecimalPx ?? followingPx };
 	}
 	const hangingStopPx = !rtl && firstLineExtraPx < 0 ? leftPx : undefined;
@@ -451,13 +455,37 @@ function measureParagraph(
 				widthPx: lastRendered.widthPx - lastRendered.kernAfterPx,
 				kernAfterPx: 0,
 			};
+		// A justified line that ends because the next tab does not fit, after the text of a right,
+		// centre or decimal tab: Word 16 drops that line's tabs and justifies the whole line from its
+		// start (fixtures jtab-m24 and jtab-m200: the first word at the indent, the last at the margin).
+		// Without a space after its first character to stretch, the line keeps its tabs instead of
+		// running its words together.
+		const nextIndex = typeof tokenCursor === 'number' ? tokenCursor : tokenCursor.index;
+		const isSpace = ({ token }: (typeof rendered)[number]) =>
+			token.kind === 'space' && token.text === ' ';
+		const firstText = rendered.findIndex((entry) => !isSpace(entry));
+		const dropTabs =
+			effectiveAlign === 'justify' &&
+			!forcedByBreak &&
+			lineHasAlignedTab &&
+			tokens[nextIndex]?.kind === 'tab' &&
+			rendered.some(({ token }) => token.kind === 'tab') &&
+			firstText !== -1 &&
+			rendered.slice(firstText + 1).some(isSpace);
+		if (dropTabs)
+			for (const [index, entry] of rendered.entries())
+				if (entry.token.kind === 'tab') {
+					const { leader: _dropped, ...tab } = entry;
+					rendered[index] = { ...tab, widthPx: 0 };
+				}
 		const fragments = buildFragments(rendered, paragraph);
-		for (const [index, entry] of rendered.entries()) {
-			if (entry.token.kind !== 'tab') continue;
-			afterTabs.set(lineIndex, index + 1);
-			if (entry.forgetAlignment) forgottenTabWidths?.set(lineIndex, entry.widthPx);
-			else forgottenTabWidths?.delete(lineIndex);
-		}
+		if (!dropTabs)
+			for (const [index, entry] of rendered.entries()) {
+				if (entry.token.kind !== 'tab') continue;
+				afterTabs.set(lineIndex, index + 1);
+				if (entry.forgetAlignment) forgottenTabWidths?.set(lineIndex, entry.widthPx);
+				else forgottenTabWidths?.delete(lineIndex);
+			}
 		const [firstPlaced] = placed;
 		// The first line of a paragraph starts at its first character, even when that is an anchor or
 		// field code that draws nothing in the line (Word reports offset 0 there too).
@@ -512,6 +540,7 @@ function measureParagraph(
 			for (const fragment of fragments.slice(jump.index)) fragment.xPx += jump.shiftPx;
 		}
 		lines.push({
+			...(pastMargin ? { pastMargin: true as const } : {}),
 			yPx: 0,
 			heightPx,
 			baselinePx,
@@ -542,6 +571,8 @@ function measureParagraph(
 		jump = undefined;
 		marginReachPx = 0;
 		alignedEndPx = undefined;
+		lineHasAlignedTab = false;
+		pastMargin = false;
 		consecutiveHyphens = endedWithAutoHyphen ? consecutiveHyphens + 1 : 0;
 	}
 
@@ -780,6 +811,8 @@ function measureParagraph(
 					: undefined,
 			);
 			alignedEndPx = tab.endPx;
+			followsAlignedTab = lineHasAlignedTab;
+			if (tab.endPx !== undefined) lineHasAlignedTab = true;
 			forgetAlignment = tab.forgetAlignment;
 			width = tab.widthPx;
 			leader = tab.leader === 'none' ? undefined : tab.leader;
@@ -818,10 +851,37 @@ function measureParagraph(
 				? 2 * (border.widthPx + border.spacePx)
 				: 0;
 		const countedWidthPx = lineWidthPx - lineUncountedPx + borderRoom;
+		// Only a tab that goes to a custom stop, or that follows a right, centre or decimal tab on its
+		// line, stays on the line, and only when the first word after it ends before the page's right
+		// edge: otherwise the tab moves to the next line, as in mode 15.
+		if (
+			token.kind === 'tab' &&
+			paragraph.tabsPastMarginStayOnLine &&
+			paragraph.pageEdgeRoomPx !== undefined &&
+			placed.length > 0 &&
+			countedWidthPx + width > limit + squeezePx
+		) {
+			const tabStartPx = lineStart(lineIndex) + lineWidthPx;
+			const stopPx = tabStartPx + width;
+			const next = tokens[tokenIndex + 1];
+			const firstWordPx =
+				next?.kind === 'word'
+					? (wordWidth.get(wordStart[tokenIndex + 1] ?? tokenIndex + 1) ??
+						pieceWidths[tokenIndex + 1] ??
+						0)
+					: 0;
+			if (
+				(followsAlignedTab ||
+					goesToCustomStop(tabStartPx, paragraph.tabStops ?? [], hangingStopPx)) &&
+				stopPx + firstWordPx <= contentWidthPx + paragraph.pageEdgeRoomPx + 0.5
+			)
+				pastMargin = true;
+		}
 		// The tab sized the text after it to end at its stop, so that text fits when the stop does:
 		// summing its widths again would differ from the stop by floating point noise.
 		// Word lets ideographic spaces hang past the line end with their full advance.
 		const fits =
+			pastMargin ||
 			(token.kind === 'word' && token.text === '\u3000') ||
 			(alignedEndPx !== undefined &&
 				token.kind !== 'tab' &&
@@ -1022,7 +1082,9 @@ function measureParagraph(
 			};
 		}
 		const alignment =
-			splitAt !== undefined || compressed !== line.fragments ? 'left' : effectiveAlign;
+			splitAt !== undefined || compressed !== line.fragments || line.pastMargin
+				? 'left'
+				: effectiveAlign;
 		const forgottenTabWidth = forgottenTabWidths?.get(index);
 		const aligned = alignFragments(
 			ordered,
