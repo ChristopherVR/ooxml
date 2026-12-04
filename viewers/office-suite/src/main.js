@@ -1,7 +1,7 @@
 import { SuiteDocumentStore } from 'ooxml-ui/suite';
 import { SuiteSessions } from './session.js';
 import { showVersions, withVersions } from './versions.js';
-import { assistantEnabled, currentPolicy, loadPolicy } from './ai/policy.js';
+import { assistantEnabled, currentPolicy, lastKnownEnabled, loadPolicy } from './ai/policy.js';
 import { forgetRememberedKeys } from './ai/keys.js';
 import { mountTabOrder } from './tabs.js';
 import { blankDocument, preloadEditor, previewRefusal } from './editors.js';
@@ -252,6 +252,7 @@ const aiDeps = {
 };
 /** The chat page; `id` reopens a conversation from the history, `room` joins a shared chat. */
 async function showChat(id, room) {
+	await loadPolicy();
 	if (!assistantEnabled()) return goHome();
 	chatTabOpen = true;
 	view = 'chat';
@@ -283,6 +284,7 @@ function goHome() {
 }
 let assistantLoading;
 async function showAssistant(show = true) {
+	await loadPolicy();
 	if (!assistant) {
 		assistantLoading ??= import('./assistant.js').then(({ mountAssistant }) => {
 			assistant = mountAssistant({
@@ -668,6 +670,7 @@ $('upload').innerHTML = `${icon('upload')}<span>Upload file</span>`;
 window.addEventListener('hashchange', () =>
 	task(async () => {
 		const id = localDocumentId(location.href);
+		if (chatRoute()) await loadPolicy();
 		if (id) await open(id);
 		else if (localAttachmentId(location.href))
 			await showAttachment(localAttachmentId(location.href));
@@ -704,11 +707,14 @@ task(async () => {
 	const wantsTeams = location.hash === '#/teams' || (product === 'teams' && !location.hash);
 	const joinId = joinRoute();
 	const chatMatch = chatRoute();
+	// The assistant's policy downloads while the library loads. The first paint shows its buttons
+	// as the policy last loaded on this device left them, and follows the policy when it arrives; a
+	// chat route waits for it, since the policy decides whether there is a chat.
+	const showAi = (on) => (document.body.dataset.ai = on ? 'on' : 'off');
+	showAi(lastKnownEnabled());
+	const policy = loadPolicy().then(() => showAi(assistantEnabled()));
 	try {
-		// Load library and AI policy in parallel before the first paint so the header controls and
-		// initial route are settled without flashing Home or shifting the toolbar.
-		await Promise.all([refresh(), loadPolicy()]);
-		document.body.dataset.ai = assistantEnabled() ? 'on' : 'off';
+		await (joinId || chatMatch ? Promise.all([refresh(), policy]) : refresh());
 		if (hasSample || id) {
 			view = 'editor';
 			renderTabs();

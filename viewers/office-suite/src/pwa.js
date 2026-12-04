@@ -1,7 +1,7 @@
 import { onProfile } from './profile-state.js';
 import { product, suiteBase } from './product.js';
 import { $, choose, notify } from './ui.js';
-import { buildStamp, checkForUpdates, onNewVersion, registerWorker } from './updates.js';
+import { buildStamp, checkForUpdates, onNewVersion, scheduleWorker } from './updates.js';
 
 /** Reloads into the workspace (the root would ask what to open again), keeping the route. */
 function reloadWorkspace() {
@@ -85,10 +85,5 @@ export function mountPwa({ idle }) {
 		install.hidden = true;
 	});
 	onNewVersion(() => offerReload(idle));
-	const register = () =>
-		registerWorker().catch(() =>
-			notify('Offline setup is unavailable. The app remains usable online.'),
-		);
-	if (document.readyState === 'complete') void register();
-	else window.addEventListener('load', () => void register(), { once: true });
+	scheduleWorker(() => notify('Offline setup is unavailable. The app remains usable online.'));
 }

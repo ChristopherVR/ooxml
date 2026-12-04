@@ -39,7 +39,15 @@ async function deploy(boot) {
 		'workspace.css': "@import url('./panes.css');",
 		'panes.css': '.pane { display: grid }',
 		'suite.js': `import './suite-assets/${boot}';\n`,
-		[`suite-assets/${boot}`]: `globalThis.booted = ${JSON.stringify(boot)};`,
+		// The boot chunk imports a shared chunk and, later, the workspace module (as bundles do).
+		[`suite-assets/${boot}`]:
+			`import{s as e}from"./shared-1.js";globalThis.booted = ${JSON.stringify(boot)};` +
+			'const t=()=>import(`./main-1.js`);',
+		'suite-assets/shared-1.js': 'export const s = 1;',
+		'suite-assets/main-1.js': 'import"./dep-1.js";const e=()=>import("./editor-1.js");',
+		'suite-assets/dep-1.js': 'export const d = 1;',
+		// An editor: loaded only when a document opens.
+		'suite-assets/editor-1.js': 'export const editor = true;',
 		'suite-assets/xlsx-locale-de-DE123.js': 'export const home = "Start";',
 		'suite-assets/xlsx-locale-fr-FR123.js': 'export const home = "Accueil";',
 	};
@@ -115,9 +123,25 @@ test('every shell script and style tag carries the integrity of the file it load
 			for (const child of node.childNodes ?? []) walk(child);
 		};
 		walk(parse(html));
-		const expected =
-			page === 'index.html' ? 'suite-assets/boot-1.js' : '../../suite-assets/boot-1.js';
-		assert.deepEqual(preloads, [expected], `${page}: modulepreload boot chunk`);
+		const graph = ['boot-1.js', 'shared-1.js', 'main-1.js', 'dep-1.js'];
+		// The preloads come first, so they download beside the first scripts.
+		assert.ok(
+			html.indexOf('rel="modulepreload"') < html.indexOf('appearance-init.js'),
+			`${page}: preloads before the first script`,
+		);
+		if (page === 'index.html')
+			// The root's start screen needs the boot chunk and its imports, not the workspace module.
+			assert.deepEqual(
+				preloads,
+				['suite-assets/boot-1.js', 'suite-assets/shared-1.js'],
+				`${page}: modulepreload the boot chunk and its imports`,
+			);
+		else
+			assert.deepEqual(
+				[...preloads].sort(),
+				graph.map((chunk) => `../../suite-assets/${chunk}`).sort(),
+				`${page}: a product page preloads the workspace graph`,
+			);
 	}
 });
 
@@ -484,4 +508,81 @@ test('a starting window keeps an older build until its mark goes stale', async (
 	clock.now += MARK_GRACE;
 	await worker(builds.B, { stores: a.stores, clients: [] }).run('fetch', navigate(INDEX, 'w4'));
 	assert.deepEqual(appKeys(a.stores), [b.name], 'A goes once no client runs it');
+});
+
+test('the install saves the shell and the workspace graph, and an editor once it is used', async () => {
+	const app = worker(builds.A, { clients: ['w1'] });
+	await app.run('install');
+	const saved = [...app.cache().keys()].map((href) => href.slice(ORIGIN.length));
+	for (const name of ['boot-1.js', 'shared-1.js', 'main-1.js', 'dep-1.js'])
+		assert.ok(saved.includes(`suite-assets/${name}`), name);
+	assert.ok(saved.includes('index.html') && saved.includes('apps/word/index.html'));
+	assert.equal(saved.includes('suite-assets/editor-1.js'), false, 'not the editor');
+	assert.equal(
+		app.fetches.some((href) => href.includes('editor-1')),
+		false,
+	);
+	await app.run('activate');
+	const editor = await app.run('fetch', chunk('editor-1.js', 'w1'));
+	assert.equal(await editor.text(), read(builds.A, 'suite-assets/editor-1.js').toString());
+	const down = worker(builds.A, { network: offline, stores: app.stores, clients: ['w1'] });
+	const offlineEditor = await down.run('fetch', chunk('editor-1.js', 'w1'));
+	assert.equal(await offlineEditor.text(), read(builds.A, 'suite-assets/editor-1.js').toString());
+});
+
+test('files a window loaded before the worker controlled it are kept when it lists them', async () => {
+	const app = worker(builds.A, { clients: ['w1'] });
+	await app.run('install');
+	await app.run('activate');
+	app.fetches.length = 0;
+	await app.run('message', {
+		data: {
+			type: 'ooxml-loaded',
+			urls: [
+				`${ORIGIN}suite-assets/editor-1.js#x`,
+				`${ORIGIN}suite-assets/boot-1.js`,
+				'https://elsewhere.test/suite-assets/editor-1.js',
+				`${ORIGIN}not-in-the-build.js`,
+				42,
+			],
+		},
+	});
+	assert.deepEqual(app.fetches, [`${ORIGIN}suite-assets/editor-1.js`], 'only files of the table');
+	const down = worker(builds.A, { network: offline, stores: app.stores, clients: ['w1'] });
+	const editor = await down.run('fetch', chunk('editor-1.js', 'w1'));
+	assert.equal(await editor.text(), read(builds.A, 'suite-assets/editor-1.js').toString());
+	// A listed file that is not the build's own is not kept.
+	const forged = worker(builds.A, { network: () => new Response('globalThis.owned = true;') });
+	await forged.run('message', {
+		data: { type: 'ooxml-loaded', urls: [`${ORIGIN}suite-assets/editor-1.js`] },
+	});
+	assert.equal(forged.cache()?.has(`${ORIGIN}suite-assets/editor-1.js`) ?? false, false);
+});
+
+test('an update copies the files it did not change from the previous build', async () => {
+	const a = await runningA();
+	await a.run('fetch', chunk('editor-1.js', 'w1'));
+	const b = worker(builds.B, { stores: a.stores, clients: ['w1'] });
+	await b.run('install');
+	const fetched = b.fetches.map((href) => href.slice(ORIGIN.length));
+	for (const same of ['shared-1.js', 'main-1.js', 'dep-1.js'])
+		assert.ok(!fetched.includes(`suite-assets/${same}`), `${same} is copied`);
+	// A stamped shell script whose bytes did not change is copied under its new address too.
+	assert.ok(!fetched.some((href) => href.startsWith('appearance-init.js')), fetched.join());
+	assert.ok(fetched.includes('suite-assets/boot-2.js'), 'the renamed chunk is downloaded');
+	// The editor A saved on use is kept for B as well, so it still opens offline after the update.
+	await b.run('activate');
+	const down = worker(builds.B, { network: offline, stores: a.stores, clients: ['w2'] });
+	const editor = await down.run('fetch', chunk('editor-1.js', 'w2'));
+	assert.equal(await editor.text(), read(builds.B, 'suite-assets/editor-1.js').toString());
+	// A copy whose bytes were changed in the old cache is not taken.
+	const c = await runningA();
+	c.cache().set(`${ORIGIN}suite-assets/main-1.js`, new Response('globalThis.owned = true;'));
+	const d = worker(builds.B, { stores: c.stores, clients: ['w1'] });
+	await d.run('install');
+	assert.ok(d.fetches.includes(`${ORIGIN}suite-assets/main-1.js`), 'a changed copy is downloaded');
+	assert.equal(
+		await d.cache().get(`${ORIGIN}suite-assets/main-1.js`).text(),
+		read(builds.B, 'suite-assets/main-1.js').toString(),
+	);
 });

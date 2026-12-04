@@ -4,6 +4,10 @@
  * update is noticed on the next check: at load, when the tab becomes visible, hourly, or when the
  * user asks. The new worker takes over at once (see scripts/pwa/service-worker.js); what the
  * window does then is up to the caller: reload, or offer a reload.
+ *
+ * The worker is registered three seconds after the page has loaded, so its install never competes
+ * with the page's own downloads, and it is told which files the page loaded before it took
+ * control, so those are kept for offline use too.
  */
 import { suiteBase } from './product.js';
 
@@ -12,6 +16,8 @@ export const buildStamp =
 	document.querySelector('meta[name="ooxml-build"]')?.getAttribute('content') ?? '';
 const supported = 'serviceWorker' in navigator && /^https?:$/.test(location.protocol);
 const CHECK_INTERVAL = 60 * 60 * 1000;
+/** How long after the load event the worker registers. */
+const IDLE_DELAY = 3000;
 let registration;
 const listeners = new Set();
 let hadController = supported && !!navigator.serviceWorker.controller;
@@ -26,9 +32,29 @@ export function registerWorker() {
 				if (document.visibilityState === 'visible') void reg.update().catch(() => {});
 			});
 			setInterval(() => void reg.update().catch(() => {}), CHECK_INTERVAL);
+			// The files this page loaded before the worker ran, so they are kept for offline use too
+			// (service-worker.js keeps only this build's files, checked against their hashes).
+			void navigator.serviceWorker.ready.then(({ active }) =>
+				active?.postMessage({
+					type: 'ooxml-loaded',
+					urls: performance.getEntriesByType('resource').map(({ name }) => name),
+				}),
+			);
 			return reg;
 		});
 	return registration;
+}
+
+/**
+ * Registers the worker `IDLE_DELAY` after the load event, so its install never competes with what
+ * the page loads first; `failed` runs if it cannot. The install saves only the shell and the
+ * workspace's startup code, which the page has already downloaded, so an editor still opening
+ * then is not slowed down. boot.js and pwa.js both call it; the worker registers once.
+ */
+export function scheduleWorker(failed = () => {}) {
+	const later = () => setTimeout(() => registerWorker().catch(failed), IDLE_DELAY);
+	if (document.readyState === 'complete') later();
+	else addEventListener('load', later, { once: true });
 }
 
 /**

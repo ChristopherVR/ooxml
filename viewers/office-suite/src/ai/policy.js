@@ -14,8 +14,18 @@ import { providers } from './provider-catalog.js';
 let policy = normalizeAiPolicy(undefined, providers);
 let source = 'default';
 let loading;
+/**
+ * Whether the assistant was on when this device last loaded the policy. It only decides whether
+ * the first paint shows the assistant's buttons, so the header does not shift when the policy
+ * arrives; nothing the assistant does reads it (any page of the origin can write it).
+ */
+const HINT = 'ooxml-suite-ai';
 
-/** Loads the deployment's policy once: a host-provided object, else `ai-config.json`. */
+/**
+ * Loads the deployment's policy once: a host-provided object, else `ai-config.json`. The fetch
+ * gives up after five seconds, so an unresponsive server never holds the assistant's routes (it
+ * then stays off, as without a file).
+ */
 export function loadPolicy() {
 	loading ??= (async () => {
 		let raw = globalThis.ooxmlAiConfig;
@@ -26,6 +36,7 @@ export function loadPolicy() {
 				const response = await fetch(new URL(`${root}ai-config.json`, location.href), {
 					cache: 'no-store',
 					credentials: 'same-origin',
+					signal: AbortSignal.timeout?.(5000),
 				});
 				if (response.ok && response.headers.get('content-type')?.includes('json')) {
 					raw = await response.json();
@@ -34,9 +45,21 @@ export function loadPolicy() {
 				}
 			} catch {}
 		policy = normalizeAiPolicy(raw, providers, globalThis.location?.href);
+		try {
+			localStorage.setItem(HINT, policy.enabled ? 'on' : 'off');
+		} catch {}
 		return policy;
 	})();
 	return loading;
+}
+
+/** Whether the assistant was on the last time this device loaded the policy (see `HINT`). */
+export function lastKnownEnabled() {
+	try {
+		return localStorage.getItem(HINT) === 'on';
+	} catch {
+		return false;
+	}
 }
 
 export const currentPolicy = () => policy;

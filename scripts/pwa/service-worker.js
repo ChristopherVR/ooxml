@@ -1,5 +1,7 @@
 /*
- * Only generated app resources are cached. Documents remain in profile IndexedDB.
+ * Only generated app resources are cached. Documents remain in profile IndexedDB. The install
+ * saves PRECACHE (the shell and the workspace graph, scripts/suite/build-pwa.mjs); every other file
+ * of FILES is saved the first time a window loads it, so an editor opened once also opens offline.
  *
  * Every page of this origin can write Cache Storage, so nothing read back from it is trusted until
  * this script has checked it. FILES maps each file of this build to its SHA-256, and a saved copy
@@ -126,12 +128,47 @@ async function prune(activating, arriving) {
 	return clients;
 }
 
+/** Base64 SHA-256 of a response's bytes, as FILES records them. */
+const digest = async (response) =>
+	btoa(String.fromCharCode(...(await sha256(await response.clone().arrayBuffer()))));
+/**
+ * Copies into this build's cache every file an earlier build already saved with the same bytes:
+ * the chunks a deploy did not change keep their names, and a stamped shell script keeps its
+ * bytes under a new address. A copy is taken for the bytes it holds, checked against this build's
+ * table, so it does not matter which build (or page) saved it.
+ */
+async function reuse() {
+	const wanted = new Map();
+	for (const [href, hash] of current.files) wanted.set(hash, [...(wanted.get(hash) ?? []), href]);
+	const cache = await caches.open(CACHE);
+	for (const name of await caches.keys()) {
+		if (!name.startsWith(PREFIX) || name === CACHE) continue;
+		const old = await caches.open(name);
+		for (const request of await old.keys()) {
+			if (request.url === TABLE || request.url.startsWith(MARKS)) continue;
+			const response = await old.match(request.url);
+			const hrefs = response && wanted.get(await digest(response));
+			if (!hrefs) continue;
+			for (const href of hrefs)
+				if (!(await cache.match(href))) await cache.put(href, response.clone());
+		}
+	}
+}
+/**
+ * How a file is fetched for the cache. A content-hashed chunk or a stamped script names one
+ * build's bytes, so the copy the page already downloaded (the HTTP cache) is the right one; a page,
+ * manifest or icon keeps its address across deploys and is revalidated.
+ */
+const freshness = (href) =>
+	href.startsWith(CHUNKS) || new URL(href).searchParams.has('v') ? 'default' : 'no-cache';
+
 self.addEventListener('install', (event) =>
 	event.waitUntil(
 		(async () => {
-			// Optional language modules keep their integrity hashes and are saved on first use.
-			const onDemand = new Set(ON_DEMAND.map((file) => new URL(file, BASE).href));
-			const required = [...current.files.keys()].filter((href) => !onDemand.has(href));
+			// Only the shell and the workspace graph are saved now; every other file of the table
+			// (an editor, a language, a dialog) is saved, checked the same way, when it is first used.
+			const required = PRECACHE.map((file) => new URL(file, BASE).href);
+			await reuse();
 			const queue = required.slice();
 			await Promise.all(
 				Array.from({ length: 4 }, async () => {
@@ -139,7 +176,7 @@ self.addEventListener('install', (event) =>
 						const href = queue.shift();
 						// A retry after an interrupted install keeps what it already saved.
 						if (await saved(current, href)) continue;
-						const response = await fetch(href, { cache: 'no-cache' });
+						const response = await fetch(href, { cache: freshness(href) });
 						// A file that is missing, redirected or not this build's (a cache still serving
 						// the previous deploy) fails the install: the working build stays in charge,
 						// and the browser installs again at its next update check.
@@ -163,6 +200,42 @@ self.addEventListener('install', (event) =>
 		})(),
 	),
 );
+/**
+ * A window lists the files it loaded before this worker controlled it (the first visit, or the
+ * editor that opened before the worker registered), so they are there offline too. Only files of
+ * this build's table are fetched, and kept only when they are this build's (`keep`).
+ */
+async function keepLoaded(urls) {
+	const cache = await caches.open(CACHE);
+	const queue = [];
+	for (const url of urls.slice(0, 4000)) {
+		if (typeof url !== 'string') continue;
+		let href;
+		try {
+			const parsed = new URL(url);
+			parsed.hash = '';
+			href = parsed.href;
+		} catch {
+			continue;
+		}
+		if (current.files.has(href) && !queue.includes(href) && !(await cache.match(href)))
+			queue.push(href);
+	}
+	await Promise.all(
+		Array.from({ length: 4 }, async () => {
+			while (queue.length) {
+				const href = queue.shift();
+				await fetch(href, { cache: freshness(href) })
+					.then((response) => keep(href, response))
+					.catch(() => {});
+			}
+		}),
+	);
+}
+self.addEventListener('message', (event) => {
+	if (event.data?.type === 'ooxml-loaded' && Array.isArray(event.data.urls))
+		event.waitUntil(keepLoaded(event.data.urls));
+});
 self.addEventListener('activate', (event) =>
 	event.waitUntil(
 		(async () => {

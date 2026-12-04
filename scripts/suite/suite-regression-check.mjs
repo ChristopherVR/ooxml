@@ -163,8 +163,29 @@ try {
 		statusInside: true,
 	});
 	console.log('Visio: flex host, ribbon and status bar in view, page fitted on open passed.');
+	// The worker registers a few seconds after the page loads and saves only the shell and the
+	// workspace up front; each editor is saved when it is first used. Open the two products this
+	// check has not opened yet, so all four create offline below.
 	await page.evaluate(() => navigator.serviceWorker.ready);
 	await page.waitForFunction(() => !!navigator.serviceWorker.controller, {}, { timeout: 60000 });
+	for (const kind of ['docx', 'xlsx']) {
+		await page.locator('#rail [data-home]').click();
+		await page.locator(`[data-create=${kind}]`).click();
+		await expect(page.locator(`${kind}-editor`)).toBeVisible();
+	}
+	// Wait until the worker has saved what the windows loaded (the cache stops growing).
+	await page.waitForFunction(
+		async () => {
+			let count = 0;
+			for (const name of await caches.keys())
+				count += (await (await caches.open(name)).keys()).length;
+			const settled = count === globalThis.lastCacheCount;
+			globalThis.lastCacheCount = count;
+			return settled;
+		},
+		{},
+		{ polling: 1500, timeout: 60000 },
+	);
 	const ids = new Set();
 	for (const path of [
 		'/',

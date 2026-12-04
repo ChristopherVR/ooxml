@@ -52,21 +52,60 @@ function icon(size, color) {
 		chunk('IEND', Buffer.alloc(0)),
 	]);
 }
+/** A static `import ... from './x.js'` or `import './x.js'` in a bundled chunk; not `import()`. */
+const STATIC_IMPORT =
+	/(?:^|[;}\n])\s*import\s*(?:[\w$\s{},*]+?from\s*)?["'`]\.\/([\w.-]+\.js)["'`]/g;
+/** The dynamic import of the workspace module in the boot chunk. */
+const MAIN_IMPORT = /["'`]\.\/(main-[\w-]+\.js)["'`]/;
+
+/** `entries` and every chunk they import statically, as `suite-assets/<name>` paths, in order. */
+export async function staticGraph(out, entries) {
+	const seen = new Set();
+	const visit = async (name) => {
+		if (seen.has(name)) return;
+		const text = await readFile(join(out, 'suite-assets', name), 'utf8').catch(() => undefined);
+		if (text === undefined) return;
+		seen.add(name);
+		for (const match of text.matchAll(STATIC_IMPORT)) await visit(match[1]);
+	};
+	for (const entry of entries) await visit(entry);
+	return [...seen].map((name) => `suite-assets/${name}`);
+}
+
+const preloads = (files) =>
+	files.map((file) => `<link rel="modulepreload" href="${file}" />`).join('\n\t\t');
+
+/**
+ * What a page loads before it can show anything, as modulepreload links at the top of its head, so
+ * they download beside the first scripts instead of one import after another. The root page
+ * preloads the boot chunk and its imports (`startup`), which its start screen needs too; product
+ * pages always open the workspace, so they also preload the workspace module and its imports. The
+ * root's workspace module then downloads, with its imports, as soon as the boot chunk runs.
+ */
+async function workspaceGraph(out, template) {
+	const suiteEntry = await readFile(join(out, 'suite.js'), 'utf8').catch(() => '');
+	const bootChunk = /import\s+['"]\.\/suite-assets\/([^'"]+)['"]/.exec(suiteEntry)?.[1];
+	if (!bootChunk) return { template, graph: [], startup: [] };
+	const boot = await readFile(join(out, 'suite-assets', bootChunk), 'utf8');
+	const main = MAIN_IMPORT.exec(boot)?.[1];
+	const startup = await staticGraph(out, [bootChunk]);
+	const graph = await staticGraph(out, [bootChunk, ...(main ? [main] : [])]);
+	if (!template.includes(startup[0])) {
+		template = template.replace(
+			'<meta name="ooxml-root"',
+			`${preloads(startup)}\n\t\t<meta name="ooxml-root"`,
+		);
+		await writeFile(join(out, 'index.html'), template);
+	}
+	return { template, graph, startup };
+}
+
 export async function buildPwa(out) {
 	const shellCss = await bundleShellCss(out);
-	const suiteEntry = await readFile(join(out, 'suite.js'), 'utf8').catch(() => '');
-	const bootChunk = /import\s+['"]\.\/(suite-assets\/[^'"]+)['"]/.exec(suiteEntry)?.[1];
-	let template = await readFile(join(out, 'index.html'), 'utf8');
-	if (bootChunk) {
-		const preload = `<link rel="modulepreload" href="${bootChunk}" />\n\t\t`;
-		if (!template.includes(bootChunk)) {
-			template = template.replace(
-				'<script type="module" src="suite.js"></script>',
-				`${preload}<script type="module" src="suite.js"></script>`,
-			);
-			await writeFile(join(out, 'index.html'), template);
-		}
-	}
+	const { template, graph, startup } = await workspaceGraph(
+		out,
+		await readFile(join(out, 'index.html'), 'utf8'),
+	);
 	await mkdir(join(out, 'icons'), { recursive: true });
 	for (const [slug, name, product, color] of products) {
 		const prefix = product ? '../../' : './';
@@ -105,6 +144,11 @@ export async function buildPwa(out) {
 				.replace('<body>', `<body data-product="${product}">`)
 				.replace('<title>OOXML Office</title>', `<title>${name}</title>`)
 				.replace('name="ooxml-root" content="./"', 'name="ooxml-root" content="../../"')
+				// A product page always opens the workspace: it preloads the whole graph at once.
+				.replace(
+					'<meta name="ooxml-root"',
+					`${preloads(graph.filter((file) => !startup.includes(file)))}\n\t\t<meta name="ooxml-root"`,
+				)
 				.replace(
 					/(src|href)="(appearance-init\.js|favicon\.svg|shell-[0-9a-f]+\.css|suite\.js|suite-assets\/[^"]+)"/g,
 					`$1="../../$2"`,
@@ -192,12 +236,14 @@ export async function buildPwa(out) {
 			.digest('base64');
 	const json = JSON.stringify(table);
 	const version = createHash('sha256').update(json).digest('hex');
-	const onDemand = files.filter((file) =>
-		/^suite-assets\/xlsx-locale-(?:fr|de|es|zh-CN)-[\w-]+\.js$/u.test(file),
-	);
+	// The install saves the shell and the workspace graph; every other file of the table (the
+	// editors, languages, dialogs) is saved the first time it is used (scripts/pwa/service-worker.js).
+	const precache = files
+		.filter((file) => !file.startsWith('suite-assets/') || graph.includes(file))
+		.map((file) => (stamped.has(file) ? `${file}?v=${stamp}` : file));
 	const worker = await readFile(new URL('../pwa/service-worker.js', import.meta.url), 'utf8');
 	await writeFile(
 		join(out, 'sw.js'),
-		`const VERSION=${JSON.stringify(version)};\nconst FILES=${json};\nconst ON_DEMAND=${JSON.stringify(onDemand)};\n${worker}`,
+		`const VERSION=${JSON.stringify(version)};\nconst FILES=${json};\nconst PRECACHE=${JSON.stringify(precache)};\n${worker}`,
 	);
 }

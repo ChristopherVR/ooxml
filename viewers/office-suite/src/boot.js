@@ -4,7 +4,7 @@
  * only once the suite is picked. Product pages and links into a file load the suite at once.
  */
 import { needsChooser, showChooser } from './start.js';
-import { onNewVersion, registerWorker } from './updates.js';
+import { onNewVersion, scheduleWorker } from './updates.js';
 
 // The site's Content Security Policy never allows `eval`. Zod (in the lazily loaded assistant and
 // automation chunks) probes for it with `Function('')` when it builds its first object schema,
@@ -12,10 +12,13 @@ import { onNewVersion, registerWorker } from './updates.js';
 // same way. Set before any chunk that loads Zod.
 (globalThis.__zod_globalConfig ??= {}).jitless = true;
 
-// Updates are checked from the first paint. While the chooser is up nothing can be lost, so a
-// newer build simply reloads into itself; once the workspace is open, pwa.js offers the reload.
+// The service worker registers a few seconds after the page has loaded (updates.js);
+// it is told then which files the page loaded, so keep every entry. While the chooser is up
+// nothing can be lost, so a newer build simply reloads into itself; once the workspace is open,
+// pwa.js offers the reload.
 if (/^https?:$/.test(location.protocol)) {
-	void registerWorker().catch(() => {});
+	performance.setResourceTimingBufferSize?.(4000);
+	scheduleWorker();
 	onNewVersion(() => {
 		if ('start' in document.body.dataset) location.reload();
 	});

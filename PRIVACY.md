@@ -578,17 +578,27 @@ The suite uses the editors above, so their sections apply. In addition:
   fetched without that parameter. Offline, or for an id the manifest does not list, a notice says
   so and the workspace opens as usual. There is no setting for it because nothing happens until
   the user follows such a link. The desktop app does not bundle the samples or link to them.
-- **Updates:** the installed app checks its own origin for a new `sw.js` at start, on focus and
-  hourly. The service worker caches only the app's own files, and serves a saved copy only while
-  it matches the SHA-256 the build recorded for it; a copy that does not is deleted and fetched
-  again from the site. A new version installs only when every file it downloads matches, and
-  otherwise tries again at the next check. After an update, the previous version's files stay
-  cached for windows still running it and are deleted once none is. Each version's cache also
-  keeps its file list and an anonymous marker per window it served (a hash of the browser's
-  window id), so a later version can tell which saved files those windows may use. The shell's
-  script and style tags carry subresource integrity. Excel's non-English language files are
-  saved only after they are requested and match their recorded hashes. Languages already saved
-  for that version can be used offline.
+- **Updates:** the service worker registers a few seconds after the page has loaded; from then
+  the app checks its own origin for a new `sw.js` at
+  start, on focus and hourly. The service worker caches only the app's own files, and serves a
+  saved copy only while it matches the SHA-256 the build recorded for it; a copy that does not is
+  deleted and fetched again from the site. A new version saves the shell and the workspace's
+  startup code when it installs, copying any file whose bytes an earlier version already saved
+  instead of downloading it again, and installs only when every file it needs matches; otherwise
+  it tries again at the next check. Every other file (an editor, a language, a dialog) is saved
+  the first time a window loads it, also only when it matches its recorded hash, so an editor
+  opened once opens offline too. When the worker starts, the page passes it the addresses of the
+  resources it already loaded (a message inside the browser, never sent anywhere); the worker
+  saves those that are the app's own files, so they open offline as well. After an update, the previous version's files stay cached for windows still
+  running it and are deleted once none is. Each version's cache also keeps its file list and an
+  anonymous marker per window it served (a hash of the browser's window id), so a later version
+  can tell which saved files those windows may use. The shell's script and style tags carry
+  subresource integrity.
+- **Assistant policy:** the suite fetches its own `ai-config.json` once per page load, while the
+  workspace loads, and gives up after five seconds (the assistant then stays off). It keeps
+  whether the assistant was on in localStorage (`ooxml-suite-ai`, `on` or `off`) only to show or
+  hide the assistant's buttons on the next first paint; the policy itself is never stored, and
+  the assistant waits for the fetched policy before it does anything.
 - **Desktop:** the Tauri shell has no updater, telemetry or plugins. It reads and writes the
   files the user opens, and lists the file names inside a folder the user connects so they can be
   found; nothing is sent. Its window only shows the bundled app: a web or `mailto:` link the user
