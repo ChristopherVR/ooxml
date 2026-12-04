@@ -53,7 +53,10 @@ async function cellHeavyPage(count: number): Promise<Uint8Array> {
 it('opens a drawing too large to edit read-only and says why in the viewer language', async () => {
 	const host = document.createElement('div');
 	document.body.append(host);
-	const viewer = mountViewer(host, { document: demoDocument });
+	// The cells an edit follows scale with the memory budget (editMaxCells), so a host on a large
+	// heap edits this drawing; a 600 MiB budget keeps the 100,000-cell floor and still reads it.
+	const limits = { maxXmlHeapBytes: 600 * 1024 * 1024 };
+	const viewer = mountViewer(host, { document: demoDocument, limits });
 	viewer.element.setAttribute('locale', 'de');
 	await viewer.element.load(await cellHeavyPage(4_000));
 	expect(viewer.element.canEdit).toBe(false);
