@@ -15,6 +15,11 @@ export interface AutofitTarget {
 	availablePx: number;
 	/** The table's preferred width (`w:tblW` dxa or pct), when it has one. */
 	targetPx?: number;
+	/**
+	 * Room for an automatic-width table whose columns all have percentage widths, when it differs
+	 * from `availablePx`: under the legacy cell margins, both outer cell margins of the text column.
+	 */
+	percentRoomPx?: number;
 }
 
 const toTwips = (px: number) => Math.round(px * 15);
@@ -60,11 +65,26 @@ export function capToTotal(widths: number[], total: number): number[] {
 	return widths.map((width) => Math.min(width, cap));
 }
 
+/**
+ * The width of an automatic-width table whose every column has a percentage width: the narrowest
+ * table in which each column's share holds its content at its maximum, within the text column.
+ * Word then lays the table out at that width, as if it were the table's preferred width, so
+ * shares that add up to less than the whole grow in proportion.
+ */
+function percentTableWidth(
+	contentMax: number[],
+	fractions: number[],
+	available: number,
+): number | undefined {
+	if (!fractions.every((fraction) => fraction > 0)) return undefined;
+	const need = Math.max(...contentMax.map((width, index) => width / fractions[index]!));
+	return Math.min(available, need);
+}
+
 /** Column widths in whole twips. */
 export function distributeColumns(columns: AutofitColumn[], target: AutofitTarget): number[] {
 	if (!columns.length) return [];
 	const available = toTwips(target.availablePx);
-	const tableWidth = target.targetPx !== undefined ? toTwips(target.targetPx) : undefined;
 	const min = columns.map((column) => toTwips(column.minPx));
 	const contentMax = columns.map((column, index) => Math.max(min[index]!, toTwips(column.maxPx)));
 	// A percentage column takes its share of the table width; an automatic-width table is as wide
@@ -72,6 +92,14 @@ export function distributeColumns(columns: AutofitColumn[], target: AutofitTarge
 	const fractions = columns.map((column) =>
 		column.preferredPx === undefined ? (column.preferredFraction ?? 0) : 0,
 	);
+	const tableWidth =
+		target.targetPx !== undefined
+			? toTwips(target.targetPx)
+			: percentTableWidth(
+					contentMax,
+					fractions,
+					target.percentRoomPx === undefined ? available : toTwips(target.percentRoomPx),
+				);
 	const fractionSum = Math.min(
 		0.99,
 		fractions.reduce((sum, value) => sum + value, 0),

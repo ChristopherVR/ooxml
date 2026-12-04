@@ -262,6 +262,7 @@ export function resolveTableAutofit(
 		: 0;
 	const widths = distributeColumns(columns, {
 		availablePx: limit - Math.max(0, table.indentPx ?? 0),
+		percentRoomPx: reference - Math.max(0, table.indentPx ?? 0),
 		...(autofit.widthPx !== undefined
 			? { targetPx: autofit.widthPx }
 			: autofit.widthFraction !== undefined
