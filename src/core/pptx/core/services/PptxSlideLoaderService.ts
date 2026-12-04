@@ -214,6 +214,12 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 				showMasterShapes === false ? [...slideElements] : [...layoutElements, ...slideElements];
 			const ownBackgroundColor = params.extractBackgroundColor(slideXmlObj);
 			const ownBackgroundGradient = params.extractBackgroundGradient(slideXmlObj);
+			// The nearest part with a `<p:bg>` owns the whole background: a slide's own solid
+			// fill hides the picture or gradient of its layout and master.
+			const ownsBackground = Boolean(
+				params.extractOwnBackgroundNode(slideXmlObj) ||
+				params.extractOwnBackgroundRefNode(slideXmlObj),
+			);
 			let ownBackgroundImage: string | undefined;
 			let backgroundImageProperties: PptxSlide['backgroundImageProperties'];
 			const [
@@ -228,7 +234,7 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 				ownBackgroundColor
 					? Promise.resolve(ownBackgroundColor)
 					: params.getLayoutBackgroundColor(path),
-				ownBackgroundGradient
+				ownBackgroundGradient || ownsBackground
 					? Promise.resolve(ownBackgroundGradient)
 					: params.getLayoutBackgroundGradient(path),
 				(async () => {
@@ -240,6 +246,7 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 						backgroundImageProperties = params.extractBackgroundImageProperties(slideXmlObj);
 						return own;
 					}
+					if (ownsBackground) return undefined;
 					backgroundImageProperties = await params.getLayoutBackgroundImageProperties(path);
 					return params.getLayoutBackgroundImage(path);
 				})(),

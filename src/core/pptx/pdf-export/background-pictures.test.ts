@@ -77,3 +77,29 @@ it.each([
 		}
 	},
 );
+
+it.each(['image-master-solid-layout', 'image-master-solid-slide', 'gradient-master-solid-slide'])(
+	'lets the nearest background in %s hide the picture or gradient above it, as PowerPoint does',
+	async (name) => {
+		const source = new Uint8Array(
+			await readFile(
+				new URL(`./__fixtures__/background-inheritance/${name}.pptx`, import.meta.url),
+			),
+		);
+		const handler = new PptxHandler();
+		try {
+			const data = await handler.load(source.buffer);
+			const slide = data.slides[0];
+			expect(slide?.backgroundColor?.toLowerCase()).toBe('#fff2cc');
+			expect(slide?.backgroundImage).toBeUndefined();
+			expect(slide?.backgroundGradient).toBeFalsy();
+			const { bytes } = await exportPptxPdf(data, {
+				loadImage: (path) => handler.getMediaArrayBuffer(path),
+			});
+			const page = await (await openPdf(bytes)).page(0, { images: true });
+			expect(page.images).toEqual([]);
+		} finally {
+			handler.dispose();
+		}
+	},
+);
