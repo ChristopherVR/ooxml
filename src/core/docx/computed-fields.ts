@@ -20,6 +20,7 @@ import { ifFieldResult } from './conditional-field';
 import { documentParagraphs } from './cell-blocks';
 import { fieldTokens } from './field-instruction';
 import { pageReferenceBookmark } from './page-reference-field';
+import { textBoxBookmarks } from './text-box-bookmarks';
 import { ZERO_DIVIDE_ERROR, formulaFieldResult } from './formula-field';
 import type { ListNumberFields } from './list-number-fields';
 import { computeListNumbering } from './numbering-format';
@@ -85,6 +86,20 @@ export const COMPUTED_FIELD_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The bookmark names (lower case) of `blocks`, the text boxes anchored in them included: a
+ * cross-reference to a heading inside a text box finds its bookmark in Word.
+ */
+function bookmarkNames(blocks: readonly Block[]): Set<string> {
+	return new Set(
+		documentParagraphs(blocks).flatMap((paragraph) =>
+			[...(paragraph.bookmarks ?? []), ...textBoxBookmarks(paragraph)].map((name) =>
+				name.toLowerCase(),
+			),
+		),
+	);
+}
+
+/**
  * Reads `model`'s computed fields; what each needs is worked out once, when first asked for. A
  * DOCPROPERTY that names no property keeps its result unless `errors` asks for Word's error text,
  * as an explicit Update Fields shows it: the layout and a save never turn a result into an error.
@@ -120,11 +135,7 @@ export function computedFields(
 				}
 				const target = fieldTokens(field.instr)[1];
 				if (target?.kind !== 'text' || !target.value) return undefined;
-				bookmarks ??= new Set(
-					documentParagraphs(options.bookmarkBlocks).flatMap((paragraph) =>
-						(paragraph.bookmarks ?? []).map((name) => name.toLowerCase()),
-					),
-				);
+				bookmarks ??= bookmarkNames(options.bookmarkBlocks);
 				if (bookmarks.has(target.value.toLowerCase())) return undefined;
 				return {
 					text:
