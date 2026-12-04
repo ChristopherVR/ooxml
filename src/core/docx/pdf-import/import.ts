@@ -20,7 +20,7 @@ import { buildParagraphs, rankHeadings, type ParagraphBlock, type TextArea } fro
 import { anchorPagePictures } from './pictures';
 import type { PdfImportReport, PdfOcrProvider } from './report';
 import { rotatedText, type FloatingText } from './rotated';
-import { extractStories, singlePageFooter, type RepeatedStory } from './stories';
+import { extractStories, footOfOnlyPage, type RepeatedStory } from './stories';
 import { findGrids } from './table-grid';
 import { ruledTables, type TableBlock } from './tables';
 import { assignLists } from './lists';
@@ -259,8 +259,8 @@ export async function convertPdf(
 	const endnotes = extractEndnotes(pages, bodySize);
 	const footnotes = extractFootnotes(pages, bodySize);
 	// A one-page PDF shows no repetition: its foot is found by where it sits, once notes are off.
-	if (options.headersFooters !== false && reader.pageCount === 1 && !repeated.length) {
-		const footer = singlePageFooter(pages[0]!);
+	if (options.headersFooters !== false && pages.length === 1 && !repeated.length) {
+		const footer = footOfOnlyPage(pages[0]!, pageAnchoredPictures);
 		if (footer) repeated.push(footer);
 	}
 	const preparedDrawings = prepareDrawings(

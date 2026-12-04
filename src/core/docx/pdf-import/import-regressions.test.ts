@@ -203,3 +203,19 @@ describe('PDF import: running feet', () => {
 		expect(xml).not.toContain('Company name');
 	});
 });
+
+describe('PDF import: one page of a longer PDF', () => {
+	it('finds the foot of the only page imported, as for a one-page PDF', async () => {
+		const page = (n: number) =>
+			Array.from({ length: 20 }, (_, i) =>
+				text(70.8, 760 - i * 14.5, `Line ${i + 1} of page ${n}.`),
+			).join('') + text(70.8, 60, `Company name and street address ${n}`, 9);
+		const { docx } = await convertPdf(a4Pdf([page(1), page(2)]), { pages: { from: 2, to: 2 } });
+		const zip = await JSZip.loadAsync(docx);
+		expect(await zip.file('word/document.xml')!.async('string')).not.toContain('Company name');
+		const footers = await Promise.all(
+			zip.file(/^word\/footer\d*\.xml$/).map((file) => file.async('string')),
+		);
+		expect(footers.some((xml) => xml.includes('Company name and street address'))).toBe(true);
+	});
+});

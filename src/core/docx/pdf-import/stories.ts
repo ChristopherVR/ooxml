@@ -163,11 +163,13 @@ export function extractStories(
 					near.set(lineKey(line), entry);
 				}
 			});
-			const grown = [...near].filter(([, entry]) => entry.size >= needed).map(([id]) => id);
-			if (!grown.length) break;
+			const grown = new Set(
+				[...near].filter(([, entry]) => entry.size >= needed).map(([id]) => id),
+			);
+			if (!grown.size) break;
 			pages.forEach((page, index) => {
 				for (const line of page.lines)
-					if (grown.includes(lineKey(line)) && near.get(lineKey(line))!.has(index))
+					if (grown.has(lineKey(line)) && near.get(lineKey(line))!.has(index))
 						members[index]!.add(line);
 			});
 		}
@@ -259,4 +261,31 @@ export function singlePageFooter(page: {
 			: {}),
 		distance: Math.max(0, page.height - bottom),
 	};
+}
+
+/**
+ * `singlePageFooter` for the only page of an import. Pictures already anchored on the page (a logo
+ * beside the text of the foot) are weighed with its others; those the footer takes leave `anchors`.
+ */
+export function footOfOnlyPage(
+	page: Parameters<typeof singlePageFooter>[0] & {
+		index: number;
+		pictures: (PictureBlock & { x: number })[];
+	},
+	anchors: Map<number, PictureBlock[]>,
+): RepeatedStory | undefined {
+	const anchored = anchors.get(page.index) ?? [];
+	const floating = new Set<PictureBlock>(
+		anchored.filter(
+			(pic): pic is PictureBlock & { x: number } => !pic.anchor?.behindDoc && 'x' in pic,
+		),
+	);
+	page.pictures = [...page.pictures, ...(floating as Set<PictureBlock & { x: number }>)];
+	const footer = singlePageFooter(page);
+	const left = new Set<PictureBlock>(page.pictures);
+	page.pictures = page.pictures.filter((pic) => !floating.has(pic));
+	const kept = anchored.filter((pic) => !floating.has(pic) || left.has(pic));
+	if (kept.length) anchors.set(page.index, kept);
+	else anchors.delete(page.index);
+	return footer;
 }

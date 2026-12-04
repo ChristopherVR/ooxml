@@ -1,5 +1,8 @@
+import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
+import { buildPdf, stream } from '../../pdf/test-support/build';
 import { assemble } from './assemble';
+import { convertPdf } from './index';
 import { pageLines } from './lines';
 import { singlePageFooter } from './stories';
 import type { PdfFontInfo, PdfTextSpan } from '../../pdf/index';
@@ -114,5 +117,38 @@ describe('the footer of a one-page PDF', () => {
 			tables: [{ top: 420, bottom: 805 }],
 		};
 		expect(singlePageFooter(sheet)).toBeUndefined();
+	});
+});
+
+describe('the footer of a one-page PDF, through the import', () => {
+	it('takes a logo beside the text of the foot into the footer with it', async () => {
+		const H = 842;
+		const rgb = new Uint8Array([0, 80, 160, 0, 80, 160, 0, 80, 160, 0, 80, 160]);
+		const ops: string[] = [];
+		for (let top = 100, n = 1; top <= 400; top += 14, n++)
+			ops.push(`BT /F1 11 Tf 71 ${H - top} Td (Body line ${n} of the letter) Tj ET`);
+		ops.push(`BT /F1 9 Tf 71 ${H - 790} Td (Company name and street address) Tj ET`);
+		ops.push(`q 60 0 0 30 400 ${H - 805} cm /Im1 Do Q`);
+		const pdf = buildPdf([
+			'<< /Type /Catalog /Pages 2 0 R >>',
+			'<< /Type /Pages /Count 1 /Kids [5 0 R] >>',
+			'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+			stream(
+				'/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8',
+				rgb,
+			),
+			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 ${H}] /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> /Contents 6 0 R >>`,
+			stream('', ops.join(' ')),
+		]);
+		const zip = await JSZip.loadAsync((await convertPdf(pdf)).docx);
+		const document = await zip.file('word/document.xml')!.async('string');
+		const footers = await Promise.all(
+			zip.file(/^word\/footer\d*\.xml$/).map((file) => file.async('string')),
+		);
+		const footer = footers.find((xml) => xml.includes('Company name'));
+		expect(footer).toBeDefined();
+		expect(footer).toContain('<w:drawing>');
+		expect(document).not.toContain('Company name');
+		expect(document).not.toContain('<w:drawing>');
 	});
 });

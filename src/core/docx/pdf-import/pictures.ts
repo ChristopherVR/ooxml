@@ -37,6 +37,45 @@ function senderLines(picture: PlacedPicture, lines: readonly Line[]): Line[] {
 	return beside >= 2 ? sender : [];
 }
 
+interface Box {
+	top: number;
+	bottom: number;
+	left: number;
+	right: number;
+}
+
+/** How far above and below a picture its column's text is looked for, points. */
+const COLUMN_REACH = 60;
+/** The narrowest white gap between a picture and text that reads as a column gutter, points. */
+const MIN_GUTTER = 12;
+
+/**
+ * Whether `box`, sharing rows with `picture`, sits across a column gutter from it: the picture's
+ * column has text near it, and no run of text near it bridges the white gap between the two. A logo next
+ * to an address has full-width text above or below it, or no column text at all.
+ */
+function acrossGutter(picture: PlacedPicture, box: Box, lines: readonly Line[]): boolean {
+	const right = picture.x + picture.width;
+	const bottom = picture.top + picture.height;
+	const after = box.left >= right + MIN_GUTTER;
+	if (!after && box.right > picture.x - MIN_GUTTER) return false;
+	const [gapStart, gapEnd] = after ? [right, box.left] : [box.right, picture.x];
+	const near = lines.filter(
+		(line) =>
+			line.bottom > picture.top - COLUMN_REACH &&
+			line.top < bottom + COLUMN_REACH &&
+			(line.bottom <= picture.top + 2 || line.top >= bottom - 2),
+	);
+	// Rows of both columns share a line: their runs (fragments) show where the ink is.
+	const runs = near.flatMap((line) =>
+		line.fragments
+			.filter((fragment) => fragment.text.trim())
+			.map((fragment) => ({ left: fragment.x, right: fragment.x + fragment.width })),
+	);
+	const inColumn = runs.some((run) => run.left < right && run.right > picture.x);
+	return inColumn && !runs.some((run) => run.left < gapStart + 2 && run.right > gapEnd - 2);
+}
+
 /**
  * Leaves background pictures, header logos and pictures drawn over text at their PDF positions
  * outside the body flow.
@@ -70,6 +109,7 @@ export function anchorPagePictures(pages: PicturePage[]): Map<number, PictureBlo
 				);
 			// Text set beside the picture (a logo next to an address, away from the header band or
 			// with a single line) shares its rows: in the flow it would push that text below it.
+			// Text in the next column, across a gutter, is not beside it: the columns flow apart.
 			const bottom = picture.top + picture.height;
 			const beside =
 				!isBackground &&
@@ -83,7 +123,11 @@ export function anchorPagePictures(pages: PicturePage[]): Map<number, PictureBlo
 						left: table.left,
 						right: table.left + table.columns.reduce((sum, width) => sum + width, 0),
 					})),
-				].some((box) => Math.min(box.bottom, bottom) - Math.max(box.top, picture.top) > 2);
+				].some(
+					(box) =>
+						Math.min(box.bottom, bottom) - Math.max(box.top, picture.top) > 2 &&
+						!acrossGutter(picture, box, page.lines),
+				);
 			if (isBackground || (nearTop && (aboveBody || sender.length)) || overText || beside) {
 				anchored.push({
 					...picture,
