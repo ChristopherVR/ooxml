@@ -21,10 +21,20 @@ import { storyTextBoxLayouts } from './story-flow';
 import { createStoryMargins } from './story-margins';
 import { createStoryWrap } from './story-floats';
 import { withParagraphCache } from './paragraph-cache';
+import { isMemoizedMeasurer, memoizedMeasurer } from './measure-memo';
 import { pageReferenceLabels, pageReferenceTargets } from './page-references';
 export { storyTextBoxLayouts } from './story-flow';
 
 const EMPTY_EXCLUSIONS = new Map<number, Exclusion[]>();
+
+/** The measurer remembering its widths for this call, unless a session already does. */
+function callMeasurer(measurer: TextMeasurer): TextMeasurer {
+	if (isMemoizedMeasurer(measurer)) return measurer;
+	return memoizedMeasurer(
+		measurer,
+		measurer.handlesGlyphFallback ? { handlesGlyphFallback: true } : {},
+	);
+}
 
 /** Paginates an engine-native `LayoutDocumentInput` (bypasses the DocumentModel adapter). */
 export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasurer): LayoutResult {
@@ -44,7 +54,7 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 		);
 	// Share a per-call WeakMap paragraph cache across float-convergence passes so unaffected
 	// paragraphs (and table cells/footnotes) are measured once instead of up to 4 times.
-	const activeMeasurer = hasFloatsOrFrames ? withParagraphCache(measurer) : measurer;
+	const activeMeasurer = hasFloatsOrFrames ? withParagraphCache(measurer) : callMeasurer(measurer);
 	const pinnedFloatingTables = new Map<string, { pageIndex: number; yPx: number }>();
 	let sectionEndPages: number[] = [];
 	let sectionNotes: string[][] = [];
@@ -142,6 +152,7 @@ export function layoutDocumentModel(
 	layout: (input: LayoutDocumentInput, measurer: TextMeasurer) => LayoutResult = layoutDocument,
 	adaptCache?: AdaptBlockCache,
 ): LayoutResult {
+	measurer = callMeasurer(measurer);
 	const projected = reviewDocumentFormatting(model, options.reviewDisplayMode ?? 'all');
 	const now = options.now ?? new Date();
 	options = { ...options, now, ...(measurer.ascentOf ? { chartMeasurer: measurer } : {}) };

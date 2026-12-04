@@ -87,6 +87,17 @@ export function detectFontScript(codePoint: number): FontScriptCategory {
 	return 'latin';
 }
 
+/** Whether every UTF-16 unit of `text` is ASCII. */
+export function isAscii(text: string): boolean {
+	for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) > 0x7f) return false;
+	return true;
+}
+
+const isAsciiAlphanumeric = (code: number): boolean =>
+	(code >= 0x30 && code <= 0x39) ||
+	(code >= 0x41 && code <= 0x5a) ||
+	(code >= 0x61 && code <= 0x7a);
+
 /** A contiguous run of characters sharing the same font script category. */
 export interface ScriptRun {
 	text: string;
@@ -104,6 +115,8 @@ export function segmentByScript(text: string): ScriptRun[] {
 	if (!text) {
 		return [];
 	}
+	// ASCII is Latin throughout (its neutral characters join the Latin run around them).
+	if (isAscii(text)) return [{ text, script: 'latin', startIndex: 0 }];
 
 	const runs: ScriptRun[] = [];
 	let currentScript: FontScriptCategory | null = null;
@@ -121,7 +134,7 @@ export function segmentByScript(text: string): ScriptRun[] {
 		const char = text.substring(i, i + charLength);
 
 		// Whitespace/punctuation in ASCII range inherits previous script
-		const isNeutral = codePoint <= 0x7f && !/[a-zA-Z0-9]/u.test(char);
+		const isNeutral = codePoint <= 0x7f && !isAsciiAlphanumeric(codePoint);
 		const script: FontScriptCategory = isNeutral
 			? (currentScript ?? 'latin')
 			: detectFontScript(codePoint);

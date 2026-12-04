@@ -1,4 +1,8 @@
-import { resolveFontForScript, segmentByScript } from '../../text/unicode-script-detection';
+import {
+	isAscii,
+	resolveFontForScript,
+	segmentByScript,
+} from '../../text/unicode-script-detection';
 import { resolveThemeFontReference } from '../default-theme';
 import type { RunFormatting } from '../run-style-model';
 import type { ThemeCatalog } from '../theme-model';
@@ -25,6 +29,11 @@ export function segmentByFontSlot(
 	fonts: Parameters<typeof resolveFontForScript>[1] & { hAnsi: string },
 ): { text: string; fontFamily: string; script: string }[] {
 	const pieces: { text: string; fontFamily: string; script: string }[] = [];
+	// ASCII is one Latin piece in the ASCII font (the common case, measured per keystroke).
+	if (text && isAscii(text)) {
+		const fontFamily = resolveFontForScript('latin', fonts) ?? fonts.latin ?? fonts.hAnsi;
+		return [{ text, fontFamily, script: 'latin' }];
+	}
 	for (const piece of segmentByScript(text)) {
 		const wide = piece.script === 'latin' || piece.script === 'symbol';
 		for (const char of piece.text) {

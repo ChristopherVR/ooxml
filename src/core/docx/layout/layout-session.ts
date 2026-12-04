@@ -2,6 +2,7 @@ import type { DocumentModel } from '../index';
 import { createAdaptBlockCache } from './adapter';
 import { layoutDocument, layoutDocumentModel } from './layout';
 import { layoutDocumentIncremental, type IncrementalMemory } from './incremental-layout';
+import { memoizedMeasurer } from './measure-memo';
 import { registerParagraphCache } from './paragraph-cache';
 import type { LayoutDocumentInput } from './input';
 import type { TextMeasurer } from './measure';
@@ -19,11 +20,8 @@ export interface LayoutSessionOptions {
 
 /** Reuses measured paragraphs across edits. Create a new session when font metrics change. */
 export function createLayoutSession(measurer: TextMeasurer, options: LayoutSessionOptions = {}) {
-	const sessionMeasurer: TextMeasurer = {
-		widthOf: (text, font) => measurer.widthOf(text, font),
-		lineHeightOf: (font) => measurer.lineHeightOf(font),
-		...(measurer.ascentOf ? { ascentOf: measurer.ascentOf.bind(measurer) } : {}),
-	};
+	// Widths are remembered for the session: a new session is made when font metrics change.
+	const sessionMeasurer = memoizedMeasurer(measurer);
 	registerParagraphCache(sessionMeasurer, { readOnly: Boolean(options.incremental) });
 	const adaptCache = createAdaptBlockCache();
 	// Plain documents are paginated from the first edited page and only until the layout matches

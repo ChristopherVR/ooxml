@@ -1,6 +1,7 @@
 import { NON_BREAKING_HYPHEN } from '../special-characters';
 import { effectiveTextScalePercent } from '../simple-types';
 import type { LayoutFontSpec, TextMeasurer } from './measure';
+import { memoizedPair } from './measure-memo';
 import type { LayoutFragment } from './result';
 import {
 	hangsAtLineEnd,
@@ -71,10 +72,15 @@ export function pairKerningPx(
 	right: string,
 ): number {
 	if (font.kerning !== 'normal' || !left || !right) return 0;
-	return (
-		measurer.widthOf(left + right, font) -
-		measurer.widthOf(left, font) -
-		measurer.widthOf(right, font)
+	return memoizedPair(
+		measurer,
+		font,
+		left,
+		right,
+		() =>
+			measurer.widthOf(left + right, font) -
+			measurer.widthOf(left, font) -
+			measurer.widthOf(right, font),
 	);
 }
 

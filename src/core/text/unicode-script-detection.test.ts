@@ -72,4 +72,16 @@ describe('script font primitives', () => {
 		);
 		expect(hasDistinctScriptFonts({ latin: 'Base', symbol: 'Symbols' })).toBe(true);
 	});
+
+	it('keeps ASCII text, punctuation and spaces in one Latin run', () => {
+		expect(segmentByScript('Hello, world! 42 (x)	~')).toEqual([
+			{ text: 'Hello, world! 42 (x)	~', script: 'latin', startIndex: 0 },
+		]);
+		expect(segmentByScript(' .,;')).toEqual([{ text: ' .,;', script: 'latin', startIndex: 0 }]);
+		// Neutral ASCII after another script joins that script's run, as before.
+		expect(segmentByScript('中 , a')).toEqual([
+			{ text: '中 , ', script: 'eastAsia', startIndex: 0 },
+			{ text: 'a', script: 'latin', startIndex: 4 },
+		]);
+	});
 });

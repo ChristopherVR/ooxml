@@ -1,5 +1,6 @@
 import type { LayoutParagraph } from './input';
 import type { TextMeasurer } from './measure';
+import { memoizedMeasurer } from './measure-memo';
 import type { ParagraphLayoutResult } from './paragraph-layout';
 import type { LayoutFragment } from './result';
 import type { TokenPosition } from './text-breaks';
@@ -62,12 +63,10 @@ export function registerParagraphCache(
  */
 export function withParagraphCache(measurer: TextMeasurer): TextMeasurer {
 	if (hasParagraphCache(measurer)) return measurer;
-	const wrapped: TextMeasurer = {
-		...(measurer.handlesGlyphFallback ? { handlesGlyphFallback: true } : {}),
-		widthOf: (text, font) => measurer.widthOf(text, font),
-		lineHeightOf: (font) => measurer.lineHeightOf(font),
-		...(measurer.ascentOf ? { ascentOf: measurer.ascentOf.bind(measurer) } : {}),
-	};
+	const wrapped = memoizedMeasurer(
+		measurer,
+		measurer.handlesGlyphFallback ? { handlesGlyphFallback: true } : {},
+	);
 	registerParagraphCache(wrapped, { readOnly: true, objectOnly: true });
 	return wrapped;
 }

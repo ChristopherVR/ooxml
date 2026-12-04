@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scriptLayoutRuns } from './script-fonts';
+import { scriptLayoutRuns, segmentByFontSlot } from './script-fonts';
 import { adaptDocumentModel } from './adapter';
 import type { DocumentModel } from '../model';
 import type { LayoutParagraph } from './input';
@@ -93,5 +93,24 @@ describe('Word script font layout', () => {
 		expect(result.pages).toHaveLength(1);
 		expect(measured).toContainEqual(['中', 'SimSun']);
 		expect(measured).toContainEqual(['ع', 'Arabic Face']);
+	});
+
+	it('gives ASCII text one piece in the ASCII font and splits the high-ANSI range', () => {
+		const fonts = {
+			latin: 'Ascii',
+			eastAsia: 'East',
+			complexScript: 'Complex',
+			symbol: 'Ascii',
+			hAnsi: 'High',
+		};
+		expect(segmentByFontSlot('Plain text, 42!', fonts)).toEqual([
+			{ text: 'Plain text, 42!', fontFamily: 'Ascii', script: 'latin' },
+		]);
+		expect(segmentByFontSlot('', fonts)).toEqual([]);
+		expect(segmentByFontSlot('café ok', fonts)).toEqual([
+			{ text: 'caf', fontFamily: 'Ascii', script: 'latin' },
+			{ text: 'é', fontFamily: 'High', script: 'latin' },
+			{ text: ' ok', fontFamily: 'Ascii', script: 'latin' },
+		]);
 	});
 });
