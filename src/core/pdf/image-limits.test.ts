@@ -130,5 +130,7 @@ describe('picture reuse and refusals', () => {
 			}
 		expect(png).toBeGreaterThan(0);
 		expect(refused).toBeGreaterThan(0);
-	});
+		// It decodes four or five 5400 x 5400 pictures before the budget refuses the rest: about
+		// 6 s alone, past the default 30 s on a loaded CI worker.
+	}, 120_000);
 });
