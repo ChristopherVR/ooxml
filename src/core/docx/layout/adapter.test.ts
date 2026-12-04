@@ -1,7 +1,7 @@
 import { loadDocx, signedTwips, twips } from '../index';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import type { DocumentModel, ParagraphStyleCatalog, SectionProperties } from '../index';
+import type { DocumentModel, ParagraphStyleCatalog, SectionProperties, TextRun } from '../index';
 import { adaptDocumentModel } from './adapter';
 import { at } from './test-helpers';
 import type { LayoutObject } from './input';
@@ -142,6 +142,25 @@ describe('adaptDocumentModel', () => {
 			{ align },
 			{ align: 'left' },
 		]);
+	});
+
+	it('keeps a math zone inline when a space or tab shares its paragraph', () => {
+		const omml =
+			'<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:r><m:t>x</m:t></m:r></m:oMath>';
+		const zone = { text: '', equation: { omml, display: false } };
+		const paragraph = (id: string, runs: TextRun[]) => ({ type: 'paragraph' as const, id, runs });
+		const input = adaptDocumentModel(
+			baseModel({
+				blocks: [
+					paragraph('alone', [zone]),
+					paragraph('space', [zone, { text: ' ' }]),
+					paragraph('tab', [{ text: '\t' }, zone]),
+				],
+			}),
+		);
+		expect(
+			(at(input.sections, 0).blocks as Array<{ align?: string }>).map((block) => block.align),
+		).toEqual(['center', undefined, undefined]);
 	});
 
 	it('keeps equations that cannot be drawn visible as print markers and reports it once', () => {

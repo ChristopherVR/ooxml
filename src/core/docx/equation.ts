@@ -39,7 +39,11 @@ export function readMathDisplayAlignment(
 	return mathAlignment(mathValue(mathChild(settings, 'defJc')));
 }
 
-/** A Word math zone without surrounding text uses its own display paragraph settings. */
+/**
+ * A Word math zone without surrounding text uses its own display paragraph settings. A space or
+ * tab beside it is text: Word keeps such a zone inline, at the paragraph's alignment and the
+ * inline size, as it does once a space is typed after a display equation.
+ */
 export function standaloneMathAlignment(
 	runs: readonly TextRun[],
 	defaults: MathDisplayAlignment | false | undefined,
@@ -49,8 +53,7 @@ export function standaloneMathAlignment(
 		!equation ||
 		runs.some(
 			(run) =>
-				!run.equation &&
-				(run.text.trim() || run.image || run.symbol || run.break || run.noteReference),
+				!run.equation && (run.text || run.image || run.symbol || run.break || run.noteReference),
 		)
 	)
 		return undefined;
