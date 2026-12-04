@@ -62,6 +62,7 @@ import { createHostFonts, type HostFontsOption } from '../fonts/host-fonts';
 import type { MailingsController } from './mailings/controller';
 import type { MailMergeEmailProvider } from './mailings/email-provider';
 import { drawTab } from './draw-loader';
+import { insertPartsModule, signedDocumentModule } from './refresh-modules';
 import type { MailMergeDataSource } from 'ooxml-core/docx/mail-merge';
 
 export type LoadedDocument = Awaited<ReturnType<typeof loadDocument>>;
@@ -553,7 +554,7 @@ export class EditorCore {
 		if (reviewDisplay) reviewDisplay.value = this.reviewDisplayMode;
 		searchPanel?.refresh();
 		if (this.signatureLocked || this.model.signatures)
-			void import('./signed-document').then((m) => m.syncSignedDocumentBar(this, confirmDialog));
+			void signedDocumentModule().then((m) => m.syncSignedDocumentBar(this, confirmDialog));
 		this.shell.chartFormat?.refresh();
 		// The open pane follows the caret's thread and whether a selection can take a comment.
 		if (review?.commentsOpen) review.commentsPanel.refresh();
@@ -587,7 +588,7 @@ export class EditorCore {
 				this.onlineVideoHosts.length ||
 				toolbar.querySelector('[data-insert-parts]'))
 		)
-			void import('./insert-parts-ribbon').then((m) =>
+			void insertPartsModule().then((m) =>
 				m.syncInsertParts(
 					toolbar,
 					this.model.glossary,
