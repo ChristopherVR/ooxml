@@ -122,6 +122,10 @@ describe('<visio-viewer> ribbon.hiddenTabs', () => {
 			search.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
 			return search.commands.map((command) => command.id);
 		};
+		// Tell me builds the tabs nobody opened yet, so their commands are there to compare.
+		expect(root.querySelector('[data-ribbon-tab="process"] [command]')).toBeNull();
+		const listed = ids();
+		expect(listed).toContain('copy');
 		const inProcess = [...root.querySelectorAll('[data-ribbon-tab="process"] [command]')].map(
 			(node) => node.getAttribute('command')!,
 		);
@@ -130,7 +134,7 @@ describe('<visio-viewer> ribbon.hiddenTabs', () => {
 				.filter((node) => !node.closest('[data-ribbon-tab="process"]'))
 				.map((node) => node.getAttribute('command')),
 		);
-		const only = inProcess.filter((id) => !elsewhere.has(id) && ids().includes(id));
+		const only = inProcess.filter((id) => !elsewhere.has(id) && listed.includes(id));
 		expect(only.length).toBeGreaterThan(0);
 		viewer.update({ customization: { ribbon: { hiddenTabs: ['process'] } } });
 		const hidden = ids();

@@ -10,7 +10,13 @@ import { canvasAndRibbonStyles, visioThemeAliases } from './styles/index';
 import { releaseDetachedStyles } from '../detached-styles';
 import { defineOnce } from '../registry';
 import { installOfficeUiThemeFor } from '../theme';
-import { createRibbon } from './ribbon';
+import {
+	RIBBON_PANELS_BUILT,
+	buildRibbonPanels,
+	createRibbon,
+	type RibbonPanelsBuiltEvent,
+} from './ribbon';
+import { prepareRibbonPanels } from './viewer-ribbon-panels';
 import { wireInlineGalleries } from './ribbon-inline-galleries';
 import { syncRibbonAddIns, type RibbonAddInTab } from '../ribbon/add-in-tabs';
 import { commandRow } from './ribbon-parts';
@@ -602,6 +608,9 @@ export class VisioViewerElement extends BaseElement {
 			return host && web ? Promise.all([host, web]) : (host ?? web);
 		});
 		this.#unsubscribe = this.controller.subscribe((state) => this.#render(state));
+		this.#toolbar.addEventListener(RIBBON_PANELS_BUILT, (event) =>
+			this.#ribbonPanelsBuilt((event as RibbonPanelsBuiltEvent).detail.panels),
+		);
 		this.#eventUnsubscribe = this.controller.onEvent((name, detail) => {
 			this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
 		});
@@ -1119,7 +1128,7 @@ export class VisioViewerElement extends BaseElement {
 				});
 			},
 		);
-		const disposeTellMe = wireTellMe(this.#root);
+		const disposeTellMe = wireTellMe(this.#root, () => buildRibbonPanels(this.#toolbar));
 		const disposeGalleries = wireInlineGalleries(this, this.#root);
 		const keyTips = attachKeyTips(this.#root);
 		const disposePanZoom = this.#panZoom.wire();
@@ -1203,6 +1212,28 @@ export class VisioViewerElement extends BaseElement {
 			disposeInputs();
 			disposeEdit();
 		};
+	}
+	/**
+	 * Panels the ribbon built on first show: prepare them as the rest of the ribbon was, then
+	 * render, so every module writes its state into the new controls (it skipped them before).
+	 */
+	#ribbonPanelsBuilt(panels: readonly HTMLElement[]): void {
+		if (this.#disposed) return;
+		prepareRibbonPanels(panels, {
+			root: this.#root,
+			ribbon: this.#toolbar,
+			screenTips: this.#behaviour.screenTips,
+			customization: this.#custom.resolved,
+		});
+		this.#commands.ribbonBuilt();
+		this.#chrome.syncRibbon();
+		this.#root
+			.querySelector('[command="pan-zoom"]')
+			?.setAttribute('checked', String(this.#panZoom.open));
+		this.#root
+			.querySelector('[command="size-position"]')
+			?.setAttribute('checked', String(this.#sizePosition.open));
+		this.#render(this.controller.state);
 	}
 	#assertAlive(): void {
 		if (this.#disposed) throw new Error('The viewer has been destroyed.');

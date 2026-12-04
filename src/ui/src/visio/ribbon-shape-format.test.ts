@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { createRibbon } from './ribbon';
+import { fullRibbon } from './__fixtures__/full-ribbon';
 import { renderContextualTabs } from './viewer-contextual-tabs';
 import type { ViewerState } from './controller';
 
@@ -11,7 +11,7 @@ const stateWith = (count: number) =>
 
 describe('Shape Format contextual tab', () => {
 	it('is a contextual tab, hidden until shapes are selected', () => {
-		const ribbon = createRibbon(document);
+		const ribbon = fullRibbon(document);
 		document.body.append(ribbon);
 		const panel = ribbon.querySelector<HTMLElement>('[data-ribbon-tab="shape-format"]')!;
 		expect(panel.dataset.contextual).toBeDefined();
@@ -24,7 +24,7 @@ describe('Shape Format contextual tab', () => {
 	});
 
 	it('shows with a selection and mirrors the Home state onto its twins', () => {
-		const ribbon = createRibbon(document);
+		const ribbon = fullRibbon(document);
 		document.body.append(ribbon);
 		const setTabHidden = (tab: string, _reason: string, hidden: boolean) =>
 			ribbon
@@ -47,7 +47,7 @@ describe('Shape Format contextual tab', () => {
 	});
 
 	it('offers Text Fill, Text Outline and Text Effects', () => {
-		const ribbon = createRibbon(document);
+		const ribbon = fullRibbon(document);
 		const fill = ribbon.querySelector<HTMLElement>(
 			'[data-ribbon-tab="shape-format"] [data-menu="font-color"]',
 		);

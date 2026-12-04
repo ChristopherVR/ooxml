@@ -119,24 +119,29 @@ export class ViewerChrome {
 		this.#manual.add(pane);
 		this.#setPane(pane, Boolean(this.#panes[pane].hidden));
 	}
-	/** A ribbon command or menu item by its stable id (the first match wins). */
+	/**
+	 * A ribbon command or menu item by its stable id (the first match wins); null while the
+	 * ribbon has not built its tab yet.
+	 */
 	#command(name: string): (HTMLElement & { disabled: boolean }) | null {
-		return this.#root.querySelector(`[command="${name}"]`)!;
+		return this.#root.querySelector(`[command="${name}"]`);
+	}
+	/** Check the task pane commands of the panes that show (a ribbon tab was just built). */
+	syncRibbon(): void {
+		for (const pane of Object.keys(this.#panes) as TaskPane[])
+			this.#command(pane)?.setAttribute('checked', String(!this.#panes[pane].hidden));
+		this.#command('shape-data')?.setAttribute(
+			'checked',
+			String(!this.#inspector.hidden && this.#view === 'selection'),
+		);
 	}
 	#setPane(pane: TaskPane, visible: boolean): void {
 		// Phones show one pane at a time.
 		if (visible && this.#compact?.matches)
 			for (const other of Object.keys(this.#panes) as TaskPane[])
-				if (other !== pane) {
-					this.#panes[other].hidden = true;
-					this.#command(other)?.setAttribute('checked', 'false');
-				}
+				if (other !== pane) this.#panes[other].hidden = true;
 		this.#panes[pane].hidden = !visible;
-		this.#command(pane)?.setAttribute('checked', String(visible));
-		this.#command('shape-data')?.setAttribute(
-			'checked',
-			String(!this.#inspector.hidden && this.#view === 'selection'),
-		);
+		this.syncRibbon();
 		// Visio keeps a minimised Shapes strip on wide screens so the window can be reopened.
 		if (pane === 'shapes') {
 			const strip = this.#root.querySelector<HTMLElement>('.shapes-strip');

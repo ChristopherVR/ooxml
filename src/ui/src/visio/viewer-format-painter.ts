@@ -36,11 +36,14 @@ export class ViewerFormatPainter {
 	}
 	/** Double clicking the button keeps the painter on (the second click arrives first). */
 	wire(): () => void {
-		const listener = () => this.run('sticky');
-		const button = () => this.root.querySelector<RibbonCommand>('[command="format-painter"]');
-		button()?.addEventListener('dblclick', listener);
+		// Delegated: the ribbon builds a tab's buttons the first time the tab shows.
+		const listener = (event: Event) => {
+			const button = this.root.querySelector<RibbonCommand>('[command="format-painter"]');
+			if (button && event.composedPath().includes(button)) this.run('sticky');
+		};
+		this.root.addEventListener('dblclick', listener);
 		return () => {
-			button()?.removeEventListener('dblclick', listener);
+			this.root.removeEventListener('dblclick', listener);
 			this.#cancel();
 		};
 	}

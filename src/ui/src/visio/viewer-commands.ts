@@ -678,6 +678,16 @@ export class ViewerCommands {
 		event.preventDefault();
 		this.run(action);
 	}
+	/**
+	 * The ribbon built a tab on first show: a control found earlier may no longer be the first
+	 * match for its id, so the controls are looked up again on the next render.
+	 */
+	ribbonBuilt(): void {
+		this.#buttons.clear();
+		this.#checks.clear();
+		this.#menus.clear();
+		this.#formatting.ribbonBuilt();
+	}
 	render(state: ViewerState): void {
 		this.#draw.render(state);
 		this.#connector.render(state);
@@ -706,30 +716,23 @@ export class ViewerCommands {
 		this.#pageDelete.render(state);
 		this.#pageSetup.render(state);
 		const { root, viewport } = this.host;
-		const button = (name: string) => {
-			let el = this.#buttons.get(name);
-			if (!el || !el.isConnected) {
-				el = root.querySelector<RibbonCommand>(`[command="${name}"]`)!;
-				if (el) this.#buttons.set(name, el);
-			}
-			return el;
+		// A control on a tab the ribbon has not built yet takes its write on a detached stand-in;
+		// the tab's first show renders again (`ribbonBuilt`), so the real control gets the state.
+		let standIn: HTMLElement | undefined;
+		const find = <T extends RibbonCommand>(
+			cache: Map<string, T>,
+			name: string,
+			selector: string,
+		): T => {
+			const cached = cache.get(name);
+			if (cached?.isConnected) return cached;
+			const el = root.querySelector<T>(selector);
+			if (el) cache.set(name, el);
+			return el ?? ((standIn ??= root.ownerDocument.createElement('span')) as unknown as T);
 		};
-		const box = (name: string) => {
-			let el = this.#checks.get(name);
-			if (!el || !el.isConnected) {
-				el = root.querySelector<RibbonCommand & { checked: boolean }>(`[data-check="${name}"]`)!;
-				if (el) this.#checks.set(name, el);
-			}
-			return el;
-		};
-		const menu = (name: string) => {
-			let el = this.#menus.get(name);
-			if (!el || !el.isConnected) {
-				el = root.querySelector<RibbonCommand>(`[data-menu="${name}"]`)!;
-				if (el) this.#menus.set(name, el);
-			}
-			return el;
-		};
+		const button = (name: string) => find(this.#buttons, name, `[command="${name}"]`);
+		const box = (name: string) => find(this.#checks, name, `[data-check="${name}"]`);
+		const menu = (name: string) => find(this.#menus, name, `[data-menu="${name}"]`);
 		const editing = this.#canEdit(state);
 		if (this.#tool !== 'pointer' && (!state.canEdit || !state.edit.sourceAvailable))
 			this.#tool = 'pointer';

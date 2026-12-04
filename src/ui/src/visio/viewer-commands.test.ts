@@ -7,7 +7,7 @@ import { registerViewerControls } from './office-ui';
 import { ViewerCommands } from './viewer-commands';
 import { ViewerZoomGesture } from './viewer-zoom-gesture';
 import { nextShapeId } from './viewer-draw-tool';
-import { createRibbon } from './ribbon';
+import { fullRibbon } from './__fixtures__/full-ribbon';
 import { createRulers } from './viewer-ruler';
 import type { CancellableEditor } from './worker-editor';
 
@@ -63,7 +63,7 @@ async function setup(source = true, noOp = false, model = demoDocument) {
 	viewport.className = 'viewport';
 	viewport.tabIndex = 0;
 	viewport.append(document.createElement('textarea'));
-	root.append(createRibbon(document), viewport);
+	root.append(fullRibbon(document), viewport);
 	const rulers = createRulers(viewport);
 	const calls: string[] = [];
 	const commands = new ViewerCommands({

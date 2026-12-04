@@ -3,6 +3,7 @@ import { demoDocument } from 'ooxml-core/visio/ui';
 import type { OfficeUiGallery } from '../ribbon/gallery';
 import { mountViewer } from './binding';
 import { setupFormattingViewer as setup } from './__fixtures__/formatting-viewer';
+import { openRibbonTab } from './__fixtures__/full-ribbon';
 import {
 	INLINE_GALLERY_STEPS,
 	fitInlineGalleries,
@@ -25,6 +26,7 @@ describe('inline ribbon galleries', () => {
 		document.body.append(host);
 		const viewer = mountViewer(host, { document: structuredClone(demoDocument) });
 		const root = viewer.element.shadowRoot!;
+		openRibbonTab(root, 'design');
 		const quick = gallery(root, 'quick-styles');
 		const themes = gallery(root, 'themes');
 		const variants = gallery(root, 'variants');
@@ -84,6 +86,7 @@ describe('inline ribbon galleries', () => {
 		document.body.append(host);
 		const viewer = mountViewer(host, { document: structuredClone(demoDocument) });
 		const root = viewer.element.shadowRoot!;
+		openRibbonTab(root, 'design');
 		const themes = gallery(root, 'themes');
 		fitInlineGalleries(root, 1600);
 		expect(themes.dataset.inlineTiles).toBe('4');

@@ -31,6 +31,8 @@ export class ViewerChangeShape {
 				reason: string | undefined;
 				tiles: readonly ChangeShapeMaster[] | undefined;
 				builtIn: boolean;
+				/** The gallery written: a tab built since may hold the first one now. */
+				gallery: OfficeUiGallery;
 		  }
 		| undefined;
 	constructor(
@@ -126,9 +128,15 @@ export class ViewerChangeShape {
 		const reason = tiles || builtIn ? undefined : refusal;
 		// The tiles carry drawn previews: hand them to the gallery only when they change.
 		const shown = this.#shown;
-		if (shown && shown.reason === reason && shown.tiles === tiles && shown.builtIn === builtIn)
+		if (
+			shown &&
+			shown.gallery === gallery &&
+			shown.reason === reason &&
+			shown.tiles === tiles &&
+			shown.builtIn === builtIn
+		)
 			return;
-		this.#shown = { reason, tiles, builtIn };
+		this.#shown = { gallery, reason, tiles, builtIn };
 		syncChangeShape(gallery, reason, tiles, builtIn);
 	}
 }

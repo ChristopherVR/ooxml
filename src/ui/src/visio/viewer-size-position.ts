@@ -99,6 +99,9 @@ export class ViewerSizePosition {
 		this.#error = this.#pane.querySelector('[data-size-error]')!;
 		this.#status = this.#pane.querySelector('[data-size-status]')!;
 	}
+	get open(): boolean {
+		return !this.#pane.hidden;
+	}
 	toggle(open = Boolean(this.#pane.hidden)): void {
 		this.#pane.hidden = !open;
 		this.checked(open);

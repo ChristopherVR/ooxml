@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { parseVsdx, type VisioDocument } from 'ooxml-core/visio';
 import { createTemplateVsdx } from 'ooxml-core/visio/ui';
-import { createRibbon } from './ribbon';
+import { fullRibbon } from './__fixtures__/full-ribbon';
 import { renderContextualTabs } from './viewer-contextual-tabs';
 import { swimlaneResizeEdits, swimlaneSelection } from './viewer-swimlanes';
 import type { ViewerState } from './controller';
@@ -20,7 +20,7 @@ const stateWith = (ids: string[]) =>
 
 describe('Cross-Functional Flowchart contextual tab', () => {
 	it('is a hidden contextual tab with Insert, Arrange and Design groups', () => {
-		const ribbon = createRibbon(globalThis.document);
+		const ribbon = fullRibbon(globalThis.document);
 		globalThis.document.body.append(ribbon);
 		const panel = ribbon.querySelector<HTMLElement>('[data-ribbon-tab="cross-functional"]')!;
 		expect(panel.dataset.label).toBe('Cross-Functional Flowchart');
@@ -53,7 +53,7 @@ describe('Cross-Functional Flowchart contextual tab', () => {
 	});
 
 	it('shows for the frame, a lane or a shape in a lane, and not for other shapes', () => {
-		const ribbon = createRibbon(globalThis.document);
+		const ribbon = fullRibbon(globalThis.document);
 		globalThis.document.body.append(ribbon);
 		const setTabHidden = (tab: string, _reason: string, hidden: boolean) =>
 			ribbon

@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { parseVsdx, type VisioDocument } from 'ooxml-core/visio';
 import { createTemplateVsdx } from 'ooxml-core/visio/ui';
-import { createRibbon } from './ribbon';
+import { fullRibbon } from './__fixtures__/full-ribbon';
 import { renderContextualTabs } from './viewer-contextual-tabs';
 import { orgChartSelection } from './viewer-org-chart';
 import { planDeleteSelection } from './viewer-delete';
@@ -21,7 +21,7 @@ const stateWith = (ids: string[]) =>
 
 describe('Org Chart contextual tab', () => {
 	it('is a hidden contextual tab with Insert, Position, Import and Arrange groups', () => {
-		const ribbon = createRibbon(globalThis.document);
+		const ribbon = fullRibbon(globalThis.document);
 		globalThis.document.body.append(ribbon);
 		const panel = ribbon.querySelector<HTMLElement>('[data-ribbon-tab="org-chart"]')!;
 		expect(panel.dataset.label).toBe('Org Chart');
@@ -44,7 +44,7 @@ describe('Org Chart contextual tab', () => {
 	});
 
 	it('shows beside the format tab for a position, and not for a connector or nothing', () => {
-		const ribbon = createRibbon(globalThis.document);
+		const ribbon = fullRibbon(globalThis.document);
 		globalThis.document.body.append(ribbon);
 		const setTabHidden = (tab: string, _reason: string, hidden: boolean) =>
 			ribbon

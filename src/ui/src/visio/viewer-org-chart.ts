@@ -133,7 +133,8 @@ export class ViewerOrgChart {
 			for (const item of this.root.querySelectorAll<RibbonCommand>(`[command="${id}"]`)) {
 				const reason = this.reason(state, command);
 				item.disabled = reason !== undefined;
-				if (reason) item.title = reason;
+				// Once available again the tooltip is the command's name, not the old reason.
+				item.title = reason ?? item.getAttribute('label') ?? item.title;
 			}
 		}
 	}

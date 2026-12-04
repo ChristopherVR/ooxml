@@ -10,7 +10,7 @@ import {
 import { ViewerController } from '../controller';
 import { ViewerCommands } from '../viewer-commands';
 import { ViewerZoomGesture } from '../viewer-zoom-gesture';
-import { createRibbon } from '../ribbon';
+import { fullRibbon } from './full-ribbon';
 import { createRulers } from '../viewer-ruler';
 import { registerViewerControls } from '../office-ui';
 import type { OfficeUiColorGrid } from '../../controls';
@@ -58,7 +58,7 @@ export async function setupFormattingViewer(source = true, mixedText = false) {
 	const root = host.attachShadow({ mode: 'open' });
 	const viewport = document.createElement('div');
 	viewport.tabIndex = 0;
-	root.append(createRibbon(document), viewport);
+	root.append(fullRibbon(document), viewport);
 	const feedback: string[] = [];
 	const commands = new ViewerCommands({
 		root,

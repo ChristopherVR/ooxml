@@ -132,35 +132,40 @@ export function applyKeyTips(toolbar: HTMLElement): void {
 		const tab = panel.dataset.ribbonTab!;
 		panel.dataset.tabKeytip = TABS[tab] ?? tab.slice(0, 1).toUpperCase();
 	}
-	for (const panel of toolbar.querySelectorAll<HTMLElement>('.ribbon-content')) {
-		panel.dataset.keytipLevel = '';
-		const fixed = PANELS[panel.id] ?? {};
-		const singles = new Set(Object.values(fixed).filter((code) => code.length === 1));
-		const used = new Set(Object.values(fixed));
-		const controls = panel.querySelectorAll<HTMLElement>(
-			'office-ui-button, office-ui-menu-button, office-ui-gallery, office-ui-select[data-combo], office-ui-checkbox',
-		);
-		// A gallery's KeyTip belongs on its dropdown trigger, which renders once connected; the
-		// viewer copies it there (`syncChangeShape`).
-		for (const gallery of panel.querySelectorAll<HTMLElement>('office-ui-gallery[command]')) {
-			const code = fixed[gallery.getAttribute('command')!];
-			if (code) gallery.dataset.triggerKeytip = code;
+	for (const panel of toolbar.querySelectorAll<HTMLElement>('.ribbon-content'))
+		applyPanelKeyTips(panel);
+}
+
+/**
+ * Annotate one panel's controls for KeyTips; a panel built on first show gets them then. The
+ * generated codes come from the English labels, so this runs before the panel is translated.
+ */
+export function applyPanelKeyTips(panel: HTMLElement): void {
+	panel.dataset.keytipLevel = '';
+	const fixed = PANELS[panel.id] ?? {};
+	const singles = new Set(Object.values(fixed).filter((code) => code.length === 1));
+	const used = new Set(Object.values(fixed));
+	const controls = panel.querySelectorAll<HTMLElement>(
+		'office-ui-button, office-ui-menu-button, office-ui-gallery, office-ui-select[data-combo], office-ui-checkbox',
+	);
+	// A gallery's KeyTip belongs on its dropdown trigger, which renders once connected; the
+	// viewer copies it there (`syncChangeShape`).
+	for (const gallery of panel.querySelectorAll<HTMLElement>('office-ui-gallery[command]')) {
+		const code = fixed[gallery.getAttribute('command')!];
+		if (code) gallery.dataset.triggerKeytip = code;
+	}
+	for (const control of controls) {
+		const id = controlId(control);
+		if (!id) continue;
+		const known = fixed[id];
+		if (known) {
+			control.dataset.keytip = known;
+			continue;
 		}
-		for (const control of controls) {
-			const id = controlId(control);
-			if (!id) continue;
-			const known = fixed[id];
-			if (known) {
-				control.dataset.keytip = known;
-				continue;
-			}
-			const label =
-				control.getAttribute('label') ??
-				control.getAttribute('aria-label') ??
-				id.replace(/-/g, ' ');
-			const code = generated(label, used, singles);
-			used.add(code);
-			control.dataset.keytip = code;
-		}
+		const label =
+			control.getAttribute('label') ?? control.getAttribute('aria-label') ?? id.replace(/-/g, ' ');
+		const code = generated(label, used, singles);
+		used.add(code);
+		control.dataset.keytip = code;
 	}
 }

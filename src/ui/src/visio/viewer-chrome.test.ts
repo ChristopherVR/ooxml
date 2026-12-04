@@ -155,7 +155,8 @@ describe('shared Office-style viewer chrome', () => {
 		viewer.destroy();
 	});
 	it('drives zoom from the status slider and View commands and hides it with the toolbar', () => {
-		const { viewer, root, press, slider, zoomButton } = setup();
+		const { viewer, root, press, slider, zoomButton, tab } = setup();
+		tab('view').click();
 		expect(slider().value).toBe(100);
 		zoomButton('Zoom in').click();
 		expect(viewer.element.zoom).toBeCloseTo(1.1);
@@ -212,13 +213,15 @@ describe('shared Office-style viewer chrome', () => {
 		expect(status('language')).toMatch(/^[A-Z]/);
 		viewer.update({ document: null });
 		expect(root.querySelectorAll('.page-link')).toHaveLength(0);
+		tab('view').click();
 		expect(command('zoom-fit').disabled).toBe(true);
 		expect(slider().disabled).toBe(true);
 		expect(tab('view').disabled).toBe(false);
 		viewer.destroy();
 	});
 	it('aborts chrome, command and zoom listeners, then reconnects exactly one set', () => {
-		const { host, viewer, root, press, strip, zoomButton } = setup();
+		const { host, viewer, root, press, strip, zoomButton, tab } = setup();
+		tab('view').click();
 		const grid = () => root.querySelector<HTMLElement>('[data-check="grid"]')!.click();
 		const next = () =>
 			strip().querySelector<HTMLButtonElement>('[aria-label="Next page"]')!.click();

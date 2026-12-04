@@ -49,6 +49,14 @@ export class ViewerFormatting {
 		private readonly controller: ViewerController,
 		private readonly edit: (run: () => Promise<void>, success: string) => void,
 	) {}
+	/** A ribbon tab was built: look the controls up again and give the combos their options. */
+	ribbonBuilt(): void {
+		this.#buttons.clear();
+		this.#menus.clear();
+		this.#combos.clear();
+		this.#lastFontKey = undefined;
+		this.#lastSizeKey = undefined;
+	}
 	#button(id: string): RibbonCommand | null {
 		const cached = this.#buttons.get(id);
 		if (cached && cached.isConnected) return cached;

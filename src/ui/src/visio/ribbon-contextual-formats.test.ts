@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { VisioShape } from 'ooxml-core/visio';
-import { createRibbon } from './ribbon';
+import { fullRibbon } from './__fixtures__/full-ribbon';
 import { contextualTabFor, renderContextualTabs, selectionKind } from './viewer-contextual-tabs';
 import { routeRibbonAction, type RibbonTargets } from './ribbon-router';
 import type { ViewerState } from './controller';
@@ -27,7 +27,7 @@ const plain = shape('4');
 const all = [picture, container, chart, plain];
 
 function ribbonWithTabs() {
-	const ribbon = createRibbon(document);
+	const ribbon = fullRibbon(document);
 	document.body.append(ribbon);
 	Object.assign(ribbon, {
 		setTabHidden: (tab: string, _reason: string, hidden: boolean) =>

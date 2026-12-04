@@ -73,13 +73,24 @@ function runCommand(root: ShadowRoot, id: string): void {
 	)?.click();
 }
 
-/** The command list refreshes on focus, so enabled states always match the ribbon. */
-export function wireTellMe(root: ShadowRoot): () => void {
+/**
+ * The command list refreshes on focus, so enabled states always match the ribbon. `complete`
+ * first builds the tabs nobody has opened yet (the ribbon builds a panel on first show), so the
+ * list holds every command.
+ */
+export function wireTellMe(root: ShadowRoot, complete: () => void = () => {}): () => void {
 	const search = root.querySelector<Search>('.tell-me')!;
 	const Abort = root.ownerDocument.defaultView?.AbortController ?? AbortController;
 	const events = new Abort();
 	const options = { signal: events.signal };
-	search.addEventListener('focusin', () => (search.commands = ribbonCommands(root)), options);
+	search.addEventListener(
+		'focusin',
+		() => {
+			complete();
+			search.commands = ribbonCommands(root);
+		},
+		options,
+	);
 	search.addEventListener(
 		'office-command',
 		(event) => {

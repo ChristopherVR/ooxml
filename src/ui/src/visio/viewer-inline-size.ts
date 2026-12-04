@@ -22,18 +22,32 @@ export class ViewerInlineSize {
 	wire(): () => void {
 		const Abort = this.root.ownerDocument.defaultView?.AbortController ?? AbortController;
 		const events = new Abort();
-		for (const input of this.inputs()) {
-			input.addEventListener('change', () => void this.#commit(input), { signal: events.signal });
-			input.addEventListener(
-				'keydown',
-				(event) => {
-					if (event.key !== 'Enter' || event.isComposing) return;
-					event.preventDefault();
-					void this.#commit(input);
-				},
-				{ signal: events.signal },
-			);
-		}
+		// Delegated (capturing, so the box still hears first): the boxes are on contextual tabs,
+		// which the ribbon builds the first time they show.
+		const options = { signal: events.signal, capture: true };
+		const box = (event: Event) => {
+			const target = event.target as Element | null;
+			return target?.matches?.('input[data-inline-size]') ? (target as HTMLInputElement) : null;
+		};
+		this.root.addEventListener(
+			'change',
+			(event) => {
+				const input = box(event);
+				if (input) void this.#commit(input);
+			},
+			options,
+		);
+		this.root.addEventListener(
+			'keydown',
+			(event) => {
+				const input = box(event);
+				const key = event as KeyboardEvent;
+				if (!input || key.key !== 'Enter' || key.isComposing) return;
+				key.preventDefault();
+				void this.#commit(input);
+			},
+			options,
+		);
 		return () => events.abort();
 	}
 	inputs(): HTMLInputElement[] {

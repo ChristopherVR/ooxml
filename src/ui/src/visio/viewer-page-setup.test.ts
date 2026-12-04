@@ -4,7 +4,7 @@ import type { OfficeUiGallery } from '../ribbon/gallery';
 import { ViewerController } from './controller';
 import { ViewerCommands } from './viewer-commands';
 import { ViewerZoomGesture } from './viewer-zoom-gesture';
-import { createRibbon } from './ribbon';
+import { fullRibbon } from './__fixtures__/full-ribbon';
 import { createRulers } from './viewer-ruler';
 import { registerViewerControls } from './office-ui';
 import { renderPage } from './render-svg';
@@ -38,7 +38,7 @@ async function setup(source = true) {
 	const root = host.attachShadow({ mode: 'open' });
 	const viewport = document.createElement('div');
 	viewport.className = 'viewport';
-	root.append(createRibbon(document), viewport, ...createContextMenus(document));
+	root.append(fullRibbon(document), viewport, ...createContextMenus(document));
 	const feedback: string[] = [];
 	const commands = new ViewerCommands({
 		root,

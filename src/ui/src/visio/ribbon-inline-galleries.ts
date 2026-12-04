@@ -58,6 +58,15 @@ export function fitInlineGalleries(root: ParentNode, width: number): void {
 	}
 }
 
+/** The viewer width each root's galleries were last fitted to. */
+const fittedWidth = new WeakMap<ParentNode, number>();
+
+/** Fits the galleries under `scope` (a ribbon panel built since) to the width `root` was fitted to. */
+export function refitInlineGalleries(root: ParentNode, scope: ParentNode): void {
+	const width = fittedWidth.get(root);
+	if (width !== undefined) fitInlineGalleries(scope, width);
+}
+
 /** Keeps the inline galleries fitted to the viewer's width. Returns the disposer. */
 export function wireInlineGalleries(host: HTMLElement, root: ParentNode): () => void {
 	const Observer = host.ownerDocument.defaultView?.ResizeObserver;
@@ -65,7 +74,9 @@ export function wireInlineGalleries(host: HTMLElement, root: ParentNode): () => 
 	const observer = new Observer((entries) => {
 		const width = entries.at(-1)?.contentRect.width ?? 0;
 		// A viewer that is not laid out yet (display: none, detached) keeps the widest row.
-		if (width > 0) fitInlineGalleries(root, width);
+		if (width <= 0) return;
+		fittedWidth.set(root, width);
+		fitInlineGalleries(root, width);
 	});
 	observer.observe(host);
 	return () => observer.disconnect();

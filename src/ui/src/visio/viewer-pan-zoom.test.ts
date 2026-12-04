@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountViewer } from './binding';
 import { demoDocument } from 'ooxml-core/visio/ui';
+import { openRibbonTab } from './__fixtures__/full-ribbon';
 
 afterEach(() => {
 	document.body.replaceChildren();
@@ -43,6 +44,7 @@ describe('Visio Pan & Zoom window', () => {
 		const { viewer, root, press } = setup();
 		const pane = root.querySelector<HTMLElement>('.pan-zoom')!;
 		expect(pane.hidden).toBe(true);
+		openRibbonTab(root, 'view');
 		const item = root.querySelector('[command="pan-zoom"]')!;
 		expect(item.hasAttribute('disabled')).toBe(false);
 		press('pan-zoom');
@@ -63,6 +65,7 @@ describe('Visio Pan & Zoom window', () => {
 		const viewport = root.querySelector<HTMLElement>('.viewport')!;
 		const scrollBy = vi.fn();
 		viewport.scrollBy = scrollBy as typeof viewport.scrollBy;
+		openRibbonTab(root, 'view');
 		press('pan-zoom');
 		const view = root.querySelector<HTMLElement>('.pan-zoom-view')!;
 		view.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));

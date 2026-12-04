@@ -161,7 +161,8 @@ export class ViewerSwimlanes {
 			const item = panel.querySelector<RibbonCommand>(`[command="${id}"]`);
 			if (!item) return;
 			item.disabled = reason !== undefined;
-			if (reason) item.title = reason;
+			// Once available again the tooltip is the command's name, not the old reason.
+			item.title = reason ?? item.getAttribute('label') ?? item.title;
 		};
 		set('swimlane-separator', 'separator');
 		set('swimlane-rotate-labels', 'rotate-labels');
