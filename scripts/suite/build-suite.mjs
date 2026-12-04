@@ -1,4 +1,5 @@
-import { cp, mkdir, rm } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { transform } from 'esbuild';
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { bundleSuite } from './bundle-suite.mjs';
@@ -40,6 +41,10 @@ export async function buildSuite(
 		'404.js',
 	])
 		await cp(join(root, 'site', name), join(out, name));
+	// Every page runs this before it paints; it ships minified (`site/` keeps the commented source).
+	const init = join(out, 'appearance-init.js');
+	const { code } = await transform(await readFile(init, 'utf8'), { minify: true });
+	await writeFile(init, code);
 	await cp(join(root, 'site', 'docs'), join(out, 'docs'), { recursive: true });
 	// The release posts (docs/releases/*.md) at releases/<name>/, styled by site/releases/.
 	writeReleasePages(out);

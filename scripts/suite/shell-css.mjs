@@ -1,6 +1,7 @@
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { transform } from 'lightningcss';
 
 /**
  * The app page's stylesheets, in cascade order. `site/` keeps them split by surface; a build
@@ -29,8 +30,9 @@ async function inline(dir, name, used) {
 }
 
 /**
- * Writes `shell-<hash>.css` into the build `out` from the copied sheets, points `index.html` at
- * it instead of the separate sheets and removes the sheets it absorbed. Returns the file name.
+ * Writes `shell-<hash>.css` into the build `out` from the copied sheets, minified, points
+ * `index.html` at it instead of the separate sheets and removes the sheets it absorbed, and any
+ * shell sheet an earlier build left in `out`. Returns the file name.
  */
 export async function bundleShellCss(out) {
 	const page = join(out, 'index.html');
@@ -40,8 +42,16 @@ export async function bundleShellCss(out) {
 	const used = new Set();
 	const css = [];
 	for (const sheet of SHEETS) css.push(await inline(out, sheet, used));
-	const text = css.join('\n');
+	// Minified only: no targets, so every rule keeps the syntax it was written in.
+	const { code } = transform({
+		filename: 'shell.css',
+		code: Buffer.from(css.join('\n')),
+		minify: true,
+	});
+	const text = code.toString();
 	const name = `shell-${createHash('sha256').update(text).digest('hex').slice(0, 12)}.css`;
+	for (const file of await readdir(out))
+		if (/^shell-[0-9a-f]{12}\.css$/u.test(file) && file !== name) await rm(join(out, file));
 	await writeFile(join(out, name), text);
 	// The first sheet's link becomes the bundle's; the others go.
 	await writeFile(

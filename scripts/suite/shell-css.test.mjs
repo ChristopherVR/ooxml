@@ -22,12 +22,15 @@ function build(files) {
 test('the page links one hashed stylesheet holding every rule in cascade order', async () => {
 	const out = build({
 		'index.html': page,
-		'styles.css': '.a{}\n',
-		'themes.css': ':root{}\n',
-		'workspace.css': "/* split */\n@import url('./one.css');\n@import url('./two.css');\n.w{}\n",
-		'one.css': "@import url('./nested.css');\n.one{}\n",
-		'nested.css': '.nested{}\n',
-		'two.css': '.two{}\n',
+		'styles.css': '.a { color: red }\n',
+		'themes.css': ':root { color: blue }\n',
+		'workspace.css':
+			"/* split */\n@import url('./one.css');\n@import url('./two.css');\n.w { margin: 0 }\n",
+		'one.css': "@import url('./nested.css');\n.one { margin: 1px }\n",
+		'nested.css': '.nested { margin: 2px }\n',
+		'two.css': '.two { margin: 3px }\n',
+		// A sheet an earlier build left behind.
+		'shell-0123456789ab.css': '.old{}',
 	});
 	try {
 		const name = await bundleShellCss(out);
@@ -40,7 +43,10 @@ test('the page links one hashed stylesheet holding every rule in cascade order',
 		assert.ok(html.includes('href="favicon.svg"'));
 		const css = readFileSync(join(out, name), 'utf8');
 		assert.doesNotMatch(css, /@import/);
-		const order = ['.a{', ':root{', '/* split */', '.nested{', '.one{', '.two{', '.w{'];
+		// Minified: no comments, no line breaks.
+		assert.doesNotMatch(css, /\/\*|\n/);
+		assert.equal(existsSync(join(out, 'shell-0123456789ab.css')), false, 'the stale sheet goes');
+		const order = ['.a{', ':root{', '.nested{', '.one{', '.two{', '.w{'];
 		const at = order.map((rule) => css.indexOf(rule));
 		assert.ok(
 			at.every((i, n) => i >= 0 && (n === 0 || i > at[n - 1])),
