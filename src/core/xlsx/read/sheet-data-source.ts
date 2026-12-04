@@ -23,7 +23,13 @@ export interface SplitSheetData {
 	 * Raw rows eligible for scalar scanning, and the XML reader for a suffix starting at a row
 	 * boundary.
 	 */
-	plain?: { data: string; rowsFrom(offset: number): Iterable<XmlElement> };
+	plain?: {
+		data: string;
+		/** The namespaces the cell data's prefixes resolve through. */
+		namespaces: LiteNamespaces;
+		/** The rows of `data` from `offset` (to `end`), through the XML reader. */
+		rowsFrom(offset: number, end?: number): Iterable<XmlElement>;
+	};
 }
 
 const ROOT = /^\uFEFF?(?:\s*<\?[^]*?\?>)?\s*<([A-Za-z_][\w.:-]*)((?:\s[^>]*)?)>/;
@@ -184,10 +190,12 @@ export function splitSheetData(xml: string): SplitSheetData | undefined {
 	OPEN_G.lastIndex = contentStart - 1;
 	if (close < 0 || OPEN_G.test(plain)) return undefined;
 	const data = xml.slice(contentStart, close);
-	const rowsFrom = (offset: number) => liteChildElements(data.slice(offset), namespaces);
+	const rowsFrom = (offset: number, end?: number) =>
+		liteChildElements(data.slice(offset, end), namespaces);
 	return {
 		xml: xml.slice(0, contentStart) + xml.slice(close),
 		rows: { [Symbol.iterator]: () => rowsFrom(0) },
-		...(tagName === 'sheetData' && namespaces[''] === NS.x && { plain: { data, rowsFrom } }),
+		...(tagName === 'sheetData' &&
+			namespaces[''] === NS.x && { plain: { data, namespaces, rowsFrom } }),
 	};
 }

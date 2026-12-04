@@ -91,31 +91,36 @@ describe('splitSheetData', () => {
 
 	const sheet = (root: string, data: string, prefix = '') =>
 		`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<${prefix}worksheet ${root}><${prefix}sheetData>${data}</${prefix}sheetData><${prefix}pageMargins left="0.7"/></${prefix}worksheet>`;
-	it('passes only the unrecognized suffix to the XML row reader', () => {
+	it('passes each row it cannot scan to the XML row reader alone', () => {
 		const scalarRows = [
 			'<row r="1" spans="1:2"><c r="A1"><v>-0</v></c><c r="B1" t="b"><v>1</v></c></row>',
 			'<row r="3"><c r="A3"><v>2.1e+4</v></c><c r="B3"><v>1</v></c></row>',
 		].join('');
-		const complex = [
+		const complexRows = [
 			'<row><c><f t="shared" si="1">10^2</f><v>100</v></c></row>',
 			'<row><c><f t="shared" si="1"/><v>100</v></c></row>',
 			'<row r="1"><c r="C1" t="inlineStr"><is><t>mixed</t></is></c></row>',
-		].join('');
+		];
+		const complex = complexRows.join('');
 		const xml = sheet(`xmlns="${NS.x}"`, scalarRows + complex);
 		const { split, dom, lite } = readBothWays(xml);
 		expect(lite).toEqual(dom);
 		if (!split?.plain) throw new Error('Expected the scalar path');
-		const { data, rowsFrom } = split.plain;
-		const offsets: number[] = [];
+		const { data, namespaces, rowsFrom } = split.plain;
+		const offsets: [number, number | undefined][] = [];
 		const parsed = createWorksheet('S', 1);
 		readSheetData(context([]), split.rows, parsed, {
 			data,
-			rowsFrom(offset) {
-				offsets.push(offset);
-				return rowsFrom(offset);
+			namespaces,
+			rowsFrom(offset, end) {
+				offsets.push([offset, end]);
+				return rowsFrom(offset, end);
 			},
 		});
-		expect(offsets).toEqual([scalarRows.length]);
+		// Each row the scan cannot take goes to the XML reader alone; the scan then goes on.
+		let at = scalarRows.length;
+		const slow = complexRows.map((row): [number, number] => [at, (at += row.length)]);
+		expect(offsets).toEqual([...slow, [data.length, undefined]]);
 		expect(parsed.rows.get(0)?.get(0)?.value).toBe(-0);
 		expect(parsed.rows.get(0)?.get(2)?.value).toBe('mixed');
 		expect(parsed.rows.get(3)?.get(0)?.formula).toBe('10^2');

@@ -113,6 +113,34 @@ function readDataTable(f: XmlElement): DataTable | undefined {
 	return table;
 }
 
+/** A shared (`si`) formula's text applied to `cell` through its master, else a plain one's. */
+function applyFormula(
+	ctx: CellContext,
+	text: string,
+	si: string | undefined,
+	row: number,
+	col: number,
+	cell: Cell,
+	masters: Map<string, SharedMaster>,
+): void {
+	if (si === undefined) {
+		if (text.trim()) cell.formula = text;
+		return;
+	}
+	if (text.trim()) {
+		masters.set(si, { row, col, formula: text });
+		cell.formula = text;
+		return;
+	}
+	const master = masters.get(si);
+	if (!master) {
+		ctx.warn('A shared formula refers to a missing master cell; its formula was dropped.');
+		return;
+	}
+	const template = (master.template ??= compileFormulaTemplate(master.formula));
+	cell.formula = template.translate(row - master.row, col - master.col);
+}
+
 function readFormula(
 	ctx: CellContext,
 	f: XmlElement,
@@ -129,19 +157,7 @@ function readFormula(
 	else if (kind !== 'array') cell.legacyFormula = true;
 	const text = stripFuturePrefixes(f.textContent ?? '');
 	if (kind === 'shared') {
-		const si = att(f, 'si') ?? '';
-		if (text.trim()) {
-			masters.set(si, { row, col, formula: text });
-			cell.formula = text;
-			return;
-		}
-		const master = masters.get(si);
-		if (!master) {
-			ctx.warn('A shared formula refers to a missing master cell; its formula was dropped.');
-			return;
-		}
-		const template = (master.template ??= compileFormulaTemplate(master.formula));
-		cell.formula = template.translate(row - master.row, col - master.col);
+		applyFormula(ctx, text, att(f, 'si') ?? '', row, col, cell, masters);
 		return;
 	}
 	if (kind === 'dataTable') {
@@ -190,9 +206,17 @@ export function readSheetData(
 	plain?: SplitSheetData['plain'],
 ): void {
 	const reader = sheetDataReader(ctx, sheet);
-	const remaining = plain
-		? plain.rowsFrom(readFastSheetRows(plain.data, ctx, reader.readPlain))
-		: rows;
+	let remaining = rows;
+	if (plain) {
+		const stop = readFastSheetRows(plain.data, ctx, plain.namespaces, {
+			row: reader.readPlain,
+			formula: reader.formula,
+			slow: (start, end) => {
+				for (const rowEl of plain.rowsFrom(start, end)) reader.read(rowEl);
+			},
+		});
+		remaining = plain.rowsFrom(stop);
+	}
 	for (const rowEl of remaining) reader.read(rowEl);
 	reader.done();
 }
@@ -205,8 +229,9 @@ export function sheetDataReader(ctx: CellContext, sheet: Worksheet) {
 	const masters = new Map<string, SharedMaster>();
 	const anchors: DynamicAnchor[] = [];
 	let rowIndex = -1;
-	const readPlain = (row: number, cells: Map<number, Cell>): void => {
+	const readPlain = (row: number, cells: Map<number, Cell>, info: RowInfo | undefined): void => {
 		rowIndex = row;
+		if (info) sheet.rowInfo.set(row, info);
 		if (!cells.size) return;
 		const previous = sheet.rows.get(row);
 		if (previous) for (const [col, cell] of cells) previous.set(col, cell);
@@ -262,7 +287,9 @@ export function sheetDataReader(ctx: CellContext, sheet: Worksheet) {
 			cells.set(colIndex, cell);
 		}
 	};
-	return { read, readPlain, done: () => markSpills(sheet, anchors) };
+	const formula = (cell: Cell, row: number, col: number, si: string | undefined, text: string) =>
+		applyFormula(ctx, stripFuturePrefixes(text), si, row, col, cell, masters);
+	return { read, readPlain, formula, done: () => markSpills(sheet, anchors) };
 }
 
 /**
