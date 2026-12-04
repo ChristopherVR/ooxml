@@ -216,6 +216,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * later saves mutate in place. A live reference would go stale the moment
 	 * a save touched the slide for an unrelated reason.
 	 */
+	/**
+	 * Whether the part has its own `<p:bg>`. The nearest part with one owns the whole background:
+	 * a layout's solid fill hides the master's picture or gradient, and a slide's hides both.
+	 */
+	protected hasOwnBackground(partXml: XmlObject, rootElement: string = 'p:sld'): boolean {
+		return xmlPath(partXml, rootElement, 'p:cSld', 'p:bg') !== undefined;
+	}
+
 	protected extractOwnBackgroundNode(
 		slideXml: XmlObject,
 		rootElement: string = 'p:sld',
@@ -588,7 +596,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 						const bg = await this.extractBackgroundImage(layoutXmlObj, layoutPath, 'p:sldLayout');
 
-						if (bg) {
+						if (bg || this.hasOwnBackground(layoutXmlObj, 'p:sldLayout')) {
 							return bg;
 						}
 
@@ -634,8 +642,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					layoutPath,
 					'p:sldLayout',
 				);
-				return layoutImage
-					? this.extractBackgroundImageProperties(layoutXmlObj, 'p:sldLayout')
+				if (layoutImage) {
+					return this.extractBackgroundImageProperties(layoutXmlObj, 'p:sldLayout');
+				}
+				return this.hasOwnBackground(layoutXmlObj, 'p:sldLayout')
+					? undefined
 					: this.getMasterBackgroundImageProperties(layoutPath);
 			} catch {
 				return undefined;

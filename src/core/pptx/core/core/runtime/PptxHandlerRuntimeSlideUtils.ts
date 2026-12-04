@@ -30,7 +30,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					const layoutXmlObj = await this.resolveCachedLayoutXml(layoutPath);
 					if (layoutXmlObj) {
 						const layoutGrad = this.extractBackgroundGradient(layoutXmlObj, 'p:sldLayout');
-						if (layoutGrad) {
+						if (layoutGrad || this.hasOwnBackground(layoutXmlObj, 'p:sldLayout')) {
 							return layoutGrad;
 						}
 
