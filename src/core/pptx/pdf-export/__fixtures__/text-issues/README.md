@@ -16,3 +16,9 @@ for the Wingdings glyph selection checks.
 that takes `spc="-300"` from the master's `p:titleStyle`, next to run,
 no-spacing and `a:lstStyle` controls. The widths come from its PowerPoint 16
 PDF export.
+
+`inherited-caps.pptx` is a deck built for the capitalisation checks: a title
+placeholder that takes `cap="all"` from the master's `p:titleStyle`, a body
+placeholder whose layout levels set `cap="all"` and `cap="small"`, and a run
+that sets `cap="none"`. PowerPoint 16 writes the title as
+`TITLE IN MIXED CASE`, 334.21 pt wide at 32 pt.

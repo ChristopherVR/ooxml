@@ -185,3 +185,14 @@ it('uses the Unicode look-alike when the supplied native face lacks its glyph (#
 	expect(report.embeddedFonts).toEqual(['Symbol fallback']);
 	expect(page.spans.filter(({ text }) => text === '▶')).toHaveLength(2);
 });
+
+it('applies the capitalisation of the master title style', async () => {
+	const { page } = await render('inherited-caps');
+	const texts = page.spans.map(({ text }) => text);
+	// PowerPoint 16: the title in capitals, the run with `cap="none"` as typed.
+	expect(texts).toContain('TITLE IN MIXED CASE');
+	expect(texts).toContain('BODY TEXT FROM THE LAYOUT LEVEL');
+	expect(texts).toContain('Run with caps turned off');
+	const title = page.spans.find(({ text }) => text === 'TITLE IN MIXED CASE')!;
+	expect(Math.abs(title.width - pdfTextWidth(title.text, 'Helvetica') * 32)).toBeLessThan(0.5);
+});

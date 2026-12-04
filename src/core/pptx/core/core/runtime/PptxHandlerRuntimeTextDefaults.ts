@@ -110,6 +110,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (textStyle.characterSpacing === undefined && levelStyle.characterSpacing !== undefined) {
 			textStyle.characterSpacing = levelStyle.characterSpacing;
 		}
+		// `cap="none"` on a lower level stops a caps setting the level inherits.
+		if (textStyle.textCaps === undefined && levelStyle.textCaps !== undefined) {
+			textStyle.textCaps = levelStyle.textCaps;
+		}
 		if (textStyle.color === undefined) {
 			const inheritedColor = this.resolveLevelStyleColor(levelStyle);
 			if (inheritedColor !== undefined) {
