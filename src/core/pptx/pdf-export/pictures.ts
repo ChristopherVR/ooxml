@@ -11,8 +11,10 @@ import { pictureLuminanceTransfer } from '../../drawingml/picture-effects';
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
 import { safeZipPath } from '../../opc/zip-headers';
 import type { PptxElement, PptxImageEffects, PptxSlide } from '../core/types';
+import type { PptxPdfMetafileContext } from './metafile-pictures';
 
 export { backgroundTiles } from './background-tiles';
+export { inlineMetafiles } from './metafile-pictures';
 
 /** Reads raster bytes from an archive-relative part path. */
 export type PptxPdfImageLoader = (path: string) => Promise<ArrayBuffer | undefined>;
@@ -190,11 +192,17 @@ async function decodePptxPictureBytes(bytes: Uint8Array): Promise<PdfImageResour
 	return undefined;
 }
 
+/** Fonts and the drawings of the EMF and WMF pictures that stay vectors, by their href. */
+export type PptxPdfMetafiles = Pick<PptxPdfMetafileContext, 'fonts' | 'fontFiles'> & {
+	drawings: Map<string, Element>;
+};
+
 /** Resolve lazily loaded pictures without editing the source presentation. */
 export function presentationPictures(
 	load: PptxPdfImageLoader | undefined,
 	images: Map<string, PdfImageResource>,
 	onUnsupportedEffect: () => void,
+	metafiles?: PptxPdfMetafiles,
 ): (slide: PptxSlide) => Promise<PptxSlide> {
 	const paths = new Map<string, string | undefined>();
 	const backgrounds = new Map<string, string>();
@@ -206,7 +214,28 @@ export function presentationPictures(
 		images.set(href, resource);
 		return href;
 	}
-	async function source(path: string | undefined, current: string | undefined) {
+	async function metafile(bytes: Uint8Array, size: { width: number; height: number }) {
+		if (!metafiles) return undefined;
+		const { prepareMetafilePicture } = await import('./metafile-pictures');
+		const prepared = await prepareMetafilePicture(bytes, size, {
+			images,
+			...(metafiles.fonts && { fonts: metafiles.fonts }),
+			...(metafiles.fontFiles && { fontFiles: metafiles.fontFiles }),
+			decode: decodePptxPictureBytes,
+			nextId: () => ++resourceId,
+		});
+		if (!prepared) return undefined;
+		if ('image' in prepared) return register(prepared.image);
+		// The slide SVG names the drawing; `inlineMetafiles` puts it in place of the picture.
+		const href = `data:image/x-ooxml-pdf-metafile,${++resourceId}`;
+		metafiles.drawings.set(href, prepared.svg);
+		return href;
+	}
+	async function source(
+		path: string | undefined,
+		current: string | undefined,
+		size: { width: number; height: number } = { width: 960, height: 540 },
+	) {
 		if (current && /^data:image\/(?:png|jpe?g);base64,/i.test(current)) return current;
 		if (current) {
 			const legacyData = /^data:image\/(?:bmp|x-ms-bmp|tiff?|gif);base64,/i.exec(current);
@@ -228,8 +257,10 @@ export function presentationPictures(
 					throw new Error(message);
 				});
 				const bytes = await load(part);
-				const resource = bytes && (await decodePptxPictureBytes(new Uint8Array(bytes)));
+				const array = bytes && new Uint8Array(bytes);
+				const resource = array && (await decodePptxPictureBytes(array));
 				if (resource) paths.set(path, register(resource));
+				else if (array) paths.set(path, await metafile(array, size));
 			} catch {
 				// An unreadable or unsafe picture becomes an omission like a missing part.
 			}
@@ -258,7 +289,7 @@ export function presentationPictures(
 		return converted;
 	}
 	async function preparePicture(element: Extract<PptxElement, { type: 'image' | 'picture' }>) {
-		const imageData = await source(element.imagePath, element.imageData);
+		const imageData = await source(element.imagePath, element.imageData, element);
 		const effects = element.imageEffects;
 		if (imageData && hasBakeablePictureEffects(effects)) {
 			const spec = resolveBakedEffectSpec(effects!);
@@ -285,7 +316,7 @@ export function presentationPictures(
 			else if (element.type === 'media')
 				ready.push({
 					...element,
-					posterFrameData: await source(element.posterFramePath, element.posterFrameData),
+					posterFrameData: await source(element.posterFramePath, element.posterFrameData, element),
 				});
 			else if (element.type === 'ole')
 				ready.push({
@@ -293,6 +324,7 @@ export function presentationPictures(
 					previewImageData: await source(
 						element.previewImagePath,
 						element.previewImageData ?? element.previewImage,
+						element,
 					),
 				});
 			else ready.push(element);

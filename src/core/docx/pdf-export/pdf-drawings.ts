@@ -17,6 +17,7 @@ import {
 	wordArtRgb,
 	wordArtShadowGeometry,
 } from '../../drawingml/index';
+import { convertMetafilePicture, stripEmfPngPadding } from '../../drawingml/metafile-picture';
 import { collectSvgImages, drawSvgSubtree } from '../../pdf/write/pdf-svg';
 import type { PdfFontFile } from '../../pdf/write/pdf-embedded-font';
 import { descendantElements, parseSvgMarkup } from '../../pdf/write/pdf-svg-dom';
@@ -54,7 +55,6 @@ interface PreparedSvg {
 type DrawingSource = 'svg' | 'emf';
 
 const DATA_URL = /^data:([\w.+-]+\/[\w.+-]+)?((?:;[\w-]+=[^;,]*)*)(;base64)?,(.*)$/s;
-const PNG_IEND = [0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
 /** Word writes the RGB channels of vector drawings to three decimal places. */
 const WORD_DRAWING_COLOR = {
 	mapColorChannel: (value: number) => Math.round(value * 1000) / 1000,
@@ -69,26 +69,6 @@ const WORD_CANVAS_PAINT = {
 	...WORD_SHAPE_PAINT,
 	mapColorChannel: (value: number) => Math.ceil(value * 1e6) / 1e6,
 };
-const METAFILE_OPTIONS = {
-	dpiScale: 1,
-	maxWidth: 2048,
-	maxHeight: 2048,
-	maxCanvasDimension: 2048,
-	maxRecords: 12_000,
-	timeoutMs: 3000,
-};
-
-/** GDI+ can pad PNG data in EMF records to four bytes after IEND. */
-function stripEmfPngPadding(bytes: Uint8Array, mime: string): Uint8Array {
-	if (mime !== 'image/png' || bytes.length % 4 !== 0) return bytes;
-	let end = bytes.length;
-	while (end > bytes.length - 3 && bytes[end - 1] === 0) end--;
-	return end < bytes.length &&
-		PNG_IEND.every((byte, index) => bytes[end - PNG_IEND.length + index] === byte)
-		? bytes.subarray(0, end)
-		: bytes;
-}
-
 /** The first family of a CSS font stack, unquoted: the name supplied fonts are matched by. */
 function firstFamily(stack: string): string {
 	return (stack.split(',')[0] ?? '').trim().replace(/^(['"])(.*)\1$/, '$2');
@@ -151,70 +131,20 @@ export class DocxPdfDrawings {
 		bytes: Uint8Array,
 		drawn: { width: number; height: number },
 	): Promise<'vector' | DecodedPicture | undefined> {
-		if (bytes.byteLength < 18 || bytes.byteLength > 2 * 1024 * 1024) return undefined;
-		const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-		const emf =
-			bytes.byteLength >= 88 &&
-			header.getUint32(0, true) === 1 &&
-			header.getUint32(40, true) === 0x464d4520;
-		if (emf) {
-			if (header.getUint32(52, true) > METAFILE_OPTIONS.maxRecords) return undefined;
-		} else {
-			const offset = header.getUint32(0, true) === 0x9ac6cdd7 ? 22 : 0;
-			if (bytes.length < offset + 18) return undefined;
-			const type = header.getUint16(offset, true);
-			const version = header.getUint16(offset + 4, true);
-			const length = header.getUint32(offset + 6, true) * 2;
-			if (
-				(type !== 1 && type !== 2) ||
-				header.getUint16(offset + 2, true) !== 9 ||
-				(version !== 0x0100 && version !== 0x0300) ||
-				length < 18 ||
-				length > bytes.length - offset
-			)
-				return undefined;
-		}
-		try {
-			const { convertMetafileToSvg, convertMetafileToImageData, getMetafileInfo } =
-				await import('emf-converter');
-			const info = await getMetafileInfo(bytes, { maxRecords: METAFILE_OPTIONS.maxRecords });
-			const records = info?.recordTypes;
-			// These operations read the pixels already painted by earlier records.
-			const needsReadback =
-				records?.EMR_EXTFLOODFILL ||
-				records?.META_FLOODFILL ||
-				records?.META_EXTFLOODFILL ||
-				records?.EMR_INVERTRGN ||
-				records?.META_INVERTREGION;
-			const markup =
-				!needsReadback &&
-				(await convertMetafileToSvg(bytes, {
-					...METAFILE_OPTIONS,
-					includeSize: true,
-					exactRasterOps: false,
-					idPrefix: 'docx-emf-',
-				}));
-			if (markup && markup.length <= 4 * 1024 * 1024) {
+		const result = await convertMetafilePicture(bytes, {
+			...drawn,
+			fonts: this.fontFiles.map(({ data }) => data),
+			idPrefix: 'docx-emf-',
+			vector: async (markup, { pathClips }) => {
+				if (pathClips) return undefined;
 				const prepared = await this.#parse(markup, 'emf');
-				if (typeof prepared !== 'string') {
-					this.#metafiles.set(partName, prepared);
-					return 'vector';
-				}
-			}
-			// The converter can paint things like hatch brushes that the PDF SVG writer cannot.
-			// Device-coordinate bounds can be much larger than the printed picture. Replaying at
-			// the picture's display size bounds per-record raster work and still preserves vectors above.
-			const raster = await convertMetafileToImageData(bytes, {
-				...METAFILE_OPTIONS,
-				maxWidth: Math.min(METAFILE_OPTIONS.maxWidth, Math.max(1, Math.ceil(drawn.width))),
-				maxHeight: Math.min(METAFILE_OPTIONS.maxHeight, Math.max(1, Math.ceil(drawn.height))),
-				...(this.fontFiles.length ? { fonts: this.fontFiles.map(({ data }) => data) } : {}),
-			});
-			if (raster) return { width: raster.width, height: raster.height, rgba: raster.data };
-		} catch {
-			// Leave invalid, unsupported or over-budget input for the host decoder.
-		}
-		return undefined;
+				return typeof prepared === 'string' ? undefined : prepared;
+			},
+		});
+		if (!result) return undefined;
+		if ('raster' in result) return result.raster;
+		this.#metafiles.set(partName, result.vector);
+		return 'vector';
 	}
 
 	hasMetafile(partName: string): boolean {
