@@ -37,7 +37,10 @@ export interface EmailBody {
 export interface EmailMessage {
 	format: 'eml' | 'msg';
 	subject: string;
+	/** The (first) author. */
 	from?: EmailAddress;
+	/** Every author, when the From field lists more than one (RFC 5322 allows several). */
+	authors?: EmailAddress[];
 	to: EmailAddress[];
 	cc: EmailAddress[];
 	bcc: EmailAddress[];

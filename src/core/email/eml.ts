@@ -30,7 +30,25 @@ export function parseEml(input: Uint8Array | ArrayBuffer, options: EmailReadOpti
 	budget.input(bytes.length);
 	if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0)
 		throw new EmailFormatError('This is an Outlook .msg file; read it with parseMsg.');
-	return parseMessage(latin1(bytes), budget, 0);
+	let source = latin1(bytes);
+	// A UTF-8 byte order mark, and the `From ` separator line of an mbox export, precede the header.
+	if (source.startsWith('\xef\xbb\xbf')) source = source.slice(3);
+	if (source.startsWith('From ')) source = source.slice(source.indexOf('\n') + 1 || source.length);
+	return parseMessage(source, budget, 0);
+}
+
+/** Header fields every mail client writes; a header section has at least one. */
+const MAIL_FIELDS =
+	/^(from|to|cc|bcc|subject|date|sender|reply-to|message-id|in-reply-to|references|received|return-path|delivered-to|mime-version|content-type|content-transfer-encoding|x-[\w-]+|arc-[\w-]+|dkim-signature|authentication-results|thread-topic|thread-index|importance)$/i;
+
+/**
+ * Whether `section` reads as a mail header: it starts with a header field (a name of printable
+ * ASCII and a colon) and names at least one field mail carries. A PDF, a picture or random bytes
+ * do not.
+ */
+function isMailHeader(section: string, headers: readonly HeaderField[]): boolean {
+	if (!/^[\x21-\x39\x3b-\x7e]{1,76}[ \t]*:/.test(section)) return false;
+	return headers.some((field) => MAIL_FIELDS.test(field.name));
 }
 
 function parseMessage(source: string, budget: EmailBudget, depth: number): EmailMessage {
@@ -38,7 +56,8 @@ function parseMessage(source: string, budget: EmailBudget, depth: number): Email
 	budget.part();
 	const { headerEnd, bodyStart } = splitWindow(source, 0, source.length, budget);
 	const headers = parseHeaderFields(source.slice(0, headerEnd));
-	if (!headers.length) throw new EmailFormatError('The file has no message header fields.');
+	if (!headers.length || !isMailHeader(source.slice(0, Math.min(headerEnd, 200)), headers))
+		throw new EmailFormatError('The file has no message header fields.');
 	const message: EmailMessage = {
 		format: 'eml',
 		subject: decodeEncodedWords(headerValue(headers, 'subject') ?? ''),
@@ -51,8 +70,9 @@ function parseMessage(source: string, budget: EmailBudget, depth: number): Email
 		warnings: [],
 	};
 	budget.recipients(message.to.length + message.cc.length + message.bcc.length);
-	const from = parseAddressList(headerValue(headers, 'from') ?? headerValue(headers, 'sender'))[0];
-	if (from) message.from = from;
+	const authors = parseAddressList(headerValue(headers, 'from') ?? headerValue(headers, 'sender'));
+	if (authors[0]) message.from = authors[0];
+	if (authors.length > 1) message.authors = authors.slice(0, 64);
 	const date = parseMailDate(headerValue(headers, 'date'));
 	if (date) message.date = date;
 	const context: Context = { source, budget, message };
@@ -104,14 +124,16 @@ function walkPart(
 	const warn = (text: string) => message.warnings.push(text);
 	if (!isAttachment && (mime === 'text/plain' || mime === 'text/html')) {
 		const key = mime === 'text/html' ? 'html' : 'text';
-		if (message.body[key] === undefined || inAlternative) {
-			let text = decodeText(bytes, type.params.get('charset'), warn);
-			if (key === 'text' && type.params.get('format')?.toLowerCase() === 'flowed')
-				text = unflow(text, type.params.get('delsp')?.toLowerCase() === 'yes');
-			if (key === 'html') Object.assign(message.body, { html: text, htmlSource: 'html' });
-			else Object.assign(message.body, { text, textSource: 'text' });
-			return;
-		}
+		let text = decodeText(bytes, type.params.get('charset'), warn);
+		if (key === 'text' && type.params.get('format')?.toLowerCase() === 'flowed')
+			text = unflow(text, type.params.get('delsp')?.toLowerCase() === 'yes');
+		// An alternative replaces the body; another part of a mixed message adds to it.
+		const before = message.body[key];
+		if (before !== undefined && !inAlternative)
+			text = `${before}${key === 'html' ? '\n' : '\n\n'}${text}`;
+		if (key === 'html') Object.assign(message.body, { html: text, htmlSource: 'html' });
+		else Object.assign(message.body, { text, textSource: 'text' });
+		return;
 	}
 	budget.attachment();
 	const contentId = headerValue(headers, 'content-id')?.trim().replace(/^<|>$/g, '');

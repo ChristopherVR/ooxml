@@ -138,4 +138,66 @@ describe('parseEml', () => {
 	it('chooses the reader by the first bytes', () => {
 		expect(parseEmail(encode(SAMPLE_EML)).format).toBe('eml');
 	});
+
+	it('refuses bytes that are not a message, such as a PDF or random binary', () => {
+		const pdf = encode(
+			'%PDF-1.7\n%\u00e2\u00e3\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer: x\n',
+		);
+		expect(() => parseEml(pdf)).toThrow(EmailFormatError);
+		expect(() => parseEmail(pdf)).toThrow(EmailFormatError);
+		let seed = 7;
+		const noise = Uint8Array.from(
+			{ length: 4096 },
+			() => (seed = (seed * 1103515245 + 12345) >>> 0) >>> 24,
+		);
+		expect(() => parseEmail(noise)).toThrow(EmailFormatError);
+		expect(() => parseEml(encode('Hello: world\n\nbody'))).toThrow(EmailFormatError);
+	});
+
+	it('reads a message after a byte order mark or an mbox separator line', () => {
+		const bom = Uint8Array.from([0xef, 0xbb, 0xbf, ...encode('Subject: Hi\n\nbody')]);
+		expect(parseEml(bom).subject).toBe('Hi');
+		expect(
+			parseEml(encode('From a@example.test Mon Jan  1 12:00:00 2024\nSubject: Hi\n\nb')).subject,
+		).toBe('Hi');
+	});
+
+	it('keeps every author of a From field', () => {
+		const result = parseEml(
+			encode('From: Ann <ann@example.test>, bob@example.test\nSubject: s\n\nb'),
+		);
+		expect(result.from).toEqual({ name: 'Ann', address: 'ann@example.test' });
+		expect(result.authors).toEqual([result.from, { address: 'bob@example.test' }]);
+		expect(parseEml(encode('From: ann@example.test\n\nb')).authors).toBeUndefined();
+	});
+
+	it('prints every text/html part of a mixed message, an alternative still replacing', () => {
+		const result = parseEml(
+			encode(`Subject: two
+Content-Type: multipart/mixed; boundary="m"
+
+--m
+Content-Type: multipart/alternative; boundary="a"
+
+--a
+Content-Type: text/html
+
+<p>plain-alt</p>
+--a
+Content-Type: text/html
+
+<p>first</p>
+--a--
+--m
+Content-Type: text/html
+
+<p>second</p>
+--m--
+`),
+		);
+		expect(result.body.html).toContain('first');
+		expect(result.body.html).toContain('second');
+		expect(result.body.html).not.toContain('plain-alt');
+		expect(result.attachments).toEqual([]);
+	});
 });

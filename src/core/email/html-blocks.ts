@@ -1,0 +1,103 @@
+// The printable model of a mail body: paragraphs of styled runs and pictures, rules, decorated
+// boxes (`div`, `blockquote`, `body` with a background, border or padding) and tables. Lengths
+// are in points unless a field says otherwise.
+
+import type { Sides, TextAlign } from './computed-style';
+import type { CssWidth, EmailBorder } from './css-values';
+
+export type { CssWidth, EmailBorder } from './css-values';
+export type { Sides, TextAlign } from './computed-style';
+
+export interface EmailTextStyle {
+	bold?: boolean;
+	italic?: boolean;
+	underline?: boolean;
+	strike?: boolean;
+	monospace?: boolean;
+	/** `RRGGBB`. */
+	color?: string;
+	href?: string;
+	/** Points; the paragraph's size when unset. */
+	size?: number;
+	/** The CSS `font-family` list, comma separated. */
+	family?: string;
+	/** `RRGGBB` behind the text (a link styled as a button, a highlighted span). */
+	background?: string;
+	/** How far the background reaches above and below the line, in points. */
+	backgroundPad?: number;
+}
+
+export type EmailInline =
+	| ({ kind: 'text'; text: string } & EmailTextStyle)
+	/** `width` and `height` are CSS pixels. */
+	| { kind: 'image'; src: string; alt?: string; width?: number; height?: number }
+	| { kind: 'break' }
+	/** Horizontal room, such as an inline element's padding, painted with its background. */
+	| { kind: 'space'; width: number; background?: string; backgroundPad?: number };
+
+export interface EmailBoxStyle {
+	/** `RRGGBB`. */
+	background?: string;
+	borders?: Sides<EmailBorder | undefined>;
+	padding?: Sides<number>;
+	marginLeft?: number;
+	marginRight?: number;
+	width?: CssWidth;
+	maxWidth?: number;
+	/** Where a box narrower than its container sits. */
+	align?: 'left' | 'center' | 'right';
+}
+
+/** Vertical margins, collapsed with the neighbouring block's. */
+export interface EmailBlockSpacing {
+	spaceBefore?: number;
+	spaceAfter?: number;
+}
+
+export interface EmailParagraph extends EmailBlockSpacing {
+	kind: 'paragraph';
+	inlines: EmailInline[];
+	/** List and quote nesting, in steps. */
+	indent: number;
+	/** A list item's bullet or number. */
+	marker?: string;
+	heading?: number;
+	preformatted?: boolean;
+	align?: TextAlign;
+	/** The font size of the paragraph's own text, in points, when it is not the body size. */
+	size?: number;
+}
+
+export interface EmailTableCell {
+	blocks: EmailBlock[];
+	colSpan: number;
+	style: EmailBoxStyle;
+	valign: 'top' | 'middle' | 'bottom';
+	/** The minimum height, in points. */
+	height?: number;
+}
+
+export interface EmailTableRow {
+	cells: EmailTableCell[];
+	background?: string;
+	height?: number;
+}
+
+export type EmailBlock =
+	| EmailParagraph
+	| ({ kind: 'rule'; color?: string; thickness?: number } & EmailBlockSpacing)
+	| ({ kind: 'box'; blocks: EmailBlock[]; style: EmailBoxStyle } & EmailBlockSpacing)
+	| ({
+			kind: 'table';
+			rows: EmailTableRow[];
+			style: EmailBoxStyle;
+			/** The gap between cells and around them (`cellspacing`); 0 when borders collapse. */
+			cellSpacing: number;
+			collapse: boolean;
+	  } & EmailBlockSpacing);
+
+export interface EmailHtmlFlow {
+	blocks: EmailBlock[];
+	/** Features the flow drops or simplifies, for the export report. */
+	simplified: string[];
+}

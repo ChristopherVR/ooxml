@@ -15,7 +15,21 @@ export { parseEml } from './eml';
 export { parseMsg } from './msg';
 export { decompressRtf } from './rtf-compressed';
 export { rtfBody, type RtfBody } from './rtf-body';
-export { emailHtmlBlocks, type EmailBlock, type EmailInline } from './html-flow';
+export {
+	emailHtmlBlocks,
+	emailTextBlocks,
+	type EmailBlock,
+	type EmailBlockSpacing,
+	type EmailBorder,
+	type EmailBoxStyle,
+	type EmailHtmlFlow,
+	type EmailHtmlOptions,
+	type EmailInline,
+	type EmailParagraph,
+	type EmailTableCell,
+	type EmailTableRow,
+	type EmailTextStyle,
+} from './html-flow';
 export {
 	exportEmailPdf,
 	type EmailPdfOptions,
@@ -23,3 +37,8 @@ export {
 	type EmailPdfResult,
 } from './pdf-export';
 export { parseEmail } from './detect';
+export {
+	exportEmailHtml,
+	type EmailHtmlExportOptions,
+	type EmailHtmlExportResult,
+} from './html-export';

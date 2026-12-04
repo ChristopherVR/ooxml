@@ -1,261 +1,281 @@
-// A mail body's HTML as a flow of paragraphs, without a DOM: paragraphs and headings, line breaks,
-// bulleted and numbered lists, quotes, preformatted text, rules, bold / italic / underline /
-// strike / colour runs, links and pictures. Tables are read row by row; CSS layout is not applied.
-// Nothing is fetched or executed: the shared tokenizer drops scripts and styles.
+// A mail body's HTML as printable blocks, without a DOM: the element tree (`html-tree`) styled by
+// the cascade (`html-style`, `computed-style`) and turned into paragraphs of styled runs, lists,
+// rules, pictures, decorated boxes and tables (`html-table`). Nothing is fetched or executed: the
+// shared tokenizer drops scripts, and pictures are only named here.
 
-import { parseCssColorHex, parseCssDeclarations, tokenizeHtml } from '../text/html-tokens';
+import { computeStyle, type BoxState, type TextState } from './computed-style';
+import type {
+	EmailBlock,
+	EmailHtmlFlow,
+	EmailInline,
+	EmailParagraph,
+	EmailTextStyle,
+} from './html-blocks';
+import { boxStyle, runStyle, spacing, type FlowContext } from './html-flow-style';
+import { elementDeclarations, readEmailStyleSheet } from './html-style';
+import { emailTable } from './html-table';
+import { parseHtmlTree, type HtmlElement, type HtmlNode } from './html-tree';
 
-export interface EmailTextStyle {
-	bold?: boolean;
-	italic?: boolean;
-	underline?: boolean;
-	strike?: boolean;
-	monospace?: boolean;
-	/** `RRGGBB`. */
-	color?: string;
-	href?: string;
-}
+export type * from './html-blocks';
 
-export type EmailInline =
-	| ({ kind: 'text'; text: string } & EmailTextStyle)
-	| { kind: 'image'; src: string; alt?: string; width?: number; height?: number }
-	| { kind: 'break' };
-
-export type EmailBlock =
-	| {
-			kind: 'paragraph';
-			inlines: EmailInline[];
-			/** List and quote nesting, in steps. */
-			indent: number;
-			/** A list item's bullet or number. */
-			marker?: string;
-			heading?: number;
-			preformatted?: boolean;
-	  }
-	| { kind: 'rule' };
-
-export interface EmailHtmlFlow {
-	blocks: EmailBlock[];
-	/** Features the flow drops or simplifies, for the export report. */
-	simplified: string[];
+export interface EmailHtmlOptions {
+	/** Bounds the markup read, for hostile input; 200 000 tokens by default. */
+	maxTokens?: number;
+	/** The body font size in points; 11 by default. */
+	fontSize?: number;
 }
 
 const BULLET = String.fromCharCode(0x2022);
-const EM_SPACE = String.fromCharCode(0x2003);
 
-const BLOCKS = new Set([
-	'p',
-	'div',
-	'section',
-	'article',
-	'header',
-	'footer',
-	'main',
-	'nav',
-	'aside',
-	'center',
-	'address',
-	'figure',
-	'figcaption',
-	'dl',
-	'dt',
-	'dd',
-	'table',
-	'tbody',
-	'thead',
-	'tfoot',
-	'tr',
-	'body',
-	'html',
-	'form',
-	'fieldset',
-]);
-const INLINE_STYLES: Readonly<Record<string, EmailTextStyle>> = {
-	b: { bold: true },
-	strong: { bold: true },
-	i: { italic: true },
-	em: { italic: true },
-	cite: { italic: true },
-	u: { underline: true },
-	ins: { underline: true },
-	s: { strike: true },
-	strike: { strike: true },
-	del: { strike: true },
-	code: { monospace: true },
-	tt: { monospace: true },
-	kbd: { monospace: true },
-	samp: { monospace: true },
-};
+const BLOCKS = new Set(
+	(
+		'p div section article header footer main nav aside center address figure figcaption dl dt dd ' +
+		'body html form fieldset blockquote pre li ul ol h1 h2 h3 h4 h5 h6 td th tr tbody thead tfoot caption'
+	).split(' '),
+);
 
-function cssStyle(style: string | undefined): EmailTextStyle {
-	if (!style) return {};
-	const css = parseCssDeclarations(style);
-	const out: EmailTextStyle = {};
-	const weight = css.get('font-weight');
-	if (weight === 'bold' || weight === 'bolder' || Number(weight) >= 600) out.bold = true;
-	if (css.get('font-style') === 'italic') out.italic = true;
-	const decoration = css.get('text-decoration') ?? css.get('text-decoration-line') ?? '';
-	if (decoration.includes('underline')) out.underline = true;
-	if (decoration.includes('line-through')) out.strike = true;
-	const color = css.get('color');
-	const hex = color ? parseCssColorHex(color) : undefined;
-	if (hex) out.color = hex;
-	if (/monospace|courier|consolas/i.test(css.get('font-family') ?? '')) out.monospace = true;
-	return out;
-}
+const round = (value: number) => Math.round(value * 100) / 100;
 
-const pixels = (value: string | undefined): number | undefined => {
-	const number = value ? Number.parseFloat(value) : NaN;
-	return Number.isFinite(number) && number > 0 && number < 20000 && !value?.includes('%')
-		? number
-		: undefined;
-};
+/** Builds the blocks of one container: inline content gathers into paragraphs. */
+class Builder {
+	readonly blocks: EmailBlock[] = [];
+	current: EmailParagraph | undefined;
+	/** The style of a collapsed space waiting for the next text, which it then precedes. */
+	space: EmailTextStyle | undefined;
+	readonly lists: { ordered: boolean; next: number }[] = [];
+	marker: string | undefined;
+	heading: number | undefined;
+	constructor(readonly context: FlowContext) {}
 
-/** The paragraphs of an HTML mail body. `maxTokens` bounds the work for hostile markup. */
-export function emailHtmlBlocks(html: string, maxTokens = 200_000): EmailHtmlFlow {
-	const blocks: EmailBlock[] = [];
-	const simplified = new Set<string>();
-	const styles: { name: string; style: EmailTextStyle }[] = [];
-	const lists: { ordered: boolean; next: number }[] = [];
-	let quote = 0;
-	let pre = 0;
-	let heading: number | undefined;
-	let current: Extract<EmailBlock, { kind: 'paragraph' }> | undefined;
-	let pendingSpace = false;
-	let cellInRow = 0;
-
-	const style = (): EmailTextStyle => Object.assign({}, ...styles.map((entry) => entry.style));
-	const paragraph = () =>
-		(current ??= {
-			kind: 'paragraph',
-			inlines: [],
-			indent: lists.length + quote,
-			...(heading && { heading }),
-			...(pre && { preformatted: true }),
-		});
-	const flush = () => {
+	paragraph(text: TextState): EmailParagraph {
+		if (this.current) return this.current;
+		const paragraph: EmailParagraph = { kind: 'paragraph', inlines: [], indent: this.lists.length };
+		if (this.marker) paragraph.marker = this.marker;
+		this.marker = undefined;
+		if (this.heading) paragraph.heading = this.heading;
+		if (text.pre) paragraph.preformatted = true;
+		if (text.align && text.align !== 'left') paragraph.align = text.align;
+		if (text.size !== this.context.base) paragraph.size = round(text.size);
+		return (this.current = paragraph);
+	}
+	flush(): void {
+		const current = this.current;
 		if (!current) return;
 		const last = current.inlines.at(-1);
 		if (last?.kind === 'text') last.text = last.text.replace(/[ \t\n]+$/, '');
 		const visible = current.inlines.some(
 			(inline) => inline.kind !== 'text' || inline.text.replace(/[ \t\n]+/g, '') !== '',
 		);
-		if (visible || current.marker) blocks.push(current);
-		current = undefined;
-		pendingSpace = false;
-	};
-	const addText = (raw: string) => {
-		if (pre) {
-			const lines = raw.split(/\r\n|\r|\n/);
-			lines.forEach((line, index) => {
-				if (index) paragraph().inlines.push({ kind: 'break' });
-				if (line) paragraph().inlines.push({ kind: 'text', text: line, ...style() });
+		if (visible || current.marker) this.blocks.push(current);
+		this.current = undefined;
+		this.space = undefined;
+	}
+	push(block: EmailBlock): void {
+		this.flush();
+		this.blocks.push(block);
+	}
+	inline(inline: EmailInline, text: TextState): void {
+		this.paragraph(text).inlines.push(inline);
+		this.space = undefined;
+	}
+	text(raw: string, text: TextState): void {
+		if (text.size < 0.5) return;
+		const value =
+			text.transform === 'uppercase'
+				? raw.toUpperCase()
+				: text.transform === 'lowercase'
+					? raw.toLowerCase()
+					: raw;
+		const style = runStyle(text, this.context.base);
+		if (text.pre) {
+			value.split(/\r\n|\r|\n/).forEach((line, index) => {
+				if (index) this.paragraph(text).inlines.push({ kind: 'break' });
+				if (line) this.paragraph(text).inlines.push({ kind: 'text', text: line, ...style });
 			});
 			return;
 		}
-		const collapsed = raw.replace(/[ \t\r\n\f]+/g, ' ');
+		const collapsed = value.replace(/[ \t\r\n\f]+/g, ' ');
 		if (collapsed === ' ') {
-			if (current) pendingSpace = true;
+			if (this.current) this.space = style;
 			return;
 		}
-		let text = collapsed;
-		if (!current || current.inlines.at(-1)?.kind === 'break') text = text.replace(/^ /, '');
-		else if (pendingSpace && !text.startsWith(' ')) text = ` ${text}`;
-		pendingSpace = text.endsWith(' ');
-		if (pendingSpace) text = text.slice(0, -1);
-		if (text) paragraph().inlines.push({ kind: 'text', text, ...style() });
-	};
-
-	for (const token of tokenizeHtml(html, maxTokens)) {
-		if (token.kind === 'text') {
-			addText(token.text);
-			continue;
+		let out = collapsed;
+		const previous = this.current?.inlines.at(-1);
+		if (!previous || previous.kind === 'break') out = out.replace(/^ /, '');
+		else if (!out.startsWith(' ')) this.emitSpace();
+		this.space = undefined;
+		if (out.endsWith(' ')) {
+			out = out.slice(0, -1);
+			if (this.current || out) this.space = style;
 		}
-		if (token.kind === 'conditional') continue;
-		const name = token.name;
-		if (token.kind === 'open') {
-			const attrs = token.attrs;
-			if (name === 'br') {
-				paragraph().inlines.push({ kind: 'break' });
-				pendingSpace = false;
-			} else if (name === 'hr') {
-				flush();
-				blocks.push({ kind: 'rule' });
-			} else if (name === 'img') {
-				const src = attrs.get('src') ?? '';
-				const css = parseCssDeclarations(attrs.get('style') ?? '');
-				const width = pixels(attrs.get('width') ?? css.get('width'));
-				const height = pixels(attrs.get('height') ?? css.get('height'));
-				const alt = attrs.get('alt');
-				if (pendingSpace) addText(' ');
-				paragraph().inlines.push({
-					kind: 'image',
-					src,
-					...(alt && { alt }),
-					...(width && { width }),
-					...(height && { height }),
-				});
-			} else if (name === 'ul' || name === 'ol') {
-				flush();
-				const start = Number.parseInt(attrs.get('start') ?? '1', 10);
-				if (lists.length < 32)
-					lists.push({ ordered: name === 'ol', next: Number.isFinite(start) ? start : 1 });
-			} else if (name === 'li') {
-				flush();
-				const list = lists.at(-1);
-				const item = paragraph();
-				item.indent = Math.max(1, lists.length) + quote;
-				item.marker = list?.ordered ? `${list.next++}.` : BULLET;
-			} else if (name === 'blockquote') {
-				flush();
-				if (quote < 32) quote++;
-			} else if (name === 'pre') {
-				flush();
-				pre++;
-			} else if (/^h[1-6]$/.test(name)) {
-				flush();
-				heading = Number(name[1]);
-			} else if (name === 'td' || name === 'th') {
-				if (cellInRow++ && current) addText(EM_SPACE);
-				simplified.add('Tables are printed as one line of text per row.');
-			} else if (name === 'tr') {
-				flush();
-				cellInRow = 0;
-			} else if (BLOCKS.has(name)) flush();
-			if (token.selfClosing || name === 'br' || name === 'img' || name === 'hr') continue;
-			const inline = INLINE_STYLES[name];
-			const href = name === 'a' ? attrs.get('href') : undefined;
-			const fontColor = name === 'font' ? parseCssColorHex(attrs.get('color') ?? '') : undefined;
-			const own = {
-				...inline,
-				...cssStyle(attrs.get('style')),
-				...(href && { href, underline: true }),
-				...(fontColor && { color: fontColor }),
-				...(heading && /^h[1-6]$/.test(name) && { bold: true }),
-				...(name === 'th' && { bold: true }),
-			};
-			if (styles.length < 256) styles.push({ name, style: own });
-			continue;
-		}
-		// A close tag ends the innermost element of that name and every element opened inside it.
-		const at = styles.map((entry) => entry.name).lastIndexOf(name);
-		if (at >= 0) styles.length = at;
-		if (name === 'ul' || name === 'ol') {
-			flush();
-			lists.pop();
-		} else if (name === 'blockquote') {
-			flush();
-			quote = Math.max(0, quote - 1);
-		} else if (name === 'pre') {
-			flush();
-			pre = Math.max(0, pre - 1);
-		} else if (/^h[1-6]$/.test(name)) {
-			flush();
-			heading = undefined;
-		} else if (name === 'li' || name === 'tr' || BLOCKS.has(name)) flush();
+		if (out) this.paragraph(text).inlines.push({ kind: 'text', text: out, ...style });
 	}
-	flush();
-	return { blocks, simplified: [...simplified] };
+	/**
+	 * Write a waiting space in the style of the text it came from, so a link's underline or a
+	 * button's background does not start with the space before it.
+	 */
+	emitSpace(): void {
+		const space = this.space;
+		this.space = undefined;
+		const previous = this.current?.inlines.at(-1);
+		if (!space || !previous || previous.kind === 'break') return;
+		this.current!.inlines.push({ kind: 'text', text: ' ', ...space });
+	}
+}
+
+/** Walk `node` into `builder`. */
+function walk(builder: Builder, node: HtmlNode, parent: TextState): void {
+	if (typeof node === 'string') {
+		builder.text(node, parent);
+		return;
+	}
+	const context = builder.context;
+	const { name } = node;
+	const { text, box } = computeStyle(elementDeclarations(node, context.sheet), parent);
+	if (box.hidden) return;
+	if (box.backgroundImage)
+		context.simplified.add('Background pictures are not printed; their colour is.');
+	if (name === 'a') {
+		const href = node.attrs.get('href');
+		if (href) text.href = href;
+	}
+	if (name === 'br') {
+		builder.inline({ kind: 'break' }, text);
+		return;
+	}
+	if (name === 'img') {
+		image(builder, node, text, box);
+		return;
+	}
+	if (name === 'hr') {
+		builder.push({
+			kind: 'rule',
+			...(box.background && { color: box.background }),
+			...(box.height && { thickness: box.height }),
+			...spacing(box),
+		});
+		return;
+	}
+	if (name === 'table' && !box.display?.startsWith('inline')) {
+		builder.push(emailTable(node, text, box, context, blocksOf));
+		return;
+	}
+	const display = box.display;
+	const block = display === 'block' || (BLOCKS.has(name) && !display?.startsWith('inline'));
+	if (!block) {
+		walkInline(builder, node, text, box);
+		return;
+	}
+	if (name === 'ul' || name === 'ol') {
+		builder.flush();
+		const start = Number.parseInt(node.attrs.get('start') ?? '1', 10);
+		const pushed = builder.lists.length < 32;
+		if (pushed)
+			builder.lists.push({ ordered: name === 'ol', next: Number.isFinite(start) ? start : 1 });
+		for (const child of node.children) walk(builder, child, text);
+		builder.flush();
+		if (pushed) builder.lists.pop();
+		return;
+	}
+	const style = boxStyle(box, text);
+	if (style || name === 'blockquote') {
+		const inner = new Builder(context);
+		inner.lists.push(...builder.lists.map((list) => ({ ...list })));
+		inner.heading = builder.heading;
+		for (const child of node.children) walk(inner, child, text);
+		inner.flush();
+		builder.push({ kind: 'box', blocks: inner.blocks, style: style ?? {}, ...spacing(box) });
+		return;
+	}
+	builder.flush();
+	const from = builder.blocks.length;
+	if (name === 'li') {
+		const list = builder.lists.at(-1);
+		builder.marker = list?.ordered ? `${list.next++}.` : BULLET;
+	}
+	const heading = /^h([1-6])$/.exec(name);
+	const outerHeading = builder.heading;
+	if (heading) builder.heading = Number(heading[1]);
+	for (const child of node.children) walk(builder, child, text);
+	if (name === 'li' && builder.marker) builder.paragraph(text);
+	builder.flush();
+	builder.marker = undefined;
+	builder.heading = outerHeading;
+	const added = builder.blocks.slice(from);
+	const { spaceBefore, spaceAfter } = spacing(box);
+	const first = added[0];
+	const last = added.at(-1);
+	if (first && spaceBefore) first.spaceBefore = Math.max(first.spaceBefore ?? 0, spaceBefore);
+	if (last && spaceAfter) last.spaceAfter = Math.max(last.spaceAfter ?? 0, spaceAfter);
+}
+
+function image(builder: Builder, node: HtmlElement, text: TextState, box: BoxState): void {
+	const src = node.attrs.get('src') ?? '';
+	const alt = node.attrs.get('alt');
+	const px = (value: number | undefined) => (value ? round(value / 0.75) : undefined);
+	const width = box.width && 'pt' in box.width ? px(box.width.pt) : undefined;
+	const height = px(box.height);
+	builder.emitSpace();
+	builder.inline(
+		{
+			kind: 'image',
+			src,
+			...(alt && { alt }),
+			...(width && { width }),
+			...(height && { height }),
+		},
+		text,
+	);
+}
+
+/** An inline element: its children join the paragraph, padded and painted with its background. */
+function walkInline(builder: Builder, node: HtmlElement, text: TextState, box: BoxState): void {
+	const background = box.background;
+	if (!background) {
+		for (const child of node.children) walk(builder, child, text);
+		return;
+	}
+	const pad = Math.min(Math.max(box.padding[0], box.padding[2]), 100);
+	const own: TextState = { ...text, background, backgroundPad: pad };
+	const space = (width: number) => {
+		if (width > 0) builder.inline({ kind: 'space', width, background, backgroundPad: pad }, own);
+	};
+	builder.emitSpace();
+	space(Math.min(box.padding[3], 200));
+	for (const child of node.children) walk(builder, child, own);
+	space(Math.min(box.padding[1], 200));
+}
+
+/** The blocks of `nodes` in a new container (a table cell). */
+export function blocksOf(nodes: readonly HtmlNode[], text: TextState, context: FlowContext) {
+	const builder = new Builder(context);
+	for (const node of nodes) walk(builder, node, text);
+	builder.flush();
+	return builder.blocks;
+}
+
+/** The printable blocks of an HTML mail body (a number is `maxTokens`, as in 2.10). */
+export function emailHtmlBlocks(
+	html: string,
+	settings: EmailHtmlOptions | number = {},
+): EmailHtmlFlow {
+	const options = typeof settings === 'number' ? { maxTokens: settings } : settings;
+	const base = Math.min(Math.max(options.fontSize ?? 11, 4), 72);
+	const sheet = readEmailStyleSheet(html);
+	const context: FlowContext = { sheet, simplified: new Set(), base, tables: 0, cells: 0 };
+	if (sheet.skipped)
+		context.simplified.add('Style rules with descendant or state selectors are not applied.');
+	const root = parseHtmlTree(html, options.maxTokens);
+	const text: TextState = {
+		size: base,
+		families: [],
+		bold: false,
+		italic: false,
+		underline: false,
+		strike: false,
+		pre: false,
+	};
+	return { blocks: blocksOf(root.children, text, context), simplified: [...context.simplified] };
 }
 
 /** A plain-text body as paragraphs: one per line, blank lines kept. */

@@ -25,7 +25,7 @@
 		"package/ooxml-core/docx/pdf-import": 604160,
 		"package/ooxml-core/docx/ui": 405504,
 		"package/ooxml-core/drawingml": 95232,
-		"package/ooxml-core/email": 22528,
+		"package/ooxml-core/email": 32768,
 		"package/ooxml-core/embedding": 6144,
 		"package/ooxml-core/embedding/onedrive": 10240,
 		"package/ooxml-core/geometry": 114688,

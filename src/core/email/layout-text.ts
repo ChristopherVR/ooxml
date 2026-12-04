@@ -1,0 +1,228 @@
+// Paragraphs as lines: styled runs and pictures broken at spaces (inside a word only when the
+// word alone is wider than the line), aligned, with backgrounds behind button-styled runs, link
+// areas, underlines and list markers. Text whose colour would vanish on the background it lands
+// on is printed black (or white on a dark background).
+
+import type { PdfImageResource } from '../pdf/write/index';
+import type { EmailParagraph } from './html-blocks';
+import { legibleColor, type Op, type Run, type Slice } from './layout-ops';
+
+export const INDENT = 22;
+const LINK = '0563C1';
+
+export type Item =
+	| { kind: 'text'; run: Run }
+	| {
+			kind: 'atom';
+			width: number;
+			height: number;
+			resource?: PdfImageResource;
+			background?: string;
+			pad?: number;
+	  };
+
+export interface TextMeasure {
+	measure(run: Run): number;
+}
+
+interface Placed {
+	item: Item;
+	width: number;
+}
+
+/** Break `items` into lines no wider than `width`. */
+export function breakItems(flow: TextMeasure, items: readonly Item[], width: number): Placed[][] {
+	const lines: Placed[][] = [[]];
+	let used = 0;
+	const line = () => lines[lines.length - 1]!;
+	const push = (item: Item, itemWidth: number) => {
+		const last = line().at(-1);
+		if (item.kind === 'text' && last?.item.kind === 'text' && sameStyle(last.item.run, item.run)) {
+			last.item = {
+				kind: 'text',
+				run: { ...last.item.run, text: last.item.run.text + item.run.text },
+			};
+			last.width += itemWidth;
+		} else line().push({ item, width: itemWidth });
+		used += itemWidth;
+	};
+	const newLine = () => {
+		trimEnd(flow, line());
+		lines.push([]);
+		used = 0;
+	};
+	for (const item of items) {
+		if (item.kind === 'atom') {
+			if (used > 0 && used + item.width > width) newLine();
+			push(item, item.width);
+			continue;
+		}
+		const run = item.run;
+		if (run.text === '\n') {
+			newLine();
+			continue;
+		}
+		for (const word of run.text.match(/\S+\s*|\s+/gu) ?? []) {
+			const piece = { ...run, text: word };
+			const full = flow.measure(piece);
+			const bare = flow.measure({ ...run, text: word.trimEnd() });
+			if (used > 0 && used + bare > width) {
+				newLine();
+				if (!word.trim()) continue;
+			}
+			if (bare <= width) {
+				push({ kind: 'text', run: piece }, full);
+				continue;
+			}
+			for (const character of word) {
+				const glyph = { ...run, text: character };
+				const advance = flow.measure(glyph);
+				if (used > 0 && used + advance > width) newLine();
+				push({ kind: 'text', run: glyph }, advance);
+			}
+		}
+	}
+	trimEnd(flow, line());
+	return lines;
+}
+
+const sameStyle = (a: Run, b: Run) =>
+	a.size === b.size &&
+	!!a.bold === !!b.bold &&
+	!!a.italic === !!b.italic &&
+	!!a.underline === !!b.underline &&
+	!!a.strike === !!b.strike &&
+	!!a.monospace === !!b.monospace &&
+	a.family === b.family &&
+	a.color === b.color &&
+	a.href === b.href &&
+	a.background === b.background;
+
+function trimEnd(flow: TextMeasure, line: Placed[]): void {
+	while (line.length) {
+		const last = line[line.length - 1]!;
+		if (last.item.kind !== 'text') return;
+		const text = last.item.run.text.trimEnd();
+		if (text) {
+			if (text !== last.item.run.text) {
+				last.item = { kind: 'text', run: { ...last.item.run, text } };
+				last.width = flow.measure(last.item.run);
+			}
+			return;
+		}
+		line.pop();
+	}
+}
+
+/** One line as a slice: backgrounds first, then text, decorations, pictures and link areas. */
+export function lineSlice(
+	line: readonly Placed[],
+	x: number,
+	size: number,
+	background: string,
+	marker?: Run,
+): Slice {
+	let ascent = size * 0.95;
+	let descent = size * 0.3;
+	for (const { item } of line) {
+		if (item.kind === 'text') {
+			ascent = Math.max(ascent, item.run.size * 0.95);
+			descent = Math.max(descent, item.run.size * 0.3);
+		} else ascent = Math.max(ascent, item.height);
+	}
+	const baseline = ascent;
+	const backgrounds: Op[] = [];
+	const ops: Op[] = [];
+	if (marker)
+		ops.push({
+			kind: 'text',
+			x: x - INDENT * 0.8,
+			y: baseline,
+			top: 0,
+			bottom: ascent + descent,
+			run: marker,
+			color: legibleColor(marker.color ?? '000000', background),
+		});
+	let at = x;
+	for (const { item, width } of line) {
+		const fill = item.kind === 'text' ? item.run.background : item.background;
+		const pad = (item.kind === 'text' ? item.run.backgroundPad : item.pad) ?? 0;
+		if (fill && item.kind === 'text') {
+			const runSize = item.run.size;
+			backgrounds.push({
+				kind: 'rect',
+				x: at,
+				y: baseline - runSize * 0.95 - pad,
+				w: width,
+				h: runSize * 1.25 + 2 * pad,
+				color: fill,
+			});
+		} else if (fill && item.kind === 'atom' && !item.resource) {
+			backgrounds.push({
+				kind: 'rect',
+				x: at,
+				y: baseline - size * 0.95 - pad,
+				w: width,
+				h: size * 1.25 + 2 * pad,
+				color: fill,
+			});
+		}
+		if (item.kind === 'atom') {
+			if (item.resource)
+				ops.push({
+					kind: 'image',
+					x: at,
+					y: baseline - item.height,
+					w: width,
+					h: item.height,
+					resource: item.resource,
+				});
+			at += width;
+			continue;
+		}
+		const run = item.run;
+		const color = legibleColor(run.color ?? (run.href ? LINK : '000000'), fill ?? background);
+		ops.push({ kind: 'text', x: at, y: baseline, top: 0, bottom: ascent + descent, run, color });
+		if (run.underline || run.strike) {
+			const y = run.strike ? baseline - run.size * 0.3 : baseline + run.size * 0.12;
+			ops.push({ kind: 'rect', x: at, y, w: width, h: Math.max(0.5, run.size / 18), color });
+		}
+		if (run.href)
+			ops.push({ kind: 'link', x: at, y: 0, w: width, h: ascent + descent, uri: run.href });
+		at += width;
+	}
+	return { height: ascent + descent, ops: [...backgrounds, ...ops] };
+}
+
+/** The width of a laid-out line. */
+export const lineWidth = (line: readonly Placed[]) =>
+	line.reduce((sum, { width }) => sum + width, 0);
+
+/** A paragraph's lines, as slices, in the column from `x` of `width`. */
+export function paragraphSlices(
+	flow: TextMeasure,
+	paragraph: EmailParagraph,
+	items: readonly Item[],
+	x: number,
+	width: number,
+	size: number,
+	background: string,
+): Slice[] {
+	const indent = paragraph.indent * INDENT;
+	const available = Math.max(width - indent, size * 2);
+	const lines = items.length ? breakItems(flow, items, available) : [[]];
+	// A line break at the end of a paragraph adds no line, as in a browser.
+	if (lines.length > 1 && !lines.at(-1)!.length) lines.pop();
+	const marker: Run | undefined = paragraph.marker ? { text: paragraph.marker, size } : undefined;
+	return lines.map((line, index) => {
+		const free = available - lineWidth(line);
+		const offset = paragraph.align === 'center' ? free / 2 : paragraph.align === 'right' ? free : 0;
+		return lineSlice(
+			line,
+			x + indent + Math.max(0, offset),
+			size,
+			background,
+			index ? undefined : marker,
+		);
+	});
+}
