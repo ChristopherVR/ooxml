@@ -7,6 +7,7 @@ import { rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { packageSources } from './suite-source.mjs';
+import { suiteWorkers } from './suite-workers.mjs';
 import { chunkFileNames, deferredImports } from './suite-chunks.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -21,6 +22,8 @@ export async function bundleSuite(outfile, { logLevel = 'info' } = {}) {
 	const chunks = resolve(output, 'suite-assets');
 	if (dirname(chunks) !== output) throw new Error('Invalid generated asset directory');
 	await rm(chunks, { recursive: true, force: true });
+	const workers = suiteWorkers();
+	const boot = join(ROOT, 'viewers/office-suite/src/boot.js');
 	const application = createRequire(join(ROOT, 'viewers/office-suite/package.json'));
 	const { build } = await import(pathToFileURL(application.resolve('vite')).href);
 	const result = await build({
@@ -29,17 +32,7 @@ export async function bundleSuite(outfile, { logLevel = 'info' } = {}) {
 		root: join(ROOT, 'viewers/office-suite/src'),
 		base: './',
 		publicDir: false,
-		plugins: [packageSources(ROOT), deferredImports()],
-		worker: {
-			format: 'es',
-			plugins: () => [packageSources(ROOT)],
-			rolldownOptions: {
-				output: {
-					entryFileNames: 'suite-assets/[name]-[hash].js',
-					chunkFileNames: 'suite-assets/[name]-[hash].js',
-				},
-			},
-		},
+		plugins: [packageSources(ROOT), workers.plugin, deferredImports()],
 		resolve: {
 			alias: [
 				{
@@ -62,13 +55,18 @@ export async function bundleSuite(outfile, { logLevel = 'info' } = {}) {
 			emptyOutDir: false,
 			target: 'es2022',
 			chunkSizeWarningLimit: 4000,
+			modulePreload: workers.modulePreload,
 			rolldownOptions: {
-				input: join(ROOT, 'viewers/office-suite/src/boot.js'),
+				input: boot,
 				output: {
 					// The entry also holds code the lazy chunks import, so it is content-hashed like
 					// them; suite.js below only imports it. A versioned suite.js?v= URL in a page then
-					// cannot load the shared code a second time under another URL.
-					entryFileNames: 'suite-assets/boot-[hash].js',
+					// cannot load the shared code a second time under another URL. The workers are
+					// entries too (suite-workers.mjs), named after their modules.
+					entryFileNames: (chunk) =>
+						workers.isWorkerEntry(chunk.facadeModuleId ?? '')
+							? 'suite-assets/[name]-[hash].js'
+							: 'suite-assets/boot-[hash].js',
 					chunkFileNames,
 					assetFileNames: 'suite-assets/[name]-[hash][extname]',
 				},
@@ -78,7 +76,12 @@ export async function bundleSuite(outfile, { logLevel = 'info' } = {}) {
 	const entry = [result]
 		.flat()
 		.flatMap((r) => r.output)
-		.find((chunk) => chunk.type === 'chunk' && chunk.isEntry);
+		.find(
+			(chunk) =>
+				chunk.type === 'chunk' &&
+				chunk.isEntry &&
+				!workers.isWorkerEntry(chunk.facadeModuleId ?? ''),
+		);
 	if (!entry) throw new Error('The suite build produced no entry chunk');
 	await writeFile(outfile, `import './${entry.fileName}';\n`);
 }

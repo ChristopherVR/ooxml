@@ -69,6 +69,11 @@ language, and component styles (`./x.css?raw`) imported as text, minified. A new
 `src/core/tsup.config.ts` or `src/ui/tsup.config.ts` that changes what a module contains (not
 only how entries are split) needs its counterpart there.
 
+The module workers (`new Worker(new URL('./x.js', import.meta.url))`) are entries of the same build
+(`scripts/suite/suite-workers.mjs`), so a worker loads the chunks the page already has instead of
+a private copy of the workbook model, the Visio parser or the image decoders. Chunks a worker loads
+preload nothing for their dynamic imports, since the preload helper needs a document.
+
 Shared chunks are named by their hash, which keeps the lists of files a dynamic import preloads
 short, and the assistant's automation bundle is imported through a chunk of its own that holds its
 list (`scripts/suite/suite-chunks.mjs`).

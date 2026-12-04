@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chunkFileNames, deferredImports } from './suite-chunks.mjs';
 import { packageSources, sourceOf } from './suite-source.mjs';
+import { suiteWorkers } from './suite-workers.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const source = (id) => relative(ROOT, sourceOf(ROOT, id)).replaceAll('\\', '/');
@@ -121,4 +122,51 @@ test('the automation bundle is imported through a chunk of its own', () => {
 	const id = plugin.resolveId('suite-deferred:ooxml-core/automation');
 	assert.equal(plugin.load(id), "export const load = () => import('ooxml-core/automation');");
 	assert.equal(plugin.transform("import('ooxml-core/docx')", '/r/a.js'), undefined);
+});
+
+test('workers become entries of the page build and preload nothing', () => {
+	const { plugin, modulePreload, isWorkerEntry } = suiteWorkers();
+	const emitted = [];
+	const context = { emitFile: (file) => (emitted.push(file), `ref${emitted.length}`) };
+	const importer = join(ROOT, 'src/ui/src/visio/worker-parser.ts');
+	const code =
+		"const w = () => new Worker(new URL('./parse-worker.js', import.meta.url), { type: 'module' });";
+	const { code: out } = plugin.transform.call(context, code, importer);
+	assert.equal(
+		out,
+		"const w = () => new Worker(new URL(import.meta.ROLLUP_FILE_URL_ref1), { type: 'module' });",
+	);
+	const worker = join(ROOT, 'src/ui/src/visio/parse-worker.ts');
+	assert.deepEqual(emitted, [{ type: 'chunk', id: worker, name: 'parse-worker' }]);
+	assert.ok(isWorkerEntry(worker));
+	const bundle = {
+		'suite-assets/parse-worker-1.js': {
+			type: 'chunk',
+			facadeModuleId: worker,
+			fileName: 'suite-assets/parse-worker-1.js',
+			imports: ['suite-assets/shared.js'],
+			dynamicImports: [],
+		},
+		'suite-assets/shared.js': {
+			type: 'chunk',
+			facadeModuleId: null,
+			fileName: 'suite-assets/shared.js',
+			imports: [],
+			dynamicImports: ['suite-assets/lazy.js'],
+		},
+		'suite-assets/main.js': {
+			type: 'chunk',
+			facadeModuleId: '/r/main.js',
+			fileName: 'suite-assets/main.js',
+			imports: ['suite-assets/shared.js'],
+			dynamicImports: ['suite-assets/lazy.js'],
+		},
+	};
+	plugin.generateBundle.handler({}, bundle);
+	const deps = ['suite-assets/a.js'];
+	const resolveFor = (hostId) =>
+		modulePreload.resolveDependencies('suite-assets/lazy.js', deps, { hostId, hostType: 'js' });
+	assert.deepEqual(resolveFor('suite-assets/shared.js'), []);
+	assert.deepEqual(resolveFor('suite-assets/main.js'), deps);
+	assert.equal(plugin.transform.call(context, 'new Worker(url)', importer), undefined);
 });
