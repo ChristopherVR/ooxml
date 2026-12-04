@@ -7,7 +7,7 @@ import { pageFlow, itemBottom, itemTop, type ColumnLayout, type FlowItem } from 
 import type { Line } from './lines';
 import type { PictureBlock, SectionLayout } from './package';
 import { continuesOnNextPage, RIGHT_MARGIN_CUSHION, type TextArea } from './paragraphs';
-import type { RepeatedStory } from './stories';
+import { BAND, type RepeatedStory } from './stories';
 import { joinTables, type TableBlock } from './tables';
 
 export interface AssemblePage {
@@ -119,7 +119,10 @@ function pageEndedEarly(
 	const textHeight = expectedBottom - section.margins.top;
 	if (textHeight <= 0) return false;
 	const remaining = expectedBottom - prevBottom;
-	if (itemTop(first) > section.margins.top + textHeight * 0.25) return false;
+	// A page whose text starts in its foot holds nothing else (a page number shown from page 2 on,
+	// left in the body): it starts there only after a page break, however low it sits (#736).
+	const footOnly = itemTop(first) > prevPage.height * (1 - BAND);
+	if (!footOnly && itemTop(first) > section.margins.top + textHeight * 0.25) return false;
 	if (first.kind === 'paragraph') {
 		// Word splits a paragraph once two of its lines fit (widow control), so a page that left
 		// room for its first two lines and a margin of error broke there on purpose: a page break,

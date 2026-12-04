@@ -14,7 +14,8 @@ export interface RepeatedStory {
 	distance: number;
 }
 
-const BAND = 0.12;
+/** The share of the page height, at its top and at its foot, where running heads and feet sit. */
+export const BAND = 0.12;
 /** Points by which the baselines of one running line may differ from page to page. */
 const BASELINE_REACH = 3;
 const key = (line: Line) => line.text.replace(/\d+/g, '#').replace(/\s+/g, ' ').trim();
