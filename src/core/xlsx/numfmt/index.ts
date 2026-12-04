@@ -10,3 +10,4 @@ export { formatGeneral } from './general';
 export { type ParsedInput, parseCellInput } from './input';
 export type { FormatOptions, FormattedValue } from './types';
 export { stepDecimals } from './decimals';
+export { numberFormatLocale, type NumberFormatLocale } from './locale';

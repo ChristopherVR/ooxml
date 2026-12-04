@@ -284,6 +284,7 @@
 	"nextSheetName",
 	"niceScale",
 	"normalizeRange",
+	"numberFormatLocale",
 	"numberGroupLabel",
 	"numberGroupLabels",
 	"numberInputText",

@@ -61,6 +61,7 @@ import { sheetSparklineGroups } from '../read/sparklines';
 import { SheetOverlayIndex } from '../layout/sheet-overlay-index';
 import { pairKerning } from '../../text/truetype/kerning';
 import { PIXELS_PER_INCH, TWIPS_PER_INCH } from '../../units/constants';
+import { numberFormatLocale } from '../numfmt/locale';
 
 export interface XlsxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions {
 	/** Defaults to visible worksheets. Explicit indices are zero-based. */
@@ -69,9 +70,23 @@ export interface XlsxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions
 	printProfile?: 'excel' | 'calc';
 	/** Display DPI for Calc's imported screen-pixel dimensions. Defaults to 96. */
 	calcDisplayDpi?: number;
+	/** The date and time header and footer fields show. Defaults to the time of the export. */
 	now?: Date;
+	/** The file name the `&F` header and footer field shows. */
 	fileName?: string;
+	/**
+	 * The BCP 47 locale Excel would take from the machine's regional settings (`de-DE`). It sets
+	 * the header and footer dates and the locale-aware parts of number formats: the decimal and
+	 * group separators of `0.00`, `#,##0` and General, the short date of built-in formats 14 and
+	 * 22, and the month and weekday names of `mmm`, `mmmm`, `ddd` and `dddd`. Quoted literals are
+	 * kept. Absent (or a tag `Intl` rejects): en-US, as before.
+	 */
 	locale?: string;
+	/**
+	 * Paper size code (`9` for A4, `1` for Letter) for sheets that save no `paperSize`, as Excel
+	 * takes it from the default printer. Sheets with a saved paper size keep it. Defaults to 1.
+	 */
+	defaultPaperSize?: number;
 }
 
 export interface XlsxPdfReport {
@@ -154,6 +169,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 	const omitted = new Map<string, XlsxPdfReport['omitted'][number]>();
 	let downsampledPictures = 0;
 	const date = options.now ?? new Date();
+	const numberLocale = options.locale ? numberFormatLocale(options.locale) : undefined;
 	const calcCaption = calcProfile ? calcFormulaCaptions(workbook, calcSource) : undefined;
 	const printValues = calcCaption
 		? calcOperatorValues(calcDataTablePrintValues(workbook), date, calcCaption)
@@ -262,6 +278,9 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		}
 		const layout = paginateWorksheet(printWorkbook, index, metrics, {
 			wholeScalePercent: calcProfile,
+			...(options.defaultPaperSize !== undefined && {
+				defaultPaperSize: options.defaultPaperSize,
+			}),
 		});
 		const calcFirstNumber = calcProfile
 			? sheet.pageSetup?.firstPageNumber || nextCalcPage
@@ -295,6 +314,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 				calcPrint: calcProfile,
 				...(overlay && { overlay }),
 				...(tableStyle ? { tableStyle } : {}),
+				...(numberLocale && { numberLocale }),
 			});
 			if (calcProfile && view.text) {
 				const original = getCell(sheet, row, col);

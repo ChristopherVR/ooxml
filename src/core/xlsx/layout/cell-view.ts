@@ -12,6 +12,7 @@ import type {
 } from '../model';
 import { isCellError } from '../model';
 import { formatValue } from '../numfmt/index';
+import type { NumberFormatLocale } from '../numfmt/locale';
 import type { FormattedValue } from '../numfmt/types';
 import { linkedDataCard, pictureView } from '../rich-values';
 import { styleAt } from '../styles';
@@ -79,6 +80,8 @@ export interface CellViewOptions {
 	calcPrint?: boolean;
 	/** Table formatting under direct cell fills, borders and conditional formatting. */
 	tableStyle?: DifferentialStyle;
+	/** Regional settings for number formats (separators, short date, names); en-US when absent. */
+	numberLocale?: NumberFormatLocale;
 }
 
 function displayText(
@@ -88,6 +91,7 @@ function displayText(
 	workbook: Workbook,
 	sheet: Worksheet,
 	calcPrint?: boolean,
+	locale?: NumberFormatLocale,
 ): FormattedValue {
 	if (value === null || value === '') return { text: '' };
 	if (typeof value === 'number' && value === 0 && !sheet.view.showZeros) return { text: '' };
@@ -96,6 +100,7 @@ function displayText(
 	return formatValue(value, numFmt || style.numFmt || 'General', {
 		date1904: workbook.date1904,
 		...(calcPrint && { calendar: 'calc', includeFill: true }),
+		...(locale && { locale }),
 	});
 }
 
@@ -145,7 +150,15 @@ export function cellView(
 	const shown =
 		formulaText !== undefined
 			? { text: formulaText }
-			: displayText(displayValue, style, numFmt, workbook, sheet, options.calcPrint);
+			: displayText(
+					displayValue,
+					style,
+					numFmt,
+					workbook,
+					sheet,
+					options.calcPrint,
+					options.numberLocale,
+				);
 	const fontViewResolved = fontView(font, workbook.theme);
 	if (shown.color) fontViewResolved.color = shown.color;
 

@@ -126,8 +126,21 @@ export function compileNumber(tokens: readonly Token[], fill?: Section['fill']):
 
 const pad = (c: DigitChar): string => (c === '0' ? '0' : c === '?' ? ' ' : '');
 
+/** The decimal and digit group separators a number is shown with (en-US: `.` and `,`). */
+export interface NumberSeparators {
+	decimal: string;
+	group: string;
+}
+
+const EN_US: NumberSeparators = { decimal: '.', group: ',' };
+
 /** Distributes integer digits over the placeholders (extra digits go to the leftmost one). */
-function placeIntegers(digits: string, slots: readonly DigitChar[], grouping: boolean): string[] {
+function placeIntegers(
+	digits: string,
+	slots: readonly DigitChar[],
+	grouping: boolean,
+	group: string,
+): string[] {
 	const n = slots.length;
 	const out: string[] = slots.map((c, j) => {
 		const p = n - 1 - j;
@@ -142,7 +155,7 @@ function placeIntegers(digits: string, slots: readonly DigitChar[], grouping: bo
 			res += ch;
 			if (ch >= '0' && ch <= '9') {
 				remaining--;
-				if (remaining > 0 && remaining % 3 === 0) res += ',';
+				if (remaining > 0 && remaining % 3 === 0) res += group;
 			}
 		}
 		return res;
@@ -180,18 +193,22 @@ function scientific(v: Digits, plan: NumberPlan): Mantissa {
 }
 
 /** Writes groups of three from the first separator onward. */
-function groupIntegerDigits(digits: string): string {
+function groupIntegerDigits(digits: string, group: string): string {
 	if (digits.length <= 3) return digits;
 	let start = digits.length % 3 || 3;
 	let text = digits.slice(0, start);
-	for (; start < digits.length; start += 3) text += `,${digits.slice(start, start + 3)}`;
+	for (; start < digits.length; start += 3) text += `${group}${digits.slice(start, start + 3)}`;
 	return text;
 }
 
-/** Formats `|value|`; `zero` reports whether the displayed number rounded to zero. */
+/**
+ * Formats `|value|`; `zero` reports whether the displayed number rounded to zero. The format's
+ * decimal point and grouping comma are shown with `separators`; literal characters are kept.
+ */
 export function renderNumber(
 	value: number,
 	plan: NumberPlan,
+	separators: NumberSeparators = EN_US,
 ): { text: string; zero: boolean; fill?: NumberFormatFill } {
 	if (plan.fixedDecimals !== undefined) {
 		const places = plan.fixedDecimals;
@@ -201,9 +218,9 @@ export function renderNumber(
 			Number.isInteger(abs) && abs < 1e15 ? undefined : roundDecimals(toDigits(abs), places);
 		const integer = rounded ? integerPart(rounded) || '0' : String(abs);
 		const fraction = rounded ? fractionPart(rounded, places) : '0'.repeat(places);
-		const whole = plan.grouping ? groupIntegerDigits(integer) : integer;
+		const whole = plan.grouping ? groupIntegerDigits(integer, separators.group) : integer;
 		return {
-			text: places ? `${whole}.${fraction}` : whole,
+			text: places ? `${whole}${separators.decimal}${fraction}` : whole,
 			zero: rounded ? isZero(rounded) : abs === 0,
 		};
 	}
@@ -219,7 +236,7 @@ export function renderNumber(
 	const ints =
 		plan.exponent && isZero(rounded)
 			? plan.intDigits.map(() => '0')
-			: placeIntegers(integerPart(rounded), plan.intDigits, plan.grouping);
+			: placeIntegers(integerPart(rounded), plan.intDigits, plan.grouping, separators.group);
 	const fracs = placeFraction(fractionPart(rounded, plan.fracDigits.length), plan.fracDigits);
 	let text = '';
 	let fill: NumberFormatFill | undefined;
@@ -228,7 +245,7 @@ export function renderNumber(
 		else if (tok.r === 'lit') text += tok.v;
 		else if (tok.r === 'int') text += ints[tok.index] ?? '';
 		else if (tok.r === 'frac') text += fracs[tok.index] ?? '';
-		else if (tok.r === 'point') text += '.';
+		else if (tok.r === 'point') text += separators.decimal;
 		else if (plan.exponent) {
 			const sign = exp < 0 ? '-' : plan.exponent.plus ? '+' : '';
 			text += `E${sign}${String(Math.abs(exp)).padStart(plan.exponent.digits, '0')}`;
