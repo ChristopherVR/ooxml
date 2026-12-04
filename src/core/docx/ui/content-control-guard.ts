@@ -21,9 +21,10 @@ import {
 import { controlOccurrences, type Occurrence } from './content-control-occurrences';
 import { nodeControlOf, otherControlSourcesOf, pastedControlSlice } from './content-control-paste';
 import { controlSourcesOf, pastedControlSources } from './content-control-sources';
-import type { RowControlSpan } from './content-control-rows';
+import { rowControlOf, type RowControlSpan } from './content-control-rows';
 import { controlOfMark, everyControlSpan, type ControlSpan } from './content-control-spans';
 import { removeEditedTemporaryControls } from './content-control-temporary';
+import { subtreeSome } from './subtree-some';
 
 /** Remote collaboration transactions are applied as they arrive; the guard only filters local edits. */
 const isRemote = (tr: Transaction): boolean => tr.getMeta('y-sync$') !== undefined;
@@ -128,12 +129,21 @@ function keepsControl(step: RangeStep, span: ControlSpan | RowControlSpan): bool
 	return putsBack(step, span);
 }
 
+/** Whether a node is or holds a control of any level (inline, block, cell, table or row). */
+const hasControl = subtreeSome(
+	(node) =>
+		Boolean(node.attrs.contentControl) ||
+		Boolean(rowControlOf(node)) ||
+		node.marks.some((mark) => mark.type.name === 'contentControl'),
+);
+
 /**
  * The locked controls of `doc`, each with the range it holds. A block, row or cell control around
  * several nodes (paragraphs and a table between them, rows, cells) is one, from its first to its
  * last: deleting one of them leaves the control and edits its content.
  */
 function lockedControls(doc: ProseMirrorNode): Occurrence[] {
+	if (!hasControl(doc)) return [];
 	const locked = everyControlSpan(doc).filter((span) => span.control.lock);
 	const inline = locked.filter((span) => span.level === 'inline');
 	return [

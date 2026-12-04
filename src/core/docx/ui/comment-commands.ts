@@ -3,6 +3,7 @@ import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
 import { TextSelection, type Transaction } from 'prosemirror-state';
 import { commentIdsFromNode } from './comment-anchors';
+import { subtreeSome } from './subtree-some';
 import { hasInlineRunAttributes, setInlineRunFormatting } from './inline-formatting';
 import { inlineNodeRun } from './run-adapter';
 import { commentTargetRange } from './comment-selection';
@@ -135,6 +136,13 @@ export function commentIdsAtSelection(view: EditorView): string[] {
 		},
 	);
 	return ids;
+}
+
+const holdsComment = subtreeSome((node) => commentIdsFromNode(node).length > 0);
+
+/** Whether the document anchors any comment; after an edit it reads only the changed blocks. */
+export function hasCommentAnchors(view: EditorView): boolean {
+	return holdsComment(view.state.doc);
 }
 
 const commentAnchorsCache = new WeakMap<object, Array<{ id: string; from: number }>>();

@@ -8,6 +8,7 @@ import {
 	replaceSimpleFieldResult,
 	simpleFieldPasteSlice,
 } from './simple-field-input';
+import { subtreeSome } from './subtree-some';
 
 /** Derived field metadata repairs are not user formatting edits. */
 export const FIELD_RESULT_REPAIR_META = 'dve-field-result-repair';
@@ -20,6 +21,8 @@ function markerKinds(doc: ProseMirrorNode): string[] {
 	});
 	return kinds;
 }
+
+const hasFieldMarker = subtreeSome((node) => node.type.name === 'fieldMarker');
 
 /**
  * Whether complex-field markers nest like Word expects: each `begin` is followed by its code, an
@@ -104,12 +107,7 @@ export function fieldGuardPlugin(): Plugin {
 		},
 		filterTransaction(transaction, state) {
 			if (!transaction.docChanged) return true;
-			let hadMarkers = false;
-			state.doc.descendants((node) => {
-				if (node.type.name === 'fieldMarker') hadMarkers = true;
-				return !hadMarkers;
-			});
-			if (!hadMarkers || !fieldsBalanced(state.doc)) return true;
+			if (!hasFieldMarker(state.doc) || !fieldsBalanced(state.doc)) return true;
 			return fieldsBalanced(transaction.doc);
 		},
 	});

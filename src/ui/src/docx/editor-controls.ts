@@ -22,7 +22,7 @@ import { syncChartDesign } from './chart-design-ribbon';
 import { tablePropertiesContext } from './table-properties';
 import { syncRuler } from './ruler-sync';
 import { hasAnyChange, hasChangeAtCursor } from './review-commands';
-import { commentAnchors, commentIdsAtSelection } from './comment-commands';
+import { commentIdsAtSelection, hasCommentAnchors } from './comment-commands';
 import { syncProtectionControls } from './protection-controls';
 
 const READ_ONLY_ACTIONS = new Set([
@@ -135,7 +135,7 @@ export function refreshEditorControls(
 		commentsButton?.setAttribute('aria-pressed', String(commentsOpen));
 		const changeAtCursor = hasChangeAtCursor(view);
 		const anyChange = hasAnyChange(view);
-		const hasComments = commentAnchors(view).length > 0;
+		const hasComments = hasCommentAnchors(view);
 		for (const [label, enabled] of [
 			['Accept', changeAtCursor],
 			['Reject', changeAtCursor],
