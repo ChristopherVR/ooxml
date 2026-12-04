@@ -47,7 +47,11 @@ function sectionFor(
 	// When the text of every later page starts lower than page 1's, Word had a different first page
 	// and a taller header on the others (#696). With no header story to carry that, the later pages
 	// keep their own top through a spacer header (`laterPagesHeader`).
-	const laterBoxes = pages.slice(1).flatMap((item) => [...item.lines, ...(item.tables ?? [])]);
+	// A page holding only its foot (a page number left in the body, #736) says nothing of the top.
+	const laterBoxes = pages.slice(1).flatMap((item) => {
+		const itemBoxes = [...item.lines, ...(item.tables ?? [])];
+		return itemBoxes.every((box) => box.top > item.height * (1 - BAND)) ? [] : itemBoxes;
+	});
 	const laterTop =
 		header || !laterBoxes.length
 			? top
@@ -66,14 +70,20 @@ function sectionFor(
 	);
 	// On a single-page PDF the text stops wherever the document ends, not at the bottom margin.
 	// Its footer, though, is where the page really ends: the text may run down to it, as in the
-	// source, instead of overflowing to a second page at the first point of drift.
+	// source, instead of overflowing to a second page at the first point of drift. So does a
+	// footer of the later pages, taken off the one page that shows it (#736).
 	const footerTop = Math.min(
 		...(footer?.lines ?? []).map((line) => line.top),
-		...(footer?.pictures ?? []).map((pic) => pic.anchor?.y ?? pic.top),
+		...(footer?.pictures ?? [])
+			.filter((pic) => !pic.anchor?.behindDoc)
+			.map((pic) => pic.anchor?.y ?? pic.top),
 	);
 	const footerRoom = Number.isFinite(footerTop) ? page.height + 2 - footerTop : Infinity;
 	const bottom =
-		pages.length === 1 ? Math.max(18, Math.min(top, measuredBottom, footerRoom)) : measuredBottom;
+		pages.length === 1 || footer?.laterPages
+			? Math.max(18, Math.min(top, measuredBottom, footerRoom))
+			: measuredBottom;
+	const titlePage = repeated.some((story) => story.laterPages);
 	return {
 		width: page.width,
 		height: page.height,
@@ -87,6 +97,7 @@ function sectionFor(
 		footer: footer ? Math.max(12, footer.distance) : 36,
 		start,
 		...(later ? { laterTop } : {}),
+		...(titlePage ? { titlePage } : {}),
 	};
 }
 

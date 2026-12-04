@@ -12,6 +12,8 @@ export interface RepeatedStory {
 	pictures?: PictureBlock[];
 	/** Distance from the page edge to the story, in points. */
 	distance: number;
+	/** Shown from page 2 on: page 1 has an empty story of this kind (`w:titlePg`, #736). */
+	laterPages?: true;
 }
 
 /** The share of the page height, at its top and at its foot, where running heads and feet sit. */

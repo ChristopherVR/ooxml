@@ -65,6 +65,8 @@ export interface SectionLayout {
 	 * default header reaches down to it (#696).
 	 */
 	laterTop?: number;
+	/** A different first page (`w:titlePg`) for a story shown from page 2 on (#736). */
+	titlePage?: true;
 }
 
 export interface StoryContent {
@@ -75,6 +77,8 @@ export interface StoryContent {
 	/** The page the story was taken from (1-based) and the page count, for the page fields. */
 	pageNumber: number;
 	pageCount: number;
+	/** Shown from page 2 on: the first page gets an empty story of this kind (#736). */
+	laterPages?: true;
 }
 
 export interface PackageInput {
@@ -223,9 +227,13 @@ export class Writer {
 	#textRuns(fragment: Fragment, fields?: Map<string, string>): string {
 		const rPr = this.runProperties(fragment);
 		const pieces = fields ? fragment.text.split(/(\d+)/) : [fragment.text];
+		const seen = new Map<string, number>();
 		return pieces
 			.map((piece) => {
-				const field = fields?.get(piece);
+				// A number's second use may have a field of its own ("2 / 2": PAGE, then NUMPAGES).
+				const uses = (seen.get(piece) ?? 0) + 1;
+				seen.set(piece, uses);
+				const field = (uses > 1 && fields?.get(`${piece}#${uses}`)) || fields?.get(piece);
 				if (field)
 					return (
 						`<w:r>${rPr}<w:fldChar w:fldCharType="begin"/></w:r><w:r>${rPr}<w:instrText xml:space="preserve"> ${field} </w:instrText></w:r>` +
@@ -444,10 +452,12 @@ export async function writePackage(input: PackageInput): Promise<Uint8Array> {
 		references += el(`w:${kind}Reference`, { 'w:type': type, 'r:id': id });
 	};
 	const laterSection = input.sections.find((section) => section.laterTop !== undefined);
+	const titleSection = laterSection ?? input.sections.find((section) => section.titlePage);
 	for (const story of input.stories) {
 		const part = new Part();
 		const fields = new Map<string, string>([[String(story.pageNumber), 'PAGE']]);
 		if (story.pageCount !== story.pageNumber) fields.set(String(story.pageCount), 'NUMPAGES');
+		else fields.set(`${story.pageCount}#2`, 'NUMPAGES');
 		const picRuns = (story.pictures ?? [])
 			.map((pic) => writer.anchoredPictureRun(pic, part))
 			.join('');
@@ -467,9 +477,11 @@ export async function writePackage(input: PackageInput): Promise<Uint8Array> {
 				? `<w:p>${picRuns}</w:p>`
 				: '<w:p/>';
 		addStory(story.kind, 'default', body, part.rels.length ? part.xml() : undefined);
-		// A different first page (#696) shows the same footer on page 1.
-		if (laterSection && story.kind === 'footer')
-			addStory('footer', 'first', body, part.rels.length ? part.xml() : undefined);
+		// A different first page (#696, #736) shows the same story on page 1, unless the story is
+		// one of the later pages only.
+		if (story.laterPages) addStory(story.kind, 'first', '<w:p/>');
+		else if (titleSection)
+			addStory(story.kind, 'first', body, part.rels.length ? part.xml() : undefined);
 	}
 	if (laterSection) addStory('header', 'default', laterPagesHeader(laterSection));
 	for (const kind of ['footnote', 'endnote'] as const) {

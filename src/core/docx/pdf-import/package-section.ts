@@ -25,7 +25,7 @@ export function sectionXml(section: SectionLayout, references: string): string {
 			'w:gutter': 0,
 		}) +
 		columnsXml(section.columns) +
-		(section.laterTop !== undefined ? '<w:titlePg/>' : '') +
+		(section.laterTop !== undefined || section.titlePage ? '<w:titlePg/>' : '') +
 		'</w:sectPr>'
 	);
 }

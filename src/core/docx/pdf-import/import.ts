@@ -25,6 +25,7 @@ import { findGrids } from './table-grid';
 import { ruledTables, type TableBlock } from './tables';
 import { assignLists } from './lists';
 import { learnNoBreakSpaces } from './no-break';
+import { laterPagesStories } from './later-pages';
 
 export interface ImportPdfOptions {
 	/** Pages to convert, 1-based and inclusive; all by default. */
@@ -274,6 +275,9 @@ export async function convertPdf(
 		const footer = footOfOnlyPage(pages[0]!, pageAnchoredPictures);
 		if (footer) repeated.push(footer);
 	}
+	// A page number shown on page 2 of 2 only: a footer (or header) of the later pages (#736).
+	if (options.headersFooters !== false)
+		repeated.push(...laterPagesStories(pages, repeated, pageAnchoredPictures));
 	const preparedDrawings = prepareDrawings(
 		pages,
 		[...footnotes, ...(endnotes?.notes ?? [])],
@@ -372,6 +376,7 @@ export async function convertPdf(
 			...(story.pictures?.length ? { pictures: story.pictures } : {}),
 			pageNumber: (story.lines[0]?.page ?? 0) + 1,
 			pageCount: reader.pageCount,
+			...(story.laterPages ? { laterPages: true as const } : {}),
 		};
 	});
 	const info = reader.info;
