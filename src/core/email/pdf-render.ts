@@ -4,7 +4,7 @@
 
 import { DEFAULT_LABELS, formatAddress, headerFields } from './header-fields';
 import { emailHtmlBlocks, emailTextBlocks, type EmailBlock } from './html-flow';
-import { layoutBlocks, type LayoutContext } from './layout-blocks';
+import { layoutBlocks, MAX_FRAMED_BOXES, type LayoutContext } from './layout-blocks';
 import { requiredWidth } from './layout-intrinsic';
 import { lineSlice, breakItems } from './layout-text';
 import { layoutTable } from './layout-table';
@@ -76,10 +76,17 @@ export function renderEmailPdf(
 		pictures,
 		backgrounds: options.backgrounds !== false,
 		maxImageHeight: flow.contentHeight / scale,
+		frames: 0,
+		unframed: false,
 		table: layoutTable,
 	};
 	for (const slice of layoutBlocks(blocks, 0, flow.contentWidth / scale, 'FFFFFF', context))
 		flow.place(slice, scale);
+	if (context.unframed) {
+		const layout = omitted.get('layout');
+		const note = `Boxes nested more than ${MAX_FRAMED_BOXES} deep are printed without backgrounds or borders.`;
+		omitted.set('layout', layout ? `${layout} ${note}` : note);
+	}
 
 	if (flow.missingGlyphs)
 		omitted.set(

@@ -16,6 +16,10 @@ export interface LayoutContext {
 	backgrounds: boolean;
 	/** The tallest a picture may be, in layout points (a page). */
 	maxImageHeight: number;
+	/** Framed boxes around the content being laid out (they repeat their frame on every line). */
+	frames: number;
+	/** Set when boxes nested past `MAX_FRAMED_BOXES` lost their backgrounds and borders. */
+	unframed: boolean;
 	/** Lays out a table; injected to keep the modules acyclic. */
 	table(
 		block: Extract<EmailBlock, { kind: 'table' }>,
@@ -27,6 +31,11 @@ export interface LayoutContext {
 }
 
 const RULE = '999999';
+/**
+ * Framed boxes one line may sit in. Each repeats its frame beside every line it holds, so frames
+ * cost depth times lines; deeper boxes keep their spacing but lose their background and borders.
+ */
+export const MAX_FRAMED_BOXES = 12;
 
 /** The paragraph's inlines as line items: runs, line breaks, pictures and padding. */
 export function paragraphItems(
@@ -145,14 +154,27 @@ function layoutBox(
 		(style.marginLeft ?? 0) +
 		(style.align === 'center' ? free / 2 : style.align === 'right' ? free : 0);
 	const [padTop = 0, padRight = 0, padBottom = 0, padLeft = 0] = style.padding ?? [];
-	const [top, right, bottom, leftBorder] = style.borders ?? [];
-	const fill = context.backgrounds ? style.background : undefined;
+	let [top, right, bottom, leftBorder] = style.borders ?? [];
+	let fill = context.backgrounds ? style.background : undefined;
+	const decorated = Boolean(fill || top || right || bottom || leftBorder);
+	const framed = decorated && context.frames < MAX_FRAMED_BOXES;
+	if (decorated && !framed) {
+		context.unframed = true;
+		fill = undefined;
+		top = right = bottom = leftBorder = undefined;
+	}
 	const innerX = left + (leftBorder?.width ?? 0) + padLeft;
 	const innerWidth = Math.max(
 		outer - (leftBorder?.width ?? 0) - (right?.width ?? 0) - padLeft - padRight,
 		4,
 	);
-	const content = layoutBlocks(blocks, innerX, innerWidth, fill ?? background, context);
+	if (framed) context.frames++;
+	let content: Slice[];
+	try {
+		content = layoutBlocks(blocks, innerX, innerWidth, fill ?? background, context);
+	} finally {
+		if (framed) context.frames--;
+	}
 	const frame = (height: number, edgeTop: boolean, edgeBottom: boolean): Op[] => {
 		const ops: Op[] = [];
 		if (fill) ops.push({ kind: 'rect', x: left, y: 0, w: outer, h: height, color: fill });
@@ -189,13 +211,14 @@ function layoutBox(
 	};
 	const head = (top?.width ?? 0) + padTop;
 	const foot = (bottom?.width ?? 0) + padBottom;
-	const framed: Slice[] = [];
-	if (head > 0) framed.push({ height: head, ops: frame(head, true, false) });
+	const out: Slice[] = [];
+	if (head > 0) out.push({ height: head, ops: frame(head, true, false) });
 	for (const slice of content)
-		framed.push({
-			height: slice.height,
-			ops: [...frame(slice.height, false, false), ...slice.ops],
-		});
-	if (foot > 0) framed.push({ height: foot, ops: frame(foot, false, true) });
-	return framed;
+		out.push(
+			framed
+				? { height: slice.height, ops: [...frame(slice.height, false, false), ...slice.ops] }
+				: slice,
+		);
+	if (foot > 0) out.push({ height: foot, ops: frame(foot, false, true) });
+	return out;
 }

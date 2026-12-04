@@ -127,6 +127,24 @@ describe('exportEmailPdf: tables and boxes', () => {
 			for (const item of page.spans) expect(item.y).toBeLessThan(page.height - 50);
 	});
 
+	it('frames a bounded number of nested boxes and keeps the text of deeper ones', async () => {
+		const colours = Array.from(
+			{ length: 20 },
+			(_, index) => `#${(index + 1).toString(16).padStart(2, '0')}0000`,
+		);
+		const html = colours
+			.map((colour) => `<div style="border-left:2px solid ${colour};padding-left:2px">`)
+			.join('');
+		const { page, result } = await print(`${html}deep<br>line`);
+		expect(span(page, 'deep')).toBeTruthy();
+		expect(span(page, 'line')).toBeTruthy();
+		expect(fills(page, colours[11]!).length).toBeGreaterThan(0);
+		expect(fills(page, colours[12]!)).toEqual([]);
+		expect(result.report.omitted.find((entry) => entry.kind === 'layout')?.reason).toContain(
+			'nested more than 12 deep',
+		);
+	});
+
 	it('scales wide fixed layouts to the page and keeps narrow ones at their size', async () => {
 		const wide = await print('<table width="1200"><tr><td width="1200">wide</td></tr></table>');
 		expect(span(wide.page, 'wide').fontSize).toBeCloseTo((11 * 487.28) / 900, 0);
