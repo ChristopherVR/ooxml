@@ -20,6 +20,8 @@ export interface TrueTypeFont {
 	 */
 	readonly winAscent: number | undefined;
 	readonly winDescent: number | undefined;
+	/** `OS/2` `xAvgCharWidth` in font units, as the font stores it; `undefined` without an `OS/2` table. */
+	readonly averageCharWidth: number | undefined;
 	/**
 	 * `OS/2` typographic ascender, descender (negative) and line gap, when `fsSelection` sets
 	 * `USE_TYPO_METRICS` (bit 7): the font asks for them instead of the Windows metrics.
@@ -193,6 +195,7 @@ export function parseTrueType(data: Uint8Array): TrueTypeFont | undefined {
 		lineGap: i16(view, hhea.offset + 8),
 		winAscent: os2 && os2.length >= 78 ? u16(view, os2.offset + 74) : undefined,
 		winDescent: os2 && os2.length >= 78 ? u16(view, os2.offset + 76) : undefined,
+		averageCharWidth: os2 && os2.length >= 4 ? i16(view, os2.offset + 2) : undefined,
 		typoMetrics:
 			os2 && os2.length >= 78 && u16(view, os2.offset + 62) & 0x80
 				? {

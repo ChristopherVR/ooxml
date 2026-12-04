@@ -305,6 +305,11 @@ export interface LayoutParagraph {
 	forgetLastTabAlignment?: true;
 	/** Legacy Word expands a justified last line before a section break. */
 	justifySectionEnd?: true;
+	/**
+	 * What each space of a run of two or more spaces measures: the average character width of its
+	 * font (`'average'`) or that many ems (`w:balanceSingleByteDoubleByteWidth`).
+	 */
+	balancedSpaces?: 'average' | number;
 	/** An overstrike operand uses ideographic spaces as fixed-width padding. */
 	ideographicSpaceIsPadding?: true;
 	/** Mandatory paragraph after a table, outside the preceding table's column balance. */

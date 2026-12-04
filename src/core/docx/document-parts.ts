@@ -264,6 +264,9 @@ export async function parseDocumentParts(
 		...(settings.footnoteNumFmt ? { footnoteNumFmt: settings.footnoteNumFmt } : {}),
 		...(settings.endnoteNumFmt ? { endnoteNumFmt: settings.endnoteNumFmt } : {}),
 		...(settings.evenAndOddHeaders ? { evenAndOddHeaders: true } : {}),
+		...(settings.balanceSingleByteDoubleByteWidth
+			? { balanceSingleByteDoubleByteWidth: true }
+			: {}),
 		...(settings.gutterAtTop ? { gutterAtTop: true } : {}),
 		...(settings.autoHyphenation ? { autoHyphenation: true } : {}),
 		...(settings.hyphenationZoneTwips !== undefined

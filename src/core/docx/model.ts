@@ -182,6 +182,11 @@ export interface DocumentModel {
 	mailMerge?: import('./mail-merge/settings').MailMergeSettings;
 	/** Whether `settings.xml` requests separate even-page headers/footers (`w:evenAndOddHeaders`). */
 	evenAndOddHeaders?: boolean;
+	/**
+	 * `w:compat/w:balanceSingleByteDoubleByteWidth` in `settings.xml`: runs of spaces take the width of an
+	 * average character (see `balancedSpaceWidth`).
+	 */
+	balanceSingleByteDoubleByteWidth?: true;
 	/** Place the section gutter above the text (`w:gutterAtTop`). */
 	gutterAtTop?: boolean;
 	/** `w:autoHyphenation` in settings.xml: Word hyphenates words at line ends. */

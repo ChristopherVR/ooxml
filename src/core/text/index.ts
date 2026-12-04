@@ -15,6 +15,7 @@ export * from './change-case';
 export * from './merge-three-way';
 export * from './font-metrics/advance-width';
 export * from './font-metrics/vertical-metrics';
+export * from './font-metrics/average-char-width';
 export { parseTsv, toTsv } from './tsv';
 export * from './locale-number';
 export * from './realign-runs';

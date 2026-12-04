@@ -5,7 +5,12 @@
  * above them). DOM-free.
  */
 import { createFakeMeasurer, type LayoutFontSpec, type TextMeasurer } from '../layout/index';
-import { designTextWidthEm, isEastAsianChar, officeFontVerticalMetrics } from '../../text/index';
+import {
+	designTextWidthEm,
+	isEastAsianChar,
+	officeAverageCharWidthEm,
+	officeFontVerticalMetrics,
+} from '../../text/index';
 import { OFFICE_FONT_LEADING } from '../../text/font-metrics/office-font-leading.generated';
 import {
 	namedFontVerticalMetrics,
@@ -123,6 +128,10 @@ export function createEstimatedMeasurer(): TextMeasurer {
 			return metrics
 				? (metrics.ascent + (metrics.lineGap ?? 0) / 2) * font.sizePx
 				: fake.lineHeightOf(font) * 0.8;
+		},
+		averageCharWidthOf(font) {
+			const em = officeAverageCharWidthEm(font.family, font.bold, font.italic);
+			return em === undefined ? undefined : em * font.sizePx;
 		},
 	};
 }
