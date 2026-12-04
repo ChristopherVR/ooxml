@@ -307,6 +307,30 @@ describe('sections and the header/footer contract', () => {
 		expect(layoutDocumentModel(doc, measurer).pages.map(blockIds)).toEqual([['first', 'last']]);
 	});
 
+	it('keeps a continuous two-column band in its first column when a column break ends it', () => {
+		const entries = Array.from({ length: 6 }, (_, i) => paragraph(`entry${i}`, `entry ${i}`));
+		const doc = model([
+			paragraph('heading', 'heading'),
+			...entries,
+			paragraph('marker', '', { runs: [{ text: '', break: 'column' }] }),
+			paragraph('last', 'last'),
+		]);
+		doc.sections = [
+			section('heading', 'nextPage'),
+			{ ...section('marker', 'continuous'), columns: { count: 2, equalWidth: true } },
+			section('last', 'continuous'),
+		];
+		const pages = layoutDocumentModel(doc, measurer).pages;
+		expect(pages).toHaveLength(1);
+		const boxes = pages[0]!.columns.flatMap((column) => column.blocks);
+		const xOf = (id: string) => boxes.find((box) => box.blockId === id)!.xPx;
+		// Word leaves the text before the break in the first column instead of balancing the band.
+		expect(entries.map((entry) => xOf(entry.id))).toEqual(entries.map(() => xOf('heading')));
+		const lastEntry = boxes.find((box) => box.blockId === 'entry5')!;
+		const last = boxes.find((box) => box.blockId === 'last')!;
+		expect(last.yPx).toBeGreaterThanOrEqual(lastEntry.yPx + lastEntry.heightPx - 1e-6);
+	});
+
 	it('reports section index and page-in-section on every page, for first-page headers', () => {
 		const doc = model([paragraph('a', 'x '.repeat(500)), paragraph('b', 'y ')]);
 		doc.sections = [section('a', 'nextPage'), section('b', 'nextPage')];

@@ -219,8 +219,11 @@ export function layoutSections(
 				);
 			else continueAt = previousFlow.cursor.finishBand();
 		}
+		// A column break that ends the section keeps the text before it in its column: Word does
+		// not balance that band, and the next section still continues on the same page.
 		const wantsBalance =
 			(section.columns?.count ?? 1) > 1 &&
+			!section.endsWithIgnoredColumnBreak &&
 			next?.break === 'continuous' &&
 			next.page.widthPx === section.page.widthPx &&
 			next.page.heightPx === section.page.heightPx &&
@@ -259,14 +262,12 @@ export function layoutSections(
 			section.blocks.every((block) => !tailBlocks.has(block.id) || canBalanceBlock(block))
 		) {
 			// Manual column breaks, tables and notes keep the full band extent.
-			const paragraphSpacing =
-				!section.endsWithIgnoredColumnBreak &&
-				section.blocks.every(
-					(block) =>
-						block.kind === 'paragraph' &&
-						!block.footnotes?.length &&
-						!block.runs.some((run) => run.breakAfter === 'column'),
-				);
+			const paragraphSpacing = section.blocks.every(
+				(block) =>
+					block.kind === 'paragraph' &&
+					!block.footnotes?.length &&
+					!block.runs.some((run) => run.breakAfter === 'column'),
+			);
 			const balancedNotes = new WeakMap<SectionFlow, string[]>();
 			const balanced = balanceColumns(
 				basePages,
