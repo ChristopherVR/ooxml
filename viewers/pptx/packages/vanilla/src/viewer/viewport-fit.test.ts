@@ -7,7 +7,7 @@ import type { ViewportMeasureCache } from './viewport-fit';
 function laidOut(width: number, height: number): HTMLElement {
 	const viewport = document.createElement('div');
 	Object.defineProperties(viewport, {
-		clientWidth: { get: () => Math.round(width) },
+		clientWidth: { get: () => Math.round(width), configurable: true },
 		clientHeight: { get: () => Math.round(height) },
 		offsetWidth: { get: () => Math.round(width) },
 		offsetHeight: { get: () => Math.round(height) },
@@ -66,6 +66,29 @@ describe('fitViewerViewport', () => {
 		fitViewerViewport(rebuilt, canvas, { fitPadding: 12, maxFitScale: null }, false, cache);
 		expect(rebuilt.style.padding).toBe('12px');
 		expect(cache.viewport).toBe(rebuilt);
+	});
+
+	it('reads clientWidth once per measurement, not on every cached fit', () => {
+		const viewport = laidOut(801.5, 700);
+		let widthReads = 0;
+		Object.defineProperty(viewport, 'clientWidth', {
+			get: () => {
+				widthReads++;
+				return 802;
+			},
+		});
+		const cache: ViewportMeasureCache = {};
+		const options = { fitPadding: 0, maxFitScale: null };
+		fitViewerViewport(viewport, canvas, options, false, cache);
+		const afterFirst = widthReads;
+		for (let i = 0; i < 4; i++) {
+			fitViewerViewport(viewport, canvas, options, false, cache);
+		}
+		expect(widthReads, 'a cached fit forces no layout').toBe(afterFirst);
+
+		cache.client = undefined;
+		fitViewerViewport(viewport, canvas, options, false, cache);
+		expect(widthReads).toBeGreaterThan(afterFirst);
 	});
 
 	it('fits the presentation stage, which has no padding, inside a fractional viewport', () => {
