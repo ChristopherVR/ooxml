@@ -131,6 +131,18 @@ describe('emailHtmlBlocks styles', () => {
 		expect(find(blocks, 'e').inlines[0]).toMatchObject({ bold: true });
 	});
 
+	it('gives elements of one kind the same cascade, shorthands and longhands in order', () => {
+		const { blocks } = emailHtmlBlocks(
+			'<style>p{color:#111111} .a{color:#222222} p{color:#333333} .a.b{font-weight:bold}</style>' +
+				'<p class="a b">x</p><p class="b  a">y</p><p class="a">z</p><p>w</p>',
+		);
+		expect(find(blocks, 'x').inlines[0]).toMatchObject({ color: '222222', bold: true });
+		expect(find(blocks, 'y').inlines[0]).toMatchObject({ color: '222222', bold: true });
+		expect(find(blocks, 'z').inlines[0]).toMatchObject({ color: '222222' });
+		expect(find(blocks, 'z').inlines[0]).not.toHaveProperty('bold', true);
+		expect(find(blocks, 'w').inlines[0]).toMatchObject({ color: '333333' });
+	});
+
 	it('skips @media blocks and reports rules with combinators', () => {
 		const flow = emailHtmlBlocks(
 			'<style>@media (max-width:600px){p{color:#ff0000}} td p{color:#00ff00} p{color:#0000ff}</style><p>a</p>',
@@ -250,6 +262,20 @@ describe('emailHtmlBlocks hostile markup', () => {
 		const nested = emailHtmlBlocks(`${'<table><tr><td>'.repeat(40)}x`);
 		expect(paragraphs(nested.blocks).map(textOf)).toEqual(['x']);
 		expect(nested.simplified.join(' ')).toContain('nested too deep');
+	});
+
+	it('matches a sheet once per kind of element and stops at the work limit', () => {
+		const universal = emailHtmlBlocks(
+			`<style>${'*{color:#000;margin:1px}'.repeat(2000)}</style>${'<span>a</span>'.repeat(20_000)}`,
+		);
+		expect(universal.simplified.join(' ')).toContain('too large');
+		const rules = Array.from({ length: 2000 }, (_, index) => `p.c${index},p{color:red}`);
+		const body = Array.from({ length: 20_000 }, (_, index) => `<p class=u${index}>a</p>`);
+		const started = performance.now();
+		const distinct = emailHtmlBlocks(`<style>${rules.join('')}</style>${body.join('')}`);
+		expect(performance.now() - started).toBeLessThan(3000);
+		expect(distinct.blocks).toHaveLength(20_000);
+		expect(distinct.simplified.join(' ')).toContain('too large');
 	});
 
 	it('reads a bounded number of style rules, in linear time', () => {

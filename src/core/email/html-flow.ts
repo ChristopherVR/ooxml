@@ -275,7 +275,10 @@ export function emailHtmlBlocks(
 		strike: false,
 		pre: false,
 	};
-	return { blocks: blocksOf(root.children, text, context), simplified: [...context.simplified] };
+	const blocks = blocksOf(root.children, text, context);
+	if (sheet.limited)
+		context.simplified.add('The style sheet is too large: some of its rules are not applied.');
+	return { blocks, simplified: [...context.simplified] };
 }
 
 /** A plain-text body as paragraphs: one per line, blank lines kept. */

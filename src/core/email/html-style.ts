@@ -23,19 +23,39 @@ export interface EmailStyleSheet {
 	readonly universal: SheetRule[];
 	/** Rules (or selectors) that were not applied because they are not simple. */
 	skipped: number;
+	/** Set once a bound below dropped rules or stopped matching them. */
+	limited: boolean;
+	/** The sheet's declarations per element signature (tag, classes, id): simple selectors see nothing else. */
+	readonly cascade: Map<string, Declarations>;
+	/** Rule-against-element checks left before matching stops. */
+	work: number;
 }
 
 /** Bounds for hostile style sheets. */
 export const MAX_CSS_RULES = 2000;
 const MAX_SELECTORS = 4000;
 const MAX_CLASSES = 16;
+/** Rules kept per tag, class or id, and selectors that match every element. */
+const MAX_RULES_PER_KEY = 256;
+const MAX_UNIVERSAL_RULES = 64;
+/** Rule checks over the whole body; each distinct element signature is matched once. */
+export const MAX_MATCH_WORK = 1_000_000;
+/** Distinct element signatures remembered; past it an element's rules are matched afresh. */
+const MAX_SIGNATURES = 4096;
 
 const declarationList = (map: Map<string, string>): Declarations =>
 	[...map].map(([name, value]) => [name, value.replace(/\s*!important\s*$/i, '')]);
 
 /** The rules of the `<style>` blocks of `html`, indexed by tag, class and id. */
 export function readEmailStyleSheet(html: string, maxRules = MAX_CSS_RULES): EmailStyleSheet {
-	const sheet: EmailStyleSheet = { byKey: new Map(), universal: [], skipped: 0 };
+	const sheet: EmailStyleSheet = {
+		byKey: new Map(),
+		universal: [],
+		skipped: 0,
+		limited: false,
+		cascade: new Map(),
+		work: MAX_MATCH_WORK,
+	};
 	let order = 0;
 	let selectors = 0;
 	for (const rule of readStyleRules(html, maxRules)) {
@@ -43,7 +63,10 @@ export function readEmailStyleSheet(html: string, maxRules = MAX_CSS_RULES): Ema
 		const declarations = declarationList(rule.declarations);
 		if (!declarations.length) continue;
 		for (const text of rule.selector.split(',')) {
-			if (++selectors > MAX_SELECTORS) return sheet;
+			if (++selectors > MAX_SELECTORS) {
+				sheet.limited = true;
+				return sheet;
+			}
 			const parsed = simpleSelector(text.trim());
 			if (!parsed) {
 				sheet.skipped++;
@@ -51,12 +74,13 @@ export function readEmailStyleSheet(html: string, maxRules = MAX_CSS_RULES): Ema
 			}
 			const entry: SheetRule = { ...parsed, order: order++, declarations };
 			const key = entry.id ? `#${entry.id}` : entry.classes[0] ? `.${entry.classes[0]}` : entry.tag;
-			if (!key) sheet.universal.push(entry);
-			else {
-				const list = sheet.byKey.get(key) ?? [];
-				list.push(entry);
-				sheet.byKey.set(key, list);
+			const list = key ? (sheet.byKey.get(key) ?? []) : sheet.universal;
+			if (list.length >= (key ? MAX_RULES_PER_KEY : MAX_UNIVERSAL_RULES)) {
+				sheet.limited = true;
+				continue;
 			}
+			list.push(entry);
+			if (key) sheet.byKey.set(key, list);
 		}
 	}
 	return sheet;
@@ -78,26 +102,52 @@ function simpleSelector(text: string) {
 	return { ...(tag && { tag }), classes, ...(id && { id }), specificity };
 }
 
-/** Rules of `sheet` that match `element`, in cascade order. */
-function matchingRules(sheet: EmailStyleSheet, element: HtmlElement): SheetRule[] {
+/** The declarations of the rules of `sheet` that match `element`, in cascade order. */
+function sheetDeclarations(sheet: EmailStyleSheet, element: HtmlElement): Declarations {
 	if (!sheet.byKey.size && !sheet.universal.length) return [];
-	const classes = (element.attrs.get('class') ?? '')
-		.split(/\s+/)
-		.filter(Boolean)
-		.slice(0, MAX_CLASSES);
+	const classes = [
+		...new Set((element.attrs.get('class') ?? '').split(/\s+/).filter(Boolean)),
+	].slice(0, MAX_CLASSES);
 	const id = element.attrs.get('id');
+	const signature = `${element.name} ${[...classes].sort().join('.')} ${id ?? ''}`;
+	const cached = sheet.cascade.get(signature);
+	if (cached) return cached;
 	const keys = [element.name, ...classes.map((name) => `.${name}`), ...(id ? [`#${id}`] : [])];
-	const found = new Set<SheetRule>();
+	const found = new Set<SheetRule>(sheet.universal);
 	for (const key of keys)
-		for (const rule of sheet.byKey.get(key) ?? [])
+		for (const rule of sheet.byKey.get(key) ?? []) {
+			if (--sheet.work < 0) {
+				sheet.limited = true;
+				return [];
+			}
 			if (
 				(!rule.tag || rule.tag === element.name) &&
 				(!rule.id || rule.id === id) &&
 				rule.classes.every((name) => classes.includes(name))
 			)
 				found.add(rule);
-	for (const rule of sheet.universal) found.add(rule);
-	return [...found].sort((a, b) => a.specificity - b.specificity || a.order - b.order);
+		}
+	const ordered = [...found].sort((a, b) => a.specificity - b.specificity || a.order - b.order);
+	const declarations = lastOfEach(ordered.flatMap((rule) => rule.declarations));
+	if (sheet.cascade.size < MAX_SIGNATURES) sheet.cascade.set(signature, declarations);
+	return declarations;
+}
+
+/**
+ * `declarations` with each property kept only where it last appears. The last declaration
+ * touching a property (itself or a shorthand) is kept, in the same order, so the computed
+ * style is unchanged and the list is no longer than the number of distinct properties.
+ */
+function lastOfEach(declarations: Declarations): Declarations {
+	const seen = new Set<string>();
+	const out: Declarations = [];
+	for (let index = declarations.length - 1; index >= 0; index--) {
+		const entry = declarations[index]!;
+		if (seen.has(entry[0])) continue;
+		seen.add(entry[0]);
+		out.push(entry);
+	}
+	return out.reverse();
 }
 
 const ITALIC = 'font-style:italic';
@@ -205,7 +255,7 @@ export function elementDeclarations(
 		...(DEFAULT_DECLARATIONS.get(element.name) ?? []),
 		...extra,
 		...presentational(element),
-		...matchingRules(sheet, element).flatMap((rule) => rule.declarations),
+		...sheetDeclarations(sheet, element),
 		...(inline ? declarationList(parseDeclarations(inline)) : []),
 	];
 }
