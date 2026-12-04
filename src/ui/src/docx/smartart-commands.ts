@@ -1,9 +1,9 @@
-// SmartArt in the editor: finding the selected diagram, applying a SmartArt Design or text pane
-// command to it through the core (`editDocxDiagram`), and inserting a new one. Every change is one
-// ProseMirror transaction on the image node's `diagram` attribute, so undo and redo go through the
-// editor's history and collaboration like any other edit.
+// SmartArt in the editor: applying a SmartArt Design or text pane command to the selected diagram
+// (`smartart-selection.ts`) through the core (`editDocxDiagram`), and inserting a new one. Every
+// change is one ProseMirror transaction on the image node's `diagram` attribute, so undo and redo
+// go through the editor's history and collaboration like any other edit.
 import { closeHistory } from 'prosemirror-history';
-import { NodeSelection, type EditorState } from 'prosemirror-state';
+import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
 	editDocxDiagram,
@@ -14,30 +14,7 @@ import {
 import { diagramNodeOutline } from 'ooxml-core/diagram/ui';
 import type { OfficeSmartArtTextNode } from '../smartart/smartart-text-pane';
 import { schema } from './schema';
-import { parseDiagram } from './smartart-node-view';
-
-export interface SelectedDiagram {
-	/** Position of the image node that holds the diagram. */
-	pos: number;
-	diagram: DocxDiagram;
-	widthPx: number;
-	heightPx: number;
-}
-
-/** The SmartArt the selection is on (an image atom carrying a `diagram`), if any. */
-export function selectedDiagram(state: EditorState): SelectedDiagram | undefined {
-	const { selection } = state;
-	if (!(selection instanceof NodeSelection) || selection.node.type !== schema.nodes.image)
-		return undefined;
-	const diagram = parseDiagram(selection.node.attrs.diagram);
-	if (!diagram) return undefined;
-	return {
-		pos: selection.from,
-		diagram,
-		widthPx: Number(selection.node.attrs.widthPx),
-		heightPx: Number(selection.node.attrs.heightPx),
-	};
-}
+import { selectedDiagram } from './smartart-selection';
 
 /** Replaces the diagram at `pos` in one undoable step and keeps it selected. */
 export function replaceDiagram(view: EditorView, pos: number, diagram: DocxDiagram): boolean {

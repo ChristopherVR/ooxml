@@ -58,6 +58,24 @@ async function staticModules(entry) {
 	return modules;
 }
 
+/**
+ * The modules of the SmartArt area a document without SmartArt may load: the English UI strings,
+ * the SmartArt Design command list (the contextual tab is built with the ribbon) and what reading
+ * a drawing's host markup takes (relationship ids and types, the generated-drawing notice).
+ */
+const SMARTART_LIGHT = new Set(
+	[
+		'strings/en',
+		'strings/en-all',
+		'strings/gallery',
+		'edit/design-commands',
+		'attributes',
+		'cache-metadata',
+		'dom',
+		'relationships',
+	].map((name) => `src/core/diagram/${name}.ts`),
+);
+
 /** Engines by the source folders that make them up. */
 const ENGINES = {
 	'the chart painter': /^src\/core\/chart\/render\/chart-svg/,
@@ -65,12 +83,29 @@ const ENGINES = {
 	'the chart writer': /^src\/core\/chart\/write-space/,
 	// ole2's format dispatcher and the binary document models it builds (.vsd, .doc, .xls, .ppt).
 	'the legacy binary readers': /@christophervr\/ole2\/dist\/(?:ole2|vsd|doc|xls|ppt)-document\.js$/,
+	// The layout engine, loader, writers, catalogue and translations of `ooxml-core/diagram`.
+	'the SmartArt engine': {
+		test: (input) => input.startsWith('src/core/diagram/') && !SMARTART_LIGHT.has(input),
+	},
+	// The shared SmartArt elements and Word's SmartArt UI (`smartart-kit.ts`).
+	'the SmartArt UI':
+		/^src\/ui\/src\/(?:smartart\/|docx\/smartart-(?:kit|controller|view|commands|dialog|format-galleries)\.ts)/,
+	// Word's SmartArt reader and writers.
+	'the Word SmartArt reader and writers':
+		/^src\/core\/docx\/diagram-(?:resolve|save|cache|edit|data-xml)\.ts$/,
 };
 
 const PRODUCTS = {
 	Word: {
 		entry: 'src/ui/src/docx/index.ts',
-		absent: ['the chart painter', 'the chart reader', 'the chart writer'],
+		absent: [
+			'the chart painter',
+			'the chart reader',
+			'the chart writer',
+			'the SmartArt engine',
+			'the SmartArt UI',
+			'the Word SmartArt reader and writers',
+		],
 	},
 	Visio: {
 		entry: 'src/ui/src/visio/index.ts',

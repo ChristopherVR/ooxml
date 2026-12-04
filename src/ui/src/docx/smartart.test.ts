@@ -7,13 +7,9 @@ import { EditorState } from 'prosemirror-state';
 import { docToModel, modelToDoc } from './model-adapter';
 import { appendInlineNode, runToInlineNodes } from './run-adapter';
 import { schema } from './schema';
-import {
-	diagramLabel,
-	diagramNotes,
-	parseDiagram,
-	registerSmartArt,
-	smartArtNodeView,
-} from './smartart-node-view';
+import { diagramLabel, registerSmartArt, smartArtNodeView } from './smartart-node-view';
+import { parseDiagram } from './smartart-selection';
+import { diagramNotes } from './smartart-view';
 import { themeDrawing } from 'ooxml-core/docx/ui';
 
 // Built by ooxml-core (see src/docx/__fixtures__/smartart-fixture.md for provenance).
@@ -137,6 +133,7 @@ describe('SmartArt node view', () => {
 		const diagram: DocxDiagram = { ...rest, nodes: [], rendering: 'placeholder' };
 		const node = runToInlineNodes({ ...runs[0]!, image: { ...runs[0]!.image!, diagram } })[0]!;
 		const dom = smartArtNodeView(node, diagram, undefined).dom as HTMLElement;
+		await registerSmartArt();
 		expect(dom.querySelector('office-ui-smartart')).toBeNull();
 		expect(dom.dataset.rendering).toBe('placeholder');
 		expect(dom.querySelector('.dve-smartart-placeholder')).not.toBeNull();

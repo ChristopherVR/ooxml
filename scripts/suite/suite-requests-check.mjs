@@ -5,7 +5,8 @@
  * - the home and the product landing pages load neither the Teams core nor the package tooling;
  * - New in each app loads neither the automation bundle nor the SmartArt definitions, which
  *   wait for an assistant request or a SmartArt;
- * - a new Word document loads no chart engine, which waits for a document with a chart.
+ * - a new Word document loads no chart engine, which waits for a document with a chart, and no
+ *   SmartArt engine or SmartArt UI, which wait for a document with SmartArt or Insert > SmartArt.
  */
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
@@ -20,7 +21,12 @@ const AUTOMATION = /\/suite-assets\/automation-/;
 const SMARTART_DEFINITIONS = /\/suite-assets\/builtin-/;
 /** Engines a blank document of a product must not download, found by text only they contain. */
 const ENGINES = {
-	docx: [['the chart engine', 'data-chart-series']],
+	docx: [
+		['the chart engine', 'data-chart-series'],
+		['the SmartArt layout engine', 'DIAGRAM_LAYOUT_FAILED'],
+		['the SmartArt loader', 'DIAGRAM_DRAWING_ABSENT'],
+		['the SmartArt picker', 'office-ui-smartart-picker'],
+	],
 };
 
 const browser = await chromium.launch();

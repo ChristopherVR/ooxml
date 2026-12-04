@@ -35,7 +35,7 @@ import {
 	setPictureWrap,
 } from './picture-format-commands';
 import { pictureClipboardPlugin } from './picture-drop';
-import { SmartArtController } from './smartart-controller';
+import { SmartArtSlot } from './smartart-slot';
 import { EquationController } from './equation-controller';
 import type { RibbonAction } from './ribbon';
 import { translate, translateUiText, type EditorLocale } from './localization';
@@ -82,8 +82,8 @@ export class InsertController {
 	readonly pendingMedia = new Map<string, PendingMediaPart>();
 	/** The shape Insert > Shapes armed for the next drag on the page. */
 	readonly shapeTool = new ShapeTool();
-	/** Insert > SmartArt, SmartArt Design and the SmartArt text pane. */
-	readonly smartArt: SmartArtController;
+	/** Insert > SmartArt, SmartArt Design and the SmartArt text pane (loaded on first use). */
+	readonly smartArt: SmartArtSlot;
 	/** Insert New Equation (Alt+=), the Equation tab and the in-place equation editor. */
 	readonly equations: EquationController;
 	private locale: EditorLocale = 'en';
@@ -115,7 +115,7 @@ export class InsertController {
 			toolbar: () => host.toolbar(),
 			reportError: (error) => host.reportError(error),
 		});
-		this.smartArt = new SmartArtController({
+		this.smartArt = new SmartArtSlot({
 			view: () => host.view(),
 			contentWidth: () => host.contentWidth(),
 			stage: (partName, part) => {

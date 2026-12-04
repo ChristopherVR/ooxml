@@ -1,10 +1,10 @@
+// The SmartArt Styles and Change Colors galleries of the SmartArt Design tab: their items (Office's
+// built-in catalogue, drawn as tiles) and what a pick applies. Part of the SmartArt UI
+// (`smartart-kit.ts`); the tab makes the empty galleries (`smartart-design-ribbon.ts`) and fills
+// them through this module once a diagram is selected.
 import { findDiagramNativeColor, findDiagramNativeStyle } from 'ooxml-core/diagram/ui';
 import { smartArtColorsGalleryState, smartArtStylesGalleryState } from '../smartart/galleries';
-import {
-	defineGallery,
-	type OfficeUiGallery,
-	type OfficeGalleryPickEvent,
-} from '../ribbon/gallery';
+import type { OfficeUiGallery } from '../ribbon/gallery';
 import { emit } from './events';
 import { normalizeEditorLocale, translate, type LocalizationKey } from './localization';
 
@@ -17,23 +17,21 @@ let loading: Promise<Builtin> | undefined;
 const builtin = (): Promise<Builtin> =>
 	(loading ??= import('ooxml-core/diagram/builtin').then((module) => (loaded = module)));
 
-export function smartArtFormatGallery(kind: 'colors' | 'style'): HTMLElement {
-	defineGallery();
-	const gallery = document.createElement('office-ui-gallery') as OfficeUiGallery;
-	gallery.dataset.smartartFormat = kind;
-	gallery.addEventListener('office-gallery-pick', (event) => {
-		const value = (event as OfficeGalleryPickEvent).detail.itemId;
-		const entry = kind === 'colors' ? findDiagramNativeColor(value) : findDiagramNativeStyle(value);
-		if (!entry) return;
-		const apply = ({ builtinSmartArtFormatChange }: Builtin) =>
-			emit(gallery, 'ribbon-action', {
-				type: 'smartArtFormat',
-				change: builtinSmartArtFormatChange(kind, entry.uniqueId),
-			});
-		if (loaded) apply(loaded);
-		else void builtin().then(apply);
-	});
-	return gallery;
+/** Applies the colour or style `itemId` picked in `gallery` to the selected diagram. */
+export function pickSmartArtFormat(
+	gallery: HTMLElement,
+	kind: 'colors' | 'style',
+	itemId: string,
+): void {
+	const entry = kind === 'colors' ? findDiagramNativeColor(itemId) : findDiagramNativeStyle(itemId);
+	if (!entry) return;
+	const apply = ({ builtinSmartArtFormatChange }: Builtin) =>
+		emit(gallery, 'ribbon-action', {
+			type: 'smartArtFormat',
+			change: builtinSmartArtFormatChange(kind, entry.uniqueId),
+		});
+	if (loaded) apply(loaded);
+	else void builtin().then(apply);
 }
 
 export function syncSmartArtFormatGalleries(

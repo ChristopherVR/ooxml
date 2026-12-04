@@ -1,60 +1,22 @@
-import { DEFAULT_GENERATED_DIAGRAM_SCHEME } from 'ooxml-core/diagram/ui';
+// The node view of an image node that carries a SmartArt `diagram`. The frame (size, accessible
+// name, the notes button) is made at once; the drawing comes from the SmartArt UI
+// (`smartart-view.ts`), which loads with the SmartArt engine the first time a document shows a
+// diagram and draws synchronously from then on.
 import type { DocxDiagram, ThemeCatalog } from 'ooxml-core/docx';
+import { placementClass } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { NodeView } from 'prosemirror-view';
-import { placementClass } from 'ooxml-core/docx/ui';
-import { previewDocxDiagram, themeDrawing } from 'ooxml-core/docx/ui';
-import {
-	translate,
-	translateTemplate,
-	type EditorLocale,
-	type LocalizationKey,
-} from './localization';
-
-const EMU_PER_PX = 9525;
-
-/** What the shared renderer reports (`office-smartart-render`), as far as this view reads it. */
-interface RenderReport {
-	approximatedGeometries?: string[];
-	approximatedFills?: string[];
-	flattened3d?: number;
-	approximated3d?: number;
-}
-
-type SmartArtElement = HTMLElement & {
-	drawing: unknown;
-	schemeColors: Record<string, string>;
-	schemeFonts: { major?: string; minor?: string };
-	pictureResolver?: (partName: string) => string | undefined;
-};
-
-let smartArtElement: Promise<void> | undefined;
+import type { EditorLocale } from './localization';
+import { loadedSmartArtKit, loadSmartArtKit, type SmartArtKit } from './smartart-loader';
 
 /**
- * Registers `<office-ui-smartart>` once, loading its renderer (the SmartArt engine) on first use;
- * a no-op without a DOM (server rendering). Elements made before it resolves upgrade then.
+ * Registers `<office-ui-smartart>` once, loading the SmartArt UI and the element's renderer on
+ * first use; a no-op without a DOM (server rendering). Elements made before it resolves upgrade.
  */
-export function registerSmartArt(): Promise<void> {
-	if (typeof customElements === 'undefined') return Promise.resolve();
-	smartArtElement ??= import('../smartart/smartart').then(
-		({ defineSmartArt }) => defineSmartArt(),
-		(error: unknown) => {
-			smartArtElement = undefined;
-			throw error;
-		},
-	);
-	return smartArtElement;
-}
-
-export function parseDiagram(value: unknown): DocxDiagram | undefined {
-	if (typeof value !== 'string') return undefined;
-	try {
-		const diagram: unknown = JSON.parse(value);
-		return typeof diagram === 'object' && diagram !== null ? (diagram as DocxDiagram) : undefined;
-	} catch {
-		return undefined;
-	}
-}
+export const registerSmartArt = (): Promise<void> =>
+	typeof customElements === 'undefined'
+		? Promise.resolve()
+		: loadSmartArtKit().then((kit) => kit.registerSmartArt());
 
 /** The accessible name: alt text, then title, then the object name, then a generic label. */
 export function diagramLabel(node: ProseMirrorNode, diagram: DocxDiagram): string {
@@ -64,34 +26,6 @@ export function diagramLabel(node: ProseMirrorNode, diagram: DocxDiagram): strin
 		diagram.name ||
 		'SmartArt diagram'
 	);
-}
-
-/** Honest, human-readable notes shown beside the diagram (never a fidelity claim). */
-export function diagramNotes(
-	diagram: DocxDiagram,
-	report: RenderReport | undefined,
-	themed?: { unappliedTransforms: string[]; alphaDropped: boolean },
-	approximate?: string,
-	locale: EditorLocale = 'en',
-): string[] {
-	const notes = [diagram.notice];
-	for (const issue of diagram.issues) notes.push(`${issue.code}: ${issue.message}`);
-	if (report?.approximatedGeometries?.length)
-		notes.push(`Shapes drawn as rectangles: ${report.approximatedGeometries.join(', ')}.`);
-	if (report?.approximatedFills?.length)
-		notes.push(`Fills approximated: ${report.approximatedFills.join(', ')}.`);
-	// Counted notes, one key per count form (as `dyn.line` / `dyn.lines`), in every locale.
-	const counted = (n: number, key: 'flat3d' | 'approximate3d') =>
-		translateTemplate(locale, `smartart.note.${key}.${n === 1 ? 'one' : 'other'}`, { n });
-	if (report?.flattened3d) notes.push(counted(report.flattened3d, 'flat3d'));
-	if (report?.approximated3d) notes.push(counted(report.approximated3d, 'approximate3d'));
-	if (themed?.alphaDropped) notes.push('Transparent colours are drawn opaque.');
-	if (themed?.unappliedTransforms.length)
-		notes.push(`Colour transforms not applied: ${themed.unappliedTransforms.join(', ')}.`);
-	notes.push(
-		approximate ?? 'Shown read-only from the saved drawing; not recomputed and not Word-identical.',
-	);
-	return notes.filter(Boolean);
 }
 
 function box(node: ProseMirrorNode, diagram: DocxDiagram): HTMLElement {
@@ -109,7 +43,8 @@ function box(node: ProseMirrorNode, diagram: DocxDiagram): HTMLElement {
 	return dom;
 }
 
-function placeholder(diagram: DocxDiagram): HTMLElement {
+/** A labelled box listing the node text, for a diagram with no drawing to show. */
+export function smartArtPlaceholder(diagram: DocxDiagram): HTMLElement {
 	const body = document.createElement('span');
 	body.className = 'dve-smartart-placeholder';
 	const heading = document.createElement('span');
@@ -143,7 +78,6 @@ export function smartArtNodeView(
 	locale: EditorLocale = 'en',
 	pictureResolver?: (partName: string) => string | undefined,
 ): NodeView {
-	void registerSmartArt().catch(() => undefined);
 	const dom = box(node, diagram);
 	const info = document.createElement('button');
 	info.type = 'button';
@@ -162,68 +96,17 @@ export function smartArtNodeView(
 		panel.hidden = !panel.hidden;
 		info.setAttribute('aria-expanded', String(!panel.hidden));
 	});
-
-	let themed: ReturnType<typeof themeDrawing> | undefined;
-	const writeNotes = (report?: RenderReport) => {
-		const list = document.createElement('ul');
-		for (const note of [
-			...diagramNotes(diagram, report, themed, approximate, locale),
-			...(preview?.issues.map((issue) => `${issue.code}: ${issue.message}`) ?? []),
-		]) {
-			const item = document.createElement('li');
-			item.textContent = translate(locale, note as LocalizationKey);
-			list.append(item);
-		}
-		panel.replaceChildren(list);
-		dom.title = diagram.notice;
-	};
-
-	const cached =
-		(diagram.rendering === 'cached-drawing' || diagram.rendering === 'generated-drawing') &&
-		(diagram.drawing?.shapes.length ?? 0) > 0
-			? diagram.drawing
-			: undefined;
-	const preview = cached ? undefined : previewDocxDiagram(diagram, theme);
-	const drawing = cached ?? preview?.drawing;
-	const approximate = cached
-		? undefined
-		: translate(locale, 'Drawn with an approximate layout computed here; not Word-identical.');
-	if (drawing) {
-		dom.dataset.rendering = cached ? diagram.rendering : (preview?.mode ?? 'placeholder');
-		themed = themeDrawing(drawing, theme);
-		const element = document.createElement('office-ui-smartart') as SmartArtElement;
-		element.className = 'dve-smartart-drawing';
-		element.setAttribute('label', diagramLabel(node, diagram));
-		const frameWidth = diagram.extentEmu.width / EMU_PER_PX;
-		const frameHeight = diagram.extentEmu.height / EMU_PER_PX;
-		element.addEventListener('office-smartart-render', (event) => {
-			// The renderer fits the shapes' bounding box; scale the whole frame to the run size instead.
-			const svg = element.shadowRoot?.querySelector('svg');
-			if (svg && frameWidth > 0 && frameHeight > 0) {
-				svg.setAttribute('viewBox', `0 0 ${frameWidth} ${frameHeight}`);
-				svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-				svg.style.height = '100%';
-			}
-			writeNotes((event as CustomEvent<RenderReport>).detail);
-		});
-		writeNotes();
-		element.schemeColors =
-			diagram.rendering === 'generated-drawing'
-				? { ...DEFAULT_GENERATED_DIAGRAM_SCHEME, ...themed.schemeColors }
-				: themed.schemeColors;
-		element.schemeFonts = {
-			...(theme?.fonts.major.latin ? { major: theme.fonts.major.latin } : {}),
-			...(theme?.fonts.minor.latin ? { minor: theme.fonts.minor.latin } : {}),
-		};
-		if (pictureResolver) element.pictureResolver = pictureResolver;
-		element.drawing = themed.drawing;
-		dom.append(element);
-	} else {
-		dom.classList.add('dve-smartart-box');
-		dom.append(placeholder(diagram));
-		writeNotes();
-	}
 	dom.append(info, panel);
+	const parts = { dom, info, panel, node, diagram, theme, locale, pictureResolver };
+	const draw = (kit: SmartArtKit) => kit.renderSmartArtView(parts);
+	const kit = loadedSmartArtKit();
+	if (kit) draw(kit);
+	else
+		loadSmartArtKit().then(draw, () => {
+			// Offline before the SmartArt UI arrived: the node text, as for a diagram with no drawing.
+			dom.classList.add('dve-smartart-box');
+			dom.insertBefore(smartArtPlaceholder(diagram), info);
+		});
 	return {
 		dom,
 		selectNode: () => dom.classList.add('dve-smartart-selected'),

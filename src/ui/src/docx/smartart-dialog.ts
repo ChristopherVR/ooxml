@@ -13,7 +13,6 @@ import {
 } from '../smartart/smartart-picker';
 import { dialogButton } from './dialog-fields';
 import {
-	createDialogShell,
 	dialogActions,
 	isDialogOpen,
 	localizeDialog,
@@ -21,6 +20,7 @@ import {
 	setDialogOpen,
 } from './dialog-shell';
 import { translate, type EditorLocale, type LocalizationKey } from './localization';
+import { createSmartArtDialogShell } from './smartart-slot';
 
 type Picker = HTMLElement & {
 	categories: { id: string; label: string; description?: string }[];
@@ -38,10 +38,15 @@ export interface SmartArtDialog {
 	setLocale(locale: EditorLocale): void;
 }
 
-/** The dialog; `restoreFocus` runs when it closes. */
-export function createSmartArtDialog(restoreFocus: () => void): SmartArtDialog {
+/**
+ * The dialog; `restoreFocus` runs when it closes. It fills `element`, a shell the editor placed
+ * before the SmartArt UI loaded, or a new one.
+ */
+export function createSmartArtDialog(
+	restoreFocus: () => void,
+	element: HTMLElement = createSmartArtDialogShell(),
+): SmartArtDialog {
 	defineSmartArtPicker();
-	const element = createDialogShell('Choose a SmartArt Graphic', 'dve-smartart-dialog');
 	const picker = document.createElement('office-ui-smartart-picker') as Picker;
 	picker.className = 'dve-smartart-picker';
 	const cancel = dialogButton('Cancel');

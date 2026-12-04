@@ -3,20 +3,18 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { history, undo } from 'prosemirror-history';
-import { EditorState, NodeSelection } from 'prosemirror-state';
+import { EditorState, NodeSelection, Selection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { diagramsIn, loadDocx, type Paragraph } from 'ooxml-core/docx';
 import { docToModel, modelToDoc } from './model-adapter';
 import { createRibbon } from './ribbon';
 import { panelOf, isTabHidden } from './ribbon-tab-api';
 import { syncSmartArtDesign } from './smartart-design-ribbon';
-import {
-	diagramOutline,
-	runDiagramEdit,
-	selectedDiagram,
-	setDiagramNodeText,
-} from './smartart-commands';
+import { diagramOutline, runDiagramEdit, setDiagramNodeText } from './smartart-commands';
 import { SmartArtController } from './smartart-controller';
+import { loadSmartArtKit } from './smartart-loader';
+import { selectedDiagram } from './smartart-selection';
+import { SmartArtSlot } from './smartart-slot';
 
 const fixture = () =>
 	new Uint8Array(
@@ -94,6 +92,56 @@ describe('SmartArt editing in the Word editor', () => {
 		expect(panel.querySelector<HTMLButtonElement>('[aria-label="Promote"]')!.disabled).toBe(false);
 		syncSmartArtDesign(ribbon, view.state, false, false);
 		expect(panel.querySelector<HTMLButtonElement>('[aria-label="Promote"]')!.disabled).toBe(true);
+	});
+
+	it('leaves the SmartArt Design galleries alone while no SmartArt is selected', async () => {
+		const { view } = await editor();
+		await loadSmartArtKit();
+		const ribbon = createRibbon('en');
+		const gallery = ribbon.querySelector('[data-smartart-format="colors"]')!;
+		let writes = 0;
+		Object.defineProperty(gallery, 'state', {
+			configurable: true,
+			get: () => undefined,
+			set: () => {
+				writes++;
+			},
+		});
+		const typing = view.state.apply(view.state.tr.setSelection(Selection.atStart(view.state.doc)));
+		// Every keystroke refreshes the ribbon; with no SmartArt selected the galleries are not built.
+		for (let key = 0; key < 5; key++) syncSmartArtDesign(ribbon, typing, true, false);
+		expect(writes).toBe(0);
+		syncSmartArtDesign(ribbon, view.state, true, false);
+		expect(writes).toBe(1);
+		syncSmartArtDesign(ribbon, view.state, true, false);
+		expect(writes).toBe(1);
+		syncSmartArtDesign(ribbon, typing, true, false);
+		expect(writes).toBe(2);
+		expect(isTabHidden(panelOf(ribbon, 'smartart-design')!)).toBe(true);
+	});
+
+	it('loads the SmartArt UI on the first command and adopts the pane and dialog placed before', async () => {
+		const { view } = await editor();
+		const slot = new SmartArtSlot({
+			view: () => view,
+			contentWidth: () => 600,
+			stage: () => {},
+			reportError: (error) => {
+				throw error;
+			},
+			refresh: () => {},
+		});
+		document.body.append(slot.pane, slot.dialog.element);
+		expect(slot.textPaneOpen).toBe(false);
+		expect(slot.handle({ type: 'help' })).toBe(false);
+		expect(slot.handle({ type: 'smartArt', key: 'textPane' })).toBe(true);
+		const controller = await slot.load();
+		expect(controller.pane).toBe(slot.pane);
+		expect(slot.textPaneOpen).toBe(true);
+		expect(slot.pane.hidden).toBe(false);
+		expect(slot.dialog.element.querySelector('office-ui-smartart-picker')).not.toBeNull();
+		slot.pane.remove();
+		slot.dialog.element.remove();
 	});
 
 	it('drives the text pane: Enter adds, Tab demotes, Backspace on an empty line removes', async () => {

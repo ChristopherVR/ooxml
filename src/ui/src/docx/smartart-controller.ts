@@ -2,7 +2,8 @@
 // pane (`SmartArtTextPaneController`, which Excel uses too), wired to the core's editing
 // operations. The layout, colour and quick-style definitions a new or re-laid-out diagram needs
 // come from `ooxml-core/diagram/builtin`, loaded on first use (its 176 layouts are large), and are
-// staged as pending media for the save.
+// staged as pending media for the save. The controller itself loads with the SmartArt UI
+// (`smartart-kit.ts`); until then the editor holds `smartart-slot.ts`.
 import type { EditorView } from 'prosemirror-view';
 import type { DiagramInsertPreset } from 'ooxml-core/diagram/ui';
 import {
@@ -20,9 +21,9 @@ import {
 	insertDiagram,
 	replaceDiagram,
 	runDiagramEdit,
-	selectedDiagram,
 	setDiagramNodeText,
 } from './smartart-commands';
+import { selectedDiagram } from './smartart-selection';
 import { createSmartArtDialog, type SmartArtDialog } from './smartart-dialog';
 
 type SmartArtKey = Extract<RibbonAction, { type: 'smartArt' }>['key'];
@@ -52,8 +53,15 @@ export class SmartArtController {
 	/** Whether the last pane edit came from a ribbon command (focus returns to the document). */
 	private refocus = false;
 
-	constructor(private readonly host: SmartArtHost) {
-		this.dialog = createSmartArtDialog(() => focusView(host.view()));
+	/**
+	 * `placed` holds the text pane and dialog elements the editor mounted before this module loaded
+	 * (`smartart-slot.ts`); the controller adopts them instead of creating its own.
+	 */
+	constructor(
+		private readonly host: SmartArtHost,
+		placed: { pane?: HTMLElement; dialog?: HTMLElement } = {},
+	) {
+		this.dialog = createSmartArtDialog(() => focusView(host.view()), placed.dialog);
 		this.text = new SmartArtTextPaneController(
 			document,
 			{
@@ -77,6 +85,7 @@ export class SmartArtController {
 				},
 			},
 			'dve-smartart-text-pane',
+			placed.pane,
 		);
 	}
 

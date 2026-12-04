@@ -21,7 +21,7 @@ import { frDocumentInspector } from './document-inspector';
 import { frLineNumbers } from './line-numbers';
 import { frObjects } from './objects';
 import { frShapes } from '../../ribbon/shape-names';
-import { frSmartArt } from './smartart';
+import { frSmartArt } from './smartart-translations';
 import { frCharts } from './charts';
 import type { BaseLocaleStrings } from './en';
 import { frApp } from './fr-app';

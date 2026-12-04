@@ -21,7 +21,7 @@ import { deDocumentInspector } from './document-inspector';
 import { deLineNumbers } from './line-numbers';
 import { deObjects } from './objects';
 import { deShapes } from '../../ribbon/shape-names';
-import { deSmartArt } from './smartart';
+import { deSmartArt } from './smartart-translations';
 import { deCharts } from './charts';
 import type { BaseLocaleStrings } from './en';
 import { deApp } from './de-app';

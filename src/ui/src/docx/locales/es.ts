@@ -21,7 +21,7 @@ import { esDocumentInspector } from './document-inspector';
 import { esLineNumbers } from './line-numbers';
 import { esObjects } from './objects';
 import { esShapes } from '../../ribbon/shape-names';
-import { esSmartArt } from './smartart';
+import { esSmartArt } from './smartart-translations';
 import { esCharts } from './charts';
 import type { BaseLocaleStrings } from './en';
 import { esApp } from './es-app';

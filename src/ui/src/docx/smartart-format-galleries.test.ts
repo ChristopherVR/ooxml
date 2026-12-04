@@ -9,7 +9,8 @@ vi.mock('ooxml-core/diagram/builtin', () => {
 	};
 });
 
-import { smartArtFormatGallery, syncSmartArtFormatGalleries } from './smartart-format-galleries';
+import { smartArtFormatGallery } from './smartart-design-ribbon';
+import { syncSmartArtFormatGalleries } from './smartart-format-galleries';
 
 const COLORS = 'urn:microsoft.com/office/officeart/2005/8/colors/accent0_1';
 

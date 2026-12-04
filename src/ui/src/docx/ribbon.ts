@@ -22,8 +22,7 @@ import { buildArrangeGroup, textDirectionMenu } from './arrange-ribbon';
 import { group } from './ribbon-parts';
 import { buildShapeFormatPanel } from './shape-format-ribbon';
 import { buildPictureFormatPanel } from './picture-format-ribbon';
-import { buildSmartArtDesignPanel } from './smartart-design-ribbon';
-import { syncSmartArtFormatGalleries } from './smartart-format-galleries';
+import { buildSmartArtDesignPanel, localizeSmartArtGalleries } from './smartart-design-ribbon';
 import { buildChartDesignPanel } from './chart-design-ribbon';
 import { buildEquationPanel } from './equation-tab';
 import { panelOf, panelsOf, setTabHidden } from './ribbon-tab-api';
@@ -171,7 +170,7 @@ export function setRibbonLocale(root: HTMLElement, value: string): void {
 	const locale = normalizeEditorLocale(value);
 	root.dataset.editorLocale = locale;
 	localizeElement(root, locale);
-	syncSmartArtFormatGalleries(root);
+	localizeSmartArtGalleries(root);
 	// The tab row is drawn by the shared ribbon from the panels' labels, so translate those.
 	// A host's add-in tab keeps the label the host gave it.
 	for (const panel of panelsOf(root))

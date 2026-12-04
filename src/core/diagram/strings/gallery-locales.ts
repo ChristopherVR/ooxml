@@ -1,7 +1,8 @@
 // The SmartArt gallery dictionaries of each translated locale (see ./gallery.ts). The values are
 // PowerPoint's `pptx.gallery.smartArtColors.*` and `pptx.gallery.smartArtStyles.*` translations;
 // agent-authored, not verified against Office's localized gallery names.
-import { galleryStrings, type GalleryStrings } from './gallery';
+import type { GalleryStrings } from './gallery';
+import { galleryStrings } from './gallery-templates';
 
 export const galleryFr: GalleryStrings = galleryStrings({
 	changeColors: 'Modifier les couleurs',

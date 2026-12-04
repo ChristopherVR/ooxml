@@ -21,7 +21,7 @@ import { zhConvertNotes } from './convert-notes';
 import { zhDocumentInspector } from './document-inspector';
 import { zhObjects } from './objects';
 import { zhShapes } from '../../ribbon/shape-names';
-import { zhSmartArt } from './smartart';
+import { zhSmartArt } from './smartart-translations';
 import { zhCharts } from './charts';
 import type { BaseLocaleStrings } from './en';
 import { zhCNApp } from './zh-CN-app';

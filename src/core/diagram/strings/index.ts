@@ -4,17 +4,18 @@
 // so Word and Excel show the same translations. Keys are the English UI text; catalogue names use
 // `smartart.*` keys so they never collide with other text.
 import { de } from './de';
-import { en as enUi, type DiagramUiStrings as UiStrings } from './en';
+import type { DiagramUiStrings as UiStrings } from './en';
+import { DIAGRAM_UI_STRINGS_EN as en } from './en-all';
 import { es } from './es';
 import { fr } from './fr';
-import { galleryEn, type GalleryStrings } from './gallery';
+import type { GalleryStrings } from './gallery';
 import { galleryDe, galleryEs, galleryFr, galleryZhCN } from './gallery-locales';
 import { zhCN } from './zh-CN';
 
 /** Every SmartArt UI string key; each locale has them all. */
 export type DiagramUiStrings = UiStrings & GalleryStrings;
 
-const en = { ...enUi, ...galleryEn } as const;
+export { DIAGRAM_UI_STRINGS_EN } from './en-all';
 
 /** The SmartArt UI strings by locale; English keeps its literal values (keys of dictionaries). */
 export const DIAGRAM_UI_STRINGS: {
