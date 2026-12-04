@@ -132,6 +132,22 @@ describe('createFontFileMeasurer', () => {
 		expect(width('\u00e6')).toBeCloseTo(0.6 * 20, 6);
 	});
 
+	it('gives Office fonts the line height and ascent Word lays them out on', () => {
+		const estimate = createEstimatedMeasurer();
+		const em = (family: string) => ({
+			height: estimate.lineHeightOf({ family, sizePx: 100 }) / 100,
+			ascent: (estimate.ascentOf?.({ family, sizePx: 100 }) ?? 0) / 100,
+		});
+		// The leading the hhea line gap adds past the Windows metrics goes above the ascent, as for
+		// the Liberation files above (Word: Arial 10 pt single lines advance 11.5 pt).
+		expect(em('Arial').height).toBeCloseTo(2355 / 2048, 3);
+		expect(em('Arial').ascent).toBeCloseTo((1854 + 67) / 2048, 3);
+		expect(em('Times New Roman').height).toBeCloseTo(2355 / 2048, 3);
+		// Calibri's Windows metrics already hold its gap.
+		expect(em('Calibri').height).toBeCloseTo(2500 / 2048, 3);
+		expect(em('Calibri').ascent).toBeCloseTo(1950 / 2048, 3);
+	});
+
 	it('estimates fullwidth and halfwidth East Asian glyphs at their nominal advances', () => {
 		const estimate = createEstimatedMeasurer();
 		const font = { family: 'Uninstalled', sizePx: 20, bold: true };
