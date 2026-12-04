@@ -137,6 +137,76 @@ describe('PDF import picture placement (#568, #569)', () => {
 	});
 });
 
+describe('PDF import picture past the bottom margin', () => {
+	it('anchors a tall picture that runs below the lowest text of the document', async () => {
+		const H = 842;
+		const rgb = new Uint8Array([0, 80, 160, 0, 80, 160, 0, 80, 160, 0, 80, 160]);
+		const line = (top: number, n: number) =>
+			`BT /F1 11 Tf 71 ${H - top} Td (Lorem ipsum dolor sit amet, line ${n} of the body.) Tj ET`;
+		// Page 1 is full down to 770 pt; page 2 holds a few lines and, under them, a decoration that
+		// runs from 255 pt down to the bottom edge of the page.
+		const page1 = Array.from({ length: 48 }, (_, i) => line(80 + i * 14.5, i + 1)).join('\n');
+		const page2 =
+			Array.from({ length: 8 }, (_, i) => line(120 + i * 14.5, i + 49)).join('\n') +
+			`\nq 182 0 0 586 412 0 cm /Im1 Do Q`;
+		const pdf = buildPdf([
+			'<< /Type /Catalog /Pages 2 0 R >>',
+			'<< /Type /Pages /Count 2 /Kids [5 0 R 7 0 R] >>',
+			'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+			stream(
+				'/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8',
+				rgb,
+			),
+			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 ${H}] /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> /Contents 6 0 R >>`,
+			stream('', page1),
+			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 ${H}] /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> /Contents 8 0 R >>`,
+			stream('', page2),
+		]);
+		const { model } = await importPdf(pdf);
+		const runs = model.blocks.flatMap((block) => (block.type === 'paragraph' ? block.runs : []));
+		const image = runs.find((r) => r.image)?.image;
+		expect(image).toBeDefined();
+		expect(image?.anchored).toBe(true);
+	});
+	const onePage = (ops: string[]) =>
+		buildPdf([
+			'<< /Type /Catalog /Pages 2 0 R >>',
+			'<< /Type /Pages /Count 1 /Kids [5 0 R] >>',
+			'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+			stream(
+				'/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8',
+				new Uint8Array([0, 80, 160, 0, 80, 160, 0, 80, 160, 0, 80, 160]),
+			),
+			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> /Contents 6 0 R >>`,
+			stream('', ops.join('\n')),
+		]);
+	const imageOf = async (pdf: Uint8Array) => {
+		const { model } = await importPdf(pdf);
+		const runs = model.blocks.flatMap((block) => (block.type === 'paragraph' ? block.runs : []));
+		return runs.find((r) => r.image)?.image;
+	};
+	// Text from 100 pt down to 300 pt on the only page.
+	const shortText = Array.from(
+		{ length: 15 },
+		(_, i) =>
+			`BT /F1 11 Tf 71 ${842 - (100 + i * 14)} Td (Lorem ipsum dolor sit amet, line ${i + 1}.) Tj ET`,
+	);
+
+	it('keeps a figure under the text of a short one-page document in the flow', async () => {
+		// The figure ends at 500 pt, far below the text but well above the bottom margin, which on
+		// a single page is no deeper than the top one.
+		const image = await imageOf(onePage([...shortText, 'q 300 0 0 180 71 342 cm /Im1 Do Q']));
+		expect(image).toBeDefined();
+		expect(image?.anchored).toBeFalsy();
+	});
+
+	it('anchors a decoration that runs down to the edge of a one-page document', async () => {
+		const image = await imageOf(onePage([...shortText, 'q 182 0 0 442 412 0 cm /Im1 Do Q']));
+		expect(image).toBeDefined();
+		expect(image?.anchored).toBe(true);
+	});
+});
+
 describe('PDF import picture beside text', () => {
 	it('anchors a picture that shares its rows with a line of text beside it', async () => {
 		const pdf = pdfWithImage([

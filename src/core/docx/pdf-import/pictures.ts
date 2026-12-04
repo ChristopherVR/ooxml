@@ -46,6 +46,8 @@ interface Box {
 
 /** How far above and below a picture its column's text is looked for, points. */
 const COLUMN_REACH = 60;
+/** How far past the bottom margin a picture must reach to be floating, points. */
+const MARGIN_REACH = 12;
 /** The narrowest white gap between a picture and text that reads as a column gutter, points. */
 const MIN_GUTTER = 12;
 
@@ -82,6 +84,26 @@ function acrossGutter(picture: PlacedPicture, box: Box, lines: readonly Line[]):
  */
 export function anchorPagePictures(pages: PicturePage[]): Map<number, PictureBlock[]> {
 	const pageAnchors = new Map<number, PictureBlock[]>();
+	// The bottom margin the document gets (`sectionFor`): the room under its lowest text, which on
+	// a single page, where the text stops wherever the document ends, is no deeper than the room
+	// above its highest text. An inline picture cannot run past it, so one that does (a decoration
+	// down to the page edge) was floating.
+	const textPages = pages.flatMap((page) => {
+		const boxes = [...page.lines, ...page.tables];
+		return boxes.length ? [{ page, boxes }] : [];
+	});
+	const roomBelow = Math.min(
+		...textPages.map(
+			({ page, boxes }) => page.height - Math.max(...boxes.map((box) => box.bottom)),
+		),
+	);
+	const bottomMargin =
+		pages.length === 1
+			? Math.min(
+					roomBelow,
+					...textPages.map(({ boxes }) => Math.min(...boxes.map((box) => box.top))),
+				)
+			: roomBelow;
 	for (const page of pages) {
 		if (page.scanned || (!page.lines.length && !page.tables.length)) continue;
 		const bodyTop = Math.min(
@@ -128,7 +150,15 @@ export function anchorPagePictures(pages: PicturePage[]): Map<number, PictureBlo
 						Math.min(box.bottom, bottom) - Math.max(box.top, picture.top) > 2 &&
 						!acrossGutter(picture, box, page.lines),
 				);
-			if (isBackground || (nearTop && (aboveBody || sender.length)) || overText || beside) {
+			const pastMargin =
+				!isBackground && picture.top + picture.height > page.height - bottomMargin + MARGIN_REACH;
+			if (
+				isBackground ||
+				(nearTop && (aboveBody || sender.length)) ||
+				overText ||
+				beside ||
+				pastMargin
+			) {
 				anchored.push({
 					...picture,
 					anchor: { x: picture.x, y: picture.top, behindDoc: isBackground },
