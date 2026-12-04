@@ -24,6 +24,15 @@ describe('readStyleRules', () => {
 		).toEqual(['a', 'q', '@font-face']);
 	});
 
+	it('ignores braces in quoted strings and escapes', () => {
+		const rules = readStyleRules(
+			`<style>p{font-family:"a{b"} q{c:d} r{content:'}'} s{e:"\\"{"} t{f:"open\n} u{g:h}</style>`,
+		);
+		expect(rules.map((rule) => rule.selector)).toEqual(['p', 'q', 'r', 's', 't', 'u']);
+		expect(rules[0]!.declarations.get('font-family')).toBe('"a{b"');
+		expect(rules[1]!.declarations.get('c')).toBe('d');
+	});
+
 	it('stops at an unclosed block and at the rule limit', () => {
 		expect(selectors('<style>a{} b{color:red')).toEqual(['a']);
 		expect(selectors(`<style>${'a{}'.repeat(100)}</style>`, 10)).toHaveLength(10);

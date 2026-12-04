@@ -84,12 +84,12 @@ function readCssRules(css: string, rules: CssRule[], maxRules: number): boolean 
 		const stray = css.lastIndexOf('}', open);
 		if (stray >= at) at = stray + 1;
 		at = afterStatements(css, at, open);
-		const close = blockEnd(css, open);
+		const { close, nested } = blockEnd(css, open);
 		if (close < 0) return true;
 		const body = css.slice(open + 1, close);
 		const selector = css.slice(at, open).replace(/\s+/g, ' ').trim();
 		at = close + 1;
-		if (!selector || body.includes('{')) continue;
+		if (!selector || nested) continue;
 		rules.push({ selector, declarations: parseDeclarations(body) });
 	}
 	return true;
@@ -107,15 +107,26 @@ function afterStatements(css: string, from: number, open: number): number {
 	return start;
 }
 
-/** Index of the `}` that closes the block opened at `open`, nested blocks included, or -1. */
-function blockEnd(css: string, open: number): number {
+/**
+ * The `}` that closes the block opened at `open`, nested blocks included (or -1), and whether
+ * the block holds a nested one. Braces in quoted strings do not count; a string ends at its
+ * quote, an escape skips one character, and a line break ends an unclosed string, as in CSS.
+ */
+function blockEnd(css: string, open: number): { close: number; nested: boolean } {
 	let depth = 0;
+	let nested = false;
+	let quote = '';
 	for (let index = open; index < css.length; index++) {
 		const char = css[index];
-		if (char === '{') depth++;
-		else if (char === '}' && --depth === 0) return index;
+		if (char === '\\') index++;
+		else if (quote) {
+			if (char === quote || char === '\n') quote = '';
+		} else if (char === '"' || char === "'") quote = char;
+		else if (char === '{') {
+			if (++depth > 1) nested = true;
+		} else if (char === '}' && --depth === 0) return { close: index, nested };
 	}
-	return -1;
+	return { close: -1, nested };
 }
 
 /**
