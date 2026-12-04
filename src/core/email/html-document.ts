@@ -37,6 +37,7 @@ const HEADER_CSS = `body{margin:0;padding:24px;font-family:Calibri,Arial,sans-se
 .ooxml-email-fields td{padding:0}
 .ooxml-email-text{white-space:pre-wrap;font-family:Consolas,'Courier New',monospace;margin:0}
 .ooxml-email-picture{font-style:italic}
+div.ooxml-email-body{position:relative!important;overflow:auto!important;contain:paint!important;isolation:isolate!important}
 @media print{body{padding:0}}`;
 
 const CSP =

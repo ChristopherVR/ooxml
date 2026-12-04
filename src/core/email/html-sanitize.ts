@@ -1,6 +1,7 @@
 // A mail body's HTML made safe to open in a browser, without a DOM: an allow-list of elements and
 // attributes, inline styles and `<style>` rules without anything that loads or runs (`url()`,
-// `expression()`, `@import`, escapes, `position`), links only to web, mail and telephone
+// `expression()`, `@import`, escapes, `position`, and what moves a box out of its place: transforms,
+// `z-index`, filters and negative margins), links only to web, mail and telephone
 // addresses, and pictures only as `data:` URLs (`cid:` pictures are inlined by the caller; a
 // picture on the web becomes its description). Scripts, event handlers, forms, frames, objects
 // and embedded documents never pass; the shared tokenizer drops their content.
@@ -35,11 +36,22 @@ const escapeText = (text: string) =>
 	text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export const escapeHtml = (text: string) => escapeText(text).replace(/"/g, '&quot;');
 
+/** Whether `value` ends inside a quoted string, which would let it run into what follows. */
+function unbalancedQuotes(value: string): boolean {
+	let quote = '';
+	for (const char of value)
+		if (quote) {
+			if (char === quote) quote = '';
+		} else if (char === '"' || char === "'") quote = char;
+	return quote !== '';
+}
+
 /** A CSS value that cannot load, run or escape its declaration. */
 function safeValue(value: string): boolean {
 	if (
 		value.length > 1024 ||
-		/[\\<>{}@]|\/\*|expression|javascript:|vbscript:|binding|behavior/i.test(value)
+		/[\\<>{}@]|\/\*|expression|javascript:|vbscript:|binding|behavior/i.test(value) ||
+		unbalancedQuotes(value)
 	)
 		return false;
 	for (const call of value.matchAll(/([a-z-]*)\s*\(/gi))
@@ -47,11 +59,24 @@ function safeValue(value: string): boolean {
 	return true;
 }
 
-/** Declarations as a style attribute, unsafe ones dropped. */
+/**
+ * Properties that take a box out of its place, so the body could paint over the trusted header
+ * above it: positioning, transforms, stacking and filters.
+ */
+const MOVING =
+	/^(?:position|inset(?:-.*)?|transform(?:-.*)?|translate|rotate|scale|zoom|z-index|filter|backdrop-filter|perspective(?:-.*)?|offset(?:-.*)?)$/;
+
+/** A margin that pulls its box up or sideways over what comes before it. */
+const negativeMargin = (name: string, value: string) =>
+	name.startsWith('margin') && /-|calc\s*\(/i.test(value);
+
+/** Declarations as a style attribute, unsafe ones dropped. `!important` is dropped too. */
 export function sanitizeStyle(style: string): string {
 	const out: string[] = [];
-	for (const [name, value] of parseDeclarations(style)) {
-		if (!/^-?[a-z][a-z-]{0,40}$/.test(name) || name === 'position' || !safeValue(value)) continue;
+	for (const [name, raw] of parseDeclarations(style)) {
+		const value = raw.replace(/\s*!\s*important\s*$/i, '');
+		if (!/^-?[a-z][a-z-]{0,40}$/.test(name) || MOVING.test(name) || !safeValue(value)) continue;
+		if (negativeMargin(name, value)) continue;
 		out.push(`${name}:${value}`);
 	}
 	return out.join(';');
@@ -62,7 +87,7 @@ export function safeHref(href: string): string | undefined {
 	// Browsers ignore control characters and white space inside a scheme.
 	const compact = href.replace(/[\u0000- \u007f]+/g, '');
 	return /^(?:https?:|mailto:|tel:|#)/i.test(compact) && compact.length <= 2048
-		? href.trim()
+		? compact
 		: undefined;
 }
 

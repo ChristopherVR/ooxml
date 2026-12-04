@@ -97,10 +97,36 @@ describe('exportEmailHtml', () => {
 					'<table background="https://a.test/t.png"><tr><td style="position:fixed;top:0">y</td></tr></table>',
 			),
 		);
-		expect(html).not.toMatch(/a\.test|expression|@import|behavior|position|<link/i);
+		expect(html).not.toMatch(/a\.test|expression|@import|behavior|position:fixed|<link/i);
 		expect(html).toContain('<p style="color:blue">x</p>');
 		expect(html).toContain('.ooxml-email-body p { color:red }');
 		expect(html).not.toContain('td p');
+	});
+
+	it('keeps the body in its own box, below the header it cannot paint over', async () => {
+		const { html } = await exportEmailHtml(
+			message(
+				'<style>html{margin-top:-500px} body{overflow:visible!important;contain:none} p{z-index:9;filter:blur(1px)}</style>' +
+					'<div style="translate:0 -400px;transform:translateY(-400px);rotate:5deg;scale:2;zoom:3;inset:0;inset-block-start:0;margin:-20px 0 0;margin-top:calc(0px - 9px);opacity:.5;float:left;color:red">x</div>',
+			),
+		);
+		expect(html).toContain(
+			'div.ooxml-email-body{position:relative!important;overflow:auto!important;contain:paint!important;isolation:isolate!important}',
+		);
+		const body = html.slice(html.indexOf('<div class="ooxml-email-body">'));
+		expect(body).toContain('<div style="opacity:.5;float:left;color:red">x</div>');
+		const sheet = html.slice(html.indexOf('@media print'), html.indexOf('</style>'));
+		expect(sheet).not.toMatch(/margin|z-index|filter|!important/);
+		expect(sheet).toContain('.ooxml-email-body { overflow:visible;contain:none }');
+	});
+
+	it('compacts link targets and refuses values with an open quote', async () => {
+		const html = await body(
+			'<a href=" https://exa mple.test/\tx ">a</a><p style="font-family:&quot;a;color:red">b</p><p style="font-family:\'A B\', &quot;C\'s&quot;">c</p>',
+		);
+		expect(html).toContain('href="https://example.test/x"');
+		expect(html).toContain('<p>b</p>');
+		expect(html).toContain('font-family:\'A B\', &quot;C\'s&quot;');
 	});
 
 	it('removes forms, frames, objects, base and meta elements', async () => {

@@ -102,8 +102,11 @@ GIF, WebP and BMP, recognised by their bytes); a picture on the web is replaced 
 description (reported as `remote-picture`). The body is sanitised with an allow-list: no scripts,
 event handlers, forms, frames, objects, embeds, media, `base` or `meta` elements; links only to
 `http:`, `https:`, `mailto:`, `tel:` and in-page anchors; styles without `url()`, `expression()`,
-`@import`, escapes or `position`; `id`s dropped. `<style>` rules with simple selectors are kept,
-sanitised and scoped to the body element. A Content Security Policy (`default-src 'none'`, inline
+`@import`, escapes, unbalanced quotes or `!important`, and without what moves a box out of its
+place (`position`, `inset`, transforms, `zoom`, `z-index`, filters, negative margins); `id`s
+dropped. `<style>` rules with simple selectors are kept, sanitised and scoped to the body element.
+The body sits in its own box (`position:relative`, `overflow:auto`, `contain:paint`,
+`isolation:isolate`, set with `!important`), so it cannot paint over the header above it. A Content Security Policy (`default-src 'none'`, inline
 styles and `data:` pictures only) backs the sanitiser up, so the document loads nothing.
 
 ## What is not supported
