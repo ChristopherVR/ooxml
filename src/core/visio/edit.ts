@@ -692,9 +692,12 @@ async function runTransaction(
 			cffMasters.authoredId('separator') !== undefined ||
 			cffMasters.authoredId('swimlane-list') !== undefined ||
 			cffMasters.authoredId('phase-list') !== undefined;
+		// Masters of a chart Visio built are only read by the lane commands; stamping and unstamping
+		// touch only the masters this package wrote. Any other edit of such a drawing works on the
+		// parsed page as it does for every other drawing.
 		const mustClone =
-			!cffMasters.empty ||
 			hasAuthoredCff ||
+			(!cffMasters.empty && commands.some(isVisioSwimlaneEdit)) ||
 			commands.some((command) => command.type === 'reorder-shape' || isVisioGroupEdit(command));
 		for (const [pageId, path] of pages) {
 			const sourceRoot = await visioXml(pkg, path, 'PageContents');

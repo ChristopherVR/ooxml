@@ -67,6 +67,8 @@ export async function assertFormattingDependencies(
 	// `named`: a formula this editor cannot follow counts only when it names a changed cell.
 	// Stencil masters carry such formulas (menus, container lookups, text-driven sizes that
 	// Visio recalculates when it opens the file) on every shape.
+	// The pages do not change while they are inspected.
+	const glueMemo = new WeakMap<Element, ReadonlySet<string>>();
 	const inspect = (root: Element, sourcePageId?: string, named = false) => {
 		for (const node of [root, ...Array.from(root.getElementsByTagName('*'))]) {
 			check();
@@ -79,7 +81,7 @@ export async function assertFormattingDependencies(
 			// literal theme lookup never goes stale when Quick Style selectors change.
 			if (attribute(node, 'V') === 'Themed' && isThemeLookupFormula(source)) continue;
 			// Dynamic glue follows geometry only; text and formatting never feed it.
-			if (isConnectedGlueCell(node, source)) continue;
+			if (isConnectedGlueCell(node, source, glueMemo)) continue;
 			// Native unglued dynamic connectors retain self transform triggers. Jump decoration
 			// does not change endpoint geometry; keep these triggers and their caches intact.
 			const owner = node.parentNode as Element | null;

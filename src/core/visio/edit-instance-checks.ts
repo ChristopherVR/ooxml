@@ -90,11 +90,12 @@ export function assertNoPageDependents(
 		...Array.from(root.getElementsByTagName('*')),
 		...sheets.flatMap((sheet) => [sheet, ...Array.from(sheet.getElementsByTagName('*'))]),
 	];
+	const glueMemo = new WeakMap<Element, ReadonlySet<string>>();
 	for (const node of nodes) {
 		check();
 		if (own.has(node)) continue;
 		const source = executableCellFormula(attribute(node, 'F'));
-		if (!source || !source.includes('!') || isConnectedGlueCell(node, source)) continue;
+		if (!source || !source.includes('!') || isConnectedGlueCell(node, source, glueMemo)) continue;
 		// A container's member list reads none of its members' cells.
 		if (attribute(node, 'N') === 'Relationships' && isRelationshipsOnly(source)) continue;
 		if (![...source.matchAll(/\bSheet\.(\d+)!/gi)].some((match) => changed.has(match[1]!)))

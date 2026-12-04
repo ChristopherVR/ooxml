@@ -153,10 +153,15 @@ export async function replaceInstanceMaster(
 		);
 	// Another shape that computes from this one would read the new master's cells.
 	const mention = new RegExp(`\\bSheet\\.${id}\\s*!`, 'i');
+	const glueMemo = new WeakMap<Element, ReadonlySet<string>>();
 	for (const node of Array.from(root.getElementsByTagName('*'))) {
 		check();
 		const source = executableCellFormula(attribute(node, 'F'));
-		if (source && mention.test(unquotedVisioFormula(source)) && !isConnectedGlueCell(node, source))
+		if (
+			source &&
+			mention.test(unquotedVisioFormula(source)) &&
+			!isConnectedGlueCell(node, source, glueMemo)
+		)
 			refuse('Another shape computes its cells from this stencil shape.');
 	}
 	const size = (sheet: ReturnType<typeof instanceSheet>) =>

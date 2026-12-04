@@ -39,17 +39,39 @@ export function isNativeGlueCell(name: string, formula: string): boolean {
 	);
 }
 
-/** A native glue cell of a top-level connector that its page's Connect rows name as FromSheet. */
-export function isConnectedGlueCell(node: Element, formula: string): boolean {
+/** The shapes a page's Connect rows name as FromSheet. */
+function connectedFromSheets(root: Element): Set<string> {
+	const ids = new Set<string>();
+	for (const container of children(root, 'Connects'))
+		for (const row of children(container, 'Connect')) {
+			const id = attribute(row, 'FromSheet');
+			if (id !== undefined) ids.add(id);
+		}
+	return ids;
+}
+
+/**
+ * A native glue cell of a top-level connector that its page's Connect rows name as FromSheet.
+ * A scan that asks about many cells of an unchanging page passes one `memo` for all of them, so
+ * the page's Connect rows are read once instead of once per cell.
+ */
+export function isConnectedGlueCell(
+	node: Element,
+	formula: string,
+	memo?: WeakMap<Element, ReadonlySet<string>>,
+): boolean {
 	if (node.localName !== 'Cell' || !isNativeGlueCell(attribute(node, 'N') ?? '', formula))
 		return false;
 	const shape = node.parentNode as Element | null;
 	const root = shape?.parentNode?.parentNode as Element | null | undefined;
 	if (shape?.localName !== 'Shape' || root?.localName !== 'PageContents') return false;
 	const id = attribute(shape, 'ID');
-	return children(root, 'Connects').some((container) =>
-		children(container, 'Connect').some((row) => attribute(row, 'FromSheet') === id),
-	);
+	let ids = memo?.get(root);
+	if (!ids) {
+		ids = connectedFromSheets(root);
+		memo?.set(root, ids);
+	}
+	return id !== undefined && ids.has(id);
 }
 
 export interface VisioGluePoint {
