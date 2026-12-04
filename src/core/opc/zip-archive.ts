@@ -1,8 +1,9 @@
 // Browser-and-Node-safe ZIP central-directory indexer, guarded entry inflater, and incremental
 // passthrough ZIP writer. Untouched entries are copied verbatim as raw compressed bytes with their
 // stored CRC-32; only modified or added entries are compressed.
-import { Inflate, deflateSync } from 'fflate';
+import { deflateSync } from 'fflate';
 import { ieeeCrc32 } from '../digest/crc32';
+import { inflateRawCapped } from './inflate-raw';
 import { OFFICE_ZIP_DATE } from './reproducible';
 import { decodeZipPath, safeZipPath } from './zip-headers';
 import {
@@ -484,60 +485,21 @@ export function inflateZipEntry(
 		);
 	}
 
-	const chunks: Uint8Array[] = [];
-	let size = 0;
-	const inflater = new Inflate();
-	inflater.ondata = (chunk) => {
-		size += chunk.byteLength;
-		if (size > declared || size > maxEntryBytes) {
-			chunks.length = 0;
-			throw makeLimitError(
+	// Stops as soon as the entry inflates past its declared size, which the checks above keep
+	// within the part and running-total limits.
+	const out = inflateRawCapped(
+		entry.compressedData,
+		declared,
+		(produced) =>
+			makeLimitError(
 				limits,
 				`${label} part ${entry.name} inflates past its declared size`,
 				maxEntryBytes,
-				size > declared ? 'declaredSize' : 'maxEntryBytes',
-				size,
-			);
-		}
-		if (alreadyRead + size > maxTotalBytes) {
-			chunks.length = 0;
-			throw makeLimitError(
-				limits,
-				`${label} package exceeds the uncompressed content limit`,
-				maxTotalBytes,
-				'maxTotalBytes',
-				alreadyRead + size,
-			);
-		}
-		chunks.push(chunk);
-	};
-
-	const raw = entry.compressedData;
-	// Bound each input slice so a spoofed-header DEFLATE bomb aborts after at most ~512 KiB-4 MiB.
-	const step = Math.min(4096, Math.max(512, Math.ceil(declared / 4)));
-	if (raw.byteLength === 0) {
-		inflater.push(raw, true);
-	} else {
-		for (let pos = 0; pos < raw.byteLength; pos += step) {
-			const end = Math.min(pos + step, raw.byteLength);
-			inflater.push(raw.subarray(pos, end), end >= raw.byteLength);
-		}
-	}
-
-	let out: Uint8Array;
-	if (chunks.length === 0) {
-		out = new Uint8Array(0);
-	} else if (chunks.length === 1) {
-		out = chunks[0]!;
-	} else {
-		out = new Uint8Array(size);
-		let offset = 0;
-		for (let i = 0; i < chunks.length; i++) {
-			const chunk = chunks[i]!;
-			out.set(chunk, offset);
-			offset += chunk.byteLength;
-		}
-	}
+				'declaredSize',
+				produced,
+			),
+		{ maxTransientBytes: maxEntryBytes },
+	);
 
 	if (options.verifyCrc && crc32(out) !== entry.crc) {
 		throw new Error(`${label} part ${entry.name} failed CRC-32 verification`);
