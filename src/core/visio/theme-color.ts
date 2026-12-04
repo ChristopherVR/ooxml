@@ -14,9 +14,16 @@ export function extension(node: Element | undefined, name: string): Element | un
 		themeChildren(ext, name, THEME_NS),
 	)[0];
 }
+/** A saved integer of one to six ASCII digits; anything else is undefined. */
 export function integer(value: string | null | undefined): number | undefined {
-	if (!value || !/^\d{1,6}$/.test(value)) return undefined;
-	return Number(value);
+	if (!value || value.length > 6) return undefined;
+	let result = 0;
+	for (let index = 0; index < value.length; index++) {
+		const digit = value.charCodeAt(index) - 48;
+		if (digit < 0 || digit > 9) return undefined;
+		result = result * 10 + digit;
+	}
+	return result;
 }
 export function colorChoice(node: Element | undefined): Element | undefined {
 	const choices = (node ? elements(node) : []).filter((item) => item.namespaceURI === DRAWING_NS);
@@ -45,6 +52,17 @@ export function parsedColorChoice(node: Element | undefined): DrawingColor | und
 // MS-VSDX 2.3.4.2.22 declares hueMod unused in dynamic themes; the rest stay unresolved.
 const SUPPORTED_TRANSFORMS = new Set(['shade', 'tint', 'alpha']);
 
+export interface DrawingPaint {
+	color: string;
+	opacity: number;
+}
+
+/**
+ * What each colour source resolves to against one colour map, by placeholder colour. Theme
+ * colours and formats are shared by every shape of a drawing, so a read resolves each once.
+ */
+const paints = new WeakMap<object, WeakMap<object, Map<string, DrawingPaint | null>>>();
+
 /**
  * Bounded DrawingML color choices; unsupported transforms never silently disappear. The colour is
  * read and its tint, shade and alpha applied (linear light, document order) by `drawingml`; this
@@ -55,8 +73,25 @@ export function drawingPaint(
 	node: ThemeColorSource | undefined,
 	colors: ReadonlyMap<string, ThemeColorSource>,
 	placeholder?: string,
-	depth = 0,
-): { color: string; opacity: number } | undefined {
+): DrawingPaint | undefined {
+	if (!node) return undefined;
+	let byNode = paints.get(colors);
+	if (!byNode) paints.set(colors, (byNode = new WeakMap()));
+	let byPlaceholder = byNode.get(node);
+	if (!byPlaceholder) byNode.set(node, (byPlaceholder = new Map()));
+	const key = placeholder ?? '';
+	let paint = byPlaceholder.get(key);
+	if (paint === undefined)
+		byPlaceholder.set(key, (paint = resolvePaint(node, colors, placeholder, 0) ?? null));
+	return paint ? { ...paint } : undefined;
+}
+
+function resolvePaint(
+	node: ThemeColorSource | undefined,
+	colors: ReadonlyMap<string, ThemeColorSource>,
+	placeholder: string | undefined,
+	depth: number,
+): DrawingPaint | undefined {
 	if (depth > 8) return undefined;
 	const color = visioColor(node);
 	if (!color || color.transforms.length > 32) return undefined;
@@ -70,13 +105,13 @@ export function drawingPaint(
 	)
 		return undefined;
 	let rgb: string | undefined;
-	let inherited: { color: string; opacity: number } | undefined;
+	let inherited: DrawingPaint | undefined;
 	if (color.kind === 'srgb') rgb = color.value;
 	else if (color.kind === 'system') rgb = color.fallback;
 	else if (color.kind === 'scheme') {
 		if (color.value === 'phClr') rgb = placeholder;
 		else {
-			inherited = drawingPaint(colors.get(color.value), colors, placeholder, depth + 1);
+			inherited = resolvePaint(colors.get(color.value), colors, placeholder, depth + 1);
 			rgb = inherited?.color;
 		}
 	}
