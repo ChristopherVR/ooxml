@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import type { DrawingColor } from '../../../drawingml/types';
+import { drawingColorXml } from '../../../drawingml/write-color';
+import { elements, parseXml } from '../../../xml/index';
 import type { XmlObject } from '../types';
 import {
+	drawingColorObject,
 	readPptxChartStyleDefinition,
 	resolvePptxChartStyleDefinition,
 } from './chart-style-definition-parser';
@@ -119,5 +123,63 @@ describe('parseChartStyleDefinition', () => {
 				parseColor,
 			),
 		).toBeUndefined();
+	});
+});
+
+/** The object tree reading `drawingColorXml(color)` back gave, as resolution used to build it. */
+function viaXml(color: DrawingColor): { element: string; raw: XmlObject } {
+	const element = parseXml(drawingColorXml(color)).documentElement;
+	const raw: XmlObject = {};
+	for (const attribute of Array.from(element.attributes))
+		if (attribute.localName !== 'xmlns' && attribute.prefix !== 'xmlns')
+			raw[`@_${attribute.localName}`] = attribute.value;
+	for (const transform of elements(element))
+		raw[`a:${transform.localName}`] = transform.hasAttribute('val')
+			? { '@_val': transform.getAttribute('val') ?? '' }
+			: {};
+	return { element: element.localName, raw };
+}
+
+describe('drawingColorObject', () => {
+	const colors: DrawingColor[] = [
+		{ kind: 'srgb', value: '4472C4', transforms: [] },
+		{
+			kind: 'scheme',
+			value: 'tx1',
+			transforms: [
+				{ name: 'lumMod', value: '65000' },
+				{ name: 'lumOff', value: '35000' },
+			],
+		},
+		{ kind: 'system', value: 'windowText', fallback: '000000', transforms: [] },
+		{ kind: 'system', value: 'window', transforms: [{ name: 'alpha', value: '50%' }] },
+		{ kind: 'preset', value: 'red', transforms: [{ name: 'inv', value: '' }] },
+		{ kind: 'scrgb', value: '50000,0,100000', transforms: [{ name: 'gamma', value: '' }] },
+		{ kind: 'hsl', value: '120,100%', transforms: [] },
+		{
+			kind: 'scheme',
+			value: 'accent1',
+			transforms: [
+				{ name: 'shade', value: '50000' },
+				{ name: 'satMod', value: '120000' },
+				{ name: 'shade', value: '90000' },
+			],
+		},
+		{ kind: 'srgb', value: 'FF0000', fallback: 'ignored', transforms: [] },
+	];
+	it.each(colors.map((color) => [JSON.stringify(color), color] as const))(
+		'builds what reading the colour XML gave for %s',
+		(_name, color) => {
+			expect(drawingColorObject(color)).toStrictEqual(viaXml(color));
+		},
+	);
+	it('refuses a transform name the XML writer refuses', () => {
+		const color: DrawingColor = {
+			kind: 'srgb',
+			value: '000000',
+			transforms: [{ name: 'a b', value: '' }],
+		};
+		expect(() => drawingColorObject(color)).toThrow('Invalid DrawingML transform');
+		expect(() => drawingColorXml(color)).toThrow('Invalid DrawingML transform');
 	});
 });

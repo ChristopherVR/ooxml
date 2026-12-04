@@ -73,20 +73,23 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (!styleXml) {
 				return undefined;
 			}
-			const style = this.readChartStyleDefinition(styleXml);
-			if (!style) return undefined;
-			return resolvePptxChartStyleDefinition(
-				style,
-				// Through the full colour parser so a `cs:fontRef` colour keeps its
-				// transforms: every built-in style's title/axis/legend text is
-				// `tx1` with `lumMod 65000 lumOff 35000` (#595959 on a white-text
-				// theme), which the bare scheme lookup flattened to black.
-				(node) =>
-					(node && typeof node === 'object'
-						? this.parseColor({ 'a:schemeClr': node as XmlObject })
-						: undefined) ?? this.resolveChartSchemeColor(node),
-				(fillNode) => this.parseColor(fillNode),
-			);
+			// Charts of a deck mostly share a few styles: resolve each once per theme state.
+			return this.parsedParts.resolve(this.themeResolutionScope('chartStyle'), styleXml, () => {
+				const style = this.readChartStyleDefinition(styleXml);
+				if (!style) return undefined;
+				return resolvePptxChartStyleDefinition(
+					style,
+					// Through the full colour parser so a `cs:fontRef` colour keeps its
+					// transforms: every built-in style's title/axis/legend text is
+					// `tx1` with `lumMod 65000 lumOff 35000` (#595959 on a white-text
+					// theme), which the bare scheme lookup flattened to black.
+					(node) =>
+						(node && typeof node === 'object'
+							? this.parseColor({ 'a:schemeClr': node as XmlObject })
+							: undefined) ?? this.resolveChartSchemeColor(node),
+					(fillNode) => this.parseColor(fillNode),
+				);
+			});
 		} catch {
 			return undefined;
 		}
