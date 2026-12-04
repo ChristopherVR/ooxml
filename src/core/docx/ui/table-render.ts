@@ -1,3 +1,4 @@
+import { groupedBorderSides, type ParagraphBorderJoin } from '../paragraph-border-groups';
 import { isPercentageShading, percentageShadingColor } from '../percentage-shading';
 // Visual rendering helpers for table/cell borders, shading and layout.
 // Direct margins, borders and shading are edited in the shared editor;
@@ -154,26 +155,63 @@ export function tableCellStyle(attrs: Record<string, unknown>): string {
 	return declarations.join(';');
 }
 
+/** Where a paragraph sits in its border group, and the spacing drawn inside the shared box. */
+export interface ParagraphBoxGroup extends ParagraphBorderJoin {
+	/** Paragraph spacing below the text that falls inside the group's box, in px. */
+	readonly insideBelowPx?: number;
+}
+
+type ParagraphBorderLine = BorderSide & { spacePoints?: number; shadow?: boolean };
+
+const pointsPx = (points: number | undefined) => ((points ?? 0) * 4) / 3;
+const linePx = (line: string) => Number.parseFloat(line);
+
 /**
  * CSS for paragraph borders (`w:pBdr`) and shading: each side's line plus its `w:space` gap as
- * padding, so the text keeps its position and the border sits outside it as in Word.
+ * padding, so the text keeps its position and the border sits outside it as in Word. Paragraphs
+ * of one border group (`group`, see `paragraphBorderJoins`) share one box: the joined edges lose
+ * their line (or draw the `between` line), the spacing between them moves inside the box so the
+ * sides and shading run through it, and a `w:shadow` falls along the group's right and bottom.
  */
-export function paragraphBoxCss(borders: unknown, fill: unknown, pattern?: unknown): string[] {
+export function paragraphBoxCss(
+	borders: unknown,
+	fill: unknown,
+	pattern?: unknown,
+	group?: ParagraphBoxGroup,
+): string[] {
 	const parsed = (typeof borders === 'string' ? parseBordersJson(borders) : borders) as
-		| Record<
-				'top' | 'bottom' | 'left' | 'right',
-				(BorderSide & { spacePoints?: number }) | undefined
-		  >
+		| Partial<Record<'top' | 'bottom' | 'left' | 'right' | 'between', ParagraphBorderLine>>
 		| undefined;
+	const between = cssBorderSide(parsed?.between) ? parsed?.between : undefined;
+	const join = group ?? { joinPrevious: false, joinNext: false };
+	const { top, bottom, left, right } = parsed ?? {};
+	const sides = groupedBorderSides<ParagraphBorderLine>(
+		{
+			...(top ? { top } : {}),
+			...(bottom ? { bottom } : {}),
+			...(left ? { left } : {}),
+			...(right ? { right } : {}),
+		},
+		between,
+		join,
+	);
+	const padding = { top: 0, bottom: 0, left: 0, right: 0 };
 	const css: string[] = [];
 	for (const side of ['top', 'bottom', 'left', 'right'] as const) {
-		const line = cssBorderSide(parsed?.[side]);
+		const line = cssBorderSide(sides[side]);
+		// The paragraph's own style may draw the side a group drops; a group overrides it.
+		if (!line && group) css.push(`border-${side}:none`);
 		if (!line) continue;
-		css.push(
-			`border-${side}:${line}`,
-			`padding-${side}:${((parsed![side]!.spacePoints ?? 0) * 4) / 3}px`,
-		);
+		css.push(`border-${side}:${line}`);
+		padding[side] = pointsPx(sides[side]!.spacePoints);
 	}
+	// Word leaves the between line's `w:space` under the paragraph above it as well.
+	if (join.joinNext && between) padding.bottom = pointsPx(between.spacePoints);
+	padding.bottom += group?.insideBelowPx ?? 0;
+	for (const side of ['top', 'bottom', 'left', 'right'] as const)
+		if (padding[side] || group) css.push(`padding-${side}:${padding[side]}px`);
+	const shadow = paragraphShadowCss(sides, join);
+	if (shadow || group) css.push(`box-shadow:${shadow ?? 'none'}`);
 	const shadingFill = percentageShadingColor(
 		typeof fill === 'string' ? fill : undefined,
 		isPercentageShading(pattern) ? pattern : undefined,
@@ -181,4 +219,27 @@ export function paragraphBoxCss(borders: unknown, fill: unknown, pattern?: unkno
 	if (typeof shadingFill === 'string' && /^#?[0-9a-f]{6}$/i.test(shadingFill))
 		css.push(`background-color:#${shadingFill.replace(/^#/, '')}`);
 	return css;
+}
+
+/**
+ * `w:shadow` as box shadows: a strip as wide as the right line along the right edge of every
+ * paragraph of the group, and one as high as the bottom line under the last, offset by its width.
+ */
+function paragraphShadowCss(
+	sides: Partial<Record<'top' | 'bottom' | 'left' | 'right', ParagraphBorderLine>>,
+	join: ParagraphBorderJoin,
+): string | undefined {
+	const strip = (side: 'right' | 'bottom') => {
+		const line = sides[side]?.shadow ? cssBorderSide(sides[side]) : null;
+		return line ? { width: linePx(line), color: line.split(' ').slice(2).join(' ') } : undefined;
+	};
+	const right = strip('right');
+	const bottom = join.joinNext ? undefined : strip('bottom');
+	// One offset copy of a lone box draws both strips, the right one starting below its top line.
+	if (right && bottom && !join.joinPrevious && right.width === bottom.width)
+		return `${right.width}px ${right.width}px 0 0 ${right.color}`;
+	const shadows: string[] = [];
+	if (right) shadows.push(`${right.width}px 0 0 0 ${right.color}`);
+	if (bottom) shadows.push(`${right ? bottom.width : 0}px ${bottom.width}px 0 0 ${bottom.color}`);
+	return shadows.length ? shadows.join(',') : undefined;
 }

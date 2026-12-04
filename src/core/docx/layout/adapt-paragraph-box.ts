@@ -1,4 +1,5 @@
 import type { DocumentModel, ParagraphFormatting } from '../index';
+import { paragraphBorderJoins, groupedBorderSides } from '../paragraph-border-groups';
 import { percentageShadingColor } from '../percentage-shading';
 import { border, cssHex } from './adapt-table';
 import type {
@@ -135,24 +136,18 @@ export function groupParagraphBorders(
 			block.textFrame ?? null,
 		]);
 	});
+	const joins = paragraphBorderJoins(keys);
 	blocks.forEach((block, index) => {
-		if (block.kind !== 'paragraph' || keys[index] === undefined) return;
-		const sameAsPrevious = keys[index - 1] === keys[index];
-		const sameAsNext = keys[index + 1] === keys[index];
-		if (!sameAsPrevious && !sameAsNext) return;
+		const join = joins[index];
+		if (block.kind !== 'paragraph' || !join || (!join.joinPrevious && !join.joinNext)) return;
 		const nextBlock: LayoutParagraph = { ...block };
-		const borders = { ...block.borders };
 		const line = between.get(block);
-		if (sameAsNext) {
-			delete borders.bottom;
+		const borders = groupedBorderSides(block.borders, line, join);
+		if (join.joinNext) {
 			nextBlock.borderJoinNext = true;
 			// Word leaves the `w:space` of the between line under this paragraph; the line and its
 			// second gap open the next one, so only the first gap counts at a page's end.
 			if (line) nextBlock.borderGapBelowPx = line.spacePx;
-		}
-		if (sameAsPrevious) {
-			if (line) borders.top = line;
-			else delete borders.top;
 		}
 		if (Object.keys(borders).length) nextBlock.borders = borders;
 		else delete nextBlock.borders;

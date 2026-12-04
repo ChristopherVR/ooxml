@@ -13,6 +13,7 @@ import {
 	type ParagraphFormatting,
 	type TextRun,
 } from 'ooxml-core/docx';
+import { paragraphBoxGroups } from 'ooxml-core/docx/ui';
 import { paragraphStyle } from './schema';
 import { listMarkerDisplay } from './list-marker-display';
 import { scaleMeasurer } from './run-scale';
@@ -115,19 +116,34 @@ export function paragraphStylesPlugin(
 					const styleId = contextualStyleId(project(node, mode).value, catalog);
 					styled.push({ node, pos, tableParagraph, effective, styleId });
 				});
-				// Contextual spacing compares a paragraph with its siblings: adjacent positions.
 				const spaced = (index: number) => {
 					const entry = styled[index];
 					return entry && { ...entry.effective, styleId: entry.styleId };
 				};
-				styled.forEach(({ node, pos, tableParagraph, effective }, index) => {
-					const before = styled[index - 1];
-					const after = styled[index + 1];
-					const contextual = contextualSpacingTwips(
-						before && before.pos + before.node.nodeSize === pos ? spaced(index - 1) : undefined,
+				// Contextual spacing and border groups compare a paragraph with its adjacent siblings.
+				const adjacent = (index: number) => {
+					const entry = styled[index];
+					const next = styled[index + 1];
+					return Boolean(entry && next && entry.pos + entry.node.nodeSize === next.pos);
+				};
+				const contextuals = styled.map(({ effective }, index) =>
+					contextualSpacingTwips(
+						adjacent(index - 1) ? spaced(index - 1) : undefined,
 						{ ...effective, styleId: styled[index]?.styleId },
-						after && pos + node.nodeSize === after.pos ? spaced(index + 1) : undefined,
-					);
+						adjacent(index) ? spaced(index + 1) : undefined,
+					),
+				);
+				const groups = paragraphBoxGroups(
+					styled.map(({ node, effective }, index) => ({
+						formatting: effective,
+						label: labels.get(String(node.attrs.id)),
+						contextual: contextuals[index]!,
+						adjacentToNext: adjacent(index),
+					})),
+				);
+				styled.forEach(({ node, pos, tableParagraph, effective }, index) => {
+					const group = groups[index];
+					const contextual = { ...contextuals[index], ...group?.spacing };
 					const label = labels.get(String(node.attrs.id));
 					const dependencies = [
 						catalog,
@@ -142,6 +158,7 @@ export function paragraphStylesPlugin(
 						label ? node.firstChild : undefined,
 						contextual.beforeTwips,
 						contextual.afterTwips,
+						group && JSON.stringify(group.box),
 					];
 					const rendered = attributes.resolve(node.attrs, dependencies, () => {
 						const projected = project(node, mode);
@@ -174,7 +191,12 @@ export function paragraphStylesPlugin(
 								: {}),
 						};
 						return {
-							style: `${reset}${paragraphStyle({ ...effective, ...spacing, ...list })};${marker.css}`,
+							style: `${reset}${paragraphStyle({
+								...effective,
+								...spacing,
+								...list,
+								...(group ? { borderGroup: group.box } : {}),
+							})};${marker.css}`,
 							...(projected.error ? { 'data-review-format-error': projected.error } : {}),
 							...marker.attributes,
 							...(label || node.attrs.listLabelText != null
