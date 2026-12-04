@@ -2,7 +2,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDocument, saveDocx, type DocumentModel } from 'ooxml-core/docx';
 import { resetWebfontSessionCache } from '../fonts/webfonts';
-import { DocxWebfonts, docxGoogleFontsBase } from './docx-webfonts';
+import { EditorState } from 'prosemirror-state';
+import {
+	DocxWebfonts,
+	docxGoogleFontsBase,
+	replacesTextOnly,
+	WEBFONT_REFRESH_DELAY_MS,
+} from './docx-webfonts';
+import { modelToDoc } from './model-adapter';
+import { schema } from './schema';
 import { DocxEditorElement, registerDocxEditor } from './index';
 
 registerDocxEditor();
@@ -99,5 +107,57 @@ describe('Word webfont option', () => {
 		const updated = await webfonts.refreshIfChanged(document, model);
 		expect(updated.href).toContain('Roboto');
 		expect(document.getElementById(webfonts.linkId)?.getAttribute('href')).toContain('Roboto');
+	});
+
+	it('checks fonts after typing once editing pauses, and at once after a font is picked', async () => {
+		vi.useFakeTimers();
+		try {
+			const webfonts = new DocxWebfonts();
+			webfonts.option = { baseUrl: BASE };
+			const model = calibriDocument();
+			await webfonts.prepare(document, model, { isLocallyInstalled: notInstalled, timeoutMs: 10 });
+			const href = () => document.getElementById(webfonts.linkId)?.getAttribute('href');
+			let current: DocumentModel = {
+				...model,
+				blocks: [{ type: 'paragraph', id: 'p', runs: [{ text: 'Hi', fontFamily: 'Roboto' }] }],
+			};
+			// Each keystroke restarts the wait; nothing is read until editing pauses.
+			webfonts.refreshAfterEdit(document, () => current, false);
+			vi.advanceTimersByTime(WEBFONT_REFRESH_DELAY_MS - 1);
+			webfonts.refreshAfterEdit(document, () => current, false);
+			vi.advanceTimersByTime(WEBFONT_REFRESH_DELAY_MS - 1);
+			expect(href()).not.toContain('Roboto');
+			await vi.advanceTimersByTimeAsync(WEBFONT_REFRESH_DELAY_MS + 10);
+			expect(href()).toContain('Roboto');
+			// A picked font is requested without waiting, and cancels the pending check.
+			current = {
+				...model,
+				blocks: [{ type: 'paragraph', id: 'p', runs: [{ text: 'Hi', fontFamily: 'Lato' }] }],
+			};
+			webfonts.refreshAfterEdit(document, () => current, false);
+			webfonts.refreshAfterEdit(document, () => current, true);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(href()).toContain('Lato');
+			// An editor that has gone skips the check.
+			const gone = vi.fn(() => undefined);
+			webfonts.refreshAfterEdit(document, gone, false);
+			await vi.advanceTimersByTimeAsync(WEBFONT_REFRESH_DELAY_MS + 10);
+			expect(gone).toHaveBeenCalledTimes(1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('tells text replacement from steps that can pick a font', () => {
+		const state = EditorState.create({ doc: modelToDoc(calibriDocument()) });
+		const typed = state.tr.insertText('x', 2);
+		expect(replacesTextOnly([typed])).toBe(true);
+		const bold = schema.marks.bold;
+		if (!bold) throw new Error('bold mark missing');
+		const marked = state.tr.addMark(1, 3, bold.create());
+		expect(replacesTextOnly([typed, marked])).toBe(false);
+		expect(replacesTextOnly([state.tr.setNodeMarkup(0, undefined, { align: 'center' })])).toBe(
+			false,
+		);
 	});
 });

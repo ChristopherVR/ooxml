@@ -15,6 +15,8 @@
  * @module docx/docx-webfonts
  */
 import type { DocumentModel } from 'ooxml-core/docx';
+import type { Transaction } from 'prosemirror-state';
+import { ReplaceStep } from 'prosemirror-transform';
 import { collectDocxWebfontRuns } from 'ooxml-core/docx/layout';
 import {
 	resolveGoogleFontsCss2Base,
@@ -61,6 +63,25 @@ export type DocxWebfontWaitOptions = Pick<
 let instances = 0;
 
 /**
+ * Whether `transactions` only replaced content (typing, deleting, pasting, splitting paragraphs):
+ * no mark, attribute or wrapping step that could pick a new font.
+ */
+export function replacesTextOnly(transactions: readonly Transaction[]): boolean {
+	return transactions.every((transaction) =>
+		transaction.steps.every((step) => step instanceof ReplaceStep),
+	);
+}
+
+/** How long editing must pause before the document's fonts are checked again. */
+export const WEBFONT_REFRESH_DELAY_MS = 400;
+
+/** Runs `task` when the page is idle (soon, where there is no idle callback). */
+function whenIdle(task: () => void): void {
+	if (typeof requestIdleCallback === 'function') requestIdleCallback(task, { timeout: 2000 });
+	else setTimeout(task);
+}
+
+/**
  * One editor's webfont state: the host's option and its own `<link>`, so two editors on a page
  * (the suite's tabs) never replace each other's stylesheet.
  */
@@ -72,6 +93,7 @@ export class DocxWebfonts {
 	/** The faces the open document embeds, registered for as long as it is open. */
 	readonly embedded = new DocxEmbeddedFonts();
 	#embeddedFor: readonly unknown[] | undefined;
+	#scheduled: ReturnType<typeof setTimeout> | undefined;
 
 	/** The CSS2 base the loader uses: the host's value, else the reader's Trust Center choice. */
 	base(): string | null {
@@ -137,6 +159,33 @@ export class DocxWebfonts {
 			embedded: this.embedded.families,
 			base,
 		}).catch(() => OFF);
+	}
+
+	/**
+	 * {@link refreshIfChanged} after an edit. Collecting the runs walks the whole document, too slow
+	 * to repeat on every keystroke of a long one, so typed, deleted and pasted text (`immediate`
+	 * false) is checked once editing pauses, on an idle callback: a face new text needs is still
+	 * requested a moment after the pause. A picked font or style (`immediate`) is requested at once.
+	 * `model` is read when the check runs; `undefined` (the editor has gone) skips it.
+	 */
+	refreshAfterEdit(
+		doc: Document | undefined,
+		model: () => DocumentModel | undefined,
+		immediate: boolean,
+	): void {
+		if (!doc?.head) return;
+		clearTimeout(this.#scheduled);
+		this.#scheduled = undefined;
+		const check = () => {
+			const current = model();
+			if (current) void this.refreshIfChanged(doc, current);
+		};
+		if (immediate) check();
+		else
+			this.#scheduled = setTimeout(() => {
+				this.#scheduled = undefined;
+				whenIdle(check);
+			}, WEBFONT_REFRESH_DELAY_MS);
 	}
 
 	/**

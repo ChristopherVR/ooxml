@@ -51,7 +51,7 @@ import { newPicturePartName } from './picture-commands';
 import { stageWatermarkPicture, watermarkPictureSize } from './watermark-picture';
 import { applyViewOptions, ViewOptions } from './view-options';
 import { ReadAloudSession } from './read-aloud-session';
-import { DocxWebfonts } from './docx-webfonts';
+import { DocxWebfonts, replacesTextOnly } from './docx-webfonts';
 import { currentSectionIndex } from './section-commands';
 import { syncHeaderFooterRibbon } from './header-footer-ribbon';
 import { syncSmartArtDesign } from './smartart-design-ribbon';
@@ -502,7 +502,12 @@ export class EditorCore {
 		if (docChanged) {
 			this.readAloud.documentEdited();
 			this.model = docToModel(view.state.doc, this.model, previousDoc);
-			void this.webfonts.refreshIfChanged(this.element.ownerDocument, this.model);
+			// Text edits wait for a pause; a picked font, style or theme is requested at once.
+			this.webfonts.refreshAfterEdit(
+				this.element.ownerDocument,
+				() => (this.element.isConnected ? this.model : undefined),
+				stylesChanged || themeChanged || !replacesTextOnly(result.transactions),
+			);
 			if (previousComments !== view.state.doc.attrs.commentThreads)
 				this.shell.review?.commentsPanel.refresh();
 			this.pages.refreshPageStyles();
