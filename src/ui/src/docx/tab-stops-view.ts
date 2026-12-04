@@ -31,14 +31,26 @@ function textMargin(view: EditorView, paragraph: HTMLElement, scale: number): nu
 	return left + (parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth || '0')) * scale;
 }
 
+const tabbed = new WeakMap<ProseMirrorNode, boolean>();
+
+/**
+ * Whether `node` holds a tab character. An edit shares the nodes it left alone with the previous
+ * document, so after one the measuring walk reads the text of the changed nodes only.
+ */
+export function hasTab(node: ProseMirrorNode): boolean {
+	let known = tabbed.get(node);
+	if (known === undefined) tabbed.set(node, (known = node.textContent.includes('\t')));
+	return known;
+}
+
 /** Measures every tab in the document and where Word's tab stops would end it, in CSS pixels. */
 function measureTabs(view: EditorView, model?: DocumentModel): TabBox[] {
 	const boxes: TabBox[] = [];
 	const rect = view.dom.getBoundingClientRect();
 	const scale = view.dom.offsetWidth ? rect.width / view.dom.offsetWidth : 1;
 	view.state.doc.descendants((node, pos) => {
+		if (!hasTab(node)) return false;
 		if (!node.isTextblock) return true;
-		if (!node.textContent.includes('\t')) return false;
 		const dom = view.nodeDOM(pos);
 		if (!(dom instanceof HTMLElement)) return false;
 		const margin = textMargin(view, dom, scale);
