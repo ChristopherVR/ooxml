@@ -125,6 +125,32 @@ describe('floating table placement', () => {
 		expect(result.approximations).toContain(FLOATING_TABLE_NOTE);
 	});
 
+	it('wraps the text after each table of a chain around the place the table takes', () => {
+		// Full-width tables, each anchored to the paragraph after it: Word stacks them with the
+		// paragraphs between them, every paragraph below the table before it.
+		const chain: LayoutBlock[] = [paragraph('p0')];
+		for (let index = 1; index <= 5; index++)
+			chain.push(
+				floatingTable(2, { id: `t${index}`, widthPx: 600 }, { widthPx: 600 }),
+				paragraph(`p${index}`),
+			);
+		const result = layoutDocument(input(chain), measurer);
+		const blocks = result.pages[0]!.columns[0]!.blocks;
+		const top = (id: string) => {
+			const block = blocks.find((item) => item.blockId === id);
+			if (!block) throw new Error(`missing ${id}`);
+			return block.kind === 'paragraph' ? block.yPx + (block.lines[0]?.yPx ?? 0) : block.yPx;
+		};
+		// Each table: 2 rows of 20 px; each paragraph: one 20 px line.
+		expect([1, 2, 3, 4, 5].map((index) => [top(`t${index}`), top(`p${index}`)])).toEqual([
+			[20, 60],
+			[80, 120],
+			[140, 180],
+			[200, 240],
+			[260, 300],
+		]);
+	});
+
 	it('moves text below two floating tables when their shared gap is too narrow', () => {
 		const left = floatingTable(3, { id: 'left', widthPx: 275 }, { widthPx: 275 });
 		const right = floatingTable(
