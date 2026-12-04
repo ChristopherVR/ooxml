@@ -126,7 +126,7 @@ describe('exportEmailHtml', () => {
 		);
 		expect(html).toContain('href="https://example.test/x"');
 		expect(html).toContain('<p>b</p>');
-		expect(html).toContain('font-family:\'A B\', &quot;C\'s&quot;');
+		expect(html).toContain("font-family:'A B', &quot;C's&quot;");
 	});
 
 	it('removes forms, frames, objects, base and meta elements', async () => {

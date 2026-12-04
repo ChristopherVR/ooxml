@@ -5,7 +5,10 @@ import type { SecurityCase } from '../case';
 /** What printing a mail body does with its style sheet: how many blocks, and whether it was cut. */
 function printSheet(html: string) {
 	const flow = emailHtmlBlocks(html);
-	return { blocks: flow.blocks.length, limited: flow.simplified.some((note) => /too large/.test(note)) };
+	return {
+		blocks: flow.blocks.length,
+		limited: flow.simplified.some((note) => /too large/.test(note)),
+	};
 }
 
 /** A style block of `length` characters without a brace: one pass reads it. */
