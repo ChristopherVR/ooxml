@@ -4,6 +4,7 @@
 import {
 	cellInputText,
 	formatAddress,
+	mergeAt,
 	parseCellInput,
 	translateFormula,
 	type CellAddress,
@@ -98,7 +99,11 @@ export class CellEditor implements EditDriver {
 			return true;
 		}
 		const sheet = ctx.activeSheet();
-		const at = { ...ctx.selection.get().active };
+		// A merged cell is edited at its top-left anchor, wherever in the merge it was clicked (#714).
+		const active = ctx.selection.get().active;
+		const worksheet = this.#view.sheet();
+		const merge = worksheet && mergeAt(worksheet, active.row, active.col);
+		const at = { ...(merge?.start ?? active) };
 		const mode = options.mode ?? 'edit';
 		const text =
 			options.text ?? (mode === 'enter' ? '' : cellInputText(workbook, sheet, at.row, at.col));
@@ -261,7 +266,10 @@ export class CellEditor implements EditDriver {
 		if (!g) return;
 		const state = this.bridge.state();
 		const at: CellAddress = state.editing ? state.address : view.ctx.selection.get().active;
-		const range = state.editing ? { start: at, end: at } : view.activeRange();
+		const worksheet = view.sheet();
+		const range = state.editing
+			? ((worksheet && mergeAt(worksheet, at.row, at.col)) ?? { start: at, end: at })
+			: view.activeRange();
 		const box = g.rangeBox(range);
 		if (!state.editing || state.sheet !== view.sheetIndex()) {
 			place(this.host, Math.max(0, box.x), Math.max(0, box.y), 1, 1);
