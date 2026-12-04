@@ -1193,6 +1193,11 @@ export interface Workbook {
 	 * edit: the links are then read from the source package.
 	 */
 	dataLinks?: import('./model-links').DataLinks;
+	/**
+	 * The external links read from the package (their cached values answer `[n]Sheet!A1`). Plain
+	 * data, so a clone keeps them; Data > Edit Links replaces it through `dataLinks`.
+	 */
+	externalLinks?: import('./model-links').ExternalLink[];
 	/** Data connections as edited in this session (Queries & Connections); absent until edited. */
 	dataConnections?: import('./model-links').DataConnections;
 }

@@ -5,7 +5,7 @@ import { getCell } from '../cells';
 import { sheetByName } from '../workbook';
 import type { CellValue, ExternalLink, ExternalSheetCache, Workbook } from '../model';
 import { loadWorkbook } from '../load/detect';
-import { externalLinksOf } from './external-read';
+import { externalLinksOf } from './external-eval';
 import { requestsOf } from './external-refs';
 
 /** Bounds for one update: ranges asked, cells copied and sheets named. */

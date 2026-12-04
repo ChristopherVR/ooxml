@@ -19,6 +19,7 @@ page is the map across products.
 | Hide individual ribbon controls                        | `hiddenActions`              | `hiddenActions`              | `customization.ribbon.*`, `hiddenActions`                  | `hiddenActions`                  |
 | Add your own ribbon tab                                | `ribbonAddIns`               | `ribbonAddIns`               | `ribbonAddIns`                                             | `ribbonAddIns`                   |
 | Own where files are saved and opened                   | `storage`, `file-command`    | `storage`, `file-command`    | `storage`, `onOpenFile`                                    | `storage`, `file-command`        |
+| Supply data for Excel links and connections            | not offered                  | `customization.dataSources`  | not offered                                                | not offered                      |
 | Share a live document                                  | `collaboration`              | `collaboration`              | `collaboration`                                            | `collaboration`                  |
 | Let your own assistant read and edit the open document | live tools                   | live tools                   | live tools                                                 | live tools                       |
 | Compose only some parts of the UI                      | building blocks              | building blocks              | building blocks                                            | building blocks                  |

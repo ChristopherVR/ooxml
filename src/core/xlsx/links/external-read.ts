@@ -7,11 +7,12 @@ import { parseAddress } from '../address';
 import { isErrorCode, type CellValue, type ExternalLink, type Workbook } from '../model';
 import { SourceIndex } from '../read/package';
 import { att, decodeEscapes } from '../read/xml-util';
-import { rememberLinks, rememberedLinks } from './external-store';
 
 /** Most cached cells kept per link, and sheets per link. */
 export const MAX_LINK_CELLS = 250_000;
 export const MAX_LINK_SHEETS = 512;
+/** Most links read; a workbook never has this many `externalReference` elements. */
+export const MAX_LINKS = 1024;
 const MAX_LINK_PART_BYTES = 64 * 1024 * 1024;
 
 const relId = (element: XmlElement | undefined): string | undefined =>
@@ -89,12 +90,10 @@ function readLink(source: SourceIndex, part: string): ExternalLink {
 	};
 }
 
-/** The links of the loaded package in index order, ignoring edits (see {@link externalLinksOf}). */
+/** The links of the loaded package in index order, ignoring edits (see `externalLinksOf`). */
 export function readExternalLinks(workbook: Workbook): readonly ExternalLink[] {
 	const parts = workbook.source?.parts;
 	if (!parts) return [];
-	const known = rememberedLinks(parts);
-	if (known) return known;
 	const source = new SourceIndex(parts, workbook.source?.archive);
 	const book = source.workbookPart();
 	const links: ExternalLink[] = [];
@@ -107,19 +106,20 @@ export function readExternalLinks(workbook: Workbook): readonly ExternalLink[] {
 				const rel = source.rels(book).get(relId(item) ?? '');
 				const part =
 					rel?.type === RELATIONSHIP_TYPES.externalLink ? source.target(book, rel) : undefined;
-				if (part && links.length < MAX_LINK_SHEETS) links.push(readLink(source, part));
+				if (links.length >= MAX_LINKS) break;
+				// A reference without a readable part still takes its index: formulas count `[n]` by position.
+				links.push(
+					part
+						? readLink(source, part)
+						: { part: '', kind: 'unknown', target: '', sheetNames: [], sheets: [] },
+				);
 			}
 		} catch {
 			// An unreadable workbook part has no readable links.
 		}
 	}
-	rememberLinks(parts, links);
 	return links;
 }
-
-/** The workbook's links as they stand now: the edited list, else the source package's. */
-export const externalLinksOf = (workbook: Workbook): readonly ExternalLink[] =>
-	workbook.dataLinks?.externalLinks ?? readExternalLinks(workbook);
 
 /** The startup prompt setting: the edited one, else the source `workbookPr updateLinks`. */
 export function startupPromptOf(workbook: Workbook): 'userSet' | 'never' | 'always' {

@@ -140,6 +140,7 @@ const shared = {
 		'visio/collab/index': 'visio/collab/index.ts',
 		'xlsx/load/index': 'xlsx/load/index.ts',
 		'xlsx/collab/index': 'xlsx/collab/index.ts',
+		'xlsx/links/index': 'xlsx/links/index.ts',
 		'automation/index': 'automation/index.ts',
 		'automation/add-ins/index': 'automation/add-ins/index.ts',
 		'automation/node': 'automation/node.ts',
@@ -199,6 +200,7 @@ const {
 	'math/index': math,
 	'xlsx/load/index': xlsxLoad,
 	'xlsx/collab/index': xlsxCollab,
+	'xlsx/links/index': xlsxLinks,
 	'visio/index': _visio,
 	'visio/load/index': _visioLoad,
 	'visio/ui/index': _visioUi,
@@ -384,7 +386,11 @@ const configs: Options[] = [
 	// Keep the rich-data codecs on demand in both the loader and collaboration entries.
 	{
 		...shared,
-		entry: { 'xlsx/load/index': xlsxLoad, 'xlsx/collab/index': xlsxCollab },
+		entry: {
+			'xlsx/load/index': xlsxLoad,
+			'xlsx/collab/index': xlsxCollab,
+			'xlsx/links/index': xlsxLinks,
+		},
 		format: ['esm'],
 		splitting: true,
 		esbuildOptions(options) {

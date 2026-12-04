@@ -105,7 +105,7 @@ export function queryTargets(workbook: Workbook, connectionId?: number): QueryTa
 
 type PartRels = Map<string, string>;
 
-/** The range of the hidden name Excel keeps for a query table (`name` or `ExternalData_n`). */
+/** The range of the hidden name Excel keeps for a query table (named like the query table). */
 function nameRange(
 	workbook: Workbook,
 	sheet: number,
@@ -116,11 +116,8 @@ function nameRange(
 		(n) => n.localSheet === sheet || n.localSheet === undefined,
 	);
 	const wanted = names.find((n) => n.name.toLowerCase() === queryName.toLowerCase());
-	const candidate = wanted ?? names.find((n) => /^ExternalData_\d+$/i.test(n.name));
-	const match = candidate
-		? /^(?:'((?:[^']|'')+)'|([^'!]+))!(\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?)$/.exec(
-				candidate.formula,
-			)
+	const match = wanted
+		? /^(?:'((?:[^']|'')+)'|([^'!]+))!(\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?)$/.exec(wanted.formula)
 		: null;
 	if (!match) return undefined;
 	const refSheet = (match[1] ?? match[2] ?? '').replace(/''/g, "'");

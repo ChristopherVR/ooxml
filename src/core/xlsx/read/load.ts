@@ -1,4 +1,3 @@
-import { readExternalLinks } from '../links/external-read';
 import {
 	RELATIONSHIP_TYPES,
 	isOversizedPropertyPart,
@@ -165,7 +164,10 @@ export async function loadXlsx(
 	if (book.calcMode) workbook.calcMode = book.calcMode;
 	if (book.iterate) workbook.iterate = book.iterate;
 	// Read now so the calculation engine can answer external references from the cached values.
-	if (hasExternalLinks) readExternalLinks(workbook);
+	if (hasExternalLinks) {
+		const { readExternalLinks } = await import('../links/external-read');
+		workbook.externalLinks = [...readExternalLinks(workbook)];
+	}
 	if (signed) workbook.signatures = await verifySignedPackage(parts);
 	if (!sheets.length) throw new Error('XLSX workbook has no sheets');
 	await resolveSmartArt(sheets, source, warn);

@@ -3,8 +3,11 @@
 import type { CellRange } from '../address';
 import type { SheetPrefix } from '../formula/ast';
 import { ERR, Matrix, MAX_ARRAY_CELLS, type Scalar, type Value } from '../formula/values';
-import type { ExternalSheetCache, Workbook } from '../model';
-import { loadedLinksOf } from './external-store';
+import type { ExternalLink, ExternalSheetCache, Workbook } from '../model';
+
+/** The links as they stand: the edited list, else the ones read from the package. */
+export const externalLinksOf = (workbook: Workbook): readonly ExternalLink[] =>
+	workbook.dataLinks?.externalLinks ?? workbook.externalLinks ?? [];
 
 const extents = new WeakMap<ExternalSheetCache, { rows: number; cols: number }>();
 
@@ -25,7 +28,7 @@ function extentOf(cache: ExternalSheetCache): { rows: number; cols: number } {
 /** The value of `range` on the linked sheet `prefix` names: `#REF!` when the link or sheet is unknown. */
 export function externalRefValue(workbook: Workbook, prefix: SheetPrefix, range: CellRange): Value {
 	if (prefix.sheet2 !== undefined) return ERR.REF;
-	const link = loadedLinksOf(workbook)[Number(prefix.book) - 1];
+	const link = externalLinksOf(workbook)[Number(prefix.book) - 1];
 	if (!link) return ERR.REF;
 	const lower = prefix.sheet.toLowerCase();
 	const index = link.sheetNames.findIndex((name) => name.toLowerCase() === lower);

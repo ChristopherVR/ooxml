@@ -82,6 +82,8 @@ export interface DataConnection {
 	changed?: true;
 	/** Names of the query tables and tables that use this connection. */
 	queryTables: readonly string[];
+	/** A PivotTable cache or the data model reads this connection, so it cannot be deleted here. */
+	usedElsewhere?: boolean;
 }
 
 export interface DataConnections {

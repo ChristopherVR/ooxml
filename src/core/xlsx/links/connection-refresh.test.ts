@@ -6,6 +6,7 @@ import { loadXlsx } from '../read/index';
 import { saveXlsx } from '../write/index';
 import { getCell } from '../cells';
 import { queryTargets } from './query-targets';
+import { applyConnectionData } from './session-api';
 
 // Excel wrote this: a text query table "people" at A1:B3 (header row, two data rows).
 const load = () =>
@@ -39,7 +40,7 @@ describe('refreshing a query table', () => {
 	it('writes headers and rows, grows the range, saves and undoes', async () => {
 		const wb = await load();
 		const s = createEditSession(wb);
-		const [outcome] = s.applyConnectionData(1, {
+		const [outcome] = applyConnectionData(s, 1, {
 			columns: ['Name', 'Age'],
 			rows: [
 				['Ann', 31],
@@ -72,7 +73,7 @@ describe('refreshing a query table', () => {
 	it('clears cells the shrunken result no longer covers', async () => {
 		const wb = await load();
 		const s = createEditSession(wb);
-		s.applyConnectionData(1, { columns: ['Name', 'Age'], rows: [['Zed', 1]] });
+		applyConnectionData(s, 1, { columns: ['Name', 'Age'], rows: [['Zed', 1]] });
 		expect(grid(wb, 3, 2)).toEqual([
 			['Name', 'Age'],
 			['Zed', 1],
@@ -86,7 +87,7 @@ describe('refreshing a query table', () => {
 		const s = createEditSession(wb);
 		s.setCellInput(0, 3, 0, 'keep me');
 		expect(() =>
-			s.applyConnectionData(1, {
+			applyConnectionData(s, 1, {
 				columns: ['Name', 'Age'],
 				rows: [
 					['a', 1],
@@ -102,7 +103,7 @@ describe('refreshing a query table', () => {
 	it('keeps provider text as values, never formulas, and bounds odd numbers', async () => {
 		const wb = await load();
 		const s = createEditSession(wb);
-		s.applyConnectionData(1, {
+		applyConnectionData(s, 1, {
 			columns: ['Name', 'Age'],
 			rows: [['=HYPERLINK("http://x")', Number.POSITIVE_INFINITY]],
 		});
@@ -115,6 +116,6 @@ describe('refreshing a query table', () => {
 	it('says so when no query table uses the connection', async () => {
 		const wb = await load();
 		const s = createEditSession(wb);
-		expect(() => s.applyConnectionData(7, { rows: [[1]] })).toThrow('No query table');
+		expect(() => applyConnectionData(s, 7, { rows: [[1]] })).toThrow('No query table');
 	});
 });

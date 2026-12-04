@@ -55,6 +55,7 @@
 		"package/ooxml-core/visio/ui": 648192,
 		"package/ooxml-core/xlsx": 1019904,
 		"package/ooxml-core/xlsx/collab": 646144,
+		"package/ooxml-core/xlsx/links": 59392,
 		"package/ooxml-core/xlsx/load": 665600,
 		"package/ooxml-core/xlsx/ods": 64512,
 		"package/ooxml-core/xlsx/pdf-export": 1259520,

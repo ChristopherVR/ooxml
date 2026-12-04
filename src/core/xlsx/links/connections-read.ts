@@ -28,6 +28,7 @@ function setting(connection: string, key: string): string | undefined {
 	return match?.[1]?.replace(/^"|"$/g, '');
 }
 
+// Per package; a clone of the workbook simply reads again.
 const memo = new WeakMap<object, readonly DataConnection[]>();
 
 /** The query tables of the package, keyed by the id of the connection they use. */
@@ -41,6 +42,18 @@ function queryTablesByConnection(source: SourceIndex): Map<number, string[]> {
 	};
 	for (const part of source.parts.keys()) {
 		if (/^xl\/queryTables\/[^/]+\.xml$/i.test(part)) add(part);
+	}
+	return out;
+}
+
+/** Ids of the connections a PivotTable cache reads (`cacheSource connectionId`). */
+function pivotCacheConnections(source: SourceIndex): Set<number> {
+	const out = new Set<number>();
+	for (const part of source.parts.keys()) {
+		if (!/^xl\/pivotCache\/pivotCacheDefinition[^/]*\.xml$/i.test(part)) continue;
+		const xml = source.text(part) ?? '';
+		const id = /<(?:\w+:)?cacheSource\b[^>]*\bconnectionId="(\d+)"/.exec(xml)?.[1];
+		if (id !== undefined) out.add(Number(id));
 	}
 	return out;
 }
@@ -59,12 +72,14 @@ export function readConnections(workbook: Workbook): readonly DataConnection[] {
 	if (xml) {
 		try {
 			const users = queryTablesByConnection(source);
+			const pivots = pivotCacheConnections(source);
 			const root = parseXml(xml, { label: 'XLSX connections' }).documentElement;
 			for (const item of elements(root)) {
 				if (item.localName !== 'connection' || list.length >= MAX_CONNECTIONS) continue;
 				const id = numAttr(item, 'id');
 				if (id === undefined) continue;
 				const type = numAttr(item, 'type') ?? 0;
+				const name = att(item, 'name') ?? `Connection${id}`;
 				const db = elements(item).find((e) => e.localName === 'dbPr');
 				const text = elements(item).find((e) => e.localName === 'textPr');
 				const web = elements(item).find((e) => e.localName === 'webPr');
@@ -72,7 +87,7 @@ export function readConnections(workbook: Workbook): readonly DataConnection[] {
 				const powerQuery = /Microsoft\.Mashup\.OleDb/i.test(string);
 				const connection: DataConnection = {
 					id,
-					name: att(item, 'name') ?? `Connection${id}`,
+					name,
 					kind: KINDS[type] ?? 'unknown',
 					type,
 					refreshOnLoad: boolAttr(item, 'refreshOnLoad', false),
@@ -91,6 +106,8 @@ export function readConnections(workbook: Workbook): readonly DataConnection[] {
 				const interval = numAttr(item, 'interval');
 				if (interval && interval > 0) connection.interval = interval;
 				if (boolAttr(item, 'deleted', false)) connection.deleted = true;
+				if (pivots.has(id) || type === 102 || name === 'ThisWorkbookDataModel')
+					connection.usedElsewhere = true;
 				list.push(connection);
 			}
 		} catch {

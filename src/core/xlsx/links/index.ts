@@ -1,4 +1,7 @@
-export { externalLinksOf, readExternalLinks, startupPromptOf } from './external-read';
+// `ooxml-core/xlsx/links`: Data > Edit Links and Queries & Connections. Loaded on demand, apart
+// from the main entry (which only answers `[n]Sheet!A1` from the cached values of a link).
+export { externalLinksOf } from './external-eval';
+export { readExternalLinks, startupPromptOf } from './external-read';
 export { connectionsOf, readConnections } from './connections-read';
 export { linksReadBy, renumberLinks } from './external-refs';
 export {
@@ -22,3 +25,12 @@ export {
 	type ConnectionPatch,
 	type ConnectionProblem,
 } from '../edit/connections';
+export {
+	applyConnectionData,
+	breakLink,
+	changeLinkSource,
+	deleteConnection,
+	setConnectionProperties,
+	setLinkValues,
+	setStartupPrompt,
+} from './session-api';

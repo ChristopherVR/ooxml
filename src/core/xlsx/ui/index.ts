@@ -81,3 +81,4 @@ export {
 	type ReplaceOptions,
 	type ValidatedMatches,
 } from './replace-validation';
+export * from './commands/data-edit-block';

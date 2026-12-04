@@ -1,6 +1,6 @@
 // Data > Queries & Connections (Queries & Connections, Refresh All, Edit Links) and Get Data. The
 // dialogs load on demand; data comes only from what the user picks or the host supplies.
-import { externalLinksOf } from '../../links/index';
+import { externalLinksOf } from '../../links/external-eval';
 import type { Command } from '../commands';
 import { icon } from './icons';
 import { editing, hasWorkbook, viewing } from './util';

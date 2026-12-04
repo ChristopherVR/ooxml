@@ -8,21 +8,36 @@ import type {
 	UpdateLinksPrompt,
 	Workbook,
 } from '../model';
-import { externalLinksOf, readExternalLinks, startupPromptOf } from '../links/external-read';
-import { afterRemoval, linksReadBy, namesUsedBy, renumberLinks } from '../links/external-refs';
+import { externalLinksOf } from '../links/external-eval';
+import { startupPromptOf } from '../links/external-read';
+import { isSpilledCell } from '../formula/spill';
+import {
+	afterRemoval,
+	carriedPartsReading,
+	linksReadBy,
+	namesUsedBy,
+	renumberLinks,
+} from '../links/external-refs';
 import type { EditContext } from './context';
 import type { EditScope } from './history';
 
 export const MAX_LINK_TARGET = 2048;
 const UNSAFE_SCHEME = /^\s*(?:javascript|data|vbscript):/i;
 
-export type LinkProblem = 'missing' | 'target-empty' | 'target-too-long' | 'target-unsafe';
+export type LinkProblem =
+	| 'missing'
+	| 'target-empty'
+	| 'target-too-long'
+	| 'target-unsafe'
+	| 'carried-refs';
 
 const MESSAGES: Record<LinkProblem, string> = {
 	missing: 'The link does not exist.',
 	'target-empty': 'Enter the file to link to.',
 	'target-too-long': 'The address is too long.',
 	'target-unsafe': 'That address cannot be used as a link source.',
+	'carried-refs':
+		'A chart or table in this workbook reads this link or a later one, so the link cannot be broken here.',
 };
 
 export const linkMessage = (problem: LinkProblem): string => MESSAGES[problem];
@@ -44,7 +59,7 @@ export function linkTargetProblem(target: string): LinkProblem | undefined {
 }
 
 const dataLinksOf = (workbook: Workbook): DataLinks =>
-	workbook.dataLinks ?? { externalLinks: readExternalLinks(workbook), removedParts: [] };
+	workbook.dataLinks ?? { externalLinks: [...externalLinksOf(workbook)], removedParts: [] };
 
 function linkAt(workbook: Workbook, index: number): ExternalLink {
 	const link = Number.isInteger(index) ? externalLinksOf(workbook)[index] : undefined;
@@ -113,17 +128,31 @@ export interface BreakLinkResult {
 	names: number;
 }
 
-/** Defined names (lower case) that read link `book` directly or through another name. */
+const scopeKey = (name: string, localSheet: number | undefined): string =>
+	`${localSheet ?? ''}:${name.toLowerCase()}`;
+
+/** Whether a formula on `sheet` (undefined: workbook level) uses a name in `reaching`. */
+function usesReaching(
+	formula: string,
+	sheet: number | undefined,
+	reaching: ReadonlySet<string>,
+): boolean {
+	return namesUsedBy(formula).some(
+		(used) => reaching.has(scopeKey(used, sheet)) || reaching.has(scopeKey(used, undefined)),
+	);
+}
+
+/** Defined names (scope and lower case name) that read link `book` directly or through a name. */
 function namesReaching(workbook: Workbook, book: number): Set<string> {
 	const reaching = new Set<string>();
 	for (let grew = true; grew;) {
 		grew = false;
 		for (const name of workbook.definedNames) {
-			const key = name.name.toLowerCase();
+			const key = scopeKey(name.name, name.localSheet);
 			if (reaching.has(key)) continue;
 			if (
 				linksReadBy(name.formula).includes(book) ||
-				namesUsedBy(name.formula).some((used) => reaching.has(used))
+				usesReaching(name.formula, name.localSheet, reaching)
 			) {
 				reaching.add(key);
 				grew = true;
@@ -139,8 +168,7 @@ function sheetTouched(workbook: Workbook, sheet: number, reaching: ReadonlySet<s
 		for (const cell of row.values()) {
 			const formula = cell.formula;
 			if (formula === undefined) continue;
-			if (formula.includes('[') || namesUsedBy(formula).some((used) => reaching.has(used)))
-				return true;
+			if (formula.includes('[') || usesReaching(formula, sheet, reaching)) return true;
 		}
 	return false;
 }
@@ -154,6 +182,7 @@ export function breakLink(ctx: EditContext, index: number): BreakLinkResult {
 	const { workbook } = ctx;
 	const link = linkAt(workbook, index);
 	const book = index + 1;
+	if (carriedPartsReading(workbook, book).length) throw new LinkError('carried-refs');
 	const reaching = namesReaching(workbook, book);
 	const result: BreakLinkResult = { formulas: 0, names: 0 };
 	const scopes: EditScope[] = [{ kind: 'meta' }];
@@ -166,14 +195,13 @@ export function breakLink(ctx: EditContext, index: number): BreakLinkResult {
 		'cells',
 		scopes,
 		() => {
-			for (const sheet of workbook.sheets)
+			workbook.sheets.forEach((sheet, sheetIndex) => {
 				for (const row of sheet.rows.values())
 					for (const cell of row.values()) {
 						const formula = cell.formula;
 						if (formula === undefined) continue;
 						const reads =
-							linksReadBy(formula).includes(book) ||
-							namesUsedBy(formula).some((used) => reaching.has(used));
+							linksReadBy(formula).includes(book) || usesReaching(formula, sheetIndex, reaching);
 						if (reads) {
 							delete cell.formula;
 							delete cell.arrayRange;
@@ -185,8 +213,20 @@ export function breakLink(ctx: EditContext, index: number): BreakLinkResult {
 							if (next !== formula) cell.formula = next;
 						}
 					}
+				// Values a converted spill formula wrote stay as plain values.
+				for (const row of sheet.rows.values())
+					for (const cell of row.values()) {
+						if (!isSpilledCell(cell)) continue;
+						const anchor = sheet.rows.get(cell.spillAnchor.row)?.get(cell.spillAnchor.col);
+						if (!anchor || anchor.formula === undefined)
+							delete (cell as { spillAnchor?: unknown }).spillAnchor;
+					}
+			});
 			for (const name of workbook.definedNames) {
-				if (linksReadBy(name.formula).includes(book) || reaching.has(name.name.toLowerCase())) {
+				if (
+					linksReadBy(name.formula).includes(book) ||
+					reaching.has(scopeKey(name.name, name.localSheet))
+				) {
 					if (name.formula !== '#REF!') result.names++;
 					name.formula = '#REF!';
 				} else name.formula = renumberLinks(name.formula, renumber);

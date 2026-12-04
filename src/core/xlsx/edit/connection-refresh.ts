@@ -18,7 +18,7 @@ export const REFRESH_MAX_TEXT = 32_767;
 
 export class RefreshError extends Error {
 	constructor(
-		readonly reason: 'blocked' | 'disabled' | 'empty',
+		readonly reason: 'blocked' | 'disabled' | 'empty' | 'width',
 		message: string,
 		/** The first cell the data would have overwritten (`blocked`). */
 		readonly cell?: string,
@@ -74,30 +74,64 @@ function bounded(result: ConnectionRefreshResult): {
 const within = (range: CellRange, row: number, col: number): boolean =>
 	row >= range.start.row && row <= range.end.row && col >= range.start.col && col <= range.end.col;
 
+/** Header texts as Excel names them: empty ones become ColumnN, repeats get a number. */
+export function headerNames(names: readonly string[]): string[] {
+	const used = new Set<string>();
+	return names.map((raw, i) => {
+		const base = raw.trim() ? raw : `Column${i + 1}`;
+		let name = base;
+		for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base}${n}`;
+		used.add(name.toLowerCase());
+		return name;
+	});
+}
+
+/** Everything a refresh will write, decided before any cell is touched. */
+interface Plan {
+	target: QueryTarget;
+	next: CellRange;
+	/** The header row to write; undefined keeps the existing one (or there is none). */
+	headers: string[] | undefined;
+	/** Header names the table gets (the existing ones when the provider sent none). */
+	names: string[] | undefined;
+	hasHeaderRow: boolean;
+	rows: CellValue[][];
+	truncated: boolean;
+}
+
 /**
- * Refills `target` with `result`. Throws `RefreshError('blocked')` when the new data would run into
- * cells outside the query table that hold something (Excel asks to insert cells; this editor
- * does not move other data, so the host or user makes room first).
+ * Checks `result` against `target` and decides what to write. Throws `RefreshError('blocked')`
+ * when the new data would run into cells outside the query table that hold something (Excel
+ * asks to insert cells; this editor does not move other data, so the host or user makes room
+ * first) and `RefreshError('width')` when the column count differs, which would leave the saved
+ * query table fields out of step with the sheet.
  */
-export function applyQueryResult(
-	ctx: EditContext,
-	target: QueryTarget,
-	result: ConnectionRefreshResult,
-): RefreshOutcome {
-	const { workbook } = ctx;
+function plan(workbook: Workbook, target: QueryTarget, result: ConnectionRefreshResult): Plan {
 	if (target.disabled) throw new RefreshError('disabled', 'This query table cannot be refreshed.');
 	const data = bounded(result);
 	const sheet = workbook.sheets[target.sheet];
 	if (!sheet) throw new RangeError(`No sheet at index ${target.sheet}`);
 	const old = target.range;
-	const hasHeader = target.headers && data.headers !== undefined;
-	const width = Math.max(1, data.headers?.length ?? data.rows[0]?.length ?? 0);
-	const total = (hasHeader ? 1 : 0) + data.rows.length;
-	if (total === 0 || width === 0)
+	const oldWidth = old.end.col - old.start.col + 1;
+	const width = data.headers?.length ?? data.rows[0]?.length ?? 0;
+	if (data.rows.length === 0 && !data.headers)
 		throw new RefreshError('empty', 'The connection returned no data.');
+	if (width !== oldWidth)
+		throw new RefreshError(
+			'width',
+			'The data has a different number of columns than the query table, which this editor cannot change.',
+		);
+	const hasHeaderRow = target.headers;
+	const existing = Array.from({ length: oldWidth }, (_, i) => {
+		const value = getCell(sheet, old.start.row, old.start.col + i)?.value;
+		return typeof value === 'string' ? value : value == null ? '' : String(value);
+	});
+	const headers = hasHeaderRow && data.headers ? headerNames(data.headers) : undefined;
+	const names = hasHeaderRow ? (headers ?? headerNames(existing)) : undefined;
+	const total = (hasHeaderRow ? 1 : 0) + data.rows.length;
 	const next: CellRange = {
 		start: old.start,
-		end: { row: old.start.row + total - 1, col: old.start.col + width - 1 },
+		end: { row: old.start.row + Math.max(total, 1) - 1, col: old.end.col },
 	};
 	for (let row = next.start.row; row <= next.end.row; row++)
 		for (let col = next.start.col; col <= next.end.col; col++) {
@@ -110,6 +144,15 @@ export function applyQueryResult(
 					`${columnLabel(col)}${row + 1}`,
 				);
 		}
+	return { target, next, headers, names, hasHeaderRow, rows: data.rows, truncated: data.truncated };
+}
+
+/** Writes a checked plan; the caller runs it as an undo step. */
+function write(workbook: Workbook, p: Plan): RefreshOutcome {
+	const { target, next } = p;
+	const sheet = workbook.sheets[target.sheet];
+	if (!sheet) throw new RangeError(`No sheet at index ${target.sheet}`);
+	const old = target.range;
 	const headerStyle = new Map<number, number | undefined>();
 	const dataStyle = new Map<number, number | undefined>();
 	const firstData = old.start.row + (target.headers ? 1 : 0);
@@ -124,62 +167,68 @@ export function applyQueryResult(
 			if (!cell?.formula) break;
 			formulaColumns.push({ col, formula: cell.formula, style: cell.styleId });
 		}
-	const scopes = [{ kind: 'sheet' as const, sheet: target.sheet }, { kind: 'meta' as const }];
-	ctx.run(
-		'Refresh data',
-		'cells',
-		scopes,
-		() => {
-			const put = (row: number, col: number, value: CellValue, style: number | undefined) => {
-				const existing = getCell(sheet, row, col);
-				const cell: Cell = { value };
-				const styleId = existing ? existing.styleId : target.preserveFormatting ? style : undefined;
-				if (styleId) cell.styleId = styleId;
-				putCell(sheet, row, col, cell);
+	const put = (row: number, col: number, value: CellValue, style: number | undefined) => {
+		const existing = getCell(sheet, row, col);
+		const cell: Cell = { value };
+		const styleId = existing ? existing.styleId : target.preserveFormatting ? style : undefined;
+		if (styleId) cell.styleId = styleId;
+		putCell(sheet, row, col, cell);
+	};
+	let row = next.start.row;
+	if (p.hasHeaderRow) {
+		if (p.headers)
+			p.headers.forEach((name, i) =>
+				put(row, next.start.col + i, name, headerStyle.get(next.start.col + i)),
+			);
+		row++;
+	}
+	for (const values of p.rows) {
+		values.forEach((value, i) => {
+			const col = next.start.col + i;
+			put(row, col, value, dataStyle.get(col) ?? dataStyle.get(old.end.col));
+		});
+		row++;
+	}
+	// Cells of the old range the new data no longer covers are emptied (their formats stay).
+	for (let r = old.start.row; r <= old.end.row; r++)
+		for (let c = old.start.col; c <= old.end.col; c++) {
+			if (within(next, r, c)) continue;
+			const cell = getCell(sheet, r, c);
+			if (!cell) continue;
+			if (cell.styleId) putCell(sheet, r, c, { value: null, styleId: cell.styleId });
+			else deleteCell(sheet, r, c);
+		}
+	// Formulas beside the table follow the new last row.
+	for (const fill of formulaColumns)
+		for (let r = old.end.row + 1; r <= next.end.row; r++) {
+			const cell: Cell = {
+				value: null,
+				formula: translateFormula(fill.formula, r - Math.min(firstData, old.end.row), 0),
 			};
-			let row = next.start.row;
-			if (hasHeader && data.headers) {
-				data.headers.forEach((name, i) =>
-					put(row, next.start.col + i, name, headerStyle.get(next.start.col + i)),
-				);
-				row++;
-			}
-			for (const values of data.rows) {
-				values.forEach((value, i) => {
-					const col = next.start.col + i;
-					put(row, col, value, dataStyle.get(col) ?? dataStyle.get(old.end.col));
-				});
-				row++;
-			}
-			// Cells of the old range the new data no longer covers are emptied (their formats stay).
-			for (let r = old.start.row; r <= old.end.row; r++)
-				for (let c = old.start.col; c <= old.end.col; c++) {
-					if (within(next, r, c)) continue;
-					const cell = getCell(sheet, r, c);
-					if (!cell) continue;
-					if (cell.styleId) putCell(sheet, r, c, { value: null, styleId: cell.styleId });
-					else deleteCell(sheet, r, c);
-				}
-			// Formulas beside the table follow the new last row.
-			for (const fill of formulaColumns)
-				for (let r = old.end.row + 1; r <= next.end.row; r++) {
-					const cell: Cell = {
-						value: null,
-						formula: translateFormula(fill.formula, r - Math.min(firstData, old.end.row), 0),
-					};
-					if (fill.style) cell.styleId = fill.style;
-					putCell(sheet, r, fill.col, cell);
-				}
-			resizeTarget(workbook, target, next, data.headers);
-		},
-		{ structural: true },
-	);
+			if (fill.style) cell.styleId = fill.style;
+			putCell(sheet, r, fill.col, cell);
+		}
+	resizeTarget(workbook, target, next, p.names);
 	return {
-		rows: data.rows.length,
-		columns: width,
-		truncated: data.truncated,
+		rows: p.rows.length,
+		columns: next.end.col - next.start.col + 1,
+		truncated: p.truncated,
 		range: next,
 	};
+}
+
+const SCOPE = (sheet: number) => [{ kind: 'sheet' as const, sheet }, { kind: 'meta' as const }];
+
+/** Refills `target` with `result` as one undo step. */
+export function applyQueryResult(
+	ctx: EditContext,
+	target: QueryTarget,
+	result: ConnectionRefreshResult,
+): RefreshOutcome {
+	const checked = plan(ctx.workbook, target, result);
+	return ctx.run('Refresh data', 'cells', SCOPE(target.sheet), () => write(ctx.workbook, checked), {
+		structural: true,
+	});
 }
 
 /** Keeps the table or the hidden name that holds the query's range in step with the new data. */
@@ -213,7 +262,10 @@ function resizeTarget(
 	}
 }
 
-/** Refills every query table that uses connection `id`; returns one outcome per query table. */
+/**
+ * Refills every query table that uses connection `id`; returns one outcome per query table. Every
+ * table is checked first and all are written as one undo step, so a refusal changes nothing.
+ */
 export function applyConnectionData(
 	ctx: EditContext,
 	id: number,
@@ -225,5 +277,13 @@ export function applyConnectionData(
 			'empty',
 			'No query table uses this connection, so there is nowhere to put the data.',
 		);
-	return targets.map((target) => applyQueryResult(ctx, target, result));
+	const plans = targets.map((target) => plan(ctx.workbook, target, result));
+	const sheets = [...new Set(plans.map((p) => p.target.sheet))];
+	const scopes = [
+		...sheets.map((sheet) => ({ kind: 'sheet' as const, sheet })),
+		{ kind: 'meta' as const },
+	];
+	return ctx.run('Refresh data', 'cells', scopes, () => plans.map((p) => write(ctx.workbook, p)), {
+		structural: true,
+	});
 }

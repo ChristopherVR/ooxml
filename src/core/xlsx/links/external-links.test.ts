@@ -7,9 +7,11 @@ import { loadXlsx } from '../read/index';
 import { saveXlsx } from '../write/index';
 import { createWorkbook } from '../workbook';
 import { getCell } from '../cells';
-import { externalLinksOf, startupPromptOf } from './external-read';
+import { externalLinksOf } from './external-eval';
+import { startupPromptOf } from './external-read';
 import { collectLinkRequests, readLinkedValues } from './external-cache';
 import { linksReadBy, renumberLinks } from './external-refs';
+import { breakLink, changeLinkSource, setLinkValues, setStartupPrompt } from './session-api';
 
 // Written by Excel (analysis: Workbook.ChangeLink / BreakLink): A1 =[1]Data!$A$1, B1 =LinkedName+1
 // (LinkedName =[1]Data!$A$1), A2 =[1]Data!$A$2*2, A3 =[2]Data!$B$1, A4 =SUM([1]Data!$A$1:$A$2).
@@ -58,7 +60,7 @@ describe('Edit Links', () => {
 	it('changes the source, rewrites the relationships and saves without the old target', async () => {
 		const wb = await loadXlsx(fixture());
 		const s = createEditSession(wb);
-		s.changeLinkSource(0, 'C:\\Data\\srcB.xlsx');
+		changeLinkSource(s, 0, 'C:\\Data\\srcB.xlsx');
 		expect(externalLinksOf(wb)[0]?.target).toBe('C:\\Data\\srcB.xlsx');
 		const zip = await JSZip.loadAsync(await saveXlsx(wb));
 		const rels = await text(zip, 'xl/externalLinks/_rels/externalLink1.xml.rels');
@@ -73,15 +75,15 @@ describe('Edit Links', () => {
 
 	it('refuses an empty or unsafe source', async () => {
 		const s = createEditSession(await loadXlsx(fixture()));
-		expect(() => s.changeLinkSource(0, '  ')).toThrow();
-		expect(() => s.changeLinkSource(0, 'javascript:alert(1)')).toThrow();
-		expect(() => s.changeLinkSource(5, 'a.xlsx')).toThrow();
+		expect(() => changeLinkSource(s, 0, '  ')).toThrow();
+		expect(() => changeLinkSource(s, 0, 'javascript:alert(1)')).toThrow();
+		expect(() => changeLinkSource(s, 5, 'a.xlsx')).toThrow();
 	});
 
 	it('breaks a link like Excel: values, #REF! names, renumbered links, part removed', async () => {
 		const wb = await loadXlsx(fixture());
 		const s = createEditSession(wb);
-		const result = s.breakLink(0);
+		const result = breakLink(s, 0);
 		expect(result).toEqual({ formulas: 4, names: 1 });
 		const sheet = wb.sheets[0]!;
 		const f = (r: number, c: number) => getCell(sheet, r, c);
@@ -131,7 +133,7 @@ describe('Edit Links', () => {
 		ls.setCellInput(0, 1, 0, '7');
 		const bytes = await saveXlsx(linked);
 		const cache = await readLinkedValues(wb, 0, bytes, 'srcB.xlsx');
-		s.setLinkValues(0, cache);
+		setLinkValues(s, 0, cache);
 		const cell = (r: number, c: number) => getCell(wb.sheets[0]!, r, c)?.value;
 		expect([cell(0, 0), cell(1, 0), cell(3, 0), cell(0, 1)]).toEqual([50, 14, 57, 51]);
 
@@ -152,14 +154,14 @@ describe('Edit Links', () => {
 		const cache = await readLinkedValues(wb, 0, await saveXlsx(linked));
 		expect(cache.sheets[0]?.refreshError).toBe(true);
 		const s = createEditSession(wb);
-		s.setLinkValues(0, cache);
+		setLinkValues(s, 0, cache);
 		expect(getCell(wb.sheets[0]!, 0, 0)?.value).toEqual({ error: '#REF!' });
 	});
 
 	it('saves the startup prompt as workbookPr updateLinks', async () => {
 		const wb = await loadXlsx(fixture());
 		const s = createEditSession(wb);
-		s.setStartupPrompt('never');
+		setStartupPrompt(s, 'never');
 		const zip = await JSZip.loadAsync(await saveXlsx(wb));
 		expect(await text(zip, 'xl/workbook.xml')).toMatch(/<workbookPr[^>]*updateLinks="never"/);
 		expect(startupPromptOf(await loadXlsx(await saveXlsx(wb)))).toBe('never');

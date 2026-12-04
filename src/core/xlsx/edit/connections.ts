@@ -10,7 +10,8 @@ export type ConnectionProblem =
 	| 'name-empty'
 	| 'name-too-long'
 	| 'name-taken'
-	| 'interval';
+	| 'interval'
+	| 'in-use';
 
 const MESSAGES: Record<ConnectionProblem, string> = {
 	missing: 'The connection does not exist.',
@@ -18,6 +19,7 @@ const MESSAGES: Record<ConnectionProblem, string> = {
 	'name-too-long': 'A connection name can have at most 255 characters.',
 	'name-taken': 'A connection with that name already exists.',
 	interval: 'Enter a whole number of minutes from 1 to 32767.',
+	'in-use': 'A PivotTable or the data model uses this connection, so it cannot be deleted here.',
 };
 
 export const connectionMessage = (problem: ConnectionProblem): string => MESSAGES[problem];
@@ -99,6 +101,7 @@ export function setConnectionProperties(
 export function deleteConnection(ctx: EditContext, id: number): 'removed' | 'marked' {
 	const { workbook } = ctx;
 	const current = find(workbook, id);
+	if (current.usedElsewhere) throw new ConnectionError('in-use');
 	const inUse = current.queryTables.length > 0;
 	ctx.run('Delete connection', 'view', [{ kind: 'meta' }], () => {
 		const state = stateOf(workbook);

@@ -387,4 +387,36 @@ export const CONNECTION_STRINGS: Translations = {
 		'El archivo no tiene datos que importar.',
 		'该文件没有可导入的数据。',
 	],
+	'This workbook is read only.': [
+		'Ce classeur est en lecture seule.',
+		'Diese Arbeitsmappe ist schreibgeschützt.',
+		'Este libro es de solo lectura.',
+		'此工作簿为只读。',
+	],
+	'Links and connections cannot be changed while the workbook is shared.': [
+		'Les liens et les connexions ne peuvent pas être modifiés tant que le classeur est partagé.',
+		'Verknüpfungen und Verbindungen können nicht geändert werden, solange die Arbeitsmappe freigegeben ist.',
+		'Los vínculos y las conexiones no se pueden cambiar mientras el libro está compartido.',
+		'工作簿共享期间无法更改链接和连接。',
+	],
+	'A chart or table in this workbook reads this link or a later one, so the link cannot be broken here.':
+		[
+			'Un graphique ou un tableau de ce classeur utilise ce lien ou un lien suivant ; le lien ne peut donc pas être rompu ici.',
+			'Ein Diagramm oder eine Tabelle dieser Arbeitsmappe verwendet diese oder eine spätere Verknüpfung, daher kann sie hier nicht getrennt werden.',
+			'Un gráfico o una tabla de este libro usa este vínculo o uno posterior, por lo que no se puede romper aquí.',
+			'此工作簿中的图表或表格使用了此链接或其后的链接，因此无法在此断开。',
+		],
+	'A PivotTable or the data model uses this connection, so it cannot be deleted here.': [
+		'Un tableau croisé dynamique ou le modèle de données utilise cette connexion ; elle ne peut donc pas être supprimée ici.',
+		'Eine PivotTable oder das Datenmodell verwendet diese Verbindung, daher kann sie hier nicht gelöscht werden.',
+		'Una tabla dinámica o el modelo de datos usa esta conexión, por lo que no se puede eliminar aquí.',
+		'数据透视表或数据模型正在使用此连接，因此无法在此删除。',
+	],
+	'The data has a different number of columns than the query table, which this editor cannot change.':
+		[
+			'Les données ont un nombre de colonnes différent de celui de la table de requête, que cet éditeur ne peut pas modifier.',
+			'Die Daten haben eine andere Spaltenanzahl als die Abfragetabelle, was dieser Editor nicht ändern kann.',
+			'Los datos tienen un número de columnas distinto al de la tabla de consulta, algo que este editor no puede cambiar.',
+			'数据的列数与查询表不同，此编辑器无法更改。',
+		],
 };

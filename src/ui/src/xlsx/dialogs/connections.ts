@@ -4,12 +4,17 @@
 // they run only in Microsoft Excel.
 import {
 	ConnectionError,
+	REFRESH_MAX_COLUMNS,
+	REFRESH_MAX_ROWS,
 	RefreshError,
+	applyConnectionData,
 	connectionsOf,
+	deleteConnection,
 	queryTargets,
-	type DataConnection,
-} from 'ooxml-core/xlsx';
-import { target } from 'ooxml-core/xlsx/ui';
+	setConnectionProperties,
+} from 'ooxml-core/xlsx/links';
+import type { DataConnection } from 'ooxml-core/xlsx';
+import { dataEditBlock, displayAddress, target } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import type { ConnectionDescriptor } from 'ooxml-core/embedding';
 import {
@@ -25,7 +30,7 @@ import {
 } from './fields';
 import { button, showDialog } from './frame';
 import { confirmDialog } from './prompts';
-import { REFRESH_MAX_COLUMNS, REFRESH_MAX_ROWS } from 'ooxml-core/xlsx';
+import { callProvider } from './provider-call';
 
 type Target = NonNullable<ReturnType<typeof target>>;
 
@@ -51,6 +56,8 @@ export async function refreshConnection(
 	connection: DataConnection,
 ): Promise<{ ok: boolean; message: string }> {
 	const provider = ctx.dataSources?.()?.connections;
+	const blocked = dataEditBlock(ctx);
+	if (blocked) return { ok: false, message: ctx.t(blocked) };
 	if (!provider) return { ok: false, message: ctx.t(NO_PROVIDER) };
 	const descriptor = describeConnection(connection);
 	if (provider.canRefresh && !provider.canRefresh(descriptor))
@@ -58,12 +65,15 @@ export async function refreshConnection(
 	if (!queryTargets(t.workbook, connection.id).length)
 		return { ok: false, message: ctx.t('No query table uses this connection.') };
 	try {
-		const result = await provider.refresh({
-			connection: descriptor,
-			maxRows: REFRESH_MAX_ROWS,
-			maxColumns: REFRESH_MAX_COLUMNS,
-		});
-		const outcomes = t.session.applyConnectionData(connection.id, result);
+		const result = await callProvider((signal) =>
+			provider.refresh({
+				connection: descriptor,
+				maxRows: REFRESH_MAX_ROWS,
+				maxColumns: REFRESH_MAX_COLUMNS,
+				signal,
+			}),
+		);
+		const outcomes = applyConnectionData(t.session, connection.id, result);
 		const rows = outcomes.reduce((n, o) => n + o.rows, 0);
 		return {
 			ok: true,
@@ -107,7 +117,7 @@ async function properties(ctx: EditorContext, t: Target, c: DataConnection): Pro
 		submit: () => {
 			name.removeAttribute('aria-invalid');
 			try {
-				t.session.setConnectionProperties(c.id, {
+				setConnectionProperties(t.session, c.id, {
 					name: name.value,
 					description: description.value,
 					background: background.input.checked,
@@ -148,15 +158,21 @@ export function openConnections(ctx: EditorContext): Promise<undefined> {
 	let last = '';
 	function sync(): void {
 		const c = chosen();
-		props.disabled = !c;
-		del.disabled = !c;
-		const usable = !!c && !!provider && queryTargets(t.workbook, c.id).length > 0;
+		const blocked = dataEditBlock(ctx);
+		const reason = blocked ? ctx.t(blocked) : '';
+		props.disabled = !c || !!blocked;
+		del.disabled = !c || !!blocked;
+		props.title = reason;
+		del.title = reason;
+		const usable = !!c && !!provider && !blocked && queryTargets(t.workbook, c.id).length > 0;
 		refresh.disabled = !usable;
-		refresh.title = !provider
-			? ctx.t(NO_PROVIDER)
-			: c && !usable
-				? ctx.t('No query table uses this connection.')
-				: '';
+		refresh.title = reason
+			? reason
+			: !provider
+				? ctx.t(NO_PROVIDER)
+				: c && !usable
+					? ctx.t('No query table uses this connection.')
+					: '';
 		if (!c) {
 			details.textContent = ctx.t('This workbook has no data connections.');
 			return;
@@ -164,7 +180,7 @@ export function openConnections(ctx: EditorContext): Promise<undefined> {
 		const parts = [
 			`${ctx.t('Type')}: ${ctx.t(c.powerQuery ? 'Power Query' : c.kind)}`,
 			c.queryName ? `${ctx.t('Query')}: ${c.queryName}` : '',
-			c.source ? `${ctx.t('Source')}: ${c.source}` : '',
+			c.source ? `${ctx.t('Source')}: ${displayAddress(c.source)}` : '',
 			c.queryTables.length ? `${ctx.t('Loaded to')}: ${c.queryTables.join(', ')}` : '',
 			c.description ?? '',
 			last,
@@ -208,7 +224,7 @@ export function openConnections(ctx: EditorContext): Promise<undefined> {
 		}).then((ok) => {
 			if (!ok) return;
 			try {
-				t.session.deleteConnection(c.id);
+				deleteConnection(t.session, c.id);
 			} catch (error) {
 				ctx.toast(ctx.t(messageOf(error)), 'warning');
 			}

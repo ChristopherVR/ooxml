@@ -65,6 +65,19 @@ for (const framework of FRAMEWORKS) {
 		);
 		await button(page, 'edit-links', 'Close').click();
 
+		// A read only workbook lists its links but changes none of them.
+		await editor(page).evaluate((node) => {
+			(node as unknown as { readOnly: boolean }).readOnly = true;
+		});
+		await openFromData(page, 'data.edit-links');
+		await links.getByRole('option').first().click();
+		await expect(button(page, 'edit-links', 'Break Link')).toBeDisabled();
+		await expect(button(page, 'edit-links', 'Break Link')).toHaveAttribute('title', /read only/);
+		await button(page, 'edit-links', 'Close').click();
+		await editor(page).evaluate((node) => {
+			(node as unknown as { readOnly: boolean }).readOnly = false;
+		});
+
 		await provideData(page, [...excelFixture('excel-link-source-b.xlsx')]);
 		await openFromData(page, 'data.edit-links');
 		await links.getByRole('option').first().click();

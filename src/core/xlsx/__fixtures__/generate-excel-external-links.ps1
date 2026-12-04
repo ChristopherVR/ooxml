@@ -1,5 +1,6 @@
 # Measures Workbook.ChangeLink and Workbook.BreakLink with an own Excel instance.
-param([string]$Out = "D:\Development\ooxml-xlsx-parity-2026-12-04\analysis-connections\data")
+# The committed excel-external-links.xlsx was recorded in a scratch folder, then its paths were rewritten to a neutral folder.
+param([Parameter(Mandatory)][string]$Out)
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Out | Out-Null
 $xl = New-Object -ComObject Excel.Application

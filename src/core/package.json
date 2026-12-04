@@ -266,6 +266,11 @@
 			"import": "./dist/xlsx/load/index.mjs",
 			"require": "./dist/xlsx/load/index.cjs"
 		},
+		"./xlsx/links": {
+			"types": "./dist/xlsx/links/index.d.ts",
+			"import": "./dist/xlsx/links/index.mjs",
+			"require": "./dist/xlsx/links/index.cjs"
+		},
 		"./xlsx/collab": {
 			"types": "./dist/xlsx/collab/index.d.ts",
 			"import": "./dist/xlsx/collab/index.mjs",

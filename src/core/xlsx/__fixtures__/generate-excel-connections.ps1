@@ -1,4 +1,4 @@
-param([string]$Out = "D:\Development\ooxml-xlsx-parity-2026-12-04\analysis-connections\data")
+param([Parameter(Mandatory)][string]$Out)
 $ErrorActionPreference = 'Stop'
 $xl = New-Object -ComObject Excel.Application
 $xl.DisplayAlerts = $false; $xl.Visible = $false

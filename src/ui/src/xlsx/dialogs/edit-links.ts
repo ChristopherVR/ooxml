@@ -3,15 +3,19 @@
 // `dataSources.linkedWorkbooks` provider or a file the user picks here; nothing is fetched.
 import {
 	LinkError,
+	breakLink,
+	changeLinkSource,
 	externalLinksOf,
 	linkTargetProblem,
+	setLinkValues,
+	setStartupPrompt,
 	startupPromptOf,
-	type ExternalLink,
-	type UpdateLinksPrompt,
-} from 'ooxml-core/xlsx';
-import { target } from 'ooxml-core/xlsx/ui';
+} from 'ooxml-core/xlsx/links';
+import type { ExternalLink, UpdateLinksPrompt } from 'ooxml-core/xlsx';
+import { dataEditBlock, displayAddress, target } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { pickFile } from '../file-commands';
+import { callProvider } from './provider-call';
 import { el, field, invalid, listBox, radios, text, textInput } from './fields';
 import { button, showDialog } from './frame';
 import { confirmDialog } from './prompts';
@@ -30,7 +34,7 @@ const message = (error: unknown): string =>
 
 /** Where a link points, for the list. */
 const label = (link: ExternalLink, index: number): string =>
-	`[${index + 1}] ${link.target || link.kind}`;
+	`[${index + 1}] ${displayAddress(link.target) || link.kind}`;
 
 const PROMPTS: ReadonlyArray<readonly [UpdateLinksPrompt, string]> = [
 	['userSet', 'Let users choose to display the alert or not'],
@@ -47,7 +51,7 @@ async function startupPrompt(ctx: EditorContext, t: Target): Promise<void> {
 		body: [group.element],
 		opened: () => group.inputs.find((i) => i.checked)?.focus(),
 		submit: () => {
-			t.session.setStartupPrompt(group.get() as UpdateLinksPrompt);
+			setStartupPrompt(t.session, group.get() as UpdateLinksPrompt);
 			return true;
 		},
 	});
@@ -61,7 +65,7 @@ async function updateFrom(
 ): Promise<void> {
 	const { readLinkedValues } = await import('ooxml-core/xlsx/load');
 	const cache = await readLinkedValues(t.workbook, index, file.bytes, file.name);
-	t.session.setLinkValues(index, cache);
+	setLinkValues(t.session, index, cache);
 }
 
 /** Change Source: a new address, with Browse to choose a local file whose values then replace the cache. */
@@ -104,8 +108,8 @@ async function changeSource(
 					? await readLinkedValues(t.workbook, index, file.bytes, file.name)
 					: undefined;
 				t.session.batch('Change link source', () => {
-					t.session.changeLinkSource(index, input.value);
-					if (cache) t.session.setLinkValues(index, cache);
+					changeLinkSource(t.session, index, input.value);
+					if (cache) setLinkValues(t.session, index, cache);
 				});
 				return true;
 			} catch (error) {
@@ -150,10 +154,14 @@ export function openEditLinks(ctx: EditorContext): Promise<undefined> {
 	function sync(): void {
 		const pick = chosen();
 		const isBook = pick?.link.kind === 'workbook';
-		update.disabled = !pick || !isBook || !provider;
-		update.title = !provider ? ctx.t(NO_PROVIDER) : '';
-		changeButton.disabled = !pick || !isBook;
-		breakButton.disabled = !pick;
+		const blocked = dataEditBlock(ctx);
+		const reason = blocked ? ctx.t(blocked) : '';
+		update.disabled = !pick || !isBook || !provider || !!blocked;
+		update.title = reason || (!provider ? ctx.t(NO_PROVIDER) : '');
+		changeButton.disabled = !pick || !isBook || !!blocked;
+		breakButton.disabled = !pick || !!blocked;
+		prompt.disabled = !!blocked;
+		for (const b of [changeButton, breakButton, prompt]) b.title = reason;
 		details.textContent = pick
 			? describe(pick.link, pick.link.part || String(pick.index))
 			: ctx.t('This workbook has no links to other files.');
@@ -170,12 +178,17 @@ export function openEditLinks(ctx: EditorContext): Promise<undefined> {
 		if (!pick || !provider) return;
 		const key = pick.link.part || String(pick.index);
 		try {
-			const file = await provider.resolve({ target: pick.link.target, index: pick.index });
+			const file = await callProvider((signal) =>
+				provider.resolve({ target: pick.link.target, index: pick.index, signal }),
+			);
 			if (!file) status.set(key, ctx.t('Error: the source could not be found.'));
 			else {
 				await updateFrom(t, pick.index, file);
 				status.delete(key);
-				ctx.toast(ctx.t('Updated the values of {name}.', { name: pick.link.target }), 'info');
+				ctx.toast(
+					ctx.t('Updated the values of {name}.', { name: displayAddress(pick.link.target) }),
+					'info',
+				);
 			}
 		} catch (error) {
 			status.set(key, `${ctx.t('Error')}: ${message(error)}`);
@@ -200,7 +213,7 @@ export function openEditLinks(ctx: EditorContext): Promise<undefined> {
 		}).then((ok) => {
 			if (!ok) return;
 			try {
-				const result = t.session.breakLink(pick.index);
+				const result = breakLink(t.session, pick.index);
 				ctx.toast(
 					ctx.t('Broke the link: {formulas} formula(s) now hold their values.', {
 						formulas: result.formulas,

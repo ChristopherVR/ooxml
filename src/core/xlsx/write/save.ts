@@ -1,5 +1,3 @@
-import { planConnections, writeQueryTables } from '../links/connections-write';
-import { removedLinkRelIds, writeEditedLinks } from '../links/external-write';
 import { pendingXPath } from '#xpath-runtime';
 import { CompressedPartMemo, RELATIONSHIP_TYPES } from '../../opc/index';
 import { DIGITAL_SIGNATURE_ORIGIN_REL_TYPE, isSignaturePart } from '../../opc/signature/index';
@@ -21,6 +19,14 @@ import { workbookXml, type SheetRef } from './workbook-part';
 import { writeWorksheet, type SaveContext } from './worksheet';
 import { PivotWritePlan } from '../pivot/write';
 import { SlicerWritePlan } from '../slicer/write-plan';
+
+async function loadLinkWriters() {
+	const [links, connections] = await Promise.all([
+		import('../links/external-write'),
+		import('../links/connections-write'),
+	]);
+	return { ...links, ...connections };
+}
 
 /** Raw part bytes one open workbook may keep for re-saves (the compressed copies add to it). */
 const MAX_MEMO_BYTES = 32 * 1024 * 1024;
@@ -117,8 +123,11 @@ export async function saveXlsx(workbook: Workbook): Promise<Uint8Array> {
 	};
 	const rels = new RelationshipSet();
 	let keptVba = false;
-	const droppedLinks = removedLinkRelIds(workbook, source, sourceBook);
-	const connections = planConnections(workbook, source, sourceBook);
+	// Edited links and connections are written by modules loaded only when the workbook has edits.
+	const edited =
+		workbook.dataLinks || workbook.dataConnections ? await loadLinkWriters() : undefined;
+	const droppedLinks = edited?.removedLinkRelIds(workbook, source, sourceBook) ?? new Set<string>();
+	const connections = edited?.planConnections(workbook, source, sourceBook);
 	if (source && sourceBook) {
 		for (const [id, rel] of source.rels(sourceBook)) {
 			if (REGENERATED.has(rel.type) || droppedLinks.has(id)) continue;
@@ -233,10 +242,10 @@ export async function saveXlsx(workbook: Workbook): Promise<Uint8Array> {
 		keptVba ? CONTENT_TYPES.workbookMacro : CONTENT_TYPES.workbook,
 	);
 	writer.rels(bookPart, rels);
-	writeEditedLinks(writer, workbook, source);
+	edited?.writeEditedLinks(writer, workbook, source);
 	if (connections && !connections.empty)
 		writer.add(connections.part, connections.xml, source?.contentType(connections.part));
-	writeQueryTables(writer, workbook, source);
+	edited?.writeQueryTables(writer, workbook, source);
 
 	const root = new RelationshipSet();
 	root.add(RELATIONSHIP_TYPES.officeDocument, bookPart);

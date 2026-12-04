@@ -85,7 +85,7 @@ function patchCache(xml: string, link: ExternalLink): string {
 	let out = xml;
 	out = block('sheetNames').test(out)
 		? out.replace(block('sheetNames'), () => names)
-		: out.replace(new RegExp(`</${prefix}externalBook>`), () => `${names}</${prefix}externalBook>`);
+		: out.replace(new RegExp(`(<${prefix}externalBook\\b[^>]*[^/]>)`), (open) => `${open}${names}`);
 	out = block('sheetDataSet').test(out)
 		? out.replace(block('sheetDataSet'), () => data)
 		: out.replace(new RegExp(`</${prefix}externalBook>`), () => `${data}</${prefix}externalBook>`);
@@ -110,7 +110,12 @@ function patchTarget(
 	for (const [id, rel] of source.rels(link.part)) {
 		if (alternates.has(id)) continue;
 		if (id === primary)
-			set.keep(id, { type: rel.type, target: linkAddress(link.target), mode: 'External' });
+			// A source that was missing (`xlPathMissing`) is a path now.
+			set.keep(id, {
+				type: /xlPathMissing$/.test(rel.type) ? RELATIONSHIP_TYPES.externalLinkPath : rel.type,
+				target: linkAddress(link.target),
+				mode: 'External',
+			});
 		else set.keep(id, rel);
 	}
 	writer.rels(link.part, set);

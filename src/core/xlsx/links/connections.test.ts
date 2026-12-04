@@ -6,6 +6,7 @@ import { createEditSession } from '../edit/session';
 import { loadXlsx } from '../read/index';
 import { saveXlsx } from '../write/index';
 import { connectionsOf } from './connections-read';
+import { deleteConnection, setConnectionProperties } from './session-api';
 
 // Written by Excel: a text query table over people.csv (refresh on open, every 15 minutes,
 // background off, description "My description"), and two OLE DB connections (no query tables).
@@ -39,7 +40,7 @@ describe('Queries & Connections', () => {
 		const wb = await loadXlsx(fixture('excel-connection-text-query.xlsx'));
 		const s = createEditSession(wb);
 		expect(
-			s.setConnectionProperties(1, {
+			setConnectionProperties(s, 1, {
 				name: 'People list',
 				description: '',
 				refreshOnLoad: false,
@@ -63,20 +64,20 @@ describe('Queries & Connections', () => {
 
 	it('rejects a taken or blank name and a bad interval', async () => {
 		const s = createEditSession(await loadXlsx(fixture('excel-connections-oledb.xlsx')));
-		expect(() => s.setConnectionProperties(1, { name: 'conn b' })).toThrow('already exists');
-		expect(() => s.setConnectionProperties(1, { name: ' ' })).toThrow();
-		expect(() => s.setConnectionProperties(1, { interval: 0.5 })).toThrow();
-		expect(() => s.setConnectionProperties(9, { name: 'x' })).toThrow('does not exist');
+		expect(() => setConnectionProperties(s, 1, { name: 'conn b' })).toThrow('already exists');
+		expect(() => setConnectionProperties(s, 1, { name: ' ' })).toThrow();
+		expect(() => setConnectionProperties(s, 1, { interval: 0.5 })).toThrow();
+		expect(() => setConnectionProperties(s, 9, { name: 'x' })).toThrow('does not exist');
 	});
 
 	it('removes an unused connection and marks a used one deleted, as Excel does', async () => {
 		const wb = await loadXlsx(fixture('excel-connections-oledb.xlsx'));
 		const s = createEditSession(wb);
-		expect(s.deleteConnection(1)).toBe('removed');
+		expect(deleteConnection(s, 1)).toBe('removed');
 		let xml = (await text(await JSZip.loadAsync(await saveXlsx(wb)), 'xl/connections.xml')) ?? '';
 		expect(xml).not.toContain('Conn A');
 		expect(xml).toContain('Conn B');
-		expect(s.deleteConnection(2)).toBe('removed');
+		expect(deleteConnection(s, 2)).toBe('removed');
 		const zip = await JSZip.loadAsync(await saveXlsx(wb));
 		expect(zip.file('xl/connections.xml')).toBeNull();
 		expect(await text(zip, 'xl/_rels/workbook.xml.rels')).not.toContain('connections');
@@ -87,7 +88,7 @@ describe('Queries & Connections', () => {
 
 		const used = await loadXlsx(fixture('excel-connection-text-query.xlsx'));
 		const us = createEditSession(used);
-		expect(us.deleteConnection(1)).toBe('marked');
+		expect(deleteConnection(us, 1)).toBe('marked');
 		expect(connectionsOf(used)).toEqual([]);
 		const saved = await text(await JSZip.loadAsync(await saveXlsx(used)), 'xl/connections.xml');
 		expect(saved).toContain('deleted="1"');

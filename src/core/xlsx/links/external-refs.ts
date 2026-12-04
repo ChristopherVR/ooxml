@@ -1,6 +1,8 @@
 // Formula text helpers for external references (`[1]Sheet1!A1`): which links a formula reads,
 // the ranges it asks of each, and rewriting the link index when a link is removed.
 import { safeTokens } from '../formula/ref-text';
+import type { Workbook } from '../model';
+import { SourceIndex } from '../read/package';
 
 const BOOK_PREFIX = /^('?)\[(\d+)\]/;
 
@@ -78,3 +80,28 @@ export const afterRemoval =
 	(removed: number) =>
 	(book: number): number | undefined =>
 		book > removed ? book - 1 : undefined;
+const CARRIED_PART = /^xl\/(?:charts|tables|pivotCache)\/[^/]+\.xml$/i;
+const EXTERNAL_REF = /(?:^|[^A-Za-z0-9_.\]\)])\[(\d+)\]/g;
+
+/**
+ * Parts carried verbatim (charts, tables, PivotTable caches) whose formulas read link `fromBook`
+ * (one based) or a later one. Their indexes are not rewritten, so breaking the link would leave
+ * them pointing at another link.
+ */
+export function carriedPartsReading(workbook: Workbook, fromBook: number): string[] {
+	const parts = workbook.source?.parts;
+	if (!parts) return [];
+	const source = new SourceIndex(parts, workbook.source?.archive);
+	const out: string[] = [];
+	for (const part of source.parts.keys()) {
+		if (!CARRIED_PART.test(part)) continue;
+		const xml = source.text(part) ?? '';
+		if (!xml.includes('[')) continue;
+		for (const match of xml.matchAll(EXTERNAL_REF))
+			if (Number(match[1]) >= fromBook) {
+				out.push(part);
+				break;
+			}
+	}
+	return out;
+}
