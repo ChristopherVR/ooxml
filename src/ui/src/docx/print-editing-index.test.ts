@@ -65,3 +65,19 @@ it('targets physical page starts and nearest screen lines without selecting unre
 	index.clear();
 	vi.restoreAllMocks();
 });
+
+it('keeps the copies of a repeated table header row out of its paragraph caret lines', () => {
+	const doc = schema.node('doc', null, [
+		schema.node('paragraph', { id: 'head' }, schema.text('Head')),
+	]);
+	const pages = document.createElement('div');
+	pages.innerHTML = Array.from(
+		{ length: 3 },
+		(_, i) =>
+			`<div class="dve-print-page"><div class="dve-print-row"${i ? ' data-repeated="true"' : ''}><div class="dve-print-line" data-block-id="head" data-source-start="0" data-source-end="4"></div></div></div>`,
+	).join('');
+	const index = new PrintEditingIndex(pages);
+	index.update(doc);
+	expect(index.block('head')).toEqual([pages.querySelector('.dve-print-line')]);
+	index.clear();
+});

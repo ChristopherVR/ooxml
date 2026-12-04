@@ -52,9 +52,13 @@ export class PrintEditingIndex {
 		for (const line of this.renderedLines) {
 			const id = line.dataset.blockId!;
 			if (!this.positions.has(id)) continue;
-			const block = this.byBlock.get(id) ?? [];
-			block.push(line);
-			this.byBlock.set(id, block);
+			// A repeated table header row is a copy of the row on its first page: the caret and
+			// selection belong to that original, never to the copies drawn on later pages.
+			if (!line.closest('[data-repeated="true"]')) {
+				const block = this.byBlock.get(id) ?? [];
+				block.push(line);
+				this.byBlock.set(id, block);
+			}
 			const page = line.closest<HTMLElement>('.dve-print-page') ?? this.pages;
 			const pageRows = this.pageLines.get(page) ?? [];
 			pageRows.push(line);

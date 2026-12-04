@@ -127,3 +127,25 @@ test('a table split across two pages keeps editing and arrowing', async ({ page 
 	await page.keyboard.type('X');
 	expect((await cellsText(editor)).some((t) => t.includes('X'))).toBe(true);
 });
+
+test('a header row repeated on many pages keeps its caret on the first page', async ({ page }) => {
+	const rows = Array.from({ length: 130 }, (_, i) => [`A${i}`, `B${i}`, `C${i}`]);
+	// More than ten pages, so Print Layout mounts only the pages around the one in view.
+	const body = table(rows, 1200).replace('<w:trPr>', '<w:trPr><w:tblHeader/>');
+	const editor = await open(page, body);
+	const sheets = editor.locator('.dve-canvas > .dve-print-pages .dve-print-page');
+	await expect.poll(() => sheets.count()).toBeGreaterThan(10);
+	const header = sheets.first().locator('.dve-print-line', { hasText: 'B0' });
+	const box = (await header.boundingBox())!;
+	await page.mouse.click(box.x + 2, box.y + box.height / 2);
+	const caret = editor.locator('.dve-print-caret');
+	await expect(caret).toBeVisible();
+	// The caret belongs to the row's own page, not to the copy drawn at the top of the last page.
+	const first = (await sheets.first().boundingBox())!;
+	const mark = (await caret.boundingBox())!;
+	expect(mark.y).toBeGreaterThanOrEqual(first.y);
+	expect(mark.y).toBeLessThanOrEqual(first.y + first.height);
+	await expect(sheets.first().locator('.dve-print-column').first()).toBeVisible();
+	await page.keyboard.type('Z');
+	await expect(sheets.first().locator('.dve-print-line', { hasText: 'ZB0' })).toBeVisible();
+});

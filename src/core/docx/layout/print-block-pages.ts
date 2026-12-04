@@ -5,8 +5,11 @@ export function printBlockPages(result: LayoutResult) {
 	const ranges = new Map<string, { page: number; from: number; to: number }[]>();
 	function visit(block: LayoutBlockBox, page: number): void {
 		if (block.kind === 'table') {
+			// A repeated header row is a copy drawn on a later page: the paragraph lives where it
+			// was first placed, so the copies never locate it (a caret there stays on that page).
 			for (const row of block.rows)
-				for (const cell of row.cells) for (const paragraph of cell) visit(paragraph, page);
+				if (!row.repeated)
+					for (const cell of row.cells) for (const paragraph of cell) visit(paragraph, page);
 			return;
 		}
 		const first = block.lines[0];
