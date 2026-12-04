@@ -2195,7 +2195,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       is the code Word's ToUnicode map gives it, measured on every code of Symbol, Wingdings,
       Wingdings 2 and 3 and Webdings: a byte is read as its U+F0xx code, and only a few codes
       (Symbol E3 and D3 as U+00A9, B7 as U+2022, Wingdings FC as U+2713...) get a Unicode
-      character, the others keep the private-use value (#734). The true shape is not reproduced (Word draws
+      character, the others keep the private-use value (#734). A symbol font the machine lacks that
+      the font table lists with character set 02 is drawn, as Word 16 draws it, with the symbol font
+      its PANOSE selects (Wingdings without one, Symbol for a roman font, else Symbol, Wingdings 2
+      or 3, Webdings or MT Extra by a per-digit penalty table fitted to about 7,000 measured
+      choices, about 99% of fresh ones predicted), only when the host supplies that font's file,
+      and with Calibri for a PANOSE that is not a symbol font's. A `w:sym` code below F000 is a
+      symbol code only in the symbol fonts Word has (Office's, Marlett, Bookshelf Symbol 7, MT
+      Extra, MS Outlook, MS Reference Specialty); in a font only named like one (ZapfDingbats
+      006F) it is the character, drawn by the face in its place. Open: the model cannot see the
+      font table there, so a charset 02 font's `w:sym 006F` is held as `o` and reaches its symbol
+      only through a supplied symbol font's cmap. The true shape is not reproduced (Word draws
       the font's own box as a soft-mask image); inside the box of Calibri, Cambria and Aptos, where
       Word draws a question mark, the export draws Helvetica's question mark scaled to the ink
       Word measured (left, right, bottom and top in em, from the components of the soft mask in

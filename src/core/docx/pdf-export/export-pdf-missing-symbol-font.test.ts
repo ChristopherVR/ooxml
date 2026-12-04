@@ -115,3 +115,66 @@ describe("the text of a symbol font's pictures (#734)", () => {
 		expect(wordPdfSymbolUnicode('Wingdings 2', 0xf050)).toBe(0xf050);
 	});
 });
+
+describe('a symbol font the machine lacks, listed with charset 02 (#734)', () => {
+	/** A symbol-encoded stand-in (Windows symbol cmap) with a picture at F06F. */
+	const symbolFont = (family: string) => ({
+		family,
+		data: syntheticTrueType([[0xf06f, 1]], 0),
+	});
+	const listed = (panose?: string, family = 'decorative') =>
+		`<w:font w:name="ZapfDingbats">${panose ? `<w:panose1 w:val="${panose}"/>` : ''}<w:charset w:val="02"/><w:family w:val="${family}"/></w:font>`;
+	const symbol = (char: string) =>
+		`<w:p><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/></w:rPr><w:t>A</w:t><w:sym w:font="ZapfDingbats" w:char="${char}"/><w:t>B</w:t></w:r></w:p>`;
+	const drawnWith = (cmaps: Map<string, Map<string, string>>) =>
+		[...cmaps].filter(([, map]) => [...map.values()].includes('f06f')).map(([name]) => name);
+
+	it('draws it with the symbol font its PANOSE selects when that file is supplied', async () => {
+		// Word 16 draws ZapfDingbats' PANOSE with Wingdings 2, a byte code (006F) as F06F.
+		const fonts = [symbolFont('Wingdings'), symbolFont('Wingdings 2'), symbolFont('Symbol')];
+		for (const char of ['006F', 'F06F']) {
+			const { cmaps } = await exported(symbol(char), fonts, listed('05020102010704020609'));
+			expect(drawnWith(cmaps), char).toEqual(['Wingdings2']);
+		}
+		// Without a PANOSE, Wingdings, and Symbol for a roman font.
+		expect(drawnWith((await exported(symbol('F06F'), fonts, listed())).cmaps)).toEqual([
+			'Wingdings',
+		]);
+		const roman = await exported(symbol('F06F'), fonts, listed(undefined, 'roman'));
+		expect(drawnWith(roman.cmaps)).toEqual(['Symbol']);
+	});
+
+	it('takes no other symbol font when the one Word picks is not supplied', async () => {
+		const { cmaps } = await exported(
+			symbol('F06F'),
+			[symbolFont('Wingdings')],
+			listed('05020102010704020609'),
+		);
+		expect(cmaps.has('Wingdings')).toBe(false);
+	});
+
+	it('draws it with Calibri for a PANOSE that is not a symbol font', async () => {
+		const calibri = { family: 'Calibri', data: syntheticTrueType() };
+		const { cmaps } = await exported(symbol('F06F'), [calibri], listed('020b0604020202020204'));
+		expect(drawnWith(cmaps)).toEqual(['Calibri']);
+	});
+});
+
+describe('a w:sym code below F000 in a font only named like a symbol font (#734)', () => {
+	it("draws the code as the letter of Word's stand-in face", async () => {
+		// Word 16 draws ZapfDingbats 006F, unlisted, as Cambria's o; before, the export read it as
+		// U+F06F and drew a box.
+		const cambria = { family: 'Cambria', data: syntheticTrueType([[0x6f, 1]]) };
+		const sym = `<w:p><w:r><w:t>A</w:t><w:sym w:font="ZapfDingbats" w:char="006F"/></w:r></w:p>`;
+		const { content, cmaps } = await exported(sym, [cambria]);
+		expect([...(cmaps.get('Cambria')?.values() ?? [])]).toContain('006f');
+		expect(content).not.toMatch(/ re\n[^\n]* re\nf\*/);
+	});
+
+	it('keeps the byte code of a symbol font Word has', async () => {
+		const symbol = { family: 'Symbol', data: syntheticTrueType([[0xf06f, 1]], 0) };
+		const sym = `<w:p><w:r><w:t>A</w:t><w:sym w:font="Symbol" w:char="006F"/></w:r></w:p>`;
+		const { cmaps } = await exported(sym, [symbol]);
+		expect([...(cmaps.get('Symbol')?.values() ?? [])]).toContain('f06f');
+	});
+});

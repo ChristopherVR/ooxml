@@ -10,13 +10,14 @@ import type { PdfFontFile } from '../../pdf/write/pdf-embedded-font';
 import {
 	getSubstituteFonts,
 	hasDirectSubstitution,
-	isSymbolEncodedFont,
 	parsePanoseString,
 	stripFontStyleSuffix,
 	METRIC_FONT_SUBSTITUTES,
 	parseTrueType,
 	type TrueTypeFont,
 } from '../../text/index';
+import { isWordSymbolFont } from '../../text/symbol-font-names';
+import { wordSymbolSubstitute } from './word-symbol-substitute';
 
 /** Where the file that stands in for a family came from. */
 export type DocxPdfFontSource = 'supplied' | 'mapping' | 'altName' | 'substitute';
@@ -40,8 +41,9 @@ const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy
 // Cambria for a font the font table classes as roman or does not list, Calibri for any other
 // class (swiss, modern, script, decorative, auto). The metric clones stand in for both. A font
 // only named like a symbol font is no exception: Word 16 draws the text and the private-use codes
-// of ZapfDingbats and Monotype Sorts, which it does not have, with these faces (#734). Office's own
-// symbol fonts and a symbol character set (02) keep the symbol path.
+// of ZapfDingbats and Monotype Sorts, which it does not have, with these faces (#734). The symbol
+// fonts Word has keep their own. A symbol character set (02) takes the symbol font its PANOSE
+// selects, or Calibri for a PANOSE that is not a symbol font's (word-symbol-substitute.ts).
 const WORD_DEFAULT_SERIF = ['Cambria', 'Caladea'];
 const WORD_DEFAULT_SANS = ['Calibri', 'Carlito'];
 const key = (family: string) =>
@@ -69,11 +71,18 @@ const knownToWord = (name: string) =>
 	Object.hasOwn(METRIC_FONT_SUBSTITUTES, name) ||
 	hasDirectSubstitution(name) ||
 	hasDirectSubstitution(stripFontStyleSuffix(name) ?? name) ||
-	isSymbolEncodedFont(name);
+	isWordSymbolFont(name);
+
+/** The symbol font Word draws a symbol font it lacks with (#734), else `undefined`. */
+const wordSymbolFace = (names: readonly string[], fallback?: FontFallback) =>
+	fallback?.symbol && !names.some(knownToWord)
+		? wordSymbolSubstitute(fallback.panose, fallback.familyClass)
+		: undefined;
 
 /** Word's default faces for a font it neither has nor knows (`names`), else `undefined`. */
 function wordDefaultFaces(names: readonly string[], fallback?: FontFallback) {
-	if (fallback?.symbol || names.some(knownToWord)) return undefined;
+	if (names.some(knownToWord) || wordSymbolFace(names, fallback)) return undefined;
+	if (fallback?.symbol) return WORD_DEFAULT_SANS;
 	return !fallback || fallback.familyClass === 'roman' ? WORD_DEFAULT_SERIF : WORD_DEFAULT_SANS;
 }
 
@@ -161,7 +170,13 @@ export class DocxPdfFontFiles {
 				if (found) return found;
 			}
 		}
-		// Only for a font nothing above knows: a known one is a font Word has.
+		// Only for a font nothing above knows: a known one is a font Word has. A symbol font takes
+		// the symbol font Word puts in its place only when that font's file is supplied (none ships).
+		const symbol = wordSymbolFace(tried, fallback);
+		if (symbol) {
+			const found = substitute([symbol]);
+			if (found) return found;
+		}
 		const defaults = wordDefaultFaces(tried, fallback);
 		const found = defaults && substitute(defaults);
 		if (found) return found;

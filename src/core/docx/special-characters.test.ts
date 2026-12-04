@@ -17,6 +17,17 @@ describe('symbolCharacter', () => {
 		expect(symbolCharacter('00A7', 'Segoe UI Symbol')).toBe('§');
 	});
 
+	it('reads a code below U+0100 as text in a font only named like a symbol font (#734)', () => {
+		// Word 16 draws 006F in ZapfDingbats, which it lacks, as the letter o of Cambria, and as its
+		// symbol in the symbol fonts it has, Marlett and MT Extra included.
+		expect(symbolCharacter('006F', 'ZapfDingbats')).toBe('o');
+		expect(symbolCharacter('006F', 'Monotype Sorts')).toBe('o');
+		expect(symbolCharacter('006F', 'Symbol Std')).toBe('o');
+		expect(symbolCharacter('F06F', 'ZapfDingbats')).toBe('');
+		for (const font of ['Symbol', 'Wingdings 3', 'Marlett', 'MT Extra', 'Bookshelf Symbol 7'])
+			expect(symbolCharacter('006F', font), font).toBe('');
+	});
+
 	it('rejects codes that are not characters', () => {
 		expect(symbolCharacter('D800', 'Symbol')).toBe('');
 		expect(symbolCharacter('zz', 'Symbol')).toBe('');

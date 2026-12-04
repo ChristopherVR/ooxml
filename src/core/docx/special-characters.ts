@@ -8,7 +8,7 @@ import {
 } from './generated/wml-simple-types';
 import type { TextRun } from './model';
 import { sliceRunText } from './literal-soft-hyphens';
-import { isLikelySymbolFont } from '../text/symbol-font-names';
+import { isWordSymbolFont } from '../text/symbol-font-names';
 import { getW, makeW, named, textContent, type XmlDocument, type XmlElement } from './xml';
 
 export const SOFT_HYPHEN = '\u00AD';
@@ -16,14 +16,16 @@ export const NON_BREAKING_HYPHEN = '\u2011';
 
 /**
  * The character a symbol shows: Word codes symbol-font characters from U+F000 (`F0FE`), and a
- * code below U+0100 in a symbol font means the same glyph. In any other font (`font` named and not
- * a symbol font, such as Calibri) the code is the Unicode character: `00A7` is `§`. Empty for a
- * code that is not a character (beyond U+10FFFF, or half of a surrogate pair).
+ * code below U+0100 in a symbol font Word has means the same glyph. In any other font (`font`
+ * named and not one of those, such as Calibri) the code is the Unicode character: `00A7` is `§`.
+ * A font only named like a symbol font is no exception: Word 16 draws `006F` in ZapfDingbats, which
+ * it lacks, as the letter o of the face it puts in its place (#734). Empty for a code that is not a
+ * character (beyond U+10FFFF, or half of a surrogate pair).
  */
 export function symbolCharacter(char: string, font?: string): string {
 	const code = /^[0-9a-f]{1,6}$/i.test(char) ? Number.parseInt(char, 16) : Number.NaN;
 	if (!Number.isInteger(code) || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return '';
-	const symbolFont = !font || isLikelySymbolFont(font);
+	const symbolFont = !font || isWordSymbolFont(font);
 	return String.fromCodePoint(code < 0x100 && symbolFont ? 0xf000 + code : code);
 }
 
@@ -102,7 +104,7 @@ export function runSymbol(content: readonly XmlElement[]): TextRun['symbol'] | n
 		if (!named(child, 'sym')) continue;
 		const symbol = { font: getW(child, 'font') ?? '', char: getW(child, 'char') ?? '' };
 		const shown = symbolCharacter(symbol.char, symbol.font);
-		const textFont = symbol.font !== '' && !isLikelySymbolFont(symbol.font);
+		const textFont = symbol.font !== '' && !isWordSymbolFont(symbol.font);
 		if (!shown || (!textFont && !isSymbolFontCharacter(shown))) return null;
 		if (found && (found.font !== symbol.font || found.char !== symbol.char)) return null;
 		found = symbol;
