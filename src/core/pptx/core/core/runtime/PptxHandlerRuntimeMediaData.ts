@@ -33,7 +33,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * data URI, whose origin is opaque, so opening it in its own tab never runs it in the app's
 	 * origin (see `pictureUrl` in `opc`). Models keep data URIs for their viewer.
 	 */
-	private createImageUrl(bytes: ArrayBuffer, mimeType: string): string {
+	protected createImageUrl(bytes: ArrayBuffer, mimeType: string): string {
 		const url = pictureUrl(
 			new Uint8Array(bytes),
 			mimeType,

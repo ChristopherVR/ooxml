@@ -152,11 +152,13 @@ export class PptxSlideBackgroundBuilder implements IPptxSlideBackgroundBuilder {
 		// `<p:bgPr><a:solidFill><a:srgbClr .../></a:solidFill></p:bgPr>` on
 		// every save and severed the slide from later theme changes.
 		// `master-save-helpers.applyBackgroundColorToCSld` guards the same
-		// choice one level up, for a layout or master.
+		// choice one level up, for a layout or master. The reference can
+		// select a theme picture, which the loader recolours into a data URL
+		// where a runtime has no Blob URLs: that image is the authored one,
+		// not a replacement, so only a change from it counts.
 		const authoredBgRefSnapshot = init.authoredBackground?.rawBgRef;
 		if (
 			authoredBgRefSnapshot !== undefined &&
-			!hasDataUrlBackgroundImage &&
 			backgroundImageUnchangedFromAuthored &&
 			backgroundColorUnchangedFromAuthored &&
 			backgroundGradientUnchangedFromAuthored

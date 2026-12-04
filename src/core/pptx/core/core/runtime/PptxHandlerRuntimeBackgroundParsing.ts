@@ -2,8 +2,8 @@ import { blendColorOntoWhite } from '../../../../color/color-primitives';
 import type { PptxImageProperties, PptxSlideBackgroundPattern, XmlObject } from '../../types';
 import { partRelsPath } from '../../utils/part-rels-path';
 import { stripParentDirSegments } from '../../utils/strip-parent-dir-segments';
-import { xmlAttr, xmlAttrNumber, xmlChild, xmlHasChild, xmlPath } from '../../utils/xml-access';
-import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeColorAndEffects';
+import { xmlAttr, xmlAttrNumber, xmlChild, xmlPath } from '../../utils/xml-access';
+import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeThemeBackgroundPicture';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
@@ -19,46 +19,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	): PptxImageProperties | undefined {
 		try {
 			const blipFill = xmlPath(slideXml, rootElement, 'p:cSld', 'p:bg', 'p:bgPr', 'a:blipFill');
-			const blip = xmlChild(blipFill, 'a:blip');
-			if (!blipFill || !blip) {
-				return undefined;
+			if (blipFill) {
+				return this.readBlipFillImageProperties(blipFill);
 			}
-
-			const properties: PptxImageProperties = {
-				...this.readImageCropFromBlipFill(blipFill),
-			};
-			const imageEffects = this.extractImageEffects(blip);
-			if (imageEffects) {
-				properties.imageEffects = imageEffects;
-			}
-
-			// `<a:tile/>` with no attributes (all defaults: sx/sy=100%, tx/ty=0,
-			// flip=none, algn=tl) is valid and fast-xml-parser represents it as
-			// the empty string `''`, not `{}` (same trap as `<a:grayscl/>` in
-			// image-color-effects.ts). `xmlChild` correctly returns `undefined`
-			// for reading attributes off it, so presence must be tested with
-			// `xmlHasChild` and the node itself defaulted to `{}` for reads.
-			if (xmlHasChild(blipFill, 'a:tile')) {
-				const tileNode = xmlChild(blipFill, 'a:tile') ?? {};
-				const txRaw = Number.parseInt(String(tileNode['@_tx'] ?? ''), 10);
-				const tyRaw = Number.parseInt(String(tileNode['@_ty'] ?? ''), 10);
-				const sxRaw = Number.parseInt(String(tileNode['@_sx'] ?? ''), 10);
-				const syRaw = Number.parseInt(String(tileNode['@_sy'] ?? ''), 10);
-				properties.tileOffsetX = Number.isFinite(txRaw) ? txRaw / 9525 : 0;
-				properties.tileOffsetY = Number.isFinite(tyRaw) ? tyRaw / 9525 : 0;
-				properties.tileScaleX = Number.isFinite(sxRaw) ? sxRaw / 100000 : 1;
-				properties.tileScaleY = Number.isFinite(syRaw) ? syRaw / 100000 : 1;
-				const flip = String(tileNode['@_flip'] ?? 'none').trim();
-				if (flip === 'x' || flip === 'y' || flip === 'xy' || flip === 'none') {
-					properties.tileFlip = flip;
-				}
-				const alignment = String(tileNode['@_algn'] ?? 'tl').trim();
-				if (alignment.length > 0) {
-					properties.tileAlignment = alignment;
-				}
-			}
-
-			return Object.keys(properties).length > 0 ? properties : undefined;
+			return this.themeBackgroundPictureProperties(slideXml, rootElement);
 		} catch (error) {
 			console.warn('Failed to extract background image properties:', error);
 			return undefined;
@@ -82,7 +46,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			);
 			const rEmbed = xmlAttr(blip, 'r:embed');
 			if (!rEmbed) {
-				return undefined;
+				// A `p:bgRef` into the theme can select a picture fill.
+				return await this.loadThemeBackgroundPicture(slideXml, rootElement);
 			}
 
 			const slideRels = this.slideRelsMap.get(slidePath);
