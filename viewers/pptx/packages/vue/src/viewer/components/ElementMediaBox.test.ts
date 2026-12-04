@@ -23,8 +23,11 @@ function makeMedia(overrides: Partial<MediaPptxElement> = {}): MediaPptxElement 
 function mountMedia(
 	element: MediaPptxElement,
 	surface: { interactive?: boolean; presenting?: boolean; selected?: boolean } = {},
+	// The control bar measures its host only while it is in the page, as it is in a viewer.
+	attachTo?: HTMLElement,
 ) {
 	return mount(ElementMediaBox, {
+		...(attachTo && { attachTo }),
 		props: {
 			selected: surface.selected ?? false,
 			element,
@@ -125,7 +128,7 @@ describe('elementMediaBox PowerPoint control bar', () => {
 	});
 
 	it('shows while hovered and while selected', async () => {
-		const wrapper = mountMedia(makeMedia());
+		const wrapper = mountMedia(makeMedia(), {}, document.body);
 		await wrapper.vm.$nextTick();
 		pointerOver(wrapper.element as HTMLElement, true);
 		expect(bar(wrapper)?.hidden).toBe(false);
