@@ -212,7 +212,10 @@ test('the release index shows the announcements and keeps dated history in the a
 	const highlights = page.getByRole('region', { name: 'Release highlights' });
 	const release25 = highlights.getByRole('link', { name: /OOXML 2\.5/u });
 	const release20 = highlights.getByRole('link', { name: /OOXML 2\.0/u });
-	for (const link of [release25, release20]) {
+	// The generated post on the newest changes across every package is always pinned first.
+	const latest = highlights.getByRole('link', { name: /^Latest What's new in OOXML/u });
+	await expect(highlights.getByRole('link').first()).toHaveAttribute('href', './latest/');
+	for (const link of [latest, release25, release20]) {
 		await expect(link).toBeInViewport();
 		expect(
 			await link.evaluate((element) => element.checkVisibility({ opacityProperty: true })),
@@ -236,6 +239,10 @@ test('the release index shows the announcements and keeps dated history in the a
 	await expect(page).toHaveURL(/\/releases\/$/u);
 	await release20.click();
 	await expect(page).toHaveURL(/\/releases\/2\.0\/$/u);
+	await page.goto('/releases/');
+	await latest.click();
+	await expect(page).toHaveURL(/\/releases\/latest\/$/u);
+	await expect(page.getByRole('heading', { level: 1, name: "What's new in OOXML" })).toBeVisible();
 });
 
 test('the two posts are different editions', async ({ page }) => {

@@ -40,7 +40,12 @@ export function truncate(text, max) {
 
 /** The release body without the "superseded releases are pruned" footer the workflow appends. */
 export function cleanNotes(body) {
-	return (body ?? '').split(/^---$/mu)[0].trim();
+	// The release-notes link every body opens with (latest-post.mjs) is dropped: the message
+	// already links each release, and the embed's few hundred characters are for the notes.
+	return (body ?? '')
+		.split(/^---$/mu)[0]
+		.replace(/^> \*\*Release notes:\*\*.*\n(?:>.*\n)*/u, '')
+		.trim();
 }
 
 /**

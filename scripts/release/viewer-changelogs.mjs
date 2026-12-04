@@ -33,6 +33,7 @@ import {
 } from './crafted-changelogs.mjs';
 import { COMMITS_HEADING, KINDS } from './major-notes.mjs';
 import { VIEWER_PACKAGES } from './viewer-packages.mjs';
+import { RELEASE_NOTES_LINK } from './latest-post.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -56,6 +57,8 @@ const NOTES_ORDER = KINDS.map(([, heading]) => heading);
 
 export const HEADER = [
 	'# Changelog',
+	'',
+	...RELEASE_NOTES_LINK.trimEnd().split('\n'),
 	'',
 	"All notable changes to this viewer's packages, newest first. Each section names the packages",
 	'released that day; the full history of each package is in its own `CHANGELOG.md`',

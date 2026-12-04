@@ -31,6 +31,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { craftedNotes } from './crafted-changelogs.mjs';
+import { RELEASE_NOTES_LINK } from './latest-post.mjs';
 import { packageBlocks, releaseBody } from './major-notes.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -140,13 +141,14 @@ function main() {
 	const text = existsSync(changelog) ? readFileSync(changelog, 'utf8') : '';
 	const crafted = craftedNotes(pkg, [text, committedChangelog(pkg)]);
 	if (crafted) {
-		process.stdout.write(`${crafted}\n`);
+		// Every GitHub release body opens with the link to the illustrated notes across packages.
+		process.stdout.write(`${RELEASE_NOTES_LINK}\n${crafted}\n`);
 		return;
 	}
 	const section = cliffSection(pkg);
 	const notes = hasBullets(section) ? section : commitFallback(pkg);
 	const { blocks } = packageBlocks(ROOT, pkg, text);
-	process.stdout.write(`${releaseBody(notes, blocks).trimEnd()}\n`);
+	process.stdout.write(`${RELEASE_NOTES_LINK}\n${releaseBody(notes, blocks).trimEnd()}\n`);
 }
 
 main();

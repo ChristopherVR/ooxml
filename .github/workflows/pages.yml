@@ -23,6 +23,8 @@ on:
       - 'scripts/suite/build-pages.mjs'
       - 'scripts/release/build-changelog-page.mjs'
       - 'scripts/release/build-release-notes.mjs'
+      - 'scripts/release/latest-post.mjs'
+      - 'mcp/CHANGELOG.md'
       - 'scripts/release/release-highlight.mjs'
       - 'scripts/release/release-markdown.mjs'
       - 'scripts/release/release-media.mjs'

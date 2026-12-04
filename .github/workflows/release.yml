@@ -1000,6 +1000,22 @@ jobs:
   # the notes of the core, ui and mcp packages and whether npm publishing succeeded. Best effort by
   # design: it never gates anything, and it is skipped when DISCORD_WEBHOOK_RELEASES is not set
   # (forks). Set it with `node scripts/release/discord-webhook.mjs releases`, see docs/project/discord.md.
+  refresh-release-pages:
+    name: refresh the release pages
+    # The release commit is `[skip ci]`, so Pages does not rebuild on its own. The site's
+    # "What's new" post (releases/latest/, scripts/release/latest-post.mjs) is built from the
+    # changelogs that commit just wrote, so rebuild Pages once the packages are published.
+    needs: [release, publish]
+    if: always() && !cancelled() && inputs.tag == '' && needs.release.outputs.any_released == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # starts the Pages workflow
+    steps:
+      - name: Start the Pages workflow
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+
   announce-discord:
     name: announce on Discord
     needs: [release, publish, verify-published]

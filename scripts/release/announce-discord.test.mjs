@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { buildPayload, cleanNotes, releasedPackages, truncate } from './announce-discord.mjs';
+import { RELEASE_NOTES_LINK } from './latest-post.mjs';
 
 const release = (key, npm, version, notes = '### Features\n\n- add a thing (abc1234)') => ({
 	key,
@@ -25,6 +26,10 @@ test('cleanNotes drops the pruned-history footer', () => {
 		'### Changes\n\n- a',
 	);
 	assert.equal(cleanNotes(undefined), '');
+});
+
+test('cleanNotes drops the release-notes link the body opens with', () => {
+	assert.equal(cleanNotes(`${RELEASE_NOTES_LINK}\n### Changes\n\n- a`), '### Changes\n\n- a');
 });
 
 test('releasedPackages keeps only released packages, in plan order', () => {

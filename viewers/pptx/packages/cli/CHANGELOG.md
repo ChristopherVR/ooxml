@@ -1,5 +1,8 @@
 # Changelog
 
+> **Release notes:** read [what's new across every OOXML package](https://christophervr.github.io/ooxml/releases/latest/),
+> with pictures, or [every release post](https://christophervr.github.io/ooxml/releases/).
+
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 

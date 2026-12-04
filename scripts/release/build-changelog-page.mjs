@@ -25,7 +25,7 @@ export const CHANGELOG_SOURCES = [
 	{ id: 'openteams', area: 'openteams', label: 'OpenTeams', path: 'viewers/teams/CHANGELOG.md' },
 ];
 
-const AREA_LABELS = {
+export const AREA_LABELS = {
 	core: 'Core library',
 	'ui-mcp': 'Shared UI & MCP',
 	word: 'Word',
@@ -215,7 +215,7 @@ export function renderCombinedChangelogPage(
 		? `<section class="changelog-highlights" aria-labelledby="release-highlights"><h2 id="release-highlights">Release highlights</h2><ul>${posts
 				.map(
 					(p) =>
-						`<li><a href="./${escapeHtml(p.name)}/"><span>${escapeHtml(p.title)}</span>${p.date ? `<span class="changelog-date">${escapeHtml(p.date)}</span>` : ''}<span class="changelog-arrow" aria-hidden="true">→</span></a></li>`,
+						`<li${p.latest ? ' class="changelog-latest"' : ''}><a href="./${escapeHtml(p.name)}/"><span>${p.latest ? '<b class="changelog-badge">Latest</b> ' : ''}${escapeHtml(p.title)}</span>${p.date ? `<span class="changelog-date">${escapeHtml(p.date)}</span>` : ''}<span class="changelog-arrow" aria-hidden="true">→</span></a></li>`,
 				)
 				.join('')}</ul></section>`
 		: '';

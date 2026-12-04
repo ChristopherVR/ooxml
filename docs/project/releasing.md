@@ -115,6 +115,15 @@ There is no npm token anywhere. The `publish` job requests an OIDC token (`id-to
 | ------------------------------------------------------ | -------------------- | ---------- | ----------------- | ----------- |
 | `ooxml-core`, `ooxml-ui`, `ooxml-mcp`, viewer packages | `ChristopherVR`      | `ooxml`    | `release.yml`     | `npm`       |
 
+## The release notes hub and the latest post
+
+The [release notes hub](https://christophervr.github.io/ooxml/releases/) (`releases/index.html`, built by `scripts/release/build-changelog-page.mjs`) lists the release posts under "Release highlights" and the combined package history under it. Its first highlight is always **What's new in OOXML** (`releases/latest/`), which `scripts/release/latest-post.mjs` writes on every Pages build from:
+
+- every changelog entry dated after the newest crafted post (`docs/releases/<name>.md`), or the newest release day when nothing is newer, sorted into Word, Excel, PowerPoint, Visio, OpenTeams and suite chapters by viewer and commit scope, with the complete lists by package at the end;
+- the highlights in `docs/releases/latest/highlights/` (see its README): short illustrated notes written with a feature or fix, dated after that post.
+
+The post wears the letter edition, like 2.5 and 2.9. Every package changelog (the `cliff.toml` header and the viewer rollups) and every GitHub release body opens with `RELEASE_NOTES_LINK`, a link to this post and to the hub; `bun run test:scripts` checks the committed changelogs still carry it. The release commit is `[skip ci]`, so the release workflow's `refresh-release-pages` job starts the Pages workflow once the packages are published.
+
 ## Hand-written notes for a major release
 
 A coordinated major release, such as OOXML 2.0, keeps its notes under `docs/releases/<name>/notes/` alongside the release post `docs/releases/<name>.md` and its `showcase.json` and `assets/`: an `overview.md` (a few paragraphs of plain prose that open the notes of every package) and one `.md` fragment per piece of work (its filename is never shown to readers). The fragments are the source; a package's published section can be generated from them (below) or written by hand from them ([Hand-written changelog sections](#hand-written-changelog-sections)), which is how 2.0 ships.

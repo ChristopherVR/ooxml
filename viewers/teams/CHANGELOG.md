@@ -1,5 +1,8 @@
 # Changelog
 
+> **Release notes:** read [what's new across every OOXML package](https://christophervr.github.io/ooxml/releases/latest/),
+> with pictures, or [every release post](https://christophervr.github.io/ooxml/releases/).
+
 All notable changes to this viewer's packages, newest first. Each section names the packages
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).

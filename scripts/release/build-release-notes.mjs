@@ -52,6 +52,7 @@ import { LANGUAGE_NAMES, highlight } from './release-highlight.mjs';
 import { mediaResolver } from './release-media.mjs';
 import { renderReleaseIndex, renderShowcase } from './release-showcase.mjs';
 import { writeCombinedChangelogPage } from './build-changelog-page.mjs';
+import { LATEST, LATEST_TITLE, buildLatestPost, longDate } from './latest-post.mjs';
 import {
 	escapeHtml,
 	parseBlocks,
@@ -533,8 +534,33 @@ export function writeReleasePages(out, { root = ROOT } = {}) {
 		names.push(name);
 	}
 	posts.sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
-	writeCombinedChangelogPage(out, { root, template, tile, posts });
+	const latest = writeLatestPage(out, { root, template, shared, posts });
+	writeCombinedChangelogPage(out, { root, template, tile, posts: [latest, ...posts] });
 	return names;
+}
+
+/** The generated `releases/latest/` post (latest-post.mjs); returns its highlight entry. */
+function writeLatestPage(out, { root, template, shared, posts }) {
+	const { markdown, showcase, date } = buildLatestPost(root, posts);
+	const target = join(out, 'releases', LATEST);
+	mkdirSync(join(target, 'assets'), { recursive: true });
+	const assets = new Map();
+	const resolver = mediaResolver({ root, postsDir: join(root, POSTS_DIR), name: LATEST, assets });
+	writeFileSync(
+		join(target, 'index.html'),
+		renderReleasePage(markdown, template, {
+			...resolver,
+			showcase,
+			edition: editionOf(showcase),
+			editionDir: shared,
+			appearance: showcase.appearance,
+		}),
+	);
+	for (const [to, from] of assets) {
+		if (!existsSync(from)) throw new Error(`${LATEST}: the picture ${from} does not exist`);
+		copyFileSync(from, join(target, to));
+	}
+	return { name: LATEST, title: LATEST_TITLE, date: date ? longDate(date) : '', latest: true };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
