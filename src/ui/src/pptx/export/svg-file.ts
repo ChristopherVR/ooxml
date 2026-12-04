@@ -10,7 +10,9 @@
  * strings, which the print job places in a document that carries the face once, stay as they are.
  */
 
-import { SYMBOL_FALLBACK_CSS, SYMBOL_FALLBACK_FAMILY } from '../../fonts/symbol-fallback';
+import { SYMBOL_FALLBACK_FAMILY } from 'ooxml-core/text';
+
+import { SYMBOL_FALLBACK_CSS } from '../../fonts/symbol-fallback-css';
 
 /** What a binding's SVG file functions accept on top of the core's export options. */
 export interface SvgFileOptions {

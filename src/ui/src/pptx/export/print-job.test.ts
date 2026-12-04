@@ -16,10 +16,11 @@ import {
 } from './print-job';
 import type { PrintJob, PrintJobDeck, PrintJobPlan } from './print-job';
 import {
-	SYMBOL_FALLBACK_CSS,
 	SYMBOL_FALLBACK_FAMILY,
+	symbolFallbackSettled,
 	withSymbolFallback,
 } from '../../fonts/symbol-fallback';
+import { SYMBOL_FALLBACK_CSS } from '../../fonts/symbol-fallback-css';
 import { createEmbeddedFontsSheet } from '../render/embedded-fonts-sheet';
 import { registerHostFontFaceCss } from '../render/host-font-face-css';
 
@@ -268,7 +269,7 @@ describe('print job documents', () => {
 		expect(buildVectorPrintJobDocument(plan, 'Slides', [SVG], size)).not.toContain('@font-face');
 	});
 
-	it('carries the symbol fallback rule only when a printed page names its family', () => {
+	it('carries the symbol fallback rule only when a printed page names its family', async () => {
 		const plan = planned(planPrintJob({}, { slides, activeSlideIndex: 0 }));
 		const size = { width: 960, height: 540 };
 		// A Wingdings bullet as the loader gives it: the SVG export draws its Unicode square in
@@ -301,6 +302,7 @@ describe('print job documents', () => {
 		expect(html).toContain(SYMBOL_FALLBACK_CSS);
 		// A deck without symbol text pays nothing, even when the page loaded the face.
 		withSymbolFallback('Arial');
+		await symbolFallbackSettled();
 		try {
 			expect(document.getElementById('ooxml-symbol-fallback')).not.toBeNull();
 			const plain = buildVectorPrintJobDocument(plan, 'Slides', [SVG], size);

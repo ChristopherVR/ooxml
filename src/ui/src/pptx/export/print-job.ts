@@ -30,7 +30,7 @@ import {
 	validatePrintSettings,
 } from './print-document';
 import type { PrintOrientation, PrintSettings, PrintSlideRange, PrintWhat } from './print-document';
-import { collectPrintFontFaceCss } from '../render/host-font-face-css';
+import { collectPrintFontFaceCss } from '../render/print-font-face-css';
 import { buildPrintDocument, sanitizePixelDimension } from './svg-print';
 
 /**

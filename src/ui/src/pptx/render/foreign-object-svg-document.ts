@@ -1,3 +1,4 @@
+import { symbolFallbackSettled } from '../../fonts/symbol-fallback';
 import { settleThreeViews, snapshotThreeViewsIntoClone } from '../three-view/export-snapshot';
 import { withAuthoredStrokeWidths } from './device-pixel-stroke';
 import { prepareExportClone } from './export-clone';
@@ -152,6 +153,8 @@ export async function prepareForeignObjectClone(
 	const [{ allEmbedded: imagesEmbedded }, externalFonts] = await Promise.all([
 		embedImagesOnClone(clone),
 		options.externalFonts ?? collectExternalFontFaceCss(doc, fetchAsDataUrl),
+		// The bundled symbol face joins the page once its data loads: copy it with the rest.
+		symbolFallbackSettled(),
 	]);
 	const allEmbedded = imagesEmbedded && externalFonts.allEmbedded;
 	const fontFaceCss = [collectFontFaceCss(doc), externalFonts.css].filter(Boolean).join('\n\n');

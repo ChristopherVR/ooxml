@@ -9,12 +9,10 @@
  * {@link registerHostFontFaceCss}, its deck's embedded fonts with
  * {@link registerEmbeddedFontFaceCss}. The raster export already copies the page's `<style>`
  * rules and adds {@link collectHostFontFaceCss}; vector print adds both kinds,
- * {@link collectPrintFontFaceCss}.
+ * `collectPrintFontFaceCss` (`print-font-face-css.ts`).
  *
  * @module render/host-font-face-css
  */
-
-import { SYMBOL_FALLBACK_CSS, SYMBOL_FALLBACK_FAMILY } from '../../fonts/symbol-fallback';
 
 type Source = () => readonly string[];
 
@@ -61,12 +59,9 @@ export function collectHostFontFaceCss(): string {
 
 /**
  * The embedded fonts of the open decks, then the host fonts (which win for the same face, as
- * they do on the page), as {@link collectHostFontFaceCss} gives them: what a printed document
- * needs to draw the slides in the faces the page shows. When one of `pages` (the printed slide
- * SVGs) names the bundled symbol face, which the SVG export gives symbol-font text, its rule
- * (about 100 KB) comes first; a deck without symbol text does not carry it.
+ * they do on the page), after the rules of `first`, without repeated rules, or `''`.
+ * `collectPrintFontFaceCss` (`print-font-face-css.ts`) puts the symbol face first.
  */
-export function collectPrintFontFaceCss(pages: readonly string[] = []): string {
-	const symbols = pages.some((page) => page.includes(SYMBOL_FALLBACK_FAMILY));
-	return collect(symbols ? [SYMBOL_FALLBACK_CSS] : [], embedded, host);
+export function collectDeckAndHostFontFaceCss(first: readonly string[] = []): string {
+	return collect(first, embedded, host);
 }

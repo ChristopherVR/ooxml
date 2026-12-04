@@ -1643,6 +1643,7 @@ export * from './host-fonts';
 // WordArt outlines, PDF files) and the `@font-face` rules exports and print carry.
 export * from './host-fonts-controller';
 export * from './host-font-face-css';
+export * from './print-font-face-css';
 export * from './font-measure-reset';
 // New Slide / Layout gallery thumbnail geometry: fit scale, inner surface
 // size, and placeholder outlines with scale-compensated border widths.
