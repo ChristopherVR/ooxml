@@ -11,6 +11,28 @@ import type { TextMeasurer } from './measure';
 import type { LayoutParagraph, LayoutTextFrame } from './input';
 import type { LayoutParagraphBox } from './result';
 
+/**
+ * Whether Word lays the paragraph out in a frame. Word ignores a `w:framePr` that neither sizes
+ * (`w`, `h`), moves (`x`, `y`, `xAlign` other than left, `yAlign` other than inline, `hAnchor`
+ * margin or page), anchors to the text (`vAnchor` text) nor wraps (`wrap` other than auto) the
+ * paragraph: a style that carries only `w:wrap="auto"`, a `w:vAnchor` of page or margin or a
+ * `w:hSpace` leaves its paragraphs, and the tables between them, in the text flow.
+ */
+export function isTextFrame(frame: ParagraphFrame): boolean {
+	return (
+		(frame.widthTwips ?? 0) > 0 ||
+		(frame.heightTwips ?? 0) > 0 ||
+		(frame.xTwips ?? 0) !== 0 ||
+		(frame.yTwips ?? 0) !== 0 ||
+		(frame.xAlign !== undefined && frame.xAlign !== 'left') ||
+		(frame.yAlign !== undefined && frame.yAlign !== 'inline') ||
+		frame.hAnchor === 'margin' ||
+		frame.hAnchor === 'page' ||
+		frame.vAnchor === 'text' ||
+		(frame.wrap !== undefined && frame.wrap !== 'auto')
+	);
+}
+
 /** Adapts resolved `w:framePr` attributes into engine-side `LayoutTextFrame` geometry. */
 export function adaptTextFrame(
 	frame: ParagraphFrame,

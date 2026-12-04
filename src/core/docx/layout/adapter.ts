@@ -89,7 +89,7 @@ import {
 	squeezesJustifiedSpaces,
 } from '../compatibility';
 import { foldDropCaps } from './adapt-drop-cap';
-import { adaptTextFrame } from './flow-text-frame';
+import { adaptTextFrame, isTextFrame } from './flow-text-frame';
 import { groupParagraphBorders, paragraphBox } from './adapt-paragraph-box';
 import { endnoteBlocks, noteLabels, paragraphFootnotes } from './adapt-notes';
 import { inlineRevisionStyle } from '../review-colors';
@@ -1038,7 +1038,7 @@ export function adaptDocumentModel(
 						},
 					}
 				: {}),
-			...(!paragraph.dropCap && resolved.frame
+			...(!paragraph.dropCap && resolved.frame && isTextFrame(resolved.frame)
 				? { textFrame: adaptTextFrame(resolved.frame, compatibility) }
 				: {}),
 		};
