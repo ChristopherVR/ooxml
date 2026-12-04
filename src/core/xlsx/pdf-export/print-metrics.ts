@@ -16,6 +16,7 @@ import type { Font, Workbook, Worksheet } from '../model';
 import { hasImplicitDefaultRowHeight } from '../read/worksheet';
 import { styleAt } from '../styles';
 import { CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
+import { fontFittedRowInfo } from './print-font-rows';
 import { printLinePoints } from './print-line-height';
 
 interface PdfGridMetrics extends GridMetrics {
@@ -164,7 +165,9 @@ export function pdfGridMetrics(
 					row,
 					defaultRow: row(points),
 				});
-	const metrics = createMetrics(sheet);
+	// Excel sizes a row without a saved height to its fonts when it opens the file.
+	const fittedRows = calcProfile ? undefined : fontFittedRowInfo(workbook, sheet, font);
+	const metrics = createMetrics(fittedRows ? { ...sheet, rowInfo: fittedRows } : sheet);
 	const wrappingStyles = new Set<number>();
 	for (const [i, style] of workbook.styles.entries()) {
 		const a = style.alignment;
@@ -199,7 +202,7 @@ export function pdfGridMetrics(
 		const line = Math.round(face.ascent * em) + Math.round(-face.descent * em);
 		return Math.floor((lines * line + marginPixels) / displayPixelsPerTwip) / TWIPS_PER_POINT;
 	};
-	let rowInfo: Worksheet['rowInfo'] | undefined;
+	let rowInfo = fittedRows;
 	for (const [row, cells] of sheet.rows) {
 		const info = sheet.rowInfo.get(row);
 		const savedHeight = info?.height ?? sheet.defaultRowHeight;
@@ -327,7 +330,8 @@ export function pdfGridMetrics(
 			}
 		}
 	}
-	if (!automaticRows.length) return rowInfo ? createMetrics({ ...sheet, rowInfo }) : metrics;
+	if (!automaticRows.length)
+		return rowInfo && rowInfo !== fittedRows ? createMetrics({ ...sheet, rowInfo }) : metrics;
 	const measuredRows = new Set<number>();
 	const fitted = fitRowHeights(
 		workbook,
