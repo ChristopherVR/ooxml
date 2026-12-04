@@ -49,13 +49,14 @@ function parseOverstrike(runs: TextRun[]): Overstrike | undefined {
 	const align = opening[1]?.toLowerCase();
 	let position = opening[0].length;
 	const operands: Operand[] = [];
-	const shifted = /[ \t]*\\s\s*\\(up|do)\s*(\d{1,3})?[ \t]*\(/iuy;
+	// Blanks are skipped by hand and no two blank runs can split the same text, so each
+	// match is linear in the instruction length.
+	const shifted = /\\s\s*\\(up|do)(?:\s*(\d{1,3}))?\s*\(/iuy;
 	const literal = /(?:\\[(),;\\]|[^\\(),;])+/uy;
-	const delimiter = /[ \t]*([,;)])/uy;
 	let index = 0;
 	let runStart = 0;
 	for (;;) {
-		shifted.lastIndex = position;
+		shifted.lastIndex = skipBlanks(code, position);
 		const shift = shifted.exec(code);
 		const distance = shift ? Number(shift[2] ?? 2) : 0;
 		if (distance > 127) return undefined;
@@ -96,14 +97,18 @@ function parseOverstrike(runs: TextRun[]): Overstrike | undefined {
 		}
 		operands.push({ offsetPt, runs: pieces });
 		if (shift && code[position++] !== ')') return undefined;
-		delimiter.lastIndex = position;
-		const endOfOperand = delimiter.exec(code);
-		if (!endOfOperand) return undefined;
-		position = delimiter.lastIndex;
-		if (endOfOperand[1] === ')') break;
+		position = skipBlanks(code, position);
+		const separator = code[position++];
+		if (separator === ')') break;
+		if (separator !== ',' && separator !== ';') return undefined;
 	}
 	if (code.slice(position).trim()) return undefined;
 	return { align: align === 'l' || align === 'r' ? align : 'c', operands };
+}
+
+function skipBlanks(code: string, position: number): number {
+	while (code[position] === ' ' || code[position] === '\t') position++;
+	return position;
 }
 
 export function overstrikeObject(
