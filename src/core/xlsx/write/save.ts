@@ -1,6 +1,7 @@
 import { pendingXPath } from '#xpath-runtime';
 import { CompressedPartMemo, RELATIONSHIP_TYPES } from '../../opc/index';
-import { DIGITAL_SIGNATURE_ORIGIN_REL_TYPE, isSignaturePart } from '../../opc/signature/index';
+import { DIGITAL_SIGNATURE_ORIGIN_REL_TYPE } from '../../opc/signature/constants';
+import { isSignaturePart } from '../../opc/signature/detection';
 import { mapStrictPackageParts } from '../../opc/strict-markup';
 import type { Workbook } from '../model';
 import { inkPartOwners } from './ink';

@@ -4,7 +4,7 @@ import {
 	oversizedPropertyPartWarning,
 } from '../../opc/index';
 import { resolveWorkbookInk } from './ink';
-import { detectDigitalSignatures, verifySignedPackage } from '../../opc/signature/index';
+import { detectDigitalSignatures } from '../../opc/signature/detection';
 import { parseRange } from '../address';
 import { readFilteredRows } from '../filter-rows';
 import { prepareWorkbookFormulas } from '../formula/prepare-filterxml';
@@ -168,7 +168,11 @@ export async function loadXlsx(
 		const { readExternalLinks } = await import('../links/external-read');
 		workbook.externalLinks = [...readExternalLinks(workbook)];
 	}
-	if (signed) workbook.signatures = await verifySignedPackage(parts);
+	if (signed) {
+		// The verifier (XML canonicalisation, X.509, RSA) loads only for a signed package.
+		const { verifySignedPackage } = await import('../../opc/signature/verify/inspect');
+		workbook.signatures = await verifySignedPackage(parts);
+	}
 	if (!sheets.length) throw new Error('XLSX workbook has no sheets');
 	await resolveSmartArt(sheets, source, warn);
 	liftPrintAreas(workbook);
