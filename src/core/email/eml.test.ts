@@ -233,4 +233,44 @@ Content-Type: text/html
 		expect(result.body.html).not.toContain('plain-alt');
 		expect(result.attachments).toEqual([]);
 	});
+
+	it('keeps plain-text parts beside an HTML alternative, in order', () => {
+		const result = parseEml(
+			encode(`Subject: three
+Content-Type: multipart/mixed; boundary="m"
+
+--m
+Content-Type: text/plain
+
+intro <one> & two
+--m
+Content-Type: multipart/alternative; boundary="a"
+
+--a
+Content-Type: text/plain
+
+alt text
+--a
+Content-Type: multipart/related; boundary="r"
+
+--r
+Content-Type: text/html
+
+<p>alt html</p>
+--r--
+--a--
+--m
+Content-Type: text/plain
+
+footer
+--m--
+`),
+		);
+		const html = result.body.html ?? '';
+		expect(html).toContain('intro &lt;one&gt; &amp; two');
+		expect(html.indexOf('intro')).toBeLessThan(html.indexOf('alt html'));
+		expect(html.indexOf('alt html')).toBeLessThan(html.indexOf('footer'));
+		expect(html).not.toContain('alt text');
+		expect(result.body.text).toBe('intro <one> & two\n\nalt text\n\nfooter');
+	});
 });

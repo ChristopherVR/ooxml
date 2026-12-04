@@ -44,8 +44,12 @@ an mbox separator line (`From sender date`, not the field `From : x`) before the
 skipped.
 
 A `From` field with several mailboxes keeps them all in `authors` (`from` is the first). Every
-`text/html` (or `text/plain`) part of a `multipart/mixed` message joins the body in order; a later
-part of a `multipart/alternative` replaces the earlier one.
+`text/html` and `text/plain` part of a `multipart/mixed` message joins the body in order; within
+one `multipart/alternative` (and the `multipart/related` parts inside it) a later version replaces
+an earlier one, without touching the parts around the alternative. When any part is HTML, the HTML
+body also carries the plain-text-only parts, as preformatted text, so an introduction or footer
+beside an HTML alternative is printed. The `<style>` rules of concatenated HTML parts are not
+scoped to their own part.
 
 ## Printing
 

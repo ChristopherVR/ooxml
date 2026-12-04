@@ -21,6 +21,14 @@ interface Context {
 	source: string;
 	budget: EmailBudget;
 	message: EmailMessage;
+	/** The body's pieces in order: one per text part, or per alternative group. */
+	segments: Segment[];
+}
+
+/** A text part, or the versions of one content that a `multipart/alternative` offers. */
+interface Segment {
+	text?: string;
+	html?: string;
 }
 
 /** Parse an `.eml` file (RFC 5322 / MIME). Throws `EmailLimitError` past a limit. */
@@ -86,11 +94,28 @@ function parseMessage(source: string, budget: EmailBudget, depth: number): Email
 	if (authors.length > 1) message.authors = authors.slice(0, 64);
 	const date = parseMailDate(headerValue(headers, 'date'));
 	if (date) message.date = date;
-	const context: Context = { source, budget, message };
-	walkPart(context, headers, bodyStart, source.length, depth, false);
+	const context: Context = { source, budget, message, segments: [] };
+	walkPart(context, headers, bodyStart, source.length, depth, undefined);
+	composeBody(message, context.segments);
 	markInlineAttachments(message);
 	return message;
 }
+
+/**
+ * The body from its pieces in order. The plain text joins every piece that has one; when any
+ * piece is HTML, the HTML body joins every piece, a plain-text-only one written as preformatted
+ * text, so an introduction or footer beside an HTML alternative is still printed.
+ */
+function composeBody(message: EmailMessage, segments: readonly Segment[]): void {
+	const texts = segments.flatMap((segment) => (segment.text === undefined ? [] : [segment.text]));
+	if (texts.length) Object.assign(message.body, { text: texts.join('\n\n'), textSource: 'text' });
+	if (!segments.some((segment) => segment.html !== undefined)) return;
+	const html = segments.map((segment) => segment.html ?? textAsHtml(segment.text ?? '')).join('\n');
+	Object.assign(message.body, { html, htmlSource: 'html' });
+}
+
+const textAsHtml = (text: string) =>
+	`<div style="white-space:pre-wrap">${text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`;
 
 /** Header section bounds, searched only within the header size limit. */
 function splitWindow(source: string, from: number, to: number, budget: EmailBudget) {
@@ -106,7 +131,7 @@ function walkPart(
 	start: number,
 	end: number,
 	depth: number,
-	inAlternative: boolean,
+	group: Segment | undefined,
 ): void {
 	const { message, budget, source } = context;
 	budget.depth(depth);
@@ -117,12 +142,17 @@ function walkPart(
 		if (!boundary) {
 			message.warnings.push(`A ${mime} part has no boundary; it was read as text.`);
 		} else {
-			const alternative = mime === 'multipart/alternative';
+			// An alternative's versions replace each other within its own group only; parts of
+			// any other multipart (a related HTML part inside an alternative too) join their group.
+			const alternative: Segment | undefined = mime === 'multipart/alternative' ? {} : undefined;
 			for (const part of splitMultipart(source, start, end, boundary, budget)) {
 				const split = splitWindow(source, part.start, part.end, budget);
 				const childHeaders = parseHeaderFields(source.slice(part.start, split.headerEnd));
-				walkPart(context, childHeaders, split.bodyStart, part.end, depth + 1, alternative);
+				walkPart(context, childHeaders, split.bodyStart, part.end, depth + 1, alternative ?? group);
 			}
+			if (alternative && group) Object.assign(group, alternative);
+			else if (alternative && (alternative.text !== undefined || alternative.html !== undefined))
+				context.segments.push(alternative);
 			return;
 		}
 	}
@@ -138,12 +168,8 @@ function walkPart(
 		let text = decodeText(bytes, type.params.get('charset'), warn);
 		if (key === 'text' && type.params.get('format')?.toLowerCase() === 'flowed')
 			text = unflow(text, type.params.get('delsp')?.toLowerCase() === 'yes');
-		// An alternative replaces the body; another part of a mixed message adds to it.
-		const before = message.body[key];
-		if (before !== undefined && !inAlternative)
-			text = `${before}${key === 'html' ? '\n' : '\n\n'}${text}`;
-		if (key === 'html') Object.assign(message.body, { html: text, htmlSource: 'html' });
-		else Object.assign(message.body, { text, textSource: 'text' });
+		if (group) group[key] = text;
+		else context.segments.push({ [key]: text });
 		return;
 	}
 	budget.attachment();
