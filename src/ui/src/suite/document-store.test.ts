@@ -1,7 +1,15 @@
-import 'fake-indexeddb/auto';
-import { describe, it, expect } from 'vitest';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest';
 import { SuiteDocumentStore, suiteFileKind } from './document-store';
 import type { SuiteCloudSource, SuiteDocument, SuiteFileKind } from './document-store';
+
+// A fake IndexedDB for this file only: Vitest shares workers between files, and a global left
+// behind makes another file's "no IndexedDB" case see one.
+beforeAll(() => {
+	vi.stubGlobal('indexedDB', new IDBFactory());
+	vi.stubGlobal('IDBKeyRange', IDBKeyRange);
+});
+afterAll(() => vi.unstubAllGlobals());
 
 for (const kind of ['docx', 'xlsx', 'pptx', 'vsdx'] as SuiteFileKind[]) {
 	it(`${kind} derives pending cloud state for direct writes and clears it only with an acknowledged baseline`, async () => {

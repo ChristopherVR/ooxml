@@ -4,7 +4,7 @@
  * jsdom supplies the browser storage globals used by the recovery flow.
  */
 import { IDBDatabase, IDBFactory, IDBKeyRange } from 'fake-indexeddb';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	acceptAutosaveRecovery,
@@ -175,6 +175,11 @@ describe('probeAutosaveRecovery against a real store', () => {
 		g.indexedDB = new IDBFactory();
 		g.IDBKeyRange = IDBKeyRange;
 		sessionStorage.clear();
+	});
+	// Vitest shares workers between files: leave no fake IndexedDB behind for the next one.
+	afterEach(() => {
+		delete g.indexedDB;
+		delete g.IDBKeyRange;
 	});
 
 	it('does not offer the snapshot this page autosaved itself', async () => {
