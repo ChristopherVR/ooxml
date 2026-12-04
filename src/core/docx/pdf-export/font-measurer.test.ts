@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseTrueType } from '../../text/index';
 import { pairKerning } from '../../text/truetype/kerning';
+import { parseFontTable } from '../font-table';
+import { DocxPdfFontFiles } from './font-files';
 import { createEstimatedMeasurer, createFontFileMeasurer } from './font-measurer';
 
 const font = (name: string) =>
@@ -68,6 +70,37 @@ describe('createFontFileMeasurer', () => {
 		const measure = createFontFileMeasurer(fonts);
 		expect(measure.lineHeightOf(spec)).toBe(measure.lineHeightOf({ ...spec, family: 'Calibri' }));
 		expect(measure.families.get(spec.family)).toEqual({ family: 'Calibri', source: 'substitute' });
+	});
+
+	it("draws a font nobody has with Word's default for its font table class", () => {
+		// Word 16 draws an unknown font with Calibri unless the font table classes it as roman (or
+		// does not list it), whatever its PANOSE or pitch says; then with Cambria.
+		const table = parseFontTable(
+			`<w:fonts xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+				<w:font w:name="Fixture Text OT"><w:panose1 w:val="02000806040000020004"/><w:charset w:val="00"/><w:family w:val="modern"/><w:notTrueType/><w:pitch w:val="variable"/></w:font>
+				<w:font w:name="Fixture Mono"><w:charset w:val="00"/><w:family w:val="modern"/><w:pitch w:val="fixed"/></w:font>
+				<w:font w:name="Fixture Book"><w:panose1 w:val="020B0604020202020204"/><w:charset w:val="00"/><w:family w:val="roman"/><w:pitch w:val="variable"/></w:font>
+				<w:font w:name="Fixture Dings"><w:charset w:val="02"/><w:family w:val="auto"/><w:pitch w:val="variable"/></w:font>
+			</w:fonts>`,
+		);
+		const files = new DocxPdfFontFiles([
+			...referenceFonts(),
+			{ family: 'Times New Roman', data: font('LiberationSerif-Regular') },
+			{ family: 'Arial', data: font('LiberationSans-Regular') },
+			{ family: 'Courier New', data: font('LiberationSans-Regular') },
+			{ family: 'Caladea', data: font('NotoSerif-Regular') },
+		]);
+		const match = (family: string) => files.match(family, table.get(family.toLowerCase()));
+		const substitute = (family: string) => ({ family, source: 'substitute' });
+		expect(match('Fixture Text OT')).toEqual(substitute('Carlito'));
+		expect(match('Fixture Mono')).toEqual(substitute('Carlito'));
+		expect(match('Fixture Book')).toEqual(substitute('Caladea'));
+		expect(match('Fixture Unlisted')).toEqual(substitute('Caladea'));
+		// A symbol font keeps the symbol path, and a known name keeps its own substitute, also
+		// when it only starts the name.
+		expect(match('Fixture Dings')).toBeUndefined();
+		expect(match('Helvetica')).toEqual(substitute('Liberation Sans'));
+		expect(match('Helvetica 55 Roman')).toEqual(substitute('Liberation Sans'));
 	});
 
 	it('resolves a semicolon-delimited East Asian font alias before its fallback', () => {

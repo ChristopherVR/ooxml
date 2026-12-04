@@ -9,7 +9,10 @@ import type { FontFallback } from '../font-table';
 import type { PdfFontFile } from '../../pdf/write/pdf-embedded-font';
 import {
 	getSubstituteFonts,
+	hasDirectSubstitution,
+	isLikelySymbolFont,
 	parsePanoseString,
+	stripFontStyleSuffix,
 	METRIC_FONT_SUBSTITUTES,
 	parseTrueType,
 	type TrueTypeFont,
@@ -33,10 +36,12 @@ export interface FontFace {
 }
 
 const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui']);
-// Word's PDF uses Calibri for missing NexusSansOT, including for the paragraph mark.
-const WORD_FONT_SUBSTITUTES: ReadonlyMap<string, readonly string[]> = new Map([
-	['nexussansot', ['Calibri', 'Carlito']],
-]);
+// What Word draws a font it neither has nor knows by name with, whatever its PANOSE or pitch:
+// Cambria for a font the font table classes as roman or does not list, Calibri for any other
+// class (swiss, modern, script, decorative, auto). The metric clones stand in for both. A symbol
+// font (character set 02, or named like one) keeps the symbol path.
+const WORD_DEFAULT_SERIF = ['Cambria', 'Caladea'];
+const WORD_DEFAULT_SANS = ['Calibri', 'Carlito'];
 const key = (family: string) =>
 	family
 		.trim()
@@ -67,7 +72,9 @@ export class DocxPdfFontFiles {
 
 	/** Which supplied family writes `family` (the first of a CSS list that resolves), if any. */
 	match(family: string, fallback?: FontFallback): DocxPdfFontMatch | undefined {
-		const cacheKey = `${family}\u0000${fallback?.alternate ?? ''}\u0000${fallback?.panose ?? ''}`;
+		const cacheKey = fallback
+			? `${family}\u0000${fallback.alternate ?? ''}\u0000${fallback.panose ?? ''}\u0000${fallback.familyClass ?? ''}\u0000${fallback.symbol ? 1 : 0}`
+			: `${family}\u0001`;
 		if (this.#matches.has(cacheKey)) return this.#matches.get(cacheKey);
 		const found = this.#resolve(family, fallback);
 		this.#matches.set(cacheKey, found);
@@ -96,19 +103,48 @@ export class DocxPdfFontFiles {
 		const alternate = fallback?.alternate && key(fallback.alternate);
 		const alternateFace = alternate && supplied(alternate);
 		if (alternateFace) return { family: alternateFace, source: 'altName' };
-		for (const name of alternate ? [...names, alternate] : names) {
-			const candidates = [
-				...(WORD_FONT_SUBSTITUTES.get(name) ?? []),
-				...(Object.hasOwn(METRIC_FONT_SUBSTITUTES, name)
-					? METRIC_FONT_SUBSTITUTES[name]!.fallbacks
-					: []),
-				...getSubstituteFonts(name, parsePanoseString(fallback?.panose)),
-			];
+		const tried = alternate ? [...names, alternate] : names;
+		const substitute = (candidates: readonly string[]): DocxPdfFontMatch | undefined => {
 			for (const candidate of candidates) {
 				if (GENERIC.has(key(candidate))) continue;
 				const file = supplied(key(candidate));
 				if (file) return { family: file, source: 'substitute' };
 			}
+			return undefined;
+		};
+		const metric = (name: string) =>
+			Object.hasOwn(METRIC_FONT_SUBSTITUTES, name) ? METRIC_FONT_SUBSTITUTES[name]!.fallbacks : [];
+		// The substitutes known for the name itself (metric clones, the substitution map, the
+		// family of a full font name), then for a known family it starts with ("Helvetica 55
+		// Roman", which Word draws with Arial), then Word's default for the font's class, then the
+		// class its PANOSE suggests.
+		for (const name of tried) {
+			const found = substitute([...metric(name), ...getSubstituteFonts(name)]);
+			if (found) return found;
+		}
+		for (const name of tried) {
+			const words = name.split(/\s+/);
+			for (let count = words.length - 1; count > 0; count--) {
+				const prefix = words.slice(0, count).join(' ');
+				const known = hasDirectSubstitution(prefix) ? getSubstituteFonts(prefix) : [];
+				const found = substitute([prefix, ...metric(prefix), ...known]);
+				if (found) return found;
+			}
+		}
+		// Only for a font nothing above knows: a known one is a font Word has.
+		const known = (name: string) =>
+			Object.hasOwn(METRIC_FONT_SUBSTITUTES, name) ||
+			hasDirectSubstitution(name) ||
+			hasDirectSubstitution(stripFontStyleSuffix(name) ?? name);
+		if (!fallback?.symbol && !tried.some((name) => known(name) || isLikelySymbolFont(name))) {
+			const roman = !fallback || fallback.familyClass === 'roman';
+			const found = substitute(roman ? WORD_DEFAULT_SERIF : WORD_DEFAULT_SANS);
+			if (found) return found;
+		}
+		const panose = parsePanoseString(fallback?.panose);
+		for (const name of panose ? tried : []) {
+			const found = substitute(getSubstituteFonts(name, panose));
+			if (found) return found;
 		}
 		return undefined;
 	}

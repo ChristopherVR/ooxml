@@ -4,6 +4,10 @@ export interface FontFallback {
 	alternate?: string;
 	panose?: string;
 	generic?: 'serif' | 'sans-serif' | 'monospace' | 'cursive' | 'fantasy';
+	/** `w:family`, the font class Word picks its default substitute by (roman: Cambria). */
+	familyClass?: string;
+	/** `w:charset` 02: a symbol font, which Word does not replace with a text font. */
+	symbol?: true;
 }
 
 const families: ReadonlyMap<string, NonNullable<FontFallback['generic']>> = new Map([
@@ -24,14 +28,16 @@ export function parseFontTable(source: string): ReadonlyMap<string, FontFallback
 		const alternate = getW(first(font, 'altName'), 'val')?.trim();
 		const pitch = getW(first(font, 'pitch'), 'val');
 		const panose = getW(first(font, 'panose1'), 'val');
-		const generic =
-			pitch === 'fixed' ? 'monospace' : families.get(getW(first(font, 'family'), 'val') ?? '');
-		if (alternate || generic || panose)
-			result.set(name.toLowerCase(), {
-				...(alternate ? { alternate } : {}),
-				...(panose ? { panose } : {}),
-				...(generic ? { generic } : {}),
-			});
+		const familyClass = getW(first(font, 'family'), 'val');
+		const generic = pitch === 'fixed' ? 'monospace' : families.get(familyClass ?? '');
+		// Kept even when empty: Word substitutes differently for a font it has no entry for.
+		result.set(name.toLowerCase(), {
+			...(alternate ? { alternate } : {}),
+			...(panose ? { panose } : {}),
+			...(generic ? { generic } : {}),
+			...(familyClass ? { familyClass } : {}),
+			...(getW(first(font, 'charset'), 'val') === '02' ? { symbol: true as const } : {}),
+		});
 	}
 	return result;
 }
