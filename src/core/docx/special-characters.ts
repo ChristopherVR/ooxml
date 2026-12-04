@@ -171,9 +171,19 @@ export function specialCharacterText(child: XmlElement): string | undefined {
 	return undefined;
 }
 
+/**
+ * The text of a `w:t` or `w:delText` as Word lays it out. A raw line feed, carriage return or tab
+ * in the element's text is neither a break nor a tab stop: Word draws each as one space, and a
+ * carriage return followed by a line feed as a single space. Breaks and tabs are run elements of
+ * their own (`w:br`, `w:cr`, `w:tab`).
+ */
+export function literalRunText(child: XmlElement): string {
+	return textContent(child).replace(/\r\n|[\t\n\r]/g, ' ');
+}
+
 /** Plain text represented by one Word run child, excluding field instructions and drawings. */
 export function runContentText(child: XmlElement): string | undefined {
-	if (named(child, 't') || named(child, 'delText')) return textContent(child);
+	if (named(child, 't') || named(child, 'delText')) return literalRunText(child);
 	if (named(child, 'tab')) return '\t';
 	if (named(child, 'br') || named(child, 'cr')) return '\n';
 	return specialCharacterText(child);
