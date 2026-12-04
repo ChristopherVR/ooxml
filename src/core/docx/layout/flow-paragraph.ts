@@ -171,6 +171,9 @@ export function placeParagraph(
 	let carriedPx = 0;
 	const leadPx = () => (firstSegment ? spacingBeforePx : carriedPx);
 	let collapsedPageBreak: LayoutLine | undefined;
+	// A first line that only the space below a wrapping object pushes past an empty column's
+	// bottom moves on once, as Word moves it: the next column has its own objects (or none).
+	let deferredPastWrapGap = false;
 	const lineHeight = (line: LayoutLine, index: number) =>
 		line === collapsedPageBreak ||
 		(placement.trimLeadingColumnBreak &&
@@ -249,6 +252,7 @@ export function placeParagraph(
 		let cumulative = 0;
 		let end = lineCursor;
 		let forced: 'page' | 'column' | undefined;
+		let movesPastWrapGap = false;
 		// A fresh layout computed its first line against this column's floats.
 		// Only a line reused from the previous column can carry a stale gap.
 		const keepLeadingGap = firstSegment || lineCursor === 0;
@@ -273,10 +277,25 @@ export function placeParagraph(
 				line.extraBelowPx && !insetBottom && lineHeight(line, i) && cursor.allowsLineSpacingOverhang
 					? line.extraBelowPx
 					: 0;
+			const pastBottom = cumulative + height + insetTop + insetBottom - overhang > budget + 1e-6;
+			const onlyWrapGapPastBottom =
+				pastBottom &&
+				i === lineCursor &&
+				gap > 0 &&
+				!deferredPastWrapGap &&
+				!paragraph.floats?.length &&
+				height - gap + insetTop + insetBottom - overhang <= budget + 1e-6;
 			if (
-				cumulative + height + insetTop + insetBottom - overhang > budget + 1e-6 &&
-				(end > lineCursor || !cursor.atColumnTop || cursor.hasPrecedingBand)
+				pastBottom &&
+				(end > lineCursor ||
+					!cursor.atColumnTop ||
+					cursor.hasPrecedingBand ||
+					onlyWrapGapPastBottom)
 			) {
+				if (onlyWrapGapPastBottom && end === lineCursor) {
+					deferredPastWrapGap = true;
+					movesPastWrapGap = true;
+				}
 				// Word can consume a leading page break at the bottom of the current page even when
 				// its empty marker cannot fit. A break in its own paragraph still takes a line.
 				if (
@@ -357,7 +376,7 @@ export function placeParagraph(
 			continue;
 		}
 		if (placedCount === 0) {
-			if (!cursor.atColumnTop || cursor.hasPrecedingBand) {
+			if (!cursor.atColumnTop || cursor.hasPrecedingBand || movesPastWrapGap) {
 				// Word consumes an unpainted break at the end of a text page. After a table,
 				// the break owns a paragraph line, so it must fit before it can end a page.
 				if (
@@ -366,8 +385,7 @@ export function placeParagraph(
 					!paragraph.floats?.length &&
 					!paragraph.footnotes?.length &&
 					layout.lines[0]?.fragments.every((fragment) => !fragment.text && !fragment.object) &&
-					(absorbsFinalPageBreak ||
-						cursor.column.blocks.filter(inFlow).at(-1)?.kind !== 'table')
+					(absorbsFinalPageBreak || cursor.column.blocks.filter(inFlow).at(-1)?.kind !== 'table')
 				) {
 					if (!absorbsFinalPageBreak) cursor.newPage();
 					return;
