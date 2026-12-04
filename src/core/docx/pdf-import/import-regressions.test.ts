@@ -219,3 +219,44 @@ describe('PDF import: one page of a longer PDF', () => {
 		expect(footers.some((xml) => xml.includes('Company name and street address'))).toBe(true);
 	});
 });
+
+describe('PDF import: numbered labels at the top of the pages', () => {
+	it('keeps list labels that open most pages in the body', async () => {
+		// Each page opens with the label of a numbered item ("10/", "11/", "14/"...) at the same
+		// baseline: the numbers neither stay the same nor follow the pages, so no running head.
+		const labels = [10, 11, 14, 19, 26, 35];
+		const pages = labels.map(
+			(label, page) =>
+				text(56.7, 841.9 - 81, `${label}/`, 10, 'F2') +
+				Array.from({ length: 30 }, (_, i) =>
+					text(
+						56.7,
+						841.9 - 110 - i * 14.5,
+						`Lorem ipsum dolor sit amet ${i + 1} on page ${page + 1}.`,
+					),
+				).join(''),
+		);
+		const zip = await JSZip.loadAsync((await convertPdf(a4Pdf(pages))).docx);
+		const document = await zip.file('word/document.xml')!.async('string');
+		for (const label of labels) expect(document).toContain(`${label}/`);
+		expect(zip.file(/^word\/header\d*\.xml$/)).toHaveLength(0);
+	});
+
+	it('still takes a page number that follows the pages into the header', async () => {
+		const pages = [1, 2, 3, 4].map(
+			(page) =>
+				text(290, 841.9 - 40, `- ${page} -`) +
+				Array.from({ length: 30 }, (_, i) =>
+					text(
+						56.7,
+						841.9 - 110 - i * 14.5,
+						`Lorem ipsum dolor sit amet ${i + 1} on page ${page}.`,
+					),
+				).join(''),
+		);
+		const zip = await JSZip.loadAsync((await convertPdf(a4Pdf(pages))).docx);
+		const document = await zip.file('word/document.xml')!.async('string');
+		expect(document).not.toContain('- 2 -');
+		expect(zip.file(/^word\/header\d*\.xml$/).length).toBeGreaterThan(0);
+	});
+});
