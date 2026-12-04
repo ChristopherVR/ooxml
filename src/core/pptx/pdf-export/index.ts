@@ -151,10 +151,19 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 	const images = new Map<string, PdfImageResource>();
 	const optimizedHrefs = new Set<string>();
 	let downsampledPictures = 0;
-	const preparePictures = pictures?.presentationPictures(options.loadImage, images, () =>
-		notes.add(
-			'Picture effect conversion skipped an unreadable image or an unsupported effect combination.',
-		),
+	const metafileDrawings = new Map<string, Element>();
+	const preparePictures = pictures?.presentationPictures(
+		options.loadImage,
+		images,
+		() =>
+			notes.add(
+				'Picture effect conversion skipped an unreadable image or an unsupported effect combination.',
+			),
+		{
+			fonts,
+			...(options.fonts?.length && { fontFiles: options.fonts.map(({ data }) => data) }),
+			drawings: metafileDrawings,
+		},
 	);
 	const now = options.now ?? new Date();
 	const reportOmitted = (kind: string, reason: string, index: number) => {
@@ -222,6 +231,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				reportOmitted('slide', 'The slide SVG could not be read.', index);
 				return { items: [] };
 			}
+			pictures?.inlineMetafiles(svg, metafileDrawings);
 			for (const child of descendantElements(svg)) {
 				if (child.hasAttribute('data-unpainted-shadow'))
 					reportOmitted('shadow', 'Scaled or skewed outer shadows are unavailable.', index);
