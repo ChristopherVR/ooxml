@@ -16,3 +16,10 @@ for the Wingdings glyph selection checks.
 that takes `spc="-300"` from the master's `p:titleStyle`, next to run,
 no-spacing and `a:lstStyle` controls. The widths come from its PowerPoint 16
 PDF export.
+
+`flipped-text.pptx` is a deck built for the flip checks: text boxes with a
+36 pt left inset, not flipped, flipped horizontally, vertically, both ways,
+turned and flipped, and inside a group flipped horizontally. PowerPoint 16
+keeps the glyphs unmirrored and the inset on the left after a horizontal flip,
+and turns the text by half a turn after a vertical one. The positions come
+from its PowerPoint 16 PDF export.

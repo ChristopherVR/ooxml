@@ -160,6 +160,8 @@ interface RenderContext {
 	gradientCounter: number;
 	patternCounter: number;
 	pictureClipCounter: number;
+	/** Whether the enclosing groups flip their content an odd number of times. */
+	mirrored: boolean;
 }
 
 function createRenderContext(slideIndex = 0): RenderContext {
@@ -172,6 +174,7 @@ function createRenderContext(slideIndex = 0): RenderContext {
 		gradientCounter: 0,
 		patternCounter: 0,
 		pictureClipCounter: 0,
+		mirrored: false,
 	};
 }
 
@@ -358,6 +361,23 @@ function renderTransform(el: PptxElement): string {
 		parts.push(`scale(${flipX ? -1 : 1},${flipY ? -1 : 1})`);
 	}
 	return parts.join(' ');
+}
+
+/** Whether the element's own flips mirror what it draws: one flip mirrors, two make a half turn. */
+function mirrorsContent(el: PptxElement): boolean {
+	const flipX = 'flipHorizontal' in el && !!el.flipHorizontal;
+	const flipY = 'flipVertical' in el && !!el.flipVertical;
+	return flipX !== flipY;
+}
+
+/**
+ * The text of a shape whose flips (its own and its groups') mirror it. PowerPoint never mirrors
+ * the glyphs or the insets: a horizontal flip leaves the text where it was, a vertical flip
+ * turns the text box by half a turn. Mirroring the text back across the box does both.
+ */
+function renderUnmirroredText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults>) {
+	const text = renderText(el, defaults);
+	return text ? `<g transform="translate(${el.width},0) scale(-1,1)">${text}</g>` : '';
 }
 
 function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults>): string {
@@ -1168,8 +1188,14 @@ function renderGroup(
 	}
 
 	const parts: string[] = [];
-	for (const child of el.children) {
-		parts.push(renderElement(child, defaults, ctx));
+	const mirrored = ctx.mirrored;
+	ctx.mirrored = mirrored !== mirrorsContent(el);
+	try {
+		for (const child of el.children) {
+			parts.push(renderElement(child, defaults, ctx));
+		}
+	} finally {
+		ctx.mirrored = mirrored;
 	}
 	return parts.join('');
 }
@@ -1256,7 +1282,11 @@ function renderElement(
 	switch (el.type) {
 		case 'text':
 		case 'shape':
-			inner = renderShapeShadow(renderShapeBody(el, ctx), el, ctx) + renderText(el, defaults);
+			inner =
+				renderShapeShadow(renderShapeBody(el, ctx), el, ctx) +
+				(ctx.mirrored !== mirrorsContent(el)
+					? renderUnmirroredText(el, defaults)
+					: renderText(el, defaults));
 			break;
 
 		case 'connector':

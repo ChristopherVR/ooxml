@@ -185,3 +185,26 @@ it('uses the Unicode look-alike when the supplied native face lacks its glyph (#
 	expect(report.embeddedFonts).toEqual(['Symbol fallback']);
 	expect(page.spans.filter(({ text }) => text === '▶')).toHaveLength(2);
 });
+
+it('keeps the text of flipped shapes unmirrored, as PowerPoint does', async () => {
+	const { page } = await render('flipped-text');
+	const span = (text: string) => {
+		const found = page.spans.find((candidate) => candidate.text === text);
+		if (!found) throw new Error(`No span ${text}`);
+		return found;
+	};
+	// PowerPoint 16: left edge of the first glyph, and a half turn after a vertical flip.
+	const expected = [
+		['Not flipped', 72.02, 0],
+		['Flipped horizontally', 300.38, 0],
+		['In a flipped group', 528.77, 0],
+		['Flipped vertically', 661.54, Math.PI],
+		['Flipped both ways', 204.77, Math.PI],
+	] as const;
+	for (const [text, x, angle] of expected) {
+		expect(Math.abs(span(text).x - x)).toBeLessThan(0.5);
+		expect(Math.abs(Math.abs(span(text).angle) - angle)).toBeLessThan(1e-6);
+	}
+	// Turned by 30 degrees clockwise and flipped: still read left to right along the turn.
+	expect(span('Turned and flipped').angle).toBeCloseTo(-Math.PI / 6, 6);
+});
