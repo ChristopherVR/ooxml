@@ -20,6 +20,19 @@ describe('line numbering', () => {
 		expect(model.sections?.[0]?.lineNumberSettings?.restart).toBe('newPage');
 	});
 
+	it('numbers no line when w:countBy is missing or zero, as Word does', async () => {
+		for (const element of [
+			'<w:lnNumType/>',
+			'<w:lnNumType w:distance="0"/>',
+			'<w:lnNumType w:start="4" w:restart="continuous"/>',
+			'<w:lnNumType w:countBy="0"/>',
+		]) {
+			const section = (await load(`<w:sectPr>${element}</w:sectPr>`)).model.sections![0]!;
+			expect(section.lineNumbering).toBeUndefined();
+			expect(section.lineNumberSettings).toBeUndefined();
+		}
+	});
+
 	it('reads w:lnNumType values', async () => {
 		const loaded = await load(
 			'<w:sectPr><w:lnNumType w:countBy="5" w:start="3" w:distance="360" w:restart="newPage"/></w:sectPr>',
@@ -46,6 +59,7 @@ describe('line numbering', () => {
 			),
 		);
 		expect(on).toMatch(/<w:lnNumType [^>]*w:restart="newPage"/);
+		expect(on).toMatch(/<w:lnNumType [^>]*w:countBy="1"/);
 		expect(on.indexOf('lnNumType')).toBeGreaterThan(on.indexOf('pgSz'));
 
 		const withLine = await load('<w:sectPr><w:lnNumType w:countBy="2"/></w:sectPr>');
@@ -62,7 +76,7 @@ describe('line numbering', () => {
 		await expect(loaded.save(model)).rejects.toThrow(/countBy/);
 	});
 	it('converts Word zero-based start values to visible numbers on parse and back on save', async () => {
-		const loaded = await load('<w:sectPr><w:lnNumType w:start="2"/></w:sectPr>');
+		const loaded = await load('<w:sectPr><w:lnNumType w:countBy="1" w:start="2"/></w:sectPr>');
 		expect(loaded.model.sections![0]!.lineNumberSettings!.start).toBe(3);
 		const updated = structuredClone(loaded.model);
 		updated.sections![0]!.lineNumberSettings!.start = 5;

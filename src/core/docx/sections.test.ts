@@ -24,7 +24,7 @@ describe('sections', () => {
 <w:pgNumType w:start="1" w:fmt="upperRoman"/>
 <w:titlePg/>
 <w:vAlign w:val="center"/>
-<w:lnNumType/>
+<w:lnNumType w:countBy="1"/>
 <w:pgBorders/>
 </w:sectPr>
 </w:body></w:document>`,
