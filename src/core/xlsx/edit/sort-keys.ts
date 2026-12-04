@@ -2,7 +2,7 @@
 // and case sensitivity. Colour and icon levels put the matching rows first (ascending, "On Top")
 // or last (descending, "On Bottom") and leave the rest in their order.
 import { cellFillColor, cellFontColor } from '../filter-criteria';
-import { compareText } from '../formula/text-compare';
+import { compareTextByKey, textSortKey } from '../formula/text-sort-key';
 import type { ConditionalFormatResult } from '../layout/types';
 import type { Cell, CellValue, SortBy, Workbook } from '../model';
 import { isCellError } from '../model';
@@ -100,7 +100,10 @@ export function compareCellValues(
 	return compareRanked(a, b, ia, ib, descending, !!options.caseSensitive);
 }
 
-/** `compareCellValues` given the values' list positions (`ia`, `ib`; -1 when not listed). */
+/**
+ * `compareCellValues` given the values' list positions (`ia`, `ib`; -1 when not listed) and, for
+ * texts, their sort keys (`textSortKey`, computed once per sorted line).
+ */
 function compareRanked(
 	a: CellValue,
 	b: CellValue,
@@ -108,6 +111,8 @@ function compareRanked(
 	ib: number,
 	descending: boolean,
 	caseSensitive: boolean,
+	keyA?: string,
+	keyB?: string,
 ): number {
 	const blankA = isBlank(a);
 	const blankB = isBlank(b);
@@ -123,7 +128,7 @@ function compareRanked(
 		if (ra !== rb) result = ra - rb;
 		else if (typeof a === 'number' && typeof b === 'number') result = a - b;
 		else if (typeof a === 'string' && typeof b === 'string')
-			result = compareText(a, b, caseSensitive);
+			result = compareTextByKey(a, keyA, b, keyB, caseSensitive);
 		else if (typeof a === 'boolean' && typeof b === 'boolean') result = Number(a) - Number(b);
 		else result = 0;
 	}
@@ -134,7 +139,8 @@ function compareRanked(
  * What one level compares for one cell: the value (with its custom-list position when the level
  * has a list), or whether it matches the colour or icon.
  */
-export type Probe = { value: CellValue; listRank?: number } | { match: boolean };
+export type ValueProbe = { value: CellValue; listRank?: number; textKey?: string };
+export type Probe = ValueProbe | { match: boolean };
 
 const normalColor = (color: string): string =>
 	(color.startsWith('#') ? color : `#${color}`).toUpperCase();
@@ -154,8 +160,13 @@ export function probeCell(
 	const on = key.sortOn ?? 'value';
 	if (on === 'value') {
 		const value = cell?.value ?? null;
-		if (!lookup) return { value };
-		return { value, listRank: listRank(lookup, value, !!options.caseSensitive) };
+		const probe: ValueProbe = { value };
+		if (typeof value === 'string') {
+			const textKey = textSortKey(value);
+			if (textKey !== undefined) probe.textKey = textKey;
+		}
+		if (lookup) probe.listRank = listRank(lookup, value, !!options.caseSensitive);
+		return probe;
 	}
 	const cf = options.formatAt?.(row, col);
 	if (on === 'icon') {
@@ -191,6 +202,19 @@ export function compareProbes(key: SortKey, a: Probe, b: Probe, options: SortOpt
 				b.listRank,
 				!!key.descending,
 				!!options.caseSensitive,
+				a.textKey,
+				b.textKey,
+			);
+		if (!key.customList)
+			return compareRanked(
+				a.value,
+				b.value,
+				-1,
+				-1,
+				!!key.descending,
+				!!options.caseSensitive,
+				a.textKey,
+				b.textKey,
 			);
 		return compareCellValues(a.value, b.value, key.descending, {
 			caseSensitive: !!options.caseSensitive,

@@ -5,7 +5,8 @@
 //    list item is not), blanks (last in both directions), values not in the list (after the listed
 //    ones, numbers included), case sensitivity, descending order and two levels with lists;
 //  - seeded random sorts equal a sort by a verbatim copy of the comparator it replaces;
-//  - 20,000 rows by a 1024-item list of 250-character items sort well inside 2 s.
+//  - 20,000 rows by a 1024-item list of 250-character items sort well inside 2 s, and so do
+//    20,000 unlisted texts that share their first 246 characters.
 import { describe, expect, it } from 'vitest';
 import { parseRange } from '../address';
 import { getCell, putCell } from '../cells';
@@ -290,10 +291,13 @@ describe('custom-list sort: the lookup equals the scan it replaces', () => {
 describe('custom-list sort: cost', () => {
 	it('sorts 20,000 rows by a 1024-item list of 250-character items well inside 2 s', () => {
 		// Items differ only at their end, so every comparison of the old scan read whole items.
-		const items = Array.from({ length: 1024 }, (_v, i) =>
-			`${'Item '.repeat(50)}${String(i).padStart(4, '0')}`.slice(-250),
+		// No leading space: a sort trims the value and not the item, so `slice(-250)` of a
+		// space-separated run left every value unlisted and timed the text order instead.
+		const items = Array.from(
+			{ length: 1024 },
+			(_v, i) => `${'Item '.repeat(50).slice(0, 246)}${String(i).padStart(4, '0')}`,
 		);
-		expect(items.every((item) => item.length === 250)).toBe(true);
+		expect(items.every((item) => item.length === 250 && item === item.trim())).toBe(true);
 		const next = random(20000);
 		const rows = 20000;
 		const wb = createWorkbook();
@@ -309,6 +313,27 @@ describe('custom-list sort: cost', () => {
 		const position = new Map(items.map((item, i) => [item, i]));
 		const ranks = sorted.map((v) => position.get(v) ?? Infinity);
 		expect(ranks.every((rank, i) => i === 0 || ranks[i - 1]! <= rank)).toBe(true);
+		expect(ranks.filter((rank) => rank === Infinity).length).toBeGreaterThan(1000);
+		expect(ranks.filter((rank) => rank !== Infinity).length).toBeGreaterThan(18000);
+		expect(elapsed).toBeLessThan(2000);
+	});
+
+	it('sorts 20,000 unlisted 250-character texts that share their beginning well inside 2 s', () => {
+		// Each comparison used to walk both texts to their last characters (`compareText`).
+		const texts = Array.from(
+			{ length: 1024 },
+			(_v, i) => `${'Item '.repeat(50).slice(0, 246)}${String(i).padStart(4, '0')}`,
+		);
+		const next = random(7);
+		const rows = 20000;
+		const wb = createWorkbook();
+		for (let r = 0; r < rows; r++)
+			putCell(sheetOf(wb), r, 0, { value: texts[Math.floor(next() * 1024)]! });
+		const started = performance.now();
+		sortRows(sheetOf(wb), R(`A1:A${rows}`), [{ col: 0 }], false);
+		const elapsed = performance.now() - started;
+		const sorted = column(wb, 0, rows) as string[];
+		expect(sorted.every((v, i) => i === 0 || compareText(sorted[i - 1]!, v) <= 0)).toBe(true);
 		expect(elapsed).toBeLessThan(2000);
 	});
 });
