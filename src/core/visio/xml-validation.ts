@@ -121,16 +121,14 @@ export function inspectXml(
 		for (let match = CHAR_REF_RE.exec(value); match; match = CHAR_REF_RE.exec(value)) {
 			const digits = match[1] ?? '',
 				code = digits.charCodeAt(0) === 120 ? parseInt(digits.slice(1), 16) : Number(digits);
-			if (
-				!(
-					code === 9 ||
-					code === 10 ||
-					code === 13 ||
-					(code >= 32 && code <= 0xd7ff) ||
-					(code >= 0xe000 && code <= 0xfffd) ||
-					(code >= 0x10000 && code <= 0x10ffff)
-				)
-			)
+			if (!(
+				code === 9 ||
+				code === 10 ||
+				code === 13 ||
+				(code >= 32 && code <= 0xd7ff) ||
+				(code >= 0xe000 && code <= 0xfffd) ||
+				(code >= 0x10000 && code <= 0x10ffff)
+			))
 				fail('INVALID_XML', 'Invalid XML character reference');
 		}
 	};
@@ -283,13 +281,15 @@ export function inspectXml(
 				if (name.includes(':')) {
 					hasColon = true;
 					if (name.startsWith('xmlns:')) {
+						const uri = decodeXmlAttribute(val);
+						reservedBinding(name, uri);
 						if (!ownBindings) {
 							ownBindings = new Map();
 							namespaces = { bindings: ownBindings, parent: parentNamespaces };
 						}
-						ownBindings.set(name.slice(6), decodeXmlAttribute(val));
+						ownBindings.set(name.slice(6), uri);
 					}
-				}
+				} else if (name === 'xmlns') reservedBinding(name, decodeXmlAttribute(val));
 				node(HEAP.attribute);
 			}
 			if (hasColon) {
@@ -358,54 +358,18 @@ function decodeXmlAttribute(value: string): string {
 		});
 }
 
-export function inspectNamespaces(root: Element, check: () => void): void {
-	const xml = 'http://www.w3.org/XML/1998/namespace';
-	const xmlns = 'http://www.w3.org/2000/xmlns/';
-	const pending: Element[] = [root];
-	let iters = 0;
-	while (pending.length) {
-		if ((iters++ & 255) === 0) check();
-		const element = pending.pop();
-		if (!element) break;
-		const attrs = element.attributes;
-		const len = attrs.length;
-		if (len === 2) {
-			const a0 = attrs.item(0)!;
-			const a1 = attrs.item(1)!;
-			if (a0.localName === a1.localName && (a0.namespaceURI ?? '') === (a1.namespaceURI ?? ''))
-				fail('INVALID_XML', 'Duplicate expanded XML attribute name');
-			for (let index = 0; index < 2; index++) {
-				const attr = index === 0 ? a0 : a1;
-				if (
-					attr.namespaceURI === xmlns &&
-					(attr.name === 'xmlns:xmlns' ||
-						attr.value === xmlns ||
-						(attr.name === 'xmlns:xml' ? attr.value !== xml : attr.value === xml) ||
-						(attr.name !== 'xmlns' && !attr.value))
-				)
-					fail('INVALID_XML', 'Invalid reserved XML namespace binding');
-			}
-		} else {
-			const seen = len > 2 ? new Set<string>() : undefined;
-			for (let index = 0; index < len; index++) {
-				const attr = attrs.item(index)!;
-				if (seen) {
-					const key = `${attr.namespaceURI ?? ''}\u0000${attr.localName}`;
-					if (seen.has(key)) fail('INVALID_XML', 'Duplicate expanded XML attribute name');
-					seen.add(key);
-				}
-				if (
-					attr.namespaceURI === xmlns &&
-					(attr.name === 'xmlns:xmlns' ||
-						attr.value === xmlns ||
-						(attr.name === 'xmlns:xml' ? attr.value !== xml : attr.value === xml) ||
-						(attr.name !== 'xmlns' && !attr.value))
-				)
-					fail('INVALID_XML', 'Invalid reserved XML namespace binding');
-			}
-		}
-		for (const child of element.childNodes)
-			if (child.nodeType === 1) pending.push(child as Element);
-	}
-	check();
+/**
+ * Namespaces in XML 1.0 section 3: `xmlns` and `xml` are bound only to their own names, nothing
+ * else is bound to those names, and a prefix is never bound to the empty name.
+ */
+function reservedBinding(name: string, uri: string): void {
+	const xml = reservedNamespaces.get('xml'),
+		xmlns = reservedNamespaces.get('xmlns');
+	if (
+		name === 'xmlns:xmlns' ||
+		uri === xmlns ||
+		(name === 'xmlns:xml' ? uri !== xml : uri === xml) ||
+		(name !== 'xmlns' && !uri)
+	)
+		fail('INVALID_XML', 'Invalid reserved XML namespace binding');
 }

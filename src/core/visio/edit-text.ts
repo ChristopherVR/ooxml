@@ -1,7 +1,7 @@
 import { buildXml } from '../xml/index';
 import { fail, type VisioPackageLimits } from './package-common';
 import { attribute, children } from './sheet';
-import { inspectXml, inspectNamespaces } from './xml-validation';
+import { inspectXml } from './xml-validation';
 import { localTextTarget, textTarget } from './edit-text-target';
 import { encodeVisioPlainText, decodeVisioPlainText } from './plain-text';
 import { replaceInstanceText, type MasterTemplate } from './edit-text-instance';
@@ -71,7 +71,6 @@ export function serializeEditedXml(
 		declaration.replace(/encoding\s*=\s*(['"])[^'"]*\1/, 'encoding="UTF-8"'),
 	);
 	const nodes = inspectXml(xml, limits, check);
-	inspectNamespaces(root, check);
 	const bytes = new TextEncoder().encode(xml);
 	if (bytes.length > limits.maxEntryBytes)
 		fail('LIMIT_ENTRY', 'Edited XML part exceeds byte limit.');

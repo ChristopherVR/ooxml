@@ -27,3 +27,28 @@ describe('inspectXml namespace scoping', () => {
 		);
 	});
 });
+
+describe('inspectXml reserved namespace bindings', () => {
+	it('rejects what Namespaces in XML reserves, as it reads each declaration', () => {
+		for (const xml of [
+			'<r xmlns:xmlns="urn:a"/>',
+			'<r xmlns:a="http://www.w3.org/2000/xmlns/"/>',
+			'<r xmlns="http://www.w3.org/2000/xmlns/"/>',
+			'<r xmlns:xml="urn:a"/>',
+			'<r xmlns:a="http://www.w3.org/XML/1998/namespace"/>',
+			'<r xmlns="http://www.w3.org/XML/1998/namespace"/>',
+			'<r><c xmlns:a=""/></r>',
+			'<r xmlns:a="&#x68;ttp://www.w3.org/2000/xmlns/"/>',
+		])
+			expect(() => inspect(xml), xml).toThrow(/Invalid reserved XML namespace binding/);
+	});
+
+	it('accepts the bindings the reserved names allow', () => {
+		for (const xml of [
+			'<r xmlns:xml="http://www.w3.org/XML/1998/namespace"/>',
+			'<r xmlns=""/>',
+			'<r xmlns="urn:a"><c xmlns=""/></r>',
+		])
+			expect(() => inspect(xml), xml).not.toThrow();
+	});
+});

@@ -1,6 +1,6 @@
 import { parseXml } from '../xml/index';
 import { DEFAULTS, fail } from './package-common';
-import { inspectXml, inspectNamespaces } from './xml-validation';
+import { inspectXml } from './xml-validation';
 import { attribute, VISIO_NS, VISIO_LEGACY_NS } from './sheet';
 import { analyzeVisioFormula } from './formula';
 import { executableCellFormula } from './cell-formula';
@@ -31,7 +31,6 @@ export function assertClipboardXmlLimits(
 export function clipboardXml(xml: string, check: () => void): Element {
 	inspectXml(xml, { ...DEFAULTS, maxXmlChars: 8 * 1024 * 1024, maxXmlNodes: 100_000 }, check);
 	const root = parseXml(xml).documentElement;
-	inspectNamespaces(root, check);
 	return root;
 }
 /** Prove captured formulas independent of uncaptured shape sheets and dynamic lookup. */

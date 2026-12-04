@@ -12,7 +12,7 @@ import {
 	type VisioPackageRelationship,
 } from './package-common';
 import { inspectZipHeaders } from '../opc/zip-headers';
-import { inspectXml, inspectNamespaces } from './xml-validation';
+import { inspectXml } from './xml-validation';
 import { operationMemory, type VisioMemoryBudget } from './memory-budget';
 export {
 	VisioPackageError,
@@ -284,7 +284,6 @@ export class VisioPackage {
 			// comments, so preserve them in the full tree when the source has any.
 			const parse = xml.includes('<!--') ? parseXml : this.parsePartXml;
 			const root = parse(xml, { label: 'VSDX' }).documentElement;
-			inspectNamespaces(root, this.check);
 			this.check();
 			return root;
 		} catch (error) {
