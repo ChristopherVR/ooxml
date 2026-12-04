@@ -50,6 +50,7 @@ export default defineConfig({
 		suite: 'src/suite/index.ts',
 		xlsx: 'src/xlsx/index.ts',
 		docx: 'src/docx/index.ts',
+		'docx/editor': 'src/docx/editor.ts',
 		visio: 'src/visio/index.ts',
 		'parse-worker': 'src/visio/parse-worker.ts',
 		'clipboard-worker': 'src/visio/clipboard-worker.ts',

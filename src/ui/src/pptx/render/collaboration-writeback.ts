@@ -19,7 +19,7 @@ import {
 	writeBackStateOf,
 	type CollaborationWriteBackState,
 	type WriteBackScheduler as CoreWriteBackScheduler,
-} from 'ooxml-core/collab';
+} from 'ooxml-core/collab/light';
 import { PptxHandler } from 'ooxml-core/pptx';
 import type { PptxElement, PptxHandlerSaveOptions, PptxSlide } from 'ooxml-core/pptx';
 

@@ -1,4 +1,13 @@
+import { provideDocxCollaborationStack } from './collaboration-loader';
+import { docxCollaborationStack } from './collaboration-stack';
+
+// `ooxml-ui/docx` keeps `startCollaboration` and `startYjsCollaboration` synchronous, as they
+// always were: the collaboration stack loads with it. `ooxml-ui/docx/editor` is the same editor
+// without it, for hosts that load it on the first share (`prepareDocxCollaboration`).
+provideDocxCollaborationStack(docxCollaborationStack);
+
 export { DocxEditorElement, registerDocxEditor } from './component';
+export { prepareDocxCollaboration } from './collaboration-loader';
 export type { MailMergeEmailMessage, MailMergeEmailProvider } from './mailings/email-provider';
 export type { OnlineVideoSearchProvider, OnlineVideoSearchResult } from './online-video-search';
 export type { WordBuildingBlocksStore } from './building-blocks-shared';

@@ -175,6 +175,21 @@ Honest limits:
 - After a leave and rejoin around a load, a host-owned `session` keeps the room's earlier content, which wins over the newly loaded document; an editor-owned session starts fresh.
 - Word's Yjs layer still shares the body only (see above), and this does not add server authorization or persistence.
 
+## Loading collaboration only when a document is shared
+
+Collaboration brings Yjs, y-prosemirror, `prosemirror-collab` and `ooxml-core/collab` with it. `ooxml-ui/docx` loads them with the editor, so `startCollaboration` and `startYjsCollaboration` work at once, as above. A host that would rather not download them for a document nobody shares imports `ooxml-ui/docx/editor` instead: the same `<docx-editor>`, with that code loaded on demand.
+
+```ts
+import { prepareDocxCollaboration, registerDocxEditor } from 'ooxml-ui/docx/editor';
+
+registerDocxEditor();
+// ... later, when the user shares:
+await prepareDocxCollaboration();
+editor.startYjsCollaboration(session, { documentId: sourcePackageId });
+```
+
+The `collaboration` property needs no preparation: it loads the code before it joins, so its first `collaboration-change` comes once the code has arrived. Calling `startCollaboration` or `startYjsCollaboration` from `ooxml-ui/docx/editor` before `prepareDocxCollaboration()` resolved throws an error saying so. See [`ooxml-core/collab/light`](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/collab.md) for the part of the collaboration area that loads without Yjs.
+
 ## Protocol
 
 The web component exposes `startCollaboration`, `getPendingCollaboration`, `receiveCollaboration`, and `stopCollaboration`. Hosts can use `createCollaborationAuthority(model, options)` to create the in-memory reference authority with the same schema and model conversion as the editor.

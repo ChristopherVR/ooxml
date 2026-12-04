@@ -18,13 +18,12 @@
  *
  * @module render/collaboration-provider
  */
+import type { MessageHandlerProviderLike } from 'ooxml-core/collab';
 import {
-	guardProviderUpdates,
 	isValidShareSecret,
-	type MessageHandlerProviderLike,
 	type UpdateRefusedError,
 	webrtcRoomName,
-} from 'ooxml-core/collab';
+} from 'ooxml-core/collab/light';
 
 import type { CollaborationConfig, CollaborationTransport } from '../types';
 import { createDepartureChannel } from './collaboration-departure';
@@ -167,9 +166,13 @@ export async function createCollabProvider(
 		};
 	}
 
-	const { WebsocketProvider } = (await loadCollaborationModule('y-websocket', () =>
-		modules.loadWebsocket(),
-	)) as YWebsocketModuleLike;
+	// The update guard comes with the collaboration runtime, which loads only for a session.
+	const [{ WebsocketProvider }, { guardProviderUpdates }] = await Promise.all([
+		loadCollaborationModule('y-websocket', () =>
+			modules.loadWebsocket(),
+		) as Promise<YWebsocketModuleLike>,
+		loadCollaborationModule('ooxml-core/collab', () => import('ooxml-core/collab')),
+	]);
 	const provider = new WebsocketProvider(
 		config.serverUrl,
 		config.roomId,

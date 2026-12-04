@@ -78,6 +78,7 @@ For an application, prefer the editor package of your framework ([Word](https://
 | `ooxml-ui/bindings`             | The framework binding kit; `/bindings/react`, `/vue` and `/solid` are its component factories.                          |
 | `ooxml-ui/suite`                | The browser document and add-in preference persistence the Office suite and demos use.                                  |
 | `ooxml-ui/docx`                 | The Word editor and viewer elements (`<docx-editor>`).                                                                  |
+| `ooxml-ui/docx/editor`          | `<docx-editor>` without its collaboration code, which loads when a document is shared (`prepareDocxCollaboration`).     |
 | `ooxml-ui/xlsx`                 | The Excel editor and viewer elements (`<xlsx-editor>`).                                                                 |
 | `ooxml-ui/visio`                | The Visio editor and viewer elements (`<visio-viewer>`).                                                                |
 | `ooxml-ui/pptx`                 | The PowerPoint renderer, editor and web components; also `/pptx/theme`, `/loader`, `/i18n`, `/ai`, `/dom`, `/onedrive`. |

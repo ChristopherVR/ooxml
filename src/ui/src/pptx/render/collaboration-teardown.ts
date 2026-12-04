@@ -38,7 +38,7 @@ import {
 	type TeardownListener,
 	type TeardownOptions,
 	type TeardownWindowLike,
-} from 'ooxml-core/collab';
+} from 'ooxml-core/collab/light';
 
 export type { TeardownEventLike, TeardownListener, TeardownWindowLike };
 

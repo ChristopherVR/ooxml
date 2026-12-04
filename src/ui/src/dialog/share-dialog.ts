@@ -11,7 +11,7 @@ import {
 	shareInvitation,
 	startShareOptions,
 	suggestRoomId,
-} from 'ooxml-core/collab';
+} from 'ooxml-core/collab/light';
 import { OfficeElement, controlStyles, flag } from '../base';
 import { initialsOf } from '../presence/presence';
 import { definer } from '../registry';

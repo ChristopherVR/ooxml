@@ -1,4 +1,8 @@
-import type { CollaborationOptions, CollaborationState, ShareFields } from 'ooxml-core/collab';
+import type {
+	CollaborationOptions,
+	CollaborationState,
+	ShareFields,
+} from 'ooxml-core/collab/light';
 import { type OfficeShareDialogLabels, shareDialogLabels } from './share-dialog-locales';
 import { defineShareDialog, type OfficeUiShareDialog } from './share-dialog';
 

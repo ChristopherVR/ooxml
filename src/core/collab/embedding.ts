@@ -11,10 +11,20 @@ import type { ConnectionStatus, ProviderFactory } from './provider';
 import type { UpdateRefusalCode } from './refusal';
 import { type CollabSession, createCollabSession } from './session';
 import { transportProvider } from './transport-provider';
+import { INVALID_ROOM_MESSAGE, NO_BROADCAST_MESSAGE } from './embedding-state';
 import { isValidRoomId } from './validation';
 import { type WebrtcOptions, webrtcProvider } from './webrtc-provider';
 import { createWebSocketTransport, roomUrl } from './websocket-transport';
 import type { CollaborationWriteBackState } from './write-back';
+
+export {
+	COLLABORATION_CHANGE_EVENT,
+	COLLABORATION_OFF_STATE,
+	collaborationStateOf,
+	INVALID_ROOM_MESSAGE,
+	NO_BROADCAST_MESSAGE,
+	onCollaborationStateChange,
+} from './embedding-state';
 
 /** Who this window is in the room. */
 export interface CollaborationUser {
@@ -84,17 +94,6 @@ export interface CollaborationState {
 	writeBack?: CollaborationWriteBackState;
 }
 
-/** The event every editor element dispatches, with a {@link CollaborationState} detail. */
-export const COLLABORATION_CHANGE_EVENT = 'collaboration-change';
-
-export const COLLABORATION_OFF_STATE: CollaborationState = Object.freeze({
-	active: false,
-	roomId: undefined,
-	status: 'off',
-	synced: false,
-	people: [],
-});
-
 /**
  * What every editor element exposes, whatever its product. `collaboration` is declarative: while
  * set, the open document is shared; `null` leaves the room.
@@ -117,10 +116,6 @@ export interface RoomSessionDefaults<P extends object> {
 	sanitizePayload?: (raw: Record<string, unknown>) => P | null;
 	initialPresence?: P;
 }
-
-export const INVALID_ROOM_MESSAGE =
-	'Use 1 to 128 letters, digits, hyphens or underscores for the room name.';
-export const NO_BROADCAST_MESSAGE = 'This browser cannot share between windows; pass a server URL.';
 
 /**
  * The session for `options`: the host's own (`owned: false`, never destroy it) or a new one this
@@ -171,46 +166,6 @@ export function openCollaborationSession<P extends object>(
 function withToken(url: string, token: string | undefined): string {
 	if (!token) return url;
 	return `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
-}
-
-/** The {@link CollaborationState} of a joined session, this window first. */
-export function collaborationStateOf(session: CollabSession<object>): CollaborationState {
-	return {
-		active: true,
-		roomId: session.roomId,
-		status: session.status,
-		synced: session.synced,
-		...(session.refusal && { refusal: session.refusal }),
-		people: [
-			{
-				clientId: session.clientId,
-				name: session.identity.userName,
-				color: session.identity.userColor,
-				self: true,
-			},
-			...session.peers().map((peer) => ({
-				clientId: peer.clientId,
-				name: peer.userName,
-				color: peer.userColor,
-				self: false,
-			})),
-		],
-	};
-}
-
-/** Calls `listener` whenever the session's {@link CollaborationState} may have changed. */
-export function onCollaborationStateChange(
-	session: CollabSession<object>,
-	listener: () => void,
-): () => void {
-	const stops = [
-		session.on('status', listener),
-		session.on('synced', listener),
-		session.on('peers', listener),
-	];
-	return () => {
-		for (const stop of stops) stop();
-	};
 }
 
 /**

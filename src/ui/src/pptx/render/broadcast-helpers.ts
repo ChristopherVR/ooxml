@@ -16,7 +16,7 @@
  * at module eval.
  */
 
-import { createShareSecret } from 'ooxml-core/collab';
+import { createShareSecret } from 'ooxml-core/collab/light';
 
 import type { CollaborationTransport } from '../types';
 import { secureRandomToken } from './secure-random';

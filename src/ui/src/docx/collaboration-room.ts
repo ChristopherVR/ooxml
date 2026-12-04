@@ -1,14 +1,19 @@
-// The declarative `collaboration` property of `<docx-editor>`: opens (or borrows) a room session,
-// waits for it to be usable, then binds the loaded document through the Yjs mode that
-// `startYjsCollaboration` exposes. Also reports the state of any Yjs binding, however started.
+// The declarative `collaboration` property of `<docx-editor>`: loads the collaboration stack if it
+// is not loaded yet, opens (or borrows) a room session, waits for it to be usable, then binds the
+// loaded document through the Yjs mode that `startYjsCollaboration` exposes. Also reports the
+// state of any Yjs binding, however started.
 import {
 	collaborationStateOf,
 	isUpdateRefusal,
 	onCollaborationStateChange,
-	openCollaborationSession,
 	sanitizeUserName,
 	type CollabSession,
-} from 'ooxml-core/collab';
+} from 'ooxml-core/collab/light';
+import {
+	docxCollaborationReady,
+	docxCollaborationStack,
+	prepareDocxCollaboration,
+} from './collaboration-loader';
 import { docToModel } from './model-adapter';
 import { schema } from './schema';
 import type { WordYjsOptions } from 'ooxml-core/docx/ui';
@@ -48,6 +53,8 @@ export class DocxRoom {
 	#mine: Opened | undefined;
 	#cancelWait: (() => void) | undefined;
 	#watching: { session: CollabSession; stop: () => void } | undefined;
+	/** The collaboration stack is downloading for a join. */
+	#preparing = false;
 
 	constructor(private readonly host: RoomHost) {}
 
@@ -93,6 +100,22 @@ export class DocxRoom {
 	resume(): void {
 		const wanted = this.#wanted;
 		if (!wanted || this.busy || !this.host.ready() || this.host.loading()) return;
+		if (!docxCollaborationReady()) {
+			// Joins once the stack is here, if the room is still wanted then (resume checks again).
+			if (this.#preparing) return;
+			this.#preparing = true;
+			prepareDocxCollaboration().then(
+				() => {
+					this.#preparing = false;
+					this.resume();
+				},
+				(cause: unknown) => {
+					this.#preparing = false;
+					if (this.#wanted) this.host.error(asError(cause));
+				},
+			);
+			return;
+		}
 		this.#join(wanted).catch((cause: unknown) => this.host.error(asError(cause)));
 	}
 
@@ -114,7 +137,7 @@ export class DocxRoom {
 
 	async #join(options: DocxCollaborationOptions): Promise<void> {
 		const epoch = this.#epoch;
-		const opened = openCollaborationSession(options, {
+		const opened = docxCollaborationStack().openCollaborationSession(options, {
 			defaultName: sanitizeUserName(this.host.author(), 'Author'),
 			broadcastPrefix: 'ooxml-docx:',
 		});

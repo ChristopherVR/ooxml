@@ -7,7 +7,7 @@ import {
 	readShareInvitation,
 	shareInvitation,
 	type ShareLinkParam,
-} from 'ooxml-core/collab';
+} from 'ooxml-core/collab/light';
 import type { TranslationKey } from '../i18n';
 import type { CollaborationConfig } from '../types';
 import { resolveTransportForServerUrl } from './broadcast-helpers';
@@ -15,7 +15,7 @@ import { collaborationFailureMessageKey } from './collaboration-failure';
 import { isValidRoomId } from './collaboration-presence';
 
 /** A fresh peer-to-peer session secret (`createShareSecret` in `ooxml-core/collab`). */
-export { createShareSecret } from 'ooxml-core/collab';
+export { createShareSecret } from 'ooxml-core/collab/light';
 
 export interface ShareSessionDefaults {
 	roomId?: string;

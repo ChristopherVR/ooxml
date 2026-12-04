@@ -1,5 +1,6 @@
 import type { CollabSession } from '../../collab/index';
-import { createIdGenerator, createAssetSync } from '../../collab/index';
+import { createAssetSync } from '../../collab/assets';
+import { createIdGenerator } from '../../collab/identity';
 import { GLB_PART_CONTENT_TYPE } from '../../drawingml/model3d';
 import { embeddableOfficePackageFormat } from '../../opc/embeddable-office-package';
 import type { PendingMediaPart } from '../model';

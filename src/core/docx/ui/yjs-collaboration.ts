@@ -1,5 +1,6 @@
 import type { Node, Schema } from 'prosemirror-model';
-import { Plugin, PluginKey, type Command, type Transaction } from 'prosemirror-state';
+import { Plugin } from 'prosemirror-state';
+import { isWordYjsRemoteTransaction, rememberYjsSyncKey, wordYjsPluginKey } from './yjs-commands';
 import type { CollabSession } from '../../collab/index';
 import * as Y from 'yjs';
 import { WordYjsMedia } from './yjs-media';
@@ -41,7 +42,12 @@ export interface WordYjsOptions {
 	initialComments?: readonly Comment[];
 }
 
-export const wordYjsPluginKey = new PluginKey<WordYjsCollaboration>('docx-yjs');
+export {
+	isWordYjsRemoteTransaction,
+	wordYjsPluginKey,
+	wordYjsRedo,
+	wordYjsUndo,
+} from './yjs-commands';
 
 export interface WordYjsViewOptions {
 	/** DOM hosts supply their own visibility check, including ShadowRoot support. */
@@ -84,6 +90,7 @@ export class WordYjsCollaboration {
 		)
 			throw new Error('Wait for initial provider synchronization before joining Word.');
 		if (!options.documentId.trim()) throw new Error('A matching source documentId is required.');
+		rememberYjsSyncKey(ySyncPluginKey);
 		this.fragment = session.doc.getXmlFragment('docx:body');
 		this.media = new WordYjsMedia(session);
 		this.attributes = session.doc.getMap('docx:attributes');
@@ -249,20 +256,4 @@ export class WordYjsCollaboration {
 		this.session.doc.off('afterTransaction', this.ensureTextContainers);
 		this.undoManager.destroy();
 	}
-}
-
-export const wordYjsUndo: Command = (state, dispatch) => {
-	const binding = wordYjsPluginKey.getState(state);
-	return (dispatch ? binding?.undo() : binding?.canUndo()) ?? false;
-};
-export const wordYjsRedo: Command = (state, dispatch) => {
-	const binding = wordYjsPluginKey.getState(state);
-	return (dispatch ? binding?.redo() : binding?.canRedo()) ?? false;
-};
-
-/** Remote sync transactions must bypass local revision tracking and ID repair. */
-export function isWordYjsRemoteTransaction(transaction: Transaction): boolean {
-	return Boolean(
-		transaction.getMeta('dve-remote') || transaction.getMeta(ySyncPluginKey)?.isChangeOrigin,
-	);
 }

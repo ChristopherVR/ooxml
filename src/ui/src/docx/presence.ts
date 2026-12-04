@@ -7,7 +7,7 @@ import {
 	classifyVersion,
 	isValidId,
 	validateDisplayName,
-} from 'ooxml-core/collab';
+} from 'ooxml-core/collab/light';
 import type { EditorLocale } from './localization';
 
 export const PRESENCE_PALETTE = [

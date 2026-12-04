@@ -1,14 +1,11 @@
-import type { CollabSession } from 'ooxml-core/collab';
-import { sanitizeUserName, sanitizeColor } from 'ooxml-core/collab';
+import type { CollabSession } from 'ooxml-core/collab/light';
 import { wordYjsPresencePlugin } from 'ooxml-core/docx/ui';
 import { peerCursor, updatePeerCursor } from './presence-decorations';
 import { Plugin } from 'prosemirror-state';
 import { translateTemplate, type EditorLocale } from './localization';
+import { yjsPresenceProfile } from './presence-profile';
 
-export function yjsPresenceProfile(raw: unknown): { name: string; color: string } {
-	const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-	return { name: sanitizeUserName(value.name, 'Collaborator'), color: sanitizeColor(value.color) };
-}
+export { yjsPresenceProfile } from './presence-profile';
 
 export function yjsPresence(session: CollabSession, locale: () => EditorLocale) {
 	const cursors = new Map<number, HTMLElement>();

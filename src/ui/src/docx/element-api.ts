@@ -1,11 +1,11 @@
 import type { CloudFileProvider, CloudOpenedFile, DocumentStorage } from 'ooxml-core/embedding';
 import type { RibbonAddInTab } from '../ribbon/add-in-tabs';
 import { applyRibbonAddIns } from './editor-shell';
-import type { CollabSession } from 'ooxml-core/collab';
+import type { CollabSession } from 'ooxml-core/collab/light';
 import type { WordYjsOptions } from 'ooxml-core/docx/ui';
 import { joinYjs } from './collaboration-room';
 import type { DocxCollaborationState } from './collaboration-types';
-import { yjsPresenceProfile } from './yjs-presence';
+import { yjsPresenceProfile } from './presence-profile';
 import { saveEditorModel } from './editor-save';
 import type { EditorCore } from './editor-core';
 import { saveDocx } from 'ooxml-core/docx';

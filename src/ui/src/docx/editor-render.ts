@@ -1,4 +1,4 @@
-import { isUpdateRefusal } from 'ooxml-core/collab';
+import { isUpdateRefusal } from 'ooxml-core/collab/light';
 import { EditorState, NodeSelection, Plugin } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import type { EditorCore } from './editor-core';
@@ -8,7 +8,7 @@ import { bodyPlugins } from './editor-plugins';
 import { resetStylePicker } from './paragraph-styles';
 import { secondaryDrawingDecorations, selectOnDrawingMouseDown } from './arrange-selection';
 import { bodyImageNodeViews } from './body-image-node-views';
-import { yjsPresence } from './yjs-presence';
+import { docxCollaborationStack } from './collaboration-loader';
 
 /** Rebuilds the ProseMirror view for the current model (or the detached state kept while unmounted). */
 export function renderDocument(core: EditorCore): void {
@@ -48,7 +48,9 @@ export function renderDocument(core: EditorCore): void {
 				revisionIds: core.collab.ids,
 				collaborationPlugins: [
 					...(yjs?.plugins ?? []),
-					...(core.collab.yjs ? [yjsPresence(core.collab.yjs.session, () => core.locale)] : []),
+					...(core.collab.yjs
+						? [docxCollaborationStack().yjsPresence(core.collab.yjs.session, () => core.locale)]
+						: []),
 					...(core.collab.yjs
 						? [
 								new Plugin({

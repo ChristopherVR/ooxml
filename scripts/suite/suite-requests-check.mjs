@@ -8,7 +8,9 @@
  * - a new Word document or Visio drawing loads no chart engine, which waits for a document with a
  *   chart; a new Word document no SmartArt engine or SmartArt UI, which wait for a document with
  *   SmartArt or Insert > SmartArt; and a new drawing no legacy binary reader, which waits for a
- *   .vsd file.
+ *   .vsd file;
+ * - no new document loads the collaboration runtime (Yjs), which waits for a document to be
+ *   shared.
  */
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
@@ -22,16 +24,21 @@ const PACKAGE_TOOLING = /\/suite-assets\/(opc|jszip|yjs|xpath)-/;
 const AUTOMATION = /\/suite-assets\/automation-/;
 const SMARTART_DEFINITIONS = /\/suite-assets\/builtin-/;
 /** Engines a blank document of a product must not download, found by text only they contain. */
+const COLLABORATION = ['the collaboration runtime', 'Yjs was already imported'];
 const ENGINES = {
 	docx: [
 		['the chart engine', 'data-chart-series'],
 		['the SmartArt layout engine', 'DIAGRAM_LAYOUT_FAILED'],
 		['the SmartArt loader', 'DIAGRAM_DRAWING_ABSENT'],
 		['the SmartArt picker', 'office-ui-smartart-picker'],
+		COLLABORATION,
 	],
+	xlsx: [COLLABORATION],
+	pptx: [COLLABORATION],
 	vsdx: [
 		['the chart engine', 'data-chart-series'],
 		['the legacy binary readers', 'PowerPoint Document'],
+		COLLABORATION,
 	],
 };
 

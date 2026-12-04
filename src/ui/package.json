@@ -30,6 +30,8 @@
 	],
 	"type": "module",
 	"sideEffects": [
+		"./dist/docx.js",
+		"./src/docx/index.ts",
 		"./dist/pptx/index.mjs",
 		"./dist/pptx/index.cjs"
 	],
@@ -106,6 +108,11 @@
 			"types": "./dist/docx/index.d.ts",
 			"import": "./dist/docx.js",
 			"default": "./dist/docx.js"
+		},
+		"./docx/editor": {
+			"types": "./dist/docx/editor.d.ts",
+			"import": "./dist/docx/editor.js",
+			"default": "./dist/docx/editor.js"
 		},
 		"./visio": {
 			"types": "./dist/visio/index.d.ts",

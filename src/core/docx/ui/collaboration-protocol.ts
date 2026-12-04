@@ -1,6 +1,7 @@
 import type { Schema } from 'prosemirror-model';
 import { Step } from 'prosemirror-transform';
-import { freezeDeep, isValidId } from '../../collab/index';
+import { freezeDeep } from '../../collab/ordering';
+import { isValidId } from '../../collab/validation';
 
 export interface CollaborationConfig {
 	sessionId: string;

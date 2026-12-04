@@ -1,4 +1,4 @@
-import { isUpdateRefusal, UpdateRefusedError } from 'ooxml-core/collab';
+import { isUpdateRefusal, UpdateRefusedError } from 'ooxml-core/collab/light';
 import { translateCollabText } from 'ooxml-core/i18n';
 import { emit } from './events';
 import type { EditorView } from 'prosemirror-view';

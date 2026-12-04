@@ -176,6 +176,11 @@
 			"import": "./dist/collab/index.mjs",
 			"require": "./dist/collab/index.cjs"
 		},
+		"./collab/light": {
+			"types": "./dist/collab/light/index.d.ts",
+			"import": "./dist/collab/light/index.mjs",
+			"require": "./dist/collab/light/index.cjs"
+		},
 		"./teams": {
 			"types": "./dist/teams/index.d.ts",
 			"import": "./dist/teams/index.mjs",

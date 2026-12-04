@@ -58,7 +58,9 @@ function applyEditorSettings(element, kind, prefs, keys) {
 export function preloadEditor(kind) {
 	const loaders = {
 		pptx: () => import('pptx-vanilla-viewer'),
-		docx: () => import('ooxml-ui/docx'),
+		// The Word editor without its collaboration stack: the suite shares through Teams and cloud
+		// links, so a document never needs Yjs here (`prepareDocxCollaboration` loads it if one does).
+		docx: () => import('ooxml-ui/docx/editor'),
 		xlsx: () => import('ooxml-ui/xlsx'),
 		vsdx: () => import('ooxml-ui/visio'),
 	};
@@ -270,7 +272,7 @@ export async function mountEditor(host, doc, changed, command, moved = () => {})
 	}
 	let element;
 	if (doc.kind === 'docx') {
-		(await import('ooxml-ui/docx')).registerDocxEditor();
+		(await import('ooxml-ui/docx/editor')).registerDocxEditor();
 		element = document.createElement('docx-editor');
 		element.wordDesignPreferences = wordDesignPreferences();
 		element.buildingBlocksStore = wordBuildingBlocks(currentProfile().id);

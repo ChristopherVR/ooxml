@@ -1,13 +1,22 @@
 import { emit } from './events';
 import type { EditorView } from 'prosemirror-view';
-import { CollaborationClient, type CollaborationConfig, type StepBatch } from 'ooxml-core/docx/ui';
+import type {
+	CollaborationClient,
+	CollaborationConfig,
+	StepBatch,
+	WordYjsCollaboration,
+	WordYjsOptions,
+} from 'ooxml-core/docx/ui';
 import { createCollaborationIdGenerator } from 'ooxml-core/docx/ui';
-import { EditorPresence } from './editor-presence';
-import { WordYjsCollaboration, type WordYjsOptions } from 'ooxml-core/docx/ui';
-import type { CollabSession } from 'ooxml-core/collab';
+import type { EditorPresence } from './editor-presence';
+import type { CollabSession } from 'ooxml-core/collab/light';
 import type { Node } from 'prosemirror-model';
+import { docxCollaborationStack } from './collaboration-loader';
 
-/** One editor's collaboration state: step client, presence and collaborative id generator. */
+/**
+ * One editor's collaboration state: step client, presence and collaborative id generator. Their
+ * classes come from the collaboration stack (`collaboration-loader.ts`), loaded before a start.
+ */
 export class CollaborationSession {
 	client?: CollaborationClient | undefined;
 	yjs?: WordYjsCollaboration | undefined;
@@ -28,14 +37,15 @@ export class CollaborationSession {
 
 	start(config: CollaborationConfig): void {
 		if (this.active) throw new Error('Stop the current collaboration session first.');
-		this.client = new CollaborationClient(config);
-		this.presence = new EditorPresence(config, this.element, this.getView);
+		const stack = docxCollaborationStack();
+		this.client = new stack.CollaborationClient(config);
+		this.presence = new stack.EditorPresence(config, this.element, this.getView);
 		this.ids = createCollaborationIdGenerator(config.clientId);
 	}
 
 	startYjs(session: CollabSession, doc: Node, options: WordYjsOptions): void {
 		if (this.active) throw new Error('Stop the current collaboration session first.');
-		this.yjs = new WordYjsCollaboration(session, doc, options);
+		this.yjs = new (docxCollaborationStack().WordYjsCollaboration)(session, doc, options);
 		session.awareness.setLocalStateField('user', {
 			name: session.identity.userName,
 			color: session.identity.userColor,

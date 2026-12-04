@@ -3,7 +3,7 @@ import { definer } from '../registry';
 import { installOfficeUiThemeFor } from '../theme';
 import { applyShellLabels } from './shell-labels';
 import { EditorState } from 'prosemirror-state';
-import { refreshWordYjsPresence } from 'ooxml-core/docx/ui';
+import { docxCollaborationStack } from './collaboration-loader';
 import type { DocumentModel, ReviewDisplayMode } from 'ooxml-core/docx';
 import type { OnlineVideoSearchProvider } from './online-video-search';
 import type { WordBuildingBlocksStore } from './building-blocks-shared';
@@ -251,7 +251,8 @@ export class DocxEditorElement extends DocxEditorApi {
 		applyShellLabels(this, paper, core.locale);
 		core.refreshControls();
 		core.collab.presence?.relocalize();
-		if (core.collab.yjs && core.view) core.view.dispatch(refreshWordYjsPresence(core.view.state));
+		if (core.collab.yjs && core.view)
+			core.view.dispatch(docxCollaborationStack().refreshWordYjsPresence(core.view.state));
 		reflectAttribute(this, 'locale', core.locale);
 		// Another language's dictionary loads on first use; English shows until it has arrived.
 		const asked = core.locale;

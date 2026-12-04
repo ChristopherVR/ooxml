@@ -130,7 +130,23 @@ A host embedding more than one product integrates collaboration once (issue #152
 - `openCollaborationSession(options, defaults)` is what an editor calls: it returns the host's session (`owned: false`) or opens one it owns, with the product's broadcast prefix, presence sanitiser and default user name. `collaborationStateOf(session)` and `onCollaborationStateChange(session, listener)` derive the reported state.
 - `toExternalSession(session)` presents a `CollabSession` as the borrowed `ExternalSession` (doc, awareness, stable `getSnapshot`, `subscribe`) that viewers taking host-owned Yjs resources observe; `synced` is the session's write gate.
 
+The off state, the change event, the room-name messages, `collaborationStateOf` and `onCollaborationStateChange` live in `embedding-state.ts`, which reads a session without creating one, so they load without Yjs (next section).
+
 The document engine behind the contract still differs per product (Excel merges cell by cell, Word maps its document to Yjs, Visio shares a drawing property by property and keeps only masters, styles, theme and similar parts last-write-wins, PowerPoint keeps its slide schema), so what merges concurrently differs too; each product's docs state its limits. A host session must be created with the product's presence sanitiser (for example `sanitizeXlsxPresence`), so one session cannot be passed to two different products.
+
+## Loading collaboration only when a document is shared (`ooxml-core/collab/light`)
+
+Yjs, y-protocols, the sessions, transports and codecs are most of what collaboration costs to download, and a document nobody shares needs none of them. `ooxml-core/collab/light` is the part of this area that loads no Yjs: the off state and state helpers above, validation and sanitising, identity, presence, ordering, policies, refusals (`UpdateRefusedError`, `isUpdateRefusal`), the Share dialog's helpers (`share.ts`), teardown (`registerTeardown`) and write-back scheduling, with the contract's types. Every value it exports is also exported by `ooxml-core/collab`, and the two entries share one copy of each module, so an `UpdateRefusedError` from one is an instance of the other's class. `collab/light/index.test.ts` checks that it imports no package.
+
+Product code that runs for every document (an editor's chrome, its Share button, its state reporting) imports `ooxml-core/collab/light`; code that runs once a document is shared imports `ooxml-core/collab`, loaded with `import()` when sharing starts (Excel's `collaboration.ts`, Visio's `viewer-share.ts`, PowerPoint's `openOwnedCollaboration` and its y-websocket update guard). Keep the two apart: a bundler that sees `ooxml-core/collab` imported statically anywhere in a screen's graph cannot split the `import()` of it off, and the whole runtime then loads with the screen. The Share dialog (`office-ui-share-dialog`) still loads with each editor: `ooxml-ui/controls` defines it with every other shared control, and loading it on demand would split it from that bundle's shared chunk, which costs `ooxml-ui/controls` more than its budget allows.
+
+Word's editor reaches its collaboration code (the `prosemirror-collab` client, the Yjs binding and its cursors, y-prosemirror and the room sessions) only through `src/ui/src/docx/collaboration-loader.ts`:
+
+- `ooxml-ui/docx` provides the stack when it loads, so `startCollaboration` and `startYjsCollaboration` are synchronous, as they have always been, and nothing changes for a host that imports it.
+- `ooxml-ui/docx/editor` is the same `<docx-editor>` without the stack. The `collaboration` property loads it before joining (the first `collaboration-change` then comes once it has loaded); a host that calls `startCollaboration` or `startYjsCollaboration` awaits `prepareDocxCollaboration()` first (it resolves at once when the stack is already loaded); without it they throw an error that says so. The suite loads Word this way.
+- The editor reads `wordYjsPluginKey`, `wordYjsUndo`, `wordYjsRedo` and `isWordYjsRemoteTransaction` on every document; they live in `src/core/docx/ui/yjs-commands.ts`, which loads no Yjs, and `ooxml-core/docx/ui` still exports them.
+
+`scripts/perf/blank-document-engines.test.mjs` fails when a blank Word, Excel, PowerPoint or Visio document loads the collaboration runtime (or, for Word, its collaboration bindings) before a dynamic import, and the suite request check (`scripts/suite/suite-requests-check.mjs`) fails when New in an app downloads what that test forbids. Teams needs collaboration for every workspace and loads `ooxml-core/collab` up front by design.
 
 ## Honest limits
 

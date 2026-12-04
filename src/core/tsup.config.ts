@@ -192,6 +192,7 @@ const shared = {
 		'docx/content-controls/index': 'docx/content-controls/index.ts',
 		'docx/ui/index': 'docx/ui/index.ts',
 		'collab/index': 'collab/index.ts',
+		'collab/light/index': 'collab/light/index.ts',
 		'teams/index': 'teams/index.ts',
 		...visioEntries,
 		'visio/collab/index': 'visio/collab/index.ts',
@@ -256,6 +257,8 @@ const {
 	'drawingml/index': drawingml,
 	'docx/mail-merge/index': mailMerge,
 	'docx/ui/index': wordUi,
+	'collab/index': collab,
+	'collab/light/index': collabLight,
 	'math/index': math,
 	'xlsx/load/index': xlsxLoad,
 	'xlsx/collab/index': xlsxCollab,
@@ -396,6 +399,17 @@ const configs: Options[] = [
 				},
 			},
 		],
+	},
+	// The Yjs-free part of collaboration (`collab/light`) shares its modules with the full entry,
+	// so a value from one (an `UpdateRefusedError`) is the same class in the other.
+	{
+		...shared,
+		entry: { 'collab/index': collab, 'collab/light/index': collabLight },
+		format: ['esm'],
+		splitting: true,
+		esbuildOptions(options) {
+			options.chunkNames = 'collab/chunks/[name]-[hash]';
+		},
 	},
 	{
 		...shared,

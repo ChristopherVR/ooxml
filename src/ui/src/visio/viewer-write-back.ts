@@ -5,7 +5,7 @@ import {
 	writeBackStateOf,
 	type CollaborationWriteBackState,
 	type WriteBackScheduler,
-} from 'ooxml-core/collab';
+} from 'ooxml-core/collab/light';
 import type { ViewerController } from './controller';
 import type { VisioWriteBackOptions } from './collaboration-types';
 

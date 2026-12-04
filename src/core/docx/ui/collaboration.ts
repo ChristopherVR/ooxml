@@ -1,6 +1,7 @@
 import { collab, getVersion, receiveTransaction, sendableSteps } from 'prosemirror-collab';
 import { Plugin, type EditorState, type Transaction } from 'prosemirror-state';
-import { IdempotencyCache, classifyVersion, isValidId } from '../../collab/index';
+import { IdempotencyCache, classifyVersion } from '../../collab/ordering';
+import { isValidId } from '../../collab/validation';
 import {
 	freezeBatch,
 	parseBatch,
