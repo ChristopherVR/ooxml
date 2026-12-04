@@ -29,3 +29,8 @@ turned and flipped, and inside a group flipped horizontally. PowerPoint 16
 keeps the glyphs unmirrored and the inset on the left after a horizontal flip,
 and turns the text by half a turn after a vertical one. The positions come
 from its PowerPoint 16 PDF export.
+
+`empty-bullets.pptx` is a deck built for the bullet checks: bulleted
+paragraphs with text, without text and with a single space, next to numbered
+paragraphs with an empty one. PowerPoint 16 draws no bullet and no number on a
+paragraph without text, and draws the bullet of the paragraph holding a space.

@@ -219,3 +219,20 @@ it('keeps the text of flipped shapes unmirrored, as PowerPoint does', async () =
 	// Turned by 30 degrees clockwise and flipped: still read left to right along the turn.
 	expect(span('Turned and flipped').angle).toBeCloseTo(-Math.PI / 6, 6);
 });
+
+it('draws no bullet on a paragraph without text, as PowerPoint does', async () => {
+	const { page } = await render('empty-bullets');
+	const bullets = page.spans.filter(({ text }) => text === '•');
+	// PowerPoint 16: "First item", the paragraph holding a space, "Item after a space" and
+	// "Last item"; the two empty paragraphs have none.
+	expect(bullets).toHaveLength(4);
+	const lines = (texts: string[]) =>
+		page.spans.filter(({ text }) => texts.includes(text)).map(({ y }) => y);
+	const withText = lines(['First item', 'Item after a space', 'Last item']);
+	expect(withText.every((y) => bullets.some((bullet) => Math.abs(bullet.y - y) < 0.01))).toBe(true);
+	expect(page.spans.filter(({ text }) => /^\d\.$/.test(text)).map(({ text }) => text)).toEqual([
+		'1.',
+		'2.',
+		'3.',
+	]);
+});

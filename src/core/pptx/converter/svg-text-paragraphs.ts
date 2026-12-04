@@ -98,6 +98,9 @@ export function layoutSvgParagraphs(options: Options): SvgPhysicalTextLine[] {
 		const align = own?.align ?? carrier?.style.align ?? body?.align;
 		let start = margin + indent;
 		const prepared = prepare(paragraph);
+		// PowerPoint draws no bullet on a paragraph without text (a space is text).
+		if (carrier && isRenderedBulletMarker(carrier) && !prepared.slice(1).some((run) => run.text))
+			prepared.shift();
 		let bullet: SvgPhysicalTextLine['bullet'];
 		if (
 			start !== margin &&
