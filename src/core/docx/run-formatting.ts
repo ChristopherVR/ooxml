@@ -274,7 +274,15 @@ export function resolveRunFormatting(
 		run.style && context.runCatalog ? characterStyleRun(run.style, context.runCatalog) : undefined;
 	const tableStyle = context.tableStyleRun;
 
-	const result: RunFormatting = { ...base.overrides };
+	// A table style sits between the document defaults and the paragraph style (ECMA-376
+	// §17.7.2): any paragraph style, the default one included, wins over it.
+	let result: RunFormatting;
+	if (tableStyle) {
+		result = {};
+		applyOverrides(result, docDefaults);
+		applyOverrides(result, tableStyle);
+		if (paragraphStyle) applyOverrides(result, paragraphStyle);
+	} else result = { ...base.overrides };
 	// Toggle properties (ECMA-376 §17.7.3): each style type (paragraph, table, character) resolves
 	// its value through its own basedOn chain; the types then combine by XOR with the document
 	// default. Direct formatting on the run sets the value outright, including an explicit off.
@@ -299,7 +307,6 @@ export function resolveRunFormatting(
 		}
 	}
 
-	if (tableStyle) applyOverrides(result, tableStyle);
 	if (characterStyle) applyOverrides(result, characterStyle);
 	applyOverrides(result, run);
 
