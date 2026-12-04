@@ -97,9 +97,9 @@ test('inserts worksheet shapes and text and groups drawings from the Selection P
 	await clickRibbonControl(page, pageLayout.getByRole('button', { name: 'Group', exact: true }));
 	await page.getByRole('menuitem', { name: 'Group', exact: true }).click();
 	await expect(workbook.locator('.xg-q-main .xg-obj')).toHaveCount(2);
-	await expect(pane.getByRole('button', { name: 'Group', exact: true })).toBeVisible();
-	await pane.getByRole('button', { name: 'Hide Drawing: Group', exact: true }).click();
+	await expect(pane.getByRole('button', { name: 'Group 1', exact: true })).toBeVisible();
+	await pane.getByRole('button', { name: 'Hide Drawing: Group 1', exact: true }).click();
 	await expect(workbook.locator('.xg-q-main .xg-obj')).toHaveCount(1);
-	await pane.getByRole('button', { name: 'Show Drawing: Group', exact: true }).click();
+	await pane.getByRole('button', { name: 'Show Drawing: Group 1', exact: true }).click();
 	await expect(workbook.locator('.xg-q-main .xg-obj')).toHaveCount(2);
 });
