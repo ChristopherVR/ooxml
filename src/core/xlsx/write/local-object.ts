@@ -3,7 +3,7 @@ import {
 	MODEL3D_REL,
 	MODEL3D_URI,
 	defaultModel3DSceneXml,
-} from '../../drawingml/index';
+} from '../../drawingml/model3d';
 import { RELATIONSHIP_TYPES } from '../../opc/index';
 import { NS, elements, parseXml } from '../../xml/index';
 import { anchorToPixelBox, pixelBoxToAnchor, pixelSizeToExtent } from '../layout/anchors';

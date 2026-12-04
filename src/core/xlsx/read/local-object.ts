@@ -1,4 +1,4 @@
-import { MODEL3D_REL, MODEL3D_URI } from '../../drawingml/index';
+import { MODEL3D_REL, MODEL3D_URI } from '../../drawingml/model3d';
 import { embeddableOfficePackageFormat, RELATIONSHIP_TYPES } from '../../opc/index';
 import { NS, elements, first, relAttr, type XmlElement } from '../../xml/index';
 import type { DrawingAnchor, EmbeddedDocumentObject, Model3DObject } from '../model';

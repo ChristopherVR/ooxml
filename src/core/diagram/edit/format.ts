@@ -10,7 +10,7 @@ import {
 import type { DiagramColorScheme, DiagramStyleIntensity } from '../types';
 import type { DiagramLayoutSource } from '../layout-preview';
 import { buildFabricatedColorsXml, buildFabricatedQuickStyleXml } from '../write/fabricated-styles';
-import { DIAGRAM_COLOR_ENTRIES, DIAGRAM_STYLE_ENTRIES } from '../catalogue';
+import { DIAGRAM_COLOR_ENTRIES, DIAGRAM_STYLE_ENTRIES } from '../catalogue-schemes';
 
 /**
  * A built-in definition from the full catalogue (`builtinSmartArtFormatChange` of

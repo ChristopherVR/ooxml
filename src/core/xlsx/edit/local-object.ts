@@ -1,4 +1,4 @@
-import { isSelfContainedGlb } from '../../drawingml/index';
+import { isSelfContainedGlb } from '../../drawingml/glb-import';
 import { MAX_LOCAL_OBJECT_BYTES, type EmbeddableOfficePackage } from '../../opc/index';
 import type { DrawingAnchor, EmbeddedDocumentObject, Model3DObject } from '../model';
 import { newMediaPart } from './charts';

@@ -1,14 +1,15 @@
 // ChartEx uses the existing workbook edit transaction and cell writer, including undo and redo.
+// Deep imports: the chart barrel would bring the ChartEx editing commands of the UI entry along.
 import {
 	chartExDataChanged,
-	chartExDataLayout,
-	chartExSpaceDataSheet,
-	chartExSpaceWorkbookWrites,
 	chartExLocalRange,
-	chartExSummaryFromModel,
-	hydrateChartExSpace,
-	type ChartExSpace,
-} from '../../chart';
+	chartExSpaceWorkbookWrites,
+} from '../../chart/ex/workbook-writes';
+import { chartExDataLayout } from '../../chart/ex/data-layout';
+import { chartExSpaceDataSheet } from '../../chart/edit/chartex-sheet';
+import { chartExSummaryFromModel } from '../../chart/render/summary-from-chartex';
+import { hydrateChartExSpace } from '../../chart/ex/hydrate';
+import type { ChartExSpace } from '../../chart/ex/model';
 import { formatCellAddress } from '../../chart/workbook/cellref';
 import { getCell } from '../cells';
 import type { UnsupportedDrawingObject, Workbook } from '../model';

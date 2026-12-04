@@ -2,15 +2,15 @@
 // the diagram namespace. The frame is read synchronously with the drawing part; the five diagram
 // parts are read afterwards through the format-neutral `diagram` area (`loadDiagram`), as
 // `src/core/docx/diagram.ts` does for Word. Unedited parts are kept verbatim on save.
-import {
-	attributeReader,
-	diagramNodesInTreeOrder,
-	loadDiagram,
-	parseDiagramDataModel,
-	parseRelationshipIdAttributes,
-	GENERATED_DIAGRAM_CACHE_NOTICE,
-	type DiagramRelationshipIds,
-} from '../../diagram/index';
+// Deep imports: the diagram barrel would put the whole SmartArt area (catalogue, UI strings) in
+// every chunk the workbook entry loads.
+import { attributeReader } from '../../drawingml/dom';
+import { diagramNodesInTreeOrder } from '../../diagram/edit/node-tree';
+import { loadDiagram } from '../../diagram/load';
+import { parseDiagramDataModel } from '../../diagram/data-model';
+import { parseRelationshipIdAttributes } from '../../diagram/attributes';
+import { GENERATED_DIAGRAM_CACHE_NOTICE } from '../../diagram/cache-metadata';
+import type { DiagramRelationshipIds } from '../../diagram/types';
 import { parseRelationships, resolvePartPath } from '../../opc/index';
 import { NS, first } from '../../xml/index';
 import type { DrawingAnchor, SmartArtObject, Worksheet } from '../model';

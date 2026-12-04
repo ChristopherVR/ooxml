@@ -1,5 +1,5 @@
 import { setSvgPictureRelationship } from '../../drawingml/svg-picture';
-import { MODEL3D_REL } from '../../drawingml/index';
+import { MODEL3D_REL } from '../../drawingml/model3d';
 import { applyPictureLayout } from '../../drawingml/picture-layout';
 import { applyPictureEffects, parsePictureEffects } from '../../drawingml/picture-effects';
 import { applyPictureCrop, parsePictureCrop } from '../../drawingml/picture-crop';

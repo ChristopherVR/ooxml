@@ -3,16 +3,20 @@
 // step of the edit session. An edit drops the cached drawing: Excel never paints it and lays an
 // edited diagram out again from its data and layout parts (evidence in
 // docs/shared/agnostic-core-plan.md, "Excel and an edited data part"), so the save removes it too.
+// Deep imports: the diagram barrel would put the whole SmartArt area (catalogue, UI strings) in
+// every chunk the workbook entry loads.
 import {
 	applyDiagramNodeEdit,
 	createDiagramNodes,
+	type DiagramNodeEdit,
+} from '../../diagram/edit/node-edit';
+import {
 	diagramFormatChangeId,
 	formatDiagramSource,
 	type DiagramFormatChange,
-	type DiagramEditOptions,
-	type DiagramLayoutType,
-	type DiagramNodeEdit,
-} from '../../diagram/index';
+} from '../../diagram/edit/format';
+import type { DiagramEditOptions } from '../../diagram/edit/types';
+import type { DiagramLayoutType } from '../../diagram/types';
 import type { DrawingAnchor, SmartArtObject } from '../model';
 import { SMART_ART_NOTICES } from '../smart-art-notices';
 import { type EditContext, sheetAt, sheetDrawingAt } from './context';

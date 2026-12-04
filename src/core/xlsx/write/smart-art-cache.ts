@@ -1,10 +1,9 @@
 import {
 	buildGeneratedDiagramCache,
 	withDiagramDrawingRelationship,
-	DIAGRAM_RELATIONSHIP_TYPES,
-	DIAGRAM_CONTENT_TYPES,
-	diagramPictureRelationships,
-} from '../../diagram/index';
+} from '../../diagram/write/cache';
+import { DIAGRAM_RELATIONSHIP_TYPES, DIAGRAM_CONTENT_TYPES } from '../../diagram/relationships';
+import { diagramPictureRelationships } from '../../diagram/picture-layout';
 import { drawingSchemeColors } from '../drawing-theme';
 import type { SmartArtObject, ThemePalette } from '../model';
 import type { PackageWriter, RelationshipSet } from './package-writer';

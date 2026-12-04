@@ -5,15 +5,15 @@
 // is dropped (relationship and part), because Excel ignores a stale drawing and lays the diagram
 // out again (docs/shared/agnostic-core-plan.md, "Excel and an edited data part"). An inserted one gets a
 // `xdr:graphicFrame` with `dgm:relIds`, four new parts and their relationships, and no drawing.
+// Deep imports, so the workbook entry does not reach the whole SmartArt area through its barrel.
+import { DIAGRAM_CONTENT_TYPES, DIAGRAM_RELATIONSHIP_TYPES } from '../../diagram/relationships';
+import { withDiagramXmlProlog } from '../../diagram/write/data';
+import { writeEditedDiagramData } from '../../diagram/write/data-edit';
+import { writeInsertedDiagramData } from '../../diagram/write/inserted';
 import {
-	DIAGRAM_CONTENT_TYPES,
-	DIAGRAM_RELATIONSHIP_TYPES,
-	withDiagramXmlProlog,
-	writeEditedDiagramData,
-	writeInsertedDiagramData,
 	withDiagramPictureSources,
 	diagramPictureRelationships,
-} from '../../diagram/index';
+} from '../../diagram/picture-layout';
 import { NS, buildXml, elements, parseXml } from '../../xml/index';
 import { relationshipsPartFor } from '../../opc/index';
 import { CONTENT_TYPES } from '../read/package';
