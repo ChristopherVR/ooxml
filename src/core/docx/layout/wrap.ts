@@ -23,6 +23,8 @@ export interface Exclusion {
 	minSideWidthPx?: number;
 	/** True when this exclusion comes from a floating table (`w:tblpPr`). */
 	fromTable?: true;
+	/** The floating table's block id, to tell a table placed again in this pass from its last place. */
+	tableId?: string;
 	/** True when this exclusion comes from a legacy paragraph frame (`w:framePr`). */
 	fromTextFrame?: true;
 	/** The transformed wrap contour, with padding applied to the line's occupied interval. */
@@ -138,22 +140,33 @@ export function wrapExclusions(
 					});
 					continue;
 				}
-				if (block.kind !== 'table' || !block.floating) continue;
-				const distance = block.floating;
-				list.push({
-					xPx: page.marginLeftPx + column.xPx + (block.xPx ?? 0) - distance.leftPx,
-					yPx: page.marginTopPx + block.yPx - distance.topPx,
-					widthPx: (block.widthPx ?? 0) + distance.leftPx + distance.rightPx,
-					heightPx: block.heightPx + distance.topPx + distance.bottomPx,
-					topAndBottom: false,
-					bothSides: true,
-					minSideWidthPx: FLOATING_TABLE_MIN_SIDE_WIDTH_PX,
-					fromTable: true,
-				});
+				const table = floatingTableExclusion(page, column, block);
+				if (table) list.push(table);
 			}
 		if (list.length) exclusions.set(page.index, list);
 	}
 	return exclusions;
+}
+
+/** The area a floating table (`w:tblpPr`) laid out on `page` takes from the text, if `block` is one. */
+export function floatingTableExclusion(
+	page: LayoutPageBox,
+	column: LayoutPageBox['columns'][number],
+	block: LayoutPageBox['columns'][number]['blocks'][number],
+): Exclusion | undefined {
+	if (block.kind !== 'table' || !block.floating) return undefined;
+	const distance = block.floating;
+	return {
+		xPx: page.marginLeftPx + column.xPx + (block.xPx ?? 0) - distance.leftPx,
+		yPx: page.marginTopPx + block.yPx - distance.topPx,
+		widthPx: (block.widthPx ?? 0) + distance.leftPx + distance.rightPx,
+		heightPx: block.heightPx + distance.topPx + distance.bottomPx,
+		topAndBottom: false,
+		bothSides: true,
+		minSideWidthPx: FLOATING_TABLE_MIN_SIDE_WIDTH_PX,
+		fromTable: true,
+		tableId: block.blockId,
+	};
 }
 
 function sameExclusionList(
@@ -174,6 +187,7 @@ function sameExclusionList(
 			x.topAndBottom !== y.topAndBottom ||
 			x.minSideWidthPx !== y.minSideWidthPx ||
 			x.fromTable !== y.fromTable ||
+			x.tableId !== y.tableId ||
 			x.fromTextFrame !== y.fromTextFrame ||
 			!sameContour(x.contour, y.contour) ||
 			Boolean(x.bothSides) !== Boolean(y.bothSides)
@@ -268,16 +282,15 @@ export function lineBoxesFor(
 			closestBottomPx = Math.min(closestBottomPx, exclusion.yPx + exclusion.heightPx);
 			minimumSidePx = Math.max(minimumSidePx, minSide);
 			if (exclusion.fromTable) overlappingTables++;
-			const tooNarrow =
-				exclusion.fromTable
-					? Math.max(left, right) <= minSide + 1e-6
+			const tooNarrow = exclusion.fromTable
+				? Math.max(left, right) <= minSide + 1e-6
 				: Math.max(left, right) + 1e-6 < minSide;
 			if (exclusion.topAndBottom || tooNarrow) {
 				gapBeforePx = Math.max(gapBeforePx, exclusion.yPx + exclusion.heightPx - top);
 				continue;
 			}
 			const bothFit = exclusion.fromTable
-					? Math.min(left, right) > minSide + 1e-6
+				? Math.min(left, right) > minSide + 1e-6
 				: Math.min(left, right) + 1e-6 >= minSide;
 			if (exclusion.bothSides && bothFit) {
 				shared.push({ start, end });

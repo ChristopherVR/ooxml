@@ -6,7 +6,7 @@ import { withParagraphCache } from './paragraph-cache';
 import type { LayoutDocumentInput, LayoutSection, StoryExclusions, StoryMargins } from './input';
 import type { LayoutPageBox, LayoutResult } from './result';
 import { inFlow } from './result';
-import type { Exclusion } from './wrap';
+import { floatingTableExclusion, type Exclusion } from './wrap';
 
 /**
  * Word starts an even-page (odd-page) section on the next even (odd) page, leaving a blank page
@@ -111,6 +111,47 @@ function alignVertically(
 	}
 }
 
+/**
+ * Word wraps the text that follows a floating table around the place the table takes in that same
+ * layout, so a table pushed down by an earlier one carries the text after it along. The exclusions
+ * of the previous pass still hold the last place of each table; once a table is placed again, the
+ * text after it wraps around its new place and no longer around the old one.
+ */
+class PlacedFloatingTables {
+	private readonly pages = new WeakMap<LayoutPageBox, { blocks: number; tables: Exclusion[] }>();
+
+	private tablesOn(page: LayoutPageBox): Exclusion[] {
+		const blocks = page.columns.reduce((sum, column) => sum + column.blocks.length, 0);
+		const known = this.pages.get(page);
+		if (known?.blocks === blocks) return known.tables;
+		const tables: Exclusion[] = [];
+		for (const column of page.columns)
+			for (const block of column.blocks) {
+				const table = floatingTableExclusion(page, column, block);
+				if (table) tables.push(table);
+			}
+		this.pages.set(page, { blocks, tables });
+		return tables;
+	}
+
+	exclusions(
+		previous: readonly Exclusion[] | undefined,
+		pagination: readonly LayoutPageBox[],
+		index: number,
+	): readonly Exclusion[] | undefined {
+		const page = pagination[index];
+		const placed = page ? this.tablesOn(page) : [];
+		if (!previous?.some((item) => item.tableId !== undefined))
+			return placed.length ? [...(previous ?? []), ...placed] : previous;
+		const ids = new Set<string>();
+		for (const laidOut of pagination)
+			for (const table of this.tablesOn(laidOut)) if (table.tableId) ids.add(table.tableId);
+		const kept = previous.filter((item) => item.tableId === undefined || !ids.has(item.tableId));
+		const combined = [...kept, ...placed];
+		return combined.length ? combined : undefined;
+	}
+}
+
 /** Prefix pages from a prior pass that precede the earliest changed exclusion. */
 export interface SectionPrefixReuse {
 	/** Pages produced by the prior pass. */
@@ -136,10 +177,17 @@ export function layoutSections(
 ): LayoutResult {
 	const approximations = new Set<string>();
 	const pages: LayoutPageBox[] = [];
+	const floatingTables = input.sections.some((section) =>
+		section.blocks.some((block) => block.kind === 'table' && block.floating),
+	);
+	const placedTables = new PlacedFloatingTables();
 	const exclusionsFor = (pagination: LayoutPageBox[]) =>
-		exclusions || storyExclusions
+		exclusions || storyExclusions || floatingTables
 			? (index: number) => {
-					const body = exclusions?.get(index);
+					const previous = exclusions?.get(index);
+					const body = floatingTables
+						? placedTables.exclusions(previous, pagination, index)
+						: previous;
 					const page = pagination[index];
 					const story = page && storyExclusions?.(pagination, page);
 					return story?.length ? (body?.length ? [...body, ...story] : story) : body;
