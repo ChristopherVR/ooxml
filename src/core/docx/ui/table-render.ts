@@ -143,6 +143,9 @@ export function tableCellStyle(attrs: Record<string, unknown>): string {
 		cellPadding(attrs.margins),
 		`vertical-align:${verticalAlign}`,
 		twipsPx(attrs.widthTwips) && `width:${twipsPx(attrs.widthTwips)}`,
+		// Draft's stylesheet keeps cells at least 44px wide (#322); a narrower preferred width wins,
+		// or an auto-fit grid of narrow columns runs past the paper (#713).
+		twipsPx(attrs.widthTwips) && `min-width:min(44px, ${twipsPx(attrs.widthTwips)})`,
 		typeof attrs.shadingFill === 'string' && `background-color:${attrs.shadingFill}`,
 		...(['top', 'bottom', 'left', 'right'] as const).map(
 			(side) =>
