@@ -10,7 +10,7 @@ import type { PdfFontFile } from '../../pdf/write/pdf-embedded-font';
 import {
 	getSubstituteFonts,
 	hasDirectSubstitution,
-	isLikelySymbolFont,
+	isSymbolEncodedFont,
 	parsePanoseString,
 	stripFontStyleSuffix,
 	METRIC_FONT_SUBSTITUTES,
@@ -38,8 +38,10 @@ export interface FontFace {
 const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui']);
 // What Word draws a font it neither has nor knows by name with, whatever its PANOSE or pitch:
 // Cambria for a font the font table classes as roman or does not list, Calibri for any other
-// class (swiss, modern, script, decorative, auto). The metric clones stand in for both. A symbol
-// font (character set 02, or named like one) keeps the symbol path.
+// class (swiss, modern, script, decorative, auto). The metric clones stand in for both. A font
+// only named like a symbol font is no exception: Word 16 draws the text and the private-use codes
+// of ZapfDingbats and Monotype Sorts, which it does not have, with these faces (#734). Office's own
+// symbol fonts and a symbol character set (02) keep the symbol path.
 const WORD_DEFAULT_SERIF = ['Cambria', 'Caladea'];
 const WORD_DEFAULT_SANS = ['Calibri', 'Carlito'];
 const key = (family: string) =>
@@ -47,6 +49,41 @@ const key = (family: string) =>
 		.trim()
 		.replace(/^['"]|['"]$/g, '')
 		.toLowerCase();
+
+/** The lower-case names a family lists, and its font table alternate. */
+function familyKeys(family: string, fallback?: FontFallback): string[] {
+	const names = family
+		.split(',')
+		.flatMap((name) => {
+			// LibreOffice can save a localized East Asian family and its English alias together.
+			return name.includes(';') ? [name, ...name.split(';')] : [name];
+		})
+		.map(key)
+		.filter(Boolean);
+	const alternate = fallback?.alternate && key(fallback.alternate);
+	return alternate ? [...names, alternate] : names;
+}
+
+/** Whether Word has or knows a font by `name`, so it never takes the default faces. */
+const knownToWord = (name: string) =>
+	Object.hasOwn(METRIC_FONT_SUBSTITUTES, name) ||
+	hasDirectSubstitution(name) ||
+	hasDirectSubstitution(stripFontStyleSuffix(name) ?? name) ||
+	isSymbolEncodedFont(name);
+
+/** Word's default faces for a font it neither has nor knows (`names`), else `undefined`. */
+function wordDefaultFaces(names: readonly string[], fallback?: FontFallback) {
+	if (fallback?.symbol || names.some(knownToWord)) return undefined;
+	return !fallback || fallback.familyClass === 'roman' ? WORD_DEFAULT_SERIF : WORD_DEFAULT_SANS;
+}
+
+/**
+ * The face Word draws `family` with when it neither has nor knows the font (Cambria or Calibri),
+ * or `undefined`: whose missing-glyph box a private-use code is drawn as without that face's file.
+ */
+export function wordDefaultFamily(family: string, fallback?: FontFallback): string | undefined {
+	return wordDefaultFaces(familyKeys(family, fallback), fallback)?.[0];
+}
 
 /** The supplied fonts, parsed once, and the family each document family resolves to. */
 export class DocxPdfFontFiles {
@@ -82,14 +119,7 @@ export class DocxPdfFontFiles {
 	}
 
 	#resolve(family: string, fallback?: FontFallback): DocxPdfFontMatch | undefined {
-		const names = family
-			.split(',')
-			.flatMap((name) => {
-				// LibreOffice can save a localized East Asian family and its English alias together.
-				return name.includes(';') ? [name, ...name.split(';')] : [name];
-			})
-			.map(key)
-			.filter(Boolean);
+		const names = familyKeys(family);
 		const supplied = (name: string) => this.#byFamily.get(name)?.[0]?.family;
 		for (const name of names) {
 			const own = supplied(name);
@@ -132,15 +162,9 @@ export class DocxPdfFontFiles {
 			}
 		}
 		// Only for a font nothing above knows: a known one is a font Word has.
-		const known = (name: string) =>
-			Object.hasOwn(METRIC_FONT_SUBSTITUTES, name) ||
-			hasDirectSubstitution(name) ||
-			hasDirectSubstitution(stripFontStyleSuffix(name) ?? name);
-		if (!fallback?.symbol && !tried.some((name) => known(name) || isLikelySymbolFont(name))) {
-			const roman = !fallback || fallback.familyClass === 'roman';
-			const found = substitute(roman ? WORD_DEFAULT_SERIF : WORD_DEFAULT_SANS);
-			if (found) return found;
-		}
+		const defaults = wordDefaultFaces(tried, fallback);
+		const found = defaults && substitute(defaults);
+		if (found) return found;
 		const panose = parsePanoseString(fallback?.panose);
 		for (const name of panose ? tried : []) {
 			const found = substitute(getSubstituteFonts(name, panose));

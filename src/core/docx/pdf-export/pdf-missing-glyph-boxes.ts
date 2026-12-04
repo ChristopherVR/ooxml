@@ -10,6 +10,7 @@ import type { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
 import type { DocxPdfSymbolTables } from './pdf-text';
 import { isSymbolEncodedFont } from '../../text/index';
 import type { SymbolMissingGlyph } from '../../text/symbol-fonts';
+import { wordDefaultFamily } from './font-files';
 
 /** The private-use characters (U+E000..U+F8FF), which no text font covers: Word draws glyph 0. */
 const PRIVATE_USE = /^[-]$/u;
@@ -38,12 +39,13 @@ const TEXT_BOXES: Readonly<Record<string, SymbolMissingGlyph>> = {
  * bottom and top in em, from the baseline, measured from the components of the soft mask in
  * Word 16's PDFs of U+E000 at 72 pt (numbers only; the shape is the font's own, which is not
  * reproduced). It is drawn here with the standard Helvetica question mark, scaled to that ink.
+ * Keyed by the box, which another family can stand in for (a missing symbol font, #734).
  */
-const QUESTION_MARKS: Readonly<Record<string, readonly [number, number, number, number]>> = {
-	calibri: [0.1383, 0.375, 0.0964, 0.5381],
-	cambria: [0.1967, 0.4517, 0.1047, 0.5581],
-	aptos: [0.095, 0.375, 0.1797, 0.6231],
-};
+const QUESTION_MARKS = new Map<SymbolMissingGlyph, readonly [number, number, number, number]>([
+	[TEXT_BOXES['calibri']!, [0.1383, 0.375, 0.0964, 0.5381]],
+	[TEXT_BOXES['cambria']!, [0.1967, 0.4517, 0.1047, 0.5581]],
+	[TEXT_BOXES['aptos']!, [0.095, 0.375, 0.1797, 0.6231]],
+]);
 /** Helvetica's question mark (its AFM `B 56 0 492 727`): the ink's left, right, bottom, top in em. */
 const HELVETICA_QUESTION = [0.056, 0.492, 0, 0.727] as const;
 
@@ -53,20 +55,24 @@ const DEFAULT_BOX = TEXT_BOXES['arial']!;
 /**
  * The missing-glyph lookup for `family`, or `undefined` when none applies: a symbol font's codes
  * without a glyph, or, for a text font that has no file in `fonts`, a private-use character
- * (drawn as that font's glyph 0, #430).
+ * (drawn as that font's glyph 0, #430). A font Word neither has nor knows, such as a missing
+ * symbol font (ZapfDingbats), draws the glyph 0 of the face Word puts in its place (#734).
  */
 export function missingGlyphOf(
-	{ family, bold = false, italic = false }: LayoutFontSpec,
+	{ family, bold = false, italic = false, fallback }: LayoutFontSpec,
 	symbols: DocxPdfSymbolTables,
 	fonts: PdfFontSet,
 	text: string,
 ): ((family: string, char: string) => SymbolMissingGlyph | undefined) | undefined {
+	const box = (name: string) =>
+		TEXT_BOXES[name.toLowerCase()] ??
+		TEXT_BOXES[wordDefaultFamily(name, fallback)?.toLowerCase() ?? ''] ??
+		DEFAULT_BOX;
 	const lookup = isSymbolEncodedFont(family)
 		? symbols.symbolMissingGlyph
 		: fonts.has(family)
 			? undefined
-			: (name: string, char: string) =>
-					PRIVATE_USE.test(char) ? (TEXT_BOXES[name.toLowerCase()] ?? DEFAULT_BOX) : undefined;
+			: (name: string, char: string) => (PRIVATE_USE.test(char) ? box(name) : undefined);
 	return lookup &&
 		[...text].some((char) => lookup(family, char)) &&
 		!fonts.pick(family, bold, italic, text)
@@ -124,7 +130,7 @@ export function drawWithMissingGlyphs(
 				page.rect(boxLeft, top, boxWidth, height);
 				page.rect(boxLeft + wallX, top + wall, boxWidth - 2 * wallX, height - 2 * wall);
 				page.op('f*');
-				const mark = QUESTION_MARKS[font.family.toLowerCase()];
+				const mark = QUESTION_MARKS.get(shape);
 				if (mark) {
 					// Helvetica's question mark, stretched (`Tz`) and sized to the ink Word measured.
 					const [markLeft, markRight, markBottom, markTop] = mark;

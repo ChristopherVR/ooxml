@@ -99,6 +99,12 @@ describe('createFontFileMeasurer', () => {
 		// A symbol font keeps the symbol path, and a known name keeps its own substitute, also
 		// when it only starts the name.
 		expect(match('Fixture Dings')).toBeUndefined();
+		expect(match('Symbol')).toBeUndefined();
+		expect(match('Wingdings')).toBeUndefined();
+		// A font only named like a symbol font is drawn like any other unknown font (#734): Word 16
+		// draws ZapfDingbats and Monotype Sorts with Cambria, unlisted, and Calibri for charset 00.
+		expect(match('ZapfDingbats')).toEqual(substitute('Caladea'));
+		expect(match('Monotype Sorts')).toEqual(substitute('Caladea'));
 		expect(match('Helvetica')).toEqual(substitute('Liberation Sans'));
 		expect(match('Helvetica 55 Roman')).toEqual(substitute('Liberation Sans'));
 	});

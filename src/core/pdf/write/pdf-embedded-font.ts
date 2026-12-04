@@ -168,12 +168,16 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		// Each character drawn with glyph 0 (the missing-glyph box) has a CID of its own, as in Word's
 		// PDFs: the ToUnicode map gives the character, the subset a copy of glyph 0 there.
 		const rawCode = text.codePointAt(0)!;
+		// A symbol font's code: its private-use form, or the byte that selects the same picture.
+		const symbolCode =
+			(rawCode >= 0xf000 && rawCode <= 0xf0ff) ||
+			(rawCode > 0x20 && rawCode <= 0xff && rawCode !== 0xa0);
 		const code =
 			text !== String.fromCodePoint(rawCode)
 				? text
-				: this.font.symbolEncoded && rawCode >= 0xf000 && rawCode <= 0xf0ff
-				? (this.symbolUnicode?.(this.family, rawCode) ?? rawCode)
-				: rawCode;
+				: this.font.symbolEncoded && symbolCode
+					? (this.symbolUnicode?.(this.family, rawCode) ?? rawCode)
+					: rawCode;
 		const key = typeof code === 'string' ? `${glyph}:${code}` : glyph || -code - 1;
 		let cid = this.#cids.get(key);
 		if (cid === undefined) {
@@ -238,7 +242,10 @@ export class PdfFontSet {
 			symbolGlyph?: PdfSymbolGlyph;
 			/** Reads each font's pair kerning for `kern` (without it, fonts do not kern). */
 			pairKerning?: PdfPairKerning;
-			/** Maps a symbol font's U+F0xx code to its Unicode equivalent in ToUnicode (#586). */
+			/**
+			 * The code ToUnicode gives a symbol font's code, U+F0xx or a byte from 0x21 to 0xFF (#586,
+			 * #734); without it the code is written as it is.
+			 */
 			symbolUnicode?: (family: string, code: number) => number | undefined;
 			truncateWidths?: boolean;
 			roundWidths?: (width: number) => number;
@@ -295,6 +302,10 @@ export class PdfFontSet {
 	has(family: string): boolean {
 		const names = this.familyNames(family);
 		return this.fonts.some((font) => names.includes(font.family.toLowerCase()));
+	}
+	/** Whether `font` is one `family` names, or the supplied family that stands in for it. */
+	writes(family: string, font: PdfEmbeddedFont): boolean {
+		return this.familyNames(family).includes(font.family.toLowerCase());
 	}
 	/** The lower-case names `family` lists, and the supplied family substituted for it. */
 	protected familyNames(family: string): string[] {

@@ -466,13 +466,14 @@ export class DocxPdfText {
 	 * The run's own font for text with private-use characters it has no glyph for: Word draws such
 	 * a character with the font's missing-glyph glyph (glyph 0) and keeps the rest of the word in
 	 * the font (#430), where no font covering all of `text` would write it all as `?` in a standard
-	 * font. Only the family's own file counts; a character of a script falls back to another font.
+	 * font. Only the family's own file, or the one that stands in for it (Word's default face for
+	 * a missing symbol font, #734), counts; a character of a script falls back to another font.
 	 */
 	#withNotdef(family: string, bold: boolean, italic: boolean, text: string) {
 		const covered = text.replace(PRIVATE_USE, '');
 		if (covered.length === text.length || !this.fonts.has(family)) return undefined;
 		const font = this.fonts.pick(family, bold, italic, covered);
-		return font?.family.toLowerCase() === family.toLowerCase() ? font : undefined;
+		return font && this.fonts.writes(family, font) ? font : undefined;
 	}
 
 	#text(

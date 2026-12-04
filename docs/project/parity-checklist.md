@@ -2180,8 +2180,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (#430). Without the font file a private-use character in a text font is drawn as an
       approximation of that font's glyph 0: a hollow rectangle at the advance and box measured
       from Word 16's PDFs for Calibri, Cambria, Arial, Times New Roman, Segoe UI, Aptos, Courier
-      New, Georgia, Verdana and Tahoma (numbers only; any other font takes Arial's), extractable
-      as the character itself through `ActualText`. The true shape is not reproduced (Word draws
+      New, Georgia, Verdana and Tahoma (numbers only; a font Word neither has nor knows, a missing
+      symbol font such as ZapfDingbats included, takes the box of the Cambria or Calibri Word puts
+      in its place, and draws that face's own glyph 0 when its file is supplied, #734; any other
+      font takes Arial's), extractable
+      as the character itself through `ActualText`. The text of an embedded symbol font's picture
+      is the code Word's ToUnicode map gives it, measured on every code of Symbol, Wingdings,
+      Wingdings 2 and 3 and Webdings: a byte is read as its U+F0xx code, and only a few codes
+      (Symbol E3 and D3 as U+00A9, B7 as U+2022, Wingdings FC as U+2713...) get a Unicode
+      character, the others keep the private-use value (#734). The true shape is not reproduced (Word draws
       the font's own box as a soft-mask image); inside the box of Calibri, Cambria and Aptos, where
       Word draws a question mark, the export draws Helvetica's question mark scaled to the ink
       Word measured (left, right, bottom and top in em, from the components of the soft mask in

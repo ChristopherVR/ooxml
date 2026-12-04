@@ -257,8 +257,18 @@ describe('PDF export of a private-use character in a text font without its file 
 		const calibri = box(await content(run('Calibri'), [], advance(0.5067)))!;
 		expect(calibri.w).toBeCloseTo(0.4633 * px, 2);
 		expect(calibri.h).toBeCloseTo(0.6315 * px, 2);
-		const other = box(await content(run('Some Unknown Face'), [], advance(0.75)))!;
+		const other = box(await content(run('Helvetica'), [], advance(0.75)))!;
 		expect(other.w).toBeCloseTo(0.5 * px, 2);
+	});
+
+	it('draws the box of the face Word puts in place of a font it does not know (#734)', async () => {
+		// Word 16 draws an unknown font the font table does not list with Cambria, and draws its
+		// private-use codes as Cambria's glyph 0, question mark included.
+		const pdf = await content(run('Some Unknown Face'), [], advance(0.6583));
+		const unknown = box(pdf)!;
+		expect(unknown.w).toBeCloseTo(0.4717 * px, 2);
+		expect(unknown.h).toBeCloseTo(0.6665 * px, 2);
+		expect(pdf).toContain('(?) Tj');
 	});
 
 	it('keeps the character in the font when the font file is supplied (no box)', async () => {
@@ -308,8 +318,8 @@ describe('PDF export of a private-use character in a text font without its file 
 		},
 	);
 
-	it('draws no question mark in the box of Arial, Times New Roman or an unmeasured font', async () => {
-		for (const family of ['Arial', 'Times New Roman', 'Some Unknown Face'])
+	it('draws no question mark in the box of Arial, Times New Roman or a font in their place', async () => {
+		for (const family of ['Arial', 'Times New Roman', 'Helvetica'])
 			expect(mark(await content(run(family), [], advance(0.75)))).toBeUndefined();
 	});
 });

@@ -14,7 +14,6 @@ import {
 	type DocumentModel,
 	type ReviewDisplayMode,
 } from '../index';
-import { symbolBullets } from '../symbol-bullets';
 import { prepareDocxChartPainter } from '../chart-engine';
 import { compatibilityProfile } from '../compatibility';
 import {
@@ -30,6 +29,7 @@ import type { PdfFontFile, PdfPairKerning } from '../../pdf/write/pdf-embedded-f
 import { DocxPdfFontSet } from './pdf-font-set';
 import { buildVectorPdf, PdfVectorPage, type PdfVectorOptions } from '../../pdf/write/pdf-vector';
 import { DocxPdfFontFiles } from './font-files';
+import { wordPdfSymbolUnicode } from './pdf-symbol-unicode';
 import { createEstimatedMeasurer } from './estimated-measurer';
 import { createFontFileMeasurer, type FontFileMeasurer } from './font-measurer';
 import type { DocxPdfMarkupBalloons } from './pdf-balloon-items';
@@ -378,10 +378,7 @@ export async function exportDocxPdf(
 				files.match(family, model.fontFallbacks?.get(family.toLowerCase()))?.family,
 			symbolGlyph,
 			pairKerning: readKerning,
-			symbolUnicode: (family, code) =>
-				symbolBullets(family)
-					?.get(code - 0xf000)
-					?.codePointAt(0),
+			symbolUnicode: wordPdfSymbolUnicode,
 		}),
 		measurer,
 		report,
