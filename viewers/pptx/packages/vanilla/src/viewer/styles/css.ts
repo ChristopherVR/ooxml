@@ -1,10 +1,9 @@
-import * as pptxUi from 'ooxml-ui/pptx';
 import {
-	defaultCssVars,
 	EDITOR_CHROME_CSS,
 	HIDDEN_SLIDE_DIM_OPACITY,
 	HIDDEN_SLIDE_SLASH_GRADIENT,
 	TITLE_BAR_METRICS,
+	withOfficeThemeCss,
 } from 'ooxml-ui/pptx';
 
 import { ACCOUNT_CSS } from './account-css';
@@ -42,10 +41,9 @@ import { SLIDE_TEMPLATE_DIALOG_CSS } from './slide-template-dialog-css';
  * The viewer stylesheet, scoped under the `.pptxv` root class.
  *
  * All chrome colors come from the shared `--pptx-*` theme custom properties
- * (see `pptx-viewer-shared/theme`): the defaults are emitted at zero
- * specificity onto the page root from the shared `defaultCssVars()` (see
- * {@link defaultVarsBlock} for why), and a host `ViewerTheme` overrides them
- * per instance via inline style (see `themeToCssVars`).
+ * (see `pptx-viewer-shared/theme`), resolved at the chrome's own scope by the
+ * shared `withOfficeThemeCss`, and a host `ViewerTheme` overrides them per
+ * instance via inline style (see `themeToCssVars`).
  */
 
 /**
@@ -55,21 +53,6 @@ import { SLIDE_TEMPLATE_DIALOG_CSS } from './slide-template-dialog-css';
  * drifting off the other four (it had reached 34px tall with a `#d24726` logo).
  */
 const TB = TITLE_BAR_METRICS;
-
-/**
- * The built-in theme tokens as a LAST-RESORT layer, matching the other four
- * bindings: `:where(:root)` has zero specificity, so any `--pptx-*` value the
- * host page declares (a `:root` rule or inline vars on `<html>`) wins over
- * these defaults. They used to be declared on `.pptxv` itself, which shadowed
- * the host's own declarations and made the "Default" catalog entry resolve to
- * the built-in dark palette instead of clearing to the host chrome.
- */
-function defaultVarsBlock(): string {
-	const vars = Object.entries(defaultCssVars())
-		.map(([key, value]) => `\t${key}: ${value};`)
-		.join('\n');
-	return `:where(:root) {\n${vars}\n}`;
-}
 
 const CHROME_CSS = `
 .pptxv {
@@ -885,8 +868,7 @@ ${PARITY_BANNERS_CSS}
 ${SIGNATURE_BADGE_CSS}
 ${REGION_CSS}
 ${EDITOR_CHROME_CSS}`;
-	const themeCss: unknown = Reflect.get(pptxUi, 'withOfficeThemeCss');
-	return typeof themeCss === 'function'
-		? (themeCss as (css: string, selector: string) => string)(css, '.pptxv, .pptxv-inspector')
-		: `${defaultVarsBlock()}\n${css}`;
+	// A named import, not a namespace read: reading `ooxml-ui/pptx` by a computed name kept every
+	// one of its exports in the bundle.
+	return withOfficeThemeCss(css, '.pptxv, .pptxv-inspector');
 }
