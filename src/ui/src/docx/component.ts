@@ -9,7 +9,7 @@ import type { OnlineVideoSearchProvider } from './online-video-search';
 import type { WordBuildingBlocksStore } from './building-blocks-shared';
 import type { signature } from 'ooxml-core/opc';
 type PackageSigner = signature.PackageSigner;
-import { createDocument } from 'ooxml-core/docx';
+import { createDocument, onDocxChartPainter } from 'ooxml-core/docx';
 import {
 	restoreWordDesignEffect,
 	wordDesignSeed,
@@ -307,6 +307,7 @@ export class DocxEditorElement extends DocxEditorApi {
 	}
 
 	private stopAddIns: (() => void) | undefined;
+	private stopChartPainter: (() => void) | undefined;
 
 	private leaving: ReturnType<typeof setTimeout> | undefined;
 	private releasingFonts: ReturnType<typeof setTimeout> | undefined;
@@ -327,11 +328,15 @@ export class DocxEditorElement extends DocxEditorApi {
 		buildShell(this.core, this.shellApi);
 		renderDocument(this.core);
 		if (this.shadowRoot) this.stopAddIns = watchWordAddIns(this.shadowRoot, this.core);
+		// A chart that arrived before the chart painter (pasted, or from a collaborator) repaints.
+		this.stopChartPainter ??= onDocxChartPainter(() => this.core.repaintCharts());
 		this.core.room.resume();
 	}
 
 	disconnectedCallback() {
 		this.stopAddIns?.();
+		this.stopChartPainter?.();
+		this.stopChartPainter = undefined;
 		const { core } = this;
 		core.pages.views.disconnect();
 		core.mailings?.disconnect();

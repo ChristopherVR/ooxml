@@ -10,22 +10,10 @@ import type { ChartSpace, ChartSpaceParseResult } from './model';
 import { parseChartSpace } from './parse-space';
 import { writeChartSpace, type WriteChartSpaceOptions } from './write-space';
 import { withUnmodelledChartChildren } from './keep-unmodelled';
-import type { ChartDataSource, ChartParseIssue } from './model-series';
-import { CHART_POINTS_LIMITED } from './point-limit';
+import type { ChartDataSource } from './model-series';
+import { chartIssuesLostOnWrite } from './lost-on-write';
 
-/** The unmodelled elements `withUnmodelledChartChildren` carries into an edited part. */
-const CARRIED = new Set(['c:chartSpace/c:pivotSource', 'c:chartSpace/c:protection']);
-
-/** The issues an edited part would lose; empty when the part can be written from its model. */
-export function chartIssuesLostOnWrite(issues: readonly ChartParseIssue[]): ChartParseIssue[] {
-	return issues.filter(
-		(issue) =>
-			issue.code !== CHART_POINTS_LIMITED &&
-			(issue.code !== 'CHART_ELEMENT_NOT_MODELLED' ||
-				issue.element === undefined ||
-				!CARRIED.has(issue.element)),
-	);
-}
+export { chartIssuesLostOnWrite };
 
 /** Series data sources in a fixed order: name, categories, values, x, y, bubble sizes. */
 const SOURCES = ['tx', 'categories', 'values', 'xValues', 'yValues', 'bubbleSizes'] as const;

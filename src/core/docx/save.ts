@@ -7,6 +7,7 @@ import {
 } from '../opc/zip-save';
 import { bindSaveEnvironment, dateZipEntries, saveEnvironment } from '../opc/reproducible';
 import { applyStyleCatalogs } from './style-catalog-save';
+import { hasDocxCharts } from './chart-model';
 import { applyWordTheme } from './theme-save';
 import { defaultWordTheme } from './default-theme';
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
@@ -49,7 +50,6 @@ import { refreshStyleRefFields } from './style-ref-fields';
 import { refreshComputedFields } from './computed-fields';
 import { applyDiagramEdits } from './diagram-save';
 import { applyGeneratedDiagramCaches } from './diagram-cache';
-import { applyChartPartEdits } from './chart-save';
 import { applyInkPartEdits } from './ink-save';
 
 import { maxWordId, numberRevisionIds } from './revision-ids';
@@ -295,7 +295,10 @@ export async function saveDocx(
 		copies,
 	);
 	// Edited charts are written back with their workbooks; unedited chart parts are not touched.
-	await applyChartPartEdits(zip, model, binding?.base);
+	if (hasDocxCharts(model) || (binding && hasDocxCharts(binding.base))) {
+		const { applyChartPartEdits } = await import('./chart-save');
+		await applyChartPartEdits(zip, model, binding?.base);
+	}
 	await applyInkPartEdits(zip, model, binding?.base, docPrIds.keptInk);
 	// A new document gets a whole settings part, which the single-setting writers below then patch.
 	if (!binding) await writeNewSettings(zip, model);

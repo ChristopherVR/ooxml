@@ -3,8 +3,8 @@
 // family the painter does not draw. Read-only: the chart is an atom whose part is preserved.
 import type { DOMOutputSpec, Node as ProseMirrorNode } from 'prosemirror-model';
 import { isElement, parseXml, type XmlElement } from '../../xml/index';
-import type { DocxChart } from '../chart';
-import { docxChartPaint } from '../chart-paint';
+import type { DocxChart } from '../chart-model';
+import { paintDocxChart } from '../chart-engine';
 import type { ThemeCatalog } from '../theme-model';
 import { inlineRunPropertiesDomAttrs } from './inline-run-properties';
 
@@ -48,7 +48,7 @@ export function chartNodeSpec(node: ProseMirrorNode, theme?: ThemeCatalog): DOMO
 	const width = Number(node.attrs.widthPx) || 96;
 	const height = Number(node.attrs.heightPx) || 96;
 	const altText = typeof node.attrs.altText === 'string' ? node.attrs.altText : undefined;
-	const paint = docxChartPaint(nodeChart(node), width, height, theme, altText);
+	const paint = paintDocxChart(nodeChart(node), width, height, theme, altText);
 	const style = `width:${width}px;height:${height}px`;
 	if (!paint.svg)
 		return [

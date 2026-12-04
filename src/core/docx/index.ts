@@ -71,9 +71,21 @@ export {
 	CHART_NOTICE,
 	chartsIn,
 	documentDrawingBlocks,
+	hasDocxCharts,
+	themeCatalogColorScheme,
 	type DocxChart,
-} from './chart';
-export { docxChartPaint, themeCatalogColorScheme, type DocxChartPaint } from './chart-paint';
+} from './chart-model';
+export {
+	docxChartPainterReady,
+	loadDocxChartPainter,
+	onDocxChartPainter,
+	paintDocxChart,
+	// The painter itself loads on demand; `docxChartPaint` paints once it has (`loadDocx` of a
+	// document with a chart, or `loadDocxChartPainter`) and gives the chart's frame before that.
+	paintDocxChart as docxChartPaint,
+	prepareDocxChartPainter,
+} from './chart-engine';
+export type { DocxChartPaint } from './chart-paint';
 export {
 	applyDocxChartDataSheetEdits,
 	docxChartDataSheet,

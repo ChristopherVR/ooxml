@@ -37,7 +37,7 @@ import { resolveStyleListIndents } from '../paragraph-styles';
 import { shapePaint } from './shape-paint';
 import type { TextBoxLayouts } from './text-box-layout';
 import { DEFAULT_FONT_SIZE_PT, NO_TWIPS, ptToPx } from './units';
-import { docxChartPaint } from '../chart-paint';
+import { paintDocxChart } from '../chart-engine';
 import { inkPaint } from './ink-paint';
 import { drawingPictureShadow } from '../shape-svg';
 import { inlinePictureFrame } from '../drawing-transform';
@@ -613,7 +613,7 @@ export function adaptDocumentModel(
 								: {}),
 							...(image.chart
 								? {
-										chart: docxChartPaint(
+										chart: paintDocxChart(
 											image.chart,
 											image.widthPx,
 											image.heightPx,

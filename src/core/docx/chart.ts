@@ -1,129 +1,30 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
-// Charts in a Word document: the `w:drawing` whose `a:graphicData` holds `c:chart r:id`. This
-// module models the host side (placement, relationship, part name) and reads the chart part
-// through the format-neutral `chart` area. A chart that is not edited keeps its part,
-// relationships and embedded workbook untouched; an edited one (`chart-edit.ts`) is written back
-// with the shared chart writer and its workbook updated (`chart-save.ts`). The drawing is painted
-// from the cached values by the shared chart painter (`chart-paint.ts`).
-import {
-	chartColorStyleId,
-	chartExSummaryFromModel,
-	chartPointBudget,
-	chartSpacePictureSources,
-	isChartExRoot,
-	parseChartExSpace,
-	type ChartExSpace,
-	parseChartSpace,
-	readChartFormatting,
-	type ChartParseIssue,
-	type ChartPointBudget,
-	type ChartSpace,
-	type ChartStyleDefinition,
-	type ChartSummary,
-} from '../chart/index';
+// Charts in a Word document: reads each chart part through the format-neutral `chart` area into
+// the host model (`chart-model.ts`). A chart that is not edited keeps its part, relationships and
+// embedded workbook untouched; an edited one (`chart-edit.ts`) is written back with the shared
+// chart writer and its workbook updated (`chart-save.ts`). The drawing is painted from the cached
+// values by the shared chart painter (`chart-paint.ts`). Loaded only for a document with a chart.
+import { chartColorStyleId } from '../chart/color-style';
+import { isChartExRoot, parseChartExSpace } from '../chart/ex/parse';
+import { chartSpacePictureSources } from '../chart/picture-parts';
+import { chartPointBudget, type ChartPointBudget } from '../chart/point-limit';
+import { parseChartSpace } from '../chart/parse-space';
+import { readChartFormatting } from '../chart/read-formatting';
+import { chartExSummaryFromModel } from '../chart/render/summary-from-chartex';
 import { parseXml } from '../xml/index';
 import { parseRelationships, relationshipsPartFor, resolvePartPath } from '../opc/index';
-import type { Block, DocumentModel } from './model';
-import type { GroupShapeChild } from './shape-model';
-import type { Relationship } from './package-parts';
-import { forEachParagraph } from './parse-warnings';
-import { getR, isElement, type XmlElement } from './xml';
+import type { Block } from './model';
+import { chartsIn, PACKAGE_RELATIONSHIP_TYPE, type DocxChart } from './chart-model';
 
-/** The `a:graphicData/@uri` of a chart. */
-export const CHART_GRAPHIC_URI = 'http://schemas.openxmlformats.org/drawingml/2006/chart';
-/** The `a:graphicData/@uri` of an extended chart (waterfall, histogram...). */
-export const CHARTEX_GRAPHIC_URI = 'http://schemas.microsoft.com/office/drawing/2014/chartex';
-const CHART_RELATIONSHIP_TYPE =
-	'http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart';
-const CHARTEX_RELATIONSHIP_TYPE = 'http://schemas.microsoft.com/office/2014/relationships/chartEx';
-const PACKAGE_RELATIONSHIP_TYPE =
-	'http://schemas.openxmlformats.org/officeDocument/2006/relationships/package';
-
-/** A chart (`c:chart` in a `w:drawing`). An unedited chart part is preserved byte for byte. */
-export interface DocxChart {
-	/** `inline` (`wp:inline`) or `anchor` (`wp:anchor`, floating). */
-	placement: 'inline' | 'anchor';
-	/** `wp:docPr/@name` and `@id`. */
-	name?: string;
-	id?: string;
-	/** `c:chart/@r:id`, in the part that holds the drawing. */
-	relId?: string;
-	/** The chart part, e.g. `word/charts/chart1.xml`, once the relationship resolves. */
-	partName?: string;
-	/** The parsed chart part (`c:chartSpace`); absent when the part could not be read. */
-	chartSpace?: ChartSpace;
-	/** Editable neutral model of an Office 2016 extended chart part. */
-	chartExSpace?: ChartExSpace;
-	/** Structural data edits are allocated to a fresh embedded worksheet on save. */
-	chartExRebaseData?: boolean;
-	/**
-	 * An extended chart (`cx:chartSpace`): `layoutId` names its family and `chartEx` is the summary
-	 * of the families the painter draws (waterfall, histogram, treemap, sunburst). `chartSpace` is absent for these.
-	 */
-	layoutId?: string;
-	chartEx?: ChartSummary;
-	/** Direct formatting read from the chart part (`readChartFormatting`), for painting. */
-	formatting?: ChartStyleDefinition;
-	/** The Office colour style id of the part's `chartColorStyle` relationship, when present. */
-	colorPalette?: number;
-	/** The chart title text, when the chart shows one. */
-	title?: string;
-	/** The embedded workbook part holding the chart data (`c:externalData`), when it is in the package. */
-	workbookPartName?: string;
-	/** What this model does and does not provide. */
-	notice: string;
-	/** Problems met resolving and reading the chart part, and what the chart model does not cover. */
-	issues: ChartParseIssue[];
-}
-
-/** The honest status shown with every chart. */
-export const CHART_NOTICE =
-	'The chart is drawn from the values cached in its part (bar, column, line, area, pie, doughnut, scatter, bubble, stock and radar charts, bar and line combinations with a secondary axis, waterfalls, histograms, treemaps and sunbursts; other kinds show a labelled frame). Classic charts can be edited (type, title, legend and data); the edited part and its embedded workbook are saved, and charts that are not edited are preserved unchanged. Extended charts (waterfall, histogram, treemap, sunburst and other chartex families) are read-only.';
-
-/** Reads the host side of a chart graphic. Synchronous: resolves the relationship, reads no part. */
-export function parseChartGraphic(
-	graphicData: XmlElement,
-	docPr: XmlElement | undefined,
-	rels: ReadonlyMap<string, Relationship>,
-	isAnchor: boolean,
-): DocxChart {
-	const element = Array.from(graphicData.childNodes).find(
-		(node): node is XmlElement => isElement(node) && node.localName === 'chart',
-	);
-	const relId = getR(element, 'id') || undefined;
-	const issues: ChartParseIssue[] = [];
-	let partName: string | undefined;
-	const rel = relId ? rels.get(relId) : undefined;
-	if (!relId)
-		issues.push({
-			code: 'CHART_RELATIONSHIP_MISSING',
-			message: 'The graphic has no c:chart/@r:id.',
-		});
-	else if (!rel || rel.mode === 'External')
-		issues.push({
-			code: 'CHART_RELATIONSHIP_UNRESOLVED',
-			message: `Chart relationship ${relId} does not point at a part in this package.`,
-		});
-	else {
-		if (rel.type !== CHART_RELATIONSHIP_TYPE && rel.type !== CHARTEX_RELATIONSHIP_TYPE)
-			issues.push({
-				code: 'CHART_RELATIONSHIP_TYPE',
-				message: `Chart relationship ${relId} has type ${rel.type}, expected ${CHART_RELATIONSHIP_TYPE}.`,
-			});
-		partName = resolvePartPath('word/document.xml', rel.target);
-	}
-	const name = docPr?.getAttribute('name') || undefined;
-	const id = docPr?.getAttribute('id') || undefined;
-	return {
-		placement: isAnchor ? 'anchor' : 'inline',
-		...(name ? { name } : {}),
-		...(id ? { id } : {}),
-		...(relId ? { relId } : {}),
-		...(partName ? { partName } : {}),
-		notice: CHART_NOTICE,
-		issues,
-	};
-}
+export {
+	CHART_GRAPHIC_URI,
+	CHARTEX_GRAPHIC_URI,
+	CHART_NOTICE,
+	chartsIn,
+	documentDrawingBlocks,
+	parseChartGraphic,
+	type DocxChart,
+} from './chart-model';
 
 /**
  * Reads the chart part (and its relationships) into the model. Never throws; problems go to
@@ -211,39 +112,6 @@ export async function resolveChartPart(
 			message: `The chart part ${chart.partName} could not be read: ${error instanceof Error ? error.message : String(error)}`,
 		});
 	}
-}
-
-/** Every block that can hold a drawing: body, headers, footers, footnotes and endnotes. */
-export function documentDrawingBlocks(model: DocumentModel): Block[] {
-	return [
-		...model.blocks,
-		...(model.sections ?? []).flatMap((section) =>
-			[section.headers, section.footers].flatMap((slots) =>
-				Object.values(slots ?? {}).flatMap((content) => content?.blocks ?? []),
-			),
-		),
-		...Object.values(model.footnoteSeparators ?? {}).flatMap((note) => note.blocks),
-		...[...(model.footnotes ?? []), ...(model.endnotes ?? [])].flatMap((note) => note.blocks),
-	];
-}
-
-function collectGroupCharts(children: readonly GroupShapeChild[], charts: DocxChart[]): void {
-	for (const child of children) {
-		if (child.chart) charts.push(child.chart);
-		else if (child.shape.groupChildren) collectGroupCharts(child.shape.groupChildren, charts);
-	}
-}
-
-/** Every chart in the given blocks, in document order. */
-export function chartsIn(blocks: Block[]): DocxChart[] {
-	const charts: DocxChart[] = [];
-	forEachParagraph(blocks, (paragraph) => {
-		for (const { image } of paragraph.runs) {
-			if (image?.chart) charts.push(image.chart);
-			if (image?.shape?.groupChildren) collectGroupCharts(image.shape.groupChildren, charts);
-		}
-	});
-	return charts;
 }
 
 /** Reads the part of every chart in `blocks` (body, headers, footers, notes) through `readText`. */

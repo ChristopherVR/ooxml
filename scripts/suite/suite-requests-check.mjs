@@ -4,7 +4,8 @@
  * - the page links one stylesheet and every rule arrives with it (no `@import` chain);
  * - the home and the product landing pages load neither the Teams core nor the package tooling;
  * - New in each app loads neither the automation bundle nor the SmartArt definitions, which
- *   wait for an assistant request or a SmartArt.
+ *   wait for an assistant request or a SmartArt;
+ * - a new Word document loads no chart engine, which waits for a document with a chart.
  */
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
@@ -17,6 +18,10 @@ const TEAMS_CORE = /\/suite-assets\/teams-/;
 const PACKAGE_TOOLING = /\/suite-assets\/(opc|jszip|yjs|xpath)-/;
 const AUTOMATION = /\/suite-assets\/automation-/;
 const SMARTART_DEFINITIONS = /\/suite-assets\/builtin-/;
+/** Engines a blank document of a product must not download, found by text only they contain. */
+const ENGINES = {
+	docx: [['the chart engine', 'data-chart-series']],
+};
 
 const browser = await chromium.launch();
 const failures = [];
@@ -42,6 +47,15 @@ async function requests(path, then = async () => {}) {
 		return urls;
 	} finally {
 		await context.close();
+	}
+}
+/** Fails a screen that downloaded a script holding any of the `engines` marker texts. */
+async function checkEngines(name, urls, engines) {
+	const scripts = urls.filter((url) => /\.m?js$/.test(new URL(url).pathname));
+	for (const url of scripts) {
+		const text = await (await fetch(url)).text();
+		for (const [label, marker] of engines)
+			if (text.includes(marker)) failures.push(`${name} requested ${label}: ${url}`);
 	}
 }
 function check(name, urls, rules) {
@@ -79,21 +93,18 @@ try {
 		pptx: '.pptxv, [class*=pptx]',
 		vsdx: 'visio-viewer',
 	};
-	for (const [kind, ready] of Object.entries(editors))
-		check(
-			`New ${kind}`,
-			await requests('/?suite#/', async (page) => {
-				await page.locator(`#create-row button[data-create="${kind}"]`).click();
-				await page.locator(ready).first().waitFor({ state: 'attached' });
-				await page.waitForFunction(
-					() => document.querySelector('#status')?.textContent === 'Ready',
-				);
-			}),
-			[
-				['the automation bundle', AUTOMATION],
-				['the SmartArt definitions', SMARTART_DEFINITIONS],
-			],
-		);
+	for (const [kind, ready] of Object.entries(editors)) {
+		const urls = await requests('/?suite#/', async (page) => {
+			await page.locator(`#create-row button[data-create="${kind}"]`).click();
+			await page.locator(ready).first().waitFor({ state: 'attached' });
+			await page.waitForFunction(() => document.querySelector('#status')?.textContent === 'Ready');
+		});
+		check(`New ${kind}`, urls, [
+			['the automation bundle', AUTOMATION],
+			['the SmartArt definitions', SMARTART_DEFINITIONS],
+		]);
+		await checkEngines(`New ${kind}`, urls, ENGINES[kind] ?? []);
+	}
 } finally {
 	await browser.close();
 }

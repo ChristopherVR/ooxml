@@ -6,7 +6,7 @@
 // their relationships. A part read only in part is never rewritten: a new drawing of it copies its
 // bytes. The InkML writer loads on first use.
 import type JSZip from 'jszip';
-import { documentDrawingBlocks } from './chart';
+import { documentDrawingBlocks } from './chart-model';
 import { INK_RELATIONSHIP, inksIn, type DocxInk } from './ink';
 import { forEachParagraph } from './parse-warnings';
 import type { DocumentModel, InlineImage } from './model';

@@ -37,7 +37,7 @@ import { parseOoxmlPercent } from '../color/color-primitives';
 import type { DrawingRelativeSize } from './inline-model';
 import { enumValue } from './parse-diagnostics';
 import { DIAGRAM_GRAPHIC_URI, parseDiagramGraphic } from './diagram';
-import { CHART_GRAPHIC_URI, CHARTEX_GRAPHIC_URI, parseChartGraphic } from './chart';
+import { CHART_GRAPHIC_URI, CHARTEX_GRAPHIC_URI, parseChartGraphic } from './chart-model';
 import { MODEL3D_URI } from '../drawingml/model3d';
 import { isOleDrawing, model3dDrawing, parseOleDrawing } from './drawing-payload';
 import { parseInkGraphic, WORD_INK_GRAPHIC_URI } from './ink';
@@ -130,7 +130,6 @@ function percentOffset(position: XmlElement | undefined, local: string): number 
 	const text = firstNS(position, WP14_NS, local)?.textContent?.trim();
 	return text && /^-?\d+$/.test(text) ? Number(text) / 1000 : undefined;
 }
-
 
 function descendantNS(
 	parent: XmlElement | undefined,

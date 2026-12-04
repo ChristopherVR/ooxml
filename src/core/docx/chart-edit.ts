@@ -5,35 +5,20 @@
 // shows exactly what will be saved; `chart-save.ts` writes edited parts and their workbooks.
 // Extended charts (`cx:chartSpace`: waterfall, histogram...) and charts whose part did not load
 // stay read-only.
-import {
-	chartIssuesLostOnWrite,
-	applyChartSpaceDataSheetEdits,
-	chartSpaceDataSheet,
-	newChartSpace,
-	readChartFormatting,
-	writeChartSpace,
-	type ChartDataSheet,
-	type ChartDataSheetEdit,
-	type ChartSpace,
-	type ChartTypeTarget,
-	type NewChartOptions,
-} from '../chart/index';
+import type { ChartDataSheet, ChartDataSheetEdit } from '../chart/data-sheet';
+import { applyChartSpaceDataSheetEdits, chartSpaceDataSheet } from '../chart/edit/data-sheet';
+import { newChartSpace, type NewChartOptions } from '../chart/edit/new-chart';
+import type { ChartTypeTarget } from '../chart/edit/type';
+import type { ChartSpace } from '../chart/model';
+import { readChartFormatting } from '../chart/read-formatting';
+import { writeChartSpace } from '../chart/write-space';
 import { parseXml } from '../xml/index';
 import { CHART_NOTICE, type DocxChart } from './chart';
+import { isDocxChartEditable } from './chart-model';
+
+export { isDocxChartEditable };
 import type { InlineImage } from './inline-model';
 import { applyDocxChartExDataSheetEdits, docxChartExDataSheet } from './chart-ex-edit';
-
-/** Whether `chart` can be edited: a classic chart part that loaded. */
-export function isDocxChartEditable(chart: DocxChart | undefined): chart is DocxChart & {
-	chartSpace: ChartSpace;
-} {
-	return (
-		Boolean(chart?.chartSpace) &&
-		!chart?.layoutId &&
-		!chart?.chartEx &&
-		chartIssuesLostOnWrite(chart?.issues ?? []).length === 0
-	);
-}
 
 /** `chart` showing `space`: title and direct formatting re-read from the part `space` writes. */
 function withSpace(chart: DocxChart, space: ChartSpace): DocxChart {

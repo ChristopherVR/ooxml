@@ -58,7 +58,7 @@ import { withParseWarnings } from './parse-diagnostics';
 import { picturePartNames } from './picture-part-names';
 import { imageAndBookmarkWarnings, indexWordElements, warningsFor } from './parse-warnings';
 import { diagramWarnings, resolveDocumentDiagrams } from './diagram-document';
-import { documentDrawingBlocks, resolveDocumentCharts } from './chart';
+import { chartsIn, documentDrawingBlocks, prepareDocxChartLayout } from './chart-model';
 import { resolveDocumentInk } from './ink';
 import { readPlaceholderTexts } from './glossary';
 import { readGlossaryEntries } from './glossary-document';
@@ -382,11 +382,18 @@ export async function readPackage(
 	await resolveDocumentDiagrams(pictureBlocks, async (partName) =>
 		zip.file(partName)?.async('string'),
 	);
-	await resolveDocumentCharts(
-		pictureBlocks,
-		async (partName) => zip.file(partName)?.async('string'),
-		async (partName) => zip.file(partName)?.async('uint8array'),
-	);
+	// The chart engine loads only for a document with a chart, and before its first layout.
+	if (chartsIn(pictureBlocks).length) {
+		const [{ resolveDocumentCharts }] = await Promise.all([
+			import('./chart'),
+			prepareDocxChartLayout(),
+		]);
+		await resolveDocumentCharts(
+			pictureBlocks,
+			async (partName) => zip.file(partName)?.async('string'),
+			async (partName) => zip.file(partName)?.async('uint8array'),
+		);
+	}
 	await resolveDocumentInk(pictureBlocks, async (partName) => zip.file(partName)?.async('string'));
 	model.warnings.push(...imageAndBookmarkWarnings(blocks), ...diagramWarnings(pictureBlocks));
 	for (const warning of schemaWarnings)

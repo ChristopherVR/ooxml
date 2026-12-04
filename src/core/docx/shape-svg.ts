@@ -17,7 +17,7 @@ import type { DrawingColor, DrawingFill, DrawingLine, DrawingSvgShadow } from '.
 import { evaluatePresetShape, lookupPresetShape } from '../geometry/preset-shape-evaluator';
 import { normalizeHexColor } from '../color/color-primitives';
 import { automaticTextColor } from '../color/contrast';
-import { appendGroupedChart } from './chart-paint';
+import { appendDocxGroupedChart } from './chart-engine';
 import { diagramColorTheme } from './diagram-theme';
 import {
 	DEFAULT_SHAPE_FILL,
@@ -107,7 +107,9 @@ export function shapeAppearance(spec: ShapeSpec, theme?: ThemeCatalog): ShapeApp
 		fill: isLinePreset(spec.preset) ? 'none' : fillPaint(resolvedShapeFill(spec, theme), theme),
 		stroke: linePaint(line?.fill, theme),
 		strokeWidthPx,
-		strokeJoin: spec.vmlPaths ? 'round' : line?.join?.kind ?? (ROUND_OUTLINE_PRESETS.has(spec.preset) ? 'round' : 'miter'),
+		strokeJoin: spec.vmlPaths
+			? 'round'
+			: (line?.join?.kind ?? (ROUND_OUTLINE_PRESETS.has(spec.preset) ? 'round' : 'miter')),
 		...(lineCap ? { lineCap } : {}),
 		...(dashUnits
 			? {
@@ -230,7 +232,7 @@ function appendShapeContent(
 			const height = Math.max(0.01, child.heightPx * sy);
 			const childPrefix = `${idPrefix}-${index}`;
 			if (child.chart)
-				appendGroupedChart(
+				appendDocxGroupedChart(
 					childGroup,
 					child.chart,
 					width,
@@ -242,29 +244,29 @@ function appendShapeContent(
 					chartMeasurer,
 				);
 			else
-			appendShapeContent(
-				childGroup,
-				child.shape,
+				appendShapeContent(
+					childGroup,
+					child.shape,
 					width,
 					height,
-				theme,
-				defs,
+					theme,
+					defs,
 					childPrefix,
 					shortDateFormat,
 					chartMeasurer,
 					!!spec.groupExtent,
-			);
+				);
 		});
 		return true;
 	}
 	const customPaths =
 		spec.vmlPaths ??
 		(spec.customGeometryXml
-		? parseCustomGeometry(
-				parseXml(spec.customGeometryXml).documentElement,
-				w * EMU_PER_PIXEL,
-				h * EMU_PER_PIXEL,
-			)
+			? parseCustomGeometry(
+					parseXml(spec.customGeometryXml).documentElement,
+					w * EMU_PER_PIXEL,
+					h * EMU_PER_PIXEL,
+				)
 			: undefined);
 	const geometry = customPaths
 		? {
@@ -323,7 +325,11 @@ function appendShapeContent(
 			stroke: path.stroke === false ? 'none' : look.stroke,
 			'stroke-width': look.strokeWidthPx,
 			'stroke-linejoin': look.strokeJoin,
-			...(spec.vmlPaths ? { 'fill-rule': 'evenodd', 'stroke-linecap': 'round' } : look.lineCap ? { 'stroke-linecap': look.lineCap } : {}),
+			...(spec.vmlPaths
+				? { 'fill-rule': 'evenodd', 'stroke-linecap': 'round' }
+				: look.lineCap
+					? { 'stroke-linecap': look.lineCap }
+					: {}),
 			...(look.dash ? { 'stroke-dasharray': look.dash } : {}),
 		});
 	}

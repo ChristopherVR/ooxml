@@ -405,6 +405,12 @@ export class EditorCore {
 		this.pages.relayout();
 	}
 
+	/** The chart painter loaded after a chart was drawn as its frame: draw the charts again. */
+	repaintCharts(): void {
+		this.view?.setProps({ nodeViews: bodyImageNodeViews(this) });
+		this.pages.relayout();
+	}
+
 	/** Review > Restrict Editing > Highlight the regions I can edit. */
 	highlightEditableRegions = true;
 

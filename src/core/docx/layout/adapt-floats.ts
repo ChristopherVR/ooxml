@@ -1,6 +1,6 @@
 import type { InlineImage, Paragraph, TextRun, ThemeCatalog } from '../index';
 import { EMU_PER_PIXEL, EMU_PER_POINT, TWIPS_PER_POINT } from '../../units/constants';
-import { docxChartPaint } from '../chart-paint';
+import { paintDocxChart } from '../chart-engine';
 import { inkPaint } from './ink-paint';
 import { drawingPictureShadow } from '../shape-svg';
 import { shapePaint } from './shape-paint';
@@ -27,7 +27,7 @@ function floatArtwork(
 	const shadow = drawingPictureShadow(image, theme);
 	const chart =
 		image.chart &&
-		docxChartPaint(
+		paintDocxChart(
 			image.chart,
 			image.widthPx,
 			image.heightPx,
@@ -87,7 +87,13 @@ export function paragraphFloats(
 		const paintAtSize =
 			relativeSize && (image.shape || image.chart || image.effects || image.ink || image.legacyInk)
 				? (widthPx: number, heightPx: number) =>
-						floatArtwork({ ...image, widthPx, heightPx }, theme, textBoxes, measurer, shortDateFormat)
+						floatArtwork(
+							{ ...image, widthPx, heightPx },
+							theme,
+							textBoxes,
+							measurer,
+							shortDateFormat,
+						)
 				: undefined;
 		floats.push({
 			index: floats.length,

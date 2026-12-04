@@ -15,3 +15,14 @@ export function sharedWeakMap<K extends WeakKey, V>(name: string): WeakMap<K, V>
 	Object.defineProperty(store, key, { value: created, configurable: true, enumerable: false });
 	return created;
 }
+
+/** The process-wide object registered under `ooxml-core.<name>`, made by `create` the first time. */
+export function sharedRecord<T extends object>(name: string, create: () => T): T {
+	const key = Symbol.for(`ooxml-core.${name}`);
+	const store = globalThis as typeof globalThis & Record<symbol, unknown>;
+	const existing = store[key];
+	if (existing) return existing as T;
+	const created = create();
+	Object.defineProperty(store, key, { value: created, configurable: true, enumerable: false });
+	return created;
+}

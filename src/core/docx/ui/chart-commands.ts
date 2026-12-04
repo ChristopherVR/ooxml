@@ -4,9 +4,8 @@
 import { closeHistory } from 'prosemirror-history';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { NodeSelection, type EditorState, type Transaction } from 'prosemirror-state';
-import type { DocxChart } from '../chart';
-import { isDocxChartEditable } from '../chart-edit';
-import { isDocxChartExEditable } from '../chart-ex-edit';
+import type { DocxChart } from '../chart-model';
+import { isDocxChartEditable, isDocxChartExEditable } from '../chart-model';
 import type { InlineImage } from '../inline-model';
 import { nodeChart } from './chart-spec';
 

@@ -1,4 +1,4 @@
-import type { DocumentModel, ThemeCatalog } from 'ooxml-core/docx';
+import { loadDocxChartPainter, type DocumentModel, type ThemeCatalog } from 'ooxml-core/docx';
 import { lazyDialog } from './lazy-dialog';
 import type { EditorView } from 'prosemirror-view';
 import { createFontDialog, type FormatDialog } from './font-dialog';
@@ -33,6 +33,10 @@ import {
 	createDocumentInspectorDialog,
 	type DocumentInspectorHost,
 } from './document-inspector-dialog';
+
+/** The chart dialogs, once the chart painter has loaded (the chart they insert paints at once). */
+const chartDialogs = () =>
+	Promise.all([import('./chart-dialogs'), loadDocxChartPainter()]).then(([dialogs]) => dialogs);
 
 export type FormatDialogKind =
 	| 'font'
@@ -172,17 +176,17 @@ export class FormatDialogs {
 				() => host.model(),
 				() => host.canDefineList?.() ?? true,
 			),
-			// The chart dialogs load on first use.
+			// The chart dialogs, and the painter of the chart they insert, load on first use.
 			insertChart: lazyDialog(
-				() => import('./chart-dialogs').then((m) => m.createChartTypeDialog(charts, false)),
+				() => chartDialogs().then((m) => m.createChartTypeDialog(charts, false)),
 				failed,
 			),
 			changeChartType: lazyDialog(
-				() => import('./chart-dialogs').then((m) => m.createChartTypeDialog(charts, true)),
+				() => chartDialogs().then((m) => m.createChartTypeDialog(charts, true)),
 				failed,
 			),
 			chartData: lazyDialog(
-				() => import('./chart-dialogs').then((m) => m.createChartDataDialog(charts)),
+				() => chartDialogs().then((m) => m.createChartDataDialog(charts)),
 				failed,
 			),
 			restrictEditing: createRestrictEditingPane({

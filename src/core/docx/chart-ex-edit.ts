@@ -1,20 +1,20 @@
 // Word's ChartEx adapter uses the same neutral operations and image-node history as classic charts.
+import type { ChartDataSheet, ChartDataSheetEdit } from '../chart/data-sheet';
+import { applyChartExOfficeDefaults } from '../chart/edit/chartex-defaults';
+import type { ChartExFamily } from '../chart/edit/chartex-family';
 import {
 	applyChartExSpaceDataSheetEdits,
 	chartExSpaceDataSheet,
-	chartExDataChanged,
-	chartExSpaceWorkbookWrites,
-	chartExSummaryFromModel,
-	applyChartExOfficeDefaults,
-	createChartExSpace,
-	type ChartDataSheet,
-	type ChartDataSheetEdit,
 	type ChartExDataSheet,
-	type ChartExFamily,
-	type ChartExSpace,
-	type CreateChartExOptions,
-} from '../chart';
+} from '../chart/edit/chartex-sheet';
+import { createChartExSpace, type CreateChartExOptions } from '../chart/ex/create';
+import type { ChartExSpace } from '../chart/ex/model';
+import { chartExDataChanged, chartExSpaceWorkbookWrites } from '../chart/ex/workbook-writes';
+import { chartExSummaryFromModel } from '../chart/render/summary-from-chartex';
 import { CHART_NOTICE, type DocxChart } from './chart';
+import { isDocxChartExEditable } from './chart-model';
+
+export { isDocxChartExEditable };
 
 /** Office's sample data for a new extended chart of `family` (Insert > Chart in Word). */
 export function chartExSampleSheet(family: ChartExFamily): ChartDataSheet | ChartExDataSheet {
@@ -96,14 +96,6 @@ export function newDocxChartEx(
 	};
 }
 
-export function isDocxChartExEditable(
-	chart: DocxChart | undefined,
-): chart is DocxChart & { chartExSpace: ChartExSpace } {
-	return (
-		!!chart?.chartExSpace &&
-		chart.issues.every((issue) => issue.code === 'CHARTEX_FAMILY_NOT_DRAWN')
-	);
-}
 export function editDocxChartEx(
 	chart: DocxChart,
 	operation: (space: ChartExSpace) => ChartExSpace,

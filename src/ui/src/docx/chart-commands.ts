@@ -17,6 +17,7 @@ import {
 import { editDocxChartEx, editDocxChart, type DocxChart } from 'ooxml-core/docx';
 import { replaceSelectedChart, selectedChart } from 'ooxml-core/docx/ui';
 import type { LocalizationKey } from './localization';
+import type { RibbonAction } from './ribbon-action';
 
 /** The chart types the picker offers, with their label keys, in Word's gallery order. */
 export const DOCX_CHART_TYPES: ReadonlyArray<readonly [id: string, label: LocalizationKey]> = [
@@ -149,4 +150,14 @@ export function toggleSelectedChartElement(view: EditorView, element: string): b
 			return space;
 		}),
 	);
+}
+
+/** A Chart Design action (legend, chart element, switch row/column) on the selected chart. */
+export function runChartAction(
+	view: EditorView,
+	action: Extract<RibbonAction, { type: 'chart' }>,
+): void {
+	if (action.key === 'legend') setSelectedChartLegend(view, action.value);
+	else if (action.key === 'addElement') toggleSelectedChartElement(view, action.value);
+	else if (action.key === 'switchRowColumn') switchSelectedChartRowColumn(view);
 }

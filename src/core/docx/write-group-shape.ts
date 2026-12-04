@@ -1,6 +1,6 @@
 // Writes the DrawingML artwork shared by standalone shapes and WordprocessingML group members.
 import { drawingColorXml, drawingFillXml } from '../drawingml/index';
-import { CHART_GRAPHIC_URI } from './chart';
+import { CHART_GRAPHIC_URI } from './chart-model';
 import { WPG_NS } from './group-shape';
 import { writeDrawingTransform } from './drawing-transform';
 import type { DrawingFill } from '../drawingml/index';

@@ -18,7 +18,6 @@ import {
 import type { DocPrIdAllocator } from './docpr-ids';
 import { ensureContentTypeOverride } from './zip-parts';
 import type { XmlDocument } from './xml';
-import { writeNewChartExPart, writeNewChartPart } from './chart-save';
 import { writeNewInkPart } from './ink-save';
 import { INK_RELATIONSHIP } from './ink';
 
@@ -72,16 +71,20 @@ export async function writeNewRelationships(
 	const relationships = parseRelationships(await zip.file(relsPath)?.async('string'));
 	// New charts write their own parts and content types first, so the content types read below include them.
 	const chartTargets = new Map<string, string>();
+	// The chart writer loads only when a new chart is saved.
+	const charts = created.some((relationship) => relationship.chart || relationship.chartEx)
+		? await import('./chart-save')
+		: undefined;
 	for (const relationship of created)
-		if (relationship.chart)
+		if (relationship.chart && charts)
 			chartTargets.set(
 				relationship.id,
-				relativeTarget(partName, await writeNewChartPart(zip, relationship.chart)),
+				relativeTarget(partName, await charts.writeNewChartPart(zip, relationship.chart)),
 			);
-		else if (relationship.chartEx)
+		else if (relationship.chartEx && charts)
 			chartTargets.set(
 				relationship.id,
-				relativeTarget(partName, await writeNewChartExPart(zip, relationship.chartEx)),
+				relativeTarget(partName, await charts.writeNewChartExPart(zip, relationship.chartEx)),
 			);
 		else if (relationship.ink)
 			chartTargets.set(

@@ -37,11 +37,6 @@ import {
 import { pictureClipboardPlugin } from './picture-drop';
 import { SmartArtController } from './smartart-controller';
 import { EquationController } from './equation-controller';
-import {
-	setSelectedChartLegend,
-	switchSelectedChartRowColumn,
-	toggleSelectedChartElement,
-} from './chart-commands';
 import type { RibbonAction } from './ribbon';
 import { translate, translateUiText, type EditorLocale } from './localization';
 import { pickOfficeSymbol } from '../form/symbol-picker';
@@ -176,14 +171,10 @@ export class InsertController {
 		} else if (action.type === 'shape') {
 			if (view) this.runShapeAction(view, action);
 			focusView(view);
-		} else if (action.type === 'chart' && action.key === 'legend') {
-			if (view) setSelectedChartLegend(view, action.value);
-			focusView(view);
-		} else if (action.type === 'chart' && action.key === 'addElement') {
-			if (view) toggleSelectedChartElement(view, action.value);
-			focusView(view);
-		} else if (action.type === 'chart' && action.key === 'switchRowColumn') {
-			if (view) switchSelectedChartRowColumn(view);
+		} else if (action.type === 'chart' && action.key !== 'format') {
+			// The chart edits load with the chart engine, on the first edit of a selected chart.
+			if (view)
+				void import('./chart-commands').then(({ runChartAction }) => runChartAction(view, action));
 			focusView(view);
 		} else if (action.type === 'insertEquation') {
 			// The same path as the Equation gallery: built up from the catalogue and selected.

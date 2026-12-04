@@ -32,7 +32,7 @@ import { applyViewOptions } from './view-options';
 import { wordRegionContext } from './customization-apply';
 import { attachEditorInteractions } from './editor-interactions';
 import { attachCanvasClick } from './canvas-click';
-import { createChartFormatPane } from './chart-format-pane';
+import { chartFormatPaneSlot } from './chart-format-pane-slot';
 import { fontDownloadOptions, setFontDownloads } from './docx-webfonts';
 import type { EditorPdfOptions } from './pdf/editor-pdf';
 import { editorPdfContext } from './pdf/pdf-context';
@@ -268,7 +268,7 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 	const body = document.createElement('div');
 	body.className = 'dve-body';
 	body.dataset.officeAddInDock = '';
-	shell.chartFormat = createChartFormatPane({
+	shell.chartFormat = chartFormatPaneSlot({
 		view: () => core.targetView(),
 		theme: () => core.model.theme,
 		locale: () => core.locale,

@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Options } from 'tsup';
@@ -77,6 +78,36 @@ const layoutSharedAreas: NonNullable<Options['esbuildPlugins']>[number] = {
 				return { path: 'ooxml-core/geometry', external: true };
 			}
 			return undefined;
+		});
+	},
+};
+
+/**
+ * Word loads its chart engine on demand (`docx/chart-engine.ts`, `parse.ts`, `save.ts`,
+ * `part-relationships.ts`), which splits the engine off in the split builds. A build that does
+ * not split would wrap every module behind those imports for lazy evaluation and keep whole
+ * barrels it reaches, so there the imports stay static, as before: the engine is in that bundle
+ * anyway.
+ */
+const DOCX_CHART_LOADERS = /[\\/]docx[\\/](?:chart-engine|parse|save|part-relationships)\.ts$/;
+const docxChartEngineInline: NonNullable<Options['esbuildPlugins']>[number] = {
+	name: 'docx-chart-engine-inline',
+	setup(build) {
+		if (build.initialOptions.splitting) return;
+		build.onLoad({ filter: DOCX_CHART_LOADERS }, async ({ path }) => {
+			const source = await readFile(path, 'utf8');
+			const modules: string[] = [];
+			const contents = source.replace(
+				/(?<!typeof )import\('(\.\/chart(?:-paint|-save)?)'\)/g,
+				(_, specifier: string) => {
+					modules.push(specifier);
+					return `Promise.resolve(__docxChartEngine${modules.length - 1})`;
+				},
+			);
+			const imports = modules.map(
+				(specifier, index) => `import * as __docxChartEngine${index} from '${specifier}';\n`,
+			);
+			return { contents: imports.join('') + contents, loader: 'ts' };
 		});
 	},
 };
@@ -176,6 +207,7 @@ const shared = {
 	// shared ole2 codecs (a devDependency), like the pptx bundle.
 	noExternal: [/^@christophervr\/ole2(?:\/|$)/, 'mtx-decompressor'],
 	esbuildPlugins: [
+		docxChartEngineInline,
 		{
 			name: 'teams-workbook-entry',
 			setup(build) {
@@ -242,7 +274,7 @@ const configs: Options[] = [
 		entry: { 'docx/layout/index': docxLayout },
 		format: ['esm'],
 		splitting: false,
-		esbuildPlugins: [layoutSharedAreas],
+		esbuildPlugins: [layoutSharedAreas, docxChartEngineInline],
 	},
 	{ ...shared, format: ['cjs'], splitting: false },
 	ownChunks('docx/index', docx, 'docx/chunks'),
@@ -347,6 +379,7 @@ const configs: Options[] = [
 		// Keep optional tools independently downloadable. Shared code can stay together in
 		// the initial bundle instead of being split across several separately gzipped files.
 		esbuildPlugins: [
+			docxChartEngineInline,
 			{
 				name: 'word-ui-lazy-tools',
 				setup(build) {

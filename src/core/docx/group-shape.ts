@@ -1,7 +1,7 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Reads a WordprocessingML group shape (`wpg:wgp`) into a composite `ShapeSpec` so the editor,
 // Print Layout and PDF export render grouped drawings as vector graphics instead of placeholders.
-import { CHART_GRAPHIC_URI, CHARTEX_GRAPHIC_URI, parseChartGraphic } from './chart';
+import { CHART_GRAPHIC_URI, CHARTEX_GRAPHIC_URI, parseChartGraphic } from './chart-model';
 import type { Relationship } from './package-parts';
 import type { TextBoxContent } from './inline-model';
 import type { GroupShapeChild, ShapeSpec } from './shape-model';

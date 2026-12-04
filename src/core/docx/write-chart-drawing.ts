@@ -4,7 +4,7 @@
 // An extended chart's `cx:chart` sits in `mc:AlternateContent/mc:Choice Requires="cx1"`, as Word
 // writes it, so a consumer without extended charts skips it; no fallback picture is written.
 import { EMU_PER_PIXEL } from './drawing';
-import { CHART_GRAPHIC_URI, CHARTEX_GRAPHIC_URI } from './chart';
+import { CHART_GRAPHIC_URI, CHARTEX_GRAPHIC_URI } from './chart-model';
 import type { InlineImage } from './model';
 import type { RelationshipAllocator } from './relationship-allocator';
 import { clearNonProperties, updateExtent, updatePlacement } from './write-drawing-patch';

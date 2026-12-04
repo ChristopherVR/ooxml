@@ -11,8 +11,8 @@ import {
 } from '../chart/index';
 import { parseXml, type XmlElement } from '../xml/index';
 import { appendSvg } from '../drawingml/svg-elements';
-import type { ThemeColorScheme } from '../drawingml/theme-model';
 import type { DocxChart } from './chart';
+import { themeCatalogColorScheme } from './chart-model';
 import type { ThemeCatalog } from './theme-model';
 import { fontMetrics, type TextMeasurer } from './layout/measure';
 
@@ -40,17 +40,6 @@ export interface DocxChartPaint {
 	 * chart's title (`chartAccessibleName`). Absent when the chart has neither.
 	 */
 	name?: string;
-}
-
-/** The document theme's colour slots as a DrawingML colour scheme. */
-export function themeCatalogColorScheme(theme: ThemeCatalog | undefined): ThemeColorScheme {
-	const colors: ThemeColorScheme['colors'] = {};
-	for (const [slot, value] of Object.entries(theme?.colors ?? {}) as [
-		keyof ThemeColorScheme['colors'],
-		string | undefined,
-	][])
-		if (value) colors[slot] = { kind: 'srgb', value: value.replace(/^#/, ''), transforms: [] };
-	return { colors };
 }
 
 /**
