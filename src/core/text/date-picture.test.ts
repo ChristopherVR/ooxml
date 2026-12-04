@@ -52,6 +52,17 @@ describe('formatDatePicture', () => {
 	it('falls back to English names for an unusable locale', () => {
 		expect(formatDatePicture(date, 'MMMM', { locale: 'not a locale!' })).toBe('November');
 	});
+
+	it('keeps locales, widths and UTC apart when it reuses formatters', () => {
+		const late = new Date(Date.UTC(2026, 0, 31, 23, 30));
+		for (let pass = 0; pass < 2; pass++) {
+			expect(formatDatePicture(date, 'MMMM MMM dddd ddd')).toBe('November Nov Friday Fri');
+			expect(formatDatePicture(date, 'MMMM dddd', { locale: 'de-DE' })).toBe('November Freitag');
+			expect(formatDatePicture(date, 'MMMM', { locale: 'fr-FR' })).toBe('novembre');
+			expect(formatDatePicture(late, 'MMMM dddd', { utc: true })).toBe('January Saturday');
+			expect(formatDatePicture(date, 'MMMM', { locale: 'not a locale!' })).toBe('November');
+		}
+	});
 });
 
 describe('ooxmlDateTimeFieldPicture', () => {

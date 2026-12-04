@@ -46,6 +46,46 @@ it('remeasures changed paragraphs while matching uncached pagination', () => {
 	}
 });
 
+it('copies cached lines with pictures and font fallbacks without leaking changes', () => {
+	const object = {
+		partName: '/word/media/a.png',
+		contentType: 'image/png',
+		widthPx: 40,
+		heightPx: 30,
+	};
+	const fontFallback = { alternate: 'Arial', generic: 'sans-serif' } as const;
+	const document = input();
+	const block = document.sections[0]!.blocks[0]!;
+	if (block.kind === 'paragraph')
+		block.runs = [
+			{ text: 'Before ', fontFamily: 'Missing Face', fontFallback },
+			{ text: '', object },
+			{ text: ' after', fontFamily: 'Missing Face', fontFallback },
+		];
+	const fresh = () => layoutDocument(document, createFakeMeasurer());
+	const session = createLayoutSession(createFakeMeasurer());
+	const first = session.layoutDocument(document);
+	const hit = session.layoutDocument(document);
+	expect(hit).toEqual(fresh());
+	const expected = fresh();
+	for (const result of [first, hit, session.layoutDocument(document)]) {
+		const box = result.pages[0]!.columns[0]!.blocks[0]!;
+		if (box.kind !== 'paragraph') throw new Error('expected a paragraph');
+		const fragments = box.lines.flatMap((line) => line.fragments);
+		if (result !== first) {
+			// Cached copies own their picture and fallback: changing them changes no other result.
+			fragments.find((fragment) => fragment.object)!.object!.widthPx = 1;
+			fragments.find((fragment) => fragment.fontFallback)!.fontFallback!.alternate = 'Edited';
+		}
+		box.lines[0]!.fragments[0]!.text = 'changed';
+		box.lines[0]!.fragments.length = 1;
+		box.lines.length = 0;
+	}
+	expect(session.layoutDocument(document)).toEqual(expected);
+	expect(object.widthPx).toBe(40);
+	expect(fontFallback.alternate).toBe('Arial');
+});
+
 it('replays warnings and invalidates width and formatting changes', () => {
 	const session = createLayoutSession(createFakeMeasurer());
 	const document = input('x'.repeat(200));

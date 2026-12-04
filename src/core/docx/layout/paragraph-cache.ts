@@ -1,6 +1,7 @@
 import type { LayoutParagraph } from './input';
 import type { TextMeasurer } from './measure';
 import type { ParagraphLayoutResult } from './paragraph-layout';
+import type { LayoutFragment } from './result';
 import type { TokenPosition } from './text-breaks';
 
 interface ObjEntry {
@@ -71,22 +72,25 @@ export function withParagraphCache(measurer: TextMeasurer): TextMeasurer {
 	return wrapped;
 }
 
+function copyFragment(fragment: LayoutFragment): LayoutFragment {
+	const copy = { ...fragment };
+	// A font fallback is flat; an inline object can carry nested data. Both are rare, so copying
+	// just them is far cheaper than cloning the whole paragraph whenever one appears.
+	if (fragment.fontFallback) copy.fontFallback = { ...fragment.fontFallback };
+	if (fragment.object) copy.object = structuredClone(fragment.object);
+	return copy;
+}
+
+/** A copy whose lines, fragments, break sets, frame, inline objects and fallbacks may be changed. */
 function copyLayout(result: ParagraphLayoutResult): ParagraphLayoutResult {
-	// Inline objects, font fallbacks and frames can carry nested mutable data.
-	if (
-		result.frame ||
-		result.lines.some((line) => line.fragments.some((frag) => frag.fontFallback || frag.object))
-	)
-		return structuredClone(result);
-	return {
+	const copy: ParagraphLayoutResult = {
 		...result,
-		lines: result.lines.map((line) => ({
-			...line,
-			fragments: line.fragments.map((fragment) => ({ ...fragment })),
-		})),
+		lines: result.lines.map((line) => ({ ...line, fragments: line.fragments.map(copyFragment) })),
 		pageBreakAfterLine: new Set(result.pageBreakAfterLine),
 		columnBreakAfterLine: new Set(result.columnBreakAfterLine),
 	};
+	if (result.frame) copy.frame = structuredClone(result.frame);
+	return copy;
 }
 
 function storeObjEntry(

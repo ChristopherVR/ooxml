@@ -27,6 +27,26 @@ const TOKENS =
 
 const pad = (value: number, length = 2): string => String(value).padStart(length, '0');
 
+// Building an `Intl.DateTimeFormat` costs far more than formatting with one, and a document's
+// DATE fields share a handful of locales and name options.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+const FORMATTER_LIMIT = 64;
+
+function formatterFor(locale: string, utc: boolean, options: Intl.DateTimeFormatOptions) {
+	const key = `${locale}\0${utc ? 'UTC' : ''}\0${options.month ?? ''}\0${options.weekday ?? ''}\0${options.day ?? ''}`;
+	let formatter = formatters.get(key);
+	if (formatter) return formatter;
+	const formatOptions = utc ? { ...options, timeZone: 'UTC' } : options;
+	try {
+		formatter = new Intl.DateTimeFormat([locale, 'en-US'], formatOptions);
+	} catch {
+		formatter = new Intl.DateTimeFormat('en-US', formatOptions);
+	}
+	if (formatters.size >= FORMATTER_LIMIT) formatters.delete(formatters.keys().next().value!);
+	formatters.set(key, formatter);
+	return formatter;
+}
+
 function name(
 	date: Date,
 	locale: string,
@@ -34,13 +54,7 @@ function name(
 	options: Intl.DateTimeFormatOptions,
 	part?: 'month',
 ): string {
-	const formatOptions = utc ? { ...options, timeZone: 'UTC' } : options;
-	let formatter: Intl.DateTimeFormat;
-	try {
-		formatter = new Intl.DateTimeFormat([locale, 'en-US'], formatOptions);
-	} catch {
-		formatter = new Intl.DateTimeFormat('en-US', formatOptions);
-	}
+	const formatter = formatterFor(locale, utc, options);
 	if (!part) return formatter.format(date);
 	return formatter.formatToParts(date).find((item) => item.type === part)?.value ?? '';
 }
