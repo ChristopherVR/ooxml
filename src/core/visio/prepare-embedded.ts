@@ -1,13 +1,4 @@
-import type JSZip from 'jszip';
-import { openZip } from '../opc/zip-limits';
-import {
-	chartExSummaryFromModel,
-	chartSummaryView,
-	chartThemePalette,
-	parseChartExSpace,
-	type ChartViewModel,
-} from '../chart/index';
-import { parseThemeXml } from '../drawingml/theme';
+import type { ChartViewModel } from '../chart/index';
 import { NS } from '../xml/index';
 import { VISIO_CHART_OBJECT_MAX_BYTES } from './edit-chart-object-commands';
 import type { VisioEmbeddedObject } from './model';
@@ -24,55 +15,28 @@ const CHART_EX_VIEW_TYPES = new Set<ChartViewModel['type']>([
 	'regionMap',
 ]);
 
-const CHART_EX_PART = /^xl\/charts\/chartEx(\d+)\.xml$/i;
+export const CHART_EX_PART = /^xl\/charts\/chartEx(\d+)\.xml$/i;
+
+const CHART_EX_NAME = [...'xl/charts/chartex'].map((char) => char.charCodeAt(0));
+
+/**
+ * Whether a zip package names an `xl/charts/chartEx*` part, letter case aside: a zip stores its
+ * entry names as written, so a package without that text has no such part. (Bytes compare with
+ * bit 5 set, which lower-cases ASCII letters; a stray match only costs reading the package.)
+ */
+export function namesChartExPart(bytes: Uint8Array): boolean {
+	const last = bytes.length - CHART_EX_NAME.length;
+	search: for (let at = 0; at <= last; at++) {
+		for (let index = 0; index < CHART_EX_NAME.length; index++)
+			if ((bytes[at + index]! | 0x20) !== CHART_EX_NAME[index]) continue search;
+		return true;
+	}
+	return false;
+}
 
 /** True when `type` is one of the Office 2016+ ChartEx (`cx:chartSpace`) families. */
 export const isChartExViewType = (type: ChartViewModel['type']): boolean =>
 	CHART_EX_VIEW_TYPES.has(type);
-
-/**
- * Fallback for embedded workbooks whose ChartEx part is not anchored on a worksheet drawing
- * (for example, a chartsheet-hosted `xl/charts/chartEx*.xml`). Reads cached series values and
- * theme colours through the shared `ooxml-core/chart` parser and view builder.
- */
-async function readStandaloneChartEx(bytes: Uint8Array): Promise<ChartViewModel | undefined> {
-	let zip: JSZip;
-	try {
-		zip = await openZip(bytes);
-	} catch {
-		return undefined;
-	}
-	const parts = Object.keys(zip.files)
-		.map((name) => ({ name, match: CHART_EX_PART.exec(name) }))
-		.filter((entry): entry is { name: string; match: RegExpExecArray } => entry.match !== null)
-		.sort((a, b) => Number(a.match[1]) - Number(b.match[1]));
-	if (parts.length === 0) return undefined;
-	let palette = chartThemePalette(undefined);
-	const themeEntry = zip.file('xl/theme/theme1.xml');
-	if (themeEntry) {
-		try {
-			const theme = parseThemeXml(await themeEntry.async('string'));
-			palette = chartThemePalette(theme.colorScheme, {
-				...(theme.fontScheme.major.latin ? { major: theme.fontScheme.major.latin } : {}),
-				...(theme.fontScheme.minor.latin ? { minor: theme.fontScheme.minor.latin } : {}),
-			});
-		} catch {
-			// Fall back to the default Office chart theme palette.
-		}
-	}
-	for (const { name } of parts) {
-		try {
-			const xml = await zip.file(name)?.async('string');
-			if (!xml) continue;
-			const parsed = parseChartExSpace(xml);
-			const extended = chartExSummaryFromModel(parsed.chartExSpace);
-			if (extended.summary) return chartSummaryView(extended.summary, palette);
-		} catch {
-			// Try the next ChartEx part if one is malformed.
-		}
-	}
-	return undefined;
-}
 
 /**
  * An embedded Excel workbook that holds a chart (Insert > Chart in Visio, or this editor): the
@@ -99,7 +63,13 @@ export async function readEmbeddedChartObject(
 		return undefined;
 	});
 	const embedded = await reader?.readEmbeddedChart(bytes);
-	const view = embedded?.view ?? (await readStandaloneChartEx(bytes));
+	// The standalone ChartEx fallback (and the chart reader with it) loads only for a package that
+	// names a ChartEx part; an embedded Word document or PDF never needs it.
+	const view =
+		embedded?.view ??
+		(namesChartExPart(bytes)
+			? await (await import('./prepare-embedded-chartex')).readStandaloneChartEx(bytes)
+			: undefined);
 	if (!view) return undefined;
 	const chartEx =
 		!embedded ||

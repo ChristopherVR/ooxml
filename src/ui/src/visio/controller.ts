@@ -92,6 +92,7 @@ import {
 } from 'ooxml-core/visio/ui';
 import type { TextEditCommitter, TextEditOutcome } from './text-edit-outcome';
 import { markValidatedDocument } from './render-svg';
+import { prepareVisioCharts } from './chart-painter';
 
 export interface ViewerState {
 	/** Host permission, independent of source-format editing support. */
@@ -340,6 +341,8 @@ export class ViewerController {
 	setDocument(document: VisioDocument | null): void {
 		this.#assertAlive();
 		if (document) assertViewableDocument(document);
+		// Its charts draw as frames until the chart painter loads; the viewer then draws them.
+		if (document) void prepareVisioCharts(document)?.catch(() => undefined);
 		const visible = documentVisibility(document);
 		++this.#documentGeneration;
 		++this.#sourceGeneration;
@@ -595,9 +598,12 @@ export class ViewerController {
 			if (!this.#destroyed && id === this.#loadId) this.#emit('document-error', error);
 			throw error;
 		}
+		// A drawing with a chart loads the chart painter before it shows, so the chart draws at once
+		// (one that cannot load leaves the chart's frame).
+		const charts = prepareVisioCharts(document)?.catch(() => undefined);
 		const ready = this.#beforeShow?.(document);
-		if (ready) {
-			await ready.catch(() => undefined);
+		if (ready || charts) {
+			await Promise.all([ready?.catch(() => undefined), charts]);
 			if (this.#destroyed || id !== this.#loadId) return;
 		}
 		this.#history = history;

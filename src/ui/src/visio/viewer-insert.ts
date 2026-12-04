@@ -24,6 +24,7 @@ import { InsertDialog } from './viewer-insert-dialog';
 import { oleObjectShape, openOleObject } from './viewer-ole-object';
 import type { ChartObjectData, ChartTarget, InsertChartDialog } from './viewer-insert-chart';
 import type { ChartEditMode, ChartObjectEditor } from './viewer-chart-editor';
+import { loadVisioChartPainter } from './chart-painter';
 
 type Run = (action: () => Promise<void>, success: string) => void;
 type ChartDialogs = { chart: InsertChartDialog; editor: ChartObjectEditor };
@@ -187,9 +188,11 @@ export class ViewerInsert {
 				await action(this.#charts);
 				return;
 			}
+			// The chart painter comes with the dialogs, so the chart they insert draws at once.
 			const [{ InsertChartDialog }, { ChartObjectEditor }] = await Promise.all([
 				import('./viewer-insert-chart'),
 				import('./viewer-chart-editor'),
+				loadVisioChartPainter(),
 			]);
 			if (
 				request !== this.#chartRequest ||

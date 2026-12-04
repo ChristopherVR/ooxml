@@ -1,12 +1,15 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ChartExFamily } from 'ooxml-core/chart';
-import type { VisioShape } from 'ooxml-core/visio';
+import type { VisioDocument, VisioPage, VisioShape } from 'ooxml-core/visio';
 import type { CellValue } from 'ooxml-core/xlsx';
 import { gridChartWorkbook, parseChartGrid, readEmbeddedChart } from 'ooxml-core/xlsx/ui';
+import { loadVisioChartPainter } from './chart-painter';
 import { renderEmbeddedChart } from './render-embedded-chart';
 import { gridChartExWorkbook } from './viewer-insert-chart-ex';
 
 afterEach(() => document.body.replaceChildren());
+// Charts draw once the chart painter has loaded; a drawing with a chart loads it before it shows.
+beforeAll(() => loadVisioChartPainter());
 
 async function chartShape(patch: Partial<VisioShape['embeddedObject'] & object> = {}) {
 	const bytes = (await gridChartWorkbook(
@@ -67,6 +70,44 @@ describe('embedded chart drawing', () => {
 		expect(renderEmbeddedChart(described)!.querySelector('svg > title')?.textContent).toBe(
 			'Sales doubled from January to February',
 		);
+	});
+
+	it('draws its labelled frame until the painter loads, then the chart', async () => {
+		const shape = await chartShape({ x: 0, y: 0, width: 6.4, height: 4 });
+		// A fresh copy of the painter's module state: nothing has loaded it yet.
+		vi.resetModules();
+		try {
+			const painter = await import('./chart-painter');
+			const { renderEmbeddedChart: render } = await import('./render-embedded-chart');
+			const loaded = new Promise<void>((resolve) => painter.onVisioChartPainter(resolve));
+			expect(painter.visioChartPainterReady()).toBe(false);
+			const frame = render(shape)!;
+			expect(frame.dataset.chartPending).toBe('');
+			expect(frame.hasAttribute('data-embedded-chart')).toBe(true);
+			const svg = frame.querySelector('svg')!;
+			expect(svg.getAttribute('aria-label')).toBe('Chart: Quarter one');
+			expect(svg.getAttribute('transform')).toBe('translate(0 4) scale(1 -1)');
+			expect(frame.querySelector('text')?.textContent).toBe('Chart: Quarter one');
+			// Drawing the frame asked for the painter; once it is there the chart draws.
+			await loaded;
+			const chart = render(shape)!;
+			expect(chart.hasAttribute('data-chart-pending')).toBe(false);
+			expect(chart.querySelector('svg > title')?.textContent).toBe('Quarter one');
+		} finally {
+			vi.resetModules();
+		}
+	});
+
+	it('prepares the painter only for a drawing with a chart', async () => {
+		const { hasVisioCharts } = await import('./chart-painter');
+		const chart = await chartShape();
+		const page = (shapes: VisioShape[]) => ({ shapes }) as VisioPage;
+		const blank = { pages: [page([])] } as unknown as VisioDocument;
+		const nested = {
+			pages: [page([]), page([{ children: [chart] } as unknown as VisioShape])],
+		} as unknown as VisioDocument;
+		expect(hasVisioCharts(blank)).toBe(false);
+		expect(hasVisioCharts(nested)).toBe(true);
 	});
 
 	it('keeps script out of anything the chart carries', async () => {

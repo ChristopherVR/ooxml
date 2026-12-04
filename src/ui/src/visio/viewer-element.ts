@@ -17,6 +17,7 @@ import {
 	type RibbonPanelsBuiltEvent,
 } from './ribbon';
 import { prepareRibbonPanels } from './viewer-ribbon-panels';
+import { onVisioChartPainter } from './chart-painter';
 import { wireInlineGalleries } from './ribbon-inline-galleries';
 import { syncRibbonAddIns, type RibbonAddInTab } from '../ribbon/add-in-tabs';
 import { commandRow } from './ribbon-parts';
@@ -308,6 +309,13 @@ export class VisioViewerElement extends BaseElement {
 	#notes: HTMLUListElement;
 	#unsubscribe: () => void;
 	#eventUnsubscribe: () => void;
+	/** While connected: charts drawn as frames before the chart painter loaded, drawn again. */
+	#stopChartPainter: (() => void) | undefined;
+	#chartPainterLoaded = () => {
+		if (this.#disposed || !this.#viewport.querySelector('[data-chart-pending]')) return;
+		this.#canvas.invalidate();
+		this.#render(this.controller.state);
+	};
 	#disposed = false;
 	#behaviour: VisioBehaviour = DEFAULT_BEHAVIOUR;
 	#mini: ViewerMiniToolbar;
@@ -987,6 +995,8 @@ export class VisioViewerElement extends BaseElement {
 		this.#webfonts.remove();
 		this.#hostFonts.dispose();
 		this.#canvas.dispose();
+		this.#stopChartPainter?.();
+		this.#stopChartPainter = undefined;
 		this.#unsubscribe();
 		this.#eventUnsubscribe();
 		this.controller.destroy();
@@ -1085,6 +1095,8 @@ export class VisioViewerElement extends BaseElement {
 		this.#stopFontEvents?.();
 		// Faces that finish loading, and host fonts any editor of the page adds or removes.
 		this.#stopFontEvents = onFontSetChange(this.ownerDocument.fonts, this.#fontsChanged);
+		this.#stopChartPainter?.();
+		this.#stopChartPainter = onVisioChartPainter(this.#chartPainterLoaded);
 		this.#hostFonts.connect();
 		this.#render(this.controller.state);
 	}
@@ -1094,6 +1106,8 @@ export class VisioViewerElement extends BaseElement {
 			this.#disposeInputs();
 			this.#stopFontEvents?.();
 			this.#stopFontEvents = undefined;
+			this.#stopChartPainter?.();
+			this.#stopChartPainter = undefined;
 			this.#hostFonts.disconnect();
 			this.controller.cancelLoad();
 			this.controller.cancelEdit();

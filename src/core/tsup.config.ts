@@ -113,6 +113,30 @@ const docxChartEngineInline: NonNullable<Options['esbuildPlugins']>[number] = {
 	},
 };
 
+/**
+ * Visio reads the chart of an embedded workbook on demand (`visio/prepare-embedded.ts` imports
+ * the ChartEx fallback and with it the chart reader). As with Word's engine, a build that does not
+ * split keeps that import static instead of wrapping the chart modules for lazy evaluation.
+ */
+const VISIO_CHART_READER = /[\\/]visio[\\/]prepare-embedded\.ts$/;
+const visioChartReaderInline: NonNullable<Options['esbuildPlugins']>[number] = {
+	name: 'visio-chart-reader-inline',
+	setup(build) {
+		if (build.initialOptions.splitting) return;
+		build.onLoad({ filter: VISIO_CHART_READER }, async ({ path }) => {
+			const source = await readFile(path, 'utf8');
+			const contents = source.replace(
+				/import\('\.\/prepare-embedded-chartex'\)/g,
+				'Promise.resolve(__visioChartEx)',
+			);
+			return {
+				contents: `import * as __visioChartEx from './prepare-embedded-chartex';\n${contents}`,
+				loader: 'ts',
+			};
+		});
+	},
+};
+
 const xlsxEntries = {
 	'xlsx/index': 'xlsx/index.ts',
 	'xlsx/ui/index': 'xlsx/ui/index.ts',
@@ -209,6 +233,7 @@ const shared = {
 	noExternal: [/^@christophervr\/ole2(?:\/|$)/, 'mtx-decompressor'],
 	esbuildPlugins: [
 		docxChartEngineInline,
+		visioChartReaderInline,
 		{
 			name: 'teams-workbook-entry',
 			setup(build) {

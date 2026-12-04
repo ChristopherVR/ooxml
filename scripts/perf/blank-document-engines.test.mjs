@@ -78,7 +78,8 @@ const SMARTART_LIGHT = new Set(
 
 /** Engines by the source folders that make them up. */
 const ENGINES = {
-	'the chart painter': /^src\/core\/chart\/render\/chart-svg/,
+	// The painter's modules (`chart-svg-util`, the formatting helpers the chart panes share, aside).
+	'the chart painter': /^src\/core\/chart\/render\/chart-svg(?!-util\.ts$)/,
 	'the chart reader': /^src\/core\/chart\/parse-space/,
 	'the chart writer': /^src\/core\/chart\/write-space/,
 	// ole2's format dispatcher and the binary document models it builds (.vsd, .doc, .xls, .ppt).
@@ -109,12 +110,18 @@ const PRODUCTS = {
 	},
 	Visio: {
 		entry: 'src/ui/src/visio/index.ts',
-		absent: ['the legacy binary readers'],
+		absent: [
+			'the chart painter',
+			'the chart reader',
+			'the chart writer',
+			'the legacy binary readers',
+		],
 	},
-	// A drawing is read in the parse worker, which loads the .vsd reader only for a .vsd file.
+	// A drawing is read in the parse worker, which loads the .vsd reader only for a .vsd file and
+	// the chart reader only for a drawing with an embedded chart.
 	'Visio (parse worker)': {
 		entry: 'src/ui/src/visio/parse-worker.ts',
-		absent: ['the legacy binary readers'],
+		absent: ['the chart painter', 'the chart reader', 'the legacy binary readers'],
 	},
 };
 

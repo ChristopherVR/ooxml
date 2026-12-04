@@ -25,7 +25,10 @@ viewer.destroy(); // idempotent; later commands reject
 
 Importing the module is SSR-safe; mounting and element registration are
 browser-only. `ViewerController` is DOM-free, so another renderer can subscribe
-to the same state/events. `renderPage` is the SVG renderer port. See
+to the same state/events. `renderPage` is the SVG renderer port; it draws an
+embedded chart only once the chart engine has loaded (until then, the chart's
+labelled frame), so a caller awaits `prepareVisioCharts(document)` first. The
+viewer does that itself, and a drawing without a chart never loads the engine. See
 [architecture](architecture.md) for the module ownership.
 
 ## Properties and events

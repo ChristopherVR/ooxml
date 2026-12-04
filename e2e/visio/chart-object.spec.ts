@@ -38,6 +38,8 @@ test('Insert > Chart, then Edit Data and Format Chart re-embed the chart workboo
 	await expect(viewer.locator('[data-status]')).toHaveText(/Inserted chart/);
 	const chart = viewer.locator('svg.paper [data-shape-id]:has([data-embedded-chart])').first();
 	await expect(chart).toBeVisible();
+	// The chart engine came with Insert > Chart: the chart is drawn, not its loading frame.
+	await expect(viewer.locator('svg.paper [data-chart-pending]')).toHaveCount(0);
 
 	// Edit Data: the shared data sheet, one value changed.
 	await chart.click({ button: 'right' });

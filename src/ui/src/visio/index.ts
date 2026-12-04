@@ -36,6 +36,8 @@ export type {
 	VisioRegionRenderer,
 } from 'ooxml-core/visio/ui';
 export { renderPage, type RenderResult, type RenderOptions } from './render-svg';
+// A drawing's charts draw once the chart painter has loaded: `renderPage` callers wait for this.
+export { prepareVisioCharts } from './chart-painter';
 export {
 	exportPageSvg,
 	MAX_SVG_EXPORT_BYTES,

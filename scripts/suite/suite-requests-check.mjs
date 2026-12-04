@@ -5,8 +5,10 @@
  * - the home and the product landing pages load neither the Teams core nor the package tooling;
  * - New in each app loads neither the automation bundle nor the SmartArt definitions, which
  *   wait for an assistant request or a SmartArt;
- * - a new Word document loads no chart engine, which waits for a document with a chart, and no
- *   SmartArt engine or SmartArt UI, which wait for a document with SmartArt or Insert > SmartArt.
+ * - a new Word document or Visio drawing loads no chart engine, which waits for a document with a
+ *   chart; a new Word document no SmartArt engine or SmartArt UI, which wait for a document with
+ *   SmartArt or Insert > SmartArt; and a new drawing no legacy binary reader, which waits for a
+ *   .vsd file.
  */
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
@@ -26,6 +28,10 @@ const ENGINES = {
 		['the SmartArt layout engine', 'DIAGRAM_LAYOUT_FAILED'],
 		['the SmartArt loader', 'DIAGRAM_DRAWING_ABSENT'],
 		['the SmartArt picker', 'office-ui-smartart-picker'],
+	],
+	vsdx: [
+		['the chart engine', 'data-chart-series'],
+		['the legacy binary readers', 'PowerPoint Document'],
 	],
 };
 
