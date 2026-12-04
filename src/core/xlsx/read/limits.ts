@@ -1,6 +1,6 @@
 // Size limits applied while reading a workbook package. The defaults guard against zip bombs and
 // runaway memory use; a caller that expects very large workbooks raises them explicitly.
-import { ZipLimitError, type ZipLimitKind, type ZipLimits } from '../../opc/index';
+import { ZipLimitError, type ZipLimitKind, type ZipLimits } from '../../opc/zip-limits';
 import { checkXmlLimits, parseXml, XmlLimitError, type XmlDocument } from '../../xml/index';
 
 /** Limits on a workbook package; each field left out keeps its default. */

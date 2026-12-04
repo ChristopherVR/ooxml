@@ -1,7 +1,7 @@
 // Saving the external links edited in Data > Edit Links: removed links leave the package, a changed
 // source rewrites the part's relationships and an updated link rewrites its cached values. Links
 // the user did not touch are carried byte for byte.
-import { RELATIONSHIP_TYPES } from '../../opc/index';
+import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import type { Workbook, ExternalLink, CellValue } from '../model';
 import { columnLabel } from '../address';
 import type { SourceIndex } from '../read/package';

@@ -1,7 +1,7 @@
 // Saving edited connections: the `connection` elements of `xl/connections.xml` are patched in
 // place (everything the model does not own, including `dbPr`, `textPr` and Power Query commands,
 // stays byte for byte) and the query tables that use an edited connection follow it.
-import { RELATIONSHIP_TYPES } from '../../opc/index';
+import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import type { DataConnection, Workbook } from '../model';
 import type { SourceIndex } from '../read/package';
 import type { PackageWriter } from '../write/package-writer';

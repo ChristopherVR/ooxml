@@ -1,4 +1,5 @@
-import { PROPERTY_PART_NAMES, isOversizedPropertyPart } from '../../opc/index';
+import { PROPERTY_PART_NAMES } from '../../opc/properties/types';
+import { isOversizedPropertyPart } from '../../opc/properties/limits';
 
 const PENDING = new Uint8Array(0);
 

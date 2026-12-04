@@ -1,20 +1,21 @@
 import type JSZip from 'jszip';
+// Deep imports: the OPC barrel would bring the document properties into the chunks that the
+// links entry shares with the loader.
+import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
+import { ZipLimitError, openZip } from '../../opc/zip-limits';
+import { contentTypeForPart, parseContentTypes, type ContentTypes } from '../../opc/content-types';
 import {
-	RELATIONSHIP_TYPES,
-	ZipLimitError,
-	contentTypeForPart,
 	indexZipArchive,
 	inflateZipEntry,
-	parseContentTypes,
+	type ZipArchiveEntry,
+	type ZipArchiveIndex,
+} from '../../opc/zip-archive';
+import {
 	parseRelationships,
 	relationshipsPartFor,
 	resolvePartPath,
-	type ContentTypes,
 	type Relationship,
-	type ZipArchiveEntry,
-	type ZipArchiveIndex,
-	openZip,
-} from '../../opc/index';
+} from '../../opc/relationships';
 import { chartPointBudget } from '../../chart/point-limit';
 import { DeferredPartMap, defersEntry } from './deferred-parts';
 import { normalizeStrictMarkup } from '../../opc/strict-markup';

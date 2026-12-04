@@ -1,7 +1,7 @@
 // Where a connection's data lands: the query tables that use it, the sheet and cell range each one
 // fills (a table, or the range a hidden defined name holds) and the properties that steer a refresh.
 import { parseRange, type CellRange } from '../address';
-import { RELATIONSHIP_TYPES } from '../../opc/index';
+import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import type { Table, Workbook } from '../model';
 import { SourceIndex } from '../read/package';
 

@@ -2,7 +2,7 @@
 // them. Power Query queries are listed by name only: their M script is carried untouched and runs
 // only in Excel.
 import { elements, parseXml } from '../../xml/index';
-import { RELATIONSHIP_TYPES } from '../../opc/index';
+import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import type { ConnectionKind, DataConnection, Workbook } from '../model';
 import { SourceIndex } from '../read/package';
 import { att, boolAttr, numAttr } from '../read/xml-util';

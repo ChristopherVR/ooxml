@@ -2,7 +2,7 @@
 // and the cell values Excel cached for the formulas that read it. Reading is bounded: a part with
 // more cells or sheets than any real workbook references is cut and reported, never expanded.
 import { NS, elements, parseXml, type XmlElement } from '../../xml/index';
-import { RELATIONSHIP_TYPES } from '../../opc/index';
+import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import { parseAddress } from '../address';
 import { isErrorCode, type CellValue, type ExternalLink, type Workbook } from '../model';
 import { SourceIndex } from '../read/package';
