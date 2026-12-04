@@ -60,11 +60,16 @@ export function tableStyleAt(doc: ProseMirrorNode, pos: number, model: DocumentM
 	}
 }
 
-/** Walks visible ProseMirror paragraphs with their current table cell formatting and node position. */
+/**
+ * Walks visible ProseMirror paragraphs with their current table cell formatting and node position;
+ * only those of top-level blocks `from` to `to` (exclusive) when given.
+ */
 export function visitStyledParagraphs(
 	doc: ProseMirrorNode,
 	model: DocumentModel,
 	visit: (node: ProseMirrorNode, pos: number, tableStyle?: TableStyleConditionalFormatting) => void,
+	from = 0,
+	to = doc.childCount,
 ): void {
 	const walk = (
 		node: ProseMirrorNode,
@@ -89,5 +94,10 @@ export function visitStyledParagraphs(
 			});
 		});
 	};
-	doc.forEach((node, pos) => walk(node, pos));
+	let pos = 0;
+	for (let index = 0; index < to; index++) {
+		const node = doc.child(index);
+		if (index >= from) walk(node, pos);
+		pos += node.nodeSize;
+	}
 }

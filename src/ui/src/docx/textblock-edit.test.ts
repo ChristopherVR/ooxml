@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Schema } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
-import { textblockEdit } from './textblock-edit';
+import { blockRangeEdit, textblockEdit } from './textblock-edit';
 
 const schema = new Schema({
 	nodes: {
-		doc: { content: 'block+' },
+		doc: { content: 'block+', attrs: { version: { default: 1 } } },
 		paragraph: { group: 'block', content: 'text*', attrs: { align: { default: null } } },
 		cell: { group: 'block', content: 'paragraph+' },
 		text: {},
@@ -54,5 +54,64 @@ describe('textblockEdit', () => {
 		expect(after(state.tr.setNodeMarkup(0, undefined, { align: 'center' }))).toBeNull();
 		expect(after(state.tr.insertText('x', 2).insertText('y', 9))).toBeNull();
 		expect(textblockEdit(state.doc, state.doc)).toBeNull();
+	});
+});
+
+describe('blockRangeEdit', () => {
+	const range = (tr: typeof state.tr, maxBlocks?: number) => {
+		const edit = blockRangeEdit(state.doc, state.apply(tr).doc, maxBlocks);
+		return (
+			edit && {
+				from: edit.from,
+				toBefore: edit.toBefore,
+				toAfter: edit.toAfter,
+				blocks: [edit.fromIndex, edit.toIndexBefore, edit.toIndexAfter],
+			}
+		);
+	};
+
+	it('finds the top-level blocks a split, insert or delete replaced', () => {
+		expect(range(state.tr.split(2))).toEqual({
+			from: 0,
+			toBefore: 5,
+			toAfter: 7,
+			blocks: [0, 1, 2],
+		});
+		expect(range(state.tr.insert(5, p('new')))).toEqual({
+			from: 5,
+			toBefore: 5,
+			toAfter: 10,
+			blocks: [1, 1, 2],
+		});
+		expect(range(state.tr.delete(17, 19))).toEqual({
+			from: 17,
+			toBefore: 19,
+			toAfter: 17,
+			blocks: [2, 3, 2],
+		});
+	});
+
+	it('replaces a whole container for an edit inside it, and maps what follows', () => {
+		expect(range(state.tr.insertText('!', 10))).toEqual({
+			from: 5,
+			toBefore: 17,
+			toAfter: 18,
+			blocks: [1, 2, 2],
+		});
+		const edit = blockRangeEdit(state.doc, state.apply(state.tr.split(2)).doc);
+		expect(edit?.map.map(18)).toBe(20);
+		expect(edit?.map.map(0)).toBe(0);
+	});
+
+	it('handles a repeated block, and refuses no change, attribute changes and large edits', () => {
+		expect(range(state.tr.insert(17, p('')))).toEqual({
+			from: 19,
+			toBefore: 19,
+			toAfter: 21,
+			blocks: [3, 3, 4],
+		});
+		expect(range(state.tr.split(2), 1)).toBeNull();
+		expect(range(state.tr.setDocAttribute('version', 2))).toBeNull();
+		expect(blockRangeEdit(state.doc, state.doc)).toBeNull();
 	});
 });

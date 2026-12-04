@@ -22,7 +22,7 @@ import { reviewRunCss } from './review-run-css';
 import { DecorationCache } from './decoration-cache';
 import { ParagraphDecorationCache, ParagraphDecorationBuilder } from './paragraph-decoration-cache';
 import { tableStyleAt, visitStyledParagraphs } from './styled-paragraphs';
-import { textblockEdit } from './textblock-edit';
+import { blockRangeEdit, incrementalBlockLimit, textblockEdit } from './textblock-edit';
 import { createDecorationSet } from './decoration-tree';
 import { decorationsWithin } from './decoration-ranges';
 import { runFormattingCss, themeFontOf } from './run-formatting-css';
@@ -244,6 +244,26 @@ export function runStylesPlugin(
 						state.doc,
 						inputs,
 						previous.value.remove(stale).map(edit.map, state.doc).add(state.doc, fresh),
+					);
+				}
+				// A split, join or paste redraws only the top-level blocks it replaced: a run's display
+				// depends on its paragraph and, in a table, on its cell's place in that table.
+				const range =
+					previous && blockRangeEdit(previous.doc, state.doc, incrementalBlockLimit(state.doc));
+				if (range) {
+					const fresh: Decoration[] = [];
+					visitStyledParagraphs(
+						state.doc,
+						model,
+						(node, pos, tableStyle) => visitParagraph(fresh, node, pos + 1, tableStyle?.run),
+						range.fromIndex,
+						range.toIndexAfter,
+					);
+					const stale = decorationsWithin(previous.value, range.from, range.toBefore);
+					return cache.set(
+						state.doc,
+						inputs,
+						previous.value.remove(stale).map(range.map, state.doc).add(state.doc, fresh),
 					);
 				}
 				const decorations: Decoration[] = [];

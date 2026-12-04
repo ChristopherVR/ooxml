@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Schema, type Node } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
-import { createDecorationSet, withChildLookup } from './decoration-tree';
+import { createDecorationSet, removeDecorations, withChildLookup } from './decoration-tree';
 
 const schema = new Schema({
 	nodes: {
@@ -109,5 +109,24 @@ describe('withChildLookup', () => {
 			return [before, after];
 		};
 		expect(render(withChildLookup)).toEqual(render((set) => set));
+	});
+});
+
+describe('removeDecorations', () => {
+	it('removes what set.remove removes, at the top level, nested and through a child lookup', () => {
+		const set = createDecorationSet(doc, decorations(doc));
+		const found = set.find();
+		for (const pick of [
+			(decoration: Decoration) => decoration.from === 0,
+			(decoration: Decoration) => decoration.from > 7 && decoration.to < 30,
+			(decoration: Decoration) => decoration.from % 3 === 0,
+			() => true,
+		]) {
+			const stale = found.filter(pick);
+			const expected = set.remove(stale.slice());
+			expect(same(removeDecorations(set, stale), expected)).toBe(true);
+			expect(same(removeDecorations(withChildLookup(set), stale), expected)).toBe(true);
+		}
+		expect(removeDecorations(set, [])).toBe(set);
 	});
 });

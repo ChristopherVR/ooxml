@@ -3,8 +3,8 @@ import { Decoration, DecorationSet } from 'prosemirror-view';
 import { formattingRevision, paragraphFormattingRevision, inlineNodeRun } from 'ooxml-core/docx/ui';
 import { isRunHiddenForReview } from 'ooxml-core/docx';
 import { decorationsWithin } from './decoration-ranges';
-import { textblockEdit } from './textblock-edit';
-import { createDecorationSet } from './decoration-tree';
+import { blockRangeEdit, incrementalBlockLimit, textblockEdit } from './textblock-edit';
+import { createDecorationSet, removeDecorations } from './decoration-tree';
 
 /**
  * All Markup shows insertions/deletions as authored (default CSS from schema.ts's marks).
@@ -93,6 +93,10 @@ export function reviewDisplayPlugin(getMode: () => ReviewDisplayMode): Plugin {
 				// An edit inside one paragraph redecorates only that paragraph's content; the paragraph's
 				// own markup depends on its attributes, which such an edit keeps.
 				const edit = cachedDoc && mode === cachedMode ? textblockEdit(cachedDoc, state.doc) : null;
+				const range =
+					!edit && cachedDoc && mode === cachedMode
+						? blockRangeEdit(cachedDoc, state.doc, incrementalBlockLimit(state.doc))
+						: null;
 				if (edit) {
 					const start = edit.pos + 1;
 					place(markContent(edit.after, start, mode), 0, decorations);
@@ -102,6 +106,20 @@ export function reviewDisplayPlugin(getMode: () => ReviewDisplayMode): Plugin {
 						.remove(stale)
 						.map(edit.map, state.doc)
 						.add(state.doc, decorations);
+				} else if (range) {
+					// A split, join or paste reads only the blocks it replaced.
+					let offset = range.from;
+					for (let index = range.fromIndex; index < range.toIndexAfter; index++) {
+						const block = state.doc.child(index);
+						place(marksOfBlock(block, mode), offset, decorations);
+						offset += block.nodeSize;
+					}
+					const previous = cachedDecorations ?? DecorationSet.empty;
+					const stale = decorationsWithin(previous, range.from, range.toBefore);
+					const next = removeDecorations(previous, stale)
+						.map(range.map, state.doc)
+						.add(state.doc, decorations);
+					cachedDecorations = next === DecorationSet.empty ? null : next;
 				} else {
 					state.doc.forEach((block, offset) =>
 						place(marksOfBlock(block, mode), offset, decorations),

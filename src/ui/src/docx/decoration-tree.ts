@@ -92,6 +92,42 @@ export function createDecorationSet(doc: Node, decorations: Decoration[]): Decor
 }
 
 /**
+ * `set.remove(stale)`, for decorations `find` returned. ProseMirror compares each decoration to
+ * remove with every top-level one by value, attributes included: thousands of comparisons a
+ * paragraph when each holds a node decoration. `find` copies a top-level decoration keeping its
+ * type object, so those are matched by type and range instead; nested ones go to `remove`, which
+ * finds them through the child they lie in.
+ */
+export function removeDecorations(set: DecorationSet, stale: readonly Decoration[]): DecorationSet {
+	if (!stale.length) return set;
+	if (!supported) return set.remove([...stale]);
+	const { local = [], children = [] } = setInternals(set);
+	const types = new Map<unknown, Decoration[]>();
+	for (const decoration of stale) {
+		const type = (decoration as unknown as { type: unknown }).type;
+		const same = types.get(type);
+		if (same) same.push(decoration);
+		else types.set(type, [decoration]);
+	}
+	const removed = new Set<Decoration>();
+	const kept = local.filter((decoration) => {
+		const match = types
+			.get((decoration as unknown as { type: unknown }).type)
+			?.find((gone) => gone.from === decoration.from && gone.to === decoration.to);
+		if (match) removed.add(match);
+		return !match;
+	});
+	const rest = stale.filter((decoration) => !removed.has(decoration));
+	const trimmed =
+		kept.length === local.length
+			? set
+			: kept.length || children.length
+				? new SetConstructor(kept, children)
+				: DecorationSet.empty;
+	return rest.length ? trimmed.remove(rest) : trimmed;
+}
+
+/**
  * `set`, giving each top-level node its decorations from the nested ones alone. The view asks
  * for them by scanning the top-level decorations for inline ones that reach into the node; a set
  * whose top level holds only node and widget decorations (one per paragraph, say) has none, so
