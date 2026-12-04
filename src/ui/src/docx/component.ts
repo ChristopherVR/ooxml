@@ -36,7 +36,6 @@ import { leaveYjs } from './collaboration-room';
 import { EditorCore, type LoadedDocument } from './editor-core';
 import { buildShell, type ShellApi } from './editor-shell';
 import { renderDocument } from './editor-render';
-import { registerSmartArt } from './smartart-node-view';
 import { DocxEditorApi } from './element-api';
 import { refreshDocxWebfonts } from './docx-webfonts';
 import { emit, type DocxEditorEventMap } from './events';
@@ -493,7 +492,7 @@ declare global {
 const defineDocxEditor = definer('docx-editor', () => DocxEditorElement);
 
 export function registerDocxEditor() {
-	registerSmartArt(); // no-op without a DOM and when already defined
+	// `<office-ui-smartart>` is defined by the first SmartArt node view, with the SmartArt engine.
 	defineDocxEditor();
 }
 

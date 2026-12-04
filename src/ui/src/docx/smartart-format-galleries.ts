@@ -1,5 +1,5 @@
-import { findDiagramNativeColor, findDiagramNativeStyle } from 'ooxml-core/diagram';
-import { smartArtColorsGalleryState, smartArtStylesGalleryState } from '../smartart';
+import { findDiagramNativeColor, findDiagramNativeStyle } from 'ooxml-core/diagram/ui';
+import { smartArtColorsGalleryState, smartArtStylesGalleryState } from '../smartart/galleries';
 import {
 	defineGallery,
 	type OfficeUiGallery,

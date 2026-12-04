@@ -9,7 +9,7 @@ import {
 	type DiagramDesignCommandKey,
 	type DiagramHostNode,
 	type DiagramNodeEdit,
-} from 'ooxml-core/diagram';
+} from 'ooxml-core/diagram/ui';
 import {
 	defineSmartArtTextPane,
 	type OfficeSmartArtNodeRequest,
@@ -47,13 +47,20 @@ export class SmartArtTextPaneController {
 	/** The node the text pane (and so Add Shape, Promote...) acts on. */
 	private current: string | null = null;
 
+	/**
+	 * `pane` adopts an `<office-ui-smartart-text-pane>` the product placed before this module
+	 * loaded (it loads with the SmartArt engine on first use); without one a new pane is created.
+	 */
 	constructor(
 		doc: Document,
 		private readonly host: SmartArtTextPaneHost,
 		className: string,
+		pane?: HTMLElement,
 	) {
-		defineSmartArtTextPane(doc.defaultView?.customElements);
-		this.pane = doc.createElement('office-ui-smartart-text-pane') as TextPane;
+		const registry = doc.defaultView?.customElements;
+		defineSmartArtTextPane(registry);
+		if (pane) registry?.upgrade(pane);
+		this.pane = (pane ?? doc.createElement('office-ui-smartart-text-pane')) as TextPane;
 		this.pane.className = className;
 		this.pane.closable = true;
 		this.pane.hidden = true;

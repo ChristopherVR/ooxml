@@ -13,6 +13,7 @@
 		"package/ooxml-core/crypto": 31744,
 		"package/ooxml-core/diagram": 325632,
 		"package/ooxml-core/diagram/builtin": 410624,
+		"package/ooxml-core/diagram/ui": 15360,
 		"package/ooxml-core/digest": 14336,
 		"package/ooxml-core/docx": 750592,
 		"package/ooxml-core/docx/content-controls": 34816,

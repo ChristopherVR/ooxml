@@ -45,6 +45,8 @@ test('SmartArt displays its cached drawing, inline and floating, read-only and a
 		[inline, 9],
 		[floating, 13],
 	] as const) {
+		// The renderer loads on first use; wait for the upgraded element's drawing.
+		await expect(diagram.locator('office-ui-smartart svg').first()).toBeAttached();
 		const summary = await diagram.locator('office-ui-smartart').evaluate((element) => {
 			const svg = element.shadowRoot!.querySelector('svg')!;
 			const box = svg.getBoundingClientRect();

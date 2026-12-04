@@ -25,13 +25,14 @@ import {
 	type DrawingObject,
 	type ImageObject,
 	type ShapeNode,
+	type SmartArtObject,
 } from 'ooxml-core/xlsx';
 import { h, place, svgNode, viewOf } from './dom';
 import { QUADRANTS, type Box } from 'ooxml-core/xlsx/ui';
 import type { GridView } from './grid-view';
 import { paintTimeline, periodAt, timelineOf } from './timeline';
 import { paintSlicer, slicerClickResult, slicerOf, type SlicerUiState } from './slicer';
-import { paintSmartArt } from './smartart';
+import { loadSmartArtKit, loadedSmartArtKit } from '../smartart-loader';
 import { paintFormControl, paintShape, pressFormControl } from './shapes';
 import { selectionOfPeriods } from 'ooxml-core/xlsx';
 import { applyDragDelta, applyResize, type ResizeHandleId } from 'ooxml-core/geometry';
@@ -305,9 +306,7 @@ export class DrawingLayer {
 		} else if (drawing.kind === 'timeline') {
 			paintTimeline(node, drawing, box.w, box.h, view.ctx, view.workbook());
 		} else if (drawing.kind === 'smartArt') {
-			paintSmartArt(view.ctx, node, drawing, view.workbook()?.theme, box, (part) =>
-				this.#url(part, imageContentType(part)),
-			);
+			this.#paintSmartArt(node, drawing, box);
 		} else if (drawing.kind === 'formControl') {
 			paintFormControl(view, node, drawing, box, this.#openDrop === Number(node.dataset.index));
 		} else if (drawing.kind === 'ink') {
@@ -329,6 +328,28 @@ export class DrawingLayer {
 			node.textContent = view.ctx.t('{name} (not shown)', { name: drawing.description });
 		}
 		if (drawing.kind === 'image' && pictureHas3d(drawing)) this.#paint3d(node, drawing, box);
+	}
+
+	/** SmartArt, from the SmartArt UI loaded the first time a sheet shows a diagram. */
+	#paintSmartArt(node: HTMLElement, drawing: SmartArtObject, box: Box): void {
+		const view = this.#view;
+		const kit = loadedSmartArtKit();
+		if (kit) {
+			kit.paintSmartArt(view.ctx, node, drawing, view.workbook()?.theme, box, (part) =>
+				this.#url(part, imageContentType(part)),
+			);
+			return;
+		}
+		node.classList.add('xg-smartart');
+		node.setAttribute('role', 'img');
+		node.setAttribute('aria-label', drawing.name || view.ctx.t('SmartArt graphic'));
+		void loadSmartArtKit().then(
+			() => {
+				this.redraw();
+				this.render();
+			},
+			() => undefined,
+		);
 	}
 
 	/** Picture Style 3-D, from a module loaded the first time a sheet shows such a picture. */

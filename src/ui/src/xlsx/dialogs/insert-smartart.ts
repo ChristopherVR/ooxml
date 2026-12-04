@@ -5,13 +5,13 @@ import {
 	DIAGRAM_INSERT_CATEGORIES,
 	DIAGRAM_INSERT_PRESETS,
 	type DiagramInsertPreset,
-} from 'ooxml-core/diagram';
+} from 'ooxml-core/diagram/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import {
 	defineSmartArtPicker,
 	type OfficeSmartArtPickerLabels,
 	type OfficeSmartArtValue,
-} from '../../smartart';
+} from '../../smartart/smartart-picker';
 import { showDialog } from './frame';
 
 type Picker = HTMLElement & {

@@ -3,7 +3,7 @@
  * pane: the shared SmartArt UI strings (`DIAGRAM_UI_STRINGS` of `ooxml-core/diagram`, which Excel
  * shows too) plus Word's own notice.
  */
-import { DIAGRAM_UI_STRINGS } from 'ooxml-core/diagram';
+import { DIAGRAM_UI_STRINGS } from 'ooxml-core/diagram/ui';
 
 export const enSmartArt = {
 	...DIAGRAM_UI_STRINGS.en,

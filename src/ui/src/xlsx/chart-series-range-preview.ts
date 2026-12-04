@@ -4,7 +4,7 @@ import {
 	type ChartObject,
 	type ChartViewModel,
 } from 'ooxml-core/xlsx';
-import { drawingColorCss } from 'ooxml-core/diagram';
+import { drawingColorCss } from 'ooxml-core/drawingml';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import type { createGradientStopTrack } from '../form/gradient-stop-track';
 import { createChartGradientPreview } from './chart-gradient-preview';

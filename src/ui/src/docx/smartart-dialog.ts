@@ -5,12 +5,12 @@ import {
 	DIAGRAM_INSERT_CATEGORIES,
 	DIAGRAM_INSERT_PRESETS,
 	type DiagramInsertPreset,
-} from 'ooxml-core/diagram';
+} from 'ooxml-core/diagram/ui';
 import {
 	defineSmartArtPicker,
 	type OfficeSmartArtPickerLabels,
 	type OfficeSmartArtValue,
-} from '../smartart';
+} from '../smartart/smartart-picker';
 import { dialogButton } from './dialog-fields';
 import {
 	createDialogShell,

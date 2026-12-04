@@ -1,9 +1,10 @@
-import { withChartGradientDirection, type ChartGradientFill } from 'ooxml-core/drawingml';
 import {
+	withChartGradientDirection,
+	type ChartGradientFill,
 	RECT_GRADIENT_DIRECTIONS,
 	rectGradientDirection,
 	type RectGradientDirection,
-} from 'ooxml-core/diagram';
+} from 'ooxml-core/drawingml';
 import { gradientGalleryPreview } from './gradient-gallery-preview';
 import {
 	defineGallery,

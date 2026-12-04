@@ -1,5 +1,4 @@
-import type { DrawingGradientGeometryType } from 'ooxml-core/diagram';
-import type { DrawingFill } from 'ooxml-core/drawingml';
+import type { DrawingFill, DrawingGradientGeometryType } from 'ooxml-core/drawingml';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { el, field, select } from './dialogs/fields';
 

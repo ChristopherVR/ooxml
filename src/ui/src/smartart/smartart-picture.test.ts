@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { loadDocx } from 'ooxml-core/docx';
 import { loadXlsx } from 'ooxml-core/xlsx';
 import { withDiagramPicture } from '../../../core/diagram/test-support/picture-drawing';
-import { smartArtNodeView } from '../docx/smartart-node-view';
+import { registerSmartArt, smartArtNodeView } from '../docx/smartart-node-view';
 import { schema } from '../docx/schema';
 import { paintSmartArt } from '../xlsx/grid/smartart';
 import { createTestContext } from '../xlsx/grid/test-context';
@@ -36,6 +36,7 @@ it('Word and Excel host resolvers feed cropped picture fills to the same SmartAr
 		return url;
 	});
 	document.body.append(word.dom);
+	await registerSmartArt();
 	const wordArt = (word.dom as HTMLElement).querySelector('office-ui-smartart')!;
 	const wordImage = wordArt.shadowRoot!.querySelector('pattern image')!;
 	expect(wordImage.getAttribute('href')).toBe(url);

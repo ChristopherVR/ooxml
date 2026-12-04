@@ -11,8 +11,8 @@ import {
 	type DocxDiagramEdit,
 	type InlineImage,
 } from 'ooxml-core/docx';
-import { diagramNodeOutline } from 'ooxml-core/diagram';
-import type { OfficeSmartArtTextNode } from '../smartart';
+import { diagramNodeOutline } from 'ooxml-core/diagram/ui';
+import type { OfficeSmartArtTextNode } from '../smartart/smartart-text-pane';
 import { schema } from './schema';
 import { parseDiagram } from './smartart-node-view';
 

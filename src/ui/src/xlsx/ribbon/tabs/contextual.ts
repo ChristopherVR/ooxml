@@ -1,6 +1,6 @@
 // Contextual tabs: Table Design (active cell inside a table) and Chart Design (active cell under
 // a chart).
-import type { RibbonTab } from 'ooxml-core/xlsx/ui';
+import type { EditorContext, RibbonTab } from 'ooxml-core/xlsx/ui';
 import {
 	activeChart,
 	activeSlicer,
@@ -12,10 +12,10 @@ import {
 	DIAGRAM_ADD_SHAPE_COMMANDS,
 	DIAGRAM_ADD_SHAPE_LABEL,
 	DIAGRAM_DESIGN_GROUPS,
-} from 'ooxml-core/diagram';
+} from 'ooxml-core/diagram/ui';
+import { drawingSchemeColors } from 'ooxml-core/xlsx';
 import { smartArtCommandId } from '../../smartart-controller';
-import { smartArtColorsGalleryState, smartArtStylesGalleryState } from '../../../smartart';
-import { smartArtSchemeColors } from '../../grid/smartart';
+import { loadSmartArtKit, loadedSmartArtKit, type SmartArtKit } from '../../smartart-loader';
 import { gallerySections } from '../shared-gallery';
 import { SLICER_SIZE_OPTIONS, slicerStyleGalleryItems } from '../../commands/slicers';
 import { CHART_TYPES, selectedSvg } from '../../commands/insert';
@@ -237,6 +237,22 @@ export function timelineTab(): RibbonTab {
  * as Word's tab (the shared list of `ooxml-core/diagram`). SmartArt Styles and Change Colors are
  * not offered: only one colour and one style definition ship with the core.
  */
+/**
+ * The SmartArt galleries' sections from the SmartArt UI while a diagram is selected. Empty without
+ * one (the ribbon refreshes hidden tabs too), and in the moment before a selected diagram's first
+ * paint has loaded the UI, when the ribbon paints again once it has.
+ */
+function withSmartArtKit<T>(ctx: EditorContext, sections: (kit: SmartArtKit) => T[]): T[] {
+	if (!activeSmartArt(ctx)) return [];
+	const kit = loadedSmartArtKit();
+	if (kit) return sections(kit);
+	void loadSmartArtKit().then(
+		() => ctx.requestRender(),
+		() => undefined,
+	);
+	return [];
+}
+
 export function smartArtDesignTab(): RibbonTab {
 	const small = (key: Parameters<typeof smartArtCommandId>[0]) => ({
 		kind: 'button' as const,
@@ -280,12 +296,14 @@ export function smartArtDesignTab(): RibbonTab {
 						command: 'smartart.style',
 						items: () => [],
 						sections: (ctx) =>
-							gallerySections(
-								smartArtStylesGalleryState(
-									smartArtSchemeColors(ctx.workbook()?.theme).accent1,
-									activeSmartArt(ctx)?.smartArt.quickStyleId,
-									(key) => ctx.t(key),
-								).sections,
+							withSmartArtKit(ctx, (kit) =>
+								gallerySections(
+									kit.smartArtStylesGalleryState(
+										drawingSchemeColors(ctx.workbook()?.theme).accent1,
+										activeSmartArt(ctx)?.smartArt.quickStyleId,
+										(key) => ctx.t(key),
+									).sections,
+								),
 							),
 					},
 					{
@@ -293,12 +311,14 @@ export function smartArtDesignTab(): RibbonTab {
 						command: 'smartart.colors',
 						items: () => [],
 						sections: (ctx) =>
-							gallerySections(
-								smartArtColorsGalleryState(
-									smartArtSchemeColors(ctx.workbook()?.theme),
-									activeSmartArt(ctx)?.smartArt.colorsId,
-									(key) => ctx.t(key),
-								).sections,
+							withSmartArtKit(ctx, (kit) =>
+								gallerySections(
+									kit.smartArtColorsGalleryState(
+										drawingSchemeColors(ctx.workbook()?.theme),
+										activeSmartArt(ctx)?.smartArt.colorsId,
+										(key) => ctx.t(key),
+									).sections,
+								),
 							),
 					},
 				],

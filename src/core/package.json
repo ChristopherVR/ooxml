@@ -136,6 +136,11 @@
 			"import": "./dist/diagram/builtin/index.mjs",
 			"require": "./dist/diagram/builtin/index.cjs"
 		},
+		"./diagram/ui": {
+			"types": "./dist/diagram/ui/index.d.ts",
+			"import": "./dist/diagram/ui/index.mjs",
+			"require": "./dist/diagram/ui/index.cjs"
+		},
 		"./drawingml": {
 			"types": "./dist/drawingml/index.d.ts",
 			"import": "./dist/drawingml/index.mjs",

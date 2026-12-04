@@ -1,8 +1,7 @@
-import { DEFAULT_GENERATED_DIAGRAM_SCHEME } from 'ooxml-core/diagram';
+import { DEFAULT_GENERATED_DIAGRAM_SCHEME } from 'ooxml-core/diagram/ui';
 import type { DocxDiagram, ThemeCatalog } from 'ooxml-core/docx';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { NodeView } from 'prosemirror-view';
-import { defineSmartArt } from '../smartart';
 import { placementClass } from 'ooxml-core/docx/ui';
 import { previewDocxDiagram, themeDrawing } from 'ooxml-core/docx/ui';
 import {
@@ -29,9 +28,22 @@ type SmartArtElement = HTMLElement & {
 	pictureResolver?: (partName: string) => string | undefined;
 };
 
-/** Registers `<office-ui-smartart>` once; a no-op without a DOM (server rendering). */
-export function registerSmartArt(): void {
-	defineSmartArt();
+let smartArtElement: Promise<void> | undefined;
+
+/**
+ * Registers `<office-ui-smartart>` once, loading its renderer (the SmartArt engine) on first use;
+ * a no-op without a DOM (server rendering). Elements made before it resolves upgrade then.
+ */
+export function registerSmartArt(): Promise<void> {
+	if (typeof customElements === 'undefined') return Promise.resolve();
+	smartArtElement ??= import('../smartart/smartart').then(
+		({ defineSmartArt }) => defineSmartArt(),
+		(error: unknown) => {
+			smartArtElement = undefined;
+			throw error;
+		},
+	);
+	return smartArtElement;
 }
 
 export function parseDiagram(value: unknown): DocxDiagram | undefined {
@@ -131,7 +143,7 @@ export function smartArtNodeView(
 	locale: EditorLocale = 'en',
 	pictureResolver?: (partName: string) => string | undefined,
 ): NodeView {
-	registerSmartArt();
+	void registerSmartArt().catch(() => undefined);
 	const dom = box(node, diagram);
 	const info = document.createElement('button');
 	info.type = 'button';

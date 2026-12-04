@@ -5,7 +5,7 @@ import {
 	type ChartViewModel,
 } from 'ooxml-core/xlsx';
 import { seriesFillBinding, type ChartFillBinding } from './chart-fill-binding';
-import { drawingColorCss, drawingColorBrightness } from 'ooxml-core/diagram';
+import { drawingColorCss, drawingColorBrightness } from 'ooxml-core/drawingml';
 import { activeChart, type EditorContext } from 'ooxml-core/xlsx/ui';
 import { createGradientStopTrack } from '../form/gradient-stop-track';
 import { createGradientDirectionGallery } from '../form/gradient-direction-gallery';

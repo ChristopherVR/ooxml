@@ -3,7 +3,9 @@
 // (`editSmartArt`, `changeSmartArtLayout`, `insertSmartArt`), so every change is one undoable step.
 // The definitions a new or re-laid-out diagram needs come from `ooxml-core/diagram/builtin`,
 // loaded on first use (its layouts are large). The commands and their labels are the shared
-// SmartArt Design list of `ooxml-core/diagram`, which Word's tab is built from too.
+// SmartArt Design list of `ooxml-core/diagram/ui`, which Word's tab is built from too. The text
+// pane and the SmartArt engine load on first use (`smartart-loader.ts`); until then the pane is
+// an empty, hidden placeholder in its place beside the grid.
 import {
 	DIAGRAM_DESIGN_COMMANDS,
 	appliedDiagramNativeId,
@@ -11,7 +13,7 @@ import {
 	findDiagramNativeStyle,
 	type DiagramDesignCommandKey,
 	type DiagramInsertPreset,
-} from 'ooxml-core/diagram';
+} from 'ooxml-core/diagram/ui';
 import { pictureAnchorAt } from 'ooxml-core/xlsx';
 import {
 	activeSmartArt,
@@ -21,8 +23,8 @@ import {
 	type Command,
 	type EditorContext,
 } from 'ooxml-core/xlsx/ui';
-import { SmartArtTextPaneController } from '../smartart';
-import { chooseSmartArt } from './dialogs/insert-smartart';
+import type { SmartArtTextPaneController } from '../smartart/text-pane-controller';
+import { loadSmartArtKit, type SmartArtKit } from './smartart-loader';
 
 /** Excel's default SmartArt size in CSS pixels (about 5 by 3 inches). */
 const DEFAULT_SIZE = { width: 480, height: 280 };
@@ -53,13 +55,39 @@ const ICONS: Record<DiagramDesignCommandKey, Parameters<typeof icon>[0]> = {
 /** The command id of a SmartArt Design command (`smartart.addAfter`, ...). */
 export const smartArtCommandId = (key: DiagramDesignCommandKey): string => `smartart.${key}`;
 
-const controllers = new WeakMap<EditorContext, XlsxSmartArtController>();
+/** Each editor's pane placeholder, and its controller once the SmartArt UI has loaded. */
+interface SmartArtSlot {
+	readonly pane: HTMLElement;
+	controller?: XlsxSmartArtController;
+	ready?: Promise<XlsxSmartArtController> | undefined;
+}
+const slots = new WeakMap<EditorContext, SmartArtSlot>();
+const controllerOf = (ctx: EditorContext) => slots.get(ctx)?.controller;
+
+/** The editor's controller, loading the SmartArt UI first when needed. */
+function ensureController(ctx: EditorContext): Promise<XlsxSmartArtController> | undefined {
+	const slot = slots.get(ctx);
+	if (!slot) return undefined;
+	if (slot.controller) return Promise.resolve(slot.controller);
+	slot.ready ??= loadSmartArtKit().then(
+		(kit) => (slot.controller ??= new XlsxSmartArtController(ctx, kit, slot.pane)),
+		(error: unknown) => {
+			slot.ready = undefined;
+			throw error;
+		},
+	);
+	return slot.ready;
+}
 
 class XlsxSmartArtController {
 	readonly text: SmartArtTextPaneController;
 
-	constructor(private readonly ctx: EditorContext) {
-		this.text = new SmartArtTextPaneController(
+	constructor(
+		private readonly ctx: EditorContext,
+		private readonly kit: SmartArtKit,
+		pane: HTMLElement,
+	) {
+		this.text = new kit.SmartArtTextPaneController(
 			ctx.host.ownerDocument,
 			{
 				nodes: () => activeSmartArt(ctx)?.smartArt.nodes,
@@ -82,6 +110,7 @@ class XlsxSmartArtController {
 				},
 			},
 			'xve-smartart-text-pane',
+			pane,
 		);
 		this.relocalize();
 	}
@@ -106,7 +135,7 @@ class XlsxSmartArtController {
 
 	async insert(): Promise<void> {
 		const ctx = this.ctx;
-		const preset = await chooseSmartArt(ctx);
+		const preset = await this.kit.chooseSmartArt(ctx);
 		const t = target(ctx);
 		if (!preset || !t || ctx.readOnly()) return;
 		const { builtin, layoutId, layoutXml } = await this.layoutOf(preset);
@@ -129,7 +158,7 @@ class XlsxSmartArtController {
 
 	private async relayout(): Promise<void> {
 		const ctx = this.ctx;
-		const preset = await chooseSmartArt(ctx);
+		const preset = await this.kit.chooseSmartArt(ctx);
 		const t = target(ctx);
 		const found = activeSmartArt(ctx);
 		if (!preset || !t || !found || ctx.readOnly()) return;
@@ -152,14 +181,16 @@ class XlsxSmartArtController {
 
 /** Creates the editor's SmartArt controller; its text pane goes beside the grid. */
 export function createSmartArtController(ctx: EditorContext) {
-	const controller = new XlsxSmartArtController(ctx);
-	controllers.set(ctx, controller);
+	const pane = ctx.host.ownerDocument.createElement('office-ui-smartart-text-pane');
+	pane.className = 'xve-smartart-text-pane';
+	pane.hidden = true;
+	slots.set(ctx, { pane });
 	return {
-		element: controller.text.pane as HTMLElement,
-		refresh: () => controller.refresh(),
-		relocalize: () => controller.relocalize(),
+		element: pane,
+		refresh: () => controllerOf(ctx)?.refresh(),
+		relocalize: () => controllerOf(ctx)?.relocalize(),
 		/** A new workbook: the pane closes. */
-		reset: () => controller.text.reset(),
+		reset: () => controllerOf(ctx)?.text.reset(),
 	};
 }
 
@@ -173,9 +204,9 @@ export function smartArtCommands(): Command[] {
 			lock: 'objects',
 			enabled: (ctx) => !!activeSmartArt(ctx),
 			...(command.key === 'textPane'
-				? { checked: (ctx: EditorContext) => controllers.get(ctx)?.text.open ?? false }
+				? { checked: (ctx: EditorContext) => controllerOf(ctx)?.text.open ?? false }
 				: {}),
-			run: (ctx) => controllers.get(ctx)?.run(command.key),
+			run: async (ctx) => (await ensureController(ctx))?.run(command.key),
 		}),
 	);
 	return [
@@ -216,7 +247,7 @@ export function smartArtCommands(): Command[] {
 			lock: 'objects',
 			run: async (ctx) => {
 				try {
-					await controllers.get(ctx)?.insert();
+					await (await ensureController(ctx))?.insert();
 				} catch (error) {
 					ctx.toast(ctx.t(error instanceof Error ? error.message : String(error)), 'error');
 				}

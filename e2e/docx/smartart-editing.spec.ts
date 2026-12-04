@@ -61,7 +61,8 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		await expect(editor.getByRole('tab', { name: 'SmartArt Design', exact: true })).toBeVisible();
 		const shapes = () =>
 			diagram.locator('office-ui-smartart').evaluate((element) => {
-				return element.shadowRoot!.querySelectorAll('svg > g').length;
+				// The renderer loads on first use: 0 until the element has upgraded and drawn.
+				return element.shadowRoot?.querySelectorAll('svg > g').length ?? 0;
 			});
 		await expect.poll(shapes).toBe(3);
 
@@ -94,7 +95,9 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 				.first()
 				.locator('office-ui-smartart')
 				.evaluate((element) =>
-					[...element.shadowRoot!.querySelectorAll('svg text')].map((text) => text.textContent),
+					[...(element.shadowRoot?.querySelectorAll('svg text') ?? [])].map(
+						(text) => text.textContent,
+					),
 				);
 		await expect.poll(drawn).toEqual(['Plan', 'Design', 'Build']);
 

@@ -14,7 +14,7 @@ import {
 	DIAGRAM_NATIVE_STYLE_SECTIONS,
 	appliedDiagramNativeId,
 	type DiagramColorEntry,
-} from 'ooxml-core/diagram';
+} from 'ooxml-core/diagram/ui';
 import type { OfficeGalleryState } from '../ribbon/gallery';
 import {
 	smartArtColorDefinitionTileSvg,

@@ -8,6 +8,8 @@ import { createTestContext } from './commands/test-support';
 import { commandTabs } from './commands/index';
 import { createSmartArtController, smartArtCommands } from './smartart-controller';
 import { paintSmartArt } from './grid/smartart';
+import { smartArtDesignTab } from './ribbon/tabs/contextual';
+import { loadSmartArtKit } from './smartart-loader';
 
 afterEach(() => {
 	document.body.innerHTML = '';
@@ -74,4 +76,34 @@ it('runs SmartArt Design commands and the text pane on the selected diagram, wit
 	expect(smartArt(ctx).definitions?.quickStyle).toContain('prstMaterial="plastic"');
 	ctx.session()!.undo();
 	expect(smartArt(ctx).quickStyleId).not.toContain('quickstyle/3d1');
+});
+
+it('leaves the SmartArt galleries empty without a selected diagram', async () => {
+	const ctx = createTestContext(await loadXlsx(fixture()));
+	const galleries = smartArtDesignTab()
+		.groups.flatMap((group) => group.controls)
+		.filter((control) => control.kind === 'gallery');
+	expect(galleries.map((control) => control.command)).toEqual([
+		'smartart.style',
+		'smartart.colors',
+	]);
+	for (const gallery of galleries) expect(gallery.sections?.(ctx)).toEqual([]);
+	ctx.selection.set({ drawing: 0 });
+	await loadSmartArtKit();
+	for (const gallery of galleries) expect(gallery.sections?.(ctx).length).toBeGreaterThan(0);
+});
+
+it('keeps a hidden text pane placeholder in place until a SmartArt command loads the pane', async () => {
+	const ctx = createTestContext(await loadXlsx(fixture()));
+	ctx.commands.registerAll(smartArtCommands());
+	const controller = createSmartArtController(ctx);
+	document.body.append(controller.element);
+	expect(controller.element.localName).toBe('office-ui-smartart-text-pane');
+	expect(controller.element.hidden).toBe(true);
+	ctx.selection.set({ drawing: 0 });
+	await ctx.commands.run('smartart.textPane');
+	// The same element is adopted, so the shell's regions and pane anchors that hold it still work.
+	expect(document.body.contains(controller.element)).toBe(true);
+	expect(controller.element.hidden).toBe(false);
+	expect(controller.element).toBeInstanceOf(customElements.get('office-ui-smartart-text-pane')!);
 });

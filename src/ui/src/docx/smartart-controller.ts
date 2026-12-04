@@ -4,7 +4,7 @@
 // come from `ooxml-core/diagram/builtin`, loaded on first use (its 176 layouts are large), and are
 // staged as pending media for the save.
 import type { EditorView } from 'prosemirror-view';
-import type { DiagramInsertPreset } from 'ooxml-core/diagram';
+import type { DiagramInsertPreset } from 'ooxml-core/diagram/ui';
 import {
 	changeDocxDiagramLayout,
 	createDocxDiagram,
@@ -12,7 +12,7 @@ import {
 	insertedDiagramPartNames,
 	type PendingMediaPart,
 } from 'ooxml-core/docx';
-import { SmartArtTextPaneController } from '../smartart';
+import { SmartArtTextPaneController } from '../smartart/text-pane-controller';
 import type { RibbonAction } from './ribbon-action';
 import { focusView } from './focus-view';
 import { translate, type EditorLocale, type LocalizationKey } from './localization';

@@ -9,7 +9,7 @@ import {
 	DIAGRAM_DESIGN_COMMANDS,
 	DIAGRAM_DESIGN_GROUPS,
 	type DiagramDesignCommandKey,
-} from 'ooxml-core/diagram';
+} from 'ooxml-core/diagram/ui';
 import { group, menuSelect, stack, tool } from './ribbon-parts';
 import { isTabHidden, panelOf, selectTab, setTabHidden } from './ribbon-tab-api';
 import { selectedDiagram } from './smartart-commands';

@@ -1,13 +1,19 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { loadDocx, type DocxDiagram, type TextRun } from 'ooxml-core/docx';
 import { EditorState } from 'prosemirror-state';
 import { docToModel, modelToDoc } from './model-adapter';
 import { appendInlineNode, runToInlineNodes } from './run-adapter';
 import { schema } from './schema';
-import { diagramLabel, diagramNotes, parseDiagram, smartArtNodeView } from './smartart-node-view';
+import {
+	diagramLabel,
+	diagramNotes,
+	parseDiagram,
+	registerSmartArt,
+	smartArtNodeView,
+} from './smartart-node-view';
 import { themeDrawing } from 'ooxml-core/docx/ui';
 
 // Built by ooxml-core (see src/docx/__fixtures__/smartart-fixture.md for provenance).
@@ -71,6 +77,8 @@ describe('SmartArt in the editor model', () => {
 });
 
 describe('SmartArt node view', () => {
+	afterEach(() => document.body.replaceChildren());
+
 	it('mounts office-ui-smartart with the cached drawing, sized to the run, with an accessible name', async () => {
 		const { runs, model } = await diagramRuns();
 		const node = runToInlineNodes(runs[0]!)[0]!;
@@ -78,6 +86,8 @@ describe('SmartArt node view', () => {
 		const view = smartArtNodeView(node, diagram, model.theme);
 		const dom = view.dom as HTMLElement;
 		document.body.append(dom);
+		// The renderer loads on first use; the element made before it upgrades once it has.
+		await registerSmartArt();
 		expect(Number.parseFloat(dom.style.width)).toBeCloseTo(node.attrs.widthPx);
 		expect(dom.getAttribute('aria-roledescription')).toBe('SmartArt diagram');
 		expect(dom.getAttribute('aria-label')).toBe(diagramLabel(node, diagram));
@@ -105,6 +115,8 @@ describe('SmartArt node view', () => {
 			image: { ...runs[0]!.image!, diagram },
 		})[0]!;
 		const dom = smartArtNodeView(node, diagram, undefined, 'fr').dom as HTMLElement;
+		document.body.append(dom);
+		await registerSmartArt();
 		expect(dom.dataset.rendering).toBe('interpreted');
 		const svg = dom.querySelector('office-ui-smartart')!.shadowRoot!.querySelector('svg')!;
 		const texts = [...svg.querySelectorAll('text')].map((text) => text.textContent);
