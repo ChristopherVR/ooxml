@@ -1,4 +1,4 @@
-import { lookupPresetShape } from '../../geometry/preset-shape-evaluator';
+import { isPresetShapeName } from '../../geometry/preset-shape-names';
 import { inspectRasterImage } from '../../drawingml/raster-image';
 import type { DrawingColor, DrawingFill, DrawingLine } from '../../drawingml/types';
 import { PICTURE_STYLES } from '../../drawingml/picture-styles-catalog';
@@ -61,7 +61,7 @@ function frameFormat(
 ): DrawingFrameFormat | undefined {
 	switch (intent.kind) {
 		case 'geometry':
-			if (!lookupPresetShape(intent.preset)) throw new RangeError('Unknown shape preset');
+			if (!isPresetShapeName(intent.preset)) throw new RangeError('Unknown shape preset');
 			return { geometry: intent.preset };
 		case 'fill':
 			return { fill: fill(intent.color) };

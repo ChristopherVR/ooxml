@@ -1,3 +1,4 @@
+import { prepareXlsxGeometryEngine } from '../geometry-engine';
 import { calcDrawingCoordinate } from '../../drawingml/print-font-size';
 import {
 	buildVectorPdf,
@@ -132,6 +133,7 @@ const HEADING_PIXELS = 24;
 
 /** Uses the workbook's print settings to write selectable text and vector cells without a DOM. */
 export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {}) {
+	await prepareXlsxGeometryEngine(input);
 	const paintIcon = calcIconPainter();
 	const calcProfile = options.printProfile === 'calc';
 	const theme = calcProfile ? calcPrintingTheme(input.theme) : input.theme;

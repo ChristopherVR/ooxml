@@ -1,4 +1,4 @@
-import { lookupPresetShape } from '../../geometry/preset-shape-evaluator';
+import { isPresetShapeName } from '../../geometry/preset-shape-names';
 import { anchorToPixelBox, pixelSizeToExtent } from '../layout/anchors';
 import { createGridMetrics } from '../layout/metrics';
 import type { DrawingAnchor, DrawingObject, UnsupportedDrawingObject } from '../model';
@@ -40,7 +40,7 @@ export function addShape(
 	const textBox = value.kind === 'textBox' || value.kind === 'equation';
 	if (value.kind === 'equation') parseShapeEquation(value.equation);
 	const geometry = value.kind === 'preset' || value.kind === 'outline' ? value.preset : 'rect';
-	if (!lookupPresetShape(geometry)) throw new RangeError('Unknown shape preset.');
+	if (!isPresetShapeName(geometry)) throw new RangeError('Unknown shape preset.');
 	const isLine = geometry === 'line' || geometry === 'lineInv' || /Connector/.test(geometry);
 	const extent =
 		anchor.ext ??

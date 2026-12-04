@@ -55,7 +55,7 @@ import * as cellStyle from './cell-style';
 import * as cfEdits from './conditional-formats';
 import * as images from './images';
 import { xlsxChartKit } from '../chart-engine';
-import * as smartArt from './smart-art';
+import { xlsxSmartArtKit } from '../smart-art-engine';
 import * as tableEdits from './table-edits';
 import * as duplicates from './duplicates';
 import * as subtotal from './subtotal';
@@ -390,11 +390,11 @@ export function createEditSession(
 		addWordArt: (s, anchor, value) => drawings.addWordArt(ctx, s, anchor, value),
 		insertLocalObject: (s, input) => insertLocalObject(ctx, s, input),
 		editWordArt: (s, index, value) => drawings.editWordArt(ctx, s, index, value),
-		editSmartArt: (s, index, edit) => smartArt.editSmartArt(ctx, s, index, edit),
-		formatSmartArt: (s, index, change) => smartArt.formatSmartArt(ctx, s, index, change),
+		editSmartArt: (s, index, edit) => xlsxSmartArtKit().editSmartArt(ctx, s, index, edit),
+		formatSmartArt: (s, index, change) => xlsxSmartArtKit().formatSmartArt(ctx, s, index, change),
 		changeSmartArtLayout: (s, index, change) =>
-			smartArt.changeSmartArtLayout(ctx, s, index, change),
-		insertSmartArt: (s, insertion) => smartArt.insertSmartArt(ctx, s, insertion),
+			xlsxSmartArtKit().changeSmartArtLayout(ctx, s, index, change),
+		insertSmartArt: (s, insertion) => xlsxSmartArtKit().insertSmartArt(ctx, s, insertion),
 		createSparklineGroup: (s, source, locations, patch) =>
 			sparklines.createSparklineGroup(ctx, s, source, locations, patch),
 		setSparklineGroups: (s, ranges, patch) => sparklines.setSparklineGroups(ctx, s, ranges, patch),

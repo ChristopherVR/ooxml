@@ -5,7 +5,8 @@
 // It registers itself when it is evaluated, so a bundle that imports it statically has it at once.
 import { parseChartExSpace } from '../chart/ex/parse';
 import { chartExSummaryFromModel } from '../chart/render/summary-from-chartex';
-import { registerXlsxChartKit } from './chart-engine-state';
+import { registerEngineKit } from './engine-registry';
+import { chartEngineState } from './engine-state';
 import { addChartEx, editChartEx } from './edit/chart-ex';
 import { rewriteChartSpaceReferences } from './edit/chart-space-series';
 import { chartColorPalettePatch } from './edit/chart-colors';
@@ -67,4 +68,4 @@ export const XLSX_CHART_KIT = {
 
 export type XlsxChartKit = typeof XLSX_CHART_KIT;
 
-registerXlsxChartKit(XLSX_CHART_KIT);
+registerEngineKit(chartEngineState, XLSX_CHART_KIT);

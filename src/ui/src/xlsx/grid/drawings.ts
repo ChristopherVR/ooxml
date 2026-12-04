@@ -14,6 +14,9 @@ import { imageRectFromCrop } from 'ooxml-core/geometry';
 import {
 	anchorToPixelBox,
 	createRefEvaluator,
+	currentXlsxGeometryKit,
+	drawingNeedsGeometry,
+	loadXlsxGeometryEngine,
 	pixelBoxToAnchor,
 	CHART_FILL_PARTS,
 	type ChartFillPart,
@@ -67,6 +70,8 @@ export class DrawingLayer {
 	#closeDrop: (() => void) | undefined;
 	/** The chart engine's load, while a chart waits for it. */
 	#chartWait: Promise<void> | undefined;
+	/** The shape geometry's load, while a shape waits for it. */
+	#geometryWait: Promise<void> | undefined;
 
 	constructor(view: GridView) {
 		this.#view = view;
@@ -206,6 +211,7 @@ export class DrawingLayer {
 	}
 
 	#paint(node: HTMLElement, drawing: DrawingObject, box: Box): void {
+		if (drawingNeedsGeometry(drawing)) this.#awaitGeometry();
 		const view = this.#view;
 		const doc = view.doc;
 		node.replaceChildren();
@@ -327,6 +333,23 @@ export class DrawingLayer {
 			node.textContent = view.ctx.t('{name} (not shown)', { name: drawing.description });
 		}
 		if (drawing.kind === 'image' && pictureHas3d(drawing)) this.#paint3d(node, drawing, box);
+	}
+
+	/**
+	 * A workbook with a shape has loaded the shape geometry before it is shown, so this only waits
+	 * for a shape that arrived another way (a collaborator's insert): it is drawn as its box until
+	 * the geometry has loaded and the sheet repaints. The wait is a pending load, not a listener, so
+	 * nothing global holds the layer once the load has settled.
+	 */
+	#awaitGeometry(): void {
+		if (currentXlsxGeometryKit() || this.#geometryWait) return;
+		this.#geometryWait = loadXlsxGeometryEngine().then(
+			() => {
+				this.redraw();
+				this.render();
+			},
+			() => (this.#geometryWait = undefined),
+		);
 	}
 
 	/** SmartArt, from the SmartArt UI loaded the first time a sheet shows a diagram. */

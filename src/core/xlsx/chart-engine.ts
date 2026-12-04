@@ -7,55 +7,39 @@
 // has.
 //
 // The published entries whose synchronous APIs add or draw charts import the kit statically
-// (`xlsx-chart-engine-inline` in tsup.config.ts), so there it is registered with the bundle and
-// those APIs work at once, as before.
+// (`xlsx-engine-inline` in tsup.config.ts), so there it is registered with the bundle and those
+// APIs work at once, as before.
 import type { Workbook } from './model';
 import type { XlsxChartKit } from './chart-kit';
-import { chartEngineState as state } from './chart-engine-state';
+import { engine } from './engine-registry';
+import { chartEngineState as state } from './engine-state';
 import { forEachChart } from './drawing-charts';
 
 export type { XlsxChartKit } from './chart-kit';
 
+const chartEngine = engine(
+	state,
+	() => import('./chart-kit').then(({ XLSX_CHART_KIT }) => XLSX_CHART_KIT),
+	'The Excel chart engine has not loaded (await loadXlsxChartEngine()).',
+);
+
 /** Loads the chart engine once; a failed load is retried by the next call. */
-export function loadXlsxChartEngine(): Promise<void> {
-	if (state.kit) return Promise.resolve();
-	state.loading ??= import('./chart-kit').then(
-		({ XLSX_CHART_KIT }) => {
-			state.kit ??= XLSX_CHART_KIT;
-			for (const listener of [...state.listeners]) listener();
-		},
-		(error: unknown) => {
-			state.loading = undefined;
-			throw error;
-		},
-	);
-	return state.loading;
-}
+export const loadXlsxChartEngine: () => Promise<void> = chartEngine.load;
 
 /** Whether the chart engine has loaded (charts read, edit, save and paint synchronously). */
-export const xlsxChartEngineReady = (): boolean => state.kit !== undefined;
+export const xlsxChartEngineReady: () => boolean = chartEngine.ready;
 
 /** Calls `listener` once the engine has loaded; returns the unsubscribe function. */
-export function onXlsxChartEngine(listener: () => void): () => void {
-	state.listeners.add(listener);
-	return () => state.listeners.delete(listener);
-}
+export const onXlsxChartEngine: (listener: () => void) => () => void = chartEngine.on;
 
 /**
  * The loaded chart engine. Only code that has met a chart calls this, and a chart is only in a
  * workbook once the engine has loaded (see the head of this module), so a missing engine is a bug.
  */
-export function xlsxChartKit(): XlsxChartKit {
-	const { kit } = state;
-	if (!kit) throw new Error('The Excel chart engine has not loaded (await loadXlsxChartEngine()).');
-	return kit;
-}
+export const xlsxChartKit: () => XlsxChartKit = chartEngine.kit;
 
 /** The engine when it has loaded, else undefined (and the load is started). */
-export function loadedXlsxChartKit(): XlsxChartKit | undefined {
-	if (!state.kit) void loadXlsxChartEngine().catch(() => undefined);
-	return state.kit;
-}
+export const loadedXlsxChartKit: () => XlsxChartKit | undefined = chartEngine.loaded;
 
 /** A chart or chart relationship in a package's relationship parts. */
 const CHART_RELATIONSHIP = /\/relationships\/chart(?:Ex)?["']/;

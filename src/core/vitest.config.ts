@@ -112,7 +112,7 @@ const project = (
 		include,
 		exclude: ['node_modules', 'dist', ...exclude],
 		// A file that mocks a module (`core-isolated`) must import the modules it mocks first.
-		...(isolate ? {} : { setupFiles: ['./test-support/xlsx-chart-kit.setup.ts'] }),
+		...(isolate ? {} : { setupFiles: ['./test-support/xlsx-engines.setup.ts'] }),
 		// The pptx area's integration tests load real multi-megabyte decks through the full
 		// parse pipeline (and several round-trip them through save); the 5s default timed out on CI.
 		testTimeout: 30_000,

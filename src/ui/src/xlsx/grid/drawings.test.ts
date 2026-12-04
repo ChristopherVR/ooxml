@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { createWorkbook } from 'ooxml-core/xlsx';
+import { createEditSession, createWorkbook } from 'ooxml-core/xlsx';
 import { createTestContext } from './test-context';
 import { GridView } from './grid-view';
 import { DrawingLayer } from './drawings';
@@ -162,6 +162,40 @@ it('paints a chart met before the chart engine as its frame, then the chart once
 		expect(frame.getAttribute('aria-label')).toBe('Sales');
 		expect(frame.querySelector('svg')).toBeNull();
 		await vi.waitFor(() => expect(container.querySelector('.xg-chart svg')).not.toBeNull());
+		layer.destroy();
+		view.destroy();
+	} finally {
+		state.kit ??= kit;
+		state.loading = loading;
+	}
+});
+
+it('paints a shape met before the shape geometry as its box, then the shape once it loads', async () => {
+	// A blank workbook has not loaded the geometry; a collaborator's shape can still arrive. The
+	// registry is shared on globalThis, so the test unloads it and puts the kit back.
+	const state = (globalThis as Record<symbol, { kit?: unknown; loading?: unknown }>)[
+		Symbol.for('ooxml-core.xlsx.geometryEngine.v1')
+	]!;
+	const { kit, loading } = state;
+	state.kit = undefined;
+	state.loading = undefined;
+	try {
+		const wb = createWorkbook();
+		createEditSession(wb).addShape(
+			0,
+			{ from: { row: 0, col: 0, rowOffset: 0, colOffset: 0 }, ext: { cx: 952500, cy: 952500 } },
+			{ kind: 'preset', preset: 'star5', name: 'Star' },
+		);
+		const ctx = createTestContext(wb);
+		const container = document.createElement('div');
+		ctx.root.append(container);
+		const view = new GridView(ctx, container);
+		const layer = new DrawingLayer(view);
+		layer.render();
+		const outline = () => container.querySelector('.xg-obj svg path')?.getAttribute('d') ?? '';
+		expect(outline()).toMatch(/^M0 0 H/);
+		await vi.waitFor(() => expect(outline()).not.toMatch(/^M0 0 H/));
+		expect(outline()).toMatch(/^M/);
 		layer.destroy();
 		view.destroy();
 	} finally {

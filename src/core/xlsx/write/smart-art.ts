@@ -17,7 +17,7 @@ import {
 import { NS, buildXml, elements, parseXml } from '../../xml/index';
 import { relationshipsPartFor } from '../../opc/index';
 import { CONTENT_TYPES } from '../read/package';
-import type { DrawingObject, SmartArtObject } from '../model';
+import type { SmartArtObject } from '../model';
 import type { PackageWriter, RelationshipSet } from './package-writer';
 import { escapeAttr } from './xml-out';
 import { writeSmartArtCache, type SmartArtCacheContext } from './smart-art-cache';
@@ -34,24 +34,7 @@ const FILE_NAMES: Record<PartKey, string> = {
 const nodesOf = (object: SmartArtObject) =>
 	object.nodes.map(({ id, text, parentId, nodeType }) => ({ id, text, parentId, nodeType }));
 
-/** Whether the save writes this SmartArt's parts (edited or inserted) instead of carrying them. */
-export const isRewrittenSmartArt = (object: DrawingObject): object is SmartArtObject =>
-	object.kind === 'smartArt' && Boolean(object.edited || object.inserted);
-
-/**
- * Package part names of the cached drawings edited diagrams drop. The drawing writer neither keeps
- * nor carries a relationship to one of them, unless an unedited diagram still uses it.
- */
-export function droppedSmartArtDrawings(objects: readonly DrawingObject[]): Set<string> {
-	const dropped = new Set<string>();
-	const kept = new Set<string>();
-	for (const object of objects) {
-		if (object.kind !== 'smartArt' || !object.parts?.drawing) continue;
-		(object.edited ? dropped : kept).add(object.parts.drawing);
-	}
-	for (const part of kept) dropped.delete(part);
-	return dropped;
-}
+export { droppedSmartArtDrawings, isRewrittenSmartArt } from './smart-art-rewritten';
 
 /** Rewrites the data part (and the layout part after Change Layout) of an edited diagram. */
 export function writeEditedSmartArt(

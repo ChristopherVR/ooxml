@@ -34,12 +34,8 @@ import { applyDrawingExtent, applyDrawingFrameFormat } from './drawing-format';
 import { writeInkDrawing } from './ink';
 import { INK_RELATIONSHIP_TYPE } from '../../drawingml/inkml/constants';
 import { patchWordArtShape } from '../word-art';
-import {
-	droppedSmartArtDrawings,
-	isRewrittenSmartArt,
-	writeEditedSmartArt,
-	writeInsertedSmartArt,
-} from './smart-art';
+import { droppedSmartArtDrawings, isRewrittenSmartArt } from './smart-art-rewritten';
+import { xlsxSmartArtKit } from '../smart-art-engine';
 
 /** A relationship target from `fromPart` to `toPart` (both package part names). */
 export function relativeTarget(fromPart: string, toPart: string): string {
@@ -238,7 +234,7 @@ export function writeDrawing(
 					}
 				: {};
 		if (object.kind === 'smartArt' && object.inserted) {
-			const frame = writeInsertedSmartArt(
+			const frame = xlsxSmartArtKit().writeInsertedSmartArt(
 				writer,
 				object,
 				rels,
@@ -340,7 +336,7 @@ export function writeDrawing(
 			if (written !== original) writer.add(object.chartExPartName, written);
 		}
 		if (object.kind === 'smartArt' && object.edited && sourceDrawing)
-			writeEditedSmartArt(
+			xlsxSmartArtKit().writeEditedSmartArt(
 				writer,
 				object,
 				rels,

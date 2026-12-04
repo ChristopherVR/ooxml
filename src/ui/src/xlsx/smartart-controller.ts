@@ -8,9 +8,6 @@
 // an empty, hidden placeholder in its place beside the grid.
 import {
 	DIAGRAM_DESIGN_COMMANDS,
-	appliedDiagramNativeId,
-	findDiagramNativeColor,
-	findDiagramNativeStyle,
 	type DiagramDesignCommandKey,
 	type DiagramInsertPreset,
 } from 'ooxml-core/diagram/ui';
@@ -225,13 +222,18 @@ export function smartArtCommands(): Command[] {
 				run: async (ctx, arg) => {
 					const found = activeSmartArt(ctx);
 					const t = target(ctx);
+					if (!found || !t || typeof arg !== 'string') return;
+					// The built-in catalogue comes with the SmartArt UI, and the format edit runs in the
+					// core's SmartArt engine it loads with: a shown diagram has loaded both.
+					const [{ builtinSmartArtFormatChange }, kit] = await Promise.all([
+						styleLibrary ?? loadStyleLibrary(),
+						loadSmartArtKit(),
+					]);
 					// A built-in id, or a model scheme or intensity (`monochromatic2`, `moderate`).
-					const id =
-						typeof arg === 'string' ? appliedDiagramNativeId(kind, `${kind}/${arg}`) : undefined;
+					const id = kit.appliedDiagramNativeId(kind, `${kind}/${arg}`);
 					const choice =
-						kind === 'colors' ? findDiagramNativeColor(id) : findDiagramNativeStyle(id);
-					if (!found || !t || !choice) return;
-					const { builtinSmartArtFormatChange } = styleLibrary ?? (await loadStyleLibrary());
+						kind === 'colors' ? kit.findDiagramNativeColor(id) : kit.findDiagramNativeStyle(id);
+					if (!choice) return;
 					t.session.formatSmartArt(
 						t.sheet,
 						found.index,

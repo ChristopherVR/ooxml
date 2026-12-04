@@ -28,7 +28,7 @@ export function localCoreAliases(root: string): { find: RegExp; replacement: str
 		},
 		{ find: /^ooxml-ui\/pptx\/dom$/, replacement: resolve(base, 'src/ui/src/pptx/dom/index.ts') },
 		{
-			find: /^ooxml-ui\/(xlsx|docx|visio|teams)$/,
+			find: /^ooxml-ui\/(xlsx|docx|visio|teams|suite)$/,
 			replacement: resolve(base, 'src/ui/src/$1/index.ts'),
 		},
 		{ find: /^ooxml-ui\/([a-z]+)$/, replacement: resolve(base, 'src/ui/src/$1.ts') },

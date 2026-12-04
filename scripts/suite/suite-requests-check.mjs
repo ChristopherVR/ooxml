@@ -6,9 +6,9 @@
  * - New in each app loads neither the automation bundle nor the SmartArt definitions, which
  *   wait for an assistant request or a SmartArt;
  * - a new Word document, Excel workbook or Visio drawing loads no chart engine, which waits for a
- *   document with a chart; a new Word document no SmartArt engine or SmartArt UI, which wait for a
- *   document with SmartArt or Insert > SmartArt; and a new drawing no legacy binary reader, which
- *   waits for a .vsd file;
+ *   document with a chart; a new Word document or workbook no SmartArt engine or SmartArt UI, which
+ *   wait for a document with SmartArt or Insert > SmartArt; and a new drawing no legacy binary
+ *   reader, which waits for a .vsd file;
  * - no new document loads the collaboration runtime (Yjs), which waits for a document to be
  *   shared;
  * - a new PowerPoint deck loads no symbol face data, which waits for text in a symbol font, and no
@@ -36,7 +36,13 @@ const ENGINES = {
 		COLLABORATION,
 	],
 	// Excel's grid names `data-chart-series` itself; this text is the chart painter's own.
-	xlsx: [['the chart engine', 'charts are not drawn'], COLLABORATION],
+	xlsx: [
+		['the chart engine', 'charts are not drawn'],
+		['the SmartArt layout engine', 'DIAGRAM_LAYOUT_FAILED'],
+		['the SmartArt loader', 'DIAGRAM_DRAWING_ABSENT'],
+		['the SmartArt picker', 'office-ui-smartart-picker'],
+		COLLABORATION,
+	],
 	pptx: [
 		COLLABORATION,
 		// The start of the bundled symbol face's woff2 data (`src/ui/src/fonts/assets`).

@@ -14,7 +14,7 @@ import type {
 	DrawingTextParagraph,
 	DrawingTextSpacing,
 } from '../../drawingml/types';
-import { evaluatePresetShape, lookupPresetShape } from '../../geometry/preset-shape-evaluator';
+import { loadedXlsxGeometryKit } from '../geometry-engine';
 import { rotateDelta } from '../../geometry/element-transform';
 import type { ThemePalette } from '../model';
 import type { ShapeNode } from '../model-shapes';
@@ -350,8 +350,12 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 			fill: path.fill,
 			stroke: path.stroke,
 		}));
-	} else if (lookupPresetShape(node.geometry)) {
-		const evaluated = evaluatePresetShape(node.geometry, box.w, box.h, node.adjustments);
+	} else {
+		// A shape met before the geometry has loaded is drawn as its box until it repaints.
+		const geometry = loadedXlsxGeometryKit();
+		const evaluated = geometry?.lookupPresetShape(node.geometry)
+			? geometry.evaluatePresetShape(node.geometry, box.w, box.h, node.adjustments)
+			: undefined;
 		if (evaluated) {
 			paths = evaluated.paths;
 			fillNone = evaluated.fillNone;

@@ -45,6 +45,20 @@ export {
 	xlsxChartKit,
 	type XlsxChartKit,
 } from './chart-engine';
+export {
+	currentXlsxGeometryKit,
+	drawingNeedsGeometry,
+	loadXlsxGeometryEngine,
+	loadedXlsxGeometryKit,
+	onXlsxGeometryEngine,
+	prepareXlsxGeometryEngine,
+	type XlsxGeometryKit,
+} from './geometry-engine';
+export {
+	loadXlsxSmartArtEngine,
+	prepareXlsxSmartArtEngine,
+	type XlsxSmartArtKit,
+} from './smart-art-engine';
 export * from './embedded-chart-space';
 export * from './embedded-chart-ex-space';
 

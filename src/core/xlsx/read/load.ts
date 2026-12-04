@@ -5,6 +5,7 @@ import {
 } from '../../opc/index';
 import { resolveWorkbookInk } from './ink';
 import { loadXlsxChartEngine, packageHasCharts } from '../chart-engine';
+import { prepareXlsxGeometryEngine } from '../geometry-engine';
 import { detectDigitalSignatures } from '../../opc/signature/detection';
 import { parseRange } from '../address';
 import { readFilteredRows } from '../filter-rows';
@@ -185,6 +186,8 @@ export async function loadXlsx(
 	settleSlicers(workbook, warn);
 	const prepared = prepareWorkbookFormulas(workbook);
 	if (prepared) await prepared;
+	// Shapes, SmartArt and shaped pictures are drawn with the preset geometry: it loads only here.
+	await prepareXlsxGeometryEngine(workbook);
 	return workbook;
 }
 

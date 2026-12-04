@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The engine's registry is shared on globalThis by every copy of `chart-engine-state.ts`, and the
+// The engine's registry is shared on globalThis by every copy of `engine-state.ts`, and the
 // test setup has registered the kit; each test starts from a fresh, unloaded registry and module
 // graph, and puts the suite's back afterwards.
 const KEY = Symbol.for('ooxml-core.xlsx.chartEngine.v1');

@@ -138,44 +138,57 @@ const visioChartReaderInline: NonNullable<Options['esbuildPlugins']>[number] = {
 };
 
 /**
- * Excel's chart engine (`xlsx/chart-kit.ts`) is a dynamic import of `xlsx/chart-engine.ts`, so a
- * program compiled from source (the suite) downloads it only for a workbook with a chart. The
- * synchronous public APIs of the entries in `XLSX_CHART_API_ENTRIES` (`EditSession.addChart`, the
- * chart painters) need it registered, so their builds import it statically, in split builds too: it
- * registers itself as it is evaluated, and those entries keep working exactly as before. The other
- * entries that carry Excel code (the loader, collaboration, automation, Visio) only reach charts
- * through `loadXlsx` and `saveXlsx`, which load the engine first, so it stays a chunk of its own
- * there (or, in a build that does not split, code that runs on first use).
+ * Excel's engines (`xlsx/chart-kit.ts`, `smart-art-kit.ts`, `geometry-kit.ts`) are dynamic imports
+ * of their loaders (`xlsx/*-engine.ts`), so a program compiled from source (the suite) downloads
+ * one only for a workbook that holds such an object. The synchronous public APIs of the entries in
+ * `XLSX_ENGINE_API_ENTRIES` (`EditSession.addChart`, the shape painters) need them registered, so
+ * their builds import them statically, in split builds too: a kit registers itself as it is
+ * evaluated, and those entries keep working exactly as before. The other entries that carry Excel
+ * code (the loader, collaboration, automation, Visio) only reach them through `loadXlsx` and
+ * `saveXlsx`, which load what a workbook needs first, so they stay chunks of their own there (or,
+ * in a build that does not split, code that runs on first use). The SmartArt reader's part resolver
+ * (`xlsx/read/smart-art-resolve.ts`) is inlined in the same builds: they carry the SmartArt kit
+ * anyway, and as a chunk of its own it would only split the OPC and diagram modules it shares.
  */
-const XLSX_ENGINE_LOADER = /[\\/]xlsx[\\/]chart-engine\.ts$/;
-const xlsxChartEngineInline: NonNullable<Options['esbuildPlugins']>[number] = {
-	name: 'xlsx-chart-engine-inline',
+const XLSX_INLINED_IMPORTS: readonly { file: RegExp; module: string }[] = [
+	{
+		file: /[\\/]xlsx[\\/](?:chart|smart-art|geometry)-engine\.ts$/,
+		module: '(?:chart|smart-art|geometry)-kit',
+	},
+	{ file: /[\\/]xlsx[\\/]read[\\/]smart-art\.ts$/, module: 'smart-art-resolve' },
+];
+const moduleBinding = (name: string) => `__${name.replaceAll('-', '_')}`;
+const xlsxEngineInline: NonNullable<Options['esbuildPlugins']>[number] = {
+	name: 'xlsx-engine-inline',
 	setup(build) {
-		build.onLoad({ filter: XLSX_ENGINE_LOADER }, async ({ path }) => {
-			const source = await readFile(path, 'utf8');
-			const contents = source.replace(
-				/(?<!typeof )import\('\.\/chart-kit'\)/g,
-				'Promise.resolve(__xlsxChartKit)',
-			);
-			return {
-				contents: `import * as __xlsxChartKit from './chart-kit';\n${contents}`,
-				loader: 'ts',
-			};
-		});
+		for (const { file, module } of XLSX_INLINED_IMPORTS)
+			build.onLoad({ filter: file }, async ({ path }) => {
+				const source = await readFile(path, 'utf8');
+				const names = new Set<string>();
+				const dynamic = new RegExp(`(?<!typeof )import\\('\\./(${module})'\\)`, 'g');
+				const contents = source.replace(dynamic, (_, name: string) => {
+					names.add(name);
+					return `Promise.resolve(${moduleBinding(name)})`;
+				});
+				const imports = [...names].map(
+					(name) => `import * as ${moduleBinding(name)} from './${name}';\n`,
+				);
+				return { contents: imports.join('') + contents, loader: 'ts' };
+			});
 	},
 };
-const XLSX_CHART_API_ENTRIES = new Set([
+const XLSX_ENGINE_API_ENTRIES = new Set([
 	'index',
 	'xlsx/index',
 	'xlsx/ui/index',
 	'xlsx/embedded-chart',
 	'xlsx/pdf-export/index',
 ]);
-/** Adds the plugin above to every build of an entry in `XLSX_CHART_API_ENTRIES`. */
-const withXlsxChartEngineInline = (config: Options): Options => {
+/** Adds the plugin above to every build of an entry in `XLSX_ENGINE_API_ENTRIES`. */
+const withXlsxEngineInline = (config: Options): Options => {
 	const entries = config.entry && !Array.isArray(config.entry) ? Object.keys(config.entry) : [];
-	if (!entries.some((name) => XLSX_CHART_API_ENTRIES.has(name))) return config;
-	return { ...config, esbuildPlugins: [...(config.esbuildPlugins ?? []), xlsxChartEngineInline] };
+	if (!entries.some((name) => XLSX_ENGINE_API_ENTRIES.has(name))) return config;
+	return { ...config, esbuildPlugins: [...(config.esbuildPlugins ?? []), xlsxEngineInline] };
 };
 
 const xlsxEntries = {
@@ -594,5 +607,5 @@ const configs: Options[] = [
 ];
 
 export default defineConfig(
-	configs.map((config) => withSharedAreaEntries(withXlsxChartEngineInline(config))),
+	configs.map((config) => withSharedAreaEntries(withXlsxEngineInline(config))),
 );

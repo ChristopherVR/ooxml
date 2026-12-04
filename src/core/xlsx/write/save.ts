@@ -10,6 +10,7 @@ import { CONTENT_TYPES, SourceIndex } from '../read/package';
 import { PersonRegistry } from './comments';
 import { relativeTarget } from './drawing';
 import { prepareXlsxChartEngine } from '../chart-engine';
+import { prepareXlsxSmartArtEngine } from '../smart-art-engine';
 import { patchCarriedParts, workbookRefEdits } from './carried-refs';
 import { MetadataPlan, writeMetadataPart } from './metadata';
 import { PackageWriter, RelationshipSet } from './package-writer';
@@ -76,8 +77,9 @@ export async function saveXlsx(workbook: Workbook): Promise<Uint8Array> {
 	const xpath = pendingXPath(workbook);
 	if (xpath) await xpath;
 	if (!workbook.sheets.length) throw new Error('A workbook needs at least one sheet');
-	// The chart writer loads only for a workbook with a chart, or one loaded with chart parts.
-	await prepareXlsxChartEngine(workbook);
+	// The chart writer loads only for a workbook with a chart, or one loaded with chart parts, and
+	// the SmartArt writer only for an edited or inserted diagram.
+	await Promise.all([prepareXlsxChartEngine(workbook), prepareXlsxSmartArtEngine(workbook)]);
 	const source = workbook.source
 		? new SourceIndex(workbook.source.parts, workbook.source.archive)
 		: undefined;
