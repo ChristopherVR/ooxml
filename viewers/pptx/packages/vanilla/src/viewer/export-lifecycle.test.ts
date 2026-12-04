@@ -62,12 +62,11 @@ const {
 	};
 });
 
-vi.mock(import('./export'), () => ({
-	createRasterizeSlide,
-	createExportController,
-	createExportProgressModal,
-	createExportProgressUi,
-}));
+// The lifecycle imports each export module (not the barrel), so each is mocked.
+vi.mock(import('./export/rasterize-slide'), () => ({ createRasterizeSlide }) as never);
+vi.mock(import('./export/export-controller'), () => ({ createExportController }) as never);
+vi.mock(import('./export/export-progress-modal'), () => ({ createExportProgressModal }) as never);
+vi.mock(import('./export/export-progress-ui'), () => ({ createExportProgressUi }) as never);
 
 const { createExportLifecycle } = await import('./export-lifecycle');
 

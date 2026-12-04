@@ -17,15 +17,25 @@ const { runPdf, choosePdfExportSelection, createExportController } = vi.hoisted(
 	choosePdfExportSelection: vi.fn(),
 	createExportController: vi.fn((_deps: ExportControllerDeps) => ({})),
 }));
+// The lifecycle imports each export module (not the barrel), so each is mocked.
 vi.mock(
-	import('./export'),
+	import('./export/rasterize-slide'),
 	() =>
 		({
 			createRasterizeSlide: vi.fn(() => ({ mountSlide: vi.fn(), destroy: vi.fn() })),
-			createExportController,
-			createExportProgressModal: vi.fn(() => ({ open: vi.fn(), update: vi.fn(), close: vi.fn() })),
-			createExportProgressUi: vi.fn(() => ({ runPdf, cancel: vi.fn() })),
 		}) as never,
+);
+vi.mock(import('./export/export-controller'), () => ({ createExportController }) as never);
+vi.mock(
+	import('./export/export-progress-modal'),
+	() =>
+		({
+			createExportProgressModal: vi.fn(() => ({ open: vi.fn(), update: vi.fn(), close: vi.fn() })),
+		}) as never,
+);
+vi.mock(
+	import('./export/export-progress-ui'),
+	() => ({ createExportProgressUi: vi.fn(() => ({ runPdf, cancel: vi.fn() })) }) as never,
 );
 vi.mock(import('ooxml-ui/pptx'), async (importOriginal) => ({
 	...(await importOriginal()),

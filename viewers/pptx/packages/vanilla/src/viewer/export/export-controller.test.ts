@@ -332,6 +332,17 @@ describe('createExportController', () => {
 		expect(openPrintWindow.mock.calls[0][0]).toContain('<svg');
 	});
 
+	it('opens a prepared print in the call that started it, before any await', async () => {
+		const rasterizeSlide = vi.fn().mockResolvedValue(fakeCanvas()),
+			openPrintWindow = vi.fn((_html: string) => true),
+			controller = createExportController({ store: makeStore(2), rasterizeSlide });
+		// The Print dialog prepares the runner; the click that prints must still own the window.
+		await controller.preparePrint();
+		const printed = controller.print({ openPrintWindow });
+		expect(openPrintWindow).toHaveBeenCalledOnce();
+		await expect(printed).resolves.toBeTruthy();
+	});
+
 	it('routes GIF/video/print through the single-export guard', async () => {
 		let resolveFirst: (() => void) | undefined;
 		const rasterizeSlide = vi.fn().mockImplementation(

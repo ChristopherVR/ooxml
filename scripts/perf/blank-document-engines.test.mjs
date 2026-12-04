@@ -124,6 +124,7 @@ const ENGINES = {
 	"Word's collaboration bindings":
 		/^src\/core\/docx\/ui\/(?:collaboration|yjs-collaboration|yjs-presence|yjs-comments|yjs-media)\.ts$/,
 	'the chart editor': /^src\/core\/chart\/edit\/(?:intent|series|type)\./,
+	'the symbol face data': /^src\/ui\/src\/fonts\/assets\/symbol-fallback-data/,
 };
 
 const PRODUCTS = {
@@ -154,7 +155,7 @@ const PRODUCTS = {
 	},
 	PowerPoint: {
 		entry: 'viewers/pptx/packages/vanilla/src/viewer/PptxViewer.ts',
-		absent: ['the collaboration runtime'],
+		absent: ['the collaboration runtime', 'the symbol face data'],
 	},
 	Visio: {
 		entry: 'src/ui/src/visio/index.ts',

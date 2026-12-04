@@ -21,9 +21,7 @@ import type { PptxData } from 'pptx-viewer-core';
 
 import type { Store, ViewerState } from '../state';
 import type { ExportGifOptions } from './export-gif';
-import { runGifExport } from './export-gif';
 import type { PrintOptions } from './export-print';
-import { runPrint } from './export-print';
 import type {
 	ExportCaptureDeps,
 	ExportProgress,
@@ -32,7 +30,6 @@ import type {
 	RasterizeSlideToTiles,
 } from './export-types';
 import type { ExportVideoOptions } from './export-video';
-import { runVideoExport } from './export-video';
 import type { MountedCaptureSlide } from './rasterize-slide';
 
 // Re-exported so existing `./export-controller` importers keep working after
@@ -114,6 +111,11 @@ export interface ExportController {
 	exportVideo(options?: ExportVideoOptions): Promise<void>;
 	/** Assemble the printable document and open it in a print window. */
 	print(options?: PrintOptions): Promise<boolean>;
+	/**
+	 * Load the print runner (and the symbol face a print document carries) ahead of `print`, so
+	 * a print started from the Print dialog opens its window in the click that started it.
+	 */
+	preparePrint(): Promise<void>;
 	/** Serialize the deck to `pptx-viewer-json` and download it. */
 	exportJson(): void;
 }
@@ -185,6 +187,20 @@ export function createExportController(deps: ExportControllerDeps): ExportContro
 		getTranslator: deps.getTranslator,
 		getIncludeHiddenSlides: deps.getIncludeHiddenSlides,
 		getPrintHighQuality: deps.getPrintHighQuality,
+	};
+
+	type PrintModule = typeof import('./export-print');
+	let printModule: PrintModule | undefined;
+	let printLoad: Promise<PrintModule> | undefined;
+	const loadPrint = (): Promise<PrintModule> => {
+		printLoad ??= import('./export-print').then(
+			(module) => (printModule = module),
+			(error: unknown) => {
+				printLoad = undefined;
+				throw error;
+			},
+		);
+		return printLoad;
 	};
 
 	/** Run one export at a time; a call while one is in flight gets `fallback`. */
@@ -355,8 +371,23 @@ export function createExportController(deps: ExportControllerDeps): ExportContro
 		copySlideAsImage,
 		exportPdf,
 		exportJson,
-		exportGif: (options) => guarded(undefined, () => runGifExport(capture, options)),
-		exportVideo: (options) => guarded(undefined, () => runVideoExport(capture, options)),
-		print: (options) => guarded(false, () => runPrint(capture, options)),
+		// The GIF, video and print runners (and the symbol face print documents carry) load with
+		// their first use.
+		exportGif: (options) =>
+			guarded(undefined, async () => (await import('./export-gif')).runGifExport(capture, options)),
+		exportVideo: (options) =>
+			guarded(undefined, async () =>
+				(await import('./export-video')).runVideoExport(capture, options),
+			),
+		// A loaded runner is called in the same task, before any await, as the print window must be.
+		print: (options) =>
+			guarded(false, () =>
+				printModule
+					? printModule.runPrint(capture, options)
+					: loadPrint().then((module) => module.runPrint(capture, options)),
+			),
+		preparePrint: async () => {
+			await loadPrint();
+		},
 	};
 }

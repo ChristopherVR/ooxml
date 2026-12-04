@@ -39,6 +39,7 @@ const noopController: ExportController = {
 	exportGif: async () => undefined,
 	exportVideo: async () => undefined,
 	print: async () => false,
+	preparePrint: async () => undefined,
 };
 
 describe('createExportProgressUi', () => {

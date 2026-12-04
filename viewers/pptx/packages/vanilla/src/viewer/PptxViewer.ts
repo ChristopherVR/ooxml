@@ -1518,6 +1518,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 
 	openPrintDialog(): void {
 		if (this.customization.isDialogAvailable('print')) {
+			this.exporter.preparePrint();
 			this.parityWorkflows.openPrintDialog();
 		}
 	}

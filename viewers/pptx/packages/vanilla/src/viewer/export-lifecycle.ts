@@ -13,12 +13,11 @@ import type {
 	ExportVideoOptions,
 	PrintOptions,
 } from './export';
-import {
-	createExportController,
-	createExportProgressModal,
-	createExportProgressUi,
-	createRasterizeSlide,
-} from './export';
+// The modules, not the barrel: it also names the GIF, video and print runners, which load on use.
+import { createExportController } from './export/export-controller';
+import { createExportProgressModal } from './export/export-progress-modal';
+import { createExportProgressUi } from './export/export-progress-ui';
+import { createRasterizeSlide } from './export/rasterize-slide';
 import type { Translator } from './i18n';
 import type { ElementRendererRegistry } from './render';
 import type { Store, ViewerState } from './state';
@@ -102,6 +101,8 @@ export interface ExportLifecycle extends ViewerExportApi {
 	 * first, then the export. The programmatic `exportPdf()` never asks.
 	 */
 	exportPdfFromUi(): Promise<void>;
+	/** Load the print runner before a print the user is about to start (the Print dialog). */
+	preparePrint(): void;
 	/** Remove the off-screen capture stage from the DOM. */
 	destroy(): void;
 }
@@ -223,6 +224,9 @@ export function createExportLifecycle(deps: ExportLifecycleDeps): ExportLifecycl
 		exportGif: (options) => progressUi.runGif(options),
 		exportVideo: (options) => progressUi.runVideo(options),
 		print: (options) => controller.print(options),
+		preparePrint: () => {
+			controller.preparePrint().catch(() => undefined);
+		},
 		destroy: () => {
 			progressUi.cancel();
 			rasterizer.destroy();

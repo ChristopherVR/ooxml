@@ -10,7 +10,8 @@
  *   document with SmartArt or Insert > SmartArt; and a new drawing no legacy binary reader, which
  *   waits for a .vsd file;
  * - no new document loads the collaboration runtime (Yjs), which waits for a document to be
- *   shared.
+ *   shared;
+ * - a new PowerPoint deck loads no symbol face data, which waits for text in a symbol font.
  */
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
@@ -35,7 +36,11 @@ const ENGINES = {
 	],
 	// Excel's grid names `data-chart-series` itself; this text is the chart painter's own.
 	xlsx: [['the chart engine', 'charts are not drawn'], COLLABORATION],
-	pptx: [COLLABORATION],
+	pptx: [
+		COLLABORATION,
+		// The start of the bundled symbol face's woff2 data (`src/ui/src/fonts/assets`).
+		['the symbol face data', 'data:font/woff2;base64,d09GMgABAAAAATQE'],
+	],
 	vsdx: [
 		['the chart engine', 'data-chart-series'],
 		['the legacy binary readers', 'PowerPoint Document'],
