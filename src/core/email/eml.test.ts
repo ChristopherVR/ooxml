@@ -156,9 +156,32 @@ describe('parseEml', () => {
 			'<html>\n<p style="color: red">x</p>',
 			'name,email\nAnn,ann@example.test\n',
 			'Note: a\nthis is prose\nmore prose\n\nbody',
-			'Subject: x\u0001y\n\nbody',
+			`Subject: ${'\u0001\u0002\u0003\u0000'.repeat(4)}\n\nbody`,
 		])
 			expect(() => parseEml(encode(text)), text).toThrow(EmailFormatError);
+	});
+
+	it('reads a message whose header holds a stray control character, and drops it', () => {
+		const subject = parseEml(
+			encode('From: a@example.test\nSubject: before \u0013 after\nDate: x\n\nplain body'),
+		);
+		expect(subject.subject).toBe('before  after');
+		expect(subject.body.text).toBe('plain body');
+		const type = parseEml(
+			encode('Subject: s\nContent-Type: text/plain; charset=utf-8\u0001\u0002\n\nbody'),
+		);
+		expect(type.headers.find((field) => field.name === 'Content-Type')?.value).toBe(
+			'text/plain; charset=utf-8',
+		);
+		expect(type.body.text).toBe('body');
+		const empty = parseEml(
+			encode('From: Ann <ann@example.test>\nTo: Someone <\u0000>\nSubject: s\n\nbody'),
+		);
+		expect(empty.from).toEqual({ name: 'Ann', address: 'ann@example.test' });
+		expect(empty.subject).toBe('s');
+		expect(empty.body.text).toBe('body');
+		expect(empty.to).toEqual([{ name: 'Someone' }]);
+		for (const field of empty.headers) expect(field.value).not.toMatch(/[\u0000-\u0008]/);
 	});
 
 	it('reads any well-formed header block, indented or with fields mail rarely lists', () => {
