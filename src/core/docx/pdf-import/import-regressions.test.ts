@@ -219,3 +219,25 @@ describe('PDF import: one page of a longer PDF', () => {
 		expect(footers.some((xml) => xml.includes('Company name and street address'))).toBe(true);
 	});
 });
+
+describe('PDF import: running lines a point apart', () => {
+	it('takes page 1 into the header when its running line sits a point higher than on the other pages', async () => {
+		// A 6 pt bucket puts a baseline of 44.9 pt and one of 45.8 pt (from the top) on either side
+		// of its edge (7.48 and 7.63 rounded): page 1's line stayed in its body.
+		const body = (n: number) =>
+			Array.from({ length: 30 }, (_, i) =>
+				text(70.8, 740 - i * 14.5, `Lorem ipsum dolor sit amet ${i + 1} on page ${n}.`),
+			).join('');
+		const pages = [1, 2, 3].map(
+			(n) =>
+				text(n === 1 ? 469.2 : 464.7, 841.9 - (n === 1 ? 44.9 : 45.8), `Page ${n} of 3`) + body(n),
+		);
+		const zip = await JSZip.loadAsync((await convertPdf(a4Pdf(pages))).docx);
+		const document = await zip.file('word/document.xml')!.async('string');
+		expect(document).not.toContain('Page 1 of 3');
+		const headers = await Promise.all(
+			zip.file(/^word\/header\d*\.xml$/).map((file) => file.async('string')),
+		);
+		expect(headers.some((xml) => xml.includes('PAGE'))).toBe(true);
+	});
+});
