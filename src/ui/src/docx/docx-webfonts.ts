@@ -16,7 +16,8 @@
  */
 import type { DocumentModel } from 'ooxml-core/docx';
 import type { Transaction } from 'prosemirror-state';
-import { ReplaceStep } from 'prosemirror-transform';
+import { Mark } from 'prosemirror-model';
+import { ReplaceAroundStep, ReplaceStep, type Step } from 'prosemirror-transform';
 import { collectDocxWebfontRuns } from 'ooxml-core/docx/layout';
 import {
 	resolveGoogleFontsCss2Base,
@@ -63,13 +64,42 @@ export type DocxWebfontWaitOptions = Pick<
 let instances = 0;
 
 /**
- * Whether `transactions` only replaced content (typing, deleting, pasting, splitting paragraphs):
- * no mark, attribute or wrapping step that could pick a new font.
+ * Whether `transactions` only replaced content (typing, deleting, pasting, splitting paragraphs,
+ * and undoing any of them): no mark, attribute or wrapping step that could pick a new font.
  */
 export function replacesTextOnly(transactions: readonly Transaction[]): boolean {
 	return transactions.every((transaction) =>
-		transaction.steps.every((step) => step instanceof ReplaceStep),
+		transaction.steps.every(
+			(step, index) => step instanceof ReplaceStep || renamesNode(transaction, step, index),
+		),
 	);
+}
+
+/**
+ * Whether `step` gave one node a new id and nothing else, as the editor does to the second half
+ * of a split paragraph (`setNodeMarkup`); undoing a split brings the step back.
+ */
+function renamesNode(transaction: Transaction, step: Step, index: number): boolean {
+	if (!(step instanceof ReplaceAroundStep)) return false;
+	const { from, to, gapFrom, gapTo, insert, slice } = step;
+	const before = transaction.docs[index]?.nodeAt(from);
+	const after = slice.content.firstChild;
+	if (
+		!before ||
+		!after ||
+		slice.content.childCount !== 1 ||
+		slice.openStart ||
+		slice.openEnd ||
+		insert !== 1 ||
+		gapFrom !== from + 1 ||
+		gapTo !== to - 1 ||
+		to !== from + before.nodeSize ||
+		after.type !== before.type ||
+		!Mark.sameSet(after.marks, before.marks)
+	)
+		return false;
+	const keys = new Set([...Object.keys(before.attrs), ...Object.keys(after.attrs)]);
+	return [...keys].every((key) => key === 'id' || before.attrs[key] === after.attrs[key]);
 }
 
 /** How long editing must pause before the document's fonts are checked again. */

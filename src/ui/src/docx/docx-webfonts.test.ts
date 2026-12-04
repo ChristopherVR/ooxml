@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDocument, saveDocx, type DocumentModel } from 'ooxml-core/docx';
 import { resetWebfontSessionCache } from '../fonts/webfonts';
-import { EditorState } from 'prosemirror-state';
+import { history, undo } from 'prosemirror-history';
+import { EditorState, type Transaction } from 'prosemirror-state';
 import {
 	DocxWebfonts,
 	docxGoogleFontsBase,
@@ -159,5 +160,28 @@ describe('Word webfont option', () => {
 		expect(replacesTextOnly([state.tr.setNodeMarkup(0, undefined, { align: 'center' })])).toBe(
 			false,
 		);
+	});
+
+	it('takes a split, its new paragraph id and their undo as text replacement', () => {
+		const state = EditorState.create({
+			doc: modelToDoc(calibriDocument()),
+			plugins: [history()],
+		});
+		const split = state.apply(state.tr.split(2));
+		const second = split.doc.child(1);
+		const renamed = split.tr.setNodeMarkup(split.doc.child(0).nodeSize, undefined, {
+			...second.attrs,
+			id: 'p-edit-1',
+		});
+		expect(replacesTextOnly([state.tr.split(2), renamed])).toBe(true);
+		let undone: Transaction | undefined;
+		undo(split.apply(renamed), (tr) => (undone = tr));
+		expect(undone && replacesTextOnly([undone])).toBe(true);
+		const restyled = split.tr.setNodeMarkup(split.doc.child(0).nodeSize, undefined, {
+			...second.attrs,
+			id: 'p-edit-1',
+			style: 'Heading1',
+		});
+		expect(replacesTextOnly([restyled])).toBe(false);
 	});
 });
