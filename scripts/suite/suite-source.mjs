@@ -95,7 +95,9 @@ export function packageSources(root) {
 			commandStrings ??= await commandTables(root, esbuild);
 		},
 		resolveId(id) {
-			return sourceOf(root, id);
+			// Vite spells the modules it resolves with forward slashes; a Windows path here would be a
+			// second id for the same file, and the module would be bundled (and run) twice.
+			return sourceOf(root, id)?.replaceAll('\\', '/');
 		},
 		async load(id) {
 			if (id.endsWith('.css?raw')) {

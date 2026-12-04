@@ -51,6 +51,18 @@ test('entries resolve to the module their package build bundles', () => {
 	assert.equal(sourceOf(ROOT, 'ooxml-core-extra'), undefined);
 });
 
+test('the plugin resolves to the forward-slash ids Vite gives the same files', () => {
+	// A Windows path would be a second id for a module Vite also reaches by a relative import,
+	// and the suite would bundle that module twice (43 modules did, xlsx/index.ts among them).
+	const plugin = packageSources(ROOT);
+	for (const id of ['ooxml-core/opc', 'ooxml-ui/xlsx', '#xpath-runtime']) {
+		const resolved = plugin.resolveId(id);
+		assert.ok(!resolved.includes('\\'), resolved);
+		assert.equal(resolved, sourceOf(ROOT, id).replaceAll('\\', '/'));
+	}
+	assert.equal(plugin.resolveId('lit'), undefined);
+});
+
 test('component styles load as minified text', async () => {
 	const dir = mkdtempSync(join(tmpdir(), 'ooxml-suite-css-'));
 	try {
