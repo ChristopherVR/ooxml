@@ -138,4 +138,139 @@ describe('parseEml', () => {
 	it('chooses the reader by the first bytes', () => {
 		expect(parseEmail(encode(SAMPLE_EML)).format).toBe('eml');
 	});
+
+	it('refuses bytes that are not a message, such as a PDF or random binary', () => {
+		const pdf = encode(
+			'%PDF-1.7\n%\u00e2\u00e3\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer: x\n',
+		);
+		expect(() => parseEml(pdf)).toThrow(EmailFormatError);
+		expect(() => parseEmail(pdf)).toThrow(EmailFormatError);
+		let seed = 7;
+		const noise = Uint8Array.from(
+			{ length: 4096 },
+			() => (seed = (seed * 1103515245 + 12345) >>> 0) >>> 24,
+		);
+		expect(() => parseEmail(noise)).toThrow(EmailFormatError);
+		for (const text of [
+			'<!DOCTYPE html>\n<html><body>x</body></html>',
+			'<html>\n<p style="color: red">x</p>',
+			'name,email\nAnn,ann@example.test\n',
+			'Note: a\nthis is prose\nmore prose\n\nbody',
+			'Subject: x\u0001y\n\nbody',
+		])
+			expect(() => parseEml(encode(text)), text).toThrow(EmailFormatError);
+	});
+
+	it('reads any well-formed header block, indented or with fields mail rarely lists', () => {
+		expect(parseEml(encode('  Subject: indented\nTo: a@example.test\n\nbody')).subject).toBe(
+			'indented',
+		);
+		const status = parseEml(encode('Status: RO\nEnvelope-to: x\n\nbody'));
+		expect(status.headers.map((field) => field.name)).toEqual(['Status', 'Envelope-to']);
+		expect(status.body.text).toBe('body');
+		const attached = parseEml(
+			encode(`Subject: outer
+Content-Type: multipart/mixed; boundary="m"
+
+--m
+Content-Type: message/rfc822
+
+Status: RO
+Envelope-to: x
+
+inner body
+--m--
+`),
+		);
+		expect(attached.attachments[0]?.message?.body.text).toContain('inner body');
+	});
+
+	it('reads a message after a byte order mark or an mbox separator line', () => {
+		const bom = Uint8Array.from([0xef, 0xbb, 0xbf, ...encode('Subject: Hi\n\nbody')]);
+		expect(parseEml(bom).subject).toBe('Hi');
+		expect(
+			parseEml(encode('From a@example.test Mon Jan  1 12:00:00 2024\nSubject: Hi\n\nb')).subject,
+		).toBe('Hi');
+		const field = parseEml(encode('From : ann@example.test\nSubject: Hi\n\nb'));
+		expect(field.from).toEqual({ address: 'ann@example.test' });
+	});
+
+	it('keeps every author of a From field', () => {
+		const result = parseEml(
+			encode('From: Ann <ann@example.test>, bob@example.test\nSubject: s\n\nb'),
+		);
+		expect(result.from).toEqual({ name: 'Ann', address: 'ann@example.test' });
+		expect(result.authors).toEqual([result.from, { address: 'bob@example.test' }]);
+		expect(parseEml(encode('From: ann@example.test\n\nb')).authors).toBeUndefined();
+	});
+
+	it('prints every text/html part of a mixed message, an alternative still replacing', () => {
+		const result = parseEml(
+			encode(`Subject: two
+Content-Type: multipart/mixed; boundary="m"
+
+--m
+Content-Type: multipart/alternative; boundary="a"
+
+--a
+Content-Type: text/html
+
+<p>plain-alt</p>
+--a
+Content-Type: text/html
+
+<p>first</p>
+--a--
+--m
+Content-Type: text/html
+
+<p>second</p>
+--m--
+`),
+		);
+		expect(result.body.html).toContain('first');
+		expect(result.body.html).toContain('second');
+		expect(result.body.html).not.toContain('plain-alt');
+		expect(result.attachments).toEqual([]);
+	});
+
+	it('keeps plain-text parts beside an HTML alternative, in order', () => {
+		const result = parseEml(
+			encode(`Subject: three
+Content-Type: multipart/mixed; boundary="m"
+
+--m
+Content-Type: text/plain
+
+intro <one> & two
+--m
+Content-Type: multipart/alternative; boundary="a"
+
+--a
+Content-Type: text/plain
+
+alt text
+--a
+Content-Type: multipart/related; boundary="r"
+
+--r
+Content-Type: text/html
+
+<p>alt html</p>
+--r--
+--a--
+--m
+Content-Type: text/plain
+
+footer
+--m--
+`),
+		);
+		const html = result.body.html ?? '';
+		expect(html).toContain('intro &lt;one&gt; &amp; two');
+		expect(html.indexOf('intro')).toBeLessThan(html.indexOf('alt html'));
+		expect(html.indexOf('alt html')).toBeLessThan(html.indexOf('footer'));
+		expect(html).not.toContain('alt text');
+		expect(result.body.text).toBe('intro <one> & two\n\nalt text\n\nfooter');
+	});
 });

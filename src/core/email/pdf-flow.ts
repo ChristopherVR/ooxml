@@ -1,21 +1,19 @@
-// Lays the printed message out on pages: wrapped lines of styled runs, list markers, quotes,
-// rules and pictures, measured with the same fonts that paint them (`staticPdfText`).
+// Puts laid-out slices on pages and paints them: text is measured with the fonts that paint
+// the page (`staticPdfText`), then rectangles, pictures and link annotations. A slice that does
+// not fit below the cursor starts a new page, and one taller than a page is cut between lines.
 
-import type { PdfFontSet, PdfImageResource, PdfVectorPage } from '../pdf/write/index';
-import type { EmailTextStyle } from './html-flow';
+import type { PdfFontSet, PdfVectorPage } from '../pdf/write/index';
+import { cutSlice, type Op, type Run, type Slice } from './layout-ops';
 
 /** The PDF writer entry, loaded by `exportEmailPdf` on first use. */
 export type PdfWriter = typeof import('../pdf/write/index');
+
+export type { Run } from './layout-ops';
 
 export interface FlowFonts {
 	fonts: PdfFontSet;
 	family: string;
 	monospace: string;
-}
-
-export interface Run extends EmailTextStyle {
-	text: string;
-	size: number;
 }
 
 export interface Box {
@@ -24,18 +22,11 @@ export interface Box {
 	margin: number;
 }
 
-const INK = { r: 0, g: 0, b: 0 };
-const LINK = { r: 0.02, g: 0.39, b: 0.76 };
-const RULE = { r: 0.6, g: 0.6, b: 0.6 };
-
-const hexColor = (hex: string | undefined) =>
-	hex && /^[0-9a-f]{6}$/i.test(hex)
-		? {
-				r: parseInt(hex.slice(0, 2), 16) / 255,
-				g: parseInt(hex.slice(2, 4), 16) / 255,
-				b: parseInt(hex.slice(4, 6), 16) / 255,
-			}
-		: undefined;
+const rgb = (hex: string) => ({
+	r: parseInt(hex.slice(0, 2), 16) / 255,
+	g: parseInt(hex.slice(2, 4), 16) / 255,
+	b: parseInt(hex.slice(4, 6), 16) / 255,
+});
 
 export class PdfFlow {
 	readonly pages: PdfVectorPage[] = [];
@@ -43,6 +34,7 @@ export class PdfFlow {
 	y = 0;
 	missingGlyphs = false;
 	readonly #cache = new Map<string, number>();
+	readonly #families = new Map<string, string>();
 	constructor(
 		readonly writer: PdfWriter,
 		readonly box: Box,
@@ -57,6 +49,9 @@ export class PdfFlow {
 	get contentWidth(): number {
 		return this.box.width - 2 * this.box.margin;
 	}
+	get contentHeight(): number {
+		return this.box.height - 2 * this.box.margin;
+	}
 	get bottom(): number {
 		return this.box.height - this.box.margin;
 	}
@@ -69,20 +64,35 @@ export class PdfFlow {
 		this.pages.push(this.page);
 		this.y = this.box.margin;
 	}
-	/** Start a new page unless `height` fits below the cursor (a taller box goes on a fresh page). */
-	ensure(height: number): void {
-		if (this.y + height > this.bottom && this.y > this.box.margin + 0.01) this.newPage();
+	/**
+	 * The family to write a run in: a listed family when `fonts` supplies it, else the default
+	 * family when supplied (so PDF/A stays fully embedded), else the listed one, which a standard
+	 * PDF font stands in for.
+	 */
+	family(run: Pick<Run, 'family' | 'monospace'>): string {
+		if (run.monospace) return this.fonts.monospace;
+		const listed = run.family;
+		if (!listed) return this.fonts.family;
+		let family = this.#families.get(listed);
+		if (family === undefined) {
+			const set = this.fonts.fonts;
+			family = set.has(listed) || !set.has(this.fonts.family) ? listed : this.fonts.family;
+			if (/^\s*(sans-serif|system-ui|inherit|initial)\s*$/i.test(listed))
+				family = this.fonts.family;
+			if (this.#families.size < 1000) this.#families.set(listed, family);
+		}
+		return family;
 	}
-	#style(run: Run) {
+	#style(run: Run, scale = 1) {
 		return {
-			family: run.monospace ? this.fonts.monospace : this.fonts.family,
-			size: run.size,
+			family: this.family(run),
+			size: run.size * scale,
 			bold: !!run.bold,
 			italic: !!run.italic,
 		};
 	}
 	measure(run: Run): number {
-		const key = `${run.monospace ? 1 : 0}${run.bold ? 1 : 0}${run.italic ? 1 : 0}${run.size}|${run.text}`;
+		const key = `${run.monospace ? 1 : 0}${run.bold ? 1 : 0}${run.italic ? 1 : 0}${run.size}|${run.family ?? ''}|${run.text}`;
 		let width = this.#cache.get(key);
 		if (width === undefined) {
 			width = this.writer.staticPdfText(run.text, this.#style(run), this.fonts.fonts).width;
@@ -90,125 +100,76 @@ export class PdfFlow {
 		}
 		return width;
 	}
-	/** Paint one line of runs at `x`; the cursor moves down by the line height. */
-	line(runs: readonly Run[], x: number, size: number): void {
-		const height = size * 1.25;
-		this.ensure(height);
-		const baseline = this.y + size * 0.95;
-		const page = this.page;
-		for (const run of runs) {
-			const text = this.writer.staticPdfText(run.text, this.#style(run), this.fonts.fonts);
-			if (text.missingGlyphs) this.missingGlyphs = true;
-			const color = run.href ? LINK : (hexColor(run.color) ?? INK);
-			page.fillColor(color.r, color.g, color.b);
-			text.paint(page, x, baseline);
-			const width = text.width;
-			if (run.underline || run.strike) {
-				const at = run.strike ? baseline - run.size * 0.3 : baseline + run.size * 0.12;
-				page.fillColor(color.r, color.g, color.b);
-				page.rect(x, at, width, Math.max(0.5, run.size / 18));
-				page.op('f');
+	/** Put `slice` on the page below the cursor, scaled by `scale`, from the content's left edge. */
+	place(slice: Slice, scale = 1): void {
+		let current = slice;
+		for (;;) {
+			const height = current.height * scale;
+			if (!current.ops.length) {
+				// Blank space never starts a page.
+				this.y = Math.min(this.y + height, this.bottom);
+				return;
 			}
-			if (run.href && /^(?:https?|mailto):/i.test(run.href) && run.href.length <= 2048) {
-				const top = this.box.height - this.y;
-				page.annotate({
-					kind: 'link',
-					rect: [x, top - height, x + width, top],
-					uri: run.href,
-				});
+			if (this.y + height <= this.bottom + 0.01) {
+				this.#paint(current.ops, scale);
+				this.y += height;
+				return;
 			}
-			x += width;
-		}
-		this.y += height;
-	}
-	/** A horizontal rule across the content width. */
-	rule(thickness = 0.75, color = RULE): void {
-		this.ensure(thickness + 6);
-		this.y += 3;
-		this.page.fillColor(color.r, color.g, color.b);
-		this.page.rect(this.left, this.y, this.contentWidth, thickness);
-		this.page.op('f');
-		this.y += thickness + 3;
-	}
-	/** A picture scaled to fit the content box, keeping its aspect ratio. */
-	image(resource: PdfImageResource, x: number, maxWidth: number, width?: number, height?: number) {
-		const natural = { w: (width ?? resource.width) * 0.75, h: (height ?? resource.height) * 0.75 };
-		if (width && !height) natural.h = (width * 0.75 * resource.height) / resource.width;
-		if (height && !width) natural.w = (height * 0.75 * resource.width) / resource.height;
-		const maxHeight = this.bottom - this.box.margin;
-		const scale = Math.min(1, maxWidth / natural.w, maxHeight / natural.h);
-		const w = natural.w * scale;
-		const h = natural.h * scale;
-		if (!(w > 0 && h > 0)) return;
-		this.ensure(h);
-		const page = this.page;
-		page.save();
-		page.concat([w, 0, 0, -h, x, this.y + h]);
-		page.drawImage(resource);
-		page.restore();
-		this.y += h + 2;
-	}
-}
-
-/**
- * Break runs into lines no wider than `width`: at spaces, and inside a word only when the word
- * alone is wider than the line.
- */
-export function breakLines(flow: PdfFlow, runs: readonly Run[], width: number): Run[][] {
-	const lines: Run[][] = [[]];
-	let used = 0;
-	const push = (piece: Run, pieceWidth: number) => {
-		const line = lines[lines.length - 1]!;
-		const last = line.at(-1);
-		if (last && sameStyle(last, piece)) last.text += piece.text;
-		else line.push({ ...piece });
-		used += pieceWidth;
-	};
-	const newLine = () => {
-		trimEnd(lines[lines.length - 1]!);
-		lines.push([]);
-		used = 0;
-	};
-	for (const run of runs) {
-		for (const word of run.text.match(/\S+\s*|\s+/gu) ?? []) {
-			const piece = { ...run, text: word };
-			const full = flow.measure(piece);
-			const bare = flow.measure({ ...run, text: word.trimEnd() });
-			if (used > 0 && used + bare > width) {
-				newLine();
-				if (!word.trim()) continue;
-			}
-			if (bare <= width) {
-				push(piece, full);
+			const atTop = this.y <= this.box.margin + 0.01;
+			if (
+				!atTop &&
+				(height <= this.contentHeight || this.bottom - this.y < this.contentHeight * 0.15)
+			) {
+				this.newPage();
 				continue;
 			}
-			for (const character of word) {
-				const glyph = { ...run, text: character };
-				const advance = flow.measure(glyph);
-				if (used > 0 && used + advance > width) newLine();
-				push(glyph, advance);
+			const [first, rest] = cutSlice(current, (this.bottom - this.y) / scale);
+			if (!first.ops.length && !atTop) {
+				this.newPage();
+				continue;
 			}
+			this.#paint(first.ops, scale);
+			this.newPage();
+			current = rest;
 		}
 	}
-	trimEnd(lines[lines.length - 1]!);
-	return lines;
-}
-
-const sameStyle = (a: Run, b: Run) =>
-	a.size === b.size &&
-	!!a.bold === !!b.bold &&
-	!!a.italic === !!b.italic &&
-	!!a.underline === !!b.underline &&
-	!!a.strike === !!b.strike &&
-	!!a.monospace === !!b.monospace &&
-	a.color === b.color &&
-	a.href === b.href;
-
-function trimEnd(line: Run[]): void {
-	while (line.length) {
-		const last = line[line.length - 1]!;
-		last.text = last.text.trimEnd();
-		if (last.text) return;
-		line.pop();
+	#paint(ops: readonly Op[], scale: number): void {
+		const page = this.page;
+		const left = this.left;
+		const top = this.y;
+		for (const op of ops) {
+			const x = left + op.x * scale;
+			const y = top + op.y * scale;
+			if (op.kind === 'rect') {
+				const color = rgb(op.color);
+				page.fillColor(color.r, color.g, color.b);
+				page.rect(x, y, op.w * scale, op.h * scale);
+				page.op('f');
+			} else if (op.kind === 'text') {
+				const text = this.writer.staticPdfText(
+					op.run.text,
+					this.#style(op.run, scale),
+					this.fonts.fonts,
+				);
+				if (text.missingGlyphs) this.missingGlyphs = true;
+				const color = rgb(op.color);
+				page.fillColor(color.r, color.g, color.b);
+				text.paint(page, x, y);
+			} else if (op.kind === 'image') {
+				const w = op.w * scale;
+				const h = op.h * scale;
+				page.save();
+				page.concat([w, 0, 0, -h, x, y + h]);
+				page.drawImage(op.resource);
+				page.restore();
+			} else if (/^(?:https?|mailto):/i.test(op.uri) && op.uri.length <= 2048) {
+				const pdfTop = this.box.height - y;
+				page.annotate({
+					kind: 'link',
+					rect: [x, pdfTop - op.h * scale, x + op.w * scale, pdfTop],
+					uri: op.uri,
+				});
+			}
+		}
 	}
 }

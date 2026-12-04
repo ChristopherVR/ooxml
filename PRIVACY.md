@@ -324,6 +324,10 @@ state. Omit the collaboration configuration or leave the room to keep future edi
 - linked (external) pictures are not fetched (Word and Excel download them on open, so this is
   stricter than those applications; see
   [docs/shared/external-content.md](docs/shared/external-content.md));
+- mail bodies (`ooxml-core/email`) load nothing: `exportEmailPdf` prints only pictures the
+  message carries (`cid:` and `data:`), and `exportEmailHtml` removes remote pictures, style
+  sheet URLs, scripts, forms and frames and writes a Content Security Policy that blocks every
+  request, so opening or printing its document contacts no server;
 - external workbook links, Visio data record sets and linked chart data are kept but never
   refreshed; Excel web queries and `WEBSERVICE` are not evaluated (the editor passes no
   `WEBSERVICE` provider, so the formula keeps a value saved with the file or shows `#NAME?`);

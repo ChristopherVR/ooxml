@@ -21,6 +21,14 @@ interface Context {
 	source: string;
 	budget: EmailBudget;
 	message: EmailMessage;
+	/** The body's pieces in order: one per text part, or per alternative group. */
+	segments: Segment[];
+}
+
+/** A text part, or the versions of one content that a `multipart/alternative` offers. */
+interface Segment {
+	text?: string;
+	html?: string;
 }
 
 /** Parse an `.eml` file (RFC 5322 / MIME). Throws `EmailLimitError` past a limit. */
@@ -30,7 +38,36 @@ export function parseEml(input: Uint8Array | ArrayBuffer, options: EmailReadOpti
 	budget.input(bytes.length);
 	if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0)
 		throw new EmailFormatError('This is an Outlook .msg file; read it with parseMsg.');
-	return parseMessage(latin1(bytes), budget, 0);
+	let source = latin1(bytes);
+	// A UTF-8 byte order mark, and the `From sender date` separator line of an mbox export,
+	// precede the header. `From : x` is a header field, not a separator.
+	if (source.startsWith('\xef\xbb\xbf')) source = source.slice(3);
+	if (/^From [^\s:]\S* /.test(source))
+		source = source.slice(source.indexOf('\n') + 1 || source.length);
+	return parseMessage(source, budget, 0);
+}
+
+/** A header field line: a name of printable ASCII other than the colon, then a colon. */
+const FIELD_LINE = /^[\x21-\x39\x3b-\x7e]{1,76}[ \t]*:/;
+
+/**
+ * Whether `section` reads as an RFC 5322 header: it starts with a field (white space before it is
+ * tolerated), has no control characters, and nearly every line is a field or a folded
+ * continuation of one. A PDF, a picture, HTML, CSV or random bytes do not.
+ */
+function isMailHeader(section: string): boolean {
+	if (/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(section)) return false;
+	const lines = section.split(/\r?\n/);
+	if (!FIELD_LINE.test(lines[0]!.replace(/^[ \t]+/, ''))) return false;
+	let fields = 1;
+	let other = 0;
+	for (let index = 1; index < lines.length; index++) {
+		const line = lines[index]!;
+		if (/^[ \t]/.test(line)) continue;
+		if (FIELD_LINE.test(line)) fields++;
+		else other++;
+	}
+	return other * 4 <= fields;
 }
 
 function parseMessage(source: string, budget: EmailBudget, depth: number): EmailMessage {
@@ -38,7 +75,8 @@ function parseMessage(source: string, budget: EmailBudget, depth: number): Email
 	budget.part();
 	const { headerEnd, bodyStart } = splitWindow(source, 0, source.length, budget);
 	const headers = parseHeaderFields(source.slice(0, headerEnd));
-	if (!headers.length) throw new EmailFormatError('The file has no message header fields.');
+	if (!headers.length || !isMailHeader(source.slice(0, headerEnd)))
+		throw new EmailFormatError('The file has no message header fields.');
 	const message: EmailMessage = {
 		format: 'eml',
 		subject: decodeEncodedWords(headerValue(headers, 'subject') ?? ''),
@@ -51,15 +89,33 @@ function parseMessage(source: string, budget: EmailBudget, depth: number): Email
 		warnings: [],
 	};
 	budget.recipients(message.to.length + message.cc.length + message.bcc.length);
-	const from = parseAddressList(headerValue(headers, 'from') ?? headerValue(headers, 'sender'))[0];
-	if (from) message.from = from;
+	const authors = parseAddressList(headerValue(headers, 'from') ?? headerValue(headers, 'sender'));
+	if (authors[0]) message.from = authors[0];
+	if (authors.length > 1) message.authors = authors.slice(0, 64);
 	const date = parseMailDate(headerValue(headers, 'date'));
 	if (date) message.date = date;
-	const context: Context = { source, budget, message };
-	walkPart(context, headers, bodyStart, source.length, depth, false);
+	const context: Context = { source, budget, message, segments: [] };
+	walkPart(context, headers, bodyStart, source.length, depth, undefined);
+	composeBody(message, context.segments);
 	markInlineAttachments(message);
 	return message;
 }
+
+/**
+ * The body from its pieces in order. The plain text joins every piece that has one; when any
+ * piece is HTML, the HTML body joins every piece, a plain-text-only one written as preformatted
+ * text, so an introduction or footer beside an HTML alternative is still printed.
+ */
+function composeBody(message: EmailMessage, segments: readonly Segment[]): void {
+	const texts = segments.flatMap((segment) => (segment.text === undefined ? [] : [segment.text]));
+	if (texts.length) Object.assign(message.body, { text: texts.join('\n\n'), textSource: 'text' });
+	if (!segments.some((segment) => segment.html !== undefined)) return;
+	const html = segments.map((segment) => segment.html ?? textAsHtml(segment.text ?? '')).join('\n');
+	Object.assign(message.body, { html, htmlSource: 'html' });
+}
+
+const textAsHtml = (text: string) =>
+	`<div style="white-space:pre-wrap">${text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`;
 
 /** Header section bounds, searched only within the header size limit. */
 function splitWindow(source: string, from: number, to: number, budget: EmailBudget) {
@@ -75,7 +131,7 @@ function walkPart(
 	start: number,
 	end: number,
 	depth: number,
-	inAlternative: boolean,
+	group: Segment | undefined,
 ): void {
 	const { message, budget, source } = context;
 	budget.depth(depth);
@@ -86,12 +142,17 @@ function walkPart(
 		if (!boundary) {
 			message.warnings.push(`A ${mime} part has no boundary; it was read as text.`);
 		} else {
-			const alternative = mime === 'multipart/alternative';
+			// An alternative's versions replace each other within its own group only; parts of
+			// any other multipart (a related HTML part inside an alternative too) join their group.
+			const alternative: Segment | undefined = mime === 'multipart/alternative' ? {} : undefined;
 			for (const part of splitMultipart(source, start, end, boundary, budget)) {
 				const split = splitWindow(source, part.start, part.end, budget);
 				const childHeaders = parseHeaderFields(source.slice(part.start, split.headerEnd));
-				walkPart(context, childHeaders, split.bodyStart, part.end, depth + 1, alternative);
+				walkPart(context, childHeaders, split.bodyStart, part.end, depth + 1, alternative ?? group);
 			}
+			if (alternative && group) Object.assign(group, alternative);
+			else if (alternative && (alternative.text !== undefined || alternative.html !== undefined))
+				context.segments.push(alternative);
 			return;
 		}
 	}
@@ -104,14 +165,12 @@ function walkPart(
 	const warn = (text: string) => message.warnings.push(text);
 	if (!isAttachment && (mime === 'text/plain' || mime === 'text/html')) {
 		const key = mime === 'text/html' ? 'html' : 'text';
-		if (message.body[key] === undefined || inAlternative) {
-			let text = decodeText(bytes, type.params.get('charset'), warn);
-			if (key === 'text' && type.params.get('format')?.toLowerCase() === 'flowed')
-				text = unflow(text, type.params.get('delsp')?.toLowerCase() === 'yes');
-			if (key === 'html') Object.assign(message.body, { html: text, htmlSource: 'html' });
-			else Object.assign(message.body, { text, textSource: 'text' });
-			return;
-		}
+		let text = decodeText(bytes, type.params.get('charset'), warn);
+		if (key === 'text' && type.params.get('format')?.toLowerCase() === 'flowed')
+			text = unflow(text, type.params.get('delsp')?.toLowerCase() === 'yes');
+		if (group) group[key] = text;
+		else context.segments.push({ [key]: text });
+		return;
 	}
 	budget.attachment();
 	const contentId = headerValue(headers, 'content-id')?.trim().replace(/^<|>$/g, '');

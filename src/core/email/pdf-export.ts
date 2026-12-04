@@ -38,6 +38,11 @@ export interface EmailPdfOptions {
 	timeZone?: string;
 	/** Print Bcc recipients when the message has them; false by default, as Outlook does. */
 	includeBcc?: boolean;
+	/**
+	 * Print background colours of the body, tables, cells and button-styled links; true by
+	 * default. Either way, text whose colour would vanish on the page is printed black.
+	 */
+	backgrounds?: boolean;
 	/** Stop with a RangeError past this many pages; 2000 by default. */
 	maxPages?: number;
 	/** The PDF creation date; now by default. */
