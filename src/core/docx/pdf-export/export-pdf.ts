@@ -30,11 +30,8 @@ import type { PdfFontFile, PdfPairKerning } from '../../pdf/write/pdf-embedded-f
 import { DocxPdfFontSet } from './pdf-font-set';
 import { buildVectorPdf, PdfVectorPage, type PdfVectorOptions } from '../../pdf/write/pdf-vector';
 import { DocxPdfFontFiles } from './font-files';
-import {
-	createEstimatedMeasurer,
-	createFontFileMeasurer,
-	type FontFileMeasurer,
-} from './font-measurer';
+import { createEstimatedMeasurer } from './estimated-measurer';
+import { createFontFileMeasurer, type FontFileMeasurer } from './font-measurer';
 import type { DocxPdfMarkupBalloons } from './pdf-balloon-items';
 import { paintBlock, type DocxPdfPainter } from './pdf-blocks';
 import { paintFootnotes } from './pdf-footnotes';

@@ -107,6 +107,31 @@ describe('createFontFileMeasurer', () => {
 		);
 	});
 
+	it('keeps the measured advances of a word with letters outside printable ASCII', () => {
+		const estimate = createEstimatedMeasurer();
+		const arial = { family: 'Arial', sizePx: 20 };
+		const width = (text: string) => estimate.widthOf(text, arial);
+		// Accented Latin letters advance as their base letters, the ASCII ones keep theirs.
+		expect(width('h\u00e5ndh\u00e6velse')).toBeCloseTo(
+			width('handh') + width('\u00e6') + width('velse'),
+			6,
+		);
+		expect(width('\u00d6ffentlichkeit')).toBeCloseTo(width('Offentlichkeit'), 6);
+		expect(width('\u0218i')).toBeCloseTo(width('Si'), 6);
+		// Typographic quotes, en dashes and no-break spaces take the nearest ASCII advance.
+		expect(width('don\u2019t')).toBeCloseTo(width('don,t'), 6);
+		expect(width('\u201cA\u201d')).toBeCloseTo(width('"A"'), 6);
+		expect(width('1\u20132')).toBeCloseTo(width('102'), 6);
+		expect(width('a\u00a0b')).toBeCloseTo(width('a b'), 6);
+		// Cyrillic and Greek letters drawn like Latin ones share their advances; other Cyrillic
+		// letters take an n, or an N when they are capitals.
+		expect(width('\u0421\u043e\u0441\u043d\u0430')).toBeCloseTo(width('Cocna'), 6);
+		expect(width('\u0391\u0392\u039f\u03bf')).toBeCloseTo(width('ABOo'), 6);
+		expect(width('\u0416\u0434')).toBeCloseTo(width('Nn'), 6);
+		// Characters with no stand-in keep the formula's estimate.
+		expect(width('\u00e6')).toBeCloseTo(0.6 * 20, 6);
+	});
+
 	it('estimates fullwidth and halfwidth East Asian glyphs at their nominal advances', () => {
 		const estimate = createEstimatedMeasurer();
 		const font = { family: 'Uninstalled', sizePx: 20, bold: true };

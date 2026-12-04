@@ -28,8 +28,8 @@ export type {
 	DocxPdfResult,
 	DocxPdfUaConformance,
 } from './export-pdf';
+export { createEstimatedMeasurer } from './estimated-measurer';
 export {
-	createEstimatedMeasurer,
 	createFontFileMeasurer,
 	type FontFileMeasurer,
 	type FontFileMeasurerOptions,

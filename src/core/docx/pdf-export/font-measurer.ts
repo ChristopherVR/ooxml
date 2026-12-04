@@ -7,19 +7,17 @@
  * then the substitution table); one that resolves to no file is estimated (`families` says
  * which). DOM-free.
  */
-import { createFakeMeasurer, type LayoutFontSpec, type TextMeasurer } from '../layout/index';
+import type { LayoutFontSpec, TextMeasurer } from '../layout/index';
 import type { PdfFontFile } from '../../pdf/write/pdf-embedded-font';
-import { designTextWidthEm, isEastAsianChar, officeFontVerticalMetrics } from '../../text/index';
-import {
-	namedFontVerticalMetrics,
-	type VerticalMetrics,
-} from '../../text/font-metrics/vertical-metrics';
+import { createEstimatedMeasurer, wordEastAsianVerticalEm } from './estimated-measurer';
 import type { PdfPairKerning, PdfSymbolGlyph } from '../../pdf/write/pdf-embedded-font';
 import { pairKerning, type PairKerning } from '../../text/truetype/kerning';
 import { substituteLigatures } from '../../text/truetype/ligature-substitution';
 import { ligatureFeatureTags } from '../ligatures';
 import { smallCapsRuns } from '../caps-display';
 import { DocxPdfFontFiles, type DocxPdfFontMatch, type FontFace } from './font-files';
+
+export { createEstimatedMeasurer } from './estimated-measurer';
 
 export interface FontFileMeasurer extends TextMeasurer {
 	readonly files: DocxPdfFontFiles;
@@ -39,58 +37,6 @@ export interface FontFileMeasurerOptions {
 	symbolGlyph?: PdfSymbolGlyph;
 	/** Reads the same kerning data that PDF painting will use. */
 	pairKerning?: PdfPairKerning;
-}
-
-/** Word adds 76/256 em of leading, split across the baseline, to these legacy fonts. */
-function wordEastAsianVerticalEm({
-	authoredFamily,
-	family,
-}: LayoutFontSpec): VerticalMetrics | undefined {
-	const metrics = namedFontVerticalMetrics(authoredFamily ?? family);
-	return metrics
-		? { ascent: metrics.ascent + 38 / 256, descent: metrics.descent + 38 / 256 }
-		: undefined;
-}
-
-/**
- * Estimates text in a family with no file: the advance widths measured from the Office fonts
- * (`text/font-metrics`) where the family is one of them, else the fake measurer's formula.
- */
-export function createEstimatedMeasurer(): TextMeasurer {
-	const fake = createFakeMeasurer();
-	const vertical = (font: LayoutFontSpec) =>
-		wordEastAsianVerticalEm(font) ?? officeFontVerticalMetrics(font.family);
-	return {
-		widthOf(text, font) {
-			const em = designTextWidthEm(text.replace(/[\t\n]/g, ''), font.family, !!font.bold);
-			if (em !== undefined) return em * font.sizePx;
-			let width = 0;
-			for (const char of text) {
-				if (isEastAsianChar(char)) {
-					const codePoint = char.codePointAt(0) ?? 0;
-					const halfWidth =
-						(codePoint >= 0xff61 && codePoint <= 0xffdc) ||
-						(codePoint >= 0xffe8 && codePoint <= 0xffee);
-					width += font.sizePx * (halfWidth ? 0.5 : 1);
-				} else {
-					width += fake.widthOf(char, font);
-				}
-			}
-			return width;
-		},
-		lineHeightOf(font) {
-			const metrics = vertical(font);
-			return metrics
-				? (metrics.ascent + metrics.descent + (metrics.lineGap ?? 0)) * font.sizePx
-				: fake.lineHeightOf(font);
-		},
-		ascentOf(font) {
-			const metrics = vertical(font);
-			return metrics
-				? (metrics.ascent + (metrics.lineGap ?? 0) / 2) * font.sizePx
-				: fake.lineHeightOf(font) * 0.8;
-		},
-	};
 }
 
 /**
