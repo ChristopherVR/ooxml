@@ -319,8 +319,12 @@ export {
 	type UnavailableKind,
 } from './dialog/options-categories';
 
-/** Every control of this entry. */
-export const CONTROL_DEFINERS = [
+/**
+ * The controls `registerControls` defines: every control of this entry except the chart editing
+ * ones (the Format pane and the Edit Data sheet), which bring the chart engine and its captions.
+ * Each product defines those where it mounts them, when a chart is first edited.
+ */
+const CHROME_DEFINERS = [
 	defineIcon,
 	defineButton,
 	defineCheckbox,
@@ -362,12 +366,10 @@ export const CONTROL_DEFINERS = [
 	defineRibbonSection,
 	defineGallery,
 	defineCommentsPane,
-	defineChartFormatPane,
 	defineSymbolPicker,
 	defineColorGrid,
 	defineColorCustom,
 	defineChartPicker,
-	defineChartDataSheet,
 	defineProgressDialog,
 	defineMessageDialog,
 	defineShareDialog,
@@ -376,9 +378,21 @@ export const CONTROL_DEFINERS = [
 	defineConnectedServices,
 ] as const;
 
-/** Idempotent, SSR-safe (no-op without a DOM). */
+/** `chrome` and the chart editing controls (a call, so a bundle that never reads it drops both). */
+function withChartEditing<T extends readonly unknown[]>(chrome: T) {
+	return [...chrome, defineChartFormatPane, defineChartDataSheet] as const;
+}
+
+/** Every control of this entry. */
+export const CONTROL_DEFINERS = /* @__PURE__ */ withChartEditing(CHROME_DEFINERS);
+
+/**
+ * Defines every control of this entry except `office-ui-chart-format-pane` and
+ * `office-ui-chart-data-sheet`: call `defineChartFormatPane` and `defineChartDataSheet` before
+ * mounting those (`registerOfficeUi` defines them too). Idempotent, SSR-safe (no-op without a DOM).
+ */
 export function registerControls(registry?: CustomElementRegistry): void {
-	for (const define of CONTROL_DEFINERS) define(registry);
+	for (const define of CHROME_DEFINERS) define(registry);
 }
 export {
 	OfficeUiChartFormatPane,

@@ -1,4 +1,4 @@
-import { registerControls } from './controls';
+import { defineChartDataSheet, defineChartFormatPane, registerControls } from './controls';
 import { definePresence } from './presence';
 import { defineSmartArt, defineSmartArtPicker, defineSmartArtTextPane } from './smartart';
 import { TEAMS_TAGS, registerTeams } from './teams/index';
@@ -122,6 +122,8 @@ export function registerOfficeUi(options: { theme?: boolean } = {}): void {
 	if (typeof window === 'undefined' || !window.customElements) return;
 	if (options.theme !== false) installOfficeUiTheme();
 	registerControls();
+	defineChartFormatPane();
+	defineChartDataSheet();
 	definePresence();
 	defineSmartArt();
 	defineSmartArtPicker();

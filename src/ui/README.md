@@ -231,6 +231,10 @@ Chart and SmartArt editing elements (`office-ui-chart-format-pane`, `office-ui-c
 data as properties and report each change as an event; they never write a model. Their events, the
 Chart Design galleries and the translations are described in the [chart elements README](https://github.com/ChristopherVR/ooxml/blob/main/src/ui/src/chart/README.md) and the
 [SmartArt elements README](https://github.com/ChristopherVR/ooxml/blob/main/src/ui/src/smartart/README.md).
+`registerControls()` (from `ooxml-ui/controls`) leaves out the Format pane and the Edit Data sheet,
+which bring the chart engine and their captions: call `defineChartFormatPane()` and
+`defineChartDataSheet()` before mounting them, as the products do when a chart is first edited.
+`registerOfficeUi()` defines both.
 
 Setting a property never emits an event; only user activation does. Controls honour
 `prefers-color-scheme`, `forced-colors: active` (system colours and a visible focus ring) and

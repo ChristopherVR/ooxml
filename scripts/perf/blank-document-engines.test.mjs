@@ -91,6 +91,8 @@ const ENGINES = {
 	// The shared SmartArt elements and Word's SmartArt UI (`smartart-kit.ts`).
 	'the SmartArt UI':
 		/^src\/ui\/src\/(?:smartart\/|docx\/smartart-(?:kit|controller|view|commands|dialog|format-galleries)\.ts)/,
+	// The chart Format pane and Edit Data elements (`registerControls` leaves them to the chart UI).
+	'the chart editing elements': /^src\/ui\/src\/chart\/(?:format-pane|data-sheet)\.(?:ts|css)$/,
 	// Word's SmartArt reader and writers.
 	'the Word SmartArt reader and writers':
 		/^src\/core\/docx\/diagram-(?:resolve|save|cache|edit|data-xml)\.ts$/,
@@ -106,6 +108,7 @@ const PRODUCTS = {
 			'the SmartArt engine',
 			'the SmartArt UI',
 			'the Word SmartArt reader and writers',
+			'the chart editing elements',
 		],
 	},
 	Visio: {
@@ -115,6 +118,7 @@ const PRODUCTS = {
 			'the chart reader',
 			'the chart writer',
 			'the legacy binary readers',
+			'the chart editing elements',
 		],
 	},
 	// A drawing is read in the parse worker, which loads the .vsd reader only for a .vsd file and
