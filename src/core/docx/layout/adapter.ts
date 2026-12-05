@@ -98,7 +98,12 @@ import {
 import { foldDropCaps } from './adapt-drop-cap';
 import { adaptTextFrame, isTextFrame } from './flow-text-frame';
 import { groupParagraphBorders, paragraphBox } from './adapt-paragraph-box';
-import { endnoteBlocks, noteLabels, paragraphFootnotes } from './adapt-notes';
+import {
+	endnoteBlocks,
+	noteLabels,
+	notesInReferenceOrder,
+	paragraphFootnotes,
+} from './adapt-notes';
 import { inlineRevisionStyle } from '../review-colors';
 import { isRunHiddenForReview } from '../review-formatting-display';
 import {
@@ -783,6 +788,13 @@ export function adaptDocumentModel(
 		return { adapted, formatting };
 	}
 	const labels = computeListLabels(model);
+	// The footnotes are one story and the endnotes another: their lists count on from note to note
+	// in reference order, apart from the body's.
+	for (const kind of ['footnote', 'endnote'] as const) {
+		const blocks = notesInReferenceOrder(visibleModel, kind).flatMap((note) => note.blocks);
+		if (blocks.length)
+			for (const [id, label] of computeListLabels({ ...model, blocks })) labels.set(id, label);
+	}
 	/** The list level's formatting overrides the paragraph's text or mark. */
 	function labelRun(
 		label: ParagraphListLabel,

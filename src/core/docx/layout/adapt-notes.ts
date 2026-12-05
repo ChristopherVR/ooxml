@@ -57,15 +57,21 @@ export function paragraphFootnotes(
 	return notes;
 }
 
+/** The notes of a kind in the order the body references them, each once. */
+export function notesInReferenceOrder(model: DocumentModel, kind: NoteKind): Note[] {
+	const byId = new Map(
+		(kind === 'footnote' ? model.footnotes : model.endnotes)?.map((note) => [note.id, note]),
+	);
+	return [...numberNotesInOrder(model.blocks, kind).keys()].flatMap((id) => byId.get(id) ?? []);
+}
+
 /** Endnotes in reference order, placed after the document's last paragraph as Word does. */
 export function endnoteBlocks(
 	model: DocumentModel,
 	label: (kind: NoteKind, id: string) => string,
 	adaptBlock: AdaptNoteBlock,
 ): LayoutBlock[] {
-	const order = numberNotesInOrder(model.blocks, 'endnote');
-	return [...order.keys()].flatMap((id) => {
-		const note = model.endnotes?.find((item) => item.id === id);
-		return note ? adaptNote(note, label('endnote', id), adaptBlock) : [];
-	});
+	return notesInReferenceOrder(model, 'endnote').flatMap((note) =>
+		adaptNote(note, label('endnote', note.id), adaptBlock),
+	);
 }

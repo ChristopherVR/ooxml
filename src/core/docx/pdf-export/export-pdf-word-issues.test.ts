@@ -336,4 +336,21 @@ describe('Word PDF export regressions', () => {
 		const lines = await pdfGlyphLines((await exportFixture('blank-field-code')).bytes);
 		expect(lines.map(({ text }) => text)).toEqual(['Beforeafter.', 'Blankcodeafter.']);
 	});
+
+	it.each(['note-lists', 'note-lists-reversed'])(
+		'numbers the lists of the footnotes as one story in reference order, apart from the body (%s)',
+		async (fixture) => {
+			// Word 16: the body's item is `1.`; the footnotes' items count on from note to note (`1.`,
+			// `2.`) in reference order, also when the notes part stores them the other way round, and
+			// their dash bullets are drawn.
+			const lines = await pdfGlyphLines((await exportFixture(fixture)).bytes);
+			expect(lines.map(({ text }) => text).filter((text) => /(item|note)$/.test(text))).toEqual([
+				'1.Bodyitem',
+				'1.Numberedinthefirstnote',
+				'–Dashinthefirstnote',
+				'2.Numberedinthesecondnote',
+				'–Dashinthesecondnote',
+			]);
+		},
+	);
 });
