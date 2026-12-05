@@ -559,7 +559,7 @@ export class EditorCore {
 		// The open pane follows the caret's thread and whether a selection can take a comment.
 		if (review?.commentsOpen) review.commentsPanel.refresh();
 		if (this.pages.viewMode === 'print') {
-			printLayout?.refreshCurrentPage();
+			printLayout?.refreshCurrentPage(false);
 			this.shell.printEditing?.refresh();
 			this.shell.printFloats?.refresh();
 		}

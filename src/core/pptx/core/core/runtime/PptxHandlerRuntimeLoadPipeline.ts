@@ -50,18 +50,22 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		},
 	): Promise<PptxData> {
 		const headerFooter = this.extractHeaderFooter();
-		const presentationProperties = await this.parsePresentationProperties();
-		const viewProperties = await this.parseViewProperties();
+		const [presentationProperties, viewProperties, tableStyleMap, themeOptions] = await Promise.all(
+			[
+				this.parsePresentationProperties(),
+				this.parseViewProperties(),
+				this.parseTableStyles(),
+				this.parseThemeOptions(),
+			],
+		);
 		// Preserve for automatic re-emission during save (issue #90).
 		this.loadedViewProperties = viewProperties;
 		const customShows = this.parseCustomShows();
-		const tableStyleMap = await this.parseTableStyles();
 		const tableStylesDefaultId = this.loadedTableStylesDefaultId;
 		const { list: embeddedFontList, fonts: embeddedFonts } = embedded;
 		// Preserve for automatic re-embedding during save
 		this.loadedEmbeddedFonts = embeddedFonts;
 		this.loadedEmbeddedFontList = embeddedFontList;
-		const themeOptions = await this.parseThemeOptions();
 		const notesMaster = await this.parseNotesMaster();
 		const handoutMaster = await this.parseHandoutMaster();
 		const handoutMatch =
@@ -82,31 +86,43 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			await this.enrichSlideMasterElements(slideMasters);
 		}
 		this.applyMasterThemeState(undefined);
-		const themeVariants = await loadThemeVariants(
-			this.zip,
-			(xml) => this.parser.parse(xml) as XmlObject,
-			this.rawSlideWidthEmu,
-		);
+		const [
+			themeVariants,
+			tags,
+			customProperties,
+			coreProperties,
+			appProperties,
+			smartTags,
+			customerData,
+			thumbnailData,
+		] = await Promise.all([
+			loadThemeVariants(
+				this.zip,
+				(xml) => this.parser.parse(xml) as XmlObject,
+				this.rawSlideWidthEmu,
+			),
+			// Tags are found by reading every relationships part of the package, which grows with the
+			// deck, and nothing draws them, so a load of selected slides leaves them out.
+			this.selectedSlidePositions ? Promise.resolve([]) : this.parseTags(),
+			this.parseCustomProperties(),
+			this.parseCoreProperties(),
+			this.parseAppProperties(),
+			parsePresentationSmartTags(
+				this.zip,
+				(xml) => this.parser.parse(xml) as XmlObject,
+				this.presentationData,
+			),
+			this.parsePresentationCustomerData(),
+			this.parseThumbnail(),
+		]);
 		this.loadedThemeVariants = themeVariants;
-		// Tags are found by reading every relationships part of the package, which grows with the
-		// deck, and nothing draws them, so a load of selected slides leaves them out.
-		const tags = this.selectedSlidePositions ? [] : await this.parseTags();
-		const customProperties = await this.parseCustomProperties();
-		const coreProperties = await this.parseCoreProperties();
-		const appProperties = await this.parseAppProperties();
 		const presentationGuides = this.presentationData
 			? parsePresentationDrawingGuides(this.presentationData)
 			: [];
 		const photoAlbum = this.extractPhotoAlbum();
 		const modifyVerifier = this.extractModifyVerifier();
 		const kinsoku = this.extractKinsoku();
-		const smartTags = await parsePresentationSmartTags(
-			this.zip,
-			(xml) => this.parser.parse(xml) as XmlObject,
-			this.presentationData,
-		);
-		const customerData = await this.parsePresentationCustomerData();
-		this.thumbnailData = (await this.parseThumbnail()) ?? null;
+		this.thumbnailData = thumbnailData ?? null;
 		const embedTrueTypeFonts = this.extractEmbedTrueTypeFonts();
 		const defaultTextStyle = this.presentationDefaultTextStyle?.levelStyles;
 

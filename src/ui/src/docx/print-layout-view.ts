@@ -44,7 +44,7 @@ export interface PrintLayoutController {
 	/** Measures again from scratch, as when a web font arrives (also after its stylesheet left). */
 	remeasure(): void;
 	/** Recomputes which page is most visible; call on the scroll container's `scroll` event. */
-	refreshCurrentPage(): void;
+	refreshCurrentPage(force?: boolean): void;
 	pageStatus(): { current: number; total: number } | null;
 	/** The laid-out page sheets currently in the DOM, in order. */
 	pageElements(): HTMLElement[];
@@ -234,7 +234,8 @@ export function createPrintLayoutController(
 		else handle.element.style.removeProperty('--dve-page-color');
 		pageSheets = [...handle.element.querySelectorAll<HTMLElement>('.dve-print-page')];
 		version++;
-		refreshCurrentPage();
+		pagePositionDirty = true;
+		refreshCurrentPage(true);
 		onLayout?.();
 	}
 
@@ -245,12 +246,20 @@ export function createPrintLayoutController(
 	}
 	element.addEventListener('click', onClick);
 
-	function refreshCurrentPage() {
+	let pagePositionDirty = true;
+	const markPagePositionDirty = () => {
+		pagePositionDirty = true;
+	};
+
+	function refreshCurrentPage(force = true) {
 		const pages = pageSheets;
 		if (!pages.length) {
 			currentPage = 1;
+			pagePositionDirty = false;
 			return;
 		}
+		if (!force && !pagePositionDirty) return;
+		pagePositionDirty = false;
 		const anchor = scrollContainer.getBoundingClientRect().top + scrollContainer.clientHeight / 3;
 		// Page sheets are ordered vertically, including documents with mixed page sizes.
 		let low = 0;
@@ -275,7 +284,9 @@ export function createPrintLayoutController(
 		resolveClick: (target, clientX) => handle?.resolveClick(target, clientX) ?? null,
 		setActive(active) {
 			element.hidden = !active;
-			if (!active) {
+			if (active) {
+				pagePositionDirty = true;
+			} else {
 				if (timer) clearTimeout(timer);
 				timer = undefined;
 				pendingModel = null;
@@ -295,6 +306,7 @@ export function createPrintLayoutController(
 			pageSheets = [];
 			pageForBlock = undefined;
 			currentPage = 1;
+			pagePositionDirty = true;
 			projectionWarnings = [];
 			plainPageContext = undefined;
 			session = createLayoutSession(measurer, { incremental: true });
@@ -393,6 +405,8 @@ export function createPrintLayoutController(
 			}
 			connection = 'connected';
 			stopFontWatch = onFontSetChange(fonts, onFontsLoaded);
+			scrollContainer.addEventListener('scroll', markPagePositionDirty, { passive: true });
+			window.addEventListener('resize', markPagePositionDirty, { passive: true });
 			window.addEventListener('beforeprint', beforePrint);
 			window.addEventListener('afterprint', afterPrint);
 		},
@@ -404,6 +418,8 @@ export function createPrintLayoutController(
 			pendingModel = null;
 			stopFontWatch?.();
 			stopFontWatch = undefined;
+			scrollContainer.removeEventListener('scroll', markPagePositionDirty);
+			window.removeEventListener('resize', markPagePositionDirty);
 			window.removeEventListener('beforeprint', beforePrint);
 			window.removeEventListener('afterprint', afterPrint);
 		},
