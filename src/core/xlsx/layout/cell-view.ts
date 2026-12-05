@@ -90,6 +90,8 @@ export interface CellViewOptions {
 	tableStyle?: DifferentialStyle;
 	/** Regional settings for number formats (separators, short date, names); en-US when absent. */
 	numberLocale?: NumberFormatLocale;
+	/** Report where a number format repeats its fill character (`*x`), for a painter that measures text. */
+	numberFill?: boolean;
 }
 
 function displayText(
@@ -100,6 +102,7 @@ function displayText(
 	sheet: Worksheet,
 	calcPrint?: boolean,
 	locale?: NumberFormatLocale,
+	numberFill?: boolean,
 ): FormattedValue {
 	if (value === null || value === '') return { text: '' };
 	if (typeof value === 'number' && value === 0 && !sheet.view.showZeros) return { text: '' };
@@ -107,7 +110,8 @@ function displayText(
 	if (isCellError(value)) return { text: value.error };
 	return formatValue(value, numFmt || style.numFmt || 'General', {
 		date1904: workbook.date1904,
-		...(calcPrint && { calendar: 'calc', includeFill: true }),
+		...(calcPrint && { calendar: 'calc' }),
+		...((calcPrint || numberFill) && { includeFill: true }),
 		...(locale && { locale }),
 	});
 }
@@ -170,6 +174,7 @@ export function cellView(
 					sheet,
 					options.calcPrint,
 					options.numberLocale,
+					options.numberFill,
 				);
 	const fontViewResolved = fontView(font, workbook.theme);
 	if (shown.color) fontViewResolved.color = shown.color;
