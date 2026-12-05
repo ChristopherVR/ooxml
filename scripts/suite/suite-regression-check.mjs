@@ -223,6 +223,18 @@ try {
 	await page.goto(base + '/#/');
 	await page.locator('[data-create=docx]').click();
 	await expect(page.locator('docx-editor')).toBeVisible();
+	// Ribbon drop-downs open under their control: a containment or transform on the suite's
+	// document host once became the popups' containing block and shifted them by its origin.
+	const combo = page.locator('docx-editor .font-family-combo');
+	await combo.locator('.ribbon-combo-caret').click();
+	const fontList = page.locator('docx-editor .ribbon-list');
+	await expect(fontList).toBeVisible();
+	const [anchor, popup] = [await combo.boundingBox(), await fontList.boundingBox()];
+	assert(Math.abs(popup.x - anchor.x) <= 2, `font list left ${popup.x}, combo ${anchor.x}`);
+	assert(Math.abs(popup.y - (anchor.y + anchor.height)) <= 4, `font list top ${popup.y}`);
+	await page.keyboard.press('Escape');
+	await expect(fontList).toBeHidden();
+	console.log('Word: font list opens under its combo box passed.');
 	await context.setOffline(false);
 	// The root asks until the suite is chosen; a product goes to its own site. Nothing is
 	// remembered: a reload asks again even inside the suite, and only ?suite skips it.
