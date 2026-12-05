@@ -1701,6 +1701,22 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Evidence: `docx/comment-preservation.test.ts`, `docx/comments.test.ts`, six-binding
       `e2e/docx/comments-pane.spec.ts`, and Word 16 reopen/save checks of five edited variants
       of `docx/__fixtures__/word-comments-native.docx` (2026-10-31).
+- [x] **P1** Comment ranges keep their place at character precision: collapsed comments and
+      range edges with no commented text beside them (empty paragraphs, a paragraph's start or end)
+      are comment points; a range Word ends after a whole table (`w:commentRangeEnd` between
+      blocks) no longer runs on through the rest of the document; anchors inside hyperlinks,
+      fields, content controls and tracked changes no longer block editing. An edited paragraph
+      keeps its source anchors, in their order, at the edges the model gives them. Typing at either
+      edge stays outside the range, deleting all of its text deletes the comment, and pasting a
+      whole range copies it (Word 16 COM measurements, 2026-12-06). Points print with their balloon
+      and note in the PDF. Evidence: `docx/comment-anchors.test.ts`,
+      `docx/pdf-export/pdf-comment-points.test.ts`, `ui/src/docx/comment-anchoring.test.ts`, Word
+      fixtures `word-comment-whole-table.docx` and `word-comment-overlap-replies.docx`, and edited
+      saves reopened in Word 16 with the same scopes.
+- [ ] **P3** Comment ranges in coauthoring (Yjs) rooms are not deleted with their text, and a
+      pasted comment there is not copied. A comment anchor written directly inside a table row or
+      cell (outside its paragraphs, which Word does not write) is not tracked, and a comment
+      anchored only to a picture or other object is not copied by a paste.
 - [x] **P2** Comment text includes significant spaces, tabs, soft breaks and special hyphens.
       Edits retain surviving inline characters and write new tabs as Word elements, with native
       Word reopen/save evidence (`docx/comment-text.test.ts`, `word-comment-whitespace-native.docx`)
