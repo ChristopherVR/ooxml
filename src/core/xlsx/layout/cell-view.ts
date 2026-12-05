@@ -16,7 +16,15 @@ import type { NumberFormatLocale } from '../numfmt/locale';
 import type { FormattedValue } from '../numfmt/types';
 import { linkedDataCard, pictureView } from '../rich-values';
 import { styleAt } from '../styles';
-import { bordersView, cellFont, fillView, fontView, mergeBorder, mergeFont } from './style-view';
+import {
+	bordersView,
+	cellFont,
+	fillView,
+	fontView,
+	mergeBorder,
+	mergeFont,
+	richRunFont,
+} from './style-view';
 import type { SheetOverlayIndex } from './sheet-overlay-index';
 import type { CellView, ConditionalFormatEvaluator, HAlignView } from './types';
 import { sparklineViewAt } from './sparkline-data';
@@ -326,9 +334,8 @@ export function cellView(
 
 	if (cell?.richText?.length && typeof value === 'string' && !conditional?.hideValue) {
 		view.rich = cell.richText.map((run) => {
-			// Calc reads an explicit run font as a complete font initialized from workbook defaults.
-			const runFont =
-				options.calcPrint && run.font ? cellFont(run.font, baseFont) : mergeFont(font, run.font);
+			// Excel and Calc read an explicit run font as a complete font from workbook defaults.
+			const runFont = richRunFont(run.font, font, baseFont);
 			return { text: run.text, font: fontView(mergeFont(runFont, dxf?.font), workbook.theme) };
 		});
 	}

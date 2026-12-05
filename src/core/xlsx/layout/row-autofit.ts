@@ -8,7 +8,7 @@ import { generalAlignment } from './cell-view';
 import { MergeSweep } from './merge-sweep';
 import { createColumnWidths } from './metrics';
 import { lineHeightPoints } from './row-line-height';
-import { cellFont, fontFamilyName, fontView, mergeFont } from './style-view';
+import { cellFont, fontFamilyName, fontView, richRunFont } from './style-view';
 import type { FontView } from './types';
 import { COLUMN_PADDING_PX, INDENT_PX_PER_LEVEL } from './units';
 
@@ -216,7 +216,7 @@ export function fitRowHeights(
 					sizePt = 0;
 					lineHeight = 0;
 					for (const run of cell.richText) {
-						const merged = mergeFont(info.baseFont, run.font);
+						const merged = richRunFont(run.font, info.baseFont, defaultFont);
 						const pt = merged.size && merged.size > 0 ? merged.size : 11;
 						if (pt > sizePt) sizePt = pt;
 						const runLine = lineHeightPoints(pt, fontFamilyName(merged, workbook.theme), merged);

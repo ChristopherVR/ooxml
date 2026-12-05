@@ -31,6 +31,16 @@ export function cellFont(font: Font, defaultFont: Font): Font {
 	return out;
 }
 
+/**
+ * The font a rich-text run paints with. A run without properties takes the cell's font; a run
+ * with `rPr` is a complete font, as for a cell format, so a cell's underline or theme font
+ * scheme does not leak into it (Excel prints a run without `u` under an underlined cell font
+ * without underline, and a `Cambria` run without `scheme` in Cambria).
+ */
+export function richRunFont(run: Font | undefined, cell: Font, defaultFont: Font): Font {
+	return run ? cellFont(run, defaultFont) : cell;
+}
+
 /** The family a font paints in: theme fonts (`scheme`) resolve through the workbook theme. */
 export function fontFamilyName(
 	font: Font,

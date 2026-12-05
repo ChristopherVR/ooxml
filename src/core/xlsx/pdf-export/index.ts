@@ -203,6 +203,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 			calcProfile,
 			firstNumber,
 			{ font: workbook.styles[0]?.font ?? {}, theme: workbook.theme },
+			workbook.source?.parts,
 		);
 		return { page, headerInset };
 	};

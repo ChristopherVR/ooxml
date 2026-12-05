@@ -237,7 +237,7 @@ describe('cellView fonts, fills and borders', () => {
 });
 
 describe('cellView decorations', () => {
-	it('uses complete fonts for authored rich runs in the Calc print profile', () => {
+	it('uses complete fonts for authored rich runs in the Excel and Calc profiles', () => {
 		const wb = book();
 		const styleId = style(wb, { font: { name: 'Arial', bold: true, italic: true, size: 18 } });
 		putCell(wb.sheets[0]!, 0, 0, {
@@ -252,7 +252,26 @@ describe('cellView decorations', () => {
 			expect.objectContaining({ family: 'Arial', sizePx: 24, bold: true, italic: true }),
 			expect.objectContaining({ bold: false, italic: false, color: '#FF0000' }),
 		]);
-		expect(cellView(wb, 0, 0, 0).rich?.[1]?.font.bold).toBe(true);
+		expect(cellView(wb, 0, 0, 0).rich?.map((run) => run.font)).toEqual(fonts);
+	});
+
+	it('keeps a cell underline and theme font out of runs with their own properties', () => {
+		// Excel prints such runs without the underline and in their own face (excel-rich-print).
+		const wb = book();
+		const styleId = style(wb, { font: { underline: 'single', scheme: 'minor', size: 11 } });
+		putCell(wb.sheets[0]!, 0, 0, {
+			value: 'ab c',
+			styleId,
+			richText: [
+				{ text: 'a' },
+				{ text: 'b', font: { strike: true, size: 11 } },
+				{ text: ' c', font: { name: 'Cambria', size: 11 } },
+			],
+		});
+		const fonts = cellView(wb, 0, 0, 0).rich?.map(({ font }) => font);
+		expect(fonts?.map((font) => font.underline)).toEqual(['single', undefined, undefined]);
+		expect(fonts?.[1]?.strike).toBe(true);
+		expect(fonts?.[2]?.family).toBe('Cambria');
 	});
 
 	it('flags comments, hyperlinks, list validations and rich text', () => {

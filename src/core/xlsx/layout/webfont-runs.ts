@@ -9,7 +9,7 @@ import type { WebfontRun } from '../../text/webfonts/webfont-faces';
 import type { Cell, Font, ThemePalette, Workbook } from '../model';
 import type { ShapeNode } from '../model-shapes';
 import { resolveThemeTypeface } from './font-stack';
-import { cellFont, fontFamilyName, mergeFont } from './style-view';
+import { cellFont, fontFamilyName, richRunFont } from './style-view';
 
 /** Cells with content visited by default before the scan stops. */
 export const WEBFONT_SAMPLE_CELLS = 20_000;
@@ -122,7 +122,8 @@ export function collectWorkbookWebfontRuns(
 				if (budget-- <= 0) break;
 				const font = fontOf(cell.styleId ?? 0);
 				if (cell.richText?.length) {
-					for (const run of cell.richText) addFont(out, mergeFont(font, run.font), theme, run.text);
+					for (const run of cell.richText)
+						addFont(out, richRunFont(run.font, font, defaultFont), theme, run.text);
 				} else addFont(out, font, theme, cellText(cell));
 			}
 		}

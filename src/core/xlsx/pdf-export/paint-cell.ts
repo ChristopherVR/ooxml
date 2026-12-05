@@ -13,6 +13,7 @@ import { isEastAsianLetter } from '../../text/east-asian';
 import { calcBorderWidth, CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
 import { paintCalcDataBarGradient } from './paint-data-bar-gradient';
 import { paintCalcSparkline } from './paint-sparkline';
+import { paintRichCellText } from './paint-rich-text';
 import { paintTextDecoration } from './paint-text-decoration';
 import { printLinePoints } from './print-line-height';
 import type { calcPrintFills } from './calc-print-fills';
@@ -237,6 +238,14 @@ export function paintCellText(
 	deviceScale = 1,
 ): void {
 	if (!view.text) return;
+	if (
+		!calcProfile &&
+		view.rich?.length &&
+		!view.rotation &&
+		!view.verticalText &&
+		view.rich.map(({ text }) => text).join('') === view.text
+	)
+		return paintRichCellText(page, view, box, fonts, warn, spillBounds, clip);
 	const runs = calcProfile ? calcSingleLineRuns(view) : undefined;
 	const uniformRun = runs?.length === 1 ? runs[0] : undefined;
 	const font: FontView = uniformRun?.font ?? view.font;

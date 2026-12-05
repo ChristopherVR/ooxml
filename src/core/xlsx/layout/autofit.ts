@@ -3,7 +3,7 @@ import { formatValue } from '../numfmt/index';
 import { linkedDataCard, pictureView } from '../rich-values';
 import { styleAt } from '../styles';
 import { generalAlignment } from './cell-view';
-import { cellFont, fontView, mergeFont } from './style-view';
+import { cellFont, fontView, richRunFont } from './style-view';
 import type { FontView } from './types';
 import {
 	COLUMN_PADDING_PX,
@@ -110,7 +110,7 @@ export function autoFitColumnWidth(
 		if (cell.richText?.length && typeof value === 'string') {
 			for (const run of cell.richText) {
 				const fv = run.font
-					? fontView(mergeFont(info.baseFont, run.font), workbook.theme)
+					? fontView(richRunFont(run.font, info.baseFont, defaultFont), workbook.theme)
 					: info.fontView;
 				width += measure(run.text, fv);
 			}

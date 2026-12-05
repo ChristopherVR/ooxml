@@ -466,7 +466,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       available Excel PDF references match page counts.
 - [ ] **P2** Extend Calc PDF coverage beyond the current corpus for pivot refresh, cross-tab
       layouts, worksheet styling, drawings and charts.
-- [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
+- [x] **P2** Headless worksheet PDF prints rich-text runs (font, size, bold, italic, underline,
+      strike, colour, superscript and subscript) wrapped and aligned across runs, and header and
+      footer pictures (`&G`) at Excel's printed size and section. Against Excel's own PDF of
+      `excel-rich-print.xlsx` (`generate-excel-rich-print.ps1`): run fonts, sizes, colours, line
+      breaks, line pitches (15.24 and 18.24 pt), script sizes and offsets (within 0.05 pt) and
+      decorations match, and header picture sizes and margin positions match within 0.2 pt. A run
+      with its own properties no longer takes the cell's underline or theme font, in the grid
+      too.
+- [ ] **P2** Headless worksheet PDF output still prints rotated and vertical rich text in the cell
+      font, does not widen a header picture that follows text (Excel adds about 0.13 em), places
+      wrapped and multi-line cells up to 4 pt from Excel's baselines, and leaves out EMF header
       pictures, some cell decorations and some drawing effects. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual
       differences with Excel and Calc still need parity work.

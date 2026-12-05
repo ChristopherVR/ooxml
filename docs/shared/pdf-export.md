@@ -176,6 +176,17 @@ every selected sheet, layout approximations, and unsupported drawings. Print pag
 workbook preview's rules. A fit-to-page limit replaces manual breaks on its axis. An axis set to
 Automatic keeps its manual breaks.
 
+Rich-text cells print each run in its own font, size, weight, slant, underline, strikethrough and
+colour; superscript and subscript runs print at two thirds of their size, raised by half or lowered
+by a fifth of the base size, as Excel's own PDF measures. Wrapped cells break their lines across
+runs at the spaces between words, and each line is aligned on its own. A run with its own
+properties is a complete font, so the cell's underline or theme font does not carry into it.
+Header and footer text uses the Normal style's font, and pictures (`&G`, from the sheet's
+`legacyDrawingHF`) print in their section at the size Excel prints them: 40/39 of the authored
+width and 41/39 of the height on its 600 dpi device. PNG and JPEG pictures are drawn; others
+(EMF, for example) are left out and reported. Rotated and vertical rich text still prints in the cell
+font.
+
 Two options stand in for what Excel takes from the machine rather than the file. Without them the
 export assumes en-US and Letter, as before:
 

@@ -147,7 +147,9 @@ function paintText(doc: Document, box: HTMLElement, item: CellItem, zoom: number
 	style.width = `${item.textWidth}px`;
 	style.font = cssFont(font, zoom * item.fontScale);
 	style.color = font.color;
-	style.textDecoration = textDecoration(font);
+	// Rich runs carry their own decoration; a box decoration would underline every run.
+	const rich = !!view.rich?.length && item.text === view.text;
+	style.textDecoration = rich ? 'none' : textDecoration(font);
 	style.justifyContent = justify(view.hAlign);
 	style.alignItems = alignItems(view.vAlign);
 	style.textAlign = textAlign(view.hAlign);
@@ -162,8 +164,8 @@ function paintText(doc: Document, box: HTMLElement, item: CellItem, zoom: number
 	const span = h(doc, 'span', 'xg-tx');
 	if (view.rotation) span.style.transform = `rotate(${-view.rotation}deg)`;
 	if (font.vertAlign) span.style.verticalAlign = font.vertAlign === 'super' ? 'super' : 'sub';
-	if (view.rich?.length && item.text === view.text) {
-		for (const run of view.rich) {
+	if (rich) {
+		for (const run of view.rich!) {
 			const part = h(doc, 'span');
 			part.textContent = run.text;
 			part.style.font = cssFont(run.font, zoom * item.fontScale);

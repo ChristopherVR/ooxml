@@ -153,7 +153,10 @@ describe('autoFitRowHeight by face', () => {
 		putCell(sheet, 2, 0, {
 			value: 'rich',
 			styleId: font('Courier New', 30),
-			richText: [{ text: 'ri' }, { text: 'ch', font: { bold: true } }],
+			richText: [
+				{ text: 'ri' },
+				{ text: 'ch', font: { name: 'Courier New', size: 30, bold: true } },
+			],
 		});
 		putCell(sheet, 3, 0, { value: 'bold', styleId: font('Times New Roman', 30, true) });
 		expect(autoFitRowHeight(wb, 0, 0, approximateMeasure)).toBe(39);

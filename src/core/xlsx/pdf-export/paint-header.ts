@@ -2,6 +2,13 @@ import { parseColor, staticPdfText, type PdfFontSet, type PdfVectorPage } from '
 import type { PdfEmbeddedFont } from '../../pdf/write/pdf-embedded-font';
 import type { TrueTypeFont } from '../../text/truetype/parse';
 import { fontFamilyName } from '../layout/style-view';
+import {
+	HEADER_PICTURE_DROP,
+	headerFooterVariant,
+	headerPicture,
+	paintHeaderPicture,
+	type HeaderPicture,
+} from './paint-header-picture';
 import type { Font, ThemePalette } from '../model';
 import {
 	pageHeaderFooter,
@@ -53,6 +60,7 @@ export function paintPrintHeaders(
 	calcProfile = false,
 	firstNumber?: number,
 	workbookFont?: { font: Font; theme: ThemePalette },
+	packageParts?: ReadonlyMap<string, Uint8Array>,
 ): number {
 	const setup = sheet.pageSetup ?? {};
 	const number =
@@ -60,15 +68,18 @@ export function paintPrintHeaders(
 		physicalPage -
 		1;
 	const bands = pageHeaderFooter(setup, physicalPage, number);
+	const variant = headerFooterVariant(setup, physicalPage, number);
 	const alignMargins = setup.alignWithMargins === false ? PRINT_MARGINS : layout.margins;
 	const zoom = setup.scaleWithDoc === false ? 1 : layout.scale;
 	const scale = (96 / 72) * zoom;
-	const defaultSize = calcProfile ? (workbookFont?.font.size ?? 10) : 11;
-	const defaultFamily = calcProfile
-		? workbookFont && workbookFont.font.name
+	// Excel and Calc print header text in the Normal style's font unless a code sets another.
+	const defaultSize = workbookFont?.font.size ?? (calcProfile ? 10 : 11);
+	const defaultFamily =
+		workbookFont && (workbookFont.font.name || (!calcProfile && workbookFont.font.scheme))
 			? fontFamilyName(workbookFont.font, workbookFont.theme)
-			: 'Arial'
-		: 'Calibri';
+			: calcProfile
+				? 'Arial'
+				: 'Calibri';
 	const twips = 15;
 	const deviceUnit = zoom / twips;
 	const lineMetricsFor = (face: TrueTypeFont | undefined, size: number) => ({
@@ -115,6 +126,8 @@ export function paintPrintHeaders(
 		for (const alignment of ['left', 'center', 'right'] as const) {
 			const lines: {
 				text: ReturnType<typeof staticPdfText> | undefined;
+				picture?: HeaderPicture;
+				width: number;
 				advance: number;
 				color: string;
 				size: number;
@@ -124,10 +137,32 @@ export function paintPrintHeaders(
 				decoration: boolean;
 			}[][] = [[]];
 			for (const run of sections[alignment]) {
-				if (run.picture) {
-					warn('A header or footer picture was left out.');
-					if (!calcProfile) continue;
+				if (run.picture && !calcProfile) {
+					const picture = headerPicture(
+						sheet.headerFooterImages,
+						packageParts,
+						kind,
+						alignment,
+						variant,
+						zoom,
+					);
+					if (!picture) warn('A header or footer picture was left out.');
+					else
+						lines.at(-1)!.push({
+							text: undefined,
+							picture,
+							width: picture.width,
+							advance: picture.width,
+							color: '#000000',
+							size: 0,
+							ascent: 0,
+							descent: 0,
+							shift: 0,
+							decoration: false,
+						});
+					continue;
 				}
+				if (run.picture) warn('A header or footer picture was left out.');
 				const { style } = run;
 				const script = style.superscript || style.subscript;
 				const size = (style.size ?? defaultSize) * scale * (script ? 0.7 : 1);
@@ -179,6 +214,7 @@ export function paintPrintHeaders(
 							: (text?.width ?? 0);
 					lines.at(-1)!.push({
 						text,
+						width: text?.width ?? 0,
 						advance,
 						color: style.color ?? '#000000',
 						size,
@@ -190,9 +226,18 @@ export function paintPrintHeaders(
 				}
 			}
 			const lineMetrics = lines.map((line) => {
-				const nominal = Math.max(defaultSize * scale, ...line.map((run) => run.size));
+				const textRuns = line.filter((run) => !run.picture);
+				const nominal = Math.max(defaultSize * scale, ...textRuns.map((run) => run.size));
+				const pictureHeight = Math.max(0, ...line.map((run) => run.picture?.height ?? 0));
+				if (pictureHeight) {
+					// A picture alone sets the line; beside text its bottom drops below the baseline.
+					const drop = textRuns.length ? HEADER_PICTURE_DROP * nominal : 0;
+					const ascent = Math.max(pictureHeight, textRuns.length ? nominal * 0.96 : 0);
+					const descent = textRuns.length ? Math.max(drop, nominal * 0.24) : 0;
+					return { nominal, height: ascent + descent, ascent, drop };
+				}
 				if (!calcProfile || !line.length)
-					return { nominal, height: nominal * 1.2, ascent: nominal * 0.96 };
+					return { nominal, height: nominal * 1.2, ascent: nominal * 0.96, drop: 0 };
 				const ascent = Math.max(...line.map((run) => run.ascent));
 				const descent = Math.max(...line.map((run) => run.descent));
 				const height = ascent + descent;
@@ -201,7 +246,7 @@ export function paintPrintHeaders(
 					? Math.max(0, minimumLine.ascent + minimumLine.descent - height)
 					: 0;
 				const top = Math.floor(extra / (2 * deviceUnit) + 1e-9) * deviceUnit;
-				return { nominal, height: height + extra, ascent: ascent + top };
+				return { nominal, height: height + extra, ascent: ascent + top, drop: 0 };
 			});
 			const contentHeight = lineMetrics.reduce((total, line) => total + line.height, 0);
 			if (calcProfile && kind === 'header' && lines.some((line) => line.length)) {
@@ -212,7 +257,7 @@ export function paintPrintHeaders(
 			}
 			let top = kind === 'header' ? headerTop : footerBottom - contentHeight;
 			for (const [index, line] of lines.entries()) {
-				const width = line.reduce((total, run) => total + (run.text?.width ?? 0), 0);
+				const width = line.reduce((total, run) => total + run.width, 0);
 				let x =
 					alignment === 'center'
 						? (left + right - width) / 2
@@ -222,6 +267,12 @@ export function paintPrintHeaders(
 				if (calcProfile) x = Math.round(x / deviceUnit) * deviceUnit;
 				const metrics = lineMetrics[index]!;
 				for (const run of line) {
+					if (run.picture) {
+						const bottom = top + metrics.ascent + metrics.drop;
+						paintHeaderPicture(page, run.picture, x, bottom - run.picture.height);
+						x += run.advance;
+						continue;
+					}
 					if (!run.text) continue;
 					const color = parseColor(run.color);
 					page.fillColor(color?.r ?? 0, color?.g ?? 0, color?.b ?? 0);
