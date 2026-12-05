@@ -50,29 +50,39 @@ export class HeadingNavigator {
 	}
 
 	private lastSyncedModel: unknown;
-	private lastSyncedLocale: EditorLocale | undefined;
+	private lastSyncedLabels = '';
 
 	sync(locale: EditorLocale): void {
 		this.locale = locale;
 		if (!this.isOpen) return;
 		const model = this.host.model();
-		const localeChanged = locale !== this.lastSyncedLocale;
-		if (localeChanged) {
-			this.element.setAttribute('aria-label', translate(locale, 'Navigation pane'));
-			this.title.textContent = translate(locale, 'Headings');
-			this.tree.setAttribute('aria-label', translate(locale, 'Headings'));
-			this.closeButton.setAttribute('aria-label', translate(locale, 'Close navigation pane'));
-			this.empty.textContent = translate(
-				locale,
-				'Apply a heading style to see document headings here.',
-			);
-			this.lastSyncedLocale = locale;
+		// Compare the translated strings, not the locale: another language's dictionary loads on
+		// first use, so the first sync in a new locale can still read English and the next one,
+		// in the same locale, has to apply the arrived translations.
+		const labels = [
+			translate(locale, 'Navigation pane'),
+			translate(locale, 'Headings'),
+			translate(locale, 'Close navigation pane'),
+			translate(locale, 'Apply a heading style to see document headings here.'),
+			translate(locale, 'Expand heading'),
+			translate(locale, 'Collapse heading'),
+		];
+		const signature = labels.join('|');
+		const labelsChanged = signature !== this.lastSyncedLabels;
+		if (labelsChanged) {
+			const [pane, headings, close, empty] = labels;
+			this.element.setAttribute('aria-label', pane!);
+			this.title.textContent = headings!;
+			this.tree.setAttribute('aria-label', headings!);
+			this.closeButton.setAttribute('aria-label', close!);
+			this.empty.textContent = empty!;
+			this.lastSyncedLabels = signature;
 		}
-		if (model !== this.lastSyncedModel || localeChanged) {
+		if (model !== this.lastSyncedModel || labelsChanged) {
 			this.lastSyncedModel = model;
 			const nextEntries = tocEntries(model, ' TOC \\o "1-9" ');
 			const same =
-				!localeChanged &&
+				!labelsChanged &&
 				nextEntries.length === this.entries.length &&
 				nextEntries.every((entry, i) => {
 					const prev = this.entries[i];

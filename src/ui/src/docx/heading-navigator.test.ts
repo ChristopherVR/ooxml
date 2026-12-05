@@ -4,6 +4,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { describe, expect, it, vi } from 'vitest';
 import { HeadingNavigator } from './heading-navigator';
+import { strings } from './localization-strings';
 import { modelToDoc } from './model-adapter';
 import { schema } from './schema';
 
@@ -91,5 +92,25 @@ describe('heading navigation', () => {
 		);
 		nav.element.remove();
 		view.destroy();
+	});
+	it('applies a locale dictionary that arrives after the first sync in that locale', async () => {
+		const { nav, view } = setup();
+		const { loadEditorStrings } = await import('./localization-strings');
+		await loadEditorStrings('fr');
+		const french: Partial<Record<string, string>> = strings.fr;
+		const saved = french['Navigation pane'];
+		try {
+			// The editor shows English while another language's dictionary is still loading.
+			delete french['Navigation pane'];
+			nav.sync('fr');
+			expect(nav.element.getAttribute('aria-label')).toBe('Navigation pane');
+			french['Navigation pane'] = saved;
+			nav.sync('fr');
+			expect(nav.element.getAttribute('aria-label')).toBe('Volet de navigation');
+		} finally {
+			french['Navigation pane'] = saved;
+			nav.element.remove();
+			view.destroy();
+		}
 	});
 });

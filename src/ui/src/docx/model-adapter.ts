@@ -223,15 +223,35 @@ function convertParagraphNode(
 	return paragraphFromAttrs(node.attrs, id, runs);
 }
 
+/**
+ * The editor document each model returned by `docToModel` was converted from. The fast path below
+ * may only keep `prior`'s document-level fields when they were derived from `previousDoc` itself:
+ * a model built elsewhere (a freshly loaded file, a File > Info edit) has not been normalised
+ * from the document attributes yet, so it takes the full conversion.
+ */
+const convertedFrom = new WeakMap<DocumentModel, ProseMirrorNode>();
+
 export function docToModel(
+	doc: ReturnType<typeof modelToDoc>,
+	prior: DocumentModel,
+	previousDoc?: ProseMirrorNode,
+): DocumentModel {
+	const model = convertDocToModel(doc, prior, previousDoc);
+	convertedFrom.set(model, doc);
+	return model;
+}
+
+function convertDocToModel(
 	doc: ReturnType<typeof modelToDoc>,
 	prior: DocumentModel,
 	previousDoc?: ProseMirrorNode,
 ): DocumentModel {
 	// Fast path for in-place top-level paragraph edits (typing/formatting without structural or
 	// doc-attribute changes): avoids walking all blocks, nested tables, and reparsing section JSON.
+	// Section layout depends only on block ids and order, which this path keeps.
 	if (
 		previousDoc &&
+		convertedFrom.get(prior) === previousDoc &&
 		doc.attrs === previousDoc.attrs &&
 		doc.childCount === previousDoc.childCount &&
 		doc.childCount === prior.blocks.length
