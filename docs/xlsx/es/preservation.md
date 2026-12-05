@@ -84,7 +84,7 @@ Nada se rechaza en silencio. El editor informa mediante `workbook.warnings` (que
 - un libro con macros VBA o vínculos externos indica que se conservan pero no se ejecutan ni se actualizan;
 - un libro con firma digital indica que la firma se elimina al guardar;
 - un gráfico que no puede editarse sin perder detalle se marca como `editBlocked` y se muestra y guarda sin cambios;
-- `.xlsb` y `.ods` no se abren; el `.xls` heredado se convierte a `.xlsx` al guardar, con un aviso por cada función que el lector binario no puede decodificar;
+- `.xlsb` se lee y se convierte a `.xlsx` al guardar, con un aviso por cada parte que no se carga; `.ods` no se abre; el `.xls` heredado se convierte a `.xlsx` al guardar, con un aviso por cada función que el lector binario no puede decodificar;
 - editar parte de una tabla de datos se rechaza ("Cannot change part of a data table.").
 
 ## Límites conocidos de la garantía {#known-limits-of-the-guarantee}

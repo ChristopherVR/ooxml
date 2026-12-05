@@ -135,7 +135,14 @@ Excel options, interactions or visual details in that area are implemented.
     apply built-in Office presets undoably (`edit/theme.ts`, `theme-presets.ts`,
     `drawingml/theme-effect-presets.ts`); Grunge Texture, whose effect scheme uses a picture fill,
     is not offered.
-11. File format. `.xlsb` is detected and refused (`load/detect.ts`). `.ods` and flat `.fods`
+11. File format. `.xlsb` is read through the lazy `ooxml-core/xlsx/xlsb` subpath ([MS-XLSB];
+    checked against the same workbook saved by Excel 16 as `.xlsx`): cells, shared and rich
+    strings, formulas decoded from their tokens (shared and array formulas included), styles,
+    number formats, merges, sizes, names, sheet visibility, hyperlinks, notes, views, protection
+    and page setup; it saves as `.xlsx`. Still open for `.xlsb`: conditional formatting, data
+    validation, filter criteria, tables, drawings, charts, pivots and external links are reported
+    on open and dropped, and formulas with structured or external references keep their cached
+    values. `.ods` and flat `.fods`
     are read and `.ods` is written through the lazy `ooxml-core/xlsx/ods` subpath (cell values,
     OpenFormula, styles, number formats, merges, sizes, hidden rows and columns, notes, names,
     freeze panes read from settings.xml, which Excel's own export does not write); data

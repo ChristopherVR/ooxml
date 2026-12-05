@@ -96,7 +96,7 @@ et par une exception :
 - un classeur contenant des macros VBA ou des liens externes indique qu’ils sont conservés, mais ni exécutés ni mis à jour ;
 - un classeur signé numériquement affiche l’état vérifié de sa signature et indique que l’enregistrement supprime les signatures ;
 - un graphique qui ne peut pas être modifié sans perdre de détails est marqué `editBlocked` et affiché et enregistré sans modification ;
-- `.xlsb` et `.ods` ne sont pas ouverts ; le format `.xls` ancien est converti en `.xlsx` à l’enregistrement, avec un avertissement pour chaque fonctionnalité que le lecteur binaire ne sait pas décoder ;
+- `.xlsb` est lu et converti en `.xlsx` à l’enregistrement, avec un avis pour chaque partie non chargée ; `.ods` n’est pas ouvert ; le format `.xls` ancien est converti en `.xlsx` à l’enregistrement, avec un avertissement pour chaque fonctionnalité que le lecteur binaire ne sait pas décoder ;
 - modifier une partie d’une table de données est refusé (« Cannot change part of a data table. »).
 
 ## Limites connues de la garantie {#known-limits-of-the-guarantee}

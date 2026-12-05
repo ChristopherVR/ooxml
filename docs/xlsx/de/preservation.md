@@ -72,7 +72,7 @@ Nichts wird stillschweigend abgelehnt. Der Editor meldet über `workbook.warning
 - Eine Arbeitsmappe mit VBA-Makros oder externen Verknüpfungen teilt mit, dass sie erhalten, aber weder ausgeführt noch aktualisiert wird;
 - Eine digital signierte Arbeitsmappe zeigt den überprüften Status ihrer Signatur und teilt mit, dass Speichern die Signaturen entfernt;
 - Ein Diagramm, das sich nicht ohne Verlust von Details bearbeiten lässt, wird als `editBlocked` markiert und unverändert angezeigt und gespeichert;
-- `.xlsb` und `.ods` werden nicht geöffnet; das alte `.xls` wird beim Speichern in `.xlsx` umgewandelt, mit einer Warnung für jede Funktion, die der Leser des Binärformats nicht dekodieren kann;
+- `.xlsb` wird gelesen und beim Speichern in `.xlsx` umgewandelt, mit einem Hinweis für jeden nicht geladenen Teil; `.ods` wird nicht geöffnet; das alte `.xls` wird beim Speichern in `.xlsx` umgewandelt, mit einer Warnung für jede Funktion, die der Leser des Binärformats nicht dekodieren kann;
 - Die Bearbeitung eines Teils einer Datentabelle wird abgelehnt („Cannot change part of a data table.“).
 
 ## Bekannte Grenzen der Garantie {#known-limits-of-the-guarantee}
