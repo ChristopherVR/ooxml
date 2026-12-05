@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-	envelopeCurveAt,
-	GLYPH_ENVELOPE_PRESETS,
-	hasGlyphEnvelope,
-} from './text-warp-envelope-curves';
+import { envelopeCurveAt, GLYPH_ENVELOPE_PRESETS, hasGlyphEnvelope } from './envelope-curves';
 
 function bandWidth(preset: string, u: number, adj?: number): number {
 	const curve = envelopeCurveAt(preset, u, adj);

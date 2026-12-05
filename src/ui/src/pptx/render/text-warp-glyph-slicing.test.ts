@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createEnvelopeWarp } from './text-warp-envelope-map';
-import type { EnvelopeWarp } from './text-warp-envelope-map';
+import { createEnvelopeWarp, type EnvelopeWarp } from 'ooxml-core/drawingml/text-warp';
 import { fitGlyphEnvelopeAffine, MAX_ENVELOPE_GLYPH_SLICES } from './text-warp-glyph-slicing';
 
 function parseMatrix(transform: string): number[] {

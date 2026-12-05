@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { WARP_PRESET_DEFINITIONS } from './text-warp-preset-definitions';
+import { WARP_PRESET_DEFINITIONS } from './preset-definitions';
 import {
 	hasWarpPresetDefinition,
 	sampleWarpPresetCurve,
 	sampleWarpPresetXExtent,
-} from './text-warp-preset-sampler';
+} from './preset-sampler';
 
 const ALL_PRESETS = Object.keys(WARP_PRESET_DEFINITIONS);
 
@@ -83,7 +83,7 @@ describe('sampleWarpPresetCurve', () => {
 	// 0.628 for the "outermost internal pair, spanning every stacked row"
 	// reading tried first. This pins the row-0 interpretation down: a single
 	// WordArt line only occupies the FIRST stacked row a compound preset
-	// defines (see text-warp-preset-definitions.ts's module doc).
+	// defines (see preset-definitions.ts's module doc).
 	it('textDeflateInflateDeflate narrows toward the centre by roughly the measured amount', () => {
 		const edge = sampleWarpPresetCurve('textDeflateInflateDeflate', 0.025, undefined, undefined)!;
 		const centre = sampleWarpPresetCurve('textDeflateInflateDeflate', 0.531, undefined, undefined)!;

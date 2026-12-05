@@ -15,12 +15,19 @@ export type InlineDrawingPayload =
 
 /**
  * A text box's `w:txbxContent`, read by the same block parser as the document body, with the
- * layout settings of its `wps:bodyPr`: anchor, insets, `vert` (other than `horz`), `wrap="none"`
- * and the autofit kind. Display only: the box XML is preserved on save.
+ * layout settings of its `wps:bodyPr`: anchor, insets, `vert` (other than `horz`), `wrap="none"`,
+ * the autofit kind and the text warp. Display only: the box XML is preserved on save.
  */
 export interface TextBoxContent extends Pick<
 	DrawingBodyProperties,
-	'anchor' | 'insetLeftEmu' | 'insetTopEmu' | 'insetRightEmu' | 'insetBottomEmu' | 'vertical'
+	| 'anchor'
+	| 'insetLeftEmu'
+	| 'insetTopEmu'
+	| 'insetRightEmu'
+	| 'insetBottomEmu'
+	| 'vertical'
+	/** `a:prstTxWarp` other than `textNoShape`: Word bends the laid-out lines between its paths. */
+	| 'textWarp'
 > {
 	blocks: Block[];
 	wordArt?: import('../drawingml/word-art').WordArtStyle;

@@ -16,7 +16,7 @@ import type { PptxElement, PptxEmbeddedFont, PptxSlide } from 'ooxml-core/pptx';
 
 import { selectTrustedEmbeddedFonts } from './embedded-font-trust';
 import { resolveGoogleWebfontHref, selectGoogleWebfontFamilies } from './google-webfonts';
-import { hasGlyphEnvelope } from './text-warp-envelope-curves';
+import { hasGlyphEnvelope } from 'ooxml-core/drawingml/text-warp';
 import { fetchGoogleWebfontOutlineBytes } from './text-warp-outline-webfont-fetch';
 import type { FetchLike } from './text-warp-outline-webfont-fetch';
 import { collectFontsFromElement } from './used-fonts';

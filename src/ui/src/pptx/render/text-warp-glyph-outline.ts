@@ -11,9 +11,12 @@
  * stem's top edge follows the `can` arc), so warping only a segment's end
  * points would keep it straight where PowerPoint curves it.
  */
-import type { EnvelopeWarp } from './text-warp-envelope-map';
-import { clipPolygonByX, clipPolygonConvex } from './text-warp-polygon-clip';
-import type { ClipPoint } from './text-warp-polygon-clip';
+import {
+	type EnvelopeWarp,
+	clipPolygonByX,
+	clipPolygonConvex,
+	type ClipPoint,
+} from 'ooxml-core/drawingml/text-warp';
 
 /**
  * One drawing command of a glyph outline, in the unwarped layout coordinate

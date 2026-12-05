@@ -3304,3 +3304,16 @@ defaults (#668, #671).
 - `src/core/docx/layout/print-block-pages.ts`: moved from `src/ui/src/docx/print-block-pages.ts`
   in `ChristopherVR/ooxml` (`106cd27ed7`). The lookup can also return a paragraph's first
   physical page for PDF cross-references.
+
+## Shared WordArt warp envelope (2026-12-06)
+
+Moved the `prstTxWarp` envelope mapping from `src/ui/src/pptx/render/` in `ChristopherVR/ooxml`
+at `25417c8351` to `src/core/drawingml/text-warp/` (the `ooxml-core/drawingml/text-warp`
+subpath): `text-warp-envelope-map.ts`, `text-warp-envelope-curves.ts`,
+`text-warp-preset-sampler.ts`, `text-warp-preset-definitions.ts`,
+`text-warp-preset-definitions-extra.ts`, `text-warp-closed-paths.ts` and
+`text-warp-polygon-clip.ts`, with their tests, dropping the `text-warp-` prefix. The guide
+formulas now evaluate through `geometry/guide-formula-api.ts`, and the arc-length tables read
+through `geometry/indexed.ts` for the strict project. The PowerPoint UI imports them from the
+subpath and re-exports the same names; the Word PDF export bends warped text box lines with
+them (#750).

@@ -233,6 +233,7 @@ function textBoxContentForShape(
 			vertical: body?.vertical === 'horz' ? undefined : body?.vertical,
 			wrap: body?.wrap === 'none' ? ('none' as const) : undefined,
 			autofit: body?.autofit?.kind,
+			textWarp: body?.textWarp?.preset === 'textNoShape' ? undefined : body?.textWarp,
 		}),
 		...(link ? { link } : {}),
 	};

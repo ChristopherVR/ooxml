@@ -2,7 +2,7 @@
  * PowerPoint's point mapping for the WordArt two-curve envelope presets
  * (`textInflate`/`textDeflate`/`textCanUp`/`textCanDown` and the rest of
  * {@link GLYPH_ENVELOPE_PRESETS}), derived from PowerPoint COM renders
- * (2026-09-24, re-measured 2026-09-25; see `docs/guide/visual-effects.md`).
+ * (2026-09-24, re-measured 2026-09-25; see `docs/pptx/guide/visual-effects.md`).
  *
  * The whole text block (every paragraph, laid out unwarped) is normalised by
  * its own bounding box `[left, right] x [top, bottom]` into `(s, v)`, both in
@@ -26,7 +26,7 @@
  * adj 50000. That evidence was void: `textCanUp` pins `adj` to
  * [66667, 100000], so both values clamp to 66667 and draw the same shape.
  * A 2026-09-25 whole-outline ink-mask re-measurement against PowerPoint
- * (`scripts/measure-wordart-can-*.{ps1,mjs}`, in-range adj values) confirmed
+ * (`viewers/pptx/scripts/measure-wordart-can-*.{ps1,mjs}`, in-range adj values) confirmed
  * arc length: at the deepest `can` (adj 66667 / 33333) ink IoU rose from
  * 0.35-0.39 under linear `x` to 0.94-0.95, and from 0.86-0.88 to 0.95-0.97 at
  * the shallow end, where the half-ellipse still turns vertical at both ends;
@@ -34,11 +34,12 @@
  * middle `adj` values is PowerPoint ending a row short of its path end, a
  * non-monotonic flattening artifact this mapping does not model.
  */
-import { closedWarpPaths } from './text-warp-closed-paths';
-import { ellipsePolygon } from './text-warp-polygon-clip';
-import type { ClipPoint } from './text-warp-polygon-clip';
-import type { ClosedPathPoint } from './text-warp-closed-paths';
-import { envelopeCurveAt, envelopeCurveXExtent } from './text-warp-envelope-curves';
+import { at } from '../../geometry/indexed';
+import { closedWarpPaths } from './closed-paths';
+import { ellipsePolygon } from './polygon-clip';
+import type { ClipPoint } from './polygon-clip';
+import type { ClosedPathPoint } from './closed-paths';
+import { envelopeCurveAt, envelopeCurveXExtent } from './envelope-curves';
 
 /** The unwarped text block's bounding box, in layout coordinates. */
 export interface EnvelopeBlockBox {
@@ -92,13 +93,13 @@ function buildArcTableXY(xs: Float64Array, ys: Float64Array): ArcTable {
 	let total = 0;
 	for (let i = 0; i < ys.length; i++) {
 		if (i > 0) {
-			total += Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
+			total += Math.hypot(at(xs, i) - at(xs, i - 1), at(ys, i) - at(ys, i - 1));
 		}
 		s[i] = total;
 	}
 	if (total > 0) {
 		for (let i = 0; i < s.length; i++) {
-			s[i] /= total;
+			s[i] = at(s, i) / total;
 		}
 	} else {
 		for (let i = 0; i < s.length; i++) {
@@ -116,15 +117,16 @@ function pointAtArcFraction(table: ArcTable, t: number): { x: number; y: number 
 	let hi = s.length - 1;
 	while (hi - lo > 1) {
 		const mid = (lo + hi) >> 1;
-		if (s[mid] <= clamped) {
+		if (at(s, mid) <= clamped) {
 			lo = mid;
 		} else {
 			hi = mid;
 		}
 	}
-	const span = s[hi] - s[lo];
-	const f = span > 0 ? (clamped - s[lo]) / span : 0;
-	return { x: xs[lo] + (xs[hi] - xs[lo]) * f, y: ys[lo] + (ys[hi] - ys[lo]) * f };
+	const span = at(s, hi) - at(s, lo);
+	const f = span > 0 ? (clamped - at(s, lo)) / span : 0;
+	const [x0, x1, y0, y1] = [at(xs, lo), at(xs, hi), at(ys, lo), at(ys, hi)];
+	return { x: x0 + (x1 - x0) * f, y: y0 + (y1 - y0) * f };
 }
 
 function tableOfPoints(points: ClosedPathPoint[]): ArcTable {

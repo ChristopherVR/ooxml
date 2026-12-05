@@ -5,17 +5,17 @@
  * curve, so a glyph's height (not just its baseline position) varies with its
  * horizontal position along the line.
  *
- * The existing `buildWarpPath` (`text-warp.ts`) only ever produced ONE curve
+ * The existing `buildWarpPath` (the PowerPoint UI's `text-warp.ts`) only ever produced ONE curve
  * per line (the baseline), so every glyph on a line kept the same height -
  * correct for path-following presets (arch/wave/circle/...), but the visible
  * gap for envelope presets: PowerPoint's tall Inflate/Deflate shapes clearly
  * grow and shrink glyph HEIGHT across the line, not just baseline Y. This
- * module supplies the missing second curve so `text-warp-envelope-layout.ts`
+ * module supplies the missing second curve so the PowerPoint UI's `text-warp-envelope-layout.ts`
  * can compute a per-glyph vertical scale + offset.
  *
  * Every preset in {@link GLYPH_ENVELOPE_PRESETS} now samples its real
- * `prstTxWarp` guide-formula path via `text-warp-preset-sampler.ts` /
- * `text-warp-preset-definitions.ts`, transcribed from
+ * `prstTxWarp` guide-formula path via `preset-sampler.ts` /
+ * `preset-definitions.ts`, transcribed from
  * `presetTextWarpDefinitions.xml` (LibreOffice/core's
  * `oox/source/export/presetTextWarpDefinitions.xml`, the table LibreOffice
  * uses to write spec-conformant `prstTxWarp` XML when exporting its own
@@ -31,12 +31,12 @@
  * crash). The one confirmed spec fact beyond the transcribed presets: per the
  * ECMA prose, PowerPoint's warp model gives EVERY `prstTxWarp` preset an
  * independent top/bottom curve pair, not just the inflate/deflate/can family
- * here - the "path" family in `text-warp.ts` (arch/wave/circle/triangle/
+ * here - the "path" family in the PowerPoint UI's `text-warp.ts` (arch/wave/circle/triangle/
  * chevron/fade/slant/cascade/...) is rendered with a single shared-baseline
  * curve, a further simplification left alone here.
  */
-import { sampleWarpPresetCurve, sampleWarpPresetXExtent } from './text-warp-preset-sampler';
-import type { SampledWarpXExtent } from './text-warp-preset-sampler';
+import { sampleWarpPresetCurve, sampleWarpPresetXExtent } from './preset-sampler';
+import type { SampledWarpXExtent } from './preset-sampler';
 
 /** Presets that carry an independent top/bottom envelope curve. */
 export const GLYPH_ENVELOPE_PRESETS: ReadonlySet<string> = new Set([
@@ -53,7 +53,7 @@ export const GLYPH_ENVELOPE_PRESETS: ReadonlySet<string> = new Set([
 	'textCanUp',
 	'textCanDown',
 	// Presets whose two paths are plain functions of x (measured against
-	// PowerPoint; see `text-warp-preset-definitions-extra.ts`).
+	// PowerPoint; see `preset-definitions-extra.ts`).
 	'textArchUpPour',
 	'textArchDownPour',
 	'textButtonPour',
@@ -76,7 +76,7 @@ export const GLYPH_ENVELOPE_PRESETS: ReadonlySet<string> = new Set([
 	'textWave2',
 	'textWave4',
 	'textDoubleWave1',
-	// Closed-loop presets, mapped by `text-warp-closed-paths.ts`.
+	// Closed-loop presets, mapped by `closed-paths.ts`.
 	'textRingInside',
 	'textRingOutside',
 	'textCirclePour',

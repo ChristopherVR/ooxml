@@ -12,15 +12,11 @@
  * transcribed from; only the constants the measurement fixed are used.
  *
  * Coordinates are guide names resolved against the normalised 100000 box by
- * `text-warp-preset-sampler.ts`. `adj` is the first adjust (`adj1` in the
+ * `preset-sampler.ts`. `adj` is the first adjust (`adj1` in the
  * wave presets). The wave presets' second adjust (`adj2`, a horizontal
  * shift) is not modelled yet and reads as its default of 0.
  */
-import type {
-	WarpChainPart,
-	WarpCurveSegment,
-	WarpPresetDefinition,
-} from './text-warp-preset-definitions';
+import type { WarpChainPart, WarpCurveSegment, WarpPresetDefinition } from './preset-definitions';
 
 type Piece = WarpChainPart['seg'];
 

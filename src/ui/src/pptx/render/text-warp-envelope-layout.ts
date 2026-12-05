@@ -27,9 +27,11 @@ import type { EnvelopeBlockGlyph } from './text-warp-envelope-block';
  * heavily stretched paragraph can no longer cross its neighbour: rows keep
  * the order and spacing they have in the unwarped block.
  */
-import { hasGlyphEnvelope } from './text-warp-envelope-curves';
-import { createEnvelopeWarp } from './text-warp-envelope-map';
-import type { EnvelopeWarp } from './text-warp-envelope-map';
+import {
+	hasGlyphEnvelope,
+	createEnvelopeWarp,
+	type EnvelopeWarp,
+} from 'ooxml-core/drawingml/text-warp';
 import {
 	envelopeFontSizePx,
 	measureGlyphAdvances,

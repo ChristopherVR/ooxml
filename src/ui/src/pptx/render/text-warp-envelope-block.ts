@@ -17,7 +17,7 @@
  *    horizontally the union of ink boxes plus the full advance box of
  *    whitespace (a leading or trailing space widens the block).
  */
-import type { EnvelopeBlockBox } from './text-warp-envelope-map';
+import type { EnvelopeBlockBox } from 'ooxml-core/drawingml/text-warp';
 import {
 	envelopeFontSizePx,
 	measureGlyphAdvances,

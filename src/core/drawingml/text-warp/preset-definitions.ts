@@ -1,8 +1,8 @@
 /**
  * Spec-transcribed OOXML `prstTxWarp` guide formulas for the WordArt
  * "envelope" preset family (inflate/deflate/can), used by
- * `text-warp-preset-sampler.ts` to sample the real top/bottom paths instead
- * of the reconstructed sine lobes in `text-warp-envelope-curves.ts`.
+ * `preset-sampler.ts` to sample the real top/bottom paths instead
+ * of the reconstructed sine lobes in `envelope-curves.ts`.
  *
  * Source: `presetTextWarpDefinitions.xml`, the same `avLst`/`gdLst`/`pathLst`
  * table format ECMA-376 uses for preset *shapes* (`presetShapeDefinitions.xml`),
@@ -33,7 +33,7 @@
  * within ~4% of measured, across 16 glyph positions); the alternative
  * "outermost internal pair" reading tried first (path[1] vs path[n-2],
  * skipping the flat edges but spanning every row) was off by up to 0.63 (63%),
- * i.e. clearly wrong. See `text-warp-preset-sampler.test.ts` for the fixture.
+ * i.e. clearly wrong. See `preset-sampler.test.ts` for the fixture.
  *
  * Coordinates are guide names to be resolved (via `ooxml-core/pptx`'s
  * `evaluateGuides`) against a normalised `w = h = 100000` box, matching the
@@ -41,9 +41,9 @@
  * raw, unscaled `val` from `a:avLst`), so the resolved guide values are
  * already fractions of `h` in `0..100000` and only need dividing by 100000.
  */
-import type { GeometryGuide } from 'ooxml-core/pptx';
+import type { GeometryGuide } from '../../geometry/guide-formula-eval';
 
-import { WARP_PRESET_DEFINITIONS_EXTRA } from './text-warp-preset-definitions-extra';
+import { WARP_PRESET_DEFINITIONS_EXTRA } from './preset-definitions-extra';
 
 /** A single curve segment of a preset's top or bottom path, `x` always spanning `l..r`. */
 export type WarpCurveSegment =

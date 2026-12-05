@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { envelopeCurveAt } from './text-warp-envelope-curves';
-import { createEnvelopeWarp } from './text-warp-envelope-map';
+import { envelopeCurveAt } from './envelope-curves';
+import { createEnvelopeWarp } from './envelope-map';
 
 const BLOCK = { left: 0, top: 0, right: 1, bottom: 1 };
 
@@ -99,7 +99,7 @@ describe('createEnvelopeWarp', () => {
 		const warp = createEnvelopeWarp('textCanUp', 600, 200, 85714, undefined, BLOCK)!;
 		const heights = [0.05, 0.3, 0.5, 0.9].map((s) => warp.map(s, 1).y - warp.map(s, 0).y);
 		for (const h of heights) {
-			expect(h).toBeCloseTo(heights[0], 3);
+			expect(h).toBeCloseTo(heights[0]!, 3);
 		}
 	});
 

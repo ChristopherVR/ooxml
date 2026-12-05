@@ -1,6 +1,6 @@
 /**
  * Samples the spec-transcribed `prstTxWarp` top/bottom paths in
- * `text-warp-preset-definitions.ts` at a normalised horizontal position,
+ * `preset-definitions.ts` at a normalised horizontal position,
  * using `ooxml-core/pptx`'s OOXML guide-formula evaluator so the same
  * arithmetic, clamping (`pin`), and conditional operators the spec defines
  * resolve `adj`-dependent guides exactly as PowerPoint's own preset-shape
@@ -12,14 +12,10 @@
  * value is already a fraction of `h` in `0..100000` and only needs dividing
  * by 100000 to become the `0..1` fraction `envelopeCurveAt` returns.
  */
-import { evaluateGuides } from 'ooxml-core/pptx';
+import { evaluateGuides } from '../../geometry/guide-formula-api';
 
-import type {
-	WarpChainPart,
-	WarpCurveSegment,
-	WarpCurveXExtent,
-} from './text-warp-preset-definitions';
-import { WARP_PRESET_DEFINITIONS } from './text-warp-preset-definitions';
+import type { WarpChainPart, WarpCurveSegment, WarpCurveXExtent } from './preset-definitions';
+import { WARP_PRESET_DEFINITIONS } from './preset-definitions';
 
 /** OOXML angles are stored in 60,000ths of a degree. */
 function angleToRadians(ooxmlAngle: number): number {
@@ -35,7 +31,7 @@ function sampleLine(y0: number, y1: number, u: number): number {
 function sampleQuad(y0: number, yc: number, y1: number, u: number): number {
 	// x(t) = w*t exactly here because the control point's x is always the
 	// midpoint `hc`, so t == u; see the module doc in
-	// text-warp-preset-definitions.ts for the derivation.
+	// preset-definitions.ts for the derivation.
 	const mt = 1 - u;
 	return mt * mt * y0 + 2 * mt * u * yc + u * u * y1;
 }
@@ -67,7 +63,7 @@ function sampleCubic(y0: number, yc1: number, yc2: number, y1: number, u: number
  * their swept angle sets both normalise to the same `[0, π]` interval and a
  * range check cannot tell them apart - it silently picked the same branch for
  * both, making `textCanUp` arch the wrong way (verified against a PowerPoint
- * COM screenshot; see `text-warp-preset-sampler.test.ts`).
+ * COM screenshot; see `preset-sampler.test.ts`).
  */
 function sampleArc(
 	penX: number,

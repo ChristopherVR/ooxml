@@ -1,7 +1,7 @@
 /**
  * The envelope presets whose two paths are not functions of x: the two rings
  * and Circle Pour. Their text runs once around a closed loop, so the warp maps
- * the text block onto a pair of loops (see `text-warp-envelope-map.ts`).
+ * the text block onto a pair of loops (see `envelope-map.ts`).
  *
  * Measured on PowerPoint 16 (rows of full-block glyphs and letter rows, at
  * several adjusts, font sizes and text lengths):

@@ -15,7 +15,7 @@
  * own x-range (in the same pre-transform layout space `x`/`y` are in) and
  * carrying its own fit, so the pieces tile the glyph.
  */
-import type { EnvelopeWarp } from './text-warp-envelope-map';
+import type { EnvelopeWarp } from 'ooxml-core/drawingml/text-warp';
 
 /** Never split a single glyph into more than this many rendered pieces. */
 export const MAX_ENVELOPE_GLYPH_SLICES = 24;

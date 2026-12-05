@@ -101,10 +101,30 @@ export * from './text-segment-paragraph-break';
 export * from './text-warp';
 export * from './text-warp-arch-fit';
 export * from './text-warp-run-paint';
-export * from './text-warp-envelope-curves';
+export {
+	GLYPH_ENVELOPE_PRESETS,
+	hasGlyphEnvelope,
+	envelopeCurveAt,
+	envelopeCurveXExtent,
+	NOMINAL_ENVELOPE_BAND,
+	type EnvelopeCurveFractions,
+	createEnvelopeWarp,
+	type EnvelopeBlockBox,
+	type EnvelopeClip,
+	type EnvelopeWarp,
+	WARP_PRESET_DEFINITIONS,
+	type WarpChainPart,
+	type WarpCurveSegment,
+	type WarpCurveXExtent,
+	type WarpPresetDefinition,
+	sampleWarpPresetCurve,
+	sampleWarpPresetXExtent,
+	hasWarpPresetDefinition,
+	type SampledWarpCurve,
+	type SampledWarpXExtent,
+} from 'ooxml-core/drawingml/text-warp';
 export * from './text-warp-envelope-block';
 export * from './text-warp-envelope-layout';
-export * from './text-warp-envelope-map';
 export * from './text-warp-envelope-types';
 export * from './text-warp-envelope-wrap';
 export * from './text-warp-glyph-outline';
@@ -118,8 +138,6 @@ export {
 	type ReleaseEmbeddedFonts,
 } from './glyph-outline-font-registration';
 export * from './text-warp-outline-webfont-fetch';
-export * from './text-warp-preset-definitions';
-export * from './text-warp-preset-sampler';
 export * from './omml-to-mathml';
 export * from './latex-to-omml';
 export * from './equation-templates';

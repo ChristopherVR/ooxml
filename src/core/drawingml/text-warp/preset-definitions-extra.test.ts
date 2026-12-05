@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { GLYPH_ENVELOPE_PRESETS, hasGlyphEnvelope } from './text-warp-envelope-curves';
-import { sampleWarpPresetCurve, sampleWarpPresetXExtent } from './text-warp-preset-sampler';
+import { GLYPH_ENVELOPE_PRESETS, hasGlyphEnvelope } from './envelope-curves';
+import { sampleWarpPresetCurve, sampleWarpPresetXExtent } from './preset-sampler';
 
 /**
  * Boundary of a block of full-block glyphs exported by PowerPoint 16 at 1280x720

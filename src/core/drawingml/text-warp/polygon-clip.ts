@@ -1,7 +1,7 @@
 /**
  * Convex polygon clipping (Sutherland-Hodgman) for the warped glyph outlines
  * of the closed-path presets, whose ink is limited to an ellipse (see
- * `text-warp-closed-paths.ts`).
+ * `closed-paths.ts`).
  */
 
 /** A point of a polygon. */

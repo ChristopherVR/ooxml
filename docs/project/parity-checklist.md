@@ -2256,6 +2256,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       as Word's Print Markup does (`markupBalloons`), has an Options step like Word's Publish as PDF
       Options, and is validated with veraPDF (`scripts/checks/pdfa-validate.mjs`): with the host's font
       files every corpus document passes PDF/A-2b and 2u, and the file declares 2u (#318).
+- [x] **P1** Save as PDF draws a text box's `prstTxWarp` (WordArt Transform) as Word 16 does: the
+      text is wrapped at the shape's width less its insets and the shape grown by `spAutoFit`, then
+      the whole block's ink is bent between the preset's paths across the text rectangle, one
+      envelope for every line (#750, measured against Word's Save as PDF to within 1.5 pt).
+- [ ] **P2** Save as PDF still draws the path-following warps of a text box (arch, circle, button)
+      and the ring warps as straight lines, with a note; Word 16 also grows a warped `spAutoFit`
+      shape 1 to 2 pt taller than its unwarped text. WordArt in one of the editor's own styles is
+      still drawn as Print Layout draws it, one fitted line per paragraph.
 - [x] **P1** Save as PDF: text watermarks are stretched to their VML shape; Word shape and picture
       shadows are read by the core and drawn in both Print Layout and PDF; chart SVG text drop
       shadows and WordArt glow and reflection are drawn; lists in footnotes, endnotes, headers,
@@ -2874,7 +2882,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** WordArt Transform: the closed-loop warps are drawn from PowerPoint's own geometry.
       Ring Inside and Ring Outside are two offset ellipses with the text run once round and the
       ink clipped to the ellipse of its band; Circle Pour is the box ellipse and its `adj2` scale
-      (`text-warp-closed-paths.ts`); Circle starts at the left tip and runs clockwise, so a
+      (`drawingml/text-warp/closed-paths.ts`); Circle starts at the left tip and runs clockwise, so a
       centred line sits on the right (`text-warp-arch.ts`). Mean absolute diff vs PowerPoint on
       the synthetic deck fell from 25.7 and 30.8 (rings), 24.3 (Circle Pour) and 16.9 (Circle)
       to about 6, 6.5, 10 and 4.6.

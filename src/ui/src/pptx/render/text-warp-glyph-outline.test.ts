@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { EnvelopeWarp } from './text-warp-envelope-map';
+import type { EnvelopeWarp } from 'ooxml-core/drawingml/text-warp';
 import type { GlyphOutlineCommand } from './text-warp-glyph-outline';
 import {
 	buildWarpedGlyphOutlinePathD,

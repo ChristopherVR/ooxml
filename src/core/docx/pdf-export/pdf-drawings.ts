@@ -54,6 +54,9 @@ interface PreparedSvg {
 
 type DrawingSource = 'svg' | 'emf';
 
+const STRAIGHT_WARP_NOTE =
+	'Text box warps that follow a single path (the arch, circle and button kinds) and the ring warps are drawn as straight lines.';
+
 const DATA_URL = /^data:([\w.+-]+\/[\w.+-]+)?((?:;[\w-]+=[^;,]*)*)(;base64)?,(.*)$/s;
 /** Word writes the RGB channels of vector drawings to three decimal places. */
 const WORD_DRAWING_COLOR = {
@@ -119,8 +122,12 @@ export class DocxPdfDrawings {
 		if (markup && !this.#svgs.has(markup)) this.#svgs.set(markup, await this.#parse(markup));
 		// The same chunk also turns a text box by its shape's rotation (`turnTextBox`).
 		if (
-			(markup && object.chart?.shape && (object.textBox?.wordArt || object.chart.rotation)) ||
-			object.groupTextBoxes?.some((child) => child.textBox.wordArt || child.rotation)
+			(markup &&
+				object.chart?.shape &&
+				(object.textBox?.wordArt || object.textBox?.textWarp || object.chart.rotation)) ||
+			object.groupTextBoxes?.some(
+				(child) => child.textBox.wordArt || child.textBox.textWarp || child.rotation,
+			)
 		)
 			this.#wordArt ??= await import('./pdf-word-art');
 	}
@@ -381,9 +388,10 @@ export class DocxPdfDrawings {
 		const oy = y + (legacyVml ? twipsToPx(pxToTwips(frame.yPx)) : frame.yPx);
 		const previousOrigin = this.text.origin;
 		const style = object.textBox?.wordArt;
+		const textWarp = rotation ? undefined : object.textBox?.textWarp;
 		// Horizontal text on the page uses its device grid even when a group scales the box.
 		const pageSpace =
-			pageAligned && !rotation && !object.chart?.rotation && !previousOrigin && !style;
+			pageAligned && !rotation && !object.chart?.rotation && !previousOrigin && !style && !textWarp;
 		const mapPoint = (lx: number, ly: number): [number, number] => {
 			if (rotation === 90) return [ox + depth - ly, oy + lx];
 			if (rotation === 270) return [ox + ly, oy + length - lx];
@@ -410,11 +418,31 @@ export class DocxPdfDrawings {
 		if (glow) paintTextGlow(page, this.text, this.pictures, blocks, glow);
 		const shadow = style && wordArtShadowGeometry(style);
 		if (shadow) paintTextShadow(page, this.text, this.pictures, blocks, shadow);
+		// A `prstTxWarp`: the lines bent as one block, with the text written invisibly over them.
+		const wordArt = this.#wordArt;
+		let warped = false;
+		if (textWarp && wordArt) {
+			hooks?.decoration();
+			warped = wordArt.paintWarpedText(
+				page,
+				this.text,
+				this.pictures,
+				blocks,
+				textWarp,
+				frame.widthPx,
+				frame.heightPx,
+			);
+			hooks?.close();
+			if (!warped) this.report.note(STRAIGHT_WARP_NOTE);
+		}
 		// `-webkit-text-stroke: 1px`.
 		const outline = wordArtRgb(style?.outline);
-		const text = outline
-			? new DocxPdfOutlineText(this.text, { color: outline, width: 1 })
-			: this.text;
+		const text =
+			warped && wordArt
+				? new wordArt.DocxPdfInvisibleText(this.text)
+				: outline
+					? new DocxPdfOutlineText(this.text, { color: outline, width: 1 })
+					: this.text;
 		const painter = { page, text, pictures: this.pictures, ...(hooks ? { hooks } : {}) };
 		const paint = () => {
 			for (const block of blocks)

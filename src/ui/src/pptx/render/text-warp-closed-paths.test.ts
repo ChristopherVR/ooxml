@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { closedWarpPaths } from './text-warp-closed-paths';
-import { hasGlyphEnvelope } from './text-warp-envelope-curves';
-import { createEnvelopeWarp } from './text-warp-envelope-map';
+import {
+	closedWarpPaths,
+	hasGlyphEnvelope,
+	createEnvelopeWarp,
+	clipPolygonByX,
+	clipPolygonConvex,
+	ellipsePolygon,
+} from 'ooxml-core/drawingml/text-warp';
 import { buildWarpedGlyphOutlinePathD } from './text-warp-glyph-outline';
-import { clipPolygonByX, clipPolygonConvex, ellipsePolygon } from './text-warp-polygon-clip';
 
 const W = 200;
 const H = 100;
