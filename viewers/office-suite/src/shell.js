@@ -1,6 +1,7 @@
 import { $ } from './ui.js';
 import { icon } from './icons.js';
 import { shellLayout } from './shell-layout.js';
+import { menuArrowKeys } from './context-menu.js';
 
 /**
  * Adapt the shell to phones: size it to the visible viewport (address bar, on-screen keyboard),
@@ -86,6 +87,12 @@ export function mountShell(state) {
 function mountMoreMenu() {
 	const menu = $('actions-menu');
 	const more = $('actions-more');
+	menuArrowKeys(menu);
+	// Escape or a choice hands focus back to the More button, as the other suite menus do.
+	menu.addEventListener('toggle', (event) => {
+		if (event.newState === 'closed' && menu.contains(document.activeElement))
+			more.focus({ preventScroll: true });
+	});
 	more.addEventListener('click', () => {
 		// Commands the bar shows (Save in Simple view) stay on the bar; the rest are listed here.
 		const items = [...document.querySelectorAll('.document-commandbar [data-menu]')]

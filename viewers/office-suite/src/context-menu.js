@@ -36,6 +36,19 @@ export function contextMenu(event, items) {
 			if (source?.isConnected) source.focus({ preventScroll: true });
 		}
 	});
+	menuArrowKeys(menu);
+	document.body.append(menu);
+	menu.showPopover();
+	const anchor = event.target.getBoundingClientRect();
+	const x = event.clientX || anchor.left,
+		y = event.clientY || anchor.bottom;
+	menu.style.left = `${Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8))}px`;
+	menu.style.top = `${Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8))}px`;
+	menu.querySelector('button:not(:disabled)')?.focus();
+}
+
+/** Up and Down move through a menu's enabled buttons (wrapping), Home and End jump to the ends. */
+export function menuArrowKeys(menu) {
 	menu.addEventListener('keydown', (e) => {
 		const buttons = [...menu.querySelectorAll('button:not(:disabled)')];
 		const index = buttons.indexOf(document.activeElement);
@@ -50,12 +63,4 @@ export function contextMenu(event, items) {
 			]?.focus();
 		}
 	});
-	document.body.append(menu);
-	menu.showPopover();
-	const anchor = event.target.getBoundingClientRect();
-	const x = event.clientX || anchor.left,
-		y = event.clientY || anchor.bottom;
-	menu.style.left = `${Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8))}px`;
-	menu.style.top = `${Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8))}px`;
-	menu.querySelector('button:not(:disabled)')?.focus();
 }
