@@ -721,12 +721,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       fill/font colours in the colour list (`src/core/xlsx/filter-menu.ts`,
       `src/ui/src/xlsx/grid/filter-buttons.ts`, `src/ui/src/xlsx/grid/filter-menu.ts`; evidence:
       `src/ui/src/xlsx/grid/filter-menu-remainders.test.ts`).
-- [ ] **P1** Sort on cell colour, font colour or icon, custom lists, case sensitivity and
+- [x] **P1** Sort on cell colour, font colour or icon, custom lists, case sensitivity and
       left-to-right sorting, a table's own saved sort, Data > Reapply and File > Options > Advanced > Edit Custom Lists (add, edit/rename, delete, and import from cells;
       `src/ui/src/xlsx/backstage/options-custom-lists.ts`, `options-custom-lists.test.ts`) are done
-      (`src/ui/src/xlsx/dialogs/sort-dialog.ts`, `src/core/xlsx/edit/sort*.ts`). Still open: user
-      custom lists are kept in the browser's localStorage (session only when it is blocked), not
-      in a roaming profile.
+      (`src/ui/src/xlsx/dialogs/sort-dialog.ts`, `src/core/xlsx/edit/sort*.ts`).
+- [ ] **P2** User custom lists are kept in the browser's localStorage (session only when it is
+      blocked), not in a roaming profile; hidden columns are skipped when sorting left to right but
+      that was not checked against Excel, and the sort modes and filter criteria were checked
+      against ECMA-376 and unit tests, not against row results recorded from Excel.
 - [x] **P1** Formula auditing is implemented (`src/core/xlsx/audit/`: Trace Precedents/Dependents through
       names, tables, 3D references, `OFFSET` and `INDIRECT` targets with repeated levels, off-sheet
       markers and red error arrows, cleared by structural edits; Remove Arrows; Evaluate Formula
@@ -766,8 +768,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `ui/commands/page-layout.ts`, `write/theme.ts`; verified in `edit/theme.test.ts`,
       `write/theme.test.ts` and `ui/commands/page-layout.test.ts`). Theme Effects presets remain
       open.
-- [ ] **P1** Form controls cannot be moved or resized and buttons run no macros; shapes have no
-      effects, 3-D, pattern or picture fills, and gradients are linear only.
+- [ ] **P1** Form controls cannot be moved or resized and buttons run no macros; a drop shadow is
+      the only shape effect (no 3-D), pattern fills are drawn in their foreground colour, picture
+      fills are not drawn, and gradients are linear only (`src/core/xlsx/layout/shape-paint.ts`).
 - [x] **P1** Page Layout view and Page Break Preview copy, cut, paste and undo through the same
       clipboard as Normal view (selection, marching ants, Escape), and each view keeps its own zoom
       (`zoomScaleNormal`, `zoomScalePageLayoutView`, `zoomScaleSheetLayoutView`, with Excel's
