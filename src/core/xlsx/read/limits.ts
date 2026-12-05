@@ -1,7 +1,13 @@
 // Size limits applied while reading a workbook package. The defaults guard against zip bombs and
 // runaway memory use; a caller that expects very large workbooks raises them explicitly.
 import { ZipLimitError, type ZipLimitKind, type ZipLimits } from '../../opc/zip-limits';
-import { checkXmlLimits, parseXml, XmlLimitError, type XmlDocument } from '../../xml/index';
+import {
+	checkXmlLimits,
+	parseReadOnlyXml,
+	parseXml,
+	XmlLimitError,
+	type XmlDocument,
+} from '../../xml/index';
 
 /** Limits on a workbook package; each field left out keeps its default. */
 export interface XlsxLoadLimits {
@@ -117,6 +123,19 @@ export function parseDataXml(
 ): XmlDocument {
 	try {
 		return parseXml(xml, { label, limits: { maxNodes: maxXmlElements } });
+	} catch (error) {
+		throw workbookLimit(error);
+	}
+}
+
+/** Read-only counterpart of {@link parseDataXml} using {@link parseReadOnlyXml}. */
+export function parseReadOnlyDataXml(
+	xml: string,
+	label: string,
+	maxXmlElements = DEFAULT_XLSX_LOAD_LIMITS.maxXmlElements,
+): XmlDocument {
+	try {
+		return parseReadOnlyXml(xml, { label, limits: { maxNodes: maxXmlElements } });
 	} catch (error) {
 		throw workbookLimit(error);
 	}

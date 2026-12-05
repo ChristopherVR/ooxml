@@ -1,7 +1,7 @@
 // Named sheet views (the Sheet View group of Excel's View tab): a part per sheet listing
 // each view's name and GUID with the filters and sorts it applies. The names are read for display;
 // the part stays in the package and is written back verbatim through the sheet's relationship.
-import { parseDataXml } from './limits';
+import { parseReadOnlyDataXml } from './limits';
 import type { NamedSheetView } from '../model';
 import type { SourceIndex } from './package';
 
@@ -23,7 +23,7 @@ export function readNamedSheetViews(
 		const xml = part ? source.text(part) : undefined;
 		if (!xml) continue;
 		try {
-			const root = parseDataXml(xml, 'XLSX named sheet views', maxElements).documentElement;
+			const root = parseReadOnlyDataXml(xml, 'XLSX named sheet views', maxElements).documentElement;
 			for (const node of Array.from(
 				root.getElementsByTagNameNS(NAMED_SHEET_VIEWS_NS, 'namedSheetView'),
 			)) {

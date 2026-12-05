@@ -21,7 +21,7 @@ import { readNamedSheetViews } from './named-sheet-views';
 import { readCustomSheetViews } from './custom-views';
 import { imageContentType } from '../../drawingml/image-content-type';
 import { readHeaderFooterImages } from './header-footer-images';
-import { parseDataXml } from './limits';
+import { parseReadOnlyDataXml } from './limits';
 import type { SourceIndex } from './package';
 import { readSheetData, type CellContext } from './sheet-data';
 import { splitSheetData, type SplitSheetData } from './sheet-data-source';
@@ -213,7 +213,7 @@ function readWorksheet(
 ): Worksheet {
 	const sheet = createWorksheet(name, sheetId);
 	sheet.partName = partName;
-	const root = parseDataXml(xml, 'XLSX worksheet', ctx.maxXmlElements).documentElement;
+	const root = parseReadOnlyDataXml(xml, 'XLSX worksheet', ctx.maxXmlElements).documentElement;
 	const byName = new Map<string, XmlElement>();
 	const cfBlocks: XmlElement[] = [];
 	for (const node of elements(root)) {

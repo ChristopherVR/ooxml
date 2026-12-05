@@ -7,12 +7,15 @@ import type { XmlDocument, XmlElement } from './xml';
 // serializer shares the module it already loads). `\b`, `\v` and `\f` are U+0008, U+000B and
 // U+000C; with the u flag a surrogate range matches only unpaired surrogates.
 
+const NON_XML_RE = /[\0-\b\v\f\x0E-\x1F\uFFFE\uFFFF\uD800-\uDFFF]/u;
+const NON_XML_RE_G = /[\0-\b\v\f\x0E-\x1F\uFFFE\uFFFF\uD800-\uDFFF]/gu;
+
 /** `text` without the characters XML 1.0 cannot carry; what DrawingML text keeps of them. */
 export const stripNonXml = (text: string): string =>
-	text.replace(/[\0-\b\v\f\x0E-\x1F\uFFFE\uFFFF\uD800-\uDFFF]/gu, '');
+	NON_XML_RE.test(text) ? text.replace(NON_XML_RE_G, '') : text;
 
 /** Whether `text` holds a character XML 1.0 cannot carry. */
-export const hasNonXml = (text: string): boolean => stripNonXml(text) !== text;
+export const hasNonXml = (text: string): boolean => NON_XML_RE.test(text);
 
 /** XML 1.0 reserved `xml:` prefix namespace URI. */
 export const XML_NS = 'http://www.w3.org/XML/1998/namespace';
@@ -109,6 +112,12 @@ export class LiteElement {
 
 	get nodeName(): string {
 		return this.tagName;
+	}
+
+	lookupNamespaceURI(prefix: string | null): string | null {
+		if (prefix === 'xml') return XML_NS;
+		if (prefix === 'xmlns') return XMLNS_NS;
+		return this._ns?.get(prefix ?? '') ?? null;
 	}
 
 	get firstChild(): LiteNode | null {

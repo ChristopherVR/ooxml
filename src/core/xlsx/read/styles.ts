@@ -1,4 +1,4 @@
-import { parseXml, type XmlElement } from '../../xml/index';
+import { parseReadOnlyXml, type XmlElement } from '../../xml/index';
 import type { CellStyle, DifferentialStyle, TableStyleElement, Workbook } from '../model';
 import { styleKey } from '../styles';
 import { defaultCellStyle } from '../workbook';
@@ -57,7 +57,7 @@ export function parseStyles(xml: string | undefined, warnings: string[]): Parsed
 			namedStyles: [{ name: 'Normal', style: defaultCellStyle(), builtinId: 0 }],
 			dxfs: [],
 		};
-	const root = parseXml(xml, { label: 'XLSX styles' }).documentElement;
+	const root = parseReadOnlyXml(xml, { label: 'XLSX styles' }).documentElement;
 	const palette = parseIndexedPalette(root);
 	const numFmts = new Map<number, string>();
 	for (const node of xChildren(xFirst(root, 'numFmts') ?? root, 'numFmt')) {

@@ -1,7 +1,7 @@
 import { parseTheme as parseDrawingTheme } from '../../drawingml/theme';
 import type { ThemeColorSlot } from '../../drawingml/theme-model';
 import type { DrawingColor } from '../../drawingml/types';
-import { parseXml } from '../../xml/index';
+import { parseReadOnlyXml } from '../../xml/index';
 import type { ThemePalette } from '../model';
 import { DEFAULT_THEME } from '../workbook';
 
@@ -34,7 +34,7 @@ function paletteHex(color: DrawingColor | undefined): string | undefined {
 export function parseTheme(xml: string | undefined): ThemePalette {
 	const palette: ThemePalette = { ...DEFAULT_THEME, colors: [...DEFAULT_THEME.colors] };
 	if (!xml) return palette;
-	const theme = parseDrawingTheme(parseXml(xml, { label: 'XLSX theme' }));
+	const theme = parseDrawingTheme(parseReadOnlyXml(xml, { label: 'XLSX theme' }));
 	const systemColors: Record<number, { name: string; rgb: string }> = {};
 	palette.colors = PALETTE_SLOTS.map((slot, index) => {
 		const color = theme.colorScheme.colors[slot];

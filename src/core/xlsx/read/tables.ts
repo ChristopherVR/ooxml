@@ -1,4 +1,4 @@
-import { elements, parseXml, type XmlElement } from '../../xml/index';
+import { elements, parseReadOnlyXml, type XmlElement } from '../../xml/index';
 import { parseRange } from '../address';
 import type { DifferentialStyle, Table, TableColumn } from '../model';
 import { readSortState } from './sort-state';
@@ -11,7 +11,7 @@ export function parseTable(
 	partName: string,
 	dxfs?: readonly DifferentialStyle[],
 ): Table | undefined {
-	const root = parseXml(xml, { label: 'XLSX table' }).documentElement;
+	const root = parseReadOnlyXml(xml, { label: 'XLSX table' }).documentElement;
 	const range = parseRange(att(root, 'ref') ?? '');
 	if (!range) return undefined;
 	const name = att(root, 'name') ?? att(root, 'displayName') ?? 'Table';

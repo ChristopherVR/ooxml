@@ -3,6 +3,7 @@ export interface NodeZlib {
 	crc32?: (data: Uint8Array, value?: number) => number;
 	inflateRawSync?: (data: Uint8Array, options: { maxOutputLength: number }) => Uint8Array;
 	deflateSync?: (data: Uint8Array) => Uint8Array;
+	deflateRawSync?: (data: Uint8Array, options?: { level?: number }) => Uint8Array;
 }
 
 let zlib: NodeZlib | undefined | null = null;

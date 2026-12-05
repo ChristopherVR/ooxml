@@ -3,7 +3,7 @@ import {
 	parseCoreProperties,
 	parseCustomProperties,
 } from '../../opc/properties/index';
-import { parseXml, relAttr } from '../../xml/index';
+import { parseReadOnlyXml, relAttr } from '../../xml/index';
 import type {
 	CustomWorkbookView,
 	DefinedName,
@@ -60,7 +60,7 @@ export interface WorkbookPart {
 }
 
 export function parseWorkbookPart(xml: string): WorkbookPart {
-	const root = parseXml(xml, { label: 'XLSX workbook' }).documentElement;
+	const root = parseReadOnlyXml(xml, { label: 'XLSX workbook' }).documentElement;
 	const sheets: SheetEntry[] = [];
 	xChildren(xFirst(root, 'sheets') ?? root, 'sheet').forEach((node, index) => {
 		const state = att(node, 'state');

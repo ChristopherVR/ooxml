@@ -1,6 +1,15 @@
 // Theme style matrices retain their source XML. Style references are one based; background
 // fill references start at 1001. Missing or invalid indices never invent an Office default.
-import { NS, buildXml, children, elements, first, parseXml, type XmlElement } from '../xml/index';
+import {
+	LiteElement,
+	NS,
+	buildXml,
+	children,
+	elements,
+	first,
+	parseXml,
+	type XmlElement,
+} from '../xml/index';
 import { parseDrawingFill, parseDrawingLine } from './drawing-fill';
 import { drawingFillXml } from './write-fill';
 import { drawingLineXml } from './write-line';
@@ -30,10 +39,18 @@ export interface ThemeFormatScheme {
 }
 
 function parseFill(node: XmlElement): ThemeFillStyle {
-	const doc = parseXml(`<a:spPr xmlns:a="${NS.a}"/>`);
-	doc.documentElement.appendChild(doc.importNode(node, true));
+	let container: XmlElement;
+	if (node instanceof LiteElement) {
+		const wrapper = new LiteElement('a:spPr', 'spPr', NS.a, 'a');
+		wrapper.childNodes.push(node);
+		container = wrapper.asElement();
+	} else {
+		const doc = parseXml(`<a:spPr xmlns:a="${NS.a}"/>`);
+		doc.documentElement.appendChild(doc.importNode(node, true));
+		container = doc.documentElement;
+	}
 	return {
-		fill: parseDrawingFill(doc.documentElement) ?? { kind: 'unsupported', element: node.localName },
+		fill: parseDrawingFill(container) ?? { kind: 'unsupported', element: node.localName },
 		sourceXml: buildXml(node),
 	};
 }

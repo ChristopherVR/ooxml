@@ -10,7 +10,7 @@ import { normalizeStrictMarkup } from '../../opc/strict-markup';
 import { LiteDeclinedError, elements, liteChildElements, type XmlElement } from '../../xml/index';
 import type { Cell } from '../model';
 import { createWorksheet } from '../workbook';
-import { parseDataXml, zipLimitsFor, type XlsxLoadLimits } from './limits';
+import { parseReadOnlyDataXml, zipLimitsFor, type XlsxLoadLimits } from './limits';
 import { sheetDataReader, type CellContext } from './sheet-data';
 import { sheetDataStart, splitSheetData, type SheetDataStart } from './sheet-data-source';
 
@@ -66,7 +66,7 @@ export async function* sheetRows(
 		} catch (error) {
 			if (!(error instanceof LiteDeclinedError)) throw error;
 		}
-	const root = parseDataXml(xml, 'XLSX worksheet', limits.maxXmlElements).documentElement;
+	const root = parseReadOnlyDataXml(xml, 'XLSX worksheet', limits.maxXmlElements).documentElement;
 	const data = elements(root).find((node) => node.localName === 'sheetData');
 	yield* take(data ? elements(data) : [], consumed);
 }

@@ -1,8 +1,14 @@
-import { NS, children, elements, first, type XmlElement } from '../../xml/index';
+import {
+	buildXml,
+	children,
+	elements,
+	first,
+	LiteElement,
+	NS,
+	parseXml,
+	type XmlElement,
+} from '../../xml/index';
 import { decodeXstring } from '../../xml/xstring';
-import { XMLSerializer } from '@xmldom/xmldom';
-
-type XmldomNode = Parameters<InstanceType<typeof XMLSerializer>['serializeToString']>[0];
 
 /** Direct SpreadsheetML children named `local`. */
 export const xChildren = (parent: ParentNode, local: string): XmlElement[] =>
@@ -62,18 +68,18 @@ export const xAtt = (element: XmlElement | null | undefined, name: string): stri
 	return value === undefined ? undefined : decodeXstring(value);
 };
 
-const serializer = new XMLSerializer();
-
-/** Serializes an element on its own; xmldom adds the namespace declarations it needs. */
-export const outerXml = (element: XmlElement): string =>
-	serializer.serializeToString(element as unknown as XmldomNode);
+/** Serializes an element on its own, including any in-scope namespace declarations it needs. */
+export const outerXml = (element: XmlElement): string => buildXml(element);
 
 /**
  * Serializes an `mc:AlternateContent` (or any element) so that every prefix named in a
  * `Requires` attribute is declared on the element itself, keeping the fragment self-contained.
  */
 export function selfContainedXml(element: XmlElement): string {
-	const clone = element.cloneNode(true) as XmlElement;
+	const clone =
+		element instanceof LiteElement
+			? parseXml(buildXml(element)).documentElement
+			: (element.cloneNode(true) as XmlElement);
 	const visit = (node: XmlElement) => {
 		const requires = node.getAttribute('Requires');
 		if (requires) {

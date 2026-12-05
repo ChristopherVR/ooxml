@@ -3,6 +3,7 @@
 // stored CRC-32; only modified or added entries are compressed.
 import { deflateSync } from 'fflate';
 import { ieeeCrc32 } from '../digest/crc32';
+import { nodeZlib } from '../digest/node-zlib';
 import { inflateRawCapped } from './inflate-raw';
 import { OFFICE_ZIP_DATE } from './reproducible';
 import { decodeZipPath, safeZipPath } from './zip-headers';
@@ -96,7 +97,19 @@ export class CompressedPartMemo {
 		const part = this.parts.get(name);
 		if (!part || part.crc !== crc || part.level !== level || part.raw.byteLength !== raw.byteLength)
 			return undefined;
-		for (let i = 0; i < raw.byteLength; i++) if (part.raw[i] !== raw[i]) return undefined;
+		const a = part.raw;
+		const len = raw.byteLength;
+		let i = 0;
+		if ((a.byteOffset & 3) === 0 && (raw.byteOffset & 3) === 0 && len >= 4) {
+			const words = len >>> 2;
+			const ua = new Uint32Array(a.buffer, a.byteOffset, words);
+			const ub = new Uint32Array(raw.buffer, raw.byteOffset, words);
+			for (let w = 0; w < words; w++) {
+				if (ua[w] !== ub[w]) return undefined;
+			}
+			i = words << 2;
+		}
+		for (; i < len; i++) if (a[i] !== raw[i]) return undefined;
 		return part.compressed;
 	}
 
@@ -549,8 +562,18 @@ export function writeZipIncrementalSync(
 		if (store) compressedData = raw;
 		else {
 			const reused = memo?.lookup(name, raw, crc, level);
-			compressedData = reused ?? deflateSync(raw, { level });
-			if (!reused) memo?.remember(name, raw, crc, level, compressedData);
+			if (reused) {
+				compressedData = reused;
+			} else {
+				const nativeDeflateRaw = nodeZlib()?.deflateRawSync;
+				if (nativeDeflateRaw) {
+					const out = nativeDeflateRaw(raw, { level });
+					compressedData = new Uint8Array(out.buffer, out.byteOffset, out.byteLength);
+				} else {
+					compressedData = deflateSync(raw, { level });
+				}
+				memo?.remember(name, raw, crc, level, compressedData);
+			}
 		}
 		return {
 			nameBytes,
