@@ -2,6 +2,7 @@ import type { ReproducibleSaveOptions } from '../opc/reproducible';
 import type { LatentStyles } from './latent-styles';
 import type { DocumentProperties } from './core-properties';
 import type { SignatureSummary } from '../opc/signature/state';
+import type { VbaDescriptor } from '../opc/vba-part';
 import type { DocumentPropertySet } from '../opc/properties/types';
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import { defaultStyleCatalogs } from './default-styles';
@@ -304,9 +305,22 @@ export interface SaveOptions extends ReproducibleSaveOptions {
 	 * element saves with it on.
 	 */
 	modified?: { at?: Date; author?: string };
+	/**
+	 * Replaces (bytes), adds (bytes, to a document without a project) or removes (`null`) the VBA
+	 * project. Bytes make the file macro-enabled (`.docm`, `.dotm`), with the supplemental data part
+	 * Word requires, and drop the project's signatures, which no longer match; `null` makes it
+	 * macro-free. Absent keeps the package's project as it is, byte for byte and never run. The
+	 * extension the saved file needs is `officeFileExtension(...)` of its new main content type, or
+	 * `docxSaveExtension`.
+	 */
+	vbaProject?: Uint8Array | null;
 }
 export interface LoadedDocument {
 	model: DocumentModel;
+	/** The package's VBA project, read-only; present when the package has macros. Never run. */
+	vba?: VbaDescriptor;
+	/** The bytes of the VBA project as loaded, if there is one (never parsed or run). */
+	vbaProject?(): Promise<Uint8Array | undefined>;
 	/** Original image/media bytes keyed by package part name, kept off the JSON model so diffs stay small.
 	 *  Absent (equivalent to empty) for loaders that never model inline media, such as legacy DOC. */
 	media?: ReadonlyMap<string, Uint8Array>;

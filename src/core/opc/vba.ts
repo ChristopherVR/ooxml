@@ -24,6 +24,8 @@ export { planVbaProjectEdit } from './vba-edit';
 export {
 	applyVbaEditToParts,
 	applyVbaEditToZip,
+	inspectVbaPackageBytes,
+	officePackageExtension,
 	setVbaProjectInPackage,
 	type SetVbaProjectOptions,
 } from './vba-edit-apply';

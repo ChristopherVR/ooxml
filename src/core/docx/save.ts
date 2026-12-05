@@ -147,7 +147,9 @@ export async function saveDocx(
 	}
 	const binding = contexts.get(model);
 	const copies = blockCopiesOf(model);
-	if (binding && deepEqual(model, binding.base)) return new Uint8Array(binding.original);
+	const vbaProject = options?.vbaProject;
+	if (binding && vbaProject === undefined && deepEqual(model, binding.base))
+		return new Uint8Array(binding.original);
 	assertValidDocxSaveModel(model, binding?.base);
 	const textBody = binding && textBodyForSave(model, binding);
 	const previousTextBody = textBody && binding ? takeSavedTextBody(binding, textBody) : undefined;
@@ -391,6 +393,11 @@ export async function saveDocx(
 			env.now,
 		);
 	if (binding) await stripPackageSignatures(zip);
+	if (vbaProject !== undefined) {
+		// Loaded only for a save that changes the project.
+		const vba = await import('../opc/vba');
+		vba.applyVbaEditToZip(zip, await vba.planVbaProjectEdit(vba.zipPackageReader(zip), vbaProject));
+	}
 	await mapStrictPackageParts?.(zip, mainPart, 'write');
 	dropAddedFolders(zip, sourceEntries);
 	keepCompressedMedia(zip);

@@ -4,6 +4,14 @@ import { readMailMergeSettings } from './mail-merge/settings';
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import { declaredEntrySize, openZip } from '../opc/zip-limits';
 import { inspectPackageSignatures } from '../opc/signature/package';
+import { RELATIONSHIP_TYPES } from '../opc/relationship-types';
+import { isMacroEnabledMainType, isVbaProjectPartName } from '../opc/vba-content-types';
+import {
+	inspectVbaPackage,
+	vbaDescriptor,
+	zipPackageReader,
+	type VbaDescriptor,
+} from '../opc/vba-part';
 import { resolveDocxLimits } from './package-limits';
 import { PasswordRequiredError } from '../crypto/errors';
 import { twips, twipsToPixels } from './units';
@@ -54,6 +62,7 @@ import {
 	documentPartPath,
 	documentRelationshipsPart,
 	locateMainDocumentPart,
+	contentTypeForPart,
 	parseContentTypes,
 	parseRelationships,
 	storyRelationships,
@@ -120,6 +129,7 @@ export async function readPackage(
 	model: DocumentModel;
 	context: PackageContext;
 	media: ReadonlyMap<string, Uint8Array>;
+	vba?: VbaDescriptor;
 }> {
 	const limits = resolveDocxLimits(options.limits);
 	const original =
@@ -166,6 +176,13 @@ export async function readPackage(
 		contentTypes: parseContentTypes(contentTypesXml),
 		mediaParts,
 	};
+	// The macros are read only when there is a sign of them, so a plain document parses nothing more.
+	const vba =
+		isMacroEnabledMainType(contentTypeForPart(drawings.contentTypes, mainPart)) ||
+		[...drawings.rels.values()].some((rel) => rel.type === RELATIONSHIP_TYPES.vbaProject) ||
+		[...mediaParts].some(isVbaProjectPartName)
+			? vbaDescriptor(await inspectVbaPackage(zipPackageReader(zip)))
+			: undefined;
 	const schemaWarnings: string[] = [];
 	const blocks: Block[] = withParseWarnings(schemaWarnings, () =>
 		parseBlocksFromContainer(body, '', drawings, sourceXml.includes('fldChar')),
@@ -434,6 +451,12 @@ export async function readPackage(
 			if (entry) media.set(entry[0], entry[1]);
 		}
 	}
+	if (vba?.suspicious)
+		model.warnings.push(
+			'The document contains VBA code its file type does not declare; it is never run.',
+		);
+	else if (vba?.hasProject)
+		model.warnings.push('The document contains VBA macros; they are kept on save but never run.');
 	const context: PackageContext = {
 		original,
 		mainPart,
@@ -446,18 +469,24 @@ export async function readPackage(
 		base: clonePlain(model),
 	};
 	remember(model, context);
-	return { model, context, media };
+	return { model, context, media, ...(vba ? { vba } : {}) };
 }
 
 export async function loadDocx(
 	input: Uint8Array | ArrayBuffer,
 	options: DocxLoadOptions = {},
 ): Promise<LoadedDocument> {
-	const { model, context, media } = await readPackage(input, options);
+	const { model, context, media, vba } = await readPackage(input, options);
 	await prepareListNumberFormats(model.numberingCatalog);
 	return {
 		model,
 		media,
+		...(vba ? { vba } : {}),
+		vbaProject: async () => {
+			if (!vba?.partName) return undefined;
+			const zip = await openZip(context.original, context.zipLimits);
+			return zip.file(vba.partName)?.async('uint8array');
+		},
 		save: (next = model, pendingMedia, options) => {
 			if (next !== model) remember(next, context);
 			return saveDocx(next, pendingMedia, options);
