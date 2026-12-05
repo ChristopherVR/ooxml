@@ -300,6 +300,8 @@ export function readStyles(
 			border: borders[xf.border] ?? {},
 			numFmt: formatOf(xf.format),
 		};
+		const declared = formats.get(xf.format);
+		if (declared !== undefined) style.declaredNumFmt = declared;
 		const align = alignment(xf);
 		if (align) style.alignment = align;
 		const protection = {

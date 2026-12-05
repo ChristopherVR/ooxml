@@ -109,11 +109,13 @@ function displayText(
 	if (typeof value === 'number' && value === 0 && !sheet.view.showZeros) return { text: '' };
 	if (typeof value === 'boolean') return { text: value ? 'TRUE' : 'FALSE' };
 	if (isCellError(value)) return { text: value.error };
-	return formatValue(value, numFmt || style.numFmt || 'General', {
+	const code = numFmt || style.numFmt || 'General';
+	return formatValue(value, code, {
 		date1904: workbook.date1904,
 		...(calcPrint && { calendar: 'calc' }),
 		...((calcPrint || numberFill) && { includeFill: true }),
 		...(locale && { locale }),
+		...(code === style.declaredNumFmt && { declared: true }),
 	});
 }
 

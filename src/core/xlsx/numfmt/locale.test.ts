@@ -63,7 +63,62 @@ describe('formatValue with a locale', () => {
 	it('localises month and weekday names', () => {
 		expect(show(DATE, 'dddd, d. mmmm yyyy')).toBe('Donnerstag, 3. Dezember 2026');
 		expect(show(DATE, 'mmmmm')).toBe('D');
-		expect(show(DATE, 'ddd mmm', numberFormatLocale('fr-FR'))).toBe('jeu. déc.');
+		// Excel under fr-FR regional settings: `jeu déc`, without the stops of CLDR and Windows.
+		expect(show(DATE, 'ddd mmm', numberFormatLocale('fr-FR'))).toBe('jeu déc');
+		expect(show(DATE, 'mmmm', numberFormatLocale('it-IT'))).toBe('dicembre');
+	});
+
+	it('drops the full stop that closes an abbreviated name in the locales measured in Excel', () => {
+		// Excel's `ddd mmm` of 2001-02-01 under each locale's regional settings.
+		const shown = (tag: string) => show(36923, 'ddd mmm', numberFormatLocale(tag));
+		expect(shown('fr-FR')).toBe('jeu févr');
+		expect(shown('pt-BR')).toBe('qui fev');
+		expect(shown('pl-PL')).toBe('czw lut');
+		expect(shown('de-DE')).toBe('Do Feb');
+		expect(shown('de-CH')).toBe('Do Feb');
+		// 2001-07-09.
+		expect(show(37081, 'mmm', numberFormatLocale('pt-BR'))).toBe('jul');
+		// Not measured: the CLDR name keeps its stop.
+		expect(shown('fr-CA')).toMatch(/\.$/u);
+	});
+});
+
+describe('built-in day and month formats with a locale', () => {
+	// 2001-02-01 at 08:05.
+	const FEB_1 = 36923 + (8 * 60 + 5) / 1440;
+	const shown = (tag: string, id: number) =>
+		show(FEB_1, BUILTIN_NUMBER_FORMATS[id]!, numberFormatLocale(tag));
+
+	it('pads the day of formats 15 and 16 where the short date pads it', () => {
+		expect([15, 16, 17].map((id) => shown('it-IT', id))).toEqual(['01-feb-01', '01-feb', 'feb-01']);
+		expect([15, 16, 17].map((id) => shown('en-GB', id))).toEqual(['01-Feb-01', '01-Feb', 'Feb-01']);
+		expect([15, 16, 17].map((id) => shown('en-US', id))).toEqual(['1-Feb-01', '1-Feb', 'Feb-01']);
+	});
+
+	it('separates the parts the way Excel does in the measured locales', () => {
+		expect([15, 16, 17].map((id) => shown('pl-PL', id))).toEqual(['1.lut.01', '1.lut', 'lut.01']);
+		expect([15, 16, 17].map((id) => shown('fi-FI', id))).toEqual([
+			'1.helmi.01',
+			'1.helmi',
+			'helmi.01',
+		]);
+		expect([15, 16, 17].map((id) => shown('pt-BR', id))).toEqual(['01/fev/01', '01/fev', 'fev/01']);
+	});
+
+	it('shows formats 15 to 17 the German way in de-DE and de-CH', () => {
+		for (const tag of ['de-DE', 'de-CH'])
+			expect([15, 16, 17].map((id) => shown(tag, id))).toEqual(['01. Feb 01', '01. Feb', 'Feb 01']);
+	});
+
+	it('pads the hour of format 22 where the short time pads it', () => {
+		expect(shown('de-DE', 22)).toBe('01.02.2001 08:05');
+		expect(shown('en-US', 22)).toBe('2/1/2001 8:05');
+	});
+
+	it('shows format 22 with h:mm for a locale object built without a short time', () => {
+		const { tag, decimal, group, shortDate, months, monthsShort, days, daysShort } = de;
+		const built = { tag, decimal, group, shortDate, months, monthsShort, days, daysShort };
+		expect(show(FEB_1, BUILTIN_NUMBER_FORMATS[22]!, built)).toBe('01.02.2001 8:05');
 	});
 
 	it('fits a narrow column with the localised text', () => {

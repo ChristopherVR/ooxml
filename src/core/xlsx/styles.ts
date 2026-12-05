@@ -213,6 +213,10 @@ export function styleKey(style: CellStyle): string {
 		out += `${sep}"cellStyleName":${str(style.cellStyleName)}`;
 		sep = ',';
 	}
+	if (style.declaredNumFmt !== undefined) {
+		out += `${sep}"declaredNumFmt":${str(style.declaredNumFmt)}`;
+		sep = ',';
+	}
 	if (style.fill !== undefined) {
 		out += `${sep}"fill":${fillKey(style.fill)}`;
 		sep = ',';
@@ -341,6 +345,8 @@ export function patchStyle(base: CellStyle, patch: StylePatch): CellStyle {
 	if (protection && Object.keys(protection).length) next.protection = protection;
 	const styleName = 'cellStyleName' in patch ? patch.cellStyleName : base.cellStyleName;
 	if (styleName) next.cellStyleName = styleName;
+	if (base.declaredNumFmt !== undefined && base.declaredNumFmt === next.numFmt)
+		next.declaredNumFmt = base.declaredNumFmt;
 	return next;
 }
 

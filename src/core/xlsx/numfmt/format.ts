@@ -79,14 +79,17 @@ function hashFill(options: FormatOptions): string {
 	return '#'.repeat(Math.max(1, Math.floor(one > 0 ? width / one : width)));
 }
 
+/** The code Excel shows: a built-in format's regional form under a locale, a declared one as written. */
+const shownCode = (format: string, options: FormatOptions): string =>
+	options.locale && !options.declared ? localizedBuiltin(format, options.locale) : format;
+
 function fitNumber(value: number, format: string, options: FormatOptions): FormattedValue {
 	const width = options.width ?? 0;
 	const fits = (text: string): boolean =>
 		(options.measure ? options.measure(text) : text.length) <= width;
 	const first = formatNumber(value, format, options);
 	if (fits(first.text) || first.text === OVERFLOW_TEXT) return first;
-	const code = options.locale ? localizedBuiltin(format, options.locale) : format;
-	const choice = chooseSection(compileFormat(code), value);
+	const choice = chooseSection(compileFormat(shownCode(format, options)), value);
 	const general =
 		choice &&
 		!choice.section.number &&
@@ -110,7 +113,7 @@ function formatNumber(
 ): FormattedValue {
 	if (!Number.isFinite(value)) return { text: '#NUM!' };
 	const locale = options.locale;
-	const compiled = compileFormat(locale ? localizedBuiltin(format, locale) : format);
+	const compiled = compileFormat(shownCode(format, options));
 	const choice = chooseSection(compiled, value);
 	if (!choice) return { text: OVERFLOW_TEXT };
 	const { section, abs } = choice;
