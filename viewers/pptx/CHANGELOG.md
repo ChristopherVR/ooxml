@@ -9,14 +9,16 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2026-12-05
 
-_Releases: pptx-viewer-core@5.1.0, pptx-viewer-mcp@3.1.0, @christophervr/pptx-viewer@3.1.0, pptx-react-viewer@5.7.0, pptx-vue-viewer@5.7.0, pptx-angular-viewer@5.7.0, pptx-svelte-viewer@5.7.0, pptx-vanilla-viewer@4.7.0_
+_Releases: pptx-viewer-core@5.1.0, pptx-viewer-mcp@3.1.0, @christophervr/pptx-viewer@3.1.0, pptx-react-viewer@5.8.0, pptx-react-viewer@5.7.0, pptx-vue-viewer@5.8.0, pptx-vue-viewer@5.7.0, pptx-angular-viewer@5.8.0, pptx-angular-viewer@5.7.0, pptx-svelte-viewer@5.8.0, pptx-svelte-viewer@5.7.0, pptx-vanilla-viewer@4.8.0, pptx-vanilla-viewer@4.7.0_
 
 ### Features
 
+- **xlsx:** Draw shape effects and fills and move form controls ([47ca7dc](https://github.com/ChristopherVR/ooxml/commit/47ca7dccfdef37e3f507b3b96878b68bedcde1b4))
 - **xlsx:** Edit links, connections and refresh in the data model ([569837a](https://github.com/ChristopherVR/ooxml/commit/569837abb014d4993d8626650d2bbf172a1f9fa6))
 
 ### Bug Fixes
 
+- **xlsx:** Keep characters xml cannot carry as excel's _xHHHH_ escapes ([eb7185f](https://github.com/ChristopherVR/ooxml/commit/eb7185f74e41ec9efd219f9a5ac824479cb9141d))
 - **chart:** Preserve Calc label kerning and authored chart strokes ([f453a83](https://github.com/ChristopherVR/ooxml/commit/f453a830e545c7c9f035f02933d8b6044052856f))
 - **chart:** Match final Calc histogram and placeholder PDF labels ([24f3ae5](https://github.com/ChristopherVR/ooxml/commit/24f3ae5c3ae138fdc383a05f768274a007adee95))
 - **docx:** Shape Devanagari text in PDF exports ([d59d573](https://github.com/ChristopherVR/ooxml/commit/d59d573cec8d72fdf71c64e095207dbb5df2828a))
@@ -59,6 +61,7 @@ _Releases: pptx-viewer-core@5.1.0, pptx-viewer-mcp@3.1.0, @christophervr/pptx-vi
 
 ### Performance
 
+- **pptx:** Cache metafile previews across deck loads ([b766e20](https://github.com/ChristopherVR/ooxml/commit/b766e207c8b746cb8058a31a579398a1756b365a))
 - **pptx:** Keep chart baselines without serialising workbook bytes ([5396fec](https://github.com/ChristopherVR/ooxml/commit/5396fec78ad63b6f29a5462800e0d576872c6da9))
 - **xlsx:** Import SmartArt, chart and 3D model code by file ([5b7903f](https://github.com/ChristopherVR/ooxml/commit/5b7903fd54834fa3358fed5f575774217392d1a3))
 - **docx:** Copy cached paragraph layouts without structured clones ([9702481](https://github.com/ChristopherVR/ooxml/commit/97024817227d9e3f0cc6b4ba9e60fc8f05d24ff0))

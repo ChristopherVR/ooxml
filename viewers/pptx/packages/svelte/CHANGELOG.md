@@ -6,6 +6,20 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.8.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.8.0) - 2026-12-05
+
+### Features
+
+- **xlsx:** Draw shape effects and fills and move form controls ([47ca7dc](https://github.com/ChristopherVR/ooxml/commit/47ca7dccfdef37e3f507b3b96878b68bedcde1b4))
+
+### Bug Fixes
+
+- **xlsx:** Keep characters xml cannot carry as excel's _xHHHH_ escapes ([eb7185f](https://github.com/ChristopherVR/ooxml/commit/eb7185f74e41ec9efd219f9a5ac824479cb9141d))
+
+### Performance
+
+- **pptx:** Cache metafile previews across deck loads ([b766e20](https://github.com/ChristopherVR/ooxml/commit/b766e207c8b746cb8058a31a579398a1756b365a))
+
 ## [5.7.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.7.0) - 2026-12-05
 
 ### Features

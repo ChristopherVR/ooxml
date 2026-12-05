@@ -6,6 +6,46 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.12.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.12.0) - 2026-12-05
+
+### Features
+
+- **xlsx:** Add theme effects switching to page layout ([0959883](https://github.com/ChristopherVR/ooxml/commit/0959883fcedd49466291301e09c8665d5e26cfd5))
+- **xlsx:** Print rich text runs and header pictures in pdf export ([24d8607](https://github.com/ChristopherVR/ooxml/commit/24d860766b965c616e6e62a3504842afe2e8e0cd))
+- **xlsx:** Share filters, views, page setup, protection and pictures ([219c67f](https://github.com/ChristopherVR/ooxml/commit/219c67f8516b82978ef10d1346ed16130da58fea))
+- **xlsx:** Edit pivot label, value and top 10 filters and formulas ([f5c3759](https://github.com/ChristopherVR/ooxml/commit/f5c37590ff6567ede277854eef740528ce1e7cfa))
+- **xlsx:** Read excel binary workbooks on a lazy subpath ([96e33d7](https://github.com/ChristopherVR/ooxml/commit/96e33d7338fedcdc9e59cf29f38ad0fb0f066a2a))
+- **xlsx:** Draw shape effects and fills and move form controls ([47ca7dc](https://github.com/ChristopherVR/ooxml/commit/47ca7dccfdef37e3f507b3b96878b68bedcde1b4))
+- **xlsx:** Draw activex controls and keep extra sheet views ([e30f90f](https://github.com/ChristopherVR/ooxml/commit/e30f90fa9a163c8daa2cb45801cbafc42abe48c3))
+
+### Bug Fixes
+
+- **xlsx:** List closed features as supported in feature status ([c2139d1](https://github.com/ChristopherVR/ooxml/commit/c2139d15b57d8719198ff91cfcd13ee2d8c4a43c))
+- **xlsx:** Match Excel for INFO memory keys and EUROCONVERT triangulation ([cb41a7a](https://github.com/ChristopherVR/ooxml/commit/cb41a7a242dd71434b3211360eb7be7968ea1db6))
+- **xlsx:** Stop listing theme effects as missing ([7a4fb18](https://github.com/ChristopherVR/ooxml/commit/7a4fb1876e609cff4e5041a6cc601ac61f19ce9e))
+- **xlsx:** Say when a picture inserted while shared stays local ([111af61](https://github.com/ChristopherVR/ooxml/commit/111af610c189aba949f7cc89edf25a1bc580b396))
+- **docx:** Anchor a pdf logo when no column of text goes on beside it ([3107085](https://github.com/ChristopherVR/ooxml/commit/3107085a64ea3fc2ac247bace3f45292488c3085))
+- **docx:** Float a pdf picture that runs past the bottom margin ([9664003](https://github.com/ChristopherVR/ooxml/commit/96640032fe49cf4604a763c15cdef30bd689f9b9))
+- **docx:** Keep pdf pictures side by side instead of stacking them ([5065414](https://github.com/ChristopherVR/ooxml/commit/50654147fb8cc3493ba55cdd143851889b3f6ef9))
+- **xlsx:** Keep characters xml cannot carry as excel's _xHHHH_ escapes ([eb7185f](https://github.com/ChristopherVR/ooxml/commit/eb7185f74e41ec9efd219f9a5ac824479cb9141d))
+- **xlsx:** Sort by colour in the row order excel gives ([ba2bf40](https://github.com/ChristopherVR/ooxml/commit/ba2bf40074c3686b8d3db751205e9ff20ddb22e6))
+- **docx:** Leave the room above a full pdf page to the flow ([b21ad5a](https://github.com/ChristopherVR/ooxml/commit/b21ad5ac24e985509de5ebcbed1b62b17ad6fb1f))
+
+### Performance
+
+- **pptx:** Cache metafile previews across deck loads ([b766e20](https://github.com/ChristopherVR/ooxml/commit/b766e207c8b746cb8058a31a579398a1756b365a))
+- **xlsx:** Load the writer and snapshot merge on demand ([b86f85a](https://github.com/ChristopherVR/ooxml/commit/b86f85ac3e3b9d4503e1a8ee355343a8c2aab895))
+- **xlsx:** Load the ods writer on the first save ([0f5fed1](https://github.com/ChristopherVR/ooxml/commit/0f5fed185b175da41d0781c6b3286f410f5e4813))
+
+### Documentation
+
+- **xlsx:** Close the pivot filter, formula and shared cache gap ([8437726](https://github.com/ChristopherVR/ooxml/commit/8437726efff0d258f04f501ddbf838f1d3c4624a))
+
+### Testing
+
+- **docx:** Keep prototype-named file names in the security corpus ([9c72037](https://github.com/ChristopherVR/ooxml/commit/9c720377fa841d7c93ab33e5a35151bce94bc91a))
+- **xlsx:** Load the shape painters before checking gradient markup ([cf46aac](https://github.com/ChristopherVR/ooxml/commit/cf46aac57a1e5f10e7ce874b6258ebc6220013e7))
+
 ## [2.11.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.11.0) - 2026-12-05
 
 ### Features

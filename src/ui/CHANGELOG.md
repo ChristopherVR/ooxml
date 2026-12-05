@@ -6,6 +6,37 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.11.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.11.0) - 2026-12-05
+
+### Features
+
+- **xlsx:** Add theme effects switching to page layout ([0959883](https://github.com/ChristopherVR/ooxml/commit/0959883fcedd49466291301e09c8665d5e26cfd5))
+- **xlsx:** Print rich text runs and header pictures in pdf export ([24d8607](https://github.com/ChristopherVR/ooxml/commit/24d860766b965c616e6e62a3504842afe2e8e0cd))
+- **xlsx:** Share filters, views, page setup, protection and pictures ([219c67f](https://github.com/ChristopherVR/ooxml/commit/219c67f8516b82978ef10d1346ed16130da58fea))
+- **xlsx:** Edit pivot label, value and top 10 filters and formulas ([f5c3759](https://github.com/ChristopherVR/ooxml/commit/f5c37590ff6567ede277854eef740528ce1e7cfa))
+- **ui:** Open excel binary workbooks in the excel editor ([2bccdee](https://github.com/ChristopherVR/ooxml/commit/2bccdee4d72a5a58a86f8558c86e73a1d027416d))
+- **xlsx:** Draw shape effects and fills and move form controls ([47ca7dc](https://github.com/ChristopherVR/ooxml/commit/47ca7dccfdef37e3f507b3b96878b68bedcde1b4))
+- **xlsx:** Draw activex controls and keep extra sheet views ([e30f90f](https://github.com/ChristopherVR/ooxml/commit/e30f90fa9a163c8daa2cb45801cbafc42abe48c3))
+
+### Bug Fixes
+
+- **xlsx:** List closed features as supported in feature status ([c2139d1](https://github.com/ChristopherVR/ooxml/commit/c2139d15b57d8719198ff91cfcd13ee2d8c4a43c))
+- **xlsx:** Stop listing theme effects as missing ([7a4fb18](https://github.com/ChristopherVR/ooxml/commit/7a4fb1876e609cff4e5041a6cc601ac61f19ce9e))
+- **xlsx:** Say when a picture inserted while shared stays local ([111af61](https://github.com/ChristopherVR/ooxml/commit/111af610c189aba949f7cc89edf25a1bc580b396))
+
+### Performance
+
+- **xlsx:** Load the writer and snapshot merge on demand ([b86f85a](https://github.com/ChristopherVR/ooxml/commit/b86f85ac3e3b9d4503e1a8ee355343a8c2aab895))
+
+### Documentation
+
+- **xlsx:** Close the pivot filter, formula and shared cache gap ([8437726](https://github.com/ChristopherVR/ooxml/commit/8437726efff0d258f04f501ddbf838f1d3c4624a))
+
+### Testing
+
+- **ui:** Wait for the lazy font request code instead of a fixed delay ([f9d019e](https://github.com/ChristopherVR/ooxml/commit/f9d019ee3bec0fac006f3858f03bf571c791d25f))
+- **ui:** Expect the dilated glow filter for word's frosted glass effect ([e98a81c](https://github.com/ChristopherVR/ooxml/commit/e98a81ca6a95e61d5f05d75ba42e1a30827e24af))
+
 ## [2.10.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.10.0) - 2026-12-05
 
 ### Features
