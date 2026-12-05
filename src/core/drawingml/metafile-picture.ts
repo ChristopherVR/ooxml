@@ -16,6 +16,13 @@ export const METAFILE_PICTURE_OPTIONS = {
 const MAX_METAFILE_BYTES = 2 * 1024 * 1024;
 const MAX_SVG_MARKUP = 4 * 1024 * 1024;
 const PNG_IEND = [0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
+const EMR_COMMENT = 70;
+const EMR_EOF = 14;
+const EMF_PLUS_COMMENT = 0x2b464d45;
+const EMF_PLUS_DRAW_STRING = 0x401c;
+const META_ESCAPE = 0x0626;
+const MFCOMMENT = 0x000f;
+const WMFC_COMMENT = 0x43464d57;
 
 /** A metafile replayed into pixels: 8-bit RGBA, `width * height * 4` bytes. */
 export interface MetafileRaster {
@@ -106,6 +113,10 @@ export async function convertMetafilePicture<T>(
 				if (vector !== undefined) return { vector };
 			}
 		}
+		// With font files, emf-converter (up to 5.0.8 at least) lays out an EMF+ text line made
+		// only of spaces forever: that one record grows an array until the heap runs out, which
+		// neither `timeoutMs` nor `maxRecords` can stop. Such a picture is replayed without them.
+		const fonts = request.fonts?.length && !hasBlankEmfPlusTextLine(bytes) ? request.fonts : [];
 		// The converter can paint things like hatch brushes that a PDF SVG writer cannot.
 		// Device-coordinate bounds can be much larger than the printed picture. Replaying at
 		// the picture's display size bounds per-record raster work.
@@ -116,7 +127,7 @@ export async function convertMetafilePicture<T>(
 				METAFILE_PICTURE_OPTIONS.maxHeight,
 				Math.max(1, Math.ceil(request.height)),
 			),
-			...(request.fonts?.length ? { fonts: [...request.fonts] } : {}),
+			...(fonts.length ? { fonts: [...fonts] } : {}),
 		});
 		if (raster)
 			return { raster: { width: raster.width, height: raster.height, rgba: raster.data } };
@@ -127,6 +138,87 @@ export async function convertMetafilePicture<T>(
 		// Invalid, unsupported or over-budget input.
 	}
 	return undefined;
+}
+
+/**
+ * Whether an EMF+ DrawString record of the metafile, or of the EMF a WMF carries in its
+ * comments, has a line made only of spaces.
+ */
+export function hasBlankEmfPlusTextLine(bytes: Uint8Array): boolean {
+	const emf = bytes.byteLength >= 8 && readUint32(bytes, 0) === 1 ? bytes : embeddedEmf(bytes);
+	if (!emf) return false;
+	for (let at = 0; at + 8 <= emf.byteLength;) {
+		const type = readUint32(emf, at);
+		const size = readUint32(emf, at + 4);
+		if (size < 8 || at + size > emf.byteLength || type === EMR_EOF) break;
+		if (type === EMR_COMMENT && size >= 16 && readUint32(emf, at + 12) === EMF_PLUS_COMMENT) {
+			const end = Math.min(at + size, at + 12 + readUint32(emf, at + 8));
+			for (let record = at + 16; record + 12 <= end;) {
+				const recordSize = readUint32(emf, record + 4);
+				if (recordSize < 12 || record + recordSize > end) break;
+				if (readUint16(emf, record) === EMF_PLUS_DRAW_STRING && recordSize >= 40) {
+					const length = Math.min(readUint32(emf, record + 20), Math.floor((recordSize - 40) / 2));
+					if (hasBlankLine(emf, record + 40, length)) return true;
+				}
+				record += recordSize;
+			}
+		}
+		at += size;
+	}
+	return false;
+}
+
+/** Whether the UTF-16LE text at `offset` has a line of spaces only (CR and LF end a line). */
+function hasBlankLine(bytes: Uint8Array, offset: number, length: number): boolean {
+	let spaces = false;
+	let other = false;
+	for (let index = 0; index < length; index++) {
+		const code = readUint16(bytes, offset + index * 2);
+		if (code === 10 || code === 13) {
+			if (spaces && !other) return true;
+			spaces = other = false;
+		} else if (code === 32) spaces = true;
+		else other = true;
+	}
+	return spaces && !other;
+}
+
+/** The EMF a WMF carries in its META_ESCAPE comment chunks, if any. */
+function embeddedEmf(bytes: Uint8Array): Uint8Array | undefined {
+	if (bytes.byteLength < 18) return undefined;
+	const start = readUint32(bytes, 0) === 0x9ac6cdd7 ? 22 : 0;
+	const chunks: Uint8Array[] = [];
+	for (let at = start + readUint16(bytes, start + 2) * 2; at + 6 <= bytes.byteLength;) {
+		const size = readUint32(bytes, at) * 2;
+		const fn = readUint16(bytes, at + 4);
+		if (size < 6 || at + size > bytes.byteLength || fn === 0) break;
+		if (
+			fn === META_ESCAPE &&
+			size >= 44 &&
+			readUint16(bytes, at + 6) === MFCOMMENT &&
+			readUint32(bytes, at + 10) === WMFC_COMMENT
+		) {
+			const length = Math.min(readUint32(bytes, at + 32), size - 44);
+			chunks.push(bytes.subarray(at + 44, at + 44 + length));
+		}
+		at += size;
+	}
+	if (!chunks.length) return undefined;
+	const emf = new Uint8Array(chunks.reduce((total, chunk) => total + chunk.byteLength, 0));
+	let offset = 0;
+	for (const chunk of chunks) {
+		emf.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return emf;
+}
+
+function readUint16(bytes: Uint8Array, offset: number): number {
+	return (bytes[offset] ?? 0) | ((bytes[offset + 1] ?? 0) << 8);
+}
+
+function readUint32(bytes: Uint8Array, offset: number): number {
+	return (readUint16(bytes, offset) | (readUint16(bytes, offset + 2) << 16)) >>> 0;
 }
 
 /** GDI+ can pad PNG data in EMF records to four bytes after IEND. */
