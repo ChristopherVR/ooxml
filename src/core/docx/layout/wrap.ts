@@ -253,6 +253,11 @@ export function lineBoxesFor(
 ): LineBoxFn {
 	return (yPx, heightPx) => {
 		const top = topPx + yPx;
+		// A line that runs past the bottom margin is not placed on this page: it is laid out again
+		// where it lands. Wrapping it around this page's objects would change how many lines the
+		// rest of the paragraph takes, and widow control counts them.
+		if (track && top + heightPx > track.bottomPx + 1e-6)
+			return { leftInsetPx: 0, rightInsetPx: 0, gapBeforePx: 0 };
 		let leftInsetPx = 0;
 		let rightInsetPx = 0;
 		let gapBeforePx = 0;
