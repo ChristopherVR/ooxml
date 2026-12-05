@@ -31,6 +31,7 @@ import { cellSourceBlocks } from '../cell-blocks';
 import { contextualSpacingTwips, contextualStyleId } from '../contextual-spacing';
 import { isEmptyParagraph } from '../paragraph-content';
 import { fontOf } from './paragraph-tokens';
+import { sameList } from './keep-rules';
 import { NO_TWIPS, ptToPx } from './units';
 import type { TableLook, TableStyleConditionalFormatting } from '../table-model';
 import type {
@@ -58,11 +59,15 @@ function applyCellParagraphSpacing(
 		if (block.kind !== 'paragraph') return block;
 		const previous = asParagraph(blocks[index - 1]);
 		const atEnd = index + 1 === blocks.length;
-		const autoBefore = index === 0 && block.autoSpacing?.before;
-		const autoAfter = atEnd && block.autoSpacing?.after;
+		const following = asParagraph(blocks[index + 1]);
+		// An automatic space also goes next to an item of the same list, as in the body.
+		const autoBefore =
+			block.autoSpacing?.before && (index === 0 || (!!previous && sameList(previous, block)));
+		const autoAfter =
+			block.autoSpacing?.after && (atEnd || (!!following && sameList(block, following)));
 		if (!autoBefore && !autoAfter && !block.contextualSpacing && !previous?.contextualSpacing)
 			return block;
-		const next = atEnd ? defaultStyle : asParagraph(blocks[index + 1]);
+		const next = atEnd ? defaultStyle : following;
 		const { beforeTwips, afterTwips } = contextualSpacingTwips(previous, withStyle(block), next);
 		const before = autoBefore ? 0 : beforeTwips;
 		const after = autoAfter ? 0 : afterTwips;

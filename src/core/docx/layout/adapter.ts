@@ -1022,7 +1022,10 @@ export function adaptDocumentModel(
 			...(resolved.keepLines ? { keepLines: true } : {}),
 			...(resolved.widowControl === false ? { widowControl: false } : {}),
 			...(resolved.contextualSpacing ? { contextualSpacing: true } : {}),
-			...(!addParagraphSpacing && (resolved.spacingBeforeAuto || resolved.spacingAfterAuto)
+			// A list item carries its list even without automatic spacing: Word drops the automatic
+			// spacing of a neighbouring item of the same list.
+			...(!addParagraphSpacing &&
+			(resolved.spacingBeforeAuto || resolved.spacingAfterAuto || label?.numId)
 				? {
 						autoSpacing: definedProps({
 							before: resolved.spacingBeforeAuto,
