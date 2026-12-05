@@ -546,8 +546,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       repair, read the text and kept both mentions on resave. Open: the box shows plain text (no
       highlighted mention while typing), the search token ends at a space, and replies cannot be
       added from the editor yet.
-- [ ] **P1** Pivots outside the bounded profile are read-only: label and value filters, shared
-      caches, calculated fields and items, date-group filters (`pivot/admission.ts`).
+- [x] **P1** Pivots outside the bounded profile are read-only: label and value filters, shared
+      caches, calculated fields. Closed: label (14 kinds), value (8 kinds) and Top 10 filters
+      (`pivot/condition.ts`, `pivot/condition-xml.ts`) on any row field, general calculated fields
+      evaluated with the formula engine (`pivot/formula-fields.ts`) and several PivotTables on one
+      cache (refreshed together, saved sharing one cache) are read, refreshed, written and edited.
+      Evidence: 42 workbooks saved by Excel 16 through COM
+      (`__fixtures__/generate-excel-pivot-label-value-filters.ps1`,
+      `generate-excel-pivot-calculated.ps1`) load with the computed report equal to Excel's cached
+      cells and refresh to the same filters, items and axes.
+- [ ] **P1** PivotTables with calculated items, date filters on row fields (date fields on the
+      axes), filters on date group items or shared caches with slicers stay read-only and preserved
+      (`pivot/admission.ts`, `pivot/read.ts`).
 - [x] **P2** Phonetic runs (`rPh`) are dropped from shared strings (`read/shared-strings.ts`).
       Closed: `rPh` runs and `phoneticPr` are read onto the cell (`Cell.phonetic`) and written back
       with the shared string. The guide is not displayed, edited or carried by copy and paste or

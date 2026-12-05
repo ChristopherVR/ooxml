@@ -169,11 +169,17 @@ export const PIVOT_CONTEXT_STRINGS: Translations = {
 		'Análisis y diseño para tablas dinámicas editables de hojas de cálculo',
 		'可编辑工作表数据透视表的分析与设计',
 	],
-	'Shared PivotTable caches, general calculated fields and items, and advanced label, value and date-group filters (preserved)':
+	'PivotTable calculated items, date filters on row fields and shared caches with slicers (preserved)':
 		[
-			'Caches partagés, formules générales de champs et éléments calculés, filtres avancés d’étiquette, de valeur et de groupes de dates (conservés)',
-			'Gemeinsame PivotTable-Caches, allgemeine berechnete Felder und Elemente sowie erweiterte Beschriftungs-, Wert- und Datumsgruppenfilter (bleiben erhalten)',
-			'Cachés compartidas, campos calculados generales, elementos calculados y filtros avanzados de etiqueta, valor y grupos de fechas (se conservan)',
-			'保留共享缓存、通用计算字段、计算项目以及高级标签、值和日期分组筛选器',
+			'Éléments calculés, filtres de date sur les champs de ligne et caches partagés avec segments des tableaux croisés dynamiques (conservés)',
+			'Berechnete PivotTable-Elemente, Datumsfilter auf Zeilenfeldern und gemeinsame Caches mit Datenschnitten (bleiben erhalten)',
+			'Elementos calculados, filtros de fecha en campos de fila y cachés compartidas con segmentaciones de tablas dinámicas (se conservan)',
+			'保留数据透视表计算项、行字段上的日期筛选器以及带切片器的共享缓存',
 		],
+	'PivotTable label, value and Top 10 filters, calculated fields and shared caches': [
+		'Filtres d’étiquette, de valeur et Top 10, champs calculés et caches partagés des tableaux croisés dynamiques',
+		'PivotTable-Beschriftungs-, Wert- und Top-10-Filter, berechnete Felder und gemeinsame Caches',
+		'Filtros de etiqueta, de valor y Diez mejores, campos calculados y cachés compartidas de tablas dinámicas',
+		'数据透视表标签、值和前 10 项筛选器、计算字段和共享缓存',
+	],
 };
