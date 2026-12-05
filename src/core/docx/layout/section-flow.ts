@@ -323,11 +323,32 @@ export class SectionFlow {
 		return height;
 	}
 
+	/** Whether block `index` starts a page: `pageBreakBefore`, or a page break before any text. */
+	private startsPage(index: number): boolean {
+		const block = expectDefined(this.blocks[index], 'page start block index');
+		if (block.kind === 'table') {
+			const firstCell = block.rows[0]?.cells[0];
+			const first = firstCell?.blocks?.[0] ?? firstCell?.paragraphs[0];
+			return first?.kind === 'paragraph' && Boolean(first.pageBreakBefore);
+		}
+		if (block.pageBreakBefore) return true;
+		const layout = this.paragraphLayout(index);
+		const firstLine = layout.lines[0];
+		return Boolean(
+			firstLine &&
+			layout.pageBreakAfterLine.has(0) &&
+			firstLine.fragments.every((fragment) => !fragment.text && !fragment.object),
+		);
+	}
+
 	/** Minimum height that must fit before `index` may start, walking a `keepNext` chain. */
 	private requiredKeepHeight(startIndex: number): number {
 		let total = 0;
 		for (let i = startIndex; i < this.blocks.length; i++) {
 			const block = expectDefined(this.blocks[i], 'keep-chain block index');
+			// A follower that starts the next page anyway ends the chain: Word leaves the paragraph
+			// kept with it at the foot of its page instead of moving it to a page of its own.
+			if (i > startIndex && this.startsPage(i)) break;
 			// Floating tables and text frames take no room from the flow.
 			if (block.kind === 'table') {
 				total += block.floating ? 0 : this.tableStartHeight(i, block);
