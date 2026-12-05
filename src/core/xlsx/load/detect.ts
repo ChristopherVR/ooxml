@@ -214,7 +214,10 @@ export async function loadWorkbook(
 		return workbook;
 	}
 	const workbook = await loadXlsx(bytes, limits ? { limits } : {});
-	if (format === 'xlsm' && workbook.format === 'xlsx') workbook.format = 'xlsm';
+	// A macro name upgrades the format only when the package itself is trustworthy: a project its
+	// content type does not declare is never made runnable.
+	if (format === 'xlsm' && workbook.format === 'xlsx' && !workbook.vba?.suspicious)
+		workbook.format = 'xlsm';
 	if (encrypted) workbook.warnings.push(ENCRYPTED_WARNING);
 	return workbook;
 }

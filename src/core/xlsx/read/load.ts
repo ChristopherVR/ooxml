@@ -7,6 +7,8 @@ import { resolveWorkbookInk } from './ink';
 import { loadXlsxChartEngine, packageHasCharts } from '../chart-engine';
 import { prepareXlsxGeometryEngine } from '../geometry-engine';
 import { detectDigitalSignatures } from '../../opc/signature/detection';
+import { isMacroEnabledMainType, isVbaProjectPartName } from '../../opc/vba-content-types';
+import { inspectVbaPackage, mapPackageReader, vbaDescriptor } from '../../opc/vba-part';
 import { readFilteredRows } from '../filter-rows';
 import { prepareWorkbookFormulas } from '../formula/prepare-filterxml';
 import type { Workbook, Worksheet } from '../model';
@@ -111,13 +113,25 @@ export async function loadXlsx(
 		return sheet;
 	});
 	await resolveWorkbookInk(source, sheets);
-	if (source.has('xl/vbaProject.bin') || partOf(RELATIONSHIP_TYPES.vbaProject))
+	const contentType = source.contentType(workbookPart) ?? CONTENT_TYPES.workbook;
+	// The macros are read only when there is a sign of them, so a plain workbook parses nothing more.
+	const vba =
+		isMacroEnabledMainType(contentType) ||
+		partOf(RELATIONSHIP_TYPES.vbaProject) ||
+		partOf(RELATIONSHIP_TYPES.xlMacrosheet) ||
+		[...parts.keys()].some(isVbaProjectPartName)
+			? vbaDescriptor(await inspectVbaPackage(mapPackageReader(parts)))
+			: undefined;
+	if (vba?.suspicious)
+		warn(
+			'The workbook contains VBA code its file type does not declare; it is never run and is not saved.',
+		);
+	else if (vba?.hasProject)
 		warn('The workbook contains VBA macros; they are kept on save but never run.');
 	const hasExternalLinks = !!partOf(RELATIONSHIP_TYPES.externalLink);
 	if (hasExternalLinks)
 		warn('External workbook links keep their cached values until Data > Edit Links updates them.');
 	const signed = detectDigitalSignatures([...parts.keys()]).hasSignatures;
-	const contentType = source.contentType(workbookPart) ?? CONTENT_TYPES.workbook;
 	const corePart = source.targetOfType('', RELATIONSHIP_TYPES.coreProperties);
 	const appPart = source.targetOfType('', RELATIONSHIP_TYPES.extendedProperties);
 	const customPart = source.targetOfType('', RELATIONSHIP_TYPES.customProperties);
@@ -143,6 +157,7 @@ export async function loadXlsx(
 		format: MACRO_TYPES.has(contentType) ? 'xlsm' : 'xlsx',
 		warnings,
 	};
+	if (vba) workbook.vba = vba;
 	if (book.fullCalcOnLoad) workbook.fullCalcOnLoad = true;
 	if (richValues) workbook.richValues = richValues;
 	if (book.structureLocked) workbook.structureLocked = true;

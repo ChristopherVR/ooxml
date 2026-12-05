@@ -68,12 +68,27 @@ const ROOT_REGENERATED = new Set<string>([
 	RELATIONSHIP_TYPES.extendedProperties,
 ]);
 
+export interface SaveXlsxOptions {
+	/**
+	 * Replaces (bytes), adds (bytes, to a workbook without a project) or removes (`null`) the VBA
+	 * project. Bytes make the file macro-enabled (`.xlsm`) and drop the project's signatures, which
+	 * no longer match; `null` makes it macro-free. Absent keeps what was loaded (see `saveXlsx`).
+	 * `xlsxSaveExtension` names the extension the saved file needs.
+	 */
+	vbaProject?: Uint8Array | null;
+}
+
 /**
  * Writes the workbook as an `.xlsx` (or `.xlsm` when it was loaded with VBA). Workbook, sheet,
  * style, string, table, comment and property parts are regenerated from the model; every
- * other part of the source package that is still referenced is copied unchanged.
+ * other part of the source package that is still referenced is copied unchanged. A VBA project
+ * is kept byte for byte (never run) only when the workbook was loaded as macro-enabled.
  */
-export async function saveXlsx(workbook: Workbook): Promise<Uint8Array> {
+export async function saveXlsx(
+	workbook: Workbook,
+	options: SaveXlsxOptions = {},
+): Promise<Uint8Array> {
+	const project = options.vbaProject;
 	const xpath = pendingXPath(workbook);
 	if (xpath) await xpath;
 	if (!workbook.sheets.length) throw new Error('A workbook needs at least one sheet');
@@ -140,7 +155,8 @@ export async function saveXlsx(workbook: Workbook): Promise<Uint8Array> {
 			if (connections?.empty && source.target(sourceBook, rel) === connections.part) continue;
 			if (workbook.slicers?.removedParts?.includes(source.target(sourceBook, rel) ?? '')) continue;
 			if (rel.type === RELATIONSHIP_TYPES.vbaProject) {
-				if (workbook.format !== 'xlsm') continue;
+				// A project to replace or remove is carried, then changed by the shared transform below.
+				if (workbook.format !== 'xlsm' && project === undefined) continue;
 				keptVba = true;
 			}
 			rels.keep(id, rel);
@@ -275,6 +291,13 @@ export async function saveXlsx(workbook: Workbook): Promise<Uint8Array> {
 	writer.rels('', root);
 	// Carried parts (pivot caches, chartsheet charts) follow sheet renames and deletions.
 	patchCarriedParts(writer, workbookRefEdits(workbook, source));
+	if (project !== undefined) {
+		// Loaded only for a save that changes the project.
+		const vba = await import('../../opc/vba');
+		writer.finish(async (zip) =>
+			vba.applyVbaEditToZip(zip, await vba.planVbaProjectEdit(vba.zipPackageReader(zip), project)),
+		);
+	}
 	if (strict) writer.finish((zip) => mapStrictPackageParts(zip, bookPart, 'write'));
 	return writer.build();
 }

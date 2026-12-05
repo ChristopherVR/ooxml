@@ -1,0 +1,127 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import JSZip from 'jszip';
+import { describe, expect, it } from 'vitest';
+import { OTHER_PROJECT, SYNTHETIC_PROJECT } from '../../opc/__fixtures__/vba-packages';
+import { loadWorkbook } from '../load/detect';
+import { loadXlsx } from '../read/index';
+import { saveXlsx, workbookVbaProject, xlsxSaveExtension } from './index';
+
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
+const XLSM_TYPE = 'application/vnd.ms-excel.sheet.macroEnabled.main+xml';
+const VBA_REL = 'http://schemas.microsoft.com/office/2006/relationships/vbaProject';
+const SIG_REL = 'http://schemas.microsoft.com/office/2014/relationships/vbaProjectSignatureAgile';
+
+const plainBytes = () =>
+	new Uint8Array(
+		readFileSync(path.join(import.meta.dirname, '..', '__fixtures__', 'excel-1904.xlsx')),
+	);
+
+/** The plain fixture with a related project (as Excel writes it) and, optionally, a signature. */
+async function withProject(options: { macroType?: boolean; signed?: boolean } = {}) {
+	const zip = await JSZip.loadAsync(plainBytes());
+	zip.file('xl/vbaProject.bin', SYNTHETIC_PROJECT);
+	const rels = await zip.file('xl/_rels/workbook.xml.rels')!.async('string');
+	zip.file(
+		'xl/_rels/workbook.xml.rels',
+		rels.replace(
+			'</Relationships>',
+			`<Relationship Id="rId99" Type="${VBA_REL}" Target="vbaProject.bin"/></Relationships>`,
+		),
+	);
+	let types = (await zip.file('[Content_Types].xml')!.async('string')).replace(
+		'</Types>',
+		'<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/></Types>',
+	);
+	if (options.macroType !== false) types = types.replace(XLSX_TYPE, XLSM_TYPE);
+	if (options.signed) {
+		zip.file('xl/vbaProjectSignatureAgile.bin', Uint8Array.of(0x30, 0x82));
+		zip.file(
+			'xl/_rels/vbaProject.bin.rels',
+			`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${SIG_REL}" Target="vbaProjectSignatureAgile.bin"/></Relationships>`,
+		);
+		types = types.replace(
+			'</Types>',
+			'<Override PartName="/xl/vbaProjectSignatureAgile.bin" ContentType="application/vnd.ms-office.vbaProjectSignatureAgile"/></Types>',
+		);
+	}
+	zip.file('[Content_Types].xml', types);
+	return zip.generateAsync({ type: 'uint8array' });
+}
+
+async function unzip(bytes: Uint8Array) {
+	const zip = await JSZip.loadAsync(bytes);
+	return {
+		zip,
+		text: (name: string) => zip.file(name)!.async('string'),
+		bytes: (name: string) => zip.file(name)?.async('uint8array'),
+	};
+}
+
+describe('xlsx VBA projects', () => {
+	it('describes a loaded project and keeps it byte for byte', async () => {
+		const workbook = await loadXlsx(await withProject({ signed: true }));
+		expect(workbook.vba).toMatchObject({
+			hasProject: true,
+			partName: 'xl/vbaProject.bin',
+			macroEnabled: true,
+			signed: true,
+			suspicious: false,
+		});
+		expect(workbookVbaProject(workbook)).toEqual(SYNTHETIC_PROJECT);
+		expect(xlsxSaveExtension(workbook)).toBe('xlsm');
+		const saved = await unzip(await saveXlsx(workbook));
+		expect(await saved.bytes('xl/vbaProject.bin')).toEqual(SYNTHETIC_PROJECT);
+		// An unchanged project keeps its signature, which still matches it.
+		expect(await saved.bytes('xl/vbaProjectSignatureAgile.bin')).toBeDefined();
+		expect(await saved.text('[Content_Types].xml')).toContain(XLSM_TYPE);
+	});
+
+	it('adds a project to an .xlsx, saving a macro-enabled workbook', async () => {
+		const workbook = await loadXlsx(plainBytes());
+		expect(workbook.vba).toBeUndefined();
+		const options = { vbaProject: SYNTHETIC_PROJECT };
+		expect(xlsxSaveExtension(workbook, options)).toBe('xlsm');
+		const bytes = await saveXlsx(workbook, options);
+		const saved = await unzip(bytes);
+		const types = await saved.text('[Content_Types].xml');
+		expect(types).toContain(`<Override PartName="/xl/workbook.xml" ContentType="${XLSM_TYPE}"/>`);
+		expect(types).toContain('application/vnd.ms-office.vbaProject');
+		expect(await saved.text('xl/_rels/workbook.xml.rels')).toContain(VBA_REL);
+		expect(await saved.bytes('xl/vbaProject.bin')).toEqual(SYNTHETIC_PROJECT);
+		const reloaded = await loadXlsx(bytes);
+		expect(reloaded.format).toBe('xlsm');
+		expect(reloaded.vba).toMatchObject({ hasProject: true, macroEnabled: true, suspicious: false });
+	});
+
+	it('replaces a project and drops its signature', async () => {
+		const workbook = await loadXlsx(await withProject({ signed: true }));
+		const saved = await unzip(await saveXlsx(workbook, { vbaProject: OTHER_PROJECT }));
+		expect(await saved.bytes('xl/vbaProject.bin')).toEqual(OTHER_PROJECT);
+		expect(saved.zip.file('xl/vbaProjectSignatureAgile.bin')).toBeNull();
+		expect(await saved.text('[Content_Types].xml')).not.toContain('Signature');
+	});
+
+	it('removes a project, saving an .xlsx', async () => {
+		const workbook = await loadXlsx(await withProject({ signed: true }));
+		expect(xlsxSaveExtension(workbook, { vbaProject: null })).toBe('xlsx');
+		const bytes = await saveXlsx(workbook, { vbaProject: null });
+		const saved = await unzip(bytes);
+		expect(saved.zip.file('xl/vbaProject.bin')).toBeNull();
+		expect(await saved.text('[Content_Types].xml')).toContain(XLSX_TYPE);
+		expect(await saved.text('xl/_rels/workbook.xml.rels')).not.toContain('vbaProject');
+		expect((await loadXlsx(bytes)).vba).toBeUndefined();
+	});
+
+	it('never makes a project its content type does not declare runnable', async () => {
+		const bytes = await withProject({ macroType: false });
+		const workbook = await loadWorkbook(bytes, { fileName: 'Book1.xlsm' });
+		expect(workbook.vba).toMatchObject({ hasProject: true, suspicious: true });
+		expect(workbook.format).toBe('xlsx');
+		expect(workbook.warnings.join(' ')).toContain('never run and is not saved');
+		expect(xlsxSaveExtension(workbook)).toBe('xlsx');
+		const saved = await unzip(await saveXlsx(workbook));
+		expect(saved.zip.file('xl/vbaProject.bin')).toBeNull();
+		expect(await saved.text('[Content_Types].xml')).not.toContain('macroEnabled');
+	});
+});

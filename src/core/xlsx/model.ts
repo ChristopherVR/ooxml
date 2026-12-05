@@ -1210,6 +1210,12 @@ export interface Workbook {
 	/** Things the loader read but could not model, surfaced to the user. */
 	warnings: string[];
 	/**
+	 * The VBA project the package carries (read-only; set when the package has macros). The
+	 * project is kept on save, never run; `workbookVbaProject` gives its bytes and
+	 * `saveXlsx(workbook, { vbaProject })` replaces, adds or removes it.
+	 */
+	vba?: import('../opc/vba-part').VbaDescriptor;
+	/**
 	 * The verified state of the digital signatures, set when the package is signed. `saveXlsx`
 	 * never writes them: a regenerated package invalidates them.
 	 */
