@@ -151,6 +151,10 @@ export const shell: Record<string, string> = {
 		'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.',
 	'Macros are kept in the file but do not run in this editor.':
 		'Macros are kept in the file but do not run in this editor.',
+	'ActiveX controls are drawn from their saved picture and kept in the file, but they do not run in this editor.':
+		'ActiveX controls are drawn from their saved picture and kept in the file, but they do not run in this editor.',
+	'This workbook has named sheet views. They are kept in the file, and this editor shows the Default view.':
+		'This workbook has named sheet views. They are kept in the file, and this editor shows the Default view.',
 	Properties: 'Properties',
 	Title: 'Title',
 	Subject: 'Subject',

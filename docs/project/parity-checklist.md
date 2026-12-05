@@ -566,7 +566,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       verified, invalid, not verified) in the status bar, a load notice and File > Info, translated;
       a signature that does not verify is never shown as signed, and saving removes signatures as
       Excel does (`src/ui/src/xlsx/signature-status.test.ts`). The editor does not sign workbooks.
-- [ ] **P2** Named sheet views and ActiveX controls are not modelled.
+- [x] **P2** Named sheet views are read by name (`Worksheet.namedSheetViews`, `read/named-sheet-views.ts`)
+      and their part is kept verbatim; ActiveX controls are recognised by their `ax:ocx` part
+      (`FormControlObject.activeX`), drawn in the grid and printed from the picture Excel saved for
+      them (EMF replayed through the shared metafile converter, `layout/control-preview.ts`), kept
+      with their binary persistence, and the load notice and File > Info say they do not run and
+      that the Default view is shown (`excel-sheet-views.xlsx`, `generate-excel-sheet-views.ps1`).
+- [ ] **P2** Named sheet views cannot be switched to, created or edited (the editor shows the
+      Default view), and ActiveX controls never run: their properties and events are not read.
 - [x] **P2** Collaboration does not share filters, panes and views, page setup, protection,
       floating images and drawings or document properties (PivotTables and in-cell pictures are
       shared, see above and Ribbon). Closed: the AutoFilter with its criteria, the saved sort,
@@ -819,8 +826,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       undo steps and leave the workbook unchanged, as in Excel)
       (Excel COM recording `scripts/office/xlsx/record-xlsx-view-zooms.ps1`, fixture
       `excel-view-zooms.xlsx`).
-- [ ] **P2** Only the first `sheetView` element of a sheet is read and written; extra views (New
-      Window on the same workbook) are not modelled.
+- [x] **P2** Every `sheetView` element of a sheet is read: the first is the view the editor shows, the
+      others (New Window on the same workbook) are `Worksheet.windowViews`, written back as read
+      while unchanged and from the model otherwise, so changing the first view no longer drops
+      them; Excel reopens the result with each window at its own zoom. The editor itself still
+      shows one window (View > Window stays unsupported).
 - [ ] **P2** Printing goes through the browser, so native printer metrics (the printable area and
       minimum margins of a printer driver) are not modelled; out of scope for a web editor.
 - [x] **P2** Review > New Comment (Shift+F2) edits an existing thread's root and replies in one

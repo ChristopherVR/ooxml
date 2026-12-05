@@ -1,4 +1,4 @@
-import { elements, type XmlElement } from '../../xml/index';
+import { elements, parseXml, type XmlElement } from '../../xml/index';
 import { formatAddress, formatRange, rangeContains, type CellAddress } from '../address';
 import { usedRange } from '../cells';
 import type { ColumnInfo, SheetView, Worksheet } from '../model';
@@ -11,6 +11,8 @@ import {
 	readProtection,
 	readSheetFormat,
 	readSheetView,
+	readSheetViewElement,
+	readWindowViews,
 	readTabColor,
 } from '../read/sheet-props';
 import { hasImplicitDefaultRowHeight } from '../read/worksheet';
@@ -81,7 +83,11 @@ function selectionXml(
 
 export function sheetViewsXml(sheet: Worksheet, tabSelected: boolean): string {
 	const source = snapshotElement(sheet, 'sheetViews');
-	if (source && sameModel(readSheetView(source), sheet.view)) {
+	if (
+		source &&
+		sameModel(readSheetView(source), sheet.view) &&
+		sameModel(readWindowViews(source), sheet.windowViews ?? [])
+	) {
 		const first = elements(source).find((node) => node.localName === 'sheetView');
 		if (first) {
 			if (tabSelected) first.setAttribute('tabSelected', '1');
@@ -90,7 +96,27 @@ export function sheetViewsXml(sheet: Worksheet, tabSelected: boolean): string {
 		return outerXml(source);
 	}
 	// Workbooks built in code may omit the view; write the defaults then.
-	const view = sheet.view ?? defaultSheetView();
+	const main = sheetViewXml(sheet.view ?? defaultSheetView(), tabSelected, 0);
+	// The views of other windows follow, each as read while its model still matches.
+	const others = (sheet.windowViews ?? []).map((window) => {
+		const kept = window.sourceXml && parsedView(window.sourceXml);
+		return kept && sameModel(readSheetViewElement(kept), window.view)
+			? (window.sourceXml ?? '')
+			: sheetViewXml(window.view, window.tabSelected === true, window.workbookViewId);
+	});
+	return `<sheetViews>${main}${others.join('')}</sheetViews>`;
+}
+
+function parsedView(xml: string): XmlElement | undefined {
+	try {
+		return parseXml(xml, { label: 'XLSX worksheet' }).documentElement;
+	} catch {
+		return undefined;
+	}
+}
+
+/** One `sheetView` element for `view` in the workbook window `workbookViewId`. */
+function sheetViewXml(view: SheetView, tabSelected: boolean, workbookViewId: number): string {
 	let inner = '';
 	let pane: string | undefined;
 	if (view.freeze && (view.freeze.rows > 0 || view.freeze.cols > 0)) {
@@ -144,9 +170,9 @@ export function sheetViewsXml(sheet: Worksheet, tabSelected: boolean): string {
 		view: view.mode,
 		zoomScale: view.zoom !== 100 ? view.zoom : undefined,
 		...viewZoomAttributes(view),
-		workbookViewId: 0,
+		workbookViewId,
 	});
-	return `<sheetViews><sheetView${attributes}${inner ? `>${inner}</sheetView>` : '/>'}</sheetViews>`;
+	return `<sheetView${attributes}${inner ? `>${inner}</sheetView>` : '/>'}`;
 }
 
 /** Each view's own zoom, written only where it differs from the view's default (as Excel does). */

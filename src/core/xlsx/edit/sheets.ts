@@ -217,6 +217,13 @@ export function duplicateSheet(ctx: EditContext, index: number): number {
 			copy.name = copyName(workbook, sheet.name);
 			copy.sheetId = newSheetId(workbook);
 			delete copy.partName;
+			// Named sheet views live in the source sheet's own part, which the copy does not take.
+			delete copy.namedSheetViews;
+			// In the other windows the copy is a sheet like any other, not their selected tab.
+			for (const window of copy.windowViews ?? []) {
+				delete window.tabSelected;
+				delete window.sourceXml;
+			}
 			for (const comment of copy.comments) resetCommentIdentities(comment);
 			const pivotNames = reservedPivotNames(workbook);
 			const pivotCopies = new Map<string, string>();

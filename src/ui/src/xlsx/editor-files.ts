@@ -9,7 +9,7 @@ import {
 	type DocumentSaveReason,
 } from 'ooxml-core/embedding';
 import { createWorkbook, saveXlsx, type Workbook } from 'ooxml-core/xlsx';
-import { createTemplateWorkbook, formatNotes, type TemplateId } from './backstage';
+import { contentNotes, createTemplateWorkbook, formatNotes, type TemplateId } from './backstage';
 import type { EditorCore } from './editor-core';
 import { DEFAULT_FILE_NAME } from './editor-attributes';
 import { emit, type FileCommand } from './events';
@@ -147,7 +147,7 @@ export async function loadInto(
 		}
 		if (workbook.warnings.length)
 			emit(core.host, 'workbook-warning', { warnings: [...workbook.warnings] });
-		const notes = formatNotes(workbook, core.ctx.t);
+		const notes = [...formatNotes(workbook, core.ctx.t), ...contentNotes(workbook, core.ctx.t)];
 		if (notes[0]) core.shell?.toast(notes[0], 'info');
 	} catch (cause) {
 		if (generation !== core.loadGeneration) return;

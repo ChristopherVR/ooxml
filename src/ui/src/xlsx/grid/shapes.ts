@@ -8,6 +8,7 @@ import {
 	controlListItems,
 	controlStateIn,
 	controlValueAtFraction,
+	controlPreviewSvg,
 	formControlSvg,
 	shapeSvg,
 	type FormControlAction,
@@ -59,12 +60,24 @@ export function paintFormControl(
 	control: FormControlObject,
 	box: { w: number; h: number },
 	open: boolean,
+	preview?: (partName: string) => string | undefined,
 ): void {
 	const workbook = view.workbook();
 	const sheet = view.sheet();
 	node.classList.add('xg-formcontrol');
 	node.dataset.controlType = control.controlType;
 	if (!workbook || !sheet) return;
+	if (control.activeX) {
+		// ActiveX controls never run here: they show the picture Excel saved for them.
+		node.dataset.controlType = 'activex';
+		node.setAttribute('role', 'img');
+		const name = control.name ?? 'ActiveX';
+		node.setAttribute('aria-label', name);
+		node.title = view.ctx.t('{name}: ActiveX controls do not run in this editor.', { name });
+		const href = control.preview && preview?.(control.preview.partName);
+		if (href) node.append(svgNode(view.doc, controlPreviewSvg(control, href, box.w, box.h)));
+		return;
+	}
 	const controls = sheet.drawings.filter((d): d is FormControlObject => d.kind === 'formControl');
 	const index = view.sheetIndex();
 	const { state } = controlStateIn(workbook, index, controls, control);

@@ -166,6 +166,15 @@ function captionFontInBox(box: string): FormControlObject['captionFont'] {
 	return family || sizePt ? { ...(family && { family }), ...(sizePt && { sizePt }) } : undefined;
 }
 
+const ACTIVEX_NS = 'http://schemas.microsoft.com/office/2006/activeX';
+
+/** The class id of an ActiveX control part (`ax:ocx`), '' without one; undefined for other parts. */
+function activeXClass(xml: string): string | undefined {
+	const root = /<([\w.-]+:)?ocx\b[^>]*>/.exec(xml);
+	if (!root || !xml.includes(ACTIVEX_NS)) return undefined;
+	return /\b(?:[\w.-]+:)?classid\s*=\s*"([^"]*)"/i.exec(root[0])?.[1] ?? '';
+}
+
 /**
  * Completes the form controls found in the drawing with the type and state of their
  * `formControlPr` part and their VML caption. A control the sheet does not list stays `other`.
@@ -183,13 +192,19 @@ export function attachFormControls(
 	if (!controls.length) return;
 	const rels = source.rels(sheetPart);
 	const parts = new Map<number, string>();
+	const previews = new Map<number, string>();
 	const keepOffPaper = new Set<number>();
 	for (const control of Array.from(root.getElementsByTagNameNS(NS.x, 'control'))) {
 		const shapeId = Number(att(control, 'shapeId'));
 		const rel = rels.get(relAttr(control, 'id') ?? '');
 		const target = rel ? source.target(sheetPart, rel) : undefined;
 		if (target) parts.set(shapeId, target);
-		if (boolAttr(xFirst(control, 'controlPr'), 'print') === false) keepOffPaper.add(shapeId);
+		const props = xFirst(control, 'controlPr');
+		// An ActiveX control's picture: what Excel shows while the control is not running.
+		const previewRel = rels.get(relAttr(props, 'id') ?? '');
+		const preview = previewRel ? source.target(sheetPart, previewRel) : undefined;
+		if (preview) previews.set(shapeId, preview);
+		if (boolAttr(props, 'print') === false) keepOffPaper.add(shapeId);
 	}
 	const vmlRel = legacyDrawing ? rels.get(relAttr(legacyDrawing, 'id') ?? '') : undefined;
 	const vmlPart = vmlRel ? source.target(sheetPart, vmlRel) : undefined;
@@ -197,7 +212,13 @@ export function attachFormControls(
 	for (const control of controls) {
 		const part = parts.get(control.shapeId);
 		const xml = part ? source.text(part) : undefined;
-		if (part && xml) {
+		const activeX = xml ? activeXClass(xml) : undefined;
+		if (activeX !== undefined) {
+			// The control part is the ActiveX persistence, kept verbatim; nothing here runs it.
+			control.activeX = activeX ? { classId: activeX } : {};
+			const preview = previews.get(control.shapeId);
+			if (preview) control.preview = { partName: preview };
+		} else if (part && xml) {
 			control.partName = part;
 			try {
 				readProps(control, xml);

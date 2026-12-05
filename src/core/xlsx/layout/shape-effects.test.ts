@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { loadXlsx } from '../read/index';
 import type { UnsupportedDrawingObject, Workbook } from '../model';
 import { prepareXlsxGeometryEngine } from '../geometry-engine';
+import { loadXlsxShapePaintEngine } from './shape-paint-engine';
 import { saveXlsx } from '../write/index';
 import { shapeSvg } from './shape-view';
 import { exportXlsxPdf } from '../pdf-export/index';
@@ -18,6 +19,7 @@ let workbook: Workbook;
 beforeAll(async () => {
 	workbook = await loadXlsx(fixture());
 	await prepareXlsxGeometryEngine(workbook);
+	await loadXlsxShapePaintEngine();
 });
 
 const shape = (name: string) =>

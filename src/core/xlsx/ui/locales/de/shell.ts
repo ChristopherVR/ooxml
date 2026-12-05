@@ -153,6 +153,10 @@ export const shell: Record<string, string> = {
 		'Diese Arbeitsmappe wurde aus einer CSV-Datei geöffnet, die nur Werte enthält. Beim Speichern entsteht eine Excel-Arbeitsmappe (.xlsx); verwenden Sie Exportieren, um CSV zu schreiben.',
 	'Macros are kept in the file but do not run in this editor.':
 		'Makros bleiben in der Datei erhalten, werden in diesem Editor aber nicht ausgeführt.',
+	'ActiveX controls are drawn from their saved picture and kept in the file, but they do not run in this editor.':
+		'ActiveX-Steuerelemente werden anhand ihres gespeicherten Bildes angezeigt und bleiben in der Datei erhalten, werden in diesem Editor aber nicht ausgeführt.',
+	'This workbook has named sheet views. They are kept in the file, and this editor shows the Default view.':
+		'Diese Arbeitsmappe enthält benannte Blattansichten. Sie bleiben in der Datei erhalten, und dieser Editor zeigt die Standardansicht.',
 	Properties: 'Eigenschaften',
 	Title: 'Titel',
 	Subject: 'Thema',

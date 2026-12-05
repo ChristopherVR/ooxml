@@ -96,6 +96,8 @@ export const grid: Record<string, string> = {
 	'Unprotect Sheet': '撤消工作表保护',
 	Yes: '是',
 	'{header}, {cell}': '{header}，{cell}',
+	'{name}: ActiveX controls do not run in this editor.':
+		'{name}：ActiveX 控件不会在此编辑器中运行。',
 	'{name} (not shown)': '{name}（未显示）',
 	'{ref}, blank': '{ref}，空白',
 	'{ref}, {value}': '{ref}，{value}',

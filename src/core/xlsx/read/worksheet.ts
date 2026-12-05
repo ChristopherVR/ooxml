@@ -17,6 +17,7 @@ import { readConditionalExtensions } from '../conditional-extensions';
 import { parseDrawing } from './drawing';
 import { readEmbeddedDeclarations } from './local-object';
 import { attachFormControls } from './form-control';
+import { readNamedSheetViews } from './named-sheet-views';
 import { readCustomSheetViews } from './custom-views';
 import { imageContentType } from '../../drawingml/image-content-type';
 import { readHeaderFooterImages } from './header-footer-images';
@@ -32,6 +33,7 @@ import {
 	readProtection,
 	readSheetFormat,
 	readSheetView,
+	readWindowViews,
 	readTabColor,
 } from './sheet-props';
 import { readIgnoredErrors } from './ignored-errors';
@@ -234,6 +236,8 @@ function readWorksheet(
 	const tabColor = readTabColor(sheetPr, ctx.palette);
 	if (tabColor) sheet.tabColor = tabColor;
 	sheet.view = readSheetView(byName.get('sheetViews'));
+	const windowViews = readWindowViews(byName.get('sheetViews'));
+	if (windowViews.length) sheet.windowViews = windowViews;
 	const format = readSheetFormat(byName.get('sheetFormatPr'));
 	sheet.defaultRowHeight = format.defaultRowHeight;
 	if (format.defaultColWidth !== undefined) sheet.defaultColWidth = format.defaultColWidth;
@@ -310,6 +314,8 @@ function readWorksheet(
 			}
 		}
 		attachFormControls(ctx.source, partName, root, sheet, byName.get('legacyDrawing'));
+		const named = readNamedSheetViews(ctx.source, partName, ctx.maxXmlElements);
+		if (named.length) sheet.namedSheetViews = named;
 	}
 	readTables(ctx, partName, byName.get('tableParts'), sheet);
 	readComments(ctx, partName, sheet);

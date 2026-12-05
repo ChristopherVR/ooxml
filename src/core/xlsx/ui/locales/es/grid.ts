@@ -101,6 +101,8 @@ export const grid: Record<string, string> = {
 	'Unprotect Sheet': 'Desproteger hoja',
 	Yes: 'Sí',
 	'{header}, {cell}': '{header}, {cell}',
+	'{name}: ActiveX controls do not run in this editor.':
+		'{name}: los controles ActiveX no se ejecutan en este editor.',
 	'{name} (not shown)': '{name} (no se muestra)',
 	'{ref}, blank': '{ref}, en blanco',
 	'{ref}, {value}': '{ref}, {value}',

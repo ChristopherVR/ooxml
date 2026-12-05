@@ -9,6 +9,7 @@ import type {
 	SheetProtection,
 	SheetView,
 	SheetViewKey,
+	SheetWindowView,
 	SplitPane,
 } from '../model';
 import {
@@ -23,7 +24,7 @@ import { readModernHash } from './password-hash';
 import { readFilterColumn } from './filter-columns';
 import { readSortState } from './sort-state';
 import { parseColor } from './style-parts';
-import { att, boolAttr, numAttr, xChildren, xFirst, xText } from './xml-util';
+import { att, boolAttr, numAttr, outerXml, xChildren, xFirst, xText } from './xml-util';
 
 export const defaultSheetView = (): SheetView => ({
 	showGridLines: true,
@@ -72,8 +73,25 @@ const PANES = new Set(['topLeft', 'topRight', 'bottomLeft', 'bottomRight']);
 
 /** The first `sheetView` (the one Excel shows), with frozen panes and the active selection. */
 export function readSheetView(sheetViews: XmlElement | undefined): SheetView {
+	return readSheetViewElement(xFirst(sheetViews, 'sheetView'));
+}
+
+/** The views of further workbook windows: every `sheetView` after the first. */
+export function readWindowViews(sheetViews: XmlElement | undefined): SheetWindowView[] {
+	if (!sheetViews) return [];
+	return xChildren(sheetViews, 'sheetView')
+		.slice(1)
+		.map((node) => ({
+			workbookViewId: Math.max(0, Math.round(numAttr(node, 'workbookViewId') ?? 0)),
+			view: readSheetViewElement(node),
+			...(boolAttr(node, 'tabSelected') ? { tabSelected: true as const } : {}),
+			sourceXml: outerXml(node),
+		}));
+}
+
+/** One `sheetView` element (defaults when absent). */
+export function readSheetViewElement(node: XmlElement | undefined): SheetView {
 	const view = defaultSheetView();
-	const node = xFirst(sheetViews, 'sheetView');
 	if (!node) return view;
 	view.showGridLines = boolAttr(node, 'showGridLines', true);
 	view.showHeaders = boolAttr(node, 'showRowColHeaders', true);

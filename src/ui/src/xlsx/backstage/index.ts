@@ -18,7 +18,7 @@ import { EMPTY_EXCEL_CUSTOMIZATION } from '../customization';
 
 export type { BackstageHost, EditorOptions, CalculationMode, IterationSettings } from './parts';
 export { participants, type ShareHost } from './pages-share';
-export { compatibilityNotes, formatNotes } from './pages-info';
+export { compatibilityNotes, contentNotes, formatNotes } from './pages-info';
 export { createTemplateWorkbook, TEMPLATES, type TemplateId } from 'ooxml-core/xlsx/ui';
 
 /** The File view's pages; `options` and `customize` open the Options dialog instead. */

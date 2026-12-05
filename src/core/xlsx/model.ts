@@ -890,6 +890,23 @@ export type SheetViewMode = 'pageLayout' | 'pageBreakPreview';
 /** A sheet view: Normal, or one of the modes. */
 export type SheetViewKey = 'normal' | SheetViewMode;
 
+/** A sheet's view in another workbook window: a `sheetView` after the first. */
+export interface SheetWindowView {
+	/** Index of the window's `workbookView` in the workbook's `bookViews`. */
+	workbookViewId: number;
+	view: SheetView;
+	/** The sheet is the selected tab of that window. */
+	tabSelected?: true;
+	/** The element as read; written unchanged while `view` still matches it. */
+	sourceXml?: string;
+}
+
+/** A named sheet view (Excel's Sheet View group): its name and GUID. */
+export interface NamedSheetView {
+	id: string;
+	name: string;
+}
+
 export interface SheetView {
 	/** Page Layout or Page Break Preview (`view`); absent is Normal view. */
 	mode?: SheetViewMode | undefined;
@@ -1022,7 +1039,18 @@ export interface Worksheet {
 	/** Other `sheetFormatPr` attributes; absent for new sheets. */
 	format?: SheetFormat;
 	merges: CellRange[];
+	/** The view of the first workbook window (`workbookViewId="0"`), the one the editor shows. */
 	view: SheetView;
+	/**
+	 * The sheet's views in further workbook windows (New Window in Excel), in file order. They are
+	 * kept and written back; the editor shows one window.
+	 */
+	windowViews?: SheetWindowView[];
+	/**
+	 * Named sheet views (`xl/namedSheetViews`), by name. Read for display; the part itself, with
+	 * each view's filters and sorts, is kept verbatim. The editor shows the Default view.
+	 */
+	namedSheetViews?: NamedSheetView[];
 	hyperlinks: Hyperlink[];
 	comments: Comment[];
 	/** Threaded-comments container attributes and extensions, without its message elements. */

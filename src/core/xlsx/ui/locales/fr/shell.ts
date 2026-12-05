@@ -152,6 +152,10 @@ export const shell: Record<string, string> = {
 		"Ce classeur a été ouvert à partir d'un fichier CSV, qui ne conserve que les valeurs. L'enregistrement crée un classeur Excel (.xlsx) ; utilisez Exporter pour écrire un CSV.",
 	'Macros are kept in the file but do not run in this editor.':
 		"Les macros sont conservées dans le fichier mais ne s'exécutent pas dans cet éditeur.",
+	'ActiveX controls are drawn from their saved picture and kept in the file, but they do not run in this editor.':
+		"Les contrôles ActiveX sont affichés à partir de leur image enregistrée et conservés dans le fichier, mais ils ne s'exécutent pas dans cet éditeur.",
+	'This workbook has named sheet views. They are kept in the file, and this editor shows the Default view.':
+		"Ce classeur contient des affichages de feuille nommés. Ils sont conservés dans le fichier, et cet éditeur montre l'affichage par défaut.",
 	Properties: 'Propriétés',
 	Title: 'Titre',
 	Subject: 'Objet',

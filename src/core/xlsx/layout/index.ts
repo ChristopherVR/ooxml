@@ -180,6 +180,7 @@ export {
 } from './webfont-runs';
 export { shapeColor, shapeShadow, shapeStroke } from './shape-paint';
 export { formControlSvg, type FormControlViewOptions } from './form-control-view';
+export { controlPreviewDataUrl, controlPreviewSvg } from './control-preview';
 export {
 	applyControlAction,
 	controlBounds,

@@ -116,4 +116,11 @@ export interface FormControlObject {
 	edited?: true;
 	/** Moved or resized in the editor: the save writes `anchor` to the drawing, sheet and VML. */
 	moved?: true;
+	/**
+	 * An ActiveX control (its `ax:ocx` part and binary persistence are kept verbatim). It is drawn
+	 * from `preview` and never runs here; `controlType` stays `other`.
+	 */
+	activeX?: { classId?: string };
+	/** The picture Excel shows for an ActiveX control that is not running (often an EMF). */
+	preview?: { partName: string };
 }

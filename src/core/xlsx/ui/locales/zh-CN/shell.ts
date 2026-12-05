@@ -150,6 +150,10 @@ export const shell: Record<string, string> = {
 		'此工作簿是从仅保留值的 CSV 文件打开的。保存时会写入 Excel 工作簿 (.xlsx)；使用“导出”写入 CSV。',
 	'Macros are kept in the file but do not run in this editor.':
 		'宏会保留在文件中，但不会在此编辑器中运行。',
+	'ActiveX controls are drawn from their saved picture and kept in the file, but they do not run in this editor.':
+		'ActiveX 控件按其保存的图片显示并保留在文件中，但不会在此编辑器中运行。',
+	'This workbook has named sheet views. They are kept in the file, and this editor shows the Default view.':
+		'此工作簿包含命名工作表视图。它们保留在文件中，此编辑器显示默认视图。',
 	Properties: '属性',
 	Title: '标题',
 	Subject: '主题',

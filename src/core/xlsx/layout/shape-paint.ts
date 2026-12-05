@@ -1,7 +1,7 @@
 // Paints for worksheet shapes: DrawingML colours resolved against the workbook theme, the fill
 // (solid, linear and path gradients, preset patterns, pictures, or the colour an `xdr:style`
 // reference names) and the outline. Gradients, pattern tiles and picture layout are the shared
-// drawingml and chart painters' (`gradient-definition`, `preset-pattern-tile`, `chart-picture-paint`).
+// drawingml and chart painters', loaded with the shape effects on first draw (`shape-paint-kit.ts`).
 import { shapeColor } from './shape-color';
 import { capCompensatedDashArray, dashPatternUnits } from '../../drawingml/dash-pattern';
 import {
@@ -10,13 +10,9 @@ import {
 	resolveThemeLineStyle,
 } from '../../drawingml/format-scheme';
 import { officeFormatScheme } from '../office-format-scheme';
-import { escapeAttr } from '../write/xml-out';
-import type { DrawingFill } from '../../drawingml/types';
 import type { ThemePalette } from '../model';
 import type { ShapeNode } from '../model-shapes';
-import { shapeGradientPaint } from './shape-gradient';
-import { shapePicturePaint } from './shape-picture-fill';
-import { getPatternTile } from '../../drawingml/preset-pattern-tile';
+import { loadedXlsxShapePaintKit } from './shape-paint-engine';
 
 export const EMU_PER_PX = 9525;
 export { shapeColor, shapeResolvedColor } from './shape-color';
@@ -53,25 +49,6 @@ export interface ShapeFillContext {
 	picture?: ShapePictureSource | undefined;
 }
 
-/** A preset pattern as a tile the PDF writer can paint (`data-office-pattern`). */
-function patternPaint(
-	id: string,
-	fill: Extract<DrawingFill, { kind: 'pattern' }>,
-	ctx: ShapeFillContext,
-): ShapePaint {
-	const foreground = shapeColor(fill.foreground, ctx.theme, ctx.calcPrint) ?? '#000000';
-	const background = shapeColor(fill.background, ctx.theme, ctx.calcPrint) ?? '#ffffff';
-	const tile = getPatternTile(fill.preset, foreground, background);
-	if (!tile) return { fill: foreground, defs: '' };
-	const scale = ctx.scale ?? 1;
-	const transform =
-		scale === 1 ? '' : ` patternTransform="scale(${Math.round(scale * 1000) / 1000})"`;
-	return {
-		fill: `url(#${id})`,
-		defs: `<pattern id="${escapeAttr(id)}" width="${tile.w}" height="${tile.h}" patternUnits="userSpaceOnUse"${transform} data-office-pattern="">${tile.inner}</pattern>`,
-	};
-}
-
 /**
  * The fill of a shape: its own `spPr` fill, else the style's `fillRef` fill (index 0 means no
  * fill, as for a text box), else none.
@@ -85,12 +62,18 @@ export function shapeFill(node: ShapeNode, id: string, ctx: ShapeFillContext): S
 	if (fill?.kind === 'none') return { fill: 'none', defs: '' };
 	if (fill?.kind === 'solid')
 		return { fill: shapeColor(fill.color, theme, calcPrint) ?? 'none', defs: '' };
-	if (fill?.kind === 'gradient' && fill.stops.length >= 2)
-		return shapeGradientPaint(id, fill, ctx, node.paths ? 'custom' : node.geometry);
+	// Gradient, pattern and picture painters load the first time a shape is drawn.
+	const kit = loadedXlsxShapePaintKit();
+	if (kit && fill?.kind === 'gradient' && fill.stops.length >= 2)
+		return kit.shapeGradientPaint(id, fill, ctx, node.paths ? 'custom' : node.geometry);
 	if (fill?.kind === 'gradient' && fill.stops[0])
 		return { fill: shapeColor(fill.stops[0].color, theme, calcPrint) ?? 'none', defs: '' };
-	if (fill?.kind === 'pattern') return patternPaint(id, fill, ctx);
-	if (fill?.kind === 'picture') return shapePicturePaint(id, node.fillPicture, fill, ctx);
+	if (fill?.kind === 'pattern')
+		return kit
+			? kit.shapePatternPaint(id, fill, ctx)
+			: { fill: shapeColor(fill.foreground, theme, calcPrint) ?? 'none', defs: '' };
+	if (kit && fill?.kind === 'picture')
+		return kit.shapePicturePaint(id, node.fillPicture, fill, ctx);
 	if (fill) return { fill: 'none', defs: '' };
 	return {
 		fill: ref && ref.idx > 0 ? (shapeColor(ref.color, theme, calcPrint) ?? 'none') : 'none',

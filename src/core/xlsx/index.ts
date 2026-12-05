@@ -55,6 +55,11 @@ export {
 	type XlsxGeometryKit,
 } from './geometry-engine';
 export {
+	currentXlsxShapePaintKit,
+	loadXlsxShapePaintEngine,
+	onXlsxShapePaintEngine,
+} from './layout/shape-paint-engine';
+export {
 	loadXlsxSmartArtEngine,
 	prepareXlsxSmartArtEngine,
 	type XlsxSmartArtKit,

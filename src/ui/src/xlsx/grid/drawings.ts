@@ -17,8 +17,11 @@ import {
 	currentXlsxGeometryKit,
 	drawingNeedsGeometry,
 	loadXlsxGeometryEngine,
+	loadXlsxShapePaintEngine,
+	currentXlsxShapePaintKit,
 	pixelBoxToAnchor,
 	CHART_FILL_PARTS,
+	controlPreviewDataUrl,
 	type ChartFillPart,
 	type ChartObject,
 	type DrawingObject,
@@ -62,6 +65,8 @@ export class DrawingLayer {
 	#view: GridView;
 	#nodes = new Map<string, ObjectNode>();
 	#urls = new Map<string, string>();
+	/** ActiveX preview pictures by part: a data URL, or empty while it is replayed or unreadable. */
+	#previews = new Map<string, string>();
 	#generation = 0;
 	#cancelDrag: (() => void) | undefined;
 	#slicerStates = new Map<string, SlicerUiState>();
@@ -105,6 +110,28 @@ export class DrawingLayer {
 		const url = pictureUrl(bytes, contentType, (blob) => win.URL.createObjectURL(blob));
 		this.#urls.set(partName, url);
 		return url;
+	}
+
+	/**
+	 * An ActiveX control's preview picture as a URL once it is ready; the first request replays
+	 * the picture (a metafile loads its converter) and draws the sheet again when it is done.
+	 */
+	#controlPreview(partName: string, box: { w: number; h: number }): string | undefined {
+		const cached = this.#previews.get(partName);
+		if (cached !== undefined) return cached || undefined;
+		const bytes = this.#view.workbook()?.source?.parts.get(partName);
+		if (!bytes) return undefined;
+		this.#previews.set(partName, '');
+		const scale = (viewOf(this.#view.root)?.devicePixelRatio ?? 1) * 2;
+		void controlPreviewDataUrl(partName, bytes, box.w * scale, box.h * scale)
+			.catch(() => undefined)
+			.then((url) => {
+				if (!url) return;
+				this.#previews.set(partName, url);
+				this.redraw();
+				this.render();
+			});
+		return undefined;
 	}
 
 	/** A shape's picture fill: its URL and, for tiling, its pixel size. */
@@ -329,7 +356,14 @@ export class DrawingLayer {
 		} else if (drawing.kind === 'smartArt') {
 			this.#paintSmartArt(node, drawing, box);
 		} else if (drawing.kind === 'formControl') {
-			paintFormControl(view, node, drawing, box, this.#openDrop === Number(node.dataset.index));
+			paintFormControl(
+				view,
+				node,
+				drawing,
+				box,
+				this.#openDrop === Number(node.dataset.index),
+				(part) => this.#controlPreview(part, box),
+			);
 		} else if (drawing.kind === 'ink') {
 			paintInk(view, node, drawing, box);
 		} else if (drawing.kind === 'unsupported' && drawing.shape) {
@@ -359,8 +393,9 @@ export class DrawingLayer {
 	 * nothing global holds the layer once the load has settled.
 	 */
 	#awaitGeometry(): void {
-		if (currentXlsxGeometryKit() || this.#geometryWait) return;
-		this.#geometryWait = loadXlsxGeometryEngine().then(
+		if ((currentXlsxGeometryKit() && currentXlsxShapePaintKit()) || this.#geometryWait) return;
+		// Shape effects and gradient, pattern and picture fills load alongside the geometry.
+		this.#geometryWait = Promise.all([loadXlsxGeometryEngine(), loadXlsxShapePaintEngine()]).then(
 			() => {
 				this.redraw();
 				this.render();

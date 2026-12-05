@@ -31,9 +31,28 @@ export function formatNotes(workbook: Workbook, t: T): string[] {
 	return [];
 }
 
+/** Notes about content that is kept but not shown or run as Excel would. */
+export function contentNotes(workbook: Workbook, t: T): string[] {
+	const notes: string[] = [];
+	const sheets = workbook.sheets;
+	if (sheets.some((sheet) => sheet.drawings.some((d) => d.kind === 'formControl' && d.activeX)))
+		notes.push(
+			t(
+				'ActiveX controls are drawn from their saved picture and kept in the file, but they do not run in this editor.',
+			),
+		);
+	if (sheets.some((sheet) => sheet.namedSheetViews?.length))
+		notes.push(
+			t(
+				'This workbook has named sheet views. They are kept in the file, and this editor shows the Default view.',
+			),
+		);
+	return notes;
+}
+
 /** Every note for Info: the format notes, then what the loader reported. */
 export function compatibilityNotes(workbook: Workbook, t: T): string[] {
-	return [...formatNotes(workbook, t), ...workbook.warnings];
+	return [...formatNotes(workbook, t), ...contentNotes(workbook, t), ...workbook.warnings];
 }
 
 type TextProperty = {

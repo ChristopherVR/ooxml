@@ -15,6 +15,7 @@ import type {
 	DrawingTextSpacing,
 } from '../../drawingml/types';
 import { loadedXlsxGeometryKit } from '../geometry-engine';
+import { loadedXlsxShapePaintKit } from './shape-paint-engine';
 import { rotateDelta } from '../../geometry/element-transform';
 import type { ThemePalette } from '../model';
 import type { ShapeNode } from '../model-shapes';
@@ -29,7 +30,6 @@ import {
 	shapeStroke,
 	type ShapePictureSource,
 } from './shape-paint';
-import { paintShapeEffects } from './shape-effects';
 
 interface Box {
 	x: number;
@@ -445,15 +445,19 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 		ctx.calcPrint && node.rotation && node.kind === 'shape' && !node.flipH && !node.flipV
 			? calcRotatedTextOrigin(box, node.rotation)
 			: undefined;
-	const content = paintShapeEffects(
-		body + textSvg(node, rect, ctx, rotationOrigin),
-		box,
-		shapeEffects(node, ctx.theme),
-		id,
-		ctx.scale,
-		ctx.theme,
-		ctx.defs,
-	);
+	const drawn = body + textSvg(node, rect, ctx, rotationOrigin);
+	const kit = loadedXlsxShapePaintKit();
+	const content = kit
+		? kit.paintShapeEffects(
+				drawn,
+				box,
+				shapeEffects(node, ctx.theme),
+				id,
+				ctx.scale,
+				ctx.theme,
+				ctx.defs,
+			)
+		: drawn;
 	return `${open}${filter ? `<g filter="url(#${escapeXml(filter)})">${content}</g>` : content}</g>`;
 }
 

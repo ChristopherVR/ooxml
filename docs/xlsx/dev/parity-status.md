@@ -166,8 +166,9 @@ Excel options, interactions or visual details in that area are implemented.
     but not displayed, edited or copied,
     Power Query (M) scripts are carried verbatim and never run (connections and query tables are
     listed, edited and refreshed with host-supplied data, and Edit Links changes, updates and breaks
-    external workbook links; see the connections item of the checklist), and named sheet views and
-    ActiveX controls are not modelled.
+    external workbook links; see the connections item of the checklist), named sheet views are listed
+    by name but not switched to (the Default view is shown), and ActiveX controls are drawn from
+    their saved picture but never run.
 12. Ribbon. Insert offers a preset Shapes gallery, editable text boxes, Equation, New Note, and
     Header & Footer. Recommended Charts is available through the Charts group when the ribbon
     folds it. Equation inserts a text box with Office Math and a linear text fallback.

@@ -20,6 +20,8 @@ import {
 	anchorToPixelBox,
 	chartView,
 	controlListItems,
+	controlPreviewDataUrl,
+	controlPreviewSvg,
 	controlStateIn,
 	createGridMetrics,
 	createRefEvaluator,
@@ -333,6 +335,13 @@ export async function prepareDrawings(
 					calcPrint ? textAscent : undefined,
 					calcPrint,
 				));
+			} else if (drawing.kind === 'formControl' && drawing.activeX) {
+				// An ActiveX control prints as the picture Excel saved for it.
+				const part = drawing.preview?.partName;
+				const bytes = part ? workbook.source?.parts.get(part) : undefined;
+				const href =
+					part && bytes && (await controlPreviewDataUrl(part, bytes, box.w * 2, box.h * 2));
+				if (href) markup = controlPreviewSvg(drawing, href, box.w, box.h);
 			} else if (drawing.kind === 'formControl') {
 				const { state } = controlStateIn(workbook, sheetIndex, controls, drawing);
 				const items = controlListItems(workbook, sheetIndex, drawing);
