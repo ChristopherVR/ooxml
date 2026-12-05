@@ -473,6 +473,7 @@ export function adaptTable(
 		...(grid ? { widthPx: grid.reduce((sum, width) => sum + width, 0) } : {}),
 		...(effectiveIndentPx ? { indentPx: effectiveIndentPx } : {}),
 		...(alignFirstCellText ? { alignFirstCellText: true } : {}),
+		...(profile.generation === 'legacy' ? { rowSplitIgnoresParagraphKeeps: true as const } : {}),
 		...(table.alignment ? { alignment: table.alignment } : {}),
 		...(autofit
 			? {

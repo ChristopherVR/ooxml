@@ -8,13 +8,24 @@ export interface TableKeepNext {
 	cut(row: RowLayout, available: number, following: number, fresh: boolean): number;
 }
 
-/** Keep chains within each cell. A chain can also link the cell's last paragraph to the next row. */
-export function tableKeepNext(source: LayoutTableRow, linkRows = true): TableKeepNext | undefined {
+/**
+ * Keep chains within each cell. A chain can also link the cell's last paragraph to the next row.
+ * `withinCells` false leaves out the chains between two paragraphs of one cell.
+ */
+export function tableKeepNext(
+	source: LayoutTableRow,
+	linkRows = true,
+	withinCells = true,
+): TableKeepNext | undefined {
 	const cells = source.cells.map(cellParagraphs);
 	const kept = new Set(
 		cells.flatMap((cell) =>
 			cell
-				.filter((paragraph, index) => paragraph.keepNext && (linkRows || index + 1 < cell.length))
+				.filter((paragraph, index) =>
+					index + 1 < cell.length
+						? paragraph.keepNext && withinCells
+						: paragraph.keepNext && linkRows,
+				)
 				.map((paragraph) => paragraph.id),
 		),
 	);

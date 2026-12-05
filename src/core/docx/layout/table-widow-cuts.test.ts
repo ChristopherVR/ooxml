@@ -68,6 +68,12 @@ describe('table rows and widow control', () => {
 			[[[2], [1]]],
 		]);
 	});
+	it('splits the row after the first line before mode 15, widow control or not', () => {
+		// Word 16, a two-line cell paragraph with room for one line, no w:widowControl anywhere:
+		// in mode 15 the row moves whole, in mode 14 it splits after the first line.
+		const legacy = { ...table(true), rowSplitIgnoresParagraphKeeps: true as const };
+		expect(pages(true, legacy)).toEqual(pages(false));
+	});
 	it('splits the row after the first line with widow control off', () => {
 		expect(pages(false)).toEqual([
 			[
@@ -109,6 +115,32 @@ describe('table rows and widow control', () => {
 				],
 			};
 			expect(pages(enabled, source)).toEqual(expected);
+		},
+	);
+	it.each([
+		[false, [[[[1, 1, 1]], [[1]]], [[[1, 1]]]]],
+		[true, [[[[1, 1, 1]], [[1, 1]]], [[[1]]]]],
+	] as const)(
+		'cuts a row through a keep-with-next chain of its cell only before mode 15 (%s)',
+		(legacy, expected) => {
+			const single = (id: string, keepNext = false): LayoutParagraph => ({
+				kind: 'paragraph',
+				id,
+				runs: [{ text: id }],
+				...(keepNext ? { keepNext: true } : {}),
+			});
+			const cell = (paragraphs: LayoutParagraph[]) => ({ widthPx: 200, paragraphs });
+			const source: LayoutTable = {
+				...table(true),
+				...(legacy ? { rowSplitIgnoresParagraphKeeps: true as const } : {}),
+				rows: [
+					{ cells: [cell(['a', 'b', 'c'].map((id) => single(id)))] },
+					// Word 16: in mode 15 the kept heading moves on with its next paragraph; in mode
+					// 14 the row splits where the page ends, the heading left behind.
+					{ cells: [cell([single('x'), single('heading', true), single('body')])] },
+				],
+			};
+			expect(pages(true, source)).toEqual(expected);
 		},
 	);
 	it('keeps the final paragraph spacing with its line when a row almost fits', () => {

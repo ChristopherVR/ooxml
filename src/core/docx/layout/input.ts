@@ -478,6 +478,11 @@ export interface LayoutTable {
 	indentPx?: number;
 	/** Legacy left-justified tables align the first cell's text with the authored indent. */
 	alignFirstCellText?: true;
+	/**
+	 * Before compatibility mode 15, Word splits a row where its cells run out of room: widow and
+	 * orphan control and keep-with-next chains between the paragraphs of a cell do not move the cut.
+	 */
+	rowSplitIgnoresParagraphKeeps?: true;
 	/** `w:jc` on the table. */
 	alignment?: 'left' | 'center' | 'right';
 	/**
