@@ -1366,14 +1366,10 @@ export function adaptDocumentModel(
 							? [{ ...block, terminalSectionPageBreak: 'absorb' }]
 							: [block];
 					}
-					// A section at the top of a new page can consist of a single formatted mark.
-					// Its line stays above the following continuous section on the same page.
-					if (
-						sectionStart !== 'continuous' &&
-						slice.length === 1 &&
-						nextSectionStart === 'continuous'
-					)
-						return [block];
+					// A section can consist of a single formatted mark, at the top of a new page or
+					// between two continuous breaks. Its line stays above the following continuous
+					// section on the same page.
+					if (slice.length === 1 && nextSectionStart === 'continuous') return [block];
 					if (slice[offset - 1]?.kind !== 'table') return [];
 					if (nextSectionStart === 'continuous')
 						return [{ ...block, afterTableSectionBreak: true }];
