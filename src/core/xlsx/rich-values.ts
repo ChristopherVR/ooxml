@@ -123,6 +123,18 @@ export function cellPictureInfo(bytes: Uint8Array): RasterImageInfo | undefined 
 	return inspected.get(bytes);
 }
 
+/**
+ * Whether a shared workbook can carry a picture to collaborators: a PNG, JPEG or GIF the raster
+ * check accepts, of the type it claims, at most `MAX_SHARED_CELL_PICTURE_BYTES`. Any other picture
+ * stays on the device that inserted it.
+ */
+export function sharedPictureAccepted(bytes: Uint8Array, contentType: string): boolean {
+	return (
+		bytes.length <= MAX_SHARED_CELL_PICTURE_BYTES &&
+		cellPictureInfo(bytes)?.mimeType === contentType
+	);
+}
+
 export function embeddedPicture(workbook: Workbook, cell: Cell): EmbeddedCellPicture | undefined {
 	if (cell.inCellPicture) return cell.inCellPicture;
 	if (!isCellError(cell.value)) return undefined;

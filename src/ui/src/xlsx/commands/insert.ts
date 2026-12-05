@@ -1,7 +1,13 @@
 // Insert tab: Table, Pictures, Charts, Link, Comment and Symbol.
 import { canCaptureDisplay } from '../../form/display-capture';
 import { captureScreenshotFile } from '../../form/display-clipping';
-import { getCell, IMAGE_EXTENSIONS, pictureAnchorAt, type ChartType } from 'ooxml-core/xlsx';
+import {
+	getCell,
+	IMAGE_EXTENSIONS,
+	pictureAnchorAt,
+	sharedPictureAccepted,
+	type ChartType,
+} from 'ooxml-core/xlsx';
 import { pickMicrosoftForm } from '../../form/microsoft-forms';
 import { pickOfficeIcon } from '../../form/icon-picker';
 import { iconPngFile } from '../../form/local-svg';
@@ -91,7 +97,13 @@ export async function insertPicture(
 		file.name,
 	);
 	ctx.selection.set({ drawing: t.ws.drawings.length - 1 });
+	// A shared workbook carries PNG, JPEG and GIF pictures up to 4 MB; say when this one stays here.
+	if (ctx.isCollaborating?.() && !sharedPictureAccepted(bytes, file.type))
+		ctx.toast(ctx.t(LOCAL_PICTURE), 'warning');
 }
+
+export const LOCAL_PICTURE =
+	'This picture is only on this device. Collaborators see pictures in PNG, JPEG or GIF up to 4 MB.';
 
 async function wordArtDialog(ctx: EditorContext, edit: boolean): Promise<void> {
 	const current = target(ctx);

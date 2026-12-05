@@ -147,6 +147,28 @@ test('keeps Place in Cell available while sharing', async ({ page }) => {
 	await expect(command).toBeEnabled();
 });
 
+test('says when a picture placed while sharing stays on this device', async ({ page }) => {
+	await openLanding(page);
+	await newWorkbook(page);
+	await editor(page).evaluate(
+		(element, roomId) =>
+			(element as XlsxEditorElement).startCollaboration({ roomId, user: { name: 'Ada' } }),
+		`local-picture-${Date.now()}`,
+	);
+	await openPictures(page);
+	const chooser = page.waitForEvent('filechooser');
+	await editor(page).getByText('Place over Cells', { exact: true }).click();
+	// A BMP is not one of the formats a shared workbook carries to collaborators.
+	const bmp = Buffer.from(
+		'Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABABgAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AA==',
+		'base64',
+	);
+	await (await chooser).setFiles({ name: 'pixel.bmp', mimeType: 'image/bmp', buffer: bmp });
+	await expect(editor(page).locator('.xve-toast')).toContainText(
+		'This picture is only on this device.',
+	);
+});
+
 test('shows a cached data type icon and opens its card from the keyboard', async ({ page }) => {
 	const { data, structures } = RICH_PARTS;
 	const bytes = await miniPackage({

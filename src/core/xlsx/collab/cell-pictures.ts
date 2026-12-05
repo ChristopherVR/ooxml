@@ -15,6 +15,7 @@ import type { Cell, Workbook } from '../model';
 import {
 	MAX_SHARED_CELL_PICTURE_BYTES,
 	cellPictureInfo,
+	sharedPictureAccepted,
 	embeddedPicture,
 	type EmbeddedCellPicture,
 } from '../rich-values';
@@ -83,8 +84,9 @@ export class PictureBridge {
 	 */
 	hashOfPart = (partName: string, contentType: string): string | undefined => {
 		const bytes = this.workbook.source?.parts.get(partName);
-		const info = bytes && shareableCellPicture(bytes) ? cellPictureInfo(bytes) : undefined;
-		if (!bytes || !info || info.mimeType !== contentType) return undefined;
+		if (!bytes || !sharedPictureAccepted(bytes, contentType)) return undefined;
+		const info = cellPictureInfo(bytes);
+		if (!info) return undefined;
 		const h = hashOf(bytes);
 		this.parts.set(h, partName);
 		if (this.writable && !this.media.has(h))

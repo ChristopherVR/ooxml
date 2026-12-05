@@ -37,6 +37,13 @@ export const MESSAGE_STRINGS: Translations = {
 		'Este formato de imagen no es compatible. Use PNG, JPEG, GIF, BMP o WebP.',
 		'不支持此图片格式。请使用 PNG、JPEG、GIF、BMP 或 WebP。',
 	],
+	'This picture is only on this device. Collaborators see pictures in PNG, JPEG or GIF up to 4 MB.':
+		[
+			'Cette image se trouve uniquement sur cet appareil. Les collaborateurs voient les images PNG, JPEG ou GIF jusqu’à 4 Mo.',
+			'Dieses Bild ist nur auf diesem Gerät. Mitwirkende sehen Bilder im Format PNG, JPEG oder GIF bis 4 MB.',
+			'Esta imagen solo está en este dispositivo. Los colaboradores ven imágenes PNG, JPEG o GIF de hasta 4 MB.',
+			'此图片仅保存在此设备上。协作者可以看到不超过 4 MB 的 PNG、JPEG 或 GIF 图片。',
+		],
 	'Workbook structure is protected.': [
 		'La structure du classeur est protégée.',
 		'Die Arbeitsmappenstruktur ist geschützt.',
