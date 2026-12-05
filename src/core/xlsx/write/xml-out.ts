@@ -1,29 +1,28 @@
+import { encodeXstring } from '../../xml/xstring';
+
 export const XML_HEADER = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 
-// Characters XML 1.0 cannot carry, plus a lone CR that parsers would normalise away.
-const CONTROL = '\u0000-\u0008\u000B\u000C\u000E-\u001F' + String.fromCharCode(0xfffe, 0xffff);
-const NEEDS_ESCAPE = new RegExp(`[${CONTROL}\r]|_x[0-9A-Fa-f]{4}_`);
-const ESCAPABLE = new RegExp(`[${CONTROL}\r]|_(?=x[0-9A-Fa-f]{4}_)`, 'g');
-
 /**
- * Encodes text for a SpreadsheetML string: control characters (and `\r`) become `_xHHHH_`, and
- * an underscore that would read as an escape is itself escaped as `_x005F_`.
+ * Encodes text for a SpreadsheetML string (`ST_Xstring`): characters XML cannot carry (and `\r`)
+ * become `_xHHHH_`, and an underscore that would read as an escape is itself escaped as `_x005F_`.
+ * The reader decodes it with `decodeEscapes`.
  */
-export function encodeEscapes(text: string): string {
-	if (!NEEDS_ESCAPE.test(text)) return text;
-	return text.replace(
-		ESCAPABLE,
-		(ch) => `_x${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}_`,
-	);
-}
+export const encodeEscapes = (text: string): string =>
+	encodeXstring(text, { carriageReturn: true });
 
-const INVALID_XML = new RegExp(`[${CONTROL}]`, 'g');
+// `xml/xml-chars` stripNonXml, kept here: the writers load this module without the XML DOM, and
+// importing the shared one would cost every reader entry a chunk of its own.
+const NON_XML = /[\0-\b\v\f\x0E-\x1F\uFFFE\uFFFF\uD800-\uDFFF]/gu;
+const stripNonXml = (text: string): string => text.replace(NON_XML, '');
+
+// One pass over the text decides whether it needs work: markup characters, or a character XML
+// cannot carry (C0 controls, U+FFFE, U+FFFF, surrogates; paired ones are kept by the strip).
 function needsTextEscape(text: string): boolean {
 	for (let i = 0; i < text.length; i++) {
 		const c = text.charCodeAt(i);
 		if (c === 38 /* & */ || c === 60 /* < */ || c === 62 /* > */) return true;
 		if (c < 32 && c !== 9 && c !== 10 && c !== 13) return true;
-		if (c >= 0xfffe) return true;
+		if (c >= 0xfffe || (c >= 0xd800 && c <= 0xdfff)) return true;
 	}
 	return false;
 }
@@ -33,7 +32,7 @@ function needsAttrEscape(text: string): boolean {
 		const c = text.charCodeAt(i);
 		if (c < 32 || c === 34 /* " */ || c === 38 /* & */ || c === 60 /* < */ || c === 62 /* > */)
 			return true;
-		if (c >= 0xfffe) return true;
+		if (c >= 0xfffe || (c >= 0xd800 && c <= 0xdfff)) return true;
 	}
 	return false;
 }
@@ -41,18 +40,13 @@ function needsAttrEscape(text: string): boolean {
 /** Escapes element text; characters XML cannot carry are dropped. */
 export const escapeText = (text: string): string =>
 	needsTextEscape(text)
-		? text
-				.replace(INVALID_XML, '')
-				.replace(/&/g, '&amp;')
-				.replace(/</g, '&lt;')
-				.replace(/>/g, '&gt;')
+		? stripNonXml(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 		: text;
 
 /** Escapes an attribute value (including newlines and tabs, which would be normalised). */
 export const escapeAttr = (text: string): string =>
 	needsAttrEscape(text)
-		? text
-				.replace(INVALID_XML, '')
+		? stripNonXml(text)
 				.replace(/&/g, '&amp;')
 				.replace(/</g, '&lt;')
 				.replace(/>/g, '&gt;')
@@ -61,6 +55,13 @@ export const escapeAttr = (text: string): string =>
 				.replace(/\n/g, '&#10;')
 				.replace(/\t/g, '&#9;')
 		: text;
+
+/** An `ST_Xstring` attribute value or element text: encoded, then escaped (`undefined` kept). */
+export function xstring(text: string): string;
+export function xstring(text: string | undefined): string | undefined;
+export function xstring(text: string | undefined): string | undefined {
+	return text === undefined ? undefined : encodeXstring(text);
+}
 
 export type AttrValue = string | number | boolean | undefined;
 

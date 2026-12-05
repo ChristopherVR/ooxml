@@ -5,6 +5,7 @@ import {
 	LiteElement,
 	serializeLiteDocument,
 	serializeLiteElement,
+	stripNonXml,
 } from './lite-node';
 import { NS } from './namespaces';
 import { normalizeXmlLineEndings } from './line-endings';
@@ -278,7 +279,9 @@ export function parseXml(source: string, options: ParseOptions = {}): XmlDocumen
 export const buildXml = (node: XmlNode): string => {
 	if (node instanceof LiteElement) return serializeLiteElement(node);
 	if (node instanceof LiteDocument) return serializeLiteDocument(node);
-	const xml = xmlSerializer.serializeToString(node as unknown as XmldomNode);
+	// xmldom writes text and attribute values as given; a character XML cannot carry would make
+	// the part unreadable, so it is dropped here (writers that can encode it do so before).
+	const xml = stripNonXml(xmlSerializer.serializeToString(node as unknown as XmldomNode));
 	return crlfDeclarations.has(node) ? xml.replace(/^(<\?xml[^>]*\?>)\n/, '$1\r\n') : xml;
 };
 

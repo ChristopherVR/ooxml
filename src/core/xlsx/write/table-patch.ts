@@ -1,14 +1,15 @@
 import { NS, buildXml, elements, parseXml, type XmlElement } from '../../xml/index';
 import { formatRange, parseRange, type CellRange } from '../address';
 import type { Table, Worksheet } from '../model';
-import { addFuturePrefixes } from '../read/formula-text';
+import { writeFormulaText } from '../read/formula-text';
 import { readSortState } from '../read/sort-state';
 import { isValueListFilterColumn } from '../read/tables';
 import { filterColumnXml } from '../slicer/table-filter';
 import { sameModel } from './snapshot';
 import { bareSortState, sortStateXml } from './sort-state';
 import type { StyleWriter } from './styles';
-import { num } from './xml-out';
+import { num, xstring } from './xml-out';
+import { encodeXstring } from '../../xml/xstring';
 
 const xKids = (parent: XmlElement, local: string): XmlElement[] =>
 	elements(parent).filter((e) => e.localName === local);
@@ -208,17 +209,21 @@ function patchColumns(
 	names.forEach((name, index) => {
 		const column = picked[index] ?? doc.createElementNS(NS.x, 'tableColumn');
 		if (!column.getAttribute('id')) column.setAttribute('id', num(nextId++));
-		column.setAttribute('name', name);
+		column.setAttribute('name', encodeXstring(name));
 		const model = table.columns[index];
 		const fn = table.totalsRow ? model?.totalsRowFunction : undefined;
 		setOrRemove(column, 'totalsRowFunction', fn);
-		setOrRemove(column, 'totalsRowLabel', table.totalsRow ? model?.totalsRowLabel : undefined);
+		setOrRemove(
+			column,
+			'totalsRowLabel',
+			xstring(table.totalsRow ? model?.totalsRowLabel : undefined),
+		);
 		const calculated = model?.calculatedColumnFormula;
 		setChildText(
 			doc,
 			column,
 			'calculatedColumnFormula',
-			calculated ? addFuturePrefixes(calculated) : undefined,
+			calculated ? writeFormulaText(calculated) : undefined,
 			COLUMN_CHILD_ORDER.slice(1),
 		);
 		if (fn !== 'custom') setChildText(doc, column, 'totalsRowFormula', undefined, []);
@@ -229,7 +234,7 @@ function patchColumns(
 					doc,
 					column,
 					'totalsRowFormula',
-					addFuturePrefixes(cellFormula),
+					writeFormulaText(cellFormula),
 					COLUMN_CHILD_ORDER.slice(2),
 				);
 		}

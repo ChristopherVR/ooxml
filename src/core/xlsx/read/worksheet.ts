@@ -41,7 +41,7 @@ import { readScenarios } from './scenarios';
 import { readSortState } from './sort-state';
 import { readPrintOptions } from './print-options';
 import { parseTable } from './tables';
-import { att, outerXml, selfContainedXml, xChildren } from './xml-util';
+import { att, xAtt, outerXml, selfContainedXml, xChildren } from './xml-util';
 
 export interface SheetContext extends CellContext {
 	source: SourceIndex;
@@ -128,9 +128,9 @@ function readHyperlinks(
 		if (rel) hyperlink.target = rel.target;
 		const location = att(link, 'location');
 		if (location) hyperlink.location = location;
-		const tooltip = att(link, 'tooltip');
+		const tooltip = xAtt(link, 'tooltip');
 		if (tooltip) hyperlink.tooltip = tooltip;
-		const display = att(link, 'display');
+		const display = xAtt(link, 'display');
 		if (display) hyperlink.display = display;
 		out.push(hyperlink);
 	}

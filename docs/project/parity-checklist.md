@@ -495,6 +495,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** The shared XLSX reader and streaming row reader handle Strict SpreadsheetML namespaces.
       Saves retain the Strict namespaces and use the legacy VML relationship Excel expects.
       Excel and Calc reopen the saved `universal-content-strict.xlsx` corpus workbook.
+- [x] **P1** Text XML 1.0 cannot carry (C0 controls other than tab and line breaks, U+FFFE,
+      U+FFFF, lone surrogates) never makes a saved part unreadable. SpreadsheetML text and
+      attributes (cells, formulas, notes and authors, threaded comments, sheet names, defined name
+      comments, data validation messages, hyperlink tips, table columns, filter values, pivot
+      captions, chart cache values, document properties) keep it as `_xHHHH_` and a literal `_x`
+      escape as `_x005F_`, as Excel 16 saves them (`xml/xstring.ts`, measured by
+      `scripts/office/xlsx/record-xlsx-control-chars.ps1`); DrawingML text drops it as Office does.
+      Both XML serializers, the pptx builder and the ODS writer drop what is left
+      (`xml/xml-chars.ts`). Excel 16 opens the edited `excel-control-chars.xlsx` without repair and
+      reads every value back (`xlsx/write/xstring-round-trip.test.ts`, 2026-12-05).
 - [x] **P2** Explicitly formatted blank cells survive a save when their format maps to the default
       style. Calc retains the four-page print layout of `pivottable_tabular_mode.xlsx`.
 - [ ] **P2** Linked pictures (`a:blip r:link` to a web address) are not drawn: Excel downloads

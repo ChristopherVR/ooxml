@@ -1,5 +1,6 @@
 // `c:chartSpace` parser: data sources and their caches, chart text, titles and data labels.
 import { NS, children, type XmlElement } from '../xml/index';
+import { decodeXstring } from '../xml/xstring';
 import { chartCacheValues } from './data-cache';
 import type {
 	ChartCachePoint,
@@ -45,7 +46,7 @@ function parseCache(
 ): ChartDataCache {
 	const pointCount = declaredCount(node);
 	const points = children(node, 'pt', NS.c).map((pt) => {
-		const point: ChartCachePoint = { value: cChild(pt, 'v')?.textContent ?? '' };
+		const point: ChartCachePoint = { value: decodeXstring(cChild(pt, 'v')?.textContent ?? '') };
 		const index = Number(attribute(pt, 'idx') ?? Number.NaN);
 		if (Number.isInteger(index) && index >= 0) point.index = index;
 		const formatCode = attribute(pt, 'formatCode');
@@ -112,7 +113,7 @@ export function parseChartText(
 		if (reference) text.reference = reference;
 	}
 	const value = allowValue ? cChild(tx, 'v')?.textContent : undefined;
-	if (value !== undefined && value !== null) text.value = value;
+	if (value !== undefined && value !== null) text.value = decodeXstring(value);
 	const cached = chartCacheValues(text.reference?.cache)[0];
 	const flat = text.value ?? (rich ? rich.text : cached === undefined ? undefined : String(cached));
 	if (flat !== undefined) text.text = flat;

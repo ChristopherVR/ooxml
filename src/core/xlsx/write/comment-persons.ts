@@ -1,4 +1,5 @@
-import { stripInvalidXmlChars, stripUnsafeLabel } from '../../text/safe-label';
+import { stripNonXml } from '../../xml/xml-chars';
+import { stripUnsafeLabel } from '../../text/safe-label';
 import { NS, buildXml, children, first, parseXml, type XmlElement } from '../../xml/index';
 import { guidFrom } from './comment-ids';
 import { XML_HEADER } from './xml-out';
@@ -118,7 +119,7 @@ export class PersonRegistry {
 				displayName: name,
 				...account,
 			})) {
-				person.setAttribute(key, stripInvalidXmlChars(value));
+				person.setAttribute(key, stripNonXml(value));
 			}
 			root.insertBefore(person, first(root, 'extLst', NS.tc) ?? null);
 		}

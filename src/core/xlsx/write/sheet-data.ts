@@ -9,7 +9,7 @@ import {
 } from '../model';
 import { RICH_ERRORS } from '../rich-values';
 import { isSpilledCell } from '../formula/spill';
-import { addFuturePrefixes } from '../read/formula-text';
+import { writeFormulaText } from '../read/formula-text';
 import { SpillPlan } from './dynamic-array';
 import type { SharedStringTable } from './shared-strings';
 import type { RichValueWritePlan } from './rich-values';
@@ -126,7 +126,7 @@ function cellXml(
 	if (dataTable)
 		f = `<f${attrs({ t: 'dataTable', ref: formatRange(dataTable.ref), dt2D: dataTable.dt2D, dtr: dataTable.dtr, r1: dataTable.r1, r2: dataTable.r2, del1: dataTable.del1, del2: dataTable.del2 })}/>`;
 	else if (cell.formula) {
-		const formula = escapeText(addFuturePrefixes(cell.formula));
+		const formula = escapeText(writeFormulaText(cell.formula));
 		const dynamic = forced ? undefined : spills.dynamicRange(cell, row, col);
 		if (dynamic) {
 			cm = ctx.metadata?.dynamicCm ?? DYNAMIC_ARRAY_CM;

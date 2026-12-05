@@ -1,11 +1,11 @@
 import { NS } from '../../xml/index';
 import { formatRange } from '../address';
 import type { Table, Worksheet } from '../model';
-import { addFuturePrefixes } from '../read/formula-text';
+import { writeFormulaText } from '../read/formula-text';
 import { filterColumnXml } from '../slicer/table-filter';
 import { sortStateXml } from './sort-state';
 import type { StyleWriter } from './styles';
-import { XML_HEADER, attrs, escapeText } from './xml-out';
+import { XML_HEADER, attrs, escapeText, xstring } from './xml-out';
 
 /** Excel's own text for a header cell value. */
 const headerTextOf = (value: unknown): string | undefined =>
@@ -69,13 +69,13 @@ export function tableXml(
 		.map((name, index) => {
 			const column = table.columns[index];
 			const calculated = column?.calculatedColumnFormula
-				? `<calculatedColumnFormula>${escapeText(addFuturePrefixes(column.calculatedColumnFormula))}</calculatedColumnFormula>`
+				? `<calculatedColumnFormula>${escapeText(writeFormulaText(column.calculatedColumnFormula))}</calculatedColumnFormula>`
 				: '';
 			const values = attrs({
 				id: index + 1,
-				name,
+				name: xstring(name),
 				totalsRowFunction: table.totalsRow ? column?.totalsRowFunction : undefined,
-				totalsRowLabel: table.totalsRow ? column?.totalsRowLabel : undefined,
+				totalsRowLabel: xstring(table.totalsRow ? column?.totalsRowLabel : undefined),
 			});
 			return calculated
 				? `<tableColumn${values}>${calculated}</tableColumn>`

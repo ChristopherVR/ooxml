@@ -1,5 +1,6 @@
 // Shared helpers of the `c:chartSpace` writer: escaping, the canonical number form, `@val`
 // children and the raw fragments (extension lists, kept sources) written under the part root.
+import { stripNonXml } from '../xml/xml-chars';
 import { stripDeclarations, type NamespaceBindings } from './xml-fragment';
 
 /** What every writer function receives: the namespace bindings of the part root. */
@@ -7,12 +8,9 @@ export interface ChartWriteContext {
 	bindings: NamespaceBindings;
 }
 
-// Characters XML 1.0 cannot carry; they are dropped, as the xlsx writer drops them.
-const INVALID_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
-
-/** Escapes element text. */
+/** Escapes element text; characters XML 1.0 cannot carry are dropped (DrawingML has no escape). */
 export const escapeText = (value: string): string =>
-	value.replace(INVALID_XML, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+	stripNonXml(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Escapes an attribute value; line breaks and tabs become references so they survive parsing. */
 export const escapeAttribute = (value: string): string =>

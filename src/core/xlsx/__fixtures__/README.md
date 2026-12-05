@@ -42,3 +42,13 @@ note, conditional formatting, validation, a table and a structured reference, pa
 autofilter, a frozen pane, zoom, tab colour, hidden and very hidden sheets and sheet and workbook
 protection. `xlsx/xlsb/read.test.ts` reads both and checks that the `.xlsb` reader gives the same
 model as the SpreadsheetML reader; `e2e/xlsx/open-sample.spec.ts` opens the `.xlsb` in the editor.
+
+## excel-control-chars.xlsx
+
+Saved by Excel 16 (generator: `scripts/office/xlsx/record-xlsx-control-chars.ps1`): U+0001 (with
+U+000B and U+001F in one cell) and a literal `_x0041_` in cells, a note, a threaded comment, a data
+validation, a defined name comment, a header, the title property, a chart title and cache, a table
+header, a pivot caption, a hyperlink, a shape and a sheet name. It shows where Excel writes
+`_xHHHH_` escapes (and `_x005F_` for a literal escape) and where it drops the character (DrawingML
+text). `xlsx/write/xstring-round-trip.test.ts` and the Excel acceptance script
+(`scripts/xlsx-acceptance-control-chars.ts`) use it.

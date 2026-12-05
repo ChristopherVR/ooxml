@@ -12,7 +12,7 @@ import {
 import { elements, type XmlElement } from '../../xml/index';
 import { richError, type RichValueStore } from '../rich-values';
 import { isoToSerial } from './dates';
-import { stripFuturePrefixes } from './formula-text';
+import { readFormulaText } from './formula-text';
 import { parseRichString, type SharedString } from './shared-strings';
 import { readFastSheetRows } from './sheet-data-fast';
 import type { SplitSheetData } from './sheet-data-source';
@@ -155,7 +155,7 @@ function readFormula(
 	const kind = att(f, 't') ?? 'normal';
 	if (dynamic) cell.dynamicArray = true;
 	else if (kind !== 'array') cell.legacyFormula = true;
-	const text = stripFuturePrefixes(f.textContent ?? '');
+	const text = readFormulaText(f.textContent ?? '');
 	if (kind === 'shared') {
 		applyFormula(ctx, text, att(f, 'si') ?? '', row, col, cell, masters);
 		return;
@@ -288,7 +288,7 @@ export function sheetDataReader(ctx: CellContext, sheet: Worksheet) {
 		}
 	};
 	const formula = (cell: Cell, row: number, col: number, si: string | undefined, text: string) =>
-		applyFormula(ctx, stripFuturePrefixes(text), si, row, col, cell, masters);
+		applyFormula(ctx, readFormulaText(text), si, row, col, cell, masters);
 	return { read, readPlain, formula, done: () => markSpills(sheet, anchors) };
 }
 

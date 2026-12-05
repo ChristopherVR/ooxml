@@ -1,5 +1,6 @@
 import { NS, first, parseXml, type XmlElement } from '../../xml/index';
 import { PartPatch, escapeText } from './patch';
+import { decodeXstring } from '../../xml/xstring';
 import type { CoreProperties } from './types';
 
 const XSI = 'http://www.w3.org/2001/XMLSchema-instance';
@@ -38,7 +39,7 @@ export function parseCoreProperties(xml: string | undefined): CoreProperties {
 	if (!xml) return out;
 	const root = parseXml(xml, { label: 'core properties' }).documentElement;
 	for (const [field, prefix] of FIELDS) {
-		const text = first(root, field, NS[prefix])?.textContent ?? '';
+		const text = decodeXstring(first(root, field, NS[prefix])?.textContent ?? '');
 		if (text !== '') out[field] = text;
 	}
 	return out;
@@ -65,7 +66,7 @@ export function writeCoreProperties(props: CoreProperties, sourceXml?: string): 
 			if (element && (element.textContent ?? '') !== '') patch.remove(element);
 			continue;
 		}
-		if (element && element.textContent === value) continue;
+		if (element && decodeXstring(element.textContent ?? '') === value) continue;
 		const typed = () =>
 			` ${patch.prefix(XSI, 'xsi')}:type="${patch.prefix(NS.dcterms, 'dcterms')}:W3CDTF"`;
 		if (element) {

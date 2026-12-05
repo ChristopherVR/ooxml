@@ -1,4 +1,5 @@
-import { stripInvalidXmlChars } from '../../text/safe-label';
+import { decodeXstring } from '../../xml/xstring';
+import { encodeXstring } from '../../xml/xstring';
 import { NS, buildXml, children, first, parseXml, type XmlDocument } from '../../xml/index';
 import type { Comment, CommentMessage } from '../model';
 import { CommentIds } from './comment-ids';
@@ -85,16 +86,22 @@ export class ThreadedCommentsWriter {
 			else node.setAttribute('done', resolved ? '1' : '0');
 		}
 		let text = first(node, 'text', NS.tc);
-		patchCommentMentions(node, text?.textContent ?? '', message, this.ids, id, preserve);
+		patchCommentMentions(
+			node,
+			decodeXstring(text?.textContent ?? ''),
+			message,
+			this.ids,
+			id,
+			preserve,
+		);
 		if (!text) {
 			text = source.createElementNS(NS.tc, node.prefix ? `${node.prefix}:text` : 'text');
 			node.insertBefore(text, node.firstChild);
 		}
-		// Characters XML cannot carry are removed; added mentions' offsets would no longer fit.
-		const body = stripInvalidXmlChars(message.text);
-		text.textContent = body;
-		if (body === message.text)
-			addCommentMentions(node, message, this.persons, this.ids, id, preserve);
+		// Characters XML cannot carry are kept as `_xHHHH_`, as Excel does; mention offsets count
+		// the decoded text.
+		text.textContent = encodeXstring(message.text, { carriageReturn: true });
+		addCommentMentions(node, message, this.persons, this.ids, id, preserve);
 		const root = this.doc.documentElement;
 		root.insertBefore(this.doc.importNode(node, true), first(root, 'extLst', NS.tc) ?? null);
 		this.count++;

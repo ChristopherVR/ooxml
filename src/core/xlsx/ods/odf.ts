@@ -1,6 +1,8 @@
 // Shared helpers of the OpenDocument Spreadsheet (.ods / .fods) reader and writer: namespaces,
 // DOM access and ODF length parsing. Reading uses the shared XML parser, which refuses DTD and
 // entity declarations, so no external entity is ever resolved.
+import { stripNonXml } from '../../xml/xml-chars';
+
 export const NS = {
 	office: 'urn:oasis:names:tc:opendocument:xmlns:office:1.0',
 	table: 'urn:oasis:names:tc:opendocument:xmlns:table:1.0',
@@ -81,11 +83,12 @@ export function lengthToPoints(raw: string | undefined): number | undefined {
 
 export const pointsToCm = (pt: number): number => (pt / 72) * 2.54;
 
-/** Escapes text for an XML text node or a double-quoted attribute. */
+/**
+ * Escapes text for an XML text node or a double-quoted attribute: markup characters become
+ * character references, and characters XML cannot carry are dropped (ODF has no escape for them).
+ */
 export const esc = (text: string): string =>
-	text.replace(/[&<>"]/g, (c) =>
-		c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&quot;',
-	);
+	stripNonXml(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Highest cell count a load stores; repeated cells are expanded only up to this. */
 export const MAX_ODS_CELLS = 2_000_000;

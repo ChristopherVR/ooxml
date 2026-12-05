@@ -1,4 +1,4 @@
-import { NS, elements, parseXml, relAttr, type XmlElement } from '../xml/index';
+import { NS, elements, parseXml, relAttr, stripNonXml, type XmlElement } from '../xml/index';
 import { partNameKey } from './part-names';
 
 export interface Relationship {
@@ -94,7 +94,7 @@ export const isRelationshipsItem = (name: string): boolean => partNameKey(name).
 // (the SmartArt entry does, through its import cycle) hoists the declarations but can drop the
 // `const` assignment, leaving `escapeAttr` undefined when `buildRelationshipsXml` runs.
 function escapeAttr(value: string): string {
-	return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+	return stripNonXml(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
 
 /** A relationship to serialize; its id is the key of the map it is stored in. */

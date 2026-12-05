@@ -2,8 +2,8 @@ import { elements, parseXml, type XmlElement } from '../../xml/index';
 import { parseRange } from '../address';
 import type { DifferentialStyle, Table, TableColumn } from '../model';
 import { readSortState } from './sort-state';
-import { stripFuturePrefixes } from './formula-text';
-import { att, boolAttr, numAttr, xChildren, xFirst, xText } from './xml-util';
+import { readFormulaText } from './formula-text';
+import { att, xAtt, boolAttr, numAttr, xChildren, xFirst } from './xml-util';
 
 /** Reads a table part; `undefined` when it has no usable range. */
 export function parseTable(
@@ -17,15 +17,16 @@ export function parseTable(
 	const name = att(root, 'name') ?? att(root, 'displayName') ?? 'Table';
 	const columns: TableColumn[] = xChildren(xFirst(root, 'tableColumns') ?? root, 'tableColumn').map(
 		(node) => {
-			const column: TableColumn = { name: att(node, 'name') ?? '' };
+			const column: TableColumn = { name: xAtt(node, 'name') ?? '' };
 			const id = numAttr(node, 'id');
 			if (id !== undefined && Number.isInteger(id) && id >= 0) column.sourceId = id;
 			const fn = att(node, 'totalsRowFunction');
 			if (fn && fn !== 'none') column.totalsRowFunction = fn;
-			const label = att(node, 'totalsRowLabel');
+			const label = xAtt(node, 'totalsRowLabel');
 			if (label !== undefined) column.totalsRowLabel = label;
 			const calculated = xFirst(node, 'calculatedColumnFormula');
-			if (calculated) column.calculatedColumnFormula = stripFuturePrefixes(xText(calculated));
+			if (calculated)
+				column.calculatedColumnFormula = readFormulaText(calculated.textContent ?? '');
 			return column;
 		},
 	);
@@ -69,7 +70,7 @@ function readColumnFilters(
 			table.filterNotModeled = true;
 			continue;
 		}
-		const values = xChildren(filters[0]!, 'filter').map((child) => att(child, 'val') ?? '');
+		const values = xChildren(filters[0]!, 'filter').map((child) => xAtt(child, 'val') ?? '');
 		column.filter = {
 			values,
 			...(boolAttr(filters[0], 'blank', false) ? { blank: true } : {}),

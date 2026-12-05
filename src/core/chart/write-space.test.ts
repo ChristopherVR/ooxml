@@ -177,7 +177,7 @@ describe('writeChartSpace', () => {
 });
 
 describe('writeChartSpace text', () => {
-	it('drops characters XML cannot carry and keeps a given text body verbatim', () => {
+	it('keeps a control character in a value as _xHHHH_ (as Excel does) and keeps a given text body verbatim', () => {
 		const rich = chartTextBodyFromXml(
 			'<a:bodyPr/><a:p><a:r><a:rPr lang="en-US"/><a:t>Kept</a:t></a:r></a:p>',
 		);
@@ -208,7 +208,7 @@ describe('writeChartSpace text', () => {
 		expect(xml).toContain(
 			'<c:title><c:tx><c:rich><a:bodyPr/><a:p><a:r><a:rPr lang="en-US"/><a:t>Kept</a:t></a:r></a:p></c:rich></c:tx></c:title>',
 		);
-		expect(xml).toContain('<c:tx><c:v>ab</c:v></c:tx>');
+		expect(xml).toContain('<c:tx><c:v>a_x0001_b</c:v></c:tx>');
 		expect(xml).toContain('<c:pt idx="0"><c:v></c:v></c:pt>');
 	});
 });

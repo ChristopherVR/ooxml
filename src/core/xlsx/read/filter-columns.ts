@@ -7,7 +7,7 @@ import type {
 	DynamicFilterType,
 	FilterOperator,
 } from '../model';
-import { att, boolAttr, numAttr, outerXml, xChildren, xFirst } from './xml-util';
+import { att, xAtt, boolAttr, numAttr, outerXml, xChildren, xFirst } from './xml-util';
 
 /** The default SpreadsheetML declaration xmldom adds to a serialized fragment's first tag. */
 const MAIN_NS_DECL =
@@ -43,7 +43,7 @@ export function readFilterColumn(
 	const entry: AutoFilterColumn = { offset: numAttr(column, 'colId') ?? 0 };
 	const filters = xFirst(column, 'filters');
 	if (filters) {
-		entry.values = xChildren(filters, 'filter').map((f) => att(f, 'val') ?? '');
+		entry.values = xChildren(filters, 'filter').map((f) => xAtt(f, 'val') ?? '');
 		if (boolAttr(filters, 'blank')) entry.blank = true;
 		const groups = xChildren(filters, 'dateGroupItem')
 			.map(readDateGroup)
@@ -56,7 +56,7 @@ export function readFilterColumn(
 			const op = att(c, 'operator') ?? 'equal';
 			return {
 				operator: (OPERATORS.has(op) ? op : 'equal') as FilterOperator,
-				value: att(c, 'val') ?? '',
+				value: xAtt(c, 'val') ?? '',
 			};
 		});
 		entry.custom = { ...(boolAttr(custom, 'and') ? { and: true as const } : {}), conditions };

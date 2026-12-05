@@ -14,6 +14,7 @@ import { loadXlsx } from '../xlsx/read/index';
 import { saveXlsx } from '../xlsx/write/index';
 import { pivotBuilds } from './xlsx-acceptance-pivots';
 import { chartEditBuilds, surfaceChartBuild } from './xlsx-acceptance-charts';
+import { controlCharsBuild } from './xlsx-acceptance-control-chars';
 import { type CellCheck, sessionBuilds } from './xlsx-acceptance-session';
 
 const out = process.argv[2];
@@ -458,6 +459,7 @@ for (const [file, build, cellChecks] of sessionBuilds(fixtures, FIXTURES, PNG)) 
 builds.push(...pivotBuilds(fixtures));
 builds.push(...chartEditBuilds(fixtures));
 builds.push(['chart-surface-bands.xlsx', () => surfaceChartBuild(fixtures)]);
+builds.push(['control-chars.xlsx', () => controlCharsBuild(fixtures)]);
 for (const fixture of FIXTURES) {
 	builds.push([
 		`roundtrip-${fixture}`,

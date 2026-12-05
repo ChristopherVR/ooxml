@@ -1,11 +1,11 @@
 import { NS, elements, parseXml, type XmlElement } from '../../xml/index';
 import { columnLabel, quoteSheetName } from '../address';
 import { isCellError, type DefinedName, type Workbook } from '../model';
-import { addFuturePrefixes } from '../read/formula-text';
+import { writeFormulaText } from '../read/formula-text';
 import { selfContainedXml } from '../read/xml-util';
 import { modernHashValues } from './password-hash';
 import { customWorkbookViewsXml } from './custom-views';
-import { XML_HEADER, attrs, escapeAttr, escapeText, inlineFragment } from './xml-out';
+import { XML_HEADER, attrs, escapeAttr, escapeText, inlineFragment, xstring } from './xml-out';
 
 /** CT_Workbook children kept verbatim from the source, by position in the schema sequence. */
 const KEPT_BEFORE_SHEETS = ['fileVersion', 'fileSharing'];
@@ -162,7 +162,7 @@ export function workbookXml(
 	out += `<sheets>${sheets
 		.map(
 			(sheet) =>
-				`<sheet${attrs({ name: sheet.name, sheetId: sheet.sheetId, state: sheet.state === 'visible' ? undefined : sheet.state })} r:id="${sheet.relId}"/>`,
+				`<sheet${attrs({ name: xstring(sheet.name), sheetId: sheet.sheetId, state: sheet.state === 'visible' ? undefined : sheet.state })} r:id="${sheet.relId}"/>`,
 		)
 		.join('')}</sheets>`;
 	out +=
@@ -173,7 +173,7 @@ export function workbookXml(
 		out += `<definedNames>${names
 			.map(
 				(name) =>
-					`<definedName${attrs({ name: name.name, comment: name.comment, localSheetId: name.localSheet, hidden: name.hidden || undefined, ...name.extra })}>${escapeText(addFuturePrefixes(name.formula))}</definedName>`,
+					`<definedName${attrs({ name: name.name, comment: xstring(name.comment), localSheetId: name.localSheet, hidden: name.hidden || undefined, ...name.extra })}>${escapeText(writeFormulaText(name.formula))}</definedName>`,
 			)
 			.join('')}</definedNames>`;
 	const calc = kept.get('calcPr');

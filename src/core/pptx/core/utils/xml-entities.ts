@@ -19,6 +19,8 @@
  * @module utils/xml-entities
  */
 
+import { stripNonXml } from '../../../xml/xml-chars';
+
 const NUMERIC_HEX = /&#x(?<hex>[0-9a-fA-F]+);/gu;
 const NUMERIC_DEC = /&#(?<dec>\d+);/gu;
 
@@ -67,7 +69,10 @@ const TEXT_ENCODE_MAP: Readonly<Record<string, string>> = {
 	'\r': '&#xD;',
 };
 
-export function encodeXmlTextValue(value: string): string {
+export function encodeXmlTextValue(text: string): string {
+	// A character XML 1.0 cannot carry (typed in, or a `&#1;` reference of a source part decoded
+	// into the model) is dropped, as PowerPoint does in DrawingML text; kept, the part is unreadable.
+	const value = stripNonXml(text);
 	if (!NEEDS_TEXT_ENCODE.test(value)) {
 		return value;
 	}
@@ -98,7 +103,8 @@ const ATTR_ENCODE_MAP: Readonly<Record<string, string>> = {
 	'\t': '&#x9;',
 };
 
-export function encodeXmlAttributeValue(value: string): string {
+export function encodeXmlAttributeValue(text: string): string {
+	const value = stripNonXml(text);
 	if (!NEEDS_ATTR_ENCODE.test(value)) {
 		return value;
 	}

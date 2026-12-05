@@ -42,6 +42,21 @@ describe('package', () => {
 	});
 });
 
+describe('characters XML cannot carry', () => {
+	it('drops them and keeps markup characters, so the content part stays well-formed', async () => {
+		const book = createWorkbook();
+		const sheet = book.sheets[0]!;
+		putCell(sheet, 0, 0, { value: 'a\u0001<b>&"c"\uFFFF' });
+		sheet.name = 'S\u0002"1"';
+		const bytes = await saveOds(book);
+		const xml = await (await JSZip.loadAsync(bytes)).file('content.xml')!.async('string');
+		expect(/[\u0001\u0002\uFFFF]/.test(xml)).toBe(false);
+		const back = await loadOds(bytes);
+		expect(back.sheets[0]!.name).toBe('S"1"');
+		expect(getValue(back.sheets[0]!, 0, 0)).toBe('a<b>&"c"');
+	});
+});
+
 describe('round trip', () => {
 	it('keeps values, formulas, errors and text with line breaks and runs of spaces', async () => {
 		const book = createWorkbook({ sheets: ['Data', 'My Sheet'] });

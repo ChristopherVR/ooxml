@@ -3,8 +3,8 @@ import { formatRange } from '../address';
 import { tokenize } from '../formula/tokenizer';
 import type { DataValidation } from '../model';
 import { VALIDATION_XM } from '../read/data-validations';
-import { addFuturePrefixes } from '../read/formula-text';
-import { attrs, escapeText } from './xml-out';
+import { writeFormulaText } from '../read/formula-text';
+import { attrs, escapeText, xstring } from './xml-out';
 
 /** Direct sheet references require the Excel 2010 form; quoted list items do not. */
 export function usesValidationExtension(dv: DataValidation): boolean {
@@ -28,10 +28,10 @@ function validationAttributes(dv: DataValidation) {
 		showDropDown: dv.showDropDown === false ? true : undefined,
 		showInputMessage: dv.showInputMessage || undefined,
 		showErrorMessage: dv.showErrorMessage || undefined,
-		errorTitle: dv.errorTitle,
-		error: dv.error,
-		promptTitle: dv.promptTitle,
-		prompt: dv.prompt,
+		errorTitle: xstring(dv.errorTitle),
+		error: xstring(dv.error),
+		promptTitle: xstring(dv.promptTitle),
+		prompt: xstring(dv.prompt),
 	};
 }
 
@@ -40,7 +40,7 @@ export function dataValidationXml(dv: DataValidation, extended: boolean): string
 	if (!extended) {
 		const formulas = (['formula1', 'formula2'] as const)
 			.map((key) =>
-				dv[key] === undefined ? '' : `<${key}>${escapeText(addFuturePrefixes(dv[key]))}</${key}>`,
+				dv[key] === undefined ? '' : `<${key}>${escapeText(writeFormulaText(dv[key]))}</${key}>`,
 			)
 			.join('');
 		const values = attrs({ ...validationAttributes(dv), sqref });
@@ -72,7 +72,7 @@ export function dataValidationXml(dv: DataValidation, extended: boolean): string
 			formula = doc.createElementNS(VALIDATION_XM, 'xm:f');
 			container.appendChild(formula);
 		}
-		formula.textContent = addFuturePrefixes(dv[key]);
+		formula.textContent = writeFormulaText(dv[key]);
 	}
 	let ranges = first(node, 'sqref', VALIDATION_XM);
 	if (!ranges) {

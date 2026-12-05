@@ -37,7 +37,7 @@ import { scenariosXml } from './scenarios';
 import { customSheetViewsXml } from './custom-views';
 import { ignoredErrorsXml } from './ignored-errors';
 import { WORKSHEET_CHILD_ORDER as ORDER } from '../read/worksheet-children';
-import { XML_HEADER, attrs, inlineFragment } from './xml-out';
+import { XML_HEADER, attrs, inlineFragment, xstring } from './xml-out';
 
 export type { SaveContext } from './sheet-parts';
 
@@ -129,7 +129,7 @@ export function writeWorksheet(
 	blocks.set('dataValidations', dataValidationsXml(sheet.dataValidations));
 	const links = sheet.hyperlinks.map((link) => {
 		const id = link.target ? rels.add(RELATIONSHIP_TYPES.hyperlink, link.target, true) : undefined;
-		return `<hyperlink${attrs({ ref: formatRange(link.range), 'r:id': id, location: link.location, tooltip: link.tooltip, display: link.display })}/>`;
+		return `<hyperlink${attrs({ ref: formatRange(link.range), 'r:id': id, location: link.location, tooltip: xstring(link.tooltip), display: xstring(link.display) })}/>`;
 	});
 	blocks.set('hyperlinks', links.length ? `<hyperlinks>${links.join('')}</hyperlinks>` : '');
 	const page = pageXml(sheet);

@@ -9,6 +9,7 @@ import type {
 	ChartText,
 	ChartTitle,
 } from './model-series';
+import { encodeXstring } from '../xml/xstring';
 import { layoutXml, numberFormatXml, shapePropertiesXml, textBodyXml } from './write-shape';
 import { writeTextBody } from './write-text-body';
 import {
@@ -24,13 +25,19 @@ import {
 const textElement = (local: string, value: string) =>
 	`<c:${local}>${escapeText(value)}</c:${local}>`;
 
+/**
+ * A `c:v` value (an `ST_Xstring`): a character XML cannot carry is kept as `_xHHHH_` and a literal
+ * `_x` escape as `_x005F_`, as Office saves it; the parser decodes both.
+ */
+const valueElement = (value: string) => textElement('v', encodeXstring(value));
+
 /** The points of a cache; a point without an index takes its position (the index is required). */
 function cachePoints(cache: ChartDataCache): string {
 	return cache.points
 		.map((point, position) => {
 			const format =
 				point.formatCode === undefined ? '' : ` formatCode="${escapeAttribute(point.formatCode)}"`;
-			return `<c:pt idx="${point.index ?? position}"${format}>${textElement('v', point.value)}</c:pt>`;
+			return `<c:pt idx="${point.index ?? position}"${format}>${valueElement(point.value)}</c:pt>`;
 		})
 		.join('');
 }
@@ -87,7 +94,7 @@ export function chartTextXml(
 	if (text.reference) return elementXml('tx', dataSourceInner(text.reference));
 	if (seriesName) {
 		const value = text.value ?? text.text;
-		return elementXml('tx', value === undefined ? '' : textElement('v', value));
+		return elementXml('tx', value === undefined ? '' : valueElement(value));
 	}
 	if (text.rich) return elementXml('tx', textBodyXml(context, text.rich, 'rich'));
 	if (text.text === undefined) return '<c:tx/>';

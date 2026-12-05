@@ -1,3 +1,5 @@
+import { decodeXstring } from '../../xml/xstring';
+import { encodeXstring } from '../../xml/xstring';
 import { translateFormula } from '../formula/transform';
 import {
 	fromStoredParameters,
@@ -176,3 +178,14 @@ export function addFuturePrefixes(formula: string): string {
 export function translateReferences(formula: string, dRow: number, dCol: number): string {
 	return translateFormula(formula, dRow, dCol);
 }
+
+/**
+ * A formula as a file stores it (`ST_Formula`, an `ST_Xstring`) read into the model: `_xHHHH_`
+ * escapes decoded (Excel saves `"a_x0041_"` as `"a_x005F_x0041_"`), then the prefixes stripped.
+ */
+export const readFormulaText = (stored: string): string =>
+	stripFuturePrefixes(decodeXstring(stored));
+
+/** The model's formula as a file stores it: prefixes added, then `_x` escaped as Excel does. */
+export const writeFormulaText = (formula: string): string =>
+	encodeXstring(addFuturePrefixes(formula));

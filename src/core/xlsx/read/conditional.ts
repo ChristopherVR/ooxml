@@ -9,7 +9,7 @@ import type {
 	TimePeriod,
 } from '../model';
 import { TIME_PERIODS } from '../model';
-import { stripFuturePrefixes } from './formula-text';
+import { readFormulaText } from './formula-text';
 import { parseSqref } from './sheet-props';
 import { parseColor } from './style-parts';
 import { parseDxf } from './styles';
@@ -31,7 +31,7 @@ function cfvo(node: XmlElement): CfvoThreshold {
 function formulasOf(rule: XmlElement) {
 	const nodes =
 		rule.namespaceURI === NS.x14 ? children(rule, 'f', NS.xm) : xChildren(rule, 'formula');
-	return nodes.map((f) => stripFuturePrefixes(f.textContent ?? ''));
+	return nodes.map((f) => readFormulaText(f.textContent ?? ''));
 }
 
 const SIMPLE_TYPES = new Set([

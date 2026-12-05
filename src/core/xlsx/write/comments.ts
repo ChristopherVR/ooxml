@@ -1,7 +1,7 @@
 import { NS } from '../../xml/index';
 import { formatAddress } from '../address';
 import type { Comment } from '../model';
-import { XML_HEADER, escapeText, tElement } from './xml-out';
+import { XML_HEADER, escapeText, tElement, xstring } from './xml-out';
 import type { PersonRegistry } from './comment-persons';
 import type { GridMetrics } from '../layout/metrics';
 import { noteBox } from './note-box';
@@ -113,7 +113,9 @@ export function commentParts(
 			return `<comment ref="${ref}" authorId="${authorId(comment.author)}" shapeId="0"><text><r>${tElement(comment.text)}</r></text></comment>`;
 		})
 		.join('');
-	const authorsXml = authors.map((name) => `<author>${escapeText(name)}</author>`).join('');
+	const authorsXml = authors
+		.map((name) => `<author>${escapeText(xstring(name))}</author>`)
+		.join('');
 	const commentsXml = `${XML_HEADER}<comments xmlns="${NS.x}" xmlns:mc="${NS.mc}" mc:Ignorable="xr" xmlns:xr="${NS.xr}"><authors>${authorsXml}</authors><commentList>${list}</commentList></comments>`;
 	const vml = vmlXml(
 		sorted,

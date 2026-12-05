@@ -3,7 +3,7 @@ import type { AutoFilter, AutoFilterColumn } from '../model';
 import { readAutoFilter } from '../read/sheet-props';
 import { sameModel } from './snapshot';
 import type { StyleWriter } from './styles';
-import { el } from './xml-out';
+import { el, xstring } from './xml-out';
 
 /** The criteria of a column without its resolved dxf (the file only stores the id). */
 export function criteriaOf(column: AutoFilterColumn) {
@@ -70,7 +70,7 @@ function criteriaXml(column: AutoFilterColumn, styles: StyleWriter | undefined):
 			.map((c) =>
 				el('customFilter', {
 					operator: c.operator === 'equal' ? undefined : c.operator,
-					val: c.value,
+					val: xstring(c.value),
 				}),
 			)
 			.join('');
@@ -87,7 +87,7 @@ function criteriaXml(column: AutoFilterColumn, styles: StyleWriter | undefined):
 	}
 	if (column.icon)
 		return el('iconFilter', { iconSet: column.icon.iconSet, iconId: column.icon.iconId });
-	const values = (column.values ?? []).map((value) => el('filter', { val: value }));
+	const values = (column.values ?? []).map((value) => el('filter', { val: xstring(value) }));
 	const groups = (column.dateGroups ?? []).map((g) =>
 		el('dateGroupItem', {
 			year: g.year,

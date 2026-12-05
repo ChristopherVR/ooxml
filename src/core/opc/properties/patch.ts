@@ -8,6 +8,7 @@
  */
 import type { XmlElement } from '../../xml/index';
 import { elements } from '../../xml/index';
+import { encodeXstring } from '../../xml/xstring';
 
 interface Span {
 	start: number;
@@ -102,9 +103,17 @@ function scan(xml: string): { root: Span; children: Span[] } {
 	}
 }
 
-/** Element text: `&`, `<`, `>` escaped, and CR kept as a reference so it survives a reload. */
+/**
+ * Element text of a document property (an `ST_Xstring`, as Office saves it): characters XML cannot
+ * carry become `_xHHHH_` and a literal `_x` escape `_x005F_` (read back with `decodeXstring`);
+ * `&`, `<`, `>` escaped, and CR kept as a reference so it survives a reload.
+ */
 export const escapeText = (text: string): string =>
-	text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r/g, '&#xD;');
+	encodeXstring(text)
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/\r/g, '&#xD;');
 
 const qualifiedName = (xml: string, span: Span): string =>
 	/^<([^\s/>]+)/.exec(xml.slice(span.start, span.openEnd))?.[1] ?? '';

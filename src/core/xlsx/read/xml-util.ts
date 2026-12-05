@@ -1,4 +1,5 @@
 import { NS, children, elements, first, type XmlElement } from '../../xml/index';
+import { decodeXstring } from '../../xml/xstring';
 import { XMLSerializer } from '@xmldom/xmldom';
 
 type XmldomNode = Parameters<InstanceType<typeof XMLSerializer>['serializeToString']>[0];
@@ -53,12 +54,13 @@ export const xText = (element: XmlElement | null | undefined): string =>
 	decodeEscapes(element?.textContent ?? '');
 
 /** Decodes `_xHHHH_` escapes (`_x000D_` carriage return, `_x005F_` a literal underscore). */
-export function decodeEscapes(text: string): string {
-	if (!text.includes('_x')) return text;
-	return text.replace(/_x([0-9A-Fa-f]{4})_/g, (_, hex: string) =>
-		String.fromCharCode(Number.parseInt(hex, 16)),
-	);
-}
+export const decodeEscapes = decodeXstring;
+
+/** An `ST_Xstring` attribute (names, captions, messages), its `_xHHHH_` escapes decoded. */
+export const xAtt = (element: XmlElement | null | undefined, name: string): string | undefined => {
+	const value = att(element, name);
+	return value === undefined ? undefined : decodeXstring(value);
+};
 
 const serializer = new XMLSerializer();
 

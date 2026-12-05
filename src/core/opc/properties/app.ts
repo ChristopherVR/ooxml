@@ -1,5 +1,6 @@
 import { NS, elements, first, parseXml, type XmlElement } from '../../xml/index';
 import { PartPatch, escapeText } from './patch';
+import { decodeXstring } from '../../xml/xstring';
 import type { AppProperties, HeadingPair } from './types';
 
 type Kind = 'text' | 'int' | 'bool' | 'pairs' | 'titles';
@@ -66,7 +67,7 @@ function readPairs(element: Element, vt: string): HeadingPair[] {
 	const variants = vectorItems(element, vt).map((variant) => elements(variant)[0]);
 	const out: HeadingPair[] = [];
 	for (let i = 0; i + 1 < variants.length; i += 2) {
-		const name = variants[i]?.textContent ?? '';
+		const name = decodeXstring(variants[i]?.textContent ?? '');
 		const count = Number.parseInt(variants[i + 1]?.textContent ?? '', 10);
 		out.push({ name, count: Number.isFinite(count) ? count : 0 });
 	}
@@ -74,9 +75,10 @@ function readPairs(element: Element, vt: string): HeadingPair[] {
 }
 
 function readField(element: Element, kind: Kind, vt: string): AppProperties[AppField] {
-	const text = element.textContent ?? '';
+	const text = decodeXstring(element.textContent ?? '');
 	if (kind === 'pairs') return readPairs(element, vt);
-	if (kind === 'titles') return vectorItems(element, vt).map((item) => item.textContent ?? '');
+	if (kind === 'titles')
+		return vectorItems(element, vt).map((item) => decodeXstring(item.textContent ?? ''));
 	if (kind === 'bool') return text.trim() === 'true' || text.trim() === '1';
 	if (kind === 'int') {
 		const value = Number.parseInt(text, 10);

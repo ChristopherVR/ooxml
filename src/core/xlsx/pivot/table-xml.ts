@@ -197,14 +197,14 @@ export function pivotTableXml(
 	root.setAttribute('cacheId', String(cacheId));
 	// The captions Excel would otherwise take from its own UI language travel with the report.
 	const caps = pivotCaptions(pivot);
-	root.setAttribute('dataCaption', caps.values);
+	root.setAttribute('dataCaption', encodeEscapes(caps.values));
 	for (const [attribute, key] of [
 		['rowHeaderCaption', 'rowLabels'],
 		['colHeaderCaption', 'columnLabels'],
 		['grandTotalCaption', 'grandTotal'],
 	] as const)
 		if (caps[key] !== ENGLISH_PIVOT_CAPTIONS[key] || root.hasAttribute(attribute))
-			root.setAttribute(attribute, caps[key]);
+			root.setAttribute(attribute, encodeEscapes(caps[key]));
 	root.setAttribute('dataOnRows', rowsAxis ? '1' : '0');
 	if (rowsAxis && valuesAt < rowIdx.length) root.setAttribute('dataPosition', String(valuesAt));
 	else root.removeAttribute('dataPosition');

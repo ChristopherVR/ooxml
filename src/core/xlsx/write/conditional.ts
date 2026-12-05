@@ -2,7 +2,7 @@ import { NS } from '../../xml/index';
 import { boundingStart, formatAddress, formatRange } from '../address';
 import { dataBarBaseLengths } from '../conditional-extensions';
 import type { CfvoThreshold, ConditionalFormat, ConditionalRule } from '../model';
-import { addFuturePrefixes } from '../read/formula-text';
+import { writeFormulaText } from '../read/formula-text';
 import { timePeriodFormula } from '../time-period';
 import { colorXml } from './style-xml';
 import type { StyleWriter } from './styles';
@@ -15,7 +15,7 @@ const cfvoXml = (threshold: CfvoThreshold) =>
 		gte: threshold.gte === false ? false : undefined,
 	});
 const formulaXml = (formula: string, name = 'formula') =>
-	`<${name}>${escapeText(addFuturePrefixes(formula))}</${name}>`;
+	`<${name}>${escapeText(writeFormulaText(formula))}</${name}>`;
 const quote = (text: string) => `"${text.replace(/"/g, '""')}"`;
 
 /** The formula Excel stores alongside a text or blanks rule, anchored at `cell`. */

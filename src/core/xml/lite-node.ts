@@ -3,6 +3,17 @@
 // module graph stays acyclic.
 import type { XmlDocument, XmlElement } from './xml';
 
+// Characters XML 1.0 cannot carry (`./xml-chars` re-exports these; they live here so every
+// serializer shares the module it already loads). `\b`, `\v` and `\f` are U+0008, U+000B and
+// U+000C; with the u flag a surrogate range matches only unpaired surrogates.
+
+/** `text` without the characters XML 1.0 cannot carry; what DrawingML text keeps of them. */
+export const stripNonXml = (text: string): string =>
+	text.replace(/[\0-\b\v\f\x0E-\x1F\uFFFE\uFFFF\uD800-\uDFFF]/gu, '');
+
+/** Whether `text` holds a character XML 1.0 cannot carry. */
+export const hasNonXml = (text: string): boolean => stripNonXml(text) !== text;
+
 /** XML 1.0 reserved `xml:` prefix namespace URI. */
 export const XML_NS = 'http://www.w3.org/XML/1998/namespace';
 /** XML Namespaces 1.0 reserved `xmlns` namespace URI. */
@@ -440,7 +451,8 @@ export function serializeLiteElement(
 ): string {
 	const out: string[] = [];
 	writeLiteElement(element, alreadyBound ?? EMPTY_BINDINGS, out);
-	return out.join('');
+	// A value parsed from a character reference XML cannot carry (`&#1;`) is dropped on the way out.
+	return stripNonXml(out.join(''));
 }
 
 /** Fast serializer for a {@link LiteDocument}. */

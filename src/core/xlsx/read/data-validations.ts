@@ -1,8 +1,8 @@
 import { NS, children, first, type XmlElement } from '../../xml/index';
 import type { ConditionalOperator, DataValidation, ValidationType } from '../model';
-import { stripFuturePrefixes } from './formula-text';
+import { readFormulaText } from './formula-text';
 import { parseSqref } from './sheet-props';
-import { att, boolAttr, selfContainedXml } from './xml-util';
+import { att, xAtt, boolAttr, selfContainedXml } from './xml-util';
 
 export const VALIDATION_XM = 'http://schemas.microsoft.com/office/excel/2006/main';
 const TYPES = new Set(['none', 'whole', 'decimal', 'list', 'date', 'time', 'textLength', 'custom']);
@@ -26,7 +26,7 @@ export function readDataValidation(dv: XmlElement): DataValidation | undefined {
 	for (const key of ['formula1', 'formula2'] as const) {
 		const container = first(dv, key, ns);
 		const formula = extended ? first(container, 'f', VALIDATION_XM) : container;
-		if (formula) validation[key] = stripFuturePrefixes(formula.textContent ?? '');
+		if (formula) validation[key] = readFormulaText(formula.textContent ?? '');
 	}
 	if (boolAttr(dv, 'allowBlank')) validation.allowBlank = true;
 	const hideDropDown = boolAttr(dv, 'showDropDown');
@@ -38,7 +38,7 @@ export function readDataValidation(dv: XmlElement): DataValidation | undefined {
 	if (errorStyle && ERROR_STYLES.has(errorStyle))
 		validation.errorStyle = errorStyle as 'stop' | 'warning' | 'information';
 	for (const key of ['errorTitle', 'error', 'promptTitle', 'prompt'] as const) {
-		const value = att(dv, key);
+		const value = xAtt(dv, key);
 		if (value !== undefined) validation[key] = value;
 	}
 	if (extended) validation.extensionXml = selfContainedXml(dv);

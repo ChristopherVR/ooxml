@@ -12,9 +12,9 @@ import type {
 	WorkbookProperties,
 } from '../model';
 import { readCustomWorkbookViews } from './custom-views';
-import { stripFuturePrefixes } from './formula-text';
+import { readFormulaText } from './formula-text';
 import { readModernHash } from './password-hash';
-import { att, boolAttr, numAttr, xChildren, xFirst, xText } from './xml-util';
+import { att, xAtt, boolAttr, numAttr, xChildren, xFirst } from './xml-util';
 
 /** Defined name attributes the model keeps without interpreting them. */
 export const NAME_EXTRA_ATTRIBUTES = [
@@ -65,7 +65,7 @@ export function parseWorkbookPart(xml: string): WorkbookPart {
 	xChildren(xFirst(root, 'sheets') ?? root, 'sheet').forEach((node, index) => {
 		const state = att(node, 'state');
 		sheets.push({
-			name: att(node, 'name') ?? `Sheet${index + 1}`,
+			name: xAtt(node, 'name') ?? `Sheet${index + 1}`,
 			sheetId: numAttr(node, 'sheetId') ?? index + 1,
 			state: state === 'hidden' || state === 'veryHidden' ? state : 'visible',
 			relId: relAttr(node, 'id') ?? '',
@@ -75,12 +75,12 @@ export function parseWorkbookPart(xml: string): WorkbookPart {
 	for (const node of xChildren(xFirst(root, 'definedNames') ?? root, 'definedName')) {
 		const name: DefinedName = {
 			name: att(node, 'name') ?? '',
-			formula: stripFuturePrefixes(xText(node)),
+			formula: readFormulaText(node.textContent ?? ''),
 		};
 		const local = numAttr(node, 'localSheetId');
 		if (local !== undefined) name.localSheet = local;
 		if (boolAttr(node, 'hidden')) name.hidden = true;
-		const comment = att(node, 'comment');
+		const comment = xAtt(node, 'comment');
 		if (comment) name.comment = comment;
 		const extra: Record<string, string> = {};
 		for (const key of NAME_EXTRA_ATTRIBUTES) {

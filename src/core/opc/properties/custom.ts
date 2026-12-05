@@ -1,8 +1,9 @@
 import { NS, buildXml, children, elements, parseXml } from '../../xml/index';
+import { stripNonXml } from '../../xml/xml-chars';
 import { CUSTOM_PROPERTIES_FMTID, type CustomProperty } from './types';
 
 const escape = (text: string, attribute = false): string => {
-	const out = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+	const out = stripNonXml(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 	return attribute ? out.replace(/"/g, '&quot;') : out;
 };
 

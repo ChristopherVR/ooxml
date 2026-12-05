@@ -5,37 +5,11 @@
  */
 
 import { encodeXmlAttributeValue, encodeXmlTextValue } from '../../utils/xml-entities';
-
-/**
- * True for control characters that are invalid in XML 1.0 text.
- *
- * XML 1.0 §2.2 admits only tab, line feed and carriage return below U+0020, so
- * `\v` (0x0B) and `\f` (0x0C) are illegal too: a package containing one is
- * rejected outright rather than merely rendering oddly.
- */
-function isInvalidXmlChar(code: number): boolean {
-	return (
-		(code >= 0x00 && code <= 0x08) ||
-		code === 0x0b ||
-		code === 0x0c ||
-		(code >= 0x0e && code <= 0x1f)
-	);
-}
-
-/** Drop every character XML 1.0 forbids outright. */
-function stripInvalidXmlChars(value: string): string {
-	let cleaned = '';
-	for (const ch of value) {
-		if (!isInvalidXmlChar(ch.charCodeAt(0))) {
-			cleaned += ch;
-		}
-	}
-	return cleaned;
-}
+import { stripNonXml } from '../../../../xml/xml-chars';
 
 /** Escape text content for XML. */
 export function esc(value: string): string {
-	return stripInvalidXmlChars(value)
+	return stripNonXml(value)
 		.replace(/&/g, '&amp;')
 		.replace(/</g, '&lt;')
 		.replace(/>/g, '&gt;')
@@ -57,7 +31,7 @@ export function esc(value: string): string {
  * PowerPoint refuses to open.
  */
 export function escAttr(value: string): string {
-	return encodeXmlAttributeValue(stripInvalidXmlChars(value))
+	return encodeXmlAttributeValue(stripNonXml(value))
 		.replace(/"/g, '&quot;')
 		.replace(/'/g, '&apos;');
 }
@@ -71,7 +45,7 @@ export function escAttr(value: string): string {
  * destroy on the way back in.
  */
 export function escText(value: string): string {
-	return encodeXmlTextValue(stripInvalidXmlChars(value));
+	return encodeXmlTextValue(stripNonXml(value));
 }
 
 /** Uppercase hex color without '#'. */
