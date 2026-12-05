@@ -211,12 +211,14 @@ function readStartTag(
 		if (i >= n) return -1;
 		const code = source.charCodeAt(i);
 		if (code === 62) {
+			element._siblingIndex = parent.childNodes.length;
 			parent.childNodes.push(element);
 			stack.push(element);
 			return i + 1;
 		}
 		if (code === 47) {
 			if (source.charCodeAt(i + 1) !== 62) return -1;
+			element._siblingIndex = parent.childNodes.length;
 			parent.childNodes.push(element);
 			return i + 2;
 		}

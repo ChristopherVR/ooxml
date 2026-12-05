@@ -178,16 +178,16 @@ const HOST_STRIP = {
 					(transformStart)="shell.canEdit() && shell.editor.beginTransform($event.label)"
 					(transformUpdate)="
 						shell.canEdit() &&
-							shell.editor.applyTransform(shell.activeSlideIndex(), $event.id, $event.box)
+						shell.editor.applyTransform(shell.activeSlideIndex(), $event.id, $event.box)
 					"
 					(transformEnd)="
 						shell.canEdit() && shell.editor.rerouteConnectors(shell.activeSlideIndex(), $event.ids)
 					"
 					(rotateUpdate)="
 						shell.canEdit() &&
-							shell.editor.applyTransform(shell.activeSlideIndex(), $event.id, {
-								rotation: $event.rotation,
-							})
+						shell.editor.applyTransform(shell.activeSlideIndex(), $event.id, {
+							rotation: $event.rotation,
+						})
 					"
 					(textEditStart)="shell.canvasEditing.onTextEditStart($event.id)"
 					(textInput)="shell.canvasEditing.onTextInput($event)"

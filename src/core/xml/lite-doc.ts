@@ -421,8 +421,10 @@ export function parseLiteDocument(input: string, options: LiteDocumentOptions = 
 			}
 		}
 
-		if (top) top.childNodes.push(element);
-		else root = element;
+		if (top) {
+			element._siblingIndex = top.childNodes.length;
+			top.childNodes.push(element);
+		} else root = element;
 
 		if (!selfClosing) {
 			stack.push(element);

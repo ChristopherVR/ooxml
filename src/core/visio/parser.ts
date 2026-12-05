@@ -145,11 +145,17 @@ export async function parseVsdx(
 			{ severity: 'info' },
 		);
 	// Validate every relationship part, including unused ones; never dereference external URLs.
+	const relTargets: { path: string; source: string }[] = [];
 	for (const path of pkg.paths()) {
 		if (path !== '_rels/.rels' && !/(^|\/)_rels\/[^/]+\.rels$/.test(path)) continue;
 		const source =
 			path === '_rels/.rels' ? '' : path.replace(/(^|\/)\_rels\/([^/]+)\.rels$/, '$1$2');
-		for (const rel of (await pkg.relationships(source)).values()) {
+		relTargets.push({ path, source });
+	}
+	const relMaps = await Promise.all(relTargets.map(({ source }) => pkg.relationships(source)));
+	for (let i = 0; i < relTargets.length; i++) {
+		const path = relTargets[i]!.path;
+		for (const rel of relMaps[i]!.values()) {
 			if (rel.mode === 'External')
 				report(
 					'external-resource-ignored',

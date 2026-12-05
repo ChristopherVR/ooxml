@@ -71,6 +71,24 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			return this.imageDataCache.get(imagePath);
 		}
 
+		const pending = this.pendingImageData.get(imagePath);
+		if (pending) {
+			return pending;
+		}
+
+		const promise = this.loadImageDataUncached(imagePath, ext).finally(() => {
+			this.pendingImageData.delete(imagePath);
+		});
+		this.pendingImageData.set(imagePath, promise);
+		return promise;
+	}
+
+	private readonly pendingImageData = new Map<string, Promise<string | undefined>>();
+
+	private async loadImageDataUncached(
+		imagePath: string,
+		ext: string | undefined,
+	): Promise<string | undefined> {
 		const imageFile = this.zip.file(imagePath);
 		if (!imageFile) {
 			console.warn(`[pptx] Image file not found in archive: ${imagePath}`);

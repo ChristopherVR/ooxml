@@ -153,7 +153,9 @@ export function layoutDocumentModel(
 	adaptCache?: AdaptBlockCache,
 ): LayoutResult {
 	measurer = callMeasurer(measurer);
-	const projected = reviewDocumentFormatting(model, options.reviewDisplayMode ?? 'all');
+	const projected = options.reviewProjected
+		? { model, diagnostics: [] }
+		: reviewDocumentFormatting(model, options.reviewDisplayMode ?? 'all');
 	const now = options.now ?? new Date();
 	options = { ...options, now, ...(measurer.ascentOf ? { chartMeasurer: measurer } : {}) };
 	const approximations = reviewFormattingWarnings(projected.diagnostics);

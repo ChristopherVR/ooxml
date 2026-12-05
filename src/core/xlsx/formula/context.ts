@@ -1,5 +1,5 @@
 import type { CellRange } from '../address';
-import type { Workbook } from '../model';
+import type { DefinedName, Table, Workbook } from '../model';
 import type { FormulaAst, FormulaError } from './ast';
 import type { CalcExternalProviders } from './providers';
 import type { TextRule } from './text-compare';
@@ -46,6 +46,16 @@ export interface EvalHost {
 	cellFormula(sheet: number, row: number, col: number): string | undefined;
 	/** Parses with caching. */
 	parse(formula: string): FormulaAst | FormulaError;
+	/** Optional pass-cached lookup for defined names (`null` when cache is inactive). */
+	lookupDefinedName?(
+		name: string,
+		sheet: number,
+		explicitSheet: boolean,
+	): DefinedName | undefined | null;
+	/** Optional pass-cached lookup for tables by name (`null` when cache is inactive). */
+	lookupTable?(name: string): { table: Table; sheet: number } | undefined | null;
+	/** Optional pass-cached lookup for sheet index by name (`-2` when cache is inactive). */
+	lookupSheetIndex?(name: string): number;
 	now(): Date;
 	random(): number;
 	/** Host-supplied external function providers, if configured on `CalcEngineOptions`. */

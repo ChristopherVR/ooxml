@@ -494,7 +494,7 @@ export class EditorCore {
 							this.collab.client?.clientId ?? String(this.collab.yjs!.session.clientId),
 							this.collab.ids,
 						)
-					: assignMissingParagraphIds(applied);
+					: assignMissingParagraphIds(applied, result.transactions);
 		const next = repaired ? applied.apply(repaired) : applied;
 		const stylesChanged = previousDoc.attrs.styleCatalogs !== next.doc.attrs.styleCatalogs;
 		if (stylesChanged) this.model = withStyleCatalogs(this.model, next.doc);

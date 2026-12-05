@@ -49,40 +49,41 @@ export function createStateSync(deps: StateSyncDeps): StoreListener<ViewerState>
 		}
 		// Thumbnails are skipped while a drag/resize gesture streams slide
 		// patches; one refresh happens when the gesture ends.
+		const thumbnailContextChanged =
+			state.sections !== previous.sections ||
+			state.canvasSize !== previous.canvasSize ||
+			state.templateElementsBySlideId !== previous.templateElementsBySlideId ||
+			state.slideMasters !== previous.slideMasters ||
+			state.notesMaster !== previous.notesMaster ||
+			state.handoutMaster !== previous.handoutMaster ||
+			state.masterViewTarget !== previous.masterViewTarget ||
+			state.masterViewTab !== previous.masterViewTab ||
+			state.handoutSlidesPerPage !== previous.handoutSlidesPerPage ||
+			// The Header & Footer dialog and the document-property editors feed
+			// the FIELD-SUBSTITUTION context, not the slide model, so nothing in
+			// `slides` changes when the user sets a footer. Without these two the
+			// canvas kept painting the string it was loaded with until some other
+			// edit happened to force a repaint.
+			state.headerFooter !== previous.headerFooter ||
+			state.customProperties !== previous.customProperties ||
+			// A table style DEFINITION edit ("Edit style...") repaints every
+			// table using that style; without this the map changed under the
+			// renderer's feet but nothing scheduled the next paint (unlike the
+			// other four bindings' reactive frameworks, this store's listener
+			// IS the reactivity: a change unlisted here simply never repaints).
+			state.tableStyleMap !== previous.tableStyleMap ||
+			// A catalogue webfont's glyph-outline bytes just landed (see
+			// glyph-outline-cache.ts): repaint so an already-rendered WordArt
+			// envelope glyph in that family picks up outline warping.
+			state.outlineFontsTick !== previous.outlineFontsTick ||
+			// Enable Content: the linked pictures and media are drawn now.
+			state.externalContentEnabled !== previous.externalContentEnabled;
 		if (
-			((state.slides !== previous.slides ||
-				state.sections !== previous.sections ||
-				state.canvasSize !== previous.canvasSize ||
-				state.templateElementsBySlideId !== previous.templateElementsBySlideId ||
-				state.slideMasters !== previous.slideMasters ||
-				state.notesMaster !== previous.notesMaster ||
-				state.handoutMaster !== previous.handoutMaster ||
-				state.masterViewTarget !== previous.masterViewTarget ||
-				state.masterViewTab !== previous.masterViewTab ||
-				state.handoutSlidesPerPage !== previous.handoutSlidesPerPage ||
-				// The Header & Footer dialog and the document-property editors feed
-				// the FIELD-SUBSTITUTION context, not the slide model, so nothing in
-				// `slides` changes when the user sets a footer. Without these two the
-				// canvas kept painting the string it was loaded with until some other
-				// edit happened to force a repaint.
-				state.headerFooter !== previous.headerFooter ||
-				state.customProperties !== previous.customProperties ||
-				// A table style DEFINITION edit ("Edit style...") repaints every
-				// table using that style; without this the map changed under the
-				// renderer's feet but nothing scheduled the next paint (unlike the
-				// other four bindings' reactive frameworks, this store's listener
-				// IS the reactivity: a change unlisted here simply never repaints).
-				state.tableStyleMap !== previous.tableStyleMap ||
-				// A catalogue webfont's glyph-outline bytes just landed (see
-				// glyph-outline-cache.ts): repaint so an already-rendered WordArt
-				// envelope glyph in that family picks up outline warping.
-				state.outlineFontsTick !== previous.outlineFontsTick ||
-				// Enable Content: the linked pictures and media are drawn now.
-				state.externalContentEnabled !== previous.externalContentEnabled) &&
+			((state.slides !== previous.slides || thumbnailContextChanged) &&
 				!state.interactionActive) ||
 			(previous.interactionActive && !state.interactionActive)
 		) {
-			renderer.renderThumbnails();
+			renderer.renderThumbnails(thumbnailContextChanged);
 		}
 		if (
 			state.slides !== previous.slides ||

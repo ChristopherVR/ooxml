@@ -258,13 +258,11 @@ it('retains source formatting markers, unknown row attributes/cells/XML and lite
 		afterNodes = Array.from(children(updated, 'Text')[0]!.childNodes);
 	expect(afterNodes).toHaveLength(beforeNodes.length);
 	for (const [index, node] of beforeNodes.entries())
-		if (
-			!(
-				node.nodeType === 1 &&
-				(node as Element).localName === 'fld' &&
-				attribute(node as Element, 'IX') === '0'
-			)
-		)
+		if (!(
+			node.nodeType === 1 &&
+			(node as Element).localName === 'fld' &&
+			attribute(node as Element, 'IX') === '0'
+		))
 			expect(buildXml(afterNodes[index]!)).toBe(buildXml(node));
 });
 it('refuses new field-row self references and dependents on newly added field cells', async () => {

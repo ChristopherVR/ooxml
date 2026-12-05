@@ -341,20 +341,20 @@ class Converter {
 			this.page,
 			segments,
 			{
-			alpha,
-			evenOdd,
-			...(gradient
-				? { shading: { ...gradient, opacity: gradient.opacity * fillOpacity } }
-				: fill && { fill: { ...fill, a: fill.a * fillOpacity } }),
-			...(outline && {
-				stroke: {
-					color: { ...stroke, a: stroke.a * strokeOpacity },
-					width,
-					cap: cap === 'round' ? 1 : cap === 'square' ? 2 : 0,
-					join: join === 'round' ? 1 : join === 'bevel' ? 2 : 0,
-					dash: dash.some((value) => value > 0) ? dash : [],
-				},
-			}),
+				alpha,
+				evenOdd,
+				...(gradient
+					? { shading: { ...gradient, opacity: gradient.opacity * fillOpacity } }
+					: fill && { fill: { ...fill, a: fill.a * fillOpacity } }),
+				...(outline && {
+					stroke: {
+						color: { ...stroke, a: stroke.a * strokeOpacity },
+						width,
+						cap: cap === 'round' ? 1 : cap === 'square' ? 2 : 0,
+						join: join === 'round' ? 1 : join === 'bevel' ? 2 : 0,
+						dash: dash.some((value) => value > 0) ? dash : [],
+					},
+				}),
 			},
 			this.pathPaint,
 		);
@@ -454,7 +454,16 @@ export function drawSvgSubtree(
 	allowPathClip = true,
 	pathPaint?: PdfPathPaintOptions,
 ): PdfSvgNoteCode[] {
-	const converter = new Converter(svg, page, images, fonts, undefined, allowPathClip, true, pathPaint);
+	const converter = new Converter(
+		svg,
+		page,
+		images,
+		fonts,
+		undefined,
+		allowPathClip,
+		true,
+		pathPaint,
+	);
 	for (const child of childElements(svg)) converter.walk(child, alpha);
 	return [...converter.degraded];
 }

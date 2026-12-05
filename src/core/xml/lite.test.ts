@@ -12,7 +12,14 @@ import {
 	sliceInnerSourceXml,
 	sliceSourceXml,
 } from './lite';
-import { XmlLimitError, buildXml, elements, parseXml, type XmlElement } from './xml';
+import {
+	XmlLimitError,
+	buildXml,
+	elements,
+	forEachDescendantNS,
+	parseXml,
+	type XmlElement,
+} from './xml';
 
 interface Shape {
 	name: string;
@@ -355,5 +362,43 @@ describe('parseLiteDocument', () => {
 		// Security limits and DTD rejection propagate without fallback swallowing.
 		expect(() => parseReadOnlyXml('<!DOCTYPE x><root/>')).toThrow(/DTD or entity/);
 		expect(() => parseReadOnlyXml('<r><a/><b/><c/></r>', { maxNodes: 2 })).toThrow(XmlLimitError);
+	});
+
+	it('traverses LiteElement nextSibling and forEachDescendantNS in linear time with mixed text', () => {
+		const count = 4000;
+		const parts: string[] = ['<root xmlns="urn:x">leading text'];
+		for (let i = 0; i < count; i++) parts.push(`<item id="${i}">t${i}</item>gap`);
+		parts.push('</root>');
+		const doc = parseLiteDocument(parts.join(''));
+		const root = doc.documentElement;
+
+		// Walk siblings via nextSibling without O(N^2) indexOf scans.
+		let siblingElements = 0;
+		for (const child of root.childNodes) {
+			if (child instanceof LiteElement) {
+				expect(child._siblingIndex).toBeGreaterThanOrEqual(0);
+				if (child.nextSibling !== undefined) siblingElements++;
+			}
+		}
+		expect(siblingElements).toBe(count);
+
+		// forEachDescendantNS visits all element descendants in document order, skipping text nodes.
+		const visitedDoc: string[] = [];
+		forEachDescendantNS(
+			doc.asDocument(),
+			(el) => el.localName === 'item',
+			(el) => visitedDoc.push(el.getAttribute('id') ?? ''),
+		);
+		expect(visitedDoc.length).toBe(count);
+		expect(visitedDoc[0]).toBe('0');
+		expect(visitedDoc[count - 1]).toBe(String(count - 1));
+
+		const visitedEl: string[] = [];
+		forEachDescendantNS(
+			root.asElement(),
+			(el) => el.localName === 'item',
+			(el) => visitedEl.push(el.getAttribute('id') ?? ''),
+		);
+		expect(visitedEl.length).toBe(count);
 	});
 });

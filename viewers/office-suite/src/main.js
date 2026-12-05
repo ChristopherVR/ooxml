@@ -133,31 +133,48 @@ function chooseBlank() {
 let applyShell = () => {};
 let renderDocumentBar = () => {};
 let lastTabsHtml = '';
+let lastSelectedTabId = '';
 function renderTabs() {
 	if (document.body.dataset.view !== view) document.body.dataset.view = view;
 	$('tabs').hidden = !teamsTabOpen && !chatTabOpen && !sessions.sessions.size;
+	const selectedTabId =
+		view === 'chat'
+			? 'tab-chat'
+			: view === 'teams'
+				? 'tab-teams'
+				: view === 'editor' && active
+					? `tab-${active}`
+					: 'tab-home';
 	const tabsHtml =
 		(chatTabOpen
-			? `<button role="tab" id="tab-chat" aria-selected="${view === 'chat'}" data-chat>${icon('spark')}Chat</button>`
+			? `<button role="tab" id="tab-chat" aria-selected="false" data-chat>${icon('spark')}Chat</button>`
 			: '') +
-		`<button role="tab" id="tab-home" aria-selected="${view === 'home'}" data-home>Home</button>` +
+		`<button role="tab" id="tab-home" aria-selected="false" data-home>Home</button>` +
 		(teamsTabOpen
-			? `<button role="tab" id="tab-teams" aria-selected="${view === 'teams'}" data-teams>Teams</button>`
+			? `<button role="tab" id="tab-teams" aria-selected="false" data-teams>Teams</button>`
 			: '') +
 		[...sessions.sessions.values()]
 			.map(
 				(s) =>
-					`<span class="file-tab" draggable="true" data-tab="${s.doc.id}" title="Drag to reorder, or onto a chat to attach it"><button role="tab" id="tab-${s.doc.id}" aria-selected="${s.doc.id === active && view === 'editor'}" data-open="${s.doc.id}">${badge(s.doc.kind)}<span class="tab-name">${escape(s.doc.name)}</span>${sessions.isDirty(s.doc.id) ? ' •' : ''}</button><button data-close="${s.doc.id}" aria-label="Close ${escape(s.doc.name)}">×</button></span>`,
+					`<span class="file-tab" draggable="true" data-tab="${s.doc.id}" title="Drag to reorder, or onto a chat to attach it"><button role="tab" id="tab-${s.doc.id}" aria-selected="false" data-open="${s.doc.id}">${badge(s.doc.kind)}<span class="tab-name">${escape(s.doc.name)}</span>${sessions.isDirty(s.doc.id) ? ' •' : ''}</button><button data-close="${s.doc.id}" aria-label="Close ${escape(s.doc.name)}">×</button></span>`,
 			)
 			.join('');
 	if (tabsHtml !== lastTabsHtml) {
 		lastTabsHtml = tabsHtml;
+		lastSelectedTabId = '';
 		$('tabs').innerHTML = tabsHtml;
 		// The tabs sit beside their close buttons, which a tablist may not contain, so the list owns them.
 		$('tabs-list').setAttribute(
 			'aria-owns',
 			[...$('tabs').querySelectorAll('[role=tab]')].map((tab) => tab.id).join(' '),
 		);
+	}
+	if (selectedTabId !== lastSelectedTabId) {
+		if (lastSelectedTabId) {
+			document.getElementById(lastSelectedTabId)?.setAttribute('aria-selected', 'false');
+		}
+		document.getElementById(selectedTabId)?.setAttribute('aria-selected', 'true');
+		lastSelectedTabId = selectedTabId;
 	}
 	const activeSession = sessions.sessions.get(active);
 	const activeDoc = activeSession?.doc;
@@ -716,19 +733,24 @@ task(async () => {
 	const showAi = (on) => (document.body.dataset.ai = on ? 'on' : 'off');
 	showAi(lastKnownEnabled());
 	const policy = loadPolicy().then(() => showAi(assistantEnabled()));
+	// Start direct document opens in parallel with the hidden Home library refresh so
+	// `#/file/<id>` and `?sample=...` links don't stall on IndexedDB listing.
+	const libraryReady = refresh();
 	try {
-		await (joinId || chatMatch ? Promise.all([refresh(), policy]) : refresh());
 		if (hasSample || id) {
 			view = 'editor';
 			renderTabs();
-		} else if (wantsTeams) {
-			teamsTabOpen = true;
-			view = 'teams';
-			renderTabs();
-		} else if (assistantEnabled() && (joinId || chatMatch)) {
-			chatTabOpen = true;
-			view = 'chat';
-			renderTabs();
+		} else {
+			await (joinId || chatMatch ? Promise.all([libraryReady, policy]) : libraryReady);
+			if (wantsTeams) {
+				teamsTabOpen = true;
+				view = 'teams';
+				renderTabs();
+			} else if (assistantEnabled() && (joinId || chatMatch)) {
+				chatTabOpen = true;
+				view = 'chat';
+				renderTabs();
+			}
 		}
 	} finally {
 		delete document.documentElement.dataset.boot;
@@ -740,9 +762,14 @@ task(async () => {
 	}
 	// A sample link from the gallery wins over the route: it is what the visitor asked for. One
 	// that cannot be opened falls through to the route, as if the link had not named a sample.
-	if (hasSample && (await openSample())) return;
-	if (id) await open(id);
-	else if (attachmentId) await showAttachment(attachmentId);
+	if (hasSample && (await openSample())) {
+		await libraryReady;
+		return;
+	}
+	if (id) {
+		await open(id);
+		await libraryReady;
+	} else if (attachmentId) await showAttachment(attachmentId);
 	else if (wantsTeams) await showTeams();
 	else if (joinId) await showChat(undefined, joinId);
 	else if (assistantEnabled() && chatMatch) await showChat(chatMatch[1]);

@@ -226,13 +226,36 @@ export function placeInFrames(float: FloatFrame, frames: FloatFrames, sizing = f
 	const widthPx = paint?.widthPx ?? relativeWidthPx;
 	const heightPx = paint?.heightPx ?? relativeHeightPx;
 	const horizontalAlignment =
-		float.alignH === 'inside' ? (frames.insideOnRight ? 'right' : 'left') :
-		float.alignH === 'outside' ? (frames.insideOnRight ? 'left' : 'right') : float.alignH;
+		float.alignH === 'inside'
+			? frames.insideOnRight
+				? 'right'
+				: 'left'
+			: float.alignH === 'outside'
+				? frames.insideOnRight
+					? 'left'
+					: 'right'
+				: float.alignH;
 	const effect = float.effectExtentPx;
-	const x = place(h, widthPx, horizontalAlignment, float.offsetXPx, float.offsetXPercent, effect?.left, effect?.right) +
-		(!horizontalAlignment && float.offsetFromEffectBounds ? effect?.left ?? 0 : 0);
-	const y = place(v, heightPx, float.alignV, float.offsetYPx, float.offsetYPercent, effect?.top, effect?.bottom) +
-		(!float.alignV && float.offsetFromEffectBounds ? effect?.top ?? 0 : 0);
+	const x =
+		place(
+			h,
+			widthPx,
+			horizontalAlignment,
+			float.offsetXPx,
+			float.offsetXPercent,
+			effect?.left,
+			effect?.right,
+		) + (!horizontalAlignment && float.offsetFromEffectBounds ? (effect?.left ?? 0) : 0);
+	const y =
+		place(
+			v,
+			heightPx,
+			float.alignV,
+			float.offsetYPx,
+			float.offsetYPercent,
+			effect?.top,
+			effect?.bottom,
+		) + (!float.alignV && float.offsetFromEffectBounds ? (effect?.top ?? 0) : 0);
 	return {
 		xPx: float.alignToTwips && horizontalAlignment ? twipsToPx(pxToTwips(x)) : x,
 		yPx: float.alignToTwips && float.alignV ? twipsToPx(pxToTwips(y)) : y,

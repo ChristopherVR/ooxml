@@ -6,7 +6,11 @@ import type { DrawingTextSpacing } from '../../drawingml/types';
 import { chartPointsToPixels } from './chart-appearance';
 import type { ChartTitleText } from './chart-title-text';
 import { wrapStyledRuns } from '../../text/wrap-styled-runs';
-import { hasManualLayoutFields, resolveManualLayoutRect, type ChartLayoutRect } from '../manual-layout';
+import {
+	hasManualLayoutFields,
+	resolveManualLayoutRect,
+	type ChartLayoutRect,
+} from '../manual-layout';
 import { calcChartTitleInset, calcColumnChart } from './chart-svg-calc-print';
 
 function spacing(
@@ -130,7 +134,9 @@ export function chartRichTitleSvg(
 		measured ? 4 : 0,
 	);
 	const calcInset =
-		('type' in model && calcColumnChart(model as ChartViewModel, options)) && !hasManualLayoutFields(model.titleLayout)
+		'type' in model &&
+		calcColumnChart(model as ChartViewModel, options) &&
+		!hasManualLayoutFields(model.titleLayout)
 			? calcChartTitleInset(frameHeight)
 			: 0;
 	let baseline =

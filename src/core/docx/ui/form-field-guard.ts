@@ -110,14 +110,12 @@ export function staysInFormFields(
 			return within([...fields, ...sections], step.pos, step.pos + 1);
 		}
 		// Typing, and the field guard re-marking typed text as the field's result, stay in range.
-		if (
-			!(
-				step instanceof ReplaceStep ||
-				step instanceof ReplaceAroundStep ||
-				step instanceof AddMarkStep ||
-				step instanceof RemoveMarkStep
-			)
-		)
+		if (!(
+			step instanceof ReplaceStep ||
+			step instanceof ReplaceAroundStep ||
+			step instanceof AddMarkStep ||
+			step instanceof RemoveMarkStep
+		))
 			return false;
 		const { from, to } = step as unknown as { from: number; to: number };
 		// A disabled field stays as it is, also inside a content control the user may edit, and an

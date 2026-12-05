@@ -7,7 +7,12 @@ import { strokeOf, type ChartStrokeView } from './chart-view-analysis';
 import { composeDataLabelText, resolveDataLabelFlags } from '../data-label-text';
 import { formatAxisValue } from './chart-scale';
 import type { ChartSeriesView, ChartViewModel } from './chart-view';
-import type { ChartSummaryDataLabels, ChartSummarySeries, ChartSummaryLabelLevel, ChartThemePalette } from './summary';
+import type {
+	ChartSummaryDataLabels,
+	ChartSummarySeries,
+	ChartSummaryLabelLevel,
+	ChartThemePalette,
+} from './summary';
 
 /** One point's label: what it says, where it sits and the colour its number format asks for. */
 export interface ChartLabelView {

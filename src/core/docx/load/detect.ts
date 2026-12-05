@@ -3,7 +3,6 @@ import { decryptOoxmlPackage, isEncryptedOoxmlPackage } from '../../crypto/index
 import type { LoadedDocument } from '../model';
 import type { DocxLoadLimits } from '../package-limits';
 import { loadDocx } from '../parse';
-import { loadLegacyDoc } from './legacy-doc';
 import { sniffFlatOdfText, sniffOdfText } from './odf-mimetype';
 import { rtfStart } from './rtf-header';
 
@@ -50,7 +49,7 @@ export async function loadDocument(
 	options: LoadDocumentOptions = {},
 ): Promise<LoadedDocument> {
 	const format = detectDocumentFormat(input);
-	if (format === 'doc') return loadLegacyDoc(input);
+	if (format === 'doc') return (await import('./legacy-doc')).loadLegacyDoc(input);
 	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
 	if (format === 'rtf') return (await import('./rtf')).loadRtf(bytes, options.limits);
 	if (format === 'odt') return (await import('./odt')).loadOdt(bytes, options.limits);

@@ -118,7 +118,7 @@ describe('Word PDF export with LibreOffice regression fixtures', () => {
 			expect(pdf.pageCount).toBe(2);
 			const first = await pdf.page(0);
 			expect(linesOf(first).map(({ text }) => compact(text))).toContain('Firstpara.');
-				expect(first.spans.map(({ text }) => text).join('')).not.toContain('TextBox');
+			expect(first.spans.map(({ text }) => text).join('')).not.toContain('TextBox');
 			const page = await pdf.page(1);
 			const lines = linesOf(page);
 			const text = compact(lines.map((line) => line.text).join(' '));

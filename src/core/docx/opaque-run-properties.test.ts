@@ -33,11 +33,13 @@ describe('opaque current run properties', () => {
 		]) {
 			const reopened = await loadDocx(bytes);
 			const runs = expectParagraph(reopened.model.blocks[0]).runs;
-			expect(runs.map((run) => [run.text, run.revisionSessionId, run.formattingSessionId])).toEqual([
-				['New', undefined, undefined],
-				['First', sessions.revisionSessionId, sessions.formattingSessionId],
-				['Second', undefined, undefined],
-			]);
+			expect(runs.map((run) => [run.text, run.revisionSessionId, run.formattingSessionId])).toEqual(
+				[
+					['New', undefined, undefined],
+					['First', sessions.revisionSessionId, sessions.formattingSessionId],
+					['Second', undefined, undefined],
+				],
+			);
 		}
 	});
 

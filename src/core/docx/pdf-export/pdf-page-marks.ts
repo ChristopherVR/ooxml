@@ -196,9 +196,7 @@ function lineNumberFont(model: DocumentModel) {
 	});
 	const family =
 		formatting.fontFamily ??
-		(model.theme
-			? themeRunFont(model.theme, formatting.fontTheme?.ascii, 'ascii')
-			: undefined) ??
+		(model.theme ? themeRunFont(model.theme, formatting.fontTheme?.ascii, 'ascii') : undefined) ??
 		'Calibri';
 	return {
 		fontFamily: family,

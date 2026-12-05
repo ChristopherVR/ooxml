@@ -1,6 +1,7 @@
 import { styleCatalogsOf } from 'ooxml-core/docx';
 import { withStyleCatalogs } from './style-catalog-state';
 import { EditorState, Transaction } from 'prosemirror-state';
+import { ReplaceStep } from 'prosemirror-transform';
 import type {
 	DocumentModel,
 	Block,
@@ -166,11 +167,115 @@ function withDocumentInformation<T extends Partial<DocumentModel>>(
 	return { ...rest, ...info } as T;
 }
 
+function convertParagraphNode(
+	node: ProseMirrorNode,
+	previous: Paragraph | undefined,
+	nextId: () => string,
+): Paragraph {
+	const runs: TextRun[] = [];
+	node.forEach((child) => appendInlineNode(runs, child));
+	if (!runs.length) runs.push({ text: '' });
+	const id = String(node.attrs.id || nextId());
+	if (
+		previous &&
+		(previous.sourceParagraphPropertiesXml ?? null) ===
+			(node.attrs.sourceParagraphPropertiesXml ?? null) &&
+		(previous.restoredParagraphPropertiesXml ?? null) ===
+			(node.attrs.restoredParagraphPropertiesXml ?? null) &&
+		sameJson(previous.markRevision ?? null, node.attrs.markRevision ?? null) &&
+		sameJson(previous.markInsertion ?? null, node.attrs.markInsertion ?? null) &&
+		sameJson(previous.formatRevision ?? null, node.attrs.formatRevision ?? null) &&
+		sameRuns(previous.runs, runs) &&
+		previous.align === (node.attrs.align ?? undefined) &&
+		previous.justification === (node.attrs.justification ?? undefined) &&
+		previous.outlineLevel === (node.attrs.outlineLevel ?? undefined) &&
+		previous.direction === (node.attrs.direction ?? undefined) &&
+		(previous.style || '') === (node.attrs.style || '') &&
+		previous.spacingBeforeTwips === (node.attrs.spacingBeforeTwips ?? undefined) &&
+		previous.spacingAfterTwips === (node.attrs.spacingAfterTwips ?? undefined) &&
+		previous.lineSpacingTwips === (node.attrs.lineSpacingTwips ?? undefined) &&
+		previous.lineSpacingRule === (node.attrs.lineSpacingRule ?? undefined) &&
+		previous.indentLeftTwips === (node.attrs.indentLeftTwips ?? undefined) &&
+		previous.indentRightTwips === (node.attrs.indentRightTwips ?? undefined) &&
+		previous.indentStartTwips === (node.attrs.indentStartTwips ?? undefined) &&
+		previous.indentEndTwips === (node.attrs.indentEndTwips ?? undefined) &&
+		previous.firstLineTwips === (node.attrs.firstLineTwips ?? undefined) &&
+		previous.hangingTwips === (node.attrs.hangingTwips ?? undefined) &&
+		(previous.numbering?.numId ?? null) === (node.attrs.numId ?? null) &&
+		(previous.numbering ? previous.numbering.level : null) === (node.attrs.ilvl ?? null) &&
+		(previous.pageBreakBefore ?? null) === node.attrs.pageBreakBefore &&
+		sameJson(previous.tabStops ?? null, node.attrs.tabStops ?? null) &&
+		[...KEEP_KEYS, ...PARAGRAPH_EAST_ASIAN_KEYS].every(
+			(key) => (previous[key] ?? null) === (node.attrs[key] ?? null),
+		) &&
+		sameJson(previous.dropCap ?? null, node.attrs.dropCap ?? null) &&
+		sameJson(previous.frame ?? null, node.attrs.frame ?? null) &&
+		sameJson(previous.borders ?? null, node.attrs.borders ?? null) &&
+		JSON.stringify(previous.percentageShading ?? null) ===
+			JSON.stringify(node.attrs.percentageShading ?? null) &&
+		(previous.shadingFill ?? null) === (node.attrs.shadingFill ?? null) &&
+		sameJson(previous.bookmarks ?? [], node.attrs.bookmarks ?? []) &&
+		sameJson(previous.permissions ?? null, node.attrs.permissions ?? null) &&
+		sameJson(previous.contentControl ?? null, node.attrs.contentControl ?? null) &&
+		sameJson(previous.outerContentControls ?? null, node.attrs.outerContentControls ?? null)
+	)
+		return previous;
+	return paragraphFromAttrs(node.attrs, id, runs);
+}
+
 export function docToModel(
 	doc: ReturnType<typeof modelToDoc>,
 	prior: DocumentModel,
 	previousDoc?: ProseMirrorNode,
 ): DocumentModel {
+	// Fast path for in-place top-level paragraph edits (typing/formatting without structural or
+	// doc-attribute changes): avoids walking all blocks, nested tables, and reparsing section JSON.
+	if (
+		previousDoc &&
+		doc.attrs === previousDoc.attrs &&
+		doc.childCount === previousDoc.childCount &&
+		doc.childCount === prior.blocks.length
+	) {
+		const changedIndices: number[] = [];
+		let fastEligible = true;
+		for (let i = 0; i < doc.childCount; i++) {
+			const cur = doc.child(i);
+			if (cur === previousDoc.child(i)) continue;
+			const priorBlock = prior.blocks[i];
+			const id = String(cur.attrs.id || '');
+			if (
+				cur.type.name !== 'paragraph' ||
+				!priorBlock ||
+				priorBlock.type !== 'paragraph' ||
+				!id ||
+				priorBlock.id !== id
+			) {
+				fastEligible = false;
+				break;
+			}
+			changedIndices.push(i);
+		}
+		if (fastEligible) {
+			if (changedIndices.length === 0) return prior;
+			let nextId = 0;
+			let anyChanged = false;
+			const blocks = prior.blocks.slice();
+			for (const idx of changedIndices) {
+				const priorParagraph = prior.blocks[idx] as Paragraph;
+				const updated = convertParagraphNode(
+					doc.child(idx),
+					priorParagraph,
+					() => `p-edit-${++nextId}`,
+				);
+				if (updated !== priorParagraph) {
+					blocks[idx] = updated;
+					anyChanged = true;
+				}
+			}
+			return anyChanged ? { ...prior, blocks } : prior;
+		}
+	}
+
 	let nextId = 0;
 	const previousParagraphs = new Map<string, Paragraph>();
 	const priorTables = new Map<string, Table>();
@@ -214,56 +319,9 @@ export function docToModel(
 	const convertParagraph = (node: typeof doc): Paragraph => {
 		const cached = unchanged.get(node);
 		if (cached) return cached;
-		const runs: TextRun[] = [];
-		node.forEach((child) => appendInlineNode(runs, child));
-		if (!runs.length) runs.push({ text: '' });
-		const id = String(node.attrs.id || `p-edit-${++nextId}`);
-		const previous = previousParagraphs.get(id);
-		if (
-			previous &&
-			(previous.sourceParagraphPropertiesXml ?? null) ===
-				(node.attrs.sourceParagraphPropertiesXml ?? null) &&
-			(previous.restoredParagraphPropertiesXml ?? null) ===
-				(node.attrs.restoredParagraphPropertiesXml ?? null) &&
-			sameJson(previous.markRevision ?? null, node.attrs.markRevision ?? null) &&
-			sameJson(previous.markInsertion ?? null, node.attrs.markInsertion ?? null) &&
-			sameJson(previous.formatRevision ?? null, node.attrs.formatRevision ?? null) &&
-			sameRuns(previous.runs, runs) &&
-			previous.align === (node.attrs.align ?? undefined) &&
-			previous.justification === (node.attrs.justification ?? undefined) &&
-			previous.outlineLevel === (node.attrs.outlineLevel ?? undefined) &&
-			previous.direction === (node.attrs.direction ?? undefined) &&
-			(previous.style || '') === (node.attrs.style || '') &&
-			previous.spacingBeforeTwips === (node.attrs.spacingBeforeTwips ?? undefined) &&
-			previous.spacingAfterTwips === (node.attrs.spacingAfterTwips ?? undefined) &&
-			previous.lineSpacingTwips === (node.attrs.lineSpacingTwips ?? undefined) &&
-			previous.lineSpacingRule === (node.attrs.lineSpacingRule ?? undefined) &&
-			previous.indentLeftTwips === (node.attrs.indentLeftTwips ?? undefined) &&
-			previous.indentRightTwips === (node.attrs.indentRightTwips ?? undefined) &&
-			previous.indentStartTwips === (node.attrs.indentStartTwips ?? undefined) &&
-			previous.indentEndTwips === (node.attrs.indentEndTwips ?? undefined) &&
-			previous.firstLineTwips === (node.attrs.firstLineTwips ?? undefined) &&
-			previous.hangingTwips === (node.attrs.hangingTwips ?? undefined) &&
-			(previous.numbering?.numId ?? null) === (node.attrs.numId ?? null) &&
-			(previous.numbering ? previous.numbering.level : null) === (node.attrs.ilvl ?? null) &&
-			(previous.pageBreakBefore ?? null) === node.attrs.pageBreakBefore &&
-			sameJson(previous.tabStops ?? null, node.attrs.tabStops ?? null) &&
-			[...KEEP_KEYS, ...PARAGRAPH_EAST_ASIAN_KEYS].every(
-				(key) => (previous[key] ?? null) === (node.attrs[key] ?? null),
-			) &&
-			sameJson(previous.dropCap ?? null, node.attrs.dropCap ?? null) &&
-			sameJson(previous.frame ?? null, node.attrs.frame ?? null) &&
-			sameJson(previous.borders ?? null, node.attrs.borders ?? null) &&
-			JSON.stringify(previous.percentageShading ?? null) ===
-				JSON.stringify(node.attrs.percentageShading ?? null) &&
-			(previous.shadingFill ?? null) === (node.attrs.shadingFill ?? null) &&
-			sameJson(previous.bookmarks ?? [], node.attrs.bookmarks ?? []) &&
-			sameJson(previous.permissions ?? null, node.attrs.permissions ?? null) &&
-			sameJson(previous.contentControl ?? null, node.attrs.contentControl ?? null) &&
-			sameJson(previous.outerContentControls ?? null, node.attrs.outerContentControls ?? null)
-		)
-			return previous;
-		return paragraphFromAttrs(node.attrs, id, runs);
+		const id = String(node.attrs.id || '');
+		const previous = id ? previousParagraphs.get(id) : undefined;
+		return convertParagraphNode(node, previous, () => `p-edit-${++nextId}`);
 	};
 
 	const blocks: Block[] = [];
@@ -404,14 +462,28 @@ export function docToModel(
 	};
 }
 
-export function assignMissingParagraphIds(state: EditorState): Transaction | null {
-	const reserved = new Set<string>();
+function isInlineOnlyTransactions(transactions: readonly Transaction[] | undefined): boolean {
+	if (!transactions || transactions.length === 0) return false;
+	for (const tr of transactions) {
+		for (const step of tr.steps) {
+			if (!(step instanceof ReplaceStep)) return false;
+			const { slice } = step;
+			if (slice.openStart !== 0 || slice.openEnd !== 0) return false;
+			for (let i = 0; i < slice.content.childCount; i++) {
+				if (!slice.content.child(i).isInline) return false;
+			}
+		}
+	}
+	return true;
+}
+
+export function assignMissingParagraphIds(
+	state: EditorState,
+	transactions?: readonly Transaction[],
+): Transaction | null {
+	if (isInlineOnlyTransactions(transactions)) return null;
 	const seen = new Set<string>();
-	state.doc.descendants((node) => {
-		if (node.type.name === 'paragraph' && node.attrs.id) reserved.add(String(node.attrs.id));
-	});
-	let next = 1;
-	let transaction = state.tr;
+	const toAssign: { pos: number; attrs: ProseMirrorNode['attrs'] }[] = [];
 	state.doc.descendants((node, pos) => {
 		if (node.type.name !== 'paragraph') return;
 		const id = String(node.attrs.id || '');
@@ -419,13 +491,18 @@ export function assignMissingParagraphIds(state: EditorState): Transaction | nul
 			seen.add(id);
 			return;
 		}
+		toAssign.push({ pos, attrs: node.attrs });
+	});
+	if (toAssign.length === 0) return null;
+	let next = 1;
+	let transaction = state.tr;
+	for (const item of toAssign) {
 		let generated = '';
 		do {
 			generated = `p-edit-${next++}`;
-		} while (reserved.has(generated));
-		reserved.add(generated);
+		} while (seen.has(generated));
 		seen.add(generated);
-		transaction = transaction.setNodeMarkup(pos, undefined, { ...node.attrs, id: generated });
-	});
+		transaction = transaction.setNodeMarkup(item.pos, undefined, { ...item.attrs, id: generated });
+	}
 	return transaction.docChanged ? transaction : null;
 }

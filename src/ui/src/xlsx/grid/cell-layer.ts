@@ -1,7 +1,15 @@
 // DOM painter for one quadrant's cells. Nodes are keyed by cell and recycled through a pool, and
 // a node is only rewritten when its paint signature changed, so scrolling touches the rows and
 // columns that came into view and an edit touches the cells whose view changed.
-import type { CellView } from 'ooxml-core/xlsx';
+import type {
+	BordersView,
+	CellView,
+	DataBarView,
+	EdgeView,
+	FillView,
+	FontView,
+	IconView,
+} from 'ooxml-core/xlsx';
 import { pictureUrl } from 'ooxml-core/opc';
 import { createIconSvg } from '../../icons';
 import {
@@ -32,19 +40,7 @@ const LINKED_DATA_PATHS = {
 	generic: SHEET_ICONS.evaluateFormula,
 };
 
-const viewKeys = new WeakMap<CellView, string>();
-const contentKeys = new WeakMap<object, number>();
 const pictureUrls = new WeakMap<HTMLElement, { bytes: Uint8Array; url: string }>();
-let nextContent = 0;
-
-function contentKey(content: object): number {
-	let id = contentKeys.get(content);
-	if (id === undefined) {
-		id = nextContent++;
-		contentKeys.set(content, id);
-	}
-	return id;
-}
 
 function releasePicture(node: HTMLElement): void {
 	const entry = pictureUrls.get(node);
@@ -53,21 +49,125 @@ function releasePicture(node: HTMLElement): void {
 	pictureUrls.delete(node);
 }
 
-const viewKey = (view: CellView): string => {
-	let key = viewKeys.get(view);
-	if (key === undefined) {
-		if (view.picture || view.linkedData) {
-			const { picture, linkedData, ...plain } = view;
-			if (picture) {
-				const { bytes, ...layout } = picture;
-				key = JSON.stringify([plain, contentKey(bytes), layout]);
-			} else if (linkedData) key = JSON.stringify([plain, contentKey(linkedData)]);
-			else key = JSON.stringify(view);
-		} else key = JSON.stringify(view);
-		viewKeys.set(view, key);
+function sameFont(a: FontView, b: FontView): boolean {
+	return (
+		a === b ||
+		(a.family === b.family &&
+			a.sizePx === b.sizePx &&
+			a.bold === b.bold &&
+			a.italic === b.italic &&
+			a.underline === b.underline &&
+			a.strike === b.strike &&
+			a.color === b.color &&
+			a.vertAlign === b.vertAlign)
+	);
+}
+
+function sameEdge(a: EdgeView | undefined, b: EdgeView | undefined): boolean {
+	return (
+		a === b ||
+		(a !== undefined &&
+			b !== undefined &&
+			a.widthPx === b.widthPx &&
+			a.style === b.style &&
+			a.color === b.color)
+	);
+}
+
+function sameBorders(a: BordersView, b: BordersView): boolean {
+	return (
+		a === b ||
+		(sameEdge(a.top, b.top) &&
+			sameEdge(a.right, b.right) &&
+			sameEdge(a.bottom, b.bottom) &&
+			sameEdge(a.left, b.left) &&
+			sameEdge(a.diagonalUp, b.diagonalUp) &&
+			sameEdge(a.diagonalDown, b.diagonalDown))
+	);
+}
+
+function sameFill(a: FillView | undefined, b: FillView | undefined): boolean {
+	if (a === b) return true;
+	if (!a || !b) return false;
+	if ('background' in a) return 'background' in b && a.background === b.background;
+	if ('gradient' in a) return 'gradient' in b && a.gradient === b.gradient;
+	return 'pattern' in b && a.pattern === b.pattern && a.fg === b.fg && a.bg === b.bg;
+}
+
+function sameDataBar(a: DataBarView | undefined, b: DataBarView | undefined): boolean {
+	if (a === b) return true;
+	if (!a || !b) return false;
+	return (
+		a.fraction === b.fraction &&
+		a.start === b.start &&
+		a.color === b.color &&
+		a.negative === b.negative &&
+		a.gradient === b.gradient &&
+		a.direction === b.direction &&
+		a.borderColor === b.borderColor &&
+		a.axis?.fraction === b.axis?.fraction &&
+		a.axis?.color === b.axis?.color
+	);
+}
+
+function sameIcon(a: IconView | undefined, b: IconView | undefined): boolean {
+	return a === b || (a !== undefined && b !== undefined && a.set === b.set && a.index === b.index);
+}
+
+function sameView(a: CellView, b: CellView): boolean {
+	if (a === b) return true;
+	if (
+		a.text !== b.text ||
+		a.title !== b.title ||
+		a.hAlign !== b.hAlign ||
+		a.vAlign !== b.vAlign ||
+		a.wrap !== b.wrap ||
+		a.shrink !== b.shrink ||
+		a.indentPx !== b.indentPx ||
+		a.rotation !== b.rotation ||
+		a.verticalText !== b.verticalText ||
+		a.isNumber !== b.isNumber ||
+		a.generalValue !== b.generalValue ||
+		a.overflow !== b.overflow ||
+		a.hasComment !== b.hasComment ||
+		a.hasHyperlink !== b.hasHyperlink ||
+		a.validationList !== b.validationList ||
+		a.isError !== b.isError ||
+		a.linkedData !== b.linkedData ||
+		a.sparkline !== b.sparkline ||
+		a.numberFill !== b.numberFill
+	) {
+		return false;
 	}
-	return key;
-};
+	if (a.picture !== b.picture) {
+		if (
+			!a.picture ||
+			!b.picture ||
+			a.picture.bytes !== b.picture.bytes ||
+			a.picture.altText !== b.picture.altText ||
+			a.picture.sizing !== b.picture.sizing ||
+			a.picture.width !== b.picture.width ||
+			a.picture.height !== b.picture.height
+		) {
+			return false;
+		}
+	}
+	if (a.rich !== b.rich) {
+		if (!a.rich || !b.rich || a.rich.length !== b.rich.length) return false;
+		for (let i = 0; i < a.rich.length; i++) {
+			const ra = a.rich[i]!;
+			const rb = b.rich[i]!;
+			if (ra.text !== rb.text || !sameFont(ra.font, rb.font)) return false;
+		}
+	}
+	return (
+		sameFont(a.font, b.font) &&
+		sameFill(a.fill, b.fill) &&
+		sameBorders(a.borders, b.borders) &&
+		sameDataBar(a.dataBar, b.dataBar) &&
+		sameIcon(a.icon, b.icon)
+	);
+}
 
 function samePaint(a: CellItem | undefined, b: CellItem): boolean {
 	return (
@@ -83,7 +183,7 @@ function samePaint(a: CellItem | undefined, b: CellItem): boolean {
 		a.overflowing === b.overflowing &&
 		a.merged === b.merged &&
 		a.text === b.text &&
-		(a.view === b.view || viewKey(a.view) === viewKey(b.view))
+		sameView(a.view, b.view)
 	);
 }
 
@@ -125,7 +225,7 @@ export class CellLayer {
 			releasePicture(node);
 			node.hidden = true;
 			node.xgItem = undefined;
-			if (this.#pool.length < 400) this.#pool.push(node);
+			if (this.#pool.length < 1600) this.#pool.push(node);
 			else node.remove();
 		}
 	}

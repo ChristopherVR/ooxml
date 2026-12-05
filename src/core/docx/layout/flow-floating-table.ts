@@ -61,7 +61,7 @@ type PaginateFloatingRows = (
 function floatable(table: LayoutTable): boolean {
 	return table.rows.every((row) =>
 		row.cells.every((cell) =>
-				cellParagraphs(cell).every((paragraph) => !paragraph.footnotes?.length),
+			cellParagraphs(cell).every((paragraph) => !paragraph.footnotes?.length),
 		),
 	);
 }
@@ -259,15 +259,15 @@ export function placeFloatingTable(
 		fragment: LayoutTableRowBox[],
 		paintWidth = widthPx,
 	) => {
-	const box: LayoutTableBox = {
-		kind: 'table',
-		blockId: table.id,
+		const box: LayoutTableBox = {
+			kind: 'table',
+			blockId: table.id,
 			xPx: x - cursor.page.marginLeftPx - cursor.column.xPx,
 			widthPx: paintWidth,
-		yPx: 0,
+			yPx: 0,
 			heightPx: fragmentHeight,
 			rows: fragment,
-		floating: {
+			floating: {
 				...frame.distance,
 				...(allowsOverlap ? {} : { allowOverlap: false }),
 				...(frame.alignH ? { alignH: frame.alignH } : { positionedByOffset: true }),
@@ -275,8 +275,8 @@ export function placeFloatingTable(
 					paragraphFrameIndentPx: frame.paragraphFrameIndentPx,
 				}),
 				...(frame.autoParagraphFrameX && { autoParagraphFrameX: true }),
-		},
-	};
+			},
+		};
 		cursor.place(box, 0, top - cursor.page.marginTopPx - cursor.y);
 	};
 	if (fits(topPx)) {

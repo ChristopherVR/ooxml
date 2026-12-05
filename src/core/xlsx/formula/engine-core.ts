@@ -75,6 +75,7 @@ export abstract class EngineCore extends EngineHost {
 		const queue = [...seeds];
 		const reverse = this.reverse();
 		const found = new Set<FormulaNode>();
+		const visitedBuckets = new Set<object>();
 		while (queue.length) {
 			const node = queue.pop() as FormulaNode;
 			found.clear();
@@ -82,9 +83,10 @@ export abstract class EngineCore extends EngineHost {
 				node.sheet,
 				{ start: { row: node.row, col: node.col }, end: { row: node.row, col: node.col } },
 				found,
+				visitedBuckets,
 			);
 			const fp = node.spill ?? node.arrayRange;
-			if (fp) reverse.dependents(node.sheet, fp, found);
+			if (fp) reverse.dependents(node.sheet, fp, found, visitedBuckets);
 			for (const dep of found) {
 				if (!out.has(dep)) {
 					out.add(dep);

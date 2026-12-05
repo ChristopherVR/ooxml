@@ -18,6 +18,10 @@ import {
 
 /** Sheet index for a name (case-insensitive), or -1. */
 export function sheetIndex(host: EvalHost, name: string): number {
+	if (host.lookupSheetIndex) {
+		const idx = host.lookupSheetIndex(name);
+		if (idx !== -2) return idx;
+	}
 	const sheets = host.workbook.sheets;
 	// Sheet names are unique ignoring case, so an exact match is the match (and needs no lower-casing).
 	for (let i = 0; i < sheets.length; i++) if (sheets[i]?.name === name) return i;
@@ -75,6 +79,10 @@ export function findTable(
 ): { table: Table; sheet: number } | undefined {
 	const sheets = host.workbook.sheets;
 	if (name) {
+		if (host.lookupTable) {
+			const cached = host.lookupTable(name);
+			if (cached !== null) return cached;
+		}
 		const lower = name.toLowerCase();
 		for (let s = 0; s < sheets.length; s++) {
 			const table = sheets[s]?.tables.find(

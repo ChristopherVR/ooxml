@@ -9,6 +9,7 @@ import {
 	applyFormatToElement,
 	buildDeckSaveOptions,
 	buildSaveSlides,
+	cloneSlide,
 	cloneSlides,
 	cloneTemplateElementsBySlideId,
 	copyFormatFromElement,
@@ -95,6 +96,8 @@ export interface EditorOps {
 	commitChange(): void;
 	/** Patch geometry WITHOUT history (live gesture preview frames). */
 	patchGeometry(id: string, box: ElementBoxPatch): void;
+	/** Batch multiple geometry patches into a single store update (multi-select drag/resize). */
+	patchGeometries?(patches: ReadonlyArray<{ id: string; box: ElementBoxPatch }>): void;
 	/**
 	 * Merge `patch` into an element WITHOUT history or the dirty flag: a live
 	 * frame its caller commits later as one undo step (a gesture frame, or a
@@ -186,24 +189,77 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 
 	const select = (id: string | null, ids = id ? [id] : []): void =>
 		store.set(selectionState(id, ids));
-	const snapshot = (): EditorSnapshot => ({
-		slides: cloneSlides(store.get().slides),
-		sections: structuredClone(store.get().sections),
-		coreProperties: structuredClone(store.get().coreProperties),
-		appProperties: structuredClone(store.get().appProperties),
-		customProperties: structuredClone(store.get().customProperties),
-		templateElementsBySlideId: cloneTemplateElementsBySlideId(
-			store.get().templateElementsBySlideId,
-		),
-		slideMasters: structuredClone(store.get().slideMasters),
-		notesMaster: structuredClone(store.get().notesMaster),
-		handoutMaster: structuredClone(store.get().handoutMaster),
-		handoutSlidesPerPage: store.get().handoutSlidesPerPage,
-		presentationProperties: structuredClone(store.get().presentationProperties),
-		headerFooter: structuredClone(store.get().headerFooter),
-		customShows: structuredClone(store.get().customShows),
-		theme: storeHistoryTheme(store.get()),
-	});
+	let lastSnapshotSource: ViewerState | undefined;
+	let lastSnapshot: EditorSnapshot | undefined;
+	const snapshot = (): EditorSnapshot => {
+		const state = store.get();
+		const prevSource = lastSnapshotSource;
+		const prev = lastSnapshot;
+		const slides =
+			prevSource && prev
+				? state.slides.map((slide, index) => {
+						if (index !== state.currentSlide && prevSource.slides[index] === slide) {
+							const reused = prev.slides[index];
+							if (reused) return reused;
+						}
+						return cloneSlide(slide);
+					})
+				: cloneSlides(state.slides);
+		const snap: EditorSnapshot = {
+			slides,
+			sections:
+				prevSource && prev && prevSource.sections === state.sections
+					? prev.sections
+					: structuredClone(state.sections),
+			coreProperties:
+				prevSource && prev && prevSource.coreProperties === state.coreProperties
+					? prev.coreProperties
+					: structuredClone(state.coreProperties),
+			appProperties:
+				prevSource && prev && prevSource.appProperties === state.appProperties
+					? prev.appProperties
+					: structuredClone(state.appProperties),
+			customProperties:
+				prevSource && prev && prevSource.customProperties === state.customProperties
+					? prev.customProperties
+					: structuredClone(state.customProperties),
+			templateElementsBySlideId:
+				prevSource &&
+				prev &&
+				prevSource.templateElementsBySlideId === state.templateElementsBySlideId
+					? prev.templateElementsBySlideId
+					: cloneTemplateElementsBySlideId(state.templateElementsBySlideId),
+			slideMasters:
+				prevSource && prev && prevSource.slideMasters === state.slideMasters
+					? prev.slideMasters
+					: structuredClone(state.slideMasters),
+			notesMaster:
+				prevSource && prev && prevSource.notesMaster === state.notesMaster
+					? prev.notesMaster
+					: structuredClone(state.notesMaster),
+			handoutMaster:
+				prevSource && prev && prevSource.handoutMaster === state.handoutMaster
+					? prev.handoutMaster
+					: structuredClone(state.handoutMaster),
+			handoutSlidesPerPage: state.handoutSlidesPerPage,
+			presentationProperties:
+				prevSource && prev && prevSource.presentationProperties === state.presentationProperties
+					? prev.presentationProperties
+					: structuredClone(state.presentationProperties),
+			headerFooter:
+				prevSource && prev && prevSource.headerFooter === state.headerFooter
+					? prev.headerFooter
+					: structuredClone(state.headerFooter),
+			customShows:
+				prevSource && prev && prevSource.customShows === state.customShows
+					? prev.customShows
+					: structuredClone(state.customShows),
+			theme: storeHistoryTheme(state),
+		};
+		lastSnapshotSource = state;
+		lastSnapshot = snap;
+		return snap;
+	};
 
 	const pushHistory = (label = ''): void => {
 		history.record(snapshot(), label);
@@ -230,6 +286,26 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 	};
 	const patchGeometry = (id: string, box: ElementBoxPatch): void =>
 		previewElement(id, box as Partial<PptxElement>);
+	const patchGeometries = (
+		patches: ReadonlyArray<{ id: string; box: ElementBoxPatch }>,
+	): void => {
+		if (patches.length === 0) return;
+		if (patches.length === 1) {
+			const only = patches[0]!;
+			patchGeometry(only.id, only.box);
+			return;
+		}
+		const state = store.get();
+		let elements = getActiveElements(state);
+		for (const { id, box } of patches) {
+			elements = mapActiveElement(
+				{ ...state, ...replaceActiveElements(state, elements) },
+				id,
+				(element) => ({ ...element, ...(box as Partial<PptxElement>) }) as PptxElement,
+			);
+		}
+		store.set(replaceActiveElements(state, elements));
+	};
 
 	const restore = (next: EditorSnapshot | undefined): void => {
 		if (!next) {
@@ -282,6 +358,7 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 		pushHistory,
 		commitChange,
 		patchGeometry,
+		patchGeometries,
 		previewElement,
 
 		deleteSelected() {

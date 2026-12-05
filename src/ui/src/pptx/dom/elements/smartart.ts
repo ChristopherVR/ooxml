@@ -58,6 +58,20 @@ export const renderSmartArtElement: ElementRenderer = (element, zIndex, context)
  * interactive editor callbacks are present. Also used as fallback content for
  * the opt-in 3D renderer in `smartart-3d.ts`.
  */
+interface SmartArtLayoutCacheEntry {
+	width: number;
+	height: number;
+	elementId: string;
+	style: string;
+	paletteKey: string;
+	layout: ReturnType<typeof computeSmartArtElementLayout>;
+}
+
+const smartArtLayoutCache = new WeakMap<
+	Parameters<typeof buildSmartArtA11y>[0],
+	SmartArtLayoutCacheEntry
+>();
+
 export const renderSmartArtSvg: ElementRenderer = (element, zIndex, context) => {
 	if (element.type !== 'smartArt') {
 		return null;
@@ -78,8 +92,8 @@ export const renderSmartArtSvg: ElementRenderer = (element, zIndex, context) => 
 	chrome.style.position = 'relative';
 	wrapper.appendChild(chrome);
 
-	if (data) {
-		const a11y = buildSmartArtA11y(data);
+	const a11y = data ? buildSmartArtA11y(data) : undefined;
+	if (a11y) {
 		chrome.setAttribute('role', 'img');
 		chrome.setAttribute('aria-label', a11y.label);
 	}
@@ -102,23 +116,56 @@ export const renderSmartArtSvg: ElementRenderer = (element, zIndex, context) => 
 
 	if (data && drawingShapes.length > 0) {
 		const revealedShapes = resolveRevealedDrawingShapes(drawingShapes, nodes, animationState);
-		chrome.appendChild(
-			buildDrawingShapesSvg(doc, element.id, data, buildSmartArtA11y(data).nodes, revealedShapes),
-		);
+		chrome.appendChild(buildDrawingShapesSvg(doc, element.id, data, a11y!.nodes, revealedShapes));
 		enableSmartArtEditing(chrome, element, context);
 		return wrapper;
 	}
 
 	if (data && nodes.length > 0) {
 		const revealedNodes = revealedNodesFull;
-		const layout = computeSmartArtElementLayout(
-			data,
-			revealedNodes,
-			{ width: element.width, height: element.height },
-			resolvePalette(data),
-			data.style ?? 'flat',
-			element.id,
-		);
+		const palette = resolvePalette(data);
+		const style = data.style ?? 'flat';
+		let layout: ReturnType<typeof computeSmartArtElementLayout>;
+		if (!animationState) {
+			const paletteKey = palette.join(',');
+			const cached = smartArtLayoutCache.get(data);
+			if (
+				cached &&
+				cached.width === element.width &&
+				cached.height === element.height &&
+				cached.elementId === element.id &&
+				cached.style === style &&
+				cached.paletteKey === paletteKey
+			) {
+				layout = cached.layout;
+			} else {
+				layout = computeSmartArtElementLayout(
+					data,
+					revealedNodes,
+					{ width: element.width, height: element.height },
+					palette,
+					style,
+					element.id,
+				);
+				smartArtLayoutCache.set(data, {
+					width: element.width,
+					height: element.height,
+					elementId: element.id,
+					style,
+					paletteKey,
+					layout,
+				});
+			}
+		} else {
+			layout = computeSmartArtElementLayout(
+				data,
+				revealedNodes,
+				{ width: element.width, height: element.height },
+				palette,
+				style,
+				element.id,
+			);
+		}
 		// Rendered nodes are index-aligned with the FLATTENED source nodes (the
 		// layout engine walks the tree depth-first), which is how every binding
 		// maps a rendered shape back to a model node id. Reading only the
@@ -127,7 +174,7 @@ export const renderSmartArtSvg: ElementRenderer = (element, zIndex, context) => 
 			buildSmartArtFallbackSvg(
 				doc,
 				layout,
-				buildSmartArtA11y(data).nodes,
+				a11y!.nodes,
 				flattenNodes(revealedNodes).map((node) => node.id),
 			),
 		);

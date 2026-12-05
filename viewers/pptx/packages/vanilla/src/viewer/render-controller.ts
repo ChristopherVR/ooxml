@@ -160,7 +160,7 @@ export interface RenderController {
 	/** Forget the viewport measurement the fit scale reuses; call when the viewport resizes. */
 	invalidateViewportSize(): void;
 	/** Rebuild the thumbnail rail from the current slide list. */
-	renderThumbnails(): void;
+	renderThumbnails(forceRepaint?: boolean): void;
 	/**
 	 * Render one slide statically at `scale` (template elements included), for
 	 * surfaces outside the main canvas such as Reading View. Same path the
@@ -520,7 +520,7 @@ export function createRenderController(deps: RenderControllerDeps): RenderContro
 		}
 	};
 
-	const renderThumbnails = (): void => {
+	const renderThumbnails = (forceRepaint = true): void => {
 		const state = store.get();
 		const rail = deps.getChrome().thumbnails;
 		if (state.masterViewTarget) {
@@ -583,6 +583,7 @@ export function createRenderController(deps: RenderControllerDeps): RenderContro
 							addAfter: deps.onSectionAddAfter,
 						}
 					: undefined,
+				{ forceRepaint },
 			);
 		}
 	};

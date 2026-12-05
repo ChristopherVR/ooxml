@@ -177,6 +177,9 @@ export function substituteLigatures(
 export type FontGlyphCluster = GlyphCluster;
 
 /** Standard ligatures used by the PDF writer. */
-export function standardLatinLigatureClusters(font: TrueTypeFont, text: string): GlyphCluster[] | undefined {
+export function standardLatinLigatureClusters(
+	font: TrueTypeFont,
+	text: string,
+): GlyphCluster[] | undefined {
 	return substituteLigatures(font, text, ['liga']);
 }

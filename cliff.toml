@@ -94,4 +94,3 @@ tag_pattern = "^(ooxml-core|ooxml-ui)@[0-9]"
 # Never treat the auto-generated changelog commit as a feature/fix.
 skip_tags = ""
 ignore_tags = ""
-

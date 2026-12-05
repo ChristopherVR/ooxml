@@ -1,5 +1,5 @@
 import { keepCompressedMedia } from '../../opc/zip-save';
-import JSZip from 'jszip';
+import type JSZip from 'jszip';
 import {
 	buildContentTypesXml,
 	buildRelationshipsXml,
@@ -244,6 +244,7 @@ export class PackageWriter {
 	}
 
 	private async buildWithJsZip(): Promise<Uint8Array> {
+		const { default: JSZip } = await import('jszip');
 		const zip = new JSZip();
 		const date = new Date(Date.UTC(1980, 0, 1));
 		const options = { date, createFolders: false } as const;

@@ -149,6 +149,10 @@ export function findDefinedName(
 	sheet: number,
 	explicitSheet: boolean,
 ): DefinedName | undefined {
+	if (host.lookupDefinedName) {
+		const cached = host.lookupDefinedName(name, sheet, explicitSheet);
+		if (cached !== null) return cached;
+	}
 	const upper = name.toUpperCase();
 	let global: DefinedName | undefined;
 	for (const defined of host.workbook.definedNames) {

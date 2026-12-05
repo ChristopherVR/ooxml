@@ -118,14 +118,24 @@ export function paragraphFramedTableGroups(table: LayoutTable): LayoutTable[] | 
 			const { textFrame: _frame, ...content } = paragraph;
 			return content;
 		};
-		groups.at(-1)!.rows.push(frame ? {
-			...row,
-			cells: row.cells.map((cell) => ({
-				...cell,
-				paragraphs: cell.paragraphs.map(clearFrame),
-				...(cell.blocks ? { blocks: cell.blocks.map((block) => block.kind === 'paragraph' ? clearFrame(block) : block) } : {}),
-			})),
-		} : row);
+		groups.at(-1)!.rows.push(
+			frame
+				? {
+						...row,
+						cells: row.cells.map((cell) => ({
+							...cell,
+							paragraphs: cell.paragraphs.map(clearFrame),
+							...(cell.blocks
+								? {
+										blocks: cell.blocks.map((block) =>
+											block.kind === 'paragraph' ? clearFrame(block) : block,
+										),
+									}
+								: {}),
+						})),
+					}
+				: row,
+		);
 		endOfMerge = Math.max(endOfMerge, ...row.cells.map((cell) => index + (cell.rowSpan ?? 1)));
 	}
 	return groups;

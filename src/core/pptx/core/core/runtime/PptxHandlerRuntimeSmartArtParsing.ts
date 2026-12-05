@@ -124,10 +124,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (!stylePart) {
 				return undefined;
 			}
-			return this.parsedParts.resolve(
-				this.themeResolutionScope('quickStyle'),
-				stylePart.text,
-				() => this.buildSmartArtQuickStyleFromXml(this.parser.parse(stylePart.text) as XmlObject),
+			return this.parsedParts.resolve(this.themeResolutionScope('quickStyle'), stylePart.text, () =>
+				this.buildSmartArtQuickStyleFromXml(this.parser.parse(stylePart.text) as XmlObject),
 			);
 		} catch {
 			return undefined;

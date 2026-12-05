@@ -6,6 +6,8 @@ import type { LayoutFontSpec, TextMeasurer } from './measure';
 
 export interface LayoutReviewOptions {
 	reviewDisplayMode?: ReviewDisplayMode;
+	/** Set when the caller already projected `model` through `reviewDocumentFormatting`. */
+	reviewProjected?: boolean;
 	/** Keep paragraph and manual line break marks for PDF text extraction. */
 	includeLineEndMarks?: true;
 	chartMeasurer?: TextMeasurer;

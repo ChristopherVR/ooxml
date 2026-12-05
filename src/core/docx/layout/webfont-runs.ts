@@ -54,9 +54,14 @@ export function collectDocxWebfontRuns(model: DocumentModel): WebfontRun[] {
 		const italic = formatting.italic === true;
 		const fonts = {
 			latin,
-			eastAsia: formatting.fontFamilyEastAsia || themeRunFont(theme, formatting.fontTheme?.eastAsia, 'eastAsia') || latin,
+			eastAsia:
+				formatting.fontFamilyEastAsia ||
+				themeRunFont(theme, formatting.fontTheme?.eastAsia, 'eastAsia') ||
+				latin,
 			complexScript:
-				formatting.fontFamilyComplexScript || themeRunFont(theme, formatting.fontTheme?.cs, 'cs') || latin,
+				formatting.fontFamilyComplexScript ||
+				themeRunFont(theme, formatting.fontTheme?.cs, 'cs') ||
+				latin,
 			symbol: latin,
 		};
 		for (const piece of segmentByFontSlot(text, {

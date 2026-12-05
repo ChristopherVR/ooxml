@@ -168,6 +168,25 @@ export abstract class EngineHost implements EvalHost {
 		return this.pending ? this.passCache : (this.scopeCache ?? this.passCache);
 	}
 
+	lookupDefinedName(
+		name: string,
+		sheet: number,
+		explicitSheet: boolean,
+	): import('../model').DefinedName | undefined | null {
+		if (!this.pending && !this.scopeCache) return null;
+		return this.readCache().lookupDefinedName(this.workbook, name, sheet, explicitSheet);
+	}
+
+	lookupTable(name: string): { table: import('../model').Table; sheet: number } | undefined | null {
+		if (!this.pending && !this.scopeCache) return null;
+		return this.readCache().lookupTable(this.workbook, name);
+	}
+
+	lookupSheetIndex(name: string): number {
+		if (!this.pending && !this.scopeCache) return -2;
+		return this.readCache().lookupSheetIndex(this.workbook, name);
+	}
+
 	forEachStored(
 		sheet: number,
 		range: CellRange,

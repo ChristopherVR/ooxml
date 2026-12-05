@@ -72,5 +72,22 @@ export function createEditWorkerHandler(worker: DedicatedWorkerGlobalScope) {
 	};
 }
 
-const sameBytes = (a: Uint8Array, b: Uint8Array): boolean =>
-	a.length === b.length && a.every((byte, index) => byte === b[index]);
+const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => {
+	if (a === b) return true;
+	const len = a.length;
+	if (len !== b.length) return false;
+	let i = 0;
+	if ((a.byteOffset & 3) === 0 && (b.byteOffset & 3) === 0 && len >= 4) {
+		const words = len >>> 2;
+		const ua = new Uint32Array(a.buffer, a.byteOffset, words);
+		const ub = new Uint32Array(b.buffer, b.byteOffset, words);
+		for (let w = 0; w < words; w++) {
+			if (ua[w] !== ub[w]) return false;
+		}
+		i = words << 2;
+	}
+	for (; i < len; i++) {
+		if (a[i] !== b[i]) return false;
+	}
+	return true;
+};

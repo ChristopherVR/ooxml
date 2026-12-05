@@ -189,8 +189,28 @@ export async function readPackage(
 	}
 	if (signatures) model.signatures = signatures;
 	const stylesFile = zip.file(documentPartPath(drawings.rels, 'styles', 'word/styles.xml'));
-	if (stylesFile) {
-		const stylesRoot = parseReadOnly(await stylesFile.async('string')).documentElement;
+	const fontTablePart = documentPartPath(drawings.rels, 'fontTable', 'word/fontTable.xml');
+	const fontTable = zip.file(fontTablePart);
+	const themeFile = zip.file(documentPartPath(drawings.rels, 'theme', 'word/theme/theme1.xml'));
+	const settingsFile = zip.file(documentPartPath(drawings.rels, 'settings', 'word/settings.xml'));
+	const numberingPart = documentPartPath(drawings.rels, 'numbering', 'word/numbering.xml');
+	const numberingFile = zip.file(numberingPart);
+	const numberingRels = numberingFile ? zip.file(relationshipsPartFor(numberingPart)) : null;
+	const coreFile = zip.file('docProps/core.xml');
+
+	const [stylesXml, fontTableXml, themeXml, settingsXml, numberingXml, numberingRelsXml, coreXml] =
+		await Promise.all([
+			stylesFile ? stylesFile.async('string') : Promise.resolve(undefined),
+			fontTable ? fontTable.async('string') : Promise.resolve(undefined),
+			themeFile ? themeFile.async('string') : Promise.resolve(undefined),
+			settingsFile ? settingsFile.async('string') : Promise.resolve(undefined),
+			numberingFile ? numberingFile.async('string') : Promise.resolve(undefined),
+			numberingRels ? numberingRels.async('string') : Promise.resolve(undefined),
+			coreFile ? coreFile.async('string') : Promise.resolve(undefined),
+		]);
+
+	if (stylesXml !== undefined) {
+		const stylesRoot = parseReadOnly(stylesXml).documentElement;
 		const catalogs = withParseWarnings(schemaWarnings, () => ({
 			paragraph: parseParagraphStyleCatalog(stylesRoot),
 			character: parseRunStyleCatalog(stylesRoot),
@@ -219,10 +239,7 @@ export async function readPackage(
 		model.usesImplicitNormalStyle = true;
 		model.tableStyles = { styles: {}, warnings: [] };
 	}
-	const fontTablePart = documentPartPath(drawings.rels, 'fontTable', 'word/fontTable.xml');
-	const fontTable = zip.file(fontTablePart);
-	if (fontTable) {
-		const fontTableXml = await fontTable.async('string');
+	if (fontTableXml !== undefined) {
 		const fallbacks = parseFontTable(fontTableXml);
 		if (fallbacks.size) model.fontFallbacks = fallbacks;
 		if (fontTableXml.includes('fontKey')) {
@@ -235,17 +252,9 @@ export async function readPackage(
 			if (embedded.length) model.embeddedFonts = embedded;
 		}
 	}
-	const themeFile = zip.file(documentPartPath(drawings.rels, 'theme', 'word/theme/theme1.xml'));
-	const settingsXml = await zip
-		.file(documentPartPath(drawings.rels, 'settings', 'word/settings.xml'))
-		?.async('string');
 	const settingsRoot = settingsXml ? parseReadOnly(settingsXml).documentElement : null;
-	if (themeFile) {
-		model.theme = await readWordThemeMedia(
-			zip,
-			themeFile.name,
-			parseTheme(await themeFile.async('string')),
-		);
+	if (themeFile && themeXml !== undefined) {
+		model.theme = await readWordThemeMedia(zip, themeFile.name, parseTheme(themeXml));
 		if (settingsRoot) {
 			model.theme.colorMapping = withParseWarnings(schemaWarnings, () =>
 				parseColorSchemeMappingFromRoot(settingsRoot),
@@ -257,15 +266,8 @@ export async function readPackage(
 			'Theme colors and fonts resolve for rendering through a separate layer; direct theme references are preserved and never flattened onto runs. Theme tint and shade quantization is approximate.',
 		);
 	}
-	const numberingPart = documentPartPath(drawings.rels, 'numbering', 'word/numbering.xml');
-	const numberingFile = zip.file(numberingPart);
-	if (numberingFile) {
-		const numberingXml = await numberingFile.async('string');
-		const numberingRels = zip.file(relationshipsPartFor(numberingPart));
-		const numberingRelationships = storyRelationships(
-			numberingRels ? await numberingRels.async('string') : undefined,
-			numberingPart,
-		);
+	if (numberingXml !== undefined) {
+		const numberingRelationships = storyRelationships(numberingRelsXml, numberingPart);
 		model.numberingCatalog = withParseWarnings(schemaWarnings, () =>
 			parseNumberingCatalog(numberingXml, numberingRelationships),
 		);
@@ -321,21 +323,25 @@ export async function readPackage(
 	if (parts.consecutiveHyphenLimit !== undefined)
 		model.consecutiveHyphenLimit = parts.consecutiveHyphenLimit;
 	if (parts.doNotHyphenateCaps) model.doNotHyphenateCaps = true;
-	const coreFile = zip.file('docProps/core.xml');
-	if (coreFile) {
-		const properties = parseCoreProperties(await coreFile.async('string'));
+	if (coreXml !== undefined) {
+		const properties = parseCoreProperties(coreXml);
 		if (properties) model.properties = properties;
 	}
-	const packageProperties = await readPackageProperties(zip);
+	const [packageProperties, packageInformation, mailMerge, commentParts] = await Promise.all([
+		readPackageProperties(zip),
+		readPackageInformation(zip),
+		readMailMergeSettings(zip, drawings.rels, settingsXml),
+		readCommentParts(zip),
+	]);
 	if (oversizedAppPropertiesEntry(zip))
 		model.warnings.push(oversizedPropertyPartWarning(PROPERTY_PART_NAMES.app));
 	if (packageProperties) model.packageProperties = packageProperties;
-	const packageInformation = await readPackageInformation(zip);
 	if (packageInformation) model.packageInformation = packageInformation;
-	const mailMerge = await readMailMergeSettings(zip, drawings.rels, settingsXml);
 	if (mailMerge) model.mailMerge = mailMerge;
-	await readPlaceholderTexts(zip, drawings.rels, model);
-	await readGlossaryEntries(zip, drawings.rels, model);
+	await Promise.all([
+		readPlaceholderTexts(zip, drawings.rels, model),
+		readGlossaryEntries(zip, drawings.rels, model),
+	]);
 	const pageColor = parsePageBackground(document.documentElement, model.theme);
 	if (pageColor) model.pageColor = pageColor;
 	model.warnings.push(...parts.warnings);
@@ -347,7 +353,6 @@ export async function readPackage(
 		model.warnings.push(
 			'Merged, nested, or complex tables can be read, but their row and column structure cannot be edited safely.',
 		);
-	const commentParts = await readCommentParts(zip);
 	if (commentParts.comments.xml) {
 		model.comments = parseComments(
 			commentParts.comments.xml,

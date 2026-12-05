@@ -63,8 +63,8 @@ export function lineNumberMarks(
 				marks.push(mark);
 				onMark?.(line, mark, columnLeftPx);
 			}
-			}
 		}
+	}
 	return marks;
 }
 

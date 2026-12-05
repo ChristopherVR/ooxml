@@ -61,6 +61,7 @@ export interface ThumbnailRail {
 		renderStage: (slide: PptxSlide, scale: number) => HTMLElement,
 		sections?: readonly PptxSection[],
 		sectionActions?: ThumbnailSectionActions,
+		options?: { forceRepaint?: boolean },
 	): void;
 	/** Highlight the active slide and scroll it into view. */
 	setActive(index: number): void;
@@ -318,7 +319,9 @@ export function createThumbnailRail(
 
 	return {
 		el,
-		render(slides, canvasSize, renderStage, sections, sectionActions) {
+		render(slides, canvasSize, renderStage, sections, sectionActions, options) {
+			const forceRepaint = options?.forceRepaint ?? true;
+			const wasMasterMode = masterMode;
 			masterMode = false;
 			applyFooterVisibility();
 			sourceSlides = slides;
@@ -337,29 +340,15 @@ export function createThumbnailRail(
 			// rail; an inline style would override them and leak thumbnail text
 			// into presentation mode.
 			el.classList.toggle('pptxv-thumbs-virtualized', virtualized);
-			// An explicit render repaints every row: fonts, fields and table
-			// styles reach the thumbnails without changing the slide objects.
-			const views = collectThreeViews(list);
+			const canIncrementalReuse =
+				!forceRepaint &&
+				!wasMasterMode &&
+				sourceSections.length === 0 &&
+				list.firstChild === space &&
+				list.childNodes.length === 1;
 			const scale = THUMB_STAGE_WIDTH / Math.max(canvasSize.width, 1);
 			deferEntering = false;
-			withReusableThreeViews(views, () => {
-				clearRows();
-				if (sourceSections.length > 0) {
-					virtualWindow.attach(null);
-					list.replaceChildren(
-						...renderThumbnailSections({
-							doc,
-							t,
-							sections: sourceSections,
-							slides,
-							actions: sectionActions,
-							buildSlide: (slide, index) => buildButton(slide, index, scale),
-						}),
-					);
-					markActive();
-					return;
-				}
-				window.replaceChildren();
+			if (canIncrementalReuse) {
 				window.style.position = virtualized ? 'absolute' : '';
 				window.style.insetInline = virtualized ? '0' : '';
 				if (virtualized) {
@@ -367,18 +356,51 @@ export function createThumbnailRail(
 				} else {
 					delete space.dataset.virtualized;
 				}
-				if (list.firstChild !== space || list.childNodes.length !== 1) {
-					list.replaceChildren(space);
-				}
 				virtualWindow.attach(virtualized ? list : null);
 				virtualWindow.setShape({ totalItems: slides.length, itemHeight });
 				renderWindow();
-			});
+			} else {
+				// An explicit render repaints every row: fonts, fields and table
+				// styles reach the thumbnails without changing the slide objects.
+				const views = collectThreeViews(list);
+				withReusableThreeViews(views, () => {
+					clearRows();
+					if (sourceSections.length > 0) {
+						virtualWindow.attach(null);
+						list.replaceChildren(
+							...renderThumbnailSections({
+								doc,
+								t,
+								sections: sourceSections,
+								slides,
+								actions: sectionActions,
+								buildSlide: (slide, index) => buildButton(slide, index, scale),
+							}),
+						);
+						markActive();
+						return;
+					}
+					window.replaceChildren();
+					window.style.position = virtualized ? 'absolute' : '';
+					window.style.insetInline = virtualized ? '0' : '';
+					if (virtualized) {
+						space.dataset.virtualized = 'true';
+					} else {
+						delete space.dataset.virtualized;
+					}
+					if (list.firstChild !== space || list.childNodes.length !== 1) {
+						list.replaceChildren(space);
+					}
+					virtualWindow.attach(virtualized ? list : null);
+					virtualWindow.setShape({ totalItems: slides.length, itemHeight });
+					renderWindow();
+				});
+			}
 			deferEntering = true;
 			this.setActive(activeIndex);
 			// Rebuilding the rows drops the focused one: focus moves to the current row rather
 			// than falling to the page.
-			if (railHasFocus(list)) {
+			if (!canIncrementalReuse && railHasFocus(list)) {
 				focusCurrentRow(list);
 			}
 		},

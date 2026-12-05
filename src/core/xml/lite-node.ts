@@ -87,6 +87,8 @@ export class LiteElement {
 	_ns?: ReadonlyMap<string, string>;
 	/** @internal Normalized source string when `recordSpans` was enabled. */
 	_source?: string;
+	/** @internal Index inside `parentNode.childNodes` for O(1) `nextSibling` lookups (-1 when unset). */
+	_siblingIndex = -1;
 	private _attrsCache?: LiteAttrList;
 
 	constructor(
@@ -121,7 +123,12 @@ export class LiteElement {
 	get nextSibling(): LiteNode | null {
 		const siblings = this.parentNode?.childNodes;
 		if (!siblings) return null;
+		const cached = this._siblingIndex;
+		if (cached >= 0 && siblings[cached] === this) {
+			return siblings[cached + 1] ?? null;
+		}
 		const index = siblings.indexOf(this);
+		if (index >= 0) this._siblingIndex = index;
 		return index >= 0 ? (siblings[index + 1] ?? null) : null;
 	}
 

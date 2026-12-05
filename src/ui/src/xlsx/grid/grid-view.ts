@@ -121,6 +121,8 @@ export class GridView {
 		  }
 		| undefined;
 	#offAudit: (() => void) | undefined;
+	#splitWheelBound = false;
+	readonly #wheelHandler = (event: WheelEvent): void => this.#onWheel(event);
 
 	constructor(ctx: EditorContext, container: HTMLElement) {
 		this.ctx = ctx;
@@ -163,7 +165,6 @@ export class GridView {
 		this.barH = h(doc, 'div', 'xg-freeze-h');
 		this.barV = h(doc, 'div', 'xg-freeze-v');
 		this.view.append(this.corner, this.barH, this.barV);
-		this.view.addEventListener('wheel', (event) => this.#onWheel(event), { passive: false });
 		container.append(this.root);
 		this.scroller.addEventListener(
 			'scroll',
@@ -464,6 +465,15 @@ export class GridView {
 			g = this.#geometry();
 		}
 		this.geometry = g;
+		const needSplitWheel = g.mode === 'split';
+		if (needSplitWheel !== this.#splitWheelBound) {
+			this.#splitWheelBound = needSplitWheel;
+			if (needSplitWheel) {
+				this.view.addEventListener('wheel', this.#wheelHandler, { passive: false });
+			} else {
+				this.view.removeEventListener('wheel', this.#wheelHandler);
+			}
+		}
 		this.#paintedMode = { sheet, kind: g.mode, ox: g.mainOx, oy: g.mainOy };
 		if (g.scrollTop + g.height > this.metrics.totalHeight(this.extentRow) - 400)
 			this.ensureExtent(this.extentRow + 200, 0);
@@ -620,6 +630,10 @@ export class GridView {
 		this.#cancelFrame?.();
 		this.#offAudit?.();
 		this.#offAudit = undefined;
+		if (this.#splitWheelBound) {
+			this.#splitWheelBound = false;
+			this.view.removeEventListener('wheel', this.#wheelHandler);
+		}
 		this.root.remove();
 		for (const q of QUADRANTS) this.quads[q].cells.clear();
 		this.hooks.clear();

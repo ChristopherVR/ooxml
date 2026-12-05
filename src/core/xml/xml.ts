@@ -373,6 +373,29 @@ export function forEachDescendantNS(
 	matches: (element: XmlElement) => boolean,
 	visit: (element: XmlElement) => void,
 ): void {
+	if (root instanceof LiteElement || root instanceof LiteDocument) {
+		const stack: LiteElement[] = [];
+		if (root instanceof LiteDocument) {
+			stack.push(root.documentElement);
+		} else {
+			const children = root.childNodes;
+			for (let i = children.length - 1; i >= 0; i--) {
+				const child = children[i];
+				if (child && typeof child !== 'string') stack.push(child);
+			}
+		}
+		while (stack.length > 0) {
+			const el = stack.pop()!;
+			const xmlEl = el.asElement();
+			if (matches(xmlEl)) visit(xmlEl);
+			const children = el.childNodes;
+			for (let i = children.length - 1; i >= 0; i--) {
+				const child = children[i];
+				if (child && typeof child !== 'string') stack.push(child);
+			}
+		}
+		return;
+	}
 	let node: Node | null = root.firstChild;
 	while (node) {
 		if (node.nodeType === 1 && matches(node as XmlElement)) visit(node as XmlElement);

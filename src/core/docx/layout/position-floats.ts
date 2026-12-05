@@ -118,8 +118,8 @@ function tableFloats(
 								),
 							),
 						);
+					}
 				}
-			}
 			}
 		});
 }
@@ -197,9 +197,10 @@ export function positionFloats(
 						anchorPoint(block.lines, float.sourceOffset),
 						pageNumber,
 					);
-					const placedAt = storyTopPx === undefined
-						? placeBodyFloat(float, frames, keepWrappingFloatsAboveBottomMargin)
-						: placeInFrames(float, frames);
+					const placedAt =
+						storyTopPx === undefined
+							? placeBodyFloat(float, frames, keepWrappingFloatsAboveBottomMargin)
+							: placeInFrames(float, frames);
 					// An autofitted box kept with its anchor can move up to the paper edge
 					// when it would otherwise cut off its last lines.
 					if (

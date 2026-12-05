@@ -1,4 +1,5 @@
 import type {
+	ElementBoxPatch,
 	GestureController,
 	GestureKind,
 	InteractionBox,
@@ -117,12 +118,20 @@ export function createTransformGestures(deps: TransformGesturesDeps): GestureCon
 								transform.y - gestureBounds.y,
 							)
 						: resizeSelection(gestureBoxes, gestureBounds, transform);
+				const patches: Array<{ id: string; box: ElementBoxPatch }> = [];
 				for (const box of next) {
 					// A pinned member of the selection stays put while the rest travel.
 					if (!gestureAllowedIds.has(box.id)) {
 						continue;
 					}
-					ops.patchGeometry(box.id, { ...box, rotation: box.rotation ?? 0 });
+					patches.push({ id: box.id, box: { ...box, rotation: box.rotation ?? 0 } });
+				}
+				if (ops.patchGeometries) {
+					ops.patchGeometries(patches);
+				} else {
+					for (const { id, box } of patches) {
+						ops.patchGeometry(id, box);
+					}
 				}
 			} else if (gestureAllowedIds.has(transform.id)) {
 				ops.patchGeometry(transform.id, transform);

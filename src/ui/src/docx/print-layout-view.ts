@@ -162,6 +162,7 @@ export function createPrintLayoutController(
 		model = projected.model;
 		result = session.layoutDocumentModel(model, {
 			reviewDisplayMode: mode,
+			reviewProjected: true,
 			...(dictionary && { englishHyphenation: dictionary }),
 		});
 		projectionWarnings = reviewFormattingWarnings(projected.diagnostics);

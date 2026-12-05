@@ -30,12 +30,41 @@ export interface ViewSource {
 	session(): EditSession | undefined;
 }
 
-const cfCovers = (sheet: Worksheet, row: number, col: number): boolean =>
-	sheet.conditionalFormats.some((cf) =>
+interface CfBounds {
+	minRow: number;
+	maxRow: number;
+	minCol: number;
+	maxCol: number;
+}
+
+function computeCfBounds(sheet: Worksheet): CfBounds | null {
+	if (sheet.conditionalFormats.length === 0) return null;
+	let minRow = Infinity;
+	let maxRow = -1;
+	let minCol = Infinity;
+	let maxCol = -1;
+	for (const cf of sheet.conditionalFormats) {
+		for (const r of cf.ranges) {
+			if (r.start.row < minRow) minRow = r.start.row;
+			if (r.end.row > maxRow) maxRow = r.end.row;
+			if (r.start.col < minCol) minCol = r.start.col;
+			if (r.end.col > maxCol) maxCol = r.end.col;
+		}
+	}
+	return maxRow >= 0 ? { minRow, maxRow, minCol, maxCol } : null;
+}
+
+const cfCovers = (sheet: Worksheet, bounds: CfBounds | null, row: number, col: number): boolean => {
+	if (!bounds) return false;
+	if (row < bounds.minRow || row > bounds.maxRow || col < bounds.minCol || col > bounds.maxCol) {
+		return false;
+	}
+	return sheet.conditionalFormats.some((cf) =>
 		cf.ranges.some(
 			(r) => row >= r.start.row && row <= r.end.row && col >= r.start.col && col <= r.end.col,
 		),
 	);
+};
 
 export class CellViewCache {
 	#views = new Map<number, CellView | null>();
@@ -47,6 +76,8 @@ export class CellViewCache {
 	#statsAt: { calc: EditSession['calc']; generation: number } | undefined;
 	#overlay: SheetOverlayIndex | undefined;
 	#overlaySheet: Worksheet | undefined;
+	#cfBounds: CfBounds | null | undefined;
+	#cfBoundsSheet: Worksheet | undefined;
 	#source: ViewSource;
 
 	constructor(source: ViewSource) {
@@ -59,6 +90,8 @@ export class CellViewCache {
 		this.#cfReady = false;
 		this.#overlay = undefined;
 		this.#overlaySheet = undefined;
+		this.#cfBounds = undefined;
+		this.#cfBoundsSheet = undefined;
 	}
 
 	/** The core view of a cell; null when it paints nothing. */
@@ -77,7 +110,7 @@ export class CellViewCache {
 				!stored &&
 				!pivot &&
 				(sheet.rowInfo.get(row)?.styleId ?? overlay.columnStyleId(col)) === 0 &&
-				!cfCovers(sheet, row, col) &&
+				!cfCovers(sheet, this.#cfBoundsFor(sheet), row, col) &&
 				!hasSparklineAt(sheet, row, col);
 			if (!plain) {
 				const view = cellView(workbook, this.#source.sheetIndex(), row, col, this.#evaluator(), {
@@ -90,6 +123,14 @@ export class CellViewCache {
 		if (this.#views.size >= MAX_CACHED_VIEWS) this.#views.clear();
 		this.#views.set(key, result);
 		return result;
+	}
+
+	#cfBoundsFor(sheet: Worksheet): CfBounds | null {
+		if (this.#cfBounds === undefined || this.#cfBoundsSheet !== sheet) {
+			this.#cfBounds = computeCfBounds(sheet);
+			this.#cfBoundsSheet = sheet;
+		}
+		return this.#cfBounds;
 	}
 
 	#overlayFor(sheet: Worksheet): SheetOverlayIndex {

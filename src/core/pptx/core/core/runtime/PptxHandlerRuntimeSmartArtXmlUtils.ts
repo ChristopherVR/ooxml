@@ -258,10 +258,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (!colorsPart) {
 				return undefined;
 			}
-			return this.parsedParts.resolve(
-				this.themeResolutionScope('colors'),
-				colorsPart.text,
-				() => this.buildSmartArtColorTransform(this.parser.parse(colorsPart.text) as XmlObject),
+			return this.parsedParts.resolve(this.themeResolutionScope('colors'), colorsPart.text, () =>
+				this.buildSmartArtColorTransform(this.parser.parse(colorsPart.text) as XmlObject),
 			);
 		} catch {
 			return undefined;

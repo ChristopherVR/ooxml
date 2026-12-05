@@ -71,7 +71,10 @@ function makeShapeXml(wEmu: number, hEmu: number, caption = ''): string {
 </wps:wsp>`;
 }
 
-function makeDocxBytes(grouped: boolean, shape: boolean | { box: string; body: string } = false): Uint8Array {
+function makeDocxBytes(
+	grouped: boolean,
+	shape: boolean | { box: string; body: string } = false,
+): Uint8Array {
 	const ellipse = shape === true;
 	const fields = typeof shape === 'object' ? shape : undefined;
 	const wEmu = ellipse ? 542925 : 3657600;

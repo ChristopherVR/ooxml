@@ -1,6 +1,7 @@
 // What one evaluation pass reads once and reuses: range blocks, exact-match searches and the
 // results of aggregates over ranges. Every entry describes cells whose formulas are already
 // computed, so it stays true until a stored value changes under it (see `PassCache.clear`).
+import type { DefinedName, Table, Workbook } from '../model';
 import { ruleKey, type TextRule } from './text-compare';
 import type { Matrix, Scalar, Value } from './values';
 
@@ -73,6 +74,12 @@ export class PassCache {
 	/** By vector; `null` until its second search, so a lone lookup stays a plain scan. */
 	readonly searches = new Map<string, ExactSearch | null>();
 	readonly results = new Map<string, Value>();
+	/** Lazily populated pass-scoped name/table/sheet lookup indexes. */
+	private definedNamesIndex:
+		| Map<string, { global?: DefinedName; local?: Map<number, DefinedName> }>
+		| undefined;
+	private tablesIndex: Map<string, { table: Table; sheet: number }> | undefined;
+	private sheetsIndex: Map<string, number> | undefined;
 	/** Changes on every `clear`, so a read that spans one is not stored afterwards. */
 	private generation = 0;
 
@@ -84,6 +91,72 @@ export class PassCache {
 		this.blocks.clear();
 		this.searches.clear();
 		this.results.clear();
+		this.definedNamesIndex = undefined;
+		this.tablesIndex = undefined;
+		this.sheetsIndex = undefined;
+	}
+
+	/** O(1) pass-scoped lookup of a defined name (sheet-local wins over global). */
+	lookupDefinedName(
+		workbook: Workbook,
+		name: string,
+		sheet: number,
+		explicitSheet: boolean,
+	): DefinedName | undefined {
+		if (!this.definedNamesIndex) {
+			const idx = new Map<string, { global?: DefinedName; local?: Map<number, DefinedName> }>();
+			for (const defined of workbook.definedNames) {
+				const upper = defined.name.toUpperCase();
+				let bucket = idx.get(upper);
+				if (!bucket) idx.set(upper, (bucket = {}));
+				if (defined.localSheet !== undefined) {
+					if (!bucket.local) bucket.local = new Map();
+					if (!bucket.local.has(defined.localSheet)) bucket.local.set(defined.localSheet, defined);
+				} else {
+					bucket.global = defined;
+				}
+			}
+			this.definedNamesIndex = idx;
+		}
+		const bucket = this.definedNamesIndex.get(name.toUpperCase());
+		if (!bucket) return undefined;
+		const local = bucket.local?.get(sheet);
+		if (local) return local;
+		return explicitSheet && !bucket.global ? undefined : bucket.global;
+	}
+
+	/** O(1) pass-scoped lookup of a table by name/displayName (case-insensitive). */
+	lookupTable(workbook: Workbook, name: string): { table: Table; sheet: number } | undefined {
+		if (!this.tablesIndex) {
+			const idx = new Map<string, { table: Table; sheet: number }>();
+			for (let s = 0; s < workbook.sheets.length; s++) {
+				const ws = workbook.sheets[s];
+				if (!ws) continue;
+				for (const table of ws.tables) {
+					const dn = table.displayName.toLowerCase();
+					if (!idx.has(dn)) idx.set(dn, { table, sheet: s });
+					const n = table.name.toLowerCase();
+					if (!idx.has(n)) idx.set(n, { table, sheet: s });
+				}
+			}
+			this.tablesIndex = idx;
+		}
+		return this.tablesIndex.get(name.toLowerCase());
+	}
+
+	/** O(1) pass-scoped lookup of a sheet index by name (case-insensitive). */
+	lookupSheetIndex(workbook: Workbook, name: string): number {
+		if (!this.sheetsIndex) {
+			const idx = new Map<string, number>();
+			for (let i = 0; i < workbook.sheets.length; i++) {
+				const ws = workbook.sheets[i];
+				if (!ws) continue;
+				const lower = ws.name.toLowerCase();
+				if (!idx.has(lower)) idx.set(lower, i);
+			}
+			this.sheetsIndex = idx;
+		}
+		return this.sheetsIndex.get(name.toLowerCase()) ?? -1;
 	}
 
 	/** How many entries are kept (to bound a long-lived read scope). */

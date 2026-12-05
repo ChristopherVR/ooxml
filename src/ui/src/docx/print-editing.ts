@@ -52,19 +52,16 @@ export function createPrintEditingBridge(
 		return index.position(blockId, offset);
 	}
 
-	function addBox(rect: DOMRect, caret = false): HTMLElement {
-		const parent = pages.getBoundingClientRect();
+	function createBox(rect: DOMRect, parent: DOMRect, scale: number, caret = false): HTMLElement {
 		const element = document.createElement('div');
 		element.className = caret ? 'dve-print-caret' : 'dve-print-selection';
 		// The outer pages container is zoomed. Convert viewport rectangles back to its CSS coordinates.
-		const scale = pages.offsetWidth ? parent.width / pages.offsetWidth : 1;
 		Object.assign(element.style, {
 			left: `${(rect.left - parent.left) / (scale || 1)}px`,
 			top: `${(rect.top - parent.top) / (scale || 1)}px`,
 			width: `${caret ? 1 : rect.width / (scale || 1)}px`,
 			height: `${rect.height / (scale || 1)}px`,
 		});
-		overlay.append(element);
 		return element;
 	}
 
@@ -84,6 +81,7 @@ export function createPrintEditingBridge(
 		if ($head.parent.type.name === 'paragraph')
 			ensureBlock?.(String($head.parent.attrs.id), $head.parentOffset);
 		let caret: DOMRect | undefined;
+		const selectionRects: DOMRect[] = [];
 		index.update(view.state.doc);
 		for (const { id, start, end } of index.between(from, to)) {
 			const block = index.block(id);
@@ -100,18 +98,34 @@ export function createPrintEditingBridge(
 					for (const fragment of line.querySelectorAll<HTMLElement>('[data-source-start]')) {
 						const low = Math.max(a, Number(fragment.dataset.sourceStart));
 						const high = Math.min(b, Number(fragment.dataset.sourceEnd));
-						if (high > low) addBox(glyphRect(fragment, low, high));
+						if (high > low) selectionRects.push(glyphRect(fragment, low, high));
 					}
 				}
 			}
 		}
+		const showCaret = Boolean(
+			caret && view.hasFocus() && !(view.state.selection instanceof NodeSelection),
+		);
+		if (selectionRects.length === 0 && !showCaret) return;
+		// Measure the pages container once before batching all overlay writes to avoid read/write layout thrashing.
+		const parent = pages.getBoundingClientRect();
+		const scale = pages.offsetWidth ? parent.width / pages.offsetWidth : 1;
+		const batch = document.createDocumentFragment();
+		for (const rect of selectionRects) {
+			batch.append(createBox(rect, parent, scale, false));
+		}
 		// A selected object (a floating picture) shows its own frame instead of a caret.
-		if (caret && view.hasFocus() && !(view.state.selection instanceof NodeSelection)) {
-			const marker = addBox(caret, true);
+		let marker: HTMLElement | undefined;
+		if (showCaret && caret) {
+			marker = createBox(caret, parent, scale, true);
 			if (!empty) {
 				marker.style.background = 'transparent';
 				marker.style.animation = 'none';
 			}
+			batch.append(marker);
+		}
+		overlay.append(batch);
+		if (marker && caret) {
 			const settle = skipScroll;
 			skipScroll = false;
 			// While a Draw tool is on, ink edits change the document without moving the view (the

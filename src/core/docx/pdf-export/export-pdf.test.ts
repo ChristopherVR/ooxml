@@ -252,7 +252,12 @@ describe('exportDocxPdf', () => {
 				: [];
 		const { bytes } = await exportDocxPdf(model, { measurer, fonts });
 		const page = await (await openPdf(bytes)).page(0);
-		expect(page.spans.map((span) => span.text).join('').trimEnd()).toBe(item.extracted);
+		expect(
+			page.spans
+				.map((span) => span.text)
+				.join('')
+				.trimEnd(),
+		).toBe(item.extracted);
 	});
 
 	it.each([
