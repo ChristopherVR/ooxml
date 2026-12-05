@@ -1,8 +1,4 @@
-/**
- * Escapes text for SVG markup the layout builds, in element text and in double- or single-quoted
- * attributes. Unlike the writer's `escapeAttr` it never returns its input unchanged, so a caller
- * can see at a glance that every interpolated value went through it.
- */
+/** Escapes text for SVG element text and quoted attributes, always (unlike `escapeAttr`). */
 export const escapeSvg = (text: string): string =>
 	text
 		.replace(/&/g, '&amp;')

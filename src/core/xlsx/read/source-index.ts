@@ -15,7 +15,6 @@ import { normalizeStrictMarkup } from '../../opc/strict-markup';
 import { parseXml } from '../../xml/index';
 
 const STRICT_SPREADSHEET_NS = 'http://purl.oclc.org/ooxml/spreadsheetml/main';
-/** The tail of the Strict namespace: a cheap skip before parsing, never the deciding test. */
 const STRICT_SPREADSHEET_TAIL = '/ooxml/spreadsheetml/main';
 
 /** The loaded package with cached relationship and content-type lookups. */

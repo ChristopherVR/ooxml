@@ -35,17 +35,12 @@ export async function controlPreviewDataUrl(
 	}
 }
 
-/** A box side as attribute text: a positive finite number, 1 for anything else. */
 function side(value: number): string {
 	const n = Number(value);
 	return String(Number.isFinite(n) && n > 0 ? n : 1);
 }
 
-/**
- * SVG markup that draws an ActiveX control's preview picture over its `w` by `h` box. The name and
- * picture URL are read once as strings and every interpolated value is escaped, so a JavaScript
- * caller's value can never print markup.
- */
+/** SVG that draws a control's preview over its `w` by `h` box; every value is escaped. */
 export function controlPreviewSvg(
 	control: FormControlObject,
 	href: string,

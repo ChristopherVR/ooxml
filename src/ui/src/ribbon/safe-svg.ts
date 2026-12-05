@@ -10,16 +10,12 @@
  */
 const BLOCKED_ELEMENTS = new Set(['script', 'foreignobject', 'iframe', 'object', 'embed']);
 
-/**
- * An event handler, or a URL a browser would run as script: `javascript:` and `vbscript:` (even
- * with whitespace or control characters inside the scheme, which browsers skip) and `data:` other
- * than a picture.
- */
-function isUnsafeAttribute(attribute: Attr): boolean {
-	if (/^on/iu.test(attribute.name)) return true;
-	const value = attribute.value.replace(/[\u0000-\u0020\u007f-\u009f\u200b-\u200d\ufeff]/gu, '');
-	return /^(?:javascript|vbscript):/iu.test(value) || /^data:(?!image\/)/iu.test(value);
-}
+/** An event handler, or a script URL (whitespace in the scheme ignored) or non-picture data URL. */
+const isUnsafeAttribute = ({ name, value }: Attr): boolean =>
+	/^on/i.test(name) ||
+	/^(?:(?:java|vb)script:|data:(?!image\/))/i.test(
+		value.replace(/[\0- \x7f-\x9f\u200b-\u200d\ufeff]/g, ''),
+	);
 
 export function parseSvgPreview(doc: Document, svg: string): Element | null {
 	const Parser = doc.defaultView?.DOMParser ?? globalThis.DOMParser;

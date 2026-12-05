@@ -75,12 +75,7 @@ function markerXml(tag: string, inner: string, marker: Marker): string {
 const QNAME = /<([\w.-]+(?::[\w.-]+)?)/y;
 const localName = (qname: string) => qname.slice(qname.indexOf(':') + 1);
 
-/**
- * Replaces each `<name ...>...</name>` element whose local name `accept`s, scanning `xml` once:
- * `replace` gets the whole element, its qualified name, its start tag and its content. Empty and
- * unclosed elements stay as they are. Linear in the input: an element's end is searched for once,
- * and a name found without a closing tag is never searched for again.
- */
+/** Replaces each closed `<name>...</name>` whose local name `accept`s, in one linear scan. */
 function replaceElements(
 	xml: string,
 	accept: (local: string) => boolean,

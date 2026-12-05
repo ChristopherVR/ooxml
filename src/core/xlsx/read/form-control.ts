@@ -170,7 +170,7 @@ const ACTIVEX_NS = 'http://schemas.microsoft.com/office/2006/activeX';
 
 /** The class id of an ActiveX control part (`ax:ocx`), '' without one; undefined for other parts. */
 function activeXClass(xml: string): string | undefined {
-	// A cheap skip for form control parts; the parsed root's namespace decides, never the text.
+	// The parsed root's namespace decides, not the text.
 	if (!xml.includes('ocx')) return undefined;
 	let root: XmlElement;
 	try {

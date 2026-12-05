@@ -129,11 +129,7 @@ export class LiteElement {
 		return nodes.length > 0 ? (nodes[nodes.length - 1] ?? null) : null;
 	}
 
-	/**
-	 * Removes a child element, as the DOM method does (readers trim parts of a tree they consumed,
-	 * such as embedded objects out of `oleObjects`). Serialization reads `childNodes`, so the removed
-	 * element is gone from the output; source spans are left alone and only describe the input.
-	 */
+	/** DOM `removeChild`; serialization reads `childNodes`, so the child leaves the output. */
 	removeChild<T extends LiteNode>(child: T): T {
 		const index = this.childNodes.indexOf(child);
 		if (index < 0) throw new Error('The node to be removed is not a child of this node.');
