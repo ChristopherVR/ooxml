@@ -489,6 +489,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       where it differs (23 family faces, among them bold Arial, Times New Roman and Courier New).
 - [ ] **P3** Rows for 96 dpi outside the sizes measured at 96 dpi (every face but the regular
       one) come from a 144 dpi measurement at the same pixel em, which can be a pixel off.
+- [x] **P2** A printed automatic row with wrap text keeps the line count of the screen column,
+      at the printer's line height, while its text is laid out for the printed column (#752).
+- [ ] **P2** That screen line count measures the font's own (unhinted) advances against the
+      column less 6 px. Excel wraps a few pixels earlier, by a margin that grows with the
+      column (Calibri 11 at 70, 112 and 168 px: about 2, 4 and 9 px). Hinted 15 px advances
+      order the issue's strings as Excel does, but neither they nor the unhinted ones reproduce
+      the three thresholds with a fixed padding; until that is modelled, a row near the
+      threshold can print one line shorter than Excel's.
 
 ### File format and preservation
 

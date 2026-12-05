@@ -333,6 +333,11 @@ export function pdfGridMetrics(
 	if (!automaticRows.length)
 		return rowInfo && rowInfo !== fittedRows ? createMetrics({ ...sheet, rowInfo }) : metrics;
 	const measuredRows = new Set<number>();
+	// Excel keeps the line count it found on the screen column and prints that many lines at the
+	// printer's line height; the painter still breaks the text for the wider printed column, so a
+	// row can print two lines high around one line of text (#752). The text is measured with the
+	// faces that paint it, and never against more than the printed column, so a substituted face
+	// does not draw more lines than its row holds.
 	const fitted = fitRowHeights(
 		workbook,
 		sheetIndex,
@@ -340,7 +345,9 @@ export function pdfGridMetrics(
 		(text, { family, sizePx: size, bold, italic }) =>
 			staticPdfText(text, { family, size, bold, italic }, fonts).width,
 		{
-			columnWidth: metrics.colWidth,
+			columnWidth: calcProfile
+				? metrics.colWidth
+				: (col: number) => metrics.colWidth(col) / Math.max(1, columnScale),
 			...(calcProfile
 				? {
 						wrappedHeight: (row: number, sizePt: number, lines: number, font: FontView) => {
