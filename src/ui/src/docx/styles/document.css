@@ -25,12 +25,24 @@
 [data-review-display]:not([data-review-display='all']) .dve-comment-range {
 	background: transparent;
 }
+[data-review-display]:not([data-review-display='all']) [data-docx-comment-point] {
+	display: none;
+}
 .dve-revision-format-markup {
 	outline: 1px dotted currentColor;
 	outline-offset: 2px;
 }
 .dve-comment-range {
 	background: rgba(255, 212, 0, 0.28);
+}
+/* A comment at a point: a thin mark that takes no room from the text. */
+[data-docx-comment-point] {
+	display: inline-block;
+	width: 2px;
+	height: 1em;
+	margin-right: -2px;
+	vertical-align: text-bottom;
+	background: rgba(230, 170, 0, 0.9);
 }
 .dve-paper {
 	box-sizing: border-box;

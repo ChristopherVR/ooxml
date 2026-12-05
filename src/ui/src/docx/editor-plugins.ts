@@ -4,6 +4,7 @@ import { keymap } from 'prosemirror-keymap';
 import type { Plugin } from 'prosemirror-state';
 import { editorKeymap } from './editor-commands';
 import {
+	commentLifecyclePlugin,
 	contentControlPlugin,
 	editRestrictionPlugin,
 	fieldGuardPlugin,
@@ -72,6 +73,8 @@ export interface BodyPluginHost {
 export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 	return [
 		...(host.yjs ? [] : [history()]),
+		// Comments are deleted with their text and copied with it (Yjs rooms keep their own threads).
+		...(host.yjs ? [] : [commentLifecyclePlugin()]),
 		browserClickCountPlugin(),
 		...host.extraPlugins,
 		...pastePlugins(host),

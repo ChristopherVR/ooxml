@@ -123,6 +123,8 @@ export const reviewMarks = {
 	comment: {
 		// Independent overlapping marks let Yjs merge coauthors' comment anchors.
 		excludes: '',
+		// Text typed at either edge of a comment's range stays outside it, as in Word.
+		inclusive: false,
 		attrs: { ids: { default: [] } },
 		parseDOM: [
 			{

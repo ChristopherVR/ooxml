@@ -8,6 +8,7 @@ export * from './comment-commands';
 export { commentPointNodeSpec } from './comment-point';
 export * from './comment-anchors';
 export * from './comment-history';
+export { commentLifecyclePlugin } from './comment-lifecycle';
 export * from './yjs-collaboration';
 export * from './yjs-media';
 export * from './yjs-comments';
