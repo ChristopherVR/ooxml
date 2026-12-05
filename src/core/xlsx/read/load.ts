@@ -7,10 +7,9 @@ import { resolveWorkbookInk } from './ink';
 import { loadXlsxChartEngine, packageHasCharts } from '../chart-engine';
 import { prepareXlsxGeometryEngine } from '../geometry-engine';
 import { detectDigitalSignatures } from '../../opc/signature/detection';
-import { parseRange } from '../address';
 import { readFilteredRows } from '../filter-rows';
 import { prepareWorkbookFormulas } from '../formula/prepare-filterxml';
-import type { Workbook, WorkbookProperties, Worksheet } from '../model';
+import type { Workbook, Worksheet } from '../model';
 import { createWorksheet } from '../workbook';
 import { readPivotTables } from '../pivot/read';
 import { readSlicers, settleSlicers } from '../slicer/read';
@@ -22,26 +21,12 @@ import { RICH_PARTS } from '../rich-values';
 import { parseSharedStrings } from './shared-strings';
 import { parseStyles } from './styles';
 import { parseTheme } from './theme';
-import { parseDocProps, parseWorkbookPart } from './workbook-part';
+import { parseWorkbookPart } from './workbook-part';
+import { liftPrintAreas, readProperties } from './book-finish';
 import { resolveSmartArt } from './smart-art';
 import { parseWorksheet, type SheetContext } from './worksheet';
 
 const MACRO_TYPES = new Set<string>([CONTENT_TYPES.workbookMacro, CONTENT_TYPES.templateMacro]);
-const PRINT_AREA = '_xlnm.Print_Area';
-
-/** Moves single-range `_xlnm.Print_Area` names onto their sheet's page setup. */
-function liftPrintAreas(workbook: Workbook): void {
-	workbook.definedNames = workbook.definedNames.filter((name) => {
-		if (name.name !== PRINT_AREA || name.localSheet === undefined) return true;
-		const sheet = workbook.sheets[name.localSheet];
-		const match = /^(?:'(?:[^']|'')+'|[^!,]+)!([$A-Z0-9:]+)$/i.exec(name.formula.trim());
-		const range = match ? parseRange(match[1] ?? '') : undefined;
-		if (!sheet || !range) return true;
-		sheet.pageSetup = { ...sheet.pageSetup, printArea: range };
-		return false;
-	});
-}
-
 export interface LoadXlsxOptions {
 	/**
 	 * Size limits on the package and its parts (see {@link XlsxLoadLimits}). The defaults guard
@@ -189,28 +174,4 @@ export async function loadXlsx(
 	// Shapes, SmartArt and shaped pictures are drawn with the preset geometry: it loads only here.
 	await prepareXlsxGeometryEngine(workbook);
 	return workbook;
-}
-
-/** Document properties; a malformed property part is reported and read as empty. */
-function readProperties(
-	core: string | undefined,
-	app: string | undefined,
-	custom: string | undefined,
-	warn: (message: string) => void,
-): WorkbookProperties {
-	const attempt = <T>(read: () => T, fallback: T, what: string): T => {
-		try {
-			return read();
-		} catch {
-			warn(`The ${what} part could not be read; its properties are not shown.`);
-			return fallback;
-		}
-	};
-	return {
-		...attempt(() => parseDocProps(core, undefined), {}, 'core document properties'),
-		...attempt(() => parseDocProps(undefined, app), {}, 'extended document properties'),
-		...(custom === undefined
-			? {}
-			: attempt(() => parseDocProps(undefined, undefined, custom), {}, 'custom properties')),
-	};
 }

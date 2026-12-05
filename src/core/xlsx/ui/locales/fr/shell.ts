@@ -146,6 +146,8 @@ export const shell: Record<string, string> = {
 		'Les graphiques et graphiques sparkline sont affichés mais non modifiables ; les tableaux croisés dynamiques, macros et autres éléments non pris en charge sont conservés dans le fichier mais pas affichés.',
 	'This workbook was opened from an Excel 97-2003 file (.xls). Save writes an Excel Workbook (.xlsx); the original .xls file is not changed.':
 		"Ce classeur a été ouvert à partir d'un fichier Excel 97-2003 (.xls). L'enregistrement crée un classeur Excel (.xlsx) ; le fichier .xls d'origine n'est pas modifié.",
+	'This workbook was opened from an Excel Binary Workbook (.xlsb). Save writes an Excel Workbook (.xlsx); the original .xlsb file is not changed.':
+		"Ce classeur a été ouvert à partir d'un classeur binaire Excel (.xlsb). L'enregistrement crée un classeur Excel (.xlsx) ; le fichier .xlsb d'origine n'est pas modifié.",
 	'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.':
 		"Ce classeur a été ouvert à partir d'un fichier CSV, qui ne conserve que les valeurs. L'enregistrement crée un classeur Excel (.xlsx) ; utilisez Exporter pour écrire un CSV.",
 	'Macros are kept in the file but do not run in this editor.':
@@ -166,6 +168,7 @@ export const shell: Record<string, string> = {
 	'Excel Workbook (.xlsx)': 'Classeur Excel (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Classeur Excel prenant en charge les macros (.xlsm)',
 	'Excel 97-2003 Workbook (.xls)': 'Classeur Excel 97-2003 (.xls)',
+	'Excel Binary Workbook (.xlsb)': 'Classeur binaire Excel (.xlsb)',
 	'OpenDocument Spreadsheet (.ods)': 'Feuille de calcul OpenDocument (.ods)',
 	'CSV (Comma delimited)': 'CSV (séparateur : virgule)',
 	'Blank workbook': 'Nouveau classeur vide',
@@ -175,8 +178,8 @@ export const shell: Record<string, string> = {
 	'Tasks with due dates and status': 'Tâches avec échéances et état',
 	Invoice: 'Facture',
 	'Line items, tax and total due': 'Lignes, taxe et total dû',
-	'Open an Excel workbook (.xlsx, .xlsm, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
-		'Ouvrez un classeur Excel (.xlsx, .xlsm, .xls), une feuille de calcul OpenDocument (.ods) ou un fichier CSV depuis cet appareil.',
+	'Open an Excel workbook (.xlsx, .xlsm, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
+		'Ouvrez un classeur Excel (.xlsx, .xlsm, .xlsb, .xls), une feuille de calcul OpenDocument (.ods) ou un fichier CSV depuis cet appareil.',
 	'Browse...': 'Parcourir...',
 	'Files are processed entirely in the browser.':
 		'Les fichiers sont traités entièrement dans le navigateur.',

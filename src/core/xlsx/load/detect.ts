@@ -1,5 +1,6 @@
-// Spreadsheet format detection, loading and saving: .xlsx/.xlsm (OPC zip), password-protected
-// (encrypted) packages, Excel 97-2003 .xls (OLE2 compound file) and CSV text. Detection sniffs
+// Spreadsheet format detection, loading and saving: .xlsx/.xlsm (OPC zip), Excel Binary Workbooks
+// (.xlsb), password-protected (encrypted) packages, Excel 97-2003 .xls (OLE2 compound file) and CSV
+// text. Detection sniffs
 // content; a file name only distinguishes macro-enabled and binary packages and never overrides
 // what the bytes are.
 import { PasswordRequiredError } from '../../crypto/errors';
@@ -15,9 +16,9 @@ import { resolveLoadLimits } from '../read/limits';
 import { saveXlsx } from '../write/index';
 import { csvToWorkbook, sheetNameFromFileName, sheetToCsv } from './csv';
 import type { CsvImportOptions } from './csv-import';
-import { xlsbUnsupported } from './errors';
 import { loadLegacyXls } from './legacy-xls';
 import { loadOdsWorkbook, saveOdsWorkbook } from './ods-loader';
+import { loadXlsbWorkbook } from './xlsb-loader';
 import type { SaveOdsOptions } from '../ods/write';
 import { prepareWorkbookFormulas } from '../formula/prepare-filterxml';
 import { decodeSpreadsheetText } from './text-decode';
@@ -25,7 +26,7 @@ import { decodeSpreadsheetText } from './text-decode';
 /**
  * A detected spreadsheet format. `'encrypted'` is an OOXML package saved with a password to open
  * (a compound file holding EncryptionInfo and EncryptedPackage, not a legacy .xls); `'xlsb'` is
- * an Excel Binary Workbook, recognised so it can be refused honestly; `'ods'` is an OpenDocument
+ * an Excel Binary Workbook, read through the lazy `ooxml-core/xlsx/xlsb` entry; `'ods'` is an OpenDocument
  * Spreadsheet package and `'fods'` its flat XML form.
  */
 export type WorkbookFormat =
@@ -111,7 +112,7 @@ export function detectWorkbookFormat(
 	}
 	if (looksLikeText(bytes)) return looksLikeFlatOds(bytes) ? 'fods' : 'csv';
 	throw new Error(
-		'Unsupported file. Open an Excel workbook (.xlsx, .xlsm, .xls), an OpenDocument Spreadsheet (.ods) or a CSV file.',
+		'Unsupported file. Open an Excel workbook (.xlsx, .xlsm, .xlsb, .xls), an OpenDocument Spreadsheet (.ods) or a CSV file.',
 	);
 }
 
@@ -142,7 +143,8 @@ export interface LoadWorkbookOptions {
 	/**
 	 * Size limits for an .xlsx/.xlsm/.xltx package, also once decrypted (see `loadXlsx`). Over a
 	 * limit throws `WorkbookTooLargeError` (`code: 'workbook-too-large'`, `limit` names it; test it
-	 * with `isWorkbookTooLargeError`). The .xls and CSV readers do not apply them.
+	 * with `isWorkbookTooLargeError`). The .xlsb and .ods readers apply them too; the .xls and CSV
+	 * readers do not.
 	 */
 	limits?: XlsxLoadLimits;
 	/**
@@ -169,7 +171,10 @@ async function decryptWorkbook(bytes: Uint8Array, password: string | undefined) 
 	return plain;
 }
 
-/** Loads any supported spreadsheet: .xlsx, .xlsm, .xltx (also password-protected), .xls or CSV. */
+/**
+ * Loads any supported spreadsheet: .xlsx, .xlsm, .xltx, .xlsb (also password-protected), .xls,
+ * .ods or CSV.
+ */
 export async function loadWorkbook(
 	input: Uint8Array | ArrayBuffer,
 	options: LoadWorkbookOptions = {},
@@ -183,7 +188,12 @@ export async function loadWorkbook(
 		bytes = await decryptWorkbook(bytes, options.password);
 		format = detectWorkbookFormat(bytes, options.fileName);
 	}
-	if (format === 'xlsb') throw xlsbUnsupported();
+	if (format === 'xlsb') {
+		const workbook = await loadXlsbWorkbook(bytes, limits);
+		if (encrypted) workbook.warnings.push(ENCRYPTED_WARNING);
+		await prepareWorkbookFormulas(workbook);
+		return workbook;
+	}
 	if (format === 'ods' || format === 'fods') {
 		const workbook = await loadOdsWorkbook(bytes, format === 'fods', limits);
 		await prepareWorkbookFormulas(workbook);

@@ -1,4 +1,4 @@
-// Spreadsheet loading for every supported input: .xlsx/.xlsm (OPC zip), .ods, password-protected
+// Spreadsheet loading for every supported input: .xlsx/.xlsm (OPC zip), .xlsb, .ods, password-protected
 // (encrypted) packages through the shared crypto area, Excel 97-2003 .xls and CSV. The legacy
 // reader and the encrypted-package container inline the shared `@christophervr/ole2` codecs at
 // build time (see tsup.config.ts); the main `xlsx` entry never imports ole2.
@@ -21,6 +21,7 @@ export {
 	isWorkbookTooLargeError,
 	type OoxmlCryptoErrorCode,
 	type UnsupportedWorkbookErrorCode,
+	type XlsbErrorCode,
 } from './errors';
 export { isEncryptedOoxmlPackage, type EncryptionOptions } from '../../crypto/index';
 export { LegacyXlsError, loadLegacyXls, type LegacyXlsErrorCode } from './legacy-xls';

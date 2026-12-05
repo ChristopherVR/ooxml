@@ -145,6 +145,8 @@ export const shell: Record<string, string> = {
 		'Charts and sparklines are shown but not edited; pivot tables, macros and other unsupported parts are kept in the file but not shown.',
 	'This workbook was opened from an Excel 97-2003 file (.xls). Save writes an Excel Workbook (.xlsx); the original .xls file is not changed.':
 		'This workbook was opened from an Excel 97-2003 file (.xls). Save writes an Excel Workbook (.xlsx); the original .xls file is not changed.',
+	'This workbook was opened from an Excel Binary Workbook (.xlsb). Save writes an Excel Workbook (.xlsx); the original .xlsb file is not changed.':
+		'This workbook was opened from an Excel Binary Workbook (.xlsb). Save writes an Excel Workbook (.xlsx); the original .xlsb file is not changed.',
 	'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.':
 		'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.',
 	'Macros are kept in the file but do not run in this editor.':
@@ -165,6 +167,7 @@ export const shell: Record<string, string> = {
 	'Excel Workbook (.xlsx)': 'Excel Workbook (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Excel Macro-Enabled Workbook (.xlsm)',
 	'Excel 97-2003 Workbook (.xls)': 'Excel 97-2003 Workbook (.xls)',
+	'Excel Binary Workbook (.xlsb)': 'Excel Binary Workbook (.xlsb)',
 	'OpenDocument Spreadsheet (.ods)': 'OpenDocument Spreadsheet (.ods)',
 	'CSV (Comma delimited)': 'CSV (Comma delimited)',
 	'Blank workbook': 'Blank workbook',
@@ -174,8 +177,8 @@ export const shell: Record<string, string> = {
 	'Tasks with due dates and status': 'Tasks with due dates and status',
 	Invoice: 'Invoice',
 	'Line items, tax and total due': 'Line items, tax and total due',
-	'Open an Excel workbook (.xlsx, .xlsm, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
-		'Open an Excel workbook (.xlsx, .xlsm, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.',
+	'Open an Excel workbook (.xlsx, .xlsm, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
+		'Open an Excel workbook (.xlsx, .xlsm, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.',
 	'Browse...': 'Browse...',
 	'Files are processed entirely in the browser.': 'Files are processed entirely in the browser.',
 	'Excel Workbook (*.xlsx)': 'Excel Workbook (*.xlsx)',

@@ -62,6 +62,7 @@
 		"package/ooxml-core/xlsx/ods": 64512,
 		"package/ooxml-core/xlsx/pdf-export": 1259520,
 		"package/ooxml-core/xlsx/ui": 1140736,
+		"package/ooxml-core/xlsx/xlsb": 56320,
 		"package/ooxml-core/xml": 16384,
 		"package/ooxml-ui": 333824,
 		"package/ooxml-ui/bindings": 6144,

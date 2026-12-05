@@ -1,11 +1,15 @@
 import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { decryptOoxmlPackage, isEncryptedOoxmlPackage } from '../../crypto/index';
+import {
+	decryptOoxmlPackage,
+	encryptOoxmlPackage,
+	isEncryptedOoxmlPackage,
+} from '../../crypto/index';
 import { getCell, putCell } from '../cells';
 import { createWorkbook } from '../workbook';
 import { detectWorkbookFormat, loadWorkbook, saveWorkbook } from './detect';
-import { IncorrectPasswordError, PasswordRequiredError, UnsupportedWorkbookError } from './errors';
+import { IncorrectPasswordError, PasswordRequiredError } from './errors';
 import { LegacyXlsError } from './legacy-xls';
 
 const fixture = async (path: string): Promise<Uint8Array> =>
@@ -80,20 +84,36 @@ describe('encrypted workbooks', () => {
 });
 
 describe('Excel Binary Workbooks', () => {
-	it('refuses an .xlsb with a typed error', async () => {
+	it('reads an .xlsb through the lazy reader, also when it is password protected', async () => {
+		const bytes = await fixture('xlsb/excel-features.xlsb');
+		expect(detectWorkbookFormat(bytes)).toBe('xlsb');
+		const workbook = await loadWorkbook(bytes, { fileName: 'Report.xlsb' });
+		expect(workbook.format).toBe('xlsb');
+		expect(getCell(workbook.sheets[0]!, 1, 3)).toMatchObject({ value: 3.75, formula: 'B2*C2' });
+		const locked = await encryptOoxmlPackage(bytes, PASSWORD, { spinCount: 1000 });
+		await expect(loadWorkbook(locked)).rejects.toBeInstanceOf(PasswordRequiredError);
+		const opened = await loadWorkbook(locked, { password: PASSWORD });
+		expect(opened.format).toBe('xlsb');
+		expect(opened.warnings.at(-1)).toMatch(/opened with a password/);
+	});
+
+	it('reports a damaged .xlsb part with a typed error', async () => {
 		const zip = new JSZip();
 		zip.file(
 			'[Content_Types].xml',
 			'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/workbook.bin" ContentType="application/vnd.ms-excel.sheet.binary.macroEnabled.main"/></Types>',
 		);
-		zip.file('xl/workbook.bin', new Uint8Array([0x83, 0x01, 0x00]));
+		zip.file(
+			'_rels/.rels',
+			'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.bin"/></Relationships>',
+		);
+		// A record that claims five bytes in a part that holds none.
+		zip.file('xl/workbook.bin', new Uint8Array([0x83, 0x01, 0x05]));
 		const bytes = await zip.generateAsync({ type: 'uint8array' });
-		expect(detectWorkbookFormat(bytes)).toBe('xlsb');
 		const error = await loadWorkbook(bytes, { fileName: 'Report.xlsb' }).catch(
 			(caught: unknown) => caught,
 		);
-		expect(error).toBeInstanceOf(UnsupportedWorkbookError);
-		expect((error as UnsupportedWorkbookError).code).toBe('xlsb-unsupported');
-		expect((error as Error).message).toMatch(/\.xlsb\) files are not supported; save as \.xlsx/);
+		expect((error as { code?: string }).code).toBe('corrupt');
+		expect((error as Error).message).toMatch(/\.xlsb\) is damaged: a record longer than its part/);
 	});
 });

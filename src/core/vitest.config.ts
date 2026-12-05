@@ -68,6 +68,10 @@ const common = {
 				replacement: fileURLToPath(new URL('./xlsx/ods/index.ts', import.meta.url)),
 			},
 			{
+				find: /^ooxml-core\/xlsx\/xlsb$/,
+				replacement: fileURLToPath(new URL('./xlsx/xlsb/index.ts', import.meta.url)),
+			},
+			{
 				find: /^ooxml-core\/docx\/mail-merge$/,
 				replacement: fileURLToPath(new URL('./docx/mail-merge/index.ts', import.meta.url)),
 			},

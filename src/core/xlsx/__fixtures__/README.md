@@ -31,3 +31,14 @@ both as ink (`Shape.Type` 23). See `../../docx/__fixtures__/ink/generate-ink-fix
 `xlsx/edit/ink.test.ts` and `e2e/xlsx/draw-tab.spec.ts` use them.
 
 `drawings/excel-nested-group.xlsx` was saved by Excel (generator: `scripts/office/xlsx/record-xlsx-group-arrange.ps1`): a nested group of a rectangle, an oval and a picture with a text box, turned 30 degrees and flipped, on the default 14.5 pt rows. It is read only by `edit/group-mixed.test.ts`.
+
+## xlsb/excel-features.xlsb, xlsb/excel-features.xlsx
+
+One workbook saved by Excel 16 twice, as an Excel Binary Workbook (`SaveAs` format 50) and as an
+Excel Workbook (format 51), by `xlsb/generate-excel-xlsb.ps1`: values of every type, shared and
+rich strings, plain, shared, array and future-function formulas, styles and number formats,
+merges, sizes, outline and hidden rows, names (global, local, hidden, a print area), hyperlinks, a
+note, conditional formatting, validation, a table and a structured reference, page setup, an
+autofilter, a frozen pane, zoom, tab colour, hidden and very hidden sheets and sheet and workbook
+protection. `xlsx/xlsb/read.test.ts` reads both and checks that the `.xlsb` reader gives the same
+model as the SpreadsheetML reader; `e2e/xlsx/open-sample.spec.ts` opens the `.xlsb` in the editor.

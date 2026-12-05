@@ -198,6 +198,10 @@ const xlsxEntries = {
 	// OpenDocument Spreadsheet; `xlsx/load` imports it by name on first use.
 	'xlsx/ods/index': 'xlsx/ods/index.ts',
 };
+// The Excel Binary Workbook reader; `xlsx/load` imports it by name on first use. It is bundled on its
+// own (ESM without splitting) so the chunks the other Excel entries share are not split again for
+// the code it shares with them, which would grow the main entry for a reader few users load.
+const xlsbEntry = { 'xlsx/xlsb/index': 'xlsx/xlsb/index.ts' };
 const visioEntries = {
 	'visio/index': 'visio/index.ts',
 	'visio/load/index': 'visio/load/index.ts',
@@ -277,6 +281,8 @@ const shared = {
 		'ooxml-core/docx/content-controls',
 		// And the OpenDocument Spreadsheet reader and writer (`xlsx/load/ods-loader.ts`).
 		'ooxml-core/xlsx/ods',
+		// And the Excel Binary Workbook reader (`xlsx/load/xlsb-loader.ts`).
+		'ooxml-core/xlsx/xlsb',
 		'#embedded-workbook-chart',
 		'#xpath-runtime',
 		'#inkml-runtime',
@@ -537,9 +543,10 @@ const configs: Options[] = [
 			options.chunkNames = 'xlsx/chunks/[name]-[hash]';
 		},
 	},
+	{ ...shared, entry: xlsbEntry, format: ['esm'], splitting: false },
 	{
 		...shared,
-		entry: { ...xlsxEntries, ...xlsxLocaleEntries },
+		entry: { ...xlsxEntries, ...xlsxLocaleEntries, ...xlsbEntry },
 		format: ['cjs'],
 		splitting: false,
 		esbuildPlugins: [xlsxCommandLocales, xlsxCjsLocaleImports],

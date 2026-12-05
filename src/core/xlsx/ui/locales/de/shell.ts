@@ -147,6 +147,8 @@ export const shell: Record<string, string> = {
 		'Diagramme und Sparklines werden angezeigt, aber nicht bearbeitet; PivotTables, Makros und andere nicht unterstützte Teile bleiben in der Datei erhalten, werden aber nicht angezeigt.',
 	'This workbook was opened from an Excel 97-2003 file (.xls). Save writes an Excel Workbook (.xlsx); the original .xls file is not changed.':
 		'Diese Arbeitsmappe wurde aus einer Excel 97-2003-Datei (.xls) geöffnet. Beim Speichern entsteht eine Excel-Arbeitsmappe (.xlsx); die ursprüngliche .xls-Datei bleibt unverändert.',
+	'This workbook was opened from an Excel Binary Workbook (.xlsb). Save writes an Excel Workbook (.xlsx); the original .xlsb file is not changed.':
+		'Diese Arbeitsmappe wurde aus einer Excel-Binärarbeitsmappe (.xlsb) geöffnet. Beim Speichern entsteht eine Excel-Arbeitsmappe (.xlsx); die ursprüngliche .xlsb-Datei bleibt unverändert.',
 	'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.':
 		'Diese Arbeitsmappe wurde aus einer CSV-Datei geöffnet, die nur Werte enthält. Beim Speichern entsteht eine Excel-Arbeitsmappe (.xlsx); verwenden Sie Exportieren, um CSV zu schreiben.',
 	'Macros are kept in the file but do not run in this editor.':
@@ -167,6 +169,7 @@ export const shell: Record<string, string> = {
 	'Excel Workbook (.xlsx)': 'Excel-Arbeitsmappe (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Excel-Arbeitsmappe mit Makros (.xlsm)',
 	'Excel 97-2003 Workbook (.xls)': 'Excel 97-2003-Arbeitsmappe (.xls)',
+	'Excel Binary Workbook (.xlsb)': 'Excel-Binärarbeitsmappe (.xlsb)',
 	'OpenDocument Spreadsheet (.ods)': 'OpenDocument-Spreadsheet (.ods)',
 	'CSV (Comma delimited)': 'CSV (Trennzeichen-getrennt)',
 	'Blank workbook': 'Leere Arbeitsmappe',
@@ -176,8 +179,8 @@ export const shell: Record<string, string> = {
 	'Tasks with due dates and status': 'Aufgaben mit Fälligkeitsdatum und Status',
 	Invoice: 'Rechnung',
 	'Line items, tax and total due': 'Positionen, Steuer und Gesamtbetrag',
-	'Open an Excel workbook (.xlsx, .xlsm, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
-		'Öffnen Sie eine Excel-Arbeitsmappe (.xlsx, .xlsm, .xls), eine OpenDocument-Tabelle (.ods) oder eine CSV-Datei von diesem Gerät.',
+	'Open an Excel workbook (.xlsx, .xlsm, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
+		'Öffnen Sie eine Excel-Arbeitsmappe (.xlsx, .xlsm, .xlsb, .xls), eine OpenDocument-Tabelle (.ods) oder eine CSV-Datei von diesem Gerät.',
 	'Browse...': 'Durchsuchen...',
 	'Files are processed entirely in the browser.':
 		'Dateien werden vollständig im Browser verarbeitet.',

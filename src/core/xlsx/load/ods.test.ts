@@ -51,7 +51,7 @@ describe('OpenDocument Spreadsheet through loadWorkbook and saveWorkbook', () =>
 		);
 	});
 
-	it('keeps refusing .xlsb', async () => {
+	it('tells an .xlsb from an .ods', async () => {
 		const JSZip = (await import('jszip')).default;
 		const zip = new JSZip();
 		zip.file('xl/workbook.bin', 'x');
