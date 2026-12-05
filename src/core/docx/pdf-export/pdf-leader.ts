@@ -4,6 +4,7 @@
  */
 import { leaderOriginPx } from '../layout/leader-origin';
 import { tabLeaderRun } from '../layout/tab-leader';
+import { effectiveTextScalePercent } from '../simple-types';
 import type { LayoutFontSpec, LayoutFragment } from '../layout/index';
 import type { DocxPdfText } from './pdf-text';
 import { wordPdfTextRunColumnPx } from './pdf-word-baseline';
@@ -14,6 +15,8 @@ const LEADER_CHUNK = 32;
 /**
  * Word snaps each batch of 32 leader dots back to the scaled PDF column grid.
  * Keep one selectable text run by writing the shift between batches as a PDF text adjustment.
+ * `scale` is the tab's character scale (`w:w`): Word draws the dots that much narrower or wider,
+ * and the spacing and adjustments are written in the scaled text space.
  */
 export function dotLeaderPdfPlacement(
 	x: number,
@@ -22,6 +25,7 @@ export function dotLeaderPdfPlacement(
 	drawSize: number,
 	pageWidth: number,
 	glyphWidthEm: number,
+	scale = 100,
 ) {
 	const pitch = width / dots;
 	const column = (offset: number) =>
@@ -31,14 +35,14 @@ export function dotLeaderPdfPlacement(
 	let previous = start;
 	for (let i = LEADER_CHUNK; i < dots; i += LEADER_CHUNK) {
 		const next = column(i);
-		adjustments[i - 1] = ((previous + LEADER_CHUNK * pitch - next) * 1000) / drawSize;
+		adjustments[i - 1] = ((previous + LEADER_CHUNK * pitch - next) * 100000) / (drawSize * scale);
 		previous = next;
 	}
 	return {
 		x: start,
 		spacing: {
-			scale: 100,
-			character: pitch - (glyphWidthEm * drawSize) / 1000,
+			scale,
+			character: (pitch * 100) / scale - (glyphWidthEm * drawSize) / 1000,
 			adjustments,
 		},
 	};
@@ -62,6 +66,7 @@ export function leaderRun(
 		text.paragraphXPx + (text.origin ? leaderOriginPx(...text.origin) : 0),
 		x - text.paragraphXPx,
 		fragment.leaderPreviousStopPx,
+		effectiveTextScalePercent(fragment.textScalePercent),
 	);
 	return run && { text: run.text, widthPx: run.widthPx, xPx: text.paragraphXPx + run.xPx };
 }
