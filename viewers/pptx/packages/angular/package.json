@@ -1,6 +1,6 @@
 {
 	"name": "pptx-angular-viewer",
-	"version": "5.6.2",
+	"version": "5.7.0",
 	"description": "pptx-viewer for Angular: a PowerPoint viewer and editor component to render, edit, and export PPTX slides in the browser.",
 	"keywords": [
 		"angular",

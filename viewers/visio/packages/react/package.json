@@ -1,6 +1,6 @@
 {
 	"name": "visio-react-viewer",
-	"version": "2.1.2",
+	"version": "2.2.0",
 	"description": "Local-first Visio viewer for react",
 	"homepage": "https://christophervr.github.io/ooxml/visio/",
 	"bugs": {
@@ -33,7 +33,7 @@
 		"emf-converter": "5.0.3",
 		"ooxml-core": "*",
 		"ooxml-ui": "*",
-		"visio-core": "^2.0.2"
+		"visio-core": "^2.1.0"
 	},
 	"devDependencies": {
 		"@types/react": "^19.3.3",

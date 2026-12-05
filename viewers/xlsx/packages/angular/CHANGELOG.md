@@ -6,6 +6,26 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.3.0](https://github.com/ChristopherVR/ooxml/releases/tag/xlsx-angular-viewer@2.3.0) - 2026-12-05
+
+### Features
+
+- **xlsx:** Accept 'ods' in the editor bindings' saveBytes ([4aca32d](https://github.com/ChristopherVR/ooxml/commit/4aca32d835971c2bbc3d32ee3f40c4482c2afd67))
+
+### Bug Fixes
+
+- **xlsx:** Address review of notes, accessibility and proofing ([0284b7f](https://github.com/ChristopherVR/ooxml/commit/0284b7f427887f564cf9a95ad594fb44a98765f7))
+- **xlsx:** Harden @mention input, caret handling and searches ([e87fe27](https://github.com/ChristopherVR/ooxml/commit/e87fe277622bf9a16f9c02e56896f8caf825f8d0))
+
+### Refactor
+
+- **xlsx:** Load links and connections on demand, keep caches as data ([2507c2a](https://github.com/ChristopherVR/ooxml/commit/2507c2a9b40ff3883929bcbb33d2b1348b7b0d67))
+
+### Documentation
+
+- Move the viewer sites into docs/<product> ([307cb77](https://github.com/ChristopherVR/ooxml/commit/307cb77907807312f7885c7bf01a2fb7b26ba2d5))
+- Group the root docs by product ([c3f0193](https://github.com/ChristopherVR/ooxml/commit/c3f019334e159dd2f029239fb4d456bfe1fa6c3a))
+
 ## [2.2.1](https://github.com/ChristopherVR/ooxml/releases/tag/xlsx-angular-viewer@2.2.1) - 2026-12-01
 
 ### Bug Fixes

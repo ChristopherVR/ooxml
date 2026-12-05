@@ -1,6 +1,6 @@
 {
 	"name": "visio-vanilla-viewer",
-	"version": "2.1.2",
+	"version": "2.2.0",
 	"description": "Local-first Visio viewer for vanilla",
 	"homepage": "https://christophervr.github.io/ooxml/visio/",
 	"bugs": {
@@ -33,7 +33,7 @@
 		"emf-converter": "5.0.3",
 		"ooxml-core": "*",
 		"ooxml-ui": "*",
-		"visio-core": "^2.0.2"
+		"visio-core": "^2.1.0"
 	},
 	"engines": {
 		"node": ">=22.3"

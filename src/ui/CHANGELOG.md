@@ -6,6 +6,111 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.10.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.10.0) - 2026-12-05
+
+### Features
+
+- **xlsx:** Lay PivotTable value number formats onto the report ([c9a7378](https://github.com/ChristopherVR/ooxml/commit/c9a737868df063d400824f8b6001ca03f7aaf1b9))
+- **xlsx:** Keep one zoom per sheet view and save it ([b365bfc](https://github.com/ChristopherVR/ooxml/commit/b365bfcd02997b1d23010a3f298113b0353cc92c))
+- **ui:** Copy, cut and paste in Excel Page Layout view ([8eb22d0](https://github.com/ChristopherVR/ooxml/commit/8eb22d0da7736e08ed78fd0ca6b6e20948a76d9b))
+- **xlsx:** Add review notes, accessibility pane, proofing and close ([f72a291](https://github.com/ChristopherVR/ooxml/commit/f72a291ff1a161b198492c9a21ca85c07aae60cb))
+- **xlsx:** Group any drawings, nested, with Regroup and order ([5f01d65](https://github.com/ChristopherVR/ooxml/commit/5f01d655bc91a0c58736eec95cf262e89d666f81))
+- **xlsx:** Add the docked PivotTable Fields pane ([1bf79ef](https://github.com/ChristopherVR/ooxml/commit/1bf79ef38cdc070a64d924b959c116f49e15dd6c))
+- **xlsx:** Add @mentions to threaded comments through a host directory ([58e332e](https://github.com/ChristopherVR/ooxml/commit/58e332e02c94ded3b1f2c961800bea9b63a2b2d2))
+- **ui:** Open and save OpenDocument spreadsheets in the Excel editor ([3dd5057](https://github.com/ChristopherVR/ooxml/commit/3dd5057116bda9c5f99302656aa3df5991003320))
+- **ui:** Add Data > Get Data, Queries & Connections and Edit Links ([cd54834](https://github.com/ChristopherVR/ooxml/commit/cd548341598b77972a2ee9cd4ff3b853edff93b4))
+
+### Bug Fixes
+
+- **docx:** Render embedded pictures inside drawing groups ([7b587f7](https://github.com/ChristopherVR/ooxml/commit/7b587f7c3c09934b8513ab9e4df566a6c19761b0))
+- **docx:** Draw underscore glyphs for line tab leaders ([4938409](https://github.com/ChristopherVR/ooxml/commit/4938409f1bc8143e7b179c2a5f9a4f24f0386f52))
+- **docx:** Match Word line metrics for legacy East Asian fonts ([cea4c02](https://github.com/ChristopherVR/ooxml/commit/cea4c0251f07c7b0a62bb3d7be8caf260f84332e))
+- **docx:** Use Devanagari fallback metrics in browser layout ([dd4a5e4](https://github.com/ChristopherVR/ooxml/commit/dd4a5e4da2abeb31f83b6e56699e620ec098e4fe))
+- **docx:** Keep hanging text visible in text box insets ([f621d80](https://github.com/ChristopherVR/ooxml/commit/f621d80fa73aab4a5f4b1e99d3dcd102bcadb72e))
+- **ui:** Load Word shaping types for source typechecks ([654c50d](https://github.com/ChristopherVR/ooxml/commit/654c50dbfcba369b95a7cedc8998d40665ce8792))
+- **docx:** Reconcile local and upstream Word layout ([bd874f2](https://github.com/ChristopherVR/ooxml/commit/bd874f2cc6504f4197e326c398abcd84f8e85a8b))
+- **docx:** Improve Word layout and PDF export fidelity ([36690d4](https://github.com/ChristopherVR/ooxml/commit/36690d450f37538900b179092ee2ca05089b09b3))
+- **docx:** Paginate merged floating tables like Word ([03b5fc1](https://github.com/ChristopherVR/ooxml/commit/03b5fc1a107eb223d947c1088a559b720f06396c))
+- **docx:** Improve native Word layout and PDF fidelity ([106cd27](https://github.com/ChristopherVR/ooxml/commit/106cd27ed74623b8b4f5a865336e70b60221a37c))
+- **docx:** Refresh page references when exporting PDFs ([cbfc44f](https://github.com/ChristopherVR/ooxml/commit/cbfc44f54642df7c1c92c55d4d462ce844da45d4))
+- **docx:** Align dot leaders after plain tab stops ([1e5a764](https://github.com/ChristopherVR/ooxml/commit/1e5a76486ca9183e8d1c4993a532b7eef3961941))
+- **docx:** Reserve top border space in table rows ([7677c22](https://github.com/ChristopherVR/ooxml/commit/7677c22340bf9b6390e94855b1c30bec66a19770))
+- **docx:** Match Word PDF picture rotation and soft masks ([cb911e4](https://github.com/ChristopherVR/ooxml/commit/cb911e469e11e133e344548ffff0d8b5b5e93a92))
+- **docx:** Resolve bidirectional paragraph indents ([ca5feb8](https://github.com/ChristopherVR/ooxml/commit/ca5feb8c9d201a1906bcea95b36ef160efe2afb7))
+- **docx:** Round scripted font sizes to half points ([d83f06c](https://github.com/ChristopherVR/ooxml/commit/d83f06cb16fb19f32eca797e666aaae81b2ec0a1))
+- **pdf:** Export the shared drawing painters and clear lint errors ([e421916](https://github.com/ChristopherVR/ooxml/commit/e4219168d787eea82d94f961b34988c51721b816))
+- **docx:** Draw Draft view paragraph border groups as one box ([da95134](https://github.com/ChristopherVR/ooxml/commit/da95134d7cc0296c5bf8e429d56cd75a755190a4))
+- **xlsx:** Give back pivot value formats from cells that leave the body ([1774a8f](https://github.com/ChristopherVR/ooxml/commit/1774a8fb2e05bef47a986c3d97330f60202ef02e))
+- **xlsx:** Make zoom and view switches non-undoable, like Excel ([add92a0](https://github.com/ChristopherVR/ooxml/commit/add92a00e4c8b9bf6c2c8158585ab91573246455))
+- **xlsx:** Address review of notes, accessibility and proofing ([0284b7f](https://github.com/ChristopherVR/ooxml/commit/0284b7f427887f564cf9a95ad594fb44a98765f7))
+- **xlsx:** Keep charts out of group changes while shared ([856194a](https://github.com/ChristopherVR/ooxml/commit/856194a6309f76c472da90b4d176bf4b2d30ca5b))
+- **xlsx:** Number regrouped groups, pair-check reorder and label group items ([47a037b](https://github.com/ChristopherVR/ooxml/commit/47a037b13e1444574df66b2fa6819a1f1f126f1e))
+- **xlsx:** Keep Excel's split order, anchors and prompts for band shifts ([dfb5c13](https://github.com/ChristopherVR/ooxml/commit/dfb5c132e797386f2cfb5468d2169517eba137ee))
+- **xlsx:** Rebase multi-range rules, table delete spans, sort bands ([79528b1](https://github.com/ChristopherVR/ooxml/commit/79528b17eac903b1be801f16f3d7f5d30d4b2f8a))
+- **xlsx:** Harden the PivotTable Fields pane after review ([2c292d3](https://github.com/ChristopherVR/ooxml/commit/2c292d33682800490f627728e60ded3f75449f48))
+- **xlsx:** Harden @mention input, caret handling and searches ([e87fe27](https://github.com/ChristopherVR/ooxml/commit/e87fe277622bf9a16f9c02e56896f8caf825f8d0))
+- **ui:** Load the get data error class with the file readers ([1a5689d](https://github.com/ChristopherVR/ooxml/commit/1a5689d5b06e00858bb99a39840096fe30dc5ce7))
+- **ui:** Retire media control bars with the stage that holds them ([2ed565a](https://github.com/ChristopherVR/ooxml/commit/2ed565acbfccb311a76a80b9f8f02fc0f1a60762))
+- **ui:** Edit a merged excel cell at its top-left anchor ([416719f](https://github.com/ChristopherVR/ooxml/commit/416719f9699ceca72778cc5cc36cf44e2c22b502))
+- **docx:** Keep a repeated table header's caret on its first page ([31d2d19](https://github.com/ChristopherVR/ooxml/commit/31d2d1972f274e672a5e14366784346113a9528b))
+
+### Performance
+
+- **teams:** Register only the shared controls the workspace uses ([e6ec77f](https://github.com/ChristopherVR/ooxml/commit/e6ec77f60a20afbe68bbff7c5c50e9ddccf5dfd2))
+- **docx:** Check webfonts after a typing pause, not every key ([4e7700b](https://github.com/ChristopherVR/ooxml/commit/4e7700b348871b6993d5ecc804c6b871b4fbab7e))
+- **docx:** Redraw only the edited paragraph's decorations ([9bc0b62](https://github.com/ChristopherVR/ooxml/commit/9bc0b62bbb95183c05e62a9c3d5021c6124deebd))
+- **pptx:** Select editor chrome state without :has() ([1cb4da7](https://github.com/ChristopherVR/ooxml/commit/1cb4da79d777fbccf53bf69134235724361a3484))
+- **ui:** Load the SmartArt engine on first use in Word and Excel ([1c897a9](https://github.com/ChristopherVR/ooxml/commit/1c897a9b43bb063f7ddd1452a7b0aa7627ee8cc2))
+- **ui:** Load Word, Visio and Teams dictionaries on first use ([f596a76](https://github.com/ChristopherVR/ooxml/commit/f596a76d61ee61e93b47fe387afb4d82dd9bfe7c))
+- **ui:** Read plain workbooks without the Excel format loader ([f9f0df6](https://github.com/ChristopherVR/ooxml/commit/f9f0df67394c938950854af2b9b90afa626e8dc8))
+- **ui:** Build the Visio ribbon tabs the first time they show ([10f9952](https://github.com/ChristopherVR/ooxml/commit/10f995200f62fcf89dc5979058fbdcfbec4c163d))
+- **docx:** Load the chart engine only for a document with a chart ([a566be2](https://github.com/ChristopherVR/ooxml/commit/a566be2b1e07b958ec4251f16ec780f047a00a8f))
+- **ui:** List the suite library from a bytes-free index ([f766486](https://github.com/ChristopherVR/ooxml/commit/f7664868c91c5622907fb9443748b94e695810d5))
+- **site:** Load the suite's file browser without the other controls ([01bf9b6](https://github.com/ChristopherVR/ooxml/commit/01bf9b64c62709b8358ac953a9911a7c7cad645d))
+- **ui:** Load word's smartart ui on first use and skip it per key ([cc40286](https://github.com/ChristopherVR/ooxml/commit/cc4028690c4dd9b933f811483c490fb7925f18ce))
+- **visio:** Load the chart engine only for a drawing with a chart ([965bdd8](https://github.com/ChristopherVR/ooxml/commit/965bdd8d1fc5e11256a93bcf2acca402aff9657a))
+- **ui:** Leave the chart format pane out of registerControls ([7a5f593](https://github.com/ChristopherVR/ooxml/commit/7a5f5938a5c1fd7420f09805c90f90cb2ee02630))
+- **collab:** Load collaboration only when a document is shared ([a481a18](https://github.com/ChristopherVR/ooxml/commit/a481a18381b6943e1a30a4ea2cd3fc0d09c788a6))
+- **ui:** Redraw only replaced paragraphs after word splits and joins ([e29980b](https://github.com/ChristopherVR/ooxml/commit/e29980b2f1cde1278f38b50ed13560f62e60e8cf))
+- **ui:** Import word's refresh-time modules once ([da8be93](https://github.com/ChristopherVR/ooxml/commit/da8be9300ccdea15a41e636fd9b411a0ec36a280))
+- **ui:** Read only edited paragraphs for word's tab stops ([16f9aff](https://github.com/ChristopherVR/ooxml/commit/16f9affb4b218763c4946a1164b383df1f680746))
+- **ui:** Defer word's font check when undoing a split ([bca6f69](https://github.com/ChristopherVR/ooxml/commit/bca6f69db8b6729d95751a2152dcb4f25a990b7f))
+- **docx:** Check word's edit guards on changed blocks only ([a85db4d](https://github.com/ChristopherVR/ooxml/commit/a85db4d5cf3a455c523bd599f54e5b597a0b5113))
+- **ui:** Build visio ribbon menu items on first open ([85544ab](https://github.com/ChristopherVR/ooxml/commit/85544ab8e0a02ca7efbc513993f216ef00c070ad))
+- **xlsx:** Load the chart engine only for a workbook with a chart ([fd9a756](https://github.com/ChristopherVR/ooxml/commit/fd9a756723773295de958a231f6180070b8ccda1))
+- **ui:** Load the bundled symbol face when the page first needs it ([8dce106](https://github.com/ChristopherVR/ooxml/commit/8dce106df5bd7529e00423a80a928712a0ef43ba))
+- **pptx:** Load the chart engine only for a deck with a chart ([62300b1](https://github.com/ChristopherVR/ooxml/commit/62300b1278a09dd35b1545f26e23d4759c9a38ec))
+- **ui:** Load the chart format pane's translations on first use ([5f618b6](https://github.com/ChristopherVR/ooxml/commit/5f618b6058ec3577099b65466c6bb03ccb6ae3fd))
+- **ui:** Load the google fonts catalogue only when fonts download ([9264584](https://github.com/ChristopherVR/ooxml/commit/9264584b07037e181478ab12af334432b76dfd53))
+- **xlsx:** Load the shape geometry and smartart engine on demand ([024eaf7](https://github.com/ChristopherVR/ooxml/commit/024eaf7d2e471f729b090d200609f584b05c4bf8))
+- **ui:** Draw excel's shapes gallery once the geometry loads ([b77b23a](https://github.com/ChristopherVR/ooxml/commit/b77b23a967cb6b179144e47491ddb78bb162f674))
+
+### Refactor
+
+- **xlsx:** Load links and connections on demand, keep caches as data ([2507c2a](https://github.com/ChristopherVR/ooxml/commit/2507c2a9b40ff3883929bcbb33d2b1348b7b0d67))
+
+### Documentation
+
+- Move the viewer sites into docs/<product> ([307cb77](https://github.com/ChristopherVR/ooxml/commit/307cb77907807312f7885c7bf01a2fb7b26ba2d5))
+- Group the root docs by product ([c3f0193](https://github.com/ChristopherVR/ooxml/commit/c3f019334e159dd2f029239fb4d456bfe1fa6c3a))
+- Fix stale paths and facts across the repository docs ([de93b8f](https://github.com/ChristopherVR/ooxml/commit/de93b8f758e3ef9512111e2c9134fcf1934bba83))
+
+### Testing
+
+- **docx:** Verify Word paragraph marks and formatting ([47a9eb0](https://github.com/ChristopherVR/ooxml/commit/47a9eb09ee99605b50fc91522609069f92ce538e))
+- **ui:** Wait for the requested Word view to load ([6a6c50e](https://github.com/ChristopherVR/ooxml/commit/6a6c50e55d99672ea75098cec632400510fec466))
+- **visio:** Pin the refusal test's budget to the 100,000-cell floor ([4872e32](https://github.com/ChristopherVR/ooxml/commit/4872e32fb31772adb52a4fd77c73538c797161f5))
+- **ui:** Leave no fake indexeddb behind for the next test file ([e3cf3b8](https://github.com/ChristopherVR/ooxml/commit/e3cf3b8c899c3e677a09c5d90c87c0c8a8394dc2))
+- **ui:** Keep visio's no-indexeddb store test off a leaked shim ([09b4c96](https://github.com/ChristopherVR/ooxml/commit/09b4c9605517dc130ae67bb159e37a59df8a1118))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group with 12 updates ([#711](https://github.com/ChristopherVR/ooxml/issues/711)) ([4520757](https://github.com/ChristopherVR/ooxml/commit/4520757d498a68927249e397b3b223c9d49dccc8))
+
+### Chores
+
+- **ui:** Regenerate the custom elements manifest for the account card ([18fa287](https://github.com/ChristopherVR/ooxml/commit/18fa287f18293c07d53f568f1b8fd444be88951b))
+
 ## [2.9.2](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.9.2) - 2026-12-03
 
 ### Bug Fixes

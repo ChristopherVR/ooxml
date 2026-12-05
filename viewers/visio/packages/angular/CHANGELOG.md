@@ -6,6 +6,17 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.2.0](https://github.com/ChristopherVR/ooxml/releases/tag/visio-angular-viewer@2.2.0) - 2026-12-05
+
+### Documentation
+
+- Move the viewer sites into docs/<product> ([307cb77](https://github.com/ChristopherVR/ooxml/commit/307cb77907807312f7885c7bf01a2fb7b26ba2d5))
+- Group the root docs by product ([c3f0193](https://github.com/ChristopherVR/ooxml/commit/c3f019334e159dd2f029239fb4d456bfe1fa6c3a))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group with 12 updates ([#711](https://github.com/ChristopherVR/ooxml/issues/711)) ([4520757](https://github.com/ChristopherVR/ooxml/commit/4520757d498a68927249e397b3b223c9d49dccc8))
+
 ## [2.1.2](https://github.com/ChristopherVR/ooxml/releases/tag/visio-angular-viewer@2.1.2) - 2026-12-02
 
 ### Chores

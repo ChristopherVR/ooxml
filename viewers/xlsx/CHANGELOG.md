@@ -7,6 +7,28 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-05
+
+_Releases: xlsx-viewer-mcp@2.1.0, @christophervr/xlsx-core@2.1.0, @christophervr/xlsx-react-viewer@2.3.0, xlsx-vue-viewer@2.3.0, xlsx-angular-viewer@2.3.0, xlsx-svelte-viewer@2.3.0, xlsx-solid-viewer@2.3.0, xlsx-vanilla-viewer@2.3.0_
+
+### Features
+
+- **xlsx:** Accept 'ods' in the editor bindings' saveBytes ([4aca32d](https://github.com/ChristopherVR/ooxml/commit/4aca32d835971c2bbc3d32ee3f40c4482c2afd67))
+
+### Bug Fixes
+
+- **xlsx:** Address review of notes, accessibility and proofing ([0284b7f](https://github.com/ChristopherVR/ooxml/commit/0284b7f427887f564cf9a95ad594fb44a98765f7))
+- **xlsx:** Harden @mention input, caret handling and searches ([e87fe27](https://github.com/ChristopherVR/ooxml/commit/e87fe277622bf9a16f9c02e56896f8caf825f8d0))
+
+### Refactor
+
+- **xlsx:** Load links and connections on demand, keep caches as data ([2507c2a](https://github.com/ChristopherVR/ooxml/commit/2507c2a9b40ff3883929bcbb33d2b1348b7b0d67))
+
+### Documentation
+
+- Group the root docs by product ([c3f0193](https://github.com/ChristopherVR/ooxml/commit/c3f019334e159dd2f029239fb4d456bfe1fa6c3a))
+- Move the viewer sites into docs/<product> ([307cb77](https://github.com/ChristopherVR/ooxml/commit/307cb77907807312f7885c7bf01a2fb7b26ba2d5))
+
 ## 2026-12-01
 
 _Releases: @christophervr/xlsx-react-viewer@2.2.1, xlsx-vue-viewer@2.2.1, xlsx-angular-viewer@2.2.1, xlsx-svelte-viewer@2.2.1, xlsx-solid-viewer@2.2.1, xlsx-vanilla-viewer@2.2.1_

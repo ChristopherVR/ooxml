@@ -7,6 +7,19 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-05
+
+_Releases: visio-viewer-mcp@2.1.0, visio-core@2.1.0, visio-react-viewer@2.2.0, visio-vue-viewer@2.2.0, visio-angular-viewer@2.2.0, visio-svelte-viewer@2.2.0, visio-solid-viewer@2.2.0, visio-vanilla-viewer@2.2.0_
+
+### Documentation
+
+- Group the root docs by product ([c3f0193](https://github.com/ChristopherVR/ooxml/commit/c3f019334e159dd2f029239fb4d456bfe1fa6c3a))
+- Move the viewer sites into docs/<product> ([307cb77](https://github.com/ChristopherVR/ooxml/commit/307cb77907807312f7885c7bf01a2fb7b26ba2d5))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group with 12 updates ([#711](https://github.com/ChristopherVR/ooxml/issues/711)) ([4520757](https://github.com/ChristopherVR/ooxml/commit/4520757d498a68927249e397b3b223c9d49dccc8))
+
 ## 2026-12-02
 
 _Releases: visio-viewer-mcp@2.0.2, visio-core@2.0.2, visio-react-viewer@2.1.2, visio-vue-viewer@2.1.2, visio-angular-viewer@2.1.2, visio-svelte-viewer@2.1.2, visio-solid-viewer@2.1.2, visio-vanilla-viewer@2.1.2_

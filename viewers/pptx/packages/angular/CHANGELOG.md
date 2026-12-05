@@ -6,6 +6,89 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.7.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-angular-viewer@5.7.0) - 2026-12-05
+
+### Features
+
+- **xlsx:** Edit links, connections and refresh in the data model ([569837a](https://github.com/ChristopherVR/ooxml/commit/569837abb014d4993d8626650d2bbf172a1f9fa6))
+
+### Bug Fixes
+
+- **chart:** Preserve Calc label kerning and authored chart strokes ([f453a83](https://github.com/ChristopherVR/ooxml/commit/f453a830e545c7c9f035f02933d8b6044052856f))
+- **chart:** Match final Calc histogram and placeholder PDF labels ([24f3ae5](https://github.com/ChristopherVR/ooxml/commit/24f3ae5c3ae138fdc383a05f768274a007adee95))
+- **docx:** Shape Devanagari text in PDF exports ([d59d573](https://github.com/ChristopherVR/ooxml/commit/d59d573cec8d72fdf71c64e095207dbb5df2828a))
+- **docx:** Preserve and resample indexed pictures in PDF exports ([53cba1e](https://github.com/ChristopherVR/ooxml/commit/53cba1e1da5cfde8c799392c65a7591c645abed0))
+- **docx:** Reconcile local and upstream Word layout ([bd874f2](https://github.com/ChristopherVR/ooxml/commit/bd874f2cc6504f4197e326c398abcd84f8e85a8b))
+- **docx:** Improve Word layout and PDF export fidelity ([36690d4](https://github.com/ChristopherVR/ooxml/commit/36690d450f37538900b179092ee2ca05089b09b3))
+- **docx:** Render grouped charts and match Word section breaks ([6af66e1](https://github.com/ChristopherVR/ooxml/commit/6af66e1d8478867c2c9f3866c03e01849a80a4a8))
+- **docx:** Match native Word text and PDF rendering ([f419dc3](https://github.com/ChristopherVR/ooxml/commit/f419dc38af9aedfc050727fdc855e62800507ea2))
+- **docx:** Improve native Word layout and PDF fidelity ([106cd27](https://github.com/ChristopherVR/ooxml/commit/106cd27ed74623b8b4f5a865336e70b60221a37c))
+- **chart:** Wrap and clip outside pie labels in Word export ([5a9c360](https://github.com/ChristopherVR/ooxml/commit/5a9c3609fc79bf32141583705890b1af5c6ac6d8))
+- **docx:** Match legacy PDF kerning and VML contours ([8b588d9](https://github.com/ChristopherVR/ooxml/commit/8b588d98aeb8a26fe088e6c25fadfb6b282f14a9))
+- **chart:** Match Word date-axis plot margins ([c8eb806](https://github.com/ChristopherVR/ooxml/commit/c8eb80632b1451e306f4ed5537ef88c45d2a3595))
+- **docx:** Match Word PDF compression for opaque photos ([e45cbf6](https://github.com/ChristopherVR/ooxml/commit/e45cbf6f95a6cc8e65a36e80e7dcb4506141b575))
+- **docx:** Recompress standard PDF JPEGs like Word ([21c68de](https://github.com/ChristopherVR/ooxml/commit/21c68de3d7c55cb33bbe34980c7fc93d56d85492))
+- **docx:** Preserve the precision of theme tint and shade bytes ([45891d3](https://github.com/ChristopherVR/ooxml/commit/45891d3784e9f5b63846eddd04813db91353f32c))
+- **docx:** Reserve Word PDF column chart plot margins ([1c0cd52](https://github.com/ChristopherVR/ooxml/commit/1c0cd522d363c2a31b7f2a66dffe10265a43a2d8))
+- **chart:** Paint authored bar and column series outlines ([f5f9c19](https://github.com/ChristopherVR/ooxml/commit/f5f9c196a58d48d88bb84f1abdcb6a9278e39d15))
+- **chart:** Reserve bottom axis titles in automatic Word plots ([71df507](https://github.com/ChristopherVR/ooxml/commit/71df507dd9fda0d06b57976e8622a150c9ec9f1a))
+- **docx:** Shape OpenType ligatures in PDF export ([8937bd1](https://github.com/ChristopherVR/ooxml/commit/8937bd1176d54f674f711d85c24944eea8cc5fd6))
+- **docx:** Draw footnote rules at Word’s font metrics ([22bc322](https://github.com/ChristopherVR/ooxml/commit/22bc322be0016d2a596dd5a0a299b235bf7145ea))
+- **xlsx:** Restore Calc PDF chart and drawing placement ([e46d3e2](https://github.com/ChristopherVR/ooxml/commit/e46d3e2dab68ccb63ad203d541302705af9521eb))
+- **pdf:** Export the shared drawing painters and clear lint errors ([e421916](https://github.com/ChristopherVR/ooxml/commit/e4219168d787eea82d94f961b34988c51721b816))
+- **xlsx:** Restore Calc PDF chart and drawing placement ([b5429ef](https://github.com/ChristopherVR/ooxml/commit/b5429efbf9fd9db6bb2761d1774f545d9a39e2d8))
+- **docx:** Read clipboard style sheets in linear time ([6b82474](https://github.com/ChristopherVR/ooxml/commit/6b82474c035e358b2f44578ca5a5ccb160630264))
+- **text:** Skip quoted strings when finding the end of a css block ([85afadc](https://github.com/ChristopherVR/ooxml/commit/85afadc432b8a26b87a2fe2c3481aeaca9cf6785))
+- **xlsx:** Address review of notes, accessibility and proofing ([0284b7f](https://github.com/ChristopherVR/ooxml/commit/0284b7f427887f564cf9a95ad594fb44a98765f7))
+- **xlsx:** Harden @mention input, caret handling and searches ([e87fe27](https://github.com/ChristopherVR/ooxml/commit/e87fe277622bf9a16f9c02e56896f8caf825f8d0))
+- **docx:** Keep Word leading of Office fonts in fontless PDFs ([6815b24](https://github.com/ChristopherVR/ooxml/commit/6815b244882d19b44caaf13707722f60d26532c0))
+- **xlsx:** Trim names and spelling tokens in linear time ([cf83411](https://github.com/ChristopherVR/ooxml/commit/cf834119791a133753c70f60804b09c9a849c1f8))
+- **docx:** Widen runs of spaces under balanceSingleByteDoubleByteWidth ([c2781a7](https://github.com/ChristopherVR/ooxml/commit/c2781a74729982f0aa6c7498e072109729e3c6d2))
+- **pptx:** Draw EMF and WMF pictures in the PDF export ([bd35e74](https://github.com/ChristopherVR/ooxml/commit/bd35e74756e47cd46f97ef14aaaf929806fae912))
+- **pptx:** Inherit the capitalisation of the master text styles ([f66b729](https://github.com/ChristopherVR/ooxml/commit/f66b729da5eb24cc41f1c35bb05359b702ddcf94))
+- **pptx:** Keep the text of flipped shapes unmirrored ([ab2d1ec](https://github.com/ChristopherVR/ooxml/commit/ab2d1ec84faf5663bc1ab592468a53e5ab885797))
+- **pptx:** Draw no bullet on a paragraph without text ([bae8283](https://github.com/ChristopherVR/ooxml/commit/bae82835cdcfdfff11d595a9e5d69cfb7cd55dcf))
+- **pptx:** Let the nearest slide background hide the ones above it ([0d5aedd](https://github.com/ChristopherVR/ooxml/commit/0d5aedd2f3c003e7bbbf371746bd97f003eb9b42))
+- **pptx:** Draw the theme picture a background p:bgRef selects ([7261029](https://github.com/ChristopherVR/ooxml/commit/72610296ffcc4677739b606216e99395c68b52a3))
+- **docx:** Draw a missing charset 02 font with word's symbol font ([a4cc25e](https://github.com/ChristopherVR/ooxml/commit/a4cc25e7ca11900727f9d3f6e466b7b66b9f5264))
+- **pptx:** Recolour a part's own background picture for every renderer ([2c4f2e6](https://github.com/ChristopherVR/ooxml/commit/2c4f2e6c2edf5481d28c3ec26cd825a234181ca9))
+- **drawingml:** Allow time for the first svg backend load ([31aac42](https://github.com/ChristopherVR/ooxml/commit/31aac422fb2b88eb9dd30000a1b3c24ab4c3e383))
+
+### Performance
+
+- **pptx:** Keep chart baselines without serialising workbook bytes ([5396fec](https://github.com/ChristopherVR/ooxml/commit/5396fec78ad63b6f29a5462800e0d576872c6da9))
+- **xlsx:** Import SmartArt, chart and 3D model code by file ([5b7903f](https://github.com/ChristopherVR/ooxml/commit/5b7903fd54834fa3358fed5f575774217392d1a3))
+- **docx:** Copy cached paragraph layouts without structured clones ([9702481](https://github.com/ChristopherVR/ooxml/commit/97024817227d9e3f0cc6b4ba9e60fc8f05d24ff0))
+- **docx:** Remember text widths for a layout session or call ([1daf14c](https://github.com/ChristopherVR/ooxml/commit/1daf14cc8ee9ebc3f0b0a5f9f34aa765dda868e6))
+- **pptx:** Parse repeated SmartArt definition parts once per load ([8bb0c86](https://github.com/ChristopherVR/ooxml/commit/8bb0c862f6b6cd92001ba0b392c767c5feca5924))
+- **pptx:** Resolve chart style colours without an XML round trip ([d6184de](https://github.com/ChristopherVR/ooxml/commit/d6184dea8dec3c40fcbb2d0057aa19cdeb2f8bb9))
+- **digest:** One slice-by-4 crc32 with native zlib for long inputs ([99b9324](https://github.com/ChristopherVR/ooxml/commit/99b9324f37eab244f3fcf435099d201e1d626008))
+- **opc:** Inflate zip entries natively and in larger guarded slices ([b94828b](https://github.com/ChristopherVR/ooxml/commit/b94828b51d14900a2cce38ab71742dacc430c0bd))
+- **opc:** Load jszip on the first openZip, not with opc/zip-limits ([3801569](https://github.com/ChristopherVR/ooxml/commit/3801569358870c415d36d2ec1d4ed212292cf681))
+- **visio:** Read package parts from the validated zip headers ([9225caa](https://github.com/ChristopherVR/ooxml/commit/9225caaa7c58c4f27ea029a3eae37b8c17854341))
+- **digest:** Share one node zlib lookup and a single crc32 table ([45ccb04](https://github.com/ChristopherVR/ooxml/commit/45ccb04ee8988d5e2d98f6f4d332bb382676cb53))
+- **pptx:** Select editor chrome state without :has() ([1cb4da7](https://github.com/ChristopherVR/ooxml/commit/1cb4da79d777fbccf53bf69134235724361a3484))
+- **ui:** Load the SmartArt engine on first use in Word and Excel ([1c897a9](https://github.com/ChristopherVR/ooxml/commit/1c897a9b43bb063f7ddd1452a7b0aa7627ee8cc2))
+- **docx:** Load the chart engine only for a document with a chart ([a566be2](https://github.com/ChristopherVR/ooxml/commit/a566be2b1e07b958ec4251f16ec780f047a00a8f))
+- **ui:** Load word's smartart ui on first use and skip it per key ([cc40286](https://github.com/ChristopherVR/ooxml/commit/cc4028690c4dd9b933f811483c490fb7925f18ce))
+- **drawingml:** Load the tiff decoder only for a tiff picture ([0ecc459](https://github.com/ChristopherVR/ooxml/commit/0ecc45986eae26cea62b528d165b9805dfbfbc5a))
+- **ui:** Load the google fonts catalogue only when fonts download ([9264584](https://github.com/ChristopherVR/ooxml/commit/9264584b07037e181478ab12af334432b76dfd53))
+- **xlsx:** Load the shape geometry and smartart engine on demand ([024eaf7](https://github.com/ChristopherVR/ooxml/commit/024eaf7d2e471f729b090d200609f584b05c4bf8))
+
+### Documentation
+
+- Move the viewer sites into docs/<product> ([307cb77](https://github.com/ChristopherVR/ooxml/commit/307cb77907807312f7885c7bf01a2fb7b26ba2d5))
+- Group the root docs by product ([c3f0193](https://github.com/ChristopherVR/ooxml/commit/c3f019334e159dd2f029239fb4d456bfe1fa6c3a))
+- Fix stale paths and facts across the repository docs ([de93b8f](https://github.com/ChristopherVR/ooxml/commit/de93b8f758e3ef9512111e2c9134fcf1934bba83))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group with 12 updates ([#711](https://github.com/ChristopherVR/ooxml/issues/711)) ([4520757](https://github.com/ChristopherVR/ooxml/commit/4520757d498a68927249e397b3b223c9d49dccc8))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group across 1 directory with 5 updates ([#712](https://github.com/ChristopherVR/ooxml/issues/712)) ([8fce103](https://github.com/ChristopherVR/ooxml/commit/8fce1038a67148314bf7895902d083f136ba731b))
+
 ## [5.6.2](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-angular-viewer@5.6.2) - 2026-12-03
 
 ### Bug Fixes
