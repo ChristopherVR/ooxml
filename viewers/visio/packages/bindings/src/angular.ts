@@ -29,8 +29,8 @@ import {
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- members come from installHandle.
 export interface VisioViewerComponent extends ViewerHandle {}
 /** Angular input/output and lifecycle wiring over the one shared browser binding. */
-// oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- see the interface above.
 @Component({ selector: 'visio-viewer-host', standalone: true, template: '' })
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- see the interface above.
 export class VisioViewerComponent implements AfterViewInit, OnChanges, OnDestroy {
 	@Input() document?: ViewerProperties['document'];
 	@Input() pageIndex?: number;

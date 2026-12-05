@@ -3,15 +3,10 @@ import { describe, it, expect, expectTypeOf } from 'vitest';
 import {
 	isPresenterMessage,
 	PRESENTER_MSG_ORIGIN,
-	PRESENTER_CHANNEL_NAME,
 	isAudienceTab,
 	AUDIENCE_HASH,
 } from './usePresenterWindow';
-import type {
-	PresenterSlideChangeMessage,
-	PresenterExitMessage,
-	PresenterMessage,
-} from './usePresenterWindow';
+import type { PresenterSlideChangeMessage, PresenterExitMessage } from './usePresenterWindow';
 
 // ---------------------------------------------------------------------------
 // The window and channel logic is the shared presenter session controller,

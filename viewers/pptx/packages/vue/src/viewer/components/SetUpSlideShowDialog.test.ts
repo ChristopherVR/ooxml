@@ -27,7 +27,7 @@ function saved(act: (radios: HTMLElement[]) => void): PptxPresentationProperties
 	footerAction(wrapper.element, 'ok')?.click();
 	const events = wrapper.emitted('save');
 	expect(events).toHaveLength(1);
-	return (events?.[0] as [PptxPresentationProperties])[0];
+	return (events as [PptxPresentationProperties][])[0]![0];
 }
 
 const change = (radio: HTMLElement | undefined) => {

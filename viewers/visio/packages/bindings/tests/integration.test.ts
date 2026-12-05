@@ -291,7 +291,7 @@ describe('native adapters against the real shared custom element', () => {
 			}
 		});
 		// The vanilla binding takes explicit patches: an omitted property is left alone by design.
-		(framework === 'vanilla' ? it.skip : it)(
+		it.skipIf(framework === 'vanilla')(
 			`${framework}: dropping readOnly resets it to false`,
 			async () => {
 				const host = document.createElement('div');
