@@ -165,10 +165,14 @@ function pageEndedEarly(
  * is left out. The room is kept only when it and
  * the paragraph's first lines would have fitted on the previous page: otherwise that page may
  * have ended for want of room, the space above coming from the flow (a blank paragraph that did
- * not fit), and keeping it would push the drift of the pages before onto another page.
+ * not fit), and keeping it would push the drift of the pages before onto another page. Nor is it
+ * kept when it would push the page's own text more than a line past the bottom margin (a full
+ * page that starts lower): its last lines would go onto a page of their own, a page longer for a
+ * page that only started a little high.
  */
 function roomAbove(
 	prevPage: AssemblePage,
+	page: AssemblePage,
 	first: ParagraphBlock,
 	section: SectionLayout,
 	bodySize: number,
@@ -184,7 +188,8 @@ function roomAbove(
 	const lines = first.lines;
 	const needed = (lines[Math.min(1, lines.length - 1)]!.bottom - line.top) * 1.1;
 	const room = prevPage.height - section.margins.bottom - pageContentBottom(prevPage);
-	return room > above + needed + bodySize ? above : 0;
+	const spare = page.height - section.margins.bottom - pageContentBottom(page);
+	return room > above + needed + bodySize && above <= spare + bodySize * 1.2 ? above : 0;
 }
 
 export function assemble(
@@ -273,7 +278,7 @@ export function assemble(
 				if (cellPara) cellPara.pageBreakBefore = true;
 			}
 			if (first.kind === 'paragraph' && prevPage && activeSection) {
-				const above = roomAbove(prevPage, first, activeSection, bodySize);
+				const above = roomAbove(prevPage, page, first, activeSection, bodySize);
 				if (above) first.spaceBefore = Math.max(first.spaceBefore, above);
 			}
 		}
