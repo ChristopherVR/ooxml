@@ -581,6 +581,30 @@ export const NAVIGATION_STRINGS: Translations = {
 		'Cambio del tema del libro',
 		'更改工作簿主题',
 	],
+	'Theme Effects presets': [
+		'Jeux d’effets de thème prédéfinis',
+		'Vordefinierte Designeffekte',
+		'Efectos de tema predefinidos',
+		'预设主题效果',
+	],
+	'Running Power Query (M) queries': [
+		'Exécution des requêtes Power Query (M)',
+		'Ausführen von Power Query-Abfragen (M)',
+		'Ejecución de consultas de Power Query (M)',
+		'运行 Power Query (M) 查询',
+	],
+	'Opening and saving OpenDocument spreadsheets (.ods)': [
+		'Ouverture et enregistrement de feuilles de calcul OpenDocument (.ods)',
+		'Öffnen und Speichern von OpenDocument-Tabellen (.ods)',
+		'Apertura y guardado de hojas de cálculo OpenDocument (.ods)',
+		'打开和保存 OpenDocument 电子表格 (.ods)',
+	],
+	'Queries & Connections and Edit Links, refreshed with data the host supplies': [
+		'Requêtes et connexions et Modifier les liens, actualisés avec les données fournies par l’hôte',
+		'Abfragen und Verbindungen sowie Verknüpfungen bearbeiten, aktualisiert mit Daten des Hosts',
+		'Consultas y conexiones y Modificar vínculos, actualizados con datos que proporciona el host',
+		'查询和连接以及编辑链接，使用宿主提供的数据刷新',
+	],
 	'Page Layout view': [
 		'Affichage Mise en page',
 		'Seitenlayoutansicht',
