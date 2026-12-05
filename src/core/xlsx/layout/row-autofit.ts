@@ -10,7 +10,8 @@ import { createColumnWidths } from './metrics';
 import { lineHeightPoints } from './row-line-height';
 import { cellFont, fontFamilyName, fontView, richRunFont } from './style-view';
 import type { FontView } from './types';
-import { COLUMN_PADDING_PX, INDENT_PX_PER_LEVEL } from './units';
+import { COLUMN_PADDING_PX, DEFAULT_MAX_DIGIT_WIDTH, INDENT_PX_PER_LEVEL } from './units';
+import { screenWrap, type ScreenWrap } from './wrap-fit';
 
 export { lineHeightPoints } from './row-line-height';
 
@@ -48,7 +49,7 @@ export function wrappedLineCount(
 /**
  * The height in points that fits every cell of `row`, as Excel's row AutoFit computes it:
  * the largest font's line height, times the wrapped line count for cells with wrap text
- * (measured against the column width less the cell padding). Cells inside merges are ignored,
+ * (Excel's screen wrap rule, see {@link fitRowHeights}). Cells inside merges are ignored,
  * as Excel does. A row without text gets the sheet's default height. Line heights follow the
  * font's family, face and size ({@link lineHeightPoints}).
  */
@@ -74,6 +75,7 @@ interface FitStyleInfo {
 	readonly indent: number;
 	readonly baseFont: ReturnType<typeof cellFont>;
 	fontView?: FontView;
+	wrapRule?: ScreenWrap;
 }
 
 function cellTextForFit(
@@ -102,6 +104,11 @@ function cellTextForFit(
  * {@link autoFitRowHeight} for many rows of one sheet at once (a missing sheet gives an empty
  * map). The column widths and the merges are read once for all of `rows`, so the cost follows
  * the cells of those rows, not the size of the sheet.
+ *
+ * Wrapped text is counted in lines with Excel's screen wrap rule ({@link screenWrap}: the font's
+ * whole-pixel advances against the column less a margin that grows with the text), and never in
+ * fewer lines than `measure` breaks it into within the width the text is painted in, so a row
+ * always holds the lines drawn in it, whatever face draws them.
  */
 export function fitRowHeights(
 	workbook: Workbook,
@@ -109,7 +116,14 @@ export function fitRowHeights(
 	rows: Iterable<number>,
 	measure: MeasureText,
 	print?: {
+		/** The screen width of a column in pixels, which Excel's wrap rule is applied to. */
 		columnWidth: (col: number) => number;
+		/** The Normal font's maximum digit width on screen (default 7, Calibri 11). */
+		mdw?: number;
+		/** The width wrapped text is painted in (default: the column less the cell padding). */
+		paintWidth?: (col: number, font: FontView) => number;
+		/** Counts lines with `measure` alone within the paint width, without Excel's rule (Calc). */
+		measureOnly?: boolean;
 		wrappedHeight?: (row: number, sizePt: number, lines: number, font: FontView) => number;
 		/** The printed height of one line in a cell's font, when it differs from the screen. */
 		lineHeight?: (sizePt: number, font: FontView) => number | undefined;
@@ -167,6 +181,7 @@ export function fitRowHeights(
 	};
 	// Only wrapped text needs the column widths, so they are read on first use.
 	let colWidth = print?.columnWidth;
+	const mdw = print?.mdw ?? DEFAULT_MAX_DIGIT_WIDTH;
 	for (const row of filled) {
 		merges.moveTo(row);
 		let tallest = 0;
@@ -236,9 +251,17 @@ export function fitRowHeights(
 								: generalAlignment(value);
 					const indentable = hAlign === 'left' || hAlign === 'right' || hAlign === 'distributed';
 					const indentPx = indentable ? info.indent * INDENT_PX_PER_LEVEL : 0;
-					const width = colWidth(col) - COLUMN_PADDING_PX - 1 - indentPx;
+					const column = colWidth(col);
 					const fv = (info.fontView ??= fontView(info.baseFont, workbook.theme));
-					lines = wrappedLineCount(text, width, (t) => measure(t, fv));
+					const paintWidth = print?.paintWidth?.(col, fv) ?? column - COLUMN_PADDING_PX - 1;
+					lines = wrappedLineCount(text, paintWidth - indentPx, (t) => measure(t, fv));
+					if (!print?.measureOnly) {
+						const rule = (info.wrapRule ??= screenWrap(fv, measure, mdw));
+						lines = Math.max(
+							lines,
+							wrappedLineCount(text, rule.room(column - indentPx), rule.extent),
+						);
+					}
 				}
 				const height =
 					lines > 1 && print?.wrappedHeight

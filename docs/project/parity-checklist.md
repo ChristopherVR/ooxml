@@ -491,12 +491,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       one) come from a 144 dpi measurement at the same pixel em, which can be a pixel off.
 - [x] **P2** A printed automatic row with wrap text keeps the line count of the screen column,
       at the printer's line height, while its text is laid out for the printed column (#752).
-- [ ] **P2** That screen line count measures the font's own (unhinted) advances against the
-      column less 6 px. Excel wraps a few pixels earlier, by a margin that grows with the
-      column (Calibri 11 at 70, 112 and 168 px: about 2, 4 and 9 px). Hinted 15 px advances
-      order the issue's strings as Excel does, but neither they nor the unhinted ones reproduce
-      the three thresholds with a fixed padding; until that is modelled, a row near the
-      threshold can print one line shorter than Excel's.
+- [x] **P2** That screen line count follows Excel's wrap rule (`xlsx/layout/wrap-fit.ts`): the
+      font's whole-pixel advances at its pixel em, against the column less `2 * ceil(digit / 4)`
+      px, plus the larger of 3 px and one pixel per `4 * mdw` px of text; the printed text breaks
+      at the printed column less `2 * ceil(digit / 4) + 4` printer pixels (#752). Measured through
+      Excel's COM automation and PDF export over about 30,000 rows (Calibri, Arial and Times New
+      Roman, 6 to 36 pt, columns of 40 to 420 px, three Normal fonts), all reproduced.
+- [ ] **P3** The whole-pixel advances are measured for Calibri regular and bold only (pixel ems
+      8 to 48, printable ASCII); other fonts, faces and characters use their own advances scaled
+      to the pixel em, which can put a row near the threshold one line off. The 3 px floor was
+      measured at 144 dpi (the 96 dpi rows of #752 agree but do not pin it), and printed text is
+      measured with unhinted advances, which can differ from the printer's by a printer pixel.
 
 ### File format and preservation
 

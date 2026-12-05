@@ -6,6 +6,7 @@ import { createPrintGridMetrics, type GridMetrics } from '../layout/metrics';
 import { fitRowHeights } from '../layout/row-autofit';
 import { cellFont, fontFamilyName } from '../layout/style-view';
 import type { FontView } from '../layout/types';
+import { digitPixels, printWrapWidth } from '../layout/wrap-fit';
 import {
 	columnWidthToPixels,
 	defaultColumnPixels,
@@ -335,34 +336,38 @@ export function pdfGridMetrics(
 	const measuredRows = new Set<number>();
 	// Excel keeps the line count it found on the screen column and prints that many lines at the
 	// printer's line height; the painter still breaks the text for the wider printed column, so a
-	// row can print two lines high around one line of text (#752). The text is measured with the
-	// faces that paint it, and never against more than the printed column, so a substituted face
-	// does not draw more lines than its row holds.
-	const fitted = fitRowHeights(
-		workbook,
-		sheetIndex,
-		automaticRows,
-		(text, { family, sizePx: size, bold, italic }) =>
-			staticPdfText(text, { family, size, bold, italic }, fonts).width,
-		{
-			columnWidth: calcProfile
-				? metrics.colWidth
-				: (col: number) => metrics.colWidth(col) / Math.max(1, columnScale),
-			...(calcProfile
-				? {
-						wrappedHeight: (row: number, sizePt: number, lines: number, font: FontView) => {
-							const height = measureDisplayHeight(font, sizePt, lines);
-							if (height !== undefined) measuredRows.add(row);
-							return height ?? sizePt * (lines + 0.53);
-						},
-						literalLineBreaks: true,
-					}
-				: {
-						lineHeight: (sizePt: number, { family, bold, italic }: FontView) =>
-							printLinePoints(family, sizePt, bold, italic),
-					}),
-		},
-	);
+	// row can print two lines high around one line of text (#752). The line count follows Excel's
+	// screen wrap rule, and is never less than the lines the faces that paint the text break into
+	// within the printed column, so a substituted face does not draw more lines than its row holds.
+	const measure = (text: string, { family, sizePx: size, bold, italic }: FontView) =>
+		staticPdfText(text, { family, size, bold, italic }, fonts).width;
+	const digitSizes = new Map<string, number>();
+	const fitted = fitRowHeights(workbook, sheetIndex, automaticRows, measure, {
+		columnWidth: calcProfile
+			? metrics.colWidth
+			: (col: number) => metrics.colWidth(col) / Math.max(1, columnScale),
+		...(calcProfile
+			? {
+					measureOnly: true,
+					wrappedHeight: (row: number, sizePt: number, lines: number, font: FontView) => {
+						const height = measureDisplayHeight(font, sizePt, lines);
+						if (height !== undefined) measuredRows.add(row);
+						return height ?? sizePt * (lines + 0.53);
+					},
+					literalLineBreaks: true,
+				}
+			: {
+					mdw: digits.screen,
+					paintWidth: (col: number, font: FontView) => {
+						const key = `${font.family}|${font.sizePx}|${font.bold}|${font.italic}`;
+						let digit = digitSizes.get(key);
+						if (digit === undefined) digitSizes.set(key, (digit = digitPixels(font, measure)));
+						return printWrapWidth(metrics.colWidth(col), font, digit);
+					},
+					lineHeight: (sizePt: number, { family, bold, italic }: FontView) =>
+						printLinePoints(family, sizePt, bold, italic),
+				}),
+	});
 	rowInfo ??= new Map(sheet.rowInfo);
 	for (const [row, height] of fitted) {
 		const saved = savedRows.get(row);

@@ -6,6 +6,7 @@
 import { parseColor, staticPdfText, type PdfFontSet, type PdfVectorPage } from '../../pdf/write';
 import type { PixelBox } from '../layout/anchors';
 import type { CellView, FontView } from '../layout/types';
+import { digitPixels, printWrapWidth } from '../layout/wrap-fit';
 import { paintTextDecoration } from './paint-text-decoration';
 import { printLinePoints } from './print-line-height';
 
@@ -189,7 +190,19 @@ export function paintRichCellText(
 	const runs = view.rich!;
 	const { x, y, w, h } = box;
 	const available = Math.max(0, w - 2 * PADDING - view.indentPx);
-	let lines = layoutRichLines(runs, available, view.wrap, fonts);
+	// Excel's printer wraps text with its own margin, narrower than the padding it is drawn at.
+	const font = { ...view.font, size: view.font.sizePx };
+	const wrapWidth = view.wrap
+		? Math.max(
+				0,
+				printWrapWidth(
+					w,
+					view.font,
+					digitPixels(view.font, (text) => staticPdfText(text, font, fonts).width),
+				) - view.indentPx,
+			)
+		: available;
+	let lines = layoutRichLines(runs, wrapWidth, view.wrap, fonts);
 	if (view.shrink && !view.wrap) {
 		const widest = Math.max(...lines.map((line) => line.width));
 		if (widest > available && widest > 0)

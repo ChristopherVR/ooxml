@@ -81,22 +81,36 @@ async function firstWrapped(width: Width) {
 	return rows[end]?.[0];
 }
 
-describe('printed line count of automatic wrapped rows (#752)', () => {
-	it('counts the lines on the screen column, not the wider printed one', async () => {
-		// Measured on the printed column, about 7% wider, these rows fit on one line.
-		expect(await firstWrapped(10)).toBe('alpha west');
-		expect(await firstWrapped(16)).toBe('alpha alpha south');
-	});
-
-	it('never wraps a row that Excel keeps on one line', async () => {
-		for (const width of [10, 16, 24] as const) {
-			const rows = await printedRows(width);
-			const excel = rows.findIndex(([text]) => text === EXCEL_FIRST_WRAPPED[width]);
-			expect(rows.slice(0, excel).every(([, points]) => points === 14.52)).toBe(true);
+/** Each string of the column with the number of lines the PDF draws it in, in row order. */
+async function drawnLines(width: Width, fonts: readonly PdfFontFile[] = CALIBRI_METRICS) {
+	const { workbook, strings } = await column(width);
+	const { bytes } = await exportXlsxPdf(workbook, { fonts });
+	const pdf = await openPdf(bytes);
+	const lines: string[] = [];
+	for (let index = 0; index < pdf.pageCount; index++) {
+		const { spans } = await pdf.page(index);
+		lines.push(...[...spans].sort((a, b) => a.y - b.y || a.x - b.x).map(({ text }) => text.trim()));
+	}
+	let next = 0;
+	return strings.map((text) => {
+		let drawn = lines[next++] ?? '';
+		let count = 1;
+		while (drawn !== text && next < lines.length && text.startsWith(drawn)) {
+			drawn = `${drawn} ${lines[next++]}`;
+			count++;
 		}
-		// Excel wraps a few pixels earlier, more in wider columns (hinted screen advances); with
-		// the font's own advances every string still fits the 168 px screen column.
-		expect(await firstWrapped(24)).toBeUndefined();
+		expect(drawn).toBe(text);
+		return [text, count] as const;
+	});
+}
+
+describe('printed line count of automatic wrapped rows (#752)', () => {
+	it('wraps every string of the issue on screen as Excel does', async () => {
+		// Excel measures with Calibri's whole-pixel advances at its 15 px em against the column less
+		// a margin that grows with the text, so it wraps a few pixels earlier than the font's own
+		// advances would, more in wider columns.
+		for (const width of [10, 16, 24] as const)
+			expect(await firstWrapped(width)).toBe(EXCEL_FIRST_WRAPPED[width]);
 	});
 
 	it('prints a two-line row around the one line of text the printer lays out', async () => {
@@ -104,16 +118,32 @@ describe('printed line count of automatic wrapped rows (#752)', () => {
 		const { bytes } = await exportXlsxPdf(workbook, { fonts: CALIBRI_METRICS });
 		const { spans } = await (await openPdf(bytes)).page(0);
 		const baseline = (text: string) => spans.find((span) => span.text === text)?.y ?? NaN;
-		// Row 10 prints one line high, rows 11 and 12 two lines high, each with one line of text.
-		const rows = ['alpha alpha alpha', 'alpha alpha south', 'meadow meadow'].map(baseline);
-		// Row positions snap to the printer's device units, so the pitch is within a fifth of a point.
-		expect(Math.abs(rows[1]! - rows[0]! - 29.04)).toBeLessThan(0.2);
-		expect(Math.abs(rows[2]! - rows[1]! - 29.04)).toBeLessThan(0.2);
+		// Row 6 prints one line high, rows 7 and 8 two lines high, each with one line of text at the
+		// bottom. Row positions snap to the printer's device units, so the pitch is within a fifth
+		// of a point.
+		const rows = ['omicron harbour', 'meadow orchard', 'omicron omicron', 'meadow harbour'];
+		const [a, b, c, d] = rows.map(baseline) as [number, number, number, number];
+		expect(Math.abs(b - a - 14.52)).toBeLessThan(0.2);
+		expect(Math.abs(c - b - 29.04)).toBeLessThan(0.2);
+		expect(Math.abs(d - c - 29.04)).toBeLessThan(0.2);
 	});
 
-	it('counts the lines of a substituted face with its own widths', async () => {
-		// Without the font, the wider substitute breaks these on the screen column already.
-		const rows = new Map(await printedRows(16, []));
-		expect([rows.get('omicron upsilon'), rows.get('meadow orchard')]).toEqual([14.52, 29.04]);
+	it('breaks the printed text where the printer of Excel does', async () => {
+		// Excel's printed text starts breaking at `alpha alpha gamma` (116.67 px) in the 112 px
+		// column, while rows 7 to 20 already print two lines high.
+		const drawn = await drawnLines(16);
+		const first = drawn.findIndex(([, lines]) => lines > 1);
+		expect(drawn[first]?.[0]).toBe('alpha alpha gamma');
+		expect(drawn.slice(first).every(([, lines]) => lines === 2)).toBe(true);
+	});
+
+	it('never draws more lines than the row holds, whatever face draws them', async () => {
+		for (const fonts of [CALIBRI_METRICS, []])
+			for (const width of [10, 16, 24] as const) {
+				const rows = await printedRows(width, fonts);
+				const drawn = await drawnLines(width, fonts);
+				for (const [index, [text, lines]] of drawn.entries())
+					expect([text, rows[index]![1] / 14.52 >= lines]).toEqual([text, true]);
+			}
 	});
 });

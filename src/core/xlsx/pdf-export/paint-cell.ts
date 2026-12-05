@@ -8,6 +8,7 @@ import {
 } from '../../pdf/write';
 import type { PixelBox } from '../layout/anchors';
 import type { BordersView, CellView, DataBarView, EdgeView, FontView } from '../layout/types';
+import { digitPixels, printWrapWidth } from '../layout/wrap-fit';
 import { formatGeneral } from '../numfmt/general';
 import { isEastAsianLetter } from '../../text/east-asian';
 import { calcBorderWidth, CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
@@ -331,7 +332,11 @@ export function paintCellText(
 			source = source.slice(0, index) + fill + source.slice(index);
 		}
 	}
-	const lines = view.wrap ? wrapPdfText(source, available, measure) : source.split(/\r\n|\r|\n/);
+	// Excel's printer wraps text with its own margin, narrower than the padding it is drawn at.
+	const wrapWidth = calcProfile
+		? available
+		: Math.max(0, printWrapWidth(w, font, digitPixels(font, measure)) - view.indentPx);
+	const lines = view.wrap ? wrapPdfText(source, wrapWidth, measure) : source.split(/\r\n|\r|\n/);
 	const calcMultiline = calcProfile && !view.verticalText && lines.length > 1;
 	// Calc wraps using a whole-pixel printer font and truncates the line's cumulative advances
 	// in worksheet units. Explicit paragraph breaks use the PDF coordinate grid directly.
