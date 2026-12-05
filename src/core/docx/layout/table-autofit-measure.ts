@@ -76,7 +76,8 @@ export function paragraphRange(paragraph: LayoutParagraph, measurer: TextMeasure
 		previous = token.kind === 'word' || token.kind === 'object' ? token : undefined;
 	}
 	endLine();
-	const indents = leftPx + rightPx;
+	// Word sizes columns without a negative right indent (the text may run into the margin).
+	const indents = leftPx + Math.max(0, rightPx);
 	return { minPx: minPx + indents, maxPx: maxPx + indents };
 }
 
