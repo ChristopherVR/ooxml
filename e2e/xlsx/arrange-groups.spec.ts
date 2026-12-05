@@ -146,7 +146,15 @@ for (const framework of FRAMEWORKS) {
 		const host = editor(page);
 		await expect(host.locator('.xg-chart').first()).toBeVisible();
 		await ribbon(page).getByRole('tab', { name: 'Page Layout', exact: true }).click();
-		await ribbon(page).getByRole('button', { name: 'Selection Pane', exact: true }).click();
+		// Arrange folds into one button when the tab is wider than the window (Linux CI's wider font
+		// does that at the default size); its controls exist only once the fold is opened.
+		const fold = ribbon(page).locator(
+			'.ribbon-group[data-label="Arrange"][data-collapsed] .ribbon-overflow-button',
+		);
+		const selectionPane = ribbon(page).getByRole('button', { name: 'Selection Pane', exact: true });
+		await expect(selectionPane.or(fold)).toBeVisible();
+		if (await fold.isVisible()) await fold.click();
+		await selectionPane.click();
 		await host
 			.getByRole('button', { name: /^Hide Drawing: /i })
 			.first()
