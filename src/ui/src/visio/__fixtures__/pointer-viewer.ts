@@ -127,6 +127,10 @@ export async function pointerViewer(
 			active = false;
 			tool.render(controller.state);
 		},
+		/** A redraw that is not a state change: a font, chart painter or ribbon arriving. */
+		redraw() {
+			tool.render(controller.state);
+		},
 		dispose() {
 			unsubscribe();
 			dispose();
