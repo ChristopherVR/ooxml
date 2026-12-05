@@ -1,0 +1,189 @@
+/**
+ * Replaces, adds and removes the VBA project of an Office package as a pure package transform:
+ * the plan names the items to write and remove, and the caller applies it to its own package
+ * representation. Any change to the project invalidates its signatures, so they are dropped.
+ * The project bytes are opaque here; nothing is parsed or run.
+ */
+import { buildContentTypesXml } from './content-types';
+import type { Relationship } from './relationships';
+import { partNameKey } from './part-names';
+import {
+	VBA_CONTENT_TYPES,
+	VBA_RELATIONSHIP_TYPES,
+	officeMainType,
+	type OfficeMainType,
+} from './vba-content-types';
+import {
+	CONTENT_TYPES_ITEM,
+	DEFAULT_MAX_PROJECT_BYTES,
+	EMPTY_VBA_DATA,
+	PlanBuilder,
+	VbaPackageError,
+	folderOf,
+	targetFrom,
+	type VbaEditLimits,
+	type VbaPackageEdit,
+} from './vba-edit-plan';
+import {
+	PackageNameIndex,
+	inspectVbaPackage,
+	readContentTypes,
+	readPartRelationships,
+	type VbaPackageInfo,
+	type VbaPackageReader,
+} from './vba-part';
+
+/**
+ * Plans putting `project` (the bytes of a `vbaProject.bin`) into a package, or, for `null`,
+ * taking the project out. Adding switches the main content type to its macro-enabled form and
+ * adds the relationship, the content type and, for Word, the supplemental data part the spec
+ * requires; replacing keeps the project's part name and its data part; removing switches back to
+ * the macro-free form. Either way every signature of the project, and any project the main part
+ * does not refer to, is dropped.
+ */
+export async function planVbaProjectEdit(
+	reader: VbaPackageReader,
+	project: Uint8Array | null,
+	limits: VbaEditLimits = {},
+): Promise<VbaPackageEdit> {
+	const maxBytes = limits.maxProjectBytes ?? DEFAULT_MAX_PROJECT_BYTES;
+	if (project && project.byteLength > maxBytes)
+		throw new VbaPackageError('project-too-large', `The VBA project is over ${maxBytes} bytes.`);
+	const info = await inspectVbaPackage(reader);
+	const main = officeMainType(info.mainContentType);
+	if (!info.mainPart || !main)
+		throw new VbaPackageError('not-office-package', 'The package has no Office main part.');
+	const index = new PackageNameIndex(reader.names);
+	const plan = new PlanBuilder(reader, index, await readContentTypes(reader));
+	for (const item of info.unreferencedProjects) {
+		plan.remove(item);
+		plan.notice('unreferenced-project-removed');
+	}
+	for (const item of info.signatureParts) plan.remove(item);
+	if (info.signatureParts.length) plan.notice('signatures-removed');
+	const mainContentType = project
+		? await putProject(plan, info, main, project)
+		: await takeProject(plan, info, main);
+	if (mainContentType !== info.mainContentType) plan.setType(info.mainPart, mainContentType);
+	if (plan.typesChanged) {
+		const item = index.find(CONTENT_TYPES_ITEM) ?? CONTENT_TYPES_ITEM;
+		plan.writes.set(item, buildContentTypesXml(plan.types));
+	}
+	return {
+		writes: plan.writes,
+		removes: plan.removes,
+		notices: plan.notices,
+		mainContentType,
+		extension: officeMainType(mainContentType)?.extension ?? main.extension,
+	};
+}
+
+const isProjectRelationship = (relationship: Relationship): boolean =>
+	relationship.type === VBA_RELATIONSHIP_TYPES.vbaProject;
+
+async function putProject(
+	plan: PlanBuilder,
+	info: VbaPackageInfo,
+	main: OfficeMainType,
+	project: Uint8Array,
+): Promise<string> {
+	const mainPart = info.mainPart!;
+	const folder = folderOf(mainPart);
+	const item = info.partName ?? plan.freeName(folder, 'vbaProject', 'bin');
+	plan.writes.set(item, project);
+	if (plan.types.defaults.get('bin') !== VBA_CONTENT_TYPES.vbaProject)
+		plan.setType(item, VBA_CONTENT_TYPES.vbaProject);
+	const key = partNameKey(item);
+	// A package may hold only one project: any other the main part relates to goes.
+	for (const { relationship, target } of await readPartRelationships(
+		plan.reader,
+		plan.index,
+		mainPart,
+	)) {
+		const other = plan.index.find(target);
+		if (isProjectRelationship(relationship) && other && partNameKey(other) !== key)
+			plan.remove(other);
+	}
+	await plan.relink(
+		mainPart,
+		(relationship, target) =>
+			isProjectRelationship(relationship) && (!info.partName || partNameKey(target) !== key),
+		info.partName
+			? []
+			: [
+					{
+						type: VBA_RELATIONSHIP_TYPES.vbaProject,
+						target: targetFrom(mainPart, item),
+						mode: 'Internal',
+					},
+				],
+	);
+	plan.notice(info.partName ? 'project-replaced' : 'project-added');
+	const dataItem =
+		main.product === 'word' && info.dataParts.length === 0
+			? plan.freeName(folder, 'vbaData', 'xml')
+			: undefined;
+	if (dataItem) {
+		plan.writes.set(dataItem, EMPTY_VBA_DATA);
+		plan.setType(dataItem, VBA_CONTENT_TYPES.wordVbaData);
+	}
+	// The project keeps its data part; signatures go, since they no longer match the project.
+	await plan.relink(
+		item,
+		(relationship) => relationship.type !== VBA_RELATIONSHIP_TYPES.wordVbaData,
+		dataItem
+			? [
+					{
+						type: VBA_RELATIONSHIP_TYPES.wordVbaData,
+						target: targetFrom(item, dataItem),
+						mode: 'Internal',
+					},
+				]
+			: [],
+	);
+	if (!main.macroEnabled) plan.notice('made-macro-enabled');
+	return main.macroType;
+}
+
+async function takeProject(
+	plan: PlanBuilder,
+	info: VbaPackageInfo,
+	main: OfficeMainType,
+): Promise<string> {
+	const mainPart = info.mainPart!;
+	const projectItems: string[] = [];
+	for (const { relationship, target } of await readPartRelationships(
+		plan.reader,
+		plan.index,
+		mainPart,
+	)) {
+		const item = plan.index.find(target);
+		if (isProjectRelationship(relationship) && item) projectItems.push(item);
+	}
+	for (const item of [...projectItems, ...info.dataParts]) plan.remove(item);
+	if (projectItems.length) plan.notice('project-removed');
+	await plan.relink(mainPart, isProjectRelationship);
+	// A `.bin` default that typed the project goes too, unless another item still relies on it.
+	if (plan.types.defaults.get('bin') === VBA_CONTENT_TYPES.vbaProject) {
+		const overridden = new Set([...plan.types.overrides.keys()].map(partNameKey));
+		const relies = plan.reader.names.some(
+			(name) =>
+				/\.bin$/i.test(name) && !plan.removes.has(name) && !overridden.has(partNameKey(name)),
+		);
+		if (!relies) {
+			plan.types.defaults.delete('bin');
+			plan.typesChanged = true;
+		}
+	}
+	if (!main.macroEnabled) return info.mainContentType!;
+	if (!main.macroFreeType) {
+		plan.notice('kept-macro-enabled-add-in');
+		return main.macroType;
+	}
+	if (info.macroSheetParts.length) {
+		plan.notice('kept-macro-enabled-macro-sheets');
+		return main.macroType;
+	}
+	plan.notice('made-macro-free');
+	return main.macroFreeType;
+}

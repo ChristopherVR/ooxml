@@ -181,6 +181,11 @@
 			"import": "./dist/opc/compress-pictures.mjs",
 			"require": "./dist/opc/compress-pictures.cjs"
 		},
+		"./opc/vba": {
+			"types": "./dist/opc/vba.d.ts",
+			"import": "./dist/opc/vba.mjs",
+			"require": "./dist/opc/vba.cjs"
+		},
 		"./collab": {
 			"types": "./dist/collab/index.d.ts",
 			"import": "./dist/collab/index.mjs",

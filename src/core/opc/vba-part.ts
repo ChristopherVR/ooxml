@@ -1,0 +1,231 @@
+/**
+ * Finds the VBA project of an Office package and the parts related to it, from the package's own
+ * relationships and content types ([MS-OFFMACRO2] 2.1.1, 2.2.1, 2.3.1). Read-only and format-neutral:
+ * every product's loader asks the same questions (has macros, signed, macro-enabled, suspicious).
+ * The project bytes are never parsed here, and nothing is ever run.
+ */
+import type JSZip from 'jszip';
+import { contentTypeForPart, parseContentTypes, type ContentTypes } from './content-types';
+import { partNameKey } from './part-names';
+import { RELATIONSHIP_TYPES } from './relationship-types';
+import {
+	parseRelationships,
+	relationshipsPartFor,
+	resolvePartPath,
+	type Relationship,
+} from './relationships';
+import {
+	VBA_CONTENT_TYPES,
+	VBA_RELATIONSHIP_TYPES,
+	isMacroSheetRelationship,
+	isVbaProjectPartName,
+	isVbaSignatureRelationship,
+	officeMainType,
+	type OfficeDocumentKind,
+	type OfficeProduct,
+} from './vba-content-types';
+
+/** The package view the VBA helpers read: item names and, on demand, the text of an item. */
+export interface VbaPackageReader {
+	/** Every ZIP item name of the package (no leading slash). */
+	readonly names: readonly string[];
+	/** The text of an item (UTF-8), or undefined when it does not exist. */
+	text(name: string): Promise<string | undefined> | string | undefined;
+}
+
+/**
+ * Why a VBA project is not trusted as runnable: `not-macro-enabled` (the package carries a project
+ * or macro sheets but its main content type does not advertise macros), `unreferenced-project` (a
+ * project part the main part does not relate to), `multiple-projects` (more than one project
+ * relationship; [MS-OFFMACRO2] allows at most one).
+ */
+export type VbaSuspicion = 'not-macro-enabled' | 'unreferenced-project' | 'multiple-projects';
+
+/** The plain, read-only VBA state a product exposes on its loaded model. */
+export interface VbaDescriptor {
+	/** A VBA project part is related from the main part and present. */
+	readonly hasProject: boolean;
+	/** The project part's ZIP item name (`xl/vbaProject.bin`), when there is one. */
+	readonly partName?: string;
+	/** The main content type is a macro-enabled one. */
+	readonly macroEnabled: boolean;
+	readonly kind?: OfficeDocumentKind;
+	/** The project has at least one signature part (legacy, agile or V3). */
+	readonly signed: boolean;
+	/** The project must not be treated as runnable (see {@link VbaSuspicion}). */
+	readonly suspicious: boolean;
+	readonly suspicion: readonly VbaSuspicion[];
+	/** The data and signature parts related to the project. */
+	readonly relatedParts: readonly string[];
+}
+
+/** Everything {@link inspectVbaPackage} learns about a package's macros. */
+export interface VbaPackageInfo extends VbaDescriptor {
+	readonly product?: OfficeProduct;
+	/** The main part's ZIP item name. */
+	readonly mainPart?: string;
+	readonly mainContentType?: string;
+	/** Id of the main part's relationship to the project. */
+	readonly projectRelationshipId?: string;
+	/** Word's VBA supplemental data parts (`vbaData.xml`). */
+	readonly dataParts: readonly string[];
+	readonly signatureParts: readonly string[];
+	/** Excel 4.0 macro sheets the workbook relates to. */
+	readonly macroSheetParts: readonly string[];
+	/** VBA project parts the main part does not relate to. */
+	readonly unreferencedProjects: readonly string[];
+	/** The package holds a project or macro sheets, advertised or not. */
+	readonly hasMacros: boolean;
+}
+
+/** Package item names by their OPC part-name key (ASCII case-insensitive). */
+export class PackageNameIndex {
+	readonly #byKey = new Map<string, string>();
+	constructor(names: Iterable<string>) {
+		for (const name of names)
+			if (!this.#byKey.has(partNameKey(name))) this.#byKey.set(partNameKey(name), name);
+	}
+	/** The item holding a part (with or without a leading slash), if present. */
+	find(partName: string): string | undefined {
+		return this.#byKey.get(partNameKey(partName));
+	}
+}
+
+const OFFICE_DOCUMENT_STRICT =
+	'http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument';
+
+/** The internal relationships of a part, with each target resolved to a part name. */
+export async function readPartRelationships(
+	reader: VbaPackageReader,
+	index: PackageNameIndex,
+	partName: string,
+): Promise<{ relationship: Relationship; target: string }[]> {
+	const relsItem = index.find(relationshipsPartFor(partName));
+	const xml = relsItem ? await reader.text(relsItem) : undefined;
+	const out: { relationship: Relationship; target: string }[] = [];
+	for (const relationship of parseRelationships(xml).values())
+		if (relationship.mode === 'Internal')
+			out.push({ relationship, target: resolvePartPath(partName, relationship.target) });
+	return out;
+}
+
+/** The main part of a package (the `officeDocument` target of `_rels/.rels`), if any. */
+export async function findMainPart(
+	reader: VbaPackageReader,
+	index: PackageNameIndex,
+): Promise<string | undefined> {
+	for (const { relationship, target } of await readPartRelationships(reader, index, ''))
+		if (
+			relationship.type === RELATIONSHIP_TYPES.officeDocument ||
+			relationship.type === OFFICE_DOCUMENT_STRICT
+		)
+			return index.find(target) ?? target;
+	return undefined;
+}
+
+export async function readContentTypes(reader: VbaPackageReader): Promise<ContentTypes> {
+	const item = new PackageNameIndex(reader.names).find('[Content_Types].xml');
+	return parseContentTypes(item ? await reader.text(item) : undefined);
+}
+
+/** Reads the macros of a package: its VBA project, the parts related to it and what to trust. */
+export async function inspectVbaPackage(reader: VbaPackageReader): Promise<VbaPackageInfo> {
+	const index = new PackageNameIndex(reader.names);
+	const types = await readContentTypes(reader);
+	const mainPart = await findMainPart(reader, index);
+	const mainContentType = mainPart ? contentTypeForPart(types, mainPart) : undefined;
+	const main = officeMainType(mainContentType);
+	const projects: { id: string; item: string }[] = [];
+	const macroSheetParts: string[] = [];
+	if (mainPart)
+		for (const { relationship, target } of await readPartRelationships(reader, index, mainPart)) {
+			const item = index.find(target);
+			if (!item) continue;
+			if (relationship.type === VBA_RELATIONSHIP_TYPES.vbaProject)
+				projects.push({ id: relationship.id, item });
+			else if (isMacroSheetRelationship(relationship.type)) macroSheetParts.push(item);
+		}
+	const project = projects[0];
+	const dataParts: string[] = [];
+	const signatureParts: string[] = [];
+	if (project)
+		for (const { relationship, target } of await readPartRelationships(
+			reader,
+			index,
+			project.item,
+		)) {
+			const item = index.find(target);
+			if (!item) continue;
+			if (relationship.type === VBA_RELATIONSHIP_TYPES.wordVbaData) dataParts.push(item);
+			else if (isVbaSignatureRelationship(relationship.type)) signatureParts.push(item);
+		}
+	const referenced = new Set(projects.map(({ item }) => item));
+	const unreferencedProjects = reader.names.filter(
+		(name) =>
+			!referenced.has(name) &&
+			(isVbaProjectPartName(name) ||
+				types.overrides.get(`/${name}`) === VBA_CONTENT_TYPES.vbaProject),
+	);
+	const macroEnabled = main?.macroEnabled === true;
+	const hasMacros =
+		projects.length > 0 || macroSheetParts.length > 0 || unreferencedProjects.length > 0;
+	const suspicion: VbaSuspicion[] = [];
+	if (hasMacros && !macroEnabled) suspicion.push('not-macro-enabled');
+	if (unreferencedProjects.length) suspicion.push('unreferenced-project');
+	if (projects.length > 1) suspicion.push('multiple-projects');
+	return {
+		hasProject: project !== undefined,
+		...(project ? { partName: project.item, projectRelationshipId: project.id } : {}),
+		macroEnabled,
+		...(main ? { kind: main.kind, product: main.product } : {}),
+		...(mainPart ? { mainPart } : {}),
+		...(mainContentType ? { mainContentType } : {}),
+		signed: signatureParts.length > 0,
+		suspicious: suspicion.length > 0,
+		suspicion,
+		relatedParts: [...dataParts, ...signatureParts],
+		dataParts,
+		signatureParts,
+		macroSheetParts,
+		unreferencedProjects,
+		hasMacros,
+	};
+}
+
+/** The plain descriptor a model keeps, or undefined for a package without any macros. */
+export function vbaDescriptor(info: VbaPackageInfo): VbaDescriptor | undefined {
+	if (!info.hasMacros) return undefined;
+	return Object.freeze({
+		hasProject: info.hasProject,
+		...(info.partName ? { partName: info.partName } : {}),
+		macroEnabled: info.macroEnabled,
+		...(info.kind ? { kind: info.kind } : {}),
+		signed: info.signed,
+		suspicious: info.suspicious,
+		suspicion: Object.freeze([...info.suspicion]),
+		relatedParts: Object.freeze([...info.relatedParts]),
+	});
+}
+
+const utf8 = new TextDecoder();
+
+/** A reader over package parts already in memory, keyed by ZIP item name. */
+export function mapPackageReader(
+	parts: ReadonlyMap<string, Uint8Array | string>,
+): VbaPackageReader {
+	return {
+		names: [...parts.keys()],
+		text(name) {
+			const data = parts.get(name);
+			return data === undefined || typeof data === 'string' ? data : utf8.decode(data);
+		},
+	};
+}
+
+/** A reader over an open JSZip package (directories are not items). */
+export function zipPackageReader(zip: JSZip): VbaPackageReader {
+	return {
+		names: Object.keys(zip.files).filter((name) => !zip.files[name]?.dir),
+		text: (name) => zip.file(name)?.async('string'),
+	};
+}
