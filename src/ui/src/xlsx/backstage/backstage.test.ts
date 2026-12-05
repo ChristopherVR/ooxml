@@ -70,6 +70,36 @@ describe('File backstage', () => {
 		expect(calls).toContainEqual(['property', 'title', 'Q3']);
 	});
 
+	it('lays Info out as Word does: short property list, Show all properties, Manage Workbook', () => {
+		const { backstage, el, calls } = setup();
+		backstage.open('info');
+		const visible = () =>
+			[...el.querySelectorAll<HTMLInputElement>('.xve-backstage-properties input[type="text"]')]
+				.filter((input) => !input.closest('[hidden]'))
+				.map((input) => input.getAttribute('aria-label'));
+		expect(visible()).toEqual(['Title', 'Subject', 'Author', 'Tags', 'Comments']);
+		const toggle = el.querySelector<HTMLButtonElement>('.xve-backstage-link')!;
+		expect(toggle.getAttribute('aria-expanded')).toBe('false');
+		toggle.click();
+		expect(toggle.textContent).toBe('Show fewer properties');
+		expect(visible()).toContain('Category');
+		const company = el.querySelector<HTMLInputElement>('input[aria-label="Company"]')!;
+		company.value = 'Contoso';
+		company.dispatchEvent(new Event('change'));
+		expect(calls).toContainEqual(['property', 'company', 'Contoso']);
+		const terms = [...el.querySelectorAll('.xve-backstage-columns > div dt')].map(
+			(dt) => dt.textContent,
+		);
+		expect(terms).toEqual([
+			'Sheets',
+			'Cells with content',
+			'Formulas',
+			'Defined names',
+			'PivotTables',
+		]);
+		expect(el.textContent).not.toContain('Advanced PivotTables');
+	});
+
 	it('creates blank and template workbooks from New', () => {
 		const { backstage, el, calls } = setup();
 		backstage.open('new');

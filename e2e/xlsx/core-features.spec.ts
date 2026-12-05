@@ -80,6 +80,7 @@ test('Info edits properties with undo and encrypts a downloaded workbook', async
 			),
 		)
 		.toBeUndefined();
+	await editor(page).getByRole('button', { name: 'Show all properties', exact: true }).click();
 	await editor(page).getByLabel('Company', { exact: true }).fill('Example company');
 	await editor(page).getByLabel('Company', { exact: true }).blur();
 	await editor(page).getByLabel('Property name', { exact: true }).fill('Project');

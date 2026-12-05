@@ -252,13 +252,6 @@ export const PIVOT_STRINGS: Translations = {
 		'Repetir etiquetas de fila',
 		'重复行标签',
 	],
-	'Charts, sparklines and worksheet-range PivotTables support editing. Advanced PivotTables, macros and other unsupported parts are preserved.':
-		[
-			'Les graphiques, graphiques sparkline et tableaux croisés dynamiques de plages prennent en charge la modification. Les tableaux avancés, macros et autres éléments non pris en charge sont conservés.',
-			'Diagramme, Sparklines und PivotTables aus Arbeitsblattbereichen können bearbeitet werden. Erweiterte PivotTables, Makros und andere nicht unterstützte Teile bleiben erhalten.',
-			'Los gráficos, minigráficos y tablas dinámicas de rangos admiten edición. Se conservan las tablas avanzadas, macros y otros elementos no compatibles.',
-			'支持编辑图表、迷你图和工作表区域数据透视表。保留高级数据透视表、宏和其他不支持的内容。',
-		],
 	PivotTable: ['Tableau croisé dynamique', 'PivotTable', 'Tabla dinámica', '数据透视表'],
 	'Create PivotTable': [
 		'Créer un tableau croisé dynamique',

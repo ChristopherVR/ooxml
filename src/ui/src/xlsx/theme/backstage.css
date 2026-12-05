@@ -3,7 +3,9 @@
 .xve-backstage {
 	z-index: 40;
 	--office-background: var(--surface);
+	--office-backstage-nav-width: 220px;
 	--office-backstage-nav-background: var(--xl);
+	--office-backstage-item-hover: var(--xl-strong);
 	--office-backstage-nav-foreground: var(--xve-primary-foreground, var(--office-accent-foreground));
 }
 .xve-backstage-content {
@@ -132,6 +134,30 @@
 }
 .xve-backstage-card p {
 	margin: 0;
+}
+.xve-backstage-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 8px;
+}
+.xve-backstage-primary:disabled {
+	opacity: 0.55;
+	cursor: default;
+}
+.xve-backstage-link {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--xl);
+	font: inherit;
+	cursor: pointer;
+	margin: 6px 0 18px;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+.xve-backstage-link:hover {
+	color: var(--xl-strong);
 }
 .xve-backstage-primary {
 	padding: 8px 18px;
