@@ -153,7 +153,7 @@ export function buildHomePanel(panels: Map<string, HTMLElement>): void {
 		.get('Table Layout')!
 		.append(
 			group(
-				'Table',
+				'Rows & Columns',
 				stack(
 					tool(
 						'Insert row above',

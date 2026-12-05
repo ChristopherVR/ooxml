@@ -3,6 +3,7 @@ export const tableTabBase = {
 	en: {
 		'tab.table-design': 'Table Design',
 		'tab.table-layout': 'Table Layout',
+		'Rows & Columns': 'Rows & Columns',
 		'0.5 pt': '0.5 pt',
 		'0.75 pt': '0.75 pt',
 		'1 pt': '1 pt',
@@ -23,6 +24,7 @@ export const tableTabBase = {
 	de: {
 		'tab.table-design': 'Tabellenentwurf',
 		'tab.table-layout': 'Tabellenlayout',
+		'Rows & Columns': 'Zeilen und Spalten',
 		'0.5 pt': '0,5 Pt.',
 		'0.75 pt': '0,75 Pt.',
 		'1 pt': '1 Pt.',
@@ -46,6 +48,7 @@ export const tableTabBase = {
 	es: {
 		'tab.table-design': 'Diseño de tabla',
 		'tab.table-layout': 'Presentación de tabla',
+		'Rows & Columns': 'Filas y columnas',
 		'0.5 pt': '0,5 pto',
 		'0.75 pt': '0,75 pto',
 		'1 pt': '1 pto',
@@ -67,6 +70,7 @@ export const tableTabBase = {
 	fr: {
 		'tab.table-design': 'Création de tableau',
 		'tab.table-layout': 'Disposition du tableau',
+		'Rows & Columns': 'Lignes et colonnes',
 		'0.5 pt': '0,5 pt',
 		'0.75 pt': '0,75 pt',
 		'1 pt': '1 pt',
@@ -89,6 +93,7 @@ export const tableTabBase = {
 	'zh-CN': {
 		'tab.table-design': '表格设计',
 		'tab.table-layout': '表格布局',
+		'Rows & Columns': '行和列',
 		'0.5 pt': '0.5 磅',
 		'0.75 pt': '0.75 磅',
 		'1 pt': '1 磅',

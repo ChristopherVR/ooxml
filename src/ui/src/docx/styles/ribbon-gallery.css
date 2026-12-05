@@ -130,11 +130,36 @@
 	align-content: start;
 	gap: 3px;
 	padding: 4px;
+	border: 1px solid transparent;
+	border-radius: 3px;
+	background: none;
+	color: var(--ink);
+	font: 11px var(--office-font, system-ui, sans-serif);
 	white-space: normal;
+	cursor: pointer;
+}
+.dve-table-style-gallery button:hover,
+.dve-table-style-gallery button:focus-visible {
+	border-color: var(--line);
+	background: var(--accent-soft);
+	outline: none;
 }
 .dve-table-style-gallery button[aria-selected='true'] {
 	outline: 2px solid var(--blue);
 	outline-offset: -2px;
+}
+.dve-table-style-gallery button:disabled {
+	color: var(--muted);
+	background: none;
+	border-color: transparent;
+	cursor: default;
+}
+/* New, Modify and Clear Table Style read as menu commands under the tiles, as Word's do. */
+.dve-table-style-gallery > button {
+	justify-items: start;
+	padding: 5px 10px;
+	font-size: 12px;
+	text-align: left;
 }
 .dve-table-style-preview {
 	display: grid;

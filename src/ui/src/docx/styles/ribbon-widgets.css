@@ -84,7 +84,8 @@
 	font: 12px var(--office-font, system-ui, sans-serif);
 	outline: none;
 }
-.ribbon-group .ribbon-combo .ribbon-combo-caret {
+/* Outranks the Font row's 28px button minimum (ribbon.css), which left "10.5" no room. */
+.ribbon-group .ribbon-combo .ribbon-caret.ribbon-combo-caret {
 	width: 18px;
 	min-width: 18px;
 	height: 100%;

@@ -36,6 +36,7 @@ export const GROUP_ICONS: Readonly<Record<string, RibbonIcon>> = {
 	Views: 'view',
 	Page: 'pageSize',
 	Table: 'table',
+	'Rows & Columns': 'rowAbove',
 	'Cell Size': 'rowAbove',
 	'Cell Alignment': 'alignCenter',
 	'Table Data': 'table',
@@ -65,8 +66,8 @@ const overflow = createRibbonOverflow({
 	groupPriority: (group) => {
 		if (group.parentElement?.dataset.ribbonTab !== 'table-layout') return 0;
 		if (group.dataset.label === 'Cell Size') return 1;
-		if (group.dataset.label !== 'Table') return 0;
-		return group.querySelector('[data-table-command="select"]') ? 3 : 2;
+		if (group.dataset.label === 'Rows & Columns') return 2;
+		return group.dataset.label === 'Table' ? 3 : 0;
 	},
 });
 
