@@ -93,14 +93,16 @@ export function createFieldTracker() {
 						isCarriageReturn(child))
 				) {
 					const instr = top.instr.trim();
-					result = instr
-						? {
-								field: { instr },
-								insideCode: top.insideCode,
-								// The cache mirrors the marker's lock state for recalculation.
-								...(top.locked !== undefined && { fieldFlags: { locked: top.locked } }),
-							}
-						: undefined;
+					// A field without a code still marks its cached text, which Word does not show.
+					result =
+						instr || !top.insideCode
+							? {
+									field: { instr },
+									insideCode: top.insideCode,
+									// The cache mirrors the marker's lock state for recalculation.
+									...(top.locked !== undefined && { fieldFlags: { locked: top.locked } }),
+								}
+							: undefined;
 				}
 			}
 		}
