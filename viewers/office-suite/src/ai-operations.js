@@ -1,5 +1,7 @@
 /** The engine loads on first use, so the chat can paint before any Office code arrives. */
 const automation = () => import('ooxml-core/automation');
+/** The PowerPoint and Excel functions, behind a chunk of their own (see ai-engines.js). */
+const engines = () => import('./ai-engines.js');
 
 /** Keeps items from the front of `list` while their JSON fits in `budget` characters. */
 function fit(list, budget) {
@@ -73,7 +75,7 @@ export async function inspect(doc, budget = 150000, { includeHidden = false } = 
 	const view =
 		doc.kind === 'vsdx'
 			? await inspectVisio(doc.bytes)
-			: await (await import('ooxml-core/pptx')).inspectPresentationText(doc.bytes);
+			: await (await engines()).inspectPresentationText(doc.bytes);
 	const list = doc.kind === 'vsdx' ? view.pages : view.slides;
 	const kept = fit(list ?? [], budget);
 	if (!list || kept >= list.length) return view;
@@ -85,12 +87,8 @@ export async function inspect(doc, budget = 150000, { includeHidden = false } = 
 	};
 }
 
-/**
- * Excel's address formatter. Destructured where it is imported, so the bundle keeps only what it
- * uses of the Excel entry: the whole namespace would hold the chart engine, and the chunk that
- * holds it would join every Excel workbook's download.
- */
-const addressFormatter = () => import('ooxml-core/xlsx').then(({ formatAddress }) => formatAddress);
+/** Excel's address formatter. */
+const addressFormatter = async () => (await engines()).addressFormatter();
 
 /**
  * Throws when a proposed cell edit or new workbook holds a formula the core refuses: one that can
@@ -260,7 +258,7 @@ export async function prepareChanges(changes, docs, proposals = {}) {
 			).bytes;
 		if (c.type === 'slide_run')
 			bytes = await (
-				await import('ooxml-core/pptx')
+				await engines()
 			).setPresentationRunText(doc.bytes, c.slideIndex, c.elementId, c.runIndex, c.text);
 		updates.set(doc.id, { ...doc, bytes, revision: original.revision + 1, modified: Date.now() });
 	}
@@ -272,6 +270,6 @@ export async function buildFile(item) {
 	const { createDocxFromOutline, createXlsxFromSheets } = await automation();
 	if (item.type === 'docx') return createDocxFromOutline(item.blocks);
 	if (item.type === 'xlsx') return createXlsxFromSheets(item.sheets);
-	const { createPresentationFromOutline } = await import('ooxml-core/pptx');
+	const { createPresentationFromOutline } = await engines();
 	return createPresentationFromOutline(item.slides, { title: item.name });
 }

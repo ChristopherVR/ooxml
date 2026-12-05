@@ -76,7 +76,9 @@ preload nothing for their dynamic imports, since the preload helper needs a docu
 
 Shared chunks are named by their hash, which keeps the lists of files a dynamic import preloads
 short, and the assistant's automation bundle is imported through a chunk of its own that holds its
-list (`scripts/suite/suite-chunks.mjs`).
+list (`scripts/suite/suite-chunks.mjs`), as are the PowerPoint and Excel functions its operations
+call (`viewers/office-suite/src/ai-engines.js`), so the chat screen does not download the names of
+the engines' files.
 
 ### When CI runs them
 
