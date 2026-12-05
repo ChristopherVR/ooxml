@@ -88,6 +88,7 @@ import {
 	keepsWrappingFloatsAboveBottomMargin,
 	usesModernFootnoteLayout,
 	squeezesJustifiedSpaces,
+	squeezesSpacesToHalfAverageWidth,
 } from '../compatibility';
 import { foldDropCaps } from './adapt-drop-cap';
 import { adaptTextFrame, isTextFrame } from './flow-text-frame';
@@ -381,6 +382,11 @@ export function adaptDocumentModel(
 	);
 	const addParagraphSpacing = addsParagraphSpacing(compatibility);
 	const squeeze = squeezesJustifiedSpaces(compatibility);
+	const halfAverageSqueeze = squeezesSpacesToHalfAverageWidth(
+		compatibility,
+		model.characterSpacingControl,
+		runCatalog?.docDefaults,
+	);
 	const forgetLastTab = forgetsLastTabAlignment(compatibility);
 	const tabsPastMargin = keepsTabsPastTheMargin(compatibility);
 	const keepSpaceBeforePageBreak = keepsSpaceBeforePageBreak(compatibility);
@@ -414,7 +420,7 @@ export function adaptDocumentModel(
 			tableStyles: model.tableStyles,
 			theme: model.theme,
 			fontFallbacks: model.fontFallbacks,
-			compatibilityKey: `${addParagraphSpacing ? 1 : 0}${squeeze ? 1 : 0}${keepSpaceBeforePageBreak ? 1 : 0}${keepWrappingFloatsAboveBottomMargin ? 1 : 0}${compatibility.doNotExpandShiftReturn ? 1 : 0}${forgetLastTab ? 1 : 0}${honoursLayoutInCell(compatibility) ? 1 : 0}${model.doNotBreakWrappedTables ? 1 : 0}${openType ? 1 : 0}${model.usesImplicitNormalStyle ? 1 : 0}${model.compatibilityMode ?? ''}${balancedSpaces ?? ''}`,
+			compatibilityKey: `${addParagraphSpacing ? 1 : 0}${squeeze ? 1 : 0}${halfAverageSqueeze ? 1 : 0}${keepSpaceBeforePageBreak ? 1 : 0}${keepWrappingFloatsAboveBottomMargin ? 1 : 0}${compatibility.doNotExpandShiftReturn ? 1 : 0}${forgetLastTab ? 1 : 0}${honoursLayoutInCell(compatibility) ? 1 : 0}${model.doNotBreakWrappedTables ? 1 : 0}${openType ? 1 : 0}${model.usesImplicitNormalStyle ? 1 : 0}${model.compatibilityMode ?? ''}${balancedSpaces ?? ''}`,
 			defaultTabStopTwips: model.defaultTabStopTwips,
 			formFieldShading: model.formFieldShading,
 			overrideTableStyleFontSizeAndJustification: model.overrideTableStyleFontSizeAndJustification,
@@ -938,6 +944,7 @@ export function adaptDocumentModel(
 			kind: 'paragraph',
 			id: paragraph.id,
 			...(!squeeze ? { squeezeJustifiedSpaces: false as const } : {}),
+			...(halfAverageSqueeze ? { squeezeSpacesToHalfAverage: true as const } : {}),
 			...(compatibility.generation === 'modern' ? { usePictureRunFontForLeading: true } : {}),
 			...(resolved.snapToGrid === false ? { snapToGrid: false as const } : {}),
 			...(forgetLastTab ? { forgetLastTabAlignment: true } : {}),

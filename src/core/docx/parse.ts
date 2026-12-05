@@ -307,6 +307,7 @@ export async function readPackage(
 	if (parts.allowHyphenationAtTrackBottom !== undefined)
 		model.allowHyphenationAtTrackBottom = parts.allowHyphenationAtTrackBottom;
 	if (parts.kinsoku) model.kinsoku = parts.kinsoku;
+	if (parts.characterSpacingControl) model.characterSpacingControl = parts.characterSpacingControl;
 	if (parts.mathDisplayAlignment !== undefined)
 		model.mathDisplayAlignment = parts.mathDisplayAlignment;
 	if (parts.footnotes) model.footnotes = parts.footnotes;

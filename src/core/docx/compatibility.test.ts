@@ -8,6 +8,8 @@ import {
 	keepsSpaceBeforePageBreak,
 	keepsWrappingFloatsAboveBottomMargin,
 	readCompatibilitySettings,
+	readPunctuationCompression,
+	squeezesSpacesToHalfAverageWidth,
 	usesModernFootnoteLayout,
 } from './compatibility';
 
@@ -128,5 +130,50 @@ describe('compatibilityProfile', () => {
 				true,
 			);
 		expect(autofitOverhangsCellMargins(compatibilityProfile({}))).toBe(true);
+	});
+});
+
+describe('squeezesSpacesToHalfAverageWidth (#751)', () => {
+	const settings = (value: string) =>
+		parseXml(
+			`<w:settings xmlns:w="${W}"><w:characterSpacingControl w:val="${value}"/></w:settings>`,
+		).documentElement;
+	const legacy = compatibilityProfile({ compatibilityMode: 14 });
+	const theme = { fontTheme: { eastAsia: 'minor' as const } };
+
+	it('reads only the settings that compress punctuation', () => {
+		expect(readPunctuationCompression(settings('compressPunctuation'))).toBe('compressPunctuation');
+		expect(readPunctuationCompression(settings('compressPunctuationAndJapaneseKana'))).toBe(
+			'compressPunctuationAndJapaneseKana',
+		);
+		expect(readPunctuationCompression(settings('doNotCompress'))).toBeUndefined();
+		expect(readPunctuationCompression(undefined)).toBeUndefined();
+	});
+
+	it('needs a legacy mode, punctuation compression and an East Asian theme default font', () => {
+		expect(squeezesSpacesToHalfAverageWidth(legacy, 'compressPunctuation', theme)).toBe(true);
+		expect(
+			squeezesSpacesToHalfAverageWidth(compatibilityProfile({}), 'compressPunctuation', {
+				fontTheme: { eastAsia: 'majorEastAsia' },
+			}),
+		).toBe(true);
+		expect(
+			squeezesSpacesToHalfAverageWidth(
+				compatibilityProfile({ compatibilityMode: 15 }),
+				'compressPunctuation',
+				theme,
+			),
+		).toBe(false);
+		expect(squeezesSpacesToHalfAverageWidth(legacy, undefined, theme)).toBe(false);
+		expect(
+			squeezesSpacesToHalfAverageWidth(legacy, 'compressPunctuation', {
+				fontTheme: { eastAsia: 'minorHAnsi' },
+			}),
+		).toBe(false);
+		expect(
+			squeezesSpacesToHalfAverageWidth(legacy, 'compressPunctuation', {
+				fontFamilyEastAsia: 'Times New Roman',
+			}),
+		).toBe(false);
 	});
 });

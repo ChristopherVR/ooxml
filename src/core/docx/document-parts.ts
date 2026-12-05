@@ -6,7 +6,12 @@ import type { Block, HeaderFooterSlots, Note, SectionProperties } from './model'
 import type { Twips } from './units';
 import { first, getW, parseReadOnly, type XmlElement } from './xml';
 import { readMathDisplayAlignment, type MathDisplayAlignment } from './equation';
-import { readCompatibilitySettings, type CompatibilitySettings } from './compatibility';
+import {
+	readCompatibilitySettings,
+	readPunctuationCompression,
+	type CompatibilitySettings,
+	type PunctuationCompression,
+} from './compatibility';
 import { onOffElement, parseTwips, parseUnsignedInteger } from './simple-types';
 import { parseKinsokuSettings } from './kinsoku-settings';
 import type { KinsokuSettings } from '../text/kinsoku';
@@ -51,6 +56,7 @@ interface SettingsInfo extends CompatibilitySettings {
 	consecutiveHyphenLimit?: number;
 	doNotHyphenateCaps?: boolean;
 	kinsoku?: KinsokuSettings;
+	characterSpacingControl?: PunctuationCompression;
 	mathDisplayAlignment?: MathDisplayAlignment | false;
 	footnoteNumFmt?: StNumberFormat;
 	endnoteNumFmt?: StNumberFormat;
@@ -68,6 +74,7 @@ function parseSettingsFromRoot(root: XmlElement | null | undefined): SettingsInf
 		'w:endnotePr/w:numFmt',
 	);
 	const kinsoku = parseKinsokuSettings(root);
+	const characterSpacingControl = readPunctuationCompression(root);
 	const mathDisplayAlignment = readMathDisplayAlignment(root);
 	const hyphenationZoneTwips = parseTwips(getW(first(root, 'hyphenationZone'), 'val'));
 	const consecutiveHyphenLimit = parseUnsignedInteger(
@@ -77,6 +84,7 @@ function parseSettingsFromRoot(root: XmlElement | null | undefined): SettingsInf
 	return {
 		...readCompatibilitySettings(first(root, 'compat')),
 		...(kinsoku ? { kinsoku } : {}),
+		...(characterSpacingControl ? { characterSpacingControl } : {}),
 		...(mathDisplayAlignment === undefined ? {} : { mathDisplayAlignment }),
 		evenAndOddHeaders: onOffElement(first(root, 'evenAndOddHeaders')) === true,
 		...(onOffElement(first(root, 'gutterAtTop')) === true ? { gutterAtTop: true } : {}),
@@ -133,6 +141,7 @@ export interface DocumentPartsResult extends CompatibilitySettings {
 	footnoteSeparators?: import('./model').DocumentModel['footnoteSeparators'];
 	endnotes?: Note[];
 	kinsoku?: KinsokuSettings;
+	characterSpacingControl?: PunctuationCompression;
 	footnoteNumFmt?: StNumberFormat;
 	endnoteNumFmt?: StNumberFormat;
 	evenAndOddHeaders?: boolean;
@@ -289,6 +298,9 @@ export async function parseDocumentParts(
 			? { allowHyphenationAtTrackBottom: settings.allowHyphenationAtTrackBottom }
 			: {}),
 		...(settings.kinsoku ? { kinsoku: settings.kinsoku } : {}),
+		...(settings.characterSpacingControl
+			? { characterSpacingControl: settings.characterSpacingControl }
+			: {}),
 		...(settings.mathDisplayAlignment === undefined
 			? {}
 			: { mathDisplayAlignment: settings.mathDisplayAlignment }),

@@ -2071,6 +2071,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the wrapping probes, including legacy left alignment and modern justification.
 - [ ] **P2** Word's justification near a line's fitting threshold is still approximated. Font
       substitutions can also shift line breaks.
+- [x] **P2** Before mode 15, a document that compresses punctuation
+      (`w:characterSpacingControl`) and takes its default East Asian font from the theme
+      (`w:eastAsiaTheme` `minorEastAsia` or `majorEastAsia` in `w:rPrDefault`) squeezes the spaces
+      of a line of any alignment to keep its last word, each space down to half its font's average
+      character width (`OS/2` `xAvgCharWidth`), and the kept line ends at the margin (#751).
+      Measured with Word 16 COM in modes 11, 12, 14 and with no mode: sweeps of the right indent by
+      1 twip put the limit within a twip of the rule for Times New Roman (regular and bold), Arial,
+      Arial Narrow, Georgia, Segoe UI, Verdana, Tahoma, Courier New, Calibri and Cambria
+      (`docx/layout/issue-751-legacy-space-squeeze.test.ts`).
+- [ ] **P2** The legacy punctuation-compression squeeze (#751) is unmeasured for a word after a
+      hyphen or dash, together with automatic hyphenation and on lines mixing fonts (each space
+      counts its own font's half average). Without a font file, the export knows the average only
+      of Times New Roman, Arial, Courier New, Calibri and Cambria, so other fonts keep their spaces
+      whole. The squeezed spaces are shrunk equally, not on Word's PDF device grid.
 - [x] **P2** Tab leaders in a text box with turned text (`w:bodyPr/@vert`): the dots sit on the
       page's grid along the line (cells of the dot advance from the page's top, or from the line's
       end when the text runs up), not on the box's own grid; measured on Word 16 PDFs of `vert`

@@ -5,6 +5,8 @@
 // 14 (2010) or 15 (2013 and later); a document without one is treated as legacy.
 import { children, first, getW, type XmlElement } from './xml';
 import { onOffElement, parseOnOff } from './simple-types';
+import type { RunFormatting } from './run-style-model';
+import { themeFontTarget } from './theme-model';
 
 export const WORD_COMPAT_URI = 'http://schemas.microsoft.com/office/word';
 
@@ -122,6 +124,38 @@ export function forgetsLastTabAlignment(profile: CompatibilityProfile): boolean 
 /** Word's modern justification can squeeze word spaces to fit an extra word. */
 export function squeezesJustifiedSpaces(profile: CompatibilityProfile): boolean {
 	return profile.generation === 'modern';
+}
+
+/** The `w:characterSpacingControl` values that compress punctuation (`doNotCompress` is the default). */
+export type PunctuationCompression = 'compressPunctuation' | 'compressPunctuationAndJapaneseKana';
+
+/** `w:settings/w:characterSpacingControl` when it compresses punctuation, else `undefined`. */
+export function readPunctuationCompression(
+	settings: XmlElement | null | undefined,
+): PunctuationCompression | undefined {
+	const value = settings ? getW(first(settings, 'characterSpacingControl'), 'val') : undefined;
+	return value === 'compressPunctuation' || value === 'compressPunctuationAndJapaneseKana'
+		? value
+		: undefined;
+}
+
+/**
+ * Before mode 15, a document that compresses punctuation and takes its default East Asian font
+ * from the theme lets every line, whatever its alignment, squeeze its spaces to keep its last word:
+ * each space may shrink down to half its font's average character width (`OS/2` `xAvgCharWidth`)
+ * (#751). Measured in Word 16 in modes 11, 12, 14 and with no mode, with `minorEastAsia` and
+ * `majorEastAsia`: an East Asian font named in the document defaults, a theme slot of another
+ * script (`minorHAnsi`), `doNotCompress` and mode 15 never squeeze; a run's own East Asian font
+ * changes nothing.
+ */
+export function squeezesSpacesToHalfAverageWidth(
+	profile: CompatibilityProfile,
+	characterSpacingControl: PunctuationCompression | undefined,
+	docDefaults: RunFormatting | undefined,
+): boolean {
+	if (profile.generation !== 'legacy' || !characterSpacingControl) return false;
+	const theme = docDefaults?.fontTheme?.eastAsia;
+	return theme !== undefined && themeFontTarget(theme, 'eastAsia') === 'eastAsia';
 }
 
 /**

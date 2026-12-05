@@ -239,6 +239,11 @@ export interface DocumentModel {
 	 * `w:noLineBreaksBefore`, `w:noLineBreaksAfter`); read only, settings.xml is saved as loaded.
 	 */
 	kinsoku?: import('../text/kinsoku').KinsokuSettings;
+	/**
+	 * `w:characterSpacingControl` in settings.xml when it compresses punctuation (absent for
+	 * `doNotCompress`, the default); read only, settings.xml is saved as loaded.
+	 */
+	characterSpacingControl?: import('./compatibility').PunctuationCompression;
 	/** Standalone equation alignment from math settings. False uses paragraph formatting. */
 	mathDisplayAlignment?: import('./equation').MathDisplayAlignment | false;
 	/** Custom separator stories, including explicitly empty separators. */

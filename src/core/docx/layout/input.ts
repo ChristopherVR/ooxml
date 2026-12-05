@@ -290,6 +290,12 @@ export interface LayoutParagraph {
 	/** Older Word compatibility modes wrap before tightening justified spaces. */
 	squeezeJustifiedSpaces?: false;
 	/**
+	 * Before mode 15, with punctuation compression and a theme East Asian default font: a line of
+	 * any alignment keeps its last word when its spaces, each shrunk down to half its font's average
+	 * character width, absorb the overflow (#751).
+	 */
+	squeezeSpacesToHalfAverage?: true;
+	/**
 	 * Compatibility modes before 15: a tab that reaches past the line's right limit stays on the
 	 * line, and the text after it goes on on that line, past the margin, up to the next line break.
 	 */

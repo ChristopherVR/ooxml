@@ -162,7 +162,8 @@ export function alignFragments(
 	const count = fragments.length;
 	if (!count) return fragments;
 	const natural = alignedTextWidth(fragments);
-	if (effectiveAlign === 'justify' && (!skipExpansion || (squeezed && natural > width)))
+	// A line fitted by squeezing its spaces fills its width whatever its alignment (#751).
+	if ((effectiveAlign === 'justify' && !skipExpansion) || (squeezed && natural > width))
 		return justify(fragments, width, afterTab, natural);
 	if (flushTab) {
 		const shift = Math.max(0, width - natural);

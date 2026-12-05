@@ -277,6 +277,9 @@ function measureParagraph(
 	let lineSpacePx = 0;
 	let lineSpaceShrinkUnits = 0;
 	let lineSpaceExpandUnits = 0;
+	// How far the line's spaces may shrink before mode 15, each to half its font's average
+	// character width (#751).
+	let lineSpaceHalfAverageShrinkPx = 0;
 	// Width of the tags on the line that Word does not count when it breaks it (#415).
 	let lineUncountedPx = 0;
 	const compressedLines = new Set<number>();
@@ -649,6 +652,7 @@ function measureParagraph(
 		lineSpacePx = 0;
 		lineSpaceShrinkUnits = 0;
 		lineSpaceExpandUnits = 0;
+		lineSpaceHalfAverageShrinkPx = 0;
 		lineUncountedPx = 0;
 		keepLeadingSpaces = false;
 		jump = undefined;
@@ -914,9 +918,11 @@ function measureParagraph(
 		// pre-subtracted here.
 		// Word squeezes a line to keep a word that follows a space, or the part of a word after a
 		// hyphen or dash (measured, #428), with a smaller budget for the part.
+		// Before mode 15 the squeeze can keep a word after a space on a line of any alignment (#751).
+		const halfAverageSqueeze = paragraph.squeezeSpacesToHalfAverage === true;
 		const beforePlaced =
-			effectiveAlign === 'justify' &&
-			paragraph.squeezeJustifiedSpaces !== false &&
+			(halfAverageSqueeze ||
+				(effectiveAlign === 'justify' && paragraph.squeezeJustifiedSpaces !== false)) &&
 			token.kind === 'word' &&
 			token.glue !== 'nonBreakingHyphen'
 				? tokenBeforeWord(tokenIndex)
@@ -932,22 +938,24 @@ function measureParagraph(
 		const overflowPx = token.kind === 'word' && !uncounted ? countedWidthPx + advance - limit : 0;
 		const squeezed =
 			overflowPx > 0 &&
-			(before?.kind === 'space'
-				? fitsJustifiedSqueeze(
-						overflowPx,
-						wholeWordPx(tokenIndex, advance),
-						lineSpaceShrinkUnits,
-						lineSpaceExpandUnits -
-							spaceExpandUnits(beforePlaced!.spaceRunPx ?? beforePlaced!.widthPx),
-					)
-				: before?.kind === 'word' && endsWithDash(before.text)
+			(halfAverageSqueeze
+				? before?.kind === 'space' && overflowPx <= lineSpaceHalfAverageShrinkPx + 1e-9
+				: before?.kind === 'space'
 					? fitsJustifiedSqueeze(
 							overflowPx,
 							wholeWordPx(tokenIndex, advance),
 							lineSpaceShrinkUnits,
-							lineSpaceExpandUnits,
+							lineSpaceExpandUnits -
+								spaceExpandUnits(beforePlaced!.spaceRunPx ?? beforePlaced!.widthPx),
 						)
-					: false);
+					: before?.kind === 'word' && endsWithDash(before.text)
+						? fitsJustifiedSqueeze(
+								overflowPx,
+								wholeWordPx(tokenIndex, advance),
+								lineSpaceShrinkUnits,
+								lineSpaceExpandUnits,
+							)
+						: false);
 		// Only a tab that goes to a custom stop, or that follows a right, centre or decimal tab on its
 		// line, stays on the line, and only when the first word after it ends before the page's right
 		// edge: otherwise the tab moves to the next line, as in mode 15.
@@ -1024,8 +1032,10 @@ function measureParagraph(
 			}
 			const carry = jump || !token.glue ? 0 : gluedCarry(tokens, tokenIndex, placedTokens(), true);
 			if (token.kind === 'word' && !jump) {
-				const hyphenSqueezePx =
-					before?.kind === 'space'
+				// How the legacy squeeze (#751) meets hyphenation is unmeasured: it leaves hyphens alone.
+				const hyphenSqueezePx = halfAverageSqueeze
+					? 0
+					: before?.kind === 'space'
 						? maxJustifiedSqueezePx(
 								wholeWordPx(tokenIndex, advance),
 								lineSpaceShrinkUnits,
@@ -1139,11 +1149,19 @@ function measureParagraph(
 			lineSpacePx += advance;
 			lineSpaceShrinkUnits += spaceShrinkUnits(advance);
 			lineSpaceExpandUnits += spaceExpandUnits(advance);
+			if (paragraph.squeezeSpacesToHalfAverage) {
+				const font = fonts[token.runIndex];
+				const average = font ? measurer.averageCharWidthOf?.(font) : undefined;
+				// Without the font's average Word's limit is unknown: the space keeps its width.
+				if (average !== undefined)
+					lineSpaceHalfAverageShrinkPx += Math.max(0, advance - average / 2);
+			}
 		} else if (token.kind === 'tab') {
 			// Only the spaces after a line's last tab may be squeezed (and stretched), as in Word (#442).
 			lineSpacePx = 0;
 			lineSpaceShrinkUnits = 0;
 			lineSpaceExpandUnits = 0;
+			lineSpaceHalfAverageShrinkPx = 0;
 		}
 	}
 	// A cell's terminal paragraph with no content consists solely of its end mark.
@@ -1179,6 +1197,7 @@ function measureParagraph(
 		if (
 			(effectiveAlign === 'center' || effectiveAlign === 'right') &&
 			splitAt === undefined &&
+			!squeezedLines.has(index) &&
 			!afterTabs.has(index) &&
 			!compress &&
 			ordered.length > 0 &&
