@@ -15,6 +15,7 @@ import type {
 import { pdfDate } from '../../pdf/write/pdf-archive';
 import type { PdfStructElement, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { DocxPdfBalloons } from './pdf-balloon-items';
+import { DocxPdfCommentPoints, type PointAnchor } from './pdf-comment-points';
 import type { DocxPdfBalloonFrame } from './pdf-balloons';
 import { documentListItems, type DocxPdfListItem } from './pdf-lists';
 import {
@@ -58,6 +59,7 @@ export class DocxPdfHooks {
 	readonly #bars = new DocxPdfChangeBars();
 	readonly #comments: Map<string, Comment>;
 	readonly #noted = new Set<string>();
+	readonly #points = new DocxPdfCommentPoints();
 	#page: PdfVectorPage | undefined;
 	#layout: LayoutPageBox | undefined;
 	/** The page's shrink to make room for the markup pane, if any. */
@@ -172,6 +174,7 @@ export class DocxPdfHooks {
 		const continued = (box.lines[0]?.sourceStart ?? 0) > 0;
 		this.#boxStart = { x, top: y, height: box.lines[0]?.heightPx ?? 0 };
 		this.options.balloons?.beginParagraph(paragraph, this.tagger.inArtifact);
+		this.#points.begin(paragraph, box, this.#boxStart);
 		if (this.tagger.active) {
 			const level = paragraph ? outlineLevel(paragraph, this.model.paragraphStyles) : undefined;
 			// A numbered heading stays a heading, its number part of its text, as Word tags it.
@@ -240,10 +243,18 @@ export class DocxPdfHooks {
 		const formatted = isFormatChanged(run, this.paragraphs.get(box.blockId));
 		if (isChanged(run) || formatted) this.#bars.add(lineTop, line.heightPx);
 		const balloons = this.options.balloons;
+		for (const [anchor, ids] of this.#points.fragment(fragment, x, lineTop, line.heightPx))
+			this.#pointComment(anchor, ids);
 		balloons?.fragment(run, fragment, x, lineTop, line.heightPx);
 		this.#comment(run, lineTop);
 		const marked = markupFragment(fragment, run);
 		return balloons ? balloons.style(marked, run) : marked;
+	}
+
+	/** A comment anchored at a point between characters (pdf-comment-points.ts). */
+	#pointComment(anchor: PointAnchor, ids: readonly string[]): void {
+		this.options.balloons?.point(ids, anchor);
+		this.#comment({ commentIds: [...ids] }, anchor.top);
 	}
 
 	#comment(run: { commentIds?: string[] } | undefined, lineTop: number): void {
@@ -294,6 +305,9 @@ export class DocxPdfHooks {
 	}
 
 	endParagraph(): void {
+		const points = this.#points.end();
+		if (this.markup && this.#page)
+			for (const [anchor, ids] of points) this.#pointComment(anchor, ids);
 		this.options.balloons?.endParagraph(this.#boxStart);
 		this.#link = undefined;
 		this.#marker = undefined;

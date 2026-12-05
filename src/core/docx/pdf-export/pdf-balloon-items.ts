@@ -186,6 +186,11 @@ export class DocxPdfBalloons {
 		current.lastEnd = Math.max(current.lastEnd, fragment.sourceEnd ?? 0);
 	}
 
+	/** Comments anchored at a point between characters, which no fragment carries. */
+	point(ids: readonly string[], anchor: Anchor): void {
+		if (this.active) for (const id of ids) this.#commentAnchor(id, anchor, 0);
+	}
+
 	/** The fragment with its comment range highlighted, while balloons are shown. */
 	style(fragment: LayoutFragment, run: TextRun | undefined): LayoutFragment {
 		if (!this.active || fragment.background || !fragment.text) return fragment;
