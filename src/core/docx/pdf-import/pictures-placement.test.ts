@@ -182,3 +182,141 @@ describe('PDF import picture in a column', () => {
 		expect(image?.anchored).toBeFalsy();
 	});
 });
+
+describe('PDF import picture beside text, with short lines under it', () => {
+	it('anchors a logo whose beside text stops with its rows, even when the lines under it end short', async () => {
+		const H = 842;
+		const rgb = new Uint8Array([0, 80, 160, 0, 80, 160, 0, 80, 160, 0, 80, 160]);
+		const line = (x: number, top: number, text: string) =>
+			`BT /F1 11 Tf ${x} ${H - top} Td (${text}) Tj ET`;
+		// A large logo at the top left, two lines beside it on the right, two short lines under it
+		// (they end well before the beside text starts), then the body, out of their reach.
+		const ops = [
+			`q 147 0 0 147 29 ${H - 182} cm /Im1 Do Q`,
+			line(354, 126, 'Lorem ipsum dolor'),
+			line(354, 167, 'Sit amet, 12 consectetur 2026'),
+			line(71, 194, 'Ref.: 123456 - Lorem ipsum'),
+			line(71, 207, 'Ref.:'),
+		];
+		for (let top = 290, n = 1; top <= 700; top += 14, n++)
+			ops.push(
+				line(71, top, `Body line ${n} of lorem ipsum dolor sit amet, consectetur adipiscing elit.`),
+			);
+		const pdf = buildPdf([
+			'<< /Type /Catalog /Pages 2 0 R >>',
+			'<< /Type /Pages /Count 1 /Kids [5 0 R] >>',
+			'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+			stream(
+				'/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8',
+				rgb,
+			),
+			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 ${H}] /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> /Contents 6 0 R >>`,
+			stream('', ops.join('\n')),
+		]);
+		const { model } = await importPdf(pdf);
+		const runs = model.blocks.flatMap((block) => (block.type === 'paragraph' ? block.runs : []));
+		const image = runs.find((r) => r.image)?.image;
+		expect(image).toBeDefined();
+		expect(image?.anchored).toBe(true);
+	});
+
+	it('anchors a logo when a centred title under it crosses the gap to the text beside it', async () => {
+		const H = 842;
+		const rgb = new Uint8Array([0, 80, 160, 0, 80, 160, 0, 80, 160, 0, 80, 160]);
+		const line = (x: number, top: number, text: string, size = 11) =>
+			`BT /F1 ${size} Tf ${x} ${H - top} Td (${text}) Tj ET`;
+		// The title's words reach the beside text's left edge: a next column seems to go on under
+		// the logo's rows, but the title crosses the gap, so there is no gutter.
+		const ops = [
+			`q 147 0 0 147 29 ${H - 182} cm /Im1 Do Q`,
+			line(354, 126, 'Lorem ipsum dolor'),
+			line(354, 167, 'Sit amet, 12 consectetur 2026'),
+			line(71, 194, 'Ref.: 123456 - Lorem ipsum'),
+			line(71, 207, 'Ref.:'),
+			line(199, 249, 'Lorem ipsum dolor sit', 14),
+			line(368, 249, '1234', 14),
+		];
+		for (let top = 290, n = 1; top <= 700; top += 14, n++)
+			ops.push(
+				line(71, top, `Body line ${n} of lorem ipsum dolor sit amet, consectetur adipiscing elit.`),
+			);
+		const pdf = buildPdf([
+			'<< /Type /Catalog /Pages 2 0 R >>',
+			'<< /Type /Pages /Count 1 /Kids [5 0 R] >>',
+			'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+			stream(
+				'/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8',
+				rgb,
+			),
+			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 ${H}] /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> /Contents 6 0 R >>`,
+			stream('', ops.join('\n')),
+		]);
+		const { model } = await importPdf(pdf);
+		const runs = model.blocks.flatMap((block) => (block.type === 'paragraph' ? block.runs : []));
+		expect(runs.find((r) => r.image)?.image?.anchored).toBe(true);
+	});
+});
+
+describe('PDF import picture in a column, beside ragged or indented text', () => {
+	const H = 842;
+	const twoColumnPage = (ops: string[]) =>
+		buildPdf([
+			'<< /Type /Catalog /Pages 2 0 R >>',
+			'<< /Type /Pages /Count 1 /Kids [5 0 R] >>',
+			'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+			stream(
+				'/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8',
+				new Uint8Array([0, 80, 160, 0, 80, 160, 0, 80, 160, 0, 80, 160]),
+			),
+			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 ${H}] /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> /Contents 6 0 R >>`,
+			stream('', ops.join('\n')),
+		]);
+	const line = (x: number, top: number, text: string) =>
+		`BT /F1 11 Tf ${x} ${H - top} Td (${text}) Tj ET`;
+	const imageOf = async (pdf: Uint8Array) => {
+		const { model } = await importPdf(pdf);
+		const runs = model.blocks.flatMap((block) => (block.type === 'paragraph' ? block.runs : []));
+		return runs.find((r) => r.image)?.image;
+	};
+
+	it('keeps a picture of the right column in the flow beside ragged lines of the left column', async () => {
+		const ops: string[] = [];
+		// Two columns (71 to 280 and 316 to 525); the picture fills the second between its lines,
+		// and the left column's lines beside it end short, well before the longer lines around them.
+		for (let top = 100, n = 1; top <= 600; top += 14, n++) {
+			const beside = top >= 300 && top <= 420;
+			ops.push(
+				line(
+					71,
+					top,
+					beside && n % 2 ? `Short line ${n}` : `Column text line number ${n} goes on here`,
+				),
+			);
+			if (!beside) ops.push(line(316, top, `Column text line number ${n} goes on here`));
+		}
+		ops.push(`q 200 0 0 90 316 ${H - 400} cm /Im1 Do Q`);
+		const image = await imageOf(twoColumnPage(ops));
+		expect(image).toBeDefined();
+		expect(image?.anchored).toBeFalsy();
+	});
+
+	it('keeps a picture of the left column in the flow beside an indented line of the next column', async () => {
+		const ops: string[] = [];
+		// The next column starts a paragraph beside the picture: its first line is indented.
+		for (let top = 100, n = 1; top <= 600; top += 14, n++) {
+			if (top < 300 || top > 420)
+				ops.push(line(71, top, `Column text line number ${n} goes on here`));
+			ops.push(
+				line(
+					top === 338 ? 340 : 316,
+					top,
+					top === 338 ? `Indented line ${n}` : `Column text line ${n}`,
+				),
+			);
+		}
+		ops.push(`q 200 0 0 90 71 ${H - 400} cm /Im1 Do Q`);
+		const image = await imageOf(twoColumnPage(ops));
+		expect(image).toBeDefined();
+		expect(image?.anchored).toBeFalsy();
+	});
+});
