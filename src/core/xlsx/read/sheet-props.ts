@@ -261,7 +261,10 @@ export function readPageSetup(
 		if (orientation && ORIENTATIONS.has(orientation))
 			page.orientation = orientation as 'portrait' | 'landscape';
 		const paper = numAttr(setup, 'paperSize');
-		if (paper !== undefined && paper !== 0) page.paperSize = paper;
+		// The schema default is 1 (Letter): Excel prints a sheet whose pageSetup omits paperSize on
+		// Letter, and takes the printer's paper only for zero or a sheet without pageSetup.
+		if (paper === undefined && att(setup, 'paperSize') === undefined) page.paperSize = 1;
+		else if (paper !== undefined && paper !== 0) page.paperSize = paper;
 		const scale = numAttr(setup, 'scale');
 		// Excel uses the default paper and zoom when these attributes are zero.
 		if (scale !== undefined && scale !== 0) page.scale = scale;

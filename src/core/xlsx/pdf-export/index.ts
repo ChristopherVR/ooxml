@@ -91,8 +91,11 @@ export interface XlsxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions
 	 */
 	locale?: string;
 	/**
-	 * Paper size code (`9` for A4, `1` for Letter) for sheets that save no `paperSize`, as Excel
-	 * takes it from the default printer. Sheets with a saved paper size keep it. Defaults to 1.
+	 * Paper size code (`9` for A4, `1` for Letter) for sheets without `<pageSetup>` or with
+	 * `paperSize="0"`, as Excel takes it from the default printer. A `<pageSetup>` that omits
+	 * `paperSize` means Letter, the schema default, as in Excel; sheets with a saved paper size keep
+	 * it, except a Letter sheet fit to pages, which Excel's PDF export fits onto A4 when this is 9.
+	 * Defaults to 1.
 	 */
 	defaultPaperSize?: number;
 }

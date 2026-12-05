@@ -190,8 +190,11 @@ font.
 Two options stand in for what Excel takes from the machine rather than the file. Without them the
 export assumes en-US and Letter, as before:
 
-- `defaultPaperSize` is the paper size code (`9` for A4, `1` for Letter) for sheets that save no
-  `paperSize`, as Excel takes it from the default printer. A sheet's own paper size always wins.
+- `defaultPaperSize` is the paper size code (`9` for A4, `1` for Letter) for sheets without a
+  `<pageSetup>` or with `paperSize="0"`, as Excel takes it from the default printer. A sheet's own
+  paper size always wins, and a `<pageSetup>` that omits `paperSize` means Letter (the schema
+  default), as Excel prints it whatever the printer. A Letter sheet fit to pages is fit onto A4
+  when `defaultPaperSize` is 9, as Excel's PDF export fits it onto an A4 printer's paper.
 - `locale` (a BCP 47 tag such as `de-DE`) sets the header and footer dates and the locale-aware
   parts of number formats: the decimal and group separators of `.` and `,` in a format code and of
   General (`#,##0.00` shows `1.800,00`), the short date of built-in formats 14 and 22 (`03.12.2026`)
