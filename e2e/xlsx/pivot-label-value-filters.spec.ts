@@ -72,7 +72,10 @@ test('adds a calculated field to an Excel report with calculated fields', async 
 	await loadFixture(page, 'calc-ratio');
 	await goToCell(page, 'D7');
 	await expect.poll(() => formulaBarValue(page)).toBe('8.7');
-	await openAnalyzeCommand(page, 'pivot.calculated-field');
+	await goToCell(page, 'A4');
+	await ribbon(page).getByRole('tab', { name: 'PivotTable Analyze' }).click();
+	await ribbon(page).getByRole('button', { name: 'Fields, Items & Sets', exact: true }).click();
+	await editor(page).getByRole('menuitem', { name: 'Calculated Field', exact: true }).click();
 	const dialog = editor(page).locator('[data-dialog="pivot-calculated-field"]');
 	await dialog.getByLabel('Name:', { exact: true }).fill('Double');
 	await dialog.getByLabel('Formula:', { exact: true }).fill('=Amount*2');
