@@ -5,6 +5,7 @@
  */
 import { composedWithin } from '../../composed';
 import { ribbonIcon } from './icons';
+import { centreInList, hideFromTopLayer, showInTopLayer } from '../../ribbon/top-layer';
 
 let closeOpen: (() => void) | undefined;
 let open: HTMLElement | undefined;
@@ -38,6 +39,7 @@ export function mountPopover(
 	pop.style.top = `${box.bottom + 2}px`;
 	const root = anchor.getRootNode();
 	(root instanceof ShadowRoot ? root : doc.body).append(pop);
+	showInTopLayer(pop);
 	const width = view?.innerWidth ?? 1024;
 	const limit = width - pop.offsetWidth - 8;
 	if (pop.offsetWidth && box.left > limit) pop.style.left = `${Math.max(4, limit)}px`;
@@ -63,6 +65,7 @@ export function mountPopover(
 		const restoreFocus = active !== null && pop.contains(active);
 		doc.removeEventListener('pointerdown', outside, true);
 		doc.removeEventListener('keydown', escape, true);
+		hideFromTopLayer(pop);
 		pop.remove();
 		expanded.setAttribute('aria-expanded', 'false');
 		closeOpen = open = undefined;
@@ -191,6 +194,6 @@ export function openList(
 	const selected =
 		pop.querySelector<HTMLElement>('[aria-selected="true"]') ??
 		pop.querySelector<HTMLElement>('[role="option"]');
-	selected?.scrollIntoView?.({ block: 'center' });
+	if (selected) centreInList(pop, selected);
 	selected?.focus({ preventScroll: true });
 }

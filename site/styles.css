@@ -904,7 +904,9 @@ body[data-layout='office'] #actions-more {
 	min-height: 0;
 	background: var(--surface);
 	color: var(--text);
-	contain: layout style;
+	/* Style containment only: layout containment would make this host the containing block of
+	   every fixed-position popup inside the editors, offsetting ribbon drop-downs by its origin. */
+	contain: style;
 }
 .document-loading {
 	display: grid;

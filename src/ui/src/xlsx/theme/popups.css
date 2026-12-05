@@ -12,6 +12,13 @@
 	font: var(--office-font-size-sm, 12px)/var(--office-line-height, 1.4)
 		var(--xve-font, var(--office-font, system-ui, sans-serif));
 }
+/* In the top layer (ribbon/top-layer.ts) the UA's popover rules would centre and restyle it;
+   :where keeps this no stronger than the base rule so the variants below still win. */
+.ribbon-popover:where([popover]) {
+	inset: auto;
+	margin: 0;
+	overflow: visible;
+}
 .ribbon-popover.ribbon-menu-list,
 .ribbon-popover.ribbon-list {
 	display: flex;

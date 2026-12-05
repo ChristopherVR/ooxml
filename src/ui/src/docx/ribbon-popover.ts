@@ -1,6 +1,7 @@
 import { localeOf, translate } from './localization';
 import { swatchColor } from 'ooxml-core/docx/ui';
 import { composedWithin } from '../composed';
+import { centreInList, hideFromTopLayer, showInTopLayer } from '../ribbon/top-layer';
 
 let close: (() => void) | undefined;
 let popoverIds = 0;
@@ -30,6 +31,7 @@ export function mountPopover(
 	pop.style.top = `${box.bottom + 2}px`;
 	const root = anchor.getRootNode();
 	(root instanceof ShadowRoot ? root : document.body).append(pop);
+	showInTopLayer(pop);
 	if (align === 'end') pop.style.left = `${Math.max(4, box.right - pop.offsetWidth)}px`;
 	// Keep the whole popover on screen, whichever side of its anchor it opens toward.
 	const left = parseFloat(pop.style.left) || 0;
@@ -58,6 +60,7 @@ export function mountPopover(
 	close = () => {
 		document.removeEventListener('pointerdown', outside, true);
 		document.removeEventListener('keydown', escape, true);
+		hideFromTopLayer(pop);
 		pop.remove();
 		if (wasExpanded === null) expanded.removeAttribute('aria-expanded');
 		else expanded.setAttribute('aria-expanded', wasExpanded);
@@ -142,6 +145,9 @@ export function openListPopover(
 	});
 	if (!mountPopover(anchor, pop, anchor.querySelector('input') ?? anchor)) return;
 	const selected = buttons.find((item) => item.getAttribute('aria-selected') === 'true');
-	(selected ?? buttons[0])?.scrollIntoView?.({ block: 'center' });
-	(selected ?? buttons[0])?.focus({ preventScroll: true });
+	const target = selected ?? buttons[0];
+	if (target) {
+		centreInList(pop, target);
+		target.focus({ preventScroll: true });
+	}
 }

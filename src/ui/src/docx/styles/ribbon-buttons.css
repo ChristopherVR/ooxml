@@ -88,6 +88,14 @@
 	background: var(--surface);
 	box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
 }
+/* In the top layer (ribbon/top-layer.ts) the UA's popover rules would centre and restyle it;
+   :where keeps this no stronger than the base rule so the variants below still win. */
+.ribbon-popover:where([popover]) {
+	inset: auto;
+	margin: 0;
+	overflow: visible;
+	color: inherit;
+}
 .ribbon-popover .swatch {
 	width: 22px;
 	height: 22px;
