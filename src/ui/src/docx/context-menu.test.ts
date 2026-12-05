@@ -104,4 +104,36 @@ describe('context menu', () => {
 		);
 		expect(run).not.toHaveBeenCalled();
 	});
+
+	it('stays open through the scroll that follows the right click, then closes on a later one', () => {
+		const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+		const { menu } = setup();
+		menu.open(10, 20);
+		now.mockReturnValue(1100);
+		window.dispatchEvent(new Event('scroll'));
+		expect(menu.isOpen).toBe(true);
+		now.mockReturnValue(2000);
+		window.dispatchEvent(new Event('scroll'));
+		expect(menu.isOpen).toBe(false);
+		now.mockRestore();
+	});
+
+	it('opens from a right click on the print layout pages', () => {
+		vi.useFakeTimers();
+		const { menu } = setup();
+		const canvas = document.body.lastElementChild as HTMLElement;
+		const pages = document.createElement('div');
+		pages.className = 'dve-print-pages';
+		const text = document.createElement('span');
+		text.className = 'dve-print-text';
+		pages.append(text);
+		canvas.append(pages);
+		const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+		text.dispatchEvent(event);
+		expect(event.defaultPrevented).toBe(true);
+		vi.runAllTimers();
+		expect(menu.isOpen).toBe(true);
+		menu.close(false);
+		vi.useRealTimers();
+	});
 });

@@ -234,6 +234,18 @@ export function createPrintEditingBridge(
 		return select(target.blockId, target.offset, false, sideOf(line, target));
 	}
 
+	/** A right click moves the caret there, as Word does, unless it lands inside the selection. */
+	function placeForMenu(event: PointerEvent) {
+		if (event.target instanceof Element && event.target.closest('[data-read-only="true"]')) return;
+		const target = hit(event);
+		const view = getView();
+		if (!target || !view || view.isDestroyed) return;
+		const at = position(target.blockId, target.offset);
+		const { from, to, empty } = view.state.selection;
+		if (at === undefined || (!empty && at >= from && at <= to)) return;
+		select(target.blockId, target.offset, false, target.affinity);
+	}
+
 	function extendAt(x: number, y: number) {
 		const view = getView();
 		if (!view || view.isDestroyed) return;
@@ -262,6 +274,7 @@ export function createPrintEditingBridge(
 	pages.addEventListener(
 		'pointerdown',
 		(event) => {
+			if (active && event.button === 2) return placeForMenu(event);
 			if (!active || event.button !== 0) return;
 			if (event.target instanceof Element && event.target.closest('[data-read-only="true"]')) {
 				getView()?.dom.blur();

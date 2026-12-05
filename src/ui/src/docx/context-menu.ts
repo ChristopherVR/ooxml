@@ -67,6 +67,15 @@ export interface ContextMenu {
 /** Browsers may also fire `contextmenu` for the key that we already handled; ignore that echo. */
 const KEY_ECHO_MS = 500;
 
+/**
+ * A right click moves the caret, and the editor then scrolls it into view a frame or two after
+ * the menu opened. Scrolls this soon after opening are that echo, not the user moving away.
+ */
+const SCROLL_SETTLE_MS = 300;
+
+/** Where a right click opens the menu: the editing surface, or the print layout's pages. */
+const MENU_SURFACE = '.ProseMirror, .dve-print-pages';
+
 export function createContextMenu(host: ContextMenuHost): ContextMenu {
 	let menu: (HTMLElement & { state: OfficeMenuState }) | undefined;
 	let disposeDismiss: (() => void) | undefined;
@@ -107,14 +116,18 @@ export function createContextMenu(host: ContextMenuHost): ContextMenu {
 
 	const watchDismissal = () => {
 		const dismiss = () => close(false);
-		window.addEventListener('scroll', dismiss, true);
+		const openedAt = performance.now();
+		const scrolled = () => {
+			if (performance.now() - openedAt >= SCROLL_SETTLE_MS) dismiss();
+		};
+		window.addEventListener('scroll', scrolled, true);
 		// `scroll` is not composed, so the shadow-tree canvas needs its own listener.
-		host.target.addEventListener('scroll', dismiss);
+		host.target.addEventListener('scroll', scrolled);
 		window.addEventListener('resize', dismiss);
 		window.addEventListener('blur', dismiss);
 		return () => {
-			window.removeEventListener('scroll', dismiss, true);
-			host.target.removeEventListener('scroll', dismiss);
+			window.removeEventListener('scroll', scrolled, true);
+			host.target.removeEventListener('scroll', scrolled);
 			window.removeEventListener('resize', dismiss);
 			window.removeEventListener('blur', dismiss);
 		};
@@ -180,7 +193,7 @@ export function createContextMenu(host: ContextMenuHost): ContextMenu {
 	};
 
 	host.target.addEventListener('contextmenu', (event) => {
-		if (!(event.target as Element).closest?.('.ProseMirror')) return;
+		if (!(event.target as Element).closest?.(MENU_SURFACE)) return;
 		event.preventDefault();
 		if (performance.now() - keyOpenedAt < KEY_ECHO_MS) return;
 		const view = host.view();

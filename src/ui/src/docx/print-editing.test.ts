@@ -77,6 +77,27 @@ describe('ProseMirror print input bridge', () => {
 		view.destroy();
 	});
 
+	it('moves the caret on a right click outside the selection and keeps a selection it hits', () => {
+		const { bridge, pages, view } = setup(1);
+		const rightClick = () =>
+			pages.querySelector('.dve-print-page')!.dispatchEvent(
+				new MouseEvent('pointerdown', {
+					bubbles: true,
+					cancelable: true,
+					button: 2,
+					clientX: 400,
+					clientY: 300,
+				}),
+			);
+		rightClick();
+		expect(view.state.selection.head).toBe(2);
+		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 4)));
+		rightClick();
+		expect([view.state.selection.from, view.state.selection.to]).toEqual([1, 4]);
+		bridge.destroy();
+		view.destroy();
+	});
+
 	it('uses the existing editor selection and rejects unknown stories', () => {
 		const { bridge, view } = setup();
 		expect(bridge.select('body', 2)).toBe(true);
