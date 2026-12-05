@@ -12,6 +12,7 @@ import { nestedFrameProfile, tableFrameWidth } from './nested-frame-profile';
 import { cellParagraphs } from './table-cell-layout';
 import { alignMergedCells, MergedRowPlan } from './table-merged-rows';
 import { deferRotatedCellText, layOutRotatedCellText } from './table-rotated-text';
+import { placeRotatedTableCells, type RotatedTableCell } from './rotated-table-cell-layout';
 import { tableKeepNext } from './table-keep-next';
 import { FLOATING_TABLE_MIN_SIDE_WIDTH_PX } from './wrap';
 import type { PageCursor } from './page-cursor';
@@ -133,6 +134,7 @@ export function placeFloatingTable(
 	const bottomBorders: number[] = [];
 	const merged = new MergedRowPlan(table.rows);
 	const sources = new WeakMap<LayoutTableRowBox, LayoutTableRow>();
+	const rotatedCells = new WeakMap<LayoutTableRowBox, ReadonlyMap<number, RotatedTableCell>>();
 	let heightPx = 0;
 	for (const [index, source] of table.rows.entries()) {
 		merged.plan(
@@ -172,6 +174,7 @@ export function placeFloatingTable(
 		};
 		rows.push(rowBox);
 		bottomBorders.push(layout.borderBottomPx ?? 0);
+		if (layout.rotatedCells) rotatedCells.set(rowBox, layout.rotatedCells);
 		if (source.cells.some((cell) => cell.textRotation)) sources.set(rowBox, source);
 		heightPx += layout.heightPx;
 		borders.record(layout.borderBottomPx);
@@ -251,6 +254,7 @@ export function placeFloatingTable(
 		topPx = position.yPx;
 	} else topPx = adjusted;
 	alignMergedCells(rows);
+	placeRotatedTableCells(rows, rotatedCells, measurer, note);
 	layOutRotatedCellText(rows, sources, measurer, note);
 	const place = (
 		x: number,

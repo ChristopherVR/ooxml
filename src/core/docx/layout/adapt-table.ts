@@ -418,7 +418,6 @@ export function adaptTable(
 					defaultParagraphStyle,
 				);
 				const textRotation =
-					!table.floating &&
 					parentLayout === undefined &&
 					cellBlocks.every(
 						(block) =>
