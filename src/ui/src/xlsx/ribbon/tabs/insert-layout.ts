@@ -5,7 +5,13 @@ import { shapeGallery } from '../../commands/insert-shapes';
 import { CHART_TYPES } from '../../commands/insert';
 import { MARGIN_PRESETS, PAPER_SIZES } from 'ooxml-core/xlsx/ui';
 import { icon } from 'ooxml-core/xlsx/ui';
-import { themeFontItems, themePaletteItems, themePresetItems } from 'ooxml-core/xlsx/ui';
+import {
+	loadThemeEffectItems,
+	themeEffectItems,
+	themeFontItems,
+	themePaletteItems,
+	themePresetItems,
+} from 'ooxml-core/xlsx/ui';
 
 const sep: RibbonMenuItem = { separator: true };
 const fitOptions = [
@@ -158,6 +164,12 @@ export function pageLayoutTab(): RibbonTab {
 					{ kind: 'gallery', command: 'page.themes', items: themePresetItems },
 					{ kind: 'gallery', command: 'page.theme-colors', items: themePaletteItems },
 					{ kind: 'gallery', command: 'page.theme-fonts', items: themeFontItems },
+					{
+						kind: 'gallery',
+						command: 'page.theme-effects',
+						items: themeEffectItems,
+						loadItems: loadThemeEffectItems,
+					},
 				],
 			},
 			{

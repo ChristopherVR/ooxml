@@ -69,4 +69,22 @@ describe('theme XML writing and round-trip', () => {
 		expect(patched).toContain('val="B01513"');
 		expect(patched).toContain('typeface="Verdana"');
 	});
+
+	it('saves Page Layout > Effects into the theme part and keeps it on reload', async () => {
+		const { loadThemeEffectPreset } = await import('../ui/ribbon/tabs/theme-effects');
+		const loaded = await loadXlsx(await saveXlsx(createWorkbook()));
+		const glow = (await loadThemeEffectPreset('Glow Edge'))!;
+		expect(createEditSession(loaded).setTheme({ formatScheme: glow })).toBe(true);
+		const reloaded = await loadXlsx(await saveXlsx(loaded));
+		expect(reloaded.theme.formatScheme?.name).toBe('Glow Edge');
+		const kinds = (styles = glow.effectStyles) =>
+			styles.map((style) => style.effects?.effects.map((effect) => effect.kind));
+		expect(kinds(reloaded.theme.formatScheme?.effectStyles)).toEqual(kinds());
+		// Unchanged colours and fonts with a changed scheme still patch the source part.
+		const source = defaultThemeXml(createWorkbook().theme);
+		const patched = themePart({ ...createWorkbook().theme, formatScheme: glow }, source)!;
+		expect(patched).toContain('<a:fmtScheme name="Glow Edge"');
+		expect(patched.match(/<a:fmtScheme/g)).toHaveLength(1);
+		expect(themePart(createWorkbook().theme, source)).toBeUndefined();
+	});
 });

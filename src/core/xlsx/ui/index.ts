@@ -63,6 +63,7 @@ export * from './ribbon/parts';
 export * from './ribbon/tab-api';
 export * from './ribbon/tabs/review-view';
 export * from './ribbon/tabs/theme-palette';
+export { loadThemeEffectItems, themeEffectItems } from './ribbon/tabs/theme-effects';
 export * from './ribbon/tell-me';
 export * from './selection';
 export * from './theme/css-vars';

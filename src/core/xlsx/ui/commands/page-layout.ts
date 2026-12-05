@@ -1,4 +1,4 @@
-// Page Layout tab: workbook themes (themes, colours, fonts), margins, orientation, paper size,
+// Page Layout tab: workbook themes (themes, colours, fonts, effects), margins, orientation, paper size,
 // print area, the Page Setup dialog and the Sheet Options (gridlines and headings, view and print).
 import {
 	findThemeColorPreset,
@@ -8,6 +8,7 @@ import {
 } from '../../index';
 import type { Command } from '../commands';
 import type { EditorContext } from '../context';
+import { loadThemeEffectPreset } from '../ribbon/tabs/theme-effects';
 import { icon } from './icons';
 import { printScalingCommands } from './print-scaling';
 import { editing, target, viewing } from './util';
@@ -100,6 +101,18 @@ export function pageLayoutCommands(): Command[] {
 						`Theme Fonts: ${preset.label}`,
 					);
 				}
+			},
+		}),
+		editing({
+			id: 'page.theme-effects',
+			label: 'Theme Effects',
+			icon: icon('themeEffects'),
+			lock: false,
+			run: async (ctx, arg) => {
+				const formatScheme = await loadThemeEffectPreset(arg);
+				const t = target(ctx);
+				if (t && formatScheme)
+					t.session.setTheme({ formatScheme }, `Theme Effects: ${String(arg)}`);
 			},
 		}),
 		editing({

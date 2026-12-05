@@ -766,8 +766,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** Changing the workbook theme: Page Layout > Themes, Colors and Fonts apply built-in
       Office presets and colour/font schemes undoably (`xlsx/theme-presets.ts`, `edit/theme.ts`,
       `ui/commands/page-layout.ts`, `write/theme.ts`; verified in `edit/theme.test.ts`,
-      `write/theme.test.ts` and `ui/commands/page-layout.test.ts`). Theme Effects presets remain
-      open.
+      `write/theme.test.ts` and `ui/commands/page-layout.test.ts`). Theme Effects applies the
+      Office effect schemes captured from Word (`drawingml/theme-effect-presets.ts`, loaded on
+      demand by `ui/ribbon/tabs/theme-effects.ts`) and saves them in the theme part; Grunge
+      Texture, whose scheme uses a picture fill, is not offered.
 - [ ] **P1** Form controls cannot be moved or resized and buttons run no macros; a drop shadow is
       the only shape effect (no 3-D), pattern fills are drawn in their foreground colour, picture
       fills are not drawn, and gradients are linear only (`src/core/xlsx/layout/shape-paint.ts`).

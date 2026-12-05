@@ -8,6 +8,7 @@ import {
 } from '../../index';
 import type { EditorContext } from '../context';
 import { themeFontItems, themePaletteItems, themePresetItems } from '../ribbon/tabs/theme-palette';
+import { loadThemeEffectItems, themeEffectItems } from '../ribbon/tabs/theme-effects';
 import { pageLayoutCommands } from './page-layout';
 
 function makeContext(withWorkbook = true) {
@@ -82,5 +83,20 @@ describe('Page Layout theme commands and galleries', () => {
 			expect(cmd.editing).toBe(true);
 			expect(cmd.enabled?.(ctx)).toBe(false);
 		}
+	});
+
+	it('applies the Office theme effect schemes, loaded on demand, with undo', async () => {
+		const { wb, session, ctx } = makeContext();
+		const command = pageLayoutCommands().find((cmd) => cmd.id === 'page.theme-effects')!;
+		expect(themeEffectItems(ctx).map((item) => item.id)).toContain('Riblet');
+		const items = await loadThemeEffectItems(ctx);
+		expect(items).toHaveLength(themeEffectItems(ctx).length);
+		expect(items.find((item) => item.id === 'Extreme Shadow')?.preview).toContain('feDropShadow');
+		await command.run(ctx, 'Extreme Shadow');
+		expect(wb.theme.formatScheme?.name).toBe('Extreme Shadow');
+		await command.run(ctx, 'Not a preset');
+		expect(wb.theme.formatScheme?.name).toBe('Extreme Shadow');
+		expect(session.undo()).toBe(true);
+		expect(wb.theme.formatScheme).toBeUndefined();
 	});
 });

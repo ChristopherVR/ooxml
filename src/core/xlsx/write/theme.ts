@@ -1,4 +1,12 @@
-import { NS, buildXml, elements, first, parseXml } from '../../xml/index';
+import {
+	NS,
+	buildXml,
+	elements,
+	first,
+	parseXml,
+	type XmlDocument,
+	type XmlElement,
+} from '../../xml/index';
 import type { ThemePalette } from '../model';
 import { drawingThemeFormatSchemeXml } from '../../drawingml/format-scheme';
 import { OFFICE_FORMAT_SCHEME_XML } from '../office-format-scheme';
@@ -29,14 +37,27 @@ export function defaultThemeXml(theme: ThemePalette): string {
 	);
 }
 
+/** Swaps the source's `a:fmtScheme` (Page Layout > Effects) for `xml`, or appends it. */
+function replaceFormatScheme(doc: XmlDocument, themeElements: XmlElement, xml: string): void {
+	const replacement = doc.importNode(parseXml(xml).documentElement, true);
+	const existing = first(themeElements, 'fmtScheme', NS.a);
+	if (existing) themeElements.replaceChild(replacement, existing);
+	else themeElements.insertBefore(replacement, first(themeElements, 'extLst', NS.a) ?? null);
+}
+
 /**
  * The theme part to write: the source bytes when the palette and fonts are unchanged, the
- * source with its colour scheme and Latin fonts patched otherwise, or a new default theme.
+ * source with its colour scheme, Latin fonts and format scheme patched otherwise, or a new default theme.
  */
 export function themePart(theme: ThemePalette, sourceXml: string | undefined): string | undefined {
 	if (!sourceXml) return defaultThemeXml(theme);
 	const current = parseTheme(sourceXml);
+	const formatXml = theme.formatScheme && drawingThemeFormatSchemeXml(theme.formatScheme);
+	const formatChanged =
+		formatXml !== undefined &&
+		(!current.formatScheme || drawingThemeFormatSchemeXml(current.formatScheme) !== formatXml);
 	if (
+		!formatChanged &&
 		current.majorFont === theme.majorFont &&
 		current.minorFont === theme.minorFont &&
 		current.colors.join() === theme.colors.map((c) => c.slice(-6).toUpperCase()).join()
@@ -44,6 +65,7 @@ export function themePart(theme: ThemePalette, sourceXml: string | undefined): s
 		return undefined;
 	const doc = parseXml(sourceXml, { label: 'XLSX theme' });
 	const themeElements = first(doc.documentElement, 'themeElements', NS.a);
+	if (formatChanged && themeElements) replaceFormatScheme(doc, themeElements, formatXml);
 	const scheme = first(themeElements, 'clrScheme', NS.a);
 	if (!scheme) return defaultThemeXml(theme);
 	const slotSet = new Set<string>(THEME_COLOR_SLOTS);
