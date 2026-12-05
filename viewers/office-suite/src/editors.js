@@ -509,7 +509,11 @@ export async function blankDocument(kind) {
 	if (kind === 'pptx') {
 		const { PresentationBuilder } = await import('ooxml-core/pptx');
 		const { handler, data } = await PresentationBuilder.create({ initialSlideCount: 1 });
-		return handler.save(data.slides);
+		try {
+			return await handler.save(data.slides);
+		} finally {
+			handler.dispose?.();
+		}
 	}
 	if (kind === 'vsdx') return (await import('ooxml-core/visio')).createVsdx();
 	throw new Error(`Cannot create a blank ${kind} file.`);

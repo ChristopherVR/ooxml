@@ -112,6 +112,19 @@ jobs:
       - name: Packages open only through the zip guard
         run: node scripts/checks/check-zip-open.mjs
 
+  # The code scanning patterns (scripts/lint/security-plugin.mjs and eslint-plugin-regexp) on every
+  # tracked file, held to scripts/lint/security-baseline.json, which may only shrink.
+  security-lint:
+    needs: plan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: bun run lint:security --format=github
+
   typecheck-strict:
     needs: plan
     if: fromJSON(needs.plan.outputs.plan).typecheck.strict
@@ -973,6 +986,7 @@ jobs:
       [
         plan,
         lint,
+        security-lint,
         style,
         typecheck-strict,
         typecheck-pptx,

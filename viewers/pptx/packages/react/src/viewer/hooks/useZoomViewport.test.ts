@@ -11,12 +11,7 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
-import {
-	MIN_ZOOM_SCALE,
-	MAX_ZOOM_SCALE,
-	MIN_ELEMENT_SIZE,
-	ZOOM_TO_SELECTION_PADDING,
-} from '../constants';
+import { MIN_ZOOM_SCALE, MAX_ZOOM_SCALE, MIN_ELEMENT_SIZE } from '../constants';
 import { useZoomViewport } from './useZoomViewport';
 import type { UseZoomViewportResult } from './useZoomViewport';
 

@@ -4,8 +4,8 @@
 import { encodeBase64 } from '../../digest/base64';
 import { imageContentType } from '../../drawingml/image-content-type';
 import { METAFILE_PICTURE_OPTIONS, isMetafilePicture } from '../../drawingml/metafile-picture';
-import { escapeAttr } from '../write/xml-out';
 import type { FormControlObject } from '../model';
+import { escapeSvg } from './svg-escape';
 
 /** The preview picture as a `data:` URL at about `width` by `height` pixels, if it can be read. */
 export async function controlPreviewDataUrl(
@@ -35,13 +35,23 @@ export async function controlPreviewDataUrl(
 	}
 }
 
-/** SVG markup that draws an ActiveX control's preview picture over its `w` by `h` box. */
+function side(value: number): string {
+	const n = Number(value);
+	return String(Number.isFinite(n) && n > 0 ? n : 1);
+}
+
+/** SVG that draws a control's preview over its `w` by `h` box; every value is escaped. */
 export function controlPreviewSvg(
 	control: FormControlObject,
 	href: string,
 	w: number,
 	h: number,
 ): string {
-	const label = escapeAttr(control.name ?? 'ActiveX control');
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${label}"><image href="${escapeAttr(href)}" width="${w}" height="${h}" preserveAspectRatio="none"/></svg>`;
+	const name: unknown = control.name;
+	const url: unknown = href;
+	const label = escapeSvg(typeof name === 'string' ? name : 'ActiveX control');
+	const link = escapeSvg(typeof url === 'string' ? url : '');
+	const width = escapeSvg(side(w));
+	const height = escapeSvg(side(h));
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><image href="${link}" width="${width}" height="${height}" preserveAspectRatio="none"/></svg>`;
 }

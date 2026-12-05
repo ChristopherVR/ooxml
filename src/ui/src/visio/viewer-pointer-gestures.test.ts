@@ -20,6 +20,20 @@ it('pans empty paper with touch without selecting or editing shapes', async () =
 	expect(ui.svg.querySelector('[data-selection-marquee]')).toBeNull();
 	ui.dispose();
 });
+it('keeps a touch pan through redraws of the same view and ends it when the view changes', async () => {
+	const ui = await pointerViewer();
+	ui.viewport.scrollLeft = 100;
+	ui.viewport.scrollTop = 100;
+	ui.pointer('pointerdown', ui.svg, 10, 10, { pointerType: 'touch' });
+	ui.redraw();
+	ui.pointer('pointermove', ui.viewport, 10, -20, { pointerType: 'touch' });
+	expect(ui.viewport.scrollTop).toBe(130);
+	ui.controller.setZoom(2);
+	ui.pointer('pointermove', ui.viewport, 10, -40, { pointerType: 'touch' });
+	expect(ui.viewport.scrollTop).toBe(130);
+	ui.pointer('pointerup', ui.viewport, 10, -40, { pointerType: 'touch' });
+	ui.dispose();
+});
 it('previews one common translation, commits exactly one batch and retains selection through source history', async () => {
 	const ui = await pointerViewer();
 	ui.select(['2', '1']);

@@ -119,6 +119,9 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 				type: 'touchMove',
 				touchPoints: [{ x: px, y: py - i * 3 }],
 			});
+			// A face that finishes loading redraws the canvas mid-gesture; the pan must survive it.
+			if (i === 3)
+				await page.evaluate(() => document.fonts.dispatchEvent(new Event('loadingdone')));
 			await page.waitForTimeout(25);
 		}
 		await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });

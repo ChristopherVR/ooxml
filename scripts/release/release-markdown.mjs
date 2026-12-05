@@ -44,7 +44,8 @@ export function plainText(md) {
 }
 
 const SAFE_URL = /^(?:https?:|mailto:|#|\.{0,2}\/|[\w.-]+(?:[/#?]|$))/i;
-const safeUrl = (url) => (SAFE_URL.test(url) && !/^\s*javascript:/i.test(url) ? url : '#');
+// An allow-list: a `javascript:`, `vbscript:` or `data:` URL matches none of its forms.
+const safeUrl = (url) => (SAFE_URL.test(url) ? url : '#');
 
 /** Inline Markdown to HTML. `ctx.link(url, kind)` may rewrite link (`a`) and image (`img`) URLs. */
 export function renderInline(md, ctx = {}) {

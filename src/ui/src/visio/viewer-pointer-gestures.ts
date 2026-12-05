@@ -38,6 +38,8 @@ export class ViewerPointerGestures {
 	#request = 0;
 	#cancelClick = false;
 	#cancelPan: (() => void) | undefined;
+	/** What the running pan scrolls over: a redraw of the same view leaves the pan running. */
+	#panView: Pick<ViewerState, 'document' | 'pageIndex' | 'zoom'> | undefined;
 	#rafId: number | undefined;
 	#pendingMove:
 		| { drag: Gesture; point: VisioPagePoint; shiftKey: boolean; altKey: boolean }
@@ -75,7 +77,18 @@ export class ViewerPointerGestures {
 		return this.#touch.zoom;
 	}
 	render(state: ViewerState): void {
-		this.#cancelPan?.();
+		// Fonts, charts and ribbon growth redraw the canvas at any moment. Only a different page,
+		// drawing or zoom, a load or another tool ends the pan.
+		const view = this.#panView;
+		if (
+			!view ||
+			view.document !== state.document ||
+			view.pageIndex !== state.pageIndex ||
+			view.zoom !== state.zoom ||
+			state.loading ||
+			!this.options.active()
+		)
+			this.#cancelPan?.();
 		if (this.#drag && !this.#current(this.#drag, state)) this.#cancel();
 	}
 	wire(): () => void {
@@ -144,6 +157,8 @@ export class ViewerPointerGestures {
 		// A finger on empty paper pans; shape bodies keep their editing gesture.
 		if (!group && touch) {
 			this.#cancelPan?.();
+			const { document, pageIndex, zoom } = state;
+			this.#panView = { document, pageIndex, zoom };
 			this.#cancelPan = trackPointerPan(
 				this.viewport,
 				event,
@@ -152,6 +167,7 @@ export class ViewerPointerGestures {
 				},
 				() => {
 					this.#cancelPan = undefined;
+					this.#panView = undefined;
 				},
 			);
 			event.preventDefault();

@@ -13,5 +13,11 @@
 		"import/no-unassigned-import": "off",
 		"no-useless-escape": "off"
 	},
-	"ignorePatterns": ["dist/", ".release-types/", "node_modules/", "**/dist/**"]
+	"ignorePatterns": [
+		"dist/",
+		".release-types/",
+		"node_modules/",
+		"**/dist/**",
+		"server/validator.generated.mjs"
+	]
 }

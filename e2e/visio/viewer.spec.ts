@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { exportSvgCommand, loadSampleTemplate, zoomPreset } from './ribbon';
-import { openDemo } from './demo-page';
+import { openDemo, sampleSettled } from './demo-page';
 
 test('sample supports page navigation, zoom, selection and compatibility notes', async ({
 	page,
@@ -85,6 +85,9 @@ test('back and forward navigation leave a working viewer', async ({ page }) => {
 	await page.goto('/');
 	await expect(page).toHaveURL(/\/$/);
 	await page.goBack();
+	// Unless the back/forward cache restores it, the demo loads again and the sample package
+	// replaces the placeholder, and a page picked on it, when it arrives.
+	await sampleSettled(page);
 	await expect(page.locator('visio-viewer svg.paper')).toBeVisible();
 	await page
 		.locator('visio-viewer')

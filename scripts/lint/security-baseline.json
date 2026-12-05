@@ -1,0 +1,212 @@
+{
+	"scripts/checks/check-area-entry-imports.mjs": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"scripts/checks/check-docs.mjs": {
+		"regexp(no-super-linear-backtracking)": 9
+	},
+	"scripts/checks/check-zip-open.mjs": {
+		"regexp(no-super-linear-backtracking)": 4
+	},
+	"scripts/checks/copy-mcp-sources.mjs": {
+		"security(no-prototype-polluting-assignment)": 1
+	},
+	"scripts/ci/ci-graph.mjs": {
+		"regexp(no-super-linear-backtracking)": 3
+	},
+	"scripts/perf/bundle-size.mjs": {
+		"regexp(no-super-linear-backtracking)": 3
+	},
+	"scripts/release/build-changelog-page.mjs": {
+		"regexp(no-super-linear-backtracking)": 5
+	},
+	"scripts/release/build-release-notes.mjs": {
+		"regexp(no-super-linear-backtracking)": 2
+	},
+	"scripts/release/latest-post.mjs": {
+		"regexp(no-super-linear-backtracking)": 3
+	},
+	"scripts/release/publish-released.mjs": {
+		"security(no-prototype-polluting-assignment)": 2
+	},
+	"scripts/release/release-markdown.mjs": {
+		"regexp(no-super-linear-backtracking)": 13
+	},
+	"scripts/release/release-plan.mjs": {
+		"security(no-prototype-polluting-assignment)": 2
+	},
+	"scripts/suite/build-pwa.mjs": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"scripts/suite/onedrive-live-roundtrip.mjs": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/chart/number-format-pattern.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/docx/clipboard/css.ts": {
+		"regexp(no-super-linear-backtracking)": 2
+	},
+	"src/core/docx/clipboard/html-tokens.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/docx/form-fill-values.ts": {
+		"regexp(no-super-linear-backtracking)": 2
+	},
+	"src/core/docx/mail-merge/field-values.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/docx/ui/ink-clipboard.ts": {
+		"regexp(no-super-linear-backtracking)": 4
+	},
+	"src/core/docx/ui/schema-marks.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/docx/vml-ink.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/drawingml/inkml/inkml-content-part.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/drawingml/inkml/path.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/drawingml/picture-fill.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/email/css-values.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/pdf/lexer.ts": {
+		"regexp(no-super-linear-backtracking)": 2
+	},
+	"src/core/pptx/core/core/runtime/chart-element-format-deck.test-util.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/pptx/core/core/runtime/sp-tree-document-order-scan.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/pptx/editor/ink/slide-ink.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/scripts/pptx/generate-animation-behavior-captures.mjs": {
+		"security(no-prototype-polluting-assignment)": 1
+	},
+	"src/core/scripts/pptx/update-smartart-allowlist.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/teams/content.ts": {
+		"regexp(no-super-linear-backtracking)": 5
+	},
+	"src/core/text/number-format/section-choice.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/visio/cell-formula.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/visio/edit-page-rename.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/xlsx/formula/functions/complex.ts": {
+		"regexp(no-super-linear-backtracking)": 4
+	},
+	"src/core/xlsx/formula/functions/fieldvalue.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/xlsx/formula/functions/text-convert.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/xlsx/formula/ref-text.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/xlsx/layout/cf-helpers.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/xlsx/ods/odf.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/core/xlsx/write/chart-copy.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/ui/src/docx/field-update.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/ui/src/export/pdf-font-faces.ts": {
+		"regexp(no-super-linear-backtracking)": 3
+	},
+	"src/ui/src/forced-colors-audit.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/ui/src/manifest.ts": {
+		"regexp(no-super-linear-backtracking)": 2
+	},
+	"src/ui/src/pptx/export/canvas-color-fix.ts": {
+		"regexp(no-super-linear-backtracking)": 2
+	},
+	"src/ui/src/pptx/export/pdf-vector-box.ts": {
+		"regexp(no-super-linear-backtracking)": 3
+	},
+	"src/ui/src/pptx/export/pdf-vector-css.ts": {
+		"regexp(no-super-linear-backtracking)": 3
+	},
+	"src/ui/src/pptx/export/pdf-vector-svg.ts": {
+		"regexp(no-super-linear-backtracking)": 2
+	},
+	"src/ui/src/pptx/render/morph-effect-parse.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/ui/src/pptx/render/morph-text-spans.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/ui/src/pptx/render/ribbon-galleries/table-style-tile-svg.ts": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"src/ui/src/pptx/render/text-warp-outline-webfont-fetch.ts": {
+		"regexp(no-super-linear-backtracking)": 2
+	},
+	"viewers/docx/scripts/check-pptx-bundle.mjs": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"viewers/docx/scripts/check-published-refs.mjs": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"viewers/office-suite/src/ai/markdown.js": {
+		"regexp(no-super-linear-backtracking)": 2
+	},
+	"viewers/office-suite/src/ai/offline.js": {
+		"regexp(no-super-linear-backtracking)": 4
+	},
+	"viewers/office-suite/src/ai/protocol.js": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"viewers/pptx/scripts/check-core-package.mjs": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"viewers/pptx/scripts/check-e2e-neutrality.mjs": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"viewers/pptx/scripts/check-published-shared-refs.mjs": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"viewers/pptx/scripts/check-published-yjs.mjs": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"viewers/pptx/scripts/com-acceptance-ppt.mjs": {
+		"regexp(no-super-linear-backtracking)": 13
+	},
+	"viewers/pptx/scripts/com-acceptance.mjs": {
+		"regexp(no-super-linear-backtracking)": 4
+	},
+	"viewers/pptx/scripts/scope-marker-tags.mjs": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"viewers/pptx/scripts/score-bevel-material-com.mjs": {
+		"security(no-prototype-polluting-assignment)": 1
+	},
+	"viewers/teams/scripts/check-published-refs.mjs": {
+		"regexp(no-super-linear-backtracking)": 1
+	},
+	"viewers/xlsx/scripts/check-published-refs.mjs": {
+		"regexp(no-super-linear-backtracking)": 1
+	}
+}

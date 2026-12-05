@@ -110,7 +110,7 @@ export class FormatSectionsComponent {
 			const category = this.category();
 			const views = this.views();
 			// Re-run when a request arrives; take it without tracking the writes it makes.
-			this.state().request;
+			void this.state().request;
 			untracked(() => {
 				const changed = this.pane.noteCategory(category);
 				const reveal = this.pane.takeRequest(category, views);

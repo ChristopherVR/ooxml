@@ -16,14 +16,34 @@ export function listBuiltinSmartArtLayouts(): readonly BuiltinSmartArtLayoutEntr
 	return BUILTIN_SMARTART_LAYOUTS;
 }
 
+let byId: Map<string, BuiltinSmartArtLayoutEntry> | undefined;
+
 /** The catalogue entry for a layout `uniqueId`, or `undefined` when it is not built in. */
 export function findBuiltinSmartArtLayout(id: string): BuiltinSmartArtLayoutEntry | undefined {
-	return BUILTIN_SMARTART_LAYOUTS.find((entry) => entry.id === id);
+	if (!byId) {
+		byId = new Map();
+		for (let i = 0; i < BUILTIN_SMARTART_LAYOUTS.length; i++) {
+			const entry = BUILTIN_SMARTART_LAYOUTS[i]!;
+			byId.set(entry.id, entry);
+		}
+	}
+	return byId.get(id);
 }
 
 let blob: Uint8Array | undefined;
 function dataBlob(): Uint8Array {
-	blob ??= Uint8Array.from(atob(BUILTIN_SMARTART_LAYOUT_DATA), (ch) => ch.charCodeAt(0));
+	if (!blob) {
+		const fromBase64 = (Uint8Array as unknown as { fromBase64?: (s: string) => Uint8Array })
+			.fromBase64;
+		if (typeof fromBase64 === 'function') {
+			blob = fromBase64(BUILTIN_SMARTART_LAYOUT_DATA);
+		} else {
+			const bin = atob(BUILTIN_SMARTART_LAYOUT_DATA);
+			const out = new Uint8Array(bin.length);
+			for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+			blob = out;
+		}
+	}
 	return blob;
 }
 

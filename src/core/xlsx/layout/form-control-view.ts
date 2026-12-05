@@ -6,6 +6,7 @@ import type { FormControlObject } from '../model';
 import type { PixelBox } from './anchors';
 import { CALC_CONTROL_UNIT, calcRangeControlBody } from './calc-range-control-view';
 import { controlBounds, type ControlState } from './form-control-state';
+import { escapeSvg } from './svg-escape';
 
 export interface FormControlViewOptions {
 	/** Items of a drop-down or list box, from its list range. */
@@ -19,17 +20,10 @@ const EDGE = '#adadad';
 const TEXT = '#000000';
 const FONT = 'font-family="Segoe UI,Arial,sans-serif"';
 const round = (value: number) => Math.round(value * 100) / 100;
-const escapeXml = (text: string) =>
-	text
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;')
-		.replace(/'/g, '&#39;');
 
 function caption(text: string | undefined, x: number, h: number, size: number) {
 	if (!text) return '';
-	return `<text x="${round(x)}" y="${round(h / 2)}" ${FONT} font-size="${round(size)}" fill="${TEXT}" dominant-baseline="central">${escapeXml(text)}</text>`;
+	return `<text x="${round(x)}" y="${round(h / 2)}" ${FONT} font-size="${round(size)}" fill="${TEXT}" dominant-baseline="central">${escapeSvg(text)}</text>`;
 }
 
 function checkbox(c: FormControlObject, s: ControlState, w: number, h: number, size: number) {
@@ -68,8 +62,8 @@ function dropdown(
 ) {
 	const button = Math.min(16, w / 2);
 	const text = s.selected >= 1 ? (items[s.selected - 1] ?? '') : '';
-	const clip = `<clipPath id="fc-drop-${escapeXml(String(c.shapeId))}"><rect x="2" y="1" width="${round(Math.max(0, w - button - 4))}" height="${round(h - 2)}"/></clipPath>`;
-	return `<defs>${clip}</defs><rect x="0.5" y="0.5" width="${round(w - 1)}" height="${round(h - 1)}" fill="#fff" stroke="#7a7a7a"/><g clip-path="url(#fc-drop-${escapeXml(String(c.shapeId))})">${caption(text, 4, h, size)}</g><rect data-control-part="drop" x="${round(w - button - 0.5)}" y="1.5" width="${round(button - 1)}" height="${round(h - 3)}" fill="${FACE}" stroke="${EDGE}"/>${arrow(w - button / 2, h / 2, false)}`;
+	const clip = `<clipPath id="fc-drop-${escapeSvg(String(c.shapeId))}"><rect x="2" y="1" width="${round(Math.max(0, w - button - 4))}" height="${round(h - 2)}"/></clipPath>`;
+	return `<defs>${clip}</defs><rect x="0.5" y="0.5" width="${round(w - 1)}" height="${round(h - 1)}" fill="#fff" stroke="#7a7a7a"/><g clip-path="url(#fc-drop-${escapeSvg(String(c.shapeId))})">${caption(text, 4, h, size)}</g><rect data-control-part="drop" x="${round(w - button - 0.5)}" y="1.5" width="${round(button - 1)}" height="${round(h - 3)}" fill="${FACE}" stroke="${EDGE}"/>${arrow(w - button / 2, h / 2, false)}`;
 }
 
 function list(s: ControlState, items: readonly string[], w: number, h: number, size: number) {
@@ -78,13 +72,13 @@ function list(s: ControlState, items: readonly string[], w: number, h: number, s
 	const lines = items.slice(0, rows).map((item, index) => {
 		const y = 1 + index * row;
 		const selected = s.selected === index + 1;
-		return `<g data-control-part="item" data-control-index="${index + 1}"><rect x="1" y="${round(y)}" width="${round(w - 2)}" height="${round(row)}" fill="${selected ? '#0078d7' : '#fff'}"/><text x="4" y="${round(y + row / 2)}" ${FONT} font-size="${round(size)}" fill="${selected ? '#fff' : TEXT}" dominant-baseline="central">${escapeXml(item)}</text></g>`;
+		return `<g data-control-part="item" data-control-index="${index + 1}"><rect x="1" y="${round(y)}" width="${round(w - 2)}" height="${round(row)}" fill="${selected ? '#0078d7' : '#fff'}"/><text x="4" y="${round(y + row / 2)}" ${FONT} font-size="${round(size)}" fill="${selected ? '#fff' : TEXT}" dominant-baseline="central">${escapeSvg(item)}</text></g>`;
 	});
 	return `<rect x="0.5" y="0.5" width="${round(w - 1)}" height="${round(h - 1)}" fill="#fff" stroke="#7a7a7a"/>${lines.join('')}`;
 }
 
 function button(c: FormControlObject, w: number, h: number, size: number) {
-	return `<rect x="0.5" y="0.5" width="${round(w - 1)}" height="${round(h - 1)}" fill="${FACE}" stroke="${EDGE}"/><text x="${round(w / 2)}" y="${round(h / 2)}" ${FONT} font-size="${round(size)}" fill="${TEXT}" text-anchor="middle" dominant-baseline="central">${escapeXml(c.caption ?? '')}</text>`;
+	return `<rect x="0.5" y="0.5" width="${round(w - 1)}" height="${round(h - 1)}" fill="${FACE}" stroke="${EDGE}"/><text x="${round(w / 2)}" y="${round(h / 2)}" ${FONT} font-size="${round(size)}" fill="${TEXT}" text-anchor="middle" dominant-baseline="central">${escapeSvg(c.caption ?? '')}</text>`;
 }
 
 function spin(w: number, h: number) {
@@ -102,7 +96,7 @@ function scroll(c: FormControlObject, s: ControlState, w: number, h: number) {
 	const offset = end + ratio * Math.max(0, length - thumbLength);
 	const track = '#f0f0f0';
 	const rect = (part: string, x: number, y: number, rw: number, rh: number, fill: string) =>
-		`<rect data-control-part="${escapeXml(part)}" x="${round(x)}" y="${round(y)}" width="${round(rw)}" height="${round(rh)}" fill="${escapeXml(fill)}" stroke="${EDGE}"/>`;
+		`<rect data-control-part="${escapeSvg(part)}" x="${round(x)}" y="${round(y)}" width="${round(rw)}" height="${round(rh)}" fill="${escapeSvg(fill)}" stroke="${EDGE}"/>`;
 	if (horizontal)
 		return `${rect('track', end, 0.5, length, h - 1, track)}${rect('step-down', 0.5, 0.5, end, h - 1, FACE)}${rect('step-up', w - end - 0.5, 0.5, end, h - 1, FACE)}${rect('thumb', offset, 0.5, thumbLength, h - 1, FACE)}<path d="M${round(end * 0.6)} ${round(h / 2 - 3)} l-3 3 l3 3 Z M${round(w - end * 0.6)} ${round(h / 2 - 3)} l3 3 l-3 3 Z" fill="#606060"/>`;
 	return `${rect('track', 0.5, end, w - 1, length, track)}${rect('step-down', 0.5, 0.5, w - 1, end, FACE)}${rect('step-up', 0.5, h - end - 0.5, w - 1, end, FACE)}${rect('thumb', 0.5, offset, w - 1, thumbLength, FACE)}${arrow(w / 2, end / 2, true)}${arrow(w / 2, h - end / 2, false)}`;
@@ -112,7 +106,7 @@ function groupBox(c: FormControlObject, w: number, h: number, size: number) {
 	const label = c.caption ?? '';
 	const gap = label ? label.length * size * 0.55 + 6 : 0;
 	const top = size / 2;
-	return `<path d="M8 ${round(top)} H4 a2 2 0 0 0 -2 2 V${round(h - 3)} a2 2 0 0 0 2 2 H${round(w - 4)} a2 2 0 0 0 2 -2 V${round(top + 2)} a2 2 0 0 0 -2 -2 H${round(10 + gap)}" fill="none" stroke="#a0a0a0"/><text x="10" y="${round(top)}" ${FONT} font-size="${round(size)}" fill="${TEXT}" dominant-baseline="central">${escapeXml(label)}</text>`;
+	return `<path d="M8 ${round(top)} H4 a2 2 0 0 0 -2 2 V${round(h - 3)} a2 2 0 0 0 2 2 H${round(w - 4)} a2 2 0 0 0 2 -2 V${round(top + 2)} a2 2 0 0 0 -2 -2 H${round(10 + gap)}" fill="none" stroke="#a0a0a0"/><text x="10" y="${round(top)}" ${FONT} font-size="${round(size)}" fill="${TEXT}" dominant-baseline="central">${escapeSvg(label)}</text>`;
 }
 
 /** The control drawn into `widthPx` by `heightPx`, or undefined for a type with no appearance. */
@@ -159,7 +153,7 @@ export function formControlSvg(
 		default:
 			return undefined;
 	}
-	const label = escapeXml(control.caption ?? control.name ?? control.controlType);
+	const label = escapeSvg(control.caption ?? control.name ?? control.controlType);
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="${round(w)}" height="${round(h)}" viewBox="0 0 ${round(w)} ${round(h)}" role="img" aria-label="${label}">${body}</svg>`;
 }
 

@@ -10,6 +10,13 @@
  */
 const BLOCKED_ELEMENTS = new Set(['script', 'foreignobject', 'iframe', 'object', 'embed']);
 
+/** An event handler, or a script URL (whitespace in the scheme ignored) or non-picture data URL. */
+const isUnsafeAttribute = ({ name, value }: Attr): boolean =>
+	/^on/i.test(name) ||
+	/^(?:(?:java|vb)script:|data:(?!image\/))/i.test(
+		value.replace(/[\0- \x7f-\x9f\u200b-\u200d\ufeff]/g, ''),
+	);
+
 export function parseSvgPreview(doc: Document, svg: string): Element | null {
 	const Parser = doc.defaultView?.DOMParser ?? globalThis.DOMParser;
 	if (typeof Parser !== 'function') return null;
@@ -23,11 +30,9 @@ export function parseSvgPreview(doc: Document, svg: string): Element | null {
 			continue;
 		}
 		for (const attribute of Array.from(node.attributes))
-			if (/^on/iu.test(attribute.name) || /^\s*javascript:/iu.test(attribute.value))
-				node.removeAttribute(attribute.name);
+			if (isUnsafeAttribute(attribute)) node.removeAttribute(attribute.name);
 	}
 	for (const attribute of Array.from(root.attributes))
-		if (/^on/iu.test(attribute.name) || /^\s*javascript:/iu.test(attribute.value))
-			root.removeAttribute(attribute.name);
+		if (isUnsafeAttribute(attribute)) root.removeAttribute(attribute.name);
 	return doc.importNode(root, true);
 }

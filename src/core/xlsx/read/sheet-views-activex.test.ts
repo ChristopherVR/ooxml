@@ -95,6 +95,17 @@ describe('ActiveX controls', () => {
 		expect(controls.every((c) => c.controlType === 'other' && c.partName === undefined)).toBe(true);
 	});
 
+	it('are decided by the parsed root namespace, not text that mentions it', async () => {
+		const zip = await JSZip.loadAsync(fixture());
+		const ns = 'http://schemas.microsoft.com/office/2006/activeX';
+		zip.file(
+			'xl/activeX/activeX1.xml',
+			`<ax:ocx xmlns:ax="https://a.test/${ns}" ax:classid="{X}"><note>${ns}</note></ax:ocx>`,
+		);
+		const book = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
+		expect(activeX(book).map((c) => c.name)).toEqual(['RunButton']);
+	});
+
 	it('draw their EMF preview as a picture', async () => {
 		const book = await loadXlsx(fixture());
 		const control = activeX(book)[0]!;
