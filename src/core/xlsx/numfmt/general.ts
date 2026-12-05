@@ -52,3 +52,19 @@ export function formatGeneral(value: number, width = GENERAL_WIDTH): string {
 	);
 	return value < 0 && text !== '0' ? `-${text}` : text;
 }
+
+/**
+ * The General text Excel shows for `value` in a cell `chars` digit widths wide, each character
+ * (sign and separators included) counted as one digit: fewer decimals first, then shorter
+ * scientific notation, then `0` (or `-0`) for a number that rounds to zero. `undefined` when
+ * nothing fits, where Excel shows `#` across the cell.
+ */
+export function fitGeneral(value: number, chars: number): string | undefined {
+	const sign = value < 0 ? 1 : 0;
+	for (let width = Math.min(GENERAL_WIDTH, chars - sign); width >= 1; width--) {
+		const text = formatGeneral(value, width);
+		if (text.length <= chars) return text;
+	}
+	const zero = sign ? '-0' : '0';
+	return Math.abs(value) < 0.5 && zero.length <= chars ? zero : undefined;
+}
