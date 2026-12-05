@@ -391,6 +391,66 @@ describe('PDF import picture beside text, with short lines under it', () => {
 	});
 });
 
+describe('PDF import logo beside text, with a line under it that is not a column', () => {
+	const H = 842;
+	const page = (ops: string[]) =>
+		buildPdf([
+			'<< /Type /Catalog /Pages 2 0 R >>',
+			'<< /Type /Pages /Count 1 /Kids [5 0 R] >>',
+			'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+			stream(
+				'/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8',
+				new Uint8Array([0, 80, 160, 0, 80, 160, 0, 80, 160, 0, 80, 160]),
+			),
+			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 ${H}] /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> /Contents 6 0 R >>`,
+			stream('', ops.join('\n')),
+		]);
+	const line = (x: number, top: number, text: string, size = 11) =>
+		`BT /F1 ${size} Tf ${x} ${H - top} Td (${text}) Tj ET`;
+	const body: string[] = [];
+	for (let top = 290, n = 1; top <= 700; top += 14, n++)
+		body.push(
+			line(71, top, `Body line ${n} of lorem ipsum dolor sit amet, consectetur adipiscing elit.`),
+		);
+	const imageOf = async (ops: string[]) => {
+		const { model } = await importPdf(page(ops));
+		const runs = model.blocks.flatMap((block) => (block.type === 'paragraph' ? block.runs : []));
+		return runs.find((r) => r.image)?.image;
+	};
+
+	it('anchors a logo when the only line past its column under it is a centred title', async () => {
+		// The title starts past the ink of the logo's column and ends before the beside text: one
+		// line, not a column, so the beside text is not across a gutter.
+		const image = await imageOf([
+			`q 147 0 0 147 29 ${H - 182} cm /Im1 Do Q`,
+			line(354, 126, 'Lorem ipsum dolor'),
+			line(354, 167, 'Sit amet, 12 consectetur 2026'),
+			line(71, 194, 'Ref.: 123456 - Lorem ipsum'),
+			line(71, 207, 'Ref.:'),
+			line(247, 249, 'LOREM IPSUM', 14),
+			...body,
+		]);
+		expect(image?.anchored).toBe(true);
+	});
+
+	it('anchors a logo beside a right-aligned block of lines that runs on under its rows', async () => {
+		// Right-aligned lines end on one edge and start on ragged ones: not a column of text.
+		const right = (top: number, text: string, width: number) => line(520 - width, top, text);
+		const image = await imageOf([
+			`q 109 0 0 74 53 ${H - 109} cm /Im1 Do Q`,
+			right(45, 'Lorem ipsum', 40),
+			right(84, 'Dolor sit amet', 60),
+			right(108, 'Consectetur adipiscing', 100),
+			right(119, 'Sed do eiusmod tempor', 131),
+			right(130, 'Ut labore', 37),
+			right(141, 'Et dolore magna', 49),
+			line(71, 164, 'Lorem ipsum dolor sit'),
+			...body,
+		]);
+		expect(image?.anchored).toBe(true);
+	});
+});
+
 describe('PDF import picture in a column, beside ragged or indented text', () => {
 	const H = 842;
 	const twoColumnPage = (ops: string[]) =>

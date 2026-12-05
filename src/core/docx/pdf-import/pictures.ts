@@ -61,10 +61,10 @@ const MIN_GUTTER = 12;
 
 /**
  * Whether `box`, sharing rows with `picture`, sits across a column gutter from it: the picture's
- * column has text near it, the next column goes on above or below the picture's rows too, and no run
- * of text near it enters the white band between the ink of the two columns. A logo next to an
- * address has full-width text above or below it, no column text at all, or text beside it only in
- * the picture's rows.
+ * column has text near it, the next column goes on above or below the picture's rows too, as a
+ * column (lines that start on one edge), and no run of text near it enters the white band between
+ * the ink of the two columns. A logo next to an address has full-width text above or below it, no
+ * column text at all, or text beside it only in the picture's rows.
  */
 function acrossGutter(picture: PlacedPicture, box: Box, lines: readonly Line[]): boolean {
 	const right = picture.x + picture.width;
@@ -79,10 +79,10 @@ function acrossGutter(picture: PlacedPicture, box: Box, lines: readonly Line[]):
 			(line.bottom <= picture.top + 2 || line.top >= bottom - 2),
 	);
 	// Rows of both columns share a line: their runs (fragments) show where the ink is.
-	const runs = near.flatMap((line) =>
+	const runs = near.flatMap((line, row) =>
 		line.fragments
 			.filter((fragment) => fragment.text.trim())
-			.map((fragment) => ({ left: fragment.x, right: fragment.x + fragment.width })),
+			.map((fragment) => ({ left: fragment.x, right: fragment.x + fragment.width, row })),
 	);
 	const inColumn = runs.some((run) => run.left < right && run.right > picture.x);
 	// The ink of the picture's column, which may run past the picture; text in the rows beside it
@@ -102,6 +102,19 @@ function acrossGutter(picture: PlacedPicture, box: Box, lines: readonly Line[]):
 	const nextColumn = runs.filter((run) =>
 		after ? run.left >= columnInk + MIN_GUTTER : run.right <= columnInk - MIN_GUTTER,
 	);
+	// A column of text starts its lines on one edge: two of them at least start together. A title
+	// centred under a logo, or a block of right-aligned lines beside it, is not a column.
+	const starts = [
+		...nextColumn
+			.reduce(
+				(rows, run) => rows.set(run.row, Math.min(rows.get(run.row) ?? Infinity, run.left)),
+				new Map<number, number>(),
+			)
+			.values(),
+	];
+	const aligned = starts.some((start, at) =>
+		starts.some((other, index) => index !== at && Math.abs(other - start) <= 2),
+	);
 	// The gutter is the white band between the ink of the two columns: no run near the picture may
 	// enter it, not even one that starts past the picture (a centred title that crosses the gap).
 	const [whiteStart, whiteEnd] = after
@@ -109,7 +122,7 @@ function acrossGutter(picture: PlacedPicture, box: Box, lines: readonly Line[]):
 		: [Math.max(gapStart, ...nextColumn.map((run) => run.right)), columnInk];
 	return (
 		inColumn &&
-		nextColumn.length > 0 &&
+		aligned &&
 		whiteEnd - whiteStart >= MIN_GUTTER &&
 		!runs.some((run) => run.left < whiteEnd - 2 && run.right > whiteStart + 2)
 	);
