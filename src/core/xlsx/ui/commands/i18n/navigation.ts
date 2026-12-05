@@ -581,12 +581,6 @@ export const NAVIGATION_STRINGS: Translations = {
 		'Cambio del tema del libro',
 		'更改工作簿主题',
 	],
-	'Theme Effects presets': [
-		'Jeux d’effets de thème prédéfinis',
-		'Vordefinierte Designeffekte',
-		'Efectos de tema predefinidos',
-		'预设主题效果',
-	],
 	'Running Power Query (M) queries': [
 		'Exécution des requêtes Power Query (M)',
 		'Ausführen von Power Query-Abfragen (M)',

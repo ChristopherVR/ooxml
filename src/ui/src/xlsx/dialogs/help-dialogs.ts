@@ -84,7 +84,6 @@ export const UNSUPPORTED_FEATURES = [
 	'Macros (VBA is kept in the file but never run or listed)',
 	'The View > Window group (New Window, Arrange All, Side by Side): one window per workbook',
 	'Microsoft Forms response synchronization and Microsoft Marketplace add-in execution',
-	'Theme Effects presets',
 	'Running Power Query (M) queries',
 ] as const;
 

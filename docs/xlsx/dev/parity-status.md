@@ -128,9 +128,10 @@ Excel options, interactions or visual details in that area are implemented.
     (`audit/audit-parity.test.ts`). Error Checking covers all nine rules, including two-digit text
     years and list data validation (`audit/error-check.ts`); formula cells with an error value
     show a green-triangle mark. Text to Columns splits at delimiters or typed fixed-width break
-    positions (no per-column data format step). Page Layout > Themes, Colors and Fonts apply
-    built-in Office presets undoably (`edit/theme.ts`, `theme-presets.ts`); Theme Effects presets
-    remain open.
+    positions (no per-column data format step). Page Layout > Themes, Colors, Fonts and Effects
+    apply built-in Office presets undoably (`edit/theme.ts`, `theme-presets.ts`,
+    `drawingml/theme-effect-presets.ts`); Grunge Texture, whose effect scheme uses a picture fill,
+    is not offered.
 11. File format. `.xlsb` is detected and refused (`load/detect.ts`). `.ods` and flat `.fods`
     are read and `.ods` is written through the lazy `ooxml-core/xlsx/ods` subpath (cell values,
     OpenFormula, styles, number formats, merges, sizes, hidden rows and columns, notes, names,
