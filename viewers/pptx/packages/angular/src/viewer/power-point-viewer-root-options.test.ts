@@ -102,7 +102,7 @@ describe('powerPointViewerComponent root display inputs', () => {
 		const panelAt = source.indexOf('<pptx-slides-panel');
 		const gate = source.slice(source.lastIndexOf('} @else if (', panelAt), panelAt);
 		expect(gate).toContain('thumbnailsVisible()');
-		expect(gate).not.toMatch(/canEdit\(\) &&/u);
+		expect(gate).not.toMatch(/\bcanEdit\(\) &&/u);
 	});
 
 	it('opens each loaded deck on the clamped initialSlide', () => {
@@ -124,7 +124,7 @@ describe('powerPointViewerComponent host ribbon tabs', () => {
 		);
 		expect(source).toContain('inject(RibbonAddInsService).bind(this.ribbonAddIns)');
 		expect(componentSource(import.meta.dirname, 'power-point-viewer.providers.ts')).toMatch(
-			/^	RibbonAddInsService,$/mu,
+			/^\tRibbonAddInsService,$/mu,
 		);
 	});
 

@@ -126,6 +126,7 @@ function buildStep(id, cmd, cwd, dir, { extra = [], needs = [] } = {}) {
 }
 
 add('lint', 'bun run lint');
+add('lint:security', 'bun run lint:security');
 add('zip-open', 'node scripts/checks/check-zip-open.mjs');
 
 // Formatting of the changed files, with each viewer's own oxfmt configuration.

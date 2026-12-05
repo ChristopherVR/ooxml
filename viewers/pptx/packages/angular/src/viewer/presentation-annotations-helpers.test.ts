@@ -18,7 +18,7 @@ import {
 	laserDotOpacity,
 	smoothPoints,
 } from './presentation-annotations-helpers';
-import type { AnnotationPoint, AnnotationStroke } from './presentation-annotations-helpers';
+import type { AnnotationPoint } from './presentation-annotations-helpers';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -26,21 +26,6 @@ import type { AnnotationPoint, AnnotationStroke } from './presentation-annotatio
 
 function pt(x: number, y: number): AnnotationPoint {
 	return { x, y };
-}
-
-function stroke(
-	id: string,
-	points: AnnotationPoint[],
-	overrides: Partial<AnnotationStroke> = {},
-): AnnotationStroke {
-	return {
-		id,
-		points,
-		color: '#ff0000',
-		width: PEN_WIDTH,
-		opacity: 1,
-		...overrides,
-	};
 }
 
 // ---------------------------------------------------------------------------

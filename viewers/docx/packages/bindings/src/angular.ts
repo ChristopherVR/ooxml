@@ -48,8 +48,8 @@ export interface WordEditorComponent extends Omit<EditorHandle, 'element'> {
 	/** The `<docx-editor>` element; `undefined` before the view is initialised. */
 	readonly element: DocxEditorElement | undefined;
 }
-// oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- see the interface above.
 @Component({ selector: 'word-editor', standalone: true, template: '' })
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- see the interface above.
 export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy {
 	@Input() documentModel?: DocumentModel;
 	@Input() readOnly = false;

@@ -91,7 +91,7 @@ function onShare(event: Event) {
 	event.preventDefault();
 	const element = event.currentTarget as DocxEditorElement;
 	const hosting = !sessionRoom;
-	const room = (sessionRoom ??= `doc-${Math.random().toString(36).slice(2, 8)}`);
+	const room = (sessionRoom ??= `doc-${crypto.randomUUID().slice(0, 8)}`);
 	const guest = new URL(location.href);
 	guest.searchParams.delete('sample');
 	guest.searchParams.set('room', room);

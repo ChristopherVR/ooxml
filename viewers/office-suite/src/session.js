@@ -252,9 +252,7 @@ export class SuiteSessions {
 				...doc,
 				cloud: {
 					...doc.cloud,
-					pending:
-						doc.bytes.length !== doc.cloud.baseline.length ||
-						doc.bytes.some((value, i) => value !== doc.cloud.baseline[i]),
+					pending: bytesDiffer(doc.bytes, doc.cloud.baseline),
 				},
 			};
 		// The user stays on the same cells, caret, slide or page, and keeps keyboard focus.
@@ -293,4 +291,24 @@ export class SuiteSessions {
 		s.node.remove();
 		this.sessions.delete(id);
 	}
+}
+
+function bytesDiffer(a, b) {
+	if (a === b) return false;
+	const len = a.length;
+	if (len !== b.length) return true;
+	let i = 0;
+	if ((a.byteOffset & 3) === 0 && (b.byteOffset & 3) === 0 && len >= 4) {
+		const words = len >>> 2;
+		const ua = new Uint32Array(a.buffer, a.byteOffset, words);
+		const ub = new Uint32Array(b.buffer, b.byteOffset, words);
+		for (let w = 0; w < words; w++) {
+			if (ua[w] !== ub[w]) return true;
+		}
+		i = words << 2;
+	}
+	for (; i < len; i++) {
+		if (a[i] !== b[i]) return true;
+	}
+	return false;
 }

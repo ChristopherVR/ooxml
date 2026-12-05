@@ -15,6 +15,7 @@ import { normalizeStrictMarkup } from '../../opc/strict-markup';
 import { parseXml } from '../../xml/index';
 
 const STRICT_SPREADSHEET_NS = 'http://purl.oclc.org/ooxml/spreadsheetml/main';
+const STRICT_SPREADSHEET_TAIL = '/ooxml/spreadsheetml/main';
 
 /** The loaded package with cached relationship and content-type lookups. */
 export class SourceIndex {
@@ -77,7 +78,7 @@ export class SourceIndex {
 		const part = this.workbookPart();
 		const xml = part && this.decode(part);
 		return (
-			!!xml?.includes(STRICT_SPREADSHEET_NS) &&
+			!!xml?.includes(STRICT_SPREADSHEET_TAIL) &&
 			parseXml(xml, { label: 'XLSX workbook' }).documentElement.namespaceURI ===
 				STRICT_SPREADSHEET_NS
 		);

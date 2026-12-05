@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { parseXml } from '../../xml/index';
 import { createEditSession, loadXlsx, saveXlsx, type FormControlObject } from '../index';
+import { movedControlsFragments } from './form-control-anchor';
 
 // Form controls Excel 16 wrote through COM (`__fixtures__/generate-excel-shapes.ps1`).
 const fixture = () =>
@@ -79,5 +80,38 @@ describe('moving a form control', () => {
 			.async('string');
 		for (const id of [1025, 1026, 1027, 1028])
 			expect(sheetAnchor(sheet, id)).toBe(sheetAnchor(original, id));
+	});
+});
+
+describe('movedControlsFragments', () => {
+	const anchor = {
+		from: { col: 1, row: 2, colOffset: 0, rowOffset: 0 },
+		to: { col: 3, row: 4, colOffset: 0, rowOffset: 0 },
+	};
+	const moved = { shapeId: 7, moved: true, anchor } as unknown as FormControlObject;
+
+	it('rewrites the markers of the moved control only, keeping their prefix', () => {
+		const marker = (tag: string) =>
+			`<xdr:${tag}><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:${tag}>`;
+		const control = (id: number) =>
+			`<control shapeId="${id}" r:id="rId${id}"><controlPr><anchor>${marker('from')}${marker('to')}</anchor></controlPr></control>`;
+		const [out] = movedControlsFragments([control(6) + control(7)], [moved]);
+		expect(out!.startsWith(control(6))).toBe(true);
+		const rewritten = out!.slice(control(6).length);
+		expect(rewritten).toContain('<xdr:from xmlns:xdr=');
+		expect(rewritten).toContain(
+			'<xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>2</xdr:row>',
+		);
+		expect(rewritten).toContain(
+			'<xdr:col>3</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>4</xdr:row>',
+		);
+		expect(rewritten.endsWith('</controlPr></control>')).toBe(true);
+	});
+
+	it('leaves empty and unclosed elements as they are, in linear time', () => {
+		const fragment = `<control shapeId="7"/><control shapeId="7"><to>${'<to>a'.repeat(50_000)}</control><control shapeId="7">`;
+		const started = performance.now();
+		expect(movedControlsFragments([fragment], [moved])).toEqual([fragment]);
+		expect(performance.now() - started).toBeLessThan(1000);
 	});
 });

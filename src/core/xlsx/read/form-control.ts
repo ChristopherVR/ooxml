@@ -170,9 +170,16 @@ const ACTIVEX_NS = 'http://schemas.microsoft.com/office/2006/activeX';
 
 /** The class id of an ActiveX control part (`ax:ocx`), '' without one; undefined for other parts. */
 function activeXClass(xml: string): string | undefined {
-	const root = /<([\w.-]+:)?ocx\b[^>]*>/.exec(xml);
-	if (!root || !xml.includes(ACTIVEX_NS)) return undefined;
-	return /\b(?:[\w.-]+:)?classid\s*=\s*"([^"]*)"/i.exec(root[0])?.[1] ?? '';
+	// The parsed root's namespace decides, not the text.
+	if (!xml.includes('ocx')) return undefined;
+	let root: XmlElement;
+	try {
+		root = parseXml(xml, { label: 'XLSX ActiveX control' }).documentElement;
+	} catch {
+		return undefined;
+	}
+	if (root.namespaceURI !== ACTIVEX_NS || root.localName !== 'ocx') return undefined;
+	return root.getAttributeNS(ACTIVEX_NS, 'classid') || root.getAttribute('classid') || '';
 }
 
 /**

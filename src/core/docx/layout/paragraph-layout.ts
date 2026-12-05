@@ -36,16 +36,80 @@ import { effectiveTextScalePercent } from '../simple-types';
 import { cachedParagraphLayout } from './paragraph-cache';
 import { SOFT_HYPHEN, stripSoftHyphens } from '../../text/hyphenation';
 
-// Word 16 mode 15 probes in Courier New, Times New Roman, Arial and Arial Narrow.
-// The line can give up a quarter of its spaces, with a smaller budget for a short next word.
-// Word 16 sweeps (issues #369 and #381, six fonts, 2 to 26 spaces) put the word part at
-// (0.3325 + 0.25 / N) of the word plus its preceding space, N the spaces on the line before the
-// word (that one included): 0.374 with 6 spaces, 0.345 with 20, whatever the font or size.
-const SPACE_SHRINK = 0.25;
-const WORD_SHRINK = 0.3325;
-const WORD_SHRINK_PER_SPACE = 0.25;
+// Word 16 mode 15 justified line-breaking (issues #369, #381, #428, #691; Calibri, Arial and
+// Courier New sweeps, 1 to 60 spaces, 7.5 to 24.5 pt).
+// Each space may shrink by up to 1/4 of its width (rounded to 1/4096 pt) or expand by 1/2 of its
+// width before hyphenation. Word compares keeping the overflowing word (shrinking the line's spaces
+// by the overflow) against wrapping it (expanding the remaining spaces by word - overflow) using
+// TeX-style integer cubic badness: floor(r^3 / 100000), where r = floor(1000 * delta / capacity).
+/** 1/4096 pt expressed in CSS px (1 pt = 4/3 px): Word's integer advance unit (advance * half-pt). */
+const JUSTIFY_UNITS_PER_PX = 3072;
+const JUSTIFY_RATIO_SCALE = 1000;
+const JUSTIFY_BADNESS_DIVISOR = 100_000;
 /** Modern justification can widen interword spaces by half before considering a hyphen. */
 const SPACE_EXPANSION_BEFORE_HYPHEN = 0.5;
+
+function spaceShrinkUnits(spacePx: number): number {
+	return Math.round(Math.round(spacePx * JUSTIFY_UNITS_PER_PX) / 4);
+}
+
+function spaceExpandUnits(spacePx: number): number {
+	return Math.round(Math.round(spacePx * JUSTIFY_UNITS_PER_PX) / 2);
+}
+
+function justifyBadness(ratioMilli: number): number {
+	return Math.floor((ratioMilli * ratioMilli * ratioMilli) / JUSTIFY_BADNESS_DIVISOR);
+}
+
+function squeezeUnitsWithinBadness(
+	squeezeUnits: number,
+	wordUnits: number,
+	maxShrinkUnits: number,
+	maxExpandUnits: number,
+): boolean {
+	if (squeezeUnits <= 0) return true;
+	if (squeezeUnits > maxShrinkUnits) return false;
+	if (maxExpandUnits <= 0) return true;
+	const gapUnits = wordUnits - squeezeUnits;
+	if (gapUnits <= 0) return false;
+	const expandRatio = Math.floor((JUSTIFY_RATIO_SCALE * gapUnits) / maxExpandUnits);
+	if (expandRatio >= JUSTIFY_RATIO_SCALE) return true;
+	const shrinkRatio = Math.floor((JUSTIFY_RATIO_SCALE * squeezeUnits) / maxShrinkUnits);
+	return justifyBadness(shrinkRatio) <= justifyBadness(expandRatio);
+}
+
+function fitsJustifiedSqueeze(
+	overflowPx: number,
+	wordPx: number,
+	maxShrinkUnits: number,
+	maxExpandUnits: number,
+): boolean {
+	if (maxShrinkUnits <= 0 || wordPx <= 0) return false;
+	return squeezeUnitsWithinBadness(
+		Math.round(overflowPx * JUSTIFY_UNITS_PER_PX),
+		Math.round(wordPx * JUSTIFY_UNITS_PER_PX),
+		maxShrinkUnits,
+		maxExpandUnits,
+	);
+}
+
+function maxJustifiedSqueezePx(
+	wordPx: number,
+	maxShrinkUnits: number,
+	maxExpandUnits: number,
+): number {
+	if (maxShrinkUnits <= 0 || wordPx <= 0) return 0;
+	if (maxExpandUnits <= 0) return maxShrinkUnits / JUSTIFY_UNITS_PER_PX;
+	const wordUnits = Math.round(wordPx * JUSTIFY_UNITS_PER_PX);
+	let lo = 0;
+	let hi = maxShrinkUnits;
+	while (lo < hi) {
+		const mid = Math.floor((lo + hi + 1) / 2);
+		if (squeezeUnitsWithinBadness(mid, wordUnits, maxShrinkUnits, maxExpandUnits)) lo = mid;
+		else hi = mid - 1;
+	}
+	return lo / JUSTIFY_UNITS_PER_PX;
+}
 
 /** An inline object's width; a horizontal line spans a share of the paragraph's body width. */
 function objectWidth(object: LayoutObject | undefined, bodyWidth: number): number {
@@ -58,28 +122,31 @@ function objectWidth(object: LayoutObject | undefined, bodyWidth: number): numbe
 }
 
 /**
- * How far a justified line holding `spaceCount` spaces `spacePx` wide may squeeze them to keep a
- * word `wordPx` wide (with the space before it) at its end.
+ * How far a justified line holding `spaceCount` equal spaces `spacePx` wide in total may squeeze
+ * them to keep a word `wordPx` wide (with the space before it) at its end.
  */
 export function justifiedSqueezeBudgetPx(
 	spacePx: number,
 	spaceCount: number,
 	wordPx: number,
 ): number {
-	if (spacePx <= 0) return 0;
-	const wordShrink = WORD_SHRINK + WORD_SHRINK_PER_SPACE / Math.max(1, spaceCount);
-	return Math.min(spacePx * SPACE_SHRINK, wordPx * wordShrink);
+	if (spacePx <= 0 || spaceCount <= 0) return 0;
+	const count = Math.max(1, Math.round(spaceCount));
+	const perSpacePx = spacePx / count;
+	return maxJustifiedSqueezePx(
+		wordPx,
+		spaceShrinkUnits(perSpacePx) * count,
+		spaceExpandUnits(perSpacePx) * (count - 1),
+	);
 }
 
 /**
- * The squeeze budget for the part of a word after a hyphen or dash, `partPx` wide: a quarter of
- * the line's spaces, or 0.3325 of the part alone, with no share for the spaces (Word 16 sweeps,
- * #428: Times New Roman 12 pt, parts of 1 to 7 letters after `-`, en and em dashes, 4 to 13
- * spaces on the line, in the body and in text boxes, last line or not).
+ * The squeeze budget for the part of a word after a hyphen or dash, `partPx` wide: breaking after
+ * the dash keeps all spaces on the line, so shrinking and expanding share the same space count.
  */
 export function justifiedSqueezeAfterDashPx(spacePx: number, partPx: number): number {
 	if (spacePx <= 0) return 0;
-	return Math.min(spacePx * SPACE_SHRINK, partPx * WORD_SHRINK);
+	return maxJustifiedSqueezePx(partPx, spaceShrinkUnits(spacePx), spaceExpandUnits(spacePx));
 }
 
 /** A hyphen (U+002D), en dash (U+2013) and em dash (U+2014): a line may break after each. */
@@ -206,9 +273,10 @@ function measureParagraph(
 
 	let placed: PlacedToken[] = [];
 	let lineWidthPx = 0;
-	// Width of the spaces on the current line: justified text may squeeze them to fit one more word.
+	// Width and shrink/expand capacities (in 1/4096 pt) of the spaces on the current line.
 	let lineSpacePx = 0;
-	let lineSpaceCount = 0;
+	let lineSpaceShrinkUnits = 0;
+	let lineSpaceExpandUnits = 0;
 	// Width of the tags on the line that Word does not count when it breaks it (#415).
 	let lineUncountedPx = 0;
 	const compressedLines = new Set<number>();
@@ -579,7 +647,8 @@ function measureParagraph(
 		placed = [];
 		lineWidthPx = 0;
 		lineSpacePx = 0;
-		lineSpaceCount = 0;
+		lineSpaceShrinkUnits = 0;
+		lineSpaceExpandUnits = 0;
 		lineUncountedPx = 0;
 		keepLeadingSpaces = false;
 		jump = undefined;
@@ -845,19 +914,14 @@ function measureParagraph(
 		// pre-subtracted here.
 		// Word squeezes a line to keep a word that follows a space, or the part of a word after a
 		// hyphen or dash (measured, #428), with a smaller budget for the part.
-		const before =
+		const beforePlaced =
 			effectiveAlign === 'justify' &&
 			paragraph.squeezeJustifiedSpaces !== false &&
 			token.kind === 'word' &&
 			token.glue !== 'nonBreakingHyphen'
-				? tokenBeforeWord(tokenIndex)?.token
+				? tokenBeforeWord(tokenIndex)
 				: undefined;
-		const squeezePx =
-			before?.kind === 'space'
-				? justifiedSqueezeBudgetPx(lineSpacePx, lineSpaceCount, wholeWordPx(tokenIndex, advance))
-				: before?.kind === 'word' && endsWithDash(before.text)
-					? justifiedSqueezeAfterDashPx(lineSpacePx, wholeWordPx(tokenIndex, advance))
-					: 0;
+		const before = beforePlaced?.token;
 		const uncounted = paragraph.runs[token.runIndex]?.contentControlTagUncounted === true;
 		const border = paragraph.runs[token.runIndex]?.textBorder;
 		const borderRoom =
@@ -865,6 +929,25 @@ function measureParagraph(
 				? 2 * (border.widthPx + border.spacePx)
 				: 0;
 		const countedWidthPx = lineWidthPx - lineUncountedPx + borderRoom;
+		const overflowPx = token.kind === 'word' && !uncounted ? countedWidthPx + advance - limit : 0;
+		const squeezed =
+			overflowPx > 0 &&
+			(before?.kind === 'space'
+				? fitsJustifiedSqueeze(
+						overflowPx,
+						wholeWordPx(tokenIndex, advance),
+						lineSpaceShrinkUnits,
+						lineSpaceExpandUnits -
+							spaceExpandUnits(beforePlaced!.spaceRunPx ?? beforePlaced!.widthPx),
+					)
+				: before?.kind === 'word' && endsWithDash(before.text)
+					? fitsJustifiedSqueeze(
+							overflowPx,
+							wholeWordPx(tokenIndex, advance),
+							lineSpaceShrinkUnits,
+							lineSpaceExpandUnits,
+						)
+					: false);
 		// Only a tab that goes to a custom stop, or that follows a right, centre or decimal tab on its
 		// line, stays on the line, and only when the first word after it ends before the page's right
 		// edge: otherwise the tab moves to the next line, as in mode 15.
@@ -873,7 +956,7 @@ function measureParagraph(
 			paragraph.tabsPastMarginStayOnLine &&
 			paragraph.pageEdgeRoomPx !== undefined &&
 			placed.length > 0 &&
-			countedWidthPx + width > limit + squeezePx
+			countedWidthPx + width > limit
 		) {
 			const tabStartPx = lineStart(lineIndex) + lineWidthPx;
 			const stopPx = tabStartPx + width;
@@ -896,12 +979,12 @@ function measureParagraph(
 		// Word lets ideographic spaces hang past the line end with their full advance.
 		const fits =
 			pastMargin ||
+			squeezed ||
 			(token.kind === 'word' && token.text === '\u3000') ||
 			(alignedEndPx !== undefined &&
 				token.kind !== 'tab' &&
 				alignedEndPx - lineStart(lineIndex) <= limit) ||
-			countedWidthPx + (token.kind === 'tab' ? width : uncounted ? 0 : advance) <=
-				limit + squeezePx;
+			countedWidthPx + (token.kind === 'tab' ? width : uncounted ? 0 : advance) <= limit;
 		const wouldFit =
 			fits || placed.every((placed) => paragraph.runs[placed.token.runIndex]?.synthetic);
 		// A word that no longer fits before a picture continues after it, on the same line.
@@ -941,7 +1024,22 @@ function measureParagraph(
 			}
 			const carry = jump || !token.glue ? 0 : gluedCarry(tokens, tokenIndex, placedTokens(), true);
 			if (token.kind === 'word' && !jump) {
-				const resume = tryHyphenate(tokenIndex, limit, squeezePx, carry);
+				const hyphenSqueezePx =
+					before?.kind === 'space'
+						? maxJustifiedSqueezePx(
+								wholeWordPx(tokenIndex, advance),
+								lineSpaceShrinkUnits,
+								lineSpaceExpandUnits -
+									spaceExpandUnits(beforePlaced!.spaceRunPx ?? beforePlaced!.widthPx),
+							)
+						: before?.kind === 'word' && endsWithDash(before.text)
+							? maxJustifiedSqueezePx(
+									wholeWordPx(tokenIndex, advance),
+									lineSpaceShrinkUnits,
+									lineSpaceExpandUnits,
+								)
+							: 0;
+				const resume = tryHyphenate(tokenIndex, limit, hyphenSqueezePx, carry);
 				if (resume !== undefined) {
 					tokenIndex = resume - 1;
 					continue;
@@ -1031,7 +1129,7 @@ function measureParagraph(
 				? { spaceRunPx: advance + (previousSpace.spaceRunPx ?? previousSpace.widthPx) }
 				: {}),
 		});
-		if (fits && squeezePx > 0 && lineWidthPx + advance > limit) squeezedLines.add(lineIndex);
+		if (squeezed && lineWidthPx + advance > limit) squeezedLines.add(lineIndex);
 		lineWidthPx += borderRoom + (token.kind === 'tab' ? width : advance + spacePx);
 		if (uncounted) {
 			lineUncountedPx += advance;
@@ -1039,11 +1137,13 @@ function measureParagraph(
 		}
 		if (token.kind === 'space') {
 			lineSpacePx += advance;
-			lineSpaceCount++;
+			lineSpaceShrinkUnits += spaceShrinkUnits(advance);
+			lineSpaceExpandUnits += spaceExpandUnits(advance);
 		} else if (token.kind === 'tab') {
 			// Only the spaces after a line's last tab may be squeezed (and stretched), as in Word (#442).
 			lineSpacePx = 0;
-			lineSpaceCount = 0;
+			lineSpaceShrinkUnits = 0;
+			lineSpaceExpandUnits = 0;
 		}
 	}
 	// A cell's terminal paragraph with no content consists solely of its end mark.

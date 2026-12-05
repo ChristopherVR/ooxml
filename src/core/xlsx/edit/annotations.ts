@@ -91,11 +91,8 @@ export function setCommentReply(
 ): void {
 	const sheet = sheetAt(ctx.workbook, s);
 	const comment = sheet.comments.find((c) => c.address.row === at.row && c.address.col === at.col);
-	const replies = comment?.replies;
-	const reply =
-		replies && Number.isInteger(replyIndex) && replyIndex >= 0 && replyIndex < replies.length
-			? replies[replyIndex]
-			: undefined;
+	// Found by position, never read by a caller's key: an index such as '__proto__' finds nothing.
+	const reply = comment?.replies?.find((_, i) => i === replyIndex);
 	if (!reply) throw new RangeError('Comment reply not found.');
 	if (
 		reply.text === text &&

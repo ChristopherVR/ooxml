@@ -129,6 +129,18 @@ export class LiteElement {
 		return nodes.length > 0 ? (nodes[nodes.length - 1] ?? null) : null;
 	}
 
+	/** DOM `removeChild`; serialization reads `childNodes`, so the child leaves the output. */
+	removeChild<T extends LiteNode>(child: T): T {
+		const index = this.childNodes.indexOf(child);
+		if (index < 0) throw new Error('The node to be removed is not a child of this node.');
+		this.childNodes.splice(index, 1);
+		if (typeof child !== 'string') {
+			child.parentNode = null;
+			child._siblingIndex = -1;
+		}
+		return child;
+	}
+
 	get nextSibling(): LiteNode | null {
 		const siblings = this.parentNode?.childNodes;
 		if (!siblings) return null;

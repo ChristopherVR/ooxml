@@ -94,6 +94,18 @@ describe('untrusted names and text', () => {
 		).toBe(true);
 	});
 
+	it('finds a reply only by its position, never by another key', async () => {
+		const workbook = await load();
+		const session = createEditSession(workbook);
+		for (const index of ['__proto__', 'constructor', '0', -1, 0.5, Number.NaN, 99]) {
+			expect(() => Reflect.apply(session.setCommentReply, session, [0, at, index, 'x'])).toThrow(
+				RangeError,
+			);
+		}
+		expect(Object.prototype).not.toHaveProperty('text');
+		expect(Object.prototype).not.toHaveProperty('mentions');
+	});
+
 	it('moves the source mentions with later edits when asked for spans', async () => {
 		const workbook = await load();
 		const session = createEditSession(workbook);

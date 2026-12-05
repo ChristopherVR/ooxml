@@ -57,9 +57,9 @@ describe('a justified line squeezes to keep the part of a word after a hyphen (#
 		]);
 	});
 
-	it('gives the part after a dash 0.3325 of its width, up to a quarter of the spaces', () => {
+	it('gives the part after a dash about a third of its width, up to a quarter of the spaces', () => {
 		// Word 16: `ab` (11.33 pt) after `well-` keeps 3.75 to 3.85 pt; 13 spaces of 3 pt cap it at 9.75.
-		expect(justifiedSqueezeAfterDashPx(39, 11.328)).toBeCloseTo(3.767, 3);
+		expect(justifiedSqueezeAfterDashPx(39, 11.328)).toBeCloseTo(3.782, 3);
 		expect(justifiedSqueezeAfterDashPx(39, 32.664)).toBeCloseTo(9.75, 3);
 		expect(justifiedSqueezeAfterDashPx(0, 10)).toBe(0);
 	});

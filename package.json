@@ -70,6 +70,7 @@
 		"changelog:unreleased": "git-cliff --config cliff.toml --tag-pattern \"^ooxml-core@\" --unreleased",
 		"test:mcp": "node --test mcp/test/*.test.js",
 		"lint": "oxlint --ignore-pattern=viewers/docx/ --ignore-pattern=viewers/pptx/ --ignore-pattern=viewers/xlsx/ --ignore-pattern=viewers/visio/ --ignore-pattern=viewers/teams/",
+		"lint:security": "node scripts/lint/security-lint.mjs",
 		"lint:fix": "oxlint --fix --ignore-pattern=viewers/docx/ --ignore-pattern=viewers/pptx/ --ignore-pattern=viewers/xlsx/ --ignore-pattern=viewers/visio/ --ignore-pattern=viewers/teams/",
 		"test:suite:regressions": "node scripts/suite/suite-regression-check.mjs",
 		"test:suite:simple-view": "node scripts/suite/suite-simple-view-check.mjs",
@@ -81,6 +82,7 @@
 	},
 	"devDependencies": {
 		"esbuild": "^0.28.2",
+		"eslint-plugin-regexp": "3.3.3",
 		"git-cliff": "2.14.2",
 		"jszip": "^3.10.2",
 		"lightningcss": "^1.33.0",

@@ -1,0 +1,51 @@
+{
+	"$schema": "../../node_modules/oxlint/configuration_schema.json",
+	"plugins": [],
+	"jsPlugins": ["eslint-plugin-regexp", "./security-plugin.mjs"],
+	"categories": {
+		"correctness": "off",
+		"suspicious": "off",
+		"pedantic": "off",
+		"style": "off",
+		"perf": "off",
+		"restriction": "off",
+		"nursery": "off"
+	},
+	"rules": {
+		"regexp/no-super-linear-backtracking": "error",
+		"security/no-url-substring-check": "error",
+		"security/no-identity-replacement": "error",
+		"security/no-incomplete-escape": "error",
+		"security/no-message-without-origin-check": "error",
+		"security/no-incomplete-url-scheme-check": "error",
+		"security/no-loose-host-regexp": "error",
+		"security/no-prototype-polluting-assignment": "error",
+		"security/no-insecure-randomness": "error",
+		"security/no-predictable-temp-path": "error",
+		"security/no-regex-markup-removal": "error"
+	},
+	"ignorePatterns": [
+		"**/dist/**",
+		"**/node_modules/**",
+		"**/__fixtures__/**",
+		"**/jpeg-wasm/runtime.mjs",
+		"**/scripts/lint/security-plugin*.mjs"
+	],
+	"overrides": [
+		{
+			// Tests feed hostile input on purpose and never ship: only the rules about what a test
+			// itself does (prototype writes, identity replacements, message handlers) stay on.
+			"files": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "**/test-support/**", "**/e2e/**"],
+			"rules": {
+				"regexp/no-super-linear-backtracking": "off",
+				"security/no-url-substring-check": "off",
+				"security/no-incomplete-escape": "off",
+				"security/no-incomplete-url-scheme-check": "off",
+				"security/no-loose-host-regexp": "off",
+				"security/no-insecure-randomness": "off",
+				"security/no-predictable-temp-path": "off",
+				"security/no-regex-markup-removal": "off"
+			}
+		}
+	]
+}

@@ -628,6 +628,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 			mode,
 			editorOps,
 			customizationApi,
+			saveRevision,
 		],
 	);
 

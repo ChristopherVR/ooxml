@@ -30,6 +30,7 @@ import {
 	shapeStroke,
 	type ShapePictureSource,
 } from './shape-paint';
+import { escapeSvg } from './svg-escape';
 
 interface Box {
 	x: number;
@@ -58,13 +59,6 @@ interface Context {
 	picture?: ShapePictureSource | undefined;
 }
 
-const escapeXml = (text: string) =>
-	text
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;')
-		.replace(/'/g, '&#39;');
 const round = (value: number) => Math.round(value * 100) / 100;
 const POINT_PX = 96 / 72;
 const DEFAULT_FONT_PT = 11;
@@ -245,7 +239,7 @@ function textSvg(
 	const clip = expandedFallback ? undefined : `${ctx.prefix}c${ctx.counter.n++}`;
 	if (clip)
 		ctx.defs.push(
-			`<clipPath id="${escapeXml(clip)}"><rect x="${round(rect.x)}" y="${round(rect.y)}" width="${round(rect.w)}" height="${round(rect.h)}"/></clipPath>`,
+			`<clipPath id="${escapeSvg(clip)}"><rect x="${round(rect.x)}" y="${round(rect.y)}" width="${round(rect.w)}" height="${round(rect.h)}"/></clipPath>`,
 		);
 	const spans = lines.map((line) => {
 		const x =
@@ -284,9 +278,9 @@ function textSvg(
 			? ` transform="translate(${x} 0) scale(${printer.widthScale} 1) translate(${-x} 0)"`
 			: '';
 		y += line.before + line.height + line.after;
-		return `<text x="${textX}" y="${textY}" font-family="${escapeXml(line.family)}" font-size="${size}" fill="${escapeXml(line.color)}" text-anchor="${anchorAttr}"${grid}${rotationGrid}${stretch}${line.spacingPx ? ` letter-spacing="${round(line.spacingPx)}"` : ''}${line.kerning ? ` font-kerning="${line.kerning}"` : ''}${line.bold ? ' font-weight="bold"' : ''}${line.italic ? ' font-style="italic"' : ''}>${escapeXml(line.text)}</text>`;
+		return `<text x="${textX}" y="${textY}" font-family="${escapeSvg(line.family)}" font-size="${size}" fill="${escapeSvg(line.color)}" text-anchor="${anchorAttr}"${grid}${rotationGrid}${stretch}${line.spacingPx ? ` letter-spacing="${round(line.spacingPx)}"` : ''}${line.kerning ? ` font-kerning="${line.kerning}"` : ''}${line.bold ? ' font-weight="bold"' : ''}${line.italic ? ' font-style="italic"' : ''}>${escapeSvg(line.text)}</text>`;
 	});
-	return clip ? `<g clip-path="url(#${escapeXml(clip)})">${spans.join('')}</g>` : spans.join('');
+	return clip ? `<g clip-path="url(#${escapeSvg(clip)})">${spans.join('')}</g>` : spans.join('');
 }
 
 function markerDef(
@@ -305,7 +299,7 @@ function markerDef(
 					? '<path d="M1 1 L9 5 L1 9" fill="none" stroke-width="1.5"/>'
 					: '<path d="M1 1 L9 5 L1 9 Z"/>';
 	ctx.defs.push(
-		`<marker id="${escapeXml(id)}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse" fill="${escapeXml(color)}" stroke="${escapeXml(color)}">${shape}</marker>`,
+		`<marker id="${escapeSvg(id)}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse" fill="${escapeSvg(color)}" stroke="${escapeSvg(color)}">${shape}</marker>`,
 	);
 	return id;
 }
@@ -326,7 +320,7 @@ function transformOf(node: ShapeNode, box: Box): string {
 function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 	if (node.hidden) return '';
 	const transform = transformOf(node, box);
-	const open = transform ? `<g transform="${escapeXml(transform)}">` : '<g>';
+	const open = transform ? `<g transform="${escapeSvg(transform)}">` : '<g>';
 	if (node.kind === 'picture' || node.kind === 'graphicFrame')
 		return `${open}${ctx.member?.(node, box) ?? ''}</g>`;
 	if (node.kind === 'group') {
@@ -390,9 +384,9 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 		const clip = `${id}clip`;
 		// One untransformed path, in the box's own coordinates, so the PDF writer can clip to it.
 		ctx.defs.push(
-			`<clipPath id="${escapeXml(clip)}"><path d="${escapeXml(filled.map((path) => path.d).join(' '))}"/></clipPath>`,
+			`<clipPath id="${escapeSvg(clip)}"><path d="${escapeSvg(filled.map((path) => path.d).join(' '))}"/></clipPath>`,
 		);
-		underlay = `<g transform="translate(${round(box.x)} ${round(box.y)})"><g clip-path="url(#${escapeXml(clip)})">${paint.inline}</g></g>`;
+		underlay = `<g transform="translate(${round(box.x)} ${round(box.y)})"><g clip-path="url(#${escapeSvg(clip)})">${paint.inline}</g></g>`;
 	}
 	const head =
 		node.kind === 'connector' ? markerDef(ctx, node.line?.headEnd, stroke.stroke) : undefined;
@@ -405,7 +399,7 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 				const fill =
 					fillNone || path.fill === 'none' || node.kind === 'connector' ? 'none' : paint.fill;
 				const line = path.stroke === false ? 'none' : stroke.stroke;
-				return `<path d="${escapeXml(path.d)}" transform="translate(${round(box.x)} ${round(box.y)})" fill="${escapeXml(fill)}" stroke="${escapeXml(line)}" stroke-width="${strokeWidth}" stroke-linejoin="miter"${stroke.dash ? ` stroke-dasharray="${escapeXml(stroke.dash)}"` : ''}${head ? ` marker-start="url(#${escapeXml(head)})"` : ''}${tail ? ` marker-end="url(#${escapeXml(tail)})"` : ''}/>`;
+				return `<path d="${escapeSvg(path.d)}" transform="translate(${round(box.x)} ${round(box.y)})" fill="${escapeSvg(fill)}" stroke="${escapeSvg(line)}" stroke-width="${strokeWidth}" stroke-linejoin="miter"${stroke.dash ? ` stroke-dasharray="${escapeSvg(stroke.dash)}"` : ''}${head ? ` marker-start="url(#${escapeSvg(head)})"` : ''}${tail ? ` marker-end="url(#${escapeSvg(tail)})"` : ''}/>`;
 			})
 			.join('');
 	const labelFrame = node.textFrame;
@@ -431,14 +425,14 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 	const filter = shadow ? `${id}shadow` : undefined;
 	if (filter && shadow)
 		ctx.defs.push(
-			`<filter id="${escapeXml(filter)}" x="-100%" y="-100%" width="300%" height="300%">${svgDropShadowElement(
+			`<filter id="${escapeSvg(filter)}" x="-100%" y="-100%" width="300%" height="300%">${svgDropShadowElement(
 				{
 					...shadow,
 					dx: shadow.dx * ctx.scale,
 					dy: shadow.dy * ctx.scale,
 					blur: shadow.blur * ctx.scale,
 				},
-				{ number: (n) => String(round(n)), color: escapeXml },
+				{ number: (n) => String(round(n)), color: escapeSvg },
 			)}</filter>`,
 		);
 	const rotationOrigin =
@@ -458,7 +452,7 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 				ctx.defs,
 			)
 		: drawn;
-	return `${open}${filter ? `<g filter="url(#${escapeXml(filter)})">${content}</g>` : content}</g>`;
+	return `${open}${filter ? `<g filter="url(#${escapeSvg(filter)})">${content}</g>` : content}</g>`;
 }
 
 /**
@@ -517,5 +511,5 @@ export function shapeSvg(
 		? `<g transform="scale(${w / source.w} ${h / source.h}) translate(${-source.x} ${-source.y})">${artwork}</g>`
 		: artwork;
 	const defs = ctx.defs.length ? `<defs>${ctx.defs.join('')}</defs>` : '';
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="${round(w)}" height="${round(h)}" viewBox="0 0 ${round(w)} ${round(h)}" style="overflow:visible" role="img" aria-label="${escapeXml(node.description || node.name || 'Shape')}">${defs}${body}</svg>`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="${round(w)}" height="${round(h)}" viewBox="0 0 ${round(w)} ${round(h)}" style="overflow:visible" role="img" aria-label="${escapeSvg(node.description || node.name || 'Shape')}">${defs}${body}</svg>`;
 }

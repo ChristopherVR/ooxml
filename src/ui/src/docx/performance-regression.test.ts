@@ -139,6 +139,19 @@ describe('Word performance regression coverage', () => {
 		expect(converted.blocks[0]).not.toBe(source.blocks[0]);
 	});
 
+	it('takes the typing fast path only from a model converted from the previous document', () => {
+		const source = model();
+		const state = EditorState.create({ doc: modelToDoc(source) });
+		const first = state.apply(state.tr.insertText('new ', 1));
+		const once = docToModel(first.doc, source, state.doc);
+		const second = first.apply(first.tr.insertText('x', 1));
+		const twice = docToModel(second.doc, once, first.doc);
+		expect(twice).toEqual(docToModel(second.doc, source));
+		// The fast path keeps the document-level fields of the prior conversion as they are.
+		expect(twice.page).toBe(once.page);
+		expect(twice.blocks[1]).toBe(source.blocks[1]);
+	});
+
 	it('reuses reference font metrics across sizes and includes the natural line gap', () => {
 		// The measurer reads each face once at 2048 px, after checking once which size the browser
 		// draws 2048 px at (two measurements).
