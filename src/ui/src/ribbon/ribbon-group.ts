@@ -113,6 +113,25 @@ export class OfficeUiRibbonGroup extends OfficeElement {
 		this.fire((this.constructor as unknown as GroupConfig).collapseEvent, undefined);
 	}
 
+	/**
+	 * An open collapsed group shows its commands in the top layer, so a host ancestor with a
+	 * transform or layout containment cannot become the popup's containing block and shift it away
+	 * from the group's button (the overflow controller places it with viewport coordinates).
+	 */
+	protected override updated(): void {
+		const row = this.renderRoot.querySelector<HTMLElement>('.row');
+		if (!row || typeof row.showPopover !== 'function') return;
+		const open = this.hasAttribute('data-open') && this.hasAttribute('data-collapsed');
+		if (open && !row.matches(':popover-open')) {
+			row.popover = 'manual';
+			row.showPopover();
+		} else if (!open && row.hasAttribute('popover')) {
+			if (row.matches(':popover-open')) row.hidePopover();
+			// A closed popover is display:none, which would hide the group's own row.
+			row.removeAttribute('popover');
+		}
+	}
+
 	protected override willUpdate(): void {
 		this.setAttribute('role', 'group');
 		this.setAttribute('aria-label', this.getAttribute('label') ?? '');

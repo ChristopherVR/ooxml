@@ -177,6 +177,10 @@
 	display: flex;
 	flex-wrap: wrap;
 	position: fixed;
+	/* In the top layer (see updated()) the UA's popover inset and margin would centre it. */
+	inset: auto;
+	margin: 0;
+	overflow: visible;
 	top: var(--office-ribbon-collapse-y);
 	left: var(--office-ribbon-collapse-x);
 	z-index: var(--office-z-popover);
