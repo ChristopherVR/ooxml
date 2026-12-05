@@ -489,6 +489,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       where it differs (23 family faces, among them bold Arial, Times New Roman and Courier New).
 - [ ] **P3** Rows for 96 dpi outside the sizes measured at 96 dpi (every face but the regular
       one) come from a 144 dpi measurement at the same pixel em, which can be a pixel off.
+      Known and tracked here after #752.
 - [x] **P2** A printed automatic row with wrap text keeps the line count of the screen column,
       at the printer's line height, while its text is laid out for the printed column (#752).
 - [x] **P2** That screen line count follows Excel's wrap rule (`xlsx/layout/wrap-fit.ts`): the
@@ -515,13 +516,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       printer ems between half points, rich text on the printer, and an edit session's first
       wrapped row before the table has loaded (sessions of workbooks that wrap text load it when
       they open). Pixel ems below 12 are not checked: at 144 dpi they are sizes under 6 pt, where
-      Excel's AutoFit does not follow GDI's extents.
+      Excel's AutoFit does not follow GDI's extents. Known and tracked here after #752.
 - [ ] **P3** The 3 px floor and the `2 * ceil(digit / 4)` padding are measured at 144 dpi only.
       Office's "Optimize for compatibility" option leaves Excel at the 144 dpi system DPI; with
       Excel's window on a 96 dpi monitor its AutoFit still measures text at 144 dpi, but takes
       the `4 * mdw` growth from the 96 dpi digit width (7 px for Calibri 11), which is the rule
       as written for 96 dpi. Whether the floor is 3 px or 2 px (3 px scaled) at a true 96 dpi
-      display is not pinned.
+      display is not pinned: it needs a session that runs at 96 dpi. Known and tracked here
+      after #752.
 
 ### File format and preservation
 
