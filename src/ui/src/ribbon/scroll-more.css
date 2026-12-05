@@ -1,3 +1,9 @@
+/* In the top layer the panel is a popover: drop the UA's centring inset, margin and colour. */
+.ribbon-popover.ribbon-overflow-panel:where([popover]) {
+	inset: auto;
+	margin: 0;
+	color: inherit;
+}
 .ribbon-popover.ribbon-overflow-panel {
 	box-sizing: border-box;
 	display: flex;

@@ -1,6 +1,7 @@
 import { composedWithin } from '../composed';
 import { modalActiveElement } from '../dialog/focus';
 import { ensureRibbonTouchStyle, syncScrollMore, type ScrollMoreLabel } from './scroll-more';
+import { hideFromTopLayer, placePopover, showInTopLayer } from './top-layer';
 
 /**
  * Ribbon overflow: when a panel is narrower than its groups, collapse groups in priority order
@@ -93,15 +94,17 @@ export function createRibbonOverflow(options: RibbonOverflowOptions): RibbonOver
 		content.append(...moved);
 		pop.append(content);
 		ribbon.append(pop);
-		// The dropdown may style its controls wider than the ribbon did: widen to fit what cannot wrap.
-		if (options.naturalWidth && content.scrollWidth > content.clientWidth)
-			content.style.width = `${content.scrollWidth}px`;
-		const box = button.getBoundingClientRect();
-		pop.style.top = `${box.bottom + 2}px`;
-		const width = doc.defaultView?.innerWidth ?? 1024;
-		pop.style.left = `${Math.max(4, Math.min(box.left, width - pop.offsetWidth - 8))}px`;
+		if (options.naturalWidth) widenToFit(content);
+		// The top layer keeps the fixed panel on the window's coordinates whatever the host's
+		// containment, and placement keeps it inside the window, flipping above in a short one.
+		showInTopLayer(pop);
+		placePopover(pop, button.getBoundingClientRect());
 		syncScrollMore(pop, options.moreLabel);
 		button.setAttribute('aria-expanded', 'true');
+		// A mouse press keeps focus where it was (the document); with nothing focused, the button
+		// takes it, so Escape and Tab start from the open group instead of the page.
+		const active = modalActiveElement(doc);
+		if (!active || active === doc.body) button.focus({ preventScroll: true });
 		open = pop;
 		const outside = (event: Event) => {
 			const path = event.composedPath();
@@ -110,9 +113,17 @@ export function createRibbonOverflow(options: RibbonOverflowOptions): RibbonOver
 			);
 			if (!inside && !path.includes(button)) closeOpen?.();
 		};
+		// A popover opened from the panel (a list, a colour picker) closes first on its own Escape.
+		const nested = () =>
+			[pop.getRootNode(), doc].some((root) =>
+				[...(root as ParentNode).querySelectorAll<HTMLElement>('.ribbon-popover')].some(
+					(node) => node !== pop && !node.hidden,
+				),
+			);
 		const escape = (event: KeyboardEvent) => {
 			if (event.key !== 'Escape') return;
 			if (
+				nested() ||
 				event
 					.composedPath()
 					.some(
@@ -132,19 +143,40 @@ export function createRibbonOverflow(options: RibbonOverflowOptions): RibbonOver
 			const popup = command?.getAttribute('aria-haspopup');
 			if (command && (!popup || popup === 'false')) setTimeout(() => closeOpen?.(), 0);
 		});
+		// The button moves when the window resizes, so the panel closes rather than float.
+		const resized = () => closeOpen?.();
 		doc.addEventListener('pointerdown', outside, true);
 		doc.addEventListener('keydown', escape, true);
+		doc.defaultView?.addEventListener('resize', resized);
 		closeOpen = () => {
 			doc.removeEventListener('pointerdown', outside, true);
 			doc.removeEventListener('keydown', escape, true);
+			doc.defaultView?.removeEventListener('resize', resized);
 			const focused = modalActiveElement(doc);
 			const usedCommand = composedWithin(focused ?? undefined, pop);
 			group.prepend(...moved);
+			hideFromTopLayer(pop);
 			pop.remove();
 			if (usedCommand) button.focus({ preventScroll: true });
 			button.removeAttribute('aria-expanded');
 			closeOpen = open = undefined;
 		};
+	}
+
+	/**
+	 * The dropdown may style its controls wider than the ribbon did: widen it to fit what cannot
+	 * wrap, then until a row that wrapped below its fixed height is back in view, up to the window.
+	 */
+	function widenToFit(content: HTMLElement): void {
+		if (content.scrollWidth > content.clientWidth) content.style.width = `${content.scrollWidth}px`;
+		const limit = (content.ownerDocument.defaultView?.innerWidth ?? 1024) - 32;
+		while (content.scrollHeight > content.clientHeight + 1) {
+			const before = content.offsetWidth;
+			if (before >= limit) break;
+			content.style.width = `${Math.min(limit, before + 24)}px`;
+			// A stylesheet that fixes the width (or a panel meant to scroll) does not grow.
+			if (content.offsetWidth <= before) break;
+		}
 	}
 
 	/** Group captions painted by `::after` do not size the group: give each one room for its own. */

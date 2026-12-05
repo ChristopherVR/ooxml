@@ -210,4 +210,78 @@ describe('ribbon overflow', () => {
 		overflow.fitPanel(el);
 		expect(groups.some((group) => group.hasAttribute('data-collapsed'))).toBe(false);
 	});
+
+	it('closes an open dropdown when the window resizes', () => {
+		const { el, groups } = panel(150);
+		overflow.fitPanel(el);
+		const group = groups[1]!;
+		group.querySelector<HTMLButtonElement>('.ribbon-overflow-button')!.click();
+		expect(document.querySelector('.ribbon-overflow-panel')).not.toBeNull();
+		window.dispatchEvent(new Event('resize'));
+		expect(document.querySelector('.ribbon-overflow-panel')).toBeNull();
+		expect(group.querySelector('[data-command]')).not.toBeNull();
+	});
+
+	it('leaves Escape to a popover opened from the dropdown', () => {
+		const { el, groups } = panel(150);
+		overflow.fitPanel(el);
+		groups[1]!.querySelector<HTMLButtonElement>('.ribbon-overflow-button')!.click();
+		const picker = document.createElement('div');
+		picker.className = 'ribbon-popover';
+		document.body.append(picker);
+		document.body.dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+		);
+		expect(document.querySelector('.ribbon-overflow-panel')).not.toBeNull();
+		picker.remove();
+		document.body.dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+		);
+		expect(document.querySelector('.ribbon-overflow-panel')).toBeNull();
+	});
+
+	it('widens a dropdown until a row that wrapped below its fixed height is back in view', () => {
+		const natural = createRibbonOverflow({ ...options, naturalWidth: true });
+		const { el, groups } = panel(150);
+		natural.fitPanel(el);
+		const width = (node: HTMLElement) => parseFloat(node.style.width) || 0;
+		const content = (node: HTMLElement) => node.classList.contains('ribbon-overflow-content');
+		const props = {
+			offsetWidth(this: HTMLElement) {
+				return content(this) ? width(this) : 0;
+			},
+			// Two rows fit at 140 pixels or more; anything narrower wraps a third row below.
+			scrollHeight(this: HTMLElement) {
+				return content(this) && width(this) < 140 ? 120 : 84;
+			},
+			clientHeight(this: HTMLElement) {
+				return content(this) ? 84 : 0;
+			},
+		};
+		const saved = Object.keys(props).map(
+			(key) => [key, Object.getOwnPropertyDescriptor(HTMLElement.prototype, key)] as const,
+		);
+		for (const [key, get] of Object.entries(props))
+			Object.defineProperty(HTMLElement.prototype, key, { configurable: true, get });
+		try {
+			groups[1]!.querySelector<HTMLButtonElement>('.ribbon-overflow-button')!.click();
+			const box = document.querySelector<HTMLElement>('.ribbon-overflow-content')!;
+			expect(width(box)).toBeGreaterThanOrEqual(140);
+			expect(width(box)).toBeLessThan(164);
+		} finally {
+			for (const [key, descriptor] of saved)
+				if (descriptor) Object.defineProperty(HTMLElement.prototype, key, descriptor);
+				else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[key];
+		}
+		natural.close();
+	});
+
+	it('gives the button focus when a mouse opens the dropdown with nothing focused', () => {
+		const { el, groups } = panel(150);
+		overflow.fitPanel(el);
+		(document.activeElement as HTMLElement | null)?.blur();
+		const toggle = groups[1]!.querySelector<HTMLButtonElement>('.ribbon-overflow-button')!;
+		toggle.click();
+		expect(document.activeElement).toBe(toggle);
+	});
 });
