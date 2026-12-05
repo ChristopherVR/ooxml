@@ -13,7 +13,7 @@ import { ptToPx } from './units';
 
 // Exact Calibri regular `hmtx` advances (2048 units per em) for the characters in the fixtures:
 // `createEstimatedMeasurer()` rounds advances to 0.01/1000 em, which drifts ~0.003 pt across a
-// 100-character line — larger than the 0.0004 pt step of the #691 sweep.
+// 100-character line. The #691 sweep uses smaller steps of 0.0004 pt.
 const CALIBRI_HMTX: Readonly<Record<string, number>> = {
 	' ': 463,
 	'.': 517,
