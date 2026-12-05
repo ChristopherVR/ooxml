@@ -112,8 +112,10 @@ it('previews gallery items, changes theme formatting live, and undoes one choice
 	expect(root.querySelector('.dve-shape-drawing feDropShadow')).not.toBeNull();
 	editor.getToolbarProps().onUndo();
 	expect(root.querySelector('.dve-shape-drawing mask')).not.toBeNull();
+	// Frosted Glass's effect is a glow: the outline dilated and blurred, not a drop shadow.
 	await pick('Effects', 'Frosted Glass');
-	expect(root.querySelector('.dve-shape-drawing feDropShadow')).not.toBeNull();
+	expect(root.querySelector('.dve-shape-drawing feMorphology[operator="dilate"]')).not.toBeNull();
+	expect(root.querySelector('.dve-shape-drawing feDropShadow')).toBeNull();
 });
 
 it('keeps named colour and font schemes across editors and supports rename, reuse and deletion', async () => {
