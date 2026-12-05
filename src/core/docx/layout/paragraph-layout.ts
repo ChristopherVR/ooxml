@@ -984,7 +984,9 @@ function measureParagraph(
 		}
 		// The tab sized the text after it to end at its stop, so that text fits when the stop does:
 		// summing its widths again would differ from the stop by floating point noise.
-		// Word lets ideographic spaces hang past the line end with their full advance.
+		// Word lets ideographic spaces hang past the line end with their full advance. A tab whose
+		// stop is the line's right limit ends there too: from a negative indent, the sum of the line
+		// and the tab can pass the limit by floating point noise, which must not wrap the tab.
 		const fits =
 			pastMargin ||
 			squeezed ||
@@ -992,7 +994,9 @@ function measureParagraph(
 			(alignedEndPx !== undefined &&
 				token.kind !== 'tab' &&
 				alignedEndPx - lineStart(lineIndex) <= limit) ||
-			countedWidthPx + (token.kind === 'tab' ? width : uncounted ? 0 : advance) <= limit;
+			(token.kind === 'tab'
+				? countedWidthPx + width <= limit + 1e-6
+				: countedWidthPx + (uncounted ? 0 : advance) <= limit);
 		const wouldFit =
 			fits || placed.every((placed) => paragraph.runs[placed.token.runIndex]?.synthetic);
 		// A word that no longer fits before a picture continues after it, on the same line.
