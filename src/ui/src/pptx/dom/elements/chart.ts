@@ -24,6 +24,15 @@ import {
 	wireChartThreeViewEvents,
 } from './three-view';
 
+interface ChartViewModelCacheEntry {
+	width: number;
+	height: number;
+	paletteKey: string;
+	vm: ReturnType<typeof buildChartViewModel>;
+}
+
+const chartViewModelCache = new WeakMap<PptxChartData, ChartViewModelCacheEntry>();
+
 /**
  * Renderer for `chart` elements: the flat SVG below, upgraded to the shared
  * `<pptx-three-view>` 3D scene when the host opted this raw `c:chartType`
@@ -115,18 +124,48 @@ export const renderChartSvgElement: ElementRenderer = (element, zIndex, context)
 	 * Reused as the repaint hook for on-canvas value dragging: the drag previews
 	 * locally (no editor round trip per pointermove) and commits once on release.
 	 */
-	const paint = (data: PptxChartData, target: HTMLElement = container): void => {
-		// Thread the resolved palette into the shared engine (non-destructively)
-		// so `seriesColor` / `paletteColor` produce the binding's colours.
-		const themedElement = {
-			...element,
-			chartData: { ...data, colorPalette: resolveChartPalette(data) },
-		};
+	const paint = (
+		data: PptxChartData,
+		target: HTMLElement = container,
+		bypassCache = false,
+	): void => {
+		const palette = resolveChartPalette(data);
+		let vm: ReturnType<typeof buildChartViewModel>;
+		if (!bypassCache && !animationState) {
+			const paletteKey = palette.join(',');
+			const cached = chartViewModelCache.get(data);
+			if (
+				cached &&
+				cached.width === element.width &&
+				cached.height === element.height &&
+				cached.paletteKey === paletteKey
+			) {
+				vm = cached.vm;
+			} else {
+				const themedElement = {
+					...element,
+					chartData: { ...data, colorPalette: palette },
+				};
+				vm = buildChartViewModel(themedElement);
+				chartViewModelCache.set(data, {
+					width: element.width,
+					height: element.height,
+					paletteKey,
+					vm,
+				});
+			}
+		} else {
+			// Thread the resolved palette into the shared engine (non-destructively)
+			// so `seriesColor` / `paletteColor` produce the binding's colours.
+			const themedElement = {
+				...element,
+				chartData: { ...data, colorPalette: palette },
+			};
+			vm = buildChartViewModel(themedElement);
+		}
 		target.querySelector('svg')?.remove();
 		target.appendChild(
-			renderChartViewModelSvg(doc, buildChartViewModel(themedElement), preserveAspectRatio, (key) =>
-				context.t(key),
-			),
+			renderChartViewModelSvg(doc, vm, preserveAspectRatio, (key) => context.t(key)),
 		);
 	};
 
@@ -140,7 +179,7 @@ export const renderChartSvgElement: ElementRenderer = (element, zIndex, context)
 	// cached, so this repaints once a sample lands. A stage/host explicitly
 	// disposes this subscription before removing its DOM; the disconnected
 	// check remains a fallback for low-level consumers that omit disposal.
-	subscribeChartPixelRepaint(container, (target) => paint(chartData, target));
+	subscribeChartPixelRepaint(container, (target) => paint(chartData, target, true));
 
 	return container;
 };

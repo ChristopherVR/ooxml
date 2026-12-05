@@ -778,7 +778,11 @@ task(async () => {
 
 for (const eventName of ['pointerover', 'focusin'])
 	document.addEventListener(eventName, (event) => {
-		const target = event.target.closest('[data-create], [data-app], [data-kind]');
+		if (view === 'editor' && !$('dialog').open) return;
+		const target =
+			event.target instanceof Element
+				? event.target.closest('[data-create], [data-app], [data-kind]')
+				: null;
 		if (target)
 			void preloadEditor(target.dataset.create ?? target.dataset.app ?? target.dataset.kind)?.catch(
 				() => {},
