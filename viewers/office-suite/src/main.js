@@ -372,7 +372,10 @@ async function openSample() {
 async function importFiles(items) {
 	for (const file of items) {
 		if (file.size > 32 * 1024 * 1024) throw new Error('Choose a file smaller than 32 MB.');
-		const doc = await store.create(file.name, new Uint8Array(await file.arrayBuffer()));
+		let item = { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+		if (/\.xlsb$/i.test(item.name))
+			item = await (await import('./xlsb-import.js')).convertXlsb(item.name, item.bytes);
+		const doc = await store.create(item.name, item.bytes);
 		await open(doc.id, undefined, { focus: true });
 	}
 	if (items.length) void refresh();
@@ -472,7 +475,7 @@ $('create-row').innerHTML =
 				`<button data-create="${a.id}">${badge(a.id)}<span>${blankNames[a.id]}${tag(a.tag)}</span><small>${blankDescriptions[a.id]} in ${a.name}</small></button>`,
 		)
 		.join('') +
-	`<button data-teams>${badge('teams')}<span>Teams${tag(teamsApp.tag)}</span><small>Chat, calls and shared files on your server</small></button><button data-import>${icon('upload')}<span>Open a file</span><small>Bring a .docx, .xlsx, .pptx or .vsdx from this device</small></button>`;
+	`<button data-teams>${badge('teams')}<span>Teams${tag(teamsApp.tag)}</span><small>Chat, calls and shared files on your server</small></button><button data-import>${icon('upload')}<span>Open a file</span><small>Bring a .docx, .xlsx, .xlsb, .pptx or .vsdx from this device</small></button>`;
 // Each tile's place in the entrance stagger (styles.css).
 for (const [i, button] of [...$('create-row').children].entries())
 	button.style.setProperty('--i', i);
