@@ -67,6 +67,7 @@ notes kept out of the build (`srcExclude`).
   - [`public-corpus.md`](project/public-corpus.md): the Word, Excel and PowerPoint public corpora for PDF and round-trip parity.
   - [`roadmap.md`](project/roadmap.md): what comes next.
   - [`performance-budgets.md`](project/performance-budgets.md): byte and work budgets.
+  - [`security-lint.md`](project/security-lint.md): lint rules for the code scanning alert kinds, and their baseline.
   - [`browser-performance.md`](project/browser-performance.md): fast browser testing.
   - [`browser-support.md`](project/browser-support.md): supported browsers.
   - [`discord.md`](project/discord.md): the Discord integration.

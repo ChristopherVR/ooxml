@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { after, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { compareFindings, countFindings, formatBaseline } from './security-lint.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const oxlint = path.join(
+	path.dirname(createRequire(import.meta.url).resolve('oxlint/package.json')),
+	'bin',
+	'oxlint',
+);
+const dir = mkdtempSync(path.join(tmpdir(), 'security-lint-'));
+after(() => rmSync(dir, { recursive: true, force: true }));
+
+/** The rules the security config reports for `source`, in order. */
+function findings(source, name = 'case.ts') {
+	const file = path.join(dir, name);
+	writeFileSync(file, source);
+	const run = spawnSync(
+		process.execPath,
+		[
+			oxlint,
+			'-c',
+			path.join(here, 'security.oxlintrc.json'),
+			'--disable-nested-config',
+			'-f',
+			'json',
+			file,
+		],
+		{ encoding: 'utf8' },
+	);
+	const report = JSON.parse(run.stdout.slice(run.stdout.indexOf('{')));
+	return report.diagnostics.map((d) => d.code.replace(/^security\(|^regexp\(|\)$/g, ''));
+}
+
+describe('security lint rules', () => {
+	const cases = [
+		// [rule, flagged, allowed]
+		[
+			'no-url-substring-check',
+			"const NS = 'http://schemas.microsoft.com/office/2006/activeX'; export const f = (x: string) => x.includes(NS);",
+			"export const f = (x: string) => x.includes('/ooxml/spreadsheetml/main');",
+		],
+		[
+			'no-identity-replacement',
+			'export const f = (x: string) => x.replace(/\'/g, "\'");',
+			"export const f = (x: string) => x.replace(/'/g, '&#39;');",
+		],
+		[
+			'no-incomplete-escape',
+			"export const f = (x: string) => x.replace('\"', '&quot;');",
+			"export const f = (x: string) => x.replace(/\"/g, '&quot;');",
+		],
+		[
+			'no-message-without-origin-check',
+			"window.addEventListener('message', (event) => { run(event.data); });",
+			"window.addEventListener('message', (event) => { if (event.origin !== location.origin) return; run(event.data); });",
+		],
+		[
+			'no-incomplete-url-scheme-check',
+			'export const f = (x: string) => !/^\\s*javascript:/i.test(x);',
+			'export const f = (x: string) => !/^\\s*(?:javascript|vbscript|data):/i.test(x);',
+		],
+		[
+			'no-loose-host-regexp',
+			'export const f = (x: string) => /^https:\\/\\/www.example.com\\//.test(x);',
+			'export const f = (x: string) => /^https:\\/\\/www\\.example\\.com\\//.test(x);',
+		],
+		[
+			'no-prototype-polluting-assignment',
+			'export const f = (o: any, kind: string, name: string, v: unknown) => { o[kind][name] = v; };',
+			'export const f = (o: any, i: number, j: number, v: unknown) => { o[i][j] = v; };',
+		],
+		[
+			'no-insecure-randomness',
+			'export const sessionToken = Math.random().toString(36);',
+			'export const jitter = Math.random() * 10;',
+		],
+		[
+			'no-predictable-temp-path',
+			"import { tmpdir } from 'node:os'; import { join } from 'node:path'; export const p = join(tmpdir(), 'out.txt');",
+			"import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; export const p = mkdtempSync(join(tmpdir(), 'out-'));",
+		],
+		[
+			'no-regex-markup-removal',
+			"export const f = (x: string) => x.replace(/<script[^>]*>/gi, '');",
+			"export const f = (x: string) => { let p = ''; while (p !== x) { p = x; x = x.replace(/<[^>]*>/g, ''); } return x; };",
+		],
+		[
+			'no-super-linear-backtracking',
+			'export const f = (x: string) => /r="(\\w*?)(\\d+)"/.test(x);',
+			'export const f = (x: string) => /r="([A-Z]*)(\\d+)"/.test(x);',
+		],
+	];
+	for (const [rule, flagged, allowed] of cases) {
+		it(`${rule} flags the alert's shape and allows the fix`, () => {
+			assert.deepEqual(findings(flagged), [rule]);
+			assert.deepEqual(findings(allowed), []);
+		});
+	}
+
+	it('leaves tests to feed hostile input', () => {
+		assert.deepEqual(
+			findings("export const f = (x: string) => x.replace(/<script[^>]*>/gi, '');", 'case.test.ts'),
+			[],
+		);
+	});
+});
+
+describe('security lint baseline', () => {
+	const diagnostics = [
+		{ filename: 'a.ts', code: 'r1' },
+		{ filename: 'a.ts', code: 'r1' },
+		{ filename: 'b\\c.ts', code: 'r2' },
+		{ filename: 'untracked.ts', code: 'r1' },
+	];
+	const counts = countFindings(diagnostics, (file) => file !== 'untracked.ts');
+
+	it('counts findings per file and rule', () => {
+		assert.deepEqual(JSON.parse(JSON.stringify(counts)), {
+			'a.ts': { r1: 2 },
+			'b/c.ts': { r2: 1 },
+		});
+	});
+
+	it('fails on growth and reports shrinkage', () => {
+		const { grown, shrunk } = compareFindings({ 'a.ts': { r1: 1 }, 'd.ts': { r3: 1 } }, counts);
+		assert.deepEqual(grown, [
+			{ file: 'a.ts', rule: 'r1', now: 2, allowed: 1 },
+			{ file: 'b/c.ts', rule: 'r2', now: 1, allowed: 0 },
+		]);
+		assert.deepEqual(shrunk, [{ file: 'd.ts', rule: 'r3', now: 0, allowed: 1 }]);
+	});
+
+	it('limits shrinkage to the files checked', () => {
+		const { shrunk } = compareFindings({ 'd.ts': { r3: 1 } }, {}, new Set(['a.ts']));
+		assert.deepEqual(shrunk, []);
+	});
+
+	it('writes a sorted baseline without empty entries', () => {
+		assert.equal(
+			formatBaseline({ 'b.ts': { z: 1, a: 2 }, 'a.ts': { r: 0 } }),
+			'{\n\t"b.ts": {\n\t\t"a": 2,\n\t\t"z": 1\n\t}\n}\n',
+		);
+	});
+});
