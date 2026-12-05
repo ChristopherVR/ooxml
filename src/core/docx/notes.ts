@@ -106,6 +106,8 @@ export function formatNoteNumber(value: number, format: string | undefined): str
 			return toLetters(value);
 		case 'decimalZero':
 			return value < 10 ? `0${value}` : String(value);
+		case 'numberInDash':
+			return `- ${value} -`;
 		default:
 			return String(value);
 	}
