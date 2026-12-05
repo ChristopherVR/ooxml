@@ -35,6 +35,20 @@ describe('page and column breaks', () => {
 			runs: [{ text: 'Cached page!' }],
 		});
 	});
+	it('reads a break written straight under the paragraph, outside any run, as Word does', async () => {
+		const { bytes } = await fixture(
+			'<w:p><w:r><w:t>One</w:t></w:r><w:br/><w:r><w:t>Two</w:t></w:r><w:br w:type="page"/><w:r><w:t>Three</w:t></w:r></w:p>',
+		);
+		const loaded = await loadDocx(bytes);
+		expect(expectParagraph(loaded.model.blocks[0]).runs).toEqual([
+			{ text: 'One' },
+			{ text: '\n' },
+			{ text: 'Two' },
+			{ text: '', break: 'page' },
+			{ text: 'Three' },
+		]);
+		expect(await loaded.save()).toEqual(bytes);
+	});
 	it('recognizes an authored break beside a calculated marker and retains the authored break', async () => {
 		const { bytes } = await fixture(
 			'<w:p><w:r><w:lastRenderedPageBreak/><w:br w:type="page"/></w:r></w:p>',

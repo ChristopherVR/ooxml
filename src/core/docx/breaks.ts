@@ -92,3 +92,20 @@ export function splitBreakRun(run: XmlElement): XmlElement[] {
 	flush();
 	return pieces;
 }
+
+/**
+ * A run holding `element` and nothing else, for run content written straight under a paragraph.
+ * The schema puts `w:br` inside `w:r`, but some producers write it as a child of `w:p`, and Word
+ * still breaks the line (or the page) there, as it does for the same break inside a run.
+ */
+export function wrapInRun(element: XmlElement): XmlElement {
+	const tagName = element.prefix ? `${element.prefix}:r` : 'r';
+	if (element instanceof LiteElement) {
+		const run = new LiteElement(tagName, 'r', element.namespaceURI, element.prefix);
+		run.childNodes.push(element);
+		return run.asElement();
+	}
+	const run = element.ownerDocument.createElementNS(element.namespaceURI, tagName);
+	run.appendChild(element.cloneNode(true));
+	return run;
+}

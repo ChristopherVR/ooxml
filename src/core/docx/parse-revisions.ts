@@ -1,5 +1,5 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
-import { splitBreakRun } from './breaks';
+import { splitBreakRun, wrapInRun } from './breaks';
 import { expectDefined } from './expect-defined';
 import type { Revision, TextRun } from './model';
 import {
@@ -205,6 +205,8 @@ export function collectParagraphRuns(
 				}
 				runs.push(parsed);
 			}
+		} else if (named(item, 'br')) {
+			push(parseRun(wrapInRun(item)));
 		} else if (trackMoveRange(item, moves)) {
 			continue;
 		} else if (named(item, 'commentRangeStart')) {
