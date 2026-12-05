@@ -133,10 +133,27 @@ describe('printed rows without a saved height', () => {
 		expect(await printedPoints({ style: 2, both: true, format: short })).toBe(12.75);
 	});
 
-	it('keeps a saved or authored height', async () => {
-		expect(await printedPoints({ style: 1, row: ' ht="20" customHeight="1"' })).toBe(20);
+	it('prints a saved or authored height at the device ratio of the default font', async () => {
+		// Excel: 20 pt rows break every 36 rows on A4 with 1 inch margins, 12.95 pt rows every 55,
+		// authored 15 pt rows (Calibri 11 sheet default, Arial 10 rows) every 48.
+		expect(await printedPoints({ style: 1, row: ' ht="20" customHeight="1"' })).toBe(19.32);
+		expect(await printedPoints({ style: 1, row: ' ht="12.95" customHeight="1"' })).toBe(12.48);
+		const arial = { family: 'Arial', size: 10, style: 0, row: ' ht="15" customHeight="1"' };
+		expect(await printedPoints(arial)).toBe(14.52);
 		const authored = '<sheetFormatPr defaultRowHeight="15" customHeight="1"/>';
-		expect(await printedPoints({ style: 1, format: authored })).toBe(15);
+		expect(await printedPoints({ style: 1, format: authored })).toBe(14.52);
+		// Fonts whose print device is not measured keep the authored points.
+		expect(await printedPoints({ family: 'Verdana', size: 10, style: 0, format: authored })).toBe(
+			15,
+		);
+	});
+
+	it('prints the declared standard row of an Arial 10 sheet for the printer', async () => {
+		const format = '<sheetFormatPr defaultRowHeight="12.75"/>';
+		const arial = { family: 'Arial', size: 10, style: 0, format };
+		expect(await printedPoints(arial)).toBe(12.36);
+		// Excel: HPageBreaks(1) at row 57 on A4 with 1 inch margins (56 rows of 12.36 pt, not 54).
+		expect(await pageRows(arial)).toEqual(['1-56', '57-80']);
 	});
 
 	it('breaks the pages where Excel breaks them', async () => {

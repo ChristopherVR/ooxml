@@ -3,7 +3,7 @@ import { isEastAsianLetter } from '../../text/east-asian';
 import { TWIPS_PER_INCH, TWIPS_PER_POINT } from '../../units/constants';
 import { rangeContains } from '../address';
 import { createPrintGridMetrics, type GridMetrics } from '../layout/metrics';
-import { fitRowHeights } from '../layout/row-autofit';
+import { fitRowHeights, lineHeightPoints } from '../layout/row-autofit';
 import { cellFont, fontFamilyName } from '../layout/style-view';
 import type { FontView } from '../layout/types';
 import type { PrintWrap } from '../layout/wrap-fit';
@@ -18,7 +18,7 @@ import { hasImplicitDefaultRowHeight } from '../read/worksheet';
 import { styleAt } from '../styles';
 import { CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
 import { fontFittedRowInfo } from './print-font-rows';
-import { printLinePoints } from './print-line-height';
+import { printAutomaticRowPoints, printLinePoints } from './print-line-height';
 import { pdfMeasure, printedWrap, printIndentUnit } from './print-wrap';
 
 interface PdfGridMetrics extends GridMetrics {
@@ -145,11 +145,22 @@ export function pdfGridMetrics(
 ): PdfGridMetrics {
 	const font = workbook.styles[0]?.font ?? {};
 	const family = fontFamilyName(font, workbook.theme).trim().toLowerCase();
+	const { size = 11, bold = false, italic = false } = font;
+	const printed = (screen: number) => printAutomaticRowPoints(screen, family, size, bold, italic);
 	let points = sheet.defaultRowHeight;
-	if (!sheet.format?.customHeight && points >= 14.5 && points <= 15) {
-		// Excel recomputes these automatic row heights for its print device. An authored
-		// sheet or row height remains in points.
-		points = printLinePoints(family, font.size ?? 11, !!font.bold, !!font.italic) ?? points;
+	if (!sheet.format?.customHeight) {
+		// Excel recomputes these automatic row heights for its print device: a 15 pt row of a
+		// measured 11 pt font prints one line high, and a standard row as high as one line of a
+		// measured default font prints at its screen pixels times that font's device ratio (12.75 pt
+		// Arial 10 rows print 12.36 pt high).
+		const ownLine = Math.abs(points - lineHeightPoints(size, family, font)) < 1e-6;
+		points =
+			(points >= 14.5 && points <= 15 ? printLinePoints(family, size, bold, italic) : undefined) ??
+			(ownLine ? printed(points) : undefined) ??
+			points;
+	} else if (!calcProfile) {
+		// An authored height prints at the same device ratio (15 pt Calibri 11 rows print 14.52 pt).
+		points = printed(points) ?? points;
 	}
 	const digits = digitWidths(font, family, fonts);
 	const columnScale = digits.print / digits.screen;
@@ -167,8 +178,16 @@ export function pdfGridMetrics(
 					row,
 					defaultRow: row(points),
 				});
-	// Excel sizes a row without a saved height to its fonts when it opens the file.
-	const fittedRows = calcProfile ? undefined : fontFittedRowInfo(workbook, sheet, font);
+	// Excel sizes a row without a saved height to its fonts when it opens the file, and prints an
+	// authored row height at the device ratio of the default font.
+	let fittedRows = calcProfile ? undefined : fontFittedRowInfo(workbook, sheet, font);
+	if (!calcProfile)
+		for (const [index, info] of fittedRows ?? sheet.rowInfo) {
+			if (!info.customHeight || info.height === undefined) continue;
+			const height = printed(info.height);
+			if (height !== undefined && height !== info.height)
+				(fittedRows ??= new Map(sheet.rowInfo)).set(index, { ...info, height });
+		}
 	const metrics = createMetrics(fittedRows ? { ...sheet, rowInfo: fittedRows } : sheet);
 	const wrappingStyles = new Set<number>();
 	for (const [i, style] of workbook.styles.entries()) {

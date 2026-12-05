@@ -57,9 +57,10 @@ describe('printed automatic rows with wrapped text (#710)', () => {
 		]);
 	});
 
-	it('keeps an authored row height', async () => {
+	it('prints an authored row height at the device ratio, not remeasured', async () => {
+		// Excel breaks 20 pt authored Calibri 11 rows every 36 rows on A4: 161 units, 19.32 pt.
 		expect(await rowPoints((n) => ` ht="${linesIn(n) * 20}" customHeight="1"`)).toEqual([
-			20, 40, 60, 80,
+			19.32, 38.76, 58.08, 77.4,
 		]);
 	});
 

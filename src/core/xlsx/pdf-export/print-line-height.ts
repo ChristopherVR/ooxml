@@ -39,8 +39,10 @@ const PRINT_STANDARD_ROWS = new Map([
 const PRINT_UNITS_PER_INCH = 600;
 
 /**
- * The printed height (points) of an automatic row `screenPoints` high on screen, in a sheet whose
- * default font is `family` at `sizePt`; undefined when that font has not been measured.
+ * The printed height (points) of a row `screenPoints` high on screen, in a sheet whose default
+ * font is `family` at `sizePt`; undefined when that font has not been measured. Excel prints an
+ * authored height the same way, from its fractional screen pixels (a 12.95 pt Calibri 11 row
+ * prints as 104 units, 12.48 pt; a 20 pt one as 161 units, 19.32 pt).
  */
 export function printAutomaticRowPoints(
 	screenPoints: number,
@@ -52,7 +54,6 @@ export function printAutomaticRowPoints(
 	if (bold || italic) return undefined;
 	const standard = PRINT_STANDARD_ROWS.get(`${family.trim().toLowerCase()} ${sizePt}`);
 	if (!standard) return undefined;
-	const pixels = Math.round(screenPoints / 0.75);
-	const units = Math.round((pixels * standard.units) / standard.pixels);
+	const units = Math.round((screenPoints / 0.75) * (standard.units / standard.pixels));
 	return (units * 72) / PRINT_UNITS_PER_INCH;
 }
