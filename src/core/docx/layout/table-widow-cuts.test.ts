@@ -111,6 +111,41 @@ describe('table rows and widow control', () => {
 			expect(pages(enabled, source)).toEqual(expected);
 		},
 	);
+	it.each([
+		[
+			0,
+			[
+				[[[1, 1, 1]]],
+				[
+					[[1], [1]],
+					[[2], [1]],
+				],
+			],
+		],
+		[1, [[[[1, 1, 1]], [[1], [1]]], [[[2], [1]]]]],
+	] as const)(
+		'links a row to the next through its first cell only (kept cell %d)',
+		(keptCell, expected) => {
+			const line = (id: string, keepNext = false): LayoutParagraph => ({
+				kind: 'paragraph',
+				id,
+				runs: [{ text: id }],
+				...(keepNext ? { keepNext: true } : {}),
+			});
+			const cell = (paragraphs: LayoutParagraph[], xPx = 0) => ({ widthPx: 100, xPx, paragraphs });
+			const source: LayoutTable = {
+				...table(true),
+				rows: [
+					{ cells: [cell(['a', 'b', 'c'].map((id) => line(id)))] },
+					// Word 16: a kept last paragraph in the first cell moves this row on with the next
+					// one, which cannot split; the same paragraph in the second cell does not.
+					{ cells: [cell([line('x', keptCell === 0)]), cell([line('y', keptCell === 1)], 100)] },
+					{ cantSplit: true, cells: [cell([paragraph('z', true)]), cell([line('w')], 100)] },
+				],
+			};
+			expect(pages(true, source)).toEqual(expected);
+		},
+	);
 	it('keeps the final paragraph spacing with its line when a row almost fits', () => {
 		const whole = [[2], [1]];
 		expect(pages(true, table(true), true)).toEqual([[whole, whole], [whole]]);

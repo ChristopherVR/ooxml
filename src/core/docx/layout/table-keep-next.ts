@@ -8,21 +8,28 @@ export interface TableKeepNext {
 	cut(row: RowLayout, available: number, following: number, fresh: boolean): number;
 }
 
-/** Keep chains within each cell. A chain can also link the cell's last paragraph to the next row. */
+/**
+ * Keep chains within each cell. A chain can also link the row to the next one, and only the first
+ * cell does that: Word 16 keeps a row with the next when the last paragraph of its first cell has
+ * `w:keepNext`, and ignores the same paragraph in any other cell (modes 14 and 15).
+ */
 export function tableKeepNext(source: LayoutTableRow, linkRows = true): TableKeepNext | undefined {
 	const cells = source.cells.map(cellParagraphs);
 	const kept = new Set(
-		cells.flatMap((cell) =>
+		cells.flatMap((cell, cellIndex) =>
 			cell
-				.filter((paragraph, index) => paragraph.keepNext && (linkRows || index + 1 < cell.length))
+				.filter(
+					(paragraph, index) =>
+						paragraph.keepNext && (index + 1 < cell.length || (linkRows && cellIndex === 0)),
+				)
 				.map((paragraph) => paragraph.id),
 		),
 	);
 	if (!kept.size) return undefined;
+	const first = cells[0] ?? [];
 	return {
-		wholeRow:
-			linkRows && cells.some((cell) => cell.length > 0 && cell.every((p) => kept.has(p.id))),
-		trailsRow: linkRows && cells.some((cell) => cell.at(-1)?.keepNext),
+		wholeRow: linkRows && first.length > 0 && first.every((p) => p.keepNext),
+		trailsRow: linkRows && !!first.at(-1)?.keepNext,
 		cut(row, available, following, fresh) {
 			let cut = available;
 			let prior: number;
