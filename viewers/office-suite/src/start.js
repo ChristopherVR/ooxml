@@ -5,8 +5,8 @@
  * Package previews link to the bundled standalone apps instead of the separate product sites.
  * boot.js shows it before the suite loads, and the app launcher can show it again later.
  *
- * The layout is a ring: the workspace in the centre, the products around it, the documentation
- * and the sample files beneath. workspace-chrome.css draws the rings and the entrance; on narrow
+ * The layout is a ring: the workspace in the centre, the products around it, the documentation,
+ * the sample files and the release notes beneath. workspace-chrome.css draws the rings and the entrance; on narrow
  * screens the same buttons stack as a list.
  */
 import { $, apps, badge, escape, tag, teamsApp } from './ui.js';
@@ -22,6 +22,7 @@ const sites = {
 	teams: 'teams',
 	docs: 'docs',
 	samples: 'samples',
+	releases: 'releases',
 };
 /**
  * The desktop app does not bundle the sample files (scripts/suite/build-suite.mjs `--no-samples`), so
@@ -37,6 +38,7 @@ const badges = {
 	office: '<span class="app-badge" style="--app:#0f6cbd">O</span>',
 	docs: `<span class="app-badge app-badge--docs">${icon('book')}</span>`,
 	samples: `<span class="app-badge app-badge--docs">${icon('doc')}</span>`,
+	releases: `<span class="app-badge app-badge--docs">${icon('spark')}</span>`,
 };
 /** A reload always asks again, even when the address points into the suite. */
 function reloaded() {
@@ -93,7 +95,7 @@ export function showChooser({ required = false, onSuite } = {}) {
 				)
 				.join('')}
 		</div>
-		<div class="start-more"><button class="start-card start-docs" data-start="docs">${badges.docs}<span><strong>Documentation</strong><small>Use the apps, embed an editor, or build on the library</small></span></button>${hasSamples() ? `<button class="start-card start-docs" data-start="samples">${badges.samples}<span><strong>Sample files</strong><small>Reports, models, decks and diagrams to open</small></span></button>` : ''}</div>`;
+		<div class="start-more"><button class="start-card start-docs" data-start="docs">${badges.docs}<span><strong>Documentation</strong><small>Use the apps, embed an editor, or build on the library</small></span></button>${hasSamples() ? `<button class="start-card start-docs" data-start="samples">${badges.samples}<span><strong>Sample files</strong><small>Reports, models, decks and diagrams to open</small></span></button>` : ''}<button class="start-card start-docs" data-start="releases">${badges.releases}<span><strong>Release notes</strong><small>What is new in each release</small></span></button></div>`;
 	const close = () => {
 		screen.remove();
 		document.removeEventListener('keydown', onKey);
