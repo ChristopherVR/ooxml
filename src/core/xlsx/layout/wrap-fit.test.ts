@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { loadHintedAdvances } from './hinted-advances';
 import type { FontView } from './types';
 import { printWrapWidth, screenTextWidth, screenWrap } from './wrap-fit';
+
+beforeAll(loadHintedAdvances);
 
 const font = (family: string, sizePx: number): FontView => ({
 	family,
@@ -35,6 +38,25 @@ describe('screenTextWidth', () => {
 		];
 		for (const [text, width] of at22)
 			expect([text, screenTextWidth(text, font('Calibri', 22), unmeasured)]).toEqual([text, width]);
+	});
+
+	it('measures other families, faces and accented letters with their whole-pixel advances', () => {
+		// GDI's text extents of the strings at these pixel ems.
+		const measured: [string, string, number, boolean, boolean, number][] = [
+			['be rho', 'Arial', 20, false, false, 56],
+			['is eta', 'Times New Roman', 24, false, true, 52],
+			['in in id', 'Aptos Narrow', 22, false, false, 56],
+			['my on', 'Georgia', 20, true, false, 63],
+			['fjord', 'Verdana', 16, true, true, 43],
+			['café crème', 'Calibri', 15, false, false, 68],
+			// The accented letters are measured as their base letters.
+			['Ångstrom', 'Arial', 15, false, false, 63],
+		];
+		for (const [text, family, em, bold, italic, width] of measured)
+			expect([
+				text,
+				screenTextWidth(text, { ...font(family, em), bold, italic }, unmeasured),
+			]).toEqual([text, width]);
 	});
 
 	it('scales the measured width to the pixel em for other fonts', () => {

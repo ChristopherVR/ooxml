@@ -74,6 +74,7 @@ import * as printTitles from './print-titles';
 import * as protection from './protection';
 import * as merge from './merge';
 import * as rowFit from './row-autofit';
+import { loadHintedAdvances, workbookWrapsText } from '../layout/hinted-advances';
 import * as sheets from './sheets';
 import * as sort from './sort';
 import * as structure from './structure';
@@ -94,6 +95,8 @@ export function createEditSession(
 	workbook: Workbook,
 	options: EditSessionOptions = {},
 ): EditSession {
+	// Row AutoFit measures wrapped text with Excel's whole-pixel advances, loaded on demand.
+	if (workbookWrapsText(workbook)) void loadHintedAdvances();
 	const waitingForFunctions = new Map<Promise<void>, boolean>();
 	const waitForFunction = (ready: Promise<void>, recalculate: boolean): void => {
 		const alreadyWaiting = waitingForFunctions.has(ready);

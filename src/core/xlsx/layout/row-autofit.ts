@@ -11,7 +11,7 @@ import { lineHeightPoints } from './row-line-height';
 import { cellFont, fontFamilyName, fontView, richRunFont } from './style-view';
 import type { FontView } from './types';
 import { COLUMN_PADDING_PX, DEFAULT_MAX_DIGIT_WIDTH, INDENT_PX_PER_LEVEL } from './units';
-import { screenWrap, type ScreenWrap } from './wrap-fit';
+import { indentUnit, screenWrap, type PrintWrap, type ScreenWrap } from './wrap-fit';
 
 export { lineHeightPoints } from './row-line-height';
 
@@ -106,7 +106,8 @@ function cellTextForFit(
  * the cells of those rows, not the size of the sheet.
  *
  * Wrapped text is counted in lines with Excel's screen wrap rule ({@link screenWrap}: the font's
- * whole-pixel advances against the column less a margin that grows with the text), and never in
+ * whole-pixel advances against the column less a margin that grows with the text and three of the
+ * Normal font's spaces per indent level), and never in
  * fewer lines than `measure` breaks it into within the width the text is painted in, so a row
  * always holds the lines drawn in it, whatever face draws them.
  */
@@ -120,8 +121,11 @@ export function fitRowHeights(
 		columnWidth: (col: number) => number;
 		/** The Normal font's maximum digit width on screen (default 7, Calibri 11). */
 		mdw?: number;
-		/** The width wrapped text is painted in (default: the column less the cell padding). */
-		paintWidth?: (col: number, font: FontView) => number;
+		/**
+		 * The width wrapped text with `indent` levels is painted in and the measure it is broken
+		 * with (default: the column less the cell padding and indent, and `measure`).
+		 */
+		paintWrap?: (col: number, font: FontView, indent: number, rich: boolean) => PrintWrap;
 		/** Counts lines with `measure` alone within the paint width, without Excel's rule (Calc). */
 		measureOnly?: boolean;
 		wrappedHeight?: (row: number, sizePt: number, lines: number, font: FontView) => number;
@@ -182,6 +186,15 @@ export function fitRowHeights(
 	// Only wrapped text needs the column widths, so they are read on first use.
 	let colWidth = print?.columnWidth;
 	const mdw = print?.mdw ?? DEFAULT_MAX_DIGIT_WIDTH;
+	// Excel indents by three spaces of the Normal font per level.
+	let screenIndent: number | undefined;
+	const indentPixels = (levels: number) =>
+		levels *
+		(screenIndent ??= indentUnit(
+			fontView(cellFont(defaultFont, defaultFont), workbook.theme),
+			measure,
+			'screen',
+		));
 	for (const row of filled) {
 		merges.moveTo(row);
 		let tallest = 0;
@@ -250,17 +263,18 @@ export function fitRowHeights(
 								? 'left'
 								: generalAlignment(value);
 					const indentable = hAlign === 'left' || hAlign === 'right' || hAlign === 'distributed';
-					const indentPx = indentable ? info.indent * INDENT_PX_PER_LEVEL : 0;
+					const indent = indentable ? info.indent : 0;
 					const column = colWidth(col);
 					const fv = (info.fontView ??= fontView(info.baseFont, workbook.theme));
-					const paintWidth = print?.paintWidth?.(col, fv) ?? column - COLUMN_PADDING_PX - 1;
-					lines = wrappedLineCount(text, paintWidth - indentPx, (t) => measure(t, fv));
+					const paint = print?.paintWrap?.(col, fv, indent, !!cell.richText?.length) ?? {
+						width: column - COLUMN_PADDING_PX - 1 - indent * INDENT_PX_PER_LEVEL,
+						measure: (t: string) => measure(t, fv),
+					};
+					lines = wrappedLineCount(text, paint.width, paint.measure);
 					if (!print?.measureOnly) {
 						const rule = (info.wrapRule ??= screenWrap(fv, measure, mdw));
-						lines = Math.max(
-							lines,
-							wrappedLineCount(text, rule.room(column - indentPx), rule.extent),
-						);
+						const room = rule.room(column - (indent && indentPixels(indent)));
+						lines = Math.max(lines, wrappedLineCount(text, room, rule.extent));
 					}
 				}
 				const height =

@@ -6,7 +6,7 @@ import { createPrintGridMetrics, type GridMetrics } from '../layout/metrics';
 import { fitRowHeights } from '../layout/row-autofit';
 import { cellFont, fontFamilyName } from '../layout/style-view';
 import type { FontView } from '../layout/types';
-import { digitPixels, printWrapWidth } from '../layout/wrap-fit';
+import type { PrintWrap } from '../layout/wrap-fit';
 import {
 	columnWidthToPixels,
 	defaultColumnPixels,
@@ -19,6 +19,7 @@ import { styleAt } from '../styles';
 import { CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
 import { fontFittedRowInfo } from './print-font-rows';
 import { printLinePoints } from './print-line-height';
+import { pdfMeasure, printedWrap, printIndentUnit } from './print-wrap';
 
 interface PdfGridMetrics extends GridMetrics {
 	printRowHeight?: (row: number) => number;
@@ -339,9 +340,9 @@ export function pdfGridMetrics(
 	// row can print two lines high around one line of text (#752). The line count follows Excel's
 	// screen wrap rule, and is never less than the lines the faces that paint the text break into
 	// within the printed column, so a substituted face does not draw more lines than its row holds.
-	const measure = (text: string, { family, sizePx: size, bold, italic }: FontView) =>
-		staticPdfText(text, { family, size, bold, italic }, fonts).width;
-	const digitSizes = new Map<string, number>();
+	const measure = pdfMeasure(fonts);
+	const wraps = new Map<string, PrintWrap>();
+	let indentPixels: number | undefined;
 	const fitted = fitRowHeights(workbook, sheetIndex, automaticRows, measure, {
 		columnWidth: calcProfile
 			? metrics.colWidth
@@ -358,11 +359,16 @@ export function pdfGridMetrics(
 				}
 			: {
 					mdw: digits.screen,
-					paintWidth: (col: number, font: FontView) => {
-						const key = `${font.family}|${font.sizePx}|${font.bold}|${font.italic}`;
-						let digit = digitSizes.get(key);
-						if (digit === undefined) digitSizes.set(key, (digit = digitPixels(font, measure)));
-						return printWrapWidth(metrics.colWidth(col), font, digit);
+					paintWrap: (col: number, font: FontView, indent: number, rich: boolean) => {
+						const key = `${col}|${font.family}|${font.sizePx}|${font.bold}|${font.italic}|${indent}|${rich}`;
+						let wrap = wraps.get(key);
+						if (!wrap) {
+							indentPixels ??= printIndentUnit(workbook, fonts);
+							const column = metrics.colWidth(col);
+							wrap = printedWrap(column, font, measure, indent, indentPixels, rich);
+							wraps.set(key, wrap);
+						}
+						return wrap;
 					},
 					lineHeight: (sizePt: number, { family, bold, italic }: FontView) =>
 						printLinePoints(family, sizePt, bold, italic),

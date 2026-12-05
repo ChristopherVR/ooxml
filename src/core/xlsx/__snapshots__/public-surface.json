@@ -280,6 +280,7 @@
 	"legacyPasswordHash",
 	"lineHeightPoints",
 	"listValidationOptions",
+	"loadHintedAdvances",
 	"loadXlsx",
 	"loadXlsxChartEngine",
 	"loadXlsxGeometryEngine",

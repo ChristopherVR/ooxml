@@ -1,8 +1,10 @@
 // Excel prints an automatic wrapped row with the line count it found on screen (#752).
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
 import { staticPdfFonts, type PdfFontFile } from '../../pdf/write';
+import { loadHintedAdvances } from '../layout/hinted-advances';
+import type { Workbook } from '../model';
 import { loadXlsx } from '../read';
 import { DEFAULT_STYLES, miniPackage, ws } from '../write/mini-package-fixtures';
 import { exportXlsxPdf } from './index';
@@ -84,6 +86,15 @@ async function firstWrapped(width: Width) {
 /** Each string of the column with the number of lines the PDF draws it in, in row order. */
 async function drawnLines(width: Width, fonts: readonly PdfFontFile[] = CALIBRI_METRICS) {
 	const { workbook, strings } = await column(width);
+	return linesDrawn(workbook, strings, fonts);
+}
+
+/** Each of `strings`, one per row, with the number of lines the PDF of `workbook` draws it in. */
+async function linesDrawn(
+	workbook: Workbook,
+	strings: readonly string[],
+	fonts: readonly PdfFontFile[] = CALIBRI_METRICS,
+) {
 	const { bytes } = await exportXlsxPdf(workbook, { fonts });
 	const pdf = await openPdf(bytes);
 	const lines: string[] = [];
@@ -103,6 +114,19 @@ async function drawnLines(width: Width, fonts: readonly PdfFontFile[] = CALIBRI_
 		return [text, count] as const;
 	});
 }
+
+/** Calibri 11 wrap text plain (style 1), indented one level (2) and italic (3). */
+const FACE_STYLES = STYLES.replace(
+	'<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>',
+	'<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><i/><sz val="11"/><name val="Calibri"/></font></fonts>',
+).replace(
+	'<alignment wrapText="1"/></xf></cellXfs>',
+	'<alignment wrapText="1"/></xf>' +
+		'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="left" indent="1" wrapText="1"/></xf>' +
+		'<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="1"/></xf></cellXfs>',
+);
+
+beforeAll(loadHintedAdvances);
 
 describe('printed line count of automatic wrapped rows (#752)', () => {
 	it('wraps every string of the issue on screen as Excel does', async () => {
@@ -135,6 +159,35 @@ describe('printed line count of automatic wrapped rows (#752)', () => {
 		const first = drawn.findIndex(([, lines]) => lines > 1);
 		expect(drawn[first]?.[0]).toBe('alpha alpha gamma');
 		expect(drawn.slice(first).every(([, lines]) => lines === 2)).toBe(true);
+	});
+
+	it("breaks indented and italic text with the printer's whole-pixel advances", async () => {
+		// Excel's PDF export of a 16-digit column: an indent level takes 63 printer pixels, and
+		// italic Calibri 11 is measured 17 printer pixels wider; the second string of each pair is
+		// the narrowest Excel wrapped.
+		const rows: [string, number][] = [
+			['us so to jumbo us', 2],
+			['willow delta ivory', 2],
+			['jumbo at willow ox', 3],
+			['up if chi to birch he', 3],
+		];
+		const xml = ws(
+			rows
+				.map(
+					([text, style], i) =>
+						`<row r="${i + 1}"><c r="A${i + 1}" s="${style}" t="inlineStr"><is><t>${text}</t></is></c></row>`,
+				)
+				.join(''),
+			'<sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="1" width="16" customWidth="1"/></cols>',
+		);
+		const workbook = await loadXlsx(
+			await miniPackage({ sheets: [{ name: 'Sheet1', xml }], styles: FACE_STYLES }),
+		);
+		const drawn = await linesDrawn(
+			workbook,
+			rows.map(([text]) => text),
+		);
+		expect(drawn.map(([, lines]) => lines)).toEqual([1, 2, 1, 2]);
 	});
 
 	it('never draws more lines than the row holds, whatever face draws them', async () => {

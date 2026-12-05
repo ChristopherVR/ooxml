@@ -497,11 +497,31 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       at the printed column less `2 * ceil(digit / 4) + 4` printer pixels (#752). Measured through
       Excel's COM automation and PDF export over about 30,000 rows (Calibri, Arial and Times New
       Roman, 6 to 36 pt, columns of 40 to 420 px, three Normal fonts), all reproduced.
-- [ ] **P3** The whole-pixel advances are measured for Calibri regular and bold only (pixel ems
-      8 to 48, printable ASCII); other fonts, faces and characters use their own advances scaled
-      to the pixel em, which can put a row near the threshold one line off. The 3 px floor was
-      measured at 144 dpi (the 96 dpi rows of #752 agree but do not pin it), and printed text is
-      measured with unhinted advances, which can differ from the printer's by a printer pixel.
+- [x] **P3** The whole-pixel advances cover 14 families (Calibri, Calibri Light, Aptos, Aptos
+      Display, Aptos Narrow, Arial, Times New Roman, Cambria, Segoe UI, Courier New, Consolas,
+      Verdana, Tahoma, Georgia) in their four faces, at the screen's pixel ems (8 to 48) and the
+      600 dpi printer's for every half point from 6 to 36 pt, for printable ASCII and the accented
+      Latin letters whose design advance is their base letter's (`xlsx/layout/hinted-advances.ts`,
+      loaded on demand). Italic text is measured `floor(ascent / 5)` px wider, an indent level
+      takes three of the Normal font's spaces (15 px at 144 dpi for Calibri 11, 63 printer
+      pixels), and the printed text breaks on the printer's whole-pixel advances (#752). Checked
+      through Excel's COM AutoFit (about 27,000 new rows, and the 27,000 earlier ones still) and
+      its PDF export (about 2,100 rows): all reproduced, but for 6 of 1,728 rows of accented text
+      in Arial and Times New Roman, whose hinting moves some accented letters a pixel from their
+      base letter, and 2 rows whose 8 indent levels are wider than their 100 px column.
+- [ ] **P3** Still measured with the font's own advances scaled to the pixel em: other families,
+      other characters (symbols, the accented letters whose design advance differs from their
+      base letter's, such as `ò` to `ö`, `ī` and `ľ`), GDI's synthesized Calibri Light bold,
+      printer ems between half points, rich text on the printer, and an edit session's first
+      wrapped row before the table has loaded (sessions of workbooks that wrap text load it when
+      they open). Pixel ems below 12 are not checked: at 144 dpi they are sizes under 6 pt, where
+      Excel's AutoFit does not follow GDI's extents.
+- [ ] **P3** The 3 px floor and the `2 * ceil(digit / 4)` padding are measured at 144 dpi only.
+      Office's "Optimize for compatibility" option leaves Excel at the 144 dpi system DPI; with
+      Excel's window on a 96 dpi monitor its AutoFit still measures text at 144 dpi, but takes
+      the `4 * mdw` growth from the 96 dpi digit width (7 px for Calibri 11), which is the rule
+      as written for 96 dpi. Whether the floor is 3 px or 2 px (3 px scaled) at a true 96 dpi
+      display is not pinned.
 
 ### File format and preservation
 

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { dirname, relative, resolve, sep } from 'node:path';
+import { dirname, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Options } from 'tsup';
 import { withSharedAreaEntries } from './scripts/shared-area-entries';
@@ -333,8 +333,24 @@ const {
 	'docx/load/index': docxLoad,
 	'opc/index': opc,
 	'docx/layout/index': docxLayout,
+	'automation/index': automation,
 	...eagerEntries
 } = shared.entry;
+
+/**
+ * Excel's measured advances (`xlsx/layout/hinted-faces.ts` with its table) download on the first
+ * wrapped row. The Excel entries split them into a chunk; a build of `entry` that does not split
+ * imports the file of their own beside the Excel entries instead of carrying them.
+ */
+const lazyHintedFaces = (entry: string): NonNullable<Options['esbuildPlugins']>[number] => ({
+	name: 'xlsx-lazy-hinted-faces',
+	setup(build) {
+		const path = posix.relative(posix.dirname(entry), 'xlsx/hinted-faces.mjs');
+		build.onResolve({ filter: /^\.\/hinted-faces$/ }, (args) =>
+			args.kind === 'dynamic-import' ? { path, external: true } : undefined,
+		);
+	},
+});
 
 // Word's model, embedded and loader entries each split their own ESM build, so a part only some
 // documents need (the signature verifier) is a chunk loaded on first use instead of code every
@@ -366,6 +382,19 @@ const configs: Options[] = [
 		format: ['esm'],
 		splitting: false,
 		esbuildPlugins: [layoutSharedAreas, docxChartEngineInline],
+	},
+	{
+		...shared,
+		entry: { 'automation/index': automation },
+		format: ['esm'],
+		splitting: false,
+		esbuildPlugins: [...shared.esbuildPlugins, lazyHintedFaces('automation/index')],
+	},
+	{
+		...shared,
+		entry: { 'xlsx/hinted-faces': 'xlsx/layout/hinted-faces.ts' },
+		format: ['esm'],
+		splitting: false,
 	},
 	{ ...shared, format: ['cjs'], splitting: false },
 	ownChunks('docx/index', docx, 'docx/chunks'),

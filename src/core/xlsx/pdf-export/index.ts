@@ -1,5 +1,7 @@
 import { prepareXlsxGeometryEngine, workbookNeedsGeometry } from '../geometry-engine';
+import { loadHintedAdvances, workbookWrapsText } from '../layout/hinted-advances';
 import { loadXlsxShapePaintEngine } from '../layout/shape-paint-engine';
+import { INDENT_PX_PER_LEVEL } from '../layout/units';
 import { calcDrawingCoordinate } from '../../drawingml/print-font-size';
 import {
 	buildVectorPdf,
@@ -48,12 +50,14 @@ import {
 	paintCellBorders,
 	paintCellSurface,
 	paintCellText,
+	type PdfCellView,
 } from './paint-cell';
 import { hiddenDrawingBounds, prepareDrawings } from './paint-drawing';
 import { calcIconPainter } from './paint-conditional-icon';
 import { paintPrintHeaders } from './paint-header';
 import { paintMergedBorders } from './paint-merged-borders';
 import { pdfGridMetrics } from './print-metrics';
+import { printIndentUnit } from './print-wrap';
 import { excelPrintPages } from './print-pages';
 import { nearestCellLeftOf, overflowEndColumn, overflowPrintEnd } from './print-overflow';
 import { calcTableStyles } from '../layout/table-style';
@@ -139,6 +143,9 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 	await prepareXlsxGeometryEngine(input);
 	// Shapes print with their effects and fills, whose painters load on demand.
 	if (workbookNeedsGeometry(input)) await loadXlsxShapePaintEngine();
+	// Wrapped text is measured with Excel's whole-pixel advances, which also load on demand,
+	// only for a workbook whose formats wrap.
+	if (workbookWrapsText(input)) await loadHintedAdvances();
 	const paintIcon = calcIconPainter();
 	const calcProfile = options.printProfile === 'calc';
 	const theme = calcProfile ? calcPrintingTheme(input.theme) : input.theme;
@@ -212,6 +219,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		return { page, headerInset };
 	};
 	let firstCalcLayout: PrintLayout | undefined;
+	let printIndent: number | undefined;
 	let nextCalcPage = 1;
 	for (const { index, name } of selected) {
 		const sheet = workbook.sheets[index]!;
@@ -349,7 +357,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		const overlay = sparklineGroups.length ? new SheetOverlayIndex(sheet) : undefined;
 		const baseViewAt = (row: number, col: number, merged = false) => {
 			const tableStyle = tableStyleAt?.(row, col);
-			const view = cellView(printValues, index, row, col, cf, {
+			const view: PdfCellView = cellView(printValues, index, row, col, cf, {
 				merged,
 				calcPrint: calcProfile,
 				...(overlay && { overlay }),
@@ -370,6 +378,10 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 					)
 						view.text = projectedValue ? '1' : '0';
 				}
+			}
+			if (!calcProfile && view.indentPx && view.wrap) {
+				printIndent ??= printIndentUnit(workbook, fonts);
+				view.printIndent = Math.round(view.indentPx / INDENT_PX_PER_LEVEL) * printIndent;
 			}
 			return view;
 		};

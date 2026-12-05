@@ -150,6 +150,7 @@ export {
 } from '../../chart/render/chart-accessibility';
 export { chartBarSpacing } from '../../chart/render/chart-spacing';
 export { createRefEvaluator, type RefEvaluatorOptions } from './ref-evaluator';
+export { loadHintedAdvances } from './hinted-advances';
 export {
 	approximateMeasure,
 	autoFitRowHeight,
