@@ -5,7 +5,12 @@
  */
 import { composedWithin } from '../../composed';
 import { ribbonIcon } from './icons';
-import { centreInList, hideFromTopLayer, showInTopLayer } from '../../ribbon/top-layer';
+import {
+	centreInList,
+	hideFromTopLayer,
+	placePopover,
+	showInTopLayer,
+} from '../../ribbon/top-layer';
 
 let closeOpen: (() => void) | undefined;
 let open: HTMLElement | undefined;
@@ -40,12 +45,7 @@ export function mountPopover(
 	const root = anchor.getRootNode();
 	(root instanceof ShadowRoot ? root : doc.body).append(pop);
 	showInTopLayer(pop);
-	const width = view?.innerWidth ?? 1024;
-	const limit = width - pop.offsetWidth - 8;
-	if (pop.offsetWidth && box.left > limit) pop.style.left = `${Math.max(4, limit)}px`;
-	const height = view?.innerHeight ?? 768;
-	if (pop.offsetHeight && box.bottom + pop.offsetHeight > height - 8)
-		pop.style.top = `${Math.max(4, height - pop.offsetHeight - 8)}px`;
+	placePopover(pop, box);
 	expanded.setAttribute('aria-expanded', 'true');
 	open = pop;
 	const outside = (event: Event) => {
@@ -58,13 +58,17 @@ export function mountPopover(
 		closeOpen?.();
 		anchor.focus();
 	};
+	// Its anchor moves when the window resizes (a group may fold), so it closes rather than float.
+	const resized = () => closeOpen?.();
 	doc.addEventListener('pointerdown', outside, true);
 	doc.addEventListener('keydown', escape, true);
+	view?.addEventListener('resize', resized);
 	closeOpen = () => {
 		const active = root instanceof ShadowRoot ? root.activeElement : doc.activeElement;
 		const restoreFocus = active !== null && pop.contains(active);
 		doc.removeEventListener('pointerdown', outside, true);
 		doc.removeEventListener('keydown', escape, true);
+		view?.removeEventListener('resize', resized);
 		hideFromTopLayer(pop);
 		pop.remove();
 		expanded.setAttribute('aria-expanded', 'false');

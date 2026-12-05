@@ -46,4 +46,39 @@ describe('colour grid', () => {
 		expect(chosen.at(-1)).toBe('#d9e2f3');
 		host.remove();
 	});
+
+	it('focuses a swatch on open and gives Escape back to the caret button', () => {
+		const host = document.createElement('div');
+		document.body.append(host);
+		const anchor = document.createElement('button');
+		host.append(anchor);
+		openColorGridPopover(anchor, () => {});
+		const picker = document.querySelector('.color-grid office-ui-color-grid')!;
+		expect(document.activeElement).toBe(picker);
+		expect(grid().activeElement?.getAttribute('role')).toBeTruthy();
+		const escape = new KeyboardEvent('keydown', {
+			key: 'Escape',
+			bubbles: true,
+			composed: true,
+			cancelable: true,
+		});
+		grid().activeElement!.dispatchEvent(escape);
+		expect(escape.defaultPrevented).toBe(true);
+		expect(document.querySelector('.color-grid')).toBeNull();
+		expect(document.activeElement).toBe(anchor);
+		host.remove();
+	});
+
+	it('closes when the window resizes, handing focus back to the caret button', () => {
+		const host = document.createElement('div');
+		document.body.append(host);
+		const anchor = document.createElement('button');
+		host.append(anchor);
+		openColorGridPopover(anchor, () => {});
+		window.dispatchEvent(new Event('resize'));
+		expect(document.querySelector('.color-grid')).toBeNull();
+		expect(document.activeElement).toBe(anchor);
+		expect(anchor.hasAttribute('aria-expanded')).toBe(false);
+		host.remove();
+	});
 });

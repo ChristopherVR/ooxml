@@ -32,4 +32,13 @@ describe('ribbon popover focus', () => {
 		closeRibbonPopover();
 		expect(document.activeElement).toBe(outside);
 	});
+	it('closes when the window resizes, handing focus back to the trigger', () => {
+		const anchor = document.createElement('button');
+		document.body.append(anchor);
+		openMenu(anchor, [{ label: 'Clear', run() {} }]);
+		window.dispatchEvent(new Event('resize'));
+		expect(document.querySelector('.ribbon-menu-list')).toBeNull();
+		expect(document.activeElement).toBe(anchor);
+		expect(anchor.getAttribute('aria-expanded')).toBe('false');
+	});
 });

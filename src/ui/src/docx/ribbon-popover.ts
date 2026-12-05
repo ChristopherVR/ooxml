@@ -1,7 +1,7 @@
 import { localeOf, translate } from './localization';
 import { swatchColor } from 'ooxml-core/docx/ui';
 import { composedWithin } from '../composed';
-import { centreInList, hideFromTopLayer, showInTopLayer } from '../ribbon/top-layer';
+import { centreInList, hideFromTopLayer, placePopover, showInTopLayer } from '../ribbon/top-layer';
 
 let close: (() => void) | undefined;
 let popoverIds = 0;
@@ -10,6 +10,18 @@ let open: HTMLElement | undefined;
 /** Closes whichever ribbon popover is open, or only one inside `scope`. */
 export function closeRibbonPopover(scope?: Node): void {
 	if (!scope || composedWithin(open, scope)) close?.();
+}
+
+/** The focused element of `root` (a shadow root or the document). */
+function activeIn(root: Node): Element | null {
+	return root instanceof ShadowRoot ? root.activeElement : document.activeElement;
+}
+
+/** Gives focus back to the control that opened a popover. */
+function focusAnchor(anchor: HTMLElement, expanded: HTMLElement): void {
+	if (expanded instanceof HTMLSelectElement) expanded.focus({ preventScroll: true });
+	else if (anchor instanceof HTMLButtonElement) anchor.focus({ preventScroll: true });
+	else anchor.querySelector('input')?.focus({ preventScroll: true });
 }
 
 /**
@@ -32,11 +44,7 @@ export function mountPopover(
 	const root = anchor.getRootNode();
 	(root instanceof ShadowRoot ? root : document.body).append(pop);
 	showInTopLayer(pop);
-	if (align === 'end') pop.style.left = `${Math.max(4, box.right - pop.offsetWidth)}px`;
-	// Keep the whole popover on screen, whichever side of its anchor it opens toward.
-	const left = parseFloat(pop.style.left) || 0;
-	const limit = window.innerWidth - pop.offsetWidth - 8;
-	if (pop.offsetWidth && left > limit) pop.style.left = `${Math.max(4, limit)}px`;
+	placePopover(pop, box, align);
 	const wasExpanded = expanded.getAttribute('aria-expanded');
 	expanded.setAttribute('aria-expanded', 'true');
 	pop.id ||= `ribbon-popover-${++popoverIds}`;
@@ -45,21 +53,27 @@ export function mountPopover(
 	const outside = (event: Event) => {
 		if (!event.composedPath().includes(pop) && !event.composedPath().includes(anchor)) close?.();
 	};
+	// Escape closes this popover only: a folded group's panel or the document keeps it.
 	const escape = (event: KeyboardEvent) => {
 		if (event.key !== 'Escape') return;
+		event.preventDefault();
+		event.stopPropagation();
 		close?.();
-		if (expanded instanceof HTMLSelectElement) {
-			event.preventDefault();
-			event.stopPropagation();
-			expanded.focus({ preventScroll: true });
-		} else if (anchor instanceof HTMLButtonElement) anchor.focus();
-		else anchor.querySelector('input')?.focus();
+		focusAnchor(anchor, expanded);
+	};
+	// Its anchor moves when the window resizes (a group may fold), so it closes rather than float.
+	const resized = () => {
+		const restore = composedWithin(activeIn(root) ?? undefined, pop);
+		close?.();
+		if (restore && anchor.isConnected) focusAnchor(anchor, expanded);
 	};
 	document.addEventListener('pointerdown', outside, true);
 	document.addEventListener('keydown', escape, true);
+	window.addEventListener('resize', resized);
 	close = () => {
 		document.removeEventListener('pointerdown', outside, true);
 		document.removeEventListener('keydown', escape, true);
+		window.removeEventListener('resize', resized);
 		hideFromTopLayer(pop);
 		pop.remove();
 		if (wasExpanded === null) expanded.removeAttribute('aria-expanded');
@@ -143,6 +157,8 @@ export function openListPopover(
 		pop.append(item);
 		return item;
 	});
+	// A plain list (font sizes) is as wide as its box, as Word's is; a font preview list stays wide.
+	if (!preview) pop.style.minWidth = `${anchor.getBoundingClientRect().width}px`;
 	if (!mountPopover(anchor, pop, anchor.querySelector('input') ?? anchor)) return;
 	const selected = buttons.find((item) => item.getAttribute('aria-selected') === 'true');
 	const target = selected ?? buttons[0];

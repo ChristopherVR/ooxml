@@ -76,4 +76,6 @@ export function openColorGridPopover(
 	if (!mountPopover(anchor, pop, anchor)) return;
 	const box = anchor.getBoundingClientRect();
 	pop.style.left = `${Math.max(4, box.left - 120)}px`;
+	// The current (or first) swatch takes focus so the arrow keys work at once.
+	grid.focus({ preventScroll: true });
 }
