@@ -133,11 +133,17 @@ export interface Paragraph {
 	shadingFill?: string;
 	percentageShading?: import('./percentage-shading').PercentageShading;
 	/**
-	 * Bookmark names starting in this paragraph (`w:bookmarkStart/@w:name`). Added names are
-	 * written around the whole paragraph; removed names lose their markers here. Exact character
-	 * ranges are not modeled.
+	 * Bookmark names starting in this paragraph (`w:bookmarkStart/@w:name`). A name added here
+	 * without an anchor in `bookmarkAnchors` is written around the whole paragraph; removed names
+	 * lose their markers here.
 	 */
 	bookmarks?: string[];
+	/**
+	 * Where each bookmark edge in this paragraph sits, at character precision. When present and
+	 * measured against the paragraph's current runs, the writer puts the bookmark markers exactly
+	 * there and removes the ones no longer listed.
+	 */
+	bookmarkAnchors?: import('./text-anchors').ParagraphAnchors;
 	/**
 	 * Editable ranges (`w:permStart`/`w:permEnd`) covering text of this paragraph. Read only: the
 	 * markers stay in the source and are carried through edits. Enforced under document protection.

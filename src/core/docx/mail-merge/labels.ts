@@ -201,19 +201,21 @@ export function updateLabels(model: DocumentModel): DocumentModel {
 		rows: table.rows.map((row, rowIndex) =>
 			row.map((cell, column) => {
 				if (cell === first || isGap(cell, column, rowIndex)) return cell;
-				const paragraphs = first.paragraphs.map(({ bookmarks: _bookmarks, ...source }, index) => {
-					let id = cell.paragraphs[index]?.id;
-					if (!id) {
-						id = `mail-label-copy-${rowIndex}-${column}-${index}`;
-						while (used.has(id)) id += '-';
-						used.add(id);
-					}
-					return {
-						...source,
-						id,
-						runs: [...(index === 0 ? mailMergeRule({ kind: 'NEXT' }) : []), ...source.runs],
-					};
-				});
+				const paragraphs = first.paragraphs.map(
+					({ bookmarks: _bookmarks, bookmarkAnchors: _anchors, ...source }, index) => {
+						let id = cell.paragraphs[index]?.id;
+						if (!id) {
+							id = `mail-label-copy-${rowIndex}-${column}-${index}`;
+							while (used.has(id)) id += '-';
+							used.add(id);
+						}
+						return {
+							...source,
+							id,
+							runs: [...(index === 0 ? mailMergeRule({ kind: 'NEXT' }) : []), ...source.runs],
+						};
+					},
+				);
 				return { ...cell, paragraphs };
 			}),
 		),

@@ -166,7 +166,7 @@ describe('inline pictures', () => {
 });
 
 describe('bookmarks', () => {
-	it('exposes bookmark names read-only and preserves them (at the paragraph boundary) through an edit', async () => {
+	it('reads bookmark names without a notice and keeps them through an edit', async () => {
 		const zip = new JSZip();
 		zip.file(
 			'word/document.xml',
@@ -175,7 +175,7 @@ describe('bookmarks', () => {
 		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
 		const paragraph = expectParagraph(loaded.model.blocks[0]);
 		expect(paragraph.bookmarks).toEqual(['Intro']);
-		expect(loaded.model.warnings.some((w) => w.includes('Bookmark'))).toBe(true);
+		expect(loaded.model.warnings.some((w) => w.includes('Bookmark'))).toBe(false);
 		at(paragraph.runs, 0).text = 'Hello there';
 		const saved = await JSZip.loadAsync(await loaded.save());
 		const xml = (await saved.file('word/document.xml')?.async('string')) ?? '';

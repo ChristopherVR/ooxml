@@ -60,6 +60,7 @@ const OWN = [
 	'id',
 	'runs',
 	'bookmarks',
+	'bookmarkAnchors',
 	'permissions',
 	'markRevision',
 	'markInsertion',

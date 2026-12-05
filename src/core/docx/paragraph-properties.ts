@@ -27,6 +27,7 @@ export type DirectParagraphProperties = Omit<
 	| 'markInsertion'
 	| 'formatRevision'
 	| 'bookmarks'
+	| 'bookmarkAnchors'
 	| 'restoredParagraphPropertiesXml'
 	| 'sourceParagraphPropertiesXml'
 >;

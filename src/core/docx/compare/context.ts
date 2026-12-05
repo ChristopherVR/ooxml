@@ -108,6 +108,7 @@ export function createContext(options: ContextOptions): CompareContext {
 				'formatRevision',
 				'contentControl',
 				'bookmarks',
+				'bookmarkAnchors',
 				'permissions',
 				'sourceParagraphPropertiesXml',
 				'restoredParagraphPropertiesXml',

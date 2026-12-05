@@ -27,6 +27,8 @@ export interface CommentSpans {
 	nextId: () => string;
 	/** Comment range edges the part holds between blocks, which no paragraph writes again. */
 	outside?: OutsideCommentAnchors;
+	/** Bookmark ids by name, for markers written at their anchors (write-bookmark-anchors.ts). */
+	bookmarks?: import('./write-bookmark-anchors').BookmarkIds;
 }
 
 /**

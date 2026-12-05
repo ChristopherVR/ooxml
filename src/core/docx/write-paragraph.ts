@@ -9,6 +9,8 @@ import { commentAnchorOf, planCommentAnchors } from './comment-anchors-write';
 import { withoutCommentPoints } from './comment-points';
 import type { CommentSpans } from './write-ranges';
 import { reconcileBookmarks } from './bookmarks';
+import { anchorsCurrent } from './text-anchors';
+import { anchoredBookmarkMarkers, dropDeletedBlockEnds } from './write-bookmark-anchors';
 import { changedPermissionMarkers } from './permission-markers';
 import { buildInlineContent } from './write-inline';
 import { containerSources } from './inline-containers';
@@ -47,18 +49,25 @@ export function writeParagraphImpl(
 	const { slots, markers } = layout;
 	const anew = runsToWriteAnew(paragraph, base, slots);
 	// Bookmarks, permissions and proofing marks keep their character positions (inline-markers.ts).
-	// Bookmark names removed from the model lose their markers; names added bracket the paragraph.
+	// Bookmarks whose anchors moved with the text go exactly there (write-bookmark-anchors.ts).
+	// Otherwise bookmark names removed from the model lose their markers; names added bracket the
+	// paragraph.
 	const isBookmark = (element: XmlElement) =>
 		named(element, 'bookmarkStart') || named(element, 'bookmarkEnd');
+	const ids = spans?.bookmarks;
+	const exact = ids && anchorsCurrent(paragraph.runs, paragraph.bookmarkAnchors) ? ids : undefined;
+	if (exact) dropDeletedBlockEnds(node, paragraph, base, exact);
 	const sourceBookmarks = markers.map((marker) => marker.element).filter(isBookmark);
-	const { starts, ends } = reconcileBookmarks(
-		doc,
-		sourceBookmarks.filter((element) => named(element, 'bookmarkStart')),
-		sourceBookmarks.filter((element) => named(element, 'bookmarkEnd')),
-		paragraph.bookmarks ?? [],
-		base?.bookmarks ?? [],
-		() => spans?.nextId() ?? '0',
-	);
+	const { starts, ends } = exact
+		? { starts: [], ends: [] }
+		: reconcileBookmarks(
+				doc,
+				sourceBookmarks.filter((element) => named(element, 'bookmarkStart')),
+				sourceBookmarks.filter((element) => named(element, 'bookmarkEnd')),
+				paragraph.bookmarks ?? [],
+				base?.bookmarks ?? [],
+				() => spans?.nextId() ?? '0',
+			);
 	const source = new Set(sourceBookmarks);
 	const kept = new Set([...starts, ...ends]);
 	const sourcePositions = runPositions(base?.runs ?? []);
@@ -70,7 +79,7 @@ export function writeParagraphImpl(
 		runPositions(paragraph.runs).at(-1)!,
 	);
 	const read = markers
-		.filter((marker) => !isBookmark(marker.element) || kept.has(marker.element))
+		.filter((marker) => !isBookmark(marker.element) || (!exact && kept.has(marker.element)))
 		.filter((marker) => !permissions?.drop.has(marker.element))
 		.map((marker) => {
 			const position = sourcePositions[marker.boundary] ?? 0;
@@ -106,6 +115,14 @@ export function writeParagraphImpl(
 				)
 			: read.map((marker) => ({ ...marker, position: marker.opening ? 0 : end }))),
 		...(permissions?.added ?? []),
+		...(exact
+			? anchoredBookmarkMarkers(
+					doc,
+					paragraph,
+					markers.filter((marker) => isBookmark(marker.element)),
+					exact,
+				)
+			: []),
 	]);
 	const { markers: carried, ranges } = planCommentAnchors(
 		doc,

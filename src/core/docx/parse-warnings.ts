@@ -9,6 +9,7 @@ import { isElement, textContent, WORD_NS, type XmlDocument, type XmlElement } fr
 /** WordprocessingML elements the loader looks for anywhere in `document.xml`. */
 const SCANNED = new Set([
 	'body',
+	'bookmarkStart',
 	'bookmarkEnd',
 	'numPr',
 	'altChunk',
@@ -127,18 +128,16 @@ export function forEachParagraph(blocks: Block[], visit: (paragraph: Paragraph) 
 	}
 }
 
-/** Warnings derived from the parsed model: image kinds and bookmarks the model can't fully represent. */
-export function imageAndBookmarkWarnings(blocks: Block[]): string[] {
+/** Warnings derived from the parsed model: image kinds the model can't fully represent. */
+export function imageWarnings(blocks: Block[]): string[] {
 	const warnings: string[] = [];
 	let hasPicture = false;
 	let hasAnchored = false;
 	let hasModel3d = false;
 	let hasOfficeObject = false;
 	const unsupportedKinds = new Set<string>();
-	let hasBookmarks = false;
 	let hasLegacyInk = false;
 	forEachParagraph(blocks, (paragraph) => {
-		if (paragraph.bookmarks?.length) hasBookmarks = true;
 		for (const run of paragraph.runs) {
 			if (!run.image) continue;
 			hasModel3d ||= run.image.payload?.kind === 'model3d';
@@ -173,10 +172,6 @@ export function imageAndBookmarkWarnings(blocks: Block[]): string[] {
 	if (unsupportedKinds.size)
 		warnings.push(
 			`${Array.from(unsupportedKinds).join(', ')} content cannot be drawn and is shown as a labeled placeholder; it is saved unchanged.`,
-		);
-	if (hasBookmarks)
-		warnings.push(
-			'Bookmark names are read-only; editing a paragraph keeps its bookmarks at the same runs, and a bookmark that starts or ends inside the edited text then covers all of it.',
 		);
 	return warnings;
 }

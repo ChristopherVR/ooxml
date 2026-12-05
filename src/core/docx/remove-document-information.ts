@@ -94,6 +94,7 @@ function emptied(blocks: Block[], id: string): Block[] {
 		markInsertion: _insertion,
 		formatRevision: _format,
 		bookmarks: _bookmarks,
+		bookmarkAnchors: _bookmarkAnchors,
 		permissions: _permissions,
 		contentControl: _control,
 		dropCap: _dropCap,

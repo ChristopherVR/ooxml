@@ -24,6 +24,7 @@ import { remember, saveDocx } from './save';
 import { clonePlain } from './deep-clone';
 import { sourceBookmarkEnds } from './bookmarks';
 import { blockBookmarkTargets } from './block-bookmarks';
+import { resolveBookmarkAnchors, storyBookmarkWarnings } from './bookmark-anchors';
 import { parseParagraphStyleCatalog } from './paragraph-styles';
 import { implicitNormalParagraphStyles, implicitNormalRunStyles } from './default-styles';
 import { parseBlocksFromContainer } from './block-parser';
@@ -57,7 +58,7 @@ import {
 } from './package-parts';
 import { withParseWarnings } from './parse-diagnostics';
 import { picturePartNames } from './picture-part-names';
-import { imageAndBookmarkWarnings, indexWordElements, warningsFor } from './parse-warnings';
+import { imageWarnings, indexWordElements, warningsFor } from './parse-warnings';
 import { diagramsIn, diagramWarnings } from './diagram-document';
 import { chartsIn, documentDrawingBlocks, prepareDocxChartLayout } from './chart-model';
 import { resolveDocumentInk } from './ink';
@@ -187,6 +188,8 @@ export async function readPackage(
 		const starts = blockBookmarkTargets(blocks);
 		if (starts.length) model.blockBookmarks = starts;
 	}
+	if (scanned.has('bookmarkStart') || scanned.has('bookmarkEnd'))
+		resolveBookmarkAnchors(blocks, scanned.get('bookmarkStart') ?? [], model.blockBookmarks);
 	if (signatures) model.signatures = signatures;
 	const stylesFile = zip.file(documentPartPath(drawings.rels, 'styles', 'word/styles.xml'));
 	const fontTablePart = documentPartPath(drawings.rels, 'fontTable', 'word/fontTable.xml');
@@ -406,7 +409,11 @@ export async function readPackage(
 		);
 	}
 	await resolveDocumentInk(pictureBlocks, async (partName) => zip.file(partName)?.async('string'));
-	model.warnings.push(...imageAndBookmarkWarnings(blocks), ...diagramWarnings(pictureBlocks));
+	model.warnings.push(
+		...imageWarnings(blocks),
+		...storyBookmarkWarnings(model),
+		...diagramWarnings(pictureBlocks),
+	);
 	for (const warning of schemaWarnings)
 		if (!model.warnings.includes(warning)) model.warnings.push(warning);
 	// Pictures anywhere in the document: body, headers, footers, footnotes and endnotes.

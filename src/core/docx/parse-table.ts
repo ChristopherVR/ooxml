@@ -16,6 +16,7 @@ import { rowRevision } from './parse-revisions';
 import type { ContentControl } from './content-control-model';
 import { flatCells, flatChildren, flatRows } from './parse-content-control';
 import { blockBookmarkReader } from './block-bookmarks';
+import { readBlockBookmarkEnd } from './bookmark-anchors';
 import { isStJcTable, isStTextDirection, isStVerticalJc } from './generated/wml-simple-types';
 import { enumValue } from './parse-diagnostics';
 import {
@@ -98,9 +99,14 @@ function parseCell(
 	for (const { element, control: paragraphControl, outer } of flatChildren(cell, [
 		'p',
 		'bookmarkStart',
+		'bookmarkEnd',
 	])) {
 		if (element.localName === 'bookmarkStart') {
 			bookmarks.marker(element);
+			continue;
+		}
+		if (element.localName === 'bookmarkEnd') {
+			readBlockBookmarkEnd(element, paragraphs.at(-1));
 			continue;
 		}
 		const paragraph = parseParagraph(element, `${id}p${paragraphs.length}`);

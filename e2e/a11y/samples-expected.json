@@ -9,7 +9,6 @@
 		"Table grid widths, merges, borders, shading",
 		"PAGE, NUMPAGES, SECTIONPAGES, DATE and TIME fields are recalculated in Print Layout",
 		"Inline pictures render from their original bytes",
-		"Bookmark names are read-only",
 		"render: Text metrics and automatic wrapping use browser fonts"
 	],
 	"notices": {

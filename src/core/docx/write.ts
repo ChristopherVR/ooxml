@@ -26,6 +26,7 @@ import { setAttribute, writeParagraphImpl } from './write-paragraph';
 import type { ParagraphWriter } from './write-table-structure';
 import type { DocPrIdAllocator } from './docpr-ids';
 import { RelationshipAllocator, type NewRelationship } from './relationship-allocator';
+import { bookmarkIds } from './write-bookmark-anchors';
 
 const twips = (pixels: number): string => String(Math.round(pixels * 15));
 function createTable(
@@ -116,6 +117,7 @@ export function applyBlocks(
 		rangeIds: newMoveRangeIds(scope?.blocks ?? blocks, nextId),
 		nextId,
 		outside: outsideCommentAnchors(container),
+		bookmarks: bookmarkIds(doc, nextId),
 	};
 	const boundWriteParagraph = (
 		writeDoc: XmlDocument,

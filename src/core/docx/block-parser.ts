@@ -18,6 +18,7 @@ import { parseDrawing, type DrawingContext } from './drawing';
 import { resolveHyperlink, parseSimpleHyperlinkField } from './hyperlink';
 import { paragraphBookmarkNames } from './bookmarks';
 import { blockBookmarkReader } from './block-bookmarks';
+import { readBlockBookmarkEnd, readParagraphBookmarkAnchors } from './bookmark-anchors';
 import {
 	readBlockPermissionMarkers,
 	readParagraphPermissionMarkers,
@@ -290,7 +291,8 @@ function parseParagraph(node: XmlElement, id: string, fields?: FieldResultMetada
 	if (!runs.length) runs.push({ text: '' });
 	const paragraph: Paragraph = { type: 'paragraph', id, runs };
 	if (props) paragraph.sourceParagraphPropertiesXml = buildXml(props);
-	const bookmarks = paragraphBookmarkNames(node, paragraph);
+	const directNames = paragraphBookmarkNames(node, paragraph);
+	const bookmarks = readParagraphBookmarkAnchors(node, paragraph) ?? directNames;
 	if (bookmarks.length) paragraph.bookmarks = bookmarks;
 	readParagraphPermissionMarkers(node, paragraph);
 	if (anchored.some(isCommentEdgeRun)) paragraph.runs = resolveCommentEdges(anchored);
@@ -356,6 +358,7 @@ function parseContainer(
 		'bookmarkStart',
 		'commentRangeStart',
 		'commentRangeEnd',
+		'bookmarkEnd',
 	])) {
 		if (trackBlockCommentAnchor(node, openComments)) continue;
 		if (named(node, 'permStart') || named(node, 'permEnd')) {
@@ -364,6 +367,10 @@ function parseContainer(
 		}
 		if (named(node, 'bookmarkStart')) {
 			bookmarks.marker(node);
+			continue;
+		}
+		if (named(node, 'bookmarkEnd')) {
+			readBlockBookmarkEnd(node, blocks.at(-1));
 			continue;
 		}
 		const block = named(node, 'p')
