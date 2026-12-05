@@ -10,6 +10,7 @@
 // ==========================================================================
 
 import type { SignatureSummary } from '../../../opc/signature/state';
+import type { VbaDescriptor } from '../../../opc/vba-part';
 import type {
 	PptxAnimationTimelineAnchor,
 	PptxElementAnimation,
@@ -763,6 +764,12 @@ export interface PptxData {
 	appProperties?: PptxAppProperties | undefined;
 	/** Whether the presentation contains VBA macros (is a .pptm file). */
 	hasMacros?: boolean | undefined;
+	/**
+	 * The VBA project of the package, read-only; present when the package has macros. The project
+	 * is kept on save and never run; `getVbaProject()` gives its bytes and the `vbaProject` save
+	 * option replaces, adds or removes it.
+	 */
+	vba?: VbaDescriptor | undefined;
 	/** Whether the presentation contains digital signatures (`_xmlsignatures/` parts). */
 	hasDigitalSignatures?: boolean | undefined;
 	/** Number of digital signatures found. */

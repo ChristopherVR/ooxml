@@ -1,5 +1,6 @@
 import type { XmlObject, PptxCustomXmlPart } from '../../types';
 import type { PptxSaveFormat } from '../types';
+import { VBA_CONTENT_TYPES } from '../../../../opc/vba-content-types';
 
 export interface PptxContentTypesSlideMediaBuildInput {
 	contentTypesData: XmlObject;
@@ -31,6 +32,7 @@ export interface IPptxContentTypesBuilder {
 		contentTypesData: XmlObject,
 		format: PptxSaveFormat,
 		hasVba: boolean,
+		vbaProjectPart?: string,
 	): void;
 }
 
@@ -303,7 +305,7 @@ export class PptxContentTypesBuilder implements IPptxContentTypesBuilder {
 		ppt: 'application/vnd.ms-powerpoint',
 	};
 
-	private static readonly VBA_PROJECT_CONTENT_TYPE = 'application/vnd.ms-office.vbaProject';
+	private static readonly VBA_PROJECT_CONTENT_TYPE = VBA_CONTENT_TYPES.vbaProject;
 
 	/**
 	 * Rewrite the main presentation content type for the chosen output format.
@@ -313,6 +315,7 @@ export class PptxContentTypesBuilder implements IPptxContentTypesBuilder {
 		contentTypesData: XmlObject,
 		format: PptxSaveFormat,
 		hasVba: boolean,
+		vbaProjectPart = 'ppt/vbaProject.bin',
 	): void {
 		if (format === 'pptx') {
 			return;
@@ -334,7 +337,7 @@ export class PptxContentTypesBuilder implements IPptxContentTypesBuilder {
 
 		// For PPTM, ensure vbaProject.bin has a content type override
 		if (format === 'pptm' && hasVba) {
-			const vbaPartName = '/ppt/vbaProject.bin';
+			const vbaPartName = this.normalizePartName(vbaProjectPart);
 			const hasVbaOverride = overrides.some((entry) => {
 				const pn = String(entry?.['@_PartName'] || '');
 				return this.normalizePartName(pn) === vbaPartName;

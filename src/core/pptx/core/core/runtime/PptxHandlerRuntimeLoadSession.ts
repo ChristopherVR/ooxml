@@ -1,5 +1,6 @@
 import { chartPointBudget } from '../../../../chart/point-limit';
 import { isRelationshipsItem, parseRelationshipsPart } from '../../../../opc/relationships';
+import { readPptxVbaState } from './vba-project-state';
 import { verifyPackageSignatureSummary } from '../../../../opc/signature/verify/inspect';
 import { openZip } from '../../../../opc/zip-limits';
 import { snapshotZipForIncrementalSave } from '../../../../opc/zip-save';
@@ -182,6 +183,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.thumbnailData = null;
 		this.vbaProjectBin = null;
 		this.vbaRelatedParts.clear();
+		this.vbaDescriptor = undefined;
 		this.signatureDetection = null;
 		this.customXmlParts = [];
 		this.loadedEmbeddedFonts = [];
@@ -194,27 +196,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
 	 * Detect and preserve VBA macro project data for .pptm round-trip.
 	 *
-	 * Scans the ZIP for `ppt/vbaProject.bin` and any related VBA parts
-	 * (e.g. `ppt/vbaData.xml`). The raw binary data is stored in runtime
-	 * state so it can be written back during save.
+	 * The shared `opc/vba` inspection finds the project through the presentation
+	 * part's relationship, with its data and signature parts. A trusted project's
+	 * bytes and related parts are kept in runtime state so they can be written
+	 * back during save; a project the content type does not declare (suspicious)
+	 * is never kept as runnable: the save drops it.
 	 */
 	protected async detectAndPreserveVbaProject(): Promise<void> {
-		const vbaProjectFile = this.zip.file('ppt/vbaProject.bin');
-		if (!vbaProjectFile) {
-			return;
-		}
-
-		this.vbaProjectBin = await vbaProjectFile.async('uint8array');
-
-		// Preserve additional VBA-related parts that may exist alongside the project
-		const vbaRelatedPaths = ['ppt/vbaData.xml', 'ppt/_rels/vbaProject.bin.rels'];
-		for (const partPath of vbaRelatedPaths) {
-			const file = this.zip.file(partPath);
-			if (file) {
-				const bytes = await file.async('uint8array');
-				this.vbaRelatedParts.set(partPath, bytes);
-			}
-		}
+		this.adoptVbaState(await readPptxVbaState(this.zip));
 	}
 
 	/**

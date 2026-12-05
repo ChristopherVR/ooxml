@@ -431,11 +431,22 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		await this.applyCustomerDataChanges(options?.customerData, slides);
 
 		await this.applyThumbnailPreservation();
+		// A project the content type does not declare is dropped before the output format can
+		// make the package macro-enabled: it is never saved as runnable.
+		if (
+			options?.vbaProject === undefined &&
+			this.vbaDescriptor?.suspicion.includes('not-macro-enabled')
+		) {
+			await this.changeVbaProject(null);
+		}
 		await this.applyVbaProjectPreservation();
 		await this.stripDigitalSignatures();
 
 		const outputFormat = options?.outputFormat ?? 'pptx';
 		await this.applyOutputFormatOverrides(outputFormat);
+		if (options?.vbaProject !== undefined) {
+			await this.changeVbaProject(options.vbaProject);
+		}
 		await this.repairStructuralIdsBeforeExport(slides);
 
 		// ── Strict conformance conversion ────────────────────────

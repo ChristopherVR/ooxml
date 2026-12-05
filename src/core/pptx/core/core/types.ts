@@ -270,6 +270,14 @@ export interface PptxHandlerSaveOptions extends ReproducibleSaveOptions {
 	 */
 	outputFormat?: PptxSaveFormat;
 	/**
+	 * Replaces (bytes), adds (bytes, to a deck without a project) or removes (`null`) the VBA
+	 * project. Bytes make the file macro-enabled in the kind {@link outputFormat} gives
+	 * (`.pptm`, `.ppsm`, `.potm`) and drop the project's signatures, which no longer match; `null`
+	 * makes it macro-free. Absent keeps a trusted project byte for byte (never run); a project the
+	 * content type does not declare is never saved. Ignored for a `'ppt'` save.
+	 */
+	vbaProject?: Uint8Array | null;
+	/**
 	 * Password for RC4 CryptoAPI encryption of a `'ppt'`-format save. Ignored
 	 * for every other {@link outputFormat}; encrypting a `.pptx`/`.ppsx`/`.pptm`
 	 * save uses {@link IPptxHandlerRuntime.saveEncrypted}'s separate AES/Agile
@@ -330,6 +338,8 @@ export interface IPptxHandlerRuntime {
 	revokeBlobUrls(): void;
 
 	getCompatibilityWarnings(): PptxCompatibilityWarning[];
+	/** The bytes of the trusted VBA project as loaded or last saved, if any. Never parsed or run. */
+	getVbaProject?(): Uint8Array | undefined;
 	getLayoutOptions(): PptxLayoutOption[];
 	/** Resolve SDK text through the same placeholder cascade as loaded shapes. */
 	createPlaceholderElement?(

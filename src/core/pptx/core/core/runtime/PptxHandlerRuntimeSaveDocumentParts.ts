@@ -1,6 +1,8 @@
 import { createOfficeGuid } from '../../../../crypto/uuid';
 import { saveEnvironmentOf } from '../../../../opc/reproducible';
 import { writeZipBytes, writeZipText } from '../../../../opc/zip-save';
+import { VBA_RELATIONSHIP_TYPES } from '../../../../opc/vba-content-types';
+import { applyPptxVbaProject, readPptxVbaState } from './vba-project-state';
 import { XmlObject, PptxElement } from '../../types';
 import type {
 	SmartArtPptxElement,
@@ -653,6 +655,16 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	/**
+	 * Replace, add (bytes) or remove (`null`) the VBA project through the shared
+	 * `opc/vba` transform, then read the package's VBA state again so later saves
+	 * keep what this one wrote.
+	 */
+	protected async changeVbaProject(project: Uint8Array | null): Promise<void> {
+		await applyPptxVbaProject(this.zip, project);
+		this.adoptVbaState(await readPptxVbaState(this.zip));
+	}
+
+	/**
 	 * Preserve VBA macro project binary for .pptm round-trip.
 	 */
 	protected async applyVbaProjectPreservation(): Promise<void> {
@@ -661,7 +673,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 
 		// Write the raw VBA project binary back
-		await writeZipBytes(this.zip, 'ppt/vbaProject.bin', this.vbaProjectBin);
+		await writeZipBytes(this.zip, this.vbaProjectPart, this.vbaProjectBin);
 
 		// Write any additional VBA-related parts (vbaData.xml, etc.)
 		for (const [partPath, partData] of this.vbaRelatedParts) {
@@ -684,7 +696,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const ctXml = await this.zip.file('[Content_Types].xml')?.async('string');
 		if (ctXml) {
 			const ctData = this.parser.parse(ctXml) as XmlObject;
-			this.contentTypesBuilder.applyOutputFormatOverride(ctData, format, hasVba);
+			this.contentTypesBuilder.applyOutputFormatOverride(
+				ctData,
+				format,
+				hasVba,
+				this.vbaProjectPart,
+			);
 			this.zip.file('[Content_Types].xml', this.builder.build(ctData));
 		}
 
@@ -984,7 +1001,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const relsRoot = (relsData?.Relationships ?? {}) as XmlObject;
 		const relationships = this.ensureArray(relsRoot.Relationship) as XmlObject[];
 
-		const vbaRelType = 'http://schemas.microsoft.com/office/2006/relationships/vbaProject';
+		const vbaRelType = VBA_RELATIONSHIP_TYPES.vbaProject;
 		const hasVbaRel = relationships.some((rel) => String(rel?.['@_Type'] || '') === vbaRelType);
 		if (hasVbaRel) {
 			return;
@@ -1003,7 +1020,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		relationships.push({
 			'@_Id': `rId${maxId + 1}`,
 			'@_Type': vbaRelType,
-			'@_Target': 'vbaProject.bin',
+			'@_Target': this.vbaProjectPart.startsWith('ppt/')
+				? this.vbaProjectPart.slice('ppt/'.length)
+				: `/${this.vbaProjectPart}`,
 		});
 
 		relsRoot.Relationship = relationships;

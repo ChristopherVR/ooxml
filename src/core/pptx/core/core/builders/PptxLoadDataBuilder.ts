@@ -1,4 +1,5 @@
 import type { SignatureSummary } from '../../../../opc/signature/state';
+import type { VbaDescriptor } from '../../../../opc/vba-part';
 import type {
 	ParsedTableStyleMap,
 	PptxAppProperties,
@@ -91,6 +92,8 @@ export class PptxLoadDataBuilder {
 	private themeVariants: PptxThemeVariant[] | undefined;
 
 	private hasMacros: boolean | undefined;
+
+	private vba: VbaDescriptor | undefined;
 
 	private hasDigitalSignatures: boolean | undefined;
 
@@ -267,6 +270,11 @@ export class PptxLoadDataBuilder {
 		return this;
 	}
 
+	public withVba(vba: VbaDescriptor | undefined): this {
+		this.vba = vba;
+		return this;
+	}
+
 	public withHasDigitalSignatures(hasDigitalSignatures: boolean | undefined): this {
 		this.hasDigitalSignatures = hasDigitalSignatures;
 		return this;
@@ -391,6 +399,7 @@ export class PptxLoadDataBuilder {
 			themeOptions: this.themeOptions,
 			themeVariants: this.themeVariants,
 			hasMacros: this.hasMacros,
+			...(this.vba ? { vba: this.vba } : {}),
 			hasDigitalSignatures: this.hasDigitalSignatures,
 			digitalSignatureCount: this.digitalSignatureCount,
 			signatures: this.signatures,

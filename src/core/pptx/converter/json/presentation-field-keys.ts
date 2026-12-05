@@ -50,6 +50,7 @@ export const PRESENTATION_FIELD_KEYS: Record<
 	coreProperties: true,
 	appProperties: true,
 	hasMacros: true,
+	vba: true,
 	hasDigitalSignatures: true,
 	signatures: true,
 	digitalSignatureCount: true,

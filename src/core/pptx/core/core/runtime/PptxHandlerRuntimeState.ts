@@ -19,6 +19,8 @@
 import { XMLBuilder, XMLParser } from 'fast-xml-parser';
 import JSZip from 'jszip';
 import type { ZipSaveSnapshot } from '../../../../opc/zip-save';
+import type { VbaDescriptor } from '../../../../opc/vba-part';
+import type { PptxVbaState } from './vba-project-state';
 
 import { PptxElementXmlBuilder } from '../../builders/PptxElementXmlBuilder';
 import type {
@@ -458,6 +460,25 @@ export class PptxHandlerRuntime {
 
 	/** Additional VBA-related part paths (e.g. vbaData.xml) to preserve during save. */
 	protected vbaRelatedParts: Map<string, Uint8Array> = new Map();
+
+	/** The ZIP item holding the trusted VBA project (`ppt/vbaProject.bin` as PowerPoint writes it). */
+	protected vbaProjectPart = 'ppt/vbaProject.bin';
+
+	/** The package's macros as `opc/vba` read them; undefined for a deck without macros. */
+	protected vbaDescriptor: VbaDescriptor | undefined;
+
+	/** Takes the VBA state a load or a project-changing save read from the package. */
+	protected adoptVbaState(state: PptxVbaState): void {
+		this.vbaDescriptor = state.descriptor;
+		this.vbaProjectBin = state.bytes;
+		this.vbaProjectPart = state.part ?? 'ppt/vbaProject.bin';
+		this.vbaRelatedParts = state.related;
+	}
+
+	/** The bytes of the trusted VBA project as loaded or last saved, if any. Never parsed or run. */
+	getVbaProject(): Uint8Array | undefined {
+		return this.vbaProjectBin ?? undefined;
+	}
 
 	/** Detected digital signature information (populated during load). */
 	protected signatureDetection: SignatureDetectionResult | null = null;

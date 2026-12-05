@@ -146,6 +146,11 @@ export class PptxHandlerCore {
 		return this.runtime.getCompatibilityWarnings();
 	}
 
+	/** The bytes of the deck's trusted VBA project as loaded or last saved, if any. Never run. */
+	public getVbaProject(): Uint8Array | undefined {
+		return this.runtime.getVbaProject?.();
+	}
+
 	/**
 	 * Get the slide layout options available in the loaded presentation.
 	 *

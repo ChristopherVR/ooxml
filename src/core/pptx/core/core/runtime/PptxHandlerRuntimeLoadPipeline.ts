@@ -163,6 +163,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			.withCoreProperties(coreProperties)
 			.withAppProperties(appProperties)
 			.withHasMacros(this.vbaProjectBin !== null ? true : undefined)
+			.withVba(this.vbaDescriptor)
 			.withHasDigitalSignatures(this.signatureDetection?.hasSignatures || undefined)
 			.withSignatures(this.signatureSummary)
 			.withDigitalSignatureCount(
@@ -326,6 +327,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.presentationData = null;
 		this.thumbnailData = null;
 		this.vbaProjectBin = null;
+		this.vbaDescriptor = undefined;
 		this.customXmlParts = [];
 		this.loadedEmbeddedFonts = [];
 		this.loadedEmbeddedFontList = undefined;
