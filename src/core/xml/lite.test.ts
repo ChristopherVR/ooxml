@@ -402,3 +402,18 @@ describe('parseLiteDocument', () => {
 		expect(visitedEl.length).toBe(count);
 	});
 });
+
+describe('LiteElement.removeChild', () => {
+	it('removes a child element from navigation and serialization, as the DOM does', () => {
+		const root = parseLiteDocument('<r xmlns="urn:x"><a/><b/><c/></r>', {
+			recordSpans: true,
+		}).documentElement;
+		const [a, b, c] = elements(root as unknown as XmlElement) as unknown as LiteElement[];
+		expect(a!.nextSibling).toBe(b);
+		expect(root.removeChild(b!)).toBe(b);
+		expect(b!.parentNode).toBeNull();
+		expect(a!.nextSibling).toBe(c);
+		expect(buildXml(root as unknown as XmlElement)).toBe('<r xmlns="urn:x"><a/><c/></r>');
+		expect(() => root.removeChild(b!)).toThrow();
+	});
+});
