@@ -221,6 +221,70 @@ describe('PDF import picture beside text', () => {
 	});
 });
 
+describe('PDF import pictures side by side', () => {
+	it('keeps the taller of two pictures that share their rows in the flow and anchors the other', async () => {
+		const H = 842;
+		const rgb = new Uint8Array([0, 80, 160, 0, 80, 160, 0, 80, 160, 0, 80, 160]);
+		const ops: string[] = [];
+		for (let top = 100, n = 1; top <= 640; top += 14, n++)
+			ops.push(`BT /F1 11 Tf 71 ${H - top} Td (Lorem ipsum dolor sit amet, line ${n}.) Tj ET`);
+		// Under the text, a small picture on the left and a taller one on the right, on the same rows.
+		ops.push(`q 133 0 0 63 29 ${H - 723} cm /Im1 Do Q`);
+		ops.push(`q 160 0 0 90 379 ${H - 742} cm /Im1 Do Q`);
+		const pdf = buildPdf([
+			'<< /Type /Catalog /Pages 2 0 R >>',
+			'<< /Type /Pages /Count 1 /Kids [5 0 R] >>',
+			'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+			stream(
+				'/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8',
+				rgb,
+			),
+			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 ${H}] /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> /Contents 6 0 R >>`,
+			stream('', ops.join('\n')),
+		]);
+		const { model } = await importPdf(pdf);
+		const images = model.blocks
+			.flatMap((block) => (block.type === 'paragraph' ? block.runs : []))
+			.flatMap((run) => (run.image ? [run.image] : []));
+		expect(images).toHaveLength(2);
+		const [small, tall] = [...images].sort((a, b) => a.heightPx - b.heightPx);
+		expect(small?.anchored).toBe(true);
+		expect(tall?.anchored).toBeFalsy();
+	});
+	it('keeps a picture in each column of a two-column page in the flow, side by side', async () => {
+		const H = 842;
+		const rgb = new Uint8Array([0, 80, 160, 0, 80, 160, 0, 80, 160, 0, 80, 160]);
+		const line = (x: number, top: number, n: number) =>
+			`BT /F1 11 Tf ${x} ${H - top} Td (Column text line number ${n} goes on here) Tj ET`;
+		const ops: string[] = [];
+		// Two columns (71 to 280 and 316 to 525), a figure in each on the same rows: each column
+		// flows on its own, so neither figure stands beside the other.
+		for (let top = 100, n = 1; top <= 600; top += 14, n++) {
+			if (top < 300 || top > 420) ops.push(line(71, top, n));
+			if (top < 300 || top > 400) ops.push(line(316, top, n));
+		}
+		ops.push(`q 200 0 0 90 71 ${H - 400} cm /Im1 Do Q`);
+		ops.push(`q 200 0 0 70 316 ${H - 380} cm /Im1 Do Q`);
+		const pdf = buildPdf([
+			'<< /Type /Catalog /Pages 2 0 R >>',
+			'<< /Type /Pages /Count 1 /Kids [5 0 R] >>',
+			'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+			stream(
+				'/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8',
+				rgb,
+			),
+			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 ${H}] /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> /Contents 6 0 R >>`,
+			stream('', ops.join('\n')),
+		]);
+		const { model } = await importPdf(pdf);
+		const images = model.blocks
+			.flatMap((block) => (block.type === 'paragraph' ? block.runs : []))
+			.flatMap((run) => (run.image ? [run.image] : []));
+		expect(images).toHaveLength(2);
+		expect(images.map((image) => image.anchored ?? false)).toEqual([false, false]);
+	});
+});
+
 describe('PDF import picture in a column', () => {
 	it('keeps a picture in the flow of its column when only the next column shares its rows', async () => {
 		const H = 842;

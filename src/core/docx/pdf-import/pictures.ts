@@ -44,6 +44,14 @@ interface Box {
 	right: number;
 }
 
+/** The box a picture covers on its page. */
+const boxOf = (picture: PlacedPicture): Box => ({
+	top: picture.top,
+	bottom: picture.top + picture.height,
+	left: picture.x,
+	right: picture.x + picture.width,
+});
+
 /** How far above and below a picture its column's text is looked for, points. */
 const COLUMN_REACH = 60;
 /** How far past the bottom margin a picture must reach to be floating, points. */
@@ -179,6 +187,27 @@ export function anchorPagePictures(pages: PicturePage[]): Map<number, PictureBlo
 						Math.min(box.bottom, bottom) - Math.max(box.top, picture.top) > 2 &&
 						!acrossGutter(picture, box, page.lines),
 				);
+			// Two pictures side by side (a logo next to a signature) would stack in the flow: the
+			// tallest stays there and carries the rows' height, the others keep their place beside it.
+			// A picture in each column of the page, across a gutter, is not beside the other: the
+			// columns flow apart.
+			const besidePicture =
+				!isBackground &&
+				!sender.length &&
+				!overText &&
+				page.pictures.some(
+					(other, at) =>
+						other !== picture &&
+						other.width * other.height <= page.width * page.height * 0.5 &&
+						Math.min(other.top + other.height, bottom) - Math.max(other.top, picture.top) > 2 &&
+						(other.x >= picture.x + picture.width - 2 || other.x + other.width <= picture.x + 2) &&
+						(other.height > picture.height ||
+							(other.height === picture.height && at < page.pictures.indexOf(picture))) &&
+						!(
+							acrossGutter(picture, boxOf(other), page.lines) &&
+							acrossGutter(other, boxOf(picture), page.lines)
+						),
+				);
 			const pastMargin =
 				!isBackground && picture.top + picture.height > page.height - bottomMargin + MARGIN_REACH;
 			if (
@@ -186,6 +215,7 @@ export function anchorPagePictures(pages: PicturePage[]): Map<number, PictureBlo
 				(nearTop && (aboveBody || sender.length)) ||
 				overText ||
 				beside ||
+				besidePicture ||
 				pastMargin
 			) {
 				anchored.push({
