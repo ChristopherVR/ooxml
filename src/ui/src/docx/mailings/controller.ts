@@ -10,6 +10,7 @@ import { Fragment, Slice } from 'prosemirror-model';
 import { closeHistory } from 'prosemirror-history';
 import type { EditorCore } from '../editor-core';
 import { focusView } from '../focus-view';
+import { deepActiveElement } from '../../composed';
 import type { LocalizationKey } from '../localization';
 import {
 	mailingsReason,
@@ -94,8 +95,12 @@ export class MailingsController {
 		syncMailingsRibbon(this.core);
 	}
 
-	run(key: MailingsCommand): void {
+	/** The ribbon control that ran the current command, which its dialogs give focus back to. */
+	private opener: HTMLElement | undefined;
+
+	run(key: MailingsCommand, opener?: HTMLElement): void {
 		if (mailingsReason(this.core, key)) return;
+		this.opener = opener;
 		const { core } = this;
 		const { locale } = core;
 		const fields = this.source?.fields ?? [];
@@ -381,6 +386,20 @@ export class MailingsController {
 		const dialog = createMailingsDialog(element.shadowRoot, title, locale);
 		build(dialog);
 		this.dialog = dialog;
+		// A dialog opened by a mouse press has no focused control to hand focus back to; the
+		// ribbon control that opened it takes focus rather than the page body.
+		const opener = this.opener;
+		dialog.onClose(() => {
+			const active = deepActiveElement(document);
+			if ((active && active !== document.body) || !opener?.isConnected) return;
+			opener.focus({ preventScroll: true });
+			// A control back in a folded group is hidden: its group's button stands in for it.
+			if (deepActiveElement(document) !== opener)
+				opener
+					.closest('.ribbon-group')
+					?.querySelector<HTMLElement>(':scope > .ribbon-overflow-button')
+					?.focus({ preventScroll: true });
+		});
 		dialog.show();
 	}
 }

@@ -98,7 +98,7 @@ export function routeRibbonAction(
 		void import('./mailings/controller')
 			.then(({ MailingsController }) => {
 				if (view !== core.view || generation !== core.loadGeneration) return;
-				return (core.mailings ??= new MailingsController(core)).run(action.key);
+				return (core.mailings ??= new MailingsController(core)).run(action.key, opener);
 			})
 			.catch((error: unknown) => core.host.reportError(error));
 		return;
