@@ -97,6 +97,23 @@ export function isLineHeightSpacing(text: string): boolean {
 }
 
 /**
+ * A chart part (`c:chart`) drawn inline. Word spaces its line like a picture's: the line spacing
+ * multiple adds room from the surrounding font, not from the chart's height. Shapes, groups and
+ * ink painted the same way keep the plain multiple.
+ */
+function isDataChart(object: NonNullable<LayoutRun['object']>): boolean {
+	const chart = object.chart;
+	return (
+		!!chart &&
+		!chart.shape &&
+		!chart.groupShape &&
+		!chart.lockedCanvas &&
+		!chart.ink &&
+		!chart.pageShape
+	);
+}
+
+/**
  * A line's height and baseline: the tallest extent above and below the baseline over its tokens
  * (inline pictures sit on the baseline), scaled by the paragraph's line spacing. At-least
  * spacing adds its extra space above the text, so the baseline sits one descent above the line's
@@ -159,7 +176,9 @@ export function lineMetrics(
 			if (
 				run &&
 				object &&
-				(object.textBox || (!object.chart && object.contentType.startsWith('image/')))
+				(object.textBox ||
+					isDataChart(object) ||
+					(!object.chart && object.contentType.startsWith('image/')))
 			) {
 				const pictureFont =
 					object.textBox || paragraph.usePictureRunFontForLeading || placed.length > 1
