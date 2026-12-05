@@ -323,4 +323,17 @@ describe('Word PDF export regressions', () => {
 			'3.Itemthree',
 		]);
 	});
+
+	it("writes a list number in its paragraph's all caps unless its level turns them off", async () => {
+		// Word 16: a level `Part %1:` in a `w:caps` style or under a `w:caps` mark prints `PART I:`;
+		// the level's own `<w:caps w:val="0"/>` keeps `Part I:`, and its `<w:caps/>` capitalises
+		// the number of a plain paragraph.
+		const lines = await pdfGlyphLines((await exportFixture('list-label-caps')).bytes);
+		expect(lines.map(({ text }) => text)).toEqual([
+			'PARTI:CAPSSTYLE,PLAINLEVEL',
+			'PartI:CAPSSTYLE,LEVELCAPSOFF',
+			'PARTI:plainparagraph,levelcapson',
+			'PARTII:plainparagraph,capsonthemark',
+		]);
+	});
 });

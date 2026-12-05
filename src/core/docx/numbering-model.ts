@@ -10,6 +10,8 @@ export interface NumberingMarkerFormat {
 	italic?: boolean;
 	/** `#rrggbb`; automatic colour is represented by omission. */
 	color?: string;
+	/** `w:caps`: on or off for the marker, whatever the paragraph mark says. */
+	caps?: boolean;
 	textScene3d?: import('./model-run').TextRun['textScene3d'];
 }
 /** A `w:numPicBullet` picture: the image part resolved through the numbering part's relationships. */

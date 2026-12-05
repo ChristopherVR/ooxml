@@ -759,7 +759,10 @@ export function adaptDocumentModel(
 		const keepSymbolCode = Boolean(
 			markerFont && options.hasSymbolFont?.(markerFont) && /^[\uF000-\uF0FF]+$/.test(label.text),
 		);
-		const shown = keepSymbolCode ? label.text : displayListLabel(label.text, markerFont);
+		const displayed = keepSymbolCode ? label.text : displayListLabel(label.text, markerFont);
+		// The marker takes the paragraph mark's all caps (a heading style's), unless its level says.
+		const caps = marker?.caps ?? base.capsLanguage !== undefined;
+		const shown = caps ? allCapsText(displayed, base.capsLanguage || undefined) : displayed;
 		const pictureWidthPx = label.picture
 			? (pictureBulletSizePt(
 					label.picture,

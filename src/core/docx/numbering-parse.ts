@@ -49,6 +49,8 @@ function parseMarkerFormat(rPr: XmlElement | undefined): NumberingMarkerFormat |
 	const italic = onOffElement(first(rPr, 'i'));
 	if (bold !== undefined) format.bold = bold;
 	if (italic !== undefined) format.italic = italic;
+	const caps = onOffElement(first(rPr, 'caps'));
+	if (caps !== undefined) format.caps = caps;
 	const color = getW(first(rPr, 'color'), 'val');
 	if (color && /^[0-9a-f]{6}$/i.test(color)) format.color = `#${color.toLowerCase()}`;
 	const textScene = parseTextScene3d(rPr);
