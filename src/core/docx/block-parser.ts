@@ -1,6 +1,12 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Paragraph/table/run parsing shared by the main document body, headers, footers, footnotes and
 // endnotes (moved out of parse.ts so every container can reuse the identical parser).
+import {
+	isCommentEdgeRun,
+	resolveCommentEdges,
+	trackBlockCommentAnchor,
+	withoutCommentEdges,
+} from './comment-points';
 import type { Block, Paragraph, Revision, Table, TextRun } from './model';
 import { first, getW, isElement, named, buildXml, type XmlElement } from './xml';
 import { runPropertiesHaveUnknownContent } from './write-run-validation';
@@ -271,7 +277,7 @@ function parseParagraph(node: XmlElement, id: string, fields?: FieldResultMetada
 		}
 		return results.map((run) => ({ ...run, field, fieldInstanceId, ...fieldState }));
 	};
-	const { runs } = collectParagraphRuns(
+	const { runs: anchored } = collectParagraphRuns(
 		node,
 		parseInlineRun,
 		parseOther,
@@ -279,12 +285,15 @@ function parseParagraph(node: XmlElement, id: string, fields?: FieldResultMetada
 		openComments,
 		openMoves,
 	);
+	// Markers are read against the runs the source slots hold; comment points join them after.
+	const runs = withoutCommentEdges(anchored);
 	if (!runs.length) runs.push({ text: '' });
 	const paragraph: Paragraph = { type: 'paragraph', id, runs };
 	if (props) paragraph.sourceParagraphPropertiesXml = buildXml(props);
 	const bookmarks = paragraphBookmarkNames(node, paragraph);
 	if (bookmarks.length) paragraph.bookmarks = bookmarks;
 	readParagraphPermissionMarkers(node, paragraph);
+	if (anchored.some(isCommentEdgeRun)) paragraph.runs = resolveCommentEdges(anchored);
 	const markRevision = paragraphMarkRevision(props, runs, openMoves);
 	if (markRevision) paragraph.markRevision = markRevision;
 	const markInsertion = paragraphMarkInsertion(props);
@@ -345,7 +354,10 @@ function parseContainer(
 		'permStart',
 		'permEnd',
 		'bookmarkStart',
+		'commentRangeStart',
+		'commentRangeEnd',
 	])) {
+		if (trackBlockCommentAnchor(node, openComments)) continue;
 		if (named(node, 'permStart') || named(node, 'permEnd')) {
 			markers.push(node);
 			continue;

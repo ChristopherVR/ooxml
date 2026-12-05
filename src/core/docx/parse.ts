@@ -361,9 +361,6 @@ export async function readPackage(
 			commentParts.ids.xml,
 			commentParts.extensible.xml,
 		);
-		model.warnings.push(
-			'Comment ranges are modeled at run granularity (they may span paragraphs); a range edge outside any run, such as around an empty paragraph or a table, moves to the nearest commented text when that paragraph is edited.',
-		);
 	}
 	if (settingsRoot) {
 		model.trackChanges = parseTrackChangesFromRoot(settingsRoot);

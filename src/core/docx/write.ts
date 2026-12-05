@@ -13,6 +13,7 @@ import { placeBlocksById, wrapNewBlockControls } from './write-block-placement';
 import { replaceSlots } from './write-slots';
 import { children, first, makeW, type XmlDocument, type XmlElement, WORD_NS } from './xml';
 import { commentContinuations } from './comment-spans';
+import { outsideCommentAnchors } from './comment-anchors-write';
 import { annotationIdAllocator, newMoveRangeIds, type CommentSpans } from './write-ranges';
 import { writeTable as writeTableContent } from './write-table';
 import { placeTableControl } from './write-table-controls';
@@ -114,6 +115,7 @@ export function applyBlocks(
 		original: commentContinuations(scope?.original ?? original),
 		rangeIds: newMoveRangeIds(scope?.blocks ?? blocks, nextId),
 		nextId,
+		outside: outsideCommentAnchors(container),
 	};
 	const boundWriteParagraph = (
 		writeDoc: XmlDocument,

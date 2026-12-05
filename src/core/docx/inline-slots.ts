@@ -117,10 +117,16 @@ function runsOf(
 		if (isEquationElement(child)) {
 			slots.push({ element: child, ...inContainer });
 		} else if (named(child, 'r')) {
-			if (isCommentReferenceRun(child)) continue;
-			if (!runIsSafe(child)) return false;
-			slots.push({ element: child, ...inContainer });
-		} else if (isPositionMarker(child)) {
+			// A comment's reference run is carried like a marker (comment-anchors-write.ts).
+			if (isCommentReferenceRun(child))
+				markers.push({ element: child, boundary: slots.length, ...inContainer });
+			else if (!runIsSafe(child)) return false;
+			else slots.push({ element: child, ...inContainer });
+		} else if (
+			isPositionMarker(child) ||
+			named(child, 'commentRangeStart') ||
+			named(child, 'commentRangeEnd')
+		) {
 			markers.push({ element: child, boundary: slots.length, ...inContainer });
 		} else if (named(child, 'smartTagPr') || named(child, 'customXmlPr')) {
 			// An annotation wrapper's own properties, copied when the wrapper is restored.

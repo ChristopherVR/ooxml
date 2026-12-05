@@ -5,6 +5,8 @@ import { opensRange, orderRangeEnds, placeMarkers } from './inline-markers';
 import { moveMarkers, runPositions } from './inline-marker-positions';
 import { restoreAnnotations } from './inline-annotations';
 import { continuationKey } from './comment-spans';
+import { commentAnchorOf, planCommentAnchors } from './comment-anchors-write';
+import { withoutCommentPoints } from './comment-points';
 import type { CommentSpans } from './write-ranges';
 import { reconcileBookmarks } from './bookmarks';
 import { changedPermissionMarkers } from './permission-markers';
@@ -22,21 +24,20 @@ export { setAttribute } from './write-paragraph-mark';
 
 export function writeParagraphImpl(
 	doc: XmlDocument,
-	paragraph: Paragraph,
+	full: Paragraph,
 	node: XmlElement,
-	base: Paragraph | undefined,
+	fullBase: Paragraph | undefined,
 	allocator: RelationshipAllocator | undefined,
 	spans?: CommentSpans,
 	styles?: ParagraphStyleCatalog,
 ): XmlElement {
-	const continuation = spans?.next.get(paragraph.id);
-	const ranges = spans && {
-		...(continuation ?? { before: new Set<string>(), after: new Set<string>() }),
-		rangeIds: spans.rangeIds,
-	};
+	const continuation = spans?.next.get(full.id);
 	const sameRanges =
-		continuationKey(continuation) === continuationKey(spans?.original.get(paragraph.id));
-	if (base && sameRanges && deepEqual(paragraph, base)) return node;
+		continuationKey(continuation) === continuationKey(spans?.original.get(full.id));
+	if (fullBase && sameRanges && deepEqual(full, fullBase)) return node;
+	// Comment points are no source runs: their anchors are carried like markers.
+	const paragraph = withoutCommentPoints(full);
+	const base = fullBase && withoutCommentPoints(fullBase);
 	const layout = collectInlineSlots(node);
 	if (!layout)
 		throw new Error(
@@ -74,19 +75,24 @@ export function writeParagraphImpl(
 		.map((marker) => {
 			const position = sourcePositions[marker.boundary] ?? 0;
 			const annotation = marker.annotation;
+			// Text typed at a comment's start or end stays outside it, as in Word.
+			const comment = commentAnchorOf(marker.element);
 			return {
 				element: marker.element,
 				position,
 				source: position,
-				opening: annotation ? annotation.edge === 'start' : opensRange(marker.element),
+				opening: annotation
+					? annotation.edge === 'start'
+					: opensRange(marker.element) || comment?.kind === 'start',
 				...(marker.container && { container: marker.container }),
 				...(marker.revision && { revision: marker.revision }),
 				...(annotation && { annotation, exact: true }),
+				...(comment && { exact: true }),
 			};
 		});
 	const end = runPositions(paragraph.runs).at(-1)!;
 	const sources = containerSources(paragraph.runs, base?.runs, slots);
-	const carried = orderRangeEnds([
+	const ordered = orderRangeEnds([
 		...(base
 			? followFormFieldBookmarks(
 					followContainers(
@@ -101,6 +107,17 @@ export function writeParagraphImpl(
 			: read.map((marker) => ({ ...marker, position: marker.opening ? 0 : end }))),
 		...(permissions?.added ?? []),
 	]);
+	const { markers: carried, ranges } = planCommentAnchors(
+		doc,
+		full.runs,
+		paragraph.runs,
+		ordered,
+		{
+			...(continuation ?? { before: new Set<string>(), after: new Set<string>() }),
+			rangeIds: spans?.rangeIds ?? new Map(),
+		},
+		spans?.outside,
+	);
 	for (const marker of markers) marker.element.parentNode?.removeChild(marker.element);
 	for (const oldNode of replaceableInlineChildren(node)) node.removeChild(oldNode);
 	const { nodes, placed, containers } = buildInlineContent(

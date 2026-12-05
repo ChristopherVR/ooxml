@@ -1,5 +1,6 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import { splitBreakRun } from './breaks';
+import { commentEdgeRun, isCommentEdgeRun } from './comment-points';
 import { expectDefined } from './expect-defined';
 import type { Revision, TextRun } from './model';
 import {
@@ -163,6 +164,17 @@ export function collectParagraphRuns(
 		if (active.length) run.commentIds = [...new Set([...active, ...(run.commentIds ?? [])])];
 		runs.push(run);
 	};
+	// A range's start and end each leave an anchor run inside the range (comment-points.ts).
+	const anchor = (item: XmlElement): boolean => {
+		const start = named(item, 'commentRangeStart');
+		if (!start && !named(item, 'commentRangeEnd')) return false;
+		const id = getW(item, 'id');
+		const index = id === undefined ? -1 : active.indexOf(id);
+		if (id !== undefined && start) active.push(id);
+		if (id !== undefined && (start || index >= 0)) push(commentEdgeRun(id));
+		if (!start && index >= 0) active.splice(index, 1);
+		return true;
+	};
 	for (const item of Array.from(node.childNodes).filter(isElement)) {
 		if (named(item, 'r')) {
 			if (!isCommentReferenceRun(item))
@@ -170,6 +182,7 @@ export function collectParagraphRuns(
 		} else if (named(item, 'hyperlink')) {
 			const link = resolveLink?.(item);
 			for (const child of Array.from(item.childNodes).filter(isElement)) {
+				if (anchor(child) || (named(child, 'r') && isCommentReferenceRun(child))) continue;
 				for (const parsed of named(child, 'r')
 					? splitBreakRun(child).map((piece) => parseRun(piece))
 					: (parseOther?.(child) ?? [])) {
@@ -199,6 +212,10 @@ export function collectParagraphRuns(
 			);
 			hasMove ||= descendants.hasMove;
 			for (const parsed of descendants.runs) {
+				if (isCommentEdgeRun(parsed)) {
+					runs.push(parsed);
+					continue;
+				}
 				if (!parsed.revision || parsed.revision.kind === 'formatChange') {
 					if (parsed.revision) parsed.formatRevision = parsed.revision;
 					parsed.revision = revision;
@@ -207,13 +224,8 @@ export function collectParagraphRuns(
 			}
 		} else if (trackMoveRange(item, moves)) {
 			continue;
-		} else if (named(item, 'commentRangeStart')) {
-			const id = getW(item, 'id');
-			if (id !== undefined) active.push(id);
-		} else if (named(item, 'commentRangeEnd')) {
-			const id = getW(item, 'id');
-			const index = id === undefined ? -1 : active.indexOf(id);
-			if (index >= 0) active.splice(index, 1);
+		} else if (anchor(item)) {
+			continue;
 		} else {
 			for (const run of parseOther?.(item) ?? []) push(run);
 		}

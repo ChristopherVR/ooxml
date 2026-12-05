@@ -102,8 +102,14 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 	const sectionBreaks: number[] = [];
 	let section = -1;
 	for (const child of elementsOf(body)) {
-		// Block content controls are placed by id across the whole body: not here.
-		if (isWord(child, 'sdt')) return null;
+		// Block content controls are placed by id across the whole body: not here. Nor a comment
+		// range edge between blocks, which tells every paragraph's writer where that range is.
+		if (
+			isWord(child, 'sdt') ||
+			isWord(child, 'commentRangeStart') ||
+			isWord(child, 'commentRangeEnd')
+		)
+			return null;
 		const index = children.length;
 		if (isWord(child, 'p') || isWord(child, 'tbl')) {
 			if (wordChild(wordChild(child, 'pPr'), 'sectPr')) sectionBreaks.push(blocks.length);

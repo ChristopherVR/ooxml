@@ -3,6 +3,7 @@
 // paragraph only opens the ranges that start in it and closes the ones that end in it.
 import type { Block, Paragraph, TextRun } from './model';
 import { rangeKeys, type CommentContinuation } from './comment-spans';
+import type { OutsideCommentAnchors } from './comment-anchors-write';
 import { commentRangeEndNodes, commentRangeStartNode } from './write-comments';
 import { getW, makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
@@ -24,6 +25,8 @@ export interface CommentSpans {
 	rangeIds: Map<string, string>;
 	/** Allocates `w:id`s for new annotations such as bookmarks. */
 	nextId: () => string;
+	/** Comment range edges the part holds between blocks, which no paragraph writes again. */
+	outside?: OutsideCommentAnchors;
 }
 
 /**

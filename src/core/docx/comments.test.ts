@@ -54,7 +54,8 @@ describe('comments', () => {
 		]);
 		const paragraph = expectParagraph(loaded.model.blocks[0]);
 		expect(paragraph.runs[0]).toMatchObject({ text: 'Reviewed text', commentIds: ['0'] });
-		expect(loaded.model.warnings.some((w) => w.includes('run granularity'))).toBe(true);
+		// Comment ranges are kept at character precision: opening one is no compatibility notice.
+		expect(loaded.model.warnings.some((w) => /comment/i.test(w))).toBe(false);
 	});
 
 	it('leaves an untouched comment list byte-identical on save', async () => {
