@@ -2,7 +2,8 @@
 // password is read by the main entry (`loadXlsx`), which the editor has loaded anyway, so the format
 // loader (`ooxml-core/xlsx/load`: .xls, CSV and password-protected packages, with the compound file
 // and decryption code) downloads only for those. Anything the main entry cannot read, an .xlsb
-// (also a zip) for one, goes to the format loader, which reads it or says why it cannot.
+// (also a zip) for one, goes to the format loader, which reads it (the .xlsb reader is a further
+// lazy chunk) or says why it cannot.
 import { loadXlsx, type Workbook, type XlsxLoadLimits } from 'ooxml-core/xlsx';
 
 export interface WorkbookReadOptions {
@@ -40,7 +41,7 @@ export async function readWorkbook(
 			// Read again below, where the format loader reports what is wrong with the file.
 		}
 		const parts = new Set([...(workbook?.source?.parts.keys() ?? [])].map(lowerName));
-		// An Excel Binary Workbook goes on to the format loader, which says it is not supported.
+		// An Excel Binary Workbook goes on to the format loader, which reads it.
 		if (workbook && !parts.has('xl/workbook.bin')) {
 			// Marked macro-enabled by its name or a VBA project, as `loadWorkbook` does.
 			const named = options.fileName !== undefined && /\.xl[st]m$/i.test(options.fileName);

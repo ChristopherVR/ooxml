@@ -8,7 +8,7 @@ import { pickFile } from '../file-commands';
 import { field, select } from './fields';
 import { showDialog } from './frame';
 
-const ACCEPT = { text: '.csv,.tsv,.txt', workbook: '.xlsx,.xlsm,.xls' } as const;
+const ACCEPT = { text: '.csv,.tsv,.txt', workbook: '.xlsx,.xlsm,.xlsb,.xls' } as const;
 
 export async function openGetData(
 	ctx: EditorContext,

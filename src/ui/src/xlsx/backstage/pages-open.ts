@@ -16,7 +16,7 @@ function device(page: PageContext): HTMLElement[] {
 		paragraph(
 			page,
 			t(
-				'Open an Excel workbook (.xlsx, .xlsm, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.',
+				'Open an Excel workbook (.xlsx, .xlsm, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.',
 			),
 		),
 		primary(page, t('Browse...'), runFile(page, 'open')),

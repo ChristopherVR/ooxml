@@ -1,5 +1,5 @@
 /**
- * Workbook I/O for the element: load (xlsx, xlsm, xls, csv through the core's `loadWorkbook`),
+ * Workbook I/O for the element: load (xlsx, xlsm, xlsb, xls, csv through the core's `loadWorkbook`),
  * new, save, download, and the default handlers of the File commands.
  */
 import {
@@ -307,7 +307,12 @@ async function saveDownload(
 		core.fileName = name;
 		chrome?.fileNameChanged();
 		const saved = saveFormat(name);
-		if (source === 'xls' || source === 'csv' || (source === 'ods' && saved === 'ods'))
+		if (
+			source === 'xls' ||
+			source === 'xlsb' ||
+			source === 'csv' ||
+			(source === 'ods' && saved === 'ods')
+		)
 			core.shell?.toast(
 				core.ctx.t(
 					saved === 'ods'

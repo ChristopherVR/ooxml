@@ -79,7 +79,7 @@ async function changeSource(
 	let picked: { bytes: Uint8Array; name: string } | undefined;
 	const browse = button(ctx, 'Browse...');
 	browse.addEventListener('click', () => {
-		void pickFile(ctx.root, '.xlsx,.xlsm,.xls,.csv').then((file) => {
+		void pickFile(ctx.root, '.xlsx,.xlsm,.xlsb,.xls,.csv').then((file) => {
 			if (!file) return;
 			picked = file;
 			input.value = file.name;

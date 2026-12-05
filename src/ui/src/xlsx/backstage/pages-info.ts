@@ -14,6 +14,12 @@ export function formatNotes(workbook: Workbook, t: T): string[] {
 				'This workbook was opened from an Excel 97-2003 file (.xls). Save writes an Excel Workbook (.xlsx); the original .xls file is not changed.',
 			),
 		];
+	if (workbook.format === 'xlsb')
+		return [
+			t(
+				'This workbook was opened from an Excel Binary Workbook (.xlsb). Save writes an Excel Workbook (.xlsx); the original .xlsb file is not changed.',
+			),
+		];
 	if (workbook.format === 'csv')
 		return [
 			t(
@@ -50,6 +56,7 @@ const FORMAT_NAMES: Record<Workbook['format'], string> = {
 	xlsx: 'Excel Workbook (.xlsx)',
 	xlsm: 'Excel Macro-Enabled Workbook (.xlsm)',
 	xls: 'Excel 97-2003 Workbook (.xls)',
+	xlsb: 'Excel Binary Workbook (.xlsb)',
 	csv: 'CSV (Comma delimited)',
 	ods: 'OpenDocument Spreadsheet (.ods)',
 	new: 'New workbook',

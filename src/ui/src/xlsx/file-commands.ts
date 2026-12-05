@@ -17,7 +17,7 @@ const TYPES: Record<string, string> = {
 };
 
 /** File types the Open picker accepts. */
-export const OPEN_ACCEPT = '.xlsx,.xlsm,.xltx,.xls,.ods,.fods,.csv,.tsv,.txt';
+export const OPEN_ACCEPT = '.xlsx,.xlsm,.xltx,.xlsb,.xls,.ods,.fods,.csv,.tsv,.txt';
 
 /** Dispatches `file-command`; false when a host canceled it. */
 export function announceFileCommand(
@@ -39,7 +39,7 @@ export function withExtension(fileName: string, extension: string): string {
 
 /**
  * The extension a save writes: macro workbooks keep .xlsm and OpenDocument spreadsheets .ods (a
- * flat .fods is saved as .ods); everything else (.xls, .csv) is .xlsx.
+ * flat .fods is saved as .ods); everything else (.xlsb, .xls, .csv) is .xlsx.
  */
 export function saveExtension(fileName: string): 'xlsx' | 'xlsm' | 'ods' {
 	const extension = extensionOf(fileName);

@@ -18,6 +18,10 @@ import {
 } from './helpers';
 
 const legacyXls = new URL('./support/legacy-97.xls', import.meta.url);
+const binaryXlsb = new URL(
+	'../../src/core/xlsx/__fixtures__/xlsb/excel-features.xlsb',
+	import.meta.url,
+);
 
 test('the sample workbook opens with its three sheets and the editor chrome', async ({ page }) => {
 	const errors = pageErrors(page);
@@ -58,5 +62,27 @@ test('a legacy .xls file opens through the landing file input', async ({ page })
 	});
 	await expect(grid(page)).toBeVisible();
 	for (const name of SAMPLE_SHEETS) await expect(sheetTabs(page)).toContainText(name);
+	expect(errors).toEqual([]);
+});
+
+test('an Excel Binary Workbook (.xlsb) opens with its sheets, values and formulas', async ({
+	page,
+}) => {
+	const errors = pageErrors(page);
+	await openLanding(page);
+	await (
+		await landingFileInput(page)
+	).setInputFiles({
+		name: 'excel-features.xlsb',
+		mimeType: 'application/vnd.ms-excel.sheet.binary.macroEnabled.12',
+		buffer: await readFile(binaryXlsb),
+	});
+	await expect(grid(page)).toBeVisible();
+	await expect(sheetTabs(page)).toContainText('Data');
+	await expect(sheetTabs(page)).toContainText('My Sheet');
+	await expect(grid(page)).toContainText('Apple');
+	await goToCell(page, 'H2');
+	expect(await formulaBarValue(page)).toBe('=SUM(D2:D4)');
+	expect(await editorProperty<string>(page, 'fileName')).toBe('excel-features.xlsb');
 	expect(errors).toEqual([]);
 });
