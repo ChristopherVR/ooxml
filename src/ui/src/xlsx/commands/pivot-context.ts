@@ -1,6 +1,6 @@
 import {
 	pivotHasSlicers,
-	supportsPivotCalculatedField,
+	supportsPivotFormulaField,
 	supportsPivotCondition,
 	type PivotDisplayOptions,
 	type PivotTable,
@@ -116,6 +116,7 @@ export function pivotAnalyzeCommands(): Command[] {
 			'Clear Filters',
 			(pivot) => ({
 				condition: null,
+				moreConditions: [],
 				itemFilters: [],
 				pageFilter: pivot.pageFilter ? { field: pivot.pageFilter.field } : null,
 			}),
@@ -164,7 +165,7 @@ export function pivotAnalyzeCommands(): Command[] {
 				return !!pivot && supportsPivotCondition(pivot) && !pivotConnection(ctx);
 			},
 			unavailable:
-				'Caption and value filters require an ungrouped row-only PivotTable without other filters.',
+				'Label and value filters require an ungrouped PivotTable without report filters, hidden items, slicers or calculated fields.',
 			run: async (ctx) => (await import('../dialogs/pivot-context')).openPivotCondition(ctx),
 		}),
 		{
@@ -193,9 +194,14 @@ export function pivotAnalyzeCommands(): Command[] {
 			label: 'Calculated Field',
 			enabled: (ctx) => {
 				const pivot = selectedPivot(ctx)?.pivot;
-				return !!pivot && supportsPivotCalculatedField(pivot);
+				return (
+					!!pivot &&
+					supportsPivotFormulaField(pivot) &&
+					(pivot.additionalValues?.length ?? 0) + Number(!!pivot.calculatedField) < 15
+				);
 			},
-			unavailable: 'Select an ungrouped row-only PivotTable with space for another value field.',
+			unavailable:
+				'Calculated fields need a PivotTable without groups or custom subtotals, with space for another value field.',
 			run: async (ctx) => (await import('../dialogs/pivot-context')).openCalculatedField(ctx),
 		}),
 	];

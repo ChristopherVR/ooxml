@@ -20,13 +20,35 @@ import { markDirty, pivotHasSlicers } from '../slicer/book';
 import { sheetAt, type EditContext } from './context';
 import { checkName, pivotAt, writePivot } from './pivots';
 
+/**
+ * The other PivotTables built on the same pivot cache as one (same cache identity and source):
+ * refreshing a cache in Excel updates every report on it.
+ */
+export function pivotCacheSiblings(
+	workbook: EditContext['workbook'],
+	s: number,
+	name: string,
+): [sheet: number, name: string][] {
+	const pivot = workbook.sheets[s]?.pivotTables?.find((entry) => entry.name === name);
+	if (pivot?.cacheId === undefined) return [];
+	const siblings: [number, string][] = [];
+	workbook.sheets.forEach((sheet, index) => {
+		for (const other of sheet.pivotTables ?? [])
+			if (other !== pivot && other.cacheId === pivot.cacheId && other.source === pivot.source)
+				siblings.push([index, other.name]);
+	});
+	return siblings;
+}
+
 export function refreshPivotTable(
 	ctx: EditContext,
 	s: number,
 	name: string,
 	patch: PivotTablePatch = {},
 ): void {
+	const siblings = patch.source === undefined ? pivotCacheSiblings(ctx.workbook, s, name) : [];
 	rebuildPivotTable(ctx, s, name, patch, 'source');
+	for (const [sheet, other] of siblings) rebuildPivotTable(ctx, sheet, other, {}, 'source');
 }
 
 export function updatePivotTable(
@@ -84,6 +106,12 @@ function rebuildPivotTable(
 				throw new Error('Remove connected slicers and timelines before setting a condition.');
 			next.condition = { ...patch.condition };
 		}
+	}
+	if (patch.moreConditions !== undefined) {
+		if (patch.moreConditions.length && connected)
+			throw new Error('Remove connected slicers and timelines before setting a condition.');
+		if (patch.moreConditions.length) next.moreConditions = structuredClone(patch.moreConditions);
+		else delete next.moreConditions;
 	}
 	if (patch.display) {
 		const { style, ...display } = patch.display;
@@ -151,6 +179,17 @@ function rebuildPivotTable(
 		if (measures.length) next.additionalValues = measures;
 		else delete next.additionalValues;
 	}
+	if (patch.formulaFields !== undefined) {
+		if (patch.formulaFields.length) next.formulaFields = structuredClone(patch.formulaFields);
+		else delete next.formulaFields;
+		// Value fields showing a removed calculated field go with it.
+		const names = new Set([...next.fields, ...(next.formulaFields ?? []).map(({ name }) => name)]);
+		if (next.additionalValues?.some(({ field }) => !names.has(field))) {
+			const kept = next.additionalValues.filter(({ field }) => names.has(field));
+			if (kept.length) next.additionalValues = kept;
+			else delete next.additionalValues;
+		}
+	}
 	if (patch.calculatedField !== undefined) {
 		if (patch.calculatedField === null) delete next.calculatedField;
 		else
@@ -195,6 +234,15 @@ function rebuildPivotTable(
 		if (next.display?.blankRows || next.display?.collapsed)
 			next.display = { ...next.display, blankRows: false, collapsed: false };
 	}
+	if (next.moreConditions) {
+		// A filter leaves with its row field.
+		const rows = pivotRowFields(next);
+		const kept = next.moreConditions.filter(
+			(c) => c.field && c.field !== next.rowField && rows.includes(c.field),
+		);
+		if (kept.length) next.moreConditions = kept;
+		else delete next.moreConditions;
+	}
 	validatePivotFields(next);
 	writePivot(
 		ctx,
@@ -209,5 +257,6 @@ function rebuildPivotTable(
 
 export function refreshAllPivotTables(ctx: EditContext): void {
 	for (const [sheet, ws] of ctx.workbook.sheets.entries())
-		for (const pivot of ws.pivotTables ?? []) refreshPivotTable(ctx, sheet, pivot.name);
+		for (const pivot of ws.pivotTables ?? [])
+			rebuildPivotTable(ctx, sheet, pivot.name, {}, 'source');
 }

@@ -1,14 +1,19 @@
 import {
 	formatAddress,
 	parseAddress,
+	pivotConditionPatch,
+	pivotFieldCondition,
+	pivotFormulaReference,
+	pivotRowFields,
 	type PivotCondition,
+	type PivotFormulaField,
 	type PivotTablePatch,
 } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { selectedPivot } from '../commands/pivots';
 import { assertPivotEditingAvailable } from '../commands/pivot-availability';
 import { el, field, select, text, textInput } from './fields';
-import { showDialog } from './frame';
+import { button, showDialog } from './frame';
 
 export async function openPivotInput(
 	ctx: EditorContext,
@@ -59,21 +64,58 @@ export async function openPivotInput(
 	});
 }
 
+/** The filter choices of the dialog: label tests, value tests and the Top 10 directions. */
+const CONDITION_CHOICES: readonly (readonly [string, string])[] = [
+	['', '(None)'],
+	['captionEqual', 'Label Equals'],
+	['captionNotEqual', 'Label Does Not Equal'],
+	['captionBeginsWith', 'Label Begins With'],
+	['captionNotBeginsWith', 'Label Does Not Begin With'],
+	['captionEndsWith', 'Label Ends With'],
+	['captionNotEndsWith', 'Label Does Not End With'],
+	['captionContains', 'Label Contains'],
+	['captionNotContains', 'Label Does Not Contain'],
+	['captionGreaterThan', 'Label Greater Than'],
+	['captionGreaterThanOrEqual', 'Label Greater Than Or Equal To'],
+	['captionLessThan', 'Label Less Than'],
+	['captionLessThanOrEqual', 'Label Less Than Or Equal To'],
+	['captionBetween', 'Label Between'],
+	['captionNotBetween', 'Label Not Between'],
+	['valueEqual', 'Value Equals'],
+	['valueNotEqual', 'Value Does Not Equal'],
+	['valueGreaterThan', 'Value Greater Than'],
+	['valueGreaterThanOrEqual', 'Value Greater Than Or Equal To'],
+	['valueLessThan', 'Value Less Than'],
+	['valueLessThanOrEqual', 'Value Less Than Or Equal To'],
+	['valueBetween', 'Value Between'],
+	['valueNotBetween', 'Value Not Between'],
+	['top:count', 'Top Items'],
+	['top:percent', 'Top Percent'],
+	['top:sum', 'Top Sum'],
+	['bottom:count', 'Bottom Items'],
+	['bottom:percent', 'Bottom Percent'],
+	['bottom:sum', 'Bottom Sum'],
+];
+
+const choiceOf = (c: PivotCondition | undefined): string =>
+	!c
+		? ''
+		: c.kind === 'count' || c.kind === 'percent' || c.kind === 'sum'
+			? `${c.bottom ? 'bottom' : 'top'}:${c.kind}`
+			: c.kind;
+
 export async function openPivotCondition(ctx: EditorContext): Promise<void> {
 	const selected = selectedPivot(ctx);
 	if (!selected) return;
 	const { t, pivot } = selected;
-	const current = pivot.condition;
-	const kind = select(
+	const rows = pivotRowFields(pivot);
+	const target = select(
 		ctx,
-		[
-			['', '(None)'],
-			['captionEqual', 'Label Equals'],
-			['valueGreaterThan', 'Value Greater Than'],
-			['valueLessThan', 'Value Less Than'],
-		],
-		current?.kind ?? '',
+		rows.map((name) => [name, name]),
+		rows[0],
+		true,
 	);
+	const kind = select(ctx, CONDITION_CHOICES, '');
 	const measures = [
 		pivot.valueCaption,
 		...(pivot.additionalValues ?? []).map(({ caption }) => caption),
@@ -81,37 +123,86 @@ export async function openPivotCondition(ctx: EditorContext): Promise<void> {
 	const measure = select(
 		ctx,
 		measures.map((name, index) => [String(index), name]),
-		String(current && 'measure' in current ? current.measure : 0),
+		'0',
 		true,
 	);
-	const value = textInput(ctx, String(current?.value ?? ''));
+	const value = textInput(ctx, '');
 	value.maxLength = 255;
+	const value2 = textInput(ctx, '');
+	value2.maxLength = 255;
 	const measureField = field(ctx, 'Value Field:', measure);
 	const valueField = field(ctx, 'Value:', value);
+	const value2Field = field(ctx, 'And:', value2);
 	const sync = () => {
-		measureField.hidden = !kind.value.startsWith('value');
-		valueField.hidden = !kind.value;
+		const choice = kind.value;
+		measureField.hidden = !choice || choice.startsWith('caption');
+		valueField.hidden = !choice;
+		value2Field.hidden = !choice.endsWith('Between');
+	};
+	const load = () => {
+		const current = pivotFieldCondition(pivot, target.value);
+		kind.value = choiceOf(current);
+		measure.value = String(current && 'measure' in current ? current.measure : 0);
+		value.value = current ? String(current.value) : '';
+		value2.value =
+			current && 'value2' in current && current.value2 !== undefined ? String(current.value2) : '';
+		sync();
 	};
 	kind.addEventListener('change', sync);
-	sync();
-	const title = el(ctx, 'p');
-	title.textContent = pivot.rowField;
+	target.addEventListener('change', load);
+	load();
 	await showDialog(ctx, {
 		name: 'pivot-condition',
 		heading: 'Label and Value Filters',
-		body: [title, field(ctx, 'Filter:', kind), measureField, valueField],
+		body: [
+			field(ctx, 'Field:', target),
+			field(ctx, 'Filter:', kind),
+			measureField,
+			valueField,
+			value2Field,
+		],
 		opened: () => kind.focus(),
 		submit: () => {
 			assertPivotEditingAvailable(ctx);
+			const choice = kind.value;
+			const between = choice.endsWith('Between');
 			let condition: PivotCondition | null = null;
-			if (kind.value === 'captionEqual') condition = { kind: kind.value, value: value.value };
-			else if (kind.value === 'valueGreaterThan' || kind.value === 'valueLessThan') {
+			if (choice.startsWith('caption')) {
+				condition = {
+					kind: choice as Extract<PivotCondition, { value: string }>['kind'],
+					value: value.value,
+					...(between ? { value2: value2.value } : {}),
+				};
+			} else if (choice) {
 				const number = Number(value.value);
-				if (!value.value.trim() || !Number.isFinite(number))
+				const high = Number(value2.value);
+				if (
+					!value.value.trim() ||
+					!Number.isFinite(number) ||
+					(between && (!value2.value.trim() || !Number.isFinite(high)))
+				)
 					throw new Error('Choose a measure and enter a finite filter value.');
-				condition = { kind: kind.value, measure: Number(measure.value), value: number };
+				const index = Number(measure.value);
+				const [direction, top] = choice.split(':');
+				condition = top
+					? {
+							kind: top as 'count' | 'percent' | 'sum',
+							measure: index,
+							value: number,
+							...(direction === 'bottom' ? { bottom: true } : {}),
+						}
+					: {
+							kind: choice as Extract<PivotCondition, { value2?: number }>['kind'],
+							measure: index,
+							value: number,
+							...(between ? { value2: high } : {}),
+						};
 			}
-			t.session.updatePivotTable(t.sheet, pivot.name, { condition });
+			t.session.updatePivotTable(
+				t.sheet,
+				pivot.name,
+				pivotConditionPatch(pivot, target.value, condition),
+			);
 			return true;
 		},
 	});
@@ -154,45 +245,78 @@ export async function openCalculatedField(ctx: EditorContext): Promise<void> {
 	const selected = selectedPivot(ctx);
 	if (!selected) return;
 	const { t, pivot } = selected;
-	const current = pivot.calculatedField;
-	const name = textInput(ctx, current?.name ?? '');
+	// The multiplier form an older editor wrote becomes a formula like any other.
+	const legacy = pivot.calculatedField;
+	const existing: PivotFormulaField[] = [
+		...(legacy ? [{ name: legacy.name, formula: `${legacy.field}*${legacy.factor}` }] : []),
+		...(pivot.formulaFields ?? []),
+	];
+	const name = textInput(ctx, existing[0]?.name ?? '');
 	name.maxLength = 255;
-	const fields = pivot.fields.filter(
-		(field) => /^[A-Za-z_][A-Za-z0-9_]{0,254}$/.test(field) && !pivot.dateFields?.includes(field),
-	);
-	const source = select(
+	const names = el(ctx, 'datalist');
+	names.id = `xve-calc-names-${Math.random().toString(36).slice(2)}`;
+	for (const entry of existing) {
+		const option = el(ctx, 'option');
+		option.value = entry.name;
+		names.append(option);
+	}
+	name.setAttribute('list', names.id);
+	const formula = textInput(ctx, existing[0] ? `=${existing[0].formula}` : '=');
+	formula.maxLength = 8192;
+	const fields = select(
 		ctx,
-		fields.map((field) => [field, field]),
-		current?.field ?? fields[0],
+		[...pivot.fields, ...existing.map((entry) => entry.name)].map((field) => [field, field]),
+		pivot.fields[0],
 		true,
 	);
-	const factor = textInput(ctx, String(current?.factor ?? 1));
-	factor.maxLength = 32;
+	const insert = button(ctx, 'Insert Field');
+	insert.addEventListener('click', () => {
+		const at = formula.selectionStart ?? formula.value.length;
+		const end = formula.selectionEnd ?? at;
+		const text = pivotFormulaReference(fields.value);
+		formula.setRangeText(text, at, end, 'end');
+		formula.focus();
+	});
+	name.addEventListener('change', () => {
+		const match = existing.find((entry) => entry.name === name.value.trim());
+		if (match) formula.value = `=${match.formula}`;
+	});
 	await showDialog(ctx, {
 		name: 'pivot-calculated-field',
 		heading: 'Calculated Field',
 		body: [
+			names,
 			field(ctx, 'Name:', name),
-			field(ctx, 'Source Field:', source),
-			field(ctx, 'Multiplier:', factor),
-			text(
-				ctx,
-				current
-					? 'Clear the name to remove the calculated field.'
-					: 'The result is the source field total times the multiplier.',
-			),
+			field(ctx, 'Formula:', formula),
+			field(ctx, 'Fields:', fields),
+			insert,
+			text(ctx, 'Clear the formula to delete the calculated field.'),
 		],
 		opened: () => name.focus(),
 		submit: () => {
 			assertPivotEditingAvailable(ctx);
 			const label = name.value.trim();
-			const number = Number(factor.value);
-			if ((!label && !current) || (label && (!factor.value.trim() || !Number.isFinite(number))))
-				throw new Error(
-					'Choose a unique calculated field name, a source field and a finite multiplier.',
-				);
+			const body = formula.value.trim().replace(/^=/, '').trim();
+			const known = existing.some((entry) => entry.name === label);
+			if (!label || (!body && !known))
+				throw new Error('Enter a unique name and a formula over the PivotTable fields.');
+			const formulaFields = body
+				? known
+					? existing.map((entry) => (entry.name === label ? { name: label, formula: body } : entry))
+					: [...existing, { name: label, formula: body }]
+				: existing.filter((entry) => entry.name !== label);
+			const shown = new Set(pivot.additionalValues?.map((value) => value.field));
+			const additionalValues = [
+				...(pivot.additionalValues ?? []),
+				...(legacy && !shown.has(legacy.name)
+					? [{ field: legacy.name, caption: legacy.caption }]
+					: []),
+				...(body && !known ? [{ field: label }] : []),
+			];
 			t.session.updatePivotTable(t.sheet, pivot.name, {
-				calculatedField: label ? { name: label, field: source.value, factor: number } : null,
+				formulaFields,
+				additionalValues,
+				...(legacy ? { calculatedField: null } : {}),
 			});
 			return true;
 		},

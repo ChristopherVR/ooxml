@@ -1,23 +1,100 @@
-import { NS, elements, first, type XmlElement } from '../../xml/index';
-import type { CellValue, PivotCondition, PivotTable } from '../model';
-import { pivotValueKey } from './data';
+import type {
+	CellValue,
+	PivotCaptionConditionKind,
+	PivotCondition,
+	PivotTable,
+	PivotTopConditionKind,
+	PivotValueConditionKind,
+} from '../model';
+import { pivotRowFields, pivotValueKey } from './data';
 import { pivotItemLabeler } from './item-labels';
 import { pivotMeasureNumber, pivotMeasures } from './measures';
-import { attrs, encodeEscapes } from '../write/xml-out';
-import { decodeEscapes } from '../read/xml-util';
 import { compileWildcard } from '../formula/functions/wildcard';
+import { compareText } from '../formula/text-compare';
 
-function captionCriterion(pattern: string): { wildcard: boolean; value: string } {
-	// Excel stores escaped literals in a checklist and uses a custom filter for wildcards.
-	if (!/[*?]/.test(pattern)) return { wildcard: false, value: pattern };
-	const tokens = pattern.match(/~[\s\S]|[*?]/g) ?? [];
-	if (tokens.some((token) => token.length === 1)) return { wildcard: true, value: pattern };
-	return { wildcard: false, value: pattern.replace(/~([\s\S]|$)/g, '$1') };
+export const PIVOT_CAPTION_CONDITIONS: readonly PivotCaptionConditionKind[] = [
+	'captionEqual',
+	'captionNotEqual',
+	'captionBeginsWith',
+	'captionNotBeginsWith',
+	'captionEndsWith',
+	'captionNotEndsWith',
+	'captionContains',
+	'captionNotContains',
+	'captionGreaterThan',
+	'captionGreaterThanOrEqual',
+	'captionLessThan',
+	'captionLessThanOrEqual',
+	'captionBetween',
+	'captionNotBetween',
+];
+export const PIVOT_VALUE_CONDITIONS: readonly PivotValueConditionKind[] = [
+	'valueEqual',
+	'valueNotEqual',
+	'valueGreaterThan',
+	'valueGreaterThanOrEqual',
+	'valueLessThan',
+	'valueLessThanOrEqual',
+	'valueBetween',
+	'valueNotBetween',
+];
+export const PIVOT_TOP_CONDITIONS: readonly PivotTopConditionKind[] = ['count', 'percent', 'sum'];
+
+type CaptionCondition = Extract<PivotCondition, { kind: PivotCaptionConditionKind }>;
+type ValueCondition = Extract<PivotCondition, { kind: PivotValueConditionKind }>;
+type TopCondition = Extract<PivotCondition, { kind: PivotTopConditionKind }>;
+
+export const isCaptionCondition = (c: PivotCondition): c is CaptionCondition =>
+	(PIVOT_CAPTION_CONDITIONS as readonly string[]).includes(c.kind);
+export const isValueCondition = (c: PivotCondition): c is ValueCondition =>
+	(PIVOT_VALUE_CONDITIONS as readonly string[]).includes(c.kind);
+export const isTopCondition = (c: PivotCondition): c is TopCondition =>
+	(PIVOT_TOP_CONDITIONS as readonly string[]).includes(c.kind);
+export const isBetweenCondition = (c: PivotCondition): boolean => /Between$/.test(c.kind);
+
+/** Every filter of a PivotTable, the outer field's first. */
+export const pivotConditions = (
+	pivot: Pick<PivotTable, 'condition' | 'moreConditions'>,
+): PivotCondition[] => [
+	...(pivot.condition ? [pivot.condition] : []),
+	...(pivot.moreConditions ?? []),
+];
+
+/** The row field a filter applies to. */
+export const conditionField = (pivot: Pick<PivotTable, 'rowField'>, c: PivotCondition): string =>
+	c.field ?? pivot.rowField;
+
+/** The filter on one row field, if any. */
+export const pivotFieldCondition = (
+	pivot: Pick<PivotTable, 'condition' | 'moreConditions' | 'rowField'>,
+	field: string,
+): PivotCondition | undefined =>
+	pivotConditions(pivot).find((c) => conditionField(pivot, c) === field);
+
+/**
+ * The patch that sets (or with `null` clears) the filter of one row field and keeps the others:
+ * the outer field's filter is `condition`, every other one an entry of `moreConditions`.
+ */
+export function pivotConditionPatch(
+	pivot: Pick<PivotTable, 'condition' | 'moreConditions' | 'rowField'>,
+	field: string,
+	condition: PivotCondition | null,
+): { condition: PivotCondition | null; moreConditions: PivotCondition[] } {
+	const others = pivotConditions(pivot).filter((c) => conditionField(pivot, c) !== field);
+	const next = condition
+		? [...others, field === pivot.rowField ? { ...condition } : { ...condition, field }]
+		: others;
+	const outer = next.find((c) => conditionField(pivot, c) === pivot.rowField);
+	const first = outer ? { ...outer } : null;
+	if (first) delete first.field;
+	return {
+		condition: first,
+		moreConditions: next.filter((c) => c !== outer).map((c) => ({ ...c, field: c.field! })),
+	};
 }
 
 export function supportsPivotCondition(pivot: PivotTable): boolean {
 	return !(
-		pivot.columnField ||
 		pivot.pageFilter ||
 		pivot.dateFilter ||
 		pivot.dateGroups?.length ||
@@ -28,130 +105,187 @@ export function supportsPivotCondition(pivot: PivotTable): boolean {
 	);
 }
 
-export function applyPivotCondition(pivot: PivotTable): PivotTable {
-	const condition = pivot.condition;
-	if (!condition) return pivot;
-	const field = pivot.fields.indexOf(pivot.rowField);
-	if (field < 0 || !supportsPivotCondition(pivot))
-		throw new Error('This PivotTable layout does not support caption or value filters.');
-	const label = pivotItemLabeler(pivot);
-	if (condition.kind === 'captionEqual') {
-		if (typeof condition.value !== 'string' || condition.value.length > 255)
+const MAX_TOP = 2147483647;
+
+function validateCondition(pivot: PivotTable, c: PivotCondition, rows: string[]): void {
+	if (!rows.includes(conditionField(pivot, c)))
+		throw new Error('Choose a row field of the PivotTable to filter.');
+	if (isCaptionCondition(c)) {
+		const between = isBetweenCondition(c);
+		if (
+			typeof c.value !== 'string' ||
+			c.value.length > 255 ||
+			(between ? typeof c.value2 !== 'string' || c.value2.length > 255 : c.value2 !== undefined)
+		)
 			throw new Error('Enter a caption of at most 255 characters.');
-		const criterion = captionCriterion(condition.value);
-		const matcher = criterion.wildcard ? compileWildcard(criterion.value) : undefined;
-		const literal = criterion.value.toLowerCase();
-		return {
-			...pivot,
-			records: pivot.records.filter((record) => {
-				const caption = String(label(pivot.rowField, record[field] ?? null));
-				return matcher ? matcher.test(caption) : caption.toLowerCase() === literal;
-			}),
-		};
+		return;
 	}
-	const measure = pivotMeasures(pivot)[condition.measure];
 	if (
-		!measure ||
-		!Number.isInteger(condition.measure) ||
-		!Number.isFinite(condition.value) ||
-		(condition.kind !== 'valueGreaterThan' && condition.kind !== 'valueLessThan')
+		!pivotMeasures(pivot)[c.measure] ||
+		!Number.isInteger(c.measure) ||
+		!Number.isFinite(c.value) ||
+		!(isValueCondition(c) || isTopCondition(c))
 	)
 		throw new Error('Choose a measure and enter a finite filter value.');
-	const groups = new Map<string, CellValue[][]>();
-	for (const record of pivot.records) {
+	if (isValueCondition(c) && (isBetweenCondition(c) ? !Number.isFinite(c.value2) : 'value2' in c))
+		throw new Error('Choose a measure and enter a finite filter value.');
+	if (
+		isTopCondition(c) &&
+		(c.kind === 'count'
+			? !Number.isInteger(c.value) || c.value < 1 || c.value > MAX_TOP
+			: c.kind === 'percent'
+				? c.value <= 0 || c.value > 100
+				: c.value <= 0)
+	)
+		throw new Error(
+			'Enter a positive Top 10 value (a whole number of items, or a percent up to 100).',
+		);
+}
+
+/** Whether a caption passes a label filter; text tests use wildcards, comparisons collation. */
+export function captionMatches(c: CaptionCondition, caption: string): boolean {
+	const cmp = (bound: string) => compareText(caption, bound);
+	switch (c.kind) {
+		case 'captionGreaterThan':
+			return cmp(c.value) > 0;
+		case 'captionGreaterThanOrEqual':
+			return cmp(c.value) >= 0;
+		case 'captionLessThan':
+			return cmp(c.value) < 0;
+		case 'captionLessThanOrEqual':
+			return cmp(c.value) <= 0;
+		case 'captionBetween':
+			return cmp(c.value) >= 0 && cmp(c.value2 ?? '') <= 0;
+		case 'captionNotBetween':
+			return cmp(c.value) < 0 || cmp(c.value2 ?? '') > 0;
+		default: {
+			const pattern = captionPattern(c);
+			const hit = compileWildcard(pattern).test(caption);
+			return c.kind.includes('Not') ? !hit : hit;
+		}
+	}
+}
+
+/** The wildcard pattern Excel stores in `customFilter/@val` for a text test. */
+export function captionPattern(c: CaptionCondition): string {
+	if (/BeginsWith$/.test(c.kind)) return `${c.value}*`;
+	if (/EndsWith$/.test(c.kind)) return `*${c.value}`;
+	if (/Contains$/.test(c.kind)) return `*${c.value}*`;
+	return c.value;
+}
+
+function valueMatches(c: ValueCondition, total: number): boolean {
+	const high = c.value2 ?? c.value;
+	switch (c.kind) {
+		case 'valueEqual':
+			return total === c.value;
+		case 'valueNotEqual':
+			return total !== c.value;
+		case 'valueGreaterThan':
+			return total > c.value;
+		case 'valueGreaterThanOrEqual':
+			return total >= c.value;
+		case 'valueLessThan':
+			return total < c.value;
+		case 'valueLessThanOrEqual':
+			return total <= c.value;
+		case 'valueBetween':
+			return total >= c.value && total <= high;
+		case 'valueNotBetween':
+			return total < c.value || total > high;
+	}
+}
+
+/**
+ * The items a Top 10 filter keeps among one parent's items: largest (or smallest) totals first
+ * until the count, the percent of the parent's total or the sum is reached; items tied with the
+ * last one kept are kept too (measured in Excel, `excel-pivot-filter-top-*.xlsx`).
+ */
+function topItems(c: TopCondition, totals: Map<string, number>): Set<string> {
+	const sorted = [...totals].sort((a, b) => (c.bottom ? a[1] - b[1] : b[1] - a[1]));
+	const whole = sorted.reduce((sum, [, total]) => sum + total, 0);
+	const threshold = c.kind === 'percent' ? (whole * c.value) / 100 : c.value;
+	const kept = new Set<string>();
+	let last: number | undefined;
+	let running = 0;
+	for (const [key, total] of sorted) {
+		const reached = c.kind === 'count' ? kept.size >= c.value : running >= threshold;
+		if (kept.size && reached && total !== last) break;
+		kept.add(key);
+		running += total;
+		last = total;
+	}
+	return kept;
+}
+
+function applyOne(pivot: PivotTable, records: CellValue[][], c: PivotCondition): CellValue[][] {
+	const rows = pivotRowFields(pivot);
+	const name = conditionField(pivot, c);
+	const level = rows.indexOf(name);
+	const field = pivot.fields.indexOf(name);
+	if (isCaptionCondition(c)) {
+		const label = pivotItemLabeler(pivot);
+		const cache = new Map<string, boolean>();
+		return records.filter((record) => {
+			const value = record[field] ?? null;
+			const key = pivotValueKey(value);
+			let hit = cache.get(key);
+			if (hit === undefined) cache.set(key, (hit = captionMatches(c, String(label(name, value)))));
+			return hit;
+		});
+	}
+	const parents = rows.slice(0, level).map((parent) => pivot.fields.indexOf(parent));
+	const parentKey = (record: CellValue[]) =>
+		JSON.stringify(parents.map((index) => pivotValueKey(record[index] ?? null)));
+	const groups = new Map<string, Map<string, CellValue[][]>>();
+	for (const record of records) {
+		const outer = parentKey(record);
+		let items = groups.get(outer);
+		if (!items) groups.set(outer, (items = new Map()));
 		const key = pivotValueKey(record[field] ?? null);
-		const group = groups.get(key);
+		const group = items.get(key);
 		if (group) group.push(record);
-		else groups.set(key, [record]);
+		else items.set(key, [record]);
 	}
-	const included = new Set<string>();
-	for (const [key, records] of groups) {
-		const total = pivotMeasureNumber(pivot, records, measure);
-		if (
-			typeof total === 'number' &&
-			(condition.kind === 'valueGreaterThan' ? total > condition.value : total < condition.value)
-		)
-			included.add(key);
+	const measure = pivotMeasures(pivot)[c.measure]!;
+	const kept = new Map<string, Set<string>>();
+	for (const [outer, items] of groups) {
+		const totals = new Map<string, number>();
+		for (const [key, group] of items) {
+			const total = pivotMeasureNumber(pivot, group, measure);
+			if (typeof total === 'number') totals.set(key, total);
+		}
+		kept.set(
+			outer,
+			isTopCondition(c)
+				? topItems(c, totals)
+				: new Set(
+						[...totals]
+							.filter(([, total]) => valueMatches(c as ValueCondition, total))
+							.map(([key]) => key),
+					),
+		);
 	}
-	return {
-		...pivot,
-		records: pivot.records.filter((record) => included.has(pivotValueKey(record[field] ?? null))),
-	};
+	return records.filter((record) =>
+		kept.get(parentKey(record))?.has(pivotValueKey(record[field] ?? null)),
+	);
 }
 
-const operator = (condition: Exclude<PivotCondition, { kind: 'captionEqual' }>) =>
-	condition.kind === 'valueGreaterThan' ? 'greaterThan' : 'lessThan';
-
-export function pivotConditionXml(pivot: PivotTable, condition: PivotCondition): string {
-	const common = {
-		fld: pivot.fields.indexOf(pivot.rowField),
-		type: condition.kind,
-		evalOrder: -1,
-		id: 1,
-	};
-	const caption = condition.kind === 'captionEqual';
-	const field = caption
-		? { stringValue1: encodeEscapes(condition.value) }
-		: { iMeasureFld: condition.measure };
-	const criterion = caption ? captionCriterion(condition.value) : undefined;
-	const criteria =
-		criterion && !criterion.wildcard
-			? `<filters><filter${attrs({ val: encodeEscapes(criterion.value) })}/></filters>`
-			: `<customFilters><customFilter${attrs({
-					operator: caption ? undefined : operator(condition),
-					val: caption ? encodeEscapes(condition.value) : condition.value,
-				})}/></customFilters>`;
-	return `<filters count="1"><filter${attrs({ ...common, ...field })}><autoFilter ref="A1"><filterColumn colId="0">${criteria}</filterColumn></autoFilter></filter></filters>`;
-}
-
-export function readPivotCondition(root: XmlElement, row: number): PivotCondition | undefined {
-	const filters = first(root, 'filters', NS.x);
-	const filter = first(filters, 'filter', NS.x);
-	const kind = filter?.getAttribute('type');
-	if (kind !== 'captionEqual' && kind !== 'valueGreaterThan' && kind !== 'valueLessThan') return;
-	const auto = first(filter, 'autoFilter', NS.x);
-	const column = first(auto, 'filterColumn', NS.x);
-	const pattern = kind === 'captionEqual' ? filter?.getAttribute('stringValue1') : undefined;
-	const caption = pattern != null ? captionCriterion(decodeEscapes(pattern)) : undefined;
-	const custom = !caption || caption.wildcard;
-	const criteria = first(column, custom ? 'customFilters' : 'filters', NS.x);
-	const criterion = first(criteria, custom ? 'customFilter' : 'filter', NS.x);
-	const value = criterion?.getAttribute('val');
-	if (
-		filters?.getAttribute('count') !== '1' ||
-		filter?.getAttribute('fld') !== String(row) ||
-		auto?.getAttribute('ref') !== 'A1' ||
-		column?.getAttribute('colId') !== '0' ||
-		value == null ||
-		[filters, filter, auto, column, criteria].some(
-			(node) => !node || elements(node).length !== 1,
-		) ||
-		!criterion ||
-		elements(criterion).length ||
-		criteria?.hasAttribute('and')
-	)
-		throw new Error('Unsupported PivotTable condition.');
-	if (
-		kind === 'captionEqual' &&
-		pattern != null &&
-		caption &&
-		decodeEscapes(value) === caption.value &&
-		(!custom ||
-			!criterion.hasAttribute('operator') ||
-			criterion.getAttribute('operator') === 'equal') &&
-		!filter?.hasAttribute('iMeasureFld')
-	)
-		return { kind, value: decodeEscapes(pattern) };
-	const index = filter?.getAttribute('iMeasureFld') ?? '';
-	if (
-		kind !== 'captionEqual' &&
-		!filter?.hasAttribute('stringValue1') &&
-		/^\d+$/.test(index) &&
-		value.trim() &&
-		Number.isFinite(Number(value))
-	) {
-		const condition: PivotCondition = { kind, measure: Number(index), value: Number(value) };
-		if (criterion?.getAttribute('operator') === operator(condition)) return condition;
+/** The records left after every label, value and Top 10 filter, in filter order. */
+export function applyPivotCondition(pivot: PivotTable): PivotTable {
+	const conditions = pivotConditions(pivot);
+	if (!conditions.length) return pivot;
+	if (!supportsPivotCondition(pivot))
+		throw new Error('This PivotTable layout does not support caption or value filters.');
+	const rows = pivotRowFields(pivot);
+	const seen = new Set<string>();
+	for (const c of conditions) {
+		validateCondition(pivot, c, rows);
+		const name = conditionField(pivot, c);
+		if (seen.has(name)) throw new Error('Each row field takes one label or value filter.');
+		seen.add(name);
 	}
-	throw new Error('Unsupported PivotTable condition.');
+	let records = pivot.records;
+	for (const c of conditions) records = applyOne(pivot, records, c);
+	return { ...pivot, records };
 }

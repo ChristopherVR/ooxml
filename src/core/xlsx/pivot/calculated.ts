@@ -1,5 +1,5 @@
 import { elements, type XmlElement } from '../../xml/index';
-import type { PivotCalculatedField, PivotTable } from '../model';
+import type { PivotCalculatedField, PivotFormulaField, PivotTable } from '../model';
 import { att, decodeEscapes } from '../read/xml-util';
 
 const identifier = /^[A-Za-z_][A-Za-z0-9_]{0,254}$/;
@@ -43,12 +43,17 @@ export function validatePivotCalculatedField(pivot: PivotTable): void {
 		);
 }
 
+/** Calculated cache fields follow every source and group field. */
 export function splitCalculatedCacheField(allFields: XmlElement[]) {
 	const formulas = allFields.filter((field) => field.hasAttribute('formula'));
-	const formula = formulas[0];
-	if (formulas.length > 1 || (formula && formula !== allFields.at(-1)))
-		throw new Error('Multiple calculated PivotTable fields are preserved.');
-	return { groupedFields: formula ? allFields.slice(0, -1) : allFields, formula };
+	const first = allFields.length - formulas.length;
+	if (formulas.some((field, index) => allFields[first + index] !== field))
+		throw new Error('Calculated PivotTable fields must follow the source fields.');
+	return {
+		groupedFields: allFields.slice(0, first),
+		formula: formulas.length === 1 ? formulas[0] : undefined,
+		formulas,
+	};
 }
 
 export function readPivotCalculatedField(
@@ -65,13 +70,15 @@ export function readPivotCalculatedField(
 
 export function assertPivotFieldPlacement(
 	tableFields: XmlElement[],
+	/** The first calculated field; every field from it on may only carry `dragTo*="0"`. */
 	calculatedIndex: number,
 ): void {
 	if (
 		tableFields.some((field, index) =>
 			['dragToRow', 'dragToCol', 'dragToPage'].some(
 				(option) =>
-					field.hasAttribute(option) && (index !== calculatedIndex || att(field, option) !== '0'),
+					field.hasAttribute(option) &&
+					(calculatedIndex < 0 || index < calculatedIndex || att(field, option) !== '0'),
 			),
 		)
 	)
@@ -97,4 +104,21 @@ function parseCalculatedField(cacheField: XmlElement, dataField: XmlElement): Pi
 	)
 		throw new Error('Unsupported calculated PivotTable field.');
 	return { name, field: parts[1]!, factor: Number(parts[2]), caption };
+}
+
+/** General calculated cache fields: a name and a formula, no items and no number format. */
+export function readPivotFormulaFields(formulas: XmlElement[]): PivotFormulaField[] {
+	return formulas.map((field) => {
+		const name = decodeEscapes(field.getAttribute('name') ?? '');
+		const formula = decodeEscapes(field.getAttribute('formula') ?? '');
+		if (
+			!name ||
+			!formula ||
+			field.getAttribute('databaseField') !== '0' ||
+			(field.getAttribute('numFmtId') ?? '0') !== '0' ||
+			elements(field).length
+		)
+			throw new Error('Unsupported calculated PivotTable field.');
+		return { name, formula };
+	});
 }

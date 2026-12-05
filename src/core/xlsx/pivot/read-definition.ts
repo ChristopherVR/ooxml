@@ -16,8 +16,12 @@ import { assertPageAxisItems } from './page-filter-admission';
 import { readPivotPageFilter } from './page-filter';
 import { supportedPivotAxes, pivotFieldIndex, pivotValueIndex } from './values-axis';
 import { readPivotDisplay } from './display';
-import { readPivotCondition } from './condition';
-import { assertPivotFieldPlacement, readPivotCalculatedField } from './calculated';
+import { hasPivotConditions, readPivotConditions } from './condition-xml';
+import {
+	assertPivotFieldPlacement,
+	readPivotCalculatedField,
+	readPivotFormulaFields,
+} from './calculated';
 import { readPivotCache } from './read-cache';
 import { pivotNumberFormat } from './number-format-read';
 
@@ -35,6 +39,7 @@ export function readPivotDefinition(
 		recordRoot,
 		cacheFieldCount,
 		formula,
+		formulas,
 		groupedFields,
 		databaseCount,
 		fields,
@@ -57,7 +62,17 @@ export function readPivotDefinition(
 		'dataField',
 		NS.x,
 	);
-	const calculated = readPivotCalculatedField(formula, dataFields, cacheFieldCount);
+	// One `field*number` calculated field shown last is the editable multiplier form; any other
+	// calculated fields are general formulas.
+	let calculated: ReturnType<typeof readPivotCalculatedField>;
+	try {
+		calculated = readPivotCalculatedField(formula, dataFields, cacheFieldCount);
+	} catch {
+		calculated = undefined;
+	}
+	const formulaFields = calculated ? [] : readPivotFormulaFields(formulas);
+	if (formulaFields.length && groupedFields.length !== databaseCount)
+		throw new Error('Calculated fields with grouped fields are preserved');
 	if (
 		rowFields.length < 1 ||
 		dataFields.length < 1 ||
@@ -100,6 +115,8 @@ export function readPivotDefinition(
 	)
 		throw new Error('Unsupported pivot aggregate');
 	const names = fields.map((field) => decodeEscapes(att(field, 'name') ?? ''));
+	// Value fields index the cache fields: the source fields, then the calculated ones.
+	const measureNames = [...names, ...formulaFields.map((field) => field.name)];
 	const axisNames = groupedFields.map((field) => decodeEscapes(att(field, 'name') ?? ''));
 	const realRows = rowsAxis
 		? rowFields.filter((field) => pivotFieldIndex(field) !== -2)
@@ -109,7 +126,10 @@ export function readPivotDefinition(
 	const more = realRows.slice(2).map((field) => axisNames[Number(att(field, 'x'))]);
 	const pageFilter = readPivotPageFilter(root, names, shared);
 	const tableFields = children(first(root, 'pivotFields', NS.x)!, 'pivotField', NS.x);
-	assertPivotFieldPlacement(tableFields, calculated ? cacheFieldCount - 1 : -1);
+	assertPivotFieldPlacement(
+		tableFields,
+		calculated || formulaFields.length ? cacheFieldCount - Math.max(1, formulaFields.length) : -1,
+	);
 	const outer = tableFields[pivotFieldIndex(realRows[0])];
 	const compact = att(outer, 'compact') !== '0';
 	const outline = att(outer, 'outline') !== '0';
@@ -161,7 +181,7 @@ export function readPivotDefinition(
 	const columnDefinitions = columnDefs.map((field) => tableFields[Number(att(field, 'x'))]!);
 	if (columnNames.some((name) => !name)) throw new Error('Invalid pivot column fields');
 	const columnSubtotals = fieldSubtotalsOf(columnDefinitions, columnNames);
-	const data = names[Number(att(measure, 'fld'))];
+	const data = measureNames[Number(att(measure, 'fld'))];
 	const location = parseRange(att(first(root, 'location', NS.x), 'ref') ?? '');
 	if (!row || !data || !location || (hasColumn && !col) || (realRows.length === 2 && !second))
 		throw new Error('Invalid pivot fields');
@@ -193,8 +213,16 @@ export function readPivotDefinition(
 		)
 	)
 		throw new Error('A grouped field cannot be a report filter or date field');
-	const condition = readPivotCondition(root, pivotFieldIndex(realRows[0]));
-	const dateFilter = condition
+	const conditions = hasPivotConditions(root)
+		? readPivotConditions(
+				root,
+				{ fields: names, rowField: row },
+				[row, second, ...more].filter((name): name is string => !!name),
+			)
+		: [];
+	const condition = conditions.find((c) => !c.field);
+	const moreConditions = conditions.filter((c) => c.field);
+	const dateFilter = conditions.length
 		? undefined
 		: readDateFilter(root, names, dateFields, workbook.date1904);
 	const display = readPivotDisplay(root, tableFields, rowDefinitions, rowsAxis);
@@ -204,7 +232,7 @@ export function readPivotDefinition(
 		...more,
 		...columnNames,
 		pageFilter?.field,
-		...dataFields.map((field) => names[Number(att(field, 'fld'))]),
+		...dataFields.map((field) => measureNames[Number(att(field, 'fld'))]),
 	]);
 	if (dateFields.some((field) => onAxis.has(field)))
 		throw new Error('Date fields used as rows, columns or values are preserved');
@@ -215,8 +243,10 @@ export function readPivotDefinition(
 	];
 	const pivot: PivotTable = {
 		...(calculated ? { calculatedField: calculated } : {}),
+		...(formulaFields.length ? { formulaFields } : {}),
 		...(display ? { display } : {}),
 		...(condition ? { condition } : {}),
+		...(moreConditions.length ? { moreConditions } : {}),
 		...(pageFilter ? { pageFilter } : {}),
 		...(itemFilters ? { itemFilters } : {}),
 		...(itemNames.length ? { itemNames } : {}),
@@ -257,7 +287,7 @@ export function readPivotDefinition(
 		...(dataFields.length > (calculated ? 2 : 1)
 			? {
 					additionalValues: dataFields.slice(1, calculated ? -1 : undefined).map((measure) => {
-						const field = names[Number(att(measure, 'fld'))];
+						const field = measureNames[Number(att(measure, 'fld'))];
 						const aggregate = (att(measure, 'subtotal') ?? 'sum') as PivotTable['aggregate'];
 						if (
 							!field ||

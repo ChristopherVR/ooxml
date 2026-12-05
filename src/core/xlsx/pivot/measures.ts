@@ -8,6 +8,7 @@ import {
 } from '../model';
 import { pivotMeasureName, type CaptionHolder } from './captions';
 import { PIVOT_AGGREGATES } from './data';
+import { pivotFormulaField, pivotFormulaValue } from './formula-fields';
 
 export const pivotMeasures = (
 	pivot: Pick<
@@ -98,10 +99,12 @@ export function aggregateValues(
 	return type === 'average' ? sum / numbers.length : sum;
 }
 export const pivotMeasureNumber = (
-	pivot: Pick<PivotTable, 'fields' | 'calculatedField'>,
+	pivot: Pick<PivotTable, 'fields' | 'calculatedField' | 'formulaFields'>,
 	records: readonly CellValue[][],
 	measure: PivotValueField,
 ): CellValue => {
+	if (pivot.formulaFields && pivotFormulaField(pivot, measure.field))
+		return pivotFormulaValue(pivot, records, measure.field);
 	const calculated = pivot.calculatedField;
 	if (!calculated || measure.field !== calculated.name)
 		return aggregateValues(records, pivot.fields.indexOf(measure.field), measure.aggregate);

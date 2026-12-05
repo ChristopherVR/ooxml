@@ -11,6 +11,7 @@ import { groupLabelsOf, groupRank, validateFieldGroups } from './groups';
 import { validateFieldSubtotals } from './subtotals';
 import { validatePivotItemFilters } from './item-filters';
 import { validatePivotPageFilter } from './page-filter';
+import { pivotFormulaField, validatePivotFormulaFields } from './formula-fields';
 
 export const PIVOT_AGGREGATES = [
 	'sum',
@@ -141,9 +142,15 @@ export function validatePivotFields(
 		| 'dateFields'
 		| 'fieldGroups'
 		| 'records'
+		| 'formulaFields'
+		| 'calculatedField'
 	>,
 ): void {
 	validatePivotPageFilter(pivot);
+	validatePivotFormulaFields(pivot);
+	// A value field shows a source field, or a calculated field (always summed).
+	const measurable = (field: string, aggregate: string) =>
+		pivot.fields.includes(field) || (aggregate === 'sum' && !!pivotFormulaField(pivot, field));
 	validatePivotItemFilters(pivot);
 	validateFieldGroups(pivot);
 	const rows = pivotRowFields(pivot);
@@ -207,7 +214,7 @@ export function validatePivotFields(
 		extras.some(
 			(measure) =>
 				!measure ||
-				!pivot.fields.includes(measure.field) ||
+				!measurable(measure.field, measure.aggregate) ||
 				!PIVOT_AGGREGATES.includes(measure.aggregate) ||
 				typeof measure.caption !== 'string' ||
 				!measure.caption.trim() ||
@@ -226,7 +233,7 @@ export function validatePivotFields(
 		(pivot.layout !== undefined && !['tabular', 'compact', 'outline'].includes(pivot.layout)) ||
 		(pivot.subtotalPosition !== undefined && !['top', 'bottom'].includes(pivot.subtotalPosition)) ||
 		!PIVOT_AGGREGATES.includes(pivot.aggregate) ||
-		!pivot.fields.includes(pivot.valueField) ||
+		!measurable(pivot.valueField, pivot.aggregate) ||
 		[...rows, ...columns].some((field) => !axisNames.includes(field)) ||
 		new Set([...rows, ...columns]).size !== rows.length + columns.length ||
 		(pivot.subtotals !== undefined && typeof pivot.subtotals !== 'boolean') ||

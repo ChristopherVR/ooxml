@@ -32,7 +32,8 @@ const TABLE: Record<string, string> = {
 	pivotTableStyleInfo:
 		'name showRowHeaders showColHeaders showRowStripes showColStripes showLastColumn',
 	filters: 'count',
-	filter: 'fld mpFld evalOrder id type name stringValue1 iMeasureFld val',
+	filter: 'fld mpFld evalOrder id type name stringValue1 stringValue2 iMeasureFld val',
+	top10: 'top percent val filterVal',
 	autoFilter: 'ref',
 	filterColumn: 'colId',
 	customFilters: 'and',

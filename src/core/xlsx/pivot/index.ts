@@ -1,7 +1,13 @@
 export { PIVOT_AGGREGATES, pivotSourceData } from './data';
 export { pivotGrid, pivotTableAt } from './aggregate';
-export { supportsPivotCondition } from './condition';
+export {
+	pivotConditionPatch,
+	pivotConditions,
+	pivotFieldCondition,
+	supportsPivotCondition,
+} from './condition';
 export { supportsPivotCalculatedField } from './calculated';
+export { pivotFormulaReference, supportsPivotFormulaField } from './formula-fields';
 export { pivotHasSlicers } from '../slicer/book';
 
 export { pivotPageItems } from './page-filter';

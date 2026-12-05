@@ -117,7 +117,7 @@ export function insertTimeline(
 	const { workbook } = ctx;
 	const sheet = sheetAt(workbook, s);
 	const pivot = sheet.pivotTables?.find((entry) => entry.name === ref.pivot);
-	if (pivot?.condition)
+	if (pivot?.condition || pivot?.moreConditions?.length)
 		throw new Error('Clear the PivotTable condition before inserting a timeline.');
 	if (!pivot || !pivot.dateFields?.includes(ref.field))
 		throw new Error('Choose a PivotTable with a date field.');

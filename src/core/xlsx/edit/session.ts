@@ -47,7 +47,12 @@ import * as drawings from './drawings';
 import { insertLocalObject } from './local-object';
 import * as sparklines from './sparklines';
 import * as pivots from './pivots';
-import { refreshAllPivotTables, refreshPivotTable, updatePivotTable } from './pivot-refresh';
+import {
+	pivotCacheSiblings,
+	refreshAllPivotTables,
+	refreshPivotTable,
+	updatePivotTable,
+} from './pivot-refresh';
 import * as slicers from './slicers';
 import * as timelines from './timelines';
 import { rangesIntersect } from '../address';
@@ -368,7 +373,10 @@ export function createEditSession(
 		setDrawingAnchor: (s, index, anchor) => drawings.setDrawingAnchor(ctx, s, index, anchor),
 		createPivotTable: (s, destination, options) =>
 			pivots.createPivotTable(ctx, s, destination, options),
-		refreshPivotTable: (s, name, patch) => refreshPivotTable(ctx, s, name, patch),
+		refreshPivotTable: (s, name, patch) =>
+			patch?.source === undefined && pivotCacheSiblings(ctx.workbook, s, name).length
+				? session.batch('Refresh PivotTable', () => refreshPivotTable(ctx, s, name, patch))
+				: refreshPivotTable(ctx, s, name, patch),
 		updatePivotTable: (s, name, patch) => updatePivotTable(ctx, s, name, patch),
 		refreshAllPivotTables: () =>
 			session.batch('Refresh All PivotTables', () => refreshAllPivotTables(ctx)),

@@ -85,10 +85,16 @@ export function pivotCacheDefinitionXml(
 				databaseField: false,
 			})}/>`
 		: '';
+	const formulas = (pivot.formulaFields ?? [])
+		.map(
+			(field) =>
+				`<cacheField${attrs({ name: encodeEscapes(field.name), numFmtId: 0, formula: encodeEscapes(field.formula), databaseField: false })}/>`,
+		)
+		.join('');
 	const reference = source.tableName
 		? { name: source.tableName }
 		: { ref: formatRange(source.range), sheet: workbook.sheets[source.sheet]!.name };
-	return `${XML_HEADER}<pivotCacheDefinition xmlns="${NS.x}" xmlns:r="${NS.r}" r:id="${recordRel}" createdVersion="6" refreshedVersion="6" minRefreshableVersion="3" recordCount="${pivot.records.length}"><cacheSource type="worksheet"><worksheetSource${attrs(reference)}/></cacheSource><cacheFields count="${pivot.fields.length + derived.length + Number(!!calculated)}">${fields}${extra}${computed}</cacheFields>${slicerExt(pivot)}</pivotCacheDefinition>`;
+	return `${XML_HEADER}<pivotCacheDefinition xmlns="${NS.x}" xmlns:r="${NS.r}" r:id="${recordRel}" createdVersion="6" refreshedVersion="6" minRefreshableVersion="3" recordCount="${pivot.records.length}"><cacheSource type="worksheet"><worksheetSource${attrs(reference)}/></cacheSource><cacheFields count="${pivot.fields.length + derived.length + Number(!!calculated) + (pivot.formulaFields?.length ?? 0)}">${fields}${extra}${computed}${formulas}</cacheFields>${slicerExt(pivot)}</pivotCacheDefinition>`;
 }
 
 interface DerivedCacheField extends DerivedDateField {

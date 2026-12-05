@@ -247,7 +247,9 @@ export function nestedPivotGrid(pivot: PivotTable): PivotGrid {
 	const grand = (text: CellValue, measure?: number) =>
 		push(0, () => [
 			compact ? [text] : [text, ...Array<CellValue>(levels - 1).fill(null)],
-			pivot.condition && !root.records.length ? blanks() : cells(root, undefined, measure),
+			(pivot.condition || pivot.moreConditions?.length) && !root.records.length
+				? blanks()
+				: cells(root, undefined, measure),
 			entryOf([0], measure, 'grand'),
 		]);
 	const build = () => {

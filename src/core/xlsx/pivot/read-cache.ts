@@ -63,7 +63,7 @@ export function readPivotCache(
 	const recordRoot = parseXml(source.text(recordPart)!).documentElement;
 	assertPivotRecords(recordRoot);
 	const allFields = children(first(cache, 'cacheFields', NS.x)!, 'cacheField', NS.x);
-	const { groupedFields, formula } = splitCalculatedCacheField(allFields);
+	const { groupedFields, formula, formulas } = splitCalculatedCacheField(allFields);
 	// Date groups append derived cache fields that have no records.
 	const databaseCount = databaseFieldCount(groupedFields);
 	const fields = allFields.slice(0, databaseCount);
@@ -93,6 +93,7 @@ export function readPivotCache(
 		recordRoot,
 		cacheFieldCount: allFields.length,
 		formula,
+		formulas,
 		groupedFields,
 		databaseCount,
 		fields,

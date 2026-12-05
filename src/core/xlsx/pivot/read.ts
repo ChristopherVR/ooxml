@@ -1,5 +1,6 @@
 import { RELATIONSHIP_TYPES } from '../../opc/index';
 import { parseXml } from '../../xml/index';
+import { rangesIntersect } from '../address';
 import { getCell } from '../cells';
 import type { PivotTable, Workbook } from '../model';
 import type { SourceIndex } from '../read/package';
@@ -35,12 +36,12 @@ export function readPivotTables(
 				try {
 					const cache = source.targetOfType(part, RELATIONSHIP_TYPES.pivotCacheDefinition);
 					const name = att(parseXml(source.text(part) ?? '<x/>').documentElement, 'name') ?? '';
-					if (
-						slicers.blocked.has(pivotKey(sheet.sheetId, name)) ||
-						(cache && (caches.get(cache) ?? 0) > 1)
-					)
-						throw new Error('Shared pivot cache or unsupported slicer connection');
+					if (slicers.blocked.has(pivotKey(sheet.sheetId, name)))
+						throw new Error('Unsupported slicer connection');
 					const pivot = readPivotDefinition(workbook, source, part);
+					// Several reports on one cache each read it; a slicer cache on it stays preserved.
+					if (cache && (caches.get(cache) ?? 0) > 1 && pivot.slicerCacheId !== undefined)
+						throw new Error('Shared pivot cache with slicers');
 					// A localized Excel wrote its words into the cells; reproduce them on refresh.
 					const inferred = inferPivotCaptions(
 						pivot,
@@ -79,6 +80,20 @@ export function readPivotTables(
 						`PivotTable parts on "${sheet.name}" are preserved; this layout or data source cannot be refreshed or configured.`,
 					);
 				}
+			}
+			// Reports drawn over each other cannot both be refreshed; both stay preserved.
+			const overlapping = pivots.filter((pivot) =>
+				pivots.some((other) => other !== pivot && rangesIntersect(other.location, pivot.location)),
+			);
+			for (const pivot of overlapping) {
+				pivots.splice(pivots.indexOf(pivot), 1);
+				sheet.preserved.set('source:unsupportedPivotNames', [
+					...(sheet.preserved.get('source:unsupportedPivotNames') ?? []),
+					pivot.name,
+				]);
+				warn(
+					`PivotTable parts on "${sheet.name}" are preserved; this layout or data source cannot be refreshed or configured.`,
+				);
 			}
 			if (pivots.length) {
 				sheet.pivotTables = pivots;

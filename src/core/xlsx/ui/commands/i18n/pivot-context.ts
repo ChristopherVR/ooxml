@@ -60,26 +60,6 @@ export const PIVOT_CONTEXT_STRINGS: Translations = {
 		'字段、项目和集',
 	],
 	'Calculated Field': ['Champ calculé', 'Berechnetes Feld', 'Campo calculado', '计算字段'],
-	'Source Field:': ['Champ source :', 'Quellfeld:', 'Campo de origen:', '源字段：'],
-	'Multiplier:': ['Multiplicateur :', 'Multiplikator:', 'Multiplicador:', '乘数：'],
-	'Clear the name to remove the calculated field.': [
-		'Effacez le nom pour supprimer le champ calculé.',
-		'Leeren Sie den Namen, um das berechnete Feld zu entfernen.',
-		'Borre el nombre para quitar el campo calculado.',
-		'清除名称以移除计算字段。',
-	],
-	'The result is the source field total times the multiplier.': [
-		'Le résultat est le total du champ source multiplié par le multiplicateur.',
-		'Das Ergebnis ist die Summe des Quellfelds mal dem Multiplikator.',
-		'El resultado es el total del campo de origen por el multiplicador.',
-		'结果为源字段总计乘以乘数。',
-	],
-	'Select an ungrouped row-only PivotTable with space for another value field.': [
-		'Sélectionnez un tableau croisé dynamique sans groupes ni colonnes ayant de la place pour un autre champ de valeurs.',
-		'Wählen Sie eine PivotTable ohne Gruppierung und Spaltenfelder mit Platz für ein weiteres Wertefeld aus.',
-		'Seleccione una tabla dinámica sin grupos ni columnas con espacio para otro campo de valores.',
-		'请选择未分组、仅有行字段且能添加值字段的数据透视表。',
-	],
 	'Choose a unique calculated field name, a source field and a finite multiplier.': [
 		'Choisissez un nom de champ calculé unique, un champ source et un multiplicateur fini.',
 		'Wählen Sie einen eindeutigen Namen, ein Quellfeld und einen endlichen Multiplikator.',
@@ -116,12 +96,6 @@ export const PIVOT_CONTEXT_STRINGS: Translations = {
 		'Wählen Sie ein erweiterbares äußeres Zeilenfeld mit Werten in Spalten aus.',
 		'Seleccione un campo de fila exterior expandible con valores en columnas.',
 		'请选择可展开的外部行字段，且值显示在列中。',
-	],
-	'Caption and value filters require an ungrouped row-only PivotTable without other filters.': [
-		'Ces filtres nécessitent un tableau croisé dynamique sans groupes, champs de colonne ni autres filtres.',
-		'Diese Filter erfordern eine PivotTable ohne Gruppierung, Spaltenfelder und andere Filter.',
-		'Estos filtros requieren una tabla dinámica sin agrupación, campos de columna ni otros filtros.',
-		'标签和值筛选要求数据透视表没有分组、列字段或其他筛选器。',
 	],
 	'This command requires a PivotTable model the editor does not support.': [
 		'Cette commande nécessite un modèle de tableau croisé dynamique non pris en charge.',

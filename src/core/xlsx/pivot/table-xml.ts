@@ -17,7 +17,8 @@ import { fieldSubtotalFunctions, PIVOT_SUBTOTALS } from './subtotals';
 import { pivotValueAxisItems, remapPivotRowEntries } from './values-axis';
 import { updatePivotChartFormats } from './chart-formats';
 import { writePivotDisplay } from './display';
-import { pivotConditionXml } from './condition';
+import { conditionField, isCaptionCondition, pivotConditions } from './condition';
+import { pivotConditionsXml } from './condition-xml';
 
 const X14 = 'http://schemas.microsoft.com/office/spreadsheetml/2009/9/main';
 
@@ -38,7 +39,12 @@ export function pivotTableXml(
 	const page = pivot.pageFilter ? pivot.fields.indexOf(pivot.pageFilter.field) : -1;
 	const pageItems = page >= 0 ? pivotItems(pivot, pivot.pageFilter!.field) : [];
 	const filtered = filteredFields(pivot);
-	const dateFiltered = pivot.dateFilter !== undefined || pivot.condition !== undefined;
+	const conditions = pivotConditions(pivot);
+	const dateFiltered = pivot.dateFilter !== undefined || conditions.length > 0;
+	// Value and Top 10 filters mark their field (`pivotField/@measureFilter`).
+	const measureFiltered = new Set(
+		conditions.filter((c) => !isCaptionCondition(c)).map((c) => conditionField(pivot, c)),
+	);
 	// Report filters and hidden items keep every cached item in the field's item list.
 	const axisItems = (field: string, visible: typeof grid.rowItems): CellValue[] =>
 		groupLabelsOf(pivot, field) ??
@@ -88,9 +94,16 @@ export function pivotTableXml(
 		return text === undefined ? '' : attrs({ n: encodeEscapes(text) });
 	};
 	const calculated = pivot.calculatedField;
-	const fieldCount = pivot.fields.length + Number(!!calculated);
-	const measureField = (field: string) =>
-		field === calculated?.name ? pivot.fields.length : pivot.fields.indexOf(field);
+	const formulas = pivot.formulaFields ?? [];
+	const fieldCount = pivot.fields.length + Number(!!calculated) + formulas.length;
+	const measureField = (field: string) => {
+		const formula = formulas.findIndex((entry) => entry.name === field);
+		return field === calculated?.name
+			? pivot.fields.length
+			: formula >= 0
+				? pivot.fields.length + formula
+				: pivot.fields.indexOf(field);
+	};
 	const fields =
 		pivot.fields
 			.map((name, index) => {
@@ -120,12 +133,18 @@ export function pivotTableXml(
 				const entries = automatic
 					? '<item t="default"/>'
 					: custom.map((fn) => `<item t="${PIVOT_SUBTOTALS[fn].item}"/>`).join('');
-				return `<pivotField${attrs({ axis: index === page ? 'axisPage' : at >= 0 ? 'axisRow' : colAt >= 0 ? 'axisCol' : undefined, dataField: measures.some((measure) => pivot.fields.indexOf(measure.field) === index) ? true : undefined, compact, outline, showAll: false, subtotalTop: at >= 0 ? top : undefined, insertBlankRow: at >= 0 && pivot.display?.blankRows ? true : undefined, measureFilter: at === 0 && pivot.condition && pivot.condition.kind !== 'captionEqual' ? true : undefined, numFmtId: isDate ? 14 : undefined, defaultSubtotal: automatic ? undefined : false, ...flags })}>${items ? `<items count="${items.length + (automatic ? 1 : custom.length)}">${items.map((item) => `<item${hidden.has(pivotValueKey(item)) ? ' h="1"' : ''}${at === 0 && pivot.display?.collapsed ? ' sd="0"' : ''}${named(name, item)} x="${itemX(index, item)}"/>`).join('')}${entries}</items>` : ''}${repeated}</pivotField>`;
+				return `<pivotField${attrs({ axis: index === page ? 'axisPage' : at >= 0 ? 'axisRow' : colAt >= 0 ? 'axisCol' : undefined, dataField: measures.some((measure) => pivot.fields.indexOf(measure.field) === index) ? true : undefined, compact, outline, showAll: false, subtotalTop: at >= 0 ? top : undefined, insertBlankRow: at >= 0 && pivot.display?.blankRows ? true : undefined, measureFilter: at >= 0 && measureFiltered.has(name) ? true : undefined, numFmtId: isDate ? 14 : undefined, defaultSubtotal: automatic ? undefined : false, ...flags })}>${items ? `<items count="${items.length + (automatic ? 1 : custom.length)}">${items.map((item) => `<item${hidden.has(pivotValueKey(item)) ? ' h="1"' : ''}${at === 0 && pivot.display?.collapsed ? ' sd="0"' : ''}${named(name, item)} x="${itemX(index, item)}"/>`).join('')}${entries}</items>` : ''}${repeated}</pivotField>`;
 			})
 			.join('') +
 		(calculated
 			? `<pivotField${attrs({ dataField: true, compact, outline, dragToRow: false, dragToCol: false, dragToPage: false, showAll: false, defaultSubtotal: false })}/>`
-			: '');
+			: '') +
+		formulas
+			.map(
+				(entry) =>
+					`<pivotField${attrs({ dataField: measures.some((measure) => measure.field === entry.name) ? true : undefined, compact, outline, dragToRow: false, dragToCol: false, dragToPage: false, showAll: false, defaultSubtotal: false })}/>`,
+			)
+			.join('');
 	const items = (count: number, indices?: readonly number[]) =>
 		Array.from({ length: count }, (_v, i) => `<i><x v="${indices?.[i] ?? i}"/></i>`).join('') +
 		'<i t="grand"><x/></i>';
@@ -244,10 +263,10 @@ export function pivotTableXml(
 	const before = root.firstChild;
 	for (const child of elements(replacement)) root.insertBefore(doc.importNode(child, true), before);
 	if (charts) updatePivotChartFormats(root, pivot, grid, columnIdx, columnIndicesFull, charts);
-	if (pivot.dateFilter || pivot.condition) {
+	if (pivot.dateFilter || conditions.length) {
 		// `filters` follows the table style and precedes the extension list.
 		const filters = parseXml(
-			`<root xmlns="${NS.x}">${pivot.condition ? pivotConditionXml(pivot, pivot.condition) : dateFilterXml(pivot, pivot.dateFilter!)}</root>`,
+			`<root xmlns="${NS.x}">${conditions.length ? pivotConditionsXml(pivot) : dateFilterXml(pivot, pivot.dateFilter!)}</root>`,
 		).documentElement;
 		root.insertBefore(
 			doc.importNode(elements(filters)[0]!, true),

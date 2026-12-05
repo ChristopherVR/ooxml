@@ -179,7 +179,7 @@ export function insertSlicer(ctx: EditContext, s: number, ref: SlicerSourceRef):
 	} else {
 		pivot = sheet.pivotTables?.find((entry) => entry.name === ref.pivot);
 		if (!pivot) throw new Error('Choose a PivotTable that can be refreshed.');
-		if (pivot.condition)
+		if (pivot.condition || pivot.moreConditions?.length)
 			throw new Error('Clear the PivotTable condition before inserting a slicer.');
 		field = ref.field;
 		if (!pivot.fields.includes(field) || pivot.pageFilter?.field === field)

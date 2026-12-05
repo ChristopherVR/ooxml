@@ -158,10 +158,56 @@ export interface PivotDisplayOptions {
 	style?: PivotStyleOptions;
 }
 
-/** A single caption or measure condition on the outer row field. */
+/** Label filters (`pivotFilter/@type`, ECMA-376 Part 1, 18.18.71): wildcards apply to the text tests. */
+export type PivotCaptionConditionKind =
+	| 'captionEqual'
+	| 'captionNotEqual'
+	| 'captionBeginsWith'
+	| 'captionNotBeginsWith'
+	| 'captionEndsWith'
+	| 'captionNotEndsWith'
+	| 'captionContains'
+	| 'captionNotContains'
+	| 'captionGreaterThan'
+	| 'captionGreaterThanOrEqual'
+	| 'captionLessThan'
+	| 'captionLessThanOrEqual'
+	| 'captionBetween'
+	| 'captionNotBetween';
+/** Value filters: each item's total of one value field compared with a number. */
+export type PivotValueConditionKind =
+	| 'valueEqual'
+	| 'valueNotEqual'
+	| 'valueGreaterThan'
+	| 'valueGreaterThanOrEqual'
+	| 'valueLessThan'
+	| 'valueLessThanOrEqual'
+	| 'valueBetween'
+	| 'valueNotBetween';
+/** Top 10 filters: the top or bottom items by count, by percent of the total or by running sum. */
+export type PivotTopConditionKind = 'count' | 'percent' | 'sum';
+
+/**
+ * A label, value or Top 10 filter on a row field. `field` is the filtered row field (the outer
+ * row field when omitted); inner fields are filtered within each item of the fields above them.
+ * `value2` is the upper bound of the between kinds; `measure` indexes the value fields.
+ */
 export type PivotCondition =
-	| { kind: 'captionEqual'; value: string }
-	| { kind: 'valueGreaterThan' | 'valueLessThan'; measure: number; value: number };
+	| { kind: PivotCaptionConditionKind; value: string; value2?: string; field?: string }
+	| {
+			kind: PivotValueConditionKind;
+			measure: number;
+			value: number;
+			value2?: number;
+			field?: string;
+	  }
+	| {
+			kind: PivotTopConditionKind;
+			measure: number;
+			value: number;
+			bottom?: boolean;
+			field?: string;
+	  };
 
 /** A calculated Values field evaluating SUM(source field) times a constant in each group. */
 export interface PivotCalculatedField {
@@ -171,12 +217,28 @@ export interface PivotCalculatedField {
 	caption: string;
 }
 
+/**
+ * A calculated field (`cacheField/@formula`): a formula over the source fields (names, or
+ * quoted names such as `'Unit Price'`) and other calculated fields. Each report cell evaluates it
+ * with every field replaced by that field's sum in the cell. A value field shows it by naming it
+ * as its `field` (always summed).
+ */
+export interface PivotFormulaField {
+	name: string;
+	/** As Excel stores it, without the leading `=`. */
+	formula: string;
+}
+
 /** A worksheet-range pivot with any number of row and column fields and sixteen measures. */
 export interface PivotTable {
 	name: string;
 	display?: PivotDisplayOptions;
 	condition?: PivotCondition;
+	/** Filters on further row fields (one per field, each naming its `field`), applied in order. */
+	moreConditions?: PivotCondition[];
 	calculatedField?: PivotCalculatedField;
+	/** Calculated fields with general formulas, in cache order; exclusive with `calculatedField`. */
+	formulaFields?: PivotFormulaField[];
 	/** Qualified A1 source range, rewritten with the workbook's other references. */
 	source: string;
 	rowField: string;
@@ -299,7 +361,11 @@ export type PivotTablePatch = Partial<
 	valueNumberFormat?: string | null;
 	display?: PivotDisplayOptions;
 	condition?: PivotCondition | null;
+	/** Replaces the filters on further row fields (an empty list removes them). */
+	moreConditions?: PivotCondition[];
 	calculatedField?: Omit<PivotCalculatedField, 'caption'> | null;
+	/** Replaces the calculated fields (an empty list removes them and the value fields showing them). */
+	formulaFields?: PivotFormulaField[];
 	/** Replaces the third and following row fields (an empty list removes them). */
 	moreRowFields?: string[];
 	/** Replaces the second and following column fields (an empty list removes them). */
