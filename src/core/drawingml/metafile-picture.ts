@@ -94,6 +94,8 @@ export async function convertMetafilePicture<T>(
 				!needsReadback &&
 				(await convertMetafileToSvg(bytes, {
 					...METAFILE_PICTURE_OPTIONS,
+					// The converter includes its first SVG backend load in the replay deadline.
+					timeoutMs: 5000,
 					includeSize: true,
 					exactRasterOps: false,
 					idPrefix: request.idPrefix,
