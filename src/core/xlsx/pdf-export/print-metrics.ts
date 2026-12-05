@@ -52,13 +52,23 @@ function digitAdvance(font: Font, family: string, fonts: PdfFontSet): number | u
 			: STANDARD_DIGIT_ADVANCE.get(family);
 }
 
+/**
+ * Maximum digit widths, in 600 dpi units, that Excel measures on its print device where the
+ * hinted width differs from the outline rounded up: Arial 10 digits are 46.35 units wide in the
+ * outline and print 46 wide (64 px default columns print 50.6 pt wide, nine on a 460 pt line).
+ */
+const PRINT_DIGIT_UNITS = new Map([['arial 10', 46]]);
+
 function digitWidths(font: Font, family: string, fonts: PdfFontSet) {
-	const points = (digitAdvance(font, family, fonts) ?? 0) * (font.size ?? 11);
+	const size = font.size ?? 11;
+	const points = (digitAdvance(font, family, fonts) ?? 0) * size;
 	if (!Number.isFinite(points) || points <= 0)
 		return { screen: DEFAULT_MAX_DIGIT_WIDTH, print: DEFAULT_MAX_DIGIT_WIDTH };
+	const measured =
+		font.bold || font.italic ? undefined : PRINT_DIGIT_UNITS.get(`${family} ${size}`);
 	return {
 		screen: Math.max(1, Math.round((points * SCREEN_DPI) / 72)),
-		print: Math.ceil((points * PRINT_DPI) / 72) * (SCREEN_DPI / PRINT_DPI),
+		print: (measured ?? Math.ceil((points * PRINT_DPI) / 72)) * (SCREEN_DPI / PRINT_DPI),
 	};
 }
 

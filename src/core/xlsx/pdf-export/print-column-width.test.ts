@@ -1,0 +1,50 @@
+// Excel prints a column at its screen pixels times the ratio of the default font's digit width on
+// its print device to the screen one. Expected pages are Excel's VPageBreaks for the same sheets:
+// A4, 50 columns, a 460 pt wide printable line (left margin 1.1289 in, right 0.75 in).
+import { describe, expect, it } from 'vitest';
+import { openPdf } from '../../pdf';
+import { loadXlsx } from '../read';
+import { DEFAULT_STYLES, miniPackage, ws } from '../write/mini-package-fixtures';
+import { exportXlsxPdf } from './index';
+
+const ROW = Array.from({ length: 50 }, (_, i) => {
+	const ref = i < 26 ? String.fromCharCode(65 + i) : `A${String.fromCharCode(39 + i)}`;
+	return `<c r="${ref}1"><v>${i + 1}</v></c>`;
+}).join('');
+
+/** The last column number printed on each page. */
+async function pageColumns(family: string, size: number, rowHeight: number, cols = '') {
+	const xml = ws(
+		`<row r="1">${ROW}</row>`,
+		`<sheetFormatPr baseColWidth="8" defaultRowHeight="${rowHeight}"/>${cols}`,
+		'<pageMargins left="1.1289" right="0.75" top="1" bottom="1" header="0.5" footer="0.5"/>' +
+			'<pageSetup paperSize="9" orientation="portrait"/>',
+	);
+	const styles = DEFAULT_STYLES.replace(
+		'<sz val="11"/><name val="Calibri"/>',
+		`<sz val="${size}"/><name val="${family}"/>`,
+	);
+	const book = await loadXlsx(await miniPackage({ sheets: [{ name: 'Sheet1', xml }], styles }));
+	const pdf = await openPdf((await exportXlsxPdf(book)).bytes);
+	const last: number[] = [];
+	for (let index = 0; index < pdf.pageCount; index++) {
+		const numbers = (await pdf.page(index)).spans.map(({ text }) => Number(text));
+		last.push(Math.max(...numbers.filter(Number.isFinite)));
+	}
+	return last;
+}
+
+describe('printed column widths', () => {
+	it('prints Arial 10 columns at the digit width of the print device', async () => {
+		// Excel: VPageBreaks at columns 10, 19, 28, ... (9 default columns of 50.6 pt per page).
+		expect((await pageColumns('Arial', 10, 12.75)).slice(0, 3)).toEqual([9, 18, 27]);
+		// Excel: VPageBreaks at columns 7, 13, 19, ... (6 columns of width 12.140625 per page).
+		const wide = '<cols><col min="1" max="50" width="12.140625" customWidth="1"/></cols>';
+		expect((await pageColumns('Arial', 10, 12.75, wide)).slice(0, 3)).toEqual([6, 12, 18]);
+	});
+
+	it('keeps the rounded up digit width of Calibri 11', async () => {
+		// Excel: VPageBreaks at columns 9, 17, 25, ... (8 default columns per page).
+		expect((await pageColumns('Calibri', 11, 15)).slice(0, 3)).toEqual([8, 16, 24]);
+	});
+});
