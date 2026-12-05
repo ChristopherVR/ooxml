@@ -523,9 +523,9 @@ const noRegexMarkupRemoval = {
 				if (staticString(node.arguments[1]) !== '') return;
 				const regex = staticRegExp(node.arguments[0]);
 				if (!regex || insideLoop(node)) return;
-				const pattern = regex.pattern.toLowerCase();
+				const pattern = regex.pattern;
 				if (
-					/<(?:\/?\??script|!--|\/?\\?\[\^?>|\/?\\?w|\/?\[a-z|\/?\.)/.test(pattern) ||
+					/<(?:\/?\??script|!--|\/?\\?\[\^?>|\/?\\?w|\/?\[a-z|\/?\.)/i.test(pattern) ||
 					pattern.includes('-->')
 				) {
 					context.report({ node, messageId: 'markup' });
