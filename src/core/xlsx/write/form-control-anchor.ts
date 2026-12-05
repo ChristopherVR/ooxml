@@ -72,6 +72,52 @@ function markerXml(tag: string, inner: string, marker: Marker): string {
 		.join('')}</${tag}>`;
 }
 
+const QNAME = /<([\w.-]+(?::[\w.-]+)?)/y;
+const localName = (qname: string) => qname.slice(qname.indexOf(':') + 1);
+
+/**
+ * Replaces each `<name ...>...</name>` element whose local name `accept`s, scanning `xml` once:
+ * `replace` gets the whole element, its qualified name, its start tag and its content. Empty and
+ * unclosed elements stay as they are. Linear in the input: an element's end is searched for once,
+ * and a name found without a closing tag is never searched for again.
+ */
+function replaceElements(
+	xml: string,
+	accept: (local: string) => boolean,
+	replace: (whole: string, qname: string, startTag: string, inner: string) => string,
+): string {
+	const unclosed = new Set<string>();
+	let out = '';
+	let copied = 0;
+	let at = xml.indexOf('<');
+	while (at >= 0) {
+		QNAME.lastIndex = at;
+		const qname = QNAME.exec(xml)?.[1];
+		if (!qname || !accept(localName(qname))) {
+			at = xml.indexOf('<', at + 1);
+			continue;
+		}
+		const startEnd = xml.indexOf('>', at);
+		if (startEnd < 0) break;
+		const closeTag = `</${qname}>`;
+		const close =
+			xml[startEnd - 1] === '/' || unclosed.has(qname) ? -1 : xml.indexOf(closeTag, startEnd);
+		if (close < 0) {
+			if (xml[startEnd - 1] !== '/') unclosed.add(qname);
+			at = xml.indexOf('<', startEnd);
+			continue;
+		}
+		const end = close + closeTag.length;
+		const inner = xml.slice(startEnd + 1, close);
+		out +=
+			xml.slice(copied, at) +
+			replace(xml.slice(at, end), qname, xml.slice(at, startEnd + 1), inner);
+		copied = end;
+		at = xml.indexOf('<', end);
+	}
+	return out + xml.slice(copied);
+}
+
 /** The sheet's kept `<controls>` fragments with each moved control's `controlPr/anchor` updated. */
 export function movedControlsFragments(
 	fragments: readonly string[],
@@ -80,15 +126,18 @@ export function movedControlsFragments(
 	const moved = controls.filter((control) => control.moved);
 	if (!moved.length) return [...fragments];
 	return fragments.map((fragment) =>
-		fragment.replace(
-			/<((?:[\w.-]+:)?control)\b[^>]*\bshapeId="(\d+)"[^>]*>[\s\S]*?<\/\1>/g,
-			(control, _tag: string, id: string) => {
-				const anchor = moved.find((item) => item.shapeId === Number(id))?.anchor;
+		replaceElements(
+			fragment,
+			(local) => local === 'control',
+			(control, _qname, startTag) => {
+				const id = /\bshapeId="(\d+)"/.exec(startTag)?.[1];
+				const anchor = id && moved.find((item) => item.shapeId === Number(id))?.anchor;
 				if (!anchor) return control;
-				return control.replace(
-					/<((?:[\w.-]+:)?(from|to))>([\s\S]*?)<\/\1>/g,
-					(whole, tag: string, side: string, inner: string) => {
-						const marker = side === 'from' ? anchor.from : anchor.to;
+				return replaceElements(
+					control,
+					(local) => local === 'from' || local === 'to',
+					(whole, tag, _start, inner) => {
+						const marker = localName(tag) === 'from' ? anchor.from : anchor.to;
 						return marker ? markerXml(tag, inner, marker) : whole;
 					},
 				);
