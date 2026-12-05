@@ -233,6 +233,11 @@ export const INFO_FUNCTIONS: FunctionSpec[] = [
 					return '16.0';
 				case 'system':
 					return 'pcdos';
+				// Removed in Excel 2007; Excel still accepts the keys and returns #N/A.
+				case 'memavail':
+				case 'memused':
+				case 'totmem':
+					return ERR.NA;
 				default:
 					return ERR.VALUE;
 			}

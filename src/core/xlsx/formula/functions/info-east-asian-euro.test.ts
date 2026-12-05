@@ -41,6 +41,11 @@ describe('INFO', () => {
 	it('propagates errors and rejects blank type_text', () => {
 		expect(calc('INFO(1/0)')).toEqual(E.DIV0);
 		expect(calc('INFO(A1)')).toEqual(E.VALUE);
+		// Measured in Excel 16: removed memory keys give #N/A, padded keys are not trimmed.
+		expect(calc('INFO("memavail")')).toEqual(E.NA);
+		expect(calc('INFO("memused")')).toEqual(E.NA);
+		expect(calc('INFO("totmem")')).toEqual(E.NA);
+		expect(calc('INFO("  release  ")')).toEqual(E.VALUE);
 	});
 });
 
@@ -140,10 +145,26 @@ describe('EUROCONVERT', () => {
 		expect(calc('EUROCONVERT(1,"dem","eur")')).toBe(0.51);
 	});
 
+	it('rounds the intermediate euro value to triangulation_precision decimal places', () => {
+		// Values measured with Excel 16 and its Euro Currency Tools add-in.
+		expect(calc('EUROCONVERT(1000,"DEM","FRF",FALSE,3)')).toBe(3353.86);
+		expect(calc('EUROCONVERT(1000,"DEM","FRF",TRUE,3)') as number).toBeCloseTo(3353.85566444, 8);
+		expect(calc('EUROCONVERT(1000,"DEM","FRF",TRUE,4)') as number).toBeCloseTo(3353.855008483, 8);
+		expect(calc('EUROCONVERT(1000,"DEM","FRF",TRUE,3.9)') as number).toBeCloseTo(3353.855008483, 8);
+		expect(calc('EUROCONVERT(-1000,"DEM","FRF",TRUE,3)') as number).toBeCloseTo(-3353.85566444, 8);
+		expect(calc('EUROCONVERT(0.001,"DEM","FRF",TRUE,3)') as number).toBeCloseTo(0.00655957, 10);
+		expect(calc('EUROCONVERT(1000000,"ITL","FRF",TRUE,3)') as number).toBeCloseTo(3387.73584349, 8);
+		expect(calc('EUROCONVERT(1000,"DEM","EUR",TRUE,3)')).toBe(511.292);
+		expect(calc('EUROCONVERT(1000,"DEM","EUR",FALSE,3)')).toBe(511.29);
+		expect(calc('EUROCONVERT(1000,"EUR","DEM",FALSE,3)')).toBe(1955.83);
+		expect(calc('EUROCONVERT(100.555,"EUR","EUR",FALSE)')).toBe(100.555);
+	});
+
 	it('rejects unknown currency codes and triangulation precision below 3', () => {
 		expect(calc('EUROCONVERT(10,"USD","EUR")')).toEqual(E.VALUE);
 		expect(calc('EUROCONVERT(10,"EUR","GBP")')).toEqual(E.VALUE);
 		expect(calc('EUROCONVERT(10,"FRF","DEM",FALSE,2)')).toEqual(E.VALUE);
+		expect(calc('EUROCONVERT(10,"FRF","DEM",FALSE,2.5)')).toEqual(E.VALUE);
 		expect(calc('EUROCONVERT(1/0,"DEM","EUR")')).toEqual(E.DIV0);
 	});
 });

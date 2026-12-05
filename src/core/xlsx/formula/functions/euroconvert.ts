@@ -43,18 +43,6 @@ function roundDecimal(value: number, decimals: number): number {
 	return (Math.sign(value) * Math.round(Math.abs(value) * factor + Number.EPSILON)) / factor;
 }
 
-function roundSignificant(value: number, digits: number): number {
-	if (value === 0) return 0;
-	const abs = Math.abs(value);
-	const shift = digits - 1 - Math.floor(Math.log10(abs));
-	if (shift >= 0) {
-		const factor = 10 ** shift;
-		return (Math.sign(value) * Math.round(abs * factor + Number.EPSILON)) / factor;
-	}
-	const factor = 10 ** -shift;
-	return Math.sign(value) * Math.round(abs / factor + Number.EPSILON) * factor;
-}
-
 export const EUROCONVERT: FunctionSpec = spec(
 	'EUROCONVERT',
 	'Financial',
@@ -81,9 +69,11 @@ export const EUROCONVERT: FunctionSpec = spec(
 		if (args[4] !== undefined && args[4] !== null) {
 			const triArg = scalar(args[4]);
 			if (isError(triArg)) return triArg;
-			const parsed = Math.trunc(num(triArg));
-			if (parsed < 3) return ERR.VALUE;
-			triPrecision = parsed;
+			// Excel (EUROTOOL) rejects a raw value below 3 (2.5 is #VALUE!) and rounds the rest
+			// (3.9 behaves as 4).
+			const raw = num(triArg);
+			if (raw < 3) return ERR.VALUE;
+			triPrecision = Math.round(raw);
 		}
 
 		if (sourceCode === targetCode) return amount;
@@ -91,12 +81,13 @@ export const EUROCONVERT: FunctionSpec = spec(
 		let raw: number;
 		if (sourceCode === 'EUR') {
 			raw = amount * target.rate;
-		} else if (targetCode === 'EUR') {
-			raw = amount / source.rate;
 		} else {
+			// The intermediate euro value is rounded to triangulation_precision decimal places
+			// (measured in Excel: 1000 DEM to FRF with 3 uses 511.292 EUR, and 0.001 DEM uses
+			// 0.001 EUR), including when the euro itself is the target.
 			let eur = amount / source.rate;
-			if (triPrecision !== undefined) eur = roundSignificant(eur, triPrecision);
-			raw = eur * target.rate;
+			if (triPrecision !== undefined) eur = roundDecimal(eur, triPrecision);
+			raw = targetCode === 'EUR' ? eur : eur * target.rate;
 		}
 
 		return fullPrecision ? raw : roundDecimal(raw, target.precision);
