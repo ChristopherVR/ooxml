@@ -774,8 +774,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`src/ui/src/xlsx/dialogs/sort-dialog.ts`, `src/core/xlsx/edit/sort*.ts`).
 - [ ] **P2** User custom lists are kept in the browser's localStorage (session only when it is
       blocked), not in a roaming profile; hidden columns are skipped when sorting left to right but
-      that was not checked against Excel, and the sort modes and filter criteria were checked
-      against ECMA-376 and unit tests, not against row results recorded from Excel.
+      that was not checked against Excel; value, custom-list and left-to-right sorts and the filter
+      criteria were checked against ECMA-376 and unit tests, not against row results recorded from
+      Excel; and a colour level picked from a tinted theme colour is saved as our resolved RGB,
+      which can be up to 3 steps per channel off the RGB Excel resolves, so Excel's own Reapply may
+      not match those cells. Sorting on cell colour (direct, theme and conditional-format fills),
+      font colour and icon, On Top and On Bottom, one or several levels, now gives the row order
+      Excel 16 gives (`edit/sort-colors-excel.test.ts`, `record-xlsx-sort-colors.ps1`, 2026-12-05).
 - [x] **P1** Formula auditing is implemented (`src/core/xlsx/audit/`: Trace Precedents/Dependents through
       names, tables, 3D references, `OFFSET` and `INDIRECT` targets with repeated levels, off-sheet
       markers and red error arrows, cleared by structural edits; Remove Arrows; Evaluate Formula

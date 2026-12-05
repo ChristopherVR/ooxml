@@ -88,6 +88,9 @@ export function parseFont(
 	return font;
 }
 
+const isSystemColor = (color: Color): boolean =>
+	(color.indexed === 64 || color.indexed === 65) && Object.keys(color).length === 1;
+
 /**
  * Reads a `CT_Fill`. In a differential format Excel paints a solid fill with `bgColor`; that is
  * normalised to `fgColor` so cell and conditional fills look alike in the model.
@@ -119,7 +122,9 @@ export function parseFill(
 	const bg = parseColor(xFirst(pattern, 'bgColor'), palette);
 	if (differential && pattern && (declared === undefined || declared === 'solid')) {
 		if (!fg && !bg) return { type: 'pattern', pattern: 'none' };
-		const color = bg ?? fg;
+		// The system colours (64, 65) are "automatic", not a chosen colour: the sort and colour
+		// filter formats Excel writes pair the real colour in `fgColor` with `bgColor indexed="65"`.
+		const color = (bg && !isSystemColor(bg) ? bg : undefined) ?? fg ?? bg;
 		return color
 			? { type: 'pattern', pattern: 'solid', fgColor: color }
 			: { type: 'pattern', pattern: 'solid' };

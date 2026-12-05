@@ -114,8 +114,14 @@ Excel options, interactions or visual details in that area are implemented.
    (`backstage/options-custom-lists.ts`). Not done: custom lists persist in browser localStorage
    (`dialogs/custom-lists.ts`, session memory when it is blocked), not a roaming store; hidden
    columns are skipped but not checked against Excel when sorting left to right.
-   The criteria and sort modes were checked against the ECMA-376 semantics and unit tests, not against real
-   Excel row results.
+   Sorting on cell colour (direct, tinted theme and conditional-format fills), font colour and
+   icon, On Top and On Bottom, alone or with further levels, gives the row order Excel 16 gives
+   (`edit/sort-colors-excel.test.ts`, recorded by `scripts/office/xlsx/record-xlsx-sort-colors.ps1`;
+   Excel's sort formats pair `fgColor` with an automatic `bgColor`, read as the fill since
+   2026-12-05, and a tinted theme fill matches the RGB Excel saved within the measured tint error).
+   A colour level picked from a tinted theme colour is saved as our resolved RGB, up to 3 steps off
+   Excel's. Value, custom-list and left-to-right sorts and the filter criteria were checked against
+   the ECMA-376 semantics and unit tests, not against real Excel row results.
 9. Functions. 523 functions are implemented (`docs/xlsx/functions.md`). The 14 external
    integrations (`CUBEKPIMEMBER`, `CUBEMEMBER`, `CUBEMEMBERPROPERTY`, `CUBERANKEDMEMBER`,
    `CUBESET`, `CUBESETCOUNT`, `CUBEVALUE`, `WEBSERVICE`, `STOCKHISTORY`, `RTD`, `IMAGE`,

@@ -52,3 +52,12 @@ header, a pivot caption, a hyperlink, a shape and a sheet name. It shows where E
 `_xHHHH_` escapes (and `_x005F_` for a literal escape) and where it drops the character (DrawingML
 text). `xlsx/write/xstring-round-trip.test.ts` and the Excel acceptance script
 (`scripts/xlsx-acceptance-control-chars.ts`) use it.
+
+## excel-sort-colors.xlsx, excel-sort-colors.json
+
+Saved by Excel 16 (generator: `scripts/office/xlsx/record-xlsx-sort-colors.ps1`): an unsorted
+`Data` sheet (direct, tinted theme and conditional-format fills, font colours, an icon set) and ten
+copies Excel sorted through `Worksheet.Sort` on cell colour, font colour or icon, On Top or On
+Bottom, one or three levels, each with its saved `sortState`. The JSON lists column A's IDs in
+Excel's order per sheet. `xlsx/edit/sort-colors-excel.test.ts` and `e2e/xlsx/sort-by-color.spec.ts`
+use them.

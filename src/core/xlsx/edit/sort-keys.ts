@@ -1,7 +1,7 @@
 // Sort levels beyond plain values: cell and font colour, conditional-format icon, custom lists
 // and case sensitivity. Colour and icon levels put the matching rows first (ascending, "On Top")
 // or last (descending, "On Bottom") and leave the rest in their order.
-import { cellFillColor, cellFontColor } from '../filter-criteria';
+import { fillMatches, fontMatches } from '../color-match';
 import { compareTextByKey, textSortKey } from '../formula/text-sort-key';
 import type { ConditionalFormatResult } from '../layout/types';
 import type { Cell, CellValue, SortBy, Workbook } from '../model';
@@ -181,10 +181,9 @@ export function probeCell(
 	if (!workbook) return { match: false };
 	const want = key.color ? normalColor(key.color) : undefined;
 	if (on === 'cellColor') {
-		const have = cellFillColor(workbook, cell, cf);
-		return { match: want ? have === want : have === undefined };
+		return { match: fillMatches(workbook, cell, cf, want) };
 	}
-	return { match: cellFontColor(workbook, cell, cf) === (want ?? '#000000') };
+	return { match: fontMatches(workbook, cell, cf, want ?? '#000000') };
 }
 
 /** Compares two probes of `key`. */

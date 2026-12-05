@@ -5,13 +5,13 @@ import { displayText } from './display-text';
 import { inDateGroup, inDynamicPeriod, todaySerial } from './filter-dynamic';
 import { compileWildcard } from './formula/functions/wildcard';
 import { resolveColor } from './layout/colors';
+import { SOLID, fillMatches, fontMatches } from './color-match';
 import type { ConditionalFormatResult } from './layout/types';
 import type {
 	AutoFilter,
 	AutoFilterColumn,
 	Cell,
 	CustomFilterCondition,
-	Fill,
 	Workbook,
 	Worksheet,
 } from './model';
@@ -105,8 +105,7 @@ function conditionTest(
 	};
 }
 
-export const SOLID = (fill: Fill | undefined) =>
-	fill?.type === 'pattern' && fill.pattern !== 'none' ? (fill.fgColor ?? fill.bgColor) : undefined;
+export { SOLID };
 
 /** The `#RRGGBB` fill of a cell (conditional format included), or `undefined` for no fill. */
 export function cellFillColor(
@@ -142,7 +141,7 @@ function colourTest(
 		const want = resolveColor(SOLID(color.style.fill), workbook.theme)?.toUpperCase();
 		return (row) => {
 			const { cell, cf } = read(row);
-			return cellFillColor(workbook, cell, cf) === want;
+			return fillMatches(workbook, cell, cf, want);
 		};
 	}
 	const want = (
@@ -150,7 +149,7 @@ function colourTest(
 	).toUpperCase();
 	return (row) => {
 		const { cell, cf } = read(row);
-		return cellFontColor(workbook, cell, cf) === want;
+		return fontMatches(workbook, cell, cf, want);
 	};
 }
 
