@@ -232,11 +232,20 @@ function measureParagraph(
 ): ParagraphLayoutResult {
 	const rtl = paragraph.direction === 'rtl';
 	const { leftPx, rightPx, firstLineExtraPx: initialIndent } = resolveIndents(paragraph);
-	const firstLineExtraPx = startToken ? 0 : initialIndent;
 	const bodyWidth = Math.max(1, contentWidthPx - leftPx - rightPx);
 	const fonts = paragraph.runs.map(fontOf);
 	const { tokens, runOffsets } = tokenizeParagraph(paragraph);
 	const startIndex = typeof startToken === 'number' ? startToken : startToken.index;
+	const isPageOrColumnBreak = (token: BreakToken | undefined) =>
+		token?.kind === 'pageBreak' || token?.kind === 'columnBreak';
+	// Word lays the text that follows page or column breaks opening a paragraph out as its first
+	// line, with the first-line or hanging indent (Word 16, modes 14 and 15). A line break does not.
+	const firstLineExtraPx =
+		!startToken ||
+		(typeof startToken === 'number' && tokens.slice(0, startIndex).every(isPageOrColumnBreak))
+			? initialIndent
+			: 0;
+	let firstLineIndex = 0;
 	const originalWordStarts = new Map<number, number>();
 	const resumeWord = (index: number, offset: number) => {
 		const word = tokens[index];
@@ -345,7 +354,7 @@ function measureParagraph(
 	 * not added to the float's edge: Word measures it from the margin.
 	 */
 	const leftIndent = (lineIndex: number) =>
-		leftPx + (!rtl && lineIndex === 0 ? firstLineExtraPx : 0);
+		leftPx + (!rtl && lineIndex === firstLineIndex ? firstLineExtraPx : 0);
 	const lineStart = (lineIndex: number) => {
 		const indented = leftIndent(lineIndex);
 		const inset = boxFor(lineIndex).leftInsetPx;
@@ -353,7 +362,7 @@ function measureParagraph(
 		return inset > 0 ? Math.max(indented, inset) : indented;
 	};
 	const lineEnd = (lineIndex: number) => {
-		const indented = rightPx + (rtl && lineIndex === 0 ? firstLineExtraPx : 0);
+		const indented = rightPx + (rtl && lineIndex === firstLineIndex ? firstLineExtraPx : 0);
 		const inset = boxFor(lineIndex).rightInsetPx;
 		return inset > 0 ? Math.max(indented, inset) : indented;
 	};
@@ -828,7 +837,9 @@ function measureParagraph(
 		}
 		if (token.kind === 'pageBreak' || token.kind === 'columnBreak') {
 			if (!placed.length) firstToken = tokenIndex;
+			const opensParagraph = !placed.length && lines.length === firstLineIndex;
 			flushLine(true, token.kind === 'pageBreak' ? 'page' : 'column');
+			if (opensParagraph) firstLineIndex = lines.length;
 			keepLeadingSpaces = true;
 			continue;
 		}
