@@ -172,11 +172,11 @@ export const DRAWING_FORMAT_STRINGS = {
 		'Selecciona un grupo para desagruparlo.',
 		'请选择要取消组合的组合。',
 	],
-	'Charts cannot be grouped or ungrouped while the workbook is shared.': [
-		'Les graphiques ne peuvent pas être groupés ou dissociés tant que le classeur est partagé.',
-		'Diagramme können nicht gruppiert oder getrennt werden, solange die Arbeitsmappe freigegeben ist.',
-		'Los gráficos no se pueden agrupar ni desagrupar mientras el libro está compartido.',
-		'工作簿共享期间，无法组合或取消组合图表。',
+	'Charts and pictures cannot be grouped or ungrouped while the workbook is shared.': [
+		'Les graphiques et les images ne peuvent pas être groupés ou dissociés tant que le classeur est partagé.',
+		'Diagramme und Bilder können nicht gruppiert oder getrennt werden, solange die Arbeitsmappe freigegeben ist.',
+		'Los gráficos y las imágenes no se pueden agrupar ni desagrupar mientras el libro está compartido.',
+		'工作簿共享期间，无法组合或取消组合图表和图片。',
 	],
 	'Select the drawings you just ungrouped to regroup them.': [
 		'Sélectionnez les dessins que vous venez de dissocier pour les regrouper.',

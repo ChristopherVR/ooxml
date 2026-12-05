@@ -11,6 +11,7 @@ import {
 	unsupportedSourceChanges,
 	workbookResidual,
 } from './merge-residual';
+import { BOOK } from './schema';
 
 /**
  * Reconciles saved XLSX files by logical sheet/cell/style identity using a common Yjs baseline.
@@ -51,7 +52,9 @@ export async function mergeWorkbookSnapshots(
 			issues,
 		) as ReturnType<typeof workbookResidual>;
 		const formulas = [seed, localDoc, remoteDoc].map(stripFormulaCaches).some(Boolean);
-		const merged = mergeSnapshotMaps(seed, localDoc, remoteDoc, [...seed.share.keys()]);
+		// Workbook settings are reconciled with the residual, where save stamps are not edits.
+		const maps = [...seed.share.keys()].filter((key) => key !== BOOK);
+		const merged = mergeSnapshotMaps(seed, localDoc, remoteDoc, maps);
 		docs.push(merged.doc);
 		issues.push(...merged.issues);
 		if (issues.length) return { status: 'unresolved', issues };

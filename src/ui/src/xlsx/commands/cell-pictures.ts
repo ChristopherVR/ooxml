@@ -10,19 +10,6 @@ import {
 
 type Target = NonNullable<ReturnType<typeof target>>;
 
-/**
- * In-cell pictures are shared in collaboration. Floating pictures are not, so turning an in-cell
- * picture into a floating one waits until sharing ends (collaborators would lose the picture).
- */
-const floatingAvailable = (ctx: EditorContext): boolean => !ctx.isCollaborating?.();
-
-function floatingUnavailable(other: string): (ctx: EditorContext) => string {
-	return (ctx) =>
-		floatingAvailable(ctx)
-			? other
-			: 'Floating pictures are not shared yet. Stop sharing to convert this picture.';
-}
-
 const INVALID_PICTURE = 'Use a PNG, JPEG or GIF picture within the size limits.';
 const TOO_LARGE_TO_SHARE = 'Pictures in cells are shared up to 4 MB. Choose a smaller picture.';
 
@@ -110,9 +97,9 @@ export function cellPictureCommands(): Command[] {
 		editing({
 			id: 'picture.place-over-cells',
 			label: 'Convert to Floating Picture',
-			unavailable: floatingUnavailable('Select an in-cell picture on an editable sheet.'),
+			unavailable: 'Select an in-cell picture on an editable sheet.',
 			icon: icon('picture'),
-			enabled: (ctx) => floatingAvailable(ctx) && Boolean(selectedCellPicture(ctx)),
+			enabled: (ctx) => Boolean(selectedCellPicture(ctx)),
 			run: (ctx) => {
 				const selected = selectedCellPicture(ctx);
 				if (!selected) return;

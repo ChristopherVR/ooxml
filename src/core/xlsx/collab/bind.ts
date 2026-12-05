@@ -11,7 +11,7 @@ import { applyShared } from './apply';
 import { collectDirty, emptyDirty, isDirty } from './dirty';
 import { type XlsxPresence, type RemoteSelection, resolveSelections } from './presence';
 import { formatRange } from '../address';
-import { LIST_PARTS, sharedTypes, sharedWorkbook } from './schema';
+import { SHARED_TOPS, sharedTypes, sharedWorkbook } from './schema';
 import { SheetKeys, sheetEntries } from './sheets';
 import { type WriteScope, writeDeferredCalculation, writeWorkbook } from './write';
 
@@ -143,7 +143,7 @@ export function bindWorkbookSession(
 	};
 
 	const observers = types.map((type, i) => {
-		const top = ([...['meta', 'styles', 'names', 'sheets'], ...LIST_PARTS] as const)[i] ?? 'sheets';
+		const top = SHARED_TOPS[i] ?? 'sheets';
 		const observer = (
 			events: Y.YEvent<Y.AbstractType<unknown>>[],
 			transaction: Y.Transaction,

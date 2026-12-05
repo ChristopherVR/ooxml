@@ -1,6 +1,6 @@
 // Shared document to model, in place: only what a transaction touched is re-read, the sheet
-// objects the views hold stay the same, and everything the shared schema does not carry (charts,
-// drawings, comments, conditional formats, validations, tables, views) is left as it was.
+// objects the views hold stay the same, and everything the shared schema does not carry (shapes,
+// form controls, zoom and scroll position, theme, calculation settings) is left as it was.
 import { type CellRange, formatAddress, parseAddress } from '../address';
 import { deleteCell, forEachCell, getCell, putCell } from '../cells';
 import type { ExternalChange } from '../edit/external';
@@ -15,6 +15,8 @@ import { applyColumns, applyMerges, applyRows } from './lines';
 import { readNames } from './names';
 import { LIST_PARTS, type SharedWorkbook, childMap, jsonEqual } from './schema';
 import { applySheetParts } from './sheet-parts';
+import { applySettings } from './settings';
+import { applyBook } from './book';
 import { partHost } from './write';
 import type { LeftOutValue } from '../../collab/refusal';
 
@@ -22,14 +24,21 @@ import type { LeftOutValue } from '../../collab/refusal';
 const sharesParts = (shared: SharedWorkbook): boolean => shared.meta.get('parts') === 1;
 /** Whether they share ink too: until then each peer keeps its own (an older build's room). */
 const sharesInk = (shared: SharedWorkbook): boolean => shared.meta.get('ink') === 1;
-/** Rooms whose writers share PivotTables are stamped too, so an older room never clears them. */
-const WITHOUT_PIVOTS: ReadonlySet<string> = new Set(LIST_PARTS.filter((part) => part !== 'pivots'));
+/** Whether they share sheet and workbook settings and floating pictures (settings.ts, book.ts). */
+const sharesSettings = (shared: SharedWorkbook): boolean => shared.meta.get('settings') === 1;
+/**
+ * Rooms whose writers share PivotTables, and pictures, are stamped too, so an older room never
+ * clears them.
+ */
 function listedParts(
 	shared: SharedWorkbook,
 	parts: ReadonlySet<string> | undefined,
 ): ReadonlySet<string> | undefined {
-	if (shared.meta.get('pivots') === 1) return parts;
-	return parts ? new Set([...parts].filter((part) => part !== 'pivots')) : WITHOUT_PIVOTS;
+	const skip = new Set<string>();
+	if (shared.meta.get('pivots') !== 1) skip.add('pivots');
+	if (!sharesSettings(shared)) skip.add('pictures');
+	if (!skip.size) return parts;
+	return new Set([...(parts ?? LIST_PARTS)].filter((part) => !skip.has(part)));
 }
 import { type SheetEntry, type SheetKeys, sheetEntries } from './sheets';
 import { StyleBridge } from './styles';
@@ -88,11 +97,22 @@ export function applyShared(
 			applyMerges(sheet, merges);
 			sheetsTouched.add(index);
 		}
+		const props = childMap(map, 'props');
+		if (
+			props &&
+			sharesSettings(shared) &&
+			(full || part.settings) &&
+			applySettings(props, sheet, (field) => refuse?.({ part: 'settings', field }))
+		) {
+			// A filter, frozen panes or page setup change the layout views draw.
+			structural = true;
+			sheetsTouched.add(index);
+		}
 		if (
 			sharesParts(shared) &&
 			applySheetParts(
 				sheet,
-				partHost(shared, keys, key, refuse),
+				partHost(shared, keys, key, pictures, refuse),
 				listedParts(shared, full ? undefined : part.parts),
 				{ ink: sharesInk(shared) },
 			)
@@ -130,7 +150,11 @@ export function applyShared(
 		namesChanged = !jsonEqual(names, workbook.definedNames);
 		if (namesChanged) workbook.definedNames = names;
 	}
-	if (!structural && !sheetsTouched.size && !namesChanged) return undefined;
+	const bookChanged =
+		(dirty.all || dirty.book) &&
+		sharesSettings(shared) &&
+		applyBook(shared.book, workbook, (field) => refuse?.({ part: 'book', field }));
+	if (!structural && !sheetsTouched.size && !namesChanged && !bookChanged) return undefined;
 	const change: ExternalChange = { label, structural, cells: touched };
 	const [only] = sheetsTouched;
 	if (sheetsTouched.size === 1 && only !== undefined) change.sheet = only;

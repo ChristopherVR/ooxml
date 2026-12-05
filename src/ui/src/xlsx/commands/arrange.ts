@@ -1,6 +1,6 @@
 import {
 	nextGroupName,
-	drawingHasChart,
+	drawingHasSharedMember,
 	canGroupDrawings,
 	canRegroupDrawings,
 	canReorderGroupChild,
@@ -39,12 +39,13 @@ const hasTransformableSelection = (ctx: EditorContext) => {
 	const selected = selectedDrawings(ctx);
 	return selected.length > 0 && selected.every((index) => canRotateDrawing(sheet?.drawings[index]));
 };
-const SHARED_CHART = 'Charts cannot be grouped or ungrouped while the workbook is shared.';
-/** Group members are not shared in collaboration, so a chart moved into or out of one would vanish for peers. */
+const SHARED_CHART =
+	'Charts and pictures cannot be grouped or ungrouped while the workbook is shared.';
+/** Group members are not shared in collaboration, so a chart or picture moved into or out of one would vanish for peers. */
 const sharedChart = (ctx: EditorContext, selected: readonly number[]) => {
 	if (!ctx.collaborationActive?.()) return false;
 	const sheet = target(ctx)?.ws;
-	return selected.some((index) => drawingHasChart(sheet?.drawings[index]));
+	return selected.some((index) => drawingHasSharedMember(sheet?.drawings[index]));
 };
 const ROTATE_UNAVAILABLE =
 	'Select pictures, shapes or groups to rotate or flip. Charts, SmartArt and form controls cannot be rotated.';

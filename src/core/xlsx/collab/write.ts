@@ -30,6 +30,9 @@ import {
 import { type SheetEntry, type SheetKeys, reorder, sheetEntries } from './sheets';
 import { PrefixStore } from './keyed';
 import { type PartHost, writeSheetParts } from './sheet-parts';
+import type { PictureMedia } from './picture-spec';
+import { writeSettings } from './settings';
+import { writeBook } from './book';
 import { StyleBridge, sharedStyleKey } from './styles';
 
 /** Item identity and key minting of one sheet's keyed parts; `refuse` hears values left out. */
@@ -37,11 +40,13 @@ export const partHost = (
 	shared: SharedWorkbook,
 	keys: SheetKeys,
 	sheetKey: string,
+	media: PictureMedia,
 	refuse?: (value: LeftOutValue) => void,
 ): PartHost => ({
 	store: (part) => new PrefixStore(shared.parts[part], sheetKey),
 	ids: (part) => keys.ids(sheetKey, part),
 	mint: () => keys.mint(),
+	media,
 	...(refuse && { refuse: (part, field) => refuse({ part, field }) }),
 });
 
@@ -90,6 +95,9 @@ export function writeWorkbook(
 	setIfChanged(meta, 'ink', 1);
 	// PivotTables joined the lists later: their own stamp keeps older rooms' PivotTables local.
 	setIfChanged(meta, 'pivots', 1);
+	// Sheet and workbook settings and floating pictures, which a build before them kept local.
+	setIfChanged(meta, 'settings', 1);
+	writeBook(shared.book, workbook);
 	let defaultKey = meta.get('defaultStyle');
 	if (typeof defaultKey !== 'string') {
 		const base = workbook.styles[0];
@@ -138,7 +146,9 @@ export function writeWorkbook(
 		const ranges = !full && scope.kind === 'sheet' ? scope.ranges : undefined;
 		writeCells(sheet, sheetPart(map, 'cells'), styles.keyOf, pictures.refOf, ranges);
 		// A cell-range edit (typing, paste, format) cannot change drawings: skip charts and ink.
-		writeSheetParts(sheet, partHost(shared, keys, key), { charts: ranges === undefined });
+		writeSheetParts(sheet, partHost(shared, keys, key, pictures), {
+			charts: ranges === undefined,
+		});
 	});
 	writeOrder(sheets, keyList, entries);
 	writeNames(shared.names, workbook.definedNames, (index) => keyList[index]);
@@ -153,6 +163,7 @@ function writeProps(map: Y.Map<unknown>, sheet: Worksheet): void {
 	setIfChanged(props, 'rh', sheet.defaultRowHeight);
 	setIfChanged(props, 'cw', sheet.defaultColWidth);
 	setIfChanged(props, 'threadedCommentsXml', sheet.threadedCommentsXml);
+	writeSettings(props, sheet);
 }
 
 function writeOrder(sheets: Y.Map<unknown>, keyList: string[], entries: SheetEntry[]): void {

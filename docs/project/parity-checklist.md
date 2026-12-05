@@ -519,9 +519,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** In-cell pictures are shared in collaboration: the cell names its picture by SHA-256
       and the bytes are stored once per picture in the room, checked on read, up to 4 MB each
       (`xlsx/collab/cell-pictures.ts`; larger pictures cannot be placed while shared). Remaining:
-      other value metadata (data types) reaches collaborators as its cached value, Convert to
-      Floating Picture is disabled while shared (floating pictures are not shared), and resolved
-      IMAGE() pictures are not saved.
+      other value metadata (data types) reaches collaborators as its cached value and resolved
+      IMAGE() pictures are not saved. Convert to Floating Picture works while shared (floating
+      pictures are shared, see Collaboration below).
 - [ ] **P1** Power Query (M) queries are carried verbatim and never run; query tables and
       connections are listed, their properties edited and refreshed only with data a host
       provider supplies. Edit Links lists, changes the source of, updates (through a host
@@ -557,9 +557,19 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       a signature that does not verify is never shown as signed, and saving removes signatures as
       Excel does (`src/ui/src/xlsx/signature-status.test.ts`). The editor does not sign workbooks.
 - [ ] **P2** Named sheet views and ActiveX controls are not modelled.
-- [ ] **P2** Collaboration does not share filters, panes and views, page setup, protection,
+- [x] **P2** Collaboration does not share filters, panes and views, page setup, protection,
       floating images and drawings or document properties (PivotTables and in-cell pictures are
-      shared, see above and Ribbon).
+      shared, see above and Ribbon). Closed: the AutoFilter with its criteria, the saved sort,
+      frozen panes, split sizes, the view flags, page setup, print options and sheet protection
+      are shared one setting at a time, document properties and structure protection in
+      `xlsx:book`, and floating PNG, JPEG and GIF pictures up to 4 MB as keyed items with their
+      bytes stored once (`xlsx/collab/settings.ts`, `book.ts`, `picture-spec.ts`). Evidence:
+      `xlsx/collab/share-settings.test.ts` (two-client convergence, per-user undo, malformed
+      entries, older rooms, save and reopen) and `e2e/xlsx/collaboration-settings.spec.ts`. Open:
+      shapes, text boxes, SmartArt, form controls and groups (Group and Ungroup are disabled for
+      charts and pictures while shared), other picture formats and larger pictures, calculation
+      settings, theme and cell styles stay local; zoom, view mode, scroll and selection are each
+      user's own by design.
 - [x] **P2** `dataConsolidate` references (Data > Consolidate sources) are kept as written when
       rows or columns are inserted or deleted on their source sheet. Excel 16 does the same: 19
       inserts and deletes of rows and columns (before, inside and between the sources, whole source

@@ -1,8 +1,8 @@
 // The list-shaped parts of a shared sheet (comments, conditional formats, validations, links,
-// tables, charts, ink, PivotTables) between the model and their shared maps. See part-specs.ts for
-// the mapping.
+// tables, charts, ink, PivotTables, pictures) between the model and their shared maps. See
+// part-specs.ts and picture-spec.ts for the mapping.
 import { formatAddress } from '../address';
-import type { Comment, DrawingObject, InkObject, Worksheet } from '../model';
+import type { Comment, DrawingObject, ImageObject, InkObject, Worksheet } from '../model';
 import { type PartIds, type PartSpec, type PrefixStore, readKeyed, writeKeyed } from './keyed';
 import {
 	chartSpec,
@@ -16,6 +16,7 @@ import {
 } from './part-specs';
 import { pivotShareable } from '../pivot/share-limit';
 import { pivotSpec } from './pivot-spec';
+import { type PictureMedia, pictureShareable, pictureSpec } from './picture-spec';
 import type { ListPart } from './schema';
 
 /** What the sheet's keyed parts need from the binding: item identity and key minting. */
@@ -23,6 +24,8 @@ export interface PartHost {
 	store: (part: ListPart) => PrefixStore;
 	ids: (part: ListPart) => PartIds;
 	mint: () => string;
+	/** The workbook's picture bytes by content hash (floating pictures). */
+	media: PictureMedia;
 	/** Told about each value a peer wrote that reading left out. */
 	refuse?: (part: ListPart, field: string) => void;
 }
@@ -42,8 +45,12 @@ const allReplies = (comments: readonly Comment[]): Reply[] =>
 const inksOf = (sheet: Worksheet): InkObject[] =>
 	sheet.drawings.filter((d): d is InkObject => d.kind === 'ink');
 
+/** The floating pictures a room can carry; any other picture stays with its peer. */
+const picturesOf = (sheet: Worksheet, media: PictureMedia): ImageObject[] =>
+	sheet.drawings.filter((d): d is ImageObject => d.kind === 'image' && pictureShareable(media, d));
+
 /**
- * Writes the object lists of `sheet`; `charts` (charts, ink and PivotTables) is skipped for
+ * Writes the object lists of `sheet`; `charts` (charts, ink, PivotTables, pictures) is skipped for
  * cell-range edits, which cannot touch any of them.
  */
 export function writeSheetParts(
@@ -69,6 +76,7 @@ export function writeSheetParts(
 		);
 	if (options.charts) put('ink', inksOf(sheet), inkSpec);
 	if (options.charts) put('pivots', sheet.pivotTables ?? [], pivotSpec);
+	if (options.charts) put('pictures', picturesOf(sheet, host.media), pictureSpec(host.media));
 }
 
 /**
@@ -161,14 +169,15 @@ export function applySheetParts(
 		}
 		inPlace(sheet.tables)(next);
 	});
-	// Charts and ink keep their slots among the other drawings, in the shared order; extras go last.
+	// Shared drawings keep their slots among the other drawings, in the shared order; extras go last.
 	const slots =
-		(kind: 'chart' | 'ink') =>
+		(owned: readonly DrawingObject[]) =>
 		(next: DrawingObject[]): void => {
+			const mine = new Set(owned);
 			let k = 0;
 			const merged: DrawingObject[] = [];
 			for (const drawing of sheet.drawings) {
-				if (drawing.kind !== kind) merged.push(drawing);
+				if (!mine.has(drawing)) merged.push(drawing);
 				else if (k < next.length) merged.push(next[k++] as DrawingObject);
 			}
 			while (k < next.length) merged.push(next[k++] as DrawingObject);
@@ -177,8 +186,11 @@ export function applySheetParts(
 	const charts = sheet.drawings.filter(
 		(d): d is Extract<DrawingObject, { kind: 'chart' }> => d.kind === 'chart',
 	);
-	swap('charts', charts, chartSpec, slots('chart'));
-	swap('ink', inksOf(sheet), inkSpec, slots('ink'));
+	swap('charts', charts, chartSpec, slots(charts));
+	const inks = inksOf(sheet);
+	swap('ink', inks, inkSpec, slots(inks));
+	const pictures = picturesOf(sheet, host.media);
+	swap('pictures', pictures, pictureSpec(host.media), slots(pictures));
 	// A PivotTable too large to share stays on this peer; only the shared ones are reconciled.
 	const pivots = sheet.pivotTables ?? [];
 	const unshared = pivots.filter((pivot) => !pivotShareable(pivot));

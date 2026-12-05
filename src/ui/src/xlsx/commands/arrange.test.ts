@@ -152,3 +152,29 @@ it('does not group or ungroup charts while the workbook is shared', () => {
 		stop();
 	}
 });
+
+it('does not group or ungroup pictures while the workbook is shared', () => {
+	const ctx = createTestContext();
+	const stop = installCommands(ctx);
+	try {
+		const session = ctx.session()!;
+		const at = (row: number) => ({
+			from: { row, col: 1, rowOffset: 0, colOffset: 0 },
+			ext: { cx: 900000, cy: 500000 },
+		});
+		session.addShape(0, at(1), { kind: 'preset', preset: 'rect', name: 'Box' });
+		session.addImage(0, PNG, 'image/png', at(12), 'Logo');
+		setDrawingSelection(ctx, [0, 1]);
+		expect(ctx.commands.isEnabled('arrange.group')).toBe(true);
+		ctx.collaborationActive = () => true;
+		expect(ctx.commands.isEnabled('arrange.group')).toBe(false);
+		ctx.collaborationActive = () => false;
+		session.groupDrawings(0, [0, 1], 'G');
+		setDrawingSelection(ctx, [0]);
+		expect(ctx.commands.isEnabled('arrange.ungroup')).toBe(true);
+		ctx.collaborationActive = () => true;
+		expect(ctx.commands.isEnabled('arrange.ungroup')).toBe(false);
+	} finally {
+		stop();
+	}
+});

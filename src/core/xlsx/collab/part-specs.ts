@@ -30,11 +30,12 @@ import { isRecord } from './schema';
 type Reply = NonNullable<Comment['replies']>[number];
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-const isText = (v: unknown, max = 32_767): v is string => typeof v === 'string' && v.length <= max;
+export const isText = (v: unknown, max = 32_767): v is string =>
+	typeof v === 'string' && v.length <= max;
 const isIndex = (v: unknown, max: number): v is number =>
 	typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max;
 
-function isRange(raw: unknown): raw is CellRange {
+export function isRange(raw: unknown): raw is CellRange {
 	if (!isRecord(raw) || !isRecord(raw.start) || !isRecord(raw.end)) return false;
 	return (
 		isIndex(raw.start.row, 1_048_575) &&

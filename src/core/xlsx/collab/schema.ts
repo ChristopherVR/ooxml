@@ -5,12 +5,15 @@
 //   xlsx:names   `${sheetKey}!${lower-case name}` -> NameEntry
 //   xlsx:sheets  sheet key -> Y.Map { props, cells, rows, cols, merges }
 //   xlsx:comments, xlsx:replies, xlsx:cf, xlsx:dv, xlsx:links, xlsx:tables, xlsx:charts, xlsx:ink,
-//   xlsx:pivots (PivotTables, see pivot-spec.ts)
+//   xlsx:pivots (PivotTables, see pivot-spec.ts), xlsx:pictures (floating pictures, picture-spec.ts)
 //                `${sheetKey}/${item key}` -> { i, d } (keyed object lists, see part-specs.ts)
+//   xlsx:book    workbook settings: document properties, structure protection (book.ts)
 //   `meta.parts = 1` stamps rooms whose writers share the lists; `meta.ink = 1` those that also
-//   share ink (written by a later build), so ink of an older room's peers is never dropped.
+//   share ink (written by a later build), so ink of an older room's peers is never dropped;
+//   `meta.settings = 1` those that share sheet and workbook settings and floating pictures.
 // A sheet key is a stable id minted by the peer that added the sheet (never its name or index).
-// Inside a sheet: `props` (Y.Map: name, sheetId, order, state, tab, rh, cw), `cells` (`A1` ->
+// Inside a sheet: `props` (Y.Map: name, sheetId, order, state, tab, rh, cw and the settings of
+// settings.ts), `cells` (`A1` ->
 // CellEntry), `rows` (1-based row number -> RowEntry), `cols` (`C:E` span -> ColEntry) and
 // `merges` (`A1:B2` -> true). Entries are plain JSON, so a cell is replaced atomically.
 // A `cache:A1` entry in `cells` can overlay a settled calculation on a matching base cell.
@@ -24,6 +27,8 @@ export const NAMES = 'xlsx:names';
 export const SHEETS = 'xlsx:sheets';
 /** In-cell picture bytes by content hash (cell-pictures.ts); kept out of undo, never deleted. */
 export const MEDIA = 'xlsx:media';
+/** Workbook settings: document properties and structure protection (book.ts). */
+export const BOOK = 'xlsx:book';
 
 export const SHEET_PARTS = ['props', 'cells', 'rows', 'cols', 'merges'] as const;
 
@@ -42,6 +47,7 @@ export const LIST_PARTS = [
 	'charts',
 	'ink',
 	'pivots',
+	'pictures',
 ] as const;
 export type ListPart = (typeof LIST_PARTS)[number];
 export type SheetPart = (typeof SHEET_PARTS)[number];
@@ -53,6 +59,7 @@ export interface SharedWorkbook {
 	sheets: Y.Map<unknown>;
 	parts: Record<ListPart, Y.Map<unknown>>;
 	media: Y.Map<unknown>;
+	book: Y.Map<unknown>;
 }
 
 /** The workbook's top-level maps in `doc`. */
@@ -66,6 +73,7 @@ export function sharedWorkbook(doc: Y.Doc): SharedWorkbook {
 			LIST_PARTS.map((part) => [part, doc.getMap<unknown>(`xlsx:${part}`)]),
 		) as Record<ListPart, Y.Map<unknown>>,
 		media: doc.getMap<unknown>(MEDIA),
+		book: doc.getMap<unknown>(BOOK),
 	};
 }
 
@@ -79,7 +87,12 @@ export const sharedTypes = (shared: SharedWorkbook): Y.Map<unknown>[] => [
 	shared.names,
 	shared.sheets,
 	...LIST_PARTS.map((part) => shared.parts[part]),
+	shared.book,
 ];
+
+/** The name of each map of `sharedTypes`, in the same order. */
+export const SHARED_TOPS = ['meta', 'styles', 'names', 'sheets', ...LIST_PARTS, 'book'] as const;
+export type SharedTop = (typeof SHARED_TOPS)[number];
 
 /** A nested map, or undefined when the entry is missing or malformed. */
 export function childMap(parent: Y.Map<unknown>, key: string): Y.Map<unknown> | undefined {

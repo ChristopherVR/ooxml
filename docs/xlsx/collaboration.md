@@ -33,13 +33,15 @@ While `collaboration` is set, a workbook opened later joins the same room; when 
 - Cell values, formulas (with their cached values), number formats and cell formatting.
 - Sheets: add, rename, move, delete, hide and tab colour.
 - Row heights, column widths, hidden rows and columns, merged cells and defined names.
+- Filters and their criteria, the saved sort, frozen panes, split sizes and the view options (gridlines, headings, zero values, right-to-left, formulas), page setup, print options and sheet protection, each setting on its own; document properties and workbook structure protection.
+- Notes and replies, hyperlinks, conditional formats, data validation, tables, charts, ink, PivotTables and pictures (floating and in cells), each item on its own.
 - Each person's selection, drawn in the others' grids as an outline in their colour with their name, and the people in the session as avatars in the title bar.
 
 Undo (Ctrl+Z, the ribbon and the Quick Access Toolbar) undoes only your own edits while the workbook is shared; a collaborator's work is never reverted. When the connection drops, the editor says so and keeps your edits; they are sent when it returns, and a second notice confirms the reconnection.
 
 ## What is not shared
 
-Notes and replies, hyperlinks, conditional formats, data validation, tables and charts are shared per item (a chart is last-writer-wins). Pictures and other drawings, pivots, filters, freeze panes and other view settings, page setup, protection, document properties and calculation settings stay in each window and are saved from there. Row and column inserts and deletes travel as the cells they move, so a concurrent edit to a moved cell lands at its old address. A formula a collaborator typed with a sheet name that was renamed at the same time keeps the old name. The conflict rules are listed in the `ooxml` repository (`docs/shared/collab.md`).
+When two people change the same item or setting at once, the last change wins, the same in every window. Zoom, Normal and Page Layout view, the scroll position and the selection are each person's own. Shapes, text boxes, SmartArt, form controls and groups, pictures over 4 MB or in a format other than PNG, JPEG or GIF, calculation settings, the theme and cell styles stay in each window and are saved from there; charts and pictures cannot be grouped or ungrouped while the workbook is shared. Row and column inserts and deletes travel as the cells they move, so a concurrent edit to a moved cell lands at its old address. A formula a collaborator typed with a sheet name that was renamed at the same time keeps the old name. The conflict rules are listed in the `ooxml` repository (`docs/shared/collab.md`).
 
 ## What the host owns
 

@@ -5,7 +5,7 @@ export {
 	canUngroupDrawing,
 	nextGroupName,
 } from '../edit/group-drawings';
-export { drawingHasChart } from '../edit/group-tree';
+export { drawingHasChart, drawingHasSharedMember } from '../edit/group-tree';
 export { canReorderGroupChild, type GroupPath } from '../edit/group-order';
 export {
 	canHideDrawing,

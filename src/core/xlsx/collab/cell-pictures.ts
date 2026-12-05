@@ -78,28 +78,50 @@ export class PictureBridge {
 	};
 
 	/**
-	 * The local picture of a shared reference: the bytes are checked as a raster picture of the type
-	 * they claim and stored as a media part of this workbook. Undefined when the reference is
+	 * The content hash of a floating picture's bytes (published to the room by writers), or
+	 * undefined when the room may not carry the picture or its type does not match its bytes.
+	 */
+	hashOfPart = (partName: string, contentType: string): string | undefined => {
+		const bytes = this.workbook.source?.parts.get(partName);
+		const info = bytes && shareableCellPicture(bytes) ? cellPictureInfo(bytes) : undefined;
+		if (!bytes || !info || info.mimeType !== contentType) return undefined;
+		const h = hashOf(bytes);
+		this.parts.set(h, partName);
+		if (this.writable && !this.media.has(h))
+			this.media.set(h, { t: info.mimeType, b: bytes.slice() });
+		return h;
+	};
+
+	/**
+	 * The local media part holding the bytes of hash `h`: the bytes are checked as a raster picture
+	 * of the type they claim and stored as a media part of this workbook. Undefined when the hash is
 	 * malformed or its bytes are missing or refused.
 	 */
-	pictureOf = (raw: unknown): EmbeddedCellPicture | undefined => {
-		if (!isRecord(raw) || typeof raw.h !== 'string' || !/^[0-9a-f]{64}$/.test(raw.h)) return;
-		if (raw.a !== undefined && (typeof raw.a !== 'string' || raw.a.length > 1024)) return;
-		const altText = (raw.a as string | undefined) ?? '';
-		const known = this.parts.get(raw.h);
+	partOfHash = (h: unknown): { partName: string; contentType: string } | undefined => {
+		if (typeof h !== 'string' || !/^[0-9a-f]{64}$/.test(h)) return undefined;
+		const known = this.parts.get(h);
 		const local = known && this.workbook.source?.parts.get(known);
-		if (known && local && hashOf(local) === raw.h) return { partName: known, altText };
-		const entry = this.media.get(raw.h);
+		const localInfo = local && hashOf(local) === h ? cellPictureInfo(local) : undefined;
+		if (known && localInfo) return { partName: known, contentType: localInfo.mimeType };
+		const entry = this.media.get(h);
 		if (!isRecord(entry) || !(entry.b instanceof Uint8Array) || typeof entry.t !== 'string')
 			return undefined;
 		const bytes = entry.b;
-		if (!shareableCellPicture(bytes) || hashOf(bytes) !== raw.h) return undefined;
+		if (!shareableCellPicture(bytes) || hashOf(bytes) !== h) return undefined;
 		const info = cellPictureInfo(bytes);
 		if (!info || info.mimeType !== entry.t) return undefined;
 		const partName = newMediaPart(this.workbook, info.mimeType);
 		this.workbook.source ??= { parts: new Map() };
 		this.workbook.source.parts.set(partName, bytes.slice());
-		this.parts.set(raw.h, partName);
-		return { partName, altText };
+		this.parts.set(h, partName);
+		return { partName, contentType: info.mimeType };
+	};
+
+	/** The local picture of a shared cell reference (see `partOfHash`). */
+	pictureOf = (raw: unknown): EmbeddedCellPicture | undefined => {
+		if (!isRecord(raw)) return;
+		if (raw.a !== undefined && (typeof raw.a !== 'string' || raw.a.length > 1024)) return;
+		const part = this.partOfHash(raw.h);
+		return part && { partName: part.partName, altText: (raw.a as string | undefined) ?? '' };
 	};
 }

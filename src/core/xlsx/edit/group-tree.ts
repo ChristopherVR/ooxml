@@ -191,3 +191,19 @@ export function drawingHasChart(drawing: DrawingObject | undefined): boolean {
 	if (drawing.kind === 'chart') return true;
 	return drawing.kind === 'unsupported' && !!drawing.shape && holdsChart(drawing.shape);
 }
+
+const holdsShared = (shape: ShapeNode): boolean =>
+	shape.kind === 'graphicFrame' ||
+	shape.kind === 'picture' ||
+	(shape.children ?? []).some(holdsShared);
+
+/**
+ * Whether the drawing is shared in collaboration on its own (a chart or a picture) or is a group
+ * holding one: members of a group are not shared, so grouping or ungrouping one while shared would
+ * make it vanish for collaborators.
+ */
+export function drawingHasSharedMember(drawing: DrawingObject | undefined): boolean {
+	if (!drawing) return false;
+	if (drawing.kind === 'chart' || drawing.kind === 'image') return true;
+	return drawing.kind === 'unsupported' && !!drawing.shape && holdsShared(drawing.shape);
+}

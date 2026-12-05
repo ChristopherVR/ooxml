@@ -82,8 +82,10 @@ Excel options, interactions or visual details in that area are implemented.
 6. Pivots beyond the bounded profiles (advanced label and value filters, shared caches, general
    calculated formulas and items, filters on date group items, report captions in other
    languages), sparkline style galleries and
-   individual source-range editing, Power Query execution, and the sheet parts the collaboration
-   mapping does not share yet (see "Import, print and collaboration").
+   individual source-range editing, Power Query execution, and the drawings the collaboration
+   mapping does not share yet (shapes, text boxes, SmartArt, form controls and groups; filters,
+   views, page setup, protection, document properties and floating pictures are shared, see
+   `docs/shared/collab.md`).
 7. Wider formula and clipboard differential coverage. VBA execution, Office.js add-in runtime,
    Power Query and unsupported file formats also prevent whole-product parity.
 8. Filter and sort. The sheet AutoFilter header cells have a drop-down (`grid/filter-buttons.ts`,
