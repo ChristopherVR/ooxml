@@ -23,8 +23,6 @@ function setup() {
 	return { fonts, remeasure, link: () => document.getElementById(fonts.linkId) };
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
-
 afterEach(() => {
 	for (const host of hosts.splice(0)) host.remove();
 	for (const link of document.head.querySelectorAll('link')) link.remove();
@@ -49,20 +47,18 @@ describe('Excel Trust Center font downloads', () => {
 		fonts.setReaderAllows(true);
 		expect(localStorage.getItem(FONT_DOWNLOADS_KEY)).toBe('true');
 		// The request code (and the catalogue) loads on first use, then links the stylesheet.
-		await settle();
+		// Wait for the lazy import rather than a fixed delay, which a loaded CI runner outlasts.
+		await vi.waitFor(() => expect(remeasure).toHaveBeenCalledTimes(1));
 		expect(link()?.getAttribute('href')).toMatch(/^https:\/\/fonts\.googleapis\.com\/css2\?/);
-		expect(remeasure).toHaveBeenCalledTimes(1);
 		// Another editor (or a reload) reads the stored choice.
 		expect(setup().fonts.allowed()).toBe(true);
 		fonts.setReaderAllows(false);
 		expect(localStorage.getItem(FONT_DOWNLOADS_KEY)).toBe('false');
 		expect(link()).toBeNull();
-		await settle();
-		expect(remeasure).toHaveBeenCalledTimes(2);
+		await vi.waitFor(() => expect(remeasure).toHaveBeenCalledTimes(2));
 		// On again: the stylesheet comes back (the earlier wait is not reused).
 		fonts.setReaderAllows(true);
-		await settle();
-		expect(link()).not.toBeNull();
+		await vi.waitFor(() => expect(link()).not.toBeNull());
 	});
 
 	it('lets the host value win and lock the toggle to it', async () => {
@@ -81,7 +77,8 @@ describe('Excel Trust Center font downloads', () => {
 		fonts.apply();
 		expect(fonts.lock()).toBe(true);
 		expect(fonts.allowed()).toBe(true);
-		await settle();
-		expect(link()?.getAttribute('href')).toMatch(/^https:\/\/fonts\.example\/css2\?/);
+		await vi.waitFor(() =>
+			expect(link()?.getAttribute('href')).toMatch(/^https:\/\/fonts\.example\/css2\?/),
+		);
 	});
 });
