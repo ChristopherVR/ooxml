@@ -4,7 +4,7 @@
 import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import type { Workbook, ExternalLink, CellValue } from '../model';
 import { columnLabel } from '../address';
-import type { SourceIndex } from '../read/package';
+import type { SourceIndex } from '../read/source-index';
 import { RelationshipSet, type PackageWriter } from '../write/package-writer';
 import { escapeAttr, escapeText } from '../write/xml-out';
 

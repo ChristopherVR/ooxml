@@ -5,7 +5,7 @@ import { NS, elements, parseXml, type XmlElement } from '../../xml/index';
 import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import { parseAddress } from '../address';
 import { isErrorCode, type CellValue, type ExternalLink, type Workbook } from '../model';
-import { SourceIndex } from '../read/package';
+import { SourceIndex } from '../read/source-index';
 import { att, decodeEscapes } from '../read/xml-util';
 
 /** Most cached cells kept per link, and sheets per link. */

@@ -3,7 +3,7 @@
 // stays byte for byte) and the query tables that use an edited connection follow it.
 import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import type { DataConnection, Workbook } from '../model';
-import type { SourceIndex } from '../read/package';
+import type { SourceIndex } from '../read/source-index';
 import type { PackageWriter } from '../write/package-writer';
 import { escapeAttr } from '../write/xml-out';
 

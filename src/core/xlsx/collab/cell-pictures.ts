@@ -15,10 +15,10 @@ import type { Cell, Workbook } from '../model';
 import {
 	MAX_SHARED_CELL_PICTURE_BYTES,
 	cellPictureInfo,
-	sharedPictureAccepted,
 	embeddedPicture,
 	type EmbeddedCellPicture,
 } from '../rich-values';
+import { sharedPictureAccepted } from '../shared-picture';
 import { isRecord } from './schema';
 
 export { MAX_SHARED_CELL_PICTURE_BYTES };

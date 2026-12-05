@@ -4,7 +4,7 @@
 import { elements, parseXml } from '../../xml/index';
 import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import type { ConnectionKind, DataConnection, Workbook } from '../model';
-import { SourceIndex } from '../read/package';
+import { SourceIndex } from '../read/source-index';
 import { att, boolAttr, numAttr } from '../read/xml-util';
 
 export const MAX_CONNECTIONS = 2_000;

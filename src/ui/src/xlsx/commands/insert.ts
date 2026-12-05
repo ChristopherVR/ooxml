@@ -1,20 +1,20 @@
 // Insert tab: Table, Pictures, Charts, Link, Comment and Symbol.
 import { canCaptureDisplay } from '../../form/display-capture';
 import { captureScreenshotFile } from '../../form/display-clipping';
-import {
-	getCell,
-	IMAGE_EXTENSIONS,
-	pictureAnchorAt,
-	sharedPictureAccepted,
-	type ChartType,
-} from 'ooxml-core/xlsx';
+import { getCell, IMAGE_EXTENSIONS, pictureAnchorAt, type ChartType } from 'ooxml-core/xlsx';
 import { pickMicrosoftForm } from '../../form/microsoft-forms';
 import { pickOfficeIcon } from '../../form/icon-picker';
 import { iconPngFile } from '../../form/local-svg';
 import type { Command } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { icon } from 'ooxml-core/xlsx/ui';
-import { editing, target, sheetLocked, INSERT_CHART_TYPES } from 'ooxml-core/xlsx/ui';
+import {
+	editing,
+	target,
+	sheetLocked,
+	sharedPictureAccepted,
+	INSERT_CHART_TYPES,
+} from 'ooxml-core/xlsx/ui';
 import { cellPictureCommands, insertCellPicture } from './cell-pictures';
 
 /** Picture types the core stores that a browser can also paint. */

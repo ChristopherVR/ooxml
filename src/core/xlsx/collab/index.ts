@@ -29,4 +29,4 @@ export { MAX_SHARED_CELL_PICTURE_BYTES, type PictureRef } from './cell-pictures'
 export type { SharedWorkbook } from './schema';
 export { sharedStyleKey } from './styles';
 export type { WriteScope } from './write';
-export { mergeWorkbookSnapshots } from './merge-snapshots';
+export { mergeWorkbookSnapshots } from './merge-lazy';

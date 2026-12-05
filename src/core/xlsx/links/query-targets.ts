@@ -3,7 +3,7 @@
 import { parseRange, type CellRange } from '../address';
 import { RELATIONSHIP_TYPES } from '../../opc/relationship-types';
 import type { Table, Workbook } from '../model';
-import { SourceIndex } from '../read/package';
+import { SourceIndex } from '../read/source-index';
 
 export type GrowShrink = 'insertDelete' | 'insertClear' | 'overwriteClear';
 

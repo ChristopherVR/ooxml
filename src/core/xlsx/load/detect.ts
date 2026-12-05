@@ -13,7 +13,6 @@ import {
 import type { Workbook } from '../model';
 import { loadXlsx, type XlsxLoadLimits } from '../read/index';
 import { resolveLoadLimits } from '../read/limits';
-import { saveXlsx } from '../write/index';
 import { csvToWorkbook, sheetNameFromFileName, sheetToCsv } from './csv';
 import type { CsvImportOptions } from './csv-import';
 import { loadLegacyXls } from './legacy-xls';
@@ -256,7 +255,8 @@ export async function saveWorkbook(
 		return saveOdsWorkbook(workbook, options.ods);
 	}
 	if (format === 'xlsx') {
-		const bytes = await saveXlsx(workbook);
+		// The writer loads on first save, so opening a workbook does not download it.
+		const bytes = await (await import('../write/index')).saveXlsx(workbook);
 		if (options.password === undefined) return bytes;
 		return encryptOoxmlPackage(bytes, options.password, options.encryption ?? {});
 	}

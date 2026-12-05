@@ -2,7 +2,7 @@
 // the ranges it asks of each, and rewriting the link index when a link is removed.
 import { safeTokens } from '../formula/ref-text';
 import type { Workbook } from '../model';
-import { SourceIndex } from '../read/package';
+import { SourceIndex } from '../read/source-index';
 
 const BOOK_PREFIX = /^('?)\[(\d+)\]/;
 
