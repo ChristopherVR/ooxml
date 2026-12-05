@@ -4,6 +4,13 @@ export interface PrintParagraphPosition {
 	start: number;
 	end: number;
 }
+interface CachedRenderedLine {
+	line: HTMLElement;
+	id: string;
+	repeated: boolean;
+	page: HTMLElement;
+}
+
 /** Index immutable editor documents and immutable page render roots independently. */
 export class PrintEditingIndex {
 	private doc: DocumentNode | undefined;
@@ -13,16 +20,19 @@ export class PrintEditingIndex {
 	private positions = new Map<string, PrintParagraphPosition>();
 	private byBlock = new Map<string, HTMLElement[]>();
 	private lines: HTMLElement[] = [];
-	private renderedLines: HTMLElement[] = [];
+	private renderedLines: CachedRenderedLine[] = [];
 	private pageLines = new Map<HTMLElement, HTMLElement[]>();
 	private linePositions = new Map<HTMLElement, number>();
 	constructor(private readonly pages: HTMLElement) {}
 	update(doc: DocumentNode): void {
 		const documentChanged = this.doc !== doc;
+		let idsChanged = false;
 		if (documentChanged) {
+			const prevSize = this.positions.size;
+			const prevPositions = this.positions;
 			this.doc = doc;
 			this.paragraphs = [];
-			this.positions.clear();
+			this.positions = new Map();
 			doc.descendants((node, pos) => {
 				if (node.type.name !== 'paragraph') return true;
 				const paragraph = {
@@ -31,40 +41,52 @@ export class PrintEditingIndex {
 					end: pos + 1 + node.content.size,
 				};
 				this.paragraphs.push(paragraph);
-				if (!this.positions.has(paragraph.id)) this.positions.set(paragraph.id, paragraph);
+				if (!this.positions.has(paragraph.id)) {
+					this.positions.set(paragraph.id, paragraph);
+					if (!prevPositions.has(paragraph.id)) idsChanged = true;
+				}
 				return false;
 			});
+			if (this.positions.size !== prevSize) idsChanged = true;
 		}
 		const root = this.pages.firstElementChild;
 		const renderVersion = (root as HTMLElement | null)?.dataset.renderVersion;
 		const renderChanged = root !== this.root || renderVersion !== this.renderVersion;
-		if (!documentChanged && !renderChanged) return;
-		if (renderChanged)
-			this.renderedLines = [
-				...this.pages.querySelectorAll<HTMLElement>('.dve-print-line[data-block-id]'),
-			];
+		if (!renderChanged && !idsChanged) return;
+		if (renderChanged) {
+			const nodes = this.pages.querySelectorAll<HTMLElement>('.dve-print-line[data-block-id]');
+			this.renderedLines = [];
+			for (let i = 0; i < nodes.length; i++) {
+				const line = nodes[i]!;
+				this.renderedLines.push({
+					line,
+					id: line.dataset.blockId!,
+					// A repeated table header row is a copy of the row on its first page: the caret and
+					// selection belong to that original, never to the copies drawn on later pages.
+					repeated: Boolean(line.closest('[data-repeated="true"]')),
+					page: line.closest<HTMLElement>('.dve-print-page') ?? this.pages,
+				});
+			}
+		}
 		this.root = root;
 		this.renderVersion = renderVersion;
 		this.byBlock.clear();
 		this.pageLines.clear();
 		this.linePositions.clear();
 		this.lines = [];
-		for (const line of this.renderedLines) {
-			const id = line.dataset.blockId!;
-			if (!this.positions.has(id)) continue;
-			// A repeated table header row is a copy of the row on its first page: the caret and
-			// selection belong to that original, never to the copies drawn on later pages.
-			if (!line.closest('[data-repeated="true"]')) {
-				const block = this.byBlock.get(id) ?? [];
-				block.push(line);
-				this.byBlock.set(id, block);
+		for (let i = 0; i < this.renderedLines.length; i++) {
+			const entry = this.renderedLines[i]!;
+			if (!this.positions.has(entry.id)) continue;
+			if (!entry.repeated) {
+				const block = this.byBlock.get(entry.id) ?? [];
+				block.push(entry.line);
+				this.byBlock.set(entry.id, block);
 			}
-			const page = line.closest<HTMLElement>('.dve-print-page') ?? this.pages;
-			const pageRows = this.pageLines.get(page) ?? [];
-			pageRows.push(line);
-			this.pageLines.set(page, pageRows);
-			this.linePositions.set(line, this.lines.length);
-			this.lines.push(line);
+			const pageRows = this.pageLines.get(entry.page) ?? [];
+			pageRows.push(entry.line);
+			this.pageLines.set(entry.page, pageRows);
+			this.linePositions.set(entry.line, this.lines.length);
+			this.lines.push(entry.line);
 		}
 	}
 	position(id: string, offset: number): number | undefined {

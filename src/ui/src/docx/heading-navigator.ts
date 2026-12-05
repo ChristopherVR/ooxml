@@ -17,7 +17,6 @@ export class HeadingNavigator {
 	private readonly tree = document.createElement('div');
 	private readonly empty = document.createElement('p');
 	private readonly collapsed = new Set<string>();
-	private signature = '';
 	private locale: EditorLocale = 'en';
 	private entries: ReturnType<typeof tocEntries> = [];
 	private selected = -1;
@@ -50,23 +49,45 @@ export class HeadingNavigator {
 		if (open) this.sync(this.locale);
 	}
 
+	private lastSyncedModel: unknown;
+	private lastSyncedLocale: EditorLocale | undefined;
+
 	sync(locale: EditorLocale): void {
 		this.locale = locale;
 		if (!this.isOpen) return;
-		this.element.setAttribute('aria-label', translate(locale, 'Navigation pane'));
-		this.title.textContent = translate(locale, 'Headings');
-		this.tree.setAttribute('aria-label', translate(locale, 'Headings'));
-		this.closeButton.setAttribute('aria-label', translate(locale, 'Close navigation pane'));
-		this.entries = tocEntries(this.host.model(), ' TOC \\o "1-9" ');
-		this.empty.textContent = translate(
-			locale,
-			'Apply a heading style to see document headings here.',
-		);
-		this.empty.hidden = this.entries.length > 0;
-		const signature = JSON.stringify([locale, this.entries]);
-		if (signature !== this.signature) {
-			this.signature = signature;
-			this.rebuild();
+		const model = this.host.model();
+		const localeChanged = locale !== this.lastSyncedLocale;
+		if (localeChanged) {
+			this.element.setAttribute('aria-label', translate(locale, 'Navigation pane'));
+			this.title.textContent = translate(locale, 'Headings');
+			this.tree.setAttribute('aria-label', translate(locale, 'Headings'));
+			this.closeButton.setAttribute('aria-label', translate(locale, 'Close navigation pane'));
+			this.empty.textContent = translate(
+				locale,
+				'Apply a heading style to see document headings here.',
+			);
+			this.lastSyncedLocale = locale;
+		}
+		if (model !== this.lastSyncedModel || localeChanged) {
+			this.lastSyncedModel = model;
+			const nextEntries = tocEntries(model, ' TOC \\o "1-9" ');
+			const same =
+				!localeChanged &&
+				nextEntries.length === this.entries.length &&
+				nextEntries.every((entry, i) => {
+					const prev = this.entries[i];
+					return (
+						prev !== undefined &&
+						prev.blockId === entry.blockId &&
+						prev.level === entry.level &&
+						prev.text === entry.text
+					);
+				});
+			this.entries = nextEntries;
+			this.empty.hidden = this.entries.length > 0;
+			if (!same) {
+				this.rebuild();
+			}
 		}
 		this.mark();
 	}

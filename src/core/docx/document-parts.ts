@@ -177,6 +177,41 @@ export async function parseDocumentParts(
 	);
 	const cache = new Map<string, Block[]>();
 	const fieldMarkup = { seen: false };
+	// Pre-read all unique header/footer parts and footnotes/endnotes in parallel.
+	const mainPart = mainDocumentPart(zip);
+	const uniqueSlotPaths = new Set<string>();
+	for (const { headerRefs, footerRefs } of raw) {
+		for (const ref of [...headerRefs, ...footerRefs]) {
+			const rel = relationships.get(ref.rId);
+			if (!rel || rel.mode === 'External') continue;
+			uniqueSlotPaths.add(resolvePartPath(mainPart, rel.target));
+		}
+	}
+	const footnotesPath = documentPartPath(relationships, 'footnotes', 'word/footnotes.xml');
+	const endnotesPath = documentPartPath(relationships, 'endnotes', 'word/endnotes.xml');
+	const slotPathList = [...uniqueSlotPaths];
+	const [slotReads, footnotesXml, endnotesXml] = await Promise.all([
+		Promise.all(
+			slotPathList.map(async (path) => {
+				const [xml, context] = await Promise.all([
+					readPart(zip, path),
+					partContext(zip, path, drawings),
+				]);
+				return { path, xml, context };
+			}),
+		),
+		readPart(zip, footnotesPath),
+		readPart(zip, endnotesPath),
+	]);
+	for (const { path, xml, context } of slotReads) {
+		if (xml === undefined) continue;
+		if (FIELD_MARKUP.test(xml)) fieldMarkup.seen = true;
+		const root = parseReadOnly(xml).documentElement;
+		const parsed = withParseWarnings(warnings, () =>
+			parseBlocksFromContainer(root, `${path.replace(/[^a-z0-9]+/gi, '')}-`, context),
+		);
+		cache.set(path, parsed);
+	}
 	const sections: SectionProperties[] = [];
 	for (const { headerRefs, footerRefs, ...rest } of raw) {
 		const headers = await resolveSlots(
@@ -199,21 +234,20 @@ export async function parseDocumentParts(
 		);
 		sections.push({ ...rest, ...(headers ? { headers } : {}), ...(footers ? { footers } : {}) });
 	}
-	const footnotesPath = documentPartPath(relationships, 'footnotes', 'word/footnotes.xml');
-	const endnotesPath = documentPartPath(relationships, 'endnotes', 'word/endnotes.xml');
-	const footnotesXml = await readPart(zip, footnotesPath);
-	const endnotesXml = await readPart(zip, endnotesPath);
 	const notesParser = async (path: string) => {
 		const context = await partContext(zip, path, drawings);
 		return (container: XmlElement, prefix: string) =>
 			withParseWarnings(warnings, () => parseBlocksFromContainer(container, prefix, context));
 	};
-	const footnotes = footnotesXml
-		? parseNotesPart(footnotesXml, 'footnote', await notesParser(footnotesPath))
-		: undefined;
-	const footnoteSeparators = footnotesXml
-		? parseFootnoteSeparators(footnotesXml, await notesParser(footnotesPath))
-		: undefined;
+	const footnotesParse = footnotesXml ? await notesParser(footnotesPath) : undefined;
+	const footnotes =
+		footnotesXml && footnotesParse
+			? parseNotesPart(footnotesXml, 'footnote', footnotesParse)
+			: undefined;
+	const footnoteSeparators =
+		footnotesXml && footnotesParse
+			? parseFootnoteSeparators(footnotesXml, footnotesParse)
+			: undefined;
 	const endnotes = endnotesXml
 		? parseNotesPart(endnotesXml, 'endnote', await notesParser(endnotesPath))
 		: undefined;
