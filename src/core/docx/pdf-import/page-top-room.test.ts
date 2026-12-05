@@ -48,4 +48,19 @@ describe('PDF import: the room above the first line of a page (#737)', () => {
 		);
 		expect(paragraphProperties(xml, 'Paragraph starting lower down.')).not.toMatch(/w:before=/);
 	});
+
+	it('leaves the room to the flow when the page that starts lower is full', async () => {
+		// Page 3 starts 42 pt below the top of the text area and runs down to the bottom margin:
+		// kept, the room above would push its last lines onto a fourth page.
+		const xml = await documentXml(
+			a4Pdf([
+				lines(48, 760, 'Full'),
+				lines(12, 760, 'Short'),
+				text(70.8, 718, 'Part starting lower down.') + lines(44, 703.5, 'Part'),
+			]),
+		);
+		const pPr = paragraphProperties(xml, 'Part starting lower down.');
+		expect(pPr).toContain('<w:pageBreakBefore/>');
+		expect(pPr).not.toMatch(/w:before=/);
+	});
 });
