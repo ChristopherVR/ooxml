@@ -59,6 +59,9 @@ function snapshot(
 	const texts: string[] = [];
 	const used: [row: number, col: number, text: string][] = [];
 	let offset = 0;
+	let usedSorted = true;
+	let prevRow = -1;
+	let prevCol = -1;
 	for (const [row, contents] of sheet.rows) {
 		for (const [col, cell] of contents) {
 			cells[offset++] = row;
@@ -69,6 +72,9 @@ function snapshot(
 				cells[offset++] = KIND_TEXT;
 				cells[offset++] = texts.length;
 				texts.push(text);
+				if (usedSorted && (row < prevRow || (row === prevRow && col < prevCol))) usedSorted = false;
+				prevRow = row;
+				prevCol = col;
 				used.push([row, col, text]);
 				continue;
 			}
@@ -79,8 +85,16 @@ function snapshot(
 		}
 	}
 	// The writer visits rows and columns in ascending order whatever the model's map order is.
-	used.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-	const order = [...new Set(used.map((entry) => entry[2]))];
+	if (!usedSorted) used.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+	const seen = new Set<string>();
+	const order: string[] = [];
+	for (let i = 0; i < used.length; i++) {
+		const t = used[i]![2];
+		if (!seen.has(t)) {
+			seen.add(t);
+			order.push(t);
+		}
+	}
 	return { cells, texts, order };
 }
 

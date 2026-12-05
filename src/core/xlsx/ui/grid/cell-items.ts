@@ -179,6 +179,17 @@ export function buildItems(input: BuildInput): CellItem[] {
 	}
 	const firstCol = cols[0] ?? 0;
 	const lastCol = cols[cols.length - 1] ?? firstCol;
+	const viewLeft = input.metrics.colLeft(firstCol);
+	const viewRight = input.metrics.colLeft(lastCol + 1);
+	const checkOverflowCell = (row: number, col: number, cell: { value: unknown }): void => {
+		if (typeof cell.value !== 'string' || cell.value === '') return;
+		const view = input.view(row, col);
+		if (!view?.overflow) return;
+		const item = makeItem(input, row, col, view, undefined);
+		const left = item.x + item.textLeft;
+		const right = left + item.textWidth;
+		if (item.overflowing && right > viewLeft && left < viewRight) out.push(item);
+	};
 	for (const row of rows) {
 		for (const col of cols) {
 			if (merges.length && covered(row, col)) continue;
@@ -188,18 +199,23 @@ export function buildItems(input: BuildInput): CellItem[] {
 		// Text stored outside the painted columns may still spill into them.
 		const stored = sheet.rows.get(row);
 		if (!stored) continue;
-		for (const [col, cell] of stored) {
-			if (col >= firstCol && col <= lastCol) continue;
-			if (typeof cell.value !== 'string' || cell.value === '') continue;
-			if (Math.abs(col < firstCol ? firstCol - col : col - lastCol) > 64) continue;
-			const view = input.view(row, col);
-			if (!view?.overflow) continue;
-			const item = makeItem(input, row, col, view, undefined);
-			const left = item.x + item.textLeft;
-			const right = left + item.textWidth;
-			const viewLeft = input.metrics.colLeft(firstCol);
-			const viewRight = input.metrics.colLeft(lastCol + 1);
-			if (item.overflowing && right > viewLeft && left < viewRight) out.push(item);
+		if (stored.size > 128) {
+			const minProbe = Math.max(0, firstCol - 64);
+			for (let col = minProbe; col < firstCol; col++) {
+				const cell = stored.get(col);
+				if (cell) checkOverflowCell(row, col, cell);
+			}
+			const maxProbe = lastCol + 64;
+			for (let col = lastCol + 1; col <= maxProbe; col++) {
+				const cell = stored.get(col);
+				if (cell) checkOverflowCell(row, col, cell);
+			}
+		} else {
+			for (const [col, cell] of stored) {
+				if (col >= firstCol && col <= lastCol) continue;
+				if (Math.abs(col < firstCol ? firstCol - col : col - lastCol) > 64) continue;
+				checkOverflowCell(row, col, cell);
+			}
 		}
 	}
 	return out;

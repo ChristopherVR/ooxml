@@ -34,18 +34,38 @@ export function deleteCell(sheet: Worksheet, row: number, col: number): void {
 export const isEmptyCell = (cell: Cell | undefined): boolean =>
 	!cell || (cell.value === null && !cell.formula && !cell.styleId && !cell.richText);
 
+/** Whether a map's numeric keys are already in strictly ascending insertion order. */
+function isAscendingKeys(map: ReadonlyMap<number, unknown>): boolean {
+	let prev = -Infinity;
+	for (const key of map.keys()) {
+		if (key < prev) return false;
+		prev = key;
+	}
+	return true;
+}
+
 /** Visits every stored cell in row-major order. */
 export function forEachCell(
 	sheet: Worksheet,
 	visit: (cell: Cell, row: number, col: number) => void,
 ): void {
-	for (const row of [...sheet.rows.keys()].sort((a, b) => a - b)) {
-		const cells = sheet.rows.get(row);
-		if (!cells) continue;
+	const visitRow = (row: number, cells: ReadonlyMap<number, Cell>): void => {
+		if (isAscendingKeys(cells)) {
+			for (const [col, cell] of cells) visit(cell, row, col);
+			return;
+		}
 		for (const col of [...cells.keys()].sort((a, b) => a - b)) {
 			const cell = cells.get(col);
 			if (cell) visit(cell, row, col);
 		}
+	};
+	if (isAscendingKeys(sheet.rows)) {
+		for (const [row, cells] of sheet.rows) visitRow(row, cells);
+		return;
+	}
+	for (const row of [...sheet.rows.keys()].sort((a, b) => a - b)) {
+		const cells = sheet.rows.get(row);
+		if (cells) visitRow(row, cells);
 	}
 }
 
