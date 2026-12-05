@@ -55,6 +55,7 @@ import { paintPrintHeaders } from './paint-header';
 import { paintMergedBorders } from './paint-merged-borders';
 import { pdfGridMetrics } from './print-metrics';
 import { excelPrintPages } from './print-pages';
+import { nearestCellLeftOf, overflowEndColumn, overflowPrintEnd } from './print-overflow';
 import { calcTableStyles } from '../layout/table-style';
 import { calcPivotPrint } from './calc-pivot-print';
 import { calcCompactCells, calcCompactReports, calcCompactText } from './calc-pivot-compact';
@@ -265,11 +266,27 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 			workbook.definedNames.some(
 				(entry) => entry.localSheet === index && entry.name === '_xlnm.Print_Area',
 			);
-		// A worksheet with no explicit print area includes drawings beyond its used cells.
-		let printWorkbook = workbook;
-		if (printBounds.length && !explicitPrintArea) {
-			const used = printRange(workbook, index);
-			const end = { row: used?.end.row ?? 0, col: used?.end.col ?? 0 };
+		// A worksheet with no explicit print area includes drawings beyond its used cells, and in
+		// Excel the text its last cells overflow into empty columns.
+		const used = explicitPrintArea ? undefined : printRange(workbook, index);
+		const overflow =
+			used && !calcProfile
+				? overflowPrintEnd(
+						sheet,
+						metrics,
+						used.end.col,
+						(row, col) =>
+							cellView(printValues, index, row, col, undefined, {
+								...(numberLocale && { numberLocale }),
+							}),
+						fonts,
+					)
+				: undefined;
+		const overflowEnd = overflow?.endCol;
+		const overflows = used !== undefined && overflowEnd !== undefined && overflowEnd > used.end.col;
+		const projectedWorkbook = (endCol?: number): Workbook => {
+			if ((!printBounds.length && endCol === undefined) || explicitPrintArea) return workbook;
+			const end = { row: used?.end.row ?? 0, col: Math.max(used?.end.col ?? 0, endCol ?? 0) };
 			for (const bounds of printBounds) {
 				end.row = Math.max(end.row, metrics.rowAt(Math.max(0, bounds.y + bounds.h - 0.01)));
 				end.col = Math.max(end.col, metrics.colAt(Math.max(0, bounds.x + bounds.w - 0.01)));
@@ -278,23 +295,39 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 				...sheet,
 				pageSetup: { ...sheet.pageSetup, printArea: { start: { row: 0, col: 0 }, end } },
 			};
-			printWorkbook = {
+			return {
 				...workbook,
 				sheets: workbook.sheets.map((candidate, i) => (i === index ? projected : candidate)),
 			};
+		};
+		const paginate = (book: Workbook) =>
+			paginateWorksheet(book, index, metrics, {
+				wholeScalePercent: calcProfile,
+				...(options.defaultPaperSize !== undefined && {
+					defaultPaperSize: options.defaultPaperSize,
+				}),
+			});
+		let printWorkbook = projectedWorkbook(overflows ? overflowEnd : undefined);
+		let layout: PrintLayout;
+		try {
+			layout = paginate(printWorkbook);
+		} catch (error) {
+			// The overflow columns must not push a sheet past the page limit it printed within.
+			if (!overflows) throw error;
+			printWorkbook = projectedWorkbook();
+			layout = paginate(printWorkbook);
+			warn('Text overflowing past the last used column was cut: its pages exceed the page limit.');
 		}
-		const layout = paginateWorksheet(printWorkbook, index, metrics, {
-			wholeScalePercent: calcProfile,
-			...(options.defaultPaperSize !== undefined && {
-				defaultPaperSize: options.defaultPaperSize,
-			}),
-		});
 		const calcFirstNumber = calcProfile
 			? sheet.pageSetup?.firstPageNumber || nextCalcPage
 			: undefined;
 		// Excel prints every page of a print area, and drops the blank pages ending a used range.
+		// A page that only the text of an overflowing cell reaches is printed too.
 		if (!calcProfile && !explicitPrintArea)
-			layout.pages = excelPrintPages(workbook, sheet, metrics, layout.pages, printBounds);
+			layout.pages = excelPrintPages(workbook, sheet, metrics, layout.pages, [
+				...printBounds,
+				...(overflow?.boxes ?? []),
+			]);
 		if (calcProfile) {
 			layout.pages = calcPrintPages(workbook, sheet, metrics, layout.pages, printBounds);
 			firstCalcLayout ??= layout;
@@ -521,6 +554,27 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 							};
 							textCells.push({ c, col, view, box: mergedBox, clip: box });
 						} else textCells.push({ c, col, view, box });
+					}
+				}
+				// Excel continues text that overflows across the left edge of the page, in a print area too,
+				// where the text of a cell left of the area runs into it.
+				const before = firstCol >= 0 && !calcProfile ? printed.columns[firstCol]! : undefined;
+				const source =
+					before !== undefined && !merges.at(row, before)
+						? nearestCellLeftOf(sheet, row, before)
+						: undefined;
+				if (source !== undefined && !metrics.isColHidden(source)) {
+					const view = viewAt(row, source, false);
+					const reach = overflowEndColumn(sheet, metrics, row, source, view, fonts);
+					if (reach !== undefined && reach >= before!) {
+						const shift = metrics.colLeft(before!) - metrics.colLeft(source);
+						const box = {
+							x: x[firstCol]! - shift,
+							y: y[r]!,
+							w: metrics.colWidth(source),
+							h: y[r + 1]! - y[r]!,
+						};
+						textCells.unshift({ c: firstCol, col: source, view, box });
 					}
 				}
 				for (const { c, col, view, box, clip, spillRight: pivotSpill } of textCells) {
