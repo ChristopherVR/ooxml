@@ -206,6 +206,30 @@ describe('resolveTableAutofit', () => {
 		expect(resolved.rows[1]!.cells[1]!.widthPx).toBeCloseTo(7516 / 15, 5);
 	});
 
+	it('keeps a column that only merged cells cover when every row reaches the last column', () => {
+		const cell = (id: string, widthTwips: number, gridSpan = 1) => ({
+			paragraphs: [paragraph(id, 'text')],
+			padding,
+			preferredWidthPx: widthTwips / 15,
+			gridSpan,
+		});
+		// Column 3 (180 twips) is only ever the end of a two-column span or the start of another.
+		const source: LayoutTable = {
+			kind: 'table',
+			id: 't',
+			autofit: { columns: 4, widthPx: 9884 / 15 },
+			rows: [
+				{ cells: [cell('a', 6104), cell('b', 2160, 2), cell('c', 1620)] },
+				{ cells: [cell('d', 9884, 4)] },
+				{ cells: [cell('e', 6104), cell('f', 1980), cell('g', 1800, 2)] },
+			],
+		};
+		const resolved = resolveTableAutofit(source, 700, courier);
+		expect(resolved.widthPx).toBeCloseTo(9884 / 15, 5);
+		expect(resolved.rows[0]!.cells[2]!.widthPx).toBeCloseTo(1620 / 15, 5);
+		expect(resolved.rows[2]!.cells[2]!.widthPx).toBeCloseTo(1800 / 15, 5);
+	});
+
 	it('keeps the preferred grid under a no-wrap span even when one column is always merged', () => {
 		const cell = (id: string, width: number, gridSpan = 1, noWrap = false) => ({
 			paragraphs: [paragraph(id, id)],
