@@ -8,7 +8,8 @@ const XML_MARKUP =
 const ATTRIBUTE = /(\s)([^\s=/'"<>]+)(\s*=\s*)(["'])([\s\S]*?)\4/g;
 
 export function normalizeStrictMarkup(xml: string): string {
-	return xml.includes('http://purl.oclc.org/ooxml/') ? mapMarkup(xml, normalizeNamespaceUri) : xml;
+	// A cheap skip on the Strict namespaces' path; normalizeNamespaceUri maps exact URIs only.
+	return xml.includes('/ooxml/') ? mapMarkup(xml, normalizeNamespaceUri) : xml;
 }
 
 const strictPackageUri = (uri: string): string =>

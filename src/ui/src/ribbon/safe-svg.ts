@@ -10,6 +10,17 @@
  */
 const BLOCKED_ELEMENTS = new Set(['script', 'foreignobject', 'iframe', 'object', 'embed']);
 
+/**
+ * An event handler, or a URL a browser would run as script: `javascript:` and `vbscript:` (even
+ * with whitespace or control characters inside the scheme, which browsers skip) and `data:` other
+ * than a picture.
+ */
+function isUnsafeAttribute(attribute: Attr): boolean {
+	if (/^on/iu.test(attribute.name)) return true;
+	const value = attribute.value.replace(/[\u0000-\u0020\u007f-\u009f\u200b-\u200d\ufeff]/gu, '');
+	return /^(?:javascript|vbscript):/iu.test(value) || /^data:(?!image\/)/iu.test(value);
+}
+
 export function parseSvgPreview(doc: Document, svg: string): Element | null {
 	const Parser = doc.defaultView?.DOMParser ?? globalThis.DOMParser;
 	if (typeof Parser !== 'function') return null;
@@ -23,11 +34,9 @@ export function parseSvgPreview(doc: Document, svg: string): Element | null {
 			continue;
 		}
 		for (const attribute of Array.from(node.attributes))
-			if (/^on/iu.test(attribute.name) || /^\s*javascript:/iu.test(attribute.value))
-				node.removeAttribute(attribute.name);
+			if (isUnsafeAttribute(attribute)) node.removeAttribute(attribute.name);
 	}
 	for (const attribute of Array.from(root.attributes))
-		if (/^on/iu.test(attribute.name) || /^\s*javascript:/iu.test(attribute.value))
-			root.removeAttribute(attribute.name);
+		if (isUnsafeAttribute(attribute)) root.removeAttribute(attribute.name);
 	return doc.importNode(root, true);
 }

@@ -123,7 +123,7 @@ for (const [index, item] of cases.entries()) {
 	const fill = `<a:blipFill xmlns:a="${a}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ${item.attributes ?? ''}><a:blip r:embed="rIdPicture">${item.effects}</a:blip>${item.crop ?? ''}${item.layout}</a:blipFill>`;
 	const slide = `ppt/slides/slide${index + 1}.xml`;
 	let xml = await archive.file(slide)!.async('string');
-	const shape = `<p:sp><p:nvSpPr><p:cNvPr id="2" name="${item.id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm rot="${(item.rotation ?? 0) * 60000}"><a:off x="914400" y="914400"/><a:ext cx="1828800" cy="1219200"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${fill.replace('<a:blipFill', '<a:blipFill')}</p:spPr></p:sp>`;
+	const shape = `<p:sp><p:nvSpPr><p:cNvPr id="2" name="${item.id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm rot="${(item.rotation ?? 0) * 60000}"><a:off x="914400" y="914400"/><a:ext cx="1828800" cy="1219200"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${fill}</p:spPr></p:sp>`;
 	xml = xml.replace('</p:spTree>', `${shape}</p:spTree>`);
 	archive.file(slide, xml);
 	const rel = `ppt/slides/_rels/slide${index + 1}.xml.rels`;

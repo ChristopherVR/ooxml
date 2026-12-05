@@ -73,7 +73,7 @@ export function buildIsolatedTemplate(
 	});
 	for (let i = elements.length - 1; i > 0; i--) if (counted[i]) counted[parents[i]!] = true;
 
-	const nonce = `p${Math.random().toString(36).slice(2)}`;
+	const nonce = `p${crypto.randomUUID().replaceAll('-', '')}`;
 	const candidates = new Set<number>();
 	elements.forEach((el, i) => {
 		const parent = el.parentElement;
