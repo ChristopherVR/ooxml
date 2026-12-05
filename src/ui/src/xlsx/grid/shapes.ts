@@ -27,6 +27,7 @@ export function paintShape(
 	box: { w: number; h: number },
 	idPrefix: string,
 	member?: NonNullable<Parameters<typeof shapeSvg>[3]>['member'],
+	picture?: NonNullable<Parameters<typeof shapeSvg>[3]>['picture'],
 ): void {
 	node.classList.add('xg-shape');
 	node.setAttribute('aria-label', shape.description || shape.name || '');
@@ -39,6 +40,7 @@ export function paintShape(
 			idPrefix,
 			equations,
 			...(member ? { member } : {}),
+			...(picture ? { picture } : {}),
 		}),
 	);
 	node.setAttribute('role', equations.length ? 'group' : 'img');

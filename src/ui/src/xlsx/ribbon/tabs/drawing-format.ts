@@ -5,13 +5,32 @@ import { arrangeGroup } from './arrange';
 
 const button = (command: string): RibbonControl => ({ kind: 'button', command, size: 'large' });
 const shapes = (command: string): RibbonControl => shapeGallery(command);
-const effects = (label: string, command: DrawingFormatAction): RibbonControl => ({
+const effects = (label: string, command: DrawingFormatAction, shape = false): RibbonControl => ({
 	kind: 'menu',
 	label,
 	size: 'large',
 	items: [
 		{ command, label: 'Drop Shadow', arg: true },
 		{ command, label: 'No Shadow', arg: false },
+		// Shapes also take the other Office effects (Excel's Shape Effects submenus, one pick each).
+		...(shape
+			? [
+					{
+						command,
+						label: 'Inner Shadow',
+						arg: { effect: 'innerShadow', preset: 'insideTopLeft' },
+					},
+					{ separator: true as const },
+					{ command, label: 'Glow', arg: { effect: 'glow', preset: '8:accent1' } },
+					{ command, label: 'No Glow', arg: { effect: 'glow', preset: null } },
+					{ separator: true as const },
+					{ command, label: 'Soft Edges', arg: { effect: 'softEdge', preset: '5' } },
+					{ command, label: 'No Soft Edges', arg: { effect: 'softEdge', preset: null } },
+					{ separator: true as const },
+					{ command, label: 'Reflection', arg: { effect: 'reflection', preset: 'halfTouching' } },
+					{ command, label: 'No Reflection', arg: { effect: 'reflection', preset: null } },
+				]
+			: []),
 	],
 });
 
@@ -98,7 +117,7 @@ export function shapeFormatTab(): RibbonTab {
 					},
 					button('drawing.shape-fill'),
 					button('drawing.shape-outline'),
-					effects('Shape Effects', 'drawing.shape-effects'),
+					effects('Shape Effects', 'drawing.shape-effects', true),
 				],
 			},
 			{

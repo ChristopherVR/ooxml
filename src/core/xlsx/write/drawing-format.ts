@@ -1,5 +1,9 @@
 import { drawingEffectXml, drawingEffectsXml } from '../../drawingml/drawing-effects';
-import type { DrawingEffectList, DrawingOuterShadow } from '../../drawingml/effect-model';
+import type {
+	DrawingEffect,
+	DrawingEffectList,
+	DrawingOuterShadow,
+} from '../../drawingml/effect-model';
 import type { DrawingFill, DrawingLine } from '../../drawingml/types';
 import { drawingFillXml } from '../../drawingml/write-fill';
 import { drawingLineXml } from '../../drawingml/write-line';
@@ -32,6 +36,8 @@ export interface DrawingFrameFormat {
 	line?: DrawingLine | null;
 	effects?: DrawingEffectList | null;
 	shadow?: DrawingOuterShadow | null;
+	/** Single effects set (or cleared, null) in the existing list, keeping the others. */
+	effectSlots?: Partial<Record<EffectSlot, DrawingEffect | null>>;
 	scene3d?: DrawingTextScene3D | null;
 	shape3d?: DrawingTextShape3D | null;
 	style?: CompleteStyleRefs;
@@ -100,20 +106,29 @@ export function applyDrawingFrameFormat(node: XmlElement, format: DrawingFrameFo
 		if (old) node.replaceChild(style, old);
 		else node.insertBefore(style, props.nextSibling);
 	}
-	if (format.shadow === undefined) return;
+	const slots: [string, DrawingEffect | null][] = Object.entries(format.effectSlots ?? {}).map(
+		([kind, effect]) => [SLOT_TAGS[kind as EffectSlot], effect ?? null],
+	);
+	if (format.shadow !== undefined) slots.unshift(['outerShdw', format.shadow]);
+	if (!slots.length) return;
 	let list = first(props, 'effectLst', NS.a);
 	if (!list) {
 		replace(props, effects, '<a:effectLst/>');
 		list = first(props, 'effectLst', NS.a);
 	}
 	if (list)
-		replace(
-			list,
-			['outerShdw'],
-			format.shadow ? drawingEffectXml(format.shadow) : undefined,
-			effectOrder,
-		);
+		for (const [tag, effect] of slots)
+			replace(list, [tag], effect ? drawingEffectXml(effect) : undefined, effectOrder);
 }
+
+/** The single effects Shape Effects sets or clears one at a time, by their `a:effectLst` tag. */
+export type EffectSlot = 'innerShadow' | 'glow' | 'softEdge' | 'reflection';
+const SLOT_TAGS: Record<EffectSlot, string> = {
+	innerShadow: 'innerShdw',
+	glow: 'glow',
+	softEdge: 'softEdge',
+	reflection: 'reflection',
+};
 
 export function drawingIdentity(node: XmlElement): XmlElement | undefined {
 	const nv = elements(node).find(

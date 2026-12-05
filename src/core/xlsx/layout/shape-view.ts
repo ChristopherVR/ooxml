@@ -20,7 +20,16 @@ import type { ThemePalette } from '../model';
 import type { ShapeNode } from '../model-shapes';
 import { drawingSchemeColors } from '../drawing-theme';
 import { resolveThemeTypeface, workbookFontFamily } from './font-stack';
-import { EMU_PER_PX, shapeColor, shapeFill, shapeShadow, shapeStroke } from './shape-paint';
+import {
+	EMU_PER_PX,
+	shapeColor,
+	shapeEffects,
+	shapeFill,
+	shapeShadow,
+	shapeStroke,
+	type ShapePictureSource,
+} from './shape-paint';
+import { paintShapeEffects } from './shape-effects';
 
 interface Box {
 	x: number;
@@ -45,6 +54,8 @@ interface Context {
 	textDevice?: { pixelHeight: number; widthScale: number };
 	/** Draws a picture or chart member of a group into its box (the host owns images and charts). */
 	member?: (node: ShapeNode, box: Box) => string | undefined;
+	/** Resolves the picture of a picture fill (the host owns the package parts). */
+	picture?: ShapePictureSource | undefined;
 }
 
 const escapeXml = (text: string) =>
@@ -337,8 +348,6 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 		return `${open}${inner}</g>`;
 	}
 	const id = `${ctx.prefix}g${ctx.counter.n++}`;
-	const paint = shapeFill(node, id, ctx.theme, ctx.calcPrint);
-	if (paint.defs) ctx.defs.push(paint.defs);
 	const stroke = shapeStroke(node, ctx.scale, ctx.theme, ctx.calcPrint);
 	const strokeWidth = ctx.calcPrint ? stroke.width.toFixed(6) : round(stroke.width);
 	let paths: { d: string; fill?: string | undefined; stroke?: boolean | undefined }[] = [];
@@ -363,18 +372,42 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 		}
 	}
 	if (!paths.length) paths = [{ d: `M0 0 H${round(box.w)} V${round(box.h)} H0 Z` }];
+	const filled =
+		fillNone || node.kind === 'connector' ? [] : paths.filter((path) => path.fill !== 'none');
+	const paint = shapeFill(node, id, {
+		theme: ctx.theme,
+		calcPrint: ctx.calcPrint,
+		width: box.w,
+		height: box.h,
+		scale: ctx.scale,
+		outline: filled.length === 1 ? filled[0]?.d : undefined,
+		picture: ctx.picture,
+	});
+	if (paint.defs) ctx.defs.push(paint.defs);
+	// Path gradients and pictures are drawn under the outline, clipped to the filled paths.
+	let underlay = '';
+	if (paint.inline && filled.length) {
+		const clip = `${id}clip`;
+		// One untransformed path, in the box's own coordinates, so the PDF writer can clip to it.
+		ctx.defs.push(
+			`<clipPath id="${escapeXml(clip)}"><path d="${escapeXml(filled.map((path) => path.d).join(' '))}"/></clipPath>`,
+		);
+		underlay = `<g transform="translate(${round(box.x)} ${round(box.y)})"><g clip-path="url(#${escapeXml(clip)})">${paint.inline}</g></g>`;
+	}
 	const head =
 		node.kind === 'connector' ? markerDef(ctx, node.line?.headEnd, stroke.stroke) : undefined;
 	const tail =
 		node.kind === 'connector' ? markerDef(ctx, node.line?.tailEnd, stroke.stroke) : undefined;
-	const body = paths
-		.map((path) => {
-			const fill =
-				fillNone || path.fill === 'none' || node.kind === 'connector' ? 'none' : paint.fill;
-			const line = path.stroke === false ? 'none' : stroke.stroke;
-			return `<path d="${escapeXml(path.d)}" transform="translate(${round(box.x)} ${round(box.y)})" fill="${escapeXml(fill)}" stroke="${escapeXml(line)}" stroke-width="${strokeWidth}" stroke-linejoin="miter"${stroke.dash ? ` stroke-dasharray="${escapeXml(stroke.dash)}"` : ''}${head ? ` marker-start="url(#${escapeXml(head)})"` : ''}${tail ? ` marker-end="url(#${escapeXml(tail)})"` : ''}/>`;
-		})
-		.join('');
+	const body =
+		underlay +
+		paths
+			.map((path) => {
+				const fill =
+					fillNone || path.fill === 'none' || node.kind === 'connector' ? 'none' : paint.fill;
+				const line = path.stroke === false ? 'none' : stroke.stroke;
+				return `<path d="${escapeXml(path.d)}" transform="translate(${round(box.x)} ${round(box.y)})" fill="${escapeXml(fill)}" stroke="${escapeXml(line)}" stroke-width="${strokeWidth}" stroke-linejoin="miter"${stroke.dash ? ` stroke-dasharray="${escapeXml(stroke.dash)}"` : ''}${head ? ` marker-start="url(#${escapeXml(head)})"` : ''}${tail ? ` marker-end="url(#${escapeXml(tail)})"` : ''}/>`;
+			})
+			.join('');
 	const labelFrame = node.textFrame;
 	const rect: Box =
 		labelFrame && node.frame.width > 0 && node.frame.height > 0
@@ -412,7 +445,15 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 		ctx.calcPrint && node.rotation && node.kind === 'shape' && !node.flipH && !node.flipV
 			? calcRotatedTextOrigin(box, node.rotation)
 			: undefined;
-	const content = body + textSvg(node, rect, ctx, rotationOrigin);
+	const content = paintShapeEffects(
+		body + textSvg(node, rect, ctx, rotationOrigin),
+		box,
+		shapeEffects(node, ctx.theme),
+		id,
+		ctx.scale,
+		ctx.theme,
+		ctx.defs,
+	);
 	return `${open}${filter ? `<g filter="url(#${escapeXml(filter)})">${content}</g>` : content}</g>`;
 }
 
@@ -441,6 +482,8 @@ export function shapeSvg(
 		textDevice?: Context['textDevice'];
 		/** Draws the pictures and charts inside a group. */
 		member?: Context['member'];
+		/** Resolves the pictures of picture fills to URLs. */
+		picture?: ShapePictureSource;
 	} = {},
 ): string {
 	const w = Math.max(1, widthPx);
@@ -458,6 +501,7 @@ export function shapeSvg(
 		...(options.calcPrint && { calcPrint: true }),
 		...(options.textDevice && { textDevice: options.textDevice }),
 		...(options.member && { member: options.member }),
+		...(options.picture && { picture: options.picture }),
 	};
 	const source = options.contentBox ?? { x: 0, y: 0, w, h };
 	const artwork = drawNode(

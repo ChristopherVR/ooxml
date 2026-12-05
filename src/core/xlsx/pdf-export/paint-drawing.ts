@@ -37,6 +37,7 @@ import {
 } from '..';
 import { isFormControl } from '../read/form-control';
 import { calcFormControlSvg } from '../layout/form-control-view';
+import { chartPictureDataUrl } from '../../chart/picture-parts';
 import { CALC_CONTROL_UNIT } from '../layout/calc-range-control-view';
 import { CALC_PRINT_UNIT } from './calc-print';
 import { smartArtSvg } from './paint-smart-art';
@@ -312,6 +313,11 @@ export async function prepareDrawings(
 				markup = shapeSvg(shape, box.w, box.h, {
 					theme: workbook.theme,
 					...(calcPrint && { calcPrint, textAscent }),
+					picture: (partName) => {
+						const bytes = workbook.source?.parts.get(partName);
+						const href = bytes && chartPictureDataUrl(partName, bytes);
+						return href ? { href } : undefined;
+					},
 				});
 			else if (drawing.kind === 'smartArt') {
 				const anchor = anchorToPixelBox(

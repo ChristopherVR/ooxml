@@ -1,6 +1,7 @@
 import { mapCharts } from '../drawing-charts';
 import { RELATIONSHIP_TYPES } from '../../opc/index';
-import type { Workbook, Worksheet } from '../model';
+import type { FormControlObject, Workbook, Worksheet } from '../model';
+import { movedControlsVml } from './form-control-anchor';
 import {
 	mergeComments,
 	parseLegacyComments,
@@ -80,7 +81,13 @@ export function writeComments(
 		source && sourceVml && !writer.has(sourceVml)
 			? stripNoteShapes(source.text(sourceVml) ?? '')
 			: undefined;
-	const base = kept && kept.kept > 0 ? kept.xml : undefined;
+	// A moved form control takes its new place in its VML shape too.
+	const controls = sheet.drawings.filter(
+		(object): object is FormControlObject => object.kind === 'formControl',
+	);
+	const moved = controls.some((control) => control.moved);
+	const base =
+		kept && kept.kept > 0 ? (moved ? movedControlsVml(kept.xml, controls) : kept.xml) : undefined;
 	const writeVml = (xml: string) => {
 		let vmlPart = sourceVml;
 		if (base && vmlPart) {
@@ -114,6 +121,7 @@ export function writeComments(
 			legacyPart &&
 			vmlPart &&
 			free &&
+			!moved &&
 			sameModel(before, sheet.comments) &&
 			(sheet.threadedCommentsXml === undefined || sheet.threadedCommentsXml === envelope)
 		) {

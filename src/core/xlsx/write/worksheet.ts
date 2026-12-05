@@ -1,4 +1,6 @@
 import { refreshFormControlParts } from './form-control';
+import { movedControlsFragments } from './form-control-anchor';
+import { isFormControl } from '../read/form-control';
 import { RELATIONSHIP_TYPES } from '../../opc/index';
 import { NS } from '../../xml/index';
 import { formatRange } from '../address';
@@ -173,7 +175,11 @@ export function writeWorksheet(
 			key === 'extLst'
 		)
 			continue;
-		const valid = list.filter((xml) =>
+		const fragments =
+			key === 'controls'
+				? movedControlsFragments(list, sheet.drawings.filter(isFormControl))
+				: list;
+		const valid = fragments.filter((xml) =>
 			[...xml.matchAll(/\br:(?:id|embed|link|pict)="([^"]*)"/g)].every((m) =>
 				rels.entries.has(m[1] ?? ''),
 			),

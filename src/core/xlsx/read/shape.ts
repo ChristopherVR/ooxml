@@ -10,7 +10,7 @@ import type { ShapeNode } from '../model-shapes';
 import { readWordArtShape } from '../word-art';
 import { equationShapeBranches, readEquationParagraphs } from '../shape-equations';
 import { att, boolAttr, selfContainedXml } from './xml-util';
-import { readDrawingShadow } from './drawing-format';
+import { readDrawingEffectView } from './drawing-format';
 import { nonVisual, readChartFrame, readPictureFrame, type FrameContext } from './drawing-frames';
 
 const xdr = (parent: XmlElement | undefined, local: string) => first(parent, local, NS.xdr);
@@ -18,6 +18,20 @@ const xdr = (parent: XmlElement | undefined, local: string) => first(parent, loc
 const MAX_GROUP_DEPTH = 64;
 
 const EMPTY_MARKER = { row: 0, col: 0, colOffset: 0, rowOffset: 0 };
+
+/** The media part a shape's picture fill embeds, when the drawing's rels name one. */
+function fillPicturePart(
+	frames: FrameContext,
+	relId: string | undefined,
+): ShapeNode['fillPicture'] | undefined {
+	const rel = relId ? frames.rels.get(relId) : undefined;
+	const target = rel && frames.source.target(frames.partName, rel);
+	if (!target || !frames.source.has(target)) return undefined;
+	return {
+		partName: target,
+		contentType: frames.source.contentType(target) ?? 'application/octet-stream',
+	};
+}
 
 /** A picture or chart frame inside a group, with the drawing object it stands for. */
 function readMemberNode(element: XmlElement, frames: FrameContext): ShapeNode | undefined {
@@ -102,10 +116,13 @@ export function readShapeNode(
 	if (!isGroup) {
 		const fill = parseDrawingFill(spPr);
 		if (fill) node.fill = fill;
+		const picture = fill?.kind === 'picture' && frames && fillPicturePart(frames, fill.relId);
+		if (picture) node.fillPicture = picture;
 		const line = parseDrawingLine(first(spPr, 'ln', NS.a));
 		if (line) node.line = line;
-		const shadow = readDrawingShadow(spPr);
-		if (shadow) node.shadow = shadow;
+		const effects = readDrawingEffectView(spPr);
+		if (effects?.shadow) node.shadow = effects.shadow;
+		if (effects?.effects.length) node.effects = effects.effects;
 		if (first(spPr, 'effectDag', NS.a)) node.effectDag = true;
 		if (node.effectDag || first(spPr, 'effectLst', NS.a)) node.hasExplicitEffects = true;
 		const style = parseDrawingShapeStyle(xdr(element, 'style'));

@@ -94,3 +94,36 @@ it('formats two selected shapes in one undo step for each command', async () => 
 		ctx.host.remove();
 	}
 });
+
+it('applies the Shape Effects glow, soft edge, inner shadow and reflection picks', async () => {
+	const ctx = createTestContext();
+	try {
+		ctx.commands.registerAll(drawingFormatCommands());
+		const session = ctx.session()!;
+		const anchor = pictureAnchorAt({ row: 1, col: 1 }, 100, 50);
+		const shape = session.addShape(0, anchor, { kind: 'preset', preset: 'rect', name: 'Box' });
+		ctx.selection.set({ drawing: shape });
+		const run = (effect: string, preset: string | null) =>
+			ctx.commands.run('drawing.shape-effects', { effect, preset });
+		expect(await run('glow', '8:accent1')).toBe(true);
+		expect(await run('softEdge', '5')).toBe(true);
+		expect(await run('innerShadow', 'insideTopLeft')).toBe(true);
+		expect(await run('reflection', 'halfTouching')).toBe(true);
+		const kinds = () => {
+			const drawing = session.workbook.sheets[0]?.drawings[shape] as
+				| { shape?: { effects?: { kind: string }[] } }
+				| undefined;
+			return drawing?.shape?.effects?.map((effect) => effect.kind);
+		};
+		expect(kinds()).toEqual(['glow', 'softEdge', 'innerShadow', 'reflection']);
+		expect(await run('glow', null)).toBe(true);
+		expect(kinds()).toEqual(['softEdge', 'innerShadow', 'reflection']);
+		expect(session.undo()).toBe(true);
+		expect(kinds()).toContain('glow');
+		// A malformed pick changes nothing.
+		await run('bevel', 'circle');
+		expect(kinds()).toHaveLength(4);
+	} finally {
+		ctx.host.remove();
+	}
+});

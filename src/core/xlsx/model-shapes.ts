@@ -36,8 +36,12 @@ export interface ShapeNode {
 	adjustments?: Record<string, number>;
 	paths?: DrawingPath[];
 	fill?: DrawingFill;
+	/** The package part a picture fill (`a:blipFill`) shows, resolved from the drawing's rels. */
+	fillPicture?: { partName: string; contentType: string };
 	line?: DrawingLine;
 	shadow?: import('../drawingml/effect-model').DrawingOuterShadow;
+	/** View copy of the authored `a:effectLst` (glow, soft edges, shadows, reflection...). */
+	effects?: import('../drawingml/effect-model').DrawingEffect[];
 	effectDag?: true;
 	hasExplicitEffects?: true;
 	style?: import('../drawingml/shape-style-refs').DrawingShapeStyleRefs;
@@ -110,4 +114,6 @@ export interface FormControlObject {
 	sourceXml: string;
 	/** Linked cell or state changed since loading: the save rewrites the `formControlPr` part. */
 	edited?: true;
+	/** Moved or resized in the editor: the save writes `anchor` to the drawing, sheet and VML. */
+	moved?: true;
 }

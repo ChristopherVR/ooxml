@@ -199,3 +199,51 @@ export function chartPicturePattern(
 	const inset = paint.inset ?? { l: 0, t: 0, r: 0, b: 0 };
 	return `<pattern id="${esc(id)}" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" width="1" height="1">${image(paint, inset.l, inset.t, 1 - inset.l - inset.r, 1 - inset.t - inset.b)}</pattern>`;
 }
+
+/**
+ * The picture laid out over `box` as plain images (no `<pattern>`), for painters whose output
+ * cannot use pattern paint (the PDF writer): stretched over the fill rectangle, or one image per
+ * tile, mirrored as the tile flips. The caller clips the result to the element's outline. A tiled
+ * picture needing more than `maxTiles` images returns undefined.
+ */
+export function chartPictureInline(
+	paint: ChartPicturePaint,
+	box: ChartPictureBox,
+	maxTiles = 256,
+): string | undefined {
+	if (paint.mode !== 'tile' || !paint.tile) {
+		const inset = paint.inset ?? { l: 0, t: 0, r: 0, b: 0 };
+		return image(
+			paint,
+			box.x + inset.l * box.w,
+			box.y + inset.t * box.h,
+			box.w * (1 - inset.l - inset.r),
+			box.h * (1 - inset.t - inset.b),
+		);
+	}
+	const w = Math.max(1, paint.width * paint.tile.scaleX);
+	const h = Math.max(1, paint.height * paint.tile.scaleY);
+	const origin = alignOffset(paint.tile.alignment, box, w, h);
+	// The first tile at or before the box's top-left corner, on the tile grid.
+	const x0 = box.x + origin.x + paint.tile.offsetX;
+	const y0 = box.y + origin.y + paint.tile.offsetY;
+	const startCol = Math.floor((box.x - x0) / w);
+	const startRow = Math.floor((box.y - y0) / h);
+	const cols = Math.ceil((box.x + box.w - x0) / w) - startCol;
+	const rows = Math.ceil((box.y + box.h - y0) / h) - startRow;
+	if (!(cols > 0 && rows > 0) || cols * rows > maxTiles) return undefined;
+	const flip = paint.tile.flip;
+	const one = image(paint, 0, 0, w, h);
+	const parts: string[] = [];
+	for (let row = startRow; row < startRow + rows; row++)
+		for (let col = startCol; col < startCol + cols; col++) {
+			const mirrorX = (flip === 'x' || flip === 'xy') && Math.abs(col) % 2 === 1;
+			const mirrorY = (flip === 'y' || flip === 'xy') && Math.abs(row) % 2 === 1;
+			const x = x0 + col * w + (mirrorX ? w : 0);
+			const y = y0 + row * h + (mirrorY ? h : 0);
+			parts.push(
+				`<g transform="matrix(${mirrorX ? -1 : 1} 0 0 ${mirrorY ? -1 : 1} ${n(x)} ${n(y)})">${one}</g>`,
+			);
+		}
+	return parts.join('');
+}

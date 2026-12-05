@@ -3,7 +3,16 @@ import { inspectRasterImage } from '../../drawingml/raster-image';
 import type { DrawingColor, DrawingFill, DrawingLine } from '../../drawingml/types';
 import { PICTURE_STYLES } from '../../drawingml/picture-styles-catalog';
 import { pictureStyleFormat } from '../../drawingml/picture-style-format';
-import { defaultOuterShadow } from '../../drawingml/shape-effects-catalog';
+import {
+	defaultOuterShadow,
+	GLOW_ACCENTS,
+	GLOW_SIZES_PT,
+	glowEffect,
+	innerShadowEffect,
+	reflectionEffect,
+	SOFT_EDGE_SIZES_PT,
+	softEdgeEffect,
+} from '../../drawingml/shape-effects-catalog';
 import {
 	presetShapeStyle,
 	themeShapeStyle,
@@ -13,12 +22,15 @@ import { wordArtRgb } from '../../drawingml/word-art';
 import { NS, buildXml, elements, parseXml } from '../../xml/index';
 import { anchorToPixelBox, pixelBoxToAnchor, pixelSizeToExtent } from '../layout/anchors';
 import { createGridMetrics } from '../layout/metrics';
+import type { DrawingEffect } from '../../drawingml/effect-model';
 import type { ImageObject } from '../model';
+import type { ShapeNode } from '../model-shapes';
 import { selfContainedXml } from '../read/xml-util';
 import {
 	applyDrawingDescription,
 	applyDrawingFrameFormat,
 	type DrawingFrameFormat,
+	type EffectSlot,
 } from '../write/drawing-format';
 import { nativeShapeXml } from '../write/native-shape';
 import { newMediaPart } from './images';
@@ -33,6 +45,11 @@ export type DrawingFormatIntent =
 	| { kind: 'geometry'; preset: string }
 	| { kind: 'fill' | 'outline'; color: Ink | null }
 	| { kind: 'shadow'; enabled: boolean }
+	/**
+	 * Shape Effects for shapes: an inner shadow preset key, a glow `size:accentN` (`8:accent1`), a
+	 * soft edge size in points or a reflection preset key; null removes that effect.
+	 */
+	| { kind: 'shapeEffect'; effect: EffectSlot; preset: string | null }
 	| ({ kind: 'shapeStyle' } & ShapeStylePick)
 	| { kind: 'pictureStyle'; style: string }
 	| { kind: 'resetPicture' }
@@ -55,6 +72,24 @@ const line = (before: DrawingLine | undefined, ink: Ink | null): DrawingLine => 
 });
 const shadow = defaultOuterShadow;
 
+/** The effect a Shape Effects pick names, from the shared Office presets. */
+function slotEffect(slot: EffectSlot, preset: string | null): DrawingEffect | null {
+	if (preset === null) return null;
+	let effect: DrawingEffect | undefined;
+	if (slot === 'innerShadow') effect = innerShadowEffect(preset);
+	else if (slot === 'reflection') effect = reflectionEffect(preset);
+	else if (slot === 'softEdge') {
+		const size = Number(preset);
+		if (SOFT_EDGE_SIZES_PT.includes(size)) effect = softEdgeEffect(size);
+	} else {
+		const [size, accent] = preset.split(':');
+		const pick = GLOW_ACCENTS.find((name) => name === accent);
+		if (pick && GLOW_SIZES_PT.includes(Number(size))) effect = glowEffect(Number(size), pick);
+	}
+	if (!effect) throw new RangeError('Unknown shape effect preset');
+	return effect;
+}
+
 function frameFormat(
 	intent: DrawingFormatIntent,
 	outline: DrawingLine | undefined,
@@ -69,6 +104,8 @@ function frameFormat(
 			return { line: line(outline, intent.color) };
 		case 'shadow':
 			return { shadow: intent.enabled ? shadow() : null };
+		case 'shapeEffect':
+			return { effectSlots: { [intent.effect]: slotEffect(intent.effect, intent.preset) } };
 		case 'shapeStyle': {
 			const { block, row, column } = intent;
 			const themed = block === 'theme' ? themeShapeStyle(row, column) : undefined;
@@ -107,6 +144,28 @@ function updateFrameEffects(
 		if (format.shadow) model.shadow = format.shadow;
 		else delete model.shadow;
 	}
+}
+
+/** Keeps a shape's painted effect list in step with an effects or shadow edit. */
+function updateShapeEffectView(shape: ShapeNode, format: DrawingFrameFormat): void {
+	let effects = shape.effects ?? [];
+	if (format.effects !== undefined)
+		effects = (format.effects?.effects ?? []).flatMap((effect) => {
+			if (effect.kind === 'unsupported') return [];
+			const { sourceXml: _xml, ...view } = effect;
+			return [view as DrawingEffect];
+		});
+	if (format.shadow !== undefined) {
+		effects = effects.filter((effect) => effect.kind !== 'outerShadow');
+		if (format.shadow) effects.push(format.shadow);
+	}
+	for (const [kind, effect] of Object.entries(format.effectSlots ?? {})) {
+		effects = effects.filter((item) => item.kind !== kind);
+		if (effect) effects.push(effect);
+	}
+	if (format.effectSlots) shape.hasExplicitEffects = true;
+	if (effects.length) shape.effects = effects;
+	else delete shape.effects;
 }
 
 function applyImageFormat(image: ImageObject, format: DrawingFrameFormat): void {
@@ -186,6 +245,7 @@ export function formatDrawing(
 			intent.kind === 'geometry' ||
 			intent.kind === 'fill' ||
 			intent.kind === 'shapeStyle' ||
+			intent.kind === 'shapeEffect' ||
 			(image.effectDag && format?.shadow !== undefined)
 		)
 			return false;
@@ -207,7 +267,7 @@ export function formatDrawing(
 		(intent.kind === 'geometry' && (shape.kind !== 'shape' || shape.textBox)) ||
 		intent.kind === 'pictureStyle' ||
 		intent.kind === 'resetPicture' ||
-		(shape.effectDag && format?.shadow !== undefined)
+		(shape.effectDag && (format?.shadow !== undefined || format?.effectSlots !== undefined))
 	)
 		return false;
 	const source =
@@ -240,7 +300,10 @@ export function formatDrawing(
 		if (format?.fill) shape.fill = format.fill;
 		else if (format?.fill === null) delete shape.fill;
 		if (format?.style) shape.style = format.style;
-		if (format) updateFrameEffects(shape, format);
+		if (format) {
+			updateFrameEffects(shape, format);
+			updateShapeEffectView(shape, format);
+		}
 		return true;
 	});
 }

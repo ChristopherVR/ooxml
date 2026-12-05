@@ -36,6 +36,7 @@ import { INK_RELATIONSHIP_TYPE } from '../../drawingml/inkml/constants';
 import { patchWordArtShape } from '../word-art';
 import { droppedSmartArtDrawings, isRewrittenSmartArt } from './smart-art-rewritten';
 import { xlsxSmartArtKit } from '../smart-art-engine';
+import { movedControlDrawingXml } from './form-control-anchor';
 
 /** A relationship target from `fromPart` to `toPart` (both package part names). */
 export function relativeTarget(fromPart: string, toPart: string): string {
@@ -245,8 +246,11 @@ export function writeDrawing(
 			return anchorXml(object.anchor, frame);
 		}
 		if (object.kind === 'formControl') {
-			// The control shape sits inside `mc:AlternateContent`; its anchor is not re-written.
-			return object.sourceXml;
+			// The control shape sits inside `mc:AlternateContent`: a moved one has its markers and
+			// frame rewritten there, an untouched one is kept as read.
+			return object.moved && context
+				? movedControlDrawingXml(object.sourceXml, object.anchor, context.sheet)
+				: object.sourceXml;
 		}
 		if (object.kind === 'model3d' || object.kind === 'embeddedObject') {
 			const relative = (part: string) => relativeTarget(partName, part);

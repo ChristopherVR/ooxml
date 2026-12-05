@@ -800,9 +800,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Office effect schemes captured from Word (`drawingml/theme-effect-presets.ts`, loaded on
       demand by `ui/ribbon/tabs/theme-effects.ts`) and saves them in the theme part; Grunge
       Texture, whose scheme uses a picture fill, is not offered.
-- [ ] **P1** Form controls cannot be moved or resized and buttons run no macros; a drop shadow is
-      the only shape effect (no 3-D), pattern fills are drawn in their foreground colour, picture
-      fills are not drawn, and gradients are linear only (`src/core/xlsx/layout/shape-paint.ts`).
+- [x] **P1** Shapes draw their glow, soft edges, inner shadow and reflection through the
+      shared DrawingML effect filters (`xlsx/layout/shape-effects.ts`), and shapes their pattern
+      fills, picture fills (stretched or tiled) and radial, rectangle and shape path gradients
+      (`xlsx/layout/shape-gradient.ts`, `shape-picture-fill.ts`), in the grid and in PDF export;
+      Shape Format > Shape Effects sets and clears inner shadow, glow, soft edges and reflection.
+      Form controls move and resize once Ctrl+click has selected them, and the save rewrites the
+      drawing anchor, the sheet `controlPr` anchor and the VML `x:Anchor`
+      (`xlsx/write/form-control-anchor.ts`). Checked against Excel 16 renders and reopened in Excel
+      without repair (`excel-shape-effects.xlsx`, `generate-excel-shape-effects.ps1`).
+- [ ] **P1** Form control buttons run no macros, and shapes draw no 3-D bevel, extrusion or
+      rotation. Pictures still draw only their drop shadow of these effects. PDF export applies no
+      blur or soft-edge filter and leaves out reflections (it says so in its notes).
 - [x] **P1** Page Layout view and Page Break Preview copy, cut, paste and undo through the same
       clipboard as Normal view (selection, marching ants, Escape), and each view keeps its own zoom
       (`zoomScaleNormal`, `zoomScalePageLayoutView`, `zoomScaleSheetLayoutView`, with Excel's

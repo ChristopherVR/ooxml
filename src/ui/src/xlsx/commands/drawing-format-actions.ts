@@ -12,6 +12,19 @@ import type { DrawingFormatAction, FormatApply, FormatSelection } from './drawin
 
 export type FormatGuard = () => boolean;
 
+const EFFECT_SLOTS = ['innerShadow', 'glow', 'softEdge', 'reflection'] as const;
+
+/** A Shape Effects menu pick: the effect and its preset, or null to remove it. */
+function isShapeEffectArg(
+	arg: unknown,
+): arg is { effect: (typeof EFFECT_SLOTS)[number]; preset: string | null } {
+	if (!arg || typeof arg !== 'object') return false;
+	const { effect, preset } = arg as Record<string, unknown>;
+	return (
+		EFFECT_SLOTS.some((slot) => slot === effect) && (preset === null || typeof preset === 'string')
+	);
+}
+
 export function bounded(input: HTMLInputElement): number | undefined {
 	const value = input.valueAsNumber;
 	return Number.isFinite(value) && input.validity.valid ? value : undefined;
@@ -118,6 +131,8 @@ export async function runDrawingFormat(
 		case 'drawing.shape-effects':
 		case 'picture.effects':
 			if (typeof arg === 'boolean') apply({ kind: 'shadow', enabled: arg });
+			else if (id === 'drawing.shape-effects' && isShapeEffectArg(arg))
+				apply({ kind: 'shapeEffect', effect: arg.effect, preset: arg.preset });
 			return;
 		case 'picture.reset':
 			apply({ kind: 'resetPicture' });

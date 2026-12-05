@@ -48,6 +48,18 @@ export const DRAWING_FORMAT_STRINGS = {
 	'Original Color': ['Couleur d’origine', 'Originalfarbe', 'Color original', '原始颜色'],
 	'Drop Shadow': ['Ombre portée', 'Schlagschatten', 'Sombra paralela', '外部阴影'],
 	'No Shadow': ['Sans ombre', 'Kein Schatten', 'Sin sombra', '无阴影'],
+	'Inner Shadow': ['Ombre intérieure', 'Innerer Schatten', 'Sombra interior', '内部阴影'],
+	Glow: ['Lumière', 'Leuchten', 'Iluminado', '发光'],
+	'No Glow': ['Aucune lumière', 'Kein Leuchten', 'Sin iluminado', '无发光'],
+	'Soft Edges': ['Bordures adoucies', 'Weiche Kanten', 'Bordes suaves', '柔化边缘'],
+	'No Soft Edges': [
+		'Pas de bordures adoucies',
+		'Keine weichen Kanten',
+		'Sin bordes suaves',
+		'无柔化边缘',
+	],
+	Reflection: ['Réflexion', 'Spiegelung', 'Reflejo', '映像'],
+	'No Reflection': ['Aucune réflexion', 'Keine Spiegelung', 'Sin reflejo', '无映像'],
 	'Simple Frame, White': [
 		'Cadre simple, blanc',
 		'Einfacher Rahmen, weiß',

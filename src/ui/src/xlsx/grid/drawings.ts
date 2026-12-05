@@ -2,7 +2,7 @@ import { needsPicturePixels } from '../../picture-pixels';
 import { pictureSvg } from '../../picture-view';
 import { drawingHidden } from 'ooxml-core/xlsx/ui';
 import { selectedDrawings, selectDrawing } from '../drawing-selection';
-import { imageContentType } from 'ooxml-core/drawingml';
+import { imageContentType, inspectRasterImage } from 'ooxml-core/drawingml';
 import { pictureUrl } from 'ooxml-core/opc';
 import { pictureEffectFilter } from '../../picture-effects';
 import { imageRectFromCrop } from 'ooxml-core/geometry';
@@ -105,6 +105,22 @@ export class DrawingLayer {
 		const url = pictureUrl(bytes, contentType, (blob) => win.URL.createObjectURL(blob));
 		this.#urls.set(partName, url);
 		return url;
+	}
+
+	/** A shape's picture fill: its URL and, for tiling, its pixel size. */
+	#fillPicture(
+		partName: string,
+		contentType: string,
+	): { href: string; width?: number; height?: number } | undefined {
+		const href = this.#url(partName, contentType);
+		if (!href) return undefined;
+		const bytes = this.#view.workbook()?.source?.parts.get(partName);
+		try {
+			const info = bytes && inspectRasterImage(bytes);
+			return info ? { href, width: info.pixelWidth, height: info.pixelHeight } : { href };
+		} catch {
+			return { href };
+		}
 	}
 
 	render(): void {
@@ -324,6 +340,7 @@ export class DrawingLayer {
 				box,
 				`xs${view.sheetIndex()}_${node.dataset.index}_`,
 				(member, at) => this.#memberSvg(member, at),
+				(partName, contentType) => this.#fillPicture(partName, contentType),
 			);
 		} else if (drawing.chartEx) {
 			// An extended chart (waterfall, histogram) the core painter draws; the frame is read-only.
@@ -534,8 +551,10 @@ export class DrawingLayer {
 			view.ctx.grid()?.focus();
 			return;
 		}
+		// As in Excel, a press works a control; once Ctrl+click has selected it, a press moves it.
 		if (
 			drawing.kind === 'formControl' &&
+			this.#selected !== index &&
 			pressFormControl(view, event, drawing, node, {
 				isOpen: () => this.#openDrop === index,
 				toggleOpen: (open) => this.#setOpen(open ? index : undefined),
@@ -557,9 +576,7 @@ export class DrawingLayer {
 		view.ctx.selection.set({ drawing: index });
 		view.ctx.grid()?.focus();
 		const session = view.ctx.session();
-		// A control's anchor is kept as written (its shape sits in `mc:AlternateContent`), so it is
-		// selected but not moved or resized here.
-		if (view.ctx.readOnly() || !session || drawing.kind === 'formControl') return;
+		if (view.ctx.readOnly() || !session) return;
 		const grip = (event.target as Element).closest<HTMLElement>('[data-grip]')?.dataset.grip as
 			| ResizeHandleId
 			| undefined;

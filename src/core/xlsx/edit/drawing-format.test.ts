@@ -206,3 +206,59 @@ it('carries Picture Style 3-D on the picture for drawing and reads it back', asy
 	expect(loaded.sheets[0]?.drawings[0]).not.toHaveProperty('scene3d');
 	expect(loaded.sheets[0]?.drawings[0]).not.toHaveProperty('shape3d');
 });
+
+it('sets and clears glow, soft edges, inner shadow and reflection one at a time', async () => {
+	const book = createWorkbook();
+	const edit = createEditSession(book);
+	const index = edit.addShape(0, position, { kind: 'preset', preset: 'rect', name: 'Box' });
+	const effects = () =>
+		book.sheets[0]?.drawings[index]?.kind === 'unsupported'
+			? book.sheets[0].drawings[index].shape?.effects
+			: undefined;
+	expect(edit.formatDrawing(0, index, { kind: 'shadow', enabled: true })).toBe(true);
+	expect(
+		edit.formatDrawing(0, index, { kind: 'shapeEffect', effect: 'glow', preset: '8:accent1' }),
+	).toBe(true);
+	expect(
+		edit.formatDrawing(0, index, { kind: 'shapeEffect', effect: 'softEdge', preset: '5' }),
+	).toBe(true);
+	expect(
+		edit.formatDrawing(0, index, {
+			kind: 'shapeEffect',
+			effect: 'innerShadow',
+			preset: 'insideTopLeft',
+		}),
+	).toBe(true);
+	expect(
+		edit.formatDrawing(0, index, {
+			kind: 'shapeEffect',
+			effect: 'reflection',
+			preset: 'halfTouching',
+		}),
+	).toBe(true);
+	expect(
+		effects()
+			?.map((effect) => effect.kind)
+			.sort(),
+	).toEqual(['glow', 'innerShadow', 'outerShadow', 'reflection', 'softEdge']);
+	expect(() =>
+		edit.formatDrawing(0, index, { kind: 'shapeEffect', effect: 'glow', preset: '7:accent9' }),
+	).toThrow(RangeError);
+	expect(
+		edit.formatDrawing(0, index, { kind: 'shapeEffect', effect: 'softEdge', preset: null }),
+	).toBe(true);
+	expect(effects()?.some((effect) => effect.kind === 'softEdge')).toBe(false);
+	expect(edit.undo()).toBe(true);
+	expect(effects()?.some((effect) => effect.kind === 'softEdge')).toBe(true);
+	const loaded = await reopen(book);
+	const shape = loaded.sheets[0]?.drawings[index];
+	const kinds =
+		shape?.kind === 'unsupported' ? shape.shape?.effects?.map((effect) => effect.kind) : [];
+	// Saved in the schema order of a:effectLst.
+	expect(kinds).toEqual(['glow', 'innerShadow', 'outerShadow', 'reflection', 'softEdge']);
+	expect(shape?.kind === 'unsupported' && shape.shape?.effects?.[0]).toMatchObject({
+		kind: 'glow',
+		radiusEmu: 101600,
+		color: { kind: 'scheme', value: 'accent1' },
+	});
+});

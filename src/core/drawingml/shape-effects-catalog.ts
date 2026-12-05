@@ -329,3 +329,59 @@ export function defaultOuterShadow(): import('./effect-model').DrawingOuterShado
 		},
 	};
 }
+
+type Effect = import('./effect-model').DrawingEffect;
+const EMU_PER_POINT = 12700;
+
+/** Shape Effects > Shadow > Inner: the preset as an `a:innerShdw`, or undefined for another key. */
+export function innerShadowEffect(key: string): Effect | undefined {
+	const spec = SHADOW_INNER_PRESETS.find((preset) => preset.key === key);
+	if (!spec) return undefined;
+	return {
+		kind: 'innerShadow',
+		blurRadiusEmu: spec.blurEmu,
+		distanceEmu: spec.distEmu,
+		directionAngle: spec.dir,
+		color: {
+			kind: 'srgb',
+			value: '000000',
+			transforms: spec.alpha === undefined ? [] : [{ name: 'alpha', value: String(spec.alpha) }],
+		},
+	};
+}
+
+/** Shape Effects > Glow: `sizePt` in the accent colour at the gallery's 40% transparency. */
+export function glowEffect(sizePt: number, accent: (typeof GLOW_ACCENTS)[number]): Effect {
+	return {
+		kind: 'glow',
+		radiusEmu: Math.round(sizePt * EMU_PER_POINT),
+		color: {
+			kind: 'scheme',
+			value: accent,
+			transforms: [{ name: 'alpha', value: String(GLOW_ALPHA) }],
+		},
+	};
+}
+
+/** Shape Effects > Soft Edges: an `a:softEdge` of `sizePt` points. */
+export function softEdgeEffect(sizePt: number): Effect {
+	return { kind: 'softEdge', radiusEmu: Math.round(sizePt * EMU_PER_POINT) };
+}
+
+/** Shape Effects > Reflection: the preset as an `a:reflection`, or undefined for another key. */
+export function reflectionEffect(key: string): Effect | undefined {
+	const spec = REFLECTION_PRESETS.find((preset) => preset.key === key);
+	if (!spec) return undefined;
+	return {
+		kind: 'reflection',
+		blurRadiusEmu: REFLECTION_BLUR_EMU,
+		startAlpha: spec.stA,
+		endAlpha: spec.endA,
+		endPosition: spec.endPos,
+		distanceEmu: spec.distEmu,
+		directionAngle: 5400000,
+		scaleY: -100000,
+		alignment: 'bl',
+		rotateWithShape: false,
+	};
+}

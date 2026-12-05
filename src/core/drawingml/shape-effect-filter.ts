@@ -45,7 +45,9 @@ export function appendShapeEffectFilter(
 				appendSvg(element(), 'feDropShadow', { in: previous, ...attrs, result });
 			} else {
 				const node = element();
-				appendSvg(node, 'feOffset', { in: 'SourceAlpha', dx: attrs.dx, dy: attrs.dy });
+				// The shadow lies inside the edges the direction points to (Excel 16 draws a 45 degree
+				// inner shadow along the right and bottom edges): cut the outline shifted back.
+				appendSvg(node, 'feOffset', { in: 'SourceAlpha', dx: -attrs.dx, dy: -attrs.dy });
 				appendSvg(node, 'feGaussianBlur', {
 					stdDeviation: attrs.stdDeviation,
 					result: 'shiftedAlpha',
@@ -67,15 +69,20 @@ export function appendShapeEffectFilter(
 			const color = effect.color && resolveDrawingColor(effect.color, theme);
 			const radius = (effect.radiusEmu ?? 0) / EMU_PER_PIXEL;
 			if (!color || !Number.isFinite(radius) || radius <= 0) continue;
-			appendSvg(element(), 'feDropShadow', {
-				in: previous,
-				dx: 0,
-				dy: 0,
-				stdDeviation: bound(radius / 2),
-				'flood-color': color.hex,
-				'flood-opacity': round(color.alpha),
-				result,
+			// The outline in the glow colour, half the radius each side, blurred to fade out (as
+			// the PowerPoint chart painter draws it); Office's glow is opaque at the edge.
+			const node = element();
+			appendSvg(node, 'feMorphology', {
+				in: 'SourceAlpha',
+				operator: 'dilate',
+				radius: bound(radius / 2),
 			});
+			appendSvg(node, 'feGaussianBlur', { stdDeviation: bound(radius / 3), result: 'glowAlpha' });
+			appendSvg(node, 'feFlood', { 'flood-color': color.hex, 'flood-opacity': round(color.alpha) });
+			appendSvg(node, 'feComposite', { in2: 'glowAlpha', operator: 'in', result: 'glow' });
+			const merge = appendSvg(node, 'feMerge', { result });
+			appendSvg(merge, 'feMergeNode', { in: 'glow' });
+			appendSvg(merge, 'feMergeNode', { in: previous });
 		} else if (effect.kind === 'softEdge') {
 			const radius = (effect.radiusEmu ?? 0) / EMU_PER_PIXEL;
 			if (!Number.isFinite(radius) || radius <= 0) continue;
