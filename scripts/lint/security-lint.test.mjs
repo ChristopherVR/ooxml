@@ -104,6 +104,12 @@ describe('security lint rules', () => {
 		});
 	}
 
+	it('flags markup removal whatever the case of the tag', () => {
+		assert.deepEqual(findings("export const f = (x: string) => x.replace(/<SCRIPT[^>]*>/g, '');"), [
+			'no-regex-markup-removal',
+		]);
+	});
+
 	it('leaves tests to feed hostile input', () => {
 		assert.deepEqual(
 			findings("export const f = (x: string) => x.replace(/<script[^>]*>/gi, '');", 'case.test.ts'),
