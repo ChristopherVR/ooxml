@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 import { PICTURE_STYLES } from '../../drawingml/picture-styles-catalog';
 import { encodePng } from '../../drawingml/raster-encode';
 import { NS, elements, first, parseXml } from '../../xml/index';
@@ -6,10 +6,14 @@ import {
 	createEditSession,
 	createWorkbook,
 	loadXlsx,
+	loadXlsxShapePaintEngine,
 	pictureAnchorAt,
 	saveXlsx,
 	shapeSvg,
 } from '../index';
+
+// Gradient fills are drawn by the lazily loaded shape painters.
+beforeAll(() => loadXlsxShapePaintEngine());
 
 const anchor = pictureAnchorAt({ row: 1, col: 1 }, 120, 60);
 

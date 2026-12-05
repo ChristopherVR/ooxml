@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { loadXlsx } from '../read/index';
+import { loadXlsxShapePaintEngine } from './shape-paint-engine';
 import type { FormControlObject, ShapeNode, UnsupportedDrawingObject } from '../model';
 import {
 	applyControlAction,
@@ -11,6 +12,9 @@ import {
 	shapeSvg,
 	wrapShapeLine,
 } from './index';
+
+// Gradient and effect painting lives in the lazily loaded shape painters.
+beforeAll(() => loadXlsxShapePaintEngine());
 
 const load = async () =>
 	loadXlsx(
