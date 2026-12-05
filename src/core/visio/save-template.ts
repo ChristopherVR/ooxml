@@ -4,13 +4,8 @@ import { writeEditedPackage } from './edit-package';
 import { operationStep, withOperationMemory } from './memory-budget';
 import { VisioPackage } from './package';
 import { DEFAULTS, decodePath, fail, type VisioPackageLimits } from './package-common';
-import {
-	DRAWING_MACRO_MAIN,
-	DRAWING_MAIN_TYPES,
-	DRAWING_TO_TEMPLATE,
-	TEMPLATE_MACRO_MAIN,
-	stripVisioSignatures,
-} from './package-kind';
+import { DRAWING_MAIN_TYPES, DRAWING_TO_TEMPLATE, stripVisioSignatures } from './package-kind';
+import { isMacroEnabledMainType, isVbaProjectPartName } from '../opc/vba-content-types';
 import { related, visioXml } from './parts';
 import { attribute } from './sheet';
 
@@ -88,7 +83,7 @@ async function convertVsdxToTemplateWith(
 			'UNSUPPORTED_FORMAT',
 			'Saving as a template supports only Visio drawing and template packages.',
 		);
-	const macroEnabled = mainType === DRAWING_MACRO_MAIN || mainType === TEMPLATE_MACRO_MAIN;
+	const macroEnabled = isMacroEnabledMainType(mainType);
 	const targetType = DRAWING_TO_TEMPLATE.get(mainType) ?? mainType;
 	const needsTypeChange = targetType !== mainType;
 
@@ -96,7 +91,7 @@ async function convertVsdxToTemplateWith(
 	for (const path of pkg.paths()) {
 		check();
 		const decoded = decodePath(path);
-		if (!macroEnabled && /(^|\/)vbaProject\.bin$/i.test(decoded))
+		if (!macroEnabled && isVbaProjectPartName(decoded))
 			fail('UNSUPPORTED_EDIT_PACKAGE', 'The package has a VBA project but is not macro-enabled.');
 		if (path === '_rels/.rels' || /(^|\/)_rels\/[^/]+\.rels$/.test(path)) {
 			const relSource =

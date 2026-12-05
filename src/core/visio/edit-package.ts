@@ -6,12 +6,8 @@ import JSZip from 'jszip';
 import { elements } from '../xml/index';
 import { VisioPackage } from './package';
 import { fail, decodePath, type VisioPackageLimits } from './package-common';
-import {
-	DRAWING_MACRO_MAIN,
-	EDITABLE_MAIN_TYPES,
-	STENCIL_MAIN,
-	STENCIL_MACRO_MAIN,
-} from './package-kind';
+import { EDITABLE_MAIN_TYPES, STENCIL_MAIN, STENCIL_MACRO_MAIN } from './package-kind';
+import { isMacroEnabledMainType, isVbaProjectPartName } from '../opc/vba-content-types';
 import { isSignaturePart } from '../opc/signature/index';
 import { related, indexedPart, visioXml } from './parts';
 import { attribute, children } from './sheet';
@@ -99,14 +95,14 @@ export async function openEditablePackage(
 		);
 	// Signatures and macros are opaque parts: signatures are dropped before an edit
 	// (prepareVisioPackageForEdit) and the VBA project is carried byte for byte, never run.
-	const macroEnabled = mainType === DRAWING_MACRO_MAIN || mainType === STENCIL_MACRO_MAIN;
+	const macroEnabled = isMacroEnabledMainType(mainType);
 	const parts = new Map<string, Uint8Array>();
 	for (const path of pkg.paths()) {
 		check();
 		const decoded = decodePath(path);
 		// A VBA project in a package that does not advertise macros, or a signature part that
 		// preparation could not recognise, is an inconsistent package: never carry it along.
-		if (!macroEnabled && /(^|\/)vbaProject\.bin$/i.test(decoded))
+		if (!macroEnabled && isVbaProjectPartName(decoded))
 			fail('UNSUPPORTED_EDIT_PACKAGE', 'The package has a VBA project but is not macro-enabled.');
 		if (isSignaturePart(decoded))
 			fail('UNSUPPORTED_EDIT_PACKAGE', 'The package still has digital signature parts.');

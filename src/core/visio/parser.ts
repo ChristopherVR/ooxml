@@ -9,6 +9,7 @@ import { visioPageTheme, visioPageThemeSchemes } from './page-theme';
 import type { Resources } from './style';
 import { elements } from '../xml/index';
 import { DRAWING_MAIN_TYPES, STENCIL_MAIN_TYPES } from './package-kind';
+import { readVisioVba } from './vba';
 import type { VisioDocument, VisioMaster, VisioPage } from './model';
 import { diagnosticCollector } from './diagnostics';
 import {
@@ -138,7 +139,14 @@ export async function parseVsdx(
 			'UNSUPPORTED_FORMAT',
 			'Only VSDX, VSDM, VSTX, VSTM, VSSX and VSSM packages are supported (stencils open for their masters only); VSD and VDX are not.',
 		);
-	if (pkg.paths().some((path) => /(^|\/)vbaProject\.bin$/i.test(path)))
+	const vba = await readVisioVba(pkg, documentType);
+	if (vba?.suspicious)
+		report(
+			'macros-untrusted',
+			'This package contains a VBA project its file type does not declare. It is never run, and the drawing cannot be edited.',
+			{ severity: 'warning' },
+		);
+	else if (vba?.hasProject)
 		report(
 			'macros-not-run',
 			'This package contains a VBA project. It is kept when the drawing is saved and is never run.',
@@ -475,6 +483,7 @@ export async function parseVsdx(
 		fontFamilies: [...new Set(resources.fonts.values())],
 		...(comments.length ? { comments } : {}),
 		...(signatures ? { signatures } : {}),
+		...(vba ? { vba } : {}),
 	};
 }
 

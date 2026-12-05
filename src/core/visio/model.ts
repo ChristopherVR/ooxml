@@ -1,4 +1,5 @@
 import type { SignatureSummary } from '../opc/signature/state';
+import type { VbaDescriptor } from '../opc/vba-part';
 import type { VisioPageLayout } from './page-layout';
 import type {
 	VisioAction,
@@ -604,4 +605,10 @@ export interface VisioDocument {
 	 * them, as Visio does, because a change invalidates them.
 	 */
 	signatures?: SignatureSummary;
+	/**
+	 * The drawing's VBA project, read-only; present when the package has macros. It is kept on
+	 * save and never run; `readVisioVbaProject` gives its bytes and the `vbaProject` edit option
+	 * replaces, adds or removes it.
+	 */
+	vba?: VbaDescriptor;
 }

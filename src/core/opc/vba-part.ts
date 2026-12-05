@@ -91,8 +91,12 @@ export class PackageNameIndex {
 	}
 }
 
-const OFFICE_DOCUMENT_STRICT =
-	'http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument';
+/** Root relationship types to a main part: Office, Strict Office and Visio ([MS-VSDX] 2.1). */
+const MAIN_PART_RELATIONSHIPS: ReadonlySet<string> = new Set([
+	RELATIONSHIP_TYPES.officeDocument,
+	'http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument',
+	'http://schemas.microsoft.com/visio/2010/relationships/document',
+]);
 
 /** The internal relationships of a part, with each target resolved to a part name. */
 export async function readPartRelationships(
@@ -115,11 +119,7 @@ export async function findMainPart(
 	index: PackageNameIndex,
 ): Promise<string | undefined> {
 	for (const { relationship, target } of await readPartRelationships(reader, index, ''))
-		if (
-			relationship.type === RELATIONSHIP_TYPES.officeDocument ||
-			relationship.type === OFFICE_DOCUMENT_STRICT
-		)
-			return index.find(target) ?? target;
+		if (MAIN_PART_RELATIONSHIPS.has(relationship.type)) return index.find(target) ?? target;
 	return undefined;
 }
 

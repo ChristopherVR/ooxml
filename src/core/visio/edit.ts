@@ -176,6 +176,14 @@ export interface EditVsdxOptions extends Pick<ReproducibleSaveOptions, 'now'> {
 	maxOutputBytes?: number;
 	/** Save the edited package as a Visio template (`.vstx` or `.vstm`) instead of a drawing. */
 	saveAsTemplate?: boolean;
+	/**
+	 * Replaces (bytes), adds (bytes, to a drawing without a project) or removes (`null`) the VBA
+	 * project after the edits, through the shared `opc/vba` transform: bytes make the file
+	 * macro-enabled (`.vsdm`, or `.vstm` with `saveAsTemplate`) and drop the project's signatures,
+	 * `null` makes it macro-free. Absent keeps the project byte for byte; it is never run. Each
+	 * change is reported as a `VBA_*` diagnostic.
+	 */
+	vbaProject?: Uint8Array | null;
 }
 export interface EditVsdxResult {
 	bytes: Uint8Array;
@@ -244,7 +252,7 @@ async function editVsdxWith(
 			? [{ code: 'TEMPLATE_SAVED_AS_DRAWING', message: 'The template was saved as a drawing.' }]
 			: []),
 	];
-	const { saveAsTemplate, ...innerOptions } = options;
+	const { saveAsTemplate, vbaProject, ...innerOptions } = options;
 	const final = await editWithDeletionsLast(
 		prepared.bytes,
 		snapshot,
@@ -266,7 +274,40 @@ async function editVsdxWith(
 					: [...final.changedParts, '[Content_Types].xml'],
 			}
 		: final;
-	return notes.length ? { ...output, diagnostics: [...notes, ...output.diagnostics] } : output;
+	const result =
+		vbaProject === undefined ? output : await withVbaProject(output, vbaProject, options);
+	return notes.length ? { ...result, diagnostics: [...notes, ...result.diagnostics] } : result;
+}
+
+/** The edited package with its VBA project replaced, added or removed (`opc/vba`, loaded here). */
+async function withVbaProject(
+	output: EditVsdxResult,
+	project: Uint8Array | null,
+	options: EditVsdxOptions,
+): Promise<EditVsdxResult> {
+	const { setVbaProjectInPackage } = await import('../opc/vba');
+	const limits = options.limits ?? {};
+	const { bytes, edit } = await setVbaProjectInPackage(output.bytes, project, {
+		zip: {
+			...(limits.maxInputBytes !== undefined ? { maxInputBytes: limits.maxInputBytes } : {}),
+			...(limits.maxEntries !== undefined ? { maxEntries: limits.maxEntries } : {}),
+			...(limits.maxEntryBytes !== undefined ? { maxEntryBytes: limits.maxEntryBytes } : {}),
+			...(limits.maxTotalBytes !== undefined ? { maxTotalBytes: limits.maxTotalBytes } : {}),
+		},
+	});
+	if (options.maxOutputBytes !== undefined && bytes.byteLength > options.maxOutputBytes)
+		fail('LIMIT_EDIT_OUTPUT', 'Saved package exceeds output limit.');
+	return {
+		bytes,
+		changedParts: [...new Set([...output.changedParts, ...edit.writes.keys(), ...edit.removes])],
+		diagnostics: [
+			...output.diagnostics,
+			...edit.notices.map(({ code, message }) => ({
+				code: `VBA_${code.toUpperCase().replaceAll('-', '_')}`,
+				message,
+			})),
+		],
+	};
 }
 
 /**
