@@ -1,8 +1,20 @@
 // OpenDocument Spreadsheet (.ods and flat .fods) reading and .ods writing for the shared xlsx
 // workbook model. A separate subpath (`ooxml-core/xlsx/ods`) that `xlsx/load` imports on first use,
-// so the main entries carry none of it.
+// so the main entries carry none of it. Opening a file never downloads the writer.
 export { loadFlatOds, loadOds } from './read';
-export { saveOds, type SaveOdsOptions } from './write';
+import type { Workbook } from '../model';
+import type { SaveOdsOptions } from './write';
+
+export type { SaveOdsOptions } from './write';
+
+/** Serializes `workbook` as an .ods package; the writer loads on the first save. */
+export async function saveOds(
+	workbook: Workbook,
+	options: SaveOdsOptions = {},
+): Promise<Uint8Array> {
+	const { saveOds: save } = await import('./write');
+	return save(workbook, options);
+}
 export { openFormulaToExcel } from './formula-read';
 export { excelToOpenFormula } from './formula-write';
 export { isOdsMime, ODS_MIME } from './odf';
