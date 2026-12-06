@@ -2,7 +2,7 @@
 import { buildXml } from '../xml/index';
 import type { Block, Revision, SectionColumns, SectionProperties } from './model';
 import { children, elements, first, getW, named, type XmlElement } from './xml';
-import { getRelationshipId } from './relationships';
+import { getRelationshipId } from '../opc/relationships';
 import { flatBlocks } from './parse-content-control';
 import { parsePageBorders } from './page-borders';
 import {
