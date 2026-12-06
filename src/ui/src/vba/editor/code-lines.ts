@@ -7,7 +7,7 @@
 import { html, type TemplateResult } from 'lit';
 import type { VbaDiagnosticEntry, VbaHighlighter } from '../types';
 import type { CodeFindState } from './code-find';
-import { lineSegments, type LineMark, type WindowHighlighter } from './code-segments';
+import { LONG_LINE, lineSegments, type LineMark, type WindowHighlighter } from './code-segments';
 import { lineOf, wordEnd } from './code-text';
 
 /** Pixel height of a code line; the stylesheet uses the same value. */
@@ -32,7 +32,13 @@ export function visibleWindow(scrollTop: number, height: number, count: number):
 	};
 }
 
-/** Squiggle marks per 0-based line. */
+const SQUIGGLE: Partial<Record<string, string>> = {
+	error: 'sq-error',
+	warning: 'sq-warning',
+	info: 'sq-info',
+};
+
+/** Squiggle marks per 0-based line (an unknown severity is drawn as an error). */
 function diagnosticMarks(
 	lines: readonly string[],
 	diagnostics: readonly VbaDiagnosticEntry[],
@@ -46,7 +52,11 @@ function diagnosticMarks(
 		const start = Math.min(Math.max(0, Math.trunc(item.column) - 1), Math.max(0, text.length - 1));
 		const end = item.length ? Math.min(text.length, start + item.length) : wordEnd(text, start);
 		const list = marks.get(index) ?? [];
-		list.push({ start, end: Math.max(end, start + 1), className: `sq-${item.severity}` });
+		list.push({
+			start,
+			end: Math.max(end, start + 1),
+			className: SQUIGGLE[item.severity] ?? 'sq-error',
+		});
 		marks.set(index, list);
 	}
 	return marks;
@@ -82,10 +92,34 @@ function findMarks(
 	}
 }
 
+/** The columns drawn of a line longer than {@link LONG_LINE}: the visible ones and a margin. */
+export interface ColumnWindow {
+	from: number;
+	to: number;
+	/** Pixel width of one column (the font is monospaced). */
+	width: number;
+}
+
+/** Columns to draw of a long line for a horizontal scroll position and viewport width. */
+export function visibleColumns(scrollLeft: number, width: number, charWidth: number): ColumnWindow {
+	const size = charWidth > 0 ? charWidth : 8;
+	const first = Math.floor(Math.max(0, scrollLeft) / size);
+	const count = Math.ceil((width > 0 ? width : 1200) / size);
+	return { from: Math.max(0, first - 200), to: first + count + 200, width: size };
+}
+
+/** Whether any line of the window is drawn by columns (longer than {@link LONG_LINE}). */
+export function hasLongLine(lines: readonly string[], window: CodeWindow): boolean {
+	for (let index = window.from; index < window.to; index++)
+		if ((lines[index]?.length ?? 0) > LONG_LINE) return true;
+	return false;
+}
+
 export interface RenderLinesInput {
 	lines: readonly string[];
 	starts: readonly number[];
 	window: CodeWindow;
+	columns: ColumnWindow;
 	tokens: WindowHighlighter;
 	highlighter: VbaHighlighter | null;
 	diagnostics: readonly VbaDiagnosticEntry[];
@@ -97,7 +131,7 @@ export function renderLines(input: RenderLinesInput): {
 	numbers: TemplateResult[];
 	lines: TemplateResult[];
 } {
-	const { lines, window } = input;
+	const { lines, window, columns } = input;
 	const tokens = input.tokens.tokens(lines, window.from, window.to, input.highlighter);
 	const marks = diagnosticMarks(lines, input.diagnostics, window);
 	findMarks(input.starts, input.find, window, marks);
@@ -106,10 +140,21 @@ export function renderLines(input: RenderLinesInput): {
 	for (let index = window.from; index < window.to; index++) {
 		const top = `top: ${index * LINE_HEIGHT}px`;
 		const text = lines[index] ?? '';
-		const segments = lineSegments(text, tokens[index - window.from] ?? [], marks.get(index) ?? []);
+		// A very long line is drawn only around the visible columns, shifted to where they sit.
+		const long = text.length > LONG_LINE;
+		const from = long ? Math.min(columns.from, text.length) : 0;
+		const to = long ? Math.min(columns.to, text.length) : text.length;
+		const segments = lineSegments(
+			text,
+			tokens[index - window.from] ?? [],
+			marks.get(index) ?? [],
+			from,
+			to,
+		);
+		const style = from ? `${top}; margin-left: ${from * columns.width}px` : top;
 		numbers.push(html`<div class="number" style=${top}>${index + 1}</div>`);
 		drawn.push(
-			html`<div class="line" style=${top}
+			html`<div class="line" style=${style}
 				>${segments.map((segment) =>
 					segment.className
 						? html`<span class=${segment.className}>${segment.text}</span>`

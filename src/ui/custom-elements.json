@@ -5466,6 +5466,683 @@
 		},
 		{
 			"kind": "javascript-module",
+			"path": "vba/editor/code-pane.ts",
+			"declarations": [
+				{
+					"kind": "class",
+					"name": "OfficeUiVbaCodePane",
+					"tagName": "office-ui-vba-code-pane",
+					"customElement": true,
+					"description": "`<office-ui-vba-code-pane>`: one module's code window. A `<textarea>` holds the text (so typing, selection, IME, clipboard and screen readers are the browser's own) under an overlay that draws only the visible lines: line numbers, the host highlighter's tokens, squiggles under `diagnostics` and find matches. An edit updates only the lines it touches, so a keystroke costs the same in a 5,000-line module as in a 60-line one; a very long line is drawn plain, around the visible columns. `value` is the source (its line endings are kept); a host write replaces it, clears undo and puts the caret at the top. The Object and Procedure boxes go to an object's or a procedure's code. Tab and Shift+Tab indent; Escape then Tab leaves the code. Ctrl+Z and Ctrl+Y undo and redo, Ctrl+F finds and Ctrl+H replaces within the module, F3 finds again. Emits `office-vba-code-change` `{ source }` after each edit (`source` is built when read).",
+					"attributes": [
+						{
+							"name": "label"
+						},
+						{
+							"name": "locale"
+						},
+						{
+							"name": "read-only"
+						}
+					],
+					"members": [
+						{
+							"kind": "field",
+							"name": "diagnostics"
+						},
+						{
+							"kind": "field",
+							"name": "find"
+						},
+						{
+							"kind": "field",
+							"name": "highlighter"
+						},
+						{
+							"kind": "field",
+							"name": "label",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "locale",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "procedures"
+						},
+						{
+							"kind": "field",
+							"name": "readOnly",
+							"type": {
+								"text": "boolean"
+							},
+							"attribute": "read-only"
+						},
+						{
+							"kind": "field",
+							"name": "strings"
+						},
+						{
+							"kind": "field",
+							"name": "value"
+						}
+					],
+					"events": []
+				}
+			],
+			"exports": [
+				{
+					"kind": "custom-element-definition",
+					"name": "office-ui-vba-code-pane",
+					"declaration": {
+						"name": "OfficeUiVbaCodePane"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "vba/editor/vba-editor.ts",
+			"declarations": [
+				{
+					"kind": "class",
+					"name": "OfficeUiVbaEditor",
+					"tagName": "office-ui-vba-editor",
+					"customElement": true,
+					"description": "`<office-ui-vba-editor>`: the VBA editor window. The Project Explorer and the Properties window on the side, a code pane per opened module (`office-ui-vba-code-pane`), the Immediate window and the error list below, with splitters between them (drag, or arrow keys) and a button that hides the bottom panel. The host owns the project (`project`), the language service (`highlighter`, and each module's `procedures` and `diagnostics`) and the runtime (`running`, `appendImmediate`, and the statements typed in the Immediate window: set `immediateDisabledReason` when there is nothing to run them); the editor reports what the user did (see {@link VBA_EDITOR_EVENTS}). A locked project lists nothing; a read-only one shows its code but changes nothing. Docked by default; `modal` makes it a full-window dialog (for small screens) that keeps Tab inside and closes on Escape. F5 runs, F6 moves between the regions.",
+					"attributes": [
+						{
+							"name": "active"
+						},
+						{
+							"name": "immediate-disabled-reason"
+						},
+						{
+							"name": "locale"
+						},
+						{
+							"name": "modal"
+						},
+						{
+							"name": "running"
+						}
+					],
+					"members": [
+						{
+							"kind": "field",
+							"name": "active",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "bottomHeight"
+						},
+						{
+							"kind": "field",
+							"name": "bottomOpen"
+						},
+						{
+							"kind": "field",
+							"name": "explorerOpen"
+						},
+						{
+							"kind": "field",
+							"name": "highlighter"
+						},
+						{
+							"kind": "field",
+							"name": "immediateDisabledReason",
+							"type": {
+								"text": "string"
+							},
+							"attribute": "immediate-disabled-reason"
+						},
+						{
+							"kind": "field",
+							"name": "locale",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "modal",
+							"type": {
+								"text": "boolean"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "nameDraft"
+						},
+						{
+							"kind": "field",
+							"name": "nameError"
+						},
+						{
+							"kind": "field",
+							"name": "project"
+						},
+						{
+							"kind": "field",
+							"name": "running",
+							"type": {
+								"text": "boolean"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "selected"
+						},
+						{
+							"kind": "field",
+							"name": "sideWidth"
+						},
+						{
+							"kind": "field",
+							"name": "strings"
+						},
+						{
+							"kind": "field",
+							"name": "tab"
+						}
+					],
+					"events": []
+				}
+			],
+			"exports": [
+				{
+					"kind": "custom-element-definition",
+					"name": "office-ui-vba-editor",
+					"declaration": {
+						"name": "OfficeUiVbaEditor"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "vba/inputbox.ts",
+			"declarations": [
+				{
+					"kind": "class",
+					"name": "OfficeUiVbaInputBox",
+					"tagName": "office-ui-vba-inputbox",
+					"customElement": true,
+					"description": "`<office-ui-vba-inputbox>`: VBA's `InputBox`, the message dialog's prompt kind with VBA's defaults: `heading` is the title (the host's application name when empty), `message` the prompt and `value` the default text. OK and then Cancel are captioned from `locale` (and a `strings` override). Emits `office-vba-inputbox-result` once with `{ confirmed, value }`: the typed text for OK or Enter, and `\"\"` for Cancel or Escape, which is what `InputBox` returns. Use `showVbaInputBox` rather than creating it by hand.",
+					"attributes": [
+						{
+							"name": "cancel-label"
+						},
+						{
+							"name": "confirm-label"
+						},
+						{
+							"name": "heading"
+						},
+						{
+							"name": "input-label"
+						},
+						{
+							"name": "kind"
+						},
+						{
+							"name": "locale"
+						},
+						{
+							"name": "message"
+						},
+						{
+							"name": "placeholder"
+						},
+						{
+							"name": "tone"
+						},
+						{
+							"name": "value"
+						}
+					],
+					"members": [
+						{
+							"kind": "field",
+							"name": "cancelLabel",
+							"type": {
+								"text": "string"
+							},
+							"attribute": "cancel-label"
+						},
+						{
+							"kind": "field",
+							"name": "confirmLabel",
+							"type": {
+								"text": "string"
+							},
+							"attribute": "confirm-label"
+						},
+						{
+							"kind": "field",
+							"name": "heading",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "inputLabel",
+							"type": {
+								"text": "string"
+							},
+							"attribute": "input-label"
+						},
+						{
+							"kind": "field",
+							"name": "kind",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "locale",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "message",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "placeholder",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "strings"
+						},
+						{
+							"kind": "field",
+							"name": "tone",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "value",
+							"type": {
+								"text": "string"
+							}
+						}
+					],
+					"events": [
+						{
+							"name": "office-vba-inputbox-result"
+						}
+					]
+				}
+			],
+			"exports": [
+				{
+					"kind": "custom-element-definition",
+					"name": "office-ui-vba-inputbox",
+					"declaration": {
+						"name": "OfficeUiVbaInputBox"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "vba/macros-dialog.ts",
+			"declarations": [
+				{
+					"kind": "class",
+					"name": "OfficeUiVbaMacrosDialog",
+					"tagName": "office-ui-vba-macros-dialog",
+					"customElement": true,
+					"description": "`<office-ui-vba-macros-dialog>`: the Macros dialog (Alt+F8), on `<office-ui-dialog>`. The list is sorted by name, as Office lists it (a name two macros share shows qualified). Typing in the Macro name box filters the list by prefix and selects the first match (a combobox: Up and Down walk the list and put the macro's name in the box, Enter runs); \"Macros in\" picks the scope; the description of the named macro shows below. Run, Edit, Create, Delete and Options... (shortcut key and description) report what the user asked for; the host does it and updates `model`. Step Into is always unavailable (there is no debugger) and says so; every unavailable command with a reason stays focusable and announces it. Delete asks first. Events: see {@link VBA_MACROS_EVENTS}; any command closes the dialog except Delete and Options.",
+					"attributes": [
+						{
+							"name": "locale"
+						},
+						{
+							"name": "open"
+						}
+					],
+					"members": [
+						{
+							"kind": "field",
+							"name": "active"
+						},
+						{
+							"kind": "field",
+							"name": "draft"
+						},
+						{
+							"kind": "field",
+							"name": "locale",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "model"
+						},
+						{
+							"kind": "field",
+							"name": "open",
+							"type": {
+								"text": "boolean"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "picked"
+						},
+						{
+							"kind": "field",
+							"name": "query"
+						},
+						{
+							"kind": "field",
+							"name": "strings"
+						},
+						{
+							"kind": "field",
+							"name": "typed"
+						}
+					],
+					"events": []
+				}
+			],
+			"exports": [
+				{
+					"kind": "custom-element-definition",
+					"name": "office-ui-vba-macros-dialog",
+					"declaration": {
+						"name": "OfficeUiVbaMacrosDialog"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "vba/msgbox.ts",
+			"declarations": [
+				{
+					"kind": "class",
+					"name": "OfficeUiVbaMsgBox",
+					"tagName": "office-ui-vba-msgbox",
+					"customElement": true,
+					"description": "`<office-ui-vba-msgbox>`: VBA's `MsgBox`, built on `<office-ui-message-dialog>` (the same modal top-layer box, focus trap and focus return). `buttons` is MsgBox's `Buttons` argument (a `VbMsgBoxStyle` sum): it picks the button set, the icon, the default button and the reading order. `heading` is the title and `message` the prompt. Escape answers Cancel, or OK when OK is the only button, and does nothing for Yes/No and Abort/Retry/Ignore; Enter presses the focused (default) button. Emits `office-vba-msgbox-result` once with {@link VbaMsgBoxResultDetail}. Captions come from `locale` (and a `strings` override). Use `showVbaMsgBox` rather than creating it by hand.",
+					"attributes": [
+						{
+							"name": "buttons"
+						},
+						{
+							"name": "cancel-label"
+						},
+						{
+							"name": "confirm-label"
+						},
+						{
+							"name": "heading"
+						},
+						{
+							"name": "input-label"
+						},
+						{
+							"name": "kind"
+						},
+						{
+							"name": "locale"
+						},
+						{
+							"name": "message"
+						},
+						{
+							"name": "placeholder"
+						},
+						{
+							"name": "tone"
+						},
+						{
+							"name": "value"
+						}
+					],
+					"members": [
+						{
+							"kind": "field",
+							"name": "buttons",
+							"type": {
+								"text": "number"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "cancelLabel",
+							"type": {
+								"text": "string"
+							},
+							"attribute": "cancel-label"
+						},
+						{
+							"kind": "field",
+							"name": "confirmLabel",
+							"type": {
+								"text": "string"
+							},
+							"attribute": "confirm-label"
+						},
+						{
+							"kind": "field",
+							"name": "heading",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "inputLabel",
+							"type": {
+								"text": "string"
+							},
+							"attribute": "input-label"
+						},
+						{
+							"kind": "field",
+							"name": "kind",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "locale",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "message",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "placeholder",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "strings"
+						},
+						{
+							"kind": "field",
+							"name": "tone",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "value",
+							"type": {
+								"text": "string"
+							}
+						}
+					],
+					"events": [
+						{
+							"name": "office-vba-msgbox-result"
+						}
+					]
+				}
+			],
+			"exports": [
+				{
+					"kind": "custom-element-definition",
+					"name": "office-ui-vba-msgbox",
+					"declaration": {
+						"name": "OfficeUiVbaMsgBox"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "vba/editor/project-tree.ts",
+			"declarations": [
+				{
+					"kind": "class",
+					"name": "OfficeUiVbaProjectTree",
+					"tagName": "office-ui-vba-project-tree",
+					"customElement": true,
+					"description": "`<office-ui-vba-project-tree>`: the Project Explorer. The project is the root; under it a folder per `project.groups` entry that has modules (the host names them: \"Microsoft Excel Objects\", \"Modules\"...), then the modules. A WAI-ARIA tree with one Tab stop: Up and Down walk the visible rows, Right opens a folder or enters it, Left closes it or goes to its parent, Home and End jump. A click or moving onto a module selects it (`office-vba-module-select`); Enter or a double click opens its code (`office-vba-module-open`), or opens and closes a folder, as does a click on its arrow. Only the rows in view are drawn, so a project of thousands of modules scrolls and walks as fast as a small one. A locked project shows the root alone.",
+					"attributes": [
+						{
+							"name": "locale"
+						},
+						{
+							"name": "selected"
+						}
+					],
+					"members": [
+						{
+							"kind": "field",
+							"name": "collapsed"
+						},
+						{
+							"kind": "field",
+							"name": "focusId"
+						},
+						{
+							"kind": "field",
+							"name": "locale",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "project"
+						},
+						{
+							"kind": "field",
+							"name": "selected",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "strings"
+						}
+					],
+					"events": []
+				}
+			],
+			"exports": [
+				{
+					"kind": "custom-element-definition",
+					"name": "office-ui-vba-project-tree",
+					"declaration": {
+						"name": "OfficeUiVbaProjectTree"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
+			"path": "vba/trust-bar.ts",
+			"declarations": [
+				{
+					"kind": "class",
+					"name": "OfficeUiVbaTrustBar",
+					"tagName": "office-ui-vba-trust-bar",
+					"customElement": true,
+					"description": "`<office-ui-vba-trust-bar>`: the message bar a document with macros opens under, built on `<office-ui-message-bar>`. `model` ({@link VbaTrustModel}) picks the variant: macros disabled and a signed project from an untrusted publisher offer Enable Content; a suspicious project and a file from an untrusted source never do (the red bar). Details opens a panel that lists what would run on its own once content is enabled (`model.autoExec`); Escape closes it. Events: `office-vba-trust-enable`, `office-vba-trust-dismiss` (the close button) and `office-vba-trust-details` `{ open }`. The host decides what enabling does and when the bar goes away. Captions come from `locale` (and a `strings` override).",
+					"attributes": [
+						{
+							"name": "locale"
+						}
+					],
+					"members": [
+						{
+							"kind": "field",
+							"name": "detailsOpen"
+						},
+						{
+							"kind": "field",
+							"name": "locale",
+							"type": {
+								"text": "string"
+							}
+						},
+						{
+							"kind": "field",
+							"name": "model"
+						},
+						{
+							"kind": "field",
+							"name": "strings"
+						}
+					],
+					"events": []
+				}
+			],
+			"exports": [
+				{
+					"kind": "custom-element-definition",
+					"name": "office-ui-vba-trust-bar",
+					"declaration": {
+						"name": "OfficeUiVbaTrustBar"
+					}
+				}
+			]
+		},
+		{
+			"kind": "javascript-module",
 			"path": "form/zoom-slider.ts",
 			"declarations": [
 				{

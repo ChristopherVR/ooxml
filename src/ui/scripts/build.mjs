@@ -2,6 +2,7 @@
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { rewriteEsmDeclarationImports } from '../../../scripts/checks/esm-declarations.mjs';
+import { checkEntryImports } from './entry-imports.mjs';
 
 const run = (cmd, args) =>
 	new Promise((resolve, reject) => {
@@ -25,3 +26,5 @@ await Promise.all([
 	run('tsup', ['--config', 'tsup.config.ts']),
 ]);
 rewriteEsmDeclarationImports('dist');
+// `ooxml-ui/vba` imports the controls entry by name: fail here, not when a page loads it.
+checkEntryImports('dist');

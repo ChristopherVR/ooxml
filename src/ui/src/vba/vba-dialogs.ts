@@ -5,7 +5,7 @@
  *
  * @module vba/vba-dialogs
  */
-import { queueMessageDialog, type MessageDialogHost } from '../dialog/message-dialogs';
+import { queueMessageDialog, type MessageDialogHost } from '../controls';
 import { defineVbaInputBox, type OfficeUiVbaInputBox } from './inputbox';
 import { defineVbaMsgBox, type OfficeUiVbaMsgBox, type VbaMsgBoxResultDetail } from './msgbox';
 import type { VbMsgBoxResultValue } from './msgbox-style';

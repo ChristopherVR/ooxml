@@ -147,8 +147,11 @@ export {
 	queueMessageDialog,
 	type QueuedMessageDialog,
 } from './dialog/message-dialogs';
-// The element base, for entries built on the controls (`ooxml-ui/vba` imports it from here).
+// The element base and the helpers an entry built on the controls needs. `ooxml-ui/vba` imports
+// these from here (and only here), so its build shares this entry's modules instead of copying them.
 export { OfficeElement, controlStyles, flag } from './base';
+export { definer } from './registry';
+export { containsComposed, modalActiveElement, modalFocusableElements } from './dialog/focus';
 export { OfficeUiShareDialog, type OfficeShareStartEvent } from './dialog/share-dialog';
 export {
 	SHARE_DIALOG_LABELS,

@@ -140,6 +140,14 @@ describe('showVbaInputBox', () => {
 		expect(await cancelled).toBe('');
 	});
 
+	it('puts OK before Cancel, as VBA does', async () => {
+		const asked = showVbaInputBox(null, { prompt: 'p' });
+		const buttons = [...root('office-ui-vba-inputbox').querySelectorAll('.actions button')];
+		expect(buttons.map((item) => item.className.split(' ')[0])).toEqual(['confirm', 'cancel']);
+		button('cancel').click();
+		await asked;
+	});
+
 	it('tells Cancel from an empty answer and translates its buttons', async () => {
 		const empty = askVbaInputBox(null, { prompt: 'p', locale: 'fr' });
 		expect(button('confirm').textContent).toBe('OK');

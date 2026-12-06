@@ -1,6 +1,7 @@
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { demoHighlighter, demoProject } from '../__fixtures__/vba-fixtures';
 import type { OfficeUiVbaCodePane } from './code-pane';
+import { IMMEDIATE_LINE_LENGTH } from './editor-immediate';
 import { IMMEDIATE_LINES, defineVbaEditor, type OfficeUiVbaEditor } from './vba-editor';
 
 beforeAll(() => defineVbaEditor());
@@ -110,6 +111,12 @@ describe('office-ui-vba-editor', () => {
 		expect(root.querySelector('#module-name-error')?.textContent).toBe(
 			'The name counter is already in use.',
 		);
+		commit('Sub');
+		expect(root.querySelector('#module-name-error')?.textContent).toContain('start with a letter');
+		commit('vbaproject');
+		expect(root.querySelector('#module-name-error')?.textContent).toBe(
+			'The name vbaproject is already in use.',
+		);
 		commit('Helpers');
 		expect(events).toEqual([
 			{ type: 'module-rename', detail: { module: 'Module1', name: 'Helpers' } },
@@ -132,14 +139,120 @@ describe('office-ui-vba-editor', () => {
 	it('streams Debug.Print output into the Immediate window, keeping 200 lines', () => {
 		const { editor, root } = mount();
 		const log = () => root.querySelector('.immediate-log')!;
+		const lines = () => [...log().children].map((line) => line.textContent);
 		expect(log().getAttribute('role')).toBe('log');
 		editor.appendImmediate('1\r\n');
+		const first = log().firstElementChild;
 		editor.appendImmediate('2\n3\n');
-		expect(log().textContent).toBe('1\n2\n3');
+		expect(lines()).toEqual(['1', '2', '3']);
+		// Output is appended: the lines already there stay (a screen reader hears only the new ones).
+		expect(log().firstElementChild).toBe(first);
 		for (let i = 0; i < 300; i++) editor.appendImmediate(`line ${i}\n`);
-		expect(log().textContent?.split('\n')).toHaveLength(IMMEDIATE_LINES);
+		expect(log().childElementCount).toBe(IMMEDIATE_LINES);
+		expect(lines().at(-1)).toBe('line 299');
+		expect(editor.immediateLines).toHaveLength(IMMEDIATE_LINES);
+		editor.appendImmediate('x'.repeat(5000));
+		expect(lines().at(-1)).toBe(`${'x'.repeat(IMMEDIATE_LINE_LENGTH)}\u2026`);
 		(root.querySelector('.clear') as HTMLButtonElement).click();
-		expect(log().textContent).toBe('');
+		expect(log().childElementCount).toBe(0);
+	});
+
+	it('sends Immediate statements to the host, echoes them and recalls them', () => {
+		const { editor, root } = mount();
+		const sent: string[] = [];
+		editor.addEventListener('office-vba-immediate', (event) =>
+			sent.push((event as CustomEvent<{ text: string }>).detail.text),
+		);
+		const input = root.querySelector('.immediate-input input') as HTMLInputElement;
+		expect(input.getAttribute('aria-label')).toBe('Immediate statement');
+		input.value = '?1 + 1';
+		key(input, 'Enter');
+		expect(sent).toEqual(['?1 + 1']);
+		expect(input.value).toBe('');
+		expect(root.querySelector('.immediate-log .echo')?.textContent).toBe('?1 + 1');
+		key(input, 'ArrowUp');
+		expect(input.value).toBe('?1 + 1');
+		key(input, 'ArrowDown');
+		expect(input.value).toBe('');
+		editor.immediateDisabledReason = 'No runtime is connected.';
+		expect(input.readOnly).toBe(true);
+		expect(input.getAttribute('aria-disabled')).toBe('true');
+		expect(root.querySelector('#immediate-reason')?.textContent).toBe('No runtime is connected.');
+		input.value = 'Debug.Print 1';
+		key(input, 'Enter');
+		expect(sent).toHaveLength(1);
+	});
+
+	it('resizes the side and the bottom with splitters, and hides the bottom panel', () => {
+		const { root } = mount();
+		const [side, bottom] = [...root.querySelectorAll<HTMLElement>('[role="separator"].splitter')];
+		const window = root.querySelector('.window') as HTMLElement;
+		expect(side?.getAttribute('aria-orientation')).toBe('vertical');
+		expect(side?.getAttribute('aria-valuenow')).toBe('256');
+		key(side!, 'ArrowRight');
+		expect(side?.getAttribute('aria-valuenow')).toBe('272');
+		expect(window.getAttribute('style')).toContain('--_side: 272px');
+		key(side!, 'End');
+		expect(side?.getAttribute('aria-valuenow')).toBe(side?.getAttribute('aria-valuemax'));
+		expect(bottom?.getAttribute('aria-orientation')).toBe('horizontal');
+		key(bottom!, 'ArrowUp', { shiftKey: true });
+		expect(bottom?.getAttribute('aria-valuenow')).toBe('208');
+		const collapse = root.querySelector('.collapse') as HTMLButtonElement;
+		expect(collapse.getAttribute('aria-expanded')).toBe('true');
+		collapse.click();
+		expect(collapse.getAttribute('aria-expanded')).toBe('false');
+		expect(collapse.getAttribute('aria-label')).toBe('Show panel');
+		expect(root.querySelector('#panel-immediate')?.hasAttribute('hidden')).toBe(true);
+		expect(root.querySelectorAll('.splitter.horizontal')).toHaveLength(0);
+		(root.querySelector('#tab-errors') as HTMLButtonElement).click();
+		expect(root.querySelector('#panel-errors')?.hasAttribute('hidden')).toBe(false);
+	});
+
+	it('leaves F5 and F6 to the Remove confirmation while it is open', async () => {
+		const { root, events, tool } = mount();
+		tool('remove').click();
+		await tick();
+		const confirm = root.querySelector('office-ui-message-dialog')!;
+		const button = confirm.shadowRoot!.querySelector('button.cancel') as HTMLButtonElement;
+		key(button, 'F5');
+		key(button, 'F6');
+		expect(events.filter((event) => event.type === 'run')).toEqual([]);
+		button.click();
+		await tick();
+	});
+
+	it('opens a module at its top, and redraws for a keystroke only when undo changes', () => {
+		const { editor, pane } = mount();
+		editor.openModule('Sheet1');
+		expect(pane().caret).toEqual({ line: 1, column: 1 });
+		editor.openModule('Module1');
+		const render = vi.spyOn(editor as unknown as { render(): unknown }, 'render');
+		pane().replace(0, 0, 'a');
+		expect(render).toHaveBeenCalledTimes(1);
+		pane().replace(1, 1, 'b');
+		expect(render).toHaveBeenCalledTimes(1);
+		render.mockRestore();
+	});
+
+	it('caps the error list and names unknown severities as errors', () => {
+		const project = demoProject();
+		const module = project.modules.find((item) => item.id === 'Module1')!;
+		const diagnostics = Array.from({ length: 250 }, (_, index) => ({
+			message: `Problem ${index}`,
+			line: 1,
+			column: 1,
+			severity: (index === 0 ? 'fatal' : 'warning') as 'error',
+		}));
+		const { root } = mount({
+			...project,
+			modules: project.modules.map((item) => (item === module ? { ...item, diagnostics } : item)),
+		});
+		(root.querySelector('#tab-errors') as HTMLButtonElement).click();
+		expect(root.querySelectorAll('.problem')).toHaveLength(200);
+		expect(root.querySelector('.problem .severity')?.textContent).toBe('Error');
+		expect(root.querySelector('.problems .more')?.textContent).toBe(
+			'50 more problems are not listed.',
+		);
 	});
 
 	it('lists problems and jumps to one', () => {

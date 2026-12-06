@@ -1,8 +1,10 @@
 import { html, type TemplateResult } from 'lit';
-import { controlStyles } from '../base';
-import messageCss from '../dialog/message-dialog.css?raw';
-import { OfficeUiMessageDialog, type OfficeMessageDialogResult } from '../dialog/message-dialog';
-import { definer } from '../registry';
+import {
+	OfficeUiMessageDialog,
+	controlStyles,
+	definer,
+	type OfficeMessageDialogResult,
+} from '../controls';
 import { msgBoxIcon } from './icons';
 import css from './msgbox.css?raw';
 import { vbaMsgBoxLayout, type VbMsgBoxResultValue } from './msgbox-style';
@@ -33,7 +35,8 @@ const ICON_LABEL = {
  */
 export class OfficeUiVbaMsgBox extends OfficeUiMessageDialog {
 	static override resultEvent = 'office-vba-msgbox-result';
-	static override styles = controlStyles(messageCss, css);
+	// The message dialog's sheets, then this one's (the shared basics are already among them).
+	static override styles = [...OfficeUiMessageDialog.styles, ...controlStyles(css).slice(1)];
 	static override properties = {
 		...OfficeUiMessageDialog.properties,
 		buttons: { type: Number },

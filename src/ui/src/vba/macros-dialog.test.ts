@@ -4,10 +4,14 @@ import { defineVbaMacrosDialog, type OfficeUiVbaMacrosDialog } from './macros-di
 import {
 	filterMacros,
 	isVbaMacroName,
+	isVbaModuleName,
 	isVbaShortcut,
+	macroLabel,
 	macrosCommands,
 	matchMacro,
+	sortMacros,
 } from './macros-model';
+import { VBA_RESERVED_WORDS, isVbaReservedWord } from './reserved';
 import { vbaTranslator, vbaUiStrings } from './strings/index';
 import type { VbaMacrosModel } from './types';
 
@@ -44,6 +48,17 @@ describe('macros model', () => {
 		expect(isVbaMacroName('1abc')).toBe(false);
 		expect(isVbaMacroName('a b')).toBe(false);
 		expect(isVbaMacroName('a'.repeat(256))).toBe(false);
+		// Reserved words and digits other than 0-9 are not names.
+		for (const word of ['Sub', 'end', 'DIM', 'If', 'Next', 'Function'])
+			expect(isVbaMacroName(word)).toBe(false);
+		expect(isVbaMacroName('a²')).toBe(false);
+		expect(isVbaMacroName('Ⅳ')).toBe(false);
+		expect(isVbaMacroName('half½')).toBe(false);
+		expect(isVbaMacroName('x١')).toBe(true);
+		expect(isVbaModuleName('Module1')).toBe(true);
+		expect(isVbaModuleName('Loop')).toBe(false);
+		expect(isVbaModuleName('a'.repeat(32))).toBe(false);
+		expect(isVbaModuleName('VBAProject', 'vbaproject')).toBe(false);
 		expect(isVbaShortcut('')).toBe(true);
 		expect(isVbaShortcut('K')).toBe(true);
 		expect(isVbaShortcut('1')).toBe(false);
@@ -79,6 +94,47 @@ describe('macros model', () => {
 		);
 		expect(locked.run.enabled).toBe(true);
 		expect(locked.delete.reason).toBe('Locked.');
+	});
+});
+
+describe('reserved words', () => {
+	it('lists the reserved words in lower case and finds them without case', () => {
+		expect(VBA_RESERVED_WORDS.size).toBeGreaterThan(80);
+		for (const word of VBA_RESERVED_WORDS) expect(word).toBe(word.toLowerCase());
+		expect(isVbaReservedWord('WEND')).toBe(true);
+		expect(isVbaReservedWord('Debug')).toBe(true);
+		expect(isVbaReservedWord('Total')).toBe(false);
+	});
+});
+
+describe('macros order and duplicate names', () => {
+	const twins = demoMacros({
+		macros: [
+			{ name: 'zeta', qualifiedName: 'Module1.zeta', module: 'Module1' },
+			{ name: 'Foo', qualifiedName: 'Module2.Foo', module: 'Module2' },
+			{ name: 'Alpha', qualifiedName: 'Module1.Alpha', module: 'Module1' },
+			{ name: 'Foo', qualifiedName: 'Module1.Foo', module: 'Module1' },
+		],
+	});
+	it('sorts by name as Office does and qualifies a shared name', () => {
+		const sorted = sortMacros(twins.macros);
+		expect(sorted.map((macro) => macroLabel(macro, twins.macros))).toEqual([
+			'Alpha',
+			'Module1.Foo',
+			'Module2.Foo',
+			'zeta',
+		]);
+		const second = twins.macros[1]!;
+		expect(matchMacro(twins.macros, 'Foo', second)).toBe(second);
+		expect(matchMacro(twins.macros, 'Module2.Foo')).toBe(second);
+	});
+
+	it('runs, edits and deletes the entry picked, not the first of that name', () => {
+		const { root, command, options, events } = mount(twins);
+		expect(options()).toEqual(['Alpha', 'Module1.Foo', 'Module2.Foo', 'zeta']);
+		(root.querySelectorAll('[role="option"]')[2] as HTMLElement).click();
+		command('edit').click();
+		expect(events[0]?.detail.macro).toMatchObject({ qualifiedName: 'Module2.Foo' });
 	});
 });
 
@@ -276,5 +332,16 @@ describe('office-ui-vba-macros-dialog', () => {
 		dialog.open = true;
 		key(root.querySelector('#name')!, 'Escape');
 		expect(dialog.open).toBe(false);
+	});
+	it('selects the first match while typing, and Down takes it', () => {
+		const { root, name, type } = mount();
+		type('re');
+		const selected = () => root.querySelector('[role="option"][aria-selected="true"]')?.textContent;
+		expect(selected()).toBe('Report');
+		expect(name.getAttribute('aria-activedescendant')).toBe('macro-0');
+		key(name, 'ArrowDown');
+		expect(name.value).toBe('Report');
+		key(name, 'ArrowDown');
+		expect(name.value).toBe('ResetTotals');
 	});
 });

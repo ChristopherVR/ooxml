@@ -23,7 +23,9 @@ export type VbaGlyph =
 	| 'redo'
 	| 'remove'
 	| 'explorer'
-	| 'close';
+	| 'close'
+	| 'collapse'
+	| 'expand';
 
 // prettier-ignore
 const SHAPES: Readonly<Record<VbaGlyph, TemplateResult>> = {
@@ -41,6 +43,8 @@ const SHAPES: Readonly<Record<VbaGlyph, TemplateResult>> = {
 	remove: svg`<path d="M4 6h12 M8 6V4h4v2 M6 6l1 11h6l1-11"></path>`,
 	explorer: svg`<path d="M3 4h4v4H3z M9 6h8 M5 8v8h4 M9 12h8 M9 16h8"></path>`,
 	close: svg`<path d="M5 5l10 10 M15 5L5 15"></path>`,
+	collapse: svg`<path d="M5 8l5 5 5-5"></path>`,
+	expand: svg`<path d="M5 12l5-5 5 5"></path>`,
 };
 
 /** A decorative 20-unit picture; `className` lets a stylesheet size and colour it. */

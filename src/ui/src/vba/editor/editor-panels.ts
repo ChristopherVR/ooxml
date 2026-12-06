@@ -169,7 +169,7 @@ export function renderProperties(
 				}} /></div
 		>${state.error ? html`<p id="module-name-error" class="error" role="alert">${state.error}</p>` : nothing}<p
 			class="kind"
-			>${t(KIND_LABEL[module.kind])}</p
+			>${t(KIND_LABEL[module.kind] ?? 'kindStandard')}</p
 		></section
 	>`;
 }
@@ -199,7 +199,7 @@ export interface SideActions {
 export function renderSide(state: SideState, t: VbaTranslate, actions: SideActions) {
 	const { module } = state;
 	const name = state.project?.name ?? '';
-	return html`<div class="side" ?hidden=${!state.open}
+	return html`<div class="side" id="side" ?hidden=${!state.open}
 		><section class="explorer" aria-labelledby="explorer-title"
 			><h3 id="explorer-title">${t('projectExplorer', { project: name })}</h3
 			><office-ui-vba-project-tree
@@ -243,25 +243,33 @@ const SEVERITY: Record<VbaDiagnosticEntry['severity'], VbaUiStringKey> = {
 const where = (problem: Problem, t: VbaTranslate): string =>
 	`${problem.module.name}: ${t('problemAt', { line: problem.line, column: problem.column })}`;
 
+/** The error list shows at most this many problems, then how many more there are. */
+export const MAX_PROBLEMS = 200;
+
+/** The label of a severity; an unknown one reads as an error. */
+export const severityLabel = (severity: string, t: VbaTranslate): string =>
+	t(SEVERITY[severity as VbaDiagnosticEntry['severity']] ?? 'severityError');
+
 export function renderProblems(
 	problems: readonly Problem[],
 	t: VbaTranslate,
 	open: (problem: Problem) => void,
 ) {
 	if (!problems.length) return html`<p class="empty">${t('noProblems')}</p>`;
+	const more = problems.length - MAX_PROBLEMS;
 	return html`<ul class="problems"
-		>${problems.map(
+		>${problems.slice(0, MAX_PROBLEMS).map(
 			(problem) =>
 				html`<li
 					><button
 						type="button"
-						class=${`problem ${problem.severity}`}
+						class=${`problem ${Object.hasOwn(SEVERITY, problem.severity) ? problem.severity : 'error'}`}
 						@click=${() => open(problem)}
-						><span class="severity">${t(SEVERITY[problem.severity])}</span
+						><span class="severity">${severityLabel(problem.severity, t)}</span
 						><span class="where">${where(problem, t)}</span
 						><span class="message">${problem.message}</span></button
 					></li
 				>`,
-		)}</ul
+		)}${more > 0 ? html`<li class="more">${t('moreProblems', { count: more })}</li>` : ''}</ul
 	>`;
 }

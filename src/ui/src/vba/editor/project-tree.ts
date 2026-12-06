@@ -1,10 +1,10 @@
-import { html, nothing, type TemplateResult } from 'lit';
-import { OfficeElement, controlStyles } from '../../base';
-import { definer } from '../../registry';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { OfficeElement, controlStyles, definer } from '../../controls';
 import { moduleGlyph, vbaGlyph } from '../icons';
 import { vbaTranslator, vbaUiStrings, type VbaUiStrings } from '../strings/index';
-import type { VbaEditorGroup, VbaEditorModule, VbaEditorProject } from '../types';
+import type { VbaEditorProject } from '../types';
 import css from './project-tree.css?raw';
+import { placeRows, treeRows, treeWindow, ROOT, type Row } from './tree-rows';
 
 /** The tree's events: `{ module }` (a module id). */
 export const VBA_TREE_EVENTS = {
@@ -12,22 +12,18 @@ export const VBA_TREE_EVENTS = {
 	open: 'office-vba-module-open',
 } as const;
 
-const ROOT = 'project';
-
-interface Row {
-	id: string;
-	parent: string | null;
-	expandable: boolean;
-	module?: VbaEditorModule;
-}
+/** Default row height in pixels until a drawn row is measured. */
+const ROW_HEIGHT = 24;
 
 /**
  * `<office-ui-vba-project-tree>`: the Project Explorer. The project is the root; under it a
  * folder per `project.groups` entry that has modules (the host names them: "Microsoft Excel
  * Objects", "Modules"...), then the modules. A WAI-ARIA tree with one Tab stop: Up and Down walk
  * the visible rows, Right opens a folder or enters it, Left closes it or goes to its parent, Home
- * and End jump. Moving onto a module selects it (`office-vba-module-select`); Enter or a double
- * click opens its code (`office-vba-module-open`). A locked project shows the root alone.
+ * and End jump. A click or moving onto a module selects it (`office-vba-module-select`); Enter or
+ * a double click opens its code (`office-vba-module-open`), or opens and closes a folder, as does
+ * a click on its arrow. Only the rows in view are drawn, so a project of thousands of modules
+ * scrolls and walks as fast as a small one. A locked project shows the root alone.
  */
 export class OfficeUiVbaProjectTree extends OfficeElement {
 	static override styles = controlStyles(css);
@@ -45,6 +41,8 @@ export class OfficeUiVbaProjectTree extends OfficeElement {
 	declare strings: Partial<VbaUiStrings> | null;
 	declare collapsed: ReadonlySet<string>;
 	declare focusId: string;
+	private rowHeight = ROW_HEIGHT;
+	private drawn = { from: 0, to: 0 };
 
 	constructor() {
 		super();
@@ -54,32 +52,11 @@ export class OfficeUiVbaProjectTree extends OfficeElement {
 		this.strings = null;
 		this.collapsed = new Set();
 		this.focusId = '';
+		this.addEventListener('scroll', () => this.onScroll());
 	}
 
-	private groups(): { group: VbaEditorGroup; modules: VbaEditorModule[] }[] {
-		const project = this.project;
-		if (!project || project.locked) return [];
-		return project.groups
-			.map((group) => ({
-				group,
-				modules: project.modules.filter((module) => module.kind === group.kind),
-			}))
-			.filter((entry) => entry.modules.length > 0);
-	}
-
-	/** The rows a keyboard walk visits, in order (children of closed rows left out). */
 	private rows(): Row[] {
-		if (!this.project) return [];
-		const rows: Row[] = [{ id: ROOT, parent: null, expandable: !this.project.locked }];
-		if (this.collapsed.has(ROOT)) return rows;
-		for (const { group, modules } of this.groups()) {
-			const id = `group-${group.kind}`;
-			rows.push({ id, parent: ROOT, expandable: true });
-			if (this.collapsed.has(id)) continue;
-			for (const module of modules)
-				rows.push({ id: `module-${module.id}`, parent: id, expandable: false, module });
-		}
-		return rows;
+		return treeRows(this.project, this.collapsed);
 	}
 
 	private toggle(id: string, open: boolean): void {
@@ -89,61 +66,82 @@ export class OfficeUiVbaProjectTree extends OfficeElement {
 		this.collapsed = next;
 	}
 
-	private moveTo(row: Row | undefined): void {
+	private moveTo(row: Row | undefined, rows: readonly Row[]): void {
 		if (!row) return;
+		// Bring the row into view first, so it is among the drawn rows when focus moves.
+		const index = rows.indexOf(row);
+		const top = index * this.rowHeight;
+		if (top < this.scrollTop) this.scrollTop = top;
+		else if (top + this.rowHeight > this.scrollTop + this.clientHeight)
+			this.scrollTop = top + this.rowHeight - this.clientHeight;
 		this.focusId = row.id;
-		this.renderRoot.querySelector<HTMLElement>(`[data-row="${row.id}"]`)?.focus();
+		this.requestUpdate();
+		this.rowElement(row.id)?.focus();
 		if (row.module && row.module.id !== this.selected) {
 			this.selected = row.module.id;
 			this.fire(VBA_TREE_EVENTS.select, { module: row.module.id });
 		}
 	}
 
+	/** A drawn row by id (compared, not put in a selector: an id may hold any character). */
+	private rowElement(id: string): HTMLElement | undefined {
+		return [...this.renderRoot.querySelectorAll<HTMLElement>('[data-row]')].find(
+			(item) => item.dataset.row === id,
+		);
+	}
+
+	/** Enter or a double click: open a module's code, or open or close a folder. */
+	private activate(row: Row, open: boolean): void {
+		if (row.module) this.fire(VBA_TREE_EVENTS.open, { module: row.module.id });
+		else if (row.expandable) this.toggle(row.id, !open);
+	}
+
 	private onKey(event: KeyboardEvent): void {
 		const rows = this.rows();
+		const current = this.current(rows);
 		const at = Math.max(
 			0,
-			rows.findIndex((row) => row.id === this.current(rows)),
+			rows.findIndex((row) => row.id === current),
 		);
 		const row = rows[at];
 		if (!row) return;
 		const open = row.expandable && !this.collapsed.has(row.id);
+		const page = Math.max(1, Math.floor(this.clientHeight / this.rowHeight) - 1);
 		const moves: Record<string, Row | undefined> = {
 			ArrowDown: rows[at + 1],
 			ArrowUp: rows[at - 1],
+			PageDown: rows[Math.min(rows.length - 1, at + page)],
+			PageUp: rows[Math.max(0, at - page)],
 			Home: rows[0],
 			End: rows.at(-1),
 		};
-		if (Object.hasOwn(moves, event.key)) this.moveTo(moves[event.key]);
+		if (Object.hasOwn(moves, event.key)) this.moveTo(moves[event.key], rows);
 		else if (event.key === 'ArrowRight') {
 			if (row.expandable && !open) this.toggle(row.id, true);
-			else if (open) this.moveTo(rows[at + 1]);
+			else if (open) this.moveTo(rows[at + 1], rows);
 		} else if (event.key === 'ArrowLeft') {
 			if (open) this.toggle(row.id, false);
-			else this.moveTo(rows.find((item) => item.id === row.parent));
-		} else if (event.key === 'Enter') {
-			if (row.module) this.fire(VBA_TREE_EVENTS.open, { module: row.module.id });
-			else if (row.expandable) this.toggle(row.id, !open);
-		} else return;
+			else
+				this.moveTo(
+					rows.find((item) => item.id === row.parent),
+					rows,
+				);
+		} else if (event.key === 'Enter') this.activate(row, open);
+		else return;
 		event.preventDefault();
 	}
 
+	private onScroll(): void {
+		const count = this.rows().length;
+		const wanted = treeWindow(this.scrollTop, this.clientHeight, this.rowHeight, count);
+		if (wanted.from < this.drawn.from || wanted.to > this.drawn.to) this.requestUpdate();
+	}
+
 	/** The row that holds the Tab stop: the focused one, else the selected module, else the root. */
-	private current(rows: Row[]): string {
+	private current(rows: readonly Row[]): string {
 		if (rows.some((row) => row.id === this.focusId)) return this.focusId;
 		const selected = `module-${this.selected}`;
 		return rows.some((row) => row.id === selected) ? selected : ROOT;
-	}
-
-	/** The rows with their level and place among their siblings (the tree is flat in the DOM). */
-	private placed(rows: Row[]): { row: Row; level: number; size: number; position: number }[] {
-		const siblings = new Map<string | null, Row[]>();
-		for (const row of rows) siblings.set(row.parent, [...(siblings.get(row.parent) ?? []), row]);
-		const level = (row: Row): number => (row.parent === null ? 1 : row.module ? 3 : 2);
-		return rows.map((row) => {
-			const group = siblings.get(row.parent) ?? [row];
-			return { row, level: level(row), size: group.length, position: group.indexOf(row) + 1 };
-		});
 	}
 
 	private label(row: Row): { text: string; icon: TemplateResult } {
@@ -158,17 +156,51 @@ export class OfficeUiVbaProjectTree extends OfficeElement {
 		return { text: group?.label ?? kind, icon: vbaGlyph('folder') };
 	}
 
+	protected override updated(changed: PropertyValues<this>): void {
+		// A module selected from outside (the editor opening one) is scrolled into view.
+		if (changed.has('selected') && this.selected) {
+			const index = this.rows().findIndex((row) => row.module?.id === this.selected);
+			const top = index * this.rowHeight;
+			if (
+				index >= 0 &&
+				(top < this.scrollTop || top + this.rowHeight > this.scrollTop + this.clientHeight)
+			)
+				this.scrollTop = Math.max(0, top - Math.floor(this.clientHeight / 3));
+		}
+		const first = this.renderRoot.querySelector<HTMLElement>('[role="treeitem"]');
+		const height = first?.getBoundingClientRect().height ?? 0;
+		if (height > 0 && Math.abs(height - this.rowHeight) > 0.5) {
+			this.rowHeight = height;
+			this.requestUpdate();
+		}
+	}
+
 	protected override render() {
 		const t = vbaTranslator(vbaUiStrings(this.locale, this.strings));
 		const rows = this.rows();
 		const tabStop = this.current(rows);
-		return html`<div role="tree" aria-label=${t('projectTree')} @keydown=${this.onKey}
-			>${this.placed(rows).map(({ row, level, size, position }) => {
+		const placed = placeRows(rows);
+		const focusIndex = rows.findIndex((row) => row.id === tabStop);
+		const { from, to } = treeWindow(this.scrollTop, this.clientHeight, this.rowHeight, rows.length);
+		this.drawn = { from, to };
+		const above = from * this.rowHeight;
+		const below = (rows.length - to) * this.rowHeight;
+		// The Tab stop is always drawn (in its place, out of the flow when scrolled away), so Tab
+		// reaches the tree wherever it is scrolled.
+		const shown = placed.slice(from, to);
+		const away =
+			focusIndex >= 0 && (focusIndex < from || focusIndex >= to) ? placed[focusIndex] : null;
+		if (away) shown.push(away);
+		return html`<div
+			role="tree"
+			aria-label=${t('projectTree')}
+			style=${`padding-block: calc(${above}px + var(--office-space-1)) calc(${below}px + var(--office-space-1))`}
+			@keydown=${this.onKey}
+			>${shown.map(({ row, level, size, position }) => {
 				const open = row.expandable && !this.collapsed.has(row.id);
 				const { text, icon } = this.label(row);
 				return html`<div
 					role="treeitem"
-					class="item row"
 					data-row=${row.id}
 					aria-level=${level}
 					aria-setsize=${size}
@@ -176,14 +208,25 @@ export class OfficeUiVbaProjectTree extends OfficeElement {
 					aria-expanded=${row.expandable ? String(open) : nothing}
 					aria-selected=${row.module ? String(row.module.id === this.selected) : nothing}
 					tabindex=${row.id === tabStop ? '0' : '-1'}
-					style="padding-inline-start: calc(${level - 1} * 1.25rem + 0.25rem)"
+					class=${row === away?.row ? 'item row away' : 'item row'}
+					style=${`padding-inline-start: calc(${level - 1} * 1.25rem + 0.25rem)${
+						row === away?.row
+							? `; top: calc(${focusIndex * this.rowHeight}px + var(--office-space-1))`
+							: ''
+					}`}
 					@focus=${() => (this.focusId = row.id)}
-					@click=${() => {
-						if (row.expandable && row.id !== ROOT) this.toggle(row.id, !open);
-						this.moveTo(row);
-					}}
-					@dblclick=${() => row.module && this.fire(VBA_TREE_EVENTS.open, { module: row.module.id })}
-					><span class="twisty" aria-hidden="true">${row.expandable ? (open ? '▾' : '▸') : ''}</span
+					@click=${() => this.moveTo(row, rows)}
+					@dblclick=${() => this.activate(row, open)}
+					><span
+						class="twisty"
+						aria-hidden="true"
+						@click=${(event: Event) => {
+							if (!row.expandable) return;
+							event.stopPropagation();
+							this.toggle(row.id, !open);
+							this.moveTo(row, this.rows());
+						}}
+						>${row.expandable ? (open ? '▾' : '▸') : ''}</span
 					>${icon}<span class="label">${text}</span>${
 						row.id === ROOT && this.project?.locked
 							? html`<span class="locked">${t('lockedTitle')}</span>`

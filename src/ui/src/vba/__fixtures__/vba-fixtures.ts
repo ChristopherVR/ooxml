@@ -87,7 +87,11 @@ export function demoProcedures(source: string): VbaProcedureEntry[] {
 	const found: VbaProcedureEntry[] = [];
 	source.split(/\r?\n/).forEach((line, index) => {
 		const match = /^\s*(?:(?:Public|Private|Friend)\s+)?(?:Static\s+)?(Sub|Function|Property\s+(?:Get|Let|Set))\s+([A-Za-z_]\w*)/i.exec(line);
-		if (match) found.push({ name: match[2]!, line: index + 1, kind: match[1]! });
+		if (!match) return;
+		const name = match[2]!;
+		// An event handler (`Workbook_Open`) belongs to its object in the Object box.
+		const object = /^(Workbook|Worksheet|UserForm|Class)_/.exec(name)?.[1];
+		found.push({ name, line: index + 1, kind: match[1]!, ...(object ? { object } : {}) });
 	});
 	return found;
 }
@@ -136,6 +140,17 @@ export const MODULE1 = [
 	'End Sub',
 ].join('\r\n');
 
+const THIS_WORKBOOK = [
+	'Option Explicit',
+	'',
+	'Private Sub Workbook_Open()',
+	'    Debug.Print "Opened"',
+	'End Sub',
+	'',
+	'Private Sub Workbook_BeforeClose(Cancel As Boolean)',
+	'End Sub',
+].join('\r\n');
+
 export const DIAGNOSTICS: VbaDiagnosticEntry[] = [
 	{ message: 'Compile error: Expected: expression', line: 16, column: 9, severity: 'error' },
 	{ message: 'Variable not defined: x', line: 16, column: 5, severity: 'warning' },
@@ -152,7 +167,13 @@ export function demoProject(overrides: Partial<VbaEditorProject> = {}): VbaEdito
 			{ kind: 'class', label: 'Class Modules' },
 		],
 		modules: [
-			{ id: 'ThisWorkbook', name: 'ThisWorkbook', kind: 'document', source: 'Option Explicit\r\n' },
+			{
+				id: 'ThisWorkbook',
+				name: 'ThisWorkbook',
+				kind: 'document',
+				source: THIS_WORKBOOK,
+				procedures: demoProcedures(THIS_WORKBOOK),
+			},
 			{ id: 'Sheet1', name: 'Sheet1', kind: 'document', source: '' },
 			{
 				id: 'Module1',

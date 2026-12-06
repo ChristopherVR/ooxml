@@ -55,8 +55,20 @@ function describeClass(text: string, name: string): string {
 		.trim();
 }
 
-/** Tags registered separately so the first paint does not load their modules. */
-export const LAZY_TAGS = ['office-ui-add-ins-dialog'] as const;
+/**
+ * Tags registered separately so the first paint does not load their modules: the add-ins dialog,
+ * and the VBA elements of the `ooxml-ui/vba` entry (`registerVbaElements`).
+ */
+export const LAZY_TAGS = [
+	'office-ui-add-ins-dialog',
+	'office-ui-vba-code-pane',
+	'office-ui-vba-editor',
+	'office-ui-vba-inputbox',
+	'office-ui-vba-macros-dialog',
+	'office-ui-vba-msgbox',
+	'office-ui-vba-project-tree',
+	'office-ui-vba-trust-bar',
+] as const;
 
 export function buildManifest(root: string = SRC) {
 	const files = sources(SRC).map((path) => ({ path, text: readFileSync(path, 'utf8') }));

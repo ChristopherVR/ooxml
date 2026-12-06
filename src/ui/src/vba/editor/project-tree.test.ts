@@ -91,4 +91,51 @@ describe('office-ui-vba-project-tree', () => {
 		expect(items[0]?.hasAttribute('aria-expanded')).toBe(false);
 		expect(root.querySelector('.locked')?.textContent).toBe('Project is unviewable');
 	});
+	it('selects on a click, and opens or toggles on a double click or the arrow', () => {
+		const { root, events } = mount();
+		const row = (id: string) => root.querySelector(`[data-row="${id}"]`) as HTMLElement;
+		row('group-standard').click();
+		expect(row('group-standard').getAttribute('aria-expanded')).toBe('true');
+		row('module-Sheet1').click();
+		expect(events).toEqual(['select:Sheet1']);
+		row('group-standard').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		expect(row('group-standard').getAttribute('aria-expanded')).toBe('false');
+		(row('group-class').querySelector('.twisty') as HTMLElement).click();
+		expect(row('group-class').getAttribute('aria-expanded')).toBe('false');
+	});
+
+	it('walks modules whose ids need escaping', () => {
+		const project = demoProject();
+		const modules = project.modules.map((module) =>
+			module.id === 'Counter' ? { ...module, id: 'a"b\\c' } : module,
+		);
+		const { root, events, focused, name } = mount({ ...project, modules });
+		(root.querySelector('[tabindex="0"]') as HTMLElement).focus();
+		const tree = root.querySelector('[role="tree"]')!;
+		key(tree, 'ArrowDown');
+		key(tree, 'ArrowDown');
+		expect(name(focused())).toBe('Counter');
+		expect(events.at(-1)).toBe('select:a"b\\c');
+	});
+
+	it('draws a window of a large project and keeps the Tab stop drawn', () => {
+		const project = demoProject();
+		const modules = Array.from({ length: 2000 }, (_, index) => ({
+			id: `M${index}`,
+			name: `Module${index}`,
+			kind: 'standard' as const,
+			source: '',
+		}));
+		const { tree, root, focused, name } = mount({ ...project, modules });
+		tree.selected = 'M1500';
+		const drawn = root.querySelectorAll('[role="treeitem"]');
+		expect(drawn.length).toBeLessThan(200);
+		const stop = root.querySelector('[tabindex="0"]') as HTMLElement;
+		expect(name(stop)).toBe('Module1500');
+		expect(stop.getAttribute('aria-posinset')).toBe('1501');
+		expect(stop.getAttribute('aria-setsize')).toBe('2000');
+		stop.focus();
+		key(root.querySelector('[role="tree"]')!, 'End');
+		expect(name(focused())).toBe('Module1999');
+	});
 });

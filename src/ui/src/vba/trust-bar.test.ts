@@ -63,6 +63,9 @@ describe('office-ui-vba-trust-bar', () => {
 		details().click();
 		expect(details().getAttribute('aria-expanded')).toBe('true');
 		expect(panel().hidden).toBe(false);
+		// The panel is not part of the status message, so opening it is not announced as one.
+		expect(panel().closest('[role="status"]')).toBeNull();
+		expect(panel().parentElement?.closest('office-ui-message-bar')).toBeFalsy();
 		expect([...panel().querySelectorAll('li')].map((li) => li.textContent)).toEqual([
 			'Workbook_Open',
 			'Auto_Open',

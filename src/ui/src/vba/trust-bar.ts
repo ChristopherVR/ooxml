@@ -1,7 +1,11 @@
 import { html, nothing, type PropertyValues } from 'lit';
-import { OfficeElement, controlStyles } from '../base';
-import { defineMessageBar, type OfficeMessageBarState } from '../notices/message-bar';
-import { definer } from '../registry';
+import {
+	OfficeElement,
+	controlStyles,
+	defineMessageBar,
+	definer,
+	type OfficeMessageBarState,
+} from '../controls';
 import { vbaTranslator, vbaUiStrings, type VbaTranslate, type VbaUiStrings } from './strings/index';
 import css from './trust-bar.css?raw';
 import type { VbaTrustModel } from './types';
@@ -117,17 +121,19 @@ export class OfficeUiVbaTrustBar extends OfficeElement {
 		const t = vbaTranslator(vbaUiStrings(this.locale, this.strings));
 		const autoExec = this.model.autoExec ?? [];
 		return html`<office-ui-message-bar
-			.state=${vbaTrustBarState(this.model, t)}
-			@office-message-bar-request=${this.onRequest}
-			@keydown=${this.onKey}
-			><button
-				type="button"
-				class="details"
-				aria-expanded=${this.detailsOpen ? 'true' : 'false'}
-				aria-controls="details"
-				@click=${() => this.toggleDetails()}
-				>${t('details')}</button
+				.state=${vbaTrustBarState(this.model, t)}
+				@office-message-bar-request=${this.onRequest}
+				@keydown=${this.onKey}
+				><button
+					type="button"
+					class="details"
+					aria-expanded=${this.detailsOpen ? 'true' : 'false'}
+					aria-controls="details"
+					@click=${() => this.toggleDetails()}
+					>${t('details')}</button
+				></office-ui-message-bar
 			><section
+				@keydown=${this.onKey}
 				id="details"
 				class="details-panel"
 				aria-labelledby="details-title"
@@ -140,8 +146,7 @@ export class OfficeUiVbaTrustBar extends OfficeElement {
 								>`
 						: html`<p>${t('autoExecNone')}</p>`
 				}${this.model.publisher ? html`<p class="publisher">${this.model.publisher}</p>` : nothing}</section
-			></office-ui-message-bar
-		>`;
+			>`;
 	}
 }
 

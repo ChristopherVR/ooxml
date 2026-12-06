@@ -1,12 +1,11 @@
 import type { PropertyValues } from 'lit';
-import { OfficeUiMessageDialog } from '../dialog/message-dialog';
-import { definer } from '../registry';
+import { OfficeUiMessageDialog, definer } from '../controls';
 import { vbaUiStrings, type VbaUiStrings } from './strings/index';
 
 /**
  * `<office-ui-vba-inputbox>`: VBA's `InputBox`, the message dialog's prompt kind with VBA's
  * defaults: `heading` is the title (the host's application name when empty), `message` the
- * prompt and `value` the default text. OK and Cancel are captioned from `locale` (and a `strings`
+ * prompt and `value` the default text. OK and then Cancel are captioned from `locale` (and a `strings`
  * override). Emits `office-vba-inputbox-result` once with `{ confirmed, value }`: the typed text
  * for OK or Enter, and `""` for Cancel or Escape, which is what `InputBox` returns. Use
  * `showVbaInputBox` rather than creating it by hand.
@@ -26,6 +25,11 @@ export class OfficeUiVbaInputBox extends OfficeUiMessageDialog {
 		this.kind = 'prompt';
 		this.locale = '';
 		this.strings = null;
+	}
+
+	/** OK comes before Cancel, as in VBA's InputBox. */
+	protected override get confirmFirst(): boolean {
+		return true;
 	}
 
 	protected override willUpdate(changed: PropertyValues<this>): void {

@@ -49,6 +49,27 @@ export function refind(state: CodeFindState, text: string, caret: number): CodeF
 	return { ...state, matches, current };
 }
 
+/**
+ * Replace All as one edit, from the first match to the end of the last: every match counts, not
+ * only the ones the pane highlights (those are capped).
+ */
+export function replaceAllEdit(
+	text: string,
+	state: CodeFindState,
+): { at: number; removed: string; inserted: string; count: number } | null {
+	const matches = findAll(text, state.query, state, Number.POSITIVE_INFINITY);
+	const first = matches[0];
+	if (first === undefined) return null;
+	const end = (matches.at(-1) ?? first) + state.query.length;
+	let inserted = '';
+	let from = first;
+	for (const at of matches) {
+		inserted += text.slice(from, at) + state.replacement;
+		from = at + state.query.length;
+	}
+	return { at: first, removed: text.slice(first, end), inserted, count: matches.length };
+}
+
 /** The match after (or before) `caret`, wrapping around. */
 export function step(state: CodeFindState, caret: number, back: boolean): CodeFindState {
 	const { matches } = state;

@@ -78,6 +78,27 @@ button:focus-visible {
 	outline: var(--office-focus-width) solid var(--office-ring);
 	outline-offset: calc(var(--office-focus-offset) / 2);
 }
+/* A phone: the message and the close button on the first row, the actions on a row of their own. */
+@media (max-width: 36rem) {
+	.bar {
+		flex-wrap: wrap;
+		row-gap: var(--office-space-2);
+	}
+	.text {
+		flex: 1 1
+			calc(
+				100% - var(--office-icon-size-md) - var(--office-target-size-touch) - 2 *
+					var(--office-space-3)
+			);
+	}
+	button.close {
+		order: 1;
+	}
+	::slotted(*),
+	button.action {
+		order: 2;
+	}
+}
 @media (pointer: coarse) {
 	button {
 		min-height: var(--office-target-size-touch);

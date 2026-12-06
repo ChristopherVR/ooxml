@@ -214,4 +214,72 @@ describe('office-ui-vba-code-pane', () => {
 		expect(area.getAttribute('aria-label')).toBe('Module1 (코드)');
 		expect(root.querySelector('select.procedure')?.getAttribute('aria-label')).toBe('프로시저');
 	});
+	it('opens new text at the top and reports its source only when read', () => {
+		const { pane, area } = mount();
+		pane.reveal(10);
+		pane.value = generateModule(400);
+		expect(area.selectionStart).toBe(0);
+		expect(area.scrollTop).toBe(0);
+		expect(pane.caret).toEqual({ line: 1, column: 1 });
+		let reads = 0;
+		pane.addEventListener('office-vba-code-change', (event) => {
+			const detail = (event as CustomEvent).detail as object;
+			expect(Object.getOwnPropertyDescriptor(detail, 'source')?.get).toBeTypeOf('function');
+			reads++;
+		});
+		pane.replace(0, 0, 'x');
+		expect(reads).toBe(1);
+	});
+
+	it('replaces all matches past the 10,000 it highlights', () => {
+		const { pane, root } = mount('a\n'.repeat(12_000));
+		pane.openFind(true);
+		const query = root.querySelector('.find-query') as HTMLInputElement;
+		query.value = 'a';
+		query.dispatchEvent(new Event('input', { bubbles: true }));
+		const replacement = root.querySelector('.find-replacement') as HTMLInputElement;
+		replacement.value = 'b';
+		replacement.dispatchEvent(new Event('input', { bubbles: true }));
+		(root.querySelector('[data-action="replace-all"]') as HTMLButtonElement).click();
+		expect(root.querySelector('#find-status')?.textContent).toBe('12000 replaced');
+		expect(pane.value.includes('a')).toBe(false);
+	});
+
+	it('draws a very long line plain and only around the visible columns', () => {
+		const seen: number[] = [];
+		const pane = document.createElement('office-ui-vba-code-pane') as OfficeUiVbaCodePane;
+		pane.highlighter = (source) => {
+			seen.push(source.length);
+			return demoHighlighter(source);
+		};
+		pane.value = `Sub A()\n${'x = 1 + '.repeat(100_000)}\nEnd Sub`;
+		document.body.append(pane);
+		const lines = [...pane.shadowRoot!.querySelectorAll('.line')];
+		expect(lines[1]!.textContent!.length).toBeLessThan(5000);
+		expect(Math.max(...seen)).toBeLessThan(100);
+	});
+
+	it('lists event objects in the Object box and their procedures in the Procedure box', () => {
+		const { pane, root } = mount();
+		pane.procedures = [
+			{ name: 'Hello', line: 4, kind: 'Sub' },
+			{ name: 'Workbook_Open', line: 8, kind: 'Sub', object: 'Workbook' },
+		];
+		const object = root.querySelector('select.object') as HTMLSelectElement;
+		const procedure = () => root.querySelector('select.procedure') as HTMLSelectElement;
+		expect(object.getAttribute('aria-label')).toBe('Object');
+		expect([...object.options].map((o) => o.textContent)).toEqual(['(General)', 'Workbook']);
+		object.value = 'Workbook';
+		object.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(pane.caret.line).toBe(8);
+		expect([...procedure().options].map((o) => o.textContent)).toEqual(['Open (Sub)']);
+		expect(object.selectedOptions[0]?.textContent).toBe('Workbook');
+		object.value = '';
+		object.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(pane.caret.line).toBe(1);
+		expect([...procedure().options].map((o) => o.textContent)).toEqual([
+			'(Declarations)',
+			'Hello (Sub)',
+		]);
+	});
 });

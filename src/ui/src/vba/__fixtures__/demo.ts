@@ -34,13 +34,34 @@ let project: VbaEditorProject = demoProject();
 const editor = document.createElement('office-ui-vba-editor') as OfficeUiVbaEditor;
 editor.project = project;
 editor.highlighter = demoHighlighter;
-editor.addEventListener('office-vba-source-change', (event) => {
-	const { module, source } = (event as CustomEvent<{ module: string; source: string }>).detail;
+// A host keeps the source the editor reports and refreshes its procedure list after a pause, as
+// a language service would; reading `source` on every keystroke would cost the host O(module).
+let pending: { module: string; read: () => string } | null = null;
+let timer = 0;
+const refresh = () => {
+	const change = pending;
+	pending = null;
+	if (!change) return;
+	const source = change.read();
 	project = {
 		...project,
-		modules: project.modules.map((item) => (item.id === module ? { ...item, source, procedures: demoProcedures(source) } : item)),
+		modules: project.modules.map((item) =>
+			item.id === change.module ? { ...item, source, procedures: demoProcedures(source) } : item,
+		),
 	};
 	editor.project = project;
+};
+editor.addEventListener('office-vba-source-change', (event) => {
+	const detail = (event as CustomEvent<{ module: string; source: string }>).detail;
+	if (pending && pending.module !== detail.module) refresh();
+	pending = { module: detail.module, read: () => detail.source };
+	clearTimeout(timer);
+	timer = window.setTimeout(refresh, 300);
+});
+editor.addEventListener('office-vba-immediate', (event) => {
+	const { text } = (event as CustomEvent<{ text: string }>).detail;
+	if (text.trim().startsWith('?')) editor.appendImmediate('(the demo has no evaluator)');
+	say(`immediate:${text}`);
 });
 editor.addEventListener('office-vba-run', (event) => {
 	const { procedure } = (event as CustomEvent<{ procedure: string | null }>).detail;
@@ -87,6 +108,20 @@ const demo = {
 		};
 		editor.project = project;
 		editor.openModule('Module1');
+	},
+	/** Replace Module1 with `source` and show it. */
+	loadModule(source: string) {
+		project = {
+			...project,
+			modules: project.modules.map((item) => (item.id === 'Module1' ? { ...item, source, procedures: [], diagnostics: [] } : item)),
+		};
+		editor.project = project;
+		editor.openModule('Module1');
+	},
+	/** The pending source, written into the project now (the host's pause, skipped). */
+	flush() {
+		clearTimeout(timer);
+		refresh();
 	},
 	/** Milliseconds the demo highlighter takes over a whole module of `lines` lines. */
 	timeFullHighlight(lines: number) {

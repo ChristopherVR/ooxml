@@ -34,8 +34,9 @@
 	border-bottom: var(--office-border-width) solid var(--office-border);
 	background: var(--office-surface);
 }
+.object,
 .procedure {
-	min-width: 12rem;
+	min-width: 10rem;
 	max-width: 100%;
 	min-height: var(--office-control-height);
 	border: var(--office-border-width) solid var(--office-control-border);
@@ -58,6 +59,9 @@
 .find label {
 	display: inline-flex;
 	align-items: center;
+	gap: var(--office-space-2);
+}
+.find label.check {
 	gap: var(--office-space-1);
 }
 .find input[type='text'] {
@@ -241,7 +245,15 @@ textarea::selection {
 	clip-path: inset(50%);
 	white-space: nowrap;
 }
+/* One run of 64 digits in the code font: its width gives the column width long lines use. */
+.measure {
+	position: absolute;
+	visibility: hidden;
+	white-space: pre;
+	font: inherit;
+}
 @media (pointer: coarse) {
+	.object,
 	.procedure,
 	.find input[type='text'],
 	.find button {

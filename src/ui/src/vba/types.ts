@@ -55,6 +55,12 @@ export interface VbaProcedureEntry {
 	line: number;
 	/** `Sub`, `Function`, `Property Get`, ...: shown after the name when set. */
 	kind?: string;
+	/**
+	 * The object whose event this procedure handles (`Workbook` for `Workbook_Open`): the Object box
+	 * lists it, and the Procedure box shows the procedure under it without the `Workbook_` prefix.
+	 * Leave it out for a procedure of "(General)".
+	 */
+	object?: string;
 }
 
 export type VbaDiagnosticSeverity = 'error' | 'warning' | 'info';

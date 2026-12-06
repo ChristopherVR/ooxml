@@ -139,9 +139,10 @@ button:disabled .glyph {
 	display: flex;
 	flex: none;
 	flex-direction: column;
-	width: 16rem;
+	/* The splitter sets the width; the code keeps at least half the window (at 200% zoom too). */
+	width: var(--_side, 16rem);
+	max-width: 50%;
 	min-height: 0;
-	border-inline-end: var(--office-border-width) solid var(--office-border);
 }
 .side[hidden] {
 	display: none;
@@ -221,8 +222,87 @@ office-ui-vba-code-pane {
 	display: flex;
 	flex: none;
 	flex-direction: column;
-	height: 9rem;
+	height: var(--_bottom, 9rem);
+	max-height: 45%;
+	min-height: 0;
+}
+.bottom.closed {
+	height: auto;
 	border-top: var(--office-border-width) solid var(--office-border);
+}
+/* The splitters: a thin line with a wider grip, focusable and draggable. */
+.splitter {
+	position: relative;
+	flex: none;
+	background: var(--office-border);
+	touch-action: none;
+}
+.splitter.vertical {
+	width: var(--office-border-width);
+	cursor: col-resize;
+}
+.splitter.horizontal {
+	height: var(--office-border-width);
+	cursor: row-resize;
+}
+.splitter::before {
+	content: '';
+	position: absolute;
+	inset: -3px;
+}
+.splitter:hover,
+.splitter:focus-visible {
+	background: var(--office-accent);
+	outline: none;
+	box-shadow: 0 0 0 2px var(--office-accent);
+}
+.collapse {
+	margin-inline-start: var(--office-space-1);
+}
+.immediate:not([hidden]) {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+.immediate-input {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--office-space-1);
+	padding: var(--office-space-0-5, 2px) var(--office-space-2);
+	border-top: var(--office-border-width) solid var(--office-border);
+	font:
+		13px / 19px ui-monospace,
+		'Cascadia Mono',
+		Consolas,
+		'Courier New',
+		monospace;
+}
+.immediate-input .prompt {
+	color: var(--office-muted-foreground);
+}
+.immediate-input input {
+	flex: 1 1 12rem;
+	min-width: 0;
+	min-height: var(--office-control-height);
+	padding: 0 var(--office-space-1);
+	border: var(--office-border-width) solid transparent;
+	border-radius: var(--office-radius);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+}
+.immediate-input input:focus-visible {
+	border-color: var(--office-control-border);
+}
+.immediate-input input[aria-disabled='true'] {
+	cursor: not-allowed;
+}
+.immediate-input .reason {
+	flex: 1 1 100%;
+	color: var(--office-muted-foreground);
+	font: var(--office-font-size-sm) / 1.3 var(--office-font);
 }
 .tab-row {
 	display: flex;
@@ -253,7 +333,9 @@ office-ui-vba-code-pane {
 }
 .immediate-log {
 	box-sizing: border-box;
-	min-height: 100%;
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: auto;
 	margin: 0;
 	padding: var(--office-space-1) var(--office-space-2);
 	font:
@@ -290,6 +372,13 @@ office-ui-vba-code-pane {
 	flex: none;
 	color: var(--office-muted-foreground);
 }
+.immediate-log .echo {
+	color: var(--office-muted-foreground);
+}
+.problems .more {
+	padding: var(--office-space-1) var(--office-space-2);
+	color: var(--office-muted-foreground);
+}
 .empty {
 	margin: 0;
 	padding: var(--office-space-2);
@@ -301,15 +390,19 @@ office-ui-vba-code-pane {
 	}
 	.side {
 		width: auto;
+		max-width: none;
 		max-height: 40%;
-		border-inline-end: 0;
 		border-bottom: var(--office-border-width) solid var(--office-border);
+	}
+	/* Stacked: the side has no width to drag. */
+	.splitter.vertical {
+		display: none;
 	}
 	.properties {
 		display: none;
 	}
-	.bottom {
-		height: 7rem;
+	.bottom:not(.closed) {
+		height: min(var(--_bottom, 7rem), 7rem);
 	}
 }
 @media (max-width: 40rem) {
@@ -322,7 +415,8 @@ office-ui-vba-code-pane {
 }
 @media (pointer: coarse) {
 	button,
-	.property input {
+	.property input,
+	.immediate-input input {
 		min-height: var(--office-target-size-touch);
 		min-width: var(--office-target-size-touch);
 	}
@@ -334,8 +428,18 @@ office-ui-vba-code-pane {
 	.side,
 	.bottom,
 	.tab-row,
-	h3 {
+	h3,
+	.immediate-input {
 		border-color: CanvasText;
+	}
+	.splitter {
+		background: CanvasText;
+	}
+	.splitter:hover,
+	.splitter:focus-visible {
+		forced-color-adjust: none;
+		background: Highlight;
+		box-shadow: 0 0 0 2px Highlight;
 	}
 	button[aria-pressed='true'],
 	[role='tab'][aria-selected='true'] {

@@ -238,8 +238,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       debugger): UI built, not wired. No product opens it yet: Excel's View > Macros still only
       reports whether the workbook has macros (`src/ui/src/vba/macros-dialog.ts`).
 - [ ] **P1** VBA editor (`<office-ui-vba-editor>`: Project Explorer, highlighted code pane with
-      line numbers, procedure list, squiggles and error list, Find and Replace, insert, remove and
-      rename modules, undo and redo, Run Sub and Reset, Immediate window), the macro trust bar and
+      line numbers, Object and Procedure boxes, squiggles and error list, Find and Replace, insert,
+      remove and rename modules, undo and redo, Run Sub and Reset, Immediate window with an input
+      line the host evaluates, resizable panes), the macro trust bar and
       VBA `MsgBox` and `InputBox`: UI built, not wired. No product mounts them, there is no
       debugger (breakpoints, stepping, Locals and Watch windows), and UserForms have no designer
       (`src/ui/src/vba/`).

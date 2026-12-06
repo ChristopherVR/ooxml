@@ -10,7 +10,13 @@
 	display: none !important;
 }
 [role='tree'] {
+	position: relative;
 	padding: var(--office-space-1) 0;
+}
+/* The Tab stop when it is scrolled out of the drawn rows: drawn in its place, out of the flow. */
+.away {
+	position: absolute;
+	inset-inline: 0;
 }
 .item {
 	outline: none;

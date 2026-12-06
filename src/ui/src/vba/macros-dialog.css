@@ -1,8 +1,17 @@
 :host {
 	display: contents;
 }
+office-ui-dialog {
+	/* A dark page leaves the shared scrim too faint: darken it there. */
+	--office-overlay: light-dark(rgb(0 0 0 / 40%), rgb(0 0 0 / 65%));
+}
 office-ui-dialog::part(box) {
 	width: min(34rem, calc(100vw - 2 * var(--office-space-4)));
+	border-color: light-dark(
+		var(--office-border),
+		color-mix(in srgb, var(--office-foreground) 35%, var(--office-background))
+	);
+	box-shadow: var(--office-shadow-lg);
 }
 office-ui-dialog.options-dialog::part(box) {
 	width: min(24rem, calc(100vw - 2 * var(--office-space-4)));
@@ -121,9 +130,12 @@ button {
 button:hover:not(:disabled, [aria-disabled='true']) {
 	background: var(--office-selected);
 }
+/* Unavailable commands stay readable (a reason is announced for most): softer, not faint. */
 button:disabled,
 button[aria-disabled='true'] {
-	color: var(--office-muted-foreground);
+	border-style: dashed;
+	background: transparent;
+	color: color-mix(in srgb, var(--office-foreground) 72%, var(--office-background));
 	cursor: not-allowed;
 }
 button.primary {

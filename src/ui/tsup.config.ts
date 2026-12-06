@@ -48,24 +48,19 @@ export const chartFormatStringsStatic = {
 };
 
 /**
- * The VBA entry (`ooxml-ui/vba`) builds on the shared dialogs, message bar and element base. It
- * imports them from the `controls` entry, as an external, instead of bundling them: a VBA module
- * bundled with the others would split their shared chunks into more, smaller files, and every
- * entry that loads them would download more. Pure helpers (`registry`, `dialog/focus`) are copied.
+ * The VBA entry (`ooxml-ui/vba`) builds on the controls: its sources import everything from outside
+ * `src/vba` through `src/controls` (a test holds them to that), and here that module stays external
+ * as `ooxml-ui/controls`. So the VBA bundle shares the controls' modules (one element base, one
+ * registry, one dialog queue, one early-properties store) instead of copying them, and bundling it
+ * with the other entries would split their shared chunks into more, smaller files. The build checks
+ * that every name the bundle imports is one the controls entry exports.
  */
-const VBA_SHARED = new Set([
-	'src/base',
-	'src/dialog/dialog',
-	'src/dialog/message-dialog',
-	'src/dialog/message-dialogs',
-	'src/notices/message-bar',
-]);
 export const vbaSharedControls = {
 	name: 'vba-shared-controls',
 	setup(build: { onResolve: Function }) {
 		build.onResolve({ filter: /^\.\.\// }, (args: { resolveDir: string; path: string }) => {
 			const target = relative(PACKAGE, resolve(args.resolveDir, args.path)).replaceAll('\\', '/');
-			return VBA_SHARED.has(target) ? { path: 'ooxml-ui/controls', external: true } : undefined;
+			return target === 'src/controls' ? { path: 'ooxml-ui/controls', external: true } : undefined;
 		});
 	},
 };

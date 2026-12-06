@@ -1,25 +1,31 @@
 /**
- * The VBA editor's bottom panes: the Immediate window (Debug.Print output streamed from the
- * host) and the error list, as two tabs.
+ * The VBA editor's bottom panel: the Immediate window and the error list as two tabs, with a
+ * button that hides the panel down to its tab row (choosing a tab shows it again).
  *
  * @module vba/editor/editor-bottom
  */
 import { html } from 'lit';
 import type { VbaTranslate } from '../strings/index';
+import { vbaGlyph } from '../icons';
+import { renderImmediate } from './editor-immediate';
 import { renderProblems, type Problem } from './editor-panels';
 
 export type BottomTab = 'immediate' | 'errors';
 
 export interface BottomState {
 	tab: BottomTab;
-	immediate: readonly string[];
+	open: boolean;
 	problems: readonly Problem[];
+	/** Why the Immediate window cannot evaluate statements here (empty when it can). */
+	immediateReason: string;
 }
 
 export interface BottomActions {
 	select(tab: BottomTab): void;
+	toggle(): void;
 	clear(): void;
 	open(problem: Problem): void;
+	immediateKey(event: KeyboardEvent): void;
 }
 
 export function renderBottom(state: BottomState, t: VbaTranslate, actions: BottomActions) {
@@ -35,39 +41,34 @@ export function renderBottom(state: BottomState, t: VbaTranslate, actions: Botto
 			@click=${() => actions.select(id)}
 			>${label}</button
 		>`;
-	return html`<div class="bottom"
+	const shows = (id: BottomTab) => state.open && state.tab === id;
+	return html`<div class=${state.open ? 'bottom' : 'bottom closed'} id="bottom"
 		><div class="tab-row"
 			><div class="tabs" role="tablist"
 				>${tab('immediate', t('immediate'))}${tab(
 					'errors',
 					errors ? `${t('errorList')} (${errors})` : t('errorList'),
 				)}</div
+			><button type="button" class="clear" ?hidden=${!shows('immediate')} @click=${actions.clear}
+				>${t('clearImmediate')}</button
 			><button
 				type="button"
-				class="clear"
-				?hidden=${state.tab !== 'immediate'}
-				@click=${actions.clear}
-				>${t('clearImmediate')}</button
+				class="collapse"
+				aria-expanded=${String(state.open)}
+				aria-controls="panel-immediate panel-errors"
+				aria-label=${state.open ? t('hidePanel') : t('showPanel')}
+				title=${state.open ? t('hidePanel') : t('showPanel')}
+				@click=${actions.toggle}
+				>${vbaGlyph(state.open ? 'collapse' : 'expand')}</button
 			></div
 		><div
 			id="panel-immediate"
+			class="immediate"
 			role="tabpanel"
 			aria-labelledby="tab-immediate"
-			?hidden=${state.tab !== 'immediate'}
-		>
-			<pre
-				class="immediate-log"
-				role="log"
-				aria-live="polite"
-				aria-labelledby="tab-immediate"
-				tabindex="0"
-				.textContent=${state.immediate.join('\n')}
-			></pre></div
-		><div
-			id="panel-errors"
-			role="tabpanel"
-			aria-labelledby="tab-errors"
-			?hidden=${state.tab !== 'errors'}
+			?hidden=${!shows('immediate')}
+			>${renderImmediate(t, state.immediateReason, actions.immediateKey)}</div
+		><div id="panel-errors" role="tabpanel" aria-labelledby="tab-errors" ?hidden=${!shows('errors')}
 			>${renderProblems(state.problems, t, actions.open)}</div
 		></div
 	>`;

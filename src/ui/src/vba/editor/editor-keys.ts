@@ -4,7 +4,7 @@
  *
  * @module vba/editor/editor-keys
  */
-import { containsComposed, modalActiveElement, modalFocusableElements } from '../../dialog/focus';
+import { containsComposed, modalActiveElement, modalFocusableElements } from '../../controls';
 
 /** Arrow keys, Home and End move focus among `items` (the enabled ones); true when handled. */
 export function roveFocus(event: KeyboardEvent, items: readonly HTMLElement[], vertical = false) {
@@ -90,4 +90,22 @@ export function trapTab(event: KeyboardEvent, panel: HTMLElement): void {
 		event.preventDefault();
 		first.focus();
 	}
+}
+
+/**
+ * Whether a key event comes from a modal box opened over the editor (the Remove confirmation, a
+ * MsgBox): the editor's own keys (F5, F6, Tab kept inside) must leave it alone. `window` is the
+ * editor's own window, which is a modal dialog itself when the editor is.
+ */
+export function fromNestedModal(event: Event, window: Element | null): boolean {
+	for (const node of event.composedPath()) {
+		if (node === window) return false;
+		if (!(node instanceof Element)) continue;
+		if (
+			node.localName === 'office-ui-message-dialog' ||
+			node.matches('dialog[open], [aria-modal="true"], [role="alertdialog"]')
+		)
+			return true;
+	}
+	return false;
 }

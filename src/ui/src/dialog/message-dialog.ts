@@ -199,6 +199,12 @@ export class OfficeUiMessageDialog extends OfficeElement {
 	/** The box's content: heading, message, the prompt's field and the buttons. */
 	protected renderContent(title: string, body: string): TemplateResult {
 		const confirmClass = this.tone === 'danger' ? 'confirm danger' : 'confirm primary';
+		const confirm = html`<button
+			class=${confirmClass}
+			type="button"
+			@click=${() => this.finish(true)}
+			>${this.confirmLabel}</button
+		>`;
 		return html`<h2 id=${title}>${this.heading}</h2>
 			<p class="message" id=${body}>${this.message}</p>
 			${
@@ -215,16 +221,22 @@ export class OfficeUiMessageDialog extends OfficeElement {
 					: nothing
 			}
 			<div class="actions">
-				${
+				${this.confirmFirst ? confirm : nothing}${
 					this.kind === 'alert'
 						? nothing
 						: html`<button class="cancel" type="button" @click=${() => this.finish(false)}
 								>${this.cancelLabel}</button
 							>`
-				}<button class=${confirmClass} type="button" @click=${() => this.finish(true)}
-					>${this.confirmLabel}</button
-				>
+				}${this.confirmFirst ? nothing : confirm}
 			</div>`;
+	}
+
+	/**
+	 * Whether the confirm button comes before Cancel (in reading and Tab order), as in Windows
+	 * dialogs (`OK`, `Cancel`). The shared dialogs put Cancel first.
+	 */
+	protected get confirmFirst(): boolean {
+		return false;
 	}
 }
 
