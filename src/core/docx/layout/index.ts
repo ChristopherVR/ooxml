@@ -1,6 +1,7 @@
 // Framework-neutral, DOM-free pagination engine for DocumentModel. Approximates Word pagination; it does not claim Word layout parity.
 export * from './units';
 export * from './measure';
+export { angsanaNewWidthEm } from './angsana-new';
 export { contentControlTagMetrics } from './content-control-tag-metrics';
 export * from './content-control-tag-shape';
 export { ligatureCss } from './ligatures';

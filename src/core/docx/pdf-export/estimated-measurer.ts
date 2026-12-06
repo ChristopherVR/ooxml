@@ -5,6 +5,7 @@
  * above them). DOM-free.
  */
 import { createFakeMeasurer, type LayoutFontSpec, type TextMeasurer } from '../layout/index';
+import { angsanaNewWidthEm } from '../layout/angsana-new';
 import {
 	designTextWidthEm,
 	isEastAsianChar,
@@ -100,7 +101,13 @@ export function createEstimatedMeasurer(): TextMeasurer {
 		wordEastAsianVerticalEm(font) ?? wordOfficeVerticalEm(font.family);
 	return {
 		widthOf(text, font) {
-			const em = designTextWidthEm(text.replace(/[\t\n]/g, ''), font.family, !!font.bold);
+			const isAngsana = font.family.trim().toLowerCase() === 'angsana new';
+			const chars = text.replace(/[\t\n]/g, '');
+			const bold = !!font.bold;
+			const italic = !!font.italic;
+			const em =
+				(isAngsana ? angsanaNewWidthEm(chars, bold, italic) : undefined) ??
+				designTextWidthEm(chars, font.family, bold);
 			if (em !== undefined) return em * font.sizePx;
 			let width = 0;
 			for (const char of text) {
@@ -111,7 +118,9 @@ export function createEstimatedMeasurer(): TextMeasurer {
 						(codePoint >= 0xffe8 && codePoint <= 0xffee);
 					width += font.sizePx * (halfWidth ? 0.5 : 1);
 				} else {
-					const known = charWidthEm(char, font.family, !!font.bold);
+					const known =
+						(isAngsana ? angsanaNewWidthEm(char, bold, italic) : undefined) ??
+						charWidthEm(char, font.family, bold);
 					width += known === undefined ? fake.widthOf(char, font) : known * font.sizePx;
 				}
 			}

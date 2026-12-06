@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadDocx } from '../index';
 import type { Block } from '../model';
-import { layoutDocumentModel } from './layout';
+import type { LayoutParagraph, LayoutTable } from './input';
+import { layoutDocument, layoutDocumentModel } from './layout';
 import type { LayoutTableBox } from './result';
 
 // Fixtures written by `__fixtures__/table-word-layout/generate.py`; each test states what Word 16's
@@ -41,6 +42,61 @@ async function pages(name: string): Promise<string[][]> {
 }
 
 describe('table rows across pages, as Word paginates them', () => {
+	it('keeps following text off the page where a whole row displaces the repeated header', () => {
+		// Word's PDF for Cool16066_addRowsUnderOmittedHeading.docx puts the header, the body row,
+		// and the following text on separate pages. The body row paints at the top of its page.
+		const paragraph = (id: string): LayoutParagraph => ({
+			kind: 'paragraph',
+			id,
+			runs: [{ text: id }],
+		});
+		const table: LayoutTable = {
+			kind: 'table',
+			id: 'table',
+			rows: [
+				{
+					isHeader: true,
+					heightRule: 'exact',
+					heightPx: 300,
+					cells: [{ paragraphs: [paragraph('header')] }],
+				},
+				{
+					cantSplit: true,
+					cells: [
+						{ paragraphs: Array.from({ length: 33 }, (_, index) => paragraph(`body-${index}`)) },
+					],
+				},
+			],
+		};
+		const { pages: result } = layoutDocument(
+			{
+				sections: [
+					{
+						page: {
+							widthPx: 800,
+							heightPx: 1000,
+							marginTopPx: 100,
+							marginBottomPx: 100,
+							marginLeftPx: 100,
+							marginRightPx: 100,
+						},
+						blocks: [table, paragraph('after')],
+					},
+				],
+			},
+			{ widthOf: (text) => text.length * 7, lineHeightOf: () => 18 },
+		);
+		expect(
+			result.map((page) =>
+				page.columns.flatMap((column) => column.blocks.map((block) => block.blockId)),
+			),
+		).toEqual([['table'], ['table'], ['after']]);
+		expect(result[1]?.columns[0]?.blocks[0]).toMatchObject({
+			heightPx: 594,
+			rows: [{ repeated: false }],
+		});
+	});
+
 	it('p30: a cantSplit row that fits a page only without the header rows drops them there', async () => {
 		// Word: page 2 holds L line 1-48 and no header; page 3 repeats the header.
 		const laid = await pages('p30-cantsplit-fits-only-without-header');

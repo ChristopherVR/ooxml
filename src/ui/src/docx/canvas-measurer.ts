@@ -1,4 +1,5 @@
 import {
+	angsanaNewWidthEm,
 	createFakeMeasurer,
 	cssFontStack,
 	ligatureCss,
@@ -13,6 +14,7 @@ import {
 	REFERENCE_FONT_PX,
 	type ReferenceTextMeasurer,
 } from '../fonts/reference-measure';
+import { isFontFamilyInstalledLocally } from '../fonts/webfonts-browser';
 
 export interface CanvasMeasurerOptions {
 	/**
@@ -36,6 +38,7 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 	const metricCache = new Map<string, { ascent: number; height: number }>();
 	const stackCache = new Map<string, string>();
 	const fallback = createFakeMeasurer();
+	let angsanaInstalled: boolean | undefined;
 	const ctx = (): CanvasRenderingContext2D | null => {
 		if (context !== undefined) return context;
 		try {
@@ -121,6 +124,13 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 						sum + measurer.widthOf(run.text, { ...font, sizePx: run.sizePx, smallCaps: false }),
 					0,
 				);
+			if (!options.drawnWidths && font.family.trim().toLowerCase() === 'angsana new') {
+				angsanaInstalled ??= isFontFamilyInstalledLocally(font.family);
+				if (!angsanaInstalled) {
+					const em = angsanaNewWidthEm(text, !!font.bold, !!font.italic);
+					if (em !== undefined) return em * font.sizePx;
+				}
+			}
 			const kerning = font.kerning ?? 'auto';
 			const ligatures = font.ligatures ?? 'auto';
 			if (!options.drawnWidths) {

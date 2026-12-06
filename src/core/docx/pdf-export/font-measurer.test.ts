@@ -6,6 +6,14 @@ import { parseFontTable } from '../font-table';
 import { DocxPdfFontFiles } from './font-files';
 import { createEstimatedMeasurer, createFontFileMeasurer } from './font-measurer';
 
+it('measures dotted Angsana New form fields without supplying the font file', () => {
+	const estimate = createEstimatedMeasurer();
+	const font = { family: 'Angsana New', sizePx: 17.28 };
+	// Word's Thai corpus form fits 87 dots inside one narrow signature cell.
+	expect(estimate.widthOf('.'.repeat(87), font)).toBeCloseTo((87 * 676 * font.sizePx) / 4096, 5);
+	expect(estimate.widthOf('ก่', font)).toBeCloseTo(estimate.widthOf('ก', font), 5);
+});
+
 const font = (name: string) =>
 	new Uint8Array(readFileSync(new URL(`./__fixtures__/fonts/${name}.subset.ttf`, import.meta.url)));
 const px = (pt: number) => (pt * 96) / 72;

@@ -218,6 +218,7 @@ export function placeTable(
 	let fragmentRows: LayoutTableRowBox[] = [];
 	const rotatedCells = new WeakMap<LayoutTableRowBox, NonNullable<RowLayout['rotatedCells']>>();
 	let fragmentHeight = 0;
+	let fragmentClosesColumn = false;
 	const frame = table.floating;
 	// A margin-relative float starting above the body keeps the body-height row budget. Only
 	// its first fragment paints at the offset. Continuations start at the normal body margin.
@@ -283,9 +284,11 @@ export function placeTable(
 		footnotes?.holdFragment();
 		cursor.place(box, Math.max(0, fragmentHeight + fragmentShift), fragmentShift);
 		footnotes?.flushed();
+		if (fragmentClosesColumn) cursor.advanceTo(cursor.y + cursor.remainingHeightPx());
 		fragmentRows = [];
 		fragmentHeight = 0;
 		fragmentShift = 0;
+		fragmentClosesColumn = false;
 	}
 	// Header rows repeat only once the table's own header rows are placed: a header row that moves
 	// to the next page is drawn there once, not also as its own repeat (#324).
@@ -463,11 +466,11 @@ export function placeTable(
 				let freshRemaining = cursor.remainingHeightPx() - fragmentHeight;
 				// Word leaves the repeated header rows off a page whose unsplittable row does not
 				// fit below them (measured, `table-word-layout` p03, p30 and p31).
-				if (
+				const omitHeaders =
 					remainingRow.heightPx > freshRemaining + 1e-6 &&
-					fragmentRows.length &&
-					fragmentRows.every((item) => item.repeated)
-				) {
+					fragmentRows.length > 0 &&
+					fragmentRows.every((item) => item.repeated);
+				if (omitHeaders) {
 					fragmentRows = [];
 					fragmentHeight = 0;
 					freshRemaining = cursor.remainingHeightPx();
@@ -480,6 +483,9 @@ export function placeTable(
 					note('A table row marked "keep row together" is taller than an empty page/column.');
 				}
 				putRow(remainingRow);
+				// Word starts the following content in the next column when a whole row displaces
+				// its repeated headers, even if the row paints above the bottom of the column.
+				fragmentClosesColumn = omitHeaders;
 				remainingRow = null;
 				continue;
 			}
@@ -608,6 +614,7 @@ export function placeTable(
 	// Keep the row chain intact when the combined chain cannot fit a fresh column.
 	const followingKeepHeight = () => (followingOverflows() ? 0 : followingHeightAtWidth());
 	for (const [index, source] of table.rows.entries()) {
+		if (fragmentClosesColumn) startNewFragment();
 		merged.plan(index, (candidate, owner) =>
 			layoutRow(candidate, cursor.columnWidthPx, measurer, () => {}, undefined, owner),
 		);

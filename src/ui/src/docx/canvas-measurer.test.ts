@@ -93,6 +93,20 @@ it('measures at the drawn size for spans the browser lays out itself', () => {
 	);
 });
 
+it('preserves Angsana New form advances when the browser lacks the face', () => {
+	mockBrowser();
+	const text = '.'.repeat(87);
+	const font = { family: 'Angsana New', sizePx: 17.28 };
+	expect(createCanvasMeasurer().widthOf(text, font)).toBeCloseTo(
+		(87 * 676 * font.sizePx) / 4096,
+		5,
+	);
+	expect(createCanvasMeasurer({ drawnWidths: true }).widthOf(text, font)).toBeCloseTo(
+		widthAt(text, drawnSize(font.sizePx), false),
+		6,
+	);
+});
+
 it('measures a run without w14:ligatures without ligatures, as Word draws it (#444)', () => {
 	mockBrowser();
 	const measurer = createCanvasMeasurer();
