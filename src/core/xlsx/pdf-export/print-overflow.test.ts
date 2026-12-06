@@ -4,7 +4,7 @@
 // the same packages.
 import { openPdf } from '../../pdf';
 import { loadXlsx } from '../read';
-import { miniPackage, ws } from '../write/mini-package-fixtures';
+import { DEFAULT_STYLES, miniPackage, ws } from '../write/mini-package-fixtures';
 import { exportXlsxPdf } from './index';
 
 const NOTE =
@@ -108,5 +108,51 @@ describe('text that overflows past the last used column', () => {
 		const { pages, texts } = await exportNote({ noteCol: 'A', printArea: [1, 3] });
 		expect(pages).toBe(2);
 		expect(texts[1]).toContain('closing note');
+	});
+});
+
+describe('centred text in the last used column', () => {
+	/** Nine default Arial 10 columns, which fill a portrait A4 page across, `note` centred in I1. */
+	async function centredExport(note: string) {
+		const cells = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((c) => `<c r="${c}1"><v>1</v></c>`);
+		const xml = ws(
+			`<row r="1">${cells.join('')}<c r="I1" s="1" t="inlineStr"><is><t>${note}</t></is></c></row>`,
+			'<sheetFormatPr baseColWidth="8" defaultRowHeight="12.75"/>',
+			'<pageMargins left="0.75" right="0.75" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>' +
+				'<pageSetup paperSize="9" orientation="portrait"/>',
+		);
+		const styles = DEFAULT_STYLES.replace(
+			'<sz val="11"/><name val="Calibri"/>',
+			'<sz val="10"/><name val="Arial"/>',
+		)
+			.replace('<cellXfs count="1">', '<cellXfs count="2">')
+			.replace(
+				'</cellXfs>',
+				'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center"/></xf></cellXfs>',
+			);
+		const book = await loadXlsx(await miniPackage({ sheets: [{ name: 'Sheet1', xml }], styles }));
+		return exportXlsxPdf(book);
+	}
+	const centredPages = async (note: string) => (await centredExport(note)).report.pages;
+	/** How far (points) the glyphs of page 2 reach past the left margin, where column J starts. */
+	async function inkIntoJ(note: string) {
+		const pdf = await openPdf((await centredExport(note)).bytes);
+		const span = (await pdf.page(1)).spans.find((item) => item.text.endsWith(note.slice(-3)))!;
+		return span.x + span.width - 0.75 * 72;
+	}
+
+	it('overflows once it leaves less than 2 px of the printed column', async () => {
+		// Excel: 'qvrfoznxqy' (64.5 px in a 67.3 px printed column) stays in its cell and the sheet
+		// prints on one page; 'balokmnqfr' (66.0 px) overflows and adds a page for column J.
+		expect(await centredPages('qvrfoznxqy')).toBe(1);
+		expect(await centredPages('balokmnqfr')).toBe(2);
+	});
+
+	it('prints on page 2 the glyphs that reach into column J', async () => {
+		// Excel clips page 2 to column J. 'balokmnqfr' ends 0.45 pt before it there and leaves page 2
+		// without ink; 'balokmnqfrxyzwpe' reaches 15.9 pt into it, its last three glyphs printed.
+		expect(await inkIntoJ('balokmnqfr')).toBeLessThan(0);
+		expect(await inkIntoJ('balokmnqfrxyzwpe')).toBeGreaterThan(15);
+		expect(await inkIntoJ('balokmnqfrxyzwpe')).toBeLessThan(17);
 	});
 });
