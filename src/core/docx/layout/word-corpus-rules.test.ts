@@ -81,6 +81,17 @@ describe('justified text squeezes its spaces', () => {
 		);
 		expect(result.lines).toHaveLength(3);
 	});
+	it('does not squeeze spaces that open the line', () => {
+		// Word 16 leaves the spaces on a line of their own and starts the next line with the word.
+		const result = layoutParagraph(
+			{ kind: 'paragraph', id: 'p', runs: [{ text: `${' '.repeat(20)}aaaa` }], align: 'justify' },
+			230,
+			measurer,
+			noop,
+		);
+		expect(result.lines).toHaveLength(2);
+		expect(at(at(result.lines, 1).fragments, 0)).toMatchObject({ text: 'aaaa', xPx: 0 });
+	});
 });
 
 describe('Word line break references', () => {

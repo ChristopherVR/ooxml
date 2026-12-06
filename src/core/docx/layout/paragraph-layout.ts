@@ -965,6 +965,8 @@ function measureParagraph(
 		const overflowPx = token.kind === 'word' && !uncounted ? countedWidthPx + advance - limit : 0;
 		const squeezed =
 			overflowPx > 0 &&
+			// Spaces that open the line do not squeeze: the word goes to the next line (Word 16).
+			placed.some(({ token: placedToken }) => placedToken.kind !== 'space') &&
 			(halfAverageSqueeze
 				? before?.kind === 'space' && overflowPx <= lineSpaceHalfAverageShrinkPx + 1e-9
 				: before?.kind === 'space'
