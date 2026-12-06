@@ -308,7 +308,16 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 			);
 		// A worksheet with no explicit print area includes drawings beyond its used cells, and in
 		// Excel the text its last cells overflow into empty columns.
-		const used = explicitPrintArea ? undefined : printRange(workbook, index);
+		// Excel's printed range leaves out the cells of hidden rows and columns.
+		const used = explicitPrintArea
+			? undefined
+			: printRange(
+					workbook,
+					index,
+					calcProfile
+						? undefined
+						: { row: (row) => !metrics.isRowHidden(row), col: (col) => !metrics.isColHidden(col) },
+				);
 		const overflow =
 			used && !calcProfile
 				? overflowPrintEnd(
@@ -325,7 +334,11 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		const overflowEnd = overflow?.endCol;
 		const overflows = used !== undefined && overflowEnd !== undefined && overflowEnd > used.end.col;
 		const projectedWorkbook = (endCol?: number): Workbook => {
-			if ((!printBounds.length && endCol === undefined) || explicitPrintArea) return workbook;
+			if (
+				(!printBounds.length && endCol === undefined && (calcProfile || !used)) ||
+				explicitPrintArea
+			)
+				return workbook;
 			const end = { row: used?.end.row ?? 0, col: Math.max(used?.end.col ?? 0, endCol ?? 0) };
 			for (const bounds of printBounds) {
 				end.row = Math.max(end.row, metrics.rowAt(Math.max(0, bounds.y + bounds.h - 0.01)));
@@ -597,6 +610,20 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 							firstCol === 0 &&
 							printed.rows[0] === printed.range.start.row
 						) {
+							const { start, end } = merge.range;
+							const left = metrics.colLeft(start.col);
+							const top = metrics.rowTop(start.row);
+							const mergedBox = {
+								x: box.x + left - metrics.colLeft(col),
+								y: box.y + top - metrics.rowTop(row),
+								w: metrics.colLeft(end.col + 1) - left,
+								h: metrics.rowTop(end.row + 1) - top,
+							};
+							textCells.push({ c, col, view, box: mergedBox, clip: box });
+						} else if (merge && !calcProfile) {
+							// Excel aligns a merge's text in the whole merge, hidden rows and columns taking no
+							// room, and clips it to the part this page prints: across page breaks, top-aligned
+							// text prints once on the merge's first page and bottom-aligned on its last.
 							const { start, end } = merge.range;
 							const left = metrics.colLeft(start.col);
 							const top = metrics.rowTop(start.row);

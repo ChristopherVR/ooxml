@@ -527,6 +527,14 @@ export function paintCellText(
 		)
 			continue;
 		const baseline = firstBaseline + line * lineHeight;
+		// A line the clip hides entirely, as a merge's text past the page it continues on, is left out.
+		if (
+			!calcProfile &&
+			!view.rotation &&
+			clip !== box &&
+			(baseline + style.size / 4 <= clip.y || baseline - style.size >= clip.y + clip.h)
+		)
+			continue;
 		if (!view.rotation && baseline > y + h + style.size) break;
 		let pen = x + left;
 		if (centered && scaledPrintFont) pen = Math.floor(pen / penGrid) * penGrid;
