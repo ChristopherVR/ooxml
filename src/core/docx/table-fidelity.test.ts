@@ -191,14 +191,13 @@ describe('table grid, merge, border, shading and style fidelity', () => {
 		expect(bandedRow.shadingFill).toBe('#D9E2F3');
 	});
 
-	it('parses styles.xml for the table catalog when loading a package and reports the fidelity warning', async () => {
+	it('parses styles.xml for the table catalog when loading a package, with no table notice', async () => {
 		const { loaded } = await loadTable(
 			mergedTableXml,
 			`<w:styles xmlns:w="${ns}"><w:style w:type="table" w:styleId="Grid"><w:tblPr/></w:style></w:styles>`,
 		);
 		expect(loaded.model.tableStyles?.styles.Grid).toBeDefined();
-		expect(loaded.model.warnings.join(' ')).toContain(
-			'table styles and row breaks across pages resolve as in Word',
-		);
+		// Tables lay out and paginate as Word 16 does (`layout/table-word-*.test.ts`).
+		expect(loaded.model.warnings.join(' ')).not.toContain('Table grid widths');
 	});
 });

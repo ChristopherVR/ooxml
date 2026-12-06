@@ -4,7 +4,6 @@
 		"Formatting-change revisions retain their prior run-properties snapshots",
 		"Paragraph and character styles resolve supported formatting",
 		"Numbering is resolved for decimal, Roman numeral, letter",
-		"Table grid widths, merges, borders, shading",
 		"Inline pictures render from their original bytes",
 		"render: Text metrics and automatic wrapping use browser fonts"
 	],

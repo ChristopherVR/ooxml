@@ -287,10 +287,6 @@ export async function readPackage(
 			'Paragraphs reference list numbering, but the package has no word/numbering.xml part; numbering is preserved as paragraph XML but not rendered.',
 		);
 	}
-	if (blocks.some((block) => block.type === 'table'))
-		model.warnings.push(
-			'Table grid widths, merges, borders, shading, cell alignment/margins, table styles and row breaks across pages resolve as in Word; a vertically merged cell does not carry its text across a page break.',
-		);
 	const parts = await parseDocumentParts(zip, body, blocks, drawings, {
 		...(relsXml !== undefined ? { relsXml } : {}),
 		...(settingsXml !== undefined ? { settingsXml } : {}),

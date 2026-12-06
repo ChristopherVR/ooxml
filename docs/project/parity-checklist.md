@@ -2191,13 +2191,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** Row pagination: a page whose unsplittable row fits only without the repeated header
       rows leaves them off, an exact-height row taller than the page is never split, and
       `doNotBreakWrappedTables` is ignored in compatibility mode 15 (`table-word-pagination.test.ts`).
-- [ ] **P2** Table fragmentation still differs from Word: a vertically merged cell's text that
-      crosses a page break is not carried to the next page (Word continues it in the merge's next
-      row there and grows the last spanned row); an AutoFit table whose content is wider than the
-      column is not shrunk with long words broken; `doNotBreakWrappedTables` in mode 14 (Word
-      moves the table up to the page edge or clips it) is not modeled; fixed tables whose `tcW`
-      disagrees with `tblGrid` use the grid, not `tcW`; row text is not set below the row's
-      thickest top border; and a double inside border is drawn beside the gridline, not centred.
+- [x] **P2** Table fragmentation matches Word 16: a vertically merged cell's text that crosses a
+      page break continues in the merge's next row there and grows the last spanned row, with the
+      merged cell's borders closed and reopened; an AutoFit table whose longest words do not fit
+      the text column breaks them, unless its own width reaches the column; mode-14
+      `doNotBreakWrappedTables` keeps a floating table whole at the paper edge; fixed tables use
+      the grid Word rebuilds from `tcW`; row text sits below the row's thickest top border; and
+      vertical borders are centred as Word draws them in PDF export (`table-merge-pagination`,
+      `table-word-autofit`, `table-word-keep-whole`, `table-border-insets` tests).
+- [ ] **P2** Fixed tables whose `tcW` is a percentage come out much narrower in Word than the
+      grid (fixture `w03-tcw-pct`); Print Layout pages still draw vertical cell borders inside the
+      cell rather than centred on the gridline (text positions match).
 - [x] **P2** Header text stays in front of a behind-text picture with tight wrap. The picture can
       still displace body text where it overlaps the body.
 - [x] **P2** Text skips the gap between adjacent floating tables when it is narrower than the minimum
