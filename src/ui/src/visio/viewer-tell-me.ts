@@ -12,6 +12,17 @@ export function createTellMe(doc: Document): HTMLElement {
 	return search;
 }
 
+/**
+ * Why a command is unavailable, without the command name its tooltip starts with: Tell me shows
+ * the reason under the name already.
+ */
+export function tellMeReason(label: string, title: string | null): string {
+	const text = title?.trim() || 'Not available';
+	if (!label || !text.startsWith(`${label}:`)) return text;
+	const reason = text.slice(label.length + 1).trim();
+	return reason ? reason[0]!.toUpperCase() + reason.slice(1) : 'Not available';
+}
+
 /** Every ribbon command and checkbox, with its tab and group as keywords. */
 function ribbonCommands(root: ShadowRoot): OfficeSearchCommand[] {
 	const seen = new Set<string>();
@@ -37,20 +48,21 @@ function ribbonCommands(root: ShadowRoot): OfficeSearchCommand[] {
 			keywords: context(node),
 			description: context(node),
 			disabled,
-			...(disabled ? { title: node.getAttribute('title') ?? 'Not available' } : {}),
+			...(disabled ? { title: tellMeReason(label, node.getAttribute('title')) } : {}),
 		});
 	}
 	for (const box of root.querySelectorAll<HTMLElement>('.toolbar [data-check]')) {
 		if (inHostHiddenTab(box)) continue;
 		const disabled = box.hasAttribute('disabled');
 		const caption = box.closest('.ribbon-check');
+		const label = box.getAttribute('aria-label') ?? '';
 		commands.push({
 			id: `check:${box.dataset.check}`,
-			label: box.getAttribute('aria-label') ?? '',
+			label,
 			keywords: context(box),
 			description: context(box),
 			disabled,
-			...(disabled ? { title: caption?.getAttribute('title') ?? 'Not available' } : {}),
+			...(disabled ? { title: tellMeReason(label, caption?.getAttribute('title') ?? null) } : {}),
 		});
 	}
 	return commands;
