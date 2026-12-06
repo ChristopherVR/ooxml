@@ -34,6 +34,9 @@ export function paragraphFromAttrs(attrs: Attrs, id: string, runs: TextRun[]): P
 		...(attrs.markRevision ? { markRevision: structuredClone(attrs.markRevision) } : {}),
 		...(attrs.markInsertion ? { markInsertion: structuredClone(attrs.markInsertion) } : {}),
 		...(attrs.formatRevision ? { formatRevision: structuredClone(attrs.formatRevision) } : {}),
+		...(attrs.numberingRevision
+			? { numberingRevision: structuredClone(attrs.numberingRevision) }
+			: {}),
 		...(attrs.align != null ? { align: attrs.align } : {}),
 		...(attrs.justification != null ? { justification: attrs.justification } : {}),
 		...(attrs.outlineLevel != null ? { outlineLevel: Number(attrs.outlineLevel) } : {}),
@@ -76,6 +79,7 @@ export function paragraphAttrs(paragraph: Paragraph): Attrs {
 		markRevision: paragraph.markRevision ?? null,
 		markInsertion: paragraph.markInsertion ?? null,
 		formatRevision: paragraph.formatRevision ?? null,
+		numberingRevision: paragraph.numberingRevision ?? null,
 		restoredParagraphPropertiesXml: paragraph.restoredParagraphPropertiesXml ?? null,
 		sourceParagraphPropertiesXml: paragraph.sourceParagraphPropertiesXml ?? null,
 		align: paragraph.align ?? null,

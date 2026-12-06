@@ -65,6 +65,7 @@ const OWN = [
 	'markRevision',
 	'markInsertion',
 	'formatRevision',
+	'numberingRevision',
 	'sourceParagraphPropertiesXml',
 	'restoredParagraphPropertiesXml',
 	'contentControl',

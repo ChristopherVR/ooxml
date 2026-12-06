@@ -41,6 +41,7 @@ import {
 	collectParagraphRuns,
 	type OpenMoves,
 	paragraphFormatRevision,
+	paragraphNumberingRevision,
 	paragraphMarkInsertion,
 	paragraphMarkRevision,
 	runFormatRevision,
@@ -300,6 +301,8 @@ function parseParagraph(node: XmlElement, id: string, fields?: FieldResultMetada
 	if (markRevision) paragraph.markRevision = markRevision;
 	const markInsertion = paragraphMarkInsertion(props);
 	if (markInsertion) paragraph.markInsertion = markInsertion;
+	const numberingRevision = paragraphNumberingRevision(props);
+	if (numberingRevision) paragraph.numberingRevision = numberingRevision;
 	const formatRevision = paragraphFormatRevision(props);
 	if (formatRevision) paragraph.formatRevision = formatRevision;
 	Object.assign(paragraph, parseDirectParagraphProperties(props));

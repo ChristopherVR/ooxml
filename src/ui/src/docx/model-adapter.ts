@@ -195,6 +195,7 @@ function convertParagraphNode(
 			(node.attrs.restoredParagraphPropertiesXml ?? null) &&
 		sameJson(previous.markRevision ?? null, node.attrs.markRevision ?? null) &&
 		sameJson(previous.markInsertion ?? null, node.attrs.markInsertion ?? null) &&
+		sameJson(previous.numberingRevision ?? null, node.attrs.numberingRevision ?? null) &&
 		sameJson(previous.formatRevision ?? null, node.attrs.formatRevision ?? null) &&
 		sameRuns(previous.runs, runs) &&
 		previous.align === (node.attrs.align ?? undefined) &&

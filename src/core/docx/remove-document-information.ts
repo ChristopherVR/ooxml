@@ -93,6 +93,7 @@ function emptied(blocks: Block[], id: string): Block[] {
 		markRevision: _mark,
 		markInsertion: _insertion,
 		formatRevision: _format,
+		numberingRevision: _numbering,
 		bookmarks: _bookmarks,
 		bookmarkAnchors: _bookmarkAnchors,
 		permissions: _permissions,

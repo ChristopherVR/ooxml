@@ -83,6 +83,11 @@ export interface Paragraph {
 	 * rejecting the deletion.
 	 */
 	markInsertion?: Revision;
+	/**
+	 * A legacy tracked list-number change (`w:numPr/w:numberingChange` or `w:numPr/w:ins`), which
+	 * Word 16 lists as "Formatted Bullets and Numbering"; accepting or rejecting it only removes it.
+	 */
+	numberingRevision?: Revision;
 	/** Tracked paragraph formatting, including the prior `w:pPr` XML snapshot. */
 	formatRevision?: Revision;
 	/** Custom tab stops (`w:tabs`), in document order. */

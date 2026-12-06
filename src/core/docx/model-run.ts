@@ -43,7 +43,11 @@ export interface Revision {
 		// Tracked cell insertions, deletions and merges (`table-cell-revisions.ts`).
 		| 'cellInsert'
 		| 'cellDelete'
-		| 'cellMerge';
+		| 'cellMerge'
+		// A legacy list-number change (`w:numPr/w:numberingChange` or `w:numPr/w:ins`).
+		| 'numberingChange';
+	/** `w:numberingChange/@w:original`: the earlier list number's text; absent for `w:numPr/w:ins`. */
+	numberingOriginal?: string;
 	/**
 	 * For `moveFrom`/`moveTo`: the move this text belongs to. Both sides share `name` (from
 	 * `w:moveFromRangeStart`/`w:moveToRangeStart`); `rangeId` is that range marker's `w:id`.

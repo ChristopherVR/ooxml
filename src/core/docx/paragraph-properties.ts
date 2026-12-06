@@ -30,6 +30,7 @@ export type DirectParagraphProperties = Omit<
 	| 'markRevision'
 	| 'markInsertion'
 	| 'formatRevision'
+	| 'numberingRevision'
 	| 'bookmarks'
 	| 'bookmarkAnchors'
 	| 'restoredParagraphPropertiesXml'

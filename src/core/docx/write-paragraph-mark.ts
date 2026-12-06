@@ -19,6 +19,7 @@ import { writeParagraphFormatRevision, writeParagraphMarkRevision } from './writ
 import { paragraphJustification } from './paragraph-alignment';
 import { resolveParagraphFormatting } from './paragraph-styles';
 import { parseDirectParagraphProperties } from './paragraph-properties';
+import { paragraphNumberingRevision } from './parse-revisions';
 import { parsePropertiesSnapshot } from './revision-properties';
 
 export function setAttribute(element: XmlElement, local: string, value: string): void {
@@ -58,6 +59,9 @@ export function writeParagraphMark(
 			runs: paragraph.runs,
 			...parseDirectParagraphProperties(restored),
 		};
+		// The kept properties' list-number change, so that resolving it rewrites `w:numPr`.
+		const numbering = paragraphNumberingRevision(restored);
+		if (numbering) propertyBase.numberingRevision = numbering;
 	}
 	if (!pPr) {
 		pPr = makeW(doc, 'pPr');

@@ -133,6 +133,20 @@ export function paragraphFormatRevision(pPr: XmlElement | undefined): Revision |
 	return revision;
 }
 
+/** A legacy list-number change: `w:numPr/w:numberingChange` or `w:numPr/w:ins`. */
+export function paragraphNumberingRevision(pPr: XmlElement | undefined): Revision | undefined {
+	const numPr = first(pPr, 'numPr');
+	const change = first(numPr, 'numberingChange');
+	if (change) {
+		const revision = revisionFrom(change, 'numberingChange');
+		const original = getW(change, 'original');
+		if (original !== undefined) revision.numberingOriginal = original;
+		return revision;
+	}
+	const ins = first(numPr, 'ins');
+	return ins ? revisionFrom(ins, 'numberingChange') : undefined;
+}
+
 /** Preserve the prior run-properties subtree alongside its revision identity. */
 export function runFormatRevision(rPr: XmlElement | undefined): Revision | undefined {
 	const change = first(rPr, 'rPrChange');

@@ -6,6 +6,7 @@ import {
 	describeParagraphFormatChange,
 	describeRunFormatChange,
 	formatChangeText,
+	NUMBERING_CHANGE_TEXT,
 	type DocumentModel,
 	type TextRun,
 } from 'ooxml-core/docx';
@@ -41,6 +42,8 @@ export function paragraphBalloons(
 		);
 		if (items?.length) lines.push(formatChangeText(items));
 	}
+	const numbering = paragraph.attrs.numberingRevision as { author?: string } | null;
+	if (numbering && shown(numbering.author)) lines.push(NUMBERING_CHANGE_TEXT);
 	paragraph.forEach((child) => {
 		const run: TextRun | undefined = child.isInline ? inlineNodeRun(child) : undefined;
 		const revision =

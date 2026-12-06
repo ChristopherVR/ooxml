@@ -106,6 +106,7 @@ export function createContext(options: ContextOptions): CompareContext {
 				'markRevision',
 				'markInsertion',
 				'formatRevision',
+				'numberingRevision',
 				'contentControl',
 				'bookmarks',
 				'bookmarkAnchors',

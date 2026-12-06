@@ -97,6 +97,8 @@ export function listRevisions(model: DocumentModel): RevisionEntry[] {
 		entries.push(...(rows.get(paragraph.id) ?? []));
 		if (paragraph.markRevision)
 			entries.push({ ...paragraph.markRevision, paragraphId: paragraph.id });
+		if (paragraph.numberingRevision)
+			entries.push({ ...paragraph.numberingRevision, paragraphId: paragraph.id });
 		if (paragraph.formatRevision)
 			entries.push({ ...paragraph.formatRevision, paragraphId: paragraph.id });
 		paragraph.runs.forEach((run, runIndex) => {
@@ -262,6 +264,17 @@ function resolveRow(model: DocumentModel, id: string, remove: boolean): Document
 	throw new Error(`No table row revision with id ${id} was found.`);
 }
 
+/**
+ * Word 16 resolves a legacy list-number change either way by removing it: the list keeps its
+ * current numbering (measured with Revisions.AcceptAll and RejectAll).
+ */
+function clearNumberingRevision(model: DocumentModel, id: string): DocumentModel {
+	const next = structuredClone(model);
+	for (const paragraph of documentParagraphs(next))
+		if (paragraph.numberingRevision?.id === id) delete paragraph.numberingRevision;
+	return next;
+}
+
 function acceptOne(model: DocumentModel, id: string): DocumentModel {
 	const entry = findRevision(model, id);
 	if (!entry) throw new Error(`No revision with id ${id} was found.`);
@@ -274,6 +287,7 @@ function acceptOne(model: DocumentModel, id: string): DocumentModel {
 			if (run.formatRevision?.id === id) delete run.formatRevision;
 			else delete run.revision;
 		});
+	if (entry.kind === 'numberingChange') return clearNumberingRevision(model, id);
 	if (entry.kind === 'paragraphChange') {
 		const next = structuredClone(model);
 		const paragraph = documentParagraphs(next).find((p) => p.formatRevision?.id === id)!;
@@ -301,6 +315,7 @@ function rejectOne(model: DocumentModel, id: string): DocumentModel {
 		return updateRuns(model, id, (paragraph, index) =>
 			restoreRunFormatting(paragraph.runs[index]!),
 		);
+	if (entry.kind === 'numberingChange') return clearNumberingRevision(model, id);
 	if (entry.kind === 'paragraphChange') {
 		const next = structuredClone(model);
 		const paragraph = documentParagraphs(next).find((item) => item.formatRevision?.id === id)!;

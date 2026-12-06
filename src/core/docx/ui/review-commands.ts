@@ -1,4 +1,5 @@
 import { TextSelection } from 'prosemirror-state';
+import type { Revision } from '../model';
 import type { RevisionFilter } from '../revision-commands';
 import type { EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
@@ -30,6 +31,7 @@ export interface RevisionRange {
 		| 'delete'
 		| 'formatChange'
 		| 'paragraphChange'
+		| 'numberingChange'
 		| 'paragraphMark'
 		| 'sectionChange'
 		| 'tableChange'
@@ -134,6 +136,16 @@ function collectBlockRanges(block: Node): RevisionRange[] {
 				from: pos + node.nodeSize - 1,
 				to: pos + node.nodeSize - 1,
 				...(mark.move?.name ? { move: mark.move.name } : {}),
+			});
+		const numbering = node.attrs.numberingRevision as Revision | null | undefined;
+		if (node.type.name === 'paragraph' && numbering)
+			ranges.push({
+				id: numbering.id,
+				kind: 'numberingChange',
+				author: numbering.author,
+				from: pos + 1,
+				to: pos + node.nodeSize - 1,
+				paragraphPos: pos,
 			});
 		const paragraph = paragraphFormattingRevision(node);
 		if (paragraph)
@@ -251,6 +263,11 @@ function resolveRanges(view: EditorView, ranges: RevisionRange[], mode: 'accept'
 		}
 		const from = tr.mapping.map(range.from);
 		const to = tr.mapping.map(range.to);
+		// Word removes a list-number change either way; the list keeps its numbering.
+		if (range.kind === 'numberingChange' && range.paragraphPos !== undefined) {
+			tr.setNodeAttribute(tr.mapping.map(range.paragraphPos), 'numberingRevision', null);
+			continue;
+		}
 		if (range.kind === 'paragraphChange' && range.paragraphPos !== undefined) {
 			resolveParagraphFormatting(tr, tr.mapping.map(range.paragraphPos), mode);
 			continue;
@@ -332,6 +349,7 @@ export function rejectChangeAtCursor(view: EditorView): boolean {
 const FORMATTING = new Set<RevisionRange['kind']>([
 	'formatChange',
 	'paragraphChange',
+	'numberingChange',
 	'sectionChange',
 	'tableChange',
 ]);

@@ -146,6 +146,8 @@ export const schema = new Schema({
 			attrs: {
 				markRevision: { default: null },
 				markInsertion: { default: null },
+				/** A legacy list-number change (`w:numPr/w:numberingChange`), kept until resolved. */
+				numberingRevision: { default: null },
 				formatRevision: { default: null },
 				restoredParagraphPropertiesXml: { default: null },
 				sourceParagraphPropertiesXml: { default: null },
