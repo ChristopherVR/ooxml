@@ -3,7 +3,6 @@
 	"informational": [
 		"Formatting-change revisions retain their prior run-properties snapshots",
 		"Paragraph and character styles resolve supported formatting",
-		"Theme colors and fonts resolve for rendering",
 		"Numbering is resolved for decimal, Roman numeral, letter",
 		"Table grid widths, merges, borders, shading",
 		"Inline pictures render from their original bytes",

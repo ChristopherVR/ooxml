@@ -1077,8 +1077,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the enlarged grayscale JPEGs in `tdf136613`.
 - [x] **P2** WordprocessingML theme tints and shades retain their authored byte precision.
       The gray table fills in Word's `tdf138020_all_rows_tblHeader` PDF verify the corrected channels.
-- [ ] **P2** Match remaining chromatic WordprocessingML tint and shade values. Tinted table cells
-      in `tdf95755` still differ from the channels Word paints.
+- [x] **P2** Match remaining chromatic WordprocessingML tint and shade values. Word's integer
+      HLS rule (`docx/word-theme-tint.ts`) reproduces every colour Word 16 cached and painted in
+      `docx/__fixtures__/word-theme-tints.json`, table cell fills included (2026-12-06); `tdf95755`
+      is not in the local corpus and was not re-exported.
 - [ ] **P2** Word's PDF can include a selectable space between a generated heading number and its
       text when a tab separates them, as in `n758883.docx`.
 - [x] **P1** Word PDF export draws native footnote separator rules, Office Math as selectable
@@ -1192,6 +1194,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** Inherit theme fonts independently for each script, and retain the single mark of an
       empty section that starts a page before a continuous section. Page two of
       `tdf75573_lostTable` now uses Word's font and text baseline.
+- [x] **P3** An `*Ascii` theme font token in the East Asian or complex-script `w:rFonts` slot
+      uses that slot's theme face, as Word 16 reports it (`docx/theme-font-target.test.ts`).
 - [x] **P2** Place table rows with shared wrapping paragraph frames at their page or text
       origins. Native controls cover overlapping frames, side-by-side frames and ordinary rows
       wrapped beside a framed row.
@@ -1553,8 +1557,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Match the remaining shading extents in borderless, merged, and rotated table cells.
 - [x] **P2** Preserve the authored tint and shade byte precision in WordprocessingML colors.
       Native gray cell shading in `tdf138020_all_rows_tblHeader` verifies the corrected channels.
-- [ ] **P2** Match the remaining chromatic tint and shade values. Byte-scale hue interpolation for
-      tints matches the fills in `tdf95755`. Native table probes still show other channel differences.
+- [x] **P2** Match the remaining chromatic tint and shade values. Table cell, paragraph and run
+      fills follow Word's integer HLS rule exactly (`docx/word-theme-tint.test.ts`, 2026-12-06).
 - [ ] **P2** Verify generated and rotated wrap contours and the gaps between disjoint parts of a
       polygon. Remaining geometry and drawing differences in `tdf143760_ContourToWrapOff` still
       change the raster.
@@ -1762,9 +1766,19 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       an explicit page colour replaces it. Evidence: `docx/page-background.test.ts`, the native
       Word 16 corpus in `docx/__fixtures__/word-theme-colors.json`, and six browser bindings in
       `e2e/docx/page-color.spec.ts` (2026-10-31).
-- [ ] **P2** Word theme tint/shade quantization still differs from native cached colours by up
-      to one RGB channel level in the 90-colour corpus (`docx/theme-native.test.ts`). HSL luminance
-      and tint-over-shade precedence are implemented; exact native rounding remains.
+- [x] **P2** Word theme tint/shade quantization matches native cached colours exactly: integer
+      HLS on a 0-1530 scale with truncating divisions, fitted to the 92,160 text colours Word 16
+      cached for every byte of 168 theme colours and to samples of paragraph, run and table cell
+      shading, borders and underlines (`docx/word-theme-tint.test.ts`, 2026-12-06).
+- [x] **P2** Theme-coloured paragraph shading and underline colours repaint with the document
+      theme in the editor, Print Layout and PDF, and are saved as theme references
+      (`docx/theme-colored-decorations.test.ts`, 2026-12-06).
+- [ ] **P2** The Theme Colors of the font, shading and border colour pickers are always the Office
+      theme's and apply fixed colours; Word shows the document theme and stores a theme reference
+      (`w:themeColor` + tint/shade) that follows a later Design tab change.
+- [ ] **P3** After a Design tab theme change, saving keeps the old cached `w:val`/`w:fill` of
+      untouched theme references; Word rewrites them. Word itself re-resolves on open, other
+      readers show the old colours.
 - [x] **P2** Save as PDF paints the solid page colour behind content in both the headless and
       browser exports. Evidence: `export-pdf-graphics.test.ts` and both solid-background
       documents in the Word PDF corpus.

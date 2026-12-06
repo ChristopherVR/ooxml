@@ -265,9 +265,6 @@ export async function readPackage(
 			const fontScripts = themeFontScriptsFromSettings(settingsRoot);
 			if (fontScripts.cs || fontScripts.eastAsia) model.theme.fontScripts = fontScripts;
 		}
-		model.warnings.push(
-			'Theme colors and fonts resolve for rendering through a separate layer; direct theme references are preserved and never flattened onto runs. Theme tint and shade quantization is approximate.',
-		);
 	}
 	if (numberingXml !== undefined) {
 		const numberingRelationships = storyRelationships(numberingRelsXml, numberingPart);
