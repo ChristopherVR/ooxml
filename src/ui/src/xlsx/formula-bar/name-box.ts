@@ -4,7 +4,7 @@ import { formatAddress, type CellRange } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { h } from '../grid/dom';
 import { findShortcut, isMacPlatform } from '../keyboard';
-import { absoluteReference, nameForRange, resolveNameBox } from 'ooxml-core/xlsx/ui';
+import { absoluteReference, nameBoxNames, nameForRange, resolveNameBox } from 'ooxml-core/xlsx/ui';
 
 export interface NameBox {
 	readonly root: HTMLElement;
@@ -94,9 +94,7 @@ export function createNameBox(ctx: EditorContext, doc: Document): NameBox {
 		const wb = ctx.workbook();
 		list.replaceChildren();
 		const sheet = ctx.activeSheet();
-		const names = (wb?.definedNames ?? []).filter(
-			(d) => !d.hidden && (d.localSheet === undefined || d.localSheet === sheet),
-		);
+		const names = wb ? nameBoxNames(wb, sheet) : [];
 		for (const named of names) {
 			const item = h(doc, 'li', 'xfb-name-item', { role: 'option' });
 			item.textContent = named.name;

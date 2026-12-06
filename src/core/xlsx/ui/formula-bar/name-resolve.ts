@@ -74,6 +74,19 @@ export function resolveNameBox(
 		: { kind: 'invalid' };
 }
 
+/**
+ * The names the Name Box lists from `sheet`: visible names that refer to a range, as Excel's
+ * list leaves out constants, formulas and the `#N/A` names slicer and timeline caches define.
+ */
+export function nameBoxNames(workbook: Workbook, sheet: number): DefinedName[] {
+	return workbook.definedNames.filter(
+		(named) =>
+			!named.hidden &&
+			(named.localSheet === undefined || named.localSheet === sheet) &&
+			parseSheetReference(workbook, named.localSheet ?? sheet, named.formula) !== undefined,
+	);
+}
+
 const absoluteCell = (row: number, col: number): string => `$${columnLabel(col)}$${row + 1}`;
 
 /** `Sheet1!$A$1:$B$2` (one cell: `Sheet1!$A$1`). */
