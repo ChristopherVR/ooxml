@@ -1,7 +1,7 @@
 import type { DrawingBox } from 'ooxml-core/docx';
 import type { EditorView } from 'prosemirror-view';
 import type { EditorCore } from './editor-core';
-import { boxOf, isFloat } from './print-float-locate';
+import { boxOf, countsAsFloat, isFloat } from './print-float-locate';
 
 export function drawingGeometry(core: EditorCore, view: EditorView, pos: number) {
 	if (core.pages.viewMode !== 'print' || view !== core.view) return;
@@ -21,7 +21,7 @@ export function drawingGeometry(core: EditorCore, view: EditorView, pos: number)
 	const id = CSS.escape(String($pos.parent.attrs.id));
 	let index = 0;
 	$pos.parent.forEach((child, offset) => {
-		if ($pos.start() + offset < pos && isFloat(child)) index++;
+		if ($pos.start() + offset < pos && countsAsFloat(child)) index++;
 	});
 	const rendered = pages?.querySelector<HTMLElement>(
 		`.dve-print-float[data-block-id="${id}"][data-float-index="${index}"]`,

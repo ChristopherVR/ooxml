@@ -29,3 +29,34 @@ export function resolveDiagramColor(
 ): ResolvedDrawingColor | undefined {
 	return resolveDrawingColor(color, diagramColorTheme(theme));
 }
+
+/** Scheme colour names a SmartArt drawing may reference (plus the mapped `tx1`/`bg1` aliases). */
+const DIAGRAM_SCHEME_NAMES = [
+	'dk1',
+	'lt1',
+	'dk2',
+	'lt2',
+	'accent1',
+	'accent2',
+	'accent3',
+	'accent4',
+	'accent5',
+	'accent6',
+	'hlink',
+	'folHlink',
+	'tx1',
+	'bg1',
+	'tx2',
+	'bg2',
+];
+
+/** The document theme's scheme colours by name (`accent1` -> `#4472C4`), as SmartArt layouts take them. */
+export function diagramSchemeColors(theme: ThemeCatalog | undefined): Record<string, string> {
+	const colors = diagramColorTheme(theme);
+	const scheme: Record<string, string> = {};
+	for (const name of DIAGRAM_SCHEME_NAMES) {
+		const hex = colors.scheme(name);
+		if (hex) scheme[name] = hex;
+	}
+	return scheme;
+}

@@ -4,6 +4,7 @@ import { paintDocxChart } from '../chart-engine';
 import { inkPaint } from './ink-paint';
 import { drawingPictureShadow } from '../shape-svg';
 import { shapePaint } from './shape-paint';
+import { smartArtPaint } from './smartart-paint';
 import type { LayoutFloat } from './input';
 import { reviewSourceLength } from './review-display';
 import type { TextBoxLayouts } from './text-box-layout';
@@ -40,6 +41,7 @@ function floatArtwork(
 		...(shadow ? { shadow } : {}),
 		...(chart ? { chart } : {}),
 		...shapePaint(image, theme, textBoxes, undefined, shortDateFormat, measurer),
+		...smartArtPaint(image, theme, textBoxes, shortDateFormat, measurer),
 		...inkPaint(image),
 	};
 }
@@ -72,7 +74,12 @@ export function paragraphFloats(
 			!image?.anchored ||
 			image.watermark ||
 			image.pictureWatermark ||
-			(!image.partName && !image.shape && !image.chart && !image.ink && !image.legacyInk)
+			(!image.partName &&
+				!image.shape &&
+				!image.chart &&
+				!image.diagram &&
+				!image.ink &&
+				!image.legacyInk)
 		)
 			continue;
 		const placement = image.placement;

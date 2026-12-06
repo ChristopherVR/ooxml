@@ -94,15 +94,13 @@ describe('SmartArt in a Word document', () => {
 		});
 	});
 
-	it('reports honestly: a cached snapshot, not recomputed Word layout', async () => {
+	it('reports honestly: drawn from the saved layout, edits laid out approximately', async () => {
 		const { model } = await loadDocx(fixture());
 		const warning = model.warnings.find((text) => text.includes('SmartArt'));
-		expect(warning).toContain('2 SmartArt diagrams');
-		expect(warning).toContain('Word layout is not recomputed');
-		expect(warning).toContain('not editable');
-		expect(model.warnings.some((text) => text.includes('rendered as a labeled placeholder'))).toBe(
-			false,
-		);
+		expect(warning).toContain('2 SmartArt diagrams are drawn from the layout saved in the file');
+		expect(warning).toContain('laid out approximately, not as Word does');
+		expect(warning).not.toContain('not editable');
+		expect(model.warnings.some((text) => text.includes('labeled placeholder'))).toBe(false);
 		expect(diagramsOf(model)[0]!.notice).toContain('not recomputed');
 	});
 
@@ -186,8 +184,12 @@ describe('SmartArt fallbacks', () => {
 		expect(second.rendering).toBe('cached-drawing');
 		expect(second.parts.drawing?.partName).toBe('word/diagrams/drawing2.xml');
 		const warnings = loaded.model.warnings.join('\n');
-		expect(warnings).toContain('1 SmartArt diagram can be drawn');
-		expect(warnings).toContain('SmartArt content is rendered as a labeled placeholder');
+		expect(warnings).toContain('1 SmartArt diagram is drawn from the layout saved in the file');
+		// Drawn with the approximate layout of its nodes, so it is not a placeholder.
+		expect(warnings).toContain(
+			'1 SmartArt diagram without a saved layout is laid out approximately',
+		);
+		expect(warnings).not.toContain('labeled placeholder');
 	});
 
 	it('never borrows another diagram drawing when the data model names none', async () => {

@@ -15,6 +15,7 @@ import {
 	type ReviewDisplayMode,
 } from '../index';
 import { prepareDocxChartPainter } from '../chart-engine';
+import { prepareDocxDiagramPreview } from '../diagram-paint';
 import { compatibilityProfile } from '../compatibility';
 import {
 	createPageStories,
@@ -295,6 +296,7 @@ export async function exportDocxPdf(
 		import('./pdf-drawings'),
 		loadWordHyphenation(model),
 		prepareDocxChartPainter(model),
+		prepareDocxDiagramPreview(model),
 	]);
 	const symbolGlyph = extras.wordSymbolGlyph();
 	// Word 14 uses the legacy pairs even if the face also supplies OpenType positioning.

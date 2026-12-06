@@ -21,10 +21,6 @@
 			{
 				"notice": "Floating pictures follow their text wrapping approximately",
 				"gap": "On the editing surface a floating picture or text box is floated left or right"
-			},
-			{
-				"notice": "Chart content is rendered as a labeled placeholder and is not editable",
-				"gap": "A chart in a document cannot be edited"
 			}
 		],
 		"community-newsletter": [
@@ -35,10 +31,6 @@
 			{
 				"notice": "Floating pictures follow their text wrapping approximately",
 				"gap": "On the editing surface a floating picture or text box is floated left or right"
-			},
-			{
-				"notice": "Text box content is rendered as a labeled placeholder and is not editable",
-				"gap": "Text boxes on the editing surface and in Draft view's previews still flow by CSS"
 			}
 		],
 		"services-agreement-form": [

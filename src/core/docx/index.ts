@@ -87,6 +87,11 @@ export {
 } from './chart-engine';
 export type { DocxChartPaint } from './chart-paint';
 export {
+	loadDocxDiagramPreview,
+	onDocxDiagramPreview,
+	prepareDocxDiagramPreview,
+} from './diagram-paint';
+export {
 	applyDocxChartDataSheetEdits,
 	docxChartDataSheet,
 	editDocxChart,

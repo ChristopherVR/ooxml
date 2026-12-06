@@ -1,22 +1,16 @@
 // An approximate drawing for a Word SmartArt that has no cached drawing, through the shared
-// `approximateDiagramDrawingFromNodes` (`diagram/approximate.ts`, which Excel uses too).
-import { previewDiagramLayout, type DiagramDrawing } from '../../diagram/index';
-import type { DocxDiagram, ThemeCatalog } from '../index';
-import { themeDrawing } from './smartart-theme';
+// SmartArt layout engine (`diagram/layout-preview.ts`, which Excel uses too). The editing UI
+// carries that engine, so it registers it for Print Layout and the PDF export too
+// (`diagram-paint.ts`), which then draw the same layout.
+import type { DiagramDrawing } from '../../diagram/types';
+import type { DocxDiagram } from '../diagram';
+import { registerDocxDiagramPreview } from '../diagram-paint';
+import * as preview from '../diagram-preview';
 
-export function previewDocxDiagram(diagram: DocxDiagram, theme?: ThemeCatalog) {
-	return previewDiagramLayout({
-		extentEmu: diagram.extentEmu,
-		nodes: diagram.nodes,
-		layoutId: diagram.layout?.uniqueId,
-		family: diagram.layout?.family,
-		colorsId: diagram.colorsId,
-		source: diagram.layoutSource,
-		scheme: themeDrawing({ shapes: [], issues: [] }, theme).schemeColors,
-		minorFont: theme?.fonts.minor.latin,
-		formatScheme: theme?.formatScheme,
-	});
-}
+const { previewDocxDiagram } = preview;
+export { previewDocxDiagram };
+
+registerDocxDiagramPreview(() => Promise.resolve(preview));
 
 /** The approximate drawing, in EMU relative to the diagram frame; undefined without nodes. */
 export function approximateDiagramDrawing(diagram: DocxDiagram): DiagramDrawing | undefined {

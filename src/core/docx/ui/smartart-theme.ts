@@ -1,28 +1,9 @@
-import { diagramColorTheme, resolveDiagramColor, type DocxDiagram } from '../index';
+import { resolveDiagramColor, type DocxDiagram } from '../index';
+import { diagramSchemeColors } from '../diagram-theme';
 import type { ThemeCatalog } from '../index';
 import { resolveDiagramDrawingStyles } from '../../diagram/drawing-theme';
 
 type Drawing = NonNullable<DocxDiagram['drawing']>;
-
-/** Scheme colour names a cached drawing may reference (plus the mapped `tx1`/`bg1` aliases). */
-const SCHEME_NAMES = [
-	'dk1',
-	'lt1',
-	'dk2',
-	'lt2',
-	'accent1',
-	'accent2',
-	'accent3',
-	'accent4',
-	'accent5',
-	'accent6',
-	'hlink',
-	'folHlink',
-	'tx1',
-	'bg1',
-	'tx2',
-	'bg2',
-];
 
 export interface ThemedDrawing {
 	drawing: Drawing;
@@ -69,12 +50,7 @@ export function themeDrawing(drawing: Drawing, theme: ThemeCatalog | undefined):
 		}
 		return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, walk(entry)]));
 	};
-	const colors = diagramColorTheme(theme);
-	const schemeColors: Record<string, string> = {};
-	for (const name of SCHEME_NAMES) {
-		const hex = colors.scheme(name);
-		if (hex) schemeColors[name] = hex;
-	}
+	const schemeColors = diagramSchemeColors(theme);
 	return {
 		drawing: walk(resolveDiagramDrawingStyles(drawing, theme?.formatScheme)) as Drawing,
 		schemeColors,

@@ -9,7 +9,7 @@ import type { OnlineVideoSearchProvider } from './online-video-search';
 import type { WordBuildingBlocksStore } from './building-blocks-shared';
 import type { signature } from 'ooxml-core/opc';
 type PackageSigner = signature.PackageSigner;
-import { createDocument, onDocxChartPainter } from 'ooxml-core/docx';
+import { createDocument, onDocxChartPainter, onDocxDiagramPreview } from 'ooxml-core/docx';
 import {
 	restoreWordDesignEffect,
 	wordDesignSeed,
@@ -309,6 +309,7 @@ export class DocxEditorElement extends DocxEditorApi {
 
 	private stopAddIns: (() => void) | undefined;
 	private stopChartPainter: (() => void) | undefined;
+	private stopDiagramPreview: (() => void) | undefined;
 
 	private leaving: ReturnType<typeof setTimeout> | undefined;
 	private releasingFonts: ReturnType<typeof setTimeout> | undefined;
@@ -331,6 +332,8 @@ export class DocxEditorElement extends DocxEditorApi {
 		if (this.shadowRoot) this.stopAddIns = watchWordAddIns(this.shadowRoot, this.core);
 		// A chart that arrived before the chart painter (pasted, or from a collaborator) repaints.
 		this.stopChartPainter ??= onDocxChartPainter(() => this.core.repaintCharts());
+		// SmartArt without a saved drawing is drawn on pages once its layout engine has loaded.
+		this.stopDiagramPreview ??= onDocxDiagramPreview(() => this.core.pages.relayout());
 		this.core.room.resume();
 	}
 
@@ -338,6 +341,8 @@ export class DocxEditorElement extends DocxEditorApi {
 		this.stopAddIns?.();
 		this.stopChartPainter?.();
 		this.stopChartPainter = undefined;
+		this.stopDiagramPreview?.();
+		this.stopDiagramPreview = undefined;
 		const { core } = this;
 		core.pages.views.disconnect();
 		core.mailings?.disconnect();

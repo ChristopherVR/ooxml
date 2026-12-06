@@ -39,6 +39,7 @@ import type { TextBoxLayouts } from './text-box-layout';
 import { DEFAULT_FONT_SIZE_PT, NO_TWIPS, ptToPx } from './units';
 import { paintDocxChart } from '../chart-engine';
 import { inkPaint } from './ink-paint';
+import { smartArtPaint } from './smartart-paint';
 import { drawingPictureShadow } from '../shape-svg';
 import { inlinePictureFrame } from '../drawing-transform';
 import { pictureBulletSizePt } from '../numbering-picture';
@@ -645,6 +646,13 @@ export function adaptDocumentModel(
 										options.chartMeasurer,
 									)
 								: {}),
+							...smartArtPaint(
+								image,
+								theme,
+								textBoxes,
+								options.shortDateFormat,
+								options.chartMeasurer,
+							),
 							...inkPaint(image),
 						}
 					: undefined);

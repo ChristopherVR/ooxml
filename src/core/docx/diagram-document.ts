@@ -14,14 +14,19 @@ export function diagramsIn(blocks: Block[]): DocxDiagram[] {
 	return diagrams;
 }
 
-/** Model-level warnings about SmartArt, honest about the cached drawing being a snapshot. */
+/** Model-level warnings about SmartArt: how diagrams are drawn, and what is approximate. */
 export function diagramWarnings(blocks: Block[]): string[] {
 	const diagrams = diagramsIn(blocks);
 	const warnings: string[] = [];
-	const cached = diagrams.filter((diagram) => diagram.rendering === 'cached-drawing').length;
-	if (cached > 0)
+	const saved = diagrams.filter((diagram) => diagram.rendering !== 'placeholder').length;
+	const approximate = diagrams.filter((diagram) => !diagram.drawing && diagram.nodes.length).length;
+	if (saved)
 		warnings.push(
-			`${cached} SmartArt diagram${cached === 1 ? '' : 's'} can be drawn from the layout cached in the file; Word layout is not recomputed, so they can differ from Word after edits elsewhere, and their content is not editable. The diagram parts are preserved unchanged on save.`,
+			`${saved} SmartArt diagram${saved === 1 ? ' is' : 's are'} drawn from the layout saved in the file; edits are laid out approximately, not as Word does.`,
+		);
+	if (approximate)
+		warnings.push(
+			`${approximate} SmartArt diagram${approximate === 1 ? ' without a saved layout is' : 's without a saved layout are'} laid out approximately.`,
 		);
 	const problems = diagrams.reduce((count, diagram) => count + diagram.issues.length, 0);
 	if (problems > 0)

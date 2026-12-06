@@ -3,6 +3,7 @@
 // building the document model. Never silently claims Word parity for anything listed here.
 import type { Block, Paragraph } from './model';
 import { hasSpecialBreak, isModeledBreak } from './breaks';
+import { placeholderDrawingKind } from './placeholder-drawing';
 import { isElement, textContent, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
 /** WordprocessingML elements the loader looks for anywhere in `document.xml`. */
@@ -143,11 +144,10 @@ export function imageAndBookmarkWarnings(blocks: Block[]): string[] {
 			hasModel3d ||= run.image.payload?.kind === 'model3d';
 			hasOfficeObject ||= run.image.payload?.kind === 'officePackage';
 			if (run.image.unsupported) {
-				// A SmartArt shown from its cached drawing gets its own, more precise warning.
-				// Ink is drawn and edited on the Draw tab, so it is not a placeholder.
+				// Charts, SmartArt, shapes and ink are drawn; only what nothing draws is a placeholder.
 				if (run.image.legacyInk) hasLegacyInk = true;
-				else if (run.image.diagram?.rendering !== 'cached-drawing' && !run.image.ink)
-					unsupportedKinds.add(run.image.unsupported);
+				const kind = placeholderDrawingKind(run.image);
+				if (kind) unsupportedKinds.add(kind);
 			} else if (!run.image.payload) hasPicture = true;
 			if (run.image.anchored) hasAnchored = true;
 		}
@@ -172,7 +172,7 @@ export function imageAndBookmarkWarnings(blocks: Block[]): string[] {
 		warnings.push('Embedded Office objects keep their files. Open in Word to activate the object.');
 	if (unsupportedKinds.size)
 		warnings.push(
-			`${Array.from(unsupportedKinds).join(', ')} content is rendered as a labeled placeholder and is not editable.`,
+			`${Array.from(unsupportedKinds).join(', ')} content cannot be drawn and is shown as a labeled placeholder; it is saved unchanged.`,
 		);
 	if (hasBookmarks)
 		warnings.push(
