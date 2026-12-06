@@ -67,6 +67,7 @@ export function leaderRun(
 		x - text.paragraphXPx,
 		fragment.leaderPreviousStopPx,
 		effectiveTextScalePercent(fragment.textScalePercent),
+		fragment.characterSpacingPx,
 	);
 	return run && { text: run.text, widthPx: run.widthPx, xPx: text.paragraphXPx + run.xPx };
 }

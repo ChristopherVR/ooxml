@@ -98,6 +98,7 @@ function leaderElement(
 				fragment.xPx,
 				fragment.leaderPreviousStopPx,
 				scale * 100,
+				fragment.characterSpacingPx,
 			);
 		if (run) {
 			el.style.left = `${run.xPx}px`;

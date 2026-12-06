@@ -214,6 +214,18 @@ describe("exportDocxPdf dot leaders on Word's page grid (#432)", () => {
 			[110.42, 113.18, 138.02, 140.78, 168.41, 171.17],
 		);
 	});
+
+	// Word 16 (Calibri 11 pt, right tab with a dot leader at 450 pt): the tab's character spacing,
+	// 0, -0.2, -0.5, +0.5 and +2 pt, makes cells of 23, 21, 19, 27 and 40 units; spacing on the
+	// text before the tab only (last line) leaves the 23-unit cell.
+	it("sizes the cells with the tab's character spacing", async () => {
+		const leaders = await dotLeaders('leader-character-spacing');
+		expect(leaders.map(({ dots }) => dots)).toEqual([150, 164, 182, 127, 86, 151]);
+		close(
+			leaders.map(({ x }) => x),
+			[96.62, 95.78, 95.78, 97.22, 96.02, 93.86],
+		);
+	});
 });
 
 describe("exportDocxPdf dot leader spacing at Word's sizes (#440)", () => {
