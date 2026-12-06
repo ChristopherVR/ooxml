@@ -178,6 +178,22 @@ describe('computeListLabels', () => {
 		expect(labels.get('c')?.text).toBe('3.');
 	});
 
+	it('draws no marker for a level past the ninth, as Word does', () => {
+		const levels = catalogWith().abstractNums['0']!.levels;
+		levels[8] = { level: 8, start: 1, numFmt: 'lowerRoman', lvlText: '%9.', suffix: 'tab' };
+		const model: DocumentModel = {
+			blocks: [paragraph('a', 1, 8), paragraph('b', 1, 12)],
+			page: page(),
+			warnings: [],
+			numberingCatalog: catalogWith({
+				abstractNums: { '0': { id: '0', levels } },
+			}),
+		};
+		const labels = computeListLabels(model);
+		expect(labels.get('a')?.text).toBe('i.');
+		expect(labels.has('b')).toBe(false);
+	});
+
 	it('tracks independent multilevel counters and restarts deeper levels by default', () => {
 		const model: DocumentModel = {
 			blocks: [

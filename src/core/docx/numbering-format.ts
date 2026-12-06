@@ -85,8 +85,11 @@ function paragraphLabel(
 ): ParagraphListLabel | undefined {
 	const numbering = resolveParagraphNumbering(paragraph, model.paragraphStyles, catalog);
 	if (!numbering) return undefined;
+	// A list has nine levels (0 to 8). Word draws no marker for a deeper `w:ilvl` rather than
+	// taking the last level's.
+	if (numbering.level > 8) return undefined;
 	const numId = String(numbering.numId);
-	const level = Math.min(8, Math.max(0, numbering.level));
+	const level = Math.max(0, numbering.level);
 	const def = resolveNumberingLevel(catalog, numId, level);
 	if (!def || def.numFmt === 'none') return undefined;
 	counters.advance(numId, level, def, catalog);
