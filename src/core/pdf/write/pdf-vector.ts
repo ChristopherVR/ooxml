@@ -343,6 +343,19 @@ export class PdfVectorPage {
 			throw error;
 		}
 	}
+	/**
+	 * Draws as if before the operator at `index` (an earlier `operatorCount`), for content known
+	 * only later. The drawing starts from unknown fill and text state, and must leave the graphics
+	 * state as it found it.
+	 */
+	drawAt(index: number, draw: () => void): void {
+		const end = this.#ops.length;
+		this.beginTextLine();
+		draw();
+		this.#ops.splice(index, 0, ...this.#ops.splice(end));
+		this.beginTextLine();
+		this.#readTransform = undefined;
+	}
 	/** Marked-content ids handed out so far (the next one's value). */
 	get markedContentCount(): number {
 		return this.#mcid;
