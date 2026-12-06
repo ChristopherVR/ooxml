@@ -36,7 +36,7 @@
 		"package/ooxml-core/math": 25600,
 		"package/ooxml-core/opc": 69632,
 		"package/ooxml-core/opc/compress-pictures": 20480,
-		"package/ooxml-core/opc/vba": 18432,
+		"package/ooxml-core/opc/vba": 19456,
 		"package/ooxml-core/pdf": 41984,
 		"package/ooxml-core/pdf/write": 306176,
 		"package/ooxml-core/pptx": 1837056,
