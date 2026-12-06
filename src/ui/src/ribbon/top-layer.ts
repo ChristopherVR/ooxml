@@ -3,6 +3,8 @@
  * (`position: fixed` and the anchor's client rectangle).
  */
 
+import { placePopup } from './popup-placement';
+
 /**
  * Lifts `pop` into the top layer where the browser supports popovers, so its fixed coordinates
  * are the viewport's even when a host ancestor has a transform, filter or layout containment that
@@ -41,24 +43,31 @@ export function placePopover(
 	align: 'start' | 'end' = 'start',
 ): void {
 	const view = pop.ownerDocument.defaultView;
-	const width = view?.innerWidth ?? 1024;
-	const height = view?.innerHeight ?? 768;
 	// Measure at the stylesheet's own cap, so a popover placed before can grow again.
 	pop.style.maxHeight = '';
-	const preferred = pop.offsetHeight;
-	const below = Math.max(0, height - box.bottom - GAP - EDGE);
-	const above = Math.max(0, box.top - GAP - EDGE);
-	const flip = preferred > below && above > below;
-	const room = flip ? above : below;
-	if (preferred > room) {
+	const width = pop.offsetWidth;
+	const height = pop.offsetHeight;
+	const placement = placePopup({
+		anchor: {
+			left: align === 'end' ? box.right - width : box.left,
+			top: box.top,
+			bottom: box.bottom,
+		},
+		width,
+		height,
+		viewportWidth: view?.innerWidth ?? 1024,
+		viewportHeight: view?.innerHeight ?? 768,
+		gap: GAP,
+		margin: EDGE,
+	});
+	if (placement.maxHeight !== null) {
+		const room = placement.maxHeight;
 		pop.style.maxHeight = `${room}px`;
 		// `max-height` leaves out padding and borders unless the box is sized as `border-box`.
 		const excess = pop.offsetHeight - room;
 		if (excess > 0) pop.style.maxHeight = `${Math.max(0, room - excess)}px`;
 		if (view?.getComputedStyle(pop).overflowY === 'visible') pop.style.overflowY = 'auto';
 	}
-	const placed = Math.min(pop.offsetHeight, room);
-	pop.style.top = `${flip ? Math.max(EDGE, box.top - GAP - placed) : box.bottom + GAP}px`;
-	const start = align === 'end' ? box.right - pop.offsetWidth : box.left;
-	pop.style.left = `${Math.max(4, Math.min(start, width - pop.offsetWidth - EDGE))}px`;
+	pop.style.top = `${placement.top}px`;
+	pop.style.left = `${placement.left}px`;
 }
