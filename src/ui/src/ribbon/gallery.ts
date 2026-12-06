@@ -7,6 +7,7 @@ import { createIconSvg, paintIcon } from '../icons';
 import { definer, present } from '../registry';
 import hostCss from './gallery-host.css?raw';
 import { attachGalleryStyles } from './gallery-styles';
+import { placePopupAt } from './popup-placement';
 import { parseSvgPreview } from './safe-svg';
 
 /** `action` is set when a tile's context menu entry was chosen instead of the tile itself. */
@@ -508,17 +509,10 @@ export class OfficeUiGallery extends OfficeElement {
 		const window = this.ownerDocument.defaultView;
 		const popup = this.querySelector<HTMLElement>('.popup');
 		if (!window || !popup) return;
-		const anchor = this.trigger.getBoundingClientRect();
-		const box = popup.getBoundingClientRect();
-		// Viewport geometry, so it is set inline; the margin keeps the popup off the window edge.
-		const margin = 8;
-		const left = Math.max(margin, Math.min(anchor.left, window.innerWidth - box.width - margin));
-		const top = Math.max(
-			margin,
-			Math.min(anchor.bottom + 4, window.innerHeight - box.height - margin),
-		);
-		popup.style.left = `${left}px`;
-		popup.style.top = `${top}px`;
+		// Viewport geometry, so it is set inline: below the trigger, or above it, capped to fit.
+		const placement = placePopupAt(popup, this.trigger.getBoundingClientRect());
+		if (!placement) return;
+		const { left, top } = placement;
 		// An ancestor with `contain`, `transform` or `filter` becomes the fixed popup's containing
 		// block and offsets it from the viewport; measure where it landed and take that back out.
 		const placed = popup.getBoundingClientRect();

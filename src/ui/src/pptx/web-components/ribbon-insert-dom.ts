@@ -1,3 +1,4 @@
+import { placePopupAt } from '../../ribbon/popup-placement';
 import { RIBBON_ICON_PATHS } from './ribbon-icons';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -118,13 +119,7 @@ export function createInsertMenu(
 		if (list.hidden) {
 			return;
 		}
-		const rect = el.getBoundingClientRect();
-		const view = doc.defaultView;
-		const box = list.getBoundingClientRect();
-		const width = view?.innerWidth ?? 1024;
-		const height = view?.innerHeight ?? 768;
-		list.style.left = `${Math.max(8, Math.min(rect.left, width - box.width - 8))}px`;
-		list.style.top = `${Math.max(8, Math.min(rect.bottom + 4, height - box.height - 8))}px`;
+		placePopupAt(list, el.getBoundingClientRect());
 	};
 	const open = (focusFirst: boolean) => {
 		if (trigger.disabled) {

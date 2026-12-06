@@ -1,3 +1,5 @@
+import { placePopupAt } from '../../ribbon/popup-placement';
+
 /** A fixed-position popover hanging below a Home trigger; all open/close behaviour lives here. */
 export interface HomePopup {
 	readonly el: HTMLElement;
@@ -42,22 +44,10 @@ export function createHomePopup(
 	el.addEventListener('click', (event) => (keyboard = event.detail === 0), true);
 
 	const reposition = () => {
-		const view = doc.defaultView;
-		if (!view || !opened) {
+		if (!opened) {
 			return;
 		}
-		const anchor = slot.getBoundingClientRect();
-		el.style.removeProperty('max-height');
-		const { width, height } = el.getBoundingClientRect();
-		const left = Math.min(anchor.left, view.innerWidth - width - 8);
-		const below = view.innerHeight - anchor.bottom - 12;
-		const above = anchor.top - 12;
-		const useAbove = height > below && above > below;
-		const fittedHeight = Math.max(0, Math.min(height, useAbove ? above : below));
-		const top = useAbove ? anchor.top - 4 - fittedHeight : anchor.bottom + 4;
-		if (fittedHeight < height) el.style.maxHeight = `${fittedHeight}px`;
-		el.style.left = `${Math.max(8, left)}px`;
-		el.style.top = `${Math.max(8, top)}px`;
+		placePopupAt(el, slot.getBoundingClientRect());
 	};
 	const scroll = (event: Event) => {
 		if (!event.composedPath().includes(el)) reposition();
@@ -111,6 +101,11 @@ export function createHomePopup(
 		listen(true);
 		onChange(true);
 		reposition();
+		// Focus goes into the popup however it opened, as in PowerPoint: a mouse-opened gallery
+		// left on the ribbon tab would let ArrowDown fall through to the slides behind it.
+		if (!el.contains(doc.activeElement)) {
+			menuTargets(el)[0]?.focus({ preventScroll: true });
+		}
 	}
 	// Roving focus inside the popup for the keyboard.
 	el.addEventListener('keydown', (event) => {

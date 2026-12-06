@@ -1,3 +1,4 @@
+import { placePopupAt } from '../../ribbon/popup-placement';
 import {
 	DRAW_RIBBON_TOOLS,
 	DRAW_WIDTH_PRESETS,
@@ -101,13 +102,7 @@ export function createRibbonDrawView(doc: Document, request: (intent: RibbonDraw
 		if (!colors.open) {
 			return;
 		}
-		const rect = trigger.getBoundingClientRect();
-		const viewport = doc.defaultView;
-		const width = viewport?.innerWidth ?? 1024;
-		const height = viewport?.innerHeight ?? 768;
-		const box = palette.getBoundingClientRect();
-		palette.style.left = `${Math.max(8, Math.min(rect.left, width - box.width - 8))}px`;
-		palette.style.top = `${Math.max(8, Math.min(rect.bottom + 4, height - box.height - 8))}px`;
+		placePopupAt(palette, trigger.getBoundingClientRect());
 	};
 	colors.addEventListener('toggle', placePalette);
 	let recentKey = '';
