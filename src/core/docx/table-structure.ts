@@ -4,16 +4,17 @@
 // rectangular on its grid, or the edit would leave no table). The results follow what Word
 // produces for the same edit; src/core/docx/__fixtures__/word-table-structure.json records them
 // and table-structure.test.ts checks every one.
-import type { Table } from './model';
+import type { Table, TableCell } from './model';
 import {
 	copiedRowProperties,
 	copyTable,
 	emptyCell,
+	emptyParagraph,
 	paddedRowProperties,
 	storeRowProperties,
 	type IdFactory,
 } from './table-structure-cells';
-import { continuationsOf, tableGrid } from './table-grid';
+import { continuationsOf, tableGrid, type GridCell } from './table-grid';
 import type { Twips } from './units';
 
 /** Removes a vertical merge that no longer spans two rows. */
@@ -83,6 +84,31 @@ export function deleteRow(table: Table, row: number): Table | undefined {
 const widthOf = (table: Table, col: number): Twips | undefined => table.grid?.[col];
 
 /**
+ * A cell of a new column, placed at `at` in a row whose cells are `cells`, as Word 16 makes it:
+ * the paragraph formatting of the cell that follows it (of the cell before it at the right edge),
+ * and, only at an edge of the table, the shading of the edge cell; nothing else of either.
+ */
+function newColumnCell(
+	newId: IdFactory,
+	cells: readonly GridCell[],
+	at: number,
+	anchor: TableCell,
+	width: Twips | undefined,
+): TableCell {
+	const following = cells[at]?.cell;
+	const created: TableCell = {
+		paragraphs: [emptyParagraph(newId, (following ?? anchor).paragraphs[0])],
+	};
+	if (anchor.widthTwips !== undefined && width !== undefined) created.widthTwips = width;
+	if (at === 0 || at === cells.length) {
+		if (anchor.shadingFill) created.shadingFill = anchor.shadingFill;
+		if (anchor.shadingThemeFill)
+			created.shadingThemeFill = structuredClone(anchor.shadingThemeFill);
+	}
+	return created;
+}
+
+/**
  * Inserts a column to the left or right of grid column `col`, as Word does: every row gets a new
  * one-column cell beside the cell that holds `col`, and the new grid column takes `col`'s width
  * (the table grows; no other width changes). Beside a merged cell that reaches past `col`, a row
@@ -105,14 +131,8 @@ export function insertColumn(
 		const target = next.rows[r];
 		if (!anchor || !target) return undefined;
 		if (where === 'left' && (anchor.col !== col || anchor.span > 1)) return undefined;
-		const created = emptyCell(
-			newId,
-			anchor.cell,
-			1,
-			anchor.cell.widthTwips !== undefined ? width : undefined,
-		);
-		delete created.verticalMerge;
-		target.splice(anchor.index + (where === 'right' ? 1 : 0), 0, created);
+		const at = anchor.index + (where === 'right' ? 1 : 0);
+		target.splice(at, 0, newColumnCell(newId, grid.rows[r] ?? [], at, anchor.cell, width));
 	}
 	if (next.grid && width !== undefined)
 		next.grid.splice(col + (where === 'right' ? 1 : 0), 0, width);

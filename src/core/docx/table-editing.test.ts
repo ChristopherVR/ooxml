@@ -93,8 +93,10 @@ describe('DOCX table structure editing', () => {
 		['inconsistent grid', sourceXml.replace('<w:gridCol w:w="2000"/>', '')],
 		['merged cells', sourceXml.replace('<w:tcPr>', '<w:tcPr><w:gridSpan w:val="2"/>')],
 		[
-			'hidden inline content',
-			sourceXml.replace('<w:t>A</w:t>', '<w:bookmarkStart w:id="1" w:name="hidden"/><w:t>A</w:t>'),
+			'row offset',
+			sourceXml
+				.replace('<w:trPr/>', '<w:trPr><w:gridBefore w:val="1"/></w:trPr>')
+				.replace(/<w:tc><w:tcPr><w:tcW w:w="1000"[\s\S]*?<\/w:tc>/, ''),
 		],
 	])(
 		'rejects structural edits to %s tables while preserving no-op package bytes',
@@ -106,7 +108,7 @@ describe('DOCX table structure editing', () => {
 			const table = expectTable(loaded.model.blocks[0]);
 			expect(table.structureEditable).toBe(false);
 			expect(loaded.model.warnings).toContain(
-				'Merged, nested, or complex tables can be read, but their row and column structure cannot be edited safely.',
+				'Tables with rows that start or end short of the grid (gridBefore, gridAfter), legacy horizontal merges (hMerge) or custom XML around rows or cells can be read, but their row and column structure cannot be edited yet.',
 			);
 			expect(await loaded.save()).toEqual(original);
 			table.rows.splice(1, 0, [emptyCell('new-left'), emptyCell('new-right')]);
@@ -114,6 +116,20 @@ describe('DOCX table structure editing', () => {
 			expect(await (await loadDocx(original)).save()).toEqual(original);
 		},
 	);
+
+	it('adds a row to a table with a bookmark in a cell through the merge-aware writer', async () => {
+		const { loaded, table } = await loadFixture(
+			sourceXml.replace('<w:t>A</w:t>', '<w:bookmarkStart w:id="1" w:name="kept"/><w:t>A</w:t>'),
+		);
+		expect(table.structureEditable).toBe(false);
+		expect(table.restructurable).toBe(true);
+		expect(loaded.model.warnings.join(' ')).not.toContain('Merged, nested, or complex');
+		table.rows.splice(1, 0, [emptyCell('new-left'), emptyCell('new-right')]);
+		const xml = await savedTableXml(loaded);
+		expect(tableCells(xml)).toHaveLength(6);
+		expect(xml).toContain('<w:bookmarkStart w:id="1" w:name="kept"/>');
+		assertCellIdentity(tableCells(xml), 'D', 'FF0004', 2000);
+	});
 
 	it('adds a row to a table with a nested table through the merge-aware writer', async () => {
 		const xml = sourceXml.replace(

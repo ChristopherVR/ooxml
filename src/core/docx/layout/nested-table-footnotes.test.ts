@@ -8,7 +8,7 @@ const fixture = (name: string) =>
 		readFileSync(new URL('../__fixtures__/table-footnotes/' + name + '.docx', import.meta.url)),
 	);
 describe('nested table source stories', () => {
-	it('projects SDK-inserted direct paragraphs without dropping their notes and safely refuses unsupported source restructuring', async () => {
+	it('projects and saves SDK-inserted direct paragraphs without dropping their notes', async () => {
 		const bytes = fixture('nested-table-reference'),
 			loaded = await loadDocx(bytes),
 			original = structuredClone(loaded.model);
@@ -41,7 +41,20 @@ describe('nested table source stories', () => {
 			'1',
 			'2',
 		]);
-		await expect(loaded.save(loaded.model)).rejects.toThrow('Cannot change the structure');
+		// The merge-aware writer keeps the nested table and adds the paragraph after it.
+		const saved = await loadDocx(await loaded.save(loaded.model));
+		const savedTable = saved.model.blocks.find((block) => block.type === 'table')!;
+		if (savedTable.type !== 'table') throw new Error('Expected table');
+		expect(savedTable.rows[0]![0]!.sourceBlocks?.map((block) => block.type)).toEqual([
+			'table',
+			'paragraph',
+			'paragraph',
+		]);
+		expect(savedTable.rows[0]![0]!.paragraphs.at(-1)!.runs[0]!.text).toBe('Added tail');
+		expect([...numberNotesInOrder(saved.model.blocks, 'footnote')]).toEqual([
+			['1', 1],
+			['2', 2],
+		]);
 		const before = await JSZip.loadAsync(bytes),
 			after = await JSZip.loadAsync(await loaded.save(original));
 		for (const path of Object.keys(before.files).filter((path) => !before.files[path]!.dir))

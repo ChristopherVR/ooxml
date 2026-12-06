@@ -355,7 +355,7 @@ export async function readPackage(
 		)
 	)
 		model.warnings.push(
-			'Merged, nested, or complex tables can be read, but their row and column structure cannot be edited safely.',
+			'Tables with rows that start or end short of the grid (gridBefore, gridAfter), legacy horizontal merges (hMerge) or custom XML around rows or cells can be read, but their row and column structure cannot be edited yet.',
 		);
 	if (commentParts.comments.xml) {
 		model.comments = parseComments(

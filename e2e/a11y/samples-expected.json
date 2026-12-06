@@ -12,10 +12,6 @@
 	"notices": {
 		"technical-report": [
 			{
-				"notice": "Merged, nested, or complex tables can be read, but their row and column structure cannot be edited safely",
-				"gap": "Merged cells are read-only on Print Layout pages"
-			},
-			{
 				"notice": "Floating pictures follow their text wrapping approximately",
 				"gap": "On the editing surface a floating picture or text box is floated left or right"
 			}
@@ -38,10 +34,6 @@
 			{
 				"notice": "Columns render in Print Layout and, for single-section documents, on the editing surface",
 				"gap": "Pagination is approximate"
-			},
-			{
-				"notice": "Merged, nested, or complex tables can be read, but their row and column structure cannot be edited safely",
-				"gap": "Merged cells are read-only on Print Layout pages"
 			}
 		],
 		"order-to-delivery-flowchart": [

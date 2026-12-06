@@ -211,14 +211,19 @@ export function splitCell(
 			if (cell.verticalMerge) part.verticalMerge = cell.verticalMerge;
 			return part;
 		});
-		// Word hands a cell's paragraphs out one to each new cell in a plain column split (the last
-		// takes any that remain); in a split into rows or a grid the first cell keeps them all.
+		// Word 16 deals a cell's paragraphs out over the new columns of its first row, as evenly as
+		// they go and the first cells taking one more (four into three: 2, 1, 1); a split into rows
+		// alone leaves them all in the first cell.
 		const own = member === origin ? [...cell.paragraphs] : [];
-		if (rows === 1 && own.length > 1)
+		if (parts.length > 1 && own.length > 1) {
+			const counts = distribute(own.length, parts.length);
+			let from = 0;
 			parts.forEach((part, i) => {
-				const mine = i === parts.length - 1 ? own.slice(i) : own.slice(i, i + 1);
+				const mine = own.slice(from, from + (counts[i] ?? 0));
+				from += mine.length;
 				if (mine.length) part.paragraphs = mine;
 			});
+		}
 		const first = parts[0];
 		if (first) {
 			if ((spans[0] ?? 1) > 1) first.gridSpan = spans[0] ?? 1;

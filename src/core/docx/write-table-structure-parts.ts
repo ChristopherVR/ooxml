@@ -1,0 +1,209 @@
+// Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
+// Pieces of the merge-aware table writer (write-table-structure.ts) that follow Word's handling of
+// the XML around rows and cells: a new row takes the row exceptions and unmodelled row properties
+// of the row it copies, a row or cell control left empty by a delete goes, and a bookmark that
+// starts or ends in a deleted row or cell moves to its neighbour, as Word 16 saves it.
+import type { Table } from './model';
+import { isSdt, sdtContent } from './content-control';
+import { flatCellParagraphs } from './parse-content-control';
+import { unwrapContentControl } from './write-content-control';
+import { replaceSlots } from './write-slots';
+import { children, first, makeW, named, WORD_NS, type XmlDocument, type XmlElement } from './xml';
+
+type RowProperties = NonNullable<Table['rowProperties']>[number];
+
+/** What a copied row shares with its source: everything but its control and revisions. */
+export function copiedShape(properties: RowProperties | undefined): RowProperties {
+	const {
+		contentControl: _control,
+		revision: _revision,
+		formatRevision: _format,
+		...shape
+	} = properties ?? {};
+	return shape;
+}
+
+/** Row properties a new row does not copy (Word 16: tracked row changes stay on their row). */
+const UNCOPIED_ROW_PROPERTIES = ['ins', 'del', 'trPrChange', 'cnfStyle'];
+
+/**
+ * A new row built from `source`, the row the edit copied: its `w:tblPrEx` and its `w:trPr` without
+ * revisions, so unmodelled row properties (`w:jc`, `w:hidden`, cell spacing) come along. The
+ * row's own attributes (`w14:paraId`) are not copied; ids stay unique.
+ */
+export function newRowFrom(doc: XmlDocument, source: XmlElement | undefined): XmlElement {
+	const tr = makeW(doc, 'tr');
+	if (!source) return tr;
+	for (const name of ['tblPrEx', 'trPr']) {
+		const element = first(source, name);
+		if (!element) continue;
+		const copy = element.cloneNode(true) as XmlElement;
+		if (name === 'trPr')
+			for (const drop of UNCOPIED_ROW_PROPERTIES)
+				for (const old of children(copy, drop)) copy.removeChild(old);
+		if (name === 'tblPrEx')
+			for (const old of children(copy, 'tblPrExChange')) copy.removeChild(old);
+		tr.appendChild(copy);
+	}
+	return tr;
+}
+
+/**
+ * The source row each new row of the result copies: the row before it or, when that one is not
+ * shaped like it (an insert above the first row), the row after it.
+ */
+export function rowSources(
+	table: Table,
+	base: Table,
+	sourceRows: readonly (number | undefined)[],
+): (number | undefined)[] {
+	const shape = (properties: RowProperties | undefined) => JSON.stringify(copiedShape(properties));
+	return sourceRows.map((source, index) => {
+		if (source !== undefined) return source;
+		const wanted = shape(table.rowProperties?.[index]);
+		const near = (step: 1 | -1) => {
+			for (let at = index + step; at >= 0 && at < sourceRows.length; at += step)
+				if (sourceRows[at] !== undefined) return sourceRows[at];
+			return undefined;
+		};
+		const before = near(-1);
+		const after = near(1);
+		if (before !== undefined && shape(base.rowProperties?.[before]) === wanted) return before;
+		if (after !== undefined && shape(base.rowProperties?.[after]) === wanted) return after;
+		return before ?? after;
+	});
+}
+
+/**
+ * Takes the ids off the controls around the paragraphs of a cell an edit drops, before the edit is
+ * written: a paragraph that moves out of it (a merge) takes its control, and so its id, along.
+ */
+export function releaseControlIds(tc: XmlElement): void {
+	for (const entry of flatCellParagraphs(tc))
+		for (const sdt of [entry.sdt, ...(entry.outer ?? []).map((outer) => outer.sdt)]) {
+			const id = sdt && first(first(sdt, 'sdtPr'), 'id');
+			if (id) id.parentNode?.removeChild(id);
+		}
+}
+
+/** Unwraps every row or cell control under `parent` that holds no row or cell any more. */
+export function dropEmptyControls(parent: XmlElement, holds: 'tr' | 'tc'): void {
+	for (const child of Array.from(parent.childNodes)) {
+		const element = child as XmlElement;
+		if (child.nodeType !== 1 || !isSdt(element)) continue;
+		const content = sdtContent(element);
+		if (content) dropEmptyControls(content, holds);
+		if (!content || !Array.from(content.childNodes).some((node) => holdsAny(node, holds)))
+			unwrapContentControl(element);
+	}
+}
+
+const holdsAny = (node: ChildNode, holds: string): boolean =>
+	node.nodeType === 1 &&
+	(named(node as XmlElement, holds) ||
+		(isSdt(node as XmlElement) &&
+			Array.from(sdtContent(node as XmlElement)?.childNodes ?? []).some((inner) =>
+				holdsAny(inner, holds),
+			)));
+
+const markerId = (element: XmlElement) => element.getAttributeNS(WORD_NS, 'id');
+
+/** The first and last paragraph of a row or cell, for a moved bookmark edge. */
+function edgeParagraph(element: XmlElement, last: boolean): XmlElement | undefined {
+	const paragraphs = Array.from(element.getElementsByTagNameNS(WORD_NS, 'p'));
+	return last ? paragraphs.at(-1) : paragraphs[0];
+}
+
+/**
+ * Keeps the bookmarks that start or end in content a structure edit removed, as Word does: a start
+ * moves to the start of the next surviving row or cell, an end to the end of the one before it. A
+ * bookmark wholly inside the removed content goes with it. `removed` are the dropped rows or cells,
+ * already out of the document, each with the surviving neighbours it had; a partner still in the
+ * document is one the edit kept.
+ */
+export function moveBookmarkEdges(
+	doc: XmlDocument,
+	removed: readonly { element: XmlElement; before?: XmlElement; after?: XmlElement }[],
+): void {
+	const root = doc.documentElement;
+	if (!root) return;
+	for (const { element, before, after } of removed) {
+		for (const marker of Array.from(element.getElementsByTagNameNS(WORD_NS, 'bookmarkStart'))) {
+			const id = markerId(marker);
+			const end = Array.from(root.getElementsByTagNameNS(WORD_NS, 'bookmarkEnd')).find(
+				(candidate) => markerId(candidate) === id,
+			);
+			const target = after && edgeParagraph(after, false);
+			if (!end || !target) continue;
+			const properties = first(target, 'pPr');
+			target.insertBefore(marker, properties ? properties.nextSibling : target.firstChild);
+		}
+		for (const marker of Array.from(element.getElementsByTagNameNS(WORD_NS, 'bookmarkEnd'))) {
+			const id = markerId(marker);
+			const start = Array.from(root.getElementsByTagNameNS(WORD_NS, 'bookmarkStart')).find(
+				(candidate) => markerId(candidate) === id,
+			);
+			const target = before && edgeParagraph(before, true);
+			if (!start || !target) continue;
+			target.appendChild(marker);
+		}
+	}
+}
+
+/** The child of `parent` that holds `node` (the node itself, or a control around it). */
+function topLevel(node: Node, parent: XmlElement): Node | undefined {
+	let current: Node | null = node;
+	while (current && current.parentNode !== parent) current = current.parentNode;
+	return current ?? undefined;
+}
+
+const isHolder = (node: Node | null, holds: string): boolean =>
+	Boolean(node) && holdsAny(node as ChildNode, holds);
+
+/**
+ * Puts the rows of a table, or the cells of a row, in the order of `nextNodes`: the nodes that
+ * stay keep their place (in the controls around them), the dropped ones go and each new one goes
+ * right after the node before it, outside the control that node ends, as Word inserts rows and
+ * cells. When the edit reorders the nodes that stay (a sort), they take each other's slots.
+ */
+export function placeInOrder(
+	parent: XmlElement,
+	oldNodes: readonly XmlElement[],
+	nextNodes: readonly XmlElement[],
+	holds: 'tr' | 'tc',
+): void {
+	const old = new Set<Node>(oldNodes);
+	const staying = nextNodes.filter((node) => old.has(node));
+	const order = oldNodes.filter((node) => staying.includes(node));
+	if (
+		staying.some((node, index) => node !== order[index]) ||
+		staying.length !== new Set(staying).size
+	) {
+		replaceSlots(parent, oldNodes, nextNodes);
+		return;
+	}
+	const kept = new Set<Node>(staying);
+	for (const node of oldNodes) if (!kept.has(node)) node.parentNode?.removeChild(node);
+	let previous: Node | undefined;
+	for (const node of nextNodes) {
+		if (kept.has(node)) {
+			previous = node;
+			continue;
+		}
+		if (previous) {
+			// Climb out of each control the previous node ends.
+			let after: Node = previous;
+			while (after.parentNode !== parent) {
+				let next = after.nextSibling;
+				while (next && !isHolder(next, holds)) next = next.nextSibling;
+				if (next) break;
+				after = after.parentNode!.parentNode!;
+			}
+			after.parentNode!.insertBefore(node, after.nextSibling);
+		} else {
+			const first = staying[0] && topLevel(staying[0], parent);
+			parent.insertBefore(node, first ?? null);
+		}
+		previous = node;
+	}
+}

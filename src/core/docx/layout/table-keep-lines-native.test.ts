@@ -133,10 +133,12 @@ for (const native of evidence.cases) {
 			if (!expectedTable || expectedTable.type !== 'table')
 				throw new Error('Missing expected table');
 			expectedTable.structureEditable = true;
+			// The merge-aware editors' flag is only set on tables the plain editors cannot take.
+			delete expectedTable.restructurable;
 			expected.warnings = expected.warnings.filter(
 				(warning) =>
 					warning !==
-					'Merged, nested, or complex tables can be read, but their row and column structure cannot be edited safely.',
+					'Tables with rows that start or end short of the grid (gridBefore, gridAfter), legacy horizontal merges (hMerge) or custom XML around rows or cells can be read, but their row and column structure cannot be edited yet.',
 			);
 		}
 		expect(reopened.model).toEqual(expected);

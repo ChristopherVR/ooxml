@@ -52,6 +52,8 @@ export function emptyCell(
 		if (like.shadingThemeFill) cell.shadingThemeFill = structuredClone(like.shadingThemeFill);
 		if (like.borders) cell.borders = structuredClone(like.borders);
 		if (like.margins) cell.margins = structuredClone(like.margins);
+		if (like.noWrap !== undefined) cell.noWrap = like.noWrap;
+		if (like.hideMark !== undefined) cell.hideMark = like.hideMark;
 	}
 	return cell;
 }
@@ -61,12 +63,20 @@ export function copyTable(table: Table): Table {
 	return structuredClone(table);
 }
 
-/** The row properties of a new row that copies `from`: height, keep-together and header flags. */
+/**
+ * The row properties of a new row that copies `from`: height, keep-together and header flags and
+ * row exceptions. Word 16 leaves the row's content control and tracked changes on that row.
+ */
 export function copiedRowProperties(
 	table: Table,
 	from: number,
 ): NonNullable<Table['rowProperties']>[number] {
-	const { contentControl: _control, ...properties } = table.rowProperties?.[from] ?? {};
+	const {
+		contentControl: _control,
+		revision: _revision,
+		formatRevision: _format,
+		...properties
+	} = table.rowProperties?.[from] ?? {};
 	return structuredClone(properties);
 }
 

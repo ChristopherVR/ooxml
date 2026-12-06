@@ -29,9 +29,10 @@ type ParagraphWriter = (
 ) => XmlElement;
 
 import { canEditTableStructure, canRestructureTable } from './table-structure-check';
-import { restructured, writeRestructuredTable } from './write-table-structure';
+import { movesBetweenRows, restructured, writeRestructuredTable } from './write-table-structure';
 import { tableGrid } from './table-grid';
 import { hasMergedRows, writeMergedRows, type RowCopies } from './write-table-rows';
+import { copiedShape, newRowFrom, rowSources as rowSourcesOf } from './write-table-structure-parts';
 
 export { canEditTableStructure };
 
@@ -131,7 +132,8 @@ export function writeTable(
 		(nested ||
 			!base.structureEditable ||
 			table.structureEditable === false ||
-			table.restructurable) &&
+			table.restructurable ||
+			movesBetweenRows(table, base)) &&
 		restructured(table, base) &&
 		canRestructureTable(node)
 	) {
@@ -192,6 +194,16 @@ export function writeTable(
 	const usedRows = new Set<number>();
 	const columns = new Map<number, number>();
 	const rowSources: (number | undefined)[] = [];
+	// A new row copies the row it was inserted from (its row exceptions and row properties), as in Word.
+	const firstSourceRow = (row: TableCell[]): number | undefined => {
+		for (const cell of row)
+			for (const paragraph of cell.paragraphs) {
+				const source = sourceById.get(paragraph.id);
+				if (source) return source.row;
+			}
+		return undefined;
+	};
+	const copiedRows = base && rowSourcesOf(table, base, table.rows.map(firstSourceRow));
 	const nextRows = table.rows.map((row, rowIndex) => {
 		const sources = row.map((cell) =>
 			cell.paragraphs.map((p) => sourceById.get(p.id)).find(Boolean),
@@ -203,16 +215,21 @@ export function writeTable(
 			throw new Error('Splitting an existing table row is not supported.');
 		if (sourceRow !== undefined) usedRows.add(sourceRow);
 		rowSources.push(sourceRow);
+		const copied = sourceRow === undefined ? copiedRows?.[rowIndex] : undefined;
 		const tr =
 			sourceRow === undefined
-				? makeW(doc, 'tr')
+				? newRowFrom(doc, copied === undefined ? undefined : oldRows[copied])
 				: expectDefined(oldRows[sourceRow], `table row ${sourceRow}`);
 		const oldCells = flatCells(tr).map((entry) => entry.element);
 		patchRowProperties(
 			doc,
 			tr,
 			table.rowProperties?.[rowIndex],
-			sourceRow === undefined ? undefined : base?.rowProperties?.[sourceRow],
+			sourceRow === undefined
+				? copied === undefined
+					? undefined
+					: copiedShape(base?.rowProperties?.[copied])
+				: base?.rowProperties?.[sourceRow],
 		);
 		const nextCells = row.map((cell, ci) => {
 			const source = sources[ci];

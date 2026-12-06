@@ -55,6 +55,7 @@ export function buildCellProperties(doc: XmlDocument, cell: TableCell): XmlEleme
 		}
 		tcPr.appendChild(shd);
 	}
+	if (cell.noWrap !== undefined) tcPr.appendChild(withVal(doc, 'noWrap', cell.noWrap ? '1' : '0'));
 	const margins = cell.margins && buildMargins(doc, cell.margins, 'tcMar');
 	if (margins) tcPr.appendChild(margins);
 	if (cell.textDirection) tcPr.appendChild(withVal(doc, 'textDirection', cell.textDirection));
