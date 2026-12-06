@@ -29,7 +29,7 @@ import {
 	twipsToPixels,
 } from '../index';
 import { floatsOf } from './adapt-floats';
-import { pageNumberValues } from './page-fields';
+import { blankPageBeforeSection, pageNumberValues } from './page-fields';
 import { equationObject } from './equation-object';
 import { overstrikeFields, overstrikeObject } from './legacy-eq';
 import type { TextMeasurer } from './measure';
@@ -1436,6 +1436,7 @@ export function adaptDocumentModel(
 	});
 	// Word collapses the first paragraph's space before with the previous section's last space after.
 	return {
+		blankPageBefore: blankPageBeforeSection(model),
 		...(model.sections?.some((section) => section.pageNumbering?.start !== undefined)
 			? { pageNumberValues: (pages) => pageNumberValues(model, pages) }
 			: {}),

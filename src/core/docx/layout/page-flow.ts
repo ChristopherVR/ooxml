@@ -11,18 +11,22 @@ import { floatingTableExclusion, type Exclusion } from './wrap';
 /**
  * Word starts an even-page (odd-page) section on the next even (odd) page, leaving a blank page
  * when needed. The blank increments the preceding section's page count but uses the next sheet size.
+ * `blankBefore` decides from page numbers when the document supplies them.
  */
 function insertParityBlank(
 	pages: LayoutPageBox[],
 	section: LayoutSection,
 	original: LayoutSection | undefined,
 	storyMargins?: StoryMargins,
+	blankBefore?: boolean,
 ): void {
 	const previous = pages.at(-1);
-	if (!previous || (section.break !== 'evenPage' && section.break !== 'oddPage')) return;
-	const nextNumber = pages.length + 1;
-	const wanted = section.break === 'evenPage' ? 0 : 1;
-	if (nextNumber % 2 === wanted) return;
+	if (!previous) return;
+	if (blankBefore === undefined) {
+		if (section.break !== 'evenPage' && section.break !== 'oddPage') return;
+		const wanted = section.break === 'evenPage' ? 0 : 1;
+		if ((pages.length + 1) % 2 === wanted) return;
+	} else if (!blankBefore) return;
 	const marginLeftPx = previous.marginLeftPx;
 	const marginRightPx = previous.marginRightPx;
 	const { widthPx, heightPx } = section.page;
@@ -30,6 +34,7 @@ function insertParityBlank(
 		index: pages.length,
 		sectionIndex: previous.sectionIndex,
 		pageInSection: previous.pageInSection + 1,
+		blank: true,
 		widthPx,
 		heightPx,
 		marginTopPx: original?.page.marginTopPx ?? previous.marginTopPx,
@@ -230,7 +235,13 @@ export function layoutSections(
 			canReusePrefix = false;
 		}
 		const previous = input.sections[index - 1];
-		insertParityBlank(pages, section, previous, input.storyMargins);
+		insertParityBlank(
+			pages,
+			section,
+			previous,
+			input.storyMargins,
+			input.blankPageBefore?.(pages, index),
+		);
 		const first = pages.length;
 		const page = pages.at(-1);
 		let continueAt: number | undefined;
