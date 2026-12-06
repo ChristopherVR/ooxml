@@ -1,5 +1,5 @@
 import { fixedTableGrid } from '../fixed-grid';
-import { rowSpanOf, tableGrid } from '../table-grid';
+import { rowColumnCount, rowSpanOf, tableColumnCount, tableGrid } from '../table-grid';
 import { gridPrefixSums, spanWidth } from './grid-sums';
 import { spanOf } from '../table-grid';
 import {
@@ -175,6 +175,10 @@ function rowLayout(
 ): Partial<LayoutTableRow> {
 	if (!props) return {};
 	return {
+		...(props.gridBefore ? { gridBefore: props.gridBefore } : {}),
+		...(props.gridAfter ? { gridAfter: props.gridAfter } : {}),
+		...(props.widthBeforeTwips ? { widthBeforePx: twipsToPx(props.widthBeforeTwips) } : {}),
+		...(props.widthAfterTwips ? { widthAfterPx: twipsToPx(props.widthAfterTwips) } : {}),
 		...(props.heightTwips !== undefined ? { heightSpecified: true } : {}),
 		...(props.heightTwips
 			? { heightPx: twipsToPx(props.heightTwips), heightRule: props.heightRule ?? 'atLeast' }
@@ -212,20 +216,18 @@ export function adaptTable(
 	const autofit = table.rows.some((_, index) => layoutFor(index) === 'autofit');
 	const level = resolveTableLevelProperties(table, model.tableStyles);
 	const indent = rowOverrides[0]?.indentTwips ?? level.indentTwips;
-	const columnCount =
-		grid?.length ??
-		Math.max(
-			1,
-			...table.rows.map((row) => row.reduce((width, cell) => width + (cell.gridSpan ?? 1), 0)),
-		);
+	// Grid columns a row leaves empty before its first cell (`w:gridBefore`).
+	const skippedBefore = (index: number) => table.rowProperties?.[index]?.gridBefore ?? 0;
+	// The web font scan looks conditional regions up with the same count.
+	const columnCount = tableColumnCount(table);
 	// Running sums of the grid, so a cell's offset and spanned width cost one lookup however many
 	// grid columns the table has (a row's work follows its cells, not its grid).
 	const gridSums = grid && gridPrefixSums(grid);
 	const gridWidth = (start: number, span: number) =>
 		grid && gridSums ? spanWidth(grid, gridSums, start, span) : undefined;
 	// Grid column of each cell, so vertical merges line up across rows with different spans.
-	const gridIndexes = table.rows.map((row) => {
-		let index = 0;
+	const gridIndexes = table.rows.map((row, rowIndex) => {
+		let index = skippedBefore(rowIndex);
 		return row.map((cell) => {
 			const start = index;
 			index += cell.gridSpan ?? 1;
@@ -523,7 +525,7 @@ export function adaptTable(
 					autofit: {
 						columns: Math.max(
 							columnCount,
-							...table.rows.map((row) => row.reduce((sum, cell) => sum + (cell.gridSpan ?? 1), 0)),
+							...table.rows.map((_, index) => rowColumnCount(table, index)),
 						),
 						...(table.widthTwips ? { widthPx: twipsToPx(table.widthTwips) } : {}),
 						...(table.widthPercent ? { widthFraction: table.widthPercent } : {}),

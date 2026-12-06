@@ -496,6 +496,12 @@ export interface LayoutTableRow {
 	mergedRowMark?: { paragraph: LayoutParagraph; topBorderPx: number };
 	/** `w:trPr/w:tblHeader`: repeat this row at the top of every page the table continues onto. */
 	isHeader?: boolean;
+	/** `w:gridBefore` / `w:gridAfter`: grid columns left empty before the first and after the last cell. */
+	gridBefore?: number;
+	gridAfter?: number;
+	/** `w:wBefore` / `w:wAfter`: preferred widths of those empty columns, for AutoFit. */
+	widthBeforePx?: number;
+	widthAfterPx?: number;
 }
 
 export interface LayoutTable {

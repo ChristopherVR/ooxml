@@ -47,6 +47,18 @@ describe('fixedTableGrid', () => {
 		).toEqual([3120, 3120, 3120]);
 	});
 
+	it('starts a row after the columns its w:gridBefore leaves empty', () => {
+		const rows = [
+			[cell(1800), cell(1800), cell(1800)],
+			[cell(2400), cell(2400)],
+		];
+		const rowProperties = [{}, { gridBefore: 1 }];
+		expect(fixed(rows, undefined, { rowProperties })).toEqual([1800, 2400, 2400]);
+		const shares = [[cell(1800), cell(2400), cell(3000)], [cell(undefined, { widthPercent: 0.2 })]];
+		const offset = { rowProperties: [{}, { gridBefore: 2 }] };
+		expect(fixed(shares, [1800, 2400, 3000], offset)).toEqual([1800, 2400, 1050]);
+	});
+
 	describe('percentage cell widths', () => {
 		const pct = (...values: number[]) =>
 			values.map((value) => cell(undefined, { widthPercent: value }));

@@ -19,6 +19,7 @@ import { documentBlockLists } from '../document-paragraphs';
 import type { Block, DocumentModel, Paragraph, Table } from '../model';
 import { computeListLabels } from '../numbering-format';
 import { resolveTableStyleFormatting } from '../resolve-table';
+import { tableColumnCount } from '../table-grid';
 import { resolveRunFormatting } from '../run-formatting';
 import type { RunFormatting } from '../run-style-model';
 import { symbolOnly, symbolSegments } from '../special-characters';
@@ -117,12 +118,10 @@ export function collectDocxWebfontRuns(model: DocumentModel): WebfontRun[] {
 
 	const tableRuns = (table: Table): void => {
 		const rowCount = table.rows.length;
-		const columnCount = Math.max(
-			0,
-			...table.rows.map((row) => row.reduce((sum, cell) => sum + (cell.gridSpan ?? 1), 0)),
-		);
+		// The layout's count, so a region lookup finds the same last column (`adaptTable`).
+		const columnCount = tableColumnCount(table);
 		table.rows.forEach((row, rowIndex) => {
-			let column = 0;
+			let column = table.rowProperties?.[rowIndex]?.gridBefore ?? 0;
 			for (const cell of row) {
 				const tableStyleRun = table.style
 					? resolveTableStyleFormatting(

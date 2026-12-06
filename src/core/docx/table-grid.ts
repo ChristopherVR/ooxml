@@ -43,6 +43,26 @@ export const MAX_GRID_SPAN = 1_000;
 
 export const spanOf = (cell: TableCell): number => Math.max(1, cell.gridSpan ?? 1);
 
+/** Grid columns a row covers, with those its `w:gridBefore` and `w:gridAfter` leave empty. */
+export function rowColumnCount(
+	table: Pick<Table, 'rows' | 'rowProperties'>,
+	index: number,
+): number {
+	const props = table.rowProperties?.[index];
+	return (
+		(table.rows[index] ?? []).reduce((width, cell) => width + (cell.gridSpan ?? 1), 0) +
+		(props?.gridBefore ?? 0) +
+		(props?.gridAfter ?? 0)
+	);
+}
+
+/** The table's grid columns: the declared grid, else its widest row. */
+export function tableColumnCount(table: Pick<Table, 'grid' | 'rows' | 'rowProperties'>): number {
+	return (
+		table.grid?.length ?? Math.max(1, ...table.rows.map((_, index) => rowColumnCount(table, index)))
+	);
+}
+
 /**
  * Lays the table out on its grid, or returns undefined when a row does not fit the grid or a
  * vertical merge continuation has no matching cell above it. Rows may leave grid columns empty
