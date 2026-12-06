@@ -53,6 +53,7 @@ import { assertGeometryPackageScope } from './edit-scope';
 import { emptyMasterMoveProof } from './edit-master-move';
 import { editVsdxPages } from './edit-pages';
 import { applyFormattingEdit } from './edit-formatting';
+import { takeAddedFaceNames } from './edit-formatting-font';
 import { isVisioFormatEdit } from './edit-formatting-commands';
 import { reorderVisioShape, assertShapeOrderPackageScope } from './edit-shape-order';
 import { duplicateVisioShapes } from './edit-duplicate';
@@ -654,6 +655,7 @@ async function runTransaction(
 			!isVisioFormatEdit(command),
 	);
 	let document: Element | undefined;
+	let documentPath: string | undefined;
 	// Lane commands also run on charts Visio built, whose frame, lists and lanes are master instances.
 	const cffMasters = await loadCffMasters(pkg);
 	let masterMovePins = emptyMasterMoveProof();
@@ -818,8 +820,8 @@ async function runTransaction(
 			for (const command of instanceMoves) instanceCommands.add(command);
 			await scope();
 		}
-		const path = await related(pkg, '', 'document');
-		document = await visioXml(pkg, path!, 'VisioDocument');
+		documentPath = await related(pkg, '', 'document');
+		document = await visioXml(pkg, documentPath!, 'VisioDocument');
 	}
 	let textChanged = false;
 	if (commands.some((command) => command.type === 'reorder-shape' || isVisioGroupEdit(command)))
@@ -888,6 +890,8 @@ async function runTransaction(
 		} else if (isVisioFormatEdit(command)) {
 			if (await applyFormattingEdit(pkg, pagePaths, roots, document!, command, check)) {
 				dirty.set(path, root);
+				// A font the drawing did not list yet was added to its FaceNames.
+				if (takeAddedFaceNames(document!)) dirty.set(documentPath!, document!);
 				formatChanged = true;
 				if (command.type === 'format-text') await noteTextSize(command, root);
 			}

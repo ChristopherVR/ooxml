@@ -257,12 +257,39 @@ describe('formatting admission', () => {
 			]),
 		).rejects.toThrow(/protection/i);
 	});
-	it('rejects missing family tables and unknown families', async () => {
+	it('adds a family the drawing does not list to its FaceNames, keeping the table style', async () => {
+		const documentXml = async (bytes: Uint8Array) =>
+			(await JSZip.loadAsync(bytes)).file('visio/document.xml')!.async('string');
+		const added = await editVsdx(await source(), [{ ...formatText, fontFamily: 'Georgia' }]);
+		expect([...added.changedParts].sort()).toEqual(['visio/document.xml', 'visio/pages/page1.xml']);
+		expect(await documentXml(added.bytes)).toContain(
+			'<FaceName ID="2" Name="Georgia" NameU="Georgia"/>',
+		);
+		const model = await parseVsdx(added.bytes);
+		expect(model.pages[0]!.shapes[0]!.text.fontFamily).toBe('Georgia');
+		expect(visioFontFamilies(model)).toEqual(['Arial', 'Calibri', 'Georgia']);
+		// A drawing without a table gets one; native names need no ID.
+		const created = await editVsdx(await source('', '', ''), [
+			{ ...formatText, fontFamily: 'Arial' },
+		]);
+		expect(await documentXml(created.bytes)).toContain(
+			'<FaceNames><FaceName Name="Arial" NameU="Arial"/></FaceNames>',
+		);
+		expect((await parseVsdx(created.bytes)).pages[0]!.shapes[0]!.text.fontFamily).toBe('Arial');
+		// Applying a listed family again leaves the table alone.
+		const listed = await editVsdx(await source(), [{ ...formatText, fontFamily: 'calibri' }]);
+		expect(listed.changedParts).toEqual(['visio/pages/page1.xml']);
+	});
+	it('rejects ambiguous family tables', async () => {
 		await expect(
-			editVsdx(await source('', '', ''), [{ ...formatText, fontFamily: 'Arial' }]),
-		).rejects.toThrow(/FaceNames/i);
-		await expect(
-			editVsdx(await source(), [{ ...formatText, fontFamily: 'Invented' }]),
+			editVsdx(
+				await source(
+					'',
+					'',
+					'<FaceNames><FaceName ID="0" Name="Arial"/><FaceName Name="Calibri"/></FaceNames>',
+				),
+				[{ ...formatText, fontFamily: 'Invented' }],
+			),
 		).rejects.toThrow(/FaceName/i);
 	});
 	it('rejects duplicate and deleted formatting rows', async () => {
