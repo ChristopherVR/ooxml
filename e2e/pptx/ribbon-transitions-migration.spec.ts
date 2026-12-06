@@ -8,6 +8,7 @@ import JSZip from 'jszip';
 import { savePptxViaBackstage } from './save-pptx';
 import { loadDeck, ribbonTab, slideStage, thumbnail } from './support/deck';
 import { downloadBytes } from './support/exports';
+import { revealRibbonControl } from './support/ribbon-fold';
 import { chooseSelectValue, expectSelectValue } from './support/select-control';
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -195,9 +196,10 @@ test.describe('touch Transitions controls', () => {
 		await expect(none).toHaveCSS('color', 'rgb(18, 52, 86)');
 		const box = await preset(host, 'Fade').boundingBox();
 		expect(box!.height).toBeGreaterThanOrEqual(44);
-		const duration = await host
-			.locator('input[title="Transition duration in seconds"]')
-			.boundingBox();
+		// At 900px Timing folds into a button: open it, as a user would.
+		const durationInput = host.locator('input[title="Transition duration in seconds"]');
+		await revealRibbonControl(durationInput);
+		const duration = await durationInput.boundingBox();
 		expect(duration!.height).toBeGreaterThanOrEqual(44);
 		await page.screenshot({ path: info.outputPath('transitions-touch.png') });
 		await preset(host, 'Fade').tap();

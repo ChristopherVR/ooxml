@@ -18,6 +18,7 @@ import {
 	selectElement,
 } from './support/deck';
 import { downloadBytes } from './support/exports';
+import { revealRibbonControl } from './support/ribbon-fold';
 import { chooseSelectValue, expectSelectValue } from './support/select-control';
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -320,6 +321,8 @@ test.describe('touch Animations controls', () => {
 		const pane = animations.locator(
 			'[data-ribbon-control="animations.advancedAnimation.animationPane"] button',
 		);
+		// At 900px Advanced Animation folds into a button: open it, as a user would.
+		await revealRibbonControl(pane);
 		const paneBox = await pane.boundingBox();
 		expect(paneBox!.height).toBeGreaterThanOrEqual(44);
 		await pane.focus();

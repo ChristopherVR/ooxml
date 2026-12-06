@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 
 import { loadDeck, ribbonTab } from './support/deck';
+import { revealRibbonControl } from './support/ribbon-fold';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -143,10 +144,14 @@ test.describe('touch View controls', () => {
 		await view.evaluate((host) => host.style.setProperty('--pptx-primary', '#123456'));
 		await page.setViewportSize({ width: 900, height: 900 });
 		const reading = view.getByRole('button', { name: 'Reading View', exact: true });
+		// At 900px the View groups fold into buttons: open the one that holds each control.
+		await revealRibbonControl(reading);
 		const box = await reading.boundingBox();
 		expect(box!.height).toBeGreaterThanOrEqual(44);
 		const rulerRow = view.locator('[data-ribbon-control="view.show.ruler"]');
+		await revealRibbonControl(rulerRow);
 		expect((await rulerRow.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+		await revealRibbonControl(reading);
 		await reading.focus();
 		await expect(reading).toBeFocused();
 		await page.emulateMedia({ forcedColors: 'active' });
