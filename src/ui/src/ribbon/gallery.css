@@ -86,6 +86,10 @@
 	border-radius: var(--office-radius-sm) 0 0 var(--office-radius-sm);
 	background: var(--office-gallery-strip-background);
 }
+/* A tile the capped strip clips (gallery-strip-fit.ts) is behind More, as in Office. */
+[data-office-gallery][mode='inline'] .strip > .tile[data-strip-clipped] {
+	visibility: hidden;
+}
 [data-office-gallery][mode='inline'] .trigger {
 	border-radius: 0 var(--office-radius-sm) var(--office-radius-sm) 0;
 	background: var(--office-gallery-strip-background);

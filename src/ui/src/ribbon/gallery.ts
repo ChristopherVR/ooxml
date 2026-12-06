@@ -7,6 +7,7 @@ import { createIconSvg, paintIcon } from '../icons';
 import { definer, present } from '../registry';
 import hostCss from './gallery-host.css?raw';
 import { attachGalleryStyles } from './gallery-styles';
+import { StripFit } from './gallery-strip-fit';
 import { placePopupAt } from './popup-placement';
 import { parseSvgPreview } from './safe-svg';
 
@@ -369,6 +370,7 @@ export class OfficeUiGallery extends OfficeElement {
 	}
 	private iconNode: SVGSVGElement | undefined;
 	private emptyIcon: SVGSVGElement | undefined;
+	private readonly stripFit = new StripFit();
 
 	override connectedCallback(): void {
 		this.setAttribute('data-office-gallery', '');
@@ -386,6 +388,7 @@ export class OfficeUiGallery extends OfficeElement {
 
 	override disconnectedCallback(): void {
 		super.disconnectedCallback();
+		this.stripFit.disconnect();
 		this.close();
 		this.cleanup();
 		clearTimeout(this.previewStartTimer);
@@ -677,6 +680,11 @@ export class OfficeUiGallery extends OfficeElement {
 		if (this.detachedFirstRender) return;
 		render(this.lightTemplate(), this, { host: this });
 		this.markHost();
+		this.stripFit.observe(
+			this.getAttribute('mode') === 'inline'
+				? this.querySelector<HTMLElement>(':scope > .gallery-view > .strip')
+				: null,
+		);
 		if (this.opened) this.position();
 		const menu = this.querySelector<HTMLElement>('.tile-menu');
 		if (menu && !menu.contains(this.ownerDocument.activeElement))
