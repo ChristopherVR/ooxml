@@ -19,6 +19,7 @@ import { children, first, getW, parseXml, type XmlElement } from './xml';
 import {
 	cachedResolver,
 	chainResolver,
+	appliedStyleId,
 	defaultStyleId,
 	inheritanceCycleEntries,
 	mergeDefined,
@@ -294,7 +295,7 @@ export function resolveParagraphFormatting(
 			!overrideTableStyleFontSizeAndJustification &&
 			(tableParagraph?.justification !== undefined || tableParagraph?.align !== undefined);
 		const style = styleFormatting(
-			paragraph.style || defaultStyleId(catalog.styles),
+			appliedStyleId(paragraph.style, catalog.styles),
 			catalog,
 			ignoreDefaultLeft,
 		);

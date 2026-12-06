@@ -128,6 +128,10 @@ function parseIndexedRunProperties(
 		['noProof', 'noProof'],
 		['strike', 'strike'],
 		['dstrike', 'doubleStrike'],
+		['outline', 'outline'],
+		['shadow', 'shadow'],
+		['emboss', 'emboss'],
+		['imprint', 'imprint'],
 	] as const) {
 		const value = toggle(local);
 		if (value !== undefined) result[key] = value;

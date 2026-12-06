@@ -110,6 +110,10 @@ export function setRunProperties(
 				run.caps,
 				run.smallCaps,
 				run.doubleStrike,
+				run.outline,
+				run.shadow,
+				run.emboss,
+				run.imprint,
 				run.vanish,
 				run.noProof,
 			].some((value) => value !== undefined) ||

@@ -175,6 +175,11 @@ export interface TextRun {
 	smallCaps?: boolean;
 	/** `w:dstrike`; kept distinct from the single-line `strike` toggle. */
 	doubleStrike?: boolean;
+	/** `w:outline`, `w:shadow`, `w:emboss` and `w:imprint` (engrave): toggle text effects. */
+	outline?: boolean;
+	shadow?: boolean;
+	emboss?: boolean;
+	imprint?: boolean;
 	/** Hidden text (`w:vanish`); the editor renders it dimmed rather than removing it. */
 	vanish?: boolean;
 	/** Excludes the run from spelling and grammar checking (`w:noProof`). */

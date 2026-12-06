@@ -1,6 +1,7 @@
 import type { TextRun } from '../index';
 import type { MarkSpec } from 'prosemirror-model';
 import { ligatureStyle } from './ligature-style';
+import { textEffectStyle } from './text-effect-style';
 
 /**
  * Run properties modeled by docx-core that have no dedicated editor control yet. They travel
@@ -26,6 +27,10 @@ export const extraRunFields = [
 	'caps',
 	'smallCaps',
 	'doubleStrike',
+	'outline',
+	'shadow',
+	'emboss',
+	'imprint',
 	'vanish',
 	'noProof',
 	'underlineStyle',
@@ -74,6 +79,8 @@ function extraRunStyle(props: ExtraRunProperties): string {
 	if (props.ligatures) css.push(ligatureStyle(props.ligatures));
 	if (props.caps) css.push('text-transform:uppercase');
 	if (props.smallCaps) css.push('font-variant-caps:small-caps');
+	const effect = textEffectStyle(props);
+	if (effect) css.push(effect);
 	const decorations: string[] = [];
 	if (props.underlineStyle) decorations.push('underline');
 	if (props.doubleStrike) decorations.push('line-through');

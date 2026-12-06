@@ -225,14 +225,14 @@ describe('shared formatting revision recording', () => {
 		expect(editor.doc.eq(changed)).toBe(true);
 	});
 	it('preserves opaque properties in the prior snapshot and current marks', () => {
-		const xml = `<w:rPr xmlns:w="${WORD_NS}"><w:outline/><w:shadow/></w:rPr>`;
+		const xml = `<w:rPr xmlns:w="${WORD_NS}"><w:webHidden/><w:specVanish/></w:rPr>`;
 		let editor = state([{ text: 'Text', sourceRunPropertiesXml: xml }]);
 		editor = editor.apply(editor.tr.addMark(1, 5, schema.marks.bold!.create()));
 		const run = runAt(editor);
 		expect(run.sourceRunPropertiesXml).toBe(xml);
 		const props = parseXml(run.formatRevision!.previousRunPropertiesXml!).documentElement;
-		expect(first(props, 'outline')).toBeDefined();
-		expect(first(props, 'shadow')).toBeDefined();
+		expect(first(props, 'webHidden')).toBeDefined();
+		expect(first(props, 'specVanish')).toBeDefined();
 	});
 	it.each(['disabled', 'remote', 'review', 'link', 'noop'])(
 		'does not record %s changes',

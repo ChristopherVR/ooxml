@@ -3,7 +3,7 @@ import {
 	type DocumentModel,
 	type RunFormatting,
 } from 'ooxml-core/docx';
-import { ligatureStyle, resolveThemeFontReference } from 'ooxml-core/docx/ui';
+import { ligatureStyle, resolveThemeFontReference, textEffectStyle } from 'ooxml-core/docx/ui';
 import { cssFontStack, runFontSizePt } from 'ooxml-core/docx/layout';
 
 type Theme = NonNullable<DocumentModel['theme']>;
@@ -45,6 +45,15 @@ export function runFormattingCss(
 	// The longhand: the font-variant shorthand would turn the run's ligatures back on (#444).
 	if (formatting.smallCaps) css.push('font-variant-caps:small-caps');
 	else if (direct.smallCaps) css.push('font-variant-caps:normal');
+	const effect = textEffectStyle(formatting);
+	if (effect) css.push(effect);
+	else if (
+		direct.outline === false ||
+		direct.shadow === false ||
+		direct.emboss === false ||
+		direct.imprint === false
+	)
+		css.push('text-shadow:none;-webkit-text-stroke:0;-webkit-text-fill-color:currentColor');
 	if (formatting.fontSize) css.push(`font-size:${runFontSizePt(formatting.fontSize, script)}pt`);
 	if (formatting.verticalAlign && direct.verticalAlign === undefined)
 		css.push(

@@ -1,7 +1,13 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import type { ParagraphStyleCatalog, TextRun } from './model';
 import type { RunFormatting, RunStyleCatalog } from './run-style-model';
-import { cachedResolver, chainResolver, defaultStyleId, mergeDefined } from './style-inheritance';
+import {
+	appliedStyleId,
+	cachedResolver,
+	chainResolver,
+	defaultStyleId,
+	mergeDefined,
+} from './style-inheritance';
 
 /**
  * Word "toggle" run properties (ECMA-376 17.7.3): each level in the formatting
@@ -18,6 +24,10 @@ const TOGGLE_KEYS = [
 	'smallCaps',
 	'strike',
 	'doubleStrike',
+	'outline',
+	'shadow',
+	'emboss',
+	'imprint',
 	'vanish',
 ] as const satisfies readonly (keyof RunFormatting)[];
 const FONT_SIZE_KEYS = ['fontSize', 'fontSizeComplexScript'] as const;
@@ -153,7 +163,7 @@ function paragraphStyleRun(
 		);
 		byRunCatalog.set(runCatalog, resolve);
 	}
-	return resolve(styleId || defaultId);
+	return resolve(appliedStyleId(styleId, paragraphCatalog.styles));
 }
 
 /** The run formatting a character style chain gives, nearest defined. */
@@ -161,7 +171,8 @@ function characterStyleRun(
 	styleId: string | undefined,
 	runCatalog: RunStyleCatalog | undefined,
 ): RunFormatting {
-	if (!styleId || !runCatalog) return {};
+	// Word ignores a `w:rStyle` that names a paragraph style (a linked one included).
+	if (!styleId || !runCatalog || runCatalog.styles[styleId]?.type !== 'character') return {};
 	const resolve = cachedResolver(characterResolvers, runCatalog.styles, () =>
 		chainResolver(runCatalog.styles, (style) => style.formatting, mergeRunStyle, {}),
 	);

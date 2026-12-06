@@ -132,6 +132,17 @@ export function defaultStyleId<T extends { readonly id: string; readonly isDefau
 	return defaults.get(styles);
 }
 
+/**
+ * The style a paragraph's `w:pStyle` applies: the named paragraph style, or the default style when
+ * it names none in `styles` (a missing id or a character style's id), as Word applies it.
+ */
+export function appliedStyleId<T extends { readonly id: string; readonly isDefault?: boolean }>(
+	styleId: string | undefined,
+	styles: Readonly<Record<string, T>>,
+): string | undefined {
+	return styleId && Object.hasOwn(styles, styleId) ? styleId : defaultStyleId(styles);
+}
+
 /** Copies the properties `contribution` defines over `resolved` (an explicit `undefined` is skipped). */
 export function mergeDefined<R extends object>(resolved: R, contribution: R): R {
 	const next = { ...resolved } as Record<string, unknown>;
