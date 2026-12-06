@@ -1,10 +1,11 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Resolves w:hyperlink targets (relationship-based external links, or w:anchor internal links)
-// and simple, non-field-code HYPERLINK fields (w:fldSimple).
+// simple, non-field-code HYPERLINK fields (w:fldSimple), and the target of a field that links.
 import type { HyperlinkInfo } from './model';
 import type { Relationship } from './package-parts';
 import { getR, getW, type XmlElement } from './xml';
 import { hyperlinkPolicy } from '../opc/safe-href';
+import { fieldTokens } from './field-instruction';
 
 /** Schemes Word follows on Ctrl+click beyond the shared http, https and mailto set. */
 export const WORD_EXTRA_LINK_SCHEMES: readonly string[] = ['tel', 'ftp'];
@@ -46,4 +47,40 @@ export function parseSimpleHyperlinkField(instr: string): HyperlinkInfo | undefi
 	if (anchor) return { anchor };
 	if (target) return { href: target };
 	return undefined;
+}
+
+/**
+ * Where a field's result links to, as Word follows it: a HYPERLINK field (ECMA-376 Part 1,
+ * 17.16.5.25) goes to its target and `\l` location, with `\o` as its ScreenTip; a REF, PAGEREF or
+ * NOTEREF field with `\h` goes to its bookmark. Undefined for any other field. The target is not
+ * checked here: callers apply `isWordNavigableHref` before following it.
+ */
+export function fieldHyperlink(instr: string): HyperlinkInfo | undefined {
+	const tokens = fieldTokens(instr);
+	const kind = tokens[0]?.kind === 'text' ? tokens[0].value.toUpperCase() : '';
+	if (kind === 'HYPERLINK') {
+		const info: HyperlinkInfo = {};
+		for (let index = 1; index < tokens.length; index++) {
+			const token = tokens[index]!;
+			if (token.kind === 'text') {
+				info.href ??= token.value;
+				continue;
+			}
+			// \l location, \o ScreenTip and \t target frame take an argument; \m and \n do not.
+			if (!['l', 'o', 't'].includes(token.value)) continue;
+			const next = tokens[index + 1];
+			if (next?.kind !== 'text') continue;
+			index++;
+			if (token.value === 'l') info.anchor = next.value;
+			else if (token.value === 'o') info.tooltip = next.value;
+		}
+		if (!info.href) delete info.href;
+		return info.href !== undefined || info.anchor !== undefined ? info : undefined;
+	}
+	if (kind !== 'REF' && kind !== 'PAGEREF' && kind !== 'NOTEREF') return undefined;
+	const bookmark = tokens[1];
+	const linked = tokens.some((token) => token.kind === 'switch' && token.value === 'h');
+	return linked && bookmark?.kind === 'text' && bookmark.value
+		? { anchor: bookmark.value }
+		: undefined;
 }

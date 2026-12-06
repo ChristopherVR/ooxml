@@ -19,6 +19,7 @@ import {
 } from '../index';
 import { reviewSourceLength } from '../layout/index';
 import { blockBookmarksByParagraph } from '../block-bookmarks';
+import { fieldHyperlink } from '../hyperlink';
 import { hyperlinkPolicy } from '../../opc/index';
 import type {
 	PdfDestination,
@@ -38,29 +39,11 @@ const OPEN_SCHEMES = ['tel', 'ftp'];
 const external = (href: string): DocxPdfLinkTarget | undefined =>
 	hyperlinkPolicy(href, { additionalOpenSchemes: OPEN_SCHEMES }).open ? { uri: href } : undefined;
 
-/** The arguments of a field instruction, with quoted ones unquoted. */
-const fieldArguments = (instr: string): string[] =>
-	[...instr.matchAll(/"([^"]*)"|(\S+)/g)].map((match) => match[1] ?? match[2] ?? '');
-
 /** Where a HYPERLINK field, or a REF, PAGEREF or NOTEREF field with `\h`, goes. */
 export function fieldLinkTarget(instr: string): DocxPdfLinkTarget | undefined {
-	const [name = '', ...args] = fieldArguments(instr);
-	const kind = name.toUpperCase();
-	if (kind === 'HYPERLINK') {
-		let href: string | undefined;
-		let anchor: string | undefined;
-		for (let index = 0; index < args.length; index++) {
-			const arg = args[index]!;
-			if (arg.toLowerCase() === '\\l') anchor = args[++index];
-			else if (arg.startsWith('\\')) index += /^\\[ostm]$/i.test(arg) ? 1 : 0;
-			else href ??= arg;
-		}
-		if (href) return external(anchor ? `${href}#${anchor}` : href);
-		return anchor ? { anchor } : undefined;
-	}
-	if ((kind === 'REF' || kind === 'PAGEREF' || kind === 'NOTEREF') && args[0])
-		return args.some((arg) => arg.toLowerCase() === '\\h') ? { anchor: args[0] } : undefined;
-	return undefined;
+	const link = fieldHyperlink(instr);
+	if (link?.href) return external(link.anchor ? `${link.href}#${link.anchor}` : link.href);
+	return link?.anchor ? { anchor: link.anchor } : undefined;
 }
 
 /** Where a run links to: its hyperlink, else the field whose result it shows. */

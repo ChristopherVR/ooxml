@@ -9,6 +9,13 @@ export * from './input';
 export * from './result';
 export * from './page-fields';
 export { printBlockPages } from './print-block-pages';
+export { fieldPageLookup } from './page-references';
+export {
+	fieldCodeKey,
+	showsFieldCodes,
+	withFieldCodeRuns,
+	type FieldCodeDisplay,
+} from './field-code-runs';
 export * from './page-style-refs';
 export { layoutParagraph, type ParagraphLayoutResult } from './paragraph-layout';
 export { adjustForWidowOrphan, suppressesSpacing, widowControlEnabled } from './keep-rules';

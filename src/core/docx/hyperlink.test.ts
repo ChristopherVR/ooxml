@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { createDocument, loadDocx, saveDocx } from './index';
-import { isWordNavigableHref } from './hyperlink';
+import { fieldHyperlink, isWordNavigableHref } from './hyperlink';
 import { expectParagraph } from './test-support/access';
 
 describe('isWordNavigableHref', () => {
@@ -63,5 +63,28 @@ describe('tel and ftp hyperlinks', () => {
 			undefined,
 			'ftp://files.example.com/a.txt',
 		]);
+	});
+});
+
+describe('fieldHyperlink', () => {
+	it('reads the target, location and ScreenTip of a HYPERLINK field', () => {
+		expect(fieldHyperlink(' HYPERLINK "https://a.test/x" ')).toEqual({ href: 'https://a.test/x' });
+		expect(fieldHyperlink('HYPERLINK \\l "_Toc1" \\h')).toEqual({ anchor: '_Toc1' });
+		expect(fieldHyperlink('HYPERLINK "https://a.test" \\l "part" \\o "Tip \\"quoted\\""')).toEqual({
+			href: 'https://a.test',
+			anchor: 'part',
+			tooltip: 'Tip "quoted"',
+		});
+		expect(fieldHyperlink('HYPERLINK \\t "_blank" "mailto:a@b.c"')).toEqual({
+			href: 'mailto:a@b.c',
+		});
+	});
+
+	it('links a cross-reference made with \\h, and nothing else', () => {
+		expect(fieldHyperlink(' REF _Ref12 \\h ')).toEqual({ anchor: '_Ref12' });
+		expect(fieldHyperlink('PAGEREF _Toc9 \\h')).toEqual({ anchor: '_Toc9' });
+		expect(fieldHyperlink('REF _Ref12')).toBeUndefined();
+		expect(fieldHyperlink('PAGE')).toBeUndefined();
+		expect(fieldHyperlink('HYPERLINK')).toBeUndefined();
 	});
 });

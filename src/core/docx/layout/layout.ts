@@ -2,6 +2,7 @@ import type { DocumentModel } from '../index';
 import { adaptDocumentModel, type AdaptBlockCache } from './adapter';
 import { hasFramedTableRows } from './adapt-table-floating';
 import { withComputedFieldRuns } from './computed-field-runs';
+import { withFieldCodeRuns } from './field-code-runs';
 import { layoutSections } from './page-flow';
 import { FLOAT_WRAP_NOTE } from './floats';
 import { positionFloats } from './position-floats';
@@ -22,7 +23,14 @@ import { createStoryMargins } from './story-margins';
 import { createStoryWrap } from './story-floats';
 import { withParagraphCache } from './paragraph-cache';
 import { isMemoizedMeasurer, memoizedMeasurer } from './measure-memo';
-import { pageReferenceLabels, pageReferenceTargets } from './page-references';
+import {
+	fieldPageLookup,
+	hasBodyPageFields,
+	pageFieldTexts,
+	pageReferenceLabels,
+	pageReferenceTargets,
+} from './page-references';
+import type { FieldPageLookup } from '../computed-fields';
 export { storyTextBoxLayouts } from './story-flow';
 
 const EMPTY_EXCLUSIONS = new Map<number, Exclusion[]>();
@@ -175,22 +183,39 @@ export function layoutDocumentModel(
 	const storyWrap = createStoryWrap(projected.model, measurer, options, note);
 	if (storyWrap) input.storyWrap = storyWrap;
 	if (options.oversizedCantSplitRow) input.oversizedCantSplitRow = options.oversizedCantSplitRow;
-	const paginate = (labels?: ReadonlyMap<string, string>) =>
-		layout(withComputedFieldRuns(input, document, document.blocks, now, labels), measurer);
+	let pages: FieldPageLookup | undefined;
+	let labels: ReadonlyMap<string, string> | undefined;
+	const paginate = () =>
+		layout(
+			withFieldCodeRuns(
+				withComputedFieldRuns(input, document, document.blocks, now, labels, pages),
+				document,
+				options.fieldCodes,
+			),
+			measurer,
+		);
 	let result = paginate();
+	// PAGE, NUMPAGES and SECTIONPAGES in the body show where pagination put them, as Word's
+	// repagination updates them. The first layout drew the saved results; lay out again only when
+	// a result differs, since a different result can move text.
+	if (hasBodyPageFields(document))
+		for (let pass = 0; pass < 2; pass++) {
+			const before = pageFieldTexts(document, pages);
+			pages = fieldPageLookup(document, result);
+			if (before === pageFieldTexts(document, pages)) break;
+			result = paginate();
+		}
 	if (options.refreshPageReferences) {
 		const targets = pageReferenceTargets(document);
 		let previous: ReadonlyMap<string, string> = new Map();
 		// A longer page label can move its target. Repeat only when a target's displayed page changes.
 		for (let pass = 0; targets.size && pass < 3; pass++) {
-			const labels = pageReferenceLabels(document, targets, result);
-			if (
-				labels.size === previous.size &&
-				[...labels].every(([name, n]) => previous.get(name) === n)
-			)
+			const next = pageReferenceLabels(document, targets, result);
+			if (next.size === previous.size && [...next].every(([name, n]) => previous.get(name) === n))
 				break;
-			result = paginate(labels);
-			previous = labels;
+			labels = next;
+			result = paginate();
+			previous = next;
 		}
 	}
 	return {

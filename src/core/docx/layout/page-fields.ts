@@ -5,9 +5,14 @@ import { isFieldLocked } from '../field-lock';
 import { dateFieldResult } from '../field-date';
 import type { LayoutPageBox } from './result';
 import { fieldResultSpans } from '../field-result-spans';
+import { pageFieldResult } from '../page-field-result';
+
+export { PAGE_FIELD_NAMES, pageFieldResult } from '../page-field-result';
 
 export interface PageFieldContext {
 	page: string;
+	/** The page's number before its section's number format, for a `\*` number format. */
+	pageNumber?: number;
 	numPages: string;
 	sectionPages: string;
 	/** DATE and TIME fields update to the pagination time. */
@@ -20,9 +25,8 @@ export interface PageFieldContext {
 export function fieldDisplayText(run: TextRun, values: PageFieldContext): string {
 	if (!run.field || isFieldLocked(run)) return run.text;
 	const name = fieldName(run.field.instr);
-	if (name === 'PAGE') return values.page;
-	if (name === 'NUMPAGES') return values.numPages;
-	if (name === 'SECTIONPAGES') return values.sectionPages;
+	const page = pageFieldResult(run.field.instr, values);
+	if (page !== undefined) return page;
 	if (name === 'DATE' || name === 'TIME')
 		return dateFieldResult(
 			name,

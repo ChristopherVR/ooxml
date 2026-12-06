@@ -119,3 +119,6 @@ export type {
 export { leaderCharacter, tabLeaderRun, type TabLeaderRun } from '../layout/tab-leader';
 export { leaderOriginPx } from '../layout/leader-origin';
 export { smallCapsRuns, smallCapsSizePt } from '../caps-display';
+export * from './editor-fields';
+export * from './field-edits';
+export * from './field-links';

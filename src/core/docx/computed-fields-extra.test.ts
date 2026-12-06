@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { computedFields, refreshComputedFields } from './computed-fields';
 import { docInfoFieldResult } from './doc-property-field';
-import { ifFieldResult } from './conditional-field';
+import { compareFieldResult, ifFieldResult, quoteFieldResult } from './conditional-field';
 import { ZERO_DIVIDE_ERROR, formulaFieldResult } from './formula-field';
+import { formatMergeNumber } from './mail-merge/number-picture';
 import type { DocumentModel, Paragraph } from './model';
 
 const para = (id: string, instr: string, cached = 'stale'): Paragraph => ({
@@ -125,11 +126,13 @@ describe('Word = formula field', () => {
 		expect(formulaFieldResult('= 42 \\* ROMAN')).toBe('XLII');
 	});
 
-	it('reports zero divide and preserves cached results for table references or \\# pictures', () => {
+	it('reports zero divide, applies \\# pictures and needs the table for its references', () => {
 		expect(formulaFieldResult('= 10 / 0')).toBe(ZERO_DIVIDE_ERROR);
 		expect(formulaFieldResult('= SUM(ABOVE)')).toBeUndefined();
 		expect(formulaFieldResult('= A1 + B1')).toBeUndefined();
+		expect(formulaFieldResult('= A1 + B1', (name) => (name === 'A1' ? [2] : [3]))).toBe('5');
 		expect(formulaFieldResult('= 10 / 4 \\# "0.00"')).toBeUndefined();
+		expect(formulaFieldResult('= 10 / 4 \\# "0.00"', undefined, formatMergeNumber)).toBe('2.50');
 	});
 });
 
@@ -155,5 +158,55 @@ describe('computedFields and refreshComputedFields integration', () => {
 		expect((refreshed.blocks[1] as Paragraph).runs[3]?.text).toBe('pass');
 		expect((refreshed.blocks[2] as Paragraph).runs[3]?.text).toBe('42');
 		expect((refreshed.blocks[3] as Paragraph).runs[3]?.text).toBe('old');
+	});
+});
+
+describe('Word COMPARE and QUOTE fields', () => {
+	it('compares as IF does, giving 1 or 0', () => {
+		expect(compareFieldResult('COMPARE 3 >= 2')).toBe('1');
+		expect(compareFieldResult('COMPARE "apple" = "a*"')).toBe('1');
+		expect(compareFieldResult('COMPARE "apple" <> "a*"')).toBe('0');
+		expect(compareFieldResult('COMPARE 1 = 2 \\* CardText')).toBe('zero');
+		expect(compareFieldResult('COMPARE 1 ~ 2')).toBeUndefined();
+		expect(compareFieldResult('COMPARE 1 =')).toBeUndefined();
+	});
+
+	it('quotes its text with the text formats applied', () => {
+		expect(quoteFieldResult('QUOTE "Hello world"')).toBe('Hello world');
+		expect(quoteFieldResult('QUOTE "draft" \\* Upper')).toBe('DRAFT');
+		expect(quoteFieldResult('QUOTE')).toBeUndefined();
+	});
+
+	it('are computed by an update, unless they hold a nested field, and kept otherwise', () => {
+		const nested: Paragraph = {
+			type: 'paragraph',
+			id: 'n',
+			runs: [
+				{ text: '', fieldChar: 'begin' },
+				{ text: '', fieldCode: ' QUOTE ' },
+				{ text: '', fieldChar: 'begin' },
+				{ text: '', fieldCode: ' PAGE ' },
+				{ text: '', fieldChar: 'separate' },
+				{ text: '', fieldCode: '1' },
+				{ text: '', fieldChar: 'end' },
+				{ text: '', fieldChar: 'separate' },
+				{ text: 'cached' },
+				{ text: '', fieldChar: 'end' },
+			],
+		};
+		const compare = para('c', 'COMPARE 2 > 1', 'typed');
+		const quote = para('q', 'QUOTE "kept text"', 'typed');
+		const model = emptyModel([compare, quote, nested]);
+		const update = computedFields(model, { errors: true });
+		expect(update.result({ from: 0, instr: 'COMPARE 2 > 1' }, compare)).toEqual({ text: '1' });
+		expect(update.result({ from: 0, instr: 'QUOTE "kept text"' }, quote)).toEqual({
+			text: 'kept text',
+		});
+		expect(update.result({ from: 0, instr: 'QUOTE' }, nested)).toBeUndefined();
+		// The layout and a save keep what Word last showed, as Word does until an update.
+		expect(computedFields(model).result({ from: 0, instr: 'QUOTE "x"' }, quote)).toBeUndefined();
+		const refreshed = refreshComputedFields(model, { body: true });
+		expect((refreshed.blocks[0] as Paragraph).runs[3]?.text).toBe('typed');
+		expect((refreshed.blocks[1] as Paragraph).runs[3]?.text).toBe('typed');
 	});
 });

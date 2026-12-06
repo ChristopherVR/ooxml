@@ -329,6 +329,7 @@ export function createPageStories(
 		const sizePage = drawingSizePage(page, pageNumber);
 		const values = {
 			page: formatNoteNumber(pageNumber, section?.pageNumbering?.format ?? 'decimal'),
+			pageNumber,
 			numPages: String(pages.length),
 			sectionPages: String(counts.get(page.sectionIndex) ?? 1),
 			now,

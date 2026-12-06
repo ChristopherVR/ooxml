@@ -237,7 +237,10 @@ export {
 	refreshComputedFields,
 	type ComputedFieldResult,
 	type ComputedFields,
+	type FieldPageLookup,
 } from './computed-fields';
+export { PAGE_FIELD_NAMES, pageFieldResult } from './page-field-result';
+export { fieldHyperlink } from './hyperlink';
 export { docPropertyResult, fieldProperties } from './doc-property-field';
 export {
 	listFormFields,

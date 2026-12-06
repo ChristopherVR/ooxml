@@ -114,3 +114,22 @@ export function evaluateIfField(
 	const test = compareFieldValues(resolve(left), op, resolve(right));
 	return test === undefined ? undefined : branch(test, trueText, falseText);
 }
+
+/**
+ * A COMPARE field (ECMA-376 Part 1, 17.16.5.9): `1` when its comparison holds, else `0`, with
+ * IF's rules for numbers, text and the `*` and `?` wildcards. Undefined when it cannot be read.
+ */
+export function compareFieldResult(instr: string): string | undefined {
+	const field = parseFieldInstruction(instr);
+	if (field?.name !== 'COMPARE' || field.args.length !== 3) return undefined;
+	const [left, op, right] = field.args as [string, string, string];
+	const test = compareFieldValues(left, op, right);
+	return test === undefined ? undefined : applyFieldFormat(test ? '1' : '0', field.format);
+}
+
+/** A QUOTE field (ECMA-376 Part 1, 17.16.5.51): its literal text, with the text formats applied. */
+export function quoteFieldResult(instr: string): string | undefined {
+	const field = parseFieldInstruction(instr);
+	if (field?.name !== 'QUOTE' || !field.args.length) return undefined;
+	return applyFieldFormat(field.args.join(' '), field.format);
+}

@@ -1,0 +1,104 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { computedFields } from './computed-fields';
+import { formulaFieldResult } from './formula-field';
+import { cellNumber, formulaTableReferences } from './formula-table';
+import { loadDocx } from './index';
+import { formatMergeNumber } from './mail-merge/number-picture';
+import type { DocumentModel, Paragraph, Table, TableCell } from './model';
+
+const cell = (id: string, text: string, extra: Partial<TableCell> = {}): TableCell => ({
+	paragraphs: [{ type: 'paragraph', id, runs: text ? [{ text }] : [] }],
+	...extra,
+});
+const formula = (id: string, instr: string): TableCell => ({
+	paragraphs: [
+		{
+			type: 'paragraph',
+			id,
+			runs: [
+				{ text: '', fieldChar: 'begin' },
+				{ text: '', fieldCode: ` ${instr} ` },
+				{ text: '', fieldChar: 'separate' },
+				{ text: 'saved', field: { instr: ` ${instr} ` } },
+				{ text: '', fieldChar: 'end' },
+			],
+		},
+	],
+});
+
+// An invoice: a header row, four amounts, and a total row whose label spans three columns.
+const invoice: Table = {
+	type: 'table',
+	rows: [
+		[cell('h1', 'Item'), cell('h2', 'Qty'), cell('h3', 'Rate'), cell('h4', 'Amount')],
+		[cell('a1', 'Workshop'), cell('a2', '1'), cell('a3', '1,800.00'), cell('a4', '1,800.00')],
+		[cell('b1', 'Design'), cell('b2', '1'), cell('b3', '2,400.00'), cell('b4', '$2,400.00')],
+		[cell('c1', 'Guide'), cell('c2', '1'), cell('c3', '650.00'), cell('c4', '650.00')],
+		[cell('d1', 'Templates'), cell('d2', '3'), cell('d3', '150.00'), cell('d4', '450.00')],
+		[cell('t1', 'Total', { gridSpan: 3 }), formula('total', '=SUM(ABOVE) \\# "#,##0.00"')],
+		[cell('l1', 'Line'), cell('l2', '2'), cell('l3', '5'), formula('left', '=PRODUCT(LEFT)')],
+		[cell('r1', ''), formula('range', '=SUM(B2:B5)*2'), cell('r3', ''), cell('r4', '')],
+	] as unknown as Table['rows'],
+} as Table;
+
+const model = (): DocumentModel => ({
+	blocks: [invoice],
+	page: {
+		width: 816,
+		height: 1056,
+		marginTop: 96,
+		marginRight: 96,
+		marginBottom: 96,
+		marginLeft: 96,
+	},
+	warnings: [],
+});
+
+const paragraphOf = (row: number, column: number) =>
+	(invoice.rows[row] as TableCell[])[column]!.paragraphs[0] as Paragraph;
+
+describe('formula table references', () => {
+	it('reads cell numbers as Word does', () => {
+		expect(cellNumber('1,800.00')).toBe(1800);
+		expect(cellNumber(' $2,400.00 ')).toBe(2400);
+		expect(cellNumber('(5)')).toBe(-5);
+		expect(cellNumber('50%')).toBe(0.5);
+		expect(cellNumber('Amount')).toBeUndefined();
+		expect(cellNumber('')).toBeUndefined();
+	});
+
+	it('sums ABOVE up to the header, by grid column, with a number picture', () => {
+		const fields = computedFields(model(), { errors: true, numberPicture: formatMergeNumber });
+		const result = (row: number, column: number, instr: string) =>
+			fields.result({ from: 0, instr }, paragraphOf(row, column))?.text;
+		expect(result(5, 1, '=SUM(ABOVE) \\# "#,##0.00"')).toBe('5,300.00');
+		expect(result(6, 3, '=PRODUCT(LEFT)')).toBe('10');
+		expect(result(7, 1, '=SUM(B2:B5)*2')).toBe('12');
+	});
+
+	it('keeps the saved result until an update asks, as Word does', () => {
+		const fields = computedFields(model());
+		expect(fields.result({ from: 0, instr: '=SUM(ABOVE)' }, paragraphOf(5, 1))).toBeUndefined();
+	});
+
+	it('leaves a reference outside a table unresolved', () => {
+		const outside: Paragraph = { type: 'paragraph', id: 'x', runs: [] };
+		expect(formulaTableReferences([invoice])(outside)).toBeUndefined();
+		expect(formulaFieldResult('=SUM(ABOVE)')).toBeUndefined();
+		expect(formulaFieldResult('= 1234.5 \\# "#,##0.00"')).toBeUndefined();
+		expect(formulaFieldResult('= 1234.5 \\# "#,##0.00"', undefined, formatMergeNumber)).toBe(
+			'1,234.50',
+		);
+	});
+
+	it('lets the services agreement sample open without a field notice', async () => {
+		const bytes = readFileSync(
+			new URL('../../../samples/docx/services-agreement-form.docx', import.meta.url),
+		);
+		const { model: loaded } = await loadDocx(bytes);
+		expect(loaded.warnings.filter((warning) => /field codes|fields keep/i.test(warning))).toEqual(
+			[],
+		);
+	});
+});

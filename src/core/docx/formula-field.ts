@@ -1,7 +1,11 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Word `=` formula field (ECMA-376 Part 1, 17.16.3): arithmetic, comparisons, and built-in
-// scalar/list functions without table-cell or bookmark references.
+// scalar/list functions, and table references when the caller resolves them (formula-table.ts).
 import { applyFieldFormat, parseFieldInstruction } from './field-format';
+import type { FormulaReferences } from './formula-table';
+
+/** Formats a value with a Word `\#` number picture (`formatMergeNumber` of the mail merge). */
+export type NumberPictureFormat = (value: number, picture: string) => string;
 
 type Token =
 	| { kind: 'num'; value: number }
@@ -58,7 +62,7 @@ function tokenize(expr: string): Token[] | undefined {
 		if (/[A-Za-z_]/.test(ch)) {
 			const start = i;
 			i++;
-			while (i < expr.length && /[A-Za-z0-9_.]/.test(expr[i]!)) i++;
+			while (i < expr.length && /[A-Za-z0-9_.:]/.test(expr[i]!)) i++;
 			tokens.push({ kind: 'id', value: expr.slice(start, i).toUpperCase() });
 			continue;
 		}
@@ -115,7 +119,7 @@ function evalFunction(name: string, args: number[]): number | undefined {
 	}
 }
 
-function evaluateTokens(tokens: Token[]): number | undefined {
+function evaluateTokens(tokens: Token[], references?: FormulaReferences): number | undefined {
 	let pos = 0;
 	let depth = 0;
 	const peek = (): Token | undefined => tokens[pos];
@@ -227,11 +231,29 @@ function evaluateTokens(tokens: Token[]): number | undefined {
 			if (t.kind === 'id') {
 				if (t.value === 'TRUE') return 1;
 				if (t.value === 'FALSE') return 0;
-				if (peek()?.kind !== 'punct' || peek()!.value !== '(') return undefined;
+				if (peek()?.kind !== 'punct' || peek()!.value !== '(') {
+					const values = references?.(t.value);
+					return values?.length === 1 ? values[0] : undefined;
+				}
 				next();
 				const args: number[] = [];
 				if (peek()?.kind !== 'punct' || peek()!.value !== ')') {
 					while (true) {
+						// A table reference standing alone as an argument gives all its numbers.
+						const [here, ahead] = [peek(), tokens[pos + 1]];
+						const list =
+							here?.kind === 'id' && ahead?.kind === 'punct' && ahead.value !== '('
+								? references?.(here.value)
+								: undefined;
+						if (list) {
+							next();
+							args.push(...list);
+							if (peek()?.kind === 'punct' && peek()!.value === ',') {
+								next();
+								continue;
+							}
+							break;
+						}
 						const arg = parseComparison();
 						if (arg === undefined) return undefined;
 						args.push(arg);
@@ -273,21 +295,33 @@ function splitFormulaAndSwitches(instr: string): { expr: string; switches: strin
 export const ZERO_DIVIDE_ERROR = '!Zero Divide';
 
 /**
- * Evaluates a Word `=` formula field. Returns undefined for expressions that reference table
- * cells, bookmarks, or unsupported switches (`\#`), so those fields keep their saved result.
+ * Evaluates a Word `=` formula field, with `references` for the table cells it may name. Returns
+ * undefined for an expression naming cells it is not given, or bookmarks, so such a field keeps
+ * its saved result. A `\#` number picture formats the value with `numberPicture`; without
+ * one, such a field keeps its saved result too.
  */
-export function formulaFieldResult(instr: string): string | undefined {
+export function formulaFieldResult(
+	instr: string,
+	references?: FormulaReferences,
+	numberPicture?: NumberPictureFormat,
+): string | undefined {
 	const parts = splitFormulaAndSwitches(instr);
 	if (!parts || !parts.expr) return undefined;
-	const format = parts.switches ? parseFieldInstruction(`= ${parts.switches}`)?.format : undefined;
+	const format = parts.switches
+		? parseFieldInstruction(`= ${parts.switches}`, {}, { numberPictures: true })?.format
+		: undefined;
 	if (parts.switches && !format) return undefined;
+	if (format?.numberPicture !== undefined && !numberPicture) return undefined;
 	const tokens = tokenize(parts.expr);
 	if (!tokens || tokens.length === 0) return undefined;
 	try {
-		const value = evaluateTokens(tokens);
+		const value = evaluateTokens(tokens, references);
 		if (value === undefined) return undefined;
 		const normalized = Object.is(value, -0) ? 0 : Math.round(value * 1e12) / 1e12;
-		const text = String(normalized);
+		const text =
+			format?.numberPicture !== undefined && numberPicture
+				? numberPicture(normalized, format.numberPicture)
+				: String(normalized);
 		return format ? applyFieldFormat(text, format) : text;
 	} catch (error) {
 		if (error instanceof ZeroDivideError) return ZERO_DIVIDE_ERROR;

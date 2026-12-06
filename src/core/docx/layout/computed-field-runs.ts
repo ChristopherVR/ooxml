@@ -4,7 +4,7 @@
 // result replaces the text of the field's result runs, and a field Word saves without a result
 // draws on its `end` marker, which takes one position like every field marker.
 import { documentParagraphs } from '../cell-blocks';
-import { computedFields, type ComputedFieldResult } from '../computed-fields';
+import { computedFields, type ComputedFieldResult, type FieldPageLookup } from '../computed-fields';
 import { fieldResultSpans, type FieldResultSpan } from '../field-result-spans';
 import type { DocumentModel, Paragraph } from '../model';
 import type { LayoutBlock, LayoutDocumentInput, LayoutParagraph, LayoutRun } from './input';
@@ -168,12 +168,14 @@ export function withComputedFieldRuns(
 	bookmarkBlocks?: readonly DocumentModel['blocks'][number][],
 	now = new Date(),
 	bookmarkPages?: ReadonlyMap<string, string>,
+	pages?: FieldPageLookup,
 ): LayoutDocumentInput {
 	if (!hasAnyField(model.blocks)) return input;
 	const fields = computedFields(model, {
 		sequences: true,
 		...(bookmarkBlocks && { bookmarkBlocks }),
 		...(bookmarkPages && { bookmarkPages }),
+		...(pages && { pages }),
 	});
 	const paragraphs = new Map(documentParagraphs(model.blocks).map((item) => [item.id, item]));
 	const block = (item: LayoutBlock): LayoutBlock => {

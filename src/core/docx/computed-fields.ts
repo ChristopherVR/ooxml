@@ -16,12 +16,13 @@ import {
 	docPropertyResult,
 	fieldProperties,
 } from './doc-property-field';
-import { ifFieldResult } from './conditional-field';
+import { compareFieldResult, ifFieldResult, quoteFieldResult } from './conditional-field';
 import { documentParagraphs } from './cell-blocks';
 import { fieldTokens } from './field-instruction';
 import { pageReferenceBookmark } from './page-reference-field';
 import { textBoxBookmarks } from './text-box-bookmarks';
-import { ZERO_DIVIDE_ERROR, formulaFieldResult } from './formula-field';
+import { ZERO_DIVIDE_ERROR, formulaFieldResult, type NumberPictureFormat } from './formula-field';
+import { formulaTableReferences } from './formula-table';
 import type { ListNumberFields } from './list-number-fields';
 import { computeListNumbering } from './numbering-format';
 import { symbolFieldResult } from './symbol-field';
@@ -29,6 +30,16 @@ import { fieldName } from './field-runs';
 import { sequenceFieldResults } from './sequence-fields';
 import { withFieldResults, type FieldResultSpan } from './field-result-spans';
 import { withStoryBlocks } from './field-stories';
+import {
+	PAGE_FIELD_NAMES,
+	pageFieldResult,
+	sourceOffset,
+	type FieldPageLookup,
+} from './page-field-result';
+
+export type { FieldPageLookup } from './page-field-result';
+import { dateFieldResult } from './field-date';
+import { resolveRunFormatting } from './run-formatting';
 import type { DocumentPropertySet } from '../opc/properties/types';
 import type { Block, DocumentModel, Paragraph } from './model';
 
@@ -57,6 +68,25 @@ export interface ComputedFields {
 
 const CHARFORMAT = /\*\s*charformat\b/i;
 
+/** The language the result of the field at run `from` takes: its first result run's. */
+function resultLanguage(model: DocumentModel, paragraph: Paragraph, from: number) {
+	let run = paragraph.runs[from];
+	for (const next of paragraph.runs.slice(from)) {
+		if (next.field) {
+			run = next;
+			break;
+		}
+		if (next.fieldChar === 'end') break;
+	}
+	return run
+		? resolveRunFormatting(run, {
+				runCatalog: model.characterStyles,
+				paragraphCatalog: model.paragraphStyles,
+				paragraphStyleId: paragraph.style,
+			}).language
+		: undefined;
+}
+
 const DOC_INFO_NAMES = Object.keys(DOC_INFO_FIELD_MAP);
 
 const normalizedFieldName = (instr: string): string => {
@@ -79,6 +109,8 @@ export const COMPUTED_FIELD_NAMES: ReadonlySet<string> = new Set([
 	'DOCPROPERTY',
 	...DOC_INFO_NAMES,
 	'IF',
+	'COMPARE',
+	'QUOTE',
 	'=',
 	...AUTO_NUMBER_FIELDS,
 	'LISTNUM',
@@ -109,6 +141,7 @@ function bookmarkNames(
  * Reads `model`'s computed fields; what each needs is worked out once, when first asked for. A
  * DOCPROPERTY that names no property keeps its result unless `errors` asks for Word's error text,
  * as an explicit Update Fields shows it: the layout and a save never turn a result into an error.
+ * COMPARE and QUOTE are computed only for such an update, as Word draws their saved results.
  */
 export function computedFields(
 	model: DocumentModel,
@@ -117,6 +150,12 @@ export function computedFields(
 		bookmarkBlocks?: readonly Block[];
 		bookmarkPages?: ReadonlyMap<string, string>;
 		sequences?: boolean;
+		/** PAGE, NUMPAGES and SECTIONPAGES results, from a pagination of the body. */
+		pages?: FieldPageLookup;
+		/** DATE and TIME results, for this time (the layout draws those itself). */
+		now?: Date;
+		/** Formats `\#` number pictures of formulas, which keep their result without it. */
+		numberPicture?: NumberPictureFormat;
 	} = {},
 ): ComputedFields {
 	let properties: DocumentPropertySet | undefined;
@@ -124,9 +163,31 @@ export function computedFields(
 	let listNumbers: ListNumberFields | undefined;
 	let bookmarks: Set<string> | undefined;
 	let sequences: ReturnType<typeof sequenceFieldResults> | undefined;
+	let tables: ReturnType<typeof formulaTableReferences> | undefined;
 	return {
 		result(field, paragraph) {
 			const name = normalizedFieldName(field.instr);
+			if (options.pages && PAGE_FIELD_NAMES.has(name)) {
+				const at = options.pages.at(paragraph.id, sourceOffset(paragraph, field.from));
+				const text =
+					at &&
+					pageFieldResult(field.instr, {
+						page: at.page,
+						pageNumber: at.pageNumber,
+						numPages: String(options.pages.numPages),
+						sectionPages: String(at.sectionPages),
+					});
+				return text === undefined ? undefined : { text };
+			}
+			if (options.now && (name === 'DATE' || name === 'TIME'))
+				return {
+					text: dateFieldResult(
+						name,
+						field.instr,
+						options.now,
+						resultLanguage(model, paragraph, field.from),
+					),
+				};
 			if (name === 'SEQ' && options.sequences) {
 				const text = (sequences ??= sequenceFieldResults(model.blocks))
 					.get(paragraph)
@@ -158,14 +219,25 @@ export function computedFields(
 				const text = docInfoFieldResult(field.instr, (properties ??= fieldProperties(model)));
 				return text === undefined ? undefined : { text };
 			}
-			if (name === 'IF') {
+			if (name === 'IF' || name === 'COMPARE' || name === 'QUOTE') {
 				// The instruction leaves out the nested fields' results, so it cannot be read alone.
 				if (hasNestedCode(paragraph, field.from)) return undefined;
-				const text = ifFieldResult(field.instr);
+				// Word keeps what COMPARE and QUOTE last showed until an update asks again.
+				if (name !== 'IF' && !options.errors) return undefined;
+				const text =
+					name === 'IF'
+						? ifFieldResult(field.instr)
+						: name === 'COMPARE'
+							? compareFieldResult(field.instr)
+							: quoteFieldResult(field.instr);
 				return text === undefined ? undefined : { text };
 			}
 			if (name === '=') {
-				const text = formulaFieldResult(field.instr);
+				// Word recalculates a formula over table cells only when asked, as it does any field.
+				const references = options.errors
+					? (tables ??= formulaTableReferences(model.blocks))(paragraph)
+					: undefined;
+				const text = formulaFieldResult(field.instr, references, options.numberPicture);
 				if (text === undefined || (text === ZERO_DIVIDE_ERROR && !options.errors)) return undefined;
 				return { text };
 			}

@@ -58,3 +58,6 @@ export async function mergeFields(
 	const { mergeFields: merge } = await import('./headless');
 	return merge(...args);
 }
+
+/** Formats a number with a Word `\#` number picture, as MERGEFIELD and `=` fields show it. */
+export { formatMergeNumber } from './number-picture';
