@@ -3328,3 +3328,20 @@ definitions are taken (the PivotTable styles are not), read through the workbook
 (`xlsx/read/styles.ts`) after renumbering the attachment's 1-based `dxfId`s. Each group of styles
 that share one structure is stored once, with the accent theme colours moved on per style; the
 generator checks that every style rebuilds exactly from its group.
+
+## Built-in Word style definitions (2026-12-06)
+
+`src/core/docx/builtin-style-definitions.generated.ts` holds the `w:style` elements (and the
+matching `w:lsdException` latent settings) that desktop Word 16 writes to `styles.xml` when one of
+33 built-in styles is first applied: Heading 1-9, Title, Subtitle, Quote, Intense Quote, List
+Paragraph, Caption, TOC 1-9, TOC Heading, No Spacing, Strong, Emphasis, Subtle and Intense
+Emphasis, Subtle and Intense Reference and Book Title, with any linked character or base style
+Word adds alongside. They are Word's own saved output, captured through its documented COM
+automation by `src/core/docx/__fixtures__/builtin-styles/capture-word-styles.ps1` (UserName
+"Test User", a template stripped of every style but Normal and the default character, table and
+list styles, one style applied per new document) and extracted by `generate-builtin-styles.mjs`,
+which keeps only the elements Word added and strips `w:rsid`. Word is not inspected beyond its
+saved files. A new built-in style is saved from this XML so Word reads it as its own. The basis
+for including Microsoft-authored definitions is the one recorded under "Built-in SmartArt layout
+definitions (2026-10-07)", with the same residual risk; if Microsoft objects, remove the table
+and author the definitions in the repository's own words.
