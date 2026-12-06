@@ -325,6 +325,8 @@ export const schema = new Schema({
 				inheritedCellMargins: { default: null },
 				/** The block-level content control around the table (`w:sdt` around `w:tbl`). */
 				contentControl: { default: null },
+				/** The table's tracked property change ("Formatted Table"), see `TablePropertyRevision`. */
+				propertyRevision: { default: null },
 			},
 			parseDOM: [{ tag: 'table' }],
 			toDOM: (node) => {
@@ -336,7 +338,19 @@ export const schema = new Schema({
 				const colgroup: DOMOutputSpec[] = grid
 					? [['colgroup', ...grid.map((width) => ['col', { style: `width:${width}px` }])]]
 					: [];
-				return ['table', { style: tableStyle(node.attrs) }, ...colgroup, ['tbody', 0]];
+				const revision = node.attrs.propertyRevision as { author?: string } | null;
+				return [
+					'table',
+					{
+						style: tableStyle(node.attrs),
+						...(revision && {
+							class: 'dve-revision-table',
+							'data-revision-author': revision.author ?? '',
+						}),
+					},
+					...colgroup,
+					['tbody', 0],
+				];
 			},
 		},
 		tableRow: {

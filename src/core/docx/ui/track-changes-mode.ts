@@ -8,6 +8,7 @@ import { isHistoryTransaction } from 'prosemirror-history';
 import { trackRunFormatting } from './track-run-formatting';
 import { trackParagraphFormatting } from './track-paragraph-formatting';
 import { trackSectionFormatting } from './track-section-formatting';
+import { trackTableFormatting } from './table-property-revision';
 import { canonicalHardBreak, canonicalizeHardBreaks } from './hard-break-revisions';
 import { inlineTextRevision } from './review-inline-revisions';
 import { trackSimpleFieldDeletion } from './track-simple-field-deletion';
@@ -236,6 +237,9 @@ export function trackChangesPlugin(
 						idGenerator('revision'),
 					) ??
 					trackSectionFormatting(steps, oldState, newState, author, date, () =>
+						idGenerator('revision'),
+					) ??
+					trackTableFormatting(steps, oldState, newState, author, date, () =>
 						idGenerator('revision'),
 					);
 				return formatting?.setMeta(trackChangesPluginKey, { tracked: true }) ?? null;

@@ -1,57 +1,69 @@
+// Resolves a table's "Formatted Table" change read from a file: its prior properties are in the
+// document model, so the resolved table is patched back onto the table node.
 import type { Node } from 'prosemirror-model';
-import type { Transaction } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import {
 	resolveTablePropertyRevisions,
-	tablePropertyRevisions,
+	type Block,
 	type DocumentModel,
 	type Table,
 } from 'ooxml-core/docx';
+import { setTableRevisionResolver } from 'ooxml-core/docx/ui';
+import { patchTableNode } from './table-tab-edits';
 
-/** Writes a resolved table's properties onto its editor node (the host's table patcher). */
-export type TableNodePatcher = (tr: Transaction, pos: number, node: Node, table: Table) => void;
-
-/**
- * Accepts or rejects the tracked property changes ("Formatted Table") of every top-level table
- * of the editor document, as Word's Accept All and Reject All do. The editor holds a table's
- * row properties on its nodes and the rest in the host model, so `patch` writes the resolved
- * properties onto the nodes and the returned model (undefined when no table had a change) is
- * the host model to keep before `tr` is dispatched.
- */
-export function resolveTablePropertyChanges(
-	tr: Transaction,
-	model: DocumentModel,
-	mode: 'accept' | 'reject',
-	patch: TableNodePatcher,
-): DocumentModel | undefined {
-	const tables = new Map(
-		model.blocks.flatMap((block) => (block.type === 'table' ? [[block.id, block] as const] : [])),
-	);
-	const resolved = new Map<string, Table>();
-	tr.doc.forEach((node, pos) => {
-		if (node.type.name !== 'table') return;
-		const table = tables.get(String(node.attrs.id ?? ''));
-		if (!table) return;
-		// The editor's row properties are current; the model's may predate the last edit.
-		const current = structuredClone(table);
-		if (node.childCount === current.rows.length) {
-			const rows: NonNullable<Table['rowProperties']> = [];
-			node.forEach((row) => rows.push(structuredClone(row.attrs.properties ?? {})));
-			current.rowProperties = rows;
-		}
-		if (!tablePropertyRevisions(current).length) return;
-		resolveTablePropertyRevisions(current, mode);
-		resolved.set(table.id, current);
-		patch(tr, pos, node, current);
-	});
-	if (!resolved.size) return undefined;
-	return {
-		...model,
-		blocks: model.blocks.map((block) =>
-			block.type === 'table' ? (resolved.get(block.id) ?? block) : block,
-		),
-	};
+/** The table `id` among `blocks` and the tables nested in their cells. */
+function findTable(blocks: readonly Block[], id: string): Table | undefined {
+	for (const block of blocks) {
+		if (block.type !== 'table') continue;
+		if (block.id === id) return block;
+		for (const row of block.rows)
+			for (const cell of row) {
+				const nested = findTable(cell.sourceBlocks ?? [], id);
+				if (nested) return nested;
+			}
+	}
+	return undefined;
 }
 
-/** Whether a top-level table of `model` has a tracked property change to accept or reject. */
-export const hasTablePropertyChanges = (model: DocumentModel): boolean =>
-	model.blocks.some((block) => block.type === 'table' && tablePropertyRevisions(block).length > 0);
+/** Replaces the table `id` among `blocks` (and nested tables) with `table`. */
+function replaceTable(blocks: readonly Block[], id: string, table: Table): Block[] {
+	return blocks.map((block) => {
+		if (block.type !== 'table') return block;
+		if (block.id === id) return table;
+		if (!block.rows.some((row) => row.some((cell) => cell.sourceBlocks?.length))) return block;
+		return {
+			...block,
+			rows: block.rows.map((row) =>
+				row.map((cell) =>
+					cell.sourceBlocks
+						? { ...cell, sourceBlocks: replaceTable(cell.sourceBlocks, id, table) }
+						: cell,
+				),
+			),
+		};
+	});
+}
+
+/**
+ * Lets `view` resolve table changes read from a file. The editor rebuilds some cell properties
+ * (shading) from the host model, so the resolved table also replaces the model's before the
+ * transaction is dispatched.
+ */
+export function registerTableRevisionResolver(
+	view: EditorView,
+	getModel: () => DocumentModel,
+	setModel: (model: DocumentModel) => void,
+): void {
+	setTableRevisionResolver(view, (tr, pos, node: Node, mode, revision) => {
+		const model = getModel();
+		const id = String(node.attrs.id ?? '');
+		const table = findTable(model.blocks, id);
+		if (!table) return;
+		const resolved = structuredClone(table);
+		resolveTablePropertyRevisions(resolved, mode);
+		setModel({ ...model, blocks: replaceTable(model.blocks, id, resolved) });
+		// A change recorded here has its prior attributes put back by the editor.
+		if (mode === 'reject' && !revision.prior)
+			patchTableNode(tr, pos, node, resolved, model.tableStyles, model.theme);
+	});
+}

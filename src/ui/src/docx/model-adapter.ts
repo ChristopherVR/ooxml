@@ -26,6 +26,7 @@ import {
 } from 'ooxml-core/docx/ui';
 import { sameJson, sameRuns } from 'ooxml-core/docx/ui';
 import { appendInlineNode, runToInlineNodes, type NoteNumberLookup } from './run-adapter';
+import { withTableRevision } from './table-revision-model';
 import {
 	convertStructuredTable,
 	convertSimpleTable,
@@ -357,6 +358,62 @@ function convertDocToModel(
 		return convertParagraphNode(node, previous, () => `p-edit-${++nextId}`);
 	};
 
+	const convertTable = (node: ProseMirrorNode): Table => {
+		const id = String(node.attrs.id || `t-edit-${++nextId}`);
+		const prior = priorTables.get(id);
+		const asParagraph = (n: unknown) => convertParagraph(n as typeof doc);
+		if (
+			prior &&
+			(prior.structureEditable === false ||
+				(node.attrs.structureEditable === false && node.attrs.restructurable))
+		)
+			return convertStructuredTable(node, prior, asParagraph);
+		else {
+			const {
+				style: priorStyle,
+				look: _look,
+				layout: _layout,
+				grid: _grid,
+				widthTwips: _width,
+				widthPercent: _percent,
+				borders: _borders,
+				structureEditable: _structureEditable,
+				restructurable: _restructurable,
+				...descriptors
+			} = prior ?? {};
+			const style =
+				typeof node.attrs.tableStyleId === 'string' ? node.attrs.tableStyleId : priorStyle;
+			return {
+				...(prior
+					? {
+							...descriptors,
+							contentControl: undefined,
+						}
+					: {
+							// Indent and alignment have no table-tab control; read them from the node.
+							...(typeof node.attrs.indentTwips === 'number' &&
+								Number.isSafeInteger(node.attrs.indentTwips) && {
+									indentTwips: signedTwips(node.attrs.indentTwips),
+								}),
+							...(['left', 'center', 'right'].includes(node.attrs.alignment) && {
+								alignment: node.attrs.alignment,
+							}),
+						}),
+				type: 'table',
+				id,
+				...(style && { style }),
+				...tablePropertiesFromNode(node, prior),
+				rows: convertSimpleTable(node, asParagraph, prior),
+				...tableFormattingFromNode(node),
+				...(prior?.structureEditable !== undefined || node.attrs.structureEditable === false
+					? { structureEditable: node.attrs.structureEditable === true }
+					: {}),
+				...(node.attrs.restructurable ? { restructurable: true } : {}),
+				...tableControl(node, prior),
+			} as Table;
+		}
+	};
+
 	const blocks: Block[] = [];
 	doc.forEach((node) => {
 		if (node.type.name === 'paragraph') blocks.push(convertParagraph(node as typeof doc));
@@ -366,59 +423,14 @@ function convertDocToModel(
 				blocks.push(cached);
 				return;
 			}
-			const id = String(node.attrs.id || `t-edit-${++nextId}`);
-			const prior = priorTables.get(id);
-			const asParagraph = (n: unknown) => convertParagraph(n as typeof doc);
-			if (
-				prior &&
-				(prior.structureEditable === false ||
-					(node.attrs.structureEditable === false && node.attrs.restructurable))
-			)
-				blocks.push(convertStructuredTable(node, prior, asParagraph));
-			else {
-				const {
-					style: priorStyle,
-					look: _look,
-					layout: _layout,
-					grid: _grid,
-					widthTwips: _width,
-					widthPercent: _percent,
-					borders: _borders,
-					structureEditable: _structureEditable,
-					restructurable: _restructurable,
-					...descriptors
-				} = prior ?? {};
-				const style =
-					typeof node.attrs.tableStyleId === 'string' ? node.attrs.tableStyleId : priorStyle;
-				blocks.push({
-					...(prior
-						? {
-								...descriptors,
-								contentControl: undefined,
-							}
-						: {
-								// Indent and alignment have no table-tab control; read them from the node.
-								...(typeof node.attrs.indentTwips === 'number' &&
-									Number.isSafeInteger(node.attrs.indentTwips) && {
-										indentTwips: signedTwips(node.attrs.indentTwips),
-									}),
-								...(['left', 'center', 'right'].includes(node.attrs.alignment) && {
-									alignment: node.attrs.alignment,
-								}),
-							}),
-					type: 'table',
-					id,
-					...(style && { style }),
-					...tablePropertiesFromNode(node, prior),
-					rows: convertSimpleTable(node, asParagraph, prior),
-					...tableFormattingFromNode(node),
-					...(prior?.structureEditable !== undefined || node.attrs.structureEditable === false
-						? { structureEditable: node.attrs.structureEditable === true }
-						: {}),
-					...(node.attrs.restructurable ? { restructurable: true } : {}),
-					...tableControl(node, prior),
-				} as Table);
-			}
+			blocks.push(
+				withTableRevision(
+					node,
+					convertTable(node),
+					convertTable,
+					priorTables.get(String(node.attrs.id)),
+				),
+			);
 		}
 	});
 	// The editor document is the source of truth for section layout (so undo covers page setup).

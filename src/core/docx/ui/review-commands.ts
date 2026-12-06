@@ -1,4 +1,5 @@
-import { TextSelection, type Transaction } from 'prosemirror-state';
+import { TextSelection } from 'prosemirror-state';
+import type { RevisionFilter } from '../revision-commands';
 import type { EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
 import { dispatchIsolatedCommand } from './command-history';
@@ -10,6 +11,11 @@ import { paragraphMarkRevision, resolveParagraphMarkRange } from './review-parag
 import { hasSectionPartRevisions, resolveSectionPartRevisions } from './review-section-parts';
 import { formattingRevision, resolveFormattingRange } from './review-formatting';
 import { resolveSectionRevisions, sectionRevisionRanges } from './review-section-properties';
+import {
+	resolveTablePropertyRevision,
+	tablesWithPropertyRevisions,
+	tableRevisionResolver,
+} from './table-property-revision';
 import {
 	paragraphFormattingRevision,
 	resolveParagraphFormatting,
@@ -23,7 +29,10 @@ export interface RevisionRange {
 		| 'formatChange'
 		| 'paragraphChange'
 		| 'paragraphMark'
-		| 'sectionChange';
+		| 'sectionChange'
+		| 'tableChange';
+	/** The table of a "Formatted Table" change, mapped before applying a command. */
+	tablePos?: number;
 	/** Node position for a paragraph-format change, mapped before applying a command. */
 	paragraphPos?: number;
 	from: number;
@@ -72,6 +81,18 @@ export function collectRevisionRanges(doc: import('prosemirror-model').Node): Re
 	for (const section of sectionRevisionRanges(doc)) {
 		const at = ranges.findIndex((range) => range.from > section.to);
 		ranges.splice(at < 0 ? ranges.length : at, 0, { ...section, kind: 'sectionChange' });
+	}
+	// A table's one "Formatted Table" change spans the table, before the changes inside it.
+	for (const { pos, node, revision } of tablesWithPropertyRevisions(doc)) {
+		const at = ranges.findIndex((range) => range.from > pos);
+		ranges.splice(at < 0 ? ranges.length : at, 0, {
+			id: revision.id,
+			author: revision.author,
+			kind: 'tableChange',
+			from: pos + 1,
+			to: pos + node.nodeSize - 1,
+			tablePos: pos,
+		});
 	}
 	return ranges;
 }
@@ -149,8 +170,10 @@ function collectBlockRanges(block: Node): RevisionRange[] {
 function revisionNear(view: EditorView): RevisionRange | undefined {
 	const { ranges } = reviewQuery(view.state.doc);
 	const { from, to } = view.state.selection;
+	// A change inside a table comes before the table's own "Formatted Table" change.
+	const at = ranges.filter((range) => range.from < to && range.to > from);
 	return (
-		ranges.find((range) => range.from < to && range.to > from) ?? ranges.find((r) => r.from >= to)
+		at.find((range) => range.kind !== 'tableChange') ?? at[0] ?? ranges.find((r) => r.from >= to)
 	);
 }
 
@@ -188,6 +211,15 @@ function resolveRanges(view: EditorView, ranges: RevisionRange[], mode: 'accept'
 		if (range.kind === 'paragraphMark') continue;
 		if (range.kind === 'sectionChange') {
 			resolveSectionRevisions(tr, mode, new Set([range.id]));
+			continue;
+		}
+		if (range.kind === 'tableChange' && range.tablePos !== undefined) {
+			resolveTablePropertyRevision(
+				tr,
+				tr.mapping.map(range.tablePos),
+				mode,
+				tableRevisionResolver(view),
+			);
 			continue;
 		}
 		const from = tr.mapping.map(range.from);
@@ -258,33 +290,39 @@ export function rejectChangeAtCursor(view: EditorView): boolean {
 	return true;
 }
 
-/**
- * Resolves what the editor document does not hold (a table's tracked property changes, kept in
- * the host model) in the same transaction; true when it changed something.
- */
-export type ResolveOutsideDocument = (tr: Transaction, mode: 'accept' | 'reject') => boolean;
+/** Formatting changes: Word's Show Markup > Formatting and Accept All Formatting. */
+const FORMATTING = new Set<RevisionRange['kind']>([
+	'formatChange',
+	'paragraphChange',
+	'sectionChange',
+	'tableChange',
+]);
 
-function applyToAll(
-	view: EditorView,
-	mode: 'accept' | 'reject',
-	outside?: ResolveOutsideDocument,
-): boolean {
+/** Whether `range` passes Word's reviewer and formatting filters. */
+export const rangeMatches = (range: RevisionRange, filter: RevisionFilter): boolean =>
+	(!filter.authors || filter.authors.includes(range.author)) &&
+	(filter.formatting === undefined || filter.formatting === FORMATTING.has(range.kind));
+
+function applyToAll(view: EditorView, mode: 'accept' | 'reject', filter: RevisionFilter): boolean {
 	if (!view.editable) return false;
-	const ranges = collectRevisionRanges(view.state.doc);
+	const ranges = collectRevisionRanges(view.state.doc).filter((range) =>
+		rangeMatches(range, filter),
+	);
 	const tr = resolveRanges(view, ranges, mode);
-	const notes = resolveNoteRevisions(view.state.doc, tr.doc, mode);
-	const parts = resolveSectionPartRevisions(view.state.doc, mode);
+	const notes = resolveNoteRevisions(view.state.doc, tr.doc, mode, filter);
+	const parts = resolveSectionPartRevisions(view.state.doc, mode, filter);
+	if (!ranges.length && !notes && !parts) return false;
 	if (notes) tr.step(notes);
 	if (parts) tr.step(parts);
-	const other = outside?.(tr, mode) ?? false;
-	if (!ranges.length && !notes && !parts && !other) return false;
 	dispatchIsolatedCommand(view.state, (transaction) => view.dispatch(transaction), tr);
 	return true;
 }
-export const acceptAllChanges = (view: EditorView, outside?: ResolveOutsideDocument): boolean =>
-	applyToAll(view, 'accept', outside);
-export const rejectAllChanges = (view: EditorView, outside?: ResolveOutsideDocument): boolean =>
-	applyToAll(view, 'reject', outside);
+/** Accepts every change, or those `filter` names (reviewers, formatting only). */
+export const acceptAllChanges = (view: EditorView, filter: RevisionFilter = {}): boolean =>
+	applyToAll(view, 'accept', filter);
+/** Rejects every change, or those `filter` names (reviewers, formatting only). */
+export const rejectAllChanges = (view: EditorView, filter: RevisionFilter = {}): boolean =>
+	applyToAll(view, 'reject', filter);
 
 function navigate(view: EditorView, direction: 'next' | 'previous'): boolean {
 	const ranges = collectRevisionRanges(view.state.doc);

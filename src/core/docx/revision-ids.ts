@@ -6,6 +6,7 @@ import {
 	mapBlockParagraphs,
 	mapDocumentParagraphs,
 } from './document-paragraphs';
+import { tablePropertyRevisions } from './property-revisions';
 
 const DECIMAL_ID = /^\d{1,9}$/;
 
@@ -28,8 +29,11 @@ export function numberRevisionIds(model: DocumentModel, reservedMax = -1): Docum
 			}
 			return paragraph;
 		});
-	for (const table of documentTables(model))
+	for (const table of documentTables(model)) {
 		for (const row of table.rowProperties ?? []) collect(row.revision);
+		tablePropertyRevisions(table).forEach(collect);
+	}
+	for (const section of model.sections ?? []) collect(section.formatRevision);
 	const invalid = [...ids].filter((id) => !DECIMAL_ID.test(id));
 	if (!invalid.length) return model;
 	let next =
@@ -56,12 +60,41 @@ export function numberRevisionIds(model: DocumentModel, reservedMax = -1): Docum
 	});
 	const result = mapDocumentParagraphs(model, paragraph);
 	// mapDocumentParagraphs copies every table, so its row properties can be replaced in place.
-	for (const table of documentTables(result))
+	for (const table of documentTables(result)) {
 		if (table.rowProperties?.some((row) => row.revision))
 			table.rowProperties = table.rowProperties.map((row) =>
 				row.revision ? { ...row, revision: rename(row.revision) } : row,
 			);
+		if (tablePropertyRevisions(table).some((revision) => renamed.has(revision.id)))
+			renameTableProperties(table, rename);
+	}
+	if (result.sections?.some((section) => section.formatRevision))
+		result.sections = result.sections.map((section) =>
+			section.formatRevision
+				? { ...section, formatRevision: rename(section.formatRevision) }
+				: section,
+		);
 	return result;
+}
+
+/** Renames a copied table's property revisions in place. */
+function renameTableProperties(
+	table: Table,
+	rename: <T extends Revision | undefined>(revision: T) => T,
+): void {
+	if (table.formatRevision) table.formatRevision = rename(table.formatRevision);
+	if (table.gridRevision) table.gridRevision = rename(table.gridRevision);
+	if (table.rowProperties)
+		table.rowProperties = table.rowProperties.map((row) => ({
+			...row,
+			...(row.formatRevision ? { formatRevision: rename(row.formatRevision) } : {}),
+			...(row.exceptionsRevision ? { exceptionsRevision: rename(row.exceptionsRevision) } : {}),
+		}));
+	table.rows = table.rows.map((row) =>
+		row.map((cell) =>
+			cell.formatRevision ? { ...cell, formatRevision: rename(cell.formatRevision) } : cell,
+		),
+	);
 }
 
 /** Every table of every story, with row revisions to number. */

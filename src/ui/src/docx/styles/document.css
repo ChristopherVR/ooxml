@@ -32,6 +32,11 @@
 	outline: 1px dotted currentColor;
 	outline-offset: 2px;
 }
+/* A table's "Formatted Table" change, marked in All Markup as its other formatting changes are. */
+[data-review-display='all'] table.dve-revision-table {
+	outline: 1px dotted currentColor;
+	outline-offset: 3px;
+}
 .dve-comment-range {
 	background: rgba(255, 212, 0, 0.28);
 }

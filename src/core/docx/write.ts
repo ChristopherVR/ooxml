@@ -5,6 +5,7 @@ import type {
 	Paragraph,
 	ParagraphStyleCatalog,
 	SectionProperties,
+	Table,
 } from './model';
 import { cloneSourceElement, copySourceBlock, type BlockCopies } from './block-copies';
 import { cellSourceBlocks } from './cell-blocks';
@@ -16,7 +17,7 @@ import { commentContinuations } from './comment-spans';
 import { outsideCommentAnchors } from './comment-anchors-write';
 import { annotationIdAllocator, newMoveRangeIds, type CommentSpans } from './write-ranges';
 import { writeTable as writeTableContent } from './write-table';
-import { writeTrackedTable } from './write-property-revisions';
+import { writeTablePropertyRevisions, writeTrackedTable } from './write-property-revisions';
 import { placeTableControl } from './write-table-controls';
 import { buildNewTableProperties, newTableGridWidths, tableColumnCount } from './table-defaults';
 import { twips as twipsOf } from './units';
@@ -76,6 +77,12 @@ function createTable(
 		placeTableControl(doc, tr, table.rowProperties?.[rowIndex]?.contentControl, undefined);
 	});
 	return node;
+}
+
+/** A new table with the property change recorded in the editor that it may carry. */
+function newTable(doc: XmlDocument, table: Table, created: XmlElement): XmlElement {
+	writeTablePropertyRevisions(doc, table, created, undefined, undefined);
+	return created;
 }
 
 function baseMap(blocks: Block[]): Map<string, Block> {
@@ -186,7 +193,7 @@ export function applyBlocks(
 								rowCopies,
 							),
 						)
-					: createTable(doc, block, contentWidthTwips, boundWriteParagraph),
+					: newTable(doc, block, createTable(doc, block, contentWidthTwips, boundWriteParagraph)),
 			);
 	}
 	const nested = flat.some((entry) => entry.sdt) || blocks.some((block) => block.contentControl);

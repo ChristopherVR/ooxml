@@ -5,7 +5,6 @@ import type { WordYjsCollaboration } from 'ooxml-core/docx/ui';
 import {
 	forcesTrackChanges,
 	toggleTrackChanges,
-	type ResolveOutsideDocument,
 	commentThreadsFromDoc,
 	updateCommentThreads,
 	removeCommentThread,
@@ -30,8 +29,6 @@ import {
 	rejectChangeAtCursor,
 } from './review-commands';
 import type { RibbonAction } from './ribbon';
-import { patchTableNode } from './table-tab-edits';
-import { resolveTablePropertyChanges } from './review-table-properties';
 
 /** Narrow view of the host element `ReviewController` needs; keeps component.ts's own diff small. */
 export interface ReviewHost {
@@ -169,23 +166,12 @@ export class ReviewController {
 		const byKey: Record<string, (view: EditorView) => boolean> = {
 			acceptOne: acceptChangeAtCursor,
 			rejectOne: rejectChangeAtCursor,
-			acceptAll: (view) => acceptAllChanges(view, this.tableChanges()),
-			rejectAll: (view) => rejectAllChanges(view, this.tableChanges()),
+			acceptAll: (view) => acceptAllChanges(view),
+			rejectAll: (view) => rejectAllChanges(view),
 			previous: goToPreviousChange,
 			next: goToNextChange,
 		};
 		byKey[key]?.(view);
-	}
-	/** Resolves the tables' tracked property changes, which the host model holds, with the rest. */
-	private tableChanges(): ResolveOutsideDocument {
-		return (tr, mode) => {
-			const model = this.host.getModel();
-			const next = resolveTablePropertyChanges(tr, model, mode, (target, pos, node, table) => {
-				patchTableNode(target, pos, node, table, model.tableStyles, model.theme);
-			});
-			if (next) this.host.setModel(next);
-			return Boolean(next);
-		};
 	}
 	handleComments(key: 'toggle' | 'add' | 'delete' | 'previous' | 'next'): void {
 		const view = this.host.getView();

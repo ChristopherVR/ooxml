@@ -2,12 +2,17 @@
 /**
  * Writes the tracked property changes of tables and sections (`w:tblPrChange`, `w:tblGridChange`,
  * `w:trPrChange`, `w:tcPrChange`, `w:sectPrChange`) where the model's revisions differ from the
- * source: an accepted or rejected change is removed, a new one written with its snapshot. The
- * editor records section changes only, so a new table change without a snapshot keeps the source
- * properties as its prior ones.
+ * source: an accepted or rejected change is removed, a new one written with its snapshot (built
+ * from the source XML and the prior fields it recorded for a change made in the editor).
  */
 import type { Revision, Table, TableCell } from './model';
 import { flatCells, flatRows } from './parse-content-control';
+import {
+	priorCellSnapshot,
+	priorGridSnapshot,
+	priorRowSnapshot,
+	priorTableSnapshot,
+} from './write-table-change-snapshots';
 import { writeRevisionMetadata } from './write-revisions';
 import {
 	children,
@@ -103,10 +108,6 @@ function dropEmpty(owner: XmlElement, local: string): void {
 	if (props && !props.childNodes.length && !props.attributes.length) owner.removeChild(props);
 }
 
-/** A clone of the source's properties element, the snapshot of a change without one. */
-const sourceProperties = (source: XmlElement | undefined, local: string) =>
-	source && (first(source, local)?.cloneNode(true) as XmlElement | undefined);
-
 /** The prior fields a recorded change holds; `null` (unset) becomes a missing key. */
 export const recorded = <T>(revision: Revision | undefined) =>
 	Object.fromEntries(
@@ -130,7 +131,7 @@ export function writeTablePropertyRevisions(
 		'tblPr',
 		table.formatRevision,
 		base?.formatRevision,
-		() => sourceProperties(source, 'tblPr'),
+		() => priorTableSnapshot(doc, source, base, table.formatRevision),
 	);
 	const grid = first(node, 'tblGrid');
 	if (grid)
@@ -140,7 +141,7 @@ export function writeTablePropertyRevisions(
 			'tblGrid',
 			table.gridRevision,
 			base?.gridRevision,
-			() => sourceProperties(source, 'tblGrid'),
+			() => priorGridSnapshot(doc, source, table.gridRevision),
 			false,
 		);
 	// Rows and cells match the source by their first paragraph, so inserted ones have none.
@@ -158,7 +159,13 @@ export function writeTablePropertyRevisions(
 			'trPr',
 			next?.formatRevision,
 			baseRow?.formatRevision,
-			() => sourceProperties(match === undefined ? undefined : sourceRows[match], 'trPr'),
+			() =>
+				priorRowSnapshot(
+					doc,
+					match === undefined ? undefined : sourceRows[match],
+					baseRow,
+					next?.formatRevision,
+				),
 		);
 		const exceptions = first(tr, 'tblPrEx');
 		if (exceptions && !same(next?.exceptionsRevision, baseRow?.exceptionsRevision)) {
@@ -192,7 +199,8 @@ export function writeTablePropertyRevisions(
 				'tcPr',
 				cell.formatRevision,
 				baseCell?.formatRevision,
-				() => sourceProperties(sourceCells[baseIndex]?.element, 'tcPr'),
+				() =>
+					priorCellSnapshot(doc, sourceCells[baseIndex]?.element, baseCell, cell.formatRevision),
 			);
 		});
 	});

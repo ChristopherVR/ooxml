@@ -16,6 +16,7 @@ import { schema } from './schema';
 import { parseBordersJson, tableCellViews, tableGrid, tableViewAttrs } from 'ooxml-core/docx/ui';
 import { convertRestructuredTable, structureChanged } from './table-restructure-convert';
 import { gridOf } from './table-restructure';
+import { tableRevisionAttribute } from './table-revision-model';
 
 function cellKey(cell: TableCell): string {
 	return cell.paragraphs[0]?.id ?? '';
@@ -106,6 +107,7 @@ export function tableNode(
 				resolveTableCellMargins(block.style ? { style: block.style } : {}, tableStyles),
 			),
 			contentControl: block.contentControl ?? null,
+			propertyRevision: tableRevisionAttribute(block),
 		},
 		rows,
 	);

@@ -1,6 +1,11 @@
 import type { DocumentModel } from '../model';
 import { createDocument } from '../model';
-import { acceptAllRevisions, listRevisions, rejectAllRevisions } from '../revision-commands';
+import {
+	acceptAllRevisions,
+	listRevisions,
+	rejectAllRevisions,
+	type RevisionFilter,
+} from '../revision-commands';
 import type { Node } from 'prosemirror-model';
 import { DocAttrStep, StepMap } from 'prosemirror-transform';
 import { inlineNodeRun } from './run-adapter';
@@ -55,6 +60,7 @@ export function resolveNoteRevisions(
 	doc: Node,
 	resolvedBody: Node,
 	mode: 'accept' | 'reject',
+	filter: RevisionFilter = {},
 ): NotePartsStep | undefined {
 	const model = notesModel(doc);
 	const before = references(doc);
@@ -68,7 +74,7 @@ export function resolveNoteRevisions(
 				(note) => !before.has(`${kind}:${note.id}`) || after.has(`${kind}:${note.id}`),
 			);
 	}
-	const next = (mode === 'accept' ? acceptAllRevisions : rejectAllRevisions)(model);
+	const next = (mode === 'accept' ? acceptAllRevisions : rejectAllRevisions)(model, filter);
 	const value = notePartsJson(next);
 	return value !== notePartsJson(notesModel(doc)) ? new NotePartsStep(value) : undefined;
 }

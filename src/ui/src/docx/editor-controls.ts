@@ -11,7 +11,6 @@ import { syncCharacterStylePicker } from './character-style-picker';
 import { canExecuteTableCommand, tableCommandUnavailableReason } from './table-commands';
 import type { RibbonAction } from './ribbon';
 import { documentWordCount, forcesTrackChanges } from 'ooxml-core/docx/ui';
-import { hasTablePropertyChanges } from './review-table-properties';
 import { syncSpellingButton } from './spelling';
 import { syncIndentInputs } from './indent-commands';
 import { syncParagraphToggles } from './paragraph-toggle-sync';
@@ -150,14 +149,13 @@ export function refreshEditorControls(
 		commentsButton?.setAttribute('aria-pressed', String(commentsOpen));
 		const changeAtCursor = hasChangeAtCursor(view);
 		const anyChange = hasAnyChange(view);
-		// A table's tracked property changes are in the model, not the editor document.
-		const anyToResolve = anyChange || hasTablePropertyChanges(model);
+
 		const hasComments = hasCommentAnchors(view);
 		for (const [label, enabled] of [
 			['Accept', changeAtCursor],
 			['Reject', changeAtCursor],
-			['Accept all', anyToResolve],
-			['Reject all', anyToResolve],
+			['Accept all', anyChange],
+			['Reject all', anyChange],
 			['Previous change', anyChange],
 			['Next change', anyChange],
 			['Delete comment', canEditComments && commentIdsAtSelection(view).length > 0],

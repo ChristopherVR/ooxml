@@ -4,6 +4,7 @@ import { EditorView } from 'prosemirror-view';
 import type { EditorCore } from './editor-core';
 import { modelToDoc, docToModel } from './model-adapter';
 import { schema } from './schema';
+import { registerTableRevisionResolver } from './review-table-properties';
 import { bodyPlugins } from './editor-plugins';
 import { resetStylePicker } from './paragraph-styles';
 import { secondaryDrawingDecorations, selectOnDrawingMouseDown } from './arrange-selection';
@@ -114,6 +115,11 @@ export function renderDocument(core: EditorCore): void {
 			return true;
 		},
 	});
+	registerTableRevisionResolver(
+		core.view,
+		() => core.model,
+		(model) => (core.model = model),
+	);
 	if (yjs) core.model = docToModel(core.view.state.doc, core.model);
 	if (core.collab.yjs?.sharedComments)
 		core.model = { ...core.model, comments: core.collab.yjs.comments.all() };

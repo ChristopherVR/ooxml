@@ -1,7 +1,12 @@
 import type { Node } from 'prosemirror-model';
 import { createDocument, type DocumentModel, type SectionProperties } from '../model';
 import { sectionsOf } from '../section-layout';
-import { acceptAllRevisions, listRevisions, rejectAllRevisions } from '../revision-commands';
+import {
+	acceptAllRevisions,
+	listRevisions,
+	rejectAllRevisions,
+	type RevisionFilter,
+} from '../revision-commands';
 import { sectionPartsJson, SectionPartsStep } from './header-footer-history';
 
 function partModel(doc: Node): DocumentModel {
@@ -23,9 +28,11 @@ export function hasSectionPartRevisions(doc: Node): boolean {
 export function resolveSectionPartRevisions(
 	doc: Node,
 	mode: 'accept' | 'reject',
+	filter: RevisionFilter = {},
 ): SectionPartsStep | undefined {
 	const model = partModel(doc);
 	if (!listRevisions(model).length) return undefined;
-	const next = (mode === 'accept' ? acceptAllRevisions : rejectAllRevisions)(model);
+	const next = (mode === 'accept' ? acceptAllRevisions : rejectAllRevisions)(model, filter);
+	if (sectionPartsJson(next.sections) === sectionPartsJson(model.sections)) return undefined;
 	return new SectionPartsStep(sectionPartsJson(next.sections));
 }

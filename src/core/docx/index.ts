@@ -199,7 +199,13 @@ export {
 	type RevisionEntry,
 	type RevisionFilter,
 } from './revision-commands';
-export { resolveTablePropertyRevisions, tablePropertyRevisions } from './property-revisions';
+export {
+	CELL_PROPERTY_KEYS,
+	resolveTablePropertyRevisions,
+	ROW_PROPERTY_KEYS,
+	TABLE_PROPERTY_KEYS,
+	tablePropertyRevisions,
+} from './property-revisions';
 export {
 	compareDocuments,
 	UNCOMPARED_DOCUMENT_PARTS,
