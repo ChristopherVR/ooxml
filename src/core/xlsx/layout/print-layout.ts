@@ -108,6 +108,17 @@ function chunks(
 	return out;
 }
 
+/** A page or cell bound: a positive integer, or `Infinity` for none. */
+export function printBound(
+	name: 'maxPages' | 'maxCells',
+	value: number | undefined,
+	fallback: number,
+): number {
+	if (value === undefined) return fallback;
+	if (value === Infinity || (Number.isInteger(value) && value > 0)) return value;
+	throw new RangeError(`${name} must be a positive integer or Infinity, not ${String(value)}.`);
+}
+
 /** Pagination in CSS pixels. Callers can provide metrics for the output device. */
 export function paginateWorksheet(
 	workbook: Workbook,
@@ -121,8 +132,30 @@ export function paginateWorksheet(
 		 * sheet's own `paperSize`, Letter when its `<pageSetup>` omits it, always wins.
 		 */
 		defaultPaperSize?: number;
+		/**
+		 * The most pages the sheet may print, and the most cells its print range and its pages may
+		 * hold. Both default to an on-screen preview's bounds, 1000 pages and one million cells; a
+		 * print or PDF export passes its own, positive integers or `Infinity`, and an error past them
+		 * names the option.
+		 */
+		maxPages?: number;
+		maxCells?: number;
 	} = {},
 ): PrintLayout {
+	const maxPages = printBound('maxPages', options.maxPages, 1000);
+	const maxCells = printBound('maxCells', options.maxCells, 1_000_000);
+	const tooManyPages = (count: number) =>
+		new Error(
+			options.maxPages === undefined
+				? 'Print preview supports at most 1000 pages.'
+				: `The sheet prints ${count} pages, more than maxPages (${maxPages}).`,
+		);
+	const tooManyCells = (count: number) =>
+		new Error(
+			options.maxCells === undefined
+				? 'Print preview supports at most one million cells.'
+				: `The sheet prints ${count} cells, more than maxCells (${maxCells}).`,
+		);
 	const sheet = workbook.sheets[sheetIndex];
 	if (!sheet) throw new RangeError('Invalid worksheet.');
 	const setup = sheet.pageSetup ?? {};
@@ -175,8 +208,8 @@ export function paginateWorksheet(
 	const rows: number[] = [];
 	const columns: number[] = [];
 	if (range) {
-		if ((range.end.row - range.start.row + 1) * (range.end.col - range.start.col + 1) > 1_000_000)
-			throw new Error('Print preview supports at most one million cells.');
+		const cells = (range.end.row - range.start.row + 1) * (range.end.col - range.start.col + 1);
+		if (cells > maxCells) throw tooManyCells(cells);
 		for (let row = range.start.row; row <= range.end.row; row++)
 			if (!metrics.isRowHidden(row) && !titleRows.has(row)) rows.push(row);
 		for (let col = range.start.col; col <= range.end.col; col++)
@@ -293,8 +326,8 @@ export function paginateWorksheet(
 	)
 		warnings.push('Unsupported header/footer codes are preserved but not rendered.');
 	const pages: PrintPage[] = [];
-	if (rowChunks.length * colChunks.length > 1000)
-		throw new Error('Print preview supports at most 1000 pages.');
+	if (rowChunks.length * colChunks.length > maxPages)
+		throw tooManyPages(rowChunks.length * colChunks.length);
 	const add = (r: number[], c: number[]) =>
 		pages.push({
 			number: pages.length + 1,
@@ -310,8 +343,11 @@ export function paginateWorksheet(
 	if (setup.pageOrder === 'overThenDown')
 		for (const r of rowChunks) for (const c of colChunks) add(r, c);
 	else for (const c of colChunks) for (const r of rowChunks) add(r, c);
-	if (pages.reduce((count, page) => count + page.rows.length * page.columns.length, 0) > 1_000_000)
-		throw new Error('Print preview supports at most one million cells.');
+	const pageCells = pages.reduce(
+		(count, page) => count + page.rows.length * page.columns.length,
+		0,
+	);
+	if (pageCells > maxCells) throw tooManyCells(pageCells);
 	if (
 		sheet.merges.some((merge) =>
 			pages.some(

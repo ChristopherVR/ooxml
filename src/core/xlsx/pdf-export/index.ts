@@ -1,5 +1,6 @@
 import { prepareXlsxGeometryEngine, workbookNeedsGeometry } from '../geometry-engine';
 import { loadHintedAdvances, workbookWrapsText } from '../layout/hinted-advances';
+import { printBound } from '../layout/print-layout';
 import { loadXlsxShapePaintEngine } from '../layout/shape-paint-engine';
 import { printTitles } from '../layout/print-titles';
 import { INDENT_PX_PER_LEVEL } from '../layout/units';
@@ -99,7 +100,22 @@ export interface XlsxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions
 	 * Defaults to 1.
 	 */
 	defaultPaperSize?: number;
+	/**
+	 * The most pages one sheet may print. Defaults to 10000, ten times an on-screen preview's
+	 * bound: a sheet can declare a print area of every cell, and laying out each of its pages costs
+	 * time and memory. A positive integer; `Infinity` lifts the bound.
+	 */
+	maxPages?: number;
+	/**
+	 * The most cells one sheet's print range, and its pages, may hold. Defaults to 50 million,
+	 * fifty times an on-screen preview's bound. A positive integer; `Infinity` lifts the bound.
+	 */
+	maxCells?: number;
 }
+
+// The PDF export's default maxPages and maxCells.
+const XLSX_PDF_MAX_PAGES = 10_000;
+const XLSX_PDF_MAX_CELLS = 50_000_000;
 
 export interface XlsxPdfReport {
 	pages: number;
@@ -144,6 +160,8 @@ const HEADING_PIXELS = 24;
 
 /** Uses the workbook's print settings to write selectable text and vector cells without a DOM. */
 export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {}) {
+	const maxPages = printBound('maxPages', options.maxPages, XLSX_PDF_MAX_PAGES);
+	const maxCells = printBound('maxCells', options.maxCells, XLSX_PDF_MAX_CELLS);
 	await prepareXlsxGeometryEngine(input);
 	// Shapes print with their effects and fills, whose painters load on demand.
 	if (workbookNeedsGeometry(input)) await loadXlsxShapePaintEngine();
@@ -322,9 +340,12 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 				sheets: workbook.sheets.map((candidate, i) => (i === index ? projected : candidate)),
 			};
 		};
+		// A PDF holds the pages Excel prints past an on-screen preview's bounds, up to its own.
 		const paginate = (book: Workbook) =>
 			paginateWorksheet(book, index, metrics, {
 				wholeScalePercent: calcProfile,
+				maxPages,
+				maxCells,
 				...(options.defaultPaperSize !== undefined && {
 					defaultPaperSize: options.defaultPaperSize,
 				}),
@@ -334,7 +355,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		try {
 			layout = paginate(printWorkbook);
 		} catch (error) {
-			// The overflow columns must not push a sheet past the page limit it printed within.
+			// The overflow columns must not push a sheet past the bounds it printed within.
 			if (!overflows) throw error;
 			printWorkbook = projectedWorkbook();
 			layout = paginate(printWorkbook);
