@@ -88,10 +88,11 @@ export function tableGridColumns(
 	attrs: Record<string, unknown>,
 	columnCount: number,
 ): number[] | null {
-	if (typeof attrs.grid !== 'string' || !attrs.grid) return null;
+	const source = attrs.layoutGrid || attrs.grid;
+	if (typeof source !== 'string' || !source) return null;
 	let grid: unknown;
 	try {
-		grid = JSON.parse(attrs.grid);
+		grid = JSON.parse(source);
 	} catch {
 		return null;
 	}

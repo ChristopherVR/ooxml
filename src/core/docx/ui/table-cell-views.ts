@@ -7,6 +7,7 @@ import { resolveCellVisuals } from '../index';
 import type { ThemeCatalog } from '../theme-model';
 import { continuationsOf, rowSpanOf, tableGrid } from '../table-grid';
 import { resolveTableLevelProperties } from '../resolve-table';
+import { fixedTableGrid } from '../fixed-grid';
 
 /** One cell an HTML table shows (vertical merge continuations are covered by `rowspan`). */
 export interface TableCellView {
@@ -46,12 +47,16 @@ export function tableViewAttrs(
 	styleIndentTwips: number | null;
 	borders: string | null;
 	cellMargins: string | null;
+	layoutGrid: string | null;
 } {
 	const styled = resolveTableLevelProperties(
 		block.style ? { style: block.style } : {},
 		tableStyles,
 	);
+	const layoutGrid = fixedTableGrid(block);
 	return {
+		// The grid Word lays a fixed table out with, when its cells' widths disagree with `w:tblGrid`.
+		layoutGrid: layoutGrid !== block.grid && layoutGrid ? JSON.stringify(layoutGrid) : null,
 		styleAlignment: styled.alignment ?? null,
 		styleIndentTwips: styled.indentTwips ?? null,
 		widthTwips: block.widthTwips ?? null,

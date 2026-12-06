@@ -8,6 +8,11 @@ describe('tableGridColumns', () => {
 		]);
 	});
 
+	it("draws a fixed table's columns from the grid Word rebuilds from the cells (s25)", () => {
+		const attrs = { grid: JSON.stringify([3120, 3120]), layoutGrid: JSON.stringify([1800, 1800]) };
+		expect(tableGridColumns(attrs, 2)).toEqual([120, 120]);
+	});
+
 	it('ignores a missing, malformed or mismatched grid', () => {
 		expect(tableGridColumns({}, 2)).toBeNull();
 		expect(tableGridColumns({ grid: '[1440' }, 1)).toBeNull();

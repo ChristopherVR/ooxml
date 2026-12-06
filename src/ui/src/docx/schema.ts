@@ -314,6 +314,7 @@ export const schema = new Schema({
 				/** The alignment and indent the table style gives: display only, never written back. */
 				styleAlignment: { default: null },
 				styleIndentTwips: { default: null },
+				layoutGrid: { default: null },
 				borders: { default: null },
 				/** Default cell margins (`w:tblCellMar`) as JSON. */
 				cellMargins: { default: null },

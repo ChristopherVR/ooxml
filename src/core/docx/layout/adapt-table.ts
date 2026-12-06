@@ -1,3 +1,4 @@
+import { fixedTableGrid } from '../fixed-grid';
 import { rowSpanOf, tableGrid } from '../table-grid';
 import { gridPrefixSums, spanWidth } from './grid-sums';
 import { spanOf } from '../table-grid';
@@ -193,7 +194,7 @@ export function adaptTable(
 	) => LayoutParagraph,
 	parentLayout?: NonNullable<Table['layout']>,
 ): LayoutTable {
-	const grid = table.grid?.map(twipsToPx);
+	const grid = fixedTableGrid(table)?.map(twipsToPx);
 	const rowOverrides = table.rows.map((_, index) => table.rowProperties?.[index]?.tableOverrides);
 	const layoutFor = (index: number) => rowOverrides[index]?.layout ?? table.layout;
 	const autofit = table.rows.some((_, index) => layoutFor(index) === 'autofit');
