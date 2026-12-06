@@ -30,9 +30,18 @@ export function structureChanged(node: ProseMirrorNode, prior: Table): boolean {
 			return [keyOf(cell), cell.gridSpan ?? 1, merge, cell.widthTwips ?? null];
 		}),
 	);
+	// Row heights and other row properties (Distribute Rows) count too; a row's control does not.
+	const rowShape = (properties: unknown) => {
+		const { contentControl: _control, ...rest } = (properties ?? {}) as Record<string, unknown>;
+		return rest;
+	};
+	const rowsFromNode: unknown[] = [];
+	node.forEach((row) => rowsFromNode.push(rowShape(row.attrs.properties)));
+	const rowsFromModel = prior.rows.map((_, r) => rowShape(prior.rowProperties?.[r]));
 	return (
 		JSON.stringify(fromNode) !== JSON.stringify(fromModel) ||
-		JSON.stringify(gridOf(node) ?? null) !== JSON.stringify(prior.grid ?? null)
+		JSON.stringify(gridOf(node) ?? null) !== JSON.stringify(prior.grid ?? null) ||
+		JSON.stringify(rowsFromNode) !== JSON.stringify(rowsFromModel)
 	);
 }
 

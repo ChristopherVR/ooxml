@@ -34,7 +34,10 @@ export function canRepeatAt(context: Context): boolean {
 export function tableTabReason(core: EditorCore, key: TableTabAction['key'], context?: Context) {
 	if (!context) return 'tableTab.selectCell';
 	if (key === 'gridlines') return;
-	if (!context.plain) return 'tableTab.rectangular';
+	// Distribute Rows and Columns also work on merged tables, through the merge-aware writer.
+	const gridAware = key === 'distributeRows' || key === 'distributeColumns';
+	if (!context.plain && !(gridAware && context.node.attrs.restructurable))
+		return 'tableTab.rectangular';
 	if (key === 'select') return;
 	if (
 		key !== 'formula' &&

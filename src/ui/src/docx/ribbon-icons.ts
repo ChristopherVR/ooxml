@@ -96,6 +96,8 @@ const paths = {
 	mergeCells: 'M4 5h16v14H4z M4 12h4 M16 12h4 M10 9l-3 3 3 3 M14 9l3 3-3 3',
 	splitCell: 'M4 5h16v14H4z M12 5v14 M8 9l-3 3 3 3 M16 9l3 3-3 3',
 	deleteTable: 'M4 5h16v14H4z M4 10h16 M10 5v14 M14 13l5 5 M19 13l-5 5',
+	insertCells: 'M4 4h16v16H4z M4 12h16 M12 4v16 M16 14v4 M14 16h4',
+	deleteCells: 'M4 4h16v16H4z M4 12h16 M12 4v16 M14 14l4 4 M18 14l-4 4',
 	margins: 'M5 3h14v18H5z M8 6h8v12H8z',
 	bringForward: 'M9 3h12v12H9z M15 18v3H3V9h3',
 	sendBackward: 'M3 9h12v12H3z M9 6V3h12v12h-3',

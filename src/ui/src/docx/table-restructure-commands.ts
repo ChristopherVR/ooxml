@@ -4,24 +4,28 @@
 import {
 	RESTRUCTURE_TABLE_META,
 	closeRect,
+	deleteCellsShiftUp,
 	deleteColumns,
 	deleteRow,
+	insertCellsShiftDown,
 	insertColumn,
 	insertRow,
 	mergeCells,
-	rowSpanOf,
-	splitCell,
 	tableGrid,
 	type GridRect,
 	type IdFactory,
 } from 'ooxml-core/docx/ui';
 import type { Table } from 'ooxml-core/docx';
-import { Selection, TextSelection, type Transaction } from 'prosemirror-state';
+import { Selection, TextSelection } from 'prosemirror-state';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { schema } from './schema';
-import { dispatchTableEdit, tableCaret } from './table-edit-transaction';
+import { dispatchTableEdit } from './table-edit-transaction';
 import { nodeFromResult, skeletonOf, slotsOf, type Slot } from './table-restructure';
+import { selectionAfterRestructure } from './table-restructure-caret';
+import { splitDimensions, splitSelection, type Split } from './table-restructure-split';
+
+export type { Split } from './table-restructure-split';
 
 export type RestructureCommand =
 	| 'rowBefore'
@@ -31,9 +35,28 @@ export type RestructureCommand =
 	| 'columnAfter'
 	| 'deleteColumn'
 	| 'mergeCells'
-	| 'splitCell';
+	| 'splitCell'
+	| 'deleteCellsUp'
+	| 'insertCellsDown';
 
-interface Context {
+/**
+ * The commands that work on the grid of any table, a plain one included. Inserted rows and columns
+ * go through it so that their cells copy their neighbours' formatting, as in Word.
+ */
+const GRID_COMMANDS: ReadonlySet<RestructureCommand> = new Set([
+	'rowBefore',
+	'rowAfter',
+	'columnBefore',
+	'columnAfter',
+	'mergeCells',
+	'splitCell',
+	'deleteCellsUp',
+	'insertCellsDown',
+]);
+export const isGridCommand = (action: string): action is RestructureCommand =>
+	GRID_COMMANDS.has(action as RestructureCommand);
+
+export interface RestructureContext {
 	table: ProseMirrorNode;
 	tablePos: number;
 	nested: boolean;
@@ -45,7 +68,10 @@ interface Context {
 }
 
 /** The innermost table around the selection, when the structure commands can edit it. */
-export function restructureContext(view: EditorView, includePlain = false): Context | undefined {
+export function restructureContext(
+	view: EditorView,
+	includePlain = false,
+): RestructureContext | undefined {
 	const { $from, ranges } = view.state.selection;
 	let depth = $from.depth;
 	while (depth > 0 && $from.node(depth).type !== schema.nodes.table) depth--;
@@ -65,7 +91,7 @@ export function restructureContext(view: EditorView, includePlain = false): Cont
 			positions.set(cell, tablePos + 1 + rowOffset + 1 + cellOffset),
 		),
 	);
-	const selected: Context['selected'] = [];
+	const selected: RestructureContext['selected'] = [];
 	slots.forEach((row) =>
 		row.forEach((slot, index) => {
 			const pos = positions.get(slot.cell);
@@ -90,7 +116,7 @@ export function restructureContext(view: EditorView, includePlain = false): Cont
 	};
 }
 
-function boundsOf(selected: Context['selected']): GridRect {
+function boundsOf(selected: RestructureContext['selected']): GridRect {
 	const rect: GridRect = { firstRow: Infinity, lastRow: -1, firstCol: Infinity, lastCol: -1 };
 	for (const { slot } of selected) {
 		rect.firstRow = Math.min(rect.firstRow, slot.row);
@@ -102,14 +128,14 @@ function boundsOf(selected: Context['selected']): GridRect {
 }
 
 /** Whether the merged-table commands (not the rectangular-table ones) own this table. */
-export function usesRestructure(ctx: Context | undefined): boolean {
+export function usesRestructure(ctx: RestructureContext | undefined): boolean {
 	return Boolean(ctx && (ctx.nested || ctx.table.attrs.structureEditable === false));
 }
 
 type Outcome = Table | 'table' | undefined;
 
 function compute(
-	ctx: Context,
+	ctx: RestructureContext,
 	action: RestructureCommand,
 	newId: IdFactory,
 	split?: Split,
@@ -150,97 +176,37 @@ function compute(
 			return closed && mergeCells(skeleton, closed, newId);
 		}
 		case 'splitCell': {
-			const target = ctx.selected[0];
-			if (!target || ctx.selected.length !== 1) return undefined;
-			const size = split ?? splitDimensions(ctx);
-			return (
-				size && splitCell(skeleton, target.slot.row, target.index, size.rows, size.columns, newId)
-			);
+			const size = split ?? splitDimensions(splitInput(ctx));
+			return size && splitSelection(splitInput(ctx), size, newId);
 		}
+		case 'deleteCellsUp':
+			return deleteCellsShiftUp(skeleton, ctx.mergeRect, newId);
+		case 'insertCellsDown':
+			return insertCellsShiftDown(skeleton, ctx.mergeRect, newId);
 	}
 }
 
-export interface Split {
-	rows: number;
-	columns: number;
-}
-
-function cellCaret(
-	tr: Transaction,
-	table: ProseMirrorNode,
-	tablePos: number,
-	cell: ProseMirrorNode | undefined,
-): Selection {
-	let pos = tablePos + 2;
-	table.forEach((row, rowOffset) =>
-		row.forEach((node, offset) => {
-			if (node === cell) pos = tablePos + rowOffset + offset + 2;
-		}),
-	);
-	let textStart: number | undefined;
-	cell?.forEach((block, offset) => {
-		if (block.isTextblock) textStart ??= pos + offset + 2;
-	});
-	return textStart === undefined
-		? Selection.near(tr.doc.resolve(pos + 1), 1)
-		: TextSelection.create(tr.doc, textStart);
-}
-
-function selectionAfterRestructure(
-	tr: Transaction,
-	ctx: Context,
-	action: RestructureCommand,
-	table: ProseMirrorNode,
-	outcome: Table,
-	caret: EditorView['state']['selection']['$head'],
-): Selection {
-	const { tablePos, rect } = ctx;
-	if (
-		action === 'rowBefore' ||
-		action === 'rowAfter' ||
-		action === 'columnBefore' ||
-		action === 'columnAfter'
-	)
-		return tableCaret(tr, table, tablePos, caret);
-	const slots = slotsOf(table);
-	const cellAt = (row: number, column: number) =>
-		slots[row]?.find((slot) => slot.col <= column && column < slot.col + slot.span)?.cell;
-	if (action === 'deleteRow' && rect.firstRow >= table.childCount)
-		return Selection.near(tr.doc.resolve(tablePos + table.nodeSize), 1);
-	if (action === 'deleteRow' || action === 'deleteColumn') {
-		const cell =
-			action === 'deleteRow'
-				? cellAt(rect.firstRow, 0)
-				: cellAt(0, Math.min(rect.firstCol, (outcome.grid?.length ?? 1) - 1));
-		return cellCaret(tr, table, tablePos, cell);
-	}
-	if (action === 'splitCell')
-		return cellCaret(tr, table, tablePos, cellAt(rect.firstRow, rect.firstCol));
-	const closed = closeRect(ctx.skeleton, ctx.mergeRect);
-	return cellCaret(tr, table, tablePos, closed && cellAt(closed.firstRow, closed.firstCol));
-}
+const splitInput = (ctx: RestructureContext) => ({
+	skeleton: ctx.skeleton,
+	cells: ctx.selected.map(({ slot, index }) => ({ row: slot.row, index })),
+	mergeRect: ctx.mergeRect,
+});
 
 /** Whether `action` applies to the table around the selection (a dry run of the edit). */
-export function canRestructure(ctx: Context, action: RestructureCommand, split?: Split): boolean {
+export function canRestructure(
+	ctx: RestructureContext,
+	action: RestructureCommand,
+	split?: Split,
+): boolean {
 	let serial = 0;
 	const outcome = compute(ctx, action, () => `probe-${++serial}`, split);
 	return outcome !== undefined;
 }
 
-/** The size of the cell the Split Cells dialog starts from, or undefined when none can be split. */
+/** The size the Split Cells dialog starts from, or undefined when nothing can be split. */
 export function splitTarget(view: EditorView): Split | undefined {
 	const ctx = restructureContext(view, true);
-	return ctx && splitDimensions(ctx);
-}
-
-function splitDimensions(ctx: Context): Split | undefined {
-	const only = ctx.selected.length === 1 ? ctx.selected[0] : undefined;
-	if (!only) return;
-	const grid = tableGrid(ctx.skeleton);
-	const entry = grid?.rows[only.slot.row]?.[only.index];
-	if (!grid || !entry) return;
-	const rows = rowSpanOf(grid, entry);
-	return { rows, columns: entry.span > 1 || rows > 1 ? entry.span : 2 };
+	return ctx && splitDimensions(splitInput(ctx));
 }
 
 /** Applies `action` to the table around the selection; false when it cannot be applied. */
@@ -250,9 +216,32 @@ export function executeRestructure(
 	newId: IdFactory,
 	split?: Split,
 ): boolean {
-	const ctx = restructureContext(view, action === 'mergeCells' || action === 'splitCell');
+	const ctx = restructureContext(view, GRID_COMMANDS.has(action));
 	if (!ctx || !view.editable) return false;
-	const outcome = compute(ctx, action, newId, split);
+	return replaceTable(view, ctx, compute(ctx, action, newId, split), newId, action);
+}
+
+/**
+ * Applies a table edit computed from the table around the selection (Distribute Rows and Columns),
+ * through the merge-aware writer; false when it cannot be applied.
+ */
+export function restructureWith(
+	view: EditorView,
+	edit: (ctx: RestructureContext) => Table | undefined,
+	newId: IdFactory,
+): boolean {
+	const ctx = restructureContext(view);
+	if (!ctx || !view.editable) return false;
+	return replaceTable(view, ctx, edit(ctx), newId, 'splitCell');
+}
+
+function replaceTable(
+	view: EditorView,
+	ctx: RestructureContext,
+	outcome: Outcome,
+	newId: IdFactory,
+	action: RestructureCommand,
+): boolean {
 	if (!outcome) return false;
 	const { tablePos, table } = ctx;
 	let replacement: ProseMirrorNode | undefined;

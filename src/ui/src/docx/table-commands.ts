@@ -7,6 +7,7 @@ import { dispatchTableEdit, tableCaret } from './table-edit-transaction';
 import {
 	canRestructure,
 	executeRestructure,
+	isGridCommand,
 	restructureContext,
 	usesRestructure,
 	type Split,
@@ -21,6 +22,8 @@ export type TableCommand =
 	| 'deleteColumn'
 	| 'mergeCells'
 	| 'splitCell'
+	| 'deleteCellsUp'
+	| 'insertCellsDown'
 	| 'deleteTable';
 
 export function tableCommandUnavailableReason(action: TableCommand) {
@@ -158,7 +161,7 @@ export function canExecuteTableCommand(
 	split?: Split,
 ): boolean {
 	if (action === 'deleteTable') return canDeleteTable(view);
-	const needsGrid = action === 'mergeCells' || action === 'splitCell';
+	const needsGrid = isGridCommand(action);
 	const merged = restructureContext(view, needsGrid);
 	if (needsGrid || usesRestructure(merged))
 		return Boolean(view.editable && merged && canRestructure(merged, action, split));
@@ -204,8 +207,7 @@ export function executeTableCommand(
 ): boolean {
 	if (!canExecuteTableCommand(view, action, split)) return false;
 	if (
-		action === 'mergeCells' ||
-		action === 'splitCell' ||
+		isGridCommand(action) ||
 		(action !== 'deleteTable' && usesRestructure(restructureContext(view)))
 	)
 		return executeRestructure(view, action, paragraphIdFactory(view), split);

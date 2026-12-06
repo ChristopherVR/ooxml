@@ -5,6 +5,7 @@ import { deDesign } from './design';
 import { tableTabBase } from './table-tab-base';
 import { deStyleDialog } from './style-dialog';
 import { deSplitCells } from './split-cells';
+import { deCellsDialog } from './cells-dialog';
 import { deOptions } from './options';
 import { deColumns } from './columns';
 import { deMultilevelList } from './multilevel-list';
@@ -53,6 +54,7 @@ export const de: BaseLocaleStrings = {
 	...deNavigation,
 	...deColumns,
 	...deSplitCells,
+	...deCellsDialog,
 	...deMultilevelList,
 	...deFontAdvanced,
 	...deLigatures,

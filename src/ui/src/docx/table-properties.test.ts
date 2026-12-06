@@ -117,8 +117,9 @@ describe('Table Properties', () => {
 	it('keeps properties attached to surviving rows through insertion, deletion and column edits', () => {
 		const { view, read } = setup();
 		executeTableCommand(view, 'rowBefore');
+		// Word 16 gives a new row the properties of the row it was inserted from.
 		expect(read().rowProperties).toEqual([
-			{},
+			{ heightTwips: 360, heightRule: 'exact', header: true },
 			{ heightTwips: 360, heightRule: 'exact', header: true },
 			{ heightTwips: 720, heightRule: 'atLeast', cantSplit: true },
 		]);

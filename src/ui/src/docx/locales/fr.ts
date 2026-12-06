@@ -5,6 +5,7 @@ import { frDesign } from './design';
 import { tableTabBase } from './table-tab-base';
 import { frStyleDialog } from './style-dialog';
 import { frSplitCells } from './split-cells';
+import { frCellsDialog } from './cells-dialog';
 import { frOptions } from './options';
 import { frColumns } from './columns';
 import { frMultilevelList } from './multilevel-list';
@@ -53,6 +54,7 @@ export const fr: BaseLocaleStrings = {
 	...frNavigation,
 	...frColumns,
 	...frSplitCells,
+	...frCellsDialog,
 	...frMultilevelList,
 	...frFontAdvanced,
 	...frLigatures,

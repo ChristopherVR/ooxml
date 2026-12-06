@@ -13,7 +13,10 @@ import {
 	tableBorderContext,
 	type BorderPen,
 } from './table-border-commands';
+import type { EditorView } from 'prosemirror-view';
+import { paragraphIdFactory } from './table-commands';
 import { toggleTableDraw } from './table-draw';
+import { restructureWith } from './table-restructure-commands';
 import type { TableTabAction } from './table-ribbon';
 import { openTableStyles } from './table-style-gallery';
 import { freeformTableReason, tableTabContext, tableTabReason } from './table-tab-context';
@@ -98,6 +101,10 @@ export function runTableTabAction(
 		return;
 	}
 	if (action.key === 'align') return alignTableCells(view, context, action);
+	if (!context.plain && (action.key === 'distributeRows' || action.key === 'distributeColumns')) {
+		distributeMerged(core, view, action.key, tools);
+		return;
+	}
 	const table = currentTable(core.model, context);
 	if (!table) return;
 	const selection = view.state.selection;
@@ -201,4 +208,48 @@ export function runTableTabAction(
 			break;
 		}
 	}
+}
+
+/**
+ * Distribute Rows or Columns on a merged table: the selected grid rows or columns, or the whole
+ * table when the selection is one cell, share their total evenly (Word 16 gives each row the same
+ * `w:trHeight`); the edit goes through the merge-aware writer.
+ */
+function distributeMerged(
+	core: EditorCore,
+	view: EditorView,
+	key: 'distributeRows' | 'distributeColumns',
+	tools: WordTableTools,
+): void {
+	const pos = tableTabContext(view.state)?.pos;
+	restructureWith(
+		view,
+		({ skeleton, rect, selected }) => {
+			const whole = selected.length === 1;
+			if (key === 'distributeColumns') {
+				const last = (skeleton.grid?.length ?? 1) - 1;
+				return tools.resizeTableColumns(
+					skeleton,
+					whole ? 0 : rect.firstCol,
+					whole ? last : rect.lastCol,
+					twipsFromPixels(core.contentWidth()),
+				);
+			}
+			const tableDOM = pos === undefined ? null : view.nodeDOM(pos);
+			const rows = tableDOM instanceof HTMLTableElement ? tableDOM.rows : null;
+			const measured = skeleton.rows.map(
+				(_, index) =>
+					skeleton.rowProperties?.[index]?.heightTwips ??
+					Math.max(1, Math.round((rows?.[index]?.offsetHeight || 20) * 15)),
+			);
+			const last = skeleton.rows.length - 1;
+			return tools.resizeTableRows(
+				skeleton,
+				whole ? 0 : rect.firstRow,
+				whole ? last : rect.lastRow,
+				measured,
+			);
+		},
+		paragraphIdFactory(view),
+	);
 }

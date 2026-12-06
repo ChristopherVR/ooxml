@@ -6,6 +6,7 @@ import { enTableTab } from './en-table-tab';
 import { tableTabBase } from './table-tab-base';
 import { enStyleDialog } from './style-dialog';
 import { enSplitCells } from './split-cells';
+import { enCellsDialog } from './cells-dialog';
 import { enObjects } from './objects';
 import { enShapes } from '../../ribbon/shape-names';
 import { enSmartArt } from './smartart';
@@ -58,6 +59,7 @@ export const en = {
 	...enNavigation,
 	...enColumns,
 	...enSplitCells,
+	...enCellsDialog,
 	...enMultilevelList,
 	...enFontAdvanced,
 	...enLigatures,

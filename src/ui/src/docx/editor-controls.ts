@@ -117,6 +117,20 @@ export function refreshEditorControls(
 			if (action.type === 'formatDialog' && action.kind === 'splitCells')
 				button.disabled =
 					readOnly || Boolean(collaboration) || !canExecuteTableCommand(view, 'splitCell');
+			if (action.type === 'formatDialog' && action.kind === 'deleteCells')
+				button.disabled =
+					readOnly ||
+					Boolean(collaboration) ||
+					!(['deleteCellsUp', 'deleteRow', 'deleteColumn'] as const).some((command) =>
+						canExecuteTableCommand(view, command),
+					);
+			if (action.type === 'formatDialog' && action.kind === 'insertCells')
+				button.disabled =
+					readOnly ||
+					Boolean(collaboration) ||
+					!(['insertCellsDown', 'rowBefore', 'columnBefore'] as const).some((command) =>
+						canExecuteTableCommand(view, command),
+					);
 		}
 		syncFontControls(toolbar, state);
 		syncParagraphControls(toolbar, state);

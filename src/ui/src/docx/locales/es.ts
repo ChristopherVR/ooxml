@@ -5,6 +5,7 @@ import { esDesign } from './design';
 import { tableTabBase } from './table-tab-base';
 import { esStyleDialog } from './style-dialog';
 import { esSplitCells } from './split-cells';
+import { esCellsDialog } from './cells-dialog';
 import { esOptions } from './options';
 import { esColumns } from './columns';
 import { esMultilevelList } from './multilevel-list';
@@ -53,6 +54,7 @@ export const es: BaseLocaleStrings = {
 	...esNavigation,
 	...esColumns,
 	...esSplitCells,
+	...esCellsDialog,
 	...esMultilevelList,
 	...esFontAdvanced,
 	...esLigatures,

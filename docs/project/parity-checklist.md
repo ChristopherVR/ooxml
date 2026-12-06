@@ -2525,6 +2525,24 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       a line, a drawn table placed where it was drawn (it goes before or after the paragraph under
       the pointer, at the column's left edge), erasing outer lines of a table with merged cells, and
       Split Cells into arbitrary counts when the grid must be rebuilt.
+- [x] **P1** Word tables: row and column structure edits on tables with fields, hyperlinks,
+      bookmarks, content controls around rows, cells or paragraphs, row exceptions (`tblPrEx`) and
+      tracked row and cell changes, as on merged and nested ones (no load notice for them any
+      more). New rows copy the row they come from (row exceptions and properties, not its
+      revisions), new cells their neighbour's formatting as Word 16 does, new rows and cells go
+      outside the controls around their neighbours, and bookmarks starting or ending in a deleted
+      row or cell move to its neighbour. Layout > Delete Cells and Insert Cells (Shift cells up and
+      down, entire row and column), Split Cells on several cells with or without "Merge cells
+      before split", and Distribute Rows and Columns on merged tables; checked against Word 16
+      through COM and reopened in Word without repair (`docx/table-restructure-complex.test.ts`,
+      `docx/table-structure-shift.ts`, `src/ui/src/docx/cells-dialog.ts`, 2026-12-06).
+- [ ] **P2** Word tables: structure edits of tables whose rows start or end short of the grid
+      (`gridBefore`, `gridAfter`), with legacy `hMerge` or with custom XML around rows or cells;
+      Delete Cells and Insert Cells with Shift cells left or right and deleting a column that only
+      partly covers a merged cell (Word leaves the row short with `gridAfter`); Distribute Columns
+      on a table with column spans divides grid columns, where Word evens the cells of each row;
+      row and column inserts and deletes made while Track Changes is on are not recorded as
+      tracked row and cell revisions (`w:ins`, `w:del` in `w:trPr`) as Word records them.
 - [x] **P1** Equation tab: Insert New Equation and Alt+=, the built-in gallery, Convert
       (Professional and Linear), Normal Text, Unicode and LaTeX input, symbol and structure
       galleries, and in-place editing of linear text that rebuilds the equation exactly.

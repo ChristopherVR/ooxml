@@ -81,14 +81,20 @@ export function cellTab(direction: 1 | -1): Command {
 		}
 		if (direction === 1 && view && canExecuteTableCommand(view, 'rowAfter') && dispatch) {
 			executeTableCommand(view, 'rowAfter');
-			// The table is rebuilt with the selection in its first cell; go to the new last row.
+			// The table is rebuilt; go to the first cell of its new last row, which in a merged
+			// table need not have as many cells as the row the caret is in.
 			const rebuilt = view.state;
-			const rebuiltDepth = cellDepth(rebuilt.selection.$from);
-			const all = positionsAround(rebuilt.selection.$from);
-			const columns = rebuilt.selection.$from.node(rebuiltDepth - 1).childCount;
-			const first = all[all.length - columns];
-			if (first !== undefined)
-				view.dispatch(rebuilt.tr.setSelection(selectCell(rebuilt, first)).scrollIntoView());
+			const $caret = rebuilt.selection.$from;
+			const rebuiltDepth = cellDepth($caret);
+			if (rebuiltDepth >= 2) {
+				const table = $caret.node(rebuiltDepth - 2);
+				const last = table.lastChild;
+				const first = last?.firstChild
+					? $caret.before(rebuiltDepth - 2) + 1 + table.content.size - last.nodeSize + 1
+					: undefined;
+				if (first !== undefined)
+					view.dispatch(rebuilt.tr.setSelection(selectCell(rebuilt, first)).scrollIntoView());
+			}
 			return true;
 		}
 		return true;

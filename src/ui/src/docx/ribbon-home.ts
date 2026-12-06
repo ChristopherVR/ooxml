@@ -214,6 +214,20 @@ export function buildHomePanel(panels: Map<string, HTMLElement>): void {
 						{ inline: true },
 					),
 				),
+				stack(
+					tool(
+						'Insert cells',
+						'insertCells',
+						{ type: 'formatDialog', kind: 'insertCells' },
+						{ inline: true },
+					),
+					tool(
+						'Delete cells',
+						'deleteCells',
+						{ type: 'formatDialog', kind: 'deleteCells' },
+						{ inline: true },
+					),
+				),
 			),
 		);
 	home.append(

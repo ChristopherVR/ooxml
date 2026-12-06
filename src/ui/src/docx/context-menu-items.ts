@@ -61,11 +61,24 @@ const TABLE_ITEMS: [TableCommand, LocalizationKey][] = [
 	['deleteRow', 'Delete row'],
 	['columnBefore', 'Insert column left'],
 	['columnAfter', 'Insert column right'],
+	['insertCellsDown', 'Insert cells'],
 	['deleteColumn', 'Delete column'],
+	['deleteCellsUp', 'Delete cells'],
 	['mergeCells', 'Merge cells'],
 	['splitCell', 'Split cells'],
 	['deleteTable', 'Delete table'],
 ];
+
+/** Table items that open a dialog rather than run at once. */
+const TABLE_DIALOGS: Partial<Record<TableCommand, 'splitCells' | 'deleteCells' | 'insertCells'>> = {
+	splitCell: 'splitCells',
+	deleteCellsUp: 'deleteCells',
+	insertCellsDown: 'insertCells',
+};
+const DIALOG_ALTERNATIVES: Partial<Record<TableCommand, TableCommand[]>> = {
+	deleteCellsUp: ['deleteRow', 'deleteColumn'],
+	insertCellsDown: ['rowBefore', 'columnBefore'],
+};
 
 const WRAP_ITEMS: [DrawingWrap, LocalizationKey][] = [
 	['inline', 'In Line with Text'],
@@ -167,15 +180,17 @@ export function computeMenuItems(state: MenuState): MenuItem[] {
 	if (state.inTable)
 		groups.push(
 			TABLE_ITEMS.map(([key, label]) => {
-				const disabled = state.readOnly || !state.canTable(key);
+				const dialog = TABLE_DIALOGS[key];
+				// A cells dialog also offers whole rows and columns, so it opens when either can go.
+				const offered = dialog ? [key, ...(DIALOG_ALTERNATIVES[key] ?? [])] : [key];
+				const disabled = state.readOnly || !offered.some((command) => state.canTable(command));
 				const reason = disabled && tableCommandUnavailableReason(key);
 				return {
 					id: `table-${key}`,
 					label,
-					command:
-						key === 'splitCell'
-							? ({ kind: 'ribbon', action: { type: 'formatDialog', kind: 'splitCells' } } as const)
-							: ({ kind: 'ribbon', action: { type: 'tableEdit', key } } as const),
+					command: dialog
+						? ({ kind: 'ribbon', action: { type: 'formatDialog', kind: dialog } } as const)
+						: ({ kind: 'ribbon', action: { type: 'tableEdit', key } } as const),
 					disabled,
 					...(reason ? { reason } : {}),
 				};

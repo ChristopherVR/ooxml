@@ -24,6 +24,7 @@ import { createLineNumberDialog, type LineNumberHost } from './line-number-dialo
 import { createDropCapDialog } from './drop-cap-dialog';
 import { createConvertNotesDialog, type ConvertNotesHost } from './convert-notes-dialog';
 import { createSplitCellsDialog } from './split-cells-dialog';
+import { createCellsDialog } from './cells-dialog';
 import { createPasteSpecialDialog } from './paste-special-dialog';
 import { createColumnsDialog, type ColumnsHost } from './columns-dialog';
 import { createMultilevelListDialog } from './multilevel-list-dialog';
@@ -49,6 +50,8 @@ export type FormatDialogKind =
 	| 'borders'
 	| 'tableProperties'
 	| 'splitCells'
+	| 'deleteCells'
+	| 'insertCells'
 	| 'lineNumbers'
 	| 'textBox'
 	| 'contentControl'
@@ -132,6 +135,8 @@ export class FormatDialogs {
 			borders: createBordersDialog(() => host.view()),
 			tableProperties: createTablePropertiesDialog(() => host.view()),
 			splitCells: createSplitCellsDialog(() => host.view()),
+			deleteCells: createCellsDialog('delete', () => host.view()),
+			insertCells: createCellsDialog('insert', () => host.view()),
 			pasteSpecial: createPasteSpecialDialog(() => host.view()),
 			watermark: createWatermarkDialog({
 				...(host.watermark ?? { current: () => undefined, canEdit: () => false, apply: () => {} }),

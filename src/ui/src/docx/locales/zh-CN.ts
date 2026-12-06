@@ -5,6 +5,7 @@ import { zhDesign } from './design';
 import { tableTabBase } from './table-tab-base';
 import { zhCNStyleDialog } from './style-dialog';
 import { zhSplitCells } from './split-cells';
+import { zhCellsDialog } from './cells-dialog';
 import { zhOptions } from './options';
 import { zhColumns } from './columns';
 import { zhMultilevelList } from './multilevel-list';
@@ -53,6 +54,7 @@ export const zhCN: BaseLocaleStrings = {
 	...zhNavigation,
 	...zhColumns,
 	...zhSplitCells,
+	...zhCellsDialog,
 	...zhMultilevelList,
 	...zhFontAdvanced,
 	...zhLigatures,
