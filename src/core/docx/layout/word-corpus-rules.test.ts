@@ -235,6 +235,21 @@ describe('space between paragraphs', () => {
 		const result = boxes(flow([text('a', 'one', joined), text('b', 'two', joined)]));
 		expect(at(result, 1)).toMatchObject({ yPx: 20 });
 	});
+	it('drops it before a table whose first cell starts with a paragraph of that style', () => {
+		// Word 16: inline or floating, only the style of the first cell's first paragraph counts.
+		const joined = { styleId: 'List', contextualSpacing: true, spacingAfterTwips: twips(300) };
+		const tableTop = (styleId: string) => {
+			const input = flow([text('a', 'one', joined)]);
+			input.sections[0]!.blocks.push({
+				kind: 'table',
+				id: 't',
+				rows: [{ cells: [{ paragraphs: [text('c', 'cell', { styleId })] }] }],
+			});
+			return at(boxes(input), 1).yPx;
+		};
+		expect(tableTop('List')).toBe(20);
+		expect(tableTop('Body')).toBe(40);
+	});
 });
 
 describe('text on both sides of a picture', () => {
