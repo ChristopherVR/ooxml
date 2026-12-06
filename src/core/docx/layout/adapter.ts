@@ -503,8 +503,13 @@ export function adaptDocumentModel(
 		dropHyperlinkStyle = false,
 	): { adapted: LayoutRun; formatting: RunFormatting | undefined } {
 		const name = run.field ? fieldName(run.field.instr) : '';
-		// SET assigns a bookmark; even a saved result occupies no space in Word's layout.
-		if (name === 'SET' || isRunHiddenForReview(run, reviewMode))
+		// SET assigns a bookmark; even a saved result occupies no space in Word's layout. Nor does
+		// the saved result of a field without a code, which Word does not print.
+		if (
+			name === 'SET' ||
+			(run.field !== undefined && !run.field.simple && !name) ||
+			isRunHiddenForReview(run, reviewMode)
+		)
 			return {
 				adapted: { text: run.text, hidden: true, sourceLength: reviewSourceLength(run) },
 				formatting: undefined,

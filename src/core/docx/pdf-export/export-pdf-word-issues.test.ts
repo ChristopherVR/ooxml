@@ -323,4 +323,10 @@ describe('Word PDF export regressions', () => {
 			'3.Itemthree',
 		]);
 	});
+
+	it('leaves out the saved result of a field without a code, as Word prints it', async () => {
+		// Word 16 prints `Before after.` for a field whose code is missing or blank.
+		const lines = await pdfGlyphLines((await exportFixture('blank-field-code')).bytes);
+		expect(lines.map(({ text }) => text)).toEqual(['Beforeafter.', 'Blankcodeafter.']);
+	});
 });
