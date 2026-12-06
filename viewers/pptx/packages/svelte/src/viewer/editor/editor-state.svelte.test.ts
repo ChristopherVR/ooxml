@@ -667,7 +667,7 @@ describe('editorState save', () => {
 		// untouched deck, not merely "whatever Svelte omitted before".
 		expect(save).toHaveBeenCalledWith(editor.slides, {
 			embedTrueTypeFonts: true,
-			outputFormat: 'pptx',
+			outputFormat: undefined,
 			headerFooter: {},
 			presentationProperties: {},
 			slideMasters: [],

@@ -3,8 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 import { expect, test } from '@playwright/test';
+import JSZip from 'jszip';
 
-import { loadDeck, resetTabSession } from './support/deck';
+import { resetTabSession } from './support/deck';
 
 const source = fileURLToPath(
 	new URL('../../src/core/vba/__fixtures__/vba-powerpoint.pptm', import.meta.url),
@@ -19,7 +20,8 @@ const macro = [
 test('PowerPoint runs and saves an edited macro in the standalone viewer', async ({
 	page,
 }, info) => {
-	await loadDeck(page, source);
+	await page.goto('/');
+	await page.locator('#file-input').setInputFiles(source);
 	const enable = page.getByRole('button', { name: 'Enable Content' });
 	await expect(enable).toBeVisible();
 	const toolbar = page.getByRole('toolbar', { name: 'Presentation toolbar' });
@@ -56,13 +58,26 @@ test('PowerPoint runs and saves an edited macro in the standalone viewer', async
 		.click();
 	const saved = await savePromise;
 	expect(saved.suggestedFilename()).toMatch(/\.pptm$/iu);
+	const savedBytes = await readFile(await saved.path());
+	const savedPackage = await JSZip.loadAsync(savedBytes);
+	expect(savedPackage.file('ppt/vbaProject.bin')).toBeTruthy();
+
+	const backstage = page.getByRole('dialog', { name: 'File' });
+	await toolbar.getByRole('tab', { name: 'File', exact: true }).click();
+	await backstage.getByRole('button', { name: 'Save As', exact: true }).click();
+	const exportPromise = page.waitForEvent('download');
+	await backstage.getByRole('button', { name: /^PowerPoint Presentation\b/u }).click();
+	const exported = await exportPromise;
+	expect(exported.suggestedFilename()).toMatch(/\.pptx$/iu);
+	const exportedPackage = await JSZip.loadAsync(await readFile(await exported.path()));
+	expect(exportedPackage.file('ppt/vbaProject.bin')).toBeNull();
 
 	await resetTabSession(page);
 	await page.goto('/');
 	await page.locator('#file-input').setInputFiles({
 		name: 'Edited presentation.pptm',
 		mimeType: 'application/vnd.ms-powerpoint.presentation.macroEnabled.12',
-		buffer: await readFile(await saved.path()),
+		buffer: savedBytes,
 	});
 	await expect(enable).toBeVisible();
 	await enable.focus();

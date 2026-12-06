@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import JSZip from 'jszip';
 import { SUITE } from './support/contracts';
 import { expect, openHome, openSurface, test, type Product } from './support/suite';
 
@@ -100,10 +101,16 @@ for (const [product, fileName] of FIXTURES) {
 		expect(download.suggestedFilename()).toMatch(
 			new RegExp(`\\.${fileName.split('.').at(-1)}$`, 'u'),
 		);
+		const saved = await readFile(await download.path());
+		if (product === 'xlsx') {
+			const workbook = await JSZip.loadAsync(saved);
+			const sheet = await workbook.file('xl/worksheets/sheet1.xml')?.async('string');
+			expect(sheet).toMatch(/<c\b[^>]*\br="A20"[^>]*>\s*<v>42<\/v>/u);
+		}
 		await page.locator('#file-input').setInputFiles({
 			name: `Edited ${fileName}`,
 			mimeType: 'application/octet-stream',
-			buffer: await readFile(await download.path()),
+			buffer: saved,
 		});
 		await expect(enable).toBeVisible();
 		await enable.focus();

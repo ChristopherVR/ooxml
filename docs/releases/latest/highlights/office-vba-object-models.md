@@ -11,4 +11,6 @@ macros run for the current document. Save keeps the VBA project in the presentat
 Macros can read Word body text, PowerPoint slides and shape text, and Visio pages and shape text.
 Excel macros can read cell values and update them in editable local workbooks.
 
+![The VBA editor open in standalone PowerPoint](../assets/standalone-powerpoint-vba.webp)
+
 [See the supported VBA objects](../../../shared/vba.md)
