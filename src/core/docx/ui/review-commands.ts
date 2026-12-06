@@ -1,4 +1,4 @@
-import { TextSelection } from 'prosemirror-state';
+import { TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
 import { dispatchIsolatedCommand } from './command-history';
@@ -9,6 +9,7 @@ import { hasNoteRevisions, resolveNoteRevisions } from './note-parts';
 import { paragraphMarkRevision, resolveParagraphMarkRange } from './review-paragraph-marks';
 import { hasSectionPartRevisions, resolveSectionPartRevisions } from './review-section-parts';
 import { formattingRevision, resolveFormattingRange } from './review-formatting';
+import { resolveSectionRevisions, sectionRevisionRanges } from './review-section-properties';
 import {
 	paragraphFormattingRevision,
 	resolveParagraphFormatting,
@@ -16,7 +17,13 @@ import {
 
 export interface RevisionRange {
 	id: string;
-	kind: 'insert' | 'delete' | 'formatChange' | 'paragraphChange' | 'paragraphMark';
+	kind:
+		| 'insert'
+		| 'delete'
+		| 'formatChange'
+		| 'paragraphChange'
+		| 'paragraphMark'
+		| 'sectionChange';
 	/** Node position for a paragraph-format change, mapped before applying a command. */
 	paragraphPos?: number;
 	from: number;
@@ -60,7 +67,12 @@ export function collectRevisionRanges(doc: import('prosemirror-model').Node): Re
 				...(range.paragraphPos === undefined ? {} : { paragraphPos: range.paragraphPos + offset }),
 			});
 	});
-	// Blocks do not overlap, so each block's sorted ranges concatenate in order.
+	// Blocks do not overlap, so each block's sorted ranges concatenate in order. A section's
+	// property change sits after the ranges of the block that ends the section.
+	for (const section of sectionRevisionRanges(doc)) {
+		const at = ranges.findIndex((range) => range.from > section.to);
+		ranges.splice(at < 0 ? ranges.length : at, 0, { ...section, kind: 'sectionChange' });
+	}
 	return ranges;
 }
 
@@ -174,6 +186,10 @@ function resolveRanges(view: EditorView, ranges: RevisionRange[], mode: 'accept'
 	let tr = view.state.tr;
 	for (const range of ranges) {
 		if (range.kind === 'paragraphMark') continue;
+		if (range.kind === 'sectionChange') {
+			resolveSectionRevisions(tr, mode, new Set([range.id]));
+			continue;
+		}
 		const from = tr.mapping.map(range.from);
 		const to = tr.mapping.map(range.to);
 		if (range.kind === 'paragraphChange' && range.paragraphPos !== undefined) {
@@ -242,20 +258,33 @@ export function rejectChangeAtCursor(view: EditorView): boolean {
 	return true;
 }
 
-function applyToAll(view: EditorView, mode: 'accept' | 'reject'): boolean {
+/**
+ * Resolves what the editor document does not hold (a table's tracked property changes, kept in
+ * the host model) in the same transaction; true when it changed something.
+ */
+export type ResolveOutsideDocument = (tr: Transaction, mode: 'accept' | 'reject') => boolean;
+
+function applyToAll(
+	view: EditorView,
+	mode: 'accept' | 'reject',
+	outside?: ResolveOutsideDocument,
+): boolean {
 	if (!view.editable) return false;
 	const ranges = collectRevisionRanges(view.state.doc);
 	const tr = resolveRanges(view, ranges, mode);
 	const notes = resolveNoteRevisions(view.state.doc, tr.doc, mode);
 	const parts = resolveSectionPartRevisions(view.state.doc, mode);
-	if (!ranges.length && !notes && !parts) return false;
 	if (notes) tr.step(notes);
 	if (parts) tr.step(parts);
+	const other = outside?.(tr, mode) ?? false;
+	if (!ranges.length && !notes && !parts && !other) return false;
 	dispatchIsolatedCommand(view.state, (transaction) => view.dispatch(transaction), tr);
 	return true;
 }
-export const acceptAllChanges = (view: EditorView): boolean => applyToAll(view, 'accept');
-export const rejectAllChanges = (view: EditorView): boolean => applyToAll(view, 'reject');
+export const acceptAllChanges = (view: EditorView, outside?: ResolveOutsideDocument): boolean =>
+	applyToAll(view, 'accept', outside);
+export const rejectAllChanges = (view: EditorView, outside?: ResolveOutsideDocument): boolean =>
+	applyToAll(view, 'reject', outside);
 
 function navigate(view: EditorView, direction: 'next' | 'previous'): boolean {
 	const ranges = collectRevisionRanges(view.state.doc);
