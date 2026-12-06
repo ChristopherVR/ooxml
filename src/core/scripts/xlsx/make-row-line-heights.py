@@ -10,6 +10,9 @@ disagree (5 of the 90 cells checked, all by one pixel).
 
 Families whose rows equal Calibri's at every pixel em are left out: they keep Calibri's table.
 
+Rows of pixel em 11 (8 and 8.25 pt) measured at 96 dpi (`MEASURED_96_EM_11`, every face) replace
+the ones the input gives.
+
 Bold, italic and bold italic rows are kept as the pixels they add to the regular row of the same
 family at the same pixel em, measured at the same dpi, and only for the faces where that differs
 somewhere: Excel rows most faces like the regular one, but bold Arial and Times New Roman a pixel
@@ -43,6 +46,41 @@ MEASURED_96 = {
     'Segoe UI': [16.5, 17.25, 18.75, 20.25, 25.5, 26.25, 30.75, 37.5, 40.5, 52.5],
     'Courier New': [15, 15.75, 17.25, 18.75, 21, 24, 26.25, 31.5, 36, 46.5],
     'Georgia': [15, 15.75, 16.5, 18, 20.25, 23.25, 25.5, 30, 34.5, 45],
+}
+
+# Excel 16 at 96 dpi, Rows(n).RowHeight in points after AutoFit of 8.25 pt text (pixel em 11; 8 pt
+# text gives the same rows), by face: regular, bold, italic, bold italic. The measurements at 144 dpi give every family 14 px at
+# this pixel em, where Excel at 96 dpi gives 14 to 19 px depending on the family and face; these
+# replace them. Calibri's rows come from its own table and are not listed.
+EM_11 = 11
+MEASURED_96_EM_11 = {
+    'Arial': [11.25, 11.25, 11.25, 10.5],
+    'Times New Roman': [11.25, 10.5, 11.25, 11.25],
+    'Verdana': [10.5, 10.5, 10.5, 10.5],
+    'Tahoma': [10.5, 10.5, 10.5, 10.5],
+    'Cambria': [10.5, 10.5, 10.5, 10.5],
+    'Segoe UI': [10.5, 10.5, 10.5, 10.5],
+    'Courier New': [11.25, 11.25, 12, 11.25],
+    'Georgia': [11.25, 11.25, 11.25, 11.25],
+    'Century Gothic': [13.5, 12.75, 12.75, 12.75],
+    'Garamond': [11.25, 11.25, 11.25, 11.25],
+    'Trebuchet MS': [13.5, 13.5, 13.5, 13.5],
+    'Aptos': [11.25, 11.25, 11.25, 11.25],
+    'Aptos Narrow': [11.25, 11.25, 11.25, 11.25],
+    'Aptos Display': [11.25, 11.25, 11.25, 11.25],
+    'Consolas': [11.25, 11.25, 11.25, 11.25],
+    'Lucida Console': [10.5, 10.5, 10.5, 10.5],
+    'Comic Sans MS': [12.75, 14.25, 13.5, 12.75],
+    'Impact': [13.5, 13.5, 13.5, 13.5],
+    'Palatino Linotype': [13.5, 13.5, 12.75, 12.75],
+    'Book Antiqua': [12.75, 13.5, 13.5, 12.75],
+    'Franklin Gothic Medium': [12.75, 12.75, 12.75, 12.75],
+    'Arial Narrow': [12.75, 12.75, 12.75, 12.75],
+    'Arial Black': [12.75, 12.75, 12.75, 12.75],
+    'Microsoft Sans Serif': [10.5, 10.5, 10.5, 10.5],
+    'Lucida Sans Unicode': [12.75, 12.75, 12.75, 12.75],
+    'Century': [12.75, 12.75, 12.75, 12.75],
+    'Bookman Old Style': [12.75, 11.25, 13.5, 12.75],
 }
 
 
@@ -96,6 +134,9 @@ def main():
         for face, families in read(path).items():
             for family, table in families.items():
                 by_face.setdefault(face, {}).setdefault(family, {}).update(table)
+    for family, heights in MEASURED_96_EM_11.items():
+        for face, points in zip(['regular', *FACES], heights):
+            by_face.setdefault(face, {}).setdefault(family, {})[EM_11] = round(points / 0.75)
     faces = face_entries(by_face)
     rows = {family: dict(table) for family, table in by_face.get('regular', {}).items()}
     for family, heights in MEASURED_96.items():
