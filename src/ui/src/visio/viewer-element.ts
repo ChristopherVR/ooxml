@@ -717,7 +717,7 @@ export class VisioViewerElement extends BaseElement {
 		this.#assertAlive();
 		this.#toolbar.hidden = !value;
 		this.#titleBar.hidden = !value;
-		this.#root.querySelector<HTMLElement>('.zoom-controls')!.hidden = !value;
+		// The status bar zoom stays: Simple view hides the ribbon, not the way to zoom.
 	}
 	get renderWarnings(): readonly string[] {
 		return this.#canvas.warnings;

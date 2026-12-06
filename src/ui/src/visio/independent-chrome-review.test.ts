@@ -82,7 +82,8 @@ describe('independent shared-chrome regression review', () => {
 		expect(root.querySelector<HTMLElement>('.shapes-pane')!.hidden).toBe(false);
 		viewer.update({ showToolbar: false });
 		expect(root.querySelector<HTMLElement>('.toolbar')!.hidden).toBe(true);
-		expect(root.querySelector<HTMLElement>('.zoom-controls')!.hidden).toBe(true);
+		// Simple view keeps the status bar zoom slider.
+		expect(root.querySelector<HTMLElement>('.zoom-controls')!.hidden).toBe(false);
 		viewer.update({ showToolbar: true });
 		expect(root.querySelector<HTMLElement>('.zoom-controls')!.hidden).toBe(false);
 		expect(viewer.controller.state.document).toBe(original);

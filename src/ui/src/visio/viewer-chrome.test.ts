@@ -156,7 +156,7 @@ describe('shared Office-style viewer chrome', () => {
 		expect(root.activeElement).toBe(root.querySelector('.viewport'));
 		viewer.destroy();
 	});
-	it('drives zoom from the status slider and View commands and hides it with the toolbar', () => {
+	it('drives zoom from the status slider and View commands and keeps it without the toolbar', () => {
 		const { viewer, root, press, slider, zoomButton, tab } = setup();
 		tab('view').click();
 		expect(slider().value).toBe(100);
@@ -175,7 +175,8 @@ describe('shared Office-style viewer chrome', () => {
 		expect(slider().value).toBe(200);
 		viewer.update({ showToolbar: false });
 		expect(root.querySelector<HTMLElement>('.toolbar')!.hidden).toBe(true);
-		expect(slider().hidden).toBe(true);
+		// Simple view hides the ribbon but keeps the status bar zoom.
+		expect(slider().hidden).toBe(false);
 		viewer.update({ showToolbar: true });
 		expect(slider().hidden).toBe(false);
 		viewer.destroy();
