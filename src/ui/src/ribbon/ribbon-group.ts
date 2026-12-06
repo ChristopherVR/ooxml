@@ -22,7 +22,8 @@ function tokenPx(el: Element, name: string, fallback: number): number {
  * open in a popup at `--office-ribbon-collapse-x/-y`). The group marks itself `data-compact-row`
  * when every command is one line tall (they centre vertically) and `data-stack` when it holds only
  * small drop-down galleries (`[mode="dropdown"]` without `data-command-large`), which stack in
- * columns (`data-stack-beside` when an inline gallery sits next to them). Static `launcherEvent`/`collapseEvent` and `launcherDetail()` let a product subclass
+ * columns (`data-stack-beside` when an inline gallery sits next to them). A product may set
+ * `data-stack-small` itself to stack small commands three to a column (the group never sets it). Static `launcherEvent`/`collapseEvent` and `launcherDetail()` let a product subclass
  * keep its published events.
  */
 export class OfficeUiRibbonGroup extends OfficeElement {

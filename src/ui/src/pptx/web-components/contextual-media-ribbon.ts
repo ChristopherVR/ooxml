@@ -201,6 +201,7 @@ export function renderMediaControls(
 				text('pptx.pictureFormat.rotateRight', 'Rotate Right 90°'),
 				() => patch({ rotation: ((media.rotation ?? 0) + 90) % 360 }),
 				canInteractWithElement(media, 'rotate') ? undefined : fields.unavailable,
+				'rotate-right',
 			);
 		case 'audioFormat.size':
 		case 'videoFormat.size': {

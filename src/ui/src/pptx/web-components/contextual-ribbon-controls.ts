@@ -17,9 +17,9 @@ export function renderContextualControls(context: ContextualControls) {
 		const reason = canInteractWithElement(element, 'rotate') ? undefined : unavailable;
 		const selectionPane = context.state.selectionPane;
 		return html`<div class="contextual-fields">
-			${command('rotateRight', text('pptx.pictureFormat.rotateRight', 'Rotate Right 90°'), () => patch(quarterTurnPatch(element, true)), reason)}
-			${command('rotateLeft', text('pptx.pictureFormat.rotateLeft', 'Rotate Left 90°'), () => patch(quarterTurnPatch(element, false)), reason)}
-			${selectionPane ? command('selectionPane', text('pptx.selectionPane.title', 'Selection Pane'), selectionPane) : nothing}
+			${command('rotateRight', text('pptx.pictureFormat.rotateRight', 'Rotate Right 90°'), () => patch(quarterTurnPatch(element, true)), reason, 'rotate-right')}
+			${command('rotateLeft', text('pptx.pictureFormat.rotateLeft', 'Rotate Left 90°'), () => patch(quarterTurnPatch(element, false)), reason, 'rotate-left')}
+			${selectionPane ? command('selectionPane', text('pptx.selectionPane.title', 'Selection Pane'), selectionPane, undefined, 'list') : nothing}
 		</div>`;
 	}
 	const controls =

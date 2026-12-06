@@ -25,8 +25,8 @@ const COMMANDS = {
 	],
 	'picture-accessibility': [['accessibility.altText', 'altText', 'Alt Text', 'accessibility']],
 	'picture-arrange': [
-		['arrange.rotateRight', 'rotateRight', 'Rotate Right 90°', 'reset'],
-		['arrange.rotateLeft', 'rotateLeft', 'Rotate Left 90°', 'reset'],
+		['arrange.rotateRight', 'rotateRight', 'Rotate Right 90°', 'rotate-right'],
+		['arrange.rotateLeft', 'rotateLeft', 'Rotate Left 90°', 'rotate-left'],
 		['arrange.selectionPane', 'selectionPane', 'Selection Pane', 'list'],
 	],
 } as const;
@@ -134,6 +134,8 @@ export function definePptxPictureRibbon(registry: CustomElementRegistry): void {
 				button.setAttribute('label', text);
 				button.setAttribute('title', reason ?? text);
 				button.toggleAttribute('disabled', Boolean(reason));
+				// Arrange is a compact group of small icon buttons (the name stays the tooltip).
+				button.toggleAttribute('icon-only', this.group === 'picture-arrange');
 			}
 		}
 

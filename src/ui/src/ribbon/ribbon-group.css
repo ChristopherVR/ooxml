@@ -59,6 +59,18 @@
 :host([data-stack-beside]) ::slotted([data-stack-span]) {
 	grid-row: 1 / span 3;
 }
+/* Small commands three to a column (PowerPoint's Arrange group). A product sets `data-stack-small`
+   and flattens the wrappers around its buttons; the group's own measuring never touches it. */
+:host([data-stack-small]:not([data-collapsed])) .row {
+	display: grid;
+	grid-auto-flow: column;
+	grid-template-rows: repeat(3, minmax(var(--office-control-height), auto));
+	grid-auto-columns: max-content;
+	align-items: center;
+	align-content: center;
+	justify-items: start;
+	gap: var(--office-border-width) var(--office-space-0);
+}
 ::slotted(*) {
 	flex-shrink: 0;
 }

@@ -26,6 +26,16 @@ const RIBBON_CONTENT = '[data-pptx-chrome="ribbon-content"]';
 const MANIFEST_TAB = 'pptx-ui-ribbon-tabs[data-manifest-tab-active]';
 const HOME_FONT = '[data-ribbon-group="home.font"]';
 const ARRANGE_CONTROLS = '[data-pptx-chrome="arrange-controls"]';
+/** The contextual tabs whose Arrange group holds the binding's arrange controls. */
+export const COMPACT_ARRANGE_GROUPS = [
+	'shapeFormat',
+	'pictureFormat',
+	'videoFormat',
+	'audioFormat',
+	'smartArtFormat',
+]
+	.map((tab) => `[data-ribbon-group="${tab}.arrange"]`)
+	.join(', ');
 
 /** On each direct child of the chrome body: what it is or holds (space-separated tokens). */
 export const BODY_SLOT_ATTRIBUTE = 'data-pptx-body-slot';
@@ -39,6 +49,12 @@ export const MANIFEST_TAB_ATTRIBUTE = 'data-pptx-manifest-tab-active';
 export const HOME_RIBBON_ATTRIBUTE = 'data-pptx-ribbon-home';
 /** On the `div` that directly wraps a binding's arrange controls. */
 export const ARRANGE_HOST_ATTRIBUTE = 'data-pptx-arrange-host';
+/**
+ * On a contextual Arrange group: its small commands stack three to a column (the shared ribbon
+ * group's `data-stack-small`). Every binding nests the controls differently, so the attribute
+ * goes on the group, whose row is the one grid all of them flatten into.
+ */
+export const STACK_SMALL_ATTRIBUTE = 'data-stack-small';
 
 /** Attributes whose change can move an element in or out of a slot. */
 const WATCHED_ATTRIBUTES = [
@@ -137,6 +153,9 @@ function syncEditorChromeState(root: Element, writer: AttributeWriter): void {
 	}
 	for (const content of root.querySelectorAll(RIBBON_CONTENT)) {
 		if (content.querySelector(HOME_FONT)) writer.set(content, HOME_RIBBON_ATTRIBUTE, 'true');
+	}
+	for (const group of root.querySelectorAll(COMPACT_ARRANGE_GROUPS)) {
+		writer.set(group, STACK_SMALL_ATTRIBUTE, 'true');
 	}
 	for (const controls of root.querySelectorAll(ARRANGE_CONTROLS)) {
 		const host = controls.parentElement;

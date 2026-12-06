@@ -121,6 +121,45 @@ describe('editor chrome state attributes', () => {
 		);
 	});
 
+	it('stacks every contextual Arrange group three to a column, however a binding nests it', async () => {
+		const { $, host } = mount(SHELL);
+		const wide = [...(host.querySelector('style')!.sheet!.cssRules as Iterable<CSSRule>)]
+			.filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule)
+			.filter((rule) => rule.conditionText.includes('(min-width: 901px)'))
+			.flatMap((rule) => [...rule.cssRules] as CSSStyleRule[]);
+		const flattened = (el: Element) =>
+			wide.some(
+				(rule) =>
+					el.matches(rule.selectorText) && rule.style.getPropertyValue('display') === 'contents',
+			);
+		// React wraps the strips in a host div, vanilla in its row, Svelte not at all.
+		$('[data-pptx-chrome="ribbon-content"]').innerHTML = `
+			<div data-ribbon-group="pictureFormat.arrange"><div id="host"><div data-pptx-chrome="arrange-controls"
+				><pptx-ui-ribbon-home-arrange-align></pptx-ui-ribbon-home-arrange-align></div></div
+				><pptx-ui-picture-ribbon></pptx-ui-picture-ribbon></div>
+			<div data-ribbon-group="shapeFormat.arrange"><div class="row" data-pptx-chrome="arrange-controls"></div></div>
+			<div data-ribbon-group="smartArtFormat.arrange"><pptx-ui-ribbon-home-arrange-order></pptx-ui-ribbon-home-arrange-order></div>
+			<div data-ribbon-group="tableLayout.arrange"></div>`;
+		await flush();
+		for (const tab of ['pictureFormat', 'shapeFormat', 'smartArtFormat']) {
+			expect($(`[data-ribbon-group="${tab}.arrange"]`).hasAttribute('data-stack-small')).toBe(true);
+		}
+		// Table's Arrange is one drop-down gallery, not the arrange strips.
+		expect($('[data-ribbon-group="tableLayout.arrange"]').hasAttribute('data-stack-small')).toBe(
+			false,
+		);
+		for (const selector of [
+			'#host',
+			'#host [data-pptx-chrome="arrange-controls"]',
+			'pptx-ui-ribbon-home-arrange-align',
+			'pptx-ui-picture-ribbon',
+			'.row[data-pptx-chrome="arrange-controls"]',
+			'pptx-ui-ribbon-home-arrange-order',
+		]) {
+			expect(flattened($(selector)), selector).toBe(true);
+		}
+	});
+
 	it('removes every attribute it wrote when stopped', () => {
 		const { host } = mount(SHELL);
 		stops.pop()!();

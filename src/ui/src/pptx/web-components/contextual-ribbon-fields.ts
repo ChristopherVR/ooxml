@@ -26,9 +26,12 @@ export function ribbonFields(context: ContextualControls) {
 	};
 	const id = (name: string) => `${group}.${name}`;
 	const description = (reason?: string) => reason ?? (available ? nothing : unavailable);
-	const command = (name: string, label: string, run: () => void, reason?: string) =>
+	/** `icon` draws a small icon-only command (the label stays its name and tooltip). */
+	const command = (name: string, label: string, run: () => void, reason?: string, icon?: string) =>
 		html`<pptx-ui-ribbon-command
 			data-ribbon-control=${id(name)}
+			icon=${icon ?? nothing}
+			?icon-only=${Boolean(icon)}
 			label=${label}
 			title=${reason ?? (available ? label : unavailable)}
 			aria-description=${description(reason)}

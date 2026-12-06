@@ -1,10 +1,63 @@
-import { ARRANGE_HOST_ATTRIBUTE, MANIFEST_TAB_ATTRIBUTE } from './chrome-state';
+import {
+	COMPACT_ARRANGE_GROUPS,
+	MANIFEST_TAB_ATTRIBUTE,
+	STACK_SMALL_ATTRIBUTE,
+} from './chrome-state';
 
-const FORMAT_ARRANGE = `[data-pptx-editor-chrome] :is(
-  [data-ribbon-group="videoFormat.arrange"],
-  [data-ribbon-group="audioFormat.arrange"],
-  [data-ribbon-group="smartArtFormat.arrange"]
-)`;
+/**
+ * A contextual Arrange group. The repeated hooks outrank the Home strips' own row rules
+ * (`[data-ribbon-control^="home."]`, the Home Arrange row's order and the strip sheet's `.wrap`).
+ */
+const ARRANGE = `[data-pptx-editor-chrome] [data-pptx-chrome="ribbon-content"][data-pptx-chrome] :is(${COMPACT_ARRANGE_GROUPS})[${STACK_SMALL_ATTRIBUTE}]`;
+/**
+ * Every wrapper a binding or a shared strip puts between the group and its buttons. Flattened, the
+ * buttons are the items of the group's three-row grid (`data-stack-small`, set by chrome-state),
+ * whichever way the binding nests them.
+ */
+const ARRANGE_WRAPPERS = [
+	'div[data-pptx-arrange-host]',
+	'[data-pptx-chrome="arrange-controls"]',
+	'[data-pptx-chrome="arrange-extras"]',
+	'[data-pptx-chrome="control-fragment"]',
+	'[data-pptx-chrome="duplicate-controls"]',
+	...['align', 'flip', 'shape', 'order', 'edit'].map(
+		(family) => `pptx-ui-ribbon-home-arrange-${family}`,
+	),
+	'pptx-ui-picture-ribbon',
+	'pptx-ui-contextual-ribbon',
+	'.contextual-fields',
+	'.home',
+	'.wrap',
+	'.cluster',
+	'.free',
+].join(', ');
+/**
+ * The column-by-column order of the compact group, three small buttons a column. PowerPoint's
+ * first column is Bring Forward, Send Backward and Selection Pane; the align, distribute, rotate
+ * and flip commands its Align and Rotate menus hold follow, then the viewer's wider Merge Shapes,
+ * outline width and Crop.
+ */
+const ARRANGE_ORDER = [
+	'[data-ribbon-control="home.arrange.bringForward"]',
+	'[data-ribbon-control="home.arrange.sendBackward"]',
+	'[data-ribbon-control$=".arrange.selectionPane"]',
+	'[data-ribbon-control="home.arrange.bringToFront"]',
+	'[data-ribbon-control="home.arrange.sendToBack"]',
+	'[data-ribbon-control="home.arrange.group"]',
+	...['left', 'centerH', 'right', 'top', 'middle', 'bottom'].map((edge) => `[data-part="${edge}"]`),
+	'[data-part="distribute-horizontal"]',
+	'[data-part="distribute-vertical"]',
+	'[data-ribbon-control="home.arrange.ungroup"]',
+	'[data-ribbon-control$=".arrange.rotateRight"]',
+	'[data-ribbon-control$=".arrange.rotateLeft"]',
+	'[data-ribbon-control="home.arrange.mergeShapes"]',
+	'[data-ribbon-control="home.arrange.flipHorizontal"]',
+	'[data-ribbon-control="home.arrange.flipVertical"]',
+	'[data-ribbon-control="home.arrange.outlineWidth"]',
+	'[data-ribbon-control="home.arrange.crop"]',
+]
+	.map((selector, index) => `  ${ARRANGE} ${selector} { order: ${index + 1}; }`)
+	.join('\n');
 
 export const EDITOR_RIBBON_CSS = `
 [data-pptx-chrome="ribbon"][${MANIFEST_TAB_ATTRIBUTE}]
@@ -32,10 +85,14 @@ export const EDITOR_RIBBON_CSS = `
   box-sizing: border-box; width: 18px; height: 18px; padding: 0; border: 0; background: transparent;
 }
 @media (min-width: 901px) and (pointer: fine) {
-  ${FORMAT_ARRANGE} :is(div[${ARRANGE_HOST_ATTRIBUTE}], [data-pptx-chrome="arrange-controls"], [data-pptx-chrome="arrange-extras"], [data-pptx-chrome="control-fragment"]) {
-    display: contents;
+  /* A compact Arrange group: the controls stack three to a column instead of one long row. */
+  ${ARRANGE} :is(${ARRANGE_WRAPPERS}) { display: contents; }
+  ${ARRANGE} .pptx-rb-sep { display: none; }
+  /* Rotate and Selection Pane: small icon buttons the size of the strips' buttons. */
+  ${ARRANGE} pptx-ui-ribbon-command[icon-only] {
+    --office-target-size: 24px; --office-space-2: 4px; --office-icon-size-ml: 16px;
   }
-  ${FORMAT_ARRANGE} .pptx-rb-sep { display: none; }
+${ARRANGE_ORDER}
 }
 @media (min-width: 768px) {
   [data-pptx-editor-chrome] [data-pptx-chrome="ribbon"] {
