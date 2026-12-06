@@ -257,12 +257,12 @@ export function adaptTable(
 			: undefined;
 	// Word 16 moves the table even without a saved mode or indent, but only when a table style
 	// applies (Word's default template always saves one).
-	const alignFirstCellText =
+	const movesForCellText =
 		profile.generation === 'legacy' &&
 		(indent !== undefined || hasTableStyle(table, model.tableStyles)) &&
 		parentLayout === undefined &&
-		!table.floating &&
-		(!level.alignment || level.alignment === 'left');
+		!table.floating;
+	const alignFirstCellText = movesForCellText && (!level.alignment || level.alignment === 'left');
 	const effectiveIndentPx =
 		(indent ? twipsToPx(indent) : 0) - (alignFirstCellText ? firstCellLeftMarginPx : 0);
 	const styleByMask = new Map<number, TableStyleConditionalFormatting>();
@@ -530,7 +530,12 @@ export function adaptTable(
 						...(parentLayout === 'autofit'
 							? { fitParentCell: true as const }
 							: autofitOverhangsCellMargins(profile)
-								? { legacyMargins: true }
+								? {
+										legacyMargins: true,
+										...(movesForCellText && level.alignment === 'center'
+											? { leftMarginRoom: true as const }
+											: {}),
+									}
 								: {}),
 					},
 				}
