@@ -71,6 +71,19 @@ export function useSlideNotes({
 	// effect mid-typing and collapsing the caret (see lastSavedTextRef above).
 	const activeSlideRef = useRef(activeSlide);
 	activeSlideRef.current = activeSlide;
+	// The draft as last written, ahead of React's render. A blur or key commit can run before
+	// the render that follows an edit (inserting a link moves focus into the editor and the
+	// popover hands it back to its button at once), and committing the rendered `draft` there
+	// would save the text from before the edit and cancel the debounced save that held it.
+	const latestDraftRef = useRef<{ text: string; segments: TextSegment[] }>({
+		text: activeSlide?.notes ?? '',
+		segments: initialSegments,
+	});
+	const setDraftState = useCallback((text: string, segments: TextSegment[]) => {
+		latestDraftRef.current = { text, segments };
+		setDraft(text);
+		setDraftSegments(segments);
+	}, []);
 
 	useEffect(() => {
 		const nextText = activeSlide?.notes ?? '';
@@ -82,12 +95,11 @@ export function useSlideNotes({
 		// a slide whose notes equal the last save would keep the other slide's draft.
 		lastSavedTextRef.current = null;
 		const nextSegments = resolveNotesSegments(activeSlideRef.current, notesStyle);
-		setDraft(nextText);
-		setDraftSegments(nextSegments);
+		setDraftState(nextText, nextSegments);
 		// `activeSlide?.id` is not read in the body; it's a re-sync trigger for a
 		// slide switch (see the lastSavedTextRef comment above).
 		// oxlint-disable-next-line react/exhaustive-effect-dependencies
-	}, [activeSlide?.id, activeSlide?.notes, activeSlide?.notesSegments, notesStyle]);
+	}, [activeSlide?.id, activeSlide?.notes, activeSlide?.notesSegments, notesStyle, setDraftState]);
 
 	useEffect(() => {
 		if (!isRichEditEnabled || !isExpanded || !canEdit || !richEditorRef.current) {
@@ -140,21 +152,20 @@ export function useSlideNotes({
 		(e: React.ChangeEvent<HTMLTextAreaElement>) => {
 			const value = e.target.value;
 			const segments = createPlainNotesSegments(value);
-			setDraft(value);
-			setDraftSegments(segments);
+			setDraftState(value, segments);
 			scheduleSave(value, segments);
 		},
-		[scheduleSave],
+		[scheduleSave, setDraftState],
 	);
 
 	const handleKeyDownPlain = useCallback(
 		(e: React.KeyboardEvent<HTMLTextAreaElement>) => {
 			handleNotesFieldKey(e.nativeEvent, () => {
-				flush(draft, draftSegments);
+				flush(latestDraftRef.current.text, latestDraftRef.current.segments);
 				onToggle();
 			});
 		},
-		[draft, draftSegments, flush, onToggle],
+		[flush, onToggle],
 	);
 
 	const handleRichInput = useCallback(() => {
@@ -166,32 +177,31 @@ export function useSlideNotes({
 		isInternalInputRef.current = true;
 		const segments = parseSegmentsFromRichEditor(richEditorRef.current);
 		const text = segmentsToPlainText(segments);
-		setDraft(text);
-		setDraftSegments(segments);
+		setDraftState(text, segments);
 		scheduleSave(text, segments);
-	}, [scheduleSave]);
+	}, [scheduleSave, setDraftState]);
 
 	const handleBlur = useCallback(() => {
-		flush(draft, draftSegments);
-	}, [draft, draftSegments, flush]);
+		flush(latestDraftRef.current.text, latestDraftRef.current.segments);
+	}, [flush]);
 
 	const updateParagraphProperty = useCallback(
 		(updater: (para: NotesParagraph, idx: number) => NotesParagraph) => {
 			if (!richEditorRef.current) {
 				return;
 			}
-			const paraIdx = getCurrentParagraphIndex(richEditorRef.current, draftSegments);
-			const paragraphs = segmentsToParagraphs(draftSegments);
+			const current = latestDraftRef.current.segments;
+			const paraIdx = getCurrentParagraphIndex(richEditorRef.current, current);
+			const paragraphs = segmentsToParagraphs(current);
 			if (paraIdx >= 0 && paraIdx < paragraphs.length) {
 				paragraphs[paraIdx] = updater(paragraphs[paraIdx], paraIdx);
 			}
 			const newSegments = paragraphsToSegments(paragraphs);
 			const newText = segmentsToPlainText(newSegments);
-			setDraft(newText);
-			setDraftSegments(newSegments);
+			setDraftState(newText, newSegments);
 			scheduleSave(newText, newSegments);
 		},
-		[draftSegments, scheduleSave],
+		[scheduleSave, setDraftState],
 	);
 
 	const applyRichCommand = useCallback(
@@ -239,11 +249,11 @@ export function useSlideNotes({
 	const handleKeyDownRich = useCallback(
 		(e: React.KeyboardEvent<HTMLDivElement>) => {
 			handleNotesFieldKey(e.nativeEvent, () => {
-				flush(draft, draftSegments);
+				flush(latestDraftRef.current.text, latestDraftRef.current.segments);
 				onToggle();
 			});
 		},
-		[draft, draftSegments, flush, onToggle],
+		[flush, onToggle],
 	);
 
 	const handleInsertLink = useCallback(

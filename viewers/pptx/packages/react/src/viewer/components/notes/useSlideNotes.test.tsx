@@ -75,3 +75,19 @@ describe('useSlideNotes slide changes', () => {
 		expect(latest.current!.draft).toBe('Alpha beta');
 	});
 });
+
+describe('useSlideNotes commits', () => {
+	it('a blur before the next render commits the edit, not the rendered draft', () => {
+		const { latest, onUpdateNotes } = mountHook(slide('a', 'Alpha'));
+		// Read the handlers once: a blur that lands before React re-renders still holds these.
+		const { handlePlainChange, handleBlur } = latest.current!;
+		act(() => {
+			handlePlainChange({
+				target: { value: 'Alpha beta' },
+			} as React.ChangeEvent<HTMLTextAreaElement>);
+			handleBlur();
+		});
+		expect(onUpdateNotes).toHaveBeenLastCalledWith('Alpha beta', expect.any(Array));
+		expect(onUpdateNotes).toHaveBeenCalledTimes(1);
+	});
+});
