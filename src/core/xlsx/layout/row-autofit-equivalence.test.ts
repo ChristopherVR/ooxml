@@ -1,11 +1,12 @@
 // The batched row fit must give exactly the heights of the per-row computation it replaced.
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { putCell } from '../cells';
 import type { Font, Workbook } from '../model';
 import { internStyle } from '../styles';
 import { createWorkbook, defaultCellStyle } from '../workbook';
 import type { MeasureText } from './autofit';
 import { cellView } from './cell-view';
+import { loadHintedAdvances } from './hinted-advances';
 import { createGridMetrics } from './metrics';
 import {
 	approximateMeasure,
@@ -14,9 +15,19 @@ import {
 	lineHeightPoints,
 	wrappedLineCount,
 } from './row-autofit';
-import { COLUMN_PADDING_PX } from './units';
+import { cellFont, fontView } from './style-view';
+import { COLUMN_PADDING_PX, INDENT_PX_PER_LEVEL } from './units';
+import { indentUnit, screenWrap } from './wrap-fit';
 
-/** The former `autoFitRowHeight`: full grid metrics and a scan of every merge, per row. */
+// The wrap rule measures with Excel's hinted advances once their table is loaded, and the first
+// rule asks for it without waiting: load it up front so the heights do not depend on which test
+// file ran before this one in the worker.
+beforeAll(loadHintedAdvances);
+
+/**
+ * The row fit computed one row at a time, as the former `autoFitRowHeight` did (full grid metrics,
+ * the cell's view and a scan of every merge), with the current line heights and screen wrap rule.
+ */
 function referenceRowHeight(
 	workbook: Workbook,
 	sheetIndex: number,
@@ -28,6 +39,8 @@ function referenceRowHeight(
 	const cells = sheet.rows.get(row);
 	if (!cells?.size) return sheet.defaultRowHeight;
 	const metrics = createGridMetrics(sheet, { zoom: 100 });
+	const normalFont = workbook.styles[0]?.font ?? {};
+	const normal = fontView(cellFont(normalFont, normalFont), workbook.theme);
 	let tallest = 0;
 	for (const col of cells.keys()) {
 		const merged = sheet.merges.some(
@@ -42,13 +55,21 @@ function referenceRowHeight(
 		const view = cellView(workbook, sheetIndex, row, col);
 		if (!view.text) continue;
 		const fonts = view.rich?.length ? view.rich.map((run) => run.font) : [view.font];
-		const sizePt = Math.max(...fonts.map((f) => (f.sizePx * 3) / 4));
+		const lineHeight = Math.max(
+			...fonts.map((f) => lineHeightPoints((f.sizePx * 3) / 4, f.family, f)),
+		);
 		let lines = 1;
 		if (view.wrap) {
-			const width = metrics.colWidth(col) - COLUMN_PADDING_PX - 1 - view.indentPx;
+			const column = metrics.colWidth(col);
+			const indentPx = view.indentPx ?? 0;
+			const width = column - COLUMN_PADDING_PX - 1 - indentPx;
 			lines = wrappedLineCount(view.text, width, (text) => measure(text, view.font));
+			const rule = screenWrap(view.font, measure);
+			const levels = indentPx / INDENT_PX_PER_LEVEL;
+			const room = rule.room(column - levels * indentUnit(normal, measure, 'screen'));
+			lines = Math.max(lines, wrappedLineCount(view.text, room, rule.extent));
 		}
-		tallest = Math.max(tallest, lines * lineHeightPoints(sizePt));
+		tallest = Math.max(tallest, lines * lineHeight);
 	}
 	return tallest > 0 ? tallest : sheet.defaultRowHeight;
 }
