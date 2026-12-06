@@ -4,6 +4,7 @@ import type { TableTabAction } from './table-ribbon';
 import type { MultilingualAction } from './multilingual-ribbon';
 import type { ReviewDisplayMode } from './review-display';
 import type { DiagramFormatChange } from 'ooxml-core/diagram';
+import type { ThemeColorReference } from 'ooxml-core/docx';
 
 /** Every command the ribbon can raise, dispatched as a `ribbon-action` event. */
 export type RibbonAction =
@@ -18,12 +19,19 @@ export type RibbonAction =
 	  }
 	| { type: 'history'; key: 'undo' | 'redo' }
 	| { type: 'align'; value: 'left' | 'center' | 'right' | 'justify' }
-	| { type: 'font'; key: 'family' | 'size' | 'color' | 'highlight'; value: string }
+	| {
+			type: 'font';
+			key: 'family' | 'size' | 'color' | 'highlight';
+			value: string;
+			/** For a Theme Colors pick: the theme reference stored with the colour. */
+			theme?: ThemeColorReference;
+	  }
 	| { type: 'clear' }
 	| { type: 'table'; rows?: number; columns?: number }
 	| { type: 'tablePicker' }
 	| { type: 'clipboard'; key: 'cut' | 'copy' | 'paste'; plainText?: boolean }
 	| { type: 'underline'; value: import('./font-format').UnderlineKind }
+	| { type: 'underlineColor'; value: string; theme?: ThemeColorReference }
 	| { type: 'fontStep'; direction: 'grow' | 'shrink' }
 	| { type: 'insertBreak'; kind: 'page' | 'column' }
 	| { type: 'tableEdit'; key: TableCommand }
@@ -84,7 +92,7 @@ export type RibbonAction =
 	| { type: 'readAloud' }
 	| { type: 'gridlines' }
 	| { type: 'navigation' }
-	| { type: 'shading'; value: string }
+	| { type: 'shading'; value: string; theme?: ThemeColorReference }
 	| {
 			type: 'borders';
 			preset:

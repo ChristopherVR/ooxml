@@ -1,6 +1,7 @@
 import { closeHistory } from 'prosemirror-history';
 import { TextSelection, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import type { ThemeColorReference } from 'ooxml-core/docx';
 import { schema } from './schema';
 
 export type BorderPreset =
@@ -45,8 +46,15 @@ function selectedParagraphs(state: EditorState): number[] {
 const bordersOf = (attrs: Record<string, unknown>): Borders =>
 	typeof attrs.borders === 'object' && attrs.borders ? (attrs.borders as Borders) : {};
 
-/** Sets the shading fill of the selected paragraphs to `#rrggbb`, or with `null` removes it. */
-export function setShading(view: EditorView, value: string | null): boolean {
+/**
+ * Sets the shading fill of the selected paragraphs to `#rrggbb`, or with `null` removes it. A
+ * Theme Colors pick keeps its theme reference (`w:themeFill`), so the fill follows the theme.
+ */
+export function setShading(
+	view: EditorView,
+	value: string | null,
+	theme?: ThemeColorReference,
+): boolean {
 	if (!view.editable) return false;
 	if (value !== null && !/^#[0-9a-f]{6}$/i.test(value)) return false;
 	let tr = view.state.tr;
@@ -56,7 +64,7 @@ export function setShading(view: EditorView, value: string | null): boolean {
 			tr = tr.setNodeMarkup(pos, undefined, {
 				...node.attrs,
 				shadingFill: value ? value.toUpperCase() : null,
-				shadingThemeFill: null,
+				shadingThemeFill: value && theme ? theme : null,
 				percentageShading: null,
 			});
 	}

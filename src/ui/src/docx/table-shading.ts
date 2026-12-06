@@ -1,4 +1,5 @@
 import type { EditorState, Transaction } from 'prosemirror-state';
+import type { ThemeColorReference } from 'ooxml-core/docx';
 import type { TableBorderContext } from './table-border-commands';
 
 /** Undefined means mixed fills; null means no visible fill. */
@@ -34,6 +35,7 @@ export function applyCellFill(
 	ctx: TableBorderContext,
 	scope: 'cell' | 'table',
 	fill: string | null,
+	theme?: ThemeColorReference,
 ): void {
 	const table = tr.doc.nodeAt(ctx.tablePos);
 	if (!table) return;
@@ -51,6 +53,7 @@ export function applyCellFill(
 				...cell.attrs,
 				shadingFill: fill,
 				directShadingFill: fill ?? 'auto',
+				directShadingThemeFill: fill && theme ? theme : null,
 				shadingEdited: true,
 			});
 		}),

@@ -10,7 +10,14 @@ import { expectDefined } from 'ooxml-core/docx/ui';
 import { toggleFormat } from './toggle-commands';
 import { keymap } from 'prosemirror-keymap';
 import type { RibbonAction } from './ribbon';
-import { applyFont, clearFormatting, insertTable, updateParagraphs } from './ribbon-commands';
+import {
+	applyFont,
+	applyFontColor,
+	applyUnderlineColor,
+	clearFormatting,
+	insertTable,
+	updateParagraphs,
+} from './ribbon-commands';
 import { applyHighlight, toggleVerticalAlign } from './inline-commands';
 import { executeTableCommand } from './table-commands';
 import { cellTab } from './table-navigation';
@@ -143,7 +150,10 @@ export function runRibbonCommand(
 		(action.key === 'undo' ? editorUndo : editorRedo)(view.state, view.dispatch, view);
 	else if (action.type === 'font') {
 		if (action.key === 'highlight') applyHighlight(view, action.value);
+		else if (action.key === 'color') applyFontColor(view, action.value, action.theme);
 		else applyFont(view, action.key, action.value);
+	} else if (action.type === 'underlineColor') {
+		applyUnderlineColor(view, action.value, action.theme);
 	} else if (action.type === 'tableEdit' && !nextId) executeTableCommand(view, action.key);
 	else if (action.type === 'sort')
 		sortParagraphs(
@@ -156,7 +166,7 @@ export function runRibbonCommand(
 		insertPageBreak(view.state, view.dispatch, view);
 		insertPageBreak(view.state, view.dispatch, view);
 	} else if (action.type === 'shading')
-		setShading(view, action.value === 'none' ? null : action.value);
+		setShading(view, action.value === 'none' ? null : action.value, action.theme);
 	else if (action.type === 'borders') {
 		// In a table the Borders menu draws cell edges, as in Word; elsewhere it styles paragraphs.
 		const inTable = tableBorderContext(view.state) && action.preset !== 'horizontal';

@@ -368,6 +368,8 @@ export const schema = new Schema({
 				/** The cell's own `w:tcBorders` as JSON (`borders` above is the resolved display). */
 				directBorders: { default: null },
 				directShadingFill: { default: null },
+				/** The theme reference of a fill picked from Theme Colors (`w:themeFill`), as an object. */
+				directShadingThemeFill: { default: null },
 				shadingEdited: { default: false },
 				/** Direct cell margins (`w:tcMar`) in twips as JSON; missing sides inherit table defaults. */
 				margins: { default: null },

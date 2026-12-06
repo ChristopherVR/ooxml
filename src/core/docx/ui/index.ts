@@ -126,3 +126,4 @@ export * from './editor-fields';
 export * from './field-edits';
 export * from './field-links';
 export * from './paragraph-theme-colors';
+export * from '../theme-picker';

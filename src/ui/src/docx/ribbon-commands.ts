@@ -1,4 +1,4 @@
-import type { DocumentModel } from 'ooxml-core/docx';
+import type { DocumentModel, ThemeColorReference } from 'ooxml-core/docx';
 import { dispatchTableEdit } from './table-edit-transaction';
 import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
@@ -20,8 +20,25 @@ export function applyFont(view: EditorView, key: 'family' | 'size' | 'color', va
 			? { fontFamily: value }
 			: key === 'size'
 				? { fontSize: Number(value) }
-				: { color: value };
+				: { color: value, colorTheme: undefined };
 	applyRunFormattingPatch(patch)(view.state, view.dispatch, view);
+}
+
+/**
+ * Font Color: a Theme Colors pick stores its theme reference with the colour (`w:themeColor`,
+ * tint or shade, and the colour as `w:val`); any other colour replaces a theme reference.
+ */
+export function applyFontColor(view: EditorView, value: string, theme?: ThemeColorReference) {
+	applyRunFormattingPatch({ color: value, colorTheme: theme })(view.state, view.dispatch, view);
+}
+
+/** Underline Color, as Font Color: `'automatic'` follows the text colour. */
+export function applyUnderlineColor(view: EditorView, value: string, theme?: ThemeColorReference) {
+	const color = /^#[0-9a-f]{6}$/i.test(value) ? value.toUpperCase() : undefined;
+	applyRunFormattingPatch({
+		underlineColor: color,
+		underlineColorTheme: color ? theme : undefined,
+	})(view.state, view.dispatch, view);
 }
 
 export function clearFormatting(view: EditorView) {

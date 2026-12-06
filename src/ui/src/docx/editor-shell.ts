@@ -169,6 +169,10 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 				event.target instanceof HTMLElement ? event.target : undefined,
 			),
 		);
+	// The colour pickers show the document theme's Theme Colors (`openColorGridPopover`).
+	toolbar?.addEventListener('docx-document-theme', (event) => {
+		if (event instanceof CustomEvent && event.detail) event.detail.theme = core.model.theme;
+	});
 	// Undo and Redo also work with focus on the ribbon (after a ribbon command), as in Word.
 	if (toolbar)
 		attachRibbonHistoryKeys(toolbar, (key) =>

@@ -134,14 +134,14 @@ export function runTableTabAction(
 			if (!anchor) break;
 			openColorGridPopover(
 				anchor,
-				(value) => {
+				(value, theme) => {
 					const current = tableBorderContext(view.state);
 					if (!current || !valid()) return;
 					const tr = view.state.tr;
-					applyCellFill(tr, current, 'cell', value === 'none' ? null : value);
+					applyCellFill(tr, current, 'cell', value === 'none' ? null : value, theme);
 					dispatchTableEdit(view, tr);
 				},
-				{ noneLabel: 'No color' },
+				{ noneLabel: 'No color', theme: core.model.theme },
 			);
 			break;
 		}

@@ -4,6 +4,7 @@ import { ribbonIcon, type RibbonIcon } from './ribbon-icons';
 import { openColorGridPopover } from './ribbon-color-grid';
 import { openSwatchPopover } from './ribbon-popover';
 import { swatchColor } from 'ooxml-core/docx/ui';
+import type { ThemeColorReference } from 'ooxml-core/docx';
 import { strings, type LocalizationKey } from './localization-strings';
 import { writeLargeCaption } from './ribbon-caption';
 
@@ -225,7 +226,7 @@ export const colorSplit = (
 	label: string,
 	icon: RibbonIcon,
 	choices: Array<[string, string]>,
-	action: (value: string) => RibbonAction,
+	action: (value: string, theme?: ThemeColorReference) => RibbonAction,
 	initial: string,
 	grid?: { noneLabel?: string },
 ) => {
@@ -242,11 +243,14 @@ export const colorSplit = (
 		main.style.setProperty('--bar', swatchColor(value));
 	};
 	setBar(initial);
-	const apply = (value: string) => {
+	// The main half repeats the last choice, a theme colour as its theme reference.
+	let theme: ThemeColorReference | undefined;
+	const apply = (value: string, reference?: ThemeColorReference) => {
+		theme = reference;
 		setBar(value);
-		emit(main, 'ribbon-action', action(value));
+		emit(main, 'ribbon-action', action(value, reference));
 	};
-	main.addEventListener('click', () => apply(main.dataset.value ?? initial));
+	main.addEventListener('click', () => apply(main.dataset.value ?? initial, theme));
 	const caret = document.createElement('button');
 	caret.type = 'button';
 	caret.className = 'ribbon-caret';
@@ -256,7 +260,9 @@ export const colorSplit = (
 	caret.append(ribbonIcon('caret', 12));
 	caret.addEventListener('mousedown', (event) => event.preventDefault());
 	caret.addEventListener('click', () =>
-		grid ? openColorGridPopover(caret, apply, grid) : openSwatchPopover(caret, choices, apply),
+		grid
+			? openColorGridPopover(caret, apply, grid)
+			: openSwatchPopover(caret, choices, (value) => apply(value)),
 	);
 	wrap.append(main, caret);
 	return wrap;

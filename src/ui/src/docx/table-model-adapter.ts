@@ -229,6 +229,8 @@ export function convertSimpleTable(
 				delete target.shadingThemeFill;
 				delete target.percentageShading;
 				target.shadingFill = String(cell.attrs.directShadingFill);
+				if (cell.attrs.directShadingThemeFill)
+					target.shadingThemeFill = structuredClone(cell.attrs.directShadingThemeFill);
 			}
 		});
 		rows.push(cells);

@@ -144,7 +144,8 @@ def main():
     finally:
         if word.Documents.Count == 0:
             word.Quit()
-    with open(os.path.join(HERE, 'word-theme-tints.json'), 'w', encoding='utf8') as out:
+    with open(os.path.join(HERE, 'word-theme-tints.json'), 'w', encoding='utf8',
+              newline='\n') as out:
         json.dump(result, out, indent='\t')
         out.write('\n')
 

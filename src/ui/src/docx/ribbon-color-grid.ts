@@ -1,3 +1,5 @@
+import type { ThemeCatalog, ThemeColorReference } from 'ooxml-core/docx';
+import { wordThemePickerPalette, wordThemePickerReference } from 'ooxml-core/docx/ui';
 import { defineColorGrid, type OfficeColorPick, type OfficeUiColorGrid } from '../controls';
 import { localeOf, translate } from './localization';
 import { closeRibbonPopover, mountPopover } from './ribbon-popover';
@@ -28,19 +30,54 @@ const STANDARD: Array<[string, string]> = [
 	['#7030a0', 'Purple'],
 ];
 
+/** Column names of a theme other than Office's, which Word names by slot. */
+const SLOT_NAMES = [
+	'design.light1',
+	'design.dark1',
+	'design.light2',
+	'design.dark2',
+	'design.accent1',
+	'design.accent2',
+	'design.accent3',
+	'design.accent4',
+	'design.accent5',
+	'design.accent6',
+] as const;
+
 export interface ColorGridOptions {
 	/** Label of the first row's "clear" command, or omitted when the property cannot be cleared. */
 	noneLabel?: string;
+	/** The document theme the Theme Colors row shows; asked of the editor when omitted. */
+	theme?: ThemeCatalog | undefined;
+}
+
+/** A picked colour: `#rrggbb` or `'none'`, and for a Theme Colors swatch its theme reference. */
+export type ColorGridChoice = (value: string, theme?: ThemeColorReference) => void;
+
+/** Detail of `docx-document-theme`: the editor fills in its document theme. */
+export interface DocumentThemeRequest {
+	theme?: ThemeCatalog | undefined;
+}
+
+/** Asks the editor around `anchor` for its document theme (`docx-document-theme`). */
+function documentTheme(anchor: HTMLElement): ThemeCatalog | undefined {
+	const detail: DocumentThemeRequest = {};
+	anchor.dispatchEvent(
+		new CustomEvent('docx-document-theme', { bubbles: true, composed: true, detail }),
+	);
+	return detail.theme;
 }
 
 /**
- * Word's colour picker on the shared `office-ui-color-grid`: a no-colour row, Theme Colors (ten
- * columns, each a colour over the five variants Office derives from it), Standard Colors and More
- * Colors (the browser's colour dialog). A choice is reported as `#rrggbb`, or `'none'`.
+ * Word's colour picker on the shared `office-ui-color-grid`: a no-colour row, Theme Colors (the
+ * document theme's ten columns, each a colour over the five variants Word derives from it),
+ * Standard Colors and More Colors (the browser's colour dialog). A choice is reported as
+ * `#rrggbb`, or `'none'`; a Theme Colors swatch also reports the theme reference Word stores for
+ * it, so the colour follows a later theme change.
  */
 export function openColorGridPopover(
 	anchor: HTMLElement,
-	choose: (value: string) => void,
+	choose: ColorGridChoice,
 	options: ColorGridOptions = {},
 ): void {
 	const locale = localeOf(anchor);
@@ -48,15 +85,24 @@ export function openColorGridPopover(
 	defineColorGrid();
 	const pop = document.createElement('div');
 	pop.className = 'ribbon-popover color-grid';
-	const pick = (value: string) => {
+	const pick = (value: string, theme?: ThemeColorReference) => {
 		closeRibbonPopover();
-		choose(value);
+		choose(value, theme);
 	};
 	const grid = document.createElement('office-ui-color-grid') as OfficeUiColorGrid;
-	grid.themeColors = THEME.map(([hex]) => hex);
-	grid.themeNames = THEME.map(([, name]) => say(name));
+	const palette = wordThemePickerPalette(options.theme ?? documentTheme(anchor));
+	// The Office theme's columns keep Word's colour names; another theme's are named by slot.
+	const office = palette.every((column, index) => column.base.hex === THEME[index]?.[0]);
+	const names = office
+		? THEME.map(([, name]) => say(name))
+		: SLOT_NAMES.map((key) => translate(locale, key));
 	// A variant keeps its column's name, as this picker always named it.
-	grid.variantLabel = (column) => column;
+	grid.palette = palette.map((column, index) => ({
+		...column,
+		name: names[index]!,
+		base: { ...column.base, label: names[index]! },
+		variants: column.variants.map((swatch) => ({ ...swatch, label: names[index]! })),
+	}));
 	grid.standardColors = STANDARD.map(([hex, name]) => ({ hex, label: say(name) }));
 	grid.themeHeading = say('Theme Colors');
 	grid.standardHeading = say('Standard Colors');
@@ -66,9 +112,10 @@ export function openColorGridPopover(
 	input.className = 'color-grid-input';
 	input.tabIndex = -1;
 	input.addEventListener('change', () => pick(input.value));
-	grid.addEventListener('office-color-pick', (event) =>
-		pick((event as CustomEvent<OfficeColorPick>).detail.color),
-	);
+	grid.addEventListener('office-color-pick', (event) => {
+		const { color, theme } = (event as CustomEvent<OfficeColorPick>).detail;
+		pick(color, theme && wordThemePickerReference(theme.column, theme.variant));
+	});
 	grid.addEventListener('office-color-more', () => input.click());
 	// A press on a swatch must not take the selection from the document.
 	pop.addEventListener('mousedown', (event) => event.preventDefault());

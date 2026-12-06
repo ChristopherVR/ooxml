@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import { createDocument } from 'ooxml-core/docx';
 import { openColorGridPopover } from './ribbon-color-grid';
 
 const grid = () => document.querySelector('.color-grid office-ui-color-grid')!.shadowRoot!;
@@ -15,7 +16,9 @@ describe('colour grid', () => {
 			[...grid().querySelectorAll<HTMLElement>('[data-source="theme"]')]
 				.filter((swatch) => swatch.dataset.column === String(index))
 				.map((swatch) => swatch.dataset.color);
-		expect(column(0)[5]).toBe('#7f7f7f');
+		// As Word saves them: White, Darker 50% is themeShade 80 (808080), Black, Lighter 50% is
+		// themeTint 80 (7F7F7F).
+		expect(column(0)[5]).toBe('#808080');
 		expect(column(1)[1]).toBe('#7f7f7f');
 		// Accent 1 as Word shows it: Lighter 80%, 60%, 40%, then Darker 25% and 50%.
 		expect(column(4)).toEqual(['#4472c4', '#d9e2f3', '#b4c6e7', '#8eaadb', '#2f5496', '#1f3864']);
@@ -79,6 +82,35 @@ describe('colour grid', () => {
 		expect(document.querySelector('.color-grid')).toBeNull();
 		expect(document.activeElement).toBe(anchor);
 		expect(anchor.hasAttribute('aria-expanded')).toBe(false);
+		host.remove();
+	});
+
+	it('shows the document theme and reports the theme reference Word stores', () => {
+		const host = document.createElement('div');
+		document.body.append(host);
+		const anchor = document.createElement('button');
+		host.append(anchor);
+		const theme = structuredClone(createDocument().theme) ?? {
+			colors: {},
+			colorMapping: {},
+			fonts: { major: {}, minor: {} },
+		};
+		theme.colors = { ...theme.colors, accent1: '196B24', dk1: '000000', lt1: 'FFFFFF' };
+		// The editor answers the grid's request for its theme.
+		host.addEventListener('docx-document-theme', (event) => {
+			(event as CustomEvent<{ theme?: unknown }>).detail.theme = theme;
+		});
+		const chosen: unknown[][] = [];
+		openColorGridPopover(anchor, (...args) => chosen.push(args));
+		const accent = [...grid().querySelectorAll<HTMLButtonElement>('[data-source="theme"]')].filter(
+			(swatch) => swatch.dataset.column === '4',
+		);
+		expect(accent[0]!.dataset.color).toBe('#196b24');
+		accent[1]!.click();
+		expect(chosen).toEqual([[accent[1]!.dataset.color, { token: 'accent1', tint: 0x33 / 255 }]]);
+		openColorGridPopover(anchor, (...args) => chosen.push(args));
+		grid().querySelector<HTMLButtonElement>('[aria-label="Purple"]')!.click();
+		expect(chosen.at(-1)).toEqual(['#7030a0', undefined]);
 		host.remove();
 	});
 });

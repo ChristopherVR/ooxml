@@ -7,7 +7,7 @@ import { EditorView } from 'prosemirror-view';
 import { createBordersDialog } from './borders-dialog';
 import { modelToDoc, docToModel } from './model-adapter';
 import { applyCellBorderSettings, tableBorderContext } from './table-border-commands';
-import { readCellFill } from './table-shading';
+import { applyCellFill, readCellFill } from './table-shading';
 
 const views: EditorView[] = [];
 afterEach(() => {
@@ -87,6 +87,20 @@ describe('editable table shading', () => {
 			modelToDoc({ ...model, blocks: [table] }).firstChild!.firstChild!.firstChild!.attrs
 				.shadingFill,
 		).toBe('auto');
+	});
+
+	it('keeps the theme reference of a Theme Colors fill, and drops it for a plain one', () => {
+		const { view, model } = setup();
+		const fill = (value: string, theme?: { token: 'accent2'; shade: number }) => {
+			const tr = view.state.tr;
+			applyCellFill(tr, tableBorderContext(view.state)!, 'cell', value, theme);
+			view.dispatch(tr);
+			return (docToModel(view.state.doc, model).blocks[0] as Table).rows[0]![0]!;
+		};
+		const themed = fill('#C45911', { token: 'accent2', shade: 0xbf / 255 });
+		expect(themed.shadingFill).toBe('#C45911');
+		expect(themed.shadingThemeFill).toEqual({ token: 'accent2', shade: 0xbf / 255 });
+		expect(fill('#123456').shadingThemeFill).toBeUndefined();
 	});
 
 	it('applies Table scope to every cell and leaves fill unchanged when omitted', () => {
