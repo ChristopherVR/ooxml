@@ -229,6 +229,8 @@ export interface LayoutFloat extends LayoutObject {
 	 * Anchored in a table cell but positioned on the page (`layoutInCell="0"`, honoured before
 	 * compatibility mode 15). Otherwise a float in a cell is laid out in it (`cell-floats.ts`).
 	 */
+	/** `allowOverlap="0"` (float-overlap.ts). */
+	allowOverlap?: false;
 	layoutInCell?: false;
 }
 

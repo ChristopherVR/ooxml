@@ -71,3 +71,24 @@ export async function picturePackage(body: string): Promise<Uint8Array> {
 	zip.file('word/media/image1.png', testPng());
 	return zip.generateAsync({ type: 'uint8array' });
 }
+
+/** A floating picture run: `cx` x `cy` EMU at `h`, `v` (`relativeFrom` and offset in points). */
+export function anchoredPicture(options: {
+	id: number;
+	h: [string, number];
+	v: [string, number];
+	cx?: number;
+	cy?: number;
+	wrap?: string;
+	attributes?: string;
+}): string {
+	const { id, h, v, cx = 1524000, cy = 1016000 } = options;
+	return (
+		`<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="${251658240 + id}" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1" ${options.attributes ?? ''}>` +
+		`<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="${h[0]}"><wp:posOffset>${h[1] * 12700}</wp:posOffset></wp:positionH>` +
+		`<wp:positionV relativeFrom="${v[0]}"><wp:posOffset>${v[1] * 12700}</wp:posOffset></wp:positionV>` +
+		`<wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>${options.wrap ?? '<wp:wrapSquare wrapText="bothSides"/>'}` +
+		`<wp:docPr id="${id}" name="Picture ${id}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">` +
+		`${picXml('', '', { cx, cy })}</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>`
+	);
+}

@@ -454,6 +454,21 @@ function authoredWrapVertices(wrap: XmlElement | undefined) {
 	return vertices.length >= 3 ? vertices : undefined;
 }
 
+/**
+ * `simplePos="1"` as Word 16 lays it out: it ignores the `wp:simplePos` coordinates and every
+ * `posOffset` or percentage, and places the drawing 31.5 pt left of and 37.4 pt above the origin its
+ * `positionH`/`positionV` name; only a page-relative axis paired with a non-page one keeps a zero
+ * offset. Alignments still apply. Measured from Word 16 PDF exports of 22 variants.
+ */
+function simplePosition(placement: PicturePlacement): void {
+	const pageH = placement.relativeFrom === 'page';
+	const pageV = placement.relativeFromV === 'page';
+	delete placement.offsetXPercent;
+	delete placement.offsetYPercent;
+	if (!placement.align) placement.offsetXPx = pageH && !pageV ? 0 : -42;
+	if (!placement.alignV) placement.offsetYPx = pageV && !pageH ? 0 : (-37.4 * 4) / 3;
+}
+
 /** Wrapping and position of a floating `wp:anchor` picture. */
 function parsePlacement(anchor: XmlElement): PicturePlacement {
 	const wrap = WRAPS.find(([local]) => firstNS(anchor, WP_NS, local))?.[1] ?? 'none';
@@ -475,6 +490,8 @@ function parsePlacement(anchor: XmlElement): PicturePlacement {
 	if (/^(1|true|on)$/.test(anchor.getAttribute('behindDoc') ?? '')) placement.behindText = true;
 	if (/^(0|false|off)$/.test(anchor.getAttribute('layoutInCell') ?? ''))
 		placement.layoutInCell = false;
+	if (/^(0|false|off)$/.test(anchor.getAttribute('allowOverlap') ?? ''))
+		placement.allowOverlap = false;
 	const positionH = anchorChild(anchor, 'positionH');
 	const relativeFrom = enumValue(
 		isStRelFromH,
@@ -515,6 +532,7 @@ function parsePlacement(anchor: XmlElement): PicturePlacement {
 	if (offsetV && /^-?\d+$/.test(offsetV)) placement.offsetYPx = emuToPx(offsetV);
 	const percentY = percentOffset(positionV, 'pctPosVOffset');
 	if (percentY !== undefined) placement.offsetYPercent = percentY;
+	if (/^(1|true|on)$/.test(anchor.getAttribute('simplePos') ?? '')) simplePosition(placement);
 	const effects = drawingEffectExtent(anchor);
 	if (effects.left || effects.top || effects.right || effects.bottom)
 		placement.effectExtentPx = effects;

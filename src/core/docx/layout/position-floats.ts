@@ -1,4 +1,5 @@
 import { cellParagraphs } from './table-cell-layout';
+import { clearOfOverlaps } from './float-overlap';
 import {
 	anchorPoint,
 	floatBox,
@@ -220,8 +221,14 @@ export function positionFloats(
 					section?.nonWrappingFloatsFollowText && siblings.length > 1 && firstLine
 						? trackBesideWrappingSiblings(siblings, paragraph.topPx, firstLine.heightPx)
 						: undefined;
+				const columnRightPx = page.marginLeftPx + column.xPx + column.widthPx;
 				for (const sibling of siblings) {
-					const position = track ? placeNonWrappingSibling(sibling, track) : sibling.position;
+					const position = clearOfOverlaps(
+						track ? placeNonWrappingSibling(sibling, track) : sibling.position,
+						sibling.float.allowOverlap,
+						boxes,
+						columnRightPx,
+					);
 					const box = floatBox(block.blockId, sibling.float, sibling.index, position);
 					if (flowWraps?.has(sibling.float)) flowedWraps?.add(box);
 					boxes.push(box);

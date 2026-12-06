@@ -442,6 +442,7 @@ export function floatBox(
 		...(float.wrapText ? { wrapText: float.wrapText } : {}),
 		...(float.wrapSidesPx ? { wrapSidesPx: float.wrapSidesPx } : {}),
 		...(float.wrapPolygon ? { wrapPolygon: float.wrapPolygon } : {}),
+		...(float.allowOverlap === false ? { allowOverlap: false } : {}),
 		...(inCell ? { inCell: true } : {}),
 	};
 }

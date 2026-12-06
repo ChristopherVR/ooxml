@@ -222,6 +222,11 @@ export interface PicturePlacement {
 	 * the cell. Word honours it only before compatibility mode 15; absent means the default, `1`.
 	 */
 	layoutInCell?: false;
+	/**
+	 * `allowOverlap="0"`: Word moves this drawing, or a later one it would overlap, clear of the
+	 * other (right, or down when the column has no room).
+	 */
+	allowOverlap?: false;
 }
 /** A `w:hyperlink` target, resolved from its relationship (external) or `w:anchor` (internal). */
 export interface HyperlinkInfo {

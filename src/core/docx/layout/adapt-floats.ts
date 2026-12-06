@@ -148,6 +148,7 @@ export function paragraphFloats(
 			...(placement?.wrap ? { wrap: placement.wrap } : {}),
 			...(placement?.wrapText ? { wrapText: placement.wrapText } : {}),
 			...(pageInCells && placement?.layoutInCell === false ? { layoutInCell: false } : {}),
+			...(placement?.allowOverlap === false ? { allowOverlap: false } : {}),
 		});
 	}
 	return floats;

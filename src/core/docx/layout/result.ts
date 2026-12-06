@@ -395,6 +395,8 @@ export function noteBoxes(blocks: LayoutBlockBox[]): {
 }
 
 export interface LayoutFloatBox {
+	/** `allowOverlap="0"`: Word keeps later drawings on the page clear of this one. */
+	allowOverlap?: false;
 	relativeHeight?: number;
 	altText?: string;
 	transform?: import('../drawing-arrange').DrawingTransform;
