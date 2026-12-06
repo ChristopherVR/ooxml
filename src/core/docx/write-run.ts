@@ -170,7 +170,12 @@ export function setRunProperties(
 		if (run.strike && !run.doubleStrike) removeChildren(props, 'dstrike');
 	}
 	if (changed('noProof')) setToggle(doc, props, 'noProof', run.noProof);
-	if (changed('underline') || changed('underlineStyle') || changed('underlineColor')) {
+	if (
+		changed('underline') ||
+		changed('underlineStyle') ||
+		changed('underlineColor') ||
+		changed('underlineColorTheme')
+	) {
 		removeChildren(props, 'u');
 		if (run.underline === false) {
 			const none = makeW(doc, 'u');
@@ -181,6 +186,15 @@ export function setRunProperties(
 			setAttribute(underline, 'val', run.underlineStyle ?? 'single');
 			if (run.underlineColor)
 				setAttribute(underline, 'color', run.underlineColor.replace(/^#/, ''));
+			const theme = run.underlineColorTheme;
+			if (theme) {
+				if (!run.underlineColor) setAttribute(underline, 'color', 'auto');
+				setAttribute(underline, 'themeColor', theme.token);
+				if (theme.tint !== undefined)
+					setAttribute(underline, 'themeTint', fractionToThemeByte(theme.tint));
+				if (theme.shade !== undefined)
+					setAttribute(underline, 'themeShade', fractionToThemeByte(theme.shade));
+			}
 			props.appendChild(underline);
 		}
 	}

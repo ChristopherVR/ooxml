@@ -183,6 +183,8 @@ function styleFragment(
 			'line-through',
 	].filter(Boolean);
 	if (lines.length) el.style.textDecorationLine = lines.join(' ');
+	if (fragment.underlineColor && !fragment.strike && !fragment.reviewStyle)
+		el.style.textDecorationColor = fragment.underlineColor;
 	if (fragment.bidiDirection) el.dir = fragment.bidiDirection;
 	if (fragment.bidiOverride) el.style.unicodeBidi = 'bidi-override';
 	if (fragment.smallCaps && fragment.text)

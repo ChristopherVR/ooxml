@@ -7,7 +7,11 @@ import {
 	type ParagraphFormatting,
 	type ParagraphListLabel,
 } from 'ooxml-core/docx';
-import { paragraphBoxGroups, type ParagraphBoxGroupView } from 'ooxml-core/docx/ui';
+import {
+	paragraphBoxGroups,
+	withParagraphThemeColors,
+	type ParagraphBoxGroupView,
+} from 'ooxml-core/docx/ui';
 import { paragraphStyle } from './schema';
 import { listMarkerDisplay } from './list-marker-display';
 import type { scaleMeasurer } from './run-scale';
@@ -142,7 +146,7 @@ export function paragraphDecorationAttrs(
 	};
 	return {
 		style: `${reset}${paragraphStyle({
-			...effective,
+			...withParagraphThemeColors(effective, model.theme),
 			...spacing,
 			...list,
 			...(box ? { borderGroup: box } : {}),

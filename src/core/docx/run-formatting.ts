@@ -27,6 +27,7 @@ const OVERRIDE_KEYS = [
 	'underline',
 	'underlineStyle',
 	'underlineColor',
+	'underlineColorTheme',
 	'highlight',
 	'verticalAlign',
 	'fontFamily',
@@ -76,6 +77,8 @@ function replaceThemeFallbacks(
 	// came from the same level, keep the literal as the theme reference's fallback.
 	if (next.color !== undefined && next.colorTheme === undefined) delete result.colorTheme;
 	if (next.colorTheme && next.color === undefined) delete result.color;
+	if (next.underlineColor !== undefined && next.underlineColorTheme === undefined)
+		delete result.underlineColorTheme;
 	// The rFonts attributes cascade individually. A Complex Script theme choice does not reset
 	// the Latin slots inherited from document defaults or styles.
 	if (

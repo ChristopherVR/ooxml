@@ -90,6 +90,11 @@ function pairAdjustments(
 	});
 }
 
+/** The fragment as its underline is drawn: in `w:u/@w:color` when it has one, else the text colour. */
+function underlined(fragment: LayoutFragment): LayoutFragment {
+	return fragment.underlineColor ? { ...fragment, color: fragment.underlineColor } : fragment;
+}
+
 export class DocxPdfText {
 	/** Colour glyph drawing, set when a supplied font has `COLR` and `CPAL` tables. */
 	colour: typeof import('./pdf-colour-glyphs') | undefined;
@@ -318,7 +323,7 @@ export class DocxPdfText {
 		const thickness = Math.max(0.75, font.sizePx * 0.06);
 		if (fragment.underline && !fragment.leader) {
 			const rule = this.#underline(fragment, font);
-			this.#rule(page, fragment, x, baseline + rule.offset, rule.width);
+			this.#rule(page, underlined(fragment), x, baseline + rule.offset, rule.width);
 		}
 		if (fragment.strike) this.#rule(page, fragment, x, baseline - font.sizePx * 0.28, thickness);
 	}
@@ -391,7 +396,14 @@ export class DocxPdfText {
 			const rule = this.#underline(first, this.#font(first));
 			const baseline = this.#wordBaseline(first, line, top);
 			for (let next = line.fragments[index + 1]; next; next = line.fragments[index + 1]) {
-				if (!next.underline || next.object || next.leader || next.color !== first.color) break;
+				if (
+					!next.underline ||
+					next.object ||
+					next.leader ||
+					next.color !== first.color ||
+					next.underlineColor !== first.underlineColor
+				)
+					break;
 				const nextRule = this.#underline(next, this.#font(next));
 				if (
 					nextRule.width !== rule.width ||
@@ -412,7 +424,7 @@ export class DocxPdfText {
 				: (this.leaders?.wordPdfPageColumnPx(rawEnd, pageWidthPx) ?? rawEnd);
 			this.#rule(
 				page,
-				{ ...first, widthPx: end - start },
+				{ ...underlined(first), widthPx: end - start },
 				start,
 				baseline + rule.offset,
 				rule.width,

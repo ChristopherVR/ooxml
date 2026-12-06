@@ -745,7 +745,15 @@ export function adaptDocumentModel(
 		}
 		if (reviewStyle) adapted.reviewStyle = reviewStyle;
 		if (run.positionalTab) adapted.positionalTab = run.positionalTab;
-		if (formatting.underline) adapted.underline = true;
+		if (formatting.underline) {
+			adapted.underline = true;
+			const underlineColor =
+				(formatting.underlineColorTheme && model.theme
+					? resolveThemeColorReference(formatting.underlineColorTheme, model.theme)
+					: undefined) ?? formatting.underlineColor;
+			if (underlineColor && HEX_COLOR_RE.test(underlineColor))
+				adapted.underlineColor = underlineColor;
+		}
 		if (formatting.strike || formatting.doubleStrike) adapted.strike = true;
 		if (run.break) adapted.breakAfter = run.break;
 		if (script) adapted.script = script;

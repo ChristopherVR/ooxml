@@ -24,7 +24,11 @@ import {
 	mergeDefined,
 } from './style-inheritance';
 import { mergeTabStops, parseTabStops } from './tab-stops';
-import { parseParagraphBorders, parseParagraphShadingFill } from './table-borders';
+import {
+	parseParagraphBorders,
+	parseParagraphShadingFill,
+	parseShadingThemeFill,
+} from './table-borders';
 import { alignFromJustification, parseJustification } from './paragraph-alignment';
 import { definedProps } from './defined-props';
 import { twips } from './units';
@@ -127,6 +131,8 @@ export function parseFormatting(pPr: XmlElement | undefined): ParagraphFormattin
 	const pattern = parsePercentageShading(shadingElement);
 	if (pattern) result.percentageShading = pattern;
 	if (shading) result.shadingFill = shading;
+	const themeFill = parseShadingThemeFill(shadingElement);
+	if (themeFill) result.shadingThemeFill = themeFill;
 	const tabStops = parseTabStops(first(pPr, 'tabs'));
 	if (tabStops.length) result.tabStops = tabStops;
 	const spacing = first(pPr, 'spacing');
@@ -233,6 +239,12 @@ function mergeParagraphFormatting(
 		delete merged.percentageShading;
 	if (override.percentageShading !== undefined && override.shadingFill === undefined)
 		delete merged.shadingFill;
+	// One `w:shd` replaces the inherited one whole: a direct fill drops an inherited theme fill.
+	if (
+		(override.shadingFill !== undefined || override.percentageShading !== undefined) &&
+		override.shadingThemeFill === undefined
+	)
+		delete merged.shadingThemeFill;
 	const tabStops = mergeTabStops(base.tabStops, override.tabStops);
 	if (tabStops) merged.tabStops = tabStops;
 	else delete merged.tabStops;
@@ -317,6 +329,7 @@ export function resolveParagraphFormatting(
 		'frame',
 		'borders',
 		'shadingFill',
+		'shadingThemeFill',
 		'percentageShading',
 	];
 	for (const key of keys) {

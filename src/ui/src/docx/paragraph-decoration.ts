@@ -56,6 +56,7 @@ export function setShading(view: EditorView, value: string | null): boolean {
 			tr = tr.setNodeMarkup(pos, undefined, {
 				...node.attrs,
 				shadingFill: value ? value.toUpperCase() : null,
+				shadingThemeFill: null,
 				percentageShading: null,
 			});
 	}
@@ -180,6 +181,11 @@ export function applyBordersAndShading(view: EditorView, settings: BordersAndSha
 			...node.attrs,
 			borders: Object.keys(borders).length ? borders : null,
 			shadingFill: fill,
+			// An unchanged fill keeps its theme colour; a new one replaces it.
+			shadingThemeFill:
+				fill === (asHex(node.attrs.shadingFill)?.toUpperCase() ?? null)
+					? (node.attrs.shadingThemeFill ?? null)
+					: null,
 			percentageShading: null,
 		});
 	}

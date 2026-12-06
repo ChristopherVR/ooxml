@@ -81,6 +81,8 @@ export interface LayoutRun {
 	/** `w:ptab`: the run's tabs go to a fixed point of the line, whatever the tab stops. */
 	positionalTab?: TextRun['positionalTab'];
 	underline?: boolean;
+	/** `w:u/@w:color` (or its theme colour), when the underline is not drawn in the text colour. */
+	underlineColor?: string;
 	strike?: boolean;
 	/**
 	 * The East Asian language whose kinsoku set governs this run's characters (from the resolved

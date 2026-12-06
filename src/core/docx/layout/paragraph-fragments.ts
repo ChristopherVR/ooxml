@@ -33,6 +33,7 @@ function runStyleTemplate(run: LayoutRun): RunFragmentStyle {
 	if (run.reviewStyle) style.reviewStyle = run.reviewStyle;
 	if (run.mergeField) style.mergeField = true;
 	if (run.underline) style.underline = true;
+	if (run.underlineColor) style.underlineColor = run.underlineColor;
 	if (run.strike) style.strike = true;
 	return style;
 }

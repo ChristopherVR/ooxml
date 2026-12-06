@@ -60,6 +60,18 @@ export function runFormattingCss(
 			? safeColor(resolveThemeColorReference(formatting.colorTheme, theme))
 			: undefined) ?? safeColor(formatting.color);
 	if (color) css.push(`color:${color}`);
+	// Theme references repaint with the document theme; their cached colours sit on the marks.
+	if (theme) {
+		const underline =
+			formatting.underline &&
+			formatting.underlineColorTheme &&
+			safeColor(resolveThemeColorReference(formatting.underlineColorTheme, theme));
+		if (underline) css.push(`text-decoration-color:${underline}`);
+		const shading =
+			formatting.shadingThemeFill &&
+			safeColor(resolveThemeColorReference(formatting.shadingThemeFill, theme));
+		if (shading) css.push(`background-color:${shading}`);
+	}
 	if (formatting.characterSpacingTwips !== undefined)
 		css.push(`letter-spacing:${formatting.characterSpacingTwips / 20}pt`);
 	// Direct position lives on its mark, including in read-only previews. Applying it to an inner

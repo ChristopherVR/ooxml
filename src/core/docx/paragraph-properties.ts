@@ -16,7 +16,11 @@ import {
 	parseFrameProperties,
 	parseOutlineLevel,
 } from './paragraph-styles';
-import { parseParagraphBorders, parseParagraphShadingFill } from './table-borders';
+import {
+	parseParagraphBorders,
+	parseParagraphShadingFill,
+	parseShadingThemeFill,
+} from './table-borders';
 
 export type DirectParagraphProperties = Omit<
 	Paragraph,
@@ -81,6 +85,8 @@ export function parseDirectParagraphProperties(
 	const pattern = parsePercentageShading(shadingElement);
 	if (pattern) paragraph.percentageShading = pattern;
 	if (shading) paragraph.shadingFill = shading;
+	const themeFill = parseShadingThemeFill(shadingElement);
+	if (themeFill) paragraph.shadingThemeFill = themeFill;
 	const tabStops = parseTabStops(properties.get('tabs'));
 	if (tabStops.length) paragraph.tabStops = tabStops;
 	const spacing = properties.get('spacing');

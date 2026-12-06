@@ -167,7 +167,7 @@ export interface TextRun {
 	revision?: Revision;
 	/** IDs of comments whose range covers this run. */
 	commentIds?: string[];
-	/** Direct `w:color/@w:themeColor` (+ themeTint/themeShade); resolution happens in a separate layer. */
+	/** Direct `w:color/@w:themeColor` (+ themeTint/themeShade); drawn in the document theme, wins over `color`. */
 	colorTheme?: ThemeColorReference;
 	/** Character style reference (`w:rStyle/@w:val`); preserved and editable, not flattened. */
 	style?: string;
@@ -182,6 +182,8 @@ export interface TextRun {
 	/** Non-single underline style, e.g. `double`/`wave`; `underline` stays the simple on/off toggle. */
 	underlineStyle?: WordUnderlineStyle;
 	underlineColor?: string;
+	/** `w:u/@w:themeColor` (+ themeTint/themeShade); wins over the cached `underlineColor`. */
+	underlineColorTheme?: ThemeColorReference;
 	/** `w:spacing/@w:val` character spacing, in twips (positive expands, negative condenses). */
 	characterSpacingTwips?: SignedTwips;
 	/** `w:snapToGrid`: characters follow the section's pitch when enabled. */

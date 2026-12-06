@@ -74,6 +74,7 @@ export function validateRun(c: Checker, run: TextRun): void {
 	c.hex('underlineColor', run.underlineColor);
 	validateThemeReference(c, 'colorTheme', run.colorTheme);
 	validateThemeReference(c, 'shadingThemeFill', run.shadingThemeFill);
+	validateThemeReference(c, 'underlineColorTheme', run.underlineColorTheme);
 	c.enum('underlineStyle', run.underlineStyle, isStUnderline, 'ST_Underline');
 	if (run.highlight !== undefined && !isStHighlightColor(run.highlight))
 		c.fail(

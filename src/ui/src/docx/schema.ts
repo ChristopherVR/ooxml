@@ -190,6 +190,8 @@ export const schema = new Schema({
 				/** `w:pBdr` (object) and shading fill; read-only, drawn around the paragraph. */
 				borders: { default: null },
 				shadingFill: { default: null },
+				/** `w:shd/@w:themeFill` (+ tint/shade) as an object; drawn in the document theme. */
+				shadingThemeFill: { default: null },
 				percentageShading: { default: null },
 				/** Custom tab stops (`w:tabs`) as an array; kept for saving, not rendered at their positions. */
 				tabStops: { default: null },

@@ -131,6 +131,8 @@ export interface Paragraph {
 	borders?: import('./table-model').ParagraphBorders;
 	/** `w:shd/@w:fill` as `#rrggbb`, or `auto` to clear inherited shading. */
 	shadingFill?: string;
+	/** `w:shd/@w:themeFill` (+ tint/shade); it wins over the cached `shadingFill`. */
+	shadingThemeFill?: import('./theme-model').ThemeColorReference;
 	percentageShading?: import('./percentage-shading').PercentageShading;
 	/**
 	 * Bookmark names starting in this paragraph (`w:bookmarkStart/@w:name`). A name added here
@@ -192,6 +194,7 @@ export type ParagraphFormatting = Pick<
 	| 'frame'
 	| 'borders'
 	| 'shadingFill'
+	| 'shadingThemeFill'
 	| 'percentageShading'
 	| 'tabStops'
 >;

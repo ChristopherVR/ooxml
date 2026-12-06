@@ -1,6 +1,7 @@
 import type { DocumentModel, ParagraphFormatting } from '../index';
 import { paragraphBorderJoins, groupedBorderSides } from '../paragraph-border-groups';
 import { percentageShadingColor } from '../percentage-shading';
+import { resolveThemeColorReference } from '../theme-color';
 import { border, cssHex } from './adapt-table';
 import type {
 	LayoutBlock,
@@ -101,9 +102,11 @@ export function paragraphBox(
 		if (side === 'between') betweenBorder = resolved;
 		else borders[side] = resolved;
 	}
-	const shading = cssHex(
-		percentageShadingColor(formatting.shadingFill, formatting.percentageShading),
-	);
+	const fill =
+		(formatting.shadingThemeFill && theme
+			? resolveThemeColorReference(formatting.shadingThemeFill, theme)
+			: undefined) ?? formatting.shadingFill;
+	const shading = cssHex(percentageShadingColor(fill, formatting.percentageShading));
 	return {
 		...(Object.keys(borders).length ? { borders } : {}),
 		...(shading ? { shading } : {}),

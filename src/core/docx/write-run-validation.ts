@@ -79,7 +79,7 @@ const allowedRunPropertyAttributes: Record<string, string[]> = {
 	w: ['val'],
 	kern: ['val'],
 	position: ['val'],
-	u: ['val', 'color'],
+	u: ['val', 'color', 'themeColor', 'themeTint', 'themeShade'],
 	color: ['val', 'themeColor', 'themeTint', 'themeShade'],
 	bdr: ['val', 'sz', 'space', 'color', 'themeColor', 'themeTint', 'themeShade'],
 	shd: ['val', 'fill', 'color', 'themeFill', 'themeFillTint', 'themeFillShade'],

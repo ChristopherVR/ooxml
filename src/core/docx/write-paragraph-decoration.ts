@@ -44,14 +44,27 @@ function updateShading(
 	base?: Paragraph,
 ): void {
 	const samePattern = base && sameJson(paragraph.percentageShading, base.percentageShading);
-	if (samePattern && paragraph.shadingFill === base?.shadingFill) return;
+	if (
+		samePattern &&
+		paragraph.shadingFill === base?.shadingFill &&
+		sameJson(paragraph.shadingThemeFill, base?.shadingThemeFill)
+	)
+		return;
 	for (const element of children(props, 'shd')) props.removeChild(element);
 	const pattern = samePattern ? undefined : paragraph.percentageShading;
-	if (!paragraph.shadingFill && !pattern) return;
+	const theme = paragraph.shadingThemeFill;
+	if (!paragraph.shadingFill && !pattern && !theme) return;
 	const shd = makeW(doc, 'shd');
 	shd.setAttributeNS(WORD_NS, 'w:val', pattern?.pattern ?? 'clear');
 	shd.setAttributeNS(WORD_NS, 'w:color', wordColor(pattern?.color));
 	shd.setAttributeNS(WORD_NS, 'w:fill', wordColor(paragraph.shadingFill));
+	if (theme) {
+		shd.setAttributeNS(WORD_NS, 'w:themeFill', theme.token);
+		if (theme.tint !== undefined)
+			shd.setAttributeNS(WORD_NS, 'w:themeFillTint', fractionToThemeByte(theme.tint));
+		if (theme.shade !== undefined)
+			shd.setAttributeNS(WORD_NS, 'w:themeFillShade', fractionToThemeByte(theme.shade));
+	}
 	props.appendChild(shd);
 }
 

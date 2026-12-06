@@ -56,6 +56,9 @@ export function paragraphFromAttrs(attrs: Attrs, id: string, runs: TextRun[]): P
 			? { percentageShading: structuredClone(attrs.percentageShading) }
 			: {}),
 		...(attrs.shadingFill ? { shadingFill: attrs.shadingFill } : {}),
+		...(attrs.shadingThemeFill
+			? { shadingThemeFill: structuredClone(attrs.shadingThemeFill) }
+			: {}),
 		...(attrs.bookmarks?.length ? { bookmarks: [...attrs.bookmarks] } : {}),
 		...(attrs.permissions?.length ? { permissions: structuredClone(attrs.permissions) } : {}),
 		...(attrs.contentControl ? { contentControl: structuredClone(attrs.contentControl) } : {}),
@@ -108,6 +111,7 @@ export function paragraphAttrs(paragraph: Paragraph): Attrs {
 		frame: paragraph.frame ?? null,
 		borders: paragraph.borders ?? null,
 		shadingFill: paragraph.shadingFill ?? null,
+		shadingThemeFill: paragraph.shadingThemeFill ?? null,
 		percentageShading: paragraph.percentageShading ?? null,
 		bookmarks: paragraph.bookmarks ?? [],
 		permissions: paragraph.permissions ?? null,

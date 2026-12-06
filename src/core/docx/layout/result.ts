@@ -37,6 +37,7 @@ export interface LayoutFragment {
 	reviewStyle?: NonNullable<import('./input').LayoutRun['reviewStyle']>;
 	mergeField?: true;
 	underline?: boolean;
+	underlineColor?: string;
 	strike?: boolean;
 	script?: 'super' | 'sub';
 	/** Top of the fragment's text box within the line, placing its baseline on the line's. */

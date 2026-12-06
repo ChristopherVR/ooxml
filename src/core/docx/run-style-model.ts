@@ -10,6 +10,7 @@ export type RunFormatting = Pick<
 	| 'underline'
 	| 'underlineStyle'
 	| 'underlineColor'
+	| 'underlineColorTheme'
 	| 'strike'
 	| 'doubleStrike'
 	| 'caps'

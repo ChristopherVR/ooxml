@@ -142,6 +142,14 @@ function parseIndexedRunProperties(
 			result.underlineStyle = underlineValue;
 		const color = parseRgbColor(getW(underline, 'color'));
 		if (color) result.underlineColor = color;
+		const theme = enumValue(isStThemeColor, getW(underline, 'themeColor'), 'w:themeColor');
+		if (theme) {
+			result.underlineColorTheme = { token: theme };
+			const tint = parseTintShade(getW(underline, 'themeTint'));
+			const shade = parseTintShade(getW(underline, 'themeShade'));
+			if (tint !== undefined) result.underlineColorTheme.tint = tint;
+			if (shade !== undefined) result.underlineColorTheme.shade = shade;
+		}
 	}
 	const highlight = enumValue(
 		isStHighlightColor,

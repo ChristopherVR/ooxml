@@ -222,6 +222,7 @@ function convertParagraphNode(
 		JSON.stringify(previous.percentageShading ?? null) ===
 			JSON.stringify(node.attrs.percentageShading ?? null) &&
 		(previous.shadingFill ?? null) === (node.attrs.shadingFill ?? null) &&
+		sameJson(previous.shadingThemeFill ?? null, node.attrs.shadingThemeFill ?? null) &&
 		sameJson(previous.bookmarks ?? [], node.attrs.bookmarks ?? []) &&
 		sameBookmarkAnchors(previous, node, runs) &&
 		sameJson(previous.permissions ?? null, node.attrs.permissions ?? null) &&
