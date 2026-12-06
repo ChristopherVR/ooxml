@@ -1792,12 +1792,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** Theme-coloured paragraph shading and underline colours repaint with the document
       theme in the editor, Print Layout and PDF, and are saved as theme references
       (`docx/theme-colored-decorations.test.ts`, 2026-12-06).
-- [ ] **P2** The Theme Colors of the font, shading and border colour pickers are always the Office
-      theme's and apply fixed colours; Word shows the document theme and stores a theme reference
-      (`w:themeColor` + tint/shade) that follows a later Design tab change.
-- [ ] **P3** After a Design tab theme change, saving keeps the old cached `w:val`/`w:fill` of
-      untouched theme references; Word rewrites them. Word itself re-resolves on open, other
-      readers show the old colours.
+- [x] **P2** The Theme Colors of the Font Color, Underline color, Shading and Table Shading
+      pickers show the document theme and store a theme reference (`w:themeColor` or `w:themeFill`
+      with the tint or shade byte Word writes, 255 x (100 - N) / 100 rounded, as 2,744 Word-saved
+      documents carry them) that follows a later Design tab change (`docx/theme-picker.test.ts`,
+      `e2e/docx/theme-color-picker.spec.ts`, 2026-12-06).
+- [ ] **P3** The Font dialog's colours, the Borders and Shading dialog's pen and fill colours and
+      Page Color still apply fixed colours, with no theme reference.
+- [x] **P3** After a theme change, saving rewrites the cached `w:val`, `w:color` and `w:fill` of
+      every theme reference in every part, as Word 16 does (`docx/theme-cache-refresh.test.ts`,
+      values from Word through `DocumentTheme.ThemeColorScheme`, 2026-12-06).
 - [x] **P2** Save as PDF paints the solid page colour behind content in both the headless and
       browser exports. Evidence: `export-pdf-graphics.test.ts` and both solid-background
       documents in the Word PDF corpus.
