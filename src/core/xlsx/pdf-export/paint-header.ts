@@ -12,9 +12,11 @@ import {
 import type { Font, ThemePalette } from '../model';
 import {
 	pageHeaderFooter,
+	parseHeaderFooter,
 	renderHeaderFooterRuns,
 	PRINT_MARGINS,
 	type HeaderFooterContext,
+	type PageSetup,
 	type PrintLayout,
 	type Worksheet,
 } from '..';
@@ -49,12 +51,27 @@ function headerFallbackInk(
 	};
 }
 
+/** Whether any header or footer of the page setup shows the page count (`&N`). */
+export function countsPages(setup: PageSetup): boolean {
+	const bands = [setup.header, setup.footer];
+	if (setup.differentFirst) bands.push(setup.firstHeader, setup.firstFooter);
+	if (setup.differentOddEven) bands.push(setup.evenHeader, setup.evenFooter);
+	return bands.some(
+		(band) =>
+			!!band &&
+			Object.values(parseHeaderFooter(band).sections).some((tokens) =>
+				tokens.some((token) => token.type === 'field' && token.field === 'pages'),
+			),
+	);
+}
+
 export function paintPrintHeaders(
 	page: PdfVectorPage,
 	sheet: Worksheet,
 	layout: PrintLayout,
 	physicalPage: number,
-	context: Omit<HeaderFooterContext, 'page' | 'pages' | 'sheet'>,
+	/** `pages` is the page count of the whole export, by default the sheet's. */
+	context: Omit<HeaderFooterContext, 'page' | 'pages' | 'sheet'> & { pages?: number },
 	fonts: PdfFontSet,
 	warn: (message: string) => void,
 	calcProfile = false,
@@ -120,7 +137,12 @@ export function paintPrintHeaders(
 		if (!bands[kind]) continue;
 		const { sections } = renderHeaderFooterRuns(
 			bands[kind],
-			{ ...context, page: number, pages: Math.max(1, layout.pages.length), sheet: sheet.name },
+			{
+				...context,
+				page: number,
+				pages: context.pages ?? Math.max(1, layout.pages.length),
+				sheet: sheet.name,
+			},
 			{ separateFields: calcProfile },
 		);
 		for (const alignment of ['left', 'center', 'right'] as const) {
