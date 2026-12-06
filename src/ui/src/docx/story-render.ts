@@ -13,13 +13,12 @@ import {
 	EMU_PER_PIXEL,
 	type Block,
 	type DocumentModel,
-	type PicturePlacement,
 	type ReviewDisplayMode,
 	type ShapeSpec,
 	type TextBoxContent,
 	type ThemeCatalog,
 } from 'ooxml-core/docx';
-import { paragraphAttrs, placementClass } from 'ooxml-core/docx/ui';
+import { paragraphAttrs } from 'ooxml-core/docx/ui';
 import { schema } from './schema';
 import { runToInlineNodes } from './run-adapter';
 import { stylePreviewRuns } from './preview-run-styles';
@@ -228,18 +227,6 @@ export function textBoxContentElement(
 	return element;
 }
 
-/** Whether a floating shape in front of or behind text can sit at its offsets inside its paragraph. */
-function absolute(placement: PicturePlacement | undefined): placement is PicturePlacement {
-	return (
-		placement?.wrap === 'none' &&
-		(placement.relativeFromV === undefined ||
-			placement.relativeFromV === 'paragraph' ||
-			placement.relativeFromV === 'line') &&
-		placement.align === undefined &&
-		placement.alignV === undefined
-	);
-}
-
 /**
  * Draws a shape node into its frame (`dom`) and drawing holder: wrapping classes, offsets, size, the
  * geometry as SVG and, for a text box, its paragraphs over it.
@@ -256,23 +243,16 @@ export function paintShape(
 	pictureUrl?: PictureSource,
 ): void {
 	const spec = parse<ShapeSpec>(node.attrs.shape);
-	const placement = parse<PicturePlacement>(node.attrs.placement);
 	const content = parse<TextBoxContent>(node.attrs.textBoxContent);
 	const width = Number(node.attrs.widthPx);
 	const height = Number(node.attrs.heightPx);
-	const anchored = Boolean(node.attrs.anchored);
-	const classes = ['dve-shape', selected ? 'dve-shape-selected' : ''];
-	if (anchored && absolute(placement)) {
-		classes.push('dve-shape-floating');
-		if (placement.behindText) classes.push('dve-shape-behind');
-		dom.style.left = `${placement.offsetXPx ?? 0}px`;
-		dom.style.top = `${placement.offsetYPx ?? 0}px`;
-	} else {
-		dom.style.left = '';
-		dom.style.top = '';
-		if (anchored) classes.push(placementClass(JSON.stringify(placement ?? {})));
+	// A floating shape or text box sits where its anchor puts it, as a floating picture does.
+	placePicture(dom, node, ['dve-shape', selected ? 'dve-shape-selected' : '']);
+	// In front of or behind the text: the classes the arrange commands and styles know it by.
+	if (dom.classList.contains('dve-float-absolute')) {
+		dom.classList.add('dve-shape-floating');
+		dom.classList.toggle('dve-shape-behind', dom.classList.contains('dve-float-behind'));
 	}
-	dom.className = classes.filter(Boolean).join(' ');
 	dom.dataset.shapePreset = spec?.preset ?? '';
 	dom.style.width = `${width}px`;
 	dom.style.height = `${height}px`;

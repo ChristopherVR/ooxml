@@ -1,3 +1,4 @@
+import { pageAnchorPlugin } from './page-anchor-plugin';
 import { applyParagraphFormat } from './paragraph-format';
 import { createRuler } from './ruler';
 import { syncRuler } from './ruler-sync';
@@ -252,6 +253,7 @@ export class InsertController {
 	plugins(): Plugin[] {
 		return [
 			shapeDrawPlugin(this.shapeTool),
+			pageAnchorPlugin(),
 			...this.equations.plugins(),
 			pictureClipboardPlugin(
 				(view) => view === this.host.view(),

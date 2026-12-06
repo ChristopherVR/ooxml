@@ -160,6 +160,8 @@ export function applyPageStyles(paper: HTMLElement, model: DocumentModel, zoom: 
 		['--dve-margin-left', page.marginLeft],
 		['--dve-margin-right', page.marginRight],
 		['--dve-margin-top', page.marginTop],
+		['--dve-margin-bottom', page.marginBottom],
+		['--dve-page-height', page.height],
 	] as const)
 		paper.style.setProperty(name, `${value}px`);
 	paper.style.transform = 'none';

@@ -2,7 +2,8 @@
 // shadow, glow, soft edge and reflection, filled with the picture's own paint (its bytes, crop and
 // colour effects, `picturePaint`). Print Layout and the editing surface both draw pictures here.
 import { imageContentType, type DrawingFill } from 'ooxml-core/drawingml';
-import { docxPartOfHref, type InlineImage } from 'ooxml-core/docx';
+import { docxPartOfHref, type InlineImage, type PicturePlacement } from 'ooxml-core/docx';
+import { pageAnchorOf } from './page-anchor-plugin';
 import { applyPicture3d } from './picture-3d';
 import { pictureFloatStyle } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
@@ -53,6 +54,8 @@ const FLOAT_PROPERTIES = [
 	'margin-right',
 	'margin-top',
 	'margin-bottom',
+	'shape-outside',
+	'shape-margin',
 ] as const;
 
 /** The room Word keeps around an inline picture for its border and effects (`wp:effectExtent`). */
@@ -76,19 +79,42 @@ function effectExtentStyle(value: unknown): Record<string, string> {
 /**
  * Places a picture's frame on the editing surface: in line (with the room Word keeps for its
  * border and effects), or where its anchor puts it (`pictureFloatStyle`), in front of or behind
- * the text.
+ * the text. A floating shape or text box is placed the same way, with its own `base` classes.
  */
-export function placePicture(dom: HTMLElement, node: ProseMirrorNode): void {
+export function placePicture(
+	dom: HTMLElement,
+	node: ProseMirrorNode,
+	base: readonly string[] = ['dve-picture'],
+): void {
 	const float = node.attrs.anchored
 		? (pictureFloatStyle(node.attrs.placement, Number(node.attrs.widthPx)) ?? {
 				classes: [],
 				style: {},
 			})
-		: { classes: [], style: effectExtentStyle(node.attrs.inlineEffectExtentPx) };
-	dom.className = ['dve-picture', ...float.classes].join(' ');
+		: {
+				classes: [],
+				style: base.includes('dve-picture')
+					? effectExtentStyle(node.attrs.inlineEffectExtentPx)
+					: {},
+			};
+	dom.className = [...base, ...float.classes].filter(Boolean).join(' ');
 	// A wrapping change (or a move to in line) drops the old position.
 	for (const name of FLOAT_PROPERTIES) dom.style.removeProperty(name);
 	for (const [name, value] of Object.entries(float.style)) dom.style.setProperty(name, value);
+	// Against the page or its margins: the page-anchor plugin sets its top from its page.
+	const placement = node.attrs.anchored ? parsePlacement(node.attrs.placement) : undefined;
+	const anchor = placement && pageAnchorOf(placement, Number(node.attrs.heightPx));
+	if (anchor) dom.dataset.pageAnchor = JSON.stringify(anchor);
+	else delete dom.dataset.pageAnchor;
+}
+
+function parsePlacement(value: unknown): PicturePlacement | undefined {
+	if (typeof value !== 'string') return undefined;
+	try {
+		return JSON.parse(value) as PicturePlacement;
+	} catch {
+		return undefined;
+	}
 }
 
 /**

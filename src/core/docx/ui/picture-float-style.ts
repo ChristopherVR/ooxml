@@ -1,10 +1,11 @@
 // Where a floating picture sits on the editing surface (Draft view), which has no pages: its
 // horizontal position from `wp:positionH` (offset, percentage or alignment against the column,
 // margins or page) as CSS lengths from the anchor paragraph's left edge, its vertical offset from
-// the paragraph (or, for page and margin anchors, from the top margin, which is exact for an
-// anchor on the first page), and in front of or behind the text for `wrapNone`. The page geometry
+// the paragraph (for page and margin anchors the UI's page-anchor plugin then sets the top from the
+// page the paragraph has flowed onto), and in front of or behind the text for `wrapNone`. The page geometry
 // comes from the paper's `--dve-page-width` and `--dve-margin-*` properties. Print Layout and PDF
-// export place every anchor exactly; this is the editing surface's approximation of them.
+// export place every anchor exactly; this is the editing surface's approximation of them. Tight and
+// Through wrapping follow the authored wrap polygon through CSS `shape-outside`.
 import type { PicturePlacement } from '../inline-model';
 
 export interface PictureFloatStyle {
@@ -47,7 +48,8 @@ export function pictureLeft(placement: PicturePlacement, widthPx: number): strin
 	}
 	if (placement.offsetXPercent !== undefined)
 		return `calc(${area.left} + ${area.width} * ${placement.offsetXPercent / 100})`;
-	return `calc(${area.left} + ${px(placement.offsetXPx ?? 0)})`;
+	const offset = px(placement.offsetXPx ?? 0);
+	return area.left === '0px' ? offset : `calc(${area.left} + ${offset})`;
 }
 
 /** The picture's top edge from the anchor paragraph's top edge, as a CSS length. */
@@ -96,6 +98,17 @@ export function pictureFloatStyle(value: unknown, widthPx: number): PictureFloat
 			style: { 'margin-left': left, 'margin-top': marginTop, 'margin-bottom': marginBottom },
 		};
 	const sides = placement.wrapSidesPx ?? { left: 12, right: 12 };
+	// Tight and Through wrap around the authored outline, kept its distance away (CSS shapes).
+	const polygon =
+		(placement.wrap === 'tight' || placement.wrap === 'through') && placement.wrapPolygon;
+	const outline: Record<string, string> = polygon
+		? {
+				'shape-outside': `polygon(${polygon.vertices
+					.map(({ x, y }) => `${Math.round(x * 10000) / 100}% ${Math.round(y * 10000) / 100}%`)
+					.join(', ')}) content-box`,
+				'shape-margin': px(Math.max(polygon.leftPx, polygon.rightPx)),
+			}
+		: {};
 	// The side the picture is nearer to: its centre in the right half (of a 6.5 in column, or an
 	// 8.5 in page) floats it right.
 	const middle = placement.relativeFrom === 'page' ? 408 : 312;
@@ -114,6 +127,7 @@ export function pictureFloatStyle(value: unknown, widthPx: number): PictureFloat
 					'margin-left': px(sides.left),
 					'margin-top': marginTop,
 					'margin-bottom': marginBottom,
+					...outline,
 				},
 			}
 		: {
@@ -123,6 +137,7 @@ export function pictureFloatStyle(value: unknown, widthPx: number): PictureFloat
 					'margin-right': px(sides.right),
 					'margin-top': marginTop,
 					'margin-bottom': marginBottom,
+					...outline,
 				},
 			};
 }

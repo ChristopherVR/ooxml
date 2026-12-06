@@ -9,7 +9,7 @@ describe('pictureFloatStyle', () => {
 	it('puts a picture in front of the text at its offset from the column', () => {
 		expect(style({ wrap: 'none', relativeFrom: 'column', offsetXPx: 200, offsetYPx: 30 })).toEqual({
 			classes: ['dve-float-absolute', 'dve-float-front'],
-			style: { left: 'calc(0px + 200px)', top: '30px' },
+			style: { left: '200px', top: '30px' },
 		});
 	});
 
@@ -42,13 +42,36 @@ describe('pictureFloatStyle', () => {
 		});
 		expect(left?.classes).toEqual(['dve-float-side', 'dve-float-side-left']);
 		expect(left?.style).toMatchObject({
-			'margin-left': 'calc(0px + 40px)',
+			'margin-left': '40px',
 			'margin-right': '16px',
 			'margin-top': '10px',
 		});
 		const right = style({ wrap: 'tight', relativeFrom: 'column', offsetXPx: 500 });
 		expect(right?.classes).toEqual(['dve-float-side', 'dve-float-side-right']);
-		expect(right?.style['margin-right']).toBe('calc(100% - calc(0px + 500px) - 100px)');
+		expect(right?.style['margin-right']).toBe('calc(100% - 500px - 100px)');
+	});
+
+	it('wraps Tight and Through text around the authored wrap polygon', () => {
+		const tight = style({
+			wrap: 'tight',
+			relativeFrom: 'column',
+			offsetXPx: 0,
+			wrapPolygon: {
+				vertices: [
+					{ x: 0, y: 0 },
+					{ x: 0.5, y: 1 },
+					{ x: 1, y: 0 },
+				],
+				leftPx: 12,
+				rightPx: 12,
+			},
+		});
+		expect(tight?.style).toMatchObject({
+			'shape-outside': 'polygon(0% 0%, 50% 100%, 100% 0%) content-box',
+			'shape-margin': '12px',
+		});
+		// Square wrapping keeps the box.
+		expect(style({ wrap: 'square', offsetXPx: 0 })?.style['shape-outside']).toBeUndefined();
 	});
 
 	it('gives top and bottom wrapping a line of its own at its position', () => {
