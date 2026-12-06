@@ -228,7 +228,7 @@ export class OfficeUiSelect extends OfficeElement {
 		const view = this.ownerDocument.defaultView;
 		this.ownerDocument.addEventListener('pointerdown', this.onOutside, true);
 		view?.addEventListener('resize', this.position);
-		view?.addEventListener('scroll', this.position, true);
+		view?.addEventListener('scroll', this.onScroll, true);
 	}
 
 	private closePopup(): void {
@@ -242,11 +242,33 @@ export class OfficeUiSelect extends OfficeElement {
 		}
 		this.ownerDocument.removeEventListener('pointerdown', this.onOutside, true);
 		view?.removeEventListener('resize', this.position);
-		view?.removeEventListener('scroll', this.position, true);
+		view?.removeEventListener('scroll', this.onScroll, true);
 	}
 
 	private readonly onOutside = (event: Event): void => {
 		if (!event.composedPath().includes(this)) this.close();
+	};
+
+	/**
+	 * A scroll that carries the trigger out of its scroll container's visible area closes the
+	 * list, as a native select does, rather than leaving it floating over the ribbon; any other
+	 * scroll re-places it. Scrolling inside the list itself changes nothing.
+	 */
+	private readonly onScroll = (event: Event): void => {
+		const { menu, trigger } = this;
+		if (!this.open || !menu || !trigger) return;
+		const source = event.target;
+		if (source === this || (source instanceof Node && (source === menu || menu.contains(source))))
+			return;
+		if (source instanceof Element && composedContains(source, this)) {
+			const box = trigger.getBoundingClientRect();
+			const clip = source.getBoundingClientRect();
+			if (box.top < clip.top - 1 || box.bottom > clip.bottom + 1) {
+				this.close();
+				return;
+			}
+		}
+		this.position();
 	};
 
 	private readonly position = (): void => {
@@ -437,3 +459,12 @@ export class OfficeUiSelect extends OfficeElement {
 }
 
 export const defineSelect = definer('office-ui-select', () => OfficeUiSelect);
+
+/** `ancestor` contains `node` across shadow-root boundaries. */
+function composedContains(ancestor: Element, node: Node): boolean {
+	for (let current: Node | null = node; current;) {
+		if (current === ancestor) return true;
+		current = current instanceof ShadowRoot ? current.host : current.parentNode;
+	}
+	return false;
+}
