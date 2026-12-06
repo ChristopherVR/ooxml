@@ -192,6 +192,17 @@ export function buildHomePanel(panels: Map<string, HTMLElement>): void {
 					{ inline: true },
 				),
 			),
+			// Icon-only, as Word keeps Insert Cells, Delete Cells and Delete Table off the group's face
+			// (its launcher and Delete menu): captions here would fold Cell Size at 1280 pixels.
+			stack(
+				tool('Insert cells', 'insertCells', { type: 'formatDialog', kind: 'insertCells' }),
+				tool('Delete cells', 'deleteCells', { type: 'formatDialog', kind: 'deleteCells' }),
+				tool('Delete table', 'deleteTable', { type: 'tableEdit', key: 'deleteTable' }),
+			),
+		),
+		// Word's Merge group: Merge Cells and Split Cells (Split Table is not supported).
+		group(
+			'Merge',
 			stack(
 				tool(
 					'Merge cells',
@@ -205,18 +216,6 @@ export function buildHomePanel(panels: Map<string, HTMLElement>): void {
 					{ type: 'formatDialog', kind: 'splitCells' },
 					{ inline: true },
 				),
-				tool(
-					'Delete table',
-					'deleteTable',
-					{ type: 'tableEdit', key: 'deleteTable' },
-					{ inline: true },
-				),
-			),
-			// Icon-only, as Word keeps Insert Cells and Delete Cells off the group's face (its
-			// launcher and Delete menu): captions here would fold Cell Size at 1280 pixels.
-			stack(
-				tool('Insert cells', 'insertCells', { type: 'formatDialog', kind: 'insertCells' }),
-				tool('Delete cells', 'deleteCells', { type: 'formatDialog', kind: 'deleteCells' }),
 			),
 		),
 	);

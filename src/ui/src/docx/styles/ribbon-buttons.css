@@ -204,7 +204,8 @@
 	height: 22px;
 	padding: 1px 0;
 }
-.dve-table-ribbon-group .ribbon-stack button.ribbon-inline {
+/* Icon-only commands in a column (Insert Cells, Distribute Rows) keep the captioned rows' height. */
+.dve-table-ribbon-group .ribbon-stack button:is(.ribbon-inline, .ribbon-small) {
 	height: 22px;
 }
 /* Cell Size's boxes take their caption's width, so the box never covers the next commands. */

@@ -50,8 +50,22 @@ const draw = (
 	return control;
 };
 
-const command = (label: string, icon: RibbonIcon, key: SimpleTableKey) => {
-	const button = tool(label, icon, { type: 'tableTab', key }, { inline: true });
+/**
+ * A table command: a captioned small button, `large` (with an optional shorter caption), or
+ * `iconOnly`, its name then only the tooltip and accessible name.
+ */
+const command = (
+	label: string,
+	icon: RibbonIcon,
+	key: SimpleTableKey,
+	options: { large?: boolean; caption?: string; iconOnly?: boolean } = {},
+) => {
+	const look = options.large
+		? { large: true, ...(options.caption ? { caption: options.caption } : {}) }
+		: options.iconOnly
+			? {}
+			: { inline: true };
+	const button = tool(label, icon, { type: 'tableTab', key }, look);
 	button.dataset.tableCommand = key;
 	if (key === 'styles') button.setAttribute('aria-haspopup', 'listbox');
 	return button;
@@ -64,6 +78,7 @@ function menu<K extends string>(
 	getAction: (key: K) => TableTabAction,
 	key: TableTabAction['key'],
 	inline = false,
+	caption?: string,
 ) {
 	const control = menuSelect(
 		label,
@@ -73,7 +88,7 @@ function menu<K extends string>(
 			const option = choices.find(([id]) => id === value);
 			return getAction(option?.[0] ?? choices[0]![0]);
 		},
-		{ momentary: true, compact: false },
+		{ momentary: true, compact: false, ...(caption ? { caption } : {}) },
 	);
 	if (inline) control.classList.add('dve-table-inline-menu');
 	control.querySelector('select')!.dataset.tableCommand = key;
@@ -201,7 +216,7 @@ function layout(panel: HTMLElement) {
 	const gridlines = command('View Gridlines', 'gridlines', 'gridlines');
 	gridlines.setAttribute('aria-pressed', 'false');
 	panel.prepend(
-		// Word's Table group stacks Select, View Gridlines and Properties.
+		// Word's Table group stacks Select, View Gridlines and Properties, captioned Select.
 		group(
 			'Table',
 			stack(
@@ -217,6 +232,7 @@ function layout(panel: HTMLElement) {
 					(value) => ({ type: 'tableTab', key: 'select', value }),
 					'select',
 					true,
+					'Select',
 				),
 				gridlines,
 				tool(
@@ -251,9 +267,11 @@ function layout(panel: HTMLElement) {
 				size('height', 'Row Height (inches)', 'Height'),
 				size('width', 'Column Width (inches)', 'Width'),
 			),
+			// Icon-only, as Word's Cell Size shows them when the ribbon narrows: with captions the
+			// group alone is wider than the room it has at 1280 pixels.
 			stack(
-				command('Distribute Rows', 'rowAbove', 'distributeRows'),
-				command('Distribute Columns', 'columnLeft', 'distributeColumns'),
+				command('Distribute Rows', 'rowAbove', 'distributeRows', { iconOnly: true }),
+				command('Distribute Columns', 'columnLeft', 'distributeColumns', { iconOnly: true }),
 			),
 		),
 		group(
@@ -284,13 +302,15 @@ function layout(panel: HTMLElement) {
 			),
 			stack(textDirectionMenu(true), command('Cell Margins', 'table', 'margins')),
 		),
+		// Word's Data group: a large Sort beside a column of the other three commands.
 		group(
 			'Table Data',
+			command('Sort Table', 'sort', 'sort', { large: true, caption: 'Sort' }),
 			stack(
 				command('Repeat Header Rows', 'rowAbove', 'repeat'),
 				command('Convert to Text', 'table', 'convert'),
+				command('Formula', 'table', 'formula'),
 			),
-			stack(command('Formula', 'table', 'formula'), command('Sort Table', 'table', 'sort')),
 		),
 	);
 }

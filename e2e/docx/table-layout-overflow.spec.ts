@@ -27,6 +27,20 @@ test('Table Layout folds lower-priority groups at 1280 pixels', async ({ page })
 	await expect
 		.poll(() => panel.evaluate((element) => element.scrollWidth - element.clientWidth))
 		.toBe(0);
+	// Only the groups Word folds first (Draw, Alignment, Data) fold here, and 60 pixels less still
+	// keeps the rest, so a wider system font (CI's DejaVu Sans) cannot fold Cell Size.
+	const width = await panel.evaluate((element) => {
+		const narrower = element.clientWidth - 60;
+		element.style.maxWidth = `${narrower}px`;
+		return narrower;
+	});
+	await expect(panel).toHaveAttribute('data-fitted-width', String(width));
+	for (const name of ['Table', 'Rows & Columns', 'Merge', 'Cell Size'])
+		await expect(panel.locator(`.ribbon-group[data-label="${name}"]`)).not.toHaveAttribute(
+			'data-collapsed',
+		);
+	await panel.evaluate((element) => element.style.removeProperty('max-width'));
+	await expect(panel).toHaveAttribute('data-fitted-width', String(width + 60));
 	await data.click();
 	await expect(editor.getByRole('button', { name: 'Formula', exact: true })).toBeEnabled();
 });

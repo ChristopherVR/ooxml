@@ -59,14 +59,15 @@ export const select = (
  * Word's dropdown command: an icon over a caption with a caret. The real `<select>` stays in the
  * DOM, transparent and covering the whole control, so the browser's native list opens on click,
  * assistive technology sees a combobox, and the editor keeps reading and writing `select.value`.
- * `compact` drops the caption, leaving an icon and caret (Word's Line and Paragraph Spacing).
+ * `compact` drops the caption, leaving an icon and caret (Word's Line and Paragraph Spacing);
+ * `caption` shows a shorter text than the name, which must contain it (Word's Select).
  */
 export const menuSelect = (
 	label: string,
 	icon: RibbonIcon,
 	values: Array<[string, string]>,
 	action: (value: string) => RibbonAction,
-	options: { compact?: boolean; momentary?: boolean; inline?: boolean } = {},
+	options: MenuOptions = {},
 ) => menuAround(select(label, values, action), label, icon, options);
 
 /**
@@ -93,12 +94,14 @@ export const splitInline = (
 	return wrap;
 };
 
+type MenuOptions = { compact?: boolean; momentary?: boolean; inline?: boolean; caption?: string };
+
 /** Wraps an existing select in the dropdown-command look (see `menuSelect`). */
 export const menuAround = (
 	control: HTMLSelectElement,
 	label: string,
 	icon: RibbonIcon,
-	options: { compact?: boolean; momentary?: boolean; inline?: boolean } = {},
+	options: MenuOptions = {},
 ) => {
 	const wrap = document.createElement('div');
 	wrap.className = 'ribbon-menu';
@@ -109,7 +112,7 @@ export const menuAround = (
 	wrap.append(ribbonIcon(icon, options.compact || options.inline ? 16 : 28));
 	if (!options.compact) {
 		const caption = document.createElement('span');
-		caption.textContent = label;
+		caption.textContent = options.caption ?? label;
 		wrap.append(caption);
 	}
 	wrap.append(ribbonIcon('caret', 12), control);

@@ -37,6 +37,7 @@ export const GROUP_ICONS: Readonly<Record<string, RibbonIcon>> = {
 	Page: 'pageSize',
 	Table: 'table',
 	'Rows & Columns': 'rowAbove',
+	Merge: 'mergeCells',
 	'Cell Size': 'rowAbove',
 	'Cell Alignment': 'alignCenter',
 	'Table Data': 'table',
@@ -62,11 +63,11 @@ const overflow = createRibbonOverflow({
 		(group.dataset.label === 'Add-ins' && panel.dataset.panel === 'Insert') ||
 		(panel.clientWidth >= 1600 && group.dataset.label === 'Arrange'),
 	// Table Layout folds as Word's does: Data and Alignment first, then Draw (Draw Table and
-	// Eraser), then Cell Size and the row and column commands, and the Select group last.
+	// Eraser), then Cell Size, Merge and the row and column commands, and the Select group last.
 	groupPriority: (group) => {
 		if (group.parentElement?.dataset.ribbonTab !== 'table-layout') return 0;
 		if (group.dataset.label === 'Cell Size') return 1;
-		if (group.dataset.label === 'Rows & Columns') return 2;
+		if (group.dataset.label === 'Rows & Columns' || group.dataset.label === 'Merge') return 2;
 		return group.dataset.label === 'Table' ? 3 : 0;
 	},
 });
