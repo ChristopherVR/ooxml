@@ -5,6 +5,7 @@
  * source: an accepted or rejected change is removed, a new one written with its snapshot (built
  * from the source XML and the prior fields it recorded for a change made in the editor).
  */
+import { writeResolvedCells } from './write-cell-revisions';
 import type { Revision, Table, TableCell } from './model';
 import { flatCells, flatRows } from './parse-content-control';
 import {
@@ -224,11 +225,11 @@ export function writeTrackedTable(
 	table: Table,
 	node: XmlElement,
 	base: Table | undefined,
-	write: () => XmlElement,
+	write: (table: Table) => XmlElement,
 ): XmlElement {
 	const changed = tablePropertyRevisionsChanged(table, base);
 	const source = changed ? (node.cloneNode(true) as XmlElement) : undefined;
-	const written = write();
+	const written = writeResolvedCells(doc, table, base, write);
 	if (changed) writeTablePropertyRevisions(doc, table, written, base, source);
 	return written;
 }

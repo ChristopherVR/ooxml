@@ -39,7 +39,11 @@ export interface Revision {
 		| 'tableChange'
 		| 'rowChange'
 		| 'cellChange'
-		| 'sectionChange';
+		| 'sectionChange'
+		// Tracked cell insertions, deletions and merges (`table-cell-revisions.ts`).
+		| 'cellInsert'
+		| 'cellDelete'
+		| 'cellMerge';
 	/**
 	 * For `moveFrom`/`moveTo`: the move this text belongs to. Both sides share `name` (from
 	 * `w:moveFromRangeStart`/`w:moveToRangeStart`); `rangeId` is that range marker's `w:id`.

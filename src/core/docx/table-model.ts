@@ -132,6 +132,11 @@ export interface TableCell {
 	sourceBlocks?: Block[];
 	/** `w:tcPr/w:tcPrChange`: a tracked cell-property formatting change. */
 	formatRevision?: import('./model-run').Revision;
+	/**
+	 * `w:cellIns`, `w:cellDel` or `w:cellMerge`: the cell's tracked insertion, deletion or merge
+	 * (a merge keeps the prior `verticalMerge` in `previousProperties`).
+	 */
+	cellRevision?: import('./model-run').Revision;
 }
 /** Which `tblStyle` conditional formatting regions apply, from `w:tblLook`. */
 export interface TableLook {

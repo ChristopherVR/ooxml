@@ -182,10 +182,10 @@ export function applyBlocks(
 		else
 			output.push(
 				old
-					? writeTrackedTable(doc, block, old, base?.type === 'table' ? base : undefined, () =>
+					? writeTrackedTable(doc, block, old, base?.type === 'table' ? base : undefined, (table) =>
 							writeTableContent(
 								doc,
-								block,
+								table,
 								old,
 								base?.type === 'table' ? base : undefined,
 								boundWriteParagraph,

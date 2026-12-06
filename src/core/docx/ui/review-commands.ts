@@ -16,6 +16,7 @@ import {
 	tablesWithPropertyRevisions,
 	tableRevisionResolver,
 } from './table-property-revision';
+import { cellMarkOf, cellMarkRanges, resolveCellMarks } from './table-cell-marks';
 import {
 	paragraphFormattingRevision,
 	resolveParagraphFormatting,
@@ -30,7 +31,10 @@ export interface RevisionRange {
 		| 'paragraphChange'
 		| 'paragraphMark'
 		| 'sectionChange'
-		| 'tableChange';
+		| 'tableChange'
+		| 'cellInsert'
+		| 'cellDelete'
+		| 'cellMerge';
 	/** The table of a "Formatted Table" change, mapped before applying a command. */
 	tablePos?: number;
 	/** Node position for a paragraph-format change, mapped before applying a command. */
@@ -94,8 +98,18 @@ export function collectRevisionRanges(doc: import('prosemirror-model').Node): Re
 			tablePos: pos,
 		});
 	}
+	// A marked cell (inserted, deleted or merged) comes before the changes inside it.
+	for (const cell of cellMarkRanges(doc)) {
+		const at = ranges.findIndex((range) => range.from >= cell.from);
+		ranges.splice(at < 0 ? ranges.length : at, 0, { ...cell, kind: cellMarkKind(doc, cell) });
+	}
 	return ranges;
 }
+
+/** The kind of the cell revision at `range`. */
+const cellMarkKind = (doc: Node, range: { from: number }) =>
+	cellMarkOf(doc.nodeAt(range.from - 1)!)!.kind as 'cellInsert' | 'cellDelete' | 'cellMerge';
+const CELL_MARKS = new Set<RevisionRange['kind']>(['cellInsert', 'cellDelete', 'cellMerge']);
 
 /** The ranges of one top-level block, positioned from its start. */
 function collectBlockRanges(block: Node): RevisionRange[] {
@@ -170,10 +184,13 @@ function collectBlockRanges(block: Node): RevisionRange[] {
 function revisionNear(view: EditorView): RevisionRange | undefined {
 	const { ranges } = reviewQuery(view.state.doc);
 	const { from, to } = view.state.selection;
-	// A change inside a table comes before the table's own "Formatted Table" change.
+	// A change inside a table or cell comes before the table's or cell's own change.
 	const at = ranges.filter((range) => range.from < to && range.to > from);
 	return (
-		at.find((range) => range.kind !== 'tableChange') ?? at[0] ?? ranges.find((r) => r.from >= to)
+		at.find((range) => range.kind !== 'tableChange' && !CELL_MARKS.has(range.kind)) ??
+		at.find((range) => range.kind !== 'tableChange') ??
+		at[0] ??
+		ranges.find((r) => r.from >= to)
 	);
 }
 
@@ -208,7 +225,7 @@ function linkedRanges(view: EditorView, range: RevisionRange): RevisionRange[] {
 function resolveRanges(view: EditorView, ranges: RevisionRange[], mode: 'accept' | 'reject') {
 	let tr = view.state.tr;
 	for (const range of ranges) {
-		if (range.kind === 'paragraphMark') continue;
+		if (range.kind === 'paragraphMark' || CELL_MARKS.has(range.kind)) continue;
 		if (range.kind === 'sectionChange') {
 			resolveSectionRevisions(tr, mode, new Set([range.id]));
 			continue;
@@ -251,6 +268,12 @@ function resolveRanges(view: EditorView, ranges: RevisionRange[], mode: 'accept'
 		.sort((a, b) => b.from - a.from))
 		if (range.paragraphPos !== undefined)
 			resolveParagraphMarkRange(tr, tr.mapping.map(range.paragraphPos), mode);
+	resolveCellMarks(
+		view,
+		tr,
+		ranges.filter((range) => CELL_MARKS.has(range.kind)),
+		mode,
+	);
 	return tr.setMeta(trackChangesPluginKey, { tracked: true });
 }
 

@@ -5,6 +5,11 @@ import { restoreParagraphFormatting } from './restore-paragraph-format';
 import { documentBlockLists } from './document-paragraphs';
 import { isEmptyParagraph } from './paragraph-content';
 import { tablePropertyRevisions } from './property-revisions';
+import {
+	cellRevisionEntries,
+	isCellRevisionKind,
+	resolveCellRevision,
+} from './table-cell-revisions';
 import { resolveProperties, sectionEntries } from './property-revision-entries';
 
 export interface RevisionEntry {
@@ -26,11 +31,17 @@ export interface RevisionEntry {
 	table?: { tableId: string };
 	/** A section's property change (`w:sectPrChange`): the index of the section. */
 	section?: { index: number };
+	/** A tracked cell insertion, deletion or merge (`w:cellIns`, `w:cellDel`, `w:cellMerge`). */
+	cell?: { tableId: string };
 }
 
 /** Formatting revisions: run, paragraph, table and section property changes. */
 export const isFormattingRevision = (kind: Revision['kind']): boolean =>
-	kind !== 'insert' && kind !== 'delete' && kind !== 'moveFrom' && kind !== 'moveTo';
+	kind !== 'insert' &&
+	kind !== 'delete' &&
+	kind !== 'moveFrom' &&
+	kind !== 'moveTo' &&
+	!isCellRevisionKind(kind);
 
 function paragraphsOf(blocks: Block[]): Paragraph[] {
 	const paragraphs: Paragraph[] = [];
@@ -72,6 +83,7 @@ function rowEntries(blocks: Block[]): Map<string, RevisionEntry[]> {
 						row: { tableId: block.id, index },
 					});
 			});
+			for (const [paragraphId, cells] of cellRevisionEntries([block])) add(paragraphId, cells[0]!);
 		}
 	return entries;
 }
@@ -247,6 +259,7 @@ function acceptOne(model: DocumentModel, id: string): DocumentModel {
 	const entry = findRevision(model, id);
 	if (!entry) throw new Error(`No revision with id ${id} was found.`);
 	if (entry.table || entry.section) return resolveProperties(model, entry, 'accept');
+	if (entry.cell) return resolveCellRevision(model, id, 'accept');
 	if (entry.row) return resolveRow(model, id, entry.kind === 'delete');
 	if (entry.kind === 'formatChange')
 		return updateRuns(model, id, (paragraph, runIndex) => {
@@ -275,6 +288,7 @@ function rejectOne(model: DocumentModel, id: string): DocumentModel {
 	const entry = findRevision(model, id);
 	if (!entry) throw new Error(`No revision with id ${id} was found.`);
 	if (entry.table || entry.section) return resolveProperties(model, entry, 'reject');
+	if (entry.cell) return resolveCellRevision(model, id, 'reject');
 	if (entry.row) return resolveRow(model, id, entry.kind === 'insert');
 	if (entry.kind === 'formatChange')
 		return updateRuns(model, id, (paragraph, index) =>

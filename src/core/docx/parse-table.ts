@@ -10,6 +10,7 @@ import type {
 } from './table-model';
 import type { Paragraph, Revision, Table } from './model';
 import { children, first, getW, type XmlElement, WORD_NS } from './xml';
+import { parseCellRevision } from './table-cell-revisions';
 import { canEditTableStructure, canRestructureTable } from './table-structure-check';
 import { MAX_GRID_SPAN, tableGrid } from './table-grid';
 import { withoutHorizontalMerges } from './table-hmerge';
@@ -160,6 +161,8 @@ function parseCell(
 	if (margins) result.margins = margins;
 	const cellFormatRevision = parsePropertyChange(props, 'tcPrChange', 'tcPr', 'cellChange');
 	if (cellFormatRevision) result.formatRevision = cellFormatRevision;
+	const cellRevision = parseCellRevision(props);
+	if (cellRevision) result.cellRevision = cellRevision;
 	const nested = children(cell, 'tbl').map(nestedPreview);
 	if (nested.length) result.nestedTables = nested;
 	if (nested.length) {

@@ -128,3 +128,5 @@ export * from './field-edits';
 export * from './field-links';
 export * from './paragraph-theme-colors';
 export * from '../theme-picker';
+export { paragraphMarkRevision } from './review-paragraph-marks';
+export * from './table-cell-marks';
