@@ -70,9 +70,28 @@ export function renderTimelineBar(
 }
 
 /**
- * A read-only row for one of the deck's own effect groups: no move buttons,
- * since it never moves on its own, but it stays a visible anchor an
- * editor-authored effect's up/down buttons can cross.
+ * Makes a play-order row a drop target: an editor-authored effect dragged onto
+ * it moves to the row's place in the full sequence.
+ */
+function acceptDrop(
+	row: HTMLElement,
+	index: number,
+	move: InspectorHandlers['moveAnimation'],
+): void {
+	row.addEventListener('dragover', (event) => event.preventDefault());
+	row.addEventListener('drop', (event) => {
+		event.preventDefault();
+		const source = event.dataTransfer?.getData('text/plain');
+		if (source) {
+			move(source, index);
+		}
+	});
+}
+
+/**
+ * A read-only row for one of the deck's own effect groups: no move buttons and
+ * not draggable, since it never moves on its own, but it stays a visible anchor
+ * an editor-authored effect's up/down buttons cross and a drop target for one.
  */
 export function renderNativeOrderRow(
 	doc: Document,
@@ -81,10 +100,12 @@ export function renderNativeOrderRow(
 	index: number,
 	order: number,
 	elements: readonly PptxElement[],
+	move: InspectorHandlers['moveAnimation'],
 ): HTMLElement {
 	const row = createEl(doc, 'div', 'pptxv-animation-timeline-row');
 	row.classList.add('is-native');
 	row.title = t('pptx.animation.nativeEffectHint');
+	acceptDrop(row, index, move);
 	const label = doc.createElement('pptx-ui-animation-effect-rows');
 	label.setAttribute('group-order', String(order));
 	const names = targetIds
@@ -99,8 +120,8 @@ export function renderNativeOrderRow(
 }
 
 /**
- * One reorderable play-order row: index, target label, effect kind, and move
- * up/down buttons (buttons instead of React's drag-drop).
+ * One reorderable play-order row: index, target label, effect kind, move
+ * up/down buttons, and drag-and-drop onto another row.
  */
 export function renderOrderRow(
 	doc: Document,
@@ -111,9 +132,14 @@ export function renderOrderRow(
 	elements: readonly PptxElement[],
 	selectedElementId: string | undefined,
 	editable: boolean,
-	reorder: InspectorHandlers['reorderAnimation'],
+	handlers: Pick<InspectorHandlers, 'reorderAnimation' | 'moveAnimation'>,
 ): HTMLElement {
 	const row = createEl(doc, 'div', 'pptxv-animation-timeline-row');
+	row.draggable = editable;
+	row.addEventListener('dragstart', (event) =>
+		event.dataTransfer?.setData('text/plain', animation.elementId),
+	);
+	acceptDrop(row, index, handlers.moveAnimation);
 	row.classList.toggle('is-selected', animation.elementId === selectedElementId);
 	const label = createEl(doc, 'span', 'pptxv-animation-timeline-name');
 	label.textContent = `${index + 1}. ${animationTargetLabel(animation, elements)}`;
@@ -126,7 +152,7 @@ export function renderOrderRow(
 			t(dir === 'up' ? 'pptx.animation.moveUp' : 'pptx.animation.moveDown'),
 		);
 		btn.disabled = disabled;
-		btn.addEventListener('click', () => reorder(animation.elementId, dir));
+		btn.addEventListener('click', () => handlers.reorderAnimation(animation.elementId, dir));
 		return btn;
 	};
 	row.append(

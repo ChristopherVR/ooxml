@@ -366,6 +366,7 @@ export function buildChromeCallbacks(
 			deps.getEditActions().setAnimationStockSound(elementId, catalogueId),
 		reorderAnimation: (elementId, direction) =>
 			deps.getEditActions().reorderAnimation(elementId, direction),
+		moveAnimation: (elementId, index) => deps.getEditActions().moveAnimation(elementId, index),
 		setGeometry: (patch) => deps.getEditActions().setGeometry(patch),
 		toggleElementLock: () => deps.getEditActions().toggleElementLock(),
 		setShapeFill: (color, ref, committed) =>

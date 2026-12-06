@@ -69,6 +69,7 @@ type PanelHandlers = Pick<
 	| 'setAnimationSound'
 	| 'setAnimationStockSound'
 	| 'reorderAnimation'
+	| 'moveAnimation'
 	| 'pushRecentColor'
 >;
 
@@ -349,7 +350,17 @@ export function createAnimationPanel(
 			list.replaceChildren(
 				...rows.flatMap((row, index) => {
 					if (row.kind === 'native') {
-						return [renderNativeOrderRow(doc, t, row.targetIds, index, row.order, state.elements)];
+						return [
+							renderNativeOrderRow(
+								doc,
+								t,
+								row.targetIds,
+								index,
+								row.order,
+								state.elements,
+								handlers.moveAnimation,
+							),
+						];
 					}
 					const entry = animationByElementId.get(row.elementId);
 					return entry
@@ -363,7 +374,7 @@ export function createAnimationPanel(
 									state.elements,
 									state.selectedElementId,
 									state.editable,
-									handlers.reorderAnimation,
+									handlers,
 								),
 							]
 						: [];

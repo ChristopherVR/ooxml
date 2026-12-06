@@ -136,6 +136,8 @@ export interface InspectorHandlers {
 	setAnimationStockSound(elementId: string, catalogueId: string): void;
 	/** Move an element's animation one step in the slide play order. */
 	reorderAnimation(elementId: string, direction: 'up' | 'down'): void;
+	/** Move an element's animation to a play-order row index (drag and drop). */
+	moveAnimation(elementId: string, index: number): void;
 
 	setGeometry(patch: GeometryPatch): void;
 	/** Flip the selected element's lock (see elementLockTogglePatch). */

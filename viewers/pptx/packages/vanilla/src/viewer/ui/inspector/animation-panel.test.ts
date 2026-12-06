@@ -14,6 +14,7 @@ function makeHandlers() {
 		setAnimationSound: vi.fn<InspectorHandlers['setAnimationSound']>(),
 		setAnimationStockSound: vi.fn<InspectorHandlers['setAnimationStockSound']>(),
 		reorderAnimation: vi.fn<InspectorHandlers['reorderAnimation']>(),
+		moveAnimation: vi.fn<InspectorHandlers['moveAnimation']>(),
 		pushRecentColor: vi.fn<InspectorHandlers['pushRecentColor']>(),
 	};
 }
@@ -237,6 +238,25 @@ describe('inspector animation panel', () => {
 		expect(editorButtons[0].disabled).toBeFalsy();
 		editorButtons[0].click();
 		expect(handlers.reorderAnimation).toHaveBeenCalledWith('el1', 'up');
+	});
+
+	it('moves a dragged effect onto a native anchor row, which itself does not drag', () => {
+		const handlers = makeHandlers();
+		const panel = createAnimationPanel(document, t, handlers);
+		panel.update(
+			makeState({
+				animations: [{ elementId: 'el1', entrance: 'fadeIn', order: 1 }],
+				animationTimelineAnchors: [{ order: 0, targetIds: ['el2'], presetClasses: ['entr'] }],
+			}),
+		);
+		const rows = panel.el.querySelectorAll<HTMLElement>('.pptxv-animation-timeline-row');
+		expect(rows[0].draggable).toBeFalsy();
+		expect(rows[1].draggable).toBeTruthy();
+
+		const drop = new Event('drop', { cancelable: true });
+		Object.defineProperty(drop, 'dataTransfer', { value: { getData: () => 'el1' } });
+		rows[0].dispatchEvent(drop);
+		expect(handlers.moveAnimation).toHaveBeenCalledWith('el1', 0);
 	});
 
 	it('disables all controls when not editable', () => {

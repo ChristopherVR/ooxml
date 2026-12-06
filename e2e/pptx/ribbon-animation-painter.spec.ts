@@ -14,9 +14,7 @@ import {
 } from './support/deck';
 import { downloadBytes } from './support/exports';
 
-// Wide enough that no Animations group folds once an effect is applied (the vanilla row grows
-// past 1440px then); the folding itself is covered by ribbon-animations-migration.
-test.use({ viewport: { width: 1920, height: 900 } });
+test.use({ viewport: { width: 1440, height: 900 } });
 
 test('painting a native effect across slides copies its embedded sound', async ({ page }) => {
 	await loadDeck(page, fixture('native-animation-painter.pptx'));

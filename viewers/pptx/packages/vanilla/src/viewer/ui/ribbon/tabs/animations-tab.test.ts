@@ -15,22 +15,8 @@ function handlers() {
 		addAnimation: vi.fn(),
 		applyMotionPath: vi.fn(),
 		removeAnimation: vi.fn(),
-		reorderAnimation: vi.fn(),
-		setAnimationTiming: vi.fn(),
-		moveAnimation: vi.fn(),
 		updateActiveSlide: vi.fn(),
 	};
-}
-
-/** A timeline control (light DOM), found by its explicit accessible name. */
-function control(tab: { el: HTMLElement }, label: string): HTMLElement {
-	const match = [
-		...tab.el.querySelectorAll<HTMLElement>('button, input, select, pptx-ui-select'),
-	].find((node) => node.getAttribute('aria-label') === label);
-	if (!match) {
-		throw new Error(`missing animations control: ${label}`);
-	}
-	return match;
 }
 
 /** A shared ribbon command: a host with a customization id and a shadow-root button. */
@@ -218,85 +204,18 @@ describe('createAnimationsTab', () => {
 		);
 	});
 
-	it('renders a read-only native-anchor row interleaved with editor rows, and it accepts a drop', () => {
-		const t = createTranslator();
-		const actions = handlers();
-		const tab = createAnimationsTab(document, t, actions, vi.fn());
+	it('keeps the row to the shared view once an effect is applied', () => {
+		const tab = createAnimationsTab(document, createTranslator(), handlers(), vi.fn());
 		tab.update({
-			editable: true,
-			hasSelection: true,
-			animations: [{ elementId: 'el1', entrance: 'fadeIn', order: 1 }],
-			animationTimelineAnchors: [{ order: 0, targetIds: ['native-1'], presetClasses: ['entr'] }],
-		});
-
-		const rows = tab.el.querySelectorAll('.pptxv-animation-timeline-row');
-		expect(rows).toHaveLength(2);
-		expect(rows[0].classList.contains('is-native')).toBeTruthy();
-		expect(rows[0].getAttribute('draggable')).toBeNull();
-
-		const dropEvent = new Event('drop', { cancelable: true }) as DragEvent & {
-			dataTransfer: { getData: () => string };
-		};
-		Object.defineProperty(dropEvent, 'dataTransfer', { value: { getData: () => 'el1' } });
-		rows[0].dispatchEvent(dropEvent);
-		expect(actions.moveAnimation).toHaveBeenCalledWith('el1', 0);
-	});
-
-	it('shows an unset timing curve as linear (the writer saves accel=0 decel=0)', () => {
-		const t = createTranslator();
-		const tab = createAnimationsTab(document, t, handlers(), vi.fn());
-		tab.update({
-			editable: true,
-			hasSelection: true,
+			...selected,
 			selectedElementId: 'el1',
 			animations: [{ elementId: 'el1', entrance: 'fadeIn', order: 0 }],
 		});
-		const curve = control(tab, t('pptx.animation.timingCurve')) as HTMLSelectElement;
-		expect(curve.value).toBe('linear');
-	});
-
-	it('offers a direction only when PowerPoint has variants for the preset', () => {
-		const t = createTranslator();
-		const actions = handlers();
-		const tab = createAnimationsTab(document, t, actions, vi.fn());
-		const state = (entrance: 'wipeIn' | 'flyIn' | 'fadeIn') => ({
-			editable: true,
-			hasSelection: true,
-			selectedElementId: 'el1',
-			animations: [{ elementId: 'el1', entrance, order: 0 }],
-		});
-		const direction = tab.el.querySelector<HTMLElementTagNameMap['pptx-ui-select']>(
-			`.pptxv-animation-timing-controls pptx-ui-select[aria-label="${t('pptx.animation.direction')}"]`,
-		)!;
-		const choices = () =>
-			direction.options.filter(({ hidden }) => !hidden).map(({ value }) => value);
-
-		tab.update(state('wipeIn'));
-		expect(direction.closest('label')).toHaveProperty('hidden', false);
-		expect(choices()).toStrictEqual(['fromTop', 'fromBottom', 'fromLeft', 'fromRight']);
-		expect(direction.value).toBe('fromBottom');
-
-		tab.update(state('flyIn'));
-		expect(choices()).toStrictEqual([
-			'fromTop',
-			'fromBottom',
-			'fromLeft',
-			'fromRight',
-			'fromTopLeft',
-			'fromTopRight',
-			'fromBottomLeft',
-			'fromBottomRight',
+		// The play order and effect options live in the inspector; a second timing block in the
+		// row made vanilla's Animations tab wider than the other bindings and folded Timing.
+		expect([...tab.el.children].map((child) => child.localName)).toStrictEqual([
+			'pptx-ui-ribbon-animations',
 		]);
-		direction.value = 'fromTopLeft';
-		direction.dispatchEvent(new Event('change'));
-		expect(actions.setAnimationTiming).toHaveBeenLastCalledWith(
-			'el1',
-			expect.objectContaining({ direction: 'fromTopLeft' }),
-		);
-
-		tab.update(state('fadeIn'));
-		expect(direction.closest('label')).toHaveProperty('hidden', true);
-		expect(choices()).toHaveLength(0);
 	});
 
 	it('applies the motion path its gallery button names', () => {
