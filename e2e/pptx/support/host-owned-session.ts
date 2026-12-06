@@ -38,14 +38,22 @@ export async function waitForHostEditing(
 	await expect(status).toContainText('Editable', { timeout: 30_000 });
 }
 
-/** Wait for the public edit gate before opening a connected text editor. */
+/**
+ * Wait for the public edit gate before editing a connected deck.
+ *
+ * A joining peer adopts the room's slides, and opens its edit gate, while its own copy of the
+ * host's source is still loading; the viewer stays busy behind its loading overlay until that
+ * load ends, and the overlay takes the pointer. A drag started then lands on the overlay and
+ * never moves the shape, so wait for the viewer to stop being busy as well.
+ */
 export async function waitForCollaborativeEditing(page: Page): Promise<void> {
 	if (test.info().project.metadata.headless) {
 		await expectHostOwnedShell(page);
 		await waitForHostEditing(page, {});
-		return;
+	} else {
+		await expect(page.getByRole('button', { name: 'New Slide', exact: true })).toBeEnabled();
 	}
-	await expect(page.getByRole('button', { name: 'New Slide', exact: true })).toBeEnabled();
+	await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
 }
 
 /** Custom chrome owns Save; the full viewer still uses its actual File menu. */
