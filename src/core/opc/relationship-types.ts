@@ -46,13 +46,6 @@ export const RELATIONSHIP_TYPES = {
 	vmlDrawing: `${BASE}/vmlDrawing`,
 	calcChain: `${BASE}/calcChain`,
 	vbaProject: 'http://schemas.microsoft.com/office/2006/relationships/vbaProject',
-	wordVbaData: 'http://schemas.microsoft.com/office/2006/relationships/wordVbaData',
-	vbaProjectSignature: 'http://schemas.microsoft.com/office/2006/relationships/vbaProjectSignature',
-	vbaProjectSignatureAgile:
-		'http://schemas.microsoft.com/office/2014/relationships/vbaProjectSignatureAgile',
-	vbaProjectSignatureV3:
-		'http://schemas.microsoft.com/office/2020/07/relationships/vbaProjectSignatureV3',
-	xlIntlMacrosheet: 'http://schemas.microsoft.com/office/2006/relationships/xlIntlMacrosheet',
 	pivotTable: `${BASE}/pivotTable`,
 	pivotCacheDefinition: `${BASE}/pivotCacheDefinition`,
 	externalLink: `${BASE}/externalLink`,

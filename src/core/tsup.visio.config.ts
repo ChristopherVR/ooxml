@@ -9,6 +9,8 @@ const visio = {
 };
 const standalone = {
 	'visio/collab/index': 'visio/collab/index.ts',
+	// Loaded by the Visio entries only for drawings that show macros (see scripts/lazy-entries.ts).
+	'opc/vba': 'opc/vba.ts',
 	'xlsx/embedded-chart': 'xlsx/ui/dialogs/embedded-chart-entry.ts',
 	'xml/xpath-runtime': 'xml/xpath-runtime.ts',
 };
