@@ -46,6 +46,8 @@ function conditionalFormatting(block: XmlElement): TableStyleConditionalFormatti
 	const tblPr = first(block, 'tblPr');
 	const tblBorders = parseTableBorders(first(tblPr, 'tblBorders'));
 	if (tblBorders) result.borders = tblBorders;
+	const cellMargins = parseCellMargins(first(tblPr, 'tblCellMar'));
+	if (cellMargins) result.cellMargins = cellMargins;
 	const run = parseRunProperties(first(block, 'rPr'));
 	if (Object.keys(run).length) result.run = run;
 	const paragraph = parseFormatting(first(block, 'pPr'));

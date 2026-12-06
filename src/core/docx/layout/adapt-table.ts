@@ -241,35 +241,8 @@ export function adaptTable(
 	// Default cell margins: the table's own, its style chain, then the default table style.
 	const tableMargins = resolveTableCellMargins(table, model.tableStyles);
 	const defaultPadding = cellPaddingPx(tableMargins);
-	// Legacy Word aligns top-level tables by the first cell's text, including when no mode was saved.
-	const firstRow = table.rows[0];
-	const legacyCellPadding = (cell: Table['rows'][number][number] | undefined) =>
-		profile.generation === 'legacy' && cell
-			? cellPaddingPx({ ...tableMargins, ...rowOverrides[0]?.cellMargins, ...cell.margins })
-			: undefined;
-	const firstCellLeftMarginPx = legacyCellPadding(firstRow?.[0])?.left ?? 0;
-	const lastCellRightMarginPx = table.floating
-		? (legacyCellPadding(firstRow?.at(-1))?.right ?? 0)
-		: 0;
-	const outerCellMarginsPx =
-		firstCellLeftMarginPx || lastCellRightMarginPx
-			? { left: firstCellLeftMarginPx, right: lastCellRightMarginPx }
-			: undefined;
-	// Word 16 moves the table even without a saved mode or indent, but only when a table style
-	// applies (Word's default template always saves one).
-	const alignFirstCellText =
-		profile.generation === 'legacy' &&
-		(indent !== undefined || hasTableStyle(table, model.tableStyles)) &&
-		parentLayout === undefined &&
-		!table.floating &&
-		(!level.alignment || level.alignment === 'left');
-	const effectiveIndentPx =
-		(indent ? twipsToPx(indent) : 0) - (alignFirstCellText ? firstCellLeftMarginPx : 0);
 	const styleByMask = new Map<number, TableStyleConditionalFormatting>();
 	const bands = tableStyleBands(table.style, model.tableStyles);
-	const defaultParagraphStyle = {
-		styleId: contextualStyleId({}, model.paragraphStyles) ?? 'Normal',
-	};
 	const tableStyleFor = (
 		rowIndex: number,
 		start: number,
@@ -299,6 +272,51 @@ export function adaptTable(
 			styleByMask.set(mask, cached);
 		}
 		return cached;
+	};
+	// A region's `w:tblCellMar` sits under the table's own margins, its `w:tcMar` above them
+	// (measured, `tables-layout` s12).
+	const cellMarginsFor = (
+		rowIndex: number,
+		cell: Table['rows'][number][number],
+		tableStyle: TableStyleConditionalFormatting,
+	) => ({
+		...tableMargins,
+		...tableStyle.cellMargins,
+		...table.cellMargins,
+		...rowOverrides[rowIndex]?.cellMargins,
+		...tableStyle.margins,
+		...cell.margins,
+	});
+	// Legacy Word aligns top-level tables by the first cell's text, including when no mode was saved.
+	const firstRow = table.rows[0];
+	// The first row's effective padding, region margins included, places the table (measured).
+	const legacyCellPadding = (cellIndex: number) => {
+		const cell = firstRow?.[cellIndex];
+		const start = gridIndexes[0]?.[cellIndex];
+		return profile.generation === 'legacy' && cell && start !== undefined
+			? cellPaddingPx(cellMarginsFor(0, cell, tableStyleFor(0, start, tableLookForRow(table, 0))))
+			: undefined;
+	};
+	const firstCellLeftMarginPx = legacyCellPadding(0)?.left ?? 0;
+	const lastCellRightMarginPx = table.floating
+		? (legacyCellPadding((firstRow?.length ?? 0) - 1)?.right ?? 0)
+		: 0;
+	const outerCellMarginsPx =
+		firstCellLeftMarginPx || lastCellRightMarginPx
+			? { left: firstCellLeftMarginPx, right: lastCellRightMarginPx }
+			: undefined;
+	// Word 16 moves the table even without a saved mode or indent, but only when a table style
+	// applies (Word's default template always saves one).
+	const alignFirstCellText =
+		profile.generation === 'legacy' &&
+		(indent !== undefined || hasTableStyle(table, model.tableStyles)) &&
+		parentLayout === undefined &&
+		!table.floating &&
+		(!level.alignment || level.alignment === 'left');
+	const effectiveIndentPx =
+		(indent ? twipsToPx(indent) : 0) - (alignFirstCellText ? firstCellLeftMarginPx : 0);
+	const defaultParagraphStyle = {
+		styleId: contextualStyleId({}, model.paragraphStyles) ?? 'Normal',
 	};
 	const cellAt = (rowIndex: number, gridIndex: number) => {
 		const starts = gridIndexes[rowIndex];
@@ -387,15 +405,9 @@ export function adaptTable(
 						if (left) borders.left = left;
 					}
 				}
-				// A region's `w:tcMar` is a cell margin of the style (measured, `tables-layout` s12).
 				const padding =
-					overrides?.cellMargins || cell.margins || tableStyle.margins
-						? cellPaddingPx({
-								...tableMargins,
-								...overrides?.cellMargins,
-								...tableStyle.margins,
-								...cell.margins,
-							})
+					overrides?.cellMargins || cell.margins || tableStyle.margins || tableStyle.cellMargins
+						? cellPaddingPx(cellMarginsFor(rowIndex, cell, tableStyle))
 						: defaultPadding;
 				const verticalAlign = cell.verticalAlign ?? tableStyle.verticalAlign;
 				const width =

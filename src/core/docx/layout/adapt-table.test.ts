@@ -110,6 +110,108 @@ describe('tables in Print Layout', () => {
 		});
 		expect(lookup(1)).toMatchObject({ paragraph: { spacingAfterTwips: 0, lineSpacingTwips: 240 } });
 	});
+	it('applies the cell margins of a conditional table style region under the table margins', () => {
+		const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+		const styles = `<w:styles xmlns:w="${ns}">
+			<w:style w:type="table" w:styleId="Header"><w:tblPr><w:tblCellMar><w:top w:w="30" w:type="dxa"/><w:bottom w:w="30" w:type="dxa"/></w:tblCellMar></w:tblPr>
+				<w:tblStylePr w:type="firstRow"><w:tblPr><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:bottom w:w="150" w:type="dxa"/></w:tblCellMar></w:tblPr></w:tblStylePr>
+			</w:style>
+		</w:styles>`;
+		const next: Table = {
+			type: 'table',
+			id: 'header',
+			style: 'Header',
+			look: { firstRow: true },
+			rows: [[cell('Head')], [cell('Body')]],
+		};
+		const padding = (source: Table, row: number) =>
+			(
+				at(
+					at(
+						adaptDocumentModel({ ...model(source), tableStyles: parseTableStyleCatalog(styles) })
+							.sections,
+						0,
+					).blocks,
+					0,
+				) as LayoutTable
+			).rows[row]!.cells[0]!.padding;
+		expect(padding(next, 0)).toMatchObject({ top: 4, bottom: 10 });
+		expect(padding(next, 1)).toMatchObject({ top: 2, bottom: 2 });
+		// The table's own margins win over the region's.
+		const own = { ...next, cellMargins: { top: twips(0) } };
+		expect(padding(own, 0)).toMatchObject({ top: 0, bottom: 10 });
+	});
+	it("puts a region's tcMar above the table margins and its tblCellMar below them", () => {
+		const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+		const styles = `<w:styles xmlns:w="${ns}">
+			<w:style w:type="table" w:styleId="Header">
+				<w:tblStylePr w:type="firstRow"><w:tblPr><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:bottom w:w="150" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tcPr><w:tcMar><w:bottom w:w="90" w:type="dxa"/></w:tcMar></w:tcPr></w:tblStylePr>
+			</w:style>
+		</w:styles>`;
+		const source = (cellMargins?: Table['cellMargins']): Table => ({
+			type: 'table',
+			id: 'header',
+			style: 'Header',
+			look: { firstRow: true },
+			...(cellMargins ? { cellMargins } : {}),
+			rows: [[cell('Head')], [cell('Body')]],
+		});
+		const padding = (table: Table) =>
+			(
+				at(
+					at(
+						adaptDocumentModel({ ...model(table), tableStyles: parseTableStyleCatalog(styles) })
+							.sections,
+						0,
+					).blocks,
+					0,
+				) as LayoutTable
+			).rows[0]!.cells[0]!.padding;
+		// tableMargins, region tblCellMar, the table's tblCellMar, row, region tcMar, cell.
+		expect(padding(source())).toMatchObject({ top: 4, bottom: 6 });
+		expect(padding(source({ top: twips(0), bottom: twips(0) }))).toMatchObject({
+			top: 0,
+			bottom: 6,
+		});
+	});
+	it.each([
+		[
+			'tblCellMar',
+			'<w:tblPr><w:tblCellMar><w:left w:w="600" w:type="dxa"/></w:tblCellMar></w:tblPr>',
+		],
+		['tcMar', '<w:tcPr><w:tcMar><w:left w:w="600" w:type="dxa"/></w:tcMar></w:tcPr>'],
+	])('places a legacy table by the first cell padding a region %s gives it', (_, region) => {
+		const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+		const styles = `<w:styles xmlns:w="${ns}">
+				<w:style w:type="table" w:styleId="Grid"><w:tblPr><w:tblCellMar><w:left w:w="200" w:type="dxa"/></w:tblCellMar></w:tblPr>
+					<w:tblStylePr w:type="firstRow">${region}</w:tblStylePr>
+				</w:style>
+			</w:styles>`;
+		const source: Table = {
+			type: 'table',
+			id: 'region-left',
+			style: 'Grid',
+			indentTwips: signedTwips(0),
+			look: { firstRow: true },
+			grid: [twips(4000), twips(4000)],
+			rows: [
+				[cell('HeadA'), cell('HeadB')],
+				[cell('BodyA'), cell('BodyB')],
+			],
+		};
+		const { pages } = layoutDocument(
+			adaptDocumentModel({ ...model(source), tableStyles: parseTableStyleCatalog(styles) }),
+			measurer,
+		);
+		const box = at(at(at(pages, 0).columns, 0).blocks, 0) as LayoutTableBox;
+		const textX = (row: number) => {
+			const geometry = at(at(box.rows, row).geometry ?? [], 0);
+			return (box.xPx ?? 0) + geometry.xPx + geometry.paddingLeftPx;
+		};
+		// Word 16, mode 14: the header text stays on the margin, the body text moves out by 20 pt.
+		expect(textX(0)).toBeCloseTo(0, 5);
+		expect(textX(1)).toBeCloseTo(-400 / 15, 5);
+	});
 	it('inherits each margin side and honors zero until the cell override is cleared', () => {
 		const next = structuredClone(table);
 		next.cellMargins = { top: twips(60), left: twips(150), right: twips(300) };
