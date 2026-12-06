@@ -34,12 +34,13 @@ describe('describeRunFormatChange', () => {
 			describeRunFormatChange(
 				changed({ fontFamily: 'Arial', fontSize: 14, color: '#FF0000', underline: true }, ''),
 			),
-		).toEqual(['Font: Arial, 14 pt, Underline', 'Font color: Red']);
+		).toEqual(['Font: (Default) Arial, 14 pt', 'Font color: Red', 'Underline']);
 		expect(
 			describeRunFormatChange(
 				changed({ characterSpacingTwips: signedTwips(20), highlight: 'yellow' }, ''),
 			),
-		).toEqual(['Highlight', 'Expanded by 1 pt']);
+			// Word 16 lists Highlight after spacing and position (FormatDescription).
+		).toEqual(['Expanded by 1 pt', 'Highlight']);
 	});
 
 	it('reads a format change nested in an insertion, and gives up without a snapshot', () => {
@@ -107,7 +108,7 @@ describe('describeParagraphFormatChange', () => {
 					warnings: [],
 				},
 			}),
-		).toEqual(['heading 1']);
+		).toEqual(['Heading 1']);
 		expect(describeParagraphFormatChange({ type: 'paragraph', id: 'x', runs: [] })).toBeUndefined();
 	});
 

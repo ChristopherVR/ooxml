@@ -4,6 +4,8 @@ import { restoreRunFormatting } from './restore-run-format';
 import { restoreParagraphFormatting } from './restore-paragraph-format';
 import { documentBlockLists } from './document-paragraphs';
 import { isEmptyParagraph } from './paragraph-content';
+import { tablePropertyRevisions } from './property-revisions';
+import { resolveProperties, sectionEntries } from './property-revision-entries';
 
 export interface RevisionEntry {
 	id: string;
@@ -17,7 +19,18 @@ export interface RevisionEntry {
 	move?: { name: string; rangeId?: string };
 	/** A whole-row insertion or deletion (`w:trPr/w:ins|w:del`): the table and its row. */
 	row?: { tableId: string; index: number };
+	/**
+	 * A table's property changes (`w:tblPrChange`, `w:tblGridChange`, `w:trPrChange`,
+	 * `w:tcPrChange`), listed and resolved together as Word's one "Formatted Table" revision.
+	 */
+	table?: { tableId: string };
+	/** A section's property change (`w:sectPrChange`): the index of the section. */
+	section?: { index: number };
 }
+
+/** Formatting revisions: run, paragraph, table and section property changes. */
+export const isFormattingRevision = (kind: Revision['kind']): boolean =>
+	kind !== 'insert' && kind !== 'delete' && kind !== 'moveFrom' && kind !== 'moveTo';
 
 function paragraphsOf(blocks: Block[]): Paragraph[] {
 	const paragraphs: Paragraph[] = [];
@@ -31,21 +44,35 @@ function documentParagraphs(model: DocumentModel): Paragraph[] {
 	return documentBlockLists(model).flatMap(paragraphsOf);
 }
 
-/** Row revisions of a story's tables, keyed by the first paragraph of the row. */
-function rowEntries(blocks: Block[]): Map<string, RevisionEntry> {
-	const entries = new Map<string, RevisionEntry>();
+/** Table and row revisions of a story's tables, keyed by the first paragraph they precede. */
+function rowEntries(blocks: Block[]): Map<string, RevisionEntry[]> {
+	const entries = new Map<string, RevisionEntry[]>();
+	const add = (paragraphId: string, entry: RevisionEntry) =>
+		entries.set(paragraphId, [...(entries.get(paragraphId) ?? []), entry]);
 	for (const block of blocks)
-		if (block.type === 'table')
+		if (block.type === 'table') {
+			// `w:tblGridChange` has no author: name the table's change after a revision that has one.
+			const revisions = tablePropertyRevisions(block);
+			const property = revisions.find((revision) => revision.author) ?? revisions[0];
+			const firstId = block.rows[0]?.[0]?.paragraphs[0]?.id;
+			if (property && firstId)
+				add(firstId, {
+					...property,
+					kind: 'tableChange',
+					paragraphId: firstId,
+					table: { tableId: block.id },
+				});
 			block.rows.forEach((row, index) => {
 				const revision = block.rowProperties?.[index]?.revision;
 				const paragraphId = row[0]?.paragraphs[0]?.id;
 				if (revision && paragraphId)
-					entries.set(paragraphId, {
+					add(paragraphId, {
 						...revision,
 						paragraphId,
 						row: { tableId: block.id, index },
 					});
 			});
+		}
 	return entries;
 }
 
@@ -53,9 +80,9 @@ function rowEntries(blocks: Block[]): Map<string, RevisionEntry> {
 export function listRevisions(model: DocumentModel): RevisionEntry[] {
 	const entries: RevisionEntry[] = [];
 	const rows = new Map(documentBlockLists(model).flatMap((blocks) => [...rowEntries(blocks)]));
+	const sections = sectionEntries(model);
 	for (const paragraph of documentParagraphs(model)) {
-		const row = rows.get(paragraph.id);
-		if (row) entries.push(row);
+		entries.push(...(rows.get(paragraph.id) ?? []));
 		if (paragraph.markRevision)
 			entries.push({ ...paragraph.markRevision, paragraphId: paragraph.id });
 		if (paragraph.formatRevision)
@@ -65,6 +92,8 @@ export function listRevisions(model: DocumentModel): RevisionEntry[] {
 			if (run.formatRevision)
 				entries.push({ ...run.formatRevision, paragraphId: paragraph.id, runIndex });
 		});
+		const section = sections.get(paragraph.id);
+		if (section) entries.push(section);
 	}
 	return entries;
 }
@@ -217,6 +246,7 @@ function resolveRow(model: DocumentModel, id: string, remove: boolean): Document
 function acceptOne(model: DocumentModel, id: string): DocumentModel {
 	const entry = findRevision(model, id);
 	if (!entry) throw new Error(`No revision with id ${id} was found.`);
+	if (entry.table || entry.section) return resolveProperties(model, entry, 'accept');
 	if (entry.row) return resolveRow(model, id, entry.kind === 'delete');
 	if (entry.kind === 'formatChange')
 		return updateRuns(model, id, (paragraph, runIndex) => {
@@ -244,6 +274,7 @@ function acceptOne(model: DocumentModel, id: string): DocumentModel {
 function rejectOne(model: DocumentModel, id: string): DocumentModel {
 	const entry = findRevision(model, id);
 	if (!entry) throw new Error(`No revision with id ${id} was found.`);
+	if (entry.table || entry.section) return resolveProperties(model, entry, 'reject');
 	if (entry.row) return resolveRow(model, id, entry.kind === 'insert');
 	if (entry.kind === 'formatChange')
 		return updateRuns(model, id, (paragraph, index) =>
@@ -266,21 +297,45 @@ function rejectOne(model: DocumentModel, id: string): DocumentModel {
 	});
 }
 
+/** Which revisions an "all" command resolves: Word's reviewer and formatting filters. */
+export interface RevisionFilter {
+	/** Only revisions by these reviewers (Show Markup > Specific People). */
+	authors?: readonly string[];
+	/** Only formatting changes (`true`), or only insertions, deletions and moves (`false`). */
+	formatting?: boolean;
+}
+
+const matches = (entry: RevisionEntry, filter: RevisionFilter) =>
+	(!filter.authors || filter.authors.includes(entry.author)) &&
+	(filter.formatting === undefined || filter.formatting === isFormattingRevision(entry.kind));
+
 function applyAll(
 	model: DocumentModel,
 	apply: (model: DocumentModel, id: string) => DocumentModel,
+	filter: RevisionFilter,
 ): DocumentModel {
 	let current = model;
 	// Whole rows first: a removed row takes the revisions inside it along.
-	const entries = listRevisions(model).reverse();
+	const entries = listRevisions(model)
+		.reverse()
+		.filter((entry) => matches(entry, filter));
 	for (const entry of [...entries.filter((item) => item.row), ...entries]) {
-		if (!findRevision(current, entry.id)) continue;
+		const live = listRevisions(current).find(
+			(item) => item.id === entry.id && item.kind === entry.kind,
+		);
+		if (!live) continue;
 		current = apply(current, entry.id);
 	}
 	return current;
 }
 
-export const acceptAllRevisions = (model: DocumentModel): DocumentModel =>
-	applyAll(model, acceptRevision);
-export const rejectAllRevisions = (model: DocumentModel): DocumentModel =>
-	applyAll(model, rejectRevision);
+/** Accepts every revision, or those `filter` selects (one reviewer's, formatting only). */
+export const acceptAllRevisions = (
+	model: DocumentModel,
+	filter: RevisionFilter = {},
+): DocumentModel => applyAll(model, acceptRevision, filter);
+/** Rejects every revision, or those `filter` selects. */
+export const rejectAllRevisions = (
+	model: DocumentModel,
+	filter: RevisionFilter = {},
+): DocumentModel => applyAll(model, rejectRevision, filter);

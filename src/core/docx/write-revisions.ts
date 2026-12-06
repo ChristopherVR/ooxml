@@ -41,7 +41,7 @@ function removeChildren(element: XmlElement, local: string): void {
 	for (const child of children(element, local)) element.removeChild(child);
 }
 
-function writeRevisionMetadata(element: XmlElement, revision: Revision): void {
+export function writeRevisionMetadata(element: XmlElement, revision: Revision): void {
 	setAttribute(element, 'id', revision.id);
 	setAttribute(element, 'author', revision.author);
 	if (revision.date) setAttribute(element, 'date', revision.date);

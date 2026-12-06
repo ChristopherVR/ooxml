@@ -252,7 +252,7 @@ describe('exportDocxPdf remaining Issue #318 gaps', () => {
 		expect(pdf.raw).toContain('/A << /S /URI /URI (https://example.com/hdr-box) >>');
 	});
 
-	it('emits balloons for table, row, cell and section property changes', async () => {
+	it('emits one Formatted Table balloon and a section property change balloon', async () => {
 		const table = `<w:tbl><w:tblPr><w:tblW w:w="7200" w:type="dxa"/><w:jc w:val="center"/><w:tblPrChange w:id="1" w:author="Ada" w:date="2026-01-01T00:00:00Z"><w:tblPr><w:tblW w:w="5000" w:type="dxa"/></w:tblPr></w:tblPrChange></w:tblPr><w:tr><w:trPr><w:cantSplit/><w:trPrChange w:id="2" w:author="Ada" w:date="2026-01-01T00:00:00Z"><w:trPr/></w:trPrChange></w:trPr><w:tc><w:tcPr><w:shd w:val="clear" w:fill="FFFF00"/><w:tcPrChange w:id="3" w:author="Ada" w:date="2026-01-01T00:00:00Z"><w:tcPr/></w:tcPrChange></w:tcPr><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`;
 		const sectChange =
 			'<w:sectPrChange w:id="4" w:author="Ada" w:date="2026-01-01T00:00:00Z"><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="720" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:sectPrChange>';
@@ -266,13 +266,14 @@ describe('exportDocxPdf remaining Issue #318 gaps', () => {
 			);
 			expect(describeCellFormatChange(tbl.rows[0]![0]!)).toContain('Shading: Yellow');
 		}
-		expect(describeSectionFormatChange(model.sections![0]!)).toContain('Margins: Top: 1"');
+		// Word's FormatDescription wording for a section change.
+		expect(describeSectionFormatChange(model.sections![0]!)).toEqual(['Top: 1"']);
 		const { bytes } = await exportDocxPdf(model, { measurer, markup: 'all' });
 		const pdf = inspect(bytes);
-		expect(pdf.text).toContain('Table');
-		expect(pdf.text).toContain('Prevent');
-		expect(pdf.text).toContain('Yellow');
-		expect(pdf.text).toContain('Margins:');
+		// Word shows a table's property changes as one "Formatted Table" balloon.
+		expect(pdf.text).toContain('Formatted Table');
+		expect(pdf.text).not.toContain('Prevent');
+		expect(pdf.text).toContain('Top: 1');
 	});
 
 	it('supports PDF/A-2a and PDF/UA-1 and reports unmet requirements honestly', async () => {

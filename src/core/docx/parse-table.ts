@@ -274,6 +274,13 @@ function parseRowProperties(row: XmlElement): TableRowProperties {
 	if (revision) result.revision = revision;
 	const formatRevision = parsePropertyChange(trPr, 'trPrChange', 'trPr', 'rowChange');
 	if (formatRevision) result.formatRevision = formatRevision;
+	const exceptionsRevision = parsePropertyChange(
+		exceptions,
+		'tblPrExChange',
+		'tblPrEx',
+		'rowChange',
+	);
+	if (exceptionsRevision) result.exceptionsRevision = exceptionsRevision;
 	return result;
 }
 
@@ -332,6 +339,10 @@ export function parseTable(
 	if (cellMargins) table.cellMargins = cellMargins;
 	const tableFormatRevision = parsePropertyChange(tblPr, 'tblPrChange', 'tblPr', 'tableChange');
 	if (tableFormatRevision) table.formatRevision = tableFormatRevision;
+	// `w:tblGridChange` carries only an id; Word writes it with the table's property change.
+	const gridRevision = parsePropertyChange(gridElement, 'tblGridChange', 'tblGrid', 'tableChange');
+	if (gridRevision)
+		table.gridRevision = { ...gridRevision, author: tableFormatRevision?.author ?? '' };
 	const rowProperties = rowEntries.map(({ element, control, outer }) => {
 		const properties = parseRowProperties(element);
 		if (control) properties.contentControl = control;

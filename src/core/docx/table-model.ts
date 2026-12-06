@@ -95,6 +95,8 @@ export interface TableRowProperties {
 	revision?: import('./model-run').Revision;
 	/** `w:trPr/w:trPrChange`: a tracked row-property formatting change. */
 	formatRevision?: import('./model-run').Revision;
+	/** `w:tblPrEx/w:tblPrExChange`: a tracked change of the row's table-property exceptions. */
+	exceptionsRevision?: import('./model-run').Revision;
 }
 /** A read-only preview of a nested table's text, rendered but not independently editable. */
 export interface NestedTablePreview {

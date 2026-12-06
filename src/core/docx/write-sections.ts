@@ -5,6 +5,7 @@
 import type { Block, HeaderFooterSlots, SectionProperties } from './model';
 import { setW, writeSectionProperties } from './write-section-properties';
 import { orderSectionProperties } from './element-order';
+import { writeSectionPropertyRevision } from './write-section-property-revision';
 import { orderParagraphProperties } from './tab-stops';
 import { flatBlocks } from './parse-content-control';
 import { children, first, makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
@@ -35,6 +36,7 @@ const WRITABLE = new Set([
 	'pageBorders',
 	'headers',
 	'footers',
+	'formatRevision',
 ]);
 
 function assertWritable(section: SectionProperties, base: SectionProperties | undefined) {
@@ -160,7 +162,9 @@ export function applySectionEdits(
 		if (!previous || JSON.stringify(previous) !== JSON.stringify(section)) {
 			// A copied break is patched from what it copied, so a property this section lacks (page
 			// borders, a paper source) does not stay behind from the following section.
+			const source = sectPr.cloneNode(true) as XmlElement;
 			writeSectionProperties(doc, sectPr, section, previous ?? copiedFrom);
+			writeSectionPropertyRevision(doc, sectPr, section, previous ?? copiedFrom, source);
 			writeNewReferences(doc, sectPr, section, previous, references);
 			orderSectionProperties(sectPr);
 		}

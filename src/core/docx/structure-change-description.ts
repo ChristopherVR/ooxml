@@ -10,6 +10,7 @@ import { onOffElement, parseSignedTwips, parseTwips, parseUnsignedInteger } from
 import { parseShadingFill, parseTableBorders } from './table-borders';
 import { parseCellMargins } from './table-margins';
 import { wordColorName } from './format-change-description';
+import { priorSectionProperties } from './property-revisions';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const number = (value: number) => String(Number(value.toFixed(2)));
@@ -25,6 +26,9 @@ function parsePrior(xml: string | undefined): XmlElement | undefined {
 		return undefined;
 	}
 }
+
+/** Word's balloon and Reviewing pane text for every property change of a table. */
+export const FORMATTED_TABLE = 'Formatted Table';
 
 /** The items of a table's property change (`w:tblPrChange`), or undefined when it has none. */
 export function describeTableFormatChange(table: Table): string[] | undefined {
@@ -125,46 +129,40 @@ export function describeCellFormatChange(cell: TableCell): string[] | undefined 
 	return items.length ? items : ['Cell properties'];
 }
 
-/** The items of a section's property change (`w:sectPrChange`), or undefined when it has none. */
+/**
+ * The items of a section's property change (`w:sectPrChange`) in Word's wording ("Top: 1.39\"",
+ * "Width: 11\"", "Vertical Alignment: Center"), or undefined when it has none. Word's snapshot
+ * holds only the properties it changed, so only those are compared.
+ */
 export function describeSectionFormatChange(section: SectionProperties): string[] | undefined {
 	if (section.formatRevision?.kind !== 'sectionChange') return undefined;
-	const prior = parsePrior(section.formatRevision.previousPropertiesXml);
+	const prior = priorSectionProperties(section.formatRevision);
 	const items: string[] = [];
 	if (prior) {
-		const size = first(prior, 'pgSz');
-		const priorW = parseTwips(getW(size, 'w')) ?? 12240;
-		const priorH = parseTwips(getW(size, 'h')) ?? 15840;
-		if (priorW !== section.pageWidthTwips || priorH !== section.pageHeightTwips)
-			items.push(
-				`Page size: ${inches(section.pageWidthTwips)} x ${inches(section.pageHeightTwips)}`,
-			);
-		const priorOrient = getW(size, 'orient') === 'landscape' ? 'landscape' : 'portrait';
-		if (priorOrient !== section.orientation)
-			items.push(`Orientation: ${title(section.orientation)}`);
-		const mar = first(prior, 'pgMar');
-		const priorTop = parseSignedTwips(getW(mar, 'top')) ?? 1440;
-		const priorBottom = parseSignedTwips(getW(mar, 'bottom')) ?? 1440;
-		const priorLeft = parseTwips(getW(mar, 'left')) ?? 1440;
-		const priorRight = parseTwips(getW(mar, 'right')) ?? 1440;
-		const margins: string[] = [];
-		if (priorTop !== section.marginTopTwips) margins.push(`Top: ${inches(section.marginTopTwips)}`);
-		if (priorBottom !== section.marginBottomTwips)
-			margins.push(`Bottom: ${inches(section.marginBottomTwips)}`);
-		if (priorLeft !== section.marginLeftTwips)
-			margins.push(`Left: ${inches(section.marginLeftTwips)}`);
-		if (priorRight !== section.marginRightTwips)
-			margins.push(`Right: ${inches(section.marginRightTwips)}`);
-		if (margins.length) items.push(`Margins: ${margins.join(', ')}`);
-		const cols = first(prior, 'cols');
-		const priorCols = parseUnsignedInteger(getW(cols, 'num')) ?? 1;
-		if (priorCols !== section.columns.count) items.push(`Columns: ${section.columns.count}`);
-		const priorVAlign = getW(first(prior, 'vAlign'), 'val');
-		if (priorVAlign !== section.verticalAlign)
-			items.push(`Vertical alignment: ${title(section.verticalAlign ?? 'top')}`);
-		if (Boolean(onOffElement(first(prior, 'titlePg'))) !== Boolean(section.titlePage))
+		const changed = (key: keyof SectionProperties) =>
+			key in prior && !same(prior[key] ?? null, section[key] ?? null);
+		const length = (key: keyof SectionProperties, label: string) => {
+			if (changed(key)) items.push(`${label}: ${inches(Number(section[key] ?? 0))}`);
+		};
+		length('marginTopTwips', 'Top');
+		length('marginBottomTwips', 'Bottom');
+		length('marginLeftTwips', 'Left');
+		length('marginRightTwips', 'Right');
+		length('gutterTwips', 'Gutter');
+		length('headerDistanceTwips', 'Header distance');
+		length('footerDistanceTwips', 'Footer distance');
+		length('pageWidthTwips', 'Width');
+		length('pageHeightTwips', 'Height');
+		if (changed('type')) items.push(`Section start: ${title(section.type)}`);
+		if (changed('columns')) items.push(`Columns: ${section.columns.count}`);
+		if (changed('verticalAlign'))
+			items.push(`Vertical Alignment: ${title(section.verticalAlign ?? 'top')}`);
+		if (changed('titlePage'))
 			items.push(section.titlePage ? 'Different first page' : 'Same first page');
-		if (Boolean(first(prior, 'lnNumType')) !== Boolean(section.lineNumbering))
+		if (changed('lineNumbering'))
 			items.push(section.lineNumbering ? 'Line numbers' : 'No line numbers');
+		if (changed('pageNumbering')) items.push('Page numbering');
+		if (changed('pageBorders')) items.push(section.pageBorders ? 'Page border' : 'No page border');
 	}
-	return items.length ? items : ['Section properties'];
+	return items;
 }

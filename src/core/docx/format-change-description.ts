@@ -6,6 +6,8 @@
  * written in points (spacing) and inches (indents), as Word does with US units.
  */
 import type { Paragraph, ParagraphStyleCatalog, TextRun } from './model';
+import type { NumberingCatalog } from './numbering-model';
+import { BORDER_STYLES, languageName, numberingItem, styleName } from './format-change-wording';
 import type { RunStyleCatalog } from './run-style-model';
 import type { ThemeColorReference } from './theme-model';
 import { restoreParagraphFormatting, PARAGRAPH_FORMAT_KEYS } from './restore-paragraph-format';
@@ -15,6 +17,8 @@ import { DIRECT_RUN_PROPERTY_KEYS } from './run-formatting';
 export interface FormatChangeStyles {
 	paragraphStyles?: ParagraphStyleCatalog;
 	characterStyles?: RunStyleCatalog;
+	/** Lets a numbering change say "Bulleted" or "Numbered" and where the list is aligned. */
+	numberingCatalog?: NumberingCatalog;
 }
 
 const NAMED_COLORS: Record<string, string> = {
@@ -83,20 +87,25 @@ function runItems(before: TextRun, after: TextRun, styles: FormatChangeStyles): 
 		const name = after.style
 			? (styles.characterStyles?.styles[after.style]?.name ?? after.style)
 			: 'Default Paragraph Font';
-		other.push(name);
+		other.push(styleName(name));
 	}
 	if (changed('fontFamily') || changed('fontTheme'))
 		font.push(
-			after.fontFamily ??
-				(after.fontTheme?.ascii ? `+${title(after.fontTheme.ascii)} (Theme font)` : '(Default)'),
+			after.fontFamily
+				? `(Default) ${after.fontFamily}`
+				: after.fontTheme?.ascii
+					? `+${title(after.fontTheme.ascii)} (Theme font)`
+					: '(Default)',
 		);
 	if (changed('fontSize') && after.fontSize !== undefined)
 		font.push(`${number(after.fontSize)} pt`);
 	if (changed('bold')) font.push(toggle(after.bold, 'Bold'));
 	if (changed('italic')) font.push(toggle(after.italic, 'Italic'));
+	// Word names these effects without the "Font:" prefix.
+	const effects: string[] = [];
 	if (changed('underline') || changed('underlineStyle')) {
 		const style = after.underlineStyle;
-		font.push(
+		effects.push(
 			style === 'none' || (!after.underline && !style)
 				? 'No underline'
 				: !style || style === 'single'
@@ -105,24 +114,29 @@ function runItems(before: TextRun, after: TextRun, styles: FormatChangeStyles): 
 		);
 	}
 	if (changed('underlineColor'))
-		font.push(`Underline color: ${wordColorName(after.underlineColor)}`);
-	if (changed('strike')) font.push(toggle(after.strike, 'Strikethrough'));
-	if (changed('doubleStrike')) font.push(toggle(after.doubleStrike, 'Double strikethrough'));
+		effects.push(`Underline color: ${wordColorName(after.underlineColor)}`);
+	if (changed('strike')) effects.push(toggle(after.strike, 'Strikethrough'));
+	if (changed('doubleStrike')) effects.push(toggle(after.doubleStrike, 'Double strikethrough'));
 	if (changed('verticalAlign'))
-		font.push(
+		effects.push(
 			after.verticalAlign === 'superscript'
 				? 'Superscript'
 				: after.verticalAlign === 'subscript'
 					? 'Subscript'
 					: 'Not Superscript/ Subscript',
 		);
-	if (changed('caps')) font.push(toggle(after.caps, 'All caps'));
-	if (changed('smallCaps')) font.push(toggle(after.smallCaps, 'Small caps'));
-	if (changed('vanish')) font.push(toggle(after.vanish, 'Hidden'));
+	if (changed('caps')) effects.push(toggle(after.caps, 'All caps'));
+	if (changed('smallCaps')) effects.push(toggle(after.smallCaps, 'Small caps'));
+	if (changed('vanish')) effects.push(toggle(after.vanish, 'Hidden'));
 	if (changed('boldComplexScript')) font.push(toggle(after.boldComplexScript, 'Bold (Complex)'));
 	if (changed('italicComplexScript'))
 		font.push(toggle(after.italicComplexScript, 'Italic (Complex)'));
-	if (changed('fontFamilyComplexScript') && after.fontFamilyComplexScript)
+	// Word leaves out a complex-script font that only repeats the default one.
+	if (
+		changed('fontFamilyComplexScript') &&
+		after.fontFamilyComplexScript &&
+		after.fontFamilyComplexScript !== after.fontFamily
+	)
 		font.push(`(Complex) ${after.fontFamilyComplexScript}`);
 	if (changed('fontFamilyEastAsia') && after.fontFamilyEastAsia)
 		font.push(`(Asian) ${after.fontFamilyEastAsia}`);
@@ -130,7 +144,11 @@ function runItems(before: TextRun, after: TextRun, styles: FormatChangeStyles): 
 		font.push(`Complex Script Font: ${number(after.fontSizeComplexScript)} pt`);
 	if (changed('color') || changed('colorTheme'))
 		other.push(`Font color: ${wordColorName(after.color, after.colorTheme)}`);
-	if (changed('highlight')) other.push(after.highlight ? 'Highlight' : 'Not Highlight');
+	other.push(...effects);
+	if (changed('language') || changed('eastAsiaLanguage') || changed('bidiLanguage')) {
+		const tag = after.language ?? after.eastAsiaLanguage ?? after.bidiLanguage;
+		other.push(tag ? languageName(tag) : 'Language: Default');
+	}
 	if (changed('characterSpacingTwips')) {
 		const twips = after.characterSpacingTwips ?? 0;
 		other.push(
@@ -156,15 +174,20 @@ function runItems(before: TextRun, after: TextRun, styles: FormatChangeStyles): 
 					: 'Position: Normal',
 		);
 	}
+	if (changed('highlight')) other.push(after.highlight ? 'Highlight' : 'Not Highlight');
+	if (changed('textBorder')) {
+		const border = after.textBorder;
+		other.push(
+			border && border.style && border.style !== 'none' && border.style !== 'nil'
+				? `Border: : (${BORDER_STYLES[border.style] ?? title(border.style)}, ${wordColorName(border.color)}, ${number((border.sizeEighthPoints ?? 4) / 8)} pt Line width)`
+				: 'Border: : (No border)',
+		);
+	}
 	if (changed('shadingFill') || changed('shadingThemeFill'))
 		other.push(
 			after.shadingFill || after.shadingThemeFill
 				? `Pattern: Clear (${wordColorName(after.shadingFill, after.shadingThemeFill)})`
 				: 'Pattern: Clear',
-		);
-	if (changed('language') || changed('eastAsiaLanguage') || changed('bidiLanguage'))
-		other.push(
-			`Language: ${after.language ?? after.eastAsiaLanguage ?? after.bidiLanguage ?? 'Default'}`,
 		);
 	if (changed('rtl')) other.push(toggle(after.rtl, 'Right-to-left', 'Left-to-right'));
 	if (changed('ligatures')) other.push('Ligatures');
@@ -200,7 +223,9 @@ function paragraphItems(before: Paragraph, after: Paragraph, styles: FormatChang
 	const items: string[] = [];
 	if (changed('style'))
 		items.push(
-			after.style ? (styles.paragraphStyles?.styles[after.style]?.name ?? after.style) : 'Normal',
+			after.style
+				? styleName(styles.paragraphStyles?.styles[after.style]?.name ?? after.style)
+				: 'Normal',
 		);
 	if (changed('align') || changed('justification')) {
 		const value = after.justification ?? after.align ?? 'left';
@@ -230,12 +255,7 @@ function paragraphItems(before: Paragraph, after: Paragraph, styles: FormatChang
 		items.push(`Line spacing: ${lineSpacing(after)}`);
 	if (changed('direction'))
 		items.push(after.direction === 'rtl' ? 'Right-to-left' : 'Left-to-right');
-	if (changed('numbering'))
-		items.push(
-			after.numbering
-				? `Numbered + Level: ${after.numbering.level + 1}`
-				: 'No bullets or numbering',
-		);
+	if (changed('numbering')) items.push(numberingItem(after, styles));
 	if (changed('tabStops')) {
 		const stops = (after.tabStops ?? []).map(
 			(stop) =>

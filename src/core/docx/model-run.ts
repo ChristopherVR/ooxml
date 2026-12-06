@@ -22,8 +22,13 @@ export interface Revision {
 	previousRunPropertiesXml?: string;
 	/** Prior `w:pPr` snapshot for an imported paragraph-formatting change. */
 	previousParagraphPropertiesXml?: string;
-	/** Prior `w:tblPr`, `w:trPr`, `w:tcPr` or `w:sectPr` snapshot for a property change. */
+	/** Prior `w:tblPr`, `w:trPr`, `w:tcPr`, `w:tblGrid` or `w:sectPr` snapshot for a property change. */
 	previousPropertiesXml?: string;
+	/**
+	 * Prior model fields of a table, row, cell, grid or section property change recorded in the
+	 * editor; the writer turns them into the saved snapshot (`property-revisions.ts`).
+	 */
+	previousProperties?: Record<string, unknown>;
 	kind:
 		| 'insert'
 		| 'delete'

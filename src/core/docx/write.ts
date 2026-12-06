@@ -16,6 +16,7 @@ import { commentContinuations } from './comment-spans';
 import { outsideCommentAnchors } from './comment-anchors-write';
 import { annotationIdAllocator, newMoveRangeIds, type CommentSpans } from './write-ranges';
 import { writeTable as writeTableContent } from './write-table';
+import { writeTrackedTable } from './write-property-revisions';
 import { placeTableControl } from './write-table-controls';
 import { buildNewTableProperties, newTableGridWidths, tableColumnCount } from './table-defaults';
 import { twips as twipsOf } from './units';
@@ -174,14 +175,16 @@ export function applyBlocks(
 		else
 			output.push(
 				old
-					? writeTableContent(
-							doc,
-							block,
-							old,
-							base?.type === 'table' ? base : undefined,
-							boundWriteParagraph,
-							false,
-							rowCopies,
+					? writeTrackedTable(doc, block, old, base?.type === 'table' ? base : undefined, () =>
+							writeTableContent(
+								doc,
+								block,
+								old,
+								base?.type === 'table' ? base : undefined,
+								boundWriteParagraph,
+								false,
+								rowCopies,
+							),
 						)
 					: createTable(doc, block, contentWidthTwips, boundWriteParagraph),
 			);

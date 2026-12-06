@@ -6,12 +6,9 @@
  * keeps its size and comments are only PDF notes). DOM-free.
  */
 import {
-	describeCellFormatChange,
 	describeParagraphFormatChange,
-	describeRowFormatChange,
 	describeRunFormatChange,
 	describeSectionFormatChange,
-	describeTableFormatChange,
 	formatChangeText,
 	listRevisions,
 	type DocumentModel,
@@ -23,6 +20,8 @@ import {
 } from '../index';
 import { reviewSourceLength, type LayoutFragment, type LayoutPageBox } from '../layout/index';
 import { authorColor } from '../review-colors';
+import { tablePropertyRevisions } from '../property-revisions';
+import { FORMATTED_TABLE } from '../structure-change-description';
 import type { PdfNoteAnnotation, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import { DocxPdfBalloonComments, paleColor } from './pdf-balloon-comments';
 import {
@@ -225,43 +224,31 @@ export class DocxPdfBalloons {
 		this.section(paragraph.id, end);
 	}
 
-	/** Emits a table property change balloon (`w:tblPrChange`), returning whether one fired. */
+	/**
+	 * Emits the table's "Formatted Table" balloon once, at the first table, row or cell anchor that
+	 * asks: Word shows every property change of a table (`w:tblPrChange`, `w:tblGridChange`,
+	 * `w:trPrChange`, `w:tcPrChange`) as that one revision.
+	 */
 	table(blockId: string, anchor: Anchor): boolean {
 		if (!this.active || !this.formatting) return false;
 		const table = this.#tables.get(blockId);
 		const key = `${blockId}:table`;
-		if (!table?.formatRevision || this.#seen.has(key)) return false;
+		const revisions = table ? tablePropertyRevisions(table) : [];
+		const revision = revisions.find((item) => item.author) ?? revisions[0];
+		if (!revision || this.#seen.has(key)) return false;
 		this.#seen.add(key);
-		const items = describeTableFormatChange(table);
-		if (!items) return false;
-		this.#revision(table.formatRevision, formatChangeText(items), anchor, 'format');
+		this.#revision(revision, FORMATTED_TABLE, anchor, 'format');
 		return true;
 	}
 
-	/** Emits a row property change balloon (`w:trPrChange`), returning whether one fired. */
-	row(blockId: string, rowIndex: number, anchor: Anchor): boolean {
-		if (!this.active || !this.formatting) return false;
-		const row = this.#tables.get(blockId)?.rowProperties?.[rowIndex];
-		const key = `${blockId}:row:${rowIndex}`;
-		if (!row?.formatRevision || this.#seen.has(key)) return false;
-		this.#seen.add(key);
-		const items = describeRowFormatChange(row);
-		if (!items) return false;
-		this.#revision(row.formatRevision, formatChangeText(items), anchor, 'format');
-		return true;
+	/** A row's property change belongs to its table's "Formatted Table" balloon. */
+	row(blockId: string, _rowIndex: number, anchor: Anchor): boolean {
+		return this.table(blockId, anchor);
 	}
 
-	/** Emits a cell property change balloon (`w:tcPrChange`), returning whether one fired. */
-	cell(blockId: string, rowIndex: number, cellIndex: number, anchor: Anchor): boolean {
-		if (!this.active || !this.formatting) return false;
-		const cell = this.#tables.get(blockId)?.rows[rowIndex]?.[cellIndex];
-		const key = `${blockId}:cell:${rowIndex}:${cellIndex}`;
-		if (!cell?.formatRevision || this.#seen.has(key)) return false;
-		this.#seen.add(key);
-		const items = describeCellFormatChange(cell);
-		if (!items) return false;
-		this.#revision(cell.formatRevision, formatChangeText(items), anchor, 'format');
-		return true;
+	/** A cell's property change belongs to its table's "Formatted Table" balloon. */
+	cell(blockId: string, _rowIndex: number, _cellIndex: number, anchor: Anchor): boolean {
+		return this.table(blockId, anchor);
 	}
 
 	/** Emits a section property change balloon (`w:sectPrChange`) at the section's last block. */
