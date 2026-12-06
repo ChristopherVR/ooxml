@@ -1512,7 +1512,7 @@ export class ViewerController {
 			)
 				throw new DOMException('The selection edit was superseded or cancelled.', 'AbortError');
 			if (edited) history.append(edited.bytes, edited.diagnostics);
-			else if (kind === 'remote') history.append(Uint8Array.from(remote!), []);
+			else if (kind === 'remote') history.append(remote!, []);
 			else history.move(target!);
 			if (
 				(edited || kind === 'remote') &&
