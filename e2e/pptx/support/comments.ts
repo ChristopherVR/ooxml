@@ -186,6 +186,22 @@ export async function openCommentsThread(page: Page, text: string): Promise<void
 	}
 }
 
+/** How long a just-posted comment's thread may take to render its actions. */
+const THREAD_RENDER_MS = 3_000;
+
+/**
+ * True once `locator` is visible, waiting a bounded time. The comment text can
+ * read as visible before its thread renders: the compose box still holds the
+ * posted text for a tick (Angular re-renders the list on the next change
+ * detection), so an instant count raced the thread's Reply button.
+ */
+function appears(locator: Locator): Promise<boolean> {
+	return locator.waitFor({ state: 'visible', timeout: THREAD_RENDER_MS }).then(
+		() => true,
+		() => false,
+	);
+}
+
 /**
  * Open a reply composer. Every binding's primary comments panel now carries the
  * affordance; the inspector Comments tab is kept only as a fallback for a
@@ -194,12 +210,12 @@ export async function openCommentsThread(page: Page, text: string): Promise<void
  */
 export async function startReply(page: Page): Promise<boolean> {
 	let button = page.locator(REPLY_BUTTON_SELECTOR).first();
-	if ((await button.count()) === 0) {
+	if (!(await appears(button))) {
 		if (!(await openCommentsTabIfPresent(page))) {
 			return false;
 		}
 		button = page.locator(REPLY_BUTTON_SELECTOR).first();
-		if ((await button.count()) === 0) {
+		if (!(await appears(button))) {
 			return false;
 		}
 	}
