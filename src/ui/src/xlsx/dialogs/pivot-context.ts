@@ -6,6 +6,7 @@ import {
 	pivotFormulaReference,
 	pivotRowFields,
 	type PivotCondition,
+	type PivotValueConditionKind,
 	type PivotFormulaField,
 	type PivotTablePatch,
 } from 'ooxml-core/xlsx';
@@ -192,7 +193,7 @@ export async function openPivotCondition(ctx: EditorContext): Promise<void> {
 							...(direction === 'bottom' ? { bottom: true } : {}),
 						}
 					: {
-							kind: choice as Extract<PivotCondition, { value2?: number }>['kind'],
+							kind: choice as PivotValueConditionKind,
 							measure: index,
 							value: number,
 							...(between ? { value2: high } : {}),
