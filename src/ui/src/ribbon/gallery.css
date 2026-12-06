@@ -76,6 +76,10 @@
 	max-height: 100%;
 }
 [data-office-gallery][mode='inline'] .strip {
+	/* A ribbon that runs out of room shows fewer tiles before it folds a group (the rest stay
+	   behind More), as Office does; unset, the strip keeps every tile. */
+	max-width: var(--office-ribbon-strip-max, none);
+	overflow-x: var(--office-ribbon-strip-overflow, visible);
 	gap: 0;
 	border: var(--office-border-width) solid var(--office-border);
 	border-inline-end: 0;

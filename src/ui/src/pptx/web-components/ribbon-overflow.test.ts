@@ -148,7 +148,7 @@ describe('ribbon overflow', () => {
 		expect(collapsed).toContain(ids.at(-1));
 	});
 
-	it('collapses every contextual tab, Picture Format Size first', () => {
+	it('collapses every contextual tab, keeping Picture Format Adjust and Size longest', () => {
 		const row = content(720, [
 			'pictureFormat.adjust',
 			'pictureFormat.pictureStyles',
@@ -156,7 +156,44 @@ describe('ribbon overflow', () => {
 			'pictureFormat.arrange',
 			'pictureFormat.size',
 		]);
-		expect(reflowRibbon(row)).toStrictEqual(['pictureFormat.size', 'pictureFormat.accessibility']);
+		expect(reflowRibbon(row)).toStrictEqual([
+			'pictureFormat.arrange',
+			'pictureFormat.accessibility',
+		]);
+	});
+
+	it('shrinks the in-ribbon gallery strips before it folds a group', () => {
+		const row = content(850, [
+			'pictureFormat.adjust',
+			'pictureFormat.pictureStyles',
+			'pictureFormat.size',
+		]);
+		// Model a 300px gallery strip in Picture Styles that the strip cap narrows.
+		const width = Object.getOwnPropertyDescriptor(row, 'scrollWidth')!.get!;
+		Object.defineProperty(row, 'scrollWidth', {
+			configurable: true,
+			get: () => {
+				const cap = Number.parseInt(row.style.getPropertyValue('--office-ribbon-strip-max'), 10);
+				return width.call(row) + (Number.isNaN(cap) ? 300 : Math.min(300, cap));
+			},
+		});
+		expect(reflowRibbon(row)).toStrictEqual([]);
+		expect(row.style.getPropertyValue('--office-ribbon-strip-max')).toBe('240px');
+		Object.defineProperty(row, 'clientWidth', { configurable: true, get: () => 2000 });
+		reflowRibbon(row);
+		expect(row.style.getPropertyValue('--office-ribbon-strip-max')).toBe('');
+	});
+
+	it('keeps the SmartArt Design style galleries after Reset and Layouts fold', () => {
+		const row = content(540, [
+			'smartArtDesign.createGraphic',
+			'smartArtDesign.layouts',
+			'smartArtDesign.smartArtStyles',
+			'smartArtDesign.reset',
+		]);
+		const collapsed = reflowRibbon(row);
+		expect(collapsed[0]).toBe('smartArtDesign.reset');
+		expect(collapsed).not.toContain('smartArtDesign.smartArtStyles');
 	});
 
 	it('gives each Draw, Transitions and View group its own face artwork', () => {

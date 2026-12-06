@@ -14,7 +14,7 @@ const RIBBON_ANIMATIONS_STYLES = `
 .stack { display:flex; flex-direction:column; justify-content:flex-start; gap:2px; }
 .gallery { display:flex; align-items:stretch; box-sizing:border-box; height:62px; border:1px solid color-mix(in srgb,var(--pptx-border,#374151) 70%,transparent); border-radius:3px; background:color-mix(in srgb,var(--pptx-muted,#2a2a3d) 30%,transparent); }
 /* Whole tiles only: eight 54px effects, the rest behind More. */
-.strip { display:flex; flex:none; width:calc(54px * 8); min-width:0; overflow-x:auto; scrollbar-width:none; scroll-snap-type:x proximity; }
+.strip { display:flex; flex:none; width:min(calc(54px * 8), var(--office-ribbon-strip-max, 100vw)); min-width:0; overflow-x:auto; scrollbar-width:none; scroll-snap-type:x proximity; }
 .strip::-webkit-scrollbar { display:none; }
 .column { display:flex; flex:none; }
 .column + .column { margin-inline-start:4px; padding-inline-start:4px; border-inline-start:1px solid color-mix(in srgb,var(--pptx-border,#374151) 70%,transparent); }

@@ -127,9 +127,11 @@ const isGroup = (el: Element): el is HTMLElement => el instanceof HTMLElement;
 /** Groups of a contextual tab (anything but the fixed tabs), which collapse by `CONTEXTUAL_PRIORITY`. */
 const CONTEXTUAL_FORMAT =
 	/^(?!(?:home|insert|draw|design|transitions|animations|slideShow|record|review|view|help)\.)/u;
+/** The media and SmartArt Format tabs, whose Adjust and Size fold first (`MEDIA_PRIORITY`). */
+const MEDIA_FORMAT = /^(?:videoFormat|audioFormat|smartArtFormat)\./u;
 /** Every tab's groups collapse, contextual tabs included: `<tab>.<group>`. */
 const COLLAPSING_GROUPS = /^[A-Za-z]+\.[A-Za-z]+$/u;
-const CONTEXTUAL_PRIORITY: Readonly<Record<string, number>> = {
+const MEDIA_PRIORITY: Readonly<Record<string, number>> = {
 	adjust: 0,
 	size: 0,
 	arrange: 1,
@@ -137,6 +139,27 @@ const CONTEXTUAL_PRIORITY: Readonly<Record<string, number>> = {
 	pictureStyles: 3,
 	shapeStyles: 3,
 	'audioFormat.size': 4,
+};
+/**
+ * The other contextual tabs (Picture, Shape, Table, Chart and SmartArt Design) fold the wide
+ * Arrange row and the single-command groups first, and keep the commands a selection is
+ * formatted with (Adjust, Crop in Size, the style and colour galleries) in the row longest.
+ */
+const CONTEXTUAL_PRIORITY: Readonly<Record<string, number>> = {
+	arrange: 0,
+	accessibility: 0,
+	reset: 0,
+	size: 1,
+	layouts: 1,
+	createGraphic: 1,
+	insertShapes: 1,
+	wordArtStyles: 2,
+	adjust: 3,
+	pictureStyles: 3,
+	shapeStyles: 3,
+	smartArtStyles: 3,
+	chartStyles: 3,
+	tableStyles: 3,
 };
 
 /** Group elements a row owns: outermost only, and only those that take part in layout. */
@@ -280,6 +303,7 @@ function fitRibbon(content: HTMLElement): string[] {
 	for (const scalable of content.querySelectorAll<HTMLElement>('[data-ribbon-scalable]')) {
 		setScale(scalable, 'large');
 	}
+	limitStrips(content, null);
 	if (!overflows()) {
 		return collapsed;
 	}
@@ -323,6 +347,13 @@ function fitRibbon(content: HTMLElement): string[] {
 			return refine();
 		}
 	}
+	// Office shrinks the in-ribbon galleries to fewer tiles before it folds a working group.
+	for (const width of STRIP_WIDTHS) {
+		limitStrips(content, width);
+		if (!overflows()) {
+			return refine();
+		}
+	}
 	// Office's scaling: every scalable group steps large, small with labels, small icons only.
 	for (const scale of ['small', 'icons'] as const) {
 		for (const group of scalable) {
@@ -345,6 +376,20 @@ function fitRibbon(content: HTMLElement): string[] {
 	return refine();
 }
 
+/** Widths an in-ribbon gallery strip steps down through before groups fold (px). */
+const STRIP_WIDTHS = [360, 240] as const;
+
+/** Cap every in-ribbon gallery strip in `content` (the custom properties inherit into shadow roots). */
+function limitStrips(content: HTMLElement, width: number | null): void {
+	if (width === null) {
+		content.style.removeProperty('--office-ribbon-strip-max');
+		content.style.removeProperty('--office-ribbon-strip-overflow');
+		return;
+	}
+	content.style.setProperty('--office-ribbon-strip-max', `${width}px`);
+	content.style.setProperty('--office-ribbon-strip-overflow', 'clip');
+}
+
 type RibbonScale = 'large' | 'small' | 'icons';
 function priorityOf(group: HTMLElement): number {
 	const id = group.dataset.ribbonGroup ?? '';
@@ -352,7 +397,9 @@ function priorityOf(group: HTMLElement): number {
 	return Number(
 		group.dataset.ribbonPriority ??
 			(CONTEXTUAL_FORMAT.test(id)
-				? (CONTEXTUAL_PRIORITY[id] ?? CONTEXTUAL_PRIORITY[family])
+				? MEDIA_FORMAT.test(id)
+					? (MEDIA_PRIORITY[id] ?? MEDIA_PRIORITY[family])
+					: CONTEXTUAL_PRIORITY[family]
 				: undefined) ??
 			0,
 	);
