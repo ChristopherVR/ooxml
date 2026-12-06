@@ -69,3 +69,53 @@ export function numberingItem(
 	}
 	return parts.join(' + ');
 }
+
+interface Indents {
+	left: number;
+	right: number;
+	hanging: number;
+	firstLine: number;
+}
+
+/** The paragraph's indents with its list level's beneath its own, as Word measures them. */
+function indentsOf(paragraph: Paragraph, numberingCatalog?: NumberingCatalog): Indents {
+	const level =
+		paragraph.numbering && numberingCatalog
+			? resolveNumberingLevel(
+					numberingCatalog,
+					String(paragraph.numbering.numId),
+					paragraph.numbering.level,
+				)
+			: undefined;
+	const own = paragraph.hangingTwips !== undefined || paragraph.firstLineTwips !== undefined;
+	return {
+		left: paragraph.indentLeftTwips ?? paragraph.indentStartTwips ?? level?.indentLeftTwips ?? 0,
+		right: paragraph.indentRightTwips ?? paragraph.indentEndTwips ?? 0,
+		hanging: (own ? paragraph.hangingTwips : level?.hangingTwips) ?? 0,
+		firstLine: (own ? paragraph.firstLineTwips : level?.firstLineTwips) ?? 0,
+	};
+}
+
+/**
+ * "Indent: Left: 0.25", Hanging: 0.25"", as Word 16 words an indent change: its Left is where a
+ * hanging paragraph's first line starts, and a change of list says nothing of the indents the list
+ * brings (measured with Revisions(i).FormatDescription).
+ */
+export function indentItem(
+	before: Paragraph,
+	after: Paragraph,
+	styles: { numberingCatalog?: NumberingCatalog },
+): string | undefined {
+	if (JSON.stringify(before.numbering) !== JSON.stringify(after.numbering)) return undefined;
+	const old = indentsOf(before, styles.numberingCatalog);
+	const next = indentsOf(after, styles.numberingCatalog);
+	const items: string[] = [];
+	if (old.left - old.hanging !== next.left - next.hanging || old.left !== next.left)
+		items.push(`Left: ${inches(next.left - next.hanging)}`);
+	if (old.right !== next.right) items.push(`Right: ${inches(next.right)}`);
+	if (old.hanging !== next.hanging || old.firstLine !== next.firstLine)
+		items.push(
+			next.hanging ? `Hanging: ${inches(next.hanging)}` : `First line: ${inches(next.firstLine)}`,
+		);
+	return items.length ? `Indent: ${items.join(', ')}` : undefined;
+}

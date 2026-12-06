@@ -93,7 +93,7 @@ describe('describeParagraphFormatChange', () => {
 					'<w:spacing w:after="0"/>',
 				),
 			),
-		).toEqual(['Indent: Left: 0.5", Hanging: 0.25"', 'Space After: 6 pt']);
+		).toEqual(['Indent: Left: 0.25", Hanging: 0.25"', 'Space After: 6 pt']);
 		expect(
 			describeParagraphFormatChange(
 				paragraph({ lineSpacingTwips: signedTwips(360), lineSpacingRule: 'auto' }, ''),

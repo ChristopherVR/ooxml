@@ -31,6 +31,15 @@ const WORD: Record<string, string[]> = {
 		'Formatted: Heading 1',
 		'Formatted: List Paragraph, Bulleted + Level: 1 + Aligned at: 0.25" + Indent at: 0.5"',
 	],
+	// A list edit (`__fixtures__/numbering-revisions/generate.ps1`).
+	'numbering-revisions/level': ['Formatted: Indent: Left: 0.5"'],
+	'numbering-revisions/restart': [
+		'Formatted: Numbered + Level: 1 + Numbering Style: 1, 2, 3, … + Start at: 1 + Alignment: Left + Aligned at: 0.25" + Indent at: 0.5"',
+	],
+	'numbering-revisions/remove': ['Formatted: Normal, No bullets or numbering'],
+	'numbering-revisions/to-bullets': [
+		'Formatted: Bulleted + Level: 1 + Aligned at: 0.25" + Indent at: 0.5"',
+	],
 	'describe-section': ['Formatted: Right: 1.5", Width: 11", Height: 8.5"'],
 };
 
@@ -38,7 +47,11 @@ describe("formatting change descriptions in Word's wording", () => {
 	for (const [name, expected] of Object.entries(WORD))
 		it(name, async () => {
 			const bytes = await readFile(
-				resolve(__dirname, '__fixtures__/property-revisions', `${name}.docx`),
+				resolve(
+					__dirname,
+					'__fixtures__',
+					name.includes('/') ? `${name}.docx` : `property-revisions/${name}.docx`,
+				),
 			);
 			const { model } = await loadDocx(new Uint8Array(bytes));
 			const texts: string[] = [];

@@ -7,7 +7,13 @@
  */
 import type { Paragraph, ParagraphStyleCatalog, TextRun } from './model';
 import type { NumberingCatalog } from './numbering-model';
-import { BORDER_STYLES, languageName, numberingItem, styleName } from './format-change-wording';
+import {
+	BORDER_STYLES,
+	indentItem,
+	languageName,
+	numberingItem,
+	styleName,
+} from './format-change-wording';
 import type { RunStyleCatalog } from './run-style-model';
 import type { ThemeColorReference } from './theme-model';
 import { restoreParagraphFormatting, PARAGRAPH_FORMAT_KEYS } from './restore-paragraph-format';
@@ -231,18 +237,8 @@ function paragraphItems(before: Paragraph, after: Paragraph, styles: FormatChang
 		const value = after.justification ?? after.align ?? 'left';
 		items.push(ALIGNMENTS[value] ?? title(value));
 	}
-	const indents: string[] = [];
-	if (changed('indentLeftTwips') || changed('indentStartTwips'))
-		indents.push(`Left: ${inches(after.indentLeftTwips ?? after.indentStartTwips ?? 0)}`);
-	if (changed('indentRightTwips') || changed('indentEndTwips'))
-		indents.push(`Right: ${inches(after.indentRightTwips ?? after.indentEndTwips ?? 0)}`);
-	if (changed('firstLineTwips') || changed('hangingTwips'))
-		indents.push(
-			after.hangingTwips
-				? `Hanging: ${inches(after.hangingTwips)}`
-				: `First line: ${inches(after.firstLineTwips ?? 0)}`,
-		);
-	if (indents.length) items.push(`Indent: ${indents.join(', ')}`);
+	const indent = indentItem(before, after, styles);
+	if (indent) items.push(indent);
 	if (changed('spacingBeforeTwips') || changed('spacingBeforeAuto'))
 		items.push(
 			`Space Before: ${after.spacingBeforeAuto ? 'Auto' : points(after.spacingBeforeTwips ?? 0)}`,
@@ -335,6 +331,9 @@ export function describeParagraphFormatChange(
 	}
 	return paragraphItems(before, paragraph, styles);
 }
+
+/** Word 16's FormatDescription of a legacy list-number change (`w:numberingChange`). */
+export const NUMBERING_CHANGE_TEXT = 'Formatted Bullets and Numbering';
 
 /** The balloon text Word shows: `Formatted: <items>`, or `Formatted` alone. */
 export const formatChangeText = (items: readonly string[]): string =>
