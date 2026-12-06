@@ -47,9 +47,19 @@ export class DocumentHistory {
 	#index = 0;
 	#truncated = false;
 	#maxEntries: number = EDIT_HISTORY_LIMITS.maxEntries;
-	constructor(bytes: Uint8Array, maxEntries?: number) {
+	readonly #maxBytes: number;
+	/**
+	 * `maxBytes` caps the bytes retained by every snapshot together (the pinned original included);
+	 * it defaults to `EDIT_HISTORY_LIMITS.maxBytes` and is injectable so tests need not allocate it.
+	 */
+	constructor(
+		bytes: Uint8Array,
+		maxEntries?: number,
+		maxBytes: number = EDIT_HISTORY_LIMITS.maxBytes,
+	) {
 		if (maxEntries !== undefined) this.#maxEntries = clampHistoryEntries(maxEntries);
-		this.#baseline = { bytes: Uint8Array.from(bytes), diagnostics: Object.freeze([]) };
+		this.#maxBytes = maxBytes;
+		this.#baseline = { bytes: bytes.slice(), diagnostics: Object.freeze([]) };
 		this.#entries = [this.#baseline];
 	}
 	get original(): SourceSnapshot {
@@ -81,7 +91,7 @@ export class DocumentHistory {
 	}
 	append(bytes: Uint8Array, diagnostics: readonly EditDiagnostic[]): void {
 		const snapshot = {
-			bytes: Uint8Array.from(bytes),
+			bytes: bytes.slice(),
 			diagnostics: Object.freeze(
 				diagnostics.map((note) => Object.freeze({ code: note.code, message: note.message })),
 			),
@@ -106,13 +116,13 @@ export class DocumentHistory {
 	get maxEntries(): number {
 		return this.#maxEntries;
 	}
+	#retainedBytes(): number {
+		let sum = 0;
+		for (const entry of new Set([this.original, ...this.#entries])) sum += entry.bytes.byteLength;
+		return sum;
+	}
 	#trim(): void {
-		const retained = () => new Set([this.original, ...this.#entries]);
-		while (
-			this.#entries.length > this.#maxEntries ||
-			[...retained()].reduce((sum, entry) => sum + entry.bytes.byteLength, 0) >
-				EDIT_HISTORY_LIMITS.maxBytes
-		) {
+		while (this.#entries.length > this.#maxEntries || this.#retainedBytes() > this.#maxBytes) {
 			// Original remains privately pinned even when no longer reachable through undo.
 			if (this.#index === 0) throw new Error('Source snapshots exceed the retained history limit.');
 			this.#entries.shift();
@@ -128,7 +138,7 @@ export class DocumentHistory {
 	}
 	export(): VsdxExportResult {
 		return {
-			bytes: Uint8Array.from(this.current.bytes),
+			bytes: this.current.bytes.slice(),
 			dirty: this.current !== this.original,
 			diagnostics: this.current.diagnostics,
 		};
