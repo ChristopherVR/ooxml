@@ -3,8 +3,8 @@
 Builds documents whose paragraphs carry `w:themeColor` references with a stale `w:val`, opens
 each one in Word through COM, saves it (Word rewrites every cached colour) and reads the values
 back. The Office theme is recorded for every tint and shade byte; the other themes, with random
-and edge-case colours, for a sample of bytes per colour, and shading, borders and underlines for
-a sample of their own. Windows with Word 16 and pywin32 only: python generate-word-theme-tints.py
+and edge-case colours, for a sample of bytes per colour, and paragraph shading, borders,
+underlines and table cell shading for a sample of their own. Windows with Word 16 and pywin32 only: python generate-word-theme-tints.py
 """
 import json
 import os
@@ -30,17 +30,22 @@ KINDS = {
     'shd': ('shd', 'fill', 'themeFill'),
     'bdr': ('bottom', 'color', 'theme'),
     'u': ('u', 'color', 'theme'),
+    'tc': ('shd', 'fill', 'themeFill'),
 }
 
 
 def paragraph(kind, token, attr, byte):
-    ref = 'w:%s="%s" w:%s%s="%02X"' % ('themeFill' if kind == 'shd' else 'themeColor', token,
+    ref = 'w:%s="%s" w:%s%s="%02X"' % ('themeFill' if kind in ('shd', 'tc') else 'themeColor', token,
                                        KINDS[kind][2], attr, byte)
     if kind == 'color':
         return '<w:p><w:r><w:rPr><w:color w:val="FF00FF" %s/></w:rPr><w:t>X</w:t></w:r></w:p>' % ref
     if kind == 'u':
         return ('<w:p><w:r><w:rPr><w:u w:val="single" w:color="FF00FF" %s/></w:rPr>'
                 '<w:t>X</w:t></w:r></w:p>' % ref)
+    if kind == 'tc':
+        return ('<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:tcPr>'
+                '<w:tcW w:w="2000" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="FF00FF" '
+                '%s/></w:tcPr><w:p><w:r><w:t>X</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>' % ref)
     if kind == 'shd':
         return ('<w:p><w:pPr><w:shd w:val="clear" w:color="auto" w:fill="FF00FF" %s/></w:pPr>'
                 '<w:r><w:t>X</w:t></w:r></w:p>' % ref)
@@ -76,7 +81,8 @@ def measure(word, colors, cases, folder):
     finally:
         doc.Close(0)
     xml = zipfile.ZipFile(saved).read('word/document.xml').decode('utf8')
-    paragraphs = re.findall(r'<w:p\b.*?</w:p>', xml)
+    pattern = r'<w:tcPr>.*?</w:tcPr>' if cases[0][0] == 'tc' else r'<w:p\b.*?</w:p>'
+    paragraphs = re.findall(pattern, xml)
     assert len(paragraphs) == len(cases)
     values = []
     for (kind, _token, _attr, _byte), p in zip(cases, paragraphs):
@@ -125,6 +131,16 @@ def main():
                             for (_k, token, attr, byte), value in
                             zip(sample, measure(word, colors, sample, folder))]
                 result['themes'].append(entry)
+            # Table cell shading, over a theme of its own.
+            cells = random.Random(7)
+            colors = ['%06X' % cells.randrange(1 << 24) for _ in SLOTS]
+            sample = [('tc', cells.choice(TOKENS), cells.choice(('Tint', 'Shade')),
+                       cells.randrange(255)) for _ in range(128)]
+            result['themes'].append({
+                'colors': dict(zip(SLOTS, colors)), 'color': {},
+                'tc': ['%s %s %02X %s' % (token, attr, byte, value)
+                       for (_k, token, attr, byte), value in
+                       zip(sample, measure(word, colors, sample, folder))]})
     finally:
         if word.Documents.Count == 0:
             word.Quit()

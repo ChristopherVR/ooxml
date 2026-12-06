@@ -4,7 +4,7 @@ import { applyWordThemeTransform } from './word-theme-tint';
 
 // Recorded by __fixtures__/generate-word-theme-tints.py: the colour Word 16 caches when it saves
 // a theme reference, for every tint and shade byte of the Office theme and a sample of bytes
-// over six other themes (grey, saturated, near-white and random colours).
+// over seven other themes (grey, saturated, near-white and random colours).
 const SLOT: Record<string, string> = {
 	dark1: 'dk1',
 	light1: 'lt1',
@@ -34,7 +34,7 @@ function cases(): Case[] {
 					expected: item.slice(2),
 				});
 		}
-		for (const kind of ['shd', 'bdr', 'u'] as const) {
+		for (const kind of ['shd', 'bdr', 'u', 'tc'] as const) {
 			for (const line of ((theme as Record<string, unknown>)[kind] as string[] | undefined) ?? []) {
 				const [token, attr, byte, expected] = line.split(' ');
 				out.push({
@@ -61,10 +61,11 @@ describe("Word's theme tint and shade", () => {
 		expect(misses.slice(0, 5)).toEqual([]);
 	});
 
-	it('covers shading, borders and underlines with the same rule', () => {
+	it('covers paragraph shading, borders, underlines and table cells with the same rule', () => {
 		expect(corpus.themes.some((theme) => 'shd' in theme && 'bdr' in theme && 'u' in theme)).toBe(
 			true,
 		);
+		expect(corpus.themes.some((theme) => 'tc' in theme)).toBe(true);
 	});
 
 	it('keeps chromatic near-white tints that floating-point HSL rounds away', () => {

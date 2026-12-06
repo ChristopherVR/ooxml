@@ -6,9 +6,9 @@ import { hexToRgbChannels, toHex } from '../color/index';
  *
  * MS-OI29500 2.1.72 (17.3.2.6) describes the transform as HSL luminance: shade is L * s and tint
  * is L * t + (1 - t). Word evaluates it in integer HLS arithmetic on a 0-1530 scale (six hue
- * sectors of 255 steps), truncating every division. Fitted to, and exact for, 92,160 colours Word
- * 16 cached when it saved documents carrying every tint and shade byte over 168 theme colours
- * (text, paragraph and run shading, borders and underlines), and for both worked examples in
+ * sectors of 255 steps), truncating every division. Fitted to, and exact for, the 92,160 text
+ * colours Word 16 cached for every tint and shade byte of 168 theme colours, samples of paragraph,
+ * run and table cell shading, borders and underlines, and both worked examples in
  * MS-OI29500. Floating-point HSL differs from that corpus by one channel level in over a third of
  * the chromatic cases.
  */
