@@ -287,9 +287,12 @@ export function resolveTableAutofit(
 		columns.every((column) => column.preferredPx !== undefined) &&
 		columns.reduce((sum, column) => sum + Math.max(column.minPx, column.preferredPx ?? 0), 0) <=
 			reference - Math.max(0, table.indentPx ?? 0) + 1e-6;
+	// Legacy AutoFit content may run into the right cell margin: the table ends at most there, and
+	// a table moved left to align its first cell's text gains that room too.
 	const limit = fitsPreferredWidths
 		? reference
-		: gridRoom + (autofit.legacyMargins ? (first?.left ?? 0) : 0);
+		: gridRoom +
+			(autofit.legacyMargins ? (last?.right ?? 0) + Math.max(0, -(table.indentPx ?? 0)) : 0);
 	// The floating frame adds the outer half strokes back to the resulting grid width.
 	const outsideStroke = table.floating
 		? ((firstCell?.borders?.left?.widthPx ?? 0) + (lastCell?.borders?.right?.widthPx ?? 0)) / 2

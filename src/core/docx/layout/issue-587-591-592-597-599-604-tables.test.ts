@@ -59,6 +59,47 @@ describe('table margins, auto-fit, noWrap, borders, banding, and cell spacing (#
 		expect(tUnspecified.indentPx).toBeCloseTo(28, 4);
 	});
 
+	it('applies an inherited table indent and aligns the first cell text without a saved mode', () => {
+		const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+		const catalog = (indent: string) =>
+			parseTableStyleCatalog(`<w:styles xmlns:w="${ns}">
+				<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:tblPr>${indent}<w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>
+				<w:style w:type="table" w:styleId="Grid"><w:basedOn w:val="TableNormal"/></w:style>
+			</w:styles>`);
+		const table: Table = {
+			type: 'table',
+			id: 't1',
+			style: 'Grid',
+			rows: [[{ paragraphs: [{ type: 'paragraph', id: 'p1', runs: [{ text: 'A' }] }] }]],
+		};
+		const adapt = (tableStyles: ReturnType<typeof parseTableStyleCatalog>) =>
+			adaptDocumentModel(minimalModel([table], { tableStyles })).sections[0]!
+				.blocks[0] as LayoutTable;
+		// Word 16, no compatibility mode: the cell text sits at the margin with or without a
+		// `w:tblInd` anywhere, and an indent inherited from the style chain moves the table.
+		for (const indent of ['', '<w:tblInd w:w="0" w:type="dxa"/>']) {
+			const table = adapt(catalog(indent));
+			expect(table.indentPx).toBeCloseTo(-7.2, 4); // the 108-twip left margin
+			expect(table.alignFirstCellText).toBe(true);
+		}
+		expect(adapt(catalog('<w:tblInd w:w="720" w:type="dxa"/>')).indentPx).toBeCloseTo(40.8, 4);
+	});
+
+	it('leaves a legacy table in place when no table style applies', () => {
+		// Word 16, mode 14, a styles part without table styles: the table edge stays at the margin.
+		const table: Table = {
+			type: 'table',
+			id: 't1',
+			rows: [[{ paragraphs: [{ type: 'paragraph', id: 'p1', runs: [{ text: 'A' }] }] }]],
+		};
+		const adapted = adaptDocumentModel({
+			...minimalModel([table], { tableStyles: { styles: {}, warnings: [] } }),
+			compatibilityMode: 14,
+		}).sections[0]!.blocks[0] as LayoutTable;
+		expect(adapted.indentPx ?? 0).toBe(0);
+		expect(adapted.alignFirstCellText).toBeUndefined();
+	});
+
 	it('#592: honors w:noWrap in AutoFit cells without a fixed preferred width', () => {
 		const makeTable = (noWrap: boolean, widthTwips?: ReturnType<typeof twips>): Table => ({
 			type: 'table',

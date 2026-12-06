@@ -45,3 +45,14 @@ export function resolveTableLevelProperties(
 		...(justification !== undefined ? { justification } : {}),
 	};
 }
+
+/** Does the table take a table style: its own, or the document's default table style? */
+export function hasTableStyle(
+	table: Pick<Table, 'style'>,
+	catalog: TableStyleCatalog | undefined,
+): boolean {
+	if (!catalog) return false;
+	return Boolean(
+		(table.style && catalog.styles[table.style]) || defaultStyleId(catalog.styles) !== undefined,
+	);
+}
