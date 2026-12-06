@@ -289,6 +289,25 @@ export function placeFloatingTable(
 		place(position.xPx, topPx, heightPx, rows);
 		return true;
 	}
+	// Word 2010 documents (compatibility mode 14) with `w:doNotBreakWrappedTables` keep the table
+	// whole: it moves up to end at the paper's bottom edge, and one taller than the paper takes its
+	// anchor to the next page, starts at the paper's top edge and is cut off below (measured,
+	// `table-word-layout` p27, p28).
+	if (frame.keepWhole) {
+		if (heightPx > cursor.page.heightPx + 1e-6 && !cursor.atColumnTop) {
+			cursor.newPage();
+			position = computePosition();
+			topPx = position.yPx;
+		}
+		note(FLOATING_TABLE_NOTE);
+		place(
+			position.xPx,
+			Math.max(0, Math.min(topPx, cursor.page.heightPx - heightPx)),
+			heightPx,
+			rows,
+		);
+		return true;
+	}
 	// Nonnegative offsets anchored to body text share the horizontal frame on continuation pages.
 	const intactRows = table.rows.every((row, index) => {
 		if (row.cantSplit || row.heightRule === 'exact') return true;
@@ -300,7 +319,6 @@ export function placeFloatingTable(
 	});
 	const hasMerge = table.rows.some((row) => row.cells.some((cell) => (cell.rowSpan ?? 1) > 1));
 	if (
-		frame.keepWhole ||
 		frame.relativeFromV !== 'paragraph' ||
 		frame.alignV ||
 		frame.offsetYPx < 0 ||
