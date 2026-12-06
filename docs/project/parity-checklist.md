@@ -550,6 +550,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Linked pictures (`a:blip r:link` to a web address) are not drawn: Excel downloads
       them on open, the Excel packages never do
       ([powerpoint-external-content.md](../shared/external-content.md), observed 2026-11-19).
+- [ ] **P1** An Excel add-in (`.xlam`) loads as a plain workbook (`format: 'xlsx'`) and a save
+      drops its VBA project; the add-in content type is not kept. Open: load it as an add-in,
+      keep the project byte for byte and save it as `.xlam` (the shared `opc/vba` transform already
+      keeps add-ins macro-enabled).
+- [ ] **P2** Templates (`.xltx`, `.xltm`) are saved as workbooks (`.xlsx`, `.xlsm`): the template
+      main content type is not kept, so a saved template opens in Excel as a workbook. Open: keep
+      the template kind through a save (and offer Save as template).
 - [x] **P1** Every save writes `fullCalcOnLoad="1"` and `calcId="191029"`
       (`src/core/xlsx/write/workbook-part.ts`), so Excel recalculates each saved file and asks to
       save on close. Write it only when cached values may be stale.
