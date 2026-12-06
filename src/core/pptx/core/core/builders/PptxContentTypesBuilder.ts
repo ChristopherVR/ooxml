@@ -1,6 +1,5 @@
 import type { XmlObject, PptxCustomXmlPart } from '../../types';
 import type { PptxSaveFormat } from '../types';
-import { VBA_CONTENT_TYPES } from '../../../../opc/vba-content-types';
 
 export interface PptxContentTypesSlideMediaBuildInput {
 	contentTypesData: XmlObject;
@@ -305,7 +304,7 @@ export class PptxContentTypesBuilder implements IPptxContentTypesBuilder {
 		ppt: 'application/vnd.ms-powerpoint',
 	};
 
-	private static readonly VBA_PROJECT_CONTENT_TYPE = VBA_CONTENT_TYPES.vbaProject;
+	private static readonly VBA_PROJECT_CONTENT_TYPE = 'application/vnd.ms-office.vbaProject';
 
 	/**
 	 * Rewrite the main presentation content type for the chosen output format.

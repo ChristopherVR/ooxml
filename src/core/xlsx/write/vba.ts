@@ -8,14 +8,16 @@ export function workbookVbaProject(workbook: Workbook): Uint8Array | undefined {
 }
 
 /**
- * The extension `saveXlsx(workbook, options)` writes: `xlsm` when the saved workbook carries a
- * VBA project (a workbook loaded as macro-enabled keeps its project; `vbaProject` bytes add one),
- * else `xlsx`. Templates and add-ins are saved as workbooks.
+ * The extension `saveXlsx(workbook, options)` writes, from the same decision the save takes:
+ * `xlsm` when the saved workbook keeps macros (its trusted project, `vbaProject` bytes, or macro
+ * sheets of a workbook that was macro-enabled), else `xlsx`. Templates and add-ins are saved as
+ * workbooks.
  */
 export function xlsxSaveExtension(
 	workbook: Workbook,
 	options: SaveXlsxOptions = {},
 ): 'xlsx' | 'xlsm' {
-	if (options.vbaProject !== undefined) return options.vbaProject ? 'xlsm' : 'xlsx';
-	return workbook.format === 'xlsm' && workbook.vba?.hasProject === true ? 'xlsm' : 'xlsx';
+	const vba = workbook.vba;
+	const project = options.vbaProject === undefined ? vba?.trusted === true : !!options.vbaProject;
+	return project || (vba?.macroEnabled === true && vba.macroSheets) ? 'xlsm' : 'xlsx';
 }

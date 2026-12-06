@@ -46,6 +46,72 @@ async function runnable(
 	};
 }
 
+const SHEET_REL = 'http://schemas.microsoft.com/office/2006/relationships/xlMacrosheet';
+const INTL_REL = 'http://schemas.microsoft.com/office/2006/relationships/xlIntlMacrosheet';
+
+/**
+ * A macro-free workbook with an Auto_Open Excel 4.0 macro sheet (`xl` or `intl`) and a project
+ * relationship (`internal`, or `external` to a loopback URL), neither declared by its type.
+ */
+async function smuggleMacroSheet(
+	macroSheet: 'xl' | 'intl',
+	project: 'internal' | 'external',
+): Promise<Uint8Array> {
+	const plain = await saveXlsx(createWorkbook({ sheets: ['Sheet1'] }));
+	const zip = await JSZip.loadAsync(
+		project === 'internal' ? await smuggleProject(plain, 'xl/workbook.xml') : plain,
+	);
+	const intl = macroSheet === 'intl';
+	zip.file(
+		'xl/macrosheets/sheet1.xml',
+		'<xm:macrosheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main"><sheetData><row r="1"><c r="A1" t="str"><f>HALT()</f><v>x</v></c></row></sheetData></xm:macrosheet>',
+	);
+	const relsPath = 'xl/_rels/workbook.xml.rels';
+	const external =
+		project === 'external'
+			? `<Relationship Id="rId902" Type="${VBA_REL}" Target="http://127.0.0.1/p.bin" TargetMode="External"/>`
+			: '';
+	zip.file(
+		relsPath,
+		(await zip.file(relsPath)!.async('string')).replace(
+			'</Relationships>',
+			`<Relationship Id="rId901" Type="${intl ? INTL_REL : SHEET_REL}" Target="macrosheets/sheet1.xml"/>${external}</Relationships>`,
+		),
+	);
+	zip.file(
+		'[Content_Types].xml',
+		(await zip.file('[Content_Types].xml')!.async('string')).replace(
+			'</Types>',
+			`<Override PartName="/xl/macrosheets/sheet1.xml" ContentType="application/vnd.ms-excel.${intl ? 'intlmacrosheet' : 'macrosheet'}+xml"/></Types>`,
+		),
+	);
+	let book = (await zip.file('xl/workbook.xml')!.async('string'))
+		.replace('</sheets>', '<sheet name="Macro1" sheetId="9" r:id="rId901"/></sheets>')
+		.replace(
+			'</sheets>',
+			'</sheets><definedNames><definedName name="_xlnm.Auto_Open">Macro1!$A$1</definedName></definedNames>',
+		);
+	if (!book.includes('xmlns:r='))
+		book = book.replace(
+			'<workbook ',
+			'<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ',
+		);
+	zip.file('xl/workbook.xml', book);
+	return zip.generateAsync({ type: 'uint8array' });
+}
+
+/** Whether a saved workbook would let Excel run macros: a macro type, project or macro sheet. */
+async function workbookRunnable(bytes: Uint8Array) {
+	const zip = await JSZip.loadAsync(bytes);
+	const types = await zip.file('[Content_Types].xml')!.async('string');
+	const rels = await zip.file('xl/_rels/workbook.xml.rels')!.async('string');
+	return {
+		macroType: /macroEnabled/u.test(types),
+		project: rels.includes(VBA_REL),
+		macroSheet: /xl(?:Intl)?Macrosheet/u.test(rels) || /macrosheet\+xml/u.test(types),
+	};
+}
+
 export const cases: readonly SecurityCase[] = [
 	{
 		name: 'a VBA project a workbook does not declare is never saved as runnable, whatever the file name',
@@ -100,5 +166,54 @@ export const cases: readonly SecurityCase[] = [
 			}
 		},
 		expected: 'project-too-large',
+	},
+	{
+		name: 'removing an undeclared VBA project never makes an Excel 4.0 macro sheet runnable',
+		limits: { ms: 8_000, heapMb: 256 },
+		async run() {
+			const workbook = await loadWorkbook(await smuggleMacroSheet('xl', 'internal'));
+			return workbookRunnable(await saveXlsx(workbook, { vbaProject: null }));
+		},
+		expected: { macroType: false, project: false, macroSheet: false },
+	},
+	{
+		name: 'an undeclared international macro sheet and external project stay inert, whatever the file name',
+		limits: { ms: 8_000, heapMb: 256 },
+		async run() {
+			const bytes = await smuggleMacroSheet('intl', 'external');
+			const workbook = await loadWorkbook(bytes, { fileName: 'Book1.xlsm' });
+			return workbookRunnable(await saveXlsx(workbook));
+		},
+		expected: { macroType: false, project: false, macroSheet: false },
+	},
+	{
+		name: 'an undeclared VBA project under another part name is never saved as runnable',
+		limits: { ms: 8_000, heapMb: 256 },
+		async run() {
+			const { handler, data } = await PresentationBuilder.create();
+			const plain = await handler.save(data.slides);
+			handler.dispose();
+			const zip = await JSZip.loadAsync(plain);
+			zip.file('ppt/macros.dat', PROJECT);
+			const relsPath = 'ppt/_rels/presentation.xml.rels';
+			zip.file(
+				relsPath,
+				(await zip.file(relsPath)!.async('string')).replace(
+					'</Relationships>',
+					`<Relationship Id="rId900" Type="${VBA_REL}" Target="macros.dat"/></Relationships>`,
+				),
+			);
+			const reader = new PptxHandler();
+			const loaded = await reader.load(
+				(await zip.generateAsync({ type: 'uint8array' })).slice().buffer,
+			);
+			const saved = await JSZip.loadAsync(
+				await reader.save(loaded.slides, { outputFormat: 'pptm' }),
+			);
+			reader.dispose();
+			const rels = (await saved.file(relsPath)?.async('string')) ?? '';
+			return { project: rels.includes(VBA_REL) || saved.file('ppt/macros.dat') !== null };
+		},
+		expected: { project: false },
 	},
 ];

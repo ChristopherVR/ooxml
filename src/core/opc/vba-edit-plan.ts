@@ -24,10 +24,15 @@ export type VbaEditNoticeCode =
 	| 'made-macro-free'
 	| 'unreferenced-project-removed'
 	| 'kept-macro-enabled-add-in'
-	| 'kept-macro-enabled-macro-sheets';
+	| 'kept-macro-enabled-macro-sheets'
+	| 'word-vba-data-reset';
 
 export interface VbaEditNotice {
 	readonly code: VbaEditNoticeCode;
+	/** The code as a product diagnostic or save warning reports it (`VBA_SIGNATURES_REMOVED`). */
+	readonly diagnostic: string;
+	/** `warning` for what the user may not expect (signatures removed), else `info`. */
+	readonly severity: 'info' | 'warning';
 	readonly message: string;
 }
 
@@ -42,7 +47,10 @@ export interface VbaPackageEdit {
 	readonly extension: string;
 }
 
-export type VbaPackageErrorCode = 'not-office-package' | 'project-too-large';
+export type VbaPackageErrorCode =
+	| 'not-office-package'
+	| 'project-too-large'
+	| 'untrusted-macro-sheets';
 
 export class VbaPackageError extends Error {
 	override readonly name = 'VbaPackageError';
@@ -55,8 +63,18 @@ export class VbaPackageError extends Error {
 }
 
 export interface VbaEditLimits {
-	/** Largest project accepted, in bytes (default 64 MiB). */
+	/** Largest project accepted, in bytes (default 64 MiB); it also bounds `wordVbaData`. */
 	maxProjectBytes?: number;
+}
+
+export interface VbaEditOptions extends VbaEditLimits {
+	/**
+	 * Word only: the VBA Supplemental Data part (`vbaData.xml`) that describes the new project's
+	 * event bindings, written as given. Without it, adding writes an empty `wne:vbaSuppData` root and
+	 * replacing resets the existing part to one, since it described the old project; pass the
+	 * original part to keep it. Ignored for the other products and for a removal.
+	 */
+	wordVbaData?: Uint8Array | string;
 }
 
 export const DEFAULT_MAX_PROJECT_BYTES = 64 * 1024 * 1024;
@@ -76,6 +94,8 @@ const NOTICES: Record<VbaEditNoticeCode, string> = {
 	'kept-macro-enabled-add-in': 'An add-in is always macro-enabled, so its file type was kept.',
 	'kept-macro-enabled-macro-sheets':
 		'The workbook still has Excel 4.0 macro sheets, so it stays macro-enabled.',
+	'word-vba-data-reset':
+		"The project's Word event bindings (vbaData.xml) described the old project, so they were cleared.",
 };
 
 export const folderOf = (item: string): string => item.slice(0, item.lastIndexOf('/') + 1);
@@ -99,20 +119,42 @@ export class PlanBuilder {
 	) {}
 	notice(code: VbaEditNoticeCode): void {
 		if (!this.notices.some((notice) => notice.code === code))
-			this.notices.push({ code, message: NOTICES[code] });
+			this.notices.push({
+				code,
+				diagnostic: `VBA_${code.toUpperCase().replaceAll('-', '_')}`,
+				severity: code === 'signatures-removed' ? 'warning' : 'info',
+				message: NOTICES[code],
+			});
+	}
+	/** Override part names by part-name key, built once so each change costs O(1). */
+	#overrides: Map<string, string[]> | undefined;
+	#overrideNames(): Map<string, string[]> {
+		if (!this.#overrides) {
+			this.#overrides = new Map();
+			for (const name of this.types.overrides.keys()) this.#indexOverride(name);
+		}
+		return this.#overrides;
+	}
+	#indexOverride(name: string): void {
+		const key = partNameKey(name);
+		const names = this.#overrides!.get(key);
+		if (names) names.push(name);
+		else this.#overrides!.set(key, [name]);
 	}
 	#dropOverride(item: string): void {
+		const index = this.#overrideNames();
 		const key = partNameKey(item);
-		for (const name of [...this.types.overrides.keys()])
-			if (partNameKey(name) === key) {
-				this.types.overrides.delete(name);
-				this.typesChanged = true;
-			}
+		for (const name of index.get(key) ?? []) {
+			this.types.overrides.delete(name);
+			this.typesChanged = true;
+		}
+		index.delete(key);
 	}
 	setType(item: string, contentType: string): void {
 		if (this.types.overrides.get(`/${item}`) === contentType) return;
 		this.#dropOverride(item);
 		this.types.overrides.set(`/${item}`, contentType);
+		this.#indexOverride(`/${item}`);
 		this.typesChanged = true;
 	}
 	/** Removes an item, its overrides and its relationships part. */

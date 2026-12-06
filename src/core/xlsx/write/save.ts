@@ -1,4 +1,6 @@
 import { pendingXPath } from '#xpath-runtime';
+import type { VbaEditNotice } from '../../opc/vba-edit-plan';
+import { editVbaLazily } from '../../opc/vba-sign';
 import { CompressedPartMemo, RELATIONSHIP_TYPES } from '../../opc/index';
 import { DIGITAL_SIGNATURE_ORIGIN_REL_TYPE } from '../../opc/signature/constants';
 import { isSignaturePart } from '../../opc/signature/detection';
@@ -36,12 +38,15 @@ const MAX_MEMO_BYTES = 32 * 1024 * 1024;
 /** Compressed parts of each workbook's last saves, so a re-save copies the sheets that did not change. */
 const compressedParts = new WeakMap<Workbook, CompressedPartMemo>();
 
+const INTL_MACROSHEET = 'http://schemas.microsoft.com/office/2006/relationships/xlIntlMacrosheet';
+
 /** Workbook relationships regenerated on save (everything else in the source is kept). */
 const REGENERATED = new Set<string>([
 	RELATIONSHIP_TYPES.worksheet,
 	RELATIONSHIP_TYPES.chartsheet,
 	RELATIONSHIP_TYPES.dialogsheet,
 	RELATIONSHIP_TYPES.xlMacrosheet,
+	INTL_MACROSHEET,
 	RELATIONSHIP_TYPES.styles,
 	RELATIONSHIP_TYPES.sharedStrings,
 	RELATIONSHIP_TYPES.theme,
@@ -56,6 +61,7 @@ const SHEET_TYPES: Record<string, string> = {
 	'application/vnd.openxmlformats-officedocument.spreadsheetml.dialogsheet+xml':
 		RELATIONSHIP_TYPES.dialogsheet,
 	'application/vnd.ms-excel.macrosheet+xml': RELATIONSHIP_TYPES.xlMacrosheet,
+	'application/vnd.ms-excel.intlmacrosheet+xml': INTL_MACROSHEET,
 };
 
 /** The relationship type of a real special sheet type; `constructor` has none. */
@@ -76,6 +82,11 @@ export interface SaveXlsxOptions {
 	 * `xlsxSaveExtension` names the extension the saved file needs.
 	 */
 	vbaProject?: Uint8Array | null;
+	/**
+	 * Called, for a save with `vbaProject`, with what the change did that the user should be told:
+	 * `signatures-removed` above all (see `VbaEditNotice` in `ooxml-core/opc/vba`).
+	 */
+	onVbaNotices?: (notices: readonly VbaEditNotice[]) => void;
 }
 
 /**
@@ -143,7 +154,15 @@ export async function saveXlsx(
 		richValues,
 	};
 	const rels = new RelationshipSet();
+	// One decision, taken when the package was loaded: only a trusted project, and macro sheets of
+	// a package that was macro-enabled, are kept as runnable; a macro sheet of a package that did
+	// not declare macros is written as a plain worksheet. File names and `format` play no part.
+	const vba = workbook.vba;
 	let keptVba = false;
+	const specialSheetRel = (type: string | undefined) => {
+		const rel = sheetTypeRel(type);
+		return rel?.endsWith('Macrosheet') && !vba?.macroEnabled ? undefined : rel;
+	};
 	// Edited links and connections are written by modules loaded only when the workbook has edits.
 	const edited =
 		workbook.dataLinks || workbook.dataConnections ? await loadLinkWriters() : undefined;
@@ -155,8 +174,9 @@ export async function saveXlsx(
 			if (connections?.empty && source.target(sourceBook, rel) === connections.part) continue;
 			if (workbook.slicers?.removedParts?.includes(source.target(sourceBook, rel) ?? '')) continue;
 			if (rel.type === RELATIONSHIP_TYPES.vbaProject) {
-				// A project to replace or remove is carried, then changed by the shared transform below.
-				if (workbook.format !== 'xlsm' && project === undefined) continue;
+				// Only the trusted project is carried (a change to it is made by the shared transform
+				// below); an untrusted, external or dangling one is dropped.
+				if (!vba?.trusted || source.target(sourceBook, rel) !== vba.partName) continue;
 				keptVba = true;
 			}
 			rels.keep(id, rel);
@@ -184,7 +204,7 @@ export async function saveXlsx(
 			(!source ||
 				!source.has(own) ||
 				source.contentType(own) === CONTENT_TYPES.worksheet ||
-				sheetTypeRel(source.contentType(own)))
+				specialSheetRel(source.contentType(own)))
 		) {
 			claimed.add(own);
 			return own;
@@ -195,7 +215,8 @@ export async function saveXlsx(
 	workbook.sheets.forEach((sheet, index) => {
 		let partName = partNames[index];
 		const sourceType = partName && source?.has(partName) ? source.contentType(partName) : undefined;
-		const special = sheetTypeRel(sourceType);
+		const special = specialSheetRel(sourceType);
+		if (special?.endsWith('Macrosheet')) keptVba = true;
 		if (!partName) {
 			partName = writer.uniqueName(
 				(n) => `xl/worksheets/sheet${n}.xml`,
@@ -291,13 +312,7 @@ export async function saveXlsx(
 	writer.rels('', root);
 	// Carried parts (pivot caches, chartsheet charts) follow sheet renames and deletions.
 	patchCarriedParts(writer, workbookRefEdits(workbook, source));
-	if (project !== undefined) {
-		// Loaded only for a save that changes the project.
-		const vba = await import('../../opc/vba');
-		writer.finish(async (zip) =>
-			vba.applyVbaEditToZip(zip, await vba.planVbaProjectEdit(vba.zipPackageReader(zip), project)),
-		);
-	}
+	if (project !== undefined) writer.finish((zip) => editVbaLazily(zip, project, options));
 	if (strict) writer.finish((zip) => mapStrictPackageParts(zip, bookPart, 'write'));
 	return writer.build();
 }

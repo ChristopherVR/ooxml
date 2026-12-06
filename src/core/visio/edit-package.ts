@@ -12,7 +12,7 @@ import {
 	STENCIL_MAIN,
 	STENCIL_MACRO_MAIN,
 } from './package-kind';
-import { isVbaProjectPartName } from '../opc/vba-content-types';
+import { isVbaProjectPartName } from '../opc/vba-sign';
 import { isSignaturePart } from '../opc/signature/index';
 import { related, indexedPart, visioXml } from './parts';
 import { attribute, children } from './sheet';

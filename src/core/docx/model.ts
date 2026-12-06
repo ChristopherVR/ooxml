@@ -2,6 +2,7 @@ import type { ReproducibleSaveOptions } from '../opc/reproducible';
 import type { LatentStyles } from './latent-styles';
 import type { DocumentProperties } from './core-properties';
 import type { SignatureSummary } from '../opc/signature/state';
+import type { VbaEditNotice } from '../opc/vba-edit-plan';
 import type { VbaDescriptor } from '../opc/vba-part';
 import type { DocumentPropertySet } from '../opc/properties/types';
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
@@ -310,10 +311,20 @@ export interface SaveOptions extends ReproducibleSaveOptions {
 	 * project. Bytes make the file macro-enabled (`.docm`, `.dotm`), with the supplemental data part
 	 * Word requires, and drop the project's signatures, which no longer match; `null` makes it
 	 * macro-free. Absent keeps the package's project as it is, byte for byte and never run. The
-	 * extension the saved file needs is `officeFileExtension(...)` of its new main content type, or
-	 * `docxSaveExtension`.
+	 * extension the saved file needs is `officePackageExtension(bytes)` (`ooxml-core/opc/vba`).
 	 */
 	vbaProject?: Uint8Array | null;
+	/**
+	 * With `vbaProject` bytes: the VBA Supplemental Data part (`vbaData.xml`, the project's event
+	 * bindings) to write with it. Without it the part is reset to an empty root, since it described
+	 * the old project; pass the original part to keep it.
+	 */
+	wordVbaData?: Uint8Array | string;
+	/**
+	 * Called, for a save with `vbaProject`, with what the change did that the user should be told:
+	 * `signatures-removed` above all (see `VbaEditNotice` in `ooxml-core/opc/vba`).
+	 */
+	onVbaNotices?: (notices: readonly VbaEditNotice[]) => void;
 }
 export interface LoadedDocument {
 	model: DocumentModel;

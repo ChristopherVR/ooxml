@@ -89,12 +89,27 @@ describe('docx VBA projects', () => {
 
 	it('replaces a project and drops its signature, even with an unchanged model', async () => {
 		const loaded = await loadDocx(await signedDocm());
-		const bytes = await loaded.save(undefined, undefined, { vbaProject: OTHER_PROJECT });
+		const notices: string[] = [];
+		const bytes = await loaded.save(undefined, undefined, {
+			vbaProject: OTHER_PROJECT,
+			onVbaNotices: (list) => notices.push(...list.map((notice) => notice.code)),
+		});
+		expect(notices).toEqual(['signatures-removed', 'project-replaced', 'word-vba-data-reset']);
 		const saved = await unzip(bytes);
 		expect(await saved.bytes('word/vbaProject.bin')).toEqual(OTHER_PROJECT);
 		expect(saved.zip.file('word/vbaProjectSignature.bin')).toBeNull();
 		expect(await saved.bytes('word/vbaData.xml')).toBeDefined();
 		expect((await loadDocx(bytes)).vba).toMatchObject({ signed: false, hasProject: true });
+	});
+
+	it('writes the event bindings the caller passes with a replacement project', async () => {
+		const loaded = await loadDocx(await signedDocm());
+		const data =
+			'<wne:vbaSuppData xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml"><wne:mcds/></wne:vbaSuppData>';
+		const saved = await unzip(
+			await loaded.save(undefined, undefined, { vbaProject: OTHER_PROJECT, wordVbaData: data }),
+		);
+		expect(await saved.text('word/vbaData.xml')).toBe(data);
 	});
 
 	it('removes a project, saving a .docx', async () => {
@@ -104,7 +119,10 @@ describe('docx VBA projects', () => {
 		const saved = await unzip(bytes);
 		for (const name of ['word/vbaProject.bin', 'word/vbaData.xml', 'word/vbaProjectSignature.bin'])
 			expect(saved.zip.file(name), name).toBeNull();
-		expect(await saved.text('[Content_Types].xml')).toContain(DOCX);
+		const types = await saved.text('[Content_Types].xml');
+		expect(types).toContain(DOCX);
+		expect(types).not.toContain('vbaData');
+		expect(await saved.text('word/_rels/document.xml.rels')).not.toContain('vbaProject');
 		expect((await loadDocx(bytes)).vba).toBeUndefined();
 	});
 

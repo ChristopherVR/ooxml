@@ -37,9 +37,15 @@ export interface VbaPackageReader {
  * Why a VBA project is not trusted as runnable: `not-macro-enabled` (the package carries a project
  * or macro sheets but its main content type does not advertise macros), `unreferenced-project` (a
  * project part the main part does not relate to), `multiple-projects` (more than one project
- * relationship; [MS-OFFMACRO2] allows at most one).
+ * relationship; [MS-OFFMACRO2] allows at most one), `unresolved-project` (a project relationship
+ * that is external or names no part), `malformed-relationships` (relationships that do not parse).
  */
-export type VbaSuspicion = 'not-macro-enabled' | 'unreferenced-project' | 'multiple-projects';
+export type VbaSuspicion =
+	| 'not-macro-enabled'
+	| 'unreferenced-project'
+	| 'multiple-projects'
+	| 'unresolved-project'
+	| 'malformed-relationships';
 
 /** The plain, read-only VBA state a product exposes on its loaded model. */
 export interface VbaDescriptor {
@@ -49,6 +55,14 @@ export interface VbaDescriptor {
 	readonly partName?: string;
 	/** The main content type is a macro-enabled one. */
 	readonly macroEnabled: boolean;
+	/**
+	 * The one decision every save takes its macros from: the package was macro-enabled as loaded
+	 * and its main part relates exactly one project, which is present. Only a trusted project is
+	 * kept as runnable; file names and formats play no part.
+	 */
+	readonly trusted: boolean;
+	/** The main part relates Excel 4.0 macro sheets (runnable only in a macro-enabled package). */
+	readonly macroSheets: boolean;
 	readonly kind?: OfficeDocumentKind;
 	/** The project has at least one signature part (legacy, agile or V3). */
 	readonly signed: boolean;
@@ -98,11 +112,15 @@ const MAIN_PART_RELATIONSHIPS: ReadonlySet<string> = new Set([
 	'http://schemas.microsoft.com/visio/2010/relationships/document',
 ]);
 
-/** The internal relationships of a part, with each target resolved to a part name. */
+/**
+ * The internal relationships of a part, with each target resolved to a part name; with
+ * `external`, the external ones too (with an empty target).
+ */
 export async function readPartRelationships(
 	reader: VbaPackageReader,
 	index: PackageNameIndex,
 	partName: string,
+	external = false,
 ): Promise<{ relationship: Relationship; target: string }[]> {
 	const relsItem = index.find(relationshipsPartFor(partName));
 	const xml = relsItem ? await reader.text(relsItem) : undefined;
@@ -110,8 +128,12 @@ export async function readPartRelationships(
 	for (const relationship of parseRelationships(xml).values())
 		if (relationship.mode === 'Internal')
 			out.push({ relationship, target: resolvePartPath(partName, relationship.target) });
+		else if (external) out.push({ relationship, target: '' });
 	return out;
 }
+
+/** Most projects whose related parts are read; [MS-OFFMACRO2] allows one. */
+const MAX_PROJECTS = 16;
 
 /** The main part of a package (the `officeDocument` target of `_rels/.rels`), if any. */
 export async function findMainPart(
@@ -135,26 +157,33 @@ export async function inspectVbaPackage(reader: VbaPackageReader): Promise<VbaPa
 	const mainPart = await findMainPart(reader, index);
 	const mainContentType = mainPart ? contentTypeForPart(types, mainPart) : undefined;
 	const main = officeMainType(mainContentType);
+	let malformed = false;
+	// Relationships that do not parse make the macros untrusted rather than the load fail.
+	const relationshipsOf = async (part: string) => {
+		try {
+			return await readPartRelationships(reader, index, part, true);
+		} catch {
+			malformed = true;
+			return [];
+		}
+	};
 	const projects: { id: string; item: string }[] = [];
 	const macroSheetParts: string[] = [];
-	if (mainPart)
-		for (const { relationship, target } of await readPartRelationships(reader, index, mainPart)) {
-			const item = index.find(target);
-			if (!item) continue;
-			if (relationship.type === VBA_RELATIONSHIP_TYPES.vbaProject)
-				projects.push({ id: relationship.id, item });
-			else if (isMacroSheetRelationship(relationship.type)) macroSheetParts.push(item);
-		}
+	let unresolved = 0;
+	for (const { relationship, target } of mainPart ? await relationshipsOf(mainPart) : []) {
+		const item = target ? index.find(target) : undefined;
+		if (relationship.type === VBA_RELATIONSHIP_TYPES.vbaProject) {
+			if (item) projects.push({ id: relationship.id, item });
+			else unresolved++;
+		} else if (item && isMacroSheetRelationship(relationship.type)) macroSheetParts.push(item);
+	}
 	const project = projects[0];
 	const dataParts: string[] = [];
 	const signatureParts: string[] = [];
-	if (project)
-		for (const { relationship, target } of await readPartRelationships(
-			reader,
-			index,
-			project.item,
-		)) {
-			const item = index.find(target);
+	// Every project's signatures and data, so a removal leaves none of them behind.
+	for (const { item: projectItem } of projects.slice(0, MAX_PROJECTS))
+		for (const { relationship, target } of await relationshipsOf(projectItem)) {
+			const item = target ? index.find(target) : undefined;
 			if (!item) continue;
 			if (relationship.type === VBA_RELATIONSHIP_TYPES.wordVbaData) dataParts.push(item);
 			else if (isVbaSignatureRelationship(relationship.type)) signatureParts.push(item);
@@ -168,15 +197,24 @@ export async function inspectVbaPackage(reader: VbaPackageReader): Promise<VbaPa
 	);
 	const macroEnabled = main?.macroEnabled === true;
 	const hasMacros =
-		projects.length > 0 || macroSheetParts.length > 0 || unreferencedProjects.length > 0;
+		projects.length > 0 ||
+		macroSheetParts.length > 0 ||
+		unreferencedProjects.length > 0 ||
+		unresolved > 0;
 	const suspicion: VbaSuspicion[] = [];
 	if (hasMacros && !macroEnabled) suspicion.push('not-macro-enabled');
 	if (unreferencedProjects.length) suspicion.push('unreferenced-project');
 	if (projects.length > 1) suspicion.push('multiple-projects');
+	if (unresolved) suspicion.push('unresolved-project');
+	if (malformed) suspicion.push('malformed-relationships');
+	const trusted =
+		project !== undefined && macroEnabled && projects.length === 1 && !unresolved && !malformed;
 	return {
 		hasProject: project !== undefined,
 		...(project ? { partName: project.item, projectRelationshipId: project.id } : {}),
 		macroEnabled,
+		trusted,
+		macroSheets: macroSheetParts.length > 0,
 		...(main ? { kind: main.kind, product: main.product } : {}),
 		...(mainPart ? { mainPart } : {}),
 		...(mainContentType ? { mainContentType } : {}),
@@ -199,6 +237,8 @@ export function vbaDescriptor(info: VbaPackageInfo): VbaDescriptor | undefined {
 		hasProject: info.hasProject,
 		...(info.partName ? { partName: info.partName } : {}),
 		macroEnabled: info.macroEnabled,
+		trusted: info.trusted,
+		macroSheets: info.macroSheets,
 		...(info.kind ? { kind: info.kind } : {}),
 		signed: info.signed,
 		suspicious: info.suspicious,

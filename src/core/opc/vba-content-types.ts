@@ -4,24 +4,26 @@
  * main-part content type of every Office document kind with its macro-enabled and macro-free
  * counterparts (ECMA-376 Part 1, 11.3.10, 12.3.23, 13.3.6). DOM-free and format-neutral.
  */
-import { RELATIONSHIP_TYPES } from './relationship-types';
+export { isMacroRelationshipType, isVbaProjectPartName, mayBeMacroEnabledType } from './vba-sign';
+
+const MS_RELS = 'http://schemas.microsoft.com/office';
 
 /** Relationship types of the VBA project and the parts related to it. */
 export const VBA_RELATIONSHIP_TYPES = {
 	/** Main part to the VBA project part. */
-	vbaProject: RELATIONSHIP_TYPES.vbaProject,
+	vbaProject: `${MS_RELS}/2006/relationships/vbaProject`,
 	/** Word: VBA project part to the VBA supplemental data part (`vbaData.xml`). */
-	wordVbaData: RELATIONSHIP_TYPES.wordVbaData,
+	wordVbaData: `${MS_RELS}/2006/relationships/wordVbaData`,
 	/** VBA project part to its legacy signature part. */
-	vbaProjectSignature: RELATIONSHIP_TYPES.vbaProjectSignature,
+	vbaProjectSignature: `${MS_RELS}/2006/relationships/vbaProjectSignature`,
 	/** VBA project part to its agile signature part. */
-	vbaProjectSignatureAgile: RELATIONSHIP_TYPES.vbaProjectSignatureAgile,
+	vbaProjectSignatureAgile: `${MS_RELS}/2014/relationships/vbaProjectSignatureAgile`,
 	/** VBA project part to its V3 signature part. */
-	vbaProjectSignatureV3: RELATIONSHIP_TYPES.vbaProjectSignatureV3,
+	vbaProjectSignatureV3: `${MS_RELS}/2020/07/relationships/vbaProjectSignatureV3`,
 	/** Excel: workbook part to an Excel 4.0 macro sheet. */
-	xlMacrosheet: RELATIONSHIP_TYPES.xlMacrosheet,
+	xlMacrosheet: `${MS_RELS}/2006/relationships/xlMacrosheet`,
 	/** Excel: workbook part to an international (US English) Excel 4.0 macro sheet. */
-	xlIntlMacrosheet: RELATIONSHIP_TYPES.xlIntlMacrosheet,
+	xlIntlMacrosheet: `${MS_RELS}/2006/relationships/xlIntlMacrosheet`,
 } as const;
 
 /** Content types of the VBA project and the parts related to it. */
@@ -48,18 +50,6 @@ export const isVbaSignatureRelationship = (type: string): boolean =>
 /** Whether a relationship type relates a workbook to an Excel 4.0 macro sheet. */
 export const isMacroSheetRelationship = (type: string): boolean =>
 	type === VBA_RELATIONSHIP_TYPES.xlMacrosheet || type === VBA_RELATIONSHIP_TYPES.xlIntlMacrosheet;
-
-/** Whether a ZIP item or part name is named like a VBA project part (`.../vbaProject.bin`). */
-export const isVbaProjectPartName = (name: string): boolean =>
-	/(?:^|\/)vbaProject\.bin$/i.test(name);
-
-/**
- * A cheap first test for a main-part content type that may be macro-enabled: every Office
- * macro-enabled type, and none of the macro-free ones, contains `macroEnabled`. Loaders use it to
- * decide whether to load the exact inspection (`opc/vba`) at all; `isMacroEnabledMainType` decides.
- */
-export const mayBeMacroEnabledType = (contentType: string | undefined): boolean =>
-	contentType !== undefined && /macroenabled/i.test(contentType);
 
 /** The Office application a package belongs to, read from its main part content type. */
 export type OfficeProduct = 'word' | 'excel' | 'powerpoint' | 'visio';

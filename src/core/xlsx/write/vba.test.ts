@@ -96,7 +96,14 @@ describe('xlsx VBA projects', () => {
 
 	it('replaces a project and drops its signature', async () => {
 		const workbook = await loadXlsx(await withProject({ signed: true }));
-		const saved = await unzip(await saveXlsx(workbook, { vbaProject: OTHER_PROJECT }));
+		const notices: string[] = [];
+		const saved = await unzip(
+			await saveXlsx(workbook, {
+				vbaProject: OTHER_PROJECT,
+				onVbaNotices: (list) => notices.push(...list.map((notice) => notice.code)),
+			}),
+		);
+		expect(notices).toEqual(['signatures-removed', 'project-replaced']);
 		expect(await saved.bytes('xl/vbaProject.bin')).toEqual(OTHER_PROJECT);
 		expect(saved.zip.file('xl/vbaProjectSignatureAgile.bin')).toBeNull();
 		expect(await saved.text('[Content_Types].xml')).not.toContain('Signature');
@@ -118,7 +125,7 @@ describe('xlsx VBA projects', () => {
 		const workbook = await loadWorkbook(bytes, { fileName: 'Book1.xlsm' });
 		expect(workbook.vba).toMatchObject({ hasProject: true, suspicious: true });
 		expect(workbook.format).toBe('xlsx');
-		expect(workbook.warnings.join(' ')).toContain('never run and is not saved');
+		expect(workbook.warnings.join(' ')).toContain('never run nor saved as runnable');
 		expect(xlsxSaveExtension(workbook)).toBe('xlsx');
 		const saved = await unzip(await saveXlsx(workbook));
 		expect(saved.zip.file('xl/vbaProject.bin')).toBeNull();

@@ -21,7 +21,7 @@ import {
 	VbaPackageError,
 	folderOf,
 	targetFrom,
-	type VbaEditLimits,
+	type VbaEditOptions,
 	type VbaPackageEdit,
 } from './vba-edit-plan';
 import {
@@ -44,10 +44,12 @@ import {
 export async function planVbaProjectEdit(
 	reader: VbaPackageReader,
 	project: Uint8Array | null,
-	limits: VbaEditLimits = {},
+	options: VbaEditOptions = {},
 ): Promise<VbaPackageEdit> {
-	const maxBytes = limits.maxProjectBytes ?? DEFAULT_MAX_PROJECT_BYTES;
-	if (project && project.byteLength > maxBytes)
+	const maxBytes = options.maxProjectBytes ?? DEFAULT_MAX_PROJECT_BYTES;
+	const data = options.wordVbaData;
+	const dataBytes = typeof data === 'string' ? data.length : (data?.byteLength ?? 0);
+	if ((project && project.byteLength > maxBytes) || dataBytes > maxBytes)
 		throw new VbaPackageError('project-too-large', `The VBA project is over ${maxBytes} bytes.`);
 	const info = await inspectVbaPackage(reader);
 	const main = officeMainType(info.mainContentType);
@@ -62,7 +64,7 @@ export async function planVbaProjectEdit(
 	for (const item of info.signatureParts) plan.remove(item);
 	if (info.signatureParts.length) plan.notice('signatures-removed');
 	const mainContentType = project
-		? await putProject(plan, info, main, project)
+		? await putProject(plan, info, main, project, data)
 		: await takeProject(plan, info, main);
 	if (mainContentType !== info.mainContentType) plan.setType(info.mainPart, mainContentType);
 	if (plan.typesChanged) {
@@ -86,8 +88,16 @@ async function putProject(
 	info: VbaPackageInfo,
 	main: OfficeMainType,
 	project: Uint8Array,
+	data: Uint8Array | string | undefined,
 ): Promise<string> {
 	const mainPart = info.mainPart!;
+	// Adding a project makes the file macro-enabled, which would make Excel 4.0 macro sheets the
+	// package never declared runnable: the caller removes them first.
+	if (!main.macroEnabled && info.macroSheetParts.length)
+		throw new VbaPackageError(
+			'untrusted-macro-sheets',
+			'The workbook has macro sheets its file type does not declare; remove them before adding a VBA project.',
+		);
 	const folder = folderOf(mainPart);
 	const item = info.partName ?? plan.freeName(folder, 'vbaProject', 'bin');
 	plan.writes.set(item, project);
@@ -119,18 +129,24 @@ async function putProject(
 				],
 	);
 	plan.notice(info.partName ? 'project-replaced' : 'project-added');
-	const dataItem =
-		main.product === 'word' && info.dataParts.length === 0
-			? plan.freeName(folder, 'vbaData', 'xml')
-			: undefined;
+	const word = main.product === 'word';
+	const kept = info.dataParts[0];
+	const dataItem = word && !kept ? plan.freeName(folder, 'vbaData', 'xml') : undefined;
 	if (dataItem) {
-		plan.writes.set(dataItem, EMPTY_VBA_DATA);
+		plan.writes.set(dataItem, data ?? EMPTY_VBA_DATA);
 		plan.setType(dataItem, VBA_CONTENT_TYPES.wordVbaData);
+	} else if (word && kept) {
+		// The data part binds the old project's macros to document events: it is replaced too.
+		plan.writes.set(kept, data ?? EMPTY_VBA_DATA);
+		if (data === undefined) plan.notice('word-vba-data-reset');
 	}
+	const extras = new Set(info.dataParts.slice(1).map(partNameKey));
+	for (const extra of info.dataParts.slice(1)) plan.remove(extra);
 	// The project keeps its data part; signatures go, since they no longer match the project.
 	await plan.relink(
 		item,
-		(relationship) => relationship.type !== VBA_RELATIONSHIP_TYPES.wordVbaData,
+		(relationship, target) =>
+			relationship.type !== VBA_RELATIONSHIP_TYPES.wordVbaData || extras.has(partNameKey(target)),
 		dataItem
 			? [
 					{

@@ -5,6 +5,7 @@ import {
 	tryIndexZipArchive,
 	type ZipSaveSnapshot,
 } from '../opc/zip-save';
+import { editVbaLazily } from '../opc/vba-sign';
 import { bindSaveEnvironment, dateZipEntries, saveEnvironment } from '../opc/reproducible';
 import { applyStyleCatalogs } from './style-catalog-save';
 import { hasDocxCharts } from './chart-model';
@@ -147,7 +148,9 @@ export async function saveDocx(
 	}
 	const binding = contexts.get(model);
 	const copies = blockCopiesOf(model);
-	const vbaProject = options?.vbaProject;
+	// Macros the package does not trust are removed by every save (one decision, taken at load).
+	const vbaProject =
+		options?.vbaProject === undefined && binding?.untrustedVba ? null : options?.vbaProject;
 	if (binding && vbaProject === undefined && deepEqual(model, binding.base))
 		return new Uint8Array(binding.original);
 	assertValidDocxSaveModel(model, binding?.base);
@@ -393,11 +396,7 @@ export async function saveDocx(
 			env.now,
 		);
 	if (binding) await stripPackageSignatures(zip);
-	if (vbaProject !== undefined) {
-		// Loaded only for a save that changes the project.
-		const vba = await import('../opc/vba');
-		vba.applyVbaEditToZip(zip, await vba.planVbaProjectEdit(vba.zipPackageReader(zip), vbaProject));
-	}
+	if (vbaProject !== undefined) await editVbaLazily(zip, vbaProject, options);
 	await mapStrictPackageParts?.(zip, mainPart, 'write');
 	dropAddedFolders(zip, sourceEntries);
 	keepCompressedMedia(zip);

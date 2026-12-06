@@ -11,7 +11,7 @@ import { parseRelationships } from './relationships';
 import { VBA_CONTENT_TYPES, VBA_RELATIONSHIP_TYPES } from './vba-content-types';
 import { planVbaProjectEdit } from './vba-edit';
 import { applyVbaEditToParts, setVbaProjectInPackage } from './vba-edit-apply';
-import { VbaPackageError } from './vba-edit-plan';
+import { VbaPackageError, type VbaEditOptions } from './vba-edit-plan';
 import { inspectVbaPackage, mapPackageReader } from './vba-part';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
@@ -28,9 +28,13 @@ const decode = (data: Uint8Array | undefined) =>
 	data ? new TextDecoder().decode(data) : undefined;
 
 /** Applies the edit and returns the parts, decoded where text, plus the plan. */
-async function edited(fixture: VbaFixture, project: Uint8Array | null) {
+async function edited(
+	fixture: VbaFixture,
+	project: Uint8Array | null,
+	options: VbaEditOptions = {},
+) {
 	const source = vbaPackageParts(fixture);
-	const plan = await planVbaProjectEdit(mapPackageReader(source), project);
+	const plan = await planVbaProjectEdit(mapPackageReader(source), project, options);
 	const encoder = new TextEncoder();
 	const parts = new Map(
 		[...source].map(([name, data]) => [
@@ -133,8 +137,12 @@ describe('replacing a project', () => {
 		expect(plan.notices.map((notice) => notice.code)).toEqual([
 			'signatures-removed',
 			'project-replaced',
+			'word-vba-data-reset',
 		]);
 		expect(parts.get('word/vbaProject.bin')).toEqual(OTHER_PROJECT);
+		// The old project's event bindings no longer apply: the data part is an empty root again.
+		expect(decode(parts.get('word/vbaData.xml'))).not.toContain('wne:mcds');
+		expect(decode(parts.get('word/vbaData.xml'))).toContain('<wne:vbaSuppData');
 		for (const name of ['vbaProjectSignature', 'vbaProjectSignatureAgile', 'vbaProjectSignatureV3'])
 			expect(parts.has(`word/${name}.bin`)).toBe(false);
 		expect([...types.overrides.values()].some((type) => type.includes('Signature'))).toBe(false);
@@ -144,6 +152,28 @@ describe('replacing a project', () => {
 		expect(info).toMatchObject({ signed: false, hasProject: true, suspicious: false });
 		// The main part's relationships did not change, so they keep their bytes.
 		expect(plan.writes.has('word/_rels/document.xml.rels')).toBe(false);
+	});
+
+	it('writes the Word data part the caller passes with the new project', async () => {
+		const data =
+			'<wne:vbaSuppData xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml"><wne:mcds/></wne:vbaSuppData>';
+		const { plan, parts } = await edited(
+			{ mainPart: 'word/document.xml', mainType: DOCM, project: SYNTHETIC_PROJECT, vbaData: true },
+			OTHER_PROJECT,
+			{ wordVbaData: data },
+		);
+		expect(plan.notices.map((notice) => notice.code)).not.toContain('word-vba-data-reset');
+		expect(decode(parts.get('word/vbaData.xml'))).toBe(data);
+	});
+
+	it('refuses a Word data part over the size limit', async () => {
+		await expect(
+			planVbaProjectEdit(
+				mapPackageReader(vbaPackageParts({ mainPart: 'word/document.xml', mainType: DOCX })),
+				SYNTHETIC_PROJECT,
+				{ maxProjectBytes: 64, wordVbaData: 'x'.repeat(65) },
+			),
+		).rejects.toMatchObject({ code: 'project-too-large' });
 	});
 
 	it('removes the project relationships part once only signatures were in it', async () => {
@@ -196,6 +226,7 @@ describe('removing a project', () => {
 		])
 			expect(parts.has(name), name).toBe(false);
 		expect(contentTypeForPart(types, 'word/document.xml')).toBe(DOCX);
+		expect([...types.overrides.values()]).not.toContain(VBA_CONTENT_TYPES.wordVbaData);
 		expect(types.defaults.has('bin')).toBe(false);
 		expect(rels('word/_rels/document.xml.rels').map((rel) => rel.type)).toEqual(['urn:test:other']);
 		expect(info.hasMacros).toBe(false);
@@ -265,5 +296,41 @@ describe('setVbaProjectInPackage', () => {
 		const removed = await setVbaProjectInPackage(bytes, null);
 		expect(removed.edit.extension).toBe('xlsx');
 		expect((await JSZip.loadAsync(removed.bytes)).file('xl/vbaProject.bin')).toBeNull();
+	});
+});
+
+describe('cost', () => {
+	it('plans the removal of thousands of stray projects in linear time', async () => {
+		const parts = vbaPackageParts({ mainPart: 'xl/workbook.xml', mainType: XLSM });
+		let overrides = '';
+		for (let i = 0; i < 6000; i++) {
+			parts.set(`x${i}/vbaProject.bin`, Uint8Array.of(1));
+			overrides += `<Override PartName="/x${i}/vbaProject.bin" ContentType="${VBA_CONTENT_TYPES.vbaProject}"/>`;
+		}
+		const types = parts.get('[Content_Types].xml') as string;
+		parts.set('[Content_Types].xml', types.replace('</Types>', `${overrides}</Types>`));
+		const started = performance.now();
+		const plan = await planVbaProjectEdit(mapPackageReader(parts), null);
+		expect(plan.removes.size).toBe(6000);
+		// The quadratic planner took about 10 s here.
+		expect(performance.now() - started).toBeLessThan(3000);
+	});
+});
+
+describe('macro sheets', () => {
+	it('refuses to add a project that would make undeclared macro sheets runnable', async () => {
+		const parts = vbaPackageParts({ mainPart: 'xl/workbook.xml', mainType: XLSX });
+		parts.set('xl/macrosheets/sheet1.xml', '<xm:macrosheet/>');
+		const rels = parts.get('xl/_rels/workbook.xml.rels') as string;
+		parts.set(
+			'xl/_rels/workbook.xml.rels',
+			rels.replace(
+				'</Relationships>',
+				`<Relationship Id="rId70" Type="${VBA_RELATIONSHIP_TYPES.xlIntlMacrosheet}" Target="macrosheets/sheet1.xml"/></Relationships>`,
+			),
+		);
+		await expect(
+			planVbaProjectEdit(mapPackageReader(parts), SYNTHETIC_PROJECT),
+		).rejects.toMatchObject({ code: 'untrusted-macro-sheets' });
 	});
 });

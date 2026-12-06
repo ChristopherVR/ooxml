@@ -277,8 +277,10 @@ describe('saveXlsx round trips', () => {
 		const saved = await parts(await saveXlsx(wb));
 		expect(saved.get('xl/vbaProject.bin')).toEqual(new Uint8Array([1, 2, 3, 4]));
 		expect(text(saved, '[Content_Types].xml')).toContain('macroEnabled.main+xml');
+		// The format plays no part: removing the project is asked for.
 		wb.format = 'xlsx';
-		const plain = await parts(await saveXlsx(wb));
+		expect((await parts(await saveXlsx(wb))).has('xl/vbaProject.bin')).toBe(true);
+		const plain = await parts(await saveXlsx(wb, { vbaProject: null }));
 		expect(plain.has('xl/vbaProject.bin')).toBe(false);
 	});
 });

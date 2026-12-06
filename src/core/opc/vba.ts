@@ -15,6 +15,7 @@ export {
 export {
 	VbaPackageError,
 	type VbaEditLimits,
+	type VbaEditOptions,
 	type VbaEditNotice,
 	type VbaEditNoticeCode,
 	type VbaPackageEdit,
@@ -29,3 +30,13 @@ export {
 	setVbaProjectInPackage,
 	type SetVbaProjectOptions,
 } from './vba-edit-apply';
+export {
+	bytesPackageReader,
+	changeVbaFirst,
+	editVbaInZip,
+	vbaProjectPart,
+	readVbaForLoad,
+	vbaProjectBytes,
+	type EditVbaInZipOptions,
+	type VbaLoad,
+} from './vba-product';

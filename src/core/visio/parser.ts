@@ -139,19 +139,12 @@ export async function parseVsdx(
 			'UNSUPPORTED_FORMAT',
 			'Only VSDX, VSDM, VSTX, VSTM, VSSX and VSSM packages are supported (stencils open for their masters only); VSD and VDX are not.',
 		);
-	const vba = await readVisioVba(pkg, documentType);
-	if (vba?.suspicious)
-		report(
-			'macros-untrusted',
-			'This package contains a VBA project its file type does not declare. It is never run, and the drawing cannot be edited.',
-			{ severity: 'warning' },
-		);
-	else if (vba?.hasProject)
-		report(
-			'macros-not-run',
-			'This package contains a VBA project. It is kept when the drawing is saved and is never run.',
-			{ severity: 'info' },
-		);
+	// A project the file type does not declare is never run, nor edited (unless removed).
+	const { vba, warning } = await readVisioVba(pkg, documentType, documentPart);
+	if (warning)
+		report(vba?.suspicious ? 'macros-untrusted' : 'macros-not-run', warning, {
+			severity: vba?.suspicious ? 'warning' : 'info',
+		});
 	// Validate every relationship part, including unused ones; never dereference external URLs.
 	const relTargets: { path: string; source: string }[] = [];
 	for (const path of pkg.paths()) {

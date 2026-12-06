@@ -137,4 +137,31 @@ describe('Visio VBA projects', () => {
 			code: 'UNSUPPORTED_EDIT_PACKAGE',
 		});
 	});
+
+	it('removes an undeclared project with vbaProject null, then edits the drawing', async () => {
+		const bytes = await drawing(DRAWING, { project: true });
+		const result = await editVsdx(bytes, [command], { vbaProject: null });
+		expect(codes(result)).toContain('VBA_PROJECT_REMOVED');
+		expect((await JSZip.loadAsync(result.bytes)).file('visio/vbaProject.bin')).toBeNull();
+		expect((await parseVsdx(result.bytes)).vba).toBeUndefined();
+	});
+
+	it('describes a related project whatever its part is called', async () => {
+		const bytes = await fixture({
+			pages: [{ id: '0', contents: `<Shapes>${shape('1', '<Text>Old</Text>')}</Shapes>` }],
+			edit(zip) {
+				zip.file('visio/macros.dat', SYNTHETIC_PROJECT);
+				zip.file(
+					'visio/_rels/document.xml.rels',
+					relations(
+						relation('rId1', 'pages', 'pages/pages.xml') +
+							`<Relationship Id="rId9" Type="${VBA_REL}" Target="macros.dat"/>`,
+					),
+				);
+			},
+		});
+		const document = await parseVsdx(bytes);
+		expect(document.vba).toMatchObject({ hasProject: true, suspicious: true, trusted: false });
+		expect(codes(document)).toContain('macros-untrusted');
+	});
 });

@@ -152,3 +152,74 @@ describe('inspectVbaPackage', () => {
 		expect(info.suspicious).toBe(false);
 	});
 });
+
+describe('trusted projects', () => {
+	const VBA_REL = 'http://schemas.microsoft.com/office/2006/relationships/vbaProject';
+	const SIG_REL = 'http://schemas.microsoft.com/office/2006/relationships/vbaProjectSignature';
+	const RELS = 'http://schemas.openxmlformats.org/package/2006/relationships';
+	const xlsm = () =>
+		vbaPackageParts({ mainPart: 'xl/workbook.xml', mainType: XLSM, project: SYNTHETIC_PROJECT });
+	const relate = (parts: Map<string, Uint8Array | string>, item: string, xml: string) =>
+		parts.set(
+			item,
+			(parts.get(item) as string).replace('</Relationships>', `${xml}</Relationships>`),
+		);
+
+	it('trusts one present project of a macro-enabled package', async () => {
+		const info = await inspectVbaPackage(mapPackageReader(xlsm()));
+		expect(info.trusted).toBe(true);
+		expect(vbaDescriptor(info)).toMatchObject({ trusted: true, macroSheets: false });
+	});
+
+	it('never trusts an external or dangling project relationship', async () => {
+		for (const target of ['https://example.invalid/p.bin" TargetMode="External', 'missing.bin']) {
+			const parts = xlsm();
+			relate(
+				parts,
+				'xl/_rels/workbook.xml.rels',
+				`<Relationship Id="rId77" Type="${VBA_REL}" Target="${target}"/>`,
+			);
+			const info = await inspectVbaPackage(mapPackageReader(parts));
+			expect(info.trusted).toBe(false);
+			expect(info.suspicion).toContain('unresolved-project');
+		}
+		const parts = vbaPackageParts({ mainPart: 'xl/workbook.xml', mainType: XLSX });
+		relate(
+			parts,
+			'xl/_rels/workbook.xml.rels',
+			`<Relationship Id="rId77" Type="${VBA_REL}" Target="https://example.invalid/p.bin" TargetMode="External"/>`,
+		);
+		const info = await inspectVbaPackage(mapPackageReader(parts));
+		expect(vbaDescriptor(info)).toMatchObject({ hasProject: false, suspicious: true });
+	});
+
+	it('records relationships that do not parse instead of failing the load', async () => {
+		const parts = xlsm();
+		parts.set(
+			'xl/_rels/vbaProject.bin.rels',
+			`<Relationships xmlns="${RELS}"><Relationship Id="rId1" `,
+		);
+		const info = await inspectVbaPackage(mapPackageReader(parts));
+		expect(info.trusted).toBe(false);
+		expect(info.suspicion).toContain('malformed-relationships');
+	});
+
+	it('finds the signatures of every related project', async () => {
+		const parts = xlsm();
+		parts.set('xl/second.bin', SYNTHETIC_PROJECT);
+		parts.set('xl/secondSignature.bin', Uint8Array.of(0x30));
+		relate(
+			parts,
+			'xl/_rels/workbook.xml.rels',
+			`<Relationship Id="rId78" Type="${VBA_REL}" Target="second.bin"/>`,
+		);
+		parts.set(
+			'xl/_rels/second.bin.rels',
+			`<Relationships xmlns="${RELS}"><Relationship Id="rId1" Type="${SIG_REL}" Target="secondSignature.bin"/></Relationships>`,
+		);
+		const info = await inspectVbaPackage(mapPackageReader(parts));
+		expect(info.trusted).toBe(false);
+		expect(info.suspicion).toContain('multiple-projects');
+		expect(info.signatureParts).toEqual(['xl/secondSignature.bin']);
+	});
+});

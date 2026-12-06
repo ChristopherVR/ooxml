@@ -31,6 +31,9 @@ import { validateElementGeometry, validateSlideGeometry } from './save-geometry-
 import { archiveWithEditedPictures } from './save-picture-media';
 import { SlideFingerprintPass } from './slide-fingerprint';
 
+/** Output formats that cannot carry macros. */
+const MACRO_FREE_FORMATS: ReadonlySet<string | undefined> = new Set(['pptx', 'ppsx']);
+
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
 	 * Resolve the effective conformance class for this save operation.
@@ -433,9 +436,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		await this.applyThumbnailPreservation();
 		// A project the content type does not declare is dropped before the output format can
 		// make the package macro-enabled: it is never saved as runnable.
+		const vba = this.vbaDescriptor;
 		if (
 			options?.vbaProject === undefined &&
-			this.vbaDescriptor?.suspicion.includes('not-macro-enabled')
+			vba &&
+			!vba.trusted &&
+			(vba.hasProject || vba.suspicion.includes('unresolved-project'))
 		) {
 			await this.changeVbaProject(null);
 		}
@@ -444,7 +450,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		const outputFormat = options?.outputFormat ?? 'pptx';
 		await this.applyOutputFormatOverrides(outputFormat);
-		if (options?.vbaProject !== undefined) {
+		if (options?.vbaProject === undefined && MACRO_FREE_FORMATS.has(options?.outputFormat)) {
+			// An explicit macro-free format saves no project; the deck keeps it for later saves.
+			await this.dropVbaForFormat();
+		} else if (options?.vbaProject !== undefined) {
 			await this.changeVbaProject(options.vbaProject);
 		}
 		await this.repairStructuralIdsBeforeExport(slides);

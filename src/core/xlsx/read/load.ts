@@ -7,7 +7,7 @@ import { resolveWorkbookInk } from './ink';
 import { loadXlsxChartEngine, packageHasCharts } from '../chart-engine';
 import { prepareXlsxGeometryEngine } from '../geometry-engine';
 import { detectDigitalSignatures } from '../../opc/signature/detection';
-import { isVbaProjectPartName, mayBeMacroEnabledType } from '../../opc/vba-content-types';
+import { readShownVba } from '../../opc/vba-sign';
 import { readFilteredRows } from '../filter-rows';
 import { prepareWorkbookFormulas } from '../formula/prepare-filterxml';
 import type { Workbook, Worksheet } from '../model';
@@ -115,21 +115,14 @@ export async function loadXlsx(
 	const contentType = source.contentType(workbookPart) ?? CONTENT_TYPES.workbook;
 	// The macros are read (and `opc/vba` loaded) only when there is a sign of them, so a plain
 	// workbook parses and downloads nothing more.
-	const vba =
-		mayBeMacroEnabledType(contentType) ||
-		partOf(RELATIONSHIP_TYPES.vbaProject) ||
-		partOf(RELATIONSHIP_TYPES.xlMacrosheet) ||
-		[...parts.keys()].some(isVbaProjectPartName)
-			? await import('../../opc/vba').then((opc) =>
-					opc.inspectVbaPackage(opc.mapPackageReader(parts)).then(opc.vbaDescriptor),
-				)
-			: undefined;
-	if (vba?.suspicious)
-		warn(
-			'The workbook contains VBA code its file type does not declare; it is never run and is not saved.',
-		);
-	else if (vba?.hasProject)
-		warn('The workbook contains VBA macros; they are kept on save but never run.');
+	const vba = await readShownVba(
+		contentType,
+		source.rels(workbookPart).values(),
+		parts.keys(),
+		(opc) => opc.mapPackageReader(parts),
+		'workbook',
+	);
+	if (vba.warning) warn(vba.warning);
 	const hasExternalLinks = !!partOf(RELATIONSHIP_TYPES.externalLink);
 	if (hasExternalLinks)
 		warn('External workbook links keep their cached values until Data > Edit Links updates them.');
@@ -159,7 +152,7 @@ export async function loadXlsx(
 		format: MACRO_TYPES.has(contentType) ? 'xlsm' : 'xlsx',
 		warnings,
 	};
-	if (vba) workbook.vba = vba;
+	if (vba.vba) workbook.vba = vba.vba;
 	if (book.fullCalcOnLoad) workbook.fullCalcOnLoad = true;
 	if (richValues) workbook.richValues = richValues;
 	if (book.structureLocked) workbook.structureLocked = true;

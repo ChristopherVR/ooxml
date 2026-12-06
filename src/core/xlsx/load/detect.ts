@@ -214,9 +214,9 @@ export async function loadWorkbook(
 		return workbook;
 	}
 	const workbook = await loadXlsx(bytes, limits ? { limits } : {});
-	// A macro name upgrades the format only when the package itself is trustworthy: a project its
-	// content type does not declare is never made runnable.
-	if (format === 'xlsm' && workbook.format === 'xlsx' && !workbook.vba?.suspicious)
+	// A file name never makes macros runnable: only a package that declares them (an add-in, which
+	// loads as a workbook) is called macro-enabled by its name.
+	if (format === 'xlsm' && workbook.format === 'xlsx' && workbook.vba?.macroEnabled)
 		workbook.format = 'xlsm';
 	if (encrypted) workbook.warnings.push(ENCRYPTED_WARNING);
 	return workbook;

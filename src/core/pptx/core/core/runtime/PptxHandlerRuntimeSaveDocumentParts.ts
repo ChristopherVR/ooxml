@@ -1,7 +1,6 @@
 import { createOfficeGuid } from '../../../../crypto/uuid';
 import { saveEnvironmentOf } from '../../../../opc/reproducible';
 import { writeZipBytes, writeZipText } from '../../../../opc/zip-save';
-import { VBA_RELATIONSHIP_TYPES } from '../../../../opc/vba-content-types';
 import { applyPptxVbaProject, readPptxVbaState } from './vba-project-state';
 import { XmlObject, PptxElement } from '../../types';
 import type {
@@ -660,8 +659,29 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * keep what this one wrote.
 	 */
 	protected async changeVbaProject(project: Uint8Array | null): Promise<void> {
-		await applyPptxVbaProject(this.zip, project);
+		await this.reportVbaNotices(project);
 		this.adoptVbaState(await readPptxVbaState(this.zip));
+	}
+
+	/**
+	 * Takes the project out of this save's package for a macro-free output format, when there is
+	 * one or the package is still macro-enabled from an earlier save. The deck keeps its project.
+	 */
+	protected async dropVbaForFormat(): Promise<void> {
+		const types = await this.zip.file('[Content_Types].xml')?.async('string');
+		if (this.vbaProjectBin || (types && /macroenabled/iu.test(types)))
+			await this.reportVbaNotices(null);
+	}
+
+	/** Applies the change; its notices become save warnings (signatures removed and so on). */
+	private async reportVbaNotices(project: Uint8Array | null): Promise<void> {
+		for (const { diagnostic, message, severity } of await applyPptxVbaProject(this.zip, project))
+			this.compatibilityService.reportWarning({
+				code: diagnostic,
+				message,
+				severity,
+				scope: 'save',
+			});
 	}
 
 	/**
@@ -1001,7 +1021,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const relsRoot = (relsData?.Relationships ?? {}) as XmlObject;
 		const relationships = this.ensureArray(relsRoot.Relationship) as XmlObject[];
 
-		const vbaRelType = VBA_RELATIONSHIP_TYPES.vbaProject;
+		const vbaRelType = 'http://schemas.microsoft.com/office/2006/relationships/vbaProject';
 		const hasVbaRel = relationships.some((rel) => String(rel?.['@_Type'] || '') === vbaRelType);
 		if (hasVbaRel) {
 			return;

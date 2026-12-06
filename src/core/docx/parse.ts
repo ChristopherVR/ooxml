@@ -4,8 +4,7 @@ import { readMailMergeSettings } from './mail-merge/settings';
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import { declaredEntrySize, openZip } from '../opc/zip-limits';
 import { inspectPackageSignatures } from '../opc/signature/package';
-import { RELATIONSHIP_TYPES } from '../opc/relationship-types';
-import { isVbaProjectPartName, mayBeMacroEnabledType } from '../opc/vba-content-types';
+import { readShownVba } from '../opc/vba-sign';
 import type { VbaDescriptor } from '../opc/vba-part';
 import { resolveDocxLimits } from './package-limits';
 import { PasswordRequiredError } from '../crypto/errors';
@@ -88,6 +87,8 @@ export interface PackageContext {
 	sourceDrawingIds?: Promise<ReadonlySet<number>>;
 	sourceRelationshipIds?: ReadonlySet<string>;
 	sourceMaxWordId?: number;
+	/** Macros the package holds that a save must not keep (see `VbaDescriptor.trusted`). */
+	untrustedVba?: true;
 	base: DocumentModel;
 }
 
@@ -173,14 +174,13 @@ export async function readPackage(
 	};
 	// The macros are read (and `opc/vba` loaded) only when there is a sign of them, so a plain
 	// document parses and downloads nothing more.
-	const vba =
-		mayBeMacroEnabledType(contentTypeForPart(drawings.contentTypes, mainPart)) ||
-		[...drawings.rels.values()].some((rel) => rel.type === RELATIONSHIP_TYPES.vbaProject) ||
-		[...mediaParts].some(isVbaProjectPartName)
-			? await import('../opc/vba').then((opc) =>
-					opc.inspectVbaPackage(opc.zipPackageReader(zip)).then(opc.vbaDescriptor),
-				)
-			: undefined;
+	const vba = await readShownVba(
+		contentTypeForPart(drawings.contentTypes, mainPart),
+		drawings.rels.values(),
+		mediaParts,
+		(opc) => opc.zipPackageReader(zip),
+		'document',
+	);
 	const schemaWarnings: string[] = [];
 	const blocks: Block[] = withParseWarnings(schemaWarnings, () =>
 		parseBlocksFromContainer(body, '', drawings, sourceXml.includes('fldChar')),
@@ -449,25 +449,27 @@ export async function readPackage(
 			if (entry) media.set(entry[0], entry[1]);
 		}
 	}
-	if (vba?.suspicious)
-		model.warnings.push(
-			'The document contains VBA code its file type does not declare; it is never run.',
-		);
-	else if (vba?.hasProject)
-		model.warnings.push('The document contains VBA macros; they are kept on save but never run.');
+	if (vba.warning) model.warnings.push(vba.warning);
 	const context: PackageContext = {
 		original,
 		mainPart,
 		...(strict ? { strict: true } : {}),
 		zipLimits: limits.zip,
 		sourceXml,
+		// A related (or unresolved) project the package does not trust is removed by every save; a
+		// stray part nothing relates to is inert and kept, like any other unknown part.
+		...(vba.vba &&
+		!vba.vba.trusted &&
+		(vba.vba.hasProject || vba.vba.suspicion.includes('unresolved-project'))
+			? { untrustedVba: true as const }
+			: {}),
 		...(document instanceof LiteDocument
 			? {}
 			: { sourceDocument: { ref: new WeakRef(document), serialize: buildXml } }),
 		base: clonePlain(model),
 	};
 	remember(model, context);
-	return { model, context, media, ...(vba ? { vba } : {}) };
+	return { model, context, media, ...(vba.vba ? { vba: vba.vba } : {}) };
 }
 
 export async function loadDocx(
@@ -480,11 +482,10 @@ export async function loadDocx(
 		model,
 		media,
 		...(vba ? { vba } : {}),
-		vbaProject: async () => {
-			if (!vba?.partName) return undefined;
-			const zip = await openZip(context.original, context.zipLimits);
-			return zip.file(vba.partName)?.async('uint8array');
-		},
+		vbaProject: async () =>
+			vba?.hasProject
+				? (await import('../opc/vba')).vbaProjectBytes(context.original, context.zipLimits)
+				: undefined,
 		save: (next = model, pendingMedia, options) => {
 			if (next !== model) remember(next, context);
 			return saveDocx(next, pendingMedia, options);

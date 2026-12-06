@@ -204,6 +204,17 @@ export async function editVsdx(
 	edits: readonly VisioEdit[],
 	given: EditVsdxOptions = {},
 ): Promise<EditVsdxResult> {
+	if (given.vbaProject !== undefined) {
+		// The project changes first (`opc/vba`, loaded here), so removing an undeclared project
+		// lets the edits open a drawing they would otherwise refuse.
+		const { vbaProject, ...rest } = given;
+		return (await import('../opc/vba')).changeVbaFirst(
+			input,
+			vbaProject,
+			rest.limits ?? {},
+			(bytes) => editVsdx(bytes, edits, rest),
+		);
+	}
 	// Every package the edit opens, and every read it makes, share one memory budget, which the
 	// nested transactions below are given with these options.
 	const options = {
@@ -252,7 +263,7 @@ async function editVsdxWith(
 			? [{ code: 'TEMPLATE_SAVED_AS_DRAWING', message: 'The template was saved as a drawing.' }]
 			: []),
 	];
-	const { saveAsTemplate, vbaProject, ...innerOptions } = options;
+	const { saveAsTemplate, ...innerOptions } = options;
 	const final = await editWithDeletionsLast(
 		prepared.bytes,
 		snapshot,
@@ -274,40 +285,7 @@ async function editVsdxWith(
 					: [...final.changedParts, '[Content_Types].xml'],
 			}
 		: final;
-	const result =
-		vbaProject === undefined ? output : await withVbaProject(output, vbaProject, options);
-	return notes.length ? { ...result, diagnostics: [...notes, ...result.diagnostics] } : result;
-}
-
-/** The edited package with its VBA project replaced, added or removed (`opc/vba`, loaded here). */
-async function withVbaProject(
-	output: EditVsdxResult,
-	project: Uint8Array | null,
-	options: EditVsdxOptions,
-): Promise<EditVsdxResult> {
-	const { setVbaProjectInPackage } = await import('../opc/vba');
-	const limits = options.limits ?? {};
-	const { bytes, edit } = await setVbaProjectInPackage(output.bytes, project, {
-		zip: {
-			...(limits.maxInputBytes !== undefined ? { maxInputBytes: limits.maxInputBytes } : {}),
-			...(limits.maxEntries !== undefined ? { maxEntries: limits.maxEntries } : {}),
-			...(limits.maxEntryBytes !== undefined ? { maxEntryBytes: limits.maxEntryBytes } : {}),
-			...(limits.maxTotalBytes !== undefined ? { maxTotalBytes: limits.maxTotalBytes } : {}),
-		},
-	});
-	if (options.maxOutputBytes !== undefined && bytes.byteLength > options.maxOutputBytes)
-		fail('LIMIT_EDIT_OUTPUT', 'Saved package exceeds output limit.');
-	return {
-		bytes,
-		changedParts: [...new Set([...output.changedParts, ...edit.writes.keys(), ...edit.removes])],
-		diagnostics: [
-			...output.diagnostics,
-			...edit.notices.map(({ code, message }) => ({
-				code: `VBA_${code.toUpperCase().replaceAll('-', '_')}`,
-				message,
-			})),
-		],
-	};
+	return notes.length ? { ...output, diagnostics: [...notes, ...output.diagnostics] } : output;
 }
 
 /**

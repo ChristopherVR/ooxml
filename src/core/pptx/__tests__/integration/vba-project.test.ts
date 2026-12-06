@@ -113,6 +113,16 @@ describe('pptx VBA projects', () => {
 	it('replaces a project and drops its signature', async () => {
 		const { handler, data } = await load(await withProject());
 		const saved = await unzip(await handler.save(data.slides, { vbaProject: OTHER_PROJECT }));
+		expect(handler.getCompatibilityWarnings()).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({
+					code: 'VBA_SIGNATURES_REMOVED',
+					severity: 'warning',
+					scope: 'save',
+				}),
+				expect.objectContaining({ code: 'VBA_PROJECT_REPLACED', scope: 'save' }),
+			]),
+		);
 		expect(await saved.bytes('ppt/vbaProject.bin')).toEqual(OTHER_PROJECT);
 		expect(saved.zip.file('ppt/vbaProjectSignatureAgile.bin')).toBeNull();
 		expect(saved.zip.file('ppt/_rels/vbaProject.bin.rels')).toBeNull();
@@ -138,5 +148,38 @@ describe('pptx VBA projects', () => {
 		const saved = await unzip(await handler.save(data.slides, { outputFormat: 'pptm' }));
 		expect(saved.zip.file('ppt/vbaProject.bin')).toBeNull();
 		expect(await saved.text('ppt/_rels/presentation.xml.rels')).not.toContain(VBA_REL);
+	});
+
+	it('never saves a project under another part name its content type does not declare', async () => {
+		const zip = await JSZip.loadAsync(readFileSync(fixture));
+		zip.file('ppt/macros.dat', SYNTHETIC_PROJECT);
+		const rels = await zip.file('ppt/_rels/presentation.xml.rels')!.async('string');
+		zip.file(
+			'ppt/_rels/presentation.xml.rels',
+			rels.replace(
+				'</Relationships>',
+				`<Relationship Id="rId900" Type="${VBA_REL}" Target="macros.dat"/></Relationships>`,
+			),
+		);
+		const { handler, data } = await load(await zip.generateAsync({ type: 'uint8array' }));
+		expect(data.vba).toMatchObject({ hasProject: true, trusted: false, suspicious: true });
+		const saved = await unzip(await handler.save(data.slides, { outputFormat: 'pptm' }));
+		expect(saved.zip.file('ppt/macros.dat')).toBeNull();
+		expect(await saved.text('ppt/_rels/presentation.xml.rels')).not.toContain(VBA_REL);
+	});
+
+	it('saves a macro-free format without the project, and keeps it for a later save', async () => {
+		const { handler, data } = await load(await withProject());
+		const plain = await handler.save(data.slides, { outputFormat: 'pptx' });
+		expect(await officePackageExtension(plain)).toBe('pptx');
+		expect((await unzip(plain)).zip.file('ppt/vbaProject.bin')).toBeNull();
+		expect(handler.getCompatibilityWarnings().map((warning) => warning.code)).toContain(
+			'VBA_PROJECT_REMOVED',
+		);
+		const show = await handler.save(data.slides, { outputFormat: 'ppsx' });
+		expect((await unzip(show)).zip.file('ppt/vbaProject.bin')).toBeNull();
+		const again = await handler.save(data.slides, { outputFormat: 'pptm' });
+		expect(await officePackageExtension(again)).toBe('pptm');
+		expect(await (await unzip(again)).bytes('ppt/vbaProject.bin')).toEqual(SYNTHETIC_PROJECT);
 	});
 });

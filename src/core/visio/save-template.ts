@@ -11,7 +11,7 @@ import {
 	TEMPLATE_MACRO_MAIN,
 	stripVisioSignatures,
 } from './package-kind';
-import { isVbaProjectPartName } from '../opc/vba-content-types';
+import { isVbaProjectPartName } from '../opc/vba-sign';
 import { related, visioXml } from './parts';
 import { attribute } from './sheet';
 

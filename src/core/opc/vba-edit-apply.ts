@@ -11,7 +11,7 @@ import {
 } from './zip-archive';
 import { openZip } from './zip-limits';
 import { planVbaProjectEdit } from './vba-edit';
-import type { VbaEditLimits, VbaPackageEdit } from './vba-edit-plan';
+import type { VbaEditLimits, VbaEditOptions, VbaPackageEdit } from './vba-edit-plan';
 import { officeFileExtension } from './vba-content-types';
 import {
 	inspectVbaPackage,
@@ -34,7 +34,7 @@ export function applyVbaEditToZip(zip: JSZip, edit: VbaPackageEdit): void {
 	for (const [name, data] of edit.writes) zip.file(name, data, { createFolders: false });
 }
 
-export interface SetVbaProjectOptions extends VbaEditLimits {
+export interface SetVbaProjectOptions extends VbaEditOptions {
 	/** Limits on the package archive (entry count, sizes); the shared ZIP defaults otherwise. */
 	zip?: ZipArchiveLimits;
 }
