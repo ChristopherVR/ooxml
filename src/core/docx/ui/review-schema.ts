@@ -1,6 +1,7 @@
 import type { MarkSpec } from 'prosemirror-model';
 
 import { authorColor } from '../review-colors';
+import { RANGE_RULES } from '../range-rules';
 
 export { authorColor };
 
@@ -123,8 +124,9 @@ export const reviewMarks = {
 	comment: {
 		// Independent overlapping marks let Yjs merge coauthors' comment anchors.
 		excludes: '',
-		// Text typed at either edge of a comment's range stays outside it, as in Word.
-		inclusive: false,
+		// Text typed at either edge of a comment's range stays outside it, as in Word: a mark that
+		// is not inclusive takes in no text typed at its end, nor at its start.
+		inclusive: RANGE_RULES.comment.endTakesTyping,
 		attrs: { ids: { default: [] } },
 		parseDOM: [
 			{

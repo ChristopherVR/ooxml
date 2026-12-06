@@ -12,8 +12,11 @@ import {
 	anchorsToEditor,
 	anchorsToModel,
 	paragraphAnchors,
+	RANGE_RULES,
+	sameAnchorList,
 	sortAnchors,
 	trackChangesPluginKey,
+	withWholeParagraphRanges,
 	type ParagraphAnchors,
 	type TextAnchor,
 } from 'ooxml-core/docx/ui';
@@ -33,14 +36,14 @@ export function editorBookmarkAnchors(
 	paragraph: Paragraph,
 	content: Fragment | readonly ProseMirrorNode[],
 ): TextAnchor[] | null {
-	const anchors = anchorsToEditor(content, paragraph.bookmarkAnchors?.anchors ?? []);
 	const size = Array.isArray(content)
 		? (content as readonly ProseMirrorNode[]).reduce((sum, node) => sum + node.nodeSize, 0)
 		: (content as Fragment).size;
-	const placed = new Set(anchors.map((anchor) => anchor.name));
-	for (const name of paragraph.bookmarks ?? [])
-		if (!placed.has(name))
-			anchors.push({ name, edge: 'start', offset: 0 }, { name, edge: 'end', offset: size });
+	const anchors = withWholeParagraphRanges(
+		anchorsToEditor(content, paragraph.bookmarkAnchors?.anchors ?? []),
+		paragraph.bookmarks ?? [],
+		size,
+	);
 	return anchors.length ? sortAnchors(anchors) : null;
 }
 
@@ -90,19 +93,9 @@ export function sameBookmarkAnchors(
 	runs: readonly TextRun[],
 ): boolean {
 	if (!anchorsCurrentIn(node, BOOKMARK_ANCHORS)) return true;
-	const now = modelBookmarkAnchors(node, runs, previous)?.anchors ?? [];
-	const before = previous.bookmarkAnchors?.anchors ?? [];
-	return (
-		now.length === before.length &&
-		now.every((anchor, index) => {
-			const other = before[index]!;
-			return (
-				anchor.name === other.name &&
-				anchor.edge === other.edge &&
-				anchor.offset === other.offset &&
-				Boolean(anchor.block) === Boolean(other.block)
-			);
-		})
+	return sameAnchorList(
+		modelBookmarkAnchors(node, runs, previous)?.anchors,
+		previous.bookmarkAnchors?.anchors,
 	);
 }
 
@@ -134,6 +127,7 @@ export function bookmarkAnchorsPlugin(): Plugin {
 		attr: BOOKMARK_ANCHORS,
 		cleared: { [BOOKMARK_ANCHORS]: null, bookmarks: [] },
 		derive: (anchors) => ({ bookmarks: anchorStartNames(anchors) }),
+		rules: RANGE_RULES.bookmark,
 		stepMaps: netStepMaps,
 	});
 }

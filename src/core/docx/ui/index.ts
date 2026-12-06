@@ -61,6 +61,7 @@ export * from './run-adapter';
 export * from './anchor-mapping';
 export * from './anchor-offsets';
 export * from '../text-anchors';
+export * from '../range-rules';
 export { paragraphMarkRun } from '../paragraph-mark';
 export * from './run-mark-properties';
 export * from './schema-marks';

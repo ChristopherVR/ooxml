@@ -1,8 +1,7 @@
-// Named ranges anchored in paragraphs (bookmarks; comment ranges have the same problem) kept in a
-// paragraph attribute as `TextAnchor`s at editor offsets, and moved through every edit the way
-// Word moves a bookmark (measured with Word's COM automation, see the bookmarks notes):
-// - an edge keeps its place before text inserted at it, so text typed at a range's start goes in
-//   and text typed at its end stays out; a paragraph split at an edge behaves the same;
+// Named ranges anchored in paragraphs (bookmarks) kept in a paragraph attribute as `TextAnchor`s
+// at editor offsets, and moved through every edit the way Word moves them (range-rules.ts):
+// - text inserted at an edge goes into the range or stays out of it as the rules say (a bookmark
+//   takes in text typed at its start, not at its end); a paragraph split at an edge does the same;
 // - a range whose every character is deleted (or replaced) is deleted, and so is an empty range
 //   strictly inside a deletion; an empty range at a deletion's edge stays;
 // - splitting, joining and deleting paragraphs carry each edge to the paragraph its text is in.
@@ -10,7 +9,8 @@
 import { Plugin, type EditorState, type PluginKey, type Transaction } from 'prosemirror-state';
 import { AttrStep, type StepMap } from 'prosemirror-transform';
 import { Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model';
-import { sortAnchors, type TextAnchor } from '../text-anchors';
+import { edgeAssoc, RANGE_RULES, type RangeRules } from '../range-rules';
+import { sameAnchorList, sortAnchors, type TextAnchor } from '../text-anchors';
 
 /** An anchor at an absolute document position. */
 export interface PlacedAnchor extends TextAnchor {
@@ -56,6 +56,7 @@ function deletedAround(map: StepMap, pos: number): boolean {
 export function mapAnchors(
 	anchors: readonly PlacedAnchor[],
 	maps: readonly StepMap[],
+	rules: RangeRules = RANGE_RULES.bookmark,
 ): PlacedAnchor[] {
 	const ranges = new Map<string, { start?: PlacedAnchor; end?: PlacedAnchor }>();
 	for (const anchor of anchors) {
@@ -69,7 +70,7 @@ export function mapAnchors(
 		let to = end?.pos;
 		let deleted = false;
 		const assoc = (anchor: PlacedAnchor | undefined) =>
-			anchor?.block && anchor.edge === 'end' ? 1 : -1;
+			!anchor ? -1 : anchor.block && anchor.edge === 'end' ? 1 : edgeAssoc(rules, anchor.edge);
 		for (const map of maps) {
 			if (from !== undefined && to !== undefined) {
 				if (from < to) deleted = deletedWithin(map, from, to) >= to - from;
@@ -125,18 +126,6 @@ export function anchorsByTextblock(
 	return byBlock;
 }
 
-const sameList = (a: readonly TextAnchor[] | null | undefined, b: readonly TextAnchor[]) =>
-	(a ?? []).length === b.length &&
-	b.every((anchor, index) => {
-		const other = a![index]!;
-		return (
-			other.name === anchor.name &&
-			other.edge === anchor.edge &&
-			other.offset === anchor.offset &&
-			Boolean(other.block) === Boolean(anchor.block)
-		);
-	});
-
 /**
  * Sets `attr` of every textblock of `tr.doc` to `expected` (and the attributes `derive` gives for
  * it), where they differ.
@@ -153,7 +142,7 @@ export function storeAnchors(
 		const anchors = expected.get(pos) ?? [];
 		const derived = derive?.(anchors) ?? {};
 		if (
-			!sameList(node.attrs[attr] as TextAnchor[] | null, anchors) ||
+			!sameAnchorList(node.attrs[attr] as TextAnchor[] | null, anchors) ||
 			Object.entries(derived).some(
 				([name, value]) => JSON.stringify(node.attrs[name]) !== JSON.stringify(value),
 			)
@@ -216,22 +205,24 @@ function withoutAnchors(fragment: Fragment, attrs: Record<string, unknown>): Fra
 }
 
 /**
- * Keeps the anchors of `attr` with their text through every edit (see the top of this file). The
- * attributes `cleared` (the anchors and anything derived from them, at their empty values) are
- * removed from pasted paragraphs. Remote collaboration changes carry their own attributes.
+ * Keeps the anchors of `attr` with their text through every edit (see the top of this file), by
+ * `rules` (a bookmark's by default). The attributes `cleared` (the anchors and anything derived
+ * from them, at their empty values) are removed from pasted paragraphs. Remote collaboration
+ * changes carry their own attributes.
  */
 export function anchorMappingPlugin(options: {
 	key: PluginKey;
 	attr: string;
 	cleared: Record<string, unknown>;
 	derive?: (anchors: readonly TextAnchor[]) => Record<string, unknown>;
+	rules?: RangeRules;
 	/**
 	 * The step maps that take the old document to the new one, when the transactions do not tell
 	 * it directly (a plugin that undid a change and made it again another way, as tracked changes do).
 	 */
 	stepMaps?: (trs: readonly Transaction[]) => StepMap[];
 }): Plugin {
-	const { key, attr, cleared, derive, stepMaps } = options;
+	const { key, attr, cleared, derive, stepMaps, rules = RANGE_RULES.bookmark } = options;
 	return new Plugin({
 		key,
 		props: {
@@ -250,7 +241,7 @@ export function anchorMappingPlugin(options: {
 			const anchors = collectAnchors(oldState.doc, attr);
 			if (!anchors.length) return null;
 			const maps = stepMaps?.(trs) ?? trs.flatMap((tr) => tr.mapping.maps);
-			const expected = anchorsByTextblock(newState.doc, mapAnchors(anchors, maps));
+			const expected = anchorsByTextblock(newState.doc, mapAnchors(anchors, maps, rules));
 			const tr = storeAnchors(newState.tr, attr, expected, derive);
 			markDocument(tr.doc, attr);
 			return tr.docChanged ? tr.setMeta(key, 'mapped') : null;
