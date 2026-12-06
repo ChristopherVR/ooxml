@@ -1787,10 +1787,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `docx/pdf-export/pdf-comment-points.test.ts`, `ui/src/docx/comment-anchoring.test.ts`, Word
       fixtures `word-comment-whole-table.docx` and `word-comment-overlap-replies.docx`, and edited
       saves reopened in Word 16 with the same scopes.
-- [ ] **P3** Comment ranges in coauthoring (Yjs) rooms are not deleted with their text, and a
-      pasted comment there is not copied. A comment anchor written directly inside a table row or
-      cell (outside its paragraphs, which Word does not write) is not tracked, and a comment
-      anchored only to a picture or other object is not copied by a paste.
+      In a coauthoring (Yjs) room a comment is also deleted with the last of its text, in the same
+      undo step, and a pasted whole range copies it for every coauthor
+      (`docx/ui/yjs-comment-lifecycle.test.ts`, `ui/src/docx/yjs-comments.test.ts`).
+- [ ] **P3** A comment anchor written directly inside a table row or cell (outside its paragraphs,
+      which Word does not write) is not tracked, and a comment anchored only to a picture or other
+      object is not copied by a paste.
 - [x] **P2** Comment text includes significant spaces, tabs, soft breaks and special hyphens.
       Edits retain surviving inline characters and write new tabs as Word elements, with native
       Word reopen/save evidence (`docx/comment-text.test.ts`, `word-comment-whitespace-native.docx`)
@@ -1858,17 +1860,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** Bookmarks move with their text at character precision, as Word's COM automation
       shows: text typed at a bookmark's start or inside it joins it, text typed at its end does
       not, deleting all its text deletes it, a partial deletion keeps the rest, Enter splits it
-      across paragraphs and joining paragraphs keeps it, undo restores it, and pasted text never
-      copies one (`docx/text-anchors.ts`, `docx/bookmark-anchors.ts`,
-      `docx/write-bookmark-anchors.ts`, `docx/ui/anchor-mapping.ts`,
-      `src/ui/src/docx/bookmark-anchors.ts`, 2026-12-06). Insert > Bookmark adds a bookmark around
+      across paragraphs and joining paragraphs keeps it, undo restores it, cut text takes its
+      bookmark to where it is pasted, and pasted text never copies one (`docx/text-anchors.ts`,
+      `docx/bookmark-anchors.ts`, `docx/write-bookmark-anchors.ts`, `docx/ui/anchor-mapping.ts`,
+      `docx/ui/cut-anchors.ts`, `src/ui/src/docx/bookmark-anchors.ts`, 2026-12-06). Bookmarks and
+      comment ranges share one rule table (`docx/range-rules.ts`) and one marker writer
+      (`docx/range-markers.ts`), and a bookmark and a comment on the same text each keep their own
+      rules (`src/ui/src/docx/range-markers.test.ts`). Insert > Bookmark adds a bookmark around
       the selection (Word's name rules; a used name moves), deletes and goes to one, sorts by name
       or location and shows hidden bookmarks; Go To selects a bookmark's range; REF shows its exact
       text; File > Options > Advanced > Show bookmarks draws Word's grey brackets and I-beam.
 - [ ] **P2** Bookmarks outside the body move by a text diff only: headers, footers, notes and text
       boxes keep their markers by comparing the text before and after an edit (a load notice says
-      so). Also open: cut and paste does not carry a bookmark to the pasted text (Word moves it), a
-      table-column bookmark (`w:colFirst`/`w:colLast`) keeps its markers but is not modelled as a
+      so). Also open: a cut bookmark comes back only when the same text is pasted in this editor
+      (not from another window or application), and a table-column bookmark (`w:colFirst`/`w:colLast`) keeps its markers but is not modelled as a
       column range (Go To selects from its first cell).
 - [ ] **P2** Find and Replace search the main document, headers and footers, footnotes, endnotes and
       text boxes in turn (`docx/find-stories.ts`, `src/ui/src/docx/search-stories.test.ts`,
