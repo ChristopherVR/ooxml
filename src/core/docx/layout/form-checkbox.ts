@@ -12,6 +12,7 @@ export function formCheckboxObject(run: TextRun, fontSizePt: number): LayoutObje
 	const checked = formCheckboxChecked(field);
 	const label = checked ? '☒' : '☐';
 	const stroke = Math.min(0.25, ptToPx(0.75) / size);
+	const paint = ` fill="none" stroke="#000" stroke-width="${stroke}"`;
 	return {
 		partName: '',
 		contentType: '',
@@ -23,11 +24,13 @@ export function formCheckboxObject(run: TextRun, fontSizePt: number): LayoutObje
 		chart: {
 			label,
 			shape: true,
+			// Each element carries its own paint: the PDF export reads it from the element, not
+			// from an enclosing group, and would fill the box black.
 			svg:
-				`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1.14 1"><g fill="none" stroke="#000" stroke-width="${stroke}">` +
-				`<rect x="0.09" y="${stroke / 2}" width="0.94" height="${1 - stroke}"/>` +
-				(checked ? '<path d="M.23 .16 L.89 .84 M.89 .16 L.23 .84"/>' : '') +
-				'</g></svg>',
+				`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1.14 1">` +
+				`<rect x="0.09" y="${stroke / 2}" width="0.94" height="${1 - stroke}"${paint}/>` +
+				(checked ? `<path d="M.23 .16 L.89 .84 M.89 .16 L.23 .84"${paint}/>` : '') +
+				'</svg>',
 		},
 	};
 }

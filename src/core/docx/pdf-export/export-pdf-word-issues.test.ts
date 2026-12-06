@@ -91,9 +91,16 @@ describe('Word PDF export regressions', () => {
 				.join('')
 				.trim(),
 		).toBe('Automatic Fixed');
-		const outlines = rules.filter(({ kind }) => kind === 'rect');
-		expect(outlines).toHaveLength(2);
-		expect(outlines.map(({ y0, y1 }) => Math.round(y1 - y0))).toEqual([11, 17]);
+		// The boxes are outlines, as in Word: an unchecked box is not filled in, so each box reads
+		// back as four stroked sides and no filled rectangle.
+		expect(rules.filter(({ filled }) => filled)).toEqual([]);
+		const sides = rules.filter(({ kind, stroked }) => kind === 'line' && stroked);
+		expect(sides).toHaveLength(8);
+		const heights = sides
+			.filter(({ x0, x1 }) => Math.abs(x1 - x0) < 0.01)
+			.map(({ y0, y1 }) => Math.round(y1 - y0))
+			.sort((a, b) => a - b);
+		expect(heights).toEqual([11, 11, 17, 17]);
 		expect(paths?.length ?? 0).toBeGreaterThan(0);
 	});
 
