@@ -72,6 +72,9 @@ export function definePptxRibbonTabs(registry: CustomElementRegistry): void {
 			}
 		}
 		override connectedCallback(): void {
+			// A tab row wider than the window (contextual tabs at 1024px) fades its cut edge and
+			// gets the paging chevron, as Word's and Excel's do; the label comes from the locale.
+			if (!this.hasAttribute('overflow-label')) this.setAttribute('overflow-label', '');
 			super.connectedCallback();
 			this.#canvasSelection = new AbortController();
 			trackSmartArtCanvasSelection(this, this.#canvasSelection.signal);
@@ -97,10 +100,27 @@ export function definePptxRibbonTabs(registry: CustomElementRegistry): void {
 			return this.#model;
 		}
 		set state(value: RibbonTabRowState | undefined) {
-			if (value?.selected !== this.#model?.selected) this.#manifestTab = undefined;
+			const moved = value?.selected !== this.#model?.selected;
+			if (moved) this.#manifestTab = undefined;
 			this.#model = value;
 			this.label = value?.label ?? null;
 			this.#applyState();
+			if (moved) this.#revealSelected();
+		}
+		/** Scroll the tab strip so the selected tab (a contextual one at the far end) is in view. */
+		#revealSelected(): void {
+			const view = this.ownerDocument.defaultView;
+			view?.requestAnimationFrame(() => {
+				const tab = this.renderRoot.querySelector<HTMLElement>(
+					'[role="tab"][aria-selected="true"]',
+				);
+				const strip = tab?.parentElement;
+				if (!tab || !strip || strip.scrollWidth <= strip.clientWidth) return;
+				const left = tab.offsetLeft - strip.offsetLeft;
+				if (left < strip.scrollLeft) strip.scrollLeft = left;
+				else if (left + tab.offsetWidth > strip.scrollLeft + strip.clientWidth)
+					strip.scrollLeft = left + tab.offsetWidth - strip.clientWidth;
+			});
 		}
 		setInstalledAddInTabs(tabs: readonly RibbonAddInTab[]): void | Promise<void> {
 			this.#manifestTabs = tabs;

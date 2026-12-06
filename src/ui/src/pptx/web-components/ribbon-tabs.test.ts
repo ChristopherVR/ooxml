@@ -174,3 +174,23 @@ describe('pptx-ui-ribbon-tabs', () => {
 		expect(selected.mock.calls[0]?.[0].detail).toEqual({ tab: 'file', kind: 'file' });
 	});
 });
+
+describe('pptx-ui-ribbon-tabs overflow', () => {
+	it('turns on the tab strip overflow cue, as Word and Excel do', () => {
+		const host = mount();
+		expect(host.hasAttribute('overflow-label')).toBe(true);
+	});
+
+	it('scrolls a newly selected tab at the far end into view', async () => {
+		const host = mount();
+		const strip = host.shadowRoot!.querySelector<HTMLElement>('[role="tablist"]')!;
+		Object.defineProperty(strip, 'clientWidth', { configurable: true, value: 200 });
+		Object.defineProperty(strip, 'scrollWidth', { configurable: true, value: 600 });
+		host.state = buildRibbonTabRow({ ...input, active: 'view' });
+		const tab = host.tabButtons().find((button) => button.dataset['tab'] === 'view')!;
+		Object.defineProperty(tab, 'offsetLeft', { configurable: true, value: 500 });
+		Object.defineProperty(tab, 'offsetWidth', { configurable: true, value: 60 });
+		await new Promise((resolve) => requestAnimationFrame(resolve));
+		expect(strip.scrollLeft).toBe(360);
+	});
+});
