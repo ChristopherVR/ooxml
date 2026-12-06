@@ -3,7 +3,7 @@
  * The File backstage covers its viewer host, not the page around it, and Escape pressed inside
  * it closes it while keys pressed elsewhere on the page are left alone.
  */
-import React, { act } from 'react';
+import React, { act, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -83,6 +83,33 @@ describe('fileSection host containment', () => {
 		escape(outside);
 		expect(onClose).not.toHaveBeenCalled();
 		escape(panel.querySelector('button')!);
+		expect(onClose).toHaveBeenCalledOnce();
+	});
+
+	it('handles Escape pressed once the backstage is laid out, before passive effects run', async () => {
+		// The File tab opens the backstage from a ribbon custom event, a non-discrete update whose
+		// passive effects run after paint; an Escape pressed as soon as it shows must still close
+		// it. Focus moves into the backstage in a microtask once it is armed, still before paint;
+		// a later sibling's layout effect queues the Escape behind that microtask, which is before
+		// any passive effect, and presses it where focus is at that moment.
+		const onClose = vi.fn();
+		outside.focus();
+		function EscapeProbe(): null {
+			useLayoutEffect(() => {
+				queueMicrotask(() => escape(document.activeElement ?? document.body));
+			}, []);
+			return null;
+		}
+		act(() =>
+			root.render(
+				<>
+					<FileSection {...props(onClose)} />
+					<EscapeProbe />
+				</>,
+			),
+		);
+		await Promise.resolve();
+		await Promise.resolve();
 		expect(onClose).toHaveBeenCalledOnce();
 	});
 });

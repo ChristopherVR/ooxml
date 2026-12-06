@@ -12,10 +12,11 @@
 import { createSlideSorterController, slideSorterView } from 'ooxml-ui/pptx';
 import type { SlideSorterOperation, SlidePasteRequest } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 
 import { useController } from '../../hooks/useController';
+import { useIsomorphicLayoutEffect } from '../../hooks/useIsomorphicLayoutEffect';
 import type { SlideSectionGroup } from '../../types';
 import type { SorterContextMenuState } from './types';
 
@@ -66,7 +67,9 @@ export function useSlideSorterState(params: UseSlideSorterStateParams) {
 	const view = useMemo(() => slideSorterView(state, slides), [state, slides]);
 	const backdropRef = useRef<HTMLDivElement>(null);
 
-	useEffect(() => {
+	// A layout effect, so Escape works as soon as the sorter is painted (it opens from a ribbon
+	// custom event, whose passive effects run after paint).
+	useIsomorphicLayoutEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent): void => {
 			controller.handleKeydown(event);
 		};

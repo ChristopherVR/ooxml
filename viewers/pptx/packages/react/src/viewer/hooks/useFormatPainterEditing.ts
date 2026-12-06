@@ -17,6 +17,7 @@ import type { CopiedFormat } from '../utils/format-painter';
 import { applyFormatToElement, copyFormatFromElement } from '../utils/format-painter';
 import type { CanvasInteractionHandlers } from './useCanvasInteractions';
 import type { ElementOperations } from './useElementOperations';
+import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 
 export interface UseFormatPainterEditingInput {
 	selectedElement: PptxElement | null;
@@ -106,8 +107,9 @@ export function useFormatPainterEditing(
 		[elementLookup, ops, setFormatPainterActive],
 	);
 
-	// Escape cancels the painter without applying.
-	useEffect(() => {
+	// Escape cancels the painter without applying, from the moment the ribbon turns it on
+	// (a layout effect: a custom event update runs passive effects after paint).
+	useIsomorphicLayoutEffect(() => {
 		if (!formatPainterActive) {
 			return;
 		}

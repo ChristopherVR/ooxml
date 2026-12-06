@@ -7,9 +7,10 @@ import {
 	mapPresentationKey,
 	mapPresentationWheel,
 } from 'ooxml-ui/pptx';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 
 import type { ViewerMode } from '../../types';
+import { useIsomorphicLayoutEffect } from '../useIsomorphicLayoutEffect';
 import { acceptsPresentationInput } from './audience-content-store';
 
 // ---------------------------------------------------------------------------
@@ -83,7 +84,9 @@ export function usePresentationKeyboard(input: UsePresentationKeyboardInput): vo
 	// One digit buffer per running show, backing "type a slide number, Enter".
 	const keyBufferRef = useRef(createPresentationKeyBuffer());
 
-	useEffect(() => {
+	// A layout effect, so Escape ends a show started from the ribbon as soon as it is painted
+	// (a custom event update, whose passive effects run after paint).
+	useIsomorphicLayoutEffect(() => {
 		// An audience display mirrors the presenter's screen. If its own keyboard
 		// navigated, a stray key moved it off the presenter's slide and the next
 		// snapshot yanked it back, which reads as the display refusing to advance.

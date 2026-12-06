@@ -9,6 +9,7 @@ import {
 	LuCaseSensitive,
 } from 'react-icons/lu';
 
+import { useIsomorphicLayoutEffect } from '../hooks/useIsomorphicLayoutEffect';
 import { useTranslation } from '../i18n/use-translation';
 import { WebCheckbox } from './WebControls';
 
@@ -71,8 +72,9 @@ export function FindReplacePanel({
 	const { t } = useTranslation();
 	const searchInputRef = useRef<HTMLInputElement>(null);
 
-	/* Auto-focus on mount */
-	useEffect(() => {
+	/* Auto-focus on mount, before paint: the input handles Escape, so focus must be in it as
+	   soon as the bar opened from the ribbon is visible. */
+	useIsomorphicLayoutEffect(() => {
 		searchInputRef.current?.focus();
 	}, []);
 

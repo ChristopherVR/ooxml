@@ -17,6 +17,7 @@ import type {
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LuArrowLeft, LuFolderOpen, LuSettings } from 'react-icons/lu';
 
+import { useIsomorphicLayoutEffect } from '../../hooks/useIsomorphicLayoutEffect';
 import { useToolbarVisibility } from '../../hooks/useToolbarVisibility';
 import { useTranslation } from '../../i18n/use-translation';
 import { useViewerCloudFiles } from '../viewer-cloud-files-context';
@@ -58,7 +59,9 @@ export function FileSection(p: FileSectionProps): React.ReactElement {
 	useEffect(() => {
 		onCloseRef.current = p.onClose;
 	}, [p.onClose]);
-	useEffect(() => {
+	// Armed in a layout effect: the File tab opens the backstage from a ribbon custom event, whose
+	// passive effects run after paint, and an Escape pressed at once must still close it.
+	useIsomorphicLayoutEffect(() => {
 		const panel = panelRef.current;
 		return panel ? activateBackstage(panel, () => onCloseRef.current()) : undefined;
 	}, []);

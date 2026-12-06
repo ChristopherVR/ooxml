@@ -16,11 +16,12 @@ import { translationsEn } from 'ooxml-ui/pptx/i18n';
  * and that it is a windowed view rather than a second slide show.
  */
 import type { PptxSlide } from 'pptx-viewer-core';
-import React, { act } from 'react';
+import React, { act, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
+import { useReadingView } from './reading-view/useReadingView';
 import { ReadingViewOverlay } from './ReadingViewOverlay';
 import { ViewSection } from './toolbar/ViewSection';
 import type { ViewSectionProps } from './toolbar/ViewSection';
@@ -158,5 +159,49 @@ describe('reading view overlay', () => {
 			/>,
 		);
 		expect(html).toBe('');
+	});
+});
+
+describe('reading view keyboard', () => {
+	it('handles Escape by the time the view is laid out, before passive effects run', () => {
+		// Reading View opens from a ribbon custom event, a non-discrete update whose passive
+		// effects run after paint; an Escape pressed as soon as the view shows must still leave
+		// it. A later sibling's layout effect runs before any passive effect, so it presses
+		// Escape then.
+		const onExit = vi.fn();
+		function Harness(): null {
+			useReadingView({
+				slideCount: DECK.length,
+				canvasSize: { width: 960, height: 540 },
+				initialSlideIndex: 1,
+				onExit,
+			});
+			return null;
+		}
+		function EscapeProbe(): null {
+			useLayoutEffect(() => {
+				document.body.dispatchEvent(
+					new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+				);
+			}, []);
+			return null;
+		}
+		const container = document.createElement('div');
+		document.body.appendChild(container);
+		const root = createRoot(container);
+		try {
+			act(() =>
+				root.render(
+					<>
+						<Harness />
+						<EscapeProbe />
+					</>,
+				),
+			);
+			expect(onExit).toHaveBeenCalledExactlyOnceWith(1);
+		} finally {
+			act(() => root.unmount());
+			container.remove();
+		}
 	});
 });

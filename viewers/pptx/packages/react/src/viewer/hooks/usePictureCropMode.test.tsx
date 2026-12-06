@@ -10,7 +10,7 @@
  * undo step that restores the pre-crop picture.
  */
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
-import React, { act, useCallback, useMemo, useRef, useState } from 'react';
+import React, { act, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -270,5 +270,55 @@ describe('on-canvas picture crop', () => {
 		await settle();
 		expect(harness.crop().element).toBeNull();
 		expect(harness.canUndo()).toBeFalsy();
+	});
+});
+
+describe('crop mode keys', () => {
+	it('handles Escape by the time crop mode is laid out, before passive effects run', () => {
+		// Crop mode starts from the ribbon's Crop button, a custom event whose React update is
+		// non-discrete and runs passive effects after paint; an Escape pressed as soon as the
+		// handles show must still cancel it. A later sibling's layout effect runs before any
+		// passive effect, so it presses Escape then.
+		const picture = makeSlides()[0]!.elements[0]!;
+		const lookup = new Map([[PIC_ID, picture]]);
+		let controller: PictureCropController | null = null;
+		function Crop({ state }: { state: ReturnType<typeof useCropSessionState> }): null {
+			controller = usePictureCropMode({
+				...state,
+				editable: true,
+				selectedElement: picture,
+				effectiveSelectedIds: [PIC_ID],
+				elementLookup: lookup,
+				activeSlideIndex: 0,
+				updateElementById: vi.fn(),
+				markDirty: vi.fn(),
+			});
+			return null;
+		}
+		function EscapeProbe({ when }: { when: boolean }): null {
+			useLayoutEffect(() => {
+				if (when) {
+					document.body.dispatchEvent(
+						new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+					);
+				}
+			}, [when]);
+			return null;
+		}
+		function Owner(): React.ReactElement {
+			const state = useCropSessionState();
+			return (
+				<>
+					<Crop state={state} />
+					<EscapeProbe when={state.cropSession !== null} />
+				</>
+			);
+		}
+		container = document.createElement('div');
+		document.body.append(container);
+		root = createRoot(container);
+		act(() => root?.render(<Owner />));
+		act(() => controller?.enter());
+		expect(controller!.element).toBeNull();
 	});
 });

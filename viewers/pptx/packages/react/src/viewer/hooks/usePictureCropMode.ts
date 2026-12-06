@@ -33,6 +33,7 @@ import type { PptxElement } from 'pptx-viewer-core';
 import { useCallback, useEffect, useRef } from 'react';
 
 import type { CropSessionState } from './useCropSessionState';
+import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 
 export interface UsePictureCropModeInput extends CropSessionState {
 	/** Editable deck in an editing view. */
@@ -180,9 +181,10 @@ export function usePictureCropMode(input: UsePictureCropModeInput): PictureCropC
 
 	// Enter / Escape, and a pointer-down outside the overlay, while open. Both
 	// listen in the CAPTURE phase on window so they run before the viewer's own
-	// shortcuts and canvas handlers.
+	// shortcuts and canvas handlers. A layout effect, so Escape works as soon as crop mode
+	// started from the ribbon is painted.
 	const active = cropSession !== null;
-	useEffect(() => {
+	useIsomorphicLayoutEffect(() => {
 		if (!active) {
 			return;
 		}

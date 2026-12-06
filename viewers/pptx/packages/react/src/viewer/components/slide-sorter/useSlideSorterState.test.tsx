@@ -1,6 +1,6 @@
 import type { PptxElement } from 'pptx-viewer-core';
 // @vitest-environment happy-dom
-import React, { act } from 'react';
+import React, { act, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, vi, test } from 'vitest';
 
@@ -132,6 +132,40 @@ test('opens no menu on a read-only deck and leaves the native menu alone', () =>
 		);
 		expect(state!.contextMenu).toBeNull();
 		expect(preventDefault).not.toHaveBeenCalled();
+	} finally {
+		act(() => root.unmount());
+		target.remove();
+	}
+});
+
+test('handles Escape by the time the sorter is laid out, before passive effects run', () => {
+	// The sorter opens from a ribbon custom event, a non-discrete update whose passive effects
+	// run after paint; an Escape pressed as soon as it shows must still close it. A later
+	// sibling's layout effect runs before any passive effect, so it presses Escape then.
+	const target = document.createElement('div');
+	document.body.appendChild(target);
+	const root = createRoot(target);
+	const onClose = vi.fn();
+	function Harness(): React.ReactElement {
+		useSlideSorterState(harnessParams({ onClose }));
+		return <div />;
+	}
+	function EscapeProbe(): null {
+		useLayoutEffect(() => {
+			window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+		}, []);
+		return null;
+	}
+	try {
+		act(() =>
+			root.render(
+				<>
+					<Harness />
+					<EscapeProbe />
+				</>,
+			),
+		);
+		expect(onClose).toHaveBeenCalledOnce();
 	} finally {
 		act(() => root.unmount());
 		target.remove();

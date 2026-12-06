@@ -17,6 +17,7 @@ import {
 import type { ReadingViewCommand, ReadingViewState } from 'ooxml-ui/pptx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useIsomorphicLayoutEffect } from '../../hooks/useIsomorphicLayoutEffect';
 import type { CanvasSize } from '../../types';
 
 /** Breathing room between the slide and the window edge, in CSS pixels. */
@@ -76,7 +77,9 @@ export function useReadingView(input: UseReadingViewInput): UseReadingViewResult
 	// listening on `window` underneath this overlay, and until this ran first an
 	// arrow key both turned the page AND nudged the selected shape behind the
 	// overlay, so merely reading a deck edited it.
-	useEffect(() => {
+	// A layout effect, so Escape works as soon as the view is painted (it opens from a ribbon
+	// custom event, whose passive effects run after paint).
+	useIsomorphicLayoutEffect(() => {
 		const buffer = createPresentationKeyBuffer();
 		const handle = (event: KeyboardEvent): void => {
 			// Handled exactly once: the call mutates `buffer` to accumulate a typed
