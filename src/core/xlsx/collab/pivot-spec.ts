@@ -5,7 +5,7 @@
 // shared; a PivotTable a peer does not have is written as new parts on its save. A PivotTable
 // whose shared form is over `MAX_SHARED_PIVOT_CHARS` is not shared: it stays on its own peer.
 import type { CellValue, PivotTable } from '../model';
-import { PIVOT_AGGREGATES } from '../pivot/data';
+import { PIVOT_AGGREGATES } from '../pivot/aggregates';
 import { MAX_SHARED_PIVOT_CHARS, pivotShareable, sharedPivotForm } from '../pivot/share-limit';
 import type { PartSpec } from './keyed';
 import { isRecord } from './schema';

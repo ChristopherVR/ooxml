@@ -13,20 +13,9 @@ import { validatePivotItemFilters } from './item-filters';
 import { validatePivotPageFilter } from './page-filter';
 import { pivotFormulaField, validatePivotFormulaFields } from './formula-fields';
 import { validatePivotCalculatedItems } from './calculated-items';
+import { PIVOT_AGGREGATES } from './aggregates';
 
-export const PIVOT_AGGREGATES = [
-	'sum',
-	'count',
-	'average',
-	'min',
-	'max',
-	'product',
-	'countNums',
-	'stdDev',
-	'stdDevp',
-	'var',
-	'varp',
-] as const;
+export { PIVOT_AGGREGATES };
 
 /** Reads a rectangular, header-led source, retaining blanks and cached formula values. */
 export function pivotSourceData(
