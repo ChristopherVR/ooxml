@@ -78,6 +78,14 @@ describe('native Word page-field references', () => {
 	});
 });
 
+it('writes a page number in dashes for a section numbered numberInDash', () => {
+	const model = { sections: [{ pageNumbering: { format: 'numberInDash' } }] } as DocumentModel;
+	const pages = [0, 1].map(
+		(index) => ({ index, sectionIndex: 0, pageInSection: index }) as LayoutPageBox,
+	);
+	expect(pageNumbers(model, pages)).toEqual(['- 1 -', '- 2 -']);
+});
+
 describe('headerFooterSlotForPage', () => {
 	const page = (pageInSection: number) => ({ sectionIndex: 0, pageInSection }) as LayoutPageBox;
 	it('picks first, even and default slots', () => {
