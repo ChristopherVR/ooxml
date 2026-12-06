@@ -1,9 +1,28 @@
+// Comments follow their text as Word's do (range-rules.ts): an edit that takes away the last of a
+// comment's anchors deletes the comment and its replies, in the same undo step (cut text keeps its
+// comment, which a paste puts back); a paste of text that holds a whole comment range copies it.
+// The threads are the document's own (`commentThreads`, undone with the text) or a collaboration
+// room's (`CommentThreadStore`, committed once the edit is applied, in the same undo step).
 import type { Node } from 'prosemirror-model';
-import { Plugin, type Transaction } from 'prosemirror-state';
+import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 import { isHistoryTransaction } from 'prosemirror-history';
 import { commentIdsFromNode } from './comment-anchors';
 import { commentThreadsFromDoc, setCommentThreads } from './comment-history';
+import { fromRoom, pastedRanges } from './pasted-ranges';
 import type { Comment } from '../model';
+
+/** Comment threads kept outside the document, such as a collaboration room's. */
+export interface CommentThreadStore {
+	/** The threads, or undefined when none are kept (the plugin then leaves comments alone). */
+	threads(state: EditorState): readonly Comment[] | undefined;
+	/**
+	 * Makes the change from `previous` to `next` (deleted and added threads), after the edit that
+	 * made it is applied; threads in neither, such as a coauthor's new one, stay.
+	 */
+	commit(next: readonly Comment[], previous: readonly Comment[]): void;
+	/** A new comment id for a pasted copy. */
+	newId?(): string;
+}
 
 /** The comment ids anchored in `from..to` of `doc`. */
 function anchoredBetween(doc: Node, from: number, to: number, into = new Set<string>()) {
@@ -41,27 +60,6 @@ function coverage(doc: Node, from: number, to: number, into = new Map<string, nu
 	return into;
 }
 
-/** Where a paste put its content in the document after `transactions`. */
-function pastedRanges(transactions: readonly Transaction[]): { from: number; to: number }[] {
-	const ranges: { from: number; to: number }[] = [];
-	transactions.forEach((tr, at) => {
-		if (tr.getMeta('uiEvent') !== 'paste') return;
-		tr.steps.forEach((step, index) =>
-			step.getMap().forEach((_from, _to, start, end) => {
-				if (end <= start) return;
-				let from = tr.mapping.slice(index + 1).map(start, 1);
-				let to = tr.mapping.slice(index + 1).map(end, -1);
-				for (const later of transactions.slice(at + 1)) {
-					from = later.mapping.map(from, 1);
-					to = later.mapping.map(to, -1);
-				}
-				if (to > from) ranges.push({ from, to });
-			}),
-		);
-	});
-	return ranges;
-}
-
 let pasteSerial = 0;
 
 /**
@@ -69,23 +67,27 @@ let pasteSerial = 0;
  * only part of the range was copied. A pasted comment still anchored elsewhere is renamed to a
  * new comment with a copy of the thread, or taken off the pasted text.
  */
-function pasteComments(tr: Transaction, transactions: readonly Transaction[], threads: Comment[]) {
+function pasteComments(
+	tr: Transaction,
+	transactions: readonly Transaction[],
+	threads: readonly Comment[],
+	newId: () => string,
+): Comment[] | undefined {
 	const ranges = pastedRanges(transactions);
-	if (!ranges.length) return false;
+	if (!ranges.length) return undefined;
 	const doc = tr.doc;
 	const inside = new Map<string, number>();
 	for (const { from, to } of ranges) coverage(doc, from, to, inside);
-	if (!inside.size) return false;
+	if (!inside.size) return undefined;
 	const total = coverage(doc, 0, doc.content.size);
 	const renamed = new Map<string, string | null>();
 	for (const [id, count] of inside) {
 		const outside = (total.get(id) ?? 0) - count;
 		if (outside <= 0) continue;
 		const thread = threads.find((comment) => comment.id === id);
-		const copy = `dve-comment-paste-${Date.now().toString(36)}-${++pasteSerial}`;
-		renamed.set(id, outside === count && thread ? copy : null);
+		renamed.set(id, outside === count && thread ? newId() : null);
 	}
-	if (!renamed.size) return false;
+	if (!renamed.size) return undefined;
 	const commentMark = doc.type.schema.marks.comment;
 	for (const { from, to } of ranges)
 		doc.nodesBetween(from, to, (node, pos) => {
@@ -116,28 +118,50 @@ function pasteComments(tr: Transaction, transactions: readonly Transaction[], th
 			else if (comment.parentId === id)
 				copies.push({ ...comment, id: `${copy}-${comment.id}`, parentId: copy });
 	}
-	setCommentThreads(tr, [...threads, ...copies]);
-	return true;
+	return [...threads, ...copies];
 }
 
+const pasteId = () => `dve-comment-paste-${Date.now().toString(36)}-${++pasteSerial}`;
+
 /**
- * Comments follow their text as Word's do. An edit that takes away the last of a comment's
- * anchors deletes the comment and its replies, in the same undo step (cut text keeps its comment,
- * which a paste puts back); a paste of text that holds a whole comment range copies the comment.
+ * Deletes and copies comments with their text (see the top of this file), keeping the threads in
+ * the document or, given a `store`, in the store.
  */
-export function commentLifecyclePlugin(): Plugin {
-	return new Plugin({
+export function commentLifecyclePlugin(store?: CommentThreadStore): Plugin {
+	const threadsOf = (state: EditorState) =>
+		store ? store.threads(state) : commentThreadsFromDoc(state.doc);
+	type Change = { next: readonly Comment[]; previous: readonly Comment[] };
+	const key = new PluginKey<Change | null>('docx-comment-lifecycle');
+	return new Plugin<Change | null>({
+		key,
+		// The threads an edit leaves, for the store to commit once the edit is applied.
+		state: {
+			init: (): Change | null => null,
+			apply: (tr, value) => (tr.getMeta(key) as Change | undefined) ?? value,
+		},
+		view: () => {
+			let committed: Change | null = null;
+			return {
+				update: (view) => {
+					const change = key.getState(view.state);
+					if (!store || !change || change === committed) return;
+					committed = change;
+					// After the view and the room have taken the edit, as part of its undo step.
+					queueMicrotask(() => store.commit(change.next, change.previous));
+				},
+			};
+		},
 		appendTransaction(transactions, oldState, newState) {
 			if (
 				!transactions.some((tr) => tr.docChanged) ||
-				transactions.some((tr) => isHistoryTransaction(tr))
+				transactions.some((tr) => isHistoryTransaction(tr) || fromRoom(tr))
 			)
 				return null;
-			const threads = commentThreadsFromDoc(newState.doc);
+			const threads = threadsOf(newState);
 			if (!threads?.length) return null;
 			const tr = newState.tr;
-			let changed = pasteComments(tr, transactions, threads);
-			const current = commentThreadsFromDoc(tr.doc) ?? threads;
+			const pasted = pasteComments(tr, transactions, threads, store?.newId ?? pasteId);
+			let current = pasted ?? threads;
 			const candidates = transactions.some((item) => item.getMeta('uiEvent') === 'cut')
 				? new Set<string>()
 				: touched(transactions);
@@ -147,13 +171,12 @@ export function commentLifecyclePlugin(): Plugin {
 				const gone = new Set([...candidates].filter((id) => was.has(id) && !remaining.has(id)));
 				const deleted = (comment: Comment) =>
 					gone.has(comment.id) || (comment.parentId !== undefined && gone.has(comment.parentId));
-				const next = current.filter((comment) => !deleted(comment));
-				if (next.length !== current.length) {
-					setCommentThreads(tr, next);
-					changed = true;
-				}
+				if (current.some(deleted)) current = current.filter((comment) => !deleted(comment));
 			}
-			return changed ? tr : null;
+			if (current === threads) return null;
+			if (store) return tr.setMeta(key, { next: current, previous: threads });
+			setCommentThreads(tr, current);
+			return tr;
 		},
 	});
 }

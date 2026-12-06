@@ -4,6 +4,7 @@ import type { Comment } from '../model';
 import type { EditorView } from 'prosemirror-view';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { addComment } from './comment-commands';
+import type { CommentThreadStore } from './comment-lifecycle';
 import { WordYjsInlineCommentAnchors } from './yjs-inline-comment-anchors';
 
 /** Independent records avoid replacing a whole thread when two authors reply offline.
@@ -97,6 +98,32 @@ export class WordYjsComments {
 		const root = this.records.get(id);
 		if (!root || root.parentId || this.deleted.get(id)) return false;
 		return this.change(() => this.resolved.set(id, resolved));
+	}
+
+	/**
+	 * The room's threads for `commentLifecyclePlugin`, which deletes a comment with the last of its
+	 * text and copies one with pasted text. Its changes join the edit's undo step: they are made
+	 * right after it, with the same origin and without a capture break.
+	 */
+	threadStore(newId?: (kind: string) => string): CommentThreadStore {
+		return {
+			threads: () => (this.writable() ? this.all() : undefined),
+			commit: (next, previous) => {
+				if (!this.writable() || !this.session.canWrite()) return;
+				const kept = new Set(next.map((comment) => comment.id));
+				const known = new Set(previous.map((comment) => comment.id));
+				this.session.doc.transact(() => {
+					for (const { id } of previous) if (!kept.has(id)) this.deleted.set(id, true);
+					for (const comment of next) {
+						if (known.has(comment.id) || this.records.has(comment.id)) continue;
+						const { resolved, ...record } = comment;
+						this.records.set(comment.id, record);
+						if (resolved !== undefined) this.resolved.set(comment.id, resolved);
+					}
+				}, ySyncPluginKey);
+			},
+			...(newId && { newId: () => newId('comment') }),
+		};
 	}
 
 	delete(view: EditorView, id: string): boolean {

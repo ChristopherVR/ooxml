@@ -6,6 +6,7 @@ import type { Plugin } from 'prosemirror-state';
 import { editorKeymap } from './editor-commands';
 import {
 	commentLifecyclePlugin,
+	type CommentThreadStore,
 	contentControlPlugin,
 	editRestrictionPlugin,
 	fieldGuardPlugin,
@@ -72,14 +73,16 @@ export interface BodyPluginHost {
 	collaborationPlugins: Plugin[];
 	yjs?: boolean;
 	revisionIds?: ((kind: string) => string) | undefined;
+	/** A collaboration room's comment threads; without it the document keeps its own. */
+	commentThreads?: CommentThreadStore;
 }
 
 /** The main body editor's plugins: history, structure guards, style decorations, review and keys. */
 export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 	return [
 		...(host.yjs ? [] : [history()]),
-		// Comments are deleted with their text and copied with it (Yjs rooms keep their own threads).
-		...(host.yjs ? [] : [commentLifecyclePlugin()]),
+		// Comments are deleted with their text and copied with it, in the room's threads in Yjs.
+		commentLifecyclePlugin(host.commentThreads),
 		browserClickCountPlugin(),
 		...host.extraPlugins,
 		...pastePlugins(host),

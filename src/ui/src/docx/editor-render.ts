@@ -48,6 +48,10 @@ export function renderDocument(core: EditorCore): void {
 				extraPlugins: core.inserts.plugins(),
 				yjs: Boolean(yjs),
 				revisionIds: core.collab.ids,
+				...(yjs &&
+					core.collab.yjs && {
+						commentThreads: core.collab.yjs.comments.threadStore(core.collab.ids),
+					}),
 				collaborationPlugins: [
 					...(yjs?.plugins ?? []),
 					...(core.collab.yjs

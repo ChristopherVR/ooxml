@@ -220,6 +220,42 @@ describe('shared Word comment threads', () => {
 		expect(b.documentModel!.comments).toHaveLength(1);
 		expect(commentIdsAtSelection(viewOf(b))).toEqual(['root']);
 	});
+	it('deletes a thread with the last of its text, for both peers, and undo restores both', async () => {
+		const { a, b } = pair();
+		add(a);
+		expect(binding(a).comments.reply('root', 'Grace', 'Reply', () => 'reply')).toBe(true);
+		viewOf(a).dispatch(viewOf(a).state.tr.delete(1, 7));
+		await Promise.resolve();
+		for (const editor of [a, b]) expect(editor.documentModel!.comments).toEqual([]);
+		expect(binding(a).undo()).toBe(true);
+		for (const editor of [a, b]) {
+			expect(viewOf(editor).state.doc.textContent).toBe('Shared text');
+			expect(editor.documentModel!.comments?.map((comment) => comment.id)).toEqual([
+				'reply',
+				'root',
+			]);
+		}
+	});
+	it('copies a thread whose whole range is pasted, for both peers', async () => {
+		const { a, b } = pair();
+		add(a);
+		const view = viewOf(a);
+		const slice = view.state.doc.slice(1, 7);
+		view.dispatch(
+			view.state.tr
+				.setSelection(TextSelection.create(view.state.doc, 12))
+				.replaceSelection(slice)
+				.setMeta('uiEvent', 'paste'),
+		);
+		await Promise.resolve();
+		for (const editor of [a, b]) {
+			expect(editor.documentModel!.comments?.map((comment) => comment.text)).toEqual([
+				'Review',
+				'Review',
+			]);
+			expect(viewOf(editor).state.doc.textContent).toBe('Shared textShared');
+		}
+	});
 	it('merges concurrent replies and resolution, then undoes only the local reply', () => {
 		const { a, b, partition, sync } = pair();
 		add(a);
