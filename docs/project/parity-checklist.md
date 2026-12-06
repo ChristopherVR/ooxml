@@ -1690,8 +1690,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Rectangular metafile clips keep the embedded equation in `mathtype` selectable
       in PDF. Font substitution and the placement of the equation and the text that follows it
       still differ from the Word print reference.
-- [ ] **P1** Canvases (`wpc`), arbitrary VML text-box outlines, legacy VML WordArt and gradient
-      or picture fills are preserved; rendering remains incomplete.
+- [ ] **P1** Arbitrary VML text-box outlines, legacy VML WordArt and gradient or picture fills are
+      preserved; rendering remains incomplete. Drawing canvases (`wpc:wpc`, with their background
+      and outline) and pictures inside `wpg` groups and canvases are drawn in every view and PDF
+      export, the canvas picture matching Word 16's PDF position (`docx/picture-look.test.ts`,
+      `docx/pdf-export/pdf-picture-look.test.ts`); their members cannot be selected or edited one
+      by one, and a grouped picture cannot be regrouped.
       DrawingML ink (`w14:contentPart`) is drawn and edited on the Draw tab (`docx/ink.test.ts`);
       legacy VML ink (`o:ink`) is drawn read only from its shape path (its ISF strokes are not
       decoded), cannot be edited on the Draw tab, and is saved as read, moved or resized through
@@ -1849,7 +1853,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** Pictures: crop by percent in Format Picture and all seven Wrap Text choices (Picture
       Format tab and right-click menu, inline and floating converted both ways), plus dropping or
       pasting picture files at the pointer (`docx/picture-crop-edit.ts`, `docx/drawing-wrap.ts`,
-      `e2e/docx/picture-drop-wrap.spec.ts`). Open: crop handles and crop by length, wrap polygon
+      `e2e/docx/picture-drop-wrap.spec.ts`). Pictures draw their crop (negative crop as padding),
+      `a:fillRect`, rotation, flips, border (outside the picture as Word strokes it, with the
+      effect extent Word reserves on the line), outline shape, colour adjustments (grayscale,
+      black and white, washout, brightness and contrast, duotone, Set Transparent Color), shadow,
+      glow, soft edge and reflection in the editor, Print Layout and PDF export, checked against
+      Word 16 PDF output (positions within 0.5 pt, borders within 0.01 pt;
+      `docx/picture-look.test.ts`, `docx/pdf-export/pdf-picture-look.test.ts`); artistic effects
+      use the rendering Word saves as the picture. Open: 3-D bevel and rotation on pictures, inner
+      shadow in PDF export, crop to shape and aspect ratio commands, crop handles and crop by length, wrap polygon
       editing (Tight and Through use a rectangle), text distances, wrap and crop for header, footer,
       note and VML pictures (absolute VML pictures float and save size, position, wrap and
       stacking edits since #345; crop, inline conversion, rotation, flips and alt text are disabled
@@ -2187,11 +2199,19 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       only. `eaVert`, `mongolianVert` and the WordArt vertical kinds are drawn as `vert`, without
       upright East Asian characters or stacked letters. Formatted text inside a shape (bold, sizes, borders, alignment other than
       centred) is read-only, so editing the shape keeps it.
-- [ ] **P2** On the editing surface a floating picture or text box is floated left or right, or set
-      on a line of its own: its exact position, its offsets and its place in front of or behind the
-      text are shown on Print Layout pages only, so a cover picture behind the text or a caption
-      box over a picture is drawn in the flow (`docx/parse-warnings.ts`; the samples
-      `samples/docx/technical-report.docx` and `community-newsletter.docx`).
+- [ ] **P2** On the editing surface a floating text box is floated left or right, or set on a line
+      of its own: its exact position, its offsets and its place in front of or behind the text are
+      shown on Print Layout pages only. Floating pictures there now take their horizontal position
+      (offset, percentage or alignment against the column, margins or page), their paragraph
+      offset and their place in front of or behind the text (`docx/ui/picture-float-style.ts`),
+      but text on the editing surface wraps around a floating picture's box, not its tight or
+      through outline, and its positions measured from the page assume the first page. In every
+      view, `wp:simplePos` positions are not applied (Word 16 places them unlike its own
+      `simplePos` coordinates) and `allowOverlap="0"` pictures are not moved apart
+      (`docx/parse-warnings.ts`; the samples `samples/docx/technical-report.docx` and
+      `community-newsletter.docx`).
+- [ ] **P1** A chart in a document cannot be edited (data, type or formatting), and the load note
+      still calls it a labelled placeholder (`docx/parse-warnings.ts`).
 - [x] **P1** Charts in a document are drawn by the shared chart painter in the editor, Print Layout
       and the PDF export, inline and floating, and edited as Excel and PowerPoint edit them: Chart
       Design (Add Chart Element, Quick Layout, Change Colors, Chart Styles, Switch Row/Column,
@@ -2203,8 +2223,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       one, in the editor, from the approximate layout of its nodes) as shapes with real, selectable
       text (`docx/diagram-shapes.test.ts`).
 - [ ] **P2** Drawings still shown as a labelled placeholder: a chart whose part is missing or has no
-      chart group, a drawing canvas (`wpc:wpc`) and unknown graphics. Chart `c:userShapes`
-      drawings are saved but not drawn, pictures inside drawing groups are left out, and in Print
+      chart group and unknown graphics. Chart `c:userShapes`
+      drawings are saved but not drawn, and in Print
       Layout and the PDF export SmartArt gradient fills take their first colour, 3-D is drawn flat
       and picture fills are left out; a headless export draws SmartArt without a saved layout as its
       frame (`docx/placeholder-drawing.ts`, `docx/diagram-paint.ts`).

@@ -26,6 +26,7 @@ import {
 	isLinePreset,
 	type ShapeSpec,
 } from './shape-model';
+import { appendGroupPicture } from './group-picture-svg';
 import type { ThemeCatalog } from './theme-model';
 import type { InlineImage } from './inline-model';
 import { capCompensatedDashArray, dashPatternUnits } from '../drawingml/dash-pattern';
@@ -243,6 +244,8 @@ function appendShapeContent(
 					shortDateFormat,
 					chartMeasurer,
 				);
+			else if (child.picture)
+				appendGroupPicture(childGroup, child.picture, width, height, defs, childPrefix, theme);
 			else
 				appendShapeContent(
 					childGroup,

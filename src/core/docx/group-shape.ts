@@ -4,7 +4,8 @@
 import { CHART_GRAPHIC_URI, CHARTEX_GRAPHIC_URI, parseChartGraphic } from './chart-model';
 import type { Relationship } from './package-parts';
 import type { TextBoxContent } from './inline-model';
-import type { GroupShapeChild, ShapeSpec } from './shape-model';
+import type { GroupPicture, GroupShapeChild, ShapeSpec } from './shape-model';
+import { parseDrawingFill, parseDrawingLine } from '../drawingml/index';
 import { A_NS, parseShapeElement, WPS_NS } from './shape-parse';
 import { EMU_PER_PIXEL } from './units';
 import { first, getW, isElement, WORD_NS, type XmlElement } from './xml';
@@ -13,6 +14,8 @@ import { drawingBounds, type DrawingBox } from './drawing-arrange';
 import { rotateDelta } from '../geometry/element-transform';
 
 export const WPG_NS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup';
+export const WPC_NS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas';
+const PIC_NS = 'http://schemas.openxmlformats.org/drawingml/2006/picture';
 export const LOCKED_CANVAS_NS = 'http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas';
 
 function childNS(
@@ -52,6 +55,16 @@ export type ParseGroupChildTextBox = (
 	childId: string,
 ) => TextBoxContent | undefined;
 
+/** Reads a grouped `pic:pic` whose picture part resolves. */
+export type ParseGroupPicture = (pic: XmlElement) => GroupPicture | undefined;
+
+/** What a group's parser reads its children with. */
+interface GroupReaders {
+	rels: ReadonlyMap<string, Relationship>;
+	parseTextBox?: ParseGroupChildTextBox | undefined;
+	parsePicture?: ParseGroupPicture | undefined;
+}
+
 /** Content bounds in the parent's coordinates, even when a nested group has an oversized frame. */
 function groupChildBounds({ xPx, yPx, widthPx, heightPx, shape }: GroupShapeChild): DrawingBox {
 	const extent = shape?.groupExtent;
@@ -83,13 +96,15 @@ function groupChildBounds({ xPx, yPx, widthPx, heightPx, shape }: GroupShapeChil
 
 function parseGroupNode(
 	wgp: XmlElement,
-	rels: ReadonlyMap<string, Relationship>,
-	parseTextBox?: ParseGroupChildTextBox,
+	readers: GroupReaders,
 	depth = 0,
 	idPrefix = '',
+	canvasExtent?: { widthPx: number; heightPx: number },
 ): ShapeSpec | undefined {
 	if (depth >= 32) return undefined;
+	const { rels, parseTextBox, parsePicture } = readers;
 	const lockedCanvas = wgp.namespaceURI === LOCKED_CANVAS_NS;
+	const canvas = wgp.namespaceURI === WPC_NS;
 	const groupNs = lockedCanvas || wgp.namespaceURI === A_NS ? A_NS : WPG_NS;
 	const grpSpPr = childNS(wgp, groupNs, 'grpSpPr');
 	const xfrm = childNS(grpSpPr, A_NS, 'xfrm');
@@ -97,10 +112,22 @@ function parseGroupNode(
 	const chExt = childNS(xfrm, A_NS, 'chExt');
 	const off = childNS(xfrm, A_NS, 'off');
 	const ext = childNS(xfrm, A_NS, 'ext');
-	const groupChildren: GroupShapeChild[] = [];
-	let groupCanUngroup = groupNs === WPG_NS;
+	const groupChildren: GroupShapeChild[] = canvas ? canvasFrame(wgp, canvasExtent) : [];
+	let groupCanUngroup = groupNs === WPG_NS && !canvas;
 	for (const node of Array.from(wgp.childNodes)) {
 		if (!isElement(node)) continue;
+		if (node.namespaceURI === PIC_NS && node.localName === 'pic') {
+			groupCanUngroup = false;
+			const picture = parsePicture?.(node);
+			if (picture)
+				groupChildren.push({
+					...childBox(childNS(childNS(node, PIC_NS, 'spPr'), A_NS, 'xfrm')),
+					picture,
+				});
+			continue;
+		}
+		if (canvas && node.namespaceURI === WPC_NS && ['bg', 'whole'].includes(node.localName))
+			continue;
 		const wordShape = node.namespaceURI === WPS_NS && node.localName === 'wsp';
 		const drawingShape =
 			groupNs === A_NS && node.namespaceURI === A_NS && ['sp', 'cxnSp'].includes(node.localName);
@@ -153,8 +180,7 @@ function parseGroupNode(
 			groupCanUngroup = false;
 			const nested = parseGroupNode(
 				node,
-				rels,
-				parseTextBox,
+				readers,
 				depth + 1,
 				`${idPrefix}${groupChildren.length}-`,
 			);
@@ -169,6 +195,16 @@ function parseGroupNode(
 		}
 	}
 	if (!groupChildren.length) return undefined;
+	if (canvas && canvasExtent)
+		return {
+			preset: 'rect',
+			fill: { kind: 'none' },
+			line: { fill: { kind: 'none' } },
+			groupChildren,
+			groupExtent: { xPx: 0, yPx: 0, ...canvasExtent },
+			editable: false,
+			textEditable: false,
+		};
 	const chW = emuPx(chExt?.getAttribute('cx') ?? null) || emuPx(ext?.getAttribute('cx') ?? null);
 	const chH = emuPx(chExt?.getAttribute('cy') ?? null) || emuPx(ext?.getAttribute('cy') ?? null);
 	// A locked canvas with no explicit child extent is sized by the drawing it holds.
@@ -204,14 +240,49 @@ function parseGroupNode(
 	};
 }
 
-/** Parses a `wpg:wgp` group inside `a:graphicData`, or undefined when it holds no drawable shapes. */
+/**
+ * A drawing canvas's background (`wpc:bg`) and outline (`wpc:whole`) as a rectangle behind its
+ * drawings, which sit in the canvas's own extent from its top left corner.
+ */
+function canvasFrame(
+	wpc: XmlElement,
+	extent: { widthPx: number; heightPx: number } | undefined,
+): GroupShapeChild[] {
+	const fill = parseDrawingFill(childNS(wpc, WPC_NS, 'bg'));
+	const line = parseDrawingLine(childNS(childNS(wpc, WPC_NS, 'whole'), A_NS, 'ln'));
+	const visibleFill = fill && fill.kind !== 'none' && fill.kind !== 'unsupported';
+	if (!extent || (!visibleFill && !line?.fill)) return [];
+	return [
+		{
+			xPx: 0,
+			yPx: 0,
+			...extent,
+			shape: {
+				preset: 'rect',
+				fill: visibleFill ? fill : { kind: 'none' },
+				line: line?.fill ? line : { fill: { kind: 'none' } },
+			},
+		},
+	];
+}
+
+/**
+ * Parses a `wpg:wgp` group, a locked canvas or a `wpc:wpc` drawing canvas (whose drawings sit in
+ * `canvasExtent`, the drawing's own size) inside `a:graphicData`, or undefined when it holds no
+ * drawable shapes.
+ */
 export function parseGroupShape(
 	graphicData: XmlElement | undefined,
 	rels: ReadonlyMap<string, Relationship>,
 	parseTextBox?: ParseGroupChildTextBox,
+	parsePicture?: ParseGroupPicture,
+	canvasExtent?: { widthPx: number; heightPx: number },
 ): ShapeSpec | undefined {
+	const readers = { rels, parseTextBox, parsePicture };
+	const canvas = childNS(graphicData, WPC_NS, 'wpc');
+	if (canvas) return parseGroupNode(canvas, readers, 0, '', canvasExtent);
 	const wgp =
 		childNS(graphicData, LOCKED_CANVAS_NS, 'lockedCanvas') ??
 		(graphicData?.getElementsByTagNameNS(WPG_NS, 'wgp')[0] as XmlElement | undefined);
-	return wgp ? parseGroupNode(wgp, rels, parseTextBox) : undefined;
+	return wgp ? parseGroupNode(wgp, readers) : undefined;
 }

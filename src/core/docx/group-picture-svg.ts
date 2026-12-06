@@ -1,0 +1,65 @@
+// Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
+// A picture inside a drawing group or canvas as SVG: its visible crop of the bitmap, turned,
+// flipped and bordered in its box. Its `<image>` names the package part (`docx-part:`), which
+// Print Layout, the editor and PDF export resolve to the picture's bytes.
+import { appendSvg, type createSvg } from '../drawingml/svg-elements';
+import { imageRectFromCrop } from '../geometry/index';
+import { appendPictureBorder, shapePathData } from './picture-frame-svg';
+import { resolvePictureLook } from './picture-look';
+import type { GroupPicture } from './shape-model';
+import type { ThemeCatalog } from './theme-model';
+
+type SVGNode = ReturnType<typeof createSvg>;
+
+const round = (value: number) => Math.round(value * 100) / 100;
+
+/**
+ * The `href` a grouped picture's `<image>` carries: its package part, which Print Layout, the
+ * editor and the PDF export resolve to the picture's bytes (`docxPartHref`).
+ */
+export const DOCX_PART_HREF = 'docx-part:';
+
+/** The package part a grouped picture's `href` names, or undefined for any other address. */
+export function docxPartOfHref(href: string): string | undefined {
+	return href.startsWith(DOCX_PART_HREF) ? href.slice(DOCX_PART_HREF.length) : undefined;
+}
+
+/** A picture inside a group: its visible crop of the bitmap, turned and bordered in its box. */
+export function appendGroupPicture(
+	parent: SVGNode,
+	picture: GroupPicture,
+	w: number,
+	h: number,
+	defs: SVGNode,
+	idPrefix: string,
+	theme: ThemeCatalog | undefined,
+): void {
+	const turn = picture.transform;
+	const transform = [
+		turn?.rotation ? `rotate(${Number(turn.rotation)} ${round(w / 2)} ${round(h / 2)})` : '',
+		turn?.flipH || turn?.flipV
+			? `translate(${turn.flipH ? w : 0} ${turn.flipV ? h : 0}) scale(${turn.flipH ? -1 : 1} ${turn.flipV ? -1 : 1})`
+			: '',
+	]
+		.filter(Boolean)
+		.join(' ');
+	const group = appendSvg(parent, 'g', transform ? { transform } : {});
+	const clipId = `${idPrefix}-clip`;
+	const clip = appendSvg(defs, 'clipPath', { id: clipId });
+	appendSvg(clip, 'path', { d: shapePathData(picture.geometry, w, h) });
+	const image = imageRectFromCrop(
+		{ x: 0, y: 0, width: w, height: h },
+		{ cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0, ...picture.pictureFill?.crop },
+	);
+	appendSvg(appendSvg(group, 'g', { 'clip-path': `url(#${clipId})` }), 'image', {
+		href: `${DOCX_PART_HREF}${picture.partName}`,
+		x: round(image.x),
+		y: round(image.y),
+		width: round(image.width),
+		height: round(image.height),
+		preserveAspectRatio: 'none',
+		...(picture.altText ? { 'aria-label': picture.altText } : {}),
+	});
+	const outline = picture.outline && resolvePictureLook(picture, theme)?.outline;
+	if (outline) appendPictureBorder(group, outline, picture.geometry, w, h);
+}

@@ -135,7 +135,7 @@ export function documentDrawingBlocks(model: DocumentModel): Block[] {
 function collectGroupCharts(children: readonly GroupShapeChild[], charts: DocxChart[]): void {
 	for (const child of children) {
 		if (child.chart) charts.push(child.chart);
-		else if (child.shape.groupChildren) collectGroupCharts(child.shape.groupChildren, charts);
+		else if (child.shape?.groupChildren) collectGroupCharts(child.shape.groupChildren, charts);
 	}
 }
 

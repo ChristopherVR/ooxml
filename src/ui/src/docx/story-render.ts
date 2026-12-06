@@ -24,6 +24,7 @@ import { schema } from './schema';
 import { runToInlineNodes } from './run-adapter';
 import { stylePreviewRuns } from './preview-run-styles';
 import { paintPicture, type PictureSource } from './picture-paint';
+import { placePicture, resolvePictureParts } from './picture-frame';
 import { inkNodeView } from './ink-view';
 
 /** How story blocks are rendered. */
@@ -89,9 +90,7 @@ function storySerializer(
 		const content = DOMSerializer.renderSpec(document, image(node)).dom as HTMLElement;
 		if (content.tagName !== 'IMG' || !options.pictureUrl) return content;
 		const frame = document.createElement('span');
-		frame.className = ['dve-picture', placementClass(node.attrs.placement)]
-			.filter(Boolean)
-			.join(' ');
+		placePicture(frame, node);
 		frame.append(content);
 		paintPicture(content, node, options.pictureUrl);
 		return frame;
@@ -294,7 +293,10 @@ export function paintShape(
 	holder.replaceChildren();
 	if (svg) {
 		const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
-		if (parsed.localName === 'svg') holder.append(document.importNode(parsed, true));
+		if (parsed.localName === 'svg') {
+			resolvePictureParts(parsed, pictureUrl);
+			holder.append(document.importNode(parsed, true));
+		}
 	} else holder.textContent = String(node.attrs.unsupported ?? 'Shape');
 	if (svg && paint.textBox)
 		holder.append(

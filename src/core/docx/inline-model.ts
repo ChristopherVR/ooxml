@@ -66,6 +66,10 @@ export interface InlineImage {
 	pictureFill?: Extract<import('../drawingml/types').DrawingFill, { kind: 'picture' }>;
 	/** DrawingML effect list (`pic:spPr/a:effectLst`), e.g. picture drop shadows. */
 	effects?: import('../drawingml/effect-model').DrawingEffectList;
+	/** `pic:spPr/a:ln` with a fill: the picture's border, which Word draws outside its edges. */
+	outline?: import('../drawingml/types').DrawingLine;
+	/** `pic:spPr/a:prstGeom` other than `rect` (Crop to Shape, picture styles): the picture's shape. */
+	geometry?: { preset: string; adjustments?: Record<string, number> };
 	/** An SVG original (`asvg:svgBlip`) shown instead of the raster `partName`, which is its PNG fallback. */
 	svgPartName?: string;
 	/** Display size in CSS pixels (96 dpi), derived from the drawing extent in EMU (may be fractional). */

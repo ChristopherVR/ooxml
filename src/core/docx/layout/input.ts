@@ -106,6 +106,13 @@ export interface LayoutObject {
 	>;
 	pictureFill?: Extract<import('../../drawingml/types').DrawingFill, { kind: 'picture' }>;
 	shadow?: import('../../drawingml/drawing-shadow').DrawingSvgShadow;
+	/** A picture's border, outline shape, glow, soft edge, reflection and baked colour effects. */
+	look?: import('../picture-look').PictureLook;
+	/**
+	 * The frame Print Layout draws the picture in (`picture-frame-svg.ts`): its outline shape,
+	 * border and effects, with the picture as the paint `url(#docx-picture-frame-picture)`.
+	 */
+	frameSvg?: string;
 	partName: string;
 	contentType: string;
 	widthPx: number;

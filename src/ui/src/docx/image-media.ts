@@ -6,13 +6,14 @@ import { NodeSelection } from 'prosemirror-state';
 import { closeHistory } from 'prosemirror-history';
 import { createResizeHandle } from './resize-handle';
 import { schema } from './schema';
-import { chartNodeSpec, placementClass } from 'ooxml-core/docx/ui';
+import { chartNodeSpec } from 'ooxml-core/docx/ui';
 import { smartArtNodeView } from './smartart-node-view';
 import { parseDiagram } from './smartart-selection';
 import { shapeNodeView } from './shape-node-view';
 import { inkNodeView } from './ink-view';
 import { pictureTransformCss } from './picture-transform';
 import { paintPicture } from './picture-paint';
+import { placePicture } from './picture-frame';
 import type { DocumentModel, ThemeCatalog } from 'ooxml-core/docx';
 import type { EditorLocale } from './localization';
 
@@ -203,12 +204,12 @@ export function imageNodeView(cache: ImageMediaCache, options: ImageNodeViewOpti
 		let painted: SVGSVGElement | undefined;
 		const urlFor = (part: string, type: string) => cache.urlFor(part, type);
 		const refresh = () => {
-			painted = paintPicture(content, node, urlFor, painted);
+			painted = paintPicture(content, node, urlFor, painted, options.theme?.());
 		};
 		refresh();
 		const unsubscribe = cache.onChange(refresh);
 		const dom = document.createElement('span');
-		dom.className = ['dve-picture', placementClass(node.attrs.placement)].filter(Boolean).join(' ');
+		placePicture(dom, node);
 		if (node.attrs.transform)
 			dom.style.setProperty(
 				'--dve-picture-transform',

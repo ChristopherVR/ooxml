@@ -45,6 +45,7 @@ import {
 	paintTextShadow,
 } from './pdf-text-effects';
 import { wordPdfPx } from './pdf-units';
+import { docxPartOfHref } from '../group-picture-svg';
 
 interface PreparedSvg {
 	svg: Element;
@@ -201,6 +202,8 @@ export class DocxPdfDrawings {
 
 	/** A picture embedded in the SVG as a data URL; nothing else is ever fetched. */
 	async #dataImage(href: string, source: DrawingSource): Promise<PdfImageResource | undefined> {
+		const part = docxPartOfHref(href);
+		if (part) return this.pictures.partResource(part);
 		const match = DATA_URL.exec(href);
 		if (!match?.[3] || typeof atob === 'undefined') return undefined;
 		try {

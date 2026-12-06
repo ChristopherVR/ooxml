@@ -20,7 +20,9 @@ export type PictureUrl = (partName: string, contentType: string) => string | und
  */
 function isSafeSvgHref(value: string): boolean {
 	const trimmed = value.trim();
-	return trimmed.startsWith('#') || /^data:image\//iu.test(trimmed);
+	return (
+		trimmed.startsWith('#') || /^data:image\//iu.test(trimmed) || trimmed.startsWith(DOCX_PART_HREF)
+	);
 }
 
 /**
@@ -47,12 +49,15 @@ export function sanitizeChartSvg(svg: Element): void {
 }
 
 /** A chart painted by the core (`LayoutObject.chart`), or its labelled frame. */
-function chartElement(chart: {
-	svg?: string;
-	label: string;
-	shape?: true;
-	ink?: true;
-}): HTMLElement {
+function chartElement(
+	chart: {
+		svg?: string;
+		label: string;
+		shape?: true;
+		ink?: true;
+	},
+	pictureUrl?: PictureUrl,
+): HTMLElement {
 	const element = document.createElement('div');
 	element.dataset.docxChart = chart.svg ? '1' : 'frame';
 	// Ink, floating or in line with text, which the Draw tab's tools work on.
@@ -62,6 +67,8 @@ function chartElement(chart: {
 		: undefined;
 	if (svg && svg.localName === 'svg') {
 		sanitizeChartSvg(svg);
+		// After sanitising: a grouped picture's own bytes, which the sanitiser does not know.
+		resolvePictureParts(svg, pictureUrl);
 		element.classList.add('dve-print-chart');
 		// A shape's centred outline straddles its box, and it has no backdrop of
 		// its own: the chart frame's clip halved the outline and its white fill
@@ -90,6 +97,8 @@ export function pictureElement(
 		transform?: import('ooxml-core/docx').DrawingTransform;
 		pictureFill?: Extract<DrawingFill, { kind: 'picture' }>;
 		shadow?: DrawingSvgShadow;
+		/** The picture's frame (border, outline shape, effects) from the layout. */
+		frameSvg?: string;
 		partName: string;
 		contentType: string;
 		widthPx: number;
@@ -168,7 +177,7 @@ export function pictureElement(
 		return box;
 	}
 	if (object.chart) {
-		const element = chartElement(object.chart);
+		const element = chartElement(object.chart, pictureUrl);
 		if (object.altText) element.setAttribute('aria-label', object.altText);
 		element.classList.add('dve-print-picture');
 		element.style.position = 'absolute';
@@ -210,6 +219,35 @@ export function pictureElement(
 		return element;
 	}
 	const url = object.partName ? pictureUrl?.(object.partName, object.contentType) : undefined;
+	const framed =
+		url && object.frameSvg
+			? pictureFrameElement(
+					document,
+					object.frameSvg,
+					PICTURE_FRAME_ID,
+					object.pictureFill,
+					url,
+					object.widthPx,
+					object.heightPx,
+				)
+			: undefined;
+	if (framed) {
+		// The frame draws the picture's shadow with its other effects.
+		const element = document.createElement('span');
+		element.className = 'dve-print-picture';
+		Object.assign(element.style, {
+			position: 'absolute',
+			width: `${object.widthPx}px`,
+			height: `${object.heightPx}px`,
+			transform: pictureTransformCss(object.transform),
+		});
+		if (object.altText) {
+			element.setAttribute('role', 'img');
+			element.setAttribute('aria-label', object.altText);
+		}
+		element.append(framed);
+		return element;
+	}
 	const shadow = object.shadow;
 	if (
 		url &&
@@ -275,3 +313,5 @@ export function pictureElement(
 	return element;
 }
 import { pictureTransformCss } from './picture-transform';
+import { pictureFrameElement, resolvePictureParts } from './picture-frame';
+import { DOCX_PART_HREF, PICTURE_FRAME_ID } from 'ooxml-core/docx';

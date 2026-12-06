@@ -6,6 +6,7 @@
  * through `pdf-drawings.ts`. Remaining pictures use the host decoder or are reported. DOM-free.
  */
 import { RASTER_IMAGE_LIMITS } from '../../drawingml/index';
+import { imageContentType as guessContentType } from '../../drawingml/image-content-type';
 import { decodeGifFirstFrame } from '../../drawingml/gif-decode';
 import { inspectRasterImageStructure } from '../../drawingml/raster-image';
 import { opaquePngStream } from '../../drawingml/png-stream';
@@ -29,6 +30,17 @@ import { paintWashoutLayer, washedOutResource } from './pdf-washout';
 import { cropWordBitmap, wordBitmapTwipScale } from './pdf-bitmap-resample';
 import { paintTransformedInlinePicture } from './pdf-picture-transform';
 import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
+import type { PictureLook } from '../picture-look';
+import { clipToPictureShape } from './pdf-picture-look';
+import {
+	bakeLookSamples,
+	lookKey,
+	paintLookOver,
+	paintLookUnder,
+	pictureTransformMatrix,
+	PICTURE_LOOK_NOTE,
+	type LookSamples,
+} from './pdf-picture-look-samples';
 
 /** RGBA pixels a host decoder returns for a picture format the export cannot read itself. */
 export interface DecodedPicture {
@@ -64,6 +76,7 @@ export type DocxPdfPicture = Pick<
 	| 'groupTextBoxes'
 	| 'inlineEffectExtentPx'
 	| 'rule'
+	| 'look'
 > &
 	Pick<LayoutFloatBox, 'wrap'> & { inFloatingTable?: true };
 
@@ -116,6 +129,8 @@ function fromRgba(picture: DecodedPicture): PdfImageResource | undefined {
 export class DocxPdfPictures {
 	readonly #resources = new Map<string, PdfImageResource | null>();
 	readonly #cropped = new Map<string, PdfImageResource | null>();
+	/** A picture's recoloured or soft-edged bitmap and its reflection, by `lookKey`. */
+	readonly #looks = new Map<string, LookSamples | null>();
 	/** Draws charts, shapes and text boxes; without it they are reported as left out. */
 	drawings: DocxPdfDrawings | undefined;
 	constructor(
@@ -193,6 +208,30 @@ export class DocxPdfPictures {
 				resource?.filter === 'DCTDecode' ? { ...resource, interpolate: true } : resource,
 			);
 		}
+		for (const picture of list) await this.#prepareLook(picture);
+	}
+
+	/** Bakes the samples a picture's look changes: its colours, soft edge and reflection. */
+	async #prepareLook(picture: DocxPdfPicture): Promise<void> {
+		const look = picture.look;
+		if (!look || picture.chart || !(look.recolor || look.softEdgePx || look.reflection)) return;
+		const key = lookKey(picture);
+		if (this.#looks.has(key)) return;
+		const samples = await bakeLookSamples(picture, this.#resources.get(picture.partName));
+		this.#looks.set(key, samples ?? null);
+		if (!samples) this.report.note(PICTURE_LOOK_NOTE);
+	}
+
+	/** A package picture part's resource, read once per export (a picture inside a drawing). */
+	async partResource(partName: string): Promise<PdfImageResource | undefined> {
+		if (!this.#resources.has(partName)) {
+			const bytes = this.#bytes(partName);
+			this.#resources.set(
+				partName,
+				bytes ? await this.decode(bytes, guessContentType(partName)) : null,
+			);
+		}
+		return this.#resources.get(partName) ?? undefined;
 	}
 
 	/** A loaded picture part, after `prepare`. */
@@ -265,7 +304,10 @@ export class DocxPdfPictures {
 		return null;
 	}
 
-	/** Draws a picture into the box at (x, y), cropped as the document crops it. */
+	/**
+	 * Draws a picture into the box at (x, y), cropped as the document crops it, with its glow and
+	 * reflection under it and its border over it.
+	 */
 	draw(
 		page: PdfVectorPage,
 		picture: DocxPdfPicture,
@@ -273,6 +315,37 @@ export class DocxPdfPictures {
 		y: number,
 		placement?: boolean | { centered: boolean; pageHeightPx: number | undefined },
 	): void {
+		const look = picture.look;
+		if (!look || picture.rule || picture.chart) {
+			this.#drawBitmap(page, picture, x, y, placement);
+			return;
+		}
+		const samples = this.#looks.get(lookKey(picture)) ?? undefined;
+		const box = {
+			x: x + (picture.inlinePictureFrame?.left ?? 0),
+			y,
+			width: picture.widthPx,
+			height: picture.heightPx,
+		};
+		paintLookUnder(page, picture, look, box, samples);
+		this.#drawBitmap(page, picture, x, y, placement, samples?.picture, look);
+		paintLookOver(page, picture, look, box);
+	}
+
+	#drawBitmap(
+		page: PdfVectorPage,
+		picture: DocxPdfPicture,
+		x: number,
+		y: number,
+		placement?: boolean | { centered: boolean; pageHeightPx: number | undefined },
+		samples?: PdfImageResource,
+		look?: PictureLook,
+	): void {
+		// Word's whole-twip bitmap placement applies to a plain picture; a reshaped or re-sampled one
+		// is drawn in its box.
+		const insets = picture.pictureFill?.layout?.fillRect;
+		const fillRect = insets && Object.values(insets).some(Boolean) ? insets : undefined;
+		const plain = !samples && !look?.geometry && !fillRect;
 		const pageFloat = placement === true;
 		const inline = typeof placement === 'object' ? placement : undefined;
 		const { widthPx: width, heightPx: height } = picture;
@@ -294,7 +367,7 @@ export class DocxPdfPictures {
 				);
 			return;
 		}
-		const resource = this.#resources.get(picture.partName);
+		const resource = samples ?? this.#resources.get(picture.partName);
 		if (!resource && !this.drawings?.hasMetafile(picture.partName)) {
 			this.report.omitted(
 				'picture',
@@ -333,12 +406,19 @@ export class DocxPdfPictures {
 		const left = crop.cropLeft ?? 0;
 		const top = crop.cropTop ?? 0;
 		const fraction = visibleFraction(picture);
-		let fullWidth = width / fraction.x;
-		let fullHeight = height / fraction.y;
-		let bitmapX = x - left * fullWidth;
-		let bitmapBottom = y - top * fullHeight + fullHeight;
+		// `a:fillRect` stretches the (cropped) picture into a rectangle inset from the frame by
+		// fractions of it (outset when negative); the frame still clips it.
+		const fillX = x + (fillRect?.l ?? 0) * width;
+		const fillY = y + (fillRect?.t ?? 0) * height;
+		const fillWidth = width * (1 - (fillRect?.l ?? 0) - (fillRect?.r ?? 0));
+		const fillHeight = height * (1 - (fillRect?.t ?? 0) - (fillRect?.b ?? 0));
+		let fullWidth = fillWidth / fraction.x;
+		let fullHeight = fillHeight / fraction.y;
+		let bitmapX = fillX - left * fullWidth;
+		let bitmapBottom = fillY - top * fullHeight + fullHeight;
 		const washout = isWashout(picture.pictureFill);
 		if (
+			plain &&
 			resource &&
 			inline?.pageHeightPx !== undefined &&
 			!transform &&
@@ -376,7 +456,7 @@ export class DocxPdfPictures {
 				}
 			}
 		}
-		if (resource && fraction.x === 1 && fraction.y === 1 && left === 0 && top === 0) {
+		if (plain && resource && fraction.x === 1 && fraction.y === 1 && left === 0 && top === 0) {
 			// Word fits the uncropped bitmap to the inner whole-twip box, keeping its aspect ratio.
 			const scale = wordBitmapTwipScale(width, height);
 			if (scale > 0) {
@@ -405,20 +485,11 @@ export class DocxPdfPictures {
 			}
 		}
 		if (transform) {
-			const angle = ((transform.rotation ?? 0) * Math.PI) / 180;
-			const a = Math.cos(angle) * (transform.flipH ? -1 : 1);
-			const b = Math.sin(angle) * (transform.flipH ? -1 : 1);
-			const c = -Math.sin(angle) * (transform.flipV ? -1 : 1);
-			const d = Math.cos(angle) * (transform.flipV ? -1 : 1);
-			const cx = x + width / 2;
-			const cy = y + height / 2;
-			const shift = inlinePictureFrame?.sideways ? (width - height) / 2 : 0;
 			page.save();
-			page.concat([a, b, c, d, cx - shift - a * cx - c * cy, cy + shift - b * cx - d * cy]);
+			page.concat(pictureTransformMatrix(picture, { x, y, width, height }));
 		}
 		page.save();
-		page.rect(x, y, width, height);
-		page.op('W n');
+		clipToPictureShape(page, look, { x, y, width, height });
 		const opacity =
 			picture.pictureFill?.effects?.reduce(
 				(alpha, effect) => (effect.kind === 'alphaModFix' ? alpha * effect.amount : alpha),
@@ -426,7 +497,7 @@ export class DocxPdfPictures {
 			) ?? 1;
 		if (opacity < 1) page.alpha(Math.max(0, opacity));
 		if (!resource) {
-			page.concat([1, 0, 0, 1, x - left * fullWidth, y - top * fullHeight]);
+			page.concat([1, 0, 0, 1, fillX - left * fullWidth, fillY - top * fullHeight]);
 			this.drawings?.drawMetafile(page, picture.partName, fullWidth, fullHeight);
 			page.restore();
 			if (washout) paintWashoutLayer(page, x, y, width, height);

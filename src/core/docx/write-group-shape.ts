@@ -236,6 +236,8 @@ export function groupElement(
 		...(spec.groupChildren ?? []).map((member) => {
 			if (member.chart) return groupChartElement(doc, member);
 			const { shape, xPx, yPx, widthPx, heightPx } = member;
+			// A group holding a picture is never rebuilt: its source XML is kept as read.
+			if (!shape) throw new Error('A grouped picture cannot be written as a new group.');
 			const size = { widthPx, heightPx };
 			return shape.groupChildren
 				? groupElement(doc, size, shape, xPx, yPx, 'grpSp')

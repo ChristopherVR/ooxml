@@ -1,0 +1,73 @@
+// Small Word packages holding a real 8 x 4 PNG, for picture parsing, layout and PDF export tests.
+import JSZip from 'jszip';
+import { encodePng } from '../../drawingml/raster-encode';
+
+export const PICTURE_NS =
+	'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
+	'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ' +
+	'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+	'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" ' +
+	'xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" ' +
+	'xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" ' +
+	'xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" ' +
+	'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+
+/** An 8 x 4 PNG: red on the left half, blue on the right. */
+export function testPng(): Uint8Array {
+	const rgb = new Uint8Array(8 * 4 * 3);
+	for (let y = 0; y < 4; y++)
+		for (let x = 0; x < 8; x++) rgb.set(x < 4 ? [255, 0, 0] : [0, 0, 255], (y * 8 + x) * 3);
+	return encodePng(8, 4, rgb);
+}
+
+/** A `pic:pic` naming `rId1`, with `spPr` children and `a:blip` children. */
+export function picXml(spPr = '', blip = '', size = { cx: 1524000, cy: 762000 }): string {
+	return (
+		`<pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="Picture"/><pic:cNvPicPr/></pic:nvPicPr>` +
+		`<pic:blipFill><a:blip r:embed="rId1">${blip}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
+		`<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${size.cx}" cy="${size.cy}"/></a:xfrm>` +
+		`<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${spPr}</pic:spPr></pic:pic>`
+	);
+}
+
+/** An inline picture run: 160 x 80 px, with the given effect extent (EMU). */
+export function inlinePicture(spPr = '', blip = '', extent = { l: 0, t: 0, r: 0, b: 0 }): string {
+	return (
+		`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">` +
+		`<wp:extent cx="1524000" cy="762000"/>` +
+		`<wp:effectExtent l="${extent.l}" t="${extent.t}" r="${extent.r}" b="${extent.b}"/>` +
+		`<wp:docPr id="1" name="Picture 1"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">` +
+		`${picXml(spPr, blip)}</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`
+	);
+}
+
+/** A drawing run holding `graphicData` of `uri`, inline at `cx` x `cy` EMU. */
+export function inlineGraphic(uri: string, data: string, cx = 2857500, cy = 1524000): string {
+	return (
+		`<w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="7" name="Drawing"/>` +
+		`<a:graphic><a:graphicData uri="${uri}">${data}</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`
+	);
+}
+
+/** A package whose body is `body` and whose `rId1` is the test PNG. */
+export async function picturePackage(body: string): Promise<Uint8Array> {
+	const zip = new JSZip();
+	zip.file(
+		'[Content_Types].xml',
+		'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="png" ContentType="image/png"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+	);
+	zip.file(
+		'_rels/.rels',
+		'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+	);
+	zip.file(
+		'word/document.xml',
+		`<?xml version="1.0"?><w:document ${PICTURE_NS}><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`,
+	);
+	zip.file(
+		'word/_rels/document.xml.rels',
+		'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/></Relationships>',
+	);
+	zip.file('word/media/image1.png', testPng());
+	return zip.generateAsync({ type: 'uint8array' });
+}

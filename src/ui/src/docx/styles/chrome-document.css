@@ -220,6 +220,39 @@
 	user-select: none;
 }
 
+/* Floating pictures on the editing surface (picture-float-style.ts): at their anchor's position,
+ * in front of or behind the text, on a line of their own, or floated with the text beside them. */
+.dve-paper .ProseMirror,
+.dve-header-footer-body {
+	isolation: isolate;
+}
+.dve-paper .dve-picture.dve-float-absolute,
+.dve-header-footer-body .dve-picture.dve-float-absolute {
+	position: absolute;
+	z-index: 2;
+}
+.dve-paper .dve-picture.dve-float-behind,
+.dve-header-footer-body .dve-picture.dve-float-behind {
+	z-index: -1;
+}
+.dve-paper .dve-picture.dve-float-line,
+.dve-header-footer-body .dve-picture.dve-float-line {
+	display: block;
+	width: fit-content;
+}
+.dve-paper .dve-picture.dve-float-side-left,
+.dve-header-footer-body .dve-picture.dve-float-side-left {
+	float: left;
+}
+.dve-paper .dve-picture.dve-float-side-right,
+.dve-header-footer-body .dve-picture.dve-float-side-right {
+	float: right;
+}
+.dve-picture-frame {
+	display: block;
+	overflow: visible;
+}
+
 /* Floating pictures: an approximation of Word's text wrapping */
 .dve-paper .dve-float-left,
 .dve-header-footer-body .dve-float-left {

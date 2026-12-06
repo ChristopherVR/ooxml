@@ -350,6 +350,8 @@ export {
 	shapeColorCss,
 	shapeTextColor,
 } from './shape-svg';
+export { DOCX_PART_HREF, docxPartOfHref } from './group-picture-svg';
+export { pictureFrameSvg, PICTURE_FRAME_ID } from './picture-frame-svg';
 export { simpleTextBoxDrawing } from './text-box-drawing';
 
 export * from './chart-ex-edit';

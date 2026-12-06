@@ -140,7 +140,7 @@ export function imageWarnings(blocks: Block[]): string[] {
 			hasModel3d ||= run.image.payload?.kind === 'model3d';
 			hasOfficeObject ||= run.image.payload?.kind === 'officePackage';
 			if (run.image.unsupported) {
-				// Charts, SmartArt, shapes and ink are drawn; only what nothing draws is a placeholder.
+				// Charts, SmartArt, shapes, groups, canvases and ink are drawn; only what nothing draws is a placeholder.
 				if (run.image.legacyInk) hasLegacyInk = true;
 				const kind = placeholderDrawingKind(run.image);
 				if (kind) unsupportedKinds.add(kind);
@@ -154,11 +154,11 @@ export function imageWarnings(blocks: Block[]): string[] {
 		);
 	if (hasPicture)
 		warnings.push(
-			'Inline pictures render from their original bytes and can be deleted or newly inserted; crop, artistic effects, and non-inline text wrapping are not reproduced.',
+			'Inline pictures render from their original bytes, as floating ones and those in drawing groups and canvases do, with their crop, rotation, flips, border, colour adjustments, shadow, glow, soft edge and reflection; artistic effects show the rendering Word saved in the file. 3-D bevels and rotation are not drawn, and PDF export leaves out an inner shadow.',
 		);
 	if (hasAnchored)
 		warnings.push(
-			'Floating pictures follow their text wrapping approximately (floated left or right, or on their own line); exact positions, vertical offsets and in-front/behind layering are not reproduced.',
+			'Floating pictures follow their text wrapping approximately on the editing surface: they keep their horizontal position and their place in front of or behind the text, but text wraps around their box rather than a tight or through outline, and positions measured from the page assume the first page. Print Layout and PDF export place them exactly, though neither applies wp:simplePos positions or moves apart pictures that do not allow overlap.',
 		);
 	if (hasModel3d)
 		warnings.push(

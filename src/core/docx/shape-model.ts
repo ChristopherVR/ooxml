@@ -20,15 +20,31 @@ export type GroupShapeChild = {
 	heightPx: number;
 	identity?: { id: string; name: string };
 } & (
-	| { shape: ShapeSpec; textBoxContent?: TextBoxContent; chart?: never }
+	| { shape: ShapeSpec; textBoxContent?: TextBoxContent; chart?: never; picture?: never }
 	| {
 			chart: DocxChart;
 			graphicUri: typeof CHART_GRAPHIC_URI | typeof CHARTEX_GRAPHIC_URI;
 			altText?: string;
 			shape?: never;
 			textBoxContent?: never;
+			picture?: never;
 	  }
+	| { picture: GroupPicture; shape?: never; chart?: never; textBoxContent?: never }
 );
+
+/** A picture (`pic:pic`) inside a group or canvas: its part, crop, turn and border. */
+export type GroupPicture = Pick<
+	import('./inline-model').InlineImage,
+	| 'relId'
+	| 'partName'
+	| 'contentType'
+	| 'pictureFill'
+	| 'transform'
+	| 'outline'
+	| 'geometry'
+	| 'effects'
+	| 'altText'
+>;
 
 export interface ShapeSpec {
 	/** `a:prstGeom/@prst`, e.g. `rect`, `roundRect`, `rightArrow`, `line`. */

@@ -2,7 +2,9 @@
 // SVG drawing that crops or recolours it when its fill needs one. The editing surface's node view
 // and the read-only story previews both paint pictures here, from the same media cache.
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { PICTURE_FRAME_ID, pictureFrameSvg, type ThemeCatalog } from 'ooxml-core/docx';
 import { pictureNeedsSvg, pictureSvg } from '../picture-view';
+import { pictureFrameElement } from './picture-frame';
 
 /** Resolves a package part to a displayable URL (the editor's `ImageMediaCache.urlFor`). */
 export type PictureSource = (partName: string, contentType: string) => string | undefined;
@@ -14,15 +16,35 @@ export interface PictureMedia {
 	onChange(listener: () => void): () => void;
 }
 
+const json = (value: unknown) => (typeof value === 'string' ? JSON.parse(value) : undefined);
+
+/** The node's frame markup: its border, outline shape and effects, or undefined for none. */
+function frameMarkup(node: ProseMirrorNode, theme: ThemeCatalog | undefined): string | undefined {
+	if (!node.attrs.effects && !node.attrs.outline && !node.attrs.geometry) return undefined;
+	return pictureFrameSvg(
+		{
+			...(node.attrs.effects ? { effects: json(node.attrs.effects) } : {}),
+			...(node.attrs.outline ? { outline: json(node.attrs.outline) } : {}),
+			...(node.attrs.geometry ? { geometry: json(node.attrs.geometry) } : {}),
+			widthPx: Number(node.attrs.widthPx),
+			heightPx: Number(node.attrs.heightPx),
+		},
+		theme,
+		PICTURE_FRAME_ID,
+	);
+}
+
 /**
- * Sets `content`'s source from the node's parts and, when its fill needs SVG, draws that SVG after
- * it (replacing `painted`, the one drawn before) and hides the `<img>`. Returns the SVG drawn.
+ * Sets `content`'s source from the node's parts and, when its fill or its frame (border, outline
+ * shape, effects) needs SVG, draws that SVG after it (replacing `painted`, the one drawn before)
+ * and hides the `<img>`. Returns the SVG drawn.
  */
 export function paintPicture(
 	content: HTMLElement,
 	node: ProseMirrorNode,
 	urlFor: PictureSource,
 	painted?: SVGSVGElement,
+	theme?: ThemeCatalog,
 ): SVGSVGElement | undefined {
 	const src =
 		(node.attrs.svgPartName && urlFor(String(node.attrs.svgPartName), 'image/svg+xml')) ||
@@ -31,6 +53,25 @@ export function paintPicture(
 	content.classList.toggle('dve-image-missing', !src);
 	const fill =
 		typeof node.attrs.pictureFill === 'string' ? JSON.parse(node.attrs.pictureFill) : undefined;
+	const markup = src ? frameMarkup(node, theme) : undefined;
+	const framed =
+		src && markup
+			? pictureFrameElement(
+					content.ownerDocument,
+					markup,
+					PICTURE_FRAME_ID,
+					fill,
+					src,
+					Number(node.attrs.widthPx),
+					Number(node.attrs.heightPx),
+				)
+			: undefined;
+	if (framed) {
+		if (painted) painted.replaceWith(framed);
+		else content.after(framed);
+		content.style.display = 'none';
+		return framed;
+	}
 	if (!src || !pictureNeedsSvg(fill)) {
 		if (painted) {
 			painted.remove();

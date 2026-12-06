@@ -137,6 +137,14 @@ export function applyPageStyles(paper: HTMLElement, model: DocumentModel, zoom: 
 	paper.style.width = `${page.width}px`;
 	paper.style.minHeight = `${page.height}px`;
 	paper.style.padding = `${page.marginTop}px ${page.marginRight}px ${page.marginBottom}px ${page.marginLeft}px`;
+	// Floating pictures on the editing surface are placed against the page and its margins.
+	for (const [name, value] of [
+		['--dve-page-width', page.width],
+		['--dve-margin-left', page.marginLeft],
+		['--dve-margin-right', page.marginRight],
+		['--dve-margin-top', page.marginTop],
+	] as const)
+		paper.style.setProperty(name, `${value}px`);
 	paper.style.transform = 'none';
 	paper.style.setProperty('--dve-zoom', String(zoom));
 	// Print Layout's pages sit beside the paper in the canvas, so they read the zoom from there.

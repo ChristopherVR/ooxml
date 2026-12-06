@@ -3,6 +3,7 @@ import { EMU_PER_PIXEL, EMU_PER_POINT, TWIPS_PER_POINT } from '../../units/const
 import { paintDocxChart } from '../chart-engine';
 import { inkPaint } from './ink-paint';
 import { drawingPictureShadow } from '../shape-svg';
+import { pictureLookPaint } from '../picture-frame-svg';
 import { shapePaint } from './shape-paint';
 import { smartArtPaint } from './smartart-paint';
 import type { LayoutFloat } from './input';
@@ -39,6 +40,7 @@ function floatArtwork(
 		);
 	return {
 		...(shadow ? { shadow } : {}),
+		...pictureLookPaint(image, theme),
 		...(chart ? { chart } : {}),
 		...shapePaint(image, theme, textBoxes, undefined, shortDateFormat, measurer),
 		...smartArtPaint(image, theme, textBoxes, shortDateFormat, measurer),

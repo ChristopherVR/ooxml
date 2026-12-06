@@ -13,7 +13,7 @@
 		"technical-report": [
 			{
 				"notice": "Floating pictures follow their text wrapping approximately",
-				"gap": "On the editing surface a floating picture or text box is floated left or right"
+				"gap": "text on the editing surface wraps around a floating picture's box"
 			}
 		],
 		"community-newsletter": [
@@ -23,7 +23,7 @@
 			},
 			{
 				"notice": "Floating pictures follow their text wrapping approximately",
-				"gap": "On the editing surface a floating picture or text box is floated left or right"
+				"gap": "text on the editing surface wraps around a floating picture's box"
 			}
 		],
 		"services-agreement-form": [

@@ -97,6 +97,9 @@ export function runToInlineNodes(
 					svgPartName: run.image.svgPartName ?? null,
 					transform: run.image.transform ? JSON.stringify(run.image.transform) : null,
 					pictureFill: run.image.pictureFill ? JSON.stringify(run.image.pictureFill) : null,
+					effects: run.image.effects ? JSON.stringify(run.image.effects) : null,
+					outline: run.image.outline ? JSON.stringify(run.image.outline) : null,
+					geometry: run.image.geometry ? JSON.stringify(run.image.geometry) : null,
 					vmlFloat: run.image.vmlFloat === true,
 					unsupported: run.image.unsupported ?? null,
 					textBoxText: run.image.textBoxText ? JSON.stringify(run.image.textBoxText) : null,
@@ -252,6 +255,15 @@ export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void 
 					: {}),
 				...(typeof child.attrs.pictureFill === 'string'
 					? { pictureFill: JSON.parse(child.attrs.pictureFill) }
+					: {}),
+				...(typeof child.attrs.effects === 'string'
+					? { effects: JSON.parse(child.attrs.effects) }
+					: {}),
+				...(typeof child.attrs.outline === 'string'
+					? { outline: JSON.parse(child.attrs.outline) }
+					: {}),
+				...(typeof child.attrs.geometry === 'string'
+					? { geometry: JSON.parse(child.attrs.geometry) }
 					: {}),
 				// Same key order as the parser's run: the writer compares an unchanged placeholder run by JSON.
 				...(child.attrs.unsupported ? { unsupported: child.attrs.unsupported } : {}),

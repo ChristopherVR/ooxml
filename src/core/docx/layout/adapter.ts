@@ -42,6 +42,7 @@ import { paintDocxChart } from '../chart-engine';
 import { inkPaint } from './ink-paint';
 import { smartArtPaint } from './smartart-paint';
 import { drawingPictureShadow } from '../shape-svg';
+import { pictureLookPaint } from '../picture-frame-svg';
 import { inlinePictureFrame } from '../drawing-transform';
 import { pictureBulletSizePt } from '../numbering-picture';
 import { definedProps } from '../defined-props';
@@ -619,6 +620,7 @@ export function adaptDocumentModel(
 								const shadow = drawingPictureShadow(image, theme);
 								return shadow ? { shadow } : {};
 							})(),
+							...pictureLookPaint(image, theme),
 							contentType: image.contentType,
 							widthPx: image.widthPx,
 							heightPx: image.heightPx,

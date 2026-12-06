@@ -8,6 +8,7 @@ import { parseCssDeclarations } from '../text/html-tokens';
 // Adapted layout/EMU-conversion approach from pptx-viewer-new packages/core/src/core (DrawingML
 // picture parsing); reimplemented here against @xmldom/xmldom instead of that package's DOM layer.
 import { readDrawingTransform } from './drawing-transform';
+import { readPictureLook } from './picture-look';
 import type { Block, InlineImage, PicturePlacement, TextBoxContent } from './model';
 import type { HorizontalRule } from './inline-model';
 import { parseDrawingBodyProperties } from '../drawingml/read-text-body';
@@ -30,7 +31,8 @@ import { parseWebVideo } from './web-video';
 import { isSimpleTextBox, textBoxHasBorder } from './write-text-box';
 import { readWordArtStyle } from './word-art';
 import { isTextBoxShape, parseShape, shapeElement } from './shape-parse';
-import { LOCKED_CANVAS_NS, parseGroupShape } from './group-shape';
+import { LOCKED_CANVAS_NS, parseGroupShape, WPC_NS } from './group-shape';
+import type { GroupPicture } from './shape-model';
 import { getR, isElement, type XmlElement } from './xml';
 import { isStRelFromH, isStRelFromV } from './generated/wml-simple-types';
 import { parseOoxmlPercent } from '../color/color-primitives';
@@ -253,8 +255,31 @@ function chainLink(id: string | null, seq: string | null): TextBoxContent['link'
 		? { id: chain, seq: place }
 		: undefined;
 }
+/** A `pic:pic` inside a group or canvas, when its picture part resolves. */
+function groupPicture(pic: XmlElement, context: DrawingContext): GroupPicture | undefined {
+	const blip = descendantNS(pic, A_NS, 'blip');
+	const relId = (blip && getR(blip, 'embed')) || undefined;
+	const picture = relId ? resolvePicture(relId, context) : undefined;
+	if (!picture) return undefined;
+	const spPr = firstNS(pic, PICTURE_GRAPHIC_URI, 'spPr');
+	const effects = parseDrawingEffects(firstNS(spPr, A_NS, 'effectLst'));
+	const transform = readDrawingTransform(firstNS(spPr, A_NS, 'xfrm'));
+	const altText = descendantNS(pic, PICTURE_GRAPHIC_URI, 'cNvPr')?.getAttribute('descr');
+	return {
+		...picture,
+		...(blip?.parentNode
+			? { pictureFill: parseDrawingPictureFill(blip.parentNode as XmlElement) }
+			: {}),
+		...(effects ? { effects } : {}),
+		...readPictureLook(spPr),
+		...(transform ? { transform } : {}),
+		...(altText ? { altText } : {}),
+	};
+}
+
 function unsupportedKindLabel(uri: string): string {
 	if (uri === LOCKED_CANVAS_NS) return 'Locked canvas';
+	if (uri === WPC_NS) return 'Drawing canvas';
 	if (uri.includes('wordprocessingShape')) return 'Shape';
 	if (uri.includes('/chart')) return 'Chart';
 	if (uri.includes('/diagram')) return 'SmartArt';
@@ -288,15 +313,19 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 		const effects = parseDrawingEffects(firstNS(picSpPr, A_NS, 'effectLst'));
 		const transform = readDrawingTransform(firstNS(picSpPr, A_NS, 'xfrm'));
 		const webVideo = parseWebVideo(docPr ?? undefined);
+		const look = readPictureLook(picSpPr);
+		// Word reserves an inline picture's effect extent (its border, glow, shadow) in the line.
+		const inlineExtent = inline ? drawingEffectExtent(inline) : undefined;
 		return {
 			...picture,
 			...(blip?.parentNode
 				? { pictureFill: parseDrawingPictureFill(blip.parentNode as XmlElement) }
 				: {}),
 			...(effects ? { effects } : {}),
+			...look,
 			...(transform ? { transform } : {}),
-			...(inline && transform?.rotation
-				? { inlineEffectExtentPx: drawingEffectExtent(inline) }
+			...(inlineExtent && (transform?.rotation || Object.values(inlineExtent).some(Boolean))
+				? { inlineEffectExtentPx: inlineExtent }
 				: {}),
 			widthPx,
 			heightPx,
@@ -338,16 +367,22 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 			? parseChartGraphic(graphicData, docPr, context.rels, Boolean(anchored))
 			: undefined;
 	const isShapeGraphic = uri.includes('wordprocessingShape');
-	const isGroupGraphic = uri.includes('wordprocessingGroup') || uri === LOCKED_CANVAS_NS;
+	const isGroupGraphic =
+		uri.includes('wordprocessingGroup') || uri === WPC_NS || uri === LOCKED_CANVAS_NS;
 	const shape = isShapeGraphic
 		? parseShape(graphicData)
 		: isGroupGraphic
-			? parseGroupShape(graphicData, context.rels, (wsp, childId) =>
-					textBoxContentForShape(
-						wsp,
-						context,
-						`txbx${docPr?.getAttribute('id') ?? ''}-${childId}-`,
-					),
+			? parseGroupShape(
+					graphicData,
+					context.rels,
+					(wsp, childId) =>
+						textBoxContentForShape(
+							wsp,
+							context,
+							`txbx${docPr?.getAttribute('id') ?? ''}-${childId}-`,
+						),
+					(pic) => groupPicture(pic, context),
+					{ widthPx, heightPx },
 				)
 			: undefined;
 	// A text box (`txBox="1"`) is drawn through its frame like any shape and edited as a text box.

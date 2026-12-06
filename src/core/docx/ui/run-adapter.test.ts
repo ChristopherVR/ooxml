@@ -41,9 +41,27 @@ const atoms: TextRun[] = [
 		},
 		link: { href: 'https://example.com' },
 	},
+	{
+		text: '',
+		image: {
+			relId: 'rId2',
+			partName: 'word/media/bordered.png',
+			contentType: 'image/png',
+			widthPx: 20,
+			heightPx: 30,
+			effects: {
+				effects: [{ kind: 'softEdge', radiusEmu: 63500 }],
+			} as NonNullable<NonNullable<TextRun['image']>['effects']>,
+			outline: {
+				widthEmu: 38100,
+				fill: { kind: 'solid', color: { kind: 'srgb', value: 'FF0000', transforms: [] } },
+			},
+			geometry: { preset: 'ellipse' },
+		},
+	},
 ];
 for (const atom of atoms)
-	it(`preserves ${atom.break ?? (atom.image ? 'picture' : atom.equation ? 'equation' : atom.noteReference ? 'note reference' : (atom.fieldChar ?? 'field code'))} properties and overlapping histories with an independent schema`, () => {
+	it(`preserves ${atom.break ?? (atom.image ? `picture ${atom.image.relId}` : atom.equation ? 'equation' : atom.noteReference ? 'note reference' : (atom.fieldChar ?? 'field code'))} properties and overlapping histories with an independent schema`, () => {
 		const run: TextRun = {
 			...atom,
 			bold: false,

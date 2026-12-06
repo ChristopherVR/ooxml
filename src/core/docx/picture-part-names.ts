@@ -25,6 +25,7 @@ export function picturePartNames(blocks: readonly Block[]): Set<string> {
 		for (const group of groups)
 			for (const child of group.groupChildren ?? []) {
 				if (child.textBoxContent) stories.push(child.textBoxContent.blocks);
+				if (child.picture?.partName) parts.add(child.picture.partName);
 				if (child.shape?.groupChildren) groups.push(child.shape);
 			}
 		groups.length = 0;
