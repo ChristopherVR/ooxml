@@ -104,8 +104,9 @@ describe('Word table contextual operations', () => {
 		expect(loaded.look).toEqual(table.look);
 		expect(loaded.rowProperties?.map((row) => row.header)).toEqual([true, true, undefined]);
 		expect(loaded.rows[0]?.[0]?.verticalAlign).toBe('bottom');
+		// Saved, as Word saves it, with the fill cached in the document theme's Accent 1.
 		expect(reopened.model.tableStyles?.styles[preset.id]?.conditional.firstRow?.shadingFill).toBe(
-			'#4472C4',
+			'#AA245B',
 		);
 		expect(
 			reopened.model.tableStyles?.styles[preset.id]?.conditional.firstRow?.shadingThemeFill,

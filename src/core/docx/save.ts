@@ -9,6 +9,7 @@ import { bindSaveEnvironment, dateZipEntries, saveEnvironment } from '../opc/rep
 import { applyStyleCatalogs } from './style-catalog-save';
 import { hasDocxCharts } from './chart-model';
 import { applyWordTheme } from './theme-save';
+import { refreshThemeColorCaches } from './theme-cache-refresh';
 import { defaultWordTheme } from './default-theme';
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import JSZip from 'jszip';
@@ -369,6 +370,15 @@ export async function saveDocx(
 		binding?.base.packageInformation?.bibliography,
 	);
 	await writeMailMergeSettings(zip, model.mailMerge, binding?.base.mailMerge);
+	// Word recomputes the colour it caches for each theme reference when the theme's colours change
+	// (or a document gets its first theme). Every part is written by now, comments included.
+	const baseTheme = binding?.base.theme;
+	if (
+		model.theme &&
+		JSON.stringify([model.theme.colors, model.theme.colorMapping]) !==
+			JSON.stringify(baseTheme && [baseTheme.colors, baseTheme.colorMapping])
+	)
+		await refreshThemeColorCaches(zip, model.theme);
 	const privacy = model.packageInformation;
 	if (privacy?.removePersonalInformation)
 		await scrubPersonalParts(zip, privacy.removeDateAndTime === true);
