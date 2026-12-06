@@ -1678,9 +1678,28 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and `w:eastAsia` languages are not consulted, and the `\@` switch of other date fields
       (CREATEDATE, SAVEDATE, PRINTDATE, merge fields) still gives English names
       (`docx/field-date.ts`, `docx/field-format.ts`).
-- [ ] **P2** A list number takes the paragraph mark's run properties only when its paragraph has
+- [x] **P2** A list number takes the paragraph mark's run properties only when its paragraph has
       no visible text; a numbered paragraph with text still formats its number from its first run
-      (`docx/layout/adapter.ts`, `src/ui/src/docx/list-marker-display.ts`).
+      (`docx/layout/adapter.ts`, `src/ui/src/docx/list-marker-display.ts`). Closed: both format
+      the number from the paragraph mark, as Word 16 does with text after the number (the
+      paragraph style's bold and the mark's size, measured in its PDF).
+- [x] **P1** Numbering drew decimal for most `ST_NumberFormat` values, custom formats and
+      style-linked lists. Closed: every format Word 16 draws, the [MS-DOCX] `custom` formats
+      (read from and written to `mc:AlternateContent` as Word writes them) and `w:numStyleLink`
+      lists, whose counters stay with their own definition, match 9,686 Word list strings
+      (`docx/numbering-word-formats.test.ts`, `numbering-style-links.test.ts`). Define New
+      Multilevel List offers the 001, 0001 and 00001 formats.
+- [x] **P2** Outline, shadow, emboss and engrave (`w:imprint`) were not modelled. Closed: they are
+      read, written and resolved as toggle properties across style types, as Word 16's Font
+      readings show, and an `w:rStyle` naming a paragraph style is ignored as Word ignores it
+      (`docx/style-cascade-word.test.ts`).
+- [ ] **P2** Outline, shadow, emboss and engrave are approximated on the editing surface and not
+      drawn in Print Layout or PDF; the style lists do not use `w:hidden`, `w:semiHidden`,
+      aliases or latent style settings; a list number does not take the underline,
+      strikethrough or caps of its level or paragraph mark (`docx/parse.ts` notices). The
+      formats beyond the Western ones load on demand (`#list-number-formats`); a catalogue built
+      without `loadDocx` or `loadDocument` draws them as decimal until
+      `prepareListNumberFormats` has run.
 - [ ] **P1** Legacy VML text boxes and groups are preserved, but their geometry, text and
       placement are incomplete in Print Layout and PDF export (#511).
 - [x] **P1** Absolutely positioned VML rectangles and literal freeforms float in Print Layout and
