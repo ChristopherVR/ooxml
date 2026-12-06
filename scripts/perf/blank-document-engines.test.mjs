@@ -84,7 +84,8 @@ async function staticModules(entries) {
 /**
  * The modules of the SmartArt area a document without SmartArt may load: the English UI strings,
  * the SmartArt Design command list (the contextual tab is built with the ribbon) and what reading
- * a drawing's host markup takes (relationship ids and types, the generated-drawing notice).
+ * a drawing's host markup takes (relationship ids and types, the generated-drawing notice), and
+ * the theme style resolver Word paints a saved drawing with.
  */
 const SMARTART_LIGHT = new Set(
 	[
@@ -96,6 +97,7 @@ const SMARTART_LIGHT = new Set(
 		'cache-metadata',
 		'dom',
 		'relationships',
+		'drawing-theme',
 	].map((name) => `src/core/diagram/${name}.ts`),
 );
 
