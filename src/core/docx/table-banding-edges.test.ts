@@ -8,12 +8,15 @@ import { twips } from './index';
 
 const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const shd = (fill: string) => `<w:tcPr><w:shd w:val="clear" w:fill="${fill}"/></w:tcPr>`;
+/** Word bands only with a band size in the style chain, as its built-in styles all give. */
+const BANDS =
+	'<w:tblPr><w:tblStyleRowBandSize w:val="1"/><w:tblStyleColBandSize w:val="1"/></w:tblPr>';
 /** Word's own PDFs of these tables are the reference: see `bandingTableLook`. */
 const catalog = (extra: string, bands = 'Vert') =>
 	parseTableStyleCatalog(
 		`<w:styles xmlns:w="${ns}">
 		<w:style w:type="table" w:styleId="Base"><w:tblStylePr w:type="firstCol"><w:rPr><w:b/></w:rPr></w:tblStylePr></w:style>
-		<w:style w:type="table" w:styleId="Grid">${extra}
+		<w:style w:type="table" w:styleId="Grid">${extra}${BANDS}
 			<w:tblStylePr w:type="band1${bands}">${shd('D9F2D0')}</w:tblStylePr>
 		</w:style></w:styles>`,
 	);

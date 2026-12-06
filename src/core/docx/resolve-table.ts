@@ -1,11 +1,16 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import type {
+	TableConditionalRegion,
 	TableStyleDefinition,
 	TableLook,
 	TableStyleCatalog,
 	TableStyleConditionalFormatting,
 } from './table-model';
-import { chainResolver, mergeDefined } from './style-inheritance';
+import { cachedResolver, chainResolver, mergeDefined } from './style-inheritance';
+import { regionsFromMask, tableStyleBands, tableStyleRegionMask } from './table-style-regions';
+
+export { tableStyleBands, tableStyleRegionMask, type TableBandSizes } from './table-style-regions';
+export { resolveTableLevelProperties } from './table-style-level';
 import { DEFAULT_TABLE_LOOK } from './table-defaults';
 import type { Table } from './model';
 
@@ -75,46 +80,6 @@ export function bandingTableLook(
 		: { ...look, firstRow, firstColumn };
 }
 
-/** Bitmask encoding which conditional regions apply to a cell (at most 36 reachable states). */
-export function tableStyleRegionMask(
-	look: TableLook | undefined,
-	rowIndex: number,
-	rowCount: number,
-	colIndex: number,
-	colCount: number,
-): number {
-	const eff = look ?? DEFAULT_TABLE_LOOK;
-	let mask = 0;
-	if (!eff.noVBand && !(eff.firstColumn && colIndex === 0)) {
-		const bandColumn = eff.firstColumn ? colIndex - 1 : colIndex;
-		mask |= bandColumn % 2 === 0 ? 1 : 2;
-	}
-	// With firstRow enabled, row banding starts on the first row after the header (#599).
-	if (!eff.noHBand && !(eff.firstRow && rowIndex === 0)) {
-		const bandRow = eff.firstRow ? rowIndex - 1 : rowIndex;
-		mask |= bandRow % 2 === 0 ? 4 : 8;
-	}
-	if (eff.lastColumn && colIndex === colCount - 1) mask |= 16;
-	if (eff.firstColumn && colIndex === 0) mask |= 32;
-	if (eff.lastRow && rowIndex === rowCount - 1) mask |= 64;
-	if (eff.firstRow && rowIndex === 0) mask |= 128;
-	return mask;
-}
-
-/** Which conditional regions apply to a cell, in increasing precedence (last wins), per `tblLook`. */
-function regionsFromMask(mask: number): string[] {
-	const regions: string[] = ['wholeTable'];
-	if (mask & 1) regions.push('band1Vert');
-	else if (mask & 2) regions.push('band2Vert');
-	if (mask & 4) regions.push('band1Horz');
-	else if (mask & 8) regions.push('band2Horz');
-	if (mask & 16) regions.push('lastCol');
-	if (mask & 32) regions.push('firstCol');
-	if (mask & 64) regions.push('lastRow');
-	if (mask & 128) regions.push('firstRow');
-	return regions;
-}
-
 const EMPTY_FORMATTING: Readonly<TableStyleConditionalFormatting> = {};
 
 /**
@@ -140,6 +105,7 @@ export function resolveTableStyleFormattingCached(
 			rowCount,
 			colIndex,
 			colCount,
+			tableStyleBands(tableStyleId, catalog),
 		);
 	let byRegions = resolvers.get(catalog.styles);
 	if (!byRegions) {
@@ -190,6 +156,7 @@ export function resolveTableStyleFormatting(
 		...(resolved.cellBorders ? { cellBorders: { ...resolved.cellBorders } } : {}),
 		...(resolved.run ? { run: { ...resolved.run } } : {}),
 		...(resolved.paragraph ? { paragraph: { ...resolved.paragraph } } : {}),
+		...(resolved.margins ? { margins: { ...resolved.margins } } : {}),
 	};
 }
 
@@ -212,13 +179,15 @@ function mergeFormatting(
 	else if (level.shadingFill) delete next.shadingThemeFill;
 	if (level.run) next.run = { ...result.run, ...level.run };
 	if (level.paragraph) next.paragraph = mergeDefined(result.paragraph ?? {}, level.paragraph);
+	if (level.verticalAlign) next.verticalAlign = level.verticalAlign;
+	if (level.margins) next.margins = { ...result.margins, ...level.margins };
 	return next;
 }
 
 /** One style's own formatting for a cell: its whole-table values, then each region in order. */
 function ownFormatting(
 	style: TableStyleDefinition,
-	regions: readonly string[],
+	regions: readonly TableConditionalRegion[],
 ): TableStyleConditionalFormatting {
 	let result: TableStyleConditionalFormatting = {};
 	if (style.runFormatting) result.run = { ...style.runFormatting };
@@ -228,8 +197,9 @@ function ownFormatting(
 	if (style.shadingThemeFill) result.shadingThemeFill = style.shadingThemeFill;
 	if (style.percentageShading) result.percentageShading = style.percentageShading;
 	else if (style.shadingFill) delete result.percentageShading;
+	if (style.cellFormatting) result = mergeFormatting(result, style.cellFormatting);
 	for (const region of regions) {
-		const formatting = style.conditional[region as keyof typeof style.conditional];
+		const formatting = style.conditional[region];
 		if (formatting) result = mergeFormatting(result, formatting);
 	}
 	return result;

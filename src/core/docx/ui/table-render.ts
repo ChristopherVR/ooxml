@@ -48,6 +48,9 @@ const twipsPx = (value: unknown): string | null =>
 
 export function tableStyle(attrs: Record<string, unknown>): string {
 	const borders = parseBordersJson(attrs.borders);
+	// The table's own alignment and indent win; its style's apply when it sets none.
+	const alignment = attrs.alignment ?? attrs.styleAlignment;
+	const indent = attrs.indentTwips ?? attrs.styleIndentTwips;
 	const margins = marginValues(attrs.cellMargins);
 	const declarations = [
 		'border-collapse:collapse',
@@ -61,11 +64,9 @@ export function tableStyle(attrs: Record<string, unknown>): string {
 			attrs.widthPercent === null &&
 			attrs.widthTwips === null &&
 			'width:max-content;max-width:100%',
-		attrs.alignment === 'center' && 'margin-left:auto;margin-right:auto',
-		attrs.alignment === 'right' && 'margin-left:auto',
-		twipsPx(attrs.indentTwips) &&
-			attrs.alignment !== 'center' &&
-			`margin-left:${twipsPx(attrs.indentTwips)}`,
+		alignment === 'center' && 'margin-left:auto;margin-right:auto',
+		alignment === 'right' && 'margin-left:auto',
+		twipsPx(indent) && alignment !== 'center' && `margin-left:${twipsPx(indent)}`,
 		// Cells without their own resolved borders (e.g. a table inserted in the editor) draw the
 		// table's inside line; tables with no border information fall back to dashed gridlines.
 		borders && `--dve-cell-border:${cssBorderSide(borders.insideH ?? borders.top) ?? 'none'}`,
@@ -119,6 +120,17 @@ function marginValues(value: unknown): Partial<typeof DEFAULT_CELL_MARGINS> {
 	);
 }
 
+/** A margins JSON attribute as an object, or an empty one. */
+function marginTwips(value: unknown): Record<string, unknown> {
+	if (typeof value !== 'string' || !value) return {};
+	try {
+		const parsed: unknown = JSON.parse(value);
+		return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+	} catch {
+		return {};
+	}
+}
+
 function cellPadding(value: unknown): string {
 	const margins = marginValues(value);
 	return `padding:${(['top', 'right', 'bottom', 'left'] as const)
@@ -133,14 +145,14 @@ function cellPadding(value: unknown): string {
 export function tableCellStyle(attrs: Record<string, unknown>): string {
 	const borders = parseBordersJson(attrs.borders);
 	// Word aligns cell content to the top unless `w:vAlign` says otherwise.
-	const verticalAlign =
-		attrs.verticalAlign === 'center'
-			? 'middle'
-			: attrs.verticalAlign === 'bottom'
-				? 'bottom'
-				: 'top';
+	const align = attrs.verticalAlign ?? attrs.styleVerticalAlign;
+	const verticalAlign = align === 'center' ? 'middle' : align === 'bottom' ? 'bottom' : 'top';
 	const declarations = [
-		cellPadding(attrs.margins),
+		cellPadding(
+			attrs.styleMargins
+				? JSON.stringify({ ...marginTwips(attrs.styleMargins), ...marginTwips(attrs.margins) })
+				: attrs.margins,
+		),
 		`vertical-align:${verticalAlign}`,
 		twipsPx(attrs.widthTwips) && `width:${twipsPx(attrs.widthTwips)}`,
 		// Draft's stylesheet keeps cells at least 44px wide (#322); a narrower preferred width wins,

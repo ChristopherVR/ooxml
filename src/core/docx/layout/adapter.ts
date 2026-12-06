@@ -1,3 +1,4 @@
+import { overridesTableStyleFontSizeAndJustification } from '../compatibility';
 import { withAutoTextColor } from './auto-text-color';
 import { resolveThemeFontReference } from '../default-theme';
 import { applyLineGrid } from './line-grid';
@@ -464,7 +465,8 @@ export function adaptDocumentModel(
 			paragraphCatalog: catalog,
 			paragraphStyleId,
 			...(tableStyleRun && { tableStyleRun }),
-			overrideTableStyleFontSizeAndJustification: model.overrideTableStyleFontSizeAndJustification,
+			overrideTableStyleFontSizeAndJustification:
+				overridesTableStyleFontSizeAndJustification(model),
 		});
 		if (!openType && formatting.ligatures !== undefined) formatting.ligatures = 'none';
 		else if (openType && model.usesImplicitNormalStyle && formatting.ligatures === undefined)
@@ -841,7 +843,7 @@ export function adaptDocumentModel(
 						paragraph,
 						catalog,
 						tableStyle?.paragraph,
-						model.overrideTableStyleFontSizeAndJustification,
+						overridesTableStyleFontSizeAndJustification(model),
 					)
 				: paragraph;
 		const tableStyleRun = tableStyle?.run;

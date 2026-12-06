@@ -82,7 +82,7 @@ describe('collectDocxWebfontRuns', () => {
 		const model = createDocument();
 		model.tableStyles = {
 			styles: {
-				Grid: { id: 'Grid', conditional: { wholeTable: { run: { fontFamily: 'Arial' } } } },
+				Grid: { id: 'Grid', runFormatting: { fontFamily: 'Arial' }, conditional: {} },
 			},
 			warnings: [],
 		};

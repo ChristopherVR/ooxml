@@ -145,7 +145,7 @@ describe('table margins, auto-fit, noWrap, borders, banding, and cell spacing (#
 		const tableStyles = parseTableStyleCatalog(
 			`<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
 				<w:style w:type="table" w:styleId="BandedList">
-					<w:tblPr><w:tblBorders>
+					<w:tblPr><w:tblStyleRowBandSize w:val="1"/><w:tblBorders>
 						<w:top w:val="single" w:sz="4" w:color="000000"/>
 						<w:bottom w:val="single" w:sz="4" w:color="000000"/>
 					</w:tblBorders></w:tblPr>

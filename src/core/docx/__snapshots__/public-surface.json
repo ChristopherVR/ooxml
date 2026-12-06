@@ -436,6 +436,7 @@
 	"onOffAttribute",
 	"onOffElement",
 	"pageFieldResult",
+	"overridesTableStyleFontSizeAndJustification",
 	"pageSizeOf",
 	"paintDocxChart",
 	"paragraphBorderJoins",

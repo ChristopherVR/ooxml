@@ -1,3 +1,4 @@
+import { overridesTableStyleFontSizeAndJustification } from 'ooxml-core/docx';
 import { onFontSetChange } from '../fonts/font-set-events';
 import { Plugin } from 'prosemirror-state';
 import type { DocumentModel } from 'ooxml-core/docx';
@@ -40,7 +41,7 @@ export function paragraphStylesPlugin(
 				const inputs = [
 					model.paragraphStyles,
 					model.tableStyles,
-					model.overrideTableStyleFontSizeAndJustification,
+					overridesTableStyleFontSizeAndJustification(model),
 					model.numberingCatalog,
 					model.theme,
 					model.characterStyles,

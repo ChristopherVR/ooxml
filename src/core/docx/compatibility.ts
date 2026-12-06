@@ -103,6 +103,22 @@ export function compatibilityProfile(settings: CompatibilitySettings): Compatibi
 	};
 }
 
+/**
+ * [MS-DOCX] `overrideTableStyleFontSizeAndJustification` as Word applies it: an absent setting is
+ * on in compatibility mode 15 and off before it (and in a document with no mode), measured with
+ * Word 16 (`tables-layout` s08, s19, s35, s36, s40, s41).
+ */
+export function overridesTableStyleFontSizeAndJustification(
+	settings: Pick<
+		CompatibilitySettings,
+		'compatibilityMode' | 'overrideTableStyleFontSizeAndJustification'
+	>,
+): boolean {
+	return (
+		settings.overrideTableStyleFontSizeAndJustification ?? (settings.compatibilityMode ?? 0) >= 15
+	);
+}
+
 /** Word 2010's OpenType features are opt-in. Later compatibility modes enable them by default. */
 export function enablesOpenTypeFeatures(settings: CompatibilitySettings): boolean {
 	return settings.enableOpenTypeFeatures ?? (settings.compatibilityMode ?? 15) >= 15;

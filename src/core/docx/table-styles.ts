@@ -3,6 +3,7 @@ import { readStyleMetadata } from './style-metadata';
 import { parsePercentageShading } from './percentage-shading';
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import type {
+	TableStyleCellFormatting,
 	TableConditionalRegion,
 	TableStyleCatalog,
 	TableStyleConditionalFormatting,
@@ -13,6 +14,9 @@ import { parseRunProperties } from './run-properties';
 import { inheritanceCycleEntries } from './style-inheritance';
 import { parseCellMargins } from './table-margins';
 import { parseShadingFill, parseShadingThemeFill, parseTableBorders } from './table-borders';
+import { tableJustification } from './parse-table';
+import { parseSignedTwips } from './simple-types';
+import { isStVerticalJc } from './generated/wml-simple-types';
 
 const REGIONS: TableConditionalRegion[] = [
 	'wholeTable',
@@ -24,23 +28,43 @@ const REGIONS: TableConditionalRegion[] = [
 	'band2Horz',
 	'band1Vert',
 	'band2Vert',
+	'nwCell',
+	'neCell',
+	'swCell',
+	'seCell',
 ];
 
+/** The `w:tcPr` values a table style or one of its regions gives the cells it covers. */
+function cellFormatting(tcPr: XmlElement | undefined): TableStyleCellFormatting {
+	const result: TableStyleCellFormatting = {};
+	const shd = first(tcPr, 'shd');
+	const fill = parseShadingFill(shd);
+	if (fill) result.shadingFill = fill;
+	const pattern = parsePercentageShading(shd);
+	if (pattern) result.percentageShading = pattern;
+	const themeFill = parseShadingThemeFill(shd);
+	if (themeFill) result.shadingThemeFill = themeFill;
+	const vAlign = getW(first(tcPr, 'vAlign'), 'val');
+	if (vAlign && isStVerticalJc(vAlign)) result.verticalAlign = vAlign;
+	const margins = parseCellMargins(first(tcPr, 'tcMar'));
+	if (margins) result.margins = margins;
+	return result;
+}
+
+/** `w:tblStyleRowBandSize` or `w:tblStyleColBandSize`: a band size, or `undefined`. */
+function bandSize(element: XmlElement | undefined): number | undefined {
+	const value = Number(getW(element, 'val'));
+	return Number.isInteger(value) && value >= 0 && value <= 1000 ? value : undefined;
+}
+
 function conditionalFormatting(block: XmlElement): TableStyleConditionalFormatting {
-	const result: TableStyleConditionalFormatting = {};
 	const tcPr = first(block, 'tcPr');
+	const result: TableStyleConditionalFormatting = cellFormatting(tcPr);
 	const borders = parseTableBorders(first(tcPr, 'tcBorders'));
 	if (borders) result.cellBorders = borders;
 	const tblPr = first(block, 'tblPr');
 	const tblBorders = parseTableBorders(first(tblPr, 'tblBorders'));
 	if (tblBorders) result.borders = tblBorders;
-	const shd = first(tcPr, 'shd');
-	const fill = parseShadingFill(shd);
-	const pattern = parsePercentageShading(shd);
-	if (pattern) result.percentageShading = pattern;
-	if (fill) result.shadingFill = fill;
-	const themeFill = parseShadingThemeFill(shd);
-	if (themeFill) result.shadingThemeFill = themeFill;
 	const run = parseRunProperties(first(block, 'rPr'));
 	if (Object.keys(run).length) result.run = run;
 	const paragraph = parseFormatting(first(block, 'pPr'));
@@ -65,6 +89,10 @@ export function parseTableStyleCatalog(xml: string | XmlElement): TableStyleCata
 		const shadingFill = parseShadingFill(shd);
 		const pattern = parsePercentageShading(shd);
 		const cellMargins = parseCellMargins(first(tblPr, 'tblCellMar'));
+		const cell = cellFormatting(first(element, 'tcPr'));
+		const indentTwips = parseSignedTwips(getW(first(tblPr, 'tblInd'), 'w'));
+		const rowBandSize = bandSize(first(tblPr, 'tblStyleRowBandSize'));
+		const colBandSize = bandSize(first(tblPr, 'tblStyleColBandSize'));
 		const conditional: Partial<Record<TableConditionalRegion, TableStyleConditionalFormatting>> =
 			{};
 		for (const block of children(element, 'tblStylePr')) {
@@ -81,6 +109,11 @@ export function parseTableStyleCatalog(xml: string | XmlElement): TableStyleCata
 			...(rPr && { runFormatting: parseRunProperties(rPr) }),
 			...(shadingThemeFill && { shadingThemeFill }),
 			...(cellMargins ? { cellMargins } : {}),
+			...(indentTwips !== undefined ? { indentTwips } : {}),
+			...tableJustification(tblPr),
+			...(rowBandSize !== undefined ? { rowBandSize } : {}),
+			...(colBandSize !== undefined ? { colBandSize } : {}),
+			...(Object.keys(cell).length ? { cellFormatting: cell } : {}),
 			conditional,
 		};
 	}

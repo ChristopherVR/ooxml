@@ -36,6 +36,27 @@ function patchShading(
 	orderChildren(props, property === 'tblPr' ? TABLE_ORDER : CELL_ORDER);
 }
 
+/** `w:tblStyleRowBandSize` and `w:tblStyleColBandSize`, written when they change. */
+function patchBandSizes(
+	style: XmlElement,
+	next: TableStyleDefinition,
+	prior: TableStyleDefinition | undefined,
+) {
+	for (const [key, element] of [
+		['rowBandSize', 'tblStyleRowBandSize'],
+		['colBandSize', 'tblStyleColBandSize'],
+	] as const) {
+		const value = next[key];
+		if (value === prior?.[key]) continue;
+		const props = styleChild(style, 'tblPr');
+		for (const old of children(props, element)) props.removeChild(old);
+		if (value === undefined) continue;
+		const node = styleChild(props, element);
+		setStyleAttribute(node, 'val', String(value));
+		orderChildren(props, TABLE_ORDER);
+	}
+}
+
 export function patchTableStyle(
 	style: XmlElement,
 	next: TableStyleDefinition,
@@ -47,6 +68,7 @@ export function patchTableStyle(
 	patchTableProperties(doc, nextTable, style, baseTable);
 	patchTableMargins(doc, nextTable, style, baseTable);
 	patchShading(style, 'tblPr', next, prior ?? {});
+	patchBandSizes(style, next, prior);
 	patchStyleParagraph(style, next.paragraphFormatting, prior?.paragraphFormatting);
 	patchStyleRun(style, next.runFormatting, prior?.runFormatting);
 	const regions = new Set<TableConditionalRegion>([

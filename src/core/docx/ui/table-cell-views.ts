@@ -6,6 +6,7 @@ import type { Table, TableCell, TableStyleCatalog } from '../index';
 import { resolveCellVisuals } from '../index';
 import type { ThemeCatalog } from '../theme-model';
 import { continuationsOf, rowSpanOf, tableGrid } from '../table-grid';
+import { resolveTableLevelProperties } from '../resolve-table';
 
 /** One cell an HTML table shows (vertical merge continuations are covered by `rowspan`). */
 export interface TableCellView {
@@ -23,19 +24,36 @@ export interface TableCellView {
 		shadingFill: string | null;
 		borders: string | null;
 		margins: string | null;
+		/** The table style's vertical alignment and margins for the cell: display only. */
+		styleVerticalAlign: string | null;
+		styleMargins: string | null;
 	};
 }
 
-/** `tableStyle` input for a table: its width, alignment, indent, borders and cell margins. */
-export function tableViewAttrs(block: Table): {
+/**
+ * `tableStyle` input for a table: its width, alignment, indent, borders and cell margins, and the
+ * alignment and indent its style gives when it sets none (display only, never written back).
+ */
+export function tableViewAttrs(
+	block: Table,
+	tableStyles?: TableStyleCatalog,
+): {
 	widthTwips: number | null;
 	widthPercent: number | null;
 	alignment: string | null;
 	indentTwips: number | null;
+	styleAlignment: string | null;
+	styleIndentTwips: number | null;
 	borders: string | null;
 	cellMargins: string | null;
 } {
+	const styled = resolveTableLevelProperties(
+		block.style ? { style: block.style } : {},
+		tableStyles,
+	);
 	return {
+		styleAlignment: styled.alignment ?? null,
+		styleIndentTwips: styled.indentTwips ?? null,
 		widthTwips: block.widthTwips ?? null,
 		widthPercent: block.widthPercent ?? null,
 		alignment: block.alignment ?? null,
@@ -101,6 +119,8 @@ export function tableCellViews(
 					shadingFill: visuals.shadingFill ?? null,
 					borders: visuals.borders ? JSON.stringify(visuals.borders) : null,
 					margins: cell.margins ? JSON.stringify(cell.margins) : null,
+					styleVerticalAlign: visuals.styleVerticalAlign ?? null,
+					styleMargins: visuals.styleMargins ? JSON.stringify(visuals.styleMargins) : null,
 				},
 			});
 		});

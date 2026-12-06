@@ -174,7 +174,7 @@ describe('table grid, merge, border, shading and style fidelity', () => {
 
 	it('parses table style conditional formatting (tblStylePr) and resolves banding/first-row precedence', () => {
 		const stylesXml = `<w:styles xmlns:w="${ns}"><w:style w:type="table" w:styleId="Grid"><w:name w:val="Grid"/>
-<w:tblPr><w:tblBorders><w:top w:val="single" w:sz="4" w:color="000000"/></w:tblBorders></w:tblPr>
+<w:tblPr><w:tblStyleRowBandSize w:val="1"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="000000"/></w:tblBorders></w:tblPr>
 <w:tblStylePr w:type="firstRow"><w:rPr><w:b/></w:rPr><w:tcPr><w:shd w:fill="4472C4"/></w:tcPr></w:tblStylePr>
 <w:tblStylePr w:type="band1Horz"><w:tcPr><w:shd w:fill="D9E2F3"/></w:tcPr></w:tblStylePr>
 </w:style></w:styles>`;

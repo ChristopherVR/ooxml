@@ -111,6 +111,11 @@ describe('Word table contextual operations', () => {
 			reopened.model.tableStyles?.styles[preset.id]?.conditional.firstRow?.shadingThemeFill,
 		).toEqual({ token: 'accent1' });
 		expect(reopened.model.tableStyles?.styles[preset.id]?.borders?.top?.themeColor).toBe('accent1');
+		// Word bands only when the style gives a band size, so the preset writes one.
+		expect(reopened.model.tableStyles?.styles[preset.id]).toMatchObject({
+			rowBandSize: 1,
+			colBandSize: 1,
+		});
 		expect(reopened.model.tableStyles?.styles[preset.id]?.conditional.firstRow?.run).toMatchObject({
 			bold: true,
 			color: '#FFFFFF',

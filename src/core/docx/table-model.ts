@@ -153,7 +153,11 @@ export type TableConditionalRegion =
 	| 'band1Horz'
 	| 'band2Horz'
 	| 'band1Vert'
-	| 'band2Vert';
+	| 'band2Vert'
+	| 'nwCell'
+	| 'neCell'
+	| 'swCell'
+	| 'seCell';
 /** A conditional-formatting region (`w:tblStylePr`) within a table style. */
 export interface TableStyleConditionalFormatting {
 	paragraph?: ParagraphFormatting;
@@ -164,7 +168,16 @@ export interface TableStyleConditionalFormatting {
 	percentageShading?: import('./percentage-shading').PercentageShading;
 	shadingThemeFill?: ThemeColorReference;
 	run?: RunFormatting;
+	/** `w:tcPr/w:vAlign` of the region. */
+	verticalAlign?: StVerticalJc;
+	/** `w:tcPr/w:tcMar` of the region: cell margins that win over the table's. */
+	margins?: TableCellMargins;
 }
+/** A table style's own `w:tcPr`: what every cell of the table takes before any region. */
+export type TableStyleCellFormatting = Pick<
+	TableStyleConditionalFormatting,
+	'shadingFill' | 'shadingThemeFill' | 'percentageShading' | 'verticalAlign' | 'margins'
+>;
 export interface TableStyleDefinition extends StyleMetadata {
 	paragraphFormatting?: import('./model-paragraph').ParagraphFormatting;
 	runFormatting?: RunFormatting;
@@ -174,6 +187,16 @@ export interface TableStyleDefinition extends StyleMetadata {
 	percentageShading?: import('./percentage-shading').PercentageShading;
 	/** `w:tblPr/w:tblCellMar`: default cell margins of tables with this style. */
 	cellMargins?: TableCellMargins;
+	/** `w:tblPr/w:tblInd`: the indent of tables with this style that set none. */
+	indentTwips?: SignedTwips;
+	/** `w:tblPr/w:jc`, as on a table: the alignment of tables with this style that set none. */
+	alignment?: 'left' | 'center' | 'right';
+	justification?: import('./generated/wml-simple-types').StJcTable;
+	/** `w:tblStyleRowBandSize` / `w:tblStyleColBandSize`: rows and columns per band. */
+	rowBandSize?: number;
+	colBandSize?: number;
+	/** The style's own `w:tcPr`. */
+	cellFormatting?: TableStyleCellFormatting;
 	conditional: Partial<Record<TableConditionalRegion, TableStyleConditionalFormatting>>;
 }
 /**

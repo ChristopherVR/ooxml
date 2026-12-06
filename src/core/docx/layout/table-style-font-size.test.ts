@@ -24,13 +24,15 @@ const load = async () =>
 
 const cases = [
 	{
+		// No compatibility mode, so the setting is off, but Word 16 keeps an 11 pt Normal style's
+		// size in the table (its PDF of this report): only a 12 pt one yields, here the szCs.
 		name: 'absent setting',
 		normal: 11,
 		override: undefined,
 		inside: [
-			[16, 18],
-			[16, 18],
-			[16, 10],
+			[11, 18],
+			[11, 18],
+			[11, 10],
 			[9, 18],
 		],
 	},

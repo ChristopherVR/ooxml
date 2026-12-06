@@ -9,6 +9,7 @@
  *
  * @module docx/paragraph-style-pass
  */
+import { overridesTableStyleFontSizeAndJustification } from 'ooxml-core/docx';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Decoration, type DecorationSet } from 'prosemirror-view';
 import {
@@ -91,7 +92,7 @@ export class ParagraphStyleRenderer {
 			[
 				catalog,
 				JSON.stringify(tableParagraph),
-				model.overrideTableStyleFontSizeAndJustification,
+				overridesTableStyleFontSizeAndJustification(model),
 				mode,
 			],
 			() => {
@@ -101,7 +102,7 @@ export class ParagraphStyleRenderer {
 							paragraph,
 							catalog,
 							tableParagraph,
-							model.overrideTableStyleFontSizeAndJustification,
+							overridesTableStyleFontSizeAndJustification(model),
 						)
 					: paragraph;
 			},
@@ -144,7 +145,7 @@ export class ParagraphStyleRenderer {
 			const dependencies = [
 				model.paragraphStyles,
 				JSON.stringify(tableParagraph),
-				model.overrideTableStyleFontSizeAndJustification,
+				overridesTableStyleFontSizeAndJustification(model),
 				model.characterStyles,
 				model.theme,
 				mode,

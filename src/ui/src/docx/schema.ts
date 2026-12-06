@@ -309,6 +309,9 @@ export const schema = new Schema({
 				widthPercent: { default: null },
 				alignment: { default: null },
 				indentTwips: { default: null },
+				/** The alignment and indent the table style gives: display only, never written back. */
+				styleAlignment: { default: null },
+				styleIndentTwips: { default: null },
 				borders: { default: null },
 				/** Default cell margins (`w:tblCellMar`) as JSON. */
 				cellMargins: { default: null },
@@ -366,6 +369,9 @@ export const schema = new Schema({
 				shadingEdited: { default: false },
 				/** Direct cell margins (`w:tcMar`) in twips as JSON; missing sides inherit table defaults. */
 				margins: { default: null },
+				/** The table style's `w:vAlign` and `w:tcMar` for this cell: display only. */
+				styleVerticalAlign: { default: null },
+				styleMargins: { default: null },
 				/** The content control around the cell (`w:tr > w:sdt > w:tc`), as the model reads it. */
 				contentControl: { default: null },
 			},

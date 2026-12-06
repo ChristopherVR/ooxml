@@ -1,3 +1,4 @@
+import { overridesTableStyleFontSizeAndJustification } from 'ooxml-core/docx';
 import {
 	resolveParagraphFormatting,
 	type DocumentModel,
@@ -80,7 +81,7 @@ export function resolvedAttrs(
 			paragraphFromAttrs(direct, String(direct.id ?? ''), []),
 			catalog,
 			tableParagraph,
-			model?.overrideTableStyleFontSizeAndJustification,
+			model ? overridesTableStyleFontSizeAndJustification(model) : undefined,
 		),
 	};
 }

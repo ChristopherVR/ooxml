@@ -213,13 +213,14 @@ describe('paragraph style editor integration', () => {
 						(text) => spans.find((span) => span.textContent?.includes(text))?.style.fontSize,
 					);
 				});
+			// Word 16 keeps the 11 pt Normal size in the table: only a 12 pt Normal style yields.
 			expect.soft(readSizes()).toEqual([
-				['16pt', '18pt'],
-				['16pt', '18pt'],
-				['16pt', '10pt'],
+				['11pt', '18pt'],
+				['11pt', '18pt'],
+				['11pt', '10pt'],
 				['9pt', '18pt'],
 			]);
-			expect.soft(readFontFormat(view.state).size).toBe(16);
+			expect.soft(readFontFormat(view.state).size).toBe(11);
 			model = { ...model, overrideTableStyleFontSizeAndJustification: true };
 			view.updateState(view.state.apply(view.state.tr));
 			expect.soft(readSizes()).toEqual([

@@ -34,7 +34,7 @@ export function patchTableNode(
 				tr.setNodeAttribute(at, key, value);
 	};
 	assign(pos, node, {
-		...tableViewAttrs(table),
+		...tableViewAttrs(table, styles),
 		tablePropertiesKnown: true,
 		tableStyleId: table.style ?? '',
 		tableLook: table.look ?? null,

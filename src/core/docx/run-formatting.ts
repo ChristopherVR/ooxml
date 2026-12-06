@@ -313,7 +313,9 @@ export function resolveRunFormatting(
 	// MS-DOCX 2.3.1 says "specifies a font size" without distinguishing w:sz and w:szCs.
 	// Apply it to each size independently when the winning paragraph declaration comes from the
 	// default style, including when inherited by a child. A declaration in its base or child keeps
-	// normal precedence, even if it has the same value.
+	// normal precedence, even if it has the same value. Word 16 gives the table style the size
+	// only over a 12 pt default style: an 11 pt or 10 pt one keeps its own (`tables-layout`
+	// s21, s32, s37 and the #353 report).
 	for (let i = 0; i < FONT_SIZE_KEYS.length; i++) {
 		const key = FONT_SIZE_KEYS[i]!;
 		const paragraphSize = paragraphStyle?.[key];
@@ -322,7 +324,7 @@ export function resolveRunFormatting(
 			tableSize !== undefined &&
 			!context.overrideTableStyleFontSizeAndJustification &&
 			paragraph?.fontSizeFromDefault[key] &&
-			(paragraphSize === 11 || paragraphSize === 12);
+			paragraphSize === 12;
 		const styleSize = useTableSize ? tableSize : (paragraphSize ?? tableSize);
 		const size = run[key] ?? characterStyle?.[key] ?? styleSize ?? docDefaults[key];
 		if (size !== undefined) result[key] = size;

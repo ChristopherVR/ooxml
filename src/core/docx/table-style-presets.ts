@@ -18,6 +18,8 @@ const fill = (token: ThemeColorToken, color: string, tint?: number) => ({
 const black = line('#000000');
 const lightText = { bold: true, color: '#FFFFFF', colorTheme: { token: 'background1' } } as const;
 const plainBand = (tint: number) => fill('text1', '#000000', tint);
+/** Word bands only with a band size in the style (`w:tblStyleRowBandSize`). */
+const BANDS = { rowBandSize: 1, colBandSize: 1 } as const;
 
 function accentStyle(family: 'Grid' | 'List', accent: 1 | 2, color: string): TableStyleDefinition {
 	const themeColor = accent === 1 ? 'accent1' : 'accent2';
@@ -25,6 +27,7 @@ function accentStyle(family: 'Grid' | 'List', accent: 1 | 2, color: string): Tab
 	return {
 		id: `${family}Table4-Accent${accent}`,
 		name: `${family} Table 4 - Accent ${accent}`,
+		...BANDS,
 		borders: {
 			top: edge,
 			bottom: edge,
@@ -63,6 +66,7 @@ export const TABLE_STYLE_PRESETS: readonly TableStyleDefinition[] = [
 	{
 		id: 'LightShading',
 		name: 'Light Shading',
+		...BANDS,
 		borders: { top: line('#000000'), bottom: line('#000000') },
 		conditional: {
 			firstRow: { borders: { bottom: line('#000000') }, run: { bold: true } },
@@ -87,6 +91,7 @@ export const TABLE_STYLE_PRESETS: readonly TableStyleDefinition[] = [
 	{
 		id: 'LightGrid',
 		name: 'Light Grid',
+		...BANDS,
 		borders: DEFAULT_TABLE_BORDERS,
 		conditional: {
 			firstRow: { ...plainBand(0.15), run: { bold: true } },

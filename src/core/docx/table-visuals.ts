@@ -32,8 +32,8 @@ export interface CellPlacement {
 }
 
 /**
- * Display-only borders and shading for one cell, layered like Word: table style (with its
- * conditional regions), then the table's direct borders, then the cell's own `tcPr`. Returns
+ * Display-only borders and shading for one cell, layered like Word: the style's table borders,
+ * the table's direct borders, the style's region cell borders, then the cell's own `tcPr`. Returns
  * undefined borders when the table carries no border information at all, so gridlines show.
  */
 export function resolveCellVisuals(
@@ -43,7 +43,13 @@ export function resolveCellVisuals(
 	styles: TableStyleCatalog | undefined,
 	theme?: ThemeCatalog,
 	preResolvedStyle?: TableStyleConditionalFormatting,
-): { borders?: Record<Side, TableBorderSide>; shadingFill?: string } {
+): {
+	borders?: Record<Side, TableBorderSide>;
+	shadingFill?: string;
+	/** The table style's `w:vAlign` and `w:tcMar` for the cell (its own `tcPr` wins over them). */
+	styleVerticalAlign?: NonNullable<TableStyleConditionalFormatting['verticalAlign']>;
+	styleMargins?: NonNullable<TableStyleConditionalFormatting['margins']>;
+} {
 	const styled =
 		preResolvedStyle ??
 		(table.style
@@ -67,7 +73,11 @@ export function resolveCellVisuals(
 		themedFill ?? fill.shadingFill,
 		fill.percentageShading,
 	);
-	if (!hasBorderInfo) return shadingFill ? { shadingFill } : {};
+	const styleCell = {
+		...(styled.verticalAlign ? { styleVerticalAlign: styled.verticalAlign } : {}),
+		...(styled.margins ? { styleMargins: styled.margins } : {}),
+	};
+	if (!hasBorderInfo) return { ...styleCell, ...(shadingFill ? { shadingFill } : {}) };
 	const boundary: Record<Side, boolean> = {
 		top: placement.row === 0,
 		bottom: placement.lastRow === placement.rowCount - 1,
@@ -76,10 +86,12 @@ export function resolveCellVisuals(
 	};
 	const borders = {} as Record<Side, TableBorderSide>;
 	for (const side of ['top', 'bottom', 'left', 'right'] as const) {
+		// A region's cell border is a cell property: it wins over the table's own borders
+		// (measured, `tables-layout` s06/s18), which win over the style's table borders.
 		const border =
 			cell.borders?.[side] ??
-			edgeFrom(table.borders, side, boundary[side]) ??
 			styled.cellBorders?.[side] ??
+			edgeFrom(table.borders, side, boundary[side]) ??
 			edgeFrom(styled.borders, side, boundary[side]) ??
 			NONE;
 		const color =
@@ -95,5 +107,5 @@ export function resolveCellVisuals(
 			);
 		borders[side] = color ? { ...border, color } : border;
 	}
-	return { borders, ...(shadingFill ? { shadingFill } : {}) };
+	return { borders, ...styleCell, ...(shadingFill ? { shadingFill } : {}) };
 }

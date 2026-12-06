@@ -14,10 +14,15 @@ import {
 import {
 	resolveTableStyleFormattingCached,
 	bandingTableLook,
+	resolveTableLevelProperties,
 	tableLookForRow,
+	tableStyleBands,
 	tableStyleRegionMask,
 } from '../resolve-table';
 import { expectDefined } from '../expect-defined';
+import { resolveSharedCellBorders } from './shared-cell-borders';
+
+export { strongerBorder } from './shared-cell-borders';
 import {
 	addsParagraphSpacing,
 	autofitOverhangsCellMargins,
@@ -192,7 +197,8 @@ export function adaptTable(
 	const rowOverrides = table.rows.map((_, index) => table.rowProperties?.[index]?.tableOverrides);
 	const layoutFor = (index: number) => rowOverrides[index]?.layout ?? table.layout;
 	const autofit = table.rows.some((_, index) => layoutFor(index) === 'autofit');
-	const indent = rowOverrides[0]?.indentTwips ?? table.indentTwips;
+	const level = resolveTableLevelProperties(table, model.tableStyles);
+	const indent = rowOverrides[0]?.indentTwips ?? level.indentTwips;
 	const columnCount =
 		grid?.length ??
 		Math.max(
@@ -241,10 +247,11 @@ export function adaptTable(
 		(profile.mode !== undefined || indent !== undefined) &&
 		parentLayout === undefined &&
 		!table.floating &&
-		(!table.alignment || table.alignment === 'left');
+		(!level.alignment || level.alignment === 'left');
 	const effectiveIndentPx =
 		(indent ? twipsToPx(indent) : 0) - (alignFirstCellText ? firstCellLeftMarginPx : 0);
 	const styleByMask = new Map<number, TableStyleConditionalFormatting>();
+	const bands = tableStyleBands(table.style, model.tableStyles);
 	const defaultParagraphStyle = {
 		styleId: contextualStyleId({}, model.paragraphStyles) ?? 'Normal',
 	};
@@ -260,6 +267,7 @@ export function adaptTable(
 			table.rows.length,
 			start,
 			columnCount,
+			bands,
 		);
 		let cached = styleByMask.get(mask);
 		if (!cached) {
@@ -352,10 +360,17 @@ export function adaptTable(
 						if (left) borders.left = left;
 					}
 				}
+				// A region's `w:tcMar` is a cell margin of the style (measured, `tables-layout` s12).
 				const padding =
-					overrides?.cellMargins || cell.margins
-						? cellPaddingPx({ ...tableMargins, ...overrides?.cellMargins, ...cell.margins })
+					overrides?.cellMargins || cell.margins || tableStyle.margins
+						? cellPaddingPx({
+								...tableMargins,
+								...overrides?.cellMargins,
+								...tableStyle.margins,
+								...cell.margins,
+							})
 						: defaultPadding;
+				const verticalAlign = cell.verticalAlign ?? tableStyle.verticalAlign;
 				const width =
 					gridWidth(start, span) ?? (cell.widthTwips ? twipsToPx(cell.widthTwips) : undefined);
 				const xPx = grid ? gridWidth(0, start) : undefined;
@@ -447,8 +462,8 @@ export function adaptTable(
 					...(fill ? { shading: fill } : {}),
 					...(textRotation ? { textRotation } : {}),
 					// `both` (vertically justified) has no layout support yet and renders as top, as before.
-					...(cell.verticalAlign
-						? { verticalAlign: cell.verticalAlign === 'both' ? 'top' : cell.verticalAlign }
+					...(verticalAlign
+						? { verticalAlign: verticalAlign === 'both' ? 'top' : verticalAlign }
 						: {}),
 				};
 			}),
@@ -473,7 +488,7 @@ export function adaptTable(
 		...(grid ? { widthPx: grid.reduce((sum, width) => sum + width, 0) } : {}),
 		...(effectiveIndentPx ? { indentPx: effectiveIndentPx } : {}),
 		...(alignFirstCellText ? { alignFirstCellText: true } : {}),
-		...(table.alignment ? { alignment: table.alignment } : {}),
+		...(level.alignment ? { alignment: level.alignment } : {}),
 		...(autofit
 			? {
 					autofit: {
@@ -508,65 +523,4 @@ export function adaptTable(
 			: {}),
 		rows,
 	};
-}
-
-/** Picks the heavier of two conflicting borders on a shared cell edge; nil/absent never erases a visible one (#597). */
-function strongerBorder(
-	first: LayoutBorder | undefined,
-	second: LayoutBorder | undefined,
-): LayoutBorder | undefined {
-	if (!first) return second;
-	if (!second) return first;
-	return first.widthPx > second.widthPx ? first : second;
-}
-
-/** Resolves conflicting shared borders between adjacent cells so the stronger side wins on both cells (#597). */
-function resolveSharedCellBorders(rows: LayoutTableRow[], gridIndexes: number[][]): void {
-	const setSide = (
-		cell: LayoutTableCell,
-		side: keyof LayoutCellBorders,
-		value: LayoutBorder | undefined,
-	) => {
-		if (!value) return;
-		if (!cell.borders) cell.borders = {};
-		cell.borders[side] = value;
-	};
-	for (let r = 0; r < rows.length; r++) {
-		const row = rows[r]!;
-		for (let c = 0; c + 1 < row.cells.length; c++) {
-			const leftCell = row.cells[c]!;
-			const rightCell = row.cells[c + 1]!;
-			const winner = strongerBorder(leftCell.borders?.right, rightCell.borders?.left);
-			setSide(leftCell, 'right', winner);
-			setSide(rightCell, 'left', winner);
-		}
-		if (r + 1 >= rows.length) continue;
-		const nextRow = rows[r + 1]!;
-		const upperStarts = gridIndexes[r]!;
-		const lowerStarts = gridIndexes[r + 1]!;
-		// Both rows are in grid order, so the lower cells that overlap an upper cell form a window
-		// that only moves right: the pass costs the cells of the two rows, not their product.
-		let first = 0;
-		for (let c = 0; c < row.cells.length; c++) {
-			const upper = row.cells[c]!;
-			const uStart = upperStarts[c]!;
-			const uEnd = uStart + (upper.gridSpan ?? 1);
-			while (
-				first < nextRow.cells.length &&
-				lowerStarts[first]! + (nextRow.cells[first]!.gridSpan ?? 1) <= uStart
-			)
-				first++;
-			for (let nc = first; nc < nextRow.cells.length; nc++) {
-				const lower = nextRow.cells[nc]!;
-				const lStart = lowerStarts[nc]!;
-				if (lStart >= uEnd) break;
-				if (lower.verticalMerge === 'continue') continue;
-				const lEnd = lStart + (lower.gridSpan ?? 1);
-				if (lEnd <= uStart) continue;
-				const winner = strongerBorder(upper.borders?.bottom, lower.borders?.top);
-				setSide(upper, 'bottom', winner);
-				setSide(lower, 'top', winner);
-			}
-		}
-	}
 }

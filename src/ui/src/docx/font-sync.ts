@@ -1,3 +1,4 @@
+import { overridesTableStyleFontSizeAndJustification } from 'ooxml-core/docx';
 import { resolveRunFormatting } from 'ooxml-core/docx';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
@@ -32,7 +33,7 @@ export function effectiveFont(
 		paragraphCatalog: model.paragraphStyles,
 		paragraphStyleId: paragraph.attrs.style || undefined,
 		...(tableStyleRun && { tableStyleRun }),
-		overrideTableStyleFontSizeAndJustification: model.overrideTableStyleFontSizeAndJustification,
+		overrideTableStyleFontSizeAndJustification: overridesTableStyleFontSizeAndJustification(model),
 	});
 	return {
 		family: themeFontOf(resolved, model.theme) ?? resolved.fontFamily ?? DEFAULT_FAMILY,

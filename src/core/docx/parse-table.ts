@@ -318,21 +318,7 @@ export function parseTable(
 		if (overlap === 'never' || overlap === 'overlap') floating.allowOverlap = overlap === 'overlap';
 		table.floating = floating;
 	}
-	const justification = enumValue(isStJcTable, getW(first(tblPr, 'jc'), 'val'), 'w:tblPr/w:jc');
-	if (justification) {
-		table.justification = justification;
-		const rtl = onOffElement(first(tblPr, 'bidiVisual')) === true;
-		table.alignment =
-			justification === 'start'
-				? rtl
-					? 'right'
-					: 'left'
-				: justification === 'end'
-					? rtl
-						? 'left'
-						: 'right'
-					: justification;
-	}
+	Object.assign(table, tableJustification(tblPr));
 	const indent = parseSignedTwips(getW(first(tblPr, 'tblInd'), 'w'));
 	if (indent !== undefined) table.indentTwips = indent;
 	const borders = parseTableBorders(first(tblPr, 'tblBorders'));
@@ -354,4 +340,24 @@ export function parseTable(
 	if (rowProperties.some((row) => Object.keys(row).length)) table.rowProperties = rowProperties;
 	if (!table.structureEditable) markRestructurable(table, node);
 	return table;
+}
+
+/** `w:tblPr/w:jc` as the exact value and the physical alignment it gives (`w:bidiVisual` aware). */
+export function tableJustification(
+	tblPr: XmlElement | undefined,
+): Pick<Table, 'justification' | 'alignment'> {
+	const justification = enumValue(isStJcTable, getW(first(tblPr, 'jc'), 'val'), 'w:tblPr/w:jc');
+	if (!justification) return {};
+	const rtl = onOffElement(first(tblPr, 'bidiVisual')) === true;
+	const alignment =
+		justification === 'start'
+			? rtl
+				? 'right'
+				: 'left'
+			: justification === 'end'
+				? rtl
+					? 'left'
+					: 'right'
+				: justification;
+	return { justification, alignment };
 }

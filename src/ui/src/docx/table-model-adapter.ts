@@ -69,6 +69,8 @@ export function tableNode(
 					borders: attrs.borders,
 					directBorders: cell.borders ? JSON.stringify(cell.borders) : null,
 					margins: attrs.margins,
+					styleVerticalAlign: attrs.styleVerticalAlign,
+					styleMargins: attrs.styleMargins,
 					contentControl: cell.contentControl ?? null,
 				},
 				children,
@@ -99,7 +101,7 @@ export function tableNode(
 				(nested && block.structureEditable !== false && Boolean(layout)),
 			grid: block.grid ? JSON.stringify(block.grid) : null,
 			layout: block.layout ?? null,
-			...tableViewAttrs(block),
+			...tableViewAttrs(block, tableStyles),
 			inheritedCellMargins: JSON.stringify(
 				resolveTableCellMargins(block.style ? { style: block.style } : {}, tableStyles),
 			),

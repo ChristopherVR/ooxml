@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tableCellStyle, tableGridColumns } from './table-render';
+import { tableCellStyle, tableGridColumns, tableStyle } from './table-render';
 
 describe('tableGridColumns', () => {
 	it('gives the grid widths in pixels when there is one per column (#322)', () => {
@@ -22,5 +22,24 @@ describe('tableCellStyle', () => {
 			'min-width:min(44px, 26.666666666666668px)',
 		);
 		expect(tableCellStyle({ widthTwips: null })).not.toContain('min-width');
+	});
+
+	it("draws the table style's vertical alignment and margins under the cell's own", () => {
+		const styled = { styleVerticalAlign: 'center', styleMargins: JSON.stringify({ left: 720 }) };
+		expect(tableCellStyle(styled)).toContain('vertical-align:middle');
+		expect(tableCellStyle(styled)).toMatch(/padding:[^;]* 48px$|padding:[^;]* 48px;/);
+		const own = { ...styled, verticalAlign: 'bottom', margins: JSON.stringify({ left: 360 }) };
+		expect(tableCellStyle(own)).toContain('vertical-align:bottom');
+		expect(tableCellStyle(own)).toMatch(/padding:[^;]* 24px(;|$)/);
+	});
+});
+
+describe('tableStyle', () => {
+	it('aligns and indents a table from its style when it sets neither', () => {
+		expect(tableStyle({ styleAlignment: 'center' })).toContain(
+			'margin-left:auto;margin-right:auto',
+		);
+		expect(tableStyle({ styleIndentTwips: 720 })).toContain('margin-left:48px');
+		expect(tableStyle({ alignment: 'left', styleAlignment: 'center' })).not.toContain('auto');
 	});
 });

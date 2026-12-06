@@ -13,7 +13,7 @@ const tableXml = (attrs: string) =>
 	`<w:tbl xmlns:w="${ns}"><w:tblPr><w:tblStyle w:val="Audit"/><w:tblLook ${attrs}/></w:tblPr><w:tr><w:tc><w:p><w:r><w:t>Before</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`;
 const parse = (attrs: string) => parseTable(parseXml(tableXml(attrs)).documentElement, 't0');
 const catalog = parseTableStyleCatalog(
-	`<w:styles xmlns:w="${ns}"><w:style w:type="table" w:styleId="Audit"><w:tblStylePr w:type="firstRow"><w:tcPr><w:shd w:fill="FF0000"/></w:tcPr></w:tblStylePr><w:tblStylePr w:type="band1Horz"><w:tcPr><w:shd w:fill="0000FF"/></w:tcPr></w:tblStylePr></w:style></w:styles>`,
+	`<w:styles xmlns:w="${ns}"><w:style w:type="table" w:styleId="Audit"><w:tblPr><w:tblStyleRowBandSize w:val="1"/></w:tblPr><w:tblStylePr w:type="firstRow"><w:tcPr><w:shd w:fill="FF0000"/></w:tcPr></w:tblStylePr><w:tblStylePr w:type="band1Horz"><w:tcPr><w:shd w:fill="0000FF"/></w:tcPr></w:tblStylePr></w:style></w:styles>`,
 );
 
 it.each([
@@ -71,7 +71,7 @@ it('applies Word’s heading and horizontal banding when tblLook is absent', () 
 
 it('uses named edge regions to place the first vertical band when the table leaves those flags unspecified', () => {
 	const styles = parseTableStyleCatalog(
-		`<w:styles xmlns:w="${ns}"><w:style w:type="table" w:styleId="Audit">
+		`<w:styles xmlns:w="${ns}"><w:style w:type="table" w:styleId="Audit"><w:tblPr><w:tblStyleColBandSize w:val="1"/></w:tblPr>
 		<w:tblStylePr w:type="firstCol"><w:tcPr><w:shd w:fill="FF0000"/></w:tcPr></w:tblStylePr>
 		<w:tblStylePr w:type="band1Vert"><w:tcPr><w:shd w:fill="0000FF"/></w:tcPr></w:tblStylePr>
 		</w:style></w:styles>`,

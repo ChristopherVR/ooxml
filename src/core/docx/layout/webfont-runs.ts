@@ -11,6 +11,7 @@
  *
  * @module docx/layout/webfont-runs
  */
+import { overridesTableStyleFontSizeAndJustification } from '../compatibility';
 import { themeRunFont } from '../default-theme';
 import { hAnsiFont, segmentByFontSlot } from './script-fonts';
 import type { WebfontRun } from '../../text/webfonts';
@@ -78,7 +79,8 @@ export function collectDocxWebfontRuns(model: DocumentModel): WebfontRun[] {
 			paragraphCatalog: model.paragraphStyles,
 			paragraphStyleId: paragraph.style,
 			...(tableStyleRun ? { tableStyleRun } : {}),
-			overrideTableStyleFontSizeAndJustification: model.overrideTableStyleFontSizeAndJustification,
+			overrideTableStyleFontSizeAndJustification:
+				overridesTableStyleFontSizeAndJustification(model),
 		};
 		const label = labels.get(paragraph.id);
 		const firstFormatting = resolveRunFormatting(paragraph.runs[0] ?? { text: '' }, context);
