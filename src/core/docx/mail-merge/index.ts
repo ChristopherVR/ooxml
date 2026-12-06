@@ -59,5 +59,10 @@ export async function mergeFields(
 	return merge(...args);
 }
 
-/** Formats a number with a Word `\#` number picture, as MERGEFIELD and `=` fields show it. */
-export { formatMergeNumber } from './number-picture';
+/**
+ * Loads the formatter of Word `\#` number pictures, as MERGEFIELD and `=` fields show them;
+ * the number engine loads only when a field asks for it.
+ */
+export async function loadNumberPicture(): Promise<(value: number, picture: string) => string> {
+	return (await import('./number-picture')).formatMergeNumber;
+}

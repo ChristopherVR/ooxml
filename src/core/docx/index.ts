@@ -240,6 +240,14 @@ export {
 	type FieldPageLookup,
 } from './computed-fields';
 export { PAGE_FIELD_NAMES, pageFieldResult } from './page-field-result';
+export type { FormulaReferences } from './formula-table';
+
+/** Loads the table references of `=` formulas (ABOVE, LEFT, A1...), which Update Field reads. */
+export async function loadFormulaTableReferences(): Promise<
+	typeof import('./formula-table').formulaTableReferences
+> {
+	return (await import('./formula-table')).formulaTableReferences;
+}
 export { fieldHyperlink } from './hyperlink';
 export { docPropertyResult, fieldProperties } from './doc-property-field';
 export {

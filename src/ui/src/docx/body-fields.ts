@@ -1,7 +1,12 @@
 import type { Node } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
-import { fieldName, type DocumentModel, type FieldPageLookup } from 'ooxml-core/docx';
+import {
+	fieldName,
+	loadFormulaTableReferences,
+	type DocumentModel,
+	type FieldPageLookup,
+} from 'ooxml-core/docx';
 import { fieldPageLookup, layoutDocumentModel } from 'ooxml-core/docx/layout';
 import { editorFields, loadWordReferences, type EditorField } from 'ooxml-core/docx/ui';
 import { createCanvasMeasurer } from './canvas-measurer';
@@ -83,9 +88,14 @@ export async function updateBodyFields(
 		const loaded = references
 			? await Promise.all([import('./references/controller'), loadWordReferences()])
 			: undefined;
-		// A formula's `\#` number picture is formatted by the mail merge's number engine.
-		const pictures = (fields ?? editorFields(original)).some((field) => /\\#/.test(field.instr))
-			? (await import('ooxml-core/docx/mail-merge')).formatMergeNumber
+		// A formula's `\#` number picture is formatted by the mail merge's number engine, and
+		// its table references read the cells; both load only for a document that needs them.
+		const instructions = (fields ?? editorFields(original)).map((field) => field.instr);
+		const pictures = instructions.some((instr) => /\\#/.test(instr))
+			? await (await import('ooxml-core/docx/mail-merge')).loadNumberPicture()
+			: undefined;
+		const tables = instructions.some((instr) => instr.trim().startsWith('='))
+			? await loadFormulaTableReferences()
 			: undefined;
 		if (host.view() !== view || original !== view.state.doc || !view.editable) {
 			host.reportError(new Error(translate(locale, 'fieldUpdate.changed')));
@@ -104,6 +114,7 @@ export async function updateBodyFields(
 			pages,
 			now: new Date(),
 			...(pictures && { numberPicture: pictures }),
+			...(tables && { tableReferences: tables }),
 			...(fields && { ranges: fields.map((field) => field.result ?? field) }),
 		});
 		if (loaded) {

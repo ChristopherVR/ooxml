@@ -5,7 +5,6 @@
 import { COMPUTED_FIELD_NAMES } from './computed-fields';
 import { fieldName } from './field-runs';
 import { formulaFieldResult } from './formula-field';
-import { isTableReference } from './formula-table';
 import type { Block, Paragraph } from './model';
 import { PAGE_FIELD_NAMES } from './page-field-result';
 
@@ -97,8 +96,11 @@ function visitParagraphs(blocks: readonly Block[], visit: (paragraph: Paragraph)
 /** A formula this package does not evaluate: one reading bookmarks, or one it cannot parse. */
 const FORMULA_REFERENCES = '= (bookmark references)';
 
-/** Stands in for the cells of a table, to tell whether a formula is one an update evaluates. */
-const anyTable = (name: string) => (isTableReference(name) ? [1] : undefined);
+/** Stands in for the cells of a table (ABOVE, A1, A1:B2...), to tell what an update evaluates. */
+const anyTable = (name: string) =>
+	/^(?:ABOVE|BELOW|LEFT|RIGHT|[A-Z]{1,2}\d{1,4}(?::[A-Z]{1,2}\d{1,4})?)$/.test(name)
+		? [1]
+		: undefined;
 
 /** The name a field is listed under: `=` formulas by whether this package evaluates them. */
 function listedName(instr: string): string {

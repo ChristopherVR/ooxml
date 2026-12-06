@@ -22,7 +22,7 @@ import { fieldTokens } from './field-instruction';
 import { pageReferenceBookmark } from './page-reference-field';
 import { textBoxBookmarks } from './text-box-bookmarks';
 import { ZERO_DIVIDE_ERROR, formulaFieldResult, type NumberPictureFormat } from './formula-field';
-import { formulaTableReferences } from './formula-table';
+import type { FormulaReferences } from './formula-table';
 import type { ListNumberFields } from './list-number-fields';
 import { computeListNumbering } from './numbering-format';
 import { symbolFieldResult } from './symbol-field';
@@ -156,6 +156,10 @@ export function computedFields(
 		now?: Date;
 		/** Formats `\#` number pictures of formulas, which keep their result without it. */
 		numberPicture?: NumberPictureFormat;
+		/** The table references of formulas (`formulaTableReferences`), read only for `errors`. */
+		tableReferences?: (
+			blocks: readonly Block[],
+		) => (paragraph: Paragraph) => FormulaReferences | undefined;
 	} = {},
 ): ComputedFields {
 	let properties: DocumentPropertySet | undefined;
@@ -163,7 +167,7 @@ export function computedFields(
 	let listNumbers: ListNumberFields | undefined;
 	let bookmarks: Set<string> | undefined;
 	let sequences: ReturnType<typeof sequenceFieldResults> | undefined;
-	let tables: ReturnType<typeof formulaTableReferences> | undefined;
+	let tables: ((paragraph: Paragraph) => FormulaReferences | undefined) | undefined;
 	return {
 		result(field, paragraph) {
 			const name = normalizedFieldName(field.instr);
@@ -234,9 +238,10 @@ export function computedFields(
 			}
 			if (name === '=') {
 				// Word recalculates a formula over table cells only when asked, as it does any field.
-				const references = options.errors
-					? (tables ??= formulaTableReferences(model.blocks))(paragraph)
-					: undefined;
+				const references =
+					options.errors && options.tableReferences
+						? (tables ??= options.tableReferences(model.blocks))(paragraph)
+						: undefined;
 				const text = formulaFieldResult(field.instr, references, options.numberPicture);
 				if (text === undefined || (text === ZERO_DIVIDE_ERROR && !options.errors)) return undefined;
 				return { text };

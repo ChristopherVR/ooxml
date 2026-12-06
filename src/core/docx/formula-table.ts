@@ -2,7 +2,7 @@
 // The table references of a Word `=` formula field (ECMA-376 Part 1, 17.16.3, "= (Formula)"):
 // ABOVE, BELOW, LEFT and RIGHT, which take the numbers next to the field's cell up to the first
 // cell without one, and A1-style cell references and ranges (columns by letter, rows from 1).
-import { cellSourceBlocks } from './cell-blocks';
+// It imports nothing at run time: Update Field loads it (`loadFormulaTableReferences`).
 import type { Block, Paragraph, Table, TableCell } from './model';
 
 /** Resolves a reference of a formula to its numbers; undefined for a name it does not know. */
@@ -26,7 +26,7 @@ function cellText(cell: TableCell): string {
 						parts.push(run.text);
 				}
 	};
-	visit(cellSourceBlocks(cell));
+	visit(cell.sourceBlocks ?? cell.paragraphs);
 	return parts.join('');
 }
 
@@ -37,7 +37,7 @@ export function cellNumber(text: string): number | undefined {
 	if (negative) value = value.slice(1, -1);
 	const percent = value.endsWith('%');
 	if (percent) value = value.slice(0, -1);
-	if (!/^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(value)) return undefined;
+	if (!/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) return undefined;
 	const number = Number(value) * (negative ? -1 : 1);
 	return percent ? number / 100 : number;
 }
@@ -76,10 +76,6 @@ function adjacentNumbers(cells: readonly (TableCell | undefined)[]): number[] {
 }
 
 const CELL_RANGE = /^([A-Z]{1,2})(\d{1,4})(?::([A-Z]{1,2})(\d{1,4}))?$/;
-
-/** Whether `name` is a table reference a formula may use: a direction, a cell or a range. */
-export const isTableReference = (name: string): boolean =>
-	['ABOVE', 'BELOW', 'LEFT', 'RIGHT'].includes(name) || CELL_RANGE.test(name);
 
 const columnIndex = (letters: string) =>
 	[...letters].reduce((total, letter) => total * 26 + letter.charCodeAt(0) - 64, 0) - 1;
@@ -139,10 +135,11 @@ export function formulaTableReferences(
 			if (block.type !== 'table') continue;
 			block.rows.forEach((row, r) =>
 				row.forEach((cell, c) => {
-					const contents = cellSourceBlocks(cell);
-					for (const item of contents)
-						if (item.type === 'paragraph') found.set(item.id, { table: block, row: r, cell: c });
-					visit(contents);
+					const at = { table: block, row: r, cell: c };
+					for (const paragraph of cell.paragraphs) found.set(paragraph.id, at);
+					for (const item of cell.sourceBlocks ?? [])
+						if (item.type === 'paragraph') found.set(item.id, at);
+					visit(cell.sourceBlocks ?? []);
 				}),
 			);
 		}

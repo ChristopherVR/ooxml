@@ -69,7 +69,11 @@ describe('formula table references', () => {
 	});
 
 	it('sums ABOVE up to the header, by grid column, with a number picture', () => {
-		const fields = computedFields(model(), { errors: true, numberPicture: formatMergeNumber });
+		const fields = computedFields(model(), {
+			errors: true,
+			numberPicture: formatMergeNumber,
+			tableReferences: formulaTableReferences,
+		});
 		const result = (row: number, column: number, instr: string) =>
 			fields.result({ from: 0, instr }, paragraphOf(row, column))?.text;
 		expect(result(5, 1, '=SUM(ABOVE) \\# "#,##0.00"')).toBe('5,300.00');
@@ -78,7 +82,7 @@ describe('formula table references', () => {
 	});
 
 	it('keeps the saved result until an update asks, as Word does', () => {
-		const fields = computedFields(model());
+		const fields = computedFields(model(), { tableReferences: formulaTableReferences });
 		expect(fields.result({ from: 0, instr: '=SUM(ABOVE)' }, paragraphOf(5, 1))).toBeUndefined();
 	});
 

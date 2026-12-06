@@ -13,6 +13,7 @@ import {
 	withFieldCodeFormatting,
 	type DocumentModel,
 	type FieldPageLookup,
+	type FormulaReferences,
 	type Paragraph,
 	type StyleRefSource,
 	type TextRun,
@@ -385,6 +386,10 @@ export interface FieldUpdateOptions {
 	ranges?: readonly { from: number; to: number }[];
 	/** Formats the `\#` number pictures of formulas (the mail merge's `formatMergeNumber`). */
 	numberPicture?: (value: number, picture: string) => string;
+	/** The table references of formulas (`loadFormulaTableReferences`). */
+	tableReferences?: (
+		blocks: readonly DocumentModel['blocks'][number][],
+	) => (paragraph: Paragraph) => FormulaReferences | undefined;
 }
 
 interface FieldScope extends FieldUpdateOptions {
@@ -415,6 +420,7 @@ function refreshPass(
 					...(scope.pages && { pages: scope.pages }),
 					...(scope.now && { now: scope.now }),
 					...(scope.numberPicture && { numberPicture: scope.numberPicture }),
+					...(scope.tableReferences && { tableReferences: scope.tableReferences }),
 				})
 			: undefined;
 	const computes = (name: string) =>

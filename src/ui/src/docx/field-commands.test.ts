@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
 	createDocument,
 	loadDocx,
+	loadFormulaTableReferences,
 	saveDocx,
 	type DocumentModel,
 	type TextRun,
@@ -141,9 +142,15 @@ describe('Update Field (F9) on a selection', () => {
 		];
 		const view = mount(model);
 		const all = editorFields(view.state.doc).map((field) => field.result!);
-		const { formatMergeNumber } = await import('ooxml-core/docx/mail-merge');
+		const formatMergeNumber = await (
+			await import('ooxml-core/docx/mail-merge')
+		).loadNumberPicture();
 		expect(
-			updateFields(view, () => undefined, model, { ranges: all, numberPicture: formatMergeNumber }),
+			updateFields(view, () => undefined, model, {
+				ranges: all,
+				numberPicture: formatMergeNumber,
+				tableReferences: await loadFormulaTableReferences(),
+			}),
 		).toBe(true);
 		expect(view.state.doc.textContent).toBe('Amount1,800.00450.002,250.00');
 		view.destroy();

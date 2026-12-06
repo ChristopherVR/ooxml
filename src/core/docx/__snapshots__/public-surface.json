@@ -415,6 +415,7 @@
 	"loadDocx",
 	"loadDocxChartPainter",
 	"loadDocxDiagramPreview",
+	"loadFormulaTableReferences",
 	"loadWordHyphenation",
 	"matchesFormatCriteria",
 	"matchesParagraphFormat",
