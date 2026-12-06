@@ -19,14 +19,15 @@ const CONTROL_CHARACTERS = new RegExp(
 /**
  * The width (grid pixels) a single-line cell text covers from the edge it is aligned to: the
  * padding and indent before it, none after it, as Excel lets text reach the next cell as soon as
- * its glyphs pass the cell edge. Centred text covers its own width.
+ * its glyphs pass the cell edge. Centred text takes the same padding, split between its sides:
+ * Excel prints it into the next column once it leaves less than 2 px of the printed column.
  */
 export function overflowTextWidth(view: CellView, fonts: PdfFontSet): number {
 	const { family, sizePx: size, bold, italic } = view.font;
 	const text = view.text.replace(CONTROL_CHARACTERS, '');
 	const width = staticPdfText(text, { family, size, bold, italic }, fonts).width;
 	return view.hAlign === 'center' || view.hAlign === 'centerContinuous'
-		? width
+		? width + TEXT_PADDING
 		: width + TEXT_PADDING + view.indentPx;
 }
 
