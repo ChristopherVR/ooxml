@@ -1,6 +1,7 @@
 import * as Y from 'yjs';
 import { mergeSnapshotMaps, mergeSnapshotValue, snapshotEqual } from '../../collab/merge-values';
 import { mergeOpcSnapshots, type SnapshotMergeResult } from '../../opc/merge-snapshots';
+import { readShownVba } from '../../opc/vba-sign';
 import { loadXlsx } from '../read/load';
 import { readZipParts, SourceIndex } from '../read/package';
 import { saveXlsx } from '../write/save';
@@ -86,7 +87,26 @@ export async function mergeWorkbookSnapshots(
 			if (value === undefined) delete workbook.properties[key];
 			else workbook.properties[key] = value;
 		}
-		workbook.source = { parts: await readZipParts(opaque.bytes) };
+		const parts = await readZipParts(opaque.bytes);
+		workbook.source = { parts };
+		// The macros are described from the merged package, whose parts the save writes, never from
+		// the snapshot the model's residual came from; and a project is trusted only when that
+		// snapshot trusted it too, so a merge never makes runnable what neither side declared.
+		const source = new SourceIndex(parts);
+		const book = source.workbookPart();
+		const { vba } = book
+			? await readShownVba(
+					book,
+					source.contentType(book),
+					source.rels(book).values(),
+					parts.keys(),
+					(opc) => opc.mapPackageReader(parts),
+					'workbook',
+				)
+			: {};
+		if (!vba) delete workbook.vba;
+		else if (!vba.trusted || !workbook.vba?.trusted) workbook.vba = { ...vba, trusted: false };
+		else workbook.vba = vba;
 		if (formulas) {
 			workbook.valuesStale = true;
 			workbook.fullCalcOnLoad = true;
