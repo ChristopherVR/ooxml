@@ -45,7 +45,9 @@ export function themeFontTarget(
 	reference: ThemeFontReference,
 	slot: ThemeFontScript,
 ): 'latin' | 'eastAsia' | 'complexScript' {
-	if (reference === 'major' || reference === 'minor') {
+	// Word 16 reads an `*Ascii` token in the East Asian or complex-script slot as that slot's
+	// theme face (`+Headings Asian`, `+Body CS`); `*HAnsi` stays Latin in every slot.
+	if (reference === 'major' || reference === 'minor' || reference.endsWith('Ascii')) {
 		return slot === 'cs' ? 'complexScript' : slot === 'eastAsia' ? 'eastAsia' : 'latin';
 	}
 	if (reference.endsWith('Bidi')) return 'complexScript';
