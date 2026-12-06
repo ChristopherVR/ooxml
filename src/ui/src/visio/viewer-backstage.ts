@@ -47,7 +47,9 @@ export interface BackstageHost {
 	load(source: VsdxSource): Promise<void>;
 	createBlankDrawing(): Promise<void>;
 	createFromTemplate(template: VisioTemplateId): Promise<void>;
-	exportVsdx(): { bytes: Uint8Array; dirty: boolean };
+	exportVsdx():
+		| { bytes: Uint8Array; dirty: boolean }
+		| Promise<{ bytes: Uint8Array; dirty: boolean }>;
 	exportSvg(): { svg: string; pageIndex: number };
 	/**
 	 * A vector PDF of the chosen foreground pages with its per-page report, or a PNG of the
@@ -359,7 +361,7 @@ export class ViewerBackstage {
 	}
 	async #downloadCopy(): Promise<void> {
 		try {
-			const result = this.host.exportVsdx();
+			const result = await this.host.exportVsdx();
 			const extension = await savedDrawingExtension(this.host.fileName(), result.bytes);
 			this.#save(
 				new Blob([new Uint8Array(result.bytes)], { type: 'application/vnd.ms-visio.drawing' }),
@@ -380,7 +382,7 @@ export class ViewerBackstage {
 		this.#saving = true;
 		try {
 			const revision = this.host.revision?.();
-			const { bytes } = this.host.exportVsdx();
+			const { bytes } = await this.host.exportVsdx();
 			this.hide();
 			let last: DocumentSaveProgress | undefined;
 			const name = await saveDrawingToStorage(storage, bytes, this.host.fileName(), (progress) => {

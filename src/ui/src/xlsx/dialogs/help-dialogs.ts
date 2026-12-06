@@ -83,7 +83,6 @@ export const UNSUPPORTED_FEATURES = [
 	'External formula services: CUBE*, WEBSERVICE, STOCKHISTORY, RTD, IMAGE, COPILOT, TRANSLATE and DETECTLANGUAGE',
 	'IMAGE requires a host image fetcher. Linked data refresh is unavailable.',
 	'Authoring artistic picture effects and removing picture backgrounds',
-	'Macros (VBA is kept in the file but never run or listed)',
 	'The View > Window group (New Window, Arrange All, Side by Side): one window per workbook',
 	'Microsoft Forms response synchronization and Microsoft Marketplace add-in execution',
 	'Running Power Query (M) queries',

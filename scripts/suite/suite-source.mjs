@@ -60,6 +60,7 @@ export function sourceOf(root, id) {
 }
 
 const COMMAND_LOCALE = /[\\/]xlsx[\\/]ui[\\/]locales[\\/](en|fr|de|es|zh-CN)[\\/]commands\.ts$/;
+const VBA_WORKER_PLACEHOLDER = /[\\/]vba[\\/]worker-source[\\/]bundled\.ts$/;
 
 /** Excel's flattened command tables per language, as `xlsxCommandLocales` writes them. */
 async function commandTables(root, esbuild) {
@@ -101,6 +102,10 @@ export function packageSources(root) {
 			return sourceOf(root, id)?.replaceAll('\\', '/');
 		},
 		async load(id) {
+			if (VBA_WORKER_PLACEHOLDER.test(id)) {
+				const built = join(root, 'src/core/dist/vba/worker-source/index.mjs').replaceAll('\\', '/');
+				return `export { VBA_WORKER_SOURCE as bundledWorkerSource } from ${JSON.stringify(built)};`;
+			}
 			if (id.endsWith('.css?raw')) {
 				const css = await readFile(id.slice(0, -'?raw'.length), 'utf8');
 				const { code } = await esbuild.transform(css, { loader: 'css', minify: true });

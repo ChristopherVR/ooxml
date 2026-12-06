@@ -60,6 +60,7 @@ import type { EditorThemeMode, XlsxTheme } from './theme';
 import type { ExcelCustomization } from 'ooxml-core/xlsx/ui';
 import { provideContextMenuHost } from './context-menu/host-api';
 import { openWorkflow, workflowAvailable } from './host-open';
+import { ProductVba } from '../vba/product';
 import {
 	EMPTY_EXCEL_CUSTOMIZATION,
 	provideCustomization,
@@ -75,6 +76,8 @@ export interface ShellHooks {
 }
 
 export class EditorCore {
+	readonly vba: ProductVba;
+	vbaNotices?: HTMLElement;
 	workbook: Workbook | undefined;
 	session: EditSession | undefined;
 	activeSheet = 0;
@@ -155,6 +158,28 @@ export class EditorCore {
 	}
 
 	constructor(readonly host: HTMLElement) {
+		this.vba = new ProductVba(host, () =>
+			host.shadowRoot && this.vbaNotices && this.workbook
+				? {
+						product: 'excel',
+						appName: 'Microsoft Excel',
+						dialogs: host.shadowRoot,
+						notices: this.vbaNotices,
+						fileName: () => this.fileName,
+						locale: () => this.locale,
+						readOnly: () => this.readOnly || !!this.collab.wanted,
+						documentModules: () => [
+							'ThisWorkbook',
+							...(this.workbook?.sheets ?? []).map((_, index) => `Sheet${index + 1}`),
+						],
+						onChange: () => {
+							this.dirty.set(true);
+							if (this.workbook) emit(host, 'workbook-change', { workbook: this.workbook });
+						},
+						onNotice: (message) => this.shell?.toast(message, 'warning'),
+					}
+				: null,
+		);
 		this.dirty = new DirtyState((dirty) => {
 			emit(host, 'dirty-change', { dirty });
 			this.requestRender();
@@ -309,6 +334,7 @@ export class EditorCore {
 		workbook: Workbook | undefined,
 		{ calculate = true }: { calculate?: boolean } = {},
 	): boolean {
+		this.vba.document();
 		this.loading = false;
 		// The room is bound to the old edit session: leave it, and rejoin below only when the host
 		// asked for sharing declaratively (the `collaboration` property).

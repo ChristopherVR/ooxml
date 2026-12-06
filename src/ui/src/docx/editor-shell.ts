@@ -297,7 +297,9 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 		shell.chartFormat.element,
 		core.formatDialogs.restrictEditingPane,
 	);
-	frame.append(toolbar, shell.searchPanel.element, body);
+	const vbaNotices = document.createElement('div');
+	shell.vbaNotices = vbaNotices;
+	frame.append(toolbar, vbaNotices, shell.searchPanel.element, body);
 	const chrome = createChrome(core, api);
 	shell.chrome = chrome;
 	chrome.mount(frame, toolbar);

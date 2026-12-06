@@ -159,7 +159,12 @@ export function buildViewPanel(doc: Document, panel: HTMLElement): void {
 				}),
 			]),
 			group(doc, 'Macros', [
-				command(doc, { id: 'macros', label: 'Macros', icon: 'visioMacros', unsupported: MACROS }),
+				command(doc, {
+					id: 'macros',
+					label: 'Macros',
+					icon: 'visioMacros',
+					action: { type: 'macros' },
+				}),
 				command(doc, { id: 'add-ons', label: 'Add-Ons', icon: 'settings', unsupported: MACROS }),
 			]),
 		]),

@@ -342,6 +342,7 @@ export const deRibbon: RibbonStrings = {
 	Portrait: 'Hochformat',
 	Landscape: 'Querformat',
 	Zoom: 'Zoom',
+	Macros: 'Makros',
 	'Zoom dialog': 'Zoom-Dialog',
 	Inherit: 'Vererbt',
 	'Direction: inherit': 'Richtung: vererbt',

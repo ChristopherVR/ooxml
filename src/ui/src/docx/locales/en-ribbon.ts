@@ -333,6 +333,7 @@ export const enRibbon = {
 	Portrait: 'Portrait',
 	Landscape: 'Landscape',
 	Zoom: 'Zoom',
+	Macros: 'Macros',
 	'Zoom dialog': 'Zoom dialog',
 	Inherit: 'Inherit',
 	'Direction: inherit': 'Direction: inherit',

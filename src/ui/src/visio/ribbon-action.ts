@@ -173,6 +173,7 @@ export type VisioLayoutAction =
 	| { type: 'help'; topic: 'help' | 'training' };
 /** Every command the Visio ribbon, status bar or a shortcut can raise, as a `ribbon-action` event. */
 export type VisioRibbonAction =
+	| { type: 'macros' }
 	| VisioFormattingAction
 	| VisioSwimlaneAction
 	| VisioOrgChartAction

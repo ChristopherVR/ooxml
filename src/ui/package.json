@@ -84,6 +84,11 @@
 			"import": "./dist/vba/host.js",
 			"default": "./dist/vba/host.js"
 		},
+		"./vba/product": {
+			"types": "./dist/vba/product.d.ts",
+			"import": "./dist/vba/product.js",
+			"default": "./dist/vba/product.js"
+		},
 		"./teams": {
 			"types": "./dist/teams/index.d.ts",
 			"import": "./dist/teams.js",

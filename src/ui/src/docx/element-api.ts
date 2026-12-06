@@ -342,7 +342,11 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 			await pending;
 			if (generation !== core.loadGeneration) return loaded ? loaded.save(model) : saveDocx(model);
 		}
-		return saveEditorModel(core, currentModel(core));
+		return core.vba.save(await saveEditorModel(core, currentModel(core)));
+	}
+
+	get macroSaveExtension(): string | undefined {
+		return this.core.vba.savedExtension;
 	}
 
 	/** The saved document as a Blob. Does not change `dirty`; call `markClean()` after persisting it. */

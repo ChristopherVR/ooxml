@@ -5,6 +5,7 @@
 // runs nothing: running macros is `ooxml-core/vba/run` (the page) and `ooxml-core/vba/worker`.
 export { VbaModelError, type VbaModelErrorCode } from './errors';
 export { DEFAULT_VBA_MODEL_LIMITS, resolveVbaModelLimits, type VbaModelLimits } from './limits';
+export { highlightVbaCode, type VbaHighlightRange } from './highlight';
 export {
 	listVbaProcedures,
 	type VbaAutoExecInfo,

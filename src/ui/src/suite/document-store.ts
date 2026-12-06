@@ -43,7 +43,11 @@ export interface SuiteDocument {
 export function suiteFileKind(name: string): SuiteFileKind {
 	const ext = name.split('.').pop()?.toLowerCase();
 	if (ext === 'docx' || ext === 'xlsx' || ext === 'pptx' || ext === 'vsdx') return ext;
-	throw new Error('Choose a .docx, .xlsx, .pptx or .vsdx file');
+	if (ext === 'docm') return 'docx';
+	if (ext === 'xlsm') return 'xlsx';
+	if (ext === 'pptm') return 'pptx';
+	if (ext === 'vsdm') return 'vsdx';
+	throw new Error('Choose a Word, Excel, PowerPoint or Visio document.');
 }
 
 /** Derive synchronization state for every writer, including assistant edits and version restores. */

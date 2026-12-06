@@ -515,6 +515,11 @@ Hyperlinks and in-product help links open only when the reader follows them.
 
 ## VBA macros (`ooxml-core/vba`, `ooxml-ui/vba/host`)
 
+The suite stores macro-enabled files in the same per-profile IndexedDB document library as its
+other Office files. Saving keeps VBA source in the document package. Enable Content grants consent
+for the open document session only. Hosts can set `disable-macros` on embedded editors to turn off
+the VBA interface and execution.
+
 Reading, listing and editing a document's VBA project (`ooxml-core/vba`) happens in memory and
 makes no request. Running a macro makes none either:
 

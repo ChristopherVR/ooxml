@@ -35,6 +35,10 @@ export function routeRibbonAction(
 	action: RibbonAction,
 	opener?: HTMLElement,
 ): void {
+	if (action.type === 'macros') {
+		void core.vba.open('macros');
+		return;
+	}
 	if (
 		((action.type === 'formatDialog' && action.kind === 'tableProperties') ||
 			(action.type === 'tableTab' && action.key === 'margins')) &&

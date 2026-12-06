@@ -4,6 +4,11 @@ import { isLocked, lockInput, takeComposed, takeQueued } from './session-lock.js
 import { deepActive, focusPlace, holds, returnFocus } from './focus-place.js';
 import { displayLanguage, onSettings } from './settings.js';
 
+function savedName(session) {
+	const extension = session.editor.savedExtension?.();
+	return extension ? session.doc.name.replace(/\.[^./\\]+$/, `.${extension}`) : session.doc.name;
+}
+
 /**
  * One live editor per document id. Save operations are serialized per session. A session whose
  * editor shows the assistant's suggestions (`preview`, see {@link SuiteSessions.setPreview}) is
@@ -87,6 +92,7 @@ export class SuiteSessions {
 			const changes = [];
 			let next = {
 				...s.doc,
+				name: savedName(s),
 				bytes,
 				revision: s.doc.revision + 1,
 				modified: Date.now(),
@@ -132,7 +138,8 @@ export class SuiteSessions {
 				}
 				s.doc = child;
 				s.saved = version;
-				s.editor.clean?.();
+				s.node.setAttribute('aria-label', child.name);
+				s.editor.clean?.(child.name);
 				for (const change of changes)
 					if (change.document.id !== id) await this.reload(change.document);
 			} finally {
@@ -176,7 +183,8 @@ export class SuiteSessions {
 		const unlock = this.lock([id]);
 		try {
 			await session.editor.flush?.();
-			return { ...session.doc, bytes: await session.editor.save() };
+			const bytes = await session.editor.save();
+			return { ...session.doc, name: savedName(session), bytes };
 		} finally {
 			unlock();
 		}

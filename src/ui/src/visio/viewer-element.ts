@@ -115,6 +115,7 @@ import { exportPagePng } from './viewer-export';
 import { pdfOptionsFor } from './viewer-pdf-options';
 import type { PdfFontFile } from 'ooxml-core/pdf/write';
 import { applyHostRibbonTabs } from '../embedding/host-ribbon-tabs';
+import { ProductVba } from '../vba/product';
 import {
 	createPrintSnapshot,
 	type CurrentPagePrintSnapshotOptions,
@@ -124,7 +125,10 @@ import {
 const BaseElement = (
 	typeof HTMLElement === 'undefined' ? class {} : HTMLElement
 ) as typeof HTMLElement;
+
 export class VisioViewerElement extends BaseElement {
+	readonly #vba: ProductVba;
+	#vbaDirty = false;
 	/** False while the drawing cannot be edited: `canEdit`, `readOnly`, a `viewer` role or `capabilities.edit`. */
 	get canEdit(): boolean {
 		return this.controller.canEdit;
@@ -356,7 +360,35 @@ export class VisioViewerElement extends BaseElement {
 		applyKeyTips(ribbon);
 		this.#titleBar = createTitleBar(document);
 		this.#signatures = createSignatureChrome(document, () => this.#backstage.show('info'));
-		workspace.before(this.#titleBar, ribbon, this.#findBar, this.#signatures.notice);
+		const vbaNotices = document.createElement('div');
+		workspace.before(this.#titleBar, ribbon, this.#findBar, this.#signatures.notice, vbaNotices);
+		this.#vba = new ProductVba(this, () =>
+			this.controller.state.edit.sourceAvailable
+				? {
+						product: 'visio',
+						appName: 'Microsoft Visio',
+						dialogs: this.#root,
+						notices: vbaNotices,
+						fileName: () => this.#fileName,
+						locale: () => this.#locale(),
+						readOnly: () => !this.canEdit || !!this.collaboration,
+						onChange: () => {
+							this.#vbaDirty = true;
+							this.dispatchEvent(
+								new CustomEvent('document-change', {
+									detail: { document: this.document, dirty: true, kind: 'vba' },
+									bubbles: true,
+									composed: true,
+								}),
+							);
+						},
+						onNotice: (message) => {
+							this.#announcement = message;
+							this.#status.textContent = message;
+						},
+					}
+				: null,
+		);
 		workspace.prepend(createShapesStrip(document), createShapesWindow(document));
 		workspace.append(createPanZoom(document), createSizePosition(document));
 		this.#root.append(
@@ -454,6 +486,7 @@ export class VisioViewerElement extends BaseElement {
 		});
 		this.#presentation = new ViewerPresentation(this.#root, this.controller);
 		this.#commands = new ViewerCommands({
+			macros: () => void this.#vba.open('macros'),
 			blocked: (action) => visioActionBlocked(this.#custom.resolved, action),
 			root: this.#root,
 			viewport: this.#viewport,
@@ -540,7 +573,7 @@ export class VisioViewerElement extends BaseElement {
 			load: (source) => this.load(source),
 			createBlankDrawing: () => this.createBlankDrawing(),
 			createFromTemplate: (template) => this.createFromTemplate(template),
-			exportVsdx: () => this.controller.exportVsdx(),
+			exportVsdx: () => this.saveDrawing(),
 			// A downloaded copy exists as a file: the AutoRecover copy has done its job.
 			downloaded: () => this.#recover.saved(),
 			exportSvg: () => this.exportSvg(),
@@ -560,6 +593,8 @@ export class VisioViewerElement extends BaseElement {
 			},
 			closeDocument: () => {
 				this.#fileName = '';
+				this.#vbaDirty = false;
+				this.#vba.document();
 				this.#forgetOpenedFile();
 				this.controller.setDocument(null);
 			},
@@ -756,6 +791,17 @@ export class VisioViewerElement extends BaseElement {
 		if (this.#disposed || token !== this.#loadToken) return;
 		this.#fileName =
 			typeof File !== 'undefined' && source instanceof File ? source.name : (fileName ?? '');
+		const vba = this.document?.vba;
+		this.#vbaDirty = false;
+		this.#vba.document(
+			vba?.hasProject || vba?.suspicious
+				? {
+						bytes: () => (source instanceof Blob ? source.arrayBuffer() : source),
+						suspicious: vba.suspicious,
+					}
+				: undefined,
+			true,
+		);
 		// Said once it opens, not on the first refused edit: the drawing is read-only here.
 		const tooLarge = editSizeLimit(this.controller.state.document);
 		if (tooLarge)
@@ -831,6 +877,8 @@ export class VisioViewerElement extends BaseElement {
 		)
 			return;
 		this.#fileName = 'New drawing.vsdx';
+		this.#vbaDirty = false;
+		this.#vba.document();
 		this.#backstage.hide();
 		this.#render(this.controller.state);
 	}
@@ -935,6 +983,20 @@ export class VisioViewerElement extends BaseElement {
 		this.#assertAlive();
 		return this.controller.exportVsdx();
 	}
+
+	/** Saves the drawing with any edits from the VBA editor. */
+	async saveDrawing(): Promise<ReturnType<ViewerController['exportVsdx']>> {
+		const drawing = this.exportVsdx();
+		return {
+			...drawing,
+			dirty: drawing.dirty || this.#vbaDirty,
+			bytes: await this.#vba.save(drawing.bytes),
+		};
+	}
+
+	get macroSaveExtension(): string | undefined {
+		return this.#vba.savedExtension;
+	}
 	/** Start Visio's Presentation Mode on the current foreground page (F5). */
 	startPresentation(): void {
 		this.#assertAlive();
@@ -994,6 +1056,7 @@ export class VisioViewerElement extends BaseElement {
 		return result;
 	}
 	destroy(): void {
+		this.#vba.destroy();
 		if (this.#disposed) return;
 		this.#disposed = true;
 		this.#share.stop();
@@ -1103,6 +1166,7 @@ export class VisioViewerElement extends BaseElement {
 		if (!this.hasAttribute('status-bar') && savedTheme) this.statusBar = savedTheme;
 		if (this.#suspended) this.#disposeInputs = this.#wireInputs();
 		this.#suspended = false;
+		this.#vba.mount();
 		this.#stopFontEvents?.();
 		// Faces that finish loading, and host fonts any editor of the page adds or removes.
 		this.#stopFontEvents = onFontSetChange(this.ownerDocument.fonts, this.#fontsChanged);
@@ -1113,6 +1177,7 @@ export class VisioViewerElement extends BaseElement {
 	}
 	disconnectedCallback(): void {
 		if (!this.#disposed) {
+			this.#vba.dispose();
 			this.#suspended = true;
 			this.#disposeInputs();
 			this.#stopFontEvents?.();

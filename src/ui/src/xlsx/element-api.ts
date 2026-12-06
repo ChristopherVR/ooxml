@@ -153,6 +153,10 @@ export class XlsxEditorApi extends HTMLElementBase {
 		return saveBytes(this.core, format);
 	}
 
+	get macroSaveExtension(): string | undefined {
+		return this.core.vba.savedExtension;
+	}
+
 	/** The workbook as an .xlsx Blob. Does not clear `dirty`; call `markClean()` after persisting. */
 	save(): Promise<Blob> {
 		return saveBlob(this.core);
@@ -160,10 +164,14 @@ export class XlsxEditorApi extends HTMLElementBase {
 
 	/** Saves and downloads in the browser, then marks the workbook clean. */
 	async download(name?: string): Promise<void> {
-		const fileName =
+		const provisionalName =
 			name ??
 			withExtension(this.core.fileName, saveExtension(this.core.fileName, this.core.workbook));
-		downloadBytes(this.ownerDocument, await this.saveBytes(saveFormat(fileName)), fileName);
+		const format = saveFormat(provisionalName);
+		const bytes = await this.saveBytes(format);
+		const extension = format === 'xlsx' ? this.core.vba.savedExtension : undefined;
+		const fileName = extension ? withExtension(provisionalName, extension) : provisionalName;
+		downloadBytes(this.ownerDocument, bytes, fileName);
 		this.markClean();
 	}
 

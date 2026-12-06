@@ -104,6 +104,7 @@ export class XlsxEditorElement extends XlsxEditorApi {
 			if (this.addIns.length) this.shell.ribbon.setAddIns(this.addIns);
 		}
 		this.shell.ribbon.connect();
+		this.core.vba.mount();
 		this.stopAddIns = watchExcelAddIns(this.core.ctx);
 		if (firstMount) this.core.requestRender();
 	}
@@ -132,6 +133,7 @@ export class XlsxEditorElement extends XlsxEditorApi {
 		this.leaving ??= setTimeout(() => {
 			this.leaving = undefined;
 			if (this.isConnected) return;
+			this.core.vba.dispose();
 			this.core.collab.park();
 			this.core.hostFonts.park();
 		});

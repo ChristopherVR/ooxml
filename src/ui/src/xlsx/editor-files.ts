@@ -127,6 +127,14 @@ export async function loadInto(
 			chrome,
 			deferCalculation,
 		);
+		if (workbook.vba?.hasProject || workbook.vba?.suspicious)
+			core.vba.document(
+				{
+					bytes: () => (password === undefined ? bytes : saveXlsx(workbook)),
+					suspicious: workbook.vba.suspicious,
+				},
+				true,
+			);
 		if (calculationStopped || stoppedOnPage)
 			core.shell?.toast(
 				core.ctx.t(
@@ -223,13 +231,16 @@ export async function saveBytes(
 	if (grid?.isEditing() && !grid.commitEdit())
 		throw new Error(core.ctx.t('Finish or cancel the current cell edit before saving.'));
 	// A plain package is written by the main entry; the format loader (CSV, password) loads on use.
-	if (format === 'xlsx' && core.savePassword === undefined) return saveXlsx(core.workbook);
+	if (format === 'xlsx') {
+		const password = core.savePassword;
+		const bytes = await core.vba.save(await saveXlsx(core.workbook));
+		if (password === undefined) return bytes;
+		const { encryptOoxmlPackage } = await import('ooxml-core/crypto');
+		return encryptOoxmlPackage(bytes, password);
+	}
 	const { saveWorkbook } = await import('ooxml-core/xlsx/load');
 	return saveWorkbook(core.workbook, format, {
 		sheetIndex: core.activeSheet,
-		...(format === 'xlsx' && core.savePassword !== undefined
-			? { password: core.savePassword }
-			: {}),
 		...(format === 'ods'
 			? {
 					ods: {
@@ -251,11 +262,14 @@ export const saveFormat = (fileName: string): 'xlsx' | 'ods' =>
 	saveExtension(fileName, undefined) === 'ods' ? 'ods' : 'xlsx';
 
 export async function saveBlob(core: EditorCore): Promise<Blob> {
-	return blobFor(
-		await saveBytes(core, saveFormat(core.fileName)),
-		withExtension(core.fileName, saveExtension(core.fileName, core.workbook)),
-	);
+	const format = saveFormat(core.fileName);
+	const bytes = await saveBytes(core, format);
+	return blobFor(bytes, withExtension(core.fileName, savedExtension(core, format)));
 }
+
+export const savedExtension = (core: EditorCore, format: 'xlsx' | 'ods'): string =>
+	(format === 'xlsx' ? core.vba.savedExtension : undefined) ??
+	saveExtension(core.fileName, core.workbook);
 
 /** Editors with a save pending; a Save or Save As meanwhile is ignored, not queued. */
 const saving = new WeakSet<EditorCore>();
@@ -285,6 +299,7 @@ async function saveDownload(
 	chrome?.setSaveState('saving');
 	try {
 		const bytes = await saveBytes(core, saveFormat(name));
+		name = withExtension(name, savedExtension(core, saveFormat(name)));
 		core.host.addEventListener('workbook-change', changed);
 		if (storage)
 			name = await saveToStorage(storage, bytes, {
@@ -399,7 +414,7 @@ export async function runFileCommand(
 				return downloadBytes(
 					core.host.ownerDocument,
 					await saveBytes(core, 'xlsx'),
-					withExtension(fileName ?? core.fileName, 'xlsx'),
+					withExtension(fileName ?? core.fileName, core.vba.savedExtension ?? 'xlsx'),
 				);
 			case 'exportCsv': {
 				const name = withExtension(fileName ?? core.fileName, 'csv');

@@ -335,6 +335,7 @@ export const frRibbon: RibbonStrings = {
 	Portrait: 'Portrait',
 	Landscape: 'Paysage',
 	Zoom: 'Zoom',
+	Macros: 'Macros',
 	'Zoom dialog': 'Boîte de dialogue Zoom',
 	Inherit: 'Hériter',
 	'Direction: inherit': 'Direction : hériter',

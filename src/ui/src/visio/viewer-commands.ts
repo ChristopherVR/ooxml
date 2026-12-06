@@ -52,6 +52,7 @@ import { ViewerTextFeatures } from './viewer-text-features';
 
 export type { CanvasTool } from './ribbon-action';
 interface CommandHost {
+	macros?(): void;
 	/** True when a host capability refuses the action (`customization.capabilities`). */
 	blocked?(action: VisioRibbonAction): boolean;
 	root: ShadowRoot;
@@ -356,6 +357,10 @@ export class ViewerCommands {
 	/** Run one typed action, exactly as a ribbon control or shortcut would. */
 	run(action: VisioRibbonAction): void {
 		if (this.host.blocked?.(action)) return;
+		if (action.type === 'macros') {
+			this.host.macros?.();
+			return;
+		}
 		routeRibbonAction(this.#targets, action);
 	}
 	wire(): () => void {

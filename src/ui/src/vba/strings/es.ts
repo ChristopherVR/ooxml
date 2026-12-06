@@ -121,6 +121,39 @@ export const vbaStringsEs: VbaUiStrings = {
 	autoExecTitle: 'Qué se ejecuta automáticamente',
 	autoExecIntro: 'Habilitar el contenido ejecuta enseguida estos procedimientos:',
 	autoExecNone: 'Nada se ejecuta automáticamente al habilitar el contenido.',
+	sessionNote:
+		'Los objetos del documento (Range, ActiveDocument, ActivePresentation, etc.) aún no están disponibles para las macros: el código que los usa se detiene con un error.',
+	macrosOff: 'Las macros están desactivadas en esta aplicación.',
+	enableToRun:
+		'Las macros están deshabilitadas. Seleccione Habilitar contenido en la barra de mensajes para ejecutarlas.',
+	projectLocked: 'El proyecto está bloqueado.',
+	projectUntrusted:
+		'Este archivo contiene código VBA que su tipo de archivo no declara, por lo que el código nunca se muestra ni se ejecuta.',
+	projectUnreadable:
+		'No se pudo leer el proyecto VBA, por lo que sus macros no se pueden mostrar ni ejecutar.',
+	errorTitle: 'Microsoft Visual Basic',
+	runtimeError: "Se ha producido el error '{number}' en tiempo de ejecución:\n\n{description}",
+	compileError: 'Error de compilación:\n\n{description}',
+	runStopped: 'La macro se detuvo: {message}',
+	editFailed: 'No se pudo realizar el cambio: {message}',
+	groupObjectsExcel: 'Microsoft Excel Objetos',
+	groupObjectsWord: 'Microsoft Word Objetos',
+	groupObjectsPowerPoint: 'Microsoft PowerPoint Objetos',
+	groupObjectsVisio: 'Objetos de Visio',
+	groupForms: 'Formularios',
+	groupModules: 'Módulos',
+	groupClassModules: 'Módulos de clase',
+	saveMacrosTitle: '¿Conservar las macros?',
+	saveMacrosMessage:
+		'Este archivo tiene ahora un proyecto VBA, que su tipo de archivo actual no puede contener. ¿Guardarlo como archivo habilitado para macros (.{extension})? Elija No para guardarlo sin las macros.',
+	noticeSignaturesRemoved: 'El proyecto VBA cambió, por lo que se quitó su firma digital.',
+	noticeMacroEnabled: 'El archivo se guardó como archivo habilitado para macros (.{extension}).',
+	noticeMacrosDropped: 'El archivo se guardó sin sus macros.',
+	securityTitle: 'Configuración de macros',
+	securityOn:
+		'Deshabilitar macros de VBA con notificación: un archivo se abre con sus macros deshabilitadas, que solo se ejecutan después de seleccionar Habilitar contenido en su barra de mensajes. La habilitación dura hasta que se cierra el archivo. Esta aplicación fija esta opción; no se puede cambiar aquí.',
+	securityOff:
+		'Deshabilitar macros de VBA sin notificación: esta aplicación ha desactivado las macros.',
 	iconCritical: 'Error',
 	iconQuestion: 'Pregunta',
 	iconExclamation: 'Advertencia',

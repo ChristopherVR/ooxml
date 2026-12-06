@@ -328,6 +328,7 @@ export class DocxEditorElement extends DocxEditorApi {
 			restoreWordDesignEffect(this.core, seed.effectName);
 		}
 		buildShell(this.core, this.shellApi);
+		this.core.vba.mount();
 		renderDocument(this.core);
 		if (this.shadowRoot) this.stopAddIns = watchWordAddIns(this.shadowRoot, this.core);
 		// A chart that arrived before the chart painter (pasted, or from a collaborator) repaints.
@@ -344,6 +345,7 @@ export class DocxEditorElement extends DocxEditorApi {
 		this.stopDiagramPreview?.();
 		this.stopDiagramPreview = undefined;
 		const { core } = this;
+		core.vba.dispose();
 		core.pages.views.disconnect();
 		core.mailings?.disconnect();
 		// Open popups listen on the document, which would keep this editor alive.
@@ -416,6 +418,8 @@ export class DocxEditorElement extends DocxEditorApi {
 			if (generation !== core.loadGeneration) return;
 			core.imageMedia.release();
 			this.replaceDocument(session.model, session, false);
+			if (session.vba?.hasProject || session.vba?.suspicious)
+				core.vba.document({ bytes: () => bytes, suspicious: session.vba.suspicious }, true);
 			core.shell.chrome?.setSaveState('saved');
 			if (this.isConnected) renderDocument(core);
 		} catch (cause) {
@@ -434,6 +438,11 @@ export class DocxEditorElement extends DocxEditorApi {
 	setLoadedDocument(session: LoadedDocument) {
 		this.assertDocumentReplaceable();
 		this.replaceDocument(session.model, session);
+		if (session.vba?.hasProject || session.vba?.suspicious)
+			this.core.vba.document(
+				{ bytes: () => session.save(session.model), suspicious: session.vba.suspicious },
+				true,
+			);
 		if (this.isConnected) renderDocument(this.core);
 		void refreshDocxWebfonts(this.core);
 		this.core.room.resume();
@@ -483,6 +492,7 @@ export class DocxEditorElement extends DocxEditorApi {
 	/** Swaps in a new model (and the session that produced it) and invalidates in-flight loads. */
 	private replaceDocument(model: DocumentModel, session?: LoadedDocument, bumpGeneration = true) {
 		const { core } = this;
+		core.vba.document();
 		core.mailings?.disconnect();
 		delete core.mailings;
 		this.removeAttribute('data-highlight-merge-fields');

@@ -124,6 +124,37 @@ export const vbaStringsEn = {
 	autoExecTitle: 'What runs automatically',
 	autoExecIntro: 'Enabling content runs these procedures at once:',
 	autoExecNone: 'Nothing runs automatically when content is enabled.',
+	// Macro sessions (products)
+	sessionNote:
+		'Document objects (Range, ActiveDocument, ActivePresentation and the like) are not available to macros yet: code that uses them stops with an error.',
+	macrosOff: 'Macros are turned off in this app.',
+	enableToRun: 'Macros are disabled. Select Enable Content on the message bar to run them.',
+	projectLocked: 'The project is locked.',
+	projectUntrusted:
+		'This file holds VBA code its file type does not declare, so the code is never shown or run.',
+	projectUnreadable: 'The VBA project could not be read, so its macros cannot be shown or run.',
+	errorTitle: 'Microsoft Visual Basic',
+	runtimeError: "Run-time error '{number}':\n\n{description}",
+	compileError: 'Compile error:\n\n{description}',
+	runStopped: 'The macro was stopped: {message}',
+	editFailed: 'The change could not be made: {message}',
+	groupObjectsExcel: 'Microsoft Excel Objects',
+	groupObjectsWord: 'Microsoft Word Objects',
+	groupObjectsPowerPoint: 'Microsoft PowerPoint Objects',
+	groupObjectsVisio: 'Visio Objects',
+	groupForms: 'Forms',
+	groupModules: 'Modules',
+	groupClassModules: 'Class Modules',
+	saveMacrosTitle: 'Keep the macros?',
+	saveMacrosMessage:
+		'This file now has a VBA project, which its current file type cannot hold. Save it as a macro-enabled file (.{extension})? Choose No to save it without the macros.',
+	noticeSignaturesRemoved: 'The VBA project changed, so its digital signature was removed.',
+	noticeMacroEnabled: 'The file was saved as a macro-enabled file (.{extension}).',
+	noticeMacrosDropped: 'The file was saved without its macros.',
+	securityTitle: 'Macro Settings',
+	securityOn:
+		'Disable VBA macros with notification: a file opens with its macros disabled, and they run only after you select Enable Content on its message bar. Enabling lasts until the file is closed. This app sets this; it cannot be changed here.',
+	securityOff: 'Disable VBA macros without notification: this app has turned macros off.',
 	// MsgBox icons (spoken, never shown)
 	iconCritical: 'Error',
 	iconQuestion: 'Question',

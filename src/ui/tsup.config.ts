@@ -96,6 +96,7 @@ export default defineConfig([
 			'xlsx-picture-compress-worker': 'src/xlsx/xlsx-picture-compress-worker.ts',
 			'mailings-recipient-worker': 'src/docx/mailings/mailings-recipient-worker.ts',
 			'vba/host': 'src/vba/host/index.ts',
+			'vba/product': 'src/vba/product.ts',
 		},
 		outDir: 'dist',
 		tsconfig: 'tsconfig.build.json',

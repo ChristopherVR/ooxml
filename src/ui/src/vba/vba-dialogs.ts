@@ -19,6 +19,7 @@ interface VbaBoxOptions {
 	/** Display locale of the captions (OK, Cancel, Yes...). */
 	locale?: string;
 	strings?: Partial<VbaUiStrings>;
+	signal?: AbortSignal;
 }
 
 export interface VbaMsgBoxOptions extends VbaBoxOptions {
@@ -50,6 +51,7 @@ export function showVbaMsgBox(
 		tag: 'office-ui-vba-msgbox',
 		define: defineVbaMsgBox,
 		host,
+		...(options.signal ? { signal: options.signal } : {}),
 		fallback: 0,
 		result: (detail) => (detail as VbaMsgBoxResultDetail).button ?? 0,
 		configure: (element) => {
@@ -72,6 +74,7 @@ export function askVbaInputBox(
 		tag: 'office-ui-vba-inputbox',
 		define: defineVbaInputBox,
 		host,
+		...(options.signal ? { signal: options.signal } : {}),
 		fallback: { cancelled: true, value: '' },
 		result: (detail) => ({ cancelled: !detail.confirmed, value: detail.value }),
 		configure: (element) => {

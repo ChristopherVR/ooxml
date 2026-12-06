@@ -256,10 +256,13 @@ export function buildShell(core: EditorCore): Shell {
 		pivotPane.element,
 	);
 	const chartPanes = registerChartPanes(ctx, workspace, smartArt.element);
+	const vbaNotices = el(doc, 'div');
+	core.vbaNotices = vbaNotices;
 	frame.append(
 		titleBar.element,
 		ribbon.element,
 		statusBar.signatureNotice,
+		vbaNotices,
 		canvasRow,
 		statusBar.element,
 		backstage.element,

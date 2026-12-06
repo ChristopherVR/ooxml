@@ -35,8 +35,6 @@ export function formatNotes(workbook: Workbook, t: T): string[] {
 				'This workbook was opened from a CSV file, which keeps values only. Save writes an Excel Workbook (.xlsx); use Export to write CSV.',
 			),
 		];
-	if (workbook.format === 'xlsm')
-		return [t('Macros are kept in the file but do not run in this editor.')];
 	return [];
 }
 

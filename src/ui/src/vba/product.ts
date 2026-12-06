@@ -1,0 +1,149 @@
+import type { ReadVbaProjectOptions } from 'ooxml-core/vba';
+import type { VbaDocumentSession, VbaDocumentSessionOptions } from './session';
+
+export type VbaProductCommand = 'macros' | 'editor' | 'security';
+export const VBA_PRODUCT_COMMAND = 'office-vba-command';
+
+/** Sends a command from a product's ribbon to its document session. */
+export function requestVbaCommand(element: EventTarget, command: VbaProductCommand): void {
+	element.dispatchEvent(new CustomEvent(VBA_PRODUCT_COMMAND, { detail: command }));
+}
+
+type Source = {
+	readonly bytes: () => Promise<Uint8Array | ArrayBuffer> | Uint8Array | ArrayBuffer;
+	readonly options?: ReadVbaProjectOptions;
+	readonly suspicious?: boolean;
+};
+
+/** A small product entry point. The macro editor, project codec and runner load on demand. */
+export class ProductVba {
+	#source: Source | undefined;
+	#session: Promise<VbaDocumentSession | null> | undefined;
+	#generation = 0;
+	#savedExtension: string | undefined;
+	readonly #events = new AbortController();
+	readonly #observer?: MutationObserver;
+
+	constructor(
+		readonly element: HTMLElement,
+		private readonly options: () => VbaDocumentSessionOptions | null,
+	) {
+		const signal = this.#events.signal;
+		element.addEventListener(
+			VBA_PRODUCT_COMMAND,
+			(event) => {
+				const command = (event as CustomEvent<unknown>).detail;
+				if (command === 'macros' || command === 'editor' || command === 'security')
+					void this.open(command);
+			},
+			{ signal },
+		);
+		element.addEventListener(
+			'keydown',
+			(event) => {
+				if (
+					event.defaultPrevented ||
+					!event.altKey ||
+					event.ctrlKey ||
+					event.metaKey ||
+					event.shiftKey ||
+					event.repeat ||
+					!this.enabled
+				)
+					return;
+				const command = event.key === 'F8' ? 'macros' : event.key === 'F11' ? 'editor' : null;
+				if (!command) return;
+				event.preventDefault();
+				event.stopPropagation();
+				void this.open(command);
+			},
+			{ capture: true, signal },
+		);
+		if (typeof MutationObserver !== 'undefined') {
+			this.#observer = new MutationObserver(() => {
+				if (element.hasAttribute('disable-macros')) this.dispose();
+				else this.mount();
+			});
+			this.#observer.observe(element, { attributes: true, attributeFilter: ['disable-macros'] });
+		}
+	}
+
+	get enabled(): boolean {
+		return (
+			!this.#events.signal.aborted &&
+			this.element.isConnected &&
+			!this.element.hasAttribute('disable-macros')
+		);
+	}
+
+	/** Replacing the document always discards its consent and stops its worker. */
+	document(source?: Source, showTrust = false): void {
+		this.dispose();
+		this.#savedExtension = undefined;
+		this.#source = source;
+		if (showTrust) this.mount();
+	}
+
+	mount(): void {
+		if (this.enabled && this.#source) void this.#ensure();
+	}
+
+	#ensure(): Promise<VbaDocumentSession | null> {
+		const options = this.options();
+		if (!this.enabled || !options) return Promise.resolve(null);
+		const generation = this.#generation;
+		const source = this.#source;
+		this.#session ??= (async () => {
+			let session: VbaDocumentSession | undefined;
+			try {
+				const { VbaDocumentSession } = await import('./session');
+				if (generation !== this.#generation || !this.enabled) return null;
+				session = new VbaDocumentSession(options);
+				if (source?.suspicious) session.block();
+				else if (source) await session.load(await source.bytes(), source.options);
+				if (generation === this.#generation && this.enabled) return session;
+			} catch (error) {
+				if (generation === this.#generation)
+					options.onNotice(error instanceof Error ? error.message : String(error));
+			}
+			session?.dispose();
+			return null;
+		})();
+		return this.#session;
+	}
+
+	async open(command: VbaProductCommand): Promise<void> {
+		const session = await this.#ensure();
+		if (!session || !this.enabled) return;
+		if (command === 'macros') session.openMacros();
+		else if (command === 'editor') session.openEditor();
+		else session.macroSecurity();
+	}
+
+	async save(bytes: Uint8Array): Promise<Uint8Array> {
+		const generation = this.#generation;
+		const session = await this.#session;
+		if (!session || !this.enabled) return bytes;
+		const result = await session.save(bytes, this.#source?.options);
+		if (generation === this.#generation) this.#savedExtension = result.extension;
+		return result.bytes;
+	}
+
+	get savedExtension(): string | undefined {
+		return this.enabled ? this.#savedExtension : undefined;
+	}
+
+	dispose(): void {
+		this.#generation++;
+		const pending = this.#session;
+		this.#session = undefined;
+		void pending?.then((session) => session?.dispose());
+	}
+
+	destroy(): void {
+		this.#events.abort();
+		this.#observer?.disconnect();
+		this.#source = undefined;
+		this.dispose();
+	}
+}

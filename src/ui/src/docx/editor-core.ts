@@ -2,7 +2,8 @@ import { syncDesignControls } from './design-ribbon-controls';
 import { DEFAULT_FILE_NAME } from './editor-attributes';
 import { DEFAULT_REVIEW_MARKUP, type ReviewMarkup } from './review-balloons';
 import { reviewersOf, syncShowMarkupMenu, toggleReviewMarkup } from './review-markup-controls';
-import { confirmDialog } from '../dialog/message-dialogs';
+import { alertDialog, confirmDialog } from '../dialog/message-dialogs';
+import { ProductVba } from '../vba/product';
 import type { OnlineVideoSearchProvider } from './online-video-search';
 import { SharedBuildingBlocks } from './building-blocks-shared';
 import type { signature } from 'ooxml-core/opc';
@@ -72,6 +73,7 @@ export type LoadedDocument = Awaited<ReturnType<typeof loadDocument>>;
 
 /** DOM pieces created by the shell once the element connects. */
 export interface ShellParts {
+	vbaNotices?: HTMLElement;
 	toolbar?: HTMLElement;
 	canvas?: HTMLElement;
 	paper?: HTMLElement;
@@ -101,6 +103,7 @@ export interface ShellParts {
  * element's private fields.
  */
 export class EditorCore {
+	readonly vba: ProductVba;
 	model: DocumentModel = createDocument();
 	/** Tabs the host added after Word's own (`ribbonAddIns` of the element). */
 	ribbonAddIns: readonly RibbonAddInTab[] = [];
@@ -236,6 +239,24 @@ export class EditorCore {
 	private wordText = '';
 
 	constructor(readonly element: HTMLElement) {
+		this.vba = new ProductVba(element, () =>
+			element.shadowRoot && this.shell.vbaNotices
+				? {
+						product: 'word',
+						appName: 'Microsoft Word',
+						dialogs: element.shadowRoot,
+						notices: this.shell.vbaNotices,
+						fileName: () =>
+							this.shell.chrome?.fileName ?? this.pendingFileName ?? DEFAULT_FILE_NAME,
+						locale: () => this.locale,
+						readOnly: () => this.readOnly || this.collab.active,
+						onChange: () => this.notifyChange(),
+						onNotice: (message) => {
+							void alertDialog({ host: element, title: 'Microsoft Word', message });
+						},
+					}
+				: null,
+		);
 		this.dirtyState = new DirtyState((dirty) => emit(element, 'dirty-change', dirty));
 		this.pageTracker = new PageTracker(element);
 		this.collab = new CollaborationSession(element, () => this.view);

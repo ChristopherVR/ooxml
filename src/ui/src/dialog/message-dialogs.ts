@@ -27,6 +27,8 @@ export interface MessageDialogOptions {
 	tone?: OfficeMessageDialogTone;
 	/** Where to mount; see {@link MessageDialogHost}. */
 	host?: MessageDialogHost;
+	/** Closes the dialog, or skips it if queued, when the calling operation ends. */
+	signal?: AbortSignal;
 }
 
 export interface PromptDialogOptions extends MessageDialogOptions {
@@ -53,6 +55,7 @@ export interface QueuedMessageDialog<R> {
 	result(detail: OfficeMessageDialogResult): R;
 	/** The answer when there is no DOM to show the dialog in. */
 	fallback: R;
+	signal?: AbortSignal;
 }
 
 interface Pending {
@@ -97,6 +100,7 @@ function createDialog(parent: Node, tag: string): OfficeUiMessageDialog | null {
 }
 
 function show<R>(request: QueuedMessageDialog<R>, settle: (value: R) => void): void {
+	if (request.signal?.aborted) return settle(request.fallback);
 	const parent = mountPoint(request.host);
 	if (!parent) return settle(request.fallback);
 	request.define();
@@ -104,15 +108,21 @@ function show<R>(request: QueuedMessageDialog<R>, settle: (value: R) => void): v
 	if (!dialog) return settle(request.fallback);
 	request.configure(dialog);
 	const { resultEvent } = dialog.constructor as typeof OfficeUiMessageDialog;
-	const onResult = (event: Event): void => {
-		event.stopPropagation();
+	const close = (value: R): void => {
 		dialog.removeEventListener(resultEvent, onResult);
-		const detail = (event as CustomEvent<OfficeMessageDialogResult>).detail;
+		request.signal?.removeEventListener('abort', onAbort);
 		// Remove first so focus returns to the invoker before the caller continues.
 		dialog.remove();
-		settle(request.result(detail));
+		settle(value);
+	};
+	const onAbort = (): void => close(request.fallback);
+	const onResult = (event: Event): void => {
+		event.stopPropagation();
+		const detail = (event as CustomEvent<OfficeMessageDialogResult>).detail;
+		close(request.result(detail));
 	};
 	dialog.addEventListener(resultEvent, onResult);
+	request.signal?.addEventListener('abort', onAbort, { once: true });
 	parent.appendChild(dialog);
 }
 
@@ -167,6 +177,7 @@ function ask(
 		tag: 'office-ui-message-dialog',
 		define: defineMessageDialog,
 		host: options.host,
+		...(options.signal ? { signal: options.signal } : {}),
 		fallback: { confirmed: false, value: '' },
 		result: (detail) => detail,
 		configure: (element) => {

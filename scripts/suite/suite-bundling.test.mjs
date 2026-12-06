@@ -65,6 +65,13 @@ test('the plugin resolves to the forward-slash ids Vite gives the same files', (
 	assert.equal(plugin.resolveId('lit'), undefined);
 });
 
+test('the VBA sandbox gets the built Worker script in source-mode suite builds', async () => {
+	const placeholder = join(ROOT, 'src/core/vba/worker-source/bundled.ts');
+	const load = await packageSources(ROOT).load(placeholder);
+	assert.match(load, /export \{ VBA_WORKER_SOURCE as bundledWorkerSource \}/u);
+	assert.match(load, /\/src\/core\/dist\/vba\/worker-source\/index\.mjs"/u);
+});
+
 test('component styles load as minified text', async () => {
 	const dir = mkdtempSync(join(tmpdir(), 'ooxml-suite-css-'));
 	try {

@@ -376,6 +376,7 @@ export function buildOtherPanels(panels: Map<string, HTMLElement>): void {
 			),
 			tool('Print', 'print', { type: 'print' }, { large: true }),
 		),
+		group('Macros', tool('Macros', 'view', { type: 'macros' }, { large: true })),
 	);
 	panels
 		.get('Layout')!

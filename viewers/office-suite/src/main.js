@@ -492,7 +492,7 @@ $('create-row').innerHTML =
 				`<button data-create="${a.id}">${badge(a.id)}<span>${blankNames[a.id]}${tag(a.tag)}</span><small>${blankDescriptions[a.id]} in ${a.name}</small></button>`,
 		)
 		.join('') +
-	`<button data-teams>${badge('teams')}<span>Teams${tag(teamsApp.tag)}</span><small>Chat, calls and shared files on your server</small></button><button data-import>${icon('upload')}<span>Open a file</span><small>Bring a .docx, .xlsx, .xlsb, .pptx or .vsdx from this device</small></button>`;
+	`<button data-teams>${badge('teams')}<span>Teams${tag(teamsApp.tag)}</span><small>Chat, calls and shared files on your server</small></button><button data-import>${icon('upload')}<span>Open a file</span><small>Open a Word, Excel, PowerPoint or Visio document from this device</small></button>`;
 // Each tile's place in the entrance stagger (styles.css).
 for (const [i, button] of [...$('create-row').children].entries())
 	button.style.setProperty('--i', i);
@@ -584,7 +584,9 @@ $('rename').onclick = () =>
 			event.preventDefault();
 			task(async () => {
 				const name = new FormData(content).get('name').trim();
-				if (!name.endsWith(`.${doc.kind}`)) throw new Error(`Keep the .${doc.kind} extension.`);
+				const extension = doc.name.split('.').at(-1);
+				if (!name.toLowerCase().endsWith(`.${extension.toLowerCase()}`))
+					throw new Error(`Keep the .${extension} extension.`);
 				const next = { ...doc, name, revision: doc.revision + 1 };
 				await store.commit([{ document: next, expected: doc.revision }]);
 				sessions.sessions.get(doc.id).doc = next;

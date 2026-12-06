@@ -21,6 +21,7 @@ export { VBA_EDITOR_EVENTS } from './editor-base';
  * did (see {@link VBA_EDITOR_EVENTS}). A locked project lists nothing; a read-only one shows its
  * code but changes nothing. Docked by default; `modal` makes it a full-window dialog (for small
  * screens) that keeps Tab inside and closes on Escape. F5 runs, F6 moves between the regions.
+ * `note` is a line the host shows under the toolbar (a read-only project's reason wins).
  */
 export class OfficeUiVbaEditor extends VbaEditorBase {
 	protected override render() {
@@ -112,7 +113,7 @@ export class OfficeUiVbaEditor extends VbaEditorBase {
 			modal: this.modal,
 			title: project ? t('editorTitleProject', { project: project.name }) : t('editorTitle'),
 			toolbar,
-			banner: project?.readOnly && !locked ? (project.readOnlyReason ?? t('readOnly')) : '',
+			banner: project?.readOnly && !locked ? (project.readOnlyReason ?? t('readOnly')) : this.note,
 			side,
 			explorerOpen: this.explorerOpen,
 			sideWidth: this.sideWidth,

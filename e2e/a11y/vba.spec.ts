@@ -1,0 +1,112 @@
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { SUITE } from './support/contracts';
+import { expect, openHome, openSurface, test, type Product } from './support/suite';
+
+const FIXTURES = [
+	['xlsx', 'vba-excel.xlsm'],
+	['docx', 'vba-word.docm'],
+	['pptx', 'vba-powerpoint.pptm'],
+	['vsdx', 'vba-visio.vsdm'],
+] as const satisfies readonly (readonly [Product, string])[];
+
+const edited = [
+	'Public Sub Hello()',
+	'    Debug.Print "VBA saved and run"',
+	'    MsgBox "Hello from VBA"',
+	'End Sub',
+	'',
+].join('\n');
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+for (const [product, fileName] of FIXTURES) {
+	test(`${SUITE[product].title} enables, runs and saves an edited macro`, async ({
+		page,
+	}, info) => {
+		await openHome(page);
+		const fixture = fileURLToPath(
+			new URL(`../../src/core/vba/__fixtures__/${fileName}`, import.meta.url),
+		);
+		await page.locator('#file-input').setInputFiles(fixture);
+		const host = page.locator('.document-host:not([hidden])');
+		const trust = host.locator('office-ui-vba-trust-bar');
+		const enable = trust.getByRole('button', { name: 'Enable Content' });
+		await expect(enable).toBeVisible();
+		const document = SUITE[product];
+		await document.focusDocument(page);
+		await page.keyboard.press('Alt+F8');
+		const macros = host.locator('office-ui-vba-macros-dialog');
+		const hello = macros.getByRole('option', { name: /Hello/ });
+		await expect(hello).toBeVisible();
+		await hello.click();
+		await expect(macros.getByRole('button', { name: 'Run', exact: true })).toHaveAttribute(
+			'aria-disabled',
+			'true',
+		);
+		await page.keyboard.press('Escape');
+		await enable.click();
+		await expect(trust).toHaveCount(0);
+		await document.focusDocument(page);
+		await page.keyboard.press('Alt+F11');
+		const editor = host.locator('office-ui-vba-editor');
+		const code = editor.getByRole('textbox', { name: 'Module1 (Code)' });
+		await code.fill(edited);
+		await code.press('Control+Home');
+		await code.press('ArrowDown');
+		await editor.getByRole('button', { name: 'Run Sub', exact: true }).click();
+		const message = host.locator('office-ui-vba-msgbox');
+		await expect(message.getByText('Hello from VBA')).toBeVisible();
+		await message.getByRole('button', { name: 'OK', exact: true }).click();
+		await expect(editor.getByRole('log')).toContainText('VBA saved and run');
+		await expect(code).toBeEditable();
+		if (product === 'xlsx') await page.screenshot({ path: info.outputPath('vba-editor.png') });
+		await editor.getByRole('button', { name: 'Close', exact: true }).press('Enter');
+		await expect(editor).toHaveCount(0);
+		await document.focusDocument(page);
+		await page.keyboard.press('Control+s');
+		await expect(page.locator('footer.statusbar #status')).toHaveText('Saved to this device');
+		await page.locator('#actions-more').click();
+		const [download] = await Promise.all([
+			page.waitForEvent('download'),
+			page
+				.locator('#actions-menu [role="menuitem"]')
+				.filter({ hasText: /^Download$/u })
+				.first()
+				.click(),
+		]);
+		expect(download.suggestedFilename()).toMatch(
+			new RegExp(`\\.${fileName.split('.').at(-1)}$`, 'u'),
+		);
+		await page.locator('#file-input').setInputFiles({
+			name: `Edited ${fileName}`,
+			mimeType: 'application/octet-stream',
+			buffer: await readFile(await download.path()),
+		});
+		await expect(enable).toBeVisible();
+		await enable.focus();
+		await page.keyboard.press('Alt+F11');
+		await expect(code).toHaveValue(edited);
+	});
+}
+
+test('Excel asks before saving a newly added macro project as XLSM', async ({ page }) => {
+	await openSurface(page, 'xlsx');
+	await SUITE.xlsx.focusDocument(page);
+	await page.keyboard.press('Alt+F11');
+	const editor = page.locator('office-ui-vba-editor');
+	await editor.getByRole('button', { name: 'Insert: Module', exact: true }).click();
+	await editor.getByRole('textbox', { name: 'Module1 (Code)' }).fill(edited);
+	await editor.getByRole('button', { name: 'Close', exact: true }).press('Enter');
+	await page
+		.getByRole('toolbar', { name: 'Quick access' })
+		.getByRole('button', { name: 'Save' })
+		.click();
+	const confirmation = page.getByRole('alertdialog', { name: 'Keep the macros?' });
+	await expect(confirmation).toBeVisible();
+	await confirmation.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(page.locator('footer.statusbar #status')).toHaveText('Saved to this device');
+	await expect(
+		page.getByRole('tab', { selected: true, name: /Accessible sales\.xlsm/u }),
+	).toBeVisible();
+});

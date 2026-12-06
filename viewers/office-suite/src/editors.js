@@ -3,7 +3,7 @@ import { onTheme, currentTheme, setThemeMode } from './themes.js';
 import { editorColors, applyOfficeTheme } from './theme-tokens.js';
 import { setEditorReadOnly } from './editor-read-only.js';
 import { cloudReadOnly } from './cloud-files.js';
-import { download } from './ui.js';
+import { download, notify } from './ui.js';
 import { editorGoogleFonts, googleFontsOption } from './font-downloads.js';
 import {
 	authorName,
@@ -19,6 +19,7 @@ import { currentProfile, onProfile } from './profile-state.js';
 import { wordDesignPreferences } from './word-design-preferences.js';
 import { wordBuildingBlocks } from './word-building-blocks.js';
 import { setOfficeAddInPreferences } from 'ooxml-ui/suite';
+import { presentationVba } from './powerpoint-vba.js';
 
 /** PowerPoint's dictionary for `locale` (English is built in). */
 async function pptxMessages(locale) {
@@ -216,8 +217,15 @@ export async function mountEditor(host, doc, changed, command, moved = () => {})
 			stopAddIns();
 			throw new Error('The presentation could not be opened.');
 		}
+		const vba = presentationVba(host, doc, {
+			locale: () => editorLocale(settings()) ?? 'en',
+			readOnly: () => held || accessReadOnly,
+			changed,
+			notice: notify,
+		});
 		return {
-			save: () => viewer.save(),
+			save: () => vba.save(viewer),
+			savedExtension: () => vba.savedExtension(),
 			load: async (bytes) => {
 				loading = true;
 				loadFailed = false;
@@ -227,6 +235,7 @@ export async function mountEditor(host, doc, changed, command, moved = () => {})
 					loading = false;
 				}
 				if (loadFailed) throw new Error('The presentation could not be opened.');
+				vba.reset(bytes);
 			},
 			/** Notes the slide in view; the returned function goes back to it after a reload. */
 			keep: () => {
@@ -263,6 +272,7 @@ export async function mountEditor(host, doc, changed, command, moved = () => {})
 				}),
 			},
 			dispose: () => {
+				vba.dispose();
 				stopTheme();
 				stopSettings();
 				viewer.destroy();
@@ -365,13 +375,17 @@ export async function mountEditor(host, doc, changed, command, moved = () => {})
 		save: async () => {
 			if (element.commitEdit && !element.commitEdit())
 				throw new Error('Finish the current cell edit before saving.');
-			return doc.kind === 'vsdx' ? (await element.exportVsdx()).bytes : element.saveBytes();
+			return doc.kind === 'vsdx' ? (await element.saveDrawing()).bytes : element.saveBytes();
 		},
+		savedExtension: () => element.macroSaveExtension,
 		load: async (bytes) => {
 			await element.load(bytes, doc.name);
 			fit();
 		},
-		clean: () => element.markClean?.(),
+		clean: (name) => {
+			if (name && doc.kind !== 'vsdx') element.fileName = name;
+			element.markClean?.();
+		},
 		// Puts the cursor in the active cell, as Excel does when a workbook opens.
 		focus: () => {
 			if (doc.kind === 'xlsx') element.focusGrid();

@@ -60,6 +60,7 @@ export abstract class VbaEditorBase extends OfficeElement {
 		running: flag,
 		modal: flag,
 		immediateDisabledReason: { type: String, attribute: 'immediate-disabled-reason' },
+		note: { type: String },
 		locale: { type: String },
 		strings: { attribute: false },
 		explorerOpen: { state: true },
@@ -77,6 +78,8 @@ export abstract class VbaEditorBase extends OfficeElement {
 	declare running: boolean;
 	declare modal: boolean;
 	declare immediateDisabledReason: string;
+	/** A one-line note the host shows under the toolbar (what macros cannot do here yet). */
+	declare note: string;
 	declare locale: string;
 	declare strings: Partial<VbaUiStrings> | null;
 	declare explorerOpen: boolean;
@@ -101,6 +104,7 @@ export abstract class VbaEditorBase extends OfficeElement {
 		this.running = false;
 		this.modal = false;
 		this.immediateDisabledReason = '';
+		this.note = '';
 		this.locale = '';
 		this.strings = null;
 		this.explorerOpen = true;

@@ -233,24 +233,23 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       with a plain RTF body keeps only its text; OLE object attachments, S/MIME and calendar items
       are not interpreted, and attached files are returned, not appended
       (`src/core/email/pdf-render.ts`).
-- [ ] **P1** VBA Macros dialog (`<office-ui-vba-macros-dialog>`: Macro name, list, Macros in,
-      Description, Run, Edit, Create, Delete, Options; Step Into disabled with a reason, there is no
-      debugger): UI built, not wired. No product opens it yet: Excel's View > Macros still only
-      reports whether the workbook has macros (`src/ui/src/vba/macros-dialog.ts`).
+- [ ] **P1** VBA Macros dialog (`<office-ui-vba-macros-dialog>`): Excel, Word and Visio open
+      it from View > Macros and Alt+F8. The suite opens it for PowerPoint via Alt+F8.
+      PowerPoint ribbon and standalone binding integration, Macro Options persistence and
+      stepping are open (`src/ui/src/vba/session/`).
 - [ ] **P1** VBA editor (`<office-ui-vba-editor>`: Project Explorer, highlighted code pane with
       line numbers, Object and Procedure boxes, squiggles and error list, Find and Replace, insert,
       remove and rename modules, undo and redo, Run Sub and Reset, Immediate window with an input
       line the host evaluates, resizable panes), the macro trust bar and
-      VBA `MsgBox` and `InputBox`: UI built, not wired. No product mounts them, there is no
-      debugger (breakpoints, stepping, Locals and Watch windows), and UserForms have no designer
-      (`src/ui/src/vba/`).
+      VBA `MsgBox` and `InputBox`: available through the VBA document session when a project
+      has been enabled. Debugging (breakpoints, stepping, Locals and Watch) and UserForm
+      design remain open (`src/ui/src/vba/`).
 - [ ] **P1** Running VBA macros: the project model (`ooxml-core/vba`: read, list macros, add,
       rename, remove and edit modules, save; checked in Excel, Word, PowerPoint and Visio) and a
       sandboxed run host (`ooxml-core/vba/run`, `ooxml-ui/vba/host`: the interpreter in a Worker
-      inside an opaque-origin frame with no network, limits and cancel) exist, but no product
-      runs a macro yet, and no product exposes its object model (`Application`, `Workbook`,
-      `Range`, `Document`, `Presentation`, `Page`) to macros: a macro reaches only the host
-      objects a product declares ([VBA](../shared/vba.md)).
+      inside an opaque-origin frame with no network, limits and cancel) support explicit
+      per-document consent. The product object models (`Application`, `Workbook`, `Range`,
+      `Document`, `Presentation`, `Page`) are open ([VBA](../shared/vba.md)).
 - [ ] **P2** VBA UserForms (`form` modules) are read, kept and listed, but never shown or run:
       there is no forms runtime and no designer.
 - [ ] **P2** VBA `Declare` (DLL calls), `Shell`, file and registry statements (`Open`, `Kill`,
@@ -1088,8 +1087,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Help, Training and Feedback as host links (`e2e/xlsx/review-notes-accessibility.spec.ts`,
       six bindings; Convert to Comments reopened by Excel 16 with threaded comments).
 - [ ] **P2** View > Window (New Window, Arrange All, Hide, Unhide, View Side by Side, Switch
-      Windows: present but disabled, the editor has one window per workbook) and View > Macros
-      (only reports whether the workbook has macros; no listing or running). Accessibility rules
+      Windows: present but disabled, the editor has one window per workbook). Accessibility rules
       are not compared with Excel's, Show/Hide Note is not saved, and the Convert to Comments
       output was not compared with Excel's own command (not reachable through COM).
 

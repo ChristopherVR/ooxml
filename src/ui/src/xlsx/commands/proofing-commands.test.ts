@@ -40,6 +40,9 @@ it('hides Help buttons without a link and disables the single-window commands', 
 	expect(bad.hiddenHelp.has('help.help')).toBe(true);
 	const ctx = createTestContext(createWorkbook({ sheets: ['S'] }));
 	ctx.commands.registerAll(windowCommands());
-	for (const id of ['view.new-window', 'view.arrange-all', 'view.side-by-side', 'view.macros'])
+	for (const id of ['view.new-window', 'view.arrange-all', 'view.side-by-side'])
 		expect(ctx.commands.isEnabled(id)).toBe(false);
+	expect(ctx.commands.isEnabled('view.macros')).toBe(true);
+	ctx.host.setAttribute('disable-macros', '');
+	expect(ctx.commands.isEnabled('view.macros')).toBe(false);
 });

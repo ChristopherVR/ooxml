@@ -121,6 +121,40 @@ export const vbaStringsFr: VbaUiStrings = {
 	autoExecTitle: "Ce qui s'exécute automatiquement",
 	autoExecIntro: 'Activer le contenu exécute aussitôt ces procédures :',
 	autoExecNone: "Rien ne s'exécute automatiquement lorsque le contenu est activé.",
+	sessionNote:
+		"Les objets du document (Range, ActiveDocument, ActivePresentation, etc.) ne sont pas encore disponibles pour les macros : le code qui les utilise s'arrête sur une erreur.",
+	macrosOff: 'Les macros sont désactivées dans cette application.',
+	enableToRun:
+		'Les macros sont désactivées. Sélectionnez Activer le contenu dans la barre de messages pour les exécuter.',
+	projectLocked: 'Le projet est verrouillé.',
+	projectUntrusted:
+		"Ce fichier contient du code VBA que son type de fichier ne déclare pas : ce code n'est jamais affiché ni exécuté.",
+	projectUnreadable:
+		"Le projet VBA n'a pas pu être lu : ses macros ne peuvent être ni affichées ni exécutées.",
+	errorTitle: 'Microsoft Visual Basic',
+	runtimeError: "Erreur d'exécution '{number}' :\n\n{description}",
+	compileError: 'Erreur de compilation :\n\n{description}',
+	runStopped: 'La macro a été arrêtée : {message}',
+	editFailed: "La modification n'a pas pu être effectuée : {message}",
+	groupObjectsExcel: 'Microsoft Excel Objets',
+	groupObjectsWord: 'Microsoft Word Objets',
+	groupObjectsPowerPoint: 'Microsoft PowerPoint Objets',
+	groupObjectsVisio: 'Objets Visio',
+	groupForms: 'Feuilles',
+	groupModules: 'Modules',
+	groupClassModules: 'Modules de classe',
+	saveMacrosTitle: 'Conserver les macros ?',
+	saveMacrosMessage:
+		"Ce fichier contient maintenant un projet VBA, que son type de fichier actuel ne peut pas contenir. L'enregistrer comme fichier prenant en charge les macros (.{extension}) ? Choisissez Non pour l'enregistrer sans les macros.",
+	noticeSignaturesRemoved: 'Le projet VBA a changé : sa signature numérique a été supprimée.',
+	noticeMacroEnabled:
+		'Le fichier a été enregistré comme fichier prenant en charge les macros (.{extension}).',
+	noticeMacrosDropped: 'Le fichier a été enregistré sans ses macros.',
+	securityTitle: 'Paramètres des macros',
+	securityOn:
+		"Désactiver les macros VBA avec notification : un fichier s'ouvre avec ses macros désactivées, qui ne s'exécutent qu'après avoir sélectionné Activer le contenu dans sa barre de messages. L'activation dure jusqu'à la fermeture du fichier. Ce paramètre est fixé par cette application et ne peut pas être modifié ici.",
+	securityOff:
+		'Désactiver les macros VBA sans notification : cette application a désactivé les macros.',
 	iconCritical: 'Erreur',
 	iconQuestion: 'Question',
 	iconExclamation: 'Avertissement',

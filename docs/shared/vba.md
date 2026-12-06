@@ -171,7 +171,18 @@ runaway macro stopped by the deadline, and a Worker refused the network.
 compiled with the project, against a fresh copy of the program: module variables set by earlier
 runs are not seen. Declarations and code that leaves the procedure are refused.
 
-## Not done
+## VBA in the editors
+
+Open a macro-enabled document to see the trust bar. Use Alt+F8 to list macros and Alt+F11 to
+open the VBA editor. Enable Content applies to the current document session and runs any open
+handlers listed on the trust bar. Untrusted packages have a warning without an Enable Content
+button. Embedded editors can set the `disable-macros` attribute.
+
+The editor saves module changes with the document. When an edit introduces a VBA project in a
+macro-free file, the save dialog offers the macro-enabled format. VBA can use MsgBox, InputBox
+and the Immediate window. Document object models are a separate part of the VBA program.
+
+## Remaining features
 
 What the VBA program has not reached is listed in the
 [parity checklist](../project/parity-checklist.md#shared-layer-and-every-product): the products'

@@ -342,6 +342,7 @@ export const esRibbon: RibbonStrings = {
 	Portrait: 'Vertical',
 	Landscape: 'Horizontal',
 	Zoom: 'Zoom',
+	Macros: 'Macros',
 	'Zoom dialog': 'Cuadro de diálogo Zoom',
 	Inherit: 'Heredar',
 	'Direction: inherit': 'Dirección: heredar',

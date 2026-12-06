@@ -122,6 +122,39 @@ export const vbaStringsDe: VbaUiStrings = {
 	autoExecTitle: 'Was automatisch ausgeführt wird',
 	autoExecIntro: 'Das Aktivieren des Inhalts führt sofort diese Prozeduren aus:',
 	autoExecNone: 'Beim Aktivieren des Inhalts wird nichts automatisch ausgeführt.',
+	sessionNote:
+		'Dokumentobjekte (Range, ActiveDocument, ActivePresentation usw.) stehen Makros noch nicht zur Verfügung: Code, der sie verwendet, bricht mit einem Fehler ab.',
+	macrosOff: 'Makros sind in dieser App deaktiviert.',
+	enableToRun:
+		'Makros sind deaktiviert. Wählen Sie in der Meldungsleiste „Inhalt aktivieren“, um sie auszuführen.',
+	projectLocked: 'Das Projekt ist gesperrt.',
+	projectUntrusted:
+		'Diese Datei enthält VBA-Code, den ihr Dateityp nicht deklariert. Der Code wird daher nie angezeigt oder ausgeführt.',
+	projectUnreadable:
+		'Das VBA-Projekt konnte nicht gelesen werden. Seine Makros können daher weder angezeigt noch ausgeführt werden.',
+	errorTitle: 'Microsoft Visual Basic',
+	runtimeError: "Laufzeitfehler '{number}':\n\n{description}",
+	compileError: 'Fehler beim Kompilieren:\n\n{description}',
+	runStopped: 'Das Makro wurde angehalten: {message}',
+	editFailed: 'Die Änderung konnte nicht vorgenommen werden: {message}',
+	groupObjectsExcel: 'Microsoft Excel Objekte',
+	groupObjectsWord: 'Microsoft Word Objekte',
+	groupObjectsPowerPoint: 'Microsoft PowerPoint Objekte',
+	groupObjectsVisio: 'Visio-Objekte',
+	groupForms: 'Formulare',
+	groupModules: 'Module',
+	groupClassModules: 'Klassenmodule',
+	saveMacrosTitle: 'Makros behalten?',
+	saveMacrosMessage:
+		'Diese Datei enthält jetzt ein VBA-Projekt, das ihr aktueller Dateityp nicht aufnehmen kann. Als Datei mit Makros (.{extension}) speichern? Wählen Sie „Nein“, um sie ohne die Makros zu speichern.',
+	noticeSignaturesRemoved:
+		'Das VBA-Projekt wurde geändert, daher wurde seine digitale Signatur entfernt.',
+	noticeMacroEnabled: 'Die Datei wurde als Datei mit Makros (.{extension}) gespeichert.',
+	noticeMacrosDropped: 'Die Datei wurde ohne ihre Makros gespeichert.',
+	securityTitle: 'Makroeinstellungen',
+	securityOn:
+		'VBA-Makros mit Benachrichtigung deaktivieren: Eine Datei wird mit deaktivierten Makros geöffnet; sie werden erst ausgeführt, nachdem Sie in der Meldungsleiste „Inhalt aktivieren“ gewählt haben. Die Aktivierung gilt, bis die Datei geschlossen wird. Diese App legt die Einstellung fest; sie kann hier nicht geändert werden.',
+	securityOff: 'VBA-Makros ohne Benachrichtigung deaktivieren: Diese App hat Makros ausgeschaltet.',
 	iconCritical: 'Fehler',
 	iconQuestion: 'Frage',
 	iconExclamation: 'Warnung',

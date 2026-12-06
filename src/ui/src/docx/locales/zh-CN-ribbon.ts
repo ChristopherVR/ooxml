@@ -339,6 +339,7 @@ export const zhCNRibbon: RibbonStrings = {
 	Portrait: '纵向',
 	Landscape: '横向',
 	Zoom: '缩放',
+	Macros: '宏',
 	'Zoom dialog': '缩放对话框',
 	Inherit: '继承',
 	'Direction: inherit': '方向：继承',
