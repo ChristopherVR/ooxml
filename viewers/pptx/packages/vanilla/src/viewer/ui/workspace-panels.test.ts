@@ -414,7 +414,43 @@ test('copies a sorter range and keeps its zoom control synchronized', () => {
 	);
 	expect(onDuplicate).not.toHaveBeenCalled();
 	document.dispatchEvent(new KeyboardEvent('keydown', { key: '+', ctrlKey: true }));
-	expect(document.querySelector<HTMLInputElement>('input[type=range]')!.value).toBe('110');
+	expect(
+		document.querySelector<HTMLElement & { value: number }>('office-ui-zoom-slider')!.value,
+	).toBe(110);
+	document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+	document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+});
+
+test('fits each sorter thumbnail to its card at the slide aspect ratio', () => {
+	document.body.replaceChildren();
+	openSlideSorterOverlay(document, document.body, createTranslator(), {
+		slides: ['a', 'b'].map((id, i) => ({ id, rId: id, slideNumber: i + 1, elements: [] })),
+		current: 0,
+		renderSlide: () => {
+			const node = document.createElement('div');
+			Object.defineProperty(node, 'offsetWidth', { value: 384 });
+			Object.defineProperty(node, 'offsetHeight', { value: 216 });
+			return node;
+		},
+		onSelect: vi.fn(),
+		onReorder: vi.fn(),
+		onDelete: vi.fn(),
+		onDuplicate: vi.fn(),
+		onToggleHidden: vi.fn(),
+	});
+	const frames = [...document.querySelectorAll<HTMLElement>('.pptxv-sorter-thumb')];
+	expect(frames).toHaveLength(2);
+	for (const frame of frames) {
+		Object.defineProperty(frame, 'clientWidth', { configurable: true, value: 192 });
+	}
+	// A zoom step re-fits the thumbnails to the new card width.
+	document.dispatchEvent(new KeyboardEvent('keydown', { key: '+', ctrlKey: true }));
+	for (const frame of frames) {
+		expect(frame.style.aspectRatio).toBe('384 / 216');
+		expect((frame.firstElementChild as HTMLElement).style.transform).toBe('scale(0.5)');
+	}
+	// The zoom control is the shared Office zoom slider, in the sorter's own status bar.
+	expect(document.querySelector('.pptxv-sorter-footer office-ui-zoom-slider')).not.toBeNull();
 	document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 	document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 });

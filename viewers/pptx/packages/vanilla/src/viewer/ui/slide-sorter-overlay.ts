@@ -1,3 +1,4 @@
+import { defineZoomSlider } from 'ooxml-ui/controls';
 import {
 	createSlideSorterController,
 	HIDDEN_SLIDE_ATTRIBUTE,
@@ -37,6 +38,9 @@ export interface SlideSorterOptions {
 	 */
 	clipboard?: { ids: string[]; state?: SlideSorterState };
 }
+
+/** The scale a sorter thumbnail is drawn at before it is scaled to fit its card. */
+const THUMBNAIL_RENDER_SCALE = 0.4;
 
 export function openSlideSorterOverlay(
 	doc: Document,
@@ -117,15 +121,46 @@ export function openSlideSorterOverlay(
 				card.classList.toggle('is-current', selected);
 				card.classList.toggle('is-drop-target', controller.getSnapshot().dragOverIndex === index);
 			});
-		const slider = overlay.querySelector<HTMLInputElement>('input[type=range]');
-		if (slider) {
-			slider.value = String(sorter.zoom);
+		if (zoom.value !== sorter.zoom) {
+			zoom.value = sorter.zoom;
 		}
 		grid.style.gridTemplateColumns = `repeat(${view.gridColumns}, minmax(0, 1fr))`;
-		grid.querySelectorAll<HTMLElement>('article > button').forEach((button) => {
-			button.style.height = `${100 * view.zoomScale}px`;
-		});
+		fitThumbnails();
 	};
+	/**
+	 * Each thumbnail is drawn once at {@link THUMBNAIL_RENDER_SCALE} and scaled to its card's
+	 * width, so it fills the card at the slide's own aspect ratio at every zoom (the card height
+	 * follows the ratio rather than a fixed pixel height that cropped it).
+	 */
+	const fitThumbnails = (): void => {
+		for (const frame of grid.querySelectorAll<HTMLElement>('.pptxv-sorter-thumb')) {
+			const slide = frame.firstElementChild as HTMLElement | null;
+			const width = slide?.offsetWidth ?? 0;
+			const height = slide?.offsetHeight ?? 0;
+			if (!slide || width <= 0 || height <= 0) {
+				continue;
+			}
+			frame.style.aspectRatio = `${width} / ${height}`;
+			const fit = frame.clientWidth / width;
+			if (fit > 0) {
+				slide.style.transform = `scale(${fit})`;
+			}
+		}
+	};
+	const resize =
+		typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => fitThumbnails());
+	defineZoomSlider(doc.defaultView?.customElements ?? customElements);
+	const zoom = doc.createElement('office-ui-zoom-slider') as HTMLElement & { value: number };
+	zoom.className = 'pptxv-sorter-zoom';
+	zoom.setAttribute('min', '50');
+	zoom.setAttribute('max', '200');
+	zoom.setAttribute('step', '10');
+	zoom.setAttribute('label', t('pptx.slideSorter.zoom'));
+	zoom.setAttribute('slider-label', t('pptx.slideSorter.zoom'));
+	zoom.setAttribute('out-label', t('pptx.slideSorter.zoomOut'));
+	zoom.setAttribute('in-label', t('pptx.slideSorter.zoomIn'));
+	zoom.value = controller.getSnapshot().sorter.zoom;
+	zoom.addEventListener('input', () => controller.setZoom(Number(zoom.value)));
 	const unsubscribe = controller.subscribe(refreshSelection);
 	options.slides.forEach((slide, index) => {
 		const card = createEl(doc, 'article', 'pptxv-sorter-card');
@@ -159,7 +194,10 @@ export function openSlideSorterOverlay(
 		num.textContent = String(index + 1);
 		preview.appendChild(num);
 		if (options.renderSlide) {
-			preview.appendChild(options.renderSlide(slide, 0.2));
+			const frame = createEl(doc, 'span', 'pptxv-sorter-thumb');
+			frame.appendChild(options.renderSlide(slide, THUMBNAIL_RENDER_SCALE));
+			preview.appendChild(frame);
+			resize?.observe(frame);
 		}
 		preview.setAttribute('aria-label', t('pptx.compare.slideNumber', { number: index + 1 }));
 		const cue = hiddenSlideCue(slide.hidden, 'sorter', index);
@@ -199,12 +237,14 @@ export function openSlideSorterOverlay(
 	const dismiss = (): void => {
 		closeMenu?.();
 		unsubscribe();
+		resize?.disconnect();
 		doc.removeEventListener('keydown', onKeyDown, true);
 		overlay.remove();
 	};
 	const onKeyDown = (event: KeyboardEvent): void => {
 		if (!overlay.isConnected) {
 			unsubscribe();
+			resize?.disconnect();
 			doc.removeEventListener('keydown', onKeyDown, true);
 			return;
 		}
@@ -212,18 +252,13 @@ export function openSlideSorterOverlay(
 	};
 	doc.addEventListener('keydown', onKeyDown, true);
 
-	const zoom = createEl(doc, 'input');
-	zoom.type = 'range';
-	zoom.min = '50';
-	zoom.max = '200';
-	zoom.step = '10';
-	zoom.value = String(controller.getSnapshot().sorter.zoom);
-	zoom.setAttribute('aria-label', t('pptx.slideSorter.zoom'));
-	zoom.addEventListener('input', () => controller.setZoom(Number(zoom.value)));
-	overlay.appendChild(zoom);
-	refreshSelection();
+	// The zoom control sits in a status bar at the bottom right, as in PowerPoint's Slide Sorter.
+	const footer = createEl(doc, 'footer', 'pptxv-sorter-footer');
+	footer.appendChild(zoom);
+	overlay.appendChild(footer);
 	close.addEventListener('click', dismiss);
 	host.appendChild(overlay);
+	refreshSelection();
 	overlay.tabIndex = -1;
 	overlay.focus();
 }
