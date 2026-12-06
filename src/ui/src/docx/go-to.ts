@@ -2,6 +2,7 @@ import { headingLevel, type DocumentModel, type Paragraph } from 'ooxml-core/doc
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { bookmarkRanges } from './bookmark-commands';
 
 export type GoToKind = 'heading' | 'bookmark' | 'table' | 'graphic';
 
@@ -11,6 +12,8 @@ export interface GoToTarget {
 	pos: number;
 	/** Set when the target is a picture (an inline atom that gets a node selection). */
 	node?: boolean;
+	/** The end of a range to select (a bookmark), when the target is one. */
+	to?: number;
 }
 
 const clip = (text: string) => {
@@ -20,7 +23,7 @@ const clip = (text: string) => {
 
 /**
  * Everything Word's Go To can jump to that this editor models: headings (by style), bookmarks,
- * tables and pictures, in document order. Bookmarks are listed once, at their paragraph.
+ * tables and pictures, in document order. Going to a bookmark selects it, as in Word.
  */
 export function goToTargets(
 	doc: ProseMirrorNode,
@@ -28,6 +31,10 @@ export function goToTargets(
 	kind: GoToKind,
 ): GoToTarget[] {
 	const targets: GoToTarget[] = [];
+	if (kind === 'bookmark')
+		return bookmarkRanges(doc)
+			.filter((range) => !range.name.startsWith('_'))
+			.map((range) => ({ label: range.name, pos: range.from, to: range.to }));
 	let tables = 0;
 	let pictures = 0;
 	doc.descendants((node, pos) => {
@@ -38,9 +45,6 @@ export function goToTargets(
 			);
 			if (level && node.textContent.trim())
 				targets.push({ label: `${'  '.repeat(level - 1)}${clip(node.textContent)}`, pos: pos + 1 });
-		} else if (kind === 'bookmark' && node.type.name === 'paragraph') {
-			for (const name of (node.attrs.bookmarks as string[] | undefined) ?? [])
-				if (!name.startsWith('_')) targets.push({ label: name, pos: pos + 1 });
 		} else if (kind === 'table' && node.type.name === 'table') {
 			tables++;
 			targets.push({ label: `${tables}: ${clip(node.textContent) || '…'}`, pos: pos + 3 });
@@ -64,11 +68,14 @@ export function goToTargets(
 export function goToTarget(view: EditorView, target: GoToTarget): boolean {
 	const { doc } = view.state;
 	if (target.pos < 0 || target.pos > doc.content.size) return false;
+	const end = target.to;
 	const selection = target.node
 		? doc.nodeAt(target.pos)?.type.name === 'image'
 			? NodeSelection.create(doc, target.pos)
 			: undefined
-		: TextSelection.near(doc.resolve(target.pos));
+		: end !== undefined && end > target.pos && end <= doc.content.size
+			? TextSelection.between(doc.resolve(target.pos), doc.resolve(end))
+			: TextSelection.near(doc.resolve(target.pos));
 	if (!selection) return false;
 	view.dispatch(view.state.tr.setSelection(selection).scrollIntoView());
 	view.focus();

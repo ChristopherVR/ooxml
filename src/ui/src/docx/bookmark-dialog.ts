@@ -8,7 +8,7 @@ import {
 	MAX_BOOKMARK_LENGTH,
 	type BookmarkNameProblem,
 } from './bookmark-commands';
-import { dialogButton, labelled, textInput } from './dialog-fields';
+import { checkbox, dialogButton, labelled, textInput } from './dialog-fields';
 import { focusView } from './focus-view';
 import type { FormatDialog } from './font-dialog';
 import { localizeElement, type EditorLocale } from './localization';
@@ -28,12 +28,37 @@ const MESSAGES: Record<BookmarkNameProblem, string> = {
 	length: `A bookmark name can be up to ${MAX_BOOKMARK_LENGTH} characters.`,
 };
 
-/** Word's Bookmark dialog: name a bookmark for the current paragraph, or go to or delete one. */
+/** A radio button row whose text is its accessible name. */
+function radio(group: string, label: string) {
+	const choice = checkbox(label);
+	choice.input.type = 'radio';
+	choice.input.name = group;
+	return choice;
+}
+
+let dialogs = 0;
+
+/**
+ * Word's Bookmark dialog: bookmark the selection under a name, or go to or delete a bookmark.
+ * The list is sorted by name or by location, and shows Word's hidden bookmarks on request.
+ */
 export function createBookmarkDialog(getView: () => EditorView | undefined): FormatDialog {
 	const element = createDialogShell('Bookmark', 'dve-format-dialog dve-bookmark-dialog');
 	const name = textInput();
 	const list = document.createElement('select');
 	list.size = 6;
+	const group = `dve-bookmark-sort-${++dialogs}`;
+	const byName = radio(group, 'Name');
+	const byLocation = radio(group, 'Location');
+	byName.input.checked = true;
+	const sort = document.createElement('div');
+	sort.className = 'dve-dialog-row dve-bookmark-sort';
+	sort.setAttribute('role', 'radiogroup');
+	sort.setAttribute('aria-label', 'Sort by');
+	const sortLabel = document.createElement('span');
+	sortLabel.textContent = 'Sort by';
+	sort.append(sortLabel, byName.wrapper, byLocation.wrapper);
+	const hidden = checkbox('Hidden bookmarks');
 	const message = document.createElement('p');
 	message.className = 'dve-dialog-message';
 	message.setAttribute('role', 'status');
@@ -42,7 +67,14 @@ export function createBookmarkDialog(getView: () => EditorView | undefined): For
 	const goTo = dialogButton('Go to');
 	const close = dialogButton('Close');
 	const actions = dialogActions(remove, goTo, close, add);
-	element.append(labelled('Bookmark name', name), labelled('Bookmarks', list), message, actions);
+	element.append(
+		labelled('Bookmark name', name),
+		labelled('Bookmarks', list),
+		sort,
+		hidden.wrapper,
+		message,
+		actions,
+	);
 	let locale: EditorLocale = 'en';
 	const content = [...element.childNodes];
 	element.replaceChildren();
@@ -53,10 +85,13 @@ export function createBookmarkDialog(getView: () => EditorView | undefined): For
 	};
 	const refresh = () => {
 		const view = getView();
-		const names = view ? listBookmarks(view) : [];
-		list.replaceChildren(
-			...[...names].sort((a, b) => a.localeCompare(b)).map((n) => new Option(n, n)),
-		);
+		const names = view
+			? listBookmarks(view, {
+					order: byLocation.input.checked ? 'location' : 'name',
+					hidden: hidden.input.checked,
+				})
+			: [];
+		list.replaceChildren(...names.map((n) => new Option(n, n)));
 		const selected = names.includes(name.value) ? name.value : '';
 		list.value = selected;
 		const problem = bookmarkNameProblem(name.value);
@@ -74,6 +109,8 @@ export function createBookmarkDialog(getView: () => EditorView | undefined): For
 		say(problem && name.value ? MESSAGES[problem] : '');
 		refresh();
 	});
+	for (const input of [byName.input, byLocation.input, hidden.input])
+		input.addEventListener('change', refresh);
 	list.addEventListener('change', () => {
 		name.value = list.value;
 		say('');

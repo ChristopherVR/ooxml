@@ -62,6 +62,30 @@ describe('goToTargets', () => {
 		]);
 	});
 
+	it('selects the bookmarked text when it goes to a bookmark', () => {
+		const doc = schema.node('doc', null, [
+			schema.nodes.paragraph!.create(
+				{
+					id: 'p',
+					bookmarks: ['Word'],
+					bookmarkAnchors: [
+						{ name: 'Word', edge: 'start', offset: 6 },
+						{ name: 'Word', edge: 'end', offset: 11 },
+					],
+				},
+				schema.text('Hello world here'),
+			),
+		]);
+		const host = document.createElement('div');
+		document.body.append(host);
+		const view = new EditorView(host, { state: EditorState.create({ doc, schema }) });
+		const [target] = goToTargets(view.state.doc, model, 'bookmark');
+		expect(goToTarget(view, target!)).toBe(true);
+		const { from, to } = view.state.selection;
+		expect(view.state.doc.textBetween(from, to)).toBe('world');
+		view.destroy();
+	});
+
 	it('lists tables and pictures', () => {
 		const view = editor();
 		expect(goToTargets(view.state.doc, model, 'table').map((t) => t.label)).toEqual([

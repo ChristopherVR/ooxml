@@ -20,6 +20,8 @@ export interface BackstageOptions {
 	spellCheck?: boolean;
 	showRuler?: boolean;
 	showMarks?: boolean;
+	/** Advanced > Show document content > Show bookmarks. */
+	showBookmarks?: boolean;
 	showThumbnails?: boolean;
 	/** Trust Center: download missing fonts (the host's value when it set one). */
 	allowFontDownloads?: boolean;
@@ -39,6 +41,7 @@ const BOOLEAN_KEYS: readonly BackstageOptionKey[] = [
 	'spellCheck',
 	'showRuler',
 	'showMarks',
+	'showBookmarks',
 	'showThumbnails',
 	'allowFontDownloads',
 ];
@@ -82,6 +85,7 @@ function wordCategories(
 		},
 	].filter((section) => section.controls.length);
 	const spelling = toggle('spellCheck', 'Check spelling as you type');
+	const content = toggle('showBookmarks', 'Show bookmarks');
 	return [
 		{
 			id: 'general',
@@ -147,7 +151,14 @@ function wordCategories(
 			],
 		},
 		unavailableCategory(context, 'accessibility'),
-		unavailableCategory(context, 'advanced'),
+		content.length
+			? {
+					id: 'advanced',
+					label: t('Advanced'),
+					description: optionText(context, 'Advanced options for working with {product}.'),
+					sections: [{ id: 'content', title: t('Show document content'), controls: content }],
+				}
+			: unavailableCategory(context, 'advanced'),
 		{
 			id: 'ribbon',
 			label: t('Customize Ribbon'),

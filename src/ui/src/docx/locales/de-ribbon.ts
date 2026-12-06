@@ -82,6 +82,10 @@ export const deRibbon: RibbonStrings = {
 	'Document subtitle': 'Dokumentuntertitel',
 	'Bookmark name': 'Name der Textmarke',
 	Bookmarks: 'Textmarken',
+	'Sort by': 'Sortieren nach',
+	Name: 'Name',
+	Location: 'Ort',
+	'Hidden bookmarks': 'Ausgeblendete Textmarken',
 	Add: 'Hinzufügen',
 	'Type a name for the bookmark.': 'Geben Sie einen Namen für die Textmarke ein.',
 	'A bookmark name must begin with a letter.':

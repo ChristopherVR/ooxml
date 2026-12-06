@@ -32,6 +32,8 @@ import { pasteOptionsButtonPlugin, type PasteOptionsButtonHost } from './paste-o
 import { tableCellSelectionPlugin } from './table-cell-selection';
 import { inkPastePlugin } from './ink-paste';
 import { browserClickCountPlugin } from './click-count';
+import { bookmarkAnchorsPlugin } from './bookmark-anchors';
+import { bookmarkMarksPlugin } from './bookmark-marks-view';
 
 /** Word's paste: its HTML read as Word means it, Paste Options after it, Paste Special. */
 function pastePlugins(host: BodyPluginHost): Plugin[] {
@@ -119,6 +121,9 @@ export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 			() => Boolean(host.model().trackChanges) || forcesTrackChanges(host.model().protection),
 			host.revisionIds,
 		),
+		// After tracked changes, which redo a deletion as a revision that keeps the text.
+		bookmarkAnchorsPlugin(),
+		bookmarkMarksPlugin(),
 		reviewDisplayPlugin(() => host.reviewDisplayMode()),
 		editorKeymap(
 			() => host.showSearch(),

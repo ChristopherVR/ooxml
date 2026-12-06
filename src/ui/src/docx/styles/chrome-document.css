@@ -121,6 +121,26 @@
 	opacity: 0.55;
 	text-decoration: underline dotted;
 }
+/* Show bookmarks: Word's grey brackets on the page, and an I-beam for an empty bookmark */
+.dve-paper:not([data-show-bookmarks]) .dve-bookmark-mark {
+	display: none;
+}
+.dve-paper[data-show-bookmarks] .dve-bookmark-mark {
+	color: #7f7f7f;
+	font-weight: bold;
+	pointer-events: none;
+	user-select: none;
+}
+.dve-paper[data-show-bookmarks] .dve-bookmark-start::before {
+	content: '[';
+}
+.dve-paper[data-show-bookmarks] .dve-bookmark-end::before {
+	content: ']';
+}
+.dve-paper[data-show-bookmarks] .dve-bookmark-point::before {
+	content: '\2336';
+	font-weight: normal;
+}
 
 /* Pictures: selection outline and proportional resize handle */
 .dve-paper .dve-picture {

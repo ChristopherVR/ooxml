@@ -193,8 +193,10 @@ export const schema = new Schema({
 				percentageShading: { default: null },
 				/** Custom tab stops (`w:tabs`) as an array; kept for saving, not rendered at their positions. */
 				tabStops: { default: null },
-				/** Read-only bookmark names starting in this paragraph; not user-editable. */
+				/** Bookmark names starting in this paragraph, kept in step with `bookmarkAnchors`. */
 				bookmarks: { default: [] },
+				/** Bookmark edges in this paragraph at editor offsets (bookmark-anchors.ts). */
+				bookmarkAnchors: { default: null },
 				/** Editable ranges (`w:permStart`/`w:permEnd`) in this paragraph; read-only. */
 				permissions: { default: null },
 				/** Block-level content control (`w:sdt`) around this paragraph, as an object. */

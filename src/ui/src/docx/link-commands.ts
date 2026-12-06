@@ -1,4 +1,5 @@
 import type { EditorView } from 'prosemirror-view';
+import { bookmarkRanges } from './bookmark-commands';
 import {
 	applyWordLink,
 	removeWordLink,
@@ -29,32 +30,20 @@ export function removeLink(view: EditorView): boolean {
 	return removeWordLink(view.state, view.dispatch, view);
 }
 
-/** Scrolls to the paragraph whose bookmarks include `name`; returns whether one was found. */
+/** Scrolls to the paragraph where bookmark `name` starts; returns whether one was found. */
 export function goToBookmark(view: EditorView, name: string): boolean {
-	let target = -1;
-	view.state.doc.descendants((node, pos) => {
-		if (target >= 0) return false;
-		if (
-			node.type.name === 'paragraph' &&
-			(node.attrs.bookmarks as string[] | undefined)?.includes(name)
-		)
-			target = pos;
-		return true;
-	});
-	if (target < 0) return false;
-	const dom = view.nodeDOM(target);
+	const range = bookmarkRanges(view.state.doc).find((item) => item.name === name);
+	if (!range) return false;
+	const dom = view.nodeDOM(view.state.doc.resolve(range.from).before());
 	if (dom instanceof HTMLElement) dom.scrollIntoView({ block: 'center' });
 	return true;
 }
 
 /** Bookmark names in document order, for the "Place in this document" list. */
 export function bookmarkNames(view: EditorView): string[] {
-	const names: string[] = [];
-	view.state.doc.descendants((node) => {
-		if (node.type.name === 'paragraph') names.push(...((node.attrs.bookmarks as string[]) ?? []));
-		return node.type.name !== 'paragraph';
-	});
-	return names.filter((name) => !name.startsWith('_'));
+	return bookmarkRanges(view.state.doc)
+		.map((range) => range.name)
+		.filter((name) => !name.startsWith('_'));
 }
 
 /**

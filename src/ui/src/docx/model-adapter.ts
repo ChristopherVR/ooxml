@@ -45,23 +45,31 @@ import {
 	withBibliographySources,
 } from './document-information-attr';
 import { signedTwips } from 'ooxml-core/units';
+import {
+	modelBookmarkAnchors,
+	paragraphNodeWithBookmarks,
+	sameBookmarkAnchors,
+} from './bookmark-anchors';
 
 type ListLabels = ReturnType<typeof computeListLabels>;
 
 function paragraphNode(paragraph: Paragraph, labels: ListLabels, noteNumber?: NoteNumberLookup) {
 	const label = labels.get(paragraph.id);
 	const children = paragraph.runs.flatMap((run) => runToInlineNodes(run, noteNumber));
-	return schema.node(
-		'paragraph',
-		{
-			...paragraphAttrs(paragraph),
-			listLabelText: label ? displayListLabel(label.text, label.markerFormat?.fontFamily) : null,
-			listSuffix: label?.suffix ?? null,
-			listIndentLeftTwips: label?.indentLeftTwips ?? null,
-			listHangingTwips: label?.hangingTwips ?? null,
-			listFirstLineTwips: label?.firstLineTwips ?? null,
-		},
-		children,
+	return paragraphNodeWithBookmarks(paragraph, children, (bookmarkAnchors) =>
+		schema.node(
+			'paragraph',
+			{
+				...paragraphAttrs(paragraph),
+				bookmarkAnchors,
+				listLabelText: label ? displayListLabel(label.text, label.markerFormat?.fontFamily) : null,
+				listSuffix: label?.suffix ?? null,
+				listIndentLeftTwips: label?.indentLeftTwips ?? null,
+				listHangingTwips: label?.hangingTwips ?? null,
+				listFirstLineTwips: label?.firstLineTwips ?? null,
+			},
+			children,
+		),
 	);
 }
 
@@ -215,12 +223,16 @@ function convertParagraphNode(
 			JSON.stringify(node.attrs.percentageShading ?? null) &&
 		(previous.shadingFill ?? null) === (node.attrs.shadingFill ?? null) &&
 		sameJson(previous.bookmarks ?? [], node.attrs.bookmarks ?? []) &&
+		sameBookmarkAnchors(previous, node, runs) &&
 		sameJson(previous.permissions ?? null, node.attrs.permissions ?? null) &&
 		sameJson(previous.contentControl ?? null, node.attrs.contentControl ?? null) &&
 		sameJson(previous.outerContentControls ?? null, node.attrs.outerContentControls ?? null)
 	)
 		return previous;
-	return paragraphFromAttrs(node.attrs, id, runs);
+	const paragraph = paragraphFromAttrs(node.attrs, id, runs);
+	const anchors = modelBookmarkAnchors(node, runs, previous);
+	if (anchors) paragraph.bookmarkAnchors = anchors;
+	return paragraph;
 }
 
 /**

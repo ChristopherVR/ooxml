@@ -82,6 +82,10 @@ export const esRibbon: RibbonStrings = {
 	'Document subtitle': 'Subtítulo del documento',
 	'Bookmark name': 'Nombre del marcador',
 	Bookmarks: 'Marcadores',
+	'Sort by': 'Ordenar por',
+	Name: 'Nombre',
+	Location: 'Ubicación',
+	'Hidden bookmarks': 'Marcadores ocultos',
 	Add: 'Agregar',
 	'Type a name for the bookmark.': 'Escriba un nombre para el marcador.',
 	'A bookmark name must begin with a letter.':

@@ -10,6 +10,8 @@ export const enOptions = {
 	'Page display options': 'Page display options',
 	'Formatting marks': 'Formatting marks',
 	'Check spelling as you type': 'Check spelling as you type',
+	'Show document content': 'Show document content',
+	'Show bookmarks': 'Show bookmarks',
 };
 
 export const frOptions: typeof enOptions = {
@@ -20,6 +22,8 @@ export const frOptions: typeof enOptions = {
 	'Page display options': 'Options d’affichage des pages',
 	'Formatting marks': 'Marques de mise en forme',
 	'Check spelling as you type': 'Vérifier l’orthographe au cours de la frappe',
+	'Show document content': 'Afficher le contenu du document',
+	'Show bookmarks': 'Afficher les signets',
 };
 
 export const deOptions: typeof enOptions = {
@@ -30,6 +34,8 @@ export const deOptions: typeof enOptions = {
 	'Page display options': 'Seitenanzeigeoptionen',
 	'Formatting marks': 'Formatierungszeichen',
 	'Check spelling as you type': 'Rechtschreibung während der Eingabe überprüfen',
+	'Show document content': 'Dokumentinhalt anzeigen',
+	'Show bookmarks': 'Textmarken anzeigen',
 };
 
 export const esOptions: typeof enOptions = {
@@ -40,6 +46,8 @@ export const esOptions: typeof enOptions = {
 	'Page display options': 'Opciones de presentación de página',
 	'Formatting marks': 'Marcas de formato',
 	'Check spelling as you type': 'Revisar la ortografía mientras escribe',
+	'Show document content': 'Mostrar contenido de documento',
+	'Show bookmarks': 'Mostrar marcadores',
 };
 
 export const zhOptions: typeof enOptions = {
@@ -49,4 +57,6 @@ export const zhOptions: typeof enOptions = {
 	'Page display options': '页面显示选项',
 	'Formatting marks': '格式标记',
 	'Check spelling as you type': '键入时检查拼写',
+	'Show document content': '显示文档内容',
+	'Show bookmarks': '显示书签',
 };

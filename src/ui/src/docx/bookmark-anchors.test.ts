@@ -1,0 +1,214 @@
+// @vitest-environment jsdom
+// Bookmarks edited in the body editor follow Word's rules (measured with Word's COM automation:
+// Selection.TypeText, Delete and TypeParagraph at bookmark edges) and are saved where they are.
+import { describe, expect, it } from 'vitest';
+import JSZip from 'jszip';
+import { loadDocx } from 'ooxml-core/docx';
+import { trackChangesPlugin } from 'ooxml-core/docx/ui';
+import { history, undo } from 'prosemirror-history';
+import { Slice } from 'prosemirror-model';
+import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import { splitBlock, joinBackward } from 'prosemirror-commands';
+import { bookmarkAnchorsPlugin } from './bookmark-anchors';
+import { addBookmark, bookmarkRanges, deleteBookmark } from './bookmark-commands';
+import { assignMissingParagraphIds, docToModel, modelToDoc } from './model-adapter';
+import { EditorView } from 'prosemirror-view';
+
+const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const run = (text: string) => `<w:r><w:t xml:space="preserve">${text}</w:t></w:r>`;
+const start = (id: number, name: string) => `<w:bookmarkStart w:id="${id}" w:name="${name}"/>`;
+const end = (id: number) => `<w:bookmarkEnd w:id="${id}"/>`;
+
+async function open(bodyXml: string, tracked = false) {
+	const zip = new JSZip();
+	zip.file(
+		'word/document.xml',
+		`<w:document xmlns:w="${W}"><w:body>${bodyXml}<w:sectPr/></w:body></w:document>`,
+	);
+	const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+	let state = EditorState.create({
+		doc: modelToDoc(loaded.model),
+		plugins: [
+			history(),
+			...(tracked
+				? [
+						trackChangesPlugin(
+							() => 'Test User',
+							() => true,
+						),
+					]
+				: []),
+			bookmarkAnchorsPlugin(),
+		],
+	});
+	// As the editor does, a paragraph a split copied its id to gets a new one.
+	const dispatch = (tr: Transaction) => {
+		state = state.apply(tr);
+		const repaired = assignMissingParagraphIds(state);
+		if (repaired) state = state.apply(repaired);
+	};
+	const apply = (edit: (tr: Transaction, state: EditorState) => Transaction | void) => {
+		const tr = state.tr;
+		dispatch(edit(tr, state) ?? tr);
+	};
+	const command = (fn: (state: EditorState, dispatch: (tr: Transaction) => void) => boolean) => {
+		fn(state, dispatch);
+	};
+	return {
+		loaded,
+		apply,
+		command,
+		get state() {
+			return state;
+		},
+		set state(next) {
+			state = next;
+		},
+		/** Each bookmark's text. */
+		texts: () =>
+			Object.fromEntries(
+				bookmarkRanges(state.doc).map(({ name, from, to }) => [
+					name,
+					state.doc.textBetween(from, to, '¶'),
+				]),
+			),
+		/** The saved paragraphs with `[name` and `name]` at the bookmark markers. */
+		async saved() {
+			const bytes = await loaded.save(docToModel(state.doc, loaded.model));
+			const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+			const names = new Map<string, string>();
+			const ids = [...xml.matchAll(/<w:bookmarkStart w:id="(\d+)"/g)].map(([, id]) => id);
+			expect(new Set(ids).size).toBe(ids.length);
+			return [...xml.matchAll(/<w:p\b[\s\S]*?<\/w:p>/g)].map(([paragraph]) =>
+				[
+					...paragraph.matchAll(
+						/<w:bookmarkStart w:id="(\d+)" w:name="([^"]+)"\/>|<w:bookmarkEnd w:id="(\d+)"\/>|<w:t[^>]*>([^<]*)<\/w:t>|<w:delText[^>]*>([^<]*)<\/w:delText>/g,
+					),
+				]
+					.map(([, id, name, endId, text, deleted]) => {
+						if (name) {
+							names.set(id!, name);
+							return `[${name}`;
+						}
+						if (endId) return `${names.get(endId) ?? `?${endId}`}]`;
+						return text ?? (deleted !== undefined ? `{-${deleted}}` : '');
+					})
+					.join(''),
+			);
+		},
+	};
+}
+
+/** "Hello world here" with "world" bookmarked: positions 7 to 12 in the editor. */
+const HELLO = `<w:p>${run('Hello ')}${start(1, 'bm')}${run('world')}${end(1)}${run(' here')}</w:p>`;
+
+describe('bookmarks follow their text in the editor', () => {
+	it('takes in text typed at its start or inside, not at its end', async () => {
+		const editor = await open(HELLO);
+		editor.apply((tr) => tr.insertText('X', 7));
+		editor.apply((tr) => tr.insertText('Z', 10));
+		editor.apply((tr) => tr.insertText('Y', 14));
+		expect(editor.texts()).toEqual({ bm: 'XwoZrld' });
+		expect(await editor.saved()).toEqual(['Hello [bmXwoZrldbm]Y here']);
+	});
+
+	it('is deleted with all of its text, and comes back on undo', async () => {
+		const editor = await open(HELLO);
+		editor.apply((tr) => tr.delete(6, 13));
+		expect(editor.texts()).toEqual({});
+		expect(await editor.saved()).toEqual(['Hellohere']);
+		editor.command(undo);
+		expect(editor.texts()).toEqual({ bm: 'world' });
+		expect(await editor.saved()).toEqual(['Hello [bmworldbm] here']);
+	});
+
+	it('is deleted when typing replaces all of its text', async () => {
+		const editor = await open(HELLO);
+		editor.apply((tr) => tr.insertText('Q', 7, 12));
+		expect(editor.texts()).toEqual({});
+	});
+
+	it('keeps what is left when part of its text is deleted', async () => {
+		const editor = await open(HELLO);
+		editor.apply((tr) => tr.delete(5, 9));
+		expect(editor.texts()).toEqual({ bm: 'rld' });
+		expect(await editor.saved()).toEqual(['Hell[bmrldbm] here']);
+	});
+
+	it('keeps an empty bookmark before text typed at it, and deletes it inside a deletion', async () => {
+		const editor = await open(
+			`<w:p>${run('Hello ')}${start(1, 'bm')}${end(1)}${run('world')}</w:p>`,
+		);
+		editor.apply((tr) => tr.insertText('X', 7));
+		expect(await editor.saved()).toEqual(['Hello [bmbm]Xworld']);
+		// A deletion that ends at the bookmark keeps it.
+		editor.apply((tr) => tr.delete(6, 7));
+		expect(editor.texts()).toEqual({ bm: '' });
+		editor.apply((tr) => tr.delete(5, 8));
+		expect(editor.texts()).toEqual({});
+	});
+
+	it('spans two paragraphs after Enter inside it, and keeps out one made at its end', async () => {
+		const editor = await open(HELLO);
+		editor.apply((tr) => tr.setSelection(TextSelection.create(tr.doc, 9)));
+		editor.command(splitBlock);
+		expect(editor.texts()).toEqual({ bm: 'wo¶rld' });
+		expect(await editor.saved()).toEqual(['Hello [bmwo', 'rldbm] here']);
+		const second = await open(HELLO);
+		second.apply((tr) => tr.setSelection(TextSelection.create(tr.doc, 12)));
+		second.command(splitBlock);
+		expect(await second.saved()).toEqual(['Hello [bmworldbm]', ' here']);
+	});
+
+	it('takes in a paragraph mark made at its start', async () => {
+		const editor = await open(HELLO);
+		editor.apply((tr) => tr.setSelection(TextSelection.create(tr.doc, 7)));
+		editor.command(splitBlock);
+		expect(editor.texts()).toEqual({ bm: '¶world' });
+	});
+
+	it('carries an end into the paragraph it is joined to', async () => {
+		const editor = await open(
+			`<w:p>${run('One ')}${start(3, 'span')}${run('two')}</w:p><w:p>${run('Three')}${end(3)}${run(' four')}</w:p>`,
+		);
+		editor.apply((tr) => tr.setSelection(TextSelection.create(tr.doc, 10)));
+		editor.command(joinBackward);
+		expect(editor.texts()).toEqual({ span: 'twoThree' });
+		expect(await editor.saved()).toEqual(['One [spantwoThreespan] four']);
+	});
+
+	it('does not copy a bookmark with pasted text', async () => {
+		const editor = await open(HELLO + `<w:p>${run('Next')}</w:p>`);
+		const view = new EditorView(document.createElement('div'), { state: editor.state });
+		const copied = editor.state.doc.slice(0, editor.state.doc.child(0).nodeSize);
+		const pasted = view.someProp('transformPasted', (transform) =>
+			transform(copied, view, false),
+		) as Slice;
+		editor.apply((tr) => tr.replace(tr.doc.content.size, tr.doc.content.size, pasted));
+		expect(bookmarkRanges(editor.state.doc).map((range) => range.name)).toEqual(['bm']);
+		view.destroy();
+	});
+
+	it('keeps a bookmark whose text is deleted as a tracked change', async () => {
+		const editor = await open(HELLO, true);
+		editor.apply((tr) => tr.delete(7, 12));
+		expect(editor.texts()).toEqual({ bm: 'world' });
+		expect(await editor.saved()).toEqual(['Hello [bm{-world}bm] here']);
+	});
+});
+
+describe('the Bookmark commands on a selection', () => {
+	it('adds a bookmark around the selection and saves it there', async () => {
+		const editor = await open(`<w:p>${run('Hello world here')}</w:p>`);
+		const view = new EditorView(document.createElement('div'), { state: editor.state });
+		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 7, 12)));
+		expect(addBookmark(view, 'Place')).toBe('added');
+		editor.state = view.state;
+		expect(editor.texts()).toEqual({ Place: 'world' });
+		expect(await editor.saved()).toEqual(['Hello [PlaceworldPlace] here']);
+		expect(deleteBookmark(view, 'Place')).toBe(true);
+		editor.state = view.state;
+		expect(await editor.saved()).toEqual(['Hello world here']);
+		view.destroy();
+	});
+});

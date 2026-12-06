@@ -1,6 +1,17 @@
 import { closeHistory } from 'prosemirror-history';
-import { TextSelection } from 'prosemirror-state';
+import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import {
+	anchorStartNames,
+	anchorsByTextblock,
+	collectAnchors,
+	mapAnchors,
+	setsAnchors,
+	storeAnchors,
+	type PlacedAnchor,
+} from 'ooxml-core/docx/ui';
+import { BOOKMARK_ANCHORS } from './bookmark-anchors';
 
 export const MAX_BOOKMARK_LENGTH = 40;
 
@@ -8,7 +19,8 @@ export type BookmarkNameProblem = 'empty' | 'start' | 'characters' | 'length';
 
 /**
  * Word's bookmark naming rule: a letter first, then letters, digits and underscores, at most 40
- * characters, no spaces. Returns the first rule the name breaks, or null when it is valid.
+ * characters, no spaces. Returns the first rule the name breaks, or null when it is valid. Names
+ * starting with `_` are Word's hidden bookmarks, which only Word itself creates.
  */
 export function bookmarkNameProblem(name: string): BookmarkNameProblem | null {
 	if (!name) return 'empty';
@@ -18,35 +30,102 @@ export function bookmarkNameProblem(name: string): BookmarkNameProblem | null {
 	return null;
 }
 
-interface Located {
+/** A bookmark of the body and the document range it covers. */
+export interface BookmarkRange {
 	name: string;
-	pos: number;
-	paragraph: number;
+	from: number;
+	to: number;
 }
 
-/** User bookmarks (not Word's hidden `_` ones) with the paragraph that holds each. */
-function locate(view: EditorView): Located[] {
-	const found: Located[] = [];
-	view.state.doc.descendants((node, pos) => {
-		if (node.type.name !== 'paragraph') return true;
-		for (const name of (node.attrs.bookmarks as string[] | undefined) ?? [])
-			if (!name.startsWith('_')) found.push({ name, pos: pos + 1, paragraph: pos });
-		return false;
-	});
-	return found;
-}
-
+const isHidden = (name: string) => name.startsWith('_');
 const sameName = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
 
-/** Bookmark names in document order. */
-export function listBookmarks(view: EditorView): string[] {
-	return locate(view).map((item) => item.name);
+/**
+ * Every bookmark edge of `doc`. A name a paragraph lists without anchors (an older document
+ * state) covers that whole paragraph.
+ */
+function allAnchors(doc: ProseMirrorNode): PlacedAnchor[] {
+	const anchors = collectAnchors(doc, BOOKMARK_ANCHORS);
+	const named = new Set(anchors.map((anchor) => anchor.name));
+	doc.descendants((node, pos) => {
+		if (!node.isTextblock) return true;
+		for (const name of (node.attrs.bookmarks as string[] | undefined) ?? [])
+			if (!named.has(name)) {
+				named.add(name);
+				anchors.push(
+					{ name, edge: 'start', offset: 0, pos: pos + 1 },
+					{ name, edge: 'end', offset: node.content.size, pos: pos + 1 + node.content.size },
+				);
+			}
+		return false;
+	});
+	return anchors;
 }
 
 /**
- * Word's Bookmark > Add: puts `name` on the paragraph holding the selection. A bookmark of the
- * same name (compared without regard to case) elsewhere moves here, as in Word. Returns
- * `added`, `moved`, or the naming problem.
+ * The bookmarks of `doc` in document order (by where they start), each from its start to its end.
+ * A bookmark whose end is outside the body ends with the paragraph it starts in.
+ */
+export function bookmarkRanges(doc: ProseMirrorNode): BookmarkRange[] {
+	const anchors = allAnchors(doc);
+	const ends = new Map<string, number>();
+	for (const anchor of anchors) if (anchor.edge === 'end') ends.set(anchor.name, anchor.pos);
+	const ranges: BookmarkRange[] = [];
+	for (const anchor of anchors) {
+		if (anchor.edge !== 'start') continue;
+		const end = ends.get(anchor.name) ?? doc.resolve(anchor.pos).end();
+		ranges.push({ name: anchor.name, from: anchor.pos, to: Math.max(anchor.pos, end) });
+	}
+	return ranges.sort((a, b) => a.from - b.from || a.to - b.to);
+}
+
+/** Stores `anchors` as the bookmarks of `tr.doc`. */
+function store(tr: Transaction, anchors: readonly PlacedAnchor[]): Transaction {
+	return storeAnchors(tr, BOOKMARK_ANCHORS, anchorsByTextblock(tr.doc, anchors), (list) => ({
+		bookmarks: anchorStartNames(list),
+	}));
+}
+
+/**
+ * The bookmark edges of `tr.doc`. The bookmark plugin does not move the bookmarks of a
+ * transaction that sets them, so those its earlier steps moved are moved here.
+ */
+function currentAnchors(tr: Transaction): PlacedAnchor[] {
+	return !tr.docChanged || setsAnchors(tr, BOOKMARK_ANCHORS)
+		? allAnchors(tr.doc)
+		: mapAnchors(allAnchors(tr.before), tr.mapping.maps);
+}
+
+/**
+ * Adds the bookmark `name` around `from`..`to` of `tr.doc` (a position for an empty one),
+ * replacing a bookmark of the same name compared without regard to case, as Word does.
+ */
+export function setBookmark(tr: Transaction, name: string, from: number, to = from): Transaction {
+	const kept = currentAnchors(tr).filter((anchor) => !sameName(anchor.name, name));
+	return store(tr, [
+		...kept,
+		{ name, edge: 'start', offset: 0, pos: Math.min(from, to) },
+		{ name, edge: 'end', offset: 0, pos: Math.max(from, to) },
+	]);
+}
+
+export type BookmarkOrder = 'name' | 'location';
+
+/** Bookmark names, by name or in document order; Word's hidden `_` ones only with `hidden`. */
+export function listBookmarks(
+	view: EditorView,
+	{ order = 'location', hidden = false }: { order?: BookmarkOrder; hidden?: boolean } = {},
+): string[] {
+	const names = bookmarkRanges(view.state.doc)
+		.map((range) => range.name)
+		.filter((name) => hidden || !isHidden(name));
+	return order === 'name' ? names.sort((a, b) => a.localeCompare(b)) : names;
+}
+
+/**
+ * Word's Bookmark > Add: bookmarks the selection (an empty bookmark at the caret). A bookmark of
+ * the same name (compared without regard to case) moves here, as in Word. Returns `added`,
+ * `moved`, or the naming problem.
  */
 export function addBookmark(
 	view: EditorView,
@@ -55,57 +134,34 @@ export function addBookmark(
 	if (!view.editable) return 'unavailable';
 	const problem = bookmarkNameProblem(name);
 	if (problem) return problem;
-	const here = view.state.selection.$from;
-	const target = here.parent.type.name === 'paragraph' ? here.before() : undefined;
-	if (target === undefined) return 'unavailable';
-	const existing = locate(view).find((item) => sameName(item.name, name));
-	let tr = view.state.tr;
-	if (existing) {
-		const old = tr.doc.nodeAt(existing.paragraph);
-		if (old)
-			tr = tr.setNodeAttribute(
-				existing.paragraph,
-				'bookmarks',
-				(old.attrs.bookmarks as string[]).filter((item) => !sameName(item, name)),
-			);
-	}
-	const node = tr.doc.nodeAt(target);
-	if (!node) return 'unavailable';
-	tr = tr.setNodeAttribute(target, 'bookmarks', [
-		...((node.attrs.bookmarks as string[]) ?? []).filter((item) => !sameName(item, name)),
-		name,
-	]);
-	view.dispatch(closeHistory(tr));
+	const { from, to, $from } = view.state.selection;
+	if (!$from.parent.isTextblock && !view.state.doc.resolve(to).parent.isTextblock)
+		return 'unavailable';
+	const existing = bookmarkRanges(view.state.doc).some((range) => sameName(range.name, name));
+	view.dispatch(closeHistory(setBookmark(view.state.tr, name, from, to)));
 	return existing ? 'moved' : 'added';
 }
 
-/** Bookmark > Delete: removes the named bookmark. Returns whether it existed. */
+/** Bookmark > Delete: removes the named bookmark, leaving its text. Returns whether it existed. */
 export function deleteBookmark(view: EditorView, name: string): boolean {
 	if (!view.editable) return false;
-	const existing = locate(view).find((item) => item.name === name);
-	if (!existing) return false;
-	const node = view.state.doc.nodeAt(existing.paragraph)!;
-	view.dispatch(
-		closeHistory(
-			view.state.tr.setNodeAttribute(
-				existing.paragraph,
-				'bookmarks',
-				(node.attrs.bookmarks as string[]).filter((item) => item !== name),
-			),
-		),
-	);
+	const anchors = allAnchors(view.state.doc);
+	if (!anchors.some((anchor) => anchor.name === name)) return false;
+	const kept = anchors.filter((anchor) => anchor.name !== name);
+	view.dispatch(closeHistory(store(view.state.tr, kept)));
 	return true;
 }
 
-/** Bookmark > Go To: puts the caret at the bookmark's paragraph and scrolls to it. */
+/** Bookmark > Go To (and Go To on the Find menu): selects the bookmark and scrolls to it. */
 export function goToBookmark(view: EditorView, name: string): boolean {
-	const existing = locate(view).find((item) => item.name === name);
-	if (!existing) return false;
-	view.dispatch(
-		view.state.tr
-			.setSelection(TextSelection.near(view.state.doc.resolve(existing.pos)))
-			.scrollIntoView(),
-	);
+	const range = bookmarkRanges(view.state.doc).find((item) => item.name === name);
+	if (!range) return false;
+	const { doc } = view.state;
+	const selection =
+		range.from === range.to
+			? TextSelection.near(doc.resolve(range.from))
+			: TextSelection.between(doc.resolve(range.from), doc.resolve(range.to));
+	view.dispatch(view.state.tr.setSelection(selection).scrollIntoView());
 	view.focus();
 	return true;
 }

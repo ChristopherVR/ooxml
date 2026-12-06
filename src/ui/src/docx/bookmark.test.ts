@@ -155,6 +155,21 @@ describe('Bookmark dialog', () => {
 		expect(isDialogOpen(root)).toBe(true);
 	});
 
+	it('sorts by name or by location, and shows hidden bookmarks on request', () => {
+		const { root } = setup({ bookmarks: ['Zed'] }, { bookmarks: ['Alpha', '_Toc12'] });
+		const list = field(root, 'Bookmarks');
+		const names = () => [...list.options].map((o) => o.value);
+		expect(names()).toEqual(['Alpha', 'Zed']);
+		const location = field(root, 'Location');
+		location.checked = true;
+		location.dispatchEvent(new Event('change'));
+		expect(names()).toEqual(['Zed', 'Alpha']);
+		const hidden = field(root, 'Hidden bookmarks');
+		hidden.checked = true;
+		hidden.dispatchEvent(new Event('change'));
+		expect(names()).toEqual(['Zed', 'Alpha', '_Toc12']);
+	});
+
 	it('keeps no fields in the document while closed', () => {
 		const { dialogs } = setup({});
 		dialogs.closeAll();

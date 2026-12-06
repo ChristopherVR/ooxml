@@ -39,8 +39,8 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 
 		const { xml } = await savedDocument(page, `${framework}-inline-markers.docx`);
 		// The marks keep their characters although the editor merges runs of the same formatting;
-		// ranges that end with their paragraph take in the text typed at its end, and the smart tag
-		// stays around the text it marks.
+		// the permission range that ends with its paragraph takes in the text typed at its end, a
+		// bookmark does not (as in Word), and the smart tag stays around the text it marks.
 		expectInOrder(xml, [
 			'<w:proofErr w:type="spellStart"/>',
 			'>speling<',
@@ -53,8 +53,8 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 			'<w:smartTag w:uri="urn:schemas-microsoft-com:office:smarttags" w:element="City">',
 			'>Paris<',
 			'</w:smartTag>',
-			'>!<',
 			'<w:bookmarkEnd w:id="2"/>',
+			'>!<',
 			'<w:ptab w:relativeTo="margin" w:alignment="right" w:leader="none"/>',
 			'<w:sym w:font="Wingdings" w:char="F0FE"/>',
 		]);

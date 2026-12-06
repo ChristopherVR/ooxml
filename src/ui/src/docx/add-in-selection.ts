@@ -16,6 +16,7 @@ const PARAGRAPH_IDENTITY_ATTRS: Readonly<Record<string, unknown>> = {
 	sourceParagraphPropertiesXml: null,
 	listLabelText: null,
 	bookmarks: [],
+	bookmarkAnchors: null,
 	permissions: null,
 	contentControl: null,
 };

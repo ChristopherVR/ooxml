@@ -2,6 +2,7 @@ import { headingLevel, type DocumentModel, type Paragraph } from 'ooxml-core/doc
 import { closeHistory } from 'prosemirror-history';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
+import { bookmarkRanges, setBookmark } from './bookmark-commands';
 import { CAPTION_LABELS, seqLabelOf } from './caption-commands';
 import { schema } from './schema';
 
@@ -105,10 +106,9 @@ export function insertCrossReference(
 	if (target.pos < 0 || target.pos >= view.state.doc.content.size) return false;
 	const node = view.state.doc.nodeAt(target.pos);
 	if (node?.type.name !== 'paragraph') return false;
-	const names = ((node.attrs.bookmarks as string[]) ?? []).filter(Boolean);
+	const names = bookmarkRanges(view.state.doc).map((range) => range.name);
 	const name = target.bookmark ?? newReferenceBookmark(names);
 	let tr = view.state.tr;
-	if (!names.includes(name)) tr = tr.setNodeAttribute(target.pos, 'bookmarks', [...names, name]);
 	const result =
 		content === 'page'
 			? (pageOf(target.id) ?? '1')
@@ -121,6 +121,13 @@ export function insertCrossReference(
 		schema.marks.field!.create({ instr, simple: true }),
 	]);
 	tr = tr.replaceSelectionWith(field, false);
+	// The paragraph gets a hidden bookmark around its text, set after the field went in so that
+	// its position is that of the document as it now is.
+	if (!names.includes(name)) {
+		const at = tr.mapping.map(target.pos, 1);
+		const paragraph = tr.doc.nodeAt(at);
+		if (paragraph?.isTextblock) tr = setBookmark(tr, name, at + 1, at + 1 + paragraph.content.size);
+	}
 	view.dispatch(closeHistory(tr).scrollIntoView());
 	return true;
 }

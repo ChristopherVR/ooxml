@@ -91,6 +91,7 @@ export class InsertController {
 	private showMarks = false;
 	private showGridlines = false;
 	private showRuler = false;
+	private showBookmarks = false;
 
 	constructor(private readonly host: InsertControllerHost) {
 		this.linkDialog = createLinkDialog({
@@ -298,6 +299,16 @@ export class InsertController {
 		this.bulletInput.setAttribute('aria-label', translate(locale, 'Picture bullet...'));
 	}
 
+	/** Word's Show bookmarks (File > Options > Advanced): brackets around each bookmark. */
+	get bookmarksShown(): boolean {
+		return this.showBookmarks;
+	}
+
+	setShowBookmarks(show: boolean): void {
+		this.showBookmarks = show;
+		this.syncPaper();
+	}
+
 	/** Re-applies the hidden-text display state after the paper is rebuilt. */
 	syncPaper(): void {
 		const paper = this.host.paper();
@@ -305,6 +316,7 @@ export class InsertController {
 			paper.toggleAttribute('data-show-hidden', this.showHidden);
 			paper.toggleAttribute('data-show-marks', this.showMarks);
 			paper.toggleAttribute('data-show-gridlines', this.showGridlines);
+			paper.toggleAttribute('data-show-bookmarks', this.showBookmarks);
 			this.syncRulerElement(paper);
 		}
 		this.host

@@ -108,6 +108,7 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 			spellCheck: core.view?.dom.spellcheck !== false,
 			showRuler: Boolean(shell.canvas?.querySelector('.dve-ruler')),
 			showMarks: shell.paper?.hasAttribute('data-show-marks') ?? false,
+			showBookmarks: core.inserts.bookmarksShown,
 			showThumbnails: core.viewOptions.showThumbnails,
 			...fontDownloadOptions(core.webfonts),
 		}),
@@ -116,7 +117,8 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 			else if (key === 'spellCheck') {
 				if (core.view) core.view.dom.spellcheck = value === 'true';
 				core.refreshControls();
-			} else if (key === 'showThumbnails')
+			} else if (key === 'showBookmarks') core.inserts.setShowBookmarks(value === 'true');
+			else if (key === 'showThumbnails')
 				element.toggleAttribute('show-thumbnails', value === 'true');
 			else if (key === 'showRuler' || key === 'showMarks') {
 				const current =

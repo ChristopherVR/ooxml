@@ -25,6 +25,7 @@ import {
 } from 'ooxml-core/docx/ui';
 import type { Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { bookmarkRanges } from './bookmark-commands';
 import { renumberCaptions, seqLabelOf } from './caption-commands';
 import { docToModel } from './model-adapter';
 import { schema } from './schema';
@@ -40,15 +41,17 @@ function plainSwitches(rest: string): boolean {
 	return !/\\/.test(rest.replace(/\\h\b/gi, '').replace(/\\\*\s+\S+/g, ''));
 }
 
-/** The paragraph a bookmark sits on, with its id and text. */
-function bookmarkTargets(doc: ProseMirrorNode): Map<string, ProseMirrorNode> {
-	const targets = new Map<string, ProseMirrorNode>();
-	doc.descendants((node) => {
-		if (node.type.name !== 'paragraph') return true;
-		for (const name of (node.attrs.bookmarks as string[]) ?? [])
-			if (name && !targets.has(name)) targets.set(name, node);
-		return false;
-	});
+/** The paragraph each bookmark starts in, and the text it covers (paragraphs joined by spaces). */
+function bookmarkTargets(
+	doc: ProseMirrorNode,
+): Map<string, { paragraph: ProseMirrorNode; text: string }> {
+	const targets = new Map<string, { paragraph: ProseMirrorNode; text: string }>();
+	for (const { name, from, to } of bookmarkRanges(doc))
+		if (name && !targets.has(name))
+			targets.set(name, {
+				paragraph: doc.resolve(from).parent,
+				text: doc.textBetween(from, to, ' ', ''),
+			});
 	return targets;
 }
 
@@ -405,13 +408,15 @@ function refreshPass(
 		}
 		const match = REFERENCE.exec(instr);
 		if (!match || !plainSwitches(match[3] ?? '')) continue;
-		const target = targets.get((match[2] ?? '').replace(/^"|"$/g, ''));
+		const bookmark = targets.get((match[2] ?? '').replace(/^"|"$/g, ''));
+		const target = bookmark?.paragraph;
 		if (!target || (captionsOnly && captionLabel(target) === undefined)) continue;
 		let text: string | undefined;
 		if (match[1]!.toUpperCase() === 'PAGEREF') text = pageOf?.(String(target.attrs.id));
 		else {
+			// A REF shows the bookmarked text (Word's result); a caption's number may follow it.
 			const label = captionLabel(target);
-			const whole = target.textContent.trim();
+			const whole = bookmark.text.trim();
 			text = label !== undefined && run.text.trim().length <= label.length ? label : whole;
 		}
 		if (text && text !== run.text) changes.push({ run, text });

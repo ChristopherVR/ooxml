@@ -98,6 +98,23 @@ describe('updateFields', () => {
 		expect(texts(view)[1]).toBe('New titleLocked title');
 		view.destroy();
 	});
+	it('shows the bookmarked characters in a REF field, not the whole paragraph', () => {
+		const target = schema.nodes.paragraph!.create(
+			{
+				id: 'p0',
+				bookmarks: ['Target'],
+				bookmarkAnchors: [
+					{ name: 'Target', edge: 'start', offset: 4 },
+					{ name: 'Target', edge: 'end', offset: 9 },
+				],
+			},
+			schema.text('See title here'),
+		);
+		const view = editor(target, paragraph('p1', [flaggedField('Old', 'REF Target', false)]));
+		expect(updateFields(view, pages)).toBe(true);
+		expect(texts(view)[1]).toBe('title');
+		view.destroy();
+	});
 	it.each(native.cases)(
 		'matches native $kind $method locked field results and survives save/reload',
 		async (reference) => {
