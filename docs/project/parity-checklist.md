@@ -1612,22 +1612,36 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       exercised through the editor. PDF export without markup drops deleted rows and joins
       deleted paragraph marks (`docx/review-final-structure.ts`); the editor's No Markup view
       keeps the source structure so offsets map back.
-- [ ] **P1** Fields computed today: PAGE, NUMPAGES, SECTIONPAGES, DATE, TIME, TOC, SEQ, REF,
-      PAGEREF, STYLEREF, DOCPROPERTY, AUTHOR, TITLE, SUBJECT, KEYWORDS, COMMENTS, LASTSAVEDBY,
-      REVNUM, CREATEDATE, SAVEDATE, PRINTDATE, IF, `=` (scalar/list arithmetic & functions; table
-      and bookmark references keep their cached result), AUTONUM, AUTONUMLGL, AUTONUMOUT, LISTNUM
-      and SYMBOL (`docx/computed-fields.ts`, `computed-fields-extra.test.ts`). MERGEFIELD,
-      INCLUDETEXT, INCLUDEPICTURE, INDEX/XE, TA/TOA and CITATION/BIBLIOGRAPHY keep their cached
-      result (`layout/page-fields.ts`), except that a MERGEFIELD in a header or footer of a
-      document without mail merge settings shows «Name» in Print Layout and PDF, as Word 16 does
-      (#368); Update Fields skips the `\n \r \w \p` switches.
+- [x] **P1** Fields update as in Word: each shows its saved result until updated (F9 on the
+      selection, right-click Update Field, Ctrl+A then F9, References > Update Fields), and PAGE,
+      NUMPAGES and SECTIONPAGES (with `\*` number formats) follow the pagination in the body,
+      headers and footers, Print Layout and PDF. An update computes DATE, TIME, PAGE, NUMPAGES,
+      SECTIONPAGES, TOC, SEQ, REF, PAGEREF, NOTEREF, STYLEREF, DOCPROPERTY, the document
+      information fields, IF, COMPARE, QUOTE, `=` (with `\#` number pictures and the table
+      references ABOVE, BELOW, LEFT, RIGHT, A1 and A1:B2), AUTONUM*, LISTNUM, SYMBOL, INDEX, TOA,
+      CITATION and BIBLIOGRAPHY, and writes the result into the saved file. Toggle Field Codes
+      (Shift+F9, Alt+F9, right-click) draws `{ code }` on the editing surface and the pages; Lock
+      (Ctrl+F11, `w:fldLock`), Unlock (Ctrl+Shift+F11) and Unlink (Ctrl+Shift+F9) work as in Word
+      (`docx/computed-fields.ts`, `docx/formula-table.ts`, `docx/layout/body-page-fields.test.ts`,
+      `ui/src/docx/field-commands.test.ts`).
+- [ ] **P2** Fields an update leaves as saved: INCLUDETEXT, INCLUDEPICTURE, LINK, DDE, DATABASE,
+      FILENAME, FILESIZE, TEMPLATE, USERNAME and the other sources outside the document, `=`
+      formulas over bookmarks, and fields this editor does not compute (NUMWORDS, NUMCHARS,
+      SECTION, EDITTIME, ...); the load notice names those a document holds
+      (`docx/field-notice.ts`). MERGEFIELD and the other merge fields update only through
+      Mailings, as in Word; a MERGEFIELD in a header or footer of a document without mail merge
+      settings shows «Name» in Print Layout and PDF, as Word 16 does (#368); Update Fields skips
+      the `\n \r \w \p` switches. File > Options "Update fields before printing" is not offered:
+      PAGE-type and clock fields are always current when printing and exporting, other fields
+      print their last result.
 - [x] **P2** Show Word's bold error text in Print Layout and PDF when a body REF, PAGEREF
       or NOTEREF field names a missing bookmark. Locked fields retain their saved results.
       The native Word PDF for `hyperlink.docx` matches line by line.
-- [ ] **P2** A HYPERLINK written as a complex field (`w:fldChar` and `w:instrText`, as Word writes
-      table of contents entries and cross-reference links) is kept on save but is not followed as
-      a link, and its result edits as plain text (`docx/parse-warnings.ts`; the sample
-      `samples/docx/services-agreement-form.docx`).
+- [x] **P2** A HYPERLINK written as a complex field (`w:fldChar` and `w:instrText`, as Word writes
+      table of contents entries and cross-reference links), and a REF or PAGEREF with `\h`, is a
+      link: Ctrl+click follows it on the editing surface and the pages, Edit Link rewrites its
+      instruction, Remove Link unlinks it, and PDF export links it (`docx/hyperlink.ts`
+      `fieldHyperlink`, `docx/ui/field-links.ts`).
 - [ ] **P2** Legacy form fields (FORMTEXT, FORMCHECKBOX, FORMDROPDOWN) are filled, toggled and
       picked, but their entry and exit macros, calculated results and number or date formats are
       not applied (`docx/parse-warnings.ts`).
