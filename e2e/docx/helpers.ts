@@ -61,7 +61,12 @@ export const saveStateLabel = (page: Page) => editor(page).locator('.dve-titleba
  * may hold the same kind of object) is still on screen, and clicking it selects an object that the
  * load then replaces.
  */
-export async function reopenDocument(page: Page, name: string, bytes: Uint8Array | Buffer) {
+export async function reopenDocument(
+	page: Page,
+	name: string,
+	bytes: Uint8Array | Buffer,
+	timeout?: number,
+) {
 	await (
 		await fileInput(page)
 	).setInputFiles({
@@ -69,7 +74,10 @@ export async function reopenDocument(page: Page, name: string, bytes: Uint8Array
 		mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 		buffer: Buffer.from(bytes),
 	});
-	await expect(fileNameLabel(page)).toHaveText(name);
+	await expect(fileNameLabel(page)).toHaveText(
+		name,
+		timeout === undefined ? undefined : { timeout },
+	);
 }
 
 /** Switches the ribbon tab row's Editing/Viewing mode. */

@@ -158,7 +158,8 @@ async function captureDocument(input: {
 		expect(errors).toEqual([]);
 		return { kind: 'rejected', loadError: expectedLoadError };
 	}
-	await reopenDocument(page, name, bytes);
+	// Large corpus documents can take several seconds to mount on a shared runner.
+	await reopenDocument(page, name, bytes, 30_000);
 	await editor.getByRole('tab', { name: 'View', exact: true }).click();
 	await editor.getByRole('button', { name: 'Print Layout', exact: true }).click();
 	const sheets = editor.locator('.dve-canvas > .dve-print-pages .dve-print-page');
