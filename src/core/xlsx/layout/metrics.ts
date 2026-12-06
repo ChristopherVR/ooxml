@@ -116,8 +116,10 @@ export function createColumnWidths(
 	const zoom = zoomPercent(options.zoom ?? sheet.view.zoom);
 	const mdw = options.mdw ?? DEFAULT_MAX_DIGIT_WIDTH;
 	const scale = pixelScale(zoom);
-	const cols = columnAxis(sheet, scale(defaultColumnPixels(sheet.defaultColWidth, mdw)), (width) =>
-		scale(columnWidthToPixels(width, mdw)),
+	const cols = columnAxis(
+		sheet,
+		scale(defaultColumnPixels(sheet.defaultColWidth, mdw, sheet.format?.baseColWidth)),
+		(width) => scale(columnWidthToPixels(width, mdw)),
 	);
 	return (c) => cols.size(c);
 }
@@ -149,7 +151,8 @@ function gridMetrics(
 	const scale = pixelScale(zoom);
 	const cols = columnAxis(
 		sheet,
-		print?.defaultColumn ?? scale(defaultColumnPixels(sheet.defaultColWidth, mdw)),
+		print?.defaultColumn ??
+			scale(defaultColumnPixels(sheet.defaultColWidth, mdw, sheet.format?.baseColWidth)),
 		print?.column ?? ((width) => scale(columnWidthToPixels(width, mdw))),
 	);
 	const rowPx = print?.row ?? ((pt: number) => scale(pointsToPixels(pt)));

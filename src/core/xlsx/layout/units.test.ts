@@ -58,6 +58,9 @@ describe('column width conversions', () => {
 		expect(defaultColumnPixels(undefined)).toBe(64);
 		expect(defaultColumnPixels(undefined, 8)).toBe(72);
 		expect(defaultColumnPixels(10)).toBe(70);
+		expect(defaultColumnPixels(undefined, 7, 10)).toBe(80);
+		// Excel opens a sheet saved with baseColWidth="0" with 64 px columns.
+		expect(defaultColumnPixels(undefined, 7, 0)).toBe(64);
 	});
 });
 
