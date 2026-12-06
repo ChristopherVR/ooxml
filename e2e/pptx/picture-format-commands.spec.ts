@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import { elementsOfType, fixture, loadDeck, selectElement } from './support/deck';
+import { revealRibbonControl } from './support/ribbon-fold';
 
 test.use({ viewport: { width: 2048, height: 1080 } });
 
@@ -108,7 +109,14 @@ test('background removal supports marking, discard and commit, and picture tools
 	await expect(dialog(page)).toHaveCount(0);
 	await control(page, 'accessibility.altText').click();
 	await expect(page.getByTestId('element-alt-text').first()).toBeVisible();
+	// Arrange is the first Picture Format group to fold when the row runs out of room.
+	await revealRibbonControl(
+		page.locator('[data-ribbon-control="pictureFormat.arrange.rotateRight"]'),
+	);
 	await control(page, 'arrange.rotateRight').click();
+	await revealRibbonControl(
+		page.locator('[data-ribbon-control="pictureFormat.arrange.selectionPane"]'),
+	);
 	await control(page, 'arrange.selectionPane').click();
 });
 
