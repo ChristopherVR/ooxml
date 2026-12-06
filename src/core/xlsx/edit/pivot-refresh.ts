@@ -17,26 +17,9 @@ import { isDateCondition, pivotDateFilterFields } from '../pivot/date-condition'
 import { evaluatePivotDatePeriods, newCacheDateFields, setDateFormats } from './pivot-dates';
 import { sheetAt, type EditContext } from './context';
 import { checkName, pivotAt, writePivot } from './pivots';
+import { assertSharedCacheKept, pivotCacheSiblings } from './pivot-cache-group';
 
-/**
- * The other PivotTables built on the same pivot cache as one (same cache identity and source):
- * refreshing a cache in Excel updates every report on it.
- */
-export function pivotCacheSiblings(
-	workbook: EditContext['workbook'],
-	s: number,
-	name: string,
-): [sheet: number, name: string][] {
-	const pivot = workbook.sheets[s]?.pivotTables?.find((entry) => entry.name === name);
-	if (pivot?.cacheId === undefined) return [];
-	const siblings: [number, string][] = [];
-	workbook.sheets.forEach((sheet, index) => {
-		for (const other of sheet.pivotTables ?? [])
-			if (other !== pivot && other.cacheId === pivot.cacheId && other.source === pivot.source)
-				siblings.push([index, other.name]);
-	});
-	return siblings;
-}
+export { pivotCacheSiblings } from './pivot-cache-group';
 
 export function refreshPivotTable(
 	ctx: EditContext,
@@ -249,6 +232,7 @@ function rebuildPivotTable(
 	evaluatePivotDatePeriods(ctx, next);
 	validatePivotFields(next);
 	if (patch.calculatedItems?.length) validatePivotCalculatedItems(next, true);
+	if (data === 'cache') assertSharedCacheKept(ctx.workbook, s, old, next);
 	writePivot(
 		ctx,
 		s,

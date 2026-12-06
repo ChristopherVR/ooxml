@@ -6,6 +6,7 @@ import {
 	timelineSourceAt,
 	type EditorContext,
 } from 'ooxml-core/xlsx/ui';
+import { slicerConnections } from 'ooxml-core/xlsx';
 import { checkbox, el, field, select, text, textInput } from './fields';
 import { showDialog } from './frame';
 
@@ -86,6 +87,44 @@ export function openSlicerSettings(ctx: EditorContext): Promise<boolean | undefi
 				sortOrder: order.value as 'ascending' | 'descending',
 				hideNoData: hide.input.checked,
 			});
+			return true;
+		},
+	});
+}
+
+/**
+ * Report Connections: one check box per PivotTable built on the slicer's pivot cache; the slicer
+ * filters the checked ones.
+ */
+export function openReportConnections(ctx: EditorContext): Promise<boolean | undefined> {
+	const t = target(ctx);
+	const found = activeSlicer(ctx);
+	if (!t || !found || found.cache.source.kind !== 'pivot') return Promise.resolve(undefined);
+	const cache = found.cache.name;
+	const list = el(ctx, 'div', 'xve-checklist');
+	list.setAttribute('role', 'group');
+	list.setAttribute('aria-label', ctx.t('PivotTables'));
+	const boxes = slicerConnections(t.session.workbook, cache).map((entry) => {
+		const box = checkbox(ctx, entry.name, entry.connected);
+		// PivotTable and sheet names are data, not UI strings: show them as written.
+		const label = `${entry.name} (${entry.sheetName})`;
+		box.wrapper.querySelector('span')!.textContent = label;
+		box.input.setAttribute('aria-label', label);
+		list.append(box.wrapper);
+		return { entry, input: box.input };
+	});
+	return showDialog(ctx, {
+		name: 'report-connections',
+		heading: 'Report Connections',
+		body: [text(ctx, 'Select the PivotTables to connect to this slicer.'), list],
+		opened: () => boxes[0]?.input.focus(),
+		submit: () => {
+			t.session.setSlicerConnections(
+				cache,
+				boxes
+					.filter((box) => box.input.checked)
+					.map(({ entry }) => ({ sheet: entry.sheet, name: entry.name })),
+			);
 			return true;
 		},
 	});

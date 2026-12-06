@@ -45,10 +45,11 @@ export function slicersPartXml(slicers: readonly Slicer[]): string {
 	return `${XML_HEADER}<slicers xmlns="${X14}" xmlns:mc="${MC}" mc:Ignorable="x xr10" xmlns:x="${NS.x}" xmlns:xr10="${XR10}">${items}</slicers>`;
 }
 
-/** The pivot a pivot-slicer cache filters. */
+/** The PivotTables a pivot-slicer cache filters: the first gives the items, all are listed. */
 export interface CacheFacts {
 	pivot?: PivotTable;
-	sheetId?: number;
+	/** The connected reports as they are now (sheet id and name), in the cache's order. */
+	pivots?: { tabId: number; name: string }[];
 }
 
 function itemsXml(pivot: PivotTable, field: string): string {
@@ -86,10 +87,10 @@ export function slicerCacheXml(cache: SlicerCache, facts: CacheFacts): string {
 		const list =
 			children(root, 'pivotTables', X14)[0] ?? root.appendChild(make(X14, 'pivotTables'));
 		while (list.firstChild) list.removeChild(list.firstChild);
-		for (const ref of source.pivots) {
+		for (const ref of facts.pivots ?? source.pivots) {
 			const node = make(X14, 'pivotTable');
-			node.setAttribute('tabId', String(facts.sheetId ?? ref.tabId));
-			node.setAttribute('name', pivot?.name ?? ref.name);
+			node.setAttribute('tabId', String(ref.tabId));
+			node.setAttribute('name', ref.name);
 			list.appendChild(node);
 		}
 		let data = children(root, 'data', X14)[0];

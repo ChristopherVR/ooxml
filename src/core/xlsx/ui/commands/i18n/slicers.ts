@@ -248,4 +248,47 @@ export const SLICER_STRINGS: Translations = {
 		'Solo se pueden agrupar campos que contienen números.',
 		'只有包含数字的字段才能组合。',
 	],
+	'Report Connections': [
+		'Connexions de rapport',
+		'Berichtsverbindungen',
+		'Conexiones de informe',
+		'报表连接',
+	],
+	'Select the PivotTables to connect to this slicer.': [
+		'Sélectionnez les tableaux croisés dynamiques à connecter à ce segment.',
+		'Wählen Sie die PivotTables aus, die mit diesem Datenschnitt verbunden werden sollen.',
+		'Seleccione las tablas dinámicas que desea conectar a esta segmentación de datos.',
+		'选择要连接到此切片器的数据透视表。',
+	],
+	'Report Connections are available for PivotTable slicers.': [
+		'Les connexions de rapport sont disponibles pour les segments de tableau croisé dynamique.',
+		'Berichtsverbindungen sind für PivotTable-Datenschnitte verfügbar.',
+		'Las conexiones de informe están disponibles para las segmentaciones de tablas dinámicas.',
+		'报表连接适用于数据透视表切片器。',
+	],
+	'Choose PivotTables built on the data of the slicer.': [
+		'Choisissez des tableaux croisés dynamiques créés à partir des données du segment.',
+		'Wählen Sie PivotTables aus, die auf den Daten des Datenschnitts basieren.',
+		'Elija tablas dinámicas creadas a partir de los datos de la segmentación.',
+		'请选择基于该切片器数据创建的数据透视表。',
+	],
+	'Connect the slicer to at least one PivotTable.': [
+		'Connectez le segment à au moins un tableau croisé dynamique.',
+		'Verbinden Sie den Datenschnitt mit mindestens einer PivotTable.',
+		'Conecte la segmentación de datos a al menos una tabla dinámica.',
+		'请将切片器至少连接到一个数据透视表。',
+	],
+	'Clear the PivotTable condition before connecting a slicer.': [
+		'Effacez la condition du tableau croisé dynamique avant de connecter un segment.',
+		'Löschen Sie die PivotTable-Bedingung, bevor Sie einen Datenschnitt verbinden.',
+		'Borre la condición de la tabla dinámica antes de conectar una segmentación de datos.',
+		'连接切片器之前，请清除数据透视表条件。',
+	],
+	'Disconnect the slicers shared with other PivotTables before changing calculated fields or groups.':
+		[
+			'Déconnectez les segments partagés avec d’autres tableaux croisés dynamiques avant de modifier les champs calculés ou les groupes.',
+			'Trennen Sie die mit anderen PivotTables geteilten Datenschnitte, bevor Sie berechnete Felder oder Gruppen ändern.',
+			'Desconecte las segmentaciones de datos compartidas con otras tablas dinámicas antes de cambiar los campos calculados o los grupos.',
+			'更改计算字段或分组之前，请断开与其他数据透视表共享的切片器。',
+		],
 };

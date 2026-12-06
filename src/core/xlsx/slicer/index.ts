@@ -28,6 +28,11 @@ export {
 } from './styles';
 export type { SlicerPatch, SlicerSourceRef } from '../edit/slicers';
 export {
+	slicerConnections,
+	type SlicerConnection,
+	type SlicerConnectionRef,
+} from '../edit/slicer-connections';
+export {
 	TIMELINE_LEVELS,
 	boundsOfSerialRange,
 	periodsInSelection,

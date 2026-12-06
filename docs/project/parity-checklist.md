@@ -613,20 +613,37 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       shows the same cells. Open: calculated items with non-sum value fields, groups, calculated
       fields, report filters or label and value filters, on several fields at once, or with
       cell-specific formulas stay read-only and preserved.
-- [ ] **P1** PivotTables over shared caches with slicers stay read-only and
-      preserved (`pivot/admission.ts`, `pivot/read.ts`). Closed: date fields on the rows, columns
-      and values (date cache items, the source column's date format on the field and the item
-      cells), Date Filters on a date field on the rows or columns or on the date field of a date
-      group (`pivot/date-condition.ts`: every date kind of ST_PivotFilterType, `x15:pivotFilter
-      useWholeDay`, the periods relative to today evaluated again at each refresh with the
-      session clock) and hidden items on date group fields are read, refreshed, written and
+- [x] **P1** PivotTables with date fields on the axes or Date Filters were read-only. Closed: date
+      fields on the rows, columns and values (date cache items, the source column's date format on
+      the field and the item cells), Date Filters on a date field on the rows or columns or on the
+      date field of a date group (`pivot/date-condition.ts`: every date kind of ST_PivotFilterType,
+      `x15:pivotFilter useWholeDay`, the periods relative to today evaluated again at each refresh
+      with the session clock) and hidden items on date group fields are read, refreshed, written and
       edited (Filter PivotTable Field). Evidence: 20 workbooks saved by Excel 16 through COM
       (`__fixtures__/generate-excel-pivot-date-filters.ps1`, the dynamic ones on 2026-12-06) load
-      with the computed report equal to Excel's cached cells and refresh to the same filters,
-      items and axes; the refreshed and edited files reopen in Excel without repair and Excel's
-      own refresh gives the same cells. Still preserved: a date field as a report filter, a
-      timeline together with a Date Filter on one table, and label filters on date group fields
-      (Excel refuses them through `PivotFilters.Add2`, so they are unmeasured).
+      with the computed report equal to Excel's cached cells and refresh to the same filters, items
+      and axes; the refreshed and edited files reopen in Excel without repair and Excel's own
+      refresh gives the same cells. See the open item below.
+- [x] **P1** PivotTables over shared caches with slicers were read-only. Closed: several PivotTables
+      on one cache with slicers, one slicer connected to several of them (Slicer > Report
+      Connections: the selection filters every connected report, a newly connected report takes it
+      and a disconnected one drops it, as Excel 16 does), calculated fields beside number and date
+      groups, and a number group as the report filter are read, refreshed, written and edited
+      (`slicer/connections.ts`, `edit/slicer-connections.ts`). Evidence: workbooks and cells Excel
+      16 saved through COM (`__fixtures__/generate-excel-pivot-connections.ps1`); the saved results
+      reopen in Excel 16 without repair. See the open item below.
+- [ ] **P1** PivotTables that stay read-only and preserved (`pivot/admission.ts`,
+      `pivot/read.ts`): sources outside the workbook (external connections, OLAP and the Data
+      Model); calculated items with non-sum value fields, groups, calculated fields, report
+      filters or label and value filters, on several fields at once, or with cell-specific
+      formulas; a date field as a report filter; a timeline together with a Date Filter on one
+      table; label filters on date group fields (Excel refuses them through `PivotFilters.Add2`,
+      so they are unmeasured); a calculated field over a number-grouped field; a change to
+      calculated fields or groups that would split a cache whose reports on both sides have
+      slicers; and timelines connected to several PivotTables. Copying a sheet keeps a slicer
+      connected to several PivotTables on the original reports. Reports whose ranges overlap stay
+      refused because Excel 16 never saves one (it refuses to create or grow a report over
+      another).
 - [x] **P2** Phonetic runs (`rPh`) are dropped from shared strings (`read/shared-strings.ts`).
       Closed: `rPh` runs and `phoneticPr` are read onto the cell (`Cell.phonetic`) and written back
       with the shared string. The guide is not displayed, edited or carried by copy and paste or

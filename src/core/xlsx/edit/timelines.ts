@@ -7,6 +7,7 @@ import { slicerFrameXml } from '../slicer/frame';
 import { boundsOfSerialRange, toIsoDate, type TimelineSelection } from '../slicer/timeline-periods';
 import { timelineTarget } from '../slicer/timeline-view';
 import { type EditContext, sheetAt } from './context';
+import { ensureSlicerCacheId, pivotCacheSheets } from './pivot-cache-group';
 import { writePivot } from './pivots';
 
 const TIMELINE_BOX = { w: 480, h: 130 };
@@ -177,24 +178,20 @@ export function insertTimeline(
 					: [],
 			),
 		) + 1;
+	// The pivot cache identity goes on every report sharing the cache.
+	const sheets = pivotCacheSheets(workbook, s, pivot.name);
 	ctx.run(
 		'Insert timeline',
 		'annotations',
-		[{ kind: 'sheet', sheet: s }, { kind: 'meta' }],
+		[...sheets.map((sheet) => ({ kind: 'sheet' as const, sheet })), { kind: 'meta' }],
 		() => {
 			const book = cloneBook(workbook);
-			pivot.slicerCacheId ??=
-				Math.max(
-					1_000_000,
-					...workbook.sheets.flatMap((sh) =>
-						(sh.pivotTables ?? []).map((p) => p.slicerCacheId ?? 0),
-					),
-				) + 1;
+			const pivotCacheId = ensureSlicerCacheId(workbook, s, pivot);
 			pivot.dirty = true;
 			const cache: TimelineCache = {
 				name: cacheName,
 				sourceName: ref.field,
-				pivotCacheId: pivot.slicerCacheId,
+				pivotCacheId,
 				pivots: [{ tabId: sheet.sheetId, name: pivot.name }],
 				bounds,
 				filterType: 'unknown',

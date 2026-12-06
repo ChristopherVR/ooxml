@@ -119,7 +119,10 @@ export function slicerTab(): RibbonTab {
 			{
 				id: 'slicer',
 				label: 'Slicer',
-				controls: [{ kind: 'button', command: 'slicer.settings', size: 'large' }],
+				controls: [
+					{ kind: 'button', command: 'slicer.report-connections', size: 'large' },
+					{ kind: 'button', command: 'slicer.settings', size: 'large' },
+				],
 			},
 			{
 				id: 'slicer-styles',

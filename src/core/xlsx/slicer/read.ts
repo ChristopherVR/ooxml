@@ -12,6 +12,7 @@ import type { SourceIndex } from '../read/package';
 import { parseSlicer, parseSlicerCache } from './read-slicers';
 import { parseTimeline, parseTimelineCache } from './read-timelines';
 import { readTableFilteredRows } from './table-filter';
+import { slicerSelectionsAgree } from './connections';
 
 export const SLICER_RELATIONSHIPS = {
 	slicer: 'http://schemas.microsoft.com/office/2007/relationships/slicer',
@@ -163,13 +164,28 @@ export function settleSlicers(workbook: Workbook, warn: (message: string) => voi
 			}
 			return false;
 		}
+		// Report Connections: every connected report is on the slicer's pivot cache, shows the
+		// field outside its report filter and hides the same items (Excel keeps them in step).
 		const { pivots, pivotCacheId } = cache.source;
 		const found = pivots.map((p) => pivotAt(p.tabId, p.name));
-		if (found.length !== 1 || !found[0]) return false;
-		const { pivot } = found[0];
-		if (pivot.slicerCacheId !== pivotCacheId || !pivot.fields.includes(cache.sourceName))
-			return false;
-		return pivot.pageFilter?.field !== cache.sourceName;
+		const first = found[0]?.pivot;
+		if (!first || found.some((entry) => !entry)) return false;
+		const targets = found as NonNullable<(typeof found)[number]>[];
+		return (
+			new Set(pivots.map((p) => pivotKey(p.tabId, p.name))).size === pivots.length &&
+			targets.every(
+				({ pivot }) =>
+					pivot.slicerCacheId === pivotCacheId &&
+					pivot.cacheId === first.cacheId &&
+					pivot.source === first.source &&
+					pivot.fields.includes(cache.sourceName) &&
+					pivot.pageFilter?.field !== cache.sourceName,
+			) &&
+			slicerSelectionsAgree(
+				targets.map(({ pivot }) => pivot),
+				cache.sourceName,
+			)
+		);
 	};
 	const goodTimeline = (cache: TimelineCache): boolean => {
 		const found = cache.pivots.map((p) => pivotAt(p.tabId, p.name));

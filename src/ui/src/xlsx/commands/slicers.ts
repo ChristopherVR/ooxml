@@ -142,6 +142,13 @@ export function slicerCommands(): Command[] {
 			run: (ctx) => void ctx.dialogs.open('slicer-settings'),
 		}),
 		slicerCmd({
+			id: 'slicer.report-connections',
+			label: 'Report Connections',
+			icon: icon('slicer'),
+			enabled: (ctx) => activeSlicer(ctx)?.cache.source.kind === 'pivot',
+			run: (ctx) => void ctx.dialogs.open('report-connections'),
+		}),
+		slicerCmd({
 			id: 'slicer.style',
 			label: 'Slicer Styles',
 			icon: icon('slicer'),

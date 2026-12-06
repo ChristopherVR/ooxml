@@ -209,3 +209,46 @@ test('Insert > Slicer adds a slicer for a table column and the Slicer tab format
 	await expect(slicer(page, 'Amount').locator('.xg-sl-caption')).toHaveText('Amount');
 	await page.screenshot({ path: info.outputPath('insert-slicer.png') });
 });
+
+test('Slicer > Report Connections connects a slicer to a second PivotTable on its cache', async ({
+	page,
+}, info) => {
+	// Excel 16: a Region slicer on CatPivot only (West cleared); RegionPivot shares the cache.
+	await open(page, 'excel-pivot-slicer-one.xlsx');
+	await expect(slicer(page, 'Region')).toBeVisible();
+	const totals = () =>
+		editor(page).evaluate((node) => {
+			const sheet = (
+				node as unknown as {
+					workbook: {
+						sheets: {
+							rows: Map<number, Map<number, { value: unknown }>>;
+						}[];
+					};
+				}
+			).workbook.sheets[0]!;
+			const total = (col: number) => {
+				for (let row = 2; row < 12; row++)
+					if (sheet.rows.get(row)?.get(col)?.value === 'Grand Total')
+						return sheet.rows.get(row)?.get(col + 1)?.value;
+				return undefined;
+			};
+			return [total(0), total(4)];
+		});
+	expect(await totals()).toEqual([22, 21]);
+	await slicer(page, 'Region').locator('.xg-sl-head').click();
+	await ribbon(page).getByRole('tab', { name: 'Slicer', exact: true }).click();
+	await clickRibbonControl(
+		page,
+		ribbon(page).locator('[data-command="slicer.report-connections"]'),
+	);
+	const dialog = editor(page).locator('[data-dialog="report-connections"]');
+	await expect(dialog.getByLabel('CatPivot (Summary)', { exact: true })).toBeChecked();
+	await dialog.getByLabel('RegionPivot (Summary)', { exact: true }).check();
+	await page.screenshot({ path: info.outputPath('report-connections.png') });
+	await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+	// Excel shows East only in RegionPivot once it is connected.
+	expect(await totals()).toEqual([22, 12]);
+	await item(page, 'Region', 'West').click({ modifiers: ['Control'] });
+	expect(await totals()).toEqual([87, 21]);
+});

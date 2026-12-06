@@ -469,6 +469,7 @@
 	"shiftMentions",
 	"shiftRange",
 	"shiftSpan",
+	"slicerConnections",
 	"slicerFiltered",
 	"slicerGeometry",
 	"slicerHit",

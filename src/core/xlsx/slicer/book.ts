@@ -78,6 +78,28 @@ export function slicerOnPivot(
 	);
 }
 
+/**
+ * Disconnects a deleted PivotTable from the slicers that also filter other reports, as Excel
+ * does; slicers that filter only that report are left for `removeSlicers`.
+ */
+export function detachSlicerPivot(workbook: Workbook, tabId: number, name: string): void {
+	const current = workbook.slicers;
+	const other = (ref: { tabId: number; name: string }) => ref.tabId !== tabId || ref.name !== name;
+	if (
+		!current?.caches.some(
+			(c) =>
+				c.source.kind === 'pivot' && c.source.pivots.length > 1 && !c.source.pivots.every(other),
+		)
+	)
+		return;
+	const book = structuredClone(current);
+	for (const cache of book.caches)
+		if (cache.source.kind === 'pivot' && cache.source.pivots.some(other))
+			cache.source.pivots = cache.source.pivots.filter(other);
+	book.dirty = true;
+	workbook.slicers = book;
+}
+
 /** Removes the slicers `doomed` selects, their frames and the caches nothing else uses. */
 export function removeSlicers(workbook: Workbook, doomed: (slicer: Slicer) => boolean): void {
 	const current = workbook.slicers;

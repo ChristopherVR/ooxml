@@ -81,6 +81,7 @@ import * as structure from './structure';
 import * as tables from './tables';
 import type { EditSession, EditSessionOptions, WorkbookChange, WorkbookChangeKind } from './types';
 import { validateCellInput } from './validation';
+import { setSlicerConnections } from './slicer-connections';
 import * as view from './view';
 
 interface OpenStep {
@@ -390,7 +391,12 @@ export function createEditSession(
 		showPivotChartButtons: (s, index, visible) =>
 			xlsxChartKit().showPivotChartButtons(ctx, s, index, visible),
 		deletePivotTable: (s, name) => pivots.deletePivotTable(ctx, s, name),
-		setSlicerSelection: (cache, keys) => slicers.setSlicerSelection(ctx, cache, keys),
+		setSlicerSelection: (cache, keys) =>
+			session.batch(keys === null ? 'Clear slicer filter' : 'Filter slicer', () =>
+				slicers.setSlicerSelection(ctx, cache, keys),
+			),
+		setSlicerConnections: (cache, pivots) =>
+			session.batch('Report Connections', () => setSlicerConnections(ctx, cache, pivots)),
 		updateSlicer: (name, patch) => slicers.updateSlicer(ctx, name, patch),
 		insertSlicer: (s, source) => slicers.insertSlicer(ctx, s, source),
 		deleteSlicer: (name) => slicers.deleteSlicer(ctx, name),

@@ -4,7 +4,7 @@ import type { Workbook, Worksheet } from '../model';
 import type { SourceIndex } from '../read/package';
 import { relativeTarget } from '../write/drawing';
 import type { PackageWriter, RelationshipSet } from '../write/package-writer';
-import { slicerTarget } from './items';
+import { slicerPivotTargets } from './connections';
 import { SLICER_RELATIONSHIPS } from './read';
 import { timelineTarget } from './timeline-view';
 import { X15_NS, timelineCacheXml, timelinesPartXml } from './write-timeline';
@@ -95,9 +95,13 @@ export class SlicerWritePlan {
 		for (const cache of book.caches) {
 			this.cacheKind.set(cache.name, cache.source.kind);
 			const name = part(cache.partName, (n) => `xl/slicerCaches/slicerCache${n}.xml`);
-			const target = slicerTarget(workbook, cache);
-			const facts =
-				target?.kind === 'pivot' ? { pivot: target.pivot, sheetId: target.sheet.sheetId } : {};
+			const targets = slicerPivotTargets(workbook, cache);
+			const facts = targets.length
+				? {
+						pivot: targets[0]!.pivot,
+						pivots: targets.map(({ sheet, pivot }) => ({ tabId: sheet.sheetId, name: pivot.name })),
+					}
+				: {};
 			writer.add(name, slicerCacheXml(cache, facts), SLICER_CONTENT_TYPES.cache);
 			bookRels.ensure(SLICER_RELATIONSHIPS.slicerCache, relativeTarget(bookPart, name));
 			this.claimed.add(name);

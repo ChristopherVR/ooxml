@@ -1,21 +1,15 @@
 import { createGridMetrics } from '../layout/metrics';
 import { anchorToPixelBox, pixelBoxToAnchor } from '../layout/anchors';
-import type {
-	CellValue,
-	PivotTable,
-	Slicer,
-	SlicerCache,
-	Table,
-	Workbook,
-	Worksheet,
-} from '../model';
+import type { PivotTable, Slicer, SlicerCache, Table, Workbook, Worksheet } from '../model';
 import { pivotItems, pivotValueKey } from '../pivot/data';
 import { slicerFrameXml } from '../slicer/frame';
 import { slicerItems, slicerTarget } from '../slicer/items';
+import { itemFiltersHiding, slicerPivotTargets } from '../slicer/connections';
 import { applyTableFilter } from '../slicer/table-filter';
 import { type EditContext, sheetAt } from './context';
 import { cloneBook, markDirty, removeSlicers } from '../slicer/book';
 import { writePivot } from './pivots';
+import { ensureSlicerCacheId, pivotCacheSheets } from './pivot-cache-group';
 
 const SLICER_BOX = { w: 144, h: 188 };
 
@@ -25,16 +19,10 @@ function cacheOf(workbook: Workbook, name: string): SlicerCache {
 	return cache;
 }
 
-/** Display texts and cell values ready to keep a selection on a pivot field. */
-function hiddenFor(pivot: PivotTable, field: string, keys: readonly string[] | null): CellValue[] {
-	if (keys === null) return [];
-	const keep = new Set(keys);
-	return pivotItems(pivot, field).filter((value) => !keep.has(pivotValueKey(value)));
-}
-
 /**
  * Filters the table column or PivotTable field behind a slicer cache to the given item keys, or
- * clears the filter (`null`). One undoable step; a PivotTable is refreshed with the new items.
+ * clears the filter (`null`). Every connected PivotTable is refreshed with the new items; the
+ * session makes the whole change one undoable step.
  */
 export function setSlicerSelection(
 	ctx: EditContext,
@@ -64,20 +52,33 @@ export function setSlicerSelection(
 		);
 		return;
 	}
-	const { pivot } = target;
-	const filters = (pivot.itemFilters ?? []).filter((entry) => entry.field !== cache.sourceName);
-	const hidden = hiddenFor(pivot, cache.sourceName, keys);
-	if (hidden.length) filters.push({ field: cache.sourceName, hidden });
+	const keep = keys && new Set(keys);
+	const hidden = new Set(
+		keep
+			? pivotItems(target.pivot, cache.sourceName)
+					.map(pivotValueKey)
+					.filter((key) => !keep.has(key))
+			: [],
+	);
+	for (const { sheetIndex, pivot } of slicerPivotTargets(ctx.workbook, cache))
+		filterSlicerPivot(ctx, sheetIndex, pivot, cache.sourceName, hidden, keys === null);
+}
+
+/** Refreshes one connected PivotTable with `field` hiding the `hidden` item keys. */
+export function filterSlicerPivot(
+	ctx: EditContext,
+	sheetIndex: number,
+	pivot: PivotTable,
+	field: string,
+	hidden: ReadonlySet<string>,
+	clear: boolean,
+): void {
 	const next: PivotTable = { ...pivot };
-	if (filters.length) next.itemFilters = filters;
+	const filters = itemFiltersHiding(pivot, field, hidden);
+	if (filters) next.itemFilters = filters;
 	else delete next.itemFilters;
-	writePivot(
-		ctx,
-		target.sheetIndex,
-		next,
-		pivot,
-		keys === null ? 'Clear slicer filter' : 'Filter slicer',
-		() => markDirty(ctx.workbook),
+	writePivot(ctx, sheetIndex, next, pivot, clear ? 'Clear slicer filter' : 'Filter slicer', () =>
+		markDirty(ctx.workbook),
 	);
 }
 
@@ -213,10 +214,12 @@ export function insertSlicer(ctx: EditContext, s: number, ref: SlicerSourceRef):
 					: [],
 			),
 		) + 1;
+	// The pivot cache identity goes on every report sharing the cache.
+	const sheets = pivot ? pivotCacheSheets(workbook, s, pivot.name) : [s];
 	ctx.run(
 		'Insert slicer',
 		'annotations',
-		[{ kind: 'sheet', sheet: s }, { kind: 'meta' }],
+		[...sheets.map((sheet) => ({ kind: 'sheet' as const, sheet })), { kind: 'meta' }],
 		() => {
 			const book = cloneBook(workbook);
 			let source: SlicerCache['source'];
@@ -230,17 +233,10 @@ export function insertSlicer(ctx: EditContext, s: number, ref: SlicerSourceRef):
 				};
 			} else {
 				const target = pivot!;
-				target.slicerCacheId ??=
-					Math.max(
-						1_000_000,
-						...workbook.sheets.flatMap((sh) =>
-							(sh.pivotTables ?? []).map((p) => p.slicerCacheId ?? 0),
-						),
-					) + 1;
 				target.dirty = true;
 				source = {
 					kind: 'pivot',
-					pivotCacheId: target.slicerCacheId,
+					pivotCacheId: ensureSlicerCacheId(workbook, s, target),
 					pivots: [{ tabId: sheet.sheetId, name: target.name }],
 				};
 			}

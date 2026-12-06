@@ -107,6 +107,7 @@ export type {
 } from './types-clipboard';
 import type { TimelineSelection } from '../slicer/timeline-periods';
 import type { SlicerPatch, SlicerSourceRef } from './slicers';
+import type { SlicerConnectionRef } from './slicer-connections';
 import type { TimelinePatch } from './timelines';
 import type { ClipboardPayload, FindMatch, FindQuery } from './types-clipboard';
 
@@ -390,6 +391,11 @@ export interface EditSession {
 	deletePivotTable(sheet: number, name: string): void;
 	/** Filters a slicer's table column or PivotTable field to the item keys (null: all items). */
 	setSlicerSelection(cache: string, keys: readonly string[] | null): void;
+	/**
+	 * Report Connections: connects a PivotTable slicer to exactly these PivotTables (sheet index
+	 * and name) on its pivot cache; the selection applies to new ones and leaves the others.
+	 */
+	setSlicerConnections(cache: string, pivots: readonly SlicerConnectionRef[]): void;
 	/** Changes a slicer's caption, style, columns, button height or sort order. */
 	updateSlicer(name: string, patch: SlicerPatch): void;
 	/** Inserts a slicer for a table column or PivotTable field; returns the slicer's name. */

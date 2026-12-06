@@ -30,6 +30,7 @@ import { openPivotGroupDates } from './pivot-group-dates';
 import {
 	openInsertSlicer,
 	openInsertTimeline,
+	openReportConnections,
 	openSlicerSettings,
 	openTimelineSettings,
 } from './slicers';
@@ -63,6 +64,7 @@ export function registerToolDialogs(ctx: EditorContext): void {
 	);
 	d.register('insert-slicer', (c) => openInsertSlicer(c));
 	d.register('slicer-settings', (c) => openSlicerSettings(c));
+	d.register('report-connections', (c) => openReportConnections(c));
 	d.register('insert-timeline', (c) => openInsertTimeline(c));
 	d.register('timeline-settings', (c) => openTimelineSettings(c));
 	d.register('create-sparklines', (c, p) =>

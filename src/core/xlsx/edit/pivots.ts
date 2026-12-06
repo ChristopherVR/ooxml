@@ -26,6 +26,7 @@ import { applyPivotChartUpdates } from './pivot-chart-updates';
 import { chartKitFor } from '../chart-engine';
 import {
 	pivotHasSlicers,
+	detachSlicerPivot,
 	removeSlicers,
 	removeTimelines,
 	slicerOnPivot,
@@ -295,6 +296,7 @@ export function deletePivotTable(ctx: EditContext, s: number, name: string): voi
 				: []),
 		],
 		() => {
+			detachSlicerPivot(ctx.workbook, sheet.sheetId, pivot.name);
 			removeSlicers(ctx.workbook, (slicer) =>
 				slicerOnPivot(ctx.workbook, slicer.cache, sheet.sheetId, pivot.name),
 			);
