@@ -298,6 +298,18 @@ export class ViewerCommands {
 				);
 			},
 			insertPage: () => this.#insertPage(),
+			managePage: (command) => {
+				if (command === 'rename') this.#pageRename.show();
+				else if (command === 'delete') this.#pageDelete.show();
+				else if (command === 'reorder') this.#pageOrder.show();
+				else {
+					const index = host.controller.state.pageIndex;
+					this.#reorderPage({
+						id: String(index),
+						index: index + (command === 'move-left' ? -1 : 1),
+					});
+				}
+			},
 			insert: (item) => this.#insert.open(item),
 			data: (command) => this.#data.handle(command),
 			textFeature: (feature) => this.#textFeatures.run(feature),

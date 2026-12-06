@@ -31,7 +31,8 @@ import { attachKeyTips } from '../controls';
 import { createPageTabs, createStatusBar, statusLanguage } from './status-bar';
 import { createSignatureChrome, type SignatureChrome } from '../notices/signature-chrome';
 import { createTitleBar, renderTitleBar } from './title-bar';
-import { localizeRibbon } from './ribbon-localize';
+import { localizeRibbon, localizeWording } from './ribbon-localize';
+import { wirePageTabMenu } from './viewer-page-tab-menu';
 import { applyScreenTips, restoreScreenTips } from './viewer-screen-tips';
 import { CUSTOMIZABLE_TABS, DEFAULT_BEHAVIOUR, type VisioBehaviour } from './viewer-behaviour';
 import { wireRibbonOverflow } from './ribbon-overflow';
@@ -1081,6 +1082,8 @@ export class VisioViewerElement extends BaseElement {
 		// Translation rewrites tooltips from their full text, so the style is applied afterwards.
 		restoreScreenTips(this.#toolbar);
 		localizeRibbon(this.#toolbar, this.#locale());
+		const tabMenu = this.#root.querySelector('[data-context-menu="page-tab"]');
+		if (tabMenu) localizeWording([tabMenu, ...tabMenu.querySelectorAll('*')], locale);
 		const shapes = this.#root.querySelector<HTMLElement>('#shapes-pane');
 		if (shapes) setShapesLocale(shapes, this.#locale());
 		const shapesStrip = this.#root.querySelector<HTMLButtonElement>('.shapes-strip');
@@ -1150,6 +1153,7 @@ export class VisioViewerElement extends BaseElement {
 				});
 			},
 		);
+		const disposePageTabMenu = wirePageTabMenu(this.#root, this.controller);
 		const disposeTellMe = wireTellMe(this.#root, () => {
 			buildRibbonPanels(this.#toolbar);
 			buildAllMenuContent(this.#toolbar);
@@ -1214,6 +1218,7 @@ export class VisioViewerElement extends BaseElement {
 			disposeResize();
 			disposeBackstage();
 			disposeMenus();
+			disposePageTabMenu();
 			disposeMini();
 			this.#recover.dispose();
 			disposePreview();

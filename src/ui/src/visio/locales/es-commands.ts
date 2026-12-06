@@ -382,4 +382,12 @@ export const esCommands: Readonly<Record<string, string>> = {
 	'Changed the automatic resize of the container.':
 		'Se modificó el cambio de tamaño automático del contenedor.',
 	'Changed the container margin.': 'Se cambió el margen del contenedor.',
+	Rename: 'Cambiar nombre',
+	'Move Left': 'Mover a la izquierda',
+	'Move Right': 'Mover a la derecha',
+	'Reorder Pages...': 'Reordenar páginas...',
+	'Page Setup...': 'Configurar página...',
+	'Page tab': 'Pestaña de página',
+	'Copying a page with its shapes and relationships needs core support.':
+		'Copiar una página con sus formas y relaciones requiere compatibilidad en el núcleo.',
 };

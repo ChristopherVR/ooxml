@@ -30,6 +30,7 @@ export interface RibbonTargets {
 	cancelDrawing(): void;
 	openAddIns(mode: Extract<VisioRibbonAction, { type: 'office-add-ins' }>['mode']): void;
 	insertPage(): void;
+	managePage(command: Extract<VisioRibbonAction, { type: 'page-manage' }>['command']): void;
 	insert(item: VisioInsertItem): void;
 	data(command: VisioDataCommand): void;
 	textFeature(feature: VisioTextFeature): void;
@@ -133,6 +134,8 @@ export function routeRibbonAction(targets: RibbonTargets, action: VisioRibbonAct
 			return targets.openAddIns(action.mode);
 		case 'page-insert':
 			return targets.insertPage();
+		case 'page-manage':
+			return targets.managePage(action.command);
 		case 'insert':
 			return targets.insert(action.item);
 		case 'data':

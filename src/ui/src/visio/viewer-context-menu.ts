@@ -2,6 +2,7 @@ import { selectionKey } from 'ooxml-core/visio/ui';
 import type { ViewerController } from './controller';
 import { contextMenu } from './ribbon-parts';
 import { pointerShapeTarget } from './viewer-shape-target';
+import { createPageTabMenu } from './viewer-page-tab-menu';
 
 /** Visio's shape and page context menus; commands the core lacks are shown disabled. */
 export function createContextMenus(doc: Document): HTMLElement[] {
@@ -164,6 +165,7 @@ export function createContextMenus(doc: Document): HTMLElement[] {
 				action: { type: 'review', command: 'page-comment' },
 			},
 		]),
+		createPageTabMenu(doc),
 	];
 }
 

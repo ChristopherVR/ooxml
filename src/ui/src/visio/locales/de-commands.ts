@@ -389,4 +389,12 @@ export const deCommands: Readonly<Record<string, string>> = {
 	'Changed the automatic resize of the container.':
 		'Automatische Größenanpassung des Containers geändert.',
 	'Changed the container margin.': 'Containerrand geändert.',
+	Rename: 'Umbenennen',
+	'Move Left': 'Nach links verschieben',
+	'Move Right': 'Nach rechts verschieben',
+	'Reorder Pages...': 'Seiten neu anordnen...',
+	'Page Setup...': 'Seite einrichten...',
+	'Page tab': 'Seitenregister',
+	'Copying a page with its shapes and relationships needs core support.':
+		'Das Kopieren einer Seite mit ihren Formen und Beziehungen erfordert Unterstützung im Kern.',
 };

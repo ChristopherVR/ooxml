@@ -379,4 +379,12 @@ export const zhCNCommands: Readonly<Record<string, string>> = {
 	'Unlocked the container.': '已解锁容器。',
 	'Changed the automatic resize of the container.': '已更改容器的自动调整大小。',
 	'Changed the container margin.': '已更改容器边距。',
+	Rename: '重命名',
+	'Move Left': '左移',
+	'Move Right': '右移',
+	'Reorder Pages...': '重新排列页...',
+	'Page Setup...': '页面设置...',
+	'Page tab': '页标签',
+	'Copying a page with its shapes and relationships needs core support.':
+		'复制页面及其形状和关系需要核心支持。',
 };

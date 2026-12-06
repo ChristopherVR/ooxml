@@ -184,6 +184,8 @@ export type VisioRibbonAction =
 	| { type: 'cancel-drawing' }
 	| { type: 'office-add-ins'; mode: AddInDialogMode }
 	| { type: 'page-insert' }
+	/** The page tab menu's commands on the current page. */
+	| { type: 'page-manage'; command: VisioPageManageCommand }
 	| { type: 'insert'; item: VisioInsertItem }
 	| { type: 'data'; command: VisioDataCommand }
 	| { type: 'text-feature'; feature: VisioTextFeature }
@@ -232,6 +234,9 @@ export type VisioRibbonAction =
 	| { type: 'page'; step: 1 | -1 }
 	| { type: 'page-setup'; command: VisioPageSetupCommand }
 	| { type: 'review'; command: VisioReviewCommand; ruleSet?: VisioRuleSetId };
+
+/** Rename, Delete and Reorder Pages open their dialogs; the moves shift the page one place. */
+export type VisioPageManageCommand = 'rename' | 'delete' | 'reorder' | 'move-left' | 'move-right';
 
 /** Event name shared by every ribbon control; detail is the typed action. */
 export const RIBBON_ACTION_EVENT = 'ribbon-action';

@@ -381,4 +381,12 @@ export const enCommands: Readonly<Record<string, string>> = {
 	'Changed the automatic resize of the container.':
 		'Changed the automatic resize of the container.',
 	'Changed the container margin.': 'Changed the container margin.',
+	Rename: 'Rename',
+	'Move Left': 'Move Left',
+	'Move Right': 'Move Right',
+	'Reorder Pages...': 'Reorder Pages...',
+	'Page Setup...': 'Page Setup...',
+	'Page tab': 'Page tab',
+	'Copying a page with its shapes and relationships needs core support.':
+		'Copying a page with its shapes and relationships needs core support.',
 };

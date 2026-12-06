@@ -387,4 +387,12 @@ export const frCommands: Readonly<Record<string, string>> = {
 	'Changed the automatic resize of the container.':
 		'Redimensionnement automatique du conteneur modifié.',
 	'Changed the container margin.': 'Marge du conteneur modifiée.',
+	Rename: 'Renommer',
+	'Move Left': 'Déplacer vers la gauche',
+	'Move Right': 'Déplacer vers la droite',
+	'Reorder Pages...': 'Réorganiser les pages...',
+	'Page Setup...': 'Mise en page...',
+	'Page tab': 'Onglet de page',
+	'Copying a page with its shapes and relationships needs core support.':
+		'La copie d’une page avec ses formes et ses relations nécessite une prise en charge dans le cœur.',
 };
