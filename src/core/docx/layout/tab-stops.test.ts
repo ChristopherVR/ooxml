@@ -50,6 +50,24 @@ describe('tab stops', () => {
 		]);
 	});
 
+	it('keeps a tab whose stop is the right margin on a line with a negative indent', () => {
+		// The stop (9638 twips) is the text width; the line starts 284 twips into the margin.
+		const result = layoutParagraph(
+			paragraph('Name : \t', {
+				indentLeftTwips: signedTwips(-284),
+				tabStops: [{ posPx: 9638 / 15, align: 'left', leader: 'dot' }],
+			}),
+			9638 / 15,
+			measurer,
+			noop,
+		);
+		expect(result.lines).toHaveLength(1);
+		const { fragments } = at(result.lines, 0);
+		const leader = at(fragments, fragments.length - 1);
+		expect(leader.leader).toBe('dot');
+		expect(leader.xPx + leader.widthPx).toBeCloseTo(9638 / 15, 6);
+	});
+
 	it('centers and decimal-aligns text at their stops', () => {
 		const centered = layoutParagraph(
 			paragraph('\tabcd', { tabStops: [{ posPx: 100, align: 'center' }] }),
