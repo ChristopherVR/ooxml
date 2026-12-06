@@ -5,19 +5,23 @@ import { clickButton, createTestContext, dialogEl, inputByLabel } from './test-s
 
 afterEach(() => document.body.replaceChildren());
 
-it('applies and undoes independent fit controls, then switches back to percentage scaling', async () => {
+it('applies independent fit controls, and offers percentage scaling once both are Automatic', async () => {
 	const ctx = createTestContext();
 	const stop = installCommands(ctx);
 	try {
 		const session = ctx.session()!;
 		await ctx.commands.run('page.fit-width', '3');
 		await ctx.commands.run('page.fit-height', '2');
-		await ctx.commands.run('page.scale', '80%');
-		expect(session.workbook.sheets[0]?.pageSetup).toEqual({ scale: 80 });
-		expect(session.undo()).toBe(true);
-		expect(session.workbook.sheets[0]?.pageSetup).toEqual({ fitToWidth: 3, fitToHeight: 2 });
+		// As in Excel, Scale % waits until Width and Height are back to Automatic.
+		expect(ctx.commands.isEnabled('page.scale')).toBe(false);
 		await ctx.commands.run('page.fit-height', '0');
 		expect(session.workbook.sheets[0]?.pageSetup).toEqual({ fitToWidth: 3, fitToHeight: 0 });
+		await ctx.commands.run('page.fit-width', '0');
+		expect(ctx.commands.isEnabled('page.scale')).toBe(true);
+		await ctx.commands.run('page.scale', '80%');
+		expect(session.workbook.sheets[0]?.pageSetup?.scale).toBe(80);
+		expect(session.undo()).toBe(true);
+		expect(session.workbook.sheets[0]?.pageSetup?.scale).toBeUndefined();
 	} finally {
 		stop();
 	}
