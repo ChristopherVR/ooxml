@@ -6,7 +6,7 @@ import { parseXml } from '../xml/index';
 import type { SectionProperties, Table, TableCell } from './model';
 import type { TableRowProperties } from './table-model';
 import { first, getW, type XmlElement } from './xml';
-import { onOffElement, parseSignedTwips, parseTwips, parseUnsignedInteger } from './simple-types';
+import { onOffElement, parseSignedTwips, parseTwips } from './simple-types';
 import { parseShadingFill, parseTableBorders } from './table-borders';
 import { parseCellMargins } from './table-margins';
 import { wordColorName } from './format-change-description';

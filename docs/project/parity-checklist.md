@@ -1605,9 +1605,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       are editable in core with both fresh and source-preserving save/reload round-trip support
       (`docx/table-properties-edit.ts`, `write-table-level-properties.ts`; verified in
       `table-properties-edit.test.ts` and `table-fidelity.test.ts`).
-- [ ] **P1** Table-structure revisions (`cellIns`, `cellDel`, `cellMerge`, `tblPrChange`,
-      `trPrChange`, `tcPrChange`) are not modelled and block structure edits; `tblGridChange` and
-      `numberingChange` have no code. Tracked row insertions and deletions (`w:trPr/w:ins`,
+- [x] **P1** Tracked table, row, cell and grid property changes (`tblPrChange`, `trPrChange`,
+      `tblPrExChange`, `tcPrChange`, `tblGridChange`) are modelled and listed as one "Formatted
+      Table" change per table, as Word 16 lists them; Accept All and Reject All (in the core, with
+      reviewer and formatting-only filters, and in the editor) give the XML Word's own Accept All
+      and Reject All give (`docx/property-revisions.test.ts`, Word-saved fixtures). Section
+      property changes (`sectPrChange`) are listed, accepted, rejected and recorded from page
+      setup while tracking, with Word's partial snapshot (`docx/ui/track-section-formatting.test.ts`).
+- [ ] **P1** Table property changes are not marked in the editor or resolved one at a time, and
+      formatting a table while tracking is not recorded (Word 16 records it as Formatted Table).
+      Tracked cell insertions, deletions and merges (`cellIns`, `cellDel`, `cellMerge`, which
+      Word 16 itself no longer writes) are kept and keep their table as authored but are not
+      shown or resolved; `numberingChange` has no code. Tracked row insertions and deletions (`w:trPr/w:ins`,
       `w:del`) are modelled, accepted and rejected (`docx/table-row-revisions.test.ts`) but not yet
       exercised through the editor. PDF export without markup drops deleted rows and joins
       deleted paragraph marks (`docx/review-final-structure.ts`); the editor's No Markup view
@@ -2424,7 +2433,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       shadows and WordArt glow and reflection are drawn; lists in footnotes, endnotes, headers,
       footers and text boxes are indexed and tagged as lists, and links in floating text boxes in
       headers and footers are clickable; table, row, cell and section property changes
-      (`w:tblPrChange`, `w:trPrChange`, `w:tcPrChange`, `w:sectPrChange`) get formatting balloons;
+      (`w:tblPrChange`, `w:trPrChange`, `w:tcPrChange`, `w:sectPrChange`) get formatting balloons
+      in Word's wording (one "Formatted Table" per table, "Top: 1\"" for a section);
       and `pdfALevel: 'A'` (PDF/A-2a) and `pdfUa: true` (PDF/UA-1) validate and declare conformance
       honestly (#318).
 - [ ] **P2** Save as PDF draws symbol-font text (`w:sym`, Symbol, Wingdings and Webdings runs)

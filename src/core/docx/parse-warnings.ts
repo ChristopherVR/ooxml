@@ -21,6 +21,10 @@ const SCANNED = new Set([
 	'tblPrChange',
 	'trPrChange',
 	'tcPrChange',
+	'tblGridChange',
+	'cellIns',
+	'cellDel',
+	'cellMerge',
 	'smartTag',
 	'customXml',
 	'br',
@@ -90,8 +94,12 @@ export function warningsFor(index: WordElementIndex): string[] {
 			'Legacy form fields (text, check box and drop-down) are filled, toggled and picked; their entry and exit macros, calculated results and number or date formats are not applied.',
 		],
 		[
-			['tblPrChange', 'trPrChange', 'tcPrChange'],
-			'Table-structure tracked changes are preserved in the source XML but are not represented in the document model.',
+			['tblPrChange', 'trPrChange', 'tcPrChange', 'tblGridChange'],
+			'Tracked table, row and cell property changes are listed as one Formatted Table change per table and resolved by Accept All and Reject All; they are not marked in the editor or resolved one at a time, and formatting a table while tracking is not recorded.',
+		],
+		[
+			['cellIns', 'cellDel', 'cellMerge'],
+			'Tracked cell insertions, deletions and merges are kept as saved and keep their table as authored, but they are not shown or resolved.',
 		],
 	];
 	for (const [names, message] of features) if (hasAny(index, names)) warnings.push(message);

@@ -11,6 +11,8 @@ import {
 	rejectRevision,
 } from './revision-commands';
 import { expectTable } from './test-support/access';
+import { indexWordElements, warningsFor } from './parse-warnings';
+import { parseXml, WORD_NS } from './xml';
 
 // Saved by Word 16 with Track Changes on (`__fixtures__/property-revisions/generate.ps1`), with
 // Word's own Reject All of each.
@@ -97,5 +99,33 @@ describe('table and section property revisions', () => {
 		expect(section.marginTopTwips).toBe(1440);
 		expect(section.verticalAlign).toBeUndefined();
 		expect(section.columns.count).toBe(2);
+	});
+});
+
+describe('load notices for tracked table changes', () => {
+	const notices = (body: string) =>
+		warningsFor(
+			indexWordElements(
+				parseXml(`<w:document xmlns:w="${WORD_NS}"><w:body>${body}</w:body></w:document>`),
+			),
+		);
+
+	it('says a table property change resolves with Accept All and Reject All', () => {
+		const text = notices('<w:tbl><w:tblGrid><w:tblGridChange w:id="1"/></w:tblGrid></w:tbl>');
+		expect(text.some((notice) => notice.startsWith('Tracked table, row and cell property'))).toBe(
+			true,
+		);
+		expect(text.some((notice) => notice.includes('not represented in the document model'))).toBe(
+			false,
+		);
+	});
+
+	it('names tracked cell insertions, deletions and merges as kept but unresolved', () => {
+		const text = notices(
+			'<w:tbl><w:tr><w:tc><w:tcPr><w:cellIns w:id="1" w:author="A"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>',
+		);
+		expect(text).toContain(
+			'Tracked cell insertions, deletions and merges are kept as saved and keep their table as authored, but they are not shown or resolved.',
+		);
 	});
 });
