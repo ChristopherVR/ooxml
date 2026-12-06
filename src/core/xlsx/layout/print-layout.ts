@@ -116,8 +116,9 @@ export function paginateWorksheet(
 	options: {
 		wholeScalePercent?: boolean;
 		/**
-		 * Paper size code (`9` for A4) for a sheet that saves none, as Excel takes it from the
-		 * printer and region. Defaults to 1 (Letter); a sheet's own `paperSize` always wins.
+		 * Paper size code (`9` for A4) for a sheet that saves none (no `<pageSetup>`, or
+		 * `paperSize="0"`), as Excel takes it from the printer and region. Defaults to 1 (Letter); a
+		 * sheet's own `paperSize`, Letter when its `<pageSetup>` omits it, always wins.
 		 */
 		defaultPaperSize?: number;
 	} = {},
@@ -142,7 +143,14 @@ export function paginateWorksheet(
 		warnings.push(
 			'Multiple or unsupported print areas are preserved; preview uses the worksheet used range.',
 		);
-	const paperSize = setup.paperSize ?? options.defaultPaperSize ?? 1;
+	// Excel fits a Letter sheet that is scaled to fit pages onto the printer's A4 paper when it
+	// exports to PDF: its PDF pages are those of the same sheet on A4, although Pages.Count still
+	// counts Letter pages. A Letter sheet at a fixed scale keeps its Letter layout.
+	const fitsToPages = setup.fitToWidth !== undefined || setup.fitToHeight !== undefined;
+	const paperSize =
+		setup.paperSize === 1 && fitsToPages && options.defaultPaperSize === 9
+			? 9
+			: (setup.paperSize ?? options.defaultPaperSize ?? 1);
 	const paper = PRINT_PAPER_INCHES[paperSize] ?? PRINT_PAPER_INCHES[1]!;
 	if (!PRINT_PAPER_INCHES[paperSize])
 		warnings.push('This paper size is not supported in preview; Letter is used.');
@@ -177,7 +185,7 @@ export function paginateWorksheet(
 	const headings = sheet.printOptions?.headings ? 24 : 0;
 	const largestWidth = columns.reduce((max, col) => Math.max(max, metrics.colWidth(col)), 0);
 	const largestHeight = rows.reduce((max, row) => Math.max(max, metrics.rowHeight(row)), 0);
-	const fit = setup.fitToWidth !== undefined || setup.fitToHeight !== undefined;
+	const fit = fitsToPages;
 	const wide = setup.fitToWidth ?? 1;
 	const tall = setup.fitToHeight ?? 1;
 	if (

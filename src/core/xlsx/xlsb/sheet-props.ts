@@ -145,7 +145,9 @@ export function readPageSetup(cursor: Cursor, page: PageSetup): void {
 	const first = cursor.i32();
 	cursor.skip(8);
 	const flags = cursor.u16();
-	if (paper > 1) page.paperSize = paper;
+	// Letter (1) is a size of its own unless the printer fields are flagged invalid (fNoPls), as
+	// a pageSetup without paperSize in the XML format.
+	if (paper > 1 || (paper === 1 && !(flags & 0x40))) page.paperSize = paper;
 	if (scale && scale !== 100) page.scale = scale;
 	if (flags & 0x80) page.firstPageNumber = first;
 	if (!(flags & 0x40)) page.orientation = flags & 0x02 ? 'landscape' : 'portrait';
