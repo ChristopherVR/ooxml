@@ -11,7 +11,7 @@ import { placeTextFrame, sameTextFrame } from './flow-text-frame';
 import { layoutParagraph, type ParagraphLayoutResult } from './paragraph-layout';
 import { cachedWrappedLayout } from './paragraph-cache';
 import { stackParagraphs } from './table-layout';
-import { suppressesSpacing, widowControlEnabled } from './keep-rules';
+import { sameList, suppressesSpacing, widowControlEnabled } from './keep-rules';
 import type { TextMeasurer } from './measure';
 import type {
 	LayoutBlock,
@@ -28,12 +28,12 @@ import { pageFrames, paragraphStartWraps, placeInFrames } from './floats';
 import { expectDefined } from '../expect-defined';
 import { tokenPosition, type TokenPosition } from './text-breaks';
 
-/** Consecutive items in one list omit the automatic space between them. */
-function joinsAutoSpacedList(previous: LayoutParagraph, next: LayoutParagraph): boolean {
-	const id = previous.autoSpacing?.numId;
-	return Boolean(
-		id && previous.autoSpacing?.after && next.autoSpacing?.before && next.autoSpacing.numId === id,
-	);
+/**
+ * Word 16 drops an item's automatic space before, or its automatic space after, next to another
+ * item of the same list, whatever spacing that item has. Spacing set in points stays.
+ */
+function dropsAutoAfter(previous: LayoutParagraph, next: LayoutParagraph): boolean {
+	return Boolean(previous.autoSpacing?.after && sameList(previous, next));
 }
 
 /** Resumes a section part-way and observes each placed block (incremental layout). */
@@ -283,13 +283,18 @@ export class SectionFlow {
 		if (index === 0 && !this.section.addParagraphSpacing)
 			return Math.max(0, layout.spacingBeforePx - (this.section.leadingSpacingAfterPx ?? 0));
 		if (previous?.kind !== 'paragraph' || previous.textFrame) return layout.spacingBeforePx;
-		if (suppressesSpacing(block, previous) || joinsAutoSpacedList(previous, block)) return 0;
+		if (suppressesSpacing(block, previous)) return 0;
+		const before =
+			block.autoSpacing?.before && sameList(previous, block) ? 0 : layout.spacingBeforePx;
 		// Unless the document sets doNotUseHTMLParagraphAutoSpacing, Word leaves the larger of the space
 		// after the first paragraph and the space before the second (measured, spacing-probe.json), not
 		// their sum: the first already took its own. It subtracts that space after even when contextual
 		// spacing drops it from the first paragraph (#359). Tables and sections are handled by callers.
-		if (this.section.addParagraphSpacing) return layout.spacingBeforePx;
-		return Math.max(0, layout.spacingBeforePx - this.paragraphLayout(index - 1).spacingAfterPx);
+		if (this.section.addParagraphSpacing) return before;
+		const after = dropsAutoAfter(previous, block)
+			? 0
+			: this.paragraphLayout(index - 1).spacingAfterPx;
+		return Math.max(0, before - after);
 	}
 
 	/** Contextual spacing: no space after a flagged paragraph followed by one of its own style. */
@@ -301,7 +306,7 @@ export class SectionFlow {
 			!block.textFrame &&
 			next?.kind === 'paragraph' &&
 			!next.textFrame &&
-			(suppressesSpacing(block, next) || joinsAutoSpacedList(block, next))
+			(suppressesSpacing(block, next) || dropsAutoAfter(block, next))
 		);
 	}
 

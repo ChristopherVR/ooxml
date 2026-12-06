@@ -359,7 +359,10 @@ export interface LayoutParagraph {
 	direction?: 'ltr' | 'rtl';
 	spacingBeforeTwips?: Twips;
 	spacingAfterTwips?: Twips;
-	/** HTML automatic paragraph spacing, which depends on adjacent body paragraphs. */
+	/**
+	 * HTML automatic paragraph spacing, which depends on adjacent body paragraphs. `numId` is set
+	 * for a list item, with or without automatic spacing.
+	 */
 	autoSpacing?: { before?: boolean; after?: boolean; numId?: string };
 	/** Computed HTML automatic spacing can be suppressed at turned cell edges. */
 	spacingBeforeAuto?: true;

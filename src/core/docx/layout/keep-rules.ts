@@ -1,3 +1,5 @@
+import type { LayoutParagraph } from './input';
+
 /**
  * Pure helpers for Word's paragraph "keep together" rules. Kept separate
  * from page-flow.ts (which owns page/column bookkeeping) so the rules
@@ -29,6 +31,12 @@ export function adjustForWidowOrphan(
 
 /** `w:contextualSpacing`: whether a paragraph drops its own space toward a neighbour. */
 export { suppressesContextualSpacing as suppressesSpacing } from '../contextual-spacing';
+
+/** Whether two paragraphs are items of one list (`numId`), next to each other. */
+export function sameList(previous: LayoutParagraph, next: LayoutParagraph): boolean {
+	const id = previous.autoSpacing?.numId;
+	return Boolean(id && next.autoSpacing?.numId === id);
+}
 
 /** Word's document default for widow/orphan control is on unless explicitly turned off. */
 export function widowControlEnabled(value: boolean | undefined): boolean {

@@ -77,6 +77,49 @@ describe('paragraph spacing against the Word probe', () => {
 		expect(gap('Second', 'Other') - gap('First', 'Second')).toBeCloseTo(14);
 	});
 
+	it('drops an automatic space next to an item of the same list, whatever that item sets', async () => {
+		const none = 'w:before="0" w:beforeAutospacing="0" w:after="0" w:afterAutospacing="0"';
+		const auto = 'w:before="100" w:beforeAutospacing="1" w:after="100" w:afterAutospacing="1"';
+		const after6 = 'w:before="0" w:beforeAutospacing="0" w:after="120" w:afterAutospacing="0"';
+		// Lists 2 and 3 draw their markers in the text's font, so every line has the same height.
+		const list = (id: number) => `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${id}"/></w:numPr>`;
+		const body = [
+			para('Top', none),
+			para('One', auto, list(2)),
+			para('Two', after6, list(2)),
+			para('Three', auto, list(2)),
+			para('Four', none),
+			para('Five', auto, list(3)),
+			para('End', none),
+		].join('');
+		const { model } = await loadDocx(await packProbe(body, undefined, 15, false));
+		const ours = positions(layoutDocumentModel(model, measurer).pages);
+		// The labels of list 2's items start with its `o` marker.
+		const gap = (a: string, b: string) => ours.get(b)!.y - ours.get(a)!.y;
+		// Word 16, modes 14 and 15: the 14 pt automatic space next to a paragraph outside the list
+		// (Four to Five), none between One and Two, the 6 pt Two sets before Three.
+		const outside = gap('Four', 'Five');
+		expect(gap('Top', 'oOne')).toBeCloseTo(outside);
+		expect(outside - gap('oOne', 'oTwo')).toBeCloseTo(14);
+		expect(outside - gap('oTwo', 'oThree')).toBeCloseTo(8);
+		expect(gap('oThree', 'Four')).toBeCloseTo(outside);
+	});
+
+	it('drops the automatic space between items of one list in a table cell', async () => {
+		const auto = 'w:before="100" w:beforeAutospacing="1" w:after="100" w:afterAutospacing="1"';
+		const list = `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr>`;
+		const cell = [para('Lead', auto), para('One', auto, list), para('Two', auto, list)].join('');
+		const body = `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="5000"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="5000" w:type="dxa"/></w:tcPr>${cell}</w:tc></w:tr></w:tbl><w:p/>`;
+		const { model } = await loadDocx(await packProbe(body, undefined, 15, false));
+		const table = layoutDocumentModel(model, measurer).pages[0]!.columns[0]!.blocks[0]!;
+		if (table.kind !== 'table') throw new Error('expected the table first');
+		const [lead, one, two] = table.rows[0]!.cells[0]!;
+		// Word 16: 14 pt between the lead paragraph and the list, none between the two items.
+		const leadToOne = (one!.yPx - lead!.yPx) * PT_PER_PX;
+		const oneToTwo = (two!.yPx - one!.yPx) * PT_PER_PX;
+		expect(leadToOne - oneToTwo).toBeCloseTo(14);
+	});
+
 	it('measured the three compatibility modes with and without the option', () => {
 		expect(configs.map((c) => `${c.mode}/${c.noHtmlAutoSpacing}`)).toEqual([
 			'15/false',
