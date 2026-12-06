@@ -3,7 +3,8 @@
 // overlap one placed before it on the page and either of the two disallows overlap, Word moves the
 // later one right until it touches the earlier one's right edge (one twip still overlapping), or,
 // when that would carry it past the column's right edge, down to the earlier one's bottom. Floating
-// tables keep their own rule (flow-floating-table.ts).
+// tables keep their own rule (flow-floating-table.ts). Also here: where a column-relative drawing
+// is measured from when floats narrow its anchor line.
 import type { LayoutFloatBox } from './result';
 
 /** One twip in CSS pixels: Word leaves the moved drawing overlapping by this much. */
@@ -48,4 +49,26 @@ export function clearOfOverlaps<T extends Placed>(
 		else next.yPx = blocker.yPx + blocker.heightPx - TWIP_PX;
 	}
 	return next;
+}
+
+/**
+ * Where a paragraph's line starts when floats that text wraps around narrow it from the left.
+ * Word 16 measures a drawing anchored in that paragraph with `relativeFrom="column"` from there
+ * (keeping the column's width): measured with a square-wrapped picture beside the anchor line, an
+ * offset of 50 pt landed 50 pt right of the picture's wrap distance, not of the column.
+ */
+export function wrappedLineStartPx(
+	placed: readonly LayoutFloatBox[],
+	column: { startPx: number; widthPx: number },
+	line: { topPx: number; bottomPx: number },
+): number {
+	let start = column.startPx;
+	for (const box of placed) {
+		if (box.wrap === undefined || box.wrap === 'none' || box.wrap === 'topAndBottom') continue;
+		if (box.inCell || box.yPx >= line.bottomPx || box.yPx + box.heightPx <= line.topPx) continue;
+		// Only a float on the left of the column pushes the text start.
+		if (box.xPx + box.widthPx / 2 >= column.startPx + column.widthPx / 2) continue;
+		start = Math.max(start, box.xPx + box.widthPx + (box.wrapSidesPx?.right ?? 0));
+	}
+	return start;
 }

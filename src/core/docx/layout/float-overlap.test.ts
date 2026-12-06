@@ -82,3 +82,18 @@ describe('simplePos="1"', () => {
 		expect(x).toBe(40.5);
 	});
 });
+
+describe('a column-relative drawing beside a wrapped float', () => {
+	const first = anchoredPicture({ id: 1, h: ['column', 0], v: ['paragraph', 0] });
+	const second = (h: [string, number]) =>
+		anchoredPicture({ id: 2, h, v: ['paragraph', 0] }) + '<w:r><w:t>Lorem ipsum.</w:t></w:r>';
+	const x = async (h: [string, number]) =>
+		(await boxes(`<w:p>${first}<w:r><w:t>Short.</w:t></w:r></w:p><w:p>${second(h)}</w:p>`))[1]![0];
+
+	it('is measured from where the anchor line starts, as Word 16 places it', async () => {
+		// Word: the line starts at 201 pt (the picture's right edge plus its 9 pt wrap distance).
+		expect(await x(['column', 50])).toBe(251);
+		// The margin is not narrowed.
+		expect(await x(['margin', 50])).toBe(122);
+	});
+});

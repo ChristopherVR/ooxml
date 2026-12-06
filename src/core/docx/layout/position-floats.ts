@@ -1,5 +1,5 @@
 import { cellParagraphs } from './table-cell-layout';
-import { clearOfOverlaps } from './float-overlap';
+import { clearOfOverlaps, wrappedLineStartPx } from './float-overlap';
 import {
 	anchorPoint,
 	floatBox,
@@ -180,6 +180,18 @@ export function positionFloats(
 					spaceBeforePx: block.spaceBeforePx ?? 0,
 				};
 				const siblings: AnchoredFloat[] = [];
+				const line = block.lines[0];
+				const lineStartPx =
+					storyTopPx === undefined && line
+						? wrappedLineStartPx(
+								boxes,
+								{ startPx: page.marginLeftPx + column.xPx, widthPx: column.widthPx },
+								{
+									topPx: paragraph.topPx + line.yPx,
+									bottomPx: paragraph.topPx + line.yPx + line.heightPx,
+								},
+							)
+						: undefined;
 				for (const [position, authored] of floats.entries()) {
 					const next = followingSegment.get(block);
 					if (
@@ -198,6 +210,7 @@ export function positionFloats(
 						anchorPoint(block.lines, float.sourceOffset),
 						pageNumber,
 					);
+					if (lineStartPx !== undefined) frames.column = { ...frames.column, start: lineStartPx };
 					const placedAt =
 						storyTopPx === undefined
 							? placeBodyFloat(float, frames, keepWrappingFloatsAboveBottomMargin)
