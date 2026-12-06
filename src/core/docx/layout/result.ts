@@ -40,6 +40,7 @@ export interface LayoutFragment {
 	underline?: boolean;
 	underlineColor?: string;
 	strike?: boolean;
+	doubleStrike?: true;
 	script?: 'super' | 'sub';
 	/** Top of the fragment's text box within the line, placing its baseline on the line's. */
 	topPx?: number;

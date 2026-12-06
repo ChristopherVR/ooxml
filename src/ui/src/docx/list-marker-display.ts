@@ -110,5 +110,6 @@ function markerDecorationCss(
 		(decoration.strike || decoration.doubleStrike) && 'line-through',
 	].filter(Boolean);
 	const highlight = decoration.highlight ? wordHighlightColors[decoration.highlight] : undefined;
-	return `${lines.length ? `--dve-marker-lines:${lines.join(' ')};` : ''}${decoration.caps ? '--dve-marker-case:uppercase;' : ''}${highlight ? `--dve-marker-highlight:${highlight};--dve-marker-pad:${Math.max(0, gapPx)}px;` : ''}`;
+	const double = decoration.doubleStrike && !decoration.strike && !decoration.underline;
+	return `${lines.length ? `--dve-marker-lines:${lines.join(' ')};` : ''}${double ? '--dve-marker-line-style:double;' : ''}${decoration.caps ? '--dve-marker-case:uppercase;' : ''}${highlight ? `--dve-marker-highlight:${highlight};--dve-marker-pad:${Math.max(0, gapPx)}px;` : ''}`;
 }

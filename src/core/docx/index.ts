@@ -407,6 +407,7 @@ export {
 	styleDisplayName,
 } from './style-list';
 export type { StyleMetadata } from './style-metadata';
+export { latentStyleChoices, stylesForApply, type LatentStyleChoice } from './builtin-styles';
 
 export {
 	canBaseStyleOn,

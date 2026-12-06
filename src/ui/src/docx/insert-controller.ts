@@ -235,7 +235,7 @@ export class InsertController {
 				focusView(view);
 			}
 		} else if (action.type === 'characterStyle') {
-			if (view?.editable) applyCharacterStyle(view, action.value);
+			if (view?.editable) applyCharacterStyle(view, action.value, this.host.model());
 			focusView(view);
 		} else if (action.type === 'showHidden') this.setShowHidden(!this.showHidden);
 		else if (action.type === 'ruler') {

@@ -40,6 +40,8 @@ export function runFormattingCss(
 		formatting.strike || formatting.doubleStrike ? 'line-through' : '',
 	].filter(Boolean);
 	if (lines.length) css.push(`text-decoration-line:${lines.join(' ')}`);
+	if (formatting.doubleStrike && !formatting.strike && !formatting.underline)
+		css.push('text-decoration-style:double');
 	if (formatting.caps) css.push('text-transform:uppercase');
 	else if (direct.caps) css.push('text-transform:none');
 	// The longhand: the font-variant shorthand would turn the run's ligatures back on (#444).

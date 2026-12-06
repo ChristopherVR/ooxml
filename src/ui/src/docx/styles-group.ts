@@ -2,9 +2,13 @@ import { commitStyleEdit, selectionStyle } from './style-commands';
 import { createStyleDialog } from './style-dialog';
 import {
 	isGalleryStyle,
+	latentStyleChoices,
 	listedStyles,
+	styleCatalogsOf,
 	styleDisplayName,
+	stylesForApply,
 	type DocumentModel,
+	type LatentStyleChoice,
 	type StyleMetadata,
 } from 'ooxml-core/docx';
 import type { EditorView } from 'prosemirror-view';
@@ -109,8 +113,12 @@ function build(toolbar: HTMLElement, latest: Latest) {
 	const apply = (value: string) => {
 		const { view, model } = latest;
 		if (!view.editable) return;
-		if (value && !model.paragraphStyles?.styles[value]) return;
+		const catalogs = value
+			? stylesForApply(styleCatalogsOf(model), model.latentStyles, value)
+			: undefined;
+		if (value && !model.paragraphStyles?.styles[value] && !catalogs) return;
 		let tr = view.state.tr;
+		if (catalogs) tr = tr.setDocAttribute('styleCatalogs', catalogs);
 		view.state.doc.nodesBetween(view.state.selection.from, view.state.selection.to, (node, pos) => {
 			if (node.type.name === 'paragraph') tr = tr.setNodeAttribute(pos, 'style', value);
 		});
@@ -159,24 +167,27 @@ function currentData(
 		host.append(dialog.element);
 		dialog.open();
 	};
+	const latent = latentStyleChoices(model, model.latentStyles);
+	const offered = [...definitions, ...latent.filter((style) => style.kind === 'paragraph')];
 	const all: GalleryStyle[] = [
 		{ id: '', name: normal?.name || translate(locale, 'styles.inherit') },
-		...listedStyles(definitions.filter((style) => !style.isDefault)).map(galleryEntry),
+		...listedStyles(offered.filter((style) => !style.isDefault)).map(galleryEntry),
 	];
-	const characterDefinitions = listedStyles(
-		Object.values(model.characterStyles?.styles ?? {}).filter(
+	const characterDefinitions = listedStyles([
+		...Object.values(model.characterStyles?.styles ?? {}).filter(
 			(style) => style.type === 'character',
 		),
-	);
+		...latent.filter((style) => style.kind === 'character'),
+	]);
 	const characters = characterDefinitions.map(galleryEntry);
 	return {
-		paragraph: galleryStyles(all, definitions),
+		paragraph: galleryStyles(all, offered),
 		character: galleryCharacterStyles(characterDefinitions, definitions),
 		allParagraph: all,
 		allCharacter: characters,
 		selectedParagraph: String(view.state.selection.$from.parent.attrs.style ?? ''),
 		selectedCharacter: characterStyleAtSelection(view),
-		model,
+		model: withLatentStyles(model, latent),
 		disabled: controls.select.disabled,
 		canAuthor: latest.canAuthor && view.editable,
 		canModify:
@@ -212,9 +223,12 @@ export function syncStylePicker(
 	select.setAttribute('aria-label', translate(locale, 'styles.label'));
 	const definitions = Object.values(model.paragraphStyles?.styles ?? {});
 	const selected = String(view.state.selection.$from.parent.attrs.style ?? '');
+	const latent = latentStyleChoices(model, model.latentStyles).filter(
+		(style) => style.kind === 'paragraph',
+	);
 	const options = [
 		{ id: '', name: translate(locale, 'styles.inherit') },
-		...listedStyles(definitions).map(galleryEntry),
+		...listedStyles([...definitions, ...latent]).map(galleryEntry),
 	];
 	if (selected && !options.some((style) => style.id === selected)) {
 		const style = model.paragraphStyles?.styles[selected];
@@ -224,18 +238,19 @@ export function syncStylePicker(
 	select.value = selected;
 	select.disabled = !view.editable || !definitions.length;
 	const normal = definitions.find((style) => style.isDefault);
+	const offered = [...definitions, ...latent];
 	const tiles = galleryStyles(
 		[
 			{ id: '', name: normal?.name || translate(locale, 'styles.inherit') },
-			...listedStyles(definitions.filter((style) => !style.isDefault)).map(galleryEntry),
+			...listedStyles(offered.filter((style) => !style.isDefault)).map(galleryEntry),
 		],
-		definitions,
+		offered,
 	);
 	syncStyleGallery(
 		gallery,
 		tiles,
 		selected,
-		model,
+		withLatentStyles(model, latentStyleChoices(model, model.latentStyles)),
 		(id) => {
 			select.value = id;
 			gallery.dispatchEvent(new CustomEvent('dve-choose-style', { detail: id }));
@@ -286,3 +301,23 @@ function galleryCharacterStyles(
 		return recommendedCharacterStyles(characters.map(galleryEntry));
 	return characters.filter((style) => isGalleryStyle(style, true)).map(galleryEntry);
 }
+
+const previews = new WeakMap<object, DocumentModel>();
+/** The model with every offered latent style created, so their tiles preview as Word draws them. */
+function withLatentStyles(
+	model: DocumentModel,
+	latent: readonly LatentStyleChoice[],
+): DocumentModel {
+	if (!latent.length) return model;
+	const key = model.characterStyles ?? model;
+	const cached = previews.get(key);
+	if (cached && latent.every((style) => defines(cached, style.id))) return cached;
+	let catalogs = styleCatalogsOf(model);
+	for (const style of latent)
+		catalogs = stylesForApply(catalogs, model.latentStyles, style.id) ?? catalogs;
+	const preview = { ...model, ...catalogs };
+	previews.set(key, preview);
+	return preview;
+}
+const defines = (model: DocumentModel, id: string) =>
+	Boolean(model.paragraphStyles?.styles[id] ?? model.characterStyles?.styles[id]);

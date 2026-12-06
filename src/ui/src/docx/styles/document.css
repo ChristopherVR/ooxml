@@ -208,6 +208,7 @@
 	font-style: var(--dve-marker-style);
 	color: var(--dve-marker-color);
 	text-decoration-line: var(--dve-marker-lines, none);
+	text-decoration-style: var(--dve-marker-line-style, solid);
 	text-transform: var(--dve-marker-case, none);
 	background-color: var(--dve-marker-highlight, transparent);
 	padding-right: var(--dve-marker-pad, 0);

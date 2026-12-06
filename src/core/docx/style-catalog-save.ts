@@ -1,10 +1,12 @@
 import type JSZip from 'jszip';
+import { builtinStyleXml } from './builtin-styles';
+import { parseRunStyleCatalog } from './character-styles';
 import { DEFAULT_STYLES_XML, defaultStyleCatalogs } from './default-styles';
 import { orderChildren } from './element-order';
 import { writeLatentStyles } from './latent-styles';
 import type { DocumentModel } from './model';
 import { documentPartPath, readDocumentRelationships } from './package-parts';
-import { resolveParagraphFormatting } from './paragraph-styles';
+import { parseParagraphStyleCatalog, resolveParagraphFormatting } from './paragraph-styles';
 import {
 	patchStyleParagraph,
 	patchStyleRun,
@@ -99,6 +101,8 @@ function patchMetadata(
 		['name', 'name'],
 		['basedOn', 'basedOn'],
 		['uiPriority', 'uiPriority'],
+		['semiHidden', 'semiHidden'],
+		['unhideWhenUsed', 'unhideWhenUsed'],
 		['quickFormat', 'qFormat'],
 	] as const) {
 		const after = value(key);
@@ -106,9 +110,9 @@ function patchMetadata(
 	}
 }
 
-function patchCatalog(root: XmlElement, model: Catalogs, base: Catalogs, kind: StyleKind): void {
+function patchCatalog(root: XmlElement, model: Catalogs, base_: Catalogs, kind: StyleKind): void {
 	const next = catalogStyles(model, kind);
-	const prior = catalogStyles(base, kind);
+	const prior = catalogStyles(base_, kind);
 	const existing = new Map(
 		children(root, 'style')
 			.filter((node) => getW(node, 'type') === kind)
@@ -121,25 +125,30 @@ function patchCatalog(root: XmlElement, model: Catalogs, base: Catalogs, kind: S
 	for (const [id, after] of next) {
 		const before = prior.get(id);
 		const nextRun = model.characterStyles?.styles[id];
-		const priorRun = base.characterStyles?.styles[id];
+		const priorRun = base_.characterStyles?.styles[id];
 		if (
 			JSON.stringify(after) === JSON.stringify(before) &&
 			(kind !== 'paragraph' || JSON.stringify(nextRun) === JSON.stringify(priorRun))
 		)
 			continue;
-		const original = existing.get(id);
+		// A new built-in style starts from the definition Word 16 writes, then takes the edits.
+		const seed = existing.has(id) ? undefined : builtinSeed(root, id, kind);
+		const original = existing.get(id) ?? seed?.node;
 		const node = original ?? makeW(root.ownerDocument, 'style');
-		if (!original) {
-			setStyleAttribute(node, 'styleId', id);
-			setStyleAttribute(node, 'type', kind);
+		if (!original || seed) {
+			if (!seed) {
+				setStyleAttribute(node, 'styleId', id);
+				setStyleAttribute(node, 'type', kind);
+			}
 			root.insertBefore(node, elements(root).find((child) => child.localName === 'extLst') ?? null);
 		}
+		const base: Catalogs = seed?.catalogs ?? base_;
 		patchMetadata(
 			node,
 			after,
-			original ? before : undefined,
+			original ? (seed ? catalogStyles(base, kind).get(id) : before) : undefined,
 			kind === 'paragraph' ? nextRun : undefined,
-			original && kind === 'paragraph' ? priorRun : undefined,
+			original && kind === 'paragraph' ? base.characterStyles?.styles[id] : undefined,
 		);
 		if (kind === 'table') {
 			const table = model.tableStyles?.styles[id];
@@ -147,7 +156,7 @@ function patchCatalog(root: XmlElement, model: Catalogs, base: Catalogs, kind: S
 		} else {
 			const p = kind === 'paragraph' ? model.paragraphStyles?.styles[id] : undefined;
 			const oldP = original && kind === 'paragraph' ? base.paragraphStyles?.styles[id] : undefined;
-			const oldRun = original ? priorRun : undefined;
+			const oldRun = original ? (seed ? base.characterStyles?.styles[id] : priorRun) : undefined;
 			if (p?.next !== oldP?.next) setStyleValue(node, 'next', p?.next);
 			const link = p?.linkedStyle !== oldP?.linkedStyle ? p?.linkedStyle : nextRun?.linkedStyle;
 			if (link !== (oldP?.linkedStyle ?? oldRun?.linkedStyle)) setStyleValue(node, 'link', link);
@@ -247,4 +256,17 @@ export async function applyStyleCatalogs(
 		documentPartPath(rels, 'stylesWithEffects', 'word/stylesWithEffects.xml'),
 	);
 	if (effects) zip.file(effects.name, patchStyles(await effects.async('string'), next, base ?? {}));
+}
+
+/** The `w:style` Word 16 writes for a built-in style, imported for `root`, and its parsed form. */
+function builtinSeed(root: XmlElement, id: string, kind: StyleKind) {
+	const xml = builtinStyleXml(id);
+	if (!xml?.includes(`w:type="${kind}"`)) return undefined;
+	const wrapped = `<w:styles xmlns:w="${WORD_NS}">${xml}</w:styles>`;
+	const source = first(parseXml(wrapped).documentElement as XmlElement, 'style')!;
+	const catalogs: Catalogs = {
+		paragraphStyles: parseParagraphStyleCatalog(wrapped),
+		characterStyles: parseRunStyleCatalog(wrapped),
+	};
+	return { node: root.ownerDocument.importNode(source, true) as XmlElement, catalogs };
 }

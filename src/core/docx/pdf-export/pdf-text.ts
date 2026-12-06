@@ -353,7 +353,13 @@ export class DocxPdfText {
 			const rule = this.#underline(fragment, font);
 			this.#rule(page, underlined(fragment), x, baseline + rule.offset, rule.width);
 		}
-		if (fragment.strike) this.#rule(page, fragment, x, baseline - font.sizePx * 0.28, thickness);
+		const strikeY = baseline - font.sizePx * 0.28;
+		// Word 16 draws a double strikethrough as two lines of the single one's thickness, one
+		// thickness apart and centred where the single line is.
+		if (fragment.doubleStrike)
+			for (const side of [-1, 1])
+				this.#rule(page, fragment, x, strikeY + side * thickness, thickness);
+		else if (fragment.strike) this.#rule(page, fragment, x, strikeY, thickness);
 	}
 
 	/** Whether the PDF can preserve the fragment's text, including replacement glyphs with Unicode. */

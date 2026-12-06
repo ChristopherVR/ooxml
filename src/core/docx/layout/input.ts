@@ -87,6 +87,8 @@ export interface LayoutRun {
 	/** `w:u/@w:color` (or its theme colour), when the underline is not drawn in the text colour. */
 	underlineColor?: string;
 	strike?: boolean;
+	/** `w:dstrike`, with `strike` set: two lines in place of one. */
+	doubleStrike?: true;
 	/**
 	 * The East Asian language whose kinsoku set governs this run's characters (from the resolved
 	 * `w:lang/@w:eastAsia`); absent, the run's characters are never kept off a line start or end.

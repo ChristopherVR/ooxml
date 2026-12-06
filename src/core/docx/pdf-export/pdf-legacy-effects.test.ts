@@ -48,17 +48,16 @@ it('strokes outlined text, filled white over a shadow', () => {
 	});
 });
 
-it('exports outlined and embossed runs with their layers', async () => {
+async function pageContent(body: string): Promise<string> {
 	const { inflateSync } = await import('node:zlib');
 	const { loadDocx } = await import('../index');
 	const { createFakeMeasurer } = await import('../layout/index');
 	const { exportDocxPdf } = await import('./export-pdf');
-	const { para, wordPackage } = await import('../test-support/styles-numbering-fixture');
-	const body = para('Hollow', '', '<w:outline/>') + para('Raised', '', '<w:emboss/>');
+	const { wordPackage } = await import('../test-support/styles-numbering-fixture');
 	const { model } = await loadDocx(await wordPackage({ body }));
 	const { bytes } = await exportDocxPdf(model, { measurer: createFakeMeasurer() });
 	const raw = Buffer.from(bytes).toString('latin1');
-	const content = [...raw.matchAll(/<<([^]*?)>>\nstream\n/g)]
+	return [...raw.matchAll(/<<([^]*?)>>\nstream\n/g)]
 		.filter((m) => /FlateDecode/.test(m[1]!) && !/Subtype \/Image|Length1/.test(m[1]!))
 		.map((m) => {
 			const start = m.index + m[0].length;
@@ -66,6 +65,30 @@ it('exports outlined and embossed runs with their layers', async () => {
 			return inflateSync(bytes.subarray(start, start + length)).toString('latin1');
 		})
 		.join('\n');
+}
+
+it('draws a double strikethrough as two lines one thickness apart (Word 16)', async () => {
+	const { para } = await import('../test-support/styles-numbering-fixture');
+	const rects = (content: string) =>
+		[...content.matchAll(/([\d.-]+) ([\d.-]+) ([\d.-]+) ([\d.-]+) re\s+f/g)].map((m) => ({
+			y: Number(m[2]),
+			h: Number(m[4]),
+		}));
+	const single = rects(await pageContent(para('Struck', '', '<w:strike/>')));
+	const double = rects(await pageContent(para('Struck', '', '<w:dstrike/>')));
+	expect(single).toHaveLength(1);
+	expect(double).toHaveLength(2);
+	const [a, b] = double.sort((p, q) => p.y - q.y);
+	// One thickness of gap between them, centred on the single line.
+	expect(Math.abs(b!.y - a!.y)).toBeCloseTo(2 * Math.abs(a!.h), 3);
+	expect((a!.y + b!.y) / 2).toBeCloseTo(single[0]!.y, 3);
+});
+
+it('exports outlined and embossed runs with their layers', async () => {
+	const { para } = await import('../test-support/styles-numbering-fixture');
+	const content = await pageContent(
+		para('Hollow', '', '<w:outline/>') + para('Raised', '', '<w:emboss/>'),
+	);
 	expect(content).toMatch(/ 1 Tr[^]*\(Hollow\) Tj/);
 	// The grey copy, the black copy and the text itself.
 	expect(content.match(/\(Raised\) Tj/g)).toHaveLength(3);

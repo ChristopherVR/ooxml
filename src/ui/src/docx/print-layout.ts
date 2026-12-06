@@ -186,6 +186,7 @@ function styleFragment(
 	if (lines.length) el.style.textDecorationLine = lines.join(' ');
 	if (fragment.underlineColor && !fragment.strike && !fragment.reviewStyle)
 		el.style.textDecorationColor = fragment.underlineColor;
+	if (fragment.doubleStrike && !fragment.underline) el.style.textDecorationStyle = 'double';
 	if (fragment.bidiDirection) el.dir = fragment.bidiDirection;
 	if (fragment.bidiOverride) el.style.unicodeBidi = 'bidi-override';
 	if (fragment.smallCaps && fragment.text)

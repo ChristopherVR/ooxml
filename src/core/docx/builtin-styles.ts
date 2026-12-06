@@ -1,0 +1,170 @@
+/**
+ * Word's built-in styles that a document has not defined yet (latent styles): which ones Word
+ * offers in its style lists, and the definitions Word 16 writes when one is first applied
+ * (`builtin-style-definitions.generated.ts`, captured from Word).
+ */
+import {
+	BUILTIN_STYLE_DEFINITIONS,
+	WORD_LATENT_STYLES,
+} from './builtin-style-definitions.generated';
+import { parseRunStyleCatalog } from './character-styles';
+import type { StyleCatalogs } from './edit-styles';
+import { readLatentStyles, type LatentStyles } from './latent-styles';
+import { parseParagraphStyleCatalog } from './paragraph-styles';
+import type { StyleMetadata } from './style-metadata';
+import { parseXml, WORD_NS, type XmlElement } from './xml';
+
+/** A latent style Word lists: its metadata as the document's latent settings give it. */
+export interface LatentStyleChoice extends StyleMetadata {
+	kind: 'paragraph' | 'character';
+}
+
+type Definitions = Pick<StyleCatalogs, 'paragraphStyles' | 'characterStyles'>;
+
+const wrap = (xml: readonly string[]) =>
+	`<w:styles xmlns:w="${WORD_NS}">${xml.join('')}</w:styles>`;
+const defined = (catalogs: Definitions, id: string) =>
+	Boolean(catalogs.paragraphStyles?.styles[id] ?? catalogs.characterStyles?.styles[id]);
+
+let parsed: Map<string, LatentStyleChoice> | undefined;
+/** Each built-in style's own definition, by id. */
+function builtins(): Map<string, LatentStyleChoice> {
+	if (parsed) return parsed;
+	parsed = new Map();
+	for (const { id, xml } of Object.values(BUILTIN_STYLE_DEFINITIONS)) {
+		const own = xml.find((style) => style.includes(`w:styleId="${id}"`))!;
+		const catalog = parseRunStyleCatalog(wrap([own]));
+		const style = catalog.styles[id]!;
+		const { formatting: _f, type, linkedStyle: _l, eastAsiaLanguage: _e, ...metadata } = style;
+		parsed.set(id, { ...metadata, kind: type === 'character' ? 'character' : 'paragraph' });
+	}
+	return parsed;
+}
+
+let wordLatent: LatentStyles | undefined;
+/** The document's latent table, or Word 16's for a document without one. */
+const latentOf = (latent: LatentStyles | undefined): LatentStyles =>
+	latent ??
+	(wordLatent ??= readLatentStyles(
+		parseXml(wrap([WORD_LATENT_STYLES])).documentElement as XmlElement,
+	)!);
+
+/** The document's latent settings for a built-in style name (an exception, else the defaults). */
+function latentSettings(latent: LatentStyles, name: string) {
+	const exception = latent.exceptions.find(
+		(entry) => entry.name.toLowerCase() === name.toLowerCase(),
+	);
+	return { ...latent.defaults, ...exception };
+}
+
+/**
+ * The built-in styles the document has not defined that Word lists, by the document's
+ * `w:latentStyles` table (Word 16's for a document without one): a semi-hidden latent style is
+ * left out, except that Word offers Heading n+1 once Heading n is defined.
+ */
+export function latentStyleChoices(
+	catalogs: Definitions,
+	latent: LatentStyles | undefined,
+): LatentStyleChoice[] {
+	const choices: LatentStyleChoice[] = [];
+	for (const [id, own] of builtins()) {
+		if (defined(catalogs, id)) continue;
+		const settings = latentSettings(latentOf(latent), own.name ?? id);
+		const heading = /^Heading(\d)$/.exec(id);
+		const previousUsed = heading && defined(catalogs, `Heading${Number(heading[1]) - 1}`);
+		if (settings.semiHidden && !previousUsed) continue;
+		const { uiPriority: _uiPriority, quickFormat: _quickFormat, ...rest } = own;
+		choices.push({
+			...rest,
+			...(settings.uiPriority !== undefined && { uiPriority: settings.uiPriority }),
+			...(settings.qFormat !== undefined && { quickFormat: settings.qFormat }),
+		});
+	}
+	return choices;
+}
+
+/**
+ * The catalogs after the user applies style `id`, as Word changes them: a latent built-in style
+ * is created with the definitions Word 16 writes (and any it is based on or linked to that the
+ * document lacks), with the document's latent priority and gallery setting; a semi-hidden style
+ * marked `w:unhideWhenUsed` is unhidden. Undefined when nothing changes or `id` is unknown.
+ */
+export function stylesForApply<T extends Definitions>(
+	catalogs: T,
+	latent: LatentStyles | undefined,
+	id: string,
+): T | undefined {
+	const existing = catalogs.paragraphStyles?.styles[id] ?? catalogs.characterStyles?.styles[id];
+	if (existing) {
+		if (!existing.semiHidden || !existing.unhideWhenUsed) return undefined;
+		return withMetadata(catalogs, id, { semiHidden: undefined });
+	}
+	const entry = Object.values(BUILTIN_STYLE_DEFINITIONS).find((item) => item.id === id);
+	if (!entry) return undefined;
+	const xml = wrap(
+		entry.xml.filter((style) => !defined(catalogs, /w:styleId="([^"]+)"/.exec(style)![1]!)),
+	);
+	const paragraphs = parseParagraphStyleCatalog(xml);
+	const runs = parseRunStyleCatalog(xml);
+	const installed: T = {
+		...catalogs,
+		paragraphStyles: {
+			...(catalogs.paragraphStyles ?? paragraphs),
+			styles: { ...catalogs.paragraphStyles?.styles, ...paragraphs.styles },
+		},
+		characterStyles: {
+			...(catalogs.characterStyles ?? runs),
+			styles: { ...catalogs.characterStyles?.styles, ...runs.styles },
+		},
+	};
+	const own = builtins().get(id)!;
+	const settings = latentSettings(latentOf(latent), own.name ?? id);
+	return withMetadata(installed, id, {
+		uiPriority: settings.uiPriority ?? own.uiPriority,
+		quickFormat: settings.qFormat ?? own.quickFormat,
+		unhideWhenUsed: settings.unhideWhenUsed ?? own.unhideWhenUsed,
+		semiHidden: undefined,
+	});
+}
+
+/** `catalogs` with metadata of style `id` (in both catalogs) replaced; undefined values removed. */
+function withMetadata<T extends Definitions>(
+	catalogs: T,
+	id: string,
+	changes: Partial<Record<'uiPriority' | 'quickFormat' | 'unhideWhenUsed' | 'semiHidden', unknown>>,
+): T {
+	const patch = <S extends StyleMetadata>(style: S | undefined): S | undefined => {
+		if (!style) return undefined;
+		const next = { ...style } as Record<string, unknown>;
+		for (const [key, value] of Object.entries(changes))
+			if (value === undefined || value === false) delete next[key];
+			else next[key] = value;
+		return next as S;
+	};
+	const paragraph = patch(catalogs.paragraphStyles?.styles[id]);
+	const run = patch(catalogs.characterStyles?.styles[id]);
+	return {
+		...catalogs,
+		...(paragraph &&
+			catalogs.paragraphStyles && {
+				paragraphStyles: {
+					...catalogs.paragraphStyles,
+					styles: { ...catalogs.paragraphStyles.styles, [id]: paragraph },
+				},
+			}),
+		...(run &&
+			catalogs.characterStyles && {
+				characterStyles: {
+					...catalogs.characterStyles,
+					styles: { ...catalogs.characterStyles.styles, [id]: run },
+				},
+			}),
+	};
+}
+
+/** The `w:style` element Word 16 writes for built-in style `id` (or a style it brings along). */
+export function builtinStyleXml(id: string): string | undefined {
+	for (const entry of Object.values(BUILTIN_STYLE_DEFINITIONS))
+		for (const xml of entry.xml) if (xml.includes(`w:styleId="${id}"`)) return xml;
+	return undefined;
+}

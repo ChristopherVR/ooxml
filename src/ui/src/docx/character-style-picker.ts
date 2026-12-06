@@ -1,6 +1,6 @@
 import { emit } from './events';
 import type { EditorView } from 'prosemirror-view';
-import type { DocumentModel } from 'ooxml-core/docx';
+import { styleCatalogsOf, stylesForApply, type DocumentModel } from 'ooxml-core/docx';
 import { translate, type EditorLocale } from './localization';
 import { schema } from './schema';
 
@@ -15,10 +15,20 @@ export function characterStyleAtSelection(view: EditorView): string {
 }
 
 /** Applies (or with '' removes) a character style on the selection, or for the next typed text. */
-export function applyCharacterStyle(view: EditorView, styleId: string): boolean {
+export function applyCharacterStyle(
+	view: EditorView,
+	styleId: string,
+	model?: DocumentModel,
+): boolean {
 	const type = schema.marks.characterStyle;
 	const { from, to, empty } = view.state.selection;
 	const tr = view.state.tr;
+	// Word creates a latent built-in style, or unhides an unhideWhenUsed one, when it is applied.
+	const catalogs =
+		model && styleId
+			? stylesForApply(styleCatalogsOf(model), model.latentStyles, styleId)
+			: undefined;
+	if (catalogs) tr.setDocAttribute('styleCatalogs', catalogs);
 	if (empty) {
 		tr.removeStoredMark(type);
 		if (styleId) tr.addStoredMark(type.create({ id: styleId }));

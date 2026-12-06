@@ -759,6 +759,7 @@ export function adaptDocumentModel(
 				adapted.underlineColor = underlineColor;
 		}
 		if (formatting.strike || formatting.doubleStrike) adapted.strike = true;
+		if (formatting.doubleStrike && !formatting.strike) adapted.doubleStrike = true;
 		if (run.break) adapted.breakAfter = run.break;
 		if (script) adapted.script = script;
 		if (run.bidiControls?.length) adapted.bidiControls = run.bidiControls;
@@ -836,6 +837,7 @@ export function adaptDocumentModel(
 			...(marker?.color || base.color ? { color: marker?.color ?? base.color! } : {}),
 			...(decoration.underline ? { underline: true } : {}),
 			...(decoration.strike || decoration.doubleStrike ? { strike: true } : {}),
+			...(decoration.doubleStrike && !decoration.strike ? { doubleStrike: true as const } : {}),
 			...(decoration.highlight ? { background: wordHighlightColors[decoration.highlight] } : {}),
 			...(base.textEffects ? { textEffects: base.textEffects } : {}),
 		};

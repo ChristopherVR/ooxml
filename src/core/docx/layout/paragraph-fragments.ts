@@ -36,6 +36,7 @@ function runStyleTemplate(run: LayoutRun): RunFragmentStyle {
 	if (run.underline) style.underline = true;
 	if (run.underlineColor) style.underlineColor = run.underlineColor;
 	if (run.strike) style.strike = true;
+	if (run.doubleStrike) style.doubleStrike = true;
 	return style;
 }
 
@@ -104,6 +105,7 @@ export function buildFragments(
 		) {
 			delete fragment.underline;
 			delete fragment.strike;
+			delete fragment.doubleStrike;
 		}
 		if (run?.marker?.picture && token.kind === 'word' && token.sourceStart === 0)
 			fragment.object = run.marker.picture;

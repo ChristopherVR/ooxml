@@ -313,6 +313,30 @@ test.describe('Word-style ribbon', () => {
 		await expect(pane).toBeHidden();
 	});
 
+	test('a latent built-in style is offered and created as Word 16 writes it', async ({ page }) => {
+		const editor = page.locator('docx-editor');
+		await editor.locator('.ProseMirror').first().click();
+		await page.keyboard.type('Quoted words');
+		const more = editor.getByRole('button', { name: 'More styles' });
+		await reveal(editor, more);
+		await more.click();
+		const popover = editor.locator('.styles-popover');
+		// Quote is not defined by a new document: Word offers it from its latent styles.
+		await popover.locator('.style-tile[data-style-id="Quote"]').click();
+		await expect(editor.locator('.style-tile[data-style-id="Quote"]').first()).toHaveAttribute(
+			'aria-pressed',
+			'true',
+		);
+		const pending = page.waitForEvent('download');
+		await saveButton(page).click();
+		const zip = await JSZip.loadAsync(await readFile((await (await pending).path())!));
+		const styles = await zip.file('word/styles.xml')!.async('string');
+		expect(styles).toContain(
+			'<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:link w:val="QuoteChar"/><w:uiPriority w:val="29"/><w:qFormat/>',
+		);
+		expect(styles).toContain('w:styleId="QuoteChar"');
+	});
+
 	test('Find > Go to jumps to a heading', async ({ page }) => {
 		const editor = page.locator('docx-editor');
 		const surface = editor.locator('.ProseMirror').first();

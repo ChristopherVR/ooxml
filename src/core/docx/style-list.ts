@@ -2,9 +2,13 @@ import type { StyleMetadata } from './style-metadata';
 
 /**
  * The name Word shows for a style in its lists: the name, then its aliases (`Heading 1,H1`).
+ * Built-in styles keep lower-case names in the file (`heading 1`, `toc 1`) that Word shows
+ * capitalised (`Heading 1`, `TOC 1`).
  */
-export function styleDisplayName(style: Pick<StyleMetadata, 'id' | 'name' | 'aliases'>): string {
-	const name = style.name || style.id;
+export function styleDisplayName(
+	style: Pick<StyleMetadata, 'id' | 'name' | 'aliases' | 'customStyle'>,
+): string {
+	const name = builtinUiName(style.name || style.id, style.customStyle);
 	return style.aliases ? `${name},${style.aliases}` : name;
 }
 
@@ -45,4 +49,9 @@ export function isGalleryStyle(
 	marked: boolean,
 ): boolean {
 	return isListedStyle(style) && (!marked || style.quickFormat === true);
+}
+
+function builtinUiName(name: string, custom: boolean | undefined): string {
+	if (custom || !/^[a-z]/.test(name)) return name;
+	return name.replace(/^toc\b/, 'TOC').replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 }

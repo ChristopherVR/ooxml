@@ -237,7 +237,7 @@ export async function readPackage(
 		const latent = readLatentStyles(stylesRoot);
 		if (latent) model.latentStyles = latent;
 		model.warnings.push(
-			'Paragraph and character styles resolve supported formatting through basedOn chains, document defaults and toggle rules as Word does. Latent styles the document does not define are not offered in the style lists.',
+			'Paragraph and character styles resolve supported formatting through basedOn chains, document defaults and toggle rules as Word does. Of the built-in styles a document does not define, the style lists offer the headings, titles, quotes, captions, TOC levels and emphasis styles.',
 			...model.paragraphStyles.warnings,
 			...model.characterStyles.warnings,
 			...model.tableStyles.warnings,
