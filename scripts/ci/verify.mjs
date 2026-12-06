@@ -156,8 +156,8 @@ if (p.build) {
 }
 if (p.typecheck.strict) add('typecheck:strict', 'bun run typecheck:strict');
 if (p.typecheck.pptx) add('typecheck:pptx', 'bun run typecheck:pptx');
-// ooxml-ui resolves the built core (package exports), unlike its vitest suite.
-if (p.typecheck.ui) add('typecheck:ui', 'bun run --cwd src/ui typecheck', '.', ['build:core']);
+// The UI typecheck resolves built package exports that the UI build replaces.
+if (p.typecheck.ui) add('typecheck:ui', 'bun run --cwd src/ui typecheck', '.', ['build:ui']);
 const changedTests = full ? '' : ` --changed=${base} --passWithNoTests`;
 // The core suite follows the plan (a manifest or config change runs all of it, as in CI). The
 // ooxml-ui suite takes about a quarter of an hour, so only `--full` runs it whole; CI always does.
