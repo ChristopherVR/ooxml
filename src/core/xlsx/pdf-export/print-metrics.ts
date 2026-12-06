@@ -364,6 +364,11 @@ export function pdfGridMetrics(
 	if (!automaticRows.length)
 		return rowInfo && rowInfo !== fittedRows ? createMetrics({ ...sheet, rowInfo }) : metrics;
 	const measuredRows = new Set<number>();
+	// Excel prints a remeasured row at its screen pixels times the device ratio of the default font,
+	// as a whole: four 17 px lines of Arial 10 in a Calibri 11 sheet print 411 units (49.32 pt), not
+	// four lines of a printed line height. Rows of a sheet whose default font is not measured keep
+	// the printed line heights of their own fonts.
+	const wholeRowPrint = !calcProfile && printed(15) !== undefined;
 	// Excel keeps the line count it found on the screen column and prints that many lines at the
 	// printer's line height; the painter still breaks the text for the wider printed column, so a
 	// row can print two lines high around one line of text (#752). The line count follows Excel's
@@ -400,11 +405,12 @@ export function pdfGridMetrics(
 						return wrap;
 					},
 					lineHeight: (sizePt: number, { family, bold, italic }: FontView) =>
-						printLinePoints(family, sizePt, bold, italic),
+						wholeRowPrint ? undefined : printLinePoints(family, sizePt, bold, italic),
 				}),
 	});
 	rowInfo ??= new Map(sheet.rowInfo);
-	for (const [row, height] of fitted) {
+	for (const [row, fittedHeight] of fitted) {
+		const height = wholeRowPrint ? (printed(fittedHeight) ?? fittedHeight) : fittedHeight;
 		const saved = savedRows.get(row);
 		if (flattenedRows.has(row))
 			rowInfo.set(row, { ...rowInfo.get(row), height: Math.max(height, sheet.defaultRowHeight) });
