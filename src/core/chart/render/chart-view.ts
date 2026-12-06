@@ -41,7 +41,6 @@ import {
 import {
 	seriesContext,
 	seriesView,
-	toText,
 	toNumber,
 	type ChartRefValue,
 	type ChartViewOptions,

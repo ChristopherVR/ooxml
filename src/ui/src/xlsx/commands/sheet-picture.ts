@@ -1,5 +1,5 @@
 import { IMAGE_EXTENSIONS } from 'ooxml-core/xlsx';
-import { editing, icon, target, type Command } from 'ooxml-core/xlsx/ui';
+import { editing, target, type Command } from 'ooxml-core/xlsx/ui';
 import { pickImage } from './insert';
 
 export function sheetPictureCommands(): Command[] {
