@@ -339,8 +339,8 @@ const {
 
 /**
  * Excel's measured advances (`xlsx/layout/hinted-faces.ts` with its table) download on the first
- * wrapped row. The Excel entries split them into a chunk; a build of `entry` that does not split
- * imports the file of their own beside the Excel entries instead of carrying them.
+ * wrapped row. The Excel entries split them into a chunk; another build of `entry` (automation)
+ * imports the file of their own beside the Excel entries instead of a second copy of the table.
  */
 const lazyHintedFaces = (entry: string): NonNullable<Options['esbuildPlugins']>[number] => ({
 	name: 'xlsx-lazy-hinted-faces',
@@ -383,12 +383,19 @@ const configs: Options[] = [
 		splitting: false,
 		esbuildPlugins: [layoutSharedAreas, docxChartEngineInline],
 	},
+	// The automation entry splits its ESM build, so what its operations import on first use (the
+	// chart, SmartArt and geometry kits, the package writers, the image decoders) are chunks of
+	// their own. The chunks sit beside the entry, so the measured advances' path (`lazyHintedFaces`,
+	// which keeps one copy of their table in the package) holds from every one of them.
 	{
 		...shared,
 		entry: { 'automation/index': automation },
 		format: ['esm'],
-		splitting: false,
+		splitting: true,
 		esbuildPlugins: [...shared.esbuildPlugins, lazyHintedFaces('automation/index')],
+		esbuildOptions(options) {
+			options.chunkNames = 'automation/[name]-[hash]';
+		},
 	},
 	{
 		...shared,

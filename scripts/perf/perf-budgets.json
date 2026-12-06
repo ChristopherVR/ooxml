@@ -3,7 +3,7 @@
 	"budgets": {
 		"package/ooxml-core": 741376,
 		"package/ooxml-core/ai": 3072,
-		"package/ooxml-core/automation": 1660928,
+		"package/ooxml-core/automation": 1498112,
 		"package/ooxml-core/automation/add-ins": 21504,
 		"package/ooxml-core/automation/node": 4096,
 		"package/ooxml-core/chart": 260096,
