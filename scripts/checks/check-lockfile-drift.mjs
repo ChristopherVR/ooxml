@@ -1,32 +1,25 @@
 #!/usr/bin/env node
 /**
- * check-lockfile-drift.mjs: fail when `bun.lock` changed in any way other than the `version` of a
- * workspace package.
+ * Check that a release changes only workspace versions and sibling ranges in `bun.lock`.
  *
- * The release job bumps package versions and then runs a plain `bun install`, because the lockfile
- * records every workspace's version and `--frozen-lockfile` would refuse the bump. That install
- * could also resolve a newer third-party package and the release commit would ship it unreviewed.
- * This check compares the lockfile on disk with the one at a git revision (default `HEAD`) and
- * allows only `workspaces.<path>.version` to differ, plus a workspace's ranges on other workspace
- * packages (the planner raises a released viewer's `ooxml-core` range to the version it releases),
- * which resolve inside the repository and so cannot move a third-party resolution.
+ * Before the frozen install, `--sync-workspaces` copies those fields from the stamped manifests.
+ * The check compares the result with the lockfile at a git revision (default `HEAD`) before writing.
  *
- * Those versions and ranges must then equal the manifests on disk. The release job commits its own
- * manifests next to a lockfile the prepare job wrote, so a lockfile that records another version
- * (an install that did not rewrite it, or a plan that moved in between) would land on `main` and
- * fail the next `bun install --frozen-lockfile`.
+ * The release job checks the artifact again against the manifests it stamped independently.
  *
- *   node scripts/checks/check-lockfile-drift.mjs [--base <rev>] [--file bun.lock]
+ *   node scripts/checks/check-lockfile-drift.mjs [--sync-workspaces] [--base <rev>] [--file bun.lock]
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Parses a `bun.lock` (JSON with trailing commas). */
+/** Parses a `bun.lock` (JSON with trailing commas outside strings). */
 export function parseLock(text) {
-	return JSON.parse(text.replace(/,(\s*[}\]])/gu, '$1'));
+	return JSON.parse(
+		text.replace(/"(?:[^"\\]|\\.)*"|,(?=\s*[}\]])/gu, (token) => (token === ',' ? '' : token)),
+	);
 }
 
 const DEPENDENCY_FIELDS = [
@@ -60,6 +53,41 @@ const siblingNames = (lock) =>
 			.map((workspace) => workspace.name)
 			.filter(Boolean),
 	);
+
+/** Copy release metadata into the workspace block, preserving all other lockfile bytes. */
+export function syncWorkspaceMetadata(text, readManifest) {
+	const lock = parseLock(text);
+	const names = siblingNames(lock);
+	for (const [path, workspace] of Object.entries(lock.workspaces)) {
+		const manifest = readManifest(path);
+		if (!manifest)
+			throw new Error(`bun.lock workspace ${JSON.stringify(path)} has no package.json`);
+		workspace.version = manifest.version;
+		for (const field of DEPENDENCY_FIELDS) {
+			const ranges = workspace[field];
+			if (!ranges) continue;
+			workspace[field] = Object.fromEntries(
+				Object.entries(ranges).map(([name, range]) => [
+					name,
+					names.has(name) ? (manifest[field]?.[name] ?? range) : range,
+				]),
+			);
+		}
+	}
+
+	// Bun indents top-level properties two spaces. Keep its trailing commas so ordinary
+	// installs keep the same formatting. Splice only this block so package resolutions stay exact.
+	const section = /^  "workspaces": \{\r?\n[\s\S]*?^  \},?/mu;
+	if (!section.test(text)) throw new Error('Could not locate the workspaces block in bun.lock');
+	const block = JSON.stringify(lock.workspaces, null, 2)
+		.replace(/([^\s{\[])\n(?= *[}\]])/gu, '$1,\n')
+		.replace(/\n/gu, '\n  ');
+	return text.replace(section, (original) => {
+		const lineEnding = original.includes('\r\n') ? '\r\n' : '\n';
+		const comma = original.endsWith(',') ? ',' : '';
+		return `  "workspaces": ${block.replaceAll('\n', lineEnding)}${comma}`;
+	});
+}
 
 /**
  * Lockfile paths whose workspace version, or range on another workspace package, is not what the
@@ -126,10 +154,14 @@ function main() {
 		const manifest = join(root, path, 'package.json');
 		return existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : null;
 	};
-	const drift = lockDrift(baseText, readFileSync(file, 'utf8'), readManifest);
+	const original = readFileSync(file, 'utf8');
+	const sync = argv.includes('--sync-workspaces');
+	const current = sync ? syncWorkspaceMetadata(original, readManifest) : original;
+	const drift = lockDrift(baseText, current, readManifest);
 	if (drift.length === 0) {
+		if (current !== original) writeFileSync(file, current);
 		console.log(
-			`${file} differs from ${base} only in workspace package versions (if at all), and they match the manifests.`,
+			`${file} matches the manifests and differs from ${base} only in workspace versions or sibling ranges.`,
 		);
 		return;
 	}
@@ -141,4 +173,4 @@ function main() {
 	process.exit(1);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) main();

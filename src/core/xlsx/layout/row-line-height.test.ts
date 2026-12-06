@@ -139,6 +139,48 @@ describe('lineHeightPoints by face', () => {
 	});
 });
 
+/**
+ * Excel 16 at 96 dpi: `Rows(n).RowHeight` after `AutoFit` of 8 and 8.25 pt text (both pixel em 11,
+ * the same rows at both sizes), regular, bold, italic and bold italic.
+ */
+const EXCEL_EM_11_ROWS: Record<string, number[]> = {
+	Arial: [11.25, 11.25, 11.25, 10.5],
+	'Times New Roman': [11.25, 10.5, 11.25, 11.25],
+	Verdana: [10.5, 10.5, 10.5, 10.5],
+	Tahoma: [10.5, 10.5, 10.5, 10.5],
+	Cambria: [10.5, 10.5, 10.5, 10.5],
+	'Segoe UI': [10.5, 10.5, 10.5, 10.5],
+	'Courier New': [11.25, 11.25, 12, 11.25],
+	Georgia: [11.25, 11.25, 11.25, 11.25],
+	'Century Gothic': [13.5, 12.75, 12.75, 12.75],
+	Garamond: [11.25, 11.25, 11.25, 11.25],
+	'Trebuchet MS': [13.5, 13.5, 13.5, 13.5],
+	Aptos: [11.25, 11.25, 11.25, 11.25],
+	'Aptos Narrow': [11.25, 11.25, 11.25, 11.25],
+	'Aptos Display': [11.25, 11.25, 11.25, 11.25],
+	Consolas: [11.25, 11.25, 11.25, 11.25],
+	'Lucida Console': [10.5, 10.5, 10.5, 10.5],
+	'Comic Sans MS': [12.75, 14.25, 13.5, 12.75],
+	Impact: [13.5, 13.5, 13.5, 13.5],
+	'Palatino Linotype': [13.5, 13.5, 12.75, 12.75],
+	'Book Antiqua': [12.75, 13.5, 13.5, 12.75],
+	'Franklin Gothic Medium': [12.75, 12.75, 12.75, 12.75],
+	'Arial Narrow': [12.75, 12.75, 12.75, 12.75],
+	'Arial Black': [12.75, 12.75, 12.75, 12.75],
+	'Microsoft Sans Serif': [10.5, 10.5, 10.5, 10.5],
+	'Lucida Sans Unicode': [12.75, 12.75, 12.75, 12.75],
+	Century: [12.75, 12.75, 12.75, 12.75],
+	'Bookman Old Style': [12.75, 11.25, 13.5, 12.75],
+};
+
+describe('lineHeightPoints of 8 pt text', () => {
+	const faces = [{}, { bold: true }, { italic: true }, { bold: true, italic: true }];
+	it.each(Object.entries(EXCEL_EM_11_ROWS))("matches Excel's rows of %s", (family, rows) => {
+		for (const size of [8, 8.25])
+			expect(faces.map((face) => lineHeightPoints(size, family, face))).toEqual(rows);
+	});
+});
+
 describe('autoFitRowHeight by face', () => {
 	it('sizes a row to the face of its cells and rich text runs', () => {
 		const wb = createWorkbook();

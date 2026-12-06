@@ -6,6 +6,130 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.12.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.12.0) - 2026-12-06
+
+### Features
+
+- **xlsx:** Offer Date Filters in the Filter PivotTable Field dialog ([21405a1](https://github.com/ChristopherVR/ooxml/commit/21405a198db69870d07fb49113bcaf692907f981))
+- **xlsx:** Edit PivotTables with calculated items ([9286b5b](https://github.com/ChristopherVR/ooxml/commit/9286b5b1dba4be111bef6fb26ddb7fe9594a1768))
+- **xlsx:** Edit calculated fields beside groups and grouped report filters ([9512302](https://github.com/ChristopherVR/ooxml/commit/95123024dfd909731fc51bc64d2a4c2d0bef4c9e))
+- **xlsx:** Connect one slicer to several PivotTables ([22c1bc9](https://github.com/ChristopherVR/ooxml/commit/22c1bc9958c8016427f5ad28e04b21137e2b0082))
+- **ui:** Add Visio's page tab context menu ([d8650e8](https://github.com/ChristopherVR/ooxml/commit/d8650e8c6478766942aa1ef2c8e19acff62f2bef))
+- **ui:** Find every ribbon command from Tell me ([8102d5d](https://github.com/ChristopherVR/ooxml/commit/8102d5d44c7eb99ed6171b527082766be5924504))
+- **docx:** Add chart styles, colours and quick layout to chart design ([7c95313](https://github.com/ChristopherVR/ooxml/commit/7c95313eecea25cdb6964cb14b0edaa06d8cf83a))
+- **ui:** Move bookmarks with their text and show them like word ([2787fc4](https://github.com/ChristopherVR/ooxml/commit/2787fc4f0893b19ad9c56099c6b706fa22e371c0))
+- **ui:** Add Word's field keys, Update Field menu and Field dialog ([ef2c523](https://github.com/ChristopherVR/ooxml/commit/ef2c5230421f4a41a56ac2c25fe43cfc4119213d))
+- **ui:** Update fields before printing and list the field keys in help ([bfc4755](https://github.com/ChristopherVR/ooxml/commit/bfc4755c63c4e8c606101131f9548d9c7135d4c5))
+- **ui:** Add delete and insert cells and split several cells in word ([664ef71](https://github.com/ChristopherVR/ooxml/commit/664ef715894eb095370fc2bf5d761a444fe8c422))
+- **ui:** Shift cells left and right and edit uneven tables in word ([cc5ea74](https://github.com/ChristopherVR/ooxml/commit/cc5ea7420081a33e942f7f7fa534fd1fe139b66d))
+- **docx:** Track and review section and table property changes ([91180aa](https://github.com/ChristopherVR/ooxml/commit/91180aa7dbf1e2fe3800af8d0965dfde6e0295db))
+- **docx:** Draw picture borders, effects, groups and floats like Word ([81e369d](https://github.com/ChristopherVR/ooxml/commit/81e369db93f1f460183278390c1059f5d71a666e))
+- **docx:** Store theme references from word's theme colors ([b1209b7](https://github.com/ChristopherVR/ooxml/commit/b1209b770831d9ec0a2947ec60828af506c0d3c3))
+- **docx:** Record and review table formatting as Formatted Table ([304ef1e](https://github.com/ChristopherVR/ooxml/commit/304ef1ed4b9368008598b2f66f1ec29d358ab44d))
+- **docx:** Show formatting balloons and filter markup like Word ([2b31f05](https://github.com/ChristopherVR/ooxml/commit/2b31f05bb0bd996df0bf6384f90b90982522063d))
+- **docx:** Draw picture inner shadows in PDF and 3-D in the editor ([f70ea15](https://github.com/ChristopherVR/ooxml/commit/f70ea156591978510c5bbd910fa3a9b9c9221fef))
+- **docx:** Wrap and place floating drawings like Word while editing ([c85d64c](https://github.com/ChristopherVR/ooxml/commit/c85d64cef52d4567d0cbd4b32585f903d1cc2785))
+- **docx:** Crop pictures with handles, to a shape and to an aspect ratio ([510a32e](https://github.com/ChristopherVR/ooxml/commit/510a32ea4955d7ecff300ed215e23559dba7fb9d))
+- **docx:** Theme colours in the font, border and page colour dialogs ([0b7e406](https://github.com/ChristopherVR/ooxml/commit/0b7e4069722d8f51ebeece0eaa76cd170ecba865))
+- **docx:** Offer latent built-in styles as Word 16 does ([e1ab23d](https://github.com/ChristopherVR/ooxml/commit/e1ab23d3a9298c9253717dc55b28b0a6ad0bde3d))
+- **docx:** Track inserted and deleted table rows as word does ([31b23f9](https://github.com/ChristopherVR/ooxml/commit/31b23f9a57a2e7da041e7e8e7ceb926ecd303579))
+- **docx:** Read, show and resolve legacy list-number changes ([3b58b72](https://github.com/ChristopherVR/ooxml/commit/3b58b728503353d05ea9c926c76c1d67cac216d1))
+- **docx:** Draw picture bevels and camera turns in PDF export ([0097c51](https://github.com/ChristopherVR/ooxml/commit/0097c516cc94cd6c1ee423a5388d4a3d83739caf))
+- **docx:** Select and edit one member of a drawing group or canvas ([f49a914](https://github.com/ChristopherVR/ooxml/commit/f49a9144bdf6d9ec8740589dab5171b7d8f03bcd))
+- **ui:** Add the shared VBA elements as ooxml-ui/vba ([f88f690](https://github.com/ChristopherVR/ooxml/commit/f88f690808992bb239aaa98d83b163ea9093aecb))
+
+### Bug Fixes
+
+- **ui,opc:** Close the gaps the security lint found ([6ed5dd9](https://github.com/ChristopherVR/ooxml/commit/6ed5dd9b82ccb223f465250a5fcefbad74ee6edd))
+- **docx:** Restore navigation pane labels and typing model fast path ([397af34](https://github.com/ChristopherVR/ooxml/commit/397af34e5ab781783875f2e7250dad9694acb828))
+- **visio:** Keep a touch pan running through canvas redraws ([92cd597](https://github.com/ChristopherVR/ooxml/commit/92cd59747cf4f3d7363994583554738352c20057))
+- **drawingml:** Take emf-converter 5.0.9 for blank EMF+ text lines ([b0a3b25](https://github.com/ChristopherVR/ooxml/commit/b0a3b255907c8793fec35ac8064b07afcca924b3))
+- **docx:** Wrap WordArt text boxes, then warp them in the PDF export ([18776f8](https://github.com/ChristopherVR/ooxml/commit/18776f846e9799c34376cd1c71803e7d2b55ce62))
+- **ui:** Lay out Excel File > Info like Word's ([4d37d2a](https://github.com/ChristopherVR/ooxml/commit/4d37d2a9fd4560731ac7ffd0725c1ed0d55c2185))
+- **ui:** Narrow the PivotTable value filter kind beside date filters ([a83d3e3](https://github.com/ChristopherVR/ooxml/commit/a83d3e38ee2174888f5524f4b0de62864e9711ec))
+- **ui:** Open ribbon drop-downs under their control in the suite ([bb3c65e](https://github.com/ChristopherVR/ooxml/commit/bb3c65ee058d896c8aa7aa5d7003e43cab51a9f4))
+- **ui:** Keep collapsed ribbon groups and Visio popups on their anchors ([4f40a0b](https://github.com/ChristopherVR/ooxml/commit/4f40a0b328e3c1a0040886dd794089ebc344a495))
+- **docx:** Keep the context menu open after a right click scrolls ([bdf097e](https://github.com/ChristopherVR/ooxml/commit/bdf097e6a591ebfa2a85f7e544e0dc2a5bd8d36d))
+- **ui:** Keep ribbon drop-downs inside the window and on their control ([0c63aa6](https://github.com/ChristopherVR/ooxml/commit/0c63aa6e76bcf6fae895d0da10c8e351d4853e5a))
+- **ui:** Show folded ribbon groups whole, in the top layer and in view ([c645c53](https://github.com/ChristopherVR/ooxml/commit/c645c53fd1205bfd75e935748543729649a6ce6f))
+- **docx:** Style the table style gallery and name Rows & Columns ([3920786](https://github.com/ChristopherVR/ooxml/commit/39207860d1c307e67c8e308ff54e3f2063d88d06))
+- **docx:** Give focus back to the ribbon when a Mailings dialog closes ([1a4597c](https://github.com/ChristopherVR/ooxml/commit/1a4597c5b8c739ba5497b4f421c8811d324b224b))
+- **ui:** Offer the shared font catalogue in Visio's font boxes ([e4b729c](https://github.com/ChristopherVR/ooxml/commit/e4b729c91329f000d01241925a9df7d567e5b648))
+- **ui:** Keep the Visio zoom slider in Simple view ([0c1137e](https://github.com/ChristopherVR/ooxml/commit/0c1137e723cd244133e2fc66cf86598c043df23b))
+- **ui:** Stop Visio's Tell me repeating a command name in its reason ([4086a01](https://github.com/ChristopherVR/ooxml/commit/4086a01f16b63e0b20a3c56eaa659c1d7654f5e6))
+- **ui:** Show Visio Shape Data dates as dates ([a445dc2](https://github.com/ChristopherVR/ooxml/commit/a445dc2ed5b9be5518ddc639381f8540f4639a78))
+- **ui:** Keep Visio's mini toolbar clear of the shape context menu ([c451405](https://github.com/ChristopherVR/ooxml/commit/c451405e464e6f8368262f5446f8b29ff49f6b88))
+- **ui:** Style Visio's Size group and give Size & Position an icon ([f2f7db5](https://github.com/ChristopherVR/ooxml/commit/f2f7db5fffc29b309a59f76780c834dda64ea0f2))
+- **ui:** Tidy Visio's ribbon tabs, galleries, colour menus and File rail ([4c249b0](https://github.com/ChristopherVR/ooxml/commit/4c249b0efac31bea23ccfac86fa7baff723d578b))
+- **xlsx:** Draw built-in table styles in the grid ([b1d6e72](https://github.com/ChristopherVR/ooxml/commit/b1d6e7223e18c34590cee0f4471dafb30f4dc860))
+- **ui:** Keep Excel grid popups in the top layer and inside the window ([d527cf7](https://github.com/ChristopherVR/ooxml/commit/d527cf7b147e39e7f735f9788d407952235b550f))
+- **ui:** Return focus from Excel ribbon combo boxes ([5dd11cb](https://github.com/ChristopherVR/ooxml/commit/5dd11cb1986c1c1d54f10e865eb69830b6491733))
+- **ui:** Give Excel ribbon commands and folded groups their icons ([87c84e6](https://github.com/ChristopherVR/ooxml/commit/87c84e606842fb7f74809c73f0331534e0c4b991))
+- **xlsx:** List only range names in the name box ([2c523f3](https://github.com/ChristopherVR/ooxml/commit/2c523f36da7884e78563d8d2484cc458237cbb4c))
+- **xlsx:** Tidy Excel's Scale to Fit, slicer, Format Cells and Tell me ([638ef51](https://github.com/ChristopherVR/ooxml/commit/638ef51fadb4d650a27d0fd37b4d3f54267d3f49))
+- **ui:** Give Add Chart Element its own icon and size the backstage name ([0563f65](https://github.com/ChristopherVR/ooxml/commit/0563f657d7b2d89621760f06c721445b5471318c))
+- **ui:** Keep menu and ribbon arrow keys from changing the slide ([ebb9cb5](https://github.com/ChristopherVR/ooxml/commit/ebb9cb51580ff72b5a472d33e7787a57891b56c6))
+- **ui:** Flip or cap ribbon drop-downs instead of covering the trigger ([b8094cd](https://github.com/ChristopherVR/ooxml/commit/b8094cdffe1873979b9b6c1a5f88ea3ef1b89b56))
+- **ui:** Collapse ribbon groups on every PowerPoint tab ([aeef7f9](https://github.com/ChristopherVR/ooxml/commit/aeef7f998ebe4ea4c051a71e3d6b93be0bf42b38))
+- **ui:** Close a select list when its pane scrolls the trigger away ([6b67999](https://github.com/ChristopherVR/ooxml/commit/6b67999f4ce5c1ebde11168cb30d92a2ab5fd322))
+- **ui:** Open the Transitions and Animations galleries from More ([0504e31](https://github.com/ChristopherVR/ooxml/commit/0504e310fc5b4e0dc1f398089962669594b0d5d1))
+- **ui:** Select the slide a thumbnail right-click lands on ([c608e4f](https://github.com/ChristopherVR/ooxml/commit/c608e4f36d0a74606b8a7aee4b7e1e6b517b2330))
+- **ui:** Page the PowerPoint tab row when the tabs do not fit ([0315604](https://github.com/ChristopherVR/ooxml/commit/03156047df394ca957533744005f9a16a4874d29))
+- **ui:** Type the Tell me ribbon tab map for the pptx project ([1aa945a](https://github.com/ChristopherVR/ooxml/commit/1aa945a6711a164ffd34977ac2776e73f45aff30))
+- **pptx:** Import the Slide Sorter zoom slider through ooxml-ui/pptx ([fac12f6](https://github.com/ChristopherVR/ooxml/commit/fac12f64266f82d14bd0f494677cb7205dfe68f7))
+- **ui:** Drop two imports the ribbon review left unused ([9231bb2](https://github.com/ChristopherVR/ooxml/commit/9231bb29c20a68c5f88b76321364cd14b91003fa))
+- **ui:** Follow word's edge, delete and paste rules for comments ([3337268](https://github.com/ChristopherVR/ooxml/commit/333726856f78220566ce74b0d7b04597c2466376))
+- **docx:** Draw smartart on the page and narrow the placeholder note ([4e96505](https://github.com/ChristopherVR/ooxml/commit/4e96505a9ea78c8b05917ce604d3bc03b8cfd1ae))
+- **docx:** Apply table style precedence the way Word draws it ([5f9479b](https://github.com/ChristopherVR/ooxml/commit/5f9479b313a4fd5cd90580a135aaaebf22779bee))
+- **docx:** Draw paragraph shading and underlines in theme colours ([6211624](https://github.com/ChristopherVR/ooxml/commit/6211624f00cb469b8b13ce00b12d3bff1c33333d))
+- **docx:** Resolve outline, shadow, emboss and engrave as Word toggles ([eee140f](https://github.com/ChristopherVR/ooxml/commit/eee140f7be8588aaf66aef66b0679e99abf7dd44))
+- **docx:** Draw every list number format as Word 16 does ([f327ac7](https://github.com/ChristopherVR/ooxml/commit/f327ac747dd87087fd03e6b0042e4d4fc0a4a928))
+- **docx:** Draw text effects, list number decorations as Word 16 ([280d142](https://github.com/ChristopherVR/ooxml/commit/280d142f10a015df4094b2579a8a23b454158591))
+- **docx:** Lay fixed tables out on the grid Word rebuilds from tcW ([ca65f63](https://github.com/ChristopherVR/ooxml/commit/ca65f63ae430aa0ebcd4e50afc10aebbd9bb4bae))
+- **docx:** Delete and copy comments with their text in yjs rooms ([810a514](https://github.com/ChristopherVR/ooxml/commit/810a514d63692d7e96f8ce89be855714668ceb94))
+- **docx:** Move a bookmark cut with its text to where it is pasted ([4ab490a](https://github.com/ChristopherVR/ooxml/commit/4ab490a1c7e4ba381ecc27b850676d0b47c5d0ae))
+- **ui:** Centre Print Layout vertical cell borders on the gridline ([ab57ef0](https://github.com/ChristopherVR/ooxml/commit/ab57ef09c5c451e84894eb5b72f49a67d265006b))
+- **ui:** Give the caret back to the equation when Escape closes a gallery ([834b307](https://github.com/ChristopherVR/ooxml/commit/834b307f3dd0b8188f2e5459f9aa5354264b36ce))
+- **ui:** Keep word's cell size group on the ribbon at 1280 pixels ([7bbe23c](https://github.com/ChristopherVR/ooxml/commit/7bbe23c7a64d645a3878dea9f93d40d6ceef5a0e))
+- **ui:** Insert word's signature line picture without waiting for idle ([9ab047e](https://github.com/ChristopherVR/ooxml/commit/9ab047e0d95483bdca12df7fd9aa73a6fc848110))
+- **ui:** Keep Delete working after a ribbon menu pick ([7c0e597](https://github.com/ChristopherVR/ooxml/commit/7c0e597044747b09e272bb9f1a7ef734a4af799c))
+- **ui:** Shrink ribbon galleries before folding contextual groups ([17b1218](https://github.com/ChristopherVR/ooxml/commit/17b12184b20107269ffc5c608bd263f364f15070))
+- **ui:** Name saved Office files by the content type the save wrote ([fde0bb9](https://github.com/ChristopherVR/ooxml/commit/fde0bb93ee5c2981e517d0d3397e8fa8a0a9d84e))
+- **ui:** Keep the message dialog queue in order and moving ([5dfc96f](https://github.com/ChristopherVR/ooxml/commit/5dfc96f426dca7c967f06268fa36c0205ae5959b))
+- **ui:** Address the review of the shared VBA elements ([920a639](https://github.com/ChristopherVR/ooxml/commit/920a639739ba927851e3e11b6d1e4448ec8cf467))
+- **ui:** Fix composition undo and long-line columns in the code pane ([220453b](https://github.com/ChristopherVR/ooxml/commit/220453bd4e7c51c255e59fb40062b38c66172788))
+- **ui:** Give word's table layout ribbon room on wider system fonts ([c4cb386](https://github.com/ChristopherVR/ooxml/commit/c4cb386361e4fc478ff131376e087ef43ae4748d))
+- **ui:** Stop copying remote Visio snapshots twice ([46f2f8a](https://github.com/ChristopherVR/ooxml/commit/46f2f8aab8840765c294bfb6ca85b78728ff7887))
+- **ui:** Hide gallery tiles a capped ribbon strip clips ([3cbae33](https://github.com/ChristopherVR/ooxml/commit/3cbae33911ddf5f34d0382a2df8c98733d57ba52))
+- **ui:** Stack contextual arrange commands three to a column ([a8ded83](https://github.com/ChristopherVR/ooxml/commit/a8ded839cbd267feb5e2db2a4742eb2c9acc1acc))
+- **ui:** Fit the whole picture format tab at 1440px ([c26c76c](https://github.com/ChristopherVR/ooxml/commit/c26c76ce1fdbc9c0f137f9e5442157877affe283))
+- **ci:** Close the open code scanning alerts and lint for their shapes ([d1c8bef](https://github.com/ChristopherVR/ooxml/commit/d1c8bef90b865324cc97f308b623dfe7addbe3f8))
+
+### Performance
+
+- Optimize XML traversal, startup bundles, and core/UI hot paths ([ea1d4f4](https://github.com/ChristopherVR/ooxml/commit/ea1d4f4cb319ae5383c7957a59437ee890220567))
+- Parallelize PPTX load metadata reads and skip Word keystroke page-rect reflows ([40e6bf9](https://github.com/ChristopherVR/ooxml/commit/40e6bf9bbb50c17380e942ae98bf1feccf55e53e))
+- **docx:** Parallelize header/footer/note reads and eliminate keystroke DOM scans in HeadingNavigator and PrintEditingIndex ([1d24ccb](https://github.com/ChristopherVR/ooxml/commit/1d24ccb5b3903783a10704b2e005fece1556b618))
+- **pptx,diagram,suite:** Memoize chart view-models, fast SmartArt builtin decode, and Suite shell fixes ([e94f701](https://github.com/ChristopherVR/ooxml/commit/e94f7019c62992444cdf6e0fe3e6c2143199d946))
+- **xlsx,ui:** Bring pdf-export and controls back within budget ([71ed638](https://github.com/ChristopherVR/ooxml/commit/71ed638554b28aa88699c1846e424d7b3d161b8b))
+- **docx:** Load formula table references and number pictures on update ([a1584c1](https://github.com/ChristopherVR/ooxml/commit/a1584c1a46284b089329085069fabd1c22a789e0))
+
+### Refactor
+
+- **ui:** Place Word and Excel popovers with the shared placePopup ([5675b58](https://github.com/ChristopherVR/ooxml/commit/5675b58d5255945d5e1e327399e5ee518128af8a))
+- **docx:** Slim the property revision writers and readers ([8ca9fbe](https://github.com/ChristopherVR/ooxml/commit/8ca9fbe177525a70fa91f92c9ac6e596e1346694))
+- **docx:** Give bookmarks and comments one edge rule table ([b7ea56f](https://github.com/ChristopherVR/ooxml/commit/b7ea56f7e2e8cfe265b56201c8aaedbc7fc3afd9))
+- **ui:** Open the message dialog and message bar to subclasses ([3f7d9aa](https://github.com/ChristopherVR/ooxml/commit/3f7d9aa92b202f1bf8361512da681239c63f084f))
+
+### Documentation
+
+- **docx:** Narrow the picture notices to what remains ([b591af1](https://github.com/ChristopherVR/ooxml/commit/b591af1f2bd6f8bcbe5fa284812441a18b2f38af))
+
+### Testing
+
+- **ui:** Cover the Excel menu scroll, combo focus and current value ([8389d61](https://github.com/ChristopherVR/ooxml/commit/8389d61c0e0294a89d0d6c600f9c9b4837ee883c))
+- **ui:** Expect Scale % to wait for Automatic fit in Excel ([3d3ab96](https://github.com/ChristopherVR/ooxml/commit/3d3ab9648cf78975cae18f6acbd253b62690ca9c))
+
 ## [2.11.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.11.0) - 2026-12-05
 
 ### Features

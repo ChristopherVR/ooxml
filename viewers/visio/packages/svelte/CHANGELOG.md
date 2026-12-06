@@ -6,6 +6,13 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.2.1](https://github.com/ChristopherVR/ooxml/releases/tag/visio-svelte-viewer@2.2.1) - 2026-12-06
+
+### Bug Fixes
+
+- **viewers:** Clear the viewer lint errors on main ([b4f17eb](https://github.com/ChristopherVR/ooxml/commit/b4f17eb89774597a1b0be52664a3bbb25107a53e))
+- **drawingml:** Take emf-converter 5.0.9 for blank EMF+ text lines ([b0a3b25](https://github.com/ChristopherVR/ooxml/commit/b0a3b255907c8793fec35ac8064b07afcca924b3))
+
 ## [2.2.0](https://github.com/ChristopherVR/ooxml/releases/tag/visio-svelte-viewer@2.2.0) - 2026-12-05
 
 ### Documentation

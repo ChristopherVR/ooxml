@@ -62,7 +62,9 @@ export function defaultColumnPixels(
 	if (defaultColWidth !== undefined && defaultColWidth > 0)
 		return columnWidthToPixels(defaultColWidth, mdw);
 	// baseColWidth characters plus padding, rounded up to a multiple of 8 pixels (ECMA 18.3.1.81).
-	return Math.ceil((baseColWidth * mdw + COLUMN_PADDING_PX) / 8) * 8;
+	// Excel reads a baseColWidth of 0 as the default 8.
+	const base = baseColWidth > 0 ? baseColWidth : DEFAULT_BASE_COL_WIDTH;
+	return Math.ceil((base * mdw + COLUMN_PADDING_PX) / 8) * 8;
 }
 
 /** Points to whole pixels at 96 dpi (`15` -> `20`). */

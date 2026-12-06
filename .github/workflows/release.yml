@@ -156,15 +156,13 @@ jobs:
           echo "Set the NPM_PUBLISH repository variable to 'true' (Settings > Secrets and variables > Actions > Variables)."
           exit 1
 
-      # `release-plan.mjs --write` bumped the package.json versions, and bun.lock records every
-      # workspace's version, so `--frozen-lockfile` would refuse the install. Install normally,
-      # then fail unless the lockfile changed ONLY in workspace package versions: a new or moved
-      # third-party resolution must never ship in a release commit unreviewed. The `release` job
-      # checks the lockfile it receives again.
+      # Stamp the workspace metadata before installing so Bun uses the reviewed dependency graph.
+      # The release job checks the lockfile it receives against the independently stamped manifests.
       - name: Install dependencies
         if: steps.plan.outputs.any_changed == 'true'
         run: |
-          bun install
+          node scripts/checks/check-lockfile-drift.mjs --sync-workspaces
+          bun install --frozen-lockfile
           node scripts/checks/check-lockfile-drift.mjs
 
       # All-or-nothing: a build or smoke-test failure fails the run before anything is committed,

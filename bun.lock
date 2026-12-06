@@ -527,7 +527,7 @@
     },
     "src/core": {
       "name": "ooxml-core",
-      "version": "2.12.0",
+      "version": "2.13.0",
       "bin": {
         "pptx": "./dist/pptx/cli/index.mjs",
       },
@@ -582,7 +582,7 @@
     },
     "src/ui": {
       "name": "ooxml-ui",
-      "version": "2.11.0",
+      "version": "2.12.0",
       "dependencies": {
         "dompurify": "^3.5.0",
         "emf-converter": "5.0.9",
@@ -687,7 +687,7 @@
     },
     "viewers/docx/packages/angular": {
       "name": "docx-angular-viewer",
-      "version": "2.4.0",
+      "version": "2.4.1",
       "dependencies": {
         "docx-core": "^2.2.0",
         "ooxml-core": "*",
@@ -738,7 +738,7 @@
     },
     "viewers/docx/packages/react": {
       "name": "docx-react-viewer",
-      "version": "2.4.0",
+      "version": "2.4.1",
       "dependencies": {
         "docx-core": "^2.2.0",
         "ooxml-core": "*",
@@ -755,7 +755,7 @@
     },
     "viewers/docx/packages/solid": {
       "name": "docx-solid-viewer",
-      "version": "2.4.0",
+      "version": "2.4.1",
       "dependencies": {
         "docx-core": "^2.2.0",
         "ooxml-core": "*",
@@ -767,7 +767,7 @@
     },
     "viewers/docx/packages/svelte": {
       "name": "docx-svelte-viewer",
-      "version": "2.4.0",
+      "version": "2.4.1",
       "dependencies": {
         "docx-core": "^2.2.0",
         "ooxml-core": "*",
@@ -779,7 +779,7 @@
     },
     "viewers/docx/packages/vanilla": {
       "name": "docx-vanilla-viewer",
-      "version": "2.4.0",
+      "version": "2.4.1",
       "dependencies": {
         "docx-core": "^2.2.0",
         "ooxml-core": "*",
@@ -788,7 +788,7 @@
     },
     "viewers/docx/packages/vue": {
       "name": "docx-vue-viewer",
-      "version": "2.4.0",
+      "version": "2.4.1",
       "dependencies": {
         "docx-core": "^2.2.0",
         "ooxml-core": "*",
@@ -876,7 +876,7 @@
     },
     "viewers/pptx/packages/angular": {
       "name": "pptx-angular-viewer",
-      "version": "5.8.0",
+      "version": "5.9.0",
       "dependencies": {
         "@lucide/angular": "^1.84.0",
         "dompurify": "^3.5.0",
@@ -1026,7 +1026,7 @@
     },
     "viewers/pptx/packages/react": {
       "name": "pptx-react-viewer",
-      "version": "5.8.0",
+      "version": "5.9.0",
       "dependencies": {
         "clsx": "^2.1.1",
         "dompurify": "^3.5.0",
@@ -1113,7 +1113,7 @@
     },
     "viewers/pptx/packages/svelte": {
       "name": "pptx-svelte-viewer",
-      "version": "5.8.0",
+      "version": "5.9.0",
       "dependencies": {
         "@lucide/svelte": "^1.84.0",
         "fast-xml-parser": "^5.12.1",
@@ -1192,7 +1192,7 @@
     },
     "viewers/pptx/packages/vanilla": {
       "name": "pptx-vanilla-viewer",
-      "version": "4.8.0",
+      "version": "4.9.0",
       "dependencies": {
         "dompurify": "^3.5.0",
         "fast-xml-parser": "^5.12.1",
@@ -1233,7 +1233,7 @@
     },
     "viewers/pptx/packages/vue": {
       "name": "pptx-vue-viewer",
-      "version": "5.8.0",
+      "version": "5.9.0",
       "dependencies": {
         "@lucide/vue": "^1.84.0",
         "clsx": "^2.1.1",
@@ -1462,7 +1462,7 @@
     },
     "viewers/visio/packages/angular": {
       "name": "visio-angular-viewer",
-      "version": "2.2.0",
+      "version": "2.2.1",
       "dependencies": {
         "emf-converter": "5.0.9",
         "ooxml-core": "*",
@@ -1515,7 +1515,7 @@
     },
     "viewers/visio/packages/react": {
       "name": "visio-react-viewer",
-      "version": "2.2.0",
+      "version": "2.2.1",
       "dependencies": {
         "emf-converter": "5.0.9",
         "ooxml-core": "*",
@@ -1533,7 +1533,7 @@
     },
     "viewers/visio/packages/solid": {
       "name": "visio-solid-viewer",
-      "version": "2.2.0",
+      "version": "2.2.1",
       "dependencies": {
         "emf-converter": "5.0.9",
         "ooxml-core": "*",
@@ -1546,7 +1546,7 @@
     },
     "viewers/visio/packages/svelte": {
       "name": "visio-svelte-viewer",
-      "version": "2.2.0",
+      "version": "2.2.1",
       "dependencies": {
         "emf-converter": "5.0.9",
         "ooxml-core": "*",
@@ -1559,7 +1559,7 @@
     },
     "viewers/visio/packages/vanilla": {
       "name": "visio-vanilla-viewer",
-      "version": "2.2.0",
+      "version": "2.2.1",
       "dependencies": {
         "emf-converter": "5.0.9",
         "ooxml-core": "*",
@@ -1569,7 +1569,7 @@
     },
     "viewers/visio/packages/vue": {
       "name": "visio-vue-viewer",
-      "version": "2.2.0",
+      "version": "2.2.1",
       "dependencies": {
         "emf-converter": "5.0.9",
         "ooxml-core": "*",
@@ -1629,7 +1629,7 @@
     },
     "viewers/xlsx/packages/angular": {
       "name": "xlsx-angular-viewer",
-      "version": "2.3.0",
+      "version": "2.3.1",
       "dependencies": {
         "@christophervr/xlsx-core": "^2.1.0",
         "ooxml-core": "*",
@@ -1680,7 +1680,7 @@
     },
     "viewers/xlsx/packages/react": {
       "name": "@christophervr/xlsx-react-viewer",
-      "version": "2.3.0",
+      "version": "2.3.1",
       "dependencies": {
         "@christophervr/xlsx-core": "^2.1.0",
         "ooxml-core": "*",
@@ -1697,7 +1697,7 @@
     },
     "viewers/xlsx/packages/solid": {
       "name": "xlsx-solid-viewer",
-      "version": "2.3.0",
+      "version": "2.3.1",
       "dependencies": {
         "@christophervr/xlsx-core": "^2.1.0",
         "ooxml-core": "*",
@@ -1709,7 +1709,7 @@
     },
     "viewers/xlsx/packages/svelte": {
       "name": "xlsx-svelte-viewer",
-      "version": "2.3.0",
+      "version": "2.3.1",
       "dependencies": {
         "@christophervr/xlsx-core": "^2.1.0",
         "ooxml-core": "*",
@@ -1721,7 +1721,7 @@
     },
     "viewers/xlsx/packages/vanilla": {
       "name": "xlsx-vanilla-viewer",
-      "version": "2.3.0",
+      "version": "2.3.1",
       "dependencies": {
         "@christophervr/xlsx-core": "^2.1.0",
         "ooxml-core": "*",
@@ -1730,7 +1730,7 @@
     },
     "viewers/xlsx/packages/vue": {
       "name": "xlsx-vue-viewer",
-      "version": "2.3.0",
+      "version": "2.3.1",
       "dependencies": {
         "@christophervr/xlsx-core": "^2.1.0",
         "ooxml-core": "*",

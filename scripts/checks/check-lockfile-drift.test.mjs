@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { lockDrift } from './check-lockfile-drift.mjs';
+import { lockDrift, parseLock, syncWorkspaceMetadata } from './check-lockfile-drift.mjs';
 
 const lock = (version, extra = '') => `{
   "lockfileVersion": 1,
@@ -93,4 +93,28 @@ test('a workspace with no manifest is drift', () => {
 	assert.deepEqual(lockDrift(lock('1.0.0'), lock('1.0.0'), manifestsOf({})), [
 		'bun.lock.workspaces.src/core (no package.json)',
 	]);
+});
+
+test('sync updates versions and existing sibling ranges without rewriting resolutions', () => {
+	const base = withViewer({ 'ooxml-core': '^1.0.0' });
+	const read = manifestsOf({
+		'src/core': { version: '2.0.0', dependencies: { yjs: '^14.0.0' } },
+		viewer: { dependencies: { 'ooxml-core': '^2.0.0' } },
+	});
+	const current = syncWorkspaceMetadata(base, read);
+	const { workspaces } = parseLock(current);
+	assert.equal(workspaces['src/core'].version, '2.0.0');
+	assert.equal(workspaces['src/core'].dependencies.yjs, '^13.6.0');
+	assert.equal(workspaces.viewer.dependencies['ooxml-core'], '^2.0.0');
+	const resolutions = (text) => text.slice(text.indexOf('  "packages":'));
+	assert.equal(resolutions(current), resolutions(base));
+	assert.deepEqual(lockDrift(base, current, read), []);
+	assert.equal(syncWorkspaceMetadata(current, read), current);
+});
+
+test('sync preserves commas and escaped quotes inside workspace strings', () => {
+	const base = lock('1.0.0').replace('^13.6.0', String.raw`file:a\",}`);
+	const read = manifestsOf({ 'src/core': { version: '1.0.1' } });
+	const workspace = parseLock(syncWorkspaceMetadata(base, read)).workspaces['src/core'];
+	assert.equal(workspace.dependencies.yjs, 'file:a",}');
 });

@@ -55,7 +55,7 @@ import {
 } from './paint-cell';
 import { hiddenDrawingBounds, prepareDrawings } from './paint-drawing';
 import { calcIconPainter } from './paint-conditional-icon';
-import { paintPrintHeaders } from './paint-header';
+import { countsPages, paintPrintHeaders } from './paint-header';
 import { paintMergedBorders } from './paint-merged-borders';
 import { pdfGridMetrics } from './print-metrics';
 import { printIndentUnit } from './print-wrap';
@@ -195,6 +195,9 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 	const calc = createCalcEngine(printValues, { now: () => date });
 	const title = options.fileName ?? workbook.properties.title ?? '';
 	const warnFor = (name: string) => (message: string) => notes.add(`${name}: ${message}`);
+	// Excel's `&N` counts the pages of every printed sheet, known once all of them are laid out: a
+	// sheet that shows it paints its headers and footers at the end, in their place before its body.
+	const countedHeaders: ((pages: number) => void)[] = [];
 	const newPage = (sheet: Worksheet, layout: PrintLayout, number: number, firstNumber?: number) => {
 		const page = new PdfVectorPage(
 			layout.paperWidth * POINTS_PER_PIXEL,
@@ -202,29 +205,36 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		);
 		pages.push(page);
 		page.concat([POINTS_PER_PIXEL, 0, 0, -POINTS_PER_PIXEL, 0, page.height]);
-		const headerInset = paintPrintHeaders(
-			page,
-			sheet,
-			layout,
-			number,
-			{
-				date,
-				file: title.split(/[\\/]/).at(-1) ?? '',
-				...(options.locale && { locale: options.locale }),
-				themeColors: workbook.theme.colors,
-			},
-			fonts,
-			warnFor(sheet.name),
-			calcProfile,
-			firstNumber,
-			{ font: workbook.styles[0]?.font ?? {}, theme: workbook.theme },
-			workbook.source?.parts,
-		);
-		return { page, headerInset };
+		const headerAt = page.operatorCount;
+		const paintHeaders = (target: PdfVectorPage, jobPages?: number) =>
+			paintPrintHeaders(
+				target,
+				sheet,
+				layout,
+				number,
+				{
+					date,
+					file: title.split(/[\\/]/).at(-1) ?? '',
+					...(options.locale && { locale: options.locale }),
+					...(jobPages !== undefined && { pages: jobPages }),
+					themeColors: workbook.theme.colors,
+				},
+				fonts,
+				warnFor(sheet.name),
+				calcProfile,
+				firstNumber,
+				{ font: workbook.styles[0]?.font ?? {}, theme: workbook.theme },
+				workbook.source?.parts,
+			);
+		if (calcProfile || !countsPages(sheet.pageSetup ?? {}))
+			return { page, headerInset: paintHeaders(page) };
+		// The page count changes no line height, so a scratch page gives the body's offset now.
+		countedHeaders.push((total) => page.drawAt(headerAt, () => paintHeaders(page, total)));
+		return { page, headerInset: paintHeaders(new PdfVectorPage(page.width, page.height)) };
 	};
 	let firstCalcLayout: PrintLayout | undefined;
 	let printIndent: number | undefined;
-	let nextCalcPage = 1;
+	let nextPage = 1;
 	for (const { index, name } of selected) {
 		const sheet = workbook.sheets[index]!;
 		const warn = warnFor(name);
@@ -330,9 +340,10 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 			layout = paginate(printWorkbook);
 			warn('Text overflowing past the last used column was cut: its pages exceed the page limit.');
 		}
-		const calcFirstNumber = calcProfile
-			? sheet.pageSetup?.firstPageNumber || nextCalcPage
-			: undefined;
+		// Pages are numbered on from the previous sheet unless the sheet sets its first number.
+		const firstNumber = calcProfile
+			? sheet.pageSetup?.firstPageNumber || nextPage
+			: (sheet.pageSetup?.firstPageNumber ?? nextPage);
 		// Excel prints every page of a print area or of a sheet with print titles, and drops the
 		// blank pages ending a used range. A page that only the text of an overflowing cell reaches
 		// is printed too.
@@ -345,8 +356,8 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		if (calcProfile) {
 			layout.pages = calcPrintPages(workbook, sheet, metrics, layout.pages, printBounds);
 			firstCalcLayout ??= layout;
-			if (layout.pages.length) nextCalcPage = (calcFirstNumber ?? 1) + layout.pages.length;
 		}
+		if (layout.pages.length) nextPage = firstNumber + layout.pages.length;
 		sheets.push({ index, name, pages: layout.pages.length });
 		for (const warning of layout.warnings)
 			if (warning !== 'Preview does not render drawings.') warn(warning);
@@ -416,7 +427,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		const bodyTop = bodyMargin(layout.margins.top, sheet.printOptions?.verticalCentered);
 		for (const printed of layout.pages) {
 			const { scale } = layout;
-			const { page, headerInset } = newPage(sheet, layout, printed.number, calcFirstNumber);
+			const { page, headerInset } = newPage(sheet, layout, printed.number, firstNumber);
 			const top = bodyTop + headerInset;
 			let dx = 0;
 			if (sheet.printOptions?.horizontalCentered) {
@@ -672,6 +683,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 			page.restore();
 		}
 	}
+	for (const paint of countedHeaders) paint(pages.length);
 	if (!pages.length) {
 		const first = sheets[0];
 		if (!first || !firstCalcLayout)

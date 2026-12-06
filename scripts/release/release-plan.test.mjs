@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+
+import { parse } from 'yaml';
 
 import { parseLock } from '../checks/check-lockfile-drift.mjs';
 import {
@@ -83,6 +85,37 @@ function repo({ ui = true, tagged = ['core', 'ui'], uiRange = 'workspace:*' } = 
 const registry = (versions) => (name) => versions[name] ?? null;
 const bothPublished = registry({ [CORE]: '0.1.0', [UI]: '0.1.0' });
 const released = (p) => p.order.filter((k) => p.packages[k].release);
+
+test('release preparation produces a lockfile accepted by a frozen install', () => {
+	const r = repo({ uiRange: '^0.1.0' });
+	r.write('package.json', json({ private: true, workspaces: ['src/core', 'src/ui'] }));
+	execSync('bun install --lockfile-only', { cwd: r.root });
+	r.commit('chore: lock the workspace');
+	r.commit('feat(core)!: change the core API', r.touch('src/core/index.ts'));
+	const p = r.plan(bothPublished);
+	applyPlan({ root: r.root, packages: PACKAGES }, p);
+
+	const release = parse(
+		readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8'),
+	);
+	const install = release.jobs.prepare.steps.find(
+		(step) => step.name === 'Install dependencies',
+	).run;
+	const script = 'scripts/checks/check-lockfile-drift.mjs';
+	assert.deepEqual(install.trim().split('\n'), [
+		`node ${script} --sync-workspaces`,
+		'bun install --frozen-lockfile',
+		`node ${script}`,
+	]);
+	const check = fileURLToPath(new URL(`../../${script}`, import.meta.url));
+	execFileSync(process.execPath, [check, '--sync-workspaces'], { cwd: r.root });
+	execSync('bun install --frozen-lockfile', { cwd: r.root });
+	execFileSync(process.execPath, [check], { cwd: r.root });
+
+	const current = parseLock(readFileSync(join(r.root, 'bun.lock'), 'utf8'));
+	assert.equal(current.workspaces['src/core'].version, '1.0.0');
+	assert.equal(current.workspaces['src/ui'].dependencies[CORE], '^1.0.0');
+});
 
 test('the PowerPoint editor bundle configuration releases all five bindings', () => {
 	const r = repo({ ui: false, tagged: ['core'] });
