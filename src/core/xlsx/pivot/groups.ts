@@ -11,25 +11,29 @@ export function groupBucketCount(group: Pick<PivotFieldGroup, 'start' | 'end' | 
 }
 
 /**
- * Group item labels in Excel's order: `<start`, one `lo-hi` label per bucket (the last runs to
- * `end`), `>end`. The two outer items always exist, even when no record falls in them.
+ * Group item labels in Excel's order: `<start`, one `lo-hi` label per bucket, `>top`. Excel 16
+ * closes the last bucket at `end` only when `end` ends a whole step (0 to 40 by 10: `30-40`);
+ * otherwise every bucket is `by` wide and the last item is named after the next step (0 to 39
+ * by 10: `30-39`, `>40`), though it holds the values above `end`. The two outer items always
+ * exist, even when no record falls in them.
  */
 export function numberGroupLabels(group: Pick<PivotFieldGroup, 'start' | 'end' | 'by'>): string[] {
 	const count = groupBucketCount(group);
+	const top = group.start + count * group.by;
 	const labels = [`<${group.start}`];
 	for (let k = 0; k < count; k++) {
 		const lo = group.start + k * group.by;
-		const hi = k === count - 1 ? group.end : lo + group.by - 1;
+		const hi = k === count - 1 && top === group.end ? group.end : lo + group.by - 1;
 		labels.push(`${lo}-${hi}`);
 	}
-	labels.push(`>${group.end}`);
+	labels.push(`>${top}`);
 	return labels;
 }
 
 /** The label of the bucket a number falls in. */
 export function numberGroupLabel(group: PivotFieldGroup, value: number): string {
 	if (value < group.start) return `<${group.start}`;
-	if (value > group.end) return `>${group.end}`;
+	if (value > group.end) return numberGroupLabels(group).at(-1)!;
 	const count = groupBucketCount(group);
 	const k = Math.min(count - 1, Math.floor((value - group.start) / group.by));
 	return numberGroupLabels(group)[k + 1]!;
@@ -71,8 +75,14 @@ export function validateFieldGroups(
 		)
 			throw new Error('Choose a valid number group.');
 		seen.add(group.field);
+		// A grouped report filter shows one group item (Excel 16 keeps it as a page field).
 		if (
-			pivot.pageFilter?.field === group.field ||
+			pivot.pageFilter?.field === group.field &&
+			pivot.pageFilter.item !== undefined &&
+			!numberGroupLabels(group).includes(pivot.pageFilter.item as string)
+		)
+			throw new Error('Choose a cached literal report filter item.');
+		if (
 			pivot.valueField === group.field ||
 			(pivot.additionalValues ?? []).some((measure) => measure.field === group.field) ||
 			(pivot.dateFields ?? []).includes(group.field) ||

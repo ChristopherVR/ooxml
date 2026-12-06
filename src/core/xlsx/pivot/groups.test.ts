@@ -32,14 +32,17 @@ it('labels number groups like Excel and assigns values to buckets', () => {
 	expect(numberGroupLabel(group, 50)).toBe('40-50');
 	expect(numberGroupLabel(group, 51)).toBe('>50');
 	expect(numberGroupLabel(group, -1)).toBe('<0');
-	// An end that is not a multiple of the interval closes the last bucket early.
+	// Excel 16 (Group 1 to 25 by 10, COM): an end inside a step keeps the buckets whole and
+	// names the last item after the next step; 26 falls in `>31`.
 	expect(numberGroupLabels({ start: 1, end: 25, by: 10 })).toEqual([
 		'<1',
 		'1-10',
 		'11-20',
-		'21-25',
-		'>25',
+		'21-30',
+		'>31',
 	]);
+	expect(numberGroupLabel({ field: 'V', start: 1, end: 25, by: 10 }, 25)).toBe('21-30');
+	expect(numberGroupLabel({ field: 'V', start: 1, end: 25, by: 10 }, 26)).toBe('>31');
 });
 
 it('reads a native number group, refreshes it and round-trips unchanged parts', async () => {
