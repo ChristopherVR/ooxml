@@ -1,6 +1,7 @@
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Options } from 'tsup';
+import { buildVbaWorkerSource } from './vba-worker-source.mjs';
 
 type EsbuildPlugin = NonNullable<Options['esbuildPlugins']>[number];
 
@@ -42,22 +43,7 @@ export const vbaWorkerSource: EsbuildPlugin = {
 	name: 'vba-worker-source',
 	setup(build) {
 		build.onLoad({ filter: WORKER_SOURCE }, async () => {
-			const result = await build.esbuild.build({
-				entryPoints: [join(coreRoot, 'vba', 'worker', 'index.ts')],
-				absWorkingDir: coreRoot,
-				bundle: true,
-				write: false,
-				format: 'iife',
-				platform: 'browser',
-				target: 'es2022',
-				minify: true,
-				legalComments: 'none',
-				tsconfig: join(coreRoot, 'tsconfig.build.json'),
-			});
-			const text = result.outputFiles[0]?.text;
-			if (!text) throw new Error('The VBA Worker bundle is empty.');
-			if (/\b(?:eval|Function)\s*\(|importScripts|fetch\s*\(|XMLHttpRequest|WebSocket/.test(text))
-				throw new Error('The VBA Worker bundle reaches eval, Function or the network.');
+			const text = await buildVbaWorkerSource(coreRoot, build.esbuild);
 			return {
 				contents: `export const bundledWorkerSource: string | undefined = ${JSON.stringify(text)};\n`,
 				loader: 'ts',

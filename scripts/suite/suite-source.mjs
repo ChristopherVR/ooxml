@@ -15,6 +15,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { buildVbaWorkerSource } from '../../src/core/scripts/vba-worker-source.mjs';
 
 /** Each package: its folder, its source folder and the entries not named after their module. */
 const PACKAGES = {
@@ -90,6 +91,7 @@ export const commands = Object.fromEntries(Object.keys(english).map((key, index)
 export function packageSources(root) {
 	const esbuild = createRequire(join(root, 'package.json'))('esbuild');
 	let commandStrings;
+	let workerSource;
 	return {
 		name: 'suite-package-sources',
 		enforce: 'pre',
@@ -103,8 +105,8 @@ export function packageSources(root) {
 		},
 		async load(id) {
 			if (VBA_WORKER_PLACEHOLDER.test(id)) {
-				const built = join(root, 'src/core/dist/vba/worker-source/index.mjs').replaceAll('\\', '/');
-				return `export { VBA_WORKER_SOURCE as bundledWorkerSource } from ${JSON.stringify(built)};`;
+				workerSource ??= buildVbaWorkerSource(join(root, 'src/core'), esbuild);
+				return `export const bundledWorkerSource = ${JSON.stringify(await workerSource)};`;
 			}
 			if (id.endsWith('.css?raw')) {
 				const css = await readFile(id.slice(0, -'?raw'.length), 'utf8');

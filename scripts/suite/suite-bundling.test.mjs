@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { Script } from 'node:vm';
 import { chunkFileNames, deferredImports } from './suite-chunks.mjs';
 import { packageSources, sourceOf } from './suite-source.mjs';
 import { suiteWorkers } from './suite-workers.mjs';
@@ -65,11 +66,14 @@ test('the plugin resolves to the forward-slash ids Vite gives the same files', (
 	assert.equal(plugin.resolveId('lit'), undefined);
 });
 
-test('the VBA sandbox gets the built Worker script in source-mode suite builds', async () => {
+test('the suite builds its VBA sandbox Worker directly from source', async () => {
 	const placeholder = join(ROOT, 'src/core/vba/worker-source/bundled.ts');
-	const load = await packageSources(ROOT).load(placeholder);
-	assert.match(load, /export \{ VBA_WORKER_SOURCE as bundledWorkerSource \}/u);
-	assert.match(load, /\/src\/core\/dist\/vba\/worker-source\/index\.mjs"/u);
+	const code = await packageSources(ROOT).load(placeholder);
+	const assignment = /^export const bundledWorkerSource = (.+);$/u.exec(code);
+	assert.ok(assignment);
+	const source = JSON.parse(assignment[1]);
+	assert.match(source, /postMessage/u);
+	assert.doesNotThrow(() => new Script(source));
 });
 
 test('component styles load as minified text', async () => {
