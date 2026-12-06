@@ -143,6 +143,18 @@ export {
 	type DrawingTransform,
 } from './drawing-arrange';
 export {
+	deleteGroupMember,
+	editGroupMember,
+	groupMemberAt,
+	groupMemberBox,
+	groupMemberTransform,
+	hasEditableMembers,
+	isEditableMember,
+	type GroupMemberBox,
+	type GroupMemberChange,
+	type GroupSize,
+} from './group-member-edit';
+export {
 	cropPictureToAspect,
 	isValidPictureCrop,
 	pictureCropOf,

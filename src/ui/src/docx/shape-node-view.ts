@@ -1,8 +1,10 @@
 // How a drawing shape looks on the editing surface: its geometry as SVG at its size, placed where its
 // wrapping puts it, with a resize handle while selected.
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import type { EditorView, NodeView } from 'prosemirror-view';
+import { NodeSelection } from 'prosemirror-state';
+import type { Decoration, EditorView, NodeView } from 'prosemirror-view';
 import type { DocumentModel, ShapeSpec, ThemeCatalog } from 'ooxml-core/docx';
+import { createGroupMemberOverlay } from './group-member-overlay';
 import { createResizeHandle } from './resize-handle';
 import { paintShape } from './story-render';
 import type { PictureMedia } from './picture-paint';
@@ -25,6 +27,7 @@ export function shapeNodeView(
 	theme: () => ThemeCatalog | undefined,
 	model: () => DocumentModel | undefined = () => undefined,
 	media?: PictureMedia,
+	initialDecorations: readonly Decoration[] = [],
 ): NodeView {
 	let node = initial;
 	let selected = false;
@@ -55,20 +58,30 @@ export function shapeNodeView(
 			);
 		},
 	});
-	dom.append(holder, handle);
+	// One member of a group, picked by a click inside the selected group.
+	const member = createGroupMemberOverlay(view, dom, getPos, () => {
+		const { selection } = view.state;
+		return selection instanceof NodeSelection && selection.from === getPos();
+	});
+	dom.append(holder, handle, member.element);
 	dom.contentEditable = 'false';
 
 	const pictureUrl = media && ((part: string, type: string) => media.urlFor(part, type));
-	const render = () => paintShape(dom, holder, node, theme(), model(), selected, pictureUrl);
+	let decorations = initialDecorations;
+	const render = () => {
+		paintShape(dom, holder, node, theme(), model(), selected, pictureUrl);
+		member.update(node, decorations);
+	};
 	render();
 	// Pictures inside a text box repaint when late bytes replace the cache's URLs.
 	const unsubscribe = media?.onChange(render);
 
 	return {
 		dom,
-		update(next) {
+		update(next, nextDecorations) {
 			if (next.type !== node.type || !next.attrs.shape) return false;
 			node = next;
+			decorations = nextDecorations;
 			render();
 			return true;
 		},
@@ -80,7 +93,7 @@ export function shapeNodeView(
 			selected = false;
 			dom.classList.remove('dve-shape-selected');
 		},
-		stopEvent: (event) => event.target === handle,
+		stopEvent: (event) => event.target === handle || member.owns(event),
 		ignoreMutation: () => true,
 		...(unsubscribe ? { destroy: unsubscribe } : {}),
 	};

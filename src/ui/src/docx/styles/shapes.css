@@ -124,3 +124,24 @@
 .dve-ink svg {
 	overflow: visible;
 }
+/* One member of a selected drawing group, picked by a click inside it. */
+.dve-group-member {
+	position: absolute;
+	box-sizing: border-box;
+	border: 1px dashed var(--blue, #2b579a);
+	cursor: move;
+	z-index: 1;
+}
+.dve-group-member[hidden] {
+	display: none;
+}
+.dve-group-member-handle {
+	position: absolute;
+	right: -5px;
+	bottom: -5px;
+	width: 7px;
+	height: 7px;
+	border: 1px solid var(--blue, #2b579a);
+	background: #fff;
+	cursor: nwse-resize;
+}

@@ -1755,8 +1755,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       preserved; rendering remains incomplete. Drawing canvases (`wpc:wpc`, with their background
       and outline) and pictures inside `wpg` groups and canvases are drawn in every view and PDF
       export, the canvas picture matching Word 16's PDF position (`docx/picture-look.test.ts`,
-      `docx/pdf-export/pdf-picture-look.test.ts`); their members cannot be selected or edited one
-      by one, and a grouped picture cannot be regrouped.
+      `docx/pdf-export/pdf-picture-look.test.ts`). A click inside a selected group or canvas
+      selects one member, which can be moved, resized, turned, flipped, refilled, outlined,
+      retexted (as plain text) or deleted, the writer patching only that member's XML
+      (`docx/group-member-edit.test.ts`, `e2e/docx/group-member.spec.ts`); the members of a
+      locked canvas or of a turned or flipped group cannot be selected, and a group holding a
+      picture still cannot be ungrouped, nor a picture grouped.
       DrawingML ink (`w14:contentPart`) is drawn and edited on the Draw tab (`docx/ink.test.ts`);
       legacy VML ink (`o:ink`) is drawn read only from its shape path (its ISF strokes are not
       decoded), cannot be edited on the Draw tab, and is saved as read, moved or resized through

@@ -114,8 +114,23 @@ function parseGroupNode(
 	const ext = childNS(xfrm, A_NS, 'ext');
 	const groupChildren: GroupShapeChild[] = canvas ? canvasFrame(wgp, canvasExtent) : [];
 	let groupCanUngroup = groupNs === WPG_NS && !canvas;
+	let sourceIndex = -1;
 	for (const node of Array.from(wgp.childNodes)) {
 		if (!isElement(node)) continue;
+		sourceIndex++;
+		// Each child added below records the element it came from.
+		const before = groupChildren.length;
+		const tag = () => {
+			if (groupChildren.length > before)
+				groupChildren[groupChildren.length - 1]!.sourceIndex = sourceIndex;
+		};
+		try {
+			readGroupChild(node);
+		} finally {
+			tag();
+		}
+	}
+	function readGroupChild(node: XmlElement): void {
 		if (node.namespaceURI === PIC_NS && node.localName === 'pic') {
 			groupCanUngroup = false;
 			const picture = parsePicture?.(node);
@@ -124,10 +139,9 @@ function parseGroupNode(
 					...childBox(childNS(childNS(node, PIC_NS, 'spPr'), A_NS, 'xfrm')),
 					picture,
 				});
-			continue;
+			return;
 		}
-		if (canvas && node.namespaceURI === WPC_NS && ['bg', 'whole'].includes(node.localName))
-			continue;
+		if (canvas && node.namespaceURI === WPC_NS && ['bg', 'whole'].includes(node.localName)) return;
 		const wordShape = node.namespaceURI === WPS_NS && node.localName === 'wsp';
 		const drawingShape =
 			groupNs === A_NS && node.namespaceURI === A_NS && ['sp', 'cxnSp'].includes(node.localName);
@@ -135,7 +149,7 @@ function parseGroupNode(
 			const parsed = parseShapeElement(node, false);
 			if (!parsed) {
 				groupCanUngroup = false;
-				continue;
+				return;
 			}
 			const metadata = childNS(node, WPS_NS, 'cNvPr');
 			const id = metadata?.getAttribute('id');
@@ -164,7 +178,7 @@ function parseGroupNode(
 			groupCanUngroup = false;
 			const graphic = childNS(childNS(node, A_NS, 'graphic'), A_NS, 'graphicData');
 			const uri = graphic?.getAttribute('uri');
-			if (!graphic || (uri !== CHART_GRAPHIC_URI && uri !== CHARTEX_GRAPHIC_URI)) continue;
+			if (!graphic || (uri !== CHART_GRAPHIC_URI && uri !== CHARTEX_GRAPHIC_URI)) return;
 			const properties = childNS(node, WPG_NS, 'cNvPr');
 			const altText = properties?.getAttribute('descr');
 			groupChildren.push({
@@ -184,7 +198,7 @@ function parseGroupNode(
 				depth + 1,
 				`${idPrefix}${groupChildren.length}-`,
 			);
-			if (!nested) continue;
+			if (!nested) return;
 			const box = childBox(childNS(childNS(node, groupNs, 'grpSpPr'), A_NS, 'xfrm'));
 			groupChildren.push({ ...box, shape: nested });
 		} else if (

@@ -153,7 +153,9 @@ export function groupDrawingShapes(
 			textEditable: false,
 			groupCanUngroup: true,
 			groupExtent: { xPx: 0, yPx: 0, widthPx: box.width, heightPx: box.height },
-			groupChildren: members.map(({ box: item, shape }) => ({
+			// Written after the group's two property elements, where a reopened file reads them.
+			groupChildren: members.map(({ box: item, shape }, index) => ({
+				sourceIndex: index + 2,
 				xPx: item.x - box.x,
 				yPx: item.y - box.y,
 				widthPx: item.width,

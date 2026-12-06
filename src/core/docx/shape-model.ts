@@ -19,6 +19,9 @@ export type GroupShapeChild = {
 	widthPx: number;
 	heightPx: number;
 	identity?: { id: string; name: string };
+	/** Which element of the group's XML this child was read from or is written as (its index
+	 * among them), so an edit to one member patches only that element. */
+	sourceIndex?: number;
 } & (
 	| { shape: ShapeSpec; textBoxContent?: TextBoxContent; chart?: never; picture?: never }
 	| {

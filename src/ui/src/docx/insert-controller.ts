@@ -1,3 +1,4 @@
+import { groupMemberPlugin } from './group-member-plugin';
 import { pageAnchorPlugin } from './page-anchor-plugin';
 import { endCropMode, isCropping, startCropMode } from './picture-crop-mode';
 import { openShapePicker } from './shape-picker';
@@ -282,6 +283,7 @@ export class InsertController {
 		return [
 			shapeDrawPlugin(this.shapeTool),
 			pageAnchorPlugin(),
+			groupMemberPlugin(),
 			...this.equations.plugins(),
 			pictureClipboardPlugin(
 				(view) => view === this.host.view(),

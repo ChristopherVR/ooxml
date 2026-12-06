@@ -1,7 +1,7 @@
 import { imageContentType } from 'ooxml-core/drawingml';
 import { normalizeMimeType, pictureUrl } from 'ooxml-core/opc';
 import { DOMSerializer, type Node as ProseMirrorNode } from 'prosemirror-model';
-import type { EditorView, NodeView } from 'prosemirror-view';
+import type { Decoration, EditorView, NodeView } from 'prosemirror-view';
 import { NodeSelection } from 'prosemirror-state';
 import { closeHistory } from 'prosemirror-history';
 import { createResizeHandle } from './resize-handle';
@@ -181,7 +181,12 @@ function renderSpec(node: ProseMirrorNode): HTMLElement {
  * corner resize handle. The new size is applied as one step when the pointer is released.
  */
 export function imageNodeView(cache: ImageMediaCache, options: ImageNodeViewOptions = {}) {
-	return (node: ProseMirrorNode, view: EditorView, getPos: () => number | undefined): NodeView => {
+	return (
+		node: ProseMirrorNode,
+		view: EditorView,
+		getPos: () => number | undefined,
+		decorations: readonly Decoration[] = [],
+	): NodeView => {
 		if (node.attrs.ink || node.attrs.legacyInk) return inkNodeView(node);
 		if (node.attrs.shape)
 			return shapeNodeView(
@@ -191,6 +196,7 @@ export function imageNodeView(cache: ImageMediaCache, options: ImageNodeViewOpti
 				() => options.theme?.(),
 				() => options.model?.(),
 				cache,
+				decorations,
 			);
 		const diagram = parseDiagram(node.attrs.diagram);
 		if (diagram)

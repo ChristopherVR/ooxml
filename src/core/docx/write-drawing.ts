@@ -17,6 +17,7 @@ import { buildTextBoxDrawing, patchTextBox } from './write-text-box';
 import { blocksArePlainLines, writeTextBoxBlocks } from './write-text-box-blocks';
 import { patchTextBoxBlocks, textBoxBlocksChanged } from './patch-text-box-blocks';
 import { buildShapeDrawing, rebuildShapeDrawing } from './write-shape';
+import { patchGroupMembers } from './write-group-members';
 import { chartRun } from './write-chart-drawing';
 import { buildInkDrawing, patchInkXfrm } from './write-ink-drawing';
 import {
@@ -372,6 +373,21 @@ export function createImageRun(
 		node.appendChild(
 			buildShapeDrawing(doc, image, { id: allocator.docPrIds.next(image.drawingId) }),
 		);
+		return node;
+	}
+	// One member of a group or canvas edited on its own: only that member's XML changes.
+	if (
+		base?.shape?.groupChildren &&
+		image.shape?.groupChildren &&
+		oldDrawing &&
+		!named(oldDrawing, 'pict') &&
+		JSON.stringify(base.shape.groupChildren) !== JSON.stringify(image.shape.groupChildren) &&
+		patchGroupMembers(doc, oldDrawing, base.shape, image.shape)
+	) {
+		if (image.widthPx !== base.widthPx || image.heightPx !== base.heightPx)
+			updateExtent(oldDrawing, image.widthPx, image.heightPx);
+		patchArrangement(doc, oldDrawing, image, base);
+		clearNonProperties(node, oldContainer);
 		return node;
 	}
 	if (

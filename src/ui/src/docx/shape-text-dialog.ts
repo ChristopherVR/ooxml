@@ -51,8 +51,10 @@ export function createShapeTextDialog(getView: () => EditorView | undefined): Fo
 			if (!view?.editable) return;
 			element.replaceChildren(...content);
 			localizeDialog(element, locale);
-			const editable = Boolean(shape?.spec.textEditable);
-			text.value = shape?.spec.text?.join('\n') ?? '';
+			// A group member selected on its own takes plain text, as the group's writer saves it.
+			const target = shape?.member ? shape.member.member.shape : shape?.spec;
+			const editable = Boolean(shape?.member ? target : target?.textEditable);
+			text.value = target?.text?.join('\n') ?? '';
 			text.disabled = !editable;
 			ok.disabled = !editable;
 			message.textContent = !shape

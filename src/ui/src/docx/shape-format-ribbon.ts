@@ -85,7 +85,7 @@ export function syncShapeFormat(toolbar: HTMLElement, state: EditorState, editab
 	const entering = isTabHidden(panel) && !!shape;
 	setTabHidden(toolbar, 'shape-format', 'contextual', !shape);
 	if (entering) selectTab(toolbar, 'shape-format');
-	const active = shape && editable && shape.spec.editable;
+	const active = shape && editable && (shape.spec.editable || shape.member);
 	for (const control of panel.querySelectorAll<
 		HTMLButtonElement | HTMLSelectElement | HTMLInputElement
 	>('button, select, input'))
@@ -108,9 +108,12 @@ export function syncShapeFormat(toolbar: HTMLElement, state: EditorState, editab
 		if (input && focused !== input) input.value = value;
 	};
 	const inches = (px: number) => String(+(px / PX_PER_INCH).toFixed(2));
-	set('Shape width (inches)', inches(shape.widthPx));
-	set('Shape height (inches)', inches(shape.heightPx));
+	set('Shape width (inches)', inches(shape.member?.box.width ?? shape.widthPx));
+	set('Shape height (inches)', inches(shape.member?.box.height ?? shape.heightPx));
 	set('Wrap text', shapeWrapOf(shape));
-	const points = (shape.spec.line?.widthEmu ?? 12700) / 12700;
+	const line = shape.member
+		? (shape.member.member.shape?.line ?? shape.member.member.picture?.outline)
+		: shape.spec.line;
+	const points = (line?.widthEmu ?? 12700) / 12700;
 	set('Shape outline weight', WEIGHTS.some(([v]) => Number(v) === points) ? String(points) : '1');
 }

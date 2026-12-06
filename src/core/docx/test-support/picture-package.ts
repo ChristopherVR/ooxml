@@ -92,3 +92,48 @@ export function anchoredPicture(options: {
 		`${picXml('', '', { cx, cy })}</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>`
 	);
 }
+
+const WPG_URI = 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup';
+
+/** A `wps:wsp` group member: a preset shape at (x, y) px, sized w x h px, with a fill and text. */
+export function groupShapeXml(
+	id: number,
+	preset: string,
+	[x, y, w, h]: [number, number, number, number],
+	fill: string,
+	text = '',
+): string {
+	const emu = (px: number) => Math.round(px * 9525);
+	const body = text
+		? `<wps:txbx><w:txbxContent><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:txbxContent></wps:txbx>`
+		: '';
+	return (
+		`<wps:wsp><wps:cNvPr id="${id}" name="Shape ${id}"/><wps:cNvSpPr/><wps:spPr>` +
+		`<a:xfrm><a:off x="${emu(x)}" y="${emu(y)}"/><a:ext cx="${emu(w)}" cy="${emu(h)}"/></a:xfrm>` +
+		`<a:prstGeom prst="${preset}"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="${fill}"/></a:solidFill>` +
+		`</wps:spPr>${body}<wps:bodyPr/></wps:wsp>`
+	);
+}
+
+/**
+ * An inline drawing group, 240 x 120 px: a red rectangle (0, 0, 100 x 100), the test picture
+ * (120, 10, 100 x 50) and a blue ellipse with text (120, 70, 100 x 40), in that order.
+ */
+export function groupDrawing(): string {
+	const emu = (px: number) => Math.round(px * 9525);
+	const picture = picXml('', '', { cx: emu(100), cy: emu(50) }).replace(
+		'<a:off x="0" y="0"/>',
+		`<a:off x="${emu(120)}" y="${emu(10)}"/>`,
+	);
+	return inlineGraphic(
+		WPG_URI,
+		`<wpg:wgp><wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${emu(240)}" cy="${emu(120)}"/>` +
+			`<a:chOff x="0" y="0"/><a:chExt cx="${emu(240)}" cy="${emu(120)}"/></a:xfrm></wpg:grpSpPr>` +
+			groupShapeXml(2, 'rect', [0, 0, 100, 100], 'FF0000') +
+			picture +
+			groupShapeXml(4, 'ellipse', [120, 70, 100, 40], '0000FF', 'Hello') +
+			'</wpg:wgp>',
+		emu(240),
+		emu(120),
+	);
+}

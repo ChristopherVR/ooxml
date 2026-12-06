@@ -16,6 +16,11 @@ import {
 } from 'ooxml-core/docx';
 import type { DrawingFill } from 'ooxml-core/drawingml';
 import { schema } from './schema';
+import {
+	editSelectedMember,
+	selectedGroupMember,
+	type SelectedGroupMember,
+} from './group-member-plugin';
 
 export interface SelectedShape {
 	pos: number;
@@ -24,6 +29,8 @@ export interface SelectedShape {
 	heightPx: number;
 	anchored: boolean;
 	placement: PicturePlacement | undefined;
+	/** The member of the group selected on its own, which the commands below change instead. */
+	member?: SelectedGroupMember;
 }
 
 const MIN_SIZE = 4;
@@ -44,7 +51,9 @@ export function selectedShape(state: EditorState): SelectedShape | undefined {
 	const spec = parse<ShapeSpec>(selection.node.attrs.shape);
 	if (!spec) return undefined;
 	const placement = parse<PicturePlacement>(selection.node.attrs.placement);
+	const member = selectedGroupMember(state);
 	return {
+		...(member ? { member } : {}),
 		pos: selection.from,
 		spec,
 		widthPx: Number(selection.node.attrs.widthPx),
@@ -53,6 +62,10 @@ export function selectedShape(state: EditorState): SelectedShape | undefined {
 		placement,
 	};
 }
+
+/** The member's outline: a shape's line or a picture's border. */
+const memberLine = ({ member }: SelectedGroupMember) =>
+	member.shape?.line ?? member.picture?.outline;
 
 const solid = (hex: string): DrawingFill => ({
 	kind: 'solid',
@@ -97,6 +110,13 @@ function apply(view: EditorView, selected: SelectedShape, change: Change): boole
 export function setShapeFill(view: EditorView, value: string): boolean {
 	const selected = selectedShape(view.state);
 	if (!selected) return false;
+	if (selected.member)
+		return (
+			Boolean(selected.member.member.shape) &&
+			editSelectedMember(view, {
+				fill: value === 'default' ? null : value === 'none' ? { kind: 'none' } : solid(value),
+			})
+		);
 	const { fill: _old, ...rest } = selected.spec;
 	const spec: ShapeSpec =
 		value === 'default'
@@ -110,10 +130,16 @@ export function setShapeOutline(view: EditorView, value: string): boolean {
 	const selected = selectedShape(view.state);
 	if (!selected) return false;
 	const { line: old, ...rest } = selected.spec;
-	if (value === 'default' && !old?.widthEmu && !old?.dash)
-		return apply(view, selected, { spec: rest });
 	const fill: DrawingFill | undefined =
 		value === 'default' ? undefined : value === 'none' ? { kind: 'none' } : solid(value);
+	if (selected.member) {
+		const line = memberLine(selected.member);
+		if (value === 'default' && !line?.widthEmu && !line?.dash)
+			return editSelectedMember(view, { line: null });
+		return editSelectedMember(view, { line: { ...line, ...(fill ? { fill } : {}) } });
+	}
+	if (value === 'default' && !old?.widthEmu && !old?.dash)
+		return apply(view, selected, { spec: rest });
 	return apply(view, selected, {
 		spec: { ...rest, line: { ...old, ...(fill ? { fill } : {}) } },
 	});
@@ -123,12 +149,18 @@ export function setShapeOutline(view: EditorView, value: string): boolean {
 export function setShapeWeight(view: EditorView, points: number): boolean {
 	const selected = selectedShape(view.state);
 	if (!selected || !(points > 0)) return false;
+	if (selected.member)
+		return editSelectedMember(view, {
+			line: { ...memberLine(selected.member), widthEmu: Math.round(points * 12700) },
+		});
 	const line = { ...selected.spec.line, widthEmu: Math.round(points * 12700) };
 	return apply(view, selected, { spec: { ...selected.spec, line } });
 }
 
 export function setShapeText(view: EditorView, lines: string[]): boolean {
 	const selected = selectedShape(view.state);
+	if (selected?.member)
+		return Boolean(selected.member.member.shape) && editSelectedMember(view, { text: lines });
 	if (!selected?.spec.textEditable) return false;
 	const { text: _old, ...rest } = selected.spec;
 	return apply(view, selected, {
@@ -139,6 +171,12 @@ export function setShapeText(view: EditorView, lines: string[]): boolean {
 
 export function setShapeSize(view: EditorView, widthPx?: number, heightPx?: number): boolean {
 	const selected = selectedShape(view.state);
+	if (selected?.member) {
+		const { box } = selected.member;
+		return editSelectedMember(view, {
+			box: { ...box, width: widthPx ?? box.width, height: heightPx ?? box.height },
+		});
+	}
 	return selected
 		? apply(view, selected, {
 				...(widthPx !== undefined ? { widthPx } : {}),

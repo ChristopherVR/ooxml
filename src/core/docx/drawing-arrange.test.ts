@@ -152,6 +152,10 @@ describe('Word drawing arrangement', () => {
 		const paragraph = opened.model.blocks[0];
 		if (paragraph?.type !== 'paragraph') throw new Error('Missing paragraph');
 		const groupImage = images(paragraph)[0]!;
+		// The new group's members are numbered as the reopened file reads them.
+		expect(groupImage.shape!.groupChildren!.map((child) => child.sourceIndex)).toEqual(
+			group.shape.groupChildren!.map((child) => child.sourceIndex),
+		);
 		const separated = ungroupDrawingShapes(group.box, groupImage.shape!);
 		expect(separated.map(({ box }) => box)).toEqual(members.map(({ box }) => box));
 		paragraph.runs = separated.map(({ box, shape: member }) => ({

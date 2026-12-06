@@ -11,6 +11,11 @@ adjustments such as grayscale, black and white, washout and duotone appear in th
 Layout and in PDF export, which we checked against Word's own PDF output. 3-D bevels and turned pictures show in the editor, Print Layout and PDF export. Pictures inside drawing groups and drawing canvases,
 which were left out before, are drawn too.
 
+As in Word, a click inside a selected group or canvas now picks one of its shapes or pictures:
+drag it, resize it by its handle, nudge it with the arrow keys, turn or flip it from Rotate,
+change its fill, outline or text, or press Delete to remove it. Saving changes only that member,
+so the rest of the group is kept exactly as it was.
+
 Picture Format > Crop now shows Word's black crop handles: drag a side or corner, or drag the
 picture under the crop, and press Enter. Crop to Shape and Aspect Ratio sit beside it, and Format
 Picture takes the crop as a length as well as a percentage.

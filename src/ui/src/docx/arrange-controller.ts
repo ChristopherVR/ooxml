@@ -9,6 +9,7 @@ import {
 	drawingWrapOf,
 	placeDrawingBox,
 	rotateDrawing,
+	groupMemberTransform,
 	setDrawingWrap,
 	type DrawingAlignment,
 	type DrawingAlignTarget,
@@ -31,6 +32,7 @@ import { drawingPositions } from './arrange-selection';
 import { isDrawingWrap, saveDrawingWrap } from './drawing-layout-default';
 import type { EditorCore } from './editor-core';
 import { focusView } from './focus-view';
+import { editSelectedMember, selectedGroupMember } from './group-member-plugin';
 import { floatOrigin } from './picture-format-commands';
 import { parsePlacement, shapeSpecOf } from './print-float-locate';
 import { tablePropertiesContext } from './table-properties';
@@ -215,6 +217,13 @@ function rotate(
 	node: ProseMirrorNode,
 	value: 'left' | 'right' | 'flipH' | 'flipV' | number,
 ) {
+	const member = selectedGroupMember(view.state);
+	if (member?.pos === pos) {
+		editSelectedMember(view, {
+			transform: rotateDrawing(groupMemberTransform(member.member), value),
+		});
+		return;
+	}
 	const shape = shapeSpecOf(node);
 	const transform: DrawingTransform =
 		shape ?? (node.attrs.transform ? JSON.parse(node.attrs.transform) : {});
@@ -265,8 +274,10 @@ export function runArrange(
 	if (key === 'rotate') {
 		if (value === 'more') {
 			const shape = shapeSpecOf(node);
-			const transform: DrawingTransform =
-				shape ?? (node.attrs.transform ? JSON.parse(node.attrs.transform) : {});
+			const member = selectedGroupMember(view.state);
+			const transform: DrawingTransform = member
+				? groupMemberTransform(member.member)
+				: (shape ?? (node.attrs.transform ? JSON.parse(node.attrs.transform) : {}));
 			arrangementDialog(core, view, pos, 'rotate', String(transform.rotation ?? 0), (text) =>
 				rotate(view, pos, node, Number(text)),
 			);
