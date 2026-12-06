@@ -74,6 +74,11 @@
 			"import": "./dist/smartart.js",
 			"default": "./dist/smartart.js"
 		},
+		"./vba": {
+			"types": "./dist/vba/index.d.ts",
+			"import": "./dist/vba.js",
+			"default": "./dist/vba.js"
+		},
 		"./teams": {
 			"types": "./dist/teams/index.d.ts",
 			"import": "./dist/teams.js",

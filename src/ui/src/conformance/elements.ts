@@ -42,6 +42,7 @@ export const ENTRIES: readonly { module: string; register: readonly string[] }[]
 	{ module: 'docx/index.ts', register: ['registerDocxEditor'] },
 	{ module: 'xlsx/index.ts', register: ['defineXlsxEditor'] },
 	{ module: 'visio/index.ts', register: ['registerVisioViewer'] },
+	{ module: 'vba/index.ts', register: ['registerVbaElements'] },
 ];
 
 const SRC = resolve(import.meta.dirname, '..');

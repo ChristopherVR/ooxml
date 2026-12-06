@@ -67,7 +67,7 @@ For an application, prefer the editor package of your framework ([Word](https://
 
 | Entry                           | Contents                                                                                                                |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `ooxml-ui`                      | Everything below except the product editors, plus `registerOfficeUi()` and `OFFICE_UI_TAGS`.                            |
+| `ooxml-ui`                      | Everything below except the product editors and `ooxml-ui/vba`, plus `registerOfficeUi()` and `OFFICE_UI_TAGS`.         |
 | `ooxml-ui/theme`                | `THEME_CSS`, `OFFICE_TOKENS`, `installOfficeUiTheme()`, `applyOfficeLook()`, `shadcnBridge()` and `themeBridge()`.      |
 | `ooxml-ui/icons`                | The icon registry (`registerIcon`, `getIcon`, `listIcons`) and `<office-ui-icon>`.                                      |
 | `ooxml-ui/controls`             | Buttons, form controls, ribbon, menus, dialogs, status bar, backstage and the host services below.                      |
@@ -75,6 +75,7 @@ For an application, prefer the editor package of your framework ([Word](https://
 | `ooxml-ui/smartart`             | `<office-ui-smartart>`, the SmartArt picker, text pane and Design galleries.                                            |
 | `ooxml-ui/chart-format-locales` | The Chart Format pane's own translations (`CHART_FORMAT_STRINGS`), for a product dictionary to extend.                  |
 | `ooxml-ui/teams`                | The Teams elements and `<teams-app>`.                                                                                   |
+| `ooxml-ui/vba`                  | The VBA elements (Macros dialog, VBA editor, trust bar, MsgBox, InputBox) and `showVbaMsgBox`; load it on demand.       |
 | `ooxml-ui/bindings`             | The framework binding kit; `/bindings/react`, `/vue` and `/solid` are its component factories.                          |
 | `ooxml-ui/suite`                | The browser document and add-in preference persistence the Office suite and demos use.                                  |
 | `ooxml-ui/docx`                 | The Word editor and viewer elements (`<docx-editor>`).                                                                  |

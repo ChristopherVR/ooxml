@@ -233,6 +233,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       with a plain RTF body keeps only its text; OLE object attachments, S/MIME and calendar items
       are not interpreted, and attached files are returned, not appended
       (`src/core/email/pdf-render.ts`).
+- [ ] **P1** VBA Macros dialog (`<office-ui-vba-macros-dialog>`: Macro name, list, Macros in,
+      Description, Run, Edit, Create, Delete, Options; Step Into disabled with a reason, there is no
+      debugger): UI built, not wired. No product opens it yet: Excel's View > Macros still only
+      reports whether the workbook has macros (`src/ui/src/vba/macros-dialog.ts`).
+- [ ] **P1** VBA editor (`<office-ui-vba-editor>`: Project Explorer, highlighted code pane with
+      line numbers, procedure list, squiggles and error list, Find and Replace, insert, remove and
+      rename modules, undo and redo, Run Sub and Reset, Immediate window), the macro trust bar and
+      VBA `MsgBox` and `InputBox`: UI built, not wired. No product mounts them, there is no
+      debugger (breakpoints, stepping, Locals and Watch windows), and UserForms have no designer
+      (`src/ui/src/vba/`).
 
 ## Excel
 

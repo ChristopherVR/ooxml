@@ -1,0 +1,217 @@
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+	DIAGNOSTICS,
+	MODULE1,
+	demoHighlighter,
+	demoProcedures,
+	generateModule,
+} from '../__fixtures__/vba-fixtures';
+import { defineVbaCodePane, type OfficeUiVbaCodePane } from './code-pane';
+
+beforeAll(() => defineVbaCodePane());
+afterEach(() => document.body.replaceChildren());
+
+const key = (el: Element, k: string, init: KeyboardEventInit = {}) =>
+	el.dispatchEvent(
+		new KeyboardEvent('keydown', {
+			key: k,
+			bubbles: true,
+			composed: true,
+			cancelable: true,
+			...init,
+		}),
+	);
+
+function mount(source = MODULE1) {
+	const pane = document.createElement('office-ui-vba-code-pane') as OfficeUiVbaCodePane;
+	pane.label = 'Module1';
+	pane.value = source;
+	pane.highlighter = demoHighlighter;
+	pane.procedures = demoProcedures(source);
+	document.body.append(pane);
+	const root = pane.shadowRoot!;
+	const area = root.querySelector('textarea')!;
+	const changes: string[] = [];
+	pane.addEventListener('office-vba-code-change', (event) =>
+		changes.push((event as CustomEvent<{ source: string }>).detail.source),
+	);
+	/** Type `text` at the caret the way the browser does: keydown, new value, input. */
+	const type = (text: string) => {
+		key(area, text);
+		const { selectionStart: from, selectionEnd: to, value } = area;
+		area.value = value.slice(0, from) + text + value.slice(to);
+		area.setSelectionRange(from + text.length, from + text.length);
+		area.dispatchEvent(
+			new InputEvent('input', { inputType: 'insertText', data: text, bubbles: true }),
+		);
+	};
+	const lines = () => [...root.querySelectorAll('.line')].map((line) => line.textContent);
+	return { pane, root, area, changes, type, lines };
+}
+
+describe('office-ui-vba-code-pane', () => {
+	it('draws numbered, highlighted lines under a labelled textarea', () => {
+		const { root, area, lines } = mount();
+		expect(area.value).toBe(MODULE1.replace(/\r\n/g, '\n'));
+		expect(area.getAttribute('aria-label')).toBe('Module1 (Code)');
+		expect(root.getElementById(area.getAttribute('aria-describedby')!)?.textContent).toContain(
+			'Escape',
+		);
+		expect(lines()[3]).toBe('Public Sub Hello()');
+		expect(root.querySelectorAll('.number')[0]?.textContent).toBe('1');
+		expect(root.querySelector('.line .t-keyword')?.textContent).toBe('Option');
+		expect(root.querySelector('.line .t-header')?.textContent).toBe(
+			'Attribute VB_Name = "Module1"',
+		);
+		expect(root.querySelector('.line .t-comment')).toBeNull();
+	});
+
+	it('keeps the line endings it was given and reports edits', () => {
+		const { pane, area, changes, type } = mount();
+		area.setSelectionRange(0, 0);
+		type("'");
+		expect(pane.value.startsWith("'Attribute")).toBe(true);
+		expect(pane.value).toContain('\r\n');
+		expect(changes.at(-1)).toBe(pane.value);
+	});
+
+	it('undoes a typing run in one step and redoes it', () => {
+		const { pane, area, type } = mount('Sub A()\nEnd Sub');
+		area.setSelectionRange(7, 7);
+		type(' ');
+		type("'");
+		type('x');
+		expect(pane.value).toBe("Sub A() 'x\nEnd Sub");
+		key(area, 'z', { ctrlKey: true });
+		expect(pane.value).toBe('Sub A()\nEnd Sub');
+		expect(area.selectionStart).toBe(7);
+		key(area, 'y', { ctrlKey: true });
+		expect(pane.value).toBe("Sub A() 'x\nEnd Sub");
+		area.dispatchEvent(
+			new InputEvent('beforeinput', { inputType: 'historyUndo', cancelable: true, bubbles: true }),
+		);
+		expect(pane.value).toBe('Sub A()\nEnd Sub');
+		expect(pane.canRedo).toBe(true);
+	});
+
+	it('indents with Tab, outdents with Shift+Tab and lets Escape then Tab leave', () => {
+		const { pane, area } = mount('Sub A()\nx\nEnd Sub');
+		area.setSelectionRange(8, 8);
+		expect(key(area, 'Tab')).toBe(false);
+		expect(pane.value).toBe('Sub A()\n    x\nEnd Sub');
+		key(area, 'Tab', { shiftKey: true });
+		expect(pane.value).toBe('Sub A()\nx\nEnd Sub');
+		expect(key(area, 'Escape')).toBe(false);
+		expect(key(area, 'Tab')).toBe(true);
+		expect(pane.value).toBe('Sub A()\nx\nEnd Sub');
+	});
+
+	it('keeps the indentation on Enter', () => {
+		const { pane, area } = mount('Sub A()\n    x = 1\nEnd Sub');
+		area.setSelectionRange(17, 17);
+		key(area, 'Enter');
+		expect(pane.value).toBe('Sub A()\n    x = 1\n    \nEnd Sub');
+		expect(area.selectionStart).toBe(22);
+	});
+
+	it('changes nothing when read-only', () => {
+		const { pane, root, area } = mount('Sub A()\nEnd Sub');
+		pane.readOnly = true;
+		expect(area.readOnly).toBe(true);
+		area.setSelectionRange(0, 0);
+		expect(key(area, 'Tab')).toBe(true);
+		pane.replace(0, 0, 'x');
+		expect(pane.value).toBe('Sub A()\nEnd Sub');
+		expect(root.querySelector('.read-only')?.textContent).toBe(
+			'Read-only: the code cannot be changed.',
+		);
+	});
+
+	it('draws squiggles under diagnostics', () => {
+		const { pane, root } = mount();
+		pane.diagnostics = DIAGNOSTICS;
+		const error = root.querySelector('.sq-error');
+		expect(error?.textContent).toBe('=');
+		expect(root.querySelector('.sq-warning')?.textContent).toBe('x');
+	});
+
+	it('finds and replaces within the module, as one undo step', () => {
+		const { pane, root, area } = mount('Dim total\ntotal = total + 1\nDebug.Print Total');
+		key(area, 'h', { ctrlKey: true });
+		const query = root.querySelector('.find-query') as HTMLInputElement;
+		expect(root.activeElement).toBe(query);
+		query.value = 'total';
+		query.dispatchEvent(new Event('input', { bubbles: true }));
+		expect(root.querySelector('#find-status')?.textContent).toBe('1 of 4');
+		expect(root.querySelectorAll('.find-match')).toHaveLength(4);
+		key(query, 'Enter');
+		expect(root.querySelector('#find-status')?.textContent).toBe('2 of 4');
+		expect(area.value.slice(area.selectionStart, area.selectionEnd)).toBe('total');
+		const caseBox = root.querySelectorAll<HTMLInputElement>('.find input[type="checkbox"]')[0]!;
+		caseBox.checked = true;
+		caseBox.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(root.querySelector('#find-status')?.textContent).toMatch(/of 3$/);
+		const replacement = root.querySelector('.find-replacement') as HTMLInputElement;
+		replacement.value = 'sum';
+		replacement.dispatchEvent(new Event('input', { bubbles: true }));
+		(root.querySelector('[data-action="replace-all"]') as HTMLButtonElement).click();
+		expect(pane.value).toBe('Dim sum\nsum = sum + 1\nDebug.Print Total');
+		expect(root.querySelector('#find-status')?.textContent).toBe('3 replaced');
+		pane.undo();
+		expect(pane.value).toBe('Dim total\ntotal = total + 1\nDebug.Print Total');
+		key(query, 'Escape');
+		expect(root.querySelector('.find')).toBeNull();
+	});
+
+	it('jumps to a procedure and follows the caret in the drop-down', () => {
+		const { pane, root, area } = mount();
+		const select = root.querySelector('select.procedure') as HTMLSelectElement;
+		expect([...select.options].map((o) => o.textContent)).toEqual([
+			'(Declarations)',
+			'Hello (Sub)',
+			'CountTo (Sub)',
+			'Broken (Sub)',
+		]);
+		select.value = '8';
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(pane.caret).toEqual({ line: 8, column: 1 });
+		expect(pane.currentProcedure?.name).toBe('CountTo');
+		expect(root.activeElement).toBe(area);
+		expect(root.querySelector('.position')?.textContent).toBe('Ln 8, Col 1');
+		expect(select.selectedOptions[0]?.textContent).toBe('CountTo (Sub)');
+	});
+
+	it('draws only a window of a 5,000-line module and highlights only that window', () => {
+		let longest = 0;
+		const pane = document.createElement('office-ui-vba-code-pane') as OfficeUiVbaCodePane;
+		pane.highlighter = (source) => {
+			longest = Math.max(longest, source.split('\n').length);
+			return demoHighlighter(source);
+		};
+		pane.value = generateModule(5000);
+		document.body.append(pane);
+		const root = pane.shadowRoot!;
+		expect(root.querySelectorAll('.line').length).toBeLessThan(200);
+		expect(longest).toBeLessThan(200);
+		pane.reveal(4000);
+		expect(root.querySelector('.number')?.textContent).not.toBe('1');
+		expect([...root.querySelectorAll('.number')].some((n) => n.textContent === '4000')).toBe(true);
+		const area = root.querySelector('textarea')!;
+		const { selectionStart: at, value } = area;
+		area.value = `${value.slice(0, at)}x${value.slice(at)}`;
+		area.setSelectionRange(at + 1, at + 1);
+		area.dispatchEvent(
+			new InputEvent('input', { inputType: 'insertText', data: 'x', bubbles: true }),
+		);
+		expect(pane.metrics.highlightLines).toBeLessThan(200);
+		expect(pane.metrics.inputMs).toBeGreaterThanOrEqual(0);
+		expect(pane.value.split('\n')).toHaveLength(5000);
+	});
+
+	it('speaks the locale', () => {
+		const { pane, root, area } = mount();
+		pane.locale = 'ko';
+		expect(area.getAttribute('aria-label')).toBe('Module1 (코드)');
+		expect(root.querySelector('select.procedure')?.getAttribute('aria-label')).toBe('프로시저');
+	});
+});

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>VBA elements</title>
+		<style>
+			body {
+				margin: 0;
+				font-family: system-ui, sans-serif;
+			}
+			#scope {
+				display: flex;
+				flex-direction: column;
+				min-height: 100vh;
+				background: var(--office-background, #fff);
+				color: var(--office-foreground, #1f2937);
+			}
+			.demo-bar {
+				display: flex;
+				gap: 8px;
+				padding: 8px 16px;
+			}
+			.editor-host {
+				height: 560px;
+				padding: 0 16px 16px;
+			}
+			#log {
+				margin: 0;
+				padding: 4px 16px;
+			}
+		</style>
+	</head>
+	<body>
+		<main id="scope" data-office-theme="light">
+			<h1 style="font-size: 16px; margin: 8px 16px">VBA elements</h1>
+			<p id="log" role="status"></p>
+		</main>
+		<script type="module" src="./demo.js"></script>
+	</body>
+</html>

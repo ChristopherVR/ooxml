@@ -47,47 +47,90 @@ export const chartFormatStringsStatic = {
 	},
 };
 
+/**
+ * The VBA entry (`ooxml-ui/vba`) builds on the shared dialogs, message bar and element base. It
+ * imports them from the `controls` entry, as an external, instead of bundling them: a VBA module
+ * bundled with the others would split their shared chunks into more, smaller files, and every
+ * entry that loads them would download more. Pure helpers (`registry`, `dialog/focus`) are copied.
+ */
+const VBA_SHARED = new Set([
+	'src/base',
+	'src/dialog/dialog',
+	'src/dialog/message-dialog',
+	'src/dialog/message-dialogs',
+	'src/notices/message-bar',
+]);
+export const vbaSharedControls = {
+	name: 'vba-shared-controls',
+	setup(build: { onResolve: Function }) {
+		build.onResolve({ filter: /^\.\.\// }, (args: { resolveDir: string; path: string }) => {
+			const target = relative(PACKAGE, resolve(args.resolveDir, args.path)).replaceAll('\\', '/');
+			return VBA_SHARED.has(target) ? { path: 'ooxml-ui/controls', external: true } : undefined;
+		});
+	},
+};
+
+const external = [/^ooxml-core(\/|$)/, /^ooxml-ui\/pptx(\/|$)/];
+
 // ESM only: custom elements need a browser (or a DOM) anyway. Declarations come from tsc
 // (tsconfig.build.json). The core package stays external: it is a real dependency.
-export default defineConfig({
-	entry: {
-		index: 'src/index.ts',
-		theme: 'src/theme.ts',
-		icons: 'src/icons.ts',
-		controls: 'src/controls.ts',
-		'chart-format-locales': 'src/chart/format-pane-locales/index.ts',
-		presence: 'src/presence.ts',
-		smartart: 'src/smartart.ts',
-		teams: 'src/teams/index.ts',
-		bindings: 'src/bindings/index.ts',
-		'bindings/react': 'src/bindings/react.ts',
-		'bindings/vue': 'src/bindings/vue.ts',
-		'bindings/solid': 'src/bindings/solid.ts',
-		suite: 'src/suite/index.ts',
-		xlsx: 'src/xlsx/index.ts',
-		docx: 'src/docx/index.ts',
-		'docx/editor': 'src/docx/editor.ts',
-		visio: 'src/visio/index.ts',
-		'parse-worker': 'src/visio/parse-worker.ts',
-		'clipboard-worker': 'src/visio/clipboard-worker.ts',
-		'stencil-worker': 'src/visio/stencil-worker.ts',
-		'xlsx-open-worker': 'src/xlsx/xlsx-open-worker.ts',
-		'xlsx-picture-compress-worker': 'src/xlsx/xlsx-picture-compress-worker.ts',
-		'mailings-recipient-worker': 'src/docx/mailings/mailings-recipient-worker.ts',
+export default defineConfig([
+	{
+		entry: {
+			index: 'src/index.ts',
+			theme: 'src/theme.ts',
+			icons: 'src/icons.ts',
+			controls: 'src/controls.ts',
+			'chart-format-locales': 'src/chart/format-pane-locales/index.ts',
+			presence: 'src/presence.ts',
+			smartart: 'src/smartart.ts',
+			teams: 'src/teams/index.ts',
+			bindings: 'src/bindings/index.ts',
+			'bindings/react': 'src/bindings/react.ts',
+			'bindings/vue': 'src/bindings/vue.ts',
+			'bindings/solid': 'src/bindings/solid.ts',
+			suite: 'src/suite/index.ts',
+			xlsx: 'src/xlsx/index.ts',
+			docx: 'src/docx/index.ts',
+			'docx/editor': 'src/docx/editor.ts',
+			visio: 'src/visio/index.ts',
+			'parse-worker': 'src/visio/parse-worker.ts',
+			'clipboard-worker': 'src/visio/clipboard-worker.ts',
+			'stencil-worker': 'src/visio/stencil-worker.ts',
+			'xlsx-open-worker': 'src/xlsx/xlsx-open-worker.ts',
+			'xlsx-picture-compress-worker': 'src/xlsx/xlsx-picture-compress-worker.ts',
+			'mailings-recipient-worker': 'src/docx/mailings/mailings-recipient-worker.ts',
+		},
+		outDir: 'dist',
+		tsconfig: 'tsconfig.build.json',
+		format: ['esm'],
+		dts: false,
+		esbuildPlugins: [rawCss, chartFormatStringsStatic],
+		// Shared helpers (registry, styles, icons) would otherwise be duplicated per entry, which
+		// would break the idempotent registration across entries.
+		splitting: true,
+		clean: false,
+		treeshake: true,
+		platform: 'browser',
+		external,
+		esbuildOptions(options) {
+			options.minifySyntax = true;
+		},
 	},
-	outDir: 'dist',
-	tsconfig: 'tsconfig.build.json',
-	format: ['esm'],
-	dts: false,
-	esbuildPlugins: [rawCss, chartFormatStringsStatic],
-	// Shared helpers (registry, styles, icons) would otherwise be duplicated per entry, which
-	// would break the idempotent registration across entries.
-	splitting: true,
-	clean: false,
-	treeshake: true,
-	platform: 'browser',
-	external: [/^ooxml-core(\/|$)/, /^ooxml-ui\/pptx(\/|$)/],
-	esbuildOptions(options) {
-		options.minifySyntax = true;
+	{
+		entry: { vba: 'src/vba/index.ts' },
+		outDir: 'dist',
+		tsconfig: 'tsconfig.build.json',
+		format: ['esm'],
+		dts: false,
+		esbuildPlugins: [rawCss, vbaSharedControls],
+		splitting: false,
+		clean: false,
+		treeshake: true,
+		platform: 'browser',
+		external: [...external, 'ooxml-ui/controls'],
+		esbuildOptions(options) {
+			options.minifySyntax = true;
+		},
 	},
-});
+]);

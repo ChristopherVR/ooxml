@@ -140,7 +140,15 @@ export type {
 	OfficeMessageDialogResult,
 	OfficeMessageDialogTone,
 } from './dialog/message-dialog';
-export { alertDialog, confirmDialog, promptDialog } from './dialog/message-dialogs';
+export {
+	alertDialog,
+	confirmDialog,
+	promptDialog,
+	queueMessageDialog,
+	type QueuedMessageDialog,
+} from './dialog/message-dialogs';
+// The element base, for entries built on the controls (`ooxml-ui/vba` imports it from here).
+export { OfficeElement, controlStyles, flag } from './base';
 export { OfficeUiShareDialog, type OfficeShareStartEvent } from './dialog/share-dialog';
 export {
 	SHARE_DIALOG_LABELS,
