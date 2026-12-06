@@ -4,7 +4,6 @@ import type { Comment, DocumentModel } from 'ooxml-core/docx';
 import type { WordYjsCollaboration } from 'ooxml-core/docx/ui';
 import {
 	forcesTrackChanges,
-	resolveTablePropertyChanges,
 	toggleTrackChanges,
 	type ResolveOutsideDocument,
 	commentThreadsFromDoc,
@@ -32,6 +31,7 @@ import {
 } from './review-commands';
 import type { RibbonAction } from './ribbon';
 import { patchTableNode } from './table-tab-edits';
+import { resolveTablePropertyChanges } from './review-table-properties';
 
 /** Narrow view of the host element `ReviewController` needs; keeps component.ts's own diff small. */
 export interface ReviewHost {

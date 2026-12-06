@@ -1,7 +1,11 @@
 import type { Node } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
-import type { DocumentModel, Table } from '../model';
-import { resolveTablePropertyRevisions, tablePropertyRevisions } from '../property-revisions';
+import {
+	resolveTablePropertyRevisions,
+	tablePropertyRevisions,
+	type DocumentModel,
+	type Table,
+} from 'ooxml-core/docx';
 
 /** Writes a resolved table's properties onto its editor node (the host's table patcher). */
 export type TableNodePatcher = (tr: Transaction, pos: number, node: Node, table: Table) => void;

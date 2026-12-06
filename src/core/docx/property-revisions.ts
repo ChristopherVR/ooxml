@@ -51,7 +51,7 @@ export const CELL_PROPERTY_KEYS = [
  * Word writes only the section properties it changed into `w:sectPrChange` (and restores only
  * those on rejection), so a section snapshot restores the fields of the elements it holds.
  */
-const SECTION_ELEMENT_KEYS: Record<string, readonly (keyof SectionProperties)[]> = {
+export const SECTION_ELEMENT_KEYS: Record<string, readonly (keyof SectionProperties)[]> = {
 	type: ['type'],
 	pgSz: ['pageWidthTwips', 'pageHeightTwips', 'orientation'],
 	pgMar: [
@@ -76,19 +76,14 @@ const SECTION_ELEMENT_KEYS: Record<string, readonly (keyof SectionProperties)[]>
 	footnoteColumns: ['footnoteColumns'],
 };
 
-/** The margins a `w:pgMar` snapshot states: an attribute it leaves out is not restored. */
-const MARGIN_ATTRIBUTES: Record<string, keyof SectionProperties> = {
-	top: 'marginTopTwips',
-	right: 'marginRightTwips',
-	bottom: 'marginBottomTwips',
-	left: 'marginLeftTwips',
-	header: 'headerDistanceTwips',
-	footer: 'footerDistanceTwips',
-	gutter: 'gutterTwips',
-};
+/**
+ * The `w:pgMar` attributes of the margin keys above, in their order: a margin the snapshot leaves
+ * out is not restored.
+ */
+const MARGIN_ATTRIBUTES = ['top', 'right', 'bottom', 'left', 'header', 'footer', 'gutter'];
 const marginKeys = (element: XmlElement) =>
-	Object.entries(MARGIN_ATTRIBUTES).flatMap(([attribute, key]) =>
-		element.hasAttributeNS(WORD_NS, attribute) ? [key] : [],
+	(SECTION_ELEMENT_KEYS.pgMar ?? []).filter((_key, index) =>
+		element.hasAttributeNS(WORD_NS, MARGIN_ATTRIBUTES[index]!),
 	);
 
 const withoutDeclaration = (xml: string) => xml.replace(/^<\?xml[^>]*\?>\s*/, '');
@@ -118,70 +113,58 @@ function assign<T extends object>(target: T, keys: readonly (keyof T)[], prior: 
 		else target[key] = structuredClone(prior[key]) as T[keyof T];
 }
 
-const recorded = (revision: Revision | undefined) =>
-	revision?.previousProperties ? structuredClone(revision.previousProperties) : undefined;
+const recorded = <T>(revision: Revision | undefined) =>
+	revision?.previousProperties
+		? (structuredClone(revision.previousProperties) as Partial<T>)
+		: undefined;
+
+/** Reads a snapshot with the ordinary table reader, `wrap` placing it in a table. */
+function fromSnapshot<T>(
+	revision: Revision | undefined,
+	wrap: (xml: string) => string,
+	read: (table: Table) => T | undefined,
+): T | undefined {
+	const xml = revision?.previousPropertiesXml;
+	const table = xml ? snapshotTable(wrap(withoutDeclaration(xml))) : undefined;
+	return table && read(table);
+}
+const inTable = (xml: string) => `${xml}<w:tr>${EMPTY_CELL}</w:tr>`;
+const inRow = (xml: string) => `<w:tr>${xml}${EMPTY_CELL}</w:tr>`;
+const firstRow = (table: Table): TableRowProperties => table.rowProperties?.[0] ?? {};
 
 /** The table-level properties before a `w:tblPrChange`, or undefined when unreadable. */
-export function priorTableProperties(revision: Revision | undefined): Partial<Table> | undefined {
-	const fields = recorded(revision);
-	if (fields) return fields as Partial<Table>;
-	const xml = revision?.previousPropertiesXml;
-	const table = xml && snapshotTable(`${withoutDeclaration(xml)}<w:tr>${EMPTY_CELL}</w:tr>`);
-	return table ? pick(table, TABLE_PROPERTY_KEYS) : undefined;
-}
+export const priorTableProperties = (revision: Revision | undefined) =>
+	recorded<Table>(revision) ??
+	fromSnapshot(revision, inTable, (table) => pick(table, TABLE_PROPERTY_KEYS));
 
 /** The row properties before a `w:trPrChange`. */
-export function priorRowProperties(
-	revision: Revision | undefined,
-): Partial<TableRowProperties> | undefined {
-	const fields = recorded(revision);
-	if (fields) return fields as Partial<TableRowProperties>;
-	const xml = revision?.previousPropertiesXml;
-	const table = xml && snapshotTable(`<w:tr>${withoutDeclaration(xml)}${EMPTY_CELL}</w:tr>`);
-	return table ? pick(table.rowProperties?.[0] ?? {}, ROW_PROPERTY_KEYS) : undefined;
-}
+export const priorRowProperties = (revision: Revision | undefined) =>
+	recorded<TableRowProperties>(revision) ??
+	fromSnapshot(revision, inRow, (table) => pick(firstRow(table), ROW_PROPERTY_KEYS));
 
 /** The row's table-property exceptions before a `w:tblPrExChange`. */
-export function priorRowExceptions(
-	revision: Revision | undefined,
-): Pick<TableRowProperties, 'tableOverrides'> | undefined {
-	const xml = revision?.previousPropertiesXml;
-	const table = xml
-		? snapshotTable(`<w:tr>${withoutDeclaration(xml)}${EMPTY_CELL}</w:tr>`)
-		: undefined;
-	return table ? pick(table.rowProperties?.[0] ?? {}, ['tableOverrides']) : undefined;
-}
+export const priorRowExceptions = (revision: Revision | undefined) =>
+	fromSnapshot(revision, inRow, (table) => pick(firstRow(table), ['tableOverrides']));
 
 /** The cell properties before a `w:tcPrChange`. */
-export function priorCellProperties(
-	revision: Revision | undefined,
-): Partial<TableCell> | undefined {
-	const fields = recorded(revision);
-	if (fields) return fields as Partial<TableCell>;
-	const xml = revision?.previousPropertiesXml;
-	const table = xml
-		? snapshotTable(`<w:tr><w:tc>${withoutDeclaration(xml)}<w:p/></w:tc></w:tr>`)
-		: undefined;
-	const cell = table?.rows[0]?.[0];
-	return cell ? pick(cell, CELL_PROPERTY_KEYS) : undefined;
-}
+export const priorCellProperties = (revision: Revision | undefined) =>
+	recorded<TableCell>(revision) ??
+	fromSnapshot(
+		revision,
+		(xml) => `<w:tr><w:tc>${xml}<w:p/></w:tc></w:tr>`,
+		(table) => table.rows[0]?.[0] && pick(table.rows[0][0], CELL_PROPERTY_KEYS),
+	);
 
 /** The grid widths before a `w:tblGridChange`. */
-export function priorGrid(revision: Revision | undefined): Table['grid'] | undefined {
-	const fields = recorded(revision);
-	if (fields) return (fields as Partial<Table>).grid;
-	const xml = revision?.previousPropertiesXml;
-	return xml
-		? snapshotTable(`${withoutDeclaration(xml)}<w:tr>${EMPTY_CELL}</w:tr>`)?.grid
-		: undefined;
-}
+export const priorGrid = (revision: Revision | undefined) =>
+	recorded<Table>(revision)?.grid ?? fromSnapshot(revision, inTable, (table) => table.grid);
 
 /** The section fields a `w:sectPrChange` restores, keyed as the model holds them. */
 export function priorSectionProperties(
 	revision: Revision | undefined,
 ): Partial<SectionProperties> | undefined {
-	const fields = recorded(revision);
-	if (fields) return fields as Partial<SectionProperties>;
+	const fields = recorded<SectionProperties>(revision);
+	if (fields) return fields;
 	const xml = revision?.previousPropertiesXml;
 	if (!xml) return undefined;
 	try {

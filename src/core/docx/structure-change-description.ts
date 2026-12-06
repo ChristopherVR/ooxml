@@ -129,6 +129,19 @@ export function describeCellFormatChange(cell: TableCell): string[] | undefined 
 	return items.length ? items : ['Cell properties'];
 }
 
+/** Section lengths in the order Word's FormatDescription names them. */
+const SECTION_LENGTHS: [keyof SectionProperties, string][] = [
+	['marginTopTwips', 'Top'],
+	['marginBottomTwips', 'Bottom'],
+	['marginLeftTwips', 'Left'],
+	['marginRightTwips', 'Right'],
+	['gutterTwips', 'Gutter'],
+	['headerDistanceTwips', 'Header distance'],
+	['footerDistanceTwips', 'Footer distance'],
+	['pageWidthTwips', 'Width'],
+	['pageHeightTwips', 'Height'],
+];
+
 /**
  * The items of a section's property change (`w:sectPrChange`) in Word's wording ("Top: 1.39\"",
  * "Width: 11\"", "Vertical Alignment: Center"), or undefined when it has none. Word's snapshot
@@ -141,18 +154,8 @@ export function describeSectionFormatChange(section: SectionProperties): string[
 	if (prior) {
 		const changed = (key: keyof SectionProperties) =>
 			key in prior && !same(prior[key] ?? null, section[key] ?? null);
-		const length = (key: keyof SectionProperties, label: string) => {
+		for (const [key, label] of SECTION_LENGTHS)
 			if (changed(key)) items.push(`${label}: ${inches(Number(section[key] ?? 0))}`);
-		};
-		length('marginTopTwips', 'Top');
-		length('marginBottomTwips', 'Bottom');
-		length('marginLeftTwips', 'Left');
-		length('marginRightTwips', 'Right');
-		length('gutterTwips', 'Gutter');
-		length('headerDistanceTwips', 'Header distance');
-		length('footerDistanceTwips', 'Footer distance');
-		length('pageWidthTwips', 'Width');
-		length('pageHeightTwips', 'Height');
 		if (changed('type')) items.push(`Section start: ${title(section.type)}`);
 		if (changed('columns')) items.push(`Columns: ${section.columns.count}`);
 		if (changed('verticalAlign'))

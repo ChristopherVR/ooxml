@@ -1,7 +1,7 @@
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { DocAttrStep, type Step } from 'prosemirror-transform';
 import type { Revision, SectionProperties } from '../model';
-import { priorSectionProperties } from '../property-revisions';
+import { priorSectionProperties, SECTION_ELEMENT_KEYS } from '../property-revisions';
 
 /** Document attributes a page setup change writes along with the section layout. */
 const PAGE_ATTRIBUTES = new Set([
@@ -16,27 +16,7 @@ const PAGE_ATTRIBUTES = new Set([
 	'evenAndOddHeaders',
 ]);
 /** Section fields whose changes Word records as a section property revision. */
-const TRACKED = [
-	'type',
-	'pageWidthTwips',
-	'pageHeightTwips',
-	'orientation',
-	'marginTopTwips',
-	'marginRightTwips',
-	'marginBottomTwips',
-	'marginLeftTwips',
-	'headerDistanceTwips',
-	'footerDistanceTwips',
-	'gutterTwips',
-	'columns',
-	'verticalAlign',
-	'titlePage',
-	'lineNumbering',
-	'lineNumberSettings',
-	'pageNumbering',
-	'pageBorders',
-	'documentLineGrid',
-] as const satisfies readonly (keyof SectionProperties)[];
+const TRACKED = Object.values(SECTION_ELEMENT_KEYS).flat();
 
 const parse = (json: unknown): SectionProperties[] =>
 	typeof json === 'string' ? (JSON.parse(json) as SectionProperties[]) : [];

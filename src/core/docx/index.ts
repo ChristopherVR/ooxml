@@ -194,7 +194,9 @@ export {
 	rejectAllRevisions,
 	rejectRevision,
 	type RevisionEntry,
+	type RevisionFilter,
 } from './revision-commands';
+export { resolveTablePropertyRevisions, tablePropertyRevisions } from './property-revisions';
 export {
 	compareDocuments,
 	UNCOMPARED_DOCUMENT_PARTS,

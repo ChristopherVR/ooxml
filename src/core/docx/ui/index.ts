@@ -41,7 +41,6 @@ export * from './review-schema';
 export * from './review-settings';
 export * from './command-history';
 export * from './review-commands';
-export * from './review-table-properties';
 export { formattingRevision } from './review-formatting';
 export { paragraphFormattingRevision } from './review-paragraph-formatting';
 export * from './track-changes-mode';
