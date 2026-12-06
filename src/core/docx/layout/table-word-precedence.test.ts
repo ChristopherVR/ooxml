@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadDocx, overridesTableStyleFontSizeAndJustification } from '../index';
 import { adaptDocumentModel } from './adapter';
+import { layoutDocumentModel } from './layout';
+import type { LayoutTableBox } from './result';
 import type { LayoutTable } from './input';
 import { strongerBorder } from './adapt-table';
 
@@ -121,5 +123,27 @@ describe('overrideTableStyleFontSizeAndJustification', () => {
 		expect(
 			effective({ compatibilityMode: 14, overrideTableStyleFontSizeAndJustification: true }),
 		).toBe(true);
+	});
+});
+
+async function laidOut(name: string): Promise<LayoutTableBox> {
+	const { model } = await loadDocx(new Uint8Array(readFileSync(new URL(`${name}.docx`, root))));
+	const result = layoutDocumentModel(model, {
+		widthOf: (text) => text.length * 7,
+		lineHeightOf: () => 18,
+	});
+	const table = result.pages[0]!.columns[0]!.blocks.find(
+		(block): block is LayoutTableBox => block.kind === 'table',
+	);
+	if (!table) throw new Error(`${name} has no table`);
+	return table;
+}
+
+describe('table text against its borders, measured against Word', () => {
+	it("s18: every cell's text sits below the row's widest top edge", async () => {
+		// Word: c10, c11 and c12 share a baseline under the 3 pt edge, though c11's own edge is 1.5 pt.
+		const row = (await laidOut('s18-direct-cell-vs-cond-cell')).rows[1]!;
+		const tops = row.cells.map((cell) => cell[0]!.yPx);
+		expect(new Set(tops).size).toBe(1);
 	});
 });

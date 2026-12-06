@@ -131,10 +131,11 @@ export function layoutRow(
 						? defaultMark.contentHeightPx + defaultMark.spacingBeforePx + defaultMark.spacingAfterPx
 						: 0,
 				);
-	const topBorder =
-		frameBorders && rowMinHeight
-			? Math.max(0, ...row.cells.map((cell) => cell.borders?.top?.widthPx ?? 0))
-			: 0;
+	// Word sets the text of every cell below the row's widest top edge (measured, s18).
+	const rowTopBorder = frameBorders
+		? Math.max(0, ...row.cells.map((cell) => cell.borders?.top?.widthPx ?? 0))
+		: 0;
+	const topBorder = rowMinHeight ? rowTopBorder : 0;
 	// Word places text below the row's largest top and bottom cell margins.
 	const topMargin = Math.max(0, ...row.cells.map((cell) => cell.padding?.top ?? 0));
 	const bottomMargin = Math.max(0, ...row.cells.map((cell) => cell.padding?.bottom ?? 0));
@@ -164,7 +165,7 @@ export function layoutRow(
 		const top = margins.top + (cell.borders?.top?.widthPx ?? 0);
 		const padding = frameBorders
 			? {
-					top: margins.top + (rowMinHeight ? topBorder : (cell.borders?.top?.widthPx ?? 0)),
+					top: margins.top + rowTopBorder,
 					bottom: margins.bottom,
 					left: borderedCellLeftInset(margins.left, leftBorder),
 					right: Math.max(margins.right, rightBorder / 2) - rightBorder / 2,
