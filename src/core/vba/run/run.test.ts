@@ -1,0 +1,353 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { startVbaWorker, type VbaWorkerEndpoint } from '../worker/session';
+import { VbaHostError, VbaHostObjects } from './host-objects';
+import type { VbaPageMessage, VbaRunModule } from './protocol';
+import { VbaRunner, type VbaRunnerOptions, type VbaWorkerChannel } from './runner';
+import type { VbaWireValue } from './wire';
+
+const runners: VbaRunner[] = [];
+afterEach(() => {
+	for (const runner of runners.splice(0)) runner.dispose();
+});
+
+/** A Worker session on the other end of a MessageChannel, in this thread. */
+function channel(started: { count: number }): VbaWorkerChannel {
+	started.count++;
+	const { port1, port2 } = new MessageChannel();
+	startVbaWorker(port2 as unknown as VbaWorkerEndpoint);
+	return {
+		postMessage: (message: VbaPageMessage) => port1.postMessage(message),
+		onMessage(listener) {
+			const handler = (event: MessageEvent) => listener(event.data);
+			port1.addEventListener('message', handler);
+			port1.start();
+			return () => port1.removeEventListener('message', handler);
+		},
+		terminate() {
+			port1.close();
+			port2.close();
+		},
+	};
+}
+
+function runner(options: Partial<VbaRunnerOptions> = {}, started = { count: 0 }): VbaRunner {
+	const created = new VbaRunner({ start: () => channel(started), ...options });
+	runners.push(created);
+	return created;
+}
+
+const std = (source: string, name = 'Module1'): VbaRunModule => ({
+	name,
+	kind: 'standard',
+	source,
+});
+const str = (v: string): VbaWireValue => ({ t: 'string', v });
+const CRLF = String.fromCharCode(13, 10);
+
+describe('VbaRunner with the Worker session', () => {
+	it('loads, lists procedures and runs a function with arguments', async () => {
+		const r = runner();
+		const loaded = await r.load({
+			modules: [
+				std(
+					'Public Function Twice(x As Long) As Long\r\nTwice = x * 2\r\nEnd Function\r\nSub Hello()\r\nEnd Sub\r\n',
+				),
+			],
+		});
+		expect(loaded.diagnostics).toEqual([]);
+		expect(loaded.procedures.map((p) => [p.name, p.isMacro])).toEqual([
+			['Twice', false],
+			['Hello', true],
+		]);
+		const result = await r.run('Module1.Twice', [{ t: 'long', v: 21 }]);
+		expect(result).toMatchObject({ status: 'completed', ok: true, value: { t: 'long', v: 42 } });
+	});
+
+	it('reports compile errors as diagnostics with positions', async () => {
+		const r = runner();
+		const loaded = await r.load({ modules: [std('Sub Broken()\r\nIf Then\r\nEnd Sub\r\n')] });
+		expect(loaded.diagnostics.length).toBeGreaterThan(0);
+		expect(loaded.diagnostics[0]).toMatchObject({ module: 'Module1', severity: 'error', line: 2 });
+		expect((await r.run('Broken')).status).toBe('compile');
+	});
+
+	it('sends Debug.Print, MsgBox and InputBox to the page', async () => {
+		const printed: string[] = [];
+		const asked: string[] = [];
+		const r = runner({
+			debug: (text) => printed.push(text),
+			ui: {
+				msgBox: (prompt, buttons) => (asked.push(`${prompt}:${buttons}`), 6),
+				inputBox: (prompt, _title, def) => (asked.push(`${prompt}:${def}`), 'typed'),
+			},
+		});
+		await r.load({
+			modules: [
+				std(
+					'Function Ask() As String\r\nDim b As Integer\r\nb = MsgBox("Go?", vbYesNo)\r\nDebug.Print "button"; b\r\nAsk = InputBox("Name", "T", "x")\r\nEnd Function\r\n',
+				),
+			],
+		});
+		const result = await r.run('Ask');
+		expect(result.value).toEqual(str('typed'));
+		expect(asked).toEqual(['Go?:4', 'Name:x']);
+		expect(printed.join('')).toMatch(/button\s*6/);
+	});
+
+	it('raises 445 for dialogs when the page has none', async () => {
+		const r = runner();
+		await r.load({ modules: [std('Sub M()\r\nMsgBox "x"\r\nEnd Sub\r\n')] });
+		const result = await r.run('M');
+		expect(result).toMatchObject({ status: 'runtime', error: { number: 445 } });
+	});
+
+	it('proxies host objects through the allow-listed surface', async () => {
+		const objects = new VbaHostObjects();
+		objects.defineClass({
+			name: 'Sheet',
+			defaultMember: 'Cell',
+			members: [
+				{ name: 'Name', get: true, let: true },
+				{ name: 'Cell', get: true, let: true, params: ['Row'], required: 1 },
+				{ name: 'Clear', call: true },
+			],
+		});
+		const cells = new Map<number, VbaWireValue>();
+		let name = 'Sheet1';
+		let cleared = 0;
+		const sheet = objects.add('Sheet', {
+			get: (member, args) =>
+				member === 'Name'
+					? str(name)
+					: (cells.get(Number((args[0] as { v: number }).v)) ?? { t: 'empty' }),
+			let: (member, args, value) => {
+				if (member === 'Name') name = (value as { v: string }).v;
+				else cells.set(Number((args[0] as { v: number }).v), value);
+			},
+			call: () => {
+				cleared++;
+				return undefined;
+			},
+		});
+		const r = runner({ objects });
+		await r.load({
+			modules: [
+				std(
+					'Function Go() As String\r\nSheet.Name = "Data"\r\nSheet.Cell(1) = 5\r\nSheet(2) = Sheet.Cell(1) + 1\r\nSheet.Clear\r\nGo = Sheet.Name & Sheet(2)\r\nEnd Function\r\nSub Bad()\r\nSheet.Delete\r\nEnd Sub\r\n',
+				),
+			],
+			globals: [{ name: 'Sheet', object: sheet }],
+		});
+		expect((await r.run('Go')).value).toEqual(str('Data6'));
+		expect(cleared).toBe(1);
+		expect(await r.run('Bad')).toMatchObject({ status: 'runtime', error: { number: 438 } });
+	});
+
+	it('turns handler errors into VBA errors', async () => {
+		const objects = new VbaHostObjects();
+		objects.defineClass({
+			name: 'App',
+			members: [
+				{ name: 'Fail', call: true },
+				{ name: 'Boom', call: true },
+			],
+		});
+		const app = objects.add('App', {
+			call: (member) => {
+				if (member === 'Fail') throw new VbaHostError(1004, 'Application-defined error');
+				throw new Error('secret internals');
+			},
+		});
+		const r = runner({ objects });
+		await r.load({
+			modules: [
+				std(
+					'Function T() As String\r\nOn Error Resume Next\r\nApp.Fail\r\nT = Err.Number & ":" & Err.Description\r\nErr.Clear\r\nApp.Boom\r\nT = T & "|" & Err.Number & ":" & Err.Description\r\nEnd Function\r\n',
+				),
+			],
+			globals: [{ name: 'App', object: app }],
+		});
+		expect((await r.run('T')).value).toEqual(
+			str('1004:Application-defined error|440:Automation error'),
+		);
+	});
+
+	it('fires document events and returns ByRef arguments', async () => {
+		const objects = new VbaHostObjects();
+		objects.defineClass({ name: 'Workbook', members: [{ name: 'Name', get: true }] });
+		const book = objects.add('Workbook', { get: () => str('Book1') });
+		const r = runner({ objects });
+		await r.load({
+			documentObjects: [{ module: 'ThisWorkbook', object: book }],
+			modules: [
+				{
+					name: 'ThisWorkbook',
+					kind: 'document',
+					source:
+						'Private Sub Workbook_BeforeClose(Cancel As Boolean)\r\nCancel = True\r\nEnd Sub\r\n',
+				},
+			],
+		});
+		const result = await r.fireEvent('ThisWorkbook', 'BeforeClose', [{ t: 'boolean', v: false }]);
+		expect(result.ok).toBe(true);
+		expect(result.args).toEqual([{ t: 'boolean', v: true }]);
+	});
+
+	it('runs Immediate code against a fresh copy of the project', async () => {
+		const printed: string[] = [];
+		const r = runner({ debug: (text) => printed.push(text) });
+		await r.load({
+			modules: [std('Public Count As Long\r\nSub Bump()\r\nCount = Count + 1\r\nEnd Sub\r\n')],
+		});
+		await r.run('Bump');
+		expect((await r.immediate('Bump\n?Count * 10')).ok).toBe(true);
+		expect(printed.join('')).toMatch(/10/);
+		expect((await r.immediate('End Sub\nSub X()')).status).toBe('compile');
+	});
+
+	it('keeps module state between runs until reset', async () => {
+		const r = runner();
+		await r.load({
+			modules: [
+				std(
+					'Dim n As Long\r\nFunction Next1() As Long\r\nn = n + 1\r\nNext1 = n\r\nEnd Function\r\n',
+				),
+			],
+		});
+		await r.run('Next1');
+		expect((await r.run('Next1')).value).toEqual({ t: 'long', v: 2 });
+		await r.reset();
+		expect((await r.run('Next1')).value).toEqual({ t: 'long', v: 1 });
+	});
+
+	it('stops a run past its step limit', async () => {
+		const r = runner({ limits: { maxSteps: 10_000 } });
+		await r.load({ modules: [std('Sub Spin()\r\nDo\r\nLoop\r\nEnd Sub\r\n')] });
+		expect((await r.run('Spin')).status).toBe('limit');
+	});
+
+	it('stops a run past its compute time, not counting dialog waits', async () => {
+		const r = runner({
+			limits: { maxMillis: 150, graceMillis: 5000 },
+			ui: {
+				msgBox: () => new Promise((resolve) => setTimeout(() => resolve(1), 300)),
+				inputBox: () => null,
+			},
+		});
+		await r.load({
+			modules: [
+				std(
+					'Function Wait() As Long\r\nWait = MsgBox("slow")\r\nEnd Function\r\nSub Spin()\r\nDo\r\nLoop\r\nEnd Sub\r\n',
+				),
+			],
+		});
+		expect(await r.run('Wait')).toMatchObject({ status: 'completed', value: { t: 'long', v: 1 } });
+		expect(await r.run('Spin')).toMatchObject({ status: 'limit' });
+	});
+
+	it('cancels a running macro', async () => {
+		const r = runner();
+		await r.load({ modules: [std('Sub Spin()\r\nDo\r\nDoEvents\r\nLoop\r\nEnd Sub\r\n')] });
+		const running = r.run('Spin');
+		setTimeout(() => r.cancel(), 50);
+		expect((await running).status).toBe('cancel');
+	});
+
+	it('stops a Worker that does not answer and starts another for the next run', async () => {
+		const started = { count: 0 };
+		let hang = true;
+		const r = new VbaRunner({
+			limits: { maxMillis: 50, graceMillis: 50 },
+			start: () => {
+				const real = channel(started);
+				return {
+					...real,
+					postMessage(message) {
+						if (hang && message.type === 'run') return;
+						real.postMessage(message);
+					},
+				};
+			},
+		});
+		runners.push(r);
+		await r.load({ modules: [std('Function One() As Long\r\nOne = 1\r\nEnd Function\r\n')] });
+		expect(await r.run('One')).toMatchObject({ status: 'stopped', ok: false });
+		hang = false;
+		expect(await r.run('One')).toMatchObject({ status: 'completed', value: { t: 'long', v: 1 } });
+		expect(started.count).toBe(2);
+	});
+
+	it('stops a Worker that sends a malformed message', async () => {
+		const started = { count: 0 };
+		let first = true;
+		const r = new VbaRunner({
+			start: () => {
+				const real = channel(started);
+				return {
+					...real,
+					onMessage(listener) {
+						return real.onMessage((data) => {
+							const message = data as { type: string };
+							if (message.type === 'result' && first) {
+								first = false;
+								listener({ type: 'result', id: 'x' });
+							} else listener(data);
+						});
+					},
+				};
+			},
+		});
+		runners.push(r);
+		await r.load({ modules: [std('Sub M()\r\nEnd Sub\r\n')] });
+		expect(await r.run('M')).toMatchObject({ status: 'stopped' });
+		expect(await r.run('M')).toMatchObject({ status: 'completed' });
+	});
+
+	it('refuses objects made by the macro on the way to the page', async () => {
+		const objects = new VbaHostObjects();
+		objects.defineClass({ name: 'App', members: [{ name: 'Take', call: true, params: ['X'] }] });
+		const app = objects.add('App', { call: () => undefined });
+		const r = runner({ objects });
+		await r.load({
+			modules: [std('Sub M()\r\nApp.Take New Collection\r\nEnd Sub\r\n')],
+			globals: [{ name: 'App', object: app }],
+		});
+		expect(await r.run('M')).toMatchObject({ status: 'runtime', error: { number: 445 } });
+	});
+
+	it('refuses what would leave the sandbox', async () => {
+		const r = runner();
+		const bodies: Record<string, string> = {
+			Dll: 'Debug.Print GetTickCount()',
+			Launch: 'Shell "calc.exe"',
+			WriteFile: 'Open "C:/x.txt" For Output As #1',
+			Remove: 'Kill "C:/x.txt"',
+			Com: 'Dim o: Set o = CreateObject("WScript.Shell")',
+			Http: 'Dim o: Set o = CreateObject("MSXML2.XMLHTTP")',
+			Files:
+				'Dim o: Set o = CreateObject("Scripting.FileSystemObject"): o.CreateTextFile "C:/x.txt"',
+			Registry: 'SaveSetting "a", "b", "c", "d"',
+		};
+		const source = [
+			'Private Declare PtrSafe Function GetTickCount Lib "kernel32" () As Long',
+			...Object.entries(bodies).flatMap(([name, body]) => [`Sub ${name}()`, body, 'End Sub']),
+		].join(CRLF);
+		await r.load({ modules: [std(source)] });
+		const numbers: Record<string, number | undefined> = {};
+		for (const name of Object.keys(bodies)) {
+			const result = await r.run(name);
+			numbers[name] = result.error?.number;
+			if (result.status === 'compile') throw new Error(result.error?.description);
+		}
+		expect(numbers).toEqual({
+			Dll: 445,
+			Launch: 445,
+			WriteFile: 445,
+			Remove: 445,
+			Com: 429,
+			Http: 429,
+			Files: 445,
+			Registry: 445,
+		});
+	});
+});

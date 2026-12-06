@@ -77,6 +77,26 @@ try {
 		assert(!/(?:from|require\()\s*['"]@christophervr\/ole2/.test(text), `${file} imports ole2`);
 	}
 	assert(!('@christophervr/ole2' in (manifest.dependencies ?? {})), 'ole2 must stay inlined');
+	// The VBA entries inline the interpreter (and the project model ole2's VBA codec): a page that
+	// never runs a macro installs neither, and the Worker script must be self-contained.
+	for (const file of [
+		'dist/vba/index.mjs',
+		'dist/vba/index.cjs',
+		'dist/vba/worker/index.mjs',
+		'dist/vba/worker/index.cjs',
+		'dist/vba/worker-source/index.mjs',
+	]) {
+		assert(files.has(file), `the package is missing ${file}`);
+		const text = await readFile(path.join(root, file), 'utf8');
+		assert(
+			!/(?:from|require\()\s*['"](?:@christophervr\/ole2|vba-interpreter)/.test(text),
+			`${file} imports ole2 or vba-interpreter`,
+		);
+	}
+	assert(
+		!('vba-interpreter' in (manifest.dependencies ?? {})),
+		'vba-interpreter must stay inlined',
+	);
 
 	await writeFile(
 		path.join(work, 'package.json'),

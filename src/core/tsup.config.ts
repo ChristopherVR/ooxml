@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, type Options } from 'tsup';
 import { withLazyEntries } from './scripts/lazy-entries';
 import { withSharedAreaEntries } from './scripts/shared-area-entries';
+import { vbaEntries, vbaOpcEntry, vbaWorkerSource } from './scripts/vba-entries';
 import { xlsxCjsLocaleImports, xlsxCommandLocales } from './scripts/xlsx-command-locales';
 
 const pdfEntries = {
@@ -653,6 +654,16 @@ const configs: Options[] = [
 		format: ['cjs'],
 		splitting: false,
 		esbuildPlugins: [sharedPdfWriter],
+	},
+	// VBA: the project model, the page's run protocol, the macro Worker and the Worker as script
+	// text (`scripts/vba-entries.ts`), each self-contained apart from the package transforms.
+	{
+		...shared,
+		entry: vbaEntries,
+		format: ['esm', 'cjs'],
+		splitting: false,
+		noExternal: [...shared.noExternal, /^vba-interpreter(?:\/|$)/],
+		esbuildPlugins: [vbaOpcEntry, vbaWorkerSource],
 	},
 ];
 

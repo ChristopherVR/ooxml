@@ -555,7 +555,7 @@
         "yjs": "^13.6.33",
       },
       "devDependencies": {
-        "@christophervr/ole2": "0.14.2",
+        "@christophervr/ole2": "0.15.0",
         "@modelcontextprotocol/sdk": "^1.32.2",
         "@napi-rs/canvas": "^1.2.1",
         "@types/node": "^26.6.11",
@@ -567,6 +567,7 @@
         "tsup": "^9.0.0",
         "typescript": "^7.0.2",
         "unrun": "^0.3.1",
+        "vba-interpreter": "0.2.1",
         "vitest": "^5.1.2",
         "xml-crypto": "^6.4.0",
         "zod": "^4.6.7",
@@ -1845,7 +1846,7 @@
 
     "@cacheable/utils": ["@cacheable/utils@2.5.0", "", { "dependencies": { "hashery": "^1.5.1", "keyv": "^5.6.0" } }, "sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA=="],
 
-    "@christophervr/ole2": ["@christophervr/ole2@0.14.2", "", {}, "sha512-8qS4F8z2U0xxWLYl4CcnxW6p86DKfWE/g+xScABmekB1XZ13RGQDVSuvG/aot0aji77aBo3FzB+ByThID07h6A=="],
+    "@christophervr/ole2": ["@christophervr/ole2@0.15.0", "", {}, "sha512-54BKpgXVbPSIJdC7Is/rCyt7SyNh9PYFwW0XEiW0MP0c5nBl2u+jcDbmAxZ2lnz6suozIoG/ttUACHWRwrCDBw=="],
 
     "@christophervr/pptx-viewer": ["@christophervr/pptx-viewer@workspace:viewers/pptx/packages/cli"],
 
@@ -4012,6 +4013,8 @@
     "varint": ["varint@6.0.0", "", {}, "sha512-cXEIW6cfr15lFv563k4GuVuW/fiwjknytD37jIOLSdSWuOI6WnO/oKwmP2FQTU2l01LP8/M5TSAJpzUaGe3uWg=="],
 
     "vary": ["vary@1.1.2", "", {}, "sha512-BNGbWLfd0eUPabhkXUVm0j8uuvREyTh5ovRa/dyow/BqAbZJyC+5fU+IzQOzmAKzYqYRAISoRhdQr3eIZ/PXqg=="],
+
+    "vba-interpreter": ["vba-interpreter@0.2.1", "", {}, "sha512-1MXVmbRo9zRkvp9ZIaVK0dbR6HIBs0U1cIrX2z9d62478N9d+V/QMae+i8C3NPBax3rncvjPl6EssonUAoI2gw=="],
 
     "verkit": ["verkit@0.5.0", "", {}, "sha512-u4J1hr6Y+C/hit34GwL3eIcUf3wngT8TlYUjK7tk0jxydKLAq3sYvifjdTDA6U3KCKRcQCQDGf/srjxfZF3l7g=="],
 

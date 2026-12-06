@@ -1,0 +1,157 @@
+/**
+ * The page's side of host objects: the classes a product exposes to macros, the objects it hands
+ * out (each named by an id the Worker sees), and the dispatch of a Worker's member request to the
+ * product's handler. Every request is checked against the class surface here, whatever the Worker
+ * already checked: a member the class does not declare, or an access it does not allow, never
+ * reaches the product.
+ */
+import type { VbaHostClass, VbaHostMember, VbaHostRequest } from './protocol';
+import { VBA_NAME, VbaProtocolError, type VbaWireObject, type VbaWireValue } from './wire';
+
+/** An error a handler throws to raise a VBA run-time error in the macro (`Err.Number`). */
+export class VbaHostError extends Error {
+	override readonly name = 'VbaHostError';
+	constructor(
+		readonly number: number,
+		readonly description = '',
+	) {
+		super(description || `VBA error ${number}`);
+	}
+}
+
+/**
+ * What a product implements for one object. `member` is the name as the class declares it ('' for
+ * the default member); arguments and results are wire values. Return undefined for no value.
+ */
+export interface VbaHostHandler {
+	get?(member: string, args: readonly VbaWireValue[]): VbaWireValue | Promise<VbaWireValue>;
+	let?(member: string, args: readonly VbaWireValue[], value: VbaWireValue): void | Promise<void>;
+	set?(member: string, args: readonly VbaWireValue[], value: VbaWireObject): void | Promise<void>;
+	call?(
+		member: string,
+		args: readonly VbaWireValue[],
+	): VbaWireValue | undefined | Promise<VbaWireValue | undefined>;
+	enumerate?(): readonly VbaWireValue[] | Promise<readonly VbaWireValue[]>;
+}
+
+interface Entry {
+	readonly cls: VbaHostClass;
+	readonly members: ReadonlyMap<string, VbaHostMember>;
+}
+
+/** The host objects of one macro session. */
+export class VbaHostObjects {
+	readonly #classes = new Map<string, Entry>();
+	readonly #objects = new Map<
+		string,
+		{ readonly entry: Entry; readonly handler: VbaHostHandler }
+	>();
+	#next = 1;
+
+	/** @param maxObjects the most objects the session may hold before `add` refuses (100 000). */
+	constructor(readonly maxObjects = 100_000) {}
+
+	/** Declares a class (once per name). */
+	defineClass(cls: VbaHostClass): void {
+		if (!VBA_NAME.test(cls.name))
+			throw new VbaProtocolError(`${cls.name} is not a VBA class name.`);
+		if (this.#classes.has(cls.name.toLowerCase()))
+			throw new VbaProtocolError(`The class ${cls.name} is already defined.`);
+		const members = new Map<string, VbaHostMember>();
+		for (const member of cls.members) members.set(member.name.toLowerCase(), member);
+		this.#classes.set(cls.name.toLowerCase(), { cls, members });
+	}
+
+	/** The classes, as a load sends them. */
+	classes(): VbaHostClass[] {
+		return [...this.#classes.values()].map((entry) => entry.cls);
+	}
+
+	/** Adds an object of a defined class and returns its reference for a value or a global. */
+	add(className: string, handler: VbaHostHandler): VbaWireObject {
+		const entry = this.#classes.get(className.toLowerCase());
+		if (!entry) throw new VbaProtocolError(`The class ${className} is not defined.`);
+		if (this.#objects.size >= this.maxObjects)
+			throw new VbaHostError(7, 'Out of memory: the macro holds too many application objects.');
+		const id = `o${this.#next++}`;
+		this.#objects.set(id, { entry, handler });
+		return { t: 'object', id, class: entry.cls.name };
+	}
+
+	#mark = 1;
+
+	/** Remembers the objects added so far (the program's globals) as the ones `release` keeps. */
+	mark(): void {
+		this.#mark = this.#next;
+	}
+
+	/** Forgets the objects added since `mark` (the Worker that held them was stopped). */
+	release(): void {
+		for (const id of this.#objects.keys())
+			if (Number(id.slice(1)) >= this.#mark) this.#objects.delete(id);
+	}
+
+	/** Forgets every object (the session is over). */
+	clear(): void {
+		this.#objects.clear();
+	}
+
+	/** Whether an object id names a live object of this session. */
+	has(id: string): boolean {
+		return this.#objects.has(id);
+	}
+
+	/** Runs one request from the Worker, after checking it against the object's class surface. */
+	async dispatch(request: VbaHostRequest): Promise<VbaWireValue | undefined> {
+		const object = this.#objects.get(request.object);
+		if (!object) throw new VbaHostError(424, 'Object required');
+		const { entry, handler } = object;
+		if (request.op === 'enumerate') {
+			if (!entry.cls.enumerable || !handler.enumerate) throw new VbaHostError(438);
+			return this.#items(handler);
+		}
+		const key = (
+			request.member === '' ? (entry.cls.defaultMember ?? '') : request.member
+		).toLowerCase();
+		const member = key ? entry.members.get(key) : undefined;
+		if (!member) throw new VbaHostError(438);
+		if (member.params && request.args.length > member.params.length) throw new VbaHostError(450);
+		switch (request.op) {
+			case 'get':
+				if (!member.get || !handler.get)
+					throw new VbaHostError(member.let || member.set ? 394 : 438);
+				return this.#checked(await handler.get(member.name, request.args));
+			case 'call': {
+				if (member.call && handler.call)
+					return this.#checked(await handler.call(member.name, request.args));
+				if (member.get && handler.get)
+					return this.#checked(await handler.get(member.name, request.args));
+				throw new VbaHostError(438);
+			}
+			case 'let':
+				if (!member.let || !handler.let || !request.value)
+					throw new VbaHostError(member.get ? 383 : 438);
+				await handler.let(member.name, request.args, request.value);
+				return undefined;
+			case 'set':
+				if (!member.set || !handler.set || request.value?.t !== 'object')
+					throw new VbaHostError(member.get ? 383 : 438);
+				await handler.set(member.name, request.args, request.value);
+				return undefined;
+		}
+	}
+
+	async #items(handler: VbaHostHandler): Promise<VbaWireValue> {
+		const items = await handler.enumerate!();
+		for (const item of items) this.#checked(item);
+		return { t: 'array', bounds: [[0, items.length - 1]], items };
+	}
+
+	/** A handler's result: objects it returns must be live objects of this session. */
+	#checked<T extends VbaWireValue | undefined>(value: T): T {
+		if (value?.t === 'object' && value.id !== null && !this.#objects.has(value.id))
+			throw new VbaHostError(424, 'The application returned an object it never added.');
+		if (value?.t === 'array') for (const item of value.items) this.#checked(item);
+		return value;
+	}
+}

@@ -39,7 +39,10 @@
 		"README.md"
 	],
 	"type": "module",
-	"sideEffects": false,
+	"sideEffects": [
+		"./dist/vba/worker/index.mjs",
+		"./dist/vba/worker/index.cjs"
+	],
 	"main": "./dist/index.cjs",
 	"module": "./dist/index.mjs",
 	"types": "./dist/index.d.ts",
@@ -185,6 +188,26 @@
 			"types": "./dist/opc/vba.d.ts",
 			"import": "./dist/opc/vba.mjs",
 			"require": "./dist/opc/vba.cjs"
+		},
+		"./vba": {
+			"types": "./dist/vba/index.d.ts",
+			"import": "./dist/vba/index.mjs",
+			"require": "./dist/vba/index.cjs"
+		},
+		"./vba/run": {
+			"types": "./dist/vba/run/index.d.ts",
+			"import": "./dist/vba/run/index.mjs",
+			"require": "./dist/vba/run/index.cjs"
+		},
+		"./vba/worker": {
+			"types": "./dist/vba/worker/index.d.ts",
+			"import": "./dist/vba/worker/index.mjs",
+			"require": "./dist/vba/worker/index.cjs"
+		},
+		"./vba/worker-source": {
+			"types": "./dist/vba/worker-source/index.d.ts",
+			"import": "./dist/vba/worker-source/index.mjs",
+			"require": "./dist/vba/worker-source/index.cjs"
 		},
 		"./collab": {
 			"types": "./dist/collab/index.d.ts",
@@ -440,7 +463,7 @@
 		"yjs": "^13.6.33"
 	},
 	"devDependencies": {
-		"@christophervr/ole2": "0.14.2",
+		"@christophervr/ole2": "0.15.0",
 		"@modelcontextprotocol/sdk": "^1.32.2",
 		"@napi-rs/canvas": "^1.2.1",
 		"@types/node": "^26.6.11",
@@ -452,6 +475,7 @@
 		"tsup": "^9.0.0",
 		"typescript": "^7.0.2",
 		"unrun": "^0.3.1",
+		"vba-interpreter": "0.2.1",
 		"vitest": "^5.1.2",
 		"xml-crypto": "^6.4.0",
 		"zod": "^4.6.7"

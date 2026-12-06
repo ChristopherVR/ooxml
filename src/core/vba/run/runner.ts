@@ -1,0 +1,405 @@
+/**
+ * `VbaRunner`: the page's side of a macro session. It starts a Worker through the host's channel
+ * factory (in a browser, `ooxml-ui/vba/host` makes one inside a sandboxed frame), loads the
+ * program, runs procedures and events one at a time, answers the Worker's host object and dialog
+ * requests, and enforces the run limits as a backstop: a run that computes past `maxMillis`
+ * (waits for the user not counted) by `graceMillis`, or does not stop within `graceMillis` of a
+ * cancel, has its Worker stopped; the next run starts a fresh one. DOM-free.
+ */
+import { Deadline, SYSTEM_TIMERS, type VbaTimers } from './deadline';
+import { VbaHostError, type VbaHostObjects } from './host-objects';
+import {
+	DEFAULT_VBA_RUN_LIMITS,
+	VBA_RUN_PROTOCOL,
+	type VbaLoadRequest,
+	type VbaPageMessage,
+	type VbaRunDiagnostic,
+	type VbaRunLimits,
+	type VbaRunModule,
+	type VbaRunProcedure,
+	type VbaRunResult,
+	type VbaUiRequest,
+	type VbaWorkerMessage,
+} from './protocol';
+import { parseWorkerMessage } from './validate';
+import { VbaProtocolError, type VbaWireObject, type VbaWireValue } from './wire';
+
+/** A Worker as the runner talks to it (`postMessage`, its messages, and a way to stop it). */
+export interface VbaWorkerChannel {
+	postMessage(message: VbaPageMessage): void;
+	/** Calls `listener` with each message the Worker sends; returns the function that stops. */
+	onMessage(listener: (data: unknown) => void): () => void;
+	/** Stops the Worker at once (in a sandbox, removes its frame). */
+	terminate(): void;
+}
+
+/**
+ * MsgBox and InputBox, as the page shows them. `signal` aborts when the run ends without an
+ * answer (cancelled or stopped): close the dialog then.
+ */
+export interface VbaRunUi {
+	/** Returns the VbMsgBoxResult of the button pressed (1 OK, 2 Cancel, 6 Yes, 7 No). */
+	msgBox(
+		prompt: string,
+		buttons: number,
+		title: string,
+		signal: AbortSignal,
+	): number | Promise<number>;
+	/** Returns the text entered, or null for Cancel. */
+	inputBox(
+		prompt: string,
+		title: string,
+		defaultText: string,
+		signal: AbortSignal,
+	): string | null | Promise<string | null>;
+}
+
+export interface VbaRunnerOptions {
+	/** Starts a new Worker (the first run, and after one was stopped). */
+	readonly start: () => VbaWorkerChannel | Promise<VbaWorkerChannel>;
+	/** The host objects macros may reach; none when omitted. */
+	readonly objects?: VbaHostObjects;
+	/** MsgBox and InputBox; without it both raise error 445 in the macro. */
+	readonly ui?: VbaRunUi;
+	/** Debug.Print lines (the Immediate window). */
+	readonly debug?: (text: string) => void;
+	readonly limits?: Partial<VbaRunLimits>;
+	/** For tests: the clock and timers. */
+	readonly timers?: VbaTimers;
+}
+
+/** The program a runner loads: the project's modules and the host's objects. */
+export interface VbaRunProgram {
+	readonly modules: readonly VbaRunModule[];
+	readonly globals?: readonly { readonly name: string; readonly object: VbaWireObject }[];
+	readonly globalObject?: VbaWireObject;
+	readonly documentObjects?: readonly { readonly module: string; readonly object: VbaWireObject }[];
+	readonly constants?: Readonly<Record<string, number | string | boolean>>;
+	readonly projectName?: string;
+}
+
+export interface VbaLoadResult {
+	readonly diagnostics: readonly VbaRunDiagnostic[];
+	readonly procedures: readonly VbaRunProcedure[];
+}
+
+type Answer = Extract<VbaWorkerMessage, { type: 'loaded' | 'result' }>;
+
+/** The Worker was stopped while a request waited on it. */
+class StoppedError extends Error {
+	override readonly name = 'StoppedError';
+}
+
+const TIME_LIMIT = 'The macro ran past its time limit and was stopped.';
+
+export class VbaRunner {
+	readonly limits: VbaRunLimits;
+	readonly #options: VbaRunnerOptions;
+	readonly #deadline: Deadline;
+	#channel: VbaWorkerChannel | undefined;
+	#unsubscribe: (() => void) | undefined;
+	#program: VbaLoadRequest | undefined;
+	#loaded: VbaLoadResult | undefined;
+	#queue: Promise<unknown> = Promise.resolve();
+	#next = 1;
+	readonly #pending = new Map<
+		number,
+		{ resolve: (m: Answer) => void; reject: (e: unknown) => void }
+	>();
+	#ready: { resolve: () => void; reject: (e: unknown) => void } | undefined;
+	/** Aborted when the run in progress ends: open dialogs close. */
+	#runEnded = new AbortController();
+	#disposed = false;
+
+	constructor(options: VbaRunnerOptions) {
+		this.#options = options;
+		this.limits = { ...DEFAULT_VBA_RUN_LIMITS, ...options.limits };
+		this.#deadline = new Deadline(options.timers ?? SYSTEM_TIMERS, (reason) => this.#stop(reason));
+	}
+
+	/** True while a run, event or Immediate statement is in progress. */
+	get busy(): boolean {
+		return this.#pending.size > 0;
+	}
+
+	/** Compiles a program; later runs use it (a stopped Worker loads it again on its own). */
+	load(program: VbaRunProgram): Promise<VbaLoadResult> {
+		const request: VbaLoadRequest = {
+			modules: program.modules,
+			classes: this.#options.objects?.classes() ?? [],
+			globals: program.globals ?? [],
+			...(program.globalObject ? { globalObject: program.globalObject } : {}),
+			documentObjects: program.documentObjects ?? [],
+			constants: program.constants ?? {},
+			projectName: program.projectName ?? 'VBAProject',
+			limits: this.limits,
+		};
+		return this.#serial(async () => {
+			this.#program = request;
+			this.#loaded = undefined;
+			this.#options.objects?.mark();
+			return this.#ensureLoaded();
+		});
+	}
+
+	/** Runs `Module.Procedure` (or an unambiguous `Procedure`) with ByVal arguments. */
+	run(procedure: string, args: readonly VbaWireValue[] = []): Promise<VbaRunResult> {
+		return this.#serial(async () => {
+			const answer = await this.#loadedThen({ type: 'run', id: this.#next++, procedure, args });
+			return answer.result;
+		});
+	}
+
+	/** Runs a document module's event handler (`ThisWorkbook`, `Open`); a missing one is no error. */
+	fireEvent(
+		object: string,
+		event: string,
+		args: readonly VbaWireValue[] = [],
+	): Promise<VbaRunResult & { readonly args: readonly VbaWireValue[] }> {
+		return this.#serial(async () => {
+			const answer = await this.#loadedThen({
+				type: 'event',
+				id: this.#next++,
+				object,
+				event,
+				args,
+			});
+			return { ...answer.result, args: answer.args ?? args };
+		});
+	}
+
+	/**
+	 * Runs Immediate window code (`?expr` prints a value) against a fresh copy of the project:
+	 * module variables of earlier runs are not seen.
+	 */
+	immediate(code: string): Promise<VbaRunResult> {
+		return this.#serial(
+			async () => (await this.#loadedThen({ type: 'immediate', id: this.#next++, code })).result,
+		);
+	}
+
+	/** The VBA editor's Reset: module variables start over. */
+	reset(): Promise<void> {
+		return this.#serial(async () => {
+			if (this.#channel && this.#loaded) await this.#timed({ type: 'reset', id: this.#next++ });
+		});
+	}
+
+	/** Asks the running macro to stop; its Worker is stopped if it has not within `graceMillis`. */
+	cancel(): void {
+		if (!this.#channel || !this.busy) return;
+		this.#channel.postMessage({ type: 'cancel' });
+		this.#deadline.reset();
+		this.#deadline.start(
+			this.limits.graceMillis,
+			'The macro did not stop when asked, so it was stopped.',
+		);
+	}
+
+	/** Stops the Worker and refuses further runs. */
+	dispose(): void {
+		if (this.#disposed) return;
+		this.#disposed = true;
+		this.#stop('The macro session was closed.');
+		this.#options.objects?.clear();
+	}
+
+	#serial<T>(work: () => Promise<T>): Promise<T> {
+		if (this.#disposed) return Promise.reject(new Error('The macro session was closed.'));
+		const next = this.#queue.then(work, work);
+		this.#queue = next.catch(() => undefined);
+		return next;
+	}
+
+	/** Loads the program when the Worker does not hold it, then sends `message` under the limits. */
+	async #loadedThen(
+		message: VbaPageMessage & { id: number },
+	): Promise<Extract<Answer, { type: 'result' }>> {
+		try {
+			await this.#ensureLoaded();
+		} catch (error) {
+			if (!(error instanceof StoppedError)) throw error;
+			return {
+				type: 'result',
+				id: message.id,
+				result: { status: 'stopped', ok: false, message: error.message },
+			};
+		}
+		const answer = await this.#timed(message);
+		if (answer.type !== 'result')
+			throw new VbaProtocolError('The macro Worker answered with no result.');
+		return answer;
+	}
+
+	async #ensureLoaded(): Promise<VbaLoadResult> {
+		if (this.#loaded && this.#channel) return this.#loaded;
+		if (!this.#program) throw new Error('Load a program before running it.');
+		if (!this.#channel) await this.#startWorker();
+		const answer = await this.#timed({ type: 'load', id: this.#next++, ...this.#program });
+		if (answer.type !== 'loaded')
+			throw new StoppedError(answer.result.message ?? 'The program did not load.');
+		this.#loaded = { diagnostics: answer.diagnostics, procedures: answer.procedures };
+		return this.#loaded;
+	}
+
+	async #startWorker(): Promise<void> {
+		const channel = await this.#options.start();
+		this.#channel = channel;
+		const ready = new Promise<void>((resolve, reject) => {
+			this.#ready = { resolve, reject };
+		});
+		this.#unsubscribe = channel.onMessage((data) => this.#receive(channel, data));
+		this.#deadline.start(
+			this.limits.maxMillis + this.limits.graceMillis,
+			'The macro Worker did not start.',
+		);
+		try {
+			await ready;
+		} finally {
+			this.#deadline.clear();
+		}
+	}
+
+	/**
+	 * Sends a request under the time limit (paused while a dialog waits for the user). A Worker
+	 * stopped meanwhile answers as a `stopped` result.
+	 */
+	async #timed(message: VbaPageMessage & { id: number }): Promise<Answer> {
+		const channel = this.#channel;
+		if (!channel) throw new StoppedError('The macro Worker is not running.');
+		this.#runEnded = new AbortController();
+		this.#deadline.start(this.limits.maxMillis + this.limits.graceMillis, TIME_LIMIT);
+		try {
+			return await new Promise<Answer>((resolve, reject) => {
+				this.#pending.set(message.id, { resolve, reject });
+				channel.postMessage(message);
+			});
+		} catch (error) {
+			if (!(error instanceof StoppedError)) throw error;
+			return {
+				type: 'result',
+				id: message.id,
+				result: { status: 'stopped', ok: false, message: error.message },
+			};
+		} finally {
+			this.#pending.delete(message.id);
+			this.#deadline.clear();
+			this.#runEnded.abort();
+		}
+	}
+
+	#receive(channel: VbaWorkerChannel, data: unknown): void {
+		if (channel !== this.#channel) return;
+		let message: VbaWorkerMessage;
+		try {
+			message = parseWorkerMessage(data);
+		} catch (error) {
+			this.#stop(`The macro Worker sent a malformed message: ${(error as Error).message}`);
+			return;
+		}
+		switch (message.type) {
+			case 'ready':
+				if (message.protocol !== VBA_RUN_PROTOCOL)
+					this.#stop('The macro Worker speaks another protocol version.');
+				this.#ready?.resolve();
+				this.#ready = undefined;
+				return;
+			case 'loaded':
+			case 'result':
+				this.#pending.get(message.id)?.resolve(message);
+				return;
+			case 'debug':
+				this.#options.debug?.(message.text);
+				return;
+			case 'host': {
+				const { type: _type, call, ...request } = message;
+				void this.#answer(channel, call, () => {
+					const objects = this.#options.objects;
+					if (!objects) throw new VbaHostError(424, 'Object required');
+					return objects.dispatch(request);
+				});
+				return;
+			}
+			case 'ui':
+				void this.#answerUi(channel, message.call, message);
+				return;
+			case 'fault':
+				this.#stop(`The macro Worker failed: ${message.message}`);
+		}
+	}
+
+	async #answerUi(channel: VbaWorkerChannel, call: number, request: VbaUiRequest): Promise<void> {
+		const signal = this.#runEnded.signal;
+		this.#deadline.pause();
+		try {
+			await this.#answer(channel, call, async (): Promise<VbaWireValue> => {
+				const ui = this.#options.ui;
+				if (!ui) throw new VbaHostError(445, 'MsgBox and InputBox are not available here.');
+				if (request.kind === 'msgbox') {
+					const button = Number(
+						await ui.msgBox(request.prompt, request.buttons, request.title, signal),
+					);
+					return {
+						t: 'integer',
+						v: Number.isInteger(button) && button >= 0 && button <= 32767 ? button : 0,
+					};
+				}
+				const text = await ui.inputBox(request.prompt, request.title, request.default, signal);
+				return text === null ? { t: 'null' } : { t: 'string', v: String(text) };
+			});
+		} finally {
+			this.#deadline.resume();
+		}
+	}
+
+	async #answer(
+		channel: VbaWorkerChannel,
+		call: number,
+		work: () => Promise<VbaWireValue | undefined>,
+	): Promise<void> {
+		let reply: VbaPageMessage;
+		try {
+			const value = await work();
+			reply =
+				value === undefined
+					? { type: 'reply', call, ok: true }
+					: { type: 'reply', call, ok: true, value };
+		} catch (error) {
+			reply =
+				error instanceof VbaHostError
+					? {
+							type: 'reply',
+							call,
+							ok: false,
+							error: { number: error.number, description: error.description },
+						}
+					: error instanceof VbaProtocolError
+						? { type: 'reply', call, ok: false, error: { number: 440, description: error.message } }
+						: {
+								type: 'reply',
+								call,
+								ok: false,
+								error: { number: 440, description: 'Automation error' },
+							};
+		}
+		if (channel === this.#channel) channel.postMessage(reply);
+	}
+
+	/** Stops the Worker; what waits on it ends as `stopped`, and the next run starts another. */
+	#stop(reason: string): void {
+		this.#deadline.reset();
+		this.#unsubscribe?.();
+		this.#unsubscribe = undefined;
+		this.#channel?.terminate();
+		this.#channel = undefined;
+		this.#loaded = undefined;
+		this.#runEnded.abort();
+		const error = new StoppedError(reason);
+		this.#ready?.reject(error);
+		this.#ready = undefined;
+		for (const pending of this.#pending.values()) pending.reject(error);
+		this.#pending.clear();
+		// Objects made during runs lived in module variables the stopped Worker held.
+		this.#options.objects?.release();
+	}
+}

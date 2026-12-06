@@ -13,6 +13,7 @@ pako (via utif)        (MIT AND Zlib)                             https://github
 emf-converter          Apache-2.0                                 https://github.com/ChristopherVR/pptx-viewer
 mtx-decompressor       MPL-2.0                                    https://github.com/ChristopherVR/pptx-viewer
 @christophervr/ole2    Apache-2.0 (inlined in the pptx bundle)    https://github.com/ChristopherVR/ole2
+vba-interpreter        Apache-2.0 (inlined in the vba entries)    https://github.com/ChristopherVR/vba-interpreter
 
 Optional peer dependencies (not installed by default):
 
