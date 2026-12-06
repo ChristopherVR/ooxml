@@ -2897,7 +2897,7 @@
 					"name": "OfficeUiMessageBar",
 					"tagName": "office-ui-message-bar",
 					"customElement": true,
-					"description": "`<office-ui-message-bar>`: the Office Message Bar under the ribbon, as Word, Excel and PowerPoint show it for blocked content (\"SECURITY WARNING ... [Enable Content] x\"). Controlled: the host decides what the action does and when the bar goes away. Each activation emits `office-message-bar-request` with an {@link OfficeMessageBarIntent}. Text arrives translated; the event name and test id prefix are static fields a product subclass may override.",
+					"description": "`<office-ui-message-bar>`: the Office Message Bar under the ribbon, as Word, Excel and PowerPoint show it for blocked content (\"SECURITY WARNING ... [Enable Content] x\"). Controlled: the host decides what the action does and when the bar goes away. Each activation emits `office-message-bar-request` with an {@link OfficeMessageBarIntent}. Text arrives translated; the event name and test id prefix are static fields a product subclass may override. Children (a Details button, say) show after the message.",
 					"attributes": [],
 					"members": [
 						{

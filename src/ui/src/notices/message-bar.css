@@ -29,6 +29,14 @@ svg {
 	color: var(--office-notice-foreground);
 	font: var(--office-font-size-sm)/1.4 var(--office-font);
 }
+:host([data-kind='risk']) .bar {
+	border-bottom-color: color-mix(in srgb, var(--office-danger) 40%, transparent);
+	background: color-mix(in srgb, var(--office-danger) 12%, var(--office-background));
+	color: var(--office-foreground);
+}
+:host([data-kind='risk']) .icon {
+	color: var(--office-danger);
+}
 .text {
 	flex: 1 1 auto;
 	min-width: 0;

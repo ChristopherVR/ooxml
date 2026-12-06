@@ -5,8 +5,11 @@ import { definer } from '../registry';
 import css from './message-bar.css?raw';
 
 export interface OfficeMessageBarState {
-	/** `security` draws Office's shield; mirrored onto the host's `data-kind`. */
-	kind: 'security' | 'info';
+	/**
+	 * `security` draws Office's shield on the yellow bar, `risk` on the red one Office shows for
+	 * content it blocks outright; mirrored onto the host's `data-kind`.
+	 */
+	kind: 'security' | 'risk' | 'info';
 	/** Translated bold lead, for example "SECURITY WARNING". */
 	title: string;
 	/** Translated message. */
@@ -24,7 +27,8 @@ export type OfficeMessageBarIntent = { id: 'action' | 'close' };
  * show it for blocked content ("SECURITY WARNING  ...  [Enable Content]  x"). Controlled: the
  * host decides what the action does and when the bar goes away. Each activation emits
  * `office-message-bar-request` with an {@link OfficeMessageBarIntent}. Text arrives translated;
- * the event name and test id prefix are static fields a product subclass may override.
+ * the event name and test id prefix are static fields a product subclass may override. Children
+ * (a Details button, say) show after the message.
  */
 export class OfficeUiMessageBar extends OfficeElement {
 	static requestEvent = 'office-message-bar-request';
@@ -56,10 +60,10 @@ export class OfficeUiMessageBar extends OfficeElement {
 		const s = this.model;
 		return html`
 			<div class="bar" role="status" part="bar">
-				${glyph(s.kind === 'security' ? 'shield' : 'help', 'icon')}
+				${glyph(s.kind === 'info' ? 'help' : 'shield', 'icon')}
 				<p class="text"
 					>${s.title ? html`<strong>${s.title}</strong>` : ''}<span>${s.message}</span></p
-				>
+				><slot></slot>
 				${
 					s.actionLabel
 						? html`<button

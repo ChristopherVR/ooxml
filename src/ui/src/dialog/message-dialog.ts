@@ -1,4 +1,4 @@
-import { html, nothing } from 'lit';
+import { html, nothing, type TemplateResult } from 'lit';
 import { OfficeElement, controlStyles } from '../base';
 import { definer } from '../registry';
 import { modalActiveElement, modalFocusableElements } from './focus';
@@ -106,41 +106,57 @@ export class OfficeUiMessageDialog extends OfficeElement {
 		}
 	}
 
+	/** The control that takes focus when the dialog opens. */
+	protected initialFocus(): HTMLElement | null {
+		if (this.kind === 'prompt') return this.input;
+		return this.renderRoot.querySelector<HTMLElement>(
+			this.tone === 'danger' && this.kind === 'confirm' ? '.cancel' : '.confirm',
+		);
+	}
+
 	private focusInitial(): void {
 		this.ensureRendered();
 		this.openModal();
-		const root = this.renderRoot;
-		const target =
-			this.kind === 'prompt'
-				? this.input
-				: root.querySelector<HTMLElement>(
-						this.tone === 'danger' && this.kind === 'confirm' ? '.cancel' : '.confirm',
-					);
-		const box = root.querySelector<HTMLElement>('.box');
-		(target ?? box)?.focus();
+		const box = this.renderRoot.querySelector<HTMLElement>('.box');
+		(this.initialFocus() ?? box)?.focus();
 		if (this.kind === 'prompt') this.input?.select();
 	}
 
+	/** The result event's detail; a subclass adds its own fields. */
+	protected resultDetail(confirmed: boolean): OfficeMessageDialogResult {
+		const value = confirmed && this.kind === 'prompt' ? (this.input?.value ?? this.value) : '';
+		return { confirmed, value };
+	}
+
 	/** Emit the result once; later calls (a second click, removal after a click) do nothing. */
-	private finish(confirmed: boolean): void {
+	protected finish(confirmed: boolean): void {
 		if (this.settled) return;
 		this.settled = true;
-		const value = confirmed && this.kind === 'prompt' ? (this.input?.value ?? this.value) : '';
 		const { resultEvent } = this.constructor as typeof OfficeUiMessageDialog;
-		this.fire(resultEvent, { confirmed, value } satisfies OfficeMessageDialogResult);
+		this.fire(resultEvent, this.resultDetail(confirmed));
+	}
+
+	/** Escape, the native `cancel` and a press on the dim area outside the box: cancels. */
+	protected dismiss(_reason: 'escape' | 'backdrop'): void {
+		this.finish(false);
+	}
+
+	/** Enter outside a button: confirms. */
+	protected accept(): void {
+		this.finish(true);
 	}
 
 	private onKey(event: KeyboardEvent): void {
 		if (event.key === 'Escape') {
 			event.preventDefault();
 			event.stopPropagation();
-			this.finish(false);
+			this.dismiss('escape');
 		} else if (event.key === 'Enter' && !event.isComposing) {
 			const target = event.composedPath()[0];
 			if (target instanceof HTMLButtonElement) return;
 			event.preventDefault();
 			event.stopPropagation();
-			this.finish(true);
+			this.accept();
 		} else if (event.key === 'Tab') {
 			const box = this.renderRoot.querySelector<HTMLElement>('.box');
 			if (!box) return;
@@ -158,7 +174,6 @@ export class OfficeUiMessageDialog extends OfficeElement {
 	protected override render() {
 		const title = `${this.uid}-title`;
 		const body = `${this.uid}-body`;
-		const confirmClass = this.tone === 'danger' ? 'confirm danger' : 'confirm primary';
 		return html`
 			<dialog
 				class="box"
@@ -169,43 +184,47 @@ export class OfficeUiMessageDialog extends OfficeElement {
 				tabindex="-1"
 				@click=${(event: Event) => {
 					// A press on the dim area outside the box lands on the dialog element itself.
-					if (event.target === event.currentTarget) this.finish(false);
+					if (event.target === event.currentTarget) this.dismiss('backdrop');
 				}}
 				@cancel=${(event: Event) => {
 					event.preventDefault();
-					this.finish(false);
+					this.dismiss('escape');
 				}}
 			>
-				<div class="content">
-					<h2 id=${title}>${this.heading}</h2>
-					<p class="message" id=${body}>${this.message}</p>
-					${
-						this.kind === 'prompt'
-							? html`<label
-									>${this.inputLabel ? html`<span>${this.inputLabel}</span>` : nothing}<input
-										type="text"
-										.value=${this.value}
-										placeholder=${this.placeholder}
-										aria-label=${this.inputLabel || this.heading}
-										aria-describedby=${body}
-										autocomplete="off"
-								/></label>`
-							: nothing
-					}
-					<div class="actions">
-						${
-							this.kind === 'alert'
-								? nothing
-								: html`<button class="cancel" type="button" @click=${() => this.finish(false)}
-										>${this.cancelLabel}</button
-									>`
-						}<button class=${confirmClass} type="button" @click=${() => this.finish(true)}
-							>${this.confirmLabel}</button
-						>
-					</div>
-				</div>
+				<div class="content">${this.renderContent(title, body)}</div>
 			</dialog>
 		`;
+	}
+
+	/** The box's content: heading, message, the prompt's field and the buttons. */
+	protected renderContent(title: string, body: string): TemplateResult {
+		const confirmClass = this.tone === 'danger' ? 'confirm danger' : 'confirm primary';
+		return html`<h2 id=${title}>${this.heading}</h2>
+			<p class="message" id=${body}>${this.message}</p>
+			${
+				this.kind === 'prompt'
+					? html`<label
+							>${this.inputLabel ? html`<span>${this.inputLabel}</span>` : nothing}<input
+								type="text"
+								.value=${this.value}
+								placeholder=${this.placeholder}
+								aria-label=${this.inputLabel || this.heading}
+								aria-describedby=${body}
+								autocomplete="off"
+						/></label>`
+					: nothing
+			}
+			<div class="actions">
+				${
+					this.kind === 'alert'
+						? nothing
+						: html`<button class="cancel" type="button" @click=${() => this.finish(false)}
+								>${this.cancelLabel}</button
+							>`
+				}<button class=${confirmClass} type="button" @click=${() => this.finish(true)}
+					>${this.confirmLabel}</button
+				>
+			</div>`;
 	}
 }
 

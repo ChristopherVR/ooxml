@@ -36,10 +36,27 @@ export interface PromptDialogOptions extends MessageDialogOptions {
 	placeholder?: string;
 }
 
+/**
+ * One dialog waiting its turn: the tag to create, how to fill it in, and where its result goes.
+ * Every promise API that shows a message-style dialog (these and the VBA MsgBox and InputBox) goes
+ * through one queue, so only one such dialog is ever open and each shows in call order.
+ */
+export interface QueuedMessageDialog<R> {
+	/** A registered tag whose class extends `OfficeUiMessageDialog` (its `resultEvent` is read). */
+	tag: string;
+	/** Defines `tag`; called before the element is created. */
+	define(): void;
+	host?: MessageDialogHost;
+	/** Fill in the created element before it is connected. */
+	configure(dialog: HTMLElement): void;
+	/** The answer for the element's result event detail. */
+	result(detail: OfficeMessageDialogResult): R;
+	/** The answer when there is no DOM to show the dialog in. */
+	fallback: R;
+}
+
 interface Pending {
-	options: MessageDialogOptions & Partial<PromptDialogOptions>;
-	kind: OfficeMessageDialogKind;
-	settle(result: OfficeMessageDialogResult): void;
+	run(done: () => void): void;
 }
 
 const queue: Pending[] = [];
@@ -62,47 +79,30 @@ function mountPoint(host: MessageDialogHost): Node | null {
 	return doc?.body ?? null;
 }
 
-const MESSAGE_DIALOG_TAG = 'office-ui-message-dialog';
-
 /**
- * A message dialog element for `parent`'s document, or null when the tag is not an upgraded
- * custom element there. The tag can be registered to another copy of this module's class (two
- * bundles of `ooxml-ui` on one page, or a test runner that re-imports modules into one DOM), which
- * `instanceof OfficeUiMessageDialog` would reject; that copy has the same API, so the class the
- * registry holds is the one checked.
+ * A dialog element for `parent`'s document, or null when the tag is not an upgraded custom element
+ * there. The tag can be registered to another copy of this module's class (two bundles of
+ * `ooxml-ui` on one page, or a test runner that re-imports modules into one DOM), which
+ * `instanceof` would reject; that copy has the same API, so the class the registry holds is the
+ * one checked.
  */
-function createMessageDialog(parent: Node): OfficeUiMessageDialog | null {
+function createDialog(parent: Node, tag: string): OfficeUiMessageDialog | null {
 	const doc = parent.ownerDocument ?? (parent instanceof Document ? parent : null);
-	const registered = doc?.defaultView?.customElements?.get(MESSAGE_DIALOG_TAG);
-	const dialog = doc?.createElement(MESSAGE_DIALOG_TAG) ?? null;
+	const registered = doc?.defaultView?.customElements?.get(tag);
+	const dialog = doc?.createElement(tag) ?? null;
 	if (!dialog || !registered || !(dialog instanceof registered)) {
 		return null;
 	}
 	return dialog as OfficeUiMessageDialog;
 }
 
-function run(pending: Pending): void {
-	const { options, kind } = pending;
-	const parent = mountPoint(options.host);
-	if (!parent) {
-		pending.settle({ confirmed: false, value: '' });
-		return;
-	}
-	defineMessageDialog();
-	const dialog = createMessageDialog(parent);
-	if (!dialog) {
-		pending.settle({ confirmed: false, value: '' });
-		return;
-	}
-	dialog.kind = kind;
-	dialog.tone = options.tone ?? 'default';
-	dialog.heading = options.title;
-	dialog.message = options.message;
-	if (options.confirmLabel) dialog.confirmLabel = options.confirmLabel;
-	if (options.cancelLabel) dialog.cancelLabel = options.cancelLabel;
-	if (options.label) dialog.inputLabel = options.label;
-	dialog.value = options.defaultValue ?? '';
-	dialog.placeholder = options.placeholder ?? '';
+function show<R>(request: QueuedMessageDialog<R>, settle: (value: R) => void): void {
+	const parent = mountPoint(request.host);
+	if (!parent) return settle(request.fallback);
+	request.define();
+	const dialog = createDialog(parent, request.tag);
+	if (!dialog) return settle(request.fallback);
+	request.configure(dialog);
 	const { resultEvent } = dialog.constructor as typeof OfficeUiMessageDialog;
 	const onResult = (event: Event): void => {
 		event.stopPropagation();
@@ -110,7 +110,7 @@ function run(pending: Pending): void {
 		const detail = (event as CustomEvent<OfficeMessageDialogResult>).detail;
 		// Remove first so focus returns to the invoker before the caller continues.
 		dialog.remove();
-		pending.settle(detail);
+		settle(request.result(detail));
 	};
 	dialog.addEventListener(resultEvent, onResult);
 	parent.appendChild(dialog);
@@ -122,24 +122,53 @@ function next(): void {
 	if (!pending) return;
 	active = true;
 	let settled = false;
-	const original = pending.settle;
-	pending.settle = (result) => {
+	pending.run(() => {
 		if (settled) return;
 		settled = true;
 		active = false;
-		original(result);
 		next();
-	};
-	run(pending);
+	});
+}
+
+/**
+ * Show a message-style dialog after the ones already queued and resolve with its answer. Products
+ * use the typed helpers (`confirmDialog`, `showVbaMsgBox`...); this is what they share.
+ */
+export function queueMessageDialog<R>(request: QueuedMessageDialog<R>): Promise<R> {
+	return new Promise((resolve) => {
+		queue.push({
+			run: (done) =>
+				show(request, (value) => {
+					done();
+					resolve(value);
+				}),
+		});
+		next();
+	});
 }
 
 function ask(
 	kind: OfficeMessageDialogKind,
 	options: MessageDialogOptions & Partial<PromptDialogOptions>,
 ): Promise<OfficeMessageDialogResult> {
-	return new Promise((resolve) => {
-		queue.push({ kind, options, settle: resolve });
-		next();
+	return queueMessageDialog({
+		tag: 'office-ui-message-dialog',
+		define: defineMessageDialog,
+		host: options.host,
+		fallback: { confirmed: false, value: '' },
+		result: (detail) => detail,
+		configure: (element) => {
+			const dialog = element as OfficeUiMessageDialog;
+			dialog.kind = kind;
+			dialog.tone = options.tone ?? 'default';
+			dialog.heading = options.title;
+			dialog.message = options.message;
+			if (options.confirmLabel) dialog.confirmLabel = options.confirmLabel;
+			if (options.cancelLabel) dialog.cancelLabel = options.cancelLabel;
+			if (options.label) dialog.inputLabel = options.label;
+			dialog.value = options.defaultValue ?? '';
+			dialog.placeholder = options.placeholder ?? '';
+		},
 	});
 }
 
