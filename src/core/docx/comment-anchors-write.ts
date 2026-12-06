@@ -10,6 +10,7 @@
 import { isCommentPoint } from './comment-points';
 import type { TextRun } from './model';
 import { runPositions } from './inline-marker-positions';
+import { matchEdgeMarkers, type PositionedMarker } from './range-markers';
 import { isCommentReferenceRun } from './parse-revisions';
 import { commentRangeEndNodes, commentRangeStartNode } from './write-comments';
 import { rangeEdges, type ParagraphRanges } from './write-ranges';
@@ -55,12 +56,10 @@ export function commentAnchorOf(element: XmlElement): { kind: Kind; id: string }
 	return kind && id !== undefined ? { kind, id } : undefined;
 }
 
-/** A carried marker: an element at a character position of the rebuilt paragraph. */
-export interface PlacedMarker {
-	element: XmlElement;
-	position: number;
-	source: number;
-	opening: boolean;
+/** The comment range edge a source marker is, by comment id (not a reference run). */
+function commentEdgeOf(element: XmlElement) {
+	const anchor = commentAnchorOf(element);
+	return anchor && anchor.kind !== 'reference' ? { name: anchor.id, edge: anchor.kind } : undefined;
 }
 
 /**
@@ -68,14 +67,14 @@ export interface PlacedMarker {
  * writes anew, and returns the range continuations `buildInlineContent` writes the remaining
  * edges of covered text from. `runs` are the paragraph's runs without comment points, `all` with.
  */
-export function planCommentAnchors<T extends PlacedMarker>(
+export function planCommentAnchors<T extends PositionedMarker>(
 	doc: XmlDocument,
 	all: readonly TextRun[],
 	runs: TextRun[],
 	carried: readonly T[],
 	ranges: ParagraphRanges,
 	outside: OutsideCommentAnchors | undefined,
-): { markers: (T | PlacedMarker)[]; ranges: ParagraphRanges } {
+): { markers: (T | PositionedMarker)[]; ranges: ParagraphRanges } {
 	const key = (id: string) => `comment:${id}`;
 	const before = new Set(ranges.before);
 	const after = new Set(ranges.after);
@@ -109,44 +108,38 @@ export function planCommentAnchors<T extends PlacedMarker>(
 			if (!after.has(key(id))) wanted.end.set(id, { position, point: true });
 		}
 	});
-	// Each edge reuses the source anchor written for it, moved to where the model puts the edge.
-	const kept = { start: new Set<string>(), end: new Set<string>(), reference: new Set<string>() };
+	// Each edge reuses the source anchor written for it, moved to where the model puts the edge; an
+	// edge without one is written anew: covered text's by `buildInlineContent`, a point's here.
 	const placed = new Map<T, T>();
-	const references: [T, string][] = [];
 	const endAt = new Map<string, number>();
-	for (const marker of carried) {
-		const anchor = commentAnchorOf(marker.element);
-		if (!anchor) continue;
-		if (anchor.kind === 'reference') {
-			references.push([marker, anchor.id]);
-			continue;
-		}
-		const edge = wanted[anchor.kind].get(anchor.id);
-		if (!edge || kept[anchor.kind].has(anchor.id)) continue;
-		kept[anchor.kind].add(anchor.id);
-		placed.set(marker, { ...marker, position: edge.position });
-		if (anchor.kind === 'end') endAt.set(anchor.id, edge.position);
+	const starts: PositionedMarker[] = [];
+	const ends: PositionedMarker[] = [];
+	const edges = (['start', 'end'] as const).flatMap((edge) =>
+		[...wanted[edge]].map(([name, { position, point }]) => ({ name, edge, position, point })),
+	);
+	for (const { edge, source } of matchEdgeMarkers(carried, commentEdgeOf, edges)) {
+		const { name: id, position } = edge;
+		const at = { position, source: position };
+		if (source) {
+			placed.set(source, { ...source, position });
+			(edge.edge === 'start' ? before : after).add(key(id));
+			if (edge.edge === 'end') endAt.set(id, position);
+		} else if (edge.point && edge.edge === 'start')
+			starts.push({ element: commentRangeStartNode(doc, id), opening: true, ...at });
+		else if (edge.point)
+			for (const element of commentRangeEndNodes(doc, id))
+				ends.push({ element, opening: false, ...at });
 	}
 	// A kept end keeps its reference after it; so does an end written between blocks.
-	for (const [marker, id] of references) {
-		if (kept.reference.has(id) || !(endAt.has(id) || outside?.ends.has(id))) continue;
-		kept.reference.add(id);
+	const referenced = new Set<string>();
+	for (const marker of carried) {
+		const anchor = commentAnchorOf(marker.element);
+		if (anchor?.kind !== 'reference') continue;
+		const { id } = anchor;
+		if (referenced.has(id) || !(endAt.has(id) || outside?.ends.has(id))) continue;
+		referenced.add(id);
 		placed.set(marker, { ...marker, position: endAt.get(id) ?? marker.position });
 	}
-	// The other edges are written anew: covered text's by `buildInlineContent`, points' here.
-	const starts: PlacedMarker[] = [];
-	const ends: PlacedMarker[] = [];
-	for (const kind of ['start', 'end'] as const)
-		for (const [id, { position, point }] of wanted[kind]) {
-			if (kept[kind].has(id)) (kind === 'start' ? before : after).add(key(id));
-			if (!point || kept[kind].has(id)) continue;
-			const at = { position, source: position };
-			if (kind === 'start')
-				starts.push({ element: commentRangeStartNode(doc, id), opening: true, ...at });
-			else
-				for (const element of commentRangeEndNodes(doc, id))
-					ends.push({ element, opening: false, ...at });
-		}
 	const markers = carried.flatMap((marker): T[] => {
 		if (!commentAnchorOf(marker.element)) return [marker];
 		const moved = placed.get(marker);

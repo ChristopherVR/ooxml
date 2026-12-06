@@ -7,7 +7,8 @@
 // whole paragraph, as before anchors existed.
 import type { InlineMarker } from './inline-markers';
 import type { Paragraph } from './model';
-import { paragraphTextLength, type TextAnchor } from './text-anchors';
+import { matchEdgeMarkers, type PositionedMarker } from './range-markers';
+import { paragraphTextLength, withWholeParagraphRanges, type TextAnchor } from './text-anchors';
 import { getW, makeW, named, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
 /** The bookmark `w:id`s of the part being written. */
@@ -45,17 +46,6 @@ export function bookmarkIds(doc: XmlDocument, nextId: () => string): BookmarkIds
 	};
 }
 
-/** A bookmark marker at its character position, for `placeMarkers`. */
-export interface AnchoredMarker {
-	element: XmlElement;
-	position: number;
-	/** The same position: only smart tag and custom XML edges are restored from where they were read. */
-	source: number;
-	opening: boolean;
-	container?: XmlElement;
-	revision?: XmlElement;
-}
-
 function newMarker(doc: XmlDocument, edge: TextAnchor['edge'], id: string, name: string) {
 	const element = makeW(doc, edge === 'start' ? 'bookmarkStart' : 'bookmarkEnd');
 	element.setAttributeNS(WORD_NS, 'w:id', id);
@@ -64,66 +54,41 @@ function newMarker(doc: XmlDocument, edge: TextAnchor['edge'], id: string, name:
 }
 
 /**
- * The bookmark markers of `paragraph` at its anchors. `read` are the bookmark markers read in the
- * paragraph's source; any of them not returned is dropped.
+ * The bookmark markers of `paragraph` at its anchors (range-markers.ts). `read` are the bookmark
+ * markers read in the paragraph's source; any of them not returned is dropped.
  */
 export function anchoredBookmarkMarkers(
 	doc: XmlDocument,
 	paragraph: Paragraph,
 	read: readonly InlineMarker[],
 	ids: BookmarkIds,
-): AnchoredMarker[] {
-	const unused = new Map<string, InlineMarker[]>();
-	for (const marker of read) {
-		const start = named(marker.element, 'bookmarkStart');
-		const id = getW(marker.element, 'id');
-		const name = start
-			? getW(marker.element, 'name')
-			: id === undefined
-				? undefined
-				: ids.nameOf(id);
-		if (!name) continue;
-		const key = `${start ? 'start' : 'end'}:${name}`;
-		unused.set(key, [...(unused.get(key) ?? []), marker]);
-	}
-	const anchors = (paragraph.bookmarkAnchors?.anchors ?? []).filter((anchor) => !anchor.block);
+): PositionedMarker[] {
+	const identify = (element: XmlElement) => {
+		const start = named(element, 'bookmarkStart');
+		const id = getW(element, 'id');
+		const name = start ? getW(element, 'name') : id === undefined ? undefined : ids.nameOf(id);
+		return name ? { name, edge: start ? ('start' as const) : ('end' as const) } : undefined;
+	};
 	const length = paragraphTextLength(paragraph.runs);
-	// Names given to the paragraph without anchors cover it whole.
-	const anchored = new Set(anchors.map((anchor) => anchor.name));
-	for (const name of paragraph.bookmarks ?? []) {
-		if (anchored.has(name)) continue;
-		anchored.add(name);
-		anchors.push({ name, edge: 'start', offset: 0 }, { name, edge: 'end', offset: length });
-	}
-	const seen = new Set<string>();
-	return anchors.flatMap((anchor): AnchoredMarker[] => {
-		const key = `${anchor.edge}:${anchor.name}`;
-		// A name holds one start and one end.
-		if (seen.has(key)) return [];
-		seen.add(key);
-		const source = unused.get(key)?.shift();
-		const position = Math.min(Math.max(0, anchor.offset), length);
-		const opening = anchor.edge === 'start';
-		if (!source)
-			return [
-				{
-					element: newMarker(doc, anchor.edge, ids.idFor(anchor.name), anchor.name),
-					position,
-					source: position,
-					opening,
-				},
-			];
-		return [
-			{
-				element: source.element,
-				position,
-				source: position,
-				opening,
-				...(source.container && { container: source.container }),
-				...(source.revision && { revision: source.revision }),
-			},
-		];
-	});
+	const anchors = withWholeParagraphRanges(
+		(paragraph.bookmarkAnchors?.anchors ?? []).filter((anchor) => !anchor.block),
+		paragraph.bookmarks ?? [],
+		length,
+	);
+	const wanted = anchors.map(({ name, edge, offset }) => ({
+		name,
+		edge,
+		position: Math.min(Math.max(0, offset), length),
+	}));
+	return matchEdgeMarkers(read, identify, wanted).map(({ edge, source }) => ({
+		element: source?.element ?? newMarker(doc, edge.edge, ids.idFor(edge.name), edge.name),
+		position: edge.position,
+		// Only smart tag and custom XML edges are restored from where they were read.
+		source: edge.position,
+		opening: edge.edge === 'start',
+		...(source?.container && { container: source.container }),
+		...(source?.revision && { revision: source.revision }),
+	}));
 }
 
 const BLOCKS = new Set(['p', 'tbl', 'sdt', 'customXml', 'sectPr']);

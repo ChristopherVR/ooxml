@@ -1,9 +1,10 @@
-// Named ranges inside paragraphs (bookmarks; comment ranges have the same shape) are kept as
-// anchors: one per edge of a range, at a character position of the paragraph that holds it. A
-// range may start in one paragraph and end in another, so each paragraph lists only the edges it
-// holds. Positions count characters the way the writer does (`positionText`): a field marker,
-// picture, equation, note reference or break counts as one. The editor moves anchors through each
-// edit (`ooxml-core/docx/ui` anchor-mapping.ts) and the writer puts the markers back at them.
+// Bookmarks inside paragraphs are kept as anchors: one per edge of a range, at a character
+// position of the paragraph that holds it. A range may start in one paragraph and end in another,
+// so each paragraph lists only the edges it holds. Positions count characters the way the writer
+// does (`positionText`): a field marker, picture, equation, note reference or break counts as one.
+// The editor moves anchors through each edit (`ooxml-core/docx/ui` anchor-mapping.ts) and the
+// writer puts the markers back at them (range-markers.ts). Comment ranges are not anchors: the
+// runs they cover carry them (`commentIds`), and the editor keeps them as marks.
 import { runPositions } from './inline-marker-positions';
 import type { TextRun } from './model-run';
 
@@ -77,17 +78,17 @@ export function anchorStartNames(anchors: readonly TextAnchor[]): string[] {
 		.map((anchor) => anchor.name);
 }
 
-/** Whether two anchor lists are the same. */
-export function sameAnchors(
-	a: ParagraphAnchors | undefined | null,
-	b: ParagraphAnchors | undefined | null,
+/** Whether two anchor lists hold the same edges in the same order. */
+export function sameAnchorList(
+	a: readonly TextAnchor[] | null | undefined,
+	b: readonly TextAnchor[] | null | undefined,
 ): boolean {
-	if (!a || !b) return !a?.anchors.length && !b?.anchors.length;
+	const left = a ?? [];
+	const right = b ?? [];
 	return (
-		a.basis === b.basis &&
-		a.anchors.length === b.anchors.length &&
-		a.anchors.every((anchor, index) => {
-			const other = b.anchors[index]!;
+		left.length === right.length &&
+		left.every((anchor, index) => {
+			const other = right[index]!;
 			return (
 				anchor.name === other.name &&
 				anchor.edge === other.edge &&
@@ -96,4 +97,24 @@ export function sameAnchors(
 			);
 		})
 	);
+}
+
+/**
+ * `anchors` and a range over the whole paragraph (0 to `length`) for each of `names` without an
+ * anchor: code that names a bookmark without placing it (a table of contents entry) means the
+ * paragraph.
+ */
+export function withWholeParagraphRanges(
+	anchors: readonly TextAnchor[],
+	names: readonly string[],
+	length: number,
+): TextAnchor[] {
+	const result = [...anchors];
+	const placed = new Set(anchors.map((anchor) => anchor.name));
+	for (const name of names) {
+		if (placed.has(name)) continue;
+		placed.add(name);
+		result.push({ name, edge: 'start', offset: 0 }, { name, edge: 'end', offset: length });
+	}
+	return result;
 }

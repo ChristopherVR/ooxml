@@ -2,6 +2,7 @@
 // whose `permissions` still equal the source keeps its markers as they were (inline-markers.ts
 // carries them through edits); a changed one gets its markers rewritten from the model.
 import type { Paragraph } from './model';
+import type { PositionedMarker } from './range-markers';
 import { makeW, named, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
 const setAttribute = (element: XmlElement, local: string, value: string) =>
@@ -9,14 +10,6 @@ const setAttribute = (element: XmlElement, local: string, value: string) =>
 
 const isPermission = (element: XmlElement) =>
 	named(element, 'permStart') || named(element, 'permEnd');
-
-/** A written marker and the character position it goes to. */
-export interface PermissionMarker {
-	element: XmlElement;
-	position: number;
-	source: number;
-	opening: boolean;
-}
 
 /**
  * The markers to drop from the source paragraph and the ones to add, or undefined when the
@@ -29,7 +22,7 @@ export function changedPermissionMarkers(
 	base: Paragraph | undefined,
 	source: readonly XmlElement[],
 	length: number,
-): { drop: Set<XmlElement>; added: PermissionMarker[] } | undefined {
+): { drop: Set<XmlElement>; added: PositionedMarker[] } | undefined {
 	if (
 		!base ||
 		JSON.stringify(paragraph.permissions ?? null) === JSON.stringify(base.permissions ?? null)
@@ -39,7 +32,7 @@ export function changedPermissionMarkers(
 	const spans = (list: Paragraph['permissions']) => list?.some((r) => r.fromPrevious || r.toNext);
 	if (spans(paragraph.permissions) || spans(base.permissions)) return undefined;
 	const drop = new Set(source.filter(isPermission));
-	const added: PermissionMarker[] = [];
+	const added: PositionedMarker[] = [];
 	for (const range of paragraph.permissions ?? []) {
 		const start = makeW(doc, 'permStart');
 		setAttribute(start, 'id', range.id);
