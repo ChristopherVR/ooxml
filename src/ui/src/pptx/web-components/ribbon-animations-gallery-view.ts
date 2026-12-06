@@ -1,6 +1,7 @@
 import { animationsGated, animationsLabel } from '../render';
 import type { RibbonAnimationsViewState } from '../render';
 import { RIBBON_ANIMATION_ICON_PATHS } from './ribbon-animations-icons';
+import { attachStripGalleryExpander } from './ribbon-strip-gallery';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const CHEVRON_PATH = 'M5 7.5 10 12.5 15 7.5';
@@ -32,8 +33,8 @@ function icon(doc: Document, d: string, className: string): SVGSVGElement {
 
 /**
  * PowerPoint's in-ribbon gallery: one row of icon-over-label tiles that scrolls
- * sideways, closed by a chevron that pages the strip (the ribbon keeps its
- * single-row height). Every effect stays a real button in the accessibility
+ * sideways, closed by a More chevron that drops every effect down as a grid (the
+ * ribbon keeps its single-row height). Every effect stays a real button in the accessibility
  * tree (never behind a hover menu); effect families are separated by a rule and
  * named by an accessible group.
  */
@@ -94,11 +95,9 @@ export function createAnimationsGalleryView(
 	more.className = 'more';
 	more.dataset.pptxCompact = '';
 	more.append(icon(doc, CHEVRON_PATH, 'more-icon'));
-	more.addEventListener('click', () => {
-		const atEnd = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2;
-		strip.scrollTo({ left: atEnd ? 0 : strip.scrollLeft + strip.clientWidth * 0.8 });
-	});
 	root.append(strip, more);
+	// More drops the whole gallery down, as PowerPoint's does, instead of paging the strip.
+	attachStripGalleryExpander(root, strip, more);
 	const sync = (state: RibbonAnimationsViewState) => {
 		root.setAttribute('aria-label', animationsLabel(state, aria[0], aria[1]));
 		const moreLabel = animationsLabel(state, 'pptx.animations.moreEffects', 'More Effects');

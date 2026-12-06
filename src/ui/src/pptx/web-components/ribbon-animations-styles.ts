@@ -1,10 +1,20 @@
 import { attachScopedRibbonStyles } from './ribbon-scoped-styles';
+import { STRIP_GALLERY_EXPANDED_CSS } from './ribbon-strip-gallery';
+
+/** Expanded, each effect family is a block of its own under its name, as in PowerPoint. */
+const ANIMATIONS_EXPANDED_CSS = `
+.gallery[data-expanded] .strip { flex-direction:column; flex-wrap:nowrap; }
+.gallery[data-expanded] .column { flex-wrap:wrap; margin:0; padding:0; border:0; }
+.gallery[data-expanded] .column + .column { margin-top:4px; padding-top:4px; border-top:1px solid color-mix(in srgb,var(--pptx-border,#374151) 70%,transparent); }
+.gallery[data-expanded] .column::before { content:attr(aria-label); flex-basis:100%; padding:2px 4px 4px; font-size:11px; font-weight:600; }
+`;
 
 const RIBBON_ANIMATIONS_STYLES = `
 :host { display:inline-flex; align-items:stretch; flex:none; color:var(--pptx-foreground,#f8fafc); font:inherit; }
 .stack { display:flex; flex-direction:column; justify-content:flex-start; gap:2px; }
 .gallery { display:flex; align-items:stretch; box-sizing:border-box; height:62px; border:1px solid color-mix(in srgb,var(--pptx-border,#374151) 70%,transparent); border-radius:3px; background:color-mix(in srgb,var(--pptx-muted,#2a2a3d) 30%,transparent); }
-.strip { display:flex; flex:1; min-width:0; overflow-x:auto; scrollbar-width:none; scroll-snap-type:x proximity; }
+/* Whole tiles only: eight 54px effects, the rest behind More. */
+.strip { display:flex; flex:none; width:calc(54px * 8); min-width:0; overflow-x:auto; scrollbar-width:none; scroll-snap-type:x proximity; }
 .strip::-webkit-scrollbar { display:none; }
 .column { display:flex; flex:none; }
 .column + .column { margin-inline-start:4px; padding-inline-start:4px; border-inline-start:1px solid color-mix(in srgb,var(--pptx-border,#374151) 70%,transparent); }
@@ -48,6 +58,6 @@ export function attachRibbonAnimationsStyles(doc: Document): void {
 		doc,
 		'pptx-ui-animations-styles',
 		'pptx-ui-ribbon-animations',
-		RIBBON_ANIMATIONS_STYLES,
+		RIBBON_ANIMATIONS_STYLES + STRIP_GALLERY_EXPANDED_CSS + ANIMATIONS_EXPANDED_CSS,
 	);
 }

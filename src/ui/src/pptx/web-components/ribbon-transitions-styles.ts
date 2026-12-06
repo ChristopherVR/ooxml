@@ -1,10 +1,12 @@
 import { attachScopedRibbonStyles } from './ribbon-scoped-styles';
+import { STRIP_GALLERY_EXPANDED_CSS } from './ribbon-strip-gallery';
 
 const RIBBON_TRANSITIONS_STYLES = `
 :host { display:inline-flex; align-items:stretch; flex:none; color:var(--pptx-foreground,#f8fafc); font:inherit; }
 .stack { display:flex; flex-direction:column; justify-content:flex-start; gap:4px; }
-.gallery { display:flex; align-items:stretch; box-sizing:border-box; height:62px; max-width:520px; border:1px solid color-mix(in srgb,var(--pptx-border,#374151) 70%,transparent); border-radius:3px; background:color-mix(in srgb,var(--pptx-muted,#2a2a3d) 30%,transparent); }
-.strip { display:flex; flex:1; min-width:0; overflow-x:auto; scrollbar-width:none; scroll-snap-type:x proximity; }
+.gallery { display:flex; align-items:stretch; box-sizing:border-box; height:62px; border:1px solid color-mix(in srgb,var(--pptx-border,#374151) 70%,transparent); border-radius:3px; background:color-mix(in srgb,var(--pptx-muted,#2a2a3d) 30%,transparent); }
+/* Whole tiles only: eight 58px presets, the rest behind More. */
+.strip { display:flex; flex:none; width:calc(58px * 8); min-width:0; overflow-x:auto; scrollbar-width:none; scroll-snap-type:x proximity; }
 .strip::-webkit-scrollbar { display:none; }
 .more { flex:none; width:16px; padding:0; border:0; border-inline-start:1px solid color-mix(in srgb,var(--pptx-border,#374151) 70%,transparent); background:transparent; color:inherit; cursor:pointer; }
 .more:hover { background:var(--pptx-accent,#33334d); }
@@ -46,6 +48,6 @@ export function attachRibbonTransitionsStyles(doc: Document): void {
 		doc,
 		'pptx-ui-transitions-styles',
 		'pptx-ui-ribbon-transitions',
-		RIBBON_TRANSITIONS_STYLES,
+		RIBBON_TRANSITIONS_STYLES + STRIP_GALLERY_EXPANDED_CSS,
 	);
 }

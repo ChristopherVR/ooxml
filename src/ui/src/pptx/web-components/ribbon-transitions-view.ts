@@ -8,6 +8,7 @@ import {
 	transitionsLabel,
 } from '../render';
 import type { RibbonTransitionsIntent, RibbonTransitionsViewState } from '../render';
+import { attachStripGalleryExpander } from './ribbon-strip-gallery';
 import { RIBBON_ICON_PATHS } from './ribbon-icons';
 import {
 	RIBBON_TRANSITION_TILE_DEFAULT,
@@ -99,11 +100,9 @@ export function createRibbonTransitionsView(doc: Document, request: Request) {
 	chevronPath.setAttribute('d', 'M5 7.5 10 12.5 15 7.5');
 	chevron.append(chevronPath);
 	more.append(chevron);
-	more.addEventListener('click', () => {
-		const atEnd = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2;
-		strip.scrollTo({ left: atEnd ? 0 : strip.scrollLeft + strip.clientWidth * 0.8 });
-	});
 	gallery.append(strip, more);
+	// More drops the whole gallery down, as PowerPoint's does, instead of paging the strip.
+	attachStripGalleryExpander(gallery, strip, more);
 
 	let last: RibbonTransitionsViewState | undefined;
 	const soundFile = make('input', 'sound-file');

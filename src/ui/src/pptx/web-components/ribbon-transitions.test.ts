@@ -46,6 +46,26 @@ describe('shared Transitions view', () => {
 		expect(host.querySelectorAll('.preset')).toHaveLength(9);
 	});
 
+	it('drops the whole gallery down from More and closes it on Escape or a pick', () => {
+		const { host, details } = mount();
+		const gallery = host.querySelector<HTMLElement>('.gallery')!;
+		const more = host.querySelector<HTMLButtonElement>('.more')!;
+		expect(more.getAttribute('aria-haspopup')).toBe('true');
+		more.click();
+		expect(gallery.hasAttribute('data-expanded')).toBe(true);
+		expect(more.getAttribute('aria-expanded')).toBe('true');
+		const pressed = host.querySelector<HTMLButtonElement>('.preset[aria-pressed="true"]')!;
+		expect(document.activeElement).toBe(pressed);
+		pressed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		expect(gallery.hasAttribute('data-expanded')).toBe(false);
+		expect(document.activeElement).toBe(more);
+		more.click();
+		const presets = host.querySelectorAll<HTMLButtonElement>('.preset');
+		presets[presets.length - 1]!.click();
+		expect(gallery.hasAttribute('data-expanded')).toBe(false);
+		expect(details().at(-1)).toMatchObject({ kind: 'preset' });
+	});
+
 	it('reflects the draft as pressed state and dispatches typed intents', () => {
 		const { host, details } = mount();
 		const presets = [...host.querySelectorAll<HTMLButtonElement>('.preset')];
