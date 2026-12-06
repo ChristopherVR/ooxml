@@ -1,3 +1,4 @@
+import { requestVbaCommand } from '../../vba/commands';
 import { viewLabel } from '../render';
 import type {
 	RibbonControlId,
@@ -133,7 +134,6 @@ const ZOOM = [
 const MACROS = spec({
 	id: 'view.window.macros',
 	icon: 'code',
-	placeholder: true,
 	label: ['pptx.view.macros', 'Macros'],
 });
 
@@ -169,6 +169,11 @@ export function createRibbonViewView(
 			el.addEventListener('command-request', (event) => {
 				event.stopPropagation();
 				openZoom();
+			});
+		} else if (item.id === 'view.window.macros') {
+			el.addEventListener('command-request', (event) => {
+				event.stopPropagation();
+				requestVbaCommand(el, 'macros');
 			});
 		} else if (item.command !== undefined || item.option !== undefined) {
 			el.addEventListener('command-request', (event) => {
@@ -265,6 +270,8 @@ export function createRibbonViewView(
 			el.toggleAttribute(
 				'disabled',
 				Boolean(item.placeholder) ||
+					(item.id === 'view.window.macros' &&
+						!el.closest('[data-office-vba]:not([disable-macros])')) ||
 					(item.id === 'view.zoom.zoom' && !state.zoom) ||
 					(editOnly && !state.editable),
 			);

@@ -64,8 +64,8 @@ export const frText: Readonly<Record<string, string>> = {
 	'Feedback is not collected by this viewer.':
 		'Cette visionneuse ne recueille pas de commentaires.',
 	'Ink strokes are not supported.': "Les traits d'encre ne sont pas pris en charge.",
-	'Macros and add-ons never run in this viewer.':
-		"Les macros et compléments ne s'exécutent jamais dans cette visionneuse.",
+	'Add-ons cannot run in this viewer.':
+		"Les compléments ne peuvent pas s'exécuter dans cette visionneuse.",
 	'No SharePoint server is connected.': "Aucun serveur SharePoint n'est connecté.",
 	'No support service is connected.': "Aucun service de support n'est connecté.",
 	'No thesaurus dictionary is bundled with this editor.':

@@ -34,8 +34,13 @@ for (const [product, fileName] of FIXTURES) {
 		const enable = trust.getByRole('button', { name: 'Enable Content' });
 		await expect(enable).toBeVisible();
 		const document = SUITE[product];
-		await document.focusDocument(page);
-		await page.keyboard.press('Alt+F8');
+		if (product === 'pptx') {
+			await host.getByRole('tab', { name: 'View', exact: true }).click();
+			await host.getByRole('button', { name: 'Macros', exact: true }).click();
+		} else {
+			await document.focusDocument(page);
+			await page.keyboard.press('Alt+F8');
+		}
 		const macros = host.locator('office-ui-vba-macros-dialog');
 		const hello = macros.getByRole('option', { name: /Hello/ });
 		await expect(hello).toBeVisible();

@@ -234,7 +234,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       are not interpreted, and attached files are returned, not appended
       (`src/core/email/pdf-render.ts`).
 - [ ] **P1** VBA Macros dialog (`<office-ui-vba-macros-dialog>`): Excel, Word and Visio open
-      it from View > Macros and Alt+F8. The suite opens it for PowerPoint via Alt+F8.
+      it from View > Macros and Alt+F8. The suite provides these commands for PowerPoint.
       PowerPoint ribbon and standalone binding integration, Macro Options persistence and
       stepping are open (`src/ui/src/vba/session/`).
 - [ ] **P1** VBA editor (`<office-ui-vba-editor>`: Project Explorer, highlighted code pane with
@@ -2795,7 +2795,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       The original bytes and preview survive save and reopen.
 - [ ] **P1** Insert still needs stock models, other model formats, interactive 3D controls,
       Create New and link-to-file.
-- [ ] **P2** View: Window group, Macros; Review: Thesaurus, Translate, Block Authors, Hide Ink;
+- [ ] **P2** View: Window group; Review: Thesaurus, Translate, Block Authors, Hide Ink;
       Home: Text Effects, Phonetic Guide, Character Border, Enclosed Characters; Backstage:
       Share, Close.
 
@@ -3391,7 +3391,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       five bindings (`src/ui/src/pptx/render/ribbon-display.ts`, `ribbon-display.test.ts` and
       per-binding regressions).
 - [ ] **P2** Home: Align Text and Convert to SmartArt; Review: Thesaurus, Translate, Mark All as
-      Read, Restrict Permission, Hide Ink; View: Macros is a placeholder.
+      Read, Restrict Permission, Hide Ink; View: Macros is a placeholder in the standalone bindings.
 
 ## Visio
 

@@ -61,8 +61,7 @@ export const esText: Readonly<Record<string, string>> = {
 		'No se admiten los objetos OLE incrustados; solo se pueden insertar imágenes.',
 	'Feedback is not collected by this viewer.': 'Este visor no recopila comentarios.',
 	'Ink strokes are not supported.': 'No se admiten los trazos de tinta.',
-	'Macros and add-ons never run in this viewer.':
-		'Las macros y los complementos nunca se ejecutan en este visor.',
+	'Add-ons cannot run in this viewer.': 'Los complementos no se pueden ejecutar en este visor.',
 	'No SharePoint server is connected.': 'No hay ningún servidor de SharePoint conectado.',
 	'No support service is connected.': 'No hay ningún servicio de soporte conectado.',
 	'No thesaurus dictionary is bundled with this editor.':

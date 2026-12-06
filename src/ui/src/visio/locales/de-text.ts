@@ -65,8 +65,7 @@ export const deText: Readonly<Record<string, string>> = {
 		'Eingebettete OLE-Objekte werden nicht unterstützt; es können nur Bilder eingefügt werden.',
 	'Feedback is not collected by this viewer.': 'Dieser Viewer sammelt kein Feedback.',
 	'Ink strokes are not supported.': 'Freihandstriche werden nicht unterstützt.',
-	'Macros and add-ons never run in this viewer.':
-		'Makros und Add-Ons werden in diesem Viewer nie ausgeführt.',
+	'Add-ons cannot run in this viewer.': 'Add-Ons können in diesem Viewer nicht ausgeführt werden.',
 	'No SharePoint server is connected.': 'Es ist kein SharePoint-Server verbunden.',
 	'No support service is connected.': 'Es ist kein Supportdienst verbunden.',
 	'No thesaurus dictionary is bundled with this editor.':

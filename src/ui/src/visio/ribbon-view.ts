@@ -1,11 +1,11 @@
 import { check, command, commandRow, group, menu, stack } from './ribbon-parts';
 
 const WINDOWS = 'The viewer shows one drawing window.';
-const MACROS = 'Macros and add-ons never run in this viewer.';
+const ADD_ONS = 'Add-ons cannot run in this viewer.';
 
 /**
  * Microsoft Visio's View tab: Views, Show, Zoom, Visual Aids, Window and Macros. Ruler, Grid,
- * Task Panes, Presentation Mode, Full Screen and every Zoom command work; the rest is shown disabled with a reason.
+ * Task Panes, Presentation Mode, Full Screen, Macros and every Zoom command work.
  */
 export function buildViewPanel(doc: Document, panel: HTMLElement): void {
 	panel.append(
@@ -165,7 +165,7 @@ export function buildViewPanel(doc: Document, panel: HTMLElement): void {
 					icon: 'visioMacros',
 					action: { type: 'macros' },
 				}),
-				command(doc, { id: 'add-ons', label: 'Add-Ons', icon: 'settings', unsupported: MACROS }),
+				command(doc, { id: 'add-ons', label: 'Add-Ons', icon: 'settings', unsupported: ADD_ONS }),
 			]),
 		]),
 	);

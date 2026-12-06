@@ -1,13 +1,8 @@
 import type { ReadVbaProjectOptions } from 'ooxml-core/vba';
+import { VBA_PRODUCT_COMMAND, type VbaProductCommand } from './commands';
 import type { VbaDocumentSession, VbaDocumentSessionOptions } from './session';
 
-export type VbaProductCommand = 'macros' | 'editor' | 'security';
-export const VBA_PRODUCT_COMMAND = 'office-vba-command';
-
-/** Sends a command from a product's ribbon to its document session. */
-export function requestVbaCommand(element: EventTarget, command: VbaProductCommand): void {
-	element.dispatchEvent(new CustomEvent(VBA_PRODUCT_COMMAND, { detail: command }));
-}
+export { VBA_PRODUCT_COMMAND, requestVbaCommand, type VbaProductCommand } from './commands';
 
 type Source = {
 	readonly bytes: () => Promise<Uint8Array | ArrayBuffer> | Uint8Array | ArrayBuffer;
@@ -33,8 +28,10 @@ export class ProductVba {
 			VBA_PRODUCT_COMMAND,
 			(event) => {
 				const command = (event as CustomEvent<unknown>).detail;
-				if (command === 'macros' || command === 'editor' || command === 'security')
+				if (command === 'macros' || command === 'editor' || command === 'security') {
+					event.stopPropagation();
 					void this.open(command);
+				}
 			},
 			{ signal },
 		);

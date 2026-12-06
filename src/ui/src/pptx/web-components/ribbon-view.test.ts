@@ -60,6 +60,23 @@ describe('shared View ribbon', () => {
 		]);
 	});
 
+	it('offers Macros only inside a host with a VBA session', () => {
+		const ribbon = mount();
+		const macros = button(ribbon, 'view.window.macros');
+		expect(macros.disabled).toBe(true);
+
+		const host = document.createElement('div');
+		host.setAttribute('data-office-vba', '');
+		const command = vi.fn();
+		host.addEventListener('office-vba-command', command);
+		document.body.append(host);
+		host.append(ribbon);
+
+		expect(macros.disabled).toBe(false);
+		macros.click();
+		expect(command.mock.calls[0]?.[0].detail).toBe('macros');
+	});
+
 	it('toggles checkbox rows with the checked value and restores controlled state', async () => {
 		const host = mount();
 		const request = vi.fn();

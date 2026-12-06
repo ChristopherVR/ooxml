@@ -131,7 +131,7 @@ instances, `Collection`) and user-defined types cannot be passed to the product 
 | --------------- | --------- | ------------------------------------------------------------------------------- |
 | `maxSteps`      | 1 billion | the interpreter (`limit`)                                                       |
 | `maxMillis`     | 30 s      | the Worker, compute time only: waits for MsgBox and InputBox excluded           |
-| `maxWallMillis` | 30 min    | the interpreter and a separate page deadline, including dialog waits           |
+| `maxWallMillis` | 30 min    | the interpreter and a separate page deadline, including dialog waits            |
 | `maxCallDepth`  | 1000      | the interpreter (error 28, Out of stack space)                                  |
 | `graceMillis`   | 2 s       | the page: past `maxMillis` by this, or this after a cancel, it stops the Worker |
 | `maxDebugChars` | 1 MiB     | the Worker: Debug.Print text past it is dropped with a note                     |
@@ -179,8 +179,9 @@ handlers listed on the trust bar. Untrusted packages have a warning without an E
 button. Embedded editors can set the `disable-macros` attribute.
 
 The editor saves module changes with the document. When an edit introduces a VBA project in a
-macro-free file, the save dialog offers the macro-enabled format. VBA can use MsgBox, InputBox
-and the Immediate window. Document object models are a separate part of the VBA program.
+macro-free file, the save dialog offers the macro-enabled format. VBA can use MsgBox and InputBox.
+Debug.Print writes to the Immediate window. Document object models are a separate part of the VBA
+program.
 
 ## Remaining features
 

@@ -231,8 +231,8 @@ Excel options, interactions or visual details in that area are implemented.
     Account shows a host profile (`customization.account`) and the Help tab shows Help, Training
     and Feedback only when the host gives links (`customization.help`). View > Window (New Window,
     Arrange All, Hide, Unhide, View Side by Side, Switch Windows) is present but disabled, because
-    the editor shows one window per workbook, and View > Macros only says whether the workbook has
-    macros; macros are not listed or run.
+    the editor shows one window per workbook. View > Macros lists procedures and offers to run them
+    after Enable Content. See [VBA in the editors](../../shared/vba.md#vba-in-the-editors).
 
 The Excel 16.0 fixture `excel-equation-native.xlsx` was saved using the documented
 `CommandBars.ExecuteMso("EquationInsertNew")` automation call. Its drawing uses a one-cell

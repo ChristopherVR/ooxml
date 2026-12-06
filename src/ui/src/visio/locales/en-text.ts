@@ -60,7 +60,7 @@ export const enText: Readonly<Record<string, string>> = {
 		'Embedded OLE objects are not supported; only pictures can be inserted.',
 	'Feedback is not collected by this viewer.': 'Feedback is not collected by this viewer.',
 	'Ink strokes are not supported.': 'Ink strokes are not supported.',
-	'Macros and add-ons never run in this viewer.': 'Macros and add-ons never run in this viewer.',
+	'Add-ons cannot run in this viewer.': 'Add-ons cannot run in this viewer.',
 	'No SharePoint server is connected.': 'No SharePoint server is connected.',
 	'No support service is connected.': 'No support service is connected.',
 	'No thesaurus dictionary is bundled with this editor.':

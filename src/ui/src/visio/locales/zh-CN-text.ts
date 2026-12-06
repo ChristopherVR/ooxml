@@ -58,7 +58,7 @@ export const zhCNText: Readonly<Record<string, string>> = {
 		'不支持嵌入的 OLE 对象；只能插入图片。',
 	'Feedback is not collected by this viewer.': '此查看器不收集反馈。',
 	'Ink strokes are not supported.': '不支持墨迹笔画。',
-	'Macros and add-ons never run in this viewer.': '宏和加载项在此查看器中从不运行。',
+	'Add-ons cannot run in this viewer.': '加载项无法在此查看器中运行。',
 	'No SharePoint server is connected.': '未连接 SharePoint 服务器。',
 	'No support service is connected.': '未连接支持服务。',
 	'No thesaurus dictionary is bundled with this editor.': '此编辑器未附带同义词词典。',

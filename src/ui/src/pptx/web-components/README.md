@@ -446,8 +446,9 @@ and opens the shared equation editor for review. See [PowerPoint privacy](../../
 the Rulers/Grid/Guides/Snap to Grid/Snap to Shape/template flags, optional
 Selection Pane and Eyedropper active/availability, `zoomAvailable` and a
 translation callback. The light-DOM view renders the five View groups with the
-public customization ids; Handout Master, Notes Master, Zoom and Macros are
-disabled placeholders. Both guide buttons live inside one
+public customization ids. A host that mounts a VBA session can enable the Macros
+button with `data-office-vba` and receive `office-vba-command`. Handout Master and
+Notes Master are disabled placeholders. Both guide buttons live inside one
 `view.show.addGuide` wrapper.
 
 The composed `view-request` event carries a `RibbonViewIntent`: `command`

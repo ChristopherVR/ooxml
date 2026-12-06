@@ -19,7 +19,6 @@ import { currentProfile, onProfile } from './profile-state.js';
 import { wordDesignPreferences } from './word-design-preferences.js';
 import { wordBuildingBlocks } from './word-building-blocks.js';
 import { setOfficeAddInPreferences } from 'ooxml-ui/suite';
-import { presentationVba } from './powerpoint-vba.js';
 
 /** PowerPoint's dictionary for `locale` (English is built in). */
 async function pptxMessages(locale) {
@@ -134,7 +133,10 @@ function mountAddInPreferences(host) {
 export async function mountEditor(host, doc, changed, command, moved = () => {}) {
 	let accessReadOnly = cloudReadOnly(doc);
 	if (doc.kind === 'pptx') {
-		const { createPptxViewer } = await import('pptx-vanilla-viewer');
+		const [{ createPptxViewer }, { presentationVba }] = await Promise.all([
+			import('pptx-vanilla-viewer'),
+			import('./powerpoint-vba.js'),
+		]);
 		// True while the deck shows the assistant's suggestions (`hold`).
 		let held = false;
 		let loading = true;
@@ -149,6 +151,12 @@ export async function mountEditor(host, doc, changed, command, moved = () => {})
 		const externalContent = externalContentOption(prefs);
 		const authorFor = author(prefs);
 		const stopAddIns = mountAddInPreferences(host);
+		const vba = presentationVba(host, doc, {
+			locale: () => editorLocale(settings()) ?? 'en',
+			readOnly: () => held || accessReadOnly,
+			changed,
+			notice: notify,
+		});
 		const viewer = createPptxViewer(host, {
 			// Settings > Fonts; unset keeps the viewer's own Trust Center choice.
 			...(googleFonts === undefined ? {} : { googleFonts }),
@@ -169,7 +177,10 @@ export async function mountEditor(host, doc, changed, command, moved = () => {})
 				async save(bytes, meta) {
 					if (meta.reason !== 'saveAs') await command('save');
 					else if (held) throw previewRefusal(doc.name);
-					else download({ bytes, name: meta.fileName });
+					else {
+						const saved = /\.pptm$/i.test(meta.fileName) ? await vba.saveMacroCopy(bytes) : bytes;
+						download({ bytes: saved, name: meta.fileName });
+					}
 				},
 			},
 			onChange: changed,
@@ -211,18 +222,14 @@ export async function mountEditor(host, doc, changed, command, moved = () => {})
 		await viewer.loadFile(doc.bytes);
 		loading = false;
 		if (loadFailed) {
+			vba.dispose();
 			stopTheme();
 			stopSettings();
 			viewer.destroy();
 			stopAddIns();
 			throw new Error('The presentation could not be opened.');
 		}
-		const vba = presentationVba(host, doc, {
-			locale: () => editorLocale(settings()) ?? 'en',
-			readOnly: () => held || accessReadOnly,
-			changed,
-			notice: notify,
-		});
+		vba.reset(doc.bytes);
 		return {
 			save: () => vba.save(viewer),
 			savedExtension: () => vba.savedExtension(),
