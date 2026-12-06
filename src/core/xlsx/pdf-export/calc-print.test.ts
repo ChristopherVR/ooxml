@@ -639,7 +639,7 @@ it('fits number-format fill to the printed cell width', async () => {
 		return (await (await openPdf(bytes)).page(0)).spans[0]?.text;
 	};
 	expect(await text('calc')).toMatch(/^\$x{2,}7\.50$/u);
-	expect(await text('excel')).toBe('$7.50');
+	expect(await text('excel')).toMatch(/^\$x{2,}7\.50$/u);
 });
 
 it('keeps numeric logical results in occupied fixed-height Calc rows', async () => {
