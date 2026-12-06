@@ -441,4 +441,33 @@ describe('layoutParagraph baselines', () => {
 			extraBelowPx: 30,
 		});
 	});
+
+	it('spaces a line holding an inline chart like a picture, not by a multiple of the chart', () => {
+		const drawing = (chart: { label: string; shape?: true }) => ({
+			text: '',
+			fontSizePt: 12,
+			object: {
+				partName: 'c',
+				contentType: 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml',
+				widthPx: 10,
+				heightPx: 80,
+				chart,
+			},
+		});
+		const spacing = { lineSpacingTwips: signedTwips(480), lineSpacingRule: 'auto' as const };
+		const chart = layoutParagraph(
+			paragraph([drawing({ label: 'Chart' })], spacing),
+			400,
+			sized,
+			noop,
+		);
+		expect(at(chart.lines, 0)).toMatchObject({ heightPx: 100, baselinePx: 80, extraBelowPx: 20 });
+		const shape = layoutParagraph(
+			paragraph([drawing({ label: 'Shape', shape: true })], spacing),
+			400,
+			sized,
+			noop,
+		);
+		expect(at(shape.lines, 0).heightPx).toBeGreaterThan(100);
+	});
 });
