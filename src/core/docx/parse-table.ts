@@ -18,8 +18,9 @@ import type { ContentControl } from './content-control-model';
 import { flatCells, flatChildren, flatRows } from './parse-content-control';
 import { blockBookmarkReader } from './block-bookmarks';
 import { readBlockBookmarkEnd } from './bookmark-anchors';
-import { isStJcTable, isStTextDirection, isStVerticalJc } from './generated/wml-simple-types';
+import { isStTextDirection, isStVerticalJc } from './generated/wml-simple-types';
 import { enumValue } from './parse-diagnostics';
+import { readTableJustification } from './table-justification';
 import {
 	onOffAttribute,
 	onOffElement,
@@ -318,7 +319,7 @@ export function parseTable(
 		if (overlap === 'never' || overlap === 'overlap') floating.allowOverlap = overlap === 'overlap';
 		table.floating = floating;
 	}
-	Object.assign(table, tableJustification(tblPr));
+	Object.assign(table, readTableJustification(tblPr));
 	const indent = parseSignedTwips(getW(first(tblPr, 'tblInd'), 'w'));
 	if (indent !== undefined) table.indentTwips = indent;
 	const borders = parseTableBorders(first(tblPr, 'tblBorders'));
@@ -340,24 +341,4 @@ export function parseTable(
 	if (rowProperties.some((row) => Object.keys(row).length)) table.rowProperties = rowProperties;
 	if (!table.structureEditable) markRestructurable(table, node);
 	return table;
-}
-
-/** `w:tblPr/w:jc` as the exact value and the physical alignment it gives (`w:bidiVisual` aware). */
-export function tableJustification(
-	tblPr: XmlElement | undefined,
-): Pick<Table, 'justification' | 'alignment'> {
-	const justification = enumValue(isStJcTable, getW(first(tblPr, 'jc'), 'val'), 'w:tblPr/w:jc');
-	if (!justification) return {};
-	const rtl = onOffElement(first(tblPr, 'bidiVisual')) === true;
-	const alignment =
-		justification === 'start'
-			? rtl
-				? 'right'
-				: 'left'
-			: justification === 'end'
-				? rtl
-					? 'left'
-					: 'right'
-				: justification;
-	return { justification, alignment };
 }

@@ -14,25 +14,9 @@ import { parseRunProperties } from './run-properties';
 import { inheritanceCycleEntries } from './style-inheritance';
 import { parseCellMargins } from './table-margins';
 import { parseShadingFill, parseShadingThemeFill, parseTableBorders } from './table-borders';
-import { tableJustification } from './parse-table';
-import { parseSignedTwips } from './simple-types';
-import { isStVerticalJc } from './generated/wml-simple-types';
-
-const REGIONS: TableConditionalRegion[] = [
-	'wholeTable',
-	'firstRow',
-	'lastRow',
-	'firstCol',
-	'lastCol',
-	'band1Horz',
-	'band2Horz',
-	'band1Vert',
-	'band2Vert',
-	'nwCell',
-	'neCell',
-	'swCell',
-	'seCell',
-];
+import { readTableJustification } from './table-justification';
+import { parseSignedTwips, parseUnsignedInteger } from './simple-types';
+import { isStTblStyleOverrideType, isStVerticalJc } from './generated/wml-simple-types';
 
 /** The `w:tcPr` values a table style or one of its regions gives the cells it covers. */
 function cellFormatting(tcPr: XmlElement | undefined): TableStyleCellFormatting {
@@ -52,10 +36,7 @@ function cellFormatting(tcPr: XmlElement | undefined): TableStyleCellFormatting 
 }
 
 /** `w:tblStyleRowBandSize` or `w:tblStyleColBandSize`: a band size, or `undefined`. */
-function bandSize(element: XmlElement | undefined): number | undefined {
-	const value = Number(getW(element, 'val'));
-	return Number.isInteger(value) && value >= 0 && value <= 1000 ? value : undefined;
-}
+const bandSize = (element: XmlElement | undefined) => parseUnsignedInteger(getW(element, 'val'));
 
 function conditionalFormatting(block: XmlElement): TableStyleConditionalFormatting {
 	const tcPr = first(block, 'tcPr');
@@ -84,10 +65,8 @@ export function parseTableStyleCatalog(xml: string | XmlElement): TableStyleCata
 		const borders = parseTableBorders(first(tblPr, 'tblBorders'));
 		const pPr = first(element, 'pPr');
 		const rPr = first(element, 'rPr');
-		const shd = first(tblPr, 'shd');
-		const shadingThemeFill = parseShadingThemeFill(shd);
-		const shadingFill = parseShadingFill(shd);
-		const pattern = parsePercentageShading(shd);
+		// The style's own `w:tblPr/w:shd`: only shading can be there.
+		const shading = cellFormatting(tblPr);
 		const cellMargins = parseCellMargins(first(tblPr, 'tblCellMar'));
 		const cell = cellFormatting(first(element, 'tcPr'));
 		const indentTwips = parseSignedTwips(getW(first(tblPr, 'tblInd'), 'w'));
@@ -97,20 +76,17 @@ export function parseTableStyleCatalog(xml: string | XmlElement): TableStyleCata
 			{};
 		for (const block of children(element, 'tblStylePr')) {
 			const type = getW(block, 'type');
-			if (type && (REGIONS as string[]).includes(type))
-				conditional[type as TableConditionalRegion] = conditionalFormatting(block);
+			if (isStTblStyleOverrideType(type)) conditional[type] = conditionalFormatting(block);
 		}
 		styles[id] = {
 			...readStyleMetadata(element, id),
 			...(borders ? { borders } : {}),
-			...(shadingFill ? { shadingFill } : {}),
-			...(pattern ? { percentageShading: pattern } : {}),
+			...shading,
 			...(pPr && { paragraphFormatting: parseFormatting(pPr) }),
 			...(rPr && { runFormatting: parseRunProperties(rPr) }),
-			...(shadingThemeFill && { shadingThemeFill }),
 			...(cellMargins ? { cellMargins } : {}),
 			...(indentTwips !== undefined ? { indentTwips } : {}),
-			...tableJustification(tblPr),
+			...readTableJustification(tblPr),
 			...(rowBandSize !== undefined ? { rowBandSize } : {}),
 			...(colBandSize !== undefined ? { colBandSize } : {}),
 			...(Object.keys(cell).length ? { cellFormatting: cell } : {}),

@@ -285,7 +285,7 @@ export async function readPackage(
 	}
 	if (blocks.some((block) => block.type === 'table'))
 		model.warnings.push(
-			'Table grid widths, merges, borders, shading, cell alignment/margins and table style conditional formatting resolve for rendering; row/column fragmentation and full table-style precedence are not modeled.',
+			'Table grid widths, merges, borders, shading, cell alignment/margins, table styles and row breaks across pages resolve as in Word; a vertically merged cell does not carry its text across a page break.',
 		);
 	const parts = await parseDocumentParts(zip, body, blocks, drawings, {
 		...(relsXml !== undefined ? { relsXml } : {}),

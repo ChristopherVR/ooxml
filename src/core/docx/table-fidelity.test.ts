@@ -198,7 +198,7 @@ describe('table grid, merge, border, shading and style fidelity', () => {
 		);
 		expect(loaded.model.tableStyles?.styles.Grid).toBeDefined();
 		expect(loaded.model.warnings.join(' ')).toContain(
-			'table style conditional formatting resolve for rendering',
+			'table styles and row breaks across pages resolve as in Word',
 		);
 	});
 });

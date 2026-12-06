@@ -2116,6 +2116,24 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       its heading and continue on later pages, as Word does in `tdf152298.docx` and `tdf170630.docx`.
 - [x] **P2** Repeating headers stay with the first fragment of a splittable body row when both can
       start on the same page, as Word does in `tdf170381-split-float-table-in-normal-table.docx`.
+- [x] **P2** Table style precedence follows Word 16's PDFs of the `__fixtures__/table-word-layout`
+      fixtures: horizontal bands, vertical bands, last and first column, last and first row, then
+      the corner cells (each only when both of its edges are on); bands in groups of
+      `tblStyleRowBandSize`/`tblStyleColBandSize` and none without a size; a `wholeTable` block is
+      ignored; the style's own cell shading, conditional `vAlign` and `tcMar`, and its `tblInd`
+      and `jc`; a conditional cell border over the table's own border; shared-edge conflicts by
+      weight, then line style, then darker colour; `overrideTableStyleFontSizeAndJustification`
+      on when absent in compatibility mode 15, its font-size rule for a 12 pt Normal style only.
+- [x] **P2** Row pagination: a page whose unsplittable row fits only without the repeated header
+      rows leaves them off, an exact-height row taller than the page is never split, and
+      `doNotBreakWrappedTables` is ignored in compatibility mode 15 (`table-word-pagination.test.ts`).
+- [ ] **P2** Table fragmentation still differs from Word: a vertically merged cell's text that
+      crosses a page break is not carried to the next page (Word continues it in the merge's next
+      row there and grows the last spanned row); an AutoFit table whose content is wider than the
+      column is not shrunk with long words broken; `doNotBreakWrappedTables` in mode 14 (Word
+      moves the table up to the page edge or clips it) is not modeled; fixed tables whose `tcW`
+      disagrees with `tblGrid` use the grid, not `tcW`; row text is not set below the row's
+      thickest top border; and a double inside border is drawn beside the gridline, not centred.
 - [x] **P2** Header text stays in front of a behind-text picture with tight wrap. The picture can
       still displace body text where it overlaps the body.
 - [x] **P2** Text skips the gap between adjacent floating tables when it is narrower than the minimum

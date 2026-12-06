@@ -6,13 +6,13 @@ import type {
 	TableStyleCatalog,
 	TableStyleConditionalFormatting,
 } from './table-model';
-import { cachedResolver, chainResolver, mergeDefined } from './style-inheritance';
+import { chainResolver, mergeDefined } from './style-inheritance';
 import { regionsFromMask, tableStyleBands, tableStyleRegionMask } from './table-style-regions';
+import { DEFAULT_TABLE_LOOK } from './table-defaults';
+import type { Table } from './model';
 
 export { tableStyleBands, tableStyleRegionMask, type TableBandSizes } from './table-style-regions';
 export { resolveTableLevelProperties } from './table-style-level';
-import { DEFAULT_TABLE_LOOK } from './table-defaults';
-import type { Table } from './model';
 
 /** Explicit `tblLook` settings win over edge membership supplied by the rows and cells. */
 export function tableLookForRow(table: Table, rowIndex: number): TableLook {
