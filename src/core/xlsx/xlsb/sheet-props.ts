@@ -18,7 +18,10 @@ export function readWsProp(cursor: Cursor, sheet: Worksheet): void {
 	if (tab) sheet.tabColor = tab;
 }
 
-/** `BrtWsFmtInfo`: default column width (1/256 character), base width and row height (twips). */
+/**
+ * `BrtWsFmtInfo`: default column width (1/256 character), base width and row height (twips). Its
+ * `fUnsynced` flag marks the row height as set by hand, `customHeight` in the XML format.
+ */
 export function readFormatInfo(cursor: Cursor, sheet: Worksheet): void {
 	const width = cursor.u32();
 	const base = cursor.u16();
@@ -27,6 +30,7 @@ export function readFormatInfo(cursor: Cursor, sheet: Worksheet): void {
 	if (width !== 0xffffffff) sheet.defaultColWidth = width / 256;
 	if (height) sheet.defaultRowHeight = height / 20;
 	if (base !== 8) sheet.format = { ...sheet.format, baseColWidth: base };
+	if (flags & 0x01) sheet.format = { ...sheet.format, customHeight: true };
 	if (flags & 0x02) sheet.format = { ...sheet.format, zeroHeight: true };
 }
 
