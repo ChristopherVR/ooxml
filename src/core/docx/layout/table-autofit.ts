@@ -94,6 +94,8 @@ function measureColumns(
 	note: (message: string) => void,
 ): AutofitColumn[] {
 	const columns: AutofitColumn[] = Array.from({ length: count }, () => ({ minPx: 0, maxPx: 0 }));
+	// Columns that some unmerged cell starts in; the others only exist inside merged cells.
+	const ownCell = new Array<boolean>(count).fill(false);
 	const nested = (inner: Table): ContentRange => tableRange(inner, measurer, note);
 	const spans: { placed: Placed; range: ContentRange }[] = [];
 	const rows = placedCells(table);
@@ -106,6 +108,7 @@ function measureColumns(
 				spans.push({ placed, range });
 				continue;
 			}
+			ownCell[placed.start] = true;
 			const column = columns[placed.start]!;
 			const margins = (placed.cell.padding?.left ?? 0) + (placed.cell.padding?.right ?? 0);
 			column.marginPx = Math.max(column.marginPx ?? 0, margins);
@@ -127,6 +130,7 @@ function measureColumns(
 		table.autofit?.widthPx !== undefined &&
 		rowEnds.includes(count) &&
 		(rowEnds.some((end) => end > 0 && end < count) ||
+			ownCell.includes(false) ||
 			spans.some(
 				({ placed }) => placed.cell.noWrap && placed.cell.preferredWidthPx !== undefined,
 			)) &&
