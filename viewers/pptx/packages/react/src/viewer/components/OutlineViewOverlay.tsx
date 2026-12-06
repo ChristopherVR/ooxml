@@ -24,9 +24,10 @@ import {
  * inputs is exactly what the outline is.
  */
 import type { PptxSlide } from 'pptx-viewer-core';
-import React, { useEffect } from 'react';
+import React from 'react';
 import { LuX } from 'react-icons/lu';
 
+import { useIsomorphicLayoutEffect } from '../hooks/useIsomorphicLayoutEffect';
 import { useTranslation } from '../i18n/use-translation';
 import type { CanvasSize } from '../types';
 import { useOutlineView } from './outline-view/useOutlineView';
@@ -64,8 +65,9 @@ export function OutlineViewOverlay({
 	});
 
 	// Escape returns to Normal view, like the close button, wherever focus is
-	// (it stays on the ribbon button that opened the view).
-	useEffect(() => listenForOutlineViewDismiss(document, onClose), [onClose]);
+	// (it stays on the ribbon button that opened the view). A layout effect, so the listener
+	// is in place before the view is painted and an Escape pressed at once is not lost.
+	useIsomorphicLayoutEffect(() => listenForOutlineViewDismiss(document, onClose), [onClose]);
 
 	return (
 		<div

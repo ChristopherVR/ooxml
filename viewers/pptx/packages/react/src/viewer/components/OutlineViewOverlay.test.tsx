@@ -17,7 +17,7 @@ import { translationsEn } from 'ooxml-ui/pptx/i18n';
  * a past parity wave, never the shared maths.
  */
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
-import React, { act } from 'react';
+import React, { act, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -281,5 +281,35 @@ describe('outline view overlay', () => {
 		expect(escape.defaultPrevented).toBeTruthy();
 		// The editor's own Escape (clear the selection) must not run underneath.
 		expect(editorKeys).not.toHaveBeenCalled();
+	});
+
+	it('handles Escape by the time the view is laid out, before passive effects run', () => {
+		// Outline View opens from a ribbon custom event, a non-discrete update whose passive
+		// effects run after paint; an Escape pressed as soon as the view shows must still close it.
+		// A later sibling's layout effect runs before any passive effect, so it presses Escape then.
+		function EscapeProbe(): null {
+			useLayoutEffect(() => {
+				document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+			}, []);
+			return null;
+		}
+		act(() =>
+			root.render(
+				<>
+					<OutlineViewOverlay
+						slides={slides}
+						canvasSize={{ width: 960, height: 540 }}
+						canEdit
+						setSlides={vi.fn()}
+						setActiveSlideIndex={vi.fn()}
+						bumpHistory={vi.fn()}
+						onClose={onClose}
+					/>
+					<EscapeProbe />
+				</>,
+			),
+		);
+
+		expect(onClose).toHaveBeenCalledOnce();
 	});
 });

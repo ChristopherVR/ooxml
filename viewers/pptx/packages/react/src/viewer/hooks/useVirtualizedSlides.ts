@@ -10,12 +10,12 @@
  */
 import { createDeferredRows, createVirtualWindow, DEFAULT_VIRTUAL_OVERSCAN } from 'ooxml-ui/pptx';
 import type { DeferredRows, VirtualizedRange, VirtualWindow } from 'ooxml-ui/pptx';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 
 export { computeVirtualRange } from 'ooxml-ui/pptx';
 export type { VirtualizedRange } from 'ooxml-ui/pptx';
-
-const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */

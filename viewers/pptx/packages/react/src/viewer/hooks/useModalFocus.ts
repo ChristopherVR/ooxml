@@ -2,6 +2,8 @@ import { activateModalFocus } from 'ooxml-ui/pptx';
 import { useEffect, useRef } from 'react';
 import type React from 'react';
 
+import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
+
 /** Apply shared modal focus containment and focus-return behavior. */
 export function useModalFocus(
 	open: boolean,
@@ -19,7 +21,8 @@ export function useModalFocus(
 		onCloseRef.current = onClose;
 	}, [onClose]);
 
-	useEffect(() => {
+	// A layout effect: the trap and its Escape handler exist as soon as the panel is painted.
+	useIsomorphicLayoutEffect(() => {
 		const panel = panelRef.current;
 		if (!open || !panel) {
 			return;

@@ -11,7 +11,7 @@
  * button and typed text landed nowhere). The trap must arm once per open,
  * while Escape still reaches the LATEST callback.
  */
-import React, { act, useRef } from 'react';
+import React, { act, useLayoutEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -80,5 +80,27 @@ describe('useModalFocus', () => {
 		});
 		expect(initial).not.toHaveBeenCalled();
 		expect(latest).toHaveBeenCalledOnce();
+	});
+	it('handles Escape by the time the dialog is laid out, before passive effects run', () => {
+		// A dialog opened from a ribbon custom event renders in a non-discrete lane, whose passive
+		// effects run after paint; an Escape pressed as soon as the dialog shows must still close
+		// it. A later sibling's layout effect runs after the dialog's layout effects and before
+		// any passive effect, so it presses Escape at that point.
+		const onClose = vi.fn();
+		function EscapeProbe(): null {
+			useLayoutEffect(() => {
+				document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+			}, []);
+			return null;
+		}
+		act(() => {
+			root.render(
+				<>
+					<DialogHarness onClose={onClose} />
+					<EscapeProbe />
+				</>,
+			);
+		});
+		expect(onClose).toHaveBeenCalledOnce();
 	});
 });
