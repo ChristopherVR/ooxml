@@ -36,6 +36,31 @@ export function borderedCellLeftInset(margin: number, border: number): number {
 	return border / 2 + Math.max(margin, border / 2);
 }
 
+/** A quarter point: how far past a vertical cell border Word starts and ends a cell's text. */
+const BORDER_TEXT_GAP_PX = 0.32;
+
+/**
+ * Cell padding for a body table whose painters draw the left border inside the cell box and set
+ * the text after it. Word starts the text at the cell margin or half the border, whichever is
+ * wider, plus up to a quarter point (measured, `table-word-layout` v01-v03 and s07): a thick
+ * border does not add its whole width to the margin. The right side mirrors it.
+ */
+function wordCellInsets(
+	margins: { top: number; bottom: number; left: number; right: number },
+	top: number,
+	left = 0,
+	right = 0,
+) {
+	const inset = (margin: number, border: number) =>
+		Math.max(margin, border / 2) + Math.min(border / 2, BORDER_TEXT_GAP_PX);
+	return {
+		top,
+		bottom: margins.bottom,
+		left: inset(margins.left, left) - left,
+		right: inset(margins.right, right) + left,
+	};
+}
+
 /**
  * Lays out paragraphs stacked top to bottom (a table cell's or a footnote's content). In a cell
  * (`cell` given), floating objects anchored in the paragraphs are laid out in it.
@@ -170,7 +195,7 @@ export function layoutRow(
 					left: borderedCellLeftInset(margins.left, leftBorder),
 					right: Math.max(margins.right, rightBorder / 2) - rightBorder / 2,
 				}
-			: { ...margins, top };
+			: wordCellInsets(margins, top, cell.borders?.left?.widthPx, cell.borders?.right?.widthPx);
 		const externalRight =
 			frameBorders && geometry.length === row.cells.length - 1 ? rightBorder : 0;
 		const paintWidth =

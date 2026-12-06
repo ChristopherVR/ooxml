@@ -676,6 +676,12 @@ export function drawTableBorder(
 	}
 }
 
+/**
+ * Word centres a vertical cell border a quarter point right of its gridline, so a thick one
+ * reaches into the cell on its left (measured, `table-word-layout` v01-v03, s07 and s23).
+ */
+const BORDER_CENTRE_PX = 0.32;
+
 function drawTableVerticalBorder(
 	painter: DocxPdfPainter,
 	line: LayoutBorder | undefined,
@@ -815,7 +821,7 @@ function paintTable(
 				drawTableVerticalBorder(
 					painter,
 					left,
-					x + (borderWidth(borders?.left) - borderWidth(left)) / 2,
+					x + BORDER_CENTRE_PX - borderWidth(left) / 2,
 					rowY,
 					height,
 					borderGridHeight,
@@ -837,7 +843,7 @@ function paintTable(
 					drawTableVerticalBorder(
 						painter,
 						right,
-						x + width - (borderWidth(borders?.right) + borderWidth(right)) / 2,
+						x + width + BORDER_CENTRE_PX - borderWidth(right) / 2,
 						rowY,
 						height,
 						borderGridHeight,

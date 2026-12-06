@@ -256,3 +256,14 @@ write('w05-tblw-dxa', table([row([cell(f'a{j}', 1800) for j in range(3)])], grid
 write('w06-mixed-missing', table([row([cell('a0', 1800), '<w:tc><w:tcPr/>' + p('a1') + '</w:tc>', cell('a2', 1800)])], grid=(3120,) * 3))
 write('w07-autofit-tcw', table([row([cell(f'a{j}', 1800) for j in range(3)])], grid=(3120,) * 3).replace('<w:tblLayout w:type="fixed"/>', ''))
 write('w08-vmerge-tcw', table([row([cell('a0', 1800, '<w:vMerge w:val="restart"/>'), cell('a1', 1800), cell('a2', 1800)]), row([cell('', 3000, '<w:vMerge/>'), cell('b1', 1800), cell('b2', 1800)])], grid=(3120,) * 3))
+# Text inset against thick vertical borders, with and without cell margins
+def inset_rows(margin):
+    mar = f'<w:tcMar><w:left w:w="{margin}" w:type="dxa"/><w:right w:w="{margin}" w:type="dxa"/></w:tcMar>'
+    out = []
+    for val, sz in [('single', 4), ('single', 24), ('single', 48), ('double', 12), ('double', 24), ('thick', 36)]:
+        b = edge('left', val, sz, '0000FF') + edge('right', val, sz, '0000FF')
+        out.append(row([cell(f'{val}{sz}a', 2400, f'<w:tcBorders>{b}</w:tcBorders>{mar}'), cell(f'{val}{sz}b', 2400, f'<w:tcBorders>{b}</w:tcBorders>{mar}')]))
+    return out
+write('v01-inset-margin0', table(inset_rows(0), grid=(2400, 2400), borders=False))
+write('v02-inset-margin60', table(inset_rows(60), grid=(2400, 2400), borders=False))
+write('v03-inset-margin108', table(inset_rows(108), grid=(2400, 2400), borders=False))
