@@ -43,9 +43,10 @@ export async function readWorkbook(
 		const parts = new Set([...(workbook?.source?.parts.keys() ?? [])].map(lowerName));
 		// An Excel Binary Workbook goes on to the format loader, which reads it.
 		if (workbook && !parts.has('xl/workbook.bin')) {
-			// Marked macro-enabled by its name or a VBA project, as `loadWorkbook` does.
+			// As `loadWorkbook` does, a macro name marks only a package that declares macros (an
+			// add-in loads as a workbook): a name or a project part never makes macros runnable.
 			const named = options.fileName !== undefined && /\.xl[st]m$/i.test(options.fileName);
-			if ((named || parts.has('xl/vbaproject.bin')) && workbook.format === 'xlsx')
+			if (named && workbook.vba?.macroEnabled && workbook.format === 'xlsx')
 				workbook.format = 'xlsm';
 			return workbook;
 		}

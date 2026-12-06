@@ -62,7 +62,7 @@ export function renderSaveAs(page: PageContext): void {
 	name.type = 'text';
 	name.value = host.fileName().replace(/\.[^.]+$/, '');
 	const format = doc.createElement('select');
-	const workbookExtension = saveExtension(host.fileName());
+	const workbookExtension = saveExtension(host.fileName(), host.ctx.workbook());
 	const label = (extension: string): string =>
 		t(
 			extension === 'ods'

@@ -248,12 +248,12 @@ export async function saveBytes(
 
 /** The format a workbook named `fileName` is saved in: .ods stays OpenDocument, the rest is .xlsx. */
 export const saveFormat = (fileName: string): 'xlsx' | 'ods' =>
-	saveExtension(fileName) === 'ods' ? 'ods' : 'xlsx';
+	saveExtension(fileName, undefined) === 'ods' ? 'ods' : 'xlsx';
 
 export async function saveBlob(core: EditorCore): Promise<Blob> {
 	return blobFor(
 		await saveBytes(core, saveFormat(core.fileName)),
-		withExtension(core.fileName, saveExtension(core.fileName)),
+		withExtension(core.fileName, saveExtension(core.fileName, core.workbook)),
 	);
 }
 
@@ -274,7 +274,7 @@ async function saveDownload(
 	reason: DocumentSaveReason = 'save',
 ): Promise<void> {
 	const source = core.workbook?.format;
-	let name = withExtension(core.fileName, saveExtension(core.fileName));
+	let name = withExtension(core.fileName, saveExtension(core.fileName, core.workbook));
 	// A host that removed Save (`save: false`) never gets `storage.save`: Save As then downloads.
 	const storage = core.customization.commands.has('file.save')
 		? undefined
@@ -391,7 +391,7 @@ export async function runFileCommand(
 			case 'saveAs': {
 				const name = (fileName ?? '').trim();
 				if (!name) return options.openBackstage?.('saveAs');
-				core.fileName = withExtension(name, saveExtension(name));
+				core.fileName = withExtension(name, saveExtension(name, core.workbook));
 				chrome?.fileNameChanged();
 				return await saveDownload(core, chrome, 'saveAs');
 			}

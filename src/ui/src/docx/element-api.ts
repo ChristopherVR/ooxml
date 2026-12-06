@@ -13,7 +13,7 @@ import { currentModel } from './current-model';
 import type { EditorPdfOptions } from './pdf/editor-pdf';
 import type { DocxPdfResult } from 'ooxml-core/docx/pdf-export';
 import { reflectAttribute } from './editor-attributes';
-import { docxFileName, downloadBytes, wordBlob } from './file-commands';
+import { downloadBytes, savedWordFileName, wordBlob } from './file-commands';
 import {
 	normalizeRibbonActions,
 	type RibbonActionId,
@@ -347,7 +347,8 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 
 	/** The saved document as a Blob. Does not change `dirty`; call `markClean()` after persisting it. */
 	async save(): Promise<Blob> {
-		return wordBlob(await this.saveBytes(), this.fileName);
+		const bytes = await this.saveBytes();
+		return wordBlob(bytes, await savedWordFileName(this.fileName, bytes));
 	}
 
 	/**
@@ -364,9 +365,10 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 	/** Saves and starts a browser download, then marks the document clean. */
 	async download(fileName?: string): Promise<void> {
 		const name = fileName || this.fileName;
+		const bytes = await this.saveBytes();
 		downloadBytes(
-			await this.saveBytes(),
-			/\.[^./\\]+$/.test(name) ? docxFileName(name) : `${name}.docx`,
+			bytes,
+			await savedWordFileName(/\.[^./\\]+$/.test(name) ? name : `${name}.docx`, bytes),
 		);
 		this.markClean();
 	}

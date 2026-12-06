@@ -248,10 +248,10 @@ describe('printing and templates', () => {
 		expect(todo.sheets[0]!.rows.get(8)?.get(1)?.value).toBe(3);
 	});
 
-	it('keeps .xlsm and turns other sources into .xlsx on save', () => {
-		expect(saveExtension('Macro.xlsm')).toBe('xlsm');
-		expect(saveExtension('Old.xls')).toBe('xlsx');
-		expect(withExtension('Data.csv', saveExtension('Data.csv'))).toBe('Data.xlsx');
+	it('turns sources without macros into .xlsx on save', () => {
+		expect(saveExtension('Macro.xlsm', undefined)).toBe('xlsx');
+		expect(saveExtension('Old.xls', undefined)).toBe('xlsx');
+		expect(withExtension('Data.csv', saveExtension('Data.csv', undefined))).toBe('Data.xlsx');
 		expect(withExtension('  ', 'xlsx')).toBe('Book1.xlsx');
 	});
 });

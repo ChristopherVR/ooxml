@@ -11,7 +11,11 @@ import { ConnectedServices } from './viewer-connected-services';
 import { isVisioTemplateId, type VisioTemplateId, type VsdxSource } from 'ooxml-core/visio/ui';
 import { backstageItems, type BackstagePage } from './backstage';
 import { saveProgressLabel, saveProgressStepChanged } from '../files/save-progress-label';
-import { drawingExtension, openFromStorage, saveDrawingToStorage } from './viewer-file-commands';
+import {
+	openFromStorage,
+	saveDrawingToStorage,
+	savedDrawingExtension,
+} from './viewer-file-commands';
 import { fillTemplateThumbnails } from './template-thumbnails';
 import { localizeWording } from './ribbon-localize';
 import type { OfficeUiSignatureStatus } from '../notices/signature-status';
@@ -351,11 +355,15 @@ export class ViewerBackstage {
 		if (!this.#announce('save')) return;
 		const storage = this.host.storage?.();
 		if (storage) return void this.#saveToStorage(storage);
+		void this.#downloadCopy();
+	}
+	async #downloadCopy(): Promise<void> {
 		try {
 			const result = this.host.exportVsdx();
+			const extension = await savedDrawingExtension(this.host.fileName(), result.bytes);
 			this.#save(
 				new Blob([new Uint8Array(result.bytes)], { type: 'application/vnd.ms-visio.drawing' }),
-				`${this.#base()}-${result.dirty ? 'edited' : 'original'}-copy.${drawingExtension(this.host.fileName())}`,
+				`${this.#base()}-${result.dirty ? 'edited' : 'original'}-copy.${extension}`,
 			);
 			this.host.downloaded?.();
 			this.hide();

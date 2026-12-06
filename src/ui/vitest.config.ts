@@ -74,6 +74,8 @@ const AREAS = {
 					find: /^#embedded-workbook-chart$/,
 					replacement: `${coreSource}/xlsx/ui/dialogs/embedded-chart-entry.ts`,
 				},
+				// The VBA entry is a file, not an area folder.
+				{ find: /^ooxml-core\/opc\/vba$/, replacement: `${coreSource}/opc/vba.ts` },
 				{ find: /^ooxml-core\/(.+)$/, replacement: `${coreSource}/$1/index.ts` },
 				// The package imports its own subpaths by name; resolve them to source, not to dist.
 				{ find: /^ooxml-ui\/pptx\/dom$/, replacement: `${uiSource}/pptx/dom/index.ts` },

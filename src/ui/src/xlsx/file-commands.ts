@@ -4,6 +4,7 @@
  * editor runs a browser-only default (file picker, download, print).
  */
 import { fileCommandDetail } from 'ooxml-core/embedding';
+import { xlsxSaveExtension, type Workbook } from 'ooxml-core/xlsx';
 import { emit, type FileCommand } from './events';
 
 export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -38,16 +39,18 @@ export function withExtension(fileName: string, extension: string): string {
 }
 
 /**
- * The extension a save writes: macro workbooks keep .xlsm and OpenDocument spreadsheets .ods (a
- * flat .fods is saved as .ods); everything else (.xlsb, .xls, .csv) is .xlsx.
+ * The extension a save writes. OpenDocument spreadsheets stay .ods (a flat .fods is saved as
+ * .ods); a package is named by what the save writes, never by the name it was opened under: .xlsm
+ * only when the saved workbook keeps macros (`xlsxSaveExtension`), else .xlsx (also for .xlsb,
+ * .xls and .csv). Excel refuses a file whose extension does not match its content type.
  */
-export function saveExtension(fileName: string): 'xlsx' | 'xlsm' | 'ods' {
+export function saveExtension(
+	fileName: string,
+	workbook: Workbook | undefined,
+): 'xlsx' | 'xlsm' | 'ods' {
 	const extension = extensionOf(fileName);
-	return extension === 'xlsm'
-		? 'xlsm'
-		: extension === 'ods' || extension === 'fods'
-			? 'ods'
-			: 'xlsx';
+	if (extension === 'ods' || extension === 'fods') return 'ods';
+	return workbook ? xlsxSaveExtension(workbook) : 'xlsx';
 }
 
 export function blobFor(bytes: Uint8Array, fileName: string): Blob {

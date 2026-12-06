@@ -101,3 +101,21 @@ export function docxFileName(fileName: string): string {
 		? withExtension(fileName, 'docx')
 		: fileName;
 }
+
+/**
+ * The name saved bytes go under: an imported format becomes .docx, and a package is named by the
+ * main content type the save wrote (.docx, .docm, .dotx or .dotm), never by the name it was opened
+ * under, since Word refuses a file whose extension does not match its content type. The check
+ * (`ooxml-core/opc/vba`) loads on the first save; if it cannot read the bytes the name is kept.
+ */
+export async function savedWordFileName(fileName: string, bytes: Uint8Array): Promise<string> {
+	const name = docxFileName(fileName);
+	try {
+		const { officePackageExtension } = await import('ooxml-core/opc/vba');
+		const extension = await officePackageExtension(bytes);
+		if (extension && /^do[ct][xm]$/.test(extension)) return withExtension(name, extension);
+	} catch {
+		// Not a package this check reads: keep the name.
+	}
+	return name;
+}

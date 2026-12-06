@@ -160,7 +160,9 @@ export class XlsxEditorApi extends HTMLElementBase {
 
 	/** Saves and downloads in the browser, then marks the workbook clean. */
 	async download(name?: string): Promise<void> {
-		const fileName = name ?? withExtension(this.core.fileName, saveExtension(this.core.fileName));
+		const fileName =
+			name ??
+			withExtension(this.core.fileName, saveExtension(this.core.fileName, this.core.workbook));
 		downloadBytes(this.ownerDocument, await this.saveBytes(saveFormat(fileName)), fileName);
 		this.markClean();
 	}

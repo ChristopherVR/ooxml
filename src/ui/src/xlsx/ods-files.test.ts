@@ -14,10 +14,9 @@ afterEach(() => {
 describe('OpenDocument spreadsheets in the file commands', () => {
 	it('offers .ods and .fods in the Open picker and keeps .ods on save', () => {
 		expect(OPEN_ACCEPT.split(',')).toEqual(expect.arrayContaining(['.ods', '.fods']));
-		expect(saveExtension('Budget.ods')).toBe('ods');
-		expect(saveExtension('Budget.FODS')).toBe('ods');
-		expect(saveExtension('Budget.xlsm')).toBe('xlsm');
-		expect(saveExtension('Budget.xls')).toBe('xlsx');
+		expect(saveExtension('Budget.ods', undefined)).toBe('ods');
+		expect(saveExtension('Budget.FODS', undefined)).toBe('ods');
+		expect(saveExtension('Budget.xls', undefined)).toBe('xlsx');
 	});
 
 	it('saves a workbook named .ods as an .ods package with the OpenDocument type', async () => {

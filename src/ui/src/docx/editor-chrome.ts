@@ -16,6 +16,7 @@ import {
 	downloadBytes,
 	downloadText,
 	docxFileName,
+	savedWordFileName,
 	withExtension,
 	type FileCommand,
 } from './file-commands';
@@ -294,8 +295,10 @@ export class EditorChrome {
 			} else if (command === 'save') await this.saveDocument('save');
 			// The session's own save keeps what the standalone writer cannot create (the opened
 			// document's styles, media, parts), and is .docx for every format the editor opens.
-			else if (command === 'export')
-				downloadBytes(await this.host.save(), withExtension(this._fileName, 'docx'));
+			else if (command === 'export') {
+				const bytes = await this.host.save();
+				downloadBytes(bytes, await savedWordFileName(this._fileName, bytes));
+			}
 		} catch (cause) {
 			if (command === 'save' || command === 'saveAs') this.setSaveState('dirty');
 			this.host.reportError(cause instanceof Error ? cause : new Error(String(cause)));
@@ -337,6 +340,8 @@ export class EditorChrome {
 		element.addEventListener('document-change', changed);
 		try {
 			const bytes = await this.host.save();
+			// Named by what was saved: a project removed on save makes a .docm a .docx.
+			this.fileName = await savedWordFileName(this._fileName, bytes);
 			const storage = useStorage ? this.host.storage?.() : undefined;
 			if (storage)
 				this.fileName = await saveToStorage(storage, bytes, {

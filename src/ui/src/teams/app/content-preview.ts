@@ -15,6 +15,7 @@ import type { OpenFileDetail } from './teams-app';
 import { localizeCoreText } from '../i18n/core-text';
 import css from './content-preview.css?raw';
 import { blobFor, downloadBytes, saveExtension, withExtension } from '../../xlsx/file-commands';
+import type { Workbook } from 'ooxml-core/xlsx';
 import { workbookActions } from './workbook-actions';
 import { markdownPreview } from './markdown-preview';
 import { confirmTeams } from './dialogs';
@@ -217,7 +218,11 @@ export class TeamsContentPreview extends TeamsLitElement {
 			return;
 		}
 		const viewer = this.shadowRoot?.querySelector<
-			HTMLElement & { saveBytes(): Promise<Uint8Array>; markClean(): void }
+			HTMLElement & {
+				saveBytes(): Promise<Uint8Array>;
+				markClean(): void;
+				readonly workbook: Workbook | null;
+			}
 		>('xlsx-editor');
 		if (!viewer) return;
 		const callback = this.saveCopy;
@@ -226,7 +231,7 @@ export class TeamsContentPreview extends TeamsLitElement {
 		this.saveAbort = controller;
 		const name = withExtension(
 			this.detail.attachment.name,
-			saveExtension(this.detail.attachment.name),
+			saveExtension(this.detail.attachment.name, viewer.workbook ?? undefined),
 		);
 		this.saving = true;
 		this.saveError = '';

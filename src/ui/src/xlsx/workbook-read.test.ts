@@ -17,10 +17,10 @@ describe('readWorkbook', () => {
 		expect(loader.loadWorkbook).not.toHaveBeenCalled();
 	});
 
-	it('marks a workbook opened under a macro-enabled name as macro-enabled', async () => {
+	it('never marks a workbook macro-enabled by the name it was opened under', async () => {
 		const bytes = await saveXlsx(createWorkbook());
 		const workbook = await readWorkbook(bytes, { fileName: 'Budget.xlsm' });
-		expect(workbook.format).toBe('xlsm');
+		expect(workbook.format).toBe('xlsx');
 		expect(loader.loadWorkbook).not.toHaveBeenCalled();
 	});
 
