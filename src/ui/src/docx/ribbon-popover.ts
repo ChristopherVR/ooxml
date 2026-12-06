@@ -27,13 +27,15 @@ function focusAnchor(anchor: HTMLElement, expanded: HTMLElement): void {
 /**
  * Shows `pop` under `anchor` and wires dismissal: Escape, a pointer press elsewhere, or `close()`.
  * Fixed positioning keeps it clear of the ribbon's overflow clipping. Returns false (and closes) when
- * the same anchor was already open, so the caret works as a toggle.
+ * the same anchor was already open, so the caret works as a toggle. Escape gives focus back to the
+ * anchor unless `escaped` places it itself and returns true.
  */
 export function mountPopover(
 	anchor: HTMLElement,
 	pop: HTMLElement,
 	expanded: HTMLElement,
 	align: 'start' | 'end' = 'start',
+	escaped?: () => boolean,
 ): boolean {
 	const wasOpen = expanded.getAttribute('aria-expanded') === 'true';
 	close?.();
@@ -59,7 +61,7 @@ export function mountPopover(
 		event.preventDefault();
 		event.stopPropagation();
 		close?.();
-		focusAnchor(anchor, expanded);
+		if (!escaped?.()) focusAnchor(anchor, expanded);
 	};
 	// Its anchor moves when the window resizes (a group may fold), so it closes rather than float.
 	const resized = () => {

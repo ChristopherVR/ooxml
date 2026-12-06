@@ -121,7 +121,9 @@ export class EquationSession {
 					},
 					// Escape gives the caret back to the equation being edited, as Word does.
 					dismissed: () => {
-						if (this.box.attachedAt !== undefined) this.box.input.focus({ preventScroll: true });
+						if (this.box.attachedAt === undefined) return false;
+						this.box.input.focus({ preventScroll: true });
+						return true;
 					},
 				});
 			return;

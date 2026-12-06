@@ -12,8 +12,8 @@ import { localeOf, translate, type LocalizationKey } from './localization';
 
 export interface GalleryHandlers {
 	choose(action: RibbonAction): void;
-	/** Escape closed the gallery without a choice. */
-	dismissed?(): void;
+	/** Escape closed the gallery without a choice; true when it placed focus itself. */
+	dismissed?(): boolean;
 }
 
 type Say = (key: string) => string;
@@ -197,10 +197,7 @@ export function openEquationGallery(
 	else if (kind === 'symbols') symbols(pop, say, handlers.choose);
 	else structures(pop, kind, say, handlers.choose);
 	roving(pop);
-	pop.addEventListener('keydown', (event) => {
-		if (event.key === 'Escape') handlers.dismissed?.();
-	});
-	if (!mountPopover(anchor, pop, anchor)) return;
+	if (!mountPopover(anchor, pop, anchor, 'start', () => handlers.dismissed?.() ?? false)) return;
 	const first = pop.querySelector<HTMLElement>('[role="menuitem"]');
 	if (first) first.tabIndex = 0;
 	(pop.querySelector<HTMLElement>('select') ?? first)?.focus({ preventScroll: true });
