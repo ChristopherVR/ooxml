@@ -83,10 +83,12 @@ function nextStop(
 		.filter((stop) => stop.align !== 'clear' && stop.align !== 'bar')
 		.sort((a, b) => a.posPx - b.posPx)
 		.find((stop) => reaches(stop.posPx));
+	// A custom stop even a twip past the hanging indent leaves the tab to the indent; one at the
+	// indent itself takes it, with its alignment.
 	const hangingFirst =
 		hangingStopPx !== undefined &&
 		reaches(hangingStopPx) &&
-		(!custom || hangingStopPx < custom.posPx - (listSuffix ? 1e-6 : 0.5));
+		(!custom || hangingStopPx < custom.posPx - 1e-6);
 	return { custom, hangingFirst };
 }
 
