@@ -244,6 +244,23 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       VBA `MsgBox` and `InputBox`: UI built, not wired. No product mounts them, there is no
       debugger (breakpoints, stepping, Locals and Watch windows), and UserForms have no designer
       (`src/ui/src/vba/`).
+- [ ] **P1** Running VBA macros: the project model (`ooxml-core/vba`: read, list macros, add,
+      rename, remove and edit modules, save; checked in Excel, Word, PowerPoint and Visio) and a
+      sandboxed run host (`ooxml-core/vba/run`, `ooxml-ui/vba/host`: the interpreter in a Worker
+      inside an opaque-origin frame with no network, limits and cancel) exist, but no product
+      runs a macro yet, and no product exposes its object model (`Application`, `Workbook`,
+      `Range`, `Document`, `Presentation`, `Page`) to macros: a macro reaches only the host
+      objects a product declares ([VBA](../shared/vba.md)).
+- [ ] **P2** VBA UserForms (`form` modules) are read, kept and listed, but never shown or run:
+      there is no forms runtime and no designer.
+- [ ] **P2** VBA `Declare` (DLL calls), `Shell`, file and registry statements (`Open`, `Kill`,
+      `SaveSetting`), `CreateObject` of COM classes other than `Scripting.Dictionary` and
+      `VBScript.RegExp`, and the network are refused in the sandbox (errors 445 and 429) by
+      design; macros that depend on them do not run.
+- [ ] **P2** VBA document modules cannot be added, renamed or removed (they follow their sheet or
+      document), the Immediate window runs against a fresh copy of the project (module variables
+      of earlier runs are not seen), `WithEvents` on product objects is not wired, and locked
+      projects are never unlocked (their macros still run).
 
 ## Excel
 

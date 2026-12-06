@@ -1,0 +1,179 @@
+# VBA projects and running macros
+
+Three entries of `ooxml-core` and one of `ooxml-ui` hold everything a product needs for the macros
+of an Office file. None is in the root entry or in a product entry; a product loads them when a
+file has a VBA project.
+
+| Entry                          | What it is                                                                               |
+| ------------------------------ | ---------------------------------------------------------------------------------------- |
+| `ooxml-core/opc/vba`           | Where a package's project is, whether to trust it, and replacing, adding or removing it. |
+| `ooxml-core/vba`               | The project model: modules, references, protection, macros and the VBA editor's edits.   |
+| `ooxml-core/vba/run`           | The page's side of running macros: the message protocol, host objects and `VbaRunner`.   |
+| `ooxml-core/vba/worker`        | The macro Worker: the VBA interpreter and the protocol, nothing else.                    |
+| `ooxml-core/vba/worker-source` | The same Worker as the text of one classic script (`VBA_WORKER_SOURCE`).                 |
+| `ooxml-ui/vba/host`            | The browser part: a sandboxed frame that starts the Worker, and the channel to it.       |
+
+```mermaid
+flowchart LR
+	file[".xlsm / .docm / .pptm / .vsdm"] -->|readVbaProject| model[VbaProjectModel]
+	model -->|edits| model
+	model -->|saveVbaProject| file
+	model -->|runnableModules| runner[VbaRunner]
+	runner <-->|protocol v1| frame["sandboxed frame (opaque origin)"]
+	frame --> worker["Worker: VBA interpreter"]
+	runner <--> host["product: host objects, MsgBox, Immediate"]
+```
+
+## The project model (`ooxml-core/vba`)
+
+```ts
+import { readVbaProject, saveVbaProject } from 'ooxml-core/vba';
+
+const read = await readVbaProject(bytes, { host: 'excel' });
+if (read.status === 'ok') {
+	const { project } = read;
+	project.macros(); // what Developer > Macros lists: [{ name, qualifiedName, module, procedure }]
+	project.setModuleCode('Module1', 'Sub Hello()\r\n    MsgBox "Hi"\r\nEnd Sub');
+	project.addModule('class', { name: 'Counter' });
+	const { bytes: saved, notices } = await saveVbaProject(bytes, project);
+}
+```
+
+- `readVbaProject` reads only a project the package trusts (`inspectVbaPackage`: the file type
+  declares macros and one project is related from the main part). It returns `none`,
+  `untrusted` (with the reason; the project is never parsed), `unreadable` (`malformed` or
+  `limit-exceeded`) or `ok`. `readVbaProjectBin` reads a `vbaProject.bin` on its own.
+- Modules are `standard`, `class`, `document` (`ThisWorkbook`, `Sheet1`, `ThisDocument`) or
+  `form`. Each has its code without the `Attribute` header, the header's attributes, and whether
+  it is read-only.
+- Edits follow the VBA editor: `addModule` (standard or class), `renameModule` and `removeModule`
+  (not document modules: their names follow the sheet or document), `setModuleCode` (the header
+  is kept; code may not set `VB_Name`). Names are checked as VBA checks them (letters, digits and
+  `_`, a letter first, at most 31 characters, no reserved word, no clash with another module, the
+  project or a referenced library such as `VBA`, `Excel` or `Office`). Text that the project's
+  code page cannot store is refused (`unencodable-text`).
+- A locked project (locked for viewing, or password protected) shows no module and takes no edit;
+  `macros()` still lists its macros and `runnableModules()` still gives its source to run, as in
+  Office. The password is never asked for or checked.
+- `saveVbaProject` writes a changed project through `setVbaProjectInPackage`: the trust rule is
+  kept, a changed project drops the signatures it invalidates (notice `signatures-removed`), and
+  Word's `vbaData.xml` is kept. A changed project is saved with a version-independent
+  `_VBA_PROJECT`, so Office compiles the source again; an unchanged one leaves the file as it was.
+
+Every byte is untrusted. `VbaModelLimits` bounds the part (64 MiB), each decompressed stream
+(4 MiB), the whole decompressed project (32 MiB), modules and references (1024 each), one dir
+record (64 KiB), the storage walk (8192 entries) and the source an edit may produce (2 MiB a
+module, 16 MiB in all). The security corpus (`cases/vba-model.ts`) holds a decompression bomb, an
+oversized dir record and an inflated module count.
+
+`src/core/scripts/vba-model-acceptance.ps1` edits the committed fixtures through the model and
+opens them in Excel, Word, PowerPoint and Visio through COM: the edited code is there, and the
+macros run in Excel, Word and PowerPoint (Visio prompts before it runs a macro, so there only the
+code is compared).
+
+## Running macros
+
+Macros run in a Worker with the VBA interpreter (`vba-interpreter`, inlined): source is parsed and
+interpreted, never turned into JavaScript, and there is no `eval`. The page drives it with
+`VbaRunner`:
+
+```ts
+import { VbaHostObjects, VbaRunner } from 'ooxml-core/vba/run';
+import { createVbaSandboxChannel } from 'ooxml-ui/vba/host';
+
+const objects = new VbaHostObjects();
+objects.defineClass({ name: 'Application', members: [{ name: 'Name', get: true }] });
+const app = objects.add('Application', { get: () => ({ t: 'string', v: 'Microsoft Excel' }) });
+
+const runner = new VbaRunner({
+	start: () => createVbaSandboxChannel(),
+	objects,
+	ui: { msgBox: (prompt, buttons, title, signal) => 1, inputBox: () => null },
+	debug: (text) => immediateWindow.append(text),
+});
+await runner.load({
+	modules: project.runnableModules(),
+	globals: [{ name: 'Application', object: app }],
+});
+const result = await runner.run('Module1.Hello'); // { status: 'completed', ok: true, value }
+```
+
+### The protocol
+
+Messages are plain structured-cloneable objects (version `VBA_RUN_PROTOCOL`, 1). The page sends
+`load`, `run`, `event` (a document module's handler, `Workbook_Open`), `immediate`, `reset`,
+`cancel` and `reply`; the Worker sends `ready`, `loaded` (diagnostics and procedures), `result`,
+`host` (a member call on a host object), `ui` (MsgBox or InputBox), `debug` (Debug.Print) and
+`fault`. Values cross as tagged wire values (`{ t: 'long', v: 42 }`, `{ t: 'object', id, class }`,
+arrays with their bounds).
+
+Each side checks every message before it acts on it (`parsePageMessage`, `parseWorkerMessage`):
+its shape, names (VBA identifiers), numbers in their type's range, nesting (8 levels of arrays),
+total values (one million) and text (16 MiB a message, 2 MiB a module). A malformed message from
+the Worker stops it; one from the page is answered with `fault`.
+
+### Host objects
+
+A product exposes its object model through `VbaHostObjects`: it declares classes (the members a
+macro may reach, and how: get, let, set, call, with parameter names and the default member) and
+adds objects, each with a handler. The Worker only sees ids and the declared surface. A member
+the class does not declare fails in the Worker with error 438, and the page checks every request
+against the class again before the handler runs, so a compromised Worker reaches nothing else.
+A handler throws `VbaHostError(number, description)` to raise a VBA error; any other exception
+reaches the macro as 440 (Automation error) without its message. Objects a macro makes (class
+instances, `Collection`) and user-defined types cannot be passed to the product (error 445).
+
+### Limits
+
+`VbaRunLimits` (the defaults in `DEFAULT_VBA_RUN_LIMITS`):
+
+| Limit           | Default   | Enforced by                                                                     |
+| --------------- | --------- | ------------------------------------------------------------------------------- |
+| `maxSteps`      | 1 billion | the interpreter (`limit`)                                                       |
+| `maxMillis`     | 30 s      | the Worker, compute time only: waits for MsgBox and InputBox excluded           |
+| `maxWallMillis` | 30 min    | the interpreter, waits included                                                 |
+| `maxCallDepth`  | 1000      | the interpreter (error 28, Out of stack space)                                  |
+| `graceMillis`   | 2 s       | the page: past `maxMillis` by this, or this after a cancel, it stops the Worker |
+| `maxDebugChars` | 1 MiB     | the Worker: Debug.Print text past it is dropped with a note                     |
+
+`cancel()` asks the Worker to stop (the macro ends with `cancel`, as Ctrl+Break ends it in
+Office). The page's deadline is the backstop for a Worker that does not answer: the runner stops
+it (removing its frame), the run ends as `stopped`, and the next run starts a new Worker and
+loads the program again, so module variables start over, as after `End`.
+
+### The sandbox (`ooxml-ui/vba/host`)
+
+`createVbaSandboxChannel` adds a hidden `<iframe sandbox="allow-scripts">` whose `srcdoc` holds
+one bootstrap script and its own Content Security Policy:
+
+```
+default-src 'none'; script-src 'sha256-…'; worker-src blob:; connect-src 'none'; …
+```
+
+The frame has an opaque origin, so it cannot reach the page's DOM, cookies or storage. The page
+posts it the Worker script text with two `MessagePort`s; the bootstrap starts the Worker from a
+`blob:` URL and hands it the first port, over which the page and the Worker then talk; Worker
+errors come back over the second. `connect-src 'none'` covers the Worker too, so `fetch`,
+WebSocket and imports are refused, and the interpreter is given no files, environment or COM
+classes: `Shell`, `Declare`, `Open`, `Kill`, `SaveSetting` raise 445 and `CreateObject` of
+anything but the in-memory `Scripting.Dictionary` and `VBScript.RegExp` raises 429. Stopping the
+channel removes the frame, which ends the Worker whatever it is doing.
+
+A `srcdoc` frame inherits the page's policy, so the page must allow the bootstrap script by hash
+(`VBA_SANDBOX_SCRIPT_HASH`) and `blob:` Workers. The site and desktop policies do
+(`scripts/checks/csp.mjs`); a host with its own policy adds both. `src/ui/scripts/vba-sandbox-check.mjs`
+runs the sandbox in Chromium under the site's policy: a macro with host objects and dialogs, a
+runaway macro stopped by the deadline, and a Worker refused the network.
+
+### Immediate window
+
+`runner.immediate(code)` runs statements (`?expr` prints a value) as the body of one procedure
+compiled with the project, against a fresh copy of the program: module variables set by earlier
+runs are not seen. Declarations and code that leaves the procedure are refused.
+
+## Not done
+
+What the VBA program has not reached is listed in the
+[parity checklist](../project/parity-checklist.md#shared-layer-and-every-product): the products'
+object models, UserForms, debugging, and statements that would leave the sandbox (`Declare`,
+`Shell`).
