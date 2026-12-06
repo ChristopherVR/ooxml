@@ -58,13 +58,16 @@ test('Escape, outside click and scroll close the menu; Escape restores document 
 	await expect(menu(page)).toBeHidden();
 	await surface(page).click({ button: 'right' });
 	await expect(menu(page)).toBeVisible();
-	await editor(page)
-		.locator('.dve-canvas')
-		.evaluate((canvas) => {
-			canvas.scrollTop = 1;
-			canvas.dispatchEvent(new Event('scroll'));
-		});
-	await expect(menu(page)).toBeHidden();
+	// A scroll in the first 300 ms is the right click's own caret scroll, so scroll until it closes.
+	await expect(async () => {
+		await editor(page)
+			.locator('.dve-canvas')
+			.evaluate((canvas) => {
+				canvas.scrollTop = 1;
+				canvas.dispatchEvent(new Event('scroll'));
+			});
+		await expect(menu(page)).toBeHidden({ timeout: 100 });
+	}).toPass();
 });
 
 test('Shift+F10 and the ContextMenu key open it; arrows, Home and End navigate', async ({
