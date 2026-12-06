@@ -513,6 +513,31 @@ Word's Share works the same way, with the Word-specific content described above.
 
 Hyperlinks and in-product help links open only when the reader follows them.
 
+## VBA macros (`ooxml-core/vba`, `ooxml-ui/vba/host`)
+
+Reading, listing and editing a document's VBA project (`ooxml-core/vba`) happens in memory and
+makes no request. Running a macro makes none either:
+
+- The macro runs in a Worker that interprets VBA (no `eval`, no generated JavaScript). In a
+  browser, `ooxml-ui/vba/host` starts that Worker inside a hidden frame with `sandbox="allow-scripts"`
+  (an opaque origin: no access to the page, its cookies or its storage) whose own Content Security
+  Policy is `default-src 'none'; connect-src 'none'` with only its bootstrap script and a `blob:`
+  Worker allowed. The Worker script is passed to the frame as text and started from a `blob:`
+  URL, so nothing is downloaded, and any `fetch`, WebSocket or import the Worker tried would be
+  refused by that policy.
+- The run host grants a macro no files, environment or COM classes: `Shell`, `Declare`, file
+  statements (`Open`, `Kill`, `Dir`), `CreateObject` of anything but the in-memory
+  `Scripting.Dictionary` and `VBScript.RegExp`, and the network raise the run-time error VBA
+  gives. A macro reaches only the host objects the product hands it, member by member, and the
+  dialogs (`MsgBox`, `InputBox`) and Immediate window output the page shows.
+- Nothing is kept on the device: module variables live in the Worker for the session and are
+  gone when it ends or is stopped. Saving the edited project is the product's normal save.
+
+The site and desktop policies (`scripts/checks/csp.mjs`, `desktop/src-tauri/tauri.conf.json`)
+allow the sandbox frame's bootstrap script by its SHA-256 hash, because a `srcdoc` frame inherits
+the page's policy; the hash allows that one script and nothing else. A host with its own policy
+adds `VBA_SANDBOX_SCRIPT_HASH` to `script-src` and `blob:` to `worker-src`.
+
 ## Teams (`ooxml-core/teams`, `ooxml-ui/teams`, the `openteams-*` packages)
 
 - **Sync and signaling:** chat, presence and session data go only to the `syncUrl` and
@@ -628,6 +653,7 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   shows and clears the built-in preferences. Fonts the
   user adds under File > Options > Custom fonts, and the files a host passes in `fonts` in any
   product, are kept for the session only, in the page's font set.
+- **VBA macros:** nothing. A running macro's state stays in its Worker and ends with it.
 - **Word, Excel, Visio:** small preferences in localStorage (view options, custom lists, saved
   shapes, Excel's Error Checking rules in `ooxml.xlsx.errorCheckingRules`), including the Trust
   Center font-download choice (`ooxml.docx.allowFontDownloads`, `ooxml.xlsx.allowFontDownloads`,

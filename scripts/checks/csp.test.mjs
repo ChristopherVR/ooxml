@@ -26,7 +26,11 @@ test('the policy keeps script to this origin and allows what the editors load', 
 	const directives = Object.fromEntries(
 		CONTENT_SECURITY_POLICY.split('; ').map((d) => [d.split(' ')[0], d.split(' ').slice(1)]),
 	);
-	assert.deepEqual(directives['script-src'], ["'self'"]);
+	// This origin, and the macro sandbox frame's bootstrap by hash (src/ui/src/vba/host).
+	assert.deepEqual(directives['script-src'], [
+		"'self'",
+		"'sha256-4NE2Xp5AFlVfPxutGjnGdydqXIT+cUOFIRX9hp8r0Ms='",
+	]);
 	assert.deepEqual(directives['object-src'], ["'none'"]);
 	assert.ok(directives['font-src'].includes('blob:'), 'fonts embedded in a document');
 	assert.ok(directives['connect-src'].includes('blob:'), 'reading back blob URLs');

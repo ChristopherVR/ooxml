@@ -19,6 +19,9 @@
  *   Forms response frames opened by the presenter. A Teams website tab offers
  *   "Open externally" instead of showing the site inside the app.
  * - style-src keeps 'unsafe-inline': the editors position and colour content with inline styles.
+ * - script-src adds one hash: the bootstrap script of the macro sandbox frame
+ *   (`VBA_SANDBOX_SCRIPT_HASH` of `ooxml-ui/vba/host`), which starts the macro Worker from a
+ *   `blob:` URL; the frame's own policy then refuses every request (docs/shared/vba.md).
  */
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -28,7 +31,9 @@ import { escapeHtml } from '../release/release-markdown.mjs';
 
 export const POLICY = {
 	'default-src': ["'self'"],
-	'script-src': ["'self'"],
+	// The macro sandbox frame's one inline script, by hash (ooxml-ui/vba/host): a srcdoc frame
+	// inherits this policy, and the hash allows that script and nothing else.
+	'script-src': ["'self'", "'sha256-4NE2Xp5AFlVfPxutGjnGdydqXIT+cUOFIRX9hp8r0Ms='"],
 	'object-src': ["'none'"],
 	'base-uri': ["'self'"],
 	'form-action': ["'self'"],
