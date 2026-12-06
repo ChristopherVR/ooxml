@@ -42,18 +42,93 @@ export const PATH_FACE: Readonly<Record<string, string>> = {
 	'insert.symbols': 'equation',
 	'insert.media': 'video',
 	'draw.tools': 'pencil',
+	'draw.selection': 'cursor',
+	'draw.pens': 'penTool',
+	'draw.convert': 'shapes',
+	'draw.guides': 'ruler',
+	'draw.replay': 'play',
 	'design.themes': 'palette',
 	'design.variants': 'palette',
 	'design.customize': 'paint',
 	'design.designer': 'lightbulb',
-	'videoFormat.arrange': 'layers',
-	'audioFormat.arrange': 'layers',
-	'smartArtFormat.arrange': 'layers',
+	'transitions.transitionToThisSlide': 'sparkles',
+	'animations.animation': 'star',
+	'animations.motionPath': 'spline',
+	'animations.advancedAnimation': 'sparkles',
+	'slideShow.startSlideShow': 'presentation',
+	'slideShow.present': 'broadcast',
+	'slideShow.setUp': 'settings',
+	'slideShow.captions': 'captions',
+	'slideShow.monitors': 'monitor',
+	'record.record': 'record',
+	'record.manage': 'screenRecording',
+	'review.proofing': 'spelling',
+	'review.language': 'languages',
+	'review.comments': 'message',
+	'review.compare': 'compare',
+	'review.protect': 'lock',
+	'review.ink': 'eyeOff',
+	'view.presentationViews': 'presentation',
+	'view.masterViews': 'layoutGrid',
+	'view.show': 'ruler',
+	'view.zoom': 'zoomIn',
+	'view.color': 'palette',
+	'view.window': 'panelRight',
+	'view.macros': 'code',
+	'tableDesign.tableStyleOptions': 'settings',
+	'tableDesign.drawBorders': 'penTool',
+	'tableLayout.rowsColumns': 'grid',
+	'tableLayout.merge': 'layoutGrid',
+	'tableLayout.alignment': 'indent',
+	'tableLayout.tableSize': 'maximize',
+	'chartDesign.chartLayouts': 'chart',
+	'chartDesign.data': 'table',
+	'chartDesign.type': 'chart',
+	'chartFormat.currentSelection': 'cursor',
+	'smartArtDesign.createGraphic': 'shapes',
+	'smartArtDesign.layouts': 'layoutGrid',
+	'videoFormat.poster': 'image',
+	'playback.bookmarks': 'star',
+	'playback.editing': 'video',
+	'playback.options': 'settings',
+	'playback.audioStyles': 'audio',
 };
 
+/** Artwork by group name, for the groups every contextual tab repeats (`<tab>.arrange`). */
+const FAMILY_FACE: Readonly<Record<string, string>> = {
+	clipboard: 'copy',
+	preview: 'play',
+	timing: 'clock',
+	arrange: 'layers',
+	size: 'ruler',
+	cellSize: 'ruler',
+	accessibility: 'accessibility',
+	adjust: 'sparkles',
+	shapeStyles: 'paint',
+	smartArtStyles: 'paint',
+	chartStyles: 'paint',
+	tableStyles: 'table',
+	wordArtStyles: 'wordArt',
+	pictureStyles: 'paintbrush',
+	insertShapes: 'shapes',
+	shapes: 'shapes',
+	table: 'table',
+	camera: 'camera',
+	help: 'help',
+	reset: 'reset',
+};
+
+/** The 20px artwork a collapsed group shows: its own, its family's, or a neutral stack. */
+export function groupFace(id: string): string {
+	return PATH_FACE[id] ?? FAMILY_FACE[id.split('.')[1] ?? ''] ?? 'layers';
+}
+
 const isGroup = (el: Element): el is HTMLElement => el instanceof HTMLElement;
-const CONTEXTUAL_FORMAT = /^(videoFormat|audioFormat|smartArtFormat)\./u;
-const COLLAPSING_GROUPS = /^(home|insert|draw|design)\./u;
+/** Groups of a contextual tab (anything but the fixed tabs), which collapse by `CONTEXTUAL_PRIORITY`. */
+const CONTEXTUAL_FORMAT =
+	/^(?!(?:home|insert|draw|design|transitions|animations|slideShow|record|review|view|help)\.)/u;
+/** Every tab's groups collapse, contextual tabs included: `<tab>.<group>`. */
+const COLLAPSING_GROUPS = /^[A-Za-z]+\.[A-Za-z]+$/u;
 const CONTEXTUAL_PRIORITY: Readonly<Record<string, number>> = {
 	adjust: 0,
 	size: 0,
@@ -69,8 +144,7 @@ function groupsOf(content: HTMLElement): HTMLElement[] {
 	return [...content.querySelectorAll<HTMLElement>('[data-ribbon-group]')].filter(
 		(el) =>
 			isGroup(el) &&
-			(COLLAPSING_GROUPS.test(el.dataset.ribbonGroup ?? '') ||
-				CONTEXTUAL_FORMAT.test(el.dataset.ribbonGroup ?? '')) &&
+			COLLAPSING_GROUPS.test(el.dataset.ribbonGroup ?? '') &&
 			el.getBoundingClientRect().width > 0 &&
 			el.parentElement?.closest('[data-ribbon-group]') === null,
 	);
@@ -95,7 +169,7 @@ export function faceIcon(doc: Document, id: string): SVGSVGElement {
 	svg.setAttribute('fill', 'none');
 	svg.setAttribute('stroke', 'currentColor');
 	const path = doc.createElementNS(svg.namespaceURI, 'path');
-	path.setAttribute('d', RIBBON_ICON_PATHS[PATH_FACE[id] ?? 'layers'] ?? '');
+	path.setAttribute('d', RIBBON_ICON_PATHS[groupFace(id)] ?? RIBBON_ICON_PATHS['layers'] ?? '');
 	svg.append(path);
 	return svg;
 }
@@ -128,7 +202,7 @@ function ensureFace(group: HTMLElement): void {
 	if (group.localName === 'pptx-ui-ribbon-group') {
 		// The shared group draws its own face in its shadow root.
 		if (!group.hasAttribute('icon')) {
-			group.setAttribute('icon', PATH_FACE[id] ?? 'layers');
+			group.setAttribute('icon', groupFace(id));
 		}
 		return;
 	}

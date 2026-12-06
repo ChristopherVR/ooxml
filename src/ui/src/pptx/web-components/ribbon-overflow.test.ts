@@ -130,6 +130,51 @@ describe('ribbon overflow', () => {
 		expect(reflowRibbon(row)).toStrictEqual(['videoFormat.size', 'videoFormat.adjust']);
 	});
 
+	it.each([
+		[
+			'transitions',
+			['transitions.preview', 'transitions.transitionToThisSlide', 'transitions.timing'],
+		],
+		[
+			'view',
+			['view.presentationViews', 'view.masterViews', 'view.show', 'view.zoom', 'view.window'],
+		],
+		['animations', ['animations.preview', 'animations.animation', 'animations.timing']],
+	])('collapses the %s tab too, so no group is clipped out of reach', (_tab, ids) => {
+		const row = content(ids.length * EXPANDED - 150, ids);
+		const collapsed = reflowRibbon(row);
+		expect(collapsed.length).toBeGreaterThan(0);
+		expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+		expect(collapsed).toContain(ids.at(-1));
+	});
+
+	it('collapses every contextual tab, Picture Format Size first', () => {
+		const row = content(720, [
+			'pictureFormat.adjust',
+			'pictureFormat.pictureStyles',
+			'pictureFormat.accessibility',
+			'pictureFormat.arrange',
+			'pictureFormat.size',
+		]);
+		expect(reflowRibbon(row)).toStrictEqual(['pictureFormat.size', 'pictureFormat.accessibility']);
+	});
+
+	it('gives each Draw, Transitions and View group its own face artwork', () => {
+		const art = (id: string) => faceIcon(document, id).querySelector('path')!.getAttribute('d');
+		const layers = art('unknown.group');
+		for (const id of [
+			'draw.convert',
+			'draw.guides',
+			'draw.replay',
+			'transitions.timing',
+			'view.zoom',
+		]) {
+			expect(art(id), id).not.toBe(layers);
+		}
+		expect(art('shapeFormat.arrange')).toBe(layers);
+		expect(art('tableLayout.cellSize')).toBe(art('pictureFormat.size'));
+	});
+
 	it('keeps audio Size expanded when other groups can collapse to make room', () => {
 		const row = content(540, [
 			'audioFormat.adjust',
