@@ -4,6 +4,7 @@ import {
 	createPrintMergeIndex,
 	formatAddress,
 	paginateWorksheet,
+	tableStyles,
 	type PrintPage,
 	type Workbook,
 } from 'ooxml-core/xlsx';
@@ -27,6 +28,7 @@ export function pageTable(
 	const headings = options.headings ?? !!sheet.printOptions?.headings;
 	const gridLines = options.gridLines ?? !!sheet.printOptions?.gridLines;
 	const merges = createPrintMergeIndex(sheet.merges, page.rows, page.columns);
+	const tableStyleAt = sheet.tables.length ? tableStyles(workbook, sheet) : undefined;
 	const columns = `${headings ? '<col style="width:24px">' : ''}${page.columns.map((col) => `<col style="width:${metrics.colWidth(col)}px">`).join('')}`;
 	const header = headings
 		? `<tr style="height:24px"><th></th>${page.columns.map((col) => `<th>${formatAddress({ row: 0, col }).replace(/\d+$/, '')}</th>`).join('')}</tr>`
@@ -37,14 +39,12 @@ export function pageTable(
 				.map((col) => {
 					const merge = merges.at(row, col);
 					if (merge && (row !== merge.row || col !== merge.col)) return '';
-					const view = cellView(
-						workbook,
-						sheetIndex,
-						merge?.range.start.row ?? row,
-						merge?.range.start.col ?? col,
-						undefined,
-						{ merged: !!merge },
-					);
+					const at = { row: merge?.range.start.row ?? row, col: merge?.range.start.col ?? col };
+					const tableStyle = tableStyleAt?.(at.row, at.col);
+					const view = cellView(workbook, sheetIndex, at.row, at.col, undefined, {
+						merged: !!merge,
+						...(tableStyle ? { tableStyle } : {}),
+					});
 					let css = cellCss(view);
 					if (gridLines)
 						for (const side of ['top', 'right', 'bottom', 'left'] as const)

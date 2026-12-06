@@ -60,7 +60,7 @@ import { pdfGridMetrics } from './print-metrics';
 import { printIndentUnit } from './print-wrap';
 import { excelPrintPages } from './print-pages';
 import { nearestCellLeftOf, overflowEndColumn, overflowPrintEnd } from './print-overflow';
-import { calcTableStyles } from '../layout/table-style';
+import { calcTableStyles, tableStyles } from '../layout/table-style';
 import { calcPivotPrint } from './calc-pivot-print';
 import { calcCompactCells, calcCompactReports, calcCompactText } from './calc-pivot-compact';
 import { refreshedPivotsOnPage } from './calc-pivot-paint-refresh';
@@ -352,7 +352,9 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		const cf = createConditionalFormatEvaluator(printValues, index, calc.readScope(), {
 			calcPrint: calcProfile,
 		});
-		const tableStyleAt = calcProfile ? calcTableStyles(workbook, sheet) : undefined;
+		const tableStyleAt = sheet.tables.length
+			? (calcProfile ? calcTableStyles : tableStyles)(workbook, sheet)
+			: undefined;
 		const pivotView = calcPivots[index];
 		const overlay = sparklineGroups.length ? new SheetOverlayIndex(sheet) : undefined;
 		const baseViewAt = (row: number, col: number, merged = false) => {

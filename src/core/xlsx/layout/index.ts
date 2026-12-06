@@ -90,6 +90,7 @@ export {
 	resolveSparklineRange,
 	sparklineViewAt,
 } from './sparkline-data';
+export { builtinTableStyle, tableStyles } from './table-style';
 export {
 	cellView,
 	effectiveStyleId,

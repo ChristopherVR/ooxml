@@ -134,8 +134,12 @@ export function cellView(
 	const dxf = conditional?.style;
 	const baseFont = workbook.styles[0]?.font ?? {};
 	const tableStyle = options.tableStyle;
+	// A table's font shows on cells that keep the workbook's default font, as in Excel.
 	const fontWithTable =
-		style.font === baseFont ? mergeFont(style.font, tableStyle?.font) : style.font;
+		tableStyle?.font &&
+		(style.font === baseFont || JSON.stringify(style.font) === JSON.stringify(baseFont))
+			? mergeFont(style.font, tableStyle.font)
+			: style.font;
 
 	const font = mergeFont(cellFont(fontWithTable, baseFont), dxf?.font);
 	// Show Formulas mode (Ctrl+`): formula cells show their text, left aligned, unformatted.

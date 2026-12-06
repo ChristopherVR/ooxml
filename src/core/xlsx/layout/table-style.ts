@@ -9,6 +9,7 @@ import type {
 	Worksheet,
 } from '../model';
 import { mergeDxf } from './cf-helpers';
+import { BUILTIN_TABLE_STYLE_GROUPS } from './table-style-presets';
 
 function outline(edge: BorderEdge): Border {
 	return { top: edge, right: edge, bottom: edge, left: edge };
@@ -118,11 +119,60 @@ function wholeTableBorder(
 	};
 }
 
-/** Project saved table formatting onto cells without editing the sheet's own styles. */
+const shiftAccents = (elements: readonly TableStyleElement[], by: number): TableStyleElement[] =>
+	JSON.parse(
+		JSON.stringify(elements).replace(
+			/"theme":(\d+)/g,
+			(_m, theme: string) => `"theme":${Number(theme) >= 4 ? Number(theme) + by : theme}`,
+		),
+	) as TableStyleElement[];
+
+const builtinCache = new Map<string, readonly TableStyleElement[] | null>();
+
+/**
+ * The elements of a built-in table style (`TableStyleMedium2`, case-insensitive) as ECMA-376
+ * defines them, or undefined for another name.
+ */
+export function builtinTableStyle(name: string): readonly TableStyleElement[] | undefined {
+	const key = name.trim().toLowerCase();
+	const cached = builtinCache.get(key);
+	if (cached !== undefined) return cached ?? undefined;
+	const match = /^tablestyle(light|medium|dark)(\d+)$/.exec(key);
+	const index = match ? Number(match[2]) : Number.NaN;
+	const group = BUILTIN_TABLE_STYLE_GROUPS.find(
+		(g) => g.family.toLowerCase() === match?.[1] && index >= g.first && index <= g.last,
+	);
+	const elements = group
+		? index === group.first
+			? group.plain
+			: shiftAccents(group.accent, (index - group.first - 1) * group.step)
+		: null;
+	builtinCache.set(key, elements);
+	return elements ?? undefined;
+}
+
+/** Project saved table formatting onto cells as LibreOffice Calc prints it (PDF export profile). */
 export function calcTableStyles(workbook: Workbook, sheet: Worksheet) {
+	return projectTableStyles(workbook, sheet, (name) => CALC_TABLE_STYLES.get(name));
+}
+
+/**
+ * Project each table's style (the workbook's own, else the built-in one it names) onto its cells
+ * as Excel draws it, without editing the sheet's own styles. The cell view puts direct formatting
+ * over it.
+ */
+export function tableStyles(workbook: Workbook, sheet: Worksheet) {
+	return projectTableStyles(workbook, sheet, builtinTableStyle);
+}
+
+function projectTableStyles(
+	workbook: Workbook,
+	sheet: Worksheet,
+	preset: (name: string) => readonly TableStyleElement[] | undefined,
+) {
 	const styled = sheet.tables.flatMap((table) => {
 		const name = table.styleName?.toLowerCase();
-		const elements = name && (workbook.customTableStyles?.get(name) ?? CALC_TABLE_STYLES.get(name));
+		const elements = name && (workbook.customTableStyles?.get(name) ?? preset(name));
 		return elements
 			? [{ table, parts: new Map(elements.map((entry) => [entry.region, entry])) }]
 			: [];

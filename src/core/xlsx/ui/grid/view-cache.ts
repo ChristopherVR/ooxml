@@ -17,6 +17,7 @@ import {
 } from '../../index';
 import { ConditionalStatsCache } from '../../layout/cf-stats-cache';
 import { SheetOverlayIndex } from '../../layout/sheet-overlay-index';
+import { tableStyles } from '../../layout/table-style';
 import { isBlankView } from './cell-items';
 import { paintPivotStyle } from './pivot-style';
 
@@ -78,6 +79,7 @@ export class CellViewCache {
 	#overlaySheet: Worksheet | undefined;
 	#cfBounds: CfBounds | null | undefined;
 	#cfBoundsSheet: Worksheet | undefined;
+	#tables: { sheet: Worksheet; at: ReturnType<typeof tableStyles> | undefined } | undefined;
 	#source: ViewSource;
 
 	constructor(source: ViewSource) {
@@ -92,6 +94,7 @@ export class CellViewCache {
 		this.#overlaySheet = undefined;
 		this.#cfBounds = undefined;
 		this.#cfBoundsSheet = undefined;
+		this.#tables = undefined;
 	}
 
 	/** The core view of a cell; null when it paints nothing. */
@@ -106,15 +109,18 @@ export class CellViewCache {
 			const overlay = this.#overlayFor(sheet);
 			const stored = getCell(sheet, row, col);
 			const pivot = pivotTableAt(sheet, { row, col });
+			const tableStyle = this.#tableStylesFor(workbook, sheet)?.(row, col);
 			const plain =
 				!stored &&
 				!pivot &&
+				!tableStyle &&
 				(sheet.rowInfo.get(row)?.styleId ?? overlay.columnStyleId(col)) === 0 &&
 				!cfCovers(sheet, this.#cfBoundsFor(sheet), row, col) &&
 				!hasSparklineAt(sheet, row, col);
 			if (!plain) {
 				const view = cellView(workbook, this.#source.sheetIndex(), row, col, this.#evaluator(), {
 					overlay,
+					...(tableStyle ? { tableStyle } : {}),
 				});
 				if (pivot) paintPivotStyle(view, pivot, row, col, workbook.theme);
 				result = isBlankView(view) ? null : view;
@@ -123,6 +129,16 @@ export class CellViewCache {
 		if (this.#views.size >= MAX_CACHED_VIEWS) this.#views.clear();
 		this.#views.set(key, result);
 		return result;
+	}
+
+	/** Each table's style projected onto its cells, for a sheet with tables. */
+	#tableStylesFor(workbook: Workbook, sheet: Worksheet) {
+		if (this.#tables?.sheet !== sheet)
+			this.#tables = {
+				sheet,
+				at: sheet.tables.length ? tableStyles(workbook, sheet) : undefined,
+			};
+		return this.#tables.at;
 	}
 
 	#cfBoundsFor(sheet: Worksheet): CfBounds | null {

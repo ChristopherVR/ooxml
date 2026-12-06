@@ -264,6 +264,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       cell line breaks, paints overflow beyond the implicit used range on the final horizontal
       page, and continues footer page numbers across worksheets. It also paints authored table
       fills and borders and the Light 1 and Medium 2 table styles measured by the corpus.
+- [x] **P1** Tables draw their table style in the grid, print preview and the Excel PDF profile:
+      the 60 built-in styles come from the ECMA-376 Part 1 `presetTableStyles.xml` attachment, and
+      the header row, total row, banded rows and columns and first and last column options are
+      followed. Direct cell fills, borders and fonts win over the style. Still open: theme tints
+      resolve one step from Excel's (Medium 2 banding draws `DAE2F3`, Excel `D9E1F2`).
 - [x] **P2** The Calc PDF profile uses proportional bubble areas and Calc-style bubble plot
       spacing, distinguishes line series in chart legends, and prints pivot report borders and
       total captions from the cached layout.
