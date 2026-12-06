@@ -75,14 +75,16 @@ export function paintPageCellShading(
 		tableTop?: number;
 		rowY: number;
 		rowHeight: number;
+		/** Height of the rows a vertical merge starting here covers, and whether they end the table. */
+		span?: { heightPx: number; lastRow: boolean };
 		paragraphs: readonly LayoutParagraphBox[];
 		firstCell: boolean;
 		lastCell: boolean;
 		lastRow: boolean;
 	},
 ): boolean {
-	const { borders, shading } = geometry;
-	if (!geometry.borderInsetsReserved || !borders || !shading) return false;
+	const { borders = {}, shading } = geometry;
+	if (!geometry.borderInsetsReserved || !shading) return false;
 	if (Object.values(borders).some((border) => border.style !== 'solid' || border.compound))
 		return false;
 	const { columnX, tableX, tableTop, rowY, rowHeight, firstCell, lastCell, lastRow } = frame;
@@ -111,20 +113,37 @@ export function paintPageCellShading(
 			insideRight - insideLeft,
 			top - bottom,
 		);
-		if (!inline || geometry.textFrame || !frame.paragraphs.length) return;
-		// Word also paints the inherited cell background behind each in-flow line.
+		// Word also paints the inherited cell background behind each in-flow line, but not in the
+		// rows a vertical merge covers below its first (measured, `table-word-layout` x01-x05).
+		if (!inline || geometry.mergeContinuation || !frame.paragraphs.length) return;
+		const lines = frame.paragraphs.flatMap((paragraph) =>
+			paragraph.nested || paragraph.floating
+				? []
+				: paragraph.lines.map((line, index) => ({
+						y: paragraph.yPx + line.yPx - (index === 0 ? (paragraph.spaceBeforePx ?? 0) : 0),
+						end: paragraph.yPx + line.yPx + line.heightPx + (line.spaceAfterPx ?? 0),
+					})),
+		);
+		const rotated = geometry.textFrame;
+		if (rotated) {
+			// A rotated line's strip runs across the cell's interior, on the text's side of the frame.
+			const span = frame.span;
+			const low = span ? pageY(rowY + span.heightPx - (span.lastRow ? bottomInset : 0)) : bottom;
+			for (const { y, end } of lines) {
+				const near = rotated.rotation === 270;
+				const left = pageX(x + (near ? rotated.xPx + y : rotated.xPx + rotated.widthPx - end));
+				const right = pageX(x + (near ? rotated.xPx + end : rotated.xPx + rotated.widthPx - y));
+				pageCellRect(page, pageHeight, shading, left, low, right - left, top - low);
+			}
+			return;
+		}
 		const contentX = pageX(x + geometry.paddingLeftPx);
 		const contentWidth = pageX(x + geometry.widthPx - geometry.paddingRightPx) - contentX;
 		const contentY = rowY + cellVerticalOffset(geometry, rowHeight);
-		for (const paragraph of frame.paragraphs) {
-			if (paragraph.nested || paragraph.floating) continue;
-			for (const [index, line] of paragraph.lines.entries()) {
-				const y = contentY + paragraph.yPx + line.yPx;
-				const before = index === 0 ? (paragraph.spaceBeforePx ?? 0) : 0;
-				const high = Math.min(top, pageY(y - before));
-				const low = Math.max(bottom, pageY(y + line.heightPx + (line.spaceAfterPx ?? 0)));
-				pageCellRect(page, pageHeight, shading, contentX, low, contentWidth, high - low);
-			}
+		for (const { y, end } of lines) {
+			const high = Math.min(top, pageY(contentY + y));
+			const low = Math.max(bottom, pageY(contentY + end));
+			pageCellRect(page, pageHeight, shading, contentX, low, contentWidth, high - low);
 		}
 	});
 	return true;

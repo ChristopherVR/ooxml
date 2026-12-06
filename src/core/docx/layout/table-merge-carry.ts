@@ -81,7 +81,7 @@ export function placeMergeCarry(
 			const boxes = carry.boxes.map((box) => ({ ...box, yPx: box.yPx + carry.topPx }));
 			const bottom = cellContentBottom(boxes, layout.cellPadding?.[index]?.bottom ?? 0);
 			cells[index] = boxes;
-			const { mergeRows: _rows, ...cell } = geometry[index]!;
+			const { mergeRows: _rows, mergeContinuation: _continuation, ...cell } = geometry[index]!;
 			geometry[index] = {
 				...cell,
 				...(cell.mergeEdges?.top ? { borders: { ...cell.borders, top: cell.mergeEdges.top } } : {}),

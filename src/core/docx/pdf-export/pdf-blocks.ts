@@ -627,6 +627,8 @@ function paintRowShading(
 	row.cells.forEach((paragraphs, cellIndex) => {
 		const geometry = cellGeometry(box, row, cellIndex);
 		if (!geometry.shading || !setShadingColor(page, geometry.shading)) return;
+		const spanEnd = Math.min(box.rows.length, rowIndex + (geometry.mergeRows ?? 1));
+		const spanLast = box.rows[spanEnd - 1]!;
 		if (!started) hooks?.decoration();
 		started = true;
 		if (
@@ -638,6 +640,14 @@ function paintRowShading(
 				...(alignedFrame ? { tableTop: tableY } : {}),
 				rowY: tableY + row.yPx,
 				rowHeight: row.heightPx,
+				...(spanEnd > rowIndex + 1
+					? {
+							span: {
+								heightPx: spanLast.yPx + spanLast.heightPx - row.yPx,
+								lastRow: spanEnd === box.rows.length,
+							},
+						}
+					: {}),
 				paragraphs,
 				firstCell: cellIndex === 0,
 				lastCell: cellIndex === row.cells.length - 1,

@@ -310,3 +310,15 @@ write('q19-ratio-plain', autofit([row([acell('x' * 90), acell('x' * 12)])], (468
 write('q20-nowrap-auto', autofit([row([acell('Lorem ipsum dolor sit amet consectetur ' * 2, '<w:noWrap/>'), acell('short')])], (4680, 4680)))
 write('q21-nowrap-over', autofit([row([acell('Lorem ipsum dolor sit amet consectetur adipiscing ' + str(i), '<w:noWrap/>') for i in range(2)])], (4680, 4680)))
 write('q22-nowrap-and-wrap-over', autofit([row([acell('Lorem ipsum dolor sit amet consectetur adipiscing elit sed do', '<w:noWrap/>'), acell('x' * 70)])], (4680, 4680)))
+write('q23-ratio-thick', autofit([row([acell('x' * 90), acell('x' * 12)])], (4680, 4680)).replace(ALL_BORDERS, thick))
+write('q24-ratio-no-borders', autofit([row([acell('x' * 90), acell('x' * 12)])], (4680, 4680)).replace(ALL_BORDERS, ''))
+SHD = '<w:shd w:val="clear" w:color="auto" w:fill="FFC000"/>'
+def shrows(tc_first, tc_cont='<w:vMerge/>'):
+    return [row([cell('a1'), cell('m', tcpr='<w:vMerge w:val="restart"/>' + SHD + tc_first), cell('c1', tcpr=SHD)]),
+            row([cell('a2', tcpr=SHD), cell('', tcpr=tc_cont + SHD), cell('c2')]),
+            row([cell('span', tcpr='<w:gridSpan w:val="2"/>' + SHD).replace('w:w="3120"', 'w:w="6240"'), cell('c3', tcpr=SHD)])]
+write('x01-shade-bordered', table(shrows('')))
+write('x02-shade-borderless', table(shrows('')).replace(ALL_BORDERS, ''))
+write('x03-shade-rotated', table(shrows('<w:textDirection w:val="btLr"/>', '<w:vMerge/><w:textDirection w:val="btLr"/>')))
+write('x04-shade-rotated-borderless', table(shrows('<w:textDirection w:val="tbRl"/>', '<w:vMerge/><w:textDirection w:val="tbRl"/>')).replace(ALL_BORDERS, ''))
+write('x05-shade-thick', table(shrows('')).replace(ALL_BORDERS, thick))

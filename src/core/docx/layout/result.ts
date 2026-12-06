@@ -223,6 +223,8 @@ export interface LayoutCellGeometry {
 	borders?: import('./input').LayoutCellBorders;
 	/** Edges hidden inside a vertical merge, drawn where a page break cuts it. */
 	mergeEdges?: import('./input').LayoutCellBorders;
+	/** A cell a vertical merge covers below its first row, holding none of the merge's text. */
+	mergeContinuation?: true;
 	shading?: string;
 	verticalAlign?: 'top' | 'center' | 'bottom';
 	/** Height of the cell's content (with its top and bottom padding), for vertical alignment. */

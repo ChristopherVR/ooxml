@@ -1554,7 +1554,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Native PDFs verify the fill extents on the two shaded pages of `tdf138020_all_rows_tblHeader`.
 - [x] **P2** Paint inherited cell shading behind each line of a solid-bordered inline table and
       preserve the row's draw order. All pages of `tdf138020_all_rows_tblHeader` match at 96 DPI.
-- [ ] **P2** Match the remaining shading extents in borderless, merged, and rotated table cells.
+- [x] **P2** Match the remaining shading extents in borderless, merged, and rotated table cells.
+      Word 16 PDFs of `table-word-layout` x01-x05 match within 0.15 pt: no line fill in the rows a
+      vertical merge covers, and a rotated line's fill runs down the whole merged cell. Word's
+      repeated per-line fills in borderless cells (same colour, inside the cell fill) are not
+      emitted.
 - [x] **P2** Preserve the authored tint and shade byte precision in WordprocessingML colors.
       Native gray cell shading in `tdf138020_all_rows_tblHeader` verifies the corrected channels.
 - [x] **P2** Match the remaining chromatic tint and shade values. Table cell, paragraph and run
