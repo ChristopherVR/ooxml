@@ -7,6 +7,18 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-06
+
+_Releases: docx-react-viewer@2.4.1, docx-vue-viewer@2.4.1, docx-angular-viewer@2.4.1, docx-svelte-viewer@2.4.1, docx-solid-viewer@2.4.1, docx-vanilla-viewer@2.4.1_
+
+### Bug Fixes
+
+- **viewers:** Clear the viewer lint errors on main ([b4f17eb](https://github.com/ChristopherVR/ooxml/commit/b4f17eb89774597a1b0be52664a3bbb25107a53e))
+
+### Testing
+
+- **docx:** Wait for localized ribbon imports before teardown ([55d134a](https://github.com/ChristopherVR/ooxml/commit/55d134a57080d33fade594ff178960ac725844ed))
+
 ## 2026-12-05
 
 _Releases: docx-viewer-mcp@2.1.0, docx-core@2.2.0, docx-react-viewer@2.4.0, docx-vue-viewer@2.4.0, docx-angular-viewer@2.4.0, docx-svelte-viewer@2.4.0, docx-solid-viewer@2.4.0, docx-vanilla-viewer@2.4.0_

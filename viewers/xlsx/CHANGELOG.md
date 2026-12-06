@@ -7,6 +7,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-06
+
+_Releases: @christophervr/xlsx-react-viewer@2.3.1, xlsx-vue-viewer@2.3.1, xlsx-angular-viewer@2.3.1, xlsx-svelte-viewer@2.3.1, xlsx-solid-viewer@2.3.1, xlsx-vanilla-viewer@2.3.1_
+
+### Bug Fixes
+
+- **viewers:** Clear the viewer lint errors on main ([b4f17eb](https://github.com/ChristopherVR/ooxml/commit/b4f17eb89774597a1b0be52664a3bbb25107a53e))
+
 ## 2026-12-05
 
 _Releases: xlsx-viewer-mcp@2.1.0, @christophervr/xlsx-core@2.1.0, @christophervr/xlsx-react-viewer@2.3.0, xlsx-vue-viewer@2.3.0, xlsx-angular-viewer@2.3.0, xlsx-svelte-viewer@2.3.0, xlsx-solid-viewer@2.3.0, xlsx-vanilla-viewer@2.3.0_

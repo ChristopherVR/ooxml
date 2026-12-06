@@ -7,6 +7,67 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-06
+
+_Releases: pptx-react-viewer@5.9.0, pptx-vue-viewer@5.9.0, pptx-angular-viewer@5.9.0, pptx-svelte-viewer@5.9.0, pptx-vanilla-viewer@4.9.0_
+
+### Features
+
+- **docx:** Add chart styles, colours and quick layout to chart design ([7c95313](https://github.com/ChristopherVR/ooxml/commit/7c95313eecea25cdb6964cb14b0edaa06d8cf83a))
+- **docx:** Draw picture bevels and camera turns in PDF export ([0097c51](https://github.com/ChristopherVR/ooxml/commit/0097c516cc94cd6c1ee423a5388d4a3d83739caf))
+- **opc:** Add the shared VBA project package plumbing ([5708865](https://github.com/ChristopherVR/ooxml/commit/5708865abaa9c68f336621379a0bceb7720bb07a))
+- **docx:** Describe, replace, add and remove the VBA project ([6410c54](https://github.com/ChristopherVR/ooxml/commit/6410c54c2d293c3d3711e15dec0efb4f998d1330))
+- **pptx:** Describe, replace, add and remove the VBA project ([d02892e](https://github.com/ChristopherVR/ooxml/commit/d02892e72f9c7cc374c5c4daa656cf8d1430ade3))
+- **visio:** Describe, replace, add and remove the VBA project ([690ac34](https://github.com/ChristopherVR/ooxml/commit/690ac34988808711db91260914688e7df41aba45))
+- **ui:** Find every ribbon command from Tell me ([8102d5d](https://github.com/ChristopherVR/ooxml/commit/8102d5d44c7eb99ed6171b527082766be5924504))
+
+### Bug Fixes
+
+- **ui,opc:** Close the gaps the security lint found ([6ed5dd9](https://github.com/ChristopherVR/ooxml/commit/6ed5dd9b82ccb223f465250a5fcefbad74ee6edd))
+- **xml:** Give LiteElement removeChild for the xlsx worksheet reader ([f0e182f](https://github.com/ChristopherVR/ooxml/commit/f0e182fef3e2054fe8384f31bc6a070d5b480697))
+- **viewers:** Clear the viewer lint errors on main ([b4f17eb](https://github.com/ChristopherVR/ooxml/commit/b4f17eb89774597a1b0be52664a3bbb25107a53e))
+- **drawingml:** Take emf-converter 5.0.9 for blank EMF+ text lines ([b0a3b25](https://github.com/ChristopherVR/ooxml/commit/b0a3b255907c8793fec35ac8064b07afcca924b3))
+- **docx:** Wrap WordArt text boxes, then warp them in the PDF export ([18776f8](https://github.com/ChristopherVR/ooxml/commit/18776f846e9799c34376cd1c71803e7d2b55ce62))
+- **chart:** Label text categories with the axis number format ([b412b5a](https://github.com/ChristopherVR/ooxml/commit/b412b5abf6b1f6461e841ec071c4c88629ac4c40))
+- **ui:** Keep menu and ribbon arrow keys from changing the slide ([ebb9cb5](https://github.com/ChristopherVR/ooxml/commit/ebb9cb51580ff72b5a472d33e7787a57891b56c6))
+- **ui:** Drop two imports the ribbon review left unused ([9231bb2](https://github.com/ChristopherVR/ooxml/commit/9231bb29c20a68c5f88b76321364cd14b91003fa))
+- **opc:** Require the VBA entry lazily from CommonJS bundles ([e8075f7](https://github.com/ChristopherVR/ooxml/commit/e8075f7a628760992724ece331c846c7ff8c91f0))
+- **opc:** Keep only trusted VBA projects runnable on every save ([0b3b989](https://github.com/ChristopherVR/ooxml/commit/0b3b9894f2cd409dd20bdb8f7208a361141169be))
+- **opc:** Trust VBA only from the main part the product loaded ([e66d586](https://github.com/ChristopherVR/ooxml/commit/e66d5864509ad8be9e4ac60dab4ecc73ded45af5))
+- **pptx:** Read VBA signs from parsed parts, never write a stray project ([2a95d4b](https://github.com/ChristopherVR/ooxml/commit/2a95d4b72aa88d43806d651a10eb089c308fe964))
+- **opc:** Compare main types by case only, keep the loaded main part ([9e3bee5](https://github.com/ChristopherVR/ooxml/commit/9e3bee5f38093650a91d0a2b91a2c949147fddc4))
+- **opc:** Drop a VBA type import the trust fix left unused ([8e7d4c0](https://github.com/ChristopherVR/ooxml/commit/8e7d4c0f308fc7e0ddf7834bb9032819f29075d8))
+- **pptx:** Commit the latest React notes draft on blur ([5038627](https://github.com/ChristopherVR/ooxml/commit/50386274f6d8e75104f84dc5b6c193fd9e917d1f))
+- **pptx:** Arm React Escape handlers before dialogs are painted ([d0f2bea](https://github.com/ChristopherVR/ooxml/commit/d0f2bead82d22b6b68907e1035337e61a4695f31))
+- **pptx:** Arm the other react escape handlers before paint ([81661df](https://github.com/ChristopherVR/ooxml/commit/81661df5b9f5bbdbe7860a840f35db3cf47310dd))
+- **ci:** Close the open code scanning alerts and lint for their shapes ([d1c8bef](https://github.com/ChristopherVR/ooxml/commit/d1c8bef90b865324cc97f308b623dfe7addbe3f8))
+- **docx,pptx:** Preserve figures and pictures in PDF exports ([c12b8d5](https://github.com/ChristopherVR/ooxml/commit/c12b8d57d965a2e39bea384703a2e5328ff74023))
+- **pptx:** Stop angular's slide rail from claiming the paging keys ([258ab15](https://github.com/ChristopherVR/ooxml/commit/258ab1545c8ad6c3be769822ba2ddb5e7202a8d5))
+- **ci:** Keep angular test helpers out of the library typecheck ([6c72c63](https://github.com/ChristopherVR/ooxml/commit/6c72c63cb538c8a539d8cab9bd998b467215b775))
+- **ui:** Stop svelte drawing the arrange align and flip strips twice ([a06df73](https://github.com/ChristopherVR/ooxml/commit/a06df73183602eda0413a6409aa839dc950157c2))
+- **pptx:** Fit Slide Sorter thumbnails to their cards ([82b6de7](https://github.com/ChristopherVR/ooxml/commit/82b6de70ed32da6288355f4d84cf4742d040da10))
+- **pptx:** Import the Slide Sorter zoom slider through ooxml-ui/pptx ([fac12f6](https://github.com/ChristopherVR/ooxml/commit/fac12f64266f82d14bd0f494677cb7205dfe68f7))
+- **pptx:** Let the vanilla editor nudge and close on keys again ([b9d2d72](https://github.com/ChristopherVR/ooxml/commit/b9d2d72e31b911141cbc79776de1fd92a950ac73))
+- **ui:** Keep vanilla's animations row to the shared ribbon view ([357c294](https://github.com/ChristopherVR/ooxml/commit/357c29458c0b361325fe1d3b434e18ddf0b68de3))
+
+### Performance
+
+- Optimize XML traversal, startup bundles, and core/UI hot paths ([ea1d4f4](https://github.com/ChristopherVR/ooxml/commit/ea1d4f4cb319ae5383c7957a59437ee890220567))
+- Parallelize PPTX load metadata reads and skip Word keystroke page-rect reflows ([40e6bf9](https://github.com/ChristopherVR/ooxml/commit/40e6bf9bbb50c17380e942ae98bf1feccf55e53e))
+- **opc,xml,xlsx:** Native deflateRawSync, LiteElement read-only XLSX readers, and fast stripNonXml ([a04ae18](https://github.com/ChristopherVR/ooxml/commit/a04ae18f29eaed2ceefd8aa8494ee00b2c712dcd))
+- **pptx,diagram,suite:** Memoize chart view-models, fast SmartArt builtin decode, and Suite shell fixes ([e94f701](https://github.com/ChristopherVR/ooxml/commit/e94f7019c62992444cdf6e0fe3e6c2143199d946))
+- **xlsx,ui:** Bring pdf-export and controls back within budget ([71ed638](https://github.com/ChristopherVR/ooxml/commit/71ed638554b28aa88699c1846e424d7b3d161b8b))
+- **opc:** Load the VBA inspection only for packages that show macros ([db716a2](https://github.com/ChristopherVR/ooxml/commit/db716a288c355c25022d51c739f6b8d4dc6b44d4))
+
+### Refactor
+
+- **drawingml:** Share baked picture colour effects ([08c7114](https://github.com/ChristopherVR/ooxml/commit/08c7114fd9fced42b1d86134cfab0f77711cdd9c))
+
+### Testing
+
+- **pptx:** Await the lazy contextual ribbon controls in angular test ([95e3633](https://github.com/ChristopherVR/ooxml/commit/95e3633e8b0546e81449b0603835b204fb27d4c2))
+- **pptx:** Settle the lazy contextual ribbon import in Angular specs ([e838946](https://github.com/ChristopherVR/ooxml/commit/e83894613221a5b0514e5b1d62431de6242be636))
+
 ## 2026-12-05
 
 _Releases: pptx-viewer-core@5.1.0, pptx-viewer-mcp@3.1.0, @christophervr/pptx-viewer@3.1.0, pptx-react-viewer@5.8.0, pptx-react-viewer@5.7.0, pptx-vue-viewer@5.8.0, pptx-vue-viewer@5.7.0, pptx-angular-viewer@5.8.0, pptx-angular-viewer@5.7.0, pptx-svelte-viewer@5.8.0, pptx-svelte-viewer@5.7.0, pptx-vanilla-viewer@4.8.0, pptx-vanilla-viewer@4.7.0_

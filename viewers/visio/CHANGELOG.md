@@ -7,6 +7,15 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-06
+
+_Releases: visio-react-viewer@2.2.1, visio-vue-viewer@2.2.1, visio-angular-viewer@2.2.1, visio-svelte-viewer@2.2.1, visio-solid-viewer@2.2.1, visio-vanilla-viewer@2.2.1_
+
+### Bug Fixes
+
+- **viewers:** Clear the viewer lint errors on main ([b4f17eb](https://github.com/ChristopherVR/ooxml/commit/b4f17eb89774597a1b0be52664a3bbb25107a53e))
+- **drawingml:** Take emf-converter 5.0.9 for blank EMF+ text lines ([b0a3b25](https://github.com/ChristopherVR/ooxml/commit/b0a3b255907c8793fec35ac8064b07afcca924b3))
+
 ## 2026-12-05
 
 _Releases: visio-viewer-mcp@2.1.0, visio-core@2.1.0, visio-react-viewer@2.2.0, visio-vue-viewer@2.2.0, visio-angular-viewer@2.2.0, visio-svelte-viewer@2.2.0, visio-solid-viewer@2.2.0, visio-vanilla-viewer@2.2.0_

@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.3.1](https://github.com/ChristopherVR/ooxml/releases/tag/xlsx-svelte-viewer@2.3.1) - 2026-12-06
+
+### Bug Fixes
+
+- **viewers:** Clear the viewer lint errors on main ([b4f17eb](https://github.com/ChristopherVR/ooxml/commit/b4f17eb89774597a1b0be52664a3bbb25107a53e))
+
 ## [2.3.0](https://github.com/ChristopherVR/ooxml/releases/tag/xlsx-svelte-viewer@2.3.0) - 2026-12-05
 
 ### Features
