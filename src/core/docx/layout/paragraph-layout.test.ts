@@ -18,6 +18,34 @@ function paragraph(runs: LayoutRun[], overrides: Partial<LayoutParagraph> = {}):
 }
 
 describe('layoutParagraph line breaking', () => {
+	it.each([
+		['page', 'page'],
+		['column', 'column'],
+	] as const)(
+		'indents the text after a %s break that opens the paragraph as its first line',
+		(_, breakAfter) => {
+			const input = paragraph([{ text: '', breakAfter, sourceLength: 1 }, { text: 'aa bb cc' }], {
+				indentLeftTwips: signedTwips(1500),
+				hangingTwips: twips(750),
+			});
+			// Word 16: the hanging indent goes to the first line of text, after the break's own line.
+			const lines = layoutParagraph(input, 300, measurer, noop).lines;
+			expect(lines.map((line) => [lineText(line.fragments), line.fragments[0]?.xPx])).toEqual([
+				['', undefined],
+				['aa bb cc', 50],
+			]);
+		},
+	);
+
+	it('keeps the left indent after a line break', () => {
+		const input = paragraph([{ text: 'aa\nbb' }], {
+			indentLeftTwips: signedTwips(1500),
+			hangingTwips: twips(750),
+		});
+		const lines = layoutParagraph(input, 300, measurer, noop).lines;
+		expect(lines.map((line) => line.fragments[0]?.xPx)).toEqual([50, 100]);
+	});
+
 	it('clears a top-and-bottom float when the grid expands the line into its wrapping area', () => {
 		const result = layoutParagraph(
 			paragraph([{ text: 'text' }], { gridLinePitchPx: 30 }),
