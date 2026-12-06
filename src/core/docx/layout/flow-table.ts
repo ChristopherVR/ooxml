@@ -503,7 +503,10 @@ export function placeTable(
 				cut,
 				cursor.atColumnTop && fragmentRows.length === 0,
 			);
-			const widowCut = paragraphCuts ? undefined : widowControlCut(row, remainingRow, cut);
+			const widowCut =
+				paragraphCuts || table.rowSplitIgnoresParagraphKeeps
+					? undefined
+					: widowControlCut(row, remainingRow, cut);
 			let { before, after } = splitRowAtHeight(
 				remainingRow,
 				Math.max(0, Math.min(cut, widowCut ?? Infinity)),
@@ -555,7 +558,9 @@ export function placeTable(
 
 	const merged = new MergedRowPlan(table.rows);
 	let overflowingKeepColumn: import('./result').LayoutColumnBox | undefined;
-	const rowKeeps = table.rows.map((row) => tableKeepNext(row, !keeps?.releaseRowLinks));
+	const rowKeeps = table.rows.map((row) =>
+		tableKeepNext(row, !keeps?.releaseRowLinks, !table.rowSplitIgnoresParagraphKeeps),
+	);
 	const lastRow = table.rows.at(-1);
 	const lastKeep = rowKeeps.at(-1);
 	const linksToFollowing =
@@ -645,7 +650,9 @@ export function placeTable(
 						roomForNext > 0 &&
 						(nextLayout.minimumHeightPx ?? 0) <= roomForNext &&
 						firstRowLine(nextLayout) <=
-							(widowControlCut(nextRow, nextLayout, roomForNext) ?? roomForNext)
+							((table.rowSplitIgnoresParagraphKeeps
+								? undefined
+								: widowControlCut(nextRow, nextLayout, roomForNext)) ?? roomForNext)
 					);
 				},
 			});

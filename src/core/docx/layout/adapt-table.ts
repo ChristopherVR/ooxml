@@ -513,6 +513,7 @@ export function adaptTable(
 		...(fixedWidthFraction !== undefined ? { fixedWidthFraction } : {}),
 		...(effectiveIndentPx ? { indentPx: effectiveIndentPx } : {}),
 		...(alignFirstCellText ? { alignFirstCellText: true } : {}),
+		...(profile.generation === 'legacy' ? { rowSplitIgnoresParagraphKeeps: true as const } : {}),
 		...(level.alignment ? { alignment: level.alignment } : {}),
 		...(autofit
 			? {
