@@ -16,29 +16,31 @@ interface CellAt {
 
 const removed = (kind: string | undefined) => kind === 'delete' || kind === 'moveFrom';
 
-function cellText(cell: TableCell): string {
-	const parts: string[] = [];
-	const visit = (blocks: readonly Block[]) => {
-		for (const block of blocks)
-			if (block.type === 'paragraph')
-				for (const run of block.runs) {
-					if (run.fieldCode === undefined && !run.fieldChar && !removed(run.revision?.kind))
-						parts.push(run.text);
-				}
-	};
-	visit(cell.sourceBlocks ?? cell.paragraphs);
-	return parts.join('');
+function paragraphText(paragraph: Paragraph): string {
+	return paragraph.runs
+		.filter((run) => run.fieldCode === undefined && !run.fieldChar && !removed(run.revision?.kind))
+		.map((run) => run.text)
+		.join('');
 }
 
-/** The number a cell holds, as Word reads it: currency signs and digit grouping ignored. */
+function cellText(cell: TableCell): string {
+	return (cell.sourceBlocks ?? cell.paragraphs)
+		.map((block) => (block.type === 'paragraph' ? paragraphText(block) : ''))
+		.join('');
+}
+
+/**
+ * A number at the start of a cell, with its sign or parentheses, a currency sign, digit grouping
+ * and a percent sign: Word reads `5 apples` as 5 and `(5)` as -5, and stops at `Q1 2024`.
+ */
+const LEADING_NUMBER = /^([-+]?)(\(?)[$\u20ac\u00a3\u00a5]?(\d[\d,]*(?:\.\d*)?|\.\d+)(%?)/u;
+
+/** The number a cell holds, as Word reads it (measured with Word 16 through COM). */
 export function cellNumber(text: string): number | undefined {
-	let value = text.trim().replace(/[\s, $€£¥]/g, '');
-	const negative = /^\(.*\)$/.test(value);
-	if (negative) value = value.slice(1, -1);
-	const percent = value.endsWith('%');
-	if (percent) value = value.slice(0, -1);
-	if (!/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) return undefined;
-	const number = Number(value) * (negative ? -1 : 1);
+	const match = LEADING_NUMBER.exec(text.trim());
+	if (!match) return undefined;
+	const [, sign, paren, digits, percent] = match;
+	const number = Number(digits!.replace(/,/g, '')) * (sign === '-' || paren ? -1 : 1);
 	return percent ? number / 100 : number;
 }
 
@@ -145,8 +147,40 @@ export function formulaTableReferences(
 		}
 	};
 	visit(blocks);
+	const bookmarks = bookmarkNumbers(blocks);
 	return (paragraph) => {
 		const at = found.get(paragraph.id);
-		return at && referencesAt(at);
+		const cells = at && referencesAt(at);
+		return (name) => cells?.(name) ?? bookmarks(name);
+	};
+}
+
+/** The first number in `text`, as a formula reads a bookmark's text (`Total 5300 here` is 5300). */
+const FIRST_NUMBER = /-?(?:\d[\d,]*(?:\.\d*)?|\.\d+)/u;
+
+/**
+ * A formula's bookmark references: the first number in the text of the paragraph a bookmark
+ * starts in (bookmark ranges are not modelled finer than that), by name as Word matches it.
+ */
+function bookmarkNumbers(blocks: readonly Block[]): FormulaReferences {
+	let numbers: Map<string, number> | undefined;
+	return (name) => {
+		if (!numbers) {
+			numbers = new Map();
+			const visit = (items: readonly Block[]) => {
+				for (const block of items)
+					if (block.type === 'paragraph') {
+						const match = block.bookmarks?.length && FIRST_NUMBER.exec(paragraphText(block));
+						if (match)
+							for (const bookmark of block.bookmarks!)
+								numbers!.set(bookmark.toUpperCase(), Number(match[0].replace(/,/g, '')));
+					} else
+						for (const row of block.rows)
+							for (const cell of row) visit(cell.sourceBlocks ?? cell.paragraphs);
+			};
+			visit(blocks);
+		}
+		const value = numbers.get(name.toUpperCase());
+		return value === undefined ? undefined : [value];
 	};
 }

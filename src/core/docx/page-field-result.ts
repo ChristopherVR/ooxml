@@ -12,7 +12,7 @@ export interface FieldPageLookup {
 	at(
 		paragraphId: string,
 		offset: number,
-	): { page: string; pageNumber: number; sectionPages: number } | undefined;
+	): { page: string; pageNumber: number; sectionPages: number; section?: number } | undefined;
 }
 
 /** The source offset in `paragraph` of its run `index`. */

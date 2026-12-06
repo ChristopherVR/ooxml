@@ -26,6 +26,7 @@ import type { FormulaReferences } from './formula-table';
 import type { ListNumberFields } from './list-number-fields';
 import { computeListNumbering } from './numbering-format';
 import { symbolFieldResult } from './symbol-field';
+import { STATISTIC_FIELD_NAMES, statisticFieldResult } from './statistic-fields';
 import { fieldName } from './field-runs';
 import { sequenceFieldResults } from './sequence-fields';
 import { withFieldResults, type FieldResultSpan } from './field-result-spans';
@@ -115,6 +116,7 @@ export const COMPUTED_FIELD_NAMES: ReadonlySet<string> = new Set([
 	...AUTO_NUMBER_FIELDS,
 	'LISTNUM',
 	'SYMBOL',
+	...STATISTIC_FIELD_NAMES,
 ]);
 
 /**
@@ -156,6 +158,8 @@ export function computedFields(
 		now?: Date;
 		/** Formats `\#` number pictures of formulas, which keep their result without it. */
 		numberPicture?: NumberPictureFormat;
+		/** FILENAME's result: the name the host gives the file, if any. */
+		fileName?: string;
 		/** The table references of formulas (`formulaTableReferences`), read only for `errors`. */
 		tableReferences?: (
 			blocks: readonly Block[],
@@ -192,6 +196,21 @@ export function computedFields(
 						resultLanguage(model, paragraph, field.from),
 					),
 				};
+			if (STATISTIC_FIELD_NAMES.has(name)) {
+				// Word recalculates these only when asked (F9, Update Field, printing).
+				if (!options.errors) return undefined;
+				const text = statisticFieldResult(name, field.instr, {
+					model,
+					properties: () => (properties ??= fieldProperties(model)),
+					section:
+						name === 'SECTION'
+							? options.pages?.at(paragraph.id, sourceOffset(paragraph, field.from))?.section
+							: undefined,
+					fileName: options.fileName,
+					numberPicture: options.numberPicture,
+				});
+				return text === undefined ? undefined : { text };
+			}
 			if (name === 'SEQ' && options.sequences) {
 				const text = (sequences ??= sequenceFieldResults(model.blocks))
 					.get(paragraph)

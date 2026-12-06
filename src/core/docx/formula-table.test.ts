@@ -65,6 +65,9 @@ describe('formula table references', () => {
 		expect(cellNumber('(5)')).toBe(-5);
 		expect(cellNumber('50%')).toBe(0.5);
 		expect(cellNumber('Amount')).toBeUndefined();
+		// Measured in Word 16: a cell starting with a number counts it; `Q1 2024` stops the sum.
+		expect(cellNumber('5 apples')).toBe(5);
+		expect(cellNumber('Q1 2024')).toBeUndefined();
 		expect(cellNumber('')).toBeUndefined();
 	});
 
@@ -86,9 +89,18 @@ describe('formula table references', () => {
 		expect(fields.result({ from: 0, instr: '=SUM(ABOVE)' }, paragraphOf(5, 1))).toBeUndefined();
 	});
 
-	it('leaves a reference outside a table unresolved', () => {
+	it('reads bookmarks outside a table, as Word 16 does (=Amount*2 of "Total 5300 here")', () => {
 		const outside: Paragraph = { type: 'paragraph', id: 'x', runs: [] };
-		expect(formulaTableReferences([invoice])(outside)).toBeUndefined();
+		const marked: Paragraph = {
+			type: 'paragraph',
+			id: 'm',
+			bookmarks: ['Amount'],
+			runs: [{ text: 'Total 5,300 here' }],
+		};
+		const references = formulaTableReferences([marked, invoice])(outside);
+		expect(formulaFieldResult('=amount*2', references)).toBe('10600');
+		expect(formulaFieldResult('=SUM(ABOVE)', references)).toBeUndefined();
+		expect(formulaFieldResult('=Missing+1', references)).toBeUndefined();
 		expect(formulaFieldResult('=SUM(ABOVE)')).toBeUndefined();
 		expect(formulaFieldResult('= 1234.5 \\# "#,##0.00"')).toBeUndefined();
 		expect(formulaFieldResult('= 1234.5 \\# "#,##0.00"', undefined, formatMergeNumber)).toBe(

@@ -66,13 +66,11 @@ const OUTSIDE: ReadonlySet<string> = new Set([
 	'DDE',
 	'DDEAUTO',
 	'DATABASE',
-	'FILENAME',
 	'FILESIZE',
 	'TEMPLATE',
 	'USERNAME',
 	'USERINITIALS',
 	'USERADDRESS',
-	'EDITTIME',
 	'INFO',
 ]);
 
@@ -93,20 +91,17 @@ function visitParagraphs(blocks: readonly Block[], visit: (paragraph: Paragraph)
 	}
 }
 
-/** A formula this package does not evaluate: one reading bookmarks, or one it cannot parse. */
-const FORMULA_REFERENCES = '= (bookmark references)';
+/** A formula this package cannot read, such as one naming a function Word has but it lacks. */
+const FORMULA_UNREAD = '= (formulas the editor cannot evaluate)';
 
-/** Stands in for the cells of a table (ABOVE, A1, A1:B2...), to tell what an update evaluates. */
-const anyTable = (name: string) =>
-	/^(?:ABOVE|BELOW|LEFT|RIGHT|[A-Z]{1,2}\d{1,4}(?::[A-Z]{1,2}\d{1,4})?)$/.test(name)
-		? [1]
-		: undefined;
+/** Stands in for table cells and bookmarks, to tell which formulas an update evaluates. */
+const anyReference = () => [1];
 
 /** The name a field is listed under: `=` formulas by whether this package evaluates them. */
 function listedName(instr: string): string {
 	const name = fieldName(instr);
 	if (!name.startsWith('=')) return name;
-	return formulaFieldResult(instr, anyTable, String) === undefined ? FORMULA_REFERENCES : '=';
+	return formulaFieldResult(instr, anyReference, String) === undefined ? FORMULA_UNREAD : '=';
 }
 
 /** The names of the fields in `stories`, complex fields across paragraphs included. */

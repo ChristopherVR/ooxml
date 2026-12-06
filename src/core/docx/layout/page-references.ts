@@ -73,6 +73,7 @@ export function fieldPageLookup(model: DocumentModel, result: LayoutResult): Fie
 				page: labels[index!]!,
 				pageNumber: values[index!]!,
 				sectionPages: counts.get(page.sectionIndex) ?? 1,
+				section: page.sectionIndex + 1,
 			};
 		},
 	};
