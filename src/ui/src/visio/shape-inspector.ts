@@ -1,5 +1,22 @@
 import type { VisioDocument, VisioShape } from 'ooxml-core/visio';
 import type { ViewerState } from './controller';
+
+/**
+ * A Shape Data date (serial days from 1899-12-30, as Visio caches it) as the reader's short date,
+ * with the time when it has one, as Visio's Shape Data window shows it.
+ */
+export function shapeDataDate(value: unknown, locale?: string): string | undefined {
+	if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > 2_958_465)
+		return undefined;
+	const time = Date.UTC(1899, 11, 30) + Math.round(value * 86_400_000);
+	const withTime = Math.abs(value % 1) > 1e-9;
+	return new Intl.DateTimeFormat(locale, {
+		dateStyle: 'short',
+		...(withTime ? { timeStyle: 'short' } : {}),
+		timeZone: 'UTC',
+	}).format(time);
+}
+
 export function selectedShape(
 	document: VisioDocument | null,
 	selection: ViewerState['selectedShape'],
@@ -74,11 +91,13 @@ export function shapeDetails(shape: VisioShape): DocumentFragment {
 			const label = document.createElement('dt'),
 				value = document.createElement('dd');
 			label.textContent = preview(field.label || field.name || field.id);
+			const date = field.valueKind === 'date' ? shapeDataDate(field.value) : undefined;
 			const cached =
-				field.value === undefined ? (field.rawValue ?? 'No cached value') : String(field.value);
+				date ??
+				(field.value === undefined ? (field.rawValue ?? 'No cached value') : String(field.value));
 			value.textContent =
 				preview(cached) +
-				(field.valueKind === 'date'
+				(field.valueKind === 'date' && date === undefined
 					? ' (serial days)'
 					: field.valueKind === 'duration'
 						? ' (days)'

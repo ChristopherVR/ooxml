@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { demoDocument } from 'ooxml-core/visio/ui';
-import { shapeDetails, safeExternalHref, selectedShape } from './shape-inspector';
+import { shapeDataDate, shapeDetails, safeExternalHref, selectedShape } from './shape-inspector';
 describe('read-only shape inspector', () => {
 	it('renders cached values literally and honors invisible fields', () => {
 		const shape = structuredClone(demoDocument.pages[0]!.shapes[0]!);
@@ -81,5 +81,14 @@ describe('metadata display budgets', () => {
 	it('does not silently repair invalid HTTP authority syntax', () => {
 		expect(safeExternalHref('https:///example.com')).toBeUndefined();
 		expect(safeExternalHref('https://@example.com')).toBeUndefined();
+	});
+});
+
+describe('Shape Data dates', () => {
+	it('shows a cached date serial as a date, with its time when it has one', () => {
+		expect(shapeDataDate(46037, 'en-US')).toBe('1/15/26');
+		expect(shapeDataDate(46037.5, 'en-US')).toMatch(/^1\/15\/26, 12:00\sPM$/u);
+		expect(shapeDataDate('46037', 'en-US')).toBeUndefined();
+		expect(shapeDataDate(Number.NaN)).toBeUndefined();
 	});
 });
