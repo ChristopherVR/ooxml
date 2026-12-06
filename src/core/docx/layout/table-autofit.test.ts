@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { loadDocx, twips, type Table } from '../index';
+import { loadDocx, signedTwips, twips, type Table } from '../index';
 import { packProbe } from '../word-spacing-docs';
 import { layoutDocumentModel } from './layout';
 import type { TextMeasurer } from './measure';
@@ -133,6 +133,30 @@ describe('resolveTableAutofit', () => {
 			},
 		],
 		...(autofit ? { autofit: { columns: texts.length } } : {}),
+	});
+
+	it('sizes columns without a negative right indent', () => {
+		const cell = (text: string, indentRightTwips?: number) => ({
+			paragraphs: [
+				{
+					...paragraph(text, text),
+					...(indentRightTwips !== undefined
+						? { indentRightTwips: signedTwips(indentRightTwips) }
+						: {}),
+				},
+			],
+			padding,
+		});
+		const source = (indent?: number): LayoutTable => ({
+			kind: 'table',
+			id: 't',
+			autofit: { columns: 2, widthPx: 4000 / 15 },
+			rows: [{ cells: [cell('Transitory', indent), cell('Be', indent)] }],
+		});
+		// Word 16: the same grid with and without `w:ind w:right="-568"` in every cell.
+		const widths = (table: LayoutTable) =>
+			resolveTableAutofit(table, 600, courier).rows[0]!.cells.map((cell) => cell.widthPx);
+		expect(widths(source(-568))).toEqual(widths(source()));
 	});
 
 	it('leaves fixed-layout tables untouched', () => {
