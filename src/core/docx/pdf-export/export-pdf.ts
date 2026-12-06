@@ -87,9 +87,12 @@ export interface DocxPdfOptions extends PdfOptimizeOptions {
 	/**
 	 * `none` writes the document as it reads with changes accepted (Word's "Document"); `all`
 	 * shows tracked changes as Print Layout's All Markup does (insertions underlined, deletions
-	 * struck through in each author's colour, change bars) and comments as PDF notes.
+	 * struck through in each author's colour, change bars) and comments as PDF notes; `original`
+	 * writes it as it read before the changes (Word's Original view): inserted text and rows go,
+	 * deleted text stays, formatting changes are undone and a paragraph whose mark was inserted joins
+	 * the next one.
 	 */
-	markup?: 'none' | 'all';
+	markup?: 'none' | 'all' | 'original';
 	/**
 	 * Word's "Balloons" setting, with `markup: 'all'`. Pages with balloons are shrunk to leave a
 	 * markup pane on the right, as Word prints them; each balloon is joined to its text by a
@@ -282,7 +285,8 @@ export async function exportDocxPdf(
 	signal?.throwIfAborted();
 	// A catalog not read by `loadDocx` may use a number format that loads on demand.
 	await prepareListNumberFormats(model.numberingCatalog);
-	const mode: ReviewDisplayMode = options.markup === 'all' ? 'all' : 'final';
+	const mode: ReviewDisplayMode =
+		options.markup === 'all' ? 'all' : options.markup === 'original' ? 'original' : 'final';
 	// The document's own embedded faces stand behind the host's files. Their reader loads only
 	// for a document that embeds fonts, so other exports do not download it.
 	const supplied = options.fonts ?? [];
@@ -325,9 +329,12 @@ export async function exportDocxPdf(
 		: undefined;
 	// Word shows legacy form-field shading in the editor and suppresses it on printed pages.
 	const computed = refreshComputedFields({ ...model, formFieldShading: false });
+	const structure = mode === 'all' ? undefined : await import('../review-final-structure');
 	const projected = reviewDocumentFormatting(
-		mode === 'final'
-			? (await import('../review-final-structure')).finalReviewStructure(computed)
+		structure
+			? mode === 'original'
+				? structure.originalReviewStructure(computed)
+				: structure.finalReviewStructure(computed)
 			: computed,
 		mode,
 	);

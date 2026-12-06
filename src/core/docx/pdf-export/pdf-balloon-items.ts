@@ -11,6 +11,7 @@ import {
 	describeSectionFormatChange,
 	formatChangeText,
 	listRevisions,
+	NUMBERING_CHANGE_TEXT,
 	type DocumentModel,
 	type Paragraph,
 	type Revision,
@@ -22,6 +23,7 @@ import { reviewSourceLength, type LayoutFragment, type LayoutPageBox } from '../
 import { authorColor } from '../review-colors';
 import { tablePropertyRevisions } from '../property-revisions';
 import { FORMATTED_TABLE } from '../structure-change-description';
+import { CELL_REVISION_TEXT, isCellRevisionKind } from '../table-cell-revisions';
 import type { PdfNoteAnnotation, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import { DocxPdfBalloonComments, paleColor } from './pdf-balloon-comments';
 import {
@@ -109,7 +111,13 @@ export class DocxPdfBalloons {
 			(this.#comments.size > 0 ||
 				(this.formatting &&
 					(hasStructuralFormatChange ||
-						kinds.some((kind) => kind === 'formatChange' || kind === 'paragraphChange'))) ||
+						kinds.some(
+							(kind) =>
+								kind === 'formatChange' ||
+								kind === 'paragraphChange' ||
+								kind === 'numberingChange' ||
+								isCellRevisionKind(kind),
+						))) ||
 				(this.deletions && kinds.some((kind) => kind === 'delete' || kind === 'moveFrom')));
 	}
 
@@ -221,6 +229,11 @@ export class DocxPdfBalloons {
 			const items = describeParagraphFormatChange(paragraph, this.model);
 			if (items) this.#revision(paragraph.formatRevision, formatChangeText(items), end, 'format');
 		}
+		const numbering = paragraph.numberingRevision;
+		if (this.formatting && numbering && !this.#seen.has(paragraph.id + ':numbering')) {
+			this.#seen.add(paragraph.id + ':numbering');
+			this.#revision(numbering, NUMBERING_CHANGE_TEXT, end, 'format');
+		}
 		this.section(paragraph.id, end);
 	}
 
@@ -246,9 +259,19 @@ export class DocxPdfBalloons {
 		return this.table(blockId, anchor);
 	}
 
-	/** A cell's property change belongs to its table's "Formatted Table" balloon. */
-	cell(blockId: string, _rowIndex: number, _cellIndex: number, anchor: Anchor): boolean {
-		return this.table(blockId, anchor);
+	/**
+	 * A cell's property change belongs to its table's "Formatted Table" balloon; a tracked cell
+	 * insertion, deletion or merge has its own ("Inserted Cells").
+	 */
+	cell(blockId: string, rowIndex: number, cellIndex: number, anchor: Anchor): boolean {
+		const table = this.table(blockId, anchor);
+		const revision = this.#tables.get(blockId)?.rows[rowIndex]?.[cellIndex]?.cellRevision;
+		const key = `${blockId}:cell:${rowIndex}:${cellIndex}`;
+		if (!this.active || !this.formatting || !revision || this.#seen.has(key)) return table;
+		if (!isCellRevisionKind(revision.kind)) return table;
+		this.#seen.add(key);
+		this.#revision(revision, CELL_REVISION_TEXT[revision.kind], anchor, 'format');
+		return true;
 	}
 
 	/** Emits a section property change balloon (`w:sectPrChange`) at the section's last block. */

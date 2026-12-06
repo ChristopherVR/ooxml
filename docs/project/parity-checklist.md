@@ -1633,11 +1633,21 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       formatting; All Markup draws Word's "Formatted: ..." balloons and the pilcrow of an inserted or
       deleted paragraph mark, and No Markup, Simple Markup and Original join a paragraph to the next
       where its mark's change shows resolved (`src/ui/src/docx/review-markup.test.ts`).
-- [ ] **P1** `numberingChange` has no code. Tracked row insertions and deletions (`w:trPr/w:ins`,
-      `w:del`) are modelled, accepted and rejected (`docx/table-row-revisions.test.ts`) but not yet
-      exercised through the editor. PDF export without markup drops deleted rows and joins
-      deleted paragraph marks (`docx/review-final-structure.ts`); in Original it does not join a
-      paragraph whose mark is a tracked insertion.
+- [x] **P1** With Track Changes on, inserting a table row records Word 16's one row insertion
+      (`w:trPr/w:ins` and the cells' paragraph marks) and deleting one keeps it as a tracked
+      deletion with its text; deleting a row inserted while tracking removes it, an inserted column
+      is the table's "Formatted Table" change that rejecting leaves in place, and deleting columns,
+      merging and splitting cells are not tracked, all measured against Word 16 through COM. A
+      tracked row is one revision, hidden in No Markup (deleted) or Original (inserted), accepted
+      and rejected whole (`docx/table-row-word-fixtures.test.ts`,
+      `src/ui/src/docx/review-table-rows.test.ts`, `e2e/docx/review-table-rows.spec.ts`). Legacy
+      list-number changes (`w:numberingChange`, `w:numPr/w:ins`) are listed as Word's "Formatted
+      Bullets and Numbering" and removed by Accept or Reject as in Word; a list change made while
+      tracking is a `w:pPrChange` with the earlier `w:numPr`, worded as Word words it
+      (`docx/numbering-revisions.test.ts`). PDF export prints the Original view
+      (`markup: 'original'`), joining a paragraph whose mark was inserted and dropping inserted
+      rows, and its markup pane shows list-number and cell-mark balloons
+      (`docx/pdf-export/export-pdf-review-views.test.ts`).
 - [x] **P1** Fields update as in Word: each shows its saved result until updated (F9 on the
       selection, right-click Update Field, Ctrl+A then F9, References > Update Fields), and PAGE,
       NUMPAGES and SECTIONPAGES (with `\*` number formats) follow the pagination in the body,

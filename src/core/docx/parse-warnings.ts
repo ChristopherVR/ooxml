@@ -16,7 +16,6 @@ const SCANNED = new Set([
 	'moveFrom',
 	'moveTo',
 	'rPrChange',
-	'pPrChange',
 	'ffData',
 	'smartTag',
 	'customXml',
@@ -77,10 +76,6 @@ export function warningsFor(index: WordElementIndex): string[] {
 		[
 			['rPrChange'],
 			'Formatting-change revisions retain their prior run-properties snapshots and support acceptance, rejection and Original display; supported run-formatting changes are recorded as new revisions, other formatting edits are not.',
-		],
-		[
-			['pPrChange'],
-			'Paragraph-formatting-change revisions retain their prior properties snapshots and support acceptance, rejection and Original display; pure paragraph-formatting changes are recorded as new revisions. A paragraph whose mark is a tracked deletion shows joined to the next one without markup, as in Word; in Original view the editor also joins a paragraph whose mark is a tracked insertion, but PDF export does not.',
 		],
 		[
 			['ffData'],

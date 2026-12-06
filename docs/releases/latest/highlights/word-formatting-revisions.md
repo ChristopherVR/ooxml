@@ -17,3 +17,9 @@ whose mark was deleted to the next one, as Word does. Review > Show Markup turns
 marks and each reviewer's changes on and off, and the new Accept and Reject menus resolve all
 changes shown or only the formatting. Cells that other tools mark as inserted, deleted or merged
 are shown in Word's cell colours and can be accepted or rejected.
+
+With Track Changes on, inserting or deleting table rows is now tracked as in Word: an inserted row
+is one insertion, and a deleted row stays in the table, struck through, until you accept the
+deletion. An inserted column is a "Formatted Table" change, as Word records it. List-number
+changes saved by older tools show as "Formatted Bullets and Numbering", and PDF export can now
+print the Original view, with the markup pane listing list and cell changes too.
