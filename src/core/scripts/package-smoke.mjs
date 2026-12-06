@@ -141,6 +141,11 @@ for (const load of [(s) => import(s), async (s) => require(s)]) {
  const equations = await math.loadEquationTools();
  assert.match(equations.buildUpEquation('a/b', 'unicode', false), /<m:f>/);
  assert.equal(equations.EQUATION_STRUCTURES.length, 11);
+ // The list number formats beyond the Western ones load through the package's own import map.
+ const word = await load('${manifest.name}/docx');
+ await word.loadListNumberFormats();
+ assert.equal(word.formatListNumber('hebrew1', 15), 'טו');
+ assert.equal(word.formatListNumber('custom', 2, 'α, β, γ, ...'), 'β');
 }
 const Y = await import('yjs');
 for (const load of [(s) => import(s), async (s) => require(s)]) {

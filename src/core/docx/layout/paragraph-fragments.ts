@@ -23,6 +23,7 @@ function runStyleTemplate(run: LayoutRun): RunFragmentStyle {
 	if (run.textScalePercent !== undefined) style.textScalePercent = run.textScalePercent;
 	if (run.ligatures !== undefined) style.ligatures = run.ligatures;
 	if (run.textScene3d !== undefined) style.textScene3d = run.textScene3d;
+	if (run.textEffects !== undefined) style.textEffects = run.textEffects;
 	if (run.smallCaps !== undefined) style.smallCaps = run.smallCaps;
 	if (run.characterSpacingPx !== undefined) style.characterSpacingPx = run.characterSpacingPx;
 	if (run.kerningThresholdPt !== undefined) style.kerningThresholdPt = run.kerningThresholdPt;
@@ -95,6 +96,17 @@ export function buildFragments(
 			}
 			previousTabStop = entry.leader ? undefined : x + (entry.advancePx ?? entry.widthPx);
 		}
+		// Word underlines and strikes a list number, not the space or tab after it.
+		if (
+			run?.marker &&
+			(token.kind === 'tab' || token.kind === 'space') &&
+			tokensOnLine[index + 1]?.token.runIndex !== runIndex
+		) {
+			delete fragment.underline;
+			delete fragment.strike;
+		}
+		if (run?.marker?.picture && token.kind === 'word' && token.sourceStart === 0)
+			fragment.object = run.marker.picture;
 		if (token.kind === 'object' && run?.object) {
 			fragment.object = run.object.rule ? { ...run.object, widthPx: entry.widthPx } : run.object;
 		}

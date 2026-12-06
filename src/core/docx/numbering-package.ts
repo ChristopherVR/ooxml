@@ -115,8 +115,11 @@ function buildLevelElement(doc: XmlDocument, def: NumberingLevelDefinition): Xml
 	}
 	const marker = def.markerFormat;
 	if (marker && Object.keys(marker).length) {
-		// CT_RPr order: rFonts, b, i, color, sz.
+		// CT_RPr order: rFonts, b, i, caps, strike, dstrike, color, sz, u.
 		const rPr = makeW(doc, 'rPr');
+		const toggle = (local: string, on: boolean | undefined) => {
+			if (on !== undefined) rPr.appendChild(on ? makeW(doc, local) : valueElement(doc, local, '0'));
+		};
 		if (marker.fontFamily) {
 			const fonts = makeW(doc, 'rFonts');
 			setAttribute(fonts, 'ascii', marker.fontFamily);
@@ -127,10 +130,15 @@ function buildLevelElement(doc: XmlDocument, def: NumberingLevelDefinition): Xml
 			rPr.appendChild(marker.bold ? makeW(doc, 'b') : valueElement(doc, 'b', '0'));
 		if (marker.italic !== undefined)
 			rPr.appendChild(marker.italic ? makeW(doc, 'i') : valueElement(doc, 'i', '0'));
+		toggle('caps', marker.caps);
+		toggle('strike', marker.strike);
+		toggle('dstrike', marker.doubleStrike);
 		if (marker.color)
 			rPr.appendChild(valueElement(doc, 'color', marker.color.slice(1).toUpperCase()));
 		if (marker.fontSizeHalfPoints)
 			rPr.appendChild(valueElement(doc, 'sz', String(marker.fontSizeHalfPoints)));
+		if (marker.underline !== undefined)
+			rPr.appendChild(valueElement(doc, 'u', marker.underline ? 'single' : 'none'));
 		lvl.appendChild(rPr);
 	}
 	return lvl;

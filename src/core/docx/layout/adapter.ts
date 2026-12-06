@@ -45,6 +45,8 @@ import { drawingPictureShadow } from '../shape-svg';
 import { pictureLookPaint } from '../picture-frame-svg';
 import { inlinePictureFrame } from '../drawing-transform';
 import { pictureBulletSizePt } from '../numbering-picture';
+import { listNumberDecoration } from '../numbering-marker-run';
+import { layoutTextEffects } from './text-effects';
 import { definedProps } from '../defined-props';
 import { deepEqual } from '../deep-equal';
 import { balancedSpaceWidth } from '../balanced-space-width';
@@ -697,6 +699,8 @@ export function adaptDocumentModel(
 		if (formatting.ligatures !== undefined) adapted.ligatures = formatting.ligatures;
 		if (formatting.textShadow !== undefined) adapted.textShadow = formatting.textShadow;
 		if (formatting.textScene3d !== undefined) adapted.textScene3d = formatting.textScene3d;
+		const effects = layoutTextEffects(formatting);
+		if (effects) adapted.textEffects = effects;
 		if (formatting.caps) adapted.capsLanguage = formatting.language ?? '';
 		if (model.autoHyphenation && formatting.language) adapted.language = formatting.language;
 		const { revisionSessionId, formattingSessionId } = run;
@@ -772,24 +776,29 @@ export function adaptDocumentModel(
 	}
 	const labels = computeListLabels(model);
 	/** The list level's formatting overrides the paragraph's text or mark. */
-	function labelRun(label: ParagraphListLabel, base: LayoutRun): LayoutRun {
+	function labelRun(
+		label: ParagraphListLabel,
+		base: LayoutRun,
+		mark: RunFormatting | undefined,
+	): LayoutRun {
 		const marker = label.markerFormat;
+		const decoration = listNumberDecoration(mark ?? {}, marker);
 		const suffix = label.suffix === 'tab' ? '\t' : label.suffix === 'space' ? ' ' : '';
 		const markerFont = marker?.fontFamily ?? base.fontFamily;
 		const keepSymbolCode = Boolean(
 			markerFont && options.hasSymbolFont?.(markerFont) && /^[\uF000-\uF0FF]+$/.test(label.text),
 		);
-		const shown = keepSymbolCode ? label.text : displayListLabel(label.text, markerFont);
-		const pictureWidthPx = label.picture
-			? (pictureBulletSizePt(
+		const displayed = keepSymbolCode ? label.text : displayListLabel(label.text, markerFont);
+		const shown = decoration.caps ? allCapsText(displayed, mark?.language) : displayed;
+		const picture = label.picture
+			? pictureBulletSizePt(
 					label.picture,
 					marker?.fontSizeHalfPoints
 						? marker.fontSizeHalfPoints / 2
 						: (base.fontSizePt ?? DEFAULT_FONT_SIZE_PT),
-				).widthPt *
-					4) /
-				3
+				)
 			: undefined;
+		const pictureWidthPx = picture ? (picture.widthPt * 4) / 3 : undefined;
 		return {
 			text: `${shown}${suffix}`,
 			synthetic: true,
@@ -797,7 +806,17 @@ export function adaptDocumentModel(
 				length: shown.length,
 				...(label.bullet ? { bullet: true } : {}),
 				alignment: label.alignment ?? 'left',
-				...(pictureWidthPx !== undefined ? { widthPx: pictureWidthPx } : {}),
+				...(picture && label.picture
+					? {
+							widthPx: pictureWidthPx!,
+							picture: {
+								partName: label.picture.partName,
+								contentType: label.picture.contentType,
+								widthPx: pictureWidthPx!,
+								heightPx: (picture.heightPt * 4) / 3,
+							},
+						}
+					: {}),
 				...(label.legacy && label.suffix === 'tab'
 					? {
 							legacy: {
@@ -815,6 +834,10 @@ export function adaptDocumentModel(
 				textScene3d: marker?.textScene3d ?? base.textScene3d,
 			}),
 			...(marker?.color || base.color ? { color: marker?.color ?? base.color! } : {}),
+			...(decoration.underline ? { underline: true } : {}),
+			...(decoration.strike || decoration.doubleStrike ? { strike: true } : {}),
+			...(decoration.highlight ? { background: wordHighlightColors[decoration.highlight] } : {}),
+			...(base.textEffects ? { textEffects: base.textEffects } : {}),
 		};
 	}
 	const endFormatting = new Map<string, RunFormatting>();
@@ -952,7 +975,7 @@ export function adaptDocumentModel(
 			runs.some((run) => run.object?.contentType.startsWith('image/') && !run.object.chart);
 		// Word formats the number with the paragraph mark (`w:pPr/w:rPr`, the style, the defaults),
 		// never with the first run of the text.
-		const marker = label ? labelRun(label, mark ?? markRun()) : undefined;
+		const marker = label ? labelRun(label, mark ?? markRun(), markStyle().formatting) : undefined;
 		const paragraphMarkFont = options.includeLineEndMarks
 			? fontOf(withFontFallback(markRun()))
 			: undefined;

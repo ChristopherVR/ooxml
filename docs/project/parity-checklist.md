@@ -1693,13 +1693,19 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       read, written and resolved as toggle properties across style types, as Word 16's Font
       readings show, and an `w:rStyle` naming a paragraph style is ignored as Word ignores it
       (`docx/style-cascade-word.test.ts`).
-- [ ] **P2** Outline, shadow, emboss and engrave are approximated on the editing surface and not
-      drawn in Print Layout or PDF; the style lists do not use `w:hidden`, `w:semiHidden`,
-      aliases or latent style settings; a list number does not take the underline,
-      strikethrough or caps of its level or paragraph mark (`docx/parse.ts` notices). The
-      formats beyond the Western ones load on demand (`#list-number-formats`); a catalogue built
-      without `loadDocx` or `loadDocument` draws them as decimal until
-      `prepareListNumberFormats` has run.
+- [x] **P2** Outline, shadow, emboss and engrave were approximated on screen and missing from
+      Print Layout and PDF; the style lists ignored `w:hidden`, `w:semiHidden` and aliases; a
+      list number took no underline, strikethrough or caps. Closed, measured in Word 16's PDF and
+      COM: the effects are drawn as Word layers them (`pdf-export/pdf-legacy-effects.ts`), the
+      lists follow `Style.Priority` and `Visibility`, and the number takes strikethrough, caps
+      and highlight from its paragraph mark or level and underline only from its level
+      (`docx/numbering-marker-run.ts`). Picture bullets are drawn in Print Layout and PDF, 2 pt
+      shorter than the font; a right-aligned number ends its space suffix at the number position.
+- [ ] **P3** Latent styles (built-in styles the document does not define) are not offered in the
+      style lists, since the editor has no built-in definitions to create on apply; applying a
+      `w:unhideWhenUsed` style does not clear its `w:semiHidden`; a picture bullet whose shape
+      size differs from its image's own size, and a double strikethrough on a number (one line),
+      differ from Word.
 - [ ] **P1** Legacy VML text boxes and groups are preserved, but their geometry, text and
       placement are incomplete in Print Layout and PDF export (#511).
 - [x] **P1** Absolutely positioned VML rectangles and literal freeforms float in Print Layout and

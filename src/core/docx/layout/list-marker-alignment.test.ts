@@ -7,14 +7,18 @@ import type { TextMeasurer } from './measure';
 const measurer: TextMeasurer = { widthOf: (text) => text.length * 10, lineHeightOf: () => 20 };
 const noop = () => {};
 
-function adapted(alignment: 'left' | 'center' | 'right', suffix: 'tab' | 'space' | 'none' = 'tab') {
+function adapted(
+	alignment: 'left' | 'center' | 'right',
+	suffix: 'tab' | 'space' | 'none' = 'tab',
+	lvlText = 'Part %1.',
+) {
 	const model = createDocument();
 	const { catalog, numId } = createListDefinition(undefined, [
 		{
 			level: 0,
 			start: 12,
 			numFmt: 'decimal',
-			lvlText: 'Part %1.',
+			lvlText,
 			lvlJc: alignment,
 			suffix,
 			indentLeftTwips: signedTwips(1440),
@@ -51,7 +55,8 @@ for (const [alignment, offset] of [
 	});
 }
 
-for (const [suffix, gap] of [
+// Word 16 ends a right-aligned number's space suffix at the number position too.
+for (const [suffix, shift] of [
 	['space', 10],
 	['none', 0],
 ] as const) {
@@ -59,11 +64,20 @@ for (const [suffix, gap] of [
 		const { paragraph } = adapted('right', suffix);
 		const result = layoutParagraph(paragraph, 220, measurer, noop);
 		const first = result.lines[0]!.fragments;
-		expect(first[0]).toMatchObject({ text: 'Part 12.', xPx: -56 });
-		expect(first.find((fragment) => fragment.text === 'Body')!.xPx).toBe(24 + gap);
+		expect(first[0]).toMatchObject({ text: 'Part 12.', xPx: -56 - shift });
+		expect(first.find((fragment) => fragment.text === 'Body')!.xPx).toBe(24);
 		expect(result.lines[1]!.fragments[0]!.xPx).toBe(96);
 	});
 }
+
+it('ends a right-aligned number and its space suffix together at the number position (Word 16)', () => {
+	const { paragraph } = adapted('right', 'space', '%1.');
+	const [marker, space, body] = layoutParagraph(paragraph, 500, measurer, noop).lines[0]!.fragments;
+	// The number stop is 24 px: "12." (30 px) and its space (10 px) end there, the text starts there.
+	expect(marker).toMatchObject({ text: '12.', xPx: -16 });
+	expect(space).toMatchObject({ xPx: 14 });
+	expect(body).toMatchObject({ text: 'Body', xPx: 24 });
+});
 
 it('does not repeat generated markers on a continuation page or change source text positions', () => {
 	const { model, paragraph } = adapted('right');

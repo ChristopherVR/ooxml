@@ -11,6 +11,11 @@ export interface NumberingMarkerFormat {
 	/** `#rrggbb`; automatic colour is represented by omission. */
 	color?: string;
 	textScene3d?: import('./model-run').TextRun['textScene3d'];
+	/** `w:u`: whether the level underlines the number (only the level does, in Word 16). */
+	underline?: boolean;
+	strike?: boolean;
+	doubleStrike?: boolean;
+	caps?: boolean;
 }
 /** A `w:numPicBullet` picture: the image part resolved through the numbering part's relationships. */
 export interface NumberingPictureBullet {

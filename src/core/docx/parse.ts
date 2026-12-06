@@ -237,7 +237,7 @@ export async function readPackage(
 		const latent = readLatentStyles(stylesRoot);
 		if (latent) model.latentStyles = latent;
 		model.warnings.push(
-			'Paragraph and character styles resolve supported formatting through basedOn chains, document defaults and toggle rules as Word does. Outline, shadow, emboss and engrave are approximate on screen and missing from Print Layout and PDF; style lists ignore hidden and latent style settings.',
+			'Paragraph and character styles resolve supported formatting through basedOn chains, document defaults and toggle rules as Word does. Latent styles the document does not define are not offered in the style lists.',
 			...model.paragraphStyles.warnings,
 			...model.characterStyles.warnings,
 			...model.tableStyles.warnings,
@@ -279,7 +279,7 @@ export async function readPackage(
 			...linkNumberingStyles(model.numberingCatalog, numberingStyles),
 		);
 		model.warnings.push(
-			'Numbering is resolved for decimal, Roman numeral, letter and every other format Word draws, custom formats and style-linked lists. List numbers do not take underline, strikethrough or caps.',
+			'Numbering is resolved for decimal, Roman numeral, letter and every other format Word draws, custom formats and style-linked lists. A picture bullet sized unlike its image can differ from Word.',
 			...model.numberingCatalog.warnings,
 		);
 	} else if (scanned.has('numPr')) {

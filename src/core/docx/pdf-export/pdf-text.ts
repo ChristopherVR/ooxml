@@ -42,6 +42,7 @@ import { wordPdfPx } from './pdf-units';
 import type { WordFragmentPlacement } from './pdf-word-advances';
 import type { SmallCapsPdfLine } from './pdf-word-small-caps';
 import { paintFlatTextScene } from './pdf-text-scenes';
+import { LEGACY_OUTLINE_WIDTH_PX, legacyEffectLayers } from './pdf-legacy-effects';
 import { pdfLigatureGlyphs } from './pdf-ligatures';
 
 export { cssRgba };
@@ -114,6 +115,8 @@ export class DocxPdfText {
 	paragraphXPx = 0;
 	#line: LayoutLine | undefined;
 	#lineHasLeader = false;
+	/** Set while an outlined layer of a legacy text effect is drawn. */
+	#outline: 'stroked' | 'filled' | undefined;
 	#smallCapsLine: SmallCapsPdfLine | undefined;
 	constructor(
 		readonly fonts: PdfFontSet,
@@ -313,7 +316,32 @@ export class DocxPdfText {
 							part,
 						);
 				}
-			} else this.#text(page, text, font, x, baseline, fragment, fragment.leader ? 0 : gapPx);
+			} else if (fragment.textEffects && !fragment.leader)
+				for (const layer of legacyEffectLayers(fragment.textEffects, font.sizePx)) {
+					if (layer.outlined) {
+						const pen = cssRgba(fragment.color ?? '#000000');
+						page.save();
+						if (pen)
+							page.strokeColor(
+								wordPdfColorChannel(pen.r),
+								wordPdfColorChannel(pen.g),
+								wordPdfColorChannel(pen.b),
+							);
+						page.lineStyle(LEGACY_OUTLINE_WIDTH_PX, 0, 0);
+						this.#outline = layer.fill ? 'filled' : 'stroked';
+					}
+					// Offset by the matrix: Word's text placement would put the copy back on its grid.
+					page.save();
+					page.concat([1, 0, 0, 1, layer.dxPx, layer.dyPx]);
+					fillWith(page, layer.fill ?? fragment.color);
+					this.#text(page, text, font, x, baseline, fragment, gapPx);
+					page.restore();
+					if (layer.outlined) {
+						this.#outline = undefined;
+						page.restore();
+					}
+				}
+			else this.#text(page, text, font, x, baseline, fragment, fragment.leader ? 0 : gapPx);
 		}
 		if (leader?.text && fragment.leader === 'dot' && leaderFollowedByText) {
 			// The space after a dot leader is selectable even if the tab's target overlaps it.
@@ -576,7 +604,8 @@ export class DocxPdfText {
 			// The family has no bold face: thicken the regular one, as Word does.
 			const embolden = this.emboldenMissingBold && bold && !embedded.bold;
 			const options: PdfTextSpacing = {
-				...(embolden ? { emboldened: true } : {}),
+				...(embolden || this.#outline === 'filled' ? { emboldened: true } : {}),
+				...(this.#outline === 'stroked' ? { outlined: true } : {}),
 				character: spacing,
 				...(kerning?.some(Boolean) ? { kerning } : {}),
 				...(glyphs ? { glyphs } : {}),
@@ -697,6 +726,8 @@ export class DocxPdfText {
 		// rounded size directly (its `Tj` has no per-glyph offsets).
 		const scale = fit(pdfTextWidth(written, base) * drawPx);
 		page.text(base, drawPx, x, y, space ? `${written} ` : written, {
+			...(this.#outline === 'stroked' ? { outlined: true } : {}),
+			...(this.#outline === 'filled' ? { emboldened: true } : {}),
 			character: spacing,
 			scale,
 			...(replacementText.length ? { replacementText } : {}),

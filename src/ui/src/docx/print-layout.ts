@@ -17,7 +17,7 @@ import {
 	type LayoutResult,
 	type TextMeasurer,
 } from 'ooxml-core/docx/layout';
-import { leaderCharacter, tabLeaderRun } from 'ooxml-core/docx/ui';
+import { leaderCharacter, tabLeaderRun, textEffectStyle } from 'ooxml-core/docx/ui';
 import { renderTable } from './print-table';
 import { appendSmallCaps } from './small-caps-dom';
 import { PrintPageWindow } from './print-page-window';
@@ -173,6 +173,7 @@ function styleFragment(
 	const color = fragment.reviewStyle?.color ?? fragment.color;
 	if (color) el.style.color = color;
 	if (fragment.background) el.style.backgroundColor = fragment.background;
+	if (fragment.textEffects) el.style.cssText += `;${textEffectStyle(fragment.textEffects)}`;
 	if (fragment.mergeField) el.dataset.mergeField = '';
 	// Drawn with the ligatures it was measured with: none unless the run asks (#444).
 	el.style.fontVariantLigatures = ligatureCss(fragment.ligatures ?? 'none');

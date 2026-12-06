@@ -71,14 +71,16 @@ export function parseNumberingPictureBullets(
 }
 
 /**
- * The drawn size of a picture bullet in points. Word sizes the picture to the marker's font size
- * unless the shape authors its own width and height, which are honoured (a missing side keeps the
- * picture square).
+ * The drawn size of a picture bullet in points. Word 16 draws the picture 2 pt shorter than the
+ * marker's font size, at the aspect ratio of the shape's authored width and height (square when
+ * the shape gives neither), with its bottom on the baseline.
  */
 export function pictureBulletSizePt(
 	picture: Pick<NumberingPictureBullet, 'widthPt' | 'heightPt'>,
 	fontSizePt: number,
 ): { widthPt: number; heightPt: number } {
-	const heightPt = picture.heightPt ?? picture.widthPt ?? fontSizePt;
-	return { widthPt: picture.widthPt ?? heightPt, heightPt };
+	const heightPt = Math.max(1, fontSizePt - 2);
+	const { widthPt, heightPt: authored } = picture;
+	const aspect = widthPt && authored ? widthPt / authored : 1;
+	return { widthPt: heightPt * aspect, heightPt };
 }

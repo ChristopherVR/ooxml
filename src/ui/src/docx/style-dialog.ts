@@ -1,5 +1,9 @@
 import {
 	canBaseStyleOn,
+	compareStylePriority,
+	isListedStyle,
+	listedStyles,
+	styleDisplayName,
 	stylesOf,
 	type DocumentModel,
 	type ParagraphFormatting,
@@ -120,9 +124,17 @@ export function createStyleDialog(options: StyleDialogOptions) {
 		...(['character', 'table'] as const).flatMap((kind) =>
 			Object.values(stylesOf(model, kind)).map((style) => ({ kind, style })),
 		),
-	].filter(({ kind }) => !tableOnly || kind === 'table');
+	]
+		.filter(({ kind }) => !tableOnly || kind === 'table')
+		// Word lists hidden and semi-hidden styles only when they are the one being modified.
+		.filter(
+			({ style }) =>
+				isListedStyle(style) ||
+				[selection.paragraphId, selection.characterId, selection.tableId].includes(style.id),
+		)
+		.sort((a, b) => compareStylePriority(a.style, b.style));
 	for (const { style, kind } of choices)
-		chosen.add(new Option(style.name ?? style.id, kind + ':' + style.id));
+		chosen.add(new Option(styleDisplayName(style), kind + ':' + style.id));
 	if (modify) {
 		const selected =
 			choices.find(
@@ -148,10 +160,12 @@ export function createStyleDialog(options: StyleDialogOptions) {
 		id = current?.style.id;
 		if (current) name.value = current.style.name ?? current.style.id;
 		const styles = stylesOf(model, kind);
-		const bases = Object.values(styles).filter((style) => canBaseStyleOn(styles, style.id, id));
+		const bases = listedStyles(
+			Object.values(styles).filter((style) => canBaseStyleOn(styles, style.id, id)),
+		);
 		basedOn.replaceChildren(
 			new Option(translate(locale, 'None'), ''),
-			...bases.map((style) => new Option(style.name ?? style.id, style.id)),
+			...bases.map((style) => new Option(styleDisplayName(style), style.id)),
 		);
 		const sourceBase =
 			current?.style.basedOn ??
@@ -171,10 +185,10 @@ export function createStyleDialog(options: StyleDialogOptions) {
 				? model.paragraphStyles?.styles[id]
 				: undefined;
 		const tableStyle = id && kind === 'table' ? model.tableStyles?.styles[id] : undefined;
-		const followingStyles = Object.values(stylesOf(model, 'paragraph'));
+		const followingStyles = listedStyles(Object.values(stylesOf(model, 'paragraph')));
 		following.replaceChildren(
 			new Option(translate(locale, 'Same style'), ''),
-			...followingStyles.map((style) => new Option(style.name ?? style.id, style.id)),
+			...followingStyles.map((style) => new Option(styleDisplayName(style), style.id)),
 		);
 		if (paragraphStyle?.next && !followingStyles.some((style) => style.id === paragraphStyle.next))
 			following.add(new Option(paragraphStyle.next, paragraphStyle.next));

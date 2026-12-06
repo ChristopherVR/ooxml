@@ -9,6 +9,14 @@ export interface StyleMetadata {
 	customStyle?: boolean;
 	uiPriority?: number;
 	quickFormat?: boolean;
+	/** `w:hidden`: never shown in the style lists. */
+	hidden?: boolean;
+	/** `w:semiHidden`: left out of the style lists and the gallery. */
+	semiHidden?: boolean;
+	/** `w:unhideWhenUsed`: Word clears `semiHidden` when the user applies the style. */
+	unhideWhenUsed?: boolean;
+	/** `w:aliases`: other names, comma-separated; Word shows them after the name. */
+	aliases?: string;
 }
 
 export function readStyleMetadata(element: XmlElement, id: string): StyleMetadata {
@@ -18,6 +26,10 @@ export function readStyleMetadata(element: XmlElement, id: string): StyleMetadat
 	const customStyle = parseOnOff(getW(element, 'customStyle'));
 	const uiPriority = parseInteger(getW(first(element, 'uiPriority'), 'val'));
 	const quickFormat = onOffElement(first(element, 'qFormat'));
+	const hidden = onOffElement(first(element, 'hidden'));
+	const semiHidden = onOffElement(first(element, 'semiHidden'));
+	const unhideWhenUsed = onOffElement(first(element, 'unhideWhenUsed'));
+	const aliases = getW(first(element, 'aliases'), 'val');
 	return {
 		id,
 		...(name !== undefined && { name }),
@@ -26,5 +38,9 @@ export function readStyleMetadata(element: XmlElement, id: string): StyleMetadat
 		...(customStyle !== undefined && { customStyle }),
 		...(uiPriority !== undefined && { uiPriority }),
 		...(quickFormat !== undefined && { quickFormat }),
+		...(hidden !== undefined && { hidden }),
+		...(semiHidden !== undefined && { semiHidden }),
+		...(unhideWhenUsed !== undefined && { unhideWhenUsed }),
+		...(aliases && { aliases }),
 	};
 }

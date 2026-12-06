@@ -1,6 +1,12 @@
 import { commitStyleEdit, selectionStyle } from './style-commands';
 import { createStyleDialog } from './style-dialog';
-import type { DocumentModel } from 'ooxml-core/docx';
+import {
+	isGalleryStyle,
+	listedStyles,
+	styleDisplayName,
+	type DocumentModel,
+	type StyleMetadata,
+} from 'ooxml-core/docx';
 import type { EditorView } from 'prosemirror-view';
 import { characterStyleAtSelection } from './character-style-picker';
 import { emit } from './events';
@@ -155,16 +161,17 @@ function currentData(
 	};
 	const all: GalleryStyle[] = [
 		{ id: '', name: normal?.name || translate(locale, 'styles.inherit') },
-		...definitions
-			.filter((style) => !style.isDefault)
-			.map((style) => ({ id: style.id, name: style.name || style.id })),
+		...listedStyles(definitions.filter((style) => !style.isDefault)).map(galleryEntry),
 	];
-	const characters = Object.values(model.characterStyles?.styles ?? {})
-		.filter((style) => style.type === 'character')
-		.map((style) => ({ id: style.id, name: style.name || style.id }));
+	const characterDefinitions = listedStyles(
+		Object.values(model.characterStyles?.styles ?? {}).filter(
+			(style) => style.type === 'character',
+		),
+	);
+	const characters = characterDefinitions.map(galleryEntry);
 	return {
-		paragraph: recommendedStyles(all),
-		character: recommendedCharacterStyles(characters),
+		paragraph: galleryStyles(all, definitions),
+		character: galleryCharacterStyles(characterDefinitions, definitions),
 		allParagraph: all,
 		allCharacter: characters,
 		selectedParagraph: String(view.state.selection.$from.parent.attrs.style ?? ''),
@@ -205,19 +212,25 @@ export function syncStylePicker(
 	select.setAttribute('aria-label', translate(locale, 'styles.label'));
 	const definitions = Object.values(model.paragraphStyles?.styles ?? {});
 	const selected = String(view.state.selection.$from.parent.attrs.style ?? '');
-	const options = [{ id: '', name: translate(locale, 'styles.inherit') }, ...definitions];
-	if (selected && !definitions.some((style) => style.id === selected))
-		options.push({ id: selected, name: selected });
-	select.replaceChildren(...options.map((style) => new Option(style.name || style.id, style.id)));
+	const options = [
+		{ id: '', name: translate(locale, 'styles.inherit') },
+		...listedStyles(definitions).map(galleryEntry),
+	];
+	if (selected && !options.some((style) => style.id === selected)) {
+		const style = model.paragraphStyles?.styles[selected];
+		options.push(style ? galleryEntry(style) : { id: selected, name: selected });
+	}
+	select.replaceChildren(...options.map((style) => new Option(style.name, style.id)));
 	select.value = selected;
 	select.disabled = !view.editable || !definitions.length;
 	const normal = definitions.find((style) => style.isDefault);
-	const tiles = recommendedStyles([
-		{ id: '', name: normal?.name || translate(locale, 'styles.inherit') },
-		...definitions
-			.filter((style) => !style.isDefault)
-			.map((style) => ({ id: style.id, name: style.name || style.id })),
-	]);
+	const tiles = galleryStyles(
+		[
+			{ id: '', name: normal?.name || translate(locale, 'styles.inherit') },
+			...listedStyles(definitions.filter((style) => !style.isDefault)).map(galleryEntry),
+		],
+		definitions,
+	);
 	syncStyleGallery(
 		gallery,
 		tiles,
@@ -241,4 +254,35 @@ export function resetStylePicker(toolbar?: HTMLElement): void {
 	openDialogs.get(controls.group)?.remove();
 	controls.pane.element.remove();
 	controls.group.remove();
+}
+
+const galleryEntry = (style: StyleMetadata): GalleryStyle => ({
+	id: style.id,
+	name: styleDisplayName(style),
+});
+
+/** Whether the document marks its gallery styles (`w:qFormat`), as files Word saves do. */
+const marksGallery = (definitions: readonly StyleMetadata[]) =>
+	definitions.some((style) => style.quickFormat !== undefined);
+
+/** The gallery tiles: Word's `w:qFormat` styles, or the name rules for unmarked documents. */
+function galleryStyles(
+	all: readonly GalleryStyle[],
+	definitions: readonly StyleMetadata[],
+): GalleryStyle[] {
+	if (!marksGallery(definitions)) return recommendedStyles(all);
+	const byId = new Map(definitions.map((style) => [style.id, style]));
+	return all.filter((entry, index) => {
+		const style = byId.get(entry.id);
+		return index === 0 || (style !== undefined && isGalleryStyle(style, true));
+	});
+}
+
+function galleryCharacterStyles(
+	characters: readonly StyleMetadata[],
+	paragraphs: readonly StyleMetadata[],
+): GalleryStyle[] {
+	if (!marksGallery([...paragraphs, ...characters]))
+		return recommendedCharacterStyles(characters.map(galleryEntry));
+	return characters.filter((style) => isGalleryStyle(style, true)).map(galleryEntry);
 }

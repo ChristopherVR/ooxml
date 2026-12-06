@@ -155,6 +155,10 @@
 	font-weight: var(--dve-marker-weight);
 	font-style: var(--dve-marker-style);
 	color: var(--dve-marker-color);
+	text-decoration-line: var(--dve-marker-lines, none);
+	text-transform: var(--dve-marker-case, none);
+	background-color: var(--dve-marker-highlight, transparent);
+	padding-right: var(--dve-marker-pad, 0);
 }
 /* A picture bullet replaces the marker text with its image, sized by the list-marker display. */
 .dve-paper p[data-list-marker-picture]::before {

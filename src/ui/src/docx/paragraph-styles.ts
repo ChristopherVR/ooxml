@@ -1,7 +1,7 @@
 import { overridesTableStyleFontSizeAndJustification } from 'ooxml-core/docx';
 import { onFontSetChange } from '../fonts/font-set-events';
 import { Plugin } from 'prosemirror-state';
-import type { DocumentModel } from 'ooxml-core/docx';
+import { prepareListNumberFormats, type DocumentModel } from 'ooxml-core/docx';
 import { scaleMeasurer } from './run-scale';
 import type { ReviewDisplayMode } from './review-display';
 import { DecorationCache } from './decoration-cache';
@@ -29,7 +29,27 @@ export function paragraphStylesPlugin(
 			};
 			// Host fonts (`fonts`) and late webfonts alike.
 			const stop = onFontSetChange(document.fonts, reload);
-			return { destroy: stop };
+			// A list defined in the editor, or a document not opened by `loadDocx`, may use a number
+			// format that loads on demand (Hebrew, CJK, words...): draw its labels again once it has.
+			let catalog: DocumentModel['numberingCatalog'];
+			let destroyed = false;
+			const prepare = () => {
+				const next = getModel().numberingCatalog;
+				if (next === catalog) return;
+				catalog = next;
+				prepareListNumberFormats(next)?.then(
+					() => !destroyed && reload(),
+					() => {},
+				);
+			};
+			prepare();
+			return {
+				update: prepare,
+				destroy: () => {
+					destroyed = true;
+					stop();
+				},
+			};
 		},
 		props: {
 			decorations(state) {

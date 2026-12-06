@@ -53,6 +53,24 @@ describe('numbering marker format', () => {
 		});
 	});
 
+	it('writes and reads back the decorations Word draws on the number', async () => {
+		const loaded = await loadDocx(await fixture());
+		const added = ensureListDefinition(loaded.model.numberingCatalog, 'decimal');
+		const id = added.catalog.nums[added.numId]!.abstractNumId;
+		const marker = { underline: true, strike: true, doubleStrike: false, caps: true };
+		added.catalog.abstractNums[id]!.levels[0]!.markerFormat = marker;
+		loaded.model.numberingCatalog = added.catalog;
+		const output = await JSZip.loadAsync(await loaded.save());
+		const xml = (await output.file('word/numbering.xml')?.async('string')) ?? '';
+		expect(xml).toContain(
+			'<w:rPr><w:caps/><w:strike/><w:dstrike w:val="0"/><w:u w:val="single"/></w:rPr>',
+		);
+		const reopened = await loadDocx(await output.generateAsync({ type: 'uint8array' }));
+		expect(reopened.model.numberingCatalog!.abstractNums[id]!.levels[0]!.markerFormat).toEqual(
+			marker,
+		);
+	});
+
 	it('round-trips a level tab stop before the indent', async () => {
 		const loaded = await loadDocx(await fixture());
 		const added = ensureListDefinition(loaded.model.numberingCatalog, 'decimal');

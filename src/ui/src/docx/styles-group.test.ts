@@ -20,6 +20,7 @@ function setup() {
 		id: 'Emphasis',
 		type: 'character',
 		name: 'Emphasis',
+		quickFormat: true, // Word's gallery shows the w:qFormat styles
 		formatting: { italic: true },
 	};
 	const frame = document.createElement('div');

@@ -614,7 +614,10 @@ function measureParagraph(
 				token,
 				token.kind === 'word' || token.kind === 'space' ? token.text.length : 1,
 			);
-			fragment.topPx = baselinePx - (fragment.contentControlTag ? extent.ascent : extent.above);
+			fragment.topPx =
+				token.kind !== 'object' && fragment.object
+					? baselinePx - fragment.object.heightPx // a picture bullet sits on the baseline
+					: baselinePx - (fragment.contentControlTag ? extent.ascent : extent.above);
 			if (token.kind !== 'object') fragment.boxHeightPx = extent.ascent + extent.descent;
 			// A horizontal line's box runs from the top of its line to the line's bottom.
 			else if (fragment.object?.rule)
@@ -837,6 +840,16 @@ function measureParagraph(
 		let positionalTab: LayoutFragment['positionalTab'];
 		let width = expectDefined(widths[tokenIndex], 'token width');
 		const marker = paragraph.runs[token.runIndex]?.marker;
+		// A right-aligned number with a space suffix ends, space included, at the number's stop.
+		const first = tokens[0];
+		const spaceSuffixPx =
+			marker?.alignment === 'right' &&
+			first?.kind === 'word' &&
+			first.text.length === marker.length &&
+			tokens[1]?.kind === 'space' &&
+			tokens[1].runIndex === first.runIndex
+				? (widths[1] ?? 0)
+				: 0;
 		const markerFactor =
 			marker && token.kind === 'word' && tokenIndex === 0
 				? marker.alignment === 'right'
@@ -844,7 +857,10 @@ function measureParagraph(
 					: marker.alignment === 'center'
 						? 0.5
 						: 0
-				: 0;
+				: spaceSuffixPx && tokenIndex === 1
+					? 1
+					: 0;
+		const markerShiftPx = width * markerFactor + (tokenIndex === 0 ? spaceSuffixPx : 0);
 		let advance = width * (1 - markerFactor);
 		// Automatic East Asian/Western spacing follows the word; it never decides whether it fits.
 		const spacePx = token.kind === 'word' ? (token.spaceAfterPx ?? 0) : 0;
@@ -1133,7 +1149,7 @@ function measureParagraph(
 			...(leader ? { leader } : {}),
 			...(forgetAlignment ? { forgetAlignment } : {}),
 			...(positionalTab ? { positionalTab } : {}),
-			...(markerFactor ? { xOffsetPx: -width * markerFactor } : {}),
+			...(markerShiftPx ? { xOffsetPx: -markerShiftPx } : {}),
 			...(markerFactor || spacePx ? { advancePx: advance + spacePx } : {}),
 			...(previousSpace?.token.kind === 'space'
 				? { spaceRunPx: advance + (previousSpace.spaceRunPx ?? previousSpace.widthPx) }

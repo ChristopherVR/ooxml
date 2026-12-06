@@ -56,11 +56,16 @@ describe('picture bullets', () => {
 		expect(label?.picture?.partName).toBe('word/media/image1.png');
 	});
 
-	it('sizes to the font unless the shape authors a size', () => {
-		expect(pictureBulletSizePt({}, 11)).toEqual({ widthPt: 11, heightPt: 11 });
-		expect(pictureBulletSizePt({ widthPt: 9, heightPt: 12 }, 11)).toEqual({
-			widthPt: 9,
-			heightPt: 12,
+	it('draws 2 pt shorter than the font, at the authored aspect ratio, as Word 16 does', () => {
+		// Word 16 PDF: a 24x12 pt bullet is 18x9 pt beside 11 pt text and 70x35 at 72 pt.
+		expect(pictureBulletSizePt({}, 11)).toEqual({ widthPt: 9, heightPt: 9 });
+		expect(pictureBulletSizePt({ widthPt: 24, heightPt: 12 }, 11)).toEqual({
+			widthPt: 18,
+			heightPt: 9,
+		});
+		expect(pictureBulletSizePt({ widthPt: 24, heightPt: 12 }, 72)).toEqual({
+			widthPt: 140,
+			heightPt: 70,
 		});
 	});
 

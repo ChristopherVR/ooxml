@@ -63,6 +63,8 @@ export interface LayoutRun {
 		alignment: 'left' | 'center' | 'right';
 		/** Picture bullet: the marker occupies this width instead of its fallback glyph's. */
 		widthPx?: number;
+		/** Picture bullet: the picture drawn in place of the glyph, its bottom on the baseline. */
+		picture?: LayoutObject;
 		/** Enabled `w:legacy`: the separator ends `indentPx` after the number's start, and `spacePx` at least after its end. */
 		legacy?: { indentPx: number; spacePx: number };
 	};
@@ -71,6 +73,7 @@ export interface LayoutRun {
 	/** `w14:shadow`: the room its blur and offset take above and below the line (EMU, 60000ths of a degree). */
 	textShadow?: TextRun['textShadow'];
 	textScene3d?: TextRun['textScene3d'];
+	textEffects?: LayoutTextEffects;
 	/** `#rrggbb`, display only. */
 	color?: string;
 	/** `#rrggbb` shading behind the run's text, display only (Word's form field shading). */
@@ -97,6 +100,14 @@ export interface LayoutRun {
 	bidiControls?: readonly import('../../text/bidi').BidiControl[];
 	/** Run-level RTL flag (`w:rtl`). */
 	rtl?: boolean;
+}
+
+/** Word's legacy text effects (`w:outline`, `w:shadow`, `w:emboss`, `w:imprint`). */
+export interface LayoutTextEffects {
+	outline?: true;
+	shadow?: true;
+	emboss?: true;
+	imprint?: true;
 }
 
 /** A picture's package part and size in CSS pixels; the engine never loads its bytes. */

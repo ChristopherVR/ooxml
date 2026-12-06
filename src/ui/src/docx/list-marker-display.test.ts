@@ -50,3 +50,36 @@ it('measures the legacy indent from the number start and keeps legacySpace after
 	);
 	expect(textIndent(spaced.css)).toBeGreaterThanOrEqual(300 / 15);
 });
+
+it('decorates the number as Word 16 does: underline from the level, caps and highlight from the mark', () => {
+	const marked = {
+		...paragraph,
+		sourceParagraphPropertiesXml:
+			'<w:pPr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:rPr><w:caps/><w:u w:val="single"/><w:highlight w:val="yellow"/></w:rPr></w:pPr>',
+	} as Paragraph;
+	const plain = listMarkerDisplay(node, marked, label({ text: 'a.' }), model, createFakeMeasurer());
+	expect(plain.css).toContain('--dve-marker-case:uppercase');
+	expect(plain.css).toContain('--dve-marker-highlight:#ffff00');
+	expect(plain.css).not.toContain('--dve-marker-lines');
+	const level = listMarkerDisplay(
+		node,
+		paragraph,
+		label({ text: 'a.', markerFormat: { underline: true } }),
+		model,
+		createFakeMeasurer(),
+	);
+	expect(level.css).toContain('--dve-marker-lines:underline');
+});
+
+it('ends a right-aligned number and its space suffix at the number position', () => {
+	const measurer = createFakeMeasurer();
+	const right = listMarkerDisplay(
+		node,
+		{ ...paragraph, indentLeftTwips: 720, hangingTwips: 360 } as Paragraph,
+		label({ text: '1.', alignment: 'right', suffix: 'space' }),
+		model,
+		measurer,
+	);
+	// The number position is 24px (720 - 360 twips): the text starts there, 24px before the indent.
+	expect(textIndent(right.css)).toBeCloseTo(-24, 5);
+});

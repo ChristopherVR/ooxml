@@ -8,6 +8,7 @@ export type {
 } from './mail-merge/settings';
 export * from './model';
 export * from './highlight';
+export { listNumberDecoration, type ListNumberDecoration } from './numbering-marker-run';
 export { LIGATURE_VALUES, isLigatures, type Ligatures } from './ligatures';
 export * from './language';
 export {
@@ -390,6 +391,14 @@ export {
 } from './find-format-document';
 
 export type { LatentStyleException, LatentStyles } from './latent-styles';
+export {
+	compareStylePriority,
+	isGalleryStyle,
+	isListedStyle,
+	listedStyles,
+	styleDisplayName,
+} from './style-list';
+export type { StyleMetadata } from './style-metadata';
 
 export {
 	canBaseStyleOn,

@@ -51,6 +51,16 @@ function parseMarkerFormat(rPr: XmlElement | undefined): NumberingMarkerFormat |
 	if (italic !== undefined) format.italic = italic;
 	const color = getW(first(rPr, 'color'), 'val');
 	if (color && /^[0-9a-f]{6}$/i.test(color)) format.color = `#${color.toLowerCase()}`;
+	const u = getW(first(rPr, 'u'), 'val');
+	if (first(rPr, 'u')) format.underline = u !== 'none';
+	for (const [local, key] of [
+		['strike', 'strike'],
+		['dstrike', 'doubleStrike'],
+		['caps', 'caps'],
+	] as const) {
+		const on = onOffElement(first(rPr, local));
+		if (on !== undefined) format[key] = on;
+	}
 	const textScene = parseTextScene3d(rPr);
 	if (textScene) format.textScene3d = textScene;
 	return Object.keys(format).length ? format : undefined;

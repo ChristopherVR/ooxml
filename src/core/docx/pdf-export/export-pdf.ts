@@ -6,6 +6,7 @@
  * layout engine's result, so line and page breaks match the screen. No page is rasterised and no
  * print dialog opens. DOM-free: give a measurer to run it without a canvas.
  */
+import { prepareListNumberFormats } from '../numbering-list-format';
 import {
 	loadWordHyphenation,
 	refreshComputedFields,
@@ -278,6 +279,8 @@ export async function exportDocxPdf(
 ): Promise<DocxPdfResult> {
 	const signal = options.signal;
 	signal?.throwIfAborted();
+	// A catalog not read by `loadDocx` may use a number format that loads on demand.
+	await prepareListNumberFormats(model.numberingCatalog);
 	const mode: ReviewDisplayMode = options.markup === 'all' ? 'all' : 'final';
 	// The document's own embedded faces stand behind the host's files. Their reader loads only
 	// for a document that embeds fonts, so other exports do not download it.

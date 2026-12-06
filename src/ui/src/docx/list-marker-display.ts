@@ -1,6 +1,8 @@
 import {
 	displayListLabel,
+	listNumberDecoration,
 	pictureBulletSizePt,
+	wordHighlightColors,
 	resolveRunFormatting,
 	resolveThemeColorReference,
 	type DocumentModel,
@@ -32,6 +34,7 @@ export function listMarkerDisplay(
 		paragraphStyleId: paragraph.style,
 	});
 	const own = label.markerFormat;
+	const decoration = listNumberDecoration(format, own);
 	const bold = own?.bold ?? format.bold;
 	const italic = own?.italic ?? format.italic;
 	const font = {
@@ -62,7 +65,10 @@ export function listMarkerDisplay(
 	const factor = label.alignment === 'right' ? 1 : label.alignment === 'center' ? 0.5 : 0;
 	const end = anchor + width * (1 - factor);
 	let body = end;
-	if (label.suffix === 'space') body += measurer.widthOf(' ', font);
+	// Word ends a right-aligned number's space suffix, not the number, at the number position.
+	const space = label.suffix === 'space' ? measurer.widthOf(' ', font) : 0;
+	const lead = factor === 1 ? space : 0;
+	if (label.suffix === 'space' && !lead) body += space;
 	if (label.suffix === 'tab' && label.legacy) {
 		body = legacyTextStartPx(anchor, end, {
 			indentPx: (label.legacy.indentTwips ?? 0) / 15,
@@ -90,6 +96,19 @@ export function listMarkerDisplay(
 			'data-list-marker': text,
 			...(size ? { 'data-list-marker-picture': '' } : {}),
 		},
-		css: `${!node.childCount && mark.fontSize !== undefined ? 'font-size:var(--dve-marker-size);' : ''}${size && url ? `--dve-marker-image:url("${url.replace(/"/g, '%22')}");--dve-marker-pic-w:${(size.widthPt * 4) / 3}px;--dve-marker-pic-h:${(size.heightPt * 4) / 3}px;` : ''}position:relative;text-indent:${body - indent}px;--dve-marker-left:${anchor - width * factor - indent}px;--dve-marker-family:${cssFontStack(font.family)};--dve-marker-size:${font.sizePx}px;--dve-marker-weight:${font.bold ? 'bold' : 'normal'};--dve-marker-style:${font.italic ? 'italic' : 'normal'};--dve-marker-color:${safeColor}`,
+		css: `${markerDecorationCss(decoration, body - (anchor - width * factor - lead + width))}${!node.childCount && mark.fontSize !== undefined ? 'font-size:var(--dve-marker-size);' : ''}${size && url ? `--dve-marker-image:url("${url.replace(/"/g, '%22')}");--dve-marker-pic-w:${(size.widthPt * 4) / 3}px;--dve-marker-pic-h:${(size.heightPt * 4) / 3}px;` : ''}position:relative;text-indent:${body - indent}px;--dve-marker-left:${anchor - width * factor - lead - indent}px;--dve-marker-family:${cssFontStack(font.family)};--dve-marker-size:${font.sizePx}px;--dve-marker-weight:${font.bold ? 'bold' : 'normal'};--dve-marker-style:${font.italic ? 'italic' : 'normal'};--dve-marker-color:${safeColor}`,
 	};
+}
+
+/** Word's number decorations (`listNumberDecoration`); the highlight reaches the text. */
+function markerDecorationCss(
+	decoration: ReturnType<typeof listNumberDecoration>,
+	gapPx: number,
+): string {
+	const lines = [
+		decoration.underline && 'underline',
+		(decoration.strike || decoration.doubleStrike) && 'line-through',
+	].filter(Boolean);
+	const highlight = decoration.highlight ? wordHighlightColors[decoration.highlight] : undefined;
+	return `${lines.length ? `--dve-marker-lines:${lines.join(' ')};` : ''}${decoration.caps ? '--dve-marker-case:uppercase;' : ''}${highlight ? `--dve-marker-highlight:${highlight};--dve-marker-pad:${Math.max(0, gapPx)}px;` : ''}`;
 }

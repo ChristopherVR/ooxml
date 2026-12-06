@@ -47,6 +47,11 @@ function laidOut(withPicture: boolean) {
 
 it('measures a picture bullet by the picture width, not the fallback glyph', () => {
 	expect(laidOut(false).lines[0]!.fragments[0]).toMatchObject({ text: 'o', widthPx: 10 });
-	// 15pt authored width = 20px
-	expect(laidOut(true).lines[0]!.fragments[0]).toMatchObject({ widthPx: 20 });
+	// 11 pt text: a 9 pt square = 12 px, drawn as the picture with its bottom on the baseline.
+	const line = laidOut(true).lines[0]!;
+	expect(line.fragments[0]).toMatchObject({
+		widthPx: 12,
+		topPx: line.baselinePx! - 12,
+		object: { partName: 'word/media/b.png', widthPx: 12, heightPx: 12 },
+	});
 });
