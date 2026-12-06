@@ -15,7 +15,9 @@ import {
 	embedChartSpacePictures,
 	parseChartSpace,
 	writeChartSpaceOverSource,
+	chartColorStyleXml,
 	chartSpaceWorkbookWrites,
+	findChartColorPalette,
 	saveChartWorkbookUpdates,
 	writeChartPartWithWorkbook,
 	writeChartExPartWithWorkbook,
@@ -26,6 +28,7 @@ import {
 import { chartsIn, documentDrawingBlocks, type DocxChart } from './chart';
 import type { DocumentModel } from './model';
 import { isNewDocxChart } from './chart-edit';
+import { parseRelationships, relationshipsPartFor, resolvePartPath } from '../opc/index';
 import { saveEnvironmentOf } from '../opc/reproducible';
 
 /** The new workbook in the document theme's body font, dated as the save dates its entries. */
@@ -93,6 +96,23 @@ async function saveEditedChart(
 }
 
 /**
+ * Records a Change Colors pick in the chart's colour style part (`cs:colorStyle`), keeping what it
+ * holds besides the palette. A chart without that part keeps its recoloured series only, as Word
+ * accepts a chart part without a colour style.
+ */
+async function saveChartColorStyle(zip: JSZip, partName: string, palette: number): Promise<void> {
+	const style = findChartColorPalette(palette);
+	const rels = parseRelationships(await zip.file(relationshipsPartFor(partName))?.async('string'));
+	const rel = [...rels.values()].find(
+		(entry) => entry.mode !== 'External' && entry.type.endsWith('/chartColorStyle'),
+	);
+	if (!style || !rel) return;
+	const target = resolvePartPath(partName, rel.target);
+	const source = await zip.file(target)?.async('string');
+	zip.file(target, chartColorStyleXml(style, source));
+}
+
+/**
  * Saves every chart of `model` whose part was loaded and whose model was edited since `base`.
  * Returns the workbook issues met (data saved to the chart cache only).
  */
@@ -104,18 +124,26 @@ export async function applyChartPartEdits(
 	const issues: ChartWorkbookIssue[] = [];
 	await applyChartExPartEdits(zip, model, base);
 	if (!base) return issues;
-	const loaded = new Map<string, string>();
+	const loaded = new Map<string, { space: string; palette: number | undefined }>();
 	for (const chart of chartsIn(documentDrawingBlocks(base)))
 		if (chart.partName && chart.chartSpace)
-			loaded.set(chart.partName, JSON.stringify(chart.chartSpace));
+			loaded.set(chart.partName, {
+				space: JSON.stringify(chart.chartSpace),
+				palette: chart.colorPalette,
+			});
 	const saved = new Set<string>();
 	for (const chart of chartsIn(documentDrawingBlocks(model))) {
 		const { partName, chartSpace } = chart;
 		if (!partName || !chartSpace || isNewDocxChart(chart) || saved.has(partName)) continue;
 		const before = loaded.get(partName);
-		if (before === undefined || before === JSON.stringify(chartSpace)) continue;
+		if (!before) continue;
+		const recoloured = chart.colorPalette !== undefined && chart.colorPalette !== before.palette;
+		const edited = before.space !== JSON.stringify(chartSpace);
+		if (!edited && !recoloured) continue;
 		saved.add(partName);
-		await saveEditedChart(zip, { ...chart, partName, chartSpace }, (issue) => issues.push(issue));
+		if (edited)
+			await saveEditedChart(zip, { ...chart, partName, chartSpace }, (issue) => issues.push(issue));
+		if (recoloured) await saveChartColorStyle(zip, partName, chart.colorPalette!);
 	}
 	return issues;
 }

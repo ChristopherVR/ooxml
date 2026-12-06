@@ -23,6 +23,7 @@ import { esObjects } from './objects';
 import { esShapes } from '../../ribbon/shape-names';
 import { esSmartArt } from './smartart-translations';
 import { esCharts } from './charts';
+import { esChartGalleries } from './chart-galleries';
 import type { BaseLocaleStrings } from './en';
 import { esApp } from './es-app';
 import { esTableProperties } from './table-properties';
@@ -59,4 +60,5 @@ export const es: BaseLocaleStrings = {
 	...esShapes,
 	...esSmartArt,
 	...esCharts,
+	...esChartGalleries,
 };

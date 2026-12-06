@@ -7,7 +7,7 @@ import type { DrawingColor, DrawingFill } from '../../drawingml/types';
 import { chartPaletteSeriesColorChoice, findChartColorPalette } from '../color-palettes';
 import { chartCachePointCount } from '../data-cache';
 import { chartPointSlots } from '../point-limit';
-import { findChartStylePreset } from '../style-presets';
+import { chartStylePresetOfColors, findChartStylePreset } from '../style-presets';
 import type { ChartSpace } from '../model';
 import type { ChartShapeProperties } from '../model-series';
 import { chartSeriesEntries, editChartSpace } from './draft';
@@ -134,4 +134,29 @@ export function applyChartStylePreset(space: ChartSpace, id: string): ChartSpace
 			}
 		});
 	});
+}
+
+const srgbHex = (fill: DrawingFill | undefined): string | undefined =>
+	fill?.kind === 'solid' && fill.color.kind === 'srgb' ? `#${fill.color.value}` : undefined;
+
+/**
+ * The Chart Styles preset whose colours the chart shows (as `applyChartStylePreset` pins them: per
+ * series, on the outline of line-like charts, per point of a pie that varies colours), or
+ * `undefined` when none matches.
+ */
+export function chartSpaceStylePreset(space: ChartSpace): string | undefined {
+	const entries = chartSeriesEntries(space);
+	const first = entries[0];
+	if (!first) return undefined;
+	const radial =
+		(first.group.kind === 'pie' || first.group.kind === 'doughnut') &&
+		first.group.varyColors !== false;
+	const colors = radial
+		? [...first.series.dataPoints]
+				.sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+				.map((point) => srgbHex(point.spPr?.fill))
+		: entries.map(({ group, series }) =>
+				srgbHex(LINE_KINDS.has(group.kind) ? series.spPr?.line?.fill : series.spPr?.fill),
+			);
+	return chartStylePresetOfColors(colors)?.id;
 }

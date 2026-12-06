@@ -10,6 +10,7 @@ import { enObjects } from './objects';
 import { enShapes } from '../../ribbon/shape-names';
 import { enSmartArt } from './smartart';
 import { enCharts } from './charts';
+import { enChartGalleries } from './chart-galleries';
 import { enOptions } from './options';
 import { enColumns } from './columns';
 import { enMultilevelList } from './multilevel-list';
@@ -64,6 +65,7 @@ export const en = {
 	...enShapes,
 	...enSmartArt,
 	...enCharts,
+	...enChartGalleries,
 } as const;
 
 export type LocalizationKey = keyof typeof en;

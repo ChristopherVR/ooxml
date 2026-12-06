@@ -23,6 +23,7 @@ import { frObjects } from './objects';
 import { frShapes } from '../../ribbon/shape-names';
 import { frSmartArt } from './smartart-translations';
 import { frCharts } from './charts';
+import { frChartGalleries } from './chart-galleries';
 import type { BaseLocaleStrings } from './en';
 import { frApp } from './fr-app';
 import { frTableProperties } from './table-properties';
@@ -59,4 +60,5 @@ export const fr: BaseLocaleStrings = {
 	...frShapes,
 	...frSmartArt,
 	...frCharts,
+	...frChartGalleries,
 };

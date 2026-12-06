@@ -2131,8 +2131,22 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       text are shown on Print Layout pages only, so a cover picture behind the text or a caption
       box over a picture is drawn in the flow (`docx/parse-warnings.ts`; the samples
       `samples/docx/technical-report.docx` and `community-newsletter.docx`).
-- [ ] **P1** A chart in a document cannot be edited (data, type or formatting), and the load note
-      still calls it a labelled placeholder (`docx/parse-warnings.ts`).
+- [x] **P1** Charts in a document are drawn by the shared chart painter in the editor, Print Layout
+      and the PDF export, inline and floating, and edited as Excel and PowerPoint edit them: Chart
+      Design (Add Chart Element, Quick Layout, Change Colors, Chart Styles, Switch Row/Column,
+      Select and Edit Data, Change Chart Type) and the Format pane, each one undo step. A Change
+      Colors pick is saved to the chart's colour style part. The load note names only drawings
+      nothing draws (`docx/placeholder-drawing.test.ts`, `docx/chart-design.test.ts`,
+      `src/ui/src/docx/chart-design-galleries.test.ts`).
+- [x] **P2** SmartArt is drawn in Print Layout and the PDF export from its saved drawing (without
+      one, in the editor, from the approximate layout of its nodes) as shapes with real, selectable
+      text (`docx/diagram-shapes.test.ts`).
+- [ ] **P2** Drawings still shown as a labelled placeholder: a chart whose part is missing or has no
+      chart group, a drawing canvas (`wpc:wpc`) and unknown graphics. Chart `c:userShapes`
+      drawings are saved but not drawn, pictures inside drawing groups are left out, and in Print
+      Layout and the PDF export SmartArt gradient fills take their first colour, 3-D is drawn flat
+      and picture fills are left out; a headless export draws SmartArt without a saved layout as its
+      frame (`docx/placeholder-drawing.ts`, `docx/diagram-paint.ts`).
 - [x] **P2** Standard area charts use Word's automatic nonzero value-axis bounds when all the data
       values sit in the farthest sixth of the range from zero. Word exports of `tdf130380.docx` and
       variants verify the threshold and the positive and negative bounds.

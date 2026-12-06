@@ -127,7 +127,7 @@ export function refreshEditorControls(
 		syncShapeFormat(toolbar, state, view.editable && !readOnly);
 		syncPictureFormat(toolbar, state, view.editable && !readOnly, locale);
 		syncArrange(toolbar, state, view.editable && !readOnly, locale, printLayout);
-		syncChartDesign(toolbar, state, view.editable && !readOnly);
+		syncChartDesign(toolbar, state, view.editable && !readOnly, model.theme);
 		syncRuler(toolbar, view, model);
 		const trackButton = findLocalizedControl<HTMLButtonElement>(toolbar, 'Track changes');
 		trackButton?.setAttribute('aria-pressed', String(Boolean(model.trackChanges)));

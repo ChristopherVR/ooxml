@@ -186,6 +186,13 @@ export type RibbonAction =
 	| { type: 'chart'; key: 'legend'; value: string }
 	| { type: 'chart'; key: 'addElement'; value: string }
 	| { type: 'chart'; key: 'switchRowColumn' }
+	/** A pick in the Chart Styles, Change Colors or Quick Layout gallery. */
+	| {
+			type: 'chart';
+			key: 'design';
+			gallery: import('./chart-design-galleries').ChartDesignGalleryKind;
+			item: string;
+	  }
 	/** Format Selection: the docked chart Format pane, on `target` (`chartArea` by default). */
 	| { type: 'chart'; key: 'format'; target?: string }
 	| { type: 'insertEquation'; id: import('ooxml-core/docx/ui').GalleryEquation['id'] }

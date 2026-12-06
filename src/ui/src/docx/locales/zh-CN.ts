@@ -23,6 +23,7 @@ import { zhObjects } from './objects';
 import { zhShapes } from '../../ribbon/shape-names';
 import { zhSmartArt } from './smartart-translations';
 import { zhCharts } from './charts';
+import { zhChartGalleries } from './chart-galleries';
 import type { BaseLocaleStrings } from './en';
 import { zhCNApp } from './zh-CN-app';
 import { zhTableProperties } from './table-properties';
@@ -59,4 +60,5 @@ export const zhCN: BaseLocaleStrings = {
 	...zhShapes,
 	...zhSmartArt,
 	...zhCharts,
+	...zhChartGalleries,
 };

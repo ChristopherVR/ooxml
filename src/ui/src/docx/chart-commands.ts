@@ -14,8 +14,14 @@ import {
 	type ChartExFamily,
 	type ChartTypeTarget,
 } from 'ooxml-core/chart';
-import { editDocxChartEx, editDocxChart, type DocxChart } from 'ooxml-core/docx';
+import {
+	applyDocxChartDesign,
+	editDocxChartEx,
+	editDocxChart,
+	type DocxChart,
+} from 'ooxml-core/docx';
 import { replaceSelectedChart, selectedChart } from 'ooxml-core/docx/ui';
+import { chartDesignPick, type ChartDesignGalleryKind } from './chart-design-galleries';
 import type { LocalizationKey } from './localization';
 import type { RibbonAction } from './ribbon-action';
 
@@ -152,6 +158,16 @@ export function toggleSelectedChartElement(view: EditorView, element: string): b
 	);
 }
 
+/** Chart Design > Chart Styles, Change Colors or Quick Layout: the picked item, on the selected chart. */
+export function applySelectedChartDesign(
+	view: EditorView,
+	gallery: ChartDesignGalleryKind,
+	item: string,
+): boolean {
+	const pick = chartDesignPick(gallery, item);
+	return pick ? editSelectedChart(view, (chart) => applyDocxChartDesign(chart, pick)) : false;
+}
+
 /** A Chart Design action (legend, chart element, switch row/column) on the selected chart. */
 export function runChartAction(
 	view: EditorView,
@@ -160,4 +176,5 @@ export function runChartAction(
 	if (action.key === 'legend') setSelectedChartLegend(view, action.value);
 	else if (action.key === 'addElement') toggleSelectedChartElement(view, action.value);
 	else if (action.key === 'switchRowColumn') switchSelectedChartRowColumn(view);
+	else if (action.key === 'design') applySelectedChartDesign(view, action.gallery, action.item);
 }

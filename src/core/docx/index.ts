@@ -339,6 +339,7 @@ export {
 export { simpleTextBoxDrawing } from './text-box-drawing';
 
 export * from './chart-ex-edit';
+export * from './chart-design';
 export * from './clipboard/index';
 export {
 	applyParagraphFormatPatch,

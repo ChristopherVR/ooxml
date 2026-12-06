@@ -23,6 +23,7 @@ import { deObjects } from './objects';
 import { deShapes } from '../../ribbon/shape-names';
 import { deSmartArt } from './smartart-translations';
 import { deCharts } from './charts';
+import { deChartGalleries } from './chart-galleries';
 import type { BaseLocaleStrings } from './en';
 import { deApp } from './de-app';
 import { deTableProperties } from './table-properties';
@@ -59,4 +60,5 @@ export const de: BaseLocaleStrings = {
 	...deShapes,
 	...deSmartArt,
 	...deCharts,
+	...deChartGalleries,
 };
