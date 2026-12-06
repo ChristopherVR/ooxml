@@ -26,7 +26,9 @@ export interface RibbonSearchEntry {
 }
 
 /** Tabs that are always on the ribbon; a contextual tab's commands need its selection first. */
-const FIXED_TABS = new Map(TOOLBAR_TABS.map((tab) => [tab.id, tab.labelKey] as const));
+const FIXED_TABS: ReadonlyMap<string, string> = new Map(
+	TOOLBAR_TABS.filter((tab) => tab.id !== 'file').map((tab) => [tab.id, tab.labelKey]),
+);
 
 /**
  * Words people type for a command, keyed by control id (and by the shared command ids of the
@@ -128,7 +130,7 @@ function buildRibbonEntries(): RibbonSearchEntry[] {
 	const entries: RibbonSearchEntry[] = [];
 	for (const group of RIBBON_GROUPS) {
 		const tabKey = FIXED_TABS.get(group.tab);
-		if (!tabKey || group.tab === 'file') {
+		if (!tabKey) {
 			continue;
 		}
 		for (const control of group.controls) {
