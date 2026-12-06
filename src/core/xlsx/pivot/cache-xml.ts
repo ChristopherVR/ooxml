@@ -5,7 +5,7 @@ import { formatRange } from '../address';
 import { pivotSourceRange } from './source';
 import { XML_HEADER, attrs, encodeEscapes, escapeAttr } from '../write/xml-out';
 import { pivotValueKey } from './data';
-import { serialToIso } from './dates';
+import { pivotDateFormatId, serialToIso } from './dates';
 import {
 	dateGroupDays,
 	dateGroupRange,
@@ -50,6 +50,8 @@ export function pivotCacheDefinitionXml(
 	workbook: Workbook,
 	data: PivotCacheData,
 	recordRel: string,
+	/** Gives a date field's number format its `numFmtId` in the workbook's styles. */
+	numberFormatId?: (code: string) => number,
 ): string {
 	const source = pivotSourceRange(workbook, 0, pivot.source);
 	const iso = (serial: number) => serialToIso(serial, workbook.date1904);
@@ -64,7 +66,8 @@ export function pivotCacheDefinitionXml(
 				const range = dateGroupRange({}, serials);
 				const parent = derived.filter((entry) => entry.group.field === name).at(-1);
 				const link = parent ? `<fieldGroup par="${parent.index}"/>` : '';
-				return `<cacheField${attrs({ name: encodeEscapes(name), numFmtId: 14 })}><sharedItems${attrs({ containsSemiMixedTypes: false, containsNonDate: false, containsDate: true, containsString: false, minDate: iso(range.start), maxDate: iso(range.end), count: serials.length })}>${serials.map((serial) => `<d v="${iso(serial)}"/>`).join('')}</sharedItems>${link}</cacheField>`;
+				const numFmtId = pivotDateFormatId(pivot, name, numberFormatId);
+				return `<cacheField${attrs({ name: encodeEscapes(name), numFmtId })}><sharedItems${attrs({ containsSemiMixedTypes: false, containsNonDate: false, containsDate: true, containsString: false, minDate: iso(range.start), maxDate: iso(range.end), count: serials.length })}>${serials.map((serial) => `<d v="${iso(serial)}"/>`).join('')}</sharedItems>${link}</cacheField>`;
 			}
 			const types = new Set(
 				items.map((value) => (value === null || value === '' ? 'blank' : typeof value)),

@@ -1,7 +1,7 @@
 import { getCell } from '../cells';
 import { pivotSourceRange } from './source';
 import { serialToYmd, ymdToSerial } from '../formula/date-serial';
-import type { PivotTable, Workbook } from '../model';
+import type { PivotDateFormat, PivotTable, Workbook } from '../model';
 import { isDateFormat } from '../numfmt/index';
 import { styleAt } from '../styles';
 
@@ -66,32 +66,13 @@ export function pivotDateColumns(
 	return dates;
 }
 
-/** The date fields a PivotTable keeps as dates: date-only source columns on no axis or measure. */
-export function pivotDateFieldExclusions(
-	pivot: Pick<
-		PivotTable,
-		| 'rowField'
-		| 'secondRowField'
-		| 'moreRowFields'
-		| 'columnField'
-		| 'moreColumnFields'
-		| 'pageFilter'
-		| 'valueField'
-		| 'additionalValues'
-	>,
-): Set<string> {
-	return new Set<string>(
-		[
-			pivot.rowField,
-			pivot.secondRowField,
-			...(pivot.moreRowFields ?? []),
-			pivot.columnField,
-			...(pivot.moreColumnFields ?? []),
-			pivot.pageFilter?.field,
-			pivot.valueField,
-			...(pivot.additionalValues ?? []).map((measure) => measure.field),
-		].filter((name): name is string => !!name),
-	);
+/**
+ * The fields a PivotTable does not type as dates: its report filter field, whose items the
+ * report filter matches as plain numbers. Date fields on the axes, measured or on no axis are
+ * date fields, as Excel's cache writes them.
+ */
+export function pivotDateFieldExclusions(pivot: Pick<PivotTable, 'pageFilter'>): Set<string> {
+	return new Set<string>(pivot.pageFilter ? [pivot.pageFilter.field] : []);
 }
 
 export function pivotDateFieldsOf(
@@ -106,6 +87,47 @@ export function pivotDateFieldsOf(
 		pivot.fields,
 		pivotDateFieldExclusions(pivot),
 	);
+}
+
+/** The short date format, `numFmtId` 14, which date fields use unless they name another. */
+export const DEFAULT_DATE_FORMAT = 'm/d/yyyy';
+
+/** The number format of a date field's items: its own, else the short date. */
+export const pivotDateFormat = (pivot: Pick<PivotTable, 'dateFormats'>, field: string): string =>
+	pivot.dateFormats?.find((entry) => entry.field === field)?.numberFormat ?? DEFAULT_DATE_FORMAT;
+
+/** The `numFmtId` of a date field's format: 14 for the short date, else the workbook's id. */
+export function pivotDateFormatId(
+	pivot: Pick<PivotTable, 'dateFormats'>,
+	field: string,
+	numberFormatId?: (code: string) => number,
+): number {
+	const code = pivotDateFormat(pivot, field);
+	return code === DEFAULT_DATE_FORMAT || !numberFormatId ? 14 : numberFormatId(code);
+}
+
+/**
+ * The formats of date fields from their source columns' first data cells, as Excel's cache
+ * takes them; the short date format is left implicit.
+ */
+export function pivotSourceDateFormats(
+	workbook: Workbook,
+	sheet: number,
+	source: string,
+	fields: readonly string[],
+	dateFields: readonly string[],
+): PivotDateFormat[] {
+	const data = pivotSourceRange(workbook, sheet, source);
+	const ws = workbook.sheets[data.sheet]!;
+	const formats: PivotDateFormat[] = [];
+	for (const name of dateFields) {
+		const col = data.range.start.col + fields.indexOf(name);
+		const cell = getCell(ws, data.range.start.row + 1, col);
+		const code = styleAt(workbook, cell?.styleId).numFmt;
+		if (code && code !== DEFAULT_DATE_FORMAT && isDateFormat(code))
+			formats.push({ field: name, numberFormat: code });
+	}
+	return formats;
 }
 
 /** The dates of the given fields rounded to the second, which is all the pivot cache keeps. */

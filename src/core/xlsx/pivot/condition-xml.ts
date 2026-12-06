@@ -13,6 +13,26 @@ import {
 	isTopCondition,
 	pivotConditions,
 } from './condition';
+import {
+	PIVOT_DATE_COMPARISONS,
+	PIVOT_DATE_PERIODS,
+	isDateComparison,
+	isDateCondition,
+	isDatePeriod,
+} from './date-condition';
+
+const X15 = 'http://schemas.microsoft.com/office/spreadsheetml/2010/11/main';
+/** Excel's Whole Days box on a date filter (`x15:pivotFilter/@useWholeDay`). */
+const WHOLE_DAY = `<extLst><ext uri="{0605FD5F-26C8-4aeb-8148-2DB25E43C511}" xmlns:x15="${X15}"><x15:pivotFilter useWholeDay="1"/></ext></extLst>`;
+/** The `customFilter` operator of each date comparison (measured in Excel 16). */
+const DATE_OPERATORS: Record<string, string | undefined> = {
+	dateEqual: undefined,
+	dateNotEqual: 'notEqual',
+	dateOlderThan: 'lessThan',
+	dateOlderThanOrEqual: 'lessThanOrEqual',
+	dateNewerThan: 'greaterThan',
+	dateNewerThanOrEqual: 'greaterThanOrEqual',
+};
 
 const OPERATORS: Record<string, string | undefined> = {
 	Equal: undefined,
@@ -36,10 +56,15 @@ const custom = (operator: string | undefined, val: string | number) =>
 
 /** The `filterColumn` criteria Excel writes for a filter (measured per kind in Excel 16). */
 function criteriaXml(c: PivotCondition): string {
+	if (isDatePeriod(c))
+		return `<dynamicFilter${attrs({ type: c.kind, val: c.value, maxVal: c.value2 })}/>`;
+	if (isDateComparison(c) && !isBetweenCondition(c))
+		return `<customFilters>${custom(DATE_OPERATORS[c.kind], c.value)}</customFilters>`;
 	if (isTopCondition(c))
 		return `<top10${attrs({ top: c.bottom ? false : undefined, percent: c.kind === 'percent' ? true : undefined, val: c.value, filterVal: c.value })}/>`;
 	const text = isCaptionCondition(c);
-	const value = (v: string | number) => (typeof v === 'string' ? encodeEscapes(v) : v);
+	const value = (v: string | number | undefined) =>
+		typeof v === 'string' ? encodeEscapes(v) : (v ?? 0);
 	if (isBetweenCondition(c)) {
 		const high = value(c.value2 ?? (text ? '' : 0));
 		return /Not/.test(c.kind)
@@ -87,10 +112,10 @@ export function pivotConditionsXml(pivot: PivotTable): string {
 			type: c.kind,
 			evalOrder: -1,
 			id,
-			iMeasureFld: text ? undefined : c.measure,
+			iMeasureFld: 'measure' in c ? c.measure : undefined,
 			stringValue1: text ? encodeEscapes(c.value) : undefined,
 			stringValue2: text && c.value2 !== undefined ? encodeEscapes(c.value2) : undefined,
-		})}><autoFilter ref="A1"><filterColumn colId="0">${criteriaXml(c)}</filterColumn></autoFilter></filter>`;
+		})}><autoFilter ref="A1"><filterColumn colId="0">${criteriaXml(c)}</filterColumn></autoFilter>${isDateComparison(c) && c.wholeDay ? WHOLE_DAY : ''}</filter>`;
 	});
 	return `<filters count="${conditions.length}">${body.join('')}</filters>`;
 }
@@ -110,6 +135,8 @@ const KINDS = new Set<string>([
 	...PIVOT_CAPTION_CONDITIONS,
 	...PIVOT_VALUE_CONDITIONS,
 	...PIVOT_TOP_CONDITIONS,
+	...PIVOT_DATE_COMPARISONS,
+	...PIVOT_DATE_PERIODS,
 ]);
 
 /** Whether a `filters` element holds only label, value and Top 10 filters. */
@@ -118,7 +145,10 @@ export function hasPivotConditions(root: XmlElement): boolean {
 	return (
 		!!first(root, 'filters', NS.x) &&
 		entries.length > 0 &&
-		entries.every((filter) => KINDS.has(filter.getAttribute('type') ?? ''))
+		// A timeline's filter carries its name; it is read as the timeline's date range.
+		entries.every(
+			(filter) => KINDS.has(filter.getAttribute('type') ?? '') && !filter.hasAttribute('name'),
+		)
 	);
 }
 
@@ -136,6 +166,8 @@ export function readPivotConditions(
 	root: XmlElement,
 	pivot: Pick<PivotTable, 'fields' | 'rowField'>,
 	rowFields: readonly string[],
+	/** The fields a date filter can name (see `pivotDateFilterFields`). */
+	dateFilterFields: readonly string[] = [],
 ): PivotCondition[] {
 	const list = first(root, 'filters', NS.x);
 	if (!list) return [];
@@ -146,14 +178,23 @@ export function readPivotConditions(
 	return entries.map((filter) => {
 		const kind = att(filter, 'type') ?? '';
 		const name = pivot.fields[Number(att(filter, 'fld'))];
-		if (!KINDS.has(kind) || !name || !rowFields.includes(name) || fields.has(name))
+		const dated = (PIVOT_DATE_COMPARISONS as readonly string[])
+			.concat(PIVOT_DATE_PERIODS)
+			.includes(kind);
+		if (
+			!KINDS.has(kind) ||
+			!name ||
+			!(dated ? dateFilterFields : rowFields).includes(name) ||
+			fields.has(name)
+		)
 			throw new Error('Unsupported PivotTable filter.');
 		fields.add(name);
 		const column = first(first(filter, 'autoFilter', NS.x), 'filterColumn', NS.x);
 		const top10 = first(column, 'top10', NS.x);
 		const at = name === pivot.rowField ? {} : { field: name };
 		let condition: PivotCondition;
-		if ((PIVOT_CAPTION_CONDITIONS as readonly string[]).includes(kind)) {
+		if (dated) condition = readDateCondition(filter, column, kind, at);
+		else if ((PIVOT_CAPTION_CONDITIONS as readonly string[]).includes(kind)) {
 			const value = att(filter, 'stringValue1');
 			const value2 = att(filter, 'stringValue2');
 			if (value == null) throw new Error('Unsupported PivotTable filter.');
@@ -204,4 +245,37 @@ export function readPivotConditions(
 			throw new Error('Unsupported PivotTable filter criteria.');
 		return condition;
 	});
+}
+
+/** A date filter from its `customFilters` bounds or its `dynamicFilter` range. */
+function readDateCondition(
+	filter: XmlElement,
+	column: XmlElement | undefined,
+	kind: string,
+	at: { field?: string },
+): PivotCondition {
+	const dynamic = first(column, 'dynamicFilter', NS.x);
+	if (dynamic) {
+		const val = att(dynamic, 'val');
+		const max = att(dynamic, 'maxVal');
+		return {
+			kind: kind as Extract<PivotCondition, { value?: number }>['kind'],
+			...(val !== undefined ? { value: number(val) } : {}),
+			...(max !== undefined ? { value2: number(max) } : {}),
+			...at,
+		} as PivotCondition;
+	}
+	const bounds = children(first(column, 'customFilters', NS.x) ?? filter, 'customFilter', NS.x);
+	const ext = first(first(filter, 'extLst', NS.x), 'ext', NS.x);
+	const whole = att(first(ext, 'pivotFilter', X15), 'useWholeDay') === '1';
+	const condition = {
+		kind,
+		value: number(att(bounds[0], 'val')),
+		...(/Between$/.test(kind) ? { value2: number(att(bounds[1], 'val')) } : {}),
+		...(whole ? { wholeDay: true } : {}),
+		...at,
+	} as PivotCondition;
+	if (!isDateCondition(condition) || !Number.isFinite(condition.value))
+		throw new Error('Unsupported PivotTable filter.');
+	return condition;
 }

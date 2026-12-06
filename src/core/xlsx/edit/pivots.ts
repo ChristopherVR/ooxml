@@ -20,6 +20,7 @@ import { authoredCaptions } from '../pivot/captions';
 import { normalizedPivotMeasures } from '../pivot/measures';
 import { pivotDateFieldsOf, roundDateRecords } from '../pivot/dates';
 import { reconcileDateAxes } from '../pivot/date-axes';
+import { setDateFormats } from './pivot-dates';
 import { normalizedFieldSubtotals } from '../pivot/subtotals';
 import { applyPivotChartUpdates } from './pivot-chart-updates';
 import { chartKitFor } from '../chart-engine';
@@ -267,6 +268,7 @@ export function createPivotTable(
 	const dates = pivotDateFieldsOf(ctx.workbook, s, pivot);
 	if (dates.length) pivot.dateFields = dates;
 	roundDateRecords(pivot, dates, ctx.workbook.date1904);
+	setDateFormats(ctx, s, pivot, 'source');
 	validatePivotFields(pivot);
 	writePivot(ctx, s, pivot);
 	return name;

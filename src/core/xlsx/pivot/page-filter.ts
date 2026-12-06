@@ -12,7 +12,7 @@ import type { PivotGrid } from './aggregate';
 import { pivotCaptions } from './captions';
 import { resolveDateGroups } from './date-groups';
 import { applyPivotGroups } from './groups';
-import { applyPivotItemFilters } from './item-filters';
+import { applyGroupItemFilters, applyPivotItemFilters } from './item-filters';
 
 export function validatePivotPageFilter(
 	pivot: Pick<
@@ -65,7 +65,7 @@ export function pivotPageProjection(pivot: PivotTable): PivotTable {
 	const groups = pivot.dateGroups?.length
 		? { ...pivot, dateGroups: resolveDateGroups(pivot) }
 		: pivot;
-	return applyPivotGroups(applyPivotItemFilters(pagedProjection(groups)));
+	return applyGroupItemFilters(applyPivotGroups(applyPivotItemFilters(pagedProjection(groups))));
 }
 function pagedProjection(pivot: PivotTable): PivotTable {
 	const filter = pivot.pageFilter;

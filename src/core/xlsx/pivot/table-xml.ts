@@ -19,6 +19,8 @@ import { updatePivotChartFormats } from './chart-formats';
 import { writePivotDisplay } from './display';
 import { conditionField, isCaptionCondition, pivotConditions } from './condition';
 import { pivotConditionsXml } from './condition-xml';
+import { isDateCondition } from './date-condition';
+import { pivotDateFormatId } from './dates';
 
 const X14 = 'http://schemas.microsoft.com/office/spreadsheetml/2009/9/main';
 
@@ -43,7 +45,9 @@ export function pivotTableXml(
 	const dateFiltered = pivot.dateFilter !== undefined || conditions.length > 0;
 	// Value and Top 10 filters mark their field (`pivotField/@measureFilter`).
 	const measureFiltered = new Set(
-		conditions.filter((c) => !isCaptionCondition(c)).map((c) => conditionField(pivot, c)),
+		conditions
+			.filter((c) => !isCaptionCondition(c) && !isDateCondition(c))
+			.map((c) => conditionField(pivot, c)),
 	);
 	// Report filters and hidden items keep every cached item in the field's item list.
 	const axisItems = (field: string, visible: typeof grid.rowItems): CellValue[] =>
@@ -93,6 +97,12 @@ export function pivotTableXml(
 		const text = pivotItemName(pivot, field, item);
 		return text === undefined ? '' : attrs({ n: encodeEscapes(text) });
 	};
+	// A date field that is only measured lists no items, as Excel writes it; one a timeline or
+	// a date group uses lists them all.
+	const measuredDate = (name: string) =>
+		measures.some((measure) => measure.field === name) &&
+		pivot.dateFilter?.field !== name &&
+		!pivot.dateGroups?.some((group) => group.field === name);
 	const calculated = pivot.calculatedField;
 	const formulas = pivot.formulaFields ?? [];
 	const fieldCount = pivot.fields.length + Number(!!calculated) + formulas.length;
@@ -118,7 +128,9 @@ export function pivotTableXml(
 							: colAt >= 0
 								? columnItemsFull[colAt]
 								: (groupLabelsOf(pivot, name) ??
-									(filtered.has(name) || isDate ? pivotItems(pivot, name) : undefined));
+									(filtered.has(name) || (isDate && !measuredDate(name))
+										? pivotItems(pivot, name)
+										: undefined));
 				const hidden = hiddenItemKeys(pivot, name);
 				const functions = at >= 0 || colAt >= 0 ? fieldSubtotalFunctions(pivot, name) : 'auto';
 				const automatic = functions === 'auto';
@@ -133,7 +145,7 @@ export function pivotTableXml(
 				const entries = automatic
 					? '<item t="default"/>'
 					: custom.map((fn) => `<item t="${PIVOT_SUBTOTALS[fn].item}"/>`).join('');
-				return `<pivotField${attrs({ axis: index === page ? 'axisPage' : at >= 0 ? 'axisRow' : colAt >= 0 ? 'axisCol' : undefined, dataField: measures.some((measure) => pivot.fields.indexOf(measure.field) === index) ? true : undefined, compact, outline, showAll: false, subtotalTop: at >= 0 ? top : undefined, insertBlankRow: at >= 0 && pivot.display?.blankRows ? true : undefined, measureFilter: at >= 0 && measureFiltered.has(name) ? true : undefined, numFmtId: isDate ? 14 : undefined, defaultSubtotal: automatic ? undefined : false, ...flags })}>${items ? `<items count="${items.length + (automatic ? 1 : custom.length)}">${items.map((item) => `<item${hidden.has(pivotValueKey(item)) ? ' h="1"' : ''}${at === 0 && pivot.display?.collapsed ? ' sd="0"' : ''}${named(name, item)} x="${itemX(index, item)}"/>`).join('')}${entries}</items>` : ''}${repeated}</pivotField>`;
+				return `<pivotField${attrs({ axis: index === page ? 'axisPage' : at >= 0 ? 'axisRow' : colAt >= 0 ? 'axisCol' : undefined, dataField: measures.some((measure) => pivot.fields.indexOf(measure.field) === index) ? true : undefined, compact, outline, showAll: false, subtotalTop: at >= 0 ? top : undefined, insertBlankRow: at >= 0 && pivot.display?.blankRows ? true : undefined, measureFilter: at >= 0 && measureFiltered.has(name) ? true : undefined, numFmtId: isDate ? pivotDateFormatId(pivot, name, numberFormatId) : undefined, defaultSubtotal: automatic ? undefined : false, ...flags })}>${items ? `<items count="${items.length + (automatic ? 1 : custom.length)}">${items.map((item) => `<item${hidden.has(pivotValueKey(item)) ? ' h="1"' : ''}${at === 0 && pivot.display?.collapsed ? ' sd="0"' : ''}${named(name, item)} x="${itemX(index, item)}"/>`).join('')}${entries}</items>` : ''}${repeated}</pivotField>`;
 			})
 			.join('') +
 		(calculated

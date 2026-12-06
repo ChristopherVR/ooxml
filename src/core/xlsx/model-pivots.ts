@@ -132,6 +132,12 @@ export interface PivotFieldGroup {
 	by: number;
 }
 
+/** The number format of a date field's items (`cacheField/@numFmtId`). */
+export interface PivotDateFormat {
+	field: string;
+	numberFormat: string;
+}
+
 /** A date range filter (what a timeline sets): dates from `start` to `end` inclusive, as serials. */
 export interface PivotDateFilter {
 	field: string;
@@ -187,6 +193,54 @@ export type PivotValueConditionKind =
 /** Top 10 filters: the top or bottom items by count, by percent of the total or by running sum. */
 export type PivotTopConditionKind = 'count' | 'percent' | 'sum';
 
+/** Date filters that compare each date with one or two dates (`pivotFilter/@type`, 18.18.72). */
+export type PivotDateComparisonKind =
+	| 'dateEqual'
+	| 'dateNotEqual'
+	| 'dateOlderThan'
+	| 'dateOlderThanOrEqual'
+	| 'dateNewerThan'
+	| 'dateNewerThanOrEqual'
+	| 'dateBetween'
+	| 'dateNotBetween';
+/**
+ * Date filters on a period: relative to the day of the refresh (`today` to `yearToDate`), or a
+ * quarter (`Q1`) or month (`M1`) of any year.
+ */
+export type PivotDatePeriodKind =
+	| 'today'
+	| 'yesterday'
+	| 'tomorrow'
+	| 'thisWeek'
+	| 'lastWeek'
+	| 'nextWeek'
+	| 'thisMonth'
+	| 'lastMonth'
+	| 'nextMonth'
+	| 'thisQuarter'
+	| 'lastQuarter'
+	| 'nextQuarter'
+	| 'thisYear'
+	| 'lastYear'
+	| 'nextYear'
+	| 'yearToDate'
+	| 'Q1'
+	| 'Q2'
+	| 'Q3'
+	| 'Q4'
+	| 'M1'
+	| 'M2'
+	| 'M3'
+	| 'M4'
+	| 'M5'
+	| 'M6'
+	| 'M7'
+	| 'M8'
+	| 'M9'
+	| 'M10'
+	| 'M11'
+	| 'M12';
+
 /**
  * A label, value or Top 10 filter on a row field. `field` is the filtered row field (the outer
  * row field when omitted); inner fields are filtered within each item of the fields above them.
@@ -207,7 +261,25 @@ export type PivotCondition =
 			value: number;
 			bottom?: boolean;
 			field?: string;
-	  };
+	  }
+	/**
+	 * A date filter on a date field on the rows or columns, or on the date field whose groups
+	 * (`Years (Date)`) are on them. `value` and `value2` are date serials; `wholeDay` compares
+	 * whole days, ignoring the time of day.
+	 */
+	| {
+			kind: PivotDateComparisonKind;
+			value: number;
+			value2?: number;
+			wholeDay?: boolean;
+			field?: string;
+	  }
+	/**
+	 * A date filter on a period. For the periods relative to today, `value` and `value2` hold the
+	 * dates from and before which the last refresh kept dates (what Excel saves); a refresh
+	 * evaluates the period again for its own day.
+	 */
+	| { kind: PivotDatePeriodKind; value?: number; value2?: number; field?: string };
 
 /** A calculated Values field evaluating SUM(source field) times a constant in each group. */
 export interface PivotCalculatedField {
@@ -268,10 +340,15 @@ export interface PivotTable {
 	 */
 	dateFilter?: PivotDateFilter;
 	/**
-	 * Cache fields that hold dates and sit on no axis (they exist for timelines): written as
-	 * date items. Other date-valued fields stay plain numbers.
+	 * Cache fields that hold only dates, written as date items: on the axes, measured, grouped or
+	 * on no axis (for timelines). A date report filter field stays a plain number field.
 	 */
 	dateFields?: string[];
+	/**
+	 * The number formats of date fields that do not use the short date (`m/d/yyyy`, format 14):
+	 * the source column's format, which Excel gives the cache field and the item cells.
+	 */
+	dateFormats?: PivotDateFormat[];
 	/** The workbook uses the 1904 date system (date groups need it to read serials). */
 	date1904?: boolean;
 	/** `x14:pivotCacheDefinition/@pivotCacheId`, the identity slicers use to find the cache. */

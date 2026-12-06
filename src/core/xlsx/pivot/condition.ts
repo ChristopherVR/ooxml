@@ -7,6 +7,13 @@ import type {
 	PivotValueConditionKind,
 } from '../model';
 import { pivotRowFields, pivotValueKey } from './data';
+import { pivotColumnFields } from './axes';
+import {
+	dateConditionMatches,
+	isDateCondition,
+	pivotDateFilterFields,
+	validateDateCondition,
+} from './date-condition';
 import { pivotItemLabeler } from './item-labels';
 import { pivotMeasureNumber, pivotMeasures } from './measures';
 import { compileWildcard } from '../formula/functions/wildcard';
@@ -60,7 +67,7 @@ export const pivotConditions = (
 	...(pivot.moreConditions ?? []),
 ];
 
-/** The row field a filter applies to. */
+/** The field a filter applies to: a row field, or for a date filter any date field it can name. */
 export const conditionField = (pivot: Pick<PivotTable, 'rowField'>, c: PivotCondition): string =>
 	c.field ?? pivot.rowField;
 
@@ -108,6 +115,15 @@ export function supportsPivotCondition(pivot: PivotTable): boolean {
 const MAX_TOP = 2147483647;
 
 function validateCondition(pivot: PivotTable, c: PivotCondition, rows: string[]): void {
+	if (isDateCondition(c)) {
+		const field = conditionField(pivot, c);
+		if (!pivotDateFilterFields(pivot, [...rows, ...pivotColumnFields(pivot)]).includes(field))
+			throw new Error('Choose a date field on the rows or columns of the PivotTable to filter.');
+		if (pivot.dateFilter?.field === field)
+			throw new Error('A field filtered by a timeline cannot also take a date filter.');
+		validateDateCondition(c);
+		return;
+	}
 	if (!rows.includes(conditionField(pivot, c)))
 		throw new Error('Choose a row field of the PivotTable to filter.');
 	if (isCaptionCondition(c)) {
@@ -223,6 +239,13 @@ function applyOne(pivot: PivotTable, records: CellValue[][], c: PivotCondition):
 	const name = conditionField(pivot, c);
 	const level = rows.indexOf(name);
 	const field = pivot.fields.indexOf(name);
+	if (isDateCondition(c)) {
+		const date1904 = pivot.date1904 ?? false;
+		return records.filter((record) => {
+			const value = record[field];
+			return typeof value === 'number' && dateConditionMatches(c, value, date1904);
+		});
+	}
 	if (isCaptionCondition(c)) {
 		const label = pivotItemLabeler(pivot);
 		const cache = new Map<string, boolean>();
@@ -275,7 +298,8 @@ function applyOne(pivot: PivotTable, records: CellValue[][], c: PivotCondition):
 export function applyPivotCondition(pivot: PivotTable): PivotTable {
 	const conditions = pivotConditions(pivot);
 	if (!conditions.length) return pivot;
-	if (!supportsPivotCondition(pivot))
+	// Date filters only drop records, so they work with every layout and filter.
+	if (conditions.some((c) => !isDateCondition(c)) && !supportsPivotCondition(pivot))
 		throw new Error('This PivotTable layout does not support caption or value filters.');
 	const rows = pivotRowFields(pivot);
 	const seen = new Set<string>();

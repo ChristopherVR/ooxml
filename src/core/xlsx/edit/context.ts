@@ -26,6 +26,8 @@ export interface EditContext {
 	readonly calc: CalcEngine;
 	/** Base of new sheet names (see `EditSessionOptions.defaultSheetBase`). */
 	defaultSheetBase?: string;
+	/** The clock of edits that depend on today, such as dynamic PivotTable date filters. */
+	now?: () => Date;
 	/**
 	 * Runs `fn` as one undoable step confined to `scopes`. A refs scope supplies formula positions
 	 * captured before the edit; callers must also include any newly written formulas when rewriting.

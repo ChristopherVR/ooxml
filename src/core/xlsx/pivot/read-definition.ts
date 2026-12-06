@@ -1,12 +1,13 @@
 import { NS, children, elements, first, parseXml } from '../../xml/index';
 import { parseRange } from '../address';
-import type { PivotTable, Workbook } from '../model';
+import type { CellValue, PivotTable, Workbook } from '../model';
 import type { SourceIndex } from '../read/package';
 import { att, decodeEscapes } from '../read/xml-util';
 import { PIVOT_AGGREGATES } from './data';
 import { readPivotCaptions } from './captions-read';
 import { pivotCaptions, trimmedCaptions } from './captions';
-import { readDateFields, readDateFilter } from './date-read';
+import { readDateFields, readDateFilter, readDateFormats } from './date-read';
+import { pivotDateFilterFields } from './date-condition';
 import { readFieldGroups } from './group-read';
 import { readDateGroups } from './date-group-read';
 import { fieldSubtotalsOf } from './subtotal-read';
@@ -189,7 +190,15 @@ export function readPivotDefinition(
 		if (location.start.row < 2) throw new Error('Invalid report filter location');
 		location.start.row -= 2;
 	}
-	const itemFilters = readItemFilters(tableFields, names, shared);
+	// Hidden items of a date group field index its group items.
+	const groupItems = groupedFields
+		.slice(databaseCount)
+		.map((field) =>
+			children(first(first(field, 'fieldGroup', NS.x), 'groupItems', NS.x) ?? field, 's', NS.x).map(
+				(item): CellValue => decodeEscapes(att(item, 'v') ?? ''),
+			),
+		);
+	const itemFilters = readItemFilters(tableFields, axisNames, [...shared, ...groupItems]);
 	const itemNames = readItemNames(tableFields, names, shared);
 	const slicerCacheId = readSlicerCacheId(cache);
 	const fieldGroups = readFieldGroups(fields, names);
@@ -213,11 +222,16 @@ export function readPivotDefinition(
 		)
 	)
 		throw new Error('A grouped field cannot be a report filter or date field');
+	const rowNames = [row, second, ...more].filter((name): name is string => !!name);
 	const conditions = hasPivotConditions(root)
 		? readPivotConditions(
 				root,
 				{ fields: names, rowField: row },
-				[row, second, ...more].filter((name): name is string => !!name),
+				rowNames,
+				pivotDateFilterFields({ dateFields, dateGroups }, [
+					...rowNames,
+					...(columnNames as string[]),
+				]),
 			)
 		: [];
 	const condition = conditions.find((c) => !c.field);
@@ -226,16 +240,9 @@ export function readPivotDefinition(
 		? undefined
 		: readDateFilter(root, names, dateFields, workbook.date1904);
 	const display = readPivotDisplay(root, tableFields, rowDefinitions, rowsAxis);
-	const onAxis = new Set<string | undefined>([
-		row,
-		second,
-		...more,
-		...columnNames,
-		pageFilter?.field,
-		...dataFields.map((field) => measureNames[Number(att(field, 'fld'))]),
-	]);
-	if (dateFields.some((field) => onAxis.has(field)))
-		throw new Error('Date fields used as rows, columns or values are preserved');
+	if (pageFilter && dateFields.includes(pageFilter.field))
+		throw new Error('A date field used as a report filter is preserved');
+	const dateFormats = readDateFormats(fields, names, dateFields, source);
 	// The first row field's None is the `subtotals` flag; every other setting is an entry.
 	const fieldSubtotals = [
 		...subtotalSettings.filter((entry) => entry.field !== row || entry.functions.length),
@@ -252,8 +259,9 @@ export function readPivotDefinition(
 		...(itemNames.length ? { itemNames } : {}),
 		...(fieldGroups.length ? { fieldGroups } : {}),
 		...(dateFields.length ? { dateFields } : {}),
+		...(dateFormats.length ? { dateFormats } : {}),
 		...(dateGroups.length ? { dateGroups } : {}),
-		...(dateGroups.length && workbook.date1904 ? { date1904: true } : {}),
+		...((dateGroups.length || conditions.length) && workbook.date1904 ? { date1904: true } : {}),
 		...(dateFilter ? { dateFilter } : {}),
 		...(slicerCacheId !== undefined ? { slicerCacheId } : {}),
 		name: att(root, 'name') ?? 'PivotTable',

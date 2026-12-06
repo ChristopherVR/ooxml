@@ -7,6 +7,15 @@ export {
 	supportsPivotCondition,
 } from './condition';
 export { supportsPivotCalculatedField } from './calculated';
+export {
+	PIVOT_DATE_CALENDAR,
+	PIVOT_DATE_COMPARISONS,
+	PIVOT_DATE_RELATIVE,
+	isDateCondition,
+	pivotDateFilterField,
+	type PivotDateCondition,
+} from './date-condition';
+export { pivotDateFormat } from './dates';
 export { pivotFormulaReference, supportsPivotFormulaField } from './formula-fields';
 export { pivotHasSlicers } from '../slicer/book';
 

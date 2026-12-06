@@ -247,6 +247,8 @@ export function createEditSession(
 
 	const ctx: EditContext = { workbook, calc, run };
 	if (options.defaultSheetBase) ctx.defaultSheetBase = options.defaultSheetBase;
+	// The calculation clock (TODAY) also dates what an edit evaluates for today.
+	if (options.calcOptions?.now) ctx.now = options.calcOptions.now;
 	const prepareConditionalFormat = (format: ConditionalFormat): void => {
 		const ready = prepareConditionalFormatFormulas(workbook, format);
 		if (ready) waitForFunction(ready, false);

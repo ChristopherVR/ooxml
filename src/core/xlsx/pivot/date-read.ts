@@ -1,7 +1,9 @@
 import { NS, children, elements, first, type XmlElement } from '../../xml/index';
-import type { PivotDateFilter } from '../model';
+import type { PivotDateFilter, PivotDateFormat } from '../model';
+import type { SourceIndex } from '../read/package';
 import { att } from '../read/xml-util';
-import { isoToSerial } from './dates';
+import { DEFAULT_DATE_FORMAT, isoToSerial } from './dates';
+import { pivotNumberFormat } from './number-format-read';
 
 /** Cache fields that hold only dates (`containsDate`), shown with the date format 14. */
 export function readDateFields(fields: XmlElement[], names: string[]): string[] {
@@ -22,6 +24,23 @@ export function readDateFields(fields: XmlElement[], names: string[]): string[] 
 		dates.push(names[index] ?? '');
 	});
 	return dates;
+}
+
+/** The number formats of the date fields that do not use the short date format. */
+export function readDateFormats(
+	fields: XmlElement[],
+	names: string[],
+	dateFields: readonly string[],
+	source: SourceIndex,
+): PivotDateFormat[] {
+	const formats: PivotDateFormat[] = [];
+	fields.forEach((field, index) => {
+		const name = names[index] ?? '';
+		if (!dateFields.includes(name)) return;
+		const code = pivotNumberFormat(source, att(field, 'numFmtId'));
+		if (code && code !== DEFAULT_DATE_FORMAT) formats.push({ field: name, numberFormat: code });
+	});
+	return formats;
 }
 
 /**

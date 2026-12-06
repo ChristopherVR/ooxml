@@ -38,6 +38,7 @@ const TABLE: Record<string, string> = {
 	filterColumn: 'colId',
 	customFilters: 'and',
 	customFilter: 'operator val',
+	dynamicFilter: 'type val maxVal',
 	extLst: '',
 	ext: 'uri',
 };

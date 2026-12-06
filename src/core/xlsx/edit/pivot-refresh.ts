@@ -7,16 +7,13 @@ import {
 	validatePivotFields,
 } from '../pivot/data';
 import { normalizedPivotMeasures } from '../pivot/measures';
-import {
-	pivotDateFieldExclusions,
-	pivotDateFieldsOf,
-	pivotGroupableDateFields,
-	roundDateRecords,
-} from '../pivot/dates';
+import { pivotDateFieldExclusions, pivotDateFieldsOf, roundDateRecords } from '../pivot/dates';
 import { reconcileDateAxes } from '../pivot/date-axes';
 import { normalizedFieldSubtotals } from '../pivot/subtotals';
 import { pruneItemFilters } from '../pivot/item-filters';
 import { markDirty, pivotHasSlicers } from '../slicer/book';
+import { isDateCondition, pivotDateFilterFields } from '../pivot/date-condition';
+import { evaluatePivotDatePeriods, newCacheDateFields, setDateFormats } from './pivot-dates';
 import { sheetAt, type EditContext } from './context';
 import { checkName, pivotAt, writePivot } from './pivots';
 
@@ -198,26 +195,17 @@ function rebuildPivotTable(
 				caption: pivotCaption('sum', patch.calculatedField.name, next),
 			};
 	}
-	const dateExclusions =
-		data === 'cache' && next.dateFields ? pivotDateFieldExclusions(next) : undefined;
+	const dateExclusions = data === 'cache' ? pivotDateFieldExclusions(next) : undefined;
 	const dates =
 		data === 'source'
 			? pivotDateFieldsOf(ctx.workbook, s, next)
 			: (next.dateFields?.filter((field) => !dateExclusions?.has(field)) ?? []);
-	if (data === 'cache' && patch.dateGroups?.length) {
-		const added = patch.dateGroups
-			.map(({ field }) => field)
-			.filter((field) => !dates.includes(field));
-		if (added.length) {
-			const groupable = pivotGroupableDateFields(ctx.workbook, s, next);
-			const newlyTyped = added.filter((field) => groupable.includes(field));
-			dates.push(...newlyTyped);
-			roundDateRecords(next, newlyTyped, ctx.workbook.date1904);
-		}
-	}
+	if (data === 'cache')
+		dates.push(...newCacheDateFields(ctx, s, next, dates, patch.dateGroups ?? [], dateExclusions!));
 	if (dates.length) next.dateFields = dates;
 	else delete next.dateFields;
 	if (data === 'source') roundDateRecords(next, dates, ctx.workbook.date1904);
+	setDateFormats(ctx, s, next, data);
 	if (next.dateFilter && !dates.includes(next.dateFilter.field)) delete next.dateFilter;
 	if (patch.fieldSubtotals === undefined && next.fieldSubtotals) {
 		// Moving a field off the axes drops the subtotal setting it had.
@@ -235,14 +223,19 @@ function rebuildPivotTable(
 			next.display = { ...next.display, blankRows: false, collapsed: false };
 	}
 	if (next.moreConditions) {
-		// A filter leaves with its row field.
+		// A filter leaves with its row field (a date filter with its date field or groups).
 		const rows = pivotRowFields(next);
+		const dated = pivotDateFilterFields(next, [...rows, ...pivotColumnFields(next)]);
 		const kept = next.moreConditions.filter(
-			(c) => c.field && c.field !== next.rowField && rows.includes(c.field),
+			(c) =>
+				c.field &&
+				c.field !== next.rowField &&
+				(isDateCondition(c) ? dated : rows).includes(c.field),
 		);
 		if (kept.length) next.moreConditions = kept;
 		else delete next.moreConditions;
 	}
+	evaluatePivotDatePeriods(ctx, next);
 	validatePivotFields(next);
 	writePivot(
 		ctx,
