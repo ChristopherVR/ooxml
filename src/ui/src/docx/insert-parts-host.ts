@@ -68,7 +68,7 @@ export function createInsertPartsHost(core: EditorCore): InsertPartsHost {
 		insertSignatureLine(spec) {
 			const target = view();
 			if (target)
-				void insertSignatureLine(
+				insertSignatureLine(
 					target,
 					spec,
 					stage,

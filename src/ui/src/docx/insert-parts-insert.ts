@@ -36,13 +36,15 @@ function insertImage(view: EditorView, image: InlineImage): boolean {
 /**
  * The signature line's picture: a cross and the signing line, with the suggested signer and title
  * under it as Word draws them. Needs a 2D canvas; without one the plain placeholder is used.
+ * Encoded synchronously: Chromium runs `toBlob` in idle time, which a busy editor delays by a
+ * second or more, and the line must appear when the dialog closes.
  */
-async function signaturePicture(spec: SignatureLineSpec): Promise<Uint8Array> {
+function signaturePicture(spec: SignatureLineSpec): Uint8Array {
 	const width = SIGNATURE_LINE_SIZE_PT.width * 2;
 	const height = SIGNATURE_LINE_SIZE_PT.height * 2;
 	const canvas = typeof document === 'undefined' ? undefined : document.createElement('canvas');
 	const context = canvas?.getContext?.('2d');
-	if (!canvas || !context || typeof canvas.toBlob !== 'function')
+	if (!canvas || !context || typeof canvas.toDataURL !== 'function')
 		return signatureLinePlaceholderPng();
 	canvas.width = width;
 	canvas.height = height;
@@ -73,19 +75,21 @@ async function signaturePicture(spec: SignatureLineSpec): Promise<Uint8Array> {
 		context.fillText(text, 10, y, width - 20);
 		y += 28;
 	}
-	const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, PNG));
-	return blob ? new Uint8Array(await blob.arrayBuffer()) : signatureLinePlaceholderPng();
+	const prefix = 'data:image/png;base64,';
+	const encoded = canvas.toDataURL(PNG);
+	if (!encoded.startsWith(prefix)) return signatureLinePlaceholderPng();
+	return Uint8Array.from(atob(encoded.slice(prefix.length)), (char) => char.charCodeAt(0));
 }
 
 /** Insert > Signature Line: the VML signature line with its picture, at the selection. */
-export async function insertSignatureLine(
+export function insertSignatureLine(
 	view: EditorView,
 	spec: SignatureLineSpec,
 	stage: StageGenerated,
 	altText?: string,
-): Promise<boolean> {
+): boolean {
 	if (!view.editable) return false;
-	const partName = stage(await signaturePicture(spec), PNG);
+	const partName = stage(signaturePicture(spec), PNG);
 	const done = insertImage(view, signatureLineImage(spec, { partName, contentType: PNG }, altText));
 	focusView(view);
 	return done;

@@ -216,7 +216,7 @@ describe('signature line and online video insertion', () => {
 		const model = modelWith('Sign below');
 		const view = viewOf(model);
 		const staged = new Map<string, Uint8Array>();
-		await insertSignatureLine(
+		insertSignatureLine(
 			view,
 			{ id: '{AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE}', allowComments: true, showSignDate: true },
 			(bytes, contentType) => {
