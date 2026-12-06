@@ -289,6 +289,21 @@ export function rowHeaderWidth(lastRow: number, zoom: number): number {
 
 export const columnHeaderHeight = (zoom: number): number => Math.round(20 * (zoom / 100));
 
+/**
+ * The first column (or row) edge at or after scroll offset `need`, so a scroll that reveals a cell
+ * leaves whole columns at the frozen boundary as Excel does instead of cutting one in half.
+ */
+function firstEdgeFrom(
+	at: (px: number) => number,
+	start: (index: number) => number,
+	need: number,
+	frozen: number,
+): number {
+	const index = at(need + frozen);
+	const edge = start(index) - frozen;
+	return edge >= need ? edge : start(index + 1) - frozen;
+}
+
 /** The scroll offsets that bring a cell fully into the scrolling pane, or undefined if it is visible. */
 export function scrollToReveal(
 	g: GridGeometry,
@@ -320,14 +335,16 @@ export function scrollToReveal(
 		const w = m.colWidth(col);
 		const viewW = Math.max(0, g.cellsW - g.frozenW);
 		if (x < left) left = x;
-		else if (x + w > left + viewW) left = Math.min(x, x + w - viewW);
+		else if (x + w > left + viewW)
+			left = Math.min(x, firstEdgeFrom(m.colAt, m.colLeft, x + w - viewW, g.frozenW));
 	}
 	if (row >= g.fRows) {
 		const y = m.rowTop(row) - g.frozenH;
 		const h = m.rowHeight(row);
 		const viewH = Math.max(0, g.cellsH - g.frozenH);
 		if (y < top) top = y;
-		else if (y + h > top + viewH) top = Math.min(y, y + h - viewH);
+		else if (y + h > top + viewH)
+			top = Math.min(y, firstEdgeFrom(m.rowAt, m.rowTop, y + h - viewH, g.frozenH));
 	}
 	return { left: Math.max(0, left), top: Math.max(0, top) };
 }

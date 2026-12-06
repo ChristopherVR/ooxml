@@ -65,4 +65,25 @@ describe('grid geometry', () => {
 		expect(scrollToReveal(g, 0, 0)).toEqual({ left: 0, top: 0 });
 		expect(rowHeaderWidth(99, 100)).toBeLessThan(rowHeaderWidth(99_999, 100));
 	});
+
+	it('reveals by whole columns and rows, leaving no half cell at the frozen edge', () => {
+		const m = metrics();
+		const g = new GridGeometry({
+			metrics: m,
+			freeze: { rows: 1, cols: 1 },
+			headerW: 30,
+			headerH: 20,
+			width: 330,
+			height: 220,
+			scrollLeft: 0,
+			scrollTop: 0,
+		});
+		const next = scrollToReveal(g, 30, 9);
+		const colEdges = Array.from({ length: 12 }, (_, c) => m.colLeft(c + 1) - m.colLeft(1));
+		const rowEdges = Array.from({ length: 40 }, (_, r) => m.rowTop(r + 1) - m.rowTop(1));
+		expect(colEdges).toContain(next.left);
+		expect(rowEdges).toContain(next.top);
+		expect(next.left).toBeGreaterThan(0);
+		expect(next.top).toBeGreaterThan(0);
+	});
 });
