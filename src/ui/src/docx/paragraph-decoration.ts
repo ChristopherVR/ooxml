@@ -2,6 +2,7 @@ import { closeHistory } from 'prosemirror-history';
 import { TextSelection, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { ThemeColorReference } from 'ooxml-core/docx';
+import { borderThemeFields, borderThemeReference } from 'ooxml-core/docx/ui';
 import { schema } from './schema';
 
 export type BorderPreset =
@@ -17,7 +18,12 @@ export type BorderPreset =
 	| 'insideV';
 
 type Side = 'top' | 'bottom' | 'left' | 'right' | 'between';
-type BorderSide = { style: string; sizeEighthPoints: number; color?: string; spacePoints?: number };
+type BorderSide = {
+	style: string;
+	sizeEighthPoints: number;
+	color?: string;
+	spacePoints?: number;
+} & ReturnType<typeof borderThemeFields>;
 type Borders = Partial<Record<Side, BorderSide>>;
 
 /** Word's default border pen: a single 0.5 pt automatic-colour line, 1 pt from the text. */
@@ -139,6 +145,10 @@ export interface BordersAndShading {
 	color: string | null;
 	/** `#rrggbb`, or `null` for no shading. */
 	fill: string | null;
+	/** The Theme Colors reference of `color` (`w:themeColor`), when it has one. */
+	colorTheme?: ThemeColorReference | undefined;
+	/** The Theme Colors reference of `fill` (`w:themeFill`); omitted keeps an unchanged fill's. */
+	fillTheme?: ThemeColorReference | undefined;
 }
 
 const HEX = /^#?[0-9a-f]{6}$/i;
@@ -162,6 +172,10 @@ export function readBordersAndShading(state: EditorState): BordersAndShading {
 		sizeEighthPoints: pen?.sizeEighthPoints ?? PEN.sizeEighthPoints,
 		color: asHex(pen?.color),
 		fill: asHex(node?.attrs.shadingFill),
+		...(asHex(pen?.color) && pen?.themeColor ? { colorTheme: borderThemeReference(pen) } : {}),
+		...(asHex(node?.attrs.shadingFill) && node?.attrs.shadingThemeFill
+			? { fillTheme: node.attrs.shadingThemeFill as ThemeColorReference }
+			: {}),
 	};
 }
 
@@ -181,7 +195,7 @@ export function applyBordersAndShading(view: EditorView, settings: BordersAndSha
 					...PEN,
 					style: settings.style,
 					sizeEighthPoints: settings.sizeEighthPoints,
-					...(color ? { color } : {}),
+					...(color ? { color, ...borderThemeFields(settings.colorTheme) } : {}),
 				};
 			else delete borders[side];
 		}
@@ -189,11 +203,13 @@ export function applyBordersAndShading(view: EditorView, settings: BordersAndSha
 			...node.attrs,
 			borders: Object.keys(borders).length ? borders : null,
 			shadingFill: fill,
-			// An unchanged fill keeps its theme colour; a new one replaces it.
-			shadingThemeFill:
-				fill === (asHex(node.attrs.shadingFill)?.toUpperCase() ?? null)
-					? (node.attrs.shadingThemeFill ?? null)
-					: null,
+			// A Theme Colors fill stores its reference; an unchanged fill keeps its theme colour.
+			shadingThemeFill: !fill
+				? null
+				: (settings.fillTheme ??
+					(fill === (asHex(node.attrs.shadingFill)?.toUpperCase() ?? null)
+						? (node.attrs.shadingThemeFill ?? null)
+						: null)),
 			percentageShading: null,
 		});
 	}

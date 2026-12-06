@@ -52,7 +52,7 @@ export type RibbonAction =
 	  }
 	| { type: 'sectionBreak'; kind: 'nextPage' | 'continuous' | 'evenPage' | 'oddPage' }
 	| { type: 'evenOddHeaders' }
-	| { type: 'pageColor'; value: string }
+	| { type: 'pageColor'; value: string; theme?: ThemeColorReference }
 	| { type: 'hyphenation'; value: string }
 	| { type: 'suppressLineNumbers' }
 	| {

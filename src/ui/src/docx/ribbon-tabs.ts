@@ -292,7 +292,7 @@ export function buildOtherPanels(panels: Map<string, HTMLElement>): void {
 				'Page color',
 				'pageColor',
 				[],
-				(value) => ({ type: 'pageColor', value }),
+				(value, theme) => ({ type: 'pageColor', value, ...(theme ? { theme } : {}) }),
 				'#e2efd9',
 				{ noneLabel: 'No Color' },
 			),

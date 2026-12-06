@@ -4,6 +4,7 @@ import {
 	isLigatures,
 	type Ligatures,
 	type RunFormatting,
+	type ThemeColorReference,
 } from 'ooxml-core/docx';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { applyRunFormattingPatch, type RunFormattingPatch } from 'ooxml-core/docx/ui';
@@ -11,7 +12,7 @@ import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { effectiveFont } from './font-sync';
 import { applyVerticalAlign } from './inline-commands';
-import { applyFont } from './ribbon-commands';
+import { applyFont, applyFontColor } from './ribbon-commands';
 import { runOf, styleModelOf } from './run-styles';
 import { schema } from './schema';
 import { toggleFormat, type ToggleKey } from './toggle-commands';
@@ -46,6 +47,14 @@ export interface FontFormat {
 	kerning: number;
 	ligatures: Ligatures;
 }
+
+/** Changes the Font dialog applies: format fields, and the theme references of picked colours. */
+export type FontFormatChanges = Partial<FontFormat> & {
+	/** Theme Colors pick of `color` (`w:color/@w:themeColor`). */
+	colorTheme?: ThemeColorReference | undefined;
+	/** Theme Colors pick of `underlineColor` (`w:u/@w:themeColor`). */
+	underlineColorTheme?: ThemeColorReference | undefined;
+};
 
 /** A selection's format, with `null` for a field whose value differs across the selection. */
 export type FontFormatState = { [K in keyof FontFormat]: FontFormat[K] | null };
@@ -190,15 +199,18 @@ function patchExtraProps(view: EditorView, patch: ExtraPatch): void {
 }
 
 /** Applies the fields present in `changes` to the selection; untouched fields keep their values. */
-export function applyFontFormat(view: EditorView, changes: Partial<FontFormat>): void {
+export function applyFontFormat(view: EditorView, changes: FontFormatChanges): void {
 	if (!view.editable) return;
 	batchFontFormat(view, (draft) => applyFontFields(draft, changes));
 }
 
-function applyFontFields(view: EditorView, changes: Partial<FontFormat>): void {
+function applyFontFields(view: EditorView, changes: FontFormatChanges): void {
 	if (changes.family !== undefined) applyFont(view, 'family', changes.family);
 	if (changes.size !== undefined) applyFont(view, 'size', String(changes.size));
-	if (changes.color !== undefined) applyFont(view, 'color', changes.color);
+	if (changes.color !== undefined) {
+		if (changes.colorTheme) applyFontColor(view, changes.color, changes.colorTheme);
+		else applyFont(view, 'color', changes.color);
+	}
 	if (changes.bold !== undefined) setToggle(view, 'bold', changes.bold);
 	if (changes.italic !== undefined) setToggle(view, 'italic', changes.italic);
 	if (changes.strike !== undefined) setToggle(view, 'strike', changes.strike);
@@ -219,8 +231,11 @@ function applyFontFields(view: EditorView, changes: Partial<FontFormat>): void {
 	}
 	const extras: ExtraPatch = {};
 	if (isLigatures(changes.ligatures)) extras.ligatures = changes.ligatures;
-	if (changes.underlineColor !== undefined)
+	if (changes.underlineColor !== undefined) {
 		extras.underlineColor = changes.underlineColor ?? undefined;
+		// A new underline colour replaces the theme colour the old one had.
+		extras.underlineColorTheme = changes.underlineColor ? changes.underlineColorTheme : undefined;
+	}
 	if (changes.doubleStrike !== undefined) extras.doubleStrike = changes.doubleStrike;
 	if (changes.smallCaps !== undefined) extras.smallCaps = changes.smallCaps;
 	if (changes.caps !== undefined) extras.caps = changes.caps;

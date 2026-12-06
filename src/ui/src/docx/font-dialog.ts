@@ -14,8 +14,11 @@ import {
 	applyFontFormat,
 	readFontFormat,
 	type FontFormat,
+	type FontFormatChanges,
 	type UnderlineKind,
 } from './font-format';
+import { dialogColorField } from './dialog-color-field';
+import { closeRibbonPopover } from './ribbon-popover';
 import { focusView } from './focus-view';
 import { type EditorLocale } from './localization';
 import { FONT_FAMILIES, parseFontFamily, parseFontSize } from './ribbon-combo';
@@ -74,9 +77,11 @@ export function createFontDialog(
 		['boldItalic', 'Bold Italic'],
 	]);
 	const size = textInput({ inputMode: 'decimal' });
-	const color = Object.assign(document.createElement('input'), { type: 'color' });
+	const colorField = dialogColorField('Font color');
+	const color = colorField.input;
 	const underline = selectOf(UNDERLINES);
-	const underlineColor = Object.assign(document.createElement('input'), { type: 'color' });
+	const underlineField = dialogColorField('Underline color');
+	const underlineColor = underlineField.input;
 	const automatic = checkbox('Automatic');
 	const effects = {
 		strike: checkbox('Strikethrough'),
@@ -97,11 +102,7 @@ export function createFontDialog(
 	const effectBoxes = Object.values(effects).map((item) => item.wrapper);
 	tabs.basic.append(
 		row(labelled('Font', family), labelled('Font style', style), labelled('Size', size)),
-		row(
-			labelled('Font color', color),
-			labelled('Underline style', underline),
-			labelled('Underline color', underlineColor),
-		),
+		row(colorField.element, labelled('Underline style', underline), underlineField.element),
 		automatic.wrapper,
 		fieldset('Effects', ...effectBoxes),
 	);
@@ -173,7 +174,7 @@ export function createFontDialog(
 			);
 		});
 
-	const collect = (): Partial<FontFormat> => {
+	const collect = (): FontFormatChanges => {
 		const changes: Record<string, unknown> = {};
 		if (dirty.has('family')) {
 			const name = parseFontFamily(family.value);
@@ -183,14 +184,20 @@ export function createFontDialog(
 			const points = parseFontSize(size.value);
 			if (points !== null) changes.size = points;
 		}
-		if (dirty.has('color')) changes.color = color.value;
+		if (dirty.has('color')) {
+			changes.color = color.value;
+			if (colorField.theme) changes.colorTheme = colorField.theme;
+		}
 		if (dirty.has('bold') || dirty.has('italic')) {
 			changes.bold = style.value === 'bold' || style.value === 'boldItalic';
 			changes.italic = style.value === 'italic' || style.value === 'boldItalic';
 		}
 		if (dirty.has('underline')) changes.underline = underline.value as UnderlineKind;
-		if (dirty.has('underlineColor'))
+		if (dirty.has('underlineColor')) {
 			changes.underlineColor = automatic.input.checked ? null : underlineColor.value;
+			if (!automatic.input.checked && underlineField.theme)
+				changes.underlineColorTheme = underlineField.theme;
+		}
 		for (const key of ['strike', 'doubleStrike', 'smallCaps', 'caps', 'hidden'] as const)
 			if (dirty.has(key)) changes[key] = effects[key === 'hidden' ? 'hidden' : key].input.checked;
 		if (dirty.has('script'))
@@ -200,10 +207,11 @@ export function createFontDialog(
 					? 'subscript'
 					: 'none';
 		Object.assign(changes, advanced.collect(dirty));
-		return changes as Partial<FontFormat>;
+		return changes as FontFormatChanges;
 	};
 
 	const close = () => {
+		closeRibbonPopover(element);
 		setDialogOpen(element, false);
 		element.replaceChildren();
 		focusView(getView());
@@ -249,11 +257,11 @@ export function createFontDialog(
 			size.value = initial.size === null ? '' : String(initial.size);
 			if (initial.bold === null || initial.italic === null) style.selectedIndex = -1;
 			else style.value = styleOf(initial.bold, initial.italic);
-			color.value = initial.color ?? '#000000';
+			colorField.set(initial.color ?? '#000000');
 			if (initial.underline === null) underline.selectedIndex = -1;
 			else underline.value = initial.underline;
 			automatic.input.checked = initial.underlineColor === null;
-			underlineColor.value = initial.underlineColor ?? '#000000';
+			underlineField.set(initial.underlineColor ?? '#000000');
 			setTriState(effects.strike.input, initial.strike);
 			setTriState(effects.doubleStrike.input, initial.doubleStrike);
 			setTriState(

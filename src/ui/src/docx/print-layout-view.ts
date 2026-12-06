@@ -1,5 +1,6 @@
 import { onFontSetChange } from '../fonts/font-set-events';
 import type { DocumentModel } from 'ooxml-core/docx';
+import { displayedPageColor, themedPageBorders } from 'ooxml-core/docx/ui';
 import {
 	listRevisions,
 	loadWordHyphenation,
@@ -224,7 +225,9 @@ export function createPrintLayoutController(
 				dictionary,
 			),
 			lineNumbers: (model.sections ?? []).map((section) => section.lineNumberSettings),
-			pageBorders: (model.sections ?? []).map((section) => section.pageBorders),
+			pageBorders: (model.sections ?? []).map((section) =>
+				themedPageBorders(section.pageBorders, model.theme),
+			),
 			suppressedLineNumberParagraphs: suppressedLineNumberParagraphs(model),
 		};
 		if (handle) handle.update(result, options);
@@ -233,8 +236,8 @@ export function createPrintLayoutController(
 			// Selection and drawing overlays stay mounted when a document is replaced.
 			element.prepend(handle.element);
 		}
-		if (model.pageColor)
-			handle.element.style.setProperty('--dve-page-color', `#${model.pageColor}`);
+		const pageColor = displayedPageColor(model);
+		if (pageColor) handle.element.style.setProperty('--dve-page-color', `#${pageColor}`);
 		else handle.element.style.removeProperty('--dve-page-color');
 		pageSheets = [...handle.element.querySelectorAll<HTMLElement>('.dve-print-page')];
 		version++;

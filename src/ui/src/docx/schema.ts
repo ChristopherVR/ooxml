@@ -122,6 +122,7 @@ export const schema = new Schema({
 				trackMoves: { default: true },
 				/** Page colour (`w:background`) as hex without `#`. */
 				pageColor: { default: null },
+				pageColorTheme: { default: null },
 				/** `w:autoHyphenation` from settings.xml. */
 				autoHyphenation: { default: false },
 				footnoteNumFmt: { default: null },

@@ -1,3 +1,5 @@
+import type { ThemeColorReference } from 'ooxml-core/docx';
+import { borderThemeFields, borderThemeReference } from 'ooxml-core/docx/ui';
 import { applyCellFill } from './table-shading';
 import { dispatchTableEdit } from './table-edit-transaction';
 import type { EditorState } from 'prosemirror-state';
@@ -20,8 +22,14 @@ export interface BorderPen {
 	style: string;
 	sizeEighthPoints: number;
 	color?: string;
+	/** The Theme Colors reference of `color`, stored as `w:themeColor` with its tint or shade. */
+	theme?: ThemeColorReference;
 }
-type StoredSide = { style?: string; sizeEighthPoints?: number; color?: string };
+type StoredSide = {
+	style?: string;
+	sizeEighthPoints?: number;
+	color?: string;
+} & ReturnType<typeof borderThemeFields>;
 type StoredBorders = Partial<Record<CellSide, StoredSide>>;
 export interface TableBorderContext {
 	tablePos: number;
@@ -130,7 +138,7 @@ function applyEdits(
 	view: EditorView,
 	ctx: TableBorderContext,
 	edits: Edit[],
-	shading?: { scope: 'cell' | 'table'; fill: string | null },
+	shading?: { scope: 'cell' | 'table'; fill: string | null; theme?: ThemeColorReference },
 ): boolean {
 	const all = new Map<string, Edit>();
 	const add = (edit: Edit) => all.set(`${edit.row}:${edit.column}:${edit.side}`, edit);
@@ -170,7 +178,9 @@ function applyEdits(
 						? {
 								style: edit.pen.style,
 								sizeEighthPoints: edit.pen.sizeEighthPoints,
-								...(edit.pen.color ? { color: edit.pen.color } : {}),
+								...(edit.pen.color
+									? { color: edit.pen.color, ...borderThemeFields(edit.pen.theme) }
+									: {}),
 							}
 						: { style: 'none', sizeEighthPoints: 4 };
 					visual[edit.side] = stored;
@@ -186,7 +196,7 @@ function applyEdits(
 		});
 		rowOffset += row.nodeSize;
 	});
-	if (shading) applyCellFill(tr, ctx, shading.scope, shading.fill);
+	if (shading) applyCellFill(tr, ctx, shading.scope, shading.fill, shading.theme);
 	if (!tr.docChanged) return false;
 	dispatchTableEdit(view, tr);
 	return true;
@@ -250,6 +260,8 @@ export interface CellBorderSettings {
 	pen: BorderPen;
 	/** Omitted preserves existing fill, null explicitly clears it. */
 	fill?: string | null;
+	/** The Theme Colors reference of a new `fill` (`w:themeFill`). */
+	fillTheme?: ThemeColorReference;
 }
 
 const wholeTable = (ctx: TableBorderContext): Rect => ({
@@ -279,7 +291,13 @@ export function applyCellBorderSettings(view: EditorView, settings: CellBorderSe
 		view,
 		ctx,
 		edits,
-		settings.fill === undefined ? undefined : { scope: settings.scope, fill: settings.fill },
+		settings.fill === undefined
+			? undefined
+			: {
+					scope: settings.scope,
+					fill: settings.fill,
+					...(settings.fillTheme ? { theme: settings.fillTheme } : {}),
+				},
 	);
 }
 
@@ -304,6 +322,7 @@ export function readCellBorderSettings(
 						style: side?.style ?? 'single',
 						sizeEighthPoints: side?.sizeEighthPoints ?? 4,
 						...(side?.color ? { color: side.color } : {}),
+						...(side?.color && side.themeColor ? { theme: borderThemeReference(side)! } : {}),
 					};
 				return visible(side);
 			});

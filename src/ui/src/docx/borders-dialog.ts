@@ -1,5 +1,7 @@
 import type { EditorView } from 'prosemirror-view';
 import { checkbox, dialogButton, fieldset, labelled, row, selectOf } from './dialog-fields';
+import { dialogColorField } from './dialog-color-field';
+import { closeRibbonPopover } from './ribbon-popover';
 import { readCellFill } from './table-shading';
 import { focusView } from './focus-view';
 import type { FormatDialog } from './font-dialog';
@@ -58,11 +60,11 @@ export function createBordersDialog(getView: () => EditorView | undefined): Form
 		['dashed', 'Dashed'],
 	]);
 	const width = selectOf(WIDTHS);
-	const color = document.createElement('input');
-	color.type = 'color';
+	const colorField = dialogColorField('Color');
+	const color = colorField.input;
 	const automatic = checkbox('Automatic');
-	const fill = document.createElement('input');
-	fill.type = 'color';
+	const fillField = dialogColorField('Fill');
+	const fill = fillField.input;
 	const noFill = checkbox('No Color');
 	const ok = dialogButton('OK', true);
 	const cancel = dialogButton('Cancel');
@@ -74,9 +76,9 @@ export function createBordersDialog(getView: () => EditorView | undefined): Form
 			row(...Object.values(sides).map((side) => side.wrapper)),
 			row(inside.insideH.wrapper, inside.insideV.wrapper),
 			row(labelled('Style', style), labelled('Width', width)),
-			row(labelled('Color', color), automatic.wrapper),
+			row(colorField.element, automatic.wrapper),
 		),
-		fieldset('Shading', row(labelled('Fill', fill), noFill.wrapper)),
+		fieldset('Shading', row(fillField.element, noFill.wrapper)),
 		actions,
 	);
 	let locale: EditorLocale = 'en';
@@ -93,9 +95,9 @@ export function createBordersDialog(getView: () => EditorView | undefined): Form
 			? String(current.sizeEighthPoints)
 			: '4';
 		automatic.input.checked = current.color === null;
-		color.value = current.color ?? '#000000';
+		colorField.set(current.color ?? '#000000', current.colorTheme);
 		noFill.input.checked = current.fill === null;
-		fill.value = current.fill ?? '#ffff00';
+		fillField.set(current.fill ?? '#ffff00', current.fillTheme);
 	};
 	const inTable = () => {
 		const view = getView();
@@ -118,7 +120,7 @@ export function createBordersDialog(getView: () => EditorView | undefined): Form
 			);
 			noFill.input.checked = current === null;
 			noFill.input.indeterminate = current === undefined;
-			fill.value = current ?? '#ffff00';
+			fillField.set(current ?? '#ffff00');
 			const read = readCellBorderSettings(view.state, scope.value as 'cell' | 'table');
 			if (!read) return;
 			for (const [name, box] of Object.entries(sides))
@@ -132,14 +134,14 @@ export function createBordersDialog(getView: () => EditorView | undefined): Form
 				? String(read.pen.sizeEighthPoints)
 				: '4';
 			automatic.input.checked = !read.pen.color;
-			color.value = read.pen.color ?? '#000000';
+			colorField.set(read.pen.color ?? '#000000', read.pen.theme);
 		}
 		syncDisabled();
 	};
 	scope.addEventListener('change', show);
 	const syncDisabled = () => {
-		color.disabled = automatic.input.checked;
-		fill.disabled = noFill.input.checked;
+		colorField.disabled = automatic.input.checked;
+		fillField.disabled = noFill.input.checked;
 	};
 	automatic.input.addEventListener('change', syncDisabled);
 	noFill.input.addEventListener('change', () => {
@@ -153,6 +155,7 @@ export function createBordersDialog(getView: () => EditorView | undefined): Form
 		syncDisabled();
 	});
 	const hide = () => {
+		closeRibbonPopover(element);
 		setDialogOpen(element, false);
 		element.replaceChildren();
 		focusView(getView());
@@ -164,6 +167,9 @@ export function createBordersDialog(getView: () => EditorView | undefined): Form
 			const cellSettings: CellBorderSettings = {
 				scope: scope.value as 'cell' | 'table',
 				...(fillChanged ? { fill: noFill.input.checked ? null : fill.value } : {}),
+				...(fillChanged && !noFill.input.checked && fillField.theme
+					? { fillTheme: fillField.theme }
+					: {}),
 				sides: {
 					...Object.fromEntries(
 						Object.entries(sides).map(([name, box]) => [name, box.input.checked]),
@@ -174,7 +180,12 @@ export function createBordersDialog(getView: () => EditorView | undefined): Form
 				pen: {
 					style: style.value,
 					sizeEighthPoints: Number(width.value),
-					...(automatic.input.checked ? {} : { color: color.value }),
+					...(automatic.input.checked
+						? {}
+						: {
+								color: color.value,
+								...(colorField.theme ? { theme: colorField.theme } : {}),
+							}),
 				},
 			};
 			applyCellBorderSettings(view, cellSettings);
@@ -189,6 +200,8 @@ export function createBordersDialog(getView: () => EditorView | undefined): Form
 			sizeEighthPoints: Number(width.value),
 			color: automatic.input.checked ? null : color.value,
 			fill: noFill.input.checked ? null : fill.value,
+			colorTheme: automatic.input.checked ? undefined : colorField.theme,
+			...(noFill.input.checked ? {} : { fillTheme: fillField.theme }),
 		};
 		applyBordersAndShading(view, settings);
 		hide();

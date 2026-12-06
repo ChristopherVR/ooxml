@@ -1,6 +1,6 @@
 import { ViewModes } from './view-modes';
 import type { DocumentView } from './document-views';
-import type { DocumentModel, SectionProperties } from 'ooxml-core/docx';
+import type { DocumentModel, SectionProperties, ThemeColorReference } from 'ooxml-core/docx';
 import { closeHistory } from 'prosemirror-history';
 import { applyPageSetup, type PageSetupValues } from 'ooxml-core/docx';
 import { emit } from './events';
@@ -241,13 +241,20 @@ export class PageController {
 		return true;
 	}
 
-	/** Layout > Page Color (document-wide, undoable): hex with or without `#`, or `none` to clear. */
-	setPageColor(value: string): void {
+	/**
+	 * Design > Page Color (document-wide, undoable): hex with or without `#`, or `none` to clear. A
+	 * Theme Colors pick keeps its reference (`w:background/@w:themeColor`), so the page colour
+	 * follows a later theme change.
+	 */
+	setPageColor(value: string, theme?: ThemeColorReference): void {
 		const view = this.host.view();
 		if (!view?.editable || !this.host.canEditOutsideBody()) return;
 		const hex = value.replace(/^#/, '').toUpperCase();
+		const color = /^[0-9A-F]{6}$/.test(hex) ? hex : null;
 		view.dispatch(
-			view.state.tr.setDocAttribute('pageColor', /^[0-9A-F]{6}$/.test(hex) ? hex : null),
+			view.state.tr
+				.setDocAttribute('pageColor', color)
+				.setDocAttribute('pageColorTheme', color && theme ? theme : null),
 		);
 	}
 

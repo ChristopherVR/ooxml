@@ -121,6 +121,8 @@ export function openColorGridPopover(
 	pop.addEventListener('mousedown', (event) => event.preventDefault());
 	pop.append(grid, input);
 	if (!mountPopover(anchor, pop, anchor)) return;
+	// In a dialog the popover joins it, so the dialog's focus trap and Escape keep to it.
+	anchor.closest('office-ui-dialog')?.append(pop);
 	const box = anchor.getBoundingClientRect();
 	pop.style.left = `${Math.max(4, box.left - 120)}px`;
 	// The current (or first) swatch takes focus so the arrow keys work at once.

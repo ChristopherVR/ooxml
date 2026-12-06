@@ -309,6 +309,31 @@
 .dve-format-dialog input[type='color'] {
 	padding: 2px;
 }
+/* A dialog colour: the colour input and the colour menu with the Theme Colors beside it. */
+.dve-color-field {
+	display: flex;
+	gap: 4px;
+	min-width: 0;
+}
+.dve-color-field input[type='color'] {
+	flex: 1;
+	min-width: 0;
+}
+.dve-color-field-menu {
+	flex: none;
+	min-width: 28px;
+	padding: 0 6px;
+	border: 1px solid var(--line);
+	border-radius: var(--dve-radius, var(--office-radius, 4px));
+	background: var(--surface);
+	color: var(--ink);
+	font: inherit;
+	cursor: pointer;
+}
+.dve-color-field-menu:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
 .dve-format-dialog .dve-dialog-fieldset > .dve-dialog-check {
 	display: flex;
 }

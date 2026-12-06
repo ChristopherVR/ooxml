@@ -9,6 +9,9 @@ import {
 	selectOf,
 } from './dialog-fields';
 import type { FormatDialog } from './font-dialog';
+import { borderThemeFields, borderThemeReference } from 'ooxml-core/docx/ui';
+import { dialogColorField } from './dialog-color-field';
+import { closeRibbonPopover } from './ribbon-popover';
 import { localizeElement, type EditorLocale } from './localization';
 import {
 	createDialogShell,
@@ -67,8 +70,8 @@ export function createPageBordersDialog(host: PageBordersHost): FormatDialog {
 		['thick', 'Thick'],
 	]);
 	const width = selectOf(WIDTHS);
-	const color = document.createElement('input');
-	color.type = 'color';
+	const colorField = dialogColorField('Color');
+	const color = colorField.input;
 	const automatic = checkbox('Automatic');
 	const from = selectOf([
 		['page', 'Edge of page'],
@@ -89,7 +92,7 @@ export function createPageBordersDialog(host: PageBordersHost): FormatDialog {
 		labelled('Setting', setting),
 		fieldset('Borders', row(...SIDES.map((side) => sides[side].wrapper))),
 		row(labelled('Style', style), labelled('Width', width)),
-		row(labelled('Color', color), automatic.wrapper),
+		row(colorField.element, automatic.wrapper),
 		row(
 			labelled('Measure from', from),
 			labelled('Distance (points)', distance),
@@ -106,7 +109,7 @@ export function createPageBordersDialog(host: PageBordersHost): FormatDialog {
 		for (const control of [style, width, from, distance, display, automatic.input])
 			control.disabled = off;
 		for (const side of SIDES) sides[side].input.disabled = setting.value !== 'custom';
-		color.disabled = off || automatic.input.checked;
+		colorField.disabled = off || automatic.input.checked;
 		const valid =
 			off ||
 			(distance.value !== '' &&
@@ -130,6 +133,7 @@ export function createPageBordersDialog(host: PageBordersHost): FormatDialog {
 	for (const side of SIDES) sides[side].input.addEventListener('change', validate);
 
 	const hide = () => {
+		closeRibbonPopover(element);
 		setDialogOpen(element, false);
 		element.replaceChildren();
 		host.restoreFocus();
@@ -142,7 +146,9 @@ export function createPageBordersDialog(host: PageBordersHost): FormatDialog {
 				style: style.value as 'single',
 				sizeEighthPoints: Number(width.value),
 				spacePoints: Number(distance.value),
-				...(automatic.input.checked ? {} : { color: color.value.toUpperCase() }),
+				...(automatic.input.checked
+					? {}
+					: { color: color.value.toUpperCase(), ...borderThemeFields(colorField.theme) }),
 			};
 			const borders: PageBorders = {
 				...Object.fromEntries(
@@ -190,7 +196,10 @@ export function createPageBordersDialog(host: PageBordersHost): FormatDialog {
 				? String(pen?.sizeEighthPoints)
 				: '4';
 			automatic.input.checked = !asHex(pen?.color);
-			color.value = asHex(pen?.color) ?? '#000000';
+			colorField.set(
+				asHex(pen?.color) ?? '#000000',
+				asHex(pen?.color) ? borderThemeReference(pen) : undefined,
+			);
 			from.value = existing?.offsetFrom ?? 'page';
 			distance.value = String(pen?.spacePoints ?? 24);
 			display.value = existing?.display ?? 'allPages';

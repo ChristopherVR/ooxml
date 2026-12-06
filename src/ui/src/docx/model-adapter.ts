@@ -9,6 +9,7 @@ import type {
 	SectionProperties,
 	Table,
 	TextRun,
+	ThemeColorReference,
 } from 'ooxml-core/docx';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import {
@@ -118,6 +119,7 @@ export function modelToDoc(model: DocumentModel) {
 			trackFormatting: model.trackFormatting !== false,
 			trackMoves: model.trackMoves !== false,
 			pageColor: model.pageColor ?? null,
+			pageColorTheme: model.pageColorTheme ?? null,
 			autoHyphenation: Boolean(model.autoHyphenation),
 			footnoteNumFmt: model.footnoteNumFmt ?? null,
 			endnoteNumFmt: model.endnoteNumFmt ?? null,
@@ -444,6 +446,7 @@ function convertDocToModel(
 		trackFormatting: _trackFormatting,
 		trackMoves: _trackMoves,
 		pageColor: _pageColor,
+		pageColorTheme: _pageColorTheme,
 		autoHyphenation: _hyphenation,
 		mailMerge: priorMailMerge,
 		...kept
@@ -494,6 +497,9 @@ function convertDocToModel(
 		trackFormatting: doc.attrs.trackFormatting !== false,
 		trackMoves: doc.attrs.trackMoves !== false,
 		...(doc.attrs.pageColor ? { pageColor: String(doc.attrs.pageColor) } : {}),
+		...(doc.attrs.pageColor && doc.attrs.pageColorTheme
+			? { pageColorTheme: structuredClone(doc.attrs.pageColorTheme as ThemeColorReference) }
+			: {}),
 		...(doc.attrs.autoHyphenation ? { autoHyphenation: true } : {}),
 		...(sections ? { sections } : {}),
 		page: {

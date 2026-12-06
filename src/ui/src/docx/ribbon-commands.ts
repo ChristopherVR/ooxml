@@ -12,6 +12,7 @@ import {
 	applyRunFormattingPatch,
 	clearDirectRunFormatting,
 	DEFAULT_TABLE_LOOK,
+	displayedPageColor,
 } from 'ooxml-core/docx/ui';
 
 export function applyFont(view: EditorView, key: 'family' | 'size' | 'color', value: string) {
@@ -168,7 +169,8 @@ export function applyPageStyles(paper: HTMLElement, model: DocumentModel, zoom: 
 	paper.style.setProperty('--dve-zoom', String(zoom));
 	// Print Layout's pages sit beside the paper in the canvas, so they read the zoom from there.
 	paper.parentElement?.style.setProperty('--dve-zoom', String(zoom));
-	if (model.pageColor) paper.style.setProperty('--dve-page-color', `#${model.pageColor}`);
+	const pageColor = displayedPageColor(model);
+	if (pageColor) paper.style.setProperty('--dve-page-color', `#${pageColor}`);
 	else paper.style.removeProperty('--dve-page-color');
 	// The browser hyphenates by the text's language; Print Layout's line breaker does not hyphenate.
 	paper.style.hyphens = model.autoHyphenation ? 'auto' : '';

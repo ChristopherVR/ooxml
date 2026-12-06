@@ -286,7 +286,7 @@ export function routeRibbonAction(
 	else if (action.type === 'page') pages.changePageSetup(action.key, action.value);
 	else if (action.type === 'sectionBreak') pages.insertSectionBreak(action.kind);
 	else if (action.type === 'evenOddHeaders') pages.toggleEvenOddHeaders();
-	else if (action.type === 'pageColor') pages.setPageColor(action.value);
+	else if (action.type === 'pageColor') pages.setPageColor(action.value, action.theme);
 	else if (action.type === 'hyphenation') pages.setHyphenation(action.value);
 	else if (action.type === 'suppressLineNumbers' && target) {
 		applyParagraphFormat(target, {

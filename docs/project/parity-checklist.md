@@ -1818,8 +1818,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       with the tint or shade byte Word writes, 255 x (100 - N) / 100 rounded, as 2,744 Word-saved
       documents carry them) that follows a later Design tab change (`docx/theme-picker.test.ts`,
       `e2e/docx/theme-color-picker.spec.ts`, 2026-12-06).
-- [ ] **P3** The Font dialog's colours, the Borders and Shading dialog's pen and fill colours and
-      Page Color still apply fixed colours, with no theme reference.
+- [x] **P3** The Font dialog's font and underline colours, the Borders and Shading dialog's pen
+      and fill, the Page Borders colour and Design > Page Color use the same Theme Colors and store
+      theme references (`w:background` with `w:themeColor` and its tint or shade, ECMA-376
+      17.2.1); a theme page colour and theme page borders repaint after a Design tab change in the
+      editor, Print Layout and PDF (`docx/page-background.test.ts`, `dialog-color-field.test.ts`,
+      `e2e/docx/theme-color-picker.spec.ts`, 2026-12-06).
 - [x] **P3** After a theme change, saving rewrites the cached `w:val`, `w:color` and `w:fill` of
       every theme reference in every part, as Word 16 does (`docx/theme-cache-refresh.test.ts`,
       values from Word through `DocumentTheme.ThemeColorScheme`, 2026-12-06).
