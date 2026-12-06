@@ -3,6 +3,7 @@ import { chartDataTableView, type ChartDataTableView } from './chart-view-data-t
 import type { ChartMarkerSeriesView } from './chart-view-markers';
 import { applyChartAxes, type ChartAxesView } from './chart-view-axes';
 import { extentOf } from '../extent';
+import { categoryLabeller } from './chart-category-labels';
 import type { ParentLabelLayout } from '../hierarchy';
 import { bubbleView, hierarchyView } from './chart-view-families';
 import { stockView, type StockView } from './chart-view-stock';
@@ -223,8 +224,9 @@ export function chartSummaryView<S extends ChartSummarySeries>(
 		...extra.flatMap((g) => g.series.map((s) => s.values.length)),
 	);
 	const firstCats = rawCategories.find((c) => c.length > 0) ?? [];
+	const categoryText = categoryLabeller(chart);
 	const categories = Array.from({ length: Math.max(longest, firstCats.length) }, (_, i) =>
-		firstCats[i] !== undefined ? toText(firstCats[i] ?? null) : String(i + 1),
+		firstCats[i] !== undefined ? categoryText(firstCats[i] ?? null) : String(i + 1),
 	);
 
 	if (byPoint) {
