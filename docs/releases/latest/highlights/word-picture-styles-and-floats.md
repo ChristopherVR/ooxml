@@ -8,8 +8,7 @@ Pictures in Word documents now look the way Word draws them. A picture's border 
 outside its edges with the room Word leaves for it on the line, and its shape (a rounded or oval
 picture style, or Crop to Shape), glow, soft edges, inner shadow, reflection and colour
 adjustments such as grayscale, black and white, washout and duotone appear in the editor, in Print
-Layout and in PDF export, which we checked against Word's own PDF output. 3-D bevels and turned
-pictures show in the editor and Print Layout. Pictures inside drawing groups and drawing canvases,
+Layout and in PDF export, which we checked against Word's own PDF output. 3-D bevels and turned pictures show in the editor, Print Layout and PDF export. Pictures inside drawing groups and drawing canvases,
 which were left out before, are drawn too.
 
 Picture Format > Crop now shows Word's black crop handles: drag a side or corner, or drag the

@@ -12,6 +12,7 @@ import { parsePath, pathOperators, type PathSegment } from '../../pdf/write/pdf-
 import type { PdfImageResource, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { PictureLook } from '../picture-look';
 import { cssRgba } from './pdf-text';
+import { cameraSegments } from './pdf-picture-3d';
 
 interface Box {
 	x: number;
@@ -225,11 +226,24 @@ export function clipToPictureShape(page: PdfVectorPage, look: PictureLook | unde
 	page.op('W n');
 }
 
+/**
+ * The outline shape's segments (the box's when it has none), turned by the camera when there is
+ * one; `frame` is the picture's own box, which the camera's homography is measured on.
+ */
+function lookPath(look: PictureLook | undefined, box: Box, frame: Box): PathSegment[] {
+	const path = pictureShapePath(look?.geometry, box) ?? boxPath(box);
+	return look?.camera ? cameraSegments(path, look.camera, frame) : path;
+}
+
 /** Adds the outline shape's path, or the box as a rectangle. */
-function tracePictureShape(page: PdfVectorPage, look: PictureLook | undefined, box: Box): void {
-	const path = pictureShapePath(look?.geometry, box);
-	if (!path) page.rect(box.x, box.y, box.width, box.height);
-	else for (const operator of pathOperators(path)) page.op(operator);
+function tracePictureShape(
+	page: PdfVectorPage,
+	look: PictureLook | undefined,
+	box: Box,
+	frame = box,
+): void {
+	if (!look?.geometry && !look?.camera) page.rect(box.x, box.y, box.width, box.height);
+	else for (const operator of pathOperators(lookPath(look, box, frame))) page.op(operator);
 }
 
 /**
@@ -249,10 +263,7 @@ export function paintPictureInnerShadow(page: PdfVectorPage, look: PictureLook, 
 		height: box.height + margin * 2,
 	};
 	const inside = { x: 0, y: 0, width: box.width, height: box.height };
-	const segments = [
-		...boxPath(ring),
-		...(pictureShapePath(look.geometry, inside) ?? boxPath(inside)),
-	];
+	const segments = [...boxPath(ring), ...lookPath(look, inside, inside)];
 	page.save();
 	clipToPictureShape(page, look, box);
 	drawBlurredSilhouette(
@@ -277,7 +288,7 @@ export function paintPictureGlow(page: PdfVectorPage, look: PictureLook, box: Bo
 		width: box.width + glow.radiusPx,
 		height: box.height + half * 2,
 	};
-	const segments = pictureShapePath(look.geometry, grown) ?? boxPath(grown);
+	const segments = lookPath(look, grown, { x: 0, y: 0, width: box.width, height: box.height });
 	drawBlurredSilhouette(
 		page,
 		[{ segments, fill: 'nonzero', matrix: [1, 0, 0, 1, box.x, box.y] }],
@@ -333,7 +344,7 @@ export function paintPictureOutline(page: PdfVectorPage, look: PictureLook, box:
 	if (outline.alpha < 1) page.alpha(1, outline.alpha);
 	page.strokeColor(color.r, color.g, color.b);
 	page.lineStyle(outline.widthPx, 0, join, dash);
-	tracePictureShape(page, look, grown);
+	tracePictureShape(page, look, grown, box);
 	page.op('S');
 	page.restore();
 }

@@ -1949,8 +1949,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `docx/picture-look.test.ts`, `docx/pdf-export/pdf-picture-look.test.ts`); artistic effects
       use the rendering Word saves as the picture. 3-D bevels and camera rotation are drawn in the
       editor and Print Layout with PowerPoint's bevel lighting and camera code
-      (`src/ui/src/docx/picture-3d.ts`). Open: PDF export draws 3-D pictures flat (Word draws the
-      bevel and the turned picture), crop handles on Print Layout pages (Crop opens the crop
+      (`src/ui/src/docx/picture-3d.ts`); PDF export shades the bevel into the picture with the shared
+      bevel profiles (`drawingml/bevel-shading.ts`) and warps a turned picture through PowerPoint's
+      measured camera homography (`drawingml/camera-homography.ts`), its box within 1.5 pt of Word
+      16's (`docx/pdf-export/pdf-picture-3d.ts`). Open: the bevel's lighting is approximate and a
+      turned picture is not lit, crop handles on Print Layout pages (Crop opens the crop
       fields there), wrap polygon editing (Tight and Through follow the authored polygon), wrap
       and crop for header, footer, note and VML pictures (absolute VML pictures float and save
       size, position, wrap and stacking edits since #345; crop, inline conversion, rotation, flips

@@ -9,6 +9,8 @@ import {
 	picturePackage,
 } from '../test-support/picture-package';
 import { exportDocxPdf } from './export-pdf';
+import { cameraBounds } from './pdf-picture-3d';
+import { getCameraHomography } from '../../drawingml/camera-homography';
 
 const measurer = createFakeMeasurer();
 const RED_BORDER = '<a:ln w="38100"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:ln>';
@@ -82,6 +84,36 @@ describe('PDF export of picture borders and effects', () => {
 		expect(picture).toBeGreaterThan(-1);
 		expect(shadow).toBeGreaterThan(picture);
 		expect(content.slice(shadow)).toMatch(/\/Im1 Do/);
+	});
+
+	it('shades a bevel into the picture and warps it through a turned camera', async () => {
+		// Word 16 rasterises both; the box of perspectiveRelaxed's picture spans the camera's
+		// measured corners (Word: 126.7 x 54.1 pt for this 120 x 60 pt picture).
+		const plain = await exported(inlinePicture());
+		const bevelled = await exported(
+			inlinePicture(
+				'<a:scene3d><a:camera prst="orthographicFront"/><a:lightRig rig="threePt" dir="t"/></a:scene3d><a:sp3d><a:bevelT w="254000" h="254000"/></a:sp3d>',
+			),
+		);
+		const samples = (result: typeof plain) =>
+			[...result.images].sort((a, b) => b.samples.length - a.samples.length)[0]!.samples;
+		expect(samples(bevelled)).not.toEqual(samples(plain));
+		const turned = await exported(
+			inlinePicture(
+				'<a:scene3d><a:camera prst="perspectiveRelaxed"/><a:lightRig rig="threePt" dir="t"/></a:scene3d>',
+			),
+		);
+		const [, width, height, x, bottom] =
+			/([\d.-]+) 0 0 -([\d.-]+) ([\d.-]+) ([\d.-]+) cm\n\/Im\d Do/
+				.exec(turned.content)!
+				.map(Number);
+		const bounds = cameraBounds(getCameraHomography('perspectiveRelaxed')!);
+		expect(width).toBeCloseTo(bounds.width * 160, 3);
+		expect(height).toBeCloseTo(bounds.height * 80, 3);
+		expect(x).toBeCloseTo(96 + bounds.x * 160, 3);
+		expect(bottom).toBeCloseTo(96 + (bounds.y + bounds.height) * 80, 3);
+		// Word 16's own box: 126.7 x 54.1 pt; ours is within 1.5 pt of it.
+		expect(Math.abs((width! * 3) / 4 - 126.72)).toBeLessThan(1.5);
 	});
 
 	it('bakes grayscale into the picture samples', async () => {

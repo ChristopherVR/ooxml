@@ -8,6 +8,7 @@ import type { DrawingColor, DrawingLine } from '../drawingml/index';
 import type { DrawingReflection } from '../drawingml/effect-model';
 import { pictureEffectBakeSpec, type BakedEffectSpec } from '../drawingml/picture-bake';
 import { resolveDrawingOuterShadow } from '../drawingml/drawing-shadow';
+import { getCameraHomography, isIdentityHomography } from '../drawingml/camera-homography';
 import { capCompensatedDashArray, dashPatternUnits } from '../drawingml/dash-pattern';
 import { lookupPresetShape } from '../geometry/preset-shape-evaluator';
 import { diagramColorTheme } from './diagram-theme';
@@ -129,6 +130,42 @@ export interface PictureLook {
 		blurPx: number;
 	};
 	recolor?: BakedEffectSpec;
+	/** The top bevel: its gallery type (1 Circle to 12 Art Deco, `drawingml/bevel-shading.ts`) and size. */
+	bevel?: { type: number; widthPx: number; heightPx: number };
+	/** The camera's measured unit-square homography, when it turns the picture. */
+	camera?: import('../drawingml/camera-homography').Homography3;
+}
+
+/** DrawingML bevel presets in the bevel gallery's order (`drawingml/bevel-shading.ts` numbers them). */
+const BEVEL_TYPES = [
+	'circle',
+	'relaxedInset',
+	'cross',
+	'coolSlant',
+	'angle',
+	'softRound',
+	'convex',
+	'slope',
+	'divot',
+	'riblet',
+	'hardEdge',
+	'artDeco',
+];
+/** `a:bevelT` without `w`/`h` is 6 pt by 6 pt (ECMA-376 20.1.5.1). */
+const DEFAULT_BEVEL_EMU = 76200;
+
+function look3d(picture3d: InlineImage['picture3d']): Pick<PictureLook, 'bevel' | 'camera'> {
+	const look: Pick<PictureLook, 'bevel' | 'camera'> = {};
+	const shape = picture3d?.shape;
+	if (shape && (shape.bevelTopType || shape.bevelTopWidth || shape.bevelTopHeight)) {
+		const type = BEVEL_TYPES.indexOf(shape.bevelTopType ?? 'circle') + 1;
+		const widthPx = (shape.bevelTopWidth ?? DEFAULT_BEVEL_EMU) / EMU_PER_PIXEL;
+		const heightPx = (shape.bevelTopHeight ?? DEFAULT_BEVEL_EMU) / EMU_PER_PIXEL;
+		if (type > 0 && widthPx > 0 && heightPx > 0) look.bevel = { type, widthPx, heightPx };
+	}
+	const camera = getCameraHomography(picture3d?.scene?.cameraPreset);
+	if (camera && !isIdentityHomography(camera)) look.camera = camera;
+	return look;
 }
 
 const unit = (value: number | undefined, fallback: number) =>
@@ -149,7 +186,7 @@ function lookReflection(effect: DrawingReflection): NonNullable<PictureLook['ref
 
 /** Resolves a picture's look, or undefined when it draws only its bitmap. */
 export function resolvePictureLook(
-	image: Pick<InlineImage, 'outline' | 'geometry' | 'effects' | 'pictureFill'>,
+	image: Pick<InlineImage, 'outline' | 'geometry' | 'effects' | 'pictureFill' | 'picture3d'>,
 	theme?: ThemeCatalog,
 ): PictureLook | undefined {
 	const colors = diagramColorTheme(theme);
@@ -189,5 +226,6 @@ export function resolvePictureLook(
 	}
 	const recolor = pictureEffectBakeSpec(image.pictureFill?.effects, (color) => resolve(color)?.hex);
 	if (recolor) look.recolor = recolor;
+	Object.assign(look, look3d(image.picture3d));
 	return Object.keys(look).length ? look : undefined;
 }

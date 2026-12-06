@@ -37,6 +37,7 @@ import {
 	lookKey,
 	paintLookOver,
 	paintLookUnder,
+	paintTurnedPicture,
 	pictureTransformMatrix,
 	PICTURE_LOOK_NOTE,
 	type LookSamples,
@@ -214,7 +215,12 @@ export class DocxPdfPictures {
 	/** Bakes the samples a picture's look changes: its colours, soft edge and reflection. */
 	async #prepareLook(picture: DocxPdfPicture): Promise<void> {
 		const look = picture.look;
-		if (!look || picture.chart || !(look.recolor || look.softEdgePx || look.reflection)) return;
+		if (
+			!look ||
+			picture.chart ||
+			!(look.recolor || look.softEdgePx || look.reflection || look.bevel || look.camera)
+		)
+			return;
 		const key = lookKey(picture);
 		if (this.#looks.has(key)) return;
 		const samples = await bakeLookSamples(picture, this.#resources.get(picture.partName));
@@ -328,7 +334,8 @@ export class DocxPdfPictures {
 			height: picture.heightPx,
 		};
 		paintLookUnder(page, picture, look, box, samples);
-		this.#drawBitmap(page, picture, x, y, placement, samples?.picture, look);
+		if (samples?.turned) paintTurnedPicture(page, picture, look, box, samples.turned);
+		else this.#drawBitmap(page, picture, x, y, placement, samples?.picture, look);
 		paintLookOver(page, picture, look, box);
 	}
 

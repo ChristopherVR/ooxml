@@ -5,6 +5,7 @@
 import type { PdfImageResource, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { PictureLook } from '../picture-look';
 import {
+	clipToPictureShape,
 	paintPictureGlow,
 	paintPictureInnerShadow,
 	paintPictureOutline,
@@ -15,12 +16,15 @@ import {
 	softEdgeSamples,
 } from './pdf-picture-look';
 import type { DocxPdfPicture } from './pdf-pictures';
+import { bevelSamples, cameraBounds, cameraSamples } from './pdf-picture-3d';
 
 type PdfMatrix = [number, number, number, number, number, number];
 
 export interface LookSamples {
 	picture?: PdfImageResource;
 	reflection?: PdfImageResource;
+	/** The picture warped through its camera, filling `cameraBounds` of its box. */
+	turned?: PdfImageResource;
 }
 
 interface Box {
@@ -42,7 +46,11 @@ export function lookKey(picture: DocxPdfPicture): string {
 		look?.softEdgePx,
 		look?.reflection,
 		picture.pictureFill?.crop,
-		look?.softEdgePx ? [picture.widthPx, picture.heightPx] : undefined,
+		look?.softEdgePx || look?.bevel || look?.camera
+			? [picture.widthPx, picture.heightPx]
+			: undefined,
+		look?.bevel,
+		look?.camera,
 	]);
 }
 
@@ -65,8 +73,15 @@ export async function bakeLookSamples(
 				look.softEdgePx,
 			)
 		: undefined;
-	const changed = soft ?? (look.recolor ? colored : undefined);
-	return { ...(changed ? { picture: changed } : {}), ...(reflection ? { reflection } : {}) };
+	const drawn = { width: picture.widthPx, height: picture.heightPx };
+	let changed = soft ?? (look.recolor ? colored : undefined);
+	if (look.bevel) changed = bevelSamples(changed ?? colored, crop, drawn, look.bevel);
+	const turned = look.camera && cameraSamples(changed ?? colored, crop, drawn, look.camera);
+	return {
+		...(changed ? { picture: changed } : {}),
+		...(reflection ? { reflection } : {}),
+		...(turned ? { turned } : {}),
+	};
 }
 
 /** The matrix that rotates and flips a picture about its centre (`box` is its frame). */
@@ -106,6 +121,32 @@ export function paintLookUnder(
 	inPictureSpace(page, picture, box, () => {
 		paintPictureGlow(page, look, box);
 		if (samples?.reflection) paintPictureReflection(page, look, box, samples.reflection);
+	});
+}
+
+/** Draws the picture turned by its camera: its warped samples over the turned frame's bounds. */
+export function paintTurnedPicture(
+	page: PdfVectorPage,
+	picture: DocxPdfPicture,
+	look: PictureLook,
+	box: Box,
+	turned: PdfImageResource,
+): void {
+	if (!look.camera) return;
+	const bounds = cameraBounds(look.camera);
+	inPictureSpace(page, picture, box, () => {
+		page.save();
+		clipToPictureShape(page, look, box);
+		page.concat([
+			bounds.width * box.width,
+			0,
+			0,
+			-bounds.height * box.height,
+			box.x + bounds.x * box.width,
+			box.y + (bounds.y + bounds.height) * box.height,
+		]);
+		page.drawImage(turned);
+		page.restore();
 	});
 }
 

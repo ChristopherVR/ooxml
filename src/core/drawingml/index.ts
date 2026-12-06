@@ -71,6 +71,7 @@ export * from './text-3d-model';
 export * from './read-text-3d';
 export * from './write-text-3d';
 export * from './camera-presets';
+export * from './camera-homography';
 export * from './picture-layout';
 export * from './picture-standard-effects';
 export * from './picture-transfer';

@@ -134,7 +134,7 @@ export function imageWarnings(blocks: Block[]): string[] {
 		);
 	if (hasPicture)
 		warnings.push(
-			'Inline pictures render from their original bytes, with their crop, effects and 3-D look, as floating ones and those in drawing groups and canvases do; artistic effects show the rendering Word saved in the file, and PDF export draws 3-D bevels and rotation flat.',
+			'Inline pictures render from their original bytes, with their crop, effects and 3-D look, as floating ones and those in drawing groups and canvases do; artistic effects show the rendering Word saved in the file.',
 		);
 	if (hasAnchored)
 		warnings.push(
