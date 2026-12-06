@@ -92,22 +92,22 @@ test('a cross-functional flowchart gets lanes that stack, insert, resize and del
 		)
 		.toBe(false);
 	await panel.locator('[data-check="swimlane-title"]').click();
+	const shapeCount = () =>
+		viewer.evaluate(
+			(node) => (node as VisioViewerElement).controller.state.document!.pages[0]!.shapes.length,
+		);
+	const beforeSeparator = await shapeCount();
 	await panel.getByRole('button', { name: 'Separator', exact: true }).click();
-	await expect
-		.poll(() =>
-			viewer.evaluate(
-				(node) => (node as VisioViewerElement).controller.state.document!.pages[0]!.shapes.length,
-			),
-		)
-		.toBeGreaterThan(0);
+	await expect.poll(shapeCount).toBeGreaterThan(beforeSeparator);
 
 	// Direction > Vertical turns the flowchart on its side: lanes side by side, shapes carried,
 	// and the page grows to hold the turned frame. One undo step puts it back.
 	const horizontalPage = await flowchart(viewer);
 	expect(horizontalPage.direction).toBe('horizontal');
-	await viewer
-		.locator('svg.paper [data-shape-id="11"]')
-		.click({ force: true, position: { x: 10, y: 10 } });
+	// A forced click does not wait, so wait for the lane to be drawn again after the separator.
+	const sales = viewer.locator('svg.paper [data-shape-id="11"]');
+	await expect(sales).toBeVisible();
+	await sales.click({ force: true, position: { x: 10, y: 10 } });
 	await panel.getByRole('button', { name: 'Direction', exact: true }).click();
 	await viewer.locator(`${TAB} office-ui-menu-item[label="Vertical"]`).click();
 	await expect.poll(async () => (await flowchart(viewer)).direction).toBe('vertical');
