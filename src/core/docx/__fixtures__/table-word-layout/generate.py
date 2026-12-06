@@ -245,3 +245,5 @@ write('s39-size-mode14-normal-inherits-12', s08_body, s27_styles.replace('<w:rPr
 s40_styles = n12.replace('<w:pPr></w:pPr><w:rPr><w:sz w:val="24"/></w:rPr></w:style>', '<w:pPr><w:jc w:val="left"/></w:pPr><w:rPr><w:sz w:val="24"/></w:rPr></w:style>', 1)
 write('s40-quirk-no-settings', s08_body, s40_styles, 'NONE')
 write('s41-quirk-no-mode', s08_body, s40_styles, f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:settings {W}><w:defaultTabStop w:val="720"/></w:settings>')
+write('p30-cantsplit-fits-only-without-header', table([HEADER] + short_rows(10) + [row([long_cell(48), cell('side b'), cell('side c')], '<w:cantSplit/>')] + short_rows(5, 's')))
+write('p31-exact-taller-than-page-with-header', table([HEADER] + short_rows(10) + [row([long_cell(60), cell('x'), cell('y')], '<w:trHeight w:val="14400" w:hRule="exact"/>')] + short_rows(5, 's')))

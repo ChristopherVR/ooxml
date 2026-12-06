@@ -517,7 +517,10 @@ export function adaptTable(
 							!table.floating.xAlign &&
 							table.floating.xTwips === undefined &&
 							firstCellLeftMarginPx !== 0 && { offsetXPx: -firstCellLeftMarginPx }),
-						...(model.doNotBreakWrappedTables ? { keepWhole: true as const } : {}),
+						// Word 2013 and later ignore the option (measured, `table-word-layout` p22, p23).
+						...(model.doNotBreakWrappedTables && profile.generation === 'legacy'
+							? { keepWhole: true as const }
+							: {}),
 					},
 				}
 			: {}),

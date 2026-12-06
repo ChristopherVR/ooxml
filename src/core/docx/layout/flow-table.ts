@@ -322,7 +322,9 @@ export function placeTable(
 		followingHeight: () => number,
 		oversizedFloatingKeep: boolean,
 	) {
-		const canSplitOversized = oversizedCantSplitRow !== 'clip' && !isHeader;
+		// An exact height is never split: a row taller than the page runs past its bottom (p05).
+		const canSplitOversized =
+			oversizedCantSplitRow !== 'clip' && !isHeader && row.heightRule !== 'exact';
 		let firstFragment = true;
 		const putRow = (layout: RowLayout) => {
 			fragmentRows.push(toRowBox(layout, false, firstFragment ? row : undefined));
@@ -448,7 +450,18 @@ export function placeTable(
 						addHeaders();
 					}
 				}
-				const freshRemaining = cursor.remainingHeightPx() - fragmentHeight;
+				let freshRemaining = cursor.remainingHeightPx() - fragmentHeight;
+				// Word leaves the repeated header rows off a page whose unsplittable row does not
+				// fit below them (measured, `table-word-layout` p03, p30 and p31).
+				if (
+					remainingRow.heightPx > freshRemaining + 1e-6 &&
+					fragmentRows.length &&
+					fragmentRows.every((item) => item.repeated)
+				) {
+					fragmentRows = [];
+					fragmentHeight = 0;
+					freshRemaining = cursor.remainingHeightPx();
+				}
 				if (remainingRow.heightPx > freshRemaining) {
 					if (canSplitOversized) {
 						cantSplit = false;
@@ -593,8 +606,7 @@ export function placeTable(
 		let layout = layoutRow(row, cursor.columnWidthPx, measurer, note);
 		const keepNext = rowKeeps[index];
 		const isHeader = headerRows.includes(source);
-		const cantSplit =
-			Boolean(row.cantSplit) || isHeader || (!!footnotes && row.heightRule === 'exact');
+		const cantSplit = Boolean(row.cantSplit) || isHeader || row.heightRule === 'exact';
 		const hasKeepNext = keepNext?.wholeRow || (cantSplit && keepNext?.trailsRow);
 		const followingHeight = () => {
 			const next = table.rows[index + 1];
