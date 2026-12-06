@@ -146,12 +146,6 @@ export const PRINT_LAYOUT_STRINGS: Translations = {
 		'La vista previa no muestra dibujos, encabezados ni pies de página.',
 		'预览不显示绘图、页眉或页脚。',
 	],
-	'Partial page breaks are preserved but not used in preview.': [
-		'Les sauts de page partiels sont conservés mais non utilisés dans l’aperçu.',
-		'Teilweise Seitenumbrüche bleiben erhalten, werden aber in der Vorschau nicht verwendet.',
-		'Se conservan los saltos parciales, pero no se usan en la vista previa.',
-		'保留局部分页符，但不在预览中使用。',
-	],
 	'This paper size is not supported in preview; Letter is used.': [
 		'Ce format n’est pas pris en charge dans l’aperçu ; Letter est utilisé.',
 		'Dieses Papierformat wird in der Vorschau nicht unterstützt; Letter wird verwendet.',

@@ -236,12 +236,12 @@ export function paginateWorksheet(
 		row: sheetPageBreaks(sheet, 'row').filter((entry) => entry.manual),
 		col: sheetPageBreaks(sheet, 'col').filter((entry) => entry.manual),
 	};
-	// Excel scopes a manual break to the print area when one is set. It divides
-	// this print job whenever it spans the complete orthogonal range.
-	const spansPrintRange = (axis: 'row' | 'col', entry: { min: number; max: number }) => {
+	// Excel divides the whole page at a manual break whose `min` to `max` span meets the
+	// orthogonal span of the printed range, even in part, and leaves out one that misses it.
+	const meetsPrintRange = (axis: 'row' | 'col', entry: { min: number; max: number }) => {
 		if (!range) return false;
 		const across = axis === 'row' ? 'col' : 'row';
-		return entry.min <= range.start[across] && entry.max >= range.end[across];
+		return entry.min <= range.end[across] && entry.max >= range.start[across];
 	};
 	// A page limit replaces manual breaks on that axis. Excel leaves them in
 	// force on the other axis when its page count is set to Automatic (zero).
@@ -251,7 +251,7 @@ export function paginateWorksheet(
 			ignoreBreaks(axis)
 				? []
 				: manualBreaks[axis]
-						.filter((entry) => spansPrintRange(axis, entry))
+						.filter((entry) => meetsPrintRange(axis, entry))
 						.map((entry) => entry.before),
 		);
 	if ((['row', 'col'] as const).some((axis) => ignoreBreaks(axis) && manualBreaks[axis].length))
@@ -292,13 +292,6 @@ export function paginateWorksheet(
 		].some((value) => value && parseHeaderFooter(value).unsupported.length)
 	)
 		warnings.push('Unsupported header/footer codes are preserved but not rendered.');
-	if (
-		range &&
-		(['row', 'col'] as const).some((axis) =>
-			manualBreaks[axis].some((entry) => !spansPrintRange(axis, entry)),
-		)
-	)
-		warnings.push('Partial page breaks are preserved but not used in preview.');
 	const pages: PrintPage[] = [];
 	if (rowChunks.length * colChunks.length > 1000)
 		throw new Error('Print preview supports at most 1000 pages.');
