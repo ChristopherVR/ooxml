@@ -8,6 +8,7 @@ import type {
 import type { PptxSlide } from 'ooxml-core/pptx';
 
 import { settleThemeWrites } from './theme-history';
+import { macroEnabledOutputs, presentationMacroSave } from './vba-save';
 
 export {
 	planDeckSave,
@@ -35,5 +36,9 @@ export async function saveDeckWithPassword(
 	intent: DeckSaveIntent | string | null | undefined,
 ): Promise<Uint8Array> {
 	await settleThemeWrites(serializer);
-	return saveDeckThroughPlan(serializer, slides, options, intent);
+	const recovery = typeof intent === 'object' && intent?.purpose === 'recovery-snapshot';
+	const prepared = await presentationMacroSave(serializer, options, recovery);
+	const bytes = await saveDeckThroughPlan(serializer, slides, prepared, intent);
+	if (prepared?.outputFormat === 'pptm') macroEnabledOutputs.add(bytes);
+	return bytes;
 }

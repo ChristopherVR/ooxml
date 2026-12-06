@@ -17,6 +17,7 @@ import {
 	type AutosaveSnapshotMark,
 } from '../render/autosave-tick';
 import type { CompatibilityWarningToast } from '../render/compatibility-warning-toasts';
+import { macroEnabledOutputs } from '../render/vba-save';
 import { downloadBlob } from './download-helpers';
 
 export type { DocumentSaveMeta, DocumentSaveReason, DocumentStorage } from 'ooxml-core/embedding';
@@ -30,6 +31,13 @@ export type PresentationSaveFormat = 'pptx' | 'ppsx' | 'pptm' | 'ppt';
  */
 export function presentationSaveMimeType(format: PresentationSaveFormat): string {
 	return documentMimeType(`presentation.${format}`);
+}
+
+export function presentationSavedFormat(
+	bytes: Uint8Array,
+	requested: PresentationSaveFormat,
+): PresentationSaveFormat {
+	return macroEnabledOutputs.has(bytes) ? 'pptm' : requested;
 }
 
 export interface DeliverSavedPresentationInput {
@@ -51,7 +59,10 @@ export interface DeliverSavedPresentationInput {
 export async function deliverSavedPresentation(
 	input: DeliverSavedPresentationInput,
 ): Promise<string> {
-	const { storage, bytes, format, fileName } = input;
+	const { storage, bytes } = input;
+	const format = presentationSavedFormat(bytes, input.format);
+	const fileName =
+		format === input.format ? input.fileName : input.fileName.replace(/\.pptx$/iu, '.pptm');
 	const mimeType = presentationSaveMimeType(format);
 	if (storage) {
 		return saveToStorage(storage, bytes, documentSaveMeta(fileName, input.reason, mimeType));

@@ -151,6 +151,10 @@ export class PptxHandlerCore {
 		return this.runtime.getVbaProject?.();
 	}
 
+	public getVbaDescriptor(): import('../../opc/vba-part').VbaDescriptor | undefined {
+		return this.runtime.getVbaDescriptor?.();
+	}
+
 	/**
 	 * Get the slide layout options available in the loaded presentation.
 	 *

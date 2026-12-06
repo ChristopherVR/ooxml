@@ -534,7 +534,10 @@ makes no request. Running a macro makes none either:
   statements (`Open`, `Kill`, `Dir`), `CreateObject` of anything but the in-memory
   `Scripting.Dictionary` and `VBScript.RegExp`, and the network raise the run-time error VBA
   gives. A macro reaches only the host objects the product hands it, member by member, and the
-  dialogs (`MsgBox`, `InputBox`) and Immediate window output the page shows.
+  dialogs (`MsgBox`, `InputBox`) and Immediate window output the page shows. That surface can read
+  the current document's supported text or cell values. In an editable, non-collaborative Excel
+  workbook it can also change cell values. Those edits are saved through the usual document
+  save and recovery paths.
 - Nothing is kept on the device: module variables live in the Worker for the session and are
   gone when it ends or is stopped. Saving the edited project is the product's normal save.
 

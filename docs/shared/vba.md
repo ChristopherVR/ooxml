@@ -180,8 +180,24 @@ button. Embedded editors can set the `disable-macros` attribute.
 
 The editor saves module changes with the document. When an edit introduces a VBA project in a
 macro-free file, the save dialog offers the macro-enabled format. VBA can use MsgBox and InputBox.
-Debug.Print writes to the Immediate window. Document object models are a separate part of the VBA
-program.
+Debug.Print writes to the Immediate window. In each standalone PowerPoint binding, View > Macros
+opens the macro list. Save preserves the macro-enabled format. Save As PowerPoint Presentation
+(.pptx) exports a macro-free copy.
+
+### Office objects
+
+| Product    | Supported objects and members                                                                                                                                                                         |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Excel      | `Application`, `ActiveWorkbook`, `ActiveSheet`, `Worksheets`, `Range("A1:B2")` and `Cells(row, column)`. Read `Value` or `Value2`, and write literal values in editable, non-collaborative workbooks. |
+| Word       | `Application` and `ActiveDocument`. Read the document name and the main body through `ActiveDocument.Content.Text`.                                                                                   |
+| PowerPoint | `Application` and `ActivePresentation`. Read the presentation name, slides, shapes and `TextFrame.TextRange.Text`.                                                                                    |
+| Visio      | `Application`, `ActiveDocument` and `ActivePage`. Read the drawing name, pages, shapes and shape text.                                                                                                |
+
+These objects apply to the open document. Collections support `Count`, `Item` and `For Each`.
+Numeric indexes start at one. Excel returns a two-dimensional array for a multi-cell range and
+accepts a single literal value to fill a range. A macro can address at most 4,096 cells per range.
+Writes follow the workbook's edit and cell protection rules. Word, PowerPoint and Visio expose
+read-only document content.
 
 ## Remaining features
 

@@ -340,6 +340,7 @@ export interface IPptxHandlerRuntime {
 	getCompatibilityWarnings(): PptxCompatibilityWarning[];
 	/** The bytes of the trusted VBA project as loaded or last saved, if any. Never parsed or run. */
 	getVbaProject?(): Uint8Array | undefined;
+	getVbaDescriptor?(): import('../../../opc/vba-part').VbaDescriptor | undefined;
 	getLayoutOptions(): PptxLayoutOption[];
 	/** Resolve SDK text through the same placeholder cascade as loaded shapes. */
 	createPlaceholderElement?(

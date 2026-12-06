@@ -1,14 +1,13 @@
 /**
- * The runtime side of a macro session: a `VbaRunner` on a sandboxed Worker, the document objects
- * (empty for now: the products' object models come later, so any member a macro asks of them
- * fails with error 438), MsgBox and InputBox through the shared dialogs, and Debug.Print to the
- * session's Immediate sink.
+ * Runs the document's macros in the sandbox, with its declared Office object surface, shared
+ * dialogs for MsgBox and InputBox, and an Immediate output sink for Debug.Print.
  */
 import type { VbaHostProduct, VbaProjectModel } from 'ooxml-core/vba';
 import {
 	VbaHostObjects,
 	VbaRunner,
 	type VbaLoadResult,
+	type VbaOfficeHost,
 	type VbaRunLimits,
 	type VbaRunResult,
 	type VbaWorkerChannel,
@@ -28,6 +27,7 @@ export interface VbaRunBridgeOptions {
 	readonly debug: (text: string) => void;
 	readonly start?: () => VbaWorkerChannel | Promise<VbaWorkerChannel>;
 	readonly limits?: Partial<VbaRunLimits>;
+	readonly officeHost?: () => VbaOfficeHost | Promise<VbaOfficeHost>;
 }
 
 /** One runner for one document's session, loading the project again whenever it changed. */
@@ -85,6 +85,9 @@ export class VbaRunBridge {
 		this.dispose();
 		const runner = this.#ensure();
 		const objects = this.#objects!;
+		const host = await this.#options.officeHost?.();
+		if (this.#runner !== runner) return null;
+		const office = host?.(objects);
 		const documentObjects: { module: string; object: VbaWireObject }[] = [];
 		const modules = project.runnableModules();
 		for (const module of modules) {
@@ -92,7 +95,8 @@ export class VbaRunBridge {
 			if (!cls) continue;
 			if (!objects.classes().some((item) => item.name === cls))
 				objects.defineClass({ name: cls, members: [] });
-			documentObjects.push({ module: module.name, object: objects.add(cls, {}) });
+			const object = office?.documentObject?.(module.name, cls) ?? objects.add(cls, {});
+			documentObjects.push({ module: module.name, object });
 		}
 		const loaded = await runner.load({
 			modules: modules.map((module) => ({
@@ -101,9 +105,11 @@ export class VbaRunBridge {
 				source: module.source,
 			})),
 			documentObjects,
+			...(office && { globals: office.globals }),
+			...(office?.globalObject && { globalObject: office.globalObject }),
 			projectName: project.name,
 		});
-		this.#loadedRevision = revision;
+		if (this.#runner === runner) this.#loadedRevision = revision;
 		return loaded;
 	}
 

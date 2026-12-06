@@ -10,6 +10,19 @@ const FIXTURES = [
 	['vsdx', 'vba-visio.vsdm'],
 ] as const satisfies readonly (readonly [Product, string])[];
 
+const officeStatements: Record<(typeof FIXTURES)[number][0], readonly string[]> = {
+	xlsx: ['Range("A20").Value2 = 42', 'MsgBox "Cell value: " & Cells(20, 1).Value2'],
+	docx: ['MsgBox "Body characters: " & Len(ActiveDocument.Content.Text)'],
+	pptx: ['MsgBox "Slide count: " & ActivePresentation.Slides.Count'],
+	vsdx: ['MsgBox "Page count: " & ActiveDocument.Pages.Count'],
+};
+const messages: Record<(typeof FIXTURES)[number][0], RegExp> = {
+	xlsx: /^Cell value: 42$/u,
+	docx: /^Body characters: [1-9][0-9]*$/u,
+	pptx: /^Slide count: [1-9][0-9]*$/u,
+	vsdx: /^Page count: [1-9][0-9]*$/u,
+};
+
 const edited = [
 	'Public Sub Hello()',
 	'    Debug.Print "VBA saved and run"',
@@ -56,12 +69,16 @@ for (const [product, fileName] of FIXTURES) {
 		await page.keyboard.press('Alt+F11');
 		const editor = host.locator('office-ui-vba-editor');
 		const code = editor.getByRole('textbox', { name: 'Module1 (Code)' });
-		await code.fill(edited);
+		const source = edited.replace(
+			'    MsgBox "Hello from VBA"',
+			officeStatements[product].map((statement) => '    ' + statement).join('\n'),
+		);
+		await code.fill(source);
 		await code.press('Control+Home');
 		await code.press('ArrowDown');
 		await editor.getByRole('button', { name: 'Run Sub', exact: true }).click();
 		const message = host.locator('office-ui-vba-msgbox');
-		await expect(message.getByText('Hello from VBA')).toBeVisible();
+		await expect(message.getByText(messages[product])).toBeVisible();
 		await message.getByRole('button', { name: 'OK', exact: true }).click();
 		await expect(editor.getByRole('log')).toContainText('VBA saved and run');
 		await expect(code).toBeEditable();
@@ -91,7 +108,7 @@ for (const [product, fileName] of FIXTURES) {
 		await expect(enable).toBeVisible();
 		await enable.focus();
 		await page.keyboard.press('Alt+F11');
-		await expect(code).toHaveValue(edited);
+		await expect(code).toHaveValue(source);
 	});
 }
 

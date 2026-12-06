@@ -168,6 +168,7 @@ export class EditorCore {
 						fileName: () => this.fileName,
 						locale: () => this.locale,
 						readOnly: () => this.readOnly || !!this.collab.wanted,
+						officeHost: async () => (await import('./vba-host')).workbookVbaHost(this),
 						documentModules: () => [
 							'ThisWorkbook',
 							...(this.workbook?.sheets ?? []).map((_, index) => `Sheet${index + 1}`),

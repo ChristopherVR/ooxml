@@ -372,6 +372,25 @@ export class VisioViewerElement extends BaseElement {
 						fileName: () => this.#fileName,
 						locale: () => this.#locale(),
 						readOnly: () => !this.canEdit || !!this.collaboration,
+						officeHost: async () => {
+							const { visioVbaHost } = await import('ooxml-core/vba/run');
+							return visioVbaHost({
+								name: () => this.#fileName,
+								activePage: () => this.pageIndex,
+								pages: () =>
+									(this.document?.pages ?? []).map((page) => ({
+										name: page.name,
+										id: Number(page.id),
+										get shapes() {
+											return page.shapes.map((shape) => ({
+												name: shape.name,
+												id: Number(shape.id),
+												text: shape.text.plainText,
+											}));
+										},
+									})),
+							});
+						},
 						onChange: () => {
 							this.#vbaDirty = true;
 							this.dispatchEvent(

@@ -286,9 +286,7 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 	};
 	const patchGeometry = (id: string, box: ElementBoxPatch): void =>
 		previewElement(id, box as Partial<PptxElement>);
-	const patchGeometries = (
-		patches: ReadonlyArray<{ id: string; box: ElementBoxPatch }>,
-	): void => {
+	const patchGeometries = (patches: ReadonlyArray<{ id: string; box: ElementBoxPatch }>): void => {
 		if (patches.length === 0) return;
 		if (patches.length === 1) {
 			const only = patches[0]!;
@@ -589,13 +587,13 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 			history.setMaxDepth(depth);
 		},
 
-		async save(format: PptxSaveFormat = 'pptx') {
+		async save(format?: PptxSaveFormat) {
 			const bytes = await ops.serialize(format);
 			store.set({ dirty: false });
 			return bytes;
 		},
 
-		async serialize(format: PptxSaveFormat = 'pptx') {
+		async serialize(format?: PptxSaveFormat) {
 			const handler = deps.getHandler();
 			if (!handler) {
 				throw new Error('No presentation is loaded.');
@@ -655,7 +653,7 @@ export function createEditorOps(deps: EditorOpsDeps): EditorOps {
 					tableStyleMap: state.tableStyleMap,
 					tableStylesDefaultId: state.tableStylesDefaultId,
 					tableStylesToDelete: state.tableStylesToDelete,
-					outputFormat: format,
+					...(format && { outputFormat: format }),
 					// Design > Slide Size. Omitting the option makes core re-emit the
 					// load-time `p:sldSz` verbatim, so a preset or orientation pick made
 					// in the inspector never reached the written file. The EMU state

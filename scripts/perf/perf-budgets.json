@@ -54,7 +54,7 @@
 		"package/ooxml-core/text": 57344,
 		"package/ooxml-core/units": 2048,
 		"package/ooxml-core/vba": 89088,
-		"package/ooxml-core/vba/run": 10240,
+		"package/ooxml-core/vba/run": 14336,
 		"package/ooxml-core/vba/worker": 181248,
 		"package/ooxml-core/vba/worker-source": 123904,
 		"package/ooxml-core/visio": 603136,

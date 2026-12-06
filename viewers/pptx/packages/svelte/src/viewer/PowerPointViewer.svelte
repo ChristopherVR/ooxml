@@ -12,6 +12,7 @@
 	 * requires the component itself to `export`.
 	 */
 	import { onDestroy } from 'svelte';
+	import { mountPowerPointVba } from 'ooxml-ui/pptx';
 	import {
 		attachViewerHyperlinks,
 		attachDrawCanvas,
@@ -97,8 +98,8 @@
 
 	// DOM-bound locals: `bind:this` / child-reported values the composition can
 	// only read through getters, since the markup that owns them lives here.
-	// eslint-disable-next-line no-unassigned-vars
-	let rootEl: HTMLDivElement | undefined;
+	// eslint-disable-next-line prefer-const
+	let rootEl = $state<HTMLDivElement>();
 	// eslint-disable-next-line prefer-const
 	let stageHolderEl = $state<HTMLDivElement>();
 	// eslint-disable-next-line prefer-const
@@ -293,6 +294,20 @@
 	// Stable controller references (the bag is built once and never reassigned).
 	// svelte-ignore state_referenced_locally
 	const { loader, viewer, editor, parityUi, compatToasts, collab, dialogs, exportUi } = vm;
+	let vbaSession = $state.raw<ReturnType<typeof mountPowerPointVba>>();
+	$effect(() => {
+		if (!rootEl) return;
+		const mounted = mountPowerPointVba(rootEl, {
+			name: () => documentView.fileName ?? documentView.filePath,
+			locale: () => themeLocale.effectiveLocale,
+			readOnly: () => !vm.editingActive,
+			slides: () => editor.slides,
+			onChange: () => { editor.dirty = true; },
+		});
+		vbaSession = mounted;
+		return () => mounted.dispose();
+	});
+	$effect(() => vbaSession?.document(loader.loading || loader.error ? null : loader.handler));
 	// The one signature presentation every chrome surface reads, in the current UI locale.
 	const signatureView = $derived(signatureStatusView(loader.signatures, themeLocale.effectiveLocale));
 	compatToasts.setSignatureNotice(() => signatureLoadNotice(signatureView));

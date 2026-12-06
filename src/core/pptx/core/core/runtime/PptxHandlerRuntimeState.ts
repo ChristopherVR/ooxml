@@ -480,6 +480,10 @@ export class PptxHandlerRuntime {
 		return this.vbaProjectBin ?? undefined;
 	}
 
+	getVbaDescriptor(): VbaDescriptor | undefined {
+		return this.vbaDescriptor;
+	}
+
 	/** Detected digital signature information (populated during load). */
 	protected signatureDetection: SignatureDetectionResult | null = null;
 

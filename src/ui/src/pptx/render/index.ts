@@ -1737,6 +1737,7 @@ export * from './password-protection';
 // One decision for all five bindings: a captured password means the deck is
 // serialised through `saveEncrypted` (OLE2 container), never `save` (ZIP).
 export * from './deck-save-encryption';
+export { mountPowerPointVba, presentationOfficeHost } from './vba-session';
 // The one `PptxHandlerSaveOptions` assembler for every binding's main save
 // path, so the five hand-rolled option objects can no longer drift apart.
 export * from './deck-save-options';

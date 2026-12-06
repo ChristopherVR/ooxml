@@ -215,7 +215,7 @@ export interface UseLoadContentResult {
 	 */
 	getRecoverySnapshot: (draft?: InlineTextDraft | null) => Promise<Uint8Array>;
 	/** Serialise to a specific OpenXML format (pptx / ppsx / pptm). */
-	saveAs: (format: PptxSaveFormat) => Promise<Uint8Array>;
+	saveAs: (format?: PptxSaveFormat) => Promise<Uint8Array>;
 }
 
 export interface UseLoadContentOptions {
@@ -575,7 +575,7 @@ export function useLoadContent(
 	};
 
 	const serialize = async (
-		format: PptxSaveFormat,
+		format: PptxSaveFormat | undefined,
 		purpose: DeckSavePurpose,
 		draft: InlineTextDraft | null = null,
 	): Promise<Uint8Array> => {
@@ -664,15 +664,15 @@ export function useLoadContent(
 		);
 	};
 
-	const saveAs = (format: PptxSaveFormat): Promise<Uint8Array> => serialize(format, 'user-file');
+	const saveAs = (format?: PptxSaveFormat): Promise<Uint8Array> => serialize(format, 'user-file');
 
-	const getContent = (): Promise<Uint8Array> => saveAs('pptx');
+	const getContent = (): Promise<Uint8Array> => saveAs();
 
 	// Autosave used to call `getContent()`, so protecting a deck wrote an
 	// ENCRYPTED recovery snapshot that nothing could reopen. Recovery gets its
 	// own serialisation now, and the decision lives in shared.
 	const getRecoverySnapshot = (draft?: InlineTextDraft | null): Promise<Uint8Array> =>
-		serialize('pptx', 'recovery-snapshot', draft ?? null);
+		serialize(undefined, 'recovery-snapshot', draft ?? null);
 
 	watch(
 		() => toValue(content),

@@ -243,7 +243,7 @@ export function updateEditorTagCollections(
  */
 export async function saveEditorState(
 	state: EditorState,
-	format: PptxSaveFormat = 'pptx',
+	format?: PptxSaveFormat,
 ): Promise<Uint8Array> {
 	const bytes = await serializeEditorState(state, format);
 	state.dirty = false;
@@ -253,7 +253,7 @@ export async function saveEditorState(
 /** Serialize a notification snapshot without acknowledging persistence. */
 export async function serializeEditorState(
 	state: EditorState,
-	format: PptxSaveFormat = 'pptx',
+	format?: PptxSaveFormat,
 ): Promise<Uint8Array> {
 	const handler = state.getHandler();
 	if (!handler) {

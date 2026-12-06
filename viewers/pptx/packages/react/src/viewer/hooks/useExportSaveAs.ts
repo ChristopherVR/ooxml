@@ -115,7 +115,7 @@ export function useExportSaveAs(input: UseExportSaveAsInput): ExportSaveAsResult
 		// A `.ppt` source therefore saves as `.pptx`, as it does in PowerPoint.
 		const downloadName = savedPresentationFileName(filePath, format);
 		try {
-			const data = await serializeSlides(format);
+			const data = await serializeSlides(reason === 'save' ? undefined : format);
 			if (!data) {
 				// No handler loaded yet: nothing to write.
 				return false;

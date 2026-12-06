@@ -1,0 +1,94 @@
+import { VbaHostError, type VbaHostObjects } from './host-objects';
+import type { VbaHostMember } from './protocol';
+import type { VbaWireObject, VbaWireValue } from './wire';
+
+export interface VbaOfficeBindings {
+	readonly globals: readonly { readonly name: string; readonly object: VbaWireObject }[];
+	readonly globalObject?: VbaWireObject;
+	readonly documentObject?: (module: string, className: string) => VbaWireObject | undefined;
+}
+
+export type VbaOfficeHost = (objects: VbaHostObjects) => VbaOfficeBindings;
+
+export function officeText(v: string): VbaWireValue {
+	if (v.length > 1_000_000) throw new VbaHostError(7);
+	return { t: 'string', v };
+}
+export const officeLong = (v: number): VbaWireValue => ({
+	t: 'long',
+	v: Number.isInteger(v) && v >= -2_147_483_648 && v <= 2_147_483_647 ? v : 0,
+});
+
+type Getter = (args: readonly VbaWireValue[]) => VbaWireValue;
+
+export function officeGetters(getters: Readonly<Record<string, Getter>>) {
+	return (member: string, args: readonly VbaWireValue[]): VbaWireValue => {
+		const get = Object.hasOwn(getters, member) ? getters[member] : undefined;
+		if (!get) throw new VbaHostError(438);
+		return get(args);
+	};
+}
+
+export function officeReadClass(objects: VbaHostObjects, name: string, members: readonly string[]) {
+	objects.defineClass({ name, members: members.map((name) => ({ name, get: true })) });
+}
+
+export function officeCollectionClass(objects: VbaHostObjects, name: string) {
+	const members: readonly VbaHostMember[] = [
+		{ name: 'Count', get: true },
+		{ name: 'Item', get: true, params: ['Index'], required: 1 },
+	];
+	objects.defineClass({ name, members, defaultMember: 'Item', enumerable: true });
+}
+
+const COLLECTION_LIMIT = 4096;
+
+export function officeCollection<T extends { readonly name: string }>(
+	objects: VbaHostObjects,
+	className: string,
+	items: () => readonly T[],
+	wrap: (item: T) => VbaWireObject,
+	error = 9,
+): VbaWireObject {
+	return objects.add(className, {
+		get: officeGetters({
+			Count: () => officeLong(items().length),
+			Item: ([index]) => officeItem(items(), index, wrap, error),
+		}),
+		enumerate: () => {
+			const entries = items();
+			if (entries.length > COLLECTION_LIMIT) throw new VbaHostError(7);
+			return entries.map(wrap);
+		},
+	});
+}
+
+export function officeItem<T extends { readonly name: string }>(
+	items: readonly T[],
+	index: VbaWireValue | undefined,
+	wrap: (item: T) => VbaWireObject,
+	error = 9,
+): VbaWireObject {
+	const item =
+		index?.t === 'string'
+			? items.find((entry) => entry.name.toLowerCase() === index.v.toLowerCase())
+			: items[officeIndex(index) - 1];
+	if (!item) throw new VbaHostError(error);
+	return wrap(item);
+}
+
+export function officeIndex(value: VbaWireValue | undefined): number {
+	switch (value?.t) {
+		case 'byte':
+		case 'integer':
+		case 'long':
+		case 'single':
+		case 'double':
+			if (Number.isSafeInteger(value.v)) return value.v;
+	}
+	throw new VbaHostError(13);
+}
+
+export function officeIndexedProperty(name: string): VbaHostMember {
+	return { name, get: true, params: ['Index'] };
+}

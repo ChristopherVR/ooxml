@@ -24,6 +24,7 @@ import {
 	commitElementUpdateBatch,
 	attachViewerHyperlinks,
 	attachDrawCanvas,
+	mountPowerPointVba,
 	createDrawCanvasPort,
 	notifyDrawCanvas,
 	applyPreferenceToOptions,
@@ -942,9 +943,9 @@ const noopClose = (): void => undefined;
 
 				@if (
 					!mobile.isMobile() &&
-						toolbarVisible() &&
-						customizationService.panelVisible('statusBar') &&
-						regions.renderer('statusBar');
+					toolbarVisible() &&
+					customizationService.panelVisible('statusBar') &&
+					regions.renderer('statusBar');
 					as statusRenderer
 				) {
 					<div class="pptx-ng-region-slot pptx-ng-region-status" data-pptx-chrome="status-region">
@@ -2130,6 +2131,26 @@ export class PowerPointViewerComponent
 	/** The `<main>` host; used to locate the live `.pptx-ng-canvas-stage`. */
 	private readonly mainEl = viewChild<ElementRef<HTMLElement>>('mainEl');
 	private readonly viewerRoot = viewChild<ElementRef<HTMLElement>>('viewerRoot');
+	private readonly vbaSession = signal<ReturnType<typeof mountPowerPointVba> | undefined>(
+		undefined,
+	);
+	private readonly vbaRoot = effect((onCleanup) => {
+		const root = this.viewerRoot()?.nativeElement;
+		if (!root) return;
+		const mounted = mountPowerPointVba(root, {
+			name: () => this.fileName(),
+			locale: () => this.localeCode(),
+			readOnly: () => !this.canEdit(),
+			slides: () => this.editor.slides(),
+			onChange: () => this.editor.dirty.set(true),
+		});
+		this.vbaSession.set(mounted);
+		onCleanup(() => mounted.dispose());
+	});
+	private readonly vbaDocument = effect(() => {
+		const handler = this.loader.loading() || this.loader.error() ? null : this.loader.getHandler();
+		this.vbaSession()?.document(handler);
+	});
 	private readonly drawCanvasPort = createDrawCanvasPort(
 		() => ({
 			slides: this.editor.slides(),

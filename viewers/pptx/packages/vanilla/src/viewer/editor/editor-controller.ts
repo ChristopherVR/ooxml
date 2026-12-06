@@ -769,7 +769,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 	};
 	const saveRevision = createSaveRevisionController({
 		getSources: saveChangeSources,
-		serialize: () => ops.serialize('pptx'),
+		serialize: () => ops.serialize(),
 		markClean: () => store.set({ dirty: false }),
 		discardRecovery: () => deps.discardRecoveryOnHostSave?.(),
 	});
@@ -779,7 +779,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		reason: 'save' | 'saveAs',
 	): Promise<void> => {
 		const revision = savedPresentationRevision(saveChangeSources());
-		const bytes = await ops.serialize(format);
+		const bytes = await ops.serialize(reason === 'save' ? undefined : format);
 		await deliverSavedPresentation({
 			storage: deps.getStorage?.(),
 			bytes,

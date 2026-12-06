@@ -346,7 +346,7 @@ export class LoadContentService {
 	 * the bytes are an encrypted OLE2 container rather than a plain ZIP.
 	 */
 	async getContent(password?: DeckSaveIntent | string | null): Promise<Uint8Array> {
-		return this.saveSlides(this.slides(), 'pptx', undefined, password);
+		return this.saveSlides(this.slides(), undefined, undefined, password);
 	}
 
 	/**
@@ -402,7 +402,7 @@ export class LoadContentService {
 	 */
 	async saveSlides(
 		slides: readonly PptxSlide[],
-		outputFormat: PptxSaveFormat = 'pptx',
+		outputFormat?: PptxSaveFormat,
 		sections: readonly PptxSection[] = this.sections(),
 		password?: DeckSaveIntent | string | null,
 	): Promise<Uint8Array> {

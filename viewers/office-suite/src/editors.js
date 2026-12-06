@@ -157,6 +157,10 @@ export async function mountEditor(host, doc, changed, command, moved = () => {})
 			readOnly: () => held || accessReadOnly,
 			onChange: changed,
 			onNotice: notify,
+			officeHost: async () => {
+				const { presentationOfficeHost } = await import('ooxml-ui/pptx');
+				return presentationOfficeHost({ name: () => doc.name, slides: () => viewer.getSlides() });
+			},
 		});
 		const viewer = createPptxViewer(host, {
 			// Settings > Fonts; unset keeps the viewer's own Trust Center choice.

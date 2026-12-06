@@ -686,12 +686,12 @@ export class EditorState {
 		restoreEditorSnapshot(this, this.history.redo(this.snapshot()));
 	}
 
-	save(format: PptxSaveFormat = 'pptx'): Promise<Uint8Array> {
+	save(format?: PptxSaveFormat): Promise<Uint8Array> {
 		return saveEditorState(this, format);
 	}
 
 	/** Serialise without touching the dirty flag: File > Save decides once the bytes are stored. */
-	serialize(format: PptxSaveFormat = 'pptx'): Promise<Uint8Array> {
+	serialize(format?: PptxSaveFormat): Promise<Uint8Array> {
 		return serializeEditorState(this, format);
 	}
 }

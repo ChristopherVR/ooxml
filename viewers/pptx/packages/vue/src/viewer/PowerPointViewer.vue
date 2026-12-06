@@ -40,6 +40,7 @@ import {
 	applyAutoCorrectToEdit,
 	attachViewerHyperlinks,
 	attachDrawCanvas,
+	mountPowerPointVba,
 	createDrawCanvasPort,
 	notifyDrawCanvas,
 	buildDeckSaveOptions,
@@ -1545,6 +1546,29 @@ async function compareWithPresentation(): Promise<void> {
 // in pptx-viewer-shared). `viewerRootRef` stays bound to the template for
 // other consumers; it just is not fed into breakpoint derivation any more.
 const viewerRootRef = ref<HTMLElement | null>(null);
+const vbaSession = shallowRef<ReturnType<typeof mountPowerPointVba>>();
+watchEffect(
+	(onCleanup) => {
+		const root = viewerRootRef.value;
+		if (!root) return;
+		const mounted = mountPowerPointVba(root, {
+			name: () => cloudView.value.fileName,
+			locale: () => locale.value,
+			readOnly: () => !canEditEffective.value,
+			slides: () => slides.value,
+			onChange: () => {
+				autosave.isDirty.value = true;
+			},
+		});
+		vbaSession.value = mounted;
+		onCleanup(() => {
+			mounted.dispose();
+			vbaSession.value = undefined;
+		});
+	},
+	{ flush: 'post' },
+);
+watchEffect(() => vbaSession.value?.document(loading.value || error.value ? null : handler.value));
 
 // -- Ribbon Display Options (one controller per viewer) ----------------
 // It outlives the ribbon: the host's `ribbonDisplay` prop sets the starting mode, a later

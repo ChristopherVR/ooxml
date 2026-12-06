@@ -44,7 +44,7 @@ export interface UseExportWiringInput {
 	slideCount: ComputedRef<number>;
 	canvasSize: Ref<CanvasSize>;
 	activeSlideIndex: Ref<number>;
-	saveAs: (format: PptxSaveFormat) => Promise<Uint8Array>;
+	saveAs: (format?: PptxSaveFormat) => Promise<Uint8Array>;
 	fileName?: () => string | undefined;
 	/** Snapshot the live deck (slides + presentation-level state) for JSON export. */
 	getDeckData: () => PptxData;
@@ -223,7 +223,7 @@ export function useExportWiring(input: UseExportWiringInput): UseExportWiringRes
 		const storage = input.storage?.();
 		const revision = savedPresentationRevision(input.changeSources?.() ?? []);
 		try {
-			const bytes = await saveAs(format);
+			const bytes = await saveAs(reason === 'save' ? undefined : format);
 			await deliverSavedPresentation({
 				storage,
 				bytes,

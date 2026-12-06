@@ -37,6 +37,7 @@ import {
 	exportDeckJson,
 	openPptxFile,
 	savedPresentationFileName,
+	presentationSavedFormat,
 } from 'ooxml-ui/pptx';
 import type { PptxSaveFormat, PptxSection, PptxSlide } from 'pptx-viewer-core';
 
@@ -179,14 +180,14 @@ export class ViewerFileIOService {
 		return this.saveRevision.acknowledge(revision);
 	}
 
-	/** The deck as `.pptx` bytes, without notifying the host. */
+	/** Serialize the deck without notifying the host. */
 	private async serialize(): Promise<Uint8Array> {
 		const host = this.requireHost();
 		const intent = host.saveIntent();
 		const data = host.canEdit()
 			? await this.loader.saveSlides(
 					buildSaveSlides(host.slides(), host.templateElementsBySlideId()),
-					'pptx',
+					undefined,
 					host.sections(),
 					intent,
 				)
@@ -231,7 +232,7 @@ export class ViewerFileIOService {
 		this.cloudDocument.clear();
 	}
 
-	/** File > Save: `.pptx`, reported to host storage as `save`. */
+	/** File > Save, reported to host storage as `save`. */
 	async save(): Promise<void> {
 		await this.saveAs('pptx', 'save');
 	}
@@ -254,17 +255,19 @@ export class ViewerFileIOService {
 		const revision = savedPresentationRevision(host.changeSources?.() ?? []);
 		const intent = host.saveIntent();
 		const slides = buildSaveSlides(host.slides(), host.templateElementsBySlideId());
+		const targetFormat = reason === 'save' ? undefined : format;
 		const bytes = host.canEdit()
-			? await this.loader.saveSlides(slides, format, host.sections(), intent)
-			: await this.loader.saveSlides(this.loader.slides(), format, undefined, intent);
+			? await this.loader.saveSlides(slides, targetFormat, host.sections(), intent)
+			: await this.loader.saveSlides(this.loader.slides(), targetFormat, undefined, intent);
 		host.emitContentChange(bytes);
-		const fileName = savedPresentationFileName(host.fileName?.(), format);
+		const savedFormat = presentationSavedFormat(bytes, format);
+		const fileName = savedPresentationFileName(host.fileName?.(), savedFormat);
 		const storage = host.storage?.();
 		if (storage) {
 			// The host keeps the file; a rejection propagates and skips the recovery cleanup.
-			await deliverSavedPresentation({ storage, bytes, format, fileName, reason });
+			await deliverSavedPresentation({ storage, bytes, format: savedFormat, fileName, reason });
 		} else {
-			this.exportSvc.savePresentation(bytes, fileName, format);
+			this.exportSvc.savePresentation(bytes, fileName, savedFormat);
 		}
 		if (host.changeSources && isCleanAfterSave(revision, host.changeSources())) {
 			host.markSaved?.();

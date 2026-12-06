@@ -59,7 +59,7 @@ export function createEditingApi(
 ): EditingApi {
 	const saveRevision = createSaveRevisionController({
 		getSources: () => saveChangeSources(editor),
-		serialize: () => editor.serialize('pptx'),
+		serialize: () => editor.serialize(),
 		markClean: () => {
 			editor.dirty = false;
 			onSavedClean();
@@ -74,7 +74,7 @@ export function createEditingApi(
 		reason: 'save' | 'saveAs',
 	): Promise<void> => {
 		const revision = savedPresentationRevision(saveChangeSources(editor));
-		const bytes = await editor.serialize(format);
+		const bytes = await editor.serialize(reason === 'save' ? undefined : format);
 		await deliverSavedPresentation({ storage: getStorage(), bytes, format, fileName, reason });
 		if (isCleanAfterSave(revision, saveChangeSources(editor))) {
 			editor.dirty = false;

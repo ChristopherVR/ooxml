@@ -263,7 +263,7 @@ export function useSerialize(input: UseSerializeInput): SerializeSlides {
 				tableStylesDefaultId,
 				tableStylesToDelete,
 				embedFonts,
-				outputFormat: format,
+				...(format && { outputFormat: format }),
 			});
 
 			// One shared decision for all five bindings: a captured password means

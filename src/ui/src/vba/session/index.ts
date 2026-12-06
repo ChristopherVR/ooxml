@@ -10,7 +10,7 @@ import {
 	type VbaProjectModel,
 	type VbaProjectRead,
 } from 'ooxml-core/vba';
-import type { VbaRunResult, VbaWorkerChannel } from 'ooxml-core/vba/run';
+import type { VbaOfficeHost, VbaRunResult, VbaWorkerChannel } from 'ooxml-core/vba/run';
 import { alertDialog, confirmDialog } from '../../controls';
 import {
 	isVbaMacroName,
@@ -49,6 +49,7 @@ export interface VbaDocumentSessionOptions {
 	readonly onNotice: (text: string) => void;
 	readonly documentModules?: () => readonly string[];
 	readonly startWorker?: () => VbaWorkerChannel | Promise<VbaWorkerChannel>;
+	readonly officeHost?: () => VbaOfficeHost | Promise<VbaOfficeHost>;
 }
 
 /** Owns VBA edits and consent for exactly one open document. */
@@ -76,10 +77,15 @@ export class VbaDocumentSession {
 			locale: options.locale,
 			debug: (text) => this.#editor?.appendImmediate(text),
 			...(options.startWorker ? { start: options.startWorker } : {}),
+			...(options.officeHost ? { officeHost: options.officeHost } : {}),
 		});
 	}
 
-	async load(bytes: Uint8Array | ArrayBuffer, options?: ReadVbaProjectOptions): Promise<void> {
+	load(bytes: Uint8Array | ArrayBuffer, options?: ReadVbaProjectOptions): Promise<void> {
+		return this.loadResult(() => readVbaProject(bytes, options));
+	}
+
+	async loadResult(readProject: () => Promise<VbaProjectRead>): Promise<void> {
 		this.#opening = true;
 		this.#enabled = false;
 		this.#allowMacroSave = false;
@@ -88,7 +94,7 @@ export class VbaDocumentSession {
 		this.#runner.dispose();
 		const revision = ++this.#revision;
 		try {
-			const read = await readVbaProject(bytes, options);
+			const read = await readProject();
 			if (this.#disposed || revision !== this.#revision) return;
 			if (read.status === 'ok' && read.project.host !== this.options.product) return;
 			this.#read = read;
@@ -406,7 +412,7 @@ export class VbaDocumentSession {
 				this.#diagnostics,
 			);
 			this.#editor.running = this.#busy;
-			this.#editor.note = this.#t('sessionNote');
+			this.#editor.note = this.options.officeHost ? '' : this.#t('sessionNote');
 			this.#editor.immediateDisabledReason = ability.runReason ?? '';
 		}
 	}
@@ -421,7 +427,29 @@ export class VbaDocumentSession {
 			throw new Error('The VBA project changed while saving.');
 		const extension = saved.extension;
 		const formatChanged = saved.notices.some(({ code }) => code === 'made-macro-enabled');
-		if (extension && formatChanged && !this.#allowMacroSave) {
+		if (extension && formatChanged && !(await this.#confirmMacroFormat(extension, revision)))
+			return unchanged;
+		for (const notice of saved.notices) {
+			if (notice.code === 'signatures-removed')
+				this.options.onNotice(this.#t('noticeSignaturesRemoved'));
+		}
+		return saved;
+	}
+
+	/** The core presentation writer applies this project before any encryption. */
+	async preparePresentationSave(macroEnabled: boolean, recovery: boolean) {
+		const project = this.#project;
+		if (!project?.changed || this.#disposed) return undefined;
+		const revision = this.#revision;
+		if (!macroEnabled && !recovery && !(await this.#confirmMacroFormat('pptm', revision)))
+			return undefined;
+		if (!recovery && project.signaturesWillBeRemoved)
+			this.options.onNotice(this.#t('noticeSignaturesRemoved'));
+		return project.toBytes();
+	}
+
+	async #confirmMacroFormat(extension: string, revision: number): Promise<boolean> {
+		if (!this.#allowMacroSave) {
 			const keep = await confirmDialog({
 				host: this.options.dialogs.ownerDocument,
 				signal: this.#events.signal,
@@ -434,16 +462,12 @@ export class VbaDocumentSession {
 				throw new Error('The VBA project changed while saving.');
 			if (!keep) {
 				this.options.onNotice(this.#t('noticeMacrosDropped'));
-				return unchanged;
+				return false;
 			}
 			this.#allowMacroSave = true;
 			this.options.onNotice(this.#t('noticeMacroEnabled', { extension }));
 		}
-		for (const notice of saved.notices) {
-			if (notice.code === 'signatures-removed')
-				this.options.onNotice(this.#t('noticeSignaturesRemoved'));
-		}
-		return saved;
+		return true;
 	}
 
 	macroSecurity(): void {

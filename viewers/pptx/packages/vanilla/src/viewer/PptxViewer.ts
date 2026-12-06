@@ -89,6 +89,7 @@ import type {
 	ViewerQuickAccessOptions,
 	ViewerTheme,
 } from 'ooxml-ui/pptx';
+import { mountPowerPointVba } from 'ooxml-ui/pptx';
 import type { LocaleCatalogEntry } from 'ooxml-ui/pptx/i18n';
 /* oxlint-disable eslint/one-var -- pervasive pre-existing pattern in this file
    (many independent short-lived `const`s per handler/method); merging them
@@ -222,6 +223,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	editor!: EditorController;
 	protected readonly exporter: ExportLifecycle;
 	private readonly loading: LoadingController;
+	private readonly vba: ReturnType<typeof mountPowerPointVba>;
 	private readonly slidePackageClipboard: SlidePackageClipboard;
 	importSlides = (source: ArrayBuffer, indexes: readonly number[]): Promise<void> =>
 		this.slidePackageClipboard.importSlides(this.store.get().currentSlide + 1, source, indexes);
@@ -377,6 +379,20 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			if (!this.destroyed) this.renderer.renderAll();
 		});
 		this.store = createStore(createInitialViewerState(options.inspectorInitiallyOpen));
+		this.vba = mountPowerPointVba(container, {
+			name: () => this.getFileName(),
+			locale: () => this.getLocale(),
+			readOnly: () => !this.canMutate(),
+			slides: () => this.getSlides(),
+			onChange: () => {
+				this.store.set({ dirty: true });
+				options.onChange?.();
+			},
+		});
+		this.store.subscribe((state) => {
+			if (!this.destroyed)
+				this.vba.document(state.loading || state.error ? null : this.loading?.getHandler());
+		});
 		this.readOnlyActions = readOnlySessionActions(readOnlySessionStore(this.store), {
 			recommendation: () => this.store.get().readOnlyRecommendation,
 			modifyVerifier: () => this.store.get().modifyVerifier,
@@ -2286,9 +2302,9 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	canUndo = (): boolean => this.editor.canUndo();
 	canRedo = (): boolean => this.editor.canRedo();
 
-	async save(format: PptxSaveFormat = 'pptx'): Promise<Uint8Array> {
+	async save(format?: PptxSaveFormat): Promise<Uint8Array> {
 		const bytes = await this.editor.save(format);
-		this.afterSuccessfulSave(format);
+		this.afterSuccessfulSave(format ?? 'pptx');
 		return bytes;
 	}
 
@@ -2306,7 +2322,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.afterSuccessfulSave(format);
 	}
 
-	/** File > Save as `.pptx` (host storage sees `save`); failures are reported as in {@link downloadAs}. */
+	/** File > Save (host storage sees `save`); failures are reported as in {@link downloadAs}. */
 	async downloadPptx(fileName?: string): Promise<void> {
 		try {
 			await this.editor.downloadPptx(fileName);
@@ -2363,7 +2379,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		if (!onContentChange) {
 			return;
 		}
-		void this.editor.save('pptx').then(onContentChange, (error: unknown) => {
+		void this.editor.save().then(onContentChange, (error: unknown) => {
 			this.options.onError?.(error instanceof Error ? error.message : String(error), error);
 		});
 	}
@@ -2458,6 +2474,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.unsubscribeSaveProgress?.();
 		this.unsubscribeChartEngine?.();
 		this.slidePackageClipboard.dispose();
+		this.vba.dispose();
 		this.customization.destroy();
 		this.dialogRegions?.destroy();
 		// File > Options > Save > "clear cache on close": wipe recovery snapshots

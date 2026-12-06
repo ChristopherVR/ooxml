@@ -99,7 +99,7 @@ export function createEditorSnapshot(snapshot: EditorSnapshot): EditorSnapshot {
 export async function saveEditorDocument(
 	handler: PptxHandler,
 	snapshot: EditorSnapshot,
-	format: PptxSaveFormat = 'pptx',
+	format?: PptxSaveFormat,
 	saveIntent?: DeckSaveIntent | string | null,
 	embedFonts = true,
 	slideSize?: PptxSlideSize,

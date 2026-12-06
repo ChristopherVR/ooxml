@@ -234,9 +234,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       are not interpreted, and attached files are returned, not appended
       (`src/core/email/pdf-render.ts`).
 - [ ] **P1** VBA Macros dialog (`<office-ui-vba-macros-dialog>`): Excel, Word and Visio open
-      it from View > Macros and Alt+F8. The suite provides these commands for PowerPoint.
-      PowerPoint ribbon and standalone binding integration, Macro Options persistence and
-      stepping are open (`src/ui/src/vba/session/`).
+      it from View > Macros and Alt+F8. PowerPoint exposes the same commands in the suite and
+      each standalone binding. Macro Options persistence and stepping are open
+      (`src/ui/src/vba/session/`).
 - [ ] **P1** VBA editor (`<office-ui-vba-editor>`: Project Explorer, highlighted code pane with
       line numbers, Object and Procedure boxes, squiggles and error list, Find and Replace, insert,
       remove and rename modules, undo and redo, Run Sub and Reset, Immediate window with an input
@@ -248,8 +248,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       rename, remove and edit modules, save; checked in Excel, Word, PowerPoint and Visio) and a
       sandboxed run host (`ooxml-core/vba/run`, `ooxml-ui/vba/host`: the interpreter in a Worker
       inside an opaque-origin frame with no network, limits and cancel) support explicit
-      per-document consent. The product object models (`Application`, `Workbook`, `Range`,
-      `Document`, `Presentation`, `Page`) are open ([VBA](../shared/vba.md)).
+      per-document consent. Excel exposes workbook, worksheet and cell values with bounded edits.
+      Word, PowerPoint and Visio expose read-only document objects. Wider Office object model
+      coverage and worksheet document-module binding remain open ([VBA](../shared/vba.md)).
 - [ ] **P2** VBA UserForms (`form` modules) are read, kept and listed, but never shown or run:
       there is no forms runtime and no designer.
 - [ ] **P2** VBA `Declare` (DLL calls), `Shell`, file and registry statements (`Open`, `Kill`,

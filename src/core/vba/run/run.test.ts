@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { startVbaWorker, type VbaWorkerEndpoint } from '../worker/session';
 import { VbaHostError, VbaHostObjects } from './host-objects';
+import { powerPointVbaHost, visioVbaHost, wordVbaHost } from './office-documents';
+import { excelVbaHost } from './office-excel';
 import type { VbaPageMessage, VbaRunModule } from './protocol';
 import { VbaRunner, type VbaRunnerOptions, type VbaWorkerChannel } from './runner';
 import type { VbaWireValue } from './wire';
@@ -205,6 +207,107 @@ describe('VbaRunner with the Worker session', () => {
 		expect(cleared).toBe(1);
 		expect(await r.run('Bad')).toMatchObject({ status: 'runtime', error: { number: 438 } });
 	});
+
+	it('reads and edits bounded worksheet values through the Excel object model', async () => {
+		const objects = new VbaHostObjects();
+		let readOnly = false;
+		const cells = [
+			[11, 12],
+			[21, 22],
+		];
+		const bindings = excelVbaHost({
+			name: () => 'Ledger.xlsm',
+			activeSheet: () => 0,
+			readOnly: () => readOnly,
+			sheets: () => [
+				{
+					name: 'Data',
+					read: (row, column) => cells[row]?.[column] ?? null,
+					write: (range, values) => {
+						for (const [rowOffset, valuesRow] of values.entries()) {
+							const row = cells[range.start.row + rowOffset];
+							if (!row) throw Error('Unexpected row');
+							for (const [colOffset, value] of valuesRow.entries()) {
+								if (typeof value !== 'number') throw Error('Unexpected value');
+								row[range.start.col + colOffset] = value;
+							}
+						}
+					},
+				},
+			],
+		})(objects);
+		const r = runner({ objects });
+		await r.load({
+			...bindings,
+			modules: [
+				std(
+					[
+						'Function ReadData() As String',
+						'Dim values As Variant',
+						'values = ActiveWorkbook.Worksheets("data").Range("A1:B2").Value2',
+						'ReadData = Range("A1").Address & ":" & values(2, 1) & ":" & Cells(1, 2).Value',
+						'End Function',
+						'Sub FillData()',
+						'Range("A1:B2").Value2 = 9',
+						'End Sub',
+						'Sub Oversized()',
+						'Debug.Print Range("A1:XFD1048576").Count',
+						'End Sub',
+					].join(CRLF),
+				),
+			],
+		});
+		expect(await r.run('ReadData')).toMatchObject({ value: str('$A$1:21:12') });
+		expect(await r.run('FillData')).toMatchObject({ status: 'completed' });
+		expect(cells).toEqual([
+			[9, 9],
+			[9, 9],
+		]);
+		readOnly = true;
+		expect(await r.run('FillData')).toMatchObject({ status: 'runtime', error: { number: 1004 } });
+		expect(await r.run('Oversized')).toMatchObject({ status: 'runtime', error: { number: 1004 } });
+	});
+
+	it.each([
+		[
+			'Word',
+			wordVbaHost({ name: () => 'Story.docm', text: () => 'One paragraph' }),
+			'Application.ActiveDocument.Content.Text',
+			'One paragraph',
+		],
+		[
+			'PowerPoint',
+			powerPointVbaHost({
+				name: () => 'Pitch.pptm',
+				pages: () => [{ name: 'Intro', shapes: [{ name: 'Title', text: 'Good morning' }] }],
+			}),
+			'ActivePresentation.Slides(1).Shapes("title").TextFrame.TextRange.Text',
+			'Good morning',
+		],
+		[
+			'Visio',
+			visioVbaHost({
+				name: () => 'Map.vsdm',
+				activePage: () => 0,
+				pages: () => [{ name: 'Overview', shapes: [{ name: 'City', text: 'Brisbane' }] }],
+			}),
+			'ActivePage.Shapes(1).Text',
+			'Brisbane',
+		],
+	] as const)(
+		'reads current %s content through the Worker',
+		async (_product, host, expr, expected) => {
+			const objects = new VbaHostObjects();
+			const r = runner({ objects });
+			await r.load({
+				...host(objects),
+				modules: [
+					std(['Function Report() As String', 'Report = ' + expr, 'End Function'].join(CRLF)),
+				],
+			});
+			expect(await r.run('Report')).toMatchObject({ value: str(expected) });
+		},
+	);
 
 	it('turns handler errors into VBA errors', async () => {
 		const objects = new VbaHostObjects();

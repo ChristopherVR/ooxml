@@ -1,11 +1,17 @@
-import type { ReadVbaProjectOptions } from 'ooxml-core/vba';
+import type { ReadVbaProjectOptions, VbaProjectRead } from 'ooxml-core/vba';
 import { VBA_PRODUCT_COMMAND, type VbaProductCommand } from './commands';
 import type { VbaDocumentSession, VbaDocumentSessionOptions } from './session';
 
 export { VBA_PRODUCT_COMMAND, requestVbaCommand, type VbaProductCommand } from './commands';
 
-type Source = {
-	readonly bytes: () => Promise<Uint8Array | ArrayBuffer> | Uint8Array | ArrayBuffer;
+type Source = (
+	| {
+			readonly bytes: () => Promise<Uint8Array | ArrayBuffer> | Uint8Array | ArrayBuffer;
+	  }
+	| {
+			readonly read: () => Promise<VbaProjectRead>;
+	  }
+) & {
 	readonly options?: ReadVbaProjectOptions;
 	readonly suspicious?: boolean;
 };
@@ -14,6 +20,7 @@ type Source = {
 export class ProductVba {
 	#source: Source | undefined;
 	#session: Promise<VbaDocumentSession | null> | undefined;
+	#active: VbaDocumentSession | undefined;
 	#generation = 0;
 	#savedExtension: string | undefined;
 	readonly #events = new AbortController();
@@ -96,8 +103,13 @@ export class ProductVba {
 				const { VbaDocumentSession } = await import('./session');
 				if (generation !== this.#generation || !this.enabled) return null;
 				session = new VbaDocumentSession(options);
+				this.#active = session;
 				if (source?.suspicious) session.block();
-				else if (source) await session.load(await source.bytes(), source.options);
+				else if (source && 'read' in source) await session.loadResult(source.read);
+				else if (source) {
+					const bytes = await source.bytes();
+					if (generation === this.#generation) await session.load(bytes, source.options);
+				}
 				if (generation === this.#generation && this.enabled) return session;
 			} catch (error) {
 				if (generation === this.#generation)
@@ -111,7 +123,7 @@ export class ProductVba {
 
 	async open(command: VbaProductCommand): Promise<void> {
 		const session = await this.#ensure();
-		if (!session || !this.enabled) return;
+		if (!session || session !== this.#active || !this.enabled) return;
 		if (command === 'macros') session.openMacros();
 		else if (command === 'editor') session.openEditor();
 		else session.macroSecurity();
@@ -120,7 +132,7 @@ export class ProductVba {
 	async save(bytes: Uint8Array): Promise<Uint8Array> {
 		const generation = this.#generation;
 		const session = await this.#session;
-		if (!session || !this.enabled) return bytes;
+		if (!session || session !== this.#active || !this.enabled) return bytes;
 		const result = await session.save(bytes, this.#source?.options);
 		if (generation === this.#generation) this.#savedExtension = result.extension;
 		return result.bytes;
@@ -130,11 +142,21 @@ export class ProductVba {
 		return this.enabled ? this.#savedExtension : undefined;
 	}
 
+	async preparePresentationSave(macroEnabled: boolean, recovery: boolean) {
+		const generation = this.#generation;
+		const session = await this.#session;
+		if (!session || !this.enabled || generation !== this.#generation) return undefined;
+		const bytes = await session.preparePresentationSave(macroEnabled, recovery);
+		if (generation !== this.#generation || !this.enabled)
+			throw new Error('The presentation changed while saving its VBA project.');
+		return bytes;
+	}
+
 	dispose(): void {
 		this.#generation++;
-		const pending = this.#session;
 		this.#session = undefined;
-		void pending?.then((session) => session?.dispose());
+		this.#active?.dispose();
+		this.#active = undefined;
 	}
 
 	destroy(): void {

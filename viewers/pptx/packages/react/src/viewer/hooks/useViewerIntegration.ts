@@ -53,6 +53,7 @@ import type { IOHandlersResult } from './useIOHandlers';
 import { useIOHandlers } from './useIOHandlers';
 import { useKeyboardShortcutWiring } from './useKeyboardShortcutWiring';
 import { usePointerHandlers } from './usePointerHandlers';
+import { usePowerPointVba } from './usePowerPointVba';
 import type { PresentationSetupResult } from './usePresentationSetup';
 import { useRecoveryDetection } from './useRecoveryDetection';
 import type { UseRecoveryDetectionResult } from './useRecoveryDetection';
@@ -347,6 +348,14 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 	});
 
 	// ── I/O handlers (export, print, theme, properties) ───────────
+	usePowerPointVba(state.containerRef, handlerRef, !state.loading && !state.error, loadVersion, {
+		name: () => input.fileName ?? filePath,
+		locale: () => state.containerRef.current?.closest<HTMLElement>('[lang]')?.lang || 'en',
+		readOnly: () => !canEdit,
+		slides: () => slides,
+		onChange: () => state.setIsDirty(true),
+	});
+
 	const { exportHandlers, printHandlers, themeHandlers, propertyHandlers } = useIOHandlers({
 		state,
 		slides,
