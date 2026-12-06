@@ -3,7 +3,13 @@ import { defineTitleBar } from '../../controls';
 import type { OfficeTitleBarState } from '../../controls';
 import { registerIcon } from '../../icons';
 
-import { filterCommands, resolveTitleBarStrip, TITLE_BAR_DEFAULT_FILE_KEY } from '../render';
+import {
+	commandSearchLabel,
+	filterCommands,
+	resolveTitleBarStrip,
+	TITLE_BAR_DEFAULT_FILE_KEY,
+} from '../render';
+import { runRibbonControl } from './ribbon-command-run';
 import type {
 	TitleBarEventDetails,
 	TitleBarPlacement,
@@ -103,7 +109,7 @@ export function officeTitleBarState(
 					match: (query) =>
 						filterCommands(query, t, state.commands).map((entry) => ({
 							id: entry.command,
-							label: t(entry.labelKey),
+							label: commandSearchLabel(entry, t),
 							category: entry.category,
 						})),
 					content:
@@ -122,6 +128,8 @@ interface SharedTitleBar extends HTMLElement {
 	readonly searchField: HTMLElement;
 	connectedCallback(): void;
 	attributeChangedCallback(name: string, old: string | null, value: string | null): void;
+	/** The shared element's event helper (protected there; the alias routes search through it). */
+	fire<T>(type: string, detail: T, cancelable?: boolean): boolean;
 }
 type SharedTitleBarCtor = new () => SharedTitleBar;
 
@@ -175,6 +183,20 @@ export function definePptxTitleBar(registry: CustomElementRegistry): void {
 		): void {
 			super.attributeChangedCallback(name, old, value);
 			this.#sync();
+		}
+		/**
+		 * A `ribbon:` search result runs on the ribbon itself (its tab, then the control), so
+		 * every binding finds every ribbon command; anything else goes to the host as before.
+		 */
+		override fire<T>(type: string, detail: T, cancelable = false): boolean {
+			const command = (detail as { command?: unknown } | null)?.command;
+			if (type === 'command-search' && typeof command === 'string') {
+				const scope = this.closest('[data-pptx-editor-chrome]') ?? this.ownerDocument;
+				if (runRibbonControl(scope, command)) {
+					return true;
+				}
+			}
+			return super.fire(type, detail, cancelable);
 		}
 		activate(id: string): void {
 			const [name, detail] =

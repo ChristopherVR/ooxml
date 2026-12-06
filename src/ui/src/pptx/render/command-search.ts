@@ -5,9 +5,21 @@
  * dispatch.
  */
 
+import {
+	COMMAND_SEARCH_KEYWORDS,
+	COMMAND_SEARCH_SYNONYMS,
+	RIBBON_COMMAND_SEARCH_ENTRIES,
+} from './command-search-ribbon';
+
 export interface CommandSearchEntry {
 	/** Translation key for the display label. */
 	labelKey: string;
+	/** Label shown when `labelKey` has no translation (the ribbon catalogue's English label). */
+	label?: string;
+	/** Where the command sits on the ribbon: `[tab label key, English group label]`. */
+	location?: readonly [tabKey: string, group: string];
+	/** English search terms matched as well as the label, never shown. */
+	keywords?: readonly string[];
 	/** Command identifier dispatched to the host binding. */
 	command: string;
 	/** Optional icon hint (binding resolves to framework icon component). */
@@ -17,10 +29,10 @@ export interface CommandSearchEntry {
 }
 
 /**
- * Static catalogue of searchable commands. Bindings filter this list by the
- * user's typed query (matching against the resolved translation text).
+ * The hand-picked commands, routed by each binding's own dispatcher. They come first in
+ * {@link COMMAND_SEARCH_ENTRIES}, ahead of the ribbon catalogue.
  */
-export const COMMAND_SEARCH_ENTRIES: readonly CommandSearchEntry[] = [
+export const CURATED_COMMAND_SEARCH_ENTRIES: readonly CommandSearchEntry[] = [
 	// Format
 	{ labelKey: 'pptx.textPanel.bold', command: 'format.bold', icon: 'bold', category: 'format' },
 	{
@@ -191,18 +203,91 @@ export const COMMAND_SEARCH_ENTRIES: readonly CommandSearchEntry[] = [
 ] as const;
 
 /**
- * Filter the command catalogue by a search query (case-insensitive substring
- * match against the resolved label). The `resolveLabel` callback is provided
- * by the binding to translate the key into the current locale's text.
+ * Static catalogue of searchable commands: the hand-picked ones, then every command on the
+ * fixed ribbon tabs (`ribbon:<control id>`, run by the shared title bar on the ribbon itself).
+ */
+export const COMMAND_SEARCH_ENTRIES: readonly CommandSearchEntry[] = [
+	...CURATED_COMMAND_SEARCH_ENTRIES,
+	...RIBBON_COMMAND_SEARCH_ENTRIES,
+];
+
+/** The most results the search list shows, as PowerPoint's Tell me does. */
+export const COMMAND_SEARCH_LIMIT = 10;
+
+/** The text a search entry shows: its translation, or the catalogue label when it has none. */
+export function commandSearchLabel(
+	entry: CommandSearchEntry,
+	resolveLabel: (key: string) => string,
+): string {
+	const translated = entry.labelKey ? resolveLabel(entry.labelKey) : '';
+	const label =
+		translated && translated !== entry.labelKey ? translated : (entry.label ?? translated);
+	// A field caption ("Duration:") reads as a command without its colon.
+	return label.replace(/\s*[:：]\s*$/u, '');
+}
+
+/** Each query word with the words it also finds (`picture` finds "Image"). */
+function queryWords(query: string): string[][] {
+	return query
+		.toLowerCase()
+		.split(/\s+/u)
+		.filter(Boolean)
+		.map((word) => [word, ...(COMMAND_SEARCH_SYNONYMS[word] ?? [])]);
+}
+
+/**
+ * Filter the command catalogue by a search query. Every word of the query must appear in the
+ * resolved label, the command's search terms or the tab and group it sits in (with synonyms:
+ * "picture" finds "Insert Image"); exact and leading label matches rank first, a label found
+ * twice is shown once, and at most `limit` results come back. The `resolveLabel` callback is
+ * provided by the binding to translate the key into the current locale's text.
  */
 export function filterCommands(
 	query: string,
 	resolveLabel: (key: string) => string,
 	entries: readonly CommandSearchEntry[] = COMMAND_SEARCH_ENTRIES,
+	limit = COMMAND_SEARCH_LIMIT,
 ): CommandSearchEntry[] {
-	if (!query.trim()) {
+	const phrase = query.trim().toLowerCase();
+	if (!phrase) {
 		return [];
 	}
-	const lowerQuery = query.toLowerCase();
-	return entries.filter((entry) => resolveLabel(entry.labelKey).toLowerCase().includes(lowerQuery));
+	const words = queryWords(phrase);
+	const scored: { entry: CommandSearchEntry; score: number; index: number; label: string }[] = [];
+	entries.forEach((entry, index) => {
+		const label = commandSearchLabel(entry, resolveLabel).toLowerCase();
+		const [tabKey, group] = entry.location ?? ['', ''];
+		const tab = tabKey ? resolveLabel(tabKey).toLowerCase() : '';
+		const terms = [...(entry.keywords ?? []), ...(COMMAND_SEARCH_KEYWORDS[entry.command] ?? [])];
+		const haystack = [label, tab, group.toLowerCase(), ...terms].join(' | ');
+		if (!words.every((alternatives) => alternatives.some((word) => haystack.includes(word)))) {
+			return;
+		}
+		const inLabel = words.every((alternatives) => alternatives.some((w) => label.includes(w)));
+		const score =
+			label === phrase
+				? 0
+				: label.startsWith(phrase)
+					? 1
+					: label.includes(phrase)
+						? 2
+						: inLabel
+							? 3
+							: 4;
+		scored.push({ entry, score, index, label });
+	});
+	scored.sort((a, b) => a.score - b.score || a.index - b.index);
+	const seen = new Set<string>();
+	const results: CommandSearchEntry[] = [];
+	for (const { entry, label } of scored) {
+		if (seen.has(label)) {
+			continue;
+		}
+		seen.add(label);
+		results.push(entry);
+		if (results.length >= limit) {
+			break;
+		}
+	}
+	return results;
 }

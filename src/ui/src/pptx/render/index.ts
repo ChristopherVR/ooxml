@@ -1699,6 +1699,7 @@ export * from './zoom-step';
 // Zoom to Selection: the zoom that fits the selection and the scroll that centres it.
 export * from './zoom-to-selection';
 export * from './command-search';
+export * from './command-search-ribbon';
 export * from './autosave-store';
 // Recovery-snapshot housekeeping (clear, retention) against IndexedDB or the host's store.
 export * from './autosave-maintenance';

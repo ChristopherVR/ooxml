@@ -1,0 +1,76 @@
+import { RIBBON_SEARCH_COMMAND_PREFIX } from '../render/command-search-ribbon';
+import { ribbonTabButtons } from './ribbon-tabs';
+
+/** Frames to wait for a binding to draw the tab a command lives on. */
+const MAX_FRAMES = 30;
+
+/** The pressable part of a ribbon control: its own button, or the one in its shadow root. */
+function pressable(control: HTMLElement): HTMLElement {
+	if (control.matches('button, [role="button"], [role="menuitem"]')) {
+		return control;
+	}
+	return (
+		control.shadowRoot?.querySelector<HTMLElement>('button:not(:disabled)') ??
+		control.querySelector<HTMLElement>('button:not(:disabled)') ??
+		control
+	);
+}
+
+/** Open a collapsed group's popup first, so a drop-down the control opens has an anchor. */
+function openCollapsedGroup(control: HTMLElement): void {
+	const group = control.closest<HTMLElement>('[data-ribbon-group][data-collapsed]');
+	if (!group || group.hasAttribute('data-open')) {
+		return;
+	}
+	(
+		group.shadowRoot?.querySelector<HTMLElement>('.face') ??
+		group.querySelector<HTMLElement>(':scope > [data-pptx-chrome="ribbon-collapse"]')
+	)?.click();
+}
+
+function findControl(root: ParentNode, id: string): HTMLElement | null {
+	return root.querySelector<HTMLElement>(`[data-ribbon-control="${CSS.escape(id)}"]`);
+}
+
+/**
+ * Run a `ribbon:<control id>` search command: select the control's tab through the tab row
+ * (so each binding switches tabs its own way), wait for the tab to be drawn, then press the
+ * control as a click would. Returns false for any other command, so the host routes it.
+ */
+export function runRibbonControl(root: ParentNode, command: string): boolean {
+	if (!command.startsWith(RIBBON_SEARCH_COMMAND_PREFIX)) {
+		return false;
+	}
+	const id = command.slice(RIBBON_SEARCH_COMMAND_PREFIX.length);
+	const tab = id.split('.')[0] ?? '';
+	const view = (root as Node).ownerDocument?.defaultView ?? globalThis.window;
+	const press = (control: HTMLElement): void => {
+		openCollapsedGroup(control);
+		const target = pressable(control);
+		target.focus({ preventScroll: true });
+		target.click();
+	};
+	const existing = findControl(root, id);
+	if (existing && existing.getClientRects().length > 0) {
+		press(existing);
+		return true;
+	}
+	ribbonTabButtons(root)
+		.find((button) => button.dataset['tab'] === tab)
+		?.click();
+	let frames = 0;
+	const wait = (): void => {
+		const control = findControl(root, id);
+		if (control) {
+			press(control);
+		} else if (frames++ < MAX_FRAMES && view) {
+			view.requestAnimationFrame(wait);
+		}
+	};
+	if (view) {
+		view.requestAnimationFrame(wait);
+	} else {
+		wait();
+	}
+	return true;
+}

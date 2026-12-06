@@ -1,4 +1,4 @@
-import { COMMAND_SEARCH_ENTRIES } from 'ooxml-ui/pptx';
+import { CURATED_COMMAND_SEARCH_ENTRIES } from 'ooxml-ui/pptx';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { EditActions } from './editor/editor-edit-ops';
@@ -82,7 +82,8 @@ describe('runTitleBarCommand', () => {
 
 	it('handles every shared catalogue id except the actionless Language entry', () => {
 		const { deps } = make();
-		const unhandled = COMMAND_SEARCH_ENTRIES.filter((entry) => {
+		// `ribbon:` entries run on the ribbon itself, in the shared title bar.
+		const unhandled = CURATED_COMMAND_SEARCH_ENTRIES.filter((entry) => {
 			const probe = make();
 			// A handled id touches at least one dependency; an unknown id touches none.
 			runTitleBarCommand(entry.command, probe.deps);
