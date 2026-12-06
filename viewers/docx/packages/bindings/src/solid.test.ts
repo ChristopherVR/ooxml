@@ -8,7 +8,7 @@ import { WordEditor } from './solid';
 afterEach(() => document.body.replaceChildren());
 
 describe('Solid editor adapter', () => {
-	it('mounts once, reacts to option changes, forwards events, and tears down', () => {
+	it('mounts once, reacts to option changes, forwards events, and tears down', async () => {
 		let dispose!: () => void;
 		const [readOnly, setReadOnly] = createSignal(false);
 		const [className, setClassName] = createSignal('initial');
@@ -46,6 +46,7 @@ describe('Solid editor adapter', () => {
 		const model = createDocument();
 		editor.dispatchEvent(new CustomEvent('document-change', { detail: model }));
 		expect(onDocumentChange).toHaveBeenCalledWith(model);
+		await vi.dynamicImportSettled();
 		dispose();
 		expect(host.querySelector('docx-editor')).toBeNull();
 	});
