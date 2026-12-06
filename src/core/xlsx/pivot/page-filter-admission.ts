@@ -67,7 +67,9 @@ export function assertPageAxisItems(
 			throw new Error('Repeated report column labels are preserved');
 	}
 	if (
-		integer(first(cache, 'cacheFields', NS.x)?.getAttribute('count') ?? null) !== all.length ||
+		// Calculated fields follow the source and date group fields.
+		integer(first(cache, 'cacheFields', NS.x)?.getAttribute('count') ?? null) !==
+			all.length + (pivot.formulaFields?.length ?? 0) + Number(!!pivot.calculatedField) ||
 		integer(cache.getAttribute('recordCount')) !== pivot.records.length ||
 		integer(recordRoot.getAttribute('count')) !== pivot.records.length
 	)

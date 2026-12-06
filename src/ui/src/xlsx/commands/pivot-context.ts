@@ -204,7 +204,7 @@ export function pivotAnalyzeCommands(): Command[] {
 				);
 			},
 			unavailable:
-				'Calculated fields need a PivotTable without groups or custom subtotals, with space for another value field.',
+				'Calculated fields need a PivotTable without custom subtotals, with space for another value field.',
 			run: async (ctx) => (await import('../dialogs/pivot-context')).openCalculatedField(ctx),
 		}),
 		pivotEdit({

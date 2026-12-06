@@ -162,17 +162,23 @@ export const PIVOT_FILTER_STRINGS: Translations = {
 		'Un campo calculado no puede hacer referencia a sí mismo.',
 		'计算字段不能引用自身。',
 	],
-	'Calculated fields need a PivotTable without groups or custom subtotals.': [
-		'Les champs calculés nécessitent un tableau croisé dynamique sans groupes ni sous-totaux personnalisés.',
-		'Berechnete Felder erfordern eine PivotTable ohne Gruppierung und benutzerdefinierte Teilergebnisse.',
-		'Los campos calculados requieren una tabla dinámica sin agrupación ni subtotales personalizados.',
-		'计算字段要求数据透视表没有分组或自定义分类汇总。',
+	'Calculated fields need a PivotTable without custom subtotals.': [
+		'Les champs calculés nécessitent un tableau croisé dynamique sans sous-totaux personnalisés.',
+		'Berechnete Felder erfordern eine PivotTable ohne benutzerdefinierte Teilergebnisse.',
+		'Los campos calculados requieren una tabla dinámica sin subtotales personalizados.',
+		'计算字段要求数据透视表没有自定义分类汇总。',
 	],
-	'Calculated fields need a PivotTable without groups or custom subtotals, with space for another value field.':
+	'Calculated fields need a PivotTable without custom subtotals, with space for another value field.':
 		[
-			'Les champs calculés nécessitent un tableau croisé dynamique sans groupes ni sous-totaux personnalisés, avec de la place pour un autre champ de valeur.',
-			'Berechnete Felder erfordern eine PivotTable ohne Gruppierung und benutzerdefinierte Teilergebnisse, mit Platz für ein weiteres Wertfeld.',
-			'Los campos calculados requieren una tabla dinámica sin agrupación ni subtotales personalizados, con espacio para otro campo de valor.',
-			'计算字段要求数据透视表没有分组或自定义分类汇总，并且还能再添加一个值字段。',
+			'Les champs calculés nécessitent un tableau croisé dynamique sans sous-totaux personnalisés, avec de la place pour un autre champ de valeur.',
+			'Berechnete Felder erfordern eine PivotTable ohne benutzerdefinierte Teilergebnisse, mit Platz für ein weiteres Wertfeld.',
+			'Los campos calculados requieren una tabla dinámica sin subtotales personalizados, con espacio para otro campo de valor.',
+			'计算字段要求数据透视表没有自定义分类汇总，并且还能再添加一个值字段。',
 		],
+	'A calculated field cannot use a grouped field.': [
+		'Un champ calculé ne peut pas utiliser un champ groupé.',
+		'Ein berechnetes Feld kann kein gruppiertes Feld verwenden.',
+		'Un campo calculado no puede usar un campo agrupado.',
+		'计算字段不能使用已分组的字段。',
+	],
 };

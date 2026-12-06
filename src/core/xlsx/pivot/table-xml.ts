@@ -39,7 +39,11 @@ export function pivotTableXml(
 	const rowNames = pivotRowFields(pivot);
 	const rowIdx = rowNames.map((name) => pivot.fields.indexOf(name));
 	const page = pivot.pageFilter ? pivot.fields.indexOf(pivot.pageFilter.field) : -1;
-	const pageItems = page >= 0 ? pivotItems(pivot, pivot.pageFilter!.field) : [];
+	const pageItems: CellValue[] =
+		page >= 0
+			? (groupLabelsOf(pivot, pivot.pageFilter!.field) ??
+				pivotItems(pivot, pivot.pageFilter!.field))
+			: [];
 	const filtered = filteredFields(pivot);
 	const conditions = pivotConditions(pivot);
 	const dateFiltered = pivot.dateFilter !== undefined || conditions.length > 0;

@@ -1,0 +1,242 @@
+{
+	"slicer-both:nuts": {
+		"CatPivot": [
+			[
+				"Category",
+				"Sum of Amount"
+			],
+			[
+				"Nuts",
+				30
+			],
+			[
+				"Grand Total",
+				30
+			]
+		],
+		"RegionPivot": [
+			[
+				"Region",
+				"Sum of Quantity"
+			],
+			[
+				"West",
+				1
+			],
+			[
+				"Grand Total",
+				1
+			]
+		]
+	},
+	"slicer-both:disconnect": {
+		"CatPivot": [
+			[
+				"Category",
+				"Sum of Amount"
+			],
+			[
+				"Nuts",
+				30
+			],
+			[
+				"Grand Total",
+				30
+			]
+		],
+		"RegionPivot": [
+			[
+				"Region",
+				"Sum of Quantity"
+			],
+			[
+				"East",
+				12
+			],
+			[
+				"West",
+				9
+			],
+			[
+				"Grand Total",
+				21
+			]
+		]
+	},
+	"slicer-one:connect": {
+		"CatPivot": [
+			[
+				"Category",
+				"Sum of Amount"
+			],
+			[
+				"Fruit",
+				17
+			],
+			[
+				"Veg",
+				5
+			],
+			[
+				"Grand Total",
+				22
+			]
+		],
+		"RegionPivot": [
+			[
+				"Region",
+				"Sum of Quantity"
+			],
+			[
+				"East",
+				12
+			],
+			[
+				"Grand Total",
+				12
+			]
+		]
+	},
+	"calc-group": [
+		[
+			"Amount",
+			"Sum of Quantity",
+			"Sum of Double"
+		],
+		[
+			"0-9",
+			10,
+			20
+		],
+		[
+			"10-19",
+			7,
+			14
+		],
+		[
+			"20-29",
+			3,
+			6
+		],
+		[
+			"30-39",
+			1,
+			2
+		],
+		[
+			"Grand Total",
+			21,
+			42
+		]
+	],
+	"calc-dates": [
+		[
+			"Years (Date)",
+			"Months (Date)",
+			"Sum of Amount",
+			"Sum of Double"
+		],
+		[
+			"2023",
+			"Nov",
+			10,
+			4
+		],
+		[
+			null,
+			"Dec",
+			20,
+			6
+		],
+		[
+			"2023 Total",
+			null,
+			30,
+			10
+		],
+		[
+			"2024",
+			"Jan",
+			5,
+			8
+		],
+		[
+			null,
+			"Feb",
+			22,
+			22
+		],
+		[
+			null,
+			"Apr",
+			30,
+			2
+		],
+		[
+			"2024 Total",
+			null,
+			57,
+			32
+		],
+		[
+			"Grand Total",
+			null,
+			87,
+			42
+		]
+	],
+	"group-page": [
+		[
+			"Amount",
+			"10-19"
+		],
+		[
+			null,
+			null
+		],
+		[
+			"Category",
+			"Sum of Quantity"
+		],
+		[
+			"Fruit",
+			2
+		],
+		[
+			"Veg",
+			5
+		],
+		[
+			"Grand Total",
+			7
+		]
+	],
+	"group-page:0-9": [
+		[
+			"Amount",
+			"0-9"
+		],
+		[
+			null,
+			null
+		],
+		[
+			"Category",
+			"Sum of Quantity"
+		],
+		[
+			"Fruit",
+			6
+		],
+		[
+			"Veg",
+			4
+		],
+		[
+			"Grand Total",
+			10
+		]
+	],
+	"overlap": "refused: We couldn't insert your PivotTable at the selected location in the sheet \"Summary\" because there's already a PivotTable \"First\" there. Make space and try again.",
+	"overlap:grow": "$A$3:$B$7 $D$3:$D$6 -> $A$3 $D$3:$D$6 (no error)"
+}

@@ -159,11 +159,7 @@ const allNames = (pivot: Pick<PivotTable, 'fields' | 'formulaFields'>) => [
 
 /** Whether the Calculated Field command can add or change a calculated field. */
 export const supportsPivotFormulaField = (pivot: PivotTable): boolean =>
-	!(
-		pivot.dateGroups?.length ||
-		pivot.fieldGroups?.length ||
-		pivot.fieldSubtotals?.some(({ functions }) => functions.length)
-	);
+	!pivot.fieldSubtotals?.some(({ functions }) => functions.length);
 
 /** How a field is written in a calculated field formula: quoted unless it reads as a name. */
 export const pivotFormulaReference = (field: string): string =>
@@ -184,19 +180,15 @@ export const pivotFormulaField = (
 export function validatePivotFormulaFields(
 	pivot: Pick<
 		PivotTable,
-		'fields' | 'formulaFields' | 'calculatedField' | 'dateGroups' | 'fieldGroups' | 'fieldSubtotals'
+		'fields' | 'formulaFields' | 'calculatedField' | 'fieldGroups' | 'fieldSubtotals'
 	>,
 ): void {
 	const list = pivot.formulaFields;
 	if (!list) return;
-	// Group fields would sit between the source and calculated cache fields; custom subtotal
-	// functions would summarize a field that has no records.
-	if (
-		pivot.dateGroups?.length ||
-		pivot.fieldGroups?.length ||
-		pivot.fieldSubtotals?.some(({ functions }) => functions.length)
-	)
-		throw new Error('Calculated fields need a PivotTable without groups or custom subtotals.');
+	// Custom subtotal functions would summarize a field that has no records. Date group fields
+	// sit between the source and calculated cache fields, which the writers keep in order.
+	if (pivot.fieldSubtotals?.some(({ functions }) => functions.length))
+		throw new Error('Calculated fields need a PivotTable without custom subtotals.');
 	const names = allNames(pivot);
 	const upper = names.map((name) => name.toUpperCase());
 	if (
@@ -227,6 +219,17 @@ export function validatePivotFormulaFields(
 		done.add(name);
 	};
 	for (const field of list) visit(field.name);
+	// A number group replaces its field's values by bucket labels before the measures add up.
+	const grouped = new Set((pivot.fieldGroups ?? []).map(({ field }) => field.toUpperCase()));
+	if (
+		grouped.size &&
+		list.some((field) =>
+			[...compilePivotFormula(field.formula, names)!.refs.values()].some((ref) =>
+				grouped.has(ref.toUpperCase()),
+			),
+		)
+	)
+		throw new Error('A calculated field cannot use a grouped field.');
 }
 
 function scalar(value: Value): CellValue {

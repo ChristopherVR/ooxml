@@ -11,7 +11,7 @@ import { pivotItemLabeler } from './item-labels';
 import type { PivotGrid } from './aggregate';
 import { pivotCaptions } from './captions';
 import { resolveDateGroups } from './date-groups';
-import { applyPivotGroups } from './groups';
+import { applyPivotGroups, groupOf, numberGroupLabel, numberGroupLabels } from './groups';
 import { applyGroupItemFilters } from './item-filters';
 import { applyCalculatedItems } from './calculated-items';
 
@@ -82,6 +82,16 @@ function pagedProjection(pivot: PivotTable): PivotTable {
 	if (filter.item === undefined) return pivot;
 	const index = pivot.fields.indexOf(filter.field),
 		key = pivotValueKey(filter.item);
+	const group = groupOf(pivot, filter.field);
+	if (group) {
+		// A grouped report filter shows one group item; an empty one shows nothing to refresh.
+		const records = pivot.records.filter((record) => {
+			const value = record[index];
+			return typeof value === 'number' && numberGroupLabel(group, value) === filter.item;
+		});
+		if (!records.length) throw new Error('The report filter item is missing from the source.');
+		return { ...pivot, records };
+	}
 	const records = pivot.records.filter((record) => pivotValueKey(record[index] ?? null) === key);
 	if (!records.length) throw new Error('The report filter item is missing from the source.');
 	if (JSON.stringify(records[0]![index] ?? null) !== JSON.stringify(filter.item))
@@ -115,6 +125,8 @@ export function readPivotPageFilter(
 	root: XmlElement,
 	fields: string[],
 	shared: CellValue[][],
+	/** The group item labels of a number-grouped field, which its items index instead. */
+	groupLabels: (field: string) => string[] | undefined = () => undefined,
 ): PivotPageFilter | undefined {
 	const list = first(root, 'pageFields', NS.x),
 		location = first(root, 'location', NS.x);
@@ -157,25 +169,27 @@ export function readPivotPageFilter(
 		items.at(-1)?.hasAttribute('x')
 	)
 		throw new Error('Unsupported report field items');
+	const values: CellValue[] = groupLabels(fields[field]!) ?? shared[field]!;
 	const data = items.slice(0, -1).map((item) => {
 		const i = index(item.getAttribute('x'));
-		if (item.hasAttribute('t') || !Number.isInteger(i) || i >= shared[field]!.length)
+		if (item.hasAttribute('t') || !Number.isInteger(i) || i >= values.length)
 			throw new Error('Invalid report cache item');
 		return i;
 	});
-	if (new Set(data).size !== data.length || data.length !== shared[field]!.length)
+	if (new Set(data).size !== data.length || data.length !== values.length)
 		throw new Error('Incomplete report cache items');
 	const item = page.getAttribute('item');
 	if (item === null) return { field: fields[field]! };
 	const selected = index(item);
 	if (!Number.isInteger(selected) || selected >= data.length)
 		throw new Error('Invalid report item selection');
-	return { field: fields[field]!, item: shared[field]![data[selected]!]! };
+	return { field: fields[field]!, item: values[data[selected]!]! };
 }
 /** Stable public item choices retain numeric, boolean, blank and error cache types. */
 export function pivotPageItems(
-	pivot: Pick<PivotTable, 'fields' | 'records'>,
+	pivot: Pick<PivotTable, 'fields' | 'records' | 'fieldGroups'>,
 	field: string,
 ): CellValue[] {
-	return pivotItems(pivot, field);
+	const group = groupOf(pivot, field);
+	return group ? numberGroupLabels(group) : pivotItems(pivot, field);
 }
