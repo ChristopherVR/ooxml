@@ -131,6 +131,18 @@ describe('home menus, colours and numbers', () => {
 		expect(trigger.getAttribute('aria-expanded')).toBe('false');
 	});
 
+	it('gives focus back to the trigger after a mouse pick, not to the body', () => {
+		const host = mount('editing', editingHomeControls());
+		const slot = control(host, 'home.editing.select');
+		const trigger = slot.querySelector('button')!;
+		trigger.click();
+		const row = slot.querySelector<HTMLElement>('[role="menuitem"]')!;
+		expect(document.activeElement).toBe(row);
+		row.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+		expect(trigger.getAttribute('aria-expanded')).toBe('false');
+		expect(document.activeElement).toBe(trigger);
+	});
+
 	it('closes on Escape and on a press outside', () => {
 		const host = mount('editing', editingHomeControls());
 		const slot = control(host, 'home.editing.select');

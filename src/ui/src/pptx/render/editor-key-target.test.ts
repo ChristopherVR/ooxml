@@ -58,6 +58,19 @@ describe('isKeyOwnedByControl', () => {
 		expect(keydown(plain, 'ArrowDown')).toBe(false);
 	});
 
+	it('leaves Delete on a ribbon button to the editor, but not on a menu item', () => {
+		const host = mount(
+			'<div role="toolbar"><div role="tablist"><button role="tab">Home</button></div>' +
+				'<button id="cmd">Bold</button><div role="menu"><button role="menuitem">Cut</button></div></div>',
+		);
+		const command = host.querySelector('#cmd') as HTMLElement;
+		expect(keydown(command, 'Delete')).toBe(false);
+		expect(keydown(command, 'Backspace')).toBe(false);
+		expect(keydown(command, 'ArrowRight')).toBe(true);
+		expect(keydown(host.querySelector('[role="tab"]') as HTMLElement, 'Delete')).toBe(false);
+		expect(keydown(host.querySelector('[role="menuitem"]') as HTMLElement, 'Delete')).toBe(true);
+	});
+
 	it('honours a key another control already claimed', () => {
 		expect(isKeyOwnedByControl({ key: 'ArrowDown', defaultPrevented: true })).toBe(true);
 		expect(isKeyOwnedByControl({ key: 'Escape', defaultPrevented: true })).toBe(true);

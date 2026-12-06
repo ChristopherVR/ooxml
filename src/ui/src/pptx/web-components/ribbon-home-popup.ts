@@ -79,6 +79,10 @@ export function createHomePopup(
 			return;
 		}
 		opened = false;
+		// Hiding the popup with focus inside would drop focus on the body, out of reach of a
+		// binding's viewer-scoped keyboard listener (Delete after Select > Select All). A mouse
+		// pick gives it back to the trigger as quietly as the click that opened the popup took it.
+		const holdsFocus = el.contains(doc.activeElement);
 		el.hidden = true;
 		// The role only exists while open, so a closed popup never matches dialog queries.
 		el.removeAttribute('role');
@@ -86,6 +90,8 @@ export function createHomePopup(
 		listen(false);
 		if (focusTrigger) {
 			trigger.focus();
+		} else if (holdsFocus) {
+			trigger.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
 		}
 		onChange(false);
 	}

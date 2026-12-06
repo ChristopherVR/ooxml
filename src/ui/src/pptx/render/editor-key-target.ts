@@ -94,10 +94,21 @@ export interface ControlKeyEvent {
 	composedPath?: () => EventTarget[];
 }
 
-function hasControlRole(node: unknown): boolean {
+/**
+ * Roles that only move between their items on the arrows: Delete and Backspace pressed on a
+ * ribbon button (inside the tab row or toolbar) still delete the selection, as in PowerPoint,
+ * where a clicked ribbon command leaves the keyboard with the slide.
+ */
+const NAVIGATION_ONLY_ROLES = new Set(['toolbar', 'tablist', 'tab', 'menubar']);
+const DELETE_KEYS = /^(?:Delete|Backspace)$/u;
+
+function hasControlRole(node: unknown, key: string): boolean {
 	const element = node as { getAttribute?: (name: string) => string | null } | null;
 	const role = typeof element?.getAttribute === 'function' ? element.getAttribute('role') : null;
-	return role !== null && CONTROL_ROLES.has(role);
+	if (role === null || !CONTROL_ROLES.has(role)) {
+		return false;
+	}
+	return !(DELETE_KEYS.test(key) && NAVIGATION_ONLY_ROLES.has(role));
 }
 
 /**
@@ -122,11 +133,11 @@ export function isKeyOwnedByControl(event: ControlKeyEvent): boolean {
 	}
 	const path = event.composedPath?.() ?? [];
 	if (path.length > 0) {
-		return path.some(hasControlRole);
+		return path.some((node) => hasControlRole(node, event.key));
 	}
 	let node = event.target as { getAttribute?: unknown; parentElement?: unknown } | null;
 	for (let depth = 0; node && depth < 64; depth++) {
-		if (hasControlRole(node)) {
+		if (hasControlRole(node, event.key)) {
 			return true;
 		}
 		node = node.parentElement as typeof node;
