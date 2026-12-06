@@ -1,6 +1,10 @@
 import {
+	formatValue,
 	hiddenItemKeys,
 	pivotChartTable,
+	pivotConditionPatch,
+	pivotDateFilterField,
+	pivotDateFormat,
 	pivotColumnFields,
 	pivotFilterItems,
 	pivotPageItemLabel,
@@ -16,6 +20,7 @@ import { el, field, select } from './fields';
 import { showDialog } from './frame';
 import { assertPivotEditingAvailable } from '../commands/pivot-availability';
 import { openPivotTable } from './pivots';
+import { dateFilterSection } from './pivot-date-filter';
 
 export interface PivotChartFieldProps {
 	chart: ChartObject;
@@ -45,9 +50,12 @@ export function openPivotFieldFilter(ctx: EditorContext) {
 function openItems(ctx: EditorContext, sheet: number, pivot: PivotTable, initial?: string) {
 	const t = target(ctx);
 	if (!t) return;
-	const fields = [...pivotRowFields(pivot), ...pivotColumnFields(pivot)].filter((name) =>
-		pivot.fields.includes(name),
+	// Source fields and date group fields (`Months (Date)`) take hidden items; date fields and
+	// date group fields also take Date Filters.
+	const fields = [...pivotRowFields(pivot), ...pivotColumnFields(pivot)].filter(
+		(name) => pivot.fields.includes(name) || pivotDateFilterField(pivot, name) !== undefined,
 	);
+	const dates = dateFilterSection(ctx, pivot);
 	const choice = select(
 		ctx,
 		fields.map((name) => [name, name]),
@@ -56,8 +64,11 @@ function openItems(ctx: EditorContext, sheet: number, pivot: PivotTable, initial
 	);
 	const list = el(ctx, 'div');
 	list.setAttribute('role', 'group');
+	const date1904 = t.workbook.date1904;
 	const describe = () => {
 		list.setAttribute('aria-label', choice.value);
+		dates.show(choice.value);
+		const dated = pivot.dateFields?.includes(choice.value) ?? false;
 		const items = pivotFilterItems(pivot, choice.value);
 		const hidden = hiddenItemKeys(pivot, choice.value);
 		if (!items?.length) {
@@ -70,7 +81,11 @@ function openItems(ctx: EditorContext, sheet: number, pivot: PivotTable, initial
 			input.type = 'checkbox';
 			input.checked = !hidden.has(pivotValueKey(value));
 			const name =
-				value === null || value === '' ? ctx.t('(blank)') : String(pivotPageItemLabel(value));
+				value === null || value === ''
+					? ctx.t('(blank)')
+					: dated && typeof value === 'number'
+						? formatValue(value, pivotDateFormat(pivot, choice.value), { date1904 }).text
+						: String(pivotPageItemLabel(value));
 			label.append(input, name);
 			return { label, input, value };
 		});
@@ -84,15 +99,20 @@ function openItems(ctx: EditorContext, sheet: number, pivot: PivotTable, initial
 	return showDialog(ctx, {
 		name: 'pivot-field-filter',
 		heading: 'Filter PivotTable Field',
-		body: [field(ctx, 'Field:', choice), list],
+		body: [field(ctx, 'Field:', choice), ...dates.nodes, list],
 		opened: () => choice.focus(),
 		submit: () => {
 			assertPivotEditingAvailable(ctx);
-			if (!items.length) return true;
+			const date = dates.read();
+			const conditions = date ? pivotConditionPatch(pivot, date.field, date.condition) : undefined;
+			if (!items.length) {
+				if (conditions) t.session.updatePivotTable(sheet, pivot.name, conditions);
+				return true;
+			}
 			const hidden = items.filter(({ input }) => !input.checked).map(({ value }) => value);
 			const filters = (pivot.itemFilters ?? []).filter((entry) => entry.field !== choice.value);
 			if (hidden.length) filters.push({ field: choice.value, hidden });
-			t.session.updatePivotTable(sheet, pivot.name, { itemFilters: filters });
+			t.session.updatePivotTable(sheet, pivot.name, { itemFilters: filters, ...conditions });
 			return true;
 		},
 	});

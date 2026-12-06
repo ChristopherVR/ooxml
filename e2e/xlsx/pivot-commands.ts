@@ -4,6 +4,7 @@ import { clickRibbonControl, editor, ribbon } from './helpers';
 type AnalyzeCommand =
 	| 'refresh'
 	| 'settings'
+	| 'filter-field'
 	| 'field-settings'
 	| 'group-selection'
 	| 'group'

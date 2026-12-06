@@ -79,9 +79,10 @@ Excel options, interactions or visual details in that area are implemented.
    each view keeps its own zoom (`zoomScaleNormal`, `zoomScalePageLayoutView`,
    `zoomScaleSheetLayoutView`), measured with Excel COM. Still missing there are
    native-printer metrics (printing goes through the browser).
-6. Pivots beyond the bounded profiles (calculated items, date filters on row fields, filters on
-   date group items, shared caches with slicers, report captions in other languages; label,
-   value and Top 10 filters, general calculated fields and shared caches are supported),
+6. Pivots beyond the bounded profiles (calculated items, date report filters, shared caches
+   with slicers, report captions in other languages; label, value, Top 10 and Date Filters, date
+   fields on the axes, filters on date group items, general calculated fields and shared caches
+   are supported),
    sparkline style galleries and
    individual source-range editing, Power Query execution, and the drawings the collaboration
    mapping does not share yet (shapes, text boxes, SmartArt, form controls and groups; filters,

@@ -20,6 +20,7 @@ import { SPARKLINE_STRINGS } from './sparklines';
 import { PIVOT_STRINGS } from './pivots';
 import { PIVOT_CONTEXT_STRINGS } from './pivot-context';
 import { PIVOT_FILTER_STRINGS } from './pivot-filters';
+import { PIVOT_DATE_FILTER_STRINGS } from './pivot-date-filters';
 import { PIVOT_FIELDS_STRINGS } from './pivot-fields';
 import { PIVOT_DESIGN_STRINGS } from './pivot-design';
 import { SLICER_STRINGS } from './slicers';
@@ -46,6 +47,7 @@ export const COMMAND_TABLES: readonly Translations[] = [
 	PIVOT_STRINGS,
 	PIVOT_CONTEXT_STRINGS,
 	PIVOT_FILTER_STRINGS,
+	PIVOT_DATE_FILTER_STRINGS,
 	PIVOT_FIELDS_STRINGS,
 	PIVOT_DESIGN_STRINGS,
 	SLICER_STRINGS,

@@ -169,12 +169,18 @@ export const PIVOT_CONTEXT_STRINGS: Translations = {
 		'Análisis y diseño para tablas dinámicas editables de hojas de cálculo',
 		'可编辑工作表数据透视表的分析与设计',
 	],
-	'PivotTable calculated items, date filters on row fields and shared caches with slicers (preserved)':
+	'PivotTable calculated items, date report filters and shared caches with slicers (preserved)': [
+		'Éléments calculés, filtres de rapport sur des dates et caches partagés avec segments des tableaux croisés dynamiques (conservés)',
+		'Berechnete PivotTable-Elemente, Berichtsfilter auf Datumsfeldern und gemeinsame Caches mit Datenschnitten (bleiben erhalten)',
+		'Elementos calculados, filtros de informe de fechas y cachés compartidas con segmentaciones de tablas dinámicas (se conservan)',
+		'保留数据透视表计算项、日期报表筛选器以及带切片器的共享缓存',
+	],
+	'PivotTable date fields on the rows, columns and values, Date Filters and filters on date group items':
 		[
-			'Éléments calculés, filtres de date sur les champs de ligne et caches partagés avec segments des tableaux croisés dynamiques (conservés)',
-			'Berechnete PivotTable-Elemente, Datumsfilter auf Zeilenfeldern und gemeinsame Caches mit Datenschnitten (bleiben erhalten)',
-			'Elementos calculados, filtros de fecha en campos de fila y cachés compartidas con segmentaciones de tablas dinámicas (se conservan)',
-			'保留数据透视表计算项、行字段上的日期筛选器以及带切片器的共享缓存',
+			'Champs de date en ligne, en colonne et en valeur, filtres chronologiques et filtres sur les éléments de groupes de dates des tableaux croisés dynamiques',
+			'PivotTable-Datumsfelder in Zeilen, Spalten und Werten, Datumsfilter und Filter auf Elementen von Datumsgruppen',
+			'Campos de fecha en filas, columnas y valores, filtros de fecha y filtros en elementos de grupos de fechas de tablas dinámicas',
+			'数据透视表行、列和值中的日期字段、日期筛选以及日期分组项上的筛选',
 		],
 	'PivotTable label, value and Top 10 filters, calculated fields and shared caches': [
 		'Filtres d’étiquette, de valeur et Top 10, champs calculés et caches partagés des tableaux croisés dynamiques',

@@ -44,6 +44,7 @@ export const SUPPORTED_FEATURES = [
 	'Recommended PivotTables',
 	'PivotTable Analyze and Design for editable worksheet PivotTables',
 	'PivotTable label, value and Top 10 filters, calculated fields and shared caches',
+	'PivotTable date fields on the rows, columns and values, Date Filters and filters on date group items',
 	'WordArt styles and text transforms',
 	'Worksheet shapes, text boxes, pictures, charts and groups',
 	'Picture and shape formatting, sizing and alternative text',
@@ -76,7 +77,7 @@ export const SUPPORTED_FEATURES = [
 export const UNSUPPORTED_FEATURES = [
 	'Unmodeled PivotTable layouts, grouping, slicers and external data sources (preserved)',
 	'Multiple/dynamic report filters and repeated column captions (preserved)',
-	'PivotTable calculated items, date filters on row fields and shared caches with slicers (preserved)',
+	'PivotTable calculated items, date report filters and shared caches with slicers (preserved)',
 	'Opening .xlsb binary workbooks',
 	'Interactive 3D editing and opening OLE objects in place',
 	'External formula services: CUBE*, WEBSERVICE, STOCKHISTORY, RTD, IMAGE, COPILOT, TRANSLATE and DETECTLANGUAGE',

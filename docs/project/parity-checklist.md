@@ -600,9 +600,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`__fixtures__/generate-excel-pivot-label-value-filters.ps1`,
       `generate-excel-pivot-calculated.ps1`) load with the computed report equal to Excel's cached
       cells and refresh to the same filters, items and axes.
-- [ ] **P1** PivotTables with calculated items, date filters on row fields (date fields on the
-      axes), filters on date group items or shared caches with slicers stay read-only and preserved
-      (`pivot/admission.ts`, `pivot/read.ts`).
+- [ ] **P1** PivotTables with calculated items or shared caches with slicers stay read-only and
+      preserved (`pivot/admission.ts`, `pivot/read.ts`). Closed: date fields on the rows, columns
+      and values (date cache items, the source column's date format on the field and the item
+      cells), Date Filters on a date field on the rows or columns or on the date field of a date
+      group (`pivot/date-condition.ts`: every date kind of ST_PivotFilterType, `x15:pivotFilter
+      useWholeDay`, the periods relative to today evaluated again at each refresh with the
+      session clock) and hidden items on date group fields are read, refreshed, written and
+      edited (Filter PivotTable Field). Evidence: 20 workbooks saved by Excel 16 through COM
+      (`__fixtures__/generate-excel-pivot-date-filters.ps1`, the dynamic ones on 2026-12-06) load
+      with the computed report equal to Excel's cached cells and refresh to the same filters,
+      items and axes; the refreshed and edited files reopen in Excel without repair and Excel's
+      own refresh gives the same cells. Still preserved: a date field as a report filter, a
+      timeline together with a Date Filter on one table, and label filters on date group fields
+      (Excel refuses them through `PivotFilters.Add2`, so they are unmeasured).
 - [x] **P2** Phonetic runs (`rPh`) are dropped from shared strings (`read/shared-strings.ts`).
       Closed: `rPh` runs and `phoneticPr` are read onto the cell (`Cell.phonetic`) and written back
       with the shared string. The guide is not displayed, edited or carried by copy and paste or
