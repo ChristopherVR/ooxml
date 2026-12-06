@@ -191,6 +191,7 @@ describe('UI customisation', () => {
 			'gridlines',
 			'ruler',
 			'layout-view',
+			'macros',
 		];
 		const hidden = (label: string) =>
 			shell(editor).querySelector(`[aria-label="${label}"]`)!.hasAttribute('data-dve-hidden');

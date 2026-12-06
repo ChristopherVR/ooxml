@@ -76,6 +76,7 @@ export type LegacyRibbonLabel =
 	| 'Page thumbnails'
 	| 'Zoom'
 	| 'Layout view'
+	| 'Macros'
 	| 'Print'
 	| 'Insert row above'
 	| 'Insert row below'

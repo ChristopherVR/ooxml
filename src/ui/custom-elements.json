@@ -5555,7 +5555,7 @@
 					"name": "OfficeUiVbaEditor",
 					"tagName": "office-ui-vba-editor",
 					"customElement": true,
-					"description": "`<office-ui-vba-editor>`: the VBA editor window. The Project Explorer and the Properties window on the side, a code pane per opened module (`office-ui-vba-code-pane`), the Immediate window and the error list below, with splitters between them (drag, or arrow keys) and a button that hides the bottom panel. The host owns the project (`project`), the language service (`highlighter`, and each module's `procedures` and `diagnostics`) and the runtime (`running`, `appendImmediate`, and the statements typed in the Immediate window: set `immediateDisabledReason` when there is nothing to run them); the editor reports what the user did (see {@link VBA_EDITOR_EVENTS}). A locked project lists nothing; a read-only one shows its code but changes nothing. Docked by default; `modal` makes it a full-window dialog (for small screens) that keeps Tab inside and closes on Escape. F5 runs, F6 moves between the regions.",
+					"description": "`<office-ui-vba-editor>`: the VBA editor window. The Project Explorer and the Properties window on the side, a code pane per opened module (`office-ui-vba-code-pane`), the Immediate window and the error list below, with splitters between them (drag, or arrow keys) and a button that hides the bottom panel. The host owns the project (`project`), the language service (`highlighter`, and each module's `procedures` and `diagnostics`) and the runtime (`running`, `appendImmediate`, and the statements typed in the Immediate window: set `immediateDisabledReason` when there is nothing to run them); the editor reports what the user did (see {@link VBA_EDITOR_EVENTS}). A locked project lists nothing; a read-only one shows its code but changes nothing. Docked by default; `modal` makes it a full-window dialog (for small screens) that keeps Tab inside and closes on Escape. F5 runs, F6 moves between the regions. `note` is a line the host shows under the toolbar (a read-only project's reason wins).",
 					"attributes": [
 						{
 							"name": "active"
@@ -5568,6 +5568,9 @@
 						},
 						{
 							"name": "modal"
+						},
+						{
+							"name": "note"
 						},
 						{
 							"name": "running"
@@ -5626,6 +5629,13 @@
 						{
 							"kind": "field",
 							"name": "nameError"
+						},
+						{
+							"kind": "field",
+							"name": "note",
+							"type": {
+								"text": "string"
+							}
 						},
 						{
 							"kind": "field",
