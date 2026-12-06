@@ -30,32 +30,16 @@ async function smuggleProject(bytes: Uint8Array, main: string): Promise<Uint8Arr
 	return zip.generateAsync({ type: 'uint8array' });
 }
 
-/** Whether saved package bytes would run the project: a related project under a macro type. */
-async function runnable(
-	bytes: Uint8Array,
-	main: string,
-): Promise<{ macroType: boolean; project: boolean }> {
-	const zip = await JSZip.loadAsync(bytes);
-	const types = await zip.file('[Content_Types].xml')!.async('string');
-	const folder = main.slice(0, main.lastIndexOf('/') + 1);
-	const rels =
-		(await zip.file(`${folder}_rels/${main.slice(folder.length)}.rels`)?.async('string')) ?? '';
-	return {
-		macroType: /macroEnabled/u.test(types),
-		project: rels.includes(VBA_REL) && zip.file(`${folder}vbaProject.bin`) !== null,
-	};
-}
-
 const SHEET_REL = 'http://schemas.microsoft.com/office/2006/relationships/xlMacrosheet';
 const INTL_REL = 'http://schemas.microsoft.com/office/2006/relationships/xlIntlMacrosheet';
 
 /**
  * A macro-free workbook with an Auto_Open Excel 4.0 macro sheet (`xl` or `intl`) and a project
- * relationship (`internal`, or `external` to a loopback URL), neither declared by its type.
+ * relationship (`internal`, or `external` to a loopback URL, or `none`), neither declared by its type.
  */
 async function smuggleMacroSheet(
 	macroSheet: 'xl' | 'intl',
-	project: 'internal' | 'external',
+	project: 'internal' | 'external' | 'none',
 ): Promise<Uint8Array> {
 	const plain = await saveXlsx(createWorkbook({ sheets: ['Sheet1'] }));
 	const zip = await JSZip.loadAsync(
@@ -114,13 +98,24 @@ async function workbookRunnable(bytes: Uint8Array) {
 
 export const cases: readonly SecurityCase[] = [
 	{
-		name: 'a VBA project a workbook does not declare is never saved as runnable, whatever the file name',
+		name: 'a VBA project relationship a workbook does not declare is never saved, whatever the file name',
 		limits: { ms: 8_000, heapMb: 256 },
 		async run() {
+			// An external relationship alone: no part, so only the parsed relationship shows it.
 			const plain = await saveXlsx(createWorkbook({ sheets: ['Sheet1'] }));
-			const bytes = await smuggleProject(plain, 'xl/workbook.xml');
+			const zip = await JSZip.loadAsync(plain);
+			const relsPath = 'xl/_rels/workbook.xml.rels';
+			zip.file(
+				relsPath,
+				(await zip.file(relsPath)!.async('string')).replace(
+					'</Relationships>',
+					`<Relationship Id="rId900" Type="${VBA_REL}" Target="http://127.0.0.1/p.bin" TargetMode="External"/></Relationships>`,
+				),
+			);
+			const bytes = await zip.generateAsync({ type: 'uint8array' });
 			const workbook = await loadWorkbook(bytes, { fileName: 'Book1.xlsm' });
-			return runnable(await saveXlsx(workbook), 'xl/workbook.xml');
+			const { macroType, project } = await workbookRunnable(await saveXlsx(workbook));
+			return { macroType, project };
 		},
 		expected: { macroType: false, project: false },
 	},
@@ -131,13 +126,34 @@ export const cases: readonly SecurityCase[] = [
 			const { handler, data } = await PresentationBuilder.create();
 			const plain = await handler.save(data.slides);
 			handler.dispose();
-			const bytes = await smuggleProject(plain, 'ppt/presentation.xml');
+			// A part without an extension, typed by an override: nothing in its name says VBA.
+			const zip = await JSZip.loadAsync(plain);
+			zip.file('ppt/embeddings/macros', PROJECT);
+			const relsPath = 'ppt/_rels/presentation.xml.rels';
+			zip.file(
+				relsPath,
+				(await zip.file(relsPath)!.async('string')).replace(
+					'</Relationships>',
+					`<Relationship Id="rId900" Type="${VBA_REL}" Target="embeddings/macros"/></Relationships>`,
+				),
+			);
+			zip.file(
+				'[Content_Types].xml',
+				(await zip.file('[Content_Types].xml')!.async('string')).replace(
+					'</Types>',
+					'<Override PartName="/ppt/embeddings/macros" ContentType="application/vnd.ms-office.vbaProject"/></Types>',
+				),
+			);
 			const reader = new PptxHandler();
-			const loaded = await reader.load(bytes.slice().buffer);
-			const saved = await reader.save(loaded.slides, { outputFormat: 'pptm' });
+			const loaded = await reader.load(
+				(await zip.generateAsync({ type: 'uint8array' })).slice().buffer,
+			);
+			const saved = await JSZip.loadAsync(
+				await reader.save(loaded.slides, { outputFormat: 'pptm' }),
+			);
 			reader.dispose();
-			const { project } = await runnable(saved, 'ppt/presentation.xml');
-			return { project };
+			const rels = (await saved.file(relsPath)?.async('string')) ?? '';
+			return { project: rels.includes(VBA_REL) || saved.file('ppt/embeddings/macros') !== null };
 		},
 		expected: { project: false },
 	},
@@ -215,5 +231,40 @@ export const cases: readonly SecurityCase[] = [
 			return { project: rels.includes(VBA_REL) || saved.file('ppt/macros.dat') !== null };
 		},
 		expected: { project: false },
+	},
+	{
+		name: 'adding a VBA project never makes an undeclared Excel 4.0 macro sheet runnable',
+		limits: { ms: 8_000, heapMb: 256 },
+		async run() {
+			const workbook = await loadWorkbook(await smuggleMacroSheet('xl', 'none'));
+			return workbookRunnable(await saveXlsx(workbook, { vbaProject: PROJECT }));
+		},
+		expected: { macroType: true, project: true, macroSheet: false },
+	},
+	{
+		name: 'removing thousands of unreferenced VBA project parts takes linear time',
+		limits: { ms: 3_000, heapMb: 256 },
+		async run() {
+			const parts = new Map<string, string>();
+			const overrides: string[] = [];
+			for (let i = 0; i < 9_000; i++) {
+				parts.set(`xl/p${i}/vbaProject.bin`, '');
+				overrides.push(
+					`<Override PartName="/xl/p${i}/vbaProject.bin" ContentType="application/vnd.ms-office.vbaProject"/>`,
+				);
+			}
+			parts.set(
+				'[Content_Types].xml',
+				`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${overrides.join('')}</Types>`,
+			);
+			parts.set(
+				'_rels/.rels',
+				'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+			);
+			parts.set('xl/workbook.xml', '<workbook/>');
+			const edit = await planVbaProjectEdit(mapPackageReader(parts), null);
+			return edit.removes.size;
+		},
+		expected: 9_000,
 	},
 ];
