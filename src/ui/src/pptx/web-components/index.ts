@@ -3,6 +3,8 @@ import { withOfficeThemeCss } from '../theme/office-css';
 import { definePptxFormatSection } from './format-section';
 import { definePptxSlideClipboard } from './slide-clipboard';
 export { slideClipboardLabels } from './slide-clipboard';
+/** The shared Office zoom slider, for a binding's own status bars (the Slide Sorter's zoom). */
+export { defineZoomSlider } from '../../form/zoom-slider';
 export { ribbonTab, ribbonTabButtons } from './ribbon-tabs';
 export type { PptxUiRibbonTabsElement } from './ribbon-tabs';
 export type { PptxUiSlideClipboardElement } from './slide-clipboard';

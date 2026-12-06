@@ -1,6 +1,6 @@
-import { defineZoomSlider } from 'ooxml-ui/controls';
 import {
 	createSlideSorterController,
+	defineZoomSlider,
 	HIDDEN_SLIDE_ATTRIBUTE,
 	HIDDEN_SLIDE_LABEL_KEY,
 	hiddenSlideCue,
