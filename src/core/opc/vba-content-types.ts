@@ -4,7 +4,14 @@
  * main-part content type of every Office document kind with its macro-enabled and macro-free
  * counterparts (ECMA-376 Part 1, 11.3.10, 12.3.23, 13.3.6). DOM-free and format-neutral.
  */
-export { isMacroRelationshipType, isVbaProjectPartName, mayBeMacroEnabledType } from './vba-sign';
+import { mediaTypeKey } from './vba-sign';
+
+export {
+	isMacroRelationshipType,
+	isVbaProjectPartName,
+	mayBeMacroEnabledType,
+	mediaTypeKey,
+} from './vba-sign';
 
 const MS_RELS = 'http://schemas.microsoft.com/office';
 
@@ -178,16 +185,23 @@ const MAIN_TYPES = (): ReadonlyMap<string, OfficeMainType> =>
 		KINDS.flatMap(([product, kind, free, macro, freeExtension, macroExtension]) => {
 			const shared = { product, kind, macroType: macro, ...(free ? { macroFreeType: free } : {}) };
 			const entries: [string, OfficeMainType][] = [
-				[macro, { ...shared, macroEnabled: true, extension: macroExtension }],
+				[mediaTypeKey(macro), { ...shared, macroEnabled: true, extension: macroExtension }],
 			];
-			if (free) entries.push([free, { ...shared, macroEnabled: false, extension: freeExtension }]);
+			if (free)
+				entries.push([
+					mediaTypeKey(free),
+					{ ...shared, macroEnabled: false, extension: freeExtension },
+				]);
 			return entries;
 		}),
 	));
 
-/** What a main-part content type says about its package; undefined for a type Office does not define. */
+/**
+ * What a main-part content type says about its package (compared as a media type, so case and
+ * parameters do not matter); undefined for a type Office does not define.
+ */
 export const officeMainType = (contentType: string | undefined): OfficeMainType | undefined =>
-	contentType === undefined ? undefined : MAIN_TYPES().get(contentType);
+	contentType === undefined ? undefined : MAIN_TYPES().get(mediaTypeKey(contentType));
 
 /** Whether a main-part content type is one of the macro-enabled Office types. */
 export const isMacroEnabledMainType = (contentType: string | undefined): boolean =>

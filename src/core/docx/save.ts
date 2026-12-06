@@ -396,7 +396,7 @@ export async function saveDocx(
 			env.now,
 		);
 	if (binding) await stripPackageSignatures(zip);
-	if (vbaProject !== undefined) await editVbaLazily(zip, vbaProject, options);
+	if (vbaProject !== undefined) await editVbaLazily(zip, vbaProject, { ...options, mainPart });
 	await mapStrictPackageParts?.(zip, mainPart, 'write');
 	dropAddedFolders(zip, sourceEntries);
 	keepCompressedMedia(zip);

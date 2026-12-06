@@ -25,11 +25,16 @@ export interface VbaLoad {
 
 /**
  * Describes the macros of a package a product is loading. `noun` names the file in the warning
- * ("workbook", "document"): a trusted project is kept on save and never run; a project the content
- * type does not declare is never run nor saved as runnable.
+ * ("workbook", "document") and `mainPart` the main part the product loaded: a trusted project is
+ * kept on save and never run; a project the content type does not declare is never run nor saved
+ * as runnable.
  */
-export async function readVbaForLoad(reader: VbaPackageReader, noun: string): Promise<VbaLoad> {
-	const vba = vbaDescriptor(await inspectVbaPackage(reader));
+export async function readVbaForLoad(
+	reader: VbaPackageReader,
+	noun: string,
+	mainPart?: string,
+): Promise<VbaLoad> {
+	const vba = vbaDescriptor(await inspectVbaPackage(reader, mainPart));
 	if (!vba) return {};
 	if (vba.suspicious)
 		return {

@@ -41,10 +41,10 @@ export interface VbaPackageEdit {
 	readonly writes: ReadonlyMap<string, Uint8Array | string>;
 	readonly removes: ReadonlySet<string>;
 	readonly notices: readonly VbaEditNotice[];
-	/** The main content type after the edit. */
-	readonly mainContentType: string;
-	/** The file extension (no dot) the edited package should carry. */
-	readonly extension: string;
+	/** The main content type after the edit; absent when the package has no Office main part. */
+	readonly mainContentType?: string;
+	/** The file extension (no dot) the edited package should carry, when the main type gives one. */
+	readonly extension?: string;
 }
 
 export type VbaPackageErrorCode =
@@ -75,6 +75,12 @@ export interface VbaEditOptions extends VbaEditLimits {
 	 * original part to keep it. Ignored for the other products and for a removal.
 	 */
 	wordVbaData?: Uint8Array | string;
+	/**
+	 * The main part the product loaded, when it may differ from the package's (see
+	 * `inspectVbaPackage`): a removal takes the project rels out of this part, and a project is
+	 * never added to a part that is not the package's main part.
+	 */
+	mainPart?: string;
 }
 
 export const DEFAULT_MAX_PROJECT_BYTES = 64 * 1024 * 1024;

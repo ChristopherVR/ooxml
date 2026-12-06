@@ -4,7 +4,7 @@ import { readMailMergeSettings } from './mail-merge/settings';
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import { declaredEntrySize, openZip } from '../opc/zip-limits';
 import { inspectPackageSignatures } from '../opc/signature/package';
-import { readShownVba } from '../opc/vba-sign';
+import { hasUntrustedVbaProject, readShownVba } from '../opc/vba-sign';
 import type { VbaDescriptor } from '../opc/vba-part';
 import { resolveDocxLimits } from './package-limits';
 import { PasswordRequiredError } from '../crypto/errors';
@@ -175,6 +175,7 @@ export async function readPackage(
 	// The macros are read (and `opc/vba` loaded) only when there is a sign of them, so a plain
 	// document parses and downloads nothing more.
 	const vba = await readShownVba(
+		mainPart,
 		contentTypeForPart(drawings.contentTypes, mainPart),
 		drawings.rels.values(),
 		mediaParts,
@@ -456,13 +457,8 @@ export async function readPackage(
 		...(strict ? { strict: true } : {}),
 		zipLimits: limits.zip,
 		sourceXml,
-		// A related (or unresolved) project the package does not trust is removed by every save; a
-		// stray part nothing relates to is inert and kept, like any other unknown part.
-		...(vba.vba &&
-		!vba.vba.trusted &&
-		(vba.vba.hasProject || vba.vba.suspicion.includes('unresolved-project'))
-			? { untrustedVba: true as const }
-			: {}),
+		// A related (or unresolved) project the package does not trust is removed by every save.
+		...(hasUntrustedVbaProject(vba.vba) ? { untrustedVba: true as const } : {}),
 		...(document instanceof LiteDocument
 			? {}
 			: { sourceDocument: { ref: new WeakRef(document), serialize: buildXml } }),

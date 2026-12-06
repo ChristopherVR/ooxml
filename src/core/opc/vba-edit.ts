@@ -51,9 +51,10 @@ export async function planVbaProjectEdit(
 	const dataBytes = typeof data === 'string' ? data.length : (data?.byteLength ?? 0);
 	if ((project && project.byteLength > maxBytes) || dataBytes > maxBytes)
 		throw new VbaPackageError('project-too-large', `The VBA project is over ${maxBytes} bytes.`);
-	const info = await inspectVbaPackage(reader);
+	const info = await inspectVbaPackage(reader, options.mainPart);
 	const main = officeMainType(info.mainContentType);
-	if (!info.mainPart || !main)
+	// Taking macros out needs no main type: a package Office would not open still loses them.
+	if (project && (!info.mainPart || !main || !info.isPackageMain))
 		throw new VbaPackageError('not-office-package', 'The package has no Office main part.');
 	const index = new PackageNameIndex(reader.names);
 	const plan = new PlanBuilder(reader, index, await readContentTypes(reader));
@@ -64,19 +65,21 @@ export async function planVbaProjectEdit(
 	for (const item of info.signatureParts) plan.remove(item);
 	if (info.signatureParts.length) plan.notice('signatures-removed');
 	const mainContentType = project
-		? await putProject(plan, info, main, project, data)
+		? await putProject(plan, info, main!, project, data)
 		: await takeProject(plan, info, main);
-	if (mainContentType !== info.mainContentType) plan.setType(info.mainPart, mainContentType);
+	if (info.mainPart && mainContentType && mainContentType !== info.mainContentType)
+		plan.setType(info.mainPart, mainContentType);
 	if (plan.typesChanged) {
 		const item = index.find(CONTENT_TYPES_ITEM) ?? CONTENT_TYPES_ITEM;
 		plan.writes.set(item, buildContentTypesXml(plan.types));
 	}
+	const extension = officeMainType(mainContentType)?.extension ?? main?.extension;
 	return {
 		writes: plan.writes,
 		removes: plan.removes,
 		notices: plan.notices,
-		mainContentType,
-		extension: officeMainType(mainContentType)?.extension ?? main.extension,
+		...(mainContentType ? { mainContentType } : {}),
+		...(extension ? { extension } : {}),
 	};
 }
 
@@ -164,34 +167,35 @@ async function putProject(
 async function takeProject(
 	plan: PlanBuilder,
 	info: VbaPackageInfo,
-	main: OfficeMainType,
-): Promise<string> {
-	const mainPart = info.mainPart!;
+	main: OfficeMainType | undefined,
+): Promise<string | undefined> {
+	const mainPart = info.mainPart;
 	const projectItems: string[] = [];
-	for (const { relationship, target } of await readPartRelationships(
-		plan.reader,
-		plan.index,
-		mainPart,
-	)) {
+	for (const { relationship, target } of mainPart
+		? await readPartRelationships(plan.reader, plan.index, mainPart)
+		: []) {
 		const item = plan.index.find(target);
 		if (isProjectRelationship(relationship) && item) projectItems.push(item);
 	}
 	for (const item of [...projectItems, ...info.dataParts]) plan.remove(item);
 	if (projectItems.length) plan.notice('project-removed');
-	await plan.relink(mainPart, isProjectRelationship);
-	// A `.bin` default that typed the project goes too, unless another item still relies on it.
-	if (plan.types.defaults.get('bin') === VBA_CONTENT_TYPES.vbaProject) {
-		const overridden = new Set([...plan.types.overrides.keys()].map(partNameKey));
-		const relies = plan.reader.names.some(
-			(name) =>
-				/\.bin$/i.test(name) && !plan.removes.has(name) && !overridden.has(partNameKey(name)),
-		);
-		if (!relies) {
-			plan.types.defaults.delete('bin');
+	if (mainPart) await plan.relink(mainPart, isProjectRelationship);
+	// A default that typed the project (`.bin`, or any other extension) goes too, unless another
+	// item still relies on it. One pass over the items, so many defaults cost no more.
+	const overridden = new Set([...plan.types.overrides.keys()].map(partNameKey));
+	const inUse = new Set<string>();
+	for (const name of plan.reader.names) {
+		const key = partNameKey(name);
+		const dot = key.lastIndexOf('.');
+		if (dot > key.lastIndexOf('/') && !plan.removes.has(name) && !overridden.has(key))
+			inUse.add(key.slice(dot + 1));
+	}
+	for (const [extension, type] of [...plan.types.defaults])
+		if (type === VBA_CONTENT_TYPES.vbaProject && !inUse.has(extension)) {
+			plan.types.defaults.delete(extension);
 			plan.typesChanged = true;
 		}
-	}
-	if (!main.macroEnabled) return info.mainContentType!;
+	if (!main?.macroEnabled) return info.mainContentType;
 	if (!main.macroFreeType) {
 		plan.notice('kept-macro-enabled-add-in');
 		return main.macroType;

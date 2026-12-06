@@ -34,13 +34,16 @@ export interface VbaPackageReader {
 }
 
 /**
- * Why a VBA project is not trusted as runnable: `not-macro-enabled` (the package carries a project
+ * Why a VBA project is not trusted as runnable: `main-part-mismatch` (the part the product loaded
+ * is not the package's one main part: the relationship to it is missing, external, ambiguous or
+ * names an absent part), `not-macro-enabled` (the package carries a project
  * or macro sheets but its main content type does not advertise macros), `unreferenced-project` (a
  * project part the main part does not relate to), `multiple-projects` (more than one project
  * relationship; [MS-OFFMACRO2] allows at most one), `unresolved-project` (a project relationship
  * that is external or names no part), `malformed-relationships` (relationships that do not parse).
  */
 export type VbaSuspicion =
+	| 'main-part-mismatch'
 	| 'not-macro-enabled'
 	| 'unreferenced-project'
 	| 'multiple-projects'
@@ -76,8 +79,10 @@ export interface VbaDescriptor {
 /** Everything {@link inspectVbaPackage} learns about a package's macros. */
 export interface VbaPackageInfo extends VbaDescriptor {
 	readonly product?: OfficeProduct;
-	/** The main part's ZIP item name. */
+	/** The main part's ZIP item name: the part the product loaded, when it names one. */
 	readonly mainPart?: string;
+	/** {@link mainPart} is the package's one main part (only then can its macros be trusted). */
+	readonly isPackageMain: boolean;
 	readonly mainContentType?: string;
 	/** Id of the main part's relationship to the project. */
 	readonly projectRelationshipId?: string;
@@ -135,14 +140,21 @@ export async function readPartRelationships(
 /** Most projects whose related parts are read; [MS-OFFMACRO2] allows one. */
 const MAX_PROJECTS = 16;
 
-/** The main part of a package (the `officeDocument` target of `_rels/.rels`), if any. */
+/**
+ * The main part of a package: the target of its one `officeDocument` (or Visio `document`)
+ * relationship, when that relationship is internal and the part is present. A package with no such
+ * relationship, more than one, or one to an absent or external part has none, so nothing in it is
+ * macro-enabled.
+ */
 export async function findMainPart(
 	reader: VbaPackageReader,
 	index: PackageNameIndex,
 ): Promise<string | undefined> {
-	for (const { relationship, target } of await readPartRelationships(reader, index, ''))
-		if (MAIN_PART_RELATIONSHIPS.has(relationship.type)) return index.find(target) ?? target;
-	return undefined;
+	const mains = (await readPartRelationships(reader, index, '', true)).filter(({ relationship }) =>
+		MAIN_PART_RELATIONSHIPS.has(relationship.type),
+	);
+	const target = mains.length === 1 ? mains[0]!.target : '';
+	return target ? index.find(target) : undefined;
 }
 
 export async function readContentTypes(reader: VbaPackageReader): Promise<ContentTypes> {
@@ -150,14 +162,32 @@ export async function readContentTypes(reader: VbaPackageReader): Promise<Conten
 	return parseContentTypes(item ? await reader.text(item) : undefined);
 }
 
-/** Reads the macros of a package: its VBA project, the parts related to it and what to trust. */
-export async function inspectVbaPackage(reader: VbaPackageReader): Promise<VbaPackageInfo> {
+/**
+ * Reads the macros of a package: its VBA project, the parts related to it and what to trust.
+ * `loadedPart` is the main part the product actually loaded (`xl/workbook.xml` when a loader falls
+ * back to it); its macros are trusted only when it is the package's main part, so a save never
+ * keeps a project on the strength of another part's content type.
+ */
+export async function inspectVbaPackage(
+	reader: VbaPackageReader,
+	loadedPart?: string,
+): Promise<VbaPackageInfo> {
 	const index = new PackageNameIndex(reader.names);
 	const types = await readContentTypes(reader);
-	const mainPart = await findMainPart(reader, index);
+	let malformed = false;
+	let packageMain: string | undefined;
+	try {
+		packageMain = await findMainPart(reader, index);
+	} catch {
+		malformed = true;
+	}
+	const mainPart = loadedPart === undefined ? packageMain : index.find(loadedPart);
+	const isPackageMain =
+		mainPart !== undefined &&
+		packageMain !== undefined &&
+		partNameKey(mainPart) === partNameKey(packageMain);
 	const mainContentType = mainPart ? contentTypeForPart(types, mainPart) : undefined;
 	const main = officeMainType(mainContentType);
-	let malformed = false;
 	// Relationships that do not parse make the macros untrusted rather than the load fail.
 	const relationshipsOf = async (part: string) => {
 		try {
@@ -195,13 +225,14 @@ export async function inspectVbaPackage(reader: VbaPackageReader): Promise<VbaPa
 			(isVbaProjectPartName(name) ||
 				types.overrides.get(`/${name}`) === VBA_CONTENT_TYPES.vbaProject),
 	);
-	const macroEnabled = main?.macroEnabled === true;
+	const macroEnabled = isPackageMain && main?.macroEnabled === true;
 	const hasMacros =
 		projects.length > 0 ||
 		macroSheetParts.length > 0 ||
 		unreferencedProjects.length > 0 ||
 		unresolved > 0;
 	const suspicion: VbaSuspicion[] = [];
+	if (hasMacros && !isPackageMain) suspicion.push('main-part-mismatch');
 	if (hasMacros && !macroEnabled) suspicion.push('not-macro-enabled');
 	if (unreferencedProjects.length) suspicion.push('unreferenced-project');
 	if (projects.length > 1) suspicion.push('multiple-projects');
@@ -217,6 +248,7 @@ export async function inspectVbaPackage(reader: VbaPackageReader): Promise<VbaPa
 		macroSheets: macroSheetParts.length > 0,
 		...(main ? { kind: main.kind, product: main.product } : {}),
 		...(mainPart ? { mainPart } : {}),
+		isPackageMain,
 		...(mainContentType ? { mainContentType } : {}),
 		signed: signatureParts.length > 0,
 		suspicious: suspicion.length > 0,

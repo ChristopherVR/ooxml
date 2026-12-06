@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { refuseUntrustedVisioVba } from './vba';
 import { buildXml, elements, parseXml } from '../xml/index';
 import { writeEditedPackage } from './edit-package';
 import { operationStep, withOperationMemory } from './memory-budget';
@@ -111,6 +112,7 @@ async function convertVsdxToTemplateWith(
 		}
 		zip.file(path, new Uint8Array(await pkg.readBytes(path)), { createFolders: false });
 	}
+	await refuseUntrustedVisioVba(pkg, mainType, documentPart);
 	await visioXml(pkg, documentPart, 'VisioDocument');
 
 	const signatureRemoved = await stripVisioSignatures(zip);

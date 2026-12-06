@@ -3,9 +3,10 @@
  * package's own limits. The project is described and kept, never parsed or run; the inspection is
  * loaded only for a package that shows a sign of macros.
  */
-import { readShownVba } from '../opc/vba-sign';
+import { hasUntrustedVbaProject, readShownVba } from '../opc/vba-sign';
 import type { VbaLoad } from '../opc/vba-product';
 import { VisioPackage, type VisioPackageLimits } from './package';
+import { fail } from './package-common';
 
 /** The macros of a package whose main part has `mainType`, and the warning a load shows. */
 export async function readVisioVba(
@@ -14,7 +15,31 @@ export async function readVisioVba(
 	documentPart: string,
 ): Promise<VbaLoad> {
 	const rels = (await pkg.relationships(documentPart)).values();
-	return readShownVba(mainType, rels, pkg.paths(), (vba) => vba.bytesPackageReader(pkg), 'drawing');
+	return readShownVba(
+		documentPart,
+		mainType,
+		rels,
+		pkg.paths(),
+		(vba) => vba.bytesPackageReader(pkg),
+		'drawing',
+	);
+}
+
+/**
+ * Refuses to edit or convert a drawing whose VBA project it does not trust (see
+ * `hasUntrustedVbaProject`): such a project is never carried into a saved package. The caller
+ * removes it first with `vbaProject: null`.
+ */
+export async function refuseUntrustedVisioVba(
+	pkg: VisioPackage,
+	mainType: string,
+	documentPart: string,
+): Promise<void> {
+	if (hasUntrustedVbaProject((await readVisioVba(pkg, mainType, documentPart)).vba))
+		fail(
+			'UNSUPPORTED_EDIT_PACKAGE',
+			'The package has a VBA project it does not trust; remove it (vbaProject: null) first.',
+		);
 }
 
 /** The bytes of a drawing's VBA project, if it has one, read under the package limits. */

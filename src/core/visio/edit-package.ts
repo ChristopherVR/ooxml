@@ -13,6 +13,7 @@ import {
 	STENCIL_MACRO_MAIN,
 } from './package-kind';
 import { isVbaProjectPartName } from '../opc/vba-sign';
+import { refuseUntrustedVisioVba } from './vba';
 import { isSignaturePart } from '../opc/signature/index';
 import { related, indexedPart, visioXml } from './parts';
 import { attribute, children } from './sheet';
@@ -128,6 +129,9 @@ export async function openEditablePackage(
 		// Package-owned buffers are immutable; callers only replace entries via parts.set().
 		parts.set(path, await pkg.readBytes(path));
 	}
+	// A project the drawing does not trust (related from another part, one of several, unresolved)
+	// is never carried byte for byte into the saved package.
+	await refuseUntrustedVisioVba(pkg, mainType, documentPart);
 	const archiveIndex = tryIndexZipArchive(bytes, {
 		maxInputBytes: limits.maxInputBytes,
 		maxEntries: limits.maxEntries,
