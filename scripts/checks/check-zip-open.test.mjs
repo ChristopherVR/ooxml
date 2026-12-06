@@ -64,6 +64,15 @@ test('in a git work tree, skips what git ignores and still reads untracked sourc
 	assert.deepEqual(findRawZipOpens(root), ['viewers/visio/src/new-reader.ts:1']);
 });
 
+test('skips temporary core build configs while still scanning their sources', (t) => {
+	const root = fixture(t, {
+		'src/core/tsup.config.bundled_ckon15vszq.mjs': RAW,
+		'src/core/tsup.pptx-editor.config.bundled_ckon15vszq.mjs': RAW,
+		'src/core/tsup.config.ts': RAW,
+	});
+	assert.deepEqual(findRawZipOpens(root), ['src/core/tsup.config.ts:1']);
+});
+
 test('reports opens the file layout or spelling would otherwise hide', (t) => {
 	const computed = "import JSZip from 'jszip';\nconst open = name();\nJSZip[open](b);\n";
 	const root = fixture(t, {

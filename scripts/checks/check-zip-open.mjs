@@ -29,6 +29,7 @@ const NOT_SHIPPED_PATH = new RegExp(
 		')',
 );
 const TEST_ONLY_FILE = /\.(?:test|spec|test-util)\.[^/]+$/;
+const TRANSIENT_CORE_CONFIG = /^src\/core\/tsup(?:\.[a-z-]+)?\.config\.bundled_[a-z0-9]+\.mjs$/;
 /** Test helpers outside a test folder, each imported by tests alone. */
 const TEST_ONLY_PATHS = new Set(['src/core/xlsx/write/mini-package-fixtures.ts']);
 const SOURCE = /\.(?:[cm]?[jt]s|[jt]sx|svelte|vue)$/;
@@ -69,7 +70,12 @@ function* shippedFiles(root, directory, ignored) {
 				!ignored.has(`${name}/`)
 			)
 				yield* shippedFiles(root, path, ignored);
-		} else if (SOURCE.test(entry.name) && !TEST_ONLY_FILE.test(entry.name) && !ignored.has(name))
+		} else if (
+			SOURCE.test(entry.name) &&
+			!TEST_ONLY_FILE.test(entry.name) &&
+			!TRANSIENT_CORE_CONFIG.test(name) &&
+			!ignored.has(name)
+		)
 			yield name;
 	}
 }
