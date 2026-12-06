@@ -194,7 +194,13 @@ export function adaptTable(
 	) => LayoutParagraph,
 	parentLayout?: NonNullable<Table['layout']>,
 ): LayoutTable {
-	const grid = fixedTableGrid(table)?.map(twipsToPx);
+	const fixedGrid = fixedTableGrid(table);
+	const grid = fixedGrid?.map(twipsToPx);
+	// A percentage table width sized the grid for the nominal text column; flow rescales it.
+	const fixedWidthFraction =
+		table.layout === 'fixed' && table.widthPercent !== undefined && fixedGrid !== table.grid
+			? table.widthPercent
+			: undefined;
 	const rowOverrides = table.rows.map((_, index) => table.rowProperties?.[index]?.tableOverrides);
 	const layoutFor = (index: number) => rowOverrides[index]?.layout ?? table.layout;
 	const autofit = table.rows.some((_, index) => layoutFor(index) === 'autofit');
@@ -500,6 +506,7 @@ export function adaptTable(
 		kind: 'table',
 		id: table.id,
 		...(grid ? { widthPx: grid.reduce((sum, width) => sum + width, 0) } : {}),
+		...(fixedWidthFraction !== undefined ? { fixedWidthFraction } : {}),
 		...(effectiveIndentPx ? { indentPx: effectiveIndentPx } : {}),
 		...(alignFirstCellText ? { alignFirstCellText: true } : {}),
 		...(level.alignment ? { alignment: level.alignment } : {}),

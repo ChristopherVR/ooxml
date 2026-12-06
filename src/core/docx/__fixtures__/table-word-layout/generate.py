@@ -1,5 +1,6 @@
 # Generates the table layout fixtures (minimal WordprocessingML packages) measured against Word 16.
 # `python generate.py [prefix...]` writes them to ./fixtures; `word-pdf.ps1` exports each with Word.
+# w28 and w29 are w14 and w15 moved to A4 with 1800/1000-twip side margins.
 import sys, zipfile
 from pathlib import Path
 
@@ -322,3 +323,28 @@ write('x02-shade-borderless', table(shrows('')).replace(ALL_BORDERS, ''))
 write('x03-shade-rotated', table(shrows('<w:textDirection w:val="btLr"/>', '<w:vMerge/><w:textDirection w:val="btLr"/>')))
 write('x04-shade-rotated-borderless', table(shrows('<w:textDirection w:val="tbRl"/>', '<w:vMerge/><w:textDirection w:val="tbRl"/>')).replace(ALL_BORDERS, ''))
 write('x05-shade-thick', table(shrows('')).replace(ALL_BORDERS, thick))
+# percentage tcW in fixed tables
+def pct_cells(vals, prefix='a'):
+    return row([cell(f'{prefix}{j}').replace('w:w="3120" w:type="dxa"', f'w:w="{v}" w:type="pct"') for j, v in enumerate(vals)])
+def pct_table(vals, tblw=None, grid=(1800, 2400, 3000), rows=None):
+    t = table(rows or [pct_cells(vals)], grid=grid)
+    return t.replace('<w:tblW w:w="0" w:type="auto"/>', tblw) if tblw else t
+write('w10-pct-500', pct_table((500,) * 3))
+write('w11-pct-2000', pct_table((2000,) * 3))
+write('w12-pct-mixed', pct_table((500, 1000, 2500)))
+write('w13-pct-tblw-dxa', pct_table((1000,) * 3, '<w:tblW w:w="7200" w:type="dxa"/>'))
+write('w14-pct-tblw-pct', pct_table((1000,) * 3, '<w:tblW w:w="5000" w:type="pct"/>'))
+write('w15-pct-tblw-pct-2500', pct_table((1000,) * 3, '<w:tblW w:w="2500" w:type="pct"/>'))
+write('w16-pct-tblw-dxa-mixed', pct_table((500, 1000, 2500), '<w:tblW w:w="7200" w:type="dxa"/>'))
+write('w17-pct-percent-sign', table([row([cell(f'a{j}').replace('w:w="3120" w:type="dxa"', 'w:w="20%" w:type="pct"') for j in range(3)])], grid=(1800, 2400, 3000)))
+write('w18-pct-1667', pct_table((1667,) * 3))
+write('w19-pct-one-col', pct_table((1000, 0, 0)).replace('w:w="0" w:type="pct"', 'w:w="2400" w:type="dxa"', 1).replace('w:w="0" w:type="pct"', 'w:w="3000" w:type="dxa"'))
+write('w20-pct-5000-all', pct_table((5000,) * 3))
+mar = lambda m: f'<w:tblCellMar><w:left w:w="{m}" w:type="dxa"/><w:right w:w="{m}" w:type="dxa"/></w:tblCellMar>'
+write('w21-pct-100-mar0', table([pct_cells((5000,) * 3)], grid=(1800, 2400, 3000), post=mar(0)))
+write('w22-pct-100-mar360', table([pct_cells((5000,) * 3)], grid=(1800, 2400, 3000), post=mar(360)))
+write('w23-pct-10-mar360', table([pct_cells((500,) * 3)], grid=(1800, 2400, 3000), post=mar(360)))
+write('w24-pct-100-noborders', pct_table((5000,) * 3).replace(ALL_BORDERS, ''))
+write('w25-pct-two-rows', table([pct_cells((500, 1000, 2500)), pct_cells((2500, 1000, 500), 'b')], grid=(1800, 2400, 3000)))
+write('w26-pct-sum-over', pct_table((2000, 2000, 2000), '<w:tblW w:w="7200" w:type="dxa"/>'))
+write('w27-pct-and-dxa-sum-over', pct_table((3000, 3000, 0)).replace('w:w="0" w:type="pct"', 'w:w="2400" w:type="dxa"'))

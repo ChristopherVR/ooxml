@@ -46,4 +46,65 @@ describe('fixedTableGrid', () => {
 			fixedTableGrid({ grid: [3120, 3120, 3120].map(twips), layout: 'autofit', rows }),
 		).toEqual([3120, 3120, 3120]);
 	});
+
+	describe('percentage cell widths', () => {
+		const pct = (...values: number[]) =>
+			values.map((value) => cell(undefined, { widthPercent: value }));
+		const grid = [1800, 2400, 3000];
+		const near = (actual: readonly number[] | undefined, expected: number[]) => {
+			expect(actual).toHaveLength(expected.length);
+			actual!.forEach((width, index) =>
+				expect(Math.abs(width - expected[index]!)).toBeLessThanOrEqual(4),
+			);
+		};
+
+		it('w03/w10/w12: a table sized only by percentages makes its smallest share 236 twips', () => {
+			near(fixed([pct(0.2, 0.2, 0.2)], grid), [394, 394, 394]);
+			near(fixed([pct(0.1, 0.1, 0.1)], grid), [788, 786, 786]);
+			near(fixed([pct(0.1, 0.2, 0.5)], grid), [296, 590, 1474]);
+		});
+
+		it('w11/w20/w22: no column is narrower than both cell margins and 20 twips', () => {
+			near(fixed([pct(0.4, 0.4, 0.4)], grid), [236, 236, 236]);
+			near(fixed([pct(1, 1, 1)], grid), [236, 236, 236]);
+			const margins = { left: twips(360), right: twips(360) };
+			near(fixed([pct(1, 1, 1)], grid, { cellMargins: margins }), [740, 740, 740]);
+		});
+
+		it('w13/w16/w26: a table width shares out, growing short shares and cutting long ones', () => {
+			const own = { widthTwips: twips(7200) };
+			near(fixed([pct(0.2, 0.2, 0.2)], grid, own), [2400, 2400, 2400]);
+			near(fixed([pct(0.1, 0.2, 0.5)], grid, own), [900, 1800, 4500]);
+			near(fixed([pct(0.4, 0.4, 0.4)], grid, own), [2880, 2880, 1440]);
+		});
+
+		it('w14/w15: a percentage table width is of the text column less the outer strokes', () => {
+			near(fixed([pct(0.2, 0.2, 0.2)], grid, { widthPercent: 1 }), [3117, 3117, 3117]);
+			near(fixed([pct(0.2, 0.2, 0.2)], grid, { widthPercent: 0.5 }), [1558, 1558, 1558]);
+		});
+
+		it('w19/w27: columns in twips keep their width unless the shares leave no room', () => {
+			near(
+				fixed([[cell(undefined, { widthPercent: 0.2 }), cell(2400), cell(3000)]], grid),
+				[1350, 2400, 3000],
+			);
+			near(
+				fixed(
+					[
+						[
+							cell(undefined, { widthPercent: 0.6 }),
+							cell(undefined, { widthPercent: 0.6 }),
+							cell(2400),
+						],
+					],
+					grid,
+				),
+				[5470, 3646, 236],
+			);
+		});
+
+		it('w25: each column takes its widest share across the rows', () => {
+			near(fixed([pct(0.1, 0.2, 0.5), pct(0.5, 0.2, 0.1)], grid), [590, 236, 354]);
+		});
+	});
 });

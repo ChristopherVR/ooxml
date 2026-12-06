@@ -1,3 +1,4 @@
+import { percentFixedGrid } from './fixed-grid-percent';
 import type { Table } from './model';
 import { twips } from './units';
 
@@ -6,11 +7,19 @@ import { twips } from './units';
  * the cells' `w:tcW` when they disagree with `w:tblGrid`: each column takes the widest single cell
  * in it, a spanning cell widens its last column to reach its own width, and a column no cell sizes
  * keeps its grid width. Continuation cells of a vertical merge do not count, and a table with its
- * own `w:tblW` keeps the grid (measured, `table-word-layout` s25 and w01-w08).
+ * own `w:tblW` keeps the grid (measured, `table-word-layout` s25 and w01-w08). Percentage cell
+ * widths follow `percentFixedGrid`, and `textColumnTwips` sizes a percentage table width.
  */
-export function fixedTableGrid(table: Pick<Table, 'grid' | 'layout' | 'widthTwips' | 'rows'>) {
+export function fixedTableGrid(
+	table: Pick<Table, 'grid' | 'layout' | 'widthTwips' | 'widthPercent' | 'rows' | 'cellMargins'>,
+	textColumnTwips?: number,
+) {
 	const grid = table.grid;
-	if (!grid?.length || table.layout !== 'fixed' || table.widthTwips) return grid;
+	if (!grid?.length || table.layout !== 'fixed') return grid;
+	if (table.widthTwips || table.widthPercent !== undefined) {
+		const percent = percentFixedGrid(table, [], textColumnTwips);
+		return percent ? percent.map(twips) : grid;
+	}
 	const columns: (number | undefined)[] = grid.map(() => undefined);
 	const spans: { start: number; span: number; width: number }[] = [];
 	for (const row of table.rows) {
@@ -25,6 +34,8 @@ export function fixedTableGrid(table: Pick<Table, 'grid' | 'layout' | 'widthTwip
 			start += span;
 		}
 	}
+	const percent = percentFixedGrid(table, columns, textColumnTwips);
+	if (percent) return percent.map(twips);
 	const widthOf = (index: number) => columns[index] ?? grid[index]!;
 	for (const { start, span, width } of spans) {
 		const last = start + span - 1;

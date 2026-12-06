@@ -219,6 +219,29 @@ function tableRange(table: Table, measurer: TextMeasurer, note: (message: string
 	};
 }
 
+/** Word's half outer strokes (0.5 pt rules) inside a percentage table width, in pixels. */
+const PERCENT_TABLE_STROKES_PX = 8 * TWIP_PX;
+
+/** A fixed percentage-width table laid out for its own text column (see `fixedTableGrid`). */
+function scaleFixedPercentTable(table: LayoutTable, fraction: number, availablePx: number) {
+	const width = table.widthPx ?? 0;
+	const target = fraction * Math.max(0, availablePx - PERCENT_TABLE_STROKES_PX);
+	if (!(width > 0) || Math.abs(target - width) < 1e-6) return table;
+	const k = target / width;
+	return {
+		...table,
+		widthPx: target,
+		rows: table.rows.map((row) => ({
+			...row,
+			cells: row.cells.map((cell) => ({
+				...cell,
+				...(cell.xPx !== undefined ? { xPx: cell.xPx * k } : {}),
+				...(cell.widthPx !== undefined ? { widthPx: cell.widthPx * k } : {}),
+			})),
+		})),
+	};
+}
+
 const cache = new WeakMap<
 	LayoutTable,
 	{ availablePx: number; measurer: TextMeasurer; result: LayoutTable }
@@ -236,9 +259,14 @@ export function resolveTableAutofit(
 	note: (message: string) => void = () => {},
 ): LayoutTable {
 	const autofit = table.autofit;
-	if (!autofit) return table;
 	const hit = cache.get(table);
 	if (hit && hit.availablePx === availablePx && hit.measurer === measurer) return hit.result;
+	if (!autofit) {
+		if (table.fixedWidthFraction === undefined) return table;
+		const result = scaleFixedPercentTable(table, table.fixedWidthFraction, availablePx);
+		cache.set(table, { availablePx, measurer, result });
+		return result;
+	}
 	const columns = measureColumns(table, autofit.columns, measurer, note);
 	const firstCell = table.rows[0]?.cells[0];
 	const lastCell = table.rows[0]?.cells.at(-1);

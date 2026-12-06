@@ -1,0 +1,89 @@
+import type { Table } from './model';
+
+/** The text column `fixedTableGrid` assumes for a percentage table width (Letter, 1in margins). */
+export const NOMINAL_TEXT_COLUMN_TWIPS = 9360;
+/** Word's half outer strokes (0.5 pt rules) inside a percentage table width, in twips. */
+const OUTER_STROKES_TWIPS = 8;
+const DEFAULT_SIDE_MARGIN_TWIPS = 108;
+
+type Source = Pick<Table, 'grid' | 'widthTwips' | 'widthPercent' | 'rows' | 'cellMargins'>;
+
+/**
+ * The columns of a fixed-layout table whose cells have percentage widths (`w:tcW type="pct"`),
+ * as Word 16 lays them out (measured, `table-word-layout` w03 and w10-w27). Percentages are of
+ * the table width. With a width of its own (`w:tblW`), shares that add up to less than the whole
+ * grow in proportion and shares past it run out left to right. Without one, columns sized in
+ * twips keep their width and the percentages take their share of the total; a table sized only
+ * by percentages is as wide as makes its smallest share Word's narrowest column (both cell
+ * margins and 20 twips). No column is narrower than that. Returns undefined when no cell has a
+ * percentage width.
+ */
+export function percentFixedGrid(
+	table: Source,
+	sized: readonly (number | undefined)[],
+	textColumnTwips = NOMINAL_TEXT_COLUMN_TWIPS,
+): number[] | undefined {
+	const grid = table.grid!;
+	const shares: (number | undefined)[] = grid.map(() => undefined);
+	for (const row of table.rows) {
+		let start = 0;
+		for (const cell of row) {
+			const span = cell.gridSpan ?? 1;
+			if (
+				span === 1 &&
+				cell.verticalMerge !== 'continue' &&
+				cell.widthPercent &&
+				start < grid.length
+			)
+				shares[start] = Math.max(shares[start] ?? 0, cell.widthPercent);
+			start += span;
+		}
+	}
+	if (shares.every((share) => share === undefined)) return undefined;
+	const margins = table.cellMargins;
+	const narrowest = Math.max(
+		30,
+		(margins?.left ?? DEFAULT_SIDE_MARGIN_TWIPS) +
+			(margins?.right ?? DEFAULT_SIDE_MARGIN_TWIPS) +
+			20,
+	);
+	const shareSum = shares.reduce<number>((sum, share) => sum + (share ?? 0), 0);
+	const allPercent = shares.every((share) => share !== undefined);
+	const own =
+		table.widthTwips ??
+		(table.widthPercent !== undefined
+			? table.widthPercent * (textColumnTwips - OUTER_STROKES_TWIPS)
+			: undefined);
+	const other = (index: number) => sized[index] ?? grid[index]!;
+	let total: number;
+	let room: number;
+	const widths = grid.map(() => 0);
+	if (own === undefined && !allPercent && shareSum >= 1) {
+		// The percentages leave no room: the table fills the text column and the other columns
+		// keep only Word's narrowest width.
+		total = textColumnTwips - OUTER_STROKES_TWIPS;
+		room = total;
+		shares.forEach((share, index) => {
+			if (share === undefined) room -= widths[index] = narrowest;
+		});
+		total = room;
+	} else {
+		shares.forEach((share, index) => {
+			if (share === undefined) widths[index] = other(index);
+		});
+		const fixed = widths.reduce((sum, width) => sum + width, 0);
+		const smallest = Math.min(...shares.filter((share): share is number => share !== undefined));
+		total = own ?? (allPercent ? narrowest / smallest : fixed / Math.max(1e-6, 1 - shareSum));
+		room = (own ?? total) - (allPercent ? 0 : fixed);
+	}
+	// Shares of a table sized only by percentages that add up to less than the whole grow in
+	// proportion; shares past the whole run out left to right.
+	const grow = allPercent && shareSum < 1 ? 1 / shareSum : 1;
+	shares.forEach((share, index) => {
+		if (share === undefined) return;
+		const width = Math.max(0, Math.min(share * grow * total, room));
+		room -= width;
+		widths[index] = width;
+	});
+	return widths.map((width) => Math.max(narrowest, Math.round(width)));
+}
