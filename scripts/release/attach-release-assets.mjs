@@ -11,16 +11,19 @@
  *   --dry-run   print what would be uploaded
  */
 
-import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { bundleName, parseArgs, run, tagOf, tarballName, targetsOf } from './release-assets.mjs';
-
-/** The Subresource Integrity string npm records for a tarball. */
-export const integrityOf = (bytes) =>
-	`sha512-${createHash('sha512').update(bytes).digest('base64')}`;
+import {
+	bundleName,
+	integrityOf,
+	parseArgs,
+	run,
+	tagOf,
+	tarballName,
+	targetsOf,
+} from './release-assets.mjs';
 
 function attachTarget(target, directory, dryRun) {
 	const tag = tagOf(target);
