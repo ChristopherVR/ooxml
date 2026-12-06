@@ -1,10 +1,13 @@
 # Requires desktop Excel. Generates PivotTables with calculated fields (PivotTable.CalculatedFields,
-# documented COM object model), calculated items and several PivotTables sharing one cache.
+# documented COM object model), calculated items (PivotField.CalculatedItems) and several
+# PivotTables sharing one cache.
 # Usage: pwsh -File generate-excel-pivot-calculated.ps1 [-Dump] [-Only name,name] [-OutDir dir]
 param([switch]$Dump, [string[]]$Only = @(), [string]$OutDir = $PSScriptRoot)
 $ErrorActionPreference = 'Stop'
 # calc: calculated fields (name, formula) added as data fields after Sum of Amount. cols: a column
-# field. calcItem: a calculated item on Region (name, formula). shared: a second PivotTable on the cache.
+# field. calcItem: a calculated item on Region (name, formula). items: calculated items (field, name,
+# formula). rows: the row fields (Category by default). hide: an item to hide (field, item). drop: a
+# field taken off the axes after its items are added. shared: a second PivotTable on the cache.
 $cases = @(
 	@{ name = 'calc-ratio'; calc = @(@('Ratio', '=Amount/Quantity'), @('Bonus', '=IF(Amount>20,Amount*0.1,0)')) },
 	@{ name = 'calc-spaces'; calc = ,@('Line Total', "='Unit Price'*Quantity") },
@@ -12,6 +15,14 @@ $cases = @(
 	@{ name = 'calc-columns'; calc = ,@('Margin', '=Amount-Quantity*2'); cols = 'Region' },
 	@{ name = 'calc-hidden'; calc = @(@('Tax', '=Amount*0.2'), @('Net', '=Amount-Tax')); hideFirst = $true },
 	@{ name = 'calc-item'; calcItem = @('Both', "=East+West"); cols = 'Region' },
+	@{ name = 'calc-item-rows'; rows = @('Region'); cols = 'Category'; items = @(,@('Region', 'Twice', '=West*2')) },
+	@{ name = 'calc-item-category'; cols = 'Region'; items = @(,@('Category', 'Produce', "='Category'[Fruit]+Veg")) },
+	@{ name = 'calc-item-subtotal'; rows = @('Category', 'Region'); items = @(,@('Region', 'Both', '=East+West')) },
+	@{ name = 'calc-item-hidden'; cols = 'Region'; items = @(,@('Region', 'Both', '=East+West')); hide = @('Region', 'East') },
+	@{ name = 'calc-item-chain'; cols = 'Region'; items = @(@('Region', 'East West', '=East+West'), @('Region', 'Double', "='East West'*2")) },
+	@{ name = 'calc-item-product'; cols = 'Region'; items = @(,@('Region', 'Product', '=East*West')) },
+	@{ name = 'calc-item-ratio'; cols = 'Region'; items = @(,@('Region', 'Ratio', '=West/East')) },
+	@{ name = 'calc-item-off-axis'; cols = 'Region'; items = @(,@('Region', 'Both', '=East+West')); drop = 'Region' },
 	@{ name = 'shared-cache'; shared = $true },
 	@{ name = 'shared-cache-sheets'; shared = $true; otherSheet = $true }
 )
@@ -49,7 +60,8 @@ try {
 		$summary.Name = 'Summary'
 		$cache = $wb.PivotCaches().Create(1, 'Data!R1C1:R7C6', 6)
 		$pivot = $cache.CreatePivotTable($summary.Range('A3'), 'CalcPivot')
-		$pivot.PivotFields('Category').Orientation = 1
+		$rowFields = @('Category'); if ($case.rows) { $rowFields = $case.rows }
+		foreach ($field in $rowFields) { $pivot.PivotFields($field).Orientation = 1 }
 		if ($case.cols) { $pivot.PivotFields($case.cols).Orientation = 2 }
 		$pivot.RowAxisLayout(1)
 		[void]$pivot.AddDataField($pivot.PivotFields('Amount'), 'Sum of Amount', -4157)
@@ -63,6 +75,9 @@ try {
 			[void]$pivot.AddDataField($pivot.PivotFields($entry[0]), ('Sum of ' + $entry[0]), -4157)
 		}
 		if ($case.calcItem) { [void]$pivot.PivotFields('Region').CalculatedItems().Add($case.calcItem[0], $case.calcItem[1], $true) }
+		foreach ($item in @($case.items | Where-Object { $_ })) { [void]$pivot.PivotFields($item[0]).CalculatedItems().Add($item[1], $item[2], $true) }
+		if ($case.drop) { $pivot.PivotFields($case.drop).Orientation = 0 }
+		if ($case.hide) { $pivot.PivotFields($case.hide[0]).PivotItems($case.hide[1]).Visible = $false }
 		if ($Dump) { Dump $case.name $pivot }
 		if ($case.shared) {
 			$target = $summary

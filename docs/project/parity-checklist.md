@@ -600,7 +600,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`__fixtures__/generate-excel-pivot-label-value-filters.ps1`,
       `generate-excel-pivot-calculated.ps1`) load with the computed report equal to Excel's cached
       cells and refresh to the same filters, items and axes.
-- [ ] **P1** PivotTables with calculated items or shared caches with slicers stay read-only and
+- [x] **P1** PivotTables with calculated items are read-only. Closed: calculated items
+      (`PivotTable.calculatedItems`, `pivot/calculated-items.ts`) on a row or column field are read
+      from the cache, evaluated per report cell with the formula engine (each item its sum in the
+      cell, a missing one zero; totals add the item's cells; hidden items still feed the formula;
+      off the axes the item adds nothing), refreshed, written and edited (Calculated Item under
+      PivotTable Analyze > Fields, Items & Sets, typed item names stored as `Field[Item]`).
+      Evidence: 9 workbooks saved by Excel 16 through COM (`generate-excel-pivot-calculated.ps1`:
+      one item, items on rows and columns, with subtotals, over a hidden item, chained, product,
+      division by zero, off the axes) load equal to Excel's cached cells and refresh to the same
+      parts; refreshed and edited saves reopen in Excel 16 without repair, and Excel's own refresh
+      shows the same cells. Open: calculated items with non-sum value fields, groups, calculated
+      fields, report filters or label and value filters, on several fields at once, or with
+      cell-specific formulas stay read-only and preserved.
+- [ ] **P1** PivotTables over shared caches with slicers stay read-only and
       preserved (`pivot/admission.ts`, `pivot/read.ts`). Closed: date fields on the rows, columns
       and values (date cache items, the source column's date format on the field and the item
       cells), Date Filters on a date field on the rows or columns or on the date field of a date

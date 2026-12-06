@@ -11,6 +11,7 @@ import { pivotDateFieldExclusions, pivotDateFieldsOf, roundDateRecords } from '.
 import { reconcileDateAxes } from '../pivot/date-axes';
 import { normalizedFieldSubtotals } from '../pivot/subtotals';
 import { pruneItemFilters } from '../pivot/item-filters';
+import { canonicalCalculatedItems, validatePivotCalculatedItems } from '../pivot/calculated-items';
 import { markDirty, pivotHasSlicers } from '../slicer/book';
 import { isDateCondition, pivotDateFilterFields } from '../pivot/date-condition';
 import { evaluatePivotDatePeriods, newCacheDateFields, setDateFormats } from './pivot-dates';
@@ -187,6 +188,16 @@ function rebuildPivotTable(
 			else delete next.additionalValues;
 		}
 	}
+	if (patch.calculatedItems !== undefined) {
+		if (patch.calculatedItems.length)
+			next.calculatedItems = canonicalCalculatedItems({
+				...next,
+				calculatedItems: structuredClone(patch.calculatedItems),
+			});
+		else delete next.calculatedItems;
+	} else if (next.calculatedItems && !next.fields.includes(next.calculatedItems[0]!.field))
+		// A refreshed source without the field drops its calculated items.
+		delete next.calculatedItems;
 	if (patch.calculatedField !== undefined) {
 		if (patch.calculatedField === null) delete next.calculatedField;
 		else
@@ -237,6 +248,7 @@ function rebuildPivotTable(
 	}
 	evaluatePivotDatePeriods(ctx, next);
 	validatePivotFields(next);
+	if (patch.calculatedItems?.length) validatePivotCalculatedItems(next, true);
 	writePivot(
 		ctx,
 		s,

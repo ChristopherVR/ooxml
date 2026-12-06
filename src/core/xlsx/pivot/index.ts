@@ -17,6 +17,8 @@ export {
 } from './date-condition';
 export { pivotDateFormat } from './dates';
 export { pivotFormulaReference, supportsPivotFormulaField } from './formula-fields';
+export { supportsPivotCalculatedItems } from './calculated-items';
+export { calculatedItemReference } from './calculated-item-formula';
 export { pivotHasSlicers } from '../slicer/book';
 
 export { pivotPageItems } from './page-filter';

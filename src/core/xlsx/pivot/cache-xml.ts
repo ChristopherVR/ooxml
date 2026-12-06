@@ -19,6 +19,8 @@ import { groupOf, numberGroupLabels } from './groups';
 export interface PivotCacheData {
 	items: CellValue[][];
 	indices: Map<string, number>[];
+	/** How many of each field's items are source items; calculated items follow them. */
+	sources: number[];
 }
 
 export function pivotCacheData(pivot: PivotTable): PivotCacheData {
@@ -33,7 +35,14 @@ export function pivotCacheData(pivot: PivotTable): PivotCacheData {
 				items[index]!.push(value);
 			}
 		});
-	return { items, indices };
+	// Calculated items close their field's shared items (`f="1"`); no record names them.
+	const sources = items.map((list) => list.length);
+	for (const item of pivot.calculatedItems ?? []) {
+		const index = pivot.fields.indexOf(item.field);
+		indices[index]!.set(pivotValueKey(item.name), items[index]!.length);
+		items[index]!.push(item.name);
+	}
+	return { items, indices, sources };
 }
 
 function valueXml(value: CellValue): string {
@@ -58,7 +67,10 @@ export function pivotCacheDefinitionXml(
 	const derived = derivedFields(pivot, workbook.date1904);
 	const fields = pivot.fields
 		.map((name, index) => {
-			const items = data.items[index]!;
+			const items = data.items[index]!.slice(0, data.sources[index]);
+			const calculated = data.items[index]!.slice(data.sources[index])
+				.map((item) => `<s${attrs({ v: encodeEscapes(String(item)) })} f="1"/>`)
+				.join('');
 			if (pivot.dateFields?.includes(name) && items.every((v) => typeof v === 'number')) {
 				const serials = items as number[];
 				// The earliest date to a day after the latest whole-day date, found in a loop: a
@@ -75,7 +87,7 @@ export function pivotCacheDefinitionXml(
 			const nums = items.filter((value): value is number => typeof value === 'number');
 			// Excel classifies boolean/error items with strings, and blanks are not a mixed type.
 			const text = items.some((item) => item !== null && item !== '' && typeof item !== 'number');
-			return `<cacheField${attrs({ name: encodeEscapes(name), numFmtId: 0 })}><sharedItems${attrs({ count: items.length, containsString: !nums.length || text, containsNumber: !!nums.length, containsInteger: nums.length > 0 && nums.every(Number.isInteger), containsBlank: types.has('blank'), containsMixedTypes: nums.length > 0 && text, containsSemiMixedTypes: !nums.length || types.size > 1 })}>${items.map(valueXml).join('')}</sharedItems>${groupXml(pivot, name, index)}</cacheField>`;
+			return `<cacheField${attrs({ name: encodeEscapes(name), numFmtId: 0 })}><sharedItems${attrs({ count: data.items[index]!.length, containsString: !nums.length || text, containsNumber: !!nums.length, containsInteger: nums.length > 0 && nums.every(Number.isInteger), containsBlank: types.has('blank'), containsMixedTypes: nums.length > 0 && text, containsSemiMixedTypes: !nums.length || types.size > 1 })}>${items.map(valueXml).join('')}${calculated}</sharedItems>${groupXml(pivot, name, index)}</cacheField>`;
 		})
 		.join('');
 	const extra = derived.map((entry) => derivedFieldXml(pivot, entry, workbook.date1904)).join('');
@@ -97,7 +109,7 @@ export function pivotCacheDefinitionXml(
 	const reference = source.tableName
 		? { name: source.tableName }
 		: { ref: formatRange(source.range), sheet: workbook.sheets[source.sheet]!.name };
-	return `${XML_HEADER}<pivotCacheDefinition xmlns="${NS.x}" xmlns:r="${NS.r}" r:id="${recordRel}" createdVersion="6" refreshedVersion="6" minRefreshableVersion="3" recordCount="${pivot.records.length}"><cacheSource type="worksheet"><worksheetSource${attrs(reference)}/></cacheSource><cacheFields count="${pivot.fields.length + derived.length + Number(!!calculated) + (pivot.formulaFields?.length ?? 0)}">${fields}${extra}${computed}${formulas}</cacheFields>${slicerExt(pivot)}</pivotCacheDefinition>`;
+	return `${XML_HEADER}<pivotCacheDefinition xmlns="${NS.x}" xmlns:r="${NS.r}" r:id="${recordRel}" createdVersion="6" refreshedVersion="6" minRefreshableVersion="3" recordCount="${pivot.records.length}"><cacheSource type="worksheet"><worksheetSource${attrs(reference)}/></cacheSource><cacheFields count="${pivot.fields.length + derived.length + Number(!!calculated) + (pivot.formulaFields?.length ?? 0)}">${fields}${extra}${computed}${formulas}</cacheFields>${calculatedItemsXml(pivot, data)}${slicerExt(pivot)}</pivotCacheDefinition>`;
 }
 
 interface DerivedCacheField extends DerivedDateField {
@@ -129,6 +141,19 @@ function groupXml(pivot: PivotTable, name: string, index: number): string {
 	if (!group) return '';
 	const labels = numberGroupLabels(group);
 	return `<fieldGroup base="${index}"><rangePr autoStart="0" autoEnd="0" startNum="${group.start}" endNum="${group.end}" groupInterval="${group.by}"/><groupItems count="${labels.length}">${labels.map((label) => `<s v="${escapeAttr(label)}"/>`).join('')}</groupItems></fieldGroup>`;
+}
+
+/** Each calculated item's formula and the pivot area naming its own cache item. */
+function calculatedItemsXml(pivot: PivotTable, data: PivotCacheData): string {
+	const list = pivot.calculatedItems ?? [];
+	if (!list.length) return '';
+	return `<calculatedItems count="${list.length}">${list
+		.map((item) => {
+			const field = pivot.fields.indexOf(item.field);
+			const x = data.indices[field]!.get(pivotValueKey(item.name));
+			return `<calculatedItem${attrs({ formula: encodeEscapes(item.formula) })}><pivotArea cacheIndex="1" outline="0" fieldPosition="0"><references count="1"><reference field="${field}" count="1"><x v="${x}"/></reference></references></pivotArea></calculatedItem>`;
+		})
+		.join('')}</calculatedItems>`;
 }
 
 /** The identity slicers find a cache by (`x14:pivotCacheDefinition/@pivotCacheId`). */

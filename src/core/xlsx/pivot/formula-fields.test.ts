@@ -153,17 +153,6 @@ describe('calculated fields saved by Excel', () => {
 			}),
 		).toThrow(/formula/);
 	});
-
-	it('keeps calculated items preserved and reports them', async () => {
-		const wb = await loadXlsx(fixture('calc-item'));
-		expect(wb.sheets[0]!.pivotTables).toBeUndefined();
-		expect(wb.warnings).toHaveLength(1);
-		const original = await JSZip.loadAsync(fixture('calc-item'));
-		const saved = await JSZip.loadAsync(await saveXlsx(wb));
-		expect(await saved.file('xl/pivotCache/pivotCacheDefinition1.xml')!.async('string')).toBe(
-			await original.file('xl/pivotCache/pivotCacheDefinition1.xml')!.async('string'),
-		);
-	});
 });
 
 describe('calculated field formulas', () => {

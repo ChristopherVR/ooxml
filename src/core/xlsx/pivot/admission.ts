@@ -13,7 +13,7 @@ const TABLE: Record<string, string> = {
 	pivotField:
 		'axis dataField compact outline showAll subtotalTop defaultSubtotal numFmtId sumSubtotal countASubtotal avgSubtotal maxSubtotal minSubtotal productSubtotal countSubtotal stdDevSubtotal stdDevPSubtotal varSubtotal varPSubtotal insertBlankRow measureFilter dragToRow dragToCol dragToPage',
 	items: 'count',
-	item: 'x t h n sd',
+	item: 'x t h n sd f',
 	rowFields: 'count',
 	colFields: 'count',
 	field: 'x',
@@ -56,12 +56,19 @@ const CACHE: Record<string, string> = {
 	cacheField: 'name numFmtId databaseField formula',
 	sharedItems:
 		'count containsString containsNumber containsInteger containsBlank containsMixedTypes containsSemiMixedTypes minValue maxValue containsNonDate containsDate minDate maxDate',
-	s: 'v',
+	s: 'v f',
 	n: 'v',
 	b: 'v',
 	e: 'v',
 	d: 'v',
 	m: '',
+	// Calculated items: one pivot area naming the item's own cache item (calculated-items-read.ts).
+	calculatedItems: 'count',
+	calculatedItem: 'formula',
+	pivotArea: 'cacheIndex outline fieldPosition',
+	references: 'count',
+	reference: 'field count',
+	x: 'v',
 	fieldGroup: 'base par',
 	rangePr: 'autoStart autoEnd startNum endNum groupInterval groupBy startDate endDate',
 	groupItems: 'count',
@@ -218,6 +225,8 @@ function inspect(node: XmlElement, profile: Record<string, string>, cache: boole
 			)
 		)
 			throw new Error('Unsupported PivotTable subtotal');
+		if (attr.localName === 'f' && attr.value !== '1')
+			throw new Error('Unsupported PivotTable calculated item flag');
 		if (
 			node.localName === 'item' &&
 			['h', 'sd'].includes(attr.localName!) &&

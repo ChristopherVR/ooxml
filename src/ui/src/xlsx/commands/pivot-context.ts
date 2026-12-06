@@ -1,5 +1,8 @@
 import {
+	pivotColumnFields,
 	pivotHasSlicers,
+	pivotRowFields,
+	supportsPivotCalculatedItems,
 	supportsPivotFormulaField,
 	supportsPivotCondition,
 	type PivotDisplayOptions,
@@ -203,6 +206,22 @@ export function pivotAnalyzeCommands(): Command[] {
 			unavailable:
 				'Calculated fields need a PivotTable without groups or custom subtotals, with space for another value field.',
 			run: async (ctx) => (await import('../dialogs/pivot-context')).openCalculatedField(ctx),
+		}),
+		pivotEdit({
+			id: 'pivot.calculated-item',
+			label: 'Calculated Item',
+			enabled: (ctx) => {
+				const pivot = selectedPivot(ctx)?.pivot;
+				return (
+					!!pivot &&
+					supportsPivotCalculatedItems(pivot) &&
+					pivotRowFields(pivot).length + pivotColumnFields(pivot).length > 0
+				);
+			},
+			unavailable:
+				'Calculated items need sum value fields and a PivotTable without groups, calculated fields, report filters or label and value filters.',
+			run: async (ctx) =>
+				(await import('../dialogs/pivot-calculated-item')).openCalculatedItem(ctx),
 		}),
 	];
 }

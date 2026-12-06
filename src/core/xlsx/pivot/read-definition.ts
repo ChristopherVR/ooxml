@@ -46,6 +46,7 @@ export function readPivotDefinition(
 		fields,
 		shared,
 		records,
+		calculatedItems,
 	} = readPivotCache(workbook, source, part, root);
 	const rowsAxis = att(root, 'dataOnRows') === '1';
 	const rowFields = children(
@@ -251,6 +252,7 @@ export function readPivotDefinition(
 	const pivot: PivotTable = {
 		...(calculated ? { calculatedField: calculated } : {}),
 		...(formulaFields.length ? { formulaFields } : {}),
+		...(calculatedItems.length ? { calculatedItems } : {}),
 		...(display ? { display } : {}),
 		...(condition ? { condition } : {}),
 		...(moreConditions.length ? { moreConditions } : {}),

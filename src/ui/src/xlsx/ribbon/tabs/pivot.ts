@@ -87,7 +87,7 @@ export function pivotAnalyzeTab(): RibbonTab {
 			{
 				id: 'calculations',
 				label: 'Calculations',
-				controls: [menu('Fields, Items & Sets', 'calculated-field')],
+				controls: [menu('Fields, Items & Sets', 'calculated-field', 'calculated-item')],
 			},
 			{
 				id: 'tools',

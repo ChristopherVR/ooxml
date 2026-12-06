@@ -12,6 +12,7 @@ import { validateFieldSubtotals } from './subtotals';
 import { validatePivotItemFilters } from './item-filters';
 import { validatePivotPageFilter } from './page-filter';
 import { pivotFormulaField, validatePivotFormulaFields } from './formula-fields';
+import { validatePivotCalculatedItems } from './calculated-items';
 
 export const PIVOT_AGGREGATES = [
 	'sum',
@@ -71,17 +72,23 @@ export function pivotItems(
 		fieldGroups?: PivotTable['fieldGroups'];
 		dateGroups?: PivotTable['dateGroups'];
 		date1904?: boolean | undefined;
+		calculatedItems?: PivotTable['calculatedItems'];
 	},
 	field: string,
 ): CellValue[] {
 	const group = groupLabelsOf(pivot, field);
 	const index = pivot.fields.indexOf(field);
-	const items = new Map<string, CellValue>();
+	// Calculated items follow the source items, in the order they were added.
+	const calculated = (pivot.calculatedItems ?? [])
+		.filter((item) => item.field === field)
+		.map((item): CellValue => item.name);
+	const items = new Map<string, CellValue>(calculated.map((name) => [pivotValueKey(name), name]));
 	for (const record of pivot.records) {
 		const value = record[index] ?? null;
 		const key = pivotValueKey(value);
 		if (!items.has(key)) items.set(key, value);
 	}
+	for (const name of calculated) items.delete(pivotValueKey(name));
 	const rank = (value: CellValue) =>
 		value === null || value === ''
 			? 4
@@ -92,7 +99,7 @@ export function pivotItems(
 					: typeof value === 'string'
 						? 1
 						: 0;
-	return [...items.values()].sort(
+	const sorted = [...items.values()].sort(
 		(a, b) =>
 			(group ? groupRank(group, a) - groupRank(group, b) : 0) ||
 			rank(a) - rank(b) ||
@@ -103,6 +110,7 @@ export function pivotItems(
 						numeric: true,
 					})),
 	);
+	return calculated.length ? [...sorted, ...calculated] : sorted;
 }
 
 /** Native PivotTable labels display booleans and errors as text; numeric items remain numeric. */
@@ -144,10 +152,14 @@ export function validatePivotFields(
 		| 'records'
 		| 'formulaFields'
 		| 'calculatedField'
+		| 'calculatedItems'
+		| 'condition'
+		| 'moreConditions'
 	>,
 ): void {
 	validatePivotPageFilter(pivot);
 	validatePivotFormulaFields(pivot);
+	validatePivotCalculatedItems(pivot);
 	// A value field shows a source field, or a calculated field (always summed).
 	const measurable = (field: string, aggregate: string) =>
 		pivot.fields.includes(field) || (aggregate === 'sum' && !!pivotFormulaField(pivot, field));

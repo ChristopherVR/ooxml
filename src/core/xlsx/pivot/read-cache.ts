@@ -9,6 +9,7 @@ import { databaseFieldCount } from './date-group-read';
 import { isoToSerial } from './dates';
 import { pivotSourceRange } from './source';
 import { splitCalculatedCacheField } from './calculated';
+import { readCalculatedItems } from './calculated-items-read';
 
 export function pivotCacheItemValue(node: XmlElement, date1904 = false): CellValue {
 	const v = att(node, 'v') ?? '';
@@ -72,11 +73,17 @@ export function readPivotCache(
 			pivotCacheItemValue(node, workbook.date1904),
 		),
 	);
+	const { items: calculatedItems, sourceCounts } = readCalculatedItems(
+		cache,
+		fields,
+		fields.map((field) => decodeEscapes(att(field, 'name') ?? '')),
+	);
 	const records = children(recordRoot, 'r', NS.x).map((record) =>
 		elements(record).map((node, field): CellValue => {
 			if (node.localName !== 'x') return pivotCacheItemValue(node, workbook.date1904);
 			const index = Number(att(node, 'v'));
-			if (!Number.isInteger(index) || index < 0 || index >= (shared[field]?.length ?? 0))
+			// Records never name a calculated item.
+			if (!Number.isInteger(index) || index < 0 || index >= (sourceCounts[field] ?? 0))
 				throw new Error('Invalid pivot cache index');
 			return shared[field]![index]!;
 		}),
@@ -99,5 +106,6 @@ export function readPivotCache(
 		fields,
 		shared,
 		records,
+		calculatedItems,
 	};
 }

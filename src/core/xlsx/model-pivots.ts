@@ -301,6 +301,22 @@ export interface PivotFormulaField {
 	formula: string;
 }
 
+/**
+ * A calculated item (`pivotCacheDefinition/calculatedItems`, ECMA-376 Part 1, 18.10): an item
+ * of one field computed from that field's other items, such as `Both` with `Region[East]+Region[West]`.
+ * Every report cell evaluates the formula with each item replaced by its sum in the cell (zero
+ * when the item has no records there); subtotals and grand totals add the item's cells like any
+ * other item. While its field is on no axis the item adds nothing, as in Excel.
+ */
+export interface PivotCalculatedItem {
+	/** The field the item belongs to. */
+	field: string;
+	/** The item's name, unique among the field's items. */
+	name: string;
+	/** As Excel stores it, without the leading `=`: `Region[East]+Region['North East']`. */
+	formula: string;
+}
+
 /** A worksheet-range pivot with any number of row and column fields and sixteen measures. */
 export interface PivotTable {
 	name: string;
@@ -311,6 +327,8 @@ export interface PivotTable {
 	calculatedField?: PivotCalculatedField;
 	/** Calculated fields with general formulas, in cache order; exclusive with `calculatedField`. */
 	formulaFields?: PivotFormulaField[];
+	/** Calculated items, in cache order; all on one row or column field. */
+	calculatedItems?: PivotCalculatedItem[];
 	/** Qualified A1 source range, rewritten with the workbook's other references. */
 	source: string;
 	rowField: string;
@@ -443,6 +461,8 @@ export type PivotTablePatch = Partial<
 	calculatedField?: Omit<PivotCalculatedField, 'caption'> | null;
 	/** Replaces the calculated fields (an empty list removes them and the value fields showing them). */
 	formulaFields?: PivotFormulaField[];
+	/** Replaces the calculated items (an empty list removes them). */
+	calculatedItems?: PivotCalculatedItem[];
 	/** Replaces the third and following row fields (an empty list removes them). */
 	moreRowFields?: string[];
 	/** Replaces the second and following column fields (an empty list removes them). */

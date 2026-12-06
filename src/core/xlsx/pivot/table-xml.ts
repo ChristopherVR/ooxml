@@ -105,6 +105,11 @@ export function pivotTableXml(
 		!pivot.dateGroups?.some((group) => group.field === name);
 	const calculated = pivot.calculatedField;
 	const formulas = pivot.formulaFields ?? [];
+	// A field with calculated items lists its items, the calculated ones flagged, even off the axes.
+	const calculatedFields = new Set((pivot.calculatedItems ?? []).map((item) => item.field));
+	const calculatedKeys = new Set(
+		(pivot.calculatedItems ?? []).map((item) => `${item.field}\u0000${pivotValueKey(item.name)}`),
+	);
 	const fieldCount = pivot.fields.length + Number(!!calculated) + formulas.length;
 	const measureField = (field: string) => {
 		const formula = formulas.findIndex((entry) => entry.name === field);
@@ -128,7 +133,7 @@ export function pivotTableXml(
 							: colAt >= 0
 								? columnItemsFull[colAt]
 								: (groupLabelsOf(pivot, name) ??
-									(filtered.has(name) || (isDate && !measuredDate(name))
+									(filtered.has(name) || (isDate && !measuredDate(name)) || calculatedFields.has(name)
 										? pivotItems(pivot, name)
 										: undefined));
 				const hidden = hiddenItemKeys(pivot, name);
@@ -145,7 +150,7 @@ export function pivotTableXml(
 				const entries = automatic
 					? '<item t="default"/>'
 					: custom.map((fn) => `<item t="${PIVOT_SUBTOTALS[fn].item}"/>`).join('');
-				return `<pivotField${attrs({ axis: index === page ? 'axisPage' : at >= 0 ? 'axisRow' : colAt >= 0 ? 'axisCol' : undefined, dataField: measures.some((measure) => pivot.fields.indexOf(measure.field) === index) ? true : undefined, compact, outline, showAll: false, subtotalTop: at >= 0 ? top : undefined, insertBlankRow: at >= 0 && pivot.display?.blankRows ? true : undefined, measureFilter: at >= 0 && measureFiltered.has(name) ? true : undefined, numFmtId: isDate ? pivotDateFormatId(pivot, name, numberFormatId) : undefined, defaultSubtotal: automatic ? undefined : false, ...flags })}>${items ? `<items count="${items.length + (automatic ? 1 : custom.length)}">${items.map((item) => `<item${hidden.has(pivotValueKey(item)) ? ' h="1"' : ''}${at === 0 && pivot.display?.collapsed ? ' sd="0"' : ''}${named(name, item)} x="${itemX(index, item)}"/>`).join('')}${entries}</items>` : ''}${repeated}</pivotField>`;
+				return `<pivotField${attrs({ axis: index === page ? 'axisPage' : at >= 0 ? 'axisRow' : colAt >= 0 ? 'axisCol' : undefined, dataField: measures.some((measure) => pivot.fields.indexOf(measure.field) === index) ? true : undefined, compact, outline, showAll: false, subtotalTop: at >= 0 ? top : undefined, insertBlankRow: at >= 0 && pivot.display?.blankRows ? true : undefined, measureFilter: at >= 0 && measureFiltered.has(name) ? true : undefined, numFmtId: isDate ? pivotDateFormatId(pivot, name, numberFormatId) : undefined, defaultSubtotal: automatic ? undefined : false, ...flags })}>${items ? `<items count="${items.length + (automatic ? 1 : custom.length)}">${items.map((item) => `<item${hidden.has(pivotValueKey(item)) ? ' h="1"' : ''}${calculatedKeys.has(`${name} ${pivotValueKey(item)}`) ? ' f="1"' : ''}${at === 0 && pivot.display?.collapsed ? ' sd="0"' : ''}${named(name, item)} x="${itemX(index, item)}"/>`).join('')}${entries}</items>` : ''}${repeated}</pivotField>`;
 			})
 			.join('') +
 		(calculated

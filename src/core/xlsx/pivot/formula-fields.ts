@@ -254,11 +254,22 @@ export function pivotFormulaValue(
 				: pivotFormulaValue(pivot, records, target, depth + 1);
 		scope.set(upper, total);
 	}
-	const frame: Frame = { host, sheet: 0, row: 0, col: 0, scope, depth: 0, root: compiled.ast };
+	return evaluatePivotFormula(compiled.ast, scope);
+}
+
+/** The names a pivot formula reads, or null when it uses references, arrays or lambdas. */
+export function pivotFormulaNames(ast: FormulaAst): string[] | null {
+	const names: string[] = [];
+	return collect(ast, names) ? names : null;
+}
+
+/** Evaluates a pivot formula with no cells: every name it reads is bound in `scope` (upper case). */
+export function evaluatePivotFormula(ast: FormulaAst, scope: Map<string, Value>): CellValue {
+	const frame: Frame = { host, sheet: 0, row: 0, col: 0, scope, depth: 0, root: ast };
 	return withDateSystem(false, () =>
 		withFormulaBudget(() => {
 			try {
-				return scalar(evaluateNode(compiled.ast, frame));
+				return scalar(evaluateNode(ast, frame));
 			} catch (e) {
 				return e instanceof ErrorSignal ? e.value : ERR.VALUE;
 			}
