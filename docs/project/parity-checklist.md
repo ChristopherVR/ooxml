@@ -1906,22 +1906,28 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       text. Open: notes and fields paste as text, missing source styles are not created, the header,
       footer and note editors do not read Word HTML, no K/M/T keys or other Paste Special formats,
       Merge Formatting is approximate, and pasted Word pictures do not load.
-- [ ] **P1** Pictures: crop by percent in Format Picture and all seven Wrap Text choices (Picture
-      Format tab and right-click menu, inline and floating converted both ways), plus dropping or
-      pasting picture files at the pointer (`docx/picture-crop-edit.ts`, `docx/drawing-wrap.ts`,
+- [ ] **P1** Pictures: Picture Format > Crop with Word's crop handles (drag a side or corner,
+      drag the picture under the crop, Enter, Escape or a click elsewhere applies it as one undo
+      step), Crop to Shape, Aspect Ratio, crop by percent and by length in Format Picture, and all
+      seven Wrap Text choices (Picture Format tab and right-click menu, inline and floating
+      converted both ways), plus dropping or pasting picture files at the pointer
+      (`docx/picture-crop-edit.ts`, `docx/drawing-wrap.ts`, `src/ui/src/docx/picture-crop-mode.ts`,
       `e2e/docx/picture-drop-wrap.spec.ts`). Pictures draw their crop (negative crop as padding),
       `a:fillRect`, rotation, flips, border (outside the picture as Word strokes it, with the
       effect extent Word reserves on the line), outline shape, colour adjustments (grayscale,
       black and white, washout, brightness and contrast, duotone, Set Transparent Color), shadow,
-      glow, soft edge and reflection in the editor, Print Layout and PDF export, checked against
-      Word 16 PDF output (positions within 0.5 pt, borders within 0.01 pt;
+      inner shadow, glow, soft edge and reflection in the editor, Print Layout and PDF export,
+      checked against Word 16 PDF output (positions within 0.5 pt, borders within 0.01 pt;
       `docx/picture-look.test.ts`, `docx/pdf-export/pdf-picture-look.test.ts`); artistic effects
-      use the rendering Word saves as the picture. Open: 3-D bevel and rotation on pictures, inner
-      shadow in PDF export, crop to shape and aspect ratio commands, crop handles and crop by length, wrap polygon
-      editing (Tight and Through use a rectangle), text distances, wrap and crop for header, footer,
-      note and VML pictures (absolute VML pictures float and save size, position, wrap and
-      stacking edits since #345; crop, inline conversion, rotation, flips and alt text are disabled
-      for them with a reason), and the right-click menu on Print Layout pages.
+      use the rendering Word saves as the picture. 3-D bevels and camera rotation are drawn in the
+      editor and Print Layout with PowerPoint's bevel lighting and camera code
+      (`src/ui/src/docx/picture-3d.ts`). Open: PDF export draws 3-D pictures flat (Word draws the
+      bevel and the turned picture), crop handles on Print Layout pages (Crop opens the crop
+      fields there), wrap polygon editing (Tight and Through follow the authored polygon), wrap
+      and crop for header, footer, note and VML pictures (absolute VML pictures float and save
+      size, position, wrap and stacking edits since #345; crop, inline conversion, rotation, flips
+      and alt text are disabled for them with a reason), and the right-click menu on Print Layout
+      pages.
 - [x] **P2** Footnotes and endnotes convert like Word's Convert Notes (all to endnotes, all to
       footnotes, swap) and Convert to Endnote/Footnote on a note reference, swapping the note styles
       when defined (`docx/note-convert.ts`, `e2e/docx/convert-notes.spec.ts`); picture watermarks
@@ -2259,17 +2265,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       only. `eaVert`, `mongolianVert` and the WordArt vertical kinds are drawn as `vert`, without
       upright East Asian characters or stacked letters. Formatted text inside a shape (bold, sizes, borders, alignment other than
       centred) is read-only, so editing the shape keeps it.
-- [ ] **P2** On the editing surface a floating text box is floated left or right, or set on a line
-      of its own: its exact position, its offsets and its place in front of or behind the text are
-      shown on Print Layout pages only. Floating pictures there now take their horizontal position
-      (offset, percentage or alignment against the column, margins or page), their paragraph
-      offset and their place in front of or behind the text (`docx/ui/picture-float-style.ts`),
-      but text on the editing surface wraps around a floating picture's box, not its tight or
-      through outline, and its positions measured from the page assume the first page. In every
-      view, `wp:simplePos` positions are not applied (Word 16 places them unlike its own
-      `simplePos` coordinates) and `allowOverlap="0"` pictures are not moved apart
-      (`docx/parse-warnings.ts`; the samples `samples/docx/technical-report.docx` and
-      `community-newsletter.docx`).
+- [ ] **P2** On the editing surface, which has no pages, floating pictures, shapes and text boxes
+      take their horizontal position (offset, percentage or alignment against the column, margins
+      or page), their paragraph offset and their place in front of or behind the text, and Tight
+      and Through wrapping follow the authored wrap polygon (`docx/ui/picture-float-style.ts`).
+      A drawing placed against the page goes on the page its paragraph would reach, counted a
+      page of text height at a time (`src/ui/src/docx/page-anchor-plugin.ts`), which drifts from
+      Print Layout's pages when lines break differently; wrapping drawings that would overlap sit
+      side by side, and drawings with no wrapping are not moved apart for `allowOverlap="0"`.
+      Print Layout and PDF export apply `wp:simplePos` as Word 16 does (it ignores the
+      coordinates) and move drawings that do not allow overlap as Word does
+      (`docx/layout/float-overlap.ts`) (`docx/parse-warnings.ts`; the samples
+      `samples/docx/technical-report.docx` and `community-newsletter.docx`).
 - [ ] **P1** A chart in a document cannot be edited (data, type or formatting), and the load note
       still calls it a labelled placeholder (`docx/parse-warnings.ts`).
 - [x] **P1** Charts in a document are drawn by the shared chart painter in the editor, Print Layout

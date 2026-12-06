@@ -82,6 +82,8 @@ export function startCropMode(view: EditorView, pos: number): boolean {
 	const node = view.state.doc.nodeAt(pos);
 	const frame = view.nodeDOM(pos);
 	if (!isPictureNode(node) || node.attrs.vmlFloat || !(frame instanceof HTMLElement)) return false;
+	// Print Layout draws its own copy of the page: there the caller opens the crop fields instead.
+	if (frame.closest('[data-print-view]')) return false;
 	const picture = pictureOf(node);
 	const start = pictureCropOf(picture);
 	const whole = uncroppedPictureSize(picture);

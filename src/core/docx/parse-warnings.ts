@@ -139,11 +139,11 @@ export function imageWarnings(blocks: Block[]): string[] {
 		);
 	if (hasPicture)
 		warnings.push(
-			'Inline pictures render from their original bytes, as floating ones and those in drawing groups and canvases do, with their crop, rotation, flips, border, colour adjustments, shadow, glow, soft edge and reflection; artistic effects show the rendering Word saved in the file. 3-D bevels and rotation are not drawn, and PDF export leaves out an inner shadow.',
+			'Inline pictures render from their original bytes, with their crop, effects and 3-D look, as floating ones and those in drawing groups and canvases do; artistic effects show the rendering Word saved in the file, and PDF export draws 3-D bevels and rotation flat.',
 		);
 	if (hasAnchored)
 		warnings.push(
-			'Floating pictures follow their text wrapping approximately on the editing surface: they keep their horizontal position and their place in front of or behind the text, but text wraps around their box rather than a tight or through outline, and positions measured from the page assume the first page. Print Layout and PDF export place them exactly, though neither applies wp:simplePos positions or moves apart pictures that do not allow overlap.',
+			'Floating pictures follow their text wrapping approximately on the editing surface, which has no pages: one placed against the page goes on the page its paragraph would reach, and wrapping pictures that would overlap sit side by side. Print Layout and PDF export place them as Word does.',
 		);
 	if (hasModel3d)
 		warnings.push(

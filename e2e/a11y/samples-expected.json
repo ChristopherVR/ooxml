@@ -11,7 +11,7 @@
 		"technical-report": [
 			{
 				"notice": "Floating pictures follow their text wrapping approximately",
-				"gap": "text on the editing surface wraps around a floating picture's box"
+				"gap": "wrapping drawings that would overlap sit side by side"
 			}
 		],
 		"community-newsletter": [
@@ -21,7 +21,7 @@
 			},
 			{
 				"notice": "Floating pictures follow their text wrapping approximately",
-				"gap": "text on the editing surface wraps around a floating picture's box"
+				"gap": "wrapping drawings that would overlap sit side by side"
 			}
 		],
 		"services-agreement-form": [
