@@ -15,7 +15,7 @@ function splitList(text: string, name: string, mark: string, child: string) {
 	if (box.selfClosing) {
 		const tag = text.slice(box.start, box.end);
 		const qualified = /^<([^\s/>]+)/.exec(tag)?.[1] ?? name;
-		const open = tag.replace(/\s*\/>$/, '>');
+		const open = tag.replace(/(?<!\s)\s*\/>$/, '>');
 		return {
 			text: text.slice(0, box.start) + open + mark + `</${qualified}>` + text.slice(box.end),
 			items,

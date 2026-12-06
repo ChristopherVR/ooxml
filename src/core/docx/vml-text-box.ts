@@ -30,7 +30,7 @@ function paint(color: string | null | undefined, fallback: string, enabled: bool
 		kind: 'solid',
 		color: {
 			kind: 'srgb',
-			value: parseCssColorHex(color?.replace(/\s*\[\d+\]\s*$/, '') ?? '') ?? fallback,
+			value: parseCssColorHex(color?.replace(/(?<!\s)\s*\[\d+\]\s*$/, '') ?? '') ?? fallback,
 			transforms: [],
 		},
 	};

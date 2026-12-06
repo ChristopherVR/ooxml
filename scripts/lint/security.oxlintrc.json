@@ -22,7 +22,8 @@
 		"security/no-prototype-polluting-assignment": "error",
 		"security/no-insecure-randomness": "error",
 		"security/no-predictable-temp-path": "error",
-		"security/no-regex-markup-removal": "error"
+		"security/no-regex-markup-removal": "error",
+		"security/no-unanchored-trailing-match": "error"
 	},
 	"ignorePatterns": [
 		"**/dist/**",
@@ -34,7 +35,9 @@
 	"overrides": [
 		{
 			// Tests feed hostile input on purpose and never ship: only the rules about what a test
-			// itself does (prototype writes, identity replacements, message handlers) stay on.
+			// itself does (prototype writes, identity replacements, message handlers) stay on, and
+			// URL substring checks outside the test files themselves (code scanning reports those
+			// in test-support helpers such as the security corpus).
 			"files": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "**/test-support/**", "**/e2e/**"],
 			"rules": {
 				"regexp/no-super-linear-backtracking": "off",
@@ -44,8 +47,17 @@
 				"security/no-loose-host-regexp": "off",
 				"security/no-insecure-randomness": "off",
 				"security/no-predictable-temp-path": "off",
-				"security/no-regex-markup-removal": "off"
+				"security/no-regex-markup-removal": "off",
+				"security/no-unanchored-trailing-match": "off"
 			}
+		},
+		{
+			"files": ["**/test-support/**"],
+			"rules": { "security/no-url-substring-check": "error" }
+		},
+		{
+			"files": ["**/*.test.*", "**/*.spec.*"],
+			"rules": { "security/no-url-substring-check": "off" }
 		}
 	]
 }

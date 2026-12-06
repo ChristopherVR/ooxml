@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -20,6 +20,7 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 /** The rules the security config reports for `source`, in order. */
 function findings(source, name = 'case.ts') {
 	const file = path.join(dir, name);
+	mkdirSync(path.dirname(file), { recursive: true });
 	writeFileSync(file, source);
 	const run = spawnSync(
 		process.execPath,
@@ -74,7 +75,7 @@ describe('security lint rules', () => {
 		[
 			'no-prototype-polluting-assignment',
 			'export const f = (o: any, kind: string, name: string, v: unknown) => { o[kind][name] = v; };',
-			'export const f = (o: any, i: number, j: number, v: unknown) => { o[i][j] = v; };',
+			'export const f = (o: any, v: unknown) => { for (let i = 0; i < o.length; i++) for (let j = 0; j < 2; j++) o[i][j] = v; };',
 		],
 		[
 			'no-insecure-randomness',
@@ -90,6 +91,11 @@ describe('security lint rules', () => {
 			'no-regex-markup-removal',
 			"export const f = (x: string) => x.replace(/<script[^>]*>/gi, '');",
 			"export const f = (x: string) => { let p = ''; while (p !== x) { p = x; x = x.replace(/<[^>]*>/g, ''); } return x; };",
+		],
+		[
+			'no-unanchored-trailing-match',
+			"export const f = (x: string) => x.replace(/\\s*[:：]\\s*$/u, '');",
+			"export const f = (x: string) => x.replace(/(?<!\\s)\\s*[:：]\\s*$/u, '');",
 		],
 		[
 			'no-super-linear-backtracking',
@@ -108,6 +114,34 @@ describe('security lint rules', () => {
 		assert.deepEqual(findings("export const f = (x: string) => x.replace(/<SCRIPT[^>]*>/g, '');"), [
 			'no-regex-markup-removal',
 		]);
+	});
+
+	it('flags a write through a variable read with two library-input keys', () => {
+		const alias =
+			'export function f(t: any, row: number, column: number) { const cell = t.rows[row]![column]!; delete cell.mark; cell.v = 1; }';
+		assert.deepEqual(findings(alias), [
+			'no-prototype-polluting-assignment',
+			'no-prototype-polluting-assignment',
+		]);
+		assert.deepEqual(
+			findings(
+				'export function f(t: any, row: number, column: number) { const cell = t.rows.at(row)?.at(column); if (cell) cell.v = 1; }',
+			),
+			[],
+		);
+		assert.deepEqual(
+			findings(
+				'export const f = (g: boolean[][], n: number) => { for (let rr = 0; rr < n; rr++) g[rr]![rr] = true; };',
+			),
+			[],
+		);
+	});
+
+	it('checks URL substrings in test-support helpers but not in tests', () => {
+		const source =
+			"const REL = 'http://schemas.microsoft.com/office/2006/relationships/vbaProject'; export const f = (x: string) => x.includes(REL);";
+		assert.deepEqual(findings(source, 'test-support/case.ts'), ['no-url-substring-check']);
+		assert.deepEqual(findings(source, 'test-support/case.test.ts'), []);
 	});
 
 	it('leaves tests to feed hostile input', () => {

@@ -78,7 +78,7 @@ function stripHtmlTags(input) {
 
 function slugs(heading) {
 	const text = stripHtmlTags(
-		heading.replace(/\s*\{#[^}]+\}\s*$/, '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1'),
+		heading.replace(/(?<!\s)\s*\{#[^}]+\}\s*$/, '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1'),
 	)
 		.replace(/[`*_~]/g, (c) => (c === '_' ? '_' : ''))
 		.trim()

@@ -19,7 +19,8 @@ export function executableCellFormula(source: string | undefined): string | unde
  */
 export function inertDoubleClickFormula(cell: string, source: string): boolean {
 	return (
-		(cell === 'EventDblClick' && /^\s*=?\s*(OPENTEXTWIN|DEFAULTEVENT)\(\s*\)\s*$/i.test(source)) ||
+		(cell === 'EventDblClick' &&
+			/^=?\s*(?:OPENTEXTWIN|DEFAULTEVENT)\(\s*\)$/i.test(source.trim())) ||
 		(cell === 'Relationships' && isRelationshipsOnly(source)) ||
 		(cell === 'Action' && 'steps' in parseActionSteps(source))
 	);

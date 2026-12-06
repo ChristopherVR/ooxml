@@ -11,7 +11,7 @@ export function visioPasteTextValue(text: string): string {
 		.replace(/\r\n?/g, '\n')
 		.replace(/[\u0000-\u0008\u000b-\u001f\u007f￾￿]/g, '')
 		.replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '�')
-		.replace(/\s+$/, '');
+		.replace(/(?<!\s)\s+$/, '');
 }
 
 /**

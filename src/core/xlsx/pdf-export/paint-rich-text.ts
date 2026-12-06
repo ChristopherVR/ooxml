@@ -160,7 +160,7 @@ function trimEnd(fragments: readonly Fragment[]): Fragment[] {
 	const out = [...fragments];
 	while (out.length) {
 		const last = out.at(-1)!;
-		const text = last.text.replace(/\s+$/u, '');
+		const text = last.text.replace(/(?<!\s)\s+$/u, '');
 		if (text) {
 			out[out.length - 1] = { ...last, text };
 			break;

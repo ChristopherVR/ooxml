@@ -218,13 +218,15 @@ async function main() {
 			'usage: generate-animation-behavior-captures.mjs <var-entr.pptx> <var-exit.pptx>',
 		);
 	}
-	const table = { entr: {}, exit: {} };
+	// Prototype-free records: effect ids come from the decks.
+	const table = { entr: Object.create(null), exit: Object.create(null) };
 	for (const deck of [entrDeck, exitDeck]) {
 		for (const rec of await readDeck(deck)) {
 			if (rec.cls !== 'entr' && rec.cls !== 'exit') {
 				continue;
 			}
-			let entry = table[rec.cls][rec.id];
+			const effects = table[rec.cls];
+			let entry = effects[rec.id];
 			if (!entry) {
 				entry = { durMs: rec.durMs, defaultSubtype: rec.sub, trees: [], subtypes: {} };
 				if (Object.keys(rec.effect).length > 0) {
@@ -233,7 +235,7 @@ async function main() {
 				if (rec.iterate) {
 					entry.iterate = rec.iterate;
 				}
-				table[rec.cls][rec.id] = entry;
+				effects[rec.id] = entry;
 			}
 			if (entry.subtypes[rec.sub] !== undefined) {
 				continue;

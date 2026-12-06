@@ -347,7 +347,7 @@ export function htmlToDrawingParagraphs(
 	for (const paragraph of paragraphs) {
 		const last = paragraph.items[paragraph.items.length - 1];
 		if (last?.kind === 'run') {
-			last.text = last.text.replace(/ +$/, '');
+			last.text = last.text.replace(/(?<! ) +$/, '');
 			if (!last.text) paragraph.items.pop();
 		}
 	}

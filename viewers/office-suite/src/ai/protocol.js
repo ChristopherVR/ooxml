@@ -78,7 +78,9 @@ export function parseReply(raw) {
 	// Older integrations reply with one JSON object: {"answer": "...", "changes": [...]}.
 	if (trimmed.startsWith('{') || trimmed.startsWith('```json')) {
 		try {
-			const legacy = JSON.parse(trimmed.replace(/^```(?:json)?\s*/u, '').replace(/\s*```$/u, ''));
+			const legacy = JSON.parse(
+				trimmed.replace(/^```(?:json)?\s*/u, '').replace(/(?<!\s)\s*```$/u, ''),
+			);
 			if (legacy && typeof legacy === 'object' && ('answer' in legacy || 'changes' in legacy))
 				return {
 					text: typeof legacy.answer === 'string' ? legacy.answer : 'Review the proposed changes.',

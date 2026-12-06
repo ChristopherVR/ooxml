@@ -15,7 +15,7 @@ export function localizeChineseMarkdown(md: MarkdownRenderer) {
 		const token = tokens[index];
 		const label = token.attrGet('aria-label');
 		if (env.relativePath?.startsWith('zh/') && label?.startsWith('Permalink to "')) {
-			const title = label.slice('Permalink to "'.length, -1).replace(/\s*\{#[^}]+\}$/, '');
+			const title = label.slice('Permalink to "'.length, -1).replace(/(?<!\s)\s*\{#[^}]+\}$/, '');
 			token.attrSet('aria-label', `跳转到“${title}”`);
 		}
 		return linkOpen

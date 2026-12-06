@@ -223,7 +223,8 @@ export function commandSearchLabel(
 	const label =
 		translated && translated !== entry.labelKey ? translated : (entry.label ?? translated);
 	// A field caption ("Duration:") reads as a command without its colon.
-	return label.replace(/\s*[:：]\s*$/u, '');
+	const trimmed = label.trimEnd();
+	return /[:：]$/u.test(trimmed) ? trimmed.slice(0, -1).trimEnd() : label;
 }
 
 /** Each query word with the words it also finds (`picture` finds "Image"). */

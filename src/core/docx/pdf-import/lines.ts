@@ -104,7 +104,7 @@ function finish(page: number, baseline: number, spans: PdfTextSpan[]): Line {
 			const gap = span.x - (previous.x + previous.width);
 			const last = fragments[fragments.length - 1]!;
 			const spaced = /\s$/.test(last.text) || /^\s/.test(span.text);
-			if (gap > Math.max(2 * lineSize, 18)) last.text = `${last.text.replace(/\s+$/, '')}\t`;
+			if (gap > Math.max(2 * lineSize, 18)) last.text = `${last.text.replace(/(?<!\s)\s+$/, '')}\t`;
 			else if (gap > 0.15 * lineSize && !spaced) last.text += ' ';
 		}
 		const shift = baseline - span.y - span.rise;

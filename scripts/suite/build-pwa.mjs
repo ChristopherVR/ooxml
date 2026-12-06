@@ -221,7 +221,7 @@ export async function buildPwa(out) {
 				.digest('base64');
 			next = next.replace(
 				tag,
-				tag.replace(/\s*\/?>$/, (end) => ` integrity="sha384-${digest}"${end}`),
+				tag.replace(/(?<!\s)\s*\/?>$/, (end) => ` integrity="sha384-${digest}"${end}`),
 			);
 		}
 		if (next !== text) await writeFile(join(out, file), next);

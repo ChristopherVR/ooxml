@@ -43,7 +43,7 @@ const normalise = (text: string) =>
 	text
 		.normalize('NFC')
 		.replace(/\s+/g, ' ')
-		.replace(/[\s.\u2026\d]+$/, '')
+		.replace(/(?<![\s.\u2026\d])[\s.\u2026\d]+$/, '')
 		.trim()
 		.toLowerCase();
 const textOf = (block: ParagraphBlock) => block.fragments.map((fragment) => fragment.text).join('');

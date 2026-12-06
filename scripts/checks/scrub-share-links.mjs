@@ -50,7 +50,7 @@ export function scrubShareLinks(message) {
 	const text = kept
 		.join('\n')
 		.replace(/\n{3,}/gu, '\n\n')
-		.replace(/\s+$/u, '');
+		.replace(/(?<!\s)\s+$/u, '');
 	return { message: `${text}\n`, removed };
 }
 

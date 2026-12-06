@@ -38,7 +38,7 @@ export function applyLeaders(lines: Line[]): void {
 		if (start === 0 || dots.length < 4 || !tail || tail.length > 12) continue;
 		const kind: LeaderTab['leader'] = dots.startsWith('_') ? 'underscore' : 'dot';
 		const before = fragments[start - 1]!;
-		before.text = before.text.replace(/\s+$/, '');
+		before.text = before.text.replace(/(?<!\s)\s+$/, '');
 		// The tab keeps where the right-aligned item ends, for the paragraph's tab stop.
 		const tab = { ...fragments[start]!, text: '\t', leader: { kind, right: line.right } };
 		const rest = fragments

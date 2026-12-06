@@ -108,7 +108,7 @@ export function levelFromMarker(
 	marker: string,
 	font: string | undefined,
 ): NumberingLevelDefinition {
-	const text = marker.replace(/\s+$/g, '').trim();
+	const text = marker.replace(/(?<!\s)\s+$/g, '').trim();
 	const numbered = /^([^\w]*)(\d+|[a-z]+|[A-Z]+)([^\w]*)$/.exec(text);
 	const base = { level, suffix: 'tab' as const };
 	if (!numbered || (font && SYMBOL_FONTS.test(font))) {

@@ -11,6 +11,7 @@ import { loadXlsx } from '../../../xlsx/read/index';
 import { createWorkbook } from '../../../xlsx/workbook';
 import { saveXlsx } from '../../../xlsx/write/index';
 import type { SecurityCase } from '../case';
+import { relatesType } from '../rels';
 
 const VBA_REL = 'http://schemas.microsoft.com/office/2006/relationships/vbaProject';
 const OFFICE_DOCUMENT =
@@ -46,7 +47,7 @@ async function runnable(bytes: Uint8Array, rels: string) {
 	const zip = await JSZip.loadAsync(bytes);
 	return {
 		macroType: /macroEnabled/iu.test(await zip.file('[Content_Types].xml')!.async('string')),
-		project: ((await zip.file(rels)?.async('string')) ?? '').includes(VBA_REL),
+		project: relatesType((await zip.file(rels)?.async('string')) ?? '', VBA_REL),
 	};
 }
 
@@ -269,7 +270,7 @@ export const cases: readonly SecurityCase[] = [
 			const pres2 = (await saved.file('ppt/_rels/pres2.xml.rels')?.async('string')) ?? '';
 			return {
 				main: /Target="\/?ppt\/presentation\.xml"/u.test(root),
-				project: pres2.includes(VBA_REL) || saved.file('ppt/proj2.bin') !== null,
+				project: relatesType(pres2, VBA_REL) || saved.file('ppt/proj2.bin') !== null,
 			};
 		},
 		expected: { main: true, project: false },

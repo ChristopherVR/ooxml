@@ -89,9 +89,6 @@
 	"src/core/pptx/editor/ink/slide-ink.ts": {
 		"regexp(no-super-linear-backtracking)": 1
 	},
-	"src/core/scripts/pptx/generate-animation-behavior-captures.mjs": {
-		"security(no-prototype-polluting-assignment)": 1
-	},
 	"src/core/scripts/pptx/update-smartart-allowlist.ts": {
 		"regexp(no-super-linear-backtracking)": 1
 	},
@@ -99,9 +96,6 @@
 		"regexp(no-super-linear-backtracking)": 5
 	},
 	"src/core/text/number-format/section-choice.ts": {
-		"regexp(no-super-linear-backtracking)": 1
-	},
-	"src/core/visio/cell-formula.ts": {
 		"regexp(no-super-linear-backtracking)": 1
 	},
 	"src/core/visio/edit-page-rename.ts": {

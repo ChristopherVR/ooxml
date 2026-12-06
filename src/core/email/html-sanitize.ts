@@ -74,7 +74,7 @@ const negativeMargin = (name: string, value: string) =>
 export function sanitizeStyle(style: string): string {
 	const out: string[] = [];
 	for (const [name, raw] of parseDeclarations(style)) {
-		const value = raw.replace(/\s*!\s*important\s*$/i, '');
+		const value = raw.replace(/(?<!\s)\s*!\s*important\s*$/i, '');
 		if (!/^-?[a-z][a-z-]{0,40}$/.test(name) || MOVING.test(name) || !safeValue(value)) continue;
 		if (negativeMargin(name, value)) continue;
 		out.push(`${name}:${value}`);

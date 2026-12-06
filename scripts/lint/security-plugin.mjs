@@ -357,8 +357,54 @@ function isSafeKey(key) {
 // Names that hold a number by convention: `grid[i][j]`, `cells[row][col]`.
 const INDEX_NAME = /^(?:[a-z]|row|col|column|index|idx|pos|x|y|z)$/i;
 
+/** `x!` and `(x as T)` are the expression `x` to a rule reading the shape of a member chain. */
+function unwrap(node) {
+	let at = node;
+	while (at?.type === 'TSNonNullExpression' || at?.type === 'TSAsExpression') at = at.expression;
+	return at;
+}
+
+/** The function `node` sits in, if that function is exported from the module. */
+function exportedFunction(node) {
+	for (let at = node.parent; at; at = at.parent) {
+		if (!/Function/.test(at.type)) continue;
+		const holder = at.parent?.type === 'VariableDeclarator' ? at.parent.parent : at;
+		return holder?.parent?.type === 'ExportNamedDeclaration' ||
+			holder?.parent?.type === 'ExportDefaultDeclaration'
+			? at
+			: undefined;
+	}
+	return undefined;
+}
+
+/**
+ * Whether `key` names a parameter of the exported function it is read in. Code scanning treats such
+ * a parameter as library input whatever its declared type, so `rows[row][column]` there is no index.
+ */
+function isLibraryParameter(key) {
+	if (key.type !== 'Identifier') return false;
+	const fn = exportedFunction(key);
+	return !!fn?.params.some((param) => {
+		const id = param.type === 'AssignmentPattern' ? param.left : param;
+		return id.type === 'Identifier' && id.name === key.name;
+	});
+}
+
+/** Whether `key` is the counter of an enclosing `for (let i = 0; ...)` loop. */
+function isLoopCounter(key) {
+	for (let at = key.parent; at; at = at.parent) {
+		if (at.type !== 'ForStatement' || at.init?.type !== 'VariableDeclaration') continue;
+		if (at.init.declarations.some((d) => d.id.type === 'Identifier' && d.id.name === key.name)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 function isIndexLike(key) {
-	if (key.type === 'Identifier') return INDEX_NAME.test(key.name);
+	if (key.type === 'Identifier') {
+		return (INDEX_NAME.test(key.name) && !isLibraryParameter(key)) || isLoopCounter(key);
+	}
 	// `pos[0]`, `point.x`: a part of a coordinate.
 	if (key.type === 'MemberExpression') {
 		return key.computed ? key.property.type === 'Literal' : INDEX_NAME.test(key.property.name);
@@ -367,6 +413,7 @@ function isIndexLike(key) {
 }
 
 function isDynamicMember(node) {
+	node = unwrap(node);
 	return (
 		node?.type === 'MemberExpression' &&
 		node.computed &&
@@ -385,16 +432,41 @@ const noPrototypePollutingAssignment = {
 		messages: {
 			nested:
 				"A write through two dynamic keys alters Object.prototype when the first is '__proto__' or 'constructor'. Use a Map, an Object.create(null) record, or check the key against an allow-list first.",
+			alias:
+				"'{{name}}' was read through two dynamic keys, so writing to it alters Object.prototype when the first is '__proto__'. Read it with .at() or a Map, or check the keys first.",
 		},
 		schema: [],
 	},
 	create(context) {
+		const twoDynamic = (node) => isDynamicMember(node) && isDynamicMember(unwrap(node).object);
+		// `const cell = rows[row][column]; cell.p = v` is the same write in two statements. Names are
+		// tracked per function, which is close enough for the shape the alerts take.
+		const aliases = new Map();
+		const scopeOf = (node) => {
+			for (let at = node.parent; at; at = at.parent)
+				if (/Function|Program/.test(at.type)) return at;
+			return undefined;
+		};
 		const check = (target, node) => {
-			if (isDynamicMember(target) && isDynamicMember(target.object)) {
+			if (twoDynamic(target)) {
 				context.report({ node, messageId: 'nested' });
+				return;
+			}
+			const object = target?.type === 'MemberExpression' ? unwrap(target.object) : undefined;
+			if (object?.type !== 'Identifier') return;
+			for (let at = scopeOf(node); at; at = scopeOf(at)) {
+				if (!aliases.get(at)?.has(object.name)) continue;
+				context.report({ node, messageId: 'alias', data: { name: object.name } });
+				return;
 			}
 		};
 		return {
+			VariableDeclarator(node) {
+				if (node.id.type !== 'Identifier' || !twoDynamic(node.init)) return;
+				const scope = scopeOf(node);
+				if (!aliases.has(scope)) aliases.set(scope, new Set());
+				aliases.get(scope).add(node.id.name);
+			},
 			AssignmentExpression(node) {
 				check(node.left, node);
 			},
@@ -535,6 +607,44 @@ const noRegexMarkupRemoval = {
 	},
 };
 
+// A pattern that opens with an unbounded whitespace run: `\s*`, `\s+`, `[ \t]*`, `[\s:]+`.
+const LEADING_SPACE_RUN = /^(?:\\s|\[[^\]]*\\s[^\]]*\]|\[[ \\t]+\]| )(?:[*+]|\{\d+,\})/;
+
+const noUnanchoredTrailingMatch = {
+	meta: {
+		type: 'problem',
+		docs: {
+			description:
+				'Do not search for an end-anchored pattern that opens with an unbounded whitespace run.',
+		},
+		messages: {
+			quadratic:
+				'Unanchored, this pattern is retried from every whitespace character of a long run that does not end in a match, which is quadratic (js/polynomial-redos). Start the pattern with (?<!\\s) so a match can only begin where the run does, trim the text with trimEnd() and test what is left, or anchor the pattern with ^.',
+		},
+		schema: [],
+	},
+	create(context) {
+		const check = (node, regex) => {
+			if (!regex || regex.flags.includes('y')) return;
+			const { pattern } = regex;
+			if (pattern.startsWith('^') || pattern.includes('|')) return;
+			if (!pattern.endsWith('$') || pattern.endsWith('\\$')) return;
+			if (LEADING_SPACE_RUN.test(pattern)) context.report({ node, messageId: 'quadratic' });
+		};
+		return {
+			Literal(node) {
+				if (node.regex) check(node, node.regex);
+			},
+			NewExpression(node) {
+				check(node, staticRegExp(node));
+			},
+			CallExpression(node) {
+				check(node, staticRegExp(node));
+			},
+		};
+	},
+};
+
 export default {
 	meta: { name: 'security' },
 	rules: {
@@ -548,5 +658,6 @@ export default {
 		'no-insecure-randomness': noInsecureRandomness,
 		'no-predictable-temp-path': noPredictableTempPath,
 		'no-regex-markup-removal': noRegexMarkupRemoval,
+		'no-unanchored-trailing-match': noUnanchoredTrailingMatch,
 	},
 };

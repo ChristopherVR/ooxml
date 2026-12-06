@@ -38,7 +38,7 @@ const tagName = (open: string): string => /^<([^\s/>]+)/.exec(open)?.[1] ?? 'Sha
 /** An opening tag as text, made non-self-closing. */
 export const openTagOf = (text: string, span: ElementSpan): string => {
 	const tag = text.slice(span.start, span.openEnd);
-	return span.selfClosing ? tag.replace(/\s*\/>$/, '>') : tag;
+	return span.selfClosing ? tag.replace(/(?<!\s)\s*\/>$/, '>') : tag;
 };
 export const closeTagOf = (open: string): string => `</${tagName(open)}>`;
 

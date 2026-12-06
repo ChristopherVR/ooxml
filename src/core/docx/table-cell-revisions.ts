@@ -82,8 +82,11 @@ export function resolveCellMark(
 	column: number,
 	mode: 'accept' | 'reject',
 ): void {
-	const cell = table.rows[row]![column]!;
-	const revision = cell.cellRevision!;
+	// `.at()` rather than `rows[row][column]`: the indices are caller input, and a computed read
+	// with a key such as '__proto__' would hand back a prototype to write to.
+	const cell = table.rows.at(row)?.at(column);
+	if (!cell?.cellRevision) return;
+	const revision = cell.cellRevision;
 	delete cell.cellRevision;
 	const kind = revision.kind;
 	if ((kind === 'cellInsert' && mode === 'reject') || (kind === 'cellDelete' && mode === 'accept'))

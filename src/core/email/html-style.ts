@@ -44,7 +44,7 @@ export const MAX_MATCH_WORK = 1_000_000;
 const MAX_SIGNATURES = 4096;
 
 const declarationList = (map: Map<string, string>): Declarations =>
-	[...map].map(([name, value]) => [name, value.replace(/\s*!important\s*$/i, '')]);
+	[...map].map(([name, value]) => [name, value.replace(/(?<!\s)\s*!important\s*$/i, '')]);
 
 /** The rules of the `<style>` blocks of `html`, indexed by tag, class and id. */
 export function readEmailStyleSheet(html: string, maxRules = MAX_CSS_RULES): EmailStyleSheet {

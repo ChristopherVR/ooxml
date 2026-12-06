@@ -8,6 +8,7 @@ import { loadWorkbook } from '../../../xlsx/load/detect';
 import { createWorkbook } from '../../../xlsx/workbook';
 import { saveXlsx } from '../../../xlsx/write/index';
 import type { SecurityCase } from '../case';
+import { relatesType } from '../rels';
 
 const VBA_REL = 'http://schemas.microsoft.com/office/2006/relationships/vbaProject';
 /** Stand-in project bytes: the compound file signature and a marker, never a runnable project. */
@@ -91,7 +92,7 @@ async function workbookRunnable(bytes: Uint8Array) {
 	const rels = await zip.file('xl/_rels/workbook.xml.rels')!.async('string');
 	return {
 		macroType: /macroEnabled/u.test(types),
-		project: rels.includes(VBA_REL),
+		project: relatesType(rels, VBA_REL),
 		macroSheet: /xl(?:Intl)?Macrosheet/u.test(rels) || /macrosheet\+xml/u.test(types),
 	};
 }
@@ -153,7 +154,9 @@ export const cases: readonly SecurityCase[] = [
 			);
 			reader.dispose();
 			const rels = (await saved.file(relsPath)?.async('string')) ?? '';
-			return { project: rels.includes(VBA_REL) || saved.file('ppt/embeddings/macros') !== null };
+			return {
+				project: relatesType(rels, VBA_REL) || saved.file('ppt/embeddings/macros') !== null,
+			};
 		},
 		expected: { project: false },
 	},
@@ -228,7 +231,7 @@ export const cases: readonly SecurityCase[] = [
 			);
 			reader.dispose();
 			const rels = (await saved.file(relsPath)?.async('string')) ?? '';
-			return { project: rels.includes(VBA_REL) || saved.file('ppt/macros.dat') !== null };
+			return { project: relatesType(rels, VBA_REL) || saved.file('ppt/macros.dat') !== null };
 		},
 		expected: { project: false },
 	},

@@ -160,7 +160,7 @@ export function parseVmlInk(
 	const stroke = first(shape, 'stroke', VML_NS);
 	// A colour may name its system colour index after it (`red [10]`).
 	const named = stroke?.getAttribute('color') ?? shape.getAttribute('strokecolor') ?? 'black';
-	const color = parseVmlColor(named.replace(/\s*\[.*$/, ''))?.toUpperCase() ?? '#000000';
+	const color = parseVmlColor(named.replace(/(?<!\s)\s*\[.*$/, ''))?.toUpperCase() ?? '#000000';
 	const opacity = parseVmlOpacity(stroke?.getAttribute('opacity') ?? '') ?? 1;
 	const weight = lengthPx(
 		stroke?.getAttribute('weight') ?? shape.getAttribute('strokeweight'),

@@ -123,7 +123,7 @@ export function clipPathData(
 ): { d: string; evenOdd: boolean } | null | undefined {
 	let text = value.trim();
 	if (!text || text === 'none') return null;
-	text = text.replace(/\s+border-box$/, '');
+	text = text.replace(/(?<!\s)\s+border-box$/, '');
 	const call = /^([a-z]+)\((.*)\)$/s.exec(text);
 	if (!call) return undefined;
 	const [, kind, rawArgs] = call;

@@ -12,7 +12,7 @@ function setRootAttribute(xml: string, name: string, value: string | null): stri
 		const without = tag.replace(pattern, '');
 		if (value === null) return without;
 		const insert = ` ${name}="${value}"`;
-		return without.replace(/\s*\/?>$/, `${insert}${close}>`);
+		return without.replace(/(?<!\s)\s*\/?>$/, `${insert}${close}>`);
 	});
 }
 

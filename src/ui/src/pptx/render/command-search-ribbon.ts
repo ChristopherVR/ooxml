@@ -116,8 +116,8 @@ export const COMMAND_SEARCH_SYNONYMS: Readonly<Record<string, readonly string[]>
  */
 function displayLabel(label: string): string {
 	return label
-		.replace(/\s*\([^)]*\)\s*$/u, '')
-		.replace(/\s+gallery$/iu, '')
+		.replace(/(?<!\s)\s*\([^)]*\)\s*$/u, '')
+		.replace(/(?<!\s)\s+gallery$/iu, '')
 		.trim();
 }
 
