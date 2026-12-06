@@ -76,7 +76,7 @@ For an application, prefer the editor package of your framework ([Word](https://
 | `ooxml-ui/chart-format-locales` | The Chart Format pane's own translations (`CHART_FORMAT_STRINGS`), for a product dictionary to extend.                  |
 | `ooxml-ui/teams`                | The Teams elements and `<teams-app>`.                                                                                   |
 | `ooxml-ui/vba`                  | The VBA elements (Macros dialog, VBA editor, trust bar, MsgBox, InputBox) and `showVbaMsgBox`; load it on demand.       |
-| `ooxml-ui/vba/product`          | Hosts an editor's document-scoped macro session and loads the VBA interface on demand.                                |
+| `ooxml-ui/vba/product`          | Hosts an editor's document-scoped macro session and loads the VBA interface on demand.                                  |
 | `ooxml-ui/bindings`             | The framework binding kit; `/bindings/react`, `/vue` and `/solid` are its component factories.                          |
 | `ooxml-ui/suite`                | The browser document and add-in preference persistence the Office suite and demos use.                                  |
 | `ooxml-ui/docx`                 | The Word editor and viewer elements (`<docx-editor>`).                                                                  |
