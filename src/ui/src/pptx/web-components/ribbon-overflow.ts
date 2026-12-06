@@ -377,7 +377,7 @@ function fitRibbon(content: HTMLElement): string[] {
 }
 
 /** Widths an in-ribbon gallery strip steps down through before groups fold (px). */
-const STRIP_WIDTHS = [360, 240] as const;
+const STRIP_WIDTHS = [360, 240, 160] as const;
 
 /** Cap every in-ribbon gallery strip in `content` (the custom properties inherit into shadow roots). */
 function limitStrips(content: HTMLElement, width: number | null): void {

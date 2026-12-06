@@ -93,6 +93,10 @@ export const EDITOR_RIBBON_CSS = `
     --office-target-size: 24px; --office-space-2: 4px; --office-icon-size-ml: 16px;
   }
 ${ARRANGE_ORDER}
+  /* Picture Format crops from its own Size group, as PowerPoint does; Arrange does not repeat it. */
+  ${ARRANGE}[data-ribbon-group="pictureFormat.arrange"] [data-ribbon-control="home.arrange.crop"] {
+    display: none;
+  }
 }
 @media (min-width: 768px) {
   [data-pptx-editor-chrome] [data-pptx-chrome="ribbon"] {

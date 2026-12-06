@@ -179,6 +179,10 @@ describe('ribbon overflow', () => {
 		});
 		expect(reflowRibbon(row)).toStrictEqual([]);
 		expect(row.style.getPropertyValue('--office-ribbon-strip-max')).toBe('240px');
+		// Narrower still, the strips step down to a few tiles before Adjust or Size folds.
+		Object.defineProperty(row, 'clientWidth', { configurable: true, get: () => 770 });
+		expect(reflowRibbon(row)).toStrictEqual([]);
+		expect(row.style.getPropertyValue('--office-ribbon-strip-max')).toBe('160px');
 		Object.defineProperty(row, 'clientWidth', { configurable: true, get: () => 2000 });
 		reflowRibbon(row);
 		expect(row.style.getPropertyValue('--office-ribbon-strip-max')).toBe('');
