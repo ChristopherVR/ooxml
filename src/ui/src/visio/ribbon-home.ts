@@ -67,6 +67,7 @@ export function buildHomePanel(doc: Document, panel: HTMLElement): void {
 					{
 						id: 'ellipse',
 						label: 'Ellipse',
+						icon: 'visioEllipse',
 						action: { type: 'tool', tool: 'ellipse' },
 						keys: ['Control+9', 'Ctrl+9'],
 						checked: false,
@@ -82,6 +83,7 @@ export function buildHomePanel(doc: Document, panel: HTMLElement): void {
 					{
 						id: 'freeform',
 						label: 'Freeform',
+						icon: 'visioFreeform',
 						action: { type: 'tool', tool: 'freeform' },
 						keys: ['Control+5', 'Ctrl+5'],
 						checked: false,
@@ -89,6 +91,7 @@ export function buildHomePanel(doc: Document, panel: HTMLElement): void {
 					{
 						id: 'arc',
 						label: 'Arc',
+						icon: 'visioArc',
 						action: { type: 'tool', tool: 'arc' },
 						keys: ['Control+7', 'Ctrl+7'],
 						checked: false,

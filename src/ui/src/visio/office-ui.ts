@@ -27,6 +27,10 @@ const VISIO_ICONS: Readonly<Record<string, string>> = {
 		'M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2l-.8.8M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l.8-.8',
 	visioSymbol: 'M5 16h3.5v-2A5.5 5.5 0 1 1 11.5 14v2H15',
 	visioData: 'M3 3.5h14v13H3ZM3 7.5h14M3 11.5h14M8 3.5v13',
+	visioSizePosition: 'M7 7h10v10H7ZM7 2.5h10M7 1.5v2M17 1.5v2M2.5 7v10M1.5 7h2M1.5 17h2',
+	visioEllipse: 'M2.5 10a7.5 5.5 0 1 0 15 0 7.5 5.5 0 1 0-15 0',
+	visioFreeform: 'M2.5 15c1.5-6 4-9 6-6.5s1.5 6 4 5.5 3-6 5-9.5',
+	visioArc: 'M3 16.5A13.5 13.5 0 0 1 16.5 3',
 };
 
 /** Define the shared Office controls the viewer chrome uses. Idempotent; browser only. */

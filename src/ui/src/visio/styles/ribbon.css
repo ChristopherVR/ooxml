@@ -304,3 +304,41 @@ path.draw-preview {
 [data-inline-tiles='6'] .strip .tile:nth-child(n + 7) {
 	display: none;
 }
+
+/* Shape Format > Size: Visio's Width and Height captions beside compact boxes, in aligned rows. */
+.ribbon-size-fields {
+	display: grid;
+	grid-template-columns: auto 72px;
+	align-content: center;
+	gap: 6px 6px;
+	padding: 0 4px;
+	font-size: 12px;
+	white-space: nowrap;
+}
+.ribbon-size-fields label {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	align-items: center;
+}
+.ribbon-size-fields input {
+	box-sizing: border-box;
+	width: 72px;
+	height: 22px;
+	padding: 0 2px 0 4px;
+	color: inherit;
+	font: inherit;
+	background: var(--_vv-surface);
+	border: 1px solid var(--_vv-border);
+	border-radius: 2px;
+}
+.ribbon-size-fields input:hover:not(:disabled) {
+	border-color: var(--_vv-muted);
+}
+.ribbon-size-fields input:focus-visible {
+	outline: 1px solid var(--_vv-focus);
+	border-color: var(--_vv-focus);
+}
+.ribbon-size-fields input:disabled {
+	color: var(--_vv-muted);
+}

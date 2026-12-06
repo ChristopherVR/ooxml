@@ -59,7 +59,7 @@ export function buildShapeFormatPanel(doc: Document, panel: HTMLElement): void {
 				command(doc, {
 					id: 'size-position',
 					label: 'Size & Position',
-					icon: 'sizePosition',
+					icon: 'visioSizePosition',
 					action: { type: 'sizePosition' },
 					checked: false,
 				}),
