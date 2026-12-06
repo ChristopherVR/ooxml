@@ -498,4 +498,24 @@ describe('layoutParagraph baselines', () => {
 		);
 		expect(at(shape.lines, 0).heightPx).toBeGreaterThan(100);
 	});
+
+	it('gives a picture alone on its line at least the height of its font', () => {
+		const picture = (heightPx: number) =>
+			paragraph([
+				{
+					text: '',
+					fontSizePt: 12,
+					object: { partName: 'p', contentType: 'image/png', widthPx: 10, heightPx },
+				},
+			]);
+		// Word 16: a thin picture takes the 20 px line of its 12 pt font, a tall one only its height.
+		expect(at(layoutParagraph(picture(8), 400, sized, noop).lines, 0)).toMatchObject({
+			heightPx: 20,
+			baselinePx: 16,
+		});
+		expect(at(layoutParagraph(picture(40), 400, sized, noop).lines, 0)).toMatchObject({
+			heightPx: 40,
+			baselinePx: 40,
+		});
+	});
 });

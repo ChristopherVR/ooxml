@@ -186,6 +186,17 @@ export function lineMetrics(
 						: (paragraph.emptyLineFont ?? fonts[token.runIndex] ?? fontOf(run));
 				const { ascent, descent } = fontMetrics(measurer, pictureFont);
 				pictureFontHeight = Math.max(pictureFontHeight, ascent + descent);
+				// A picture alone on its line is not shorter than a line of that font (Word 16, modes 14
+				// and 15): a thin picture still takes a full line, a taller one only its own height.
+				if (
+					placed.length === 1 &&
+					!object.textBox &&
+					Math.max(above, extent.above) + Math.max(below, extent.below) < ascent + descent
+				) {
+					above = Math.max(above, ascent);
+					below = Math.max(below, descent);
+					countedAbove = Math.max(countedAbove, ascent);
+				}
 			}
 		} else {
 			textSizePx = Math.max(textSizePx, sizePx);

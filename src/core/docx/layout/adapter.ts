@@ -970,10 +970,9 @@ export function adaptDocumentModel(
 		const hasLineBreak =
 			hasText && runs.some((run) => !run.hidden && (run.breakAfter || run.text.includes('\n')));
 		const mark = !hasText || hasLineBreak ? markRun() : undefined;
+		// Before mode 15, a picture alone on its line takes the paragraph mark's font for leading.
 		const legacyPictureLeading =
 			compatibility.generation !== 'modern' &&
-			(resolved.lineSpacingRule ?? 'auto') === 'auto' &&
-			(resolved.lineSpacingTwips ?? 240) > 240 &&
 			runs.some((run) => run.object?.contentType.startsWith('image/') && !run.object.chart);
 		// Word formats the number with the paragraph mark (`w:pPr/w:rPr`, the style, the defaults),
 		// never with the first run of the text.
