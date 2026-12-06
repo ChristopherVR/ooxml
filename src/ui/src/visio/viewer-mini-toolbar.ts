@@ -136,10 +136,11 @@ export class ViewerMiniToolbar {
 	}
 	/**
 	 * Show the bar above (`x`, `y`), the pointer or the top of the selection, in viewport pixels;
-	 * below it when there is no room above. Nothing shows when the option is off or no command
-	 * can act on the selection.
+	 * below it when there is no room above. `avoid` is the context menu opened with it: the bar
+	 * goes above that menu (or below it), as Office shows it, never over it. Nothing shows when the
+	 * option is off or no command can act on the selection.
 	 */
-	showAt(x: number, y: number): void {
+	showAt(x: number, y: number, avoid?: DOMRect): void {
 		if (!this.#enabled) return;
 		this.sync();
 		if (!this.element.querySelector('[command]:not([disabled]), office-ui-select:not([disabled])'))
@@ -152,9 +153,13 @@ export class ViewerMiniToolbar {
 			Math.max(MARGIN, x - box.width / 2),
 			Math.max(MARGIN, width - box.width - MARGIN),
 		);
-		const above = y - box.height - GAP;
+		const height = view?.innerHeight ?? 768;
+		const top = avoid && avoid.height ? Math.min(y, avoid.top) : y;
+		const bottom = avoid && avoid.height ? Math.max(y, avoid.bottom) : y;
+		const above = top - box.height - GAP;
+		const below = Math.min(bottom + GAP * (avoid ? 1 : 3), height - box.height - MARGIN);
 		this.element.style.left = `${Math.round(left)}px`;
-		this.element.style.top = `${Math.round(above >= MARGIN ? above : y + GAP * 3)}px`;
+		this.element.style.top = `${Math.round(above >= MARGIN ? above : Math.max(MARGIN, below))}px`;
 	}
 	hide(): void {
 		this.element.hidden = true;

@@ -133,6 +133,20 @@ describe('Mini Toolbar', () => {
 		expect(Number.parseInt(toolbar.element.style.top)).toBeGreaterThan(10);
 	});
 
+	it('sits above a context menu opened with it, or below it, never over it', () => {
+		const { ribbon, toolbar } = bar();
+		ribbon.querySelector('[command="bold"]')!.removeAttribute('disabled');
+		toolbar.element.getBoundingClientRect = () => ({ width: 200, height: 36 }) as DOMRect;
+		// The menu was shifted up to fit the window: the bar goes above the menu, not the pointer.
+		const shifted = { top: 300, bottom: 700, height: 400 } as DOMRect;
+		toolbar.showAt(300, 500, shifted);
+		expect(toolbar.element.style.top).toBe('256px');
+		// No room above the menu: below it.
+		const tall = { top: 20, bottom: 400, height: 380 } as DOMRect;
+		toolbar.showAt(300, 30, tall);
+		expect(toolbar.element.style.top).toBe('408px');
+	});
+
 	it('dismisses on a press elsewhere, Escape and scrolling, but not on a press inside', () => {
 		const { ribbon, toolbar, viewport } = bar();
 		ribbon.querySelector('[command="bold"]')!.removeAttribute('disabled');

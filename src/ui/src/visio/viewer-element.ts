@@ -1144,7 +1144,7 @@ export class VisioViewerElement extends BaseElement {
 			this.#root,
 			this.#viewport,
 			this.controller,
-			(x, y) => this.#mini.showAt(x, y),
+			(x, y, menu) => this.#mini.showAt(x, y, menu),
 			(menu, target) => {
 				syncVisioHostMenu(menu, target, this.#custom.resolved, this.controller);
 				syncShapeActions(menu, target, this.controller, (message) => {
