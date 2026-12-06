@@ -34,7 +34,8 @@ export {
 	editorSlideStep,
 } from './editor-keymap-arrows';
 export { mapInlineEditorChord, mapInlineTextFormatKey } from './editor-keymap-chords';
-export { isEditorTextInputTarget } from './editor-key-target';
+export { isEditorTextInputTarget, isKeyOwnedByControl } from './editor-key-target';
+export type { ControlKeyEvent } from './editor-key-target';
 export type {
 	InlineEditorChord,
 	InlineEditorChordInput,

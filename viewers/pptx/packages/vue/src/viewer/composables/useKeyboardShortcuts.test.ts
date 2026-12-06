@@ -345,6 +345,24 @@ describe('useKeyboardShortcuts', () => {
 		stop();
 	});
 
+	it('leaves ArrowDown and Delete to a context menu that owns them', () => {
+		const nextSlide = vi.fn();
+		const del = vi.fn();
+		const { api, stop } = setup({ nextSlide, delete: del }, { hasSelection: ref(false) });
+		const menu = document.createElement('div');
+		menu.setAttribute('role', 'menu');
+		const item = document.createElement('button');
+		item.setAttribute('role', 'menuitem');
+		menu.append(item);
+		api.handleKeyDown(makeKeyEvent({ key: 'ArrowDown', target: item }));
+		api.handleKeyDown(makeKeyEvent({ key: 'Delete', target: item }));
+		expect(nextSlide).not.toHaveBeenCalled();
+		expect(del).not.toHaveBeenCalled();
+		api.handleKeyDown(makeKeyEvent({ key: 'ArrowDown' }));
+		expect(nextSlide).toHaveBeenCalledOnce();
+		stop();
+	});
+
 	it('treats an INPUT target as a text input and suppresses', () => {
 		const del = vi.fn();
 		const { api, stop } = setup({ delete: del }, { hasSelection: ref(true) });

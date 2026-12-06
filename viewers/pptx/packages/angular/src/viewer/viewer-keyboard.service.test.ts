@@ -300,6 +300,17 @@ describe('viewerKeyboardService: arrows', () => {
 		expect(h.goPrev).toHaveBeenCalledOnce();
 		expect(h.editor.moveSelectedBy).not.toHaveBeenCalled();
 	});
+
+	it('leaves the arrows to a context menu or the ribbon tab row', () => {
+		const h = harness({ hasSelection: false });
+		const item = document.createElement('button');
+		item.setAttribute('role', 'menuitem');
+		const tab = document.createElement('button');
+		tab.setAttribute('role', 'tab');
+		h.press('ArrowDown', {}, item);
+		h.press('ArrowRight', {}, tab);
+		expect(h.goNext).not.toHaveBeenCalled();
+	});
 });
 
 /**

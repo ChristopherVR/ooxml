@@ -4,6 +4,7 @@ import {
 	createPresentationKeyBuffer,
 	createWheelStepBuffer,
 	isEditorTextInputTarget,
+	isKeyOwnedByControl,
 	mapPresentationKey,
 	mapPresentationWheel,
 	mapSlideShowStartKey,
@@ -83,6 +84,11 @@ export function attachKeyboardNavigation(
 
 		// A field owns what is typed into it, the rich speaker-notes editor included.
 		if (isEditorTextInputTarget(event.target)) {
+			return;
+		}
+		// A context menu, drop-down list, ribbon tab row or toolbar moves through its own items:
+		// ArrowDown there must not also change the slide.
+		if (isKeyOwnedByControl(event)) {
 			return;
 		}
 

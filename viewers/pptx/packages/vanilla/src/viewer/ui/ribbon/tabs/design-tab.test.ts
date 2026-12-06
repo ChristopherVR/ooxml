@@ -95,6 +95,30 @@ describe('createDesignTab', () => {
 		tab.el.remove();
 	});
 
+	it('moves focus into Browse Themes when it opens and closes it on Escape', () => {
+		const { tab } = mountTab();
+		const trigger = button(tab.el, 'Browse Themes');
+		trigger.click();
+		const gallery = tab.el.querySelector<HTMLElement>('.pptxv-theme-gallery')!;
+		expect(gallery.hidden).toBeFalsy();
+		const active = document.activeElement as HTMLElement;
+		expect(gallery.contains(active)).toBeTruthy();
+		expect(active.dataset.themePreset).toBe('office');
+		const down = new KeyboardEvent('keydown', {
+			key: 'ArrowDown',
+			bubbles: true,
+			cancelable: true,
+		});
+		active.dispatchEvent(down);
+		expect(down.defaultPrevented).toBeTruthy();
+		expect(document.activeElement).not.toBe(active);
+		(document.activeElement as HTMLElement).dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+		);
+		expect(gallery.hidden).toBeTruthy();
+		tab.el.remove();
+	});
+
 	it('opens the deck theme editor from Edit Theme and applies it to the presentation', async () => {
 		const { tab, handlers } = mountTab();
 		const panel = tab.el.querySelector<HTMLElement>('[data-deck-theme-editor]');

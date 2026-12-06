@@ -325,3 +325,34 @@ describe('keys typed into a text field', () => {
 		}
 	});
 });
+
+describe('keys a menu or the ribbon owns', () => {
+	it('does not page the slides on ArrowDown from a context menu', () => {
+		const handleNavigationKey = vi.fn(() => true);
+		const { handlers } = harness({
+			viewer: {
+				isFullscreen: false,
+				slideCount: 3,
+				goTo: vi.fn(),
+				handleNavigationKey,
+			} as unknown as ViewportHandlersDeps['viewer'],
+		});
+		const item = document.createElement('button');
+		item.setAttribute('role', 'menuitem');
+		document.body.append(item);
+		try {
+			let seen: KeyboardEvent | null = null;
+			item.addEventListener('keydown', (event) => {
+				seen = event;
+				handlers.onKeydown(event);
+			});
+			item.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+			expect(seen).not.toBeNull();
+			expect(handleNavigationKey).not.toHaveBeenCalled();
+			handlers.onKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+			expect(handleNavigationKey).toHaveBeenCalledWith('ArrowDown');
+		} finally {
+			item.remove();
+		}
+	});
+});

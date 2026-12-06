@@ -137,6 +137,25 @@ describe('useKeyboardShortcuts listener registration', () => {
 		expect(onNudge).toHaveBeenCalledExactlyOnceWith(1, 0);
 	});
 
+	it('leaves ArrowDown to a context menu instead of paging the deck', () => {
+		const onNextSlide = vi.fn();
+		const onNudge = vi.fn();
+		mount(inputWith(container, { hasSelection: false, onNextSlide, onNudge }));
+		const menu = document.createElement('div');
+		menu.setAttribute('role', 'menu');
+		const item = document.createElement('button');
+		item.setAttribute('role', 'menuitem');
+		menu.append(item);
+		container.append(menu);
+
+		item.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+		expect(onNextSlide).not.toHaveBeenCalled();
+
+		container.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+		expect(onNextSlide).toHaveBeenCalledOnce();
+		menu.remove();
+	});
+
 	it('detaches on unmount', () => {
 		const onDelete = vi.fn();
 		mount(inputWith(container, { onDelete }));

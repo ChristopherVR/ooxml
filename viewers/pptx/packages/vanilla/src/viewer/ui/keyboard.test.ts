@@ -235,4 +235,38 @@ describe('keys typed into a text field', () => {
 			root.remove();
 		}
 	});
+
+	it('leaves ArrowDown to a context menu or the ribbon tab row instead of paging', () => {
+		const { root, handlers, detach } = harness({ isPresenting: () => false });
+		const menu = document.createElement('div');
+		menu.setAttribute('role', 'menu');
+		const item = document.createElement('button');
+		item.setAttribute('role', 'menuitem');
+		menu.append(item);
+		const tabs = document.createElement('div');
+		tabs.setAttribute('role', 'tablist');
+		const tab = document.createElement('button');
+		tab.setAttribute('role', 'tab');
+		tabs.append(tab);
+		root.append(menu, tabs);
+		try {
+			pressOn(item, 'ArrowDown');
+			pressOn(tab, 'ArrowDown');
+			expect(handlers.next).not.toHaveBeenCalled();
+			// A menu that claimed the key keeps it even from outside a role.
+			const claimed = new KeyboardEvent('keydown', {
+				key: 'ArrowUp',
+				bubbles: true,
+				cancelable: true,
+			});
+			claimed.preventDefault();
+			root.dispatchEvent(claimed);
+			expect(handlers.prev).not.toHaveBeenCalled();
+			pressOn(root, 'ArrowDown');
+			expect(handlers.next).toHaveBeenCalledOnce();
+		} finally {
+			detach();
+			root.remove();
+		}
+	});
 });

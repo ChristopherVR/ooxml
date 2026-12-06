@@ -56,3 +56,80 @@ export function isEditorTextInputTarget(target: unknown): boolean {
 	}
 	return FORM_FIELD_TAGS.test(element.tagName) || element.isContentEditable === true;
 }
+
+/** Bare keys a focused control (a menu, list, tab row, toolbar or slider) moves through itself. */
+const CONTROL_KEYS =
+	/^(?:Arrow(?:Up|Down|Left|Right)|Page(?:Up|Down)|Home|End| |Enter|Delete|Backspace)$/u;
+
+/** Roles whose element handles the bare navigation keys itself. */
+const CONTROL_ROLES = new Set([
+	'menu',
+	'menubar',
+	'menuitem',
+	'menuitemcheckbox',
+	'menuitemradio',
+	'listbox',
+	'option',
+	'tablist',
+	'tab',
+	'toolbar',
+	'combobox',
+	'slider',
+	'spinbutton',
+	'radiogroup',
+	'radio',
+	'grid',
+	'tree',
+	'treeitem',
+]);
+
+/** The event fields {@link isKeyOwnedByControl} reads (a DOM `KeyboardEvent` satisfies it). */
+export interface ControlKeyEvent {
+	key: string;
+	ctrlKey?: boolean;
+	metaKey?: boolean;
+	altKey?: boolean;
+	defaultPrevented?: boolean;
+	target?: EventTarget | null;
+	composedPath?: () => EventTarget[];
+}
+
+function hasControlRole(node: unknown): boolean {
+	const element = node as { getAttribute?: (name: string) => string | null } | null;
+	const role = typeof element?.getAttribute === 'function' ? element.getAttribute('role') : null;
+	return role !== null && CONTROL_ROLES.has(role);
+}
+
+/**
+ * True when a bare navigation key (an arrow, a Page key, Home, End, Space, Enter, Delete or
+ * Backspace, or Escape once claimed) belongs to the control it was pressed in rather than to the
+ * editor: a context menu, a drop-down list, the ribbon's tab row or toolbar. Either the control
+ * already claimed it (`preventDefault`), or the key came from inside an element whose role moves
+ * through its own items. Every binding checks this before paging slides, nudging or deleting, so
+ * ArrowDown in a slide's context menu moves the menu and not the deck. Chords (Ctrl, Cmd, Alt)
+ * are never owned: Ctrl+Z still undoes from the ribbon, as in PowerPoint.
+ */
+export function isKeyOwnedByControl(event: ControlKeyEvent): boolean {
+	if (event.ctrlKey || event.metaKey || event.altKey) {
+		return false;
+	}
+	const navigation = CONTROL_KEYS.test(event.key);
+	if (event.defaultPrevented === true) {
+		return navigation || event.key === 'Escape';
+	}
+	if (!navigation) {
+		return false;
+	}
+	const path = event.composedPath?.() ?? [];
+	if (path.length > 0) {
+		return path.some(hasControlRole);
+	}
+	let node = event.target as { getAttribute?: unknown; parentElement?: unknown } | null;
+	for (let depth = 0; node && depth < 64; depth++) {
+		if (hasControlRole(node)) {
+			return true;
+		}
+		node = node.parentElement as typeof node;
+	}
+	return false;
+}

@@ -16,7 +16,7 @@
 
 import type { ResolvedKeyboardCustomization } from './customization/customization-keymap';
 import { mapCustomizedEditorKey } from './customization/customization-keymap';
-import { isEditorTextInputTarget } from './editor-key-target';
+import { isEditorTextInputTarget, isKeyOwnedByControl } from './editor-key-target';
 import type { EditorKeyActionName, EditorKeyGuard, EditorKeyInput } from './editor-keymap';
 import {
 	editorKeyEventTarget,
@@ -43,6 +43,8 @@ export type EditorKeyHandlers = {
 export interface EditorKeyDispatchEvent extends EditorKeyInput {
 	target?: EventTarget | null;
 	composedPath?: () => EventTarget[];
+	/** A control that already claimed the key (a menu's ArrowDown) keeps it. */
+	defaultPrevented?: boolean;
 	preventDefault(): void;
 }
 
@@ -125,6 +127,11 @@ export function dispatchEditorKey(
 	const started = startShow(event, state, handlers);
 	if (started !== null) {
 		return started;
+	}
+	// A menu, list, tab row or toolbar moves through its own items on the bare navigation keys:
+	// ArrowDown in a slide's context menu must not also page the deck or nudge the selection.
+	if (isKeyOwnedByControl(event)) {
+		return null;
 	}
 	const {
 		keyboard,

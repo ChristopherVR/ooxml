@@ -51,14 +51,51 @@ function createGalleryControl(
 	// Pinned with `position: fixed` while open, so the popover escapes the
 	// ribbon row's overflow clip (issue #183) like every other ribbon menu.
 	let anchored: AnchoredPopupHandle | null = null;
-	const setOpen = (open: boolean): void => {
+	const items = (): HTMLElement[] => [
+		...gallery.querySelectorAll<HTMLElement>('button:not(:disabled)'),
+	];
+	const setOpen = (open: boolean, returnFocus = false): void => {
+		const wasOpen = isOpen;
 		isOpen = open;
 		gallery.hidden = !open;
 		button.setExpanded(open);
 		button.setActive(open);
 		anchored?.destroy();
 		anchored = open ? attachAnchoredPopup(gallery, button.btn) : null;
+		if (open && !wasOpen) {
+			// Focus goes into the menu however it opened, so ArrowDown moves through the themes
+			// rather than reaching the slides behind it.
+			const list = items();
+			(list.find((item) => item.getAttribute('aria-checked') === 'true') ?? list[0])?.focus({
+				preventScroll: true,
+			});
+		} else if (!open && wasOpen && returnFocus) {
+			button.btn.focus();
+		}
 	};
+	gallery.addEventListener('keydown', (event) => {
+		const list = items();
+		const from = list.indexOf(doc.activeElement as HTMLElement);
+		const move = (index: number) => {
+			event.preventDefault();
+			list[(index + list.length) % list.length]?.focus();
+		};
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			event.stopPropagation();
+			setOpen(false, true);
+		} else if (event.key === 'Tab') {
+			setOpen(false);
+		} else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+			move(from + 1);
+		} else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+			move(from < 0 ? -1 : from - 1);
+		} else if (event.key === 'Home') {
+			move(0);
+		} else if (event.key === 'End') {
+			move(-1);
+		}
+	});
 	button.el.addEventListener('command-request', (event) => {
 		event.stopPropagation();
 		setOpen(!isOpen);

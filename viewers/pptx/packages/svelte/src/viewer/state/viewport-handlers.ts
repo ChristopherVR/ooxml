@@ -5,6 +5,7 @@ import {
 	createWheelStepBuffer,
 	eventOwnsSpaceKey,
 	isEditorTextInputTarget,
+	isKeyOwnedByControl,
 	mapPresentationKey,
 	mapPresentationWheel,
 	mapSlideShowStartKey,
@@ -221,6 +222,11 @@ export function createViewportHandlers(deps: ViewportHandlersDeps): ViewportHand
 				} else {
 					deps.onStartFromCurrent?.();
 				}
+				return;
+			}
+			// A context menu, drop-down list, ribbon tab row or toolbar moves through its own items:
+			// ArrowDown there must not also change the slide (or nudge the selection).
+			if (isKeyOwnedByControl(event)) {
 				return;
 			}
 			if (deps.getEditingActive()) {

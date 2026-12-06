@@ -80,4 +80,21 @@ describe('dispatchEditorKey', () => {
 		expect(dispatchEditorKey(key('z', { ctrlKey: true }), { keyboard }, { undo })).toBeNull();
 		expect(undo).not.toHaveBeenCalled();
 	});
+
+	it('leaves the bare navigation keys to a menu or toolbar that owns them', () => {
+		const nextSlide = vi.fn();
+		const nudge = vi.fn();
+		const menuItem = { getAttribute: (name: string) => (name === 'role' ? 'menuitem' : null) };
+		const fromMenu = key('ArrowDown', {}, menuItem as unknown as EventTarget);
+		expect(dispatchEditorKey(fromMenu, {}, { nextSlide })).toBeNull();
+		expect(fromMenu.preventDefault).not.toHaveBeenCalled();
+		const claimed = { ...key('ArrowRight'), defaultPrevented: true };
+		expect(dispatchEditorKey(claimed, { hasSelection: true }, { nudge })).toBeNull();
+		expect(nextSlide).not.toHaveBeenCalled();
+		expect(nudge).not.toHaveBeenCalled();
+		// A chord still reaches the editor from the ribbon.
+		const undo = vi.fn();
+		const chord = key('z', { ctrlKey: true }, menuItem as unknown as EventTarget);
+		expect(dispatchEditorKey(chord, {}, { undo })).toBe('undo');
+	});
 });
