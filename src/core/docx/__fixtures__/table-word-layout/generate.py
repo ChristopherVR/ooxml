@@ -267,3 +267,12 @@ def inset_rows(margin):
 write('v01-inset-margin0', table(inset_rows(0), grid=(2400, 2400), borders=False))
 write('v02-inset-margin60', table(inset_rows(60), grid=(2400, 2400), borders=False))
 write('v03-inset-margin108', table(inset_rows(108), grid=(2400, 2400), borders=False))
+def vmerge_rows(spans, lines, label='M'):
+    out = []
+    for i in range(1, spans + 1):
+        first = cell([f'{label} line {k}' for k in range(1, lines + 1)], tcpr='<w:vMerge w:val="restart"/>') if i == 1 else cell('', tcpr='<w:vMerge/>')
+        out.append(row([first, cell(f'v{i} b'), cell(f'v{i} c')]))
+    return out
+write('p32-vmerge-carry-and-grow', table(short_rows(42) + vmerge_rows(4, 25) + short_rows(3, 's')))
+write('p33-vmerge-with-header', table([HEADER] + short_rows(41) + vmerge_rows(10, 5) + short_rows(3, 's')))
+write('p34-vmerge-shaded-middle', table(short_rows(43) + [row([cell('x'), cell([f'N line {k}' for k in range(1, 9)], tcpr='<w:vMerge w:val="restart"/><w:shd w:val="clear" w:color="auto" w:fill="FFFF00"/>'), cell('y')])] + [row([cell(f'w{i} a'), cell('', tcpr='<w:vMerge/><w:shd w:val="clear" w:color="auto" w:fill="FFFF00"/>'), cell(f'w{i} c')]) for i in range(2, 7)] + short_rows(2, 's')))

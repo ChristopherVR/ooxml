@@ -19,6 +19,11 @@ import { sizeRelativeFloat, type DrawingSizePage } from './float-relative-size';
 export interface RowLayout {
 	heightPx: number;
 	minimumHeightPx?: number;
+	/**
+	 * The minimum is the room a vertical merge's text needs below its earlier rows, not the row's
+	 * own height: the row may start where its own first line fits and split, as Word does (p08).
+	 */
+	mergedMinimum?: true;
 	cells: LayoutParagraphBox[][];
 	geometry: LayoutCellGeometry[];
 	cellTables?: LayoutTableBox[][];
@@ -261,6 +266,7 @@ export function layoutRow(
 					}
 				: {}),
 			...(cell.borders ? { borders: cell.borders } : {}),
+			...(cell.mergeEdges ? { mergeEdges: cell.mergeEdges } : {}),
 			...(cell.shading ? { shading: cell.shading } : {}),
 			...(cell.verticalAlign ? { verticalAlign: cell.verticalAlign } : {}),
 			...(cell.rowSpan ? { mergeRows: cell.rowSpan } : {}),
@@ -280,20 +286,16 @@ export function layoutRow(
 	// The text of a vertically merged cell is sized with the rows it spans, not with its first row.
 	const content = Math.max(
 		0,
-		...laidOut.map((cell, index) =>
-			(row.cells[index]?.rowSpan ?? 1) > 1 && !row.mergedTextInRow ? 0 : cell.heightPx,
-		),
+		...laidOut.map((cell, index) => ((row.cells[index]?.rowSpan ?? 1) > 1 ? 0 : cell.heightPx)),
 	);
 	// Word reserves the row's largest cell margins and its widest top edge around the minimum.
-	const minimumHeightPx = Math.max(
-		row.mergedMinimumHeightPx ?? 0,
-		rowMinHeight
-			? rowMinHeight +
-					topMargin +
-					bottomMargin +
-					(frameBorders ? Math.max(topBorder, row.mergedRowMark?.topBorderPx ?? 0) : 0)
-			: 0,
-	);
+	const ownMinimumHeightPx = rowMinHeight
+		? rowMinHeight +
+			topMargin +
+			bottomMargin +
+			(frameBorders ? Math.max(topBorder, row.mergedRowMark?.topBorderPx ?? 0) : 0)
+		: 0;
+	const minimumHeightPx = Math.max(row.mergedMinimumHeightPx ?? 0, ownMinimumHeightPx);
 	// MS-OI29500 §2.1.180: Word adds the largest bottom cell padding to an exact height.
 	const heightPx =
 		exactHeightPx === undefined ? Math.max(content, minimumHeightPx) : exactHeightPx + bottomMargin;
@@ -303,6 +305,7 @@ export function layoutRow(
 	return {
 		heightPx,
 		...(minimumHeightPx ? { minimumHeightPx } : {}),
+		...(minimumHeightPx > ownMinimumHeightPx ? { mergedMinimum: true as const } : {}),
 		cells: laidOut.map((cell) => cell.boxes),
 		geometry,
 		...(rotatedCells ? { rotatedCells } : {}),

@@ -1,4 +1,5 @@
 import type { Table } from './model';
+import { twips } from './units';
 
 /**
  * The column widths (twips) Word lays a fixed-layout table out with. Word rebuilds the grid from
@@ -32,5 +33,5 @@ export function fixedTableGrid(table: Pick<Table, 'grid' | 'layout' | 'widthTwip
 		columns[last] = Math.max(columns[last] ?? 0, width - before);
 	}
 	if (columns.every((width, index) => width === undefined || width === grid[index])) return grid;
-	return grid.map((_, index) => widthOf(index));
+	return grid.map((_, index) => twips(widthOf(index)));
 }

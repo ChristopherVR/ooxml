@@ -10,6 +10,7 @@ import { TableFootnotes } from './table-footnotes';
 import type { ReferenceFootnotes } from './reference-footnotes';
 import { PageCursor } from './page-cursor';
 import { alignMergedCells, MergedRowPlan } from './table-merged-rows';
+import { cutMergedText, placeMergeCarry, type MergeCarry } from './table-merge-carry';
 import { deferRotatedCellText, layOutRotatedCellText } from './table-rotated-text';
 import { borderedCellLeftInset, splitRowAtHeight, type RowLayout } from './table-layout';
 import { resolveTableAutofit } from './table-autofit';
@@ -228,11 +229,17 @@ export function placeTable(
 		? new TableFootnotes(cursor, table, () => fragmentHeight, resolveFootnotes)
 		: undefined;
 
+	// Text of a vertical merge cut at the last break, and whether that break split a row.
+	let mergeCarries: MergeCarry[] = [];
+	let rowContinues = false;
 	const toRowBox = (
-		layout: RowLayout,
+		placed: RowLayout,
 		repeated: boolean,
 		source?: LayoutTableRow,
 	): LayoutTableRowBox => {
+		let layout = placed;
+		if (!repeated && mergeCarries.length)
+			({ layout, pending: mergeCarries } = placeMergeCarry(layout, mergeCarries));
 		fragmentHeight += fragmentBorders.remove(fragmentRows.at(-1));
 		footnotes?.add(layout, repeated);
 		const box: LayoutTableRowBox = {
@@ -252,6 +259,8 @@ export function placeTable(
 
 	function flushFragment() {
 		fragmentHeight += fragmentBorders.restore(fragmentRows.at(-1));
+		mergeCarries = cutMergedText(fragmentRows, rowContinues);
+		rowContinues = false;
 		alignMergedCells(fragmentRows);
 		placeRotatedTableCells(fragmentRows, rotatedCells, measurer, note);
 		layOutRotatedCellText(fragmentRows, rotatedSources, measurer, note);
@@ -397,6 +406,7 @@ export function placeTable(
 					);
 					putRow(before);
 					const previousWidth = cursor.columnWidthPx;
+					rowContinues = Boolean(after);
 					startNewFragment();
 					// Independent inner stories resume at different tokens; source reflow restores each
 					// cell origin and places following direct text after the longest continuation.
@@ -477,7 +487,11 @@ export function placeTable(
 			if (
 				remainingRow === initial &&
 				!(cursor.atColumnTop && fragmentRows.every((item) => item.repeated)) &&
-				(row.heightRule === 'exact' ? initial.heightPx : (initial.minimumHeightPx ?? 0)) >
+				(row.heightRule === 'exact'
+					? initial.heightPx
+					: initial.mergedMinimum
+						? 0
+						: (initial.minimumHeightPx ?? 0)) >
 					remaining + 1e-6
 			) {
 				startNewFragment();
@@ -520,6 +534,7 @@ export function placeTable(
 			const previousWidth = cursor.columnWidthPx;
 			const placedPart = before.cells.some((cell) => cell.length);
 			if (placedPart) putRow(before);
+			rowContinues = placedPart && Boolean(after);
 			startNewFragment();
 			// A row that moves whole to the next page is that row again, not a continuation: it keeps
 			// its minimum height and the space before its first paragraphs (#407).
@@ -588,18 +603,8 @@ export function placeTable(
 	// Keep the row chain intact when the combined chain cannot fit a fresh column.
 	const followingKeepHeight = () => (followingOverflows() ? 0 : followingHeightAtWidth());
 	for (const [index, source] of table.rows.entries()) {
-		merged.plan(
-			index,
-			(candidate, owner) =>
-				layoutRow(candidate, cursor.columnWidthPx, measurer, () => {}, undefined, owner),
-			cursor.remainingHeightPx() - fragmentHeight,
-			() =>
-				cursor.columnHeightPx -
-				(headersPlaced
-					? groupHeight(
-							headerRows.map((row) => layoutRow(row, cursor.columnWidthPx, measurer, () => {})),
-						)
-					: 0),
+		merged.plan(index, (candidate, owner) =>
+			layoutRow(candidate, cursor.columnWidthPx, measurer, () => {}, undefined, owner),
 		);
 		const row = merged.effective(source);
 		if (row !== source) nativeFragments.set(row, nativeFragments.get(source) ?? false);
@@ -738,7 +743,7 @@ function rowStartHeight(source: LayoutTableRow, row: RowLayout): number {
 	const first = firstRowLine(row);
 	return source.cantSplit || !Number.isFinite(first)
 		? row.heightPx
-		: Math.max(first, row.minimumHeightPx ?? 0);
+		: Math.max(first, row.mergedMinimum ? 0 : (row.minimumHeightPx ?? 0));
 }
 
 function firstRowLine(row: RowLayout): number {

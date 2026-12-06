@@ -443,6 +443,8 @@ export interface LayoutTableCell {
 	textRotation?: 90 | 270;
 	/** Source merge provenance, retained for bounded paragraph-keeping admission. */
 	gridSpan?: number;
+	/** Top and bottom edges hidden inside a vertical merge, drawn where a page break cuts it. */
+	mergeEdges?: LayoutCellBorders;
 	verticalMerge?: 'restart' | 'continue';
 	/** Rows a vertical merge starting at this cell covers (2 or more), for vertical alignment. */
 	rowSpan?: number;
@@ -484,8 +486,6 @@ export interface LayoutTableRow {
 	mergedRowMark?: { paragraph: LayoutParagraph; topBorderPx: number };
 	/** `w:trPr/w:tblHeader`: repeat this row at the top of every page the table continues onto. */
 	isHeader?: boolean;
-	/** Count the text of vertically merged cells in this row's height (the merge is not placed whole). */
-	mergedTextInRow?: boolean;
 }
 
 export interface LayoutTable {

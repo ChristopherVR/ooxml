@@ -82,7 +82,7 @@ export function rowStartHeight(source: LayoutTableRow, row: RowLayout): number {
 	const first = firstRowLine(row);
 	return source.cantSplit || !Number.isFinite(first)
 		? row.heightPx
-		: Math.max(first, row.minimumHeightPx ?? 0);
+		: Math.max(first, row.mergedMinimum ? 0 : (row.minimumHeightPx ?? 0));
 }
 
 /** The rows that must start together, including the first non-keeping row reached by the chain. */

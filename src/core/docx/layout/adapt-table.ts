@@ -342,6 +342,7 @@ export function adaptTable(
 					tableStyle,
 				);
 				let borders: LayoutCellBorders | undefined;
+				let mergeEdges: LayoutCellBorders | undefined;
 				if (visuals.borders) {
 					const declaredTop = border(visuals.borders.top, model.theme, true);
 					if (defaultMergeMark)
@@ -353,6 +354,17 @@ export function adaptTable(
 							? undefined
 							: border(visuals.borders.bottom, model.theme, true);
 					const left = border(visuals.borders.left, model.theme, true);
+					// The edges a merge hides inside it close and reopen it at a page break.
+					const hiddenTop = top ? undefined : declaredTop;
+					const hiddenBottom =
+						bottom || !hasVerticalMerge
+							? undefined
+							: border(visuals.borders.bottom, model.theme, true);
+					if (hiddenTop || hiddenBottom)
+						mergeEdges = {
+							...(hiddenTop ? { top: hiddenTop } : {}),
+							...(hiddenBottom ? { bottom: hiddenBottom } : {}),
+						};
 					if (top || right || bottom || left) {
 						borders = {};
 						if (top) borders.top = top;
@@ -450,6 +462,7 @@ export function adaptTable(
 					paragraphs: cellBlocks.filter((block) => block.kind === 'paragraph'),
 					...(cell.gridSpan !== undefined ? { gridSpan: cell.gridSpan } : {}),
 					...(cell.verticalMerge ? { verticalMerge: cell.verticalMerge } : {}),
+					...(mergeEdges ? { mergeEdges } : {}),
 					...(rowSpan > 1 ? { rowSpan } : {}),
 					...(cell.sourceBlocks ? { blocks: cellBlocks } : {}),
 					...(width !== undefined ? { widthPx: width } : {}),

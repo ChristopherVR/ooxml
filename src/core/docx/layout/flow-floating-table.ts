@@ -135,20 +135,17 @@ export function placeFloatingTable(
 	const sources = new WeakMap<LayoutTableRowBox, LayoutTableRow>();
 	let heightPx = 0;
 	for (const [index, source] of table.rows.entries()) {
-		merged.plan(
-			index,
-			(row, owner) =>
-				layoutBorderedRow(
-					deferRotatedCellText(row, owner),
-					widthPx,
-					measurer,
-					() => {},
-					profile,
-					undefined,
-					undefined,
-					sizePage,
-				),
-			Infinity,
+		merged.plan(index, (row, owner) =>
+			layoutBorderedRow(
+				deferRotatedCellText(row, owner),
+				widthPx,
+				measurer,
+				() => {},
+				profile,
+				undefined,
+				undefined,
+				sizePage,
+			),
 		);
 		const row = deferRotatedCellText(merged.effective(source), source);
 		const layout = layoutBorderedRow(

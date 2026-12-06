@@ -13,7 +13,7 @@ interface CellSplit {
 }
 
 /** Splits one cell's already-laid-out paragraph boxes at `cutHeightPx`, never mid-line. */
-function splitCellAtHeight(
+export function splitCellAtHeight(
 	boxes: LayoutParagraphBox[],
 	cutHeightPx: number,
 	trailingPx: number,
@@ -148,10 +148,12 @@ export function splitRowAtHeight(
 		...(row.cellPadding ? { cellPadding: row.cellPadding } : {}),
 		...(row.borderBottomPx !== undefined ? { borderBottomPx: row.borderBottomPx } : {}),
 	};
-	if (!anyAfter) return { before, after: null };
+	// The rest of a merge's text continues below a row that grew to hold it (p08).
+	const mergeContinues = row.mergedMinimum && (row.minimumHeightPx ?? 0) > beforeHeightPx + 1e-6;
+	if (!anyAfter && !mergeContinues) return { before, after: null };
 	// The tail of a cell story ends with the space after its last paragraph.
 	const afterHeightPx = Math.max(
-		row.minimumHeightPx ?? 0,
+		row.mergedMinimum ? (row.minimumHeightPx ?? 0) - beforeHeightPx : (row.minimumHeightPx ?? 0),
 		...splits.map(
 			(split, index) =>
 				cellContentBottom(split.after, row.cellPadding?.[index]?.bottom ?? 0) +
@@ -160,7 +162,7 @@ export function splitRowAtHeight(
 	);
 	const after: RowLayout = {
 		heightPx: afterHeightPx,
-		...(row.minimumHeightPx ? { minimumHeightPx: row.minimumHeightPx } : {}),
+		...(row.minimumHeightPx && !row.mergedMinimum ? { minimumHeightPx: row.minimumHeightPx } : {}),
 		cells: splits.map((split) => split.after),
 		...(row.cellTables
 			? {
