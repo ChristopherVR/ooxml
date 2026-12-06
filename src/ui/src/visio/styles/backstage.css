@@ -2,6 +2,12 @@
 :host {
 	position: relative;
 }
+/* The File column's current and hovered page: darker under white text, lighter under the dark text
+   of a dark theme's light accent, so the label keeps at least 4.5:1 either way (a black overlay
+   left dark text at 4:1). */
+.backstage {
+	--office-backstage-item-hover: color-mix(in srgb, var(--_vv-accent) 78%, light-dark(#000, #fff));
+}
 /* The shared office-ui-backstage draws the File column; these style Visio's page content. */
 .backstage-page h1 {
 	margin: 0 0 24px;

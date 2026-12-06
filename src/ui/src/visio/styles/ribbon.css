@@ -273,12 +273,16 @@ path.draw-preview {
 	}
 }
 
-/* Visio's Tell me box sits right after the tabs. */
+/* Visio's Tell me box sits right after the tabs. It gives up its width before the tabs do, down
+   to its magnifier, so a tab label is not cut under it; it widens again while in use. */
 .tell-me {
-	flex: 0 1 280px;
-	min-width: 140px;
+	flex: 0 1000 280px;
+	min-width: 32px;
 	margin: 0 8px;
 	--office-target-size: 28px;
+}
+.tell-me:focus-within {
+	min-width: min(220px, 40vw);
 }
 .presentation-mode {
 	--office-target-size: 24px;
@@ -341,4 +345,35 @@ path.draw-preview {
 }
 .ribbon-size-fields input:disabled {
 	color: var(--_vv-muted);
+}
+
+/* A gallery's dropdown (Change Shape, Re-Layout Page, Backgrounds, Borders & Titles) ends in the
+   same chevron as the menu buttons, not the small text caret. */
+office-ui-gallery:not([mode='inline']) .trigger:not(.command) > span[aria-hidden='true'] {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 12px;
+	height: 12px;
+	font-size: 0;
+}
+office-ui-gallery:not([mode='inline']) .trigger:not(.command) > span[aria-hidden='true']::before {
+	content: '';
+	width: 5px;
+	height: 5px;
+	border-right: 1.25px solid currentColor;
+	border-bottom: 1.25px solid currentColor;
+	transform: translateY(-2px) rotate(45deg);
+}
+
+/* Home > Fill and Line: the commands under the colour grid (Weight, Pattern, More Options...)
+   line up with its More Colors..., as in Visio, rather than leaving an empty check and icon
+   column before them. */
+:is([data-menu='fill'], [data-menu='line']) > office-ui-menu-item {
+	--office-icon-size: 0px;
+	--office-icon-size-md: 0px;
+	--office-space-2: 4px;
+}
+:is([data-menu='fill'], [data-menu='line']) > office-ui-menu-button[submenu]::part(button) {
+	padding-left: 11px;
 }

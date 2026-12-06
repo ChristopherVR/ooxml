@@ -103,7 +103,8 @@ export function textGroups(doc: Document): [HTMLElement, HTMLElement, HTMLElemen
 							id: 'font-size',
 							label: 'Font Size',
 							placeholder: '12pt.',
-							width: 64,
+							// Wide enough for a half point size ("10.5 pt") beside the chevron.
+							width: 74,
 							action: (value) => ({ type: 'font-size', value: Number(value) }),
 						}),
 						command(
