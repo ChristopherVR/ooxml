@@ -149,6 +149,29 @@ describe('tables in Print Layout', () => {
 		expect(at(second.cells, 1)).toMatchObject({ verticalAlign: 'bottom', padding: { left: 20 } });
 	});
 
+	it('rotates the text of btLr and tbRl cells in a floating table', () => {
+		const floating: Table = {
+			type: 'table',
+			id: 'f',
+			grid: [twips(600), twips(3000)],
+			floating: { horizontalAnchor: 'margin', verticalAnchor: 'margin' },
+			rows: [
+				[cell('Up', { textDirection: 'btLr' }), cell('Text')],
+				[cell('Down', { textDirection: 'tbRl' }), cell('More')],
+			],
+		};
+		const adapted = at(
+			at(adaptDocumentModel(model(floating)).sections, 0).blocks,
+			0,
+		) as LayoutTable;
+		expect(adapted.rows.map((row) => at(row.cells, 0).textRotation)).toEqual([270, 90]);
+		const { pages } = layoutDocument(adaptDocumentModel(model(floating)), measurer);
+		const box = at(at(pages, 0).columns, 0).blocks[0] as LayoutTableBox;
+		expect(box.rows.map((row) => at(row.geometry ?? [], 0).textRotation?.degrees)).toEqual([
+			270, 90,
+		]);
+	});
+
 	it('centers the table in its column and positions cells on the grid', () => {
 		const result = layoutDocument(adaptDocumentModel(model(table)), measurer);
 		const box = at(at(at(result.pages, 0).columns, 0).blocks, 0) as LayoutTableBox;
