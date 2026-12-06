@@ -144,8 +144,9 @@ test('Picture Format wraps and crops the picture, and the menu offers Wrap Text'
 	expect(xml).toContain('<a:srcRect l="25000"/>');
 	expect(xml).toMatch(/<wp:extent cx="285750" cy="190500"\/>/);
 
-	// Crop shows Word's crop handles; dragging the bottom one up and pressing Enter crops it.
-	await surface.locator('.dve-picture img').first().click();
+	// Crop shows Word's crop handles; dragging the bottom one up and pressing Enter crops it. A
+	// cropped picture is painted in its SVG frame.
+	await surface.locator('.dve-picture').first().click();
 	await panel.getByRole('button', { name: 'Crop', exact: true }).click();
 	const bottom = editor.locator('.dve-crop-overlay .dve-crop-b');
 	await expect(bottom).toBeVisible();

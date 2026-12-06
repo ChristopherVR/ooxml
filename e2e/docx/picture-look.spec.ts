@@ -1,5 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
+import JSZip from 'jszip';
 import {
+	anchoredPicture,
 	inlineGraphic,
 	inlinePicture,
 	picXml,
@@ -21,45 +23,105 @@ const behindText =
 	picXml() +
 	'</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>';
 
-test('draws picture borders, shapes, floats and canvases like Word in every view', async ({
-	page,
-}) => {
-	await page.goto('/');
-	const bytes = await picturePackage(
-		`<w:p>${inlinePicture(RED_BORDER, '', { l: 38100, t: 38100, r: 38100, b: 31750 }).replace('<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>', OVAL)}</w:p>` +
-			`<w:p>${behindText}<w:r><w:t>Text over the picture behind it.</w:t></w:r></w:p>` +
-			`<w:p>${inlineGraphic(CANVAS_URI, `<wpc:wpc><wpc:bg><a:solidFill><a:srgbClr val="FFFF00"/></a:solidFill></wpc:bg><wpc:whole/>${picXml().replace('<a:off x="0" y="0"/>', '<a:off x="254000" y="254000"/>')}</wpc:wpc>`)}</w:p>`,
-	);
-	await reopenDocument(page, 'pictures.docx', bytes);
-	const editor = page.locator('docx-editor');
-	const surface = editor.locator('.ProseMirror');
+const FRAMEWORKS = ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'];
 
-	// The editing surface: the oval picture in its frame with the border outside it.
-	const frame = surface.locator('.dve-picture svg.dve-picture-frame').first();
-	await expect(frame.locator('path[stroke="#FF0000"]')).toHaveCount(1);
-	await expect(frame.locator('pattern image')).toHaveCount(1);
-	// The floating picture sits behind the text, 200 px from the paragraph's left edge.
-	const behind = surface.locator('.dve-picture.dve-float-behind');
-	await expect(behind).toHaveCount(1);
-	const offset = await behind.evaluate(
-		(element) =>
-			element.getBoundingClientRect().left - element.closest('p')!.getBoundingClientRect().left,
+async function savedXml(editor: Locator): Promise<string> {
+	const bytes = Buffer.from(
+		await editor.evaluate(async (node) =>
+			Array.from(await (node as unknown as { saveBytes(): Promise<Uint8Array> }).saveBytes()),
+		),
 	);
-	const zoom = await behind.evaluate(
-		(element) => element.getBoundingClientRect().width / (element as HTMLElement).offsetWidth,
-	);
-	expect(offset / zoom).toBeCloseTo(200, 0);
-	// The canvas picture points at its bytes.
-	await expect(surface.locator('.dve-shape svg image[href^="blob:"]')).toHaveCount(1);
+	return (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+}
 
-	await page.screenshot({ path: 'test-results/picture-look-editor.png' });
-	await editor.getByRole('tab', { name: 'View', exact: true }).click();
-	await editor.getByRole('button', { name: 'Print Layout', exact: true }).click();
-	const printed = editor.locator('.dve-print-page');
-	await expect(
-		printed.locator('.dve-print-picture svg.dve-picture-frame path[stroke="#FF0000"]'),
-	).toHaveCount(1);
-	// The bordered picture's own paint and the canvas picture.
-	await expect(printed.locator('svg image[href^="blob:"]')).toHaveCount(2);
-	await page.screenshot({ path: 'test-results/picture-look.png' });
-});
+const BEVEL =
+	'<a:scene3d><a:camera prst="orthographicFront"/><a:lightRig rig="threePt" dir="t"/></a:scene3d><a:sp3d><a:bevelT w="254000" h="254000"/></a:sp3d>';
+const TIGHT =
+	'<wp:wrapTight wrapText="bothSides"><wp:wrapPolygon edited="1"><wp:start x="0" y="0"/><wp:lineTo x="21600" y="10800"/><wp:lineTo x="0" y="21600"/><wp:lineTo x="0" y="0"/></wp:wrapPolygon></wp:wrapTight>';
+
+for (const framework of FRAMEWORKS)
+	test(`${framework}: draws picture borders, shapes, floats and canvases like Word in every view`, async ({
+		page,
+	}) => {
+		await page.goto(`/?framework=${framework}`);
+		const bytes = await picturePackage(
+			`<w:p>${inlinePicture(RED_BORDER, '', { l: 38100, t: 38100, r: 38100, b: 31750 }).replace('<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>', OVAL)}</w:p>` +
+				`<w:p>${behindText}<w:r><w:t>Text over the picture behind it.</w:t></w:r></w:p>` +
+				`<w:p>${inlineGraphic(CANVAS_URI, `<wpc:wpc><wpc:bg><a:solidFill><a:srgbClr val="FFFF00"/></a:solidFill></wpc:bg><wpc:whole/>${picXml().replace('<a:off x="0" y="0"/>', '<a:off x="254000" y="254000"/>')}</wpc:wpc>`)}</w:p>`,
+		);
+		await reopenDocument(page, 'pictures.docx', bytes);
+		const editor = page.locator('docx-editor');
+		const surface = editor.locator('.ProseMirror');
+
+		// The editing surface: the oval picture in its frame with the border outside it.
+		const frame = surface.locator('.dve-picture svg.dve-picture-frame').first();
+		await expect(frame.locator('path[stroke="#FF0000"]')).toHaveCount(1);
+		await expect(frame.locator('pattern image')).toHaveCount(1);
+		// The floating picture sits behind the text, 200 px from the paragraph's left edge.
+		const behind = surface.locator('.dve-picture.dve-float-behind');
+		await expect(behind).toHaveCount(1);
+		const offset = await behind.evaluate(
+			(element) =>
+				element.getBoundingClientRect().left - element.closest('p')!.getBoundingClientRect().left,
+		);
+		const zoom = await behind.evaluate(
+			(element) => element.getBoundingClientRect().width / (element as HTMLElement).offsetWidth,
+		);
+		expect(offset / zoom).toBeCloseTo(200, 0);
+		// The canvas picture points at its bytes.
+		await expect(surface.locator('.dve-shape svg image[href^="blob:"]')).toHaveCount(1);
+
+		await page.screenshot({ path: `test-results/picture-look-editor-${framework}.png` });
+		await editor.getByRole('tab', { name: 'View', exact: true }).click();
+		await editor.getByRole('button', { name: 'Print Layout', exact: true }).click();
+		const printed = editor.locator('.dve-print-page');
+		await expect(
+			printed.locator('.dve-print-picture svg.dve-picture-frame path[stroke="#FF0000"]'),
+		).toHaveCount(1);
+		// The bordered picture's own paint and the canvas picture.
+		await expect(printed.locator('svg image[href^="blob:"]')).toHaveCount(2);
+		await page.screenshot({ path: `test-results/picture-look-${framework}.png` });
+	});
+
+for (const framework of FRAMEWORKS)
+	test(`${framework}: bevels, Tight wrapping and crop handles on the editing surface`, async ({
+		page,
+	}) => {
+		await page.goto(`/?framework=${framework}`);
+		const bytes = await picturePackage(
+			`<w:p>${inlinePicture(BEVEL)}</w:p>` +
+				`<w:p>${anchoredPicture({ id: 3, h: ['column', 0], v: ['paragraph', 0], wrap: TIGHT })}<w:r><w:t>Text wraps around the triangle.</w:t></w:r></w:p>`,
+		);
+		await reopenDocument(page, 'pictures-3d.docx', bytes);
+		const editor = page.locator('docx-editor');
+		const surface = editor.locator('.ProseMirror');
+		// The bevel is lit with PowerPoint's bevel filter.
+		const bevelled = surface.locator('.dve-picture svg.dve-picture-frame').first();
+		await expect(bevelled.locator('filter feDiffuseLighting')).not.toHaveCount(0);
+		// Tight wrapping follows the authored polygon.
+		const tight = surface.locator(
+			'.dve-picture.dve-float-side-left, .dve-picture.dve-float-side-right',
+		);
+		await expect(tight).toHaveCount(1);
+		expect(await tight.evaluate((element) => getComputedStyle(element).shapeOutside)).toContain(
+			'polygon(',
+		);
+		// Crop: drag the right handle in, then Enter applies it.
+		await bevelled.click();
+		await editor.getByRole('tab', { name: 'Picture Format', exact: true }).click();
+		await editor
+			.locator('[data-ribbon-tab="picture-format"]')
+			.getByRole('button', { name: 'Crop', exact: true })
+			.click();
+		const handle = editor.locator('.dve-crop-overlay .dve-crop-r');
+		await expect(handle).toBeVisible();
+		const box = (await handle.boundingBox())!;
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(box.x + box.width / 2 - 40, box.y + box.height / 2, { steps: 4 });
+		await page.mouse.up();
+		await page.keyboard.press('Enter');
+		await expect(editor.locator('.dve-crop-overlay')).toHaveCount(0);
+		expect(await savedXml(editor)).toMatch(/<a:srcRect r="\d+"\/>/);
+		await page.screenshot({ path: `test-results/picture-3d-crop-${framework}.png` });
+	});
