@@ -4,7 +4,7 @@ import { floatExceedsBottomLimit, hasCrowdedFloatAnchor } from './floats';
 import type { ParagraphLayoutResult } from './paragraph-layout';
 import type { LayoutParagraph, LayoutSection } from './input';
 import type { LayoutColumnBox, LayoutFootnoteBox, LayoutLine, LayoutParagraphBox } from './result';
-import { inFlow, offsetParagraphFrame } from './result';
+import { offsetParagraphFrame } from './result';
 import { tokenPosition, type TokenPosition } from './text-breaks';
 import { expectDefined } from '../expect-defined';
 
@@ -377,19 +377,18 @@ export function placeParagraph(
 		}
 		if (placedCount === 0) {
 			if (!cursor.atColumnTop || cursor.hasPrecedingBand || movesPastWrapGap) {
-				// Word consumes an unpainted break at the end of a text page. After a table,
-				// the break owns a paragraph line, so it must fit before it can end a page.
+				// A section's last break is absorbed at the end of the page. Any other break in a
+				// paragraph of its own owns a line: when it does not fit, Word moves it to the next
+				// page and breaks there, which leaves that page blank.
 				if (
+					absorbsFinalPageBreak &&
 					layout.lines.length === 1 &&
 					layout.pageBreakAfterLine.has(0) &&
 					!paragraph.floats?.length &&
 					!paragraph.footnotes?.length &&
-					layout.lines[0]?.fragments.every((fragment) => !fragment.text && !fragment.object) &&
-					(absorbsFinalPageBreak || cursor.column.blocks.filter(inFlow).at(-1)?.kind !== 'table')
-				) {
-					if (!absorbsFinalPageBreak) cursor.newPage();
+					layout.lines[0]?.fragments.every((fragment) => !fragment.text && !fragment.object)
+				)
 					return;
-				}
 				if (forced === 'page' || (cursor.atColumnTop && cursor.hasPrecedingBand)) {
 					cursor.newPage();
 					if (firstSegment && dropsSpaceBefore()) spacingBeforePx = 0;

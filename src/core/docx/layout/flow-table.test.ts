@@ -43,7 +43,8 @@ const repeatedIds = (rows: LayoutTableRow[]) =>
 	);
 
 describe('Word table header pagination', () => {
-	it('starts a floating table on the page a stand-alone break at the bottom opens', () => {
+	it('starts a floating table after the page a stand-alone break at the bottom moves to', () => {
+		// Word 16: a break paragraph that does not fit takes the next page, with a floating table or not.
 		const data = {
 			sections: [
 				{
@@ -77,6 +78,7 @@ describe('Word table header pagination', () => {
 		const { pages } = layoutSections(data, measurer);
 		expect(pages.map((page) => page.columns[0]?.blocks.map((block) => block.blockId))).toEqual([
 			['filler'],
+			['break'],
 			['table'],
 			['table'],
 		]);

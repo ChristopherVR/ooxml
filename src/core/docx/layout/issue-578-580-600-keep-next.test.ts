@@ -145,6 +145,53 @@ describe('keepNext pagination (#578, #579, #580, #600)', () => {
 		expect(pageParagraphIds([table, twoBreaks])).toHaveLength(3);
 	});
 
+	it('moves a break in a paragraph of its own past a full text page, leaving a blank page', () => {
+		// Word 16, modes 12, 14 and 15: the line of the break does not fit under the text, so
+		// the break opens the next page and the following paragraph starts on the one after.
+		const filler = Array.from({ length: 20 }, (_, i) => p(`F${i + 1}`, `Line ${i + 1}`));
+		const marker = { text: '', fontSizePt: 12, breakAfter: 'page' } as const;
+		const next = { text: 'Text on the next page', fontSizePt: 12 };
+		const pages = pageParagraphIds([
+			...filler,
+			p('break', '', { runs: [marker] }),
+			p('next', next.text),
+		]);
+		expect(pages.map((page) => page.at(-1))).toEqual(['F20:1', 'break:1', 'next:1']);
+		// A break followed by text in the same paragraph is still consumed at the page end.
+		const leading = p('text', '', { runs: [marker, next] });
+		expect(pageParagraphIds([...filler, leading])).toHaveLength(2);
+	});
+
+	it('leaves a blank page for a break-only paragraph under a full text page that follows a table', () => {
+		// Word 16, mode 15: a table filling page 1, lines on page 2, then a break-only paragraph.
+		// When the break line fits under the lines, the text after it starts page 3; when the lines
+		// fill page 2, the break takes page 3 and the text starts page 4 (#843 keeps a table row
+		// from growing past Word's height, which made the break line miss page 2 in b2068cc6).
+		const table: LayoutTable = {
+			kind: 'table',
+			id: 'table',
+			rows: [{ heightPx: 390, heightRule: 'exact', cells: [{ paragraphs: [p('row', 'A')] }] }],
+		};
+		const marker = { text: '', fontSizePt: 12, breakAfter: 'page' } as const;
+		const sequence = (lines: number) => [
+			table,
+			...Array.from({ length: lines }, (_, i) => p(`L${i + 1}`, `Line ${i + 1}`)),
+			p('break', '', { runs: [marker] }),
+			p('next', 'Text after the break'),
+		];
+		expect(pageParagraphIds(sequence(19)).map((page) => page.at(-1))).toEqual([
+			'row:row',
+			'break:1',
+			'next:1',
+		]);
+		expect(pageParagraphIds(sequence(20)).map((page) => page.at(-1))).toEqual([
+			'row:row',
+			'L20:1',
+			'break:1',
+			'next:1',
+		]);
+	});
+
 	it('#600: respects w:keepNext on paragraphs inside table rows', () => {
 		const makeTable = (keepRows: number[]): LayoutTable => ({
 			kind: 'table',
