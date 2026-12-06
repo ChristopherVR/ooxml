@@ -34,10 +34,13 @@ describe('shared binding lifecycle', () => {
 			limits: { maxInputBytes: 1 },
 			onWorkbookError,
 		});
-		await vi.waitFor(() =>
-			expect(onWorkbookError).toHaveBeenCalledWith(
-				expect.objectContaining({ code: 'workbook-too-large', limit: 'maxInputBytes' }),
-			),
+		await vi.waitFor(
+			() =>
+				expect(onWorkbookError).toHaveBeenCalledWith(
+					expect.objectContaining({ code: 'workbook-too-large', limit: 'maxInputBytes' }),
+				),
+			// The lazy editor starts while the other verification suites are also warming up.
+			{ timeout: 10_000 },
 		);
 		binding.update({ limits: { maxInputBytes: Infinity } });
 		await expect(binding.load(bytes)).rejects.toThrow(/limits\.maxInputBytes/);
