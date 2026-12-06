@@ -22,7 +22,7 @@ import {
 	ribbonTabButtons,
 } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide, ShapePptxElement } from 'pptx-viewer-core';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { translationsEn } from '../../../../../../src/ui/src/pptx/i18n/translations-en';
 import {
@@ -91,7 +91,7 @@ function mount<T>(
 }
 
 describe('contextual ribbon tabs', () => {
-	it('passes the selected SmartArt to the shared SmartArt Format strip', () => {
+	it('passes the selected SmartArt to the shared SmartArt Format strip', async () => {
 		const selectedElement: PptxElement = {
 			type: 'smartArt',
 			id: 'dia',
@@ -113,6 +113,9 @@ describe('contextual ribbon tabs', () => {
 			group: 'smartArtFormat.shapes',
 			state: { element: selectedElement, editable: true },
 		});
+		// The strip loads its controls lazily on connect; wait for them so the import never
+		// resolves after this file's environment is torn down.
+		await vi.waitFor(() => expect(strip?.childElementCount).toBeGreaterThan(0));
 	});
 	it('appear for a shape, are not auto-selected, and fall back to Home on deselect', () => {
 		const selected: WritableSignal<PptxElement | null> = signal(null);
