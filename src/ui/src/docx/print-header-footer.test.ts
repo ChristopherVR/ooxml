@@ -200,8 +200,10 @@ describe('Print Layout headers, footers and page fields', () => {
 			const table = must(sheet.querySelector<HTMLElement>(`.dve-print-${kind} [role="table"]`));
 			const cells = [...table.querySelectorAll<HTMLElement>('[role="cell"]')];
 			expect(cells).toHaveLength(2);
-			expect(at(cells, 0).style.borderLeft).toMatch(/^0\.666667px solid/);
-			expect(at(cells, 1).style.borderRight).toMatch(/^0\.666667px solid/);
+			// Left edges and the last cell's right edge, drawn about their gridlines.
+			const rules = [...table.querySelectorAll<HTMLElement>('.dve-print-cell-rule')];
+			expect(rules).toHaveLength(3);
+			for (const rule of rules) expect(rule.style.borderLeft).toMatch(/^0\.666667px solid/);
 			for (const cell of cells) {
 				expect(cell.style.borderTop).toMatch(/^0\.666667px solid/);
 				expect(cell.style.borderBottom).toMatch(/^0\.666667px solid/);
@@ -224,8 +226,11 @@ describe('Print Layout headers, footers and page fields', () => {
 			const cells = [...sheet.querySelectorAll<HTMLElement>(`.dve-print-${kind} [role="cell"]`)];
 			expect(cells).toHaveLength(count);
 			expect(at(cells, 0).style.borderTop).toMatch(/^0\.666667px solid/);
-			expect(at(cells, 0).style.borderLeft).toMatch(/^0\.666667px solid/);
-			expect(at(cells, count - 1).style.borderRight).toMatch(/^0\.666667px solid/);
+			const rules = [
+				...sheet.querySelectorAll<HTMLElement>(`.dve-print-${kind} .dve-print-cell-rule`),
+			];
+			expect(rules.length).toBeGreaterThan(count / 2);
+			for (const rule of rules) expect(rule.style.borderLeft).toMatch(/^0\.666667px solid/);
 			expect(at(cells, count - 1).style.borderBottom).toMatch(/^0\.666667px solid/);
 		}
 	});

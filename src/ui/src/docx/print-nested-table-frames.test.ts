@@ -46,7 +46,7 @@ it.each([
 		expect(frame.getAttribute('aria-hidden')).toBe('true');
 		expect(frame.style.pointerEvents).toBe('none');
 		expect(frame.textContent).toBe('');
-		expect(frame.querySelector<HTMLElement>('.dve-print-cell')?.style.borderLeft).toContain(
+		expect(frame.querySelector<HTMLElement>('.dve-print-cell-rule')?.style.borderLeft).toContain(
 			'rgb(255, 0, 0)',
 		);
 		expect(frame.querySelector<HTMLElement>('.dve-print-cell')?.style.background).toBe(

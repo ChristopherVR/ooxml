@@ -598,12 +598,15 @@ describe('Print Layout tables', () => {
 			'100px',
 			'100px',
 		]);
-		// Shared edges are drawn once: the first cell has no right edge, the last does.
-		expect(first.style.borderRight).toBe('');
-		expect(second.style.borderRight).toBe('1px solid rgb(255, 0, 0)');
+		// Shared vertical edges are drawn once, centred a quarter point right of each gridline as
+		// in Word's PDF, and cost the cells no room.
+		expect([first.style.borderLeft, second.style.borderRight]).toEqual(['', '']);
+		const rules = [...element.querySelectorAll<HTMLElement>('.dve-print-cell-rule')];
+		expect(rules.map((rule) => rule.style.left)).toEqual(['-0.18px', '99.82px', '249.82px']);
+		expect(at(rules, 2).style.borderLeft).toBe('1px solid rgb(255, 0, 0)');
 		expect(second.style.background).toContain('rgb(255, 255, 0)');
 		const content = second.querySelector<HTMLElement>('.dve-print-cell-content')!;
-		expect([content.style.left, content.style.top]).toEqual(['7px', '38px']);
+		expect([content.style.left, content.style.top]).toEqual(['8px', '38px']);
 	});
 });
 

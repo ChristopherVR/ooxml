@@ -11,6 +11,29 @@ import type {
 const cssBorder = (border: LayoutBorder | undefined) =>
 	border ? `${border.widthPx}px ${border.style} ${border.color}` : '';
 
+/** Word centres a vertical cell border a quarter point right of its gridline (as the PDF export). */
+const BORDER_CENTRE_PX = 0.32;
+
+/** A vertical cell border drawn about its gridline, above the cells' shading and below text. */
+function verticalRule(border: LayoutBorder, gridlinePx: number, heightPx: number): HTMLElement {
+	const rule = document.createElement('div');
+	rule.className = 'dve-print-cell-rule';
+	rule.setAttribute('aria-hidden', 'true');
+	const css = cssBorder(border);
+	const width = measuredBorderWidth(css, border.widthPx);
+	Object.assign(rule.style, {
+		position: 'absolute',
+		top: '0px',
+		left: `${gridlinePx + BORDER_CENTRE_PX - width / 2}px`,
+		width: '0px',
+		height: `${heightPx}px`,
+		borderLeft: css,
+		pointerEvents: 'none',
+		zIndex: '1',
+	});
+	return rule;
+}
+
 /** Rows without geometry (engine-level input) share the table width evenly. */
 function geometryOf(row: LayoutTableRowBox, index: number, widthPx: number): LayoutCellGeometry {
 	const given = row.geometry?.[index];
@@ -55,6 +78,7 @@ export function renderTable(
 		const lastRow = rowIndex === box.rows.length - 1;
 		rowEl.style.isolation = 'isolate';
 		const frameLayers: HTMLElement[] = [];
+		const rules: HTMLElement[] = [];
 		row.cells.forEach((paragraphs, cellIndex) => {
 			const geometry = geometryOf(row, cellIndex, columnWidthPx);
 			const cell = document.createElement('div');
@@ -68,10 +92,17 @@ export function renderTable(
 			});
 			if (geometry.shading) cell.style.background = geometry.shading;
 			const borders = geometry.borders;
+			const lastCell = cellIndex === row.cells.length - 1;
 			cell.style.borderTop = cssBorder(borders?.top);
-			cell.style.borderLeft = cssBorder(borders?.left);
-			if (cellIndex === row.cells.length - 1) cell.style.borderRight = cssBorder(borders?.right);
 			if (lastRow) cell.style.borderBottom = cssBorder(borders?.bottom);
+			// Vertical borders are drawn about the gridlines, so they cost the cell no room.
+			if (borders?.left) rules.push(verticalRule(borders.left, geometry.xPx, row.heightPx));
+			if (lastCell && borders?.right)
+				rules.push(verticalRule(borders.right, geometry.xPx + geometry.widthPx, row.heightPx));
+			const left = measuredBorderWidth(cssBorder(borders?.left), borders?.left?.widthPx ?? 0);
+			const right = lastCell
+				? measuredBorderWidth(cssBorder(borders?.right), borders?.right?.widthPx ?? 0)
+				: 0;
 			// The page position of the cell's text area: where the PDF export puts it too.
 			const contentX =
 				originXPx +
@@ -89,16 +120,15 @@ export function renderTable(
 				rowEl.style.zIndex = '1';
 			}
 			Object.assign(content.style, {
-				left: `${geometry.paddingLeftPx - (geometry.borderInsetsReserved ? measuredBorderWidth(cssBorder(borders?.left), borders?.left?.widthPx ?? 0) : 0)}px`,
-				right: `${geometry.paddingRightPx - (geometry.borderInsetsReserved && cellIndex === row.cells.length - 1 ? measuredBorderWidth(cssBorder(borders?.right), borders?.right?.widthPx ?? 0) : 0)}px`,
+				left: `${geometry.paddingLeftPx + (geometry.borderInsetsReserved ? 0 : left)}px`,
+				right: `${geometry.paddingRightPx + (geometry.borderInsetsReserved ? 0 : right)}px`,
 				top: `${offset - measuredBorderWidth(cssBorder(borders?.top), borders?.top?.widthPx ?? 0)}px`,
 			});
 			const rotation = geometry.textRotation;
 			if (rotation) {
-				const left = measuredBorderWidth(cssBorder(borders?.left), borders?.left?.widthPx ?? 0);
 				const top = measuredBorderWidth(cssBorder(borders?.top), borders?.top?.widthPx ?? 0);
 				Object.assign(content.style, {
-					left: `${rotation.xPx - left}px`,
+					left: `${rotation.xPx}px`,
 					top: `${rotation.yPx - top}px`,
 					right: 'auto',
 					width: `${rotation.lengthPx}px`,
@@ -111,7 +141,7 @@ export function renderTable(
 				cell.style.overflow = 'visible';
 				rowEl.style.zIndex = '1';
 				Object.assign(content.style, {
-					left: `${-measuredBorderWidth(cssBorder(borders?.left), borders?.left?.widthPx ?? 0)}px`,
+					left: '0px',
 					top: `${-measuredBorderWidth(cssBorder(borders?.top), borders?.top?.widthPx ?? 0)}px`,
 					right: 'auto',
 					bottom: 'auto',
@@ -169,7 +199,7 @@ export function renderTable(
 			cell.append(content);
 			rowEl.append(cell);
 		});
-		rowEl.append(...frameLayers);
+		rowEl.append(...rules, ...frameLayers);
 		table.append(rowEl);
 	});
 	return table;

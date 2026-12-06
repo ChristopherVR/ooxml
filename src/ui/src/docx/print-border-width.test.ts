@@ -42,8 +42,9 @@ it('compensates measured snapped border widths and removes its hidden probe', ()
 			() => document.createElement('div'),
 		);
 		const content = table.querySelector<HTMLElement>('.dve-print-cell-content')!;
-		expect(content.style.left).toBe('-0.375px');
-		expect(content.style.right).toBe('-0.375px');
+		// The vertical borders sit about the gridlines, so the text keeps its padding.
+		expect(content.style.left).toBe('0.625px');
+		expect(content.style.right).toBe('0.625px');
 		expect(content.style.top).toBe('-1px');
 		expect(document.querySelector('[data-print-border-probe]')).toBeNull();
 	} finally {
