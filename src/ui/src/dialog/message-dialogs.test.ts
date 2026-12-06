@@ -1,4 +1,4 @@
-import { alertDialog, confirmDialog, promptDialog } from '../controls';
+import { alertDialog, confirmDialog, promptDialog, queueMessageDialog } from '../controls';
 
 afterEach(() => {
 	document.body.replaceChildren();
@@ -218,5 +218,45 @@ describe('message dialogs', () => {
 		expect(dialogs()).toHaveLength(0);
 		key(dialogs(app.shadowRoot!)[0]!, 'Escape');
 		expect(await result).toBe(false);
+	});
+	it('answers in call order even when the next dialog settles at once', async () => {
+		const order: string[] = [];
+		const first = queueMessageDialog({
+			tag: 'office-ui-message-dialog',
+			define: () => undefined,
+			configure: () => undefined,
+			result: () => 'shown',
+			fallback: 'fallback',
+		}).then((value) => order.push(`first:${value}`));
+		// The second cannot be set up, so it settles with its fallback as soon as its turn comes.
+		const second = queueMessageDialog({
+			tag: 'office-ui-message-dialog',
+			define: () => {
+				throw new Error('no definition');
+			},
+			configure: () => undefined,
+			result: () => 'shown',
+			fallback: 'fallback',
+		}).then((value) => order.push(`second:${value}`));
+		key(dialogs()[0]!, 'Escape');
+		await Promise.all([first, second]);
+		expect(order).toEqual(['first:shown', 'second:fallback']);
+	});
+
+	it('settles with the fallback and keeps the queue moving when a dialog cannot be set up', async () => {
+		const broken = queueMessageDialog({
+			tag: 'office-ui-message-dialog',
+			define: () => {
+				throw new Error('no definition');
+			},
+			configure: () => undefined,
+			result: () => 'shown',
+			fallback: 'fallback',
+		});
+		expect(await broken).toBe('fallback');
+		const after = confirmDialog({ title: 't', message: 'm' });
+		expect(dialogs()).toHaveLength(1);
+		button(dialogs()[0]!, 'confirm').click();
+		expect(await after).toBe(true);
 	});
 });

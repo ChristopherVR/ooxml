@@ -137,11 +137,23 @@ function next(): void {
 export function queueMessageDialog<R>(request: QueuedMessageDialog<R>): Promise<R> {
 	return new Promise((resolve) => {
 		queue.push({
-			run: (done) =>
-				show(request, (value) => {
-					done();
+			run: (done) => {
+				let answered = false;
+				const settle = (value: R): void => {
+					if (answered) return;
+					answered = true;
+					// Resolve before the next dialog starts, so answers arrive in call order even
+					// when the next one settles at once (its fallback, with no DOM).
 					resolve(value);
-				}),
+					done();
+				};
+				try {
+					show(request, settle);
+				} catch {
+					// A definition or configuration that throws must not keep the queue busy.
+					settle(request.fallback);
+				}
+			},
 		});
 		next();
 	});
