@@ -23,7 +23,7 @@
 	font-size: 15px;
 	font-weight: 600;
 }
-.xve-backstage-title {
+.xve-backstage-content .xve-backstage-title {
 	margin: 0 0 4px;
 	/* Narrow windows shrink the name before it has to break, and then only between words. */
 	font-size: clamp(18px, 2.2vw, 26px);

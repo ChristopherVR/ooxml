@@ -230,7 +230,7 @@ export function contextualCommands(): Command[] {
 		chartCmd({
 			id: 'chart.add-element',
 			label: 'Add Chart Element',
-			icon: icon('chartTitle'),
+			icon: 'chart',
 			run: (ctx) => void ctx.dialogs.open('chart-title'),
 		}),
 		chartCmd({
