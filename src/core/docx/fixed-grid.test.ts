@@ -83,6 +83,14 @@ describe('fixedTableGrid', () => {
 			near(fixed([pct(0.2, 0.2, 0.2)], grid, { widthPercent: 0.5 }), [1558, 1558, 1558]);
 		});
 
+		it('keeps an over-wide fixed grid that matches its percentage cell widths', () => {
+			// The saved column starts in Word's PDF for tdf164907_rowHeightAtLeast.docx.
+			const grid = [1577, 1516, 9787, 1526, 1523];
+			expect(
+				fixed([pct(0.099, 0.0952, 0.6144, 0.0958, 0.0956)], grid, { widthPercent: 1.0202 }),
+			).toEqual(grid);
+		});
+
 		it('w19/w27: columns in twips keep their width unless the shares leave no room', () => {
 			near(
 				fixed([[cell(undefined, { widthPercent: 0.2 }), cell(2400), cell(3000)]], grid),

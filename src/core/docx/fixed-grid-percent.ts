@@ -40,6 +40,19 @@ export function percentFixedGrid(
 		}
 	}
 	if (shares.every((share) => share === undefined)) return undefined;
+	if (table.widthPercent !== undefined && table.widthPercent > 1) {
+		const savedWidth = grid.reduce((sum, width) => sum + width, 0);
+		// Word keeps the saved over-wide grid when its columns already match the cell shares
+		// (tdf164907_rowHeightAtLeast). A cell share is rounded to the nearest 1/5000.
+		if (
+			savedWidth > 0 &&
+			shares.every(
+				(share, index) =>
+					share !== undefined && Math.abs(share * savedWidth - grid[index]!) <= savedWidth / 10000,
+			)
+		)
+			return undefined;
+	}
 	const margins = table.cellMargins;
 	const narrowest = Math.max(
 		30,
