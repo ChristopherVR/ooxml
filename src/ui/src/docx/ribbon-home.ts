@@ -154,87 +154,72 @@ export function buildHomePanel(panels: Map<string, HTMLElement>): void {
 			),
 		),
 	);
-	panels
-		.get('Table Layout')!
-		.append(
-			group(
-				'Rows & Columns',
-				stack(
-					tool(
-						'Insert row above',
-						'rowAbove',
-						{ type: 'tableEdit', key: 'rowBefore' },
-						{ inline: true },
-					),
-					tool(
-						'Insert row below',
-						'rowBelow',
-						{ type: 'tableEdit', key: 'rowAfter' },
-						{ inline: true },
-					),
-					tool(
-						'Delete row',
-						'deleteRow',
-						{ type: 'tableEdit', key: 'deleteRow' },
-						{ inline: true },
-					),
+	panels.get('Table Layout')!.append(
+		group(
+			'Rows & Columns',
+			stack(
+				tool(
+					'Insert row above',
+					'rowAbove',
+					{ type: 'tableEdit', key: 'rowBefore' },
+					{ inline: true },
 				),
-				stack(
-					tool(
-						'Insert column left',
-						'columnLeft',
-						{ type: 'tableEdit', key: 'columnBefore' },
-						{ inline: true },
-					),
-					tool(
-						'Insert column right',
-						'columnRight',
-						{ type: 'tableEdit', key: 'columnAfter' },
-						{ inline: true },
-					),
-					tool(
-						'Delete column',
-						'deleteColumn',
-						{ type: 'tableEdit', key: 'deleteColumn' },
-						{ inline: true },
-					),
+				tool(
+					'Insert row below',
+					'rowBelow',
+					{ type: 'tableEdit', key: 'rowAfter' },
+					{ inline: true },
 				),
-				stack(
-					tool(
-						'Merge cells',
-						'mergeCells',
-						{ type: 'tableEdit', key: 'mergeCells' },
-						{ inline: true },
-					),
-					tool(
-						'Split cells',
-						'splitCell',
-						{ type: 'formatDialog', kind: 'splitCells' },
-						{ inline: true },
-					),
-					tool(
-						'Delete table',
-						'deleteTable',
-						{ type: 'tableEdit', key: 'deleteTable' },
-						{ inline: true },
-					),
+				tool('Delete row', 'deleteRow', { type: 'tableEdit', key: 'deleteRow' }, { inline: true }),
+			),
+			stack(
+				tool(
+					'Insert column left',
+					'columnLeft',
+					{ type: 'tableEdit', key: 'columnBefore' },
+					{ inline: true },
 				),
-				stack(
-					tool(
-						'Insert cells',
-						'insertCells',
-						{ type: 'formatDialog', kind: 'insertCells' },
-						{ inline: true },
-					),
-					tool(
-						'Delete cells',
-						'deleteCells',
-						{ type: 'formatDialog', kind: 'deleteCells' },
-						{ inline: true },
-					),
+				tool(
+					'Insert column right',
+					'columnRight',
+					{ type: 'tableEdit', key: 'columnAfter' },
+					{ inline: true },
+				),
+				tool(
+					'Delete column',
+					'deleteColumn',
+					{ type: 'tableEdit', key: 'deleteColumn' },
+					{ inline: true },
 				),
 			),
-		);
+			stack(
+				tool(
+					'Merge cells',
+					'mergeCells',
+					{ type: 'tableEdit', key: 'mergeCells' },
+					{ inline: true },
+				),
+				tool(
+					'Split cells',
+					'splitCell',
+					{ type: 'formatDialog', kind: 'splitCells' },
+					{ inline: true },
+				),
+				tool(
+					'Delete table',
+					'deleteTable',
+					{ type: 'tableEdit', key: 'deleteTable' },
+					{ inline: true },
+				),
+			),
+			// Icon-only, as Word keeps Insert Cells and Delete Cells off the group's face (its
+			// launcher and Delete menu): captions here would fold Cell Size at 1280 pixels.
+			stack(
+				tool('Insert cells', 'insertCells', { type: 'formatDialog', kind: 'insertCells' }),
+				tool('Delete cells', 'deleteCells', { type: 'formatDialog', kind: 'deleteCells' }),
+			),
+		),
+	);
 	home.append(
 		group(
 			'Paragraph',
