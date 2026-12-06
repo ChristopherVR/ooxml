@@ -11,8 +11,6 @@ export const enCellsDialog = {
 	'Insert entire row': 'Insert entire row',
 	'Insert entire column': 'Insert entire column',
 	'Merge cells before split': 'Merge cells before split',
-	'tableTab.shiftSideways':
-		'Shifting cells sideways leaves rows of different lengths, which this editor cannot keep yet.',
 } as const;
 type Keys = keyof typeof enCellsDialog;
 const fromValues = (values: string[]): Record<Keys, string> =>
@@ -31,7 +29,6 @@ export const frCellsDialog = fromValues([
 	'Insérer une ligne entière',
 	'Insérer une colonne entière',
 	'Fusionner les cellules avant le fractionnement',
-	'Décaler les cellules latéralement crée des lignes de longueurs différentes, que cet éditeur ne peut pas encore conserver.',
 ]);
 export const deCellsDialog = fromValues([
 	'Zellen löschen',
@@ -45,7 +42,6 @@ export const deCellsDialog = fromValues([
 	'Ganze Zeile einfügen',
 	'Ganze Spalte einfügen',
 	'Zellen vor dem Teilen verbinden',
-	'Seitliches Verschieben ergibt Zeilen unterschiedlicher Länge, die dieser Editor noch nicht speichern kann.',
 ]);
 export const esCellsDialog = fromValues([
 	'Eliminar celdas',
@@ -59,7 +55,6 @@ export const esCellsDialog = fromValues([
 	'Insertar toda una fila',
 	'Insertar toda una columna',
 	'Combinar celdas antes de dividir',
-	'Desplazar celdas lateralmente deja filas de distinta longitud, que este editor aún no puede conservar.',
 ]);
 export const zhCellsDialog = fromValues([
 	'删除单元格',
@@ -73,5 +68,4 @@ export const zhCellsDialog = fromValues([
 	'整行插入',
 	'整列插入',
 	'拆分前合并单元格',
-	'横向移动单元格会使各行长度不同，此编辑器暂时无法保留这种结构。',
 ]);

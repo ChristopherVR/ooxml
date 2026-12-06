@@ -50,7 +50,8 @@ export function slotsOf(table: ProseMirrorNode): Slot[][] {
 		const slots: Slot[] = [];
 		const cells: ProseMirrorNode[] = [];
 		row.forEach((cell) => cells.push(cell));
-		let col = 0;
+		// A row may leave grid columns empty before its first cell (`w:gridBefore`).
+		let col = Number((row.attrs.properties as { gridBefore?: number } | null)?.gridBefore) || 0;
 		let next = 0;
 		while (carried.length || next < cells.length) {
 			const continued = carried[0];
@@ -241,6 +242,7 @@ export function nodeFromResult(
 			...old.attrs,
 			structureEditable:
 				!nested &&
+				rows.every((row) => row.childCount === (result.grid?.length ?? row.childCount)) &&
 				rows.every((row) =>
 					row.children.every(
 						(cell) =>

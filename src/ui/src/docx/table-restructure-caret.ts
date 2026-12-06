@@ -58,7 +58,13 @@ export function selectionAfterRestructure(
 				: cellAt(0, Math.min(rect.firstCol, (outcome.grid?.length ?? 1) - 1));
 		return cellCaret(tr, table, tablePos, cell);
 	}
-	if (action === 'splitCell' || action === 'deleteCellsUp' || action === 'insertCellsDown')
+	if (
+		action === 'splitCell' ||
+		action === 'deleteCellsUp' ||
+		action === 'insertCellsDown' ||
+		action === 'deleteCellsLeft' ||
+		action === 'insertCellsRight'
+	)
 		return cellCaret(tr, table, tablePos, cellAt(rect.firstRow, rect.firstCol));
 	const closed = closeRect(ctx.skeleton, ctx.mergeRect);
 	return cellCaret(tr, table, tablePos, closed && cellAt(closed.firstRow, closed.firstCol));

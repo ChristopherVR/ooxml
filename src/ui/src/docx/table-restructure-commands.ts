@@ -4,10 +4,12 @@
 import {
 	RESTRUCTURE_TABLE_META,
 	closeRect,
+	deleteCellsShiftLeft,
 	deleteCellsShiftUp,
 	deleteColumns,
 	deleteRow,
 	insertCellsShiftDown,
+	insertCellsShiftRight,
 	insertColumn,
 	insertRow,
 	mergeCells,
@@ -37,7 +39,9 @@ export type RestructureCommand =
 	| 'mergeCells'
 	| 'splitCell'
 	| 'deleteCellsUp'
-	| 'insertCellsDown';
+	| 'insertCellsDown'
+	| 'deleteCellsLeft'
+	| 'insertCellsRight';
 
 /**
  * The commands that work on the grid of any table, a plain one included. Inserted rows and columns
@@ -52,6 +56,8 @@ const GRID_COMMANDS: ReadonlySet<RestructureCommand> = new Set([
 	'splitCell',
 	'deleteCellsUp',
 	'insertCellsDown',
+	'deleteCellsLeft',
+	'insertCellsRight',
 ]);
 export const isGridCommand = (action: string): action is RestructureCommand =>
 	GRID_COMMANDS.has(action as RestructureCommand);
@@ -183,6 +189,11 @@ function compute(
 			return deleteCellsShiftUp(skeleton, ctx.mergeRect, newId);
 		case 'insertCellsDown':
 			return insertCellsShiftDown(skeleton, ctx.mergeRect, newId);
+		// Word leaves the rows short of the grid (gridAfter) for these two.
+		case 'deleteCellsLeft':
+			return deleteCellsShiftLeft(skeleton, ctx.mergeRect);
+		case 'insertCellsRight':
+			return insertCellsShiftRight(skeleton, ctx.mergeRect, newId);
 	}
 }
 

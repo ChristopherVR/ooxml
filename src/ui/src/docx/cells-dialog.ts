@@ -1,6 +1,5 @@
 // Table > Delete Cells and Insert Cells: Word's choice of shifting cells or taking whole rows or
-// columns. Shifting cells sideways leaves rows of different lengths (gridBefore/gridAfter), which
-// the table model cannot hold yet, so those choices stay disabled with the reason.
+// columns. Shifting cells sideways leaves rows of different lengths (`w:gridAfter`), as in Word.
 import type { EditorView } from 'prosemirror-view';
 import { dialogButton, fieldset } from './dialog-fields';
 import {
@@ -12,20 +11,20 @@ import {
 	setDialogOpen,
 } from './dialog-shell';
 import type { FormatDialog } from './font-dialog';
-import { translate, type EditorLocale, type LocalizationKey } from './localization';
+import type { EditorLocale, LocalizationKey } from './localization';
 import { canExecuteTableCommand, executeTableCommand, type TableCommand } from './table-commands';
 
-type Choice = readonly [label: LocalizationKey, command: TableCommand | undefined];
+type Choice = readonly [label: LocalizationKey, command: TableCommand];
 
 const CHOICES: Record<'delete' | 'insert', readonly Choice[]> = {
 	delete: [
-		['Shift cells left', undefined],
+		['Shift cells left', 'deleteCellsLeft'],
 		['Shift cells up', 'deleteCellsUp'],
 		['Delete entire row', 'deleteRow'],
 		['Delete entire column', 'deleteColumn'],
 	],
 	insert: [
-		['Shift cells right', undefined],
+		['Shift cells right', 'insertCellsRight'],
 		['Shift cells down', 'insertCellsDown'],
 		['Insert entire row', 'rowBefore'],
 		['Insert entire column', 'columnBefore'],
@@ -94,11 +93,7 @@ export function createCellsDialog(
 			localizeDialog(element, locale);
 			for (const { input, command } of radios) {
 				input.checked = false;
-				input.disabled = !command || !canExecuteTableCommand(view, command);
-				if (!command) {
-					input.title = translate(locale, 'tableTab.shiftSideways');
-					input.setAttribute('aria-description', input.title);
-				}
+				input.disabled = !canExecuteTableCommand(view, command);
 			}
 			const first = radios.find(({ input }) => !input.disabled);
 			if (first) first.input.checked = true;

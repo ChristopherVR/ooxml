@@ -228,6 +228,18 @@ function distributeMerged(
 			const whole = selected.length === 1;
 			if (key === 'distributeColumns') {
 				const last = (skeleton.grid?.length ?? 1) - 1;
+				// With cells spanning columns, or rows short of the grid, Word evens each row's cells.
+				const uneven = skeleton.rows.some(
+					(cells, row) =>
+						cells.some((cell) => (cell.gridSpan ?? 1) > 1) ||
+						cells.length !== skeleton.grid?.length ||
+						skeleton.rowProperties?.[row]?.gridBefore,
+				);
+				const range = whole
+					? { firstRow: 0, lastRow: skeleton.rows.length - 1, firstCol: 0, lastCol: last }
+					: rect;
+				const evened = uneven ? tools.distributeRowCells(skeleton, range) : undefined;
+				if (evened) return evened;
 				return tools.resizeTableColumns(
 					skeleton,
 					whole ? 0 : rect.firstCol,

@@ -24,6 +24,8 @@ export type TableCommand =
 	| 'splitCell'
 	| 'deleteCellsUp'
 	| 'insertCellsDown'
+	| 'deleteCellsLeft'
+	| 'insertCellsRight'
 	| 'deleteTable';
 
 export function tableCommandUnavailableReason(action: TableCommand) {

@@ -113,14 +113,14 @@ describe('Delete Cells and Insert Cells', () => {
 		expect(canExecuteTableCommand(ctx.view, 'deleteRow')).toBe(true);
 	});
 
-	it('offers the dialog choices the table allows, sideways shifts disabled', async () => {
+	it('offers the dialog choices the table allows', async () => {
 		const ctx = await setup(MERGED, 'r1c1');
 		const dialog = createCellsDialog('delete', () => ctx.view);
 		document.body.append(dialog.element);
 		dialog.open();
 		const radios = [...dialog.element.querySelectorAll<HTMLInputElement>('input[type=radio]')];
+		// Shifting the cells of a vertical merge sideways or up is refused, as in Word.
 		expect(radios.map((radio) => radio.disabled)).toEqual([true, true, false, false]);
-		expect(radios[0]!.getAttribute('aria-description')).toMatch(/different lengths/);
 		expect(radios[2]!.checked).toBe(true);
 		dialog.element.querySelector<HTMLButtonElement>('.dve-dialog-primary')!.click();
 		// The caret's cell spans two rows, so Delete entire row takes both.

@@ -16,8 +16,19 @@ const table = `<w:tbl><w:tblPr><w:tblW w:w="6000" w:type="dxa"/><w:tblBorders><w
 <w:tr>${cell('<w:p/>', '<w:vMerge/>')}${cell(`<w:p><w:r><w:t>B2</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>`)}${cell(para('B3'))}</w:tr>
 <w:tr><w:trPr><w:ins w:id="9" w:author="Test User" w:date="2026-12-06T00:00:00Z"/></w:trPr>${cell(para('C1'))}${cell(para('C2'))}${cell(para('C3'))}</w:tr></w:tbl>`;
 
+/**
+ * Rows of different lengths, as older Word versions and other writers save them: a legacy
+ * horizontal merge (`hMerge`) in the first row, a second row starting one column in
+ * (`gridBefore`) and a third row inside custom XML.
+ */
+const offsets = `<w:tbl><w:tblPr><w:tblW w:w="6000" w:type="dxa"/><w:tblBorders><w:insideH w:val="single" w:sz="4"/><w:insideV w:val="single" w:sz="4"/></w:tblBorders></w:tblPr>
+<w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>
+<w:tr>${cell(para('X1'), '<w:hMerge w:val="restart"/>')}${cell('<w:p/>', '<w:hMerge/>')}${cell(para('X3'))}</w:tr>
+<w:tr><w:trPr><w:gridBefore w:val="1"/><w:wBefore w:w="2000" w:type="dxa"/></w:trPr>${cell(para('Y2'))}${cell(para('Y3'))}</w:tr>
+<w:customXml w:uri="urn:example" w:element="line"><w:tr>${cell(para('Z1'))}${cell(para('Z2'))}${cell(para('Z3'))}</w:tr></w:customXml></w:tbl>`;
+
 /** A document holding the table and a closing paragraph. */
-export async function complexTableFixture(): Promise<Buffer> {
+export async function complexTableFixture(body = table): Promise<Buffer> {
 	const zip = new JSZip();
 	zip.file(
 		'[Content_Types].xml',
@@ -29,7 +40,10 @@ export async function complexTableFixture(): Promise<Buffer> {
 	);
 	zip.file(
 		'word/document.xml',
-		`<w:document xmlns:w="${w}"><w:body>${table}${para('After')}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720"/></w:sectPr></w:body></w:document>`,
+		`<w:document xmlns:w="${w}"><w:body>${body}${para('After')}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720"/></w:sectPr></w:body></w:document>`,
 	);
 	return zip.generateAsync({ type: 'nodebuffer' });
 }
+
+/** The table with rows of different lengths, legacy merges and custom XML. */
+export const offsetTableFixture = (): Promise<Buffer> => complexTableFixture(offsets);

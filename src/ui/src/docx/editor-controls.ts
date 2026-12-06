@@ -121,15 +121,15 @@ export function refreshEditorControls(
 				button.disabled =
 					readOnly ||
 					Boolean(collaboration) ||
-					!(['deleteCellsUp', 'deleteRow', 'deleteColumn'] as const).some((command) =>
-						canExecuteTableCommand(view, command),
+					!(['deleteCellsLeft', 'deleteCellsUp', 'deleteRow', 'deleteColumn'] as const).some(
+						(command) => canExecuteTableCommand(view, command),
 					);
 			if (action.type === 'formatDialog' && action.kind === 'insertCells')
 				button.disabled =
 					readOnly ||
 					Boolean(collaboration) ||
-					!(['insertCellsDown', 'rowBefore', 'columnBefore'] as const).some((command) =>
-						canExecuteTableCommand(view, command),
+					!(['insertCellsRight', 'insertCellsDown', 'rowBefore', 'columnBefore'] as const).some(
+						(command) => canExecuteTableCommand(view, command),
 					);
 		}
 		syncFontControls(toolbar, state);

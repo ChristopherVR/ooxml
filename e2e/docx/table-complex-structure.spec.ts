@@ -1,14 +1,15 @@
 // Row and column structure edits on a table with a field, a bookmark across rows, a tracked row
-// and a vertical merge (it used to open read-only for structure), and Word's Delete Cells and
-// Insert Cells dialogs from the Table Layout tab and the context menu.
+// and a vertical merge, and on one with rows of different lengths, a legacy hMerge and custom XML
+// (both used to open read-only for structure), and Word's Delete Cells and Insert Cells dialogs
+// from the Table Layout tab and the context menu.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { dialogByHeading, editorSelectionText, fileInput, reopenDocument } from './helpers';
 import { savedDocument } from './saved-document';
-import { complexTableFixture } from './support/complex-table-fixture';
+import { complexTableFixture, offsetTableFixture } from './support/complex-table-fixture';
 
 test.use({ viewport: { width: 1366, height: 1000 } });
 
-const FRAMEWORKS = ['vanilla', 'react'];
+const FRAMEWORKS = ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'];
 type Shape = string[][];
 
 const surface = (page: Page) => page.locator('docx-editor .ProseMirror').first();
@@ -36,17 +37,23 @@ const BEFORE: Shape = [
 	['C1', 'C2', 'C3'],
 ];
 
-async function open(page: Page, framework: string): Promise<Locator> {
+const OFFSETS: Shape = [
+	['X1', 'X3'],
+	['Y2', 'Y3'],
+	['Z1', 'Z2', 'Z3'],
+];
+
+async function open(page: Page, framework: string, offsets = false): Promise<Locator> {
 	await page.goto(`/?framework=${framework}`);
 	await (
 		await fileInput(page)
 	).setInputFiles({
 		name: 'complex.docx',
 		mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-		buffer: await complexTableFixture(),
+		buffer: await (offsets ? offsetTableFixture() : complexTableFixture()),
 	});
 	await expect(surface(page)).toContainText('After');
-	expect(await shapeOf(table(page))).toEqual(BEFORE);
+	expect(await shapeOf(table(page))).toEqual(offsets ? OFFSETS : BEFORE);
 	return page.locator('docx-editor');
 }
 
@@ -119,7 +126,8 @@ for (const framework of FRAMEWORKS)
 			await caretIn(editor, 'A3');
 			await ribbon(editor, 'Delete cells');
 			const dialog = dialogByHeading(editor, 'Delete cells');
-			await expect(dialog.getByRole('radio', { name: 'Shift cells left' })).toBeDisabled();
+			// The cell below is part of a vertical merge's row, but A3's column has none.
+			await expect(dialog.getByRole('radio', { name: 'Shift cells left' })).toBeEnabled();
 			await chooseInDialog(editor, 'Delete cells', 'Shift cells up');
 			const after: Shape = [
 				['A1|r2', 'A2', 'B3'],
@@ -144,5 +152,37 @@ for (const framework of FRAMEWORKS)
 			await expect.poll(() => shapeOf(table(page))).toEqual(after);
 			await reloadSaved(page, `${framework}-complex-insert-cells.docx`);
 			expect(await shapeOf(table(page))).toEqual(after);
+		});
+
+		test('edits rows of different lengths, a legacy merge and custom XML like Word', async ({
+			page,
+		}) => {
+			const editor = await open(page, framework, true);
+			await caretIn(editor, 'Z2');
+			await ribbon(editor, 'Delete cells');
+			await chooseInDialog(editor, 'Delete cells', 'Shift cells left');
+			const shifted: Shape = [
+				['X1', 'X3'],
+				['Y2', 'Y3'],
+				['Z1', 'Z3'],
+			];
+			await expect.poll(() => shapeOf(table(page))).toEqual(shifted);
+			await caretIn(editor, 'Y2');
+			await ribbon(editor, 'Insert column right');
+			// The column goes in by grid position: Z3 now stands in Y2's column.
+			const after: Shape = [
+				['X1', '', 'X3'],
+				['Y2', '', 'Y3'],
+				['Z1', 'Z3', ''],
+			];
+			await expect.poll(() => shapeOf(table(page))).toEqual(after);
+			const xml = await reloadSaved(page, `${framework}-offsets.docx`);
+			expect(await shapeOf(table(page))).toEqual(after);
+			// Saved as Word 16 saves the same edits: gridSpan for the old merge, the row offsets
+			// kept, the shifted row ending short, and the custom XML still around its row.
+			expect(xml).not.toContain('hMerge');
+			expect(xml).toContain('<w:gridBefore w:val="1"/>');
+			expect(xml).toContain('<w:gridAfter w:val="1"/><w:wAfter w:w="2000" w:type="dxa"/>');
+			expect(xml).toContain('<w:customXml w:uri="urn:example" w:element="line"><w:tr>');
 		});
 	});

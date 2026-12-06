@@ -122,7 +122,8 @@ describe('table commands on merged tables', () => {
 	});
 
 	it('deletes a column and a row', async () => {
-		// Word cannot delete a column through a merged cell as a plain grid: it is refused.
+		// Deleting column 1 takes the whole merged cell A (as Word does), which would move the
+		// vertical merge B off its column: refused.
 		const refused = await setup(MERGED, 'C');
 		expect(canExecuteTableCommand(refused.view, 'deleteColumn')).toBe(false);
 		const column = await setup(MERGED, 'B');

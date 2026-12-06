@@ -76,8 +76,8 @@ const TABLE_DIALOGS: Partial<Record<TableCommand, 'splitCells' | 'deleteCells' |
 	insertCellsDown: 'insertCells',
 };
 const DIALOG_ALTERNATIVES: Partial<Record<TableCommand, TableCommand[]>> = {
-	deleteCellsUp: ['deleteRow', 'deleteColumn'],
-	insertCellsDown: ['rowBefore', 'columnBefore'],
+	deleteCellsUp: ['deleteCellsLeft', 'deleteRow', 'deleteColumn'],
+	insertCellsDown: ['insertCellsRight', 'rowBefore', 'columnBefore'],
 };
 
 const WRAP_ITEMS: [DrawingWrap, LocalizationKey][] = [
