@@ -63,6 +63,10 @@ const AREAS = {
 				{ find: /^ooxml-core\/xml$/, replacement: `${coreSource}/xml/public.ts` },
 				{ find: /^#xpath-runtime$/, replacement: `${coreSource}/xml/xpath-runtime.ts` },
 				{
+					find: /^#list-number-formats$/,
+					replacement: `${coreSource}/docx/numbering-word-formats.ts`,
+				},
+				{
 					find: /^#inkml-runtime$/,
 					replacement: `${coreSource}/drawingml/inkml/runtime.ts`,
 				},

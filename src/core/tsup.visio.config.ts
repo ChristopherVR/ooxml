@@ -26,6 +26,7 @@ const common = {
 		'#embedded-workbook-chart',
 		'#xpath-runtime',
 		'#inkml-runtime',
+		'#list-number-formats',
 	],
 	treeshake: true,
 	platform: 'neutral' as const,

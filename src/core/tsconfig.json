@@ -17,6 +17,7 @@
 			"#embedded-workbook-chart": ["./xlsx/ui/dialogs/embedded-chart-entry.ts"],
 			"#xpath-runtime": ["./xml/xpath-runtime.ts"],
 			"#inkml-runtime": ["./drawingml/inkml/runtime.ts"],
+			"#list-number-formats": ["./docx/numbering-word-formats.ts"],
 			"ooxml-core/pdf/write": ["./pdf/write/index.ts"],
 			"ooxml-core/pptx": ["./pptx/index.ts"],
 			"ooxml-core/pptx/editor/render/table-style-builtins": [

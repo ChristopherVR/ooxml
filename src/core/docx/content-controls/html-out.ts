@@ -4,6 +4,7 @@
 // the control's own typography.
 import type { Block, DocumentModel, Paragraph, TextRun } from '../model';
 import { cellBlocks } from './controls';
+import { resolveNumberingLevel } from '../numbering-parse';
 
 const escape = (text: string) =>
 	text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -37,9 +38,12 @@ export const runsHtml = (runs: readonly TextRun[]): string =>
 function listKind(model: DocumentModel, paragraph: Paragraph): 'ul' | 'ol' {
 	const numbering = paragraph.numbering;
 	const catalog = model.numberingCatalog;
-	const num = numbering && catalog?.nums[String(numbering.numId)];
-	const level = num && catalog?.abstractNums[num.abstractNumId]?.levels[numbering.level];
-	return level?.numFmt === 'bullet' ? 'ul' : 'ol';
+	// Overrides and style-linked definitions decide the level's format.
+	const level =
+		numbering &&
+		catalog &&
+		resolveNumberingLevel(catalog, String(numbering.numId), numbering.level);
+	return level && level.numFmt === 'bullet' ? 'ul' : 'ol';
 }
 
 function paragraphHtml(paragraph: Paragraph): string {

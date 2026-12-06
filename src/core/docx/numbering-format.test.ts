@@ -1,15 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { DocumentModel, Paragraph } from './model';
 import type { NumberingCatalog } from './numbering-model';
 import {
 	computeListLabels,
 	displayListLabel,
 	formatListNumber,
+	loadListNumberFormats,
 	resolveParagraphNumbering,
 } from './numbering-format';
 import { cardinalWords, letterLabel, ordinalWords, romanNumeral } from './numbering-text';
 import { at, must } from './test-support/access';
 import { twips } from './units';
+
+// The formats beyond the Western ones load on demand, as `loadDocx` loads them.
+beforeAll(() => loadListNumberFormats());
 import { parseParagraphStyleCatalog } from './paragraph-styles';
 import { adaptDocumentModel } from './layout/adapter';
 
@@ -60,7 +64,8 @@ describe('numbering-text formatters', () => {
 		['taiwaneseCounting', 101, '一○一'],
 		['taiwaneseCountingThousand', 101, '一百零一'],
 		['taiwaneseCountingThousand', 20, '二十'],
-		['chineseCountingThousand', 10001, '一万零一'],
+		// Word 16 writes the simplified counting zero as 〇 (U+3007), see numbering-word-formats.test.ts.
+		['chineseCountingThousand', 10001, '一万〇一'],
 		['ideographLegalTraditional', 11, '壹拾壹'],
 		['chineseLegalSimplified', 204, '贰佰零肆'],
 	] as const)('formats %s at %d as %s', (format, value, label) => {
@@ -90,7 +95,7 @@ describe('numbering-text formatters', () => {
 		expect(formatListNumber('upperLetter', 2)).toBe('B');
 		expect(formatListNumber('ordinal', 2)).toBe('2nd');
 		expect(formatListNumber('bullet', 1)).toBe('');
-		expect(formatListNumber('chicago', 4)).toBe('4');
+		expect(formatListNumber('chicago', 4)).toBe('§');
 	});
 });
 

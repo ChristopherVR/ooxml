@@ -9,7 +9,7 @@ import type {
 	NumLevelOverride,
 } from './numbering-model';
 import { parseNumberingPictureBullets, type NumberingRelationships } from './numbering-picture';
-import { children, first, getW, named, parseReadOnly, type XmlElement } from './xml';
+import { children, elements, first, getW, named, parseReadOnly, type XmlElement } from './xml';
 import { isStNumberFormat } from './generated/wml-simple-types';
 import { enumValue } from './parse-diagnostics';
 import { onOffElement, parseInteger, parseSignedTwips, parseTwips } from './simple-types';
@@ -56,16 +56,37 @@ function parseMarkerFormat(rPr: XmlElement | undefined): NumberingMarkerFormat |
 	return Object.keys(format).length ? format : undefined;
 }
 
+const MC_NS = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
+
+/**
+ * A level's `w:numFmt`. Word writes a `custom` format (MS-DOCX 2.4) inside `mc:AlternateContent`:
+ * the `w14` choice holds it and the fallback a `decimal` format, so the choice is read first.
+ */
+function numberFormatElement(lvl: XmlElement): XmlElement | undefined {
+	const direct = first(lvl, 'numFmt');
+	if (direct) return direct;
+	for (const content of elements(lvl)) {
+		if (content.namespaceURI !== MC_NS || content.localName !== 'AlternateContent') continue;
+		for (const branch of elements(content)) {
+			const format = branch.namespaceURI === MC_NS ? first(branch, 'numFmt') : undefined;
+			if (format) return format;
+		}
+	}
+	return undefined;
+}
+
 export function parseNumberingLevel(lvl: XmlElement): NumberingLevelDefinition {
 	const level = integer(getW(lvl, 'ilvl'), 0);
 	const start = clampStart(integer(getW(first(lvl, 'start'), 'val'), 1));
-	const numFmt =
-		enumValue(isStNumberFormat, getW(first(lvl, 'numFmt'), 'val'), 'w:numFmt') ?? 'decimal';
+	const formatElement = numberFormatElement(lvl);
+	const numFmt = enumValue(isStNumberFormat, getW(formatElement, 'val'), 'w:numFmt') ?? 'decimal';
+	const customFormat = numFmt === 'custom' ? getW(formatElement, 'format') : undefined;
 	const lvlText = getW(first(lvl, 'lvlText'), 'val') ?? '';
 	const jc = getW(first(lvl, 'lvlJc'), 'val');
 	const ind = first(first(lvl, 'pPr'), 'ind');
 	const suffRaw = getW(first(lvl, 'suff'), 'val');
 	const result: NumberingLevelDefinition = { level, start, numFmt, lvlText };
+	if (customFormat !== undefined) result.numFmtFormat = customFormat;
 	if (!first(lvl, 'start')) result.startWasOmitted = true;
 	const paragraphStyleId = getW(first(lvl, 'pStyle'), 'val');
 	if (paragraphStyleId) result.paragraphStyleId = paragraphStyleId;
@@ -113,7 +134,14 @@ function parseAbstractNum(element: XmlElement): AbstractNumDefinition | undefine
 		const parsed = parseNumberingLevel(lvl);
 		levels[parsed.level] = parsed;
 	}
-	return { id, levels };
+	const numStyleLink = getW(first(element, 'numStyleLink'), 'val');
+	const styleLink = getW(first(element, 'styleLink'), 'val');
+	return {
+		id,
+		levels,
+		...(numStyleLink ? { numStyleLink } : {}),
+		...(styleLink ? { styleLink } : {}),
+	};
 }
 
 function parseNum(element: XmlElement): NumDefinition | undefined {
@@ -150,11 +178,6 @@ export function parseNumberingCatalog(
 		const parsed = parseAbstractNum(element);
 		if (!parsed) continue;
 		abstractNums[parsed.id] = parsed;
-		const link = getW(first(element, 'numStyleLink'), 'val');
-		if (link)
-			warnings.push(
-				`Numbering definition abstractNum ${parsed.id} links to style "${link}"; style-linked numbering levels are not resolved.`,
-			);
 	}
 	const pictureBullets: Record<string, NumberingPictureBullet> = parseNumberingPictureBullets(
 		root,
@@ -181,6 +204,25 @@ export function parseNumberingCatalog(
 	};
 }
 
+/**
+ * The definition whose levels list `abstractNumId` draws: itself, or for a `w:numStyleLink`
+ * definition the list of the numbering style it links to (ECMA-376 17.9.21), followed through at
+ * most eight links. The counters stay with `abstractNumId` itself, as Word keeps them.
+ */
+export function levelSource(
+	catalog: NumberingCatalog,
+	abstractNumId: string,
+): AbstractNumDefinition | undefined {
+	let abstract = own(catalog.abstractNums, abstractNumId);
+	for (let hop = 0; hop < 8 && abstract?.linkedNumId !== undefined; hop++) {
+		const next = own(catalog.nums, abstract.linkedNumId)?.abstractNumId;
+		const target = next === undefined ? undefined : own(catalog.abstractNums, next);
+		if (!target || target === abstract) break;
+		abstract = target;
+	}
+	return abstract;
+}
+
 /** Resolves the effective level definition for a `numId`, applying any `lvlOverride`. */
 export function resolveNumberingLevel(
 	catalog: NumberingCatalog,
@@ -190,7 +232,7 @@ export function resolveNumberingLevel(
 	const num = own(catalog.nums, numId);
 	if (!num) return undefined;
 	const override = num.levelOverrides?.[level];
-	const sourceAbstract = own(catalog.abstractNums, num.abstractNumId)?.levels[level];
+	const sourceAbstract = levelSource(catalog, num.abstractNumId)?.levels[level];
 	// An omitted abstract start displays zero in Word; keep raw parser provenance unchanged.
 	const abstract =
 		sourceAbstract?.startWasOmitted && sourceAbstract.start === 1

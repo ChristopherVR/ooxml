@@ -31,6 +31,8 @@ import { parseBlocksFromContainer } from './block-parser';
 import { parseDocumentParts } from './document-parts';
 import { parseSectionPaper } from './sections';
 import { parseNumberingCatalog } from './numbering-parse';
+import { linkNumberingStyles, numberingStyleLists } from './numbering-style-links';
+import { prepareListNumberFormats } from './numbering-list-format';
 import { parseComments } from './comments';
 import { readCommentParts } from './comment-parts';
 import {
@@ -212,8 +214,10 @@ export async function readPackage(
 			coreFile ? coreFile.async('string') : Promise.resolve(undefined),
 		]);
 
+	let numberingStyles: ReadonlyMap<string, string> = new Map();
 	if (stylesXml !== undefined) {
 		const stylesRoot = parseReadOnly(stylesXml).documentElement;
+		numberingStyles = numberingStyleLists(stylesRoot);
 		const catalogs = withParseWarnings(schemaWarnings, () => ({
 			paragraph: parseParagraphStyleCatalog(stylesRoot),
 			character: parseRunStyleCatalog(stylesRoot),
@@ -233,7 +237,7 @@ export async function readPackage(
 		const latent = readLatentStyles(stylesRoot);
 		if (latent) model.latentStyles = latent;
 		model.warnings.push(
-			'Paragraph and character styles resolve supported formatting through basedOn chains and document defaults. Style rendering and numbering-derived formatting can still differ from Word.',
+			'Paragraph and character styles resolve supported formatting through basedOn chains, document defaults and toggle rules as Word does. Outline, shadow, emboss and engrave are approximate on screen and missing from Print Layout and PDF; style lists ignore hidden and latent style settings.',
 			...model.paragraphStyles.warnings,
 			...model.characterStyles.warnings,
 			...model.tableStyles.warnings,
@@ -271,8 +275,11 @@ export async function readPackage(
 		model.numberingCatalog = withParseWarnings(schemaWarnings, () =>
 			parseNumberingCatalog(numberingXml, numberingRelationships),
 		);
+		model.numberingCatalog.warnings.push(
+			...linkNumberingStyles(model.numberingCatalog, numberingStyles),
+		);
 		model.warnings.push(
-			'Numbering is resolved for decimal, Roman numeral, letter, ordinal, cardinal/ordinal text, Chinese ideograph and bullet formats, including multilevel lvlText and legal numbering. Style-linked numbering and other custom formats fall back to Decimal Number and are not rendered as Word would.',
+			'Numbering is resolved for decimal, Roman numeral, letter and every other format Word draws, custom formats and style-linked lists. List numbers do not take underline, strikethrough or caps.',
 			...model.numberingCatalog.warnings,
 		);
 	} else if (scanned.has('numPr')) {
@@ -449,6 +456,7 @@ export async function loadDocx(
 	options: DocxLoadOptions = {},
 ): Promise<LoadedDocument> {
 	const { model, context, media } = await readPackage(input, options);
+	await prepareListNumberFormats(model.numberingCatalog);
 	return {
 		model,
 		media,

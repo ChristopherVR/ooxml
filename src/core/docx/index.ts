@@ -151,6 +151,8 @@ export {
 	computeListLabels,
 	displayListLabel,
 	formatListNumber,
+	loadListNumberFormats,
+	prepareListNumberFormats,
 	resolveParagraphNumbering,
 } from './numbering-format';
 export { headingListLevels, isHeadingListKind, type HeadingListKind } from './heading-list-kinds';

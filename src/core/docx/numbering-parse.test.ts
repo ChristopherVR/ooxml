@@ -63,9 +63,12 @@ describe('numbering-parse', () => {
 		});
 	});
 
-	it('flags style-linked numbering as an unresolved warning', () => {
+	it('keeps a style link for the loader to resolve, without a warning', () => {
 		const catalog = parseNumberingCatalog(numberingXml());
-		expect(catalog.warnings.some((warning) => warning.includes('style-linked'))).toBe(true);
+		expect(Object.values(catalog.abstractNums).some((abstract) => abstract.numStyleLink)).toBe(
+			true,
+		);
+		expect(catalog.warnings.some((warning) => warning.includes('style-linked'))).toBe(false);
 	});
 
 	it('parses num definitions and lvlOverride startOverride', () => {

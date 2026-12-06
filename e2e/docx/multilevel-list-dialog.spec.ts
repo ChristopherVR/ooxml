@@ -87,3 +87,50 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		expect(outputXml).toContain(originalXml.match(/<w:abstractNum\b[\s\S]*?<\/w:abstractNum>/)![0]);
 	});
 }
+
+test('a custom 001, 002, 003 number style draws, saves as Word writes it and reloads', async ({
+	page,
+}) => {
+	await page.goto('/?framework=vanilla');
+	await (
+		await fileInput(page)
+	).setInputFiles({
+		name: 'outline.docx',
+		mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+		buffer: Buffer.from(await restartFixture(1)),
+	});
+	const editor = page.locator('docx-editor');
+	const body = editor.locator('.dve-paper > .ProseMirror');
+	const labels = () =>
+		body
+			.locator('p')
+			.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-list-label')?.trim()));
+	await expect.poll(labels).toEqual(['1.', '1.', '1.', '2.', '2.', '1.', '2.', '2.']);
+	await clickInEditor(body);
+	await page.keyboard.press('Control+a');
+	const menu = editor.getByRole('combobox', { name: 'Multilevel list', exact: true });
+	await reveal(editor, menu);
+	await menu.selectOption('define');
+	const dialog = dialogByHeading(editor, 'Define New Multilevel List');
+	await dialog
+		.getByLabel('Number style for this level', { exact: true })
+		.selectOption({ label: '001, 002, 003, …' });
+	await expect(dialog.getByText('001. Level 1')).toBeVisible();
+	await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+	// The outline's level 1 paragraphs (the first and fifth) take the new style.
+	await expect
+		.poll(async () => (await labels()).filter((_, i) => i === 0 || i === 4))
+		.toEqual(['001.', '002.']);
+	const expected = await labels();
+	const [download] = await Promise.all([page.waitForEvent('download'), saveButton(page).click()]);
+	const path = test.info().outputPath('custom-format.docx');
+	await download.saveAs(path);
+	const output = new Uint8Array(await readFile(path));
+	const xml = await (await JSZip.loadAsync(output)).file('word/numbering.xml')!.async('string');
+	expect(xml).toContain(
+		'<mc:Choice Requires="w14"><w:numFmt w:val="custom" w:format="001, 002, 003, ..."/></mc:Choice>',
+	);
+	const loaded = await loadDocx(output);
+	const computed = computeListLabels(loaded.model);
+	expect(loaded.model.blocks.map((p) => computed.get(p.id)?.text)).toEqual(expected);
+});

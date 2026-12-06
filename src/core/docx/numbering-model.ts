@@ -43,6 +43,11 @@ export interface NumberingLevelDefinition {
 	startWasOmitted?: true;
 	/** `w:numFmt/@w:val` (`ST_NumberFormat`), such as `decimal`, `bullet`, `lowerRoman`. Invalid values fall back to `decimal` with a parse warning. */
 	numFmt: StNumberFormat;
+	/**
+	 * `w:numFmt/@w:format` of a `custom` level (MS-DOCX 2.4), such as `001, 002, 003, ...`. Word
+	 * writes a custom level inside `mc:AlternateContent` with a `decimal` fallback.
+	 */
+	numFmtFormat?: string;
 	/** Raw `w:lvlText/@w:val`, with `%1`..`%9` placeholders (1-based ancestor levels) or a bullet glyph. */
 	lvlText: string;
 	/** Paragraph style associated with this level (`w:pStyle`). */
@@ -69,6 +74,15 @@ export interface NumberingLevelDefinition {
 export interface AbstractNumDefinition {
 	id: string;
 	levels: Record<number, NumberingLevelDefinition>;
+	/** `w:numStyleLink`: the numbering style whose list supplies this definition's levels. */
+	numStyleLink?: string;
+	/** `w:styleLink`: the numbering style this definition is the list of. */
+	styleLink?: string;
+	/**
+	 * The `numId` named by the `numStyleLink` style's `w:numPr`, resolved from `styles.xml` on load.
+	 * The levels of that list's definition replace this definition's own (Word draws them).
+	 */
+	linkedNumId?: string;
 }
 export interface NumLevelOverride {
 	startOverride?: number;

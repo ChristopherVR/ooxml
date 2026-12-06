@@ -54,6 +54,11 @@
 			"import": "./dist/drawingml/inkml-runtime.mjs",
 			"require": "./dist/drawingml/inkml-runtime.cjs"
 		},
+		"#list-number-formats": {
+			"types": "./dist/docx/numbering-word-formats.d.ts",
+			"import": "./dist/docx/list-number-formats.mjs",
+			"require": "./dist/docx/list-number-formats.cjs"
+		},
 		"#xpath-runtime": {
 			"types": "./dist/xml/xpath-runtime.d.ts",
 			"import": "./dist/xml/xpath-runtime.mjs",

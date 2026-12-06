@@ -9,12 +9,13 @@ import {
 	type FieldTextCase,
 } from './field-instruction';
 import { formatWordDate } from './field-date';
-import { formatListNumber } from './numbering-format';
+import { formatListNumber } from './numbering-list-format';
+import { cardinalWords, letterLabel, ordinalWords, romanNumeral } from './numbering-text';
 
 /** One `\*` format of a field, applied in the order the instruction gives them. */
 export type FieldFormatStep =
 	| { kind: 'case'; textCase: FieldTextCase }
-	/** A `w:numFmt` name `formatListNumber` draws, or `arabicDash` (`- 42 -`). */
+	/** A `w:numFmt` name `formatFieldNumber` draws, or `arabicDash` (`- 42 -`). */
 	| { kind: 'number'; numFmt: string };
 
 /** A field's general formatting switches. */
@@ -125,8 +126,26 @@ export function parseFieldInstruction(
 /** `value` in a `\*` number format; Word rounds a fraction to the nearest whole number. */
 export function formatFieldNumber(value: number, numFmt: string): string {
 	const whole = Math.round(value);
-	if (numFmt === 'arabicDash') return `- ${whole} -`;
-	return formatListNumber(numFmt, whole);
+	// Field words stay lower case, and field letters and numerals do not wrap as list numbers do.
+	switch (numFmt) {
+		case 'arabicDash':
+			return `- ${whole} -`;
+		case 'cardinalText':
+			return cardinalWords(whole);
+		case 'ordinalText':
+			return ordinalWords(whole);
+		case 'upperRoman':
+		case 'lowerRoman': {
+			const roman = romanNumeral(whole);
+			return numFmt === 'upperRoman' ? roman : roman.toLowerCase();
+		}
+		case 'upperLetter':
+			return letterLabel(whole).toUpperCase();
+		case 'lowerLetter':
+			return letterLabel(whole);
+		default:
+			return formatListNumber(numFmt, whole);
+	}
 }
 
 /**

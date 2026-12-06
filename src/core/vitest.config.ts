@@ -50,6 +50,10 @@ const common = {
 				replacement: fileURLToPath(new URL('./xml/xpath-runtime.ts', import.meta.url)),
 			},
 			{
+				find: /^#list-number-formats$/,
+				replacement: fileURLToPath(new URL('./docx/numbering-word-formats.ts', import.meta.url)),
+			},
+			{
 				find: /^#inkml-runtime$/,
 				replacement: fileURLToPath(new URL('./drawingml/inkml/runtime.ts', import.meta.url)),
 			},

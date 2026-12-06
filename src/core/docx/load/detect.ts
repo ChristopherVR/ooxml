@@ -2,6 +2,7 @@ import { PasswordRequiredError } from '../../crypto/errors';
 import { decryptOoxmlPackage, isEncryptedOoxmlPackage } from '../../crypto/index';
 import type { LoadedDocument } from '../model';
 import type { DocxLoadLimits } from '../package-limits';
+import { prepareListNumberFormats } from '../numbering-list-format';
 import { loadDocx } from '../parse';
 import { sniffFlatOdfText, sniffOdfText } from './odf-mimetype';
 import { rtfStart } from './rtf-header';
@@ -51,9 +52,17 @@ export async function loadDocument(
 	const format = detectDocumentFormat(input);
 	if (format === 'doc') return (await import('./legacy-doc')).loadLegacyDoc(input);
 	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
-	if (format === 'rtf') return (await import('./rtf')).loadRtf(bytes, options.limits);
-	if (format === 'odt') return (await import('./odt')).loadOdt(bytes, options.limits);
-	if (format === 'fodt') return (await import('./odt')).loadFlatOdt(bytes, options.limits);
+	if (format === 'rtf' || format === 'odt' || format === 'fodt') {
+		const loaded =
+			format === 'rtf'
+				? await (await import('./rtf')).loadRtf(bytes, options.limits)
+				: format === 'odt'
+					? await (await import('./odt')).loadOdt(bytes, options.limits)
+					: await (await import('./odt')).loadFlatOdt(bytes, options.limits);
+		// Their list formats are drawn by the same formatters `loadDocx` prepares.
+		await prepareListNumberFormats(loaded.model.numberingCatalog);
+		return loaded;
+	}
 	const docxOptions = options.limits ? { limits: options.limits } : {};
 	if (format === 'docx') return loadDocx(input, docxOptions);
 	if (options.password === undefined) {

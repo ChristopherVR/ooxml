@@ -8,49 +8,12 @@ import { resolveNumberingLevel } from './numbering-parse';
 import { NumberingCounters, substituteLvlText } from './numbering-counters';
 import { ListNumberFields } from './list-number-fields';
 import { resolveStyleNumbering } from './paragraph-styles';
-import { chineseListNumber } from './numbering-chinese';
-import {
-	cardinalWords,
-	letterLabel,
-	ordinalNumeral,
-	ordinalWords,
-	romanNumeral,
-} from './numbering-text';
 
-/** Formats one placeholder value using a level's numbering format. */
-export function formatListNumber(numFmt: string, value: number): string {
-	switch (numFmt) {
-		case 'decimal':
-			return String(value);
-		case 'decimalZero':
-			return value < 10 && value >= 0 ? `0${value}` : String(value);
-		case 'hex':
-			// Native Word emits uppercase hexadecimal only within the unsigned 16-bit range.
-			return Number.isInteger(value) && value >= 0 && value <= 65535
-				? value.toString(16).toUpperCase()
-				: '';
-		case 'upperRoman':
-			return romanNumeral(value);
-		case 'lowerRoman':
-			return romanNumeral(value).toLowerCase();
-		case 'upperLetter':
-			return letterLabel(value).toUpperCase();
-		case 'lowerLetter':
-			return letterLabel(value);
-		case 'ordinal':
-			return ordinalNumeral(value);
-		case 'ordinalText':
-			return ordinalWords(value);
-		case 'cardinalText':
-			return cardinalWords(value);
-		case 'none':
-			return '';
-		case 'bullet':
-			return '';
-		default:
-			return chineseListNumber(numFmt, value) ?? String(value);
-	}
-}
+export {
+	formatListNumber,
+	loadListNumberFormats,
+	prepareListNumberFormats,
+} from './numbering-list-format';
 
 /** Resolves the paragraph's effective `{ numId, level }`, direct or inherited through its style. */
 export function resolveParagraphNumbering(

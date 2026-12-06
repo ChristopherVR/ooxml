@@ -17,6 +17,8 @@ describe('ooxml-core/docx/pdf-export in Node', () => {
 		const files = graph.files.map((file) => relative(CORE, file).split(sep).join('/'));
 		expect(files.filter((file) => /^(?:docx\/ui|pptx|xlsx|visio)\//.test(file))).toEqual([]);
 		expect([...new Set(graph.bare.map((entry) => entry.specifier))].sort()).toEqual([
+			// The list number formats beyond the Western ones, loaded for documents that use them.
+			'#list-number-formats',
 			'@xmldom/xmldom',
 			// The end-tag regex cache patches the parser's grammar module (`xml/xmldom-grammar-cache.ts`).
 			'@xmldom/xmldom/lib/grammar.js',

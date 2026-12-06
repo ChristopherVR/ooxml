@@ -2,7 +2,7 @@
 // The counters of numbered lists in document order, shared by list labels and LISTNUM fields.
 import type { NumberingCatalog, NumberingLevelDefinition } from './numbering-model';
 import { resolveNumberingLevel } from './numbering-parse';
-import { formatListNumber } from './numbering-format';
+import { formatListNumber } from './numbering-list-format';
 
 /** Per `abstractNumId` (falling back to `numId`), the current value of each level (#590). */
 export class NumberingCounters {
@@ -119,7 +119,7 @@ export function substituteLvlText(
 		const ancestorDef = resolveNumberingLevel(catalog, numId, ancestorLevel);
 		const start = ancestorDef?.start ?? 1;
 		const value = counters.current(numId, ancestorLevel, start, catalog);
-		const fmt = forceDecimal ? 'decimal' : (ancestorDef?.numFmt ?? 'decimal');
-		return formatListNumber(fmt, value);
+		if (forceDecimal || !ancestorDef) return formatListNumber('decimal', value);
+		return formatListNumber(ancestorDef.numFmt, value, ancestorDef.numFmtFormat);
 	});
 }

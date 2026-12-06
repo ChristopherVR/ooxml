@@ -19,6 +19,7 @@ import {
 import { DEFAULT_NUMBERING_PART, registerNumberingPart } from './numbering-parts';
 import { relatedDocumentPart } from './package-parts';
 import { numberingStartChanges, patchNumberingStarts } from './numbering-start-patch';
+import { declareIgnorableExtension, WORD_2010_NS } from './ligatures';
 
 const addedAbstractIds = (
 	prior: { abstractNums: Record<string, unknown> } | undefined,
@@ -34,13 +35,37 @@ function valueElement(doc: XmlDocument, local: string, value: string): XmlElemen
 	return element;
 }
 
+const MC_NS = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
+
+/**
+ * `w:numFmt`. A `custom` level is written as Word writes it (MS-DOCX 2.4): the custom format in a
+ * `w14` choice of `mc:AlternateContent`, with a `decimal` fallback for older consumers.
+ */
+function numberFormatElement(doc: XmlDocument, def: NumberingLevelDefinition): XmlElement {
+	if (def.numFmt !== 'custom' || def.numFmtFormat === undefined)
+		return valueElement(doc, 'numFmt', def.numFmt === 'custom' ? 'decimal' : def.numFmt);
+	const w14 = declareIgnorableExtension(doc, WORD_2010_NS, 'w14');
+	const mc = doc.documentElement.lookupPrefix(MC_NS) ?? 'mc';
+	const content = doc.createElementNS(MC_NS, `${mc}:AlternateContent`);
+	const choice = doc.createElementNS(MC_NS, `${mc}:Choice`);
+	choice.setAttribute('Requires', w14);
+	const custom = valueElement(doc, 'numFmt', 'custom');
+	setAttribute(custom, 'format', def.numFmtFormat);
+	choice.appendChild(custom);
+	const fallback = doc.createElementNS(MC_NS, `${mc}:Fallback`);
+	fallback.appendChild(valueElement(doc, 'numFmt', 'decimal'));
+	content.appendChild(choice);
+	content.appendChild(fallback);
+	return content;
+}
+
 function buildLevelElement(doc: XmlDocument, def: NumberingLevelDefinition): XmlElement {
 	const lvl = makeW(doc, 'lvl');
 	setAttribute(lvl, 'ilvl', String(def.level));
 	// CT_Lvl order: start, numFmt, lvlRestart, pStyle, isLgl, suff, lvlText, lvlPicBulletId, legacy, lvlJc, pPr, rPr.
 	if (!def.startWasOmitted || def.start !== 1)
 		lvl.appendChild(valueElement(doc, 'start', String(def.start)));
-	lvl.appendChild(valueElement(doc, 'numFmt', def.numFmt));
+	lvl.appendChild(numberFormatElement(doc, def));
 	if (def.lvlRestart !== undefined)
 		lvl.appendChild(valueElement(doc, 'lvlRestart', String(def.lvlRestart)));
 	if (def.paragraphStyleId) lvl.appendChild(valueElement(doc, 'pStyle', def.paragraphStyleId));

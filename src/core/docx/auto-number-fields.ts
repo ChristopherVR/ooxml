@@ -10,7 +10,7 @@ import { fieldResultSpans } from './field-result-spans';
 import { fieldName } from './field-runs';
 import { applyFieldFormat, parseFieldInstruction } from './field-format';
 import type { DocumentModel, Paragraph } from './model';
-import { formatListNumber } from './numbering-format';
+import { formatListNumber } from './numbering-list-format';
 import { resolveParagraphFormatting } from './paragraph-styles';
 import { OUTLINE_NUMBERING } from './outline-numbering';
 

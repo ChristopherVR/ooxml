@@ -29,6 +29,7 @@ const PACKAGES = {
 const RUNTIMES = {
 	'#xpath-runtime': 'src/core/xml/xpath-runtime.ts',
 	'#inkml-runtime': 'src/core/drawingml/inkml/runtime.ts',
+	'#list-number-formats': 'src/core/docx/numbering-word-formats.ts',
 	'#embedded-workbook-chart': 'src/core/xlsx/ui/dialogs/embedded-chart-entry.ts',
 };
 const SPECIFIER = /^(ooxml-core|ooxml-ui)(?:\/(.+))?$/;

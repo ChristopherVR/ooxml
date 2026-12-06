@@ -32,6 +32,10 @@ import {
 	localizeDialog,
 } from './dialog-shell';
 
+/** Option values of `custom` number styles: the prefix, then the MS-DOCX format string. */
+const CUSTOM_PREFIX = 'custom:';
+const CUSTOM_PADDED = ['001, 002, 003, ...', '0001, 0002, 0003, ...', '00001, 00002, 00003, ...'];
+
 /** Creates a fresh definition for the selection; imported definitions remain untouched. */
 export function createMultilevelListDialog(
 	getView: () => EditorView | undefined,
@@ -43,6 +47,10 @@ export function createMultilevelListDialog(
 	const style = selectOf([
 		['decimal', '1, 2, 3, …'],
 		['decimalZero', '01, 02, 03, …'],
+		// MS-DOCX custom formats, which Word lists among its number styles.
+		...CUSTOM_PADDED.map(
+			(format) => [`${CUSTOM_PREFIX}${format}`, format.replace('...', '…')] as const,
+		),
 		['upperRoman', 'I, II, III, …'],
 		['lowerRoman', 'i, ii, iii, …'],
 		['upperLetter', 'A, B, C, …'],
@@ -172,7 +180,13 @@ export function createMultilevelListDialog(
 	const store = () => {
 		if (!valid()) return false;
 		const draft = drafts[active]!;
-		draft.numFmt = style.value as NumberingLevelDefinition['numFmt'];
+		if (style.value.startsWith(CUSTOM_PREFIX)) {
+			draft.numFmt = 'custom';
+			draft.numFmtFormat = style.value.slice(CUSTOM_PREFIX.length);
+		} else {
+			draft.numFmt = style.value as NumberingLevelDefinition['numFmt'];
+			delete draft.numFmtFormat;
+		}
 		draft.lvlText = pattern.value;
 		draft.start = Number(start.value);
 		draft.lvlJc = alignment.value as NonNullable<NumberingLevelDefinition['lvlJc']>;
@@ -219,7 +233,9 @@ export function createMultilevelListDialog(
 							: draft.lvlText.replace(/%([1-9])/g, (token, digit: string) => {
 									const ancestor = drafts[Number(digit) - 1];
 									return ancestor && Number(digit) <= i + 1
-										? formatListNumber(draft.isLgl ? 'decimal' : ancestor.numFmt, ancestor.start)
+										? draft.isLgl
+											? formatListNumber('decimal', ancestor.start)
+											: formatListNumber(ancestor.numFmt, ancestor.start, ancestor.numFmtFormat)
 										: token;
 								});
 				line.textContent = `${text}${draft.suffix === 'none' ? '' : ' '}${translate(locale, 'Level')} ${i + 1}`;
@@ -232,9 +248,16 @@ export function createMultilevelListDialog(
 	const read = () => {
 		const draft = drafts[active]!;
 		level.value = String(active);
-		if (![...style.options].some((option) => option.value === draft.numFmt))
-			style.append(new Option(draft.numFmt, draft.numFmt));
-		style.value = draft.numFmt;
+		const numberStyle =
+			draft.numFmt === 'custom' ? `${CUSTOM_PREFIX}${draft.numFmtFormat ?? ''}` : draft.numFmt;
+		if (![...style.options].some((option) => option.value === numberStyle))
+			style.append(
+				new Option(
+					draft.numFmt === 'custom' ? (draft.numFmtFormat ?? '') : numberStyle,
+					numberStyle,
+				),
+			);
+		style.value = numberStyle;
 		pattern.value = draft.lvlText;
 		start.value = String(draft.start);
 		alignment.value = draft.lvlJc ?? 'left';
