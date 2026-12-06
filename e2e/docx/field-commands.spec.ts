@@ -73,3 +73,22 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 		await expect(editor.locator('.dve-print-page').first()).toContainText(`page 1 see`);
 		expect(errors).toEqual([]);
 	});
+
+for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'])
+	test(`${framework}: Update fields before printing updates them before PDF export`, async ({
+		page,
+	}) => {
+		const editor = await open(page, framework);
+		const body = editor.locator('.ProseMirror');
+		await editor.locator('.dve-ribbon .file').click();
+		await editor.locator('.dve-backstage .item', { hasText: 'Options' }).click();
+		const dialog = editor.locator('office-ui-options-dialog');
+		await dialog.getByRole('tab', { name: 'Display' }).click();
+		await dialog.getByRole('checkbox', { name: 'Update fields before printing' }).check();
+		await dialog.getByRole('button', { name: 'OK' }).click();
+		await expect(dialog.getByRole('dialog')).toBeHidden();
+		await editor.evaluate((element) =>
+			(element as unknown as { exportPdf(): Promise<unknown> }).exportPdf(),
+		);
+		await expect(body).toContainText(`Year ${new Date().getFullYear()} page 1`);
+	});
