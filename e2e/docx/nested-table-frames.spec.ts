@@ -52,9 +52,11 @@ for (const name of [
 		const check = async () => {
 			const first = frames.first().locator('.dve-print-cell').first();
 			await expect(first).toHaveCSS('background-color', 'rgb(255, 255, 0)');
-			await expect(first).toHaveCSS('border-left-color', 'rgb(255, 0, 0)');
+			// Vertical cell borders are drawn about their gridlines, as their own elements.
+			const rule = frames.first().locator('.dve-print-cell-rule').first();
+			await expect(rule).toHaveCSS('border-left-color', 'rgb(255, 0, 0)');
 			expect(
-				await first.evaluate((node) => parseFloat((node as HTMLElement).style.borderLeftWidth)),
+				await rule.evaluate((node) => parseFloat((node as HTMLElement).style.borderLeftWidth)),
 			).toBeCloseTo(
 				((name === 'border-half'
 					? 0.5
