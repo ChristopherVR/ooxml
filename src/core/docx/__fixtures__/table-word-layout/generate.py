@@ -348,3 +348,18 @@ write('w24-pct-100-noborders', pct_table((5000,) * 3).replace(ALL_BORDERS, ''))
 write('w25-pct-two-rows', table([pct_cells((500, 1000, 2500)), pct_cells((2500, 1000, 500), 'b')], grid=(1800, 2400, 3000)))
 write('w26-pct-sum-over', pct_table((2000, 2000, 2000), '<w:tblW w:w="7200" w:type="dxa"/>'))
 write('w27-pct-and-dxa-sum-over', pct_table((3000, 3000, 0)).replace('w:w="0" w:type="pct"', 'w:w="2400" w:type="dxa"'))
+# nested floating tables
+LOREM = ' '.join(['lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor'] * 6)
+def nested_float(tblppr, outer=7200, inner=(1500, 1500), rows=3, after=LOREM, before='Intro text'):
+    inner_t = table([row([cell(f'n{i}{c}', w) for c, w in zip('ab', inner)]) for i in range(1, rows + 1)], grid=inner, tblpr=f'<w:tblpPr {tblppr}/>')
+    content = (p(before) if before else '') + inner_t + p(after)
+    return table([row([cell(content, outer)])], grid=(outer,))
+TP = 'w:leftFromText="180" w:rightFromText="180" w:vertAnchor="text" w:horzAnchor="margin"'
+write('n01-nested-float-beside', nested_float(TP + ' w:tblpY="1"'))
+write('n02-nested-float-offset', nested_float(TP + ' w:tblpY="720"'))
+write('n03-nested-float-right', nested_float('w:leftFromText="180" w:rightFromText="180" w:vertAnchor="text" w:horzAnchor="margin" w:tblpXSpec="right" w:tblpY="1"'))
+write('n04-nested-float-margin-bottom', nested_float('w:leftFromText="180" w:rightFromText="180" w:vertAnchor="margin" w:horzAnchor="margin" w:tblpYSpec="bottom"'))
+write('n05-nested-float-margin-offset', nested_float('w:leftFromText="180" w:rightFromText="180" w:vertAnchor="margin" w:horzAnchor="margin" w:tblpY="1440"'))
+write('n06-nested-float-narrow', nested_float(TP + ' w:tblpY="1"', outer=3400))
+write('n07-nested-float-x-offset', nested_float(TP + ' w:tblpX="2000" w:tblpY="1"'))
+write('n08-nested-float-page-center', nested_float('w:leftFromText="180" w:rightFromText="180" w:vertAnchor="page" w:horzAnchor="page" w:tblpXSpec="center" w:tblpYSpec="center"'))

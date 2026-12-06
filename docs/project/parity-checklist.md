@@ -1540,8 +1540,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Times New Roman. Native controls cover sizes from 9 to 18 pt in modes 14 and 15.
 - [x] **P2** Inherit Word's Normal defaults when a DOCX style catalog omits `w:docDefaults`.
       In `tdf104167`, both pages now use Word's 12 pt theme font and baseline.
-- [ ] **P2** Place text beside a nested floating table when the cell is wide enough, and honor
-      the table's vertical offset and alignment in the enclosing cell.
+- [x] **P2** Place text beside a nested floating table when the cell is wide enough, and honor
+      the table's vertical offset and alignment in the enclosing cell. Word 16 PDFs of
+      `table-word-layout` n01-n08 match line for line: text runs beside (on both sides when there
+      is room), a text anchor follows the text before the table, a margin or page anchor counts
+      from the cell top (where an alignment keeps it at the top), and the horizontal alignment
+      or offset is taken in the cell's content box.
 - [x] **P2** Wrap text around an authored DrawingML contour using the polygon's extent on each
       line. The chevron in `tdf143760_ContourToWrapOff` matches Word's extracted text line by line.
 - [x] **P2** In legacy compatibility modes, place a non-wrapping object at the displaced text track

@@ -109,8 +109,10 @@ export function stackFloatingCell(
 	note: (message: string) => void,
 	topPx: number,
 	startTokens: ReadonlyMap<string, import('./text-breaks').TokenPosition> | undefined,
-	cell: CellSides,
+	cell: CellSides | undefined,
 	addParagraphSpacing: boolean,
+	/** Areas already taken in the cell, such as a nested floating table's frame. */
+	taken: readonly Exclusion[] = [],
 ): { heightPx: number; boxes: LayoutParagraphBox[] } {
 	const start = (paragraph: LayoutParagraph) => startTokens?.get(paragraph.id) ?? 0;
 	const plain = paragraphs.map((paragraph) =>
@@ -128,8 +130,8 @@ export function stackFloatingCell(
 			height + spacesBefore[index]! + layout.contentHeightPx + layout.spacingAfterPx,
 		0,
 	);
-	const frame = { ...cell, widthPx, heightPx, topPx };
-	const exclusions: Exclusion[] = [];
+	const frame = { paddingLeftPx: 0, paddingRightPx: 0, ...cell, widthPx, heightPx, topPx };
+	const exclusions: Exclusion[] = [...taken];
 	const boxes: LayoutParagraphBox[] = [];
 	let y = topPx;
 	let bottom = 0;
@@ -150,10 +152,10 @@ export function stackFloatingCell(
 		if (overlaps(exclusions, top, layout.contentHeightPx)) layout = wrapped();
 		const floats: LayoutCellFloat[] = [];
 		// A paragraph continued from an earlier page keeps its objects where it started.
-		const own = start(paragraph) ? [] : (paragraph.floats ?? []).filter(laidOutInCell);
+		const own = start(paragraph) || !cell ? [] : (paragraph.floats ?? []).filter(laidOutInCell);
 		let wraps = false;
 		for (const [position, authored] of own.entries()) {
-			const float = sizeRelativeFloat(authored, cell.drawingSizePage);
+			const float = sizeRelativeFloat(authored, cell?.drawingSizePage);
 			const placed = placeInCell(
 				float,
 				frame,

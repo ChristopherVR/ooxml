@@ -79,8 +79,10 @@ export function stackParagraphs(
 	startTokens?: ReadonlyMap<string, TokenPosition>,
 	cell?: CellSides,
 	addParagraphSpacing = false,
+	/** Areas nested floating tables take in the cell; the text runs around them. */
+	taken?: readonly import('./wrap').Exclusion[],
 ): { heightPx: number; boxes: LayoutParagraphBox[] } {
-	if (cell && hasCellFloats(paragraphs))
+	if ((cell && hasCellFloats(paragraphs)) || taken?.length)
 		return stackFloatingCell(
 			paragraphs,
 			widthPx,
@@ -90,6 +92,7 @@ export function stackParagraphs(
 			startTokens,
 			cell,
 			addParagraphSpacing,
+			taken,
 		);
 	let y = topPx;
 	let previousAfterPx = 0;
