@@ -39,6 +39,7 @@ import { paintContentControlTag } from './pdf-content-control-tag';
 import type { DocxPdfReportBuilder } from './pdf-report';
 import { smallCapsRuns } from '../caps-display';
 import { wordPdfPx } from './pdf-units';
+import { effectiveTextScalePercent } from '../simple-types';
 import type { WordFragmentPlacement } from './pdf-word-advances';
 import type { SmallCapsPdfLine } from './pdf-word-small-caps';
 import { paintFlatTextScene } from './pdf-text-scenes';
@@ -632,6 +633,7 @@ export class DocxPdfText {
 					drawPx,
 					page.width / 0.75,
 					embedded.pdfWidth?.('.') ?? Math.round(embedded.width('.') * 1000),
+					effectiveTextScalePercent(fragment.textScalePercent),
 				);
 				x = leader.x;
 				Object.assign(options, leader.spacing);

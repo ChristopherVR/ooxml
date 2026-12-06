@@ -420,7 +420,7 @@ describe('Print Layout tab leaders', () => {
 });
 
 describe('Print Layout dot leaders on Word grid (#449)', () => {
-	function leaderOf(originXPx: number, textEndPx: number) {
+	function leaderOf(originXPx: number, textEndPx: number, textScalePercent?: number) {
 		const result = sampleResult();
 		const page = at(result.pages, 0);
 		page.marginLeftPx = originXPx;
@@ -435,6 +435,7 @@ describe('Print Layout dot leaders on Word grid (#449)', () => {
 				leader: 'dot',
 				fontFamily: 'Calibri',
 				fontSizePt: 11,
+				...(textScalePercent ? { textScalePercent } : {}),
 			});
 		const { element } = renderPrintLayout(result, undefined, { measurer: createFakeMeasurer() });
 		return at(element.querySelectorAll<HTMLElement>('.dve-print-leader'), 0);
@@ -459,6 +460,23 @@ describe('Print Layout dot leaders on Word grid (#449)', () => {
 		const b = leaderOf(94.45 + 1.1, 40.3);
 		expect(a.textContent!.length).toBeGreaterThan(20);
 		expect(a.style.left).not.toBe(b.style.left);
+	});
+
+	it("draws a scaled leader's dots one scaled cell apart", () => {
+		// The span is drawn scaleX(scale): each character plus its letter spacing must come out at
+		// the leader's cell, which already holds the tab's character scale.
+		const dotPx = createFakeMeasurer().widthOf('.', { family: 'Calibri', sizePx: (11 * 96) / 72 });
+		const pitch = (leader: HTMLElement) =>
+			parseFloat(leader.style.width) / leader.textContent!.length;
+		for (const [percent, dots] of [
+			[100, 22],
+			[150, 14],
+			[90, 24],
+		] as const) {
+			const leader = leaderOf(94.45, 40.3, percent === 100 ? undefined : percent);
+			expect(leader.textContent!.length).toBe(dots);
+			expect(dotPx + parseFloat(leader.style.letterSpacing)).toBeCloseTo(pitch(leader), 3);
+		}
 	});
 });
 

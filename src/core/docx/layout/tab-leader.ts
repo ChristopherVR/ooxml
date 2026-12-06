@@ -30,7 +30,8 @@ export const leaderCharacter = (leader: string | undefined): string | undefined 
 /**
  * The characters of a `leader` tab that is `widthPx` wide and starts `xPx` from the left edge of
  * its paragraph, whose left edge is `paragraphLeftPx` from the page's (in the space the text is
- * drawn in: a text box's own origin is added by the caller). `undefined` for a rule leader.
+ * drawn in: a text box's own origin is added by the caller). `textScalePercent` is the tab
+ * character's `w:w`: Word narrows or widens each leader cell with it. `undefined` for a rule leader.
  */
 export function tabLeaderRun(
 	measurer: Pick<TextMeasurer, 'widthOf'>,
@@ -40,16 +41,20 @@ export function tabLeaderRun(
 	paragraphLeftPx: number,
 	xPx: number,
 	previousTabStopPx = 0,
+	textScalePercent = 100,
 ): TabLeaderRun | undefined {
 	const character = CHARACTERS[leader];
 	if (!character) return undefined;
 	const left = paragraphLeftPx;
 	// The advance at the drawn size (on the grid), a fraction from 0.46 rounded up: 25 units (3.00
 	// pt) for an 11 pt bold Calibri period, 24.57 at 11.04 pt. Fitted to 977 lines of Calibri,
-	// Arial, Cambria and Times, 8 to 72 pt, regular and bold: 0.459 rounds down, 0.461 up.
+	// Arial, Cambria and Times, 8 to 72 pt, regular and bold: 0.459 rounds down, 0.461 up. The
+	// character scale applies before that rounding: 21 units for an 11 pt Times period at 90%.
 	const advance =
 		Math.floor(
-			measurer.widthOf(character, { ...font, sizePx: wordPdfPx(font.sizePx) }) * UNITS_PER_PX +
+			measurer.widthOf(character, { ...font, sizePx: wordPdfPx(font.sizePx) }) *
+				(textScalePercent / 100) *
+				UNITS_PER_PX +
 				0.54,
 		) || Math.round(font.sizePx * 1.75);
 	// The tab starts at the paragraph's left rounded to the grid plus the text before it, rounded,

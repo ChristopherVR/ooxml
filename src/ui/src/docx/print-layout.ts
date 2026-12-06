@@ -97,13 +97,15 @@ function leaderElement(
 				originXPx,
 				fragment.xPx,
 				fragment.leaderPreviousStopPx,
+				scale * 100,
 			);
 		if (run) {
 			el.style.left = `${run.xPx}px`;
 			el.style.width = `${run.widthPx / scale}px`;
 			el.textContent = run.text;
 			// Each dot sits on its own cell of the grid, so the spacing is the grid's, not the font's.
-			el.style.letterSpacing = `${(run.advancePx - media.measurer!.widthOf(leaderCharacter(fragment.leader)!, font)) / scale}px`;
+			// The advance already holds the scale; the span is then drawn scaleX(scale).
+			el.style.letterSpacing = `${run.advancePx / scale - media.measurer!.widthOf(leaderCharacter(fragment.leader)!, font)}px`;
 			return el;
 		}
 		// No measurer to place them with: enough characters to fill the tab, clipped on the left.

@@ -145,6 +145,18 @@ describe("exportDocxPdf dot leaders on Word's page grid (#432)", () => {
 		);
 	});
 
+	// Word 16 (Calibri 11 pt, A4, left tab with a dot leader at 400 pt) with the tab character
+	// scaled by `w:w` 100, 90, 75, 50, 150 and 200 %: the cells are 23, 21, 17, 12, 35 and 46 of
+	// Word's 1/600 inch units wide, so the leaders hold that many more or fewer dots.
+	it("narrows and widens the leader's cells with the tab's character scale", async () => {
+		const leaders = periods(await dotLeaders('leader-text-scale'));
+		expect(leaders.map(({ dots }) => dots)).toEqual([129, 143, 177, 251, 85, 64]);
+		close(
+			leaders.map(({ x }) => x),
+			[113.18, 108.38, 108.14, 108.02, 113.42, 115.94],
+		);
+	});
+
 	// Word 16 (Calibri 11 pt, A4, 2.5 cm margins, right tab with a dot leader): in a text box 2.07 pt
 	// right of the margin the dots stay on the page's grid, so the lines have the counts and starts
 	// of the same paragraphs in the body, shifted by the box (issue #441).
