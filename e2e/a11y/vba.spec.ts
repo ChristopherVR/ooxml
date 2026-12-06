@@ -115,3 +115,17 @@ test('Excel asks before saving a newly added macro project as XLSM', async ({ pa
 		page.getByRole('tab', { selected: true, name: /Accessible sales\.xlsm/u }),
 	).toBeVisible();
 });
+
+test('PowerPoint shows macro consent even when a macro-enabled file has the PPTX suffix', async ({
+	page,
+}) => {
+	await openHome(page);
+	const fixture = new URL('../../src/core/vba/__fixtures__/vba-powerpoint.pptm', import.meta.url);
+	await page.locator('#file-input').setInputFiles({
+		name: 'Presentation.pptx',
+		mimeType: 'application/octet-stream',
+		buffer: await readFile(fixture),
+	});
+	const trust = page.locator('office-ui-vba-trust-bar');
+	await expect(trust.getByRole('button', { name: 'Enable Content' })).toBeVisible();
+});

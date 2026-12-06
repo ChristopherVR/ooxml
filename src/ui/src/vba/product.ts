@@ -144,3 +144,53 @@ export class ProductVba {
 		this.dispose();
 	}
 }
+
+type PresentationVbaOptions = Omit<
+	VbaDocumentSessionOptions,
+	'product' | 'appName' | 'dialogs' | 'notices'
+>;
+
+type PresentationVbaSource = {
+	readonly bytes: Uint8Array | ArrayBuffer;
+	readonly macroEnabled: boolean;
+	readonly suspicious?: boolean;
+};
+
+/** Hosts the same VBA session in the suite and in a PowerPoint binding. */
+export function createPresentationVba(host: HTMLElement, options: PresentationVbaOptions) {
+	const notices = host.ownerDocument.createElement('div');
+	host.setAttribute('data-office-vba', '');
+	host.prepend(notices);
+	const product = new ProductVba(host, () => ({
+		...options,
+		product: 'powerpoint',
+		appName: 'Microsoft PowerPoint',
+		dialogs: host,
+		notices,
+	}));
+	let macroEnabled = false;
+	const savedExtension = () => product.savedExtension ?? (macroEnabled ? 'pptm' : undefined);
+	return {
+		document(source?: PresentationVbaSource) {
+			macroEnabled = source?.macroEnabled ?? false;
+			product.document(
+				source && {
+					bytes: () => source.bytes,
+					options: { mainPart: 'ppt/presentation.xml' },
+					suspicious: source.suspicious ?? false,
+				},
+				macroEnabled || source?.suspicious === true,
+			);
+		},
+		async save(serialize: (format: 'pptx' | 'pptm') => Promise<Uint8Array>) {
+			return product.save(await serialize(savedExtension() === 'pptm' ? 'pptm' : 'pptx'));
+		},
+		saveMacroCopy: (bytes: Uint8Array) => product.save(bytes),
+		savedExtension,
+		dispose() {
+			product.destroy();
+			notices.remove();
+			host.removeAttribute('data-office-vba');
+		},
+	};
+}

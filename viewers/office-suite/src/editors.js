@@ -133,9 +133,9 @@ function mountAddInPreferences(host) {
 export async function mountEditor(host, doc, changed, command, moved = () => {}) {
 	let accessReadOnly = cloudReadOnly(doc);
 	if (doc.kind === 'pptx') {
-		const [{ createPptxViewer }, { presentationVba }] = await Promise.all([
+		const [{ createPptxViewer }, { createPresentationVba }] = await Promise.all([
 			import('pptx-vanilla-viewer'),
-			import('./powerpoint-vba.js'),
+			import('ooxml-ui/vba/product'),
 		]);
 		// True while the deck shows the assistant's suggestions (`hold`).
 		let held = false;
@@ -151,11 +151,12 @@ export async function mountEditor(host, doc, changed, command, moved = () => {})
 		const externalContent = externalContentOption(prefs);
 		const authorFor = author(prefs);
 		const stopAddIns = mountAddInPreferences(host);
-		const vba = presentationVba(host, doc, {
+		const vba = createPresentationVba(host, {
+			fileName: () => doc.name,
 			locale: () => editorLocale(settings()) ?? 'en',
 			readOnly: () => held || accessReadOnly,
-			changed,
-			notice: notify,
+			onChange: changed,
+			onNotice: notify,
 		});
 		const viewer = createPptxViewer(host, {
 			// Settings > Fonts; unset keeps the viewer's own Trust Center choice.
@@ -202,6 +203,12 @@ export async function mountEditor(host, doc, changed, command, moved = () => {})
 			],
 			onThemeChange: () => {},
 		});
+		const setVbaDocument = (bytes) =>
+			vba.document({
+				bytes,
+				macroEnabled:
+					!!viewer.getHandler()?.getVbaProject() || /\.(pptm|ppsm|potm)$/i.test(doc.name),
+			});
 		const stopTheme = onTheme((theme) => {
 			applyOfficeTheme(host, theme);
 			viewer.setTheme({ colors: editorColors(theme), radius: editorRadius() });
@@ -229,9 +236,9 @@ export async function mountEditor(host, doc, changed, command, moved = () => {})
 			stopAddIns();
 			throw new Error('The presentation could not be opened.');
 		}
-		vba.reset(doc.bytes);
+		setVbaDocument(doc.bytes);
 		return {
-			save: () => vba.save(viewer),
+			save: () => vba.save((format) => viewer.save(format)),
 			savedExtension: () => vba.savedExtension(),
 			load: async (bytes) => {
 				loading = true;
@@ -242,7 +249,7 @@ export async function mountEditor(host, doc, changed, command, moved = () => {})
 					loading = false;
 				}
 				if (loadFailed) throw new Error('The presentation could not be opened.');
-				vba.reset(bytes);
+				setVbaDocument(bytes);
 			},
 			/** Notes the slide in view; the returned function goes back to it after a reload. */
 			keep: () => {
