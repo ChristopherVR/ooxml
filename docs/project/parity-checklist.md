@@ -2246,9 +2246,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the grid Word rebuilds from `tcW`; row text sits below the row's thickest top border; and
       vertical borders are centred as Word draws them in PDF export (`table-merge-pagination`,
       `table-word-autofit`, `table-word-keep-whole`, `table-border-insets` tests).
-- [ ] **P2** Fixed tables whose `tcW` is a percentage come out much narrower in Word than the
-      grid (fixture `w03-tcw-pct`); Print Layout pages still draw vertical cell borders inside the
-      cell rather than centred on the gridline (text positions match).
+- [x] **P2** Fixed tables whose `tcW` is a percentage size their columns as Word does
+      (`table-word-layout` w03, w10-w29, `fixed-grid-percent.ts`), and Print Layout pages draw
+      vertical cell borders centred on the gridline like the PDF export.
 - [x] **P2** Header text stays in front of a behind-text picture with tight wrap. The picture can
       still displace body text where it overlaps the body.
 - [x] **P2** Text skips the gap between adjacent floating tables when it is narrower than the minimum
