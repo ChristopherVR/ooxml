@@ -6,8 +6,13 @@ import JSZip from 'jszip';
 import { elements } from '../xml/index';
 import { VisioPackage } from './package';
 import { fail, decodePath, type VisioPackageLimits } from './package-common';
-import { EDITABLE_MAIN_TYPES, STENCIL_MAIN, STENCIL_MACRO_MAIN } from './package-kind';
-import { isMacroEnabledMainType, isVbaProjectPartName } from '../opc/vba-content-types';
+import {
+	DRAWING_MACRO_MAIN,
+	EDITABLE_MAIN_TYPES,
+	STENCIL_MAIN,
+	STENCIL_MACRO_MAIN,
+} from './package-kind';
+import { isVbaProjectPartName } from '../opc/vba-content-types';
 import { isSignaturePart } from '../opc/signature/index';
 import { related, indexedPart, visioXml } from './parts';
 import { attribute, children } from './sheet';
@@ -95,7 +100,7 @@ export async function openEditablePackage(
 		);
 	// Signatures and macros are opaque parts: signatures are dropped before an edit
 	// (prepareVisioPackageForEdit) and the VBA project is carried byte for byte, never run.
-	const macroEnabled = isMacroEnabledMainType(mainType);
+	const macroEnabled = mainType === DRAWING_MACRO_MAIN || mainType === STENCIL_MACRO_MAIN;
 	const parts = new Map<string, Uint8Array>();
 	for (const path of pkg.paths()) {
 		check();

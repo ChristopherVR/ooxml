@@ -5,13 +5,8 @@ import { readMailMergeSettings } from './mail-merge/settings';
 import { declaredEntrySize, openZip } from '../opc/zip-limits';
 import { inspectPackageSignatures } from '../opc/signature/package';
 import { RELATIONSHIP_TYPES } from '../opc/relationship-types';
-import { isMacroEnabledMainType, isVbaProjectPartName } from '../opc/vba-content-types';
-import {
-	inspectVbaPackage,
-	vbaDescriptor,
-	zipPackageReader,
-	type VbaDescriptor,
-} from '../opc/vba-part';
+import { isVbaProjectPartName, mayBeMacroEnabledType } from '../opc/vba-content-types';
+import type { VbaDescriptor } from '../opc/vba-part';
 import { resolveDocxLimits } from './package-limits';
 import { PasswordRequiredError } from '../crypto/errors';
 import { twips, twipsToPixels } from './units';
@@ -176,12 +171,15 @@ export async function readPackage(
 		contentTypes: parseContentTypes(contentTypesXml),
 		mediaParts,
 	};
-	// The macros are read only when there is a sign of them, so a plain document parses nothing more.
+	// The macros are read (and `opc/vba` loaded) only when there is a sign of them, so a plain
+	// document parses and downloads nothing more.
 	const vba =
-		isMacroEnabledMainType(contentTypeForPart(drawings.contentTypes, mainPart)) ||
+		mayBeMacroEnabledType(contentTypeForPart(drawings.contentTypes, mainPart)) ||
 		[...drawings.rels.values()].some((rel) => rel.type === RELATIONSHIP_TYPES.vbaProject) ||
 		[...mediaParts].some(isVbaProjectPartName)
-			? vbaDescriptor(await inspectVbaPackage(zipPackageReader(zip)))
+			? await import('../opc/vba').then((opc) =>
+					opc.inspectVbaPackage(opc.zipPackageReader(zip)).then(opc.vbaDescriptor),
+				)
 			: undefined;
 	const schemaWarnings: string[] = [];
 	const blocks: Block[] = withParseWarnings(schemaWarnings, () =>

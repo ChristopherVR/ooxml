@@ -4,8 +4,14 @@ import { writeEditedPackage } from './edit-package';
 import { operationStep, withOperationMemory } from './memory-budget';
 import { VisioPackage } from './package';
 import { DEFAULTS, decodePath, fail, type VisioPackageLimits } from './package-common';
-import { DRAWING_MAIN_TYPES, DRAWING_TO_TEMPLATE, stripVisioSignatures } from './package-kind';
-import { isMacroEnabledMainType, isVbaProjectPartName } from '../opc/vba-content-types';
+import {
+	DRAWING_MACRO_MAIN,
+	DRAWING_MAIN_TYPES,
+	DRAWING_TO_TEMPLATE,
+	TEMPLATE_MACRO_MAIN,
+	stripVisioSignatures,
+} from './package-kind';
+import { isVbaProjectPartName } from '../opc/vba-content-types';
 import { related, visioXml } from './parts';
 import { attribute } from './sheet';
 
@@ -83,7 +89,7 @@ async function convertVsdxToTemplateWith(
 			'UNSUPPORTED_FORMAT',
 			'Saving as a template supports only Visio drawing and template packages.',
 		);
-	const macroEnabled = isMacroEnabledMainType(mainType);
+	const macroEnabled = mainType === DRAWING_MACRO_MAIN || mainType === TEMPLATE_MACRO_MAIN;
 	const targetType = DRAWING_TO_TEMPLATE.get(mainType) ?? mainType;
 	const needsTypeChange = targetType !== mainType;
 

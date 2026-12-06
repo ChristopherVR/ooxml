@@ -35,7 +35,7 @@ export const VBA_CONTENT_TYPES = {
 	xlIntlMacrosheet: 'application/vnd.ms-excel.intlmacrosheet+xml',
 } as const;
 
-const SIGNATURE_RELATIONSHIPS: ReadonlySet<string> = new Set([
+const SIGNATURE_RELATIONSHIPS: ReadonlySet<string> = /* @__PURE__ */ new Set([
 	VBA_RELATIONSHIP_TYPES.vbaProjectSignature,
 	VBA_RELATIONSHIP_TYPES.vbaProjectSignatureAgile,
 	VBA_RELATIONSHIP_TYPES.vbaProjectSignatureV3,
@@ -52,6 +52,14 @@ export const isMacroSheetRelationship = (type: string): boolean =>
 /** Whether a ZIP item or part name is named like a VBA project part (`.../vbaProject.bin`). */
 export const isVbaProjectPartName = (name: string): boolean =>
 	/(?:^|\/)vbaProject\.bin$/i.test(name);
+
+/**
+ * A cheap first test for a main-part content type that may be macro-enabled: every Office
+ * macro-enabled type, and none of the macro-free ones, contains `macroEnabled`. Loaders use it to
+ * decide whether to load the exact inspection (`opc/vba`) at all; `isMacroEnabledMainType` decides.
+ */
+export const mayBeMacroEnabledType = (contentType: string | undefined): boolean =>
+	contentType !== undefined && /macroenabled/i.test(contentType);
 
 /** The Office application a package belongs to, read from its main part content type. */
 export type OfficeProduct = 'word' | 'excel' | 'powerpoint' | 'visio';
@@ -173,20 +181,23 @@ const KINDS: readonly [
 	],
 ];
 
-const MAIN_TYPES: ReadonlyMap<string, OfficeMainType> = new Map(
-	KINDS.flatMap(([product, kind, free, macro, freeExtension, macroExtension]) => {
-		const shared = { product, kind, macroType: macro, ...(free ? { macroFreeType: free } : {}) };
-		const entries: [string, OfficeMainType][] = [
-			[macro, { ...shared, macroEnabled: true, extension: macroExtension }],
-		];
-		if (free) entries.push([free, { ...shared, macroEnabled: false, extension: freeExtension }]);
-		return entries;
-	}),
-);
+let mainTypes: ReadonlyMap<string, OfficeMainType> | undefined;
+/** The table by content type, built on first use so an importer of the small helpers drops it. */
+const MAIN_TYPES = (): ReadonlyMap<string, OfficeMainType> =>
+	(mainTypes ??= new Map(
+		KINDS.flatMap(([product, kind, free, macro, freeExtension, macroExtension]) => {
+			const shared = { product, kind, macroType: macro, ...(free ? { macroFreeType: free } : {}) };
+			const entries: [string, OfficeMainType][] = [
+				[macro, { ...shared, macroEnabled: true, extension: macroExtension }],
+			];
+			if (free) entries.push([free, { ...shared, macroEnabled: false, extension: freeExtension }]);
+			return entries;
+		}),
+	));
 
 /** What a main-part content type says about its package; undefined for a type Office does not define. */
 export const officeMainType = (contentType: string | undefined): OfficeMainType | undefined =>
-	contentType === undefined ? undefined : MAIN_TYPES.get(contentType);
+	contentType === undefined ? undefined : MAIN_TYPES().get(contentType);
 
 /** Whether a main-part content type is one of the macro-enabled Office types. */
 export const isMacroEnabledMainType = (contentType: string | undefined): boolean =>

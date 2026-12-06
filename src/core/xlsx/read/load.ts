@@ -7,8 +7,7 @@ import { resolveWorkbookInk } from './ink';
 import { loadXlsxChartEngine, packageHasCharts } from '../chart-engine';
 import { prepareXlsxGeometryEngine } from '../geometry-engine';
 import { detectDigitalSignatures } from '../../opc/signature/detection';
-import { isMacroEnabledMainType, isVbaProjectPartName } from '../../opc/vba-content-types';
-import { inspectVbaPackage, mapPackageReader, vbaDescriptor } from '../../opc/vba-part';
+import { isVbaProjectPartName, mayBeMacroEnabledType } from '../../opc/vba-content-types';
 import { readFilteredRows } from '../filter-rows';
 import { prepareWorkbookFormulas } from '../formula/prepare-filterxml';
 import type { Workbook, Worksheet } from '../model';
@@ -114,13 +113,16 @@ export async function loadXlsx(
 	});
 	await resolveWorkbookInk(source, sheets);
 	const contentType = source.contentType(workbookPart) ?? CONTENT_TYPES.workbook;
-	// The macros are read only when there is a sign of them, so a plain workbook parses nothing more.
+	// The macros are read (and `opc/vba` loaded) only when there is a sign of them, so a plain
+	// workbook parses and downloads nothing more.
 	const vba =
-		isMacroEnabledMainType(contentType) ||
+		mayBeMacroEnabledType(contentType) ||
 		partOf(RELATIONSHIP_TYPES.vbaProject) ||
 		partOf(RELATIONSHIP_TYPES.xlMacrosheet) ||
 		[...parts.keys()].some(isVbaProjectPartName)
-			? vbaDescriptor(await inspectVbaPackage(mapPackageReader(parts)))
+			? await import('../../opc/vba').then((opc) =>
+					opc.inspectVbaPackage(opc.mapPackageReader(parts)).then(opc.vbaDescriptor),
+				)
 			: undefined;
 	if (vba?.suspicious)
 		warn(

@@ -1,4 +1,5 @@
 import { defineConfig } from 'tsup';
+import { withLazyEntries } from './scripts/lazy-entries';
 
 /** Fast local build for the format's consumer, independent of the PowerPoint bundle. */
 const visio = {
@@ -32,29 +33,31 @@ const common = {
 	platform: 'neutral' as const,
 };
 
-export default defineConfig([
-	{
-		...common,
-		entry: visio,
-		format: ['esm'],
-		splitting: true,
-		outExtension: () => ({ js: '.mjs' }),
-		esbuildOptions(options) {
-			options.chunkNames = 'visio/chunks/[name]-[hash]';
+export default defineConfig(
+	[
+		{
+			...common,
+			entry: visio,
+			format: ['esm'],
+			splitting: true,
+			outExtension: () => ({ js: '.mjs' }),
+			esbuildOptions(options) {
+				options.chunkNames = 'visio/chunks/[name]-[hash]';
+			},
 		},
-	},
-	{
-		...common,
-		entry: standalone,
-		format: ['esm'],
-		splitting: false,
-		outExtension: () => ({ js: '.mjs' }),
-	},
-	{
-		...common,
-		entry: { ...visio, ...standalone },
-		format: ['cjs'],
-		splitting: false,
-		outExtension: () => ({ js: '.cjs' }),
-	},
-]);
+		{
+			...common,
+			entry: standalone,
+			format: ['esm'],
+			splitting: false,
+			outExtension: () => ({ js: '.mjs' }),
+		},
+		{
+			...common,
+			entry: { ...visio, ...standalone },
+			format: ['cjs'],
+			splitting: false,
+			outExtension: () => ({ js: '.cjs' }),
+		},
+	].map(withLazyEntries),
+);

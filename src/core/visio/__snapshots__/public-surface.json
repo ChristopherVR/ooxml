@@ -131,6 +131,7 @@
 	"projectionMatrix",
 	"readVisioEmbeddedObject",
 	"readVisioStencil",
+	"readVisioVbaProject",
 	"resolveVisioPageVisibility",
 	"resolveVisioThemeColor",
 	"rewriteControlFormula",

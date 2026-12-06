@@ -6,12 +6,7 @@
  */
 import type JSZip from 'jszip';
 import { relationshipsPartFor } from '../../../../opc/relationships';
-import {
-	inspectVbaPackage,
-	vbaDescriptor,
-	zipPackageReader,
-	type VbaDescriptor,
-} from '../../../../opc/vba-part';
+import type { VbaDescriptor } from '../../../../opc/vba-part';
 
 export interface PptxVbaState {
 	descriptor: VbaDescriptor | undefined;
@@ -22,7 +17,10 @@ export interface PptxVbaState {
 	related: Map<string, Uint8Array>;
 }
 
-/** Reads the deck's macros; a deck without a `.bin` item cannot hold a project and reads nothing. */
+/**
+ * Reads the deck's macros; a deck without a `.bin` item cannot hold a project, so it reads (and
+ * loads `opc/vba`) for nothing.
+ */
 export async function readPptxVbaState(zip: JSZip): Promise<PptxVbaState> {
 	const state: PptxVbaState = {
 		descriptor: undefined,
@@ -31,6 +29,8 @@ export async function readPptxVbaState(zip: JSZip): Promise<PptxVbaState> {
 		related: new Map(),
 	};
 	if (!Object.keys(zip.files).some((name) => /\.bin$/iu.test(name))) return state;
+	const { inspectVbaPackage, vbaDescriptor, zipPackageReader } =
+		await import('../../../../opc/vba');
 	const info = await inspectVbaPackage(zipPackageReader(zip));
 	state.descriptor = vbaDescriptor(info);
 	const file = info.partName ? zip.file(info.partName) : null;

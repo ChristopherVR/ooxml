@@ -2,6 +2,7 @@ import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { defineConfig, type Options } from 'tsup';
+import { withLazyEntries } from './scripts/lazy-entries';
 import { withSharedAreaEntries } from './scripts/shared-area-entries';
 import { pptxEditorCommonJs, pptxEditorEntries } from './tsup.pptx-editor.config';
 
@@ -122,5 +123,5 @@ export default defineConfig(
 		},
 		{ ...shared, format: ['cjs'] },
 		pptxEditorCommonJs,
-	].map(withSharedAreaEntries),
+	].map((config) => withLazyEntries(withSharedAreaEntries(config))),
 );

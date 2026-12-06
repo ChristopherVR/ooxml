@@ -543,6 +543,7 @@
 	"workbookChartRangeNumbers",
 	"workbookFontFamily",
 	"workbookHasCharts",
+	"workbookVbaProject",
 	"wrapShapeLine",
 	"wrappedLineCount",
 	"writeEmbeddedChartExSpace",
@@ -550,5 +551,6 @@
 	"xlsxChartEngineReady",
 	"xlsxChartExDataSheet",
 	"xlsxChartKit",
+	"xlsxSaveExtension",
 	"zoomPercent"
 ]

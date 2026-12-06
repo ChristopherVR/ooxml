@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Options } from 'tsup';
+import { withLazyEntries } from './scripts/lazy-entries';
 import { withSharedAreaEntries } from './scripts/shared-area-entries';
 import { xlsxCjsLocaleImports, xlsxCommandLocales } from './scripts/xlsx-command-locales';
 
@@ -656,5 +657,5 @@ const configs: Options[] = [
 ];
 
 export default defineConfig(
-	configs.map((config) => withSharedAreaEntries(withXlsxEngineInline(config))),
+	configs.map((config) => withLazyEntries(withSharedAreaEntries(withXlsxEngineInline(config)))),
 );
