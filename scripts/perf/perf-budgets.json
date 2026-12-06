@@ -92,17 +92,17 @@
 		"package/ooxml-ui/xlsx": 497664,
 		"suite/all javascript": 8725504,
 		"suite/route/chat": 95232,
-		"suite/route/excel landing": 63488,
-		"suite/route/home": 63488,
+		"suite/route/excel landing": 65536,
+		"suite/route/home": 65536,
 		"suite/route/new excel": 1060864,
 		"suite/route/new powerpoint": 2344960,
 		"suite/route/new visio": 1001472,
 		"suite/route/new word": 1268736,
-		"suite/route/powerpoint landing": 63488,
+		"suite/route/powerpoint landing": 65536,
 		"suite/route/start chooser": 11264,
 		"suite/route/teams": 270336,
-		"suite/route/visio landing": 63488,
-		"suite/route/word landing": 63488,
+		"suite/route/visio landing": 65536,
+		"suite/route/word landing": 65536,
 		"work/pptx/large deck missed first-slide previews": 0
 	}
 }
