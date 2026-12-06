@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import native from './__fixtures__/word-theme-colors.json';
 import {
+	applyThemeShade,
 	applyThemeTint,
 	isThemeColorToken,
 	resolveThemeColorReference,
@@ -43,23 +44,26 @@ describe('native Word theme colours', () => {
 		expect(resolveThemeColorReference(reference(entry), theme)).toBe(`#${entry.expected}`);
 	});
 
-	it('keeps native text tint/shade errors within one channel level', () => {
-		// HSL is correct; Word's final quantization still differs in some cases by one level.
-		// Keep that remaining parity gap explicit instead of accepting the old linear-light mix.
+	it('matches every native text tint and shade exactly', () => {
 		expect(native.colors).toHaveLength(90);
-		for (const entry of native.colors) {
-			const actual = resolveThemeColorReference(reference(entry), theme)!;
-			for (const offset of [0, 2, 4]) {
-				const expected = Number.parseInt(entry.expected.slice(offset, offset + 2), 16);
-				const received = Number.parseInt(actual.slice(offset + 1, offset + 3), 16);
-				expect(Math.abs(received - expected), JSON.stringify(entry)).toBeLessThanOrEqual(1);
-			}
-		}
+		for (const entry of native.colors)
+			expect(resolveThemeColorReference(reference(entry), theme), JSON.stringify(entry)).toBe(
+				`#${entry.expected}`,
+			);
 	});
 
 	it('gives tint precedence over shade as Word does', () => {
 		expect(
 			resolveThemeColorReference({ token: 'accent2', tint: 127 / 255, shade: 0.25 }, theme),
 		).toBe('#F6BE98');
+		// Word 16 saved accent2 with themeTint 80 and themeShade 80 as F6BD97, tint 80 alone.
+		expect(
+			resolveThemeColorReference({ token: 'accent2', tint: 128 / 255, shade: 128 / 255 }, theme),
+		).toBe('#F6BD97');
+	});
+
+	it('matches the worked examples of MS-OI29500 17.3.2.6', () => {
+		expect(applyThemeShade('C0504D', 0xbf / 255)).toBe('#943634');
+		expect(applyThemeTint('4F81BD', 0x99 / 255)).toBe('#95B3D7');
 	});
 });
