@@ -8,8 +8,9 @@
  * fields, and nothing here ever reads `(x as any)`.
  */
 import type { SignedTwips, TextRun, Twips } from '../index';
+import type { NumberTypography } from '../number-typography';
 
-export interface LayoutRun {
+export interface LayoutRun extends NumberTypography {
 	text: string;
 	revisionSessionId?: string;
 	formattingSessionId?: string;

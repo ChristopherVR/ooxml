@@ -36,7 +36,7 @@ function faceKey(font: LayoutFontSpec): string {
 	const fallbackKey = fallback
 		? `${optional(fallback.alternate)}\u0002${optional(fallback.panose)}\u0002${optional(fallback.generic)}`
 		: '\u0001';
-	return `${font.family}\0${optional(font.authoredFamily)}\0${fallbackKey}\0${font.sizePx}\0${flag(font.bold)}${flag(font.italic)}${flag(font.smallCaps)}\0${optional(font.kerning)}\0${optional(font.ligatures)}`;
+	return `${font.family}\0${optional(font.authoredFamily)}\0${fallbackKey}\0${font.sizePx}\0${flag(font.bold)}${flag(font.italic)}${flag(font.smallCaps)}\0${optional(font.kerning)}\0${optional(font.ligatures)}\0${optional(font.numSpacing)}\0${optional(font.numForm)}`;
 }
 
 function faceOf(memo: Memo, font: LayoutFontSpec): Face {

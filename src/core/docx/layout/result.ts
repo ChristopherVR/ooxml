@@ -1,5 +1,7 @@
+import type { NumberTypography } from '../number-typography';
+
 /** One laid-out fragment of text within a line, styled by a single run. */
-export interface LayoutFragment {
+export interface LayoutFragment extends NumberTypography {
 	text: string;
 	xPx: number;
 	widthPx: number;

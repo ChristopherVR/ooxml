@@ -26,7 +26,7 @@ import {
 	pdfTextWidth,
 } from '../../pdf/write/pdf-fonts';
 import { isSymbolEncodedFont, visualBidiText } from '../../text/index';
-import type { FontGlyphCluster } from '../../text/truetype/ligature-substitution';
+import type { FontGlyphCluster } from '../../text/truetype/glyph-substitution';
 
 /** The symbol-font conversions the text writer uses, loaded with the PDF export's glyph tables. */
 export type DocxPdfSymbolTables = Pick<
@@ -43,7 +43,7 @@ import type { WordFragmentPlacement } from './pdf-word-advances';
 import type { SmallCapsPdfLine } from './pdf-word-small-caps';
 import { paintFlatTextScene } from './pdf-text-scenes';
 import { LEGACY_OUTLINE_WIDTH_PX, legacyEffectLayers } from './pdf-legacy-effects';
-import { pdfLigatureGlyphs } from './pdf-ligatures';
+import { shapeWordGlyphs } from './word-glyphs';
 
 export { cssRgba };
 
@@ -140,6 +140,8 @@ export class DocxPdfText {
 			...(fragment.bold ? { bold: true } : {}),
 			...(fragment.italic ? { italic: true } : {}),
 			...(kerning ? { kerning } : {}),
+			...(fragment.numSpacing !== undefined ? { numSpacing: fragment.numSpacing } : {}),
+			...(fragment.numForm !== undefined ? { numForm: fragment.numForm } : {}),
 		};
 	}
 
@@ -590,7 +592,7 @@ export class DocxPdfText {
 				: undefined;
 		if (embedded) {
 			// Kerned text is drawn pair by pair at the nominal widths (Word applies no scaling for it).
-			const shaped = pdfLigatureGlyphs(embedded, text, fragment.ligatures);
+			const shaped = shapeWordGlyphs(embedded.font, text, fragment);
 			const glyphs =
 				shaped && space ? [...shaped, { glyph: embedded.glyphOf(32), text: ' ' }] : shaped;
 			const kerning =

@@ -35,6 +35,12 @@ describe('isMetafilePicture', () => {
 		expect(isMetafilePicture(Uint8Array.of(0x89, 0x50, 0x4e, 0x47))).toBe(false);
 		expect(isMetafilePicture(emfHeader(12_001))).toBe(false);
 	});
+
+	it('bounds EMF input bytes independently of its record count', () => {
+		const tooLarge = new Uint8Array(16 * 1024 * 1024 + 4);
+		tooLarge.set(emfHeader(3));
+		expect(isMetafilePicture(tooLarge)).toBe(false);
+	});
 });
 
 it('strips the zero padding GDI+ writes after a PNG end chunk', () => {

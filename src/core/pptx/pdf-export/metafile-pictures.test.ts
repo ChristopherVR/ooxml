@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
+import { bitmapEmf } from '../../drawingml/test-support/bitmap-emf';
 import { openPdf } from '../../pdf';
 import { PdfDocument } from '../../pdf/document';
 import { PdfStream } from '../../pdf/objects';
@@ -99,4 +100,17 @@ it('keeps the placeholder for metafile bytes the converter cannot read', async (
 	expect(report.omitted).toEqual([
 		{ kind: 'picture', reason: 'Only a placeholder was available.', slides: [1] },
 	]);
+});
+
+it('exports an EMF with a 2.8 MB embedded bitmap', async () => {
+	const emf = bitmapEmf(1000, 700);
+	const { bytes, report } = await exportPptxPdf(pictureDeck('ppt/media/image1.emf'), {
+		loadImage: async () => emf.buffer,
+	});
+	expect(report.omitted).toEqual([]);
+	const page = await (await openPdf(bytes)).page(0, { images: true });
+	expect(page.images).toHaveLength(1);
+	expect(page.images[0]).toMatchObject({ x: 72, y: 72 });
+	expect(page.images[0]?.width).toBeCloseTo(288, 0);
+	expect(page.images[0]?.height).toBeCloseTo(144, 0);
 });

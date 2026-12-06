@@ -104,11 +104,6 @@ export function syntheticTrueType(
 
 /** The same fixture with a standard Latin ligature mapping AB to B's outline. */
 export function syntheticLigatureTrueType(): Uint8Array {
-	const source = parseTrueType(syntheticTrueType())!;
-	const tables = Array.from(
-		source.tables,
-		([tag, { offset, length }]) => [tag, source.data.subarray(offset, offset + length)] as const,
-	);
 	const gsub = Uint8Array.from([
 		...[1, 0, 10, 30, 44].flatMap(be16), // Header.
 		...be16(1),
@@ -120,6 +115,61 @@ export function syntheticLigatureTrueType(): Uint8Array {
 		...[1, 4, 4, 0, 1, 8].flatMap(be16), // Ligature substitution lookup.
 		...[1, 8, 1, 14, 1, 1, 1, 1, 4, 2, 2, 2].flatMap(be16),
 	]);
+	return withGsub(syntheticTrueType(), gsub);
+}
+
+/** `1` is wide by default; `2` is narrow. Features switch between those glyphs. */
+export function syntheticFigureTrueType(): Uint8Array {
+	const features = ['lnum', 'onum', 'pnum', 'tnum'];
+	const lookups = [
+		[1, 0, 1, 8, 1, 6, 1, 1, 1, 1], // lnum: glyph 1 + 1
+		[1, 0, 1, 8, 2, 8, 1, 1, 1, 1, 2], // onum: glyph 2 to 1
+		[1, 0, 1, 8, 1, 6, -1, 1, 1, 2], // pnum: glyph 2 - 1
+		[7, 0, 1, 8, 1, 1, 0, 8, 2, 8, 1, 2, 1, 1, 1], // tnum: extended glyph 1 to 2
+	];
+	const scriptList = [
+		...be16(1),
+		...be32(0x6c61746e),
+		...[8, 4, 0, 0, 0xffff, features.length, 0, 1, 2, 3].flatMap(be16),
+	];
+	const featureList = [
+		...be16(features.length),
+		...features.flatMap((tag, i) => [
+			...Array.from(tag, (c) => c.charCodeAt(0)),
+			...be16(26 + i * 6),
+		]),
+		...features.flatMap((_, i) => [0, 1, i].flatMap(be16)),
+	];
+	let offset = 2 + 2 * lookups.length;
+	const lookupOffsets = lookups.flatMap((words) => {
+		const start = offset;
+		offset += 2 * words.length;
+		return be16(start);
+	});
+	return withGsub(
+		syntheticTrueType([
+			[49, 2],
+			[50, 1],
+		]),
+		Uint8Array.from([
+			...[1, 0, 10, 10 + scriptList.length, 10 + scriptList.length + featureList.length].flatMap(
+				be16,
+			),
+			...scriptList,
+			...featureList,
+			...be16(lookups.length),
+			...lookupOffsets,
+			...lookups.flatMap((words) => words.flatMap(be16)),
+		]),
+	);
+}
+
+function withGsub(data: Uint8Array, gsub: Uint8Array): Uint8Array {
+	const source = parseTrueType(data)!;
+	const tables = Array.from(
+		source.tables,
+		([tag, { offset, length }]) => [tag, source.data.subarray(offset, offset + length)] as const,
+	);
 	tables.push(['GSUB', gsub]);
 	return writeSfnt(tables.sort());
 }

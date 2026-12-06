@@ -2482,6 +2482,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       character spacing for those corrections (#476, #477).
 - [x] **P2** Word PDF export measures and draws explicitly enabled standard Latin ligatures from
       supplied fonts. The PDF maps each ligature back to its source text.
+- [x] **P2** Word PDF export measures and draws proportional, tabular, lining and oldstyle figures
+      from supplied TrueType fonts when OpenType features are enabled. Figure settings inherit from
+      styles and the PDF preserves the original digits as text (#777).
+- [x] **P2** Word and PowerPoint PDF export draw EMF pictures containing multi-megabyte bitmaps.
+      EMF inputs are bounded at 16 MiB, with the existing replay limits on records, canvas size and
+      time (#776).
 - [x] **P2** Word PDF carries the spaces for paragraph ends and manual line breaks, with the
       mark's font and size. RTL marks use the complex-script size and the printer position measured
       in Word's RTL controls. The spaces preserve adjacent table text when it is extracted.

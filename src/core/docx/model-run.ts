@@ -8,6 +8,7 @@ import type {
 import type { ContentControl } from './content-control-model';
 import type { FormField } from './form-field-model';
 import type { HyperlinkInfo, InlineImage } from './inline-model';
+import type { NumberTypography } from './number-typography';
 import type {
 	ThemeColorReference,
 	ThemeFontReference,
@@ -61,7 +62,7 @@ export interface Revision {
 	id: string;
 }
 
-export interface TextRun {
+export interface TextRun extends NumberTypography {
 	text: string;
 	/** The saved editing session of this run (`w:rsidR` or the paragraph's `w:rsidRDefault`). */
 	revisionSessionId?: string;

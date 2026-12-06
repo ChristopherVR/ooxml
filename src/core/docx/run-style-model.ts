@@ -42,6 +42,8 @@ export type RunFormatting = Pick<
 	| 'snapToGrid'
 	| 'textScalePercent'
 	| 'ligatures'
+	| 'numSpacing'
+	| 'numForm'
 	| 'textShadow'
 	| 'textScene3d'
 	| 'kerningHalfPoints'

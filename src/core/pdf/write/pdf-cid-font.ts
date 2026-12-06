@@ -19,7 +19,7 @@ export interface PdfCidFont {
 	/** `text` as the hex digits of 2-byte CIDs (no angle brackets); marks the glyphs as used. */
 	encode(text: string): string;
 	/** One glyph as the hex digits of a CID, standing for `text` in the ToUnicode map. */
-	encodeGlyph?(glyph: number, text: string): string;
+	encodeGlyph?(glyph: number, text: string, shaped?: boolean): string;
 	/** Everything the PDF needs to write the font objects. */
 	build(): PdfFontParts;
 }

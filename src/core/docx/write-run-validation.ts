@@ -5,6 +5,7 @@ import { isValidLanguageTag } from './language';
 import { isWordUnderlineStyle } from './underline';
 import { isThemeColorToken } from './theme-color';
 import { isLigatures, WORD_2010_NS } from './ligatures';
+import { isNumberForm, isNumberSpacing } from './number-typography';
 import { isStVerticalAlignRun } from './generated/wml-simple-types';
 import {
 	parseHalfPoints,
@@ -131,9 +132,13 @@ export function runPropertiesHaveUnknownContent(properties: XmlElement | undefin
 				return true;
 			continue;
 		}
-		if (property.namespaceURI === WORD_2010_NS && property.localName === 'ligatures') {
-			if (!isLigatures(property.getAttributeNS(WORD_2010_NS, 'val')) || elements(property).length)
-				return true;
+		if (property.namespaceURI === WORD_2010_NS) {
+			const value = property.getAttributeNS(WORD_2010_NS, 'val');
+			const modeled =
+				(property.localName === 'ligatures' && isLigatures(value)) ||
+				(property.localName === 'numSpacing' && isNumberSpacing(value)) ||
+				(property.localName === 'numForm' && isNumberForm(value));
+			if (!modeled || elements(property).length) return true;
 			if (
 				Array.from(property.attributes).some(
 					(attribute) =>

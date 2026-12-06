@@ -486,8 +486,12 @@ export class PdfVectorPage {
 		const parts: string[] = [];
 		let run = '';
 		chars.forEach((char, index) => {
-			const glyph = glyphs?.[index]?.glyph ?? spacing.glyph;
-			run += glyph === undefined ? font.encode(char) : font.encodeGlyph!(glyph, char);
+			const cluster = glyphs?.[index];
+			const glyph = cluster?.glyph ?? spacing.glyph;
+			run +=
+				glyph === undefined
+					? font.encode(char)
+					: font.encodeGlyph!(glyph, char, cluster !== undefined);
 			const offset = adjustments
 				? (adjustments[index] ?? 0)
 				: (corrections?.[index] ?? 0) + (kerning?.[index] ?? 0) + (char === ' ' ? word : 0);

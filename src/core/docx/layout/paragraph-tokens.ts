@@ -39,6 +39,8 @@ export function fontOf(run: LayoutRun): LayoutFontSpec {
 	if (run.authoredFontFamily !== undefined) spec.authoredFamily = run.authoredFontFamily;
 	if (run.italic !== undefined) spec.italic = run.italic;
 	if (run.ligatures !== undefined) spec.ligatures = run.ligatures;
+	if (run.numSpacing !== undefined) spec.numSpacing = run.numSpacing;
+	if (run.numForm !== undefined) spec.numForm = run.numForm;
 	if (run.smallCaps !== undefined) spec.smallCaps = run.smallCaps;
 	if (run.fontFallback !== undefined) spec.fallback = run.fontFallback;
 	if (run.kerningThresholdPt !== undefined) {
@@ -103,6 +105,8 @@ export function sameKerningFace(left: LayoutFontSpec, right: LayoutFontSpec): bo
 		Boolean(left.italic) === Boolean(right.italic) &&
 		Boolean(left.smallCaps) === Boolean(right.smallCaps) &&
 		left.ligatures === right.ligatures &&
+		left.numSpacing === right.numSpacing &&
+		left.numForm === right.numForm &&
 		left.fallback?.alternate === right.fallback?.alternate &&
 		left.fallback?.panose === right.fallback?.panose &&
 		left.fallback?.generic === right.fallback?.generic

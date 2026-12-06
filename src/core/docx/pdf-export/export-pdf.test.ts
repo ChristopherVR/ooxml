@@ -5,9 +5,11 @@ import JSZip from 'jszip';
 import { loadDocx, saveDocx, twips } from '../index';
 import { createFakeMeasurer } from '../layout/index';
 import { expectParagraph } from '../test-support/access';
+import { bitmapEmf } from '../../drawingml/test-support/bitmap-emf';
 import { describe, expect, it } from 'vitest';
 import { parseTrueType } from '../../text/truetype/parse';
 import {
+	syntheticFigureTrueType,
 	syntheticLigatureTrueType,
 	syntheticTrueType,
 } from '../../text/truetype/test-support/synthetic-truetype';
@@ -146,6 +148,102 @@ describe('exportDocxPdf', () => {
 		const { spans } = await (await openPdf(bytes)).page(0);
 		expect(spans.map(({ text }) => text).join('')).toBe('AB AB ABAB ');
 		expect(inspect(bytes).content).toMatch(/<[\da-f]{4}> <00410042>/i);
+	});
+
+	it('measures inherited proportional figures and honors direct and compatibility overrides', async () => {
+		const spacing = (value: string) =>
+			`<ext:numSpacing xmlns:ext="${WORD_2010_NS}" ext:val="${value}"/>`;
+		const { model } = await docx(
+			paragraph('11 11') +
+				paragraph('11 11', spacing('default')) +
+				paragraph('22 22', spacing('tabular')),
+			{
+				'word/styles.xml': `<w:styles xmlns:w="${W}"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:rPr><w:rFonts w:ascii="Figures" w:hAnsi="Figures"/><w:sz w:val="24"/>${spacing('proportional')}</w:rPr></w:style></w:styles>`,
+				'word/settings.xml': `<w:settings xmlns:w="${W}"><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="14"/><w:compatSetting w:name="enableOpenTypeFeatures" w:uri="http://schemas.microsoft.com/office/word" w:val="1"/></w:compat></w:settings>`,
+			},
+		);
+		const narrow = {
+			...model,
+			sections: model.sections!.map((section) => ({ ...section, pageWidthTwips: twips(3560) })),
+		};
+		const fonts = [{ family: 'Figures', data: syntheticFigureTrueType() }];
+		const { bytes } = await exportDocxPdf(narrow, { fonts });
+		expect(await pdfLines(bytes)).toEqual([['1111', '11', '11', '22', '22']]);
+		// The same Unicode digit is written with two distinct glyphs and their actual widths.
+		expect(inspect(bytes).raw).toMatch(/\/W \[0 \[500 600 300 700 700\]\]/);
+		const disabled = await exportDocxPdf({ ...narrow, enableOpenTypeFeatures: false }, { fonts });
+		expect(await pdfLines(disabled.bytes)).toEqual([['11', '11', '11', '11', '2222']]);
+	});
+
+	it('applies oldstyle and lining figure substitutions when exporting the PDF', async () => {
+		const figures = (text: string, form: string) =>
+			paragraph(
+				text,
+				`<w:rFonts w:ascii="Figures" w:hAnsi="Figures"/><w:sz w:val="24"/><w14:numForm xmlns:w14="${WORD_2010_NS}" w14:val="${form}"/>`,
+			);
+		const { model } = await docx(figures('11 11', 'oldStyle') + figures('22 22', 'lining'));
+		const narrow = {
+			...model,
+			sections: model.sections!.map((section) => ({ ...section, pageWidthTwips: twips(3560) })),
+		};
+		const fonts = [{ family: 'Figures', data: syntheticFigureTrueType() }];
+		const { bytes } = await exportDocxPdf(narrow, { fonts });
+		expect(await pdfLines(bytes)).toEqual([['1111', '22', '22']]);
+	});
+
+	it('keeps all 30 lines of a vertically merged cell in the PDF across a split row', async () => {
+		const line = (text: string) =>
+			paragraph(text, '<w:sz w:val="24"/>').replace(
+				'<w:p>',
+				'<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="280" w:lineRule="exact"/></w:pPr>',
+			);
+		const cell = (content: string, merge = '') =>
+			`<w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/>${merge}</w:tcPr>${content}</w:tc>`;
+		const merged = Array.from({ length: 30 }, (_, i) => `Merged line ${i + 1}`);
+		const rows = Array.from({ length: 8 }, (_, row) => {
+			const beside = Array.from({ length: 4 }, (_, i) => line(`Row ${row + 1} line ${i + 1}`)).join(
+				'',
+			);
+			return `<w:tr>${cell(beside)}${
+				row === 0
+					? cell(merged.map(line).join(''), '<w:vMerge w:val="restart"/>')
+					: cell('<w:p/>', '<w:vMerge/>')
+			}</w:tr>`;
+		}).join('');
+		const { model } = await docx(
+			line('Before table').repeat(32) +
+				`<w:tbl><w:tblPr><w:tblW w:w="6000" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/></w:tblGrid>${rows}</w:tbl>` +
+				line('After table'),
+		);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const pages = await pdfLines(bytes);
+		expect(pages).toHaveLength(2);
+		expect(pages[0]?.at(-1)).toMatch(/Row4line[1-3]Mergedline\d+/);
+		expect(pages[1]?.[0]).toMatch(/Row4line[2-4]Mergedline\d+/);
+		expect(pages.flat().flatMap((line) => line.match(/Mergedline\d+/g) ?? [])).toEqual(
+			merged.map((line) => line.replaceAll(' ', '')),
+		);
+		const pdf = await openPdf(bytes);
+		for (const page of [0, 1]) {
+			const { spans } = await pdf.page(page);
+			expect(
+				spans.filter((span) => span.text.includes('Merged')).every((span) => span.y <= 720),
+			).toBe(true);
+		}
+	});
+
+	it('exports a 2.8 MB inline EMF as a picture at the document extent', async () => {
+		const { model, media } = await docx(
+			`<w:p><w:r><w:drawing><wp:inline><wp:extent cx="5400000" cy="3780000"/><wp:docPr id="1" name="Scan"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="rScan"/></pic:blipFill><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`,
+			{ 'word/media/scan.emf': bitmapEmf(1000, 700) },
+			`<Relationship Id="rScan" Type="${R}/image" Target="media/scan.emf"/>`,
+		);
+		const { bytes, report } = await exportDocxPdf(model, { measurer, media: media! });
+		expect(report.omitted).toEqual([]);
+		const { images } = await (await openPdf(bytes)).page(0, { images: true });
+		expect(images).toHaveLength(1);
+		expect(Math.abs(images[0]!.width - 5400000 / 12700)).toBeLessThan(1);
+		expect(Math.abs(images[0]!.height - 3780000 / 12700)).toBeLessThan(1);
 	});
 
 	it('writes the measured Word PDF width for a glyph just under a half unit', async () => {

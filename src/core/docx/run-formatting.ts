@@ -52,6 +52,8 @@ const OVERRIDE_KEYS = [
 	'snapToGrid',
 	'textScalePercent',
 	'ligatures',
+	'numSpacing',
+	'numForm',
 	'textShadow',
 	'textScene3d',
 	'kerningHalfPoints',

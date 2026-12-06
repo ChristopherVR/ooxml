@@ -39,15 +39,6 @@ export function ligatureFeatureTags(value: Ligatures | undefined): string[] {
 export const WORD_2010_NS = 'http://schemas.microsoft.com/office/word/2010/wordml';
 const MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
 const XMLNS = 'http://www.w3.org/2000/xmlns/';
-export const ligatureElements = (props: XmlElement) =>
-	elements(props).filter(
-		(element) => element.namespaceURI === WORD_2010_NS && element.localName === 'ligatures',
-	);
-export const parseLigatures = (props: XmlElement): Ligatures | undefined => {
-	const value = ligatureElements(props)[0]?.getAttributeNS(WORD_2010_NS, 'val');
-	return isLigatures(value) ? value : undefined;
-};
-
 /** Declare extensions as ignorable for pre-2010 consumers, preserving existing namespace bindings. */
 function extensionPrefix(doc: XmlDocument, ns: string, preferred: string): string {
 	const root = doc.documentElement;
@@ -77,10 +68,21 @@ export function writeLigatures(
 	props: XmlElement,
 	value: Ligatures | undefined,
 ): void {
-	for (const element of ligatureElements(props)) props.removeChild(element);
+	writeWord2010RunProperty(doc, props, 'ligatures', value);
+}
+
+export function writeWord2010RunProperty(
+	doc: XmlDocument,
+	props: XmlElement,
+	name: 'ligatures' | 'numSpacing' | 'numForm',
+	value: string | undefined,
+): void {
+	for (const element of elements(props))
+		if (element.namespaceURI === WORD_2010_NS && element.localName === name)
+			props.removeChild(element);
 	if (value === undefined) return;
 	const prefix = declareIgnorableExtension(doc, WORD_2010_NS, 'w14');
-	const element = doc.createElementNS(WORD_2010_NS, `${prefix}:ligatures`);
+	const element = doc.createElementNS(WORD_2010_NS, `${prefix}:${name}`);
 	element.setAttributeNS(WORD_2010_NS, `${prefix}:val`, value);
 	props.appendChild(element);
 }

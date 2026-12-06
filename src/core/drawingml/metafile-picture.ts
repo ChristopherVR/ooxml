@@ -13,7 +13,10 @@ export const METAFILE_PICTURE_OPTIONS = {
 	timeoutMs: 3000,
 };
 
-const MAX_METAFILE_BYTES = 2 * 1024 * 1024;
+// A scanned page can carry several MiB in one DIB record. Bound the input separately
+// from the replay's record count, canvas size and deadline.
+const MAX_EMF_BYTES = 16 * 1024 * 1024;
+const MAX_WMF_BYTES = 2 * 1024 * 1024;
 const MAX_SVG_MARKUP = 4 * 1024 * 1024;
 const PNG_IEND = [0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
 
@@ -42,7 +45,7 @@ export interface MetafilePictureRequest<T> {
 
 /** Whether `bytes` start like an EMF, a WMF or a placeable WMF within the replay's size limit. */
 export function isMetafilePicture(bytes: Uint8Array): boolean {
-	if (bytes.byteLength < 18 || bytes.byteLength > MAX_METAFILE_BYTES) return false;
+	if (bytes.byteLength < 18 || bytes.byteLength > MAX_EMF_BYTES) return false;
 	const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	if (
 		bytes.byteLength >= 88 &&
@@ -50,6 +53,7 @@ export function isMetafilePicture(bytes: Uint8Array): boolean {
 		header.getUint32(40, true) === 0x464d4520
 	)
 		return header.getUint32(52, true) <= METAFILE_PICTURE_OPTIONS.maxRecords;
+	if (bytes.byteLength > MAX_WMF_BYTES) return false;
 	const offset = header.getUint32(0, true) === 0x9ac6cdd7 ? 22 : 0;
 	if (bytes.length < offset + 18) return false;
 	const type = header.getUint16(offset, true);

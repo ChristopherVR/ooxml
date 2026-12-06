@@ -15,6 +15,7 @@ import type { Paragraph, Revision, TabStop, TextRun } from './model';
 import type { ThemeColorReference } from './theme-model';
 import { Checker } from './validate-issues';
 import { isLigatures } from './ligatures';
+import { isNumberForm, isNumberSpacing } from './number-typography';
 
 const isFraction = (value: unknown): boolean =>
 	typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
@@ -50,6 +51,8 @@ function validateFontSize(c: Checker, value: unknown): void {
 
 export function validateRun(c: Checker, run: TextRun): void {
 	c.enum('ligatures', run.ligatures, isLigatures, 'ST_Ligatures');
+	c.enum('numSpacing', run.numSpacing, isNumberSpacing, 'ST_NumSpacing');
+	c.enum('numForm', run.numForm, isNumberForm, 'ST_NumForm');
 	validateFontSize(c, run.fontSize);
 	c.check(
 		'textScalePercent',

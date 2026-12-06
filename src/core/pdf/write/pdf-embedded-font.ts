@@ -13,7 +13,7 @@ import {
 	type TrueTypeSubset,
 } from '../../text/index';
 import type { PairKerning } from '../../text/truetype/kerning';
-import { standardLatinLigatureClusters } from '../../text/truetype/ligature-substitution';
+import { standardLatinLigatureClusters } from '../../text/truetype/glyph-substitution';
 import { toUnicodeCMap, type PdfCidFont, type PdfFontParts } from './pdf-cid-font';
 import { PdfTextLayerFont } from './pdf-text-layer-font';
 
@@ -164,7 +164,7 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		return out;
 	}
 	/** One glyph as the hex digits of a CID, standing for `text` in the ToUnicode map. */
-	encodeGlyph(glyph: number, text: string): string {
+	encodeGlyph(glyph: number, text: string, shaped = false): string {
 		// Each character drawn with glyph 0 (the missing-glyph box) has a CID of its own, as in Word's
 		// PDFs: the ToUnicode map gives the character, the subset a copy of glyph 0 there.
 		const rawCode = text.codePointAt(0)!;
@@ -178,7 +178,9 @@ export class PdfEmbeddedFont implements PdfCidFont {
 				: this.font.symbolEncoded && symbolCode
 					? (this.symbolUnicode?.(this.family, rawCode) ?? rawCode)
 					: rawCode;
-		const key = typeof code === 'string' ? `${glyph}:${code}` : glyph || -code - 1;
+		// A substituted glyph can also be the default glyph for a different character.
+		const substituted = shaped && glyph !== this.#glyph(text);
+		const key = typeof code === 'string' || substituted ? `${glyph}:${code}` : glyph || -code - 1;
 		let cid = this.#cids.get(key);
 		if (cid === undefined) {
 			cid = this.#used.length + 1;

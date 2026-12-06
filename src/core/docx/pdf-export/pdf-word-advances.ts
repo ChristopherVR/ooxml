@@ -11,12 +11,12 @@ import {
 import type { PdfCidFont } from '../../pdf/write/pdf-cid-font';
 import type { PdfEmbeddedFont, PdfFontSet } from '../../pdf/write/pdf-embedded-font';
 import type { PdfTextSpacing } from '../../pdf/write/pdf-vector';
-import type { GlyphCluster } from '../../text/truetype/ligature-substitution';
+import type { GlyphCluster } from '../../text/truetype/glyph-substitution';
 import type { CompatibilityGeneration } from '../compatibility';
 import { encodeWinAnsi } from '../../pdf/write/pdf-fonts';
 import { isSymbolEncodedFont } from '../../text/index';
 import { roundWordPdfAdvance } from './pdf-units';
-import { pdfLigatureGlyphs } from './pdf-ligatures';
+import { shapeWordGlyphs } from './word-glyphs';
 import {
 	wordPdfFontSizePx,
 	wordPdfTextRunColumnPx,
@@ -255,7 +255,7 @@ function resolveEligibleFont(
 	if (!fonts.prefers(family) && ascii !== undefined) return undefined;
 	const font = fonts.pick(family, bold, italic, text);
 	if (!font) return undefined;
-	const shaped = pdfLigatureGlyphs(font, text, fragment.ligatures);
+	const shaped = shapeWordGlyphs(font.font, text, fragment);
 	const chars = shaped?.map(({ text }) => text) ?? [...text];
 	const kerns =
 		kerningMode(fragment.kerningThresholdPt, fragment.fontSizePt) === 'normal' && font.kern

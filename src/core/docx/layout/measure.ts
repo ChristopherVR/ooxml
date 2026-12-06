@@ -1,5 +1,7 @@
+import type { NumberTypography } from '../number-typography';
+
 /** A font as the measurer needs it; sizes are already in CSS pixels. */
-export interface LayoutFontSpec {
+export interface LayoutFontSpec extends NumberTypography {
 	family: string;
 	authoredFamily?: string;
 	fallback?: import('../font-table').FontFallback;

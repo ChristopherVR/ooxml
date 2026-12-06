@@ -22,7 +22,8 @@ import { elements, firstWordChildren, getW, type XmlElement } from './xml';
 import { first } from '../xml/index';
 import { isWordUnderlineStyle } from './underline';
 import { borderSide } from './table-borders';
-import { parseLigatures, WORD_2010_NS } from './ligatures';
+import { WORD_2010_NS } from './ligatures';
+import { parseOpenTypeRunProperties } from './number-typography';
 import { THEME_FONT_ATTRIBUTES } from './theme-model';
 import {
 	readScene3DValues,
@@ -112,8 +113,7 @@ function parseIndexedRunProperties(
 	if (textShadow) result.textShadow = textShadow;
 	const textScene = parseTextScene3d(props);
 	if (textScene) result.textScene3d = textScene;
-	const ligatures = parseLigatures(props);
-	if (ligatures !== undefined) result.ligatures = ligatures;
+	parseOpenTypeRunProperties(props, result);
 	// Toggles are kept when explicitly off too (`w:val="0"`): that cancels a style's value.
 	const toggle = (local: string) => onOffElement(properties.get(local));
 	for (const [local, key] of [

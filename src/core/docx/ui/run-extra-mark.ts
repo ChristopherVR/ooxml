@@ -40,6 +40,8 @@ export const extraRunFields = [
 	'snapToGrid',
 	'textScalePercent',
 	'ligatures',
+	'numSpacing',
+	'numForm',
 	'kerningHalfPoints',
 	'positionHalfPoints',
 	'textBorder',

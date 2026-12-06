@@ -83,3 +83,26 @@ describe('Office 2010 ligatures', () => {
 		expect(parseRunProperties(props).ligatures).toBeUndefined();
 	});
 });
+
+it('round-trips Word number spacing and form independently', async () => {
+	const model = createDocument();
+	const run: import('./model').TextRun = {
+		text: '123',
+		numSpacing: 'proportional',
+		numForm: 'oldStyle',
+	};
+	model.blocks = [{ type: 'paragraph', id: 'p', runs: [run] }];
+	const { model: imported, save } = await loadDocx(await saveDocx(model));
+	const importedRun = expectParagraph(imported.blocks[0]).runs[0]!;
+	expect(importedRun).toMatchObject(run);
+	importedRun.text = '456';
+	importedRun.numSpacing = 'default';
+	delete importedRun.numForm;
+	const edited = await save();
+	const xml = await (await JSZip.loadAsync(edited)).file('word/document.xml')!.async('string');
+	expect(xml).toContain('mc:Ignorable="w14"');
+	expect(xml).not.toContain('<w14:numForm');
+	const reopened = expectParagraph((await loadDocx(edited)).model.blocks[0]).runs[0]!;
+	expect(reopened).toMatchObject({ text: '456', numSpacing: 'default' });
+	expect(reopened.numForm).toBeUndefined();
+});

@@ -1,6 +1,7 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import { orderChildren, RPR_ORDER } from './element-order';
 import { writeLigatures } from './ligatures';
+import { writeNumberTypography } from './number-typography';
 import type { ParagraphStyleCatalog, TextRun } from './model';
 import {
 	children,
@@ -143,6 +144,8 @@ export function setRunProperties(
 			run.characterSpacingTwips !== undefined ||
 			run.textScalePercent !== undefined ||
 			run.ligatures !== undefined ||
+			run.numSpacing !== undefined ||
+			run.numForm !== undefined ||
 			run.kerningHalfPoints !== undefined ||
 			run.positionHalfPoints !== undefined ||
 			run.textBorder ||
@@ -287,6 +290,7 @@ export function setRunProperties(
 	orderChildren(props, RPR_ORDER);
 	// w14:* run properties (MS-DOCX CT_RPr) come after the ECMA-376 w:* sequence.
 	if (changed('ligatures')) writeLigatures(doc, props, run.ligatures);
+	writeNumberTypography(doc, props, run, changed);
 	if (!props.childNodes.length && !props.attributes.length) runNode.removeChild(props);
 }
 

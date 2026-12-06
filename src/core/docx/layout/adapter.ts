@@ -702,6 +702,8 @@ export function adaptDocumentModel(
 			adapted.lineBreakFontSizeComplexScriptPt = formatting.fontSizeComplexScript;
 		if (scale !== 100) adapted.textScalePercent = scale;
 		if (formatting.ligatures !== undefined) adapted.ligatures = formatting.ligatures;
+		if (openType && formatting.numSpacing !== undefined) adapted.numSpacing = formatting.numSpacing;
+		if (openType && formatting.numForm !== undefined) adapted.numForm = formatting.numForm;
 		if (formatting.textShadow !== undefined) adapted.textShadow = formatting.textShadow;
 		if (formatting.textScene3d !== undefined) adapted.textScene3d = formatting.textScene3d;
 		const effects = layoutTextEffects(formatting);
