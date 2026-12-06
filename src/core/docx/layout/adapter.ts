@@ -840,6 +840,9 @@ export function adaptDocumentModel(
 				fontFamily: markerFont,
 				fontSizePt: marker?.fontSizeHalfPoints ? marker.fontSizeHalfPoints / 2 : base.fontSizePt,
 				textScene3d: marker?.textScene3d ?? base.textScene3d,
+				// The number's figures follow the level's w14:numSpacing and w14:numForm, else the mark's.
+				numSpacing: (openType && marker?.numSpacing) || base.numSpacing,
+				numForm: (openType && marker?.numForm) || base.numForm,
 			}),
 			...(marker?.color || base.color ? { color: marker?.color ?? base.color! } : {}),
 			...(decoration.underline ? { underline: true } : {}),

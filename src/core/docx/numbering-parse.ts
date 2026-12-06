@@ -15,6 +15,7 @@ import { enumValue } from './parse-diagnostics';
 import { onOffElement, parseInteger, parseSignedTwips, parseTwips } from './simple-types';
 import { signedTwips, twips } from './units';
 import { parseTextScene3d } from './run-properties';
+import { parseOpenTypeRunProperties, type NumberTypography } from './number-typography';
 
 const integer = (value: string | undefined, fallback: number): number =>
 	parseInteger(value) ?? fallback;
@@ -63,6 +64,11 @@ function parseMarkerFormat(rPr: XmlElement | undefined): NumberingMarkerFormat |
 	}
 	const textScene = parseTextScene3d(rPr);
 	if (textScene) format.textScene3d = textScene;
+	// `w14:numSpacing` and `w14:numForm` of the level win over the paragraph's (measured, Word 16).
+	const figures: NumberTypography = {};
+	parseOpenTypeRunProperties(rPr, figures);
+	if (figures.numSpacing) format.numSpacing = figures.numSpacing;
+	if (figures.numForm) format.numForm = figures.numForm;
 	return Object.keys(format).length ? format : undefined;
 }
 

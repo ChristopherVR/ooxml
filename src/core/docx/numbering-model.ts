@@ -1,8 +1,9 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import type { StNumberFormat } from './generated/wml-simple-types';
+import type { NumberTypography } from './number-typography';
 import type { SignedTwips, Twips } from './units';
 /** Character formatting of a level's marker (`w:lvl/w:rPr`); absent fields follow the paragraph's text. */
-export interface NumberingMarkerFormat {
+export interface NumberingMarkerFormat extends NumberTypography {
 	fontFamily?: string;
 	/** `w:sz` in half-points. */
 	fontSizeHalfPoints?: number;
