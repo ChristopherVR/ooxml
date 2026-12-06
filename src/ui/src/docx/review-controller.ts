@@ -1,4 +1,7 @@
 import { TextSelection } from 'prosemirror-state';
+import type { RevisionFilter } from 'ooxml-core/docx';
+import { DEFAULT_REVIEW_MARKUP, type ReviewMarkup } from './review-balloons';
+import { reviewersOf, shownChanges } from './review-markup-controls';
 import type { EditorView } from 'prosemirror-view';
 import type { Comment, DocumentModel } from 'ooxml-core/docx';
 import type { WordYjsCollaboration } from 'ooxml-core/docx/ui';
@@ -36,6 +39,8 @@ export interface ReviewHost {
 	setModel(model: DocumentModel): void;
 	getView(): EditorView | undefined;
 	getReviewAuthor(): string;
+	/** Review > Show Markup, which "All Changes Shown" follows. */
+	getReviewMarkup?(): ReviewMarkup;
 	getCollaborationIds(): ((kind: string) => string) | undefined;
 	getYjs(): WordYjsCollaboration | undefined;
 	canEditComments(): boolean;
@@ -151,10 +156,7 @@ export class ReviewController {
 
 	handleReview(key: Extract<RibbonAction, { type: 'review' }>['key']): void {
 		// Tracked changes protection keeps Track Changes on and every change unresolved.
-		if (
-			forcesTrackChanges(this.host.getModel().protection) &&
-			['trackChanges', 'acceptOne', 'rejectOne', 'acceptAll', 'rejectAll'].includes(key)
-		)
+		if (forcesTrackChanges(this.host.getModel().protection) && key !== 'previous' && key !== 'next')
 			return;
 		if (key === 'trackChanges') {
 			const view = this.host.getView();
@@ -168,10 +170,18 @@ export class ReviewController {
 			rejectOne: rejectChangeAtCursor,
 			acceptAll: (view) => acceptAllChanges(view),
 			rejectAll: (view) => rejectAllChanges(view),
+			acceptShown: (view) => acceptAllChanges(view, this.shown(view)),
+			rejectShown: (view) => rejectAllChanges(view, this.shown(view)),
+			acceptFormatting: (view) => acceptAllChanges(view, { formatting: true }),
+			rejectFormatting: (view) => rejectAllChanges(view, { formatting: true }),
 			previous: goToPreviousChange,
 			next: goToNextChange,
 		};
 		byKey[key]?.(view);
+	}
+	/** The changes Show Markup shows, for Accept and Reject All Changes Shown. */
+	private shown(view: EditorView): RevisionFilter {
+		return shownChanges(this.host.getReviewMarkup?.() ?? DEFAULT_REVIEW_MARKUP, reviewersOf(view));
 	}
 	handleComments(key: 'toggle' | 'add' | 'delete' | 'previous' | 'next'): void {
 		const view = this.host.getView();

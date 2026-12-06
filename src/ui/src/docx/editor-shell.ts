@@ -266,6 +266,7 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 		},
 		getView: () => core.view,
 		getReviewAuthor: () => core.reviewAuthor,
+		getReviewMarkup: () => core.reviewMarkup,
 		getCollaborationIds: () => core.collab.ids,
 		getYjs: () => core.collab.yjs,
 		canEditComments: () =>

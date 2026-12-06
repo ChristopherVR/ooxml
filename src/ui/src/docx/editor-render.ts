@@ -4,7 +4,7 @@ import { EditorView } from 'prosemirror-view';
 import type { EditorCore } from './editor-core';
 import { modelToDoc, docToModel } from './model-adapter';
 import { schema } from './schema';
-import { registerTableRevisionResolver } from './review-table-properties';
+import { registerCellMarkResolver, registerTableRevisionResolver } from './review-table-properties';
 import { bodyPlugins } from './editor-plugins';
 import { resetStylePicker } from './paragraph-styles';
 import { secondaryDrawingDecorations, selectOnDrawingMouseDown } from './arrange-selection';
@@ -30,6 +30,7 @@ export function renderDocument(core: EditorCore): void {
 				reviewAuthor: () => core.reviewAuthor,
 				highlightEditableRegions: () => core.highlightEditableRegions,
 				reviewDisplayMode: () => core.reviewDisplayMode,
+				reviewMarkup: () => core.reviewMarkup,
 				insertNote: (kind) => core.parts.insertNote(kind, canvas, paper),
 				// ProseMirror's Mod-f reaches here before the shortcut registry: honour `find: false`.
 				showSearch: () => {
@@ -116,6 +117,11 @@ export function renderDocument(core: EditorCore): void {
 		},
 	});
 	registerTableRevisionResolver(
+		core.view,
+		() => core.model,
+		(model) => (core.model = model),
+	);
+	registerCellMarkResolver(
 		core.view,
 		() => core.model,
 		(model) => (core.model = model),

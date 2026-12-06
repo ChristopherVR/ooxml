@@ -124,7 +124,8 @@ describe('format review command boundaries', () => {
 		const state = EditorState.create({ doc: modelToDoc(model), plugins: [plugin] });
 		const decorations = plugin.props.decorations!.call(plugin, state);
 		expect(decorations).toBeInstanceOf(DecorationSet);
-		expect((decorations as DecorationSet).find()).toHaveLength(1);
+		// The run's dotted outline and its "Formatted: Font: Bold" balloon.
+		expect((decorations as DecorationSet).find()).toHaveLength(2);
 		for (const next of ['final', 'simple', 'original'] as const) {
 			mode = next;
 			expect(plugin.props.decorations!.call(plugin, state)).toBeNull();

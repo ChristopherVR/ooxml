@@ -18,13 +18,6 @@ const SCANNED = new Set([
 	'rPrChange',
 	'pPrChange',
 	'ffData',
-	'tblPrChange',
-	'trPrChange',
-	'tcPrChange',
-	'tblGridChange',
-	'cellIns',
-	'cellDel',
-	'cellMerge',
 	'smartTag',
 	'customXml',
 	'br',
@@ -87,19 +80,11 @@ export function warningsFor(index: WordElementIndex): string[] {
 		],
 		[
 			['pPrChange'],
-			'Paragraph-formatting-change revisions retain their prior properties snapshots and support acceptance, rejection and Original display; pure paragraph-formatting changes are recorded as new revisions, and revised paragraph-mark merging is not shown yet.',
+			'Paragraph-formatting-change revisions retain their prior properties snapshots and support acceptance, rejection and Original display; pure paragraph-formatting changes are recorded as new revisions. A paragraph whose mark is a tracked deletion shows joined to the next one without markup, as in Word; in Original view the editor also joins a paragraph whose mark is a tracked insertion, but PDF export does not.',
 		],
 		[
 			['ffData'],
 			'Legacy form fields (text, check box and drop-down) are filled, toggled and picked; their entry and exit macros, calculated results and number or date formats are not applied.',
-		],
-		[
-			['tblPrChange', 'trPrChange', 'tcPrChange', 'tblGridChange'],
-			'Tracked table, row and cell property changes are listed as one Formatted Table change per table and resolved by Accept All and Reject All; they are not marked in the editor or resolved one at a time, and formatting a table while tracking is not recorded.',
-		],
-		[
-			['cellIns', 'cellDel', 'cellMerge'],
-			'Tracked cell insertions, deletions and merges are kept as saved and keep their table as authored, but they are not shown or resolved.',
 		],
 	];
 	for (const [names, message] of features) if (hasAny(index, names)) warnings.push(message);

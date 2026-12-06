@@ -110,22 +110,10 @@ describe('load notices for tracked table changes', () => {
 			),
 		);
 
-	it('says a table property change resolves with Accept All and Reject All', () => {
-		const text = notices('<w:tbl><w:tblGrid><w:tblGridChange w:id="1"/></w:tblGrid></w:tbl>');
-		expect(text.some((notice) => notice.startsWith('Tracked table, row and cell property'))).toBe(
-			true,
-		);
-		expect(text.some((notice) => notice.includes('not represented in the document model'))).toBe(
-			false,
-		);
-	});
-
-	it('names tracked cell insertions, deletions and merges as kept but unresolved', () => {
+	it('gives no notice for table property changes or cell marks, which are shown and resolved', () => {
 		const text = notices(
-			'<w:tbl><w:tr><w:tc><w:tcPr><w:cellIns w:id="1" w:author="A"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>',
+			'<w:tbl><w:tblGrid><w:tblGridChange w:id="1"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:cellIns w:id="2" w:author="A"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>',
 		);
-		expect(text).toContain(
-			'Tracked cell insertions, deletions and merges are kept as saved and keep their table as authored, but they are not shown or resolved.',
-		);
+		expect(text.filter((notice) => /table|cell/i.test(notice))).toEqual([]);
 	});
 });

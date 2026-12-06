@@ -1,4 +1,5 @@
 import type { DocumentModel } from 'ooxml-core/docx';
+import { DEFAULT_REVIEW_MARKUP, type ReviewMarkup } from './review-balloons';
 import { history } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import type { Plugin } from 'prosemirror-state';
@@ -58,6 +59,8 @@ export interface BodyPluginHost {
 	reviewAuthor(): string;
 	highlightEditableRegions?(): boolean;
 	reviewDisplayMode(): ReviewDisplayMode;
+	/** Review > Show Markup (formatting and reviewers); everything when absent. */
+	reviewMarkup?(): ReviewMarkup;
 	insertNote(kind: 'footnote' | 'endnote'): void;
 	showSearch(): void;
 	/** Paste Special (Ctrl+Alt+V). */
@@ -124,7 +127,11 @@ export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 		// After tracked changes, which redo a deletion as a revision that keeps the text.
 		bookmarkAnchorsPlugin(),
 		bookmarkMarksPlugin(),
-		reviewDisplayPlugin(() => host.reviewDisplayMode()),
+		reviewDisplayPlugin(
+			() => host.reviewDisplayMode(),
+			() => host.reviewMarkup?.() ?? DEFAULT_REVIEW_MARKUP,
+			() => host.model(),
+		),
 		editorKeymap(
 			() => host.showSearch(),
 			() => host.model(),

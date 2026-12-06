@@ -12,6 +12,21 @@ export function isRunHiddenForReview(run: TextRun, mode: ReviewDisplayMode): boo
 		: (mode === 'final' || mode === 'simple') && (kind === 'delete' || kind === 'moveFrom');
 }
 
+/**
+ * Whether a paragraph whose mark has `revision` shows joined to the next paragraph, as Word draws
+ * a deleted paragraph mark once its deletion is shown accepted (No Markup, Simple Markup) and an
+ * inserted one in Original.
+ */
+export function isParagraphMarkMergedForReview(
+	revision: { kind?: string } | null | undefined,
+	mode: ReviewDisplayMode,
+): boolean {
+	const kind = revision?.kind;
+	return mode === 'original'
+		? kind === 'insert' || kind === 'moveTo'
+		: (mode === 'final' || mode === 'simple') && (kind === 'delete' || kind === 'moveFrom');
+}
+
 export interface ReviewFormattingProjection<T> {
 	value: T;
 	/** A missing or unsupported snapshot leaves the current formatting visible. */

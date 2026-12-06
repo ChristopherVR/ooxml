@@ -393,6 +393,8 @@ export const schema = new Schema({
 				styleMargins: { default: null },
 				/** The content control around the cell (`w:tr > w:sdt > w:tc`), as the model reads it. */
 				contentControl: { default: null },
+				/** The cell's tracked insertion, deletion or merge (`w:cellIns`, `w:cellDel`, `w:cellMerge`). */
+				cellRevision: { default: null },
 			},
 			parseDOM: ['td', 'th'].map((tag) => ({ tag, getAttrs: cellControlFromDom })),
 			toDOM: (node) => [
@@ -403,6 +405,9 @@ export const schema = new Schema({
 					style: tableCellStyle(node.attrs),
 					'data-text-direction': node.attrs.textDirection,
 					...(node.attrs.contentControl ? cellControlAttributes(node.attrs.contentControl) : {}),
+					...(node.attrs.cellRevision && {
+						'data-cell-revision': (node.attrs.cellRevision as { kind: string }).kind,
+					}),
 				},
 				0,
 			],

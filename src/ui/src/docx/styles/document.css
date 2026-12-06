@@ -18,7 +18,9 @@
 	display: none !important;
 }
 [data-review-display]:not([data-review-display='all']) .dve-revision-insert,
-[data-review-display]:not([data-review-display='all']) .dve-revision-delete {
+[data-review-display]:not([data-review-display='all']) .dve-revision-delete,
+.dve-revision-unshown .dve-revision-insert,
+.dve-revision-insert.dve-revision-unshown {
 	color: inherit;
 	text-decoration: none;
 }
@@ -31,6 +33,51 @@
 .dve-revision-format-markup {
 	outline: 1px dotted currentColor;
 	outline-offset: 2px;
+}
+/* A paragraph whose mark's change shows resolved runs on into the next paragraph, as in Word. */
+.ProseMirror .dve-mark-merged,
+.ProseMirror .dve-mark-merged + * {
+	display: inline;
+}
+.dve-revision-pilcrow {
+	font-family: Calibri, Carlito, Arial, sans-serif;
+	user-select: none;
+}
+/* Tracked cell insertions, deletions and merges, in Word's default cell colours. */
+[data-review-display='all'] td[data-cell-revision='cellInsert'] {
+	background-color: #cce8ff;
+}
+[data-review-display='all'] td[data-cell-revision='cellDelete'] {
+	background-color: #ffc8dc;
+}
+[data-review-display='all'] td[data-cell-revision='cellMerge'] {
+	background-color: #fffacd;
+}
+/* Word's formatting balloon ("Formatted: Font: Bold") in the right margin of All Markup. */
+.dve-format-balloon {
+	position: absolute;
+	right: 4px;
+	z-index: 1;
+	box-sizing: border-box;
+	max-width: 1.25in;
+	padding: 1px 4px;
+	border: 1px dotted var(--dve-revision-color, #8a8a8a);
+	border-radius: 2px;
+	background: var(--office-paper, #fff);
+	color: #505050;
+	font:
+		normal 7.5pt/1.25 Calibri,
+		Carlito,
+		Arial,
+		sans-serif;
+	text-align: left;
+	text-indent: 0;
+	white-space: pre-line;
+	pointer-events: none;
+	user-select: none;
+}
+[data-review-formatting='hidden'] .dve-format-balloon {
+	display: none;
 }
 /* A table's "Formatted Table" change, marked in All Markup as its other formatting changes are. */
 [data-review-display='all'] table.dve-revision-table {

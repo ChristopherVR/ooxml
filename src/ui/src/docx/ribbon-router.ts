@@ -297,6 +297,8 @@ export function routeRibbonAction(
 		focusView(target);
 	} else if (action.type === 'reviewDisplay') {
 		core.setReviewDisplay(action.value);
+	} else if (action.type === 'reviewMarkup') {
+		core.setReviewMarkup(action.value);
 	} else if (action.type === 'review') shell.review?.handleReview(action.key);
 	else if (action.type === 'comments') shell.review?.handleComments(action.key);
 	else if (target) {

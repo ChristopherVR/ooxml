@@ -1,5 +1,7 @@
 import { syncDesignControls } from './design-ribbon-controls';
 import { DEFAULT_FILE_NAME } from './editor-attributes';
+import { DEFAULT_REVIEW_MARKUP, type ReviewMarkup } from './review-balloons';
+import { reviewersOf, syncShowMarkupMenu, toggleReviewMarkup } from './review-markup-controls';
 import { confirmDialog } from '../dialog/message-dialogs';
 import type { OnlineVideoSearchProvider } from './online-video-search';
 import { SharedBuildingBlocks } from './building-blocks-shared';
@@ -207,6 +209,8 @@ export class EditorCore {
 	themeColors?: Partial<EditorTheme> | undefined;
 	appliedThemeVars: string[] = [];
 	reviewDisplayMode: ReviewDisplayMode = 'all';
+	/** Review > Show Markup: whether formatting is marked and whose changes are. */
+	reviewMarkup: ReviewMarkup = DEFAULT_REVIEW_MARKUP;
 	detachedState?: EditorState | undefined;
 	pendingFileName?: string;
 	readonly shell: ShellParts = {};
@@ -419,6 +423,18 @@ export class EditorCore {
 		this.pages.relayout();
 	}
 
+	/** Toggles a Show Markup item (`formatting`, `all-reviewers` or `author:<name>`). */
+	setReviewMarkup(value: string): void {
+		this.reviewMarkup = toggleReviewMarkup(
+			this.reviewMarkup,
+			value,
+			this.view ? reviewersOf(this.view) : [],
+		);
+		if (this.view) this.view.dispatch(this.view.state.tr.setMeta('addToHistory', false));
+		this.pages.relayout();
+		this.refreshControls();
+	}
+
 	/** The chart painter loaded after a chart was drawn as its frame: draw the charts again. */
 	repaintCharts(): void {
 		this.view?.setProps({ nodeViews: bodyImageNodeViews(this) });
@@ -565,6 +581,8 @@ export class EditorCore {
 			'[data-review-display-control]',
 		);
 		if (reviewDisplay) reviewDisplay.value = this.reviewDisplayMode;
+		if (toolbar && this.view)
+			syncShowMarkupMenu(toolbar, reviewersOf(this.view), this.reviewMarkup);
 		searchPanel?.refresh();
 		if (this.signatureLocked || this.model.signatures)
 			void signedDocumentModule().then((m) => m.syncSignedDocumentBar(this, confirmDialog));

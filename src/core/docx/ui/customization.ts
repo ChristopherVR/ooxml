@@ -57,6 +57,8 @@ export const WORD_CAPABILITY_ACTIONS: CapabilityActionMap<WordCapabilityId, Ribb
 		'reject',
 		'accept-all',
 		'reject-all',
+		'accept-options',
+		'reject-options',
 	],
 	find: ['find-and-replace', 'replace', 'find-options'],
 };

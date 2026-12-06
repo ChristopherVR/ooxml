@@ -149,10 +149,16 @@ export type RibbonAction =
 				| 'rejectOne'
 				| 'acceptAll'
 				| 'rejectAll'
+				| 'acceptShown'
+				| 'rejectShown'
+				| 'acceptFormatting'
+				| 'rejectFormatting'
 				| 'previous'
 				| 'next';
 	  }
 	| { type: 'reviewDisplay'; value: ReviewDisplayMode }
+	/** Show Markup: `formatting`, `all-reviewers` or `author:<name>` toggles what is marked. */
+	| { type: 'reviewMarkup'; value: string }
 	| { type: 'comments'; key: 'toggle' | 'add' | 'delete' | 'previous' | 'next' }
 	| { type: 'insertPicture' }
 	| { type: 'insertScreenshot'; clip: boolean }

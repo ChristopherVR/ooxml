@@ -1,5 +1,6 @@
 import { normalizeReviewDisplay } from './editor-attributes';
 import { launcher, menuSelect, tool } from './ribbon-parts';
+import { createResolveMenu, createShowMarkupMenu } from './review-markup-controls';
 
 const big = { large: true } as const;
 function group(label: string, ...children: HTMLElement[]): HTMLElement {
@@ -32,6 +33,7 @@ export function createReviewControls(): HTMLElement[] {
 		'Tracking',
 		tool('Track changes', 'track', { type: 'review', key: 'trackChanges' }, big),
 		displayMode,
+		createShowMarkupMenu(),
 	);
 	tracking.append(launcher('Tracking options', { type: 'formatDialog', kind: 'tracking' }));
 	const changes = group(
@@ -41,7 +43,9 @@ export function createReviewControls(): HTMLElement[] {
 		tool('Previous change', 'previous', { type: 'review', key: 'previous' }, big),
 		tool('Next change', 'next', { type: 'review', key: 'next' }, big),
 		tool('Accept all', 'acceptAll', { type: 'review', key: 'acceptAll' }, big),
+		createResolveMenu('accept'),
 		tool('Reject all', 'rejectAll', { type: 'review', key: 'rejectAll' }, big),
+		createResolveMenu('reject'),
 	);
 	const comments = group(
 		'Comments',

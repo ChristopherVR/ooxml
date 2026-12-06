@@ -1620,15 +1620,24 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       and Reject All give (`docx/property-revisions.test.ts`, Word-saved fixtures). Section
       property changes (`sectPrChange`) are listed, accepted, rejected and recorded from page
       setup while tracking, with Word's partial snapshot (`docx/ui/track-section-formatting.test.ts`).
-- [ ] **P1** Table property changes are not marked in the editor or resolved one at a time, and
-      formatting a table while tracking is not recorded (Word 16 records it as Formatted Table).
-      Tracked cell insertions, deletions and merges (`cellIns`, `cellDel`, `cellMerge`, which
-      Word 16 itself no longer writes) are kept and keep their table as authored but are not
-      shown or resolved; `numberingChange` has no code. Tracked row insertions and deletions (`w:trPr/w:ins`,
+- [x] **P1** Formatting a table, row or cell while tracking records the table's one "Formatted
+      Table" change, keeping the first snapshot once and dropping the change when the formatting
+      is put back, as Word 16 does; table changes are marked in All Markup with a balloon and are
+      accepted and rejected one at a time (`docx/ui/table-property-revision.ts`,
+      `src/ui/src/docx/review-property-changes.test.ts`). Tracked cell insertions, deletions and
+      merges (`cellIns`, `cellDel`, `cellMerge`, which Word 16 itself no longer writes) are read,
+      listed as Word's Inserted, Deleted and Merged Cells, marked in Word's cell colours, resolved
+      singly or together in the core and the editor, and saved (`docx/table-cell-revisions.test.ts`).
+- [x] **P1** Review > Show Markup (Formatting and Specific People) filters what All Markup marks,
+      Accept and Reject All Changes Shown follow it, and Accept or Reject All Formatting resolve only
+      formatting; All Markup draws Word's "Formatted: ..." balloons and the pilcrow of an inserted or
+      deleted paragraph mark, and No Markup, Simple Markup and Original join a paragraph to the next
+      where its mark's change shows resolved (`src/ui/src/docx/review-markup.test.ts`).
+- [ ] **P1** `numberingChange` has no code. Tracked row insertions and deletions (`w:trPr/w:ins`,
       `w:del`) are modelled, accepted and rejected (`docx/table-row-revisions.test.ts`) but not yet
       exercised through the editor. PDF export without markup drops deleted rows and joins
-      deleted paragraph marks (`docx/review-final-structure.ts`); the editor's No Markup view
-      keeps the source structure so offsets map back.
+      deleted paragraph marks (`docx/review-final-structure.ts`); in Original it does not join a
+      paragraph whose mark is a tracked insertion.
 - [x] **P1** Fields update as in Word: each shows its saved result until updated (F9 on the
       selection, right-click Update Field, Ctrl+A then F9, References > Update Fields), and PAGE,
       NUMPAGES and SECTIONPAGES (with `\*` number formats) follow the pagination in the body,

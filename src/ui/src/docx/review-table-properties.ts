@@ -3,12 +3,14 @@
 import type { Node } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import {
+	resolveCellMark,
 	resolveTablePropertyRevisions,
 	type Block,
 	type DocumentModel,
 	type Table,
 } from 'ooxml-core/docx';
-import { setTableRevisionResolver } from 'ooxml-core/docx/ui';
+import { setCellMarkResolver, setTableRevisionResolver } from 'ooxml-core/docx/ui';
+import { docToModel, modelToDoc } from './model-adapter';
 import { patchTableNode } from './table-tab-edits';
 
 /** The table `id` among `blocks` and the tables nested in their cells. */
@@ -65,5 +67,37 @@ export function registerTableRevisionResolver(
 		// A change recorded here has its prior attributes put back by the editor.
 		if (mode === 'reject' && !revision.prior)
 			patchTableNode(tr, pos, node, resolved, model.tableStyles, model.theme);
+	});
+}
+
+/**
+ * Lets `view` resolve tracked cell insertions, deletions and merges: the table as the transaction
+ * left it is resolved in the model and drawn again (a table left without rows goes).
+ */
+export function registerCellMarkResolver(
+	view: EditorView,
+	getModel: () => DocumentModel,
+	setModel: (model: DocumentModel) => void,
+): void {
+	setCellMarkResolver(view, (tr, pos, node: Node, id, mode) => {
+		const model = docToModel(tr.doc, getModel());
+		const tableId = String(node.attrs.id ?? '');
+		const table = findTable(model.blocks, tableId);
+		if (!table) return;
+		const resolved = structuredClone(table);
+		const rowIndex = resolved.rows.findIndex((row) =>
+			row.some((cell) => cell.cellRevision?.id === id),
+		);
+		if (rowIndex < 0) return;
+		const column = resolved.rows[rowIndex]!.findIndex((cell) => cell.cellRevision?.id === id);
+		resolveCellMark(resolved, rowIndex, column, mode);
+		const blocks = replaceTable(model.blocks, tableId, resolved);
+		setModel({ ...model, blocks });
+		if (!resolved.rows.length) {
+			tr.delete(pos, pos + node.nodeSize);
+			return;
+		}
+		const drawn = modelToDoc({ ...model, blocks: [resolved] }).firstChild;
+		if (drawn) tr.replaceWith(pos, pos + node.nodeSize, drawn);
 	});
 }

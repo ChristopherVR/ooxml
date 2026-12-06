@@ -73,6 +73,9 @@ export function tableNode(
 					styleVerticalAlign: attrs.styleVerticalAlign,
 					styleMargins: attrs.styleMargins,
 					contentControl: cell.contentControl ?? null,
+					// A merged-away cell's change shows on the cell it merged into.
+					cellRevision:
+						cell.cellRevision ?? continues.find((next) => next.cellRevision)?.cellRevision ?? null,
 				},
 				children,
 			);

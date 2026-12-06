@@ -156,6 +156,8 @@ export function refreshEditorControls(
 			['Reject', changeAtCursor],
 			['Accept all', anyChange],
 			['Reject all', anyChange],
+			['Accept options', anyChange],
+			['Reject options', anyChange],
 			['Previous change', anyChange],
 			['Next change', anyChange],
 			['Delete comment', canEditComments && commentIdsAtSelection(view).length > 0],

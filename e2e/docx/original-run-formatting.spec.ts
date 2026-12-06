@@ -29,6 +29,8 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 					const result = [];
 					for (let text = walker.nextNode(); text; text = walker.nextNode()) {
 						const parent = text.parentElement!;
+						// All Markup's formatting balloon is markup, not the run's text.
+						if (parent.closest('.dve-format-balloon')) continue;
 						const style = getComputedStyle(parent);
 						const decorations = new Set<string>();
 						let background = 'transparent';
