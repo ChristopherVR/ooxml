@@ -65,14 +65,29 @@ export function buildCellProperties(doc: XmlDocument, cell: TableCell): XmlEleme
 	return tcPr.childNodes.length ? tcPr : undefined;
 }
 
-/** Builds `w:trPr`; `gridAfter` records grid columns a short row leaves unused. */
+/**
+ * Builds `w:trPr`; `gridAfter` records grid columns a short row leaves unused when the row
+ * properties do not say.
+ */
 export function buildRowProperties(
 	doc: XmlDocument,
 	row: TableRowProperties | undefined,
 	gridAfter: number,
 ): XmlElement | undefined {
 	const trPr = makeW(doc, 'trPr');
-	if (gridAfter > 0) trPr.appendChild(withVal(doc, 'gridAfter', String(gridAfter)));
+	if (row?.gridBefore) trPr.appendChild(withVal(doc, 'gridBefore', String(row.gridBefore)));
+	const after = row?.gridAfter ?? gridAfter;
+	if (after > 0) trPr.appendChild(withVal(doc, 'gridAfter', String(after)));
+	for (const [name, width] of [
+		['wBefore', row?.gridBefore ? row.widthBeforeTwips : undefined],
+		['wAfter', after > 0 ? row?.widthAfterTwips : undefined],
+	] as const) {
+		if (width === undefined) continue;
+		const element = makeW(doc, name);
+		setW(element, 'w', String(width));
+		setW(element, 'type', 'dxa');
+		trPr.appendChild(element);
+	}
 	if (row?.cantSplit) trPr.appendChild(makeW(doc, 'cantSplit'));
 	if (row?.heightTwips !== undefined) {
 		const height = makeW(doc, 'trHeight');

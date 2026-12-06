@@ -12,6 +12,7 @@ import type { Paragraph, Revision, Table } from './model';
 import { children, first, getW, type XmlElement, WORD_NS } from './xml';
 import { canEditTableStructure, canRestructureTable } from './table-structure-check';
 import { MAX_GRID_SPAN, tableGrid } from './table-grid';
+import { withoutHorizontalMerges } from './table-hmerge';
 import { rowRevision } from './parse-revisions';
 import type { ContentControl } from './content-control-model';
 import { flatCells, flatChildren, flatRows } from './parse-content-control';
@@ -248,6 +249,18 @@ function parseRowProperties(row: XmlElement): TableRowProperties {
 			...(cellMargins ? { cellMargins } : {}),
 		};
 	}
+	for (const key of ['gridBefore', 'gridAfter'] as const) {
+		const count = Number(getW(first(trPr, key), 'val'));
+		if (Number.isInteger(count) && count > 0 && count <= MAX_GRID_SPAN) result[key] = count;
+	}
+	for (const [name, key] of [
+		['wBefore', 'widthBeforeTwips'],
+		['wAfter', 'widthAfterTwips'],
+	] as const) {
+		const element = first(trPr, name);
+		const width = (getW(element, 'type') ?? 'dxa') === 'dxa' ? dxa(getW(element, 'w')) : undefined;
+		if (width !== undefined && width > 0) result[key] = width;
+	}
 	const height = first(trPr, 'trHeight');
 	const heightTwips = dxa(getW(height, 'val'));
 	if (heightTwips !== undefined) {
@@ -270,10 +283,12 @@ function markRestructurable(table: Table, node: XmlElement): void {
 
 /** Parses a `w:tbl`, including grid widths, merges, borders, shading and table style/look. */
 export function parseTable(
-	node: XmlElement,
+	source: XmlElement,
 	id: string,
 	parseParagraph: (p: XmlElement, id: string) => Paragraph,
 ): Table {
+	// Legacy horizontal merges read as the one cell Word shows (table-hmerge.ts).
+	const node = withoutHorizontalMerges(source);
 	const rowEntries = flatRows(node);
 	const rows = rowEntries.map((row, ri) =>
 		flatCells(row.element).map((cell, ci) =>

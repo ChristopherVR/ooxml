@@ -86,25 +86,33 @@ export function releaseControlIds(tc: XmlElement): void {
 		}
 }
 
-/** Unwraps every row or cell control under `parent` that holds no row or cell any more. */
+/** The element a wrapper holds its rows or cells in: `w:sdtContent`, or the `w:customXml` itself. */
+const wrapperContent = (node: XmlElement): XmlElement | undefined =>
+	isSdt(node) ? sdtContent(node) : named(node, 'customXml') ? node : undefined;
+
+/** Unwraps every row or cell control (or custom XML) under `parent` that holds no row or cell any more. */
 export function dropEmptyControls(parent: XmlElement, holds: 'tr' | 'tc'): void {
 	for (const child of Array.from(parent.childNodes)) {
 		const element = child as XmlElement;
-		if (child.nodeType !== 1 || !isSdt(element)) continue;
-		const content = sdtContent(element);
-		if (content) dropEmptyControls(content, holds);
-		if (!content || !Array.from(content.childNodes).some((node) => holdsAny(node, holds)))
-			unwrapContentControl(element);
+		if (child.nodeType !== 1) continue;
+		const content = wrapperContent(element);
+		if (!content) continue;
+		dropEmptyControls(content, holds);
+		if (Array.from(content.childNodes).some((node) => holdsAny(node, holds))) continue;
+		if (isSdt(element)) unwrapContentControl(element);
+		else child.parentNode?.removeChild(child);
 	}
 }
 
-const holdsAny = (node: ChildNode, holds: string): boolean =>
-	node.nodeType === 1 &&
-	(named(node as XmlElement, holds) ||
-		(isSdt(node as XmlElement) &&
-			Array.from(sdtContent(node as XmlElement)?.childNodes ?? []).some((inner) =>
-				holdsAny(inner, holds),
-			)));
+const holdsAny = (node: ChildNode, holds: string): boolean => {
+	if (node.nodeType !== 1) return false;
+	const element = node as XmlElement;
+	if (named(element, holds)) return true;
+	const content = wrapperContent(element);
+	return (
+		Boolean(content) && Array.from(content!.childNodes).some((inner) => holdsAny(inner, holds))
+	);
+};
 
 const markerId = (element: XmlElement) => element.getAttributeNS(WORD_NS, 'id');
 
@@ -191,13 +199,14 @@ export function placeInOrder(
 			continue;
 		}
 		if (previous) {
-			// Climb out of each control the previous node ends.
+			// Climb out of each control or custom XML the previous node ends.
 			let after: Node = previous;
 			while (after.parentNode !== parent) {
 				let next = after.nextSibling;
 				while (next && !isHolder(next, holds)) next = next.nextSibling;
 				if (next) break;
-				after = after.parentNode!.parentNode!;
+				const wrapper: Node = after.parentNode!;
+				after = named(wrapper as XmlElement, 'sdtContent') ? wrapper.parentNode! : wrapper;
 			}
 			after.parentNode!.insertBefore(node, after.nextSibling);
 		} else {

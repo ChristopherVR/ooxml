@@ -99,6 +99,7 @@ const edits: Record<string, Edit> = {
 	'col-right-vmerge': (t) => insertColumn(t, 0, 'right', newId),
 	'col-delete-plain': (t) => deleteColumns(t, 1, 1),
 	'col-delete-vmerge': (t) => deleteColumns(t, 1, 1),
+	'col-delete-through-hmerge': (t) => deleteColumns(t, 1, 1),
 	'merge-2x2': (t) => mergeCells(t, rect(0, 1, 0, 1), newId),
 	'merge-row': (t) => mergeCells(t, rect(0, 0, 0, 2), newId),
 	'merge-column': (t) => mergeCells(t, rect(0, 2, 0, 0), newId),
@@ -111,11 +112,13 @@ const edits: Record<string, Edit> = {
 	'split-hmerge': (t) => splitCell(t, 0, 0, 1, 2, newId),
 	'split-vmerge': (t) => splitCell(t, 0, 0, 3, 1, newId),
 };
-/** Word's result for these is a table the model cannot hold (`gridAfter`, re-gridded rows) or an error. */
+/**
+ * Word's result for these is not one the engine makes (a new column left of a merged cell that
+ * Word widens to the merged cell and ends the other rows short, a re-gridded split) or an error.
+ */
 const refused: Record<string, Edit> = {
 	'col-left-through-hmerge': (t) => insertColumn(t, 1, 'left', newId),
 	'col-left-from-hmerge': (t) => insertColumn(t, 0, 'left', newId),
-	'col-delete-through-hmerge': (t) => deleteColumns(t, 1, 1),
 	'split-hmerge-3': (t) => splitCell(t, 0, 0, 1, 3, newId),
 	'split-vmerge-2rows': (t) => splitCell(t, 0, 0, 2, 1, newId),
 };
@@ -142,6 +145,18 @@ describe('table structure edits match Word', () => {
 			// New cells have no text, so only the cell text of the cells Word kept is compared.
 			expect(result!.rows.map((row) => row.map(describeCell))).toEqual(
 				scenario.after!.rows.map((row) => row.cells),
+			);
+			// Rows Word ended short carry gridAfter and its width, wAfter.
+			expect(
+				result!.rows.map((_, r) => [
+					Boolean(result!.rowProperties?.[r]?.gridAfter),
+					Boolean(result!.rowProperties?.[r]?.widthAfterTwips),
+				]),
+			).toEqual(
+				scenario.after!.rows.map((row) => [
+					Boolean(row.trPr?.includes('gridAfter')),
+					Boolean(row.trPr?.includes('wAfter')),
+				]),
 			);
 		});
 

@@ -31,6 +31,7 @@ type ParagraphWriter = (
 import { canEditTableStructure, canRestructureTable } from './table-structure-check';
 import { movesBetweenRows, restructured, writeRestructuredTable } from './write-table-structure';
 import { tableGrid } from './table-grid';
+import { normalizeHorizontalMerges } from './table-hmerge';
 import { hasMergedRows, writeMergedRows, type RowCopies } from './write-table-rows';
 import { copiedShape, newRowFrom, rowSources as rowSourcesOf } from './write-table-structure-parts';
 
@@ -121,10 +122,13 @@ export function writeTable(
 	rows?: RowCopies,
 ): XmlElement {
 	if (base && deepEqual(table, base)) return node;
+	// The model read legacy horizontal merges as gridSpan cells; an edited table is written so too.
+	normalizeHorizontalMerges(node);
 	if (base && hasMergedRows(table, rows))
 		return writeMergedRows(doc, table, node, base, writeParagraph, rows);
-	// Merged tables, tables nested in a cell and edits that merge or split cells restructure
-	// through the merge-aware writer; plain rectangular tables keep the row and column writer below.
+	// Merged tables, tables nested in a cell, edits that merge or split cells and edits that leave
+	// rows short of the grid restructure through the merge-aware writer; plain rectangular tables
+	// keep the row and column writer below.
 	const baseGrid = base && tableGrid(base);
 	if (
 		base &&
@@ -133,6 +137,7 @@ export function writeTable(
 			!base.structureEditable ||
 			table.structureEditable === false ||
 			table.restructurable ||
+			Boolean(table.rowProperties?.some((row) => row?.gridBefore || row?.gridAfter)) ||
 			movesBetweenRows(table, base)) &&
 		restructured(table, base) &&
 		canRestructureTable(node)

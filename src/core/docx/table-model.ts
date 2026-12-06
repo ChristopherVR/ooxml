@@ -77,6 +77,13 @@ export interface TableRowProperties {
 	contentControl?: import('./content-control-model').ContentControl;
 	/** The row-level controls around `contentControl` (a repeating section around its item). */
 	outerContentControls?: import('./content-control-model').ContentControl[];
+	/** `w:gridBefore`: grid columns left empty before the row's first cell. */
+	gridBefore?: number;
+	/** `w:gridAfter`: grid columns left empty after the row's last cell. */
+	gridAfter?: number;
+	/** `w:wBefore` and `w:wAfter` in twips (`type="dxa"`): the widths of those empty columns. */
+	widthBeforeTwips?: Twips;
+	widthAfterTwips?: Twips;
 	heightTwips?: Twips;
 	/** `exact` fixes the height; `atLeast` (Word's `atLeast` and `auto`) is a minimum. */
 	heightRule?: 'atLeast' | 'exact';

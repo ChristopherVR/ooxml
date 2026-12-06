@@ -107,7 +107,7 @@ describe('DOCX text edits in tables whose rows have different cell counts', () =
 		const rows = rowsOf(await documentXml(await loaded.save()));
 		expect(at(rows, 1)).toContain(`${trPr}<w:tc>`);
 		expect(at(rows, 1)).toContain('Edited');
-		// The row model has no offsets to change: only height, keep-together and header are written.
+		// Changing the height leaves the row's offsets as they were.
 		const props = must(table.rowProperties?.[1]);
 		props.heightTwips = twips(600);
 		const resized = rowsOf(await documentXml(await loaded.save()));
@@ -128,16 +128,18 @@ describe('DOCX text edits in tables whose rows have different cell counts', () =
 		expect(cellCounts(xml)).toEqual([2, 4, 1, 2, 2]);
 	});
 
-	it('still refuses structural edits, including emptying a cell', async () => {
+	it('adds a short row to the grid through the merge-aware writer, but refuses emptying a cell', async () => {
+		// Rows that stop short of the grid are restructurable: the new row leaves its last columns
+		// empty as the grid's other short rows do.
 		const added = await loadGrid();
 		added.table.rows.push([
 			{ paragraphs: [{ type: 'paragraph', id: 'added-left', runs: [{ text: '' }] }] },
 			{ paragraphs: [{ type: 'paragraph', id: 'added-right', runs: [{ text: '' }] }] },
 		]);
-		await expect(added.loaded.save()).rejects.toThrow('Cannot change the structure');
+		expect(cellCounts(await documentXml(await added.loaded.save()))).toEqual([2, 4, 1, 2, 2, 2]);
 
 		const emptied = await loadGrid();
 		at(at(emptied.table.rows, 1), 1).paragraphs = [];
-		await expect(emptied.loaded.save()).rejects.toThrow('Cannot change the structure');
+		await expect(emptied.loaded.save()).rejects.toThrow('Every table row needs a cell');
 	});
 });

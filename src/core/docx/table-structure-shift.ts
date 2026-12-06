@@ -3,13 +3,14 @@
 // selected columns move up or down the column below the selection, and the table keeps its grid
 // (Word 16, Cell.Delete(wdDeleteCellsShiftUp) and Selection.InsertCells(wdInsertCellsShiftDown),
 // probed through COM). The cells' own formatting stays where it is; a shift up empties the bottom
-// cells and a shift down adds rows at the bottom for what falls off. Shifting cells sideways makes
-// rows of different lengths (`gridBefore`, `gridAfter`), which the table model cannot hold yet.
+// cells and a shift down adds rows at the bottom for what falls off. Shifting cells sideways
+// changes the length of the rows: Word ends the shorter ones with `gridAfter`.
 import type { Paragraph, Table, TableCell } from './model';
 import { tableGrid } from './table-grid';
 import type { GridRect } from './table-structure-merge';
-import { copyTable, emptyParagraph, type IdFactory } from './table-structure-cells';
+import { copyTable, emptyCell, emptyParagraph, type IdFactory } from './table-structure-cells';
 import { insertRow } from './table-structure';
+import { settleRowGaps } from './table-structure-gaps';
 
 /**
  * The cell of each row from `rect.firstRow` down in each selected column, or undefined when a
@@ -79,4 +80,63 @@ export function insertCellsShiftDown(
 		});
 	}
 	return next;
+}
+
+/** The cells of each row of `rect` that overlap its columns, as grid entries. */
+function rowSelections(table: Table, rect: GridRect) {
+	const grid = tableGrid(table);
+	if (!grid) return undefined;
+	const rows = [];
+	for (let row = rect.firstRow; row <= rect.lastRow; row++) {
+		const cells = (grid.rows[row] ?? []).filter(
+			(entry) => entry.col <= rect.lastCol && entry.col + entry.span - 1 >= rect.firstCol,
+		);
+		// A vertically merged cell would come apart; Word refuses those as well.
+		if (cells.some((entry) => entry.cell.verticalMerge)) return undefined;
+		rows.push({ row, cells });
+	}
+	return rows;
+}
+
+/**
+ * Delete Cells with Shift cells left: the selected cells go, the rest of each row closes up and
+ * the row ends short (`gridAfter`, `wAfter`), as Word 16 saves it. A row left without cells, or a
+ * vertical merge the shift would break, refuses the edit.
+ */
+export function deleteCellsShiftLeft(table: Table, rect: GridRect): Table | undefined {
+	const rows = rowSelections(table, rect);
+	if (!rows) return undefined;
+	const next = copyTable(table);
+	for (const { row, cells } of rows) {
+		const drop = new Set(cells.map((entry) => entry.index));
+		next.rows[row] = (next.rows[row] ?? []).filter((_, index) => !drop.has(index));
+	}
+	return settleRowGaps(next) && tableGrid(next) ? next : undefined;
+}
+
+/**
+ * Insert Cells with Shift cells right: a new cell like each selected one goes before the
+ * selection and the row grows; the grid gains columns at its end when a row outgrows it, and the
+ * other rows leave them empty (`gridAfter`), as Word 16 saves it.
+ */
+export function insertCellsShiftRight(
+	table: Table,
+	rect: GridRect,
+	newId: IdFactory,
+): Table | undefined {
+	const rows = rowSelections(table, rect);
+	if (!rows) return undefined;
+	const next = copyTable(table);
+	const widths: number[] = [];
+	for (const { row, cells } of rows) {
+		const first = cells[0];
+		const target = next.rows[row];
+		if (!first || !target) return undefined;
+		const added = cells.map((entry) => {
+			for (let k = 0; k < entry.span; k++) widths.push(table.grid?.[entry.col + k] ?? 0);
+			return emptyCell(newId, entry.cell, entry.span, entry.cell.widthTwips);
+		});
+		target.splice(first.index, 0, ...added);
+	}
+	return settleRowGaps(next, widths) && tableGrid(next) ? next : undefined;
 }

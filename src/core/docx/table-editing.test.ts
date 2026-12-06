@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { loadDocx } from './index';
 import { at, expectTable } from './test-support/access';
+import { deleteCellsShiftLeft } from './table-structure-shift';
 
 const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const cell = (text: string, fill: string, width: number) =>
@@ -92,12 +93,6 @@ describe('DOCX table structure editing', () => {
 	it.each([
 		['inconsistent grid', sourceXml.replace('<w:gridCol w:w="2000"/>', '')],
 		['merged cells', sourceXml.replace('<w:tcPr>', '<w:tcPr><w:gridSpan w:val="2"/>')],
-		[
-			'row offset',
-			sourceXml
-				.replace('<w:trPr/>', '<w:trPr><w:gridBefore w:val="1"/></w:trPr>')
-				.replace(/<w:tc><w:tcPr><w:tcW w:w="1000"[\s\S]*?<\/w:tc>/, ''),
-		],
 	])(
 		'rejects structural edits to %s tables while preserving no-op package bytes',
 		async (_name, xml) => {
@@ -108,7 +103,7 @@ describe('DOCX table structure editing', () => {
 			const table = expectTable(loaded.model.blocks[0]);
 			expect(table.structureEditable).toBe(false);
 			expect(loaded.model.warnings).toContain(
-				'Tables with rows that start or end short of the grid (gridBefore, gridAfter), legacy horizontal merges (hMerge) or custom XML around rows or cells can be read, but their row and column structure cannot be edited yet.',
+				'Tables with tracked cell merges (cellMerge), rows wider than their grid or unrecognised elements around rows or cells can be read, but their row and column structure cannot be edited yet.',
 			);
 			expect(await loaded.save()).toEqual(original);
 			table.rows.splice(1, 0, [emptyCell('new-left'), emptyCell('new-right')]);
@@ -116,6 +111,31 @@ describe('DOCX table structure editing', () => {
 			expect(await (await loadDocx(original)).save()).toEqual(original);
 		},
 	);
+
+	it('saves a plain table whose rows an edit left short of the grid (Shift cells left)', async () => {
+		const { loaded, table } = await loadFixture();
+		expect(table.structureEditable).toBe(true);
+		const next = deleteCellsShiftLeft(table, { firstRow: 1, lastRow: 1, firstCol: 0, lastCol: 0 });
+		table.rows = next!.rows;
+		table.rowProperties = next!.rowProperties!;
+		const xml = await savedTableXml(loaded);
+		expect(tableCells(xml)).toHaveLength(3);
+		expect(xml).toContain('<w:gridAfter w:val="1"/><w:wAfter w:w="2000" w:type="dxa"/>');
+	});
+
+	it('adds a row to a table whose row starts short of the grid, keeping the offset', async () => {
+		const { loaded, table } = await loadFixture(
+			sourceXml
+				.replace('<w:trPr/>', '<w:trPr><w:gridBefore w:val="1"/></w:trPr>')
+				.replace(/<w:tc><w:tcPr><w:tcW w:w="1000"[\s\S]*?<\/w:tc>/, ''),
+		);
+		expect(table.restructurable).toBe(true);
+		expect(loaded.model.warnings.join(' ')).not.toContain('row and column structure');
+		table.rows.push([emptyCell('new-left'), emptyCell('new-right')]);
+		const xml = await savedTableXml(loaded);
+		expect(tableCells(xml)).toHaveLength(5);
+		expect(xml).toContain('<w:gridBefore w:val="1"/>');
+	});
 
 	it('adds a row to a table with a bookmark in a cell through the merge-aware writer', async () => {
 		const { loaded, table } = await loadFixture(

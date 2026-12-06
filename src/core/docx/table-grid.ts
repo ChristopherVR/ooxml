@@ -44,9 +44,10 @@ export const MAX_GRID_SPAN = 1_000;
 export const spanOf = (cell: TableCell): number => Math.max(1, cell.gridSpan ?? 1);
 
 /**
- * Lays the table out on its grid, or returns undefined when it is not a consistent rectangle of
- * grid positions or has a vertical merge continuation with no matching cell above it. Layout and
- * read-only views can use rows that leave trailing columns empty (`w:gridAfter`).
+ * Lays the table out on its grid, or returns undefined when a row does not fit the grid or a
+ * vertical merge continuation has no matching cell above it. Rows may leave grid columns empty
+ * before and after their cells (`w:gridBefore`, `w:gridAfter`); `allowTrailingGaps` also accepts
+ * a row whose `w:gridAfter` leaves fewer columns than the grid has.
  */
 export function tableGrid(
 	table: Table,
@@ -57,11 +58,15 @@ export function tableGrid(
 	const rows: GridCell[][] = [];
 	for (let row = 0; row < table.rows.length; row++) {
 		const cells = table.rows[row] ?? [];
-		const covered = sumSpans(cells);
-		if (!cells.length || covered > columns || (!allowTrailingGaps && covered < columns))
-			return undefined;
+		// `w:gridBefore` and `w:gridAfter` leave grid columns empty around the row's cells; a row
+		// that stops short without saying so leaves its trailing columns empty too (Word reads it so).
+		const before = table.rowProperties?.[row]?.gridBefore ?? 0;
+		const after = table.rowProperties?.[row]?.gridAfter;
+		const covered = before + sumSpans(cells) + (after ?? 0);
+		const short = covered < columns && (after === undefined || allowTrailingGaps);
+		if (!cells.length || covered > columns || (covered < columns && !short)) return undefined;
 		const placed: GridCell[] = [];
-		let col = 0;
+		let col = before;
 		cells.forEach((cell, index) => {
 			const entry: GridCell = { cell, row, index, col, span: spanOf(cell) };
 			col += entry.span;

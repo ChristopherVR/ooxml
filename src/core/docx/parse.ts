@@ -355,7 +355,7 @@ export async function readPackage(
 		)
 	)
 		model.warnings.push(
-			'Tables with rows that start or end short of the grid (gridBefore, gridAfter), legacy horizontal merges (hMerge) or custom XML around rows or cells can be read, but their row and column structure cannot be edited yet.',
+			'Tables with tracked cell merges (cellMerge), rows wider than their grid or unrecognised elements around rows or cells can be read, but their row and column structure cannot be edited yet.',
 		);
 	if (commentParts.comments.xml) {
 		model.comments = parseComments(

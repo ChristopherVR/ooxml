@@ -223,19 +223,4 @@ describe('restructuring tables with content the plain table editors cannot rebui
 		const gone = await apply(both.loaded, both.table, deleteRow(once, 0));
 		expect(gone.xml).not.toContain('w:id="5"');
 	});
-
-	it.each([
-		[
-			'a row offset',
-			doc(row(1) + tr(tc('r2c2') + tc('r2c3'), '<w:gridBefore w:val="1"/>') + row(3)),
-		],
-		[
-			'a legacy horizontal merge',
-			doc(tr(tc('a', '<w:hMerge w:val="restart"/>') + tc('b', '<w:hMerge/>') + tc('c')) + row(2)),
-		],
-	])('still keeps the structure of a table with %s', async (_name, xml) => {
-		const { loaded, table } = await open(xml);
-		expect(table.restructurable).toBeUndefined();
-		expect(loaded.model.warnings.join(' ')).toContain('short of the grid (gridBefore, gridAfter)');
-	});
 });

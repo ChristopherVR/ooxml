@@ -2536,13 +2536,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       before split", and Distribute Rows and Columns on merged tables; checked against Word 16
       through COM and reopened in Word without repair (`docx/table-restructure-complex.test.ts`,
       `docx/table-structure-shift.ts`, `src/ui/src/docx/cells-dialog.ts`, 2026-12-06).
-- [ ] **P2** Word tables: structure edits of tables whose rows start or end short of the grid
-      (`gridBefore`, `gridAfter`), with legacy `hMerge` or with custom XML around rows or cells;
+- [x] **P2** Word tables: structure edits of tables whose rows start or end short of the grid
+      (`gridBefore`, `gridAfter`, `wBefore`, `wAfter`), with legacy `hMerge` (read as the one
+      cell Word shows, written as `gridSpan` once edited) or with custom XML around rows or cells;
       Delete Cells and Insert Cells with Shift cells left or right and deleting a column that only
-      partly covers a merged cell (Word leaves the row short with `gridAfter`); Distribute Columns
-      on a table with column spans divides grid columns, where Word evens the cells of each row;
-      row and column inserts and deletes made while Track Changes is on are not recorded as
-      tracked row and cell revisions (`w:ins`, `w:del` in `w:trPr`) as Word records them.
+      partly covers a merged cell leave rows short with `gridAfter` as Word 16 does; Distribute
+      Columns on a table with column spans evens the cells of each row and re-grids, as Word does
+      (`docx/table-structure-gaps.test.ts`, `docx/table-hmerge.test.ts`,
+      `src/ui/src/docx/table-gaps-commands.test.ts`, 2026-12-06).
+- [ ] **P2** Word tables: inserting a column left of, or through, a merged cell is refused (Word
+      makes the new cell as wide as the merged one and ends the other rows short); tables with
+      tracked cell merges (`cellMerge`) or rows wider than their grid keep their structure (load
+      notice); row and column inserts and deletes made while Track Changes is on are not recorded
+      as tracked row and cell revisions (`w:ins`, `w:del` in `w:trPr`, `cellIns`, `cellDel`) as
+      Word records them.
 - [x] **P1** Equation tab: Insert New Equation and Alt+=, the built-in gallery, Convert
       (Professional and Linear), Normal Text, Unicode and LaTeX input, symbol and structure
       galleries, and in-place editing of linear text that rebuilds the equation exactly.

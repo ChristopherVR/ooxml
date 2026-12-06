@@ -15,6 +15,7 @@ import {
 	type IdFactory,
 } from './table-structure-cells';
 import { continuationsOf, tableGrid, type GridCell } from './table-grid';
+import { hasRowGaps, settleRowGaps, widenRowGap } from './table-structure-gaps';
 import type { Twips } from './units';
 
 /** Removes a vertical merge that no longer spans two rows. */
@@ -126,42 +127,58 @@ export function insertColumn(
 	if (!grid || col < 0 || col >= grid.columns) return undefined;
 	const next = copyTable(table);
 	const width = widthOf(table, col);
+	const gaps = hasRowGaps(table);
 	for (let r = 0; r < grid.rows.length; r++) {
 		const anchor = grid.cellAt(r, col);
 		const target = next.rows[r];
-		if (!anchor || !target) return undefined;
+		if (!target) return undefined;
+		// A row that leaves the column empty keeps it empty: its gap grows by the new column.
+		if (!anchor) {
+			widenRowGap(next, r, col);
+			continue;
+		}
 		if (where === 'left' && (anchor.col !== col || anchor.span > 1)) return undefined;
 		const at = anchor.index + (where === 'right' ? 1 : 0);
 		target.splice(at, 0, newColumnCell(newId, grid.rows[r] ?? [], at, anchor.cell, width));
 	}
 	if (next.grid && width !== undefined)
 		next.grid.splice(col + (where === 'right' ? 1 : 0), 0, width);
+	if (gaps && !settleRowGaps(next)) return undefined;
 	return tableGrid(next) ? next : undefined;
 }
 
 /**
- * Deletes grid columns `first` to `last`, with every cell in them. Word deletes a merged cell that
- * is only partly in the columns whole and leaves the row short (`gridAfter`), which a plain grid
- * cannot hold, so that edit is refused, as is deleting every column.
+ * Deletes grid columns `first` to `last`, with every cell in them, as Word 16 does: a merged cell
+ * only partly in the columns goes whole, the row's other cells close up behind its empty columns
+ * before (`gridBefore`, which loses the deleted columns it had) and the row ends short
+ * (`gridAfter`, with `wAfter`). Deleting every column, or every cell of a row, is refused.
  */
 export function deleteColumns(table: Table, first: number, last: number): Table | undefined {
 	const grid = tableGrid(table);
 	if (!grid || first < 0 || last >= grid.columns || first > last) return undefined;
 	if (last - first + 1 >= grid.columns) return undefined;
 	const next = copyTable(table);
+	let partial = hasRowGaps(table);
+	const properties = paddedRowProperties(next);
 	for (let r = 0; r < grid.rows.length; r++) {
 		const cells = grid.rows[r] ?? [];
 		const inside = cells.filter(
 			(entry) => entry.col <= last && entry.col + entry.span - 1 >= first,
 		);
 		if (inside.some((entry) => entry.col < first || entry.col + entry.span - 1 > last))
-			return undefined;
+			partial = true;
 		const kept = new Set(inside.map((entry) => entry.index));
 		const target = next.rows[r];
-		if (!target) return undefined;
+		const entry = properties[r];
+		if (!target || !entry) return undefined;
 		next.rows[r] = target.filter((_, index) => !kept.has(index));
+		const before = entry.gridBefore ?? 0;
+		const lost = Math.max(0, Math.min(before - 1, last) - first + 1);
+		if (lost) entry.gridBefore = before - lost;
 	}
+	storeRowProperties(next, properties);
 	if (next.grid) next.grid.splice(first, last - first + 1);
+	if (partial && !settleRowGaps(next)) return undefined;
 	normalizeMerges(next);
 	return tableGrid(next) ? next : undefined;
 }

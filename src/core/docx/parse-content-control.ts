@@ -40,7 +40,10 @@ export interface FlatBlock {
 	outer?: { control: ContentControl; sdt: XmlElement }[];
 }
 
-/** The `local` children of `parent`, looking through `w:sdt/w:sdtContent` wrappers in order. */
+/**
+ * The `local` children of `parent`, looking through `w:sdt/w:sdtContent` wrappers in order (and,
+ * for rows and cells, through `w:customXml`).
+ */
 export function flatChildren(
 	parent: XmlElement,
 	names: string[],
@@ -61,7 +64,10 @@ export function flatChildren(
 			}
 			const chain = enclosing ? [...outer, enclosing] : outer;
 			found.push(...flatChildren(content, names, level, { control, sdt: child }, controls, chain));
-		} else if (names.some((name) => named(child, name)))
+		} else if (level !== 'block' && named(child, 'customXml'))
+			// Custom XML around rows or cells holds them like a control without properties.
+			found.push(...flatChildren(child, names, level, enclosing, controls, outer));
+		else if (names.some((name) => named(child, name)))
 			found.push({
 				element: child,
 				...(enclosing ? { control: enclosing.control, sdt: enclosing.sdt } : {}),

@@ -64,6 +64,16 @@ export function patchRowProperties(
 	}
 	const built = buildRowProperties(doc, next, 0);
 	for (const [name, changed] of [
+		['gridBefore', next?.gridBefore !== base?.gridBefore],
+		['gridAfter', next?.gridAfter !== base?.gridAfter],
+		[
+			'wBefore',
+			next?.widthBeforeTwips !== base?.widthBeforeTwips || next?.gridBefore !== base?.gridBefore,
+		],
+		[
+			'wAfter',
+			next?.widthAfterTwips !== base?.widthAfterTwips || next?.gridAfter !== base?.gridAfter,
+		],
 		['cantSplit', Boolean(next?.cantSplit) !== Boolean(base?.cantSplit)],
 		['tblHeader', Boolean(next?.header) !== Boolean(base?.header)],
 		['trHeight', next?.heightTwips !== base?.heightTwips || next?.heightRule !== base?.heightRule],
