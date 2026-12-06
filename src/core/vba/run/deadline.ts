@@ -20,6 +20,7 @@ export class Deadline {
 	#since = 0;
 	#pauses = 0;
 	#armed = false;
+	#generation = 0;
 
 	constructor(
 		readonly timers: VbaTimers,
@@ -37,17 +38,24 @@ export class Deadline {
 		if (this.#pauses === 0) this.#tick();
 	}
 
-	/** A wait for the user begins: the countdown stops until every pause has ended. */
-	pause(): void {
-		if (this.#pauses++ > 0 || !this.#armed || this.#handle === undefined) return;
-		this.timers.clearTimeout(this.#handle);
-		this.#handle = undefined;
-		this.#remaining = Math.max(0, this.#remaining - (this.timers.now() - this.#since));
-	}
-
-	resume(): void {
-		if (this.#pauses === 0 || --this.#pauses > 0 || !this.#armed) return;
-		this.#tick();
+	/**
+	 * A wait for the user begins: the countdown stops until every pause has ended. Returns the
+	 * function that ends this pause; after a `reset` it does nothing, so a dialog of an earlier
+	 * run that answers late cannot restart the countdown of a later one.
+	 */
+	pause(): () => void {
+		const generation = this.#generation;
+		let ended = false;
+		if (this.#pauses++ === 0 && this.#armed && this.#handle !== undefined) {
+			this.timers.clearTimeout(this.#handle);
+			this.#handle = undefined;
+			this.#remaining = Math.max(0, this.#remaining - (this.timers.now() - this.#since));
+		}
+		return () => {
+			if (ended || generation !== this.#generation) return;
+			ended = true;
+			if (--this.#pauses === 0 && this.#armed) this.#tick();
+		};
 	}
 
 	clear(): void {
@@ -56,10 +64,11 @@ export class Deadline {
 		this.#armed = false;
 	}
 
-	/** Forgets the pauses too (the Worker was stopped, so no dialog answer will come). */
+	/** Forgets the pauses too: the run they belonged to is over. */
 	reset(): void {
 		this.clear();
 		this.#pauses = 0;
+		this.#generation++;
 	}
 
 	#tick(): void {

@@ -283,7 +283,7 @@ export class VbaRunner {
 			};
 		} finally {
 			this.#pending.delete(message.id);
-			this.#deadline.clear();
+			this.#deadline.reset();
 			this.#runEnded.abort();
 		}
 	}
@@ -330,7 +330,7 @@ export class VbaRunner {
 
 	async #answerUi(channel: VbaWorkerChannel, call: number, request: VbaUiRequest): Promise<void> {
 		const signal = this.#runEnded.signal;
-		this.#deadline.pause();
+		const resume = this.#deadline.pause();
 		try {
 			await this.#answer(channel, call, async (): Promise<VbaWireValue> => {
 				const ui = this.#options.ui;
@@ -348,7 +348,7 @@ export class VbaRunner {
 				return text === null ? { t: 'null' } : { t: 'string', v: String(text) };
 			});
 		} finally {
-			this.#deadline.resume();
+			resume();
 		}
 	}
 
