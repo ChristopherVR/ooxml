@@ -126,6 +126,8 @@ export interface LayoutObject {
 	 * border and effects, with the picture as the paint `url(#docx-picture-frame-picture)`.
 	 */
 	frameSvg?: string;
+	/** A picture's bevel and 3-D camera, which Print Layout draws over its frame. */
+	picture3d?: import('../inline-model').InlineImage['picture3d'];
 	partName: string;
 	contentType: string;
 	widthPx: number;

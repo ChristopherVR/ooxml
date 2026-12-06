@@ -100,6 +100,7 @@ export function runToInlineNodes(
 					effects: run.image.effects ? JSON.stringify(run.image.effects) : null,
 					outline: run.image.outline ? JSON.stringify(run.image.outline) : null,
 					geometry: run.image.geometry ? JSON.stringify(run.image.geometry) : null,
+					picture3d: run.image.picture3d ? JSON.stringify(run.image.picture3d) : null,
 					vmlFloat: run.image.vmlFloat === true,
 					unsupported: run.image.unsupported ?? null,
 					textBoxText: run.image.textBoxText ? JSON.stringify(run.image.textBoxText) : null,
@@ -264,6 +265,9 @@ export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void 
 					: {}),
 				...(typeof child.attrs.geometry === 'string'
 					? { geometry: JSON.parse(child.attrs.geometry) }
+					: {}),
+				...(typeof child.attrs.picture3d === 'string'
+					? { picture3d: JSON.parse(child.attrs.picture3d) }
 					: {}),
 				// Same key order as the parser's run: the writer compares an unchanged placeholder run by JSON.
 				...(child.attrs.unsupported ? { unsupported: child.attrs.unsupported } : {}),

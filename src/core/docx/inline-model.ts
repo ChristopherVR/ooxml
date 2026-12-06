@@ -70,6 +70,14 @@ export interface InlineImage {
 	outline?: import('../drawingml/types').DrawingLine;
 	/** `pic:spPr/a:prstGeom` other than `rect` (Crop to Shape, picture styles): the picture's shape. */
 	geometry?: { preset: string; adjustments?: Record<string, number> };
+	/**
+	 * `pic:spPr/a:scene3d` and `a:sp3d` when they turn the picture in 3-D or bevel it: the camera
+	 * and light rig, and the bevel, depth and material.
+	 */
+	picture3d?: {
+		scene?: import('../drawingml/text-3d-model').DrawingScene3D;
+		shape?: import('../drawingml/text-3d-model').DrawingText3DValues;
+	};
 	/** An SVG original (`asvg:svgBlip`) shown instead of the raster `partName`, which is its PNG fallback. */
 	svgPartName?: string;
 	/** Display size in CSS pixels (96 dpi), derived from the drawing extent in EMU (may be fractional). */

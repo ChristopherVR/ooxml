@@ -99,6 +99,7 @@ export function pictureElement(
 		shadow?: DrawingSvgShadow;
 		/** The picture's frame (border, outline shape, effects) from the layout. */
 		frameSvg?: string;
+		picture3d?: import('ooxml-core/docx').InlineImage['picture3d'];
 		partName: string;
 		contentType: string;
 		widthPx: number;
@@ -229,6 +230,7 @@ export function pictureElement(
 					url,
 					object.widthPx,
 					object.heightPx,
+					object.picture3d,
 				)
 			: undefined;
 	if (framed) {

@@ -7,6 +7,7 @@ import { parseDrawingGeometry, parseDrawingLine, resolveDrawingColor } from '../
 import type { DrawingColor, DrawingLine } from '../drawingml/index';
 import type { DrawingReflection } from '../drawingml/effect-model';
 import { pictureEffectBakeSpec, type BakedEffectSpec } from '../drawingml/picture-bake';
+import { resolveDrawingOuterShadow } from '../drawingml/drawing-shadow';
 import { capCompensatedDashArray, dashPatternUnits } from '../drawingml/dash-pattern';
 import { lookupPresetShape } from '../geometry/preset-shape-evaluator';
 import { diagramColorTheme } from './diagram-theme';
@@ -14,6 +15,11 @@ import type { InlineImage } from './inline-model';
 import type { ThemeCatalog } from './theme-model';
 import { EMU_PER_PIXEL } from './units';
 import { isElement, type XmlElement } from './xml';
+import {
+	readScene3DValues,
+	readText3DValues,
+	type ThreeDReader,
+} from '../drawingml/read-3d-values';
 
 const A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 
@@ -24,11 +30,39 @@ function child(parent: XmlElement | undefined, local: string): XmlElement | unde
 	return undefined;
 }
 
-/** The border and non-rectangular outline of a picture's `pic:spPr`, when it has either. */
+const reader3d: ThreeDReader<XmlElement> = {
+	attribute: (node, name) => node?.getAttribute(name) ?? undefined,
+	child: (node, name) => child(node, name),
+};
+
+/** A camera that is not the flat front view: a 3-D rotation Word draws. */
+const turned = (scene: NonNullable<InlineImage['picture3d']>['scene']) =>
+	Boolean(
+		scene &&
+		((scene.cameraPreset && scene.cameraPreset !== 'orthographicFront') ||
+			scene.cameraRotX ||
+			scene.cameraRotY ||
+			scene.cameraRotZ),
+	);
+
+/** The 3-D of a picture's `pic:spPr` that changes how it looks: a bevel or a turned camera. */
+function readPicture3d(spPr: XmlElement | undefined): InlineImage['picture3d'] {
+	const sceneElement = child(spPr, 'scene3d');
+	const shapeElement = child(spPr, 'sp3d');
+	const scene = sceneElement ? readScene3DValues(sceneElement, reader3d) : undefined;
+	const shape = shapeElement ? readText3DValues(shapeElement, reader3d) : undefined;
+	const bevel = Boolean(shape?.bevelTopType || shape?.bevelBottomType);
+	if (!bevel && !turned(scene)) return undefined;
+	return { ...(scene ? { scene } : {}), ...(shape ? { shape } : {}) };
+}
+
+/** The border, non-rectangular outline and 3-D of a picture's `pic:spPr`, when it has any. */
 export function readPictureLook(
 	spPr: XmlElement | undefined,
-): Pick<InlineImage, 'outline' | 'geometry'> {
-	const look: Pick<InlineImage, 'outline' | 'geometry'> = {};
+): Pick<InlineImage, 'outline' | 'geometry' | 'picture3d'> {
+	const look: Pick<InlineImage, 'outline' | 'geometry' | 'picture3d'> = {};
+	const picture3d = readPicture3d(spPr);
+	if (picture3d) look.picture3d = picture3d;
 	const ln = child(spPr, 'ln');
 	const line = ln ? parseDrawingLine(ln) : undefined;
 	// A picture has no style line: an `a:ln` without a fill draws nothing.
@@ -82,6 +116,8 @@ export interface PictureLook {
 	};
 	geometry?: NonNullable<InlineImage['geometry']>;
 	glow?: PictureLookColor & { radiusPx: number };
+	/** The inner shadow: colour, opacity, offset (towards the shadowed edges) and blur, in px. */
+	innerShadow?: import('../drawingml/drawing-shadow').DrawingSvgShadow;
 	softEdgePx?: number;
 	reflection?: {
 		startAlpha: number;
@@ -146,6 +182,10 @@ export function resolvePictureLook(
 			const radius = (effect.radiusEmu ?? 0) / EMU_PER_PIXEL;
 			if (radius > 0) look.softEdgePx = radius;
 		} else if (effect.kind === 'reflection') look.reflection = lookReflection(effect);
+		else if (effect.kind === 'innerShadow') {
+			const shadow = resolveDrawingOuterShadow({ ...effect, kind: 'outerShadow' }, colors);
+			if (shadow && shadow.opacity > 0) look.innerShadow = shadow;
+		}
 	}
 	const recolor = pictureEffectBakeSpec(image.pictureFill?.effects, (color) => resolve(color)?.hex);
 	if (recolor) look.recolor = recolor;

@@ -70,6 +70,20 @@ describe('PDF export of picture borders and effects', () => {
 		expect([...(glow?.samples.subarray(0, 3) ?? [])]).toEqual([255, 192, 0]);
 	});
 
+	it('draws an inner shadow over the picture, clipped to it', async () => {
+		// Word 16 draws it as an image over the picture; ours is a blurred mask in the same place.
+		const { content } = await exported(
+			inlinePicture(
+				'<a:effectLst><a:innerShdw blurRad="63500" dist="50800" dir="13500000"><a:prstClr val="black"><a:alpha val="50000"/></a:prstClr></a:innerShdw></a:effectLst>',
+			),
+		);
+		const picture = content.indexOf('160 0 0 -80 96 176 cm\n/Im0 Do');
+		const shadow = content.indexOf('96 96 160 80 re\nW n', picture + 1);
+		expect(picture).toBeGreaterThan(-1);
+		expect(shadow).toBeGreaterThan(picture);
+		expect(content.slice(shadow)).toMatch(/\/Im1 Do/);
+	});
+
 	it('bakes grayscale into the picture samples', async () => {
 		const { images } = await exported(inlinePicture('', '<a:grayscl/>'));
 		const picture = images.find((image) => image.samples.length >= 8 * 4);

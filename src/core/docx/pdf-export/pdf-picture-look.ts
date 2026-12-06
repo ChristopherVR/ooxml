@@ -232,6 +232,39 @@ function tracePictureShape(page: PdfVectorPage, look: PictureLook | undefined, b
 	else for (const operator of pathOperators(path)) page.op(operator);
 }
 
+/**
+ * The inner shadow, over the picture and clipped to its shape: everything outside the shape,
+ * moved back along the shadow's direction and blurred, so the shadow lies inside the edges the
+ * direction points to (as the SVG filter draws it, `shape-effect-filter.ts`).
+ */
+export function paintPictureInnerShadow(page: PdfVectorPage, look: PictureLook, box: Box): void {
+	const shadow = look.innerShadow;
+	const color = shadow && cssRgba(shadow.color);
+	if (!shadow || !color) return;
+	const margin = shadow.blur * 2 + Math.hypot(shadow.dx, shadow.dy) + 2;
+	const ring = {
+		x: -margin,
+		y: -margin,
+		width: box.width + margin * 2,
+		height: box.height + margin * 2,
+	};
+	const inside = { x: 0, y: 0, width: box.width, height: box.height };
+	const segments = [
+		...boxPath(ring),
+		...(pictureShapePath(look.geometry, inside) ?? boxPath(inside)),
+	];
+	page.save();
+	clipToPictureShape(page, look, box);
+	drawBlurredSilhouette(
+		page,
+		[{ segments, fill: 'evenodd', matrix: [1, 0, 0, 1, box.x - shadow.dx, box.y - shadow.dy] }],
+		shadow.blur / 2,
+		color,
+		shadow.opacity,
+	);
+	page.restore();
+}
+
 /** The glow: the outline shape grown by half the radius and blurred, under the picture. */
 export function paintPictureGlow(page: PdfVectorPage, look: PictureLook, box: Box): void {
 	const glow = look.glow;

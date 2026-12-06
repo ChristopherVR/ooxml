@@ -6,6 +6,7 @@ import type { PdfImageResource, PdfVectorPage } from '../../pdf/write/pdf-vector
 import type { PictureLook } from '../picture-look';
 import {
 	paintPictureGlow,
+	paintPictureInnerShadow,
 	paintPictureOutline,
 	paintPictureReflection,
 	rawPictureSamples,
@@ -108,12 +109,15 @@ export function paintLookUnder(
 	});
 }
 
-/** Paints what lies over the picture: its border. */
+/** Paints what lies over the picture: its inner shadow and its border. */
 export function paintLookOver(
 	page: PdfVectorPage,
 	picture: DocxPdfPicture,
 	look: PictureLook,
 	box: Box,
 ): void {
-	inPictureSpace(page, picture, box, () => paintPictureOutline(page, look, box));
+	inPictureSpace(page, picture, box, () => {
+		paintPictureInnerShadow(page, look, box);
+		paintPictureOutline(page, look, box);
+	});
 }

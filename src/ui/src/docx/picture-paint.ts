@@ -20,12 +20,14 @@ const json = (value: unknown) => (typeof value === 'string' ? JSON.parse(value) 
 
 /** The node's frame markup: its border, outline shape and effects, or undefined for none. */
 function frameMarkup(node: ProseMirrorNode, theme: ThemeCatalog | undefined): string | undefined {
-	if (!node.attrs.effects && !node.attrs.outline && !node.attrs.geometry) return undefined;
+	if (!node.attrs.effects && !node.attrs.outline && !node.attrs.geometry && !node.attrs.picture3d)
+		return undefined;
 	return pictureFrameSvg(
 		{
 			...(node.attrs.effects ? { effects: json(node.attrs.effects) } : {}),
 			...(node.attrs.outline ? { outline: json(node.attrs.outline) } : {}),
 			...(node.attrs.geometry ? { geometry: json(node.attrs.geometry) } : {}),
+			...(node.attrs.picture3d ? { picture3d: json(node.attrs.picture3d) } : {}),
 			widthPx: Number(node.attrs.widthPx),
 			heightPx: Number(node.attrs.heightPx),
 		},
@@ -64,6 +66,7 @@ export function paintPicture(
 					src,
 					Number(node.attrs.widthPx),
 					Number(node.attrs.heightPx),
+					json(node.attrs.picture3d),
 				)
 			: undefined;
 	if (framed) {

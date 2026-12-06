@@ -87,6 +87,39 @@ describe('picture border, outline shape and effects', () => {
 		expect(pictureFrameSvg({ widthPx: 10, heightPx: 10 }, undefined, 'plain')).toBeUndefined();
 	});
 
+	it('reads a bevel and a turned camera, and frames the picture for them', async () => {
+		const { image } = await firstImage(
+			inlinePicture(
+				'<a:scene3d><a:camera prst="perspectiveRelaxed"/><a:lightRig rig="threePt" dir="t"/></a:scene3d><a:sp3d><a:bevelT w="254000" h="254000"/></a:sp3d>',
+			),
+		);
+		expect(image.picture3d).toMatchObject({
+			scene: { cameraPreset: 'perspectiveRelaxed', lightRigType: 'threePt' },
+			shape: { bevelTopType: 'circle', bevelTopWidth: 254000 },
+		});
+		expect(pictureFrameSvg(image, undefined, 'frame')).toContain('fill="url(#frame-picture)"');
+		// A flat front camera without a bevel changes nothing.
+		const flat = await firstImage(
+			inlinePicture(
+				'<a:scene3d><a:camera prst="orthographicFront"/><a:lightRig rig="threePt" dir="t"/></a:scene3d>',
+			),
+		);
+		expect(flat.image.picture3d).toBeUndefined();
+	});
+
+	it('resolves an inner shadow', async () => {
+		const { image } = await firstImage(
+			inlinePicture(
+				'<a:effectLst><a:innerShdw blurRad="63500" dist="50800" dir="13500000"><a:prstClr val="black"><a:alpha val="50000"/></a:prstClr></a:innerShdw></a:effectLst>',
+			),
+		);
+		expect(resolvePictureLook(image)?.innerShadow).toMatchObject({
+			color: '#000000',
+			opacity: 0.5,
+			blur: 63500 / 9525,
+		});
+	});
+
 	it('saves a bordered picture with effects unchanged', async () => {
 		const bytes = await picturePackage(
 			`<w:p>${inlinePicture(RED_BORDER + GLOW, '<a:grayscl/>')}</w:p>`,

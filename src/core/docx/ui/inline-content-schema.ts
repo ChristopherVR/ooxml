@@ -78,6 +78,7 @@ export const imageNodeSpec: NodeSpec = {
 		effects: { default: null },
 		outline: { default: null },
 		geometry: { default: null },
+		picture3d: { default: null },
 		vmlFloat: { default: false },
 		transform: { default: null },
 		unsupported: { default: null },

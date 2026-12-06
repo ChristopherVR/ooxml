@@ -2,7 +2,8 @@
 // shadow, glow, soft edge and reflection, filled with the picture's own paint (its bytes, crop and
 // colour effects, `picturePaint`). Print Layout and the editing surface both draw pictures here.
 import { imageContentType, type DrawingFill } from 'ooxml-core/drawingml';
-import { docxPartOfHref } from 'ooxml-core/docx';
+import { docxPartOfHref, type InlineImage } from 'ooxml-core/docx';
+import { applyPicture3d } from './picture-3d';
 import { pictureFloatStyle } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { picturePaint } from '../picture-paint';
@@ -21,6 +22,7 @@ export function pictureFrameElement(
 	url: string,
 	width: number,
 	height: number,
+	picture3d?: InlineImage['picture3d'],
 ): SVGSVGElement | undefined {
 	const unique = `${idPrefix}-${++serial}`;
 	const parsed = new DOMParser().parseFromString(
@@ -40,6 +42,7 @@ export function pictureFrameElement(
 	svg.style.width = '100%';
 	svg.style.height = '100%';
 	svg.classList.add('dve-picture-frame');
+	applyPicture3d(svg, picture3d, width, height);
 	return svg;
 }
 

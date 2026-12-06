@@ -65,7 +65,10 @@ export const pictureFramePaintId = (idPrefix: string): string => `${idPrefix}-pi
  * glow, shadow and reflection are drawn outside it.
  */
 export function pictureFrameSvg(
-	image: Pick<InlineImage, 'outline' | 'geometry' | 'effects' | 'widthPx' | 'heightPx'>,
+	image: Pick<
+		InlineImage,
+		'outline' | 'geometry' | 'effects' | 'widthPx' | 'heightPx' | 'picture3d'
+	>,
 	theme: ThemeCatalog | undefined,
 	idPrefix: string,
 ): string | undefined {
@@ -74,7 +77,7 @@ export function pictureFrameSvg(
 		effects: image.effects.effects.filter((effect) => FRAME_EFFECTS.has(effect.kind)),
 	};
 	const outline = image.outline && resolvePictureLook({ outline: image.outline }, theme)?.outline;
-	if (!outline && !image.geometry && !effects?.effects.length) return undefined;
+	if (!outline && !image.geometry && !effects?.effects.length && !image.picture3d) return undefined;
 	const width = Math.max(1, image.widthPx);
 	const height = Math.max(1, image.heightPx);
 	const svg = createSvg();
@@ -111,9 +114,13 @@ export const PICTURE_FRAME_ID = 'docx-picture-frame';
 export function pictureLookPaint(
 	image: InlineImage,
 	theme?: ThemeCatalog,
-): { look?: PictureLook; frameSvg?: string } {
+): { look?: PictureLook; frameSvg?: string; picture3d?: InlineImage['picture3d'] } {
 	if (!image.partName || image.unsupported || image.chart || image.shape) return {};
 	const look = resolvePictureLook(image, theme);
-	const frameSvg = look && pictureFrameSvg(image, theme, PICTURE_FRAME_ID);
-	return { ...(look ? { look } : {}), ...(frameSvg ? { frameSvg } : {}) };
+	const frameSvg = pictureFrameSvg(image, theme, PICTURE_FRAME_ID);
+	return {
+		...(look ? { look } : {}),
+		...(frameSvg ? { frameSvg } : {}),
+		...(frameSvg && image.picture3d ? { picture3d: image.picture3d } : {}),
+	};
 }
