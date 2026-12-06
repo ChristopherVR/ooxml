@@ -13,10 +13,10 @@ const ROW = Array.from({ length: 50 }, (_, i) => {
 }).join('');
 
 /** The last column number printed on each page. */
-async function pageColumns(family: string, size: number, rowHeight: number, cols = '') {
+async function pageColumns(family: string, size: number, rowHeight: number, cols = '', base = 8) {
 	const xml = ws(
 		`<row r="1">${ROW}</row>`,
-		`<sheetFormatPr baseColWidth="8" defaultRowHeight="${rowHeight}"/>${cols}`,
+		`<sheetFormatPr baseColWidth="${base}" defaultRowHeight="${rowHeight}"/>${cols}`,
 		'<pageMargins left="1.1289" right="0.75" top="1" bottom="1" header="0.5" footer="0.5"/>' +
 			'<pageSetup paperSize="9" orientation="portrait"/>',
 	);
@@ -57,5 +57,17 @@ describe('printed column widths', () => {
 	it('keeps the rounded up digit width of Calibri 11', async () => {
 		// Excel: VPageBreaks at columns 9, 17, 25, ... (8 default columns per page).
 		expect((await pageColumns('Calibri', 11, 15)).slice(0, 3)).toEqual([8, 16, 24]);
+	});
+
+	it('widens the default columns to the base width of a sheet without a default width', async () => {
+		// Excel: baseColWidth 10, 20 and 5 make 80, 152 and 40 px default columns, VPageBreaks at
+		// columns 8, 15, ... and 4, 7, ... and 15, 29, ...
+		expect((await pageColumns('Calibri', 11, 15, '', 10)).slice(0, 3)).toEqual([7, 14, 21]);
+		expect((await pageColumns('Calibri', 11, 15, '', 20)).slice(0, 3)).toEqual([3, 6, 9]);
+		expect((await pageColumns('Calibri', 11, 15, '', 5)).slice(0, 3)).toEqual([14, 28, 42]);
+		// Excel: baseColWidth 13 in Arial 10 makes 96 px columns, VPageBreaks at columns 7, 13, ...
+		expect((await pageColumns('Arial', 10, 12.75, '', 13)).slice(0, 3)).toEqual([6, 12, 18]);
+		// Excel reads baseColWidth="0" as the default: 64 px columns, as with no baseColWidth.
+		expect((await pageColumns('Calibri', 11, 15, '', 0)).slice(0, 3)).toEqual([8, 16, 24]);
 	});
 });

@@ -191,7 +191,9 @@ export function pdfGridMetrics(
 			? calcGridMetrics(model, font, family, fonts, calcAuthored, exactRows, displayScale)
 			: createPrintGridMetrics(model, {
 					column: (width) => columnWidthToPixels(width, digits.screen) * columnScale,
-					defaultColumn: defaultColumnPixels(model.defaultColWidth, digits.screen) * columnScale,
+					defaultColumn:
+						defaultColumnPixels(model.defaultColWidth, digits.screen, model.format?.baseColWidth) *
+						columnScale,
 					row,
 					defaultRow: row(points),
 				});
