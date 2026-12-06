@@ -84,6 +84,18 @@ describe.each(Object.keys(FIXTURES) as VbaHostProduct[])('the %s fixture', (host
 	});
 });
 
+describe('the PowerPoint fixture', () => {
+	it('requires the same main part as the presentation loader', async () => {
+		const bytes = fixture('powerpoint');
+		expect(await readVbaProject(bytes, { mainPart: 'ppt/presentation.xml' })).toMatchObject({
+			status: 'ok',
+		});
+		expect(await readVbaProject(bytes, { mainPart: 'ppt/slides/slide1.xml' })).toEqual({
+			status: 'none',
+		});
+	});
+});
+
 describe('the Word fixture', () => {
 	it('keeps vbaData.xml with an edited project unless told otherwise', async () => {
 		const bytes = fixture('word');

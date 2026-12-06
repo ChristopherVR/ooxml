@@ -1,5 +1,7 @@
 import { ProductVba } from 'ooxml-ui/vba/product';
 
+const PRESENTATION_PART = 'ppt/presentation.xml';
+
 export function presentationVba(host, doc, { locale, readOnly, changed, notice }) {
 	const notices = host.ownerDocument.createElement('div');
 	const macroFormat = /\.(pptm|ppsm|potm)$/i.test(doc.name);
@@ -24,7 +26,10 @@ export function presentationVba(host, doc, { locale, readOnly, changed, notice }
 		saveMacroCopy: (bytes) => manager.save(bytes),
 		savedExtension: () => manager.savedExtension || (macroFormat ? 'pptm' : undefined),
 		reset(bytes) {
-			manager.document({ bytes: () => bytes }, macroFormat);
+			manager.document(
+				{ bytes: () => bytes, options: { mainPart: PRESENTATION_PART } },
+				macroFormat,
+			);
 		},
 		dispose() {
 			manager.destroy();
