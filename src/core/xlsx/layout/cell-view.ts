@@ -274,11 +274,17 @@ export function cellView(
 		rotation,
 		isNumber,
 		...(shown.fill && { numberFill: shown.fill }),
-		...(options.calcPrint &&
-		typeof value === 'number' &&
+		// Excel shows a number under the Text format (`@`) as General.
+		...(typeof value === 'number' &&
 		isNumber &&
-		(!numFmt || numFmt.toLowerCase() === 'general')
-			? { generalValue: value }
+		(!numFmt || numFmt === '@' || numFmt.toLowerCase() === 'general')
+			? {
+					generalValue: value,
+					...(options.numberLocale &&
+						options.numberLocale.decimal !== '.' && {
+							generalDecimal: options.numberLocale.decimal,
+						}),
+				}
 			: {}),
 		overflow: canOverflow && !isMerged,
 		hasComment,

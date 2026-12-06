@@ -9,7 +9,7 @@ import {
 import type { PixelBox } from '../layout/anchors';
 import type { BordersView, CellView, DataBarView, EdgeView, FontView } from '../layout/types';
 import { printWrap } from '../layout/wrap-fit';
-import { formatGeneral } from '../numfmt/general';
+import { fitGeneral, formatGeneral } from '../numfmt/general';
 import { isEastAsianLetter } from '../../text/east-asian';
 import { calcBorderWidth, CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
 import { paintCalcDataBarGradient } from './paint-data-bar-gradient';
@@ -80,6 +80,9 @@ const CALC_REFERENCE_DESCENT = new Map([
 	['arial narrow', 0.204],
 	['microsoft yahei', 0.258],
 ]);
+
+/** The room Excel leaves above and below a number turned a quarter turn, in pixels. */
+const QUARTER_TURN_PADDING = 2;
 
 export interface PdfCellView extends CellView {
 	numberOverflow?: string;
@@ -305,10 +308,27 @@ export function paintCellText(
 		if (fullWidth > available) style.size = Math.max(1, (style.size * available) / fullWidth);
 	}
 	let source = uniformRun?.text ?? (view.verticalText ? [...view.text].join('\n') : view.text);
-	if (
+	// Excel fits a number to its cell even when the cell wraps, and fits a number turned a
+	// quarter turn to the row height. Calc fits neither. Shrink to fit already made it fit.
+	const quarterTurn = !calcProfile && Math.abs(view.rotation) === 90;
+	const fitsNumber = calcProfile
+		? !view.wrap && !view.rotation
+		: !view.shrink && (!view.rotation || quarterTurn);
+	const room = quarterTurn ? Math.max(0, h - 2 * QUARTER_TURN_PADDING) : available;
+	const hashes = () =>
+		view.numberOverflow ?? '#'.repeat(Math.max(1, Math.floor(room / Math.max(1, measure('#')))));
+	const excelGeneral = !calcProfile && fitsNumber && view.generalValue !== undefined;
+	if (excelGeneral) {
+		// Excel counts a General number in digit widths against the cell less one margin.
+		const chars = Math.floor((quarterTurn ? room : available + padding) / measure('0'));
+		if ([...source].length > chars) {
+			const fitted = fitGeneral(view.generalValue!, chars);
+			source = fitted ? fitted.replace('.', view.generalDecimal ?? '.') : hashes();
+		}
+	} else if (
+		calcProfile &&
 		view.generalValue !== undefined &&
-		!view.wrap &&
-		!view.rotation &&
+		fitsNumber &&
 		measure(source) > available
 	) {
 		for (let width = 11; width >= 1; width--) {
@@ -319,10 +339,14 @@ export function paintCellText(
 			}
 		}
 	}
-	if (view.isNumber && !view.wrap && !view.rotation && measure(source) > available)
-		source =
-			view.numberOverflow ??
-			'#'.repeat(Math.max(1, Math.floor(available / Math.max(1, measure('#')))));
+	// Excel shows `#` across the cell for a number, a date or an error that does not fit.
+	if (
+		!excelGeneral &&
+		fitsNumber &&
+		(view.isNumber || (!calcProfile && view.isError)) &&
+		measure(source) > room
+	)
+		source = hashes();
 	if (calcProfile && view.isError && !view.wrap && !view.rotation && measure(source) > available)
 		source = '###';
 	if (view.numberFill && !view.wrap && !view.rotation) {
