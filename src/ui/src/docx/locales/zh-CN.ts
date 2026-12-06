@@ -16,7 +16,7 @@ import { zhLineNumbers } from './line-numbers';
 import { zhDropCap } from './drop-cap';
 import { zhFindStories } from './find-stories';
 import { zhPasteOptions } from './paste-options';
-import { zhPicture } from './picture';
+import { aspectRatioLabels, zhPicture } from './picture';
 import { zhPictureWatermark } from './picture-watermark';
 import { zhConvertNotes } from './convert-notes';
 import { zhDocumentInspector } from './document-inspector';
@@ -48,6 +48,7 @@ export const zhCN: BaseLocaleStrings = {
 	...zhFindStories,
 	...zhPasteOptions,
 	...zhPicture,
+	...aspectRatioLabels,
 	...zhPictureWatermark,
 	...zhConvertNotes,
 	...zhDocumentInspector,

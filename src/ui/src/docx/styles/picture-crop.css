@@ -1,0 +1,82 @@
+/* Picture Format > Crop: the crop frame with Word's black handles over the faded whole picture. */
+.dve-crop-overlay {
+	position: fixed;
+	z-index: 40;
+	box-sizing: border-box;
+	outline: 1px solid #000;
+	cursor: move;
+	touch-action: none;
+}
+.dve-crop-ghost,
+.dve-crop-shown {
+	position: absolute;
+	background: center / 100% 100% no-repeat;
+}
+.dve-crop-ghost {
+	opacity: 0.4;
+}
+.dve-crop-window {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	background: var(--paper, #fff);
+}
+.dve-crop-handle {
+	position: absolute;
+	box-sizing: border-box;
+	border: 1px solid #fff;
+	background: #000;
+}
+.dve-crop-lt,
+.dve-crop-rt,
+.dve-crop-rb,
+.dve-crop-lb {
+	width: 14px;
+	height: 14px;
+}
+.dve-crop-lt {
+	left: -3px;
+	top: -3px;
+	cursor: nwse-resize;
+}
+.dve-crop-rt {
+	right: -3px;
+	top: -3px;
+	cursor: nesw-resize;
+}
+.dve-crop-rb {
+	right: -3px;
+	bottom: -3px;
+	cursor: nwse-resize;
+}
+.dve-crop-lb {
+	left: -3px;
+	bottom: -3px;
+	cursor: nesw-resize;
+}
+.dve-crop-t,
+.dve-crop-b {
+	left: calc(50% - 9px);
+	width: 18px;
+	height: 6px;
+	cursor: ns-resize;
+}
+.dve-crop-t {
+	top: -3px;
+}
+.dve-crop-b {
+	bottom: -3px;
+}
+.dve-crop-l,
+.dve-crop-r {
+	top: calc(50% - 9px);
+	width: 6px;
+	height: 18px;
+	cursor: ew-resize;
+}
+.dve-crop-l {
+	left: -3px;
+}
+.dve-crop-r {
+	right: -3px;
+}

@@ -21,7 +21,7 @@ import { enNavigation } from './navigation';
 import { enDropCap } from './drop-cap';
 import { enFindStories } from './find-stories';
 import { enPasteOptions } from './paste-options';
-import { enPicture } from './picture';
+import { aspectRatioLabels, enPicture } from './picture';
 import { enPictureWatermark } from './picture-watermark';
 import { enConvertNotes } from './convert-notes';
 import { enDocumentInspector } from './document-inspector';
@@ -53,6 +53,7 @@ export const en = {
 	...enFindStories,
 	...enPasteOptions,
 	...enPicture,
+	...aspectRatioLabels,
 	...enPictureWatermark,
 	...enConvertNotes,
 	...enDocumentInspector,

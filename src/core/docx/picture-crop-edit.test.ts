@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import {
+	cropPictureToAspect,
 	isValidPictureCrop,
 	loadDocx,
 	pictureCropOf,
 	setPictureCrop,
+	setPictureShape,
 	uncroppedPictureSize,
 	type InlineImage,
 	type Paragraph,
@@ -83,6 +85,32 @@ describe('picture crop editing', () => {
 		expect(cleared.xml).not.toMatch(/srcRect [ltrb]=/);
 		expect(pictureCropOf(cleared.image)).toEqual(none);
 		expect(cleared.image.widthPx).toBeCloseTo(128, 0);
+	});
+
+	it('crops to an aspect ratio around the centre, keeping the scale', async () => {
+		// 128 x 128 px whole, 10.4% off the left and 5.2% off the top: 114.7 x 121.3 px showing.
+		const image = picture(await load(WORD_CROPPED)).image!;
+		const wide = cropPictureToAspect(image, 16, 9);
+		expect(wide.widthPx).toBeCloseTo(image.widthPx, 3);
+		expect(wide.widthPx / wide.heightPx).toBeCloseTo(16 / 9, 3);
+		const crop = pictureCropOf(wide);
+		expect(crop.cropLeft).toBeCloseTo(0.10417, 4);
+		// The cut is shared between top and bottom.
+		expect(crop.cropTop - 0.05208).toBeCloseTo(crop.cropBottom, 4);
+		const square = cropPictureToAspect(image, 1, 1);
+		expect(square.heightPx).toBeCloseTo(image.widthPx, 3);
+	});
+
+	it('crops to a shape and saves it as the picture geometry', async () => {
+		const loaded = await load(WORD_UNCROPPED);
+		const run = picture(loaded);
+		run.image = setPictureShape(run.image!, 'ellipse');
+		const saved = await loaded.save(loaded.model);
+		const xml = await (await JSZip.loadAsync(saved)).file('word/document.xml')!.async('string');
+		expect(xml).toContain('<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>');
+		expect(xml).not.toContain('prst="rect"');
+		expect(picture(await loadDocx(saved)).image?.geometry).toEqual({ preset: 'ellipse' });
+		expect(setPictureShape(run.image, 'rect').geometry).toBeUndefined();
 	});
 
 	it('refuses a crop that leaves nothing showing, and a drawing that is not a picture', () => {

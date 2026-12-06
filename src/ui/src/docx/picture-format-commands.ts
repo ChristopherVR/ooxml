@@ -7,8 +7,10 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import {
 	drawingWrapOf,
+	cropPictureToAspect,
 	setDrawingWrap,
 	setPictureCrop,
+	setPictureShape,
 	type DrawingWrap,
 	type FloatOrigin,
 	type InlineImage,
@@ -55,9 +57,10 @@ export function selectedPicturePos(state: EditorState): number | undefined {
 		: undefined;
 }
 
-/** The model fields of a picture node that cropping and wrapping read and write. */
+/** The model fields of a picture node that cropping, its shape and wrapping read and write. */
 export function pictureOf(node: ProseMirrorNode): InlineImage {
 	const placement = parse<PicturePlacement>(node.attrs.placement);
+	const geometry = parse<NonNullable<InlineImage['geometry']>>(node.attrs.geometry);
 	return {
 		relId: String(node.attrs.relId),
 		partName: String(node.attrs.partName),
@@ -71,6 +74,7 @@ export function pictureOf(node: ProseMirrorNode): InlineImage {
 		...(node.attrs.anchored ? { anchored: true } : {}),
 		...(node.attrs.vmlFloat === true ? { vmlFloat: true } : {}),
 		...(placement ? { placement } : {}),
+		...(geometry ? { geometry } : {}),
 	};
 }
 
@@ -92,6 +96,7 @@ function applyPicture(view: EditorView, pos: number, image: InlineImage): boolea
 		anchored: Boolean(image.anchored),
 		placement: image.placement ? JSON.stringify(image.placement) : null,
 		pictureFill: image.pictureFill ? JSON.stringify(image.pictureFill) : null,
+		geometry: image.geometry ? JSON.stringify(image.geometry) : null,
 	});
 	view.dispatch(closeHistory(tr.setSelection(NodeSelection.create(tr.doc, pos))));
 	history?.stopCapturing();
@@ -138,6 +143,21 @@ export function setPictureCropAt(
 	if (!isPictureNode(node) || node.attrs.vmlFloat) return false;
 	const cropped = setPictureCrop(pictureOf(node), crop);
 	return applyPicture(view, pos, size ? { ...cropped, ...size } : cropped);
+}
+
+/** Crop > Crop to Shape: the picture's outline becomes the preset shape. */
+export function setPictureShapeAt(view: EditorView, pos: number, preset: string): boolean {
+	const node = view.state.doc.nodeAt(pos);
+	if (!isPictureNode(node) || node.attrs.vmlFloat) return false;
+	return applyPicture(view, pos, setPictureShape(pictureOf(node), preset));
+}
+
+/** Crop > Aspect Ratio (`width:height`): the largest centred part with that ratio. */
+export function cropPictureToAspectAt(view: EditorView, pos: number, ratio: string): boolean {
+	const node = view.state.doc.nodeAt(pos);
+	const [width, height] = ratio.split(':').map(Number);
+	if (!isPictureNode(node) || node.attrs.vmlFloat || !width || !height) return false;
+	return applyPicture(view, pos, cropPictureToAspect(pictureOf(node), width, height));
 }
 
 export function setGraphicsFillAt(

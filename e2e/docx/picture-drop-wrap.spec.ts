@@ -135,7 +135,7 @@ test('Picture Format wraps and crops the picture, and the menu offers Wrap Text'
 	expect(await savedXml(editor)).toContain('<wp:wrapTopAndBottom/>');
 
 	await surface.locator('.dve-picture img').first().click();
-	await panel.getByRole('button', { name: 'Crop', exact: true }).click();
+	await panel.getByRole('button', { name: 'Format picture', exact: true }).click();
 	const dialog = editor.locator('.dve-picture-dialog');
 	await dialog.locator('.dve-picture-crop').getByLabel('Left').fill('25');
 	await expect(dialog.getByLabel('Width')).toHaveValue('30');
@@ -143,4 +143,20 @@ test('Picture Format wraps and crops the picture, and the menu offers Wrap Text'
 	const xml = await savedXml(editor);
 	expect(xml).toContain('<a:srcRect l="25000"/>');
 	expect(xml).toMatch(/<wp:extent cx="285750" cy="190500"\/>/);
+
+	// Crop shows Word's crop handles; dragging the bottom one up and pressing Enter crops it.
+	await surface.locator('.dve-picture img').first().click();
+	await panel.getByRole('button', { name: 'Crop', exact: true }).click();
+	const bottom = editor.locator('.dve-crop-overlay .dve-crop-b');
+	await expect(bottom).toBeVisible();
+	const handle = (await bottom.boundingBox())!;
+	await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 - 10, {
+		steps: 4,
+	});
+	await page.mouse.up();
+	await page.keyboard.press('Enter');
+	await expect(editor.locator('.dve-crop-overlay')).toHaveCount(0);
+	expect(await savedXml(editor)).toMatch(/<a:srcRect l="25000" b="\d+"\/>/);
 });

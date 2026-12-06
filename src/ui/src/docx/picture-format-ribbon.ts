@@ -1,11 +1,15 @@
 // The Picture Format tab: Word's contextual tab for a selected picture (Arrange > Wrap Text and
 // Size > Crop). It appears while a picture is selected and reads the wrapping back from it.
 import type { EditorState } from 'prosemirror-state';
-import { group, tool } from './ribbon-parts';
+import { group, menuSelect, stack, tool } from './ribbon-parts';
 import { isTabHidden, panelOf, selectTab, setTabHidden } from './ribbon-tab-api';
 import { pictureWrapOf, selectedPicturePos, VML_CROP_REASON } from './picture-format-commands';
 import { translate, type EditorLocale } from './localization';
 import { buildArrangeGroup } from './arrange-ribbon';
+import { aspectRatioLabels } from './locales/picture';
+
+/** Word's Crop > Aspect Ratio choices, square, portrait then landscape. */
+const ASPECT_RATIOS = Object.keys(aspectRatioLabels);
 
 export function buildPictureFormatPanel(panel: HTMLElement): void {
 	const graphicsFill = tool(
@@ -15,14 +19,30 @@ export function buildPictureFormatPanel(panel: HTMLElement): void {
 		{ large: true },
 	);
 	graphicsFill.dataset.graphicsFill = '';
-	const crop = tool('Crop', 'formatPicture', { type: 'picture', key: 'crop' }, { large: true });
+	const crop = tool('Crop', 'crop', { type: 'picture', key: 'crop' }, { large: true });
 	crop.dataset.pictureCrop = '';
+	const cropToShape = tool(
+		'Crop to Shape',
+		'cropShape',
+		{ type: 'picture', key: 'cropToShape' },
+		{ inline: true },
+	);
+	cropToShape.dataset.pictureCrop = '';
+	const aspect = menuSelect(
+		'Aspect Ratio',
+		'aspectRatio',
+		ASPECT_RATIOS.map((ratio) => [ratio, ratio]),
+		(value) => ({ type: 'picture', key: 'aspectRatio', value }),
+		{ inline: true, momentary: true },
+	);
+	aspect.querySelector('select')!.dataset.pictureCrop = '';
 	panel.append(
 		group('Graphics Styles', graphicsFill),
 		buildArrangeGroup('picture'),
 		group(
 			'Size',
 			crop,
+			stack(cropToShape, aspect),
 			tool(
 				'Format picture',
 				'formatPicture',
@@ -51,8 +71,9 @@ export function syncPictureFormat(
 	))
 		control.disabled = !editable || pos === undefined;
 	const node = pos === undefined ? null : state.doc.nodeAt(pos);
-	const crop = panel.querySelector<HTMLButtonElement>('[data-picture-crop]');
-	if (crop) {
+	for (const crop of panel.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
+		'[data-picture-crop]',
+	)) {
 		if (node?.attrs.vmlFloat) {
 			const reason = translate(locale, VML_CROP_REASON);
 			crop.disabled = true;

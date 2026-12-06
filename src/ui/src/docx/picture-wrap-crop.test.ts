@@ -92,17 +92,23 @@ describe('picture Wrap Text and Crop', () => {
 		const { root, view, select, image, xml } = await openEditor();
 		select();
 		root
-			.querySelector<HTMLButtonElement>('[data-ribbon-tab="picture-format"] [aria-label="Crop"]')!
+			.querySelector<HTMLButtonElement>(
+				'[data-ribbon-tab="picture-format"] [aria-label="Format picture"]',
+			)!
 			.click();
 		const dialog = root.querySelector<HTMLElement>('.dve-picture-dialog')!;
-		const field = (label: string) =>
-			dialog.querySelector<HTMLInputElement>(`.dve-picture-crop [aria-label="${label}"]`)!;
+		const field = (label: string, set = '.dve-picture-crop') =>
+			dialog.querySelector<HTMLInputElement>(`${set} [aria-label="${label}"]`)!;
 		expect(dialog.hidden).toBe(false);
 		expect(field('Left').value).toBe('0');
 		field('Left').value = '10';
 		field('Left').dispatchEvent(new Event('input'));
-		field('Bottom').value = '50';
-		field('Bottom').dispatchEvent(new Event('input'));
+		// Crop from (in): the 100 px wide picture loses 10 px, 0.1 in, on the left.
+		expect(field('Left', '.dve-picture-crop-length').value).toBe('0.1');
+		const bottom = field('Bottom', '.dve-picture-crop-length');
+		bottom.value = String(25 / 96);
+		bottom.dispatchEvent(new Event('input'));
+		expect(field('Bottom').value).toBe('50');
 		expect(dialog.querySelector<HTMLInputElement>('[aria-label="Width"]')!.value).toBe('90');
 		expect(dialog.querySelector<HTMLInputElement>('[aria-label="Height"]')!.value).toBe('25');
 		[...dialog.querySelectorAll('button')].find((button) => button.textContent === 'OK')!.click();
@@ -115,6 +121,64 @@ describe('picture Wrap Text and Crop', () => {
 		undo(view.state, view.dispatch);
 		expect(image()).toMatchObject({ widthPx: 100, heightPx: 50 });
 		expect(image().pictureFill?.crop).toBeUndefined();
+	});
+
+	it("crops with Word's crop handles: a drag, then Enter applies it as one step", async () => {
+		const { root, view, select, image } = await openEditor();
+		select();
+		const crop = root.querySelector<HTMLButtonElement>(
+			'[data-ribbon-tab="picture-format"] [aria-label="Crop"]',
+		)!;
+		crop.click();
+		const overlay = root.querySelector<HTMLElement>('.dve-crop-overlay')!;
+		expect(overlay).not.toBeNull();
+		expect(overlay.querySelectorAll('.dve-crop-handle')).toHaveLength(8);
+		const pointer = (type: string, target: EventTarget, x: number, y: number) =>
+			target.dispatchEvent(
+				new MouseEvent(type, { bubbles: true, composed: true, clientX: x, clientY: y }),
+			);
+		// The right handle 20 px in, then the picture moved 5 px right under the crop.
+		pointer('pointerdown', overlay.querySelector('.dve-crop-r')!, 100, 25);
+		pointer('pointermove', document, 80, 25);
+		pointer('pointerup', document, 80, 25);
+		pointer('pointerdown', overlay.querySelector('.dve-crop-window')!, 40, 25);
+		pointer('pointermove', document, 45, 25);
+		pointer('pointerup', document, 45, 25);
+		expect(overlay.style.width).toBe('80px');
+		expect(image().pictureFill?.crop).toBeUndefined();
+		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		expect(root.querySelector('.dve-crop-overlay')).toBeNull();
+		expect(image()).toMatchObject({ widthPx: 80, heightPx: 50 });
+		const applied = image().pictureFill!.crop!;
+		expect(applied.cropLeft).toBeCloseTo(-0.05, 5);
+		expect(applied.cropRight).toBeCloseTo(0.25, 5);
+		undo(view.state, view.dispatch);
+		expect(image()).toMatchObject({ widthPx: 100, heightPx: 50 });
+		// Crop again ends the mode without a change.
+		select();
+		crop.click();
+		crop.click();
+		expect(root.querySelector('.dve-crop-overlay')).toBeNull();
+	});
+
+	it('crops to an aspect ratio and to a shape from the Crop commands', async () => {
+		const { root, select, image, xml } = await openEditor();
+		select();
+		const panel = root.querySelector<HTMLElement>('[data-ribbon-tab="picture-format"]')!;
+		const aspect = panel.querySelector<HTMLSelectElement>('select[aria-label="Aspect Ratio"]')!;
+		aspect.value = '1:1';
+		aspect.dispatchEvent(new Event('change'));
+		// 100 x 50 px: a square of the full height, 25 px off each side.
+		expect(image()).toMatchObject({
+			widthPx: 50,
+			heightPx: 50,
+			pictureFill: { crop: { cropLeft: 0.25, cropRight: 0.25 } },
+		});
+		select();
+		panel.querySelector<HTMLButtonElement>('[aria-label="Crop to Shape"]')!.click();
+		root.querySelector<HTMLButtonElement>('.shape-picker [data-preset="ellipse"]')!.click();
+		expect(image().geometry).toEqual({ preset: 'ellipse' });
+		expect(await xml()).toContain('<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>');
 	});
 
 	it('saves a picture position, transform and alt text from Picture Format', async () => {

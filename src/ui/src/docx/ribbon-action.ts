@@ -221,6 +221,9 @@ export type RibbonAction =
 	| { type: 'arrange'; key: string; value: string }
 	| { type: 'picture'; key: 'wrap'; value: string }
 	| { type: 'picture'; key: 'crop' }
+	/** Crop > Crop to Shape (the shape gallery) and Crop > Aspect Ratio (`width:height`). */
+	| { type: 'picture'; key: 'cropToShape' }
+	| { type: 'picture'; key: 'aspectRatio'; value: string }
 	| { type: 'picture'; key: 'graphicsFill' }
 	| { type: 'link' }
 	| { type: 'characterStyle'; value: string }

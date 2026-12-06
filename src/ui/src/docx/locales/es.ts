@@ -15,7 +15,7 @@ import { esNavigation } from './navigation';
 import { esDropCap } from './drop-cap';
 import { esFindStories } from './find-stories';
 import { esPasteOptions } from './paste-options';
-import { esPicture } from './picture';
+import { aspectRatioLabels, esPicture } from './picture';
 import { esPictureWatermark } from './picture-watermark';
 import { esConvertNotes } from './convert-notes';
 import { esDocumentInspector } from './document-inspector';
@@ -48,6 +48,7 @@ export const es: BaseLocaleStrings = {
 	...esFindStories,
 	...esPasteOptions,
 	...esPicture,
+	...aspectRatioLabels,
 	...esPictureWatermark,
 	...esConvertNotes,
 	...esDocumentInspector,

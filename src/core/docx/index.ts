@@ -143,9 +143,11 @@ export {
 	type DrawingTransform,
 } from './drawing-arrange';
 export {
+	cropPictureToAspect,
 	isValidPictureCrop,
 	pictureCropOf,
 	setPictureCrop,
+	setPictureShape,
 	uncroppedPictureSize,
 } from './picture-crop-edit';
 export {

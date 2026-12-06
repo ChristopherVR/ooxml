@@ -300,6 +300,8 @@ export const RIBBON_ACTION_IDS = [
 	'formula',
 	'sort-table',
 	'crop',
+	'crop-to-shape',
+	'aspect-ratio',
 	// Equation tab.
 	'ink-equation',
 	'convert-equation',
@@ -618,6 +620,8 @@ export const RIBBON_ACTION_LABELS: Readonly<Record<RibbonActionId, string>> = {
 	formula: 'Formula',
 	'sort-table': 'Sort Table',
 	crop: 'Crop',
+	'crop-to-shape': 'Crop to Shape',
+	'aspect-ratio': 'Aspect Ratio',
 	'ink-equation': 'Ink Equation',
 	'convert-equation': 'Convert',
 	'equation-normal-text': 'Normal Text',

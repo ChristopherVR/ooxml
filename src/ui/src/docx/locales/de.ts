@@ -15,7 +15,7 @@ import { deNavigation } from './navigation';
 import { deDropCap } from './drop-cap';
 import { deFindStories } from './find-stories';
 import { dePasteOptions } from './paste-options';
-import { dePicture } from './picture';
+import { aspectRatioLabels, dePicture } from './picture';
 import { dePictureWatermark } from './picture-watermark';
 import { deConvertNotes } from './convert-notes';
 import { deDocumentInspector } from './document-inspector';
@@ -48,6 +48,7 @@ export const de: BaseLocaleStrings = {
 	...deFindStories,
 	...dePasteOptions,
 	...dePicture,
+	...aspectRatioLabels,
 	...dePictureWatermark,
 	...deConvertNotes,
 	...deDocumentInspector,

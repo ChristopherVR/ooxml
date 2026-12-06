@@ -59,3 +59,41 @@ export function setPictureCrop(image: InlineImage, crop: CropInsets): InlineImag
 		pictureFill: { ...image.pictureFill, crop: next },
 	};
 }
+
+/**
+ * Word's Crop > Aspect Ratio: crops what shows to the largest centred part of `width:height`,
+ * keeping the picture's scale (the shown size shrinks on the cut axis).
+ */
+export function cropPictureToAspect(
+	image: InlineImage,
+	width: number,
+	height: number,
+): InlineImage {
+	if (!(width > 0 && height > 0)) throw new RangeError('An aspect ratio needs two positive sides.');
+	const crop = pictureCropOf(image);
+	const whole = uncroppedPictureSize(image);
+	const target = width / height;
+	const shown = image.widthPx / Math.max(1e-9, image.heightPx);
+	const next = { ...crop };
+	if (shown > target) {
+		const cut = (image.widthPx - image.heightPx * target) / whole.widthPx / 2;
+		next.cropLeft += cut;
+		next.cropRight += cut;
+	} else if (shown < target) {
+		const cut = (image.heightPx - image.widthPx / target) / whole.heightPx / 2;
+		next.cropTop += cut;
+		next.cropBottom += cut;
+	}
+	return setPictureCrop(image, next);
+}
+
+/**
+ * Word's Crop to Shape: the picture's outline becomes the preset shape (`pic:spPr/a:prstGeom`);
+ * `rect` gives back the plain rectangle. The crop and size are unchanged.
+ */
+export function setPictureShape(image: InlineImage, preset: string): InlineImage {
+	if (image.vmlFloat) throw new Error('Cropping is unavailable for legacy VML pictures.');
+	if (!image.pictureFill) throw new Error('Only a picture can be cropped.');
+	const { geometry: _old, ...rest } = image;
+	return preset === 'rect' ? rest : { ...rest, geometry: { preset } };
+}

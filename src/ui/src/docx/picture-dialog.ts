@@ -69,6 +69,16 @@ export function createPictureDialog(getView: () => EditorView | undefined): Pict
 		row(cropField('cropTop', 'Top'), cropField('cropBottom', 'Bottom')),
 	);
 	cropSet.classList.add('dve-picture-crop');
+	// Layout > Size's "Crop from": the same insets as lengths of the whole picture at its scale.
+	const lengths = new Map(CROP_SIDES.map(([side]) => [side, numberInput(-100, 100, 0.01)]));
+	const lengthField = (side: keyof CropInsets, label: string) =>
+		labelled(label, lengths.get(side)!);
+	const lengthSet = fieldset(
+		'Crop from (in)',
+		row(lengthField('cropLeft', 'Left'), lengthField('cropRight', 'Right')),
+		row(lengthField('cropTop', 'Top'), lengthField('cropBottom', 'Bottom')),
+	);
+	lengthSet.classList.add('dve-picture-crop-length');
 	const message = document.createElement('p');
 	message.setAttribute('role', 'alert');
 	const cancel = document.createElement('button');
@@ -79,7 +89,7 @@ export function createPictureDialog(getView: () => EditorView | undefined): Pict
 	apply.className = 'dve-dialog-primary';
 	apply.textContent = 'OK';
 	const actions = dialogActions(cancel, apply);
-	element.append(labelled('Alt text', alt), sizes, lockLabel, cropSet, message, actions);
+	element.append(labelled('Alt text', alt), sizes, lockLabel, cropSet, lengthSet, message, actions);
 
 	let locale: EditorLocale = 'en';
 	let position = -1;
@@ -118,18 +128,33 @@ export function createPictureDialog(getView: () => EditorView | undefined): Pict
 		if (lock.checked && Number(height.value) > 0)
 			width.value = String(Math.round(Number(height.value) / ratio));
 	});
-	// Cropping keeps the picture's scale, so the shown size follows the crop as Word's does.
-	for (const input of crops.values())
-		input.addEventListener('input', () => {
-			if (cropSet.disabled) return;
-			const crop = validate() && readCrop();
-			if (!crop) return;
-			const shownWidth = whole.widthPx * (1 - crop.cropLeft - crop.cropRight);
-			const shownHeight = whole.heightPx * (1 - crop.cropTop - crop.cropBottom);
-			width.value = String(Math.max(16, Math.round(shownWidth)));
-			height.value = String(Math.max(16, Math.round(shownHeight)));
-			ratio = shownHeight / Math.max(1, shownWidth);
+	const axis = (side: keyof CropInsets) =>
+		side === 'cropLeft' || side === 'cropRight' ? whole.widthPx : whole.heightPx;
+	const showLengths = () => {
+		for (const [side] of CROP_SIDES)
+			lengths.get(side)!.value = String(
+				+(((Number(crops.get(side)!.value) || 0) / 100) * (axis(side) / 96)).toFixed(2),
+			);
+	};
+	for (const [side] of CROP_SIDES)
+		lengths.get(side)!.addEventListener('input', () => {
+			const inches = Number(lengths.get(side)!.value) || 0;
+			crops.get(side)!.value = percent((inches * 96) / Math.max(1, axis(side)));
+			cropChange(side);
 		});
+	// Cropping keeps the picture's scale, so the shown size follows the crop as Word's does.
+	const cropChange = (lengthSide?: keyof CropInsets) => {
+		if (cropSet.disabled) return;
+		if (!lengthSide) showLengths();
+		const crop = validate() && readCrop();
+		if (!crop) return;
+		const shownWidth = whole.widthPx * (1 - crop.cropLeft - crop.cropRight);
+		const shownHeight = whole.heightPx * (1 - crop.cropTop - crop.cropBottom);
+		width.value = String(Math.max(16, Math.round(shownWidth)));
+		height.value = String(Math.max(16, Math.round(shownHeight)));
+		ratio = shownHeight / Math.max(1, shownWidth);
+	};
+	for (const input of crops.values()) input.addEventListener('input', () => cropChange());
 	const close = () => {
 		setDialogOpen(element, false);
 		focusView(getView());
@@ -179,13 +204,14 @@ export function createPictureDialog(getView: () => EditorView | undefined): Pict
 			width.value = String(Math.round(node.attrs.widthPx));
 			height.value = String(Math.round(node.attrs.heightPx));
 			// Only a real picture has a source rectangle to crop.
-			cropSet.hidden = !isPictureNode(node);
-			cropSet.disabled = alt.disabled = node.attrs.vmlFloat === true;
+			cropSet.hidden = lengthSet.hidden = !isPictureNode(node);
+			cropSet.disabled = lengthSet.disabled = alt.disabled = node.attrs.vmlFloat === true;
 			updateLegacyDescriptions();
 			const picture = pictureOf(node);
 			initialCrop = pictureCropOf(picture);
 			whole = uncroppedPictureSize(picture);
 			for (const [side] of CROP_SIDES) crops.get(side)!.value = percent(initialCrop[side]);
+			showLengths();
 			validate();
 			setDialogOpen(element, true);
 			const initial = cropSet.disabled

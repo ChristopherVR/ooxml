@@ -15,7 +15,7 @@ import { frNavigation } from './navigation';
 import { frDropCap } from './drop-cap';
 import { frFindStories } from './find-stories';
 import { frPasteOptions } from './paste-options';
-import { frPicture } from './picture';
+import { aspectRatioLabels, frPicture } from './picture';
 import { frPictureWatermark } from './picture-watermark';
 import { frConvertNotes } from './convert-notes';
 import { frDocumentInspector } from './document-inspector';
@@ -48,6 +48,7 @@ export const fr: BaseLocaleStrings = {
 	...frFindStories,
 	...frPasteOptions,
 	...frPicture,
+	...aspectRatioLabels,
 	...frPictureWatermark,
 	...frConvertNotes,
 	...frDocumentInspector,

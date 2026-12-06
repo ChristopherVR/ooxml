@@ -1,4 +1,7 @@
 import { pageAnchorPlugin } from './page-anchor-plugin';
+import { endCropMode, isCropping, startCropMode } from './picture-crop-mode';
+import { openShapePicker } from './shape-picker';
+import { closeRibbonPopover } from './ribbon-popover';
 import { applyParagraphFormat } from './paragraph-format';
 import { createRuler } from './ruler';
 import { syncRuler } from './ruler-sync';
@@ -30,9 +33,11 @@ import {
 } from './picture-commands';
 import { applyPictureBulletList } from './list-commands';
 import {
+	cropPictureToAspectAt,
 	pictureOf,
 	selectedPicturePos,
 	setGraphicsFillAt,
+	setPictureShapeAt,
 	setPictureWrap,
 } from './picture-format-commands';
 import { pictureClipboardPlugin } from './picture-drop';
@@ -200,8 +205,31 @@ export class InsertController {
 		} else if (action.type === 'picture') {
 			const pos = view && selectedPicturePos(view.state);
 			if (!view || !editable || pos === undefined) return true;
-			if (action.key === 'crop') this.pictureDialog.open(pos, 'crop');
-			else if (action.key === 'graphicsFill') void this.graphicsFill(view, pos);
+			if (action.key === 'crop') {
+				// Crop toggles Word's crop handles; with no frame on screen it opens the crop fields.
+				if (isCropping(pos)) endCropMode();
+				else if (!startCropMode(view, pos)) this.pictureDialog.open(pos, 'crop');
+			} else if (action.key === 'cropToShape') {
+				endCropMode();
+				const anchor = this.host
+					.toolbar()
+					?.querySelector<HTMLElement>(
+						'[data-localearialabel="Crop to Shape"], [aria-label="Crop to Shape"]',
+					);
+				if (anchor)
+					openShapePicker(
+						anchor,
+						(preset) => {
+							setPictureShapeAt(view, pos, preset);
+							focusView(view);
+						},
+						closeRibbonPopover,
+					);
+			} else if (action.key === 'aspectRatio') {
+				endCropMode();
+				cropPictureToAspectAt(view, pos, action.value);
+				focusView(view);
+			} else if (action.key === 'graphicsFill') void this.graphicsFill(view, pos);
 			else {
 				setPictureWrap(view, action.value as DrawingWrap);
 				focusView(view);
@@ -298,6 +326,7 @@ export class InsertController {
 
 	reset(): void {
 		this.shapeTool.disarm();
+		endCropMode();
 		this.pendingMedia.clear();
 		this.smartArt.reset();
 		this.equations.reset();
