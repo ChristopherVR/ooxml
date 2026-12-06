@@ -1,11 +1,9 @@
 <script lang="ts">
-	import ArrangeHomeStrip from './ArrangeHomeStrip.svelte';
 	/**
-	 * ArrangeExtras: the multi-select-aware half of the Home tab's Arrange group,
-	 * all shared elements: the align / distribute strip, the labelled Format
-	 * Painter, the flip strip and the shape extras (Group, Ungroup, Merge Shapes,
-	 * Crop and outline width). Z-order, Duplicate and Delete are further shared
-	 * strips composed in `HomeTab`. Reads `editor.selectedElements`/`selection`
+	 * ArrangeExtras: the multi-select-aware shape extras of the Arrange group
+	 * (Group, Ungroup, Merge Shapes, Crop and outline width), a shared element.
+	 * The align, flip and order strips are composed beside it in `ContextualTab`;
+	 * drawing align and flip here too showed both strips twice. Reads `editor.selectedElements`/`selection`
 	 * and routes every mutation through `EditorState`.
 	 */
 	import {
@@ -84,8 +82,6 @@
 </script>
 
 <div class="pptx-svelte-arrangex" data-pptx-chrome="control-fragment" role="group" aria-label={t('pptx.ribbon.arrange')}>
-	<ArrangeHomeStrip {editor} strip="align" />
-	<ArrangeHomeStrip {editor} strip="flip" />
 	<pptx-ui-ribbon-home-arrange-shape state={shape} onhome-request={requestShape}></pptx-ui-ribbon-home-arrange-shape>
 </div>
 
