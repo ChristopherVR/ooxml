@@ -44,7 +44,70 @@ const std = (source: string, name = 'Module1'): VbaRunModule => ({
 const str = (v: string): VbaWireValue => ({ t: 'string', v });
 const CRLF = String.fromCharCode(13, 10);
 
+function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+	let resolve!: (value: T) => void;
+	const promise = new Promise<T>((done) => {
+		resolve = done;
+	});
+	return { promise, resolve };
+}
+
 describe('VbaRunner with the Worker session', () => {
+	it('terminates a channel that starts after its session has closed', async () => {
+		let terminated = false;
+		const start = deferred<VbaWorkerChannel>();
+		const r = runner({ start: () => start.promise });
+		const load = r.load({ modules: [] });
+		const queued = r.run('Main');
+		const completion = Promise.allSettled([load, queued]);
+		await Promise.resolve();
+		r.dispose();
+		start.resolve({
+			postMessage: () => undefined,
+			onMessage: () => () => undefined,
+			terminate: () => {
+				terminated = true;
+			},
+		});
+		expect((await completion).map(({ status }) => status)).toEqual(['rejected', 'rejected']);
+		expect(terminated).toBe(true);
+	});
+
+	it('enforces the wall deadline while a dialog is open', async () => {
+		const prompt = deferred<AbortSignal>();
+		const timers = new Map<number, () => void>();
+		const r = runner({
+			limits: { maxMillis: 1000, maxWallMillis: 10_000, graceMillis: 10 },
+			timers: {
+				now: () => 0,
+				setTimeout: (callback, millis) => {
+					timers.set(millis, callback);
+					return millis;
+				},
+				clearTimeout: (millis) => {
+					if (typeof millis === 'number') timers.delete(millis);
+				},
+			},
+			ui: {
+				msgBox: (_message, _buttons, _title, signal) => {
+					prompt.resolve(signal);
+					return new Promise((resolve) =>
+						signal.addEventListener('abort', () => resolve(0), { once: true }),
+					);
+				},
+				inputBox: () => null,
+			},
+		});
+		await r.load({ modules: [std('Sub M()\r\nMsgBox "Wait"\r\nEnd Sub\r\n')] });
+		const result = r.run('M');
+		const signal = await prompt.promise;
+		const wallTimeout = timers.get(10_010);
+		if (!wallTimeout) throw new Error('The dialog paused the wall deadline');
+		wallTimeout();
+		expect(await result).toMatchObject({ status: 'stopped', ok: false });
+		expect(signal.aborted).toBe(true);
+	});
+
 	it('loads, lists procedures and runs a function with arguments', async () => {
 		const r = runner();
 		const loaded = await r.load({

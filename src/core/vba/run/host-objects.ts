@@ -105,6 +105,8 @@ export class VbaHostObjects {
 	async dispatch(request: VbaHostRequest): Promise<VbaWireValue | undefined> {
 		const object = this.#objects.get(request.object);
 		if (!object) throw new VbaHostError(424, 'Object required');
+		for (const arg of request.args) this.#checked(arg);
+		this.#checked(request.value);
 		const { entry, handler } = object;
 		if (request.op === 'enumerate') {
 			if (!entry.cls.enumerable || !handler.enumerate) throw new VbaHostError(438);
@@ -149,8 +151,11 @@ export class VbaHostObjects {
 
 	/** A handler's result: objects it returns must be live objects of this session. */
 	#checked<T extends VbaWireValue | undefined>(value: T): T {
-		if (value?.t === 'object' && value.id !== null && !this.#objects.has(value.id))
-			throw new VbaHostError(424, 'The application returned an object it never added.');
+		if (value?.t === 'object' && value.id !== null) {
+			const objectClass = this.#objects.get(value.id)?.entry.cls.name;
+			if (!objectClass || objectClass.toLowerCase() !== value.class?.toLowerCase())
+				throw new VbaHostError(424, 'Object required');
+		}
 		if (value?.t === 'array') for (const item of value.items) this.#checked(item);
 		return value;
 	}

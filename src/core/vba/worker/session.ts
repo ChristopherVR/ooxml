@@ -354,7 +354,12 @@ function failure(error: unknown): VbaRunResult {
 export function startVbaWorker(endpoint: VbaWorkerEndpoint): void {
 	const session = new WorkerSession(endpoint);
 	endpoint.addEventListener('message', (event) => {
-		void session.receive(event.data);
+		void session.receive(event.data).catch(() => {
+			endpoint.postMessage({
+				type: 'fault',
+				message: 'The macro Worker could not complete the request.',
+			});
+		});
 	});
 	endpoint.start?.();
 	endpoint.postMessage({ type: 'ready', protocol: VBA_RUN_PROTOCOL });

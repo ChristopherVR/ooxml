@@ -131,7 +131,7 @@ instances, `Collection`) and user-defined types cannot be passed to the product 
 | --------------- | --------- | ------------------------------------------------------------------------------- |
 | `maxSteps`      | 1 billion | the interpreter (`limit`)                                                       |
 | `maxMillis`     | 30 s      | the Worker, compute time only: waits for MsgBox and InputBox excluded           |
-| `maxWallMillis` | 30 min    | the interpreter, waits included                                                 |
+| `maxWallMillis` | 30 min    | the interpreter and a separate page deadline, including dialog waits           |
 | `maxCallDepth`  | 1000      | the interpreter (error 28, Out of stack space)                                  |
 | `graceMillis`   | 2 s       | the page: past `maxMillis` by this, or this after a cancel, it stops the Worker |
 | `maxDebugChars` | 1 MiB     | the Worker: Debug.Print text past it is dropped with a note                     |

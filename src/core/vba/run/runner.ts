@@ -96,6 +96,7 @@ export class VbaRunner {
 	readonly limits: VbaRunLimits;
 	readonly #options: VbaRunnerOptions;
 	readonly #deadline: Deadline;
+	readonly #wallDeadline: Deadline;
 	#channel: VbaWorkerChannel | undefined;
 	#unsubscribe: (() => void) | undefined;
 	#program: VbaLoadRequest | undefined;
@@ -109,12 +110,16 @@ export class VbaRunner {
 	#ready: { resolve: () => void; reject: (e: unknown) => void } | undefined;
 	/** Aborted when the run in progress ends: open dialogs close. */
 	#runEnded = new AbortController();
+	#running = false;
+	#answering = false;
 	#disposed = false;
 
 	constructor(options: VbaRunnerOptions) {
 		this.#options = options;
 		this.limits = { ...DEFAULT_VBA_RUN_LIMITS, ...options.limits };
-		this.#deadline = new Deadline(options.timers ?? SYSTEM_TIMERS, (reason) => this.#stop(reason));
+		const timers = options.timers ?? SYSTEM_TIMERS;
+		this.#deadline = new Deadline(timers, (reason) => this.#stop(reason));
+		this.#wallDeadline = new Deadline(timers, (reason) => this.#stop(reason));
 	}
 
 	/** True while a run, event or Immediate statement is in progress. */
@@ -187,7 +192,8 @@ export class VbaRunner {
 
 	/** Asks the running macro to stop; its Worker is stopped if it has not within `graceMillis`. */
 	cancel(): void {
-		if (!this.#channel || !this.busy) return;
+		if (!this.#channel || !this.#running || this.#runEnded.signal.aborted) return;
+		this.#runEnded.abort();
 		this.#channel.postMessage({ type: 'cancel' });
 		this.#deadline.reset();
 		this.#deadline.start(
@@ -206,7 +212,10 @@ export class VbaRunner {
 
 	#serial<T>(work: () => Promise<T>): Promise<T> {
 		if (this.#disposed) return Promise.reject(new Error('The macro session was closed.'));
-		const next = this.#queue.then(work, work);
+		const next = this.#queue.then(() => {
+			if (this.#disposed) throw new StoppedError('The macro session was closed.');
+			return work();
+		});
 		this.#queue = next.catch(() => undefined);
 		return next;
 	}
@@ -244,6 +253,10 @@ export class VbaRunner {
 
 	async #startWorker(): Promise<void> {
 		const channel = await this.#options.start();
+		if (this.#disposed) {
+			channel.terminate();
+			throw new StoppedError('The macro session was closed.');
+		}
 		this.#channel = channel;
 		const ready = new Promise<void>((resolve, reject) => {
 			this.#ready = { resolve, reject };
@@ -268,7 +281,10 @@ export class VbaRunner {
 		const channel = this.#channel;
 		if (!channel) throw new StoppedError('The macro Worker is not running.');
 		this.#runEnded = new AbortController();
+		this.#running =
+			message.type === 'run' || message.type === 'event' || message.type === 'immediate';
 		this.#deadline.start(this.limits.maxMillis + this.limits.graceMillis, TIME_LIMIT);
+		this.#wallDeadline.start(this.limits.maxWallMillis + this.limits.graceMillis, TIME_LIMIT);
 		try {
 			return await new Promise<Answer>((resolve, reject) => {
 				this.#pending.set(message.id, { resolve, reject });
@@ -282,8 +298,11 @@ export class VbaRunner {
 				result: { status: 'stopped', ok: false, message: error.message },
 			};
 		} finally {
+			this.#running = false;
+			this.#answering = false;
 			this.#pending.delete(message.id);
 			this.#deadline.reset();
+			this.#wallDeadline.reset();
 			this.#runEnded.abort();
 		}
 	}
@@ -305,13 +324,19 @@ export class VbaRunner {
 				this.#ready = undefined;
 				return;
 			case 'loaded':
-			case 'result':
-				this.#pending.get(message.id)?.resolve(message);
+			case 'result': {
+				const pending = this.#pending.get(message.id);
+				if (pending) {
+					this.#running = false;
+					pending.resolve(message);
+				}
 				return;
+			}
 			case 'debug':
-				this.#options.debug?.(message.text);
+				if (this.#running && !this.#runEnded.signal.aborted) this.#options.debug?.(message.text);
 				return;
 			case 'host': {
+				if (!this.#acceptCall()) return;
 				const { type: _type, call, ...request } = message;
 				void this.#answer(channel, call, () => {
 					const objects = this.#options.objects;
@@ -321,11 +346,21 @@ export class VbaRunner {
 				return;
 			}
 			case 'ui':
-				void this.#answerUi(channel, message.call, message);
+				if (this.#acceptCall()) void this.#answerUi(channel, message.call, message);
 				return;
 			case 'fault':
 				this.#stop(`The macro Worker failed: ${message.message}`);
 		}
+	}
+
+	#acceptCall(): boolean {
+		if (!this.#running || this.#runEnded.signal.aborted) return false;
+		if (this.#answering) {
+			this.#stop('The macro Worker sent another request before its previous request completed.');
+			return false;
+		}
+		this.#answering = true;
+		return true;
 	}
 
 	async #answerUi(channel: VbaWorkerChannel, call: number, request: VbaUiRequest): Promise<void> {
@@ -357,6 +392,7 @@ export class VbaRunner {
 		call: number,
 		work: () => Promise<VbaWireValue | undefined>,
 	): Promise<void> {
+		const signal = this.#runEnded.signal;
 		let reply: VbaPageMessage;
 		try {
 			const value = await work();
@@ -382,12 +418,22 @@ export class VbaRunner {
 								error: { number: 440, description: 'Automation error' },
 							};
 		}
-		if (channel === this.#channel) channel.postMessage(reply);
+		if (channel === this.#channel && !signal.aborted) {
+			this.#answering = false;
+			try {
+				channel.postMessage(reply);
+			} catch {
+				this.#stop('The macro Worker could not receive the application response.');
+			}
+		}
 	}
 
 	/** Stops the Worker; what waits on it ends as `stopped`, and the next run starts another. */
 	#stop(reason: string): void {
 		this.#deadline.reset();
+		this.#wallDeadline.reset();
+		this.#running = false;
+		this.#answering = false;
 		this.#unsubscribe?.();
 		this.#unsubscribe = undefined;
 		this.#channel?.terminate();
