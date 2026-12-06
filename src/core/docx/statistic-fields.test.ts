@@ -36,7 +36,7 @@ describe("Word's word and character counts", () => {
 		['hello,world and more', 3, 18],
 		['one - two', 3, 7],
 		['one – two', 2, 7],
-		['a — b', 2, 3],
+		['a — b', 2, 3], // em-dash: intended
 		['a • b', 2, 3],
 		['a & b', 3, 3],
 		['12 345 6.5', 3, 8],
