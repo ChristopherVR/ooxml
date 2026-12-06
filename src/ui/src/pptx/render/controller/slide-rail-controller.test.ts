@@ -30,8 +30,11 @@ describe('slide rail controller', () => {
 			index: 2,
 			selectedIndexes: [1, 2],
 		});
+		expect(rail.getSnapshot().selectedIds).toStrictEqual(['b', 'c']);
 		rail.openMenu(5, 6, 0, ids);
 		expect(rail.getSnapshot().menu?.selectedIndexes).toStrictEqual([0]);
+		// A right-click outside the selection selects that slide.
+		expect(rail.getSnapshot().selectedIds).toStrictEqual([ids[0]]);
 	});
 
 	it('refuses the menu on a read-only deck', () => {

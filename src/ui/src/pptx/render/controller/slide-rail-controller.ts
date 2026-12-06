@@ -124,9 +124,16 @@ export function createSlideRailController(deps: SlideRailControllerDeps): SlideR
 				return false;
 			}
 			const current = store.getSnapshot();
-			const ids = current.selectedIds.includes(slideId) ? current.selectedIds : [slideId];
+			const inside = current.selectedIds.includes(slideId);
+			const ids = inside ? current.selectedIds : [slideId];
 			const selectedIndexes = ids.map((id) => orderedIds.indexOf(id)).filter((i) => i !== -1);
-			store.set({ ...current, menu: { x, y, index, selectedIndexes } });
+			// A right-click outside the selection selects that slide, as in PowerPoint.
+			store.set({
+				...current,
+				selectedIds: [...ids],
+				anchorId: inside ? current.anchorId : slideId,
+				menu: { x, y, index, selectedIndexes },
+			});
 			return true;
 		},
 		closeMenu,
