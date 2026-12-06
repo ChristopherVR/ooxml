@@ -32,20 +32,25 @@ const rowWidth = (table: LayoutTableBox) =>
 
 describe('table report fixtures', () => {
 	it.each(['t02-autofit-12-colonnes', 't03-mots-insecables'])(
-		'widens the auto-fit table of %s to fit its longest unbreakable words, as Word 16 does (#591)',
+		'keeps the auto-fit table of %s inside the text column and its legacy cell margins, as Word 16 does (#591)',
 		async (name) => {
 			const result = layoutDocumentModel(await load(name), createFakeMeasurer());
 			const [placed] = tables(result);
 			expect(placed).toBeDefined();
 			const { column, table } = placed!;
-			expect((table.xPx ?? 0) + rowWidth(table)).toBeGreaterThan(column.widthPx);
+			// The legacy cell margins (108 twips) reach past both edges of the text column.
+			const right = (table.xPx ?? 0) + rowWidth(table);
+			expect(right).toBeGreaterThan(column.widthPx);
+			expect(right).toBeLessThanOrEqual(column.widthPx + 108 / 15 + 0.5);
 		},
 	);
 
-	it('keeps the unbreakable IBAN token of t03 on one line in its auto-fit cell, as Word 16 does (#591)', async () => {
+	it('breaks the unbreakable IBAN token of t03 inside its auto-fit cell, as Word 16 does (#591)', async () => {
 		const result = layoutDocumentModel(await load('t03-mots-insecables'), createFakeMeasurer());
 		const { table } = tables(result)[0]!;
-		expect(table.rows[2]!.cells[1]!.reduce((lines, p) => lines + p.lines.length, 0)).toBe(1);
+		expect(
+			table.rows[2]!.cells[1]!.reduce((lines, p) => lines + p.lines.length, 0),
+		).toBeGreaterThan(1);
 	});
 
 	it('resolves Table Grid borders for the header and footer tables of t10 (#321)', async () => {

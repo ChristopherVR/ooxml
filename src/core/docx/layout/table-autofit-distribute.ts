@@ -8,6 +8,8 @@ export interface AutofitColumn {
 	preferredPx?: number;
 	/** The largest preferred percentage (`w:tcW` pct) as a fraction of the table width. */
 	preferredFraction?: number;
+	/** The widest left plus right cell margin in the column (part of `minPx`). */
+	marginPx?: number;
 }
 
 export interface AutofitTarget {
@@ -20,6 +22,11 @@ export interface AutofitTarget {
 	 * from `availablePx`: under the legacy cell margins, both outer cell margins of the text column.
 	 */
 	percentRoomPx?: number;
+	/**
+	 * Room the columns' longest words may not push the table past: Word breaks the words instead
+	 * (absent when the table's own width reaches the text column, where the words widen it).
+	 */
+	wrapWithinPx?: number;
 }
 
 const toTwips = (px: number) => Math.round(px * 15);
@@ -81,6 +88,21 @@ function percentTableWidth(
 	return Math.min(available, need);
 }
 
+/**
+ * Columns whose longest words do not fit the room: Word keeps each column's cell margins and
+ * shares the rest in proportion to those words (measured, `table-word-layout` q17-q19).
+ */
+function breakWords(min: number[], margins: number[], room: number): number[] {
+	const content = min.map((value, index) => Math.max(0, value - margins[index]!));
+	const total = content.reduce((acc, value) => acc + value, 0);
+	const left = Math.max(0, room - margins.reduce((acc, value) => acc + value, 0));
+	return roundToTotal(
+		content.map(
+			(value, index) => margins[index]! + (total > 0 ? (left * value) / total : left / min.length),
+		),
+	);
+}
+
 /** Column widths in whole twips. */
 export function distributeColumns(columns: AutofitColumn[], target: AutofitTarget): number[] {
 	if (!columns.length) return [];
@@ -132,7 +154,16 @@ export function distributeColumns(columns: AutofitColumn[], target: AutofitTarge
 	const limit = tableWidth ?? available;
 	// A preferred table width below the content minimum gives way to the minimum: Word widens
 	// auto-fit columns to their longest unbreakable word (or noWrap line), even past margins (#591, #592).
-	if (sum(min) >= limit) return roundToTotal(min);
+	if (sum(min) >= limit) {
+		const ceiling = target.wrapWithinPx === undefined ? undefined : toTwips(target.wrapWithinPx);
+		if (ceiling !== undefined && sum(min) > ceiling)
+			return breakWords(
+				min,
+				columns.map((column) => toTwips(column.marginPx ?? 0)),
+				ceiling,
+			);
+		return roundToTotal(min);
+	}
 	if (sum(max) <= limit) {
 		if (tableWidth === undefined) return roundToTotal(max);
 		// A table wider than its content grows the automatic columns in proportion to their

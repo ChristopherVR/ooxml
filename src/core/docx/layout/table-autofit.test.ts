@@ -234,23 +234,32 @@ describe('resolveTableAutofit', () => {
 		]);
 	});
 
-	it('widens an auto-fit column to its longest unbreakable word, even past the text column (#591)', () => {
+	// Word 16 (`table-word-layout` q01-q19, z591-z594): an automatic-width table breaks words that
+	// do not fit the text column, sharing the room beyond the cell margins in proportion to the
+	// longest words; only a table whose own width reaches the text column widens to them (#591).
+	it('breaks unbreakable words inside the text column, in proportion to them (#591)', () => {
 		const char = ((11 * 96) / 72) * (1229 / 2048);
 		const longWord = 'https://example.com/a/very/long/unbroken/address';
 		const resolved = resolveTableAutofit(table([longWord, 'xy']), 20 * char, courier);
 		const cells = resolved.rows[0]!.cells;
-		expect(cells[0]!.widthPx!).toBeGreaterThanOrEqual(longWord.length * char - 0.07);
-		expect(Math.abs(cells[1]!.widthPx! - 2 * char)).toBeLessThan(0.07);
-		expect(resolved.widthPx!).toBeGreaterThan(20 * char);
+		expect(resolved.widthPx!).toBeCloseTo(20 * char, 1);
+		const content = (cell: (typeof cells)[number]) => cell.widthPx! - 2 * padding.left;
+		expect(content(cells[0]!) / content(cells[1]!)).toBeCloseTo(longWord.length / 2, 0);
 	});
 
-	it('widens many narrow columns to their longest words rather than breaking them (#591)', () => {
+	it('keeps many narrow columns inside the text column rather than widening it (#591)', () => {
+		const words = Array.from({ length: 12 }, (_, index) => `Colonne${index + 1}`);
+		const resolved = resolveTableAutofit(table(words), 600, courier);
+		expect(resolved.widthPx!).toBeCloseTo(600, 1);
+	});
+
+	it('widens to the longest words a table whose own width reaches the text column (#591)', () => {
 		const words = Array.from({ length: 12 }, (_, index) => `Colonne${index + 1}`);
 		const char = ((11 * 96) / 72) * (1229 / 2048);
-		const resolved = resolveTableAutofit(table(words), 600, courier);
-		const widths = resolved.rows[0]!.cells.map((cell) => cell.widthPx!);
+		const source = { ...table(words), autofit: { columns: 12, widthPx: 600 } };
+		const resolved = resolveTableAutofit(source, 600, courier);
 		expect(resolved.widthPx!).toBeGreaterThan(600);
-		expect(widths[0]!).toBeGreaterThanOrEqual(words[0]!.length * char - 0.07);
+		expect(resolved.rows[0]!.cells[0]!.widthPx!).toBeGreaterThanOrEqual(words[0]!.length * char);
 	});
 
 	it('lets a preferred table width below the minimum give way to the minimum', () => {

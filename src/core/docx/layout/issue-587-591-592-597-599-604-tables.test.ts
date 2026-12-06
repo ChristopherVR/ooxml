@@ -82,24 +82,24 @@ describe('table margins, auto-fit, noWrap, borders, banding, and cell spacing (#
 		});
 		const autoNoWrap = resolveTableAutofit(
 			adaptDocumentModel(minimalModel([makeTable(true)])).sections[0]!.blocks[0] as LayoutTable,
-			100,
+			400,
 			measurer,
 		);
 		const autoWrap = resolveTableAutofit(
 			adaptDocumentModel(minimalModel([makeTable(false)])).sections[0]!.blocks[0] as LayoutTable,
-			100,
+			400,
 			measurer,
 		);
 		const fixedNoWrap = resolveTableAutofit(
 			adaptDocumentModel(minimalModel([makeTable(true, twips(600))])).sections[0]!
 				.blocks[0] as LayoutTable,
-			100,
+			400,
 			measurer,
 		);
 		const fixedWrap = resolveTableAutofit(
 			adaptDocumentModel(minimalModel([makeTable(false, twips(600))])).sections[0]!
 				.blocks[0] as LayoutTable,
-			100,
+			400,
 			measurer,
 		);
 		expect(autoNoWrap.widthPx!).toBeGreaterThan(autoWrap.widthPx!);

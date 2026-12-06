@@ -276,3 +276,37 @@ def vmerge_rows(spans, lines, label='M'):
 write('p32-vmerge-carry-and-grow', table(short_rows(42) + vmerge_rows(4, 25) + short_rows(3, 's')))
 write('p33-vmerge-with-header', table([HEADER] + short_rows(41) + vmerge_rows(10, 5) + short_rows(3, 's')))
 write('p34-vmerge-shaded-middle', table(short_rows(43) + [row([cell('x'), cell([f'N line {k}' for k in range(1, 9)], tcpr='<w:vMerge w:val="restart"/><w:shd w:val="clear" w:color="auto" w:fill="FFFF00"/>'), cell('y')])] + [row([cell(f'w{i} a'), cell('', tcpr='<w:vMerge/><w:shd w:val="clear" w:color="auto" w:fill="FFFF00"/>'), cell(f'w{i} c')]) for i in range(2, 7)] + short_rows(2, 's')))
+# AutoFit tables whose longest words do not fit the text column
+def wide_words(n, tcw=0, jc=''):
+    def c(i):
+        cl = cell(f'w{i} ' + 'x' * n, tcw if tcw else 0)
+        return cl if tcw else cl.replace('w:w="0" w:type="dxa"', 'w:w="0" w:type="auto"')
+    t = table([row([c(i) for i in range(3)])], grid=(3120,) * 3).replace('<w:tblLayout w:type="fixed"/>', '')
+    return t.replace('<w:tblW w:w="0" w:type="auto"/>', '<w:tblW w:w="0" w:type="auto"/>' + (f'<w:jc w:val="{jc}"/>' if jc else ''))
+write('q01-words-past-margin', wide_words(32))
+write('q02-words-past-paper', wide_words(38))
+write('q03-words-centred', wide_words(38, jc='center'))
+write('q04-words-60-auto', wide_words(60))
+write('q05-words-32-tcw', wide_words(32, 5000))
+write('q06-words-25', wide_words(25))
+write('q07-words-45', wide_words(45))
+write('q08-words-tblw-dxa', wide_words(32).replace('<w:tblW w:w="0" w:type="auto"/>', '<w:tblW w:w="9360" w:type="dxa"/>'))
+write('q09-words-tblw-dxa-tcw', wide_words(32, 3120).replace('<w:tblW w:w="0" w:type="auto"/>', '<w:tblW w:w="9360" w:type="dxa"/>'))
+write('q10-words-tblw-pct', wide_words(32).replace('<w:tblW w:w="0" w:type="auto"/>', '<w:tblW w:w="5000" w:type="pct"/>'))
+write('q11-words-tcw-3120', wide_words(32, 3120))
+write('q12-eight-words', table([row([cell('Consectetur', 1134) for _ in range(8)])], grid=(1134,) * 8).replace('<w:tblLayout w:type="fixed"/>', ''))
+write('q13-eight-words-tblw', table([row([cell('Consectetur', 1134) for _ in range(8)])], grid=(1134,) * 8).replace('<w:tblLayout w:type="fixed"/>', '').replace('<w:tblW w:w="0" w:type="auto"/>', '<w:tblW w:w="9072" w:type="dxa"/>'))
+write('q14-eight-words-tblw-centre', table([row([cell('Consectetur', 1134) for _ in range(8)])], grid=(1134,) * 8).replace('<w:tblLayout w:type="fixed"/>', '').replace('<w:tblW w:w="0" w:type="auto"/>', '<w:tblW w:w="9072" w:type="dxa"/><w:jc w:val="center"/>'))
+write('q15-eight-words-tblw-9360', table([row([cell('Consectetur', 1134) for _ in range(8)])], grid=(1134,) * 8).replace('<w:tblLayout w:type="fixed"/>', '').replace('<w:tblW w:w="0" w:type="auto"/>', '<w:tblW w:w="9360" w:type="dxa"/>'))
+write('q16-words-38-tblw-dxa', wide_words(38).replace('<w:tblW w:w="0" w:type="auto"/>', '<w:tblW w:w="9360" w:type="dxa"/>'))
+def autofit(rows, grid, tblw='<w:tblW w:w="0" w:type="auto"/>', post=''):
+    return table(rows, grid=grid, post=post).replace('<w:tblLayout w:type="fixed"/>', '').replace('<w:tblW w:w="0" w:type="auto"/>', tblw)
+def acell(text, extra=''):
+    return cell(text, 0).replace('<w:tcW w:w="0" w:type="dxa"/>', '<w:tcW w:w="0" w:type="auto"/>' + extra)
+wide_mar = '<w:tblCellMar><w:left w:w="720" w:type="dxa"/><w:right w:w="720" w:type="dxa"/></w:tblCellMar>'
+write('q17-ratio-wide-margins', autofit([row([acell('x' * 90), acell('x' * 6)])], (4680, 4680), post=wide_mar))
+write('q18-ratio-min-max', autofit([row([acell('x' * 60), acell('z' * 40 + ' yy' * 40)])], (4680, 4680)))
+write('q19-ratio-plain', autofit([row([acell('x' * 90), acell('x' * 12)])], (4680, 4680)))
+write('q20-nowrap-auto', autofit([row([acell('Lorem ipsum dolor sit amet consectetur ' * 2, '<w:noWrap/>'), acell('short')])], (4680, 4680)))
+write('q21-nowrap-over', autofit([row([acell('Lorem ipsum dolor sit amet consectetur adipiscing ' + str(i), '<w:noWrap/>') for i in range(2)])], (4680, 4680)))
+write('q22-nowrap-and-wrap-over', autofit([row([acell('Lorem ipsum dolor sit amet consectetur adipiscing elit sed do', '<w:noWrap/>'), acell('x' * 70)])], (4680, 4680)))

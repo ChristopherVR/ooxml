@@ -107,6 +107,8 @@ function measureColumns(
 				continue;
 			}
 			const column = columns[placed.start]!;
+			const margins = (placed.cell.padding?.left ?? 0) + (placed.cell.padding?.right ?? 0);
+			column.marginPx = Math.max(column.marginPx ?? 0, margins);
 			column.minPx = Math.max(column.minPx, range.minPx);
 			column.maxPx = Math.max(column.maxPx, range.maxPx);
 			const { preferredWidthPx, preferredFraction } = placed.cell;
@@ -260,8 +262,19 @@ export function resolveTableAutofit(
 	const outsideStroke = table.floating
 		? ((firstCell?.borders?.left?.widthPx ?? 0) + (lastCell?.borders?.right?.widthPx ?? 0)) / 2
 		: 0;
+	const room = limit - Math.max(0, table.indentPx ?? 0);
+	// Long words widen only a table whose own width reaches the text column (`table-word-layout`
+	// q01-q16, z591-z594); any other table breaks them inside the text column, which the legacy
+	// cell margins widen on both sides (z602); otherwise the outer half strokes stay inside it (q23).
+	const outerStrokes = autofit.legacyMargins
+		? 0
+		: ((firstCell?.borders?.left?.widthPx ?? 0) + (lastCell?.borders?.right?.widthPx ?? 0)) / 2;
+	const wrapRoom = reference - Math.max(0, table.indentPx ?? 0) - outerStrokes;
+	const wrapWithin =
+		autofit.widthPx !== undefined && autofit.widthPx >= room - TWIP_PX ? undefined : wrapRoom;
 	const widths = distributeColumns(columns, {
-		availablePx: limit - Math.max(0, table.indentPx ?? 0),
+		availablePx: room,
+		...(wrapWithin !== undefined ? { wrapWithinPx: wrapWithin } : {}),
 		percentRoomPx: reference - Math.max(0, table.indentPx ?? 0),
 		...(autofit.widthPx !== undefined
 			? { targetPx: autofit.widthPx }
