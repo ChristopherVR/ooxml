@@ -100,3 +100,18 @@ describe('Page Layout theme commands and galleries', () => {
 		expect(wb.theme.formatScheme).toBeUndefined();
 	});
 });
+
+describe('Scale to Fit', () => {
+	it('greys out Scale while Width or Height fits the sheet to pages', async () => {
+		const { ctx, wb } = makeContext();
+		const { printScalingCommands } = await import('./print-scaling');
+		const byId = new Map(printScalingCommands().map((command) => [command.id, command]));
+		const scale = byId.get('page.scale')!;
+		expect(scale.enabled?.(ctx)).toBe(true);
+		byId.get('page.fit-width')!.run(ctx, '1');
+		expect(wb.sheets[0]!.pageSetup?.fitToWidth).toBe(1);
+		expect(scale.enabled?.(ctx)).toBe(false);
+		byId.get('page.fit-width')!.run(ctx, '0');
+		expect(scale.enabled?.(ctx)).toBe(true);
+	});
+});

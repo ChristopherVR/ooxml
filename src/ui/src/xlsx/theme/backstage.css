@@ -25,9 +25,10 @@
 }
 .xve-backstage-title {
 	margin: 0 0 4px;
-	font-size: 26px;
+	/* Narrow windows shrink the name before it has to break, and then only between words. */
+	font-size: clamp(18px, 2.2vw, 26px);
 	font-weight: 400;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 .xve-backstage-muted {
 	color: var(--muted);

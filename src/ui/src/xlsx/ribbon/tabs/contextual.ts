@@ -64,7 +64,7 @@ export function tableDesignTab(): RibbonTab {
 				label: 'Properties',
 				controls: [
 					{ kind: 'button', command: 'table.name', size: 'small', showLabel: true },
-					{ kind: 'button', command: 'table.resize', size: 'small' },
+					{ kind: 'button', command: 'table.resize', size: 'small', showLabel: true },
 				],
 			},
 			{
@@ -142,6 +142,7 @@ export function slicerTab(): RibbonTab {
 								options: SLICER_COLUMN_OPTIONS,
 								width: 56,
 								editable: true,
+								showLabel: true,
 							},
 							{
 								kind: 'select',
@@ -149,6 +150,7 @@ export function slicerTab(): RibbonTab {
 								options: SLICER_SIZE_CHOICES,
 								width: 64,
 								editable: true,
+								showLabel: true,
 							},
 						],
 					},
@@ -167,6 +169,7 @@ export function slicerTab(): RibbonTab {
 								options: SLICER_SIZE_CHOICES,
 								width: 64,
 								editable: true,
+								showLabel: true,
 							},
 							{
 								kind: 'select',
@@ -174,6 +177,7 @@ export function slicerTab(): RibbonTab {
 								options: SLICER_SIZE_CHOICES,
 								width: 64,
 								editable: true,
+								showLabel: true,
 							},
 						],
 					},

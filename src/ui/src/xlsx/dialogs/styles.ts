@@ -38,6 +38,9 @@ textarea.xve-input { resize: vertical; }
 .xve-fieldset legend { padding: 0 4px; font-weight: 600; }
 .xve-row { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
 .xve-row > * { flex: 1 1 160px; }
+.xve-font-row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 2fr); }
+.xve-font-row > .xve-field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.xve-font-row .xve-input, .xve-font-row select { width: 100%; box-sizing: border-box; }
 .xve-note { margin: 0; color: var(--xve-muted-foreground, var(--office-muted-foreground, #605e5c)); font-size: 12px; }
 .xve-tablist { display: flex; gap: 2px; border-bottom: 1px solid var(--xve-border, var(--office-border, #e1dfdd)); flex-wrap: wrap; }
 .xve-tab { border: 0; background: transparent; color: inherit; font: inherit; padding: 6px 10px; cursor: pointer;

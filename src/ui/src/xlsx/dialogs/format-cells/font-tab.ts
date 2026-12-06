@@ -120,6 +120,8 @@ export function fontTab(init: TabInit): FormatTab {
 				field(ctx, 'Font style:', style),
 				field(ctx, 'Size:', size),
 			);
+	// Excel gives the font name the widest column: names such as "Noto Sans" must show whole.
+	if (!init.dxf) top.classList.add('xve-font-row');
 	const panel = el(ctx, 'div');
 	panel.append(
 		top,

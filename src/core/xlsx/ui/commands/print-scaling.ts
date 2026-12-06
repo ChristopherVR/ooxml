@@ -1,5 +1,4 @@
 import type { Command } from '../commands';
-import { icon } from './icons';
 import { editing, target } from './util';
 
 const DIMENSIONS = [
@@ -34,6 +33,11 @@ export function printScalingCommands(): Command[] {
 			id: 'page.scale',
 			label: 'Scale %',
 			lock: false,
+			// Excel greys the scale out while Width or Height fits the sheet to pages.
+			enabled: (ctx) => {
+				const setup = target(ctx)?.ws.pageSetup;
+				return !setup?.fitToWidth && !setup?.fitToHeight;
+			},
 			value: (ctx) => String(target(ctx)?.ws.pageSetup?.scale ?? 100),
 			run: (ctx, arg) => {
 				const t = target(ctx);
@@ -46,7 +50,7 @@ export function printScalingCommands(): Command[] {
 		editing({
 			id: 'page.print-titles',
 			label: 'Print Titles',
-			icon: icon('printTitles'),
+			icon: 'printTitles',
 			lock: false,
 			run: (ctx) => void ctx.dialogs.open('page-setup', { tab: 'sheet' }),
 		}),

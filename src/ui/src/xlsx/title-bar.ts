@@ -118,6 +118,18 @@ export function createTitleBar(ctx: EditorContext, handlers: TitleBarHandlers): 
 		else if (id === 'undo' || id === 'redo')
 			void ctx.commands.run(`edit.${id}`).then(() => ctx.grid()?.focus());
 	});
+	// Escape in an empty Tell me box gives focus back to the sheet, as Excel does (a first Escape
+	// with text in the box only clears it). Captured here, before the field clears itself.
+	element.addEventListener(
+		'keydown',
+		(event) => {
+			const field = element.searchField as HTMLInputElement | null;
+			if (event.key !== 'Escape' || !field || !event.composedPath().includes(field)) return;
+			if (field.value || element.state?.search?.collapsed) return;
+			queueMicrotask(() => ctx.grid()?.focus());
+		},
+		true,
+	);
 	element.addEventListener('office-command-search', (event) => {
 		const { command: id } = (event as CustomEvent<{ query: string; command?: string }>).detail;
 		const command = id ? ctx.commands.get(id) : undefined;
