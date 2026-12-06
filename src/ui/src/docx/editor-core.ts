@@ -244,6 +244,7 @@ export class EditorCore {
 			toolbar: () => this.shell.toolbar,
 			reportError: (error) => emit(element, 'document-error', error),
 			refresh: () => this.refreshControls(),
+			relayout: () => this.pages.relayout(),
 			newMediaPartName: (contentType) =>
 				this.collab.yjs?.media.partName(contentType) ?? newPicturePartName(contentType),
 			stageMedia: (name, part) => this.collab.yjs?.media.publish(name, part),

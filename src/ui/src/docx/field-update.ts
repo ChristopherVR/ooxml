@@ -2,6 +2,7 @@ import { closeHistory } from 'prosemirror-history';
 import { Mark, type Node as ProseMirrorNode } from 'prosemirror-model';
 import {
 	COMPUTED_FIELD_NAMES,
+	PAGE_FIELD_NAMES,
 	bodyStyleRefResult,
 	computedFields,
 	fieldName,
@@ -11,6 +12,7 @@ import {
 	styleRefSource,
 	withFieldCodeFormatting,
 	type DocumentModel,
+	type FieldPageLookup,
 	type Paragraph,
 	type StyleRefSource,
 	type TextRun,
@@ -24,6 +26,7 @@ import {
 	type FieldResultRange,
 } from 'ooxml-core/docx/ui';
 import type { Transaction } from 'prosemirror-state';
+import type { Mappable } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import { bookmarkRanges } from './bookmark-commands';
 import { renumberCaptions, seqLabelOf } from './caption-commands';
@@ -324,10 +327,11 @@ export function updateFields(
 	view: EditorView,
 	pageOf: (id: string) => string | undefined,
 	model?: DocumentModel,
+	options: FieldUpdateOptions = {},
 ): boolean {
 	if (!view.editable) return false;
 	const tr = view.state.tr;
-	refreshFieldResults(tr, pageOf, false, model);
+	refreshFieldResults(tr, pageOf, false, model, options);
 	if (!tr.docChanged) return false;
 	view.dispatch(closeHistory(tr));
 	return true;
@@ -343,9 +347,22 @@ export function refreshFieldResults(
 	pageOf?: (id: string) => string | undefined,
 	captionsOnly = false,
 	model?: DocumentModel,
+	options: FieldUpdateOptions = {},
 ): Transaction {
+	const start = tr.steps.length;
+	const scope: FieldScope = {
+		...options,
+		inScope: (from, to) => {
+			if (!options.ranges) return true;
+			const mapping: Mappable = tr.mapping.slice(start);
+			return options.ranges.some(
+				(range) => from >= mapping.map(range.from, -1) && to <= mapping.map(range.to, 1),
+			);
+		},
+	};
 	for (const label of new Set(
 		fieldResultRanges(tr.doc)
+			.filter((run) => scope.inScope(run.from, run.to))
 			.map((run) => seqLabelOf(schema.text('x', [run.mark])))
 			.filter((label): label is string => label !== undefined)
 			.map((label) => label.toLowerCase()),
@@ -354,9 +371,27 @@ export function refreshFieldResults(
 	// Fields read one another: a REF quotes a caption whose chapter number is a STYLEREF, a
 	// STYLEREF reads a heading that holds a REF. Each pass reads the document as the one before
 	// left it, so one update brings both up to date (a longer chain or a loop stops after three).
-	for (let pass = 0; pass < 3 && refreshPass(tr, pageOf, captionsOnly, model); pass++);
+	for (let pass = 0; pass < 3 && refreshPass(tr, pageOf, captionsOnly, model, scope); pass++);
 	return tr;
 }
+
+/** What else an update gives fields, and which fields it updates. */
+export interface FieldUpdateOptions {
+	/** PAGE, NUMPAGES and SECTIONPAGES results, from a pagination of the document. */
+	pages?: FieldPageLookup;
+	/** DATE and TIME results: the time of the update. */
+	now?: Date;
+	/** Update only the fields whose results lie in these ranges (positions when called). */
+	ranges?: readonly { from: number; to: number }[];
+	/** Formats the `\#` number pictures of formulas (the mail merge's `formatMergeNumber`). */
+	numberPicture?: (value: number, picture: string) => string;
+}
+
+interface FieldScope extends FieldUpdateOptions {
+	inScope(from: number, to: number): boolean;
+}
+
+const CLOCK_FIELD_NAMES: ReadonlySet<string> = new Set(['DATE', 'TIME']);
 
 /** One pass of `refreshFieldResults` over the fields as `tr` has them; whether it changed any. */
 function refreshPass(
@@ -364,6 +399,7 @@ function refreshPass(
 	pageOf: ((id: string) => string | undefined) | undefined,
 	captionsOnly: boolean,
 	model: DocumentModel | undefined,
+	scope: FieldScope,
 ): boolean {
 	const targets = bookmarkTargets(tr.doc);
 	// STYLEREF reads the document as the captions renumbered above and the passes before have
@@ -372,9 +408,22 @@ function refreshPass(
 		model && !captionsOnly && tr.docChanged ? docToModel(tr.doc, model, tr.before) : model;
 	const source = current && !captionsOnly ? styleRefSource(current) : undefined;
 	// DOCPROPERTY and the other fields whose results the document itself gives.
-	const computed = current && !captionsOnly ? computedFields(current, { errors: true }) : undefined;
+	const computed =
+		current && !captionsOnly
+			? computedFields(current, {
+					errors: true,
+					...(scope.pages && { pages: scope.pages }),
+					...(scope.now && { now: scope.now }),
+					...(scope.numberPicture && { numberPicture: scope.numberPicture }),
+				})
+			: undefined;
+	const computes = (name: string) =>
+		COMPUTED_FIELD_NAMES.has(name.startsWith('=') ? '=' : name) ||
+		(scope.now !== undefined && CLOCK_FIELD_NAMES.has(name)) ||
+		(scope.pages !== undefined && PAGE_FIELD_NAMES.has(name));
 	const changes: Array<{ run: FieldResult; text: string; formatted?: ProseMirrorNode[] }> = [];
 	for (const run of fieldResults(tr.doc)) {
+		if (!scope.inScope(run.from, run.to)) continue;
 		if (isFieldLocked(inlineNodeRun(schema.text('x', run.marks)))) continue;
 		const styleRef = source && parseStyleReference(String(run.mark.attrs.instr ?? ''));
 		if (styleRef) {
@@ -396,7 +445,7 @@ function refreshPass(
 			continue;
 		}
 		const instr = String(run.mark.attrs.instr ?? '');
-		if (computed && COMPUTED_FIELD_NAMES.has(fieldName(instr))) {
+		if (computed && computes(fieldName(instr))) {
 			const $from = tr.doc.resolve(run.from);
 			const at = source?.index.get(String($from.parent.attrs.id));
 			const paragraph = at === undefined ? undefined : source?.paragraphs[at];
@@ -441,7 +490,7 @@ function refreshPass(
 	}));
 	if (source)
 		for (const { at, nodes } of emptyStyleRefResults(tr.doc, source))
-			edits.push({ at, apply: () => void tr.insert(at, nodes) });
+			if (scope.inScope(at, at)) edits.push({ at, apply: () => void tr.insert(at, nodes) });
 	// Later fields first, so an edit never shifts the positions still to be processed.
 	for (const edit of edits.sort((a, b) => b.at - a.at)) edit.apply();
 	return edits.length > 0;

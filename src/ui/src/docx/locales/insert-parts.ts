@@ -102,4 +102,6 @@ export const enInsertParts = {
 	'Edit Anyway': 'Edit Anyway',
 	'Editing will remove the signatures from this document. Do you want to edit it?':
 		'Editing will remove the signatures from this document. Do you want to edit it?',
+	'Field codes': 'Field codes',
+	'Preserve formatting during updates': 'Preserve formatting during updates',
 } as const;

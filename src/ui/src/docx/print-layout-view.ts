@@ -13,6 +13,7 @@ import {
 	printBlockPages,
 	type LayoutResult,
 	type LayoutReviewOptions,
+	type FieldCodeDisplay,
 } from 'ooxml-core/docx/layout';
 import { createCanvasMeasurer } from './canvas-measurer';
 import {
@@ -78,6 +79,7 @@ export function createPrintLayoutController(
 	onLayout?: () => void,
 	getReviewMode: () => ReviewDisplayMode = () => 'all',
 	isEditing: () => boolean = () => false,
+	getFieldCodes: () => FieldCodeDisplay | undefined = () => undefined,
 ): PrintLayoutController {
 	let measurer = createCanvasMeasurer();
 	let session = createLayoutSession(measurer, { incremental: true });
@@ -160,10 +162,12 @@ export function createPrintLayoutController(
 		if (mode === 'final') model = finalReviewStructure(model, (id) => joined.add(id));
 		const projected = reviewDocumentFormatting(model, mode);
 		model = projected.model;
+		const fieldCodes = getFieldCodes();
 		result = session.layoutDocumentModel(model, {
 			reviewDisplayMode: mode,
 			reviewProjected: true,
 			...(dictionary && { englishHyphenation: dictionary }),
+			...(fieldCodes && { fieldCodes }),
 		});
 		projectionWarnings = reviewFormattingWarnings(projected.diagnostics);
 		if (

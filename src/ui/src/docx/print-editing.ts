@@ -1,4 +1,5 @@
 import { printKeyboardNavigation } from './print-keyboard-navigation';
+import { followLinkAt } from './link-commands';
 import { createPrintDragScroll } from './print-drag-scroll';
 import { PrintEditingIndex } from './print-editing-index';
 import { selectInlineObject } from './print-inline-object';
@@ -287,6 +288,12 @@ export function createPrintEditingBridge(
 				return;
 			}
 			const target = hit(event);
+			// Ctrl+Click follows a link, a HYPERLINK field's included, as on the editing surface.
+			const at = target ? position(target.blockId, target.offset) : undefined;
+			if (view && at !== undefined && (event.ctrlKey || event.metaKey) && followLinkAt(view, at)) {
+				event.preventDefault();
+				return;
+			}
 			if (!target || !select(target.blockId, target.offset, event.shiftKey, target.affinity))
 				return;
 			event.preventDefault();

@@ -4,7 +4,7 @@ import {
 	docPropertyResult,
 	resolveWebVideo,
 } from 'ooxml-core/docx';
-import { dialogButton, labelled, selectOf } from './dialog-fields';
+import { checkbox, dialogButton, labelled, selectOf, textInput } from './dialog-fields';
 import type { FormatDialog } from './font-dialog';
 import { formDialog, note, type InsertPartsHost } from './insert-parts-form';
 import { createVideoSearchPanel } from './online-video-search-panel';
@@ -15,33 +15,41 @@ import {
 	type LocalizationKey,
 } from './localization';
 
-/** The fields the Field dialog inserts: those this package computes. */
+/**
+ * The fields the Field dialog inserts, with the code each starts from: those this package
+ * computes, whose result the insertion updates at once as Word's dialog does.
+ */
 const COMPUTED_FIELDS = [
-	['DOCPROPERTY', 'DocProperty'],
-	['AUTHOR', 'Author'],
-	['COMMENTS', 'Comments'],
-	['KEYWORDS', 'Keywords'],
-	['LASTSAVEDBY', 'LastSavedBy'],
-	['SUBJECT', 'Subject'],
-	['TITLE', 'Title'],
+	['AUTHOR', 'Author', 'AUTHOR'],
+	['COMMENTS', 'Comments', 'COMMENTS'],
+	['COMPARE', 'Compare', 'COMPARE 1 = 1'],
+	['CREATEDATE', 'CreateDate', 'CREATEDATE \\@ "M/d/yyyy h:mm:ss am/pm"'],
+	['DATE', 'Date', 'DATE \\@ "M/d/yyyy"'],
+	['DOCPROPERTY', 'DocProperty', ''],
+	['=', '= (Formula)', '='],
+	['IF', 'If', 'IF 1 = 1 "Yes" "No"'],
+	['KEYWORDS', 'Keywords', 'KEYWORDS'],
+	['LASTSAVEDBY', 'LastSavedBy', 'LASTSAVEDBY'],
+	['NUMPAGES', 'NumPages', 'NUMPAGES'],
+	['PAGE', 'Page', 'PAGE'],
+	['PRINTDATE', 'PrintDate', 'PRINTDATE \\@ "M/d/yyyy h:mm:ss am/pm"'],
+	['QUOTE', 'Quote', 'QUOTE ""'],
+	['REVNUM', 'RevNum', 'REVNUM'],
+	['SAVEDATE', 'SaveDate', 'SAVEDATE \\@ "M/d/yyyy h:mm:ss am/pm"'],
+	['SECTIONPAGES', 'SectionPages', 'SECTIONPAGES'],
+	['SUBJECT', 'Subject', 'SUBJECT'],
+	['TIME', 'Time', 'TIME \\@ "h:mm am/pm"'],
+	['TITLE', 'Title', 'TITLE'],
 ] as const;
 
-/** Word fields this package does not compute: listed so the choice is visible, but not available. */
-const UNAVAILABLE_FIELDS = [
-	'Date',
-	'Formula',
-	'Hyperlink',
-	'IncludeText',
-	'MergeField',
-	'NumPages',
-	'Page',
-	'Ref',
-	'Seq',
-	'StyleRef',
-	'TOC',
-] as const;
+/** Word fields that need data from outside the document: listed, but not available. */
+const UNAVAILABLE_FIELDS = ['DDE', 'IncludePicture', 'IncludeText', 'Link'] as const;
 
-/** Insert > Quick Parts > Field... */
+/**
+ * Insert > Quick Parts > Field...: a field name gives its code, which the Field codes box shows
+ * and lets the user complete (switches, a formula); Preserve formatting during updates adds
+ * `\* MERGEFORMAT`, on by default as in Word.
+ */
 export function createFieldDialog(host: InsertPartsHost): FormatDialog {
 	const names = document.createElement('select');
 	names.size = 10;
@@ -53,38 +61,48 @@ export function createFieldDialog(host: InsertPartsHost): FormatDialog {
 		names.append(option);
 	}
 	const property = selectOf([]);
+	const code = textInput();
+	code.spellcheck = false;
+	const preserve = checkbox('Preserve formatting during updates');
 	const ok = dialogButton('OK', true);
 	const cancel = dialogButton('Cancel');
 	const propertyRow = labelled('Property', property);
 	const sync = () => {
 		propertyRow.hidden = names.value !== 'DOCPROPERTY';
+		const chosen = COMPUTED_FIELDS.find(([value]) => value === names.value);
+		code.value =
+			names.value === 'DOCPROPERTY' ? `DOCPROPERTY ${quoted(property.value)}` : (chosen?.[2] ?? '');
 	};
 	names.addEventListener('change', sync);
+	property.addEventListener('change', sync);
 	return formDialog(host, {
 		title: 'Field',
 		className: 'dve-field-dialog',
 		content: [
 			labelled('Field names', names),
 			propertyRow,
+			labelled('Field codes', code),
+			preserve.wrapper,
 			note('Fields shown in grey are not computed by this editor.'),
 		],
 		ok,
 		cancel,
 		first: names,
-		inputs: [names, property],
+		inputs: [names, property, code],
 		reset() {
 			const custom = host.properties().custom.map((item) => item.name);
 			const builtIn = DOCUMENT_PROPERTY_CHOICES.map((choice) => choice.label);
 			property.replaceChildren(...[...builtIn, ...custom].map((label) => new Option(label, label)));
-			names.selectedIndex = 0;
+			names.selectedIndex = COMPUTED_FIELDS.findIndex(([value]) => value === 'DOCPROPERTY');
+			preserve.input.checked = true;
 			sync();
 			return true;
 		},
-		valid: () => COMPUTED_FIELDS.some(([value]) => value === names.value),
+		valid: () => code.value.trim() !== '' && code.value.trim() !== '=',
 		apply() {
-			const name = names.value;
-			const instr =
-				name === 'DOCPROPERTY' ? ` DOCPROPERTY ${quoted(property.value)} ` : ` ${name} `;
+			const instruction = code.value.trim();
+			const merge = preserve.input.checked && !/\\\*\s*mergeformat/i.test(instruction);
+			const instr = ` ${instruction}${merge ? ' \\* MERGEFORMAT' : ''} `;
 			const properties = host.properties();
 			const result = docPropertyResult(instr, properties) ?? docInfoFieldResult(instr, properties);
 			host.insertField(instr, result?.trim() ? result : ' ');

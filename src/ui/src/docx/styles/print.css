@@ -244,6 +244,29 @@
 	font-size: 0;
 }
 
+/* Toggle Field Codes (Alt+F9, Shift+F9): a field draws `{ code }` in place of its result. */
+.dve-field-marker.dve-field-code-open,
+.dve-field-marker.dve-field-code,
+.dve-field-marker.dve-field-code-close {
+	font-size: inherit;
+	white-space: pre-wrap;
+}
+.dve-field-marker.dve-field-code-open::before {
+	content: '{';
+}
+.dve-field-marker.dve-field-code::before {
+	content: attr(data-field-code);
+}
+.dve-field-marker.dve-field-code-close::before {
+	content: '}';
+}
+.dve-field-code-text {
+	white-space: pre-wrap;
+}
+.dve-field-code-hidden {
+	display: none;
+}
+
 /* TOC entries link to hidden _Toc bookmarks; Word draws them in the entry's style, not as links. */
 a.dve-link[data-anchor^='_Toc'] {
 	color: inherit;

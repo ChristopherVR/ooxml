@@ -221,6 +221,8 @@ export const deApp: AppStrings = {
 	'menu.copy': 'Kopieren',
 	'menu.paste': 'Einfügen',
 	'menu.editLink': 'Link bearbeiten',
+	'menu.updateField': 'Feld aktualisieren',
+	'menu.toggleFieldCodes': 'Feldfunktionen ein/aus',
 	'menu.pasteUnavailable':
 		'Einfügen ist nicht verfügbar: Der Browser erlaubt das Lesen der Zwischenablage nicht.',
 	'menu.clipboardDenied':

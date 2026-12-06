@@ -1,4 +1,5 @@
 import { syncRibbonAddIns } from '../ribbon/add-in-tabs';
+import { fieldCodeDisplay } from './field-commands';
 import { loadDrawTab } from './draw-loader';
 import { attachRibbonHistoryKeys } from './ribbon-history-keys';
 import { refitRibbon } from './ribbon-overflow';
@@ -189,6 +190,7 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 		() => core.refreshControls(),
 		() => core.reviewDisplayMode,
 		() => core.pages.viewMode === 'print',
+		() => fieldCodeDisplay(core.view?.state),
 	);
 
 	canvas.append(printLayout.element);

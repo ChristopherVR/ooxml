@@ -10,6 +10,7 @@ import type { EditorView } from 'prosemirror-view';
 import { clipboardReadAllowed, copyOrCut, pasteClipboard } from './context-menu-actions';
 import { computeMenuItems, menuStateFromView, type MenuItem } from './context-menu-items';
 import { removeLink } from './link-commands';
+import { toggleFieldCodes } from './field-commands';
 import { selectPictureAt } from './picture-format-commands';
 import { translate, type EditorLocale } from './localization';
 import type { RibbonAction } from './ribbon-action';
@@ -95,6 +96,9 @@ export function createContextMenu(host: ContextMenuHost): ContextMenu {
 		if (command.kind === 'ribbon') host.run(command.action);
 		else if (command.kind === 'removeLink') {
 			removeLink(view);
+			view.focus();
+		} else if (command.kind === 'toggleFieldCodes') {
+			toggleFieldCodes(view, false);
 			view.focus();
 		} else if (command.op === 'paste') {
 			if (!(await pasteClipboard(view)))

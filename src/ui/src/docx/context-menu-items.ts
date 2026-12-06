@@ -3,6 +3,7 @@ import type { EditorView } from 'prosemirror-view';
 import { selectedChart } from 'ooxml-core/docx/ui';
 import type { DrawingWrap } from 'ooxml-core/docx';
 import { linkAtSelection } from './link-commands';
+import { selectedFields } from './field-commands';
 import { pictureWrapOf, selectedPicturePos, VML_EDIT_REASON } from './picture-format-commands';
 import { noteReferenceAtSelection, type NoteKind } from './note-commands';
 import type { LocalizationKey } from './localization';
@@ -17,6 +18,7 @@ import {
 export type MenuCommand =
 	| { kind: 'clipboard'; op: 'cut' | 'copy' | 'paste' }
 	| { kind: 'removeLink' }
+	| { kind: 'toggleFieldCodes' }
 	| { kind: 'ribbon'; action: RibbonAction };
 
 export interface MenuItem {
@@ -39,6 +41,8 @@ export interface MenuState {
 	hasSelection: boolean;
 	onLink: boolean;
 	inTable: boolean;
+	/** The selection holds a field, or the caret is in one: Update Field and Toggle Field Codes. */
+	onField?: boolean;
 	/** An editable chart is selected: Edit Data and Format Chart Area appear. */
 	onChart?: boolean;
 	/** The Wrap Text choice of the selected picture; set only while a picture is selected. */
@@ -105,6 +109,17 @@ export function computeMenuItems(state: MenuState): MenuItem[] {
 				]
 			: [link('link-insert', 'Insert link', insertLink)],
 	);
+	if (state.onField)
+		groups.push([
+			link('field-update', 'menu.updateField', {
+				kind: 'ribbon',
+				action: { type: 'toc', key: 'fields', selection: true },
+			}),
+			{
+				...link('field-codes', 'menu.toggleFieldCodes', { kind: 'toggleFieldCodes' }),
+				disabled: false,
+			},
+		]);
 	groups.push([
 		link('comment-add', 'Add comment', {
 			kind: 'ribbon',
@@ -192,6 +207,7 @@ export function menuStateFromView(view: EditorView, readOnly: boolean): MenuStat
 		hasSelection: !view.state.selection.empty,
 		onLink: Boolean(linkAtSelection(view)),
 		inTable: selectionInTable(view),
+		onField: selectedFields(view.state).length > 0,
 		onChart: Boolean(selectedChart(view.state)?.editable),
 		...pictureWrapState(view),
 		onNote: noteReferenceAtSelection(view),

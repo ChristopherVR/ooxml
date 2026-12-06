@@ -220,6 +220,8 @@ export const esApp: AppStrings = {
 	'menu.copy': 'Copiar',
 	'menu.paste': 'Pegar',
 	'menu.editLink': 'Editar vínculo',
+	'menu.updateField': 'Actualizar campo',
+	'menu.toggleFieldCodes': 'Activar o desactivar códigos de campo',
 	'menu.pasteUnavailable':
 		'Pegar no está disponible: el navegador no permite leer el portapapeles.',
 	'menu.clipboardDenied':

@@ -1,8 +1,10 @@
 import type { Node } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
-import { fieldName } from 'ooxml-core/docx';
-import { loadWordReferences } from 'ooxml-core/docx/ui';
+import { fieldName, type DocumentModel, type FieldPageLookup } from 'ooxml-core/docx';
+import { fieldPageLookup, layoutDocumentModel } from 'ooxml-core/docx/layout';
+import { editorFields, loadWordReferences, type EditorField } from 'ooxml-core/docx/ui';
+import { createCanvasMeasurer } from './canvas-measurer';
 import { refreshFieldResults } from './field-update';
 import type { InsertControllerHost } from './insert-controller';
 import { translate, type EditorLocale } from './localization';
@@ -38,22 +40,58 @@ function hasReferences(doc: Node): boolean {
 	return found;
 }
 
+/** The pages of `model`, laid out once and only when a field asks for one. */
+function lazyPagination(model: () => DocumentModel) {
+	let laid: { numbers: Map<string, string>; lookup: FieldPageLookup } | undefined;
+	const get = () => {
+		if (laid) return laid;
+		const current = model();
+		const measurer = createCanvasMeasurer();
+		const result = layoutDocumentModel(current, measurer);
+		return (laid = {
+			numbers: blockPageNumbers(current, measurer, result),
+			lookup: fieldPageLookup(current, result),
+		});
+	};
+	const pages: FieldPageLookup = {
+		get numPages() {
+			return get().lookup.numPages;
+		},
+		at: (id, offset) => get().lookup.at(id, offset),
+	};
+	return { pageOf: (id: string) => get().numbers.get(id), pages };
+}
+
+/**
+ * Word's Update Field. Without `fields`, every field of the body (References > Update Fields,
+ * Ctrl+A then F9): cross-references, captions, computed fields, page and date fields, tables of
+ * contents and figures, indexes, citations and bibliographies. With `fields` (F9 on a selection),
+ * only those; then an update that changes nothing says nothing, as Word's does.
+ */
 export async function updateBodyFields(
 	view: EditorView,
 	host: Pick<InsertControllerHost, 'view' | 'model' | 'reportError'>,
 	locale: EditorLocale,
+	fields?: readonly EditorField[],
 ): Promise<void> {
+	const names = fields && new Set(fields.map((field) => fieldName(field.instr)));
 	try {
 		const original = view.state.doc;
-		const loaded = hasReferences(original)
+		const references = names
+			? [...names].some((name) => REFERENCE_FIELDS.has(name))
+			: hasReferences(original);
+		const loaded = references
 			? await Promise.all([import('./references/controller'), loadWordReferences()])
+			: undefined;
+		// A formula's `\#` number picture is formatted by the mail merge's number engine.
+		const pictures = (fields ?? editorFields(original)).some((field) => /\\#/.test(field.instr))
+			? (await import('ooxml-core/docx/mail-merge')).formatMergeNumber
 			: undefined;
 		if (host.view() !== view || original !== view.state.doc || !view.editable) {
 			host.reportError(new Error(translate(locale, 'fieldUpdate.changed')));
 			return;
 		}
 		let model = host.model();
-		let numbers: ReturnType<typeof blockPageNumbers> | undefined;
 		const tr = view.state.tr;
 		let checkpoint = tr.doc;
 		const readEdits = () => {
@@ -61,18 +99,25 @@ export async function updateBodyFields(
 			model = docToModel(tr.doc, model, checkpoint);
 			checkpoint = tr.doc;
 		};
-		refreshFieldResults(tr, (id) => (numbers ??= blockPageNumbers(model)).get(id), false, model);
+		const { pageOf, pages } = lazyPagination(() => model);
+		refreshFieldResults(tr, pageOf, false, model, {
+			pages,
+			now: new Date(),
+			...(pictures && { numberPicture: pictures }),
+			...(fields && { ranges: fields.map((field) => field.result ?? field) }),
+		});
 		if (loaded) {
 			readEdits();
 			const [{ refreshReferences }, references] = loaded;
 			refreshReferences(references, tr, model, locale);
 		}
-		for (const label of [undefined, 'Figure', 'Table', 'Equation']) {
-			readEdits();
-			refreshTableOfContents(tr, model, undefined, label);
-		}
+		if (!names || names.has('TOC'))
+			for (const label of [undefined, 'Figure', 'Table', 'Equation']) {
+				readEdits();
+				refreshTableOfContents(tr, model, undefined, label);
+			}
 		if (tr.docChanged) view.dispatch(closeHistory(tr));
-		else host.reportError(new Error(translate(locale, 'fieldUpdate.none')));
+		else if (!fields) host.reportError(new Error(translate(locale, 'fieldUpdate.none')));
 	} catch (error) {
 		host.reportError(error instanceof Error ? error : new Error(String(error)));
 	}

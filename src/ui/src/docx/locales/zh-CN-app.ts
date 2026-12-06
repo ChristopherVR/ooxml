@@ -210,6 +210,8 @@ export const zhCNApp: AppStrings = {
 	'menu.copy': '复制',
 	'menu.paste': '粘贴',
 	'menu.editLink': '编辑链接',
+	'menu.updateField': '更新域',
+	'menu.toggleFieldCodes': '切换域代码',
 	'menu.pasteUnavailable': '无法粘贴：浏览器不允许读取剪贴板。',
 	'menu.clipboardDenied': '浏览器已阻止访问剪贴板。请改用此操作的键盘快捷键。',
 	'Document editor': '文档编辑器',

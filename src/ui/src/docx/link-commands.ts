@@ -2,7 +2,11 @@ import type { EditorView } from 'prosemirror-view';
 import { bookmarkRanges } from './bookmark-commands';
 import {
 	applyWordLink,
+	fieldLinkAt,
+	hyperlinkInstruction,
 	removeWordLink,
+	setFieldInstruction,
+	unlinkFields,
 	wordLinkRangeAt,
 	isNavigableHref,
 	type LinkTarget,
@@ -11,10 +15,16 @@ import {
 export type { LinkTarget } from 'ooxml-core/docx/ui';
 export const linkRangeAt = (view: EditorView, pos: number) => wordLinkRangeAt(view.state, pos);
 
+/** The HYPERLINK field (or REF with `\h`) at the selection, when no `w:hyperlink` is there. */
+const fieldLinkAtSelection = (view: EditorView) =>
+	linkRangeAt(view, view.state.selection.from)
+		? undefined
+		: fieldLinkAt(view.state.doc, view.state.selection.from);
+
 export function linkAtSelection(view: EditorView): LinkTarget | undefined {
 	const range = linkRangeAt(view, view.state.selection.from);
-	if (!range) return undefined;
-	const { href, anchor, tooltip } = range.mark.attrs;
+	const { href, anchor, tooltip } = range?.mark.attrs ?? fieldLinkAtSelection(view)?.link ?? {};
+	if (!href && !anchor) return undefined;
 	return {
 		...(href ? { href } : {}),
 		...(anchor ? { anchor } : {}),
@@ -22,11 +32,34 @@ export function linkAtSelection(view: EditorView): LinkTarget | undefined {
 	};
 }
 
+/**
+ * Edit Hyperlink: a link made by a HYPERLINK field keeps its field and takes the new target in
+ * its instruction, as Word's dialog does; any other link or selection takes a `w:hyperlink`.
+ */
 export function applyLink(view: EditorView, target: LinkTarget, displayText?: string): boolean {
+	const field =
+		view.editable && view.state.selection.empty ? fieldLinkAtSelection(view) : undefined;
+	if (field && /^\s*HYPERLINK\b/i.test(field.field.instr) && (target.href || target.anchor)) {
+		if (target.href && !isNavigableHref(target.href))
+			throw new Error('Links must start with http://, https://, mailto:, tel: or ftp://.');
+		const tr = view.state.tr;
+		if (!setFieldInstruction(tr, field.field, hyperlinkInstruction(target))) return false;
+		view.dispatch(tr.scrollIntoView());
+		return true;
+	}
 	return applyWordLink(target, displayText)(view.state, view.dispatch, view);
 }
 
+/** Remove Hyperlink; a field's link is removed with its field, its text kept (Word's unlink). */
 export function removeLink(view: EditorView): boolean {
+	const field =
+		view.editable && view.state.selection.empty ? fieldLinkAtSelection(view) : undefined;
+	if (field) {
+		const tr = view.state.tr;
+		if (!unlinkFields(tr, [field.field])) return false;
+		view.dispatch(tr.scrollIntoView());
+		return true;
+	}
 	return removeWordLink(view.state, view.dispatch, view);
 }
 
@@ -52,8 +85,7 @@ export function bookmarkNames(view: EditorView): string[] {
  */
 export function followLinkAt(view: EditorView, pos: number): boolean {
 	const range = linkRangeAt(view, pos);
-	if (!range) return false;
-	const { href, anchor } = range.mark.attrs;
+	const { href, anchor } = range?.mark.attrs ?? fieldLinkAt(view.state.doc, pos)?.link ?? {};
 	if (isNavigableHref(href)) {
 		window.open(href, '_blank', 'noopener,noreferrer');
 		return true;

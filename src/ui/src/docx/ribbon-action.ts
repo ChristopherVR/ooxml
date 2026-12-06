@@ -220,6 +220,8 @@ export type RibbonAction =
 			key: 'insert' | 'update' | 'remove' | 'fields' | 'figures' | 'updateFigures';
 			levels?: number;
 			label?: string;
+			/** With `fields`: only the fields of the selection (Update Field, F9). */
+			selection?: true;
 	  };
 
 export type InsertPartsKind =

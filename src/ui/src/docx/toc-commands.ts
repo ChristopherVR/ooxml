@@ -12,7 +12,7 @@ import {
 	type DocumentModel,
 	type Paragraph,
 } from 'ooxml-core/docx';
-import { layoutDocumentModel, type TextMeasurer } from 'ooxml-core/docx/layout';
+import { layoutDocumentModel, type LayoutResult, type TextMeasurer } from 'ooxml-core/docx/layout';
 import { createCanvasMeasurer } from './canvas-measurer';
 import { closeHistory } from 'prosemirror-history';
 import type { Transaction } from 'prosemirror-state';
@@ -24,8 +24,9 @@ import { pageNumbers } from './print-header-footer';
 export function blockPageNumbers(
 	model: DocumentModel,
 	measurer: TextMeasurer = createCanvasMeasurer(),
+	layout: LayoutResult = layoutDocumentModel(model, measurer),
 ): Map<string, string> {
-	const { pages } = layoutDocumentModel(model, measurer);
+	const { pages } = layout;
 	const numbers = pageNumbers(model, pages);
 	const result = new Map<string, string>();
 	pages.forEach((page, index) => {

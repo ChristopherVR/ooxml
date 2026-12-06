@@ -10,7 +10,7 @@ import { createLinkDialog, type LinkDialog } from './link-dialog';
 import { createPictureDialog, type PictureDialog } from './picture-dialog';
 import { NodeSelection } from 'prosemirror-state';
 import { followLinkAt } from './link-commands';
-import { insertContentControl } from 'ooxml-core/docx/ui';
+import { insertContentControl, type EditorField } from 'ooxml-core/docx/ui';
 import { ShapeTool, shapeDrawPlugin } from './shape-draw';
 import {
 	setShapeFill,
@@ -50,6 +50,7 @@ import { loadWordAddInSelection } from './add-in-selection-loader';
 import { insertTextBox, selectedTextBox, updateTextBox } from './text-box-commands';
 import { focusView } from './focus-view';
 import { updateBodyFields } from './body-fields';
+import { fieldPlugins, selectedFields } from './field-commands';
 import {
 	insertTableOfContents,
 	removeTableOfContents,
@@ -66,6 +67,8 @@ export interface InsertControllerHost {
 	reportError(error: Error): void;
 	/** Refreshes the ribbon and panes after a change that is not a document transaction. */
 	refresh?(): void;
+	/** Draws the Print Layout pages again after a view change, such as field codes shown. */
+	relayout?(): void;
 	/** Shared media hosts allocate immutable room-wide names and publish bytes before insertion. */
 	newMediaPartName?(contentType: string): string;
 	stageMedia?(partName: string, part: PendingMediaPart): void;
@@ -232,7 +235,7 @@ export class InsertController {
 					if (!removeTableOfContents(view, this.host.model()))
 						this.host.reportError(new Error('This document has no table of contents to remove.'));
 				} else if (action.key === 'fields') {
-					void updateBodyFields(view, this.host, this.locale);
+					this.updateFields(view, action.selection ? selectedFields(view.state) : undefined);
 				} else if (!updateTableOfContents(view, this.host.model()))
 					this.host.reportError(new Error('This document has no table of contents to update.'));
 			} catch (error) {
@@ -258,6 +261,10 @@ export class InsertController {
 					return true;
 				},
 			}),
+			...fieldPlugins({
+				update: (view, fields) => this.updateFields(view, fields),
+				relayout: () => this.host.relayout?.(),
+			}),
 		];
 	}
 
@@ -269,6 +276,11 @@ export class InsertController {
 		else if (key === 'width') setShapeSize(view, Number(value) * 96, undefined);
 		else if (key === 'height') setShapeSize(view, undefined, Number(value) * 96);
 		else if (key === 'wrap') setShapeWrap(view, String(value) as ShapeWrap);
+	}
+
+	/** Update Field for `fields` of `view`, or for every field of the body. */
+	updateFields(view: EditorView, fields?: readonly EditorField[]): void {
+		void updateBodyFields(view, this.host, this.locale, fields);
 	}
 
 	handleClick(view: EditorView, pos: number, event: MouseEvent): boolean {

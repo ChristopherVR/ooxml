@@ -208,6 +208,8 @@ export const enApp = {
 	'menu.copy': 'Copy',
 	'menu.paste': 'Paste',
 	'menu.editLink': 'Edit link',
+	'menu.updateField': 'Update Field',
+	'menu.toggleFieldCodes': 'Toggle Field Codes',
 	'menu.pasteUnavailable':
 		'Paste is not available: the browser does not allow reading the clipboard.',
 	'menu.clipboardDenied':

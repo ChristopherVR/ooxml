@@ -1,4 +1,5 @@
 import { fieldProperties, glossaryEntryKey, type GlossaryEntry } from 'ooxml-core/docx';
+import { editorFields } from 'ooxml-core/docx/ui';
 import { closeHistory } from 'prosemirror-history';
 import type { EditorCore } from './editor-core';
 import type { InsertPartsHost } from './insert-parts-dialogs';
@@ -96,10 +97,16 @@ export function createInsertPartsHost(core: EditorCore): InsertPartsHost {
 			const target = view();
 			if (!target?.editable) return;
 			const mark = schema.marks.field!.create({ instr, simple: true });
+			const from = target.state.selection.from;
 			target.dispatch(
 				closeHistory(target.state.tr.replaceSelectionWith(schema.text(result, [mark]), false)),
 			);
 			focusView(target);
+			// Word's dialog shows the new field's result: update it as F9 would.
+			const inserted = editorFields(target.state.doc).filter(
+				(field) => field.simple && field.from === from && field.instr === instr,
+			);
+			if (inserted.length) core.inserts.updateFields(target, inserted);
 		},
 	};
 }

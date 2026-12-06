@@ -94,6 +94,8 @@ const fr = fromValues([
 	'Ce document a été signé et est en lecture seule pour que les signatures restent valides.',
 	'Modifier quand même',
 	'La modification supprimera les signatures de ce document. Voulez-vous le modifier ?',
+	'Codes de champs',
+	'Conserver la mise en forme pendant les mises à jour',
 ]);
 const de = fromValues([
 	'Schnellbausteine',
@@ -183,6 +185,8 @@ const de = fromValues([
 	'Dieses Dokument wurde signiert und ist schreibgeschützt, damit die Signaturen gültig bleiben.',
 	'Trotzdem bearbeiten',
 	'Durch das Bearbeiten werden die Signaturen aus diesem Dokument entfernt. Möchten Sie es bearbeiten?',
+	'Feldfunktionen',
+	'Formatierung bei Aktualisierungen beibehalten',
 ]);
 const es = fromValues([
 	'Elementos rápidos',
@@ -272,6 +276,8 @@ const es = fromValues([
 	'Este documento está firmado y es de solo lectura para que las firmas sigan siendo válidas.',
 	'Editar de todos modos',
 	'Al editar se quitarán las firmas de este documento. ¿Desea editarlo?',
+	'Códigos de campo',
+	'Conservar formato durante las actualizaciones',
 ]);
 const zh = fromValues([
 	'文档部件',
@@ -361,6 +367,8 @@ const zh = fromValues([
 	'此文档已签名，为保持签名有效而处于只读状态。',
 	'仍然编辑',
 	'编辑将删除此文档中的签名。是否要编辑？',
+	'域代码',
+	'更新时保留原格式',
 ]);
 
 /** Translations of the Insert parts commands, loaded when a language other than English is shown. */
