@@ -120,9 +120,15 @@ function renderCombo(scope: RenderScope, control: SelectControl, command: Comman
 	const open = () =>
 		openList(
 			wrap,
-			optionsOf(ctx, control).map(({ value, label }) => ({ value, label: ctx.t(label) })),
-			input.value,
-			(value) => commit(value),
+			withCurrent(
+				optionsOf(ctx, control).map(({ value, label }) => ({ value, label: ctx.t(label) })),
+				input.value.trim(),
+			),
+			input.value.trim(),
+			(value) => {
+				commit(value);
+				ctx.grid()?.focus();
+			},
 			{ preview: isFontList(command.id), expanded: input },
 		);
 	caret.addEventListener('click', open);
@@ -151,6 +157,21 @@ function renderCombo(scope: RenderScope, control: SelectControl, command: Comman
 	});
 	wrap.append(input, caret);
 	return wrap;
+}
+
+/**
+ * The combo's list with its current value in it (a workbook font that is not installed, a size
+ * typed by hand), in sorted place, so the open list marks and scrolls to it as Excel's does.
+ */
+export function withCurrent<T extends { value: string; label: string }>(
+	items: readonly T[],
+	current: string,
+): readonly (T | { value: string; label: string })[] {
+	if (!current || items.some((item) => item.value === current)) return items;
+	const compare = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+	const at = items.findIndex((item) => compare(item.value, current) > 0);
+	const entry = { value: current, label: current };
+	return at < 0 ? [...items, entry] : [...items.slice(0, at), entry, ...items.slice(at)];
 }
 
 /**

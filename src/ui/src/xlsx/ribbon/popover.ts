@@ -56,7 +56,7 @@ export function mountPopover(
 		if (event.key !== 'Escape') return;
 		event.stopPropagation();
 		closeOpen?.();
-		anchor.focus();
+		expanded.focus();
 	};
 	// Its anchor moves when the window resizes (a group may fold), so it closes rather than float.
 	const resized = () => closeOpen?.();
@@ -73,7 +73,7 @@ export function mountPopover(
 		pop.remove();
 		expanded.setAttribute('aria-expanded', 'false');
 		closeOpen = open = undefined;
-		if (restoreFocus && anchor.isConnected) anchor.focus({ preventScroll: true });
+		if (restoreFocus && expanded.isConnected) expanded.focus({ preventScroll: true });
 		onClose?.();
 	};
 	return true;
