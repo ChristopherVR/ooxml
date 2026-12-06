@@ -7,6 +7,7 @@ import { children, first, getW, type XmlElement } from './xml';
 import { onOffElement, parseOnOff } from './simple-types';
 import type { RunFormatting } from './run-style-model';
 import { themeFontTarget } from './theme-model';
+import { isDoubleByteFont } from './balanced-space-width';
 
 export const WORD_COMPAT_URI = 'http://schemas.microsoft.com/office/word';
 
@@ -160,9 +161,10 @@ export function readPunctuationCompression(
  * from the theme lets every line, whatever its alignment, squeeze its spaces to keep its last word:
  * each space may shrink down to half its font's average character width (`OS/2` `xAvgCharWidth`)
  * (#751). Measured in Word 16 in modes 11, 12, 14 and with no mode, with `minorEastAsia` and
- * `majorEastAsia`: an East Asian font named in the document defaults, a theme slot of another
- * script (`minorHAnsi`), `doNotCompress` and mode 15 never squeeze; a run's own East Asian font
- * changes nothing.
+ * `majorEastAsia`: a theme slot of another script (`minorHAnsi`), `doNotCompress` and mode 15 never
+ * squeeze; a run's own East Asian font changes nothing. A double-byte font named in the document
+ * defaults (MS Mincho, SimSun, 宋体) squeezes as the theme does; another name (Arial, an unknown
+ * font) does not.
  */
 export function squeezesSpacesToHalfAverageWidth(
 	profile: CompatibilityProfile,
@@ -171,7 +173,8 @@ export function squeezesSpacesToHalfAverageWidth(
 ): boolean {
 	if (profile.generation !== 'legacy' || !characterSpacingControl) return false;
 	const theme = docDefaults?.fontTheme?.eastAsia;
-	return theme !== undefined && themeFontTarget(theme, 'eastAsia') === 'eastAsia';
+	if (theme === undefined) return isDoubleByteFont(docDefaults?.fontFamilyEastAsia);
+	return themeFontTarget(theme, 'eastAsia') === 'eastAsia';
 }
 
 /**
