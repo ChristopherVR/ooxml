@@ -44,7 +44,7 @@ describe('docx load limits', () => {
 describe('docx load scans', () => {
 	it('walks document.xml once for every feature it reports', async () => {
 		const body =
-			'<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>HYPERLINK "x"</w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p><w:p><w:customXml><w:r><w:t>tag</w:t></w:r></w:customXml><w:r><w:br w:type="textWrapping" w:clear="all"/></w:r></w:p>';
+			'<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>FILENAME</w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p><w:p><w:customXml><w:r><w:t>tag</w:t></w:r></w:customXml><w:r><w:br w:type="textWrapping" w:clear="all"/></w:r></w:p>';
 		const bytes = await docx(body);
 		const proto = Object.getPrototypeOf(parseXml('<a/>')) as Document;
 		const walks = vi.spyOn(proto, 'getElementsByTagNameNS');
@@ -53,8 +53,9 @@ describe('docx load scans', () => {
 			(context) => (context as Document).documentElement?.localName === 'document',
 		);
 		expect(onMainDocument).toHaveLength(0);
-		expect(model.warnings.join('\n')).toMatch(/Fields show the result Word last saved/);
-		expect(model.warnings.join('\n')).toMatch(/Complex HYPERLINK field codes/);
+		expect(model.warnings.join('\n')).toMatch(
+			/Some fields keep the result Word last saved when updated: FILENAME/,
+		);
 		expect(model.warnings.join('\n')).toMatch(/Smart tags and custom XML markup/);
 	});
 });

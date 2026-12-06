@@ -1,6 +1,7 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Orchestrates section, header/footer and footnote/endnote parsing on top of block-parser.ts,
 // sections.ts and notes.ts. Kept out of parse.ts so the hub file only needs one hook call.
+import { fieldNotice } from './field-notice';
 import type JSZip from 'jszip';
 import type { Block, HeaderFooterSlots, Note, SectionProperties } from './model';
 import type { Twips } from './units';
@@ -41,8 +42,6 @@ async function partContext(
 		rels: storyRelationships(await readPart(zip, relationshipsPartFor(path)), path),
 	};
 }
-
-const FIELD_MARKUP = /<w:(?:fldSimple|instrText|fldChar)\b/;
 
 async function readPart(zip: JSZip, path: string): Promise<string | undefined> {
 	return zip.file(path)?.async('string');
@@ -107,7 +106,6 @@ async function resolveSlots(
 	relationships: Map<string, Relationship>,
 	refs: RawHeaderFooterRef[],
 	cache: Map<string, Block[]>,
-	fieldMarkup: { seen: boolean },
 	drawings: DrawingContext | undefined,
 	sink: string[],
 ): Promise<HeaderFooterSlots | undefined> {
@@ -121,7 +119,6 @@ async function resolveSlots(
 		if (!blocks) {
 			const xml = await readPart(zip, path);
 			if (xml === undefined) continue;
-			if (FIELD_MARKUP.test(xml)) fieldMarkup.seen = true;
 			const context = await partContext(zip, path, drawings);
 			const root = parseReadOnly(xml).documentElement;
 			blocks = withParseWarnings(sink, () =>
@@ -185,7 +182,6 @@ export async function parseDocumentParts(
 			: parseSettings(settingsXml),
 	);
 	const cache = new Map<string, Block[]>();
-	const fieldMarkup = { seen: false };
 	// Pre-read all unique header/footer parts and footnotes/endnotes in parallel.
 	const mainPart = mainDocumentPart(zip);
 	const uniqueSlotPaths = new Set<string>();
@@ -214,7 +210,6 @@ export async function parseDocumentParts(
 	]);
 	for (const { path, xml, context } of slotReads) {
 		if (xml === undefined) continue;
-		if (FIELD_MARKUP.test(xml)) fieldMarkup.seen = true;
 		const root = parseReadOnly(xml).documentElement;
 		const parsed = withParseWarnings(warnings, () =>
 			parseBlocksFromContainer(root, `${path.replace(/[^a-z0-9]+/gi, '')}-`, context),
@@ -223,24 +218,8 @@ export async function parseDocumentParts(
 	}
 	const sections: SectionProperties[] = [];
 	for (const { headerRefs, footerRefs, ...rest } of raw) {
-		const headers = await resolveSlots(
-			zip,
-			relationships,
-			headerRefs,
-			cache,
-			fieldMarkup,
-			drawings,
-			warnings,
-		);
-		const footers = await resolveSlots(
-			zip,
-			relationships,
-			footerRefs,
-			cache,
-			fieldMarkup,
-			drawings,
-			warnings,
-		);
+		const headers = await resolveSlots(zip, relationships, headerRefs, cache, drawings, warnings);
+		const footers = await resolveSlots(zip, relationships, footerRefs, cache, drawings, warnings);
 		sections.push({ ...rest, ...(headers ? { headers } : {}), ...(footers ? { footers } : {}) });
 	}
 	const notesParser = async (path: string) => {
@@ -265,10 +244,12 @@ export async function parseDocumentParts(
 		warnings.push(
 			'Columns render in Print Layout and, for single-section documents, on the editing surface; column breaks balance approximately.',
 		);
-	if (fieldMarkup.seen)
-		warnings.push(
-			'PAGE, NUMPAGES, SECTIONPAGES, DATE and TIME fields are recalculated in Print Layout; other fields show the result Word last saved. Field results are editable and field codes are preserved.',
-		);
+	const fields = fieldNotice([
+		blocks,
+		...cache.values(),
+		...[...(footnotes ?? []), ...(endnotes ?? [])].map((note) => note.blocks),
+	]);
+	if (fields) warnings.push(fields);
 	return {
 		sections,
 		...(settings.compatibilityMode !== undefined

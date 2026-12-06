@@ -4,7 +4,7 @@
 import type { Block, Paragraph } from './model';
 import { hasSpecialBreak, isModeledBreak } from './breaks';
 import { placeholderDrawingKind } from './placeholder-drawing';
-import { isElement, textContent, WORD_NS, type XmlDocument, type XmlElement } from './xml';
+import { isElement, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
 /** WordprocessingML elements the loader looks for anywhere in `document.xml`. */
 const SCANNED = new Set([
@@ -13,9 +13,6 @@ const SCANNED = new Set([
 	'bookmarkEnd',
 	'numPr',
 	'altChunk',
-	'fldSimple',
-	'instrText',
-	'fldChar',
 	'moveFrom',
 	'moveTo',
 	'rPrChange',
@@ -77,10 +74,6 @@ export function warningsFor(index: WordElementIndex): string[] {
 	const features: [string[], string][] = [
 		[['altChunk'], 'Embedded alternate-format content is not represented in the document model.'],
 		[
-			['fldSimple', 'instrText', 'fldChar'],
-			'Fields show the result Word last saved while editing; Print Layout recalculates PAGE, NUMPAGES, SECTIONPAGES, DATE and TIME, and tables of contents update from the References tab.',
-		],
-		[
 			['moveFrom', 'moveTo'],
 			'Moved text is linked by its move name: accepting or rejecting either side resolves both. Moves are shown and saved with their range markers.',
 		],
@@ -102,10 +95,6 @@ export function warningsFor(index: WordElementIndex): string[] {
 		],
 	];
 	for (const [names, message] of features) if (hasAny(index, names)) warnings.push(message);
-	if (all(index, 'instrText').some((el) => /HYPERLINK/i.test(textContent(el))))
-		warnings.push(
-			'Complex HYPERLINK field codes (w:fldChar/w:instrText) are preserved but not parsed as links; their result text edits as plain text.',
-		);
 	if (hasAny(index, ['smartTag']) || all(index, 'customXml').some(insideParagraph))
 		warnings.push(
 			'Smart tags and custom XML markup inside paragraphs are read as their text; an edit keeps the markup around text it leaves as it was and removes it from text it changes.',
