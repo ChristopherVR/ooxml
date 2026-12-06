@@ -99,4 +99,20 @@ describe('context menu', () => {
 		const menu = openContextMenu(ctx, entries, 0, 0);
 		expect((await rowsOf(menu))[0]?.textContent).toContain('[One]');
 	});
+	it('survives the scroll its own right-click caused, and closes on a later scroll', async () => {
+		const ctx = createTestContext();
+		const frames: FrameRequestCallback[] = [];
+		const raf = window.requestAnimationFrame;
+		window.requestAnimationFrame = (callback) => frames.push(callback);
+		try {
+			const menu = openContextMenu(ctx, entries, 20, 30);
+			document.dispatchEvent(new Event('scroll'));
+			expect(currentContextMenu(ctx)).toBe(menu);
+			for (const frame of frames.splice(0)) frame(0);
+			document.dispatchEvent(new Event('scroll'));
+			expect(currentContextMenu(ctx)).toBeUndefined();
+		} finally {
+			window.requestAnimationFrame = raf;
+		}
+	});
 });

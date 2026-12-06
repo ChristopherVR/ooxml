@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import type { Command } from 'ooxml-core/xlsx/ui';
 import { createTestContext } from '../commands/test-support';
-import { renderGallery } from './controls-input';
+import { renderGallery, withCurrent } from './controls-input';
 import { closeRibbonPopover, openMenu } from './popover';
 
 it('loads a gallery once, reports failures and replaces the open popover on retry', async () => {
@@ -48,4 +48,17 @@ it('loads a gallery once, reports failures and replaces the open popover on retr
 		closeRibbonPopover(ctx.root);
 		ctx.host.remove();
 	}
+});
+
+it('puts the combo value in its sorted place when the list lacks it', () => {
+	const fonts = ['Arial', 'Calibri', 'Verdana'].map((value) => ({ value, label: value }));
+	expect(withCurrent(fonts, 'Noto Sans').map((item) => item.value)).toEqual([
+		'Arial',
+		'Calibri',
+		'Noto Sans',
+		'Verdana',
+	]);
+	expect(withCurrent(fonts, 'Calibri')).toBe(fonts);
+	const sizes = ['8', '10', '12'].map((value) => ({ value, label: value }));
+	expect(withCurrent(sizes, '11').map((item) => item.value)).toEqual(['8', '10', '11', '12']);
 });

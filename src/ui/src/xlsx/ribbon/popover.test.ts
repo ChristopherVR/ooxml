@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { closeRibbonPopover, openMenu } from './popover';
+import { closeRibbonPopover, openList, openMenu } from './popover';
 
 afterEach(() => {
 	closeRibbonPopover();
@@ -40,5 +40,21 @@ describe('ribbon popover focus', () => {
 		expect(document.querySelector('.ribbon-menu-list')).toBeNull();
 		expect(document.activeElement).toBe(anchor);
 		expect(anchor.getAttribute('aria-expanded')).toBe('false');
+	});
+	it('gives focus back to the combo box, not its wrapper, when a list closes', () => {
+		const host = document.createElement('div');
+		document.body.append(host);
+		const root = host.attachShadow({ mode: 'open' });
+		const wrap = document.createElement('div');
+		const input = document.createElement('input');
+		wrap.append(input);
+		root.append(wrap);
+		input.focus();
+		openList(wrap, [{ value: 'Arial', label: 'Arial' }], 'Arial', () => {}, { expanded: input });
+		expect(input.getAttribute('aria-expanded')).toBe('true');
+		expect(root.activeElement?.getAttribute('role')).toBe('option');
+		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		expect(root.activeElement).toBe(input);
+		expect(input.getAttribute('aria-expanded')).toBe('false');
 	});
 });
