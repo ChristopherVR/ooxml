@@ -130,11 +130,22 @@ it('shares Ctrl+B/I/U routing and preserves text-field editing shortcuts', async
 it('rejects invalid formatting without altering bytes and displays the controller error', async () => {
 	const ui = await setup();
 	ui.selection();
-	ui.commands.run({ type: 'font-family', value: 'Missing family' });
+	ui.commands.run({ type: 'font-family', value: 'Bad' + String.fromCharCode(10) + 'family' });
 	await ui.done();
 	expect(ui.controller.state.edit.error).toBeDefined();
 	expect(ui.controller.exportVsdx().bytes).toEqual(ui.bytes);
 	expect(ui.controller.state.edit.canUndo).toBe(false);
+	ui.dispose();
+	ui.controller.destroy();
+});
+
+it('applies a catalogue font the drawing does not list yet', async () => {
+	const ui = await setup();
+	ui.selection();
+	ui.commands.run({ type: 'font-family', value: 'Georgia' });
+	await ui.done();
+	expect(ui.controller.state.edit.error).toBeNull();
+	expect(ui.shape().text.fontFamily).toBe('Georgia');
 	ui.dispose();
 	ui.controller.destroy();
 });

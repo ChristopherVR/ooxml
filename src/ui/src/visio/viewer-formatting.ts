@@ -5,7 +5,6 @@ import {
 	visioChangeCaseShape,
 	visioFormattingShape,
 	visioFormatTargetShape,
-	visioFontFamilies,
 	visioTextBlockEdit,
 	visioTextBlockFrame,
 	visioTextBlockShape,
@@ -17,6 +16,7 @@ import {
 import type { ViewerController, ViewerState } from './controller';
 import type { VisioFormattingAction } from './ribbon-action';
 import type { RibbonCommand } from './ribbon-parts';
+import { visioFontChoices } from './font-choices';
 import { renderPaintMenus } from './viewer-paint-menu';
 import { pageAccentColor, renderShapeStyleControls } from './viewer-shape-styles';
 import { VISIO_GLOW_TRANSPARENCY } from 'ooxml-core/visio';
@@ -297,11 +297,11 @@ export class ViewerFormatting {
 		const size = this.#combo('font-size');
 		if (state.document !== this.#lastFontDoc) {
 			this.#lastFontDoc = state.document;
-			this.#lastFamilies = state.document ? visioFontFamilies(state.document) : [];
+			this.#lastFamilies = visioFontChoices(state.document);
 			this.#lastFamiliesKey = this.#lastFamilies.join('\0');
 		}
 		const families = this.#lastFamilies;
-		set(font, reason || (!families.length ? 'The drawing has no supported font definitions.' : ''));
+		set(font, reason);
 		set(size, reason);
 		if (font) {
 			const current = aggregate.fontFamily ?? '';
@@ -313,7 +313,8 @@ export class ViewerFormatting {
 				if (!hasCurrent)
 					nextOptions.unshift({
 						value: current,
-						label: current || (selections.length ? 'Mixed' : 'Font'),
+						// Office leaves the box blank for a selection with mixed fonts.
+						label: current || (selections.length ? '' : 'Font'),
 						disabled: true,
 					});
 				font.options = nextOptions;
@@ -336,7 +337,7 @@ export class ViewerFormatting {
 				if (current === undefined)
 					nextOptions.unshift({
 						value: '',
-						label: selections.length ? 'Mixed' : 'Size',
+						label: selections.length ? '' : 'Size',
 						disabled: true,
 					});
 				size.options = nextOptions;

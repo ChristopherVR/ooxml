@@ -4,7 +4,6 @@ import {
 	VISIO_TEXT_LANGUAGES,
 	editErrorMessage,
 	isEditCancellation,
-	visioFontFamilies,
 	visioFormattingShape,
 	visioSelectionIsOnPage,
 	visioTextDialogPatch,
@@ -14,6 +13,7 @@ import {
 import type { ViewerController, ViewerState } from './controller';
 import type { VisioTextFeature } from './ribbon-action';
 import type { RibbonCommand } from './ribbon-parts';
+import { visioFontChoices } from './font-choices';
 import { createTextDialog, type TextDialogView } from './viewer-text-dialog';
 import { ViewerTextBlockTool } from './viewer-text-block';
 import { ViewerTextInsert } from './viewer-text-insert';
@@ -101,7 +101,7 @@ export class ViewerTextFeatures {
 			this.#initial = visioTextDialogValues(shapes.at(-1)!);
 			if (feature === 'language') return this.#openLanguage(this.#initial.language);
 			this.#dialog.error.textContent = '';
-			this.#dialog.write(this.#initial, state.document ? visioFontFamilies(state.document) : []);
+			this.#dialog.write(this.#initial, visioFontChoices(state.document));
 			this.#dialog.select(feature === 'paragraph-dialog' ? 'paragraph' : 'font');
 			this.#dialog.dialog.show();
 			return;

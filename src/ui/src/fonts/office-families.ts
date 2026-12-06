@@ -1,0 +1,42 @@
+/**
+ * The font families every product's font box offers after the document's own fonts: the Office
+ * faces (Aptos, the Calibri and Cambria families, Segoe UI) and the common Windows and Mac core
+ * fonts. A family the reader has not installed falls back through the CSS font stack.
+ */
+export const OFFICE_FONT_FAMILIES: readonly string[] = [
+	'Aptos',
+	'Aptos Display',
+	'Arial',
+	'Arial Black',
+	'Arial Narrow',
+	'Bahnschrift',
+	'Book Antiqua',
+	'Bookman Old Style',
+	'Calibri',
+	'Calibri Light',
+	'Cambria',
+	'Candara',
+	'Century Gothic',
+	'Comic Sans MS',
+	'Consolas',
+	'Constantia',
+	'Corbel',
+	'Courier New',
+	'Franklin Gothic Book',
+	'Franklin Gothic Medium',
+	'Garamond',
+	'Georgia',
+	'Gill Sans MT',
+	'Impact',
+	'Lucida Console',
+	'Lucida Sans Unicode',
+	'Microsoft Sans Serif',
+	'Palatino Linotype',
+	'Rockwell',
+	'Segoe UI',
+	'Tahoma',
+	'Times New Roman',
+	'Trebuchet MS',
+	'Tw Cen MT',
+	'Verdana',
+];
