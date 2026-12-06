@@ -1,5 +1,6 @@
 // Tiny DOM helpers shared by the grid, formula bar, sheet tabs and context menus. Nothing here
 // touches the DOM at import time (SSR-safe); every helper takes the owning document.
+import { showInTopLayer } from '../../ribbon/top-layer';
 
 /** Creates an element with an optional class name and attributes. */
 export function h<K extends keyof HTMLElementTagNameMap>(
@@ -72,4 +73,34 @@ export function ensureStyle(root: ShadowRoot | HTMLElement, id: string, css: str
 	style.dataset.xgStyle = id;
 	style.textContent = css;
 	root.append(style);
+}
+
+/**
+ * Shows a grid popup (the filter menu, the pick list) at `x`,`y` in `container`'s coordinates,
+ * appended to it but lifted into the top layer with viewport coordinates, so the grid's clipping
+ * and a host's transform cannot cut or offset it. It is kept inside the window; when it does not
+ * fit below, it opens above `flipAt` (a container y, such as the top of the cell) if that fits.
+ */
+export function showPopupAt(
+	container: HTMLElement,
+	popup: HTMLElement,
+	x: number,
+	y: number,
+	flipAt?: number,
+): void {
+	const origin = container.getBoundingClientRect();
+	popup.style.left = `${origin.left + x}px`;
+	popup.style.top = `${origin.top + y}px`;
+	container.append(popup);
+	showInTopLayer(popup);
+	const view = container.ownerDocument.defaultView;
+	const width = view?.innerWidth ?? 1024;
+	const height = view?.innerHeight ?? 768;
+	const w = popup.offsetWidth;
+	const h = popup.offsetHeight;
+	if (!w || !h) return;
+	popup.style.left = `${Math.max(4, Math.min(origin.left + x, width - w - 4))}px`;
+	if (origin.top + y + h <= height - 4) return;
+	const above = flipAt === undefined ? -1 : origin.top + flipAt - h;
+	popup.style.top = `${above >= 4 ? above : Math.max(4, height - h - 4)}px`;
 }

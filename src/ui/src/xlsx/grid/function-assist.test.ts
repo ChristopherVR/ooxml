@@ -35,7 +35,7 @@ function setup() {
 	const assist = createFunctionAssist(document, container, (k) => k, catalog);
 	const type = (text: string, caret = text.length) => {
 		field.setText(text, caret);
-		assist.update(field, { left: 0, top: 20 });
+		assist.update(field, { left: 0, top: 0, bottom: 20 });
 	};
 	const key = (k: string) =>
 		assist.handleKey(new KeyboardEvent('keydown', { key: k, cancelable: true }), field);

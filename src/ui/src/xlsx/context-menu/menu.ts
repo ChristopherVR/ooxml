@@ -11,6 +11,23 @@ import type { ExcelMenuCommand, ExcelMenuContext } from 'ooxml-core/xlsx/ui';
 import { withHostMenuItems } from '../../embedding/host-menu';
 import { nativeMenuChange, offerToHost, type MenuInputs } from './host-api';
 import { withoutHiddenEntries } from 'ooxml-core/embedding';
+import { hideFromTopLayer, showInTopLayer } from '../../ribbon/top-layer';
+
+/**
+ * Puts the controlled menu (a fixed box placed at viewport coordinates) in the top layer, so a host
+ * ancestor's transform or containment cannot offset it. The popover's centring defaults are
+ * cancelled first; the element keeps the position it already clamped into the window.
+ */
+function liftIntoTopLayer(element: HTMLElement): void {
+	if (typeof element.showPopover !== 'function') return;
+	const style = element.style;
+	style.right = style.bottom = 'auto';
+	style.margin = style.padding = '0';
+	style.border = '0';
+	style.background = 'transparent';
+	style.overflow = 'visible';
+	showInTopLayer(element);
+}
 
 export interface ContextMenuHandle {
 	close(): void;
@@ -28,6 +45,11 @@ export interface OpenMenuOptions {
 	 * rebuild its entries when a choice runs.
 	 */
 	offer?: { input: MenuInputs; build: () => MenuEntry[] };
+	/**
+	 * A viewport y the menu's bottom edge sits at when it fits above it, as Excel opens the sheet
+	 * tab menu above the tab strip rather than over the tab.
+	 */
+	above?: number;
 }
 
 const openMenus = new WeakMap<EditorContext, ContextMenuHandle>();
@@ -83,6 +105,7 @@ export function openContextMenu(
 	const close = (restore = false) => {
 		if (closed) return;
 		closed = true;
+		hideFromTopLayer(element);
 		element.remove();
 		disposeDismiss();
 		if (openMenus.get(ctx) === handle) openMenus.delete(ctx);
@@ -128,16 +151,31 @@ export function openContextMenu(
 		close((event as CustomEvent<{ reason: string }>).detail.reason !== 'outside'),
 	);
 	ctx.root.append(element);
+	liftIntoTopLayer(element);
+	if (options.above !== undefined) {
+		const height = element.getBoundingClientRect().height;
+		if (height && options.above - height >= 4) element.style.top = `${options.above - height}px`;
+	}
 
 	const dismiss = () => close(false);
 	const onScroll = (event: Event) => {
 		if (!event.composedPath().includes(element)) close(false);
 	};
-	doc.addEventListener('scroll', onScroll, true);
-	ctx.root.addEventListener('scroll', onScroll, true);
+	// The right-click that opened the menu may have scrolled the grid to reveal the clicked cell;
+	// that scroll event arrives with the next frame, so scrolls are only watched after it.
+	let watching = false;
+	const watch = () => {
+		if (closed || watching) return;
+		watching = true;
+		doc.addEventListener('scroll', onScroll, true);
+		ctx.root.addEventListener('scroll', onScroll, true);
+	};
+	const frame = win?.requestAnimationFrame?.(watch);
+	if (frame === undefined) watch();
 	win?.addEventListener('resize', dismiss);
 	win?.addEventListener('blur', dismiss);
 	disposeDismiss = () => {
+		if (frame !== undefined) win?.cancelAnimationFrame?.(frame);
 		doc.removeEventListener('scroll', onScroll, true);
 		ctx.root.removeEventListener('scroll', onScroll, true);
 		win?.removeEventListener('resize', dismiss);

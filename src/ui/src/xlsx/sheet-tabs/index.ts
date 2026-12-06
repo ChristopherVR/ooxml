@@ -96,6 +96,7 @@ export function mountSheetTabs(ctx: EditorContext, container: HTMLElement): () =
 		openContextMenu(ctx, build(), x, y, {
 			restoreFocus: () => tabFor(strip, sheet)?.focus(),
 			offer: { input, build },
+			above: strip.getBoundingClientRect().top,
 			...hostMenu(ctx, 'sheetTab', sheet),
 		});
 	};

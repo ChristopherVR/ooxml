@@ -13,7 +13,8 @@ import {
 	type FilterMenuValue,
 } from 'ooxml-core/xlsx';
 import { iconSvg } from 'ooxml-core/xlsx/ui';
-import { h, svgNode } from './dom';
+import { h, showPopupAt, svgNode } from './dom';
+import { hideFromTopLayer } from '../../ribbon/top-layer';
 import { presetItems, presetTitle, sortLabels, type PresetItem } from './filter-presets';
 import type { GridView } from './grid-view';
 
@@ -95,6 +96,7 @@ export function openFilterMenu(
 		if (closed) return;
 		closed = true;
 		doc.removeEventListener('pointerdown', dismiss, true);
+		hideFromTopLayer(popup);
 		popup.remove();
 		onClose();
 		if (focus) refocus();
@@ -199,10 +201,8 @@ export function openFilterMenu(
 		view.geometry.headerW,
 		Math.min(anchor.x + anchor.w - width, view.geometry.width - width - 4),
 	);
-	popup.style.left = `${left}px`;
-	popup.style.top = `${anchor.y + anchor.h + 1}px`;
 	popup.style.width = `${width}px`;
-	view.view.append(popup);
+	showPopupAt(view.view, popup, left, anchor.y + anchor.h + 1);
 	doc.addEventListener('pointerdown', dismiss, true);
 	checklist.querySelector<HTMLElement>('input[type=search]')?.focus();
 	return { close: () => close() };

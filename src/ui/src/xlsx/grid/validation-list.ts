@@ -7,7 +7,8 @@ import {
 	validationAt,
 	type CellValue,
 } from 'ooxml-core/xlsx';
-import { h, place } from './dom';
+import { h, place, showPopupAt } from './dom';
+import { centreInList, hideFromTopLayer } from '../../ribbon/top-layer';
 import type { GridView } from './grid-view';
 
 const textOf = (value: CellValue): string =>
@@ -123,9 +124,13 @@ export class ValidationList {
 		const mark = () => {
 			options.forEach((o, i) => o.setAttribute('aria-selected', String(i === active)));
 			list.setAttribute('aria-activedescendant', `xg-opt-${active}`);
-			options[active]?.scrollIntoView?.({ block: 'nearest' });
+			const option = options[active];
+			if (!option) return;
+			// Scroll the list only: scrollIntoView would also move the grid behind it.
+			const top = option.offsetTop;
+			if (top < list.scrollTop || top + option.offsetHeight > list.scrollTop + list.clientHeight)
+				centreInList(list, option);
 		};
-		mark();
 		list.addEventListener('keydown', (event) => {
 			event.stopPropagation();
 			if (event.key === 'ArrowDown') active = Math.min(items.length - 1, active + 1);
@@ -139,18 +144,17 @@ export class ValidationList {
 			mark();
 		});
 		popup.append(list);
-		const box = view.geometry.rangeBox(view.activeRange());
-		popup.style.left = `${box.x}px`;
-		popup.style.top = `${box.y + box.h + 1}px`;
-		popup.style.minWidth = `${box.w + 18}px`;
-		view.view.append(popup);
-		this.#popup = popup;
 		if (!items.length) {
 			const empty = h(doc, 'li', '', { role: 'option', 'aria-disabled': 'true' });
 			empty.textContent = view.ctx.t('(No values)');
 			list.append(empty);
 		}
-		list.focus();
+		const box = view.geometry.rangeBox(view.activeRange());
+		popup.style.minWidth = `${box.w + 18}px`;
+		showPopupAt(view.view, popup, box.x, box.y + box.h + 1, box.y - 1);
+		this.#popup = popup;
+		mark();
+		list.focus({ preventScroll: true });
 		return true;
 	}
 
@@ -163,6 +167,7 @@ export class ValidationList {
 	}
 
 	close(refocus = false): void {
+		if (this.#popup) hideFromTopLayer(this.#popup);
 		this.#popup?.remove();
 		this.#popup = undefined;
 		if (refocus) this.#onDone();

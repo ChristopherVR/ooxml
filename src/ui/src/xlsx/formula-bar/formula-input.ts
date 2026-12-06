@@ -82,10 +82,10 @@ export function createFormulaInput(
 		bar.classList.toggle('xfb-editing', state.editing);
 		if (!state.editing) showCell();
 	};
-	const anchor = () => ({
-		left: field.root.offsetLeft,
-		top: field.root.offsetTop + field.root.offsetHeight,
-	});
+	const anchor = () => {
+		const box = field.root.getBoundingClientRect();
+		return { left: box.left, top: box.top, bottom: box.bottom };
+	};
 	const updateAssist = () => assist.update(field, anchor());
 
 	const onBridge = (state: Readonly<EditState>, origin: string) => {

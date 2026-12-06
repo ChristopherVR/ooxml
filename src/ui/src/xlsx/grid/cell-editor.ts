@@ -231,11 +231,7 @@ export class CellEditor implements EditDriver {
 
 	#refreshAssist(): void {
 		const box = this.host.getBoundingClientRect();
-		const outer = this.#view.view.getBoundingClientRect();
-		this.assist.update(this.field, {
-			left: box.left - outer.left,
-			top: box.bottom - outer.top + 2,
-		});
+		this.assist.update(this.field, { left: box.left, top: box.top, bottom: box.bottom });
 	}
 
 	#updateReferences(): void {

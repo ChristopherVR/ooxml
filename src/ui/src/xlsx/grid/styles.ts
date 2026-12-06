@@ -95,6 +95,7 @@ export const GRID_CSS = `
 .xg-fb-active{background:#dcebe1;border-color:var(--xve-selection-border, var(--office-accent, #217346))}
 .xg-fb-active::before{border:0;width:8px;height:8px;background:var(--xve-selection-border, var(--office-accent, #217346));clip-path:polygon(0 0,100% 0,62% 50%,62% 100%,38% 85%,38% 50%)}
 .xg-fmenu{padding:4px 0;font-size:13px;max-height:calc(100% - 8px)}
+.xg-fmenu:popover-open{max-height:calc(100vh - 8px)}
 .xg-fm-row{position:relative}
 .xg-fm-sep{border-top:1px solid var(--xve-border, var(--office-border, #d8d8d8));margin-top:3px;padding-top:3px}
 .xg-fm-item{display:block;width:100%;text-align:left;padding:4px 14px;border:0;background:transparent;color:inherit;font:inherit;cursor:default}
@@ -114,6 +115,7 @@ export const GRID_CSS = `
 .xg-fm-buttons{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
 .xg-fm-buttons button{min-width:64px;padding:3px 10px;border:1px solid var(--xve-border, var(--office-border, #c8c8c8));border-radius:3px;background:var(--xve-secondary, var(--office-surface, #f3f3f3));color:inherit;font:inherit}
 .xg-fm-buttons .xg-fm-ok{background:var(--xve-selection-border, var(--office-accent, #217346));color:#fff;border-color:transparent}
+.xg-popup:popover-open{position:fixed;inset:auto;margin:0;overflow:visible}
 .xg-popup{position:absolute;z-index:20;background:var(--xve-popover, var(--office-popover, #fff));color:var(--xve-popover-foreground, var(--office-popover-foreground, #222));
 	border:1px solid var(--xve-border, var(--office-border, #c8c8c8));box-shadow:0 4px 12px rgba(0,0,0,.18);font-size:13px;border-radius:4px}
 .xg-list{max-height:220px;overflow:auto;min-width:120px;padding:2px 0;margin:0;list-style:none}

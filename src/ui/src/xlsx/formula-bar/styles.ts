@@ -34,7 +34,7 @@ export const FORMULA_BAR_CSS = `
 .xfb-expanded .xg-field-input{overflow:auto}
 .xfb .xg-formula .xg-field-backdrop{visibility:visible}
 .xfb .xg-formula .xg-field-input{color:transparent;caret-color:var(--xve-foreground, var(--office-foreground, #252423))}
-.xfb .xg-assist{top:100%}
+
 @media ${TOUCH_CONTROL_MEDIA}{
 .xfb{min-height:${MIN_TOUCH_TARGET_PX + 8}px}
 .xfb-btn,.xfb-name-toggle{min-width:${MIN_TOUCH_TARGET_PX}px;min-height:${MIN_TOUCH_TARGET_PX}px}
