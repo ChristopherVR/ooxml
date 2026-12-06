@@ -3,6 +3,8 @@ import JSZip from 'jszip';
 import { loadDocx } from './parse';
 import { saveDocx } from './save';
 import { createDocument } from './model';
+import { displayedPageColor } from './page-background';
+import { resolveThemeColorReference } from './theme-color';
 
 const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 const CONTENT_TYPES =
@@ -103,6 +105,52 @@ describe('page colour', () => {
 		const model = { ...createDocument(), pageColor: '00B0F0' };
 		const xml = await documentXml(await saveDocx(model));
 		expect(xml).toContain('<w:background w:color="00B0F0"/>');
+	});
+
+	it('keeps a theme page colour as a reference that follows the theme', async () => {
+		const source = '<w:background w:color="F6BE98" w:themeColor="accent2" w:themeTint="7F"/>';
+		const loaded = await loadDocx(await packageWith(source, true));
+		expect(loaded.model.pageColorTheme).toEqual({ token: 'accent2', tint: 0x7f / 255 });
+		const theme = loaded.model.theme!;
+		const recoloured = { ...theme, colors: { ...theme.colors, accent2: '#70AD47' } };
+		const expected = resolveThemeColorReference({ token: 'accent2', tint: 0x7f / 255 }, recoloured);
+		expect(displayedPageColor({ ...loaded.model, theme: recoloured })).toBe(
+			expected!.slice(1).toUpperCase(),
+		);
+		expect(displayedPageColor({ pageColor: 'FFCC00' })).toBe('FFCC00');
+	});
+
+	it('writes a picked theme page colour with its cached value, as Word does', async () => {
+		const loaded = await loadDocx(await packageWith('', true));
+		const pageColorTheme = { token: 'accent2' as const, tint: 0x33 / 255 };
+		const cached = resolveThemeColorReference(pageColorTheme, loaded.model.theme!)!;
+		const pageColor = cached.slice(1).toUpperCase();
+		const saved = await loaded.save({ ...loaded.model, pageColor, pageColorTheme });
+		expect(await documentXml(saved)).toContain(
+			`<w:background w:color="${pageColor}" w:themeColor="accent2" w:themeTint="33"/><w:body>`,
+		);
+		const reloaded = (await loadDocx(saved)).model;
+		expect(reloaded.pageColor).toBe(pageColor);
+		expect(reloaded.pageColorTheme).toEqual(pageColorTheme);
+	});
+
+	it('keeps a picked theme page colour through a theme change and refreshes its cache', async () => {
+		const loaded = await loadDocx(await packageWith('', true));
+		const pageColorTheme = { token: 'accent2' as const, tint: 0x33 / 255 };
+		const theme = loaded.model.theme!;
+		const picked = resolveThemeColorReference(pageColorTheme, theme)!.slice(1).toUpperCase();
+		const recoloured = { ...theme, colors: { ...theme.colors, accent2: '#808080' } };
+		const saved = await loaded.save({
+			...loaded.model,
+			theme: recoloured,
+			pageColor: picked,
+			pageColorTheme,
+		});
+		const cached = resolveThemeColorReference(pageColorTheme, recoloured)!.slice(1).toUpperCase();
+		expect(cached).not.toBe(picked);
+		expect(await documentXml(saved)).toContain(
+			`<w:background w:color="${cached}" w:themeColor="accent2" w:themeTint="33"/>`,
+		);
 	});
 
 	it('rejects a colour that is not a hex value', async () => {

@@ -41,6 +41,22 @@ describe('page borders', () => {
 		);
 	});
 
+	it('writes a theme colour side with its tint or shade byte', async () => {
+		const loaded = await loadDocx(await fixture(''));
+		loaded.model.sections![0]!.pageBorders = {
+			top: { style: 'single', color: '#2F5496', themeColor: 'accent1', themeShade: 0xbf / 255 },
+			left: { style: 'single', color: '#B4C6E7', themeColor: 'accent1', themeTint: 0x66 / 255 },
+		};
+		const saved = await loaded.save();
+		const xml = await xmlOf(saved);
+		expect(xml).toMatch(/<w:top [^>]*w:color="2F5496" w:themeColor="accent1" w:themeShade="BF"/);
+		expect(xml).toMatch(/<w:left [^>]*w:color="B4C6E7" w:themeColor="accent1" w:themeTint="66"/);
+		expect((await loadDocx(saved)).model.sections![0]!.pageBorders!.top).toMatchObject({
+			themeColor: 'accent1',
+			themeShade: 0xbf / 255,
+		});
+	});
+
 	it('creates pgBorders in schema order and removes it again', async () => {
 		const loaded = await loadDocx(await fixture(''));
 		loaded.model.sections![0]!.pageBorders = {

@@ -40,7 +40,7 @@ import {
 	parseReviewPreferencesFromRoot,
 	parseTrackChangesFromRoot,
 } from './settings';
-import { parsePageBackground } from './page-background';
+import { parsePageBackground, parsePageBackgroundTheme } from './page-background';
 import { parseRunStyleCatalog } from './character-styles';
 import { readLatentStyles } from './latent-styles';
 import { parseTableStyleCatalog } from './table-styles';
@@ -348,6 +348,8 @@ export async function readPackage(
 	]);
 	const pageColor = parsePageBackground(document.documentElement, model.theme);
 	if (pageColor) model.pageColor = pageColor;
+	const pageColorTheme = pageColor && parsePageBackgroundTheme(document.documentElement);
+	if (pageColorTheme && model.theme) model.pageColorTheme = pageColorTheme;
 	model.warnings.push(...parts.warnings);
 	if (
 		blocks.some(

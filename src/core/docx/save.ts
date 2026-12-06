@@ -44,7 +44,7 @@ import {
 	applyTrackChangesSetting,
 } from './settings';
 import { writeNewSettings } from './settings-new';
-import { applyPageBackground } from './page-background';
+import { applyPageBackground, pageColorChanged, savedPageColorTheme } from './page-background';
 import { applyComments } from './write-comments';
 import { numberCommentIds } from './comment-spans';
 import { refreshStyleRefFields } from './style-ref-fields';
@@ -270,7 +270,8 @@ export async function saveDocx(
 				originalBlocks = binding?.base.blocks ?? [];
 			}
 		({ newRelationships } = written ?? write(document, model));
-		if (model.pageColor !== binding?.base.pageColor) applyPageBackground(document, model.pageColor);
+		if (pageColorChanged(model, binding?.base))
+			applyPageBackground(document, model.pageColor, savedPageColorTheme(model, binding?.base));
 		zip.file(mainPart, source.serialize(document));
 	}
 	await writeNewRelationships(zip, mainPart, newRelationships, pendingMedia);

@@ -15,6 +15,7 @@
  * root element, and a source the lightweight parser declines.
  */
 import { deepEqual } from './deep-equal';
+import { pageColorChanged } from './page-background';
 import { commentContinuations, continuationKey } from './comment-spans';
 import type { Block, DocumentModel } from './model';
 import type { PackageContext } from './parse';
@@ -35,7 +36,7 @@ export function changedBlocks(
 	if (
 		model.blocks.length !== base.blocks.length ||
 		index.blocks.length !== base.blocks.length ||
-		model.pageColor !== base.pageColor ||
+		pageColorChanged(model, base) ||
 		!deepEqual(model.sections, base.sections)
 	)
 		return undefined;

@@ -62,6 +62,7 @@ import {
 } from './pdf-story-graphics';
 import { DocxPdfText } from './pdf-text';
 import { cssRgba } from './pdf-css-color';
+import { displayedPageColor } from '../page-background';
 import { roundWordPdfAdvance, wordPdfPt } from './pdf-units';
 import { pairKerning } from '../../text/truetype/kerning';
 import type { PdfAProfile } from '../../pdf/write/pdf-archive';
@@ -433,7 +434,7 @@ export async function exportDocxPdf(
 	});
 	pictures.drawings.hooks = hooks;
 	const pages: PdfVectorPage[] = [];
-	const background = cssRgba(projected.model.pageColor);
+	const background = cssRgba(displayedPageColor(projected.model));
 	for (const index of indices) {
 		signal?.throwIfAborted();
 		const page = layout.pages[index]!;

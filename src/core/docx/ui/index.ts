@@ -131,3 +131,5 @@ export * from './paragraph-theme-colors';
 export * from '../theme-picker';
 export { paragraphMarkRevision } from './review-paragraph-marks';
 export * from './table-cell-marks';
+export * from '../border-theme';
+export { displayedPageColor } from '../page-background';

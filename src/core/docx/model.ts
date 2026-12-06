@@ -9,6 +9,7 @@ import type { StJcTable, StNumberFormat } from './generated/wml-simple-types';
 import type { ParagraphStyleCatalog } from './model-paragraph';
 import type { NumberingCatalog } from './numbering-model';
 import type { DocxLoadLimits } from './package-limits';
+import type { ThemeColorReference } from './theme-model';
 import type { SignedTwips, Twips } from './units';
 export type { Revision, TextRun } from './model-run';
 export type {
@@ -210,6 +211,11 @@ export interface DocumentModel {
 	doNotHyphenateCaps?: boolean;
 	/** Page colour (`w:document/w:background`), six uppercase hex digits without `#`; unset for none. */
 	pageColor?: string;
+	/**
+	 * The theme colour of the page colour (`w:background/@w:themeColor`, tint, shade): it follows a
+	 * theme change, and `pageColor` is its cached value. Saved only while it resolves to `pageColor`.
+	 */
+	pageColorTheme?: ThemeColorReference;
 	footnotes?: Note[];
 	/** Saved Word layout compatibility mode; native mode15 footnotes use independent columns. */
 	compatibilityMode?: number;

@@ -10,6 +10,7 @@ import type {
 	TableStyleConditionalFormatting,
 } from './table-model';
 import { resolveThemeColorReference } from './theme-color';
+import { themedBorderSide } from './border-theme';
 import type { ThemeCatalog } from './theme-model';
 
 type Side = 'top' | 'bottom' | 'left' | 'right';
@@ -94,18 +95,7 @@ export function resolveCellVisuals(
 			edgeFrom(table.borders, side, boundary[side]) ??
 			edgeFrom(styled.borders, side, boundary[side]) ??
 			NONE;
-		const color =
-			theme &&
-			border.themeColor &&
-			resolveThemeColorReference(
-				{
-					token: border.themeColor,
-					...(border.themeTint !== undefined ? { tint: border.themeTint } : {}),
-					...(border.themeShade !== undefined ? { shade: border.themeShade } : {}),
-				},
-				theme,
-			);
-		borders[side] = color ? { ...border, color } : border;
+		borders[side] = themedBorderSide(border, theme);
 	}
 	return { borders, ...styleCell, ...(shadingFill ? { shadingFill } : {}) };
 }

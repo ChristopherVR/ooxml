@@ -5,6 +5,7 @@ import type { PageBorders, PageBorderSide } from './section-model';
 import { borderSide } from './table-borders';
 import { orderChildren } from './element-order';
 import { parseUnsignedInteger } from './simple-types';
+import { fractionToThemeByte } from './theme-color';
 import { children, first, getW, makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
 const SIDES = ['top', 'left', 'bottom', 'right'] as const;
@@ -43,7 +44,12 @@ function buildSide(doc: XmlDocument, name: string, side: PageBorderSide): XmlEle
 	setW(edge, 'sz', String(side.sizeEighthPoints ?? 4));
 	setW(edge, 'space', String(side.spacePoints ?? 24));
 	setW(edge, 'color', side.color ? side.color.replace(/^#/, '').toUpperCase() : 'auto');
-	if (side.themeColor) setW(edge, 'themeColor', side.themeColor);
+	if (side.themeColor) {
+		setW(edge, 'themeColor', side.themeColor);
+		if (side.themeTint !== undefined) setW(edge, 'themeTint', fractionToThemeByte(side.themeTint));
+		if (side.themeShade !== undefined)
+			setW(edge, 'themeShade', fractionToThemeByte(side.themeShade));
+	}
 	if (side.art) setW(edge, 'art', side.art);
 	return edge;
 }

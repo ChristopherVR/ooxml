@@ -1,21 +1,8 @@
 import type { ParagraphFormatting } from '../model';
 import type { ThemeCatalog } from '../theme-model';
 import { resolveThemeColorReference } from '../theme-color';
+import { themedBorderSide } from '../border-theme';
 import type { TableBorderSide } from '../table-model';
-
-/** A border side with its theme colour, if any, resolved into `color` against `theme`. */
-export function themedBorderSide<T extends TableBorderSide>(side: T, theme: ThemeCatalog): T {
-	if (!side.themeColor) return side;
-	const color = resolveThemeColorReference(
-		{
-			token: side.themeColor,
-			...(side.themeTint !== undefined ? { tint: side.themeTint } : {}),
-			...(side.themeShade !== undefined ? { shade: side.themeShade } : {}),
-		},
-		theme,
-	);
-	return color ? { ...side, color } : side;
-}
 
 /**
  * Paragraph formatting with its theme-coloured shading and borders resolved into the cached
