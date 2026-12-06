@@ -11,10 +11,13 @@ import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { registerPptxWebControls } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { translationsEn } from '../../../../../../src/ui/src/pptx/i18n/translations-en';
-import { resolveViewerComponentResources } from './component-resources.test-support';
+import {
+	resolveViewerComponentResources,
+	settleContextualRibbonControls,
+} from './component-resources.test-support';
 import { EditorStateService } from './editor-state.service';
 import { PictureCropService } from './picture-crop.service';
 import { RecentColorsService } from './recent-colors.service';
@@ -26,6 +29,7 @@ beforeAll(async () => {
 	TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
 	await resolveViewerComponentResources();
 });
+afterAll(settleContextualRibbonControls);
 afterEach(() => {
 	TestBed.resetTestingModule();
 });
