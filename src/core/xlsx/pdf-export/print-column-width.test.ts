@@ -43,6 +43,17 @@ describe('printed column widths', () => {
 		expect((await pageColumns('Arial', 10, 12.75, wide)).slice(0, 3)).toEqual([6, 12, 18]);
 	});
 
+	it('prints other fonts at the hinted digit width of the print device', async () => {
+		// Excel's VPageBreaks for 50 columns of one width: Calibri 10, 105 px columns print 75.6 pt,
+		// 6 a page; Arial 8, 76 px, 8 a page; Calibri 9, 85 px, 7 a page; Calibri 16, 156 px, 4 a page.
+		const cols = (width: number) =>
+			`<cols><col min="1" max="50" width="${width}" customWidth="1"/></cols>`;
+		expect((await pageColumns('Calibri', 10, 12.75, cols(15))).slice(0, 3)).toEqual([6, 12, 18]);
+		expect((await pageColumns('Arial', 8, 11.25, cols(12.75))).slice(0, 3)).toEqual([8, 16, 24]);
+		expect((await pageColumns('Calibri', 9, 12, cols(14.25))).slice(0, 3)).toEqual([7, 14, 21]);
+		expect((await pageColumns('Calibri', 16, 21, cols(14.2))).slice(0, 3)).toEqual([4, 8, 12]);
+	});
+
 	it('keeps the rounded up digit width of Calibri 11', async () => {
 		// Excel: VPageBreaks at columns 9, 17, 25, ... (8 default columns per page).
 		expect((await pageColumns('Calibri', 11, 15)).slice(0, 3)).toEqual([8, 16, 24]);
