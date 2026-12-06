@@ -11,7 +11,7 @@ import {
 } from './zip-archive';
 import { openZip } from './zip-limits';
 import { planVbaProjectEdit } from './vba-edit';
-import type { VbaEditLimits, VbaEditOptions, VbaPackageEdit } from './vba-edit-plan';
+import type { VbaEditOptions, VbaPackageEdit } from './vba-edit-plan';
 import { officeFileExtension } from './vba-content-types';
 import {
 	inspectVbaPackage,
