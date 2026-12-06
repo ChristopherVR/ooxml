@@ -120,7 +120,10 @@ function netStepMaps(trs: readonly Transaction[]): StepMap[] {
 	];
 }
 
-/** Keeps bookmarks with their text through every edit, undo and redo. */
+/**
+ * Keeps bookmarks with their text through every edit, undo and redo, and brings back a bookmark
+ * cut with its text where that text is pasted.
+ */
 export function bookmarkAnchorsPlugin(): Plugin {
 	return anchorMappingPlugin({
 		key: bookmarkAnchorsKey,

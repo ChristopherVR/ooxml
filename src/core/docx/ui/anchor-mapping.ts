@@ -4,13 +4,17 @@
 //   takes in text typed at its start, not at its end); a paragraph split at an edge does the same;
 // - a range whose every character is deleted (or replaced) is deleted, and so is an empty range
 //   strictly inside a deletion; an empty range at a deletion's edge stays;
-// - splitting, joining and deleting paragraphs carry each edge to the paragraph its text is in.
+// - splitting, joining and deleting paragraphs carry each edge to the paragraph its text is in;
+// - a range cut with its text comes back where that text is pasted, if no range of its name is
+//   left; pasted text copies no range.
 // Because the anchors are node attributes, undo and redo restore them with the text.
 import { Plugin, type EditorState, type PluginKey, type Transaction } from 'prosemirror-state';
 import { AttrStep, type StepMap } from 'prosemirror-transform';
 import { Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { edgeAssoc, RANGE_RULES, type RangeRules } from '../range-rules';
 import { sameAnchorList, sortAnchors, type TextAnchor } from '../text-anchors';
+import { cutRanges, pastedCut, type CutRanges } from './cut-anchors';
+import { fromRoom } from './pasted-ranges';
 
 /** An anchor at an absolute document position. */
 export interface PlacedAnchor extends TextAnchor {
@@ -188,7 +192,7 @@ function markDocument(doc: ProseMirrorNode, attr: string): void {
 export const setsAnchors = (tr: Transaction, attr: string): boolean =>
 	tr.steps.some((step) => step instanceof AttrStep && step.attr === attr);
 
-/** Text pasted keeps no anchors: Word does not copy a bookmark with its text. */
+/** Pasted paragraphs keep no anchors: Word does not copy a bookmark with its text. */
 function withoutAnchors(fragment: Fragment, attrs: Record<string, unknown>): Fragment {
 	const nodes: ProseMirrorNode[] = [];
 	fragment.forEach((node) => {
@@ -223,8 +227,19 @@ export function anchorMappingPlugin(options: {
 	stepMaps?: (trs: readonly Transaction[]) => StepMap[];
 }): Plugin {
 	const { key, attr, cleared, derive, stepMaps, rules = RANGE_RULES.bookmark } = options;
-	return new Plugin({
+	const event = (trs: readonly Transaction[], name: string) =>
+		trs.some((tr) => tr.getMeta('uiEvent') === name);
+	return new Plugin<CutRanges | null>({
 		key,
+		// The ranges the last cut took, for a paste of its text to bring back.
+		state: {
+			init: (): CutRanges | null => null,
+			apply(tr, value) {
+				const meta = tr.getMeta(key) as { cut: CutRanges | null } | undefined;
+				if (meta) return meta.cut;
+				return tr.getMeta('uiEvent') === 'cut' ? null : value;
+			},
+		},
 		props: {
 			transformPasted: (slice) =>
 				new Slice(withoutAnchors(slice.content, cleared), slice.openStart, slice.openEnd),
@@ -232,19 +247,25 @@ export function anchorMappingPlugin(options: {
 		appendTransaction(trs, oldState: EditorState, newState: EditorState) {
 			if (!trs.some((tr) => tr.docChanged)) return null;
 			// A collaborator's change carries the anchors that collaborator's editor moved.
-			if (trs.some((tr) => tr.getMeta('y-sync$')?.isChangeOrigin)) return null;
+			if (trs.some(fromRoom)) return null;
 			// Undo, redo and anchor commands set the anchors themselves.
 			if (trs.some((tr) => setsAnchors(tr, attr))) {
 				markDocument(newState.doc, attr);
 				return null;
 			}
 			const anchors = collectAnchors(oldState.doc, attr);
-			if (!anchors.length) return null;
+			const cut = rules.paste === 'cut' ? (key.getState(newState) as CutRanges | null) : null;
+			const pasting = cut !== null && event(trs, 'paste');
+			if (!anchors.length && !pasting) return null;
 			const maps = stepMaps?.(trs) ?? trs.flatMap((tr) => tr.mapping.maps);
-			const expected = anchorsByTextblock(newState.doc, mapAnchors(anchors, maps, rules));
-			const tr = storeAnchors(newState.tr, attr, expected, derive);
+			const mapped = mapAnchors(anchors, maps, rules);
+			const placed = pasting ? [...mapped, ...pastedCut(cut, trs, newState.doc, mapped)] : mapped;
+			const tr = storeAnchors(newState.tr, attr, anchorsByTextblock(newState.doc, placed), derive);
 			markDocument(tr.doc, attr);
-			return tr.docChanged ? tr.setMeta(key, 'mapped') : null;
+			const taken =
+				rules.paste === 'cut' && event(trs, 'cut') ? cutRanges(oldState, anchors, mapped) : null;
+			if (taken) tr.setMeta(key, { cut: taken });
+			return tr.docChanged || taken ? tr : null;
 		},
 	});
 }

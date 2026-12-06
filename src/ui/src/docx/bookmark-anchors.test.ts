@@ -189,6 +189,29 @@ describe('bookmarks follow their text in the editor', () => {
 		view.destroy();
 	});
 
+	it('moves with its text when the text is cut and pasted, once', async () => {
+		const editor = await open(HELLO + `<w:p>${run('Next')}</w:p>`);
+		const cut = editor.state.doc.slice(7, 12);
+		editor.apply((tr) => tr.setSelection(TextSelection.create(tr.doc, 7, 12)));
+		editor.apply((tr) => tr.deleteSelection().setMeta('uiEvent', 'cut'));
+		expect(editor.texts()).toEqual({});
+		const paste = () =>
+			editor.apply((tr) =>
+				tr
+					.setSelection(TextSelection.create(tr.doc, tr.doc.content.size - 1))
+					.replaceSelection(cut)
+					.setMeta('uiEvent', 'paste'),
+			);
+		paste();
+		expect(editor.texts()).toEqual({ bm: 'world' });
+		// The name is taken now: a second paste of the same text brings no second bookmark.
+		paste();
+		expect(await editor.saved()).toEqual(['Hello  here', 'Next[bmworldbm]world']);
+		// Undoing the pastes and the cut puts the bookmark back where it was.
+		for (let step = 0; step < 3; step++) editor.command(undo);
+		expect(await editor.saved()).toEqual(['Hello [bmworldbm] here', 'Next']);
+	});
+
 	it('keeps a bookmark whose text is deleted as a tracked change', async () => {
 		const editor = await open(HELLO, true);
 		editor.apply((tr) => tr.delete(7, 12));

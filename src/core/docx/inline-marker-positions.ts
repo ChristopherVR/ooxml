@@ -13,7 +13,8 @@
 import { diffText, type TextChange } from '../text/text-diff';
 import type { TextRun } from './model';
 
-const OBJECT = '\uFFFC';
+/** The one character a field marker, picture, equation, note or break counts as. */
+export const OBJECT = '\uFFFC';
 
 /** Field markers, pictures, equations, notes and breaks are one character; text is its length. */
 export function positionText(run: TextRun): string {
