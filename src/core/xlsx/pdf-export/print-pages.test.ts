@@ -1,6 +1,7 @@
 // Excel leaves out the blank pages that end a sheet's print order, and keeps a blank page between
 // two printed ones. Page counts are those of Excel's native PDF export of the same packages.
 import { describe, expect, it } from 'vitest';
+import { createEditSession, type EditSession } from '../edit';
 import { loadXlsx } from '../read';
 import { HEAD, X, miniPackage, ws } from '../write/mini-package-fixtures';
 import { exportXlsxPdf } from './index';
@@ -31,13 +32,23 @@ interface Layout {
 	pageOrder?: string;
 	/** Print A1:K150 as the sheet's print area. */
 	printArea?: boolean;
+	/** Print title rows or columns (zero-based). */
+	titles?: Parameters<EditSession['setPrintTitles']>[1];
 }
 
 /**
  * 150 rows; columns A to E fill a portrait A4 page across, F to J the next one, K the last one,
  * so a sheet paginates as three columns of three pages.
  */
-async function pages({ filled = 150, side = 4, last = [], end, pageOrder, printArea }: Layout) {
+async function pages({
+	filled = 150,
+	side = 4,
+	last = [],
+	end,
+	pageOrder,
+	printArea,
+	titles,
+}: Layout) {
 	const rows: string[] = [];
 	for (let r = 1; r <= 150; r++) {
 		let cells = '';
@@ -56,6 +67,7 @@ async function pages({ filled = 150, side = 4, last = [], end, pageOrder, printA
 	const workbook = await loadXlsx(
 		await miniPackage({ sheets: [{ name: 'Sheet1', xml }], styles: STYLES }),
 	);
+	if (titles) createEditSession(workbook).setPrintTitles(0, titles);
 	if (printArea)
 		workbook.sheets[0]!.pageSetup = {
 			...workbook.sheets[0]!.pageSetup,
@@ -80,6 +92,15 @@ describe('blank pages at the end of a sheet', () => {
 
 	it('prints every page of a print area', async () => {
 		expect(await pages({ last: range(1, 4), printArea: true })).toBe(9);
+	});
+
+	it('prints every page of a sheet with print titles', async () => {
+		// Excel 16 prints every page, blank ones included: twelve with title row 1, which leaves
+		// room for one row fewer a page, and nine with title column A or K.
+		const one = { start: 0, end: 0 };
+		expect(await pages({ last: range(1, 4), titles: { rows: one } })).toBe(12);
+		expect(await pages({ last: range(1, 4), titles: { columns: one } })).toBe(9);
+		expect(await pages({ last: range(1, 4), titles: { columns: { start: 10, end: 10 } } })).toBe(9);
 	});
 
 	it('prints a last page that holds only a border, not one with only a number format', async () => {

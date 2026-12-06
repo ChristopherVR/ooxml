@@ -1,6 +1,7 @@
 import { prepareXlsxGeometryEngine, workbookNeedsGeometry } from '../geometry-engine';
 import { loadHintedAdvances, workbookWrapsText } from '../layout/hinted-advances';
 import { loadXlsxShapePaintEngine } from '../layout/shape-paint-engine';
+import { printTitles } from '../layout/print-titles';
 import { INDENT_PX_PER_LEVEL } from '../layout/units';
 import { calcDrawingCoordinate } from '../../drawingml/print-font-size';
 import {
@@ -343,9 +344,11 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		const firstNumber = calcProfile
 			? sheet.pageSetup?.firstPageNumber || nextPage
 			: (sheet.pageSetup?.firstPageNumber ?? nextPage);
-		// Excel prints every page of a print area, and drops the blank pages ending a used range.
-		// A page that only the text of an overflowing cell reaches is printed too.
-		if (!calcProfile && !explicitPrintArea)
+		// Excel prints every page of a print area or of a sheet with print titles, and drops the
+		// blank pages ending a used range. A page that only the text of an overflowing cell reaches
+		// is printed too.
+		const titles = printTitles(workbook, index);
+		if (!calcProfile && !explicitPrintArea && !titles.rows && !titles.columns)
 			layout.pages = excelPrintPages(workbook, sheet, metrics, layout.pages, [
 				...printBounds,
 				...(overflow?.boxes ?? []),
