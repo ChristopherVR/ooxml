@@ -85,6 +85,31 @@ export const drawingFormatActions = {
 
 export type DrawingFormatAction = keyof typeof drawingFormatActions;
 
+/** Glyphs for the Shape Format and Picture Format commands that have one. */
+const drawingFormatIcons: Partial<Record<DrawingFormatAction, string>> = {
+	'drawing.alt-text': 'xl-accessibility',
+	'drawing.size': 'fullscreen',
+	'drawing.edit-shape': 'pencil',
+	'drawing.shape-style': 'quickStyles',
+	'drawing.shape-fill': 'xl-fillColor',
+	'drawing.shape-outline': 'line',
+	'drawing.shape-effects': 'effects',
+	'drawing.word-art-style': 'insertWordArt',
+	'drawing.text-fill': 'xl-fontColor',
+	'drawing.text-outline': 'xl-fontColor',
+	'drawing.text-effects': 'effects',
+	'picture.corrections': 'xl-themeEffects',
+	'picture.color': 'xl-themeColors',
+	'picture.artistic-effects': 'effects',
+	'picture.compress': 'xl-pageSize',
+	'picture.change': 'picture',
+	'picture.crop': 'fitPage',
+	'picture.reset': 'reset',
+	'picture.style': 'quickStyles',
+	'picture.border': 'line',
+	'picture.effects': 'effects',
+};
+
 function canFormat(id: DrawingFormatAction, selected: FormatSelection): boolean {
 	if (id === 'drawing.size') return true;
 	if (selected.kind === 'shape') {
@@ -156,9 +181,11 @@ function canFormat(id: DrawingFormatAction, selected: FormatSelection): boolean 
 export function drawingFormatCommands() {
 	return Object.entries(drawingFormatActions).map(([key, [label, unavailable]]) => {
 		const id = key as DrawingFormatAction;
+		const glyph = drawingFormatIcons[id];
 		return editing({
 			id,
 			label,
+			...(glyph ? { icon: glyph } : {}),
 			unavailable,
 			lock: 'objects',
 			enabled: (ctx) => formatTargets(ctx, id).length > 0,

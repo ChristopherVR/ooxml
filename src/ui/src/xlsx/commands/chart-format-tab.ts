@@ -75,6 +75,20 @@ export const chartFormatActions = {
 
 export type ChartFormatAction = keyof typeof chartFormatActions;
 
+/** The Format tab's glyphs, shared with Shape Format's (see `drawingFormatIcons`). */
+const chartFormatIcons: Partial<Record<ChartFormatAction, string>> = {
+	'chart.format-selection': 'xl-formatCells',
+	'chart.reset-style': 'reset',
+	'chart.shape-style': 'quickStyles',
+	'chart.shape-fill': 'xl-fillColor',
+	'chart.shape-outline': 'line',
+	'chart.shape-effects': 'effects',
+	'chart.word-art-style': 'insertWordArt',
+	'chart.text-fill': 'xl-fontColor',
+	'chart.text-outline': 'xl-fontColor',
+	'chart.size': 'fullscreen',
+};
+
 export function chartFormatTabCommands(): Command[] {
 	return [
 		editing({
@@ -96,6 +110,9 @@ export function chartFormatTabCommands(): Command[] {
 			editing({
 				id,
 				label,
+				...(chartFormatIcons[id as ChartFormatAction]
+					? { icon: chartFormatIcons[id as ChartFormatAction] }
+					: {}),
 				unavailable: reason,
 				lock: 'objects',
 				enabled: (ctx) => !!chartFormatTarget(ctx),

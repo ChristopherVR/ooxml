@@ -9,6 +9,7 @@ const effects = (label: string, command: DrawingFormatAction, shape = false): Ri
 	kind: 'menu',
 	label,
 	size: 'large',
+	icon: 'effects',
 	items: [
 		{ command, label: 'Drop Shadow', arg: true },
 		{ command, label: 'No Shadow', arg: false },
@@ -50,6 +51,7 @@ export function pictureFormatTab(): RibbonTab {
 						kind: 'menu',
 						label: 'Color',
 						size: 'large',
+						icon: 'xl-themeColors',
 						items: [
 							{ command: 'picture.color', label: 'Grayscale', arg: true },
 							{ command: 'picture.color', label: 'Original Color', arg: false },

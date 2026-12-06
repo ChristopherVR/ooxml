@@ -217,6 +217,8 @@
    it is a clear right border no state paints, so the hit area grows without the button looking
    any different. */
 .ribbon-group .ribbon-split:not(.ribbon-split-large) > .ribbon-caret {
+	/* As tall as its small main half, so a stack of splits keeps the 24px rows of the others. */
+	height: 24px;
 	width: 24px;
 	min-width: 24px;
 	border-right: 10px solid transparent;
@@ -229,16 +231,21 @@
 	background-clip: padding-box;
 	box-shadow: inset -1px 0 var(--line);
 }
+/* The icon half and the caption half share the large button's 76px; the caption half holds two
+   caption lines over the caret, as Excel's "Add Chart Element" does. */
 .ribbon-group .ribbon-split-large > button:first-child {
-	height: 46px;
+	height: 37px;
 	border-radius: 4px 4px 0 0;
 }
 .ribbon-group .ribbon-split-large > .ribbon-caret {
 	width: auto;
-	height: 26px;
+	height: 39px;
+	padding: 0 3px 1px;
 	border-radius: 0 0 4px 4px;
 	font-size: 11px;
+	line-height: 1.15;
 	flex-direction: column;
+	justify-content: flex-start;
 	gap: 0;
 }
 .ribbon-color {

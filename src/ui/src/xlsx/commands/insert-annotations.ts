@@ -24,7 +24,7 @@ export function insertAnnotationCommands(): Command[] {
 		editing({
 			id: 'insert.header-footer',
 			label: 'Header & Footer',
-			icon: icon('header'),
+			icon: 'header',
 			lock: false,
 			run: (ctx) => {
 				const sheet = target(ctx)?.ws;

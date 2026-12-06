@@ -7,7 +7,7 @@ export function sheetPictureCommands(): Command[] {
 		editing({
 			id: 'page.background',
 			label: 'Background',
-			icon: icon('background'),
+			icon: 'background',
 			lock: 'objects',
 			run: async (ctx) => {
 				const t = target(ctx);
@@ -35,7 +35,7 @@ export function sheetPictureCommands(): Command[] {
 		editing({
 			id: 'page.background-delete',
 			label: 'Delete Background',
-			icon: icon('background'),
+			icon: 'background',
 			lock: 'objects',
 			enabled: (ctx) => {
 				const sheet = target(ctx)?.ws;

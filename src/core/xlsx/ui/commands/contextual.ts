@@ -230,13 +230,13 @@ export function contextualCommands(): Command[] {
 		chartCmd({
 			id: 'chart.add-element',
 			label: 'Add Chart Element',
-			icon: icon('chartType'),
+			icon: icon('chartTitle'),
 			run: (ctx) => void ctx.dialogs.open('chart-title'),
 		}),
 		chartCmd({
 			id: 'chart.switch-row-column',
 			label: 'Switch Row/Column',
-			icon: icon('chartType'),
+			icon: icon('convertRange'),
 			enabled: (ctx) => !activeChart(ctx)?.chart.chartSpace?.pivotSource,
 			unavailable: 'Use the PivotTable fields to change PivotChart data.',
 			run: (ctx) =>
@@ -245,7 +245,7 @@ export function contextualCommands(): Command[] {
 		chartCmd({
 			id: 'chart.select-data',
 			label: 'Select Data',
-			icon: icon('chartType'),
+			icon: icon('table'),
 			enabled: (ctx) => !activeChart(ctx)?.chart.chartSpace?.pivotSource,
 			unavailable: 'Use the PivotTable fields to change PivotChart data.',
 			run: (ctx) => void ctx.dialogs.open('insert-chart', { change: true }),

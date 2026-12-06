@@ -73,7 +73,7 @@ export function localObjectCommands(): Command[] {
 			editing({
 				id,
 				label,
-				icon: icon(kind === 'model3d' ? 'picture' : 'open'),
+				icon: kind === 'model3d' ? icon('picture') : 'open',
 				lock: 'objects',
 				run: (ctx) => insertLocal(ctx, kind),
 			}),
@@ -81,7 +81,7 @@ export function localObjectCommands(): Command[] {
 		{
 			id: 'drawing.download-embedded',
 			label: 'Download Embedded File',
-			icon: icon('save'),
+			icon: 'save',
 			enabled: (ctx) => !!selectedEmbeddedObject(ctx),
 			run: (ctx) => {
 				const drawing = selectedEmbeddedObject(ctx);

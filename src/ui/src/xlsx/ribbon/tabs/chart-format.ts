@@ -16,6 +16,7 @@ const button = (command: string, size: 'large' | 'small' = 'large'): RibbonContr
 const shadow = (label: string, command: string): RibbonControl => ({
 	kind: 'menu',
 	label,
+	icon: 'effects',
 	items: [
 		{ command, label: 'Drop Shadow', arg: true },
 		{ command, label: 'No Shadow', arg: false },
@@ -81,7 +82,7 @@ export function chartFormatTab(): RibbonTab {
 								kind: 'color',
 								command: 'chart.shape-outline',
 								label: 'Shape Outline',
-								icon: 'xl-borders',
+								icon: 'line',
 							},
 							shadow('Shape Effects', 'chart.shape-effects'),
 						],
