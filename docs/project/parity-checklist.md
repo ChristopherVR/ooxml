@@ -1767,6 +1767,21 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `docx/find-format*.ts`, `find-format.test.ts`, plus search-panel UI pickers for Format >
       Font, Paragraph and Style in `src/ui/src/docx/search-format-controls.ts`,
       `search-format-match.ts`, `search-format.test.ts`).
+- [x] **P1** Bookmarks move with their text at character precision, as Word's COM automation
+      shows: text typed at a bookmark's start or inside it joins it, text typed at its end does
+      not, deleting all its text deletes it, a partial deletion keeps the rest, Enter splits it
+      across paragraphs and joining paragraphs keeps it, undo restores it, and pasted text never
+      copies one (`docx/text-anchors.ts`, `docx/bookmark-anchors.ts`,
+      `docx/write-bookmark-anchors.ts`, `docx/ui/anchor-mapping.ts`,
+      `src/ui/src/docx/bookmark-anchors.ts`, 2026-12-06). Insert > Bookmark adds a bookmark around
+      the selection (Word's name rules; a used name moves), deletes and goes to one, sorts by name
+      or location and shows hidden bookmarks; Go To selects a bookmark's range; REF shows its exact
+      text; File > Options > Advanced > Show bookmarks draws Word's grey brackets and I-beam.
+- [ ] **P2** Bookmarks outside the body move by a text diff only: headers, footers, notes and text
+      boxes keep their markers by comparing the text before and after an edit (a load notice says
+      so). Also open: cut and paste does not carry a bookmark to the pasted text (Word moves it), a
+      table-column bookmark (`w:colFirst`/`w:colLast`) keeps its markers but is not modelled as a
+      column range (Go To selects from its first cell).
 - [ ] **P2** Find and Replace search the main document, headers and footers, footnotes, endnotes and
       text boxes in turn (`docx/find-stories.ts`, `src/ui/src/docx/search-stories.test.ts`,
       `e2e/docx/search.spec.ts`); a match in a header, footer or note opens its editor (Print Layout
