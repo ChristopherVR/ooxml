@@ -10,6 +10,8 @@ interface CellSplit {
 	beforeHeightPx: number;
 	afterOrigin?: number;
 	afterTrailingPx: number;
+	/** The cell's final space after, when its whole story stays before the cut. */
+	beforeTrailingPx: number;
 }
 
 /** Splits one cell's already-laid-out paragraph boxes at `cutHeightPx`, never mid-line. */
@@ -75,6 +77,7 @@ export function splitCellAtHeight(
 		after,
 		beforeHeightPx,
 		afterTrailingPx,
+		beforeTrailingPx: after.length || !before.length ? 0 : trailingPx,
 		...(after.length ? { afterOrigin } : {}),
 	};
 }
@@ -142,7 +145,8 @@ export function splitRowAtHeight(
 			: {}),
 		geometry: row.geometry.map(({ mergeRows: _merge, ...geometry }, index) => ({
 			...geometry,
-			contentHeightPx: splits[index]!.beforeHeightPx,
+			// Word aligns a cell that ends before the cut with its last paragraph's space after.
+			contentHeightPx: splits[index]!.beforeHeightPx + splits[index]!.beforeTrailingPx,
 			...(row.borderBottomPx !== undefined ? { alignmentHeightPx: beforeHeightPx } : {}),
 		})),
 		...(row.cellPadding ? { cellPadding: row.cellPadding } : {}),

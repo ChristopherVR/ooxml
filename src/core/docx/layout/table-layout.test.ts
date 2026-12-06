@@ -56,6 +56,24 @@ describe('layoutRow', () => {
 			split.after!.geometry[0]!.contentHeightPx,
 		]).toEqual([30, 30]);
 	});
+	it('aligns a cell that ends before a row split with its space after', () => {
+		const row = layoutRow(
+			{
+				cells: [
+					{
+						verticalAlign: 'center',
+						paragraphs: [{ ...cellParagraph('a', 'One'), spacingAfterTwips: twips(300) }],
+					},
+					{ paragraphs: [cellParagraph('b', 'L1\nL2\nL3\nL4')] },
+				],
+			},
+			200,
+			measurer,
+			noop,
+		);
+		// Word 16 centres the first cell's 20 px line and 20 px space after in the first fragment.
+		expect(splitRowAtHeight(row, 50).before.geometry[0]!.contentHeightPx).toBe(40);
+	});
 	it('sizes the row to the tallest cell', () => {
 		const row = layoutRow(threeAndTwoLineRow(), 200, measurer, noop);
 		expect(row.heightPx).toBe(60); // 3 lines * 20px
