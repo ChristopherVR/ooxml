@@ -19,6 +19,8 @@ export interface KeyboardHandlers {
 	escape(): void;
 	/** True while a slide show is running; gates the show-only shortcuts. */
 	isPresenting?(): boolean;
+	/** True while the editor has an object selected: outside a show its arrows nudge the object. */
+	hasEditorSelection?(): boolean;
 	/** Jump to a zero-based slide index (typed slide number during a show). */
 	goToSlide?(index: number): void;
 	/** Number of slides, so a typed slide number can be range-checked. */
@@ -104,6 +106,16 @@ export function attachKeyboardNavigation(
 			return;
 		}
 
+		// The editor's own listener on this root runs after this one and ignores a key claimed
+		// here, so the keys it acts on are left unclaimed: the arrows with a selection, which nudge
+		// it, and Escape, which closes the shortcut reference or the format painter, or deselects.
+		if (
+			handlers.hasEditorSelection?.() === true &&
+			/^Arrow(?:Up|Down|Left|Right)$/u.test(event.key)
+		) {
+			return;
+		}
+
 		switch (event.key) {
 			case 'ArrowRight':
 			case 'ArrowDown':
@@ -124,7 +136,7 @@ export function attachKeyboardNavigation(
 				break;
 			case 'Escape':
 				handlers.escape();
-				break;
+				return;
 			default:
 				return;
 		}

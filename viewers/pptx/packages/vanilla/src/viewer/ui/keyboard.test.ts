@@ -269,4 +269,29 @@ describe('keys typed into a text field', () => {
 			root.remove();
 		}
 	});
+
+	it('leaves the arrows unclaimed for the editor while an object is selected', () => {
+		let selected = true;
+		const { root, handlers, detach } = harness({
+			isPresenting: () => false,
+			hasEditorSelection: () => selected,
+		});
+		try {
+			// The editor's listener runs next on this root and nudges or deselects.
+			expect(pressOn(root, 'ArrowRight')).toBe(false);
+			expect(pressOn(root, 'ArrowUp')).toBe(false);
+			expect(handlers.next).not.toHaveBeenCalled();
+			expect(handlers.prev).not.toHaveBeenCalled();
+			expect(pressOn(root, 'PageDown')).toBe(true);
+			expect(handlers.next).toHaveBeenCalledOnce();
+			selected = false;
+			expect(pressOn(root, 'ArrowRight')).toBe(true);
+			expect(handlers.next).toHaveBeenCalledTimes(2);
+			// Escape is the editor's outside a show (shortcut reference, format painter, selection).
+			expect(pressOn(root, 'Escape')).toBe(false);
+		} finally {
+			detach();
+			root.remove();
+		}
+	});
 });

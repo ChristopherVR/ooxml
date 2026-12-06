@@ -363,6 +363,10 @@ export function mountChrome(deps: MountChromeDeps): ChromeLifecycle {
 		last: deps.goToLastSlide,
 		escape: deps.exitPresentation,
 		isPresenting: () => store.get().presenting,
+		hasEditorSelection: () => {
+			const state = store.get();
+			return state.editable && state.selectedElementId !== null;
+		},
 		goToSlide: deps.goToSlide,
 		getSlideCount: () => store.get().slides.length,
 		setPointerTool: deps.setPresentationPointerTool,
