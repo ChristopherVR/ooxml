@@ -108,6 +108,40 @@ export function visibleColumns(scrollLeft: number, width: number, charWidth: num
 	return { from: Math.max(0, first - 200), to: first + count + 200, width: size };
 }
 
+/** Columns a tab advances to the next multiple of; the stylesheet's `tab-size`. */
+export const TAB_SIZE = 4;
+
+/** The part of a long line to draw: code units `from`..`to`, starting at column `column`. */
+export interface LineSlice {
+	from: number;
+	to: number;
+	column: number;
+}
+
+/**
+ * Which part of a line longer than {@link LONG_LINE} to draw for a column window, or null to draw
+ * it whole. Where a code unit sits is its column only while every one before it is printable
+ * ASCII (one column each) or a tab (to the next tab stop): a wide, combining or astral character
+ * before the window makes the columns unknown, so such a line is drawn whole. The slice starts on
+ * a tab stop, so the tabs drawn in it line up with the textarea's.
+ */
+export function lineSlice(text: string, columns: ColumnWindow): LineSlice | null {
+	let column = 0;
+	let from = 0;
+	for (; from < text.length; from++) {
+		if (column >= columns.from && column % TAB_SIZE === 0) break;
+		const code = text.charCodeAt(from);
+		if (code === 9) column += TAB_SIZE - (column % TAB_SIZE);
+		else if (code >= 0x20 && code <= 0x7e) column++;
+		else return null;
+	}
+	const start = column;
+	let to = from;
+	for (; to < text.length && column < columns.to; to++)
+		column += text.charCodeAt(to) === 9 ? TAB_SIZE - (column % TAB_SIZE) : 1;
+	return { from, to, column: start };
+}
+
 /** Whether any line of the window is drawn by columns (longer than {@link LONG_LINE}). */
 export function hasLongLine(lines: readonly string[], window: CodeWindow): boolean {
 	for (let index = window.from; index < window.to; index++)
@@ -141,9 +175,8 @@ export function renderLines(input: RenderLinesInput): {
 		const top = `top: ${index * LINE_HEIGHT}px`;
 		const text = lines[index] ?? '';
 		// A very long line is drawn only around the visible columns, shifted to where they sit.
-		const long = text.length > LONG_LINE;
-		const from = long ? Math.min(columns.from, text.length) : 0;
-		const to = long ? Math.min(columns.to, text.length) : text.length;
+		const slice = text.length > LONG_LINE ? lineSlice(text, columns) : null;
+		const { from, to, column } = slice ?? { from: 0, to: text.length, column: 0 };
 		const segments = lineSegments(
 			text,
 			tokens[index - window.from] ?? [],
@@ -151,7 +184,7 @@ export function renderLines(input: RenderLinesInput): {
 			from,
 			to,
 		);
-		const style = from ? `${top}; margin-left: ${from * columns.width}px` : top;
+		const style = column ? `${top}; margin-left: ${column * columns.width}px` : top;
 		numbers.push(html`<div class="number" style=${top}>${index + 1}</div>`);
 		drawn.push(
 			html`<div class="line" style=${style}

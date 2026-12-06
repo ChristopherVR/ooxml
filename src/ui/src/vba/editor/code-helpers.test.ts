@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { demoHighlighter, generateModule } from '../__fixtures__/vba-fixtures';
 import { indent, newline, outdent } from './code-edits';
 import { CodeHistory, applyEdit, diffText } from './code-history';
+import { TAB_SIZE, lineSlice } from './code-lines';
 import { WindowHighlighter, lineSegments } from './code-segments';
+import { oneCharacter } from './code-session';
 import {
 	findAll,
 	lineOf,
@@ -155,5 +157,52 @@ describe('window highlighting', () => {
 			{ text: 'Long', className: 't-type' },
 		]);
 		expect(lineSegments('', [], [])).toEqual([]);
+	});
+});
+
+describe('long line columns', () => {
+	const window = { from: 1000, to: 1100, width: 8 };
+
+	it('slices plain ASCII at the window, on a tab stop', () => {
+		const text = 'x'.repeat(5000);
+		expect(lineSlice(text, window)).toEqual({ from: 1000, to: 1100, column: 1000 });
+		expect(lineSlice(text, { from: 1001, to: 1100, width: 8 })).toEqual({
+			from: 1004,
+			to: 1100,
+			column: 1004,
+		});
+		expect(lineSlice(text, { from: 9000, to: 9100, width: 8 })).toEqual({
+			from: 5000,
+			to: 5000,
+			column: 5000,
+		});
+	});
+
+	it('counts a tab to the next tab stop', () => {
+		// The first tab fills a stop and its x starts the next; from then on each x and the tab
+		// after it fill one stop, so column 1000 is the x at 499.
+		const text = '\tx'.repeat(1200);
+		const slice = lineSlice(text, window)!;
+		expect(slice).toEqual({ from: 499, to: 549, column: 1000 });
+		expect(slice.column % TAB_SIZE).toBe(0);
+	});
+
+	it('draws a line whole when a wide or astral character comes before the window', () => {
+		expect(lineSlice('漢'.repeat(2400), window)).toBeNull();
+		expect(lineSlice(`a\u{1f600}${'x'.repeat(3000)}`, window)).toBeNull();
+		// After the window it changes nothing.
+		expect(lineSlice(`${'x'.repeat(3000)}漢`, window)).toEqual({
+			from: 1000,
+			to: 1100,
+			column: 1000,
+		});
+	});
+
+	it('counts a typed character by code points', () => {
+		expect(oneCharacter('a')).toBe(true);
+		expect(oneCharacter('\u{1f600}')).toBe(true);
+		expect(oneCharacter('é')).toBe(true);
+		expect(oneCharacter('ab')).toBe(false);
+		expect(oneCharacter('\u{1f600}a')).toBe(false);
 	});
 });

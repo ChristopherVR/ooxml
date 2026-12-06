@@ -29,11 +29,29 @@ export interface CodeSessionHost {
 	changed(): void;
 }
 
+/** The text and selection a composition (an input method) started from. */
+interface Composition {
+	text: string;
+	before: readonly [number, number];
+}
+
+/** Whether `text` is one character (code point): a typed letter, or an emoji typed as one. */
+export function oneCharacter(text: string): boolean {
+	return text.length === 1 || (text.length === 2 && (text.codePointAt(0) ?? 0) > 0xffff);
+}
+
 export class CodeSession {
 	readonly buffer = new CodeBuffer();
 	readonly history = new CodeHistory();
+	private composing: Composition | null = null;
 
 	constructor(private readonly host: CodeSessionHost) {}
+
+	/** A new text: no history and no composition in progress. */
+	reset(): void {
+		this.history.clear();
+		this.composing = null;
+	}
 
 	/** Replace `start`..`end` with `insert` as one undo step and select `select` after it. */
 	replace(start: number, end: number, insert: string, select?: readonly [number, number]): void {
@@ -81,22 +99,55 @@ export class CodeSession {
 		area.scrollTop = top;
 		area.setSelectionRange(edit.after[0], edit.after[1]);
 		this.buffer.apply(edit);
+		// A composition records only what it typed itself.
+		if (this.composing) this.composing = { text: this.buffer.text, before: edit.after };
 	}
 
 	/**
 	 * The textarea's own input (typing, paste, cut, drop) from the selection `before`: one undo
-	 * step, found near the caret. False when nothing changed.
+	 * step, found near the caret. While a composition runs its stages only update the buffer; the
+	 * composition becomes one step when it ends. False when nothing changed.
 	 */
 	input(event: InputEvent, before: readonly [number, number]): boolean {
+		const edit = this.take(before);
+		if (!edit) return false;
+		if (!this.composing)
+			this.history.push(edit, event.inputType === 'insertText' && oneCharacter(edit.inserted));
+		this.host.changed();
+		return true;
+	}
+
+	/**
+	 * A composition starts or ends. Its stages (k, ka, kan, then the committed text) are one undo
+	 * step from the selection it started at, so undo never leaves a stage that was not committed.
+	 */
+	compose(event: CompositionEvent, before: readonly [number, number]): void {
 		const area = this.host.area;
-		if (!area) return false;
+		if (!area) return;
+		if (event.type === 'compositionstart') {
+			this.history.seal();
+			this.composing = { text: this.buffer.text, before: [area.selectionStart, area.selectionEnd] };
+			return;
+		}
+		const start = this.composing;
+		this.composing = null;
+		if (!start) return;
+		// Browsers send the last stage's input before or after compositionend: take it now, and a
+		// later input event finds nothing left to do.
+		if (this.take(before)) this.host.changed();
+		const after: [number, number] = [area.selectionStart, area.selectionEnd];
+		const edit = inputEdit(start.text, this.buffer.text, start.before, after);
+		if (edit) this.history.push(edit, false);
+	}
+
+	/** Bring the buffer up to the textarea's text; the edit, or null when nothing changed. */
+	private take(before: readonly [number, number]): CodeEdit | null {
+		const area = this.host.area;
+		if (!area) return null;
 		const next = area.value;
 		const after: [number, number] = [area.selectionStart, area.selectionEnd];
 		const edit = inputEdit(this.buffer.text, next, before, after);
-		if (!edit) return false;
-		this.buffer.apply(edit, next);
-		this.history.push(edit, event.inputType === 'insertText' && edit.inserted.length === 1);
-		this.host.changed();
-		return true;
+		if (edit) this.buffer.apply(edit, next);
+		return edit;
 	}
 }

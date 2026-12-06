@@ -11,10 +11,10 @@ import { renderCodeBar } from './code-bar';
 import { closedFind, refind, renderFind, type CodeFindState } from './code-find';
 import { CodeFindController } from './code-find-actions';
 import { CodeKeys } from './code-keys';
+import { CodeMeasure } from './code-measure';
 import {
 	hasLongLine,
 	renderLines,
-	visibleColumns,
 	visibleWindow,
 	LINE_HEIGHT,
 	type CodeWindow,
@@ -67,7 +67,7 @@ export class OfficeUiVbaCodePane extends OfficeElement {
 	private readonly finder = new CodeFindController(this);
 	private window: CodeWindow = { from: 0, to: 0 };
 	private columns: ColumnWindow = { from: 0, to: 0, width: 8 };
-	private charWidth = 0;
+	private readonly measure = new CodeMeasure(this);
 	private selection: readonly [number, number] = [0, 0];
 	private readonly last: VbaCodePaneMetrics = { inputMs: 0, highlightMs: 0, highlightLines: 0 };
 
@@ -89,7 +89,7 @@ export class OfficeUiVbaCodePane extends OfficeElement {
 	}
 	set value(source: string) {
 		if (!this.buffer.load(source)) return;
-		this.session.history.clear();
+		this.session.reset();
 		this.selection = [0, 0];
 		const area = this.area;
 		if (area) {
@@ -209,7 +209,7 @@ export class OfficeUiVbaCodePane extends OfficeElement {
 		if (layer) layer.style.transform = `translate(${-area.scrollLeft}px, ${-area.scrollTop}px)`;
 		if (gutter) gutter.style.transform = `translateY(${-area.scrollTop}px)`;
 		const wanted = visibleWindow(area.scrollTop, area.clientHeight, this.buffer.lines.length);
-		const columns = visibleColumns(area.scrollLeft, area.clientWidth, this.charWidth);
+		const columns = this.measure.columns(area);
 		const moved =
 			Math.abs(columns.from - this.columns.from) > 100 &&
 			hasLongLine(this.buffer.lines, this.window);
@@ -243,8 +243,6 @@ export class OfficeUiVbaCodePane extends OfficeElement {
 			area.setSelectionRange(0, 0);
 			area.scrollTop = 0;
 		}
-		const probe = this.renderRoot.querySelector<HTMLElement>('.measure');
-		this.charWidth = (probe?.getBoundingClientRect().width ?? 0) / 64;
 	}
 
 	protected override willUpdate(changed: PropertyValues<this>): void {
@@ -256,7 +254,7 @@ export class OfficeUiVbaCodePane extends OfficeElement {
 		const area = this.area;
 		const { lines, starts } = this.buffer;
 		this.window = visibleWindow(area?.scrollTop ?? 0, area?.clientHeight ?? 0, lines.length);
-		this.columns = visibleColumns(area?.scrollLeft ?? 0, area?.clientWidth ?? 0, this.charWidth);
+		this.columns = this.measure.columns(area);
 		const drawn = renderLines({
 			lines,
 			starts,
@@ -287,6 +285,7 @@ export class OfficeUiVbaCodePane extends OfficeElement {
 				on: {
 					input: (event) => this.session.input(event, this.selection),
 					beforeInput: (event) => this.keys.beforeInput(event),
+					compose: (event) => this.session.compose(event, this.selection),
 					keydown: (event) => this.keys.keydown(event),
 					scroll: () => this.onScroll(),
 					moved: () => this.requestUpdate(),

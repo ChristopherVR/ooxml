@@ -2,15 +2,16 @@
  * What the code pane draws for each visible line: the host's tokens for a window of lines
  * (highlighted on demand and cached per line, so a keystroke re-highlights a few dozen lines, not
  * the module) split with the squiggles and find marks into styled segments. Work per line is
- * bounded: a line longer than {@link LONG_LINE} is neither sent to the highlighter nor drawn past
- * the visible columns, and tokens and marks per line are capped. DOM-free.
+ * bounded: a line longer than {@link LONG_LINE} is not sent to the highlighter (and `code-lines`
+ * draws it only around the visible columns where it can), and tokens and marks per line are
+ * capped. DOM-free.
  *
  * @module vba/editor/code-segments
  */
 import type { VbaHighlighter, VbaTokenKind } from '../types';
 import { continues, logicalStart } from './code-text';
 
-/** A line longer than this is drawn plain, and only around the visible columns. */
+/** A line longer than this is drawn plain, and only around the visible columns when they are known. */
 export const LONG_LINE = 2000;
 /** At most this many tokens are kept for one line. */
 export const MAX_LINE_TOKENS = 2000;

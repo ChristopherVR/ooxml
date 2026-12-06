@@ -16,6 +16,8 @@ export interface CodeViewInput {
 	on: {
 		input(event: InputEvent): void;
 		beforeInput(event: InputEvent): void;
+		/** A composition (an input method) started or ended. */
+		compose(event: CompositionEvent): void;
 		keydown(event: KeyboardEvent): void;
 		scroll(): void;
 		/** The caret may have moved (a key released, a pointer released). */
@@ -47,6 +49,8 @@ export function renderCodeView(input: CodeViewInput): TemplateResult {
 				?readonly=${input.readOnly}
 				@input=${on.input}
 				@beforeinput=${on.beforeInput}
+				@compositionstart=${on.compose}
+				@compositionend=${on.compose}
 				@keydown=${on.keydown}
 				@scroll=${on.scroll}
 				@keyup=${on.moved}

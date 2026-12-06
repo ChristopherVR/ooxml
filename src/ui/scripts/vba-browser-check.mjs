@@ -539,6 +539,142 @@ await check('Long lines and big modules: a keystroke stays cheap', async () => {
 	await page.evaluate(() => globalThis.vbaDemo.loadBigModule(17));
 });
 
+/**
+ * Scroll the demo's code pane (or the standalone one) right by `scroll` pixels with `line` as its
+ * line 2, and compare what the overlay draws in the middle of the viewport with where the same
+ * text sits in the full line laid out in the pane's font (what the transparent textarea holds).
+ */
+async function longLineColumns(line, scroll, standalone = false) {
+	return page.evaluate(
+		async ({ line, scroll, standalone }) => {
+			const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
+			const pane = standalone ? globalThis.vbaStandalone : globalThis.vbaDemo.editor.codePane;
+			if (standalone) pane.value = `Sub A()\n${line}\nEnd Sub`;
+			else globalThis.vbaDemo.loadModule(`Sub A()\r\n${line}\r\nEnd Sub`);
+			await frame();
+			const area = pane.shadowRoot.querySelector('textarea');
+			area.scrollLeft = scroll;
+			area.dispatchEvent(new Event('scroll'));
+			await frame();
+			await frame();
+			const drawn = [...pane.shadowRoot.querySelectorAll('.layer .line')].find(
+				(row) => row.style.top === '19px',
+			);
+			const style = getComputedStyle(area);
+			const mirror = document.createElement('div');
+			mirror.style.cssText =
+				'position: fixed; left: 0; top: 0; white-space: pre; visibility: hidden';
+			for (const name of ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'tabSize'])
+				mirror.style[name] = style[name];
+			mirror.textContent = line;
+			document.body.append(mirror);
+			/** The character of `element` under viewport x: its left edge and the text from it. */
+			const at = (element, x) => {
+				const range = document.createRange();
+				const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+				for (let node = walker.nextNode(); node; node = walker.nextNode())
+					for (let index = 0; index < node.data.length; index++) {
+						range.setStart(node, index);
+						range.setEnd(node, index + 1);
+						const box = range.getBoundingClientRect();
+						if (box.left <= x && x < box.right)
+							return { left: box.left, text: node.data.slice(index, index + 8) };
+					}
+				return null;
+			};
+			const box = area.getBoundingClientRect();
+			const x = box.left + box.width / 2;
+			// Where column 0 of the textarea's text is on screen.
+			const origin =
+				box.left + area.clientLeft + Number.parseFloat(style.paddingLeft) - area.scrollLeft;
+			const want = at(mirror, x - origin);
+			const got = drawn ? at(drawn, x) : null;
+			mirror.remove();
+			return {
+				scrollLeft: area.scrollLeft,
+				want: want && { left: Math.round((want.left + origin) * 10) / 10, text: want.text },
+				got: got && { left: Math.round(got.left * 10) / 10, text: got.text },
+			};
+		},
+		{ line, scroll, standalone },
+	);
+}
+
+function assertColumns(result) {
+	assert.ok(result.got, `the overlay draws nothing mid-viewport: ${JSON.stringify(result)}`);
+	assert.equal(result.got.text, result.want.text, JSON.stringify(result));
+	assert.ok(Math.abs(result.got.left - result.want.left) < 1.5, JSON.stringify(result));
+}
+
+await check('Long lines with tabs and wide characters: the overlay matches the text', async () => {
+	// Distinct text everywhere, so a shifted overlay cannot match by accident.
+	const counted = (piece, length = 1500) =>
+		Array.from({ length }, (_, index) => piece(index)).join('');
+	const lines = {
+		ascii: counted((index) => `${index.toString(36)}.`),
+		tabs: counted((index) => `\t${index.toString(36)}`),
+		wide: counted((index) => String.fromCharCode(0x4e00 + (index % 400)), 2400),
+		mixed: counted((index) => (index % 7 ? `${index.toString(36)}.` : `é${index}`)),
+	};
+	metrics.longLineColumns = {};
+	for (const [kind, line] of Object.entries(lines)) {
+		const result = await longLineColumns(line, kind === 'wide' ? 15_000 : 34_000);
+		metrics.longLineColumns[kind] = result;
+		assertColumns(result);
+	}
+	await page.screenshot({ path: join(SHOTS, 'long-line-wide.png') });
+	await page.evaluate(() => globalThis.vbaDemo.loadBigModule(17));
+});
+
+await check('A pane created hidden measures its columns when shown', async () => {
+	await page.evaluate(async () => {
+		const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
+		const box = document.createElement('div');
+		box.id = 'hidden-pane';
+		box.hidden = true;
+		box.style.cssText = 'position: fixed; left: 0; bottom: 0; width: 800px; height: 200px';
+		const pane = document.createElement('office-ui-vba-code-pane');
+		pane.style.cssText = 'display: block; width: 800px; height: 200px';
+		pane.label = 'Hidden';
+		box.append(pane);
+		document.body.append(box);
+		globalThis.vbaStandalone = pane;
+		await frame();
+		box.hidden = false;
+		await frame();
+		await frame();
+	});
+	const line = Array.from({ length: 1500 }, (_, index) => `${index.toString(36)}.`).join('');
+	const result = await longLineColumns(line, 30_000, true);
+	await page.evaluate(() => document.getElementById('hidden-pane')?.remove());
+	metrics.hiddenPane = result;
+	assertColumns(result);
+});
+
+await check('An input method composition is one undo step', async () => {
+	await page.evaluate(() => globalThis.vbaDemo.loadModule('Sub A()\r\n    x = 1\r\nEnd Sub'));
+	await page.evaluate(() => globalThis.vbaDemo.editor.codePane.reveal(2, 10));
+	const value = () => page.evaluate(() => globalThis.vbaDemo.editor.codePane.value);
+	await page.keyboard.type(' ');
+	const before = await value();
+	const composed = before.replace('x = 1 ', 'x = 1 漢字');
+	const cdp = await page.context().newCDPSession(page);
+	for (const text of ['k', 'か', 'かn', 'かん', 'かんじ'])
+		await cdp.send('Input.imeSetComposition', {
+			text,
+			selectionStart: text.length,
+			selectionEnd: text.length,
+		});
+	await cdp.send('Input.insertText', { text: '漢字' });
+	await cdp.detach();
+	assert.equal(await value(), composed);
+	await page.keyboard.press('Control+z');
+	assert.equal(await value(), before);
+	await page.keyboard.press('Control+y');
+	assert.equal(await value(), composed);
+	await page.evaluate(() => globalThis.vbaDemo.loadBigModule(17));
+});
+
 for (const mode of ['light', 'dark']) {
 	await check(`axe and look, ${mode}`, async () => {
 		await page.evaluate((mode) => globalThis.vbaDemo.theme(mode), mode);

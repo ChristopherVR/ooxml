@@ -259,6 +259,90 @@ describe('office-ui-vba-code-pane', () => {
 		expect(Math.max(...seen)).toBeLessThan(100);
 	});
 
+	it('draws a long line of wide characters whole: its columns are not known', () => {
+		const wide = '漢'.repeat(2400);
+		const { area, lines } = mount(`Sub A()\n${wide}\nEnd Sub`);
+		area.scrollLeft = 34_000;
+		area.dispatchEvent(new Event('scroll'));
+		expect(area.scrollLeft).toBe(34_000);
+		expect(lines()[1]).toBe(wide);
+	});
+
+	/** An input method's stages (each replacing the last) and its commit, as the browser sends them. */
+	function composeText(area: HTMLTextAreaElement, stages: string[], endBeforeLastInput: boolean) {
+		const { selectionStart: from, selectionEnd: to, value } = area;
+		const send = (type: string) =>
+			area.dispatchEvent(new CompositionEvent(type, { bubbles: true, data: stages.at(-1) ?? '' }));
+		send('compositionstart');
+		stages.forEach((stage, index) => {
+			area.value = value.slice(0, from) + stage + value.slice(to);
+			area.setSelectionRange(from + stage.length, from + stage.length);
+			const last = index === stages.length - 1;
+			if (last && endBeforeLastInput) send('compositionend');
+			area.dispatchEvent(
+				new InputEvent('input', {
+					inputType: last ? 'insertFromComposition' : 'insertCompositionText',
+					data: stage,
+					bubbles: true,
+				}),
+			);
+		});
+		if (!endBeforeLastInput) send('compositionend');
+	}
+
+	for (const endBeforeLastInput of [false, true])
+		it(`undoes a composition in one step (compositionend ${endBeforeLastInput ? 'before' : 'after'} its last input)`, () => {
+			const { pane, area, type } = mount('Sub A()\nEnd Sub');
+			area.setSelectionRange(7, 7);
+			type(' ');
+			composeText(area, ['k', 'か', 'かん', 'かんじ', '漢字'], endBeforeLastInput);
+			expect(pane.value).toBe('Sub A() 漢字\nEnd Sub');
+			key(area, 'z', { ctrlKey: true });
+			expect(pane.value).toBe('Sub A() \nEnd Sub');
+			expect(area.selectionStart).toBe(8);
+			key(area, 'z', { ctrlKey: true });
+			expect(pane.value).toBe('Sub A()\nEnd Sub');
+			expect(pane.canUndo).toBe(false);
+			key(area, 'y', { ctrlKey: true });
+			key(area, 'y', { ctrlKey: true });
+			expect(pane.value).toBe('Sub A() 漢字\nEnd Sub');
+		});
+
+	it('replaces the selection a composition starts from, and keeps a cancelled one out of history', () => {
+		const { pane, area } = mount('Sub A()\nEnd Sub');
+		area.setSelectionRange(4, 5);
+		composeText(area, ['か', 'かん'], false);
+		expect(pane.value).toBe('Sub かん()\nEnd Sub');
+		key(area, 'z', { ctrlKey: true });
+		expect(pane.value).toBe('Sub A()\nEnd Sub');
+		expect([area.selectionStart, area.selectionEnd]).toEqual([4, 5]);
+		area.setSelectionRange(4, 4);
+		composeText(area, ['k', ''], false);
+		expect(pane.value).toBe('Sub A()\nEnd Sub');
+		expect(pane.canUndo).toBe(false);
+	});
+
+	it('keeps an emoji in the typing run', () => {
+		const { pane, area, type } = mount('Sub A()\nEnd Sub');
+		area.setSelectionRange(7, 7);
+		type(' ');
+		type('\u{1f600}');
+		type('x');
+		expect(pane.value).toBe('Sub A() \u{1f600}x\nEnd Sub');
+		key(area, 'z', { ctrlKey: true });
+		expect(pane.value).toBe('Sub A()\nEnd Sub');
+	});
+
+	it('measures its columns again until it has a width, as a pane created hidden must', () => {
+		const { pane, root } = mount();
+		const measure = (pane as unknown as { measure: { charWidth: number } }).measure;
+		expect(measure.charWidth).toBe(0);
+		const run = root.querySelector('.measure') as HTMLElement;
+		run.getBoundingClientRect = () => ({ width: 64 * 7.5 }) as DOMRect;
+		pane.requestUpdate();
+		expect(measure.charWidth).toBe(7.5);
+	});
+
 	it('lists event objects in the Object box and their procedures in the Procedure box', () => {
 		const { pane, root } = mount();
 		pane.procedures = [
