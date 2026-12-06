@@ -2097,10 +2097,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `allowHyphenationAtTrackBottom` keeps the hyphenated line in place (#519).
 - [ ] **P1** Compatibility mode: `docx/compatibility.ts` reads `w:compat` into one profile; mode 15
       versus 14 and earlier changes page-break spacing, footnote separators and columns, and the
-      width AutoFit tables size against (measured in modes 12, 14 and no mode). In a document without
-      a mode, Word aligns the first cell's text to an explicit table indent (`tdf128375`). Other
-      mode-dependent rules and most `w:compat`
-      options (including `growAutofit` and `autofitToFirstFixedWidthCell`) are not applied.
+      width AutoFit tables size against (measured in modes 12, 14 and no mode). Before mode 15, and
+      without a mode, Word aligns the first cell's text to the table indent whenever a table style
+      applies, whether or not an indent is saved, and lets AutoFit content reach the right cell
+      margin. Other mode-dependent rules and most `w:compat` options (including `growAutofit` and
+      `autofitToFirstFixedWidthCell`) are not applied.
 - [ ] **P1** Floating tables (`w:tblpPr`) are positioned by their anchors, offsets and alignment and
       text wraps on both sides (`layout/flow-floating-table.ts`, checked against Word 16 in
       `__fixtures__/floating-table`). Splittable rows in ordinary single-column floats continue on

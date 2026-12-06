@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateSync, inflateSync } from 'node:zlib';
 import JSZip from 'jszip';
-import { loadDocx, twips } from '../index';
+import { loadDocx, signedTwips, twips } from '../index';
 import { openPdf } from '../../pdf';
 import { createFakeMeasurer, createPageStories, layoutDocumentModel } from '../layout/index';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -272,6 +272,18 @@ describe('exportDocxPdf graphics', () => {
 			{ pageWidthTwips: 11906, pageHeightTwips: 16838, pageMarginTwips: 1417 },
 		);
 		model.compatibilityMode = 14;
+		// Word's default table style, which moves a legacy table left to align its first cell text.
+		model.tableStyles = {
+			styles: {
+				TableNormal: {
+					id: 'TableNormal',
+					isDefault: true,
+					cellMargins: { left: signedTwips(108), right: signedTwips(108) },
+					conditional: {},
+				},
+			},
+			warnings: [],
+		};
 		const { bytes } = await exportDocxPdf(model, { measurer });
 		const { content } = inspect(bytes);
 		expect(content).toContain('65.184 767.64 0.48 3.48 re\nf*\n');

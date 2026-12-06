@@ -12,7 +12,7 @@ import { DEFAULT_TABLE_LOOK } from './table-defaults';
 import type { Table } from './model';
 
 export { tableStyleBands, tableStyleRegionMask, type TableBandSizes } from './table-style-regions';
-export { resolveTableLevelProperties } from './table-style-level';
+export { hasTableStyle, resolveTableLevelProperties } from './table-style-level';
 
 /** Explicit `tblLook` settings win over edge membership supplied by the rows and cells. */
 export function tableLookForRow(table: Table, rowIndex: number): TableLook {

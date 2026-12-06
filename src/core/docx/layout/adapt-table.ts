@@ -15,6 +15,7 @@ import {
 import {
 	resolveTableStyleFormattingCached,
 	bandingTableLook,
+	hasTableStyle,
 	resolveTableLevelProperties,
 	tableLookForRow,
 	tableStyleBands,
@@ -254,9 +255,11 @@ export function adaptTable(
 		firstCellLeftMarginPx || lastCellRightMarginPx
 			? { left: firstCellLeftMarginPx, right: lastCellRightMarginPx }
 			: undefined;
+	// Word 16 moves the table even without a saved mode or indent, but only when a table style
+	// applies (Word's default template always saves one).
 	const alignFirstCellText =
 		profile.generation === 'legacy' &&
-		(profile.mode !== undefined || indent !== undefined) &&
+		(indent !== undefined || hasTableStyle(table, model.tableStyles)) &&
 		parentLayout === undefined &&
 		!table.floating &&
 		(!level.alignment || level.alignment === 'left');

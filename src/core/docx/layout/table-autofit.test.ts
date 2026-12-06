@@ -175,6 +175,22 @@ describe('resolveTableAutofit', () => {
 		expect(resolved.rows[0]!.cells.map((cell) => cell.widthPx)).toEqual([100, 100]);
 	});
 
+	it.each([
+		[0, 190],
+		[-10, 200],
+	])(
+		'ends legacy AutoFit content at the right cell margin for a table indent of %d px',
+		(indentPx, widthPx) => {
+			// Word 16, mode 14: a paragraph wider than the text column runs into the right cell
+			// margin, and into the left one too when the table moves left to align its text.
+			const source = { ...table(['Left', 'Right '.repeat(40)]), indentPx };
+			source.autofit!.legacyMargins = true;
+			for (const cell of source.rows[0]!.cells)
+				cell.padding = { top: 0, right: 10, bottom: 0, left: 10 };
+			expect(resolveTableAutofit(source, 180, courier).widthPx).toBeCloseTo(widthPx, 5);
+		},
+	);
+
 	it('sizes columns to their content and keeps one object per text column width', () => {
 		const source = table(['A', 'Hello world']);
 		const resolved = resolveTableAutofit(source, 600, courier);
