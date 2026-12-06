@@ -7,6 +7,7 @@ import { hasUntrustedVbaProject, readShownVba } from '../opc/vba-sign';
 import type { VbaLoad } from '../opc/vba-product';
 import { VisioPackage, type VisioPackageLimits } from './package';
 import { fail } from './package-common';
+import { related } from './parts';
 
 /** The macros of a package whose main part has `mainType`, and the warning a load shows. */
 export async function readVisioVba(
@@ -16,10 +17,13 @@ export async function readVisioVba(
 ): Promise<VbaLoad> {
 	const rels = (await pkg.relationships(documentPart)).values();
 	return readShownVba(
-		documentPart,
-		mainType,
-		rels,
-		pkg.paths(),
+		{
+			mainPart: documentPart,
+			mainType,
+			relationships: rels,
+			root: (await pkg.relationships('')).values(),
+			names: pkg.paths(),
+		},
 		(vba) => vba.bytesPackageReader(pkg),
 		'drawing',
 	);
@@ -52,4 +56,20 @@ export async function readVisioVbaProject(
 	const vba = await import('../opc/vba');
 	const name = await vba.vbaProjectPart(vba.bytesPackageReader(pkg));
 	return name ? new Uint8Array(await pkg.readBytes(name)) : undefined;
+}
+
+/**
+ * The document part an edit of `input` reads (the target of its one Visio document relationship),
+ * so a project change makes it the package's main part; undefined when the package has none.
+ */
+export async function visioDocumentPart(
+	input: Uint8Array | ArrayBuffer,
+	limits: Partial<VisioPackageLimits> = {},
+): Promise<string | undefined> {
+	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+	try {
+		return await related(await VisioPackage.open(bytes, limits, 1), '', 'document');
+	} catch {
+		return undefined;
+	}
 }

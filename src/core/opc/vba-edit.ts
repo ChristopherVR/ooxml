@@ -24,6 +24,7 @@ import {
 	type VbaEditOptions,
 	type VbaPackageEdit,
 } from './vba-edit-plan';
+import { adoptMainPart, stripForeignProjects } from './vba-edit-package';
 import {
 	PackageNameIndex,
 	inspectVbaPackage,
@@ -54,10 +55,14 @@ export async function planVbaProjectEdit(
 	const info = await inspectVbaPackage(reader, options.mainPart);
 	const main = officeMainType(info.mainContentType);
 	// Taking macros out needs no main type: a package Office would not open still loses them.
-	if (project && (!info.mainPart || !main || !info.isPackageMain))
+	if (project && (!info.mainPart || !main))
 		throw new VbaPackageError('not-office-package', 'The package has no Office main part.');
 	const index = new PackageNameIndex(reader.names);
 	const plan = new PlanBuilder(reader, index, await readContentTypes(reader));
+	// The part the product loaded and saves becomes the one main part, and no other part keeps a
+	// project relationship, so the package runs only what its main part declares.
+	if (info.mainPart && !info.isPackageMain) await adoptMainPart(plan, info.mainPart);
+	await stripForeignProjects(plan, info.mainPart, project ? info.partName : undefined);
 	for (const item of info.unreferencedProjects) {
 		plan.remove(item);
 		plan.notice('unreferenced-project-removed');

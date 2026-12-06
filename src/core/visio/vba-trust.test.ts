@@ -56,4 +56,44 @@ describe('Visio untrusted VBA projects', () => {
 			code: 'UNSUPPORTED_EDIT_PACKAGE',
 		});
 	});
+
+	it('make the document part the one main part when removed', async () => {
+		// The root also names visio/doc2.xml, a macro-enabled part relating a project of its own.
+		const bytes = await fixture({
+			pages: [{ id: '0', contents: `<Shapes>${shape('1', '<Text>Old</Text>')}</Shapes>` }],
+			edit(zip: JSZip) {
+				zip.file(
+					'[Content_Types].xml',
+					`<Types xmlns="${TYPES}"><Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/><Override PartName="/visio/document.xml" ContentType="application/vnd.ms-visio.drawing.main+xml"/><Override PartName="/visio/doc2.xml" ContentType="${DRAWING_MACRO}"/></Types>`,
+				);
+				zip.file('visio/doc2.xml', '<VisioDocument/>');
+				zip.file('visio/proj2.bin', SYNTHETIC_PROJECT);
+				zip.file(
+					'visio/_rels/doc2.xml.rels',
+					relations(`<Relationship Id="rId1" Type="${VBA_REL}" Target="proj2.bin"/>`),
+				);
+				zip.file(
+					'_rels/.rels',
+					relations(
+						relation('rId1', 'document', 'visio/document.xml') +
+							'<Relationship Id="rId92" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="visio/doc2.xml"/>',
+					),
+				);
+			},
+		});
+		expect(await inspectVbaPackageBytes(bytes)).toMatchObject({ trusted: false });
+		await expect(editVsdx(bytes, [command])).rejects.toMatchObject({
+			code: 'UNSUPPORTED_EDIT_PACKAGE',
+		});
+		const removed = await editVsdx(bytes, [command], { vbaProject: null });
+		const zip = await JSZip.loadAsync(removed.bytes);
+		const root = await zip.file('_rels/.rels')!.async('string');
+		expect(root).not.toContain('officeDocument');
+		expect(root).toContain('Target="visio/document.xml"');
+		expect(zip.file('visio/proj2.bin')).toBeNull();
+		expect(await inspectVbaPackageBytes(removed.bytes)).toMatchObject({
+			hasMacros: false,
+			mainPart: 'visio/document.xml',
+		});
+	});
 });

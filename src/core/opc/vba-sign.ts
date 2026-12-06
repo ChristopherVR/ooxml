@@ -18,14 +18,12 @@ export const mayBeMacroEnabledType = (contentType: string | undefined): boolean 
 	contentType !== undefined && /macroenabled/i.test(contentType);
 
 /**
- * A content type as media types compare (RFC 2045 5.1): without its parameters and surrounding
- * white space, ASCII case-insensitive, as Office reads `...macroenabled.main+xml`.
+ * A main content type as Office compares it: ASCII case-insensitive and nothing more. Office
+ * refuses a main type with parameters or surrounding white space, so neither is stripped here and
+ * such a type matches no known main type (and is never macro-enabled).
  */
-export const mediaTypeKey = (contentType: string): string =>
-	contentType
-		.split(';', 1)[0]!
-		.trim()
-		.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
+export const contentTypeKey = (contentType: string): string =>
+	contentType.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
 
 /** Whether a relationship type relates a VBA project or an Excel 4.0 macro sheet, in any mode. */
 export const isMacroRelationshipType = (type: string): boolean =>
@@ -33,26 +31,65 @@ export const isMacroRelationshipType = (type: string): boolean =>
 
 /**
  * Whether a save must not keep the package's project as it is: a project related (or a project
- * relationship left unresolved) that the package does not trust. Word and PowerPoint remove it on
- * every save, Visio refuses to edit the drawing until it is removed. A stray project part nothing
- * relates to is inert and kept, like any other unknown part.
+ * relationship left unresolved) that the package does not trust, or macros in a package whose main
+ * part is not the part the product loaded. Word and PowerPoint remove it on every save, Visio
+ * refuses to edit the drawing until it is removed. A stray project part nothing relates to is
+ * inert and kept, like any other unknown part.
  */
 export const hasUntrustedVbaProject = (vba: VbaDescriptor | undefined): boolean =>
-	!!vba && !vba.trusted && (vba.hasProject || vba.suspicion.includes('unresolved-project'));
+	!!vba &&
+	!vba.trusted &&
+	(vba.hasProject ||
+		vba.suspicion.includes('unresolved-project') ||
+		vba.suspicion.includes('main-part-mismatch'));
+
+/** Root relationship types to a main part: Office, Strict Office and Visio. */
+const MAIN_RELATIONSHIPS: readonly string[] = [
+	'http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument',
+	'http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument',
+	'http://schemas.microsoft.com/visio/2010/relationships/document',
+];
+
+/** What a loader has already read that may show macros, all parsed values. */
+export interface VbaSigns {
+	/** The main part the loader read. */
+	readonly mainPart: string;
+	readonly mainType: string | undefined;
+	/** The relationships of the main part. */
+	readonly relationships: Iterable<{ readonly type: string }>;
+	/** The package's root relationships (`_rels/.rels`). */
+	readonly root: Iterable<{
+		readonly type: string;
+		readonly target: string;
+		readonly mode?: string;
+	}>;
+	/** Every item name of the package. */
+	readonly names: Iterable<string>;
+}
+
+const rootKey = (name: string): string => contentTypeKey(name.replace(/^\/+/u, ''));
+
+/** Whether the root names `mainPart`, internally, as its one main part. */
+const isSoleMainPart = (signs: VbaSigns): boolean => {
+	const mains = [...signs.root].filter(({ type }) => MAIN_RELATIONSHIPS.includes(type));
+	return (
+		mains.length === 1 &&
+		mains[0]!.mode !== 'External' &&
+		rootKey(mains[0]!.target) === rootKey(signs.mainPart)
+	);
+};
 
 /**
  * Whether a package shows a sign of macros: a macro-enabled main type, a project or macro-sheet
- * relationship from the main part, or a part named like a project. The type and relationships
- * must be parsed values (character references resolved), never a regular expression over XML.
+ * relationship from the main part, a part named like a project, or a root that does not name the
+ * loaded part as its one main part (another main part may relate a project). The values must be
+ * parsed (character references resolved), never a regular expression over XML.
  */
-export const showsVba = (
-	mainType: string | undefined,
-	relationships: Iterable<{ readonly type: string }>,
-	names: Iterable<string>,
-): boolean =>
-	mayBeMacroEnabledType(mainType) ||
-	[...relationships].some((rel) => isMacroRelationshipType(rel.type)) ||
-	[...names].some(isVbaProjectPartName);
+export const showsVba = (signs: VbaSigns): boolean =>
+	mayBeMacroEnabledType(signs.mainType) ||
+	[...signs.relationships].some((rel) => isMacroRelationshipType(rel.type)) ||
+	[...signs.names].some(isVbaProjectPartName) ||
+	!isSoleMainPart(signs);
 
 /**
  * The macros a product load reports (see `readVbaForLoad`) for the main part it loaded, read only
@@ -60,16 +97,13 @@ export const showsVba = (
  * downloads nothing more.
  */
 export const readShownVba = async (
-	mainPart: string,
-	mainType: string | undefined,
-	relationships: Iterable<{ readonly type: string }>,
-	names: Iterable<string>,
+	signs: VbaSigns,
 	reader: (opc: typeof import('./vba')) => VbaPackageReader,
 	noun: string,
 ): Promise<VbaLoad> => {
-	if (!showsVba(mainType, relationships, names)) return {};
+	if (!showsVba(signs)) return {};
 	const opc = await import('./vba');
-	return opc.readVbaForLoad(reader(opc), noun, mainPart);
+	return opc.readVbaForLoad(reader(opc), noun, signs.mainPart);
 };
 
 /** `editVbaInZip`, loading `opc/vba` only for a save that changes the project. */

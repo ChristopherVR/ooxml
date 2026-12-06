@@ -96,10 +96,13 @@ export async function mergeWorkbookSnapshots(
 		const book = source.workbookPart();
 		const { vba } = book
 			? await readShownVba(
-					book,
-					source.contentType(book),
-					source.rels(book).values(),
-					parts.keys(),
+					{
+						mainPart: book,
+						mainType: source.contentType(book),
+						relationships: source.rels(book).values(),
+						root: source.rels('').values(),
+						names: parts.keys(),
+					},
 					(opc) => opc.mapPackageReader(parts),
 					'workbook',
 				)

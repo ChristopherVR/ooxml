@@ -4,7 +4,6 @@
  * every product's loader asks the same questions (has macros, signed, macro-enabled, suspicious).
  * The project bytes are never parsed here, and nothing is ever run.
  */
-import type JSZip from 'jszip';
 import { contentTypeForPart, parseContentTypes, type ContentTypes } from './content-types';
 import { partNameKey } from './part-names';
 import { RELATIONSHIP_TYPES } from './relationship-types';
@@ -111,7 +110,7 @@ export class PackageNameIndex {
 }
 
 /** Root relationship types to a main part: Office, Strict Office and Visio ([MS-VSDX] 2.1). */
-const MAIN_PART_RELATIONSHIPS: ReadonlySet<string> = new Set([
+export const MAIN_PART_RELATIONSHIPS: ReadonlySet<string> = new Set([
 	RELATIONSHIP_TYPES.officeDocument,
 	'http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument',
 	'http://schemas.microsoft.com/visio/2010/relationships/document',
@@ -140,6 +139,16 @@ export async function readPartRelationships(
 /** Most projects whose related parts are read; [MS-OFFMACRO2] allows one. */
 const MAX_PROJECTS = 16;
 
+/** The root relationships to a main part, each with the part it names when that part is present. */
+async function mainPartRelationships(
+	reader: VbaPackageReader,
+	index: PackageNameIndex,
+): Promise<{ part: string | undefined }[]> {
+	return (await readPartRelationships(reader, index, '', true))
+		.filter(({ relationship }) => MAIN_PART_RELATIONSHIPS.has(relationship.type))
+		.map(({ target }) => ({ part: target ? index.find(target) : undefined }));
+}
+
 /**
  * The main part of a package: the target of its one `officeDocument` (or Visio `document`)
  * relationship, when that relationship is internal and the part is present. A package with no such
@@ -150,11 +159,8 @@ export async function findMainPart(
 	reader: VbaPackageReader,
 	index: PackageNameIndex,
 ): Promise<string | undefined> {
-	const mains = (await readPartRelationships(reader, index, '', true)).filter(({ relationship }) =>
-		MAIN_PART_RELATIONSHIPS.has(relationship.type),
-	);
-	const target = mains.length === 1 ? mains[0]!.target : '';
-	return target ? index.find(target) : undefined;
+	const mains = await mainPartRelationships(reader, index);
+	return mains.length === 1 ? mains[0]!.part : undefined;
 }
 
 export async function readContentTypes(reader: VbaPackageReader): Promise<ContentTypes> {
@@ -175,12 +181,13 @@ export async function inspectVbaPackage(
 	const index = new PackageNameIndex(reader.names);
 	const types = await readContentTypes(reader);
 	let malformed = false;
-	let packageMain: string | undefined;
+	let mains: { part: string | undefined }[] = [];
 	try {
-		packageMain = await findMainPart(reader, index);
+		mains = await mainPartRelationships(reader, index);
 	} catch {
 		malformed = true;
 	}
+	const packageMain = mains.length === 1 ? mains[0]!.part : undefined;
 	const mainPart = loadedPart === undefined ? packageMain : index.find(loadedPart);
 	const isPackageMain =
 		mainPart !== undefined &&
@@ -207,6 +214,14 @@ export async function inspectVbaPackage(
 			else unresolved++;
 		} else if (item && isMacroSheetRelationship(relationship.type)) macroSheetParts.push(item);
 	}
+	// Projects another main part relates: Office may open that part, and run them, instead.
+	let foreignProjects = 0;
+	if (!isPackageMain && mains.length > MAX_PROJECTS) foreignProjects = 1;
+	else if (!isPackageMain)
+		for (const { part } of mains)
+			if (part && part !== mainPart)
+				for (const { relationship } of await relationshipsOf(part))
+					if (relationship.type === VBA_RELATIONSHIP_TYPES.vbaProject) foreignProjects++;
 	const project = projects[0];
 	const dataParts: string[] = [];
 	const signatureParts: string[] = [];
@@ -230,7 +245,8 @@ export async function inspectVbaPackage(
 		projects.length > 0 ||
 		macroSheetParts.length > 0 ||
 		unreferencedProjects.length > 0 ||
-		unresolved > 0;
+		unresolved > 0 ||
+		foreignProjects > 0;
 	const suspicion: VbaSuspicion[] = [];
 	if (hasMacros && !isPackageMain) suspicion.push('main-part-mismatch');
 	if (hasMacros && !macroEnabled) suspicion.push('not-macro-enabled');
@@ -279,25 +295,4 @@ export function vbaDescriptor(info: VbaPackageInfo): VbaDescriptor | undefined {
 	});
 }
 
-const utf8 = new TextDecoder();
-
-/** A reader over package parts already in memory, keyed by ZIP item name. */
-export function mapPackageReader(
-	parts: ReadonlyMap<string, Uint8Array | string>,
-): VbaPackageReader {
-	return {
-		names: [...parts.keys()],
-		text(name) {
-			const data = parts.get(name);
-			return data === undefined || typeof data === 'string' ? data : utf8.decode(data);
-		},
-	};
-}
-
-/** A reader over an open JSZip package (directories are not items). */
-export function zipPackageReader(zip: JSZip): VbaPackageReader {
-	return {
-		names: Object.keys(zip.files).filter((name) => !zip.files[name]?.dir),
-		text: (name) => zip.file(name)?.async('string'),
-	};
-}
+export { mapPackageReader, zipPackageReader } from './vba-reader';

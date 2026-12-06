@@ -1,3 +1,4 @@
+import { visioDocumentPart } from './vba';
 import type { ReproducibleSaveOptions } from '../opc/reproducible';
 import { DEFAULTS, fail, VisioPackageError, type VisioPackageLimits } from './package-common';
 import { operationStep, withOperationMemory } from './memory-budget';
@@ -213,6 +214,7 @@ export async function editVsdx(
 			vbaProject,
 			rest.limits ?? {},
 			(bytes) => editVsdx(bytes, edits, rest),
+			await visioDocumentPart(input, rest.limits),
 		);
 	}
 	// Every package the edit opens, and every read it makes, share one memory budget, which the

@@ -95,4 +95,52 @@ describe('xlsx trusts the workbook part it loaded', () => {
 		expect(workbook.vba?.trusted).toBe(true);
 		expect(await saved(await saveXlsx(workbook))).toEqual({ type: XLSM, project: true });
 	});
+
+	it('never trusts a type with parameters or padding, which Excel refuses', async () => {
+		const xlsm = await saveXlsx(createWorkbook({ sheets: ['Sheet1'] }), {
+			vbaProject: SYNTHETIC_PROJECT,
+		});
+		for (const type of [`${XLSM}; v=1`, ` ${XLSM} `]) {
+			const workbook = await loadXlsx(
+				await edited(xlsm, (zip) =>
+					replaceIn(zip, '[Content_Types].xml', `"${XLSM}"`, `"${type}"`),
+				),
+			);
+			expect(workbook.vba).toMatchObject({ trusted: false, macroEnabled: false });
+			expect(await saved(await saveXlsx(workbook))).toEqual({ type: XLSX, project: false });
+		}
+	});
+
+	it('saves the workbook it loaded as the one main part, with no project anywhere', async () => {
+		const plain = await saveXlsx(createWorkbook({ sheets: ['Sheet1'] }));
+		const twoMains = await edited(plain, async (zip) => {
+			zip.file('xl/book2.xml', await zip.file('xl/workbook.xml')!.async('uint8array'));
+			zip.file('xl/proj2.bin', SYNTHETIC_PROJECT);
+			zip.file(
+				'xl/_rels/book2.xml.rels',
+				`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${VBA_REL}" Target="proj2.bin"/></Relationships>`,
+			);
+			await replaceIn(
+				zip,
+				'[Content_Types].xml',
+				'</Types>',
+				`<Override PartName="/xl/book2.xml" ContentType="${XLSM}"/><Override PartName="/xl/proj2.bin" ContentType="application/vnd.ms-office.vbaProject"/></Types>`,
+			);
+			await replaceIn(
+				zip,
+				'_rels/.rels',
+				'</Relationships>',
+				`<Relationship Id="rId92" Type="${OFFICE_DOCUMENT}" Target="xl/book2.xml"/></Relationships>`,
+			);
+		});
+		const workbook = await loadXlsx(twoMains);
+		expect(workbook.vba?.suspicion).toContain('main-part-mismatch');
+		const out = await saveXlsx(workbook);
+		const zip = await JSZip.loadAsync(out);
+		const root = await zip.file('_rels/.rels')!.async('string');
+		expect(root.match(/relationships\/officeDocument"/g)).toHaveLength(1);
+		expect(root).toContain('Target="xl/workbook.xml"');
+		expect(zip.file('xl/proj2.bin')).toBeNull();
+		expect(await saved(out)).toEqual({ type: XLSX, project: false });
+	});
 });

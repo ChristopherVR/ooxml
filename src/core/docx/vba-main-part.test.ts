@@ -65,4 +65,39 @@ describe('docx VBA main part', () => {
 		expect((await macros(saved)).project).toBe(false);
 		expect((await JSZip.loadAsync(saved)).file('word/vbaProject.bin')).toBeNull();
 	});
+
+	it('saves the part it loaded as the one main part, with no project anywhere', async () => {
+		// The root also names word/doc2.xml, a macro-enabled copy relating a project of its own.
+		const twoMains = await docm(async (zip) => {
+			zip.file('word/doc2.xml', await zip.file('word/document.xml')!.async('uint8array'));
+			zip.file('word/proj2.bin', SYNTHETIC_PROJECT);
+			zip.file(
+				'word/_rels/doc2.xml.rels',
+				`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${VBA_REL}" Target="proj2.bin"/></Relationships>`,
+			);
+			await replaceIn(
+				zip,
+				'[Content_Types].xml',
+				'</Types>',
+				`<Override PartName="/word/doc2.xml" ContentType="${DOCM}"/><Override PartName="/word/proj2.bin" ContentType="application/vnd.ms-office.vbaProject"/></Types>`,
+			);
+			await replaceIn(
+				zip,
+				'_rels/.rels',
+				'</Relationships>',
+				`<Relationship Id="rId92" Type="${OFFICE_DOCUMENT}" Target="word/doc2.xml"/></Relationships>`,
+			);
+		});
+		const loaded = await loadDocx(twoMains);
+		expect(loaded.vba?.suspicion).toContain('main-part-mismatch');
+		const zip = await JSZip.loadAsync(await loaded.save());
+		const root = await zip.file('_rels/.rels')!.async('string');
+		expect(root.match(/relationships\/officeDocument"/g)).toHaveLength(1);
+		expect(root).toContain('Target="word/document.xml"');
+		expect(zip.file('word/proj2.bin')).toBeNull();
+		expect(zip.file('word/vbaProject.bin')).toBeNull();
+		expect((await zip.file('[Content_Types].xml')!.async('string')).toLowerCase()).not.toContain(
+			'macroenabled',
+		);
+	});
 });

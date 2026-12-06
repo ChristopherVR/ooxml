@@ -7,7 +7,7 @@ import { resolveWorkbookInk } from './ink';
 import { loadXlsxChartEngine, packageHasCharts } from '../chart-engine';
 import { prepareXlsxGeometryEngine } from '../geometry-engine';
 import { detectDigitalSignatures } from '../../opc/signature/detection';
-import { mediaTypeKey, readShownVba } from '../../opc/vba-sign';
+import { contentTypeKey, readShownVba } from '../../opc/vba-sign';
 import { readFilteredRows } from '../filter-rows';
 import { prepareWorkbookFormulas } from '../formula/prepare-filterxml';
 import type { Workbook, Worksheet } from '../model';
@@ -28,7 +28,7 @@ import { resolveSmartArt } from './smart-art';
 import { parseWorksheet, type SheetContext } from './worksheet';
 
 const MACRO_TYPES = new Set<string>(
-	[CONTENT_TYPES.workbookMacro, CONTENT_TYPES.templateMacro].map(mediaTypeKey),
+	[CONTENT_TYPES.workbookMacro, CONTENT_TYPES.templateMacro].map(contentTypeKey),
 );
 export interface LoadXlsxOptions {
 	/**
@@ -118,10 +118,13 @@ export async function loadXlsx(
 	// The macros are read (and `opc/vba` loaded) only when there is a sign of them, so a plain
 	// workbook parses and downloads nothing more.
 	const vba = await readShownVba(
-		workbookPart,
-		contentType,
-		source.rels(workbookPart).values(),
-		parts.keys(),
+		{
+			mainPart: workbookPart,
+			mainType: contentType,
+			relationships: source.rels(workbookPart).values(),
+			root: source.rels('').values(),
+			names: parts.keys(),
+		},
 		(opc) => opc.mapPackageReader(parts),
 		'workbook',
 	);
@@ -152,7 +155,7 @@ export async function loadXlsx(
 		date1904: book.date1904,
 		properties,
 		source: archive ? { parts, archive } : { parts },
-		format: MACRO_TYPES.has(mediaTypeKey(contentType)) ? 'xlsm' : 'xlsx',
+		format: MACRO_TYPES.has(contentTypeKey(contentType)) ? 'xlsm' : 'xlsx',
 		warnings,
 	};
 	if (vba.vba) workbook.vba = vba.vba;

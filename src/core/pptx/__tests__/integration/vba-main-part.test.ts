@@ -117,4 +117,68 @@ describe('pptx VBA main part', () => {
 		);
 		expect(again).toMatchObject({ hasProject: true, trusted: true });
 	});
+
+	it('never trusts a type with parameters or padding, which PowerPoint refuses', async () => {
+		for (const type of [`${PPTM}; v=1`, ` ${PPTM} `]) {
+			const bytes = await deck(async (zip) => {
+				zip.file('ppt/vbaProject.bin', SYNTHETIC_PROJECT);
+				await relateProject(zip, VBA_REL, 'vbaProject.bin');
+				await replaceIn(
+					zip,
+					'[Content_Types].xml',
+					'</Types>',
+					'<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/></Types>',
+				);
+				await replaceIn(zip, '[Content_Types].xml', `"${PPTX}"`, `"${type}"`);
+			});
+			const { handler, data } = await load(bytes);
+			expect(data.vba).toMatchObject({ trusted: false, macroEnabled: false });
+			const saved = await handler.save(data.slides, { outputFormat: 'pptm' });
+			expect(await inspectVbaPackageBytes(saved)).toMatchObject({ hasProject: false });
+		}
+	});
+
+	it('saves the part it loaded as the one main part, with no project anywhere', async () => {
+		// The root names ppt/pres2.xml, a macro-enabled copy relating a project of its own.
+		const bytes = await deck(async (zip) => {
+			zip.file('ppt/pres2.xml', await zip.file('ppt/presentation.xml')!.async('uint8array'));
+			zip.file('ppt/proj2.bin', SYNTHETIC_PROJECT);
+			const rels = await zip.file('ppt/_rels/presentation.xml.rels')!.async('string');
+			zip.file(
+				'ppt/_rels/pres2.xml.rels',
+				rels.replace(
+					'</Relationships>',
+					`<Relationship Id="rId900" Type="${VBA_REL}" Target="proj2.bin"/></Relationships>`,
+				),
+			);
+			await replaceIn(
+				zip,
+				'[Content_Types].xml',
+				'</Types>',
+				`<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/><Override PartName="/ppt/pres2.xml" ContentType="${PPTM}"/></Types>`,
+			);
+			await replaceIn(
+				zip,
+				'_rels/.rels',
+				'Target="ppt/presentation.xml"',
+				'Target="ppt/pres2.xml"',
+			);
+		});
+		const { data } = await load(bytes);
+		expect(data.vba?.suspicion).toContain('main-part-mismatch');
+		for (const options of [{}, { vbaProject: null }, { outputFormat: 'pptx' as const }]) {
+			const { handler, data: loaded } = await load(bytes);
+			const saved = await handler.save(loaded.slides, options);
+			const zip = await JSZip.loadAsync(saved);
+			expect(await zip.file('_rels/.rels')!.async('string')).toContain(
+				'Target="ppt/presentation.xml"',
+			);
+			expect(zip.file('ppt/proj2.bin')).toBeNull();
+			expect(await inspectVbaPackageBytes(saved)).toMatchObject({
+				mainPart: 'ppt/presentation.xml',
+				hasMacros: false,
+				macroEnabled: false,
+			});
+		}
+	});
 });

@@ -175,10 +175,13 @@ export async function readPackage(
 	// The macros are read (and `opc/vba` loaded) only when there is a sign of them, so a plain
 	// document parses and downloads nothing more.
 	const vba = await readShownVba(
-		mainPart,
-		contentTypeForPart(drawings.contentTypes, mainPart),
-		drawings.rels.values(),
-		mediaParts,
+		{
+			mainPart,
+			mainType: contentTypeForPart(drawings.contentTypes, mainPart),
+			relationships: drawings.rels.values(),
+			root: parseRelationships(await zip.file('_rels/.rels')?.async('string')).values(),
+			names: mediaParts,
+		},
 		(opc) => opc.zipPackageReader(zip),
 		'document',
 	);

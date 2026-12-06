@@ -206,4 +206,72 @@ export const cases: readonly SecurityCase[] = [
 		},
 		expected: 'UNSUPPORTED_EDIT_PACKAGE',
 	},
+	{
+		name: 'a main content type with parameters or padding is never macro-enabled',
+		limits: { ms: 8_000, heapMb: 256 },
+		async run() {
+			const xlsm = await saveXlsx(createWorkbook({ sheets: ['Sheet1'] }), { vbaProject: PROJECT });
+			const pptm = await edited(await plainDeck(), async (zip) => {
+				zip.file('ppt/vbaProject.bin', PROJECT);
+				await relate(zip, 'ppt/_rels/presentation.xml.rels', VBA_REL, 'vbaProject.bin');
+				await replaceIn(zip, '[Content_Types].xml', '</Types>', BIN_DEFAULT);
+			});
+			const observed = [];
+			for (const suffix of ['; v=1', ' ']) {
+				const workbook = await edited(xlsm, (zip) =>
+					replaceIn(zip, '[Content_Types].xml', `"${XLSM}"`, `"${XLSM}${suffix}"`),
+				);
+				observed.push(
+					await runnable(await saveXlsx(await loadXlsx(workbook)), 'xl/_rels/workbook.xml.rels'),
+				);
+				const deck = await edited(pptm, (zip) =>
+					replaceIn(zip, '[Content_Types].xml', `"${PPTX}"`, `"${PPTM}${suffix}"`),
+				);
+				const saved = await savedDeck(deck, [{ outputFormat: 'pptm' }]);
+				observed.push((await runnable(saved, 'ppt/_rels/presentation.xml.rels')).project);
+			}
+			return observed;
+		},
+		expected: [
+			{ macroType: false, project: false },
+			false,
+			{ macroType: false, project: false },
+			false,
+		],
+	},
+	{
+		name: 'a save names the part it loaded as the one main part and keeps no project of another',
+		limits: { ms: 8_000, heapMb: 256 },
+		async run() {
+			// The root names ppt/pres2.xml, a macro-enabled copy relating a project of its own.
+			const bytes = await edited(await plainDeck(), async (zip) => {
+				zip.file('ppt/pres2.xml', await zip.file('ppt/presentation.xml')!.async('uint8array'));
+				zip.file('ppt/proj2.bin', PROJECT);
+				zip.file(
+					'ppt/_rels/pres2.xml.rels',
+					`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${VBA_REL}" Target="proj2.bin"/></Relationships>`,
+				);
+				await replaceIn(
+					zip,
+					'[Content_Types].xml',
+					'</Types>',
+					`<Override PartName="/ppt/pres2.xml" ContentType="${PPTM}"/>${BIN_DEFAULT}`,
+				);
+				await replaceIn(
+					zip,
+					'_rels/.rels',
+					/Target="\/?ppt\/presentation\.xml"/u,
+					'Target="ppt/pres2.xml"',
+				);
+			});
+			const saved = await JSZip.loadAsync(await savedDeck(bytes, [{}]));
+			const root = await saved.file('_rels/.rels')!.async('string');
+			const pres2 = (await saved.file('ppt/_rels/pres2.xml.rels')?.async('string')) ?? '';
+			return {
+				main: /Target="\/?ppt\/presentation\.xml"/u.test(root),
+				project: pres2.includes(VBA_REL) || saved.file('ppt/proj2.bin') !== null,
+			};
+		},
+		expected: { main: true, project: false },
+	},
 ];

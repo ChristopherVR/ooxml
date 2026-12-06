@@ -6,13 +6,9 @@
  */
 import type JSZip from 'jszip';
 import { contentTypeForPart, parseContentTypes } from '../../../../opc/content-types';
-import {
-	parseRelationships,
-	relationshipsPartFor,
-	type Relationship,
-} from '../../../../opc/relationships';
+import { parseRelationships, relationshipsPartFor } from '../../../../opc/relationships';
 import type { VbaEditNotice } from '../../../../opc/vba-edit-plan';
-import { showsVba } from '../../../../opc/vba-sign';
+import { showsVba, type VbaSigns } from '../../../../opc/vba-sign';
 import { readPartText } from './load-part-reader';
 import type { VbaDescriptor } from '../../../../opc/vba-part';
 
@@ -29,21 +25,24 @@ export interface PptxVbaState {
 const PRESENTATION = 'ppt/presentation.xml';
 
 /**
- * The presentation part's content type and relationships, parsed (so character references in a
- * type or target are resolved as Office resolves them), read through the load's part cache.
+ * The presentation part's content type and relationships and the root relationships, parsed (so
+ * character references are resolved as Office resolves them), read through the load's part cache.
  */
-export async function readPresentationVbaSigns(
-	zip: JSZip,
-): Promise<{ mainType: string | undefined; relationships: Relationship[] }> {
+export async function readPresentationVbaSigns(zip: JSZip): Promise<VbaSigns> {
 	const types = parseContentTypes(await readPartText(zip, '[Content_Types].xml'));
 	const rels = parseRelationships(await readPartText(zip, relationshipsPartFor(PRESENTATION)));
-	return { mainType: contentTypeForPart(types, PRESENTATION), relationships: [...rels.values()] };
+	return {
+		mainPart: PRESENTATION,
+		mainType: contentTypeForPart(types, PRESENTATION),
+		relationships: [...rels.values()],
+		root: [...parseRelationships(await readPartText(zip, '_rels/.rels')).values()],
+		names: Object.keys(zip.files),
+	};
 }
 
 /** Whether the deck shows a sign of macros (see `showsVba`); only then is `opc/vba` loaded. */
 async function mayHoldMacros(zip: JSZip): Promise<boolean> {
-	const { mainType, relationships } = await readPresentationVbaSigns(zip);
-	return showsVba(mainType, relationships, Object.keys(zip.files));
+	return showsVba(await readPresentationVbaSigns(zip));
 }
 
 /** Reads the deck's macros; a deck without a sign of them reads (and loads `opc/vba`) nothing. */

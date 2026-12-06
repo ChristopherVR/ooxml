@@ -4,13 +4,13 @@
  * main-part content type of every Office document kind with its macro-enabled and macro-free
  * counterparts (ECMA-376 Part 1, 11.3.10, 12.3.23, 13.3.6). DOM-free and format-neutral.
  */
-import { mediaTypeKey } from './vba-sign';
+import { contentTypeKey } from './vba-sign';
 
 export {
 	isMacroRelationshipType,
 	isVbaProjectPartName,
 	mayBeMacroEnabledType,
-	mediaTypeKey,
+	contentTypeKey,
 } from './vba-sign';
 
 const MS_RELS = 'http://schemas.microsoft.com/office';
@@ -185,11 +185,11 @@ const MAIN_TYPES = (): ReadonlyMap<string, OfficeMainType> =>
 		KINDS.flatMap(([product, kind, free, macro, freeExtension, macroExtension]) => {
 			const shared = { product, kind, macroType: macro, ...(free ? { macroFreeType: free } : {}) };
 			const entries: [string, OfficeMainType][] = [
-				[mediaTypeKey(macro), { ...shared, macroEnabled: true, extension: macroExtension }],
+				[contentTypeKey(macro), { ...shared, macroEnabled: true, extension: macroExtension }],
 			];
 			if (free)
 				entries.push([
-					mediaTypeKey(free),
+					contentTypeKey(free),
 					{ ...shared, macroEnabled: false, extension: freeExtension },
 				]);
 			return entries;
@@ -197,11 +197,11 @@ const MAIN_TYPES = (): ReadonlyMap<string, OfficeMainType> =>
 	));
 
 /**
- * What a main-part content type says about its package (compared as a media type, so case and
- * parameters do not matter); undefined for a type Office does not define.
+ * What a main-part content type says about its package (compared ASCII case-insensitively, as
+ * Office does; parameters or padding make it unknown); undefined for a type Office does not define.
  */
 export const officeMainType = (contentType: string | undefined): OfficeMainType | undefined =>
-	contentType === undefined ? undefined : MAIN_TYPES().get(mediaTypeKey(contentType));
+	contentType === undefined ? undefined : MAIN_TYPES().get(contentTypeKey(contentType));
 
 /** Whether a main-part content type is one of the macro-enabled Office types. */
 export const isMacroEnabledMainType = (contentType: string | undefined): boolean =>

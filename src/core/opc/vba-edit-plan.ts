@@ -25,7 +25,8 @@ export type VbaEditNoticeCode =
 	| 'unreferenced-project-removed'
 	| 'kept-macro-enabled-add-in'
 	| 'kept-macro-enabled-macro-sheets'
-	| 'word-vba-data-reset';
+	| 'word-vba-data-reset'
+	| 'main-part-restored';
 
 export interface VbaEditNotice {
 	readonly code: VbaEditNoticeCode;
@@ -77,8 +78,8 @@ export interface VbaEditOptions extends VbaEditLimits {
 	wordVbaData?: Uint8Array | string;
 	/**
 	 * The main part the product loaded, when it may differ from the package's (see
-	 * `inspectVbaPackage`): a removal takes the project rels out of this part, and a project is
-	 * never added to a part that is not the package's main part.
+	 * `inspectVbaPackage`): the edit makes it the package's one main part, so the saved package
+	 * names the part that was loaded and edited.
 	 */
 	mainPart?: string;
 }
@@ -102,6 +103,8 @@ const NOTICES: Record<VbaEditNoticeCode, string> = {
 		'The workbook still has Excel 4.0 macro sheets, so it stays macro-enabled.',
 	'word-vba-data-reset':
 		"The project's Word event bindings (vbaData.xml) described the old project, so they were cleared.",
+	'main-part-restored':
+		'The file named another main part than the one opened; it now names the part that was opened and saved.',
 };
 
 export const folderOf = (item: string): string => item.slice(0, item.lastIndexOf('/') + 1);
@@ -183,7 +186,17 @@ export class PlanBuilder {
 		const relsItem = this.index.find(relationshipsPartFor(part)) ?? relationshipsPartFor(part);
 		const kept = new Map<string, RelationshipInput>();
 		let changed = add.length > 0;
-		for (const relationship of parseRelationships(await this.reader.text(relsItem)).values()) {
+		// An earlier step of the plan may have rewritten or removed the part already.
+		const written = this.writes.get(relsItem);
+		const xml =
+			written !== undefined
+				? typeof written === 'string'
+					? written
+					: new TextDecoder().decode(written)
+				: this.removes.has(relsItem)
+					? undefined
+					: await this.reader.text(relsItem);
+		for (const relationship of parseRelationships(xml).values()) {
 			const target =
 				relationship.mode === 'Internal' ? resolvePartPath(part, relationship.target) : '';
 			if (drop(relationship, target)) changed = true;

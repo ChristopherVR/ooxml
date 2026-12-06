@@ -103,18 +103,20 @@ interface PackageEditResult {
 /**
  * Changes the project of a package first, then runs `next` on the changed bytes, and reports what
  * both changed (the project's notices as `VBA_*` diagnostics first). Removing an undeclared
- * project this way lets an edit open a package it would otherwise refuse.
+ * project this way lets an edit open a package it would otherwise refuse. `mainPart` is the main
+ * part `next` will read (see `VbaEditOptions.mainPart`).
  */
 export async function changeVbaFirst<R extends PackageEditResult>(
 	input: Uint8Array | ArrayBuffer,
 	project: Uint8Array | null,
 	zip: ZipArchiveLimits,
 	next: (bytes: Uint8Array) => Promise<R>,
+	mainPart?: string,
 ): Promise<R> {
 	const { bytes, edit } = await setVbaProjectInPackage(
 		input instanceof Uint8Array ? input : new Uint8Array(input),
 		project,
-		{ zip },
+		{ zip, ...(mainPart ? { mainPart } : {}) },
 	);
 	const result = await next(bytes);
 	return {

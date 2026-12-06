@@ -73,14 +73,19 @@ describe('the main part macros are trusted from', () => {
 		expect(await inspectVbaPackage(reader, 'xl/other.xml')).toMatchObject({ trusted: false });
 	});
 
-	it('never adds a project to a part that is not the package main part', async () => {
+	it('adds a project only to a main part, making the loaded part the main part first', async () => {
 		const reader = mapPackageReader(ghostWorkbook(['Target="xl/ghost.xml"']));
 		await expect(planVbaProjectEdit(reader, SYNTHETIC_PROJECT)).rejects.toMatchObject({
 			code: 'not-office-package',
 		});
-		await expect(
-			planVbaProjectEdit(reader, SYNTHETIC_PROJECT, { mainPart: 'xl/workbook.xml' }),
-		).rejects.toMatchObject({ code: 'not-office-package' });
+		const edit = await planVbaProjectEdit(reader, SYNTHETIC_PROJECT, {
+			mainPart: 'xl/workbook.xml',
+		});
+		const root = edit.writes.get('_rels/.rels') as string;
+		expect(root.match(/officeDocument"/g)).toHaveLength(1);
+		expect(root).toContain('Target="xl/workbook.xml"');
+		expect(edit.writes.get('xl/_rels/ghost.xml.rels') ?? '').not.toContain(VBA_REL);
+		expect(edit.notices.map(({ code }) => code)).toContain('main-part-restored');
 	});
 
 	it('removes a project related from the loaded part when the package has no main part', async () => {
@@ -93,11 +98,14 @@ describe('the main part macros are trusted from', () => {
 	});
 });
 
-describe('main content types compare as media types', () => {
-	it('ignores ASCII case, white space and parameters', () => {
-		for (const type of [XLSM.toLowerCase(), XLSM.toUpperCase(), ` ${XLSM} ; charset=utf-8`])
+describe('main content types compare as Office compares them', () => {
+	it('ignores ASCII case and nothing else', () => {
+		for (const type of [XLSM.toLowerCase(), XLSM.toUpperCase()])
 			expect(officeMainType(type)).toMatchObject({ product: 'excel', macroEnabled: true });
 		expect(officeMainType(XLSX.toUpperCase())?.macroEnabled).toBe(false);
+		// Office refuses a main type with parameters or padding, so it is no known type.
+		for (const type of [`${XLSM}; v=1`, ` ${XLSM} `, `${XLSM};charset=utf-8`])
+			expect(officeMainType(type)).toBeUndefined();
 	});
 
 	it('trusts a lower-cased macro-enabled type, and replaces and removes under it', async () => {

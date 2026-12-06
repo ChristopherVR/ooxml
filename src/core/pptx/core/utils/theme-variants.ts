@@ -10,6 +10,7 @@
  *
  * @module utils/theme-variants
  */
+import { readPartText } from '../core/runtime/load-part-reader';
 import type JSZip from 'jszip';
 
 import type {
@@ -56,7 +57,8 @@ async function readXml(
 	parse: (xml: string) => XmlObject,
 	path: string,
 ): Promise<XmlObject | undefined> {
-	const text = await zip.file(path)?.async('string');
+	// Through the load's part cache: the VBA check reads the root relationships too.
+	const text = await readPartText(zip, path);
 	return text === undefined ? undefined : parse(text);
 }
 
