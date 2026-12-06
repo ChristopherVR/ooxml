@@ -6,6 +6,16 @@ import type { LocalizationKey } from './localization';
  * have a label here, and ribbon tooltips append the same keys ("Bold (Ctrl+B)"), so a shortcut is
  * documented in one place. A label that is also a ribbon control's English name links the two.
  */
+/** The field keys (`field-commands.ts`), listed in the help dialog after the editor's bindings. */
+export const FIELD_BINDING_LABELS: Record<string, LocalizationKey> = {
+	F9: 'menu.updateField',
+	'Shift-F9': 'menu.toggleFieldCodes',
+	'Alt-F9': 'shortcut.toggleAllFieldCodes',
+	'Mod-F11': 'shortcut.lockFields',
+	'Mod-Shift-F11': 'shortcut.unlockFields',
+	'Mod-Shift-F9': 'shortcut.unlinkFields',
+};
+
 export const EDITOR_BINDING_LABELS: Record<string, LocalizationKey> = {
 	'Mod-z': 'Undo',
 	'Mod-y': 'Redo',

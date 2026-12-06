@@ -386,6 +386,8 @@ export interface FieldUpdateOptions {
 	ranges?: readonly { from: number; to: number }[];
 	/** Formats the `\#` number pictures of formulas (the mail merge's `formatMergeNumber`). */
 	numberPicture?: (value: number, picture: string) => string;
+	/** FILENAME's result: the file's name as the host gave it. */
+	fileName?: string;
 	/** The table references of formulas (`loadFormulaTableReferences`). */
 	tableReferences?: (
 		blocks: readonly DocumentModel['blocks'][number][],
@@ -421,6 +423,7 @@ function refreshPass(
 					...(scope.now && { now: scope.now }),
 					...(scope.numberPicture && { numberPicture: scope.numberPicture }),
 					...(scope.tableReferences && { tableReferences: scope.tableReferences }),
+					...(scope.fileName && { fileName: scope.fileName }),
 				})
 			: undefined;
 	const computes = (name: string) =>

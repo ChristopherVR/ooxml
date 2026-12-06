@@ -7,8 +7,10 @@ date: 2026-12-06
 Fields in Word documents now behave as they do in Word. A field keeps the result it was saved
 with until you update it: press F9 on the selection (or Ctrl+A, then F9 for the whole document),
 or right-click it and choose Update Field. Updating recalculates dates and times, page numbers,
-cross-references, document properties, IF, COMPARE and QUOTE fields, and formulas, including
-table formulas such as `=SUM(ABOVE)` with their number pictures. The new result is saved with the
+cross-references, document properties, word and character counts (NUMWORDS, NUMCHARS),
+SECTION, EDITTIME, FILENAME, IF, COMPARE and QUOTE fields, and formulas, including table formulas
+such as `=SUM(ABOVE)` with their number pictures and formulas over bookmarks. Turn on File >
+Options > Display > Update fields before printing to update them before printing and PDF export. The new result is saved with the
 document. Page numbers in the body (PAGE, NUMPAGES, SECTIONPAGES) now follow the pagination in
 Print Layout and PDF export, as they already did in headers and footers.
 
@@ -21,4 +23,4 @@ the editor computes, shows their codes for you to complete, and shows the result
 field is inserted.
 
 The load notice now names only the fields an update cannot recalculate, such as INCLUDETEXT or
-a formula over bookmarks.
+DOCVARIABLE.

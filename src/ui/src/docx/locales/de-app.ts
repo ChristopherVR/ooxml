@@ -223,6 +223,10 @@ export const deApp: AppStrings = {
 	'menu.editLink': 'Link bearbeiten',
 	'menu.updateField': 'Feld aktualisieren',
 	'menu.toggleFieldCodes': 'Feldfunktionen ein/aus',
+	'shortcut.toggleAllFieldCodes': 'Alle Feldfunktionen ein/aus',
+	'shortcut.lockFields': 'Felder sperren',
+	'shortcut.unlockFields': 'Feldsperre aufheben',
+	'shortcut.unlinkFields': 'Feldverknüpfung aufheben',
 	'menu.pasteUnavailable':
 		'Einfügen ist nicht verfügbar: Der Browser erlaubt das Lesen der Zwischenablage nicht.',
 	'menu.clipboardDenied':

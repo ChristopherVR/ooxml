@@ -357,6 +357,7 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 	async exportPdf(options?: EditorPdfOptions): Promise<DocxPdfResult> {
 		// Loaded on first use: the PDF writer stays out of the editor's start-up code.
 		const { editorPdf } = await import('./pdf/editor-pdf');
+		await this.core.updateFieldsBeforePrint();
 		return editorPdf(this.core, options);
 	}
 

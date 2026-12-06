@@ -214,6 +214,10 @@ export const frApp: AppStrings = {
 	'menu.editLink': 'Modifier le lien',
 	'menu.updateField': 'Mettre à jour le champ',
 	'menu.toggleFieldCodes': 'Basculer les codes de champs',
+	'shortcut.toggleAllFieldCodes': 'Basculer tous les codes de champs',
+	'shortcut.lockFields': 'Verrouiller les champs',
+	'shortcut.unlockFields': 'Déverrouiller les champs',
+	'shortcut.unlinkFields': 'Supprimer les liens des champs',
 	'menu.pasteUnavailable':
 		'Coller est indisponible : le navigateur ne permet pas de lire le presse-papiers.',
 	'menu.clipboardDenied':

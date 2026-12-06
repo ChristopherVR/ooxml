@@ -12,6 +12,8 @@ export const enOptions = {
 	'Check spelling as you type': 'Check spelling as you type',
 	'Show document content': 'Show document content',
 	'Show bookmarks': 'Show bookmarks',
+	'Printing options': 'Printing options',
+	'Update fields before printing': 'Update fields before printing',
 };
 
 export const frOptions: typeof enOptions = {
@@ -24,6 +26,8 @@ export const frOptions: typeof enOptions = {
 	'Check spelling as you type': 'Vérifier l’orthographe au cours de la frappe',
 	'Show document content': 'Afficher le contenu du document',
 	'Show bookmarks': 'Afficher les signets',
+	'Printing options': 'Options d’impression',
+	'Update fields before printing': 'Mettre à jour les champs avant l’impression',
 };
 
 export const deOptions: typeof enOptions = {
@@ -36,6 +40,8 @@ export const deOptions: typeof enOptions = {
 	'Check spelling as you type': 'Rechtschreibung während der Eingabe überprüfen',
 	'Show document content': 'Dokumentinhalt anzeigen',
 	'Show bookmarks': 'Textmarken anzeigen',
+	'Printing options': 'Druckoptionen',
+	'Update fields before printing': 'Felder vor dem Drucken aktualisieren',
 };
 
 export const esOptions: typeof enOptions = {
@@ -48,6 +54,8 @@ export const esOptions: typeof enOptions = {
 	'Check spelling as you type': 'Revisar la ortografía mientras escribe',
 	'Show document content': 'Mostrar contenido de documento',
 	'Show bookmarks': 'Mostrar marcadores',
+	'Printing options': 'Opciones de impresión',
+	'Update fields before printing': 'Actualizar campos antes de imprimir',
 };
 
 export const zhOptions: typeof enOptions = {
@@ -59,4 +67,6 @@ export const zhOptions: typeof enOptions = {
 	'Check spelling as you type': '键入时检查拼写',
 	'Show document content': '显示文档内容',
 	'Show bookmarks': '显示书签',
+	'Printing options': '打印选项',
+	'Update fields before printing': '打印前更新域',
 };

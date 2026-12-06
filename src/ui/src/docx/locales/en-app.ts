@@ -210,6 +210,10 @@ export const enApp = {
 	'menu.editLink': 'Edit link',
 	'menu.updateField': 'Update Field',
 	'menu.toggleFieldCodes': 'Toggle Field Codes',
+	'shortcut.toggleAllFieldCodes': 'Toggle all field codes',
+	'shortcut.lockFields': 'Lock fields',
+	'shortcut.unlockFields': 'Unlock fields',
+	'shortcut.unlinkFields': 'Unlink fields',
 	'menu.pasteUnavailable':
 		'Paste is not available: the browser does not allow reading the clipboard.',
 	'menu.clipboardDenied':

@@ -1617,23 +1617,28 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       NUMPAGES and SECTIONPAGES (with `\*` number formats) follow the pagination in the body,
       headers and footers, Print Layout and PDF. An update computes DATE, TIME, PAGE, NUMPAGES,
       SECTIONPAGES, TOC, SEQ, REF, PAGEREF, NOTEREF, STYLEREF, DOCPROPERTY, the document
-      information fields, IF, COMPARE, QUOTE, `=` (with `\#` number pictures and the table
-      references ABOVE, BELOW, LEFT, RIGHT, A1 and A1:B2), AUTONUM*, LISTNUM, SYMBOL, INDEX, TOA,
-      CITATION and BIBLIOGRAPHY, and writes the result into the saved file. Toggle Field Codes
+      information fields, IF, COMPARE, QUOTE, `=` (with `\#` number pictures, bookmarks and the
+      table references ABOVE, BELOW, LEFT, RIGHT, A1 and A1:B2, read as Word 16 reads cells:
+      the leading number, up to the first cell without one), NUMWORDS and NUMCHARS (Word 16's
+      counting rules, measured with `ComputeStatistics`), SECTION, EDITTIME (`TotalTime`), FILENAME
+      (the host's file name), AUTONUM*, LISTNUM, SYMBOL, INDEX, TOA, CITATION and BIBLIOGRAPHY,
+      and writes the result into the saved file. File > Options > Display "Update fields before
+      printing" updates them before printing and PDF export. Toggle Field Codes
       (Shift+F9, Alt+F9, right-click) draws `{ code }` on the editing surface and the pages; Lock
       (Ctrl+F11, `w:fldLock`), Unlock (Ctrl+Shift+F11) and Unlink (Ctrl+Shift+F9) work as in Word
       (`docx/computed-fields.ts`, `docx/formula-table.ts`, `docx/layout/body-page-fields.test.ts`,
       `ui/src/docx/field-commands.test.ts`).
 - [ ] **P2** Fields an update leaves as saved: INCLUDETEXT, INCLUDEPICTURE, LINK, DDE, DATABASE,
-      FILENAME, FILESIZE, TEMPLATE, USERNAME and the other sources outside the document, `=`
-      formulas over bookmarks, and fields this editor does not compute (NUMWORDS, NUMCHARS,
-      SECTION, EDITTIME, ...); the load notice names those a document holds
+      FILESIZE, TEMPLATE, USERNAME and the other sources outside the document, FILENAME `\p` and
+      FILENAME of an unnamed document, DOCVARIABLE, formulas naming a missing bookmark (Word shows
+      "!Undefined Bookmark") and other fields this editor does not compute; a formula's result
+      does not take the currency format of the cells it sums as Word's does (`$1,010.00`); bookmark
+      numbers come from the paragraph a bookmark starts in. The load notice names those a document
+      holds
       (`docx/field-notice.ts`). MERGEFIELD and the other merge fields update only through
       Mailings, as in Word; a MERGEFIELD in a header or footer of a document without mail merge
       settings shows «Name» in Print Layout and PDF, as Word 16 does (#368); Update Fields skips
-      the `\n \r \w \p` switches. File > Options "Update fields before printing" is not offered:
-      PAGE-type and clock fields are always current when printing and exporting, other fields
-      print their last result.
+      the `\n \r \w \p` switches.
 - [x] **P2** Show Word's bold error text in Print Layout and PDF when a body REF, PAGEREF
       or NOTEREF field names a missing bookmark. Locked fields retain their saved results.
       The native Word PDF for `hyperlink.docx` matches line by line.

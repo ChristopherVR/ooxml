@@ -75,7 +75,7 @@ function lazyPagination(model: () => DocumentModel) {
  */
 export async function updateBodyFields(
 	view: EditorView,
-	host: Pick<InsertControllerHost, 'view' | 'model' | 'reportError'>,
+	host: Pick<InsertControllerHost, 'view' | 'model' | 'reportError' | 'fileName'>,
 	locale: EditorLocale,
 	fields?: readonly EditorField[],
 ): Promise<void> {
@@ -110,11 +110,13 @@ export async function updateBodyFields(
 			checkpoint = tr.doc;
 		};
 		const { pageOf, pages } = lazyPagination(() => model);
+		const fileName = host.fileName?.();
 		refreshFieldResults(tr, pageOf, false, model, {
 			pages,
 			now: new Date(),
 			...(pictures && { numberPicture: pictures }),
 			...(tables && { tableReferences: tables }),
+			...(fileName && { fileName }),
 			...(fields && { ranges: fields.map((field) => field.result ?? field) }),
 		});
 		if (loaded) {

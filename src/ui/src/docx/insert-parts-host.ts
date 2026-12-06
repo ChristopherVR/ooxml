@@ -106,7 +106,7 @@ export function createInsertPartsHost(core: EditorCore): InsertPartsHost {
 			const inserted = editorFields(target.state.doc).filter(
 				(field) => field.simple && field.from === from && field.instr === instr,
 			);
-			if (inserted.length) core.inserts.updateFields(target, inserted);
+			if (inserted.length) void core.inserts.updateFields(target, inserted);
 		},
 	};
 }

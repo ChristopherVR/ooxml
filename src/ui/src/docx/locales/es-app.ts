@@ -222,6 +222,10 @@ export const esApp: AppStrings = {
 	'menu.editLink': 'Editar vínculo',
 	'menu.updateField': 'Actualizar campo',
 	'menu.toggleFieldCodes': 'Activar o desactivar códigos de campo',
+	'shortcut.toggleAllFieldCodes': 'Activar o desactivar todos los códigos de campo',
+	'shortcut.lockFields': 'Bloquear campos',
+	'shortcut.unlockFields': 'Desbloquear campos',
+	'shortcut.unlinkFields': 'Desvincular campos',
 	'menu.pasteUnavailable':
 		'Pegar no está disponible: el navegador no permite leer el portapapeles.',
 	'menu.clipboardDenied':

@@ -15,6 +15,8 @@ import {
 export class ViewOptions {
 	showThumbnails = false;
 	showToolbar = true;
+	/** File > Options > Display: Update fields before printing (Word's default is off). */
+	updateFieldsBeforePrint = false;
 	/** The host's Read Aloud options (`readAloud`); none keeps the defaults. */
 	readAloud: ReadAloudOptions | null = null;
 	hiddenActions: readonly RibbonActionId[] = [];

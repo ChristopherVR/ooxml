@@ -69,6 +69,8 @@ export interface InsertControllerHost {
 	refresh?(): void;
 	/** Draws the Print Layout pages again after a view change, such as field codes shown. */
 	relayout?(): void;
+	/** The file's name as the host gave it, for FILENAME; undefined for an unnamed document. */
+	fileName?(): string | undefined;
 	/** Shared media hosts allocate immutable room-wide names and publish bytes before insertion. */
 	newMediaPartName?(contentType: string): string;
 	stageMedia?(partName: string, part: PendingMediaPart): void;
@@ -235,7 +237,7 @@ export class InsertController {
 					if (!removeTableOfContents(view, this.host.model()))
 						this.host.reportError(new Error('This document has no table of contents to remove.'));
 				} else if (action.key === 'fields') {
-					this.updateFields(view, action.selection ? selectedFields(view.state) : undefined);
+					void this.updateFields(view, action.selection ? selectedFields(view.state) : undefined);
 				} else if (!updateTableOfContents(view, this.host.model()))
 					this.host.reportError(new Error('This document has no table of contents to update.'));
 			} catch (error) {
@@ -262,7 +264,7 @@ export class InsertController {
 				},
 			}),
 			...fieldPlugins({
-				update: (view, fields) => this.updateFields(view, fields),
+				update: (view, fields) => void this.updateFields(view, fields),
 				relayout: () => this.host.relayout?.(),
 			}),
 		];
@@ -279,8 +281,8 @@ export class InsertController {
 	}
 
 	/** Update Field for `fields` of `view`, or for every field of the body. */
-	updateFields(view: EditorView, fields?: readonly EditorField[]): void {
-		void updateBodyFields(view, this.host, this.locale, fields);
+	updateFields(view: EditorView, fields?: readonly EditorField[]): Promise<void> {
+		return updateBodyFields(view, this.host, this.locale, fields);
 	}
 
 	handleClick(view: EditorView, pos: number, event: MouseEvent): boolean {

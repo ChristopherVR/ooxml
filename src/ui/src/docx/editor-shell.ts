@@ -79,7 +79,8 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 		},
 		print: () => {
 			core.mailings?.stopPreview();
-			core.pages.print();
+			// Update fields before printing (File > Options > Display) first, as Word does.
+			void core.updateFieldsBeforePrint().then(() => core.pages.print());
 		},
 		history: (key) => {
 			if (!core.view) return;
@@ -111,6 +112,7 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 			showMarks: shell.paper?.hasAttribute('data-show-marks') ?? false,
 			showBookmarks: core.inserts.bookmarksShown,
 			showThumbnails: core.viewOptions.showThumbnails,
+			updateFieldsBeforePrint: core.viewOptions.updateFieldsBeforePrint,
 			...fontDownloadOptions(core.webfonts),
 		}),
 		setOption: (key, value) => {
@@ -119,6 +121,8 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 				if (core.view) core.view.dom.spellcheck = value === 'true';
 				core.refreshControls();
 			} else if (key === 'showBookmarks') core.inserts.setShowBookmarks(value === 'true');
+			else if (key === 'updateFieldsBeforePrint')
+				core.viewOptions.updateFieldsBeforePrint = value === 'true';
 			else if (key === 'showThumbnails')
 				element.toggleAttribute('show-thumbnails', value === 'true');
 			else if (key === 'showRuler' || key === 'showMarks') {

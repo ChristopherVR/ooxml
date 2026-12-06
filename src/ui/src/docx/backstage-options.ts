@@ -23,6 +23,8 @@ export interface BackstageOptions {
 	/** Advanced > Show document content > Show bookmarks. */
 	showBookmarks?: boolean;
 	showThumbnails?: boolean;
+	/** Display > Printing options: fields update before printing and PDF export. */
+	updateFieldsBeforePrint?: boolean;
 	/** Trust Center: download missing fonts (the host's value when it set one). */
 	allowFontDownloads?: boolean;
 	/** The host's `googleFonts` decides the toggle, which is then read-only. */
@@ -43,6 +45,7 @@ const BOOLEAN_KEYS: readonly BackstageOptionKey[] = [
 	'showMarks',
 	'showBookmarks',
 	'showThumbnails',
+	'updateFieldsBeforePrint',
 	'allowFontDownloads',
 ];
 const KEYS: readonly BackstageOptionKey[] = ['locale', 'theme', 'author', ...BOOLEAN_KEYS];
@@ -82,6 +85,11 @@ function wordCategories(
 			id: 'marks',
 			title: t('Formatting marks'),
 			controls: toggle('showMarks', 'Show paragraph marks'),
+		},
+		{
+			id: 'printing',
+			title: t('Printing options'),
+			controls: toggle('updateFieldsBeforePrint', 'Update fields before printing'),
 		},
 	].filter((section) => section.controls.length);
 	const spelling = toggle('spellCheck', 'Check spelling as you type');

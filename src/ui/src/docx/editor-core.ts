@@ -1,4 +1,5 @@
 import { syncDesignControls } from './design-ribbon-controls';
+import { DEFAULT_FILE_NAME } from './editor-attributes';
 import { confirmDialog } from '../dialog/message-dialogs';
 import type { OnlineVideoSearchProvider } from './online-video-search';
 import { SharedBuildingBlocks } from './building-blocks-shared';
@@ -245,6 +246,10 @@ export class EditorCore {
 			reportError: (error) => emit(element, 'document-error', error),
 			refresh: () => this.refreshControls(),
 			relayout: () => this.pages.relayout(),
+			fileName: () => {
+				const name = this.shell.chrome?.fileName;
+				return name && name !== DEFAULT_FILE_NAME ? name : undefined;
+			},
 			newMediaPartName: (contentType) =>
 				this.collab.yjs?.media.partName(contentType) ?? newPicturePartName(contentType),
 			stageMedia: (name, part) => this.collab.yjs?.media.publish(name, part),
@@ -390,6 +395,13 @@ export class EditorCore {
 			collaborating: () => this.collab.active,
 			revisionIds: () => this.collab.ids,
 		});
+	}
+
+	/** File > Options > Display, Update fields before printing: run before printing and PDF export. */
+	async updateFieldsBeforePrint(): Promise<void> {
+		const view = this.view;
+		if (this.viewOptions.updateFieldsBeforePrint && view?.editable && !this.readOnly)
+			await this.inserts.updateFields(view);
 	}
 
 	contentWidth(): number {

@@ -6,7 +6,7 @@ import {
 	setDialogOpen,
 } from './dialog-shell';
 /** The keyboard shortcut help dialog: lists the shortcut registry plus the editor's own key bindings. */
-import { EDITOR_BINDING_LABELS } from './binding-labels';
+import { EDITOR_BINDING_LABELS, FIELD_BINDING_LABELS } from './binding-labels';
 import { editorBindings } from './editor-commands';
 import { formatKeys, type ShortcutRegistry } from './keyboard';
 import { translate, type EditorLocale, type LocalizationKey } from './localization';
@@ -30,6 +30,14 @@ export function editorShortcutRows(
 	return [...rows].map(([label, keys]) => ({ label, keys: keys.join(' / ') }));
 }
 
+/** Word's field keys: Update Field, Toggle Field Codes, Lock, Unlock and Unlink Fields. */
+export function fieldShortcutRows(mac: boolean): ShortcutRow[] {
+	return Object.entries(FIELD_BINDING_LABELS).map(([binding, label]) => ({
+		label,
+		keys: formatKeys(binding.replaceAll('-', '+'), mac),
+	}));
+}
+
 /** The rows of the shortcut help; `disabled` (shortcuts a host capability turned off) are left out. */
 export function shortcutRows(
 	registry: ShortcutRegistry,
@@ -42,7 +50,9 @@ export function shortcutRows(
 			label: shortcut.label,
 			keys: registry.keysFor(shortcut.id, mac).join(' / '),
 		}));
-	return [...general, ...editorShortcutRows(mac)].filter((row) => row.keys);
+	return [...general, ...editorShortcutRows(mac), ...fieldShortcutRows(mac)].filter(
+		(row) => row.keys,
+	);
 }
 
 export interface ShortcutHelp {

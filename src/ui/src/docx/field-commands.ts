@@ -202,9 +202,9 @@ export function fieldPlugins(host: FieldCommandHost): Plugin[] {
 			'Shift-F9': (_state, _dispatch, view) => (view ? toggleFieldCodes(view, false) : false),
 			'Alt-F9': (_state, _dispatch, view) => (view ? toggleFieldCodes(view, true) : false),
 			'Mod-F11': (_state, _dispatch, view) => (view ? lockSelectedFields(view, true) : false),
-			'Shift-Mod-F11': (_state, _dispatch, view) =>
+			'Mod-Shift-F11': (_state, _dispatch, view) =>
 				view ? lockSelectedFields(view, false) : false,
-			'Shift-Mod-F9': (_state, _dispatch, view) => (view ? unlinkSelectedFields(view) : false),
+			'Mod-Shift-F9': (_state, _dispatch, view) => (view ? unlinkSelectedFields(view) : false),
 		}),
 	];
 }

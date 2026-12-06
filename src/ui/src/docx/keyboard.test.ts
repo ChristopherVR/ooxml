@@ -182,6 +182,17 @@ describe('shortcut help listing', () => {
 		]);
 	});
 
+	it("lists Word's field keys", () => {
+		const rows = shortcutRows(createShortcutRegistry(actions()), false);
+		const keys = (label: string) => rows.find((row) => row.label === label)?.keys;
+		expect(keys('menu.updateField')).toBe('F9');
+		expect(keys('menu.toggleFieldCodes')).toBe('Shift+F9');
+		expect(keys('shortcut.toggleAllFieldCodes')).toBe('Alt+F9');
+		expect(keys('shortcut.lockFields')).toBe('Ctrl+F11');
+		expect(keys('shortcut.unlockFields')).toBe('Ctrl+Shift+F11');
+		expect(keys('shortcut.unlinkFields')).toBe('Ctrl+Shift+F9');
+	});
+
 	it('leaves out the shortcuts a host capability turned off', () => {
 		const registry = createShortcutRegistry(actions());
 		const labels = shortcutRows(registry, false, new Set(['find', 'print'])).map(
