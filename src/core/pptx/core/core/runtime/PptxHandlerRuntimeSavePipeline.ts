@@ -3,6 +3,7 @@ import {
 	keepCompressedMedia,
 	writeZipText,
 } from '../../../../opc/zip-save';
+import { hasUntrustedVbaProject } from '../../../../opc/vba-sign';
 import { nextRelationshipId } from '../../../../opc/relationships';
 import {
 	bindSaveEnvironment,
@@ -436,19 +437,13 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		await this.applyThumbnailPreservation();
 		// A project the content type does not declare is dropped before the output format can
 		// make the package macro-enabled: it is never saved as runnable.
-		const vba = this.vbaDescriptor;
-		if (
-			options?.vbaProject === undefined &&
-			vba &&
-			!vba.trusted &&
-			(vba.hasProject || vba.suspicion.includes('unresolved-project'))
-		) {
+		if (options?.vbaProject === undefined && hasUntrustedVbaProject(this.vbaDescriptor)) {
 			await this.changeVbaProject(null);
 		}
-		await this.applyVbaProjectPreservation();
+		const outputFormat = options?.outputFormat ?? 'pptx';
+		await this.applyVbaProjectPreservation(outputFormat);
 		await this.stripDigitalSignatures();
 
-		const outputFormat = options?.outputFormat ?? 'pptx';
 		await this.applyOutputFormatOverrides(outputFormat);
 		if (options?.vbaProject === undefined && MACRO_FREE_FORMATS.has(options?.outputFormat)) {
 			// An explicit macro-free format saves no project; the deck keeps it for later saves.

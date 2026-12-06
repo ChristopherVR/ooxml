@@ -5,9 +5,14 @@
  * described but never kept as runnable. Nothing here parses or runs the project.
  */
 import type JSZip from 'jszip';
-import { relationshipsPartFor } from '../../../../opc/relationships';
+import { contentTypeForPart, parseContentTypes } from '../../../../opc/content-types';
+import {
+	parseRelationships,
+	relationshipsPartFor,
+	type Relationship,
+} from '../../../../opc/relationships';
 import type { VbaEditNotice } from '../../../../opc/vba-edit-plan';
-import { isVbaProjectPartName } from '../../../../opc/vba-sign';
+import { showsVba } from '../../../../opc/vba-sign';
 import { readPartText } from './load-part-reader';
 import type { VbaDescriptor } from '../../../../opc/vba-part';
 
@@ -20,18 +25,25 @@ export interface PptxVbaState {
 	related: Map<string, Uint8Array>;
 }
 
+/** The part a deck is loaded from; its macros are trusted only when it is the package's main part. */
+const PRESENTATION = 'ppt/presentation.xml';
+
 /**
- * Whether the deck shows a sign of macros: a macro-enabled type, a project relationship (in any
- * mode, to a part of any name) or a part named like a project. Only then is `opc/vba` loaded.
+ * The presentation part's content type and relationships, parsed (so character references in a
+ * type or target are resolved as Office resolves them), read through the load's part cache.
  */
+export async function readPresentationVbaSigns(
+	zip: JSZip,
+): Promise<{ mainType: string | undefined; relationships: Relationship[] }> {
+	const types = parseContentTypes(await readPartText(zip, '[Content_Types].xml'));
+	const rels = parseRelationships(await readPartText(zip, relationshipsPartFor(PRESENTATION)));
+	return { mainType: contentTypeForPart(types, PRESENTATION), relationships: [...rels.values()] };
+}
+
+/** Whether the deck shows a sign of macros (see `showsVba`); only then is `opc/vba` loaded. */
 async function mayHoldMacros(zip: JSZip): Promise<boolean> {
-	if (Object.keys(zip.files).some(isVbaProjectPartName)) return true;
-	for (const name of ['[Content_Types].xml', 'ppt/_rels/presentation.xml.rels']) {
-		// Through the load's part cache, so the load inflates neither part twice.
-		const text = await readPartText(zip, name);
-		if (text && /macroenabled|vbaProject/iu.test(text)) return true;
-	}
-	return false;
+	const { mainType, relationships } = await readPresentationVbaSigns(zip);
+	return showsVba(mainType, relationships, Object.keys(zip.files));
 }
 
 /** Reads the deck's macros; a deck without a sign of them reads (and loads `opc/vba`) nothing. */
@@ -45,7 +57,7 @@ export async function readPptxVbaState(zip: JSZip): Promise<PptxVbaState> {
 	if (!(await mayHoldMacros(zip))) return state;
 	const { inspectVbaPackage, vbaDescriptor, zipPackageReader } =
 		await import('../../../../opc/vba');
-	const info = await inspectVbaPackage(zipPackageReader(zip));
+	const info = await inspectVbaPackage(zipPackageReader(zip), PRESENTATION);
 	state.descriptor = vbaDescriptor(info);
 	const file = info.partName ? zip.file(info.partName) : null;
 	// Only the trusted project is kept, whatever its part is called.
@@ -69,7 +81,9 @@ export async function applyPptxVbaProject(
 	project: Uint8Array | null,
 ): Promise<readonly VbaEditNotice[]> {
 	const vba = await import('../../../../opc/vba');
-	const edit = await vba.planVbaProjectEdit(vba.zipPackageReader(zip), project);
+	const edit = await vba.planVbaProjectEdit(vba.zipPackageReader(zip), project, {
+		mainPart: PRESENTATION,
+	});
 	vba.applyVbaEditToZip(zip, edit);
 	return edit.notices;
 }

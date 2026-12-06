@@ -3,6 +3,8 @@ import JSZip from 'jszip';
 import { loadDocx } from '../../../docx/parse';
 import { saveDocx } from '../../../docx/save';
 import { createDocument } from '../../../docx/model';
+import { PresentationBuilder } from '../../../pptx/core/builders/sdk';
+import { PptxHandler } from '../../../pptx/core/PptxHandler';
 import { editVsdx } from '../../../visio/edit';
 import { fixture, relation, relations, shape } from '../../../visio/test-fixtures';
 import { loadXlsx } from '../../../xlsx/read/index';
@@ -15,6 +17,8 @@ const OFFICE_DOCUMENT =
 	'http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument';
 const XLSM = 'application/vnd.ms-excel.sheet.macroEnabled.main+xml';
 const DOCM = 'application/vnd.ms-word.document.macroEnabled.main+xml';
+const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml';
+const PPTM = 'application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml';
 const BIN_DEFAULT =
 	'<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/></Types>';
 /** Stand-in project bytes: the compound file signature and a marker, never a runnable project. */
@@ -44,6 +48,22 @@ async function runnable(bytes: Uint8Array, rels: string) {
 		macroType: /macroEnabled/iu.test(await zip.file('[Content_Types].xml')!.async('string')),
 		project: ((await zip.file(rels)?.async('string')) ?? '').includes(VBA_REL),
 	};
+}
+
+async function plainDeck(): Promise<Uint8Array> {
+	const { handler, data } = await PresentationBuilder.create();
+	const bytes = await handler.save(data.slides);
+	handler.dispose();
+	return bytes;
+}
+
+async function savedDeck(bytes: Uint8Array, saves: { outputFormat?: 'pptx' | 'pptm' }[]) {
+	const handler = new PptxHandler();
+	const loaded = await handler.load(bytes.slice().buffer);
+	let saved = bytes;
+	for (const options of saves) saved = await handler.save(loaded.slides, options);
+	handler.dispose();
+	return saved;
 }
 
 export const cases: readonly SecurityCase[] = [
@@ -91,6 +111,33 @@ export const cases: readonly SecurityCase[] = [
 		expected: Array.from({ length: 3 }, () => ({ macroType: false, project: false })),
 	},
 	{
+		name: 'character references in a relationship or content type never hide a VBA project',
+		limits: { ms: 8_000, heapMb: 256 },
+		async run() {
+			const bytes = await edited(await plainDeck(), async (zip) => {
+				zip.file('ppt/media/evil.dat', PROJECT);
+				await relate(
+					zip,
+					'ppt/_rels/presentation.xml.rels',
+					'http://schemas.microsoft.com/office/2006/relationships/vba&#80;roject',
+					'media/evil.dat',
+				);
+				await replaceIn(
+					zip,
+					'[Content_Types].xml',
+					'</Types>',
+					'<Default Extension="dat" ContentType="application/vnd.ms-office.vba&#80;roject"/></Types>',
+				);
+			});
+			const saved = await JSZip.loadAsync(await savedDeck(bytes, [{ outputFormat: 'pptm' }]));
+			const rels = await saved.file('ppt/_rels/presentation.xml.rels')!.async('string');
+			return {
+				project: /media\/evil\.dat/u.test(rels) || saved.file('ppt/media/evil.dat') !== null,
+			};
+		},
+		expected: { project: false },
+	},
+	{
 		name: 'a macro-enabled main content type in another letter case neither fails a save nor loses trust',
 		limits: { ms: 8_000, heapMb: 256 },
 		async run() {
@@ -109,6 +156,21 @@ export const cases: readonly SecurityCase[] = [
 			};
 		},
 		expected: { trusted: true, removed: { macroType: false, project: false } },
+	},
+	{
+		name: 'a deck saved once without macros never carries its VBA project as a stray part',
+		limits: { ms: 8_000, heapMb: 256 },
+		async run() {
+			const pptm = await edited(await plainDeck(), async (zip) => {
+				zip.file('ppt/vbaProject.bin', PROJECT);
+				await relate(zip, 'ppt/_rels/presentation.xml.rels', VBA_REL, 'vbaProject.bin');
+				await replaceIn(zip, '[Content_Types].xml', '</Types>', BIN_DEFAULT);
+				await replaceIn(zip, '[Content_Types].xml', PPTX, PPTM);
+			});
+			const saved = await JSZip.loadAsync(await savedDeck(pptm, [{ outputFormat: 'pptx' }, {}]));
+			return { strayProject: saved.file('ppt/vbaProject.bin') !== null };
+		},
+		expected: { strayProject: false },
 	},
 	{
 		name: 'a Visio edit never carries a VBA project the drawing does not trust',

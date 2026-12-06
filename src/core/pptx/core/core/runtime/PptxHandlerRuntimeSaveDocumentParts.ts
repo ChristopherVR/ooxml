@@ -1,7 +1,12 @@
 import { createOfficeGuid } from '../../../../crypto/uuid';
 import { saveEnvironmentOf } from '../../../../opc/reproducible';
 import { writeZipBytes, writeZipText } from '../../../../opc/zip-save';
-import { applyPptxVbaProject, readPptxVbaState } from './vba-project-state';
+import { mayBeMacroEnabledType } from '../../../../opc/vba-sign';
+import {
+	applyPptxVbaProject,
+	readPptxVbaState,
+	readPresentationVbaSigns,
+} from './vba-project-state';
 import { XmlObject, PptxElement } from '../../types';
 import type {
 	SmartArtPptxElement,
@@ -668,9 +673,13 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * one or the package is still macro-enabled from an earlier save. The deck keeps its project.
 	 */
 	protected async dropVbaForFormat(): Promise<void> {
-		const types = await this.zip.file('[Content_Types].xml')?.async('string');
-		if (this.vbaProjectBin || (types && /macroenabled/iu.test(types)))
+		if (this.vbaProjectBin || (await this.packageIsMacroEnabled()))
 			await this.reportVbaNotices(null);
+	}
+
+	/** Whether this save's package declares macros, from its parsed presentation content type. */
+	private async packageIsMacroEnabled(): Promise<boolean> {
+		return mayBeMacroEnabledType((await readPresentationVbaSigns(this.zip)).mainType);
 	}
 
 	/** Applies the change; its notices become save warnings (signatures removed and so on). */
@@ -685,10 +694,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	/**
-	 * Preserve VBA macro project binary for .pptm round-trip.
+	 * Preserve VBA macro project binary for .pptm round-trip. The part is written only into a
+	 * package that declares macros or a save that makes it a `.pptm`, so a deck once saved as
+	 * `.pptx` never carries the project as a stray part.
 	 */
-	protected async applyVbaProjectPreservation(): Promise<void> {
+	protected async applyVbaProjectPreservation(format: PptxSaveFormat): Promise<void> {
 		if (!this.vbaProjectBin) {
+			return;
+		}
+		if (format !== 'pptm' && !(await this.packageIsMacroEnabled())) {
 			return;
 		}
 
