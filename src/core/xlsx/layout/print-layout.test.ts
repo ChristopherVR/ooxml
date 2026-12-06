@@ -92,7 +92,7 @@ it('fits Calc pages at the largest whole percent that fits', () => {
 	expect(calc.pages.map((page) => page.range)).toEqual(continuous.pages.map((page) => page.range));
 });
 
-it('uses a manual break spanning an explicit print area as Excel writes it', async () => {
+it('breaks the whole page at a manual break that spans only some columns, as Excel prints it', async () => {
 	const { wb, edit } = setup();
 	edit.setPageSetup(0, { printArea: parseRange('A1:B4')! });
 	wb.sheets[0]!.preserved.set('rowBreaks', [
@@ -103,10 +103,34 @@ it('uses a manual break spanning an explicit print area as Excel writes it', asy
 	expect(layout.pages.map((page) => page.range)).toEqual(['A1:B2', 'A3:B4'].map(parseRange));
 	expect(layout.warnings).toEqual([]);
 
+	// Excel 16 prints A1:C4 on two pages too: the break lists columns A and B only.
 	createEditSession(read).setPageSetup(0, { printArea: parseRange('A1:C4')! });
 	const wider = paginateWorksheet(read, 0);
-	expect(wider.pages).toHaveLength(1);
-	expect(wider.warnings).toContain('Partial page breaks are preserved but not used in preview.');
+	expect(wider.pages.map((page) => page.range)).toEqual(['A1:C2', 'A3:C4'].map(parseRange));
+	expect(wider.warnings).toEqual([]);
+
+	// So does the used range A1:D10 without a print area.
+	delete read.sheets[0]!.pageSetup!.printArea;
+	expect(paginateWorksheet(read, 0).pages.map((page) => page.range)).toEqual(
+		['A1:D2', 'A3:D10'].map(parseRange),
+	);
+});
+
+it('leaves out a manual break whose columns miss the print area, as Excel prints it', async () => {
+	// Excel 16 prints F1:H8 on one page with a break after row 4 listing columns A and B, and on
+	// two pages when it lists columns F and G.
+	const wb = createWorkbook();
+	const edit = createEditSession(wb);
+	for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) edit.setCellInput(0, r, c, `${r}:${c}`);
+	edit.setPageSetup(0, { printArea: parseRange('F1:H8')! });
+	const withBreak = async (min: number, max: number) => {
+		wb.sheets[0]!.preserved.set('rowBreaks', [
+			`<rowBreaks xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="1" manualBreakCount="1"><brk id="4" min="${min}" max="${max}" man="1"/></rowBreaks>`,
+		]);
+		return paginateWorksheet(await loadXlsx(await saveXlsx(wb)), 0).pages.map((page) => page.range);
+	};
+	expect(await withBreak(0, 1)).toEqual([parseRange('F1:H8')]);
+	expect(await withBreak(5, 6)).toEqual(['F1:H4', 'F5:H8'].map(parseRange));
 });
 
 it('keeps manual breaks in the automatic dimension of Fit to Pages', () => {
