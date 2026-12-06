@@ -9,6 +9,7 @@ import { trackRunFormatting } from './track-run-formatting';
 import { trackParagraphFormatting } from './track-paragraph-formatting';
 import { trackSectionFormatting } from './track-section-formatting';
 import { trackTableFormatting } from './table-property-revision';
+import { trackTableStructure } from './track-table-rows';
 import { canonicalHardBreak, canonicalizeHardBreaks } from './hard-break-revisions';
 import { inlineTextRevision } from './review-inline-revisions';
 import { trackSimpleFieldDeletion } from './track-simple-field-deletion';
@@ -225,6 +226,12 @@ export function trackChangesPlugin(
 			const steps = relevant.flatMap((tr) => tr.steps);
 			const author = getAuthor() || 'Author';
 			const date = new Date(Date.now()).toISOString();
+			// A table edit (inserted or deleted rows, an inserted column) is tracked as Word does.
+			const table = trackTableStructure(steps, oldState, newState, author, date, () =>
+				idGenerator('revision'),
+			);
+			if (table === 'untracked') return null;
+			if (table) return table.setMeta(trackChangesPluginKey, { tracked: true });
 			const boundary = trackParagraphBoundary(steps, oldState, newState, author, date, idGenerator);
 			if (boundary) return boundary.setMeta(trackChangesPluginKey, { tracked: true });
 			if (!steps.length || !steps.every((step) => step instanceof ReplaceStep)) {

@@ -244,7 +244,14 @@ function resolveRow(model: DocumentModel, id: string, remove: boolean): Document
 			const index = table.rowProperties?.findIndex((row) => row.revision?.id === id) ?? -1;
 			if (index < 0) continue;
 			if (!remove) {
+				const kind = table.rowProperties![index]!.revision?.kind;
 				delete table.rowProperties![index]!.revision;
+				// Word's row revision takes in its cells' paragraph marks and text of the same kind.
+				for (const cell of table.rows[index] ?? [])
+					for (const paragraph of cell.paragraphs) {
+						if (paragraph.markRevision?.kind === kind) delete paragraph.markRevision;
+						for (const run of paragraph.runs) if (run.revision?.kind === kind) delete run.revision;
+					}
 				return next;
 			}
 			table.rows.splice(index, 1);

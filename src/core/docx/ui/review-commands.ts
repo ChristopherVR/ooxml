@@ -17,6 +17,7 @@ import {
 	tableRevisionResolver,
 } from './table-property-revision';
 import { cellMarkOf, cellMarkRanges, resolveCellMarks } from './table-cell-marks';
+import { resolveRowRanges, rowRevisionRanges, withRowRanges } from './review-table-rows';
 import {
 	paragraphFormattingRevision,
 	resolveParagraphFormatting,
@@ -37,6 +38,8 @@ export interface RevisionRange {
 		| 'cellMerge';
 	/** The table of a "Formatted Table" change, mapped before applying a command. */
 	tablePos?: number;
+	/** A tracked row insertion or deletion: the row, mapped before applying a command. */
+	rowPos?: number;
 	/** Node position for a paragraph-format change, mapped before applying a command. */
 	paragraphPos?: number;
 	from: number;
@@ -97,6 +100,12 @@ export function collectRevisionRanges(doc: import('prosemirror-model').Node): Re
 			to: pos + node.nodeSize - 1,
 			tablePos: pos,
 		});
+	}
+	// A tracked row stands for the changes of its kind inside it, as Word lists one per row.
+	const rows = rowRevisionRanges(doc);
+	if (rows.length) {
+		const folded = withRowRanges(doc, ranges, rows, (row) => ({ ...row }));
+		ranges.splice(0, ranges.length, ...folded);
 	}
 	// A marked cell (inserted, deleted or merged) comes before the changes inside it.
 	for (const cell of cellMarkRanges(doc)) {
@@ -225,7 +234,8 @@ function linkedRanges(view: EditorView, range: RevisionRange): RevisionRange[] {
 function resolveRanges(view: EditorView, ranges: RevisionRange[], mode: 'accept' | 'reject') {
 	let tr = view.state.tr;
 	for (const range of ranges) {
-		if (range.kind === 'paragraphMark' || CELL_MARKS.has(range.kind)) continue;
+		if (range.kind === 'paragraphMark' || CELL_MARKS.has(range.kind) || range.rowPos !== undefined)
+			continue;
 		if (range.kind === 'sectionChange') {
 			resolveSectionRevisions(tr, mode, new Set([range.id]));
 			continue;
@@ -268,6 +278,11 @@ function resolveRanges(view: EditorView, ranges: RevisionRange[], mode: 'accept'
 		.sort((a, b) => b.from - a.from))
 		if (range.paragraphPos !== undefined)
 			resolveParagraphMarkRange(tr, tr.mapping.map(range.paragraphPos), mode);
+	resolveRowRanges(
+		tr,
+		ranges.filter((range) => range.rowPos !== undefined),
+		mode,
+	);
 	resolveCellMarks(
 		view,
 		tr,

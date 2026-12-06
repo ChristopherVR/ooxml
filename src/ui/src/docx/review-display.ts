@@ -5,6 +5,7 @@ import {
 	inlineNodeRun,
 	paragraphFormattingRevision,
 	paragraphMarkRevision,
+	rowRevisionOf,
 } from 'ooxml-core/docx/ui';
 import { isParagraphMarkMergedForReview, isRunHiddenForReview } from 'ooxml-core/docx';
 import { decorationsWithin } from './decoration-ranges';
@@ -64,6 +65,10 @@ function markNode(node: Node, pos: number, context: MarkContext, marks: ReviewMa
 	const paragraphRevision = paragraphFormattingRevision(node);
 	if (formatting && paragraphRevision && shown(paragraphRevision.author))
 		marks.push({ from: pos, to: end, node: true, className: 'dve-revision-format-markup' });
+	// A tracked row shows as its text does: a deleted row goes in No Markup, an inserted one in Original.
+	const rowRevision = rowRevisionOf(node);
+	if (rowRevision && isRunHiddenForReview({ text: '', revision: rowRevision }, mode))
+		marks.push({ from: pos, to: end, node: true, className: 'dve-revision-hidden' });
 	const markRevision = node.type.name === 'paragraph' ? paragraphMarkRevision(node) : undefined;
 	// Word joins the paragraph to the next once its mark's change shows accepted (or rejected).
 	if (markRevision && isParagraphMarkMergedForReview(markRevision, mode))
