@@ -1245,10 +1245,10 @@ function measureParagraph(
 					: {}),
 			};
 		}
-		const alignment =
-			splitAt !== undefined || compressed !== line.fragments || line.pastMargin
-				? 'left'
-				: effectiveAlign;
+		// A line split around a float, compressed or past the margin keeps its natural spacing.
+		const keepsNaturalSpacing =
+			splitAt !== undefined || compressed !== line.fragments || line.pastMargin === true;
+		const alignment = keepsNaturalSpacing ? 'left' : effectiveAlign;
 		const forgottenTabWidth = forgottenTabWidths?.get(index);
 		const aligned = alignFragments(
 			ordered,
@@ -1260,7 +1260,8 @@ function measureParagraph(
 				pageBreakAfterLine.has(index) ||
 				columnBreakAfterLine.has(index),
 			alignment,
-			squeezedLines.has(index),
+			// Filling the width would squeeze the whole line into the part before the float.
+			!keepsNaturalSpacing && squeezedLines.has(index),
 			afterTabs.get(index),
 			flushTabLines.has(index),
 			forgottenTabWidth,
