@@ -141,6 +141,42 @@ describe('continuous section flow', () => {
 		]);
 	});
 
+	it('keeps the line of an empty section between two continuous breaks, not of a closing mark', () => {
+		// Word 16: "Line one", an empty paragraph ending its section, an empty paragraph that is a
+		// continuous section of its own, then "Line two" in the next continuous section. Only the
+		// second empty paragraph adds a line.
+		const model: DocumentModel = {
+			warnings: [],
+			page: {
+				width: page.widthPx,
+				height: page.heightPx,
+				marginLeft: 0,
+				marginRight: 0,
+				marginTop: 0,
+				marginBottom: 0,
+			},
+			blocks: [
+				{ type: 'paragraph', id: 'first', runs: [{ text: 'Line one' }] },
+				{ type: 'paragraph', id: 'closing', runs: [{ text: '' }] },
+				{ type: 'paragraph', id: 'alone', runs: [{ text: '' }] },
+				{ type: 'paragraph', id: 'body', runs: [{ text: 'Line two' }] },
+			],
+		};
+		const section = sectionsOf(model)[0]!;
+		model.sections = [
+			{ ...section, endsAtBlockId: 'closing' },
+			{ ...section, type: 'continuous', endsAtBlockId: 'alone' },
+			{ ...section, type: 'continuous' },
+		];
+		const { pages } = layoutDocumentModel(model, measurer);
+		expect(pages).toHaveLength(1);
+		expect(pages[0]?.columns.flatMap((column) => column.blocks)).toMatchObject([
+			{ blockId: 'first', yPx: 0 },
+			{ blockId: 'alone', yPx: 20, heightPx: 20 },
+			{ blockId: 'body', yPx: 40 },
+		]);
+	});
+
 	it('justifies the last line at a legacy section break if expansion is enabled', () => {
 		const model: DocumentModel = {
 			warnings: [],
