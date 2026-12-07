@@ -179,6 +179,8 @@ export interface TableStyleConditionalFormatting {
 	verticalAlign?: StVerticalJc;
 	/** `w:tcPr/w:tcMar` of the region: cell margins that win over the table's. */
 	margins?: TableCellMargins;
+	/** `w:trPr/w:tblHeader` of the region: its rows repeat at the top of each page. */
+	header?: true;
 }
 /** A table style's own `w:tcPr`: what every cell of the table takes before any region. */
 export type TableStyleCellFormatting = Pick<

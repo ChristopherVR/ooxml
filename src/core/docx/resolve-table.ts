@@ -181,6 +181,7 @@ function mergeFormatting(
 	if (level.paragraph) next.paragraph = mergeDefined(result.paragraph ?? {}, level.paragraph);
 	if (level.verticalAlign) next.verticalAlign = level.verticalAlign;
 	if (level.margins) next.margins = { ...result.margins, ...level.margins };
+	if (level.header) next.header = true;
 	return next;
 }
 

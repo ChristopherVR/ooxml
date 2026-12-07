@@ -321,6 +321,9 @@ export function adaptTable(
 		const look = tableLookForRow(table, rowIndex);
 		const overrides = rowOverrides[rowIndex];
 		const layout = rowLayout(table.rowProperties?.[rowIndex]);
+		// A table style region can make its rows header rows (`w:tblStylePr/w:trPr/w:tblHeader`).
+		if (!layout.isHeader && row.length && tableStyleFor(rowIndex, 0, look).header)
+			layout.isHeader = true;
 		const defaultMergeMark =
 			layout.heightRule !== 'exact' &&
 			merges &&

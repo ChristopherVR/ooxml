@@ -110,6 +110,31 @@ describe('tables in Print Layout', () => {
 		});
 		expect(lookup(1)).toMatchObject({ paragraph: { spacingAfterTwips: 0, lineSpacingTwips: 240 } });
 	});
+	it('repeats the rows of a style region that sets w:tblHeader when the table looks at it', () => {
+		// Word 16: the first row of a table repeats on each page when its style's firstRow region
+		// has `w:trPr/w:tblHeader` and `w:tblLook` turns firstRow on; with firstRow off it does not.
+		const styles = `<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+			<w:style w:type="table" w:styleId="HeadRepeat">
+				<w:tblStylePr w:type="firstRow"><w:trPr><w:tblHeader/></w:trPr></w:tblStylePr>
+			</w:style></w:styles>`;
+		const headers = (firstRow: boolean) => {
+			const next: Table = {
+				type: 'table',
+				id: 'head',
+				style: 'HeadRepeat',
+				look: { firstRow },
+				rows: [[cell('head')], [cell('row 1')], [cell('row 2')]],
+			};
+			const adapted = adaptDocumentModel({
+				...model(next),
+				tableStyles: parseTableStyleCatalog(styles),
+			});
+			const laid = at(at(adapted.sections, 0).blocks, 0) as LayoutTable;
+			return laid.rows.map((row) => Boolean(row.isHeader));
+		};
+		expect(headers(true)).toEqual([true, false, false]);
+		expect(headers(false)).toEqual([false, false, false]);
+	});
 	it('inherits each margin side and honors zero until the cell override is cleared', () => {
 		const next = structuredClone(table);
 		next.cellMargins = { top: twips(60), left: twips(150), right: twips(300) };
