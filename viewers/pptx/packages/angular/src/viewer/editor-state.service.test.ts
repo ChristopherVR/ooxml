@@ -111,6 +111,74 @@ describe('undo of Home > Layout and of New Slide from a layout', () => {
 		expect(inserted().layoutName).toBeUndefined();
 	});
 
+	// A collaborator's insertion arriving while the layout loads rebuilds every
+	// slide object and can shift the new slide's index; the layout's placeholders still land on it.
+	describe('while a collaborator edits the deck', () => {
+		const placeholderIds = ['title', 'subtitle'];
+
+		function mountDeck() {
+			const svc = new EditorStateService();
+			svc.setSlides([{ ...slide('s1', []), layoutPath: L1 }]);
+			let layoutArrives: () => void = () => {};
+			const handler = {
+				applyLayoutToSlide: vi.fn(
+					async (index: number, layoutPath: string, slides: PptxSlide[]) => {
+						const draft = slides[index]!;
+						await new Promise<void>((resolve) => {
+							layoutArrives = resolve;
+						});
+						return {
+							...draft,
+							layoutPath,
+							layoutName: 'Title Slide',
+							elements: placeholderIds.map((id) => element(id)),
+						};
+					},
+				),
+				getTemplateElementsForSlide: vi.fn().mockResolvedValue([]),
+			};
+			Object.assign(svc, {
+				loader: { getHandler: () => handler, headerFooter: signal({}), ...themeSignals() },
+			});
+			svc.addSlide(0, L2);
+			return { svc, handler, arrive: () => layoutArrives() };
+		}
+
+		/** What `applyRemoteSlides` does on a remote change: every slide is a new object. */
+		const rebuilt = (slides: PptxSlide[]) =>
+			slides.map((each) => JSON.parse(JSON.stringify(each)) as PptxSlide);
+
+		const elementIds = (svc: EditorStateService, id: string) =>
+			svc
+				.slides()
+				.find((each) => each.id === id)
+				?.elements.map((item) => item.id);
+
+		it('places the placeholders when a remote change rebuilt the slide objects meanwhile', async () => {
+			const { svc, handler, arrive } = mountDeck();
+			await vi.waitFor(() => expect(handler.applyLayoutToSlide).toHaveBeenCalledOnce());
+			const id = svc.slides()[1]!.id;
+			svc.applyRemoteSlides(rebuilt(svc.slides()));
+			arrive();
+			await vi.waitFor(() => expect(svc.templateElementsBySlideId()[id]).toBeDefined());
+			expect(elementIds(svc, id)).toStrictEqual(placeholderIds);
+		});
+
+		it("places the placeholders on its own slide when a collaborator's slide took its index", async () => {
+			const { svc, handler, arrive } = mountDeck();
+			await vi.waitFor(() => expect(handler.applyLayoutToSlide).toHaveBeenCalledOnce());
+			const id = svc.slides()[1]!.id;
+			const next = rebuilt(svc.slides());
+			next.splice(1, 0, { ...slide('remote-new', []), slideNumber: 2 });
+			svc.applyRemoteSlides(next);
+			arrive();
+			await vi.waitFor(() => expect(svc.templateElementsBySlideId()[id]).toBeDefined());
+			expect(svc.slides().map((each) => each.id)).toStrictEqual(['s1', 'remote-new', id]);
+			expect(elementIds(svc, id)).toStrictEqual(placeholderIds);
+			expect(elementIds(svc, 'remote-new')).toStrictEqual([]);
+		});
+	});
+
 	it('one Undo takes back a new slide from a layout', async () => {
 		const svc = inPlaceService();
 		svc.addSlide(0, L2);

@@ -1,4 +1,4 @@
-import { insertedLayoutCompletion } from 'ooxml-ui/pptx';
+import { placeInsertedLayout } from 'ooxml-ui/pptx';
 import { createEditorId } from 'pptx-viewer-core';
 import type { PptxHandler, PptxLayoutPreview, PptxSlide } from 'pptx-viewer-core';
 import type { Ref, ShallowRef } from 'vue';
@@ -76,20 +76,20 @@ export function useLayoutSlideOperations(input: Input) {
 		const updated = await h
 			.applyLayoutToSlide(insertAt, layoutPath, slides.value.slice())
 			.catch(() => null);
-		if (!updated || updated.id !== draft.id || slides.value[insertAt]?.id !== draft.id) {
+		// The new slide is found by id below, not at `insertAt`: a collaborator's
+		// change meanwhile rebuilds every slide object and can shift its index.
+		if (!updated || updated.id !== draft.id) {
 			return;
 		}
 		const elements = templateElementsBySlideId
 			? await h.getTemplateElementsForSlide(updated.id).catch(() => [])
 			: undefined;
 		// An edit made to the new slide while its layout loaded stays; it takes only the artwork.
-		const completion = insertedLayoutCompletion(slides.value[insertAt], placed);
+		const { slides: merged, completion } = placeInsertedLayout(slides.value, placed, updated);
 		if (completion === 'none') {
 			return;
 		}
 		if (completion === 'replace') {
-			const merged = slides.value.slice();
-			merged[insertAt] = updated;
 			slides.value = merged;
 		}
 		if (templateElementsBySlideId) {

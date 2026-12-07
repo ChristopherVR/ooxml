@@ -25,7 +25,7 @@ import {
 	copyElementsToSystemClipboard,
 	createEditorHistoryController,
 	groupSlidesBySection,
-	insertedLayoutCompletion,
+	placeInsertedLayout,
 	isTemplateElement,
 	isTemplateElementId,
 	makeCloneId,
@@ -255,17 +255,19 @@ export class EditorStateService {
 		const updated = await handler
 			.applyLayoutToSlide(index, path, [...this.slides()])
 			.catch(() => null);
-		if (!updated || updated.id !== id || this.slides()[index]?.id !== id) {
+		if (!updated || updated.id !== id) {
 			return;
 		}
 		const artwork = await handler.getTemplateElementsForSlide(id).catch(() => []);
-		// An edit made to the new slide while its layout loaded stays; it takes only the artwork.
-		const completion = insertedLayoutCompletion(this.slides()[index], placed);
+		// The new slide is found by id, not at `index`: a collaborator's change
+		// meanwhile rebuilds every slide object and can move it. An edit made to the new slide while
+		// its layout loaded stays; it takes only the artwork.
+		const { slides, completion } = placeInsertedLayout([...this.slides()], placed, updated);
 		if (completion === 'none') {
 			return;
 		}
 		if (completion === 'replace') {
-			this.slides.set(this.slides().map((slide, i) => (i === index ? updated : slide)));
+			this.slides.set(slides);
 		}
 		this.templateElementsBySlideId.set({ ...this.templateElementsBySlideId(), [id]: artwork });
 	}

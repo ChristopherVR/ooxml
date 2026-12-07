@@ -1,7 +1,7 @@
 import {
 	buildSlideTemplateSlide,
 	createBlankSlide,
-	insertedLayoutCompletion,
+	placeInsertedLayout,
 	makeSlideId,
 	remapZoomTargets,
 	insertSlidePaste,
@@ -209,16 +209,10 @@ export function useSlideManagement(input: UseSlideManagementInput): SlideManagem
 					const templateElements = await handler
 						.getTemplateElementsForSlide(updated.id)
 						.catch(() => []);
-					ops.updateSlides((prev) => {
-						// An edit made to the new slide while its layout loaded stays; the artwork
-						// below still arrives.
-						if (insertedLayoutCompletion(prev[insertAt], draft) !== 'replace') {
-							return prev;
-						}
-						const next = [...prev];
-						next[insertAt] = updated;
-						return next;
-					});
+					// The new slide is found by id: a collaborator's change
+					// meanwhile rebuilds every slide object and can move it. An edit made to it
+					// while its layout loaded stays; the artwork below still arrives.
+					ops.updateSlides((prev) => placeInsertedLayout(prev, draft, updated).slides);
 					if (setTemplateElementsBySlideId) {
 						setTemplateElementsBySlideId((current) => ({
 							...current,
