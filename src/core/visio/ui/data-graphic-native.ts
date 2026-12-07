@@ -31,7 +31,9 @@ export function visioNativeGraphicItems(
 	const owner = page.shapes.find((shape) => shape.id === ownerId);
 	if (!owner || !visioHasNativeGraphic(owner)) return [];
 	return owner.children.filter(isCallout).flatMap((child) => {
-		const kind = KINDS[user(child, 'msvCalloutType') ?? ''];
+		const calloutType = user(child, 'msvCalloutType') ?? '';
+		// Own keys only; a type "constructor" must not read Object.prototype.
+		const kind = Object.hasOwn(KINDS, calloutType) ? KINDS[calloutType] : undefined;
 		const field = /^\{(.*)\}$/.exec(user(child, 'visDGField0') ?? '')?.[1];
 		if (!kind || !field) return [];
 		const point = /^PNT\((-?\d+),(-?\d+)\)$/.exec(user(child, 'visDGDefaultPos') ?? '');

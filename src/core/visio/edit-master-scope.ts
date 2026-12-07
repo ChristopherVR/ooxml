@@ -268,7 +268,8 @@ export async function assertVisioMasterIndependence(
 				txtlocpinx: 'txtwidth',
 				txtlocpiny: 'txtheight',
 			};
-			const dimension = defaults[name];
+			// Own keys only; a name like "constructor" must not read Object.prototype.
+			const dimension = Object.hasOwn(defaults, name) ? defaults[name] : undefined;
 			if (dimension) inspect(binding, dimension);
 			// The transform event (a glued connector's _XFTRIGGER) changes only when the sheet or
 			// a group around it is moved, resized, rotated or flipped.

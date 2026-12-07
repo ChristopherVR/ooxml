@@ -110,7 +110,10 @@ export function visioShapeReportTable(report: VisioShapeReport): string[][] {
 		String(row.x),
 		String(row.y),
 		row.text,
-		...report.columns.slice(fixed).map((key) => row.data[key] ?? ''),
+		// Own keys only; a Shape Data label "constructor" must not read Object.prototype.
+		...report.columns
+			.slice(fixed)
+			.map((key) => (Object.hasOwn(row.data, key) ? row.data[key] : undefined) ?? ''),
 	]);
 }
 

@@ -109,7 +109,8 @@ function proportionalTextBlockFormula(name: string | undefined, ast: VisioFormul
 		TxtLocPinX: ['TxtWidth'],
 		TxtLocPinY: ['TxtHeight'],
 	};
-	const allowed = name ? bases[name] : undefined;
+	// Own keys only; a cell named "constructor" must not read Object.prototype.
+	const allowed = name && Object.hasOwn(bases, name) ? bases[name] : undefined;
 	if (!allowed || ast.kind !== 'binary' || ast.operator !== '*') return false;
 	const [reference, factor] =
 		ast.left.kind === 'reference' ? [ast.left, ast.right] : [ast.right, ast.left];
