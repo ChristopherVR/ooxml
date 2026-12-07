@@ -518,4 +518,33 @@ describe('layoutParagraph baselines', () => {
 			baselinePx: 40,
 		});
 	});
+
+	it("gives a legacy check box the line of its run's font at the box size", () => {
+		const box = (sizePt: number) =>
+			paragraph([
+				{
+					text: '',
+					fontSizePt: 11,
+					object: {
+						partName: '',
+						contentType: '',
+						widthPx: (sizePt * 4 * 1.14) / 3,
+						heightPx: (sizePt * 4) / 3,
+						descentPx: (sizePt * 4 * 0.15) / 3,
+						formCheckbox: true,
+					},
+				},
+				{ text: ' label', fontSizePt: 8 },
+			]);
+		// Word 16: an 11 pt box in an 11 pt run takes an 11 pt line (Calibri: 13.4 pt, not the box's
+		// 11 pt); a box sized to 30 pt takes a 30 pt line.
+		expect(at(layoutParagraph(box(11), 400, sized, noop).lines, 0).heightPx).toBeCloseTo(
+			(11 * 4 * 1.25) / 3,
+			6,
+		);
+		expect(at(layoutParagraph(box(30), 400, sized, noop).lines, 0).heightPx).toBeCloseTo(
+			(30 * 4 * 1.25) / 3,
+			6,
+		);
+	});
 });

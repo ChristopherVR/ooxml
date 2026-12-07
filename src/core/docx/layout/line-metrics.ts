@@ -42,6 +42,14 @@ export function tokenExtent(
 	forLine = false,
 ): { above: number; below: number; ascent: number; descent: number } {
 	const run = paragraph.runs[token.runIndex];
+	if (forLine && token.kind === 'object' && run?.object?.formCheckbox) {
+		// Word 16 gives a legacy check box the line of its run's font at the box's size.
+		const { ascent, descent } = fontMetrics(measurer, {
+			...(fonts[token.runIndex] ?? fontOf(run)),
+			sizePx: run.object.heightPx,
+		});
+		return { above: ascent, below: descent, ascent, descent };
+	}
 	if (token.kind === 'object' && run?.object) {
 		// A horizontal line's room ends at the line's bottom, which is at least the run's own line.
 		if (run.object.rule) {
