@@ -11,7 +11,7 @@
 		"check:baseline": "node check-baseline.mjs"
 	},
 	"devDependencies": {
-		"@playwright/test": "^1.65.1",
+		"@playwright/test": "^1.65.2",
 		"@types/node": "^26.6.11",
 		"axe-core": "^4.14.1",
 		"jszip": "^3.10.2",
