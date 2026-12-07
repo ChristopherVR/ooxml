@@ -7,6 +7,33 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-07
+
+_Releases: pptx-react-viewer@5.10.0, pptx-vue-viewer@5.10.0, pptx-angular-viewer@5.10.0, pptx-svelte-viewer@5.10.0, pptx-vanilla-viewer@4.10.0_
+
+### Features
+
+- **vba:** Expose Office objects and standalone PowerPoint macros ([7652bb8](https://github.com/ChristopherVR/ooxml/commit/7652bb87e00f9c5095fe2e51804b0694a8846e1d))
+- **office:** Add working proofing options ([7410409](https://github.com/ChristopherVR/ooxml/commit/7410409af3467ae222701df33ed95a6dca867c1c))
+- **ui:** Manage add-ins and show macro policy in options ([8d7548f](https://github.com/ChristopherVR/ooxml/commit/8d7548f59234348e7b0e701fcb90635cda257bdc))
+
+### Bug Fixes
+
+- **xlsx:** Preserve print titles with continuous page numbers ([465636b](https://github.com/ChristopherVR/ooxml/commit/465636b2418e0f7fc990246a214cd2111c768c7a))
+
+### Testing
+
+- **vba:** Verify macro-free export and Excel cell persistence ([9cedc1f](https://github.com/ChristopherVR/ooxml/commit/9cedc1f91ce8c9869642c12c4a25f91da55ebd09))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group with 19 updates ([45c7d76](https://github.com/ChristopherVR/ooxml/commit/45c7d76f6fb405d2f44f5f74c9cba2292c742e40))
+- **deps:** Bump the angular group with 6 updates ([e7f353e](https://github.com/ChristopherVR/ooxml/commit/e7f353ee06a8887132444975f5f19f8ebcdafdc0))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group with 6 updates ([623b2ff](https://github.com/ChristopherVR/ooxml/commit/623b2ff0dd6c82014b074c0786cc6d65a51a94af))
+
 ## 2026-12-06
 
 _Releases: pptx-react-viewer@5.9.0, pptx-vue-viewer@5.9.0, pptx-angular-viewer@5.9.0, pptx-svelte-viewer@5.9.0, pptx-vanilla-viewer@4.9.0_

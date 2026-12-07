@@ -6,6 +6,56 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.14.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.14.0) - 2026-12-07
+
+### Features
+
+- **vba:** Add the VBA project model and the macro run protocol ([9bd945b](https://github.com/ChristopherVR/ooxml/commit/9bd945badee63ccf60259ca82ca5cebc93252cdd))
+- **vba:** Wire macro sessions into the Office suite ([6df5c3c](https://github.com/ChristopherVR/ooxml/commit/6df5c3c3884fd440b358e3a9e195d7f1a3659c0b))
+- **vba:** Expose Office objects and standalone PowerPoint macros ([7652bb8](https://github.com/ChristopherVR/ooxml/commit/7652bb87e00f9c5095fe2e51804b0694a8846e1d))
+- **xlsx:** Add R1C1 reference style ([790ebe9](https://github.com/ChristopherVR/ooxml/commit/790ebe9e452b9070480f673f57541c057b4fa308))
+- **ui:** Add data import settings for Excel, Word and Visio ([bcfd15f](https://github.com/ChristopherVR/ooxml/commit/bcfd15f22ad7a067ee60f1560990db147af23b2c))
+- **office:** Add working proofing options ([7410409](https://github.com/ChristopherVR/ooxml/commit/7410409af3467ae222701df33ed95a6dca867c1c))
+- **office:** Add AutoRecover save settings ([153c15f](https://github.com/ChristopherVR/ooxml/commit/153c15faf79c0b9434b965b0724ea91ae60a541e))
+- **ui:** Customize the quick access toolbar in word and excel ([70bcce9](https://github.com/ChristopherVR/ooxml/commit/70bcce90c6764b382a2124bfd32c86615410ffcd))
+- **vba:** Surface macro consent and expand document objects ([807a3e1](https://github.com/ChristopherVR/ooxml/commit/807a3e154926a084c75a1cf997db3e77a8342f80))
+- **ui:** Manage add-ins and show macro policy in options ([8d7548f](https://github.com/ChristopherVR/ooxml/commit/8d7548f59234348e7b0e701fcb90635cda257bdc))
+
+### Bug Fixes
+
+- **xlsx:** Print every page of a sheet with print titles ([33be6d2](https://github.com/ChristopherVR/ooxml/commit/33be6d270bd7f07913d4513197145290aef74f1a))
+- **xlsx:** Size default columns from the sheet's base column width ([2ccb9bd](https://github.com/ChristopherVR/ooxml/commit/2ccb9bd0fb73cde18f574dd79b5edae681e2e850))
+- **xlsx:** Size automatic rows of 8 pt text to Excel's rows at 96 dpi ([3e6fc35](https://github.com/ChristopherVR/ooxml/commit/3e6fc35445a8fe26078630d5b2bb29b65e2b1990))
+- **xlsx:** Print centred text past the last column once it nearly fills its cell ([40ae94a](https://github.com/ChristopherVR/ooxml/commit/40ae94a5bb10fdefe98f64261731c2a13b6482c8))
+- **xlsx:** Number pages on across the sheets of a workbook export ([df44572](https://github.com/ChristopherVR/ooxml/commit/df44572d6a732af875a09d17d5e1ac29bcbaeda3))
+- **xlsx:** Preserve print titles with continuous page numbers ([465636b](https://github.com/ChristopherVR/ooxml/commit/465636b2418e0f7fc990246a214cd2111c768c7a))
+- **vba:** Tie a run deadline's pauses to the run that made them ([4614af8](https://github.com/ChristopherVR/ooxml/commit/4614af84f6a4067811983ee07aa90f51f377def0))
+- **vba:** Bound worker requests and close disposed macro sessions ([0502fa5](https://github.com/ChristopherVR/ooxml/commit/0502fa5f90cf1ea501512640431e9f4defe2a509))
+- **vba:** Use the loaded PowerPoint part for macro trust ([8125940](https://github.com/ChristopherVR/ooxml/commit/8125940a53956e87b1e6146074e0851ce09140c0))
+- **vba:** Build the sandbox worker from source in the suite ([e60ca8c](https://github.com/ChristopherVR/ooxml/commit/e60ca8c73fb00c5ec16fcc57a049e3e99fe1895e))
+- **vba:** Register the Word Macros command and update the editor manifest ([8cfcbee](https://github.com/ChristopherVR/ooxml/commit/8cfcbee687137c500c080a79e65f5668b088c22e))
+- **docx:** Restore pagination for omitted headers and Thai forms ([e049250](https://github.com/ChristopherVR/ooxml/commit/e049250466677dca1eb021d6b921fb9842772dc5))
+- **docx:** Preserve saved widths of over-wide fixed tables ([c29ea88](https://github.com/ChristopherVR/ooxml/commit/c29ea883e586fb3ce35bba3a9dd31a7b64e36f4a))
+- **docx:** Scale tab leader cells with the tab's character scale ([358bd37](https://github.com/ChristopherVR/ooxml/commit/358bd375c1788b8e75dadc88497bd2f6d3a65db8))
+- **docx:** Place legacy tables like Word with or without a saved mode or indent ([c2c2181](https://github.com/ChristopherVR/ooxml/commit/c2c218146d454ba2b4fadcf9a47bcc0530f86f0d))
+- **docx:** Draw legacy check boxes as outlines in the PDF ([f1becde](https://github.com/ChristopherVR/ooxml/commit/f1becde5b569c0d8163650688f7beb8f311b16a0))
+- **docx:** Keep a squeezed line beside a float in its natural order ([9f481dd](https://github.com/ChristopherVR/ooxml/commit/9f481dd087fb0388deabe0f8e1efc4468c6a8c0a))
+- **xlsx:** Break the whole page at a manual break that spans only some cells ([a92a2e7](https://github.com/ChristopherVR/ooxml/commit/a92a2e79e51162b3dc8e2f44ea204e95303fc208))
+- **xlsx:** Give the PDF export page and cell bounds of its own, past the preview's ([9d7151d](https://github.com/ChristopherVR/ooxml/commit/9d7151d4710c8e92ac895a56363e5c015410ff93))
+- **docx:** Stop at a hanging indent just before a custom tab stop ([9d49fa4](https://github.com/ChristopherVR/ooxml/commit/9d49fa4fb7ebdf8b6df32a8f1a9560704a887e71))
+- **docx:** Give a legacy check box the line height of its font ([19cfab3](https://github.com/ChristopherVR/ooxml/commit/19cfab3d1a746d110a3dd7716d56735e63bf1f78))
+- **docx:** Drop contextual spacing before a table that starts with the same style ([c61ee66](https://github.com/ChristopherVR/ooxml/commit/c61ee66c6cb7668bc8d5d33b2282d8b759f7d8d7))
+- **docx:** Give double vertical cell borders their room before the text ([f6de3e5](https://github.com/ChristopherVR/ooxml/commit/f6de3e53b4b03cb999a17f1dc45247deb2191780))
+- **docx:** Do not squeeze spaces that open a justified line ([827d86a](https://github.com/ChristopherVR/ooxml/commit/827d86ad558b02eabd09c97a478a8d15756496b8))
+- **docx:** Centre a cell that ends before a row split with its space after ([87deb7c](https://github.com/ChristopherVR/ooxml/commit/87deb7c2fffb1c26fe8013f6ddd09f096d6900e3))
+- **docx:** Squeeze legacy lines when the document defaults name a double-byte East Asian font ([15a9597](https://github.com/ChristopherVR/ooxml/commit/15a95971063e92bed241a11899734800d6b9179e))
+- **docx:** Size tab leader cells with the tab's character spacing ([6f74ff7](https://github.com/ChristopherVR/ooxml/commit/6f74ff7848582f3552018c3c14102ce65d7759b5))
+- **docx:** Fit whole hyphenated words when legacy lines squeeze ([9c7408d](https://github.com/ChristopherVR/ooxml/commit/9c7408d91f42be309e2175409243fb1fc61b3bfc))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group with 6 updates ([623b2ff](https://github.com/ChristopherVR/ooxml/commit/623b2ff0dd6c82014b074c0786cc6d65a51a94af))
+
 ## [2.13.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.13.0) - 2026-12-06
 
 ### Features

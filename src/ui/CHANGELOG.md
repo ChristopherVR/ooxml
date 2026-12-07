@@ -6,6 +6,51 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.13.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.13.0) - 2026-12-07
+
+### Features
+
+- **ui:** Add the sandboxed VBA run host ([897bf3f](https://github.com/ChristopherVR/ooxml/commit/897bf3f35a2882c5ee2b60721d8cfb7893e7f84d))
+- **vba:** Wire macro sessions into the Office suite ([6df5c3c](https://github.com/ChristopherVR/ooxml/commit/6df5c3c3884fd440b358e3a9e195d7f1a3659c0b))
+- **vba:** Expose Office objects and standalone PowerPoint macros ([7652bb8](https://github.com/ChristopherVR/ooxml/commit/7652bb87e00f9c5095fe2e51804b0694a8846e1d))
+- **xlsx:** Add R1C1 reference style ([790ebe9](https://github.com/ChristopherVR/ooxml/commit/790ebe9e452b9070480f673f57541c057b4fa308))
+- **ui:** Add data import settings for Excel, Word and Visio ([bcfd15f](https://github.com/ChristopherVR/ooxml/commit/bcfd15f22ad7a067ee60f1560990db147af23b2c))
+- **office:** Add working proofing options ([7410409](https://github.com/ChristopherVR/ooxml/commit/7410409af3467ae222701df33ed95a6dca867c1c))
+- **office:** Add AutoRecover save settings ([153c15f](https://github.com/ChristopherVR/ooxml/commit/153c15faf79c0b9434b965b0724ea91ae60a541e))
+- **ui:** Customize the quick access toolbar in word and excel ([70bcce9](https://github.com/ChristopherVR/ooxml/commit/70bcce90c6764b382a2124bfd32c86615410ffcd))
+- **vba:** Surface macro consent and expand document objects ([807a3e1](https://github.com/ChristopherVR/ooxml/commit/807a3e154926a084c75a1cf997db3e77a8342f80))
+- **ui:** Manage add-ins and show macro policy in options ([8d7548f](https://github.com/ChristopherVR/ooxml/commit/8d7548f59234348e7b0e701fcb90635cda257bdc))
+
+### Bug Fixes
+
+- **xlsx:** Preserve print titles with continuous page numbers ([465636b](https://github.com/ChristopherVR/ooxml/commit/465636b2418e0f7fc990246a214cd2111c768c7a))
+- **vba:** Route PowerPoint ribbon macros through the suite session ([375740e](https://github.com/ChristopherVR/ooxml/commit/375740ec98ff9694ea2fc2c647ac55096c03b947))
+- **vba:** Register the Word Macros command and update the editor manifest ([8cfcbee](https://github.com/ChristopherVR/ooxml/commit/8cfcbee687137c500c080a79e65f5668b088c22e))
+- **docx:** Restore pagination for omitted headers and Thai forms ([e049250](https://github.com/ChristopherVR/ooxml/commit/e049250466677dca1eb021d6b921fb9842772dc5))
+- **docx:** Scale tab leader cells with the tab's character scale ([358bd37](https://github.com/ChristopherVR/ooxml/commit/358bd375c1788b8e75dadc88497bd2f6d3a65db8))
+- **docx:** Size tab leader cells with the tab's character spacing ([6f74ff7](https://github.com/ChristopherVR/ooxml/commit/6f74ff7848582f3552018c3c14102ce65d7759b5))
+- **ui:** Import macro settings types from controls ([d300f17](https://github.com/ChristopherVR/ooxml/commit/d300f17008e3fcab1b6a4c1935fea5476b61b673))
+- **ci:** Restore bundle budgets and PowerPoint ribbon checks ([e83f50d](https://github.com/ChristopherVR/ooxml/commit/e83f50d85c4a00987bb14ef7990f5dd13454cd27))
+
+### Refactor
+
+- **vba:** Share the PowerPoint document session ([5e53e16](https://github.com/ChristopherVR/ooxml/commit/5e53e1623ae204fd954aa263d5a079a659324ff3))
+
+### Testing
+
+- **docx:** Check the rendered spellcheck setting ([3b18e7c](https://github.com/ChristopherVR/ooxml/commit/3b18e7c04713ec8b805021f9eca4152a95cc3e17))
+- **ci:** Skip private chunks in UI package smoke tests ([06919f5](https://github.com/ChristopherVR/ooxml/commit/06919f57165c8906c823f597d0a4b9d89d36dca6))
+- **docx:** Check an unavailable Word Options category ([cc14c78](https://github.com/ChristopherVR/ooxml/commit/cc14c787094ac392bbb53694efaa2f4911e15dd7))
+- **docx:** Isolate lazy Word ribbon locale imports ([cb6b1cd](https://github.com/ChristopherVR/ooxml/commit/cb6b1cdeb03547c233d61ddfeb25e76abe150174))
+
+### Styling
+
+- **vba:** Format the file picker and package documentation ([1b24d4c](https://github.com/ChristopherVR/ooxml/commit/1b24d4cee118685cbc229ca754b82239f7c0136a))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group with 19 updates ([45c7d76](https://github.com/ChristopherVR/ooxml/commit/45c7d76f6fb405d2f44f5f74c9cba2292c742e40))
+
 ## [2.12.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.12.0) - 2026-12-06
 
 ### Features
