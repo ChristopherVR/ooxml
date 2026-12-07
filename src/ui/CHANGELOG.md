@@ -6,6 +6,22 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.13.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.13.1) - 2026-12-07
+
+### Bug Fixes
+
+- **xlsx:** Keep dates across date systems on paste ([7e53a4d](https://github.com/ChristopherVR/ooxml/commit/7e53a4d13dbfc7da8db923c097857dd3b757b26b))
+- **xlsx:** Preserve clipboard dates, slicer IDs and printed grids ([53c8ad4](https://github.com/ChristopherVR/ooxml/commit/53c8ad409166a31f5ab6a87cdb158c93a4d2234a))
+- **pptx:** Place a new slide's layout by id while a peer edits ([968c9a7](https://github.com/ChristopherVR/ooxml/commit/968c9a7735ef44188ec26e10e2b7584d9bde6ddf))
+- **pptx:** Reject stale slide layout artwork during collaboration ([b89d225](https://github.com/ChristopherVR/ooxml/commit/b89d225f56f1194d5cfb99f116e1aef690651e51))
+- **ci:** Restore strict table layout typing and explicit header coverage ([a3413d0](https://github.com/ChristopherVR/ooxml/commit/a3413d0b1ae79b0f39dd59bfab7f7f3f2db9b7de))
+- **visio:** Read file-supplied names from own properties only ([cc4644d](https://github.com/ChristopherVR/ooxml/commit/cc4644d9b647cba5ffd43e19f8aa249c38a2324e))
+- **security:** Integrate own-key guards across Office readers ([ae96c83](https://github.com/ChristopherVR/ooxml/commit/ae96c83c51b234e360cd234f177ed84a6ae08084))
+
+### Testing
+
+- **ci:** Clean up Visio workers and settle React ribbon imports ([590a67e](https://github.com/ChristopherVR/ooxml/commit/590a67e6e4dd134d25238f24e1f77249085bf76c))
+
 ## [2.13.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.13.0) - 2026-12-07
 
 ### Features

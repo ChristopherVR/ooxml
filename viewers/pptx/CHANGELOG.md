@@ -9,7 +9,7 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2026-12-07
 
-_Releases: pptx-react-viewer@5.10.0, pptx-vue-viewer@5.10.0, pptx-angular-viewer@5.10.0, pptx-svelte-viewer@5.10.0, pptx-vanilla-viewer@4.10.0_
+_Releases: pptx-react-viewer@5.10.1, pptx-react-viewer@5.10.0, pptx-vue-viewer@5.10.1, pptx-vue-viewer@5.10.0, pptx-angular-viewer@5.10.1, pptx-angular-viewer@5.10.0, pptx-svelte-viewer@5.10.1, pptx-svelte-viewer@5.10.0, pptx-vanilla-viewer@4.10.1, pptx-vanilla-viewer@4.10.0_
 
 ### Features
 
@@ -19,10 +19,18 @@ _Releases: pptx-react-viewer@5.10.0, pptx-vue-viewer@5.10.0, pptx-angular-viewer
 
 ### Bug Fixes
 
+- **pptx:** Place a new slide's layout by id while a peer edits ([968c9a7](https://github.com/ChristopherVR/ooxml/commit/968c9a7735ef44188ec26e10e2b7584d9bde6ddf))
+- **pptx:** Reject stale slide layout artwork during collaboration ([b89d225](https://github.com/ChristopherVR/ooxml/commit/b89d225f56f1194d5cfb99f116e1aef690651e51))
+- **chart:** Read file-supplied names from own properties only ([273dd7c](https://github.com/ChristopherVR/ooxml/commit/273dd7c22b543be18a6a9ba4ecdf6b987c0ae55e))
+- **diagram:** Read file-supplied names from own properties only ([ba51e83](https://github.com/ChristopherVR/ooxml/commit/ba51e83bd1ceb73d4b75075f5fb49357a3b2bd60))
+- **opc:** Read signature digest algorithms from own properties only ([5b11d45](https://github.com/ChristopherVR/ooxml/commit/5b11d4549a236e65995e7c95041a7803873baa8d))
+- **pptx:** Read file-supplied names from own properties only ([efaaf6d](https://github.com/ChristopherVR/ooxml/commit/efaaf6dd110c2d328b5914a782ee818353f24069))
+- **security:** Integrate own-key guards across Office readers ([ae96c83](https://github.com/ChristopherVR/ooxml/commit/ae96c83c51b234e360cd234f177ed84a6ae08084))
 - **xlsx:** Preserve print titles with continuous page numbers ([465636b](https://github.com/ChristopherVR/ooxml/commit/465636b2418e0f7fc990246a214cd2111c768c7a))
 
 ### Testing
 
+- **ci:** Clean up Visio workers and settle React ribbon imports ([590a67e](https://github.com/ChristopherVR/ooxml/commit/590a67e6e4dd134d25238f24e1f77249085bf76c))
 - **vba:** Verify macro-free export and Excel cell persistence ([9cedc1f](https://github.com/ChristopherVR/ooxml/commit/9cedc1f91ce8c9869642c12c4a25f91da55ebd09))
 
 ### Dependencies

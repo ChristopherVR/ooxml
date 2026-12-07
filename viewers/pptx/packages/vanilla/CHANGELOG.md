@@ -6,6 +6,18 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [4.10.1](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vanilla-viewer@4.10.1) - 2026-12-07
+
+### Bug Fixes
+
+- **pptx:** Place a new slide's layout by id while a peer edits ([968c9a7](https://github.com/ChristopherVR/ooxml/commit/968c9a7735ef44188ec26e10e2b7584d9bde6ddf))
+- **pptx:** Reject stale slide layout artwork during collaboration ([b89d225](https://github.com/ChristopherVR/ooxml/commit/b89d225f56f1194d5cfb99f116e1aef690651e51))
+- **chart:** Read file-supplied names from own properties only ([273dd7c](https://github.com/ChristopherVR/ooxml/commit/273dd7c22b543be18a6a9ba4ecdf6b987c0ae55e))
+- **diagram:** Read file-supplied names from own properties only ([ba51e83](https://github.com/ChristopherVR/ooxml/commit/ba51e83bd1ceb73d4b75075f5fb49357a3b2bd60))
+- **opc:** Read signature digest algorithms from own properties only ([5b11d45](https://github.com/ChristopherVR/ooxml/commit/5b11d4549a236e65995e7c95041a7803873baa8d))
+- **pptx:** Read file-supplied names from own properties only ([efaaf6d](https://github.com/ChristopherVR/ooxml/commit/efaaf6dd110c2d328b5914a782ee818353f24069))
+- **security:** Integrate own-key guards across Office readers ([ae96c83](https://github.com/ChristopherVR/ooxml/commit/ae96c83c51b234e360cd234f177ed84a6ae08084))
+
 ## [4.10.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vanilla-viewer@4.10.0) - 2026-12-07
 
 ### Features

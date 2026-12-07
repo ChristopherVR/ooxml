@@ -6,6 +6,58 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.14.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.14.1) - 2026-12-07
+
+### Bug Fixes
+
+- **docx:** Give the rest of a full-width AutoFit table to columns that only merged cells cover ([2414f7e](https://github.com/ChristopherVR/ooxml/commit/2414f7e7ea27a29c1100078fd3b574c5c12bfa59))
+- **docx:** Draw each small-caps piece at its planned place instead of stretching it to the word ([8c0ed44](https://github.com/ChristopherVR/ooxml/commit/8c0ed4495cd60dfa7d58557670f728cf71a018d9))
+- **docx:** Preserve layout for merged borders and auto-sized checkboxes ([2abcb47](https://github.com/ChristopherVR/ooxml/commit/2abcb47fa20d7cc3a6efd26cc621d26601a33e6f))
+- **docx:** Centre inner vertical cell borders on their gridline in tables without an outer frame ([07533c2](https://github.com/ChristopherVR/ooxml/commit/07533c2f4a0f6eccd07d1f202eb56ba3ab761c43))
+- **docx:** Let a centred legacy table without preferred widths take both cell margins ([2049b99](https://github.com/ChristopherVR/ooxml/commit/2049b9920ea62edfc3bf86208650628193bf30ab))
+- **xlsx:** Print the standard row Excel computes, not the saved default height ([9d1c3e8](https://github.com/ChristopherVR/ooxml/commit/9d1c3e805aed73486036a709a913b7ecd934b556))
+- **xlsx:** Show built-in day and month formats the way Excel does in a locale ([32cf862](https://github.com/ChristopherVR/ooxml/commit/32cf8620a9f417f7630ab1140ffcc5ba456d39b0))
+- **docx:** Start an all-header table in place before mode 15 ([935e774](https://github.com/ChristopherVR/ooxml/commit/935e774a2ca3916b6a6f3873d4c4aeb18ab68747))
+- **docx:** Drop contextual spacing before a nested table that starts with the same style ([d651a0f](https://github.com/ChristopherVR/ooxml/commit/d651a0f47ac9df5ae68fd97228b729e605a50b92))
+- **docx:** Squeeze balanced spaces as Word does before mode 15 ([e772e6e](https://github.com/ChristopherVR/ooxml/commit/e772e6e289a433c622101ac03de466f53fe018d3))
+- **docx:** Squeeze a justified line to keep a word joined by a nonbreaking hyphen ([12fca88](https://github.com/ChristopherVR/ooxml/commit/12fca8818a176b939bf892dabf1a962af3505ef6))
+- **docx:** Keep the outer borders inside a percentage table width from mode 15 ([537d820](https://github.com/ChristopherVR/ooxml/commit/537d8205e1427c789989a80ba9aec1985b4ffead))
+- **docx:** Set the rest of a split row at the top of its cells ([385c678](https://github.com/ChristopherVR/ooxml/commit/385c67854f2841163461250209a9ab9bd768c4f7))
+- **docx:** Keep the bordered frame for a row that extends past the row above ([f035fa6](https://github.com/ChristopherVR/ooxml/commit/f035fa67924144480777f2aef5b6de03cf9d30f3))
+- **xlsx:** Keep dates across date systems on paste ([7e53a4d](https://github.com/ChristopherVR/ooxml/commit/7e53a4d13dbfc7da8db923c097857dd3b757b26b))
+- **xlsx:** Remove a slicer with the table, column or sheet it needs ([87f1a16](https://github.com/ChristopherVR/ooxml/commit/87f1a16530b0d9d2008b28eb0a742c6efad2bba8))
+- **xlsx:** Leave hidden rows and columns out of a sheet's printed range ([5d3e403](https://github.com/ChristopherVR/ooxml/commit/5d3e4036c5822e229774558a02ca721a3866f1e7))
+- **xlsx:** Preserve clipboard dates, slicer IDs and printed grids ([53c8ad4](https://github.com/ChristopherVR/ooxml/commit/53c8ad409166a31f5ab6a87cdb158c93a4d2234a))
+- **docx:** Move a row whole when one of its cells keeps no line on the page ([0354967](https://github.com/ChristopherVR/ooxml/commit/0354967e6d2f81ea55f70cf9045598f414219554))
+- **docx:** Ignore the content of a cell that continues a vertical merge ([9418ced](https://github.com/ChristopherVR/ooxml/commit/9418ced7f0cdf1e9c73815f8c4953173a8f90db9))
+- **docx:** Keep a last line and its spacing after clear of a floating table before mode 15 ([26e9e8f](https://github.com/ChristopherVR/ooxml/commit/26e9e8fcc563a4ab785f1138835e452eda312bc9))
+- **docx:** Preserve row moves, effective spacing and vertical merges ([c94fc4f](https://github.com/ChristopherVR/ooxml/commit/c94fc4fe71ca8acf390df21f95d8f2023fcd7a5c))
+- **docx:** Take the room of double edges and spanned rows in a nested table ([4797141](https://github.com/ChristopherVR/ooxml/commit/47971410a902058eb9d6a522bcb230b3533d935a))
+- **docx:** Give an auto-sized check box the line of its run's font ([19ea3f5](https://github.com/ChristopherVR/ooxml/commit/19ea3f5031eb9f4c00ee3d4dbe4e2c167a1a80b4))
+- **docx:** Take the room of double edges in merged body tables ([ff98a27](https://github.com/ChristopherVR/ooxml/commit/ff98a27026b0eae29bcecc5bb0f5e7b801263b9c))
+- **docx:** Repeat the rows a table style region marks as header rows ([8ff8237](https://github.com/ChristopherVR/ooxml/commit/8ff82378c0ca63d76024ffcb612fd0fdb33e6dbd))
+- **docx:** Raise and lower inline pictures by their run position ([c4676de](https://github.com/ChristopherVR/ooxml/commit/c4676deaa9a926ce14fbb070c2cab922278b17a4))
+- **docx:** Put sections on the side their page number gives ([ef3e0fe](https://github.com/ChristopherVR/ooxml/commit/ef3e0fe4f7c7bee30866d9dacd1ad1859870f838))
+- **docx:** Draw list numbers with the level's figure spacing and form, else the paragraph's ([551bb14](https://github.com/ChristopherVR/ooxml/commit/551bb143e72196c0917d73b533ccb48c75e31d73))
+- **docx:** Number and bullet the lists in footnotes and endnotes ([3f7b32a](https://github.com/ChristopherVR/ooxml/commit/3f7b32ada0ba1c25598f1da65f0c3d7649c5b76a))
+- **docx:** Leave the grid columns that w:gridBefore and w:gridAfter skip ([698b8be](https://github.com/ChristopherVR/ooxml/commit/698b8be446959fc2c2facab21b0ae9166ce70ffc))
+- **docx:** Apply the cell margins of conditional table style regions ([fe33fb9](https://github.com/ChristopherVR/ooxml/commit/fe33fb930fbda8ad0edb0d45a55fb40ca6078e83))
+- **docx:** Verify table layout, run positions and page-side numbering ([2eba341](https://github.com/ChristopherVR/ooxml/commit/2eba341f6b718bea0f53d4337609403616177006))
+- **docx:** Size AutoFit columns from the first-line indent ([643a7ef](https://github.com/ChristopherVR/ooxml/commit/643a7ef81b60ae722bdd70c9cf8e63ddfb04420b))
+- **docx:** Size AutoFit first-line indents without clipping bordered cells ([7ccff45](https://github.com/ChristopherVR/ooxml/commit/7ccff45818cda217762cfed072370e1bb2adaa23))
+- **ci:** Restore strict table layout typing and explicit header coverage ([a3413d0](https://github.com/ChristopherVR/ooxml/commit/a3413d0b1ae79b0f39dd59bfab7f7f3f2db9b7de))
+- **docx:** Leave a blank page when a break in its own paragraph does not fit ([0f6c457](https://github.com/ChristopherVR/ooxml/commit/0f6c457b819dc567e763cb1a79f1de8465a3acbb))
+- **docx:** Spread a merged cell over the preferred widths that already hold it ([c8ea2aa](https://github.com/ChristopherVR/ooxml/commit/c8ea2aa16f17cbd31b3cc149bd678f9bfb4d5264))
+- **docx:** Preserve page-break intent and merged-column AutoFit (#802, #842) ([7ba5ae4](https://github.com/ChristopherVR/ooxml/commit/7ba5ae4d9a330e1f3599ba63f902c2c61ff106a8))
+- **security:** Harden workbook limits and dedicated-worker handoff (#449, #448) ([7b1b6a6](https://github.com/ChristopherVR/ooxml/commit/7b1b6a6d8eb0295eda4501478ede7450dd268a75))
+- **chart:** Read file-supplied names from own properties only ([273dd7c](https://github.com/ChristopherVR/ooxml/commit/273dd7c22b543be18a6a9ba4ecdf6b987c0ae55e))
+- **diagram:** Read file-supplied names from own properties only ([ba51e83](https://github.com/ChristopherVR/ooxml/commit/ba51e83bd1ceb73d4b75075f5fb49357a3b2bd60))
+- **visio:** Read file-supplied names from own properties only ([cc4644d](https://github.com/ChristopherVR/ooxml/commit/cc4644d9b647cba5ffd43e19f8aa249c38a2324e))
+- **opc:** Read signature digest algorithms from own properties only ([5b11d45](https://github.com/ChristopherVR/ooxml/commit/5b11d4549a236e65995e7c95041a7803873baa8d))
+- **teams:** Read attachment extensions from own properties only ([b845b00](https://github.com/ChristopherVR/ooxml/commit/b845b00c74972cb6751b5a8ed891fac7d41ee04f))
+- **pptx:** Read file-supplied names from own properties only ([efaaf6d](https://github.com/ChristopherVR/ooxml/commit/efaaf6dd110c2d328b5914a782ee818353f24069))
+- **security:** Integrate own-key guards across Office readers ([ae96c83](https://github.com/ChristopherVR/ooxml/commit/ae96c83c51b234e360cd234f177ed84a6ae08084))
+
 ## [2.14.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.14.0) - 2026-12-07
 
 ### Features
