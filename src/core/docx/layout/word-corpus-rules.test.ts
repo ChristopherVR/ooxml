@@ -120,6 +120,36 @@ describe('justified text squeezes its spaces', () => {
 			expect(wraps(132, false)[0]).toBe('aaaa bbbb ci-');
 		},
 	);
+	it('squeezes spaces only down to a quarter em under balanceSingleByteDoubleByteWidth', () => {
+		// Word 16 in mode 12 with SimSun named in the defaults: a single space keeps a quarter em
+		// (half of the half em spaces balance to), not half its own font's average character, and
+		// the spaces of a run of two or more, already half an em, do not squeeze.
+		const fontMetrics = { ...measurer, averageCharWidthOf: () => 6 };
+		const firstLine = (widthPx: number, balancedSpaces?: number, value = 'aaaa bbbb cccc dddd') =>
+			layoutParagraph(
+				{
+					kind: 'paragraph',
+					id: 'p',
+					runs: [{ text: value, fontSizePt: 15 }],
+					squeezeSpacesToHalfAverage: true,
+					...(balancedSpaces ? { balancedSpaces } : {}),
+				},
+				widthPx,
+				fontMetrics,
+				noop,
+			)
+				.lines[0]!.fragments.map((fragment) => fragment.text)
+				.join('')
+				.trim();
+		// Three 10px spaces in 20px type: 21px of squeeze from the font's average, 15px balanced.
+		expect(firstLine(174)).toBe('aaaa bbbb cccc dddd');
+		expect(firstLine(174, 0.5)).toBe('aaaa bbbb cccc');
+		expect(firstLine(176, 0.5)).toBe('aaaa bbbb cccc dddd');
+		// Two balanced 10px spaces and two single ones: 10px of squeeze, from the single spaces only.
+		const doubled = 'aaaa  bbbb cccc dddd';
+		expect(firstLine(190, 0.5, doubled)).toBe(doubled);
+		expect(firstLine(189, 0.5, doubled)).toBe('aaaa  bbbb cccc');
+	});
 });
 
 describe('Word line break references', () => {

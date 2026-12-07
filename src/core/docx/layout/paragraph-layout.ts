@@ -466,15 +466,18 @@ function measureParagraph(
 	const widths: number[] = new Array(tokens.length);
 	const balanced = paragraph.balancedSpaces;
 	const isSpace = (token: BreakToken | undefined) => token?.kind === 'space' && token.text === ' ';
+	const isBalancedSpace = (i: number) =>
+		balanced !== undefined &&
+		isSpace(tokens[i]) &&
+		(isSpace(tokens[i - 1]) || isSpace(tokens[i + 1]));
 	for (let i = 0; i < tokens.length; i++) {
 		const k = kernAfter(i);
 		kerns[i] = k;
 		const token = tokens[i]!;
 		// w:balanceSingleByteDoubleByteWidth: a space next to another one measures an average character.
-		const balancedPx =
-			balanced !== undefined && isSpace(token) && (isSpace(tokens[i - 1]) || isSpace(tokens[i + 1]))
-				? balancedSpacePx(balanced, fonts[token.runIndex])
-				: undefined;
+		const balancedPx = isBalancedSpace(i)
+			? balancedSpacePx(balanced!, fonts[token.runIndex])
+			: undefined;
 		widths[i] = (balancedPx ?? tokenWidth(token)) + k;
 	}
 	const ends = new Set(['tab', 'lineBreak', 'pageBreak', 'columnBreak']);
@@ -1205,9 +1208,16 @@ function measureParagraph(
 			lineSpacePx += advance;
 			lineSpaceShrinkUnits += spaceShrinkUnits(advance);
 			lineSpaceExpandUnits += spaceExpandUnits(advance);
-			if (paragraph.squeezeSpacesToHalfAverage) {
+			// With half an em balanced against (a double-byte font named in the defaults), a single space
+			// squeezes down to a quarter em and a balanced one not at all (Word 16, mode 12).
+			const halfEm = typeof balanced === 'number';
+			if (paragraph.squeezeSpacesToHalfAverage && !(halfEm && isBalancedSpace(tokenIndex))) {
 				const font = fonts[token.runIndex];
-				const average = font ? measurer.averageCharWidthOf?.(font) : undefined;
+				const average = halfEm
+					? balancedSpacePx(balanced, font)
+					: font
+						? measurer.averageCharWidthOf?.(font)
+						: undefined;
 				// Without the font's average Word's limit is unknown: the space keeps its width.
 				if (average !== undefined)
 					lineSpaceHalfAverageShrinkPx += Math.max(0, advance - average / 2);
