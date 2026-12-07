@@ -38,11 +38,14 @@ function mergedAway(
 	);
 	return below?.verticalMerge === 'continue';
 }
-/** Frame geometry with consistent shared sides and row grids. Nested tables require solid edges. */
+/**
+ * Frame geometry with consistent shared sides and row grids. Nested tables need solid or double
+ * edges.
+ */
 export function nestedFrameProfile(
 	table: LayoutTable,
 	tableWidthPx = table.widthPx,
-	/** Body tables only: vertical merges and rows merged differently are measured to keep the model. */
+	/** Body tables only: vertical merges are measured to keep the model. */
 	merges = false,
 ): NestedFrameProfile | undefined {
 	const sides = table.rows.flatMap((row, rowIndex) =>
@@ -69,8 +72,10 @@ export function nestedFrameProfile(
 		!table.rows.some((row) =>
 			row.cells.some((cell) => cell.verticalMerge || (cell.gridSpan ?? 1) > 1),
 		);
+	// A nested table takes the room of double edges as of solid ones (Word 16, modes 14 and 15).
+	const double = (side: LayoutBorder | undefined) => side?.style === 'double' && side.widthPx > 0;
 	const vertical = (side: LayoutBorder | undefined) =>
-		solid(side) || (allowDoubleEdges && side?.style === 'double' && side.widthPx > 0);
+		solid(side) || (merges ? allowDoubleEdges && double(side) : double(side));
 	if (
 		!table.rows.every((row) =>
 			row.cells.every(
@@ -88,6 +93,7 @@ export function nestedFrameProfile(
 				(['top', 'bottom'] as const).every(
 					(side) =>
 						solid(cell.borders?.[side]) ||
+						double(cell.borders?.[side]) ||
 						(!cell.borders?.[side] &&
 							(!hasHorizontal ||
 								(side === 'top' ? rowIndex > 0 : rowIndex + 1 < table.rows.length))),
@@ -96,12 +102,11 @@ export function nestedFrameProfile(
 		)
 	)
 		return undefined;
-	// With grid positions on every cell, rows may be merged differently (a cell over several columns).
-	const gridKnown =
-		merges &&
-		table.rows.every((row) =>
-			row.cells.every((cell) => cell.xPx !== undefined && cell.widthPx !== undefined),
-		);
+	// With grid positions on every cell, rows may be merged differently (a cell over several columns),
+	// in a nested table too (Word 16, modes 14 and 15).
+	const gridKnown = table.rows.every((row) =>
+		row.cells.every((cell) => cell.xPx !== undefined && cell.widthPx !== undefined),
+	);
 	const first = table.rows[0]!,
 		left = first.cells[0]!.borders?.left,
 		right = first.cells.at(-1)!.borders?.right;

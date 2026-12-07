@@ -35,7 +35,14 @@ it('takes the room of double vertical edges in a body table', () => {
 		rightPx: 3,
 		bottomPx: 0,
 	});
-	expect(nestedFrameProfile(table(borders))).toBeUndefined();
+});
+
+it('takes the room of double edges in a nested table', () => {
+	// Word 16 (modes 14 and 15) places the text of a nested table with double outside edges as with
+	// solid ones of the same width; the fallback geometry put it 3.1 pt left and 2.4 pt short.
+	const double = { widthPx: 3, style: 'double' as const, color: '#000000', compound: [1, 1, 1] };
+	const borders = { top: double, right: double, bottom: double, left: double };
+	expect(nestedFrameProfile(table(borders))).toEqual({ leftPx: 3, rightPx: 3, bottomPx: 3 });
 });
 
 it('keeps merged body tables with double vertical edges on fallback geometry', () => {
@@ -47,7 +54,7 @@ it('keeps merged body tables with double vertical edges on fallback geometry', (
 	}
 });
 
-it('refuses conflicting shared edges and changing row grids', () => {
+it('refuses conflicting shared edges and rows without grid positions', () => {
 	const borders = { top: edge, right: edge, bottom: edge, left: edge };
 	const cell = { paragraphs: [], xPx: 0, widthPx: 80, borders };
 	const good: LayoutTable = {
@@ -69,11 +76,28 @@ it('refuses conflicting shared edges and changing row grids', () => {
 			],
 		}),
 	).toBeUndefined();
+	// Word 16 keeps the frame of a nested table whose rows split the grid differently.
 	expect(
 		nestedFrameProfile({ ...good, rows: [good.rows[0]!, { cells: [{ ...cell, widthPx: 160 }] }] }),
-	).toBeUndefined();
+	).toBeDefined();
 	expect(
-		nestedFrameProfile({ ...good, rows: [good.rows[0]!, { cells: [cell, { ...cell, xPx: 81 }] }] }),
+		nestedFrameProfile({
+			...good,
+			rows: [
+				good.rows[0]!,
+				{
+					cells: [
+						{ ...cell, widthPx: 40 },
+						{ ...cell, xPx: 40, widthPx: 120 },
+					],
+				},
+			],
+		}),
+	).toBeDefined();
+	// Without grid positions, every row keeps the cells of the row above.
+	const { xPx: _x, ...unplaced } = cell;
+	expect(
+		nestedFrameProfile({ ...good, rows: [good.rows[0]!, { cells: [unplaced, unplaced] }] }),
 	).toBeUndefined();
 });
 
