@@ -1,4 +1,4 @@
-import type { OfficeOptionSection } from '../dialog/options-dialog';
+import type { OfficeOptionSection } from '../controls';
 import { macroSecurityCopy } from './strings/security';
 
 export function macroSettingsSection(locale: string, disabled: boolean): OfficeOptionSection {
