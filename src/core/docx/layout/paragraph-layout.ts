@@ -237,6 +237,26 @@ function measureParagraph(
 	const bodyWidth = Math.max(1, contentWidthPx - leftPx - rightPx);
 	const fonts = paragraph.runs.map(fontOf);
 	const { tokens, runOffsets } = tokenizeParagraph(paragraph);
+	const halfAverageSqueeze = paragraph.squeezeSpacesToHalfAverage === true;
+	if (halfAverageSqueeze) {
+		// Word does not wrap at a literal hyphen in this compatibility mode (#858).
+		// Use the same character-level overflow path as a word split across runs.
+		for (let index = 1; index < tokens.length; index++) {
+			const token = tokens[index];
+			const previous = tokens[index - 1];
+			if (
+				token?.kind !== 'word' ||
+				previous?.kind !== 'word' ||
+				!previous.text.endsWith('-') ||
+				(previous.text.length === 1 && previous.glue !== 'word')
+			)
+				continue;
+			const before = paragraph.runs[previous.runIndex];
+			const after = paragraph.runs[token.runIndex];
+			if (before?.synthetic || before?.marker || after?.synthetic || after?.marker) continue;
+			token.glue ??= 'word';
+		}
+	}
 	const startIndex = typeof startToken === 'number' ? startToken : startToken.index;
 	const isPageOrColumnBreak = (token: BreakToken | undefined) =>
 		token?.kind === 'pageBreak' || token?.kind === 'columnBreak';
@@ -800,9 +820,8 @@ function measureParagraph(
 		widths[index] = Infinity;
 	}
 
-	// Measure words split across runs once. Legacy space squeezing also treats the pieces on
-	// either side of a dash as one candidate, without gluing them at ordinary line breaks (#819).
-	const halfAverageSqueeze = paragraph.squeezeSpacesToHalfAverage === true;
+	// Measure words split across runs once. Legacy space squeezing treats pieces on either
+	// side of a dash as one candidate after a space (#819).
 	const wordStart: number[] = [];
 	const wordWidth = new Map<number, number>();
 	const legacyHyphenatedStarts = new Set<number>();

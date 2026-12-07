@@ -20,6 +20,8 @@ viewer.destroy(); // idempotent; later commands reject
 
 导入该模块对 SSR 是安全的；挂载和元素注册仅限浏览器。`ViewerController` 不依赖 DOM，因此其他渲染器可以订阅相同的状态和事件。`renderPage` 是 SVG 渲染器端口。模块的职责归属见[架构](/zh/architecture)。
 
+图表引擎加载之后才会绘制嵌入的图表；加载之前只显示带标签的边框。直接调用渲染器时，请先等待 `prepareVisioCharts(document)` 完成。查看器会自动处理这一点；绘图没有图表时，不会加载该引擎。
+
 ## 属性与事件 {#properties-and-events}
 
 每个绑定都接受相同的属性并报告相同的事件（约定为 `ooxml-ui/visio` 中的 `ViewerProperties` 和 `ViewerEvents`；[绑定](/zh/bindings)列出了各框架的原生形式）。

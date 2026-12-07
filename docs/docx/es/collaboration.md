@@ -204,6 +204,21 @@ Límites honestos:
 - Un creador espera el primer intercambio con la sala o a que se abra la puerta de escritura (unos segundos) cuando está solo en una malla sin servidor; en ese segundo caso inicializa sin haber visto la sala, de modo que un servidor lento cuyo contenido llega después se inicializa dos veces. Use un servidor o `join` cuando eso importe.
 - Tras salir y volver a unirse en torno a una carga, una `session` propiedad del host conserva el contenido anterior de la sala, que prevalece sobre el documento recién cargado; una sesión propiedad del editor empieza de nuevo.
 
+## Cargar la colaboración solo al compartir un documento {#loading-collaboration-only-when-a-document-is-shared}
+
+La colaboración requiere Yjs, y-prosemirror, `prosemirror-collab` y `ooxml-core/collab`. `ooxml-ui/docx` los carga junto con el editor, por lo que `startCollaboration` y `startYjsCollaboration` están disponibles de inmediato. Para cargarlos solo al compartir, importe el mismo `<docx-editor>` desde `ooxml-ui/docx/editor`.
+
+```ts
+import { prepareDocxCollaboration, registerDocxEditor } from 'ooxml-ui/docx/editor';
+
+registerDocxEditor();
+// ... más tarde, al compartir:
+await prepareDocxCollaboration();
+editor.startYjsCollaboration(session, { documentId: sourcePackageId });
+```
+
+La propiedad `collaboration` carga el código antes de unirse a la sala. El primer evento `collaboration-change` llega después de la carga. Si llama a `startCollaboration` o `startYjsCollaboration` desde la entrada ligera antes de que termine `prepareDocxCollaboration()`, se produce un error. Consulte [`ooxml-core/collab/light`](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/collab.md) para ver qué funciones se cargan sin Yjs.
+
 ## Protocolo
 
 El componente web expone `startCollaboration`, `getPendingCollaboration`, `receiveCollaboration` y `stopCollaboration`. Los hosts pueden usar `createCollaborationAuthority(model, options)` para crear la autoridad de referencia en memoria con el mismo esquema y la misma conversión de modelo que el editor.

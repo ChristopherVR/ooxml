@@ -30,6 +30,8 @@ sodass ein anderer Renderer denselben Zustand und dieselben Ereignisse
 abonnieren kann. `renderPage` ist der Port des SVG-Renderers. Die
 Modulzuständigkeiten stehen in der [Architektur](/de/architecture).
 
+Ein eingebettetes Diagramm wird erst gezeichnet, wenn die Diagramm-Engine geladen ist; vorher erscheint nur sein beschrifteter Rahmen. Direkte Aufrufer warten zuvor auf `prepareVisioCharts(document)`. Der Viewer übernimmt das selbst und lädt die Engine nicht, wenn die Zeichnung kein Diagramm enthält.
+
 ## Eigenschaften und Ereignisse {#properties-and-events}
 
 Jedes Binding akzeptiert dieselben Eigenschaften und meldet dieselben Ereignisse (der Vertrag sind `ViewerProperties` und `ViewerEvents` in `ooxml-ui/visio`; die [Bindings](/de/bindings) listen die nativen Formen auf).

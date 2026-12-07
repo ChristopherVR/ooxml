@@ -117,6 +117,21 @@ Ehrliche Grenzen:
 - Ein Ersteller wartet auf den ersten Austausch mit dem Raum oder auf das Öffnen des Schreib-Gates (einige Sekunden), wenn er allein in einem serverlosen Mesh ist; im zweiten Fall befüllt er, ohne den Raum gesehen zu haben, sodass ein langsamer Server, dessen Inhalt später eintrifft, doppelt befüllt wird. Verwenden Sie in diesem Fall einen Server oder `join`.
 - Nach dem Verlassen und erneuten Beitreten rund um ein Laden behält eine vom Host verwaltete `session` den früheren Inhalt des Raums, der Vorrang vor dem neu geladenen Dokument hat; eine vom Editor verwaltete Sitzung beginnt neu.
 
+## Zusammenarbeit erst beim Teilen eines Dokuments laden {#loading-collaboration-only-when-a-document-is-shared}
+
+Zusammenarbeit benötigt Yjs, y-prosemirror, `prosemirror-collab` und `ooxml-core/collab`. `ooxml-ui/docx` lädt diese zusammen mit dem Editor, sodass `startCollaboration` und `startYjsCollaboration` sofort verfügbar sind. Wer sie erst beim Teilen laden möchte, importiert denselben `<docx-editor>` aus `ooxml-ui/docx/editor`.
+
+```ts
+import { prepareDocxCollaboration, registerDocxEditor } from 'ooxml-ui/docx/editor';
+
+registerDocxEditor();
+// ... später, beim Teilen:
+await prepareDocxCollaboration();
+editor.startYjsCollaboration(session, { documentId: sourcePackageId });
+```
+
+Die Eigenschaft `collaboration` lädt den Code selbst vor dem Beitritt. Das erste Ereignis `collaboration-change` folgt nach dem Laden. Ein Aufruf von `startCollaboration` oder `startYjsCollaboration` über den schlanken Einstieg vor Abschluss von `prepareDocxCollaboration()` löst einen Fehler aus. [`ooxml-core/collab/light`](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/collab.md) beschreibt die Funktionen, die ohne Yjs geladen werden.
+
 ## Protokoll
 
 Die Web Component stellt `startCollaboration`, `getPendingCollaboration`, `receiveCollaboration` und `stopCollaboration` bereit. Hosts können mit `createCollaborationAuthority(model, options)` die Referenzautorität im Arbeitsspeicher mit demselben Schema und derselben Modellkonvertierung wie der Editor erzeugen.

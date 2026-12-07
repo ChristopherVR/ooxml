@@ -593,9 +593,15 @@ export class SectionFlow {
 			const splittableKeepNext = Boolean(
 				block.keepNext && !leadingPageBreak && this.canSplitParagraph(block, layout),
 			);
+			// The plain keep-chain measurement excludes the leading gap introduced by a
+			// float in this column. Count that gap before deciding whether to move the chain.
+			const leadingWrapGapPx = Math.max(
+				0,
+				(firstLine?.yPx ?? layout.insetTopPx) - layout.insetTopPx,
+			);
 			const keepNextChainPx =
 				block.keepNext && !inOverflowingKeepChain && !splittableKeepNext
-					? this.requiredKeepHeight(index)
+					? this.requiredKeepHeight(index) + leadingWrapGapPx
 					: 0;
 			const keepNextAfterPx =
 				splittableKeepNext && !inOverflowingKeepChain

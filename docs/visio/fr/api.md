@@ -28,6 +28,8 @@ fonctionnent que dans le navigateur. `ViewerController` n'utilise pas le DOM, si
 au même état et aux mêmes événements. `renderPage` est le port du moteur de rendu SVG. Consultez
 l'[architecture](/fr/architecture) pour la répartition des modules.
 
+Un graphique incorporé n’est dessiné qu’après le chargement du moteur de graphiques ; jusque-là, seul son cadre légendé apparaît. En cas d’appel direct au moteur de rendu, attendez `prepareVisioCharts(document)`. La visionneuse s’en charge et ne charge pas le moteur si le dessin ne contient aucun graphique.
+
 ## Propriétés et événements {#properties-and-events}
 
 Chaque binding accepte les mêmes propriétés et signale les mêmes événements (le contrat est `ViewerProperties` et `ViewerEvents` dans `ooxml-ui/visio` ; les [bindings](/fr/bindings) listent les formes natives).

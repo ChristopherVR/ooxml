@@ -117,6 +117,21 @@ editor.collaboration = null; // or editor.stopCollaboration()
 - 创建者会等待与房间的首次交换，或在无服务器网状网络中孤身一人时等待写入闸门打开（数秒）；在后一种情况下，它在未见到房间内容的情况下就进行初始化，因此内容稍后才到达的慢速服务器会被初始化两次。在意这一点时请使用服务器或 `join`。
 - 在围绕加载的离开与重新加入之后，由宿主持有的 `session` 会保留房间先前的内容，该内容优先于新加载的文档；由编辑器持有的会话则从头开始。
 
+## 仅在共享文档时加载协作功能 {#loading-collaboration-only-when-a-document-is-shared}
+
+协作依赖 Yjs、y-prosemirror、`prosemirror-collab` 和 `ooxml-core/collab`。`ooxml-ui/docx` 会随编辑器一起加载这些依赖，因此可以立即调用 `startCollaboration` 和 `startYjsCollaboration`。若要在共享时才加载，请从 `ooxml-ui/docx/editor` 导入同一个 `<docx-editor>`。
+
+```ts
+import { prepareDocxCollaboration, registerDocxEditor } from 'ooxml-ui/docx/editor';
+
+registerDocxEditor();
+// ... 稍后，用户共享文档时：
+await prepareDocxCollaboration();
+editor.startYjsCollaboration(session, { documentId: sourcePackageId });
+```
+
+`collaboration` 属性会在加入房间前自行加载代码，加载后才会首次触发 `collaboration-change`。使用轻量入口时，若在 `prepareDocxCollaboration()` 完成之前调用 `startCollaboration` 或 `startYjsCollaboration`，会抛出错误。 不依赖 Yjs 的功能见 [`ooxml-core/collab/light`](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/collab.md)。
+
 ## 协议
 
 该 Web Component 暴露了 `startCollaboration`、`getPendingCollaboration`、`receiveCollaboration` 和 `stopCollaboration`。宿主可以使用 `createCollaborationAuthority(model, options)` 创建内存中的参考权威端，它与编辑器使用相同的模式和模型转换。

@@ -153,7 +153,7 @@ preview or a placeholder, including for legacy OLE objects with unsupported prev
 
 ## Known limits of the guarantee
 
-- **Inline markup in table cells** blocks structural edits of that table (above) but not text edits.
+- The table structures listed above are not editable, but their cell text can still be edited.
 - **Layout is not preserved information.** Cached page-break hints (`w:lastRenderedPageBreak`) in
   edited paragraphs are dropped; Word recomputes them.
 - Content in a part the editor has no reader for is kept, not validated. A damaged part stays damaged.

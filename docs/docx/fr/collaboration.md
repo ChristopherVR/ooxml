@@ -118,6 +118,21 @@ Limites assumées :
 - Un créateur attend le premier échange avec la salle, ou l'ouverture de la barrière d'écriture (quelques secondes) lorsqu'il est seul sur un maillage sans serveur ; dans ce second cas, il initialise sans avoir vu la salle, si bien qu'un serveur lent dont le contenu arrive plus tard est initialisé deux fois. Utilisez un serveur ou `join` lorsque cela compte.
 - Après avoir quitté puis rejoint la salle autour d'un chargement, une `session` détenue par l'hôte conserve le contenu antérieur de la salle, qui l'emporte sur le document nouvellement chargé ; une session détenue par l'éditeur repart de zéro.
 
+## Charger la collaboration uniquement au partage du document {#loading-collaboration-only-when-a-document-is-shared}
+
+La collaboration requiert Yjs, y-prosemirror, `prosemirror-collab` et `ooxml-core/collab`. `ooxml-ui/docx` les charge avec l’éditeur, de sorte que `startCollaboration` et `startYjsCollaboration` sont disponibles immédiatement. Pour ne les charger qu’au partage, importez le même `<docx-editor>` depuis `ooxml-ui/docx/editor`.
+
+```ts
+import { prepareDocxCollaboration, registerDocxEditor } from 'ooxml-ui/docx/editor';
+
+registerDocxEditor();
+// ... plus tard, lors du partage :
+await prepareDocxCollaboration();
+editor.startYjsCollaboration(session, { documentId: sourcePackageId });
+```
+
+La propriété `collaboration` charge le code avant de rejoindre la salle. Le premier événement `collaboration-change` est émis après le chargement. Avec le point d’entrée allégé, appeler `startCollaboration` ou `startYjsCollaboration` avant la fin de `prepareDocxCollaboration()` déclenche une erreur. Consultez [`ooxml-core/collab/light`](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/collab.md) pour les fonctions chargées sans Yjs.
+
 ## Protocole
 
 Le composant web expose `startCollaboration`, `getPendingCollaboration`, `receiveCollaboration` et `stopCollaboration`. Les hôtes peuvent utiliser `createCollaborationAuthority(model, options)` pour créer l'autorité de référence en mémoire, avec le même schéma et la même conversion de modèle que l'éditeur.

@@ -28,6 +28,8 @@ solo ocurren en el navegador. `ViewerController` no depende del DOM, de modo que
 al mismo estado y a los mismos eventos. `renderPage` es el puerto del renderizador SVG. Consulte la
 [arquitectura](/es/architecture) para ver la responsabilidad de cada módulo.
 
+Un gráfico incrustado solo se dibuja una vez cargado el motor de gráficos; hasta entonces aparece su marco con una etiqueta. Quien invoque el renderizador directamente debe esperar a `prepareVisioCharts(document)`. El visor lo hace automáticamente y no carga el motor si el dibujo no contiene gráficos.
+
 ## Propiedades y eventos {#properties-and-events}
 
 Todos los bindings aceptan las mismas propiedades y notifican los mismos eventos (el contrato son `ViewerProperties` y `ViewerEvents` en `ooxml-ui/visio`; [bindings](/es/bindings) lista las formas nativas).
