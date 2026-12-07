@@ -106,6 +106,7 @@ export function buildShell(core: EditorCore): Shell {
 	};
 	const backstageHost: BackstageHost = {
 		ctx,
+		...(core.recovery ? { recovery: core.recovery } : {}),
 		fileName: () => core.fileName,
 		saveState: () => saveState,
 		fileCommand: (command, fileName) => void fileCommand(command, fileName),
@@ -156,6 +157,7 @@ export function buildShell(core: EditorCore): Shell {
 			const password = await packagePassword(ctx, true);
 			if (password === undefined || core.workbook !== workbook || core.readOnly) return;
 			core.savePassword = password;
+			core.recovery?.saved();
 			core.dirty.set(true);
 			backstage.relocalize();
 		},

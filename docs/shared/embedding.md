@@ -272,9 +272,10 @@ const storage: DocumentStorage = {
 - **Open.** File > Open calls `storage.open()` when it exists; without it the browser file picker is
   used.
 - **Recovery.** `readRecovery`, `writeRecovery` and `clearRecovery` replace the library's IndexedDB
-  AutoRecover copies, and are used only when all three exist. `listRecovery` is optional and lets
-  lists (Recent, Version History) and the retention sweep see the host's copies. Only PowerPoint and
-  Visio have AutoRecover; Word and Excel ignore the recovery methods.
+  AutoRecover copies when the host supplies all three. Word, Excel and Visio use the opened file
+  name as the recovery ID. Readers turn on recovery and choose its interval in File > Options > Save.
+  In PowerPoint, `listRecovery` is optional and makes host copies visible in Recent, Version History
+  and the retention sweep.
 - **Concurrency.** A second Save while one is pending is ignored, not queued. If the user edits while
   the host save runs, the document stays dirty, since the saved bytes do not contain the edit.
 - **Failure.** A rejected `save` surfaces as the product's error event (`document-error` in Word and
@@ -433,8 +434,8 @@ toolbar actions need UI you render; see
 - No region replacement outside PowerPoint: Word, Excel and Visio cannot swap their panes, dialogs or
   built-in File tab pages (host File tab pages, ribbon tabs and menu commands work).
 - PowerPoint has no `file-command` event; use `storage` and `onOpenFile`.
-- Only PowerPoint and Visio have AutoRecover, so the recovery methods of `storage` do nothing in Word
-  and Excel.
+- Word and Excel offer AutoRecover for named files opened through the editor's file loader. Excel
+  skips recovery for password-protected workbooks.
 - Exports (CSV, text, image) and Print still use the browser; `storage` covers Save, Save As and Open.
 - React's headless `useViewerBuildingBlocks` takes no `storage` (nor `customization`); use the full
   component for those.

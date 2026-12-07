@@ -147,8 +147,9 @@ editor.addEventListener('file-command', (event) => {
 - `file-command` still fires first; a host that calls `preventDefault()` handles the command
   itself and `storage` is not called.
 
-Export, Save as CSV and Print still download or print in the browser. Excel has no AutoRecover,
-so the recovery methods of `DocumentStorage` are not used.
+Export, Save as CSV and Print still download or print in the browser. File > Options > Save enables
+AutoRecover for named workbooks. Supply `readRecovery`, `writeRecovery`, and `clearRecovery` to keep
+the copies in host storage. Excel skips password-protected workbooks.
 
 ```ts
 editor.storage = {

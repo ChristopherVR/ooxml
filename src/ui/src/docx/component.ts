@@ -25,6 +25,10 @@ import { releaseStateCaches } from './state-caches';
 import type { CollaborationConfig, ClientReceiveResult, StepBatch } from 'ooxml-core/docx/ui';
 import { watchWordAddIns } from './add-in-mount';
 import { normalizeEditorLocale } from './localization';
+import { optionStrings } from 'ooxml-core/i18n';
+import type { CloudOpenedFile } from 'ooxml-core/embedding';
+import { FileRecovery } from '../files/file-recovery';
+import { alertDialog } from '../dialog/message-dialogs';
 import { hasEditorStrings, loadEditorStrings } from './localization-strings';
 import {
 	applyThemeColors,
@@ -156,6 +160,26 @@ export class DocxEditorElement extends DocxEditorApi {
 	}
 
 	protected readonly core = new EditorCore(this);
+	private readonly recovery = (this.core.recovery = new FileRecovery('docx', {
+		element: this,
+		storage: () => this.core.cloudFile?.storage ?? this.storage,
+		canRecover: () =>
+			!this.core.loading &&
+			!this.core.readOnly &&
+			!this.core.collab.active &&
+			!this.core.viewOptions.customization.fileCommands.has('save'),
+		dirty: () => this.dirty,
+		snapshot: () => this.serializeDocument(true),
+		report: (message, failed) => {
+			if (failed) void alertDialog({
+				title: optionStrings[this.core.locale].AutoRecover ?? 'AutoRecover',
+				message,
+				host: this,
+			});
+		},
+		locale: () => this.locale,
+		t: (text) => optionStrings[this.core.locale][text] ?? text,
+	}));
 	private readonly shellApi: ShellApi = {
 		setReadOnly: (readOnly) => {
 			this.readOnly = readOnly;
@@ -163,7 +187,7 @@ export class DocxEditorElement extends DocxEditorApi {
 		setDocumentModel: (model) => {
 			this.documentModel = model;
 		},
-		load: (bytes) => this.load(bytes),
+		load: (bytes, name, cloud) => this.openBytes(bytes, name, cloud),
 		saveBytes: () => this.saveBytes(),
 		exportPdf: (options) => this.exportPdf(options),
 	};
@@ -330,6 +354,7 @@ export class DocxEditorElement extends DocxEditorApi {
 		buildShell(this.core, this.shellApi);
 		this.core.vba.mount();
 		renderDocument(this.core);
+		this.recovery.connect();
 		if (this.shadowRoot) this.stopAddIns = watchWordAddIns(this.shadowRoot, this.core);
 		// A chart that arrived before the chart painter (pasted, or from a collaborator) repaints.
 		this.stopChartPainter ??= onDocxChartPainter(() => this.core.repaintCharts());
@@ -339,6 +364,7 @@ export class DocxEditorElement extends DocxEditorApi {
 	}
 
 	disconnectedCallback() {
+		this.recovery.disconnect();
 		this.stopAddIns?.();
 		this.stopChartPainter?.();
 		this.stopChartPainter = undefined;
@@ -387,7 +413,16 @@ export class DocxEditorElement extends DocxEditorApi {
 		releaseDetachedStyles(this);
 	}
 
-	async load(input: Uint8Array | ArrayBuffer): Promise<void> {
+	async load(input: Uint8Array | ArrayBuffer, fileName?: string): Promise<void> {
+		await this.openBytes(input, fileName ?? this.getAttribute('file-name') ?? undefined);
+	}
+
+	private async openBytes(
+		input: Uint8Array | ArrayBuffer,
+		fileName?: string,
+		cloud?: CloudOpenedFile,
+		restoring = false,
+	): Promise<void> {
 		const { core } = this;
 		this.assertDocumentReplaceable();
 		const generation = ++core.loadGeneration;
@@ -420,6 +455,11 @@ export class DocxEditorElement extends DocxEditorApi {
 			this.replaceDocument(session.model, session, false);
 			if (session.vba?.hasProject || session.vba?.suspicious)
 				core.vba.document({ bytes: () => bytes, suspicious: session.vba.suspicious }, true);
+			if (fileName) this.fileName = fileName;
+			if (cloud) {
+				core.cloudFile = { storage: cloud.storage, canEdit: cloud.canEdit };
+				core.reportReadOnly();
+			}
 			core.shell.chrome?.setSaveState('saved');
 			if (this.isConnected) renderDocument(core);
 		} catch (cause) {
@@ -432,6 +472,16 @@ export class DocxEditorElement extends DocxEditorApi {
 				core.refreshControls();
 				core.room.resume();
 			}
+		}
+		if (generation !== core.loadGeneration || !fileName) return;
+		this.recovery.opened({
+			name: fileName,
+			original: input instanceof Uint8Array ? input : new Uint8Array(input),
+			restore: (bytes) => this.openBytes(bytes, fileName, cloud, true),
+		});
+		if (restoring) {
+			core.shell.chrome?.setSaveState('dirty');
+			core.notifyChange();
 		}
 	}
 
@@ -501,6 +551,7 @@ export class DocxEditorElement extends DocxEditorApi {
 		if (bumpGeneration) core.loadGeneration++;
 		if (bumpGeneration) core.loading = false;
 		core.pendingWordDesign = undefined;
+		this.recovery.reset();
 		core.loaded = session;
 		core.model = model;
 		const signed = model.signatures?.state;

@@ -1,3 +1,4 @@
+import type { FileRecovery } from '../files/file-recovery';
 import { PROPERTY_FIELDS, type DocumentModel } from 'ooxml-core/docx';
 import { icon } from './chrome-icons';
 import type { DocumentStats } from 'ooxml-core/docx';
@@ -13,6 +14,7 @@ import { signaturePanel } from '../notices/signature-chrome';
 
 /** What the File view needs from the editor; every value is read when a page opens. */
 export interface BackstageHandlers {
+	recovery?: FileRecovery;
 	fileCommand(command: FileCommand, fileName?: string): void;
 	close(): void;
 	summary(): {

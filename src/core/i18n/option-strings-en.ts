@@ -66,8 +66,21 @@ export const enOptionStrings: OptionStrings = {
 		'Not available yet. Styles are applied on click; hover previews are not drawn yet.',
 	'Not available yet. ScreenTips always describe the command.':
 		'Not available yet. ScreenTips always describe the command.',
-	'Not available yet. Documents are saved to this device; AutoRecover is not kept.':
-		'Not available yet. Documents are saved to this device; AutoRecover is not kept.',
+	AutoRecover: 'AutoRecover',
+	'Save AutoRecover information': 'Save AutoRecover information',
+	'Minutes between AutoRecover saves': 'Minutes between AutoRecover saves',
+	'Keep a recovery copy of unsaved changes on this device. Reopen the same file to restore it.':
+		'Keep a recovery copy of unsaved changes on this device. Reopen the same file to restore it.',
+	'Recover unsaved changes': 'Recover unsaved changes',
+	'A copy of {name} with unsaved changes was kept on this device on {time}. Restore it?':
+		'A copy of {name} with unsaved changes was kept on this device on {time}. Restore it?',
+	'Keep for later': 'Keep for later',
+	Discard: 'Discard',
+	Restore: 'Restore',
+	'Restored {name}. Save to keep your changes.': 'Restored {name}. Save to keep your changes.',
+	'Discarded the kept copy of {name}.': 'Discarded the kept copy of {name}.',
+	'The kept copy could not be restored.': 'The kept copy could not be restored.',
+	'Reopen the file to restore the recovery copy.': 'Reopen the file to restore the recovery copy.',
 	'Not available yet. There are no accessibility settings to change.':
 		'Not available yet. There are no accessibility settings to change.',
 	'Not available yet. The editing behaviour is fixed.':

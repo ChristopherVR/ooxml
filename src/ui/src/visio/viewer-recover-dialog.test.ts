@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { registerViewerControls } from './office-ui';
-import { RecoverDialog } from './viewer-recover-dialog';
+import { RecoverDialog } from '../files/recover-dialog';
 import type { RecoveryOffer } from './viewer-autorecover';
 
 afterEach(() => document.body.replaceChildren());

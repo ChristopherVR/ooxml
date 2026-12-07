@@ -84,7 +84,7 @@ import {
 } from './ribbon-locale';
 import type { CloudFileProvider, CloudOpenedFile, DocumentStorage } from 'ooxml-core/embedding';
 import { announceFileCommand } from './viewer-file-commands';
-import { RecoverDialog } from './viewer-recover-dialog';
+import { RecoverDialog } from '../files/recover-dialog';
 import { wireTellMe } from './viewer-tell-me';
 import { createPanZoom, ViewerPanZoom } from './viewer-pan-zoom';
 import {
@@ -433,6 +433,9 @@ export class VisioViewerElement extends BaseElement {
 			() => this.#fileName,
 			() => storageRecoveryStore(this.#storage) ?? browserStore,
 			(offer) => recoverDialog.show(offer),
+			undefined,
+			undefined,
+			(bytes) => this.controller.applyRemoteSource(bytes),
 		);
 		this.#mini = new ViewerMiniToolbar(this.#root, this.#toolbar);
 		this.#livePreview = new ViewerLivePreview(
@@ -1015,6 +1018,13 @@ export class VisioViewerElement extends BaseElement {
 
 	get macroSaveExtension(): string | undefined {
 		return this.#vba.savedExtension;
+	}
+
+	/** Acknowledge a save performed by the host. */
+	markClean(): void {
+		this.#vbaDirty = false;
+		this.controller.markClean();
+		this.#recover.saved();
 	}
 	/** Start Visio's Presentation Mode on the current foreground page (F5). */
 	startPresentation(): void {

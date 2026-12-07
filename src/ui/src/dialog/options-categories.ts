@@ -21,7 +21,6 @@ export interface OptionsContext {
 
 export type UnavailableKind =
 	| 'proofing'
-	| 'save'
 	| 'language'
 	| 'accessibility'
 	| 'advanced'
@@ -43,12 +42,6 @@ const UNAVAILABLE: Record<UnavailableKind, UnavailableText> = {
 		label: 'Proofing',
 		description: 'Change how {product} corrects and formats your text.',
 		reason: 'Not available yet. Needs rich text formatting.',
-	},
-	save: {
-		id: 'save',
-		label: 'Save',
-		description: 'Customize how documents are saved.',
-		reason: 'Not available yet. Documents are saved to this device; AutoRecover is not kept.',
 	},
 	language: {
 		id: 'language',

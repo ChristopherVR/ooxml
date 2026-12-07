@@ -15,6 +15,7 @@ import {
 	isWordProofingKey,
 	type WordProofingOptions,
 } from './proofing-options';
+import { DEFAULT_RECOVERY_OPTIONS, recoveryCategory } from '../files/recovery-options';
 import { renderCustomizeRibbon } from './backstage-customize';
 import { trustCategory } from './backstage-trust';
 import type { BackstageHandlers } from './backstage-pages';
@@ -143,7 +144,7 @@ function wordCategories(
 			key: 'spellCheck',
 			info: "Uses your browser's spell checker while you edit.",
 		}),
-		unavailableCategory(context, 'save'),
+		recoveryCategory(t),
 		{
 			id: 'data',
 			label: t('Data'),
@@ -250,9 +251,10 @@ export function createWordOptions(
 		element.setAttribute('heading', t('Options'));
 		element.labels = optionsLabels(context);
 		element.categories = wordCategories(context, current);
-		element.values = dialogValues(current);
+		element.values = { ...dialogValues(current), ...handlers.recovery?.options };
 		// Reset reader settings. A font download setting the host decides is outside this reset.
 		element.defaults = {
+			...DEFAULT_RECOVERY_OPTIONS,
 			theme: 'auto',
 			recipientCsvDelimiter: DEFAULT_RECIPIENT_DELIMITER,
 			...WORD_PROOFING_DEFAULTS,
@@ -270,6 +272,7 @@ export function createWordOptions(
 		const { values, changed } = (
 			event as CustomEvent<{ values: OfficeOptionValues; changed: string[] }>
 		).detail;
+		handlers.recovery?.apply(values, changed);
 		for (const key of KEYS) if (changed.includes(key)) handlers.setOption(key, String(values[key]));
 		if (changed.includes('recipientCsvDelimiter'))
 			writeRecipientDelimiter(values.recipientCsvDelimiter);

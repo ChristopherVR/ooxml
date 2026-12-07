@@ -1,5 +1,6 @@
 import { optionStrings } from 'ooxml-core/i18n';
 import { proofingCategory } from '../dialog/options-proofing';
+import { recoveryControls } from '../files/recovery-options';
 import {
 	personalizeSection,
 	unavailableCategory,
@@ -12,7 +13,6 @@ import {
 import {
 	CUSTOMIZABLE_TABS,
 	DISPLAY_LANGUAGES,
-	MAX_RECOVER_MINUTES,
 	MAX_UNDO_LEVELS,
 	QUICK_ACCESS_COMMANDS,
 } from './viewer-behaviour';
@@ -141,6 +141,8 @@ export const VISIO_OPTION_CATEGORIES: readonly OfficeOptionCategory[] = [
 			{
 				id: 'save-drawings',
 				title: 'Save drawings',
+				description:
+					'Keep a recovery copy of unsaved changes on this device. Reopen the same file to restore it.',
 				controls: [
 					{
 						kind: 'select',
@@ -149,21 +151,7 @@ export const VISIO_OPTION_CATEGORIES: readonly OfficeOptionCategory[] = [
 						choices: [{ value: 'vsdx', label: 'Visio Drawing (*.vsdx)' }],
 						...disabled('Drawings are always saved as .vsdx.'),
 					},
-					{
-						kind: 'toggle',
-						key: 'autoRecover',
-						label: 'Save AutoRecover information',
-						info: 'Keeps a copy of a drawing with unsaved changes in this browser, and offers it back when you open the same file again. Off unless you choose it. Saving a copy removes it.',
-					},
-					{
-						kind: 'number',
-						key: 'autoRecoverMinutes',
-						label: 'Minutes between AutoRecover saves',
-						min: 1,
-						max: MAX_RECOVER_MINUTES,
-						enabledBy: 'autoRecover',
-						indent: true,
-					},
+					...recoveryControls(visio.t),
 					{
 						kind: 'text',
 						key: 'defaultLocation',

@@ -129,12 +129,12 @@ export class ProductVba {
 		else session.macroSecurity();
 	}
 
-	async save(bytes: Uint8Array): Promise<Uint8Array> {
+	async save(bytes: Uint8Array, recovery = false): Promise<Uint8Array> {
 		const generation = this.#generation;
 		const session = await this.#session;
 		if (!session || session !== this.#active || !this.enabled) return bytes;
-		const result = await session.save(bytes, this.#source?.options);
-		if (generation === this.#generation) this.#savedExtension = result.extension;
+		const result = await session.save(bytes, this.#source?.options, recovery);
+		if (!recovery && generation === this.#generation) this.#savedExtension = result.extension;
 		return result.bytes;
 	}
 

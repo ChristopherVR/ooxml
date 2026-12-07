@@ -1,12 +1,11 @@
 import type { TextReplacementOptions } from 'ooxml-core/text';
+import { DEFAULT_RECOVERY_OPTIONS, recoverMinutes } from '../files/recovery-options';
 import { VISIO_LOCALES, type VisioLocale } from './ribbon-locale';
 import { isScreenTipStyle, type ScreenTipStyle } from './viewer-screen-tips';
 import { FONT_DOWNLOADS_DEFAULT } from '../fonts/font-download-policy';
 
 /** Undo depth is bounded by the retained drawing snapshots (see EDIT_HISTORY_LIMITS). */
 export const MAX_UNDO_LEVELS = 19;
-/** The AutoRecover interval, in minutes, Options accepts. */
-export const MAX_RECOVER_MINUTES = 120;
 
 /** The main tabs Customize Ribbon can hide; File is the backstage and always stays. */
 export const CUSTOMIZABLE_TABS = [
@@ -89,8 +88,7 @@ export const DEFAULT_BEHAVIOUR: Readonly<VisioBehaviour> = {
 	showExternalDataAfterImport: true,
 	commonTypos: false,
 	symbols: false,
-	autoRecover: false,
-	autoRecoverMinutes: 10,
+	...DEFAULT_RECOVERY_OPTIONS,
 	allowFontDownloads: FONT_DOWNLOADS_DEFAULT,
 	...tabDefaults,
 	...qatDefaults,
@@ -99,10 +97,6 @@ export const DEFAULT_BEHAVIOUR: Readonly<VisioBehaviour> = {
 const clampUndo = (value: unknown, fallback: number): number => {
 	const levels = Math.round(Number(value));
 	return Number.isFinite(levels) ? Math.min(MAX_UNDO_LEVELS, Math.max(1, levels)) : fallback;
-};
-const clampMinutes = (value: unknown, fallback: number): number => {
-	const minutes = Math.round(Number(value));
-	return Number.isFinite(minutes) ? Math.min(MAX_RECOVER_MINUTES, Math.max(1, minutes)) : fallback;
 };
 const isLanguage = (value: unknown): value is VisioLocale | '' =>
 	value === '' || (VISIO_LOCALES as readonly unknown[]).includes(value);
@@ -123,7 +117,7 @@ export function mergeBehaviour(
 			if (isScreenTipStyle(value)) next.screenTips = value;
 		} else if (key === 'undoLevels') next.undoLevels = clampUndo(value, base.undoLevels);
 		else if (key === 'autoRecoverMinutes')
-			next.autoRecoverMinutes = clampMinutes(value, base.autoRecoverMinutes);
+			next.autoRecoverMinutes = recoverMinutes(value, base.autoRecoverMinutes);
 		else if (key === 'displayLanguage') {
 			if (isLanguage(value)) next.displayLanguage = value;
 		} else if (typeof value === 'boolean')

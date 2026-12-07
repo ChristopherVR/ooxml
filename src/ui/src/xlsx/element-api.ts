@@ -4,6 +4,8 @@ import type { CloudOpenedFile, DocumentStorage } from 'ooxml-core/embedding';
  * select, getSelection, setActiveSheet, collaboration, share, undo, redo, focusGrid). The properties and lifecycle are
  * in component.ts; the state is the EditorCore.
  */
+import { saveXlsx } from 'ooxml-core/xlsx';
+import { FileRecovery } from '../files/file-recovery';
 import { EditorCore } from './editor-core';
 import {
 	loadInto,
@@ -116,6 +118,23 @@ export class XlsxEditorApi extends HTMLElementBase {
 		return () => this.removeEventListener('editor-state-change', listener);
 	}
 	protected readonly core: EditorCore = new EditorCore(this);
+	protected readonly recovery = (this.core.recovery = new FileRecovery('xlsx', {
+		element: this,
+		storage: () => this.core.fileStorage ?? this.storage,
+		canRecover: () =>
+			!this.core.loading &&
+			!this.core.readOnly &&
+			!this.core.collab.active &&
+			this.core.savePassword === undefined &&
+			!this.core.customization.commands.has('file.save'),
+		dirty: () => this.core.dirty.dirty,
+		// Serialize the committed workbook without committing a cell draft or moving focus.
+		snapshot: async () =>
+			this.core.workbook && this.core.vba.save(await saveXlsx(this.core.workbook), true),
+		report: (message, failed) => this.core.shell?.toast(message, failed ? 'error' : 'info'),
+		locale: () => this.core.locale,
+		t: (text) => this.core.ctx.t(text),
+	}));
 	/** Set by the shell once connected. */
 	protected chrome: FileChrome | undefined;
 	/** Set by the shell once connected: opens the Share dialog. */
@@ -177,6 +196,7 @@ export class XlsxEditorApi extends HTMLElementBase {
 
 	/** Clears the unsaved-changes flag (after the host persisted the bytes). */
 	markClean(): void {
+		this.recovery.saved();
 		this.core.dirty.set(false);
 		this.chrome?.setSaveState('saved');
 	}

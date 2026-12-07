@@ -69,8 +69,24 @@ export const frOptionStrings: OptionStrings = {
 		'Pas encore disponible. Les styles s’appliquent au clic ; les aperçus au survol ne sont pas encore dessinés.',
 	'Not available yet. ScreenTips always describe the command.':
 		'Pas encore disponible. Les info-bulles décrivent toujours la commande.',
-	'Not available yet. Documents are saved to this device; AutoRecover is not kept.':
-		'Pas encore disponible. Les documents sont enregistrés sur cet appareil ; la récupération automatique n’est pas conservée.',
+	AutoRecover: 'Récupération automatique',
+	'Save AutoRecover information': 'Enregistrer les informations de récupération automatique',
+	'Minutes between AutoRecover saves':
+		'Minutes entre les enregistrements de récupération automatique',
+	'Keep a recovery copy of unsaved changes on this device. Reopen the same file to restore it.':
+		'Conservez une copie des modifications non enregistrées sur cet appareil. Rouvrez le même fichier pour la restaurer.',
+	'Recover unsaved changes': 'Récupérer les modifications non enregistrées',
+	'A copy of {name} with unsaved changes was kept on this device on {time}. Restore it?':
+		'Une copie de {name} contenant des modifications non enregistrées a été conservée sur cet appareil le {time}. La restaurer ?',
+	'Keep for later': 'Conserver pour plus tard',
+	Discard: 'Ignorer',
+	Restore: 'Restaurer',
+	'Restored {name}. Save to keep your changes.':
+		'{name} a été restauré. Enregistrez le fichier pour conserver vos modifications.',
+	'Discarded the kept copy of {name}.': 'La copie de {name} a été supprimée.',
+	'The kept copy could not be restored.': 'Impossible de restaurer la copie conservée.',
+	'Reopen the file to restore the recovery copy.':
+		'Rouvrez le fichier pour restaurer la copie de récupération.',
 	'Not available yet. There are no accessibility settings to change.':
 		'Pas encore disponible. Aucun paramètre d’accessibilité n’est modifiable.',
 	'Not available yet. The editing behaviour is fixed.':
@@ -151,8 +167,24 @@ export const deOptionStrings: OptionStrings = {
 		'Noch nicht verfügbar. Formatvorlagen werden per Klick angewendet; Vorschauen beim Darüberfahren werden noch nicht gezeichnet.',
 	'Not available yet. ScreenTips always describe the command.':
 		'Noch nicht verfügbar. QuickInfos beschreiben immer den Befehl.',
-	'Not available yet. Documents are saved to this device; AutoRecover is not kept.':
-		'Noch nicht verfügbar. Dokumente werden auf diesem Gerät gespeichert; AutoWiederherstellen wird nicht geführt.',
+	AutoRecover: 'AutoWiederherstellen',
+	'Save AutoRecover information': 'AutoWiederherstellen-Informationen speichern',
+	'Minutes between AutoRecover saves': 'Minuten zwischen AutoWiederherstellen-Speichervorgängen',
+	'Keep a recovery copy of unsaved changes on this device. Reopen the same file to restore it.':
+		'Speichern Sie eine Kopie ungespeicherter Änderungen auf diesem Gerät. Öffnen Sie dieselbe Datei erneut, um sie wiederherzustellen.',
+	'Recover unsaved changes': 'Ungespeicherte Änderungen wiederherstellen',
+	'A copy of {name} with unsaved changes was kept on this device on {time}. Restore it?':
+		'Am {time} wurde eine Kopie von {name} mit ungespeicherten Änderungen auf diesem Gerät gespeichert. Möchten Sie sie wiederherstellen?',
+	'Keep for later': 'Für später behalten',
+	Discard: 'Verwerfen',
+	Restore: 'Wiederherstellen',
+	'Restored {name}. Save to keep your changes.':
+		'{name} wurde wiederhergestellt. Speichern Sie die Datei, um Ihre Änderungen zu behalten.',
+	'Discarded the kept copy of {name}.': 'Die Kopie von {name} wurde verworfen.',
+	'The kept copy could not be restored.':
+		'Die gespeicherte Kopie konnte nicht wiederhergestellt werden.',
+	'Reopen the file to restore the recovery copy.':
+		'Öffnen Sie die Datei erneut, um die Wiederherstellungskopie zu laden.',
 	'Not available yet. There are no accessibility settings to change.':
 		'Noch nicht verfügbar. Es gibt keine Einstellungen zur Barrierefreiheit zu ändern.',
 	'Not available yet. The editing behaviour is fixed.':
@@ -233,8 +265,23 @@ export const esOptionStrings: OptionStrings = {
 		'Aún no disponible. Los estilos se aplican al hacer clic; las vistas previas al pasar el cursor todavía no se dibujan.',
 	'Not available yet. ScreenTips always describe the command.':
 		'Aún no disponible. La información en pantalla siempre describe el comando.',
-	'Not available yet. Documents are saved to this device; AutoRecover is not kept.':
-		'Aún no disponible. Los documentos se guardan en este dispositivo; no se conserva la recuperación automática.',
+	AutoRecover: 'Autorrecuperación',
+	'Save AutoRecover information': 'Guardar información de Autorrecuperación',
+	'Minutes between AutoRecover saves': 'Minutos entre guardados de Autorrecuperación',
+	'Keep a recovery copy of unsaved changes on this device. Reopen the same file to restore it.':
+		'Conserve en este dispositivo una copia de los cambios sin guardar. Vuelva a abrir el mismo archivo para restaurarla.',
+	'Recover unsaved changes': 'Recuperar cambios sin guardar',
+	'A copy of {name} with unsaved changes was kept on this device on {time}. Restore it?':
+		'El {time} se guardó en este dispositivo una copia de {name} con cambios sin guardar. ¿Quiere restaurarla?',
+	'Keep for later': 'Conservar para más tarde',
+	Discard: 'Descartar',
+	Restore: 'Restaurar',
+	'Restored {name}. Save to keep your changes.':
+		'Se restauró {name}. Guarde el archivo para conservar los cambios.',
+	'Discarded the kept copy of {name}.': 'Se descartó la copia de {name}.',
+	'The kept copy could not be restored.': 'No se pudo restaurar la copia guardada.',
+	'Reopen the file to restore the recovery copy.':
+		'Vuelva a abrir el archivo para restaurar la copia de recuperación.',
 	'Not available yet. There are no accessibility settings to change.':
 		'Aún no disponible. No hay opciones de accesibilidad que cambiar.',
 	'Not available yet. The editing behaviour is fixed.':
@@ -307,8 +354,21 @@ export const zhOptionStrings: OptionStrings = {
 		'暂不可用。样式在单击时应用；尚不绘制悬停预览。',
 	'Not available yet. ScreenTips always describe the command.':
 		'暂不可用。屏幕提示始终描述该命令。',
-	'Not available yet. Documents are saved to this device; AutoRecover is not kept.':
-		'暂不可用。文档保存到此设备；不保留自动恢复。',
+	AutoRecover: '自动恢复',
+	'Save AutoRecover information': '保存自动恢复信息',
+	'Minutes between AutoRecover saves': '自动恢复保存间隔（分钟）',
+	'Keep a recovery copy of unsaved changes on this device. Reopen the same file to restore it.':
+		'在此设备上保留未保存更改的副本。重新打开同一文件即可恢复。',
+	'Recover unsaved changes': '恢复未保存的更改',
+	'A copy of {name} with unsaved changes was kept on this device on {time}. Restore it?':
+		'此设备于 {time} 保留了 {name} 的副本，其中包含未保存的更改。是否恢复？',
+	'Keep for later': '保留以供稍后恢复',
+	Discard: '丢弃',
+	Restore: '恢复',
+	'Restored {name}. Save to keep your changes.': '已恢复 {name}。保存文件以保留更改。',
+	'Discarded the kept copy of {name}.': '已丢弃 {name} 的副本。',
+	'The kept copy could not be restored.': '无法恢复保留的副本。',
+	'Reopen the file to restore the recovery copy.': '请重新打开文件以恢复副本。',
 	'Not available yet. There are no accessibility settings to change.':
 		'暂不可用。没有可更改的辅助功能设置。',
 	'Not available yet. The editing behaviour is fixed.': '暂不可用。编辑行为是固定的。',

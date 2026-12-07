@@ -1,3 +1,4 @@
+import type { FileRecovery } from '../files/file-recovery';
 import { syncDesignControls } from './design-ribbon-controls';
 import { DEFAULT_FILE_NAME } from './editor-attributes';
 import { DEFAULT_REVIEW_MARKUP, type ReviewMarkup } from './review-balloons';
@@ -104,6 +105,7 @@ export interface ShellParts {
  */
 export class EditorCore {
 	readonly vba: ProductVba;
+	recovery?: FileRecovery;
 	model: DocumentModel = createDocument();
 	/** Tabs the host added after Word's own (`ribbonAddIns` of the element). */
 	ribbonAddIns: readonly RibbonAddInTab[] = [];

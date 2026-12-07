@@ -10,6 +10,7 @@ import {
 	type DocumentStorage,
 } from 'ooxml-core/embedding';
 import { createBackstage, type Backstage } from './backstage';
+import type { BackstageHandlers } from './backstage-pages';
 import type { BackstageOptions, BackstageOptionKey } from './backstage-options';
 import {
 	announceFileCommand,
@@ -48,7 +49,7 @@ export interface ChromeHost {
 	readOnly(): boolean;
 	setReadOnly(readOnly: boolean): void;
 	newDocument(): void;
-	load(bytes: Uint8Array): Promise<void>;
+	load(bytes: Uint8Array, fileName: string, cloud?: CloudOpenedFile): Promise<void>;
 	save(): Promise<Uint8Array>;
 	/** The document as a PDF (File > Export > Create a PDF), with the Options step's choices. */
 	exportPdf(options?: EditorPdfOptions): Promise<{ bytes: Uint8Array }>;
@@ -58,8 +59,7 @@ export interface ChromeHost {
 	storage?(): DocumentStorage | undefined;
 	/** Cloud places File > Open offers next to this device. */
 	fileProviders?(): readonly CloudFileProvider[];
-	/** Routes this document's Save to a cloud file's storage; locks it when it cannot be edited. */
-	useCloudFile?(file: CloudOpenedFile): void;
+	recovery?: BackstageHandlers['recovery'];
 	print(): void;
 	history(key: 'undo' | 'redo'): void;
 	toggleComments(): void;
@@ -129,6 +129,7 @@ export class EditorChrome {
 				stats: documentStats(host.model()),
 				saveState: this.state,
 			}),
+			...(host.recovery ? { recovery: host.recovery } : {}),
 			options: () => host.options(),
 			setOption: (key, value) => host.setOption(key, value),
 			setProperty: (key, value) => {
@@ -333,6 +334,7 @@ export class EditorChrome {
 	 */
 	private async saveDocument(reason: DocumentSaveReason, useStorage = true): Promise<void> {
 		const element = this.host.element;
+		const acknowledge = this.host.recovery?.saveAcknowledgement();
 		let edited = false;
 		const changed = () => (edited = true);
 		this.saving = true;
@@ -354,6 +356,7 @@ export class EditorChrome {
 				});
 			else downloadBytes(bytes, this._fileName);
 			this.setSaveState(edited ? 'dirty' : storage ? 'saved' : 'saved-local');
+			if (!edited) acknowledge?.(this.fileName);
 		} finally {
 			element.removeEventListener('document-change', changed);
 			this.saving = false;
@@ -366,8 +369,7 @@ export class EditorChrome {
 		if (!storage?.open) return this.fileInput.click();
 		const file = await storage.open();
 		if (!file) return;
-		await this.host.load(file.bytes);
-		this.fileName = file.fileName;
+		await this.host.load(file.bytes, file.fileName);
 		this.setSaveState('saved');
 	}
 
@@ -378,9 +380,7 @@ export class EditorChrome {
 	async openCloudFile(file: CloudOpenedFile): Promise<void> {
 		if (this.host.customization().fileCommands.has('open')) return;
 		try {
-			await this.host.load(file.bytes);
-			this.host.useCloudFile?.(file);
-			this.fileName = file.fileName;
+			await this.host.load(file.bytes, file.fileName, file);
 			this.setSaveState('saved');
 			this.closeBackstage();
 		} catch (cause) {
@@ -411,8 +411,7 @@ export class EditorChrome {
 		const file = this.fileInput.files?.[0];
 		if (!file) return;
 		try {
-			await this.host.load(new Uint8Array(await file.arrayBuffer()));
-			this.fileName = file.name;
+			await this.host.load(new Uint8Array(await file.arrayBuffer()), file.name);
 			this.setSaveState('saved');
 		} catch (cause) {
 			this.host.reportError(cause instanceof Error ? cause : new Error(String(cause)));

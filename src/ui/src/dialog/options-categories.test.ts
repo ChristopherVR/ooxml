@@ -25,16 +25,12 @@ describe('shared Options categories', () => {
 			disabled: 'Not available yet. Needs rich text formatting.',
 			sections: [],
 		});
-		expect(
-			unavailableCategory(english, 'save', { description: 'Customize how drawings are saved.' }),
-		).toMatchObject({ description: 'Customize how drawings are saved.' });
 	});
 
 	it('uses the ids the products and the Office order rely on', () => {
 		const ids = (
 			[
 				'proofing',
-				'save',
 				'language',
 				'accessibility',
 				'advanced',
@@ -46,7 +42,6 @@ describe('shared Options categories', () => {
 		).map((kind) => unavailableCategory(english, kind).id);
 		expect(ids).toEqual([
 			'proofing',
-			'save',
 			'language',
 			'accessibility',
 			'advanced',

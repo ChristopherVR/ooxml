@@ -130,7 +130,7 @@ function mountAddInPreferences(host) {
 	};
 }
 
-export async function mountEditor(host, doc, changed, command, moved = () => {}) {
+export async function mountEditor(host, doc, changed, command, moved = () => {}, recovery) {
 	let accessReadOnly = cloudReadOnly(doc);
 	if (doc.kind === 'pptx') {
 		const [{ createPptxViewer }, { createPresentationVba }] = await Promise.all([
@@ -312,6 +312,7 @@ export async function mountEditor(host, doc, changed, command, moved = () => {})
 		element = document.createElement('visio-viewer');
 	}
 	if (doc.kind !== 'vsdx') element.fileName = doc.name;
+	if (recovery) element.storage = { ...recovery, save: () => command('save') };
 	// Settings > Fonts: missing fonts download for every app, read when a document loads.
 	element.googleFonts = editorGoogleFonts();
 	const stopTheme = onTheme((theme) => {

@@ -1,6 +1,8 @@
+import type { DocumentRecoveryEntry, DocumentRecoveryStore } from 'ooxml-core/embedding';
 import {
 	DOCUMENTS,
 	INFO_STORE,
+	RECOVERY_STORE,
 	infoRecord,
 	openDocumentDatabase,
 	type SuiteCloudRecord,
@@ -127,6 +129,36 @@ export class SuiteDocumentStore {
 			request.onerror = () => reject(request.error);
 		});
 	}
+	/** Bind recovery to a library file and its current saved revision, independent of its name. */
+	recovery(id: string, revision: () => number): DocumentRecoveryStore {
+		const use = async <T>(
+			mode: IDBTransactionMode,
+			work: (store: IDBObjectStore) => IDBRequest<T>,
+		): Promise<T | undefined> => {
+			const expected = revision();
+			const db = await this.db;
+			return new Promise((resolve, reject) => {
+				const tx = db.transaction([INFO_STORE, RECOVERY_STORE], mode);
+				const info = tx.objectStore(INFO_STORE).get(id);
+				let result: IDBRequest<T> | undefined;
+				info.onsuccess = () => {
+					const file: SuiteDocumentInfo | undefined = info.result;
+					if (file?.revision === expected) result = work(tx.objectStore(RECOVERY_STORE));
+				};
+				tx.oncomplete = () => resolve(result?.result);
+				tx.onabort = () => reject(tx.error);
+			});
+		};
+		return {
+			readRecovery: (name) =>
+				use<DocumentRecoveryEntry>('readonly', (store) => store.get(id)).then(
+					(entry) => entry && { ...entry, id: name },
+				),
+			writeRecovery: async (entry) =>
+				void (await use('readwrite', (store) => store.put({ ...entry, id }))),
+			clearRecovery: async () => void (await use('readwrite', (store) => store.delete(id))),
+		};
+	}
 	async create(
 		name: string,
 		bytes: Uint8Array,
@@ -148,7 +180,7 @@ export class SuiteDocumentStore {
 	async remove(id: string, expected: number): Promise<SuiteDocument[]> {
 		const db = await this.db;
 		return new Promise((resolve, reject) => {
-			const tx = db.transaction([DOCUMENTS, INFO_STORE], 'readwrite');
+			const tx = db.transaction([DOCUMENTS, INFO_STORE, RECOVERY_STORE], 'readwrite');
 			const records = tx.objectStore(DOCUMENTS);
 			const index = tx.objectStore(INFO_STORE);
 			const removed: SuiteDocument[] = [];
@@ -177,6 +209,7 @@ export class SuiteDocumentStore {
 						if (read.result) removed.push(read.result as SuiteDocument);
 						records.delete(doc.id);
 						index.delete(doc.id);
+						tx.objectStore(RECOVERY_STORE).delete(doc.id);
 					};
 				}
 			};
@@ -193,7 +226,7 @@ export class SuiteDocumentStore {
 		}));
 		const db = await this.db;
 		return new Promise((resolve, reject) => {
-			const tx = db.transaction([DOCUMENTS, INFO_STORE], 'readwrite');
+			const tx = db.transaction([DOCUMENTS, INFO_STORE, RECOVERY_STORE], 'readwrite');
 			const records = tx.objectStore(DOCUMENTS);
 			const index = tx.objectStore(INFO_STORE);
 			let failure: Error | undefined;
@@ -211,6 +244,7 @@ export class SuiteDocumentStore {
 					}
 					records.put(document);
 					index.put(infoRecord(document));
+					tx.objectStore(RECOVERY_STORE).delete(document.id);
 				};
 			}
 		});

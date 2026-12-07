@@ -27,11 +27,13 @@ export interface SuiteDocumentInfo {
 
 export const DOCUMENTS = 'documents';
 export const INFO_STORE = 'info';
+export const RECOVERY_STORE = 'recovery';
 /**
  * 1: documents; 2: adds `cloud`, an index of the connected documents; 3: replaces it with `info`,
  * the bytes-free library index, which also holds each connected document's provider identity.
+ * 4: adds `recovery` for unsaved AutoRecover copies.
  */
-const VERSION = 3;
+const VERSION = 4;
 
 export function infoRecord(doc: SuiteDocument): SuiteDocumentInfo {
 	const { bytes, cloud, ...rest } = doc;
@@ -55,6 +57,7 @@ export function openDocumentDatabase(name: string): Promise<IDBDatabase> {
 			const db = request.result;
 			const has = (store: string) => db.objectStoreNames.contains(store);
 			if (!has(DOCUMENTS)) db.createObjectStore(DOCUMENTS, { keyPath: 'id' });
+			if (!has(RECOVERY_STORE)) db.createObjectStore(RECOVERY_STORE, { keyPath: 'id' });
 			if (has('cloud')) db.deleteObjectStore('cloud');
 			if (has(INFO_STORE)) return;
 			const info = db.createObjectStore(INFO_STORE, { keyPath: 'id' });

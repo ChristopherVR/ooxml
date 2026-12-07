@@ -106,6 +106,7 @@ export class XlsxEditorElement extends XlsxEditorApi {
 		this.shell.ribbon.connect();
 		this.core.vba.mount();
 		this.stopAddIns = watchExcelAddIns(this.core.ctx);
+		this.recovery.connect();
 		if (firstMount) this.core.requestRender();
 	}
 
@@ -117,6 +118,7 @@ export class XlsxEditorElement extends XlsxEditorApi {
 		if (isXlsxEditorAttribute(name)) applyAttribute(this, name, this.getAttribute(name));
 	}
 	disconnectedCallback(): void {
+		this.recovery.disconnect();
 		this.stopAddIns?.();
 		this.core.webfonts.disconnect();
 		// Host File tab pages unmount with the editor; showing one again remounts it.

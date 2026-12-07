@@ -674,13 +674,18 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   the session. Visio remembers spelling and AutoCorrect choices in `ooxml-visio-options` as
   booleans. Browser spell checking follows the browser's own settings and can be switched off
   under File > Options > Proofing.
-- **Visio AutoRecover:** off by default. When the reader turns on File > Options > Save >
-  AutoRecover, a drawing with unsaved changes is copied, as the bytes of the `.vsdx` it would
-  save, with its file name and the time, to IndexedDB (`ooxml-visio-recovery`, store `drawings`)
-  every few minutes and when the page is hidden. Opening a file of the same name offers the copy
-  back; saving the drawing or discarding the offer deletes it. A host `storage` with recovery
-  methods (`readRecovery`, `writeRecovery`, `clearRecovery`) receives the copies instead, and
-  nothing is written to IndexedDB.
+- **Word, Excel and Visio AutoRecover:** off by default. File > Options > Save turns on recovery
+  copies and sets the interval. Word and Excel remember the choice and interval in localStorage
+  (`ooxml.docx.recoveryOptions` and `ooxml.xlsx.recoveryOptions`). Visio uses `ooxml-visio-options`.
+  An open named file with unsaved edits is copied at that interval and when the page is hidden.
+  In standalone editors, IndexedDB stores the Office file bytes, the file name and the time
+  (`ooxml-docx-recovery` and `ooxml-xlsx-recovery`, store `files`, or `ooxml-visio-recovery`, store
+  `drawings`). Reopening the file offers the copy back. Saving or discarding it deletes it.
+  Turning off the setting stops new copies. Excel skips password-protected workbooks. A host can
+  redirect recovery through `storage.readRecovery`, `storage.writeRecovery` and
+  `storage.clearRecovery`. The suite stores the copies locally in the profile's document library
+  database (`recovery` store), keyed by document ID. Saving, replacing or removing the library
+  file clears its copy. Recovery makes no network requests.
 - **Teams:** chat snapshots, read state, drafts, presence and follows in the storage the host
   provides; the server configuration in localStorage. Session tokens are kept in memory only.
 - **Word document design:** Set as Default writes the document theme palette and names, font

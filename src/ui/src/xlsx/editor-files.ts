@@ -77,6 +77,7 @@ export async function loadInto(
 	fileName: string | undefined,
 	chrome?: FileChrome,
 	cloud?: CloudOpenedFile,
+	restoring = false,
 ): Promise<void> {
 	const generation = ++core.loadGeneration;
 	const limits = core.limits && { ...core.limits };
@@ -160,6 +161,17 @@ export async function loadInto(
 			emit(core.host, 'workbook-warning', { warnings: [...workbook.warnings] });
 		const notes = [...formatNotes(workbook, core.ctx.t), ...contentNotes(workbook, core.ctx.t)];
 		if (notes[0]) core.shell?.toast(notes[0], 'info');
+		// Encrypted originals never produce an unencrypted recovery copy.
+		if (fileName && password === undefined)
+			core.recovery?.opened({
+				name: fileName,
+				original: bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes),
+				restore: (snapshot) => loadInto(core, snapshot, fileName, chrome, cloud, true),
+			});
+		if (restoring) {
+			core.dirty.set(true);
+			chrome?.setSaveState('dirty');
+		}
 	} catch (cause) {
 		if (generation !== core.loadGeneration) return;
 		throw reportError(core, cause);
@@ -290,6 +302,7 @@ async function saveDownload(
 	chrome?: FileChrome,
 	reason: DocumentSaveReason = 'save',
 ): Promise<void> {
+	const acknowledge = core.recovery?.saveAcknowledgement();
 	const source = core.workbook?.format;
 	let name = withExtension(core.fileName, saveExtension(core.fileName, core.workbook));
 	// A host that removed Save (`save: false`) never gets `storage.save`: Save As then downloads.
@@ -342,6 +355,7 @@ async function saveDownload(
 			);
 	}
 	if (edited) return chrome?.setSaveState('dirty');
+	acknowledge?.(name);
 	core.dirty.set(false);
 	chrome?.setSaveState(storage ? 'saved' : 'saved-local');
 }

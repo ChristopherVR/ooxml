@@ -417,7 +417,11 @@ export class VbaDocumentSession {
 		}
 	}
 
-	async save(bytes: Uint8Array, options?: ReadVbaProjectOptions): Promise<SaveVbaProjectResult> {
+	async save(
+		bytes: Uint8Array,
+		options?: ReadVbaProjectOptions,
+		recovery = false,
+	): Promise<SaveVbaProjectResult> {
 		const project = this.#project;
 		const unchanged = { bytes, changed: false, notices: [] };
 		if (!project?.changed || this.#disposed) return unchanged;
@@ -427,10 +431,10 @@ export class VbaDocumentSession {
 			throw new Error('The VBA project changed while saving.');
 		const extension = saved.extension;
 		const formatChanged = saved.notices.some(({ code }) => code === 'made-macro-enabled');
-		if (extension && formatChanged && !(await this.#confirmMacroFormat(extension, revision)))
+		if (!recovery && extension && formatChanged && !(await this.#confirmMacroFormat(extension, revision)))
 			return unchanged;
 		for (const notice of saved.notices) {
-			if (notice.code === 'signatures-removed')
+			if (!recovery && notice.code === 'signatures-removed')
 				this.options.onNotice(this.#t('noticeSignaturesRemoved'));
 		}
 		return saved;

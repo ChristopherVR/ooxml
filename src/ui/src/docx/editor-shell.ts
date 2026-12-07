@@ -5,6 +5,7 @@ import { loadDrawTab } from './draw-loader';
 import { attachRibbonHistoryKeys } from './ribbon-history-keys';
 import { refitRibbon } from './ribbon-overflow';
 import { applyShellLabels } from './shell-labels';
+import type { CloudOpenedFile } from 'ooxml-core/embedding';
 import type { CollaborativeEditor } from 'ooxml-core/collab';
 import type { DocumentModel } from 'ooxml-core/docx';
 import type { EditorCore } from './editor-core';
@@ -43,7 +44,7 @@ import { editorPdfContext } from './pdf/pdf-context';
 export interface ShellApi {
 	setReadOnly(readOnly: boolean): void;
 	setDocumentModel(model: DocumentModel | null): void;
-	load(bytes: Uint8Array | ArrayBuffer): Promise<void>;
+	load(bytes: Uint8Array | ArrayBuffer, fileName: string, cloud?: CloudOpenedFile): Promise<void>;
 	saveBytes(): Promise<Uint8Array>;
 	exportPdf(options?: EditorPdfOptions): Promise<{ bytes: Uint8Array }>;
 }
@@ -65,16 +66,13 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 			core.reportReadOnly(() => api.setReadOnly(readOnly));
 		},
 		newDocument: () => api.setDocumentModel(null),
-		load: (bytes) => api.load(bytes),
+		load: (bytes, name, cloud) => api.load(bytes, name, cloud),
+		...(core.recovery ? { recovery: core.recovery } : {}),
 		save: () => api.saveBytes(),
 		exportPdf: (options) => api.exportPdf(options),
 		pdfContext: () => editorPdfContext(core),
 		storage: () => core.cloudFile?.storage ?? core.storage,
 		fileProviders: () => core.fileProviders,
-		useCloudFile: (file) => {
-			core.cloudFile = { storage: file.storage, canEdit: file.canEdit };
-			core.reportReadOnly();
-		},
 		saveStateChanged: (state) => {
 			if (state !== 'saving') core.dirtyState.set(state === 'dirty');
 		},

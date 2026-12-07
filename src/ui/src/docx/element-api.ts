@@ -327,12 +327,17 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 
 	/** Declares the current content saved, for hosts that persist the result of `save()` themselves. */
 	markClean(): void {
+		this.core.recovery?.saved();
 		this.core.dirtyState.set(false);
 		this.core.shell.chrome?.setSaveState('saved');
 	}
 
 	/** Serialized document bytes: the loaded package's own writer, else a fresh DOCX from the model. */
-	async saveBytes(): Promise<Uint8Array> {
+	saveBytes(): Promise<Uint8Array> {
+		return this.serializeDocument(false);
+	}
+
+	protected async serializeDocument(recovery: boolean): Promise<Uint8Array> {
 		const { core } = this;
 		const pending = core.pendingWordDesign;
 		if (pending) {
@@ -342,7 +347,7 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 			await pending;
 			if (generation !== core.loadGeneration) return loaded ? loaded.save(model) : saveDocx(model);
 		}
-		return core.vba.save(await saveEditorModel(core, currentModel(core)));
+		return core.vba.save(await saveEditorModel(core, currentModel(core)), recovery);
 	}
 
 	get macroSaveExtension(): string | undefined {

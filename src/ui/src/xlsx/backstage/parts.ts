@@ -1,4 +1,5 @@
 /** Shared building blocks and the host interface of the File backstage pages. */
+import type { FileRecovery } from '../../files/file-recovery';
 import type { WorkbookProperties } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import type { CloudFileProvider, CloudOpenedFile } from 'ooxml-core/embedding';
@@ -28,6 +29,7 @@ export interface EditorOptions {
 
 /** What the File view needs from the editor; every value is read when a page opens. */
 export interface BackstageHost {
+	recovery?: FileRecovery;
 	readonly ctx: EditorContext;
 	fileName(): string;
 	saveState(): SaveState;

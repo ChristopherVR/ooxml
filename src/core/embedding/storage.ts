@@ -6,7 +6,7 @@
  * viewer of each binding) accepts a {@link DocumentStorage} as its `storage` property. When it is
  * set, File > Save hands the saved bytes to {@link DocumentStorage.save} instead of downloading
  * them, File > Open asks {@link DocumentStorage.open} instead of showing the browser's file picker,
- * and an editor with AutoRecover (PowerPoint, Visio) keeps its recovery copies through the
+ * and AutoRecover keeps its recovery copies through the
  * recovery methods instead of the library's own IndexedDB database. The cancelable
  * `file-command` event still fires first: a host that prevents it handles the command itself and
  * the storage is not called.

@@ -11,6 +11,27 @@ beforeAll(() => {
 });
 afterAll(() => vi.unstubAllGlobals());
 
+it('keeps recovery separate for same-name files and invalidates copies on a revision change', async () => {
+	const store = new SuiteDocumentStore(`recovery-${crypto.randomUUID()}`);
+	const first = await store.create('Same.docx', new Uint8Array([1]));
+	const second = await store.create('Same.docx', new Uint8Array([2]));
+	const firstRecovery = store.recovery(first.id, () => first.revision);
+	const secondRecovery = store.recovery(second.id, () => second.revision);
+	const snapshot = { id: first.name, bytes: new Uint8Array([3]), savedAt: Date.now() };
+	await firstRecovery.writeRecovery(snapshot);
+	await expect(firstRecovery.readRecovery(first.name)).resolves.toEqual(snapshot);
+	await expect(secondRecovery.readRecovery(second.name)).resolves.toBeUndefined();
+	await expect(store.get(first.id)).resolves.toEqual(first);
+	await store.commit([{ document: { ...first, revision: 2 }, expected: 1 }]);
+	await firstRecovery.writeRecovery(snapshot);
+	const current = store.recovery(first.id, () => 2);
+	await expect(current.readRecovery(first.name)).resolves.toBeUndefined();
+	await current.writeRecovery(snapshot);
+	await expect(current.readRecovery(first.name)).resolves.toEqual(snapshot);
+	await store.remove(first.id, 2);
+	await expect(current.readRecovery(first.name)).resolves.toBeUndefined();
+});
+
 for (const kind of ['docx', 'xlsx', 'pptx', 'vsdx'] as SuiteFileKind[]) {
 	it(`${kind} derives pending cloud state for direct writes and clears it only with an acknowledged baseline`, async () => {
 		const store = new SuiteDocumentStore(`cloud-${crypto.randomUUID()}`);

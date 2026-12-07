@@ -38,6 +38,7 @@ export class SuiteSessions {
 		this.host.append(node);
 		const session = { doc, node, version: 0, saved: 0, loading: true, pending: Promise.resolve() };
 		this.sessions.set(doc.id, session);
+		const recovery = this.store.recovery(doc.id, () => session.doc.revision);
 		session.ready = mountEditor(
 			node,
 			doc,
@@ -52,6 +53,15 @@ export class SuiteSessions {
 			// The slide or page in view, or the selection's formatting, changed (Simple view's bar).
 			() => {
 				if (!session.loading) this.moved?.();
+			},
+			{
+				readRecovery: async (key) => (session.preview ? undefined : recovery.readRecovery(key)),
+				writeRecovery: async (entry) => {
+					if (!session.preview) await recovery.writeRecovery(entry);
+				},
+				clearRecovery: async (key) => {
+					if (!session.preview) await recovery.clearRecovery(key);
+				},
 			},
 		)
 			.then(async (editor) => {

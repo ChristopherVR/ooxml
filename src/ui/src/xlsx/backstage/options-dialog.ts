@@ -13,6 +13,7 @@ import {
 } from '../../controls';
 import { ERROR_RULES, type ErrorRule } from 'ooxml-core/xlsx';
 import { auditState, setErrorRules } from 'ooxml-core/xlsx/ui';
+import { DEFAULT_RECOVERY_OPTIONS, recoveryCategory } from '../../files/recovery-options';
 import { renderCustomizeRibbon } from './options-customize';
 import { renderCustomListsPane } from './options-custom-lists';
 import { FONT_DOWNLOADS_OPTION, trustCategory } from './options-trust';
@@ -164,7 +165,7 @@ function excelCategories(context: OptionsContext, host: BackstageHost): OfficeOp
 			key: 'spellCheck',
 			info: "Uses your browser's spell checker while you edit.",
 		}),
-		unavailableCategory(context, 'save'),
+		recoveryCategory(t),
 		{
 			id: 'language',
 			label: t('Language'),
@@ -256,9 +257,10 @@ export function createExcelOptions(host: BackstageHost): ExcelOptions {
 		element.setAttribute('heading', ctx.t('Options'));
 		element.labels = optionsLabels(context);
 		element.categories = excelCategories(context, host);
-		element.values = dialogValues(host);
+		element.values = { ...dialogValues(host), ...host.recovery?.options };
 		// Reset all options: the automatic theme, automatic calculation and no iteration.
 		element.defaults = {
+			...DEFAULT_RECOVERY_OPTIONS,
 			theme: 'auto',
 			calculation: 'automatic',
 			r1c1: false,
@@ -281,6 +283,7 @@ export function createExcelOptions(host: BackstageHost): ExcelOptions {
 		const { values, changed } = (
 			event as CustomEvent<{ values: OfficeOptionValues; changed: string[] }>
 		).detail;
+		host.recovery?.apply(values, changed);
 		for (const key of DIRECT_KEYS)
 			if (changed.includes(key)) host.setOption(key, String(values[key]));
 		applyDataOptions(values, changed);

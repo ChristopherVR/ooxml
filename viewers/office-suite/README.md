@@ -45,6 +45,8 @@ Profiles are local conveniences, not sign-in. Files stay in the browser's Indexe
 
 The suite uses the editors, so their privacy notes apply. On top of them: the assistant is offline by default and talks to a provider only when the user or the deployment's [`ai-config.json`](../../docs/suite/ai-config.md) selects one; OneDrive is off unless the host configures it; Settings > Fonts chooses Google Fonts (the default), your own font server, or no downloads; and the installed app checks its own origin for updates. Every request is listed in [PRIVACY.md](../../PRIVACY.md#ooxml-office-suite-viewersoffice-suite-the-github-pages-site-and-the-desktop-app).
 
+Word, Excel and Visio keep AutoRecover copies in the profile's local library when enabled in File > Options > Save. Each copy belongs to one library file and stays on this device.
+
 ## License
 
 [Apache-2.0](../../LICENSE).

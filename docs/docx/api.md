@@ -209,8 +209,10 @@ its own storage and is read-only when the provider says it cannot be edited; see
 - A host that removed Save (`customization.capabilities.save: false`) gets neither the `save`
   event nor `storage.save`; Save As (the `export` capability) then only downloads.
 
-Export, Export as text and Print still use the browser. Word has no AutoRecover, so the recovery
-methods of `DocumentStorage` are not used.
+Export, Export as text and Print still use the browser. File > Options > Save enables AutoRecover
+for named documents. Supply `readRecovery`, `writeRecovery`, and `clearRecovery` to keep the
+copies in host storage. Pass `fileName` as the second argument to `editor.load(bytes, fileName)`
+when the host opens the document.
 
 ```ts
 editor.storage = {

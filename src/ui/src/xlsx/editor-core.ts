@@ -1,3 +1,4 @@
+import type { FileRecovery } from '../files/file-recovery';
 import type { CloudFileProvider, DocumentStorage } from 'ooxml-core/embedding';
 /**
  * The editor's state and the `EditorContext` every UI module receives: the workbook and its edit
@@ -78,6 +79,7 @@ export interface ShellHooks {
 export class EditorCore {
 	readonly vba: ProductVba;
 	vbaNotices?: HTMLElement;
+	recovery?: FileRecovery;
 	workbook: Workbook | undefined;
 	session: EditSession | undefined;
 	activeSheet = 0;
@@ -337,6 +339,7 @@ export class EditorCore {
 	): boolean {
 		this.vba.document();
 		this.loading = false;
+		this.recovery?.reset();
 		// The room is bound to the old edit session: leave it, and rejoin below only when the host
 		// asked for sharing declaratively (the `collaboration` property).
 		if (this.collab.suspend() && !this.collab.wanted)
