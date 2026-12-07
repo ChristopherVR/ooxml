@@ -200,7 +200,11 @@ const SLIDE_TOKEN_TO_SUFFIX: Readonly<Record<string, 'Left' | 'Right' | 'Top' | 
  * edge via `transform-origin`), never to Fly.
  */
 function resolveStretchEffect(subtype: string | undefined, isExit: boolean): EffectName {
-	const suffix = subtype ? (SLIDE_TOKEN_TO_SUFFIX[subtype] ?? 'Bottom') : 'Bottom';
+	// `constructor`/`__proto__` from the file are not members of the table.
+	const suffix =
+		subtype && Object.hasOwn(SLIDE_TOKEN_TO_SUFFIX, subtype)
+			? SLIDE_TOKEN_TO_SUFFIX[subtype]
+			: 'Bottom';
 	return isExit ? (`stretchOut${suffix}` as EffectName) : (`stretchIn${suffix}` as EffectName);
 }
 
@@ -279,11 +283,16 @@ export function resolveFilterPresetSubtype(anim: PptxNativeAnimation): number | 
 	if (!filter?.subtype) {
 		return undefined;
 	}
+	// The subtype token is file-supplied; `constructor` is not a direction code.
 	if (filter.family === 'wipe') {
-		return WIPE_FILTER_TOKEN_TO_SUBTYPE[filter.subtype];
+		return Object.hasOwn(WIPE_FILTER_TOKEN_TO_SUBTYPE, filter.subtype)
+			? WIPE_FILTER_TOKEN_TO_SUBTYPE[filter.subtype]
+			: undefined;
 	}
 	if (filter.family === 'barn') {
-		return BARN_FILTER_TOKEN_TO_SUBTYPE[filter.subtype];
+		return Object.hasOwn(BARN_FILTER_TOKEN_TO_SUBTYPE, filter.subtype)
+			? BARN_FILTER_TOKEN_TO_SUBTYPE[filter.subtype]
+			: undefined;
 	}
 	return undefined;
 }

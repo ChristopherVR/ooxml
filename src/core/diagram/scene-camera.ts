@@ -69,9 +69,12 @@ function normalizeZoom(value: number | undefined): number {
 }
 
 function presetPose(preset: string): DiagramScenePresetPose {
-	const fitted = DIAGRAM_SCENE_CAMERA_PRESETS[preset];
+	// Own entries only, so a camera preset named `constructor` is an unknown preset.
+	const fitted = Object.hasOwn(DIAGRAM_SCENE_CAMERA_PRESETS, preset)
+		? DIAGRAM_SCENE_CAMERA_PRESETS[preset]
+		: undefined;
 	if (fitted) return fitted;
-	const legacy = CAMERA_PRESET_MAP[preset];
+	const legacy = Object.hasOwn(CAMERA_PRESET_MAP, preset) ? CAMERA_PRESET_MAP[preset] : undefined;
 	return {
 		lat: legacy?.rotateX ?? 0,
 		lon: legacy?.rotateY ?? 0,

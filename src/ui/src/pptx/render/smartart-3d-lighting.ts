@@ -91,7 +91,8 @@ function srgbChannelToLinear(c: number): number {
 }
 
 function rigTint(rig: string | undefined): [number, number, number] {
-	const reading = rig ? RIG_FACE_READING[rig] : undefined;
+	// Own-property guard (`constructor` is not a table key).
+	const reading = rig && Object.hasOwn(RIG_FACE_READING, rig) ? RIG_FACE_READING[rig] : undefined;
 	if (!reading) {
 		return [1, 1, 1];
 	}

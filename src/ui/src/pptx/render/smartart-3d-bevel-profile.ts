@@ -95,6 +95,8 @@ const PROFILES: Record<string, () => BevelProfilePoint[]> = {
  * `circle` (the ECMA-376 default for an `a:bevelT` without `@prst`).
  */
 export function getSmartArtBevelProfile(profile: string | undefined): BevelProfilePoint[] {
-	const build = (profile && PROFILES[profile]) || PROFILES.circle;
+	// Own-property guard (`constructor` is not a table key).
+	const build =
+		(profile && Object.hasOwn(PROFILES, profile) && PROFILES[profile]) || PROFILES.circle;
 	return build();
 }

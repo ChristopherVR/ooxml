@@ -238,7 +238,9 @@ class FormulaParser {
 	}
 
 	private call(name: string, vars: PptFormulaVars): number | undefined {
-		const fn = FUNCTIONS[name.toLowerCase()];
+		const key = name.toLowerCase();
+		// `constructor`/`__proto__` from the file are not functions of the table.
+		const fn = Object.hasOwn(FUNCTIONS, key) ? FUNCTIONS[key] : undefined;
 		this.consume(); // lparen
 		const args: number[] = [];
 		if (this.peek()?.type !== 'rparen') {

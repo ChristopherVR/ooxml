@@ -201,7 +201,12 @@ export function resolveCssProperties(attrName?: string): string[] {
 	if (!attrName) {
 		return ['color'];
 	}
-	return ATTR_NAME_TO_CSS_PROPERTIES[attrName] ?? ['color'];
+	// `constructor`/`__proto__` from the file are not members of the table.
+	return (
+		(Object.hasOwn(ATTR_NAME_TO_CSS_PROPERTIES, attrName)
+			? ATTR_NAME_TO_CSS_PROPERTIES[attrName]
+			: undefined) ?? ['color']
+	);
 }
 
 /**

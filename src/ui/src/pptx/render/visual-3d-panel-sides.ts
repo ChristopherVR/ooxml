@@ -164,15 +164,22 @@ export function resolvePanelSides(
 	if (!preset) {
 		return undefined;
 	}
-	const isometricSides = MEASURED_ISOMETRIC_PANEL_SIDES[preset];
+	// Own-property guards on all three tables (`constructor` is not a key).
+	const isometricSides = Object.hasOwn(MEASURED_ISOMETRIC_PANEL_SIDES, preset)
+		? MEASURED_ISOMETRIC_PANEL_SIDES[preset]
+		: undefined;
 	if (isometricSides) {
 		return isometricSides;
 	}
 	const obliqueSuffix = getObliqueDirectionSuffix(preset);
 	if (obliqueSuffix !== undefined) {
-		return OBLIQUE_DIRECTION_PANEL_SIDES[obliqueSuffix];
+		return Object.hasOwn(OBLIQUE_DIRECTION_PANEL_SIDES, obliqueSuffix)
+			? OBLIQUE_DIRECTION_PANEL_SIDES[obliqueSuffix]
+			: undefined;
 	}
-	const perspectiveSides = MEASURED_PERSPECTIVE_PANEL_SIDES[preset];
+	const perspectiveSides = Object.hasOwn(MEASURED_PERSPECTIVE_PANEL_SIDES, preset)
+		? MEASURED_PERSPECTIVE_PANEL_SIDES[preset]
+		: undefined;
 	if (perspectiveSides) {
 		return perspectiveSides;
 	}

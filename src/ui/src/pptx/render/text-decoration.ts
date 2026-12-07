@@ -203,7 +203,10 @@ export function resolveUnderlineLineDecoration(
 		out.textDecorationThickness = `${px}px`;
 	}
 	if (underlineLine.prstDash) {
-		const css = UNDERLINE_DASH_TO_CSS[underlineLine.prstDash];
+		// `constructor`/`__proto__` from the file are not members of the table.
+		const css = Object.hasOwn(UNDERLINE_DASH_TO_CSS, underlineLine.prstDash)
+			? UNDERLINE_DASH_TO_CSS[underlineLine.prstDash]
+			: undefined;
 		if (css) {
 			out.textDecorationStyle = css;
 		}

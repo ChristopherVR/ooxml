@@ -168,7 +168,11 @@ const DATE_LETTER = /[yMdEhHs]/;
  * picture, and is case-sensitive. A suffix with other letters (`datetimeFigureOut`) is not one.
  */
 export function ooxmlDateTimeFieldPicture(type: string): string | undefined {
-	const predefined = OOXML_DATETIME_PATTERNS[type.toLowerCase()];
+	// Own entries only, so a field type of `constructor` names no predefined picture.
+	const key = type.toLowerCase();
+	const predefined = Object.hasOwn(OOXML_DATETIME_PATTERNS, key)
+		? OOXML_DATETIME_PATTERNS[key]
+		: undefined;
 	if (predefined !== undefined) {
 		return predefined;
 	}

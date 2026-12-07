@@ -25,7 +25,12 @@ export function tableSchemeColor(
 	key: string,
 ): string | undefined {
 	const scheme = colorScheme as unknown as Record<string, string | undefined>;
-	return scheme[key] ?? scheme[SCHEME_ALIASES[key] ?? ''];
+	// A key from the file reads own entries only, so `constructor` is unknown.
+	const own = (name: string): string | undefined =>
+		Object.hasOwn(scheme, name) ? scheme[name] : undefined;
+	return (
+		own(key) ?? (Object.hasOwn(SCHEME_ALIASES, key) ? own(SCHEME_ALIASES[key] ?? '') : undefined)
+	);
 }
 
 const SECTION_FILL_KEYS = [

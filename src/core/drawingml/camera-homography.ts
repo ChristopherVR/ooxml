@@ -184,7 +184,8 @@ export function getCameraHomography(preset: string | undefined): Homography3 | u
 	if (IDENTITY_HOMOGRAPHY_PRESETS.has(preset)) {
 		return IDENTITY_H;
 	}
-	return CAMERA_HOMOGRAPHY_MAP[preset];
+	// Own entries only, so a preset named `constructor` has no homography.
+	return Object.hasOwn(CAMERA_HOMOGRAPHY_MAP, preset) ? CAMERA_HOMOGRAPHY_MAP[preset] : undefined;
 }
 
 /**

@@ -86,7 +86,8 @@ export function normalizeStrokeDashType(
 		sysdashdotdot: 'sysDashDotDot',
 		custom: 'custom',
 	};
-	return dashMap[normalized];
+	// `constructor`/`__proto__` from the file are not members of the table.
+	return Object.hasOwn(dashMap, normalized) ? dashMap[normalized] : undefined;
 }
 
 /**

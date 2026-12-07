@@ -87,7 +87,11 @@ export function resolveTextOutlineDashCss(
 	fillColor: string | undefined,
 ): TextOutlineDashCss | undefined {
 	const width = s.textOutlineWidth;
-	const pattern = s.textOutlineDash ? DASH_PATTERNS[s.textOutlineDash] : undefined;
+	// `constructor`/`__proto__` from the file are not members of the table.
+	const pattern =
+		s.textOutlineDash && Object.hasOwn(DASH_PATTERNS, s.textOutlineDash)
+			? DASH_PATTERNS[s.textOutlineDash]
+			: undefined;
 	if (!width || width <= 0 || !pattern) {
 		return undefined;
 	}
