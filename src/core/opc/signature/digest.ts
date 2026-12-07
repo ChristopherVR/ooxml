@@ -20,7 +20,10 @@ export async function computeDigestBase64(
 	content: Uint8Array,
 	digestAlgorithmUri: string,
 ): Promise<string | undefined> {
-	const webCryptoAlgo = DIGEST_ALGORITHM_TO_WEB_CRYPTO[digestAlgorithmUri];
+	// An Algorithm attribute of constructor or __proto__ is unsupported, not a function.
+	const webCryptoAlgo = Object.hasOwn(DIGEST_ALGORITHM_TO_WEB_CRYPTO, digestAlgorithmUri)
+		? DIGEST_ALGORITHM_TO_WEB_CRYPTO[digestAlgorithmUri]
+		: undefined;
 	if (!webCryptoAlgo) {
 		return undefined;
 	}
