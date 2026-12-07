@@ -7,6 +7,7 @@ import { assertInsertFits } from './insert-guard';
 import { type Axis, type AxisShift, shiftRange } from './range-math';
 import { rewriteFormulas } from './shift-formulas';
 import { rebaseRulesForDeletion } from './shift-rule-anchors';
+import { sweepingSlicers } from '../slicer/kept';
 import { shiftSheetContent } from './shift-sheet';
 
 /** Validates an inclusive axis span before opening an edit transaction. */
@@ -77,11 +78,17 @@ function shiftAxis(
 	ctx.run(
 		`${insert ? 'Insert' : 'Delete'} ${noun}`,
 		'structure',
-		[{ kind: 'shift', sheet: s, shift }],
-		() => {
-			applyAxisShift(ctx, sheet, shift);
-			if (insert) inheritFormats(sheet, axis, at, count);
-		},
+		// A delete can remove a table or its column and, with it, a slicer;
+		// `meta` restores the slicer book and the shift's own snapshot every sheet's frames.
+		[
+			{ kind: 'shift', sheet: s, shift },
+			...(ctx.workbook.slicers ? [{ kind: 'meta' as const }] : []),
+		],
+		() =>
+			sweepingSlicers(ctx.workbook, () => {
+				applyAxisShift(ctx, sheet, shift);
+				if (insert) inheritFormats(sheet, axis, at, count);
+			}),
 		info,
 	);
 }

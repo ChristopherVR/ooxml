@@ -16,10 +16,18 @@ import { assertInsertFits } from './insert-guard';
 import { writeValue } from './cell-values';
 import { type EditContext, displayText, sheetAt } from './context';
 import type { EditScope } from './history';
+import { sweepingSlicers } from '../slicer/kept';
 import { rewriteFormulas } from './shift-formulas';
 import { shiftSheetContent } from './shift-sheet';
 import { applyTotalsRow, clearRow, rowIsEmpty } from './table-rows';
 import { uniqueHeaders } from './table-header-names';
+
+/** Whether a slicer filters a column of the table (the slicer book exists only then). */
+function tableHasSlicer(workbook: Workbook, tableId: number): boolean {
+	return !!workbook.slicers?.caches.some(
+		(cache) => cache.source.kind === 'table' && cache.source.tableId === tableId,
+	);
+}
 
 /** A table by index in `sheet.tables` or by name (case-insensitive). */
 export type TableRef = number | string;
@@ -208,40 +216,48 @@ export function updateTable(ctx: EditContext, s: number, ref: TableRef, patch: T
 		const problem = validateTableName(workbook, name, current);
 		if (problem) throw new Error(problem);
 	}
-	const wide = renaming || patch.headerRow !== undefined || patch.totalsRow !== undefined;
+	// A slicer of this table can lose its column or its header, and its frame may be drawn on
+	// another sheet, so undo of the step needs the whole workbook.
+	const wide =
+		renaming ||
+		patch.headerRow !== undefined ||
+		patch.totalsRow !== undefined ||
+		((patch.range !== undefined || patch.columns !== undefined) &&
+			tableHasSlicer(workbook, current.id));
 	const scope: EditScope = wide ? { kind: 'workbook' } : { kind: 'sheet', sheet: s };
 	const id = current.id;
 	ctx.run(
 		renaming ? 'Rename table' : 'Table options',
 		'structure',
 		[scope],
-		() => {
-			const table = byId(sheet, id);
-			if (renaming) renameTableIn(workbook, table, name);
-			for (const key of STYLE_KEYS) {
-				if (!(key in patch)) continue;
-				const value = patch[key];
-				if (value === undefined) delete table[key];
-				else (table as unknown as Record<string, unknown>)[key] = value;
-			}
-			if (patch.columns) {
-				const width = table.range.end.col - table.range.start.col + 1;
-				if (patch.columns.length !== width) throw new Error('Give one column per table column.');
-				const before = table.columns;
-				table.columns = structuredClone(patch.columns);
-				// Replacing properties updates the existing columns, not their source identity.
-				for (const [index, column] of table.columns.entries()) {
-					const sourceId = before[index]?.sourceId;
-					if (column.sourceId === undefined && sourceId !== undefined) column.sourceId = sourceId;
-					const filter = before[index]?.filter;
-					if (column.filter === undefined && filter) column.filter = structuredClone(filter);
+		() =>
+			sweepingSlicers(workbook, () => {
+				const table = byId(sheet, id);
+				if (renaming) renameTableIn(workbook, table, name);
+				for (const key of STYLE_KEYS) {
+					if (!(key in patch)) continue;
+					const value = patch[key];
+					if (value === undefined) delete table[key];
+					else (table as unknown as Record<string, unknown>)[key] = value;
 				}
-			}
-			if (patch.headerRow !== undefined) setHeaderRow(workbook, sheet, id, patch.headerRow);
-			if (patch.totalsRow !== undefined) setTotalsRow(workbook, sheet, id, patch.totalsRow);
-			else if (patch.columns && table.totalsRow) applyTotalsRow(sheet, byId(sheet, id));
-			if (patch.range) resizeTableIn(workbook, sheet, id, patch.range);
-		},
+				if (patch.columns) {
+					const width = table.range.end.col - table.range.start.col + 1;
+					if (patch.columns.length !== width) throw new Error('Give one column per table column.');
+					const before = table.columns;
+					table.columns = structuredClone(patch.columns);
+					// Replacing properties updates the existing columns, not their source identity.
+					for (const [index, column] of table.columns.entries()) {
+						const sourceId = before[index]?.sourceId;
+						if (column.sourceId === undefined && sourceId !== undefined) column.sourceId = sourceId;
+						const filter = before[index]?.filter;
+						if (column.filter === undefined && filter) column.filter = structuredClone(filter);
+					}
+				}
+				if (patch.headerRow !== undefined) setHeaderRow(workbook, sheet, id, patch.headerRow);
+				if (patch.totalsRow !== undefined) setTotalsRow(workbook, sheet, id, patch.totalsRow);
+				else if (patch.columns && table.totalsRow) applyTotalsRow(sheet, byId(sheet, id));
+				if (patch.range) resizeTableIn(workbook, sheet, id, patch.range);
+			}),
 		{ sheet: s, ranges: [current.range], structural: true },
 	);
 }
@@ -253,8 +269,9 @@ export function resizeTable(ctx: EditContext, s: number, ref: TableRef, range: C
 	ctx.run(
 		'Resize table',
 		'structure',
-		[{ kind: 'sheet', sheet: s }],
-		() => resizeTableIn(ctx.workbook, sheet, id, range),
+		// See `updateTable`.
+		[tableHasSlicer(ctx.workbook, id) ? { kind: 'workbook' } : { kind: 'sheet', sheet: s }],
+		() => sweepingSlicers(ctx.workbook, () => resizeTableIn(ctx.workbook, sheet, id, range)),
 		{ sheet: s, ranges: [normalizeRange(range)], structural: true },
 	);
 }
@@ -271,44 +288,45 @@ export function convertTableToRange(ctx: EditContext, s: number, ref: TableRef):
 		'Convert to range',
 		'structure',
 		[{ kind: 'workbook' }],
-		() => {
-			const live = byId(sheet, table.id);
-			const base = { table: live, tableSheet: sheet.name };
-			const { start, end } = live.range;
-			const source = `${quoteSheetName(sheet.name)}!${formatRange({ start, end: { ...end, row: end.row - Number(live.totalsRow) } })}`;
-			for (const ws of workbook.sheets)
-				for (const pivot of ws.pivotTables ?? []) {
-					if (pivot.source !== live.name) continue;
-					pivot.source = source;
-					pivot.dirty = true;
-				}
-			for (const ws of workbook.sheets)
-				forEachCell(ws, (cell, row, col) => {
-					if (cell.formula === undefined) return;
-					const inside =
-						ws === sheet &&
-						row >= start.row &&
-						row <= end.row &&
-						col >= start.col &&
-						col <= end.col;
-					cell.formula = structuredToA1(cell.formula, {
-						...base,
-						formulaSheet: ws.name,
-						row,
-						inside,
+		() =>
+			sweepingSlicers(workbook, () => {
+				const live = byId(sheet, table.id);
+				const base = { table: live, tableSheet: sheet.name };
+				const { start, end } = live.range;
+				const source = `${quoteSheetName(sheet.name)}!${formatRange({ start, end: { ...end, row: end.row - Number(live.totalsRow) } })}`;
+				for (const ws of workbook.sheets)
+					for (const pivot of ws.pivotTables ?? []) {
+						if (pivot.source !== live.name) continue;
+						pivot.source = source;
+						pivot.dirty = true;
+					}
+				for (const ws of workbook.sheets)
+					forEachCell(ws, (cell, row, col) => {
+						if (cell.formula === undefined) return;
+						const inside =
+							ws === sheet &&
+							row >= start.row &&
+							row <= end.row &&
+							col >= start.col &&
+							col <= end.col;
+						cell.formula = structuredToA1(cell.formula, {
+							...base,
+							formulaSheet: ws.name,
+							row,
+							inside,
+						});
 					});
-				});
-			rewriteFormulas(workbook, (f, fs) => structuredToA1(f, { ...base, formulaSheet: fs }));
-			for (const ws of workbook.sheets)
-				for (const t of ws.tables)
-					for (const column of t.columns)
-						if (t !== live && column.calculatedColumnFormula)
-							column.calculatedColumnFormula = structuredToA1(column.calculatedColumnFormula, {
-								...base,
-								formulaSheet: ws.name,
-							});
-			sheet.tables = sheet.tables.filter((t) => t.id !== live.id);
-		},
+				rewriteFormulas(workbook, (f, fs) => structuredToA1(f, { ...base, formulaSheet: fs }));
+				for (const ws of workbook.sheets)
+					for (const t of ws.tables)
+						for (const column of t.columns)
+							if (t !== live && column.calculatedColumnFormula)
+								column.calculatedColumnFormula = structuredToA1(column.calculatedColumnFormula, {
+									...base,
+									formulaSheet: ws.name,
+								});
+				sheet.tables = sheet.tables.filter((t) => t.id !== live.id);
+			}),
 		{ sheet: s, ranges: [table.range], structural: true },
 	);
 }

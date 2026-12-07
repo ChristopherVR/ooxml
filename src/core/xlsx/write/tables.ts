@@ -47,6 +47,29 @@ export function resolveTableColumns(
 	return { names, headerText };
 }
 
+/**
+ * The `tableColumn/@id` of each column. A column keeps its own id (`sourceId`, which a slicer
+ * cache names) when it has a unique one, so a column delete or insert does not point a surviving
+ * slicer at the next column after a reload; other columns take the lowest ids still free
+ * (`1, 2, 3, ...` for a table with no ids, as before).
+ */
+function columnIds(table: Table, count: number): number[] {
+	const taken = new Set<number>();
+	const own = Array.from({ length: count }, (_value, index) => {
+		const id = table.columns[index]?.sourceId;
+		if (id === undefined || !Number.isInteger(id) || id < 1 || taken.has(id)) return undefined;
+		taken.add(id);
+		return id;
+	});
+	let next = 1;
+	return own.map((id) => {
+		if (id !== undefined) return id;
+		while (taken.has(next)) next++;
+		taken.add(next);
+		return next;
+	});
+}
+
 export function tableXml(
 	table: Table,
 	id: number,
@@ -65,6 +88,7 @@ export function tableXml(
 			? `<autoFilter ref="${filterRef}">${criteria}${sort}</autoFilter>`
 			: `<autoFilter ref="${filterRef}"/>`
 		: '';
+	const ids = columnIds(table, names.length);
 	const columns = names
 		.map((name, index) => {
 			const column = table.columns[index];
@@ -72,7 +96,7 @@ export function tableXml(
 				? `<calculatedColumnFormula>${escapeText(writeFormulaText(column.calculatedColumnFormula))}</calculatedColumnFormula>`
 				: '';
 			const values = attrs({
-				id: index + 1,
+				id: ids[index],
 				name: xstring(name),
 				totalsRowFunction: table.totalsRow ? column?.totalsRowFunction : undefined,
 				totalsRowLabel: xstring(table.totalsRow ? column?.totalsRowLabel : undefined),

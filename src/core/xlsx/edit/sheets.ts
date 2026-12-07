@@ -11,6 +11,7 @@ import { pivotChartSource } from '../pivot/chart-binding';
 import { applyPivotChartUpdates } from './pivot-chart-updates';
 import { chartKitFor } from '../chart-engine';
 import { copySlicerObjects, uniqueCodeName } from './sheet-copy-objects';
+import { sweepingSlicers } from '../slicer/kept';
 
 function assertUnlocked(workbook: Workbook): void {
 	if (workbook.structureLocked) throw new Error('The workbook structure is protected.');
@@ -85,23 +86,25 @@ export function deleteSheet(ctx: EditContext, index: number): void {
 		'Delete sheet',
 		'sheets',
 		[{ kind: 'workbook' }],
-		() => {
-			for (const pivot of sheet.pivotTables ?? [])
-				applyPivotChartUpdates(
-					workbook,
-					chartKitFor(workbook)?.detachPivotCharts(workbook, sheet.name, pivot.name, index),
-				);
-			const tables = sheet.tables.map((t) => t.name);
-			workbook.sheets.splice(index, 1);
-			remapSheets(workbook, (i) => (i === index ? undefined : i > index ? i - 1 : i));
-			rewriteFormulas(workbook, (formula) => deleteSheetInFormula(formula, sheet.name, tables));
-			if (workbook.activeSheet > index) workbook.activeSheet--;
-			else if (workbook.activeSheet === index)
-				workbook.activeSheet = nearestVisible(
-					workbook,
-					Math.min(index, workbook.sheets.length - 1),
-				);
-		},
+		// Slicers whose table, PivotTable or frame was on the sheet go too.
+		() =>
+			sweepingSlicers(workbook, () => {
+				for (const pivot of sheet.pivotTables ?? [])
+					applyPivotChartUpdates(
+						workbook,
+						chartKitFor(workbook)?.detachPivotCharts(workbook, sheet.name, pivot.name, index),
+					);
+				const tables = sheet.tables.map((t) => t.name);
+				workbook.sheets.splice(index, 1);
+				remapSheets(workbook, (i) => (i === index ? undefined : i > index ? i - 1 : i));
+				rewriteFormulas(workbook, (formula) => deleteSheetInFormula(formula, sheet.name, tables));
+				if (workbook.activeSheet > index) workbook.activeSheet--;
+				else if (workbook.activeSheet === index)
+					workbook.activeSheet = nearestVisible(
+						workbook,
+						Math.min(index, workbook.sheets.length - 1),
+					);
+			}),
 		{ structural: true },
 	);
 }

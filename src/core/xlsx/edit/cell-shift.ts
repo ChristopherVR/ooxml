@@ -10,6 +10,7 @@ import { rebaseRulesForDeletion } from './shift-rule-anchors';
 import { tableReach, tornByBand, widenBandForTables } from './band-guards';
 import { type Band, shiftSheetContent } from './shift-sheet';
 import { deleteColumns, deleteRows, insertColumns, insertRows } from './structure';
+import { sweepingSlicers } from '../slicer/kept';
 
 /**
  * Excel refuses a band shift that reaches a table it cannot move whole (merged ranges crossing the
@@ -84,15 +85,20 @@ function shiftBand(ctx: EditContext, s: number, range: CellRange, direction: Dir
 	ctx.run(
 		`${insert ? 'Insert' : 'Delete'} cells`,
 		'structure',
-		[{ kind: 'shift', sheet: s, shift, band }],
-		() => {
-			rebaseRulesForDeletion(sheet, shift, band);
-			const pristine = capturePristine(sheet, shift, band);
-			rewriteFormulas(ctx.workbook, (formula, formulaSheet) =>
-				shiftFormulaInBand(formula, formulaSheet, sheet.name, shift, band),
-			);
-			shiftSheetContent(sheet, shift, band, pristine);
-		},
+		// See `shiftAxis` in structure.ts: slicers the shift leaves without a column go too.
+		[
+			{ kind: 'shift', sheet: s, shift, band },
+			...(ctx.workbook.slicers ? [{ kind: 'meta' as const }] : []),
+		],
+		() =>
+			sweepingSlicers(ctx.workbook, () => {
+				rebaseRulesForDeletion(sheet, shift, band);
+				const pristine = capturePristine(sheet, shift, band);
+				rewriteFormulas(ctx.workbook, (formula, formulaSheet) =>
+					shiftFormulaInBand(formula, formulaSheet, sheet.name, shift, band),
+				);
+				shiftSheetContent(sheet, shift, band, pristine);
+			}),
 		{ sheet: s, ranges: [r], structural: true },
 	);
 }
