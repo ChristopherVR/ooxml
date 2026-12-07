@@ -42,6 +42,7 @@ export function tabLeaderRun(
 	xPx: number,
 	previousTabStopPx = 0,
 	textScalePercent = 100,
+	characterSpacingPx = 0,
 ): TabLeaderRun | undefined {
 	const character = CHARACTERS[leader];
 	if (!character) return undefined;
@@ -50,13 +51,17 @@ export function tabLeaderRun(
 	// pt) for an 11 pt bold Calibri period, 24.57 at 11.04 pt. Fitted to 977 lines of Calibri,
 	// Arial, Cambria and Times, 8 to 72 pt, regular and bold: 0.459 rounds down, 0.461 up. The
 	// character scale applies before that rounding: 21 units for an 11 pt Times period at 90%.
-	const advance =
-		Math.floor(
+	// The tab's character spacing (`w:spacing`) widens or narrows every cell by itself rounded to
+	// a whole unit: -0.2 pt takes 2 units off, +0.5 pt adds 4 (Calibri, Arial and Times, -1 to +2 pt).
+	const advance = Math.max(
+		1,
+		(Math.floor(
 			measurer.widthOf(character, { ...font, sizePx: wordPdfPx(font.sizePx) }) *
 				(textScalePercent / 100) *
 				UNITS_PER_PX +
 				0.54,
-		) || Math.round(font.sizePx * 1.75);
+		) || Math.round(font.sizePx * 1.75)) + Math.round(characterSpacingPx * UNITS_PER_PX),
+	);
 	// The tab starts at the paragraph's left rounded to the grid plus the text before it, rounded,
 	// and the first cell is the first at or after it (276 lines: Calibri 8 to 24 pt and Arial 10 pt,
 	// 1405 to 1440 twip margins, 0 to 40 twip indents).
