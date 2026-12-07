@@ -94,7 +94,7 @@ export function powerpointPrintPlot(
 	const sideBand = (metrics.legendLabelWidth ?? 0) + (legendAttrs.size ?? 10) * 1.83;
 	const topBand = legend === 't' ? legendBand : legend === 'tr' ? legendBand * 1.5 : 0;
 	const bottomBand = legend === 'b' ? legendBand : legend === 'tr' ? CHART_INSET_PX : 0;
-	const high = valueLabelsAtCategoryHighEnd(model.axes);
+	const high = valueLabelsAtCategoryHighEnd(model.axes, model.horizontal);
 
 	if (metrics.horizontalLabels) {
 		const { categoryWidth, leftValueHalfWidth, rightValueHalfWidth } = metrics.horizontalLabels;
