@@ -15,6 +15,11 @@ const DOUBLE_BYTE_FONTS = new Set([
 	'宋体',
 ]);
 
+/** Whether `name` is one of the double-byte fonts above. */
+export function isDoubleByteFont(name: string | undefined): boolean {
+	return DOUBLE_BYTE_FONTS.has(name?.trim().toLowerCase() ?? '');
+}
+
 /**
  * What each space of a run of two or more spaces measures under
  * `w:balanceSingleByteDoubleByteWidth`: `'average'` for the average character width of the
@@ -33,6 +38,5 @@ export function balancedSpaceWidth(
 ): 'average' | number | undefined {
 	if (!enabled || !docDefaults) return undefined;
 	if (docDefaults.fontTheme?.eastAsia) return 'average';
-	const named = docDefaults.fontFamilyEastAsia?.trim().toLowerCase();
-	return named && DOUBLE_BYTE_FONTS.has(named) ? 0.5 : undefined;
+	return isDoubleByteFont(docDefaults.fontFamilyEastAsia) ? 0.5 : undefined;
 }

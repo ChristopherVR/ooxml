@@ -176,4 +176,20 @@ describe('squeezesSpacesToHalfAverageWidth (#751)', () => {
 			}),
 		).toBe(false);
 	});
+
+	it('also squeezes with a double-byte East Asian font named in the document defaults', () => {
+		// Word 16, no mode: MS Mincho, SimSun and 宋体 squeeze; Arial or an unknown name does not.
+		for (const name of ['MS Mincho', 'SimSun', '宋体'])
+			expect(
+				squeezesSpacesToHalfAverageWidth(legacy, 'compressPunctuation', {
+					fontFamilyEastAsia: name,
+				}),
+			).toBe(true);
+		for (const name of ['Arial', 'Zzyzx Sans'])
+			expect(
+				squeezesSpacesToHalfAverageWidth(legacy, 'compressPunctuation', {
+					fontFamilyEastAsia: name,
+				}),
+			).toBe(false);
+	});
 });
