@@ -48,7 +48,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					just: 'justify',
 					justify: 'justify',
 				};
-				paraAlign = alignMap[pPr['@_algn']] || 'center';
+				// `constructor` / `__proto__` from the file are not alignments.
+				const algn = String(pPr['@_algn']);
+				paraAlign = (Object.hasOwn(alignMap, algn) ? alignMap[algn] : undefined) || 'center';
 				if (!textStyle.align) {
 					textStyle.align = paraAlign;
 				}

@@ -242,7 +242,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 
 		// Look up in theme color map (same mechanism as SmartArt color resolution)
-		const mapped = this.themeColorMap[val];
+		// `constructor` / `__proto__` from the file are not scheme names.
+		const mapped = Object.hasOwn(this.themeColorMap, val) ? this.themeColorMap[val] : undefined;
 		if (mapped) {
 			return mapped.startsWith('#') ? mapped : `#${mapped}`;
 		}

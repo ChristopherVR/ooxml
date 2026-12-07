@@ -64,6 +64,10 @@ export function resolvePath(
 		if (current === null || typeof current !== 'object') {
 			return undefined;
 		}
+		// Own-property read; a token such as `{{#if constructor}}` is a missing key
+		if (!Object.hasOwn(current, part)) {
+			return undefined;
+		}
 		current = (current as Record<string, unknown>)[part];
 	}
 	return current as string | number | boolean | TemplateData | TemplateData[] | undefined;

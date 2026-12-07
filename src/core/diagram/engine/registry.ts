@@ -33,9 +33,11 @@ const POST_ALGORITHMS: Record<string, ArrangeAlgorithm> = {
 
 export const DEFAULT_REGISTRY: LayoutRegistry = {
 	resolve(type: string): ArrangeAlgorithm {
-		return ALGORITHMS[type] ?? arrangeComposite;
+		// `type` is the file-supplied dgm:alg type; only own keys count.
+		return (Object.hasOwn(ALGORITHMS, type) ? ALGORITHMS[type] : undefined) ?? arrangeComposite;
 	},
 	resolvePost(type: string): ArrangeAlgorithm | undefined {
-		return POST_ALGORITHMS[type];
+		// Own keys only, as in `resolve`.
+		return Object.hasOwn(POST_ALGORITHMS, type) ? POST_ALGORITHMS[type] : undefined;
 	},
 };

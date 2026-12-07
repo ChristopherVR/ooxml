@@ -105,8 +105,11 @@ function rebuildContentTypes(zip: JSZip): string {
 
 		// For everything else, ensure the extension has a default
 		const ext = zipPath.split('.').pop()?.toLowerCase();
-		if (ext && EXTENSION_CONTENT_TYPES[ext] && !defaults.has(ext)) {
-			defaults.set(ext, EXTENSION_CONTENT_TYPES[ext]);
+		// Own-property test, an entry named `a.constructor` has no default content type.
+		const contentType =
+			ext && Object.hasOwn(EXTENSION_CONTENT_TYPES, ext) ? EXTENSION_CONTENT_TYPES[ext] : undefined;
+		if (ext && contentType && !defaults.has(ext)) {
+			defaults.set(ext, contentType);
 		}
 	}
 

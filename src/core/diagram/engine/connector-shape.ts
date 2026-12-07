@@ -66,7 +66,10 @@ export function buildConnectorNode(
 		return undefined;
 	}
 	const styleLabel = engineStyleLabel(node);
-	const fills = styleLabel ? roleColors?.[styleLabel]?.fill : undefined;
+	const fills =
+		styleLabel && roleColors && Object.hasOwn(roleColors, styleLabel)
+			? roleColors[styleLabel]?.fill
+			: undefined;
 	const fill =
 		fills && fills.length > 0 ? fills[connectorIndex % fills.length]! : colour(index, palette);
 	const x = transform.x * PX_PER_PT;

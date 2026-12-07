@@ -63,8 +63,9 @@ export async function loadCffMasters(pkg: VisioPackage): Promise<CffMasterSet> {
 	const authored = new Map<CffRole, { id: string; part: string }>();
 	for (const master of children(list, 'Master')) {
 		const id = attribute(master, 'ID');
-		const role =
-			ROLES[(attribute(master, 'NameU') ?? attribute(master, 'Name') ?? '').toLowerCase()];
+		const roleName = (attribute(master, 'NameU') ?? attribute(master, 'Name') ?? '').toLowerCase();
+		// Own keys only; a master named "constructor" must not read Object.prototype.
+		const role = Object.hasOwn(ROLES, roleName) ? ROLES[roleName] : undefined;
 		if (!id) continue;
 		const own = AUTHORED_ROLES.get((attribute(master, 'UniqueID') ?? '').toUpperCase());
 		if (!role && !own) continue;

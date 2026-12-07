@@ -52,7 +52,8 @@ export function parseAlignmentAttr(algn: string | undefined): TextStyle['align']
 	if (!algn) {
 		return undefined;
 	}
-	return ALIGN_MAP[algn] || undefined;
+	// Own-property guard, `algn="constructor"` is no alignment.
+	return (Object.hasOwn(ALIGN_MAP, algn) ? ALIGN_MAP[algn] : undefined) || undefined;
 }
 
 /**

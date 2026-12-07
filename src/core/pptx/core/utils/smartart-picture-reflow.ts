@@ -29,10 +29,16 @@ export function reflowSmartArtPictures(
 		scheme: data.pictureScheme,
 	});
 	if (preview.mode !== 'interpreted' || !preview.drawing) return undefined;
+	// Own-property reads, a schemeClr / image part named `constructor` is unknown.
+	const schemeColor = (name: string): string | undefined =>
+		data.pictureScheme && Object.hasOwn(data.pictureScheme, name)
+			? data.pictureScheme[name]
+			: undefined;
+	const pictureUrls = data.pictureUrls ?? {};
+	const pictureSizes = data.pictureSizes ?? {};
 	return preview.drawing.shapes.map((shape) => {
 		const view = resolveDiagramDrawingShape(shape, {
-			resolveColor: (color) =>
-				resolveDrawingColor(color, { scheme: (name) => data.pictureScheme?.[name] }),
+			resolveColor: (color) => resolveDrawingColor(color, { scheme: schemeColor }),
 		});
 		// A generated layout carries its caption on the flat `text` summary, not on a cached
 		// `dsp:txBody`, so the resolved view has no text until it is copied over.
@@ -44,7 +50,7 @@ export function reflowSmartArtPictures(
 			if (run?.bold !== undefined) view.fontWeight = run.bold ? 700 : 400;
 			if (run?.italic !== undefined) view.fontStyle = run.italic ? 'italic' : 'normal';
 			const color = run?.color
-				? resolveDrawingColor(run.color, { scheme: (name) => data.pictureScheme?.[name] })
+				? resolveDrawingColor(run.color, { scheme: schemeColor })
 				: undefined;
 			if (color) view.fontColor = color.hex;
 			if (shape.text.anchor) view.textVerticalAnchor = shape.text.anchor;
@@ -52,11 +58,17 @@ export function reflowSmartArtPictures(
 		if (shape.sourceStyleLabel) view.styleLabel = shape.sourceStyleLabel;
 		if (shape.sourceNodeId) view.id = `sa-interp-${shape.sourceNodeId}`;
 		if (view.pictureFill?.relId) {
-			const part = source.pictureParts?.[view.pictureFill.relId];
-			if (part && data.pictureUrls?.[part]) view.fillImageUrl = data.pictureUrls[part];
-			if (part && data.pictureSizes?.[part]) {
-				view.fillImageWidth = data.pictureSizes[part].width;
-				view.fillImageHeight = data.pictureSizes[part].height;
+			const { relId } = view.pictureFill;
+			const part =
+				source.pictureParts && Object.hasOwn(source.pictureParts, relId)
+					? source.pictureParts[relId]
+					: undefined;
+			if (part && Object.hasOwn(pictureUrls, part) && pictureUrls[part]) {
+				view.fillImageUrl = pictureUrls[part];
+			}
+			if (part && Object.hasOwn(pictureSizes, part) && pictureSizes[part]) {
+				view.fillImageWidth = pictureSizes[part].width;
+				view.fillImageHeight = pictureSizes[part].height;
 			}
 		}
 		return view;

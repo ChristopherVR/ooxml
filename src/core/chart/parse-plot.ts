@@ -108,7 +108,10 @@ function customSplit(
 }
 
 function parseGroup(context: ChartParseContext, element: XmlElement): ChartPlotGroup {
-	const { kind, is3D } = CHART_GROUP_ELEMENTS[element.localName] ?? { kind: 'bar', is3D: false };
+	// Own entries only, so a plot-area child named `constructor` is not a group.
+	const { kind, is3D } = Object.hasOwn(CHART_GROUP_ELEMENTS, element.localName)
+		? CHART_GROUP_ELEMENTS[element.localName]!
+		: { kind: 'bar' as const, is3D: false };
 	reportUnmodelled(context, element, GROUP);
 	const number = (local: string) => cNumber(context, element, local);
 	const flag = (local: string) => cBool(context, element, local);
@@ -280,11 +283,14 @@ export function parsePlotArea(
 	}
 	const handled = new Set(PLOT_AREA);
 	for (const child of elements(element)) {
-		if (CHART_GROUP_ELEMENTS[child.localName]) {
+		// Own entries only; `<c:constructor/>` is an unknown element, not a group or axis.
+		if (Object.hasOwn(CHART_GROUP_ELEMENTS, child.localName)) {
 			plotArea.groups.push(parseGroup(context, child));
 			handled.add(child.localName);
 		}
-		const axis = AXIS_ELEMENTS[child.localName];
+		const axis = Object.hasOwn(AXIS_ELEMENTS, child.localName)
+			? AXIS_ELEMENTS[child.localName]
+			: undefined;
 		if (axis) {
 			plotArea.axes.push(parseAxis(context, child, axis));
 			handled.add(child.localName);

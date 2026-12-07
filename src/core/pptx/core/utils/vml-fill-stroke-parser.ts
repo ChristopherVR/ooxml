@@ -104,7 +104,8 @@ function mapVmlArrowType(
 		diamond: 'diamond',
 		oval: 'oval',
 	};
-	return map[vmlType] || 'triangle';
+	// Own-property guard, `startarrow="constructor"` is the default arrow.
+	return (Object.hasOwn(map, vmlType) ? map[vmlType] : undefined) || 'triangle';
 }
 
 /**
@@ -157,7 +158,8 @@ export function extractVmlStroke(node: XmlObject): Partial<ShapeStyle> {
 				shortdashdot: 'dashDot',
 				shortdashdotdot: 'sysDashDotDot',
 			};
-			style.strokeDash = dashMap[dashStyle];
+			// Own-property guard, `dashstyle="constructor"` is no dash.
+			style.strokeDash = Object.hasOwn(dashMap, dashStyle) ? dashMap[dashStyle] : undefined;
 		}
 
 		// Opacity

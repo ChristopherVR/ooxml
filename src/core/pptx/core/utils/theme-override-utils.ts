@@ -116,7 +116,12 @@ export function mergeThemeColorOverride(
 
 	// For each override entry, resolve the target slot to a colour.
 	for (const [alias, targetSlot] of Object.entries(override)) {
-		const resolvedColor = slotLookup[targetSlot] ?? base[targetSlot as keyof PptxThemeColorScheme];
+		// Own-property guards, `bg1="constructor"` is not a theme slot.
+		const resolvedColor =
+			(Object.hasOwn(slotLookup, targetSlot) ? slotLookup[targetSlot] : undefined) ??
+			(Object.hasOwn(base, targetSlot)
+				? base[targetSlot as keyof PptxThemeColorScheme]
+				: undefined);
 		if (!resolvedColor) {
 			continue;
 		}

@@ -50,10 +50,12 @@ export function themeArrow(
 		side === 'Begin' ? 'headEnd' : 'tailEnd',
 	)[0];
 	if (!end) return { code: 0, size: 2 };
-	const code = ARROW_CODES[end.getAttribute('type') ?? 'none'];
-	return code === undefined
-		? undefined
-		: { code, size: ARROW_SIZES[end.getAttribute('w') ?? 'med'] ?? 2 };
+	// Own keys only; a type or width like "constructor" must not read Object.prototype.
+	const endType = end.getAttribute('type') ?? 'none';
+	const endWidth = end.getAttribute('w') ?? 'med';
+	const code = Object.hasOwn(ARROW_CODES, endType) ? ARROW_CODES[endType] : undefined;
+	const size = Object.hasOwn(ARROW_SIZES, endWidth) ? ARROW_SIZES[endWidth] : undefined;
+	return code === undefined ? undefined : { code, size: size ?? 2 };
 }
 
 /** Report only a selected nonempty effect style when the shape requests themed effects. */

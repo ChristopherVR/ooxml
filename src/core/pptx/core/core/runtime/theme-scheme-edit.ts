@@ -125,7 +125,8 @@ export function applyColorSchemeToMap(
 	}
 	for (const [alias, defaultTarget] of Object.entries(DEFAULT_CLR_MAP_ALIASES)) {
 		const target = clrMap?.[alias] ?? defaultTarget;
-		const resolved = map[target];
+		// Own-property read; a clrMap value such as `constructor` is not a slot
+		const resolved = Object.hasOwn(map, target) ? map[target] : undefined;
 		if (resolved !== undefined) {
 			map[alias] = resolved;
 		}

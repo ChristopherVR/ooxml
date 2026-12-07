@@ -101,4 +101,7 @@ const SWAP: Readonly<Record<string, string>> = { b: 'l', l: 'b', t: 'r', r: 't' 
 
 /** The position an axis takes when a chart turns between vertical and horizontal bars. */
 export const rotatedAxisPosition = (position: string | undefined): string | undefined =>
-	position === undefined ? undefined : (SWAP[position] ?? position);
+	// Own entries only, so an `axPos` of `constructor` stays as written.
+	position === undefined
+		? undefined
+		: ((Object.hasOwn(SWAP, position) ? SWAP[position] : undefined) ?? position);

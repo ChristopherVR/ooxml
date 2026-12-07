@@ -77,7 +77,8 @@ const OFFICE_EXTENSIONS: Record<string, OfficeKind> = {
 /** Which Office viewer opens a file, from its name (the extension wins over the MIME type). */
 export function detectOfficeKind(name: string, mime?: string): OfficeKind {
 	const ext = name.split('.').pop()?.toLowerCase() ?? '';
-	const byExt = OFFICE_EXTENSIONS[ext];
+	// A file named x.constructor must not read Object.prototype.
+	const byExt = Object.hasOwn(OFFICE_EXTENSIONS, ext) ? OFFICE_EXTENSIONS[ext] : undefined;
 	if (byExt) return byExt;
 	const m = mime?.toLowerCase() ?? '';
 	if (m.includes('wordprocessingml')) return 'docx';

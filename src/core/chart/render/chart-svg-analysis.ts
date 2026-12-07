@@ -27,7 +27,9 @@ const DASHES: Readonly<Record<string, readonly number[]>> = {
 const CAP = 4;
 
 export function strokeAttributes(stroke: ChartStrokeView): string {
-	const pattern = stroke.dash ? DASHES[stroke.dash] : undefined;
+	// Own presets only, so a file's `constructor` is an unknown dash.
+	const pattern =
+		stroke.dash && Object.hasOwn(DASHES, stroke.dash) ? DASHES[stroke.dash] : undefined;
 	const dash = pattern
 		? ` stroke-dasharray="${pattern.map((step) => n(step * stroke.width)).join(' ')}"`
 		: '';

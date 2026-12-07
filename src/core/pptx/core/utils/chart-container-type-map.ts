@@ -37,12 +37,16 @@ const CONTAINER_LOCAL_NAME_TO_TYPE: Record<string, PptxChartType> = {
  * recognised chart-type container.
  */
 export function chartContainerLocalNameToType(localName: string): PptxChartType | undefined {
-	return CONTAINER_LOCAL_NAME_TO_TYPE[localName];
+	// Own-property guard, `constructor` is not a chart type.
+	return Object.hasOwn(CONTAINER_LOCAL_NAME_TO_TYPE, localName)
+		? CONTAINER_LOCAL_NAME_TO_TYPE[localName]
+		: undefined;
 }
 
 /** Whether a local name is a recognised `c:*Chart` container. */
 export function isChartTypeContainerLocalName(localName: string): boolean {
-	return localName in CONTAINER_LOCAL_NAME_TO_TYPE;
+	// Own-property test, same table as above.
+	return Object.hasOwn(CONTAINER_LOCAL_NAME_TO_TYPE, localName);
 }
 
 /**

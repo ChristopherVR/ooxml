@@ -56,7 +56,8 @@ export function cropShapeForPresetGeometry(preset: string | undefined): PptxCrop
 			break;
 	}
 	const lower = preset.trim().toLowerCase();
-	if (lower in RECT_FOLDED_PRESETS) {
+	// Own-property test, `prst="constructor"` is not a folded preset.
+	if (Object.hasOwn(RECT_FOLDED_PRESETS, lower)) {
 		return RECT_FOLDED_PRESETS[lower];
 	}
 	// Any star preset (`star4`, `star5`, `star6`, ...) is "star" in the gallery.

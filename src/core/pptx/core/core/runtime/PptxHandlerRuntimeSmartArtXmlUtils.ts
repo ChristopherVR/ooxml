@@ -326,7 +326,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (val.length === 0) {
 			return undefined;
 		}
-		const mapped = this.themeColorMap[val];
+		// `constructor` / `__proto__` from the file are not scheme names.
+		const mapped = Object.hasOwn(this.themeColorMap, val) ? this.themeColorMap[val] : undefined;
 		if (mapped) {
 			return mapped.startsWith('#') ? mapped : `#${mapped}`;
 		}

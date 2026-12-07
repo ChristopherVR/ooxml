@@ -39,7 +39,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		for (const key of Object.keys(plotArea)) {
 			const localName = this.compatibilityService.getXmlLocalName(key);
-			const mapped = chartElementMap[localName];
+			// A plotArea child named `constructor` is not a chart type.
+			const mapped = Object.hasOwn(chartElementMap, localName)
+				? chartElementMap[localName]
+				: undefined;
 			if (mapped) {
 				matchedKeys.push(localName);
 			}

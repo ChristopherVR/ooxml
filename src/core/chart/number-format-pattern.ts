@@ -92,7 +92,9 @@ export function parsePattern(code: string): Pattern | undefined {
 			// rendered text (the number itself is unaffected either way).
 			const close = code.indexOf(']', i);
 			const token = code.slice(i + 1, close === -1 ? code.length : close);
-			const named = NAMED_FORMAT_COLORS[token.trim().toLowerCase()];
+			// Own entries only, so `[constructor]` is an unknown colour token.
+			const key = token.trim().toLowerCase();
+			const named = Object.hasOwn(NAMED_FORMAT_COLORS, key) ? NAMED_FORMAT_COLORS[key] : undefined;
 			if (named && color === undefined) {
 				color = named;
 			}

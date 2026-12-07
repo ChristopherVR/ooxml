@@ -56,7 +56,11 @@ function parseValueColorPositions(
 ): PptxCxValueColorPosition[] | undefined {
 	const positions: PptxCxValueColorPosition[] = [];
 	for (const posNode of xmlLookup.getChildrenArrayByLocalName(node, 'pos')) {
-		const kind = POSITION_KIND_MAP[String(posNode['@_type'] ?? '').trim()];
+		const typeName = String(posNode['@_type'] ?? '').trim();
+		// Own-property guard, `type="constructor"` is not a position kind.
+		const kind = Object.hasOwn(POSITION_KIND_MAP, typeName)
+			? POSITION_KIND_MAP[typeName]
+			: undefined;
 		if (!kind) {
 			continue;
 		}

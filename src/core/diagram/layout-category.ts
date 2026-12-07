@@ -37,7 +37,9 @@ export function resolveDiagramLayoutCategory(
 	categories: readonly string[],
 ): DiagramLayoutType | undefined {
 	for (const category of categories) {
-		const family = CATEGORY_FAMILY[category.trim().toLowerCase()];
+		// The category is file-supplied; only own keys name a family.
+		const key = category.trim().toLowerCase();
+		const family = Object.hasOwn(CATEGORY_FAMILY, key) ? CATEGORY_FAMILY[key] : undefined;
 		if (family) return family;
 	}
 	const lowerId = uniqueId.toLowerCase();
