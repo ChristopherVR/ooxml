@@ -3,7 +3,8 @@
 	inset: 0;
 	z-index: 2147483647;
 }
-.dve-frame[data-focus-view] > :is(.dve-ribbon, .dve-titlebar, .dve-status, .dve-search-panel) {
+.dve-frame[data-focus-view]
+	> :is(.dve-ribbon, .dve-titlebar, [data-quick-access-row], .dve-status, .dve-search-panel) {
 	display: none !important;
 }
 .dve-frame[data-focus-view] > .dve-body > :not(.dve-canvas) {

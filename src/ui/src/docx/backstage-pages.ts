@@ -11,6 +11,7 @@ import type { CloudFileProvider, CloudOpenedFile } from 'ooxml-core/embedding';
 import type { EditorLocale } from './localization';
 import { renderOpenPlaces } from './backstage-open';
 import { signaturePanel } from '../notices/signature-chrome';
+import type { QuickAccessPreferences } from '../chrome/quick-access';
 
 /** What the File view needs from the editor; every value is read when a page opens. */
 export interface BackstageHandlers {
@@ -26,6 +27,8 @@ export interface BackstageHandlers {
 	};
 	options(): BackstageOptions;
 	setOption(key: BackstageOptionKey, value: string): void;
+	quickAccess?: QuickAccessPreferences;
+	refreshQuickAccess?(): void;
 	/** Sets a document property (title, author, tags...); an empty value clears it. */
 	setProperty(key: (typeof PROPERTY_FIELDS)[number], value: string): void;
 	/** The ribbon element, for listing its commands on Customize Ribbon. */

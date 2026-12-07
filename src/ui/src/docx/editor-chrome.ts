@@ -35,6 +35,7 @@ import {
 import { saveProgressLabel } from '../files/save-progress-label';
 import { createSignatureChrome, type SignatureChrome } from '../notices/signature-chrome';
 import { createTitleBar, type SaveState, type TitleBar } from './title-bar';
+import { createQuickAccessPreferences } from '../chrome/quick-access';
 import type { EditorPdfOptions } from './pdf/editor-pdf';
 import type { PdfOptionsDialog } from './pdf/pdf-options-dialog';
 import type { PdfOptionsContext } from './pdf/pdf-options-form';
@@ -109,11 +110,19 @@ export class EditorChrome {
 	private state: SaveState = 'saved';
 
 	constructor(private readonly host: ChromeHost) {
-		this.titleBar = createTitleBar({
-			fileCommand: (command) => void this.run(command),
-			history: (key) => host.history(key),
-			ribbon: () => host.ribbon(),
-		});
+		const quickAccess = createQuickAccessPreferences(
+			host.element.ownerDocument,
+			'docx',
+			(command) => command.kind === 'file' && host.customization().fileCommands.has(command.id),
+		);
+		this.titleBar = createTitleBar(
+			{
+				fileCommand: (command) => void this.run(command),
+				history: (key) => host.history(key),
+				ribbon: () => host.ribbon(),
+			},
+			quickAccess,
+		);
 		this.ribbonActions = createRibbonActions({
 			setReadOnly: (readOnly) => host.setReadOnly(readOnly),
 			toggleComments: () => host.toggleComments(),
@@ -132,6 +141,8 @@ export class EditorChrome {
 			...(host.recovery ? { recovery: host.recovery } : {}),
 			options: () => host.options(),
 			setOption: (key, value) => host.setOption(key, value),
+			quickAccess,
+			refreshQuickAccess: () => this.titleBar.relocalize(),
 			setProperty: (key, value) => {
 				const model = host.model();
 				if ((model.properties?.[key] ?? '') === value) return;
@@ -186,7 +197,7 @@ export class EditorChrome {
 		this.ribbon = ribbon as RibbonElement;
 		// Editing mode, Comments and Share at the right end of the tab row, as in Word.
 		ribbon.append(this.ribbonActions.element);
-		ribbon.after(this.signatures.notice);
+		ribbon.after(this.titleBar.quickAccessRow, this.signatures.notice);
 		// The File button belongs to the shared ribbon; it asks for the File view with this event.
 		ribbon.addEventListener('office-ribbon-file', () => this.backstage.open('home'));
 		// Share opens the dialog every product uses, unless a host takes the `share` command.
@@ -257,7 +268,7 @@ export class EditorChrome {
 		this.backstage.refresh();
 		this.statusBar.setNotesAvailable(!resolved.fileHidden);
 		this.signatures.setActivatable(!resolved.fileHidden);
-		this.titleBar.setHiddenCommands(resolved.fileCommands);
+		this.titleBar.relocalize();
 		this.ribbonActions.element.noShare = resolved.fileCommands.has('share');
 	}
 

@@ -1,10 +1,10 @@
 import { html, type TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
+import { orderedList, type OrderedListLabels } from './options-ordered-list';
 
 /**
- * The control rows of the shared File > Options dialog: toggle, select, number and text, each a
- * `label` row (label start, control end) in the PowerPoint arrangement. Pure templates over a
- * draft record, so the dialog element stays about state and layout.
+ * The controls of the shared File > Options dialog. Pure templates over a draft record, so the
+ * dialog element stays about state and layout.
  */
 export type OfficeOptionValue = boolean | number | string;
 export type OfficeOptionValues = Record<string, OfficeOptionValue>;
@@ -32,7 +32,12 @@ export type OfficeOptionControl =
 	| (OptionBase & { kind: 'toggle' })
 	| (OptionBase & { kind: 'select'; choices: readonly OfficeOptionChoice[] })
 	| (OptionBase & { kind: 'number'; min: number; max: number; step?: number; unit?: string })
-	| (OptionBase & { kind: 'text'; maxLength?: number });
+	| (OptionBase & { kind: 'text'; maxLength?: number })
+	| (OptionBase & {
+			kind: 'ordered-list';
+			/** The draft stores a comma-separated list of unique, comma-free choice values. */
+			choices: readonly OfficeOptionChoice[];
+	  } & OrderedListLabels);
 
 /** Clamp a number edit into range; `undefined` when it is not a finite number. */
 export function clampOptionNumber(raw: string, min: number, max: number): number | undefined {
@@ -53,6 +58,7 @@ export function optionRow(host: OptionRowHost, control: OfficeOptionControl): Te
 	const locked =
 		Boolean(control.disabled) || (control.enabledBy && draft[control.enabledBy] !== true);
 	const disabled = Boolean(locked);
+	if (control.kind === 'ordered-list') return orderedList(host, control, disabled);
 	const info = control.info
 		? html`<span class="info" title=${control.info} role="img" aria-label=${control.info}>i</span>`
 		: '';

@@ -199,7 +199,8 @@ input[type='checkbox']:focus-visible {
 	justify-content: flex-end;
 	gap: var(--office-space-2);
 }
-.actions button {
+.actions button,
+.ordered-list button {
 	min-width: var(--office-dialog-button-min-width);
 	min-height: var(--office-control-height-md);
 	padding: 0 var(--office-space-3);
@@ -211,8 +212,40 @@ input[type='checkbox']:focus-visible {
 	font-size: var(--office-font-size-sm);
 	cursor: pointer;
 }
-.actions button:hover {
+.actions button:hover,
+.ordered-list button:hover:not(:disabled, [aria-disabled='true']) {
 	background: var(--office-selected);
+}
+.ordered-list ol {
+	margin: var(--office-space-2) 0 0;
+	padding: 0;
+	list-style: none;
+}
+.ordered-list li {
+	display: flex;
+	align-items: center;
+	gap: var(--office-space-1);
+	padding: var(--office-space-0) 0;
+}
+.ordered-list li span,
+.ordered-list-add label {
+	flex: 1;
+}
+.ordered-list-add {
+	flex-wrap: wrap;
+	cursor: auto;
+}
+.ordered-list li button {
+	min-width: var(--office-control-height-md);
+	padding: 0 var(--office-space-1);
+}
+.ordered-list button:is(:disabled, [aria-disabled='true']) {
+	opacity: 0.55;
+	cursor: default;
+}
+.ordered-list button:focus-visible {
+	outline: var(--office-focus-width) solid var(--office-ring);
+	outline-offset: var(--office-focus-offset);
 }
 .actions .primary {
 	border-color: var(--office-accent);
@@ -234,8 +267,12 @@ input[type='checkbox']:focus-visible {
 		border-bottom: var(--office-border-width) solid var(--office-border);
 	}
 	nav button,
-	.actions button {
+	.actions button,
+	.ordered-list button {
 		min-height: var(--office-target-size-touch);
+	}
+	.ordered-list li button {
+		min-width: var(--office-target-size-touch);
 	}
 	.row {
 		min-height: var(--office-target-size-touch);

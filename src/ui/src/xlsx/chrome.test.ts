@@ -127,7 +127,7 @@ describe('title bar', () => {
 		const undo = spyCommand('edit.undo');
 		core.commands.register(undo);
 		const bar = createTitleBar(core.ctx, {
-			save: () => undefined,
+			fileCommand: () => undefined,
 			isHidden: () => false,
 			revealControl: () => false,
 		});
@@ -158,7 +158,7 @@ describe('title bar', () => {
 		const undo = spyCommand('edit.undo');
 		core.commands.register(undo);
 		const bar = createTitleBar(core.ctx, {
-			save: () => undefined,
+			fileCommand: () => undefined,
 			isHidden: () => false,
 			revealControl: () => false,
 		});

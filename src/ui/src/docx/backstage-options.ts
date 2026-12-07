@@ -20,6 +20,12 @@ import { renderCustomizeRibbon } from './backstage-customize';
 import { trustCategory } from './backstage-trust';
 import type { BackstageHandlers } from './backstage-pages';
 import {
+	createQuickAccessPreferences,
+	QUICK_ACCESS_DEFAULTS,
+	type QuickAccessPreferences,
+} from '../chrome/quick-access';
+import { quickAccessCategory } from '../dialog/quick-access-options';
+import {
 	DEFAULT_RECIPIENT_DELIMITER,
 	RECIPIENT_DELIMITERS,
 	readRecipientDelimiter,
@@ -83,6 +89,7 @@ export interface WordOptions {
 function wordCategories(
 	context: OptionsContext,
 	current: BackstageOptions,
+	quickAccess: QuickAccessPreferences,
 ): OfficeOptionCategory[] {
 	const { t } = context;
 	const toggle = (key: BackstageOptionKey, label: string) =>
@@ -203,7 +210,7 @@ function wordCategories(
 			sections: [],
 			custom: true,
 		},
-		unavailableCategory(context, 'qat'),
+		quickAccessCategory(t, quickAccess),
 		unavailableCategory(context, 'addins'),
 		current.allowFontDownloads === undefined
 			? unavailableCategory(context, 'trust')
@@ -245,16 +252,28 @@ export function createWordOptions(
 	ribbon.className = 'dve-options-ribbon';
 	element.append(ribbon);
 	const context: OptionsContext = { product: 'Word', t };
+	const quickAccess =
+		handlers.quickAccess ??
+		createQuickAccessPreferences(
+			element.ownerDocument,
+			'docx',
+			(command) => command.kind === 'file' && handlers.customization().fileCommands.has(command.id),
+		);
 	let hiddenOnOpen: readonly string[] = [];
 	const build = () => {
 		const current = handlers.options();
 		element.setAttribute('heading', t('Options'));
 		element.labels = optionsLabels(context);
-		element.categories = wordCategories(context, current);
-		element.values = { ...dialogValues(current), ...handlers.recovery?.options };
+		element.categories = wordCategories(context, current, quickAccess);
+		element.values = {
+			...dialogValues(current),
+			...handlers.recovery?.options,
+			...quickAccess.values,
+		};
 		// Reset reader settings. A font download setting the host decides is outside this reset.
 		element.defaults = {
 			...DEFAULT_RECOVERY_OPTIONS,
+			...QUICK_ACCESS_DEFAULTS,
 			theme: 'auto',
 			recipientCsvDelimiter: DEFAULT_RECIPIENT_DELIMITER,
 			...WORD_PROOFING_DEFAULTS,
@@ -276,6 +295,7 @@ export function createWordOptions(
 		for (const key of KEYS) if (changed.includes(key)) handlers.setOption(key, String(values[key]));
 		if (changed.includes('recipientCsvDelimiter'))
 			writeRecipientDelimiter(values.recipientCsvDelimiter);
+		if (quickAccess.apply(values, changed)) handlers.refreshQuickAccess?.();
 		build();
 	});
 	element.addEventListener('office-options-cancel', () => {

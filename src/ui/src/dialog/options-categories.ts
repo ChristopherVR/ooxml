@@ -25,7 +25,6 @@ export type UnavailableKind =
 	| 'accessibility'
 	| 'advanced'
 	| 'ribbon'
-	| 'qat'
 	| 'addins'
 	| 'trust';
 
@@ -66,12 +65,6 @@ const UNAVAILABLE: Record<UnavailableKind, UnavailableText> = {
 		label: 'Customize Ribbon',
 		description: 'Customize the Ribbon and keyboard shortcuts.',
 		reason: 'Not available yet. The ribbon layout is fixed.',
-	},
-	qat: {
-		id: 'qat',
-		label: 'Quick Access Toolbar',
-		description: 'Customize the Quick Access Toolbar.',
-		reason: 'Not available yet. The Quick Access Toolbar is fixed.',
 	},
 	addins: {
 		id: 'add-ins',

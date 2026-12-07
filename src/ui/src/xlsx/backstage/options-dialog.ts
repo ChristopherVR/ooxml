@@ -14,6 +14,12 @@ import {
 import { ERROR_RULES, type ErrorRule } from 'ooxml-core/xlsx';
 import { auditState, setErrorRules } from 'ooxml-core/xlsx/ui';
 import { DEFAULT_RECOVERY_OPTIONS, recoveryCategory } from '../../files/recovery-options';
+import {
+	createQuickAccessPreferences,
+	QUICK_ACCESS_DEFAULTS,
+	type QuickAccessPreferences,
+} from '../../chrome/quick-access';
+import { quickAccessCategory } from '../../dialog/quick-access-options';
 import { renderCustomizeRibbon } from './options-customize';
 import { renderCustomListsPane } from './options-custom-lists';
 import { FONT_DOWNLOADS_OPTION, trustCategory } from './options-trust';
@@ -66,7 +72,11 @@ export interface ExcelOptions {
 	relocalize(): void;
 }
 
-function excelCategories(context: OptionsContext, host: BackstageHost): OfficeOptionCategory[] {
+function excelCategories(
+	context: OptionsContext,
+	host: BackstageHost,
+	quickAccess: QuickAccessPreferences,
+): OfficeOptionCategory[] {
 	const { t } = context;
 	return [
 		{
@@ -201,7 +211,7 @@ function excelCategories(context: OptionsContext, host: BackstageHost): OfficeOp
 			sections: [],
 			custom: true,
 		},
-		unavailableCategory(context, 'qat'),
+		quickAccessCategory(t, quickAccess),
 		unavailableCategory(context, 'addins'),
 		trustCategory(context, host.options().fontDownloadsLocked === true),
 	];
@@ -252,15 +262,17 @@ export function createExcelOptions(host: BackstageHost): ExcelOptions {
 	advanced.slot = 'pane-advanced';
 	element.append(ribbon, advanced);
 	const context: OptionsContext = { product: 'Excel', t: (text) => ctx.t(text) };
+	const quickAccess = host.quickAccess ?? createQuickAccessPreferences(doc, 'xlsx', () => false);
 	let hiddenOnOpen: readonly string[] = [];
 	const build = () => {
 		element.setAttribute('heading', ctx.t('Options'));
 		element.labels = optionsLabels(context);
-		element.categories = excelCategories(context, host);
-		element.values = { ...dialogValues(host), ...host.recovery?.options };
+		element.categories = excelCategories(context, host, quickAccess);
+		element.values = { ...dialogValues(host), ...host.recovery?.options, ...quickAccess.values };
 		// Reset all options: the automatic theme, automatic calculation and no iteration.
 		element.defaults = {
 			...DEFAULT_RECOVERY_OPTIONS,
+			...QUICK_ACCESS_DEFAULTS,
 			theme: 'auto',
 			calculation: 'automatic',
 			r1c1: false,
@@ -284,6 +296,7 @@ export function createExcelOptions(host: BackstageHost): ExcelOptions {
 			event as CustomEvent<{ values: OfficeOptionValues; changed: string[] }>
 		).detail;
 		host.recovery?.apply(values, changed);
+		if (quickAccess.apply(values, changed)) host.refreshQuickAccess?.();
 		for (const key of DIRECT_KEYS)
 			if (changed.includes(key)) host.setOption(key, String(values[key]));
 		applyDataOptions(values, changed);

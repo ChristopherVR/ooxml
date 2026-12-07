@@ -1,5 +1,7 @@
 import { defineSearchField, defineSwitch, defineTitleBar } from '../controls';
-import type { OfficeTitleBarCommand, OfficeTitleBarState } from '../controls';
+import type { OfficeTitleBarCommand } from '../controls';
+import type { OfficeUiTitleBar } from '../chrome/title-bar';
+import { createQuickAccessToolbar, type QuickAccessPreferences } from '../chrome/quick-access';
 import { translateUiText } from './localization';
 import { inHostHiddenTab } from '../embedding/host-ribbon-tabs';
 import type { FileCommand } from './file-commands';
@@ -16,17 +18,14 @@ export interface TitleBarHandlers {
 
 export interface TitleBar {
 	element: HTMLElement;
+	quickAccessRow: HTMLElement;
 	setFileName(name: string): void;
 	/** `detail` replaces the state's text while saving (the progress of an upload). */
 	setSaveState(state: SaveState, detail?: string): void;
 	setReadOnly(readOnly: boolean): void;
-	/** Quick Access commands (`save`) a host capability removed. */
-	setHiddenCommands(ids: Iterable<string>): void;
 	/** Redraws every label after the editor locale changed. */
 	relocalize(): void;
 }
-
-type TitleBarElement = HTMLElement & { state: OfficeTitleBarState };
 
 const SAVE_STATE_TEXT: Record<SaveState, string> = {
 	saved: 'Saved',
@@ -72,51 +71,49 @@ const TELL_ME_LIMIT = 8;
  * at the right end of the ribbon tab row (ribbon-actions.ts), as in Word 365; the bar's `account`
  * and `collaboration` slots stay free for a host's account and presence.
  */
-export function createTitleBar(handlers: TitleBarHandlers): TitleBar {
+export function createTitleBar(
+	handlers: TitleBarHandlers,
+	preferences: QuickAccessPreferences,
+): TitleBar {
 	// The bar renders a search field and a switch; register them here so this works on every
 	// ooxml-ui release, including ones whose defineTitleBar() does not.
 	defineSearchField();
 	defineSwitch();
 	defineTitleBar();
-	const element = document.createElement('office-ui-title-bar') as TitleBarElement;
+	const element = document.createElement('office-ui-title-bar') as OfficeUiTitleBar;
 	element.className = 'dve-titlebar';
 	element.setAttribute('mobile-quick-access', '');
 	// A host that draws its own document bar hides this one: `docx-editor::part(title-bar)`.
 	element.setAttribute('part', 'title-bar');
+	const toolbar = createQuickAccessToolbar({
+		titleBar: element,
+		preferences,
+		run(command) {
+			if (command.kind === 'history') handlers.history(command.id);
+			else handlers.fileCommand(command.id);
+		},
+	});
 
 	const model = {
 		fileName: '',
 		saveState: 'saved' as SaveState,
 		saveDetail: undefined as string | undefined,
 		readOnly: false,
-		hidden: new Set<string>() as ReadonlySet<string>,
 	};
 	/** The "Tell me" matches of the last query, by the id the bar reports back. */
 	let found = new Map<string, HTMLElement>();
 
 	const render = () => {
 		const t = (text: string) => translateUiText(element, text);
-		const quick = (id: string, icon: string, label: string, disabled = false) => ({
-			id,
-			icon,
-			label: t(label),
-			title: t(label),
-			disabled,
-		});
 		const prompt = t('Tell me what you want to do');
 		element.state = {
 			appMark: 'W',
 			fileName: model.fileName,
 			status: model.saveDetail ?? t(SAVE_STATE_TEXT[model.saveState]),
 			tone: model.saveState === 'saving' ? 'saving' : 'idle',
-			quickAccess: {
-				label: t('Quick access'),
-				items: [
-					quick('save', 'save', 'Save'),
-					quick('undo', 'undo', 'Undo', model.readOnly),
-					quick('redo', 'redo', 'Redo', model.readOnly),
-				].filter((item) => !model.hidden.has(item.id)),
-			},
+			quickAccess: toolbar.render(t, (command) => ({
+				disabled: command.kind === 'history' && model.readOnly,
+			})),
 			search: {
 				placeholder: prompt,
 				label: prompt,
@@ -141,11 +138,6 @@ export function createTitleBar(handlers: TitleBarHandlers): TitleBar {
 		};
 	};
 
-	element.addEventListener('office-command', (event) => {
-		const { command } = (event as CustomEvent<{ command: string }>).detail;
-		if (command === 'save') handlers.fileCommand('save');
-		else if (command === 'undo' || command === 'redo') handlers.history(command);
-	});
 	element.addEventListener('office-command-search', (event) => {
 		const { command } = (event as CustomEvent<{ command?: string }>).detail;
 		const control = command ? found.get(command) : undefined;
@@ -156,6 +148,7 @@ export function createTitleBar(handlers: TitleBarHandlers): TitleBar {
 	render();
 	return {
 		element,
+		quickAccessRow: toolbar.row,
 		setFileName(value) {
 			model.fileName = value;
 			render();
@@ -167,10 +160,6 @@ export function createTitleBar(handlers: TitleBarHandlers): TitleBar {
 		},
 		setReadOnly(readOnly) {
 			model.readOnly = readOnly;
-			render();
-		},
-		setHiddenCommands(ids) {
-			model.hidden = new Set(ids);
 			render();
 		},
 		relocalize: render,

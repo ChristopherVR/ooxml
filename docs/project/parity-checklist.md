@@ -1065,6 +1065,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** Insert Symbol replaces the editing selection or inserts at the cell's text caret.
 - [x] **P1** Wide folded ribbon groups scroll within the phone screen. Save, Undo and Redo
       stay available in the compact Quick Access Toolbar.
+- [x] **P2** File > Options > Quick Access Toolbar saves command selection and order, visibility,
+      labels and placement above or below the ribbon on this device.
 - [x] **P1** Page Layout: Scale to Fit (width, height, scale), Print Titles, a sheet background
       (drawn behind the cells, never printed) and Arrange (order, Selection Pane, align, group of
       shapes, rotate, flip, hide) (`xlsx/edit/arrange-drawings.test.ts`,
@@ -2067,7 +2069,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `autocorrect-plugin.test.ts`). User-editable AutoCorrect dictionary UI remains open.
 - [ ] **P1** Collaboration covers the body and comments; headers, footers and notes are
       incomplete, table commands are off during collaboration, and there are no mentions.
-- [ ] **P2** Customize Ribbon can show and hide, not reorder; Options are not persisted.
+- [ ] **P2** Customize Ribbon can show and hide its controls for this session. Reordering and
+      saving the ribbon layout across sessions remain open.
+- [x] **P2** File > Options > Quick Access Toolbar saves command selection and order, visibility,
+      labels and placement above or below the ribbon on this device.
 
 ### Layout and rendering
 

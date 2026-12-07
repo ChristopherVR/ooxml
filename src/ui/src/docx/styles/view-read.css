@@ -1,5 +1,5 @@
 .dve-frame:has([data-document-view='read'])
-	> :is(.dve-ribbon, .dve-titlebar, .dve-status, .dve-search-panel),
+	> :is(.dve-ribbon, .dve-titlebar, [data-quick-access-row], .dve-status, .dve-search-panel),
 .dve-frame:has([data-document-view='read']) > .dve-body > :not(.dve-canvas),
 [data-document-view='read'] > :not(.dve-paper) {
 	display: none !important;

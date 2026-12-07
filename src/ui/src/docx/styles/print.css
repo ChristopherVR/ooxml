@@ -197,6 +197,7 @@
 @media print {
 	/* The title bar does not print either, so the pages start at the top of the sheet. */
 	.dve-titlebar,
+	[data-quick-access-row],
 	.dve-ribbon,
 	.dve-status,
 	.multilingual-controls {

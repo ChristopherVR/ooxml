@@ -46,6 +46,20 @@ export const enOptionStrings: OptionStrings = {
 	'Advanced options for working with {product}.': 'Advanced options for working with {product}.',
 	'Customize the Ribbon and keyboard shortcuts.': 'Customize the Ribbon and keyboard shortcuts.',
 	'Customize the Quick Access Toolbar.': 'Customize the Quick Access Toolbar.',
+	'Toolbar appearance': 'Toolbar appearance',
+	'Show Quick Access Toolbar': 'Show Quick Access Toolbar',
+	'Toolbar position': 'Toolbar position',
+	'Above the Ribbon': 'Above the Ribbon',
+	'Below the Ribbon': 'Below the Ribbon',
+	'Show command labels': 'Show command labels',
+	'Toolbar commands': 'Toolbar commands',
+	'Commands on the toolbar': 'Commands on the toolbar',
+	Add: 'Add',
+	'Available commands': 'Available commands',
+	'Remove {command}': 'Remove {command}',
+	'Move {command} up': 'Move {command} up',
+	'Move {command} down': 'Move {command} down',
+	'No commands on the toolbar.': 'No commands on the toolbar.',
 	'View and manage Microsoft Office Add-ins.': 'View and manage Microsoft Office Add-ins.',
 	'Help keep your documents safe and your computer secure and healthy.':
 		'Help keep your documents safe and your computer secure and healthy.',
@@ -85,8 +99,6 @@ export const enOptionStrings: OptionStrings = {
 		'Not available yet. There are no accessibility settings to change.',
 	'Not available yet. The editing behaviour is fixed.':
 		'Not available yet. The editing behaviour is fixed.',
-	'Not available yet. The Quick Access Toolbar is fixed.':
-		'Not available yet. The Quick Access Toolbar is fixed.',
 	'Not available yet. The ribbon layout is fixed.':
 		'Not available yet. The ribbon layout is fixed.',
 	'Not available yet. The display language is fixed.':

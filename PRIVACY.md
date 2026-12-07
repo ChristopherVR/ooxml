@@ -662,6 +662,9 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   user adds under File > Options > Custom fonts, and the files a host passes in `fonts` in any
   product, are kept for the session only, in the page's font set.
 - **VBA macros:** nothing. A running macro's state stays in its Worker and ends with it.
+- **Word and Excel Quick Access Toolbar:** File > Options saves the selected command IDs, order,
+  position and display settings in localStorage (`ooxml.docx.quickAccessToolbar` and
+  `ooxml.xlsx.quickAccessToolbar`). Reset all options restores the default toolbar.
 - **Word, Excel, Visio:** small preferences in localStorage (view options, custom lists, saved
   shapes, Excel's Error Checking rules in `ooxml.xlsx.errorCheckingRules`), including the Trust
   Center font-download choice (`ooxml.docx.allowFontDownloads`, `ooxml.xlsx.allowFontDownloads`,

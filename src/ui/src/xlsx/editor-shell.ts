@@ -39,6 +39,7 @@ import { commandsOnlyInTabs, ribbonTabs } from 'ooxml-core/xlsx/ui';
 import { createStatusBar } from './status-bar';
 import { editorStyleText } from './theme';
 import { createTitleBar, type SaveState, type TitleBar } from './title-bar';
+import { createQuickAccessPreferences } from '../chrome/quick-access';
 import { createToaster } from './toast';
 import { packagePassword } from './dialogs/package-password';
 import { attachShareDialog, type ShareDialogController } from '../dialog/share-controller';
@@ -86,6 +87,9 @@ export function buildShell(core: EditorCore): Shell {
 	const frame = el(doc, 'section', 'xve-frame');
 	let saveState: SaveState = 'saved';
 	const isHidden = (id: string) => core.isHidden(id);
+	const quickAccess = createQuickAccessPreferences(doc, 'xlsx', (command) =>
+		isHidden(`${command.kind === 'file' ? 'file' : 'edit'}.${command.id}`),
+	);
 	const chrome: FileChrome = {
 		setSaveState(state, detail) {
 			saveState = state;
@@ -107,6 +111,8 @@ export function buildShell(core: EditorCore): Shell {
 	const backstageHost: BackstageHost = {
 		ctx,
 		...(core.recovery ? { recovery: core.recovery } : {}),
+		quickAccess,
+		refreshQuickAccess: () => titleBar.refresh(),
 		fileName: () => core.fileName,
 		saveState: () => saveState,
 		fileCommand: (command, fileName) => void fileCommand(command, fileName),
@@ -212,22 +218,26 @@ export function buildShell(core: EditorCore): Shell {
 		collaboration: () => core.collab.state(),
 	});
 	ribbon.element.append(ribbonActions.element);
-	const titleBar = createTitleBar(ctx, {
-		isHidden,
-		searchHidden: () => commandsOnlyInTabs(ribbonTabs(), core.customization.hiddenTabs),
-		save: () => void fileCommand('save'),
-		collaboration: () => core.collab.state(),
-		revealControl(id) {
-			const control = ribbon.element.querySelector<HTMLElement>(
-				`.ribbon-panel [data-command="${id.replace(/["\\]/g, '')}"]`,
-			);
-			const tab = control?.closest<HTMLElement>('.ribbon-panel')?.dataset.tab;
-			if (!control || !tab) return false;
-			ribbon.selectTab(tab);
-			(control.querySelector('input') ?? control).focus();
-			return true;
+	const titleBar = createTitleBar(
+		ctx,
+		{
+			isHidden,
+			searchHidden: () => commandsOnlyInTabs(ribbonTabs(), core.customization.hiddenTabs),
+			fileCommand: (command) => void fileCommand(command),
+			collaboration: () => core.collab.state(),
+			revealControl(id) {
+				const control = ribbon.element.querySelector<HTMLElement>(
+					`.ribbon-panel [data-command="${id.replace(/["\\]/g, '')}"]`,
+				);
+				const tab = control?.closest<HTMLElement>('.ribbon-panel')?.dataset.tab;
+				if (!control || !tab) return false;
+				ribbon.selectTab(tab);
+				(control.querySelector('input') ?? control).focus();
+				return true;
+			},
 		},
-	});
+		quickAccess,
+	);
 	const statusBar = createStatusBar(ctx, {
 		showNotes: () => backstage.open('info'),
 		infoAvailable: () => !core.customization.fileHidden,
@@ -268,6 +278,7 @@ export function buildShell(core: EditorCore): Shell {
 	frame.append(
 		titleBar.element,
 		ribbon.element,
+		titleBar.quickAccessRow,
 		statusBar.signatureNotice,
 		vbaNotices,
 		canvasRow,

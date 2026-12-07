@@ -35,7 +35,6 @@ describe('shared Options categories', () => {
 				'accessibility',
 				'advanced',
 				'ribbon',
-				'qat',
 				'addins',
 				'trust',
 			] as const
@@ -46,7 +45,6 @@ describe('shared Options categories', () => {
 			'accessibility',
 			'advanced',
 			'ribbon',
-			'qat',
 			'add-ins',
 			'trust',
 		]);

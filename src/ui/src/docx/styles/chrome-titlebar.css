@@ -29,7 +29,8 @@
 }
 
 /* Title bar: drawn by the shared office-ui-title-bar; these colour it. */
-.dve-titlebar {
+.dve-titlebar,
+[part='quick-access-toolbar'] {
 	flex: none;
 	--office-title-bar-height: 40px;
 	--office-title-bar-background: var(--chrome);

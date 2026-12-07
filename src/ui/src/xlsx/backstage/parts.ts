@@ -10,6 +10,7 @@ import type { TemplateId } from 'ooxml-core/xlsx/ui';
 import type { ShareHost } from './pages-share';
 import type { ExcelRegionContext } from 'ooxml-core/xlsx/ui';
 import type { ResolvedExcelCustomization } from '../customization';
+import type { QuickAccessPreferences } from '../../chrome/quick-access';
 
 export type CalculationMode = 'automatic' | 'manual';
 /** Iterative calculation: maximum iterations and maximum change; undefined when off. */
@@ -30,6 +31,8 @@ export interface EditorOptions {
 /** What the File view needs from the editor; every value is read when a page opens. */
 export interface BackstageHost {
 	recovery?: FileRecovery;
+	quickAccess?: QuickAccessPreferences;
+	refreshQuickAccess?(): void;
 	readonly ctx: EditorContext;
 	fileName(): string;
 	saveState(): SaveState;

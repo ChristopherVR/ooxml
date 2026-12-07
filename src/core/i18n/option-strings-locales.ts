@@ -47,6 +47,20 @@ export const frOptionStrings: OptionStrings = {
 	'Customize the Ribbon and keyboard shortcuts.':
 		'Personnalisez le ruban et les raccourcis clavier.',
 	'Customize the Quick Access Toolbar.': 'Personnalisez la barre d’outils Accès rapide.',
+	'Toolbar appearance': 'Apparence de la barre d’outils',
+	'Show Quick Access Toolbar': 'Afficher la barre d’outils Accès rapide',
+	'Toolbar position': 'Position de la barre d’outils',
+	'Above the Ribbon': 'Au-dessus du ruban',
+	'Below the Ribbon': 'Sous le ruban',
+	'Show command labels': 'Afficher les libellés des commandes',
+	'Toolbar commands': 'Commandes de la barre d’outils',
+	'Commands on the toolbar': 'Commandes affichées',
+	Add: 'Ajouter',
+	'Available commands': 'Commandes disponibles',
+	'Remove {command}': 'Supprimer {command}',
+	'Move {command} up': 'Monter {command}',
+	'Move {command} down': 'Descendre {command}',
+	'No commands on the toolbar.': 'Aucune commande dans la barre d’outils.',
 	'View and manage Microsoft Office Add-ins.':
 		'Affichez et gérez les compléments Microsoft Office.',
 	'Help keep your documents safe and your computer secure and healthy.':
@@ -91,8 +105,6 @@ export const frOptionStrings: OptionStrings = {
 		'Pas encore disponible. Aucun paramètre d’accessibilité n’est modifiable.',
 	'Not available yet. The editing behaviour is fixed.':
 		'Pas encore disponible. Le comportement de modification est fixe.',
-	'Not available yet. The Quick Access Toolbar is fixed.':
-		'Pas encore disponible. La barre d’outils Accès rapide est fixe.',
 	'Not available yet. The ribbon layout is fixed.':
 		'Pas encore disponible. La disposition du ruban est fixe.',
 	'Not available yet. The display language is fixed.':
@@ -147,6 +159,20 @@ export const deOptionStrings: OptionStrings = {
 	'Customize the Ribbon and keyboard shortcuts.':
 		'Passen Sie das Menüband und die Tastenkombinationen an.',
 	'Customize the Quick Access Toolbar.': 'Passen Sie die Symbolleiste für den Schnellzugriff an.',
+	'Toolbar appearance': 'Darstellung der Symbolleiste',
+	'Show Quick Access Toolbar': 'Symbolleiste für den Schnellzugriff anzeigen',
+	'Toolbar position': 'Position der Symbolleiste',
+	'Above the Ribbon': 'Über dem Menüband',
+	'Below the Ribbon': 'Unter dem Menüband',
+	'Show command labels': 'Befehlsbeschriftungen anzeigen',
+	'Toolbar commands': 'Symbolleistenbefehle',
+	'Commands on the toolbar': 'Befehle auf der Symbolleiste',
+	Add: 'Hinzufügen',
+	'Available commands': 'Verfügbare Befehle',
+	'Remove {command}': '{command} entfernen',
+	'Move {command} up': '{command} nach oben verschieben',
+	'Move {command} down': '{command} nach unten verschieben',
+	'No commands on the toolbar.': 'Keine Befehle auf der Symbolleiste.',
 	'View and manage Microsoft Office Add-ins.': 'Microsoft Office-Add-Ins anzeigen und verwalten.',
 	'Help keep your documents safe and your computer secure and healthy.':
 		'Schützen Sie Ihre Dokumente und halten Sie Ihren Computer sicher und fehlerfrei.',
@@ -189,8 +215,6 @@ export const deOptionStrings: OptionStrings = {
 		'Noch nicht verfügbar. Es gibt keine Einstellungen zur Barrierefreiheit zu ändern.',
 	'Not available yet. The editing behaviour is fixed.':
 		'Noch nicht verfügbar. Das Bearbeitungsverhalten ist festgelegt.',
-	'Not available yet. The Quick Access Toolbar is fixed.':
-		'Noch nicht verfügbar. Die Symbolleiste für den Schnellzugriff ist festgelegt.',
 	'Not available yet. The ribbon layout is fixed.':
 		'Noch nicht verfügbar. Das Menüband-Layout ist festgelegt.',
 	'Not available yet. The display language is fixed.':
@@ -243,6 +267,20 @@ export const esOptionStrings: OptionStrings = {
 	'Customize the Ribbon and keyboard shortcuts.':
 		'Personalice la cinta de opciones y los métodos abreviados de teclado.',
 	'Customize the Quick Access Toolbar.': 'Personalice la barra de herramientas de acceso rápido.',
+	'Toolbar appearance': 'Apariencia de la barra de herramientas',
+	'Show Quick Access Toolbar': 'Mostrar la barra de herramientas de acceso rápido',
+	'Toolbar position': 'Posición de la barra de herramientas',
+	'Above the Ribbon': 'Encima de la cinta',
+	'Below the Ribbon': 'Debajo de la cinta',
+	'Show command labels': 'Mostrar etiquetas de comandos',
+	'Toolbar commands': 'Comandos de la barra de herramientas',
+	'Commands on the toolbar': 'Comandos en la barra de herramientas',
+	Add: 'Agregar',
+	'Available commands': 'Comandos disponibles',
+	'Remove {command}': 'Quitar {command}',
+	'Move {command} up': 'Subir {command}',
+	'Move {command} down': 'Bajar {command}',
+	'No commands on the toolbar.': 'No hay comandos en la barra de herramientas.',
 	'View and manage Microsoft Office Add-ins.':
 		'Vea y administre los complementos de Microsoft Office.',
 	'Help keep your documents safe and your computer secure and healthy.':
@@ -286,8 +324,6 @@ export const esOptionStrings: OptionStrings = {
 		'Aún no disponible. No hay opciones de accesibilidad que cambiar.',
 	'Not available yet. The editing behaviour is fixed.':
 		'Aún no disponible. El comportamiento de edición es fijo.',
-	'Not available yet. The Quick Access Toolbar is fixed.':
-		'Aún no disponible. La barra de herramientas de acceso rápido es fija.',
 	'Not available yet. The ribbon layout is fixed.':
 		'Aún no disponible. El diseño de la cinta de opciones es fijo.',
 	'Not available yet. The display language is fixed.':
@@ -336,6 +372,20 @@ export const zhOptionStrings: OptionStrings = {
 	'Advanced options for working with {product}.': '使用 {product} 的高级选项。',
 	'Customize the Ribbon and keyboard shortcuts.': '自定义功能区和键盘快捷方式。',
 	'Customize the Quick Access Toolbar.': '自定义快速访问工具栏。',
+	'Toolbar appearance': '工具栏外观',
+	'Show Quick Access Toolbar': '显示快速访问工具栏',
+	'Toolbar position': '工具栏位置',
+	'Above the Ribbon': '功能区上方',
+	'Below the Ribbon': '功能区下方',
+	'Show command labels': '显示命令标签',
+	'Toolbar commands': '工具栏命令',
+	'Commands on the toolbar': '工具栏上的命令',
+	Add: '添加',
+	'Available commands': '可用命令',
+	'Remove {command}': '移除{command}',
+	'Move {command} up': '上移{command}',
+	'Move {command} down': '下移{command}',
+	'No commands on the toolbar.': '工具栏上没有命令。',
 	'View and manage Microsoft Office Add-ins.': '查看和管理 Microsoft Office 加载项。',
 	'Help keep your documents safe and your computer secure and healthy.':
 		'帮助保障文档安全，并使计算机保持安全和健康。',
@@ -372,7 +422,6 @@ export const zhOptionStrings: OptionStrings = {
 	'Not available yet. There are no accessibility settings to change.':
 		'暂不可用。没有可更改的辅助功能设置。',
 	'Not available yet. The editing behaviour is fixed.': '暂不可用。编辑行为是固定的。',
-	'Not available yet. The Quick Access Toolbar is fixed.': '暂不可用。快速访问工具栏是固定的。',
 	'Not available yet. The ribbon layout is fixed.': '暂不可用。功能区布局是固定的。',
 	'Not available yet. The display language is fixed.': '暂不可用。显示语言是固定的。',
 	'Not available. Add-ins and macros are never run.': '不可用。加载项和宏永远不会运行。',
