@@ -422,7 +422,16 @@ function writeRunContent(doc: XmlDocument, node: XmlElement, run: TextRun): XmlE
 			run.noteReference.kind === 'footnote' ? 'footnoteReference' : 'endnoteReference',
 		);
 		setAttribute(reference, 'id', run.noteReference.id);
+		const mark = run.noteReference.customMark;
+		if (mark !== undefined) setAttribute(reference, 'customMarkFollows', '1');
 		node.appendChild(reference);
+		if (mark !== undefined) {
+			const text = makeW(doc, 't');
+			if (/^\s|\s$/.test(mark))
+				text.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+			text.appendChild(doc.createTextNode(mark));
+			node.appendChild(text);
+		}
 		return node;
 	}
 	for (const { text: piece, special: isSpecial } of textPieces(run)) {

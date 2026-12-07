@@ -548,7 +548,7 @@ export function adaptDocumentModel(
 		if (run.equation && !equation) reportOnce(EQUATION_NOTE);
 		// Note references and a note's own number mark show the note's number, raised.
 		const noteText = run.noteReference
-			? noteLabel(run.noteReference.kind, run.noteReference.id)
+			? (run.noteReference.customMark ?? noteLabel(run.noteReference.kind, run.noteReference.id))
 			: run.noteMark
 				? (markLabel ?? '')
 				: undefined;
@@ -589,7 +589,9 @@ export function adaptDocumentModel(
 						: run.text);
 		const script =
 			formatting.verticalAlign === 'superscript' ||
-			(noteText !== undefined && formatting.verticalAlign === undefined)
+			(noteText !== undefined &&
+				run.noteReference?.customMark === undefined &&
+				formatting.verticalAlign === undefined)
 				? 'super'
 				: formatting.verticalAlign === 'subscript'
 					? 'sub'

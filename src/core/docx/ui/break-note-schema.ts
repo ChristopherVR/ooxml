@@ -1,5 +1,9 @@
 import type { NodeSpec } from 'prosemirror-model';
-import { inlineRunFormattingAttrs, inlineRunPropertiesDomAttrs } from './inline-run-properties';
+import {
+	inlineRunFormattingAttrs,
+	inlineRunProperties,
+	inlineRunPropertiesDomAttrs,
+} from './inline-run-properties';
 import { formFieldNodeDisplay, formFieldOfNode } from './form-field-commands';
 
 /** A line break carries its own run properties through element-based collaboration mappings. */
@@ -61,34 +65,44 @@ export const noteReferenceNodeSpec: NodeSpec = {
 		number: { default: 1 },
 		/** The number as shown, in the document's footnote/endnote number format. */
 		label: { default: null },
+		customMark: { default: null },
 		/** The reference run's own formatting (e.g. superscript, FootnoteReference style) as JSON.
 		 *  Kept as an attribute, not marks, so text typed beside a reference doesn't inherit it. */
 		format: { default: null },
 	},
-	leafText: (node) => String(node.attrs.label ?? node.attrs.number),
+	leafText: (node) => String(node.attrs.customMark ?? node.attrs.label ?? node.attrs.number),
 	parseDOM: [
 		{
-			tag: 'sup[data-docx-note-kind]',
+			tag: 'sup[data-docx-note-kind], sub[data-docx-note-kind], span[data-docx-note-kind]',
 			priority: 60,
 			getAttrs: (el) => ({
 				kind: (el as HTMLElement).dataset.docxNoteKind === 'endnote' ? 'endnote' : 'footnote',
 				format: (el as HTMLElement).dataset.runProperties ?? null,
 				id: (el as HTMLElement).dataset.docxNoteId || '',
 				number: Number((el as HTMLElement).textContent) || 1,
+				customMark: (el as HTMLElement).dataset.docxCustomMark ?? null,
 			}),
 		},
 	],
-	toDOM: (node) => [
-		'sup',
-		{
-			class: 'dve-note-reference',
-			'data-docx-note-kind': node.attrs.kind,
-			'data-docx-note-id': node.attrs.id,
-			...inlineRunPropertiesDomAttrs(node),
-			contenteditable: 'false',
-		},
-		String(node.attrs.label ?? node.attrs.number),
-	],
+	toDOM: (node) => {
+		const verticalAlign = inlineRunProperties(node).verticalAlign;
+		return [
+			node.attrs.customMark == null || verticalAlign === 'superscript'
+				? 'sup'
+				: verticalAlign === 'subscript'
+					? 'sub'
+					: 'span',
+			{
+				class: 'dve-note-reference',
+				'data-docx-note-kind': node.attrs.kind,
+				'data-docx-note-id': node.attrs.id,
+				'data-docx-custom-mark': node.attrs.customMark,
+				...inlineRunPropertiesDomAttrs(node),
+				contenteditable: 'false',
+			},
+			String(node.attrs.customMark ?? node.attrs.label ?? node.attrs.number),
+		];
+	},
 };
 
 /**

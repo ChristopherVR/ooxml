@@ -51,14 +51,15 @@ export function runToInlineNodes(
 		];
 	}
 	if (run.noteReference) {
-		const { kind, id } = run.noteReference;
+		const { kind, id, customMark } = run.noteReference;
 		const { text: _text, noteReference: _reference, ...format } = run;
 		return [
 			schema.node('noteReference', {
 				kind,
 				id,
 				number: noteNumber?.(kind, id).number ?? 1,
-				label: noteNumber?.(kind, id).label ?? null,
+				label: customMark ?? noteNumber?.(kind, id).label ?? null,
+				customMark: customMark ?? null,
 				format: Object.keys(format).length ? JSON.stringify(format) : null,
 			}),
 		];
@@ -225,6 +226,9 @@ export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void 
 			noteReference: {
 				kind: child.attrs.kind === 'endnote' ? 'endnote' : 'footnote',
 				id: String(child.attrs.id || ''),
+				...(typeof child.attrs.customMark === 'string'
+					? { customMark: child.attrs.customMark }
+					: {}),
 			},
 		};
 		applyInlineFormat(reference, child);

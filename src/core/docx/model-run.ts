@@ -128,7 +128,12 @@ export interface TextRun extends NumberTypography {
 	 * `w:endnoteReference`) instead of visible text. `text` is empty on these runs; the numeric
 	 * mark is derived from document order, not stored here.
 	 */
-	noteReference?: { kind: 'footnote' | 'endnote'; id: string };
+	noteReference?: {
+		kind: 'footnote' | 'endnote';
+		id: string;
+		/** The author’s literal mark carried by a reference with `w:customMarkFollows`. */
+		customMark?: string;
+	};
 	/** The automatic number mark (`w:footnoteRef`/`w:endnoteRef`) that starts a note's own text. */
 	noteMark?: 'footnote' | 'endnote';
 	/** Automatic horizontal rule in a note separator story. */
