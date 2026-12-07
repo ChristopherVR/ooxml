@@ -28,8 +28,10 @@ it.each(Object.entries(WORD_TEXT_OFFSET_PT))(
 		table.rows.forEach((row, index) => {
 			for (const [cellIndex, geometry] of (row.geometry ?? []).entries()) {
 				const gridline = cellIndex * 160;
-				// The painters set text after the left border, then the padding.
-				const text = geometry.xPx + (geometry.borders?.left?.widthPx ?? 0) + geometry.paddingLeftPx;
+				// The painters set text after the left border, then the padding, unless the padding
+				// already holds the border (`borderInsetsReserved`).
+				const border = geometry.borderInsetsReserved ? 0 : (geometry.borders?.left?.widthPx ?? 0);
+				const text = geometry.xPx + border + geometry.paddingLeftPx;
 				expect((text - gridline) * 0.75, `${name} row ${index}`).toBeCloseTo(offsets[index]!, 0);
 			}
 		});

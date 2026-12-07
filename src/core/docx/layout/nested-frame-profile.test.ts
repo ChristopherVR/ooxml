@@ -26,6 +26,18 @@ it('admits only measured shared-edge-consistent single-line border occupancy pro
 	expect(nestedFrameProfile(table({ top: edge }))).toBeUndefined();
 });
 
+it('takes the room of double vertical edges in a body table', () => {
+	// Word 16 shifts a cell's text by half of a double edge, its three bands, as for a solid one.
+	const double = { widthPx: 3, style: 'double' as const, color: '#000000', compound: [1, 1, 1] };
+	const borders = { left: double, right: double };
+	expect(nestedFrameProfile(table(borders), undefined, true)).toEqual({
+		leftPx: 3,
+		rightPx: 3,
+		bottomPx: 0,
+	});
+	expect(nestedFrameProfile(table(borders))).toBeUndefined();
+});
+
 it('refuses conflicting shared edges and changing row grids', () => {
 	const borders = { top: edge, right: edge, bottom: edge, left: edge };
 	const cell = { paragraphs: [], xPx: 0, widthPx: 80, borders };

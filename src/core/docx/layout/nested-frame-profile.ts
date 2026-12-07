@@ -62,12 +62,15 @@ export function nestedFrameProfile(
 		row.cells.some((cell) => cell.borders?.top || cell.borders?.bottom),
 	);
 	const solid = (side: LayoutBorder | undefined) => side?.style === 'solid' && side.widthPx > 0;
+	// A double vertical edge takes its room like a solid one: Word shifts the text by half of it.
+	const vertical = (side: LayoutBorder | undefined) =>
+		solid(side) || (merges && side?.style === 'double' && side.widthPx > 0);
 	if (
 		!table.rows.every((row) =>
 			row.cells.every(
 				(cell) =>
-					(!cell.borders?.left || solid(cell.borders.left)) &&
-					(!cell.borders?.right || solid(cell.borders.right)),
+					(!cell.borders?.left || vertical(cell.borders.left)) &&
+					(!cell.borders?.right || vertical(cell.borders.right)),
 			),
 		)
 	)
