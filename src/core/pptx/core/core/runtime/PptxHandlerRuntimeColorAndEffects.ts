@@ -14,6 +14,14 @@ const DEFAULT_CLR_MAP_ALIAS: Record<string, string> = {
 	tx2: 'dk2',
 };
 
+/**
+ * A scheme name from the file is only ever a key of the table, never a
+ * member of `Object.prototype` (`constructor`, `__proto__`), which would come back as a
+ * function or object where a colour string is expected.
+ */
+const ownColor = (table: Record<string, string> | undefined, key: string): string | undefined =>
+	table && Object.hasOwn(table, key) ? table[key] : undefined;
+
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
 	 * Forward declaration – implemented in PptxHandlerRuntimeThemeProcessing.
@@ -83,11 +91,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// fall back to `accent1` so a stray `phClr` token without context
 		// still yields a visible colour rather than an undefined render.
 		if (normalized === 'phclr') {
-			const injected = this.themeColorMap['phclr'];
+			const injected = ownColor(this.themeColorMap, 'phclr');
 			if (injected) {
 				return injected;
 			}
-			return this.themeColorMap['accent1'] || this.getDefaultSchemeColorMap()['accent1'];
+			return (
+				ownColor(this.themeColorMap, 'accent1') ||
+				ownColor(this.getDefaultSchemeColorMap(), 'accent1')
+			);
 		}
 
 		// Resolve through the active clrMap layer:
@@ -106,28 +117,31 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// Phase 2 Stream B / C-H4 / C-H5.
 		const overrideMap = this.currentSlideClrMapOverride ?? this.currentMasterClrMap;
 		if (overrideMap) {
-			const remapped = overrideMap[canon(normalized)];
+			const remapped = ownColor(overrideMap, canon(normalized));
 			if (remapped) {
 				const target = canon(remapped);
-				return this.themeColorMap[target] || this.getDefaultSchemeColorMap()[target];
+				return (
+					ownColor(this.themeColorMap, target) || ownColor(this.getDefaultSchemeColorMap(), target)
+				);
 			}
 		} else {
 			// No clrMap on the active master — apply the canonical default
 			// alias mapping so `bg1`/`tx1`/`bg2`/`tx2` resolve to their
 			// dk/lt counterparts on the live theme rather than freezing on
 			// the static default colour table.
-			const defaultAliasTarget = DEFAULT_CLR_MAP_ALIAS[normalized];
+			const defaultAliasTarget = ownColor(DEFAULT_CLR_MAP_ALIAS, normalized);
 			if (defaultAliasTarget) {
 				return (
-					this.themeColorMap[defaultAliasTarget] ||
-					this.themeColorMap[canon(normalized)] ||
-					this.getDefaultSchemeColorMap()[canon(normalized)]
+					ownColor(this.themeColorMap, defaultAliasTarget) ||
+					ownColor(this.themeColorMap, canon(normalized)) ||
+					ownColor(this.getDefaultSchemeColorMap(), canon(normalized))
 				);
 			}
 		}
 
 		return (
-			this.themeColorMap[canon(normalized)] || this.getDefaultSchemeColorMap()[canon(normalized)]
+			ownColor(this.themeColorMap, canon(normalized)) ||
+			ownColor(this.getDefaultSchemeColorMap(), canon(normalized))
 		);
 	}
 
@@ -152,7 +166,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			custom: 'custom',
 		};
 
-		return canonicalMap[normalized.toLowerCase()];
+		// `constructor` / `__proto__` from the file are not dash names.
+		const key = normalized.toLowerCase();
+		return Object.hasOwn(canonicalMap, key) ? canonicalMap[key] : undefined;
 	}
 
 	protected normalizeConnectorArrowType(value: unknown): ConnectorArrowType | undefined {

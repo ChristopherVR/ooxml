@@ -50,7 +50,11 @@ export function captureDiagramPictures(
 	const pictures: DiagramPictureSource[] = [];
 	const parts = { ...dataParts };
 	const add = (source: DiagramPictureSource, owner: Readonly<Record<string, string>>) => {
-		const part = source.fill.relId ? owner[source.fill.relId] : undefined;
+		// The relationship id is file-supplied; only own keys of the part map count.
+		const part =
+			source.fill.relId && Object.hasOwn(owner, source.fill.relId)
+				? owner[source.fill.relId]
+				: undefined;
 		// External or unresolved media remains in the original source, never promoted into a cache.
 		if (!part) return;
 		let id = Object.keys(parts).find((key) => parts[key] === part);
@@ -117,7 +121,12 @@ export function captureDiagramPictures(
 			shape.sourceNodeId ?? (point?.type === 'pres' ? point.presAssocId : point?.modelId);
 		// A generated cache may use a different layout role after a layout switch. The saved
 		// association remains authoritative; do not manufacture a second image for that node.
-		const part = shape.fill.relId ? drawing?.pictureParts?.[shape.fill.relId] : undefined;
+		// The relationship id is file-supplied; only own keys of the part map count.
+		const drawingParts = drawing?.pictureParts;
+		const part =
+			shape.fill.relId && drawingParts && Object.hasOwn(drawingParts, shape.fill.relId)
+				? drawingParts[shape.fill.relId]
+				: undefined;
 		if (
 			saved.length &&
 			pictures.some(

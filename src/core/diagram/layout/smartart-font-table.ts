@@ -17,5 +17,10 @@ import type { FontAdvanceTable } from '../../text/font-metrics/font-advance-widt
  * cross-font average for a font this table has not measured.
  */
 export function resolveFontTable(fontName: string | undefined): FontAdvanceTable {
-	return FONT_ADVANCE_TABLES[fontName ?? 'Calibri'] ?? DEFAULT_FONT_ADVANCE_TABLE;
+	const name = fontName ?? 'Calibri';
+	// The typeface is file-supplied; only own keys name a measured font.
+	return (
+		(Object.hasOwn(FONT_ADVANCE_TABLES, name) ? FONT_ADVANCE_TABLES[name] : undefined) ??
+		DEFAULT_FONT_ADVANCE_TABLE
+	);
 }

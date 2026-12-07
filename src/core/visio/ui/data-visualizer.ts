@@ -90,14 +90,16 @@ export function visioParseVisualizerTable(table: VisioVisualizerTable): {
 		const labels = list(cell(row, label));
 		const shapeType = cell(row, type);
 		const key = shapeType.toLowerCase().replace(/[-_]+/g, ' ');
-		if (shapeType && !(key in TYPES))
+		// Own keys only; a type "constructor" must not read Object.prototype.
+		const known = Object.hasOwn(TYPES, key);
+		if (shapeType && !known)
 			warnings.push(`Step ${stepId}: Shape Type "${shapeType}" is not known; drawn as a Process.`);
 		steps.push({
 			id: stepId,
 			description: cell(row, description) || stepId,
 			next: ids.map((target, index) => ({ id: target, label: labels[index] ?? '' })),
 			shapeType: shapeType || 'Process',
-			master: TYPES[key] ?? 'flowchart-process',
+			master: (known ? TYPES[key] : undefined) ?? 'flowchart-process',
 			lane: cell(row, lane),
 			values: table.columns.map((column, index) => ({
 				name: column.name,

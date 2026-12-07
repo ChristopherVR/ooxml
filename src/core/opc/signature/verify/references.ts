@@ -75,7 +75,10 @@ export function computeDigestBase64(
 	content: Uint8Array,
 	digestAlgorithmUri: string,
 ): string | undefined {
-	const hash = DIGEST_ALGORITHM_TO_WEB_CRYPTO[digestAlgorithmUri];
+	// Own keys only, so an Algorithm of constructor or __proto__ is unsupported, not a function.
+	const hash = Object.hasOwn(DIGEST_ALGORITHM_TO_WEB_CRYPTO, digestAlgorithmUri)
+		? DIGEST_ALGORITHM_TO_WEB_CRYPTO[digestAlgorithmUri]
+		: undefined;
 	const digest = hash === undefined ? undefined : digestSync(hash, content);
 	return digest && encodeBase64(digest);
 }

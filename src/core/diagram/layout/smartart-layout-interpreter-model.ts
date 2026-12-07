@@ -188,7 +188,8 @@ export function discoverArrangement<R>(
 			hierarchy ??= node;
 			return;
 		}
-		const kind = PRIMARY_ALG[type];
+		// `type` is the file-supplied dgm:alg type; only own keys name a family.
+		const kind = Object.hasOwn(PRIMARY_ALG, type) ? PRIMARY_ALG[type] : undefined;
 		if (!kind) {
 			return;
 		}

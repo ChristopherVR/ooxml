@@ -39,8 +39,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				.trim()
 				.toLowerCase();
 			const paragraphRtl = this.parseOptionalBooleanAttr(paragraphProps?.['@_rtl']);
+			// `constructor` / `__proto__` from the file are not alignments.
 			const paragraphAlign =
-				alignMap[alignToken] || baseStyle?.align || (paragraphRtl ? 'right' : 'left');
+				(Object.hasOwn(alignMap, alignToken) ? alignMap[alignToken] : undefined) ||
+				baseStyle?.align ||
+				(paragraphRtl ? 'right' : 'left');
 
 			const paragraphDefaultStyle = {
 				...baseStyle,

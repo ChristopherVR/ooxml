@@ -38,7 +38,9 @@ export function parseDataUrlToBytes(
 		'model/gltf-binary': 'glb',
 		'model/gltf.binary': 'glb',
 	};
-	const extension = extensionByMime[mime] || 'bin';
+	// Own-property guard, a mime of `constructor` has no extension.
+	const extension =
+		(Object.hasOwn(extensionByMime, mime) ? extensionByMime[mime] : undefined) || 'bin';
 
 	try {
 		const bufferCtor = (

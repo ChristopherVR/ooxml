@@ -32,7 +32,9 @@ export function chartExTypeFromNeutral(space: ChartExSpace): PptxChartData['char
 		regionMap: 'regionMap',
 		histogram: 'histogram',
 	};
-	return types[space.plotArea.series[0]?.layoutId ?? ''] ?? 'funnel';
+	const layoutId = space.plotArea.series[0]?.layoutId ?? '';
+	// Own-property guard, `layoutId="constructor"` falls back to funnel.
+	return (Object.hasOwn(types, layoutId) ? types[layoutId] : undefined) ?? 'funnel';
 }
 
 type Styled = {

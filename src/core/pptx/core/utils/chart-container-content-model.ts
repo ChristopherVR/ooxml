@@ -161,12 +161,16 @@ export function chartTypeToContainerLocalName(chartType: PptxChartType): string 
 
 /** Whether `containerLocal` is a chart-group container this module models. */
 export function isKnownChartContainer(containerLocal: string): boolean {
-	return containerLocal in CHART_CONTAINER_CHILD_ORDER;
+	// Own-property test, `constructor` is not a chart-group container.
+	return Object.hasOwn(CHART_CONTAINER_CHILD_ORDER, containerLocal);
 }
 
 /** Whether `containerLocal` permits `childLocal` as a direct child. */
 export function chartContainerAllows(containerLocal: string, childLocal: string): boolean {
-	const order = CHART_CONTAINER_CHILD_ORDER[containerLocal];
+	// Own-property guard, an inherited member has no `includes`.
+	const order = Object.hasOwn(CHART_CONTAINER_CHILD_ORDER, containerLocal)
+		? CHART_CONTAINER_CHILD_ORDER[containerLocal]
+		: undefined;
 	return order !== undefined && order.includes(childLocal);
 }
 

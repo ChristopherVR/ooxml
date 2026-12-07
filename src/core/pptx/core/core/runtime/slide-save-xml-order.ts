@@ -177,7 +177,10 @@ export function orderShapeTreeChildren(
 function slideRootRank(key: string, node: unknown, getLocalName: (key: string) => string): number {
 	const local = getLocalName(key);
 	if (local !== 'AlternateContent' || !isXmlObject(node)) {
-		return SLIDE_ROOT_RANK[local] ?? SLIDE_ROOT_UNKNOWN_RANK;
+		// Own-property read; a local name such as `constructor` is unknown
+		return Object.hasOwn(SLIDE_ROOT_RANK, local)
+			? SLIDE_ROOT_RANK[local]!
+			: SLIDE_ROOT_UNKNOWN_RANK;
 	}
 	let rank = SLIDE_ROOT_UNKNOWN_RANK;
 	for (const branchKey of Object.keys(node)) {

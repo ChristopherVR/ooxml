@@ -232,11 +232,18 @@ export function buildSmartArtColorRoleMap(
 		if (!parsed.name || (parsed.fill.length === 0 && parsed.line.length === 0 && !hasText)) {
 			continue;
 		}
-		map[parsed.name] = {
-			fill: parsed.fill,
-			line: parsed.line,
-			...(hasText ? { textFill: parsed.textFill } : {}),
-		};
+		// Define an own property; `map['__proto__'] = ...` (a label name is an
+		// attribute value, which the XML parser does not rename) would replace the map's prototype
+		Object.defineProperty(map, parsed.name, {
+			value: {
+				fill: parsed.fill,
+				line: parsed.line,
+				...(hasText ? { textFill: parsed.textFill } : {}),
+			},
+			enumerable: true,
+			writable: true,
+			configurable: true,
+		});
 	}
 	return map;
 }

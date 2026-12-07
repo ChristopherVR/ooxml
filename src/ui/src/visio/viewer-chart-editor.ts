@@ -168,7 +168,10 @@ export class ChartObjectEditor {
 		const found = classic ?? extended;
 		if (!found) return false;
 		const scheme = found.scheme as unknown as Readonly<Record<string, string>>;
-		this.#theme = { scheme: (name) => scheme[name] };
+		// A scheme name such as `constructor` is not a member of the theme.
+		this.#theme = {
+			scheme: (name) => (Object.hasOwn(scheme, name) ? scheme[name] : undefined),
+		};
 		this.#target = target;
 		this.#bytes = workbook;
 		this.pane.theme = this.#theme;

@@ -171,7 +171,10 @@ export function declareUsedNamespaces(xml: string): string {
 		if (rootDeclared.has(prefix)) {
 			continue;
 		}
-		const uri = declared.get(prefix) ?? WELL_KNOWN_NAMESPACES[prefix];
+		// Own-property guard, a `constructor:` prefix has no well-known URI.
+		const uri =
+			declared.get(prefix) ??
+			(Object.hasOwn(WELL_KNOWN_NAMESPACES, prefix) ? WELL_KNOWN_NAMESPACES[prefix] : undefined);
 		if (!uri) {
 			continue;
 		}

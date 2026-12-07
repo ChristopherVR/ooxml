@@ -44,6 +44,14 @@ export interface DiagramPreview {
 	issues: DiagramIssue[];
 }
 
+/** A scheme colour name read from the file is only an own key (not `constructor`). */
+function schemeValue(
+	scheme: Readonly<Record<string, string>> | undefined,
+	name: string,
+): string | undefined {
+	return scheme && Object.hasOwn(scheme, name) ? scheme[name] : undefined;
+}
+
 /** Adapt current host nodes, keeping source metadata but never restoring stale text or order. */
 export function diagramLayoutData(input: DiagramPreviewInput): DiagramData {
 	const original = input.source?.dataXml ? parseDiagramDataModel(input.source.dataXml) : undefined;
@@ -56,12 +64,15 @@ export function diagramLayoutData(input: DiagramPreviewInput): DiagramData {
 		const styleRole = point?.presStyleLabel ?? presentation?.presStyleLabel;
 		const fillColor =
 			point?.fill?.kind === 'solid'
-				? resolveDrawingColor(point.fill.color, { scheme: (name) => input.scheme?.[name] })?.hex
+				? resolveDrawingColor(point.fill.color, {
+						scheme: (name) => schemeValue(input.scheme, name),
+					})?.hex
 				: undefined;
 		const strokeColor =
 			point?.line?.fill?.kind === 'solid'
-				? resolveDrawingColor(point.line.fill.color, { scheme: (name) => input.scheme?.[name] })
-						?.hex
+				? resolveDrawingColor(point.line.fill.color, {
+						scheme: (name) => schemeValue(input.scheme, name),
+					})?.hex
 				: undefined;
 		return {
 			id: node.id,
@@ -138,10 +149,13 @@ export function diagramLayoutData(input: DiagramPreviewInput): DiagramData {
 	}
 	if (input.source?.colorsXml) {
 		const colors = parseDiagramColors(input.source.colorsXml);
-		const roleColors: NonNullable<NonNullable<DiagramData['colorTransform']>['roleColors']> = {};
+		const roleColors: NonNullable<NonNullable<DiagramData['colorTransform']>['roleColors']> =
+			Object.create(null);
 		for (const label of colors.labels) {
 			const fill = label.fill.colors.flatMap((color) => {
-				const resolved = resolveDrawingColor(color, { scheme: (name) => input.scheme?.[name] });
+				const resolved = resolveDrawingColor(color, {
+					scheme: (name) => schemeValue(input.scheme, name),
+				});
 				return resolved ? [resolved.hex] : [];
 			});
 			if (fill.length) roleColors[label.name] = { fill, line: [] };

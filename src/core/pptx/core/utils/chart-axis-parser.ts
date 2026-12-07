@@ -42,7 +42,8 @@ export function parseChartAxes(
 
 	for (const key of Object.keys(plotArea)) {
 		const localName = getLocalName(key);
-		const axisType = AXIS_TYPE_MAP[localName];
+		// Own-property guard, a `c:constructor` child is not an axis.
+		const axisType = Object.hasOwn(AXIS_TYPE_MAP, localName) ? AXIS_TYPE_MAP[localName] : undefined;
 		if (!axisType) {
 			continue;
 		}

@@ -50,7 +50,8 @@ function prefixOf(key: string): string | undefined {
 		return undefined;
 	}
 	const prefix = bare.slice(0, index);
-	return prefix in EXTENSION_NAMESPACE_URIS ? prefix : undefined;
+	// Own-property test; `in` also matches `constructor`, `toString`, ...
+	return Object.hasOwn(EXTENSION_NAMESPACE_URIS, prefix) ? prefix : undefined;
 }
 
 /** Extension prefixes a rebuilt transition uses, split by element vs attribute. */

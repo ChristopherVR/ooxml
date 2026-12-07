@@ -164,7 +164,12 @@ function refColor(
 	colorMap: Readonly<Record<string, string>> | undefined,
 ): string | undefined {
 	const color = lnRef.color;
-	const base = color?.schemeColor ? colorMap?.[color.schemeColor] : color?.color;
+	// Own-property read; a scheme colour such as `constructor` is unknown
+	const base = color?.schemeColor
+		? colorMap && Object.hasOwn(colorMap, color.schemeColor)
+			? colorMap[color.schemeColor]
+			: undefined
+		: color?.color;
 	if (!base || !color) {
 		return base;
 	}

@@ -112,6 +112,7 @@ export class PptxMediaDataParser implements IPptxMediaDataParser {
 			oga: 'audio/ogg',
 		};
 
-		return mimeMap[extension];
+		// Own-property read; an extension such as `constructor` is unknown
+		return Object.hasOwn(mimeMap, extension) ? mimeMap[extension] : undefined;
 	}
 }
