@@ -23,6 +23,10 @@ const ASSET = /\.(?:css|less|scss|woff2?|ttf|otf|eot|png|jpe?g|gif|svg|webp)$/;
 const CHUNK_FILE = /(?:^|\/)chunk-[^/]*$/;
 const HASHED_FILE = /-[A-Z0-9]{8}$/;
 
+export function isGeneratedChunk(stem) {
+	return CHUNK_FILE.test(stem) || HASHED_FILE.test(stem);
+}
+
 const builtins = new Set(builtinModules.flatMap((name) => [name, `node:${name}`]));
 
 /** Styles, fonts and images load as empty modules: the host's bundler owns them. */
@@ -74,7 +78,7 @@ function wildcardSubpaths(dir, subpath, target) {
 		.map((file) => String(file).split(sep).join('/'))
 		.filter((file) => file.endsWith(suffix))
 		.map((file) => file.slice(0, file.length - suffix.length))
-		.filter((stem) => !stem.endsWith('.d') && !CHUNK_FILE.test(stem) && !HASHED_FILE.test(stem))
+		.filter((stem) => !stem.endsWith('.d') && !isGeneratedChunk(stem))
 		.map((stem) => subpath.replaceAll('*', stem));
 }
 

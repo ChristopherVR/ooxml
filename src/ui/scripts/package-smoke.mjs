@@ -10,7 +10,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { assertNoNodeOnlyModules } from '../../../scripts/checks/browser-bundle-guard.mjs';
+import {
+	assertNoNodeOnlyModules,
+	isGeneratedChunk,
+} from '../../../scripts/checks/browser-bundle-guard.mjs';
 import { walkModuleGraph } from '../../../scripts/checks/module-graph.mjs';
 
 const uiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -96,7 +99,9 @@ try {
 			return [...files]
 				.filter((file) => file.startsWith(prefix) && file.endsWith(suffix))
 				.filter((file) => !/-worker\.[cm]?js$/.test(file))
-				.map((file) => entry.replaceAll('*', file.slice(prefix.length, -suffix.length)));
+				.map((file) => file.slice(prefix.length, -suffix.length))
+				.filter((stem) => !isGeneratedChunk(stem))
+				.map((stem) => entry.replaceAll('*', stem));
 		});
 	const specifiers = entries.map((entry) =>
 		path.posix.join(manifest.name, entry === '.' ? '' : entry),
