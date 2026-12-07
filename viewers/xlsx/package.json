@@ -48,7 +48,7 @@
 		"jsdom": "^31.0.1",
 		"oxfmt": "^0.81.0",
 		"oxlint": "^1.96.0",
-		"rollup": "^4.69.1",
+		"rollup": "^4.69.3",
 		"rollup-plugin-dts": "^6.5.1",
 		"solid-js": "^1.9.20",
 		"svelte-check": "^4.7.9",

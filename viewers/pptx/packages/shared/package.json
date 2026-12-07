@@ -70,7 +70,7 @@
 		"ooxml-ui": "workspace:*"
 	},
 	"devDependencies": {
-		"tsdown": "^0.23.7",
+		"tsdown": "^0.23.8",
 		"tsup": "^9.0.0",
 		"typescript": "^7.0.2"
 	}
