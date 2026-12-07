@@ -11,7 +11,10 @@ import { twips } from './units';
  * widths follow `percentFixedGrid`, and `textColumnTwips` sizes a percentage table width.
  */
 export function fixedTableGrid(
-	table: Pick<Table, 'grid' | 'layout' | 'widthTwips' | 'widthPercent' | 'rows' | 'cellMargins'>,
+	table: Pick<
+		Table,
+		'grid' | 'layout' | 'widthTwips' | 'widthPercent' | 'rows' | 'rowProperties' | 'cellMargins'
+	>,
 	textColumnTwips?: number,
 ) {
 	const grid = table.grid;
@@ -22,8 +25,9 @@ export function fixedTableGrid(
 	}
 	const columns: (number | undefined)[] = grid.map(() => undefined);
 	const spans: { start: number; span: number; width: number }[] = [];
-	for (const row of table.rows) {
-		let start = 0;
+	for (const [index, row] of table.rows.entries()) {
+		// A row starts after the grid columns its `w:gridBefore` leaves empty.
+		let start = table.rowProperties?.[index]?.gridBefore ?? 0;
 		for (const cell of row) {
 			const span = cell.gridSpan ?? 1;
 			const width = cell.verticalMerge === 'continue' ? 0 : (cell.widthTwips ?? 0);

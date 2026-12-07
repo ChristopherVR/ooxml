@@ -75,7 +75,7 @@ export function patchRowProperties(
 			next?.widthAfterTwips !== base?.widthAfterTwips || next?.gridAfter !== base?.gridAfter,
 		],
 		['cantSplit', Boolean(next?.cantSplit) !== Boolean(base?.cantSplit)],
-		['tblHeader', Boolean(next?.header) !== Boolean(base?.header)],
+		['tblHeader', next?.header !== base?.header],
 		['trHeight', next?.heightTwips !== base?.heightTwips || next?.heightRule !== base?.heightRule],
 		['ins', JSON.stringify(next?.revision) !== JSON.stringify(base?.revision)],
 		['del', JSON.stringify(next?.revision) !== JSON.stringify(base?.revision)],

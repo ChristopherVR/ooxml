@@ -179,6 +179,8 @@ export interface LayoutObject {
 	formCheckbox?: true;
 	/** An explicitly sized legacy checkbox contributes line metrics at its authored size. */
 	fixedFormCheckboxSize?: true;
+	/** An auto-sized legacy checkbox uses its run font metrics in measured modern cases. */
+	autoFormCheckboxUsesBoxFontMetrics?: true;
 	/**
 	 * A horizontal line (`v:rect` with `o:hr`): `heightPx` of this object is the line's room, the
 	 * rule is `rule.heightPx` thick, `fraction` of the column wide (the layout sets `widthPx`).
@@ -498,6 +500,12 @@ export interface LayoutTableRow {
 	mergedRowMark?: { paragraph: LayoutParagraph; topBorderPx: number };
 	/** `w:trPr/w:tblHeader`: repeat this row at the top of every page the table continues onto. */
 	isHeader?: boolean;
+	/** `w:gridBefore` / `w:gridAfter`: grid columns left empty before the first and after the last cell. */
+	gridBefore?: number;
+	gridAfter?: number;
+	/** `w:wBefore` / `w:wAfter`: preferred widths of those empty columns, for AutoFit. */
+	widthBeforePx?: number;
+	widthAfterPx?: number;
 }
 
 export interface LayoutTable {
@@ -646,6 +654,8 @@ export type OversizedCantSplitRow = 'split' | 'clip';
 
 export interface LayoutDocumentInput {
 	sections: LayoutSection[];
+	/** Whether a blank page precedes a section, from page numbers (physical parity by default). */
+	blankPageBefore?: (pages: import('./result').LayoutPageBox[], sectionIndex: number) => boolean;
 	/** Resolves numbering restarts for placements that use the page's displayed parity. */
 	pageNumberValues?: (pages: import('./result').LayoutPageBox[]) => readonly number[];
 	/** Expands the vertical body margins to clear the page's in-flow header and footer. */

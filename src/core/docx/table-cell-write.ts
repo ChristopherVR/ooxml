@@ -95,7 +95,11 @@ export function buildRowProperties(
 		setW(height, 'hRule', row.heightRule ?? 'atLeast');
 		trPr.appendChild(height);
 	}
-	if (row?.header) trPr.appendChild(makeW(doc, 'tblHeader'));
+	if (row?.header !== undefined) {
+		const header = makeW(doc, 'tblHeader');
+		if (!row.header) setW(header, 'val', '0');
+		trPr.appendChild(header);
+	}
 	if (row?.revision) trPr.appendChild(rowRevisionElement(doc, row.revision));
 	return trPr.childNodes.length ? trPr : undefined;
 }

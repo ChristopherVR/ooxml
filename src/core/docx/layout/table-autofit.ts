@@ -34,7 +34,7 @@ interface PreferredSpan {
 
 function placedCells(table: Table): Placed[][] {
 	return table.rows.map((row) => {
-		let start = 0;
+		let start = row.gridBefore ?? 0;
 		return row.cells.map((cell) => {
 			const span = Math.max(1, cell.gridSpan ?? 1);
 			const placed = { cell, start, span };
@@ -119,6 +119,36 @@ function measureColumns(
 				column.preferredPx = Math.max(column.preferredPx ?? 0, preferredWidthPx);
 			else if (preferredFraction !== undefined)
 				column.preferredFraction = Math.max(column.preferredFraction ?? 0, preferredFraction);
+		}
+	}
+	// The columns a row leaves empty (`w:gridBefore` / `w:gridAfter`) take their preferred width
+	// (`w:wBefore` / `w:wAfter`) like an empty cell spanning them, unless cells already size them.
+	for (const [index, row] of table.rows.entries()) {
+		if (row.fixedGrid) continue;
+		const last = rows[index]?.at(-1);
+		const end = last ? last.start + last.span : (row.gridBefore ?? 0);
+		for (const [start, span, widthPx] of [
+			[0, row.gridBefore ?? 0, row.widthBeforePx],
+			[end, row.gridAfter ?? 0, row.widthAfterPx],
+		] as const) {
+			if (!span || widthPx === undefined || start + span > count) continue;
+			// A width that cells of other rows already give their columns takes precedence.
+			const covered = columns.slice(start, start + span);
+			if (
+				covered.some(
+					(column) => column.preferredPx !== undefined || column.preferredFraction !== undefined,
+				)
+			)
+				continue;
+			const range = { minPx: 0, maxPx: 0 };
+			if (span > 1) {
+				spans.push({
+					placed: { cell: { paragraphs: [], preferredWidthPx: widthPx }, start, span },
+					range,
+				});
+				continue;
+			}
+			covered[0]!.preferredPx = widthPx;
 		}
 	}
 	spans.sort((a, b) => a.placed.span - b.placed.span);

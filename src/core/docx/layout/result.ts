@@ -339,6 +339,8 @@ export interface LayoutPageBox {
 	sectionIndices?: number[];
 	/** Zero-based position of this page within its section (for first-page headers and numbering). */
 	pageInSection: number;
+	/** A page left blank to put the next section on its side; Word draws no header or footer on it. */
+	blank?: true;
 	widthPx: number;
 	heightPx: number;
 	marginTopPx: number;

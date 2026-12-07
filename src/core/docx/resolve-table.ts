@@ -157,6 +157,7 @@ export function resolveTableStyleFormatting(
 		...(resolved.run ? { run: { ...resolved.run } } : {}),
 		...(resolved.paragraph ? { paragraph: { ...resolved.paragraph } } : {}),
 		...(resolved.margins ? { margins: { ...resolved.margins } } : {}),
+		...(resolved.cellMargins ? { cellMargins: { ...resolved.cellMargins } } : {}),
 	};
 }
 
@@ -181,6 +182,8 @@ function mergeFormatting(
 	if (level.paragraph) next.paragraph = mergeDefined(result.paragraph ?? {}, level.paragraph);
 	if (level.verticalAlign) next.verticalAlign = level.verticalAlign;
 	if (level.margins) next.margins = { ...result.margins, ...level.margins };
+	if (level.header !== undefined) next.header = level.header;
+	if (level.cellMargins) next.cellMargins = { ...result.cellMargins, ...level.cellMargins };
 	return next;
 }
 

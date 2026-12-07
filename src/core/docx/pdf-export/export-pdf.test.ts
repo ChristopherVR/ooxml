@@ -175,6 +175,37 @@ describe('exportDocxPdf', () => {
 		expect(await pdfLines(disabled.bytes)).toEqual([['11', '11', '11', '11', '2222']]);
 	});
 
+	it.each([
+		['proportional', undefined, 2.4],
+		['proportional', 'tabular', 0],
+		[undefined, 'proportional', 2.4],
+	])(
+		'draws a list number with the figures of the level, else of the paragraph (mark %s, level %s)',
+		async (mark, level, narrowerPt) => {
+			const spacing = (value: string | undefined) =>
+				value ? `<w14:numSpacing xmlns:w14="${WORD_2010_NS}" w14:val="${value}"/>` : '';
+			const { model } = await docx(
+				'<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>X</w:t></w:r></w:p>',
+				{
+					'word/styles.xml': `<w:styles xmlns:w="${W}"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:rPr><w:rFonts w:ascii="Figures" w:hAnsi="Figures"/><w:sz w:val="24"/>${spacing(mark)}</w:rPr></w:style></w:styles>`,
+					'word/settings.xml': `<w:settings xmlns:w="${W}"><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="14"/><w:compatSetting w:name="enableOpenTypeFeatures" w:uri="http://schemas.microsoft.com/office/word" w:val="1"/></w:compat></w:settings>`,
+					'word/numbering.xml': `<w:numbering xmlns:w="${W}"><w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:start w:val="11"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1"/><w:suff w:val="space"/>${level ? `<w:rPr>${spacing(level)}</w:rPr>` : ''}</w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num></w:numbering>`,
+				},
+				`<Relationship Id="styles" Type="${R}/styles" Target="styles.xml"/><Relationship Id="settings" Type="${R}/settings" Target="settings.xml"/><Relationship Id="numbering" Type="${R}/numbering" Target="numbering.xml"/>`,
+			);
+			const fonts = [{ family: 'Figures', data: syntheticFigureTrueType() }];
+			const textX = async (bytes: Uint8Array) =>
+				(await (await openPdf(bytes)).page(0)).spans.find((span) => span.text.includes('X'))!.x;
+			const drawn = await textX((await exportDocxPdf(model, { fonts })).bytes);
+			const tabular = await textX(
+				(await exportDocxPdf({ ...model, enableOpenTypeFeatures: false }, { fonts })).bytes,
+			);
+			// Each proportional "1" is 0.1 em narrower than the tabular one: 2.4 pt for "11" at 12 pt.
+			// Word 16 keeps a level's tabular figures over a proportional mark, and the reverse.
+			expect(tabular - drawn).toBeCloseTo(narrowerPt, 1);
+		},
+	);
+
 	it('applies oldstyle and lining figure substitutions when exporting the PDF', async () => {
 		const figures = (text: string, form: string) =>
 			paragraph(

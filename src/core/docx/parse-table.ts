@@ -272,7 +272,8 @@ function parseRowProperties(row: XmlElement): TableRowProperties {
 		result.heightRule = getW(height, 'hRule') === 'exact' ? 'exact' : 'atLeast';
 	}
 	if (onOffElement(first(trPr, 'cantSplit'))) result.cantSplit = true;
-	if (onOffElement(first(trPr, 'tblHeader'))) result.header = true;
+	const header = onOffElement(first(trPr, 'tblHeader'));
+	if (header !== undefined) result.header = header;
 	const revision = rowRevision(trPr);
 	if (revision) result.revision = revision;
 	const formatRevision = parsePropertyChange(trPr, 'trPrChange', 'trPr', 'rowChange');

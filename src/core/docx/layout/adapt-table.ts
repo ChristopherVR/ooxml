@@ -1,5 +1,5 @@
 import { fixedTableGrid } from '../fixed-grid';
-import { rowSpanOf, tableGrid } from '../table-grid';
+import { rowColumnCount, rowSpanOf, tableColumnCount, tableGrid } from '../table-grid';
 import { gridPrefixSums, spanWidth } from './grid-sums';
 import { spanOf } from '../table-grid';
 import {
@@ -181,6 +181,10 @@ function rowLayout(
 ): Partial<LayoutTableRow> {
 	if (!props) return {};
 	return {
+		...(props.gridBefore ? { gridBefore: props.gridBefore } : {}),
+		...(props.gridAfter ? { gridAfter: props.gridAfter } : {}),
+		...(props.widthBeforeTwips ? { widthBeforePx: twipsToPx(props.widthBeforeTwips) } : {}),
+		...(props.widthAfterTwips ? { widthAfterPx: twipsToPx(props.widthAfterTwips) } : {}),
 		...(props.heightTwips !== undefined ? { heightSpecified: true } : {}),
 		...(props.heightTwips
 			? { heightPx: twipsToPx(props.heightTwips), heightRule: props.heightRule ?? 'atLeast' }
@@ -218,20 +222,18 @@ export function adaptTable(
 	const autofit = table.rows.some((_, index) => layoutFor(index) === 'autofit');
 	const level = resolveTableLevelProperties(table, model.tableStyles);
 	const indent = rowOverrides[0]?.indentTwips ?? level.indentTwips;
-	const columnCount =
-		grid?.length ??
-		Math.max(
-			1,
-			...table.rows.map((row) => row.reduce((width, cell) => width + (cell.gridSpan ?? 1), 0)),
-		);
+	// Grid columns a row leaves empty before its first cell (`w:gridBefore`).
+	const skippedBefore = (index: number) => table.rowProperties?.[index]?.gridBefore ?? 0;
+	// The web font scan looks conditional regions up with the same count.
+	const columnCount = tableColumnCount(table);
 	// Running sums of the grid, so a cell's offset and spanned width cost one lookup however many
 	// grid columns the table has (a row's work follows its cells, not its grid).
 	const gridSums = grid && gridPrefixSums(grid);
 	const gridWidth = (start: number, span: number) =>
 		grid && gridSums ? spanWidth(grid, gridSums, start, span) : undefined;
 	// Grid column of each cell, so vertical merges line up across rows with different spans.
-	const gridIndexes = table.rows.map((row) => {
-		let index = 0;
+	const gridIndexes = table.rows.map((row, rowIndex) => {
+		let index = skippedBefore(rowIndex);
 		return row.map((cell) => {
 			const start = index;
 			index += cell.gridSpan ?? 1;
@@ -247,30 +249,6 @@ export function adaptTable(
 	// Default cell margins: the table's own, its style chain, then the default table style.
 	const tableMargins = resolveTableCellMargins(table, model.tableStyles);
 	const defaultPadding = cellPaddingPx(tableMargins);
-	// Legacy Word aligns top-level tables by the first cell's text, including when no mode was saved.
-	const firstRow = table.rows[0];
-	const legacyCellPadding = (cell: Table['rows'][number][number] | undefined) =>
-		profile.generation === 'legacy' && cell
-			? cellPaddingPx({ ...tableMargins, ...rowOverrides[0]?.cellMargins, ...cell.margins })
-			: undefined;
-	const firstCellLeftMarginPx = legacyCellPadding(firstRow?.[0])?.left ?? 0;
-	const lastCellRightMarginPx = table.floating
-		? (legacyCellPadding(firstRow?.at(-1))?.right ?? 0)
-		: 0;
-	const outerCellMarginsPx =
-		firstCellLeftMarginPx || lastCellRightMarginPx
-			? { left: firstCellLeftMarginPx, right: lastCellRightMarginPx }
-			: undefined;
-	// Word 16 moves the table even without a saved mode or indent, but only when a table style
-	// applies (Word's default template always saves one).
-	const movesForCellText =
-		profile.generation === 'legacy' &&
-		(indent !== undefined || hasTableStyle(table, model.tableStyles)) &&
-		parentLayout === undefined &&
-		!table.floating;
-	const alignFirstCellText = movesForCellText && (!level.alignment || level.alignment === 'left');
-	const effectiveIndentPx =
-		(indent ? twipsToPx(indent) : 0) - (alignFirstCellText ? firstCellLeftMarginPx : 0);
 	const styleByMask = new Map<number, TableStyleConditionalFormatting>();
 	const bands = tableStyleBands(table.style, model.tableStyles);
 	const defaultParagraphStyle = {
@@ -306,6 +284,47 @@ export function adaptTable(
 		}
 		return cached;
 	};
+	// A region's `w:tblCellMar` sits under the table's own margins, its `w:tcMar` above them
+	// (measured, `tables-layout` s12).
+	const cellMarginsFor = (
+		rowIndex: number,
+		cell: Table['rows'][number][number],
+		tableStyle: TableStyleConditionalFormatting,
+	) => ({
+		...tableMargins,
+		...tableStyle.cellMargins,
+		...table.cellMargins,
+		...rowOverrides[rowIndex]?.cellMargins,
+		...tableStyle.margins,
+		...cell.margins,
+	});
+	// Legacy Word aligns top-level tables by the first cell's text, including when no mode was saved.
+	const firstRow = table.rows[0];
+	const legacyCellPadding = (cellIndex: number) => {
+		const cell = firstRow?.[cellIndex];
+		const start = gridIndexes[0]?.[cellIndex];
+		return profile.generation === 'legacy' && cell && start !== undefined
+			? cellPaddingPx(cellMarginsFor(0, cell, tableStyleFor(0, start, tableLookForRow(table, 0))))
+			: undefined;
+	};
+	const firstCellLeftMarginPx = legacyCellPadding(0)?.left ?? 0;
+	const lastCellRightMarginPx = table.floating
+		? (legacyCellPadding((firstRow?.length ?? 0) - 1)?.right ?? 0)
+		: 0;
+	const outerCellMarginsPx =
+		firstCellLeftMarginPx || lastCellRightMarginPx
+			? { left: firstCellLeftMarginPx, right: lastCellRightMarginPx }
+			: undefined;
+	// Word 16 moves the table even without a saved mode or indent, but only when a table style
+	// applies (Word's default template always saves one).
+	const movesForCellText =
+		profile.generation === 'legacy' &&
+		(indent !== undefined || hasTableStyle(table, model.tableStyles)) &&
+		parentLayout === undefined &&
+		!table.floating;
+	const alignFirstCellText = movesForCellText && (!level.alignment || level.alignment === 'left');
+	const effectiveIndentPx =
+		(indent ? twipsToPx(indent) : 0) - (alignFirstCellText ? firstCellLeftMarginPx : 0);
 	const cellAt = (rowIndex: number, gridIndex: number) => {
 		const starts = gridIndexes[rowIndex];
 		if (!starts) return undefined;
@@ -326,7 +345,11 @@ export function adaptTable(
 	const rows: LayoutTableRow[] = table.rows.map((row, rowIndex) => {
 		const look = tableLookForRow(table, rowIndex);
 		const overrides = rowOverrides[rowIndex];
-		const layout = rowLayout(table.rowProperties?.[rowIndex]);
+		const props = table.rowProperties?.[rowIndex];
+		const layout = rowLayout(props);
+		// A conditional style supplies the default; an explicit row setting wins.
+		if (props?.header === undefined && row.length && tableStyleFor(rowIndex, 0, look).header)
+			layout.isHeader = true;
 		const defaultMergeMark =
 			layout.heightRule !== 'exact' &&
 			merges &&
@@ -393,15 +416,9 @@ export function adaptTable(
 						if (left) borders.left = left;
 					}
 				}
-				// A region's `w:tcMar` is a cell margin of the style (measured, `tables-layout` s12).
 				const padding =
-					overrides?.cellMargins || cell.margins || tableStyle.margins
-						? cellPaddingPx({
-								...tableMargins,
-								...overrides?.cellMargins,
-								...tableStyle.margins,
-								...cell.margins,
-							})
+					overrides?.cellMargins || cell.margins || tableStyle.margins || tableStyle.cellMargins
+						? cellPaddingPx(cellMarginsFor(rowIndex, cell, tableStyle))
 						: defaultPadding;
 				const verticalAlign = cell.verticalAlign ?? tableStyle.verticalAlign;
 				const width =
@@ -531,7 +548,7 @@ export function adaptTable(
 					autofit: {
 						columns: Math.max(
 							columnCount,
-							...table.rows.map((row) => row.reduce((sum, cell) => sum + (cell.gridSpan ?? 1), 0)),
+							...table.rows.map((_, index) => rowColumnCount(table, index)),
 						),
 						...(table.widthTwips ? { widthPx: twipsToPx(table.widthTwips) } : {}),
 						...(table.widthPercent ? { widthFraction: table.widthPercent } : {}),

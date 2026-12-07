@@ -29,7 +29,7 @@ import {
 	twipsToPixels,
 } from '../index';
 import { floatsOf } from './adapt-floats';
-import { pageNumberValues } from './page-fields';
+import { blankPageBeforeSection, pageNumberValues } from './page-fields';
 import { equationObject } from './equation-object';
 import { overstrikeFields, overstrikeObject } from './legacy-eq';
 import type { TextMeasurer } from './measure';
@@ -98,7 +98,12 @@ import {
 import { foldDropCaps } from './adapt-drop-cap';
 import { adaptTextFrame, isTextFrame } from './flow-text-frame';
 import { groupParagraphBorders, paragraphBox } from './adapt-paragraph-box';
-import { endnoteBlocks, noteLabels, paragraphFootnotes } from './adapt-notes';
+import {
+	endnoteBlocks,
+	noteLabels,
+	notesInReferenceOrder,
+	paragraphFootnotes,
+} from './adapt-notes';
 import { inlineRevisionStyle } from '../review-colors';
 import { isRunHiddenForReview } from '../review-formatting-display';
 import {
@@ -550,7 +555,12 @@ export function adaptDocumentModel(
 		// A legacy check box or drop-down draws its value on its begin marker; Word shades form fields.
 		const formText = formFieldDisplayText(run);
 		const checkbox = !formatting.vanish
-			? formCheckboxObject(run, size ?? DEFAULT_FONT_SIZE_PT)
+			? formCheckboxObject(
+					run,
+					size ?? DEFAULT_FONT_SIZE_PT,
+					// Measured in Word's mode 15 with Latin runs. Keep legacy/complex script layout.
+					compatibility.generation === 'modern' && !complex,
+				)
 			: undefined;
 		const shaded =
 			model.formFieldShading !== false && (formText !== undefined || name === 'FORMTEXT');
@@ -783,6 +793,13 @@ export function adaptDocumentModel(
 		return { adapted, formatting };
 	}
 	const labels = computeListLabels(model);
+	// The footnotes are one story and the endnotes another: their lists count on from note to note
+	// in reference order, apart from the body's.
+	for (const kind of ['footnote', 'endnote'] as const) {
+		const blocks = notesInReferenceOrder(visibleModel, kind).flatMap((note) => note.blocks);
+		if (blocks.length)
+			for (const [id, label] of computeListLabels({ ...model, blocks })) labels.set(id, label);
+	}
 	/** The list level's formatting overrides the paragraph's text or mark. */
 	function labelRun(
 		label: ParagraphListLabel,
@@ -840,6 +857,9 @@ export function adaptDocumentModel(
 				fontFamily: markerFont,
 				fontSizePt: marker?.fontSizeHalfPoints ? marker.fontSizeHalfPoints / 2 : base.fontSizePt,
 				textScene3d: marker?.textScene3d ?? base.textScene3d,
+				// The number's figures follow the level's w14:numSpacing and w14:numForm, else the mark's.
+				numSpacing: (openType && marker?.numSpacing) || base.numSpacing,
+				numForm: (openType && marker?.numForm) || base.numForm,
 			}),
 			...(marker?.color || base.color ? { color: marker?.color ?? base.color! } : {}),
 			...(decoration.underline ? { underline: true } : {}),
@@ -1436,6 +1456,7 @@ export function adaptDocumentModel(
 	});
 	// Word collapses the first paragraph's space before with the previous section's last space after.
 	return {
+		blankPageBefore: blankPageBeforeSection(model),
 		...(model.sections?.some((section) => section.pageNumbering?.start !== undefined)
 			? { pageNumberValues: (pages) => pageNumberValues(model, pages) }
 			: {}),

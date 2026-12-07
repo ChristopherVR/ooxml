@@ -6,7 +6,10 @@ export const NOMINAL_TEXT_COLUMN_TWIPS = 9360;
 const OUTER_STROKES_TWIPS = 8;
 const DEFAULT_SIDE_MARGIN_TWIPS = 108;
 
-type Source = Pick<Table, 'grid' | 'widthTwips' | 'widthPercent' | 'rows' | 'cellMargins'>;
+type Source = Pick<
+	Table,
+	'grid' | 'widthTwips' | 'widthPercent' | 'rows' | 'rowProperties' | 'cellMargins'
+>;
 
 /**
  * The columns of a fixed-layout table whose cells have percentage widths (`w:tcW type="pct"`),
@@ -25,8 +28,8 @@ export function percentFixedGrid(
 ): number[] | undefined {
 	const grid = table.grid!;
 	const shares: (number | undefined)[] = grid.map(() => undefined);
-	for (const row of table.rows) {
-		let start = 0;
+	for (const [index, row] of table.rows.entries()) {
+		let start = table.rowProperties?.[index]?.gridBefore ?? 0;
 		for (const cell of row) {
 			const span = cell.gridSpan ?? 1;
 			if (

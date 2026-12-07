@@ -42,9 +42,12 @@ export function tokenExtent(
 	forLine = false,
 ): { above: number; below: number; ascent: number; descent: number } {
 	const run = paragraph.runs[token.runIndex];
-	if (forLine && token.kind === 'object' && run?.object?.fixedFormCheckboxSize) {
-		// A fixed-size field contributes line metrics at that size. Auto-sized boxes keep
-		// their inline geometry rather than adding scaled font extents to the line.
+	if (
+		forLine &&
+		token.kind === 'object' &&
+		(run?.object?.fixedFormCheckboxSize || run?.object?.autoFormCheckboxUsesBoxFontMetrics)
+	) {
+		// A checkbox with box-font metrics contributes the line metrics of the font at its size.
 		const { ascent, descent } = fontMetrics(measurer, {
 			...(fonts[token.runIndex] ?? fontOf(run)),
 			sizePx: run.object.heightPx,
@@ -64,7 +67,11 @@ export function tokenExtent(
 		const { inlinePictureFrame: frame } = run.object;
 		const effects = frame ?? run.object.inlineEffectExtentPx;
 		const height = frame?.sideways ? run.object.widthPx : run.object.heightPx;
-		const below = Math.min(run.object.descentPx ?? 0, height);
+		// Only an inline picture follows `w:position`; rendered objects such as equations keep
+		// their own baseline and line metrics. Image-filled shapes still have a chart paint payload.
+		const isPicture = !!run.object.partName && !run.object.chart;
+		const shift = isPicture ? (run.positionPx ?? 0) : 0;
+		const below = Math.min(run.object.descentPx ?? 0, height) - shift;
 		const ascent = height - below;
 		const above = ascent + (effects?.bottom ?? 0) + (forLine ? (effects?.top ?? 0) : 0);
 		return { above, below, ascent, descent: below };

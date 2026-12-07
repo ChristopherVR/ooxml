@@ -38,11 +38,11 @@ function mergedAway(
 	);
 	return below?.verticalMerge === 'continue';
 }
-/** Frame geometry with consistent shared sides and row grids. Nested tables require solid edges. */
+/** Frame geometry with consistent shared sides and row grids. Nested tables can take solid or double edges. */
 export function nestedFrameProfile(
 	table: LayoutTable,
 	tableWidthPx = table.widthPx,
-	/** Body tables only: vertical merges and rows merged differently are measured to keep the model. */
+	/** Body tables only: vertical merges are measured to keep the model. */
 	merges = false,
 ): NestedFrameProfile | undefined {
 	const sides = table.rows.flatMap((row, rowIndex) =>
@@ -62,15 +62,25 @@ export function nestedFrameProfile(
 		row.cells.some((cell) => cell.borders?.top || cell.borders?.bottom),
 	);
 	const solid = (side: LayoutBorder | undefined) => side?.style === 'solid' && side.widthPx > 0;
-	// Double edges were measured on unmerged body-table grids. On merged grids, entering
-	// this frame model also changes row and column insets; retain the fallback geometry there.
+	// Double vertical rules also occupy this frame on a merged grid with simple horizontals.
+	// Preserve fallback when a merge crosses compound or patterned horizontal edges: their
+	// row insets and suppressed edges depend on how Word resolves the whole span.
+	const mergedGrid = table.rows.some((row) =>
+		row.cells.some((cell) => cell.verticalMerge || (cell.gridSpan ?? 1) > 1),
+	);
 	const allowDoubleEdges =
 		merges &&
-		!table.rows.some((row) =>
-			row.cells.some((cell) => cell.verticalMerge || (cell.gridSpan ?? 1) > 1),
-		);
+		(!mergedGrid ||
+			table.rows.every((row) =>
+				row.cells.every((cell) =>
+					[cell.borders?.top, cell.borders?.bottom].every(
+						(side) => !side || (solid(side) && !side.compound),
+					),
+				),
+			));
+	const double = (side: LayoutBorder | undefined) => side?.style === 'double' && side.widthPx > 0;
 	const vertical = (side: LayoutBorder | undefined) =>
-		solid(side) || (allowDoubleEdges && side?.style === 'double' && side.widthPx > 0);
+		solid(side) || ((!merges || allowDoubleEdges) && double(side));
 	if (
 		!table.rows.every((row) =>
 			row.cells.every(
@@ -88,6 +98,7 @@ export function nestedFrameProfile(
 				(['top', 'bottom'] as const).every(
 					(side) =>
 						solid(cell.borders?.[side]) ||
+						double(cell.borders?.[side]) ||
 						(!cell.borders?.[side] &&
 							(!hasHorizontal ||
 								(side === 'top' ? rowIndex > 0 : rowIndex + 1 < table.rows.length))),
@@ -96,12 +107,28 @@ export function nestedFrameProfile(
 		)
 	)
 		return undefined;
-	// With grid positions on every cell, rows may be merged differently (a cell over several columns).
-	const gridKnown =
-		merges &&
-		table.rows.every((row) =>
-			row.cells.every((cell) => cell.xPx !== undefined && cell.widthPx !== undefined),
-		);
+	// Known grid positions let nested rows span or split columns at different boundaries. For
+	// the nested frame, the row must still cover the same continuous, outer-aligned extent.
+	const gridKnown = table.rows.every((row) =>
+		row.cells.every((cell) => cell.xPx !== undefined && cell.widthPx !== undefined),
+	);
+	if (gridKnown && !merges) {
+		const start = table.rows[0]?.cells[0]?.xPx;
+		const last = table.rows[0]?.cells.at(-1);
+		if (start === undefined || !last) return undefined;
+		const end = last.xPx! + last.widthPx!;
+		if (
+			!table.rows.every((row) => {
+				let cursor = start;
+				for (const cell of row.cells) {
+					if (Math.abs(cell.xPx! - cursor) > 1e-6 || !(cell.widthPx! > 0)) return false;
+					cursor += cell.widthPx!;
+				}
+				return Math.abs(cursor - end) <= 1e-6;
+			})
+		)
+			return undefined;
+	}
 	const first = table.rows[0]!,
 		left = first.cells[0]!.borders?.left,
 		right = first.cells.at(-1)!.borders?.right;

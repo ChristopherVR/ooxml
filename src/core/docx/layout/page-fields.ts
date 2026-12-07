@@ -58,18 +58,76 @@ export function mergeFieldPlaceholders(runs: TextRun[]): TextRun[] {
 	return out;
 }
 
+/** An odd/even page section moves a restart of the wrong parity to the next number. */
+function sidedStart(start: number, type: string | undefined): number {
+	const wanted = type === 'evenPage' ? 0 : type === 'oddPage' ? 1 : undefined;
+	return wanted !== undefined && start % 2 !== wanted ? start + 1 : start;
+}
+
+/**
+ * Whether Word leaves a blank page before a section. The side of a page follows its number: an
+ * odd/even page section starts on a number of its parity, and with distinct odd/even headers a
+ * restarted section never repeats the side of the page before it. The decision keeps the numbers
+ * of the pages it has already counted, so all the sections of a layout pass cost one numbering
+ * pass, and a section that cannot need a blank page counts nothing.
+ */
+export function blankPageBeforeSection(
+	model: DocumentModel,
+): (pages: LayoutPageBox[], index: number) => boolean {
+	let counted: LayoutPageBox[] | undefined;
+	let count = 0;
+	let lastPage: LayoutPageBox | undefined;
+	let last = 0;
+	let stepper = pageNumberStepper(model);
+	return (pages, index) => {
+		const section = model.sections?.[index];
+		if (!index || !section || !pages.length) return false;
+		if (section.type === 'continuous' || section.type === 'nextColumn') return false;
+		const restart = section.pageNumbering?.start;
+		// A next page section without a restart always takes the other side; a restart can only
+		// repeat a side with distinct odd/even headers.
+		if (restart === undefined && section.type !== 'oddPage' && section.type !== 'evenPage')
+			return false;
+		if (restart !== undefined && !model.evenAndOddHeaders) return false;
+		// Pages already counted stay as they were: the next section starts on a new page.
+		if (counted !== pages || count > pages.length || (count && pages[count - 1] !== lastPage)) {
+			counted = pages;
+			count = 0;
+			stepper = pageNumberStepper(model);
+		}
+		for (; count < pages.length; count++) last = stepper.advance(pages[count]!);
+		lastPage = pages[count - 1];
+		// A continuous section can restart numbering on the shared page without changing that
+		// page's displayed number. For an implicit start use the number the flow will actually give.
+		if (restart === undefined) {
+			const next = stepper.nextValue();
+			return sidedStart(next, section.type) !== next;
+		}
+		return sidedStart(restart, section.type) % 2 === last % 2;
+	};
+}
+
 /** Numeric page values, before formatting as Roman, letter or decimal labels. */
 export function pageNumberValues(model: DocumentModel, pages: LayoutPageBox[]): number[] {
+	return pages.map(pageNumberStepper(model).advance);
+}
+
+/** The value of each page, given the pages in order, one at a time. */
+function pageNumberStepper(model: DocumentModel) {
+	// The page where a section first shows as a continuous section sharing an earlier page.
 	const sharedStarts = new Map<number, number>();
 	const seen = new Set<number>();
-	for (const page of pages)
+	let previous = 0;
+	const advance = (page: LayoutPageBox) => {
+		if (page.blank) return ++previous;
 		for (const index of page.sectionIndices ?? [page.sectionIndex]) {
 			if (!seen.has(index) && index !== page.sectionIndex) sharedStarts.set(index, page.index);
 			seen.add(index);
 		}
-	let previous = 0;
-	return pages.map((page) => {
-		const start = model.sections?.[page.sectionIndex]?.pageNumbering?.start;
+		const section = model.sections?.[page.sectionIndex];
+		const restart = section?.pageNumbering?.start;
+		const start =
+			restart === undefined || !page.sectionIndex ? restart : sidedStart(restart, section?.type);
 		// With distinct odd/even headers, native Word aligns a restart's parity with the
 		// shared physical starting page, decrementing an even start on an odd page.
 		const sharedPage = sharedStarts.get(page.sectionIndex);
@@ -90,7 +148,8 @@ export function pageNumberValues(model: DocumentModel, pages: LayoutPageBox[]): 
 					restart - (model.evenAndOddHeaders && restart % 2 !== (page.index + 1) % 2 ? 1 : 0);
 		}
 		return value;
-	});
+	};
+	return { advance, nextValue: () => previous + 1 };
 }
 
 /** Word page labels, honoring each section's restart and number format. */
@@ -135,7 +194,7 @@ export function headerFooterForPage(
 ): HeaderFooterContent | undefined {
 	const sections = model.sections ?? [];
 	const section = sections[page.sectionIndex];
-	if (!section) return undefined;
+	if (!section || page.blank) return undefined;
 	const slot = headerFooterSlotForPage(model, page, pageNumber);
 	for (let index = page.sectionIndex; index >= 0; index--) {
 		const content = sections[index]?.[kind]?.[slot];

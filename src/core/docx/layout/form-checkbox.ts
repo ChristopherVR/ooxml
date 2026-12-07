@@ -4,7 +4,11 @@ import type { LayoutObject } from './input';
 import { ptToPx } from './units';
 
 /** A legacy form checkbox is a sized inline drawing in Word, independent of the text face. */
-export function formCheckboxObject(run: TextRun, fontSizePt: number): LayoutObject | undefined {
+export function formCheckboxObject(
+	run: TextRun,
+	fontSizePt: number,
+	useAutoSizeLineMetrics: boolean,
+): LayoutObject | undefined {
 	const field = run.fieldChar === 'begin' ? run.formField : undefined;
 	if (field?.kind !== 'checkbox') return undefined;
 	const fixedSize = field.checkBox?.sizeAuto !== true ? field.checkBox?.size : undefined;
@@ -21,7 +25,11 @@ export function formCheckboxObject(run: TextRun, fontSizePt: number): LayoutObje
 		heightPx: size,
 		descentPx: size * 0.15,
 		formCheckbox: true,
-		...(fixedSize ? { fixedFormCheckboxSize: true } : {}),
+		...(fixedSize
+			? { fixedFormCheckboxSize: true }
+			: useAutoSizeLineMetrics
+				? { autoFormCheckboxUsesBoxFontMetrics: true }
+				: {}),
 		chart: {
 			label,
 			shape: true,

@@ -56,6 +56,16 @@ describe('legacy form fields in Print Layout', () => {
 		expect(result).toMatchObject({ text: 'Ada', background: '#d9d9d9' });
 	});
 
+	it.each([14, 15])(
+		'adds auto checkbox font metrics only in modern mode (%i)',
+		(compatibilityMode) => {
+			const [box] = layoutRuns({ compatibilityMode });
+			expect(Boolean(box?.object?.autoFormCheckboxUsesBoxFontMetrics)).toBe(
+				compatibilityMode === 15,
+			);
+		},
+	);
+
 	it('leaves form fields unshaded when the document turns shading off', () => {
 		expect(layoutRuns({ formFieldShading: false }).every((run) => !run.background)).toBe(true);
 	});

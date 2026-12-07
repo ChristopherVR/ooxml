@@ -6,6 +6,21 @@ import { at } from './test-support/access';
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 
 describe('table row properties and default cell margins', () => {
+	it('round-trips an explicit header opt-out independently of an omitted row flag', async () => {
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${W}"><w:body><w:tbl><w:tr><w:trPr><w:tblHeader w:val="off"/></w:trPr><w:tc><w:p/></w:tc></w:tr><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl><w:sectPr/></w:body></w:document>`,
+		);
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const model = structuredClone(loaded.model);
+		const table = model.blocks[0] as Table;
+		expect(table.rowProperties).toEqual([{ header: false }, {}]);
+		table.rowProperties = [{}, { header: false }];
+		const reopened = await loadDocx(await loaded.save(model));
+		expect((reopened.model.blocks[0] as Table).rowProperties).toEqual([{}, { header: false }]);
+	});
+
 	it('parses w:tblCellMar and w:trPr, and keeps them when cell text is edited', async () => {
 		const zip = new JSZip();
 		zip.file(

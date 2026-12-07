@@ -107,32 +107,17 @@ describe('rows spanned by a vertical merge', () => {
 		},
 	);
 
-	it('keeps a row with a continuing cell on its page before text and a break-only paragraph', async () => {
-		// Word 16, mode 15, A4 page with 1134-twip margins (971 px of text height): 46 lines, a table
-		// whose last row continues a merge with 20 px of space after in that cell, 46 lines and a
-		// break-only paragraph. Word keeps the row on page 1 and the break line on page 2, so the
-		// text after the break starts page 3; a row grown by the hidden paragraph moves to page 2
-		// and leaves no room there for the break line.
-		const after = `<w:p><w:pPr><w:spacing w:before="0" w:after="300"/></w:pPr></w:p>`;
-		const lines = (prefix: string) =>
-			Array.from({ length: 46 }, (_, i) => p(`${prefix}${i}`)).join('');
+	it('preserves the line and spacing of a blank continuing cell', async () => {
+		const empty = '<w:p><w:pPr><w:spacing w:before="120" w:after="120"/></w:pPr></w:p>';
 		const rows =
-			tr(tc(p('m'), '<w:vMerge w:val="restart"/>') + tc(p('a'))) +
-			tr(tc(after, '<w:vMerge/>') + tc(p('b')));
-		const xml =
-			lines('f') +
-			`<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>${rows}</w:tbl>` +
-			lines('t') +
-			'<w:p><w:r><w:br w:type="page"/></w:r></w:p>' +
-			p('Next');
-		const sect =
-			'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr>';
-		const { model } = await loadDocx(await packProbe(xml, sect, 15, false));
-		const pages = layoutDocumentModel(model, measurer).pages.map((page) =>
-			page.columns.flatMap((column) => column.blocks.map((block) => block.kind)),
-		);
-		expect(pages.map((kinds) => kinds.includes('table'))).toEqual([true, false, false]);
-		expect(pages[2]).toEqual(['paragraph']);
+			tr(tc(p('merged'), '<w:vMerge w:val="restart"/>') + tc(p('a'))) +
+			tr(tc(empty, '<w:vMerge/>') + tc(p('b')));
+		const xml = `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>${rows}</w:tbl>`;
+		const { model } = await loadDocx(await packProbe(xml, undefined, 15, false));
+		const box = layoutDocumentModel(model, measurer).pages[0]?.columns[0]?.blocks[0];
+		if (box?.kind !== 'table') throw new Error('Expected the table');
+		expect(box.rows[1]?.cells[0]).toHaveLength(1);
+		expect(box.rows[1]?.heightPx).toBeCloseTo(36, 6);
 	});
 
 	it('leaves rows alone when the merged text fits the rows it covers', async () => {

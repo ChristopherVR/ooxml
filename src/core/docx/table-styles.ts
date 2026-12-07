@@ -15,7 +15,7 @@ import { inheritanceCycleEntries } from './style-inheritance';
 import { parseCellMargins } from './table-margins';
 import { parseShadingFill, parseShadingThemeFill, parseTableBorders } from './table-borders';
 import { readTableJustification } from './table-justification';
-import { parseSignedTwips, parseUnsignedInteger } from './simple-types';
+import { onOffElement, parseSignedTwips, parseUnsignedInteger } from './simple-types';
 import { isStTblStyleOverrideType, isStVerticalJc } from './generated/wml-simple-types';
 
 /** The `w:tcPr` values a table style or one of its regions gives the cells it covers. */
@@ -46,10 +46,14 @@ function conditionalFormatting(block: XmlElement): TableStyleConditionalFormatti
 	const tblPr = first(block, 'tblPr');
 	const tblBorders = parseTableBorders(first(tblPr, 'tblBorders'));
 	if (tblBorders) result.borders = tblBorders;
+	const cellMargins = parseCellMargins(first(tblPr, 'tblCellMar'));
+	if (cellMargins) result.cellMargins = cellMargins;
 	const run = parseRunProperties(first(block, 'rPr'));
 	if (Object.keys(run).length) result.run = run;
 	const paragraph = parseFormatting(first(block, 'pPr'));
 	if (Object.keys(paragraph).length) result.paragraph = paragraph;
+	const header = onOffElement(first(first(block, 'trPr'), 'tblHeader'));
+	if (header !== undefined) result.header = header;
 	return result;
 }
 
