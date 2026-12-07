@@ -63,7 +63,10 @@ export function tokenExtent(
 		const { inlinePictureFrame: frame } = run.object;
 		const effects = frame ?? run.object.inlineEffectExtentPx;
 		const height = frame?.sideways ? run.object.widthPx : run.object.heightPx;
-		const below = Math.min(run.object.descentPx ?? 0, height);
+		// `w:position` raises or lowers an inline picture as it does text, line height included. A
+		// legacy check box keeps its box: its line metrics above do not follow the position either.
+		const shift = run.object.formCheckbox ? 0 : (run.positionPx ?? 0);
+		const below = Math.min(run.object.descentPx ?? 0, height) - shift;
 		const ascent = height - below;
 		const above = ascent + (effects?.bottom ?? 0) + (forLine ? (effects?.top ?? 0) : 0);
 		return { above, below, ascent, descent: below };

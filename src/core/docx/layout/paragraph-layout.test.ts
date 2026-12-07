@@ -499,6 +499,64 @@ describe('layoutParagraph baselines', () => {
 		expect(at(shape.lines, 0).heightPx).toBeGreaterThan(100);
 	});
 
+	it('raises an inline picture by its run position', () => {
+		const picture = (partName: string, heightPx: number, positionPx?: number) => ({
+			text: '',
+			fontSizePt: 12,
+			...(positionPx === undefined ? {} : { positionPx }),
+			object: { partName, contentType: 'image/png', widthPx: 10, heightPx },
+		});
+		const result = layoutParagraph(
+			paragraph([picture('p', 30), picture('q', 100), picture('r', 30, 60)]),
+			400,
+			sized,
+			noop,
+		);
+		// Word 16: a 30 px picture raised 60 px sits 60 px above the baseline, inside the 100 px line.
+		const line = at(result.lines, 0);
+		const baseline = line.baselinePx!;
+		expect(line.heightPx).toBe(100);
+		expect(at(line.fragments, 2).topPx).toBeCloseTo(baseline - 90, 6);
+		expect(at(line.fragments, 0).topPx).toBeCloseTo(baseline - 30, 6);
+	});
+
+	it('lowers an inline picture by a negative run position, line depth included', () => {
+		const picture = (partName: string, positionPx?: number) => ({
+			text: '',
+			fontSizePt: 12,
+			...(positionPx === undefined ? {} : { positionPx }),
+			object: { partName, contentType: 'image/png', widthPx: 10, heightPx: 30 },
+		});
+		const result = layoutParagraph(paragraph([picture('p'), picture('q', -20)]), 400, sized, noop);
+		// The lowered picture hangs 20 px below the baseline and the line grows to hold it.
+		const line = at(result.lines, 0);
+		const baseline = line.baselinePx!;
+		expect(at(line.fragments, 1).topPx).toBeCloseTo(baseline - 10, 6);
+		expect(line.heightPx).toBeGreaterThanOrEqual(50 - 1e-6);
+	});
+
+	it('keeps a legacy check box with a run position in its own line box', () => {
+		const box = (positionPx?: number) => ({
+			text: '',
+			fontSizePt: 12,
+			...(positionPx === undefined ? {} : { positionPx }),
+			object: {
+				partName: '',
+				contentType: '',
+				widthPx: 18,
+				heightPx: 16,
+				descentPx: 2.4,
+				formCheckbox: true as const,
+			},
+		});
+		const [plain, raised] = [box(), box(40)].map((run) =>
+			at(layoutParagraph(paragraph([run]), 400, sized, noop).lines, 0),
+		);
+		// The box is drawn where the line reserves room for it: no part of it above the line.
+		expect(at(raised!.fragments, 0).topPx).toBe(at(plain!.fragments, 0).topPx);
+		expect(at(raised!.fragments, 0).topPx ?? -1).toBeGreaterThanOrEqual(-1e-6);
+	});
+
 	it('gives a picture alone on its line at least the height of its font', () => {
 		const picture = (heightPx: number) =>
 			paragraph([
