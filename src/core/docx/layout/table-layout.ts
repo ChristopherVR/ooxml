@@ -175,9 +175,13 @@ export function layoutRow(
 						? defaultMark.contentHeightPx + defaultMark.spacingBeforePx + defaultMark.spacingAfterPx
 						: 0,
 				);
-	// Word sets the text of every cell below the row's widest top edge (measured, s18).
+	// Word sets the text of every cell below the row's widest top edge (measured, s18), counting
+	// the top a vertical merge hides: a continued cell keeps its authored edge's room.
 	const rowTopBorder = frameBorders
-		? Math.max(0, ...row.cells.map((cell) => cell.borders?.top?.widthPx ?? 0))
+		? Math.max(
+				0,
+				...row.cells.map((cell) => (cell.borders?.top ?? cell.mergeEdges?.top)?.widthPx ?? 0),
+			)
 		: 0;
 	const topBorder = rowMinHeight ? rowTopBorder : 0;
 	// Word places text below the row's largest top and bottom cell margins.

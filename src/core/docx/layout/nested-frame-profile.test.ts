@@ -71,10 +71,13 @@ it('takes the room of double vertical edges in a merged body table', () => {
 				},
 			],
 		};
-		expect(nestedFrameProfile(withCompoundHorizontal, undefined, true)).toBeUndefined();
+		// Word 16 (modes 14 and 15) places this cell's text as in the unmerged table with a double or a
+		// thinThickSmallGap bottom too; the fallback put it 0.96 pt left and the next line 2.2 to 3 pt high.
+		const room = { leftPx: 3, rightPx: 3, bottomPx: 3 };
+		expect(nestedFrameProfile(withCompoundHorizontal, undefined, true)).toEqual(room);
 		// Layout labels some compound styles (e.g. thinThickSmallGap) as 'solid'.
 		withCompoundHorizontal.rows[0]!.cells[0]!.borders.bottom = { ...double, style: 'solid' };
-		expect(nestedFrameProfile(withCompoundHorizontal, undefined, true)).toBeUndefined();
+		expect(nestedFrameProfile(withCompoundHorizontal, undefined, true)).toEqual(room);
 	}
 });
 
