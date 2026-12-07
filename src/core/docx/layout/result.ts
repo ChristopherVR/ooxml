@@ -303,6 +303,7 @@ export interface LayoutTableBox {
 		alignH?: import('./input').LayoutTableFloating['alignH'];
 		paragraphFrameIndentPx?: number;
 		autoParagraphFrameX?: true;
+		spaceAfterAbove?: true;
 	};
 	/** Source outer edges repainted at each measured nested physical fragment. */
 	fragmentEdges?: {

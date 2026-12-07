@@ -8,7 +8,7 @@ import type { FootnotePageArea } from './footnote-flow';
 import { placeParagraph } from './flow-paragraph';
 import { placeTable, tableKeepStartHeight } from './flow-table';
 import { placeTextFrame, sameTextFrame } from './flow-text-frame';
-import { layoutParagraph, type ParagraphLayoutResult } from './paragraph-layout';
+import { layoutParagraph, type LineBoxFn, type ParagraphLayoutResult } from './paragraph-layout';
 import { cachedWrappedLayout } from './paragraph-cache';
 import { stackParagraphs } from './table-layout';
 import { sameList, suppressesSpacing, widowControlEnabled } from './keep-rules';
@@ -432,37 +432,69 @@ export class SectionFlow {
 		}
 		if (!exclusions) return plain;
 		const bottomPx = topPx + plain.contentHeightPx;
-		if (!exclusions.some((item) => item.yPx < bottomPx && item.yPx + item.heightPx > topPx))
+		// Before mode 15 the paragraph's spacing after must fit above a floating table too.
+		const afterPx = plain.spacingAfterPx;
+		if (
+			!exclusions.some(
+				(item) =>
+					item.yPx < bottomPx + (item.spaceAfterAbove ? afterPx : 0) &&
+					item.yPx + item.heightPx > topPx,
+			)
+		)
 			return plain;
 		const columnLeftPx = page.marginLeftPx + this.cursor.column.xPx;
 		const track = { topPx: page.marginTopPx, bottomPx: page.heightPx - page.marginBottomPx };
 		const around = exclusions;
-		return cachedWrappedLayout(
-			this.measurer,
-			block,
-			() =>
-				JSON.stringify([
-					width,
-					start,
-					suppressHyphenOnLines ? [...suppressHyphenOnLines] : 0,
-					topPx,
-					columnLeftPx,
-					track,
-					// Lines start at `topPx`: objects ending above it do not change them.
-					around.filter((item) => item.yPx + item.heightPx > topPx),
-				]),
-			this.note,
-			(note) =>
-				layoutParagraph(
-					block,
-					width,
-					this.measurer,
-					note,
-					lineBoxesFor(around, topPx, columnLeftPx, width, track),
-					start,
-					suppressHyphenOnLines,
-				),
-		);
+		const boxes = lineBoxesFor(around, topPx, columnLeftPx, width, track);
+		const tables = around.filter((item) => item.spaceAfterAbove);
+		const tableBoxes = lineBoxesFor(tables, topPx, columnLeftPx, width, track);
+		// The last line, with the spacing after, moves below the floating tables it would reach.
+		const lastLineClears =
+			(lastLineY: number, heightPx: number): LineBoxFn =>
+			(yPx, guessPx) => {
+				const box = boxes(yPx, guessPx);
+				if (Math.abs(yPx - lastLineY) > 1e-6 || box.gapBeforePx) return box;
+				const gapBeforePx = tableBoxes(yPx, heightPx).gapBeforePx;
+				return gapBeforePx > 0 ? { ...box, gapBeforePx } : box;
+			};
+		const wrapped = (lastLine?: { yPx: number; heightPx: number }) =>
+			cachedWrappedLayout(
+				this.measurer,
+				block,
+				() =>
+					JSON.stringify([
+						width,
+						start,
+						suppressHyphenOnLines ? [...suppressHyphenOnLines] : 0,
+						topPx,
+						columnLeftPx,
+						track,
+						// Lines start at `topPx`: objects ending above it do not change them.
+						around.filter((item) => item.yPx + item.heightPx > topPx),
+						lastLine?.yPx ?? -1,
+					]),
+				this.note,
+				(note) =>
+					layoutParagraph(
+						block,
+						width,
+						this.measurer,
+						note,
+						lastLine ? lastLineClears(lastLine.yPx, lastLine.heightPx) : boxes,
+						start,
+						suppressHyphenOnLines,
+					),
+			);
+		const result = wrapped();
+		const last = result.lines.at(-1);
+		if (!tables.length || !(afterPx > 0) || !last || last.gapBeforePx) return result;
+		const lastLine = {
+			yPx: result.lines
+				.slice(0, -1)
+				.reduce((sum, line) => sum + (line.gapBeforePx ?? 0) + line.heightPx, 0),
+			heightPx: last.heightPx + afterPx,
+		};
+		return tableBoxes(lastLine.yPx, lastLine.heightPx).gapBeforePx > 0 ? wrapped(lastLine) : result;
 	}
 
 	run(): void {

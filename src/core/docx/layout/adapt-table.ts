@@ -550,6 +550,7 @@ export function adaptTable(
 						...(model.doNotBreakWrappedTables && profile.generation === 'legacy'
 							? { keepWhole: true as const }
 							: {}),
+						...(profile.generation === 'legacy' ? { spaceAfterAbove: true as const } : {}),
 					},
 				}
 			: {}),
