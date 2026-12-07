@@ -10,6 +10,7 @@ import { ViewerLivePreview } from './viewer-live-preview';
 afterEach(() => {
 	vi.useRealTimers();
 	document.body.replaceChildren();
+	vi.unstubAllGlobals();
 });
 
 const pick = (gallery: Element, itemId: string) =>

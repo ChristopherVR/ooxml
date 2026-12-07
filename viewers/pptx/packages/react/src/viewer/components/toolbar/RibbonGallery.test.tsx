@@ -61,10 +61,11 @@ beforeEach(() => {
 	latest = null;
 });
 
-afterEach(() => {
+afterEach(async () => {
 	act(() => root.unmount());
 	container.remove();
 	globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+	await vi.dynamicImportSettled();
 });
 
 function GalleryHarness({ placement }: { placement: RibbonGalleryPlacement }) {
