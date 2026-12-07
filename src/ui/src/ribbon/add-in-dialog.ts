@@ -27,8 +27,10 @@ const LOAD_ERROR_LOCALES = Object.keys(LOAD_ERRORS) as (keyof typeof LOAD_ERRORS
 
 const RESTORE = Symbol.for('office-ui.mounted-add-in-restore');
 const OPENING = Symbol.for('office-ui.add-ins-opening');
+const OPEN_DIALOG = Symbol.for('office-ui.add-ins-open-dialog');
 type PendingHost = AddInDialogHost & {
 	[OPENING]?: boolean;
+	[OPEN_DIALOG]?: WeakRef<HTMLElement>;
 	[RESTORE]?: Promise<void>;
 };
 
@@ -115,7 +117,8 @@ export function watchOfficeAddIns(
 			activeStore = store;
 			localAddIns(host).clear();
 			host.querySelector('office-ui-add-in-pane')?.remove();
-			host.querySelector('office-ui-add-ins-dialog')?.remove();
+			host[OPEN_DIALOG]?.deref()?.remove();
+			delete host[OPEN_DIALOG];
 		}
 		if (!store && !changed && !localAddIns(host).size) return;
 		runtimeRefresh?.abort();
@@ -161,15 +164,11 @@ export async function openOfficeAddIns(
 	locale: string,
 	selection?: OpenAddInsOptions['selection'],
 	syncTabs?: OpenAddInsOptions['syncTabs'],
+	// A portalled Options dialog supplies its own layer. Add-ins still belong to the editor.
+	dialogParent: AddInDialogHost = host,
 ): Promise<void> {
 	const pending: PendingHost = host;
-	if (
-		pending[OPENING] ||
-		[...host.children].some((child) =>
-			child.matches('office-ui-add-ins-dialog, [data-office-add-ins-fallback]'),
-		)
-	)
-		return;
+	if (pending[OPENING] || pending[OPEN_DIALOG]?.deref()?.isConnected) return;
 	const opener = modalActiveElement(host.ownerDocument);
 	// The command may leave a folded popup before the dialog module finishes loading.
 	const scopes = addInScopes(host, opener);
@@ -177,8 +176,8 @@ export async function openOfficeAddIns(
 	pending[OPENING] = true;
 	try {
 		const { mountAddInsDialog } = await import('../dialog/add-ins-dialog');
-		if (host.isConnected) {
-			mountAddInsDialog(
+		if (host.isConnected && dialogParent.isConnected) {
+			const dialog = mountAddInsDialog(
 				{
 					host,
 					mode,
@@ -190,11 +189,14 @@ export async function openOfficeAddIns(
 					...(syncTabs && { syncTabs }),
 				},
 				restore,
+				dialogParent,
 			);
+			if (dialog) pending[OPEN_DIALOG] = new WeakRef(dialog);
 		}
 	} catch {
-		if (!host.isConnected) return;
-		const dialog = showOfficeServiceDialog(host, t('Office Add-ins'), t('Close'));
+		if (!host.isConnected || !dialogParent.isConnected) return;
+		const dialog = showOfficeServiceDialog(dialogParent, t('Office Add-ins'), t('Close'));
+		pending[OPEN_DIALOG] = new WeakRef(dialog);
 		dialog.setAttribute('data-office-add-ins-fallback', '');
 		const status = host.ownerDocument.createElement('p');
 		status.setAttribute('role', 'status');

@@ -17,6 +17,7 @@ import {
 } from './proofing-options';
 import { DEFAULT_RECOVERY_OPTIONS, recoveryCategory } from '../files/recovery-options';
 import { renderCustomizeRibbon } from './backstage-customize';
+import { addInOptionsCategory } from '../dialog/options-add-ins';
 import { trustCategory } from './backstage-trust';
 import type { BackstageHandlers } from './backstage-pages';
 import {
@@ -90,6 +91,7 @@ function wordCategories(
 	context: OptionsContext,
 	current: BackstageOptions,
 	quickAccess: QuickAccessPreferences,
+	handlers: BackstageHandlers,
 ): OfficeOptionCategory[] {
 	const { t } = context;
 	const toggle = (key: BackstageOptionKey, label: string) =>
@@ -211,13 +213,8 @@ function wordCategories(
 			custom: true,
 		},
 		quickAccessCategory(t, quickAccess),
-		unavailableCategory(context, 'addins'),
-		current.allowFontDownloads === undefined
-			? unavailableCategory(context, 'trust')
-			: trustCategory(
-					context,
-					current.fontDownloadsLocked ? current.allowFontDownloads : undefined,
-				),
+		addInOptionsCategory(current.locale, t, handlers.manageAddIns),
+		trustCategory(context, current, handlers.macrosDisabled?.() ?? false),
 	];
 }
 
@@ -264,7 +261,7 @@ export function createWordOptions(
 		const current = handlers.options();
 		element.setAttribute('heading', t('Options'));
 		element.labels = optionsLabels(context);
-		element.categories = wordCategories(context, current, quickAccess);
+		element.categories = wordCategories(context, current, quickAccess, handlers);
 		element.values = {
 			...dialogValues(current),
 			...handlers.recovery?.options,

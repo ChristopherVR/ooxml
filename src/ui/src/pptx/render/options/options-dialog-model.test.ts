@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { setOfficeAddInCatalog } from '../../../ribbon/add-in-settings';
+import { createTranslator } from '../../i18n/translator';
 import { registerPptxWebControls } from '../../web-components';
 import { resolveCustomization } from '../customization/customization-resolve';
 import {
@@ -113,10 +115,11 @@ describe('bindPptxOptionsDialog', () => {
 	beforeAll(() => registerPptxWebControls());
 	afterEach(() => document.body.replaceChildren());
 
-	function mount() {
+	function mount(editor?: HTMLElement, translate = t) {
 		const dialog = document.createElement('pptx-ui-options-dialog') as PptxOptionsDialogElement;
 		document.body.append(dialog);
 		const host = {
+			editor: editor ?? null,
 			setOption: vi.fn(),
 			restoreOptions: vi.fn(),
 			resetOptions: vi.fn(),
@@ -126,13 +129,35 @@ describe('bindPptxOptionsDialog', () => {
 		const binding = bindPptxOptionsDialog(dialog, host);
 		const input = {
 			options: DEFAULT_VIEWER_OPTIONS,
-			t,
+			t: translate,
 			customization: resolveCustomization(undefined),
 			aiEnabled: false,
 		};
 		binding.sync(input);
 		return { dialog, host, binding, input };
 	}
+
+	it('opens the viewer’s add-in manager from portalled Options and shows macro security', async () => {
+		const editor = document.body.appendChild(document.createElement('div'));
+		editor.setAttribute('data-office-vba', '');
+		setOfficeAddInCatalog(editor, [{ id: 'notes', label: 'Team Notes', install() {} }]);
+		const { dialog, binding } = mount(editor, createTranslator());
+		dialog.category = 'addIns';
+		const manage = dialog.shadowRoot!.querySelector<HTMLButtonElement>('.section-action')!;
+		expect(manage.textContent).toBe('Manage Add-ins');
+		manage.click();
+		await vi.waitFor(() => {
+			const manager = dialog.shadowRoot?.querySelector('office-ui-add-ins-dialog')?.shadowRoot;
+			expect(manager?.querySelector('[aria-selected="true"]')?.textContent).toBe('My Add-ins');
+			expect(manager?.textContent).toContain('No add-ins are available in this editor.');
+		});
+		const manager = dialog.shadowRoot!.querySelector('office-ui-add-ins-dialog')!.shadowRoot!;
+		manager.querySelector<HTMLButtonElement>('#pivot-1')!.click();
+		expect(manager.textContent).toContain('Team Notes');
+		dialog.category = 'trust';
+		expect(dialog.shadowRoot!.textContent).toContain('select Enable Content');
+		binding.dispose();
+	});
 
 	it('opens live and applies each edit through the host', async () => {
 		const { dialog, host } = mount();

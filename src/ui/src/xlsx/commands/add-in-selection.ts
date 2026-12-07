@@ -32,22 +32,24 @@ export function excelAddInSelection(ctx: EditorContext): OfficeAddInSelection {
 	};
 }
 
+export function openExcelAddIns(ctx: EditorContext, mode: AddInDialogMode): void {
+	void openOfficeAddIns(
+		ctx.root,
+		mode,
+		(text) => ctx.t(text),
+		'excel',
+		ctx.locale(),
+		() => excelAddInSelection(ctx),
+		syncInstalledRibbonTabs,
+	);
+}
+
 export function addInCommands(): Command[] {
 	const launch = (id: string, label: string, mode: AddInDialogMode): Command => ({
 		id,
 		label,
 		icon: 'addIns',
-		run: (ctx) => {
-			void openOfficeAddIns(
-				ctx.root,
-				mode,
-				(text) => ctx.t(text),
-				'excel',
-				ctx.locale(),
-				() => excelAddInSelection(ctx),
-				syncInstalledRibbonTabs,
-			);
-		},
+		run: (ctx) => openExcelAddIns(ctx, mode),
 	});
 	return [
 		launch('home.add-ins', 'Add-ins', 'myAddIns'),

@@ -1,3 +1,4 @@
+import { MACRO_SECURITY_COPY } from './security';
 import type { VbaUiStrings } from './en';
 
 /** German captions of the shared VBA elements. */
@@ -151,10 +152,7 @@ export const vbaStringsDe: VbaUiStrings = {
 		'Das VBA-Projekt wurde geändert, daher wurde seine digitale Signatur entfernt.',
 	noticeMacroEnabled: 'Die Datei wurde als Datei mit Makros (.{extension}) gespeichert.',
 	noticeMacrosDropped: 'Die Datei wurde ohne ihre Makros gespeichert.',
-	securityTitle: 'Makroeinstellungen',
-	securityOn:
-		'VBA-Makros mit Benachrichtigung deaktivieren: Eine Datei wird mit deaktivierten Makros geöffnet; sie werden erst ausgeführt, nachdem Sie in der Meldungsleiste „Inhalt aktivieren“ gewählt haben. Die Aktivierung gilt, bis die Datei geschlossen wird. Diese App legt die Einstellung fest; sie kann hier nicht geändert werden.',
-	securityOff: 'VBA-Makros ohne Benachrichtigung deaktivieren: Diese App hat Makros ausgeschaltet.',
+	...MACRO_SECURITY_COPY['de'],
 	iconCritical: 'Fehler',
 	iconQuestion: 'Frage',
 	iconExclamation: 'Warnung',

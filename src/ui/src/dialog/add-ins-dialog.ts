@@ -285,13 +285,18 @@ export const defineAddInsDialog = definer('office-ui-add-ins-dialog', () => Offi
 	defineDialog,
 ]);
 
-export function mountAddInsDialog(options: OpenAddInsOptions, restoreFocus: () => void): void {
+export function mountAddInsDialog(
+	options: OpenAddInsOptions,
+	restoreFocus: () => void,
+	dialogParent: OpenAddInsOptions['host'],
+): HTMLElement | undefined {
 	const { host } = options;
 	const registry = host.ownerDocument.defaultView?.customElements;
 	defineAddInsDialog(registry);
 	const dialog = host.ownerDocument.createElement('office-ui-add-ins-dialog');
 	// Independently bundled UI entries can share the registered constructor.
 	if (!('show' in dialog) || typeof dialog.show !== 'function') return;
-	host.append(dialog);
+	dialogParent.append(dialog);
 	dialog.show(options, restoreFocus);
+	return dialog;
 }

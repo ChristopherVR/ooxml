@@ -19,14 +19,7 @@ export interface OptionsContext {
 	t(text: string): string;
 }
 
-export type UnavailableKind =
-	| 'proofing'
-	| 'language'
-	| 'accessibility'
-	| 'advanced'
-	| 'ribbon'
-	| 'addins'
-	| 'trust';
+export type UnavailableKind = 'proofing' | 'language' | 'accessibility' | 'advanced' | 'ribbon';
 
 interface UnavailableText {
 	id: string;
@@ -65,18 +58,6 @@ const UNAVAILABLE: Record<UnavailableKind, UnavailableText> = {
 		label: 'Customize Ribbon',
 		description: 'Customize the Ribbon and keyboard shortcuts.',
 		reason: 'Not available yet. The ribbon layout is fixed.',
-	},
-	addins: {
-		id: 'add-ins',
-		label: 'Add-ins',
-		description: 'View and manage Microsoft Office Add-ins.',
-		reason: 'Not available. Add-ins and macros are never run.',
-	},
-	trust: {
-		id: 'trust',
-		label: 'Trust Center',
-		description: 'Help keep your documents safe and your computer secure and healthy.',
-		reason: 'Not available. Documents stay local and active content is never run.',
 	},
 };
 

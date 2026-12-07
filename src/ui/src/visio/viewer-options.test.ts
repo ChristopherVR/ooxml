@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountViewer } from './binding';
 import type { CloudFileProvider } from 'ooxml-core/embedding';
 import { demoDocument } from 'ooxml-core/visio/ui';
@@ -61,8 +61,8 @@ describe('Visio File > Account and Options', () => {
 		viewer.destroy();
 	});
 
-	it('opens Visio Options over the drawing with its categories in Visio order', () => {
-		const { viewer, item, file, backstage, dialog, field } = setup();
+	it('opens Visio Options and manages host add-ins from the Add-ins category', async () => {
+		const { viewer, root, item, file, backstage, dialog, field } = setup();
 		file().click();
 		item('options').click();
 		expect(backstage.open).toBe(false);
@@ -88,7 +88,12 @@ describe('Visio File > Account and Options', () => {
 		expect(field('miniToolbar').disabled).toBe(false);
 		expect(field('userName').value).toBe('Ada Lovelace');
 		(dialog as unknown as { category: string }).category = 'add-ins';
-		expect(dialog.shadowRoot!.querySelector('.unavailable')!.textContent).toMatch(/^Not available/);
+		dialog.shadowRoot!.querySelector<HTMLButtonElement>('.section-action')!.click();
+		await vi.waitFor(() => {
+			const manager = root.querySelector('office-ui-add-ins-dialog')?.shadowRoot;
+			expect(manager?.querySelector('[aria-selected="true"]')?.textContent).toBe('My Add-ins');
+			expect(manager?.textContent).toContain('Local add-in installation is unavailable in Visio.');
+		});
 		viewer.destroy();
 	});
 

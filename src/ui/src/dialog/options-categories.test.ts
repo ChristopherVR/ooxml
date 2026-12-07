@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { optionStrings } from 'ooxml-core/i18n';
+import { addInOptionsCategory } from './options-add-ins';
 import {
 	optionText,
 	optionsLabels,
@@ -29,15 +30,7 @@ describe('shared Options categories', () => {
 
 	it('uses the ids the products and the Office order rely on', () => {
 		const ids = (
-			[
-				'proofing',
-				'language',
-				'accessibility',
-				'advanced',
-				'ribbon',
-				'addins',
-				'trust',
-			] as const
+			['proofing', 'language', 'accessibility', 'advanced', 'ribbon'] as const
 		).map((kind) => unavailableCategory(english, kind).id);
 		expect(ids).toEqual([
 			'proofing',
@@ -45,13 +38,13 @@ describe('shared Options categories', () => {
 			'accessibility',
 			'advanced',
 			'ribbon',
-			'add-ins',
-			'trust',
 		]);
 	});
 
 	it('translates labels, reasons and buttons through the product dictionary', () => {
-		expect(unavailableCategory(french, 'addins').label).toBe('Compléments');
+		const addIns = addInOptionsCategory('fr', french.t, () => {});
+		expect(addIns.label).toBe('Compléments');
+		expect(addIns.sections[0]?.action?.label).toBe('Gérer les compléments');
 		expect(optionText(french, 'Make {product} easier to work with.')).toBe(
 			'Facilitez l’utilisation de Word.',
 		);

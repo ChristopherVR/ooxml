@@ -31,6 +31,8 @@ export interface OfficeOptionSection {
 	title: string;
 	description?: string;
 	controls: readonly OfficeOptionControl[];
+	/** An immediate command, independent of the settings draft. */
+	action?: { label: string; run(): void };
 	/**
 	 * The product supplies a block of its own under this section's rows (PowerPoint's theme
 	 * picker): put an element with `slot="<this value>"` in the dialog and it shows there while
@@ -254,6 +256,17 @@ export class OfficeUiOptionsDialog extends OfficeElement {
 						<h3>${section.title}</h3>
 						${section.description ? html`<p class="desc">${section.description}</p>` : ''}
 						${section.controls.map((control) => optionRow(this, control))}
+						${
+							section.action
+								? html`<button
+										type="button"
+										class="section-action"
+										aria-haspopup="dialog"
+										@click=${() => section.action?.run()}
+										>${section.action.label}</button
+									>`
+								: ''
+						}
 						${section.slot ? html`<slot name=${section.slot}></slot>` : ''}
 					</section>`,
 			)}

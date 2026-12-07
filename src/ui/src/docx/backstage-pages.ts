@@ -26,6 +26,8 @@ export interface BackstageHandlers {
 		saveState: string;
 	};
 	options(): BackstageOptions;
+	manageAddIns?(): void;
+	macrosDisabled?(): boolean;
 	setOption(key: BackstageOptionKey, value: string): void;
 	quickAccess?: QuickAccessPreferences;
 	refreshQuickAccess?(): void;

@@ -103,8 +103,4 @@ export const enOptionStrings: OptionStrings = {
 		'Not available yet. The ribbon layout is fixed.',
 	'Not available yet. The display language is fixed.':
 		'Not available yet. The display language is fixed.',
-	'Not available. Add-ins and macros are never run.':
-		'Not available. Add-ins and macros are never run.',
-	'Not available. Documents stay local and active content is never run.':
-		'Not available. Documents stay local and active content is never run.',
 };

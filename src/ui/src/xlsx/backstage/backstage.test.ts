@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setOfficeAddInCatalog } from '../../ribbon/add-in-settings';
 import { createWorkbook } from 'ooxml-core/xlsx';
 import { createBackstage, type BackstageHost, type EditorOptions } from './index';
 import { loadEditorStrings, registerRibbonTabs, resetRibbonTabs } from 'ooxml-core/xlsx/ui';
@@ -319,6 +320,38 @@ describe('File backstage', () => {
 		dialogField<HTMLInputElement>(dialog, 'iterate').click();
 		dialogAction(dialog, 'ok').click();
 		expect(calls.at(-1)).toEqual(['option', 'iteration', { count: 100, delta: 0.001 }]);
+	});
+
+	it('opens the workbook’s add-in manager from Options and reports its macro policy', async () => {
+		const { backstage, core } = setup();
+		const { root, host } = core.ctx;
+		setOfficeAddInCatalog(host, [{ id: 'notes', label: 'Team Notes', install() {} }]);
+		backstage.open('options');
+		const options = backstage.optionsDialog as OptionsDialog;
+		options.category = 'add-ins';
+		const manage = options.shadowRoot!.querySelector<HTMLButtonElement>('.section-action')!;
+		expect(manage.textContent).toBe('Manage Add-ins');
+		manage.focus();
+		manage.click();
+		await vi.waitFor(() => {
+			const manager = root.querySelector('office-ui-add-ins-dialog')?.shadowRoot;
+			expect(manager?.querySelector('[aria-selected="true"]')?.textContent).toBe('My Add-ins');
+		});
+		const manager = root.querySelector('office-ui-add-ins-dialog')!.shadowRoot!;
+		manager.querySelector<HTMLButtonElement>('#pivot-1')!.click();
+		expect(manager.textContent).toContain('Team Notes');
+		manager.querySelector<HTMLButtonElement>('button[slot="footer"]')!.click();
+		expect(root.querySelector('office-ui-add-ins-dialog')).toBeNull();
+		expect(options.shadowRoot?.activeElement).toBe(manage);
+
+		options.category = 'trust';
+		expect(options.shadowRoot!.textContent).toContain('select Enable Content');
+		host.setAttribute('disable-macros', '');
+		backstage.open('options');
+		options.category = 'trust';
+		expect(options.shadowRoot!.textContent).toContain('this app has turned macros off');
+		dialogAction(options, 'cancel').click();
+		host.remove();
 	});
 
 	it('offers the Trust Center font download toggle, off by default', async () => {

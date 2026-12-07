@@ -63,16 +63,28 @@ export function modalActiveElement(root: Document | ShadowRoot): Element | null 
 	return deepActiveElement(root);
 }
 
+function renderedParent(node: Node): Node | null {
+	return (
+		(node instanceof Element ? node.assignedSlot : null) ??
+		node.parentNode ??
+		(node instanceof ShadowRoot ? node.host : null)
+	);
+}
+
+/** Whether focus has returned to a modal that is still open. */
+export function isModalFocused(doc: Document): boolean {
+	for (let node: Node | null = modalActiveElement(doc); node; node = renderedParent(node)) {
+		if (node instanceof Element && node.matches('[role="dialog"][aria-modal="true"]')) return true;
+	}
+	return false;
+}
+
 /** `panel.contains` across shadow boundaries and slots. */
 export function containsComposed(panel: Element, node: Node | null): boolean {
 	let current: Node | null = node;
 	while (current) {
 		if (current === panel) return true;
-		current =
-			(current as Element).assignedSlot ??
-			current.parentNode ??
-			(current as ShadowRoot).host ??
-			null;
+		current = renderedParent(current);
 	}
 	return false;
 }

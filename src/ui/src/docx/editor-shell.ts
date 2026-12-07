@@ -56,6 +56,7 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 		element,
 		model: () => core.model,
 		ribbon: () => shell.toolbar,
+		manageAddIns: () => core.inserts.handle({ type: 'officeAddIns', mode: 'myAddIns' }),
 		wordCount: () => {
 			const doc = core.view?.state.doc;
 			return doc ? documentWordCount(doc, element.lang || undefined) : 0;

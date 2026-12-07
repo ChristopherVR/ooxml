@@ -11,10 +11,7 @@ import {
 	visioRotationShape,
 	visioSelectionIsOnPage,
 } from 'ooxml-core/visio/ui';
-import { openOfficeAddIns } from '../ribbon/add-in-dialog';
-import { syncInstalledRibbonTabs } from '../ribbon/add-in-tabs';
-import { ribbonLocale } from './ribbon-localize';
-import { translateRibbonText } from './ribbon-locale';
+import { openVisioAddIns } from './add-ins';
 import { regionKeyDirection } from '../region-focus';
 import { RIBBON_ACTION_EVENT, type VisioRibbonAction, type CanvasTool } from './ribbon-action';
 import { moveVisioRegion } from './viewer-regions';
@@ -288,19 +285,7 @@ export class ViewerCommands {
 				this.#connector.cancel();
 				this.#text.cancel();
 			},
-			openAddIns: (mode) => {
-				const ribbon = host.root.querySelector('office-ui-ribbon');
-				const locale = ribbon ? ribbonLocale(ribbon) : 'en';
-				void openOfficeAddIns(
-					host.root,
-					mode,
-					(text) => translateRibbonText(locale, text),
-					'visio',
-					locale,
-					undefined,
-					syncInstalledRibbonTabs,
-				);
-			},
+			openAddIns: (mode) => openVisioAddIns(host.root, mode),
 			insertPage: () => this.#insertPage(),
 			managePage: (command) => {
 				if (command === 'rename') this.#pageRename.show();

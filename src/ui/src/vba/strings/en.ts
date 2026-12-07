@@ -1,3 +1,4 @@
+import { MACRO_SECURITY_COPY } from './security';
 /**
  * English captions of the shared VBA elements. This table defines the keys: every other locale
  * has exactly these, with the same `{placeholders}` (the locale tests enforce it).
@@ -151,10 +152,7 @@ export const vbaStringsEn = {
 	noticeSignaturesRemoved: 'The VBA project changed, so its digital signature was removed.',
 	noticeMacroEnabled: 'The file was saved as a macro-enabled file (.{extension}).',
 	noticeMacrosDropped: 'The file was saved without its macros.',
-	securityTitle: 'Macro Settings',
-	securityOn:
-		'Disable VBA macros with notification: a file opens with its macros disabled, and they run only after you select Enable Content on its message bar. Enabling lasts until the file is closed. This app sets this; it cannot be changed here.',
-	securityOff: 'Disable VBA macros without notification: this app has turned macros off.',
+	...MACRO_SECURITY_COPY['en'],
 	// MsgBox icons (spoken, never shown)
 	iconCritical: 'Error',
 	iconQuestion: 'Question',

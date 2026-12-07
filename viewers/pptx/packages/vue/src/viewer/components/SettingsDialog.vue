@@ -40,6 +40,7 @@ import SettingsCustomFontsSection from './SettingsCustomFontsSection.vue';
 import SettingsLanguageTab from './SettingsLanguageTab.vue';
 
 const props = defineProps<{
+	editor?: HTMLElement | null;
 	/** Whether the dialog is visible. */
 	open: boolean;
 	/** Full File > Options snapshot rendered by every pane. */
@@ -120,6 +121,7 @@ watch(
 			return;
 		}
 		binding = bindPptxOptionsDialog(element, {
+			editor: props.editor ?? null,
 			setOption: (group, key, value) => props.onOptionChange(group, key, value),
 			restoreOptions: (snapshot) => props.onRestoreOptions(snapshot),
 			resetOptions: () => props.onResetOptions(),

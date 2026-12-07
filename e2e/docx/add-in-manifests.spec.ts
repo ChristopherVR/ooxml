@@ -99,6 +99,30 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 	});
 }
 
+test('installing an add-in from Options keeps keyboard focus in Options', async ({ page }) => {
+	await page.goto('/?framework=vanilla');
+	await newDocument(page);
+	const editor = page.locator('docx-editor');
+	await editor.getByRole('button', { name: 'File', exact: true }).click();
+	await editor.locator('[data-backstage-item="options"]').click();
+	const options = editor.locator('office-ui-options-dialog');
+	await options.getByRole('tab', { name: 'Add-ins', exact: true }).click();
+	const manage = options.getByRole('button', { name: 'Manage Add-ins', exact: true });
+	await manage.click();
+
+	const addIns = editor.locator('office-ui-add-ins-dialog office-ui-dialog[open]');
+	await addIns.getByLabel('Choose a local add-in file').setInputFiles({
+		name: 'notes.xml',
+		mimeType: 'application/xml',
+		buffer: await readFile(fixture),
+	});
+	await addIns.getByRole('button', { name: 'Install Notes', exact: true }).click();
+	await expect(addIns).toBeHidden();
+	await expect(manage).toBeFocused();
+	await options.getByRole('button', { name: 'OK', exact: true }).click();
+	await expect(editor.getByRole('tab', { name: 'Notes', exact: true })).toBeVisible();
+});
+
 test('opens the Marketplace only after host opt-in and a click', async ({ page, context }) => {
 	await page.setViewportSize({ width: 2400, height: 900 });
 	const marketplace: Array<{

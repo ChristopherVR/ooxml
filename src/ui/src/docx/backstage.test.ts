@@ -85,6 +85,21 @@ describe('File backstage', () => {
 		expect(options).toEqual([['smartQuotes', 'false']]);
 	});
 
+	it('offers management for Office Add-ins and shows macro security without font options', () => {
+		const manageAddIns = vi.fn();
+		const { backstage } = setup({ manageAddIns });
+		backstage.open('options');
+		const dialog = backstage.optionsDialog as OptionsDialog;
+		dialog.category = 'add-ins';
+		const manage = dialog.shadowRoot!.querySelector<HTMLButtonElement>('.section-action')!;
+		expect(manage.textContent).toBe('Manage Add-ins');
+		manage.click();
+		expect(manageAddIns).toHaveBeenCalledOnce();
+
+		dialog.category = 'trust';
+		expect(dialog.shadowRoot!.textContent).toContain('select Enable Content');
+	});
+
 	it('starts at Home with working local file actions', () => {
 		const { backstage, calls } = setup();
 		backstage.open();

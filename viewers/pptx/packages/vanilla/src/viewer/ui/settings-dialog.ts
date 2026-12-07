@@ -48,6 +48,7 @@ export interface SettingsDialogLocaleOptions {
 }
 
 export interface ViewerOptionsDialogDeps {
+	editor?: HTMLElement;
 	/** The shared File > Options store; changes apply live, Cancel restores. */
 	store: ViewerOptionsStore;
 	themeOptions: SettingsDialogThemeOptions;
@@ -217,6 +218,7 @@ export function openSettingsDialog(
 	const binding = bindPptxOptionsDialog(
 		dialog,
 		{
+			editor: deps.editor ?? null,
 			setOption: (group, key, value) => store.setValue(group, key, value),
 			restoreOptions: (snapshot) => store.setOptions(snapshot),
 			resetOptions: () => store.reset(),

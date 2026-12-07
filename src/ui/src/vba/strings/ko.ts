@@ -1,3 +1,4 @@
+import { MACRO_SECURITY_COPY } from './security';
 import type { VbaUiStrings } from './en';
 
 /** Korean captions of the shared VBA elements. */
@@ -145,10 +146,7 @@ export const vbaStringsKo: VbaUiStrings = {
 	noticeSignaturesRemoved: 'VBA 프로젝트가 변경되어 디지털 서명이 제거되었습니다.',
 	noticeMacroEnabled: '파일이 매크로 사용 파일(.{extension})로 저장되었습니다.',
 	noticeMacrosDropped: '파일이 매크로 없이 저장되었습니다.',
-	securityTitle: '매크로 설정',
-	securityOn:
-		'알림이 포함된 VBA 매크로 사용 안 함: 파일은 매크로가 꺼진 상태로 열리며 메시지 표시줄에서 [콘텐츠 사용]을 선택한 후에만 실행됩니다. 사용 상태는 파일을 닫을 때까지 유지됩니다. 이 설정은 이 앱이 정하며 여기서 바꿀 수 없습니다.',
-	securityOff: '알림 없이 VBA 매크로 사용 안 함: 이 앱이 매크로를 껐습니다.',
+	...MACRO_SECURITY_COPY['ko'],
 	iconCritical: '오류',
 	iconQuestion: '질문',
 	iconExclamation: '경고',

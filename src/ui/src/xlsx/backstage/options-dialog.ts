@@ -22,6 +22,8 @@ import {
 import { quickAccessCategory } from '../../dialog/quick-access-options';
 import { renderCustomizeRibbon } from './options-customize';
 import { renderCustomListsPane } from './options-custom-lists';
+import { addInOptionsCategory } from '../../dialog/options-add-ins';
+import { openExcelAddIns } from '../commands/add-in-selection';
 import { FONT_DOWNLOADS_OPTION, trustCategory } from './options-trust';
 import { FONT_DOWNLOADS_DEFAULT } from '../../fonts/font-download-policy';
 import { saveErrorRules } from '../error-rules';
@@ -212,8 +214,13 @@ function excelCategories(
 			custom: true,
 		},
 		quickAccessCategory(t, quickAccess),
-		unavailableCategory(context, 'addins'),
-		trustCategory(context, host.options().fontDownloadsLocked === true),
+		addInOptionsCategory(host.ctx.locale(), t, () => openExcelAddIns(host.ctx, 'myAddIns')),
+		trustCategory(
+			context,
+			host.options().fontDownloadsLocked === true,
+			host.ctx.locale(),
+			host.ctx.host.hasAttribute('disable-macros'),
+		),
 	];
 }
 

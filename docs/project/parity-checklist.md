@@ -3378,6 +3378,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** Get Add-ins opens the shared Office Add-ins dialog in Word, Excel, PowerPoint and
       Visio: My Add-ins, admin-managed entries and Upload My Add-in with a consent step. The Store
       pivot appears only when the host links a marketplace (2026-11-27).
+- [x] **P1** Options > Add-ins opens the same Office Add-ins manager in Word, Excel, PowerPoint
+      and Visio. Trust Center reports the editor's VBA consent policy where a macro session is
+      available, including when the host has turned macros off (2026-12-07).
 - [ ] **P1** Still open: the CDN Office.js script (the bridge is a custom protocol), requirement
       sets beyond Selection and TextCoercion 1.1, a PowerPoint selection bridge, ExecuteFunction
       (function commands), commands placed on built-in Office tabs, identity and SSO, content
@@ -3411,7 +3414,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       five bindings (`src/ui/src/pptx/render/ribbon-display.ts`, `ribbon-display.test.ts` and
       per-binding regressions).
 - [ ] **P2** Home: Align Text and Convert to SmartArt; Review: Thesaurus, Translate, Mark All as
-      Read, Restrict Permission, Hide Ink; View: Macros is a placeholder in the standalone bindings.
+      Read, Restrict Permission, Hide Ink.
 
 ## Visio
 
@@ -3436,7 +3439,7 @@ installed Visio 16 build is used to check that saved files open without repair.
       recompute them, so they can be stale until it recalculates. Master-defined cells are not read
       through master inheritance.
 - [x] **P1** `.vsdm`, `.vstx` and `.vstm` open as drawings and `.vssm` for its masters; an edit
-      keeps the VBA project byte for byte (never run), saves a template as a drawing and removes a
+      keeps the VBA project byte for byte, saves a template as a drawing and removes a
       standard signature with a notice (`package-kind.ts`, `package-kinds.test.ts`).
 - [x] **P1** A signed drawing shows its verified signature state (signed, signer not verified,
       invalid, not verified) in the status bar, a load notice and File > Info, translated, and is

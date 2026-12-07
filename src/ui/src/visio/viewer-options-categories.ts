@@ -3,7 +3,6 @@ import { proofingCategory } from '../dialog/options-proofing';
 import { recoveryControls } from '../files/recovery-options';
 import {
 	personalizeSection,
-	unavailableCategory,
 	userInterfaceSection,
 	type OfficeOptionCategory,
 	type OfficeOptionControl,
@@ -17,6 +16,7 @@ import {
 	QUICK_ACCESS_COMMANDS,
 } from './viewer-behaviour';
 import { visioTrustCategory } from './viewer-options-trust';
+import { addInOptionsCategory } from '../dialog/options-add-ins';
 import { translateRibbonText, type VisioLocale } from './ribbon-locale';
 
 export { MAX_UNDO_LEVELS };
@@ -239,7 +239,7 @@ export const VISIO_OPTION_CATEGORIES: readonly OfficeOptionCategory[] = [
 			},
 		],
 	},
-	unavailableCategory(visio, 'addins'),
+	addInOptionsCategory('en', visio.t),
 	visioTrustCategory(),
 ];
 
@@ -250,9 +250,18 @@ export const VISIO_OPTION_CATEGORIES: readonly OfficeOptionCategory[] = [
 export function visioOptionCategories(
 	locale: VisioLocale,
 	fontDownloadsLocked?: boolean,
+	manageAddIns?: () => void,
+	macrosDisabled = false,
 ): readonly OfficeOptionCategory[] {
 	return VISIO_OPTION_CATEGORIES.map((category) => {
-		if (category.id === 'trust') return visioTrustCategory(locale, fontDownloadsLocked);
+		if (category.id === 'add-ins')
+			return addInOptionsCategory(
+				locale,
+				(text) => translateRibbonText(locale, text),
+				manageAddIns,
+			);
+		if (category.id === 'trust')
+			return visioTrustCategory(locale, fontDownloadsLocked, macrosDisabled);
 		if (category.id === 'proofing') return visioProofing(locale);
 		if (category.id === 'data') return dataCategory(locale);
 		return category;

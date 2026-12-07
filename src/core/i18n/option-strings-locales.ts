@@ -109,10 +109,6 @@ export const frOptionStrings: OptionStrings = {
 		'Pas encore disponible. La disposition du ruban est fixe.',
 	'Not available yet. The display language is fixed.':
 		'Pas encore disponible. La langue d’affichage est fixe.',
-	'Not available. Add-ins and macros are never run.':
-		'Non disponible. Les compléments et les macros ne sont jamais exécutés.',
-	'Not available. Documents stay local and active content is never run.':
-		'Non disponible. Les documents restent locaux et le contenu actif n’est jamais exécuté.',
 };
 
 export const deOptionStrings: OptionStrings = {
@@ -219,10 +215,6 @@ export const deOptionStrings: OptionStrings = {
 		'Noch nicht verfügbar. Das Menüband-Layout ist festgelegt.',
 	'Not available yet. The display language is fixed.':
 		'Noch nicht verfügbar. Die Anzeigesprache ist festgelegt.',
-	'Not available. Add-ins and macros are never run.':
-		'Nicht verfügbar. Add-Ins und Makros werden nie ausgeführt.',
-	'Not available. Documents stay local and active content is never run.':
-		'Nicht verfügbar. Dokumente bleiben lokal und aktive Inhalte werden nie ausgeführt.',
 };
 
 export const esOptionStrings: OptionStrings = {
@@ -328,10 +320,6 @@ export const esOptionStrings: OptionStrings = {
 		'Aún no disponible. El diseño de la cinta de opciones es fijo.',
 	'Not available yet. The display language is fixed.':
 		'Aún no disponible. El idioma de presentación es fijo.',
-	'Not available. Add-ins and macros are never run.':
-		'No disponible. Los complementos y las macros nunca se ejecutan.',
-	'Not available. Documents stay local and active content is never run.':
-		'No disponible. Los documentos permanecen locales y el contenido activo nunca se ejecuta.',
 };
 
 export const zhOptionStrings: OptionStrings = {
@@ -424,7 +412,4 @@ export const zhOptionStrings: OptionStrings = {
 	'Not available yet. The editing behaviour is fixed.': '暂不可用。编辑行为是固定的。',
 	'Not available yet. The ribbon layout is fixed.': '暂不可用。功能区布局是固定的。',
 	'Not available yet. The display language is fixed.': '暂不可用。显示语言是固定的。',
-	'Not available. Add-ins and macros are never run.': '不可用。加载项和宏永远不会运行。',
-	'Not available. Documents stay local and active content is never run.':
-		'不可用。文档保留在本地，活动内容永远不会运行。',
 };

@@ -5,7 +5,7 @@
  *
  * @module vba/strings
  */
-import { normalizeLocale } from 'ooxml-core/i18n';
+import { vbaUiLocale, type VbaUiLocale } from './locale';
 import { vbaStringsDe } from './de';
 import { vbaStringsEn, type VbaUiStringKey, type VbaUiStrings } from './en';
 import { vbaStringsEs } from './es';
@@ -14,10 +14,8 @@ import { vbaStringsJa } from './ja';
 import { vbaStringsKo } from './ko';
 import { vbaStringsZhCN } from './zh-CN';
 
+export { VBA_UI_LOCALES, vbaUiLocale, type VbaUiLocale } from './locale';
 export type { VbaUiStringKey, VbaUiStrings } from './en';
-
-export const VBA_UI_LOCALES = ['en', 'fr', 'de', 'es', 'zh-CN', 'ja', 'ko'] as const;
-export type VbaUiLocale = (typeof VBA_UI_LOCALES)[number];
 
 export const VBA_UI_STRINGS: Readonly<Record<VbaUiLocale, VbaUiStrings>> = {
 	en: vbaStringsEn,
@@ -28,12 +26,6 @@ export const VBA_UI_STRINGS: Readonly<Record<VbaUiLocale, VbaUiStrings>> = {
 	ja: vbaStringsJa,
 	ko: vbaStringsKo,
 };
-
-/** The supported locale for a BCP 47 tag (`fr-CA` is `fr`, `zh-Hans` is `zh-CN`), else English. */
-export function vbaUiLocale(locale: string | null | undefined): VbaUiLocale {
-	if (/^zh(?:[-_]|$)/iu.test(locale ?? '')) return 'zh-CN';
-	return normalizeLocale(locale, VBA_UI_LOCALES, 'en');
-}
 
 /** The captions for `locale`, with a product's own `overrides` on top. */
 export function vbaUiStrings(

@@ -1,3 +1,4 @@
+import { MACRO_SECURITY_COPY } from './security';
 import type { VbaUiStrings } from './en';
 
 /** Simplified Chinese captions of the shared VBA elements. */
@@ -140,10 +141,7 @@ export const vbaStringsZhCN: VbaUiStrings = {
 	noticeSignaturesRemoved: 'VBA 工程已更改,因此已删除其数字签名。',
 	noticeMacroEnabled: '文件已保存为启用宏的文件(.{extension})。',
 	noticeMacrosDropped: '文件已保存,但未包含其中的宏。',
-	securityTitle: '宏设置',
-	securityOn:
-		'禁用 VBA 宏,并发出通知:文件打开时其宏处于禁用状态,只有在消息栏中选择“启用内容”后才会运行。启用状态持续到文件关闭为止。此设置由此应用决定,无法在此处更改。',
-	securityOff: '禁用 VBA 宏,且不通知:此应用已关闭宏。',
+	...MACRO_SECURITY_COPY['zh-CN'],
 	iconCritical: '错误',
 	iconQuestion: '问题',
 	iconExclamation: '警告',

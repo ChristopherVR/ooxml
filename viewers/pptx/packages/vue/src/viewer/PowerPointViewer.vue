@@ -2932,6 +2932,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 			/>
 
 			<ViewerFileDialogs
+				:editor="viewerRootRef"
 				:custom-font-families="customFontFamilies"
 				:slides="slides"
 				@custom-font-registered="handleCustomFontRegistered"

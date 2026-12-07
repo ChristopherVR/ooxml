@@ -39,6 +39,7 @@ import ShortcutPanel from './ShortcutPanel.vue';
 import VersionHistoryPanel from './VersionHistoryPanel.vue';
 
 defineProps<{
+	editor: HTMLElement | null;
 	slides: PptxSlide[];
 	activeSlideIndex: number;
 	canvasSize: CanvasSize;
@@ -128,6 +129,7 @@ const emit = defineEmits<{
 
 	<!-- File / Help > Options -->
 	<SettingsDialog
+		:editor="editor"
 		:open="showSettings"
 		:options="viewerOptions"
 		:on-option-change="(group, key, value) => optionsStore.setValue(group, key, value)"

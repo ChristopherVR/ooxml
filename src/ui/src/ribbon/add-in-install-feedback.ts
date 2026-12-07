@@ -1,4 +1,5 @@
 import type { LocalAddIn } from 'ooxml-core/automation/add-ins';
+import { isModalFocused } from '../dialog/focus';
 import type { OfficeServiceText } from '../dialog/office-service-dialog';
 import type { AddInDialogHost } from './add-in-dialog';
 import { MANIFEST_TAB_PREFIX } from './add-in-manifest-tabs';
@@ -23,6 +24,7 @@ export function addInInstallFeedback(
 	host.ownerDocument.defaultView?.requestAnimationFrame(() => {
 		region.textContent = t('{name} installed.').replace('{name}', manifest.name);
 	});
+	if (isModalFocused(host.ownerDocument)) return false;
 	const ribbon = host.querySelector('office-ui-ribbon, pptx-ui-ribbon-tabs');
 	const prefix = `${MANIFEST_TAB_PREFIX}${manifest.id}.`;
 	const tab = [

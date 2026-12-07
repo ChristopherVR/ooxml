@@ -5,8 +5,9 @@ import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
 
 import { savePptxViaBackstage } from './save-pptx';
-import { loadDeck, ribbonTab } from './support/deck';
+import { loadDeck, ribbon, ribbonTab } from './support/deck';
 import { pressShortcut } from './support/keyboard';
+import { optionsAction, optionsCategory, optionsDialog } from './support/settings-dialog';
 
 test.use({ viewport: { width: 1920, height: 900 } });
 
@@ -85,14 +86,14 @@ test('reviews, cancels, installs and searches local PowerPoint add-ins', async (
 	await loadDeck(page);
 	const insert = ribbonTab(page, 'Insert');
 	await insert.click();
-	const ribbon = page.locator('pptx-ui-ribbon-insert');
-	const group = ribbon.locator('[data-ribbon-group="insert.addIns"]');
+	const insertRibbon = page.locator('pptx-ui-ribbon-insert');
+	const group = insertRibbon.locator('[data-ribbon-group="insert.addIns"]');
 	const get = group.getByRole('button', { name: 'Get Add-ins' });
 	const mine = group.getByRole('button', { name: 'My Add-ins' });
 	const dialog = page.locator('office-ui-add-ins-dialog office-ui-dialog[open]');
 	await get.press('Enter');
 	await expect(dialog).toBeVisible();
-	await expect(ribbon.locator('office-ui-add-ins-dialog')).toHaveCount(0);
+	await expect(insertRibbon.locator('office-ui-add-ins-dialog')).toHaveCount(0);
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
 	await expect(get).toBeFocused();
@@ -118,22 +119,33 @@ test('reviews, cancels, installs and searches local PowerPoint add-ins', async (
 	await expect(dialog).toBeHidden();
 	await expect(mine).toBeFocused();
 
-	await ribbonTab(page, 'Home').click();
-	await insert.click();
-	await mine.press('Enter');
+	await ribbon(page).getByRole('tab', { name: 'File', exact: true }).click();
+	await page
+		.locator('[role="dialog"][aria-label="File"]')
+		.locator('aside nav button')
+		.last()
+		.press('Enter');
+	const options = optionsDialog(page, ['Options', 'PowerPoint Options']);
+	await optionsCategory(options, 'Add-ins').click();
+	const manage = optionsAction(options, 'Manage Add-ins');
+	await manage.click();
 	await expect(dialog).toContainText('Notes (1.0.0)');
 	await expect(dialog).toContainText('Running add-ins is unavailable');
+	await expect(dialog.getByRole('button', { name: 'Open Notes', exact: true })).toBeDisabled();
 	await search.fill('unmatched');
 	await expect(dialog).toContainText('No matching add-ins.');
 	await search.fill('notes');
 	await expect(dialog).toContainText('Notes (1.0.0)');
 	await dialog.getByRole('button', { name: 'Close', exact: true }).click();
 	await expect(dialog).toBeHidden();
-	await expect(mine).toBeFocused();
-	await mine.press('Enter');
+	await expect(manage).toBeFocused();
+	await manage.press('Enter');
 	await dialog.getByRole('button', { name: 'Remove Notes', exact: true }).click();
 	await expect(dialog).toBeHidden();
-	await expect(mine).toBeFocused();
+	await expect(manage).toBeFocused();
+	await optionsAction(options, 'OK').click();
+
+	await insert.click();
 	await mine.press('Enter');
 	await expect(dialog).toContainText('No add-ins');
 });

@@ -17,6 +17,7 @@ import {
 	type VisioBehaviour,
 } from './viewer-behaviour';
 import { VISIO_OPTION_CATEGORIES, visioOptionCategories } from './viewer-options-categories';
+import { openVisioAddIns } from './add-ins';
 import { FONT_DOWNLOADS_KEY } from './viewer-options-trust';
 import type { VisioLocale } from './ribbon-locale';
 
@@ -102,7 +103,7 @@ export class ViewerProfile {
 	readonly #dialog: OptionsDialog;
 	readonly #account: Account | null;
 	constructor(
-		root: ShadowRoot,
+		private readonly root: ShadowRoot,
 		private readonly onProfile: (profile: OfficeProfile) => void = () => {},
 		/** Reads and applies the Office Theme on the viewer element. */
 		private readonly theme: { get(): OfficeThemeChoice; set(theme: OfficeThemeChoice): void } = {
@@ -128,14 +129,23 @@ export class ViewerProfile {
 		if (locale === this.#locale && fontDownloadsLocked === this.#fontDownloadsLocked) return;
 		this.#locale = locale;
 		this.#fontDownloadsLocked = fontDownloadsLocked;
-		this.#dialog.categories = visioOptionCategories(locale, fontDownloadsLocked);
+		this.#setCategories();
 		this.#sync();
 	}
 	/** Open Visio Options, on General as Visio does. */
 	showOptions(category = 'general'): void {
+		this.#setCategories();
 		this.#dialog.values = this.#values();
 		this.#dialog.category = category;
 		this.#dialog.show();
+	}
+	#setCategories(): void {
+		this.#dialog.categories = visioOptionCategories(
+			this.#locale,
+			this.#fontDownloadsLocked,
+			() => openVisioAddIns(this.root, 'myAddIns'),
+			this.root.host.hasAttribute('disable-macros'),
+		);
 	}
 	wire(): () => void {
 		const Abort = this.#dialog.ownerDocument.defaultView?.AbortController ?? AbortController;

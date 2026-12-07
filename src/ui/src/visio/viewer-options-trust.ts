@@ -1,4 +1,5 @@
 import type { OfficeOptionCategory, OfficeOptionControl } from '../controls';
+import { macroSettingsSection } from '../vba/options';
 import { translateRibbonText, type VisioLocale } from './ribbon-locale';
 
 /** The Trust Center toggle's key in the options values and the saved behaviour. */
@@ -15,6 +16,7 @@ const FONT_DOWNLOADS_INFO =
 export function visioTrustCategory(
 	locale: VisioLocale = 'en',
 	locked?: boolean,
+	macrosDisabled = false,
 ): OfficeOptionCategory {
 	const t = (text: string) => translateRibbonText(locale, text);
 	const toggle: OfficeOptionControl = {
@@ -39,6 +41,7 @@ export function visioTrustCategory(
 				),
 				controls: [toggle],
 			},
+			macroSettingsSection(locale, macrosDisabled),
 		],
 	};
 }

@@ -1,14 +1,15 @@
-/**
- * Excel's File > Options > Trust Center: PowerPoint's Security settings section with the one
- * setting Excel has, "Download fonts that are not installed or embedded". When the host set
- * `googleFonts` the toggle is read-only and shows the host's value.
- */
 import type { OfficeOptionCategory, OptionsContext } from '../../controls';
+import { macroSettingsSection } from '../../vba/options';
 
 /** The option key of the font download toggle. */
 export const FONT_DOWNLOADS_OPTION = 'allowFontDownloads';
 
-export function trustCategory(context: OptionsContext, locked: boolean): OfficeOptionCategory {
+export function trustCategory(
+	context: OptionsContext,
+	locked: boolean,
+	locale: string,
+	macrosDisabled: boolean,
+): OfficeOptionCategory {
 	const { t } = context;
 	return {
 		id: 'trust',
@@ -33,6 +34,7 @@ export function trustCategory(context: OptionsContext, locked: boolean): OfficeO
 					},
 				],
 			},
+			macroSettingsSection(locale, macrosDisabled),
 		],
 	};
 }

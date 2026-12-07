@@ -150,6 +150,7 @@ export function createParityWorkflows(host: ParityWorkflowHost): ParityWorkflows
 			// inside the dialog reassigns the viewer's translator, and the open
 			// dialog re-renders itself with whatever `host.t` is by then.
 			openSettingsDialog(host.doc, (key, params) => host.t(key, params), {
+				editor: host.root(),
 				store: host.optionsStore,
 				initialTab,
 				aiEnabled: host.aiEnabled,

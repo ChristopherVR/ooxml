@@ -1,3 +1,4 @@
+import { MACRO_SECURITY_COPY } from './security';
 import type { VbaUiStrings } from './en';
 
 /** French captions of the shared VBA elements. */
@@ -150,11 +151,7 @@ export const vbaStringsFr: VbaUiStrings = {
 	noticeMacroEnabled:
 		'Le fichier a été enregistré comme fichier prenant en charge les macros (.{extension}).',
 	noticeMacrosDropped: 'Le fichier a été enregistré sans ses macros.',
-	securityTitle: 'Paramètres des macros',
-	securityOn:
-		"Désactiver les macros VBA avec notification : un fichier s'ouvre avec ses macros désactivées, qui ne s'exécutent qu'après avoir sélectionné Activer le contenu dans sa barre de messages. L'activation dure jusqu'à la fermeture du fichier. Ce paramètre est fixé par cette application et ne peut pas être modifié ici.",
-	securityOff:
-		'Désactiver les macros VBA sans notification : cette application a désactivé les macros.',
+	...MACRO_SECURITY_COPY['fr'],
 	iconCritical: 'Erreur',
 	iconQuestion: 'Question',
 	iconExclamation: 'Avertissement',

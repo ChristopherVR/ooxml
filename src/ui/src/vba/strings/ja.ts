@@ -1,3 +1,4 @@
+import { MACRO_SECURITY_COPY } from './security';
 import type { VbaUiStrings } from './en';
 
 /** Japanese captions of the shared VBA elements. */
@@ -147,10 +148,7 @@ export const vbaStringsJa: VbaUiStrings = {
 	noticeSignaturesRemoved: 'VBA プロジェクトが変更されたため、デジタル署名は削除されました。',
 	noticeMacroEnabled: 'ファイルはマクロ有効ファイル (.{extension}) として保存されました。',
 	noticeMacrosDropped: 'ファイルはマクロなしで保存されました。',
-	securityTitle: 'マクロの設定',
-	securityOn:
-		'警告して VBA マクロを無効にする: ファイルはマクロが無効な状態で開き、メッセージ バーで [コンテンツの有効化] を選択した後にのみ実行されます。有効化はファイルを閉じるまで続きます。この設定はこのアプリが決めており、ここでは変更できません。',
-	securityOff: '警告せずに VBA マクロを無効にする: このアプリはマクロをオフにしています。',
+	...MACRO_SECURITY_COPY['ja'],
 	iconCritical: 'エラー',
 	iconQuestion: '質問',
 	iconExclamation: '警告',

@@ -77,6 +77,7 @@ export interface ChromeHost {
 	saveStateChanged?(state: SaveState): void;
 	/** Editor options shown on File > Options. */
 	options(): BackstageOptions;
+	manageAddIns(): void;
 	setOption(key: BackstageOptionKey, value: string): void;
 	hiddenActions(): readonly string[];
 	setHiddenActions(ids: string[]): void;
@@ -140,6 +141,8 @@ export class EditorChrome {
 			}),
 			...(host.recovery ? { recovery: host.recovery } : {}),
 			options: () => host.options(),
+			manageAddIns: () => host.manageAddIns(),
+			macrosDisabled: () => host.element.hasAttribute('disable-macros'),
 			setOption: (key, value) => host.setOption(key, value),
 			quickAccess,
 			refreshQuickAccess: () => this.titleBar.relocalize(),

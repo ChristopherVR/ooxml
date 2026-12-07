@@ -3,6 +3,9 @@ import type {
 	OfficeOptionValues,
 	OfficeOptionsLabels,
 } from '../../../dialog/options-dialog';
+import { addInOptionsSection } from '../../../dialog/options-add-ins';
+import { openOfficeAddIns } from '../../../ribbon/add-in-dialog';
+import { macroSettingsSection } from '../../../vba/options';
 import {
 	ViewerRegionHost,
 	type ViewerRegionContext,
@@ -48,6 +51,8 @@ export interface PptxOptionsDialogElement extends HTMLElement {
 
 /** What the dialog asks of the viewer; each binding maps these onto its own store or callbacks. */
 export interface PptxOptionsDialogHost {
+	/** The viewer's root when Options is rendered outside it. */
+	editor?: HTMLElement | null;
 	/** One edit, applied at once (File > Options is live; Cancel restores the snapshot). */
 	setOption(group: ViewerOptionsGroupId, key: string, value: ViewerOptionPrimitive): void;
 	/** Cancel: put back the options the dialog opened with. */
@@ -106,7 +111,13 @@ export function bindPptxOptionsDialog(
 	initialCategory = 'general',
 ): PptxOptionsDialogBinding {
 	let snapshot: ViewerOptions | null = null;
-	let last: { tabs: unknown; t: OptionsTranslate; languageKey?: string; ai: boolean } | null = null;
+	let last: {
+		tabs: unknown;
+		t: OptionsTranslate;
+		languageKey?: string;
+		ai: boolean;
+		macrosDisabled: boolean | undefined;
+	} | null = null;
 	let opened = false;
 	let lockedKeys: ReadonlySet<string> = new Set();
 	let shown: OfficeOptionValues = {};
@@ -121,6 +132,8 @@ export function bindPptxOptionsDialog(
 			? active
 			: null;
 
+	const editor =
+		host.editor ?? dialog.closest<HTMLElement>('[data-pptx-editor-chrome], [data-pptx-viewer]');
 	const controller = new AbortController();
 	const listen = (type: string, handler: (event: CustomEvent) => void): void =>
 		dialog.addEventListener(type, handler as EventListener, { signal: controller.signal });
@@ -188,22 +201,55 @@ export function bindPptxOptionsDialog(
 			syncRegion(input);
 			const tabs = customizeOptionsTabs(VIEWER_OPTIONS_TABS, input.customization);
 			const ai = input.aiEnabled && isOptionsPageVisible(input.customization, AI_OPTIONS_CATEGORY);
+			const macroHost = editor?.closest('[data-office-vba]');
+			const macrosDisabled = macroHost?.hasAttribute('disable-macros');
 			if (
 				!last ||
 				last.tabs !== tabs ||
 				last.t !== input.t ||
 				last.languageKey !== input.languageKey ||
-				last.ai !== ai
+				last.ai !== ai ||
+				last.macrosDisabled !== macrosDisabled
 			) {
 				last = {
 					tabs,
 					t: input.t,
 					ai,
+					macrosDisabled,
 					...(input.languageKey ? { languageKey: input.languageKey } : {}),
 				};
 				dialog.heading = input.t('pptx.options.title');
 				dialog.labels = pptxOptionsLabels(input.t);
-				dialog.categories = buildPptxOptionCategories(tabs, input.t, ai);
+				const categories = buildPptxOptionCategories(tabs, input.t, ai);
+				const locale = input.t('pptx.addIns.manifestLocale');
+				const addIns = categories.find(({ id }) => id === 'addIns');
+				const trust = categories.find(({ id }) => id === 'trust');
+				const addInText = (label: string) => {
+					const key = `pptx.addIns.${label}`;
+					const translated = input.t(key);
+					return translated && translated !== key ? translated : label;
+				};
+				if (addIns && editor) {
+					delete addIns.description;
+					addIns.sections = [
+						...addIns.sections,
+						addInOptionsSection(locale, () => {
+							void openOfficeAddIns(
+								editor,
+								'myAddIns',
+								addInText,
+								'powerpoint',
+								locale,
+								undefined,
+								undefined,
+								dialog.shadowRoot ?? editor,
+							);
+						}),
+					];
+				}
+				if (trust && macrosDisabled !== undefined)
+					trust.sections = [...trust.sections, macroSettingsSection(locale, macrosDisabled)];
+				dialog.categories = categories;
 			}
 			lockedKeys = lockedOptionKeys(tabs);
 			shown = flattenViewerOptions(input.options);
