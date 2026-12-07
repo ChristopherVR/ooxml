@@ -1,32 +1,31 @@
 import {
 	formatNoteNumber,
-	numberNotesInOrder,
 	type Block,
 	type DocumentModel,
 	type Note,
 	type Paragraph,
 } from '../index';
+import { noteReferencesInOrder } from '../notes';
 import type { LayoutBlock, LayoutNote } from './input';
 
 type NoteKind = 'footnote' | 'endnote';
 type AdaptNoteBlock = (block: Block, label: string) => LayoutBlock;
 
-/** Note numbers as Word shows them: in reference order, in each kind's number format. */
+/** Note labels in first-reference order, using literal marks without consuming a number. */
 export function noteLabels(model: DocumentModel): (kind: NoteKind, id: string) => string {
-	const order = {
-		footnote: numberNotesInOrder(model.blocks, 'footnote'),
-		endnote: numberNotesInOrder(model.blocks, 'endnote'),
-	};
-	return (kind, id) => {
-		const number = order[kind].get(id);
-		if (number === undefined) return '';
-		return formatNoteNumber(
-			number,
+	const kinds = ['footnote', 'endnote'] as const;
+	const labels = { footnote: new Map<string, string>(), endnote: new Map<string, string>() };
+	for (const kind of kinds) {
+		const format =
 			kind === 'footnote'
 				? (model.footnoteNumFmt ?? 'decimal')
-				: (model.endnoteNumFmt ?? 'lowerRoman'),
-		);
-	};
+				: (model.endnoteNumFmt ?? 'lowerRoman');
+		let number = 0;
+		for (const [id, reference] of noteReferencesInOrder(model.blocks, kind)) {
+			labels[kind].set(id, reference.customMark ?? formatNoteNumber(++number, format));
+		}
+	}
+	return (kind, id) => labels[kind].get(id) ?? '';
 }
 
 /** A note's number mark (`w:footnoteRef`) shows its label in paragraphs and table cells. */
@@ -62,7 +61,7 @@ export function notesInReferenceOrder(model: DocumentModel, kind: NoteKind): Not
 	const byId = new Map(
 		(kind === 'footnote' ? model.footnotes : model.endnotes)?.map((note) => [note.id, note]),
 	);
-	return [...numberNotesInOrder(model.blocks, kind).keys()].flatMap((id) => byId.get(id) ?? []);
+	return [...noteReferencesInOrder(model.blocks, kind).keys()].flatMap((id) => byId.get(id) ?? []);
 }
 
 /** Endnotes in reference order, placed after the document's last paragraph as Word does. */

@@ -175,7 +175,10 @@ export function retargetNoteReference(
 	const reference = run.noteReference;
 	const target = reference && plan.moved.get(`${reference.kind}:${reference.id}`);
 	if (!reference || !target) return run;
-	return { ...convertNoteRun(run, reference.kind, styles), noteReference: { ...target } };
+	return {
+		...convertNoteRun(run, reference.kind, styles),
+		noteReference: { ...reference, ...target },
+	};
 }
 
 /**

@@ -3,6 +3,7 @@
 // the position markers between them, so the writer can rebuild the paragraph without losing XML.
 import { alternateContentDrawing } from './write-drawing';
 import { isSdt, sdtContent } from './content-control';
+import { customNoteReference } from './custom-note-mark';
 import { isEquationElement } from './equation';
 import { isModeledFormFieldData } from './form-fields';
 import { runFieldInstruction } from './field-runs';
@@ -37,6 +38,7 @@ function runIsSafe(run: XmlElement): boolean {
 	);
 	const only = content.length === 1 ? content[0] : undefined;
 	if (only && named(only, 'br') && isModeledBreak(only)) return true;
+	if (customNoteReference(content)) return true;
 	// Note references and a note's own number mark are modeled runs (see block-parser.ts).
 	if (
 		only &&

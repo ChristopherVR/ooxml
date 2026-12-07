@@ -11,6 +11,7 @@ import type { Block, Paragraph, Revision, Table, TextRun } from './model';
 import { first, getW, isElement, named, buildXml, type XmlElement } from './xml';
 import { runPropertiesHaveUnknownContent } from './write-run-validation';
 import { classifyBreak, isCachedPageBreak } from './breaks';
+import { customNoteReference } from './custom-note-mark';
 import { parseDirectRunProperties } from './run-properties';
 import { parseDirectParagraphProperties } from './paragraph-properties';
 import { parseTable as parseTableWithFidelity } from './parse-table';
@@ -107,7 +108,7 @@ function parseRun(node: XmlElement, revision?: Revision): TextRun {
 		return run;
 	}
 	let breakKind: 'page' | 'column' | undefined;
-	let noteReference: TextRun['noteReference'];
+	let noteReference = customNoteReference(content);
 	let noteMark: TextRun['noteMark'];
 	let noteSeparator: TextRun['noteSeparator'];
 	let fieldChar: TextRun['fieldChar'];

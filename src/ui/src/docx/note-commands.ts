@@ -141,6 +141,7 @@ export function noteNumberingPlugin(): Plugin {
 			const tr = state.tr;
 			state.doc.descendants((node, pos) => {
 				if (node.type !== schema.nodes.noteReference) return true;
+				if (typeof node.attrs.customMark === 'string') return false;
 				const kind = node.attrs.kind as NoteKind;
 				const number = (counters[kind] ?? 0) + 1;
 				counters[kind] = number;

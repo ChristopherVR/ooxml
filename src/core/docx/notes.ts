@@ -1,5 +1,5 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
-import type { Block, Note, Paragraph } from './model';
+import type { Block, Note, TextRun } from './model';
 import { cellSourceBlocks } from './cell-blocks';
 import { children, getW, parseXml, type XmlElement } from './xml';
 
@@ -113,31 +113,38 @@ export function formatNoteNumber(value: number, format: string | undefined): str
 	}
 }
 
-function walkParagraph(
-	paragraph: Paragraph,
-	kind: 'footnote' | 'endnote',
-	order: Map<string, number>,
-) {
-	for (const run of paragraph.runs) {
-		if (run.noteReference?.kind === kind && !order.has(run.noteReference.id))
-			order.set(run.noteReference.id, order.size + 1);
-	}
-}
-function walkBlocks(blocks: Block[], kind: 'footnote' | 'endnote', order: Map<string, number>) {
-	for (const block of blocks) {
-		if (block.type === 'paragraph') walkParagraph(block, kind, order);
-		else
-			for (const row of block.rows)
-				for (const cell of row) walkBlocks(cellSourceBlocks(cell), kind, order);
-	}
+type NoteReference = NonNullable<TextRun['noteReference']>;
+
+/** Collects each referenced note once, including custom marks, in first-reference order. */
+export function noteReferencesInOrder(
+	blocks: Block[],
+	kind: NoteReference['kind'],
+): Map<string, NoteReference> {
+	const order = new Map<string, NoteReference>();
+	const visit = (items: Block[]) => {
+		for (const block of items) {
+			if (block.type === 'paragraph') {
+				for (const run of block.runs) {
+					const reference = run.noteReference;
+					if (reference?.kind === kind && !order.has(reference.id))
+						order.set(reference.id, reference);
+				}
+			} else {
+				for (const row of block.rows) for (const cell of row) visit(cellSourceBlocks(cell));
+			}
+		}
+	};
+	visit(blocks);
+	return order;
 }
 
-/** Assigns 1-based note numbers by first-reference order, the same order Word displays. */
+/** Assigns 1-based note numbers by first-reference order, skipping author's custom marks. */
 export function numberNotesInOrder(
 	blocks: Block[],
-	kind: 'footnote' | 'endnote',
+	kind: NoteReference['kind'],
 ): Map<string, number> {
 	const order = new Map<string, number>();
-	walkBlocks(blocks, kind, order);
+	for (const [id, reference] of noteReferencesInOrder(blocks, kind))
+		if (reference.customMark === undefined) order.set(id, order.size + 1);
 	return order;
 }
