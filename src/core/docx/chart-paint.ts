@@ -74,7 +74,7 @@ export function docxChartPaint(
 			height: Math.max(1, Math.round(heightPx)),
 			theme: themeCatalogColorScheme(theme),
 			fonts,
-			wordAreaAxis: true,
+			wordAxes: true,
 			wordAxisTitleLayout: true,
 			...chartMetrics(measurer),
 			...(shortDateFormat ? { shortDateFormat } : {}),

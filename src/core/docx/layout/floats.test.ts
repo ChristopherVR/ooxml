@@ -688,6 +688,37 @@ describe('text wrapping around floats', () => {
 		expect(at(result.pages, 0).floats?.[0]).toMatchObject({ yPx: 100 });
 	});
 
+	it('preserves collapsed space before a heading pushed below a preceding picture (#817)', () => {
+		const anchor = anchoredIn('anchor', {
+			wrap: 'topAndBottom',
+			relativeFromV: 'paragraph',
+			offsetYPx: 75,
+			heightPx: 80,
+		});
+		const spacer: LayoutParagraph = {
+			kind: 'paragraph',
+			id: 'spacer',
+			runs: [{ text: '' }],
+			spacingAfterTwips: twips(pxToTwips(12)),
+		};
+		const heading: LayoutParagraph = {
+			kind: 'paragraph',
+			id: 'heading',
+			runs: [{ text: 'Heading' }],
+			spacingBeforeTwips: twips(pxToTwips(40)),
+		};
+		const page = at(layoutDocument(input([anchor, spacer, heading]), measurer).pages, 0);
+		const boxes = at(page.columns, 0).blocks;
+		const float = at(page.floats, 0);
+		const lineTop = (index: number) => {
+			const box = at(boxes, index);
+			if (box.kind !== 'paragraph') throw new Error('Expected a paragraph');
+			return page.marginTopPx + box.yPx + at(box.lines, 0).yPx;
+		};
+		expect(lineTop(1) + 20).toBeLessThan(float.yPx);
+		expect(lineTop(2)).toBe(float.yPx + float.heightPx + (40 - 12));
+	});
+
 	it.each([
 		[0, 0, 0],
 		[16, 0, 16],

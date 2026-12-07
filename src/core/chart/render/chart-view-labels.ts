@@ -39,6 +39,7 @@ function labelsOf(
 	resolveColor: (
 		color: import('../../drawingml/types').DrawingColor | undefined,
 	) => string | undefined,
+	wordAxes: boolean,
 ): SeriesLabelViews | undefined {
 	const { chart, series, points } = source;
 	if ((series?.deleted ?? chart?.deleted) === true) return undefined;
@@ -85,7 +86,7 @@ function labelsOf(
 				numberFormat: labelFormat ?? numberFormat,
 				percentBase,
 				bubbleSize: view.sizes?.[i] ?? undefined,
-				formatValue: (v) => formatAxisValue(v),
+				formatValue: (v, code) => formatAxisValue(v, false, wordAxes ? code : undefined),
 				formatBubbleSize: (size) => formatAxisValue(size),
 			});
 		}
@@ -97,6 +98,7 @@ function labelsOf(
 			series?.leaderLine ?? chart?.leaderLine,
 			{ color: '#94a3b8', width: 0.75 },
 			resolveColor,
+			wordAxes,
 		) ?? { color: 'none', width: 0 };
 		any = true;
 		out[i] = {
@@ -130,6 +132,7 @@ export function applyDataLabels(
 	resolveColor: (
 		color: import('../../drawingml/types').DrawingColor | undefined,
 	) => string | undefined,
+	wordAxes = false,
 ): void {
 	const apply = (source: ChartSummarySeries | undefined, view: ChartSeriesView): void => {
 		if (!source?.dataLabels) return;
@@ -140,6 +143,7 @@ export function applyDataLabels(
 			source.numberFormat,
 			theme,
 			resolveColor,
+			wordAxes,
 		);
 		if (labels) view.labels = labels;
 	};

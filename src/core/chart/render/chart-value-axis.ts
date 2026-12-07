@@ -36,7 +36,11 @@ export function valueExtent(
 }
 
 /** The value (Y) axis scale for a cartesian view, from its grouping and series values. */
-export function valueAxis(model: ChartViewModel, wordAreaAxis = false): ValueAxisView {
+export function valueAxis(
+	model: ChartViewModel,
+	wordAreaAxis = false,
+	fixedMaximumUnit?: number,
+): ValueAxisView {
 	const stackable =
 		model.type === 'bar' ||
 		model.type === 'column' ||
@@ -51,6 +55,7 @@ export function valueAxis(model: ChartViewModel, wordAreaAxis = false): ValueAxi
 	}
 	return {
 		...niceScale(min, max, {
+			...(fixedMaximumUnit === undefined ? {} : { fixedMaximumUnit }),
 			wordAreaAxis: wordAreaAxis && model.type === 'area' && model.grouping === 'standard',
 		}),
 		percent: false,

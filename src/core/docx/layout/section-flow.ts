@@ -425,9 +425,10 @@ export class SectionFlow {
 			// Compute from this pass's cursor, not from the preceding pass's anchored positions (#646).
 			// For wrapping, start at the spaced text top so the space before falls below the float (#642).
 			const frames = pageFrames(page, this.cursor.column, { topPx, heightPx: 0 });
-			const own = ownWraps.map((float) =>
-				floatExclusion({ ...float, ...placeInFrames(float, frames) }),
-			);
+			const own = ownWraps.map((float): Exclusion => ({
+				...floatExclusion({ ...float, ...placeInFrames(float, frames) }),
+				fromAnchorParagraph: true,
+			}));
 			exclusions = exclusions ? [...exclusions, ...own] : own;
 		}
 		if (!exclusions) return plain;
@@ -445,14 +446,21 @@ export class SectionFlow {
 		const columnLeftPx = page.marginLeftPx + this.cursor.column.xPx;
 		const track = { topPx: page.marginTopPx, bottomPx: page.heightPx - page.marginBottomPx };
 		const around = exclusions;
-		const boxes = lineBoxesFor(around, topPx, columnLeftPx, width, track);
+		const boxes = lineBoxesFor(
+			around,
+			topPx,
+			columnLeftPx,
+			width,
+			track,
+			start ? 0 : spacingBeforePx,
+		);
 		const tables = around.filter((item) => item.spaceAfterAbove);
 		const tableBoxes = lineBoxesFor(tables, topPx, columnLeftPx, width, track);
 		// The last line, with the spacing after, moves below the floating tables it would reach.
 		const lastLineClears =
 			(lastLineY: number, heightPx: number): LineBoxFn =>
-			(yPx, guessPx) => {
-				const box = boxes(yPx, guessPx);
+			(yPx, guessPx, firstLine) => {
+				const box = boxes(yPx, guessPx, firstLine);
 				if (Math.abs(yPx - lastLineY) > 1e-6 || box.gapBeforePx) return box;
 				const gapBeforePx = tableBoxes(yPx, heightPx).gapBeforePx;
 				return gapBeforePx > 0 ? { ...box, gapBeforePx } : box;
@@ -467,6 +475,7 @@ export class SectionFlow {
 						start,
 						suppressHyphenOnLines ? [...suppressHyphenOnLines] : 0,
 						topPx,
+						spacingBeforePx,
 						columnLeftPx,
 						track,
 						// Lines start at `topPx`: objects ending above it do not change them.

@@ -17,6 +17,8 @@ export interface Exclusion {
 	heightPx: number;
 	/** Top-and-bottom wrapping keeps both sides empty. */
 	topAndBottom: boolean;
+	/** Positioned from the current paragraph's already-spaced text top. */
+	fromAnchorParagraph?: true;
 	/** `wrapText="bothSides"`: text fills both sides of the picture on the same line. */
 	bothSides?: boolean;
 	/** Minimum side space (px) required to place lines beside this exclusion; defaults to 48 px (36 pt). */
@@ -253,8 +255,9 @@ export function lineBoxesFor(
 	columnLeftPx: number,
 	columnWidthPx: number,
 	track?: { topPx: number; bottomPx: number },
+	spacingBeforePx = 0,
 ): LineBoxFn {
-	return (yPx, heightPx) => {
+	return (yPx, heightPx, firstLine) => {
 		const top = topPx + yPx;
 		// A line that runs past the bottom margin is not placed on this page: it is laid out again
 		// where it lands. Wrapping it around this page's objects would change how many lines the
@@ -294,7 +297,19 @@ export function lineBoxesFor(
 				? Math.max(left, right) <= minSide + 1e-6
 				: Math.max(left, right) + 1e-6 < minSide;
 			if (exclusion.topAndBottom || tooNarrow) {
-				gapBeforePx = Math.max(gapBeforePx, exclusion.yPx + exclusion.heightPx - top);
+				// Word preserves the collapsed before-spacing below a preceding top-and-bottom
+				// picture when it displaces the first line (#817). A picture anchored at this
+				// paragraph's spaced text top already leaves that room (#642).
+				const preserveBefore =
+					firstLine &&
+					exclusion.topAndBottom &&
+					!exclusion.fromAnchorParagraph &&
+					!exclusion.fromTextFrame &&
+					!exclusion.fromTable;
+				gapBeforePx = Math.max(
+					gapBeforePx,
+					exclusion.yPx + exclusion.heightPx - top + (preserveBefore ? spacingBeforePx : 0),
+				);
 				continue;
 			}
 			const bothFit = exclusion.fromTable

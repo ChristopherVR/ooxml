@@ -9,6 +9,7 @@ import { niceScale, type AxisScale } from './chart-scale';
 import type { ChartSummary, ChartSummarySeries, ChartThemePalette } from './summary';
 import type { ChartViewModel } from './chart-view';
 import { chartAxisTitleText } from './chart-title-text';
+import { valueAxis } from './chart-value-axis';
 
 export interface ChartAxisPaint {
 	color?: string;
@@ -18,6 +19,7 @@ export interface ChartAxisPaint {
 export interface ChartAxisView {
 	source: ChartAxis;
 	numberFormatCode?: string;
+	wordAxes?: boolean;
 	title?: NonNullable<ReturnType<typeof chartAxisTitleText>>;
 	range: ChartAxisRange;
 	minorTicks: number[];
@@ -86,6 +88,7 @@ export function applyChartAxes(
 	theme: ChartThemePalette,
 	color: (value: DrawingColor | undefined) => string | undefined,
 	powerpointPlotHeight?: number,
+	wordAxes = false,
 ): void {
 	if (!chart.axes?.length) return;
 	const axes = chart.axes;
@@ -117,6 +120,18 @@ export function applyChartAxes(
 		series?: readonly ChartSummarySeries[],
 	): ChartAxisView => {
 		const opts = options(axis);
+		const fixedWordMax =
+			wordAxes &&
+			axis === value &&
+			!opts.logScale &&
+			opts.max === undefined &&
+			opts.majorUnit !== undefined &&
+			!model.extraGroups?.length &&
+			['bar', 'column', 'line', 'area'].includes(model.type) &&
+			model.grouping !== 'percentStacked'
+				? valueAxis(model, true, opts.majorUnit).max
+				: undefined;
+		const automaticMax = fixedWordMax ?? scale?.max ?? 1;
 		const automatic: ChartAxisRange = opts.logScale
 			? computeLogValueRange(
 					[{ values: values ?? [] }],
@@ -124,8 +139,8 @@ export function applyChartAxes(
 				)
 			: {
 					min: scale?.min ?? 0,
-					max: scale?.max ?? 1,
-					span: (scale?.max ?? 1) - (scale?.min ?? 0),
+					max: automaticMax,
+					span: automaticMax - (scale?.min ?? 0),
 					...(scale ? { majorUnit: scale.majorUnit } : {}),
 				};
 		const logBase = automatic.logBase;
@@ -154,6 +169,7 @@ export function applyChartAxes(
 		const title = chartAxisTitleText(axis.title, chart, theme);
 		return {
 			source: axis,
+			...(wordAxes ? { wordAxes } : {}),
 			...(numberFormatCode === undefined ? {} : { numberFormatCode }),
 			...(title ? { title } : {}),
 			range,

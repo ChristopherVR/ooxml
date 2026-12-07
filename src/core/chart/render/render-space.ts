@@ -47,6 +47,8 @@ export interface RenderChartSpaceOptions extends ChartSvgOptions, ChartSummaryEx
 	fonts?: ChartThemeFonts;
 	/** Use Word's automatic value-axis scale on standard area charts. */
 	wordAreaAxis?: boolean;
+	/** Apply Word's number formatting and automatic axis bounds. */
+	wordAxes?: boolean;
 	/**
 	 * The URL of a picture fill's relationship id. Defaults to the part's own
 	 * `ChartSpace.pictureSources`; picture fills it cannot resolve are not painted.
@@ -97,6 +99,7 @@ export function renderChartSpaceSvg(space: ChartSpace, options: RenderChartSpace
 		styleDefinition,
 		pictureSource,
 		wordAreaAxis,
+		wordAxes,
 		...svg
 	} = options;
 	const summary = chartSummaryFromSpace(space, {
@@ -108,6 +111,7 @@ export function renderChartSpaceSvg(space: ChartSpace, options: RenderChartSpace
 	const view = chartSummaryView(summary, chartThemePalette(theme, fonts), {
 		pictureSource: pictureSource ?? ((relId) => sources?.[relId]),
 		...(wordAreaAxis ? { wordAreaAxis } : {}),
+		...(wordAxes ? { wordAxes } : {}),
 	});
 	return renderChartSvg(view, width, height, svg);
 }

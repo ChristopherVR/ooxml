@@ -1,3 +1,5 @@
+import { generateAxisTicks } from '../axis-ticks';
+
 /** An automatic value-axis scale. */
 export interface AxisScale {
 	min: number;
@@ -14,6 +16,8 @@ export interface NiceScaleOptions {
 	noZero?: boolean;
 	/** Apply Word's automatic bounds for a standard area chart. */
 	wordAreaAxis?: boolean;
+	/** Word rounds the automatic maximum to an authored major unit. */
+	fixedMaximumUnit?: number;
 }
 
 const clean = (n: number): number => Number(n.toPrecision(12));
@@ -80,6 +84,19 @@ export function niceScale(
 		if (intervals <= maxIntervals && intervals > 0) {
 			const ticks: number[] = [];
 			for (let i = 0; i <= intervals; i++) ticks.push(clean(min + i * unit));
+			const authored = options.fixedMaximumUnit;
+			if (authored !== undefined && Number.isFinite(authored) && authored > 0 && !fixedHi) {
+				const fixedMax = clean(Math.ceil(clean(top / authored)) * authored);
+				if (Number.isFinite(fixedMax) && fixedMax > min) {
+					const range = { min: clean(min), max: fixedMax, span: fixedMax - min };
+					return {
+						min: range.min,
+						max: range.max,
+						majorUnit: authored,
+						ticks: generateAxisTicks(range, { majorUnit: authored }, 5),
+					};
+				}
+			}
 			return { min: clean(min), max: clean(max), majorUnit: unit, ticks };
 		}
 	}
@@ -95,12 +112,15 @@ export const PERCENT_SCALE: AxisScale = {
 };
 
 /** Formats an axis value compactly (no float noise; percent axes as `40%`). */
-export function formatAxisValue(value: number, percent = false): string {
+export function formatAxisValue(value: number, percent = false, numberFormat?: string): string {
 	if (percent) return `${clean(value * 100)}%`;
 	const v = clean(value);
 	if (Math.abs(v) >= 1e15 || (v !== 0 && Math.abs(v) < 1e-6))
 		return v.toExponential(2).replace('e+', 'E+').replace('e-', 'E-');
 	const [int = '0', frac] = String(Math.abs(v)).split('.');
-	const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+	const grouped =
+		numberFormat?.trim().toLowerCase() === 'general'
+			? int
+			: int.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 	return `${v < 0 ? '-' : ''}${grouped}${frac ? `.${frac}` : ''}`;
 }

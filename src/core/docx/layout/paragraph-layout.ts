@@ -183,11 +183,13 @@ export interface ParagraphLayoutResult {
 /**
  * Space taken from one line by wrapped floating pictures: insets from the line's left and right
  * (beyond the paragraph indents) and a gap to skip first (text below a picture). `yPx` is the
- * line's top relative to the paragraph's first line.
+ * line's top relative to the paragraph's first line. `firstLine` remains true when retrying that
+ * line below a float.
  */
 export type LineBoxFn = (
 	yPx: number,
 	heightPx: number,
+	firstLine?: boolean,
 ) => {
 	leftInsetPx: number;
 	rightInsetPx: number;
@@ -332,11 +334,11 @@ function measureParagraph(
 	const boxFor = (lineIndex: number) => {
 		if (!boxes[lineIndex]) {
 			let gap = 0;
-			let box = lineBox?.(runningY, guessHeight);
+			let box = lineBox?.(runningY, guessHeight, lineIndex === 0);
 			// Skipping below one picture can reach another; settle within a few steps.
 			for (let step = 0; box && box.gapBeforePx > 0 && step < 8; step++) {
 				gap += box.gapBeforePx;
-				box = lineBox!(runningY + gap, guessHeight);
+				box = lineBox!(runningY + gap, guessHeight, lineIndex === 0);
 			}
 			boxes[lineIndex] = {
 				leftInsetPx: box?.leftInsetPx ?? 0,

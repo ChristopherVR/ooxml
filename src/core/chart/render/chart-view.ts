@@ -335,10 +335,17 @@ export function chartSummaryView<S extends ChartSummarySeries>(
 	if (extra.length && (type === 'column' || type === 'line' || type === 'area'))
 		chartExtraView(chart, model, ctx, total, collect);
 	if (type === 'waterfall') waterfallView(chart, model, ctx);
-	else if (!byPoint) model.valueAxis = valueAxis(model, options.wordAreaAxis);
-	applyDataLabels(model, chart.series, extra, theme, ctx.drawingColor);
+	else if (!byPoint) model.valueAxis = valueAxis(model, options.wordAreaAxis || options.wordAxes);
+	applyDataLabels(model, chart.series, extra, theme, ctx.drawingColor, options.wordAxes);
 	chartExtraAxes(model);
 	if (type === 'histogram' && chart.histogram?.pareto) paretoAxis(model);
-	applyChartAxes(model, chart, theme, ctx.drawingColor, options.powerpointPlotHeight);
+	applyChartAxes(
+		model,
+		chart,
+		theme,
+		ctx.drawingColor,
+		options.powerpointPlotHeight,
+		options.wordAxes,
+	);
 	return model;
 }

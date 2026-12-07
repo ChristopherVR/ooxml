@@ -20,6 +20,40 @@ const render = (source: string) =>
 	renderChartSpaceSvg(parseChartSpace(source).chartSpace, { width: 480, height: 300 });
 
 describe('shared native chart axes', () => {
+	it('uses Word rounding and ungrouped explicit General labels only in Word', () => {
+		const options = '<c:numFmt formatCode="General" sourceLinked="1"/><c:majorUnit val="100"/>';
+		const makeChart = (axis: string, format: string, scaling = '') =>
+			parseChartSpace(
+				xml(axis, '', scaling)
+					.replace('<c:numLit>', `<c:numLit>${format}`)
+					.replace('<c:v>100</c:v>', '<c:v>2696</c:v>')
+					.replace('</c:ser>', '</c:ser><c:dLbls><c:showVal val="1"/></c:dLbls>'),
+			).chartSpace;
+		const paint = (space: ReturnType<typeof makeChart>, wordAxes: boolean) =>
+			renderChartSpaceSvg(space, { width: 600, height: 500, wordAxes });
+		const general = makeChart(options, '<c:formatCode>General</c:formatCode>');
+		const word = paint(general, true);
+		expect(word).toContain('>1000</text>');
+		expect(word).toContain('>2696</text>');
+		expect(word).toContain('>2900</text>');
+		expect(word).not.toContain('>3000</text>');
+		expect(paint(general, false)).toContain('>3,000</text>');
+		expect(paint(general, false)).toContain('>2,696</text>');
+
+		const noFormat = makeChart('<c:majorUnit val="100"/>', '');
+		expect(paint(noFormat, true)).toContain('>1,000</text>');
+		expect(paint(noFormat, true)).toContain('>2,696</text>');
+
+		const custom = makeChart(
+			options.replace('sourceLinked="1"', 'sourceLinked="0"').replace('General', '#,##0'),
+			'<c:formatCode>General</c:formatCode>',
+			'<c:max val="3200"/>',
+		);
+		expect(paint(custom, true)).toContain('>3,200</text>');
+		expect(paint(custom, true)).toContain('>1,000</text>');
+		expect(paint(custom, true)).toContain('>2696</text>');
+	});
+
 	it.each([
 		['maxMin', 'max', 'bottom'],
 		['maxMin', 'autoZero', 'top'],
