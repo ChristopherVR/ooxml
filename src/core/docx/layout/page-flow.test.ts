@@ -7,6 +7,7 @@ import type {
 	LayoutTable,
 } from './input';
 import type { TextMeasurer } from './measure';
+import { cellVerticalOffset } from './result';
 import { at } from './test-helpers';
 
 // 10px/char, 20px lines: a 100px-tall, 0-margin page holds exactly 5 lines.
@@ -211,6 +212,34 @@ describe('layoutSections: table row fragmentation', () => {
 		if (page2.kind === 'table') {
 			expect(page2.rows).toHaveLength(1);
 			expect(at(at(at(page2.rows, 0).cells, 0), 0).lines).toHaveLength(2); // whole row, not split
+		}
+	});
+
+	it('sets the rest of a split row at the top of its centred and bottom cells', () => {
+		// Word 16 (modes 11 to 15): the cells of a split row keep their alignment on the first page
+		// and start at the top on the next, whatever their alignment.
+		for (const verticalAlign of ['center', 'bottom'] as const) {
+			const split: LayoutTable = {
+				kind: 'table',
+				id: 'tsplit',
+				rows: [
+					{
+						cells: [
+							{ paragraphs: [para('short', 7)], verticalAlign },
+							{ paragraphs: [para('long', 9)], verticalAlign },
+						],
+					},
+				],
+			};
+			const result = layoutSections(
+				{ sections: [{ page: geometry(200, 100), blocks: [split] }] },
+				measurer,
+			);
+			const page2 = at(at(at(result.pages, 1).columns, 0).blocks, 0);
+			if (page2.kind !== 'table') throw new Error('table expected');
+			const row = at(page2.rows, 0);
+			expect(row.cells.map((cell) => at(cell, 0).lines.length)).toEqual([2, 4]);
+			expect(row.geometry?.map((cell) => cellVerticalOffset(cell, row.heightPx))).toEqual([0, 0]);
 		}
 	});
 });

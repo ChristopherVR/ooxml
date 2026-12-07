@@ -182,13 +182,16 @@ export function splitRowAtHeight(
 					),
 				}
 			: {}),
-		geometry: row.geometry.map(({ mergeRows: _merge, ...geometry }, index) => ({
-			...geometry,
-			contentHeightPx:
-				cellContentBottom(splits[index]!.after, row.cellPadding?.[index]?.bottom ?? 0) +
-				splits[index]!.afterTrailingPx,
-			...(row.borderBottomPx !== undefined ? { alignmentHeightPx: afterHeightPx } : {}),
-		})),
+		// Word 16 sets the rest of a split row at the top of its cells, whatever their alignment.
+		geometry: row.geometry.map(
+			({ mergeRows: _merge, verticalAlign: _align, ...geometry }, index) => ({
+				...geometry,
+				contentHeightPx:
+					cellContentBottom(splits[index]!.after, row.cellPadding?.[index]?.bottom ?? 0) +
+					splits[index]!.afterTrailingPx,
+				...(row.borderBottomPx !== undefined ? { alignmentHeightPx: afterHeightPx } : {}),
+			}),
+		),
 		...(row.cellPadding ? { cellPadding: row.cellPadding } : {}),
 		...(row.trailingPx ? { trailingPx: splits.map((split) => split.afterTrailingPx) } : {}),
 		...(row.borderBottomPx !== undefined ? { borderBottomPx: row.borderBottomPx } : {}),
