@@ -77,6 +77,17 @@ it('refuses conflicting shared edges and changing row grids', () => {
 	).toBeUndefined();
 });
 
+it('keeps the frame of a body table whose row extends past the row above', () => {
+	// Word 16 (modes 14 and 15) sizes the rows of a bordered table as usual when one row fills a grid
+	// column that the rows around it leave empty (gridAfter), 0.5 pt taller than without the frame.
+	const borders = { top: edge, right: edge, bottom: edge, left: edge };
+	const cell = { paragraphs: [], xPx: 0, widthPx: 80, borders };
+	const short = { cells: [cell, { ...cell, xPx: 80 }] };
+	const rows = [short, { cells: [...short.cells, { ...cell, xPx: 160 }] }, short];
+	expect(nestedFrameProfile({ kind: 'table', id: 'body', rows }, undefined, true)).toBeDefined();
+	expect(nestedFrameProfile({ kind: 'table', id: 'nested', rows })).toBeUndefined();
+});
+
 it('refuses border centers that would produce a negative painted cell width', () => {
 	const borders = { top: edge, bottom: edge, left: edge, right: { ...edge, widthPx: 200 } };
 	const following = { ...borders, left: borders.right, right: edge };
