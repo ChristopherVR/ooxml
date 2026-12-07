@@ -98,11 +98,13 @@ export class StyleWriter {
 		this.fills.id(fillXml({ type: 'pattern', pattern: 'gray125' }));
 	}
 
-	numFmtId(code: string): number {
+	numFmtId(code: string, declared = false): number {
 		const builtin = builtinFormatIdOf(code);
-		if (builtin !== undefined) return builtin;
+		if (builtin !== undefined && !declared) return builtin;
 		let id = this.numFmts.get(code);
-		if (id === undefined) {
+		if (id === undefined || (builtin !== undefined && id < 164)) {
+			// A written code can equal a built-in, but the declaration must not shadow
+			// the regular built-in id for other cells.
 			id = this.nextNumFmt++;
 			this.numFmts.set(code, id);
 		}
@@ -125,7 +127,7 @@ export class StyleWriter {
 	}
 
 	private xf(style: CellStyle, xfId: number | undefined): string {
-		const numFmtId = this.numFmtId(style.numFmt);
+		const numFmtId = this.numFmtId(style.numFmt, style.declaredNumFmt === style.numFmt);
 		const fontId = this.fonts.id(fontXml(style.font));
 		const fillId = this.fills.id(fillXml(style.fill));
 		const borderId = this.borders.id(borderXml(style.border));
@@ -176,7 +178,7 @@ export class StyleWriter {
 			el('cellStyle', { name: entry.name, xfId: index, builtinId: entry.builtinId }),
 		);
 		const custom = [...this.numFmts]
-			.filter(([code]) => builtinFormatIdOf(code) === undefined)
+			.filter(([code, id]) => id >= 164 || builtinFormatIdOf(code) === undefined)
 			.sort((a, b) => a[1] - b[1]);
 		let out = `${XML_HEADER}<styleSheet xmlns="${NS.x}" xmlns:mc="${NS.mc}" mc:Ignorable="x14ac" xmlns:x14ac="${NS.x14ac}">`;
 		if (custom.length)
