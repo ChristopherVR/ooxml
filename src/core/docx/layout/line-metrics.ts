@@ -42,9 +42,9 @@ export function tokenExtent(
 	forLine = false,
 ): { above: number; below: number; ascent: number; descent: number } {
 	const run = paragraph.runs[token.runIndex];
-	if (forLine && token.kind === 'object' && run?.object?.fixedFormCheckboxSize) {
-		// A fixed-size field contributes line metrics at that size. Auto-sized boxes keep
-		// their inline geometry rather than adding scaled font extents to the line.
+	if (forLine && token.kind === 'object' && run?.object?.formCheckbox) {
+		// Word 16 gives a legacy check box the line of its run's font at the box's size; an
+		// auto-sized box is the run's size, so it takes the run's own line.
 		const { ascent, descent } = fontMetrics(measurer, {
 			...(fonts[token.runIndex] ?? fontOf(run)),
 			sizePx: run.object.heightPx,

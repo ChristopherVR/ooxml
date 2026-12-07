@@ -177,8 +177,6 @@ export interface LayoutObject {
 	noteSeparator?: 'separator' | 'continuationSeparator';
 	/** A legacy checkbox drawn at its authored size. Shading is for the screen view only. */
 	formCheckbox?: true;
-	/** An explicitly sized legacy checkbox contributes line metrics at its authored size. */
-	fixedFormCheckboxSize?: true;
 	/**
 	 * A horizontal line (`v:rect` with `o:hr`): `heightPx` of this object is the line's room, the
 	 * rule is `rule.heightPx` thick, `fraction` of the column wide (the layout sets `widthPx`).
