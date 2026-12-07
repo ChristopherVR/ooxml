@@ -160,16 +160,13 @@ function measureColumns(
 		const preferred = placed.cell.preferredWidthPx;
 		const maxPx = Math.max(range.maxPx, preferred ?? 0);
 		if (range.minPx > covered.reduce((sum, column) => sum + column.minPx, 0)) {
-			// A no-wrap span protects its preferred width. When its columns already account for that
-			// width and their text fits, Word preserves their shares instead of redistributing them.
+			// Columns whose preferred widths already hold the span keep their shares: Word spreads the
+			// span's minimum in proportion to those widths (a no-wrap span protects its own the same way).
 			const preservePreferred =
-				placed.cell.noWrap &&
-				preferred === range.minPx &&
 				covered.every(
 					(column) => column.preferredPx !== undefined && column.minPx <= column.preferredPx,
 				) &&
-				Math.abs(preferred - covered.reduce((sum, column) => sum + column.preferredPx!, 0)) <
-					TWIP_PX / 2;
+				covered.reduce((sum, column) => sum + column.preferredPx!, 0) >= range.minPx - TWIP_PX / 2;
 			spread(
 				covered,
 				range.minPx,

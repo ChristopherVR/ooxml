@@ -298,6 +298,40 @@ describe('resolveTableAutofit', () => {
 		]);
 	});
 
+	it('spreads a merged cell over columns whose preferred widths hold it in their proportion', () => {
+		const cell = (id: string, text: string, width: number, gridSpan = 1) => ({
+			paragraphs: [paragraph(id, text)],
+			padding,
+			preferredWidthPx: width / 15,
+			gridSpan,
+		});
+		// Column 3 (3572 twips) only exists inside merged cells; column 4 (54) holds one empty cell.
+		const source: LayoutTable = {
+			kind: 'table',
+			id: 'narrow-last-column',
+			autofit: { columns: 4, widthPx: 10003 / 15 },
+			rows: [
+				{ cells: [cell('a', 'Heading', 4253), cell('b', 'Heading', 5750, 3)] },
+				{ cells: [cell('c', '', 4253), cell('d', '', 5696, 2), cell('e', '', 54)] },
+				{
+					cells: [
+						cell('f', 'Text', 4253),
+						cell('g', 'Title', 2124),
+						cell('h', 'Description of the expected results', 3626, 2),
+					],
+				},
+			],
+		};
+		const resolved = resolveTableAutofit(source, 700, courier);
+		expect(
+			resolved.rows.map((row) => row.cells.map((cell) => Math.round(cell.widthPx! * 15))),
+		).toEqual([
+			[4253, 5750],
+			[4253, 5696, 54],
+			[4253, 2124, 3626],
+		]);
+	});
+
 	// Word 16 (`table-word-layout` q01-q19, z591-z594): an automatic-width table breaks words that
 	// do not fit the text column, sharing the room beyond the cell margins in proportion to the
 	// longest words; only a table whose own width reaches the text column widens to them (#591).
