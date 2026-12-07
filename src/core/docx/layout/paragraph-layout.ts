@@ -795,31 +795,44 @@ function measureParagraph(
 		widths[index] = Infinity;
 	}
 
-	// Words split across runs (pieces glued to the one before): each piece's first piece, and the
-	// width of each whole word by its first piece, measured once.
+	// Measure words split across runs once. Legacy space squeezing also treats the pieces on
+	// either side of a dash as one candidate, without gluing them at ordinary line breaks (#819).
+	const halfAverageSqueeze = paragraph.squeezeSpacesToHalfAverage === true;
 	const wordStart: number[] = [];
 	const wordWidth = new Map<number, number>();
+	const legacyHyphenatedStarts = new Set<number>();
 	tokens.forEach((token, index) => {
 		const previous = tokens[index - 1];
+		const continuesAfterDash =
+			halfAverageSqueeze &&
+			token.kind === 'word' &&
+			previous?.kind === 'word' &&
+			endsWithDash(previous.text);
 		const start =
-			token.kind === 'word' && token.glue && previous?.kind === 'word'
+			token.kind === 'word' && (token.glue || continuesAfterDash) && previous?.kind === 'word'
 				? (wordStart[index - 1] ?? index)
 				: index;
+		if (continuesAfterDash) legacyHyphenatedStarts.add(start);
 		wordStart[index] = start;
 		const width = widths[index] ?? 0;
 		wordWidth.set(start, (wordWidth.get(start) ?? 0) + (Number.isFinite(width) ? width : 0));
 	});
 	const pieceWidths = [...widths];
+	function wholeWordAdvancePx(index: number, advance: number): number {
+		const start = wordStart[index] ?? index;
+		const own = pieceWidths[index] ?? 0;
+		return (wordWidth.get(start) ?? 0) - (Number.isFinite(own) ? own : 0) + advance;
+	}
 	/**
 	 * Advance of the word `tokens[index]` belongs to, with the space before it: the squeeze budget of
 	 * a word split across runs is the whole word's, so a run boundary inside it never moves a break.
 	 */
 	function wholeWordPx(index: number, advance: number): number {
-		const start = wordStart[index] ?? index;
-		const own = pieceWidths[index] ?? 0;
-		const total = (wordWidth.get(start) ?? 0) - (Number.isFinite(own) ? own : 0) + advance;
 		const before = tokenBeforeWord(index);
-		return total + (before?.token.kind === 'space' ? (before.spaceRunPx ?? before.widthPx) : 0);
+		return (
+			wholeWordAdvancePx(index, advance) +
+			(before?.token.kind === 'space' ? (before.spaceRunPx ?? before.widthPx) : 0)
+		);
 	}
 	/** The placed token before the word `tokens[index]` belongs to, when that word began on this line. */
 	function tokenBeforeWord(index: number): PlacedToken | undefined {
@@ -827,6 +840,7 @@ function measureParagraph(
 		const back = index - (wordStart[index] ?? index);
 		return back < placed.length ? placed[placed.length - back - 1] : undefined;
 	}
+	const hasPrecedingContent = () => placed.some(({ token }) => token.kind !== 'space');
 
 	for (let tokenIndex = startIndex; tokenIndex < tokens.length; tokenIndex++) {
 		const token = expectDefined(tokens[tokenIndex], 'token index');
@@ -946,7 +960,6 @@ function measureParagraph(
 		// Word squeezes a line to keep a word that follows a space, or the part of a word after a
 		// hyphen or dash (measured, #428), with a smaller budget for the part.
 		// Before mode 15 the squeeze can keep a word after a space on a line of any alignment (#751).
-		const halfAverageSqueeze = paragraph.squeezeSpacesToHalfAverage === true;
 		const beforePlaced =
 			(halfAverageSqueeze ||
 				(effectiveAlign === 'justify' && paragraph.squeezeJustifiedSpaces !== false)) &&
@@ -962,11 +975,17 @@ function measureParagraph(
 				? 2 * (border.widthPx + border.spacePx)
 				: 0;
 		const countedWidthPx = lineWidthPx - lineUncountedPx + borderRoom;
-		const overflowPx = token.kind === 'word' && !uncounted ? countedWidthPx + advance - limit : 0;
+		// After a space, Word moves the entire hyphenated word if its full advance is too wide.
+		const fitAdvance =
+			legacyHyphenatedStarts.has(tokenIndex) && before?.kind === 'space' && hasPrecedingContent()
+				? wholeWordAdvancePx(tokenIndex, advance)
+				: advance;
+		const overflowPx =
+			token.kind === 'word' && !uncounted ? countedWidthPx + fitAdvance - limit : 0;
 		const squeezed =
 			overflowPx > 0 &&
 			// Spaces that open the line do not squeeze: the word goes to the next line (Word 16).
-			placed.some(({ token: placedToken }) => placedToken.kind !== 'space') &&
+			hasPrecedingContent() &&
 			(halfAverageSqueeze
 				? before?.kind === 'space' && overflowPx <= lineSpaceHalfAverageShrinkPx + 1e-9
 				: before?.kind === 'space'
@@ -1025,7 +1044,7 @@ function measureParagraph(
 				alignedEndPx - lineStart(lineIndex) <= limit) ||
 			(token.kind === 'tab'
 				? countedWidthPx + width <= limit + 1e-6
-				: countedWidthPx + (uncounted ? 0 : advance) <= limit);
+				: countedWidthPx + (uncounted ? 0 : fitAdvance) <= limit);
 		const wouldFit =
 			fits || placed.every((placed) => paragraph.runs[placed.token.runIndex]?.synthetic);
 		// A word that no longer fits before a picture continues after it, on the same line.
@@ -1043,7 +1062,10 @@ function measureParagraph(
 		const hanging =
 			hangingPrefix !== undefined && (prefixWidth === 0 || countedWidthPx + prefixWidth <= limit);
 		if (hanging) hangingPx.set(lineIndex, advance - prefixWidth);
-		if (pastHole !== undefined && lineWidthPx + pastHole + advance <= availableWidth(lineIndex)) {
+		if (
+			pastHole !== undefined &&
+			lineWidthPx + pastHole + fitAdvance <= availableWidth(lineIndex)
+		) {
 			jump = { index: placed.length, shiftPx: pastHole };
 		} else if (!wouldFit && token.kind !== 'space' && !hanging) {
 			// The first word after a left tab does not fit: Word moves the tab to the next line, where
@@ -1065,7 +1087,8 @@ function measureParagraph(
 			}
 			const carry = jump || !token.glue ? 0 : gluedCarry(tokens, tokenIndex, placedTokens(), true);
 			if (token.kind === 'word' && !jump) {
-				// How the legacy squeeze (#751) meets hyphenation is unmeasured: it leaves hyphens alone.
+				// Legacy squeezing accounts for existing hyphens above. Its interaction with automatic
+				// hyphenation is unmeasured.
 				const hyphenSqueezePx = halfAverageSqueeze
 					? 0
 					: before?.kind === 'space'

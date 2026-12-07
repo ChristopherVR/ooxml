@@ -92,6 +92,34 @@ describe('justified text squeezes its spaces', () => {
 		expect(result.lines).toHaveLength(2);
 		expect(at(at(result.lines, 1).fragments, 0)).toMatchObject({ text: 'aaaa', xPx: 0 });
 	});
+	it.each(['left', 'justify'] as const)(
+		'squeezes a %s line only to fit the whole hyphenated word (#819)',
+		(align) => {
+			const fontMetrics = { ...measurer, averageCharWidthOf: () => 10 };
+			const wraps = (widthPx: number, squeezeSpacesToHalfAverage = true) =>
+				layoutParagraph(
+					text('p', 'aaaa bbbb ci-dessus tail', {
+						align,
+						...(squeezeSpacesToHalfAverage ? { squeezeSpacesToHalfAverage: true } : {}),
+					}),
+					widthPx,
+					fontMetrics,
+					noop,
+				).lines.map((line) =>
+					line.fragments
+						.map((fragment) => fragment.text)
+						.join('')
+						.trim(),
+				);
+			// Word 16 in mode 14: at 90 and 95 pt only the first piece could fit, even squeezed.
+			// At 131 pt the whole word fits with the squeeze, and at 140 pt it fits naturally.
+			expect(wraps(125).slice(0, 2)).toEqual(['aaaa bbbb', 'ci-dessus']);
+			expect(wraps(132)[0]).toBe('aaaa bbbb');
+			expect(wraps(182)[0]).toBe('aaaa bbbb ci-dessus');
+			expect(wraps(194)[0]).toBe('aaaa bbbb ci-dessus');
+			expect(wraps(132, false)[0]).toBe('aaaa bbbb ci-');
+		},
+	);
 });
 
 describe('Word line break references', () => {
