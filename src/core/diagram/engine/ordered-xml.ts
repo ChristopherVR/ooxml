@@ -38,7 +38,8 @@ function decodeEntities(value: string): string {
 		if (body.startsWith('#')) {
 			return String.fromCodePoint(Number.parseInt(body.slice(1), 10));
 		}
-		return ENTITY[body] ?? whole;
+		// `body` is file-supplied; `&constructor;` must stay as written.
+		return Object.hasOwn(ENTITY, body) ? (ENTITY[body] ?? whole) : whole;
 	});
 }
 

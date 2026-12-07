@@ -21,6 +21,11 @@ const VARIABLE_DEFAULTS: Record<string, string> = {
 	resizeHandles: 'rel',
 };
 
+/** Own-property read, so `constructor`/`__proto__` are unknown names. */
+function ownValue(table: Record<string, string>, key: string): string | undefined {
+	return Object.hasOwn(table, key) ? table[key] : undefined;
+}
+
 /** Resolves a layout variable for the node currently being built. */
 export type VariableLookup = (name: string) => string | undefined;
 
@@ -112,7 +117,8 @@ function functionValue(
 		case 'maxDepth':
 			return maxDepth(point, condition);
 		case 'var':
-			return lookup(condition.arg ?? '') ?? VARIABLE_DEFAULTS[condition.arg ?? ''];
+			// `arg` is file-supplied; only an own key of the defaults table counts.
+			return lookup(condition.arg ?? '') ?? ownValue(VARIABLE_DEFAULTS, condition.arg ?? '');
 		default:
 			return undefined;
 	}

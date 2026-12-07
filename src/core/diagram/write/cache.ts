@@ -71,6 +71,8 @@ export function buildGeneratedDiagramCache(
 	const source = { ...input.source, dataXml };
 	const model = parseDiagramDataModel(dataXml);
 	const scheme = { ...DEFAULT_GENERATED_DIAGRAM_SCHEME, ...input.scheme };
+	// Scheme colour names come from the file; only own keys of `scheme` count.
+	const schemeColor = (name: string) => (Object.hasOwn(scheme, name) ? scheme[name] : undefined);
 	const preview = previewDiagramLayout({
 		...input,
 		source,
@@ -89,7 +91,7 @@ export function buildGeneratedDiagramCache(
 	const authoredColors = colors.flatMap((label) => [...label.fill.colors, ...label.line.colors]);
 	const themed = new Map<string, DrawingColor>();
 	for (const color of authoredColors) {
-		const resolved = resolveDrawingColor(color, { scheme: (name) => scheme[name] });
+		const resolved = resolveDrawingColor(color, { scheme: schemeColor });
 		if (resolved && !resolved.unapplied.length) themed.set(resolved.hex.toUpperCase(), color);
 	}
 	for (const shape of drawing.shapes) {
@@ -98,7 +100,11 @@ export function buildGeneratedDiagramCache(
 			return undefined;
 		if (
 			shape.fill?.kind === 'picture' &&
-			(!shape.fill.relId || !drawing.pictureParts?.[shape.fill.relId])
+			// The relId is file-supplied; `constructor` is not a resolved part.
+			(!shape.fill.relId ||
+				!drawing.pictureParts ||
+				!Object.hasOwn(drawing.pictureParts, shape.fill.relId) ||
+				!drawing.pictureParts[shape.fill.relId])
 		)
 			return undefined;
 		if (
@@ -111,7 +117,7 @@ export function buildGeneratedDiagramCache(
 			shape.effects?.effects.some(
 				(effect) =>
 					effect.kind !== 'outerShadow' ||
-					!resolveDrawingOuterShadow(effect, { scheme: (name) => scheme[name] }),
+					!resolveDrawingOuterShadow(effect, { scheme: schemeColor }),
 			)
 		)
 			return undefined;

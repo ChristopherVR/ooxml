@@ -140,7 +140,8 @@ export function valueOf(node: EngineNode, type: string): number | undefined {
 	if (direct !== undefined) {
 		return boundedValue(node, type, direct);
 	}
-	const axis = AXIS_LOOKUP[type];
+	// `type` is a file-supplied refType; only an own key of the table counts.
+	const axis = Object.hasOwn(AXIS_LOOKUP, type) ? AXIS_LOOKUP[type] : undefined;
 	return axis ? axisValue(node, axis[0], axis[1]) : undefined;
 }
 

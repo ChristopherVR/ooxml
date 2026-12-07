@@ -52,8 +52,13 @@ export function evaluateVar(
 	if (!when.argument) {
 		return undefined;
 	}
-	const resolved = VAR_LOOKUP[when.argument]?.(presLayoutVars);
-	const actual = resolved ?? VAR_DEFAULT[when.argument];
+	// The argument is file-supplied; only own keys of the tables count.
+	const resolved = Object.hasOwn(VAR_LOOKUP, when.argument)
+		? VAR_LOOKUP[when.argument]?.(presLayoutVars)
+		: undefined;
+	const actual =
+		resolved ??
+		(Object.hasOwn(VAR_DEFAULT, when.argument) ? VAR_DEFAULT[when.argument] : undefined);
 	if (actual === undefined) {
 		return undefined;
 	}
