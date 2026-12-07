@@ -92,7 +92,8 @@ describe('Table Properties', () => {
 			properties: { header: false },
 		});
 		const reopened = await loadDocx(await loaded.save(docToModel(updated.doc, loaded.model)));
-		expect((reopened.model.blocks[0] as Table).rowProperties![0]).toEqual({});
+		// Explicitly turning off a repeating header must survive saving; omission inherits the style.
+		expect((reopened.model.blocks[0] as Table).rowProperties![0]).toEqual({ header: false });
 		expect((reopened.model.blocks[0] as Table).cellMargins).toEqual({ left: 108, bottom: 144 });
 	});
 	it('applies row and default margin changes in one undo step and keeps cell overrides', () => {

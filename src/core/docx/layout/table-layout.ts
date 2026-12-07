@@ -4,7 +4,7 @@ import { cellContentBottom, cellSpacingBefore } from './table-content';
 import type { TextMeasurer } from './measure';
 import { layoutParagraph } from './paragraph-layout';
 import { tokenPosition, type TokenPosition } from './text-breaks';
-import type { LayoutParagraph, LayoutTableRow } from './input';
+import type { LayoutParagraph, LayoutTableCell, LayoutTableRow } from './input';
 import type {
 	LayoutCellGeometry,
 	LayoutPageBox,

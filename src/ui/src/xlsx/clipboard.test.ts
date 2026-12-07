@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-	createEditSession,
-	createWorkbook,
-	displayText,
-	getCell,
-	parseRange,
-} from 'ooxml-core/xlsx';
+import { createEditSession, createWorkbook, getCell, parseRange } from 'ooxml-core/xlsx';
 import { createGridClipboard } from './clipboard';
 import { createTestContext } from './grid/test-context';
 import { provideCustomization, resolveExcelCustomization } from './customization';
