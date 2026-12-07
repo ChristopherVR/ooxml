@@ -159,6 +159,28 @@ describe('resolveTableAutofit', () => {
 		expect(widths(source(-568))).toEqual(widths(source()));
 	});
 
+	it.each([
+		[false, 596],
+		[true, 600],
+	])(
+		'keeps the outer half borders inside a percentage width (legacy margins %s)',
+		(legacyMargins, widthPx) => {
+			// Word 16: a centred 5141 pct AutoFit table with 3 pt outer borders starts its first cell
+			// text 1.56 pt right of the same table without borders in mode 15, where the grid takes
+			// the percentage less the outer half borders; in mode 14 the borders change nothing.
+			const edge = { widthPx: 4, style: 'solid' as const, color: '#000000' };
+			const source = table(['Left', 'Right']);
+			source.autofit = {
+				columns: 2,
+				widthFraction: 1,
+				...(legacyMargins ? { legacyMargins } : {}),
+			};
+			source.rows[0]!.cells[0]!.borders = { left: edge };
+			source.rows[0]!.cells[1]!.borders = { right: edge };
+			expect(resolveTableAutofit(source, 600, courier).widthPx).toBeCloseTo(widthPx, 5);
+		},
+	);
+
 	it('leaves fixed-layout tables untouched', () => {
 		const fixed = table(['a', 'bb'], false);
 		expect(resolveTableAutofit(fixed, 600, courier)).toBe(fixed);

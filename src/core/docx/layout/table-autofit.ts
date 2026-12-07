@@ -304,10 +304,12 @@ export function resolveTableAutofit(
 			(autofit.legacyMargins
 				? (last?.right ?? 0) + Math.max(0, -(table.indentPx ?? 0)) + leftRoom
 				: 0);
-	// The floating frame adds the outer half strokes back to the resulting grid width.
-	const outsideStroke = table.floating
-		? ((firstCell?.borders?.left?.widthPx ?? 0) + (lastCell?.borders?.right?.widthPx ?? 0)) / 2
-		: 0;
+	// The floating frame adds the outer half strokes back to the resulting grid width. From mode 15
+	// a table in the text column keeps them inside its percentage width too (Word 16).
+	const outsideStroke =
+		table.floating || (!autofit.legacyMargins && !autofit.fitParentCell)
+			? ((firstCell?.borders?.left?.widthPx ?? 0) + (lastCell?.borders?.right?.widthPx ?? 0)) / 2
+			: 0;
 	const room = limit - Math.max(0, table.indentPx ?? 0);
 	// Long words widen only a table whose own width reaches the text column (`table-word-layout`
 	// q01-q16, z591-z594); any other table breaks them inside the text column, which the legacy
