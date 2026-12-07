@@ -25,7 +25,7 @@ export const cases: readonly SecurityCase[] = [
 				manifestReferences,
 			});
 			const inspection = await verifyPackageSignatures(await withSignature(zip, signature));
-			const statuses = inspection.details[0]?.referenceChecks.map(
+			const statuses = inspection.details?.[0]?.referenceChecks.map(
 				({ digestStatus }) => digestStatus,
 			);
 			return {
