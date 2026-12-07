@@ -533,7 +533,7 @@ export class DocxPdfText {
 		y: number,
 		fragment: LayoutFragment,
 		gapPx: number,
-		_wordPlacement?: WordFragmentPlacement,
+		wordPlacement?: WordFragmentPlacement,
 	): void {
 		const { family, sizePx } = font;
 		text = text.replace(/[\uFE0E\uFE0F]/g, '');
@@ -638,18 +638,27 @@ export class DocxPdfText {
 				x = leader.x;
 				Object.assign(options, leader.spacing);
 			}
-			const placement = this.leaders?.applyWordPlacement(
-				this.#line,
-				fragment,
-				x,
-				shown,
-				options,
-				this.fonts,
-				this.paragraphXPx,
-				page.width / 0.75,
-				this.pageHeightPx,
-				this.compatibility,
-			);
+			// A small-caps piece brings its own place on Word's grid: the fragment's width is the whole
+			// word's, so fitting the piece to it would stretch it.
+			if (wordPlacement) {
+				options.character = wordPlacement.characterSpacingPx;
+				options.scale = 100;
+				options.adjustments = wordPlacement.adjustments;
+			}
+			const placement = wordPlacement
+				? undefined
+				: this.leaders?.applyWordPlacement(
+						this.#line,
+						fragment,
+						x,
+						shown,
+						options,
+						this.fonts,
+						this.paragraphXPx,
+						page.width / 0.75,
+						this.pageHeightPx,
+						this.compatibility,
+					);
 			x = placement?.xPx ?? x;
 			if (fragment.textScene3d && this.rasterizeTextScenes && text.trim()) {
 				if (

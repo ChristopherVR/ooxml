@@ -113,6 +113,9 @@ describe('small caps at the size Word draws them (#450)', async () => {
 			);
 			expect(starts).toHaveLength(word.length + 1);
 			word.forEach((x, i) => expect(starts[i]).toBeCloseTo(x, 3));
+			// Each piece keeps its own width: none is stretched to the whole word's.
+			const scales = [...content(bytes).matchAll(/([\d.]+) Tz/g)].map((m) => Number(m[1]));
+			expect(scales.filter((scale) => Math.abs(scale - 100) > 1)).toEqual([]);
 		},
 	);
 });
