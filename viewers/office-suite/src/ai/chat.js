@@ -32,7 +32,6 @@ import { messageNode, REPLY_FIELDS, selectVersion, snapshot } from './message-vi
 import { acceptDrops, importForChat, noteBadge, pickFiles } from './attach.js';
 import { historyTurns, joinRoom, localOrPublic, newRoomId, toShared } from './shared.js';
 import { followRoom } from './shared-room.js';
-import { reviewInDocument } from './review.js';
 
 export function createChat({ root, prefix, deps, empty, placeholder, onChange }) {
 	const { store, sessions, refresh, open, getTeams, openIds, showVersions } = deps;
@@ -221,7 +220,10 @@ export function createChat({ root, prefix, deps, empty, placeholder, onChange })
 			refresh,
 			open,
 			showVersions,
-			review: (options) => reviewInDocument({ ...options, store, sessions, open, refresh }),
+			async review(options) {
+				const { reviewInDocument } = await import('./review.js');
+				return reviewInDocument({ ...options, store, sessions, open, refresh });
+			},
 		},
 		settings: effectiveSettings,
 		persist: () => void persist(),
