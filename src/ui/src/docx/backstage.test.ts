@@ -309,7 +309,7 @@ describe('File backstage', () => {
 		dialog.category = 'display';
 		expect(field<HTMLInputElement>(dialog, 'showRuler')).toBeTruthy();
 		expect(dialog.shadowRoot!.querySelector('[data-key="showMarks"]')).toBeNull();
-		dialog.category = 'save';
+		dialog.category = 'accessibility';
 		expect(dialog.shadowRoot!.querySelector('.unavailable')!.textContent).toContain(
 			'Not available yet',
 		);
