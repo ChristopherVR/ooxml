@@ -396,7 +396,9 @@ test('Draw: a folded group shows whole German captions in the ribbon font', asyn
 	await editor(page).locator('[role="tab"][data-tab="draw"]').click();
 	const panel = editor(page).locator('[data-ribbon-tab="draw"]');
 	await expect(panel.locator('.ribbon-group')).toHaveCount(4);
-	await panel.locator('.ribbon-overflow-button').first().click();
+	// Fitting may leave hidden overflow buttons attached to groups it expanded again.
+	const foldedTools = panel.locator('.ribbon-group[data-label="Drawing Tools"][data-collapsed]');
+	await foldedTools.getByRole('button', { name: 'Zeichentools', exact: true }).click();
 	const pop = editor(page).locator('.ribbon-overflow-panel');
 	await expect(pop.locator('button.dve-draw-command').first()).toBeVisible();
 	const clipped = await pop
