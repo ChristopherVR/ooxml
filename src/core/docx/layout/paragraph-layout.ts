@@ -963,8 +963,7 @@ function measureParagraph(
 		const beforePlaced =
 			(halfAverageSqueeze ||
 				(effectiveAlign === 'justify' && paragraph.squeezeJustifiedSpaces !== false)) &&
-			token.kind === 'word' &&
-			token.glue !== 'nonBreakingHyphen'
+			token.kind === 'word'
 				? tokenBeforeWord(tokenIndex)
 				: undefined;
 		const before = beforePlaced?.token;

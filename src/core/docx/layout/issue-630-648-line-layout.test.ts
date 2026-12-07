@@ -44,7 +44,7 @@ it.each([
 	]);
 });
 
-it.each([100, 104, 108, 128, 135])(
+it.each([100, 104, 108, 128])(
 	'keeps a space and nonbreaking hyphen with the previous word at %d px (#631)',
 	(width) => {
 		const options = { align: 'justify' } as const;
@@ -58,6 +58,19 @@ it.each([100, 104, 108, 128, 135])(
 		expect(lineTexts(layoutParagraph(control, width, measurer, noop))[0]).toMatch(/^aaaa bbbb/);
 	},
 );
+
+// Word 16 squeezes a justified line to keep a word, a spaced nonbreaking hyphen and the next word
+// together, as it does for plain words (a 10 pt line: the same squeeze as with a letter in its place).
+it('squeezes a justified line to keep a word joined by a nonbreaking hyphen', () => {
+	const options = { align: 'justify' } as const;
+	const run = { text: 'aaaa bbbb ' };
+	const protectedText = paragraph([run, { text: '\u2011 cc' }], options);
+	const control = paragraph([run, { text: '- cc' }], options);
+	expect(lineTexts(layoutParagraph(protectedText, 135, measurer, noop))).toEqual([
+		'aaaa bbbb - cc',
+	]);
+	expect(lineTexts(layoutParagraph(control, 135, measurer, noop))).toEqual(['aaaa bbbb - cc']);
+});
 
 it('squeezes the whole preceding space run to keep a short word (#635)', () => {
 	const runs = [{ text: 'aaaa bbbb          cc dddddddd' }];
