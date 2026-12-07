@@ -191,6 +191,13 @@ export interface CellStyle {
 	border: Border;
 	/** The number format code (`General`, `0.00`, `m/d/yyyy`, ...). */
 	numFmt: string;
+	/**
+	 * The code of the workbook's own `numFmt` this format was read with. While it equals
+	 * `numFmt`, Excel shows the code as written, without the regional forms it gives built-in
+	 * formats 14 to 17 and 22 (a declared `d-mmm-yy` stays `1-Feb-01` where built-in 15 shows
+	 * `01-Feb-01`).
+	 */
+	declaredNumFmt?: string;
 	alignment?: Alignment;
 	protection?: Protection;
 	/** Name of the cell style (`Normal`, `Heading 1`) this format derives from, if any. */

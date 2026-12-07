@@ -90,6 +90,8 @@ export function parseStyles(xml: string | undefined, warnings: string[]): Parsed
 			border: borders[numAttr(xf, 'borderId') ?? 0] ?? {},
 			numFmt: formatOf(numAttr(xf, 'numFmtId')),
 		};
+		const declared = numFmts.get(numAttr(xf, 'numFmtId') ?? -1);
+		if (declared !== undefined) style.declaredNumFmt = declared;
 		const alignment = parseAlignment(xFirst(xf, 'alignment'));
 		if (alignment) style.alignment = alignment;
 		const protection = parseProtection(xFirst(xf, 'protection'));
