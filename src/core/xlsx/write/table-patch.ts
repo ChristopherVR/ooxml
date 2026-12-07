@@ -8,6 +8,7 @@ import { filterColumnXml } from '../slicer/table-filter';
 import { sameModel } from './snapshot';
 import { bareSortState, sortStateXml } from './sort-state';
 import type { StyleWriter } from './styles';
+import { tableColumnIds } from './table-column-ids';
 import { num, xstring } from './xml-out';
 import { encodeXstring } from '../../xml/xstring';
 
@@ -195,20 +196,20 @@ function patchColumns(
 		insertBefore(root, list, ['tableStyleInfo', 'extLst']);
 	}
 	const sourceColumns = xKids(list, 'tableColumn');
-	const ids = new Set<number>();
-	const picked = sourceColumnsForPatch(root, table, names).map((match) => {
-		if (!match) return undefined;
-		const id = Number(match.getAttribute('id'));
-		if (Number.isInteger(id) && id >= 0 && !ids.has(id)) ids.add(id);
-		else match.removeAttribute('id');
-		return match;
-	});
+	const picked = sourceColumnsForPatch(root, table, names);
+	const ids = tableColumnIds(
+		table,
+		names.length,
+		picked.map((column) => {
+			const id = column?.getAttribute('id');
+			return id ? Number(id) : undefined;
+		}),
+	);
 	for (const column of sourceColumns) list.removeChild(column);
-	let nextId = Math.max(0, ...ids) + 1;
 	const totalsRow = table.range.end.row;
 	names.forEach((name, index) => {
 		const column = picked[index] ?? doc.createElementNS(NS.x, 'tableColumn');
-		if (!column.getAttribute('id')) column.setAttribute('id', num(nextId++));
+		column.setAttribute('id', num(ids[index]!));
 		column.setAttribute('name', encodeXstring(name));
 		const model = table.columns[index];
 		const fn = table.totalsRow ? model?.totalsRowFunction : undefined;

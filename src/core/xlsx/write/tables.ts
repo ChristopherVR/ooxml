@@ -5,6 +5,7 @@ import { writeFormulaText } from '../read/formula-text';
 import { filterColumnXml } from '../slicer/table-filter';
 import { sortStateXml } from './sort-state';
 import type { StyleWriter } from './styles';
+import { tableColumnIds } from './table-column-ids';
 import { XML_HEADER, attrs, escapeText, xstring } from './xml-out';
 
 /** Excel's own text for a header cell value. */
@@ -65,6 +66,7 @@ export function tableXml(
 			? `<autoFilter ref="${filterRef}">${criteria}${sort}</autoFilter>`
 			: `<autoFilter ref="${filterRef}"/>`
 		: '';
+	const ids = tableColumnIds(table, names.length);
 	const columns = names
 		.map((name, index) => {
 			const column = table.columns[index];
@@ -72,7 +74,7 @@ export function tableXml(
 				? `<calculatedColumnFormula>${escapeText(writeFormulaText(column.calculatedColumnFormula))}</calculatedColumnFormula>`
 				: '';
 			const values = attrs({
-				id: index + 1,
+				id: ids[index],
 				name: xstring(name),
 				totalsRowFunction: table.totalsRow ? column?.totalsRowFunction : undefined,
 				totalsRowLabel: xstring(table.totalsRow ? column?.totalsRowLabel : undefined),

@@ -64,6 +64,10 @@ function cssFor(style: CellStyle | undefined, theme: ThemePalette): string {
 	return css.join(';');
 }
 
+/** The `data-ooxml-date1904` marker for a table, empty when the source date system is unknown. */
+const dateSystemAttr = (cells: ClipboardCells): string =>
+	cells.date1904 === undefined ? '' : ` data-ooxml-date1904="${cells.date1904}"`;
+
 /** An HTML table for the system clipboard, with inline styles and merged cells as spans. */
 export function toHtml(cells: ClipboardCells, theme: ThemePalette): string {
 	const links = new Map<string, Hyperlink>();
@@ -115,7 +119,8 @@ export function toHtml(cells: ClipboardCells, theme: ThemePalette): string {
 	}
 	return (
 		'<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body>' +
-		`<table border="0" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows.join('')}</table>` +
+		// The source date system, so a paste into the other one moves the dates.
+		`<table border="0" cellpadding="0" cellspacing="0" style="border-collapse:collapse"${dateSystemAttr(cells)}>${rows.join('')}</table>` +
 		'</body></html>'
 	);
 }

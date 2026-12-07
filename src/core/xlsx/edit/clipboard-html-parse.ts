@@ -10,6 +10,7 @@ import type {
 import { type StylePatch, patchStyle } from '../styles';
 import { parseCellInput } from './deps';
 import type { ClipboardCell, ClipboardCells } from './types';
+import { isDateValue, shiftDateSerial } from './clipboard-date-system';
 import { hyperlinkFromHtmlAttributes } from './clipboard-links';
 import {
 	decodeHtmlEntities,
@@ -153,14 +154,33 @@ function cellText(inner: string): string {
 		.trim();
 }
 
+/** How to read a pasted table into the target workbook. */
+export interface HtmlParseOptions {
+	/** The target workbook's date system (`Workbook.date1904`). */
+	date1904?: boolean;
+}
+
 /**
  * Parses the first `<table>` of clipboard HTML (as Excel, Sheets or a browser write it) into
  * cells. Class rules in `<style>` and inline styles become formats over `base`; `x:num` and
  * `mso-number-format` are honoured; row and column spans become merges.
  */
-export function parseHtmlTable(html: string, base: CellStyle): ClipboardCells | undefined {
-	const table = /<table\b[^>]*>([\s\S]*?)<\/table>/i.exec(html)?.[1];
+export function parseHtmlTable(
+	html: string,
+	base: CellStyle,
+	options: HtmlParseOptions = {},
+): ClipboardCells | undefined {
+	const tableMatch = /<table\b([^>]*)>([\s\S]*?)<\/table>/i.exec(html);
+	const table = tableMatch?.[2];
 	if (table === undefined) return undefined;
+	// The date system of the workbook a table was copied from, when it says (this library writes
+	// it; Excel and Sheets write nothing, so their tables read as before).
+	const marker = /\bdata-ooxml-date1904="(true|false)"/i.exec(tableMatch?.[1] ?? '')?.[1];
+	const sourceDate1904 = marker === undefined ? undefined : marker.toLowerCase() === 'true';
+	const shiftFrom =
+		sourceDate1904 !== undefined && sourceDate1904 !== (options.date1904 ?? false)
+			? sourceDate1904
+			: undefined;
 	const classes = new Map<string, string>();
 	for (const block of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi))
 		for (const rule of removeAll(block[1] ?? '', ['<!--', '-->']).matchAll(
@@ -189,7 +209,10 @@ export function parseHtmlTable(html: string, base: CellStyle): ClipboardCells | 
 			const patch = stylePatchFromCss(css, inner);
 			if (td[1]?.toLowerCase() === 'h') patch.font = { bold: true, ...patch.font };
 			const text = cellText(inner);
-			row[c] = text === '' && !Object.keys(patch).length ? null : toCell(text, attrs, patch, base);
+			row[c] =
+				text === '' && !Object.keys(patch).length
+					? null
+					: toCell(text, attrs, patch, base, shiftFrom);
 			if (r >= MAX_PASTE_ROWS || c >= MAX_PASTE_COLS) continue;
 			let rowSpan = clampSpan(attrs.get('rowspan'), MAX_PASTE_ROWS - r);
 			let colSpan = clampSpan(attrs.get('colspan'), MAX_PASTE_COLS - c);
@@ -243,11 +266,17 @@ function toCell(
 	attrs: Map<string, string>,
 	patch: StylePatch,
 	base: CellStyle,
+	shiftFrom: boolean | undefined,
 ): ClipboardCell {
 	let value: CellValue = text;
 	const num = attrs.get('x:num');
-	if (num !== undefined && num !== '' && Number.isFinite(Number(num))) value = Number(num);
-	else if (attrs.has('x:bool')) value = text.toUpperCase() === 'TRUE';
+	if (num !== undefined && num !== '' && Number.isFinite(Number(num))) {
+		value = Number(num);
+		// A date serial from the other date system keeps its calendar date (`shiftFrom` is the
+		// source's system, set only when it differs from the target's).
+		if (shiftFrom !== undefined && isDateValue(patch.numFmt, value))
+			value = shiftDateSerial(value, shiftFrom) ?? text;
+	} else if (attrs.has('x:bool')) value = text.toUpperCase() === 'TRUE';
 	else if (patch.numFmt !== '@' && text !== '') {
 		const parsed = parseCellInput(text);
 		if (parsed.formula === undefined) value = parsed.value;

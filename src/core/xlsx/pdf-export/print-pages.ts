@@ -33,6 +33,22 @@ export function pagePrintsContent(
 }
 
 /**
+ * Whether a merge with printable content reaches `page`: Excel keeps the pages the merge covers,
+ * its anchor hidden or not, even those where its text does not print.
+ */
+function pagePrintsMerge(workbook: Workbook, sheet: Worksheet, page: PrintPage): boolean {
+	return sheet.merges.some(({ start, end }) => {
+		const anchor = sheet.rows.get(start.row)?.get(start.col);
+		return (
+			anchor !== undefined &&
+			hasPrintContent(workbook, anchor) &&
+			page.rows.some((row) => row >= start.row && row <= end.row) &&
+			page.columns.some((col) => col >= start.col && col <= end.col)
+		);
+	});
+}
+
+/**
  * Excel's printed pages for a sheet without a print area: the pages in print order without the
  * blank ones that end the sheet. A blank page between two printed ones is kept, as Excel keeps
  * it; a sheet with nothing to print keeps its pages.
@@ -44,7 +60,10 @@ export function excelPrintPages(
 	pages: readonly PrintPage[],
 	bounds: readonly PixelBox[],
 ): PrintPage[] {
+	const prints = (page: PrintPage) =>
+		pagePrintsContent(workbook, sheet, metrics, page, bounds) ||
+		pagePrintsMerge(workbook, sheet, page);
 	let end = pages.length;
-	while (end > 0 && !pagePrintsContent(workbook, sheet, metrics, pages[end - 1]!, bounds)) end--;
+	while (end > 0 && !prints(pages[end - 1]!)) end--;
 	return end === 0 || end === pages.length ? [...pages] : pages.slice(0, end);
 }

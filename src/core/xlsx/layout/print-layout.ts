@@ -57,15 +57,38 @@ export function hasPrintContent(workbook: Workbook, cell: Cell): boolean {
 	);
 }
 
-/** The explicit print area, or A1 through the last printable cell or anchored merge. */
-export function printRange(workbook: Workbook, sheetIndex: number): CellRange | undefined {
+/**
+ * The explicit print area, or A1 through the last printable cell or anchored merge. With `visible`,
+ * a cell counts only in a visible row and column, and a merge's anchor when any part of the merge
+ * is visible, since the merge then prints its text there.
+ */
+export function printRange(
+	workbook: Workbook,
+	sheetIndex: number,
+	visible?: { row: (row: number) => boolean; col: (col: number) => boolean },
+): CellRange | undefined {
 	const sheet = workbook.sheets[sheetIndex];
 	if (!sheet) return undefined;
 	if (sheet.pageSetup?.printArea) return normalizeRange(sheet.pageSetup.printArea);
+	const anchors = new Map(
+		sheet.merges.map((merge) => [`${merge.start.row}:${merge.start.col}`, merge]),
+	);
+	const some = (from: number, to: number, test: (index: number) => boolean) => {
+		for (let index = from; index <= to; index++) if (test(index)) return true;
+		return false;
+	};
+	const counts = (row: number, col: number) => {
+		if (!visible) return true;
+		const merge = anchors.get(`${row}:${col}`);
+		return merge
+			? some(merge.start.row, merge.end.row, visible.row) &&
+					some(merge.start.col, merge.end.col, visible.col)
+			: visible.row(row) && visible.col(col);
+	};
 	const end = { row: -1, col: -1 };
 	for (const [row, cells] of sheet.rows) {
 		for (const [col, cell] of cells) {
-			if (!hasPrintContent(workbook, cell)) continue;
+			if (!hasPrintContent(workbook, cell) || !counts(row, col)) continue;
 			end.row = Math.max(row, end.row);
 			end.col = Math.max(col, end.col);
 		}

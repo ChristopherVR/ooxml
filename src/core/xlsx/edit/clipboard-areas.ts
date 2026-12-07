@@ -67,7 +67,8 @@ export function copyAreas(
 	const data: (ClipboardCell | null)[][] = Array.from({ length: rows }, () =>
 		Array.from({ length: cols }, () => null),
 	);
-	const cells: ClipboardCells = { rows, cols, data, merges: [] };
+	// The source date system, so a paste into the other one can move the dates.
+	const cells: ClipboardCells = { rows, cols, data, merges: [], date1904: workbook.date1904 };
 	const comments: NonNullable<ClipboardCells['comments']> = [];
 	const hyperlinks: NonNullable<ClipboardCells['hyperlinks']> = [];
 	const validations: NonNullable<ClipboardCells['dataValidations']> = [];

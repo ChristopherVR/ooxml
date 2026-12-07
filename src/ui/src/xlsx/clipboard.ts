@@ -136,7 +136,9 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 		const workbook = ctx.workbook();
 		if (data.html && workbook) {
 			const base = workbook.styles[0];
-			const cells = base ? parseHtmlTable(data.html, base) : undefined;
+			const cells = base
+				? parseHtmlTable(data.html, base, { date1904: workbook.date1904 })
+				: undefined;
 			if (cells && cells.rows > 0) return apply({ tsv: text, html: data.html, cells }, mode);
 		}
 		if (text) return apply(text, mode);
