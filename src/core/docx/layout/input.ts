@@ -562,6 +562,11 @@ export interface LayoutTableAutofit {
 	fitParentCell?: true;
 	/** Compatibility modes before 15 let the cells' outer margins overhang the text column. */
 	legacyMargins?: boolean;
+	/**
+	 * A centred legacy table that a table style or indent applies to: Word does not move it, but
+	 * AutoFit content with no preferred width still takes its left cell margin too.
+	 */
+	leftMarginRoom?: true;
 }
 
 export type LayoutBlock = LayoutParagraph | LayoutTable;

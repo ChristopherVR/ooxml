@@ -191,6 +191,25 @@ describe('resolveTableAutofit', () => {
 		},
 	);
 
+	it.each([
+		[undefined, 200],
+		[120, 190],
+	])(
+		'gives a centred legacy table with preferred width %s the left cell margin only without one',
+		(preferredWidthPx, widthPx) => {
+			// Word 16, mode 14: a centred table with a table style whose cells are all auto
+			// outgrows the text column by both outer cell margins.
+			const source = { ...table(['Left', 'Right '.repeat(40)]), alignment: 'center' as const };
+			source.autofit!.legacyMargins = true;
+			source.autofit!.leftMarginRoom = true;
+			for (const cell of source.rows[0]!.cells) {
+				cell.padding = { top: 0, right: 10, bottom: 0, left: 10 };
+				if (preferredWidthPx) cell.preferredWidthPx = preferredWidthPx;
+			}
+			expect(resolveTableAutofit(source, 180, courier).widthPx).toBeCloseTo(widthPx, 5);
+		},
+	);
+
 	it('sizes columns to their content and keeps one object per text column width', () => {
 		const source = table(['A', 'Hello world']);
 		const resolved = resolveTableAutofit(source, 600, courier);

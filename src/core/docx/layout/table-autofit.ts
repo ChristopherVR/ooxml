@@ -287,12 +287,23 @@ export function resolveTableAutofit(
 		columns.every((column) => column.preferredPx !== undefined) &&
 		columns.reduce((sum, column) => sum + Math.max(column.minPx, column.preferredPx ?? 0), 0) <=
 			reference - Math.max(0, table.indentPx ?? 0) + 1e-6;
+	// Word 16, mode 14: a centred table without any preferred width takes both outer cell
+	// margins, like a table moved left.
+	const leftRoom =
+		autofit.leftMarginRoom &&
+		autofit.widthPx === undefined &&
+		autofit.widthFraction === undefined &&
+		columns.every((column) => column.preferredPx === undefined)
+			? (first?.left ?? 0)
+			: 0;
 	// Legacy AutoFit content may run into the right cell margin: the table ends at most there, and
 	// a table moved left to align its first cell's text gains that room too.
 	const limit = fitsPreferredWidths
 		? reference
 		: gridRoom +
-			(autofit.legacyMargins ? (last?.right ?? 0) + Math.max(0, -(table.indentPx ?? 0)) : 0);
+			(autofit.legacyMargins
+				? (last?.right ?? 0) + Math.max(0, -(table.indentPx ?? 0)) + leftRoom
+				: 0);
 	// The floating frame adds the outer half strokes back to the resulting grid width.
 	const outsideStroke = table.floating
 		? ((firstCell?.borders?.left?.widthPx ?? 0) + (lastCell?.borders?.right?.widthPx ?? 0)) / 2

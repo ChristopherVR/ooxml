@@ -100,6 +100,36 @@ describe('table margins, auto-fit, noWrap, borders, banding, and cell spacing (#
 		expect(adapted.alignFirstCellText).toBeUndefined();
 	});
 
+	it('gives only a centred legacy table the room of its left cell margin', () => {
+		// Word 16, mode 14, a table style and auto cells: a centred table outgrows the text column
+		// by both outer cell margins; a right-aligned one keeps its right edge and width.
+		const adapt = (alignment: 'center' | 'right' | 'left') =>
+			adaptDocumentModel(
+				minimalModel(
+					[
+						{
+							type: 'table',
+							id: 't1',
+							style: 'Grid',
+							layout: 'autofit',
+							alignment,
+							rows: [[{ paragraphs: [{ type: 'paragraph', id: 'p1', runs: [{ text: 'A' }] }] }]],
+						},
+					],
+					{
+						compatibilityMode: 14,
+						tableStyles: parseTableStyleCatalog(
+							`<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="table" w:styleId="Grid"/></w:styles>`,
+						),
+					},
+				),
+			).sections[0]!.blocks[0] as LayoutTable;
+		expect(adapt('center').autofit?.leftMarginRoom).toBe(true);
+		expect(adapt('right').autofit?.leftMarginRoom).toBeUndefined();
+		expect(adapt('left').autofit?.leftMarginRoom).toBeUndefined();
+		expect(adapt('right').autofit?.legacyMargins).toBe(true);
+	});
+
 	it('#592: honors w:noWrap in AutoFit cells without a fixed preferred width', () => {
 		const makeTable = (noWrap: boolean, widthTwips?: ReturnType<typeof twips>): Table => ({
 			type: 'table',
