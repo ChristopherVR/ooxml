@@ -156,13 +156,14 @@ describe('embedded OLE objects', () => {
 	});
 
 	it('reads an embedded document back for Open and refuses anything else', async () => {
-		const bytes = await drawing();
+		const docx = await wordDocument();
+		const bytes = await drawing({ bytes: docx });
 		const opened = await readVisioEmbeddedObject(
 			bytes,
 			'visio/embeddings/Microsoft_Word_Document.docx',
 		);
 		expect(opened).toMatchObject({ fileName: 'Microsoft_Word_Document.docx', format: 'docx' });
-		expect(Array.from(opened.bytes)).toEqual(Array.from(await wordDocument()));
+		expect(opened.bytes).toEqual(docx);
 		const bin = await drawing({
 			part: 'oleObject1.bin',
 			contentType: OLE,

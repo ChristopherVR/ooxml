@@ -519,8 +519,8 @@ describe('layoutParagraph baselines', () => {
 		});
 	});
 
-	it("gives a legacy check box the line of its run's font at the box size", () => {
-		const box = (sizePt: number) =>
+	it('uses box-size font metrics only for a fixed-size legacy check box', () => {
+		const box = (sizePt: number, fixed = true) =>
 			paragraph([
 				{
 					text: '',
@@ -532,6 +532,7 @@ describe('layoutParagraph baselines', () => {
 						heightPx: (sizePt * 4) / 3,
 						descentPx: (sizePt * 4 * 0.15) / 3,
 						formCheckbox: true,
+						...(fixed ? { fixedFormCheckboxSize: true } : {}),
 					},
 				},
 				{ text: ' label', fontSizePt: 8 },
@@ -541,6 +542,9 @@ describe('layoutParagraph baselines', () => {
 		expect(at(layoutParagraph(box(11), 400, sized, noop).lines, 0).heightPx).toBeCloseTo(
 			(11 * 4 * 1.25) / 3,
 			6,
+		);
+		expect(at(layoutParagraph(box(11, false), 400, sized, noop).lines, 0).heightPx).toBeLessThan(
+			(11 * 4 * 1.25) / 3,
 		);
 		expect(at(layoutParagraph(box(30), 400, sized, noop).lines, 0).heightPx).toBeCloseTo(
 			(30 * 4 * 1.25) / 3,

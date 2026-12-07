@@ -21,6 +21,7 @@ export function formCheckboxObject(run: TextRun, fontSizePt: number): LayoutObje
 		heightPx: size,
 		descentPx: size * 0.15,
 		formCheckbox: true,
+		...(fixedSize ? { fixedFormCheckboxSize: true } : {}),
 		chart: {
 			label,
 			shape: true,

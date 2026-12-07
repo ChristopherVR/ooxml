@@ -38,6 +38,15 @@ it('takes the room of double vertical edges in a body table', () => {
 	expect(nestedFrameProfile(table(borders))).toBeUndefined();
 });
 
+it('keeps merged body tables with double vertical edges on fallback geometry', () => {
+	const double = { widthPx: 3, style: 'double' as const, color: '#000000', compound: [1, 1, 1] };
+	const cell = { paragraphs: [], borders: { left: double, right: double } };
+	for (const merge of [{ gridSpan: 2 }, { verticalMerge: 'restart' as const }]) {
+		const merged = { ...table(), rows: [{ cells: [{ ...cell, ...merge }] }] };
+		expect(nestedFrameProfile(merged, undefined, true)).toBeUndefined();
+	}
+});
+
 it('refuses conflicting shared edges and changing row grids', () => {
 	const borders = { top: edge, right: edge, bottom: edge, left: edge };
 	const cell = { paragraphs: [], xPx: 0, widthPx: 80, borders };
