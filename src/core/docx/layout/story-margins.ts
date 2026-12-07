@@ -53,12 +53,13 @@ export function createStoryMargins(
 		widthPx: number,
 		page: LayoutPageBox,
 		number: number,
-		footerDistancePx?: number,
+		kind: 'headers' | 'footers',
+		distancePx: number,
 	): number => {
 		let heights = cache!.get(content);
 		if (!heights) cache!.set(content, (heights = new Map()));
 		const sizePage = drawingSizePage(page, number);
-		const key = `${drawingSizeKey(sizePage)}:${footerDistancePx ?? ''}`;
+		const key = `${drawingSizeKey(sizePage)}:${kind}:${distancePx}`;
 		const cached = heights.get(key);
 		if (cached !== undefined) return cached;
 		const height = flowStory(
@@ -69,7 +70,8 @@ export function createStoryMargins(
 			options,
 			note,
 			sizePage,
-			footerDistancePx,
+			kind === 'footers' ? distancePx : undefined,
+			kind === 'headers' ? { topPx: distancePx, pageNumber: number } : undefined,
 		).heightPx;
 		heights.set(key, height);
 		return height;
@@ -87,7 +89,7 @@ export function createStoryMargins(
 		if (nominal < 0) return -nominal;
 		const content = headerFooterForPage(model, page, number, kind);
 		const height = content
-			? heightOf(content, width, page, number, kind === 'footers' ? distance : undefined)
+			? heightOf(content, width, page, number, kind, distance)
 			: 0;
 		return height ? Math.max(nominal, distance + height) : nominal;
 	};

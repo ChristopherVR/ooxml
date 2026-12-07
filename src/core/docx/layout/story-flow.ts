@@ -61,6 +61,7 @@ export function flowStory(
 	note: (message: string) => void,
 	physicalPage?: DrawingSizePage,
 	footerDistancePx?: number,
+	headerFrame?: { topPx: number; pageNumber: number },
 ) {
 	const {
 		sections: _sections,
@@ -121,6 +122,34 @@ export function flowStory(
 	// Before compatibility mode 15 no drawing wraps the text of its own header or footer: the
 	// drawings only wrap the body.
 	const wrapsStoryText = compatibilityProfile(model).generation === 'modern';
+	// A fixed-margin header drawing and a paragraph-relative one can appear to
+	// collide on the synthetic measuring page, although their real positions do not.
+	const physicalHeader =
+		physicalPage &&
+		headerFrame &&
+		wrapsStoryText &&
+		storyBlocks.some(
+			(block) =>
+				block.kind === 'paragraph' && block.floats?.some((float) => float.allowOverlap === false),
+		)
+			? { ...headerFrame, page: physicalPage }
+			: undefined;
+	const placeStoryFloats = () => {
+		if (!physicalHeader) return positionFloats(computedInput, result.pages, 0, flowedWraps);
+		const { page: geometry, topPx, pageNumber } = physicalHeader;
+		const frames = result.pages.map((page) => ({ ...page, ...geometry }));
+		const placed = positionFloats(computedInput, frames, topPx, flowedWraps, pageNumber);
+		for (const [index, frame] of frames.entries()) {
+			if (!frame.floats) continue;
+			// Keep the float objects: flowedWraps tracks them by identity.
+			for (const box of frame.floats) {
+				box.xPx -= geometry.marginLeftPx;
+				box.yPx -= topPx;
+			}
+			result.pages[index]!.floats = frame.floats;
+		}
+		return placed;
+	};
 	const storyFloatExclusions = () => {
 		const paragraphFloatKeys = new Set(
 			(computedInput.sections[0]?.blocks ?? []).flatMap((block) =>
@@ -144,11 +173,11 @@ export function flowStory(
 			exclusions.set(0, [...(exclusions.get(0) ?? []), ...footerExclusions]);
 		return exclusions;
 	};
-	if (positionFloats(computedInput, result.pages, 0, flowedWraps)) {
+	if (placeStoryFloats()) {
 		let exclusions = storyFloatExclusions();
 		for (let pass = 0; exclusions.size && pass < 3; pass++) {
 			result = layoutSections(computedInput, measurer, exclusions);
-			positionFloats(computedInput, result.pages, 0, flowedWraps);
+			placeStoryFloats();
 			const next = storyFloatExclusions();
 			if (sameExclusions(next, exclusions)) break;
 			exclusions = next;
@@ -343,7 +372,7 @@ export function createPageStories(
 				kind === 'header' ? section?.headerDistanceTwips : section?.footerDistanceTwips;
 			const distancePx = distance === undefined ? DEFAULT_DISTANCE_PX : distance / 15;
 			const footerDistancePx = kind === 'footer' ? distancePx : undefined;
-			const sizeKey = `${drawingSizeKey(sizePage)}:${footerDistancePx ?? ''}`;
+			const sizeKey = `${drawingSizeKey(sizePage)}:${kind}:${distancePx}`;
 			let widths = cache.get(source);
 			if (!widths) cache.set(source, (widths = new Map()));
 			let flow = widths.get(sizeKey);
@@ -357,6 +386,7 @@ export function createPageStories(
 					note,
 					sizePage,
 					footerDistancePx,
+					kind === 'header' ? { topPx: distancePx, pageNumber } : undefined,
 				);
 				widths.set(sizeKey, flow);
 			}
