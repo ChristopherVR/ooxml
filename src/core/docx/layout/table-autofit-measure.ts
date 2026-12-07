@@ -6,6 +6,7 @@ import type { LayoutBlock, LayoutParagraph, LayoutTableCell } from './input';
 import type { TextMeasurer } from './measure';
 import { fontOf, resolveIndents, runTextWidth, tokenizeParagraph } from './paragraph-tokens';
 import { isEastAsianChar, type BreakToken } from './text-breaks';
+import { wordCellInset } from './table-cell-inset';
 import { placeTab } from './tab-stops';
 
 export interface ContentRange {
@@ -48,22 +49,31 @@ export function paragraphRange(paragraph: LayoutParagraph, measurer: TextMeasure
 		return runTextWidth(token.text, run, measurer, fonts[token.runIndex]);
 	};
 	const hangingStopPx = paragraph.direction !== 'rtl' && firstLineExtraPx < 0 ? leftPx : undefined;
+	// Positions from the cell's content edge, as in the line layout: the first line starts at the
+	// first-line (or hanging) indent, the others at the left indent. Word 16 sizes columns the same
+	// way: the first unbreakable piece sits at the first-line indent, every other one at the left.
 	let minPx = 0;
 	let maxPx = 0;
-	let line = Math.max(0, firstLineExtraPx);
+	let lineStart = leftPx + firstLineExtraPx;
+	let line = lineStart;
+	let chunkStart: number | undefined;
 	let trailingSpace = 0;
 	let chunk = 0;
 	let previous: BreakToken | undefined;
 	const endLine = () => {
 		maxPx = Math.max(maxPx, line - trailingSpace);
-		line = 0;
+		lineStart = line = leftPx;
 		trailingSpace = 0;
 	};
 	for (const token of tokens) {
 		const width = widthOf(token);
 		if (token.kind === 'word' || token.kind === 'object') {
-			chunk = previous && !breaksBetween(previous, token) ? chunk + width : width;
-			minPx = Math.max(minPx, chunk);
+			if (previous && !breaksBetween(previous, token)) chunk += width;
+			else {
+				chunkStart = chunkStart === undefined ? lineStart : leftPx;
+				chunk = width;
+			}
+			minPx = Math.max(minPx, (chunkStart ?? leftPx) + chunk);
 			line += width;
 			trailingSpace = 0;
 		} else if (token.kind === 'space') {
@@ -77,8 +87,8 @@ export function paragraphRange(paragraph: LayoutParagraph, measurer: TextMeasure
 	}
 	endLine();
 	// Word sizes columns without a negative right indent (the text may run into the margin).
-	const indents = leftPx + Math.max(0, rightPx);
-	return { minPx: minPx + indents, maxPx: maxPx + indents };
+	const right = Math.max(0, rightPx);
+	return { minPx: minPx + right, maxPx: maxPx + right };
 }
 
 /** The widest range among a cell's blocks; a nested table counts its own column ranges. */
@@ -104,7 +114,17 @@ export function cellRange(
 	nestedTable: (table: Extract<LayoutBlock, { kind: 'table' }>) => ContentRange,
 ): ContentRange {
 	const content = blocksRange(cell.blocks ?? cell.paragraphs, measurer, nestedTable);
-	const margins = (cell.padding?.left ?? 0) + (cell.padding?.right ?? 0);
+	const leftMargin = cell.padding?.left ?? 0;
+	const rightMargin = cell.padding?.right ?? 0;
+	const margins = leftMargin + rightMargin;
+	// Reserve the physical inset for measurements altered by a hanging indent. Otherwise a
+	// border can shrink the laid-out line below the width of the word just measured.
+	const minMargins = (cell.blocks ?? cell.paragraphs).some(
+		(block) => block.kind === 'paragraph' && (block.hangingTwips ?? 0) > 0,
+	)
+		? wordCellInset(leftMargin, cell.borders?.left?.widthPx ?? 0) +
+			wordCellInset(rightMargin, cell.borders?.right?.widthPx ?? 0)
+		: margins;
 	const maxPx = content.maxPx > 0 ? content.maxPx : EMPTY_CONTENT_PX;
 	// Without a fixed preference, noWrap measures the cell as one unbroken line (#592).
 	// With a fixed preference, the cell may wrap within it, but AutoFit protects that width (#654).
@@ -115,6 +135,6 @@ export function cellRange(
 			: content.minPx > 0
 				? content.minPx
 				: Math.min(maxPx, EMPTY_CONTENT_PX);
-	const minPx = Math.max(ceilTwips(contentMinPx + margins), fixedNoWrap ?? 0);
+	const minPx = Math.max(ceilTwips(contentMinPx + minMargins), fixedNoWrap ?? 0);
 	return { minPx, maxPx: Math.max(minPx, ceilTwips(maxPx + margins)) };
 }

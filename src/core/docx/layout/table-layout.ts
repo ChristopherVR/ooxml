@@ -1,3 +1,4 @@
+import { wordCellInset } from './table-cell-inset';
 import { reflowNestedFragments } from './nested-fragment-edges';
 import { cellContentBottom, cellSpacingBefore } from './table-content';
 import type { TextMeasurer } from './measure';
@@ -41,9 +42,6 @@ export function borderedCellLeftInset(margin: number, border: number): number {
 	return border / 2 + Math.max(margin, border / 2);
 }
 
-/** A quarter point: how far past a vertical cell border Word starts and ends a cell's text. */
-const BORDER_TEXT_GAP_PX = 0.32;
-
 /**
  * Cell padding for a body table whose painters draw the left border inside the cell box and set
  * the text after it. Word starts the text at the cell margin or half the border, whichever is
@@ -56,13 +54,11 @@ function wordCellInsets(
 	left = 0,
 	right = 0,
 ) {
-	const inset = (margin: number, border: number) =>
-		Math.max(margin, border / 2) + Math.min(border / 2, BORDER_TEXT_GAP_PX);
 	return {
 		top,
 		bottom: margins.bottom,
-		left: inset(margins.left, left) - left,
-		right: inset(margins.right, right) + left,
+		left: wordCellInset(margins.left, left) - left,
+		right: wordCellInset(margins.right, right) + left,
 	};
 }
 

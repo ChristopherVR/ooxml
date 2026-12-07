@@ -6,6 +6,8 @@ import { layoutDocumentModel } from './layout';
 import type { TextMeasurer } from './measure';
 import type { LayoutTableBox } from './result';
 import { resolveTableAutofit } from './table-autofit';
+import { layoutRow } from './table-layout';
+import { paragraphRange } from './table-autofit-measure';
 import type { LayoutTable } from './input';
 
 const fixtures = new URL('../__fixtures__/table-autofit/', import.meta.url);
@@ -180,6 +182,94 @@ describe('resolveTableAutofit', () => {
 			expect(resolveTableAutofit(source, 600, courier).widthPx).toBeCloseTo(widthPx, 5);
 		},
 	);
+
+	it.each([
+		// [left, hanging, first line, text, minimum offset, maximum offset] in twips.
+		[144, 144, 0, 'HEURES', 0, 0],
+		[288, 144, 0, 'HEURES', 144, 144],
+		[0, 0, 144, 'HEURES', 144, 144],
+		[144, 144, 0, 'ab HEURES', 144, 0],
+		[720, 720, 0, 'ab HEURES', 720, 0],
+		[0, 0, 720, 'HEURES ab', 720, 720],
+	])(
+		'sizes a column for left %d, hanging %d, first line %d and %j from the first-line indent',
+		(left, hanging, firstLine, text, minOffset, maxOffset) => {
+			// Word 16: the first unbreakable piece and the first line start at the first-line (or
+			// hanging) indent, every other piece and line at the left indent.
+			const word = (chars: number) => chars * 11 * (4 / 3) * (1229 / 2048);
+			const source = (widthPx?: number): LayoutTable => ({
+				kind: 'table',
+				id: 't',
+				autofit: { columns: 1, ...(widthPx !== undefined ? { widthPx } : {}) },
+				rows: [
+					{
+						cells: [
+							{
+								paragraphs: [
+									{
+										...paragraph('p', text),
+										indentLeftTwips: signedTwips(left),
+										...(hanging ? { hangingTwips: twips(hanging) } : {}),
+										...(firstLine ? { firstLineTwips: twips(firstLine) } : {}),
+									},
+								],
+								padding,
+							},
+						],
+					},
+				],
+			});
+			const width = (table: LayoutTable) =>
+				resolveTableAutofit(table, 600, courier).rows[0]!.cells[0]!.widthPx!;
+			// A table one twip wide holds each column at its minimum; an automatic one at its maximum.
+			expect(width(source(1 / 15))).toBeCloseTo(word(6) + minOffset / 15, 0);
+			const longest = Math.max(word(text.length) + maxOffset / 15, word(6) + minOffset / 15);
+			expect(width(source())).toBeCloseTo(longest, 0);
+		},
+	);
+
+	it('sizes text after a leading hard line break from the continuation-line indent', () => {
+		const plain = paragraphRange(paragraph('p', 'HEURES'), courier);
+		const hanging = paragraphRange(
+			{
+				...paragraph('p', '\nHEURES'),
+				indentLeftTwips: signedTwips(144),
+				hangingTwips: twips(144),
+			},
+			courier,
+		);
+		expect(hanging.minPx).toBeCloseTo(plain.minPx + 144 / 15);
+		expect(hanging.maxPx).toBeCloseTo(plain.maxPx + 144 / 15);
+	});
+
+	it('keeps a right-aligned hanging word on one line next to a fallback cell border', () => {
+		const title = {
+			...paragraph('title', 'HEURES'),
+			align: 'right' as const,
+			indentLeftTwips: signedTwips(144),
+			hangingTwips: twips(144),
+		};
+		const source: LayoutTable = {
+			kind: 'table',
+			id: 't',
+			autofit: { columns: 1, widthPx: 1 / 15 },
+			rows: [
+				{
+					cells: [
+						{
+							paragraphs: [title],
+							padding: { ...padding, left: 7.2, right: 7.2 },
+							borders: { left: { widthPx: 2 / 3, style: 'solid', color: '#000000' } },
+						},
+					],
+				},
+			],
+		};
+		const resolved = resolveTableAutofit(source, 600, courier);
+		expect(resolved.widthPx).toBeCloseTo(paragraphRange(title, courier).minPx + 14.72, 1);
+		const row = layoutRow(resolved.rows[0]!, resolved.widthPx!, courier, () => {});
+		expect(row.cells[0]![0]!.lines).toHaveLength(1);
+	});
 
 	it('leaves fixed-layout tables untouched', () => {
 		const fixed = table(['a', 'bb'], false);
