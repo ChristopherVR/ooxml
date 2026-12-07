@@ -38,12 +38,18 @@ it('takes the room of double vertical edges in a body table', () => {
 	expect(nestedFrameProfile(table(borders))).toBeUndefined();
 });
 
-it('keeps merged body tables with double vertical edges on fallback geometry', () => {
+it('takes the room of double vertical edges in a merged body table', () => {
+	// Word 16 places the text of a table with a double left edge the same with a vertical merge or a
+	// spanned cell as without (1 pt further right than the export placed it before).
 	const double = { widthPx: 3, style: 'double' as const, color: '#000000', compound: [1, 1, 1] };
 	const cell = { paragraphs: [], borders: { left: double, right: double } };
 	for (const merge of [{ gridSpan: 2 }, { verticalMerge: 'restart' as const }]) {
 		const merged = { ...table(), rows: [{ cells: [{ ...cell, ...merge }] }] };
-		expect(nestedFrameProfile(merged, undefined, true)).toBeUndefined();
+		expect(nestedFrameProfile(merged, undefined, true)).toEqual({
+			leftPx: 3,
+			rightPx: 3,
+			bottomPx: 0,
+		});
 	}
 });
 

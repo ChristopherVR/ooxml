@@ -62,15 +62,10 @@ export function nestedFrameProfile(
 		row.cells.some((cell) => cell.borders?.top || cell.borders?.bottom),
 	);
 	const solid = (side: LayoutBorder | undefined) => side?.style === 'solid' && side.widthPx > 0;
-	// Double edges were measured on unmerged body-table grids. On merged grids, entering
-	// this frame model also changes row and column insets; retain the fallback geometry there.
-	const allowDoubleEdges =
-		merges &&
-		!table.rows.some((row) =>
-			row.cells.some((cell) => cell.verticalMerge || (cell.gridSpan ?? 1) > 1),
-		);
+	// A double vertical edge takes its room like a solid one: Word shifts the text by half of it,
+	// on merged grids too.
 	const vertical = (side: LayoutBorder | undefined) =>
-		solid(side) || (allowDoubleEdges && side?.style === 'double' && side.widthPx > 0);
+		solid(side) || (merges && side?.style === 'double' && side.widthPx > 0);
 	if (
 		!table.rows.every((row) =>
 			row.cells.every(
