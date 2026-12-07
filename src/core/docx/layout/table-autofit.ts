@@ -190,16 +190,23 @@ function measureColumns(
 		const preferred = placed.cell.preferredWidthPx;
 		const maxPx = Math.max(range.maxPx, preferred ?? 0);
 		if (range.minPx > covered.reduce((sum, column) => sum + column.minPx, 0)) {
-			// A no-wrap span protects its preferred width. When its columns already account for that
-			// width and their text fits, Word preserves their shares instead of redistributing them.
+			const fitted = covered.every(
+				(column) => column.preferredPx !== undefined && column.minPx <= column.preferredPx,
+			);
+			const preferredTotal = fitted
+				? covered.reduce((sum, column) => sum + column.preferredPx!, 0)
+				: 0;
+			// With a consistent authored grid, a column that only exists under merged cells has no
+			// unmerged content to weight it. Keep its inferred share instead of assigning its room
+			// to the other columns. Preserve the existing rule for no-wrap spans independently.
 			const preservePreferred =
-				placed.cell.noWrap &&
-				preferred === range.minPx &&
-				covered.every(
-					(column) => column.preferredPx !== undefined && column.minPx <= column.preferredPx,
-				) &&
-				Math.abs(preferred - covered.reduce((sum, column) => sum + column.preferredPx!, 0)) <
-					TWIP_PX / 2;
+				fitted &&
+				preferred !== undefined &&
+				Math.abs(preferred - preferredTotal) < TWIP_PX / 2 &&
+				((placed.cell.noWrap && preferred === range.minPx) ||
+					(usedPreferredSpans &&
+						preferredTotal >= range.minPx - TWIP_PX / 2 &&
+						ownCell.slice(placed.start, placed.start + placed.span).includes(false)));
 			spread(
 				covered,
 				range.minPx,

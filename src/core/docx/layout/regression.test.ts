@@ -69,7 +69,8 @@ describe('page breaks from the document model', () => {
 		expect(blockIds(at(result.pages, 1))).toEqual(['b']);
 	});
 
-	it('starts content on the next page when a stand-alone break has no room for its marker', () => {
+	it('moves a stand-alone break with no room for its marker to the next page, then breaks', () => {
+		// Word 16: the break opens a page of its own, and the following paragraph starts after it.
 		const { pages } = layoutDocumentModel(
 			model(
 				[
@@ -81,7 +82,7 @@ describe('page breaks from the document model', () => {
 			),
 			measurer,
 		);
-		expect(pages.map(blockIds)).toEqual([['filled'], ['following']]);
+		expect(pages.map(blockIds)).toEqual([['filled'], ['break'], ['following']]);
 	});
 
 	it('honours pageBreakBefore', () => {

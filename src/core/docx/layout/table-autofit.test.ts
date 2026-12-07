@@ -76,6 +76,30 @@ it.each([
 	expect(Math.abs((frame?.widthPx ?? 0) * 0.75 - wordPt)).toBeLessThan(0.05);
 });
 
+it('preserves an inferred preferred column in a DOCX with a neighbouring 54-twip cell', async () => {
+	const cell = (text: string, width: number, span = 1) =>
+		`<w:tc><w:tcPr><w:tcW w:type="dxa" w:w="${width}"/>${span === 1 ? '' : `<w:gridSpan w:val="${span}"/>`}</w:tcPr><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:tc>`;
+	const row = (...cells: string[]) => `<w:tr>${cells.join('')}</w:tr>`;
+	const grid = [4253, 2124, 3572, 54].map((width) => `<w:gridCol w:w="${width}"/>`).join('');
+	const body = `<w:tbl><w:tblPr><w:tblW w:type="dxa" w:w="10003"/><w:tblCellMar><w:left w:type="dxa" w:w="0"/><w:right w:type="dxa" w:w="0"/></w:tblCellMar></w:tblPr><w:tblGrid>${grid}</w:tblGrid>
+		${row(cell('Heading', 4253), cell('Heading', 5750, 3))}
+		${row(cell('', 4253), cell('', 5696, 2), cell('', 54))}
+		${row(cell('Text', 4253), cell('Title', 2124), cell('Description of the expected results', 3626, 2))}
+	</w:tbl>`;
+	const section =
+		'<w:sectPr><w:pgSz w:w="12000" w:h="16838"/><w:pgMar w:left="500" w:right="500"/></w:sectPr>';
+	const { model } = await loadDocx(await packProbe(body, section, 14, false));
+	const box = layoutDocumentModel(model, courier).pages[0]!.columns[0]!.blocks[0];
+	if (box?.kind !== 'table') throw new Error('Expected the AutoFit table');
+	expect(
+		box.rows.map(({ geometry }) => geometry?.map(({ widthPx }) => Math.round(widthPx * 15))),
+	).toEqual([
+		[4253, 5750],
+		[4253, 5696, 54],
+		[4253, 2124, 3626],
+	]);
+});
+
 describe('resolveTableAutofit', () => {
 	const paragraph = (id: string, text: string) => ({
 		kind: 'paragraph' as const,
@@ -426,6 +450,40 @@ describe('resolveTableAutofit', () => {
 			[1000, 1000, 4000],
 			[1000, 1000, 1200, 2800],
 			[1000, 1000, 2000, 2000],
+		]);
+	});
+
+	it('spreads a merged cell over columns whose preferred widths hold it in their proportion', () => {
+		const cell = (id: string, text: string, width: number, gridSpan = 1) => ({
+			paragraphs: [paragraph(id, text)],
+			padding,
+			preferredWidthPx: width / 15,
+			gridSpan,
+		});
+		// Column 3 (3572 twips) only exists inside merged cells; column 4 (54) holds one empty cell.
+		const source: LayoutTable = {
+			kind: 'table',
+			id: 'narrow-last-column',
+			autofit: { columns: 4, widthPx: 10003 / 15 },
+			rows: [
+				{ cells: [cell('a', 'Heading', 4253), cell('b', 'Heading', 5750, 3)] },
+				{ cells: [cell('c', '', 4253), cell('d', '', 5696, 2), cell('e', '', 54)] },
+				{
+					cells: [
+						cell('f', 'Text', 4253),
+						cell('g', 'Title', 2124),
+						cell('h', 'Description of the expected results', 3626, 2),
+					],
+				},
+			],
+		};
+		const resolved = resolveTableAutofit(source, 700, courier);
+		expect(
+			resolved.rows.map((row) => row.cells.map((cell) => Math.round(cell.widthPx! * 15))),
+		).toEqual([
+			[4253, 5750],
+			[4253, 5696, 54],
+			[4253, 2124, 3626],
 		]);
 	});
 

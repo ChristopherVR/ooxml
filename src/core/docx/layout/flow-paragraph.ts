@@ -52,6 +52,14 @@ export interface ParagraphPlacement {
 	footnotes?: (lines: readonly LayoutLine[], includeUnanchored: boolean) => LayoutFootnoteBox[];
 }
 
+function precedingInFlowBlockIndex(blocks: LayoutColumnBox['blocks'], before: number): number {
+	for (let index = before - 1; index >= 0; index--) {
+		const block = blocks[index];
+		if (block && inFlow(block)) return index;
+	}
+	return -1;
+}
+
 /**
  * Places one paragraph's lines into `cursor`, splitting across page/column
  * boundaries as needed. Honors `pageBreakBefore`, the keep-together height
@@ -377,18 +385,29 @@ export function placeParagraph(
 		}
 		if (placedCount === 0) {
 			if (!cursor.atColumnTop || cursor.hasPrecedingBand || movesPastWrapGap) {
-				// Word consumes an unpainted break at the end of a text page. After a table,
-				// the break owns a paragraph line, so it must fit before it can end a page.
+				// A stand-alone break owns a line. Keep the existing boundary if an empty paragraph
+				// separates it from a table: that paragraph already occupies the separator line.
 				if (
 					layout.lines.length === 1 &&
 					layout.pageBreakAfterLine.has(0) &&
 					!paragraph.floats?.length &&
 					!paragraph.footnotes?.length &&
-					layout.lines[0]?.fragments.every((fragment) => !fragment.text && !fragment.object) &&
-					(absorbsFinalPageBreak || cursor.column.blocks.filter(inFlow).at(-1)?.kind !== 'table')
+					layout.lines[0]?.fragments.every((fragment) => !fragment.text && !fragment.object)
 				) {
-					if (!absorbsFinalPageBreak) cursor.newPage();
-					return;
+					if (absorbsFinalPageBreak) return;
+					const blocks = cursor.column.blocks;
+					const previousIndex = precedingInFlowBlockIndex(blocks, blocks.length);
+					const previous = blocks[previousIndex];
+					if (
+						previous?.kind === 'paragraph' &&
+						!previous.frame &&
+						previous.lines.length === 1 &&
+						previous.lines[0]?.fragments.every((fragment) => !fragment.text && !fragment.object) &&
+						blocks[precedingInFlowBlockIndex(blocks, previousIndex)]?.kind === 'table'
+					) {
+						cursor.newPage();
+						return;
+					}
 				}
 				if (forced === 'page' || (cursor.atColumnTop && cursor.hasPrecedingBand)) {
 					cursor.newPage();
