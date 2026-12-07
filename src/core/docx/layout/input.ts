@@ -520,6 +520,11 @@ export interface LayoutTable {
 	 * orphan control and keep-with-next chains between the paragraphs of a cell do not move the cut.
 	 */
 	rowSplitIgnoresParagraphKeeps?: true;
+	/**
+	 * Before compatibility mode 15, Word starts a table whose rows are all header rows where it
+	 * stands and splits it like any other table, instead of moving it to the next page.
+	 */
+	allHeaderTableStaysInPlace?: true;
 	/** `w:jc` on the table. */
 	alignment?: 'left' | 'center' | 'right';
 	/**

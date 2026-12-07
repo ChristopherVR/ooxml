@@ -209,7 +209,7 @@ export function placeTable(
 			0,
 		);
 	// An all-header table moves as a group before falling back to ordinary row pagination.
-	if (firstBodyRow === -1 && !cursor.atColumnTop) {
+	if (firstBodyRow === -1 && !cursor.atColumnTop && !table.allHeaderTableStaysInPlace) {
 		const group = table.rows.map((row) => layoutRow(row, cursor.columnWidthPx, measurer, note));
 		if (groupHeight(group) > cursor.remainingHeightPx() + 1e-6) cursor.newColumn();
 	}
@@ -623,7 +623,9 @@ export function placeTable(
 		let layout = layoutRow(row, cursor.columnWidthPx, measurer, note);
 		const keepNext = rowKeeps[index];
 		const isHeader = headerRows.includes(source);
-		const cantSplit = Boolean(row.cantSplit) || isHeader || row.heightRule === 'exact';
+		// Word never splits a header row, not even in a table whose rows are all header rows.
+		const cantSplit =
+			Boolean(row.cantSplit) || isHeader || firstBodyRow === -1 || row.heightRule === 'exact';
 		const hasKeepNext = keepNext?.wholeRow || (cantSplit && keepNext?.trailsRow);
 		const followingHeight = () => {
 			const next = table.rows[index + 1];

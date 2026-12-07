@@ -236,4 +236,37 @@ describe('table rows in Print Layout', () => {
 		const next = at(at(at(result.pages, 1).columns, 0).blocks, 0) as LayoutTableBox;
 		expect(next.rows[0]).toMatchObject({ repeated: true, heightPx: 40 });
 	});
+
+	it.each([
+		[15, 1],
+		[14, 0],
+		[12, 0],
+		[undefined, 0],
+	])(
+		'in compatibility mode %s starts a long all-header table on page %i',
+		(compatibilityMode, page) => {
+			// Word 16 moves a table whose rows are all header rows to the next page in mode 15 only;
+			// before it, the table starts where it stands and splits like any other table.
+			const allHeader: Table = {
+				type: 'table',
+				id: 'all-header',
+				grid: [twips(3000)],
+				rowProperties: Array.from({ length: 80 }, () => ({ header: true })),
+				rows: Array.from({ length: 80 }, (_, index) => [cell(`r${index}`)]),
+			};
+			const document = {
+				...createDocument(),
+				...(compatibilityMode ? { compatibilityMode } : {}),
+				blocks: [
+					{ type: 'paragraph' as const, id: 'before', runs: [{ text: 'Before' }] },
+					allHeader,
+				],
+			};
+			const { pages } = layoutDocument(adaptDocumentModel(document), measurer);
+			const first = pages.findIndex((entry) =>
+				entry.columns[0]?.blocks.some((block) => block.kind === 'table'),
+			);
+			expect(first).toBe(page);
+		},
+	);
 });

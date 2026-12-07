@@ -97,6 +97,26 @@ describe('Word table header pagination', () => {
 				.flatMap((block) => (block.kind === 'table' ? block.rows.map((row) => row.repeated) : [])),
 		).toEqual([false, false, false, false]);
 	});
+	it('never splits a row of an all-header table', () => {
+		// Two 20px paragraphs per row: on a 60px page the second row would otherwise split.
+		const twoLines = (id: string): LayoutTableRow => ({
+			isHeader: true,
+			cells: [
+				{
+					paragraphs: [
+						{ kind: 'paragraph', id: `${id}1`, runs: [{ text: id }] },
+						{ kind: 'paragraph', id: `${id}2`, runs: [{ text: id }] },
+					],
+				},
+			],
+		});
+		const { pages } = paginate(['a', 'b', 'c'].map(twoLines));
+		expect(
+			pages
+				.flatMap((page) => page.columns[0]?.blocks ?? [])
+				.flatMap((block) => (block.kind === 'table' ? block.rows.map((row) => row.heightPx) : [])),
+		).toEqual([40, 40, 40]);
+	});
 
 	it('moves a table onto a new page when its first cell starts with pageBreakBefore', () => {
 		const first = row('a', false);
