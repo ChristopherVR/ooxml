@@ -74,7 +74,13 @@ function applyCellParagraphSpacing(
 			block.autoSpacing?.after && (atEnd || (!!following && sameList(block, following)));
 		if (!autoBefore && !autoAfter && !block.contextualSpacing && !previous?.contextualSpacing)
 			return block;
-		const next = atEnd ? defaultStyle : following;
+		// Before a nested table, Word 16 compares the first paragraph of its first cell, as in the body.
+		const nextBlock = blocks[index + 1];
+		const cell = nextBlock?.kind === 'table' ? nextBlock.rows[0]?.cells[0] : undefined;
+		const first = cell?.blocks ? cell.blocks[0] : cell?.paragraphs[0];
+		const next = atEnd
+			? defaultStyle
+			: (following ?? (first?.kind === 'paragraph' ? withStyle(first) : undefined));
 		const { beforeTwips, afterTwips } = contextualSpacingTwips(previous, withStyle(block), next);
 		const before = autoBefore ? 0 : beforeTwips;
 		const after = autoAfter ? 0 : afterTwips;
