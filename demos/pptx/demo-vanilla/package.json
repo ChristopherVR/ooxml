@@ -10,8 +10,8 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
-		"@ai-sdk/openai-compatible": "^3.0.97",
-		"ai": "^7.0.186",
+		"@ai-sdk/openai-compatible": "^3.0.99",
+		"ai": "^7.1.0",
 		"emf-converter": "5.0.9",
 		"fast-xml-parser": "^5.12.1",
 		"jszip": "^3.10.2",
@@ -29,7 +29,7 @@
 		"pptx-viewer-shared": "workspace:*",
 		"tailwindcss": "^4.3.5",
 		"typescript": "^7.0.2",
-		"vite": "^8.4.0",
+		"vite": "^8.4.1",
 		"vitest": "^5.1.2",
 		"y-protocols": "^1.0.7"
 	}

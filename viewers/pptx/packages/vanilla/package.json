@@ -126,12 +126,12 @@
 		"pack": "bun run build && bun pm pack"
 	},
 	"dependencies": {
-		"dompurify": "^3.5.0",
+		"dompurify": "^3.5.1",
 		"fast-xml-parser": "^5.12.1",
 		"html2canvas-pro": "^2.6.6",
 		"jspdf": "^4.2.1",
 		"jszip": "^3.10.2",
-		"lucide": "^1.84.0",
+		"lucide": "^1.87.0",
 		"ooxml-core": "workspace:*",
 		"ooxml-ui": "workspace:*",
 		"opentype.js": "^2.0.0"
