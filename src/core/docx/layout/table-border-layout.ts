@@ -4,6 +4,15 @@ import type { LayoutParagraphBox, LayoutTableBox } from './result';
 import type { TextMeasurer } from './measure';
 import { layoutRow, type RowLayout } from './table-layout';
 import type { DrawingSizePage } from './float-relative-size';
+/**
+ * Single vertical rules alone straddle their gridline too (Word 16, mode 15). Other styles keep the
+ * painters' own geometry: a double drawn as a frame edge here would move off Word's.
+ */
+function solidVerticalRules(row: LayoutTableRow): boolean {
+	const sides = row.cells.flatMap((cell) => [cell.borders?.left, cell.borders?.right]);
+	const present = sides.filter((side) => side !== undefined);
+	return present.length > 0 && present.every((side) => side.style === 'solid');
+}
 /** Native row heights include the top edge; the physical fragment also reserves its last bottom. */
 export function layoutBorderedRow(
 	row: LayoutTableRow,
@@ -20,7 +29,8 @@ export function layoutBorderedRow(
 		(profile.leftPx > 0 ||
 			profile.rightPx > 0 ||
 			profile.bottomPx > 0 ||
-			row.cells.some((cell) => cell.borders?.top || cell.borders?.bottom));
+			row.cells.some((cell) => cell.borders?.top || cell.borders?.bottom) ||
+			solidVerticalRules(row));
 	const layout = layoutRow(
 		row,
 		width,
