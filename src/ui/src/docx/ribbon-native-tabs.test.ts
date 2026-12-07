@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @vitest-fresh-modules: the table labels must load in this test's DOM environment.
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRibbon, loadTablePanels, setRibbonLocale } from './ribbon';
 import './component';
