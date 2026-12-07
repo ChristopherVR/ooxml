@@ -81,7 +81,11 @@ export function normalizeColorSchemeIndex(raw: unknown): ColorSchemeIndexToken |
 		return undefined;
 	}
 	const lowered = trimmed.toLowerCase();
-	return CANONICAL_BY_LOWERCASE.get(lowered) ?? ALIAS_SPELLING_TO_SLOT[lowered];
+	// Own-property read; a value such as `constructor` is not a slot
+	return (
+		CANONICAL_BY_LOWERCASE.get(lowered) ??
+		(Object.hasOwn(ALIAS_SPELLING_TO_SLOT, lowered) ? ALIAS_SPELLING_TO_SLOT[lowered] : undefined)
+	);
 }
 
 /**

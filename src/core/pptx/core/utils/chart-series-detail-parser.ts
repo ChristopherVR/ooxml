@@ -137,7 +137,10 @@ export function parseMarker(
 	// marker used to drop this element's `c:spPr`/`c:size` along with it.
 	const symbolNode = xmlLookup.getChildByLocalName(markerNode, 'symbol');
 	const rawSymbol = String(symbolNode?.['@_val'] || '').trim();
-	const symbol = MARKER_SYMBOL_MAP[rawSymbol] ?? 'auto';
+	// Own-property guard, `val="constructor"` is the automatic marker.
+	const symbol =
+		(Object.hasOwn(MARKER_SYMBOL_MAP, rawSymbol) ? MARKER_SYMBOL_MAP[rawSymbol] : undefined) ??
+		'auto';
 
 	const result: PptxChartMarker = { symbol };
 

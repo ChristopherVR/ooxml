@@ -26,7 +26,14 @@ export function parseDrawingColorChoice(
 ): string | undefined {
 	return resolveObjectColorChoice(
 		colorNode,
-		(schemeKey) => schemeColorOverrides?.[schemeKey] ?? DEFAULT_SCHEME_COLOR_MAP[schemeKey],
+		// Own slots only, so a `schemeClr` named `Constructor` is an unknown colour.
+		(schemeKey) =>
+			(schemeColorOverrides && Object.hasOwn(schemeColorOverrides, schemeKey)
+				? schemeColorOverrides[schemeKey]
+				: undefined) ??
+			(Object.hasOwn(DEFAULT_SCHEME_COLOR_MAP, schemeKey)
+				? DEFAULT_SCHEME_COLOR_MAP[schemeKey]
+				: undefined),
 		undefined,
 		DEFAULT_SCHEME_COLOR_CHOICE_ORDER,
 	);

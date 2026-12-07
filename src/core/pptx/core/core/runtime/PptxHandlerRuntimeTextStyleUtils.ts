@@ -277,7 +277,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		if (normalized.startsWith('+')) {
 			const token = normalized.slice(1).toLowerCase();
-			const resolved = this.themeFontMap[token];
+			// `+constructor` / `+__proto__` is not a theme font token.
+			const resolved = Object.hasOwn(this.themeFontMap, token)
+				? this.themeFontMap[token]
+				: undefined;
 			if (resolved) {
 				return resolved;
 			}

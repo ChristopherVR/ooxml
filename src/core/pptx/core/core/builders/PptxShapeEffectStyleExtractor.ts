@@ -59,7 +59,10 @@ export class PptxShapeEffectStyleExtractor implements IPptxShapeEffectStyleExtra
 		const dirRad = ((effect.directionAngle ?? 0) / 60000) * (Math.PI / 180);
 
 		// Look up preset-specific blur values (shdw1-shdw20)
-		const presetBlur = PRESET_SHADOW_BLUR_MAP[name];
+		// Own entries only, so a preset named `constructor` is an unknown preset.
+		const presetBlur = Object.hasOwn(PRESET_SHADOW_BLUR_MAP, name)
+			? PRESET_SHADOW_BLUR_MAP[name]
+			: undefined;
 		const parsedOpacity = this.context.extractColorOpacity(node);
 
 		return {
@@ -68,7 +71,9 @@ export class PptxShapeEffectStyleExtractor implements IPptxShapeEffectStyleExtra
 			shadowColor: this.context.parseColor(node) || '#000000',
 			shadowOpacity:
 				parsedOpacity ??
-				(presetBlur !== undefined ? (PRESET_SHADOW_OPACITY_MAP[name] ?? 0.5) : 0.5),
+				(presetBlur !== undefined && Object.hasOwn(PRESET_SHADOW_OPACITY_MAP, name)
+					? (PRESET_SHADOW_OPACITY_MAP[name] ?? 0.5)
+					: 0.5),
 			shadowBlur: presetBlur ?? 4,
 			presetShadowName: name.length > 0 ? name : undefined,
 		};

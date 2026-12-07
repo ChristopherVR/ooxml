@@ -49,7 +49,8 @@ export function inkLengthToPx(value: number, units: string | undefined): number 
 	const key = String(units ?? '')
 		.trim()
 		.toLowerCase();
-	const scale = PX_PER_UNIT[key];
+	// Own entries only, so `units="constructor"` is an unknown unit (pixels).
+	const scale = Object.hasOwn(PX_PER_UNIT, key) ? PX_PER_UNIT[key] : undefined;
 	return scale === undefined ? value : value * scale;
 }
 

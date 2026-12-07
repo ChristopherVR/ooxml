@@ -168,7 +168,11 @@ export function resolveTableBackgroundFillRef(
 	}
 
 	const overrideKey = fillRef.color?.schemeColor;
-	const overrideBase = overrideKey && colorMap ? colorMap[overrideKey] : undefined;
+	// Own-property read; a scheme colour such as `constructor` is unknown
+	const overrideBase =
+		overrideKey && colorMap && Object.hasOwn(colorMap, overrideKey)
+			? colorMap[overrideKey]
+			: undefined;
 
 	if (fillDef.kind === 'gradient' && fillDef.rawNode) {
 		const gradient = resolveFormatSchemeGradient(fillDef.rawNode as XmlObject, overrideBase);

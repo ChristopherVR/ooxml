@@ -181,7 +181,8 @@ function applyRoleColors(
 	let mutated = false;
 	for (const label of labels) {
 		const name = String(label['@_name'] ?? '').trim();
-		const role = name ? roleColors[name] : undefined;
+		// Own-property read; a label named `constructor` has no role colours
+		const role = name && Object.hasOwn(roleColors, name) ? roleColors[name] : undefined;
 		if (!role) {
 			continue;
 		}

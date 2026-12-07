@@ -216,7 +216,10 @@ export class PptxContentTypesBuilder implements IPptxContentTypesBuilder {
 			if (!extension || existingDefaults.has(extension)) {
 				continue;
 			}
-			const mime = this.mimeByExtension[extension];
+			// Own-property read; an extension such as `constructor` is unknown
+			const mime = Object.hasOwn(this.mimeByExtension, extension)
+				? this.mimeByExtension[extension]
+				: undefined;
 			if (!mime) {
 				continue;
 			}

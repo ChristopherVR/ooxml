@@ -92,7 +92,9 @@ function readPlaceholders(masterXml: string): WMasterPlaceholder[] {
 		if (phType === undefined) {
 			continue;
 		}
-		const kind = PLACEHOLDER_KINDS[/\btype="([^"]+)"/u.exec(phType)?.[1] ?? 'body'];
+		const phName = /\btype="([^"]+)"/u.exec(phType)?.[1] ?? 'body';
+		// Own keys only; type="constructor" must not read Object.prototype.
+		const kind = Object.hasOwn(PLACEHOLDER_KINDS, phName) ? PLACEHOLDER_KINDS[phName] : undefined;
 		const x = num(sp, /<a:off\b[^>]*\bx="(-?\d+)"/u);
 		const y = num(sp, /<a:off\b[^>]*\by="(-?\d+)"/u);
 		const w = num(sp, /<a:ext\b[^>]*\bcx="(\d+)"/u);

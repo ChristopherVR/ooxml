@@ -44,7 +44,11 @@ export function measureSvgTextRun(
 		bold: !!segment.style.bold,
 		italic: !!segment.style.italic,
 	});
-	const table = FONT_ADVANCE_TABLES[family.split(',')[0]!] ?? DEFAULT_FONT_ADVANCE_TABLE;
+	// Own entries only, so a font named `constructor` measures like any unknown font.
+	const first = family.split(',')[0]!;
+	const table =
+		(Object.hasOwn(FONT_ADVANCE_TABLES, first) ? FONT_ADVANCE_TABLES[first] : undefined) ??
+		DEFAULT_FONT_ADVANCE_TABLE;
 	const advance =
 		measured !== undefined && Number.isFinite(measured) && measured >= 0
 			? measured

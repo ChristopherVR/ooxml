@@ -67,7 +67,8 @@ export function normalizeAnimationPreset(
 		boldflash: 'boldFlash',
 		wave: 'wave',
 	};
-	return presetMap[token];
+	// Own keys only; a token like "constructor" must not read Object.prototype.
+	return Object.hasOwn(presetMap, token) ? presetMap[token] : undefined;
 }
 
 export function normalizeTrigger(value: unknown): PptxAnimationTrigger | undefined {
@@ -87,7 +88,8 @@ export function normalizeTrigger(value: unknown): PptxAnimationTrigger | undefin
 		withPrevious: 'withPrevious',
 		afterDelay: 'afterDelay',
 	};
-	return map[token];
+	// Own keys only; a token like "constructor" must not read Object.prototype.
+	return Object.hasOwn(map, token) ? map[token] : undefined;
 }
 
 export function normalizeTimingCurve(value: unknown): PptxAnimationTimingCurve | undefined {
@@ -101,7 +103,8 @@ export function normalizeTimingCurve(value: unknown): PptxAnimationTimingCurve |
 		'ease-out': 'ease-out',
 		linear: 'linear',
 	};
-	return map[token];
+	// Own keys only; a token like "constructor" must not read Object.prototype.
+	return Object.hasOwn(map, token) ? map[token] : undefined;
 }
 
 export function normalizeRepeatMode(value: unknown): PptxAnimationRepeatMode | undefined {
@@ -113,7 +116,8 @@ export function normalizeRepeatMode(value: unknown): PptxAnimationRepeatMode | u
 		untilNextClick: 'untilNextClick',
 		untilEndOfSlide: 'untilEndOfSlide',
 	};
-	return map[token];
+	// Own keys only; a token like "constructor" must not read Object.prototype.
+	return Object.hasOwn(map, token) ? map[token] : undefined;
 }
 
 export function normalizeDirection(value: unknown): PptxAnimationDirection | undefined {
@@ -147,7 +151,8 @@ export function normalizeDirection(value: unknown): PptxAnimationDirection | und
 		outFromScreenBottom: 'outFromScreenBottom',
 		inToScreenBottom: 'inToScreenBottom',
 	};
-	return map[token];
+	// Own keys only; a token like "constructor" must not read Object.prototype.
+	return Object.hasOwn(map, token) ? map[token] : undefined;
 }
 
 export function normalizeSequence(value: unknown): PptxAnimationSequence | undefined {
@@ -161,7 +166,8 @@ export function normalizeSequence(value: unknown): PptxAnimationSequence | undef
 		byWord: 'byWord',
 		byLetter: 'byLetter',
 	};
-	return map[token];
+	// Own keys only; a token like "constructor" must not read Object.prototype.
+	return Object.hasOwn(map, token) ? map[token] : undefined;
 }
 
 export function normalizeAfterAnimation(value: unknown): PptxAfterAnimationAction | undefined {
@@ -175,5 +181,6 @@ export function normalizeAfterAnimation(value: unknown): PptxAfterAnimationActio
 		hideAfterAnimation: 'hideAfterAnimation',
 		dimToColor: 'dimToColor',
 	};
-	return map[token];
+	// Own keys only; a token like "constructor" must not read Object.prototype.
+	return Object.hasOwn(map, token) ? map[token] : undefined;
 }

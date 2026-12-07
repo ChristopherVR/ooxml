@@ -70,7 +70,8 @@ export function resolveLayoutDisplayName(input: LayoutDisplayNameInput): string 
 	}
 
 	const type = (input.type ?? '').trim();
-	if (type && TYPE_LABELS[type]) {
+	// Own-property guard, `type="constructor"` has no label.
+	if (type && Object.hasOwn(TYPE_LABELS, type) && TYPE_LABELS[type]) {
 		return TYPE_LABELS[type];
 	}
 
