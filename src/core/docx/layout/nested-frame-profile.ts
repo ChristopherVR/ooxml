@@ -141,10 +141,11 @@ export function nestedFrameProfile(
 								other.xPx! <= cell.xPx! + 1e-6 && cell.xPx! < other.xPx! + other.widthPx! - 1e-6,
 						)
 					: above.cells[column];
+				// On a known grid, a cell may extend past the row above (gridBefore, gridAfter there).
 				if (
-					!previous ||
-					(!gridKnown && (previous.xPx !== cell.xPx || previous.widthPx !== cell.widthPx)) ||
-					(!merges && !same(previous.borders?.bottom, cell.borders?.top))
+					(!previous && !gridKnown) ||
+					(!gridKnown && (previous?.xPx !== cell.xPx || previous?.widthPx !== cell.widthPx)) ||
+					(!merges && !same(previous?.borders?.bottom, cell.borders?.top))
 				)
 					return undefined;
 			}
