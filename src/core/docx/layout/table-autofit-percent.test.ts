@@ -58,6 +58,18 @@ describe('automatic-width tables of percentage columns', () => {
 		expect(total(widths) / 20).toBeCloseTo(464.4, 0);
 	});
 
+	it('gives the rest of a full-width table to a column that only merged cells cover', () => {
+		// A 100 % table whose second grid column has no cell of its own: Word does not shrink the
+		// table to the other columns and centre it, the empty column takes what they leave.
+		const empty: AutofitColumn = { minPx: 0, maxPx: 0 };
+		const widths = distributeColumns([column(400, 0.6), empty, column(40, 0.1), column(60, 0.15)], {
+			availablePx: px(523.4),
+			targetPx: px(523.4),
+		});
+		expect(total(widths) / 20).toBeCloseTo(523.4, 0);
+		expect(widths[1]! / 20).toBeCloseTo(523.4 * 0.15, 0);
+	});
+
 	it('leaves tables with an automatic column to the existing rules', () => {
 		const automatic: AutofitColumn = { minPx: px(20), maxPx: px(40) };
 		const widths = distributeColumns([column(37.5, 0.5), automatic], {
