@@ -322,8 +322,10 @@ export function placeTable(
 			fragmentRows.push(toRowBox(header, true, headerRows[index]));
 	}
 
-	const continuedRow = (row: LayoutTableRow): LayoutTableRow =>
-		row.heightRule === 'exact' ? { ...row, heightPx: 0, heightRule: 'atLeast' } : row;
+	const continuedRow = (row: LayoutTableRow): LayoutTableRow => ({
+		...(row.heightRule === 'exact' ? { ...row, heightPx: 0, heightRule: 'atLeast' as const } : row),
+		cells: row.cells.map(({ verticalAlign: _align, ...cell }) => cell),
+	});
 
 	function placeRow(
 		row: LayoutTableRow,
