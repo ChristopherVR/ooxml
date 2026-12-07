@@ -48,22 +48,30 @@ export function paragraphRange(paragraph: LayoutParagraph, measurer: TextMeasure
 		return runTextWidth(token.text, run, measurer, fonts[token.runIndex]);
 	};
 	const hangingStopPx = paragraph.direction !== 'rtl' && firstLineExtraPx < 0 ? leftPx : undefined;
+	// Positions from the cell's content edge, as in the line layout: the first line starts at the
+	// first-line (or hanging) indent, the others at the left indent. Word 16 sizes columns the same
+	// way: the first unbreakable piece sits at the first-line indent, every other one at the left.
 	let minPx = 0;
 	let maxPx = 0;
-	let line = Math.max(0, firstLineExtraPx);
+	let line = leftPx + firstLineExtraPx;
+	let chunkStart: number | undefined;
 	let trailingSpace = 0;
 	let chunk = 0;
 	let previous: BreakToken | undefined;
 	const endLine = () => {
 		maxPx = Math.max(maxPx, line - trailingSpace);
-		line = 0;
+		line = leftPx;
 		trailingSpace = 0;
 	};
 	for (const token of tokens) {
 		const width = widthOf(token);
 		if (token.kind === 'word' || token.kind === 'object') {
-			chunk = previous && !breaksBetween(previous, token) ? chunk + width : width;
-			minPx = Math.max(minPx, chunk);
+			if (previous && !breaksBetween(previous, token)) chunk += width;
+			else {
+				chunkStart = chunkStart === undefined ? leftPx + firstLineExtraPx : leftPx;
+				chunk = width;
+			}
+			minPx = Math.max(minPx, (chunkStart ?? leftPx) + chunk);
 			line += width;
 			trailingSpace = 0;
 		} else if (token.kind === 'space') {
@@ -77,8 +85,8 @@ export function paragraphRange(paragraph: LayoutParagraph, measurer: TextMeasure
 	}
 	endLine();
 	// Word sizes columns without a negative right indent (the text may run into the margin).
-	const indents = leftPx + Math.max(0, rightPx);
-	return { minPx: minPx + indents, maxPx: maxPx + indents };
+	const right = Math.max(0, rightPx);
+	return { minPx: minPx + right, maxPx: maxPx + right };
 }
 
 /** The widest range among a cell's blocks; a nested table counts its own column ranges. */
