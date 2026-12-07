@@ -1,11 +1,7 @@
 import type { LayoutTableCell, LayoutTableRow } from './input';
 import type { TextMeasurer } from './measure';
 import type { LayoutTableRowBox } from './result';
-import {
-	hidesVerticalMergeContinuation,
-	hidesVerticalMergeContinuations,
-	stackParagraphs,
-} from './table-layout';
+import { hidesVerticalMergeContinuations, stackParagraphs } from './table-layout';
 import { NO_TWIPS } from './units';
 
 function turnsInFragment(
@@ -15,7 +11,7 @@ function turnsInFragment(
 ): boolean {
 	return Boolean(
 		cell.textRotation &&
-		!(hidesContinuations && hidesVerticalMergeContinuation(cell)) &&
+		!(hidesContinuations && cell.verticalMerge === 'continue') &&
 		((row.heightPx && (row.heightRule === 'exact' || row.cantSplit)) || (cell.rowSpan ?? 1) > 1) &&
 		cell.paragraphs.length &&
 		!cell.blocks?.some((block) => block.kind === 'table') &&

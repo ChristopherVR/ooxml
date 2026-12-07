@@ -4,7 +4,7 @@ import { cellContentBottom, cellSpacingBefore } from './table-content';
 import type { TextMeasurer } from './measure';
 import { layoutParagraph } from './paragraph-layout';
 import { tokenPosition, type TokenPosition } from './text-breaks';
-import type { LayoutParagraph, LayoutTableCell, LayoutTableRow } from './input';
+import type { LayoutParagraph, LayoutTableRow } from './input';
 import type {
 	LayoutCellGeometry,
 	LayoutPageBox,
@@ -136,14 +136,6 @@ export function hidesVerticalMergeContinuations(row: LayoutTableRow): boolean {
 	);
 }
 
-/** Preserve the authored paragraph mark and its row metrics in empty continuations. */
-export function hidesVerticalMergeContinuation(cell: LayoutTableCell): boolean {
-	return (
-		cell.verticalMerge === 'continue' &&
-		cell.paragraphs.some((paragraph) => paragraph.runs.some((run) => run.text.trim() !== ''))
-	);
-}
-
 /**
  * Lays out one table row. Cells take their grid position and width when the table has a grid,
  * otherwise the table width split evenly, and their content is inset by the cell margins.
@@ -221,7 +213,7 @@ export function layoutRow(
 		const paintWidth =
 			widthPx + (frameBorders ? (leftBorder - rightBorder) / 2 + externalRight : 0);
 		const frameX = frameBorders ? ((frameLeftBorderPx ?? leftBorder) - leftBorder) / 2 : 0;
-		const hidden = hidesContinuations && hidesVerticalMergeContinuation(cell);
+		const hidden = hidesContinuations && cell.verticalMerge === 'continue';
 		const rotation = hidden ? undefined : cell.textRotation;
 		if (rotation) (rotatedCells ??= new Map()).set(geometry.length, { cell, rotation, padding });
 		const noContent = !!rotation || hidden;
