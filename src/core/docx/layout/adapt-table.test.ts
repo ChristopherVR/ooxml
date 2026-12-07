@@ -96,6 +96,41 @@ describe('tables in Print Layout', () => {
 		expect(frame.rows.map((row) => row.heightPx)).toEqual([40, 44, 44, 20]);
 	});
 
+	it('drops contextual spacing before a nested table that starts with the same style', () => {
+		// Word 16: a paragraph's space after goes before a nested table whose first cell starts with a
+		// paragraph of another style, and is dropped before one of the same style, as in the body.
+		const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+		const styles = `<w:styles xmlns:w="${ns}">
+			<w:style w:type="paragraph" w:styleId="Normal" w:default="1"><w:pPr><w:spacing w:after="360"/></w:pPr></w:style>
+			<w:style w:type="paragraph" w:styleId="Other"><w:basedOn w:val="Normal"/></w:style>
+		</w:styles>`;
+		const spaceAfter = (nestedStyle?: string) => {
+			const lead = { ...cell('Lead').paragraphs[0]!, contextualSpacing: true };
+			const inner = cell('Inner').paragraphs[0]!;
+			const nested: Table = {
+				type: 'table',
+				id: 'nested',
+				rows: [[{ paragraphs: [nestedStyle ? { ...inner, style: nestedStyle } : inner] }]],
+			};
+			const end = cell('End').paragraphs[0]!;
+			const outer: Table = {
+				type: 'table',
+				id: 'outer',
+				rows: [[{ paragraphs: [lead, end], sourceBlocks: [lead, nested, end] }]],
+			};
+			const adapted = adaptDocumentModel({
+				...model(outer),
+				paragraphStyles: parseParagraphStyleCatalog(styles),
+			});
+			const blocks = (at(at(adapted.sections, 0).blocks, 0) as LayoutTable).rows[0]!.cells[0]!
+				.blocks;
+			const first = blocks?.[0];
+			return first?.kind === 'paragraph' ? first.spacingAfterTwips : undefined;
+		};
+		expect(spaceAfter()).toBe(0);
+		expect(spaceAfter('Other')).toBe(360);
+	});
+
 	it('inherits paragraph properties and overlays the applicable conditional region', () => {
 		const catalog =
 			parseTableStyleCatalog(`<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
