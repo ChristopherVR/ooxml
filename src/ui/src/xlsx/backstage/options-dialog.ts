@@ -18,6 +18,8 @@ import { renderCustomListsPane } from './options-custom-lists';
 import { FONT_DOWNLOADS_OPTION, trustCategory } from './options-trust';
 import { FONT_DOWNLOADS_DEFAULT } from '../../fonts/font-download-policy';
 import { saveErrorRules } from '../error-rules';
+import { CSV_DEFAULTS, readCsvPreferences } from '../csv-preferences';
+import { applyDataOptions, dataCategory } from './options-data';
 import type { BackstageHost, IterationSettings } from './parts';
 
 const LANGUAGES: ReadonlyArray<readonly [string, string]> = [
@@ -155,13 +157,7 @@ function excelCategories(context: OptionsContext, host: BackstageHost): OfficeOp
 				},
 			],
 		},
-		{
-			id: 'data',
-			label: t('Data'),
-			description: t('Change settings for importing and analyzing data.'),
-			sections: [],
-			disabled: t('Not available yet. Data import and query settings are not supported.'),
-		},
+		dataCategory(context),
 		unavailableCategory(context, 'proofing'),
 		unavailableCategory(context, 'save'),
 		{
@@ -216,6 +212,7 @@ function dialogValues(host: BackstageHost): OfficeOptionValues {
 		iterate: Boolean(current.iteration),
 		iterationCount: current.iteration?.count ?? DEFAULT_ITERATIONS,
 		iterationDelta: current.iteration?.delta ?? DEFAULT_MAX_CHANGE,
+		...readCsvPreferences(),
 		[FONT_DOWNLOADS_OPTION]: current.allowFontDownloads ?? FONT_DOWNLOADS_DEFAULT,
 		...Object.fromEntries(
 			ERROR_RULES.map((rule) => [ruleKey(rule), auditState(host.ctx).rules.includes(rule)]),
@@ -262,6 +259,7 @@ export function createExcelOptions(host: BackstageHost): ExcelOptions {
 			iterate: false,
 			iterationCount: DEFAULT_ITERATIONS,
 			iterationDelta: DEFAULT_MAX_CHANGE,
+			...CSV_DEFAULTS,
 			// A host-locked toggle keeps the host's value.
 			[FONT_DOWNLOADS_OPTION]:
 				host.options().fontDownloadsLocked === true
@@ -278,6 +276,7 @@ export function createExcelOptions(host: BackstageHost): ExcelOptions {
 		).detail;
 		for (const key of DIRECT_KEYS)
 			if (changed.includes(key)) host.setOption(key, String(values[key]));
+		applyDataOptions(values, changed);
 		if (changed.some((key) => key.startsWith('rule:'))) {
 			const rules = ERROR_RULES.filter((rule) => values[ruleKey(rule)] === true);
 			saveErrorRules(rules);

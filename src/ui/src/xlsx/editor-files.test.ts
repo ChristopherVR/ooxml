@@ -8,10 +8,12 @@ import { shellFixture } from './test-support/shell';
 import { packagePassword } from './dialogs/package-password';
 import * as fileCommands from './file-commands';
 import { mountGrid } from './grid';
+import { CSV_DEFAULTS, writeCsvPreferences } from './csv-preferences';
 
 vi.mock('./dialogs/package-password', () => ({ packagePassword: vi.fn() }));
 afterEach(() => {
 	vi.resetAllMocks();
+	localStorage.removeItem('ooxml.xlsx.csvImport');
 	document.body.innerHTML = '';
 });
 
@@ -71,6 +73,34 @@ describe('encrypted workbook UI', () => {
 		await loadInto(core, new TextEncoder().encode('=1+1'), 'data.csv');
 		expect(core.workbook?.sheets[0]?.rows.get(0)?.get(0)).toMatchObject({ value: '=1+1' });
 		expect(core.workbook?.sheets[0]?.rows.get(0)?.get(0)?.formula).toBeUndefined();
+	});
+
+	it('applies the data preferences when opening CSV workbooks', async () => {
+		const { core } = shellFixture();
+		const csv = new TextEncoder().encode('00123,1234567890123456789,123E5,JAN1,0007,=1+1');
+		writeCsvPreferences({
+			...CSV_DEFAULTS,
+			leadingZeros: false,
+			longNumbers: false,
+			scientific: false,
+			letterDates: false,
+		});
+		await loadInto(core, csv, 'data.csv');
+		const row = core.workbook?.sheets[0]?.rows.get(0);
+		expect([...(row?.values() ?? [])].map((cell) => cell.value)).toEqual([
+			'00123',
+			'1234567890123456789',
+			'123E5',
+			'JAN1',
+			'0007',
+			'=1+1',
+		]);
+		expect(core.workbook?.warnings).toEqual([]);
+
+		writeCsvPreferences({ ...CSV_DEFAULTS, reportConversions: false });
+		await loadInto(core, csv, 'data.csv');
+		expect(core.workbook?.sheets[0]?.rows.get(0)?.get(0)?.value).toBe(123);
+		expect(core.workbook?.warnings).toEqual([]);
 	});
 });
 

@@ -19,6 +19,8 @@ export const enText: Readonly<Record<string, string>> = {
 	'Font Size': 'Font Size',
 	'Shape Data Window': 'Shape Data Window',
 	'External Data Window': 'External Data Window',
+	'Open the External Data window after import': 'Open the External Data window after import',
+	'Applies to Quick Import and Custom Import.': 'Applies to Quick Import and Custom Import.',
 	'Data Graphic Fields': 'Data Graphic Fields',
 	'Issues Window': 'Issues Window',
 	Ruler: 'Ruler',

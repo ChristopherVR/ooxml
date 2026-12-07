@@ -19,6 +19,10 @@ export const esText: Readonly<Record<string, string>> = {
 	'Font Size': 'Tamaño de fuente',
 	'Shape Data Window': 'Ventana Datos de forma',
 	'External Data Window': 'Ventana Datos externos',
+	'Open the External Data window after import':
+		'Abrir la ventana Datos externos después de importar',
+	'Applies to Quick Import and Custom Import.':
+		'Se aplica a la importación rápida y a la importación personalizada.',
 	'Data Graphic Fields': 'Campos de gráficos de datos',
 	'Issues Window': 'Ventana Problemas',
 	Ruler: 'Regla',

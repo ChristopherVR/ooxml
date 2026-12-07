@@ -18,16 +18,12 @@ import {
 	type CalculationStop,
 	type OpenCalculationLimits,
 	type Workbook,
-	type XlsxLoadLimits,
 } from 'ooxml-core/xlsx';
-import { loadOptions, readWorkbook } from './workbook-read';
+import { loadOptions, readWorkbook, type WorkbookReadOptions } from './workbook-read';
 
 /** What the worker is asked to calculate. */
-export interface CalculateRequest {
+export interface CalculateRequest extends WorkbookReadOptions {
 	bytes: ArrayBuffer;
-	fileName?: string;
-	password?: string;
-	limits?: XlsxLoadLimits;
 	/** How long the calculation may run before it stops. */
 	timeLimitMs: number;
 }
@@ -42,10 +38,7 @@ export type CalculateResponse =
 	| { kind: 'stopped'; reason: CalculationStop }
 	| { kind: 'error'; message: string };
 
-export interface OpenOptions {
-	fileName?: string;
-	password?: string;
-	limits?: XlsxLoadLimits;
+export interface OpenOptions extends WorkbookReadOptions {
 	/** The editor will calculate after preparing the workbook, with host providers on the page. */
 	deferCalculation?: boolean;
 }

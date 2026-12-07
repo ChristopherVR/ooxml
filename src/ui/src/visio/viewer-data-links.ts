@@ -68,11 +68,14 @@ export class ViewerDataLinks {
 		this.render(this.controller.state);
 	}
 	show(id?: string): void {
+		this.selectRecordset(id, true);
+	}
+	selectRecordset(id: string | undefined, reveal: boolean): void {
 		if (id !== undefined && id !== this.#activeId) {
 			this.#activeId = id;
 			this.#selected.clear();
 		}
-		this.pane.hidden = false;
+		if (reveal) this.pane.hidden = false;
 		this.render(this.controller.state);
 	}
 	#link(shapeIds: readonly string[], rowIds: readonly string[], pageId: string): void {

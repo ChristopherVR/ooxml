@@ -8,7 +8,10 @@ import { documentStats } from 'ooxml-core/docx';
 import { localizeElement } from './localization';
 import { EMPTY_WORD_CUSTOMIZATION, resolveWordCustomization } from './customization';
 
-afterEach(() => (document.body.innerHTML = ''));
+afterEach(() => {
+	document.body.innerHTML = '';
+	localStorage.removeItem('ooxml.docx.recipientCsvDelimiter');
+});
 
 function setup(overrides: Partial<BackstageHandlers> = {}) {
 	const model = createDocument();
@@ -211,6 +214,7 @@ describe('File backstage', () => {
 			'Display',
 			'Proofing',
 			'Save',
+			'Data',
 			'Language',
 			'Accessibility',
 			'Advanced',
@@ -242,6 +246,22 @@ describe('File backstage', () => {
 			['author', 'Bea'],
 		]);
 		expect(dialog.open).toBe(false);
+	});
+
+	it('remembers the selected CSV field separator when Word Options reopens', () => {
+		const { backstage } = setup();
+		const dialog = backstage.optionsDialog as OptionsDialog;
+		const open = () => {
+			backstage.open('options');
+			dialog.category = 'data';
+			return field<HTMLSelectElement>(dialog, 'recipientCsvDelimiter');
+		};
+		const separator = open();
+		expect(separator.value).toBe('auto');
+		separator.value = ';';
+		separator.dispatchEvent(new Event('change'));
+		dialog.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="ok"]')!.click();
+		expect(open().value).toBe(';');
 	});
 
 	it('Options offers only the display settings the editor reports, and marks the rest', () => {

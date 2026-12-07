@@ -14,6 +14,12 @@ test('merge a local CSV through the ribbon, preview and print it, and reopen the
 	const command = (name: string) => ribbon.getByRole('button', { name, exact: true });
 	const modal = editor.locator('.dve-mailings-dialog');
 	const button = (name: string) => modal.getByRole('button', { name, exact: true });
+	await ribbon.getByRole('button', { name: 'File', exact: true }).click();
+	await editor.getByRole('button', { name: 'Options', exact: true }).click();
+	const options = editor.locator('office-ui-options-dialog');
+	await options.getByRole('tab', { name: 'Data', exact: true }).click();
+	await options.getByRole('combobox', { name: 'CSV field separator' }).selectOption(',');
+	await options.getByRole('button', { name: 'OK', exact: true }).click();
 	await ribbon.getByRole('tab', { name: 'Mailings' }).click();
 	await expect(command('Preview Results')).toBeDisabled();
 	await expect(command('Envelopes')).toBeEnabled();
@@ -34,7 +40,7 @@ test('merge a local CSV through the ribbon, preview and print it, and reopen the
 	).setFiles({
 		name: 'recipients.csv',
 		mimeType: 'text/csv',
-		buffer: Buffer.from('Name,Group\nZoe,Current\nAna,Former\nCal,Current'),
+		buffer: Buffer.from('Name,Group;status\nZoe,Current;A\nAna,Former;B\nCal,Current;A'),
 	});
 	await parser;
 	await expect(command('Insert Merge Field')).toBeEnabled();

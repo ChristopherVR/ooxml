@@ -6,6 +6,7 @@ import {
 	type MailMergeRecord,
 	type MailMergeValue,
 } from 'ooxml-core/docx/mail-merge';
+import type { RecipientCsvDelimiter } from './recipient-preferences';
 
 /**
  * What the editor accepts from one recipient source. Delimited text is read in 1 MiB slices and
@@ -43,7 +44,10 @@ export async function* fileTextChunks(file: Blob, size = CHUNK_BYTES): AsyncGene
 	if (rest) yield rest;
 }
 
-export async function readRecipientFile(file: File): Promise<MailMergeData> {
+export async function readRecipientFile(
+	file: File,
+	csvDelimiter: RecipientCsvDelimiter = 'auto',
+): Promise<MailMergeData> {
 	const name = file.name.toLowerCase();
 	if (name.endsWith('.xlsx')) {
 		if (file.size > RECIPIENT_LIMITS.workbookBytes)
@@ -64,10 +68,11 @@ export async function readRecipientFile(file: File): Promise<MailMergeData> {
 	if (name.endsWith('.csv') || name.endsWith('.tsv')) {
 		if (file.size > RECIPIENT_LIMITS.delimitedBytes)
 			throw new RangeError('Recipient file exceeds 32 MiB.');
+		const delimiter = name.endsWith('.tsv') ? '\t' : csvDelimiter;
 		return checkedFields(
 			await mailMergeDelimitedChunks(() => fileTextChunks(file), {
 				dataLimits: DATA_LIMITS,
-				...(name.endsWith('.tsv') && { delimiter: '\t' }),
+				...(delimiter === 'auto' ? {} : { delimiter }),
 			}).read(),
 		);
 	}

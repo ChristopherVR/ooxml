@@ -666,6 +666,10 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   shapes, Excel's Error Checking rules in `ooxml.xlsx.errorCheckingRules`), including the Trust
   Center font-download choice (`ooxml.docx.allowFontDownloads`, `ooxml.xlsx.allowFontDownloads`,
   and `allowFontDownloads` in Visio's `ooxml-visio-options`).
+- **Data options:** File > Options > Data keeps Excel's CSV conversion and warning switches in
+  `ooxml.xlsx.csvImport` and Word's mail merge CSV separator in `ooxml.docx.recipientCsvDelimiter`.
+  Visio remembers whether to open the External Data window after import in `ooxml-visio-options`.
+  Reset all options restores the defaults. These preferences contain no file or imported data.
 - **Visio AutoRecover:** off by default. When the reader turns on File > Options > Save >
   AutoRecover, a drawing with unsaved changes is copied, as the bytes of the `.vsdx` it would
   save, with its file name and the time, to IndexedDB (`ooxml-visio-recovery`, store `drawings`)

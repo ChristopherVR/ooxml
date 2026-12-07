@@ -5,10 +5,38 @@ import type { GetDataResult } from 'ooxml-core/xlsx/load';
 import { target } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { pickFile } from '../file-commands';
+import { csvImportOptions } from '../csv-preferences';
 import { field, select } from './fields';
 import { showDialog } from './frame';
 
 const ACCEPT = { text: '.csv,.tsv,.txt', workbook: '.xlsx,.xlsm,.xlsb,.xls' } as const;
+
+function showConversionWarnings(ctx: EditorContext, warnings: readonly string[]): void {
+	const doc = ctx.host.ownerDocument;
+	const list = doc.createElement('ul');
+	list.className = 'xve-checklist';
+	const shown = warnings.slice(0, 20);
+	for (const warning of shown) {
+		const item = doc.createElement('li');
+		item.textContent = warning;
+		list.append(item);
+	}
+	const body: HTMLElement[] = [list];
+	if (shown.length < warnings.length) {
+		const more = doc.createElement('p');
+		more.textContent = ctx.t('Showing {shown} of {count} conversion warnings.', {
+			shown: shown.length,
+			count: warnings.length,
+		});
+		body.push(more);
+	}
+	void showDialog(ctx, {
+		name: 'csv-conversions',
+		heading: 'CSV conversion warnings',
+		body,
+		okLabel: null,
+	});
+}
 
 export async function openGetData(
 	ctx: EditorContext,
@@ -21,7 +49,10 @@ export async function openGetData(
 	if (!file) return undefined;
 	try {
 		const { loadWorkbook, importAsTable } = await import('ooxml-core/xlsx/load');
-		const source = await loadWorkbook(file.bytes, { fileName: file.name });
+		const source = await loadWorkbook(file.bytes, {
+			fileName: file.name,
+			csv: csvImportOptions(),
+		});
 		let sheet: number | undefined;
 		const named = source.sheets.filter((s) => s.rows.size > 0);
 		if (kind === 'workbook' && named.length > 1) {
@@ -41,6 +72,7 @@ export async function openGetData(
 			if (chosen === undefined) return undefined;
 			sheet = chosen;
 		}
+		if (target(ctx)?.session !== t.session) return undefined;
 		const result: GetDataResult = importAsTable(
 			t.session,
 			source,
@@ -57,6 +89,8 @@ export async function openGetData(
 			),
 			result.truncated ? 'warning' : 'info',
 		);
+		if (source.format === 'csv' && source.warnings.length)
+			showConversionWarnings(ctx, source.warnings);
 	} catch (error) {
 		const { GetDataError } = await import('ooxml-core/xlsx/load');
 		const message =

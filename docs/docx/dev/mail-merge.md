@@ -11,8 +11,9 @@ separate session. Without a handler the editor downloads it.
 
 The editor reads a local CSV or TSV file in 1 MiB slices with an incremental parser
 (`mailMergeDelimitedChunks`), so the file text is never held whole, and builds each record as
-its row completes. Records are kept in memory once read, so every source (local files and the
-host's provider) is bounded: at most 100,000 records, 255 fields, 4 million values in all
+its row completes. **File > Options > Data** lets readers choose automatic detection, comma,
+semicolon or tab for CSV recipient files. TSV files use tabs. Records are kept in memory once read,
+so every source (local files and the host's provider) is bounded: at most 100,000 records, 255 fields, 4 million values in all
 (for example 100,000 records of 40 fields), 16,384 characters per value and 32 Mi characters of
 values in all. A delimited file may be up to 32 MiB. An `.xlsx` workbook is a zip package that
 has to be in memory to be read, so it is capped at 20 MiB, its rows are then read one at a time.

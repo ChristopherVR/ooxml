@@ -3,7 +3,7 @@ import { parseVsdx } from 'ooxml-core/visio';
 import type { VisioViewerElement } from 'ooxml-ui/visio';
 import { createVsdxFixture } from './fixture.mjs';
 import { openDemo } from './demo-page';
-import { taskPane } from './ribbon';
+import { fileBackstage, taskPane } from './ribbon';
 
 test('Data tab imports a CSV, links a dragged row, refreshes it and adds data graphics', async ({
 	page,
@@ -29,10 +29,18 @@ test('Data tab imports a CSV, links a dragged row, refreshes it and adds data gr
 	});
 	await expect(page.locator('#file-name')).toHaveText('Data.vsdx');
 	await expect(viewer.locator('svg.paper')).toContainText('Data target');
+	await fileBackstage(viewer, 'options');
+	const options = viewer.locator('office-ui-options-dialog');
+	await options.getByRole('tab', { name: 'Data', exact: true }).click();
+	await options.getByLabel('Open the External Data window after import').uncheck();
+	await options.getByRole('button', { name: 'OK', exact: true }).click();
 	await viewer.getByRole('tab', { name: 'Data', exact: true }).click();
 	await expect(viewer.locator('[command="refresh-all"] button')).toBeDisabled();
 	await viewer.locator('[command="quick-import"] button').click();
 	const pane = viewer.locator('.external-data');
+	await expect(viewer.locator('[data-status]')).toHaveText(/^Imported 2 rows/);
+	await expect(pane).toBeHidden();
+	await viewer.getByRole('checkbox', { name: 'External Data Window', exact: true }).click();
 	await expect(pane).toBeVisible();
 	await expect(pane.locator('tbody tr')).toHaveText(['Import test20', 'Other80']);
 	const shape = viewer.locator('svg.paper [data-shape-id="1"]');

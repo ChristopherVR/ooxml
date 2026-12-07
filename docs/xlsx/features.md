@@ -21,6 +21,12 @@ The browser tests (`e2e/xlsx/*.spec.ts`) cover opening `.xlsx`, `.xls` and `.csv
 | `.ods`, `.fods`    | yes  | `.ods`     | Cells, formulas, styles, merges, notes and names; charts, validation and conditional formats are dropped with a notice, and a save lists the other features it cannot hold.                                                  |
 | `.xlsb`            | yes  | as `.xlsx` | Cells, formulas, styles, merges, sizes, names, links and notes; validation, conditional formats, tables and drawings are dropped with a notice.                                                                              |
 
+Under **File > Options > Data**, choose whether Excel converts leading zeros, long numbers,
+scientific notation and compact dates when opening a text or CSV file or using **Data > Get Data >
+From Text/CSV**. Each conversion starts on. Turn one off to keep matching values as text. The
+warning switch controls conversion warnings in File > Info for opened files and in the warning
+dialog for Get Data imports.
+
 ## Ribbon authoring
 
 Insert offers preset shapes, editable text boxes, legacy notes and direct editing of header and

@@ -12,6 +12,12 @@ import {
 import { renderCustomizeRibbon } from './backstage-customize';
 import { trustCategory } from './backstage-trust';
 import type { BackstageHandlers } from './backstage-pages';
+import {
+	DEFAULT_RECIPIENT_DELIMITER,
+	RECIPIENT_DELIMITERS,
+	readRecipientDelimiter,
+	writeRecipientDelimiter,
+} from './mailings/recipient-preferences';
 
 export interface BackstageOptions {
 	locale: string;
@@ -139,6 +145,28 @@ function wordCategories(
 			: unavailableCategory(context, 'proofing'),
 		unavailableCategory(context, 'save'),
 		{
+			id: 'data',
+			label: t('Data'),
+			description: t('Choose how Word reads CSV recipient lists for mail merge.'),
+			sections: [
+				{
+					id: 'mail-merge',
+					title: t('Mail Merge'),
+					controls: [
+						{
+							kind: 'select',
+							key: 'recipientCsvDelimiter',
+							label: t('CSV field separator'),
+							choices: RECIPIENT_DELIMITERS.map(({ value, label }) => ({
+								value,
+								label: t(label),
+							})),
+						},
+					],
+				},
+			],
+		},
+		{
 			id: 'language',
 			label: t('Language'),
 			description: t('Set the Office Language Preferences.'),
@@ -190,6 +218,7 @@ function dialogValues(current: BackstageOptions): OfficeOptionValues {
 		locale: current.locale,
 		theme: current.theme === 'light' || current.theme === 'dark' ? current.theme : 'auto',
 		author: current.author,
+		recipientCsvDelimiter: readRecipientDelimiter(),
 	};
 	for (const key of BOOLEAN_KEYS) {
 		const value = current[key];
@@ -225,6 +254,7 @@ export function createWordOptions(
 		// downloads off (a download setting the host decides is not the reader's to reset).
 		element.defaults = {
 			theme: 'auto',
+			recipientCsvDelimiter: DEFAULT_RECIPIENT_DELIMITER,
 			...Object.fromEntries(
 				BOOLEAN_KEYS.filter(
 					(key) =>
@@ -239,6 +269,8 @@ export function createWordOptions(
 			event as CustomEvent<{ values: OfficeOptionValues; changed: string[] }>
 		).detail;
 		for (const key of KEYS) if (changed.includes(key)) handlers.setOption(key, String(values[key]));
+		if (changed.includes('recipientCsvDelimiter'))
+			writeRecipientDelimiter(values.recipientCsvDelimiter);
 		build();
 	});
 	element.addEventListener('office-options-cancel', () => {

@@ -28,6 +28,7 @@ type Run = (action: () => Promise<void>, success: string) => void;
 export class ViewerDataSources {
 	readonly picker: DataFilePicker;
 	readonly importer: InsertDialog;
+	showExternalDataAfterImport = true;
 	#sources = new Map<
 		string,
 		{ name: string; handle?: DataFileHandle; options: DataSourceOptions }
@@ -49,7 +50,7 @@ export class ViewerDataSources {
 		const state = this.controller.state;
 		return state.document?.pages[state.pageIndex];
 	}
-	async import(custom: boolean): Promise<void> {
+	async import(mode: 'quick' | 'custom' | 'link'): Promise<void> {
 		const picked = await this.picker.pick();
 		if (!picked) return;
 		let workbook;
@@ -61,8 +62,10 @@ export class ViewerDataSources {
 			);
 		}
 		const name = picked.file.name.slice(0, 255);
-		if (!custom)
-			return this.#importTable(picked, workbook, { sheet: 0, range: '', header: true }, name);
+		if (mode !== 'custom')
+			return this.#importTable(picked, workbook, { sheet: 0, range: '', header: true }, name, {
+				reveal: mode === 'link' || this.showExternalDataAfterImport,
+			});
 		this.#pendingImport = { picked, workbook };
 		(this.importer.fields.get('name') as HTMLInputElement).value = name;
 		this.importer.choices(
@@ -99,14 +102,17 @@ export class ViewerDataSources {
 		}
 		this.importer.dialog.close();
 		this.#pendingImport = undefined;
-		await this.#importTable(pending.picked, pending.workbook, options, name, key);
+		await this.#importTable(pending.picked, pending.workbook, options, name, { key });
 	}
 	async #importTable(
 		picked: PickedFile,
 		workbook: Awaited<ReturnType<typeof readWorkbook>>,
 		options: DataSourceOptions,
 		name: string,
-		key = '',
+		{
+			key = '',
+			reveal = this.showExternalDataAfterImport,
+		}: { key?: string; reveal?: boolean } = {},
 	): Promise<void> {
 		const page = this.#page();
 		if (!page) return;
@@ -126,34 +132,40 @@ export class ViewerDataSources {
 		const before = new Set(
 			(this.controller.state.document?.dataRecordsets ?? []).map((set) => set.id),
 		);
-		this.run(async () => {
-			await this.controller.applyEdits([
-				{
-					type: 'import-data-recordset',
-					pageId: page.id,
-					name,
-					...table,
-					// Saved as the recordset's data connection, command and primary key.
-					source: {
-						kind: csv ? 'csv' : 'workbook',
-						fileName: picked.file.name,
-						...(csv ? {} : { sheet: workbook.sheets[options.sheet]?.name ?? 'Sheet1' }),
-						...(range ? { range } : {}),
+		const summary = `Imported ${table.rows.length} rows from ${picked.file.name}.`;
+		this.run(
+			async () => {
+				await this.controller.applyEdits([
+					{
+						type: 'import-data-recordset',
+						pageId: page.id,
+						name,
+						...table,
+						// Saved as the recordset's data connection, command and primary key.
+						source: {
+							kind: csv ? 'csv' : 'workbook',
+							fileName: picked.file.name,
+							...(csv ? {} : { sheet: workbook.sheets[options.sheet]?.name ?? 'Sheet1' }),
+							...(range ? { range } : {}),
+						},
+						...(column ? { primaryKey: column.name } : {}),
 					},
-					...(column ? { primaryKey: column.name } : {}),
-				},
-			]);
-			const added = (this.controller.state.document?.dataRecordsets ?? []).find(
-				(set) => !before.has(set.id),
-			);
-			if (!added) return;
-			this.#sources.set(added.id, {
-				name: picked.file.name,
-				options,
-				...(picked.handle ? { handle: picked.handle } : {}),
-			});
-			this.links.show(added.id);
-		}, `Imported ${table.rows.length} rows from ${picked.file.name}. Drag a row onto a shape to link it.`);
+				]);
+				const added = (this.controller.state.document?.dataRecordsets ?? []).find(
+					(set) => !before.has(set.id),
+				);
+				if (!added) return;
+				this.#sources.set(added.id, {
+					name: picked.file.name,
+					options,
+					...(picked.handle ? { handle: picked.handle } : {}),
+				});
+				this.links.selectRecordset(added.id, reveal);
+			},
+			reveal || !this.links.pane.hidden
+				? summary + ' Drag a row onto a shape to link it.'
+				: summary,
+		);
 	}
 	async refresh(): Promise<void> {
 		const sets = this.controller.state.document?.dataRecordsets ?? [];

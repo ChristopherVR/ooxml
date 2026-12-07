@@ -57,6 +57,8 @@ export interface VisioBehaviour extends TabSettings, QuickAccessSettings {
 	displayLanguage: VisioLocale | '';
 	/** The browser's spell checker underlines mistakes in the in-place text editor. */
 	checkSpelling: boolean;
+	/** Open the External Data window after Quick Import or Custom Import. */
+	showExternalDataAfterImport: boolean;
 	/** Keep a copy of a drawing with unsaved changes in this browser (off unless chosen). */
 	autoRecover: boolean;
 	/** Minutes between AutoRecover copies. */
@@ -83,6 +85,7 @@ export const DEFAULT_BEHAVIOUR: Readonly<VisioBehaviour> = {
 	autoSizeText: true,
 	displayLanguage: '',
 	checkSpelling: true,
+	showExternalDataAfterImport: true,
 	autoRecover: false,
 	autoRecoverMinutes: 10,
 	allowFontDownloads: FONT_DOWNLOADS_DEFAULT,

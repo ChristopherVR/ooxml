@@ -118,6 +118,9 @@ export class ViewerCommands {
 	#swimlanes: ViewerSwimlanes;
 	#orgChart: ViewerOrgChart;
 	#data: ViewerData;
+	set showExternalDataAfterImport(value: boolean) {
+		this.#data.sources.showExternalDataAfterImport = value;
+	}
 	readonly layoutCommands: ViewerLayoutCommands;
 	#textFeatures: ViewerTextFeatures;
 	readonly #targets: RibbonTargets;

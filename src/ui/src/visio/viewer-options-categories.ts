@@ -15,13 +15,35 @@ import {
 	QUICK_ACCESS_COMMANDS,
 } from './viewer-behaviour';
 import { visioTrustCategory } from './viewer-options-trust';
-import type { VisioLocale } from './ribbon-locale';
+import { translateRibbonText, type VisioLocale } from './ribbon-locale';
 
 export { MAX_UNDO_LEVELS };
 
 const visio: OptionsContext = { product: 'Visio', t: (text) => text };
 const disabled = (reason: string) => ({ disabled: `Not available. ${reason}` });
 const BROWSER_SPELLING = "Your browser's spell checker decides this.";
+
+function dataCategory(locale: VisioLocale = 'en'): OfficeOptionCategory {
+	const t = (text: string) => translateRibbonText(locale, text);
+	return {
+		id: 'data',
+		label: t('Data'),
+		sections: [
+			{
+				id: 'data-import',
+				title: t('External Data Window'),
+				controls: [
+					{
+						kind: 'toggle',
+						key: 'showExternalDataAfterImport',
+						label: t('Open the External Data window after import'),
+						info: t('Applies to Quick Import and Custom Import.'),
+					},
+				],
+			},
+		],
+	};
+}
 
 /** Office's User Interface options, with the ones this viewer honours switched on. */
 function visioUserInterface(): OfficeOptionSection {
@@ -136,6 +158,7 @@ export const VISIO_OPTION_CATEGORIES: readonly OfficeOptionCategory[] = [
 			},
 		],
 	},
+	dataCategory(),
 	{
 		id: 'save',
 		label: 'Save',
@@ -266,7 +289,9 @@ export function visioOptionCategories(
 	locale: VisioLocale,
 	fontDownloadsLocked?: boolean,
 ): readonly OfficeOptionCategory[] {
-	return VISIO_OPTION_CATEGORIES.map((category) =>
-		category.id === 'trust' ? visioTrustCategory(locale, fontDownloadsLocked) : category,
-	);
+	return VISIO_OPTION_CATEGORIES.map((category) => {
+		if (category.id === 'trust') return visioTrustCategory(locale, fontDownloadsLocked);
+		if (category.id === 'data') return dataCategory(locale);
+		return category;
+	});
 }

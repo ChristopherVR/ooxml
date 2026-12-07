@@ -362,6 +362,8 @@ The elements render and edit locally and collect no analytics or telemetry. Code
 
 Screenshots and screen recordings use the browser's own picker and stay in memory until inserted. Small preferences (such as the Trust Center font choice and Word's default wrap mode) are kept in localStorage, and Visio's AutoRecover copies, once the reader turns it on, in IndexedDB (`ooxml-visio-recovery`) unless the host's `storage` takes them. Every request and stored item is listed in [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md).
 
+The Word, Excel and Visio Data options keep only the selected preferences in localStorage.
+
 ## Browser support
 
 - The last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/browser-support.md)).

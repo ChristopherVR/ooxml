@@ -4,6 +4,7 @@ import { createWorkbook } from 'ooxml-core/xlsx';
 import { createBackstage, type BackstageHost, type EditorOptions } from './index';
 import { loadEditorStrings, registerRibbonTabs, resetRibbonTabs } from 'ooxml-core/xlsx/ui';
 import { shellFixture, spyCommand } from '../test-support/shell';
+import { readCsvPreferences } from '../csv-preferences';
 
 function setup(workbook = createWorkbook(), extra: Partial<EditorOptions> = {}) {
 	const { core } = shellFixture(workbook);
@@ -49,7 +50,10 @@ const button = (root: HTMLElement, text: string) =>
 		(b) => b.textContent?.trim() === text,
 	)!;
 
-afterEach(() => resetRibbonTabs());
+afterEach(() => {
+	resetRibbonTabs();
+	localStorage.removeItem('ooxml.xlsx.csvImport');
+});
 
 describe('File backstage', () => {
 	it('shows Info with properties, the xls compatibility note and the loader warnings', () => {
@@ -177,9 +181,8 @@ describe('File backstage', () => {
 			'Trust Center',
 		]);
 		dialog.category = 'data';
-		expect(dialog.shadowRoot!.querySelector('.unavailable')!.textContent).toContain(
-			'Not available yet',
-		);
+		expect(dialogField<HTMLInputElement>(dialog, 'leadingZeros').checked).toBe(true);
+		expect(dialogField<HTMLInputElement>(dialog, 'reportConversions').checked).toBe(true);
 		dialog.category = 'formulas';
 		expect(dialogField<HTMLInputElement>(dialog, 'r1c1').disabled).toBe(false);
 	});
@@ -194,6 +197,26 @@ describe('File backstage', () => {
 		toggle.click();
 		dialogAction(dialog, 'ok').click();
 		expect(calls).toContainEqual(['option', 'r1c1', true]);
+	});
+
+	it('saves CSV preferences on OK, discards Cancel and resets them to the defaults', () => {
+		const { backstage } = setup();
+		const dialog = backstage.optionsDialog as OptionsDialog;
+		const open = () => {
+			backstage.open('options');
+			dialog.category = 'data';
+			return dialogField<HTMLInputElement>(dialog, 'leadingZeros');
+		};
+		open().click();
+		dialogAction(dialog, 'cancel').click();
+		expect(readCsvPreferences().leadingZeros).toBe(true);
+		open().click();
+		dialogAction(dialog, 'ok').click();
+		expect(open().checked).toBe(false);
+		dialogAction(dialog, 'reset').click();
+		expect(dialogField<HTMLInputElement>(dialog, 'leadingZeros').checked).toBe(true);
+		dialogAction(dialog, 'ok').click();
+		expect(readCsvPreferences().leadingZeros).toBe(true);
 	});
 
 	it('resets the Excel options to their defaults from Reset all options', () => {

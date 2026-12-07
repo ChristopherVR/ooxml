@@ -18,6 +18,8 @@ export const zhCNText: Readonly<Record<string, string>> = {
 	'Font Size': '字号',
 	'Shape Data Window': '“形状数据”窗口',
 	'External Data Window': '“外部数据”窗口',
+	'Open the External Data window after import': '导入后打开“外部数据”窗口',
+	'Applies to Quick Import and Custom Import.': '适用于快速导入和自定义导入。',
 	'Data Graphic Fields': '数据图形字段',
 	'Issues Window': '“问题”窗口',
 	Ruler: '标尺',

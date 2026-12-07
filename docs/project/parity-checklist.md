@@ -1086,6 +1086,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       offers From Text/CSV and From Workbook, and lists the others as off with the reason);
       Queries & Connections is a dialog rather than a task pane. Refresh All, Queries &
       Connections and Edit Links are present (see the connections item above).
+- [x] **P1** File > Options > Data sets CSV automatic conversion and warning preferences for
+      File > Open and Data > Get Data > From Text/CSV (`e2e/xlsx/data-connections.spec.ts`).
 - [x] **P2** Review > Notes (New, Edit, Delete, Previous, Next, Show/Hide, Show All, Convert to
       Comments), Review > Check Accessibility (inspection pane with go-to and fixes), host-provided
       Spelling (F7), Thesaurus and Translate (disabled with a reason without a provider), File >

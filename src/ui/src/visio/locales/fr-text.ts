@@ -19,6 +19,10 @@ export const frText: Readonly<Record<string, string>> = {
 	'Font Size': 'Taille de police',
 	'Shape Data Window': 'Fenêtre Données de forme',
 	'External Data Window': 'Fenêtre Données externes',
+	'Open the External Data window after import':
+		'Ouvrir la fenêtre Données externes après l’importation',
+	'Applies to Quick Import and Custom Import.':
+		'S’applique à l’importation rapide et à l’importation personnalisée.',
 	'Data Graphic Fields': 'Champs des graphiques de données',
 	'Issues Window': 'Fenêtre Problèmes',
 	Ruler: 'Règle',

@@ -145,11 +145,11 @@ export class ViewerData {
 			);
 		if (command === 'link-data') {
 			this.links.show();
-			if (!state.document?.dataRecordsets?.length) void this.sources.import(false);
+			if (!state.document?.dataRecordsets?.length) void this.sources.import('link');
 			return;
 		}
 		if (command === 'quick-import' || command === 'custom-import')
-			return void this.sources.import(command === 'custom-import');
+			return void this.sources.import(command === 'custom-import' ? 'custom' : 'quick');
 		if (command === 'refresh') return void this.sources.refresh();
 		const page = this.#page();
 		if (!page) return;

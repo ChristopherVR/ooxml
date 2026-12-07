@@ -1112,6 +1112,7 @@ export class VisioViewerElement extends BaseElement {
 			void this.#refreshWebfonts();
 		}
 		this.controller.undoLevels = behaviour.undoLevels;
+		this.#commands.showExternalDataAfterImport = behaviour.showExternalDataAfterImport;
 		this.#edit.spellcheck = behaviour.checkSpelling;
 		this.#edit.autoSize = behaviour.autoSizeText;
 		this.#mini.enabled = behaviour.miniToolbar;

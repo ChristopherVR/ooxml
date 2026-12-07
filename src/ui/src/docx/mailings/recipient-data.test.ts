@@ -5,6 +5,8 @@ import {
 	RECIPIENT_LIMITS,
 	snapshotRecipients,
 } from './recipient-data';
+import { readLocalRecipients } from './recipient-file';
+import { writeRecipientDelimiter } from './recipient-preferences';
 
 async function collect(chunks: AsyncIterable<string>): Promise<string[]> {
 	const out: string[] = [];
@@ -30,6 +32,20 @@ describe('local recipient files', () => {
 		expect(data.fields).toEqual(['Name', 'Postal']);
 		expect(data.records).toHaveLength(5_000);
 		expect(data.records[4_999]).toEqual({ Name: 'Person 4999', Postal: '04999' });
+	});
+
+	it('uses the saved separator for CSV recipient files and keeps TSV tab-delimited', async () => {
+		writeRecipientDelimiter(',');
+		try {
+			const csv = new File(['Name,Note;code\nAda,Team;A\n'], 'recipients.csv');
+			expect((await readLocalRecipients(csv)).records).toEqual([
+				{ Name: 'Ada', 'Note;code': 'Team;A' },
+			]);
+			const tsv = new File(['Name\tPostal\nAda\t00123\n'], 'recipients.tsv');
+			expect((await readLocalRecipients(tsv)).records).toEqual([{ Name: 'Ada', Postal: '00123' }]);
+		} finally {
+			localStorage.removeItem('ooxml.docx.recipientCsvDelimiter');
+		}
 	});
 
 	it('refuses files and lists over the documented caps', async () => {

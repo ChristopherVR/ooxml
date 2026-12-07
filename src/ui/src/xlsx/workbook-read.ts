@@ -5,11 +5,13 @@
 // (also a zip) for one, goes to the format loader, which reads it (the .xlsb reader is a further
 // lazy chunk) or says why it cannot.
 import { loadXlsx, type Workbook, type XlsxLoadLimits } from 'ooxml-core/xlsx';
+import type { CsvImportOptions } from 'ooxml-core/xlsx/load';
 
 export interface WorkbookReadOptions {
 	fileName?: string;
 	password?: string;
 	limits?: XlsxLoadLimits;
+	csv?: CsvImportOptions;
 }
 
 const lowerName = (name: string) => name.replace(/^\//, '').toLowerCase();
@@ -25,6 +27,7 @@ export const loadOptions = (options: WorkbookReadOptions) => ({
 	...(options.fileName === undefined ? {} : { fileName: options.fileName }),
 	...(options.password === undefined ? {} : { password: options.password }),
 	...(options.limits === undefined ? {} : { limits: options.limits }),
+	...(options.csv === undefined ? {} : { csv: options.csv }),
 });
 
 /** Reads any supported spreadsheet file, as `loadWorkbook` of `ooxml-core/xlsx/load` does. */

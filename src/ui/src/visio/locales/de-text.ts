@@ -19,6 +19,9 @@ export const deText: Readonly<Record<string, string>> = {
 	'Font Size': 'Schriftgrad',
 	'Shape Data Window': 'Fenster „Formdaten“',
 	'External Data Window': 'Fenster „Externe Daten“',
+	'Open the External Data window after import': 'Fenster „Externe Daten“ nach dem Import öffnen',
+	'Applies to Quick Import and Custom Import.':
+		'Gilt für den Schnellimport und den benutzerdefinierten Import.',
 	'Data Graphic Fields': 'Datengrafikfelder',
 	'Issues Window': 'Fenster „Probleme“',
 	Ruler: 'Lineal',

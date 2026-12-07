@@ -30,6 +30,7 @@ import { createWorkbookOpener, type WorkbookOpener } from './workbook-opener';
 import { saveProgressLabel } from '../files/save-progress-label';
 import { hostFontsSettled } from '../fonts/font-set-events';
 import { prepareChartPainter } from './grid/chart-painter';
+import { csvImportOptions } from './csv-preferences';
 
 /** Chrome callbacks the file actions report to (title bar save state, backstage). */
 export interface FileChrome {
@@ -79,6 +80,7 @@ export async function loadInto(
 ): Promise<void> {
 	const generation = ++core.loadGeneration;
 	const limits = core.limits && { ...core.limits };
+	const csv = csvImportOptions();
 	core.loading = true;
 	core.requestRender();
 	try {
@@ -93,6 +95,7 @@ export async function loadInto(
 			try {
 				({ workbook, calculationStopped } = await openWorkbook(bytes, {
 					deferCalculation,
+					csv,
 					...(limits === undefined ? {} : { limits }),
 					...(fileName ? { fileName } : {}),
 					...(password === undefined ? {} : { password }),

@@ -1,11 +1,13 @@
 import { readRecipientFile } from './recipient-data';
+import type { RecipientReadRequest } from './recipient-file';
 
 self.addEventListener(
 	'message',
-	(event: MessageEvent<File>) => {
+	(event: MessageEvent<RecipientReadRequest>) => {
 		// Only the page that created this worker may send it files.
 		if (event.origin && event.origin !== self.location.origin) return;
-		void readRecipientFile(event.data).then(
+		const { file, delimiter } = event.data;
+		void readRecipientFile(file, delimiter).then(
 			(data) => self.postMessage(data),
 			() => self.postMessage(null),
 		);

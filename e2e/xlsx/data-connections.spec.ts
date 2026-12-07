@@ -136,18 +136,30 @@ for (const framework of FRAMEWORKS) {
 	test(`${framework}: Get Data from Text/CSV adds a sheet with a table`, async ({ page }) => {
 		const errors = pageErrors(page);
 		await openFixture(page, framework, 'excel-connection-text-query.xlsx');
+		await editor(page).getByRole('button', { name: 'File', exact: true }).click();
+		await editor(page).getByRole('button', { name: 'Options', exact: true }).click();
+		const options = editor(page).locator('office-ui-options-dialog');
+		await options.getByRole('tab', { name: 'Data', exact: true }).click();
+		await options.getByRole('checkbox', { name: /Remove leading zeros/ }).uncheck();
+		await options.getByRole('button', { name: 'OK', exact: true }).click();
 		await ribbon(page).getByRole('tab', { name: 'Data', exact: true }).click();
 		await clickRibbonControl(page, ribbon(page).getByRole('button', { name: 'Get Data' }));
 		const chooser = page.waitForEvent('filechooser');
 		await page.getByRole('menuitem', { name: 'From Text/CSV' }).click();
-		(await chooser).setFiles({
+		await (
+			await chooser
+		).setFiles({
 			name: 'stock.csv',
 			mimeType: 'text/csv',
-			buffer: Buffer.from('Item,Qty\nBolt,10\nNut,20\n'),
+			buffer: Buffer.from('Item,Qty\n00123,1234567890123456789\nNut,20\n'),
 		});
+		const warnings = dialog(page, 'csv-conversions');
+		await expect(warnings).toContainText('lost digits');
+		await expect(warnings).not.toContainText('lost its leading zeros');
+		await warnings.getByRole('button', { name: 'Close', exact: true }).last().click();
 		await expect(sheetTabs(page).getByText('stock', { exact: true })).toBeVisible();
 		await goToCell(page, 'A2');
-		await expect.poll(() => formulaBarValue(page)).toBe('Bolt');
+		await expect.poll(() => formulaBarValue(page)).toBe("'00123");
 		// Other sources are listed but off, with the reason.
 		await clickRibbonControl(page, ribbon(page).getByRole('button', { name: 'Get Data' }));
 		const web = page.getByRole('menuitem', { name: 'From Web' });

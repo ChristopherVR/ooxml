@@ -39,6 +39,33 @@ async function setup() {
 	return { ...view, q, field, dialogButton, data, pane, choose, shape };
 }
 
+it('imports external data without opening the window when the option is off', async () => {
+	const view = await setup();
+	view.commands.showExternalDataAfterImport = false;
+	await view.choose(csv('Name,Load\nServer,20\n'));
+	view.data({ type: 'data', command: 'quick-import' });
+	await vi.waitFor(() => expect(view.controller.state.document?.dataRecordsets).toHaveLength(1));
+	await view.done();
+	expect(view.pane().hidden).toBe(true);
+	view.data({ type: 'data', command: 'external-data-window' });
+	expect(view.pane().hidden).toBe(false);
+	expect(view.pane().querySelector('tbody')?.textContent).toContain('Server');
+	view.dispose();
+});
+
+it('opens the External Data window when Link Data explicitly requests it', async () => {
+	const view = await setup();
+	view.commands.showExternalDataAfterImport = false;
+	await view.choose(csv('Name,Load\nServer,20\n'));
+	view.data({ type: 'data', command: 'link-data' });
+	await vi.waitFor(() =>
+		expect(view.pane().querySelector('tbody')?.textContent).toContain('Server'),
+	);
+	await view.done();
+	expect(view.pane().hidden).toBe(false);
+	view.dispose();
+});
+
 it('defines, edits and deletes Shape Data through the Define Shape Data dialog', async () => {
 	const view = await setup();
 	view.selection();

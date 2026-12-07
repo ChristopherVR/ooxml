@@ -11,10 +11,21 @@ export const options: Record<string, string> = {
 	'R1C1 reference style': 'Style de référence L1C1',
 	'Not available yet. Only A1 references are supported.':
 		'Pas encore disponible. Seules les références A1 sont prises en charge.',
-	'Change settings for importing and analyzing data.':
-		'Modifiez les paramètres d’importation et d’analyse des données.',
-	'Not available yet. Data import and query settings are not supported.':
-		'Pas encore disponible. Les paramètres d’importation et de requête de données ne sont pas pris en charge.',
+	'Choose how Excel reads text and CSV files.':
+		'Choisissez comment Excel lit les fichiers texte et CSV.',
+	'Automatic data conversion': 'Conversion automatique des données',
+	'Turn off a conversion to keep matching values as text.':
+		'Désactivez une conversion pour conserver les valeurs correspondantes sous forme de texte.',
+	'Remove leading zeros from numbers (00123)': 'Supprimer les zéros initiaux des nombres (00123)',
+	'Convert numbers with more than 15 digits': 'Convertir les nombres de plus de 15 chiffres',
+	'Convert scientific notation (123E5)': 'Convertir les nombres en notation scientifique (123E5)',
+	'Convert text such as JAN1 to dates': 'Convertir le texte comme JAN1 en dates',
+	'Report conversions that change imported values':
+		'Signaler les conversions qui modifient les valeurs importées',
+	'CSV conversion warnings': 'Avertissements de conversion CSV',
+	'Showing {shown} of {count} conversion warnings.':
+		'{shown} avertissements de conversion affichés sur {count}.',
+	'Import warnings': 'Avertissements d’importation',
 	// Trust Center (the wording of PowerPoint's, naming Excel).
 	'Help keep your documents safe and secure.':
 		'Assurez la sécurité et la protection de vos documents.',

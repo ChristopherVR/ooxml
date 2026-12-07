@@ -74,6 +74,7 @@ describe('Visio File > Account and Options', () => {
 		expect(tabs).toEqual([
 			'General',
 			'Proofing',
+			'Data',
 			'Save',
 			'Language',
 			'Advanced',
@@ -191,6 +192,17 @@ describe('Visio File > Account and Options', () => {
 			change(ctx, 'ribbon', 'tab-insert', false);
 			expect(tabHidden(ctx, 'insert')).toBe(true);
 			expect(stored()['tab-insert']).toBe(false);
+			ctx.viewer.destroy();
+		});
+
+		it('remembers whether imported data opens the External Data window', () => {
+			const ctx = setup();
+			change(ctx, 'data', 'showExternalDataAfterImport', false);
+			expect(stored().showExternalDataAfterImport).toBe(false);
+			ctx.file().click();
+			ctx.item('options').click();
+			ctx.dialog.shadowRoot!.querySelector<HTMLButtonElement>('[data-category="data"]')!.click();
+			expect(ctx.field('showExternalDataAfterImport').checked).toBe(false);
 			ctx.viewer.destroy();
 		});
 
