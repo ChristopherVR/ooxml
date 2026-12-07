@@ -4,6 +4,7 @@
 import { cellInputText } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { h } from '../grid/dom';
+import { updateCellSpellcheck } from '../proofing-options';
 import { editBridge, type EditState } from 'ooxml-core/xlsx/ui';
 import { createFormulaField, type FormulaField } from '../grid/formula-field';
 import { createFunctionAssist, type FunctionAssist } from '../grid/function-assist';
@@ -85,6 +86,7 @@ export function createFormulaInput(
 		fx.disabled = ro;
 		bar.classList.toggle('xfb-editing', state.editing);
 		if (!state.editing) showCell();
+		updateCellSpellcheck(input, ctx, state.editing && !ro);
 	};
 	const anchor = () => {
 		const box = field.root.getBoundingClientRect();
@@ -97,12 +99,11 @@ export function createFormulaInput(
 		if (!state.editing) {
 			assist.close();
 			showCell();
-			return;
-		}
-		if (origin !== 'bar') {
+		} else if (origin !== 'bar') {
 			field.setText(state.text, state.caret);
 			assist.close();
 		}
+		updateCellSpellcheck(input, ctx, state.editing && !ctx.readOnly());
 	};
 	const begin = () => {
 		if (bridge.state().editing || ctx.readOnly() || !ctx.session()) return;

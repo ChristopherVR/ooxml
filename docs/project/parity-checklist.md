@@ -112,14 +112,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `src/ui/src/pptx/export/print-job.test.ts` and `e2e/pptx/print-job.spec.ts` (four Lato rules
       in the print document of a deck that embeds them, in all five bindings).
 
-| Capability    | Word         | Excel        | PowerPoint                 | Visio                 |
-| ------------- | ------------ | ------------ | -------------------------- | --------------------- |
-| Chart render  | 2-D and 3-D  | 2-D and 3-D  | yes, own renderer with 3-D | 2-D and 3-D, embedded |
-| Chart editing | yes          | yes          | yes                        | partial               |
-| ChartEx       | partial      | partial      | partial                    | partial               |
-| SmartArt      | render, edit | render, edit | render, edit               | no (by design)        |
-| Equations     | yes          | no           | yes                        | no                    |
-| Proofing      | browser only | none         | browser only               | browser only          |
+| Capability    | Word                            | Excel                           | PowerPoint                      | Visio                           |
+| ------------- | ------------------------------- | ------------------------------- | ------------------------------- | ------------------------------- |
+| Chart render  | 2-D and 3-D                     | 2-D and 3-D                     | yes, own renderer with 3-D      | 2-D and 3-D, embedded           |
+| Chart editing | yes                             | yes                             | yes                             | partial                         |
+| ChartEx       | partial                         | partial                         | partial                         | partial                         |
+| SmartArt      | render, edit                    | render, edit                    | render, edit                    | no (by design)                  |
+| Equations     | yes                             | no                              | yes                             | no                              |
+| Proofing      | AutoCorrect, browser spellcheck | AutoCorrect, browser spellcheck | AutoCorrect, browser spellcheck | AutoCorrect, browser spellcheck |
 
 - [x] **P0** 3-D charts draw flat in Word, Excel and Visio: `src/core/chart/render/chart-3d-*.ts`
       now projects `c:view3D` (oblique for right-angle axes, perspective otherwise) and paints
@@ -189,8 +189,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       effects at the nearest model intensity and colour patch until reopen. Word and Excel show the gallery names in every locale from
       PowerPoint's translations, which are agent-authored and unverified against Office's own
       localized names.
-- [ ] **P1** Proofing is the browser's `spellcheck` attribute everywhere: no grammar, thesaurus,
-      custom dictionary, ignore list or proofing-language engine.
+- [x] **P1** File > Options > Proofing exposes AutoCorrect and browser spelling across Word,
+      Excel, PowerPoint and Visio. Excel and Visio offer opt-in English typo and symbol replacements.
+- [ ] **P1** Inline spelling uses the browser. Review commands in Word and Excel can use a
+      host's proofing providers. A built-in grammar engine, thesaurus, custom dictionaries and
+      document-wide proofing settings remain open.
 - [x] **P1** Excel Picture Format and Shape Format contextual tabs: styles from the shared
       DrawingML catalogues (42 theme styles, 35 presets, 28 picture styles), fill, outline,
       effects, size, Alt Text, Reset and Compress for one or several drawings; Excel 16 reopens

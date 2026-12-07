@@ -22,6 +22,7 @@ export { mergeWouldDiscard } from './merge';
 export { bandShiftAllowed, bandShiftUnmerges } from './cell-shift';
 export { queryPattern, replaceText } from './find';
 export { cellInputText, formulaBarText, numberInputText } from './input-text';
+export { correctCellInput, isProofableCellInput } from './input-proofing';
 export { presetEdges } from './borders';
 export {
 	parseBreakPositions,

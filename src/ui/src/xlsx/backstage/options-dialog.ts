@@ -18,6 +18,8 @@ import { renderCustomListsPane } from './options-custom-lists';
 import { FONT_DOWNLOADS_OPTION, trustCategory } from './options-trust';
 import { FONT_DOWNLOADS_DEFAULT } from '../../fonts/font-download-policy';
 import { saveErrorRules } from '../error-rules';
+import { proofingCategory } from '../../dialog/options-proofing';
+import { EXCEL_PROOFING_DEFAULTS, excelProofing, setExcelProofing } from '../proofing-options';
 import { CSV_DEFAULTS, readCsvPreferences } from '../csv-preferences';
 import { applyDataOptions, dataCategory } from './options-data';
 import type { BackstageHost, IterationSettings } from './parts';
@@ -158,7 +160,10 @@ function excelCategories(context: OptionsContext, host: BackstageHost): OfficeOp
 			],
 		},
 		dataCategory(context),
-		unavailableCategory(context, 'proofing'),
+		proofingCategory(context, EXCEL_PROOFING_DEFAULTS, {
+			key: 'spellCheck',
+			info: "Uses your browser's spell checker while you edit.",
+		}),
 		unavailableCategory(context, 'save'),
 		{
 			id: 'language',
@@ -209,6 +214,7 @@ function dialogValues(host: BackstageHost): OfficeOptionValues {
 		author: current.author,
 		calculation: current.calculation,
 		r1c1: current.r1c1 === true,
+		...excelProofing(host.ctx),
 		iterate: Boolean(current.iteration),
 		iterationCount: current.iteration?.count ?? DEFAULT_ITERATIONS,
 		iterationDelta: current.iteration?.delta ?? DEFAULT_MAX_CHANGE,
@@ -256,6 +262,7 @@ export function createExcelOptions(host: BackstageHost): ExcelOptions {
 			theme: 'auto',
 			calculation: 'automatic',
 			r1c1: false,
+			...EXCEL_PROOFING_DEFAULTS,
 			iterate: false,
 			iterationCount: DEFAULT_ITERATIONS,
 			iterationDelta: DEFAULT_MAX_CHANGE,
@@ -277,6 +284,13 @@ export function createExcelOptions(host: BackstageHost): ExcelOptions {
 		for (const key of DIRECT_KEYS)
 			if (changed.includes(key)) host.setOption(key, String(values[key]));
 		applyDataOptions(values, changed);
+		if (changed.some((key) => Object.hasOwn(EXCEL_PROOFING_DEFAULTS, key))) {
+			setExcelProofing(ctx, {
+				spellCheck: values.spellCheck === true,
+				commonTypos: values.commonTypos === true,
+				symbols: values.symbols === true,
+			});
+		}
 		if (changed.some((key) => key.startsWith('rule:'))) {
 			const rules = ERROR_RULES.filter((rule) => values[ruleKey(rule)] === true);
 			saveErrorRules(rules);

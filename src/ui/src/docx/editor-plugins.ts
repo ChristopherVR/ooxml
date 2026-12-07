@@ -1,4 +1,4 @@
-import type { DocumentModel } from 'ooxml-core/docx';
+import type { AutoCorrectOptions, DocumentModel } from 'ooxml-core/docx';
 import { DEFAULT_REVIEW_MARKUP, type ReviewMarkup } from './review-balloons';
 import { history } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
@@ -55,6 +55,7 @@ function pastePlugins(host: BodyPluginHost): Plugin[] {
 /** What the body editor's plugins read from the editor element. */
 export interface BodyPluginHost {
 	model(): DocumentModel;
+	autoCorrectOptions(): AutoCorrectOptions;
 	/** Object URL of a picture bullet's image part, when its bytes are loaded. */
 	pictureUrl?(partName: string, contentType: string): string | undefined;
 	reviewAuthor(): string;
@@ -106,7 +107,10 @@ export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 		formFieldViewPlugin(() => host.model()),
 		symbolFontPlugin(),
 		positionalTabInputPlugin(),
-		autoCorrectPlugin(() => host.model()),
+		autoCorrectPlugin(
+			() => host.model(),
+			() => host.autoCorrectOptions(),
+		),
 		reviewRunMarksPlugin(() => host.reviewDisplayMode()),
 		tabStopsPlugin(() => host.model()),
 		keymap({

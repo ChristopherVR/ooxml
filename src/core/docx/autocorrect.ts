@@ -1,3 +1,5 @@
+import { AUTO_CORRECT_SYMBOLS, correctCommonTypo } from '../text/autocorrect';
+
 // Word AutoCorrect and AutoFormat As You Type rules (DOM-free): smart quotes, automatic bulleted
 // and numbered lists, dashes, fractions, common symbols and common English typo replacements.
 
@@ -37,45 +39,8 @@ const FRACTIONS: Readonly<Record<string, string>> = {
 	'3/4': '\u00BE',
 };
 
-const SYMBOLS: Readonly<Record<string, string>> = {
-	'(c)': '\u00A9',
-	'(C)': '\u00A9',
-	'(r)': '\u00AE',
-	'(R)': '\u00AE',
-	'(tm)': '\u2122',
-	'(TM)': '\u2122',
-	'-->': '\u2192',
-	'<--': '\u2190',
-	'<->': '\u2194',
-	'==>': '\u21D2',
-	'<==': '\u21D0',
-};
-
-const COMMON_TYPOS: Readonly<Record<string, string>> = {
-	adn: 'and',
-	becuase: 'because',
-	hte: 'the',
-	occured: 'occurred',
-	recieve: 'receive',
-	seperate: 'separate',
-	taht: 'that',
-	teh: 'the',
-	untill: 'until',
-	waht: 'what',
-	wiht: 'with',
-};
-
 const BOUNDARY_CHARS = new Set([' ', '\t', '.', ',', ';', ':', '!', '?', ')']);
 const OPEN_QUOTE_PREV = /(?:^|[\s([{<\u2014\u2013])$/;
-
-function matchCase(source: string, replacement: string): string {
-	if (source === source.toUpperCase() && source !== source.toLowerCase())
-		return replacement.toUpperCase();
-	const first = source.charAt(0);
-	if (first === first.toUpperCase() && first !== first.toLowerCase())
-		return replacement.charAt(0).toUpperCase() + replacement.slice(1);
-	return replacement;
-}
 
 /**
  * Evaluates AutoCorrect / AutoFormat As You Type for a single text insertion `inserted` at the
@@ -124,7 +89,7 @@ export function autoCorrectTextInput(
 		if (combined.endsWith('...') && !beforeText.endsWith('...')) {
 			return { kind: 'replace', deleteBefore: 2, text: '\u2026' };
 		}
-		for (const [trigger, symbol] of Object.entries(SYMBOLS)) {
+		for (const [trigger, symbol] of Object.entries(AUTO_CORRECT_SYMBOLS)) {
 			if (combined.endsWith(trigger)) {
 				return { kind: 'replace', deleteBefore: trigger.length - 1, text: symbol };
 			}
@@ -152,15 +117,9 @@ export function autoCorrectTextInput(
 					text: FRACTIONS[token]! + inserted,
 				};
 			}
-			if (commonTypos) {
-				const lower = token.toLowerCase();
-				if (Object.prototype.hasOwnProperty.call(COMMON_TYPOS, lower)) {
-					return {
-						kind: 'replace',
-						deleteBefore: token.length,
-						text: matchCase(token, COMMON_TYPOS[lower]!) + inserted,
-					};
-				}
+			const corrected = commonTypos ? correctCommonTypo(token) : token;
+			if (corrected !== token) {
+				return { kind: 'replace', deleteBefore: token.length, text: corrected + inserted };
 			}
 		}
 	}

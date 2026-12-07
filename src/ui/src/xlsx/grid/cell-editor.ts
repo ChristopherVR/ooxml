@@ -3,6 +3,7 @@
 // here). Commit validates with the core (data validation) before writing through the session.
 import {
 	cellInputText,
+	correctCellInput,
 	formatAddress,
 	formulaFromR1C1,
 	mergeAt,
@@ -27,6 +28,7 @@ import { closeParens, isFormulaText, referenceTarget } from 'ooxml-core/xlsx';
 import { createFunctionAssist, type FunctionAssist } from './function-assist';
 import type { GridView } from './grid-view';
 import { PointMode } from './point-mode';
+import { excelProofing, updateCellSpellcheck } from '../proofing-options';
 
 const MAX_FILL_CELLS = 20_000;
 
@@ -39,6 +41,7 @@ export class CellEditor implements EditDriver {
 	#view: GridView;
 	#afterCommit: (move: CommitMove) => void;
 	#pending = false;
+	#initialText = '';
 	#detach: () => void;
 
 	constructor(view: GridView, afterCommit: (move: CommitMove) => void) {
@@ -109,8 +112,8 @@ export class CellEditor implements EditDriver {
 		const merge = worksheet && mergeAt(worksheet, active.row, active.col);
 		const at = { ...(merge?.start ?? active) };
 		const mode = options.mode ?? 'edit';
-		const text =
-			options.text ?? (mode === 'enter' ? '' : cellInputText(workbook, sheet, at.row, at.col));
+		this.#initialText = mode === 'enter' ? '' : cellInputText(workbook, sheet, at.row, at.col);
+		const text = options.text ?? this.#initialText;
 		const caret = Math.min(options.caret ?? text.length, text.length);
 		const source = options.source ?? 'cell';
 		this.host.classList.add('xg-editing');
@@ -161,7 +164,9 @@ export class CellEditor implements EditDriver {
 		const { ctx } = this.#view;
 		const session = ctx.session();
 		if (!state.editing || !session || this.#pending) return false;
-		const text = closeParens(state.text);
+		const text = correctCellInput(closeParens(state.text), this.#initialText, excelProofing(ctx), {
+			date1904: session.workbook.date1904,
+		});
 		if (!isFormulaText(text) && !allSelected) {
 			const parsed = parseCellInput(text, { date1904: session.workbook.date1904 });
 			const result = session.validate(
@@ -241,6 +246,7 @@ export class CellEditor implements EditDriver {
 	end(): void {
 		this.host.classList.remove('xg-editing');
 		this.field.setText('', 0);
+		updateCellSpellcheck(this.field.input, this.#view.ctx, false);
 		this.point.reset();
 		this.assist.close();
 		this.#view.overlay.references = undefined;
@@ -284,9 +290,10 @@ export class CellEditor implements EditDriver {
 	/** Keeps the editor over its cell, growing right and down with its text like Excel. */
 	position(): void {
 		const view = this.#view;
+		const state = this.bridge.state();
+		updateCellSpellcheck(this.field.input, view.ctx, state.editing && !view.ctx.readOnly());
 		const g = view.geometry;
 		if (!g) return;
-		const state = this.bridge.state();
 		const at: CellAddress = state.editing ? state.address : view.ctx.selection.get().active;
 		const worksheet = view.sheet();
 		const range = state.editing

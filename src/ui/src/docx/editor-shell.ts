@@ -1,3 +1,4 @@
+import { isWordProofingKey } from './proofing-options';
 import { syncRibbonAddIns } from '../ribbon/add-in-tabs';
 import { fieldCodeDisplay } from './field-commands';
 import { loadDrawTab } from './draw-loader';
@@ -107,7 +108,7 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 			locale: core.locale,
 			theme: core.theme,
 			author: core.reviewAuthor,
-			spellCheck: core.view?.dom.spellcheck !== false,
+			...core.viewOptions.proofing,
 			showRuler: Boolean(shell.canvas?.querySelector('.dve-ruler')),
 			showMarks: shell.paper?.hasAttribute('data-show-marks') ?? false,
 			showBookmarks: core.inserts.bookmarksShown,
@@ -117,9 +118,12 @@ function createChrome(core: EditorCore, api: ShellApi): EditorChrome {
 		}),
 		setOption: (key, value) => {
 			if (key === 'allowFontDownloads') setFontDownloads(core, value === 'true');
-			else if (key === 'spellCheck') {
-				if (core.view) core.view.dom.spellcheck = value === 'true';
-				core.refreshControls();
+			else if (isWordProofingKey(key)) {
+				core.viewOptions.proofing[key] = value === 'true';
+				if (key === 'spellCheck')
+					core.view?.setProps({
+						attributes: { spellcheck: value },
+					});
 			} else if (key === 'showBookmarks') core.inserts.setShowBookmarks(value === 'true');
 			else if (key === 'updateFieldsBeforePrint')
 				core.viewOptions.updateFieldsBeforePrint = value === 'true';

@@ -1,3 +1,5 @@
+import { optionStrings } from 'ooxml-core/i18n';
+import { proofingCategory } from '../dialog/options-proofing';
 import {
 	personalizeSection,
 	unavailableCategory,
@@ -21,7 +23,12 @@ export { MAX_UNDO_LEVELS };
 
 const visio: OptionsContext = { product: 'Visio', t: (text) => text };
 const disabled = (reason: string) => ({ disabled: `Not available. ${reason}` });
-const BROWSER_SPELLING = "Your browser's spell checker decides this.";
+const visioProofing = (locale: VisioLocale = 'en'): OfficeOptionCategory =>
+	proofingCategory(
+		{ ...visio, t: (text) => optionStrings[locale][text] ?? text },
+		{ commonTypos: false, symbols: false },
+		{ key: 'checkSpelling', info: "Uses your browser's spell checker while you edit." },
+	);
 
 function dataCategory(locale: VisioLocale = 'en'): OfficeOptionCategory {
 	const t = (text: string) => translateRibbonText(locale, text);
@@ -124,40 +131,7 @@ export const VISIO_OPTION_CATEGORIES: readonly OfficeOptionCategory[] = [
 			),
 		],
 	},
-	{
-		id: 'proofing',
-		label: 'Proofing',
-		description: 'Change how Visio corrects and formats your text.',
-		sections: [
-			{
-				id: 'spelling',
-				title: 'When correcting spelling in Visio',
-				controls: [
-					{
-						kind: 'toggle',
-						key: 'checkSpelling',
-						label: 'Check spelling as you type',
-						info: "Uses your browser's spell checker while you edit a shape's text.",
-					},
-				],
-			},
-			{
-				id: 'office',
-				title: 'When correcting spelling in Microsoft Office programs',
-				controls: [
-					'Ignore words in UPPERCASE',
-					'Ignore words that contain numbers',
-					'Ignore Internet and file addresses',
-					'Flag repeated words',
-				].map((label, index): OfficeOptionControl => ({
-					kind: 'toggle',
-					key: `proofing-${index}`,
-					label,
-					...disabled(BROWSER_SPELLING),
-				})),
-			},
-		],
-	},
+	visioProofing(),
 	dataCategory(),
 	{
 		id: 'save',
@@ -291,6 +265,7 @@ export function visioOptionCategories(
 ): readonly OfficeOptionCategory[] {
 	return VISIO_OPTION_CATEGORIES.map((category) => {
 		if (category.id === 'trust') return visioTrustCategory(locale, fontDownloadsLocked);
+		if (category.id === 'proofing') return visioProofing(locale);
 		if (category.id === 'data') return dataCategory(locale);
 		return category;
 	});

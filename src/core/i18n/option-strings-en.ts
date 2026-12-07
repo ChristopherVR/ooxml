@@ -12,6 +12,18 @@ export const enOptionStrings: OptionStrings = {
 	Formulas: 'Formulas',
 	Data: 'Data',
 	Proofing: 'Proofing',
+	AutoCorrect: 'AutoCorrect',
+	Spelling: 'Spelling',
+	'Check spelling as you type': 'Check spelling as you type',
+	"Uses your browser's spell checker while you edit.":
+		"Uses your browser's spell checker while you edit.",
+	'Correct common English typos': 'Correct common English typos',
+	'Replace text shortcuts with symbols': 'Replace text shortcuts with symbols',
+	'Replace straight quotes with smart quotes': 'Replace straight quotes with smart quotes',
+	'Replace hyphens with dashes': 'Replace hyphens with dashes',
+	'Replace fractions with fraction characters': 'Replace fractions with fraction characters',
+	'Start bulleted and numbered lists automatically':
+		'Start bulleted and numbered lists automatically',
 	Save: 'Save',
 	Language: 'Language',
 	Accessibility: 'Accessibility',

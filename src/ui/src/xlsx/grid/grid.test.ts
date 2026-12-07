@@ -2,6 +2,7 @@
 import { createWorkbook, getCell, putCell, type Workbook } from 'ooxml-core/xlsx';
 import { afterEach, describe, expect, it } from 'vitest';
 import { editBridge } from 'ooxml-core/xlsx/ui';
+import { setExcelProofing } from '../proofing-options';
 import { mountGrid } from './index';
 import { createTestContext, type TestContext } from './test-context';
 
@@ -81,6 +82,21 @@ describe('mountGrid', () => {
 		expect(getCell(ctx.workbook()!.sheets[0]!, 0, 0)?.value).toBe(42);
 		expect(active(ctx)).toEqual({ row: 1, col: 0 });
 		expect(ctx.grid()?.isEditing()).toBe(false);
+	});
+
+	it('applies the enabled Proofing settings to cell text before committing', () => {
+		const { ctx, sink, type, key } = setup();
+		setExcelProofing(ctx, { spellCheck: true, commonTypos: true, symbols: true });
+		type('teh (c)');
+		expect(sink.getAttribute('spellcheck')).toBe('true');
+		key('Enter');
+		const sheet = ctx.workbook()!.sheets[0]!;
+		expect(getCell(sheet, 0, 0)?.value).toBe('the ©');
+
+		type('="teh (c)"');
+		expect(sink.getAttribute('spellcheck')).toBe('false');
+		key('Enter');
+		expect(getCell(sheet, 1, 0)).toMatchObject({ formula: '"teh (c)"', value: 'teh (c)' });
 	});
 
 	it('recalculates formulas after editing a precedent', () => {

@@ -1,3 +1,4 @@
+import type { TextReplacementOptions } from 'ooxml-core/text';
 import { VISIO_LOCALES, type VisioLocale } from './ribbon-locale';
 import { isScreenTipStyle, type ScreenTipStyle } from './viewer-screen-tips';
 import { FONT_DOWNLOADS_DEFAULT } from '../fonts/font-download-policy';
@@ -44,7 +45,7 @@ export type QuickAccessCommand = (typeof QUICK_ACCESS_COMMANDS)[number][0];
  */
 type TabSettings = { [K in CustomizableTab as `tab-${K}`]: boolean };
 type QuickAccessSettings = { [K in QuickAccessCommand as `qat-${K}`]: boolean };
-export interface VisioBehaviour extends TabSettings, QuickAccessSettings {
+export interface VisioBehaviour extends TabSettings, QuickAccessSettings, TextReplacementOptions {
 	screenTips: ScreenTipStyle;
 	undoLevels: number;
 	/** Floating text formatting toolbar on a right-click and on selected text. */
@@ -86,6 +87,8 @@ export const DEFAULT_BEHAVIOUR: Readonly<VisioBehaviour> = {
 	displayLanguage: '',
 	checkSpelling: true,
 	showExternalDataAfterImport: true,
+	commonTypos: false,
+	symbols: false,
 	autoRecover: false,
 	autoRecoverMinutes: 10,
 	allowFontDownloads: FONT_DOWNLOADS_DEFAULT,

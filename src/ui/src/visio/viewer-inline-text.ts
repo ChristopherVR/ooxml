@@ -1,3 +1,4 @@
+import { correctEditedText, type TextReplacementOptions } from 'ooxml-core/text';
 import { canEditDiagram } from './controller';
 import { visioFontStack } from './font-stack';
 import type { VisioShape } from 'ooxml-core/visio';
@@ -57,6 +58,7 @@ export class ViewerInlineText {
 	}
 	/** Whether the editor grows with text taller than the shape (Options > Advanced). */
 	autoSize = true;
+	autoCorrect: TextReplacementOptions = { commonTypos: false, symbols: false };
 	/**
 	 * Told where the text selection is (viewport pixels, top centre of the editor) when it is
 	 * non-empty, or `undefined` when it collapses: the Mini Toolbar follows it.
@@ -241,13 +243,19 @@ export class ViewerInlineText {
 			// replaced. Typing over a stencil shape's inherited text replaces it whole, as in Visio.
 			const shape = visioTextShape(page, session.shapeId);
 			const rich = !!shape && shape.masterId === undefined && shape.text.runs.length > 1;
-			const edit = visioTextDraftEdit(page, session.shapeId, draft, rich ? { ranges: true } : {});
+			const corrected = correctEditedText(draft, session.initial, this.autoCorrect);
+			const edit = visioTextDraftEdit(
+				page,
+				session.shapeId,
+				corrected,
+				rich ? { ranges: true } : {},
+			);
 			if (!edit) return this.#outcome('unchanged', { reason: 'same-text' }, session);
 			await this.controller.applyEdits([edit]);
 			// Another source took over while the edit ran: report it as the old document's.
 			if (this.controller.sourceGeneration !== session.generation)
 				return this.#outcome('cancelled', { reason: 'stale-document', text: draft }, session);
-			return this.#outcome('committed', { text: draft }, session);
+			return this.#outcome('committed', { text: corrected }, session);
 		} catch (error) {
 			if (isEditCancellation(error)) {
 				const reason = this.controller.destroyed ? 'destroyed' : 'superseded';

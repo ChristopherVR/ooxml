@@ -26,6 +26,7 @@ export function renderDocument(core: EditorCore): void {
 			doc: yjs?.doc ?? modelToDoc(core.model),
 			plugins: bodyPlugins({
 				model: () => core.model,
+				autoCorrectOptions: () => core.viewOptions.proofing,
 				pictureUrl: (partName, contentType) => core.imageMedia.urlFor(partName, contentType),
 				reviewAuthor: () => core.reviewAuthor,
 				highlightEditableRegions: () => core.highlightEditableRegions,
@@ -92,6 +93,7 @@ export function renderDocument(core: EditorCore): void {
 		});
 	core.view = new EditorView(paper, {
 		state,
+		attributes: { spellcheck: String(core.viewOptions.proofing.spellCheck) },
 		editable: () => core.canEditBody(),
 		handleScrollToSelection: () => core.pages.viewMode === 'print',
 		dispatchTransaction(transaction) {

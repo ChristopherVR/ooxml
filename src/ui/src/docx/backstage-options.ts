@@ -9,6 +9,12 @@ import {
 	type OfficeOptionValues,
 	type OptionsContext,
 } from '../controls';
+import { proofingCategory } from '../dialog/options-proofing';
+import {
+	WORD_PROOFING_DEFAULTS,
+	isWordProofingKey,
+	type WordProofingOptions,
+} from './proofing-options';
 import { renderCustomizeRibbon } from './backstage-customize';
 import { trustCategory } from './backstage-trust';
 import type { BackstageHandlers } from './backstage-pages';
@@ -19,11 +25,10 @@ import {
 	writeRecipientDelimiter,
 } from './mailings/recipient-preferences';
 
-export interface BackstageOptions {
+export interface BackstageOptions extends Partial<WordProofingOptions> {
 	locale: string;
 	theme: string;
 	author: string;
-	spellCheck?: boolean;
 	showRuler?: boolean;
 	showMarks?: boolean;
 	/** Advanced > Show document content > Show bookmarks. */
@@ -46,7 +51,7 @@ const LANGUAGES: ReadonlyArray<readonly [string, string]> = [
 	['zh-CN', '简体中文'],
 ];
 const BOOLEAN_KEYS: readonly BackstageOptionKey[] = [
-	'spellCheck',
+	...Object.keys(WORD_PROOFING_DEFAULTS).filter(isWordProofingKey),
 	'showRuler',
 	'showMarks',
 	'showBookmarks',
@@ -98,7 +103,6 @@ function wordCategories(
 			controls: toggle('updateFieldsBeforePrint', 'Update fields before printing'),
 		},
 	].filter((section) => section.controls.length);
-	const spelling = toggle('spellCheck', 'Check spelling as you type');
 	const content = toggle('showBookmarks', 'Show bookmarks');
 	return [
 		{
@@ -135,14 +139,10 @@ function wordCategories(
 				? {}
 				: { disabled: t('Not available yet. The editing behaviour is fixed.') }),
 		},
-		spelling.length
-			? {
-					id: 'proofing',
-					label: t('Proofing'),
-					description: optionText(context, 'Change how {product} corrects and formats your text.'),
-					sections: [{ id: 'spelling', title: t('Spelling'), controls: spelling }],
-				}
-			: unavailableCategory(context, 'proofing'),
+		proofingCategory(context, WORD_PROOFING_DEFAULTS, {
+			key: 'spellCheck',
+			info: "Uses your browser's spell checker while you edit.",
+		}),
 		unavailableCategory(context, 'save'),
 		{
 			id: 'data',
@@ -221,7 +221,8 @@ function dialogValues(current: BackstageOptions): OfficeOptionValues {
 		recipientCsvDelimiter: readRecipientDelimiter(),
 	};
 	for (const key of BOOLEAN_KEYS) {
-		const value = current[key];
+		const value =
+			current[key] ?? (isWordProofingKey(key) ? WORD_PROOFING_DEFAULTS[key] : undefined);
 		if (value !== undefined) values[key] = value;
 	}
 	return values;
@@ -250,17 +251,18 @@ export function createWordOptions(
 		element.labels = optionsLabels(context);
 		element.categories = wordCategories(context, current);
 		element.values = dialogValues(current);
-		// Reset all options: the automatic theme, spelling on, rulers, marks, thumbnails and font
-		// downloads off (a download setting the host decides is not the reader's to reset).
+		// Reset reader settings. A font download setting the host decides is outside this reset.
 		element.defaults = {
 			theme: 'auto',
 			recipientCsvDelimiter: DEFAULT_RECIPIENT_DELIMITER,
+			...WORD_PROOFING_DEFAULTS,
 			...Object.fromEntries(
 				BOOLEAN_KEYS.filter(
 					(key) =>
+						!isWordProofingKey(key) &&
 						current[key] !== undefined &&
 						!(key === 'allowFontDownloads' && current.fontDownloadsLocked),
-				).map((key) => [key, key === 'spellCheck']),
+				).map((key) => [key, false]),
 			),
 		};
 	};

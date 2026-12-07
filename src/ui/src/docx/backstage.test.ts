@@ -71,6 +71,20 @@ const click = (root: HTMLElement, label: string) =>
 		.click();
 
 describe('File backstage', () => {
+	it('shows the Word AutoCorrect settings and applies them on OK', () => {
+		const { backstage, options } = setup();
+		backstage.open('options');
+		const dialog = backstage.optionsDialog as OptionsDialog;
+		dialog.category = 'proofing';
+		const smartQuotes = field<HTMLInputElement>(dialog, 'smartQuotes');
+		expect(smartQuotes.checked).toBe(true);
+		smartQuotes.checked = false;
+		smartQuotes.dispatchEvent(new Event('change'));
+		expect(options).toEqual([]);
+		dialog.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="ok"]')!.click();
+		expect(options).toEqual([['smartQuotes', 'false']]);
+	});
+
 	it('starts at Home with working local file actions', () => {
 		const { backstage, calls } = setup();
 		backstage.open();

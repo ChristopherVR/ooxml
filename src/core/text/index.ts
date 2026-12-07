@@ -24,6 +24,7 @@ export * from './kinsoku';
 export * from './hyphenation';
 export * from './complex-breaks';
 export * from './bidi';
+export { correctEditedText, type TextReplacementOptions } from './autocorrect';
 
 export * from './font-substitution';
 export * from './metric-font-family';

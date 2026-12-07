@@ -1,9 +1,16 @@
 // The in-cell text box of Page Layout view. It sits over the cell on its page, commits through the
 // edit session (so undo, recalculation and collaboration behave as in Normal view) and moves the
 // selection like Excel: Enter down, Tab right, Escape discards.
-import { formulaFromR1C1, isFormulaText, type PageViewRect } from 'ooxml-core/xlsx';
+import {
+	cellInputText,
+	correctCellInput,
+	formulaFromR1C1,
+	isFormulaText,
+	type PageViewRect,
+} from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { selectCell } from 'ooxml-core/xlsx/ui';
+import { excelProofing, updateCellSpellcheck } from '../proofing-options';
 
 export interface PageEditorOptions {
 	ctx: EditorContext;
@@ -42,7 +49,12 @@ export function createPageEditor(o: PageEditorOptions): PageEditor {
 		close();
 		if (session) {
 			try {
-				const input = r1c1 && isFormulaText(text) ? formulaFromR1C1(text, { row, col }) : text;
+				const previous = cellInputText(session.workbook, sheetIndex, row, col);
+				const corrected = correctCellInput(text, previous, excelProofing(o.ctx), {
+					date1904: session.workbook.date1904,
+				});
+				const input =
+					r1c1 && isFormulaText(corrected) ? formulaFromR1C1(corrected, { row, col }) : corrected;
 				session.setCellInput(sheetIndex, row, col, input);
 			} catch (error) {
 				o.ctx.toast(error instanceof Error ? error.message : String(error), 'error');
@@ -74,7 +86,9 @@ export function createPageEditor(o: PageEditorOptions): PageEditor {
 			node.className = 'xpl-edit';
 			node.type = 'text';
 			node.value = text;
-			node.spellcheck = false;
+			const spelling = () => updateCellSpellcheck(node, o.ctx, true);
+			spelling();
+			node.addEventListener('input', spelling);
 			node.setAttribute('aria-label', o.ctx.t('Edit cell'));
 			node.style.cssText = `left:${rect.x}px;top:${rect.y}px;min-width:${rect.width}px;width:${Math.max(rect.width, 80)}px;height:${rect.height}px;font-size:${14.67 * o.scale()}px`;
 			let finished = false;

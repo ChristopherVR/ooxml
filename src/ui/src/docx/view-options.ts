@@ -1,4 +1,5 @@
 import type { EditorCore } from './editor-core';
+import { WORD_PROOFING_DEFAULTS, type WordProofingOptions } from './proofing-options';
 import type { ReadAloudOptions } from './read-aloud-session';
 import { findLocalizedControl } from './localization';
 import type { RibbonActionId } from 'ooxml-core/docx/ui';
@@ -15,6 +16,7 @@ import {
 export class ViewOptions {
 	showThumbnails = false;
 	showToolbar = true;
+	readonly proofing: WordProofingOptions = { ...WORD_PROOFING_DEFAULTS };
 	/** File > Options > Display: Update fields before printing (Word's default is off). */
 	updateFieldsBeforePrint = false;
 	/** The host's Read Aloud options (`readAloud`); none keeps the defaults. */

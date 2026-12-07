@@ -670,6 +670,10 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   `ooxml.xlsx.csvImport` and Word's mail merge CSV separator in `ooxml.docx.recipientCsvDelimiter`.
   Visio remembers whether to open the External Data window after import in `ooxml-visio-options`.
   Reset all options restores the defaults. These preferences contain no file or imported data.
+- **Proofing:** AutoCorrect runs locally. Word and Excel keep these settings in the editor for
+  the session. Visio remembers spelling and AutoCorrect choices in `ooxml-visio-options` as
+  booleans. Browser spell checking follows the browser's own settings and can be switched off
+  under File > Options > Proofing.
 - **Visio AutoRecover:** off by default. When the reader turns on File > Options > Save >
   AutoRecover, a drawing with unsaved changes is copied, as the bytes of the `.vsdx` it would
   save, with its file name and the time, to IndexedDB (`ooxml-visio-recovery`, store `drawings`)

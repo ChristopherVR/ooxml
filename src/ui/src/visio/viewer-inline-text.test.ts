@@ -64,6 +64,23 @@ it('edits the selected shape in place and saves one undoable edit on Escape', as
 	view.end();
 });
 
+it('applies enabled AutoCorrect rules when it commits shape text', async () => {
+	const view = await setup();
+	try {
+		view.editor.autoCorrect = { commonTypos: true, symbols: true };
+		view.ui.select(['1']);
+		view.editor.start();
+		view.editor.input.value = 'Movable adn (c)';
+		expect(await view.editor.commitDraft(false)).toMatchObject({
+			status: 'committed',
+			text: 'Movable and ©',
+		});
+		expect(view.text()).toBe('Movable and ©');
+	} finally {
+		view.end();
+	}
+});
+
 it('starts from a typed character, replacing the text, and saves on a click elsewhere', async () => {
 	const view = await setup();
 	view.ui.select(['1']);

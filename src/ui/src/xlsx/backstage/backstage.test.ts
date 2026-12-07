@@ -219,6 +219,33 @@ describe('File backstage', () => {
 		expect(readCsvPreferences().leadingZeros).toBe(true);
 	});
 
+	it('applies Proofing settings on OK and discards them on Cancel', () => {
+		const { backstage } = setup();
+		const open = () => {
+			backstage.open('options');
+			const dialog = backstage.optionsDialog as OptionsDialog;
+			dialog.category = 'proofing';
+			return dialog;
+		};
+		const setTypos = (dialog: OptionsDialog, value: boolean) => {
+			const field = dialogField<HTMLInputElement>(dialog, 'commonTypos');
+			field.checked = value;
+			field.dispatchEvent(new Event('change'));
+		};
+		const dialog = open();
+		expect(dialog.shadowRoot!.querySelector('.unavailable')).toBeNull();
+		expect(dialogField<HTMLInputElement>(dialog, 'spellCheck').disabled).toBe(false);
+		setTypos(dialog, true);
+		dialogAction(dialog, 'cancel').click();
+		expect(dialogField<HTMLInputElement>(open(), 'commonTypos').checked).toBe(false);
+		setTypos(dialog, true);
+		dialogAction(dialog, 'ok').click();
+		expect(dialogField<HTMLInputElement>(open(), 'commonTypos').checked).toBe(true);
+		dialogAction(dialog, 'reset').click();
+		dialogAction(dialog, 'ok').click();
+		expect(dialogField<HTMLInputElement>(open(), 'commonTypos').checked).toBe(false);
+	});
+
 	it('resets the Excel options to their defaults from Reset all options', () => {
 		const { backstage, calls } = setup();
 		backstage.open('options');
