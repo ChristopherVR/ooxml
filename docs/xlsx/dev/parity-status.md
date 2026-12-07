@@ -31,6 +31,13 @@ Excel options, interactions or visual details in that area are implemented.
 
 ## Calculation: lookups and regular expressions
 
+- Reference style: File > Options > Formulas switches the workbook between A1 and R1C1.
+  The worksheet, formula bar, Name Box and Go To follow the workbook setting. Cell formula
+  editing supports relative, absolute and mixed references, including whole rows and columns.
+  The XLSX workbook saves the style in `calcPr refMode` and stores formulas in A1 form.
+  PDF export uses numbered column headings when the sheet is set to print headings.
+  Other formula and range dialogs still use A1.
+
 - Lookups: exact and approximate XMATCH/XLOOKUP keep the full reference extent, compare across
   value types (numbers, text, logicals, blanks) and follow native duplicate positions in binary
   search; MATCH/VLOOKUP/HLOOKUP reject scalar tables; omitted-argument defaults for XMATCH,

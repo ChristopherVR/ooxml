@@ -5,7 +5,6 @@ import {
 	optionText,
 	personalizeSection,
 	unavailableCategory,
-	unavailableControl,
 	userInterfaceSection,
 	type OfficeOptionCategory,
 	type OfficeOptionValues,
@@ -152,13 +151,7 @@ function excelCategories(context: OptionsContext, host: BackstageHost): OfficeOp
 				{
 					id: 'working',
 					title: t('Working with formulas'),
-					controls: [
-						unavailableControl(
-							context,
-							{ kind: 'toggle', key: 'r1c1', label: t('R1C1 reference style') },
-							'Not available yet. Only A1 references are supported.',
-						),
-					],
+					controls: [{ kind: 'toggle', key: 'r1c1', label: t('R1C1 reference style') }],
 				},
 			],
 		},
@@ -219,6 +212,7 @@ function dialogValues(host: BackstageHost): OfficeOptionValues {
 		theme: current.theme === 'light' || current.theme === 'dark' ? current.theme : 'auto',
 		author: current.author,
 		calculation: current.calculation,
+		r1c1: current.r1c1 === true,
 		iterate: Boolean(current.iteration),
 		iterationCount: current.iteration?.count ?? DEFAULT_ITERATIONS,
 		iterationDelta: current.iteration?.delta ?? DEFAULT_MAX_CHANGE,
@@ -264,6 +258,7 @@ export function createExcelOptions(host: BackstageHost): ExcelOptions {
 		element.defaults = {
 			theme: 'auto',
 			calculation: 'automatic',
+			r1c1: false,
 			iterate: false,
 			iterationCount: DEFAULT_ITERATIONS,
 			iterationDelta: DEFAULT_MAX_CHANGE,
@@ -290,6 +285,7 @@ export function createExcelOptions(host: BackstageHost): ExcelOptions {
 		}
 		if (changed.some((key) => ITERATION_KEYS.includes(key)))
 			host.setOption('iteration', iterationOf(values));
+		if (changed.includes('r1c1')) host.setOption('r1c1', values.r1c1 === true);
 		if (changed.includes(FONT_DOWNLOADS_OPTION) && host.options().fontDownloadsLocked !== true)
 			host.setOption('allowFontDownloads', values[FONT_DOWNLOADS_OPTION] === true);
 		build();

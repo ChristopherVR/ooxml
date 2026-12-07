@@ -1148,6 +1148,8 @@ export interface IgnoredError {
 	flags: IgnoredErrorFlag[];
 }
 
+export type ReferenceStyle = 'A1' | 'R1C1';
+
 export interface Workbook {
 	/** Cached rich data indexed by worksheet value metadata. */
 	richValues?: import('./rich-values').RichValueStore;
@@ -1194,6 +1196,8 @@ export interface Workbook {
 	workbookModernHash?: ModernPasswordHash;
 	/** Calculation mode (`calcPr calcMode`); absent means automatic. */
 	calcMode?: 'auto' | 'manual';
+	/** Reference style for viewing and editing (`calcPr refMode`); the default is A1. */
+	refMode?: ReferenceStyle;
 	/**
 	 * Iterative calculation (`calcPr iterate`, `iterateCount`, `iterateDelta`). Present when
 	 * enabled: a circular reference is then recalculated up to `count` times, stopping once no cell

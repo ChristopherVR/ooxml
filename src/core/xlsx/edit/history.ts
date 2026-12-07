@@ -73,6 +73,7 @@ type BookSettings = Pick<
 	| 'workbookPasswordHash'
 	| 'workbookModernHash'
 	| 'calcMode'
+	| 'refMode'
 	| 'properties'
 	| 'slicers'
 	| 'customViews'
@@ -85,6 +86,7 @@ const SETTING_KEYS = [
 	'workbookPasswordHash',
 	'workbookModernHash',
 	'calcMode',
+	'refMode',
 	// Replaced, never mutated, by `setDocumentProperties`, so the reference is the snapshot.
 	'properties',
 	// Replaced, never mutated, by the slicer edits.

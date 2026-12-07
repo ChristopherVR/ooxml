@@ -73,6 +73,16 @@ const images = (p: Peer, index = 0): ImageObject[] =>
 	sheet(p, index).drawings.filter((d): d is ImageObject => d.kind === 'image');
 
 describe('sharing sheet settings', () => {
+	it('shares the workbook reference style and restores it on collaboration undo', () => {
+		const [a, b] = pair();
+		a.edit.setReferenceStyle('R1C1');
+		sync(a, b);
+		expect(b.edit.workbook.refMode).toBe('R1C1');
+		a.binding.undo();
+		sync(a, b);
+		expect(b.edit.workbook.refMode).toBe('A1');
+	});
+
 	it('shares auto filters with their criteria and keeps undo per user', () => {
 		const [a, b] = pair();
 		a.edit.setAutoFilter(0, range('A1:B4'));

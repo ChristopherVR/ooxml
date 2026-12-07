@@ -481,6 +481,12 @@ export function createEditSession(
 		showCustomView: (guid) => customViews.showCustomView(ctx, guid),
 		deleteCustomView: (guid) => customViews.deleteCustomView(ctx, guid),
 		setCalcMode: (mode) => calcMode.setCalcMode(ctx, mode),
+		setReferenceStyle: (mode) => {
+			if ((workbook.refMode ?? 'A1') === mode) return;
+			ctx.run('Reference style', 'view', [{ kind: 'meta' }], () => {
+				workbook.refMode = mode;
+			});
+		},
 		setDocumentProperties: (patch) => docProps.setDocumentProperties(ctx, patch),
 		setTheme: (patch, label) => themeEdits.setTheme(ctx, patch, label),
 		setAutoRecalc: (enabled) => calcMode.setCalcMode(ctx, enabled ? 'auto' : 'manual'),

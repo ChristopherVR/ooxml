@@ -19,7 +19,7 @@ import {
 	createCalcEngine,
 	createConditionalFormatEvaluator,
 	createPrintMergeIndex,
-	formatAddress,
+	columnLabel,
 	overflowExtent,
 	paginateWorksheet,
 	printRange,
@@ -511,7 +511,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 				page.fillColor(0.25, 0.25, 0.25);
 				printed.columns.forEach((col, c) => {
 					const value = staticPdfText(
-						formatAddress({ row: 0, col }).replace(/\d+$/, ''),
+						workbook.refMode === 'R1C1' ? String(col + 1) : columnLabel(col),
 						style,
 						fonts,
 					);

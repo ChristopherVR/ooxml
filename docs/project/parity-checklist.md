@@ -264,6 +264,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 
 ## Excel
 
+- [x] **P2** R1C1 reference style is available in File > Options > Formulas. The editor
+      displays and accepts relative, mixed and absolute references, numbers column headings,
+      and saves the setting in `calcPr refMode`. SpreadsheetML formulas use A1 as specified.
+- [ ] **P2** Excel applies the reference style in additional formula and range dialogs.
+      The editor covers cell editing, the formula bar, Show Formulas, the Name Box and Go To.
 - [x] **P1** Export a workbook to PDF in Node with selectable text, shared print pagination,
       worksheet selection, repeated titles, headers and footers, and vector charts and shapes
       (`ooxml-core/xlsx/pdf-export`, #487).

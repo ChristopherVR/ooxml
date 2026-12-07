@@ -1,6 +1,11 @@
 // Go To (names and references) and Go To Special (cells of a kind).
-import { type CellRange, parseRange, sheetByName } from 'ooxml-core/xlsx';
-import { type SpecialKind, selectSpecial } from 'ooxml-core/xlsx/ui';
+import type { CellAddress, CellRange } from 'ooxml-core/xlsx';
+import {
+	findDefinedName,
+	parseSheetReference,
+	type SpecialKind,
+	selectSpecial,
+} from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { checkbox, field, invalid, listBox, radios, text, textInput } from './fields';
 import { button, showDialog } from './frame';
@@ -17,33 +22,15 @@ export function resolveReference(
 	ctx: EditorContext,
 	input: string,
 	depth = 0,
+	r1c1Base?: CellAddress,
 ): { sheet: number; range: CellRange } | undefined {
 	const workbook = ctx.workbook();
 	if (!workbook || depth > 4) return undefined;
 	const ref = input.trim().replace(/^=/, '');
 	if (!ref) return undefined;
-	const bang = ref.lastIndexOf('!');
-	let sheet = ctx.activeSheet();
-	let local = ref;
-	if (bang > 0) {
-		const name = ref
-			.slice(0, bang)
-			.replace(/^'(.*)'$/, '$1')
-			.replace(/''/g, "'");
-		const ws = sheetByName(workbook, name);
-		if (!ws) return undefined;
-		sheet = workbook.sheets.indexOf(ws);
-		local = ref.slice(bang + 1);
-	}
-	const range = parseRange(local.replace(/\$/g, ''));
-	if (range) return { sheet, range };
-	if (bang > 0) return undefined;
-	const lower = ref.toLowerCase();
-	const named =
-		workbook.definedNames.find(
-			(n) => n.name.toLowerCase() === lower && n.localSheet === ctx.activeSheet(),
-		) ??
-		workbook.definedNames.find((n) => n.name.toLowerCase() === lower && n.localSheet === undefined);
+	const target = parseSheetReference(workbook, ctx.activeSheet(), ref, r1c1Base);
+	if (target || ref.includes('!')) return target;
+	const named = findDefinedName(workbook, ctx.activeSheet(), ref);
 	return named ? resolveReference(ctx, named.formula, depth + 1) : undefined;
 }
 
@@ -75,7 +62,8 @@ export function openGoTo(ctx: EditorContext): Promise<string | undefined> {
 			buttons: [special],
 			opened: () => reference.focus(),
 			submit: () => {
-				const target = resolveReference(ctx, reference.value);
+				const base = workbook?.refMode === 'R1C1' ? ctx.selection.get().active : undefined;
+				const target = resolveReference(ctx, reference.value, 0, base);
 				if (!target) return invalid(ctx, reference, 'Reference is not valid.');
 				selectOn(ctx, target.sheet, target.range);
 				return reference.value.trim();

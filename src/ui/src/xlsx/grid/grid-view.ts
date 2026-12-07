@@ -117,6 +117,7 @@ export class GridView {
 				background: string | undefined;
 				geometry: GridGeometry;
 				selection: Selection;
+				numericColumns: boolean;
 				overlay: Pick<OverlayState, 'copyRange' | 'references' | 'fillPreview' | 'showHandle'>;
 		  }
 		| undefined;
@@ -542,7 +543,12 @@ export class GridView {
 			1;
 		const dataChanged = prev?.dataVersion !== this.#dataVersion;
 		const repaint = dataChanged || !sameWindow || layoutChanged || prev?.gridlines !== gridlines;
-		const headersChanged = !sameWindow || layoutChanged || prev?.selection !== selection;
+		const numericColumns = this.ctx.workbook()?.refMode === 'R1C1';
+		const headersChanged =
+			!sameWindow ||
+			layoutChanged ||
+			prev?.selection !== selection ||
+			prev?.numericColumns !== numericColumns;
 		const overlayChanged =
 			headersChanged ||
 			dataChanged ||
@@ -557,6 +563,7 @@ export class GridView {
 			background,
 			geometry: g,
 			selection,
+			numericColumns,
 			overlay,
 		};
 		const activeRange = overlayChanged ? this.activeRange() : undefined;
@@ -622,6 +629,7 @@ export class GridView {
 			selection,
 			layoutChanged,
 			headersChanged,
+			numericColumns,
 		);
 		for (const hook of this.hooks) hook(this);
 	}

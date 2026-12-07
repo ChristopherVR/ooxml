@@ -200,7 +200,11 @@ export function editorKeyDown(host: KeyHost, event: KeyboardEvent): void {
 			return;
 		case 'F4': {
 			event.preventDefault();
-			const next = toggleAbsolute(state.text, editor.field.input.selectionEnd ?? state.caret);
+			const next = toggleAbsolute(
+				state.text,
+				editor.field.input.selectionEnd ?? state.caret,
+				state.r1c1 ? state.address : undefined,
+			);
 			if (next) editor.setText(next.text, next.caret);
 			return;
 		}

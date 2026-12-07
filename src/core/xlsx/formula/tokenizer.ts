@@ -60,7 +60,7 @@ const isSpace = (code: number): boolean => code === 32 || code === 9 || code ===
 const isDigit = (code: number): boolean => code >= 48 && code <= 57;
 
 /** Splits a formula (with or without its leading `=`) into tokens, whitespace included. */
-export function tokenize(formula: string): Token[] {
+export function tokenize(formula: string, readRef = readReference): Token[] {
 	const source = formula;
 	const tokens: Token[] = [];
 	let i = source.startsWith('=') ? 1 : 0;
@@ -131,14 +131,14 @@ export function tokenize(formula: string): Token[] {
 		if (prefixed) {
 			const prefix = readPrefix(source, i);
 			if (prefix) {
-				push(readAfterPrefix(source, i + prefix.length, start, prefix.prefix));
+				push(readAfterPrefix(source, i + prefix.length, start, prefix.prefix, readRef));
 				continue;
 			}
 			if (ch === "'" || ch === '[') throw new FormulaError('Malformed sheet reference', start);
 		}
 		const numeric = isDigit(code) || ch === '.';
 		if (numeric || ch === '$' || nameStart) {
-			const ref = readReference(source, i, true);
+			const ref = readRef(source, i, true);
 			if (ref) {
 				push(refToken(source, start, i + ref.length, ref.ref, undefined));
 				continue;
@@ -195,11 +195,17 @@ function refToken(
 	return token;
 }
 
-function readAfterPrefix(source: string, at: number, start: number, prefix: SheetPrefix): Token {
+function readAfterPrefix(
+	source: string,
+	at: number,
+	start: number,
+	prefix: SheetPrefix,
+	readRef: typeof readReference,
+): Token {
 	if (source.slice(at, at + 5).toUpperCase() === '#REF!') {
 		return { kind: 'ref', text: source.slice(start, at + 5), start, prefix };
 	}
-	const ref = readReference(source, at, true);
+	const ref = readRef(source, at, true);
 	if (ref) return refToken(source, start, at + ref.length, ref.ref, prefix);
 	if (at < source.length && isNameStartCode(source.charCodeAt(at)))
 		return readName(source, at, start, prefix);

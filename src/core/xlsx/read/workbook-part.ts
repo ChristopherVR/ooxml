@@ -55,6 +55,7 @@ export interface WorkbookPart {
 	customViews?: CustomWorkbookView[];
 	/** `calcPr calcMode`: `manual` (and `autoNoTable`, read as automatic). */
 	calcMode?: 'auto' | 'manual';
+	refMode?: 'A1' | 'R1C1';
 	/** `calcPr iterate` with its count (default 100) and maximum change (default 0.001). */
 	iterate?: { count: number; delta: number };
 }
@@ -96,6 +97,7 @@ export function parseWorkbookPart(xml: string): WorkbookPart {
 	const modernHash = readModernHash(protection, 'workbook');
 	const calcPr = xFirst(root, 'calcPr');
 	const calcMode = att(calcPr, 'calcMode');
+	const refMode = att(calcPr, 'refMode');
 	const iterate = boolAttr(calcPr, 'iterate', false)
 		? {
 				count: numAttr(calcPr, 'iterateCount') ?? 100,
@@ -111,6 +113,7 @@ export function parseWorkbookPart(xml: string): WorkbookPart {
 		...(password ? { workbookPasswordHash: password } : {}),
 		...(modernHash ? { workbookModernHash: modernHash } : {}),
 		...(calcMode === 'manual' ? { calcMode: 'manual' as const } : {}),
+		...(refMode === 'A1' || refMode === 'R1C1' ? { refMode } : {}),
 		sheets,
 		definedNames,
 		date1904: boolAttr(xFirst(root, 'workbookPr'), 'date1904', false),

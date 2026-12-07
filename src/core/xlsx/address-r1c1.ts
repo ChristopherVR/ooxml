@@ -1,9 +1,8 @@
 import { MAX_COL, MAX_ROW, normalizeRange, type CellAddress, type CellRange } from './address';
 
-interface Corner {
-	kind: 'cell' | 'row' | 'col';
-	range: CellRange;
-}
+import type { RefCorner, RefSpec } from './formula/ast';
+
+const R1C1_CORNER = /(?:R(\[[+-]?\d+\]|\d+)?(?:C(\[[+-]?\d+\]|\d+)?)?|C(\[[+-]?\d+\]|\d+)?)/iy;
 
 const dimension = (text: string | undefined, base: number, size: number): number | undefined => {
 	if (!text) return base;
@@ -17,27 +16,54 @@ const dimension = (text: string | undefined, base: number, size: number): number
 	return at >= 0 && at < size ? at : undefined;
 };
 
-function corner(text: string, base: CellAddress): Corner | undefined {
-	const cell = /^R(\[[+-]?\d+\]|\d+)?C(\[[+-]?\d+\]|\d+)?$/i.exec(text);
-	if (cell) {
-		const row = dimension(cell[1], base.row, MAX_ROW + 1);
-		const col = dimension(cell[2], base.col, MAX_COL + 1);
-		if (row === undefined || col === undefined) return undefined;
-		return { kind: 'cell', range: { start: { row, col }, end: { row, col } } };
-	}
-	const rowMatch = /^R(\[[+-]?\d+\]|\d+)?$/i.exec(text);
-	if (rowMatch) {
-		const row = dimension(rowMatch[1], base.row, MAX_ROW + 1);
-		if (row === undefined) return undefined;
-		return { kind: 'row', range: { start: { row, col: 0 }, end: { row, col: MAX_COL } } };
-	}
-	const colMatch = /^C(\[[+-]?\d+\]|\d+)?$/i.exec(text);
-	if (colMatch) {
-		const col = dimension(colMatch[1], base.col, MAX_COL + 1);
-		if (col === undefined) return undefined;
-		return { kind: 'col', range: { start: { row: 0, col }, end: { row: MAX_ROW, col } } };
-	}
-	return undefined;
+function readCorner(
+	source: string,
+	at: number,
+	base: CellAddress,
+): { kind: 'cell' | 'rows' | 'cols'; corner: RefCorner; length: number } | undefined {
+	R1C1_CORNER.lastIndex = at;
+	const match = R1C1_CORNER.exec(source);
+	if (!match) return undefined;
+	const text = match[0];
+	const kind = /^[Cc]/.test(text) ? 'cols' : /[Cc]/.test(text) ? 'cell' : 'rows';
+	const rowText = match[1];
+	const colText = match[2] ?? match[3];
+	const row = kind === 'cols' ? 0 : dimension(rowText, base.row, MAX_ROW + 1);
+	const col = kind === 'rows' ? 0 : dimension(colText, base.col, MAX_COL + 1);
+	if (row === undefined || col === undefined) return undefined;
+	return {
+		kind,
+		corner: {
+			row,
+			col,
+			rowAbs: !!rowText && !rowText.startsWith('['),
+			colAbs: !!colText && !colText.startsWith('['),
+		},
+		length: text.length,
+	};
+}
+
+/** Reads an R1C1 reference and retains its absolute/relative flags for formula conversion. */
+export function readR1C1Reference(
+	source: string,
+	at: number,
+	base: CellAddress,
+	boundary: (source: string, end: number) => boolean,
+): { ref: RefSpec; length: number } | undefined {
+	const first = readCorner(source, at, base);
+	if (!first) return undefined;
+	const next = at + first.length;
+	const second = source[next] === ':' ? readCorner(source, next + 1, base) : undefined;
+	const pair = second?.kind === first.kind && boundary(source, next + 1 + second.length);
+	if (!pair && !boundary(source, next)) return undefined;
+	const start = first.corner;
+	const end = { ...(pair ? second.corner : start) };
+	if (first.kind === 'rows') end.col = MAX_COL;
+	if (first.kind === 'cols') end.row = MAX_ROW;
+	return {
+		ref: { kind: first.kind === 'cell' && pair ? 'area' : first.kind, start, end },
+		length: pair ? first.length + 1 + second.length : first.length,
+	};
 }
 
 /**
@@ -55,10 +81,15 @@ export function parseR1C1Range(text: string, base: CellAddress): CellRange | und
 		base.col > MAX_COL
 	)
 		return undefined;
-	const parts = text.trim().split(':');
-	if (parts.length > 2) return undefined;
-	const a = corner(parts[0] ?? '', base);
-	const b = parts.length === 1 ? a : corner(parts[1] ?? '', base);
-	if (!a || !b || a.kind !== b.kind) return undefined;
-	return normalizeRange({ start: a.range.start, end: b.range.end });
+	const source = text.trim();
+	const match = readR1C1Reference(source, 0, base, (input, end) => end === input.length);
+	if (!match) return undefined;
+	const { start, end } = match.ref;
+	return normalizeRange({
+		start: { row: start.row, col: start.col },
+		end: { row: end.row, col: end.col },
+	});
 }
+
+/** An absolute cell address as shown in the Name Box. */
+export const formatR1C1Address = ({ row, col }: CellAddress): string => `R${row + 1}C${col + 1}`;

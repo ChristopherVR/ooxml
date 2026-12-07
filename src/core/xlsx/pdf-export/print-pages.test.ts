@@ -1,8 +1,10 @@
 // Excel leaves out the blank pages that end a sheet's print order, and keeps a blank page between
 // two printed ones. Page counts are those of Excel's native PDF export of the same packages.
 import { describe, expect, it } from 'vitest';
+import { openPdf } from '../../pdf';
 import { createEditSession, type EditSession } from '../edit';
 import { loadXlsx } from '../read';
+import { createWorkbook } from '../workbook';
 import { HEAD, X, miniPackage, ws } from '../write/mini-package-fixtures';
 import { exportXlsxPdf } from './index';
 
@@ -78,6 +80,17 @@ async function pages({
 
 const range = (from: number, to: number) =>
 	Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+it('prints numbered column headings in R1C1 style', async () => {
+	const workbook = createWorkbook();
+	const session = createEditSession(workbook);
+	session.setCellValue(0, 0, 1, 'Total');
+	workbook.sheets[0]!.printOptions = { headings: true };
+	session.setReferenceStyle('R1C1');
+	const { bytes } = await exportXlsxPdf(workbook);
+	const { spans } = await (await openPdf(bytes)).page(0);
+	expect(spans.map(({ text }) => text)).toEqual(['1', '2', '1', 'Total']);
+});
 
 describe('blank pages at the end of a sheet', () => {
 	it('leaves out the blank pages that end the print order', async () => {

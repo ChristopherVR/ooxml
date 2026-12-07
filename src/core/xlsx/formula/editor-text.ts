@@ -1,10 +1,21 @@
 // Pure helpers for the formula editor: which references to colour, whether the caret accepts a
 // pointed reference, the function name being typed (autocomplete) and the call the caret is in
 // (argument tooltip). Formula text here includes the leading '='.
-import { MAX_COL, MAX_ROW, columnIndex, parseRange, type CellRange } from '../address';
+import {
+	MAX_COL,
+	MAX_ROW,
+	columnIndex,
+	parseRange,
+	type CellAddress,
+	type CellRange,
+} from '../address';
+import { parseR1C1Range } from '../address-r1c1';
 import { FUNCTION_CATALOG } from './functions/registry';
 import type { FunctionInfo } from './functions/types';
 import { referenceSpans } from './transform';
+import { formatR1C1Ref, r1c1Reader } from './reference-style';
+import type { RefCorner, RefSpec } from './ast';
+import { safeTokens } from './ref-text';
 
 /** Excel-like colours for references in a formula, in order of first appearance. */
 export const REFERENCE_COLORS = [
@@ -32,10 +43,10 @@ export interface ColoredReference {
 }
 
 /** The references of a formula with their colours (offsets into `text`, which includes '='). */
-export function coloredReferences(text: string): ColoredReference[] {
+export function coloredReferences(text: string, r1c1Base?: CellAddress): ColoredReference[] {
 	if (!isFormulaText(text)) return [];
 	const seen = new Map<string, number>();
-	return referenceSpans(text.slice(1), '').map((span) => {
+	return referenceSpans(text.slice(1), '', r1c1Base && r1c1Reader(r1c1Base)).map((span) => {
 		const key = span.text.replace(/\$/g, '').toUpperCase();
 		let index = seen.get(key);
 		if (index === undefined) {
@@ -168,14 +179,17 @@ export function splice(
 }
 
 /** The sheet name and range a reference token names (`'My sheet'!$A$1:B2`, `A:C`, `2:5`). */
-export function referenceTarget(text: string): { sheet?: string; range: CellRange } | undefined {
+export function referenceTarget(
+	text: string,
+	r1c1Base?: CellAddress,
+): { sheet?: string; range: CellRange } | undefined {
 	const bang = text.lastIndexOf('!');
 	const sheet =
 		bang >= 0 ? text.slice(0, bang).replace(/^'|'$/g, '').replace(/''/g, "'") : undefined;
-	const body = text
-		.slice(bang + 1)
-		.replace(/\$/g, '')
-		.toUpperCase();
+	const source = text.slice(bang + 1).replace(/#$/, '');
+	const r1c1 = r1c1Base && parseR1C1Range(source, r1c1Base);
+	if (r1c1) return sheet === undefined ? { range: r1c1 } : { sheet, range: r1c1 };
+	const body = source.replace(/\$/g, '').toUpperCase();
 	let range: CellRange | undefined;
 	const cols = /^([A-Z]{1,3}):([A-Z]{1,3})$/.exec(body);
 	const rows = /^(\d+):(\d+)$/.exec(body);
@@ -207,7 +221,9 @@ const cycleCell = (cell: string): string => {
 export function toggleAbsolute(
 	text: string,
 	caret: number,
+	r1c1Base?: CellAddress,
 ): { text: string; caret: number } | undefined {
+	if (r1c1Base) return toggleR1C1Absolute(text, caret, r1c1Base);
 	const ref = coloredReferences(text).find((r) => caret >= r.start && caret <= r.end);
 	if (!ref) return undefined;
 	const bang = ref.text.lastIndexOf('!');
@@ -219,6 +235,27 @@ export function toggleAbsolute(
 		.join(':');
 	const next = splice(text, ref.start, ref.end, prefix + body);
 	return next;
+}
+
+function cycleR1C1Corner(corner: RefCorner, kind: RefSpec['kind']): RefCorner {
+	if (kind === 'rows') return { ...corner, rowAbs: !corner.rowAbs };
+	if (kind === 'cols') return { ...corner, colAbs: !corner.colAbs };
+	return { ...corner, rowAbs: corner.rowAbs === corner.colAbs, colAbs: !corner.colAbs };
+}
+
+function toggleR1C1Absolute(text: string, caret: number, base: CellAddress) {
+	if (!isFormulaText(text)) return undefined;
+	const token = safeTokens(text.slice(1), r1c1Reader(base))?.find(
+		(t) => t.ref && caret >= t.start + 1 && caret <= t.start + 1 + t.text.length,
+	);
+	if (!token?.ref) return undefined;
+	const { kind, start, end } = token.ref;
+	const ref = formatR1C1Ref(
+		{ kind, start: cycleR1C1Corner(start, kind), end: cycleR1C1Corner(end, kind) },
+		base,
+	);
+	const replacement = (token.prefix?.text ?? '') + ref + (token.spill ? '#' : '');
+	return splice(text, token.start + 1, token.start + 1 + token.text.length, replacement);
 }
 
 /** Excel's commit-time autocorrect: appends the closing parentheses a formula is missing. */

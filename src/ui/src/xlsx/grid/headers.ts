@@ -28,6 +28,7 @@ export class HeaderLayer {
 		indices: readonly number[],
 		state: (index: number) => HeaderState,
 		fontPx: number,
+		numericColumns = false,
 	): void {
 		const keep = new Set<number>();
 		const row = this.#axis === 'row';
@@ -44,14 +45,15 @@ export class HeaderLayer {
 			const pos = row ? metrics.rowTop(index) : metrics.colLeft(index);
 			const size = row ? metrics.rowHeight(index) : metrics.colWidth(index);
 			const st = state(index);
-			const sig = `${pos},${size},${st},${fontPx}`;
+			const label = row || numericColumns ? String(index + 1) : columnLabel(index);
+			const sig = `${pos},${size},${st},${fontPx},${label}`;
 			if (node.xgSig === sig) continue;
 			node.xgSig = sig;
 			node.className = `xg-hd${st === 'part' ? ' xg-hd-sel' : st === 'full' ? ' xg-hd-full' : ''}`;
 			node.style.cssText = row
 				? `top:${pos}px;height:${size}px;font-size:max(6px,calc(var(--office-font-size-xs,11px) * ${fontPx / 11}))`
 				: `left:${pos}px;width:${size}px;font-size:max(6px,calc(var(--office-font-size-xs,11px) * ${fontPx / 11}))`;
-			node.textContent = row ? String(index + 1) : columnLabel(index);
+			node.textContent = label;
 			node.dataset.index = String(index);
 		}
 		for (const [index, node] of this.#nodes) {

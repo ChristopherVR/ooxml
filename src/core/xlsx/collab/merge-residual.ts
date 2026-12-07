@@ -13,6 +13,7 @@ const BOOK_MAPPED = new Set([
 	'styles',
 	'definedNames',
 	'date1904',
+	'refMode',
 	'source',
 	'format',
 	'warnings',

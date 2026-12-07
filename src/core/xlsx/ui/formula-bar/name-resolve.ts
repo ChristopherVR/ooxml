@@ -4,10 +4,12 @@ import {
 	columnLabel,
 	normalizeRange,
 	parseRange,
+	parseR1C1Range,
 	quoteSheetName,
 	sheetByName,
 	validateDefinedName,
 	type CellRange,
+	type CellAddress,
 	type DefinedName,
 	type Workbook,
 } from '../../index';
@@ -27,6 +29,7 @@ export function parseSheetReference(
 	workbook: Workbook,
 	activeSheet: number,
 	text: string,
+	r1c1Base?: CellAddress,
 ): NameTarget | undefined {
 	const ref = text.trim().replace(/^=/, '');
 	const bang = ref.lastIndexOf('!');
@@ -38,7 +41,8 @@ export function parseSheetReference(
 		if (!target) return undefined;
 		sheet = workbook.sheets.indexOf(target);
 	}
-	const range = parseRange(ref.slice(bang + 1).replace(/\$/g, ''));
+	const body = ref.slice(bang + 1);
+	const range = (r1c1Base && parseR1C1Range(body, r1c1Base)) ?? parseRange(body.replace(/\$/g, ''));
 	return range ? { sheet, range: normalizeRange(range) } : undefined;
 }
 
@@ -59,10 +63,16 @@ export function resolveNameBox(
 	workbook: Workbook,
 	activeSheet: number,
 	text: string,
+	active?: CellAddress,
 ): NameBoxResult {
 	const input = text.trim();
 	if (!input) return { kind: 'invalid' };
-	const ref = parseSheetReference(workbook, activeSheet, input);
+	const ref = parseSheetReference(
+		workbook,
+		activeSheet,
+		input,
+		workbook.refMode === 'R1C1' ? active : undefined,
+	);
 	if (ref) return { kind: 'go', ...ref };
 	const named = findDefinedName(workbook, activeSheet, input);
 	if (named) {

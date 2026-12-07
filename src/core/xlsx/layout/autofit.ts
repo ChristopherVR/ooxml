@@ -1,4 +1,5 @@
 import { isCellError, type CellValue, type Font, type Workbook, type Worksheet } from '../model';
+import { displayFormula } from '../formula/reference-style';
 import { formatValue } from '../numfmt/index';
 import { linkedDataCard, pictureView } from '../rich-values';
 import { styleAt } from '../styles';
@@ -86,7 +87,10 @@ export function autoFitColumnWidth(
 		}
 		const info = styleInfo(cell.styleId ?? 0);
 		const value: CellValue = cell.value;
-		const formulaText = showFormulas && cell.formula !== undefined ? `=${cell.formula}` : undefined;
+		const formulaText =
+			showFormulas && cell.formula !== undefined
+				? displayFormula(workbook, cell.formula, row, col)
+				: undefined;
 		let text: string;
 		if (formulaText !== undefined) {
 			text = formulaText;

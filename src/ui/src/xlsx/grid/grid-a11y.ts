@@ -8,6 +8,8 @@ import {
 	columnLabel,
 	describeCell,
 	formatAddress,
+	formatR1C1Address,
+	formulaToR1C1,
 	MAX_COL,
 	MAX_ROW,
 	type AccessibleWindow,
@@ -30,12 +32,20 @@ export function describeSelection(view: GridView, selection: Selection): string 
 	const { row, col } = selection.active;
 	const sheet = view.sheet();
 	const about = sheet ? describeCell(sheet, selection.active) : undefined;
-	const ref = about?.ref ?? formatAddress(selection.active);
+	const r1c1 = view.ctx.workbook()?.refMode === 'R1C1';
+	const ref = r1c1
+		? formatR1C1Address(selection.active)
+		: (about?.ref ?? formatAddress(selection.active));
 	const text = accessibleCellText(view, row, col);
 	let cell = text ? t('{ref}, {value}', { ref, value: text }) : t('{ref}, blank', { ref });
 	if (about?.header) cell = t('{header}, {cell}', { header: about.header, cell });
 	const parts = [cell];
-	if (about?.formula) parts.push(t('Formula: {formula}', { formula: about.formula }));
+	if (about?.formula)
+		parts.push(
+			t('Formula: {formula}', {
+				formula: r1c1 ? formulaToR1C1(about.formula, selection.active) : about.formula,
+			}),
+		);
 	if (about?.comment) parts.push(t('Comment: {text}', { text: about.comment }));
 	if (selectionCellCount(selection) > 1)
 		parts.push(t('Selected {range}', { range: selectionRef(selection) }));
@@ -132,7 +142,8 @@ export class GridA11y {
 		const shown = selection.sheet === view.sheetIndex();
 		const active = shown ? view.activeRange().start : undefined;
 		const area = accessibleWindow(view.sheet(), view.visible, active);
-		const colsKey = area.cols.join(',');
+		const numericColumns = view.ctx.workbook()?.refMode === 'R1C1';
+		const colsKey = `${numericColumns}:${area.cols.join(',')}`;
 		if (colsKey !== this.#headerCols) {
 			this.#headerCols = colsKey;
 			this.#header.replaceChildren(
@@ -141,7 +152,7 @@ export class GridA11y {
 						role: 'columnheader',
 						'aria-colindex': String(col + 1),
 					});
-					node.textContent = columnLabel(col);
+					node.textContent = numericColumns ? String(col + 1) : columnLabel(col);
 					return node;
 				}),
 			);

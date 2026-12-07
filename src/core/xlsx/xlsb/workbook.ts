@@ -37,6 +37,7 @@ export interface XlsbBook {
 	date1904: boolean;
 	activeTab: number;
 	calcMode?: 'manual';
+	refMode?: 'R1C1';
 	iterate?: { count: number; delta: number };
 	fullCalcOnLoad: boolean;
 	protection?: BookProtection;
@@ -129,6 +130,7 @@ export function readBook(bytes: Uint8Array, part: string, maxRecords: number): X
 				cursor.skip(4);
 				const flags = cursor.u16();
 				if (auto === 0) book.calcMode = 'manual';
+				if ((flags & 0x02) === 0) book.refMode = 'R1C1'; // fRefA1
 				if (flags & 0x04) book.iterate = { count, delta };
 				book.fullCalcOnLoad = (flags & 0x01) !== 0;
 				break;

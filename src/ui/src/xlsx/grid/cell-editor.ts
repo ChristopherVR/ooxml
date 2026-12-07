@@ -4,6 +4,7 @@
 import {
 	cellInputText,
 	formatAddress,
+	formulaFromR1C1,
 	mergeAt,
 	parseCellInput,
 	translateFormula,
@@ -44,13 +45,16 @@ export class CellEditor implements EditDriver {
 		this.#view = view;
 		this.#afterCommit = afterCommit;
 		const { ctx, doc } = view;
+		this.bridge = editBridge(ctx);
 		this.host = h(doc, 'div', 'xg-editor-host');
-		this.field = createFormulaField(doc, 'xg-cell-field', ctx.t('Cell editor'));
+		this.field = createFormulaField(doc, 'xg-cell-field', ctx.t('Cell editor'), () => {
+			const state = this.bridge.state();
+			return state.r1c1 ? state.address : undefined;
+		});
 		this.field.input.classList.add('xg-sink-input');
 		this.host.append(this.field.root);
 		view.view.append(this.host);
 		this.assist = createFunctionAssist(doc, view.view, ctx.t);
-		this.bridge = editBridge(ctx);
 		this.point = new PointMode(view, this);
 		this.#detach = this.bridge.attach(this);
 		this.field.input.addEventListener('input', () => this.#onInput());
@@ -110,8 +114,20 @@ export class CellEditor implements EditDriver {
 		const caret = Math.min(options.caret ?? text.length, text.length);
 		const source = options.source ?? 'cell';
 		this.host.classList.add('xg-editing');
+		this.bridge.set(
+			{
+				editing: true,
+				mode,
+				text,
+				caret,
+				source,
+				sheet,
+				address: at,
+				r1c1: workbook.refMode === 'R1C1',
+			},
+			'grid',
+		);
 		this.field.setText(text, caret);
-		this.bridge.set({ editing: true, mode, text, caret, source, sheet, address: at }, 'grid');
 		if (source === 'cell') this.focus();
 		this.#refresh();
 		ctx.requestRender();
@@ -194,8 +210,18 @@ export class CellEditor implements EditDriver {
 		const { sheet, address } = state;
 		try {
 			if (allSelected)
-				fillSelection(session, sheet, address, this.#view.ctx.selection.get().ranges, text);
-			else session.setCellInput(sheet, address.row, address.col, text);
+				fillSelection(
+					session,
+					sheet,
+					address,
+					this.#view.ctx.selection.get().ranges,
+					text,
+					state.r1c1,
+				);
+			else {
+				const input = state.r1c1 && isFormulaText(text) ? formulaFromR1C1(text, address) : text;
+				session.setCellInput(sheet, address.row, address.col, input);
+			}
 		} catch (error) {
 			this.#view.ctx.toast(
 				this.#view.ctx.t(error instanceof Error ? error.message : String(error)),
@@ -245,7 +271,7 @@ export class CellEditor implements EditDriver {
 		}
 		const refs: { range: CellRange; color: string }[] = [];
 		for (const ref of this.field.references()) {
-			const target = referenceTarget(ref.text);
+			const target = referenceTarget(ref.text, state.r1c1 ? state.address : undefined);
 			if (!target) continue;
 			if (target.sheet !== undefined && target.sheet.toLowerCase() !== sheet.name.toLowerCase())
 				continue;
@@ -304,6 +330,7 @@ function fillSelection(
 	origin: CellAddress,
 	ranges: CellRange[],
 	text: string,
+	r1c1 = false,
 ): void {
 	session.batch('Typing', () => {
 		let count = 0;
@@ -312,11 +339,14 @@ function fillSelection(
 				for (let c = range.start.col; c <= range.end.col; c++) {
 					if (++count > MAX_FILL_CELLS) return;
 					let input = text;
-					if (isFormulaText(text) && (r !== origin.row || c !== origin.col)) {
-						try {
-							input = `=${translateFormula(text.slice(1), r - origin.row, c - origin.col)}`;
-						} catch {
-							input = text;
+					if (isFormulaText(text)) {
+						if (r1c1) input = formulaFromR1C1(text, { row: r, col: c });
+						else if (r !== origin.row || c !== origin.col) {
+							try {
+								input = `=${translateFormula(text.slice(1), r - origin.row, c - origin.col)}`;
+							} catch {
+								input = text;
+							}
 						}
 					}
 					session.setCellInput(sheet, r, c, input);

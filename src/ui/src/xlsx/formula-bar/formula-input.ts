@@ -7,7 +7,7 @@ import { h } from '../grid/dom';
 import { editBridge, type EditState } from 'ooxml-core/xlsx/ui';
 import { createFormulaField, type FormulaField } from '../grid/formula-field';
 import { createFunctionAssist, type FunctionAssist } from '../grid/function-assist';
-import { splice } from 'ooxml-core/xlsx';
+import { splice, toggleAbsolute } from 'ooxml-core/xlsx';
 
 export interface FormulaInput {
 	readonly field: FormulaField;
@@ -57,7 +57,11 @@ export function createFormulaInput(
 	// The fx glyph is an icon drawn by CSS, so the button is named Insert Function, not fx.
 	fx.innerHTML = '<i aria-hidden="true"></i>';
 	actions.append(cancel, enter, fx);
-	const field = createFormulaField(doc, 'xfb-input', t('Formula Bar'));
+	const field = createFormulaField(doc, 'xfb-input', t('Formula Bar'), () => {
+		const state = bridge.state();
+		if (state.editing) return state.r1c1 ? state.address : undefined;
+		return ctx.workbook()?.refMode === 'R1C1' ? ctx.selection.get().active : undefined;
+	});
 	const expand = h(doc, 'button', 'xfb-btn xfb-expand', {
 		type: 'button',
 		'aria-label': t('Expand Formula Bar'),
@@ -135,7 +139,18 @@ export function createFormulaInput(
 			return;
 		}
 		if (!editing) return;
-		if (event.key === 'Enter') {
+		if (event.key === 'F4') {
+			const state = bridge.state();
+			const next = toggleAbsolute(
+				input.value,
+				input.selectionEnd ?? state.caret,
+				state.r1c1 ? state.address : undefined,
+			);
+			if (!next) return;
+			event.preventDefault();
+			field.setText(next.text, next.caret);
+			onInput();
+		} else if (event.key === 'Enter') {
 			event.preventDefault();
 			if (event.ctrlKey || event.metaKey) bridge.commit('none', true);
 			else bridge.commit(event.shiftKey ? 'up' : 'down');

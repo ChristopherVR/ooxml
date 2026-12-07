@@ -178,13 +178,22 @@ export function workbookXml(
 			.join('')}</definedNames>`;
 	const calc = kept.get('calcPr');
 	const mode = workbook.calcMode === 'manual' ? ' calcMode="manual"' : '';
+	const refMode = workbook.refMode ? ` refMode="${escapeAttr(workbook.refMode)}"` : '';
 	const iterate = workbook.iterate
 		? ` iterate="1" iterateCount="${workbook.iterate.count}" iterateDelta="${workbook.iterate.delta}"`
 		: '';
 	// The source's calcPr attributes survive (calcId included, 191029 only when the source has
 	// none). fullCalcOnLoad is written only when a cached result may be stale, so Excel does not
 	// recalculate and ask to save an untouched workbook.
-	const owned = ['fullCalcOnLoad', 'calcId', 'calcMode', 'iterate', 'iterateCount', 'iterateDelta'];
+	const owned = [
+		'fullCalcOnLoad',
+		'calcId',
+		'calcMode',
+		'refMode',
+		'iterate',
+		'iterateCount',
+		'iterateDelta',
+	];
 	const sourceAttr = (name: string): string | undefined =>
 		calc ? Array.from(calc.attributes).find((a) => a.name === name)?.value : undefined;
 	const calcId = sourceAttr('calcId') ?? '191029';
@@ -196,7 +205,7 @@ export function workbookXml(
 		: sourceFull !== undefined
 			? ` fullCalcOnLoad="${escapeAttr(sourceFull)}"`
 			: '';
-	out += `<calcPr${copyAttrs(calc, owned)} calcId="${escapeAttr(calcId)}"${mode}${iterate}${fullCalc}/>`;
+	out += `<calcPr${copyAttrs(calc, owned)} calcId="${escapeAttr(calcId)}"${mode}${refMode}${iterate}${fullCalc}/>`;
 	// The model owns oleSize; a source's own element is kept only when the model sets none.
 	const tailOf = (names: readonly string[]) =>
 		names

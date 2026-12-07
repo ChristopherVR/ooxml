@@ -2,6 +2,7 @@
 //   props  document properties (core, extended and custom); a custom property of a variant type
 //          the model keeps as XML (`raw`) stays with the peer that read it
 //   lock   workbook structure protection `{ on, h?, m? }` (legacy and modern password hashes)
+//   refMode  formula and grid reference style
 // Read only from a room stamped `meta.settings = 1`, like the sheet settings (settings.ts).
 import type * as Y from 'yjs';
 import type { CustomProperty, ModernPasswordHash, Workbook, WorkbookProperties } from '../model';
@@ -139,6 +140,7 @@ function applyLock(workbook: Workbook, raw: unknown): boolean {
 export function writeBook(book: Y.Map<unknown>, workbook: Workbook): void {
 	setIfChanged(book, 'props', encodeProperties(workbook.properties));
 	setIfChanged(book, 'lock', encodeLock(workbook));
+	setIfChanged(book, 'refMode', workbook.refMode ?? 'A1');
 }
 
 /** Reads the shared workbook settings; returns whether any changed. */
@@ -150,6 +152,14 @@ export function applyBook(
 	// Writers always write the properties: an empty map was never written (snapshot merges).
 	if (book.size === 0) return false;
 	let changed = false;
+	const refMode = book.get('refMode');
+	if (refMode === undefined || refMode === 'A1' || refMode === 'R1C1') {
+		if ((refMode ?? 'A1') !== (workbook.refMode ?? 'A1')) {
+			if (refMode === undefined) delete workbook.refMode;
+			else workbook.refMode = refMode;
+			changed = true;
+		}
+	} else refuse?.('refMode');
 	const props = book.get('props');
 	if (props !== undefined && !jsonEqual(props, encodeProperties(workbook.properties))) {
 		const next = decodeProperties(props, workbook.properties, refuse);

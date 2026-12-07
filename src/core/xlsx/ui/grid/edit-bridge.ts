@@ -19,6 +19,7 @@ export interface EditState {
 	source: EditSource;
 	sheet: number;
 	address: CellAddress;
+	r1c1?: boolean;
 }
 
 export interface BeginOptions {

@@ -3,9 +3,11 @@
 // backdrop that paints the same text with coloured reference spans.
 import {
 	coloredReferences,
+	formulaFromR1C1,
 	isFormulaText,
 	prepareFormula,
 	type ColoredReference,
+	type CellAddress,
 } from 'ooxml-core/xlsx';
 import { h } from './dom';
 
@@ -19,7 +21,12 @@ export interface FormulaField {
 	references(): ColoredReference[];
 }
 
-export function createFormulaField(doc: Document, className: string, label: string): FormulaField {
+export function createFormulaField(
+	doc: Document,
+	className: string,
+	label: string,
+	r1c1Base?: () => CellAddress | undefined,
+): FormulaField {
 	const root = h(doc, 'div', `xg-field ${className}`);
 	const backdrop = h(doc, 'div', 'xg-field-backdrop', { 'aria-hidden': 'true' });
 	const input = h(doc, 'textarea', 'xg-field-input', {
@@ -37,7 +44,7 @@ export function createFormulaField(doc: Document, className: string, label: stri
 		const text = input.value;
 		const formula = isFormulaText(text);
 		root.classList.toggle('xg-formula', formula);
-		refs = formula ? coloredReferences(text) : [];
+		refs = formula ? coloredReferences(text, r1c1Base?.()) : [];
 		backdrop.replaceChildren();
 		if (formula) {
 			let at = 0;
@@ -57,7 +64,10 @@ export function createFormulaField(doc: Document, className: string, label: stri
 		return refs;
 	};
 	input.addEventListener('input', () => {
-		if (isFormulaText(input.value)) void prepareFormula(input.value);
+		if (isFormulaText(input.value)) {
+			const base = r1c1Base?.();
+			void prepareFormula(base ? formulaFromR1C1(input.value, base) : input.value);
+		}
 		refresh();
 	});
 	input.addEventListener('scroll', () => {

@@ -5,7 +5,7 @@
 import {
 	cellInputText,
 	createGridMetrics,
-	formatAddress,
+	columnLabel,
 	pageOfCell,
 	pageViewCellRect,
 	pageViewHit,
@@ -144,11 +144,12 @@ export function createPageLayoutView(
 	};
 
 	const headings = (page: PageViewPage, node: HTMLElement) => {
-		const sheet = ctx.workbook()?.sheets[sheetIndex()];
+		const workbook = ctx.workbook();
+		const sheet = workbook?.sheets[sheetIndex()];
 		if (!layout || !metrics || sheet?.view.showHeaders === false) return;
 		page.columns.forEach((col, i) => {
 			const cell = el(doc, 'div', 'xpl-colhdr');
-			cell.textContent = formatAddress({ row: 0, col }).replace(/\d+$/, '');
+			cell.textContent = workbook?.refMode === 'R1C1' ? String(col + 1) : columnLabel(col);
 			cell.style.cssText = `left:${page.content.x - page.paper.x + page.colLefts[i]! * layout!.scale}px;top:${page.content.y - page.paper.y - 17}px;width:${metrics!.colWidth(col) * layout!.scale}px;height:16px`;
 			node.append(cell);
 		});

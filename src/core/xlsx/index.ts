@@ -13,7 +13,7 @@ export type {
 export { MAX_SHARED_CELL_PICTURE_BYTES } from './rich-values';
 export { drawingSchemeColors } from './drawing-theme';
 export * from './address';
-export * from './address-r1c1';
+export { formatR1C1Address, parseR1C1Range } from './address-r1c1';
 export * from './cells';
 export * from './workbook';
 export * from './theme-presets';

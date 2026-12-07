@@ -2,11 +2,11 @@
 // prefixes the way the formula rewriters (shift, rename, move, translate) write them.
 import { columnLabel } from '../address';
 import { FormulaError, type RefCorner, type RefSpec, type SheetPrefix } from './ast';
-import { type Token, tokenize } from './tokenizer';
+import { readReference, type Token, tokenize } from './tokenizer';
 
-export function safeTokens(formula: string): Token[] | undefined {
+export function safeTokens(formula: string, readRef?: typeof readReference): Token[] | undefined {
 	try {
-		return tokenize(formula);
+		return tokenize(formula, readRef);
 	} catch (e) {
 		if (e instanceof FormulaError) return undefined;
 		throw e;

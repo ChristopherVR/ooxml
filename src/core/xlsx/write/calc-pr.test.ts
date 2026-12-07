@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { putCell } from '../cells';
+import { getCell, putCell } from '../cells';
+import { cellInputText } from '../edit/input-text';
 import { createEditSession } from '../edit/session';
 import { cellError } from '../model';
 import { loadXlsx } from '../read/index';
@@ -36,6 +37,30 @@ describe('calcPr on save', () => {
 	it('keeps the loaded calcPr when nothing was edited', async () => {
 		const saved = await saveXlsx(await loadXlsx(await bytes()));
 		expect(await savedCalcPr(saved)).toEqual({ calcId: '124519', concurrentCalc: '0' });
+	});
+
+	it('round-trips R1C1 display settings while keeping A1 formulas and calculation results', async () => {
+		const workbook = await loadXlsx(await bytes());
+		const session = createEditSession(workbook);
+		const loaded = async () => loadXlsx(await saveXlsx(workbook));
+
+		session.setReferenceStyle('R1C1');
+		const r1c1 = await loaded();
+		expect(r1c1.refMode).toBe('R1C1');
+		expect(cellInputText(r1c1, 0, 0, 1)).toBe('=RC[-1]*10');
+		expect(getCell(r1c1.sheets[0]!, 0, 1)).toMatchObject({ formula: 'A1*10', value: 20 });
+
+		session.undo();
+		expect(workbook.refMode).toBeUndefined();
+		expect(cellInputText(workbook, 0, 0, 1)).toBe('=A1*10');
+		session.redo();
+		expect(workbook.refMode).toBe('R1C1');
+
+		const edit = createEditSession(r1c1);
+		edit.setReferenceStyle('A1');
+		const saved = await saveXlsx(r1c1);
+		expect(await savedCalcPr(saved)).toMatchObject({ refMode: 'A1', concurrentCalc: '0' });
+		expect(cellInputText(await loadXlsx(saved), 0, 0, 1)).toBe('=A1*10');
 	});
 
 	it('sets fullCalcOnLoad when an edited formula was not recalculated', async () => {

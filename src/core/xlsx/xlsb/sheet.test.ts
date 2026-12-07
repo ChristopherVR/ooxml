@@ -225,6 +225,7 @@ describe('readBook', () => {
 			{ name: 'Two', relId: 'rId2', state: 'veryHidden' },
 		]);
 		expect(book.calcMode).toBe('manual');
+		expect(book.refMode).toBe('R1C1');
 		expect(book.iterate).toEqual({ count: 50, delta: 0.01 });
 		expect(book.fullCalcOnLoad).toBe(true);
 		expect(book.names[0]).toMatchObject({ name: '_xlfn.X', hidden: true, function: true });

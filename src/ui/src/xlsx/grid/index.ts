@@ -154,6 +154,7 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 	// sheet the selection does not belong to.
 	let shownSheet = view.sheet();
 	let shownWorkbook = view.workbook();
+	let shownReferenceStyle = shownWorkbook?.refMode;
 	const restoreSelection = () => {
 		const sheet = view.sheet();
 		const index = view.sheetIndex();
@@ -176,6 +177,8 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 	const onModel = (change: unknown) => {
 		const workbook = view.workbook();
 		const sheet = view.sheet();
+		const referenceStyleChanged = shownReferenceStyle !== workbook?.refMode;
+		shownReferenceStyle = workbook?.refMode;
 		drawings.invalidate();
 		if (workbook !== shownWorkbook || sheet !== shownSheet) {
 			if (editor.editing) editor.end();
@@ -202,6 +205,7 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 			(change as { structural?: unknown }).structural === true;
 		if (structural || structuralKinds.has(kind) || !kind) view.rebuild();
 		else view.invalidate();
+		if (referenceStyleChanged) a11y.update(ctx.selection.get());
 	};
 	const offModel = ctx.onModelChange(onModel);
 

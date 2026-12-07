@@ -89,3 +89,4 @@ export {
 	RESTRICTED_FORMULA_FUNCTIONS,
 } from './policy';
 export * from './editor-text';
+export { formulaFromR1C1, formulaToR1C1 } from './reference-style';

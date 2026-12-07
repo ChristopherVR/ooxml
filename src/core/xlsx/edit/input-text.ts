@@ -7,6 +7,7 @@ import { isCellError } from '../model';
 import { styleAt } from '../styles';
 import { dataTableFormulaText } from './data-table';
 import { formatValue, isDateFormat, parseCellInput } from './deps';
+import { displayFormula } from '../formula/reference-style';
 
 /** Excel shows 15 significant digits in the formula bar. */
 const plainNumber = (value: number): string => String(Number(value.toPrecision(15)));
@@ -57,5 +58,9 @@ export function cellInputText(workbook: Workbook, sheet: number, row: number, co
 	const ws = workbook.sheets[sheet];
 	if (!ws) return '';
 	// Cells of a what-if data table show `{=TABLE(...)}`, as in Excel.
-	return dataTableFormulaText(ws, row, col) ?? formulaBarText(workbook, getCell(ws, row, col));
+	const cell = getCell(ws, row, col);
+	const dataTable = dataTableFormulaText(ws, row, col);
+	if (dataTable !== undefined) return dataTable;
+	if (cell?.formula !== undefined) return displayFormula(workbook, cell.formula, row, col);
+	return formulaBarText(workbook, cell);
 }

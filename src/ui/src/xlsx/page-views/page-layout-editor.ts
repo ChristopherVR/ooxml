@@ -1,7 +1,7 @@
 // The in-cell text box of Page Layout view. It sits over the cell on its page, commits through the
 // edit session (so undo, recalculation and collaboration behave as in Normal view) and moves the
 // selection like Excel: Enter down, Tab right, Escape discards.
-import type { PageViewRect } from 'ooxml-core/xlsx';
+import { formulaFromR1C1, isFormulaText, type PageViewRect } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { selectCell } from 'ooxml-core/xlsx/ui';
 
@@ -30,13 +30,20 @@ export function createPageEditor(o: PageEditorOptions): PageEditor {
 		input = undefined;
 		node?.remove();
 	};
-	const commit = (row: number, col: number, text: string, next: 'down' | 'right' | 'none') => {
+	const commit = (
+		row: number,
+		col: number,
+		text: string,
+		next: 'down' | 'right' | 'none',
+		r1c1: boolean,
+	) => {
 		const session = o.ctx.session();
 		const sheetIndex = o.ctx.activeSheet();
 		close();
 		if (session) {
 			try {
-				session.setCellInput(sheetIndex, row, col, text);
+				const input = r1c1 && isFormulaText(text) ? formulaFromR1C1(text, { row, col }) : text;
+				session.setCellInput(sheetIndex, row, col, input);
 			} catch (error) {
 				o.ctx.toast(error instanceof Error ? error.message : String(error), 'error');
 			}
@@ -63,6 +70,7 @@ export function createPageEditor(o: PageEditorOptions): PageEditor {
 			if (!rect) return;
 			endCurrent?.('none', false);
 			const node = o.doc.createElement('input');
+			const r1c1 = o.ctx.workbook()?.refMode === 'R1C1';
 			node.className = 'xpl-edit';
 			node.type = 'text';
 			node.value = text;
@@ -74,7 +82,7 @@ export function createPageEditor(o: PageEditorOptions): PageEditor {
 				if (finished) return;
 				finished = true;
 				endCurrent = undefined;
-				if (save) commit(row, col, node.value, next);
+				if (save) commit(row, col, node.value, next, r1c1);
 				else {
 					close();
 					o.done();

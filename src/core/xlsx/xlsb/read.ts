@@ -114,6 +114,7 @@ export async function loadXlsb(
 	if (book.calcMode) workbook.calcMode = book.calcMode;
 	if (book.iterate) workbook.iterate = book.iterate;
 	if (book.fullCalcOnLoad) workbook.fullCalcOnLoad = true;
+	if (book.refMode) workbook.refMode = book.refMode;
 	const protection = book.protection;
 	if (protection?.structureLocked) {
 		workbook.structureLocked = true;

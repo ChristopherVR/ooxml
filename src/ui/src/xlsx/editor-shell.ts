@@ -123,11 +123,16 @@ export function buildShell(core: EditorCore): Shell {
 			author: core.authorName,
 			calculation: core.calculation,
 			iteration: core.iteration,
+			r1c1: core.workbook?.refMode === 'R1C1',
 			allowFontDownloads: core.webfonts.allowed(),
 			fontDownloadsLocked: core.webfonts.lock() !== undefined,
 		}),
 		setOption(key, raw) {
 			if (key === 'iteration') return core.setIterativeCalculation(raw as IterationSettings);
+			if (key === 'r1c1') {
+				if (!core.readOnly) core.session?.setReferenceStyle(raw === true ? 'R1C1' : 'A1');
+				return;
+			}
 			if (key === 'allowFontDownloads') {
 				if (core.webfonts.lock() === undefined) core.webfonts.setReaderAllows(raw === true);
 				return;

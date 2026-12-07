@@ -167,6 +167,7 @@ export async function loadXlsx(
 	if (book.oleSize) workbook.oleSize = book.oleSize;
 	if (book.customViews) workbook.customViews = book.customViews;
 	if (book.calcMode) workbook.calcMode = book.calcMode;
+	if (book.refMode) workbook.refMode = book.refMode;
 	if (book.iterate) workbook.iterate = book.iterate;
 	// Read now so the calculation engine can answer external references from the cached values.
 	if (hasExternalLinks) {

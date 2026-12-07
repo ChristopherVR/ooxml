@@ -35,6 +35,7 @@ import type {
 	IgnoredError,
 	Table,
 	Workbook,
+	ReferenceStyle,
 } from '../model';
 import type { FontView } from '../layout/types';
 import type { StylePatch } from '../styles';
@@ -559,6 +560,8 @@ export interface EditSession {
 	mergeScenarios(sheet: number, from: number): number;
 	/** Automatic or manual calculation (saved with the workbook). */
 	setCalcMode(mode: 'auto' | 'manual'): void;
+	/** Sets the workbook's formula editor and grid reference style. */
+	setReferenceStyle(mode: ReferenceStyle): void;
 	/**
 	 * Changes document properties (File > Info): a value sets a core, extended or custom field,
 	 * `null` clears it; `custom` replaces the whole list. One undo step; returns whether anything

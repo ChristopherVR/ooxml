@@ -105,6 +105,9 @@ export const boundary = (source: string, end: number): boolean => {
 	return !isNameChar(next) && next !== '(' && next !== '!' && next !== '[';
 };
 
+export const fieldAt = (source: string, end: number): boolean =>
+	source[end] === '.' && (source[end + 1] === '[' || isNameStartCode(source.charCodeAt(end + 1)));
+
 /** Tries to read an A1 reference at `at`; returns its spec and length. */
 export function readReference(
 	source: string,
@@ -126,12 +129,7 @@ export function readReference(
 					}
 				}
 			}
-			if (
-				boundary(source, at + length) ||
-				(allowField &&
-					source[at + length] === '.' &&
-					(source[at + length + 1] === '[' || isNameStartCode(source.charCodeAt(at + length + 1))))
-			)
+			if (boundary(source, at + length) || (allowField && fieldAt(source, at + length)))
 				return { ref: { kind: 'cell', start, end: start }, length };
 		}
 		length = 0;

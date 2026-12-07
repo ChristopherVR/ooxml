@@ -42,6 +42,7 @@ export function paintChrome(
 	selection: Selection,
 	layoutChanged: boolean,
 	headersChanged: boolean,
+	numericColumns: boolean,
 ): void {
 	const show = g.headerW > 0;
 	const font = Math.max(6, Math.round(11 * (metrics.zoom / 100)));
@@ -69,7 +70,13 @@ export function paintChrome(
 		pane.layer.element.style.transform =
 			axis === 'col' ? `translate3d(${-offset}px,0,0)` : `translate3d(0,${-offset}px,0)`;
 		if (headersChanged)
-			pane.layer.render(metrics, indices, axis === 'col' ? colState : rowState, font);
+			pane.layer.render(
+				metrics,
+				indices,
+				axis === 'col' ? colState : rowState,
+				font,
+				numericColumns,
+			);
 	}
 	if (!layoutChanged) return;
 	nodes.corner.hidden = !show;

@@ -1,5 +1,6 @@
 // Automatic row height: the tallest line stack of a row's cells, like Excel's AutoFit.
 import { isCellError, type Cell, type CellValue, type Workbook } from '../model';
+import { displayFormula } from '../formula/reference-style';
 import { formatValue } from '../numfmt/index';
 import { linkedDataCard, pictureView } from '../rich-values';
 import { styleAt } from '../styles';
@@ -82,11 +83,11 @@ function cellTextForFit(
 	workbook: Workbook,
 	cell: Cell,
 	numFmt: string,
-	showFormulas: boolean,
+	formulaText: string | undefined,
 	showZeros: boolean,
 	fmtOpts: { date1904: boolean },
 ): string {
-	if (showFormulas && cell.formula !== undefined) return `=${cell.formula}`;
+	if (formulaText !== undefined) return formulaText;
 	const value: CellValue = cell.value;
 	if (cell.inCellPicture || cell.valueMetadata !== undefined || isCellError(value)) {
 		const picture = pictureView(workbook, cell);
@@ -204,7 +205,7 @@ export function fitRowHeights(
 				const cover = merges.at(col);
 				if (cover.spanned) continue;
 				const info = styleInfo(cell.styleId ?? 0);
-				const hasFormulaText = showFormulas && cell.formula !== undefined;
+				const formula = showFormulas ? cell.formula : undefined;
 				const value = cell.value;
 				const literalLines =
 					print?.literalLineBreaks &&
@@ -215,7 +216,7 @@ export function fitRowHeights(
 						: 1;
 				// Fast path: non-wrapped, non-richText cell without rich values.
 				if (!info.wrap && !cell.richText?.length && literalLines === 1) {
-					if (!hasFormulaText) {
+					if (formula === undefined) {
 						if (cell.inCellPicture || cell.valueMetadata !== undefined || isCellError(value)) {
 							const picture = pictureView(workbook, cell);
 							const linked = linkedDataCard(workbook, cell);
@@ -236,7 +237,9 @@ export function fitRowHeights(
 					if (info.lineHeight > tallest) tallest = info.lineHeight;
 					continue;
 				}
-				const text = cellTextForFit(workbook, cell, info.numFmt, showFormulas, showZeros, fmtOpts);
+				const formulaText =
+					formula !== undefined ? displayFormula(workbook, formula, row, col) : undefined;
+				const text = cellTextForFit(workbook, cell, info.numFmt, formulaText, showZeros, fmtOpts);
 				if (!text) continue;
 				let sizePt = info.sizePt;
 				let lineHeight = info.lineHeight;
@@ -259,7 +262,7 @@ export function fitRowHeights(
 					const hAlign =
 						info.horizontal !== 'general'
 							? info.horizontal
-							: hasFormulaText
+							: formulaText !== undefined
 								? 'left'
 								: generalAlignment(value);
 					const indentable = hAlign === 'left' || hAlign === 'right' || hAlign === 'distributed';

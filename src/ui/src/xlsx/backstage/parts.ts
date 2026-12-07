@@ -19,6 +19,7 @@ export interface EditorOptions {
 	author: string;
 	calculation: CalculationMode;
 	iteration: IterationSettings;
+	r1c1?: boolean;
 	/** Trust Center: download missing fonts (the host's locked value, or the reader's choice). */
 	allowFontDownloads?: boolean;
 	/** The host set `googleFonts`, so the font download toggle is read-only. */

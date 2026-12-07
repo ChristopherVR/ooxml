@@ -3,6 +3,7 @@
 import {
 	formatAddress,
 	formatRange,
+	formulaToR1C1,
 	navigate,
 	type CellAddress,
 	type NavigationKey,
@@ -13,7 +14,14 @@ import { spanRange } from 'ooxml-core/xlsx/ui';
 
 export interface PointEditor {
 	readonly bridge: {
-		state(): { editing: boolean; text: string; caret: number; sheet: number; address: CellAddress };
+		state(): {
+			editing: boolean;
+			text: string;
+			caret: number;
+			sheet: number;
+			address: CellAddress;
+			r1c1?: boolean;
+		};
 	};
 	setText(text: string, caret: number): void;
 	setMode(mode: 'enter' | 'edit' | 'point'): void;
@@ -56,7 +64,8 @@ export class PointMode {
 	#write(anchor: CellAddress, at: CellAddress): void {
 		const state = this.#editor.bridge.state();
 		const same = anchor.row === at.row && anchor.col === at.col;
-		const ref = same ? formatAddress(at) : formatRange(spanRange(anchor, at));
+		const a1 = same ? formatAddress(at) : formatRange(spanRange(anchor, at));
+		const ref = state.r1c1 ? formulaToR1C1(a1, state.address) : a1;
 		const start = this.#ref && state.caret === this.#ref.end ? this.#ref.start : state.caret;
 		const end = this.#ref && state.caret === this.#ref.end ? this.#ref.end : state.caret;
 		const next = splice(state.text, start, end, ref);

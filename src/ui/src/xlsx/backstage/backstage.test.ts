@@ -181,7 +181,19 @@ describe('File backstage', () => {
 			'Not available yet',
 		);
 		dialog.category = 'formulas';
-		expect(dialogField<HTMLInputElement>(dialog, 'r1c1').disabled).toBe(true);
+		expect(dialogField<HTMLInputElement>(dialog, 'r1c1').disabled).toBe(false);
+	});
+
+	it('applies the R1C1 checkbox on OK', () => {
+		const { backstage, calls } = setup();
+		backstage.open('options');
+		const dialog = backstage.optionsDialog as OptionsDialog;
+		dialog.category = 'formulas';
+		const toggle = dialogField<HTMLInputElement>(dialog, 'r1c1');
+		expect(toggle.checked).toBe(false);
+		toggle.click();
+		dialogAction(dialog, 'ok').click();
+		expect(calls).toContainEqual(['option', 'r1c1', true]);
 	});
 
 	it('resets the Excel options to their defaults from Reset all options', () => {

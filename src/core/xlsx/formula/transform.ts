@@ -3,6 +3,7 @@ import { type CellRange, MAX_COL, MAX_ROW, columnLabel, normalizeRange } from '.
 import type { RefCorner, RefSpec } from './ast';
 import { rewriteRef, safeTokens, sameSpec } from './ref-text';
 import { joinTokens } from './tokenizer';
+import type { readReference } from './lexemes';
 
 export { formatRefSpec, prefixText, safeTokens } from './ref-text';
 export { renameSheetInFormula, type ShiftSpec, shiftFormula } from './shift-formula';
@@ -156,8 +157,12 @@ export interface ReferenceSpan {
  * columns, sheet-qualified ones). `#REF!`, 3D and external-workbook references are skipped;
  * an unparsable formula yields no spans.
  */
-export function referenceSpans(formula: string, formulaSheet: string): ReferenceSpan[] {
-	const tokens = safeTokens(formula);
+export function referenceSpans(
+	formula: string,
+	formulaSheet: string,
+	readRef?: typeof readReference,
+): ReferenceSpan[] {
+	const tokens = safeTokens(formula, readRef);
 	if (!tokens) return [];
 	const out: ReferenceSpan[] = [];
 	for (const token of tokens) {

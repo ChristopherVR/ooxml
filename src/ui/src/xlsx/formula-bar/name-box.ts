@@ -1,6 +1,6 @@
 // The Name Box: shows the active cell (or the defined name of the selection); typing a reference
 // or name and pressing Enter goes there; an unused valid name defines it for the selection.
-import { formatAddress, type CellRange } from 'ooxml-core/xlsx';
+import { formatAddress, formatR1C1Address, type CellRange } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { h } from '../grid/dom';
 import { findShortcut, isMacPlatform } from '../keyboard';
@@ -48,7 +48,9 @@ export function createNameBox(ctx: EditorContext, doc: Document): NameBox {
 			const name = nameForRange(wb, selection.sheet, only);
 			if (name) return name;
 		}
-		return formatAddress(selection.active);
+		return wb?.refMode === 'R1C1'
+			? formatR1C1Address(selection.active)
+			: formatAddress(selection.active);
 	};
 	const refresh = () => {
 		if (isFocused(input)) return;
@@ -67,7 +69,7 @@ export function createNameBox(ctx: EditorContext, doc: Document): NameBox {
 		const wb = ctx.workbook();
 		const session = ctx.session();
 		if (!wb) return;
-		const result = resolveNameBox(wb, ctx.activeSheet(), input.value);
+		const result = resolveNameBox(wb, ctx.activeSheet(), input.value, ctx.selection.get().active);
 		if (result.kind === 'go') {
 			go(result.sheet, result.range);
 		} else if (result.kind === 'define' && session && !ctx.readOnly()) {

@@ -1,5 +1,6 @@
 import { type CellRange } from '../address';
 import { getCell } from '../cells';
+import { displayFormula } from '../formula/reference-style';
 import type {
 	Alignment,
 	Cell,
@@ -148,7 +149,9 @@ export function cellView(
 	const font = mergeFont(cellFont(fontWithTable, baseFont), dxf?.font);
 	// Show Formulas mode (Ctrl+`): formula cells show their text, left aligned, unformatted.
 	const formulaText =
-		sheet.view.showFormulas && cell?.formula !== undefined ? `=${cell.formula}` : undefined;
+		sheet.view.showFormulas && cell?.formula !== undefined
+			? displayFormula(workbook, cell.formula, row, col)
+			: undefined;
 	const numFmt =
 		dxf?.numFmt ?? (style.numFmt === 'General' ? tableStyle?.numFmt : undefined) ?? style.numFmt;
 	const next =
