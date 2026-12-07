@@ -1,8 +1,8 @@
 import {
 	buildSlideTemplateSlide,
 	createBlankSlide,
-	insertedLayoutCompletion,
 	makeSlideId,
+	placeInsertedLayout,
 	resetSlideLayoutPath,
 	templateSchemeFromTheme,
 } from 'ooxml-ui/pptx';
@@ -89,8 +89,11 @@ export function createSlideActions(deps: SlideActionsDeps): SlideActions {
 					const templateElements = await handler.getTemplateElementsForSlide(updated.id);
 					const current = store.get();
 					let completion: InsertedLayoutCompletion = 'none';
+					let slides = [...current.slides];
 					if (placed) {
-						completion = insertedLayoutCompletion(current.slides[index], placed);
+						// Find the new slide by id. A collaborator's change meanwhile
+						// rebuilds every slide object and can shift its index; the layout still lands on it.
+						({ slides, completion } = placeInsertedLayout(slides, placed, updated));
 					} else if (current.slides[index]?.id === expectedId) {
 						completion = 'replace';
 					}
@@ -99,9 +102,6 @@ export function createSlideActions(deps: SlideActionsDeps): SlideActions {
 					}
 					if (!placed) {
 						ops.pushHistory();
-					}
-					const slides = [...current.slides];
-					if (completion === 'replace') {
 						slides[index] = updated;
 					}
 					store.set({

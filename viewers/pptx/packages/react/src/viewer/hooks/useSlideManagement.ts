@@ -1,7 +1,8 @@
 import {
 	buildSlideTemplateSlide,
 	createBlankSlide,
-	insertedLayoutCompletion,
+	locateInsertedSlide,
+	placeInsertedLayout,
 	makeSlideId,
 	remapZoomTargets,
 	insertSlidePaste,
@@ -16,6 +17,7 @@ import type { SlideTemplateId, SlidePasteRequest } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxHandler, PptxSlide, PptxTheme } from 'pptx-viewer-core';
 import { duplicateSlide } from 'pptx-viewer-core';
 import type React from 'react';
+import { useEffect, useState } from 'react';
 
 import type { EditorHistoryResult } from './useEditorHistory';
 import type { ElementOperations } from './useElementOperations';
@@ -80,6 +82,29 @@ export function useSlideManagement(input: UseSlideManagementInput): SlideManagem
 		theme,
 		setTemplateElementsBySlideId,
 	} = input;
+
+	const [pendingLayoutArtwork, setPendingLayoutArtwork] = useState<
+		{ draft: PptxSlide; elements: PptxElement[] }[]
+	>([]);
+	// Read the same committed slides the viewer uses. A React state updater may run
+	// later or be replayed, so never update the artwork store from inside one.
+	useEffect(() => {
+		if (!pendingLayoutArtwork.length) {
+			return;
+		}
+		const accepted = pendingLayoutArtwork.filter(
+			({ draft }) => locateInsertedSlide(slides, draft).completion !== 'none',
+		);
+		if (accepted.length && setTemplateElementsBySlideId) {
+			setTemplateElementsBySlideId((current) => ({
+				...current,
+				...Object.fromEntries(accepted.map(({ draft, elements }) => [draft.id, elements])),
+			}));
+		}
+		setPendingLayoutArtwork((pending) =>
+			pending.filter((entry) => !pendingLayoutArtwork.includes(entry)),
+		);
+	}, [pendingLayoutArtwork, setTemplateElementsBySlideId, slides]);
 
 	const handleAddSlideAfter = (afterIndex: number) => {
 		const insertAt = Math.max(0, Math.min(afterIndex + 1, slides.length));
@@ -209,21 +234,15 @@ export function useSlideManagement(input: UseSlideManagementInput): SlideManagem
 					const templateElements = await handler
 						.getTemplateElementsForSlide(updated.id)
 						.catch(() => []);
-					ops.updateSlides((prev) => {
-						// An edit made to the new slide while its layout loaded stays; the artwork
-						// below still arrives.
-						if (insertedLayoutCompletion(prev[insertAt], draft) !== 'replace') {
-							return prev;
-						}
-						const next = [...prev];
-						next[insertAt] = updated;
-						return next;
-					});
+					// The new slide is found by id: a collaborator's change
+					// meanwhile rebuilds every slide object and can move it. An edit made to it
+					// while its layout loaded stays; the artwork below still arrives.
+					ops.updateSlides((prev) => placeInsertedLayout(prev, draft, updated).slides);
 					if (setTemplateElementsBySlideId) {
-						setTemplateElementsBySlideId((current) => ({
-							...current,
-							[updated.id]: templateElements,
-						}));
+						setPendingLayoutArtwork((pending) => [
+							...pending,
+							{ draft, elements: templateElements },
+						]);
 					}
 					return undefined;
 				},

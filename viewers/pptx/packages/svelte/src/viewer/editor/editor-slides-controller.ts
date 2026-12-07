@@ -1,6 +1,6 @@
 import {
 	applySlidePasteTemplates,
-	insertedLayoutCompletion,
+	placeInsertedLayout,
 	insertSlidePaste,
 	resetSlideLayoutPath,
 } from 'ooxml-ui/pptx';
@@ -256,14 +256,14 @@ export class EditorSlidesController {
 				.then(async (updated) => {
 					const templateElements = await handler.getTemplateElementsForSlide(updated.id);
 					// An edit made to the new slide while its layout loaded stays; it takes the artwork.
-					const completion = insertedLayoutCompletion(this.#editor.slides[newIndex], draft);
-					if (completion === 'none') {
+					// The slide is found by id, since a collaborator's change meanwhile
+					// rebuilds every slide object and can shift its index.
+					const placed = placeInsertedLayout(this.#editor.slides, draft, updated);
+					if (placed.completion === 'none') {
 						return undefined;
 					}
-					if (completion === 'replace') {
-						this.#editor.slides = this.#editor.slides.map((slide, i) =>
-							i === newIndex ? updated : slide,
-						);
+					if (placed.completion === 'replace') {
+						this.#editor.slides = placed.slides;
 					}
 					this.#editor.templateElementsBySlideId = {
 						...this.#editor.templateElementsBySlideId,

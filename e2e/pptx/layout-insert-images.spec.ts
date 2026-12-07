@@ -165,3 +165,58 @@ test('changing a slide to an unused layout renders its picture and preserves it 
 	await expectLayoutPicture(page, UNUSED_LAYOUT_PATH, UNUSED_DESCRIPTION, 1);
 	await expect(layoutPicture(page, USED_LAYOUT_PATH, USED_DESCRIPTION)).toHaveCount(0);
 });
+
+test('an old insertion cannot overwrite the layout selected by a collaborator', async ({
+	browser,
+	baseURL,
+}, info) => {
+	const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } });
+	const alice = await context.newPage();
+	const bob = await context.newPage();
+	const room = `inserted-layout-${info.project.name}-${Date.now()}`;
+	const fixture = Buffer.from(await buildUnusedLayoutImagesDeck());
+	const collaborators = (page: Page) => page.getByLabel('Same-browser collaboration');
+	const slideButtons = (page: Page) => page.getByRole('button', { name: /^Go to slide \d+$/u });
+	async function join(page: Page, name: string, joinRoom: boolean) {
+		await page.route('**/sample-deck.pptx', (route) => route.fulfill({ body: fixture }));
+		const params = new URLSearchParams({ sameBrowser: room, name });
+		if (joinRoom) params.set('join', '1');
+		else params.set('e2e-hold-layout-artwork', UNUSED_LAYOUT_PATH);
+		await page.goto(`/?${params}`);
+		await expect(collaborators(page)).toContainText('synced: true', { timeout: 30_000 });
+		await expect(slideButtons(page)).toHaveCount(1);
+	}
+	try {
+		await join(alice, 'Alice', false);
+		await join(bob, 'Bob', true);
+		await openRibbonTab(alice, 'Home');
+		await alice
+			.locator('[data-ribbon-control="home.slides.newSlide"] [data-pptx-chrome="split-caret"]')
+			.click();
+		await layoutEntries(alice).filter({ hasText: UNUSED_LAYOUT_NAME }).first().click();
+		await expect(collaborators(alice)).toHaveAttribute('data-e2e-layout-artwork', 'held');
+		await expect(slideButtons(bob)).toHaveCount(2);
+
+		await selectSlide(bob, 2);
+		await openLayoutMenu(bob);
+		await layoutEntries(bob).filter({ hasText: 'Used Logo Layout' }).first().click();
+		await closeMenu(bob);
+		await expectLayoutPicture(bob, USED_LAYOUT_PATH, USED_DESCRIPTION, 2);
+
+		// Alice's deck must already show Bob's chosen layout before the old response is released.
+		await selectSlide(alice, 2);
+		await openLayoutMenu(alice);
+		await expect(
+			layoutEntries(alice).filter({ hasText: 'Used Logo Layout' }).first(),
+		).toHaveAttribute('aria-current', 'true');
+		await closeMenu(alice);
+		await alice.evaluate(() =>
+			document.dispatchEvent(new Event('ooxml-e2e-release-layout-artwork')),
+		);
+		await expect(collaborators(alice)).toHaveAttribute('data-e2e-layout-artwork', 'released');
+		await expect(layoutPicture(alice, UNUSED_LAYOUT_PATH, UNUSED_DESCRIPTION)).toHaveCount(0);
+		await expectLayoutPicture(bob, USED_LAYOUT_PATH, USED_DESCRIPTION, 2);
+	} finally {
+		await context.close();
+	}
+});

@@ -252,3 +252,70 @@ describe('svelte slides controller: layout changes', () => {
 		});
 	});
 });
+
+// A collaborator's change arriving while a new slide's layout loads rebuilds
+// every slide object and can move the new slide to another index; the layout still lands on it.
+describe('svelte slides controller: New Slide from a layout while a collaborator edits the deck', () => {
+	const L1 = 'ppt/slideLayouts/slideLayout1.xml';
+	const L2 = 'ppt/slideLayouts/slideLayout2.xml';
+	const placeholderIds = ['title', 'subtitle'];
+
+	function mountDeck() {
+		let layoutArrives: () => void = () => {};
+		const handler = {
+			applyLayoutToSlide: vi.fn(async (index: number, layoutPath: string, slides: PptxSlide[]) => {
+				const draft = slides[index]!;
+				await new Promise<void>((resolve) => {
+					layoutArrives = resolve;
+				});
+				return {
+					...draft,
+					layoutPath,
+					layoutName: 'Title Slide',
+					elements: placeholderIds.map((id) => ({ id, type: 'shape' }) as PptxElement),
+				};
+			}),
+			getTemplateElementsForSlide: vi.fn().mockResolvedValue([]),
+		};
+		const editor = new EditorState({
+			getCurrent: () => 0,
+			getHandler: () => handler as unknown as PptxHandler,
+		});
+		editor.editable = true;
+		editor.setSlides([{ ...slide('a'), layoutPath: L1 }, slide('b')]);
+		return { editor, handler, arrive: () => layoutArrives() };
+	}
+
+	/** What a remote change does: every slide is a new object with the same content. */
+	const rebuilt = (slides: PptxSlide[]) =>
+		slides.map((each) => JSON.parse(JSON.stringify(each)) as PptxSlide);
+
+	const elementIds = (editor: EditorState, id: string) =>
+		editor.slides.find((each) => each.id === id)?.elements.map((item) => item.id);
+
+	it('places the placeholders when a remote change rebuilt the slide objects meanwhile', async () => {
+		const { editor, handler, arrive } = mountDeck();
+		editor.slidesOps.insertSlideFromLayout(L2);
+		await vi.waitFor(() => expect(handler.applyLayoutToSlide).toHaveBeenCalledOnce());
+		const id = editor.slides[1]!.id;
+		editor.slides = rebuilt(editor.slides);
+		arrive();
+		await vi.waitFor(() => expect(editor.templateElementsBySlideId[id]).toBeDefined());
+		expect(elementIds(editor, id)).toStrictEqual(placeholderIds);
+	});
+
+	it("places the placeholders on its own slide when a collaborator's slide took its index", async () => {
+		const { editor, handler, arrive } = mountDeck();
+		editor.slidesOps.insertSlideFromLayout(L2);
+		await vi.waitFor(() => expect(handler.applyLayoutToSlide).toHaveBeenCalledOnce());
+		const id = editor.slides[1]!.id;
+		const next = rebuilt(editor.slides);
+		next.splice(1, 0, slide('remote-new'));
+		editor.slides = next;
+		arrive();
+		await vi.waitFor(() => expect(editor.templateElementsBySlideId[id]).toBeDefined());
+		expect(editor.slides.map((each) => each.id)).toStrictEqual(['a', 'remote-new', id, 'b']);
+		expect(elementIds(editor, id)).toStrictEqual(placeholderIds);
+		expect(elementIds(editor, 'remote-new')).toStrictEqual([]);
+	});
+});

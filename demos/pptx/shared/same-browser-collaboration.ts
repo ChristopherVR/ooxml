@@ -35,6 +35,10 @@ export async function createSameBrowserDemo(): Promise<SameBrowserDemo> {
 		'position:fixed;inset:0 0 auto;z-index:100000;padding:4px 12px;background:#f8fafc;color:#0f172a;font:13px system-ui;height:28px;box-sizing:border-box';
 	output.textContent = 'Same browser: starting';
 	document.body.append(output);
+	const holdPath = params.get('e2e-hold-layout-artwork');
+	const disposeLayoutGate = holdPath
+		? (await import('./collaboration-layout-gate')).holdLayoutArtwork(holdPath, output)
+		: undefined;
 	return {
 		collaboration: {
 			roomId: params.get('sameBrowser') ?? '',
@@ -48,6 +52,7 @@ export async function createSameBrowserDemo(): Promise<SameBrowserDemo> {
 			output.textContent = `Same browser: ${state.status}; synced: ${state.synced}; people: ${state.people.length}; ${names}`;
 		},
 		dispose() {
+			disposeLayoutGate?.();
 			output.remove();
 		},
 	};

@@ -448,6 +448,225 @@ describe('useSlideManagement layout insertion while the slide is edited', () => 
 	});
 });
 
+// A collaborator's insertion arriving while the layout loads rebuilds every
+// slide object and can shift the new slide's index; the layout's placeholders still land on it.
+describe('useSlideManagement layout insertion while a collaborator edits the deck', () => {
+	const titleElement = { id: 'title', type: 'text' } as PptxElement;
+	const subtitleElement = { id: 'subtitle', type: 'text' } as PptxElement;
+
+	interface Run {
+		current: () => PptxSlide[];
+		artwork: () => Record<string, PptxElement[]>;
+		insert: () => Promise<void>;
+		remote: (update: (slides: PptxSlide[]) => PptxSlide[]) => Promise<void>;
+		arrive: () => Promise<void>;
+		cleanup: () => Promise<void>;
+	}
+
+	async function mount(initial: PptxSlide[]): Promise<Run> {
+		const arrivals: (() => void)[] = [];
+		const handler = {
+			applyLayoutToSlide: vi.fn(async (index: number, layoutPath: string, current: PptxSlide[]) => {
+				await new Promise<void>((resolve) => {
+					arrivals.push(resolve);
+				});
+				return {
+					...current[index]!,
+					layoutPath,
+					layoutName: 'Title Slide',
+					elements: [titleElement, subtitleElement],
+				} as PptxSlide;
+			}),
+			getTemplateElementsForSlide: vi.fn().mockResolvedValue([titleElement]),
+		} as unknown as PptxHandler;
+		const container = document.createElement('div');
+		document.body.append(container);
+		const root: Root = createRoot(container);
+		let management: ReturnType<typeof useSlideManagement> | undefined;
+		let latest: PptxSlide[] = initial;
+		let artwork: Record<string, PptxElement[]> = {};
+		let setDeck: ((update: (slides: PptxSlide[]) => PptxSlide[]) => void) | undefined;
+		function Harness(): null {
+			const [slides, setSlides] = useState(initial);
+			const [templateElements, setTemplateElementsBySlideId] = useState<
+				Record<string, PptxElement[]>
+			>({});
+			setDeck = setSlides;
+			latest = slides;
+			artwork = templateElements;
+			management = useSlideManagement({
+				slides,
+				activeSlide: slides[0],
+				activeSlideIndex: 0,
+				setActiveSlideIndex: vi.fn(),
+				ops: { updateSlides: (update) => setSlides(update) } as never,
+				history: { markDirty: vi.fn() } as never,
+				handlerRef: { current: handler },
+				setTemplateElementsBySlideId,
+			});
+			return null;
+		}
+		await act(async () => {
+			root.render(React.createElement(Harness));
+		});
+		return {
+			current: () => latest,
+			artwork: () => artwork,
+			insert: async () => {
+				await act(async () => {
+					management!.handleInsertSlideFromLayout(
+						'ppt/slideLayouts/slideLayout1.xml',
+						'Title Slide',
+					);
+				});
+				await vi.waitFor(() => expect(handler.applyLayoutToSlide).toHaveBeenCalledOnce());
+			},
+			remote: async (update) => {
+				await act(async () => {
+					setDeck!(update);
+				});
+			},
+			arrive: async () => {
+				await act(async () => {
+					for (const resolve of arrivals.splice(0)) {
+						resolve();
+					}
+					await new Promise((resolve) => {
+						setTimeout(resolve, 0);
+					});
+				});
+			},
+			cleanup: async () => {
+				await act(async () => root.unmount());
+				container.remove();
+			},
+		};
+	}
+
+	/** What `readSlidesFromYDoc` does on a remote change: every slide is a new object. */
+	const rebuilt = (slides: PptxSlide[]): PptxSlide[] =>
+		slides.map((slide) => JSON.parse(JSON.stringify(slide)) as PptxSlide);
+
+	it.each(['deleted', 'moved and laid out again'] as const)(
+		'does not cache obsolete artwork when the draft was %s',
+		async (change) => {
+			const run = await mount([makeSlide({ id: 'slide-1' })]);
+			try {
+				await run.insert();
+				const draft = run.current()[1]!;
+				const newLayout = 'ppt/slideLayouts/slideLayout2.xml';
+				await run.remote(([first]) =>
+					change === 'deleted' ? [first!] : [{ ...draft, layoutPath: newLayout }, first!],
+				);
+				await run.arrive();
+				expect(run.artwork()[draft.id]).toBeUndefined();
+				if (change !== 'deleted') expect(run.current()[0]?.layoutPath).toBe(newLayout);
+			} finally {
+				await run.cleanup();
+			}
+		},
+	);
+
+	it('places the placeholders on the new slide on a sequential insertion', async () => {
+		const run = await mount([makeSlide({ id: 'slide-1' })]);
+		try {
+			await run.insert();
+			await run.arrive();
+			expect(run.current()[1]!.elements.map((element) => element.id)).toStrictEqual([
+				'title',
+				'subtitle',
+			]);
+		} finally {
+			await run.cleanup();
+		}
+	});
+
+	it('places the placeholders when a remote change rebuilt the slide objects meanwhile', async () => {
+		const run = await mount([makeSlide({ id: 'slide-1' })]);
+		try {
+			await run.insert();
+			await run.remote(rebuilt);
+			await run.arrive();
+			expect(run.current()[1]!.elements.map((element) => element.id)).toStrictEqual([
+				'title',
+				'subtitle',
+			]);
+		} finally {
+			await run.cleanup();
+		}
+	});
+
+	it("places the placeholders on its own slide when a collaborator's slide took its index", async () => {
+		const run = await mount([makeSlide({ id: 'slide-1' })]);
+		try {
+			await run.insert();
+			const mine = run.current()[1]!.id;
+			const theirs = makeSlide({ id: 'remote-new', layoutName: 'Title Slide', slideNumber: 2 });
+			await run.remote((slides) => {
+				const next = rebuilt(slides);
+				next.splice(1, 0, theirs);
+				return next;
+			});
+			await run.arrive();
+			const slides = run.current();
+			expect(slides.map((slide) => slide.id)).toStrictEqual(['slide-1', 'remote-new', mine]);
+			expect(slides[2]!.elements.map((element) => element.id)).toStrictEqual(['title', 'subtitle']);
+			// The collaborator's slide is theirs: this peer's layout result is not written over it.
+			expect(slides[1]!.elements).toStrictEqual([]);
+		} finally {
+			await run.cleanup();
+		}
+	});
+
+	it('places the placeholders when only the index moved and the objects are the same', async () => {
+		const run = await mount([makeSlide({ id: 'slide-1' })]);
+		try {
+			await run.insert();
+			const mine = run.current()[1]!.id;
+			await run.remote((slides) => {
+				const next = [...slides];
+				next.splice(1, 0, makeSlide({ id: 'remote-new', slideNumber: 2 }));
+				return next;
+			});
+			await run.arrive();
+			const slides = run.current();
+			expect(slides.map((slide) => slide.id)).toStrictEqual(['slide-1', 'remote-new', mine]);
+			expect(slides[2]!.elements.map((element) => element.id)).toStrictEqual(['title', 'subtitle']);
+		} finally {
+			await run.cleanup();
+		}
+	});
+
+	it('keeps an edit made to the new slide after a remote rebuild, as before', async () => {
+		const run = await mount([makeSlide({ id: 'slide-1' })]);
+		try {
+			await run.insert();
+			const typed = { id: 'typed', type: 'shape' } as PptxElement;
+			await run.remote((slides) =>
+				rebuilt(slides).map((slide, index) =>
+					index === 1 ? { ...slide, elements: [typed] } : slide,
+				),
+			);
+			await run.arrive();
+			expect(run.current()[1]!.elements.map((element) => element.id)).toStrictEqual(['typed']);
+		} finally {
+			await run.cleanup();
+		}
+	});
+
+	it('does not bring the slide back once it is gone', async () => {
+		const run = await mount([makeSlide({ id: 'slide-1' })]);
+		try {
+			await run.insert();
+			await run.remote((slides) => slides.slice(0, 1));
+			await run.arrive();
+			expect(run.current().map((slide) => slide.id)).toStrictEqual(['slide-1']);
+		} finally {
+			await run.cleanup();
+		}
+	});
+});
+
 describe('toggleHideSlidesUpdater', () => {
 	it('should toggle hidden from undefined to true', () => {
 		const slides = [makeSlide({ id: 's1' }), makeSlide({ id: 's2' })];

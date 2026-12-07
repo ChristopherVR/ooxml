@@ -158,6 +158,98 @@ describe('insertSlideFromLayout', () => {
 	});
 });
 
+// A collaborator's insertion arriving while the layout loads rebuilds every
+// slide object and can shift the new slide's index; the layout's placeholders still land on it.
+describe('insertSlideFromLayout while a collaborator edits the deck', () => {
+	const LAYOUT = 'ppt/slideLayouts/slideLayout1.xml';
+	const placeholderIds = ['title', 'subtitle'];
+
+	function mountDeck() {
+		let layoutArrives: () => void = () => {};
+		const handler = {
+			applyLayoutToSlide: vi.fn(async (index: number, layoutPath: string, slides: PptxSlide[]) => {
+				const draft = slides[index]!;
+				await new Promise<void>((resolve) => {
+					layoutArrives = resolve;
+				});
+				return {
+					...draft,
+					layoutPath,
+					layoutName: 'Title Slide',
+					elements: placeholderIds.map((id) => ({ id, type: 'text' }) as PptxElement),
+				} as PptxSlide;
+			}),
+			getTemplateElementsForSlide: vi.fn().mockResolvedValue([]),
+		} as unknown as PptxHandler;
+		const store = createStore({
+			...createInitialViewerState(),
+			slides: buildSlides(1),
+			currentSlide: 0,
+			editable: true,
+		});
+		const ops = createEditorOps({ store, getHandler: () => handler, onHistoryChange: vi.fn() });
+		const actions = createSlideActions({ store, ops, getHandler: () => handler });
+		const elementIds = (id: string) =>
+			store
+				.get()
+				.slides.find((slide) => slide.id === id)
+				?.elements.map((element) => element.id);
+		const arrive = async (id: string) => {
+			layoutArrives();
+			await vi.waitFor(() => expect(store.get().templateElementsBySlideId[id]).toBeDefined());
+		};
+		return { handler, store, actions, elementIds, arrive };
+	}
+
+	/** What the collaboration layer does on a remote change: every slide is a new object. */
+	const rebuilt = (slides: PptxSlide[]) =>
+		slides.map((slide) => JSON.parse(JSON.stringify(slide)) as PptxSlide);
+
+	it('places the placeholders on a sequential insertion', async () => {
+		const { handler, store, actions, elementIds, arrive } = mountDeck();
+		actions.insertSlideFromLayout(LAYOUT);
+		await vi.waitFor(() => expect(handler.applyLayoutToSlide).toHaveBeenCalledOnce());
+		const id = store.get().slides[1]!.id;
+		await arrive(id);
+		expect(elementIds(id)).toStrictEqual(placeholderIds);
+	});
+
+	it('places the placeholders when a remote change rebuilt the slide objects meanwhile', async () => {
+		const { handler, store, actions, elementIds, arrive } = mountDeck();
+		actions.insertSlideFromLayout(LAYOUT);
+		await vi.waitFor(() => expect(handler.applyLayoutToSlide).toHaveBeenCalledOnce());
+		const id = store.get().slides[1]!.id;
+		store.set({ slides: rebuilt(store.get().slides) });
+		await arrive(id);
+		expect(elementIds(id)).toStrictEqual(placeholderIds);
+	});
+
+	it("places the placeholders on its own slide when a collaborator's slide took its index", async () => {
+		const { handler, store, actions, elementIds, arrive } = mountDeck();
+		actions.insertSlideFromLayout(LAYOUT);
+		await vi.waitFor(() => expect(handler.applyLayoutToSlide).toHaveBeenCalledOnce());
+		const id = store.get().slides[1]!.id;
+		const theirs = {
+			id: 'remote-new',
+			rId: '',
+			slideNumber: 2,
+			elements: [],
+			layoutName: 'Title Slide',
+		} as PptxSlide;
+		const next = rebuilt(store.get().slides);
+		next.splice(1, 0, theirs);
+		store.set({ slides: next });
+		await arrive(id);
+		expect(store.get().slides.map((slide) => slide.id)).toStrictEqual([
+			'slide-1',
+			'remote-new',
+			id,
+		]);
+		expect(elementIds(id)).toStrictEqual(placeholderIds);
+		expect(elementIds('remote-new')).toStrictEqual([]);
+	});
+});
+
 describe('undo of Home > Layout and of New Slide from a layout', () => {
 	const L1 = 'ppt/slideLayouts/slideLayout1.xml';
 	const L2 = 'ppt/slideLayouts/slideLayout2.xml';
