@@ -60,7 +60,12 @@ describe('office-ui-vba-editor', () => {
 	it('runs the procedure at the caret with F5 and offers Reset while running', () => {
 		const { editor, events, tool, pane } = mount();
 		pane().reveal(9);
+		const parentKeydown = vi.fn();
+		const parentListener = new AbortController();
+		document.body.addEventListener('keydown', parentKeydown, { signal: parentListener.signal });
 		key(pane(), 'F5');
+		parentListener.abort();
+		expect(parentKeydown).not.toHaveBeenCalled();
 		expect(events[0]).toEqual({ type: 'run', detail: { module: 'Module1', procedure: 'CountTo' } });
 		expect(tool('reset').disabled).toBe(true);
 		editor.running = true;

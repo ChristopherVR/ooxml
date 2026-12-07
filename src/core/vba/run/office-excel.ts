@@ -1,5 +1,5 @@
 import { formatRange, MAX_COL, MAX_ROW, parseRange, type CellRange } from '../../xlsx/address';
-import type { CellValue } from '../../xlsx/model';
+import { cellError, type CellValue, type ErrorCode } from '../../xlsx/model';
 import { VbaHostError } from './host-objects';
 import {
 	officeCollection,
@@ -24,6 +24,19 @@ export interface VbaWorksheetPort {
 const MAX_CELLS = 4096;
 const MAX_TEXT = 32767;
 
+const EXCEL_ERRORS = new Map<ErrorCode, number>([
+	['#NULL!', 2000],
+	['#DIV/0!', 2007],
+	['#VALUE!', 2015],
+	['#REF!', 2023],
+	['#NAME?', 2029],
+	['#NUM!', 2036],
+	['#N/A', 2042],
+	['#SPILL!', 2045],
+	['#CALC!', 2050],
+]);
+const VBA_ERRORS = new Map(Array.from(EXCEL_ERRORS, ([code, number]) => [number, cellError(code)]));
+
 function excelValue(value: CellValue): VbaWireValue {
 	if (typeof value === 'string') {
 		if (value.length > MAX_TEXT) throw new VbaHostError(7);
@@ -32,18 +45,7 @@ function excelValue(value: CellValue): VbaWireValue {
 	if (typeof value === 'number') return { t: 'double', v: value };
 	if (typeof value === 'boolean') return { t: 'boolean', v: value };
 	if (value === null) return { t: 'empty' };
-	const errors: Readonly<Record<string, number>> = {
-		'#NULL!': 2000,
-		'#DIV/0!': 2007,
-		'#VALUE!': 2015,
-		'#REF!': 2023,
-		'#NAME?': 2029,
-		'#NUM!': 2036,
-		'#N/A': 2042,
-		'#SPILL!': 2045,
-		'#CALC!': 2050,
-	};
-	return { t: 'error', v: errors[value.error] ?? 2015 };
+	return { t: 'error', v: EXCEL_ERRORS.get(value.error) ?? 2015 };
 }
 
 function excelInput(value: VbaWireValue): CellValue {
@@ -61,9 +63,38 @@ function excelInput(value: VbaWireValue): CellValue {
 		case 'double':
 		case 'date':
 			return value.v;
+		case 'error': {
+			const cell = VBA_ERRORS.get(value.v);
+			if (cell) return cell;
+			throw new VbaHostError(13);
+		}
 		default:
 			throw new VbaHostError(13);
 	}
+}
+
+function rangeValues(value: VbaWireValue, rows: number, cols: number): CellValue[][] {
+	if (value.t !== 'array') {
+		const cell = excelInput(value);
+		if (typeof cell === 'string' && cell.length * rows * cols > 1_000_000)
+			throw new VbaHostError(7);
+		return Array.from({ length: rows }, () => Array<CellValue>(cols).fill(cell));
+	}
+	const [rowBounds, colBounds] = value.bounds;
+	if (value.bounds.length !== 2 || !rowBounds || !colBounds)
+		throw new VbaHostError(1004, 'Assign a two-dimensional array to the range.');
+	const height = rowBounds[1] - rowBounds[0] + 1;
+	const width = colBounds[1] - colBounds[0] + 1;
+	let chars = 0;
+	return Array.from({ length: rows }, (_, row) =>
+		Array.from({ length: cols }, (_, col) => {
+			const item = row < height && col < width ? value.items[col * height + row] : undefined;
+			const cell = item ? excelInput(item) : cellError('#N/A');
+			if (typeof cell === 'string') chars += cell.length;
+			if (chars > 1_000_000) throw new VbaHostError(7);
+			return cell;
+		}),
+	);
 }
 
 /** The open workbook, its visible sheet and bounded A1 cell values. */
@@ -146,13 +177,7 @@ export function excelVbaHost(input: {
 				}),
 				let: (_member, _args, value) => {
 					if (input.readOnly()) throw new VbaHostError(1004, 'The workbook is read-only.');
-					const cell = excelInput(value);
-					if (typeof cell === 'string' && cell.length * rows * cols > 1_000_000)
-						throw new VbaHostError(7);
-					sheet.write(
-						area,
-						Array.from({ length: rows }, () => Array<CellValue>(cols).fill(cell)),
-					);
+					sheet.write(area, rangeValues(value, rows, cols));
 				},
 			});
 		};

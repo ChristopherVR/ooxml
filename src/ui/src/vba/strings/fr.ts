@@ -116,13 +116,13 @@ export const vbaStringsFr: VbaUiStrings = {
 		"Les macros ont été désactivées. Le projet est signé, mais son éditeur n'est pas approuvé.",
 	trustSuspicious: 'Ce projet VBA semble dangereux, ses macros ne peuvent donc pas être activées.',
 	trustInternet: "Les macros sont bloquées, car ce fichier provient d'une source non fiable.",
+	dismissMacroWarning: 'Fermer l’avertissement sur les macros',
 	enableContent: 'Activer le contenu',
 	details: 'Détails',
 	autoExecTitle: "Ce qui s'exécute automatiquement",
 	autoExecIntro: 'Activer le contenu exécute aussitôt ces procédures :',
 	autoExecNone: "Rien ne s'exécute automatiquement lorsque le contenu est activé.",
-	sessionNote:
-		"Les objets du document (Range, ActiveDocument, ActivePresentation, etc.) ne sont pas encore disponibles pour les macros : le code qui les utilise s'arrête sur une erreur.",
+	sessionNote: 'Cet environnement ne fournit pas d’objets de document à VBA.',
 	macrosOff: 'Les macros sont désactivées dans cette application.',
 	enableToRun:
 		'Les macros sont désactivées. Sélectionnez Activer le contenu dans la barre de messages pour les exécuter.',

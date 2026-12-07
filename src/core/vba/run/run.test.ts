@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { startVbaWorker, type VbaWorkerEndpoint } from '../worker/session';
 import { VbaHostError, VbaHostObjects } from './host-objects';
-import { powerPointVbaHost, visioVbaHost, wordVbaHost } from './office-documents';
+import { powerPointVbaHost, visioVbaHost } from './office-documents';
+import { wordVbaHost } from './office-word';
 import { excelVbaHost } from './office-excel';
 import type { VbaPageMessage, VbaRunModule } from './protocol';
 import { VbaRunner, type VbaRunnerOptions, type VbaWorkerChannel } from './runner';
@@ -250,6 +251,12 @@ describe('VbaRunner with the Worker session', () => {
 						'Sub FillData()',
 						'Range("A1:B2").Value2 = 9',
 						'End Sub',
+						'Sub WriteArray()',
+						'Dim values(-1 To 0, 3 To 4) As Variant',
+						'values(-1, 3) = 11: values(-1, 4) = 12',
+						'values(0, 3) = 21: values(0, 4) = 22',
+						'Range("A1:B2").Value2 = values',
+						'End Sub',
 						'Sub Oversized()',
 						'Debug.Print Range("A1:XFD1048576").Count',
 						'End Sub',
@@ -263,9 +270,49 @@ describe('VbaRunner with the Worker session', () => {
 			[9, 9],
 			[9, 9],
 		]);
+		expect(await r.run('WriteArray')).toMatchObject({ status: 'completed' });
+		expect(cells).toEqual([
+			[11, 12],
+			[21, 22],
+		]);
 		readOnly = true;
 		expect(await r.run('FillData')).toMatchObject({ status: 'runtime', error: { number: 1004 } });
 		expect(await r.run('Oversized')).toMatchObject({ status: 'runtime', error: { number: 1004 } });
+	});
+
+	it('reads named Word range arguments and replaces text through the document host', async () => {
+		let text = 'First\rSecond\r';
+		const objects = new VbaHostObjects();
+		const bindings = wordVbaHost({
+			name: () => 'Story.docm',
+			text: () => text,
+			replaceText: ({ start, end }, value) => {
+				text = text.slice(0, start) + value + text.slice(end);
+				return start + value.length;
+			},
+		})(objects);
+		const r = runner({ objects });
+		await r.load({
+			...bindings,
+			modules: [
+				std(
+					[
+						'Function ChangeText() As String',
+						'Dim part As Range',
+						'Set part = ActiveDocument.Range(End:=5, Start:=0)',
+						'part.Text = "New"',
+						'ChangeText = part.Start & ":" & part.End & ":" & ActiveDocument.Paragraphs(2).Range.Text',
+						'End Function',
+						'Sub BadRange()',
+						'Debug.Print ActiveDocument.Range(3, 2).Text',
+						'End Sub',
+					].join(CRLF),
+				),
+			],
+		});
+		expect(await r.run('ChangeText')).toMatchObject({ value: str('0:3:Second\r') });
+		expect(text).toBe('New\rSecond\r');
+		expect(await r.run('BadRange')).toMatchObject({ status: 'runtime', error: { number: 4608 } });
 	});
 
 	it.each([
@@ -279,9 +326,15 @@ describe('VbaRunner with the Worker session', () => {
 			'PowerPoint',
 			powerPointVbaHost({
 				name: () => 'Pitch.pptm',
-				pages: () => [{ name: 'Intro', shapes: [{ name: 'Title', text: 'Good morning' }] }],
+				pages: () => [
+					{
+						id: 256,
+						name: 'Intro',
+						shapes: [{ name: 'Cover Heading', title: true, text: 'Good morning' }],
+					},
+				],
 			}),
-			'ActivePresentation.Slides(1).Shapes("title").TextFrame.TextRange.Text',
+			'ActivePresentation.Slides.FindBySlideID(256).Shapes.Title.TextFrame.TextRange.Text',
 			'Good morning',
 		],
 		[

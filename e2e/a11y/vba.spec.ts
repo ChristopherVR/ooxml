@@ -12,15 +12,28 @@ const FIXTURES = [
 ] as const satisfies readonly (readonly [Product, string])[];
 
 const officeStatements: Record<(typeof FIXTURES)[number][0], readonly string[]> = {
-	xlsx: ['Range("A20").Value2 = 42', 'MsgBox "Cell value: " & Cells(20, 1).Value2'],
-	docx: ['MsgBox "Body characters: " & Len(ActiveDocument.Content.Text)'],
-	pptx: ['MsgBox "Slide count: " & ActivePresentation.Slides.Count'],
+	xlsx: [
+		'Dim values(1 To 2, 1 To 2) As Variant',
+		'values(1, 1) = 42: values(2, 1) = 43',
+		'values(1, 2) = 44: values(2, 2) = 45',
+		'Range("A20:B21").Value2 = values',
+		'MsgBox "Cell values: " & Cells(20, 1).Value2 & ", " & Cells(21, 2).Value2',
+	],
+	docx: [
+		'ActiveDocument.Range(0, 0).Text = "VBA wrote this."',
+		'MsgBox Left(ActiveDocument.Paragraphs(1).Range.Text, 15)',
+	],
+	pptx: [
+		'Dim slideId As Long',
+		'slideId = ActivePresentation.Slides(1).SlideID',
+		'MsgBox "Slide ID: " & ActivePresentation.Slides.FindBySlideID(slideId).SlideID',
+	],
 	vsdx: ['MsgBox "Page count: " & ActiveDocument.Pages.Count'],
 };
 const messages: Record<(typeof FIXTURES)[number][0], RegExp> = {
-	xlsx: /^Cell value: 42$/u,
-	docx: /^Body characters: [1-9][0-9]*$/u,
-	pptx: /^Slide count: [1-9][0-9]*$/u,
+	xlsx: /^Cell values: 42, 45$/u,
+	docx: /^VBA wrote this\.$/u,
+	pptx: /^Slide ID: [1-9][0-9]*$/u,
 	vsdx: /^Page count: [1-9][0-9]*$/u,
 };
 
@@ -63,9 +76,8 @@ for (const [product, fileName] of FIXTURES) {
 			'aria-disabled',
 			'true',
 		);
+		await expect(macros.getByRole('button', { name: 'Enable Content' })).toBeVisible();
 		await page.keyboard.press('Escape');
-		await enable.click();
-		await expect(trust).toHaveCount(0);
 		await document.focusDocument(page);
 		await page.keyboard.press('Alt+F11');
 		const editor = host.locator('office-ui-vba-editor');
@@ -77,7 +89,24 @@ for (const [product, fileName] of FIXTURES) {
 		await code.fill(source);
 		await code.press('Control+Home');
 		await code.press('ArrowDown');
-		await editor.getByRole('button', { name: 'Run Sub', exact: true }).click();
+		const editorTrust = editor.locator('office-ui-vba-trust-bar');
+		const editorEnable = editorTrust.getByRole('button', { name: 'Enable Content' });
+		const runSub = editor.getByRole('button', { name: 'Run Sub', exact: true });
+		await expect(editorEnable).toBeVisible();
+		await editorTrust.getByRole('button', { name: 'Dismiss macro warning' }).click();
+		await expect(editorEnable).toHaveCount(0);
+		await runSub.click();
+		await expect(editorEnable).toBeFocused();
+		await code.press('F5');
+		await expect(editorEnable).toBeFocused();
+		await expect(editor.getByRole('log')).toBeEmpty();
+		if (product === 'xlsx')
+			await page.screenshot({ path: info.outputPath('vba-editor-consent.png') });
+		await editorEnable.click();
+		await expect(trust).toHaveCount(0);
+		await expect(runSub).toBeEnabled();
+		await expect(editor.getByRole('log')).toBeEmpty();
+		await runSub.click();
 		const message = host.locator('office-ui-vba-msgbox');
 		await expect(message.getByText(messages[product])).toBeVisible();
 		await message.getByRole('button', { name: 'OK', exact: true }).click();
@@ -106,6 +135,11 @@ for (const [product, fileName] of FIXTURES) {
 			const workbook = await JSZip.loadAsync(saved);
 			const sheet = await workbook.file('xl/worksheets/sheet1.xml')?.async('string');
 			expect(sheet).toMatch(/<c\b[^>]*\br="A20"[^>]*>\s*<v>42<\/v>/u);
+			expect(sheet).toMatch(/<c\b[^>]*\br="B21"[^>]*>\s*<v>45<\/v>/u);
+		}
+		if (product === 'docx') {
+			const word = await JSZip.loadAsync(saved);
+			expect(await word.file('word/document.xml')?.async('string')).toContain('VBA wrote this.');
 		}
 		await page.locator('#file-input').setInputFiles({
 			name: `Edited ${fileName}`,
@@ -152,4 +186,14 @@ test('PowerPoint shows macro consent even when a macro-enabled file has the PPTX
 	});
 	const trust = page.locator('office-ui-vba-trust-bar');
 	await expect(trust.getByRole('button', { name: 'Enable Content' })).toBeVisible();
+	const host = page.locator('.document-host:not([hidden])');
+	await host.getByRole('tab', { name: 'View', exact: true }).click();
+	await host.getByRole('button', { name: 'Macros', exact: true }).click();
+	const macros = host.locator('office-ui-vba-macros-dialog');
+	await macros.getByRole('option', { name: /Hello/u }).click();
+	const run = macros.getByRole('button', { name: 'Run', exact: true });
+	await expect(run).toBeDisabled();
+	await macros.getByRole('button', { name: 'Enable Content' }).click();
+	await expect(trust).toHaveCount(0);
+	await expect(run).toBeEnabled();
 });

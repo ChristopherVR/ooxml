@@ -6,8 +6,8 @@ export { Deadline, SYSTEM_TIMERS, type VbaTimers } from './deadline';
 export { VbaHostError, VbaHostObjects, type VbaHostHandler } from './host-objects';
 export type { VbaOfficeHost, VbaOfficeBindings } from './office';
 export { excelVbaHost, type VbaWorksheetPort } from './office-excel';
+export { wordVbaHost } from './office-word';
 export {
-	wordVbaHost,
 	powerPointVbaHost,
 	visioVbaHost,
 	type VbaOfficePage,

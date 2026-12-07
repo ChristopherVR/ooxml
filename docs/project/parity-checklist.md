@@ -251,9 +251,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       rename, remove and edit modules, save; checked in Excel, Word, PowerPoint and Visio) and a
       sandboxed run host (`ooxml-core/vba/run`, `ooxml-ui/vba/host`: the interpreter in a Worker
       inside an opaque-origin frame with no network, limits and cancel) support explicit
-      per-document consent. Excel exposes workbook, worksheet and cell values with bounded edits.
-      Word, PowerPoint and Visio expose read-only document objects. Wider Office object model
-      coverage and worksheet document-module binding remain open ([VBA](../shared/vba.md)).
+      per-document consent from the document, Macros dialog or VBA editor. Excel exposes workbook,
+      worksheet and range values with bounded scalar and array edits. Word exposes main-body
+      ranges, paragraphs and inline text edits. PowerPoint exposes slides, title placeholders and
+      shape text. Visio exposes drawing pages and shape text. PowerPoint and Visio writes, wider
+      object model coverage and worksheet document-module binding remain open
+      ([VBA](../shared/vba.md)).
 - [ ] **P2** VBA UserForms (`form` modules) are read, kept and listed, but never shown or run:
       there is no forms runtime and no designer.
 - [ ] **P2** VBA `Declare` (DLL calls), `Shell`, file and registry statements (`Open`, `Kill`,

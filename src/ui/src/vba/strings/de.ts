@@ -117,13 +117,13 @@ export const vbaStringsDe: VbaUiStrings = {
 		'Dieses VBA-Projekt scheint unsicher zu sein, daher können seine Makros nicht aktiviert werden.',
 	trustInternet:
 		'Makros sind blockiert, da diese Datei aus einer nicht vertrauenswürdigen Quelle stammt.',
+	dismissMacroWarning: 'Makrowarnung schließen',
 	enableContent: 'Inhalt aktivieren',
 	details: 'Details',
 	autoExecTitle: 'Was automatisch ausgeführt wird',
 	autoExecIntro: 'Das Aktivieren des Inhalts führt sofort diese Prozeduren aus:',
 	autoExecNone: 'Beim Aktivieren des Inhalts wird nichts automatisch ausgeführt.',
-	sessionNote:
-		'Dokumentobjekte (Range, ActiveDocument, ActivePresentation usw.) stehen Makros noch nicht zur Verfügung: Code, der sie verwendet, bricht mit einem Fehler ab.',
+	sessionNote: 'Dieser Host stellt VBA keine Dokumentobjekte bereit.',
 	macrosOff: 'Makros sind in dieser App deaktiviert.',
 	enableToRun:
 		'Makros sind deaktiviert. Wählen Sie in der Meldungsleiste „Inhalt aktivieren“, um sie auszuführen.',

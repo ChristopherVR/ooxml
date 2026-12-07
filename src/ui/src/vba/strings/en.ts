@@ -119,14 +119,14 @@ export const vbaStringsEn = {
 		'Macros have been disabled. The project is signed, but its publisher is not trusted.',
 	trustSuspicious: 'This VBA project looks unsafe, so its macros cannot be enabled.',
 	trustInternet: 'Macros are blocked because this file came from an untrusted source.',
+	dismissMacroWarning: 'Dismiss macro warning',
 	enableContent: 'Enable Content',
 	details: 'Details',
 	autoExecTitle: 'What runs automatically',
 	autoExecIntro: 'Enabling content runs these procedures at once:',
 	autoExecNone: 'Nothing runs automatically when content is enabled.',
 	// Macro sessions (products)
-	sessionNote:
-		'Document objects (Range, ActiveDocument, ActivePresentation and the like) are not available to macros yet: code that uses them stops with an error.',
+	sessionNote: 'This host does not expose document objects to VBA.',
 	macrosOff: 'Macros are turned off in this app.',
 	enableToRun: 'Macros are disabled. Select Enable Content on the message bar to run them.',
 	projectLocked: 'The project is locked.',

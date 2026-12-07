@@ -64,7 +64,7 @@ export class VbaDocumentSession {
 	#allowMacroSave = false;
 	#revision = 0;
 	#diagnostics: VbaDiagnosticsByModule = new Map();
-	#trust?: OfficeUiVbaTrustBar;
+	readonly #trustBars = new Map<HTMLElement, OfficeUiVbaTrustBar>();
 	#macros?: OfficeUiVbaMacrosDialog;
 	#editor?: OfficeUiVbaEditor;
 
@@ -90,7 +90,7 @@ export class VbaDocumentSession {
 		this.#enabled = false;
 		this.#allowMacroSave = false;
 		this.#read = { status: 'none' };
-		this.#trust?.remove();
+		this.#clearTrust();
 		this.#runner.dispose();
 		const revision = ++this.#revision;
 		try {
@@ -136,7 +136,9 @@ export class VbaDocumentSession {
 			canRun: !!project && this.#enabled && !this.#busy,
 			canEdit:
 				!denied && !project?.locked && !this.options.readOnly() && !this.#busy && !this.#opening,
-			...(!this.#enabled ? { runReason: denied ?? this.#t('enableToRun') } : {}),
+			...(!this.#enabled
+				? { runReason: denied ?? this.#t(project ? 'enableToRun' : 'macrosDisabled') }
+				: {}),
 			...(project?.locked
 				? { editReason: this.#t('projectLocked') }
 				: denied
@@ -145,32 +147,61 @@ export class VbaDocumentSession {
 		};
 	}
 
+	#clearTrust(): void {
+		for (const bar of this.#trustBars.values()) bar.remove();
+		this.#trustBars.clear();
+	}
+
 	#showTrust(): void {
+		this.#showTrustIn(this.options.notices);
+		if (this.#editor?.isConnected) this.#showTrustIn(this.#editor);
+		if (this.#macros?.open) this.#showTrustIn(this.#macros);
+	}
+
+	#showTrustIn(host: HTMLElement): OfficeUiVbaTrustBar | undefined {
 		if (this.#enabled) return;
 		const model = trustModelOf(this.#read, this.options.product, this.#t);
 		if (!model) return;
-		const bar = (this.#trust ??= this.#createTrustBar());
+		const bar = this.#trustBars.get(host) ?? this.#createTrustBar(host);
+		this.#trustBars.set(host, bar);
 		bar.model = model;
 		bar.locale = this.options.locale();
-		if (!bar.isConnected) this.options.notices.append(bar);
+		if (bar.parentElement !== host) host.append(bar);
+		return bar;
 	}
 
-	#createTrustBar(): OfficeUiVbaTrustBar {
+	#createTrustBar(host: HTMLElement): OfficeUiVbaTrustBar {
 		const bar = this.options.notices.ownerDocument.createElement(
 			'office-ui-vba-trust-bar',
 		) as OfficeUiVbaTrustBar;
+		if (host !== this.options.notices) bar.slot = 'macro-trust';
 		const signal = this.#events.signal;
+		const restoreFocus = () => {
+			if (host === this.#editor) this.#editor.codePane?.focusCode();
+			if (host === this.#macros) this.#macros.focusName();
+		};
 		bar.addEventListener(
 			VBA_TRUST_EVENTS.enable,
 			() => {
 				const project = this.#project;
-				if (!project || this.#enabled || this.#disposed) return;
+				if (
+					!project ||
+					this.#enabled ||
+					this.#disposed ||
+					!bar.isConnected ||
+					this.#trustBars.get(host) !== bar ||
+					(host === this.#macros && !this.#macros.open)
+				)
+					return;
 				const revision = this.#revision;
 				this.#enabled = true;
-				bar.remove();
+				this.#clearTrust();
 				this.refresh();
+				restoreFocus();
+				const actions = openActions(this.options.product, project);
+				if (!actions.length) return;
 				void this.#execute(async () => {
-					for (const action of openActions(this.options.product, project)) {
+					for (const action of actions) {
 						if (this.#disposed || revision !== this.#revision) return;
 						const result =
 							action.kind === 'event'
@@ -182,7 +213,14 @@ export class VbaDocumentSession {
 			},
 			{ signal },
 		);
-		bar.addEventListener(VBA_TRUST_EVENTS.dismiss, () => bar.remove(), { signal });
+		bar.addEventListener(
+			VBA_TRUST_EVENTS.dismiss,
+			() => {
+				bar.remove();
+				restoreFocus();
+			},
+			{ signal },
+		);
 		return bar;
 	}
 
@@ -192,6 +230,7 @@ export class VbaDocumentSession {
 		this.refresh();
 		if (!this.#macros.isConnected) this.options.dialogs.append(this.#macros);
 		this.#macros.open = true;
+		this.#showTrustIn(this.#macros);
 	}
 
 	#createMacros(): OfficeUiVbaMacrosDialog {
@@ -270,6 +309,7 @@ export class VbaDocumentSession {
 		this.#editor ??= this.#createEditor();
 		this.refresh();
 		if (!this.#editor.isConnected) this.options.dialogs.append(this.#editor);
+		this.#showTrustIn(this.#editor);
 		if (module) this.#editor.openModule(module, line);
 	}
 
@@ -301,6 +341,10 @@ export class VbaDocumentSession {
 		on<{ module: string; procedure: string | null }>(
 			VBA_EDITOR_EVENTS.run,
 			({ module, procedure }) => {
+				if (!this.#enabled && this.#project) {
+					this.#showTrustIn(editor)?.focusConsent();
+					return;
+				}
 				if (procedure) void this.#execute(() => this.#runner.run(`${module}.${procedure}`));
 				else this.openMacros();
 			},
@@ -487,7 +531,7 @@ export class VbaDocumentSession {
 		this.#disposed = true;
 		this.#events.abort();
 		this.#runner.dispose();
-		this.#trust?.remove();
+		this.#clearTrust();
 		this.#macros?.remove();
 		this.#editor?.remove();
 	}

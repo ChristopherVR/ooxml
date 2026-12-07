@@ -86,10 +86,21 @@ describe('VBA document sessions', () => {
 			new CustomEvent(VBA_MACROS_EVENTS.run, { detail: { macro: hello } }),
 		);
 		expect(starts()).toBe(0);
-		notices.firstElementChild?.dispatchEvent(new CustomEvent(VBA_TRUST_EVENTS.enable));
+		const editorTrust = editor?.querySelector('office-ui-vba-trust-bar');
+		expect(editorTrust).not.toBeNull();
+		editor?.dispatchEvent(
+			new CustomEvent(VBA_EDITOR_EVENTS.run, { detail: { module: 'Module1', procedure: 'Hello' } }),
+		);
+		expect(starts()).toBe(0);
+		editorTrust?.dispatchEvent(new CustomEvent(VBA_TRUST_EVENTS.enable));
 		await expect.poll(() => editor?.immediateLines.join('\n')).toContain('opened');
 		await expect.poll(() => macroDialog?.model.canRun).toBe(true);
 		expect(starts()).toBe(1);
+		expect(editor?.immediateLines.join('\n')).not.toContain('hello');
+		editor?.dispatchEvent(
+			new CustomEvent(VBA_EDITOR_EVENTS.run, { detail: { module: 'Module1', procedure: 'Hello' } }),
+		);
+		await expect.poll(() => editor?.immediateLines.join('\n')).toContain('hello');
 		await session.load(withMacro);
 		expect(macroDialog?.model.canRun).toBe(false);
 		expect(notices.querySelector('office-ui-vba-trust-bar')).not.toBeNull();

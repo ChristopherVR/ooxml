@@ -33,10 +33,15 @@ export function officeReadClass(objects: VbaHostObjects, name: string, members: 
 	objects.defineClass({ name, members: members.map((name) => ({ name, get: true })) });
 }
 
-export function officeCollectionClass(objects: VbaHostObjects, name: string) {
+export function officeCollectionClass(
+	objects: VbaHostObjects,
+	name: string,
+	extraMembers: readonly VbaHostMember[] = [],
+) {
 	const members: readonly VbaHostMember[] = [
 		{ name: 'Count', get: true },
 		{ name: 'Item', get: true, params: ['Index'], required: 1 },
+		...extraMembers,
 	];
 	objects.defineClass({ name, members, defaultMember: 'Item', enumerable: true });
 }
@@ -48,12 +53,16 @@ export function officeCollection<T extends { readonly name: string }>(
 	className: string,
 	items: () => readonly T[],
 	wrap: (item: T) => VbaWireObject,
-	error = 9,
+	options: {
+		readonly error?: number;
+		readonly getters?: Readonly<Record<string, Getter>>;
+	} = {},
 ): VbaWireObject {
 	return objects.add(className, {
 		get: officeGetters({
 			Count: () => officeLong(items().length),
-			Item: ([index]) => officeItem(items(), index, wrap, error),
+			Item: ([index]) => officeItem(items(), index, wrap, options.error),
+			...options.getters,
 		}),
 		enumerate: () => {
 			const entries = items();

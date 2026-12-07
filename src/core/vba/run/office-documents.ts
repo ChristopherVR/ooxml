@@ -3,6 +3,7 @@ import {
 	officeCollection,
 	officeCollectionClass,
 	officeGetters,
+	officeIndex,
 	officeIndexedProperty,
 	officeItem,
 	officeLong,
@@ -20,42 +21,12 @@ export interface VbaOfficeShape extends VbaOfficeNamedItem {
 	/** Absent for a PowerPoint shape without a text frame. */
 	readonly text?: string;
 	readonly id?: number;
+	readonly title?: boolean;
 }
 
 export interface VbaOfficePage extends VbaOfficeNamedItem {
 	readonly shapes: readonly VbaOfficeShape[];
 	readonly id?: number;
-}
-
-/** Word's current document and print-body text. */
-export function wordVbaHost(input: {
-	readonly name: () => string;
-	readonly text: () => string;
-}): VbaOfficeHost {
-	return (objects) => {
-		officeReadClass(objects, 'Application', ['Name', 'ActiveDocument']);
-		officeReadClass(objects, 'Document', ['Name', 'Content']);
-		officeReadClass(objects, 'Range', ['Text']);
-		const body = objects.add('Range', {
-			get: officeGetters({ Text: () => officeText(input.text()) }),
-		});
-		const document = objects.add('Document', {
-			get: officeGetters({ Name: () => officeText(input.name()), Content: () => body }),
-		});
-		const application = objects.add('Application', {
-			get: officeGetters({
-				Name: () => officeText('Microsoft Word'),
-				ActiveDocument: () => document,
-			}),
-		});
-		return {
-			globals: [
-				{ name: 'Application', object: application },
-				{ name: 'ActiveDocument', object: document },
-			],
-			documentObject: (_module, cls) => (cls === 'Document' ? document : undefined),
-		};
-	};
 }
 
 type VisualDocument = {
@@ -71,7 +42,9 @@ export function powerPointVbaHost(input: VisualDocument): VbaOfficeHost {
 			name: 'Presentation',
 			members: [{ name: 'Name', get: true }, officeIndexedProperty('Slides')],
 		});
-		officeCollectionClass(objects, 'Slides');
+		officeCollectionClass(objects, 'Slides', [
+			{ name: 'FindBySlideID', get: true, params: ['SlideID'], required: 1 },
+		]);
 		objects.defineClass({
 			name: 'Slide',
 			members: [
@@ -80,7 +53,10 @@ export function powerPointVbaHost(input: VisualDocument): VbaOfficeHost {
 				officeIndexedProperty('Shapes'),
 			],
 		});
-		officeCollectionClass(objects, 'Shapes');
+		officeCollectionClass(objects, 'Shapes', [
+			{ name: 'HasTitle', get: true },
+			{ name: 'Title', get: true },
+		]);
 		officeReadClass(objects, 'Shape', ['Name', 'Id', 'HasTextFrame', 'TextFrame']);
 		officeReadClass(objects, 'TextFrame', ['HasText', 'TextRange']);
 		officeReadClass(objects, 'TextRange', ['Text']);
@@ -113,10 +89,28 @@ export function powerPointVbaHost(input: VisualDocument): VbaOfficeHost {
 					Shapes: ([index]) =>
 						index && index.t !== 'missing'
 							? officeItem(item.shapes, index, shape)
-							: officeCollection(objects, 'Shapes', () => item.shapes, shape),
+							: officeCollection(objects, 'Shapes', () => item.shapes, shape, {
+									getters: {
+										HasTitle: () => officeLong(item.shapes.some((entry) => entry.title) ? -1 : 0),
+										Title: () => {
+											const title = item.shapes.find((entry) => entry.title);
+											if (!title) throw new VbaHostError(9, 'The slide has no title.');
+											return shape(title);
+										},
+									},
+								}),
 				}),
 			});
-		const slides = officeCollection(objects, 'Slides', input.pages, slide);
+		const slides = officeCollection(objects, 'Slides', input.pages, slide, {
+			getters: {
+				FindBySlideID: ([id]) => {
+					const number = officeIndex(id);
+					const item = input.pages().find((page) => page.id === number);
+					if (!item) throw new VbaHostError(9, 'The slide ID was not found.');
+					return slide(item);
+				},
+			},
+		});
 		const presentation = objects.add('Presentation', {
 			get: officeGetters({
 				Name: () => officeText(input.name()),

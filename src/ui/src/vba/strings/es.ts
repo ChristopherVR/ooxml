@@ -116,13 +116,13 @@ export const vbaStringsEs: VbaUiStrings = {
 		'Este proyecto de VBA parece peligroso, por lo que sus macros no se pueden habilitar.',
 	trustInternet:
 		'Las macros están bloqueadas porque este archivo procede de un origen no confiable.',
+	dismissMacroWarning: 'Cerrar aviso de macros',
 	enableContent: 'Habilitar contenido',
 	details: 'Detalles',
 	autoExecTitle: 'Qué se ejecuta automáticamente',
 	autoExecIntro: 'Habilitar el contenido ejecuta enseguida estos procedimientos:',
 	autoExecNone: 'Nada se ejecuta automáticamente al habilitar el contenido.',
-	sessionNote:
-		'Los objetos del documento (Range, ActiveDocument, ActivePresentation, etc.) aún no están disponibles para las macros: el código que los usa se detiene con un error.',
+	sessionNote: 'Este entorno no proporciona objetos de documento a VBA.',
 	macrosOff: 'Las macros están desactivadas en esta aplicación.',
 	enableToRun:
 		'Las macros están deshabilitadas. Seleccione Habilitar contenido en la barra de mensajes para ejecutarlas.',

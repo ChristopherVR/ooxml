@@ -98,7 +98,7 @@ export function renderEditorView(input: EditorViewInput): TemplateResult {
 						>`
 					: nothing
 			}</header
-		>${input.toolbar}${
+		>${input.toolbar}<slot name="macro-trust"></slot>${
 			input.banner ? html`<p class="banner" role="note">${input.banner}</p>` : nothing
 		}<div class="body"
 			>${input.side}${

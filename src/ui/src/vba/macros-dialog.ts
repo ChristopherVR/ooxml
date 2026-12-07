@@ -141,6 +141,11 @@ export class OfficeUiVbaMacrosDialog extends OfficeElement {
 				?.scrollIntoView?.({ block: 'nearest' });
 	}
 
+	/** Restore the dialog's initial focus after its trust bar closes. */
+	focusName(): void {
+		this.renderRoot.querySelector<HTMLElement>('#name')?.focus();
+	}
+
 	private close(): void {
 		this.open = false;
 		this.draft = null;
@@ -276,7 +281,9 @@ export class OfficeUiVbaMacrosDialog extends OfficeElement {
 						><div class="description" role="group" aria-labelledby="description-label"
 							><span id="description-label">${t('description')}</span
 							><p>${match?.description || (match ? t('noDescription') : '')}</p></div
-						>${notice ? html`<p class="notice" role="note">${notice}</p>` : nothing}</div
+						><slot name="macro-trust"
+							>${notice ? html`<p class="notice" role="note">${notice}</p>` : nothing}</slot
+						></div
 					>${renderMacrosCommands(commands, model.hasOptions !== false, t, (command) => void this.command(command))}</div
 				></office-ui-dialog
 			>${renderMacroOptions(this.draft, t, {

@@ -24,6 +24,7 @@ export async function presentationOfficeHost(
 				get shapes() {
 					return slide.elements.map((shape) => ({
 						name: shape.name ?? shape.id,
+						title: shape.placeholderType === 'title' || shape.placeholderType === 'ctrTitle',
 						...(shape.shapeId !== undefined && { id: Number(shape.shapeId) }),
 						...((shape.type === 'shape' || shape.type === 'text') && {
 							text: getElementTextContent(shape),

@@ -113,13 +113,13 @@ export const vbaStringsKo: VbaUiStrings = {
 	trustSuspicious:
 		'이 VBA 프로젝트는 안전하지 않은 것으로 보여 매크로를 사용하도록 설정할 수 없습니다.',
 	trustInternet: '이 파일은 신뢰할 수 없는 원본에서 왔으므로 매크로가 차단되었습니다.',
+	dismissMacroWarning: '매크로 경고 닫기',
 	enableContent: '콘텐츠 사용',
 	details: '세부 정보',
 	autoExecTitle: '자동으로 실행되는 항목',
 	autoExecIntro: '콘텐츠를 사용하도록 설정하면 다음 프로시저가 바로 실행됩니다.',
 	autoExecNone: '콘텐츠를 사용하도록 설정해도 자동으로 실행되는 항목은 없습니다.',
-	sessionNote:
-		'문서 개체(Range, ActiveDocument, ActivePresentation 등)는 아직 매크로에서 사용할 수 없습니다. 이를 사용하는 코드는 오류와 함께 중지됩니다.',
+	sessionNote: '이 환경에서는 VBA에 문서 개체를 제공하지 않습니다.',
 	macrosOff: '이 앱에서는 매크로가 꺼져 있습니다.',
 	enableToRun:
 		'매크로를 사용할 수 없습니다. 실행하려면 메시지 표시줄에서 [콘텐츠 사용]을 선택하세요.',

@@ -21,7 +21,7 @@ import type { EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { DocumentModel } from 'ooxml-core/docx';
 import { inspectorActions } from './document-inspector-apply';
-import { createDocument, plainText } from 'ooxml-core/docx';
+import { createDocument } from 'ooxml-core/docx';
 import type { loadDocument } from 'ooxml-core/docx/load';
 import { refreshEditorControls } from './editor-controls';
 import { assignMissingParagraphIds, docToModel } from './model-adapter';
@@ -252,14 +252,7 @@ export class EditorCore {
 							this.shell.chrome?.fileName ?? this.pendingFileName ?? DEFAULT_FILE_NAME,
 						locale: () => this.locale,
 						readOnly: () => this.readOnly || this.collab.active,
-						officeHost: async () => {
-							const { wordVbaHost } = await import('ooxml-core/vba/run');
-							return wordVbaHost({
-								name: () =>
-									this.shell.chrome?.fileName ?? this.pendingFileName ?? DEFAULT_FILE_NAME,
-								text: () => plainText(this.model).replaceAll('\n', '\r') + '\r',
-							});
-						},
+						officeHost: async () => (await import('./vba-host')).documentVbaHost(this),
 						onChange: () => this.notifyChange(),
 						onNotice: (message) => {
 							void alertDialog({ host: element, title: 'Microsoft Word', message });

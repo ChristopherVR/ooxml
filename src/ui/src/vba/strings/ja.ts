@@ -115,13 +115,13 @@ export const vbaStringsJa: VbaUiStrings = {
 	trustSuspicious: 'この VBA プロジェクトは安全でない可能性があるため、マクロを有効にできません。',
 	trustInternet:
 		'このファイルは信頼されていないソースから取得されたため、マクロがブロックされています。',
+	dismissMacroWarning: 'マクロの警告を閉じる',
 	enableContent: 'コンテンツの有効化',
 	details: '詳細',
 	autoExecTitle: '自動的に実行されるもの',
 	autoExecIntro: 'コンテンツを有効にすると、次のプロシージャがすぐに実行されます:',
 	autoExecNone: 'コンテンツを有効にしても、自動的に実行されるものはありません。',
-	sessionNote:
-		'ドキュメントのオブジェクト (Range、ActiveDocument、ActivePresentation など) はまだマクロから使えません。それらを使うコードはエラーで停止します。',
+	sessionNote: 'この環境では VBA からドキュメント オブジェクトを使用できません。',
 	macrosOff: 'このアプリではマクロがオフになっています。',
 	enableToRun:
 		'マクロは無効になっています。実行するには、メッセージ バーの [コンテンツの有効化] を選択してください。',

@@ -5,6 +5,7 @@
  * @module vba/editor/editor-keys
  */
 import { containsComposed, modalActiveElement, modalFocusableElements } from '../../controls';
+import type { OfficeUiVbaTrustBar } from '../trust-bar';
 
 /** Arrow keys, Home and End move focus among `items` (the enabled ones); true when handled. */
 export function roveFocus(event: KeyboardEvent, items: readonly HTMLElement[], vertical = false) {
@@ -40,6 +41,13 @@ export function editorRegions(root: ShadowRoot | HTMLElement, code: HTMLElement 
 		code,
 		root.querySelector<HTMLElement>('.bottom'),
 		root.querySelector<HTMLElement>('.toolbar'),
+		root
+			.querySelector<HTMLSlotElement>('slot[name="macro-trust"]')
+			?.assignedElements()
+			.find(
+				(element): element is OfficeUiVbaTrustBar =>
+					element.localName === 'office-ui-vba-trust-bar',
+			),
 	].filter((region): region is HTMLElement => !!region && !region.closest('[hidden]'));
 }
 
@@ -50,6 +58,8 @@ export function focusRegion(region: HTMLElement | undefined): void {
 		(region as HTMLElement & { focusCode(): void }).focusCode();
 	else if (region.localName === 'office-ui-vba-project-tree')
 		region.shadowRoot?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
+	else if (region.localName === 'office-ui-vba-trust-bar')
+		(region as OfficeUiVbaTrustBar).focusConsent();
 	else region.querySelector<HTMLElement>('[tabindex="0"], button:not([disabled])')?.focus();
 }
 

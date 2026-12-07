@@ -12,7 +12,7 @@ const source = fileURLToPath(
 );
 const macro = [
 	'Public Sub Hello()',
-	'    MsgBox "Slide count: " & ActivePresentation.Slides.Count',
+	'    MsgBox "Slide ID: " & ActivePresentation.Slides.FindBySlideID(ActivePresentation.Slides(1).SlideID).SlideID',
 	'End Sub',
 	'',
 ].join('\n');
@@ -34,9 +34,8 @@ test('PowerPoint runs and saves an edited macro in the standalone viewer', async
 		'aria-disabled',
 		'true',
 	);
+	await expect(macros.getByRole('button', { name: 'Enable Content' })).toBeVisible();
 	await page.keyboard.press('Escape');
-	await enable.click();
-	await expect(enable).toHaveCount(0);
 	await openMacros.focus();
 	await page.keyboard.press('Alt+F11');
 	const editor = page.locator('office-ui-vba-editor');
@@ -44,12 +43,20 @@ test('PowerPoint runs and saves an edited macro in the standalone viewer', async
 	await code.fill(macro);
 	await code.press('Control+Home');
 	await code.press('ArrowDown');
-	await editor.getByRole('button', { name: 'Run Sub', exact: true }).click();
+	const run = editor.getByRole('button', { name: 'Run Sub', exact: true });
+	const consent = editor.getByRole('button', { name: 'Enable Content' });
+	await run.click();
+	await expect(consent).toBeFocused();
+	await consent.click();
+	await expect(enable).toHaveCount(0);
+	await code.press('F5');
 	const message = page.locator('office-ui-vba-msgbox');
-	await expect(message.getByText(/^Slide count: [1-9][0-9]*$/u)).toBeVisible();
+	await expect(message.getByText(/^Slide ID: [1-9][0-9]*$/u)).toBeVisible();
 	await message.getByRole('button', { name: 'OK' }).click();
+	await expect(page.getByRole('button', { name: 'End Presentation' })).toHaveCount(0);
 	await page.screenshot({ path: info.outputPath('standalone-powerpoint-vba.png') });
 	await editor.getByRole('button', { name: 'Close', exact: true }).press('Enter');
+	await expect(editor).toHaveCount(0);
 	await toolbar.getByRole('tab', { name: 'File', exact: true }).click();
 	const savePromise = page.waitForEvent('download');
 	await page

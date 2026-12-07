@@ -248,8 +248,15 @@ export abstract class VbaEditorBase extends OfficeElement {
 		const window = root.querySelector<HTMLElement>('.window');
 		// A box opened over the editor (the Remove confirmation) handles its own keys.
 		if (fromNestedModal(event, window)) return;
-		if (event.key === 'F5' && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+		if (
+			event.key === 'F5' &&
+			!event.ctrlKey &&
+			!event.metaKey &&
+			!event.altKey &&
+			!event.shiftKey
+		) {
 			event.preventDefault();
+			event.stopPropagation();
 			this.run();
 		} else if (event.key === 'F6') {
 			event.preventDefault();

@@ -174,9 +174,12 @@ runs are not seen. Declarations and code that leaves the procedure are refused.
 ## VBA in the editors
 
 Open a macro-enabled document to see the trust bar. Use Alt+F8 to list macros and Alt+F11 to
-open the VBA editor. Enable Content applies to the current document session and runs any open
-handlers listed on the trust bar. Untrusted packages have a warning without an Enable Content
-button. Embedded editors can set the `disable-macros` attribute.
+open the VBA editor. Both windows show the security warning and its Enable Content button.
+When consent is required, Run Sub and F5 bring focus to that button. After enabling content,
+use Run Sub or F5 again to run the procedure at the caret. Choose Details to see which open
+handlers run when you enable content. Consent applies to the current document session.
+Untrusted packages show a warning without an Enable Content button. Embedded editors can set
+the `disable-macros` attribute.
 
 The editor saves module changes with the document. When an edit introduces a VBA project in a
 macro-free file, the save dialog offers the macro-enabled format. VBA can use MsgBox and InputBox.
@@ -186,18 +189,24 @@ opens the macro list. Save preserves the macro-enabled format. Save As PowerPoin
 
 ### Office objects
 
-| Product    | Supported objects and members                                                                                                                                                                         |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Excel      | `Application`, `ActiveWorkbook`, `ActiveSheet`, `Worksheets`, `Range("A1:B2")` and `Cells(row, column)`. Read `Value` or `Value2`, and write literal values in editable, non-collaborative workbooks. |
-| Word       | `Application` and `ActiveDocument`. Read the document name and the main body through `ActiveDocument.Content.Text`.                                                                                   |
-| PowerPoint | `Application` and `ActivePresentation`. Read the presentation name, slides, shapes and `TextFrame.TextRange.Text`.                                                                                    |
-| Visio      | `Application`, `ActiveDocument` and `ActivePage`. Read the drawing name, pages, shapes and shape text.                                                                                                |
+| Product    | Supported objects and members                                                                                                                                                                |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Excel      | `Application`, `ActiveWorkbook`, `ActiveSheet`, `Worksheets`, `Range("A1:B2")` and `Cells(row, column)`. Read or write `Value` and `Value2`.                                                 |
+| Word       | `Application`, `ActiveDocument`, `Content`, `Range(Start, End)` and `Paragraphs`. Read the document name and a range's `Start`, `End` and `Text`. Assign `Range.Text` for inline text edits. |
+| PowerPoint | `Application` and `ActivePresentation`. Read the presentation name, `Slides` (including `FindBySlideID`), `Shapes` (including `HasTitle` and `Title`) and `TextFrame.TextRange.Text`.        |
+| Visio      | `Application`, `ActiveDocument` and `ActivePage`. Read the drawing name, pages, shapes and shape text.                                                                                       |
 
 These objects apply to the open document. Collections support `Count`, `Item` and `For Each`.
-Numeric indexes start at one. Excel returns a two-dimensional array for a multi-cell range and
-accepts a single literal value to fill a range. A macro can address at most 4,096 cells per range.
-Writes follow the workbook's edit and cell protection rules. Word, PowerPoint and Visio expose
-read-only document content.
+Numeric collection indexes start at one.
+
+- Excel returns a two-dimensional array for a multi-cell range. Assign a two-dimensional array
+  to copy values, or a scalar to fill the range. A range can address up to 4,096 cells. Writes
+  are available in editable, non-collaborative workbooks and follow cell protection rules.
+- Word range positions are zero-based and cover the main body. Paragraph text includes its
+  ending mark. A range captures its positions when created. Assign plain text within one
+  paragraph in an editable, non-collaborative document with Track Changes off. The editor applies
+  its normal protection and undo rules. [Word Range object](https://learn.microsoft.com/en-us/office/vba/api/word.range)
+- The PowerPoint and Visio object models currently expose reads.
 
 ## Remaining features
 

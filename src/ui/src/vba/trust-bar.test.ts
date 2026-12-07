@@ -31,7 +31,7 @@ describe('office-ui-vba-trust-bar', () => {
 		action()!.click();
 		close().click();
 		expect(events).toEqual(['enable', 'dismiss']);
-		expect(close().getAttribute('aria-label')).toBe('Close');
+		expect(close().getAttribute('aria-label')).toBe('Dismiss macro warning');
 	});
 
 	it('names the publisher of a signed but untrusted project', () => {

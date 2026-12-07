@@ -19,7 +19,7 @@ export const VBA_TRUST_EVENTS = {
 
 /** The message bar state for a trust model: who may enable, and the wording. */
 export function vbaTrustBarState(model: VbaTrustModel, t: VbaTranslate): OfficeMessageBarState {
-	const close = t('close');
+	const close = t('dismissMacroWarning');
 	switch (model.kind) {
 		case 'signed-untrusted':
 			return {
@@ -87,6 +87,13 @@ export class OfficeUiVbaTrustBar extends OfficeElement {
 		this.locale = '';
 		this.strings = null;
 		this.detailsOpen = false;
+	}
+
+	/** Bring a blocked Run command to the consent control, or to Details on a blocked file. */
+	focusConsent(): void {
+		const message = this.renderRoot.querySelector('office-ui-message-bar');
+		const action = message?.shadowRoot?.querySelector<HTMLElement>('button.action');
+		(action ?? this.renderRoot.querySelector<HTMLElement>('button.details'))?.focus();
 	}
 
 	private toggleDetails(open = !this.detailsOpen): void {
