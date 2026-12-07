@@ -124,13 +124,15 @@ describe('printed rows without a saved height', () => {
 		expect(await printedPoints({ size: 10.5, style: 2, both: true })).toBe(13.92);
 	});
 
-	it('keeps a declared default height as the floor of a row', async () => {
+	it('keeps the standard row as the floor of a row', async () => {
 		const format = '<sheetFormatPr defaultRowHeight="15"/>';
 		expect(await printedPoints({ size: 10.5, style: 1, format })).toBe(16.8);
 		expect(await printedPoints({ style: 2, both: true, format })).toBe(14.52);
+		// A defaultRowHeight saved without customHeight is not the floor: Excel opens these rows of
+		// Calibri 8 at the 15 pt standard row of Calibri 11, HPageBreaks(1) at row 49.
 		const short = '<sheetFormatPr defaultRowHeight="12.75"/>';
 		expect(await printedPoints({ style: 1, format: short })).toBe(16.68);
-		expect(await printedPoints({ style: 2, both: true, format: short })).toBe(12.75);
+		expect(await printedPoints({ style: 2, both: true, format: short })).toBe(14.52);
 	});
 
 	it('prints a saved or authored height at the device ratio of the default font', async () => {
