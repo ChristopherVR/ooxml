@@ -528,6 +528,24 @@ export function placeTable(
 				!before.cells.some((cell) => cell.length)
 			)
 				({ before, after } = splitRowAtHeight(remainingRow, Math.max(0, cut)));
+			// Word moves a row whole when one of its cells keeps no line on this page while another
+			// cell does (measured: a single-spaced cell beside cells with space after).
+			if (
+				remainingRow === initial &&
+				!(cursor.atColumnTop && fragmentRows.every((item) => item.repeated)) &&
+				before.cells.some((cell) => cell.length) &&
+				before.cells.some(
+					(cell, index) =>
+						!cell.length &&
+						initial.cells[index]?.length &&
+						!row.cells[index]?.rowSpan &&
+						row.cells[index]?.verticalMerge !== 'continue',
+				)
+			) {
+				startNewFragment();
+				remainingRow = layoutRow(row, cursor.columnWidthPx, measurer, note);
+				continue;
+			}
 			if (
 				!before.cells.some((cell) => cell.length) &&
 				cursor.atColumnTop &&

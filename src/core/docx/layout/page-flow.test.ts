@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { twips } from '../index';
 import { layoutSections } from './page-flow';
 import type {
 	LayoutDocumentInput,
@@ -212,6 +213,31 @@ describe('layoutSections: table row fragmentation', () => {
 			expect(page2.rows).toHaveLength(1);
 			expect(at(at(at(page2.rows, 0).cells, 0), 0).lines).toHaveLength(2); // whole row, not split
 		}
+	});
+
+	it('moves a row whole when one of its cells keeps no line on the page', () => {
+		// Word 16: beside a cell whose one line needs its space after below it, a cell with a line that
+		// fits alone does not stay behind; the row starts on the next page.
+		const split: LayoutTable = {
+			kind: 'table',
+			id: 'tmove',
+			rows: [
+				{
+					cells: [
+						{ paragraphs: [para('number', 1)] },
+						{ paragraphs: [para('name', 1, { spacingAfterTwips: twips(300) })] },
+					],
+				},
+			],
+		};
+		const result = layoutSections(
+			{ sections: [{ page: geometry(200, 100), blocks: [para('filler', 4), split] }] },
+			measurer,
+		);
+		const tables = result.pages.map(
+			(page) => at(page.columns, 0).blocks.filter((block) => block.kind === 'table').length,
+		);
+		expect(tables).toEqual([0, 1]);
 	});
 });
 
