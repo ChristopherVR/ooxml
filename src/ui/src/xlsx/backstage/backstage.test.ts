@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setOfficeAddInCatalog } from '../../ribbon/add-in-settings';
 import { createWorkbook } from 'ooxml-core/xlsx';
-import { createBackstage, type BackstageHost, type EditorOptions } from './index';
+import { createBackstage, type Backstage, type BackstageHost, type EditorOptions } from './index';
 import { loadEditorStrings, registerRibbonTabs, resetRibbonTabs } from 'ooxml-core/xlsx/ui';
 import { shellFixture, spyCommand } from '../test-support/shell';
 import { readCsvPreferences } from '../csv-preferences';
@@ -36,10 +36,25 @@ function setup(workbook = createWorkbook(), extra: Partial<EditorOptions> = {}) 
 		},
 	};
 	const backstage = createBackstage(host);
-	core.ctx.root.append(backstage.element, backstage.optionsDialog);
+	core.ctx.root.append(backstage.element);
 	return { core, backstage, calls, el: backstage.element };
 }
-type OptionsDialog = HTMLElement & { category: string; open: boolean };
+type OptionsDialog = HTMLElement & {
+	category: string;
+	open: boolean;
+	updateComplete: Promise<unknown>;
+};
+function optionsDialog(backstage: Backstage): OptionsDialog | null {
+	return (
+		backstage.element.parentNode?.querySelector<OptionsDialog>('office-ui-options-dialog') ?? null
+	);
+}
+async function openOptions(backstage: Backstage, page: 'options' | 'customize' = 'options') {
+	await backstage.open(page);
+	const dialog = optionsDialog(backstage);
+	if (!dialog) throw new Error('Excel Options did not open');
+	return dialog;
+}
 const dialogTabs = (dialog: HTMLElement) =>
 	[...dialog.shadowRoot!.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
 const dialogField = <T extends HTMLElement>(dialog: HTMLElement, key: string) =>
@@ -138,13 +153,12 @@ describe('File backstage', () => {
 		expect(calls).toContainEqual(['file', 'saveAs', 'Sheet.ods']);
 	});
 
-	it('offers Export and Options for language, theme, author and calculation', () => {
+	it('offers Export and Options for language, theme, author and calculation', async () => {
 		const { backstage, el, calls } = setup();
 		backstage.open('export');
 		button(el, 'Export as CSV').click();
 		expect(calls).toContainEqual(['file', 'exportCsv', undefined]);
-		backstage.open('options');
-		const dialog = backstage.optionsDialog as OptionsDialog;
+		const dialog = await openOptions(backstage);
 		dialog.category = 'formulas';
 		const calc = dialogField<HTMLSelectElement>(dialog, 'calculation');
 		calc.value = 'manual';
@@ -159,11 +173,16 @@ describe('File backstage', () => {
 		expect(calls).toContainEqual(['option', 'locale', 'zh-CN']);
 	});
 
-	it('opens Options as a dialog over the workbook, in the Excel Options categories', () => {
+	it('opens Options as a dialog over the workbook, in the Excel Options categories', async () => {
 		const { backstage, el } = setup();
 		backstage.open('info');
-		backstage.open('options');
-		const dialog = backstage.optionsDialog as OptionsDialog;
+		expect(optionsDialog(backstage)).toBeNull();
+		const pending = backstage.open('options');
+		backstage.close();
+		await pending;
+		expect(optionsDialog(backstage)).toBeNull();
+		backstage.open('info');
+		const dialog = await openOptions(backstage);
 		expect(backstage.isOpen).toBe(false);
 		expect(el.querySelector('[data-backstage-page="options"]')).toBeNull();
 		expect(dialog.open).toBe(true);
@@ -188,10 +207,9 @@ describe('File backstage', () => {
 		expect(dialogField<HTMLInputElement>(dialog, 'r1c1').disabled).toBe(false);
 	});
 
-	it('applies the R1C1 checkbox on OK', () => {
+	it('applies the R1C1 checkbox on OK', async () => {
 		const { backstage, calls } = setup();
-		backstage.open('options');
-		const dialog = backstage.optionsDialog as OptionsDialog;
+		const dialog = await openOptions(backstage);
 		dialog.category = 'formulas';
 		const toggle = dialogField<HTMLInputElement>(dialog, 'r1c1');
 		expect(toggle.checked).toBe(false);
@@ -200,31 +218,32 @@ describe('File backstage', () => {
 		expect(calls).toContainEqual(['option', 'r1c1', true]);
 	});
 
-	it('saves CSV preferences on OK, discards Cancel and resets them to the defaults', () => {
+	it('saves CSV preferences on OK, discards Cancel and resets them to the defaults', async () => {
 		const { backstage } = setup();
-		const dialog = backstage.optionsDialog as OptionsDialog;
-		const open = () => {
-			backstage.open('options');
+		const open = async () => {
+			const dialog = await openOptions(backstage);
 			dialog.category = 'data';
-			return dialogField<HTMLInputElement>(dialog, 'leadingZeros');
+			return dialog;
 		};
-		open().click();
+		const leadingZeros = (dialog: OptionsDialog) =>
+			dialogField<HTMLInputElement>(dialog, 'leadingZeros');
+		const dialog = await open();
+		leadingZeros(dialog).click();
 		dialogAction(dialog, 'cancel').click();
 		expect(readCsvPreferences().leadingZeros).toBe(true);
-		open().click();
+		leadingZeros(await open()).click();
 		dialogAction(dialog, 'ok').click();
-		expect(open().checked).toBe(false);
+		expect(leadingZeros(await open()).checked).toBe(false);
 		dialogAction(dialog, 'reset').click();
-		expect(dialogField<HTMLInputElement>(dialog, 'leadingZeros').checked).toBe(true);
+		expect(leadingZeros(dialog).checked).toBe(true);
 		dialogAction(dialog, 'ok').click();
 		expect(readCsvPreferences().leadingZeros).toBe(true);
 	});
 
-	it('applies Proofing settings on OK and discards them on Cancel', () => {
+	it('applies Proofing settings on OK and discards them on Cancel', async () => {
 		const { backstage } = setup();
-		const open = () => {
-			backstage.open('options');
-			const dialog = backstage.optionsDialog as OptionsDialog;
+		const open = async () => {
+			const dialog = await openOptions(backstage);
 			dialog.category = 'proofing';
 			return dialog;
 		};
@@ -233,24 +252,23 @@ describe('File backstage', () => {
 			field.checked = value;
 			field.dispatchEvent(new Event('change'));
 		};
-		const dialog = open();
+		const dialog = await open();
 		expect(dialog.shadowRoot!.querySelector('.unavailable')).toBeNull();
 		expect(dialogField<HTMLInputElement>(dialog, 'spellCheck').disabled).toBe(false);
 		setTypos(dialog, true);
 		dialogAction(dialog, 'cancel').click();
-		expect(dialogField<HTMLInputElement>(open(), 'commonTypos').checked).toBe(false);
+		expect(dialogField<HTMLInputElement>(await open(), 'commonTypos').checked).toBe(false);
 		setTypos(dialog, true);
 		dialogAction(dialog, 'ok').click();
-		expect(dialogField<HTMLInputElement>(open(), 'commonTypos').checked).toBe(true);
+		expect(dialogField<HTMLInputElement>(await open(), 'commonTypos').checked).toBe(true);
 		dialogAction(dialog, 'reset').click();
 		dialogAction(dialog, 'ok').click();
-		expect(dialogField<HTMLInputElement>(open(), 'commonTypos').checked).toBe(false);
+		expect(dialogField<HTMLInputElement>(await open(), 'commonTypos').checked).toBe(false);
 	});
 
-	it('resets the Excel options to their defaults from Reset all options', () => {
+	it('resets the Excel options to their defaults from Reset all options', async () => {
 		const { backstage, calls } = setup();
-		backstage.open('options');
-		const dialog = backstage.optionsDialog as OptionsDialog;
+		const dialog = await openOptions(backstage);
 		dialog.category = 'formulas';
 		const calc = dialogField<HTMLSelectElement>(dialog, 'calculation');
 		calc.value = 'manual';
@@ -261,7 +279,7 @@ describe('File backstage', () => {
 		expect(calls.filter((call) => call[0] === 'option')).toEqual([]);
 	});
 
-	it('hides ribbon commands from Customize Ribbon', () => {
+	it('hides ribbon commands from Customize Ribbon', async () => {
 		const { backstage, calls, core } = setup();
 		core.commands.registerAll([
 			spyCommand('home.bold', { label: 'Bold' }),
@@ -283,10 +301,8 @@ describe('File backstage', () => {
 				],
 			},
 		]);
-		backstage.open('customize');
-		const boxes = backstage.optionsDialog.querySelectorAll<HTMLInputElement>(
-			'.xve-customize-row input',
-		);
+		const dialog = await openOptions(backstage, 'customize');
+		const boxes = dialog.querySelectorAll<HTMLInputElement>('.xve-customize-row input');
 		expect(boxes).toHaveLength(2);
 		boxes[0]!.checked = false;
 		boxes[0]!.dispatchEvent(new Event('change'));
@@ -295,8 +311,7 @@ describe('File backstage', () => {
 
 	it('turns iterative calculation on and off from the Formulas options', async () => {
 		const { backstage, calls } = setup();
-		backstage.open('options');
-		const dialog = backstage.optionsDialog as OptionsDialog & { updateComplete: Promise<unknown> };
+		const dialog = await openOptions(backstage);
 		dialog.category = 'formulas';
 		await dialog.updateComplete;
 		const toggle = dialogField<HTMLInputElement>(dialog, 'iterate');
@@ -313,7 +328,7 @@ describe('File backstage', () => {
 		delta.dispatchEvent(new Event('change'));
 		dialogAction(dialog, 'ok').click();
 		expect(calls.at(-1)).toEqual(['option', 'iteration', { count: 50, delta: 0.01 }]);
-		backstage.open('options');
+		await backstage.open('options');
 		dialog.category = 'formulas';
 		await dialog.updateComplete;
 		expect(dialogField<HTMLInputElement>(dialog, 'iterate').checked).toBe(false);
@@ -326,8 +341,7 @@ describe('File backstage', () => {
 		const { backstage, core } = setup();
 		const { root, host } = core.ctx;
 		setOfficeAddInCatalog(host, [{ id: 'notes', label: 'Team Notes', install() {} }]);
-		backstage.open('options');
-		const options = backstage.optionsDialog as OptionsDialog;
+		const options = await openOptions(backstage);
 		options.category = 'add-ins';
 		const manage = options.shadowRoot!.querySelector<HTMLButtonElement>('.section-action')!;
 		expect(manage.textContent).toBe('Manage Add-ins');
@@ -347,7 +361,7 @@ describe('File backstage', () => {
 		options.category = 'trust';
 		expect(options.shadowRoot!.textContent).toContain('select Enable Content');
 		host.setAttribute('disable-macros', '');
-		backstage.open('options');
+		await backstage.open('options');
 		options.category = 'trust';
 		expect(options.shadowRoot!.textContent).toContain('this app has turned macros off');
 		dialogAction(options, 'cancel').click();
@@ -356,8 +370,7 @@ describe('File backstage', () => {
 
 	it('offers the Trust Center font download toggle, off by default', async () => {
 		const { backstage, calls } = setup();
-		backstage.open('options');
-		const dialog = backstage.optionsDialog as OptionsDialog & { updateComplete: Promise<unknown> };
+		const dialog = await openOptions(backstage);
 		dialog.category = 'trust';
 		await dialog.updateComplete;
 		const toggle = dialogField<HTMLInputElement>(dialog, 'allowFontDownloads');
@@ -374,8 +387,7 @@ describe('File backstage', () => {
 			allowFontDownloads: true,
 			fontDownloadsLocked: true,
 		});
-		backstage.open('options');
-		const dialog = backstage.optionsDialog as OptionsDialog & { updateComplete: Promise<unknown> };
+		const dialog = await openOptions(backstage);
 		dialog.category = 'trust';
 		await dialog.updateComplete;
 		const toggle = dialogField<HTMLInputElement>(dialog, 'allowFontDownloads');

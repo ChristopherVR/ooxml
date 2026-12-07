@@ -55,7 +55,11 @@ async function showSaveOptions(editor: HTMLElement): Promise<OfficeUiOptionsDial
 	backstage
 		.shadowRoot!.querySelector<HTMLButtonElement>('[data-backstage-item="options"]')!
 		.click();
-	const dialog = root.querySelector<OfficeUiOptionsDialog>('office-ui-options-dialog')!;
+	const dialog = await vi.waitFor(() => {
+		const opened = root.querySelector<OfficeUiOptionsDialog>('office-ui-options-dialog[open]');
+		expect(opened).not.toBeNull();
+		return opened!;
+	});
 	dialog.category = 'save';
 	await dialog.updateComplete;
 	return dialog;

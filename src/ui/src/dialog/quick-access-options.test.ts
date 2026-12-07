@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DocxEditorElement, registerDocxEditor } from '../docx';
 import { XlsxEditorElement, defineXlsxEditor } from '../xlsx';
 import type { OfficeUiOptionsDialog } from './options-dialog';
@@ -22,13 +22,17 @@ function mount(product: 'docx' | 'xlsx', canOpen = true) {
 	const root = editor.shadowRoot!;
 	const title = () => root.querySelector<OfficeUiTitleBar>('[part="title-bar"]')!;
 	const below = () => root.querySelector<OfficeUiTitleBar>('[part="quick-access-toolbar"]');
-	function openOptions() {
+	async function openOptions() {
 		root.querySelector('office-ui-ribbon')!.dispatchEvent(new CustomEvent('office-ribbon-file'));
 		root
 			.querySelector('office-ui-backstage')!
 			.shadowRoot!.querySelector<HTMLButtonElement>('[data-backstage-item="options"]')!
 			.click();
-		const dialog = root.querySelector<OfficeUiOptionsDialog>('office-ui-options-dialog')!;
+		const dialog = await vi.waitFor(() => {
+			const opened = root.querySelector<OfficeUiOptionsDialog>('office-ui-options-dialog[open]');
+			expect(opened).not.toBeNull();
+			return opened!;
+		});
 		dialog.shadowRoot!.querySelector<HTMLButtonElement>('[data-category="qat"]')!.click();
 		return dialog.shadowRoot!;
 	}
@@ -41,9 +45,9 @@ const action = (options: ShadowRoot, name: string) =>
 	options.querySelector<HTMLButtonElement>(`[data-action="${name}"]`)!.click();
 
 describe.each(['docx', 'xlsx'] as const)('%s Quick Access Toolbar', (product) => {
-	it('applies the ordered command list, placement and labels on OK and restores them on reload', () => {
+	it('applies the ordered command list, placement and labels on OK and restores them on reload', async () => {
 		const app = mount(product);
-		let options = app.openOptions();
+		let options = await app.openOptions();
 		const defaults = ['save', 'undo', 'redo'];
 		expect(ids(app.title())).toEqual(defaults);
 		expect(options.querySelector('.unavailable')).toBeNull();
@@ -61,7 +65,7 @@ describe.each(['docx', 'xlsx'] as const)('%s Quick Access Toolbar', (product) =>
 		edit();
 		expect(ids(app.title())).toEqual(defaults);
 		action(options, 'cancel');
-		options = app.openOptions();
+		options = await app.openOptions();
 		expect(ids(app.title())).toEqual(defaults);
 		edit();
 		action(options, 'ok');
@@ -81,22 +85,22 @@ describe.each(['docx', 'xlsx'] as const)('%s Quick Access Toolbar', (product) =>
 		app.editor.remove();
 		const reloaded = mount(product);
 		expect(ids(reloaded.below())).toEqual(['save', 'open', 'redo']);
-		options = reloaded.openOptions();
+		options = await reloaded.openOptions();
 		options.querySelector<HTMLInputElement>('[data-key="qatVisible"] input')!.click();
 		action(options, 'ok');
 		expect(reloaded.below()).toBeNull();
 		expect(ids(reloaded.title())).toEqual([]);
-		options = reloaded.openOptions();
+		options = await reloaded.openOptions();
 		action(options, 'reset');
 		action(options, 'ok');
 		expect(ids(reloaded.title())).toEqual(defaults);
 	});
 
-	it('leaves host-disabled commands out of the toolbar and its settings', () => {
+	it('leaves host-disabled commands out of the toolbar and its settings', async () => {
 		localStorage.setItem(`ooxml.${product}.quickAccessToolbar`, '{"qatCommands":"open,save"}');
 		const app = mount(product, false);
 		expect(ids(app.title())).toEqual(['save']);
-		const options = app.openOptions();
+		const options = await app.openOptions();
 		expect(options.querySelector('button[aria-label="Remove Open"]')).toBeNull();
 		expect(options.querySelector('#choices-qatCommands option[value="open"]')).toBeNull();
 	});

@@ -109,15 +109,15 @@ test('Text Box, Shape and Table insert into the deck, undo and survive save and 
 	await expect(slideElements(page)).toHaveCount(before + 3);
 });
 
-test('clicking Text Box puts typing in the new empty box immediately', async ({ page }) => {
+test('clicking Text Box focuses the new empty box for typing', async ({ page }) => {
 	const insert = await openInsert(page);
 	const before = await slideElements(page).count();
 	await insert.getByRole('button', { name: 'Text Box', exact: true }).click();
-	await page.keyboard.press('H');
-
 	const editor = page.locator('[data-inline-editor]');
 	await expect(slideElements(page)).toHaveCount(before + 1);
 	await expect(editor).toBeFocused();
+	await expect(editor).toBeEmpty();
+	await page.keyboard.press('H');
 	await expect(editor).toHaveText('H');
 	const caret = await editor.evaluate((element) => {
 		const selection = element.ownerDocument.getSelection();

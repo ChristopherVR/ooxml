@@ -10,7 +10,7 @@ import { renderInfo } from './pages-info';
 import { renderExport, renderNew, renderPrint, renderSaveAs } from './pages-file';
 import { renderOpen } from './pages-open';
 import { renderAccount } from './pages-account';
-import { createExcelOptions } from './options-dialog';
+import type { ExcelOptions } from './options-dialog';
 import { renderShare } from './pages-share';
 import { createHostBackstagePages } from '../../embedding/host-backstage';
 import type { ExcelRegionContext } from 'ooxml-core/xlsx/ui';
@@ -37,9 +37,7 @@ type ContentPage = Exclude<BackstagePage, 'options' | 'customize'>;
 
 export interface Backstage {
 	readonly element: HTMLElement;
-	/** File > Options: a dialog over the workbook, as PowerPoint and Visio show it. */
-	readonly optionsDialog: HTMLElement;
-	open(page?: BackstagePage): void;
+	open(page?: BackstagePage): void | Promise<void>;
 	close(): void;
 	readonly isOpen: boolean;
 	/** Re-renders the open page (after a locale change). */
@@ -105,19 +103,41 @@ export function createBackstage(host: BackstageHost): Backstage {
 		label: '[xlsx-editor]',
 	});
 	let current: ContentPage = 'info';
-	const options = createExcelOptions(host);
+	let options: ExcelOptions | undefined;
+	let optionsRequest = 0;
 	const show = (page: ContentPage) => {
 		current = page;
 		RENDERERS[page]({ host, content: contents.get(page)!, t: ctx.t, doc });
 	};
 	/** Options and Customize Ribbon are one dialog: the backstage steps aside for it. */
-	const showOptions = (category?: string) => {
+	const showOptions = async (category?: string): Promise<void> => {
+		const request = ++optionsRequest;
+		if (!options) {
+			try {
+				const { createExcelOptions } = await import('./options-dialog');
+				const customization = custom();
+				if (
+					request !== optionsRequest ||
+					!element.isConnected ||
+					customization.fileHidden ||
+					customization.backstagePages.has('options')
+				)
+					return;
+				options = createExcelOptions(host);
+				element.after(options.element);
+			} catch (error) {
+				if (request === optionsRequest && element.isConnected)
+					ctx.toast(ctx.t(error instanceof Error ? error.message : String(error)), 'error');
+				return;
+			}
+		}
 		if (element.open) element.close();
 		host.close();
 		options.show(category);
 	};
 	element.addEventListener('office-backstage-select', (event) => {
 		const id = (event as CustomEvent<{ id: string }>).detail.id;
+		optionsRequest++;
 		if (hostPages.show(id)) return;
 		if (id === 'save') {
 			host.close();
@@ -125,7 +145,7 @@ export function createBackstage(host: BackstageHost): Backstage {
 		} else if (id === 'close') {
 			host.close();
 			host.fileCommand('close');
-		} else if (id === 'options') showOptions();
+		} else if (id === 'options') void showOptions();
 		else if (contents.has(id as ContentPage)) show(id as ContentPage);
 	});
 	// Back and Escape close the element itself; the host restores focus and tracks the state.
@@ -161,13 +181,12 @@ export function createBackstage(host: BackstageHost): Backstage {
 				item('options', 'Options', 'footer'),
 			].filter((entry) => !hidden.has(entry.id) && !(noAccount && entry.id === 'account')),
 		);
-		options.relocalize();
+		options?.relocalize();
 		if (element.open) show(current);
 	};
 	relocalize();
 	return {
 		element,
-		optionsDialog: options.element,
 		open(requested = 'info') {
 			// A host that hid the File tab (`ribbon.hiddenTabs`) removed the backstage with it.
 			if (custom().fileHidden) return;
@@ -177,14 +196,14 @@ export function createBackstage(host: BackstageHost): Backstage {
 				(requested === 'account' && !hasAccount())
 					? 'info'
 					: requested;
-			if (page === 'options' || page === 'customize') {
-				showOptions(page === 'customize' ? 'ribbon' : undefined);
-				return;
-			}
+			if (page === 'options' || page === 'customize')
+				return showOptions(page === 'customize' ? 'ribbon' : undefined);
+			optionsRequest++;
 			show(page);
 			element.show(page);
 		},
 		close() {
+			optionsRequest++;
 			element.close();
 		},
 		get isOpen() {
@@ -204,6 +223,7 @@ export function createBackstage(host: BackstageHost): Backstage {
 			hostPages.refresh();
 		},
 		destroy() {
+			optionsRequest++;
 			hostPages.destroy();
 		},
 	};

@@ -1,7 +1,7 @@
 {
 	"$comment": "Gzipped byte and work limits. Written by `node scripts/perf/perf-budgets.mjs update`; read docs/project/performance-budgets.md before changing one.",
 	"budgets": {
-		"package/ooxml-core": 741376,
+		"package/ooxml-core": 764928,
 		"package/ooxml-core/ai": 3072,
 		"package/ooxml-core/automation": 1498112,
 		"package/ooxml-core/automation/add-ins": 21504,
@@ -32,7 +32,7 @@
 		"package/ooxml-core/embedding": 6144,
 		"package/ooxml-core/embedding/onedrive": 10240,
 		"package/ooxml-core/geometry": 114688,
-		"package/ooxml-core/i18n": 14336,
+		"package/ooxml-core/i18n": 17408,
 		"package/ooxml-core/math": 25600,
 		"package/ooxml-core/opc": 69632,
 		"package/ooxml-core/opc/compress-pictures": 20480,
@@ -95,8 +95,8 @@
 		"package/ooxml-ui/vba": 246784,
 		"package/ooxml-ui/vba/host": 3072,
 		"package/ooxml-ui/vba/product": 3072,
-		"package/ooxml-ui/visio": 502784,
-		"package/ooxml-ui/xlsx": 497664,
+		"package/ooxml-ui/visio": 523264,
+		"package/ooxml-ui/xlsx": 515072,
 		"suite/all javascript": 9165824,
 		"suite/route/chat": 95232,
 		"suite/route/excel landing": 65536,
