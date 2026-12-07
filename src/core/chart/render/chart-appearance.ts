@@ -74,10 +74,12 @@ export function chartAppearance(
 		entries[part] = entry;
 	}
 	const scheme = chartColorScheme(theme) as unknown as Readonly<Record<string, string>>;
+	// Own slots only, so a `schemeClr` named `constructor` is an unknown colour.
+	const schemeColor = (name: string) => (Object.hasOwn(scheme, name) ? scheme[name] : undefined);
 	const resolve = (color: Parameters<typeof resolveDrawingColor>[0]) =>
 		resolveDrawingColor(
 			color,
-			{ scheme: (name) => scheme[name] },
+			{ scheme: schemeColor },
 			{ hslRounding: 'halfDown', transformOrder: 'document' },
 		);
 	const out: ChartAppearance =
@@ -88,9 +90,7 @@ export function chartAppearance(
 		const entry = entries[part];
 		if (!entry) continue;
 		const family = chartTypeface(entry, theme);
-		const shadow = resolveDrawingShadowXml(entry.textEffectsXml, {
-			scheme: (name) => scheme[name],
-		});
+		const shadow = resolveDrawingShadowXml(entry.textEffectsXml, { scheme: schemeColor });
 		if (shadow) (out[part] ??= {}).textShadow = shadow;
 		if (family) (out[part] ??= {}).typeface = family;
 		if (entry.axisVisible !== undefined) (out[part] ??= {}).axisVisible = entry.axisVisible;

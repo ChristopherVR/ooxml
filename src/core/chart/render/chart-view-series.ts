@@ -92,7 +92,10 @@ export function seriesContext<S extends ChartSummarySeries>(
 	options: ChartViewOptions<S>,
 ): SeriesContext<S> {
 	const scheme = chartColorScheme(theme) as Readonly<Record<string, string>>;
-	const resolver = { scheme: (name: string) => scheme[name] };
+	// Own slots only, so a `schemeClr` named `constructor` is an unknown colour.
+	const resolver = {
+		scheme: (name: string) => (Object.hasOwn(scheme, name) ? scheme[name] : undefined),
+	};
 	return {
 		theme,
 		scheme,
@@ -168,7 +171,10 @@ export function seriesView<S extends ChartSummarySeries>(
 			]),
 		);
 	}
-	const shadow = resolveDrawingShadowXml(s.effectsXml, { scheme: (name) => scheme[name] });
+	// Own slots only, as in seriesContext.
+	const shadow = resolveDrawingShadowXml(s.effectsXml, {
+		scheme: (name) => (Object.hasOwn(scheme, name) ? scheme[name] : undefined),
+	});
 	if (shadow) view.shadow = shadow;
 	const resolvedGradient = ctx.gradient(s.fill);
 	if (resolvedGradient) view.gradient = resolvedGradient;

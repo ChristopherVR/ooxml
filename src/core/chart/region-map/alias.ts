@@ -88,5 +88,6 @@ const REGION_ALIAS_MAP: Record<string, string> = {
 /** Resolve a category label to a region key (case-insensitive). */
 export function resolveRegionCode(label: string): string | undefined {
 	const normalized = label.trim().toLowerCase();
-	return REGION_ALIAS_MAP[normalized];
+	// Own entries only, so a `constructor` category label is not a region.
+	return Object.hasOwn(REGION_ALIAS_MAP, normalized) ? REGION_ALIAS_MAP[normalized] : undefined;
 }
