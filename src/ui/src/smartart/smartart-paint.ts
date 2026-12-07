@@ -26,7 +26,10 @@ export function diagramFill(
 				doc,
 				defs,
 				fill,
-				fill.relId ? pictureParts[fill.relId] : undefined,
+				// A relationship id such as `constructor` is not a picture part.
+				fill.relId && Object.hasOwn(pictureParts, fill.relId)
+					? pictureParts[fill.relId]
+					: undefined,
 				resolvePicture,
 				report,
 				pictureContext,
@@ -39,7 +42,10 @@ export function diagramFill(
 	const id = `office-smartart-paint-${++serial}`;
 	if (fill.path === 'rect') {
 		const stops = fill.stops.flatMap((stop) => {
-			const color = resolveDrawingColor(stop.color, { scheme: (name) => scheme[name] });
+			// A scheme name such as `constructor` is not a member of the theme.
+			const color = resolveDrawingColor(stop.color, {
+				scheme: (name) => (Object.hasOwn(scheme, name) ? scheme[name] : undefined),
+			});
 			return color ? [{ position: stop.position, color: color.hex, opacity: color.alpha }] : [];
 		});
 		const pattern = doc.createElementNS(NS, 'pattern');

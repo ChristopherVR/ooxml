@@ -175,7 +175,11 @@ export function getLightRigLighting(rigType: string | undefined): LightRigLighti
 	if (!rigType) {
 		return DEFAULT_LIGHT_RIG;
 	}
-	return LIGHT_RIG_LIGHTING[rigType] ?? DEFAULT_LIGHT_RIG;
+	// Own-property guard (`constructor` is not a table key).
+	return (
+		(Object.hasOwn(LIGHT_RIG_LIGHTING, rigType) ? LIGHT_RIG_LIGHTING[rigType] : undefined) ??
+		DEFAULT_LIGHT_RIG
+	);
 }
 
 export { getMaterialLighting, MATERIAL_LIGHTING } from './visual-3d-bevel-lighting-material';

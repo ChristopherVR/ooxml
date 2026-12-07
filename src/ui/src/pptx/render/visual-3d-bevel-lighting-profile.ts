@@ -233,5 +233,10 @@ const DEFAULT_HEIGHT_MAP: BevelProfileHeightMap = {
 };
 
 export function getBevelProfileHeightMap(bevelType: string): BevelProfileHeightMap {
-	return BEVEL_PROFILE_HEIGHT_MAP[bevelType] ?? DEFAULT_HEIGHT_MAP;
+	// Own-property guard (`constructor` is not a table key).
+	return (
+		(Object.hasOwn(BEVEL_PROFILE_HEIGHT_MAP, bevelType)
+			? BEVEL_PROFILE_HEIGHT_MAP[bevelType]
+			: undefined) ?? DEFAULT_HEIGHT_MAP
+	);
 }

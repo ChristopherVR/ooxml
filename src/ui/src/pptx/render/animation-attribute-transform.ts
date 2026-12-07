@@ -63,6 +63,11 @@ const ATTRIBUTE_KINDS: Readonly<Record<string, AttributeKind>> = {
 	'style.rotation': 'rotation',
 };
 
+/** `constructor`/`__proto__` from the file are not members of the table. */
+function attributeKind(attrName: string): AttributeKind | undefined {
+	return Object.hasOwn(ATTRIBUTE_KINDS, attrName) ? ATTRIBUTE_KINDS[attrName] : undefined;
+}
+
 function isGeometryKind(kind: AttributeKind): kind is GeometryKind {
 	return kind === 'scaleX' || kind === 'scaleY' || kind === 'translateX' || kind === 'translateY';
 }
@@ -103,7 +108,7 @@ function parseComponent(
 	effectDurationMs: number,
 	box: AnimationElementBox | undefined,
 ): ParsedComponent | undefined {
-	const kind = ATTRIBUTE_KINDS[component.attrName];
+	const kind = attributeKind(component.attrName);
 	if (!kind) {
 		return undefined;
 	}
@@ -177,7 +182,7 @@ export function createAttributeTransformModel(
 ): AttributeTransformModel | undefined {
 	const effectDurationMs = Math.max(1, anim.durationMs ?? 1000);
 	const supportedComponents = (anim.attributeAnimations ?? []).filter(
-		(component) => ATTRIBUTE_KINDS[component.attrName] !== undefined,
+		(component) => attributeKind(component.attrName) !== undefined,
 	);
 	const components = supportedComponents.map((component) =>
 		parseComponent(component, effectDurationMs, box),

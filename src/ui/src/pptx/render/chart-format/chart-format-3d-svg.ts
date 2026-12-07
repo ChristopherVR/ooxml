@@ -91,8 +91,13 @@ export function bevelMarkup(
 	if (!bevel && !contour) {
 		return '';
 	}
-	const [light, dark] = MATERIAL[threeD.material ?? 'warmMatte'] ?? MATERIAL.warmMatte!;
-	const scale = LIGHTING[threeD.lighting ?? 'threePt'] ?? 1;
+	// A name from the file such as `constructor` is not a member of the tables.
+	const materialName = threeD.material ?? 'warmMatte';
+	const [light, dark] =
+		(Object.hasOwn(MATERIAL, materialName) ? MATERIAL[materialName] : undefined) ??
+		MATERIAL.warmMatte!;
+	const lightingName = threeD.lighting ?? 'threePt';
+	const scale = (Object.hasOwn(LIGHTING, lightingName) ? LIGHTING[lightingName] : undefined) ?? 1;
 	const hard = bevel ? HARD.has(bevel.type) : false;
 	return rects
 		.filter((rect) => rect.w > 0 && rect.h > 0)

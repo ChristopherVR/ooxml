@@ -48,7 +48,10 @@ export function colorToCss(
 	report?: SmartArtRenderReport,
 ): string | undefined {
 	if (!color) return undefined;
-	const resolved = resolveDrawingColor(color, { scheme: (name) => scheme[name] });
+	// A scheme name such as `constructor` is not a member of the theme.
+	const resolved = resolveDrawingColor(color, {
+		scheme: (name) => (Object.hasOwn(scheme, name) ? scheme[name] : undefined),
+	});
 	const unapplied = resolved?.unapplied ?? color.transforms.map((transform) => transform.name);
 	if (report && unapplied.length)
 		report.unappliedColorTransforms = [

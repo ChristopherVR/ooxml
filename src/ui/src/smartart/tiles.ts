@@ -151,7 +151,8 @@ export function smartArtLayoutTileSvg(
 	size: SmartArtTileSize,
 ): string {
 	const color = safeColor(fill, '#4472C4');
-	const draw = DRAWINGS[type] ?? DRAWINGS.process!;
+	// A family name such as `constructor` is not a member of the table.
+	const draw = (Object.hasOwn(DRAWINGS, type) ? DRAWINGS[type] : undefined) ?? DRAWINGS.process!;
 	const bg = rect(0, 0, size.width, size.height, '#FFFFFF', 0);
 	return svgTile(size.width, size.height, '', bg + draw(color, size.width, size.height));
 }

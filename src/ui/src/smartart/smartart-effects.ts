@@ -13,11 +13,13 @@ export function diagramEffects(
 	scheme: SchemeColors,
 	report: SmartArtRenderReport,
 ): void {
+	// A scheme name such as `constructor` is not a member of the theme.
+	const theme = {
+		scheme: (name: string) => (Object.hasOwn(scheme, name) ? scheme[name] : undefined),
+	};
 	for (const effect of shape.effects?.effects ?? []) {
 		const shadow =
-			effect.kind === 'outerShadow'
-				? resolveDrawingOuterShadow(effect, { scheme: (name) => scheme[name] })
-				: undefined;
+			effect.kind === 'outerShadow' ? resolveDrawingOuterShadow(effect, theme) : undefined;
 		if (!shadow) {
 			report.unappliedEffects = [...new Set([...(report.unappliedEffects ?? []), effect.kind])];
 			continue;
