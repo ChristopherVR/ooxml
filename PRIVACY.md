@@ -241,7 +241,8 @@ viewer does the same from Google Fonts, so the text keeps its intended look and 
   does not draw; font files are only downloaded for faces actually drawn.
   Families that are installed on the device, or embedded in the deck, are never named. The
   viewer never probes Google for families its catalogue does not list, so the names of private
-  or corporate fonts are not sent.
+  or corporate fonts are not sent. Arial Narrow does not trigger an Arimo download; the viewer
+  uses the locally available Liberation Sans Narrow substitute instead, when present.
 - **Also covered by the same setting:** the WordArt glyph-outline download (only for warped
   WordArt in such a font) and the fonts inlined into slide image exports (including the effects
   a vector PDF export draws as pictures). The vector PDF export itself requests nothing: it
