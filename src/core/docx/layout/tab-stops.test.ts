@@ -36,6 +36,20 @@ describe('tab stops', () => {
 		});
 	});
 
+	it('stops at the hanging indent before a custom stop just past it', () => {
+		// Word 16: hanging indent at 1166 twips, a left stop 1, 4 or 20 twips later: the text after
+		// the tab starts at the indent; a centre stop at the indent itself takes the tab.
+		const hanging = 1166 / 15;
+		for (const twips of [1167, 1170, 1186])
+			expect(
+				placeTab(30, [{ posPx: twips / 15, align: 'left' }], hanging, 0, 0).widthPx,
+			).toBeCloseTo(hanging - 30, 6);
+		expect(placeTab(30, [{ posPx: hanging, align: 'center' }], hanging, 20, 0).widthPx).toBeCloseTo(
+			hanging - 10 - 30,
+			6,
+		);
+	});
+
 	it('right-aligns text at a right stop with a dot leader, like a TOC entry', () => {
 		const result = layoutParagraph(
 			paragraph('Intro\t12', { tabStops: [{ posPx: 200, align: 'right', leader: 'dot' }] }),
