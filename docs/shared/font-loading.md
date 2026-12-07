@@ -213,6 +213,8 @@ faces. PowerPoint reaches them through `src/ui/src/pptx/render/google-webfonts.t
 - A family Google does not serve under its own name is requested as its verified
   metric-compatible clone (`metric-clones.ts`: Calibri and Aptos as Carlito,
   Cambria as Caladea, Arial as Arimo, Times New Roman as Tinos, and so on), so line breaks match.
+  Arial Narrow does not request Arimo: its metric substitute is Liberation Sans Narrow, which
+  must be installed locally or supplied by the host; Google Fonts does not provide it.
 - PowerPoint instead asks for the measured look-alike when there is one (`look-alikes.ts`: Aptos
   and Aptos Display as Gantari, Aptos Mono as Sometype Mono, Consolas as Overpass Mono, Comic Sans
   MS as Comic Relief, Garamond as EB Garamond, Impact as Anton), at the weights that match the

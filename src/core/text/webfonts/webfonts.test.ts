@@ -60,6 +60,15 @@ describe('shared webfont request', () => {
 		);
 	});
 
+	it('does not request regular-width Arimo for Arial Narrow', () => {
+		expect(findMetricCompatibleGoogleFontsFamily('Arial Narrow')).toBeNull();
+		expect(servedGoogleFontsFamily('Arial Narrow')).toBeNull();
+		expect(matchGoogleWebfontFragments(['Arial Narrow'])).toEqual([]);
+		expect(metricFontFamily('Arial Narrow')).toBe(
+			'"Arial Narrow", "Liberation Sans Narrow", sans-serif',
+		);
+	});
+
 	it('lists the clone it requests in the shared CSS stack, so the download takes effect', () => {
 		for (const family of ['Calibri', 'Aptos', 'Cambria', 'Arial', 'Times New Roman']) {
 			const clone = servedGoogleFontsFamily(family);

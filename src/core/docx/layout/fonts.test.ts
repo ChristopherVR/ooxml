@@ -1,8 +1,11 @@
+import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import type { DocumentModel } from '../index';
+import { loadDocx, type DocumentModel } from '../index';
 import { adaptDocumentModel } from './adapter';
 import { cssFontStack } from './fonts';
 import type { LayoutParagraph } from './input';
+import { layoutDocumentModel } from './layout';
+import type { TextMeasurer } from './measure';
 import { at } from './test-helpers';
 
 describe('font fidelity', () => {
@@ -16,6 +19,30 @@ describe('font fidelity', () => {
 		);
 		expect(cssFontStack('Segoe UI')).toBe('"Segoe UI", sans-serif');
 		expect(cssFontStack(undefined)).toBe('"Calibri", "Carlito", sans-serif');
+	});
+
+	it('keeps a narrow Word run on one line when its local substitute is installed', async () => {
+		const zip = new JSZip();
+		const paragraph = (family: string) =>
+			`<w:p><w:r><w:rPr><w:rFonts w:ascii="${family}" w:hAnsi="${family}"/><w:sz w:val="24"/></w:rPr><w:t>Narrow text</w:t></w:r></w:p>`;
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraph('Arial Narrow')}${paragraph('Arial')}<w:sectPr><w:pgSz w:w="2640" w:h="14400"/><w:pgMar w:left="720" w:right="720"/></w:sectPr></w:body></w:document>`,
+		);
+		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		// Host simulator: Arial Narrow is absent, Liberation Sans Narrow is available, and
+		// regular sans-serif advances are wider. Use the same font stack as the canvas measurer.
+		const measurer: TextMeasurer = {
+			widthOf: (text, font) =>
+				text.length *
+				(cssFontStack(font.family, font.fallback).includes('"Liberation Sans Narrow"') ? 7 : 9),
+			lineHeightOf: (font) => font.sizePx * 1.15,
+		};
+		const [page] = layoutDocumentModel(model, measurer).pages;
+		const paras = page?.columns.flatMap((column) =>
+			column.blocks.filter((block) => block.kind === 'paragraph'),
+		);
+		expect(paras?.map((block) => block.lines.length)).toEqual([1, 2]);
 	});
 
 	it('measures runs with formatting inherited from defaults, styles and the theme', () => {
