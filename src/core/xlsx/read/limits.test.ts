@@ -8,7 +8,12 @@ import * as xlsxEntry from '../index';
 import * as loadEntry from '../load/index';
 import { ZipLimitError } from '../../opc/index';
 import { LiteDeclinedError } from '../../xml/index';
-import { isWorkbookTooLargeError, WorkbookTooLargeError } from './limits';
+import {
+	DEFAULT_XLSX_LOAD_LIMITS,
+	isWorkbookTooLargeError,
+	resolveLoadLimits,
+	WorkbookTooLargeError,
+} from './limits';
 import { loadXlsx } from './load';
 import { splitSheetData } from './sheet-data-source';
 
@@ -48,6 +53,21 @@ const tooLarge = (limit: string, maximum: number) =>
 		limit,
 		maximum,
 	});
+
+describe('resolveLoadLimits', () => {
+	it('uses only explicitly supplied workbook limit options', () => {
+		const inherited = { maxParts: 12 };
+		const options = Object.create(inherited);
+		options.maxInputBytes = 1024;
+		options.maxXmlElements = undefined;
+		options.displayMode = 'compact';
+
+		expect(resolveLoadLimits(options)).toEqual({
+			...DEFAULT_XLSX_LOAD_LIMITS,
+			maxInputBytes: 1024,
+		});
+	});
+});
 
 describe('loadXlsx limits', () => {
 	it('names the limit a package exceeds and loads it once that limit allows it', async () => {

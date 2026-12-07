@@ -20,6 +20,7 @@
 		"security/no-incomplete-url-scheme-check": "error",
 		"security/no-loose-host-regexp": "error",
 		"security/no-prototype-polluting-assignment": "error",
+		"security/no-dynamic-option-copy": "error",
 		"security/no-insecure-randomness": "error",
 		"security/no-predictable-temp-path": "error",
 		"security/no-regex-markup-removal": "error",

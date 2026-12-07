@@ -38,14 +38,28 @@ export interface ResolvedDocxLimits {
  * computed value (`NaN`, `Infinity`) cannot switch a guard off by accident.
  */
 export function resolveDocxLimits(limits: DocxLoadLimits = {}): ResolvedDocxLimits {
-	const resolved = { ...DEFAULT_DOCX_LOAD_LIMITS };
-	for (const name of Object.keys(resolved) as (keyof DocxLoadLimits)[]) {
-		const value = limits[name];
-		if (value === undefined) continue;
-		if (!Number.isFinite(value) || value <= 0)
-			throw new RangeError(`limits.${name} must be a positive finite number`);
-		resolved[name] = value;
-	}
+	const resolved = {
+		maxInputBytes: checkedLimit(
+			'maxInputBytes',
+			Object.hasOwn(limits, 'maxInputBytes') ? limits.maxInputBytes : undefined,
+		),
+		maxParts: checkedLimit(
+			'maxParts',
+			Object.hasOwn(limits, 'maxParts') ? limits.maxParts : undefined,
+		),
+		maxPartBytes: checkedLimit(
+			'maxPartBytes',
+			Object.hasOwn(limits, 'maxPartBytes') ? limits.maxPartBytes : undefined,
+		),
+		maxTotalBytes: checkedLimit(
+			'maxTotalBytes',
+			Object.hasOwn(limits, 'maxTotalBytes') ? limits.maxTotalBytes : undefined,
+		),
+		maxDocumentPartBytes: checkedLimit(
+			'maxDocumentPartBytes',
+			Object.hasOwn(limits, 'maxDocumentPartBytes') ? limits.maxDocumentPartBytes : undefined,
+		),
+	};
 	return {
 		zip: {
 			maxInputBytes: resolved.maxInputBytes,
@@ -56,4 +70,11 @@ export function resolveDocxLimits(limits: DocxLoadLimits = {}): ResolvedDocxLimi
 		},
 		maxDocumentPartBytes: resolved.maxDocumentPartBytes,
 	};
+}
+
+function checkedLimit(name: keyof DocxLoadLimits, value: number | undefined): number {
+	if (value === undefined) return DEFAULT_DOCX_LOAD_LIMITS[name];
+	if (!Number.isFinite(value) || value <= 0)
+		throw new RangeError(`limits.${name} must be a positive finite number`);
+	return value;
 }

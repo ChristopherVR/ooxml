@@ -69,15 +69,34 @@ export function isWorkbookTooLargeError(error: unknown): error is WorkbookTooLar
  * computed value (`NaN`, `Infinity`) cannot switch a guard off by accident.
  */
 export function resolveLoadLimits(limits: XlsxLoadLimits = {}): Required<XlsxLoadLimits> {
-	const resolved = { ...DEFAULT_XLSX_LOAD_LIMITS };
-	for (const name of Object.keys(resolved) as (keyof XlsxLoadLimits)[]) {
-		const value = limits[name];
-		if (value === undefined) continue;
-		if (!Number.isFinite(value) || value <= 0)
-			throw new RangeError(`limits.${name} must be a positive finite number`);
-		resolved[name] = value;
-	}
-	return resolved;
+	const maxInputBytes = checkedLimit(
+		'maxInputBytes',
+		Object.hasOwn(limits, 'maxInputBytes') ? limits.maxInputBytes : undefined,
+	);
+	const maxParts = checkedLimit(
+		'maxParts',
+		Object.hasOwn(limits, 'maxParts') ? limits.maxParts : undefined,
+	);
+	const maxPartBytes = checkedLimit(
+		'maxPartBytes',
+		Object.hasOwn(limits, 'maxPartBytes') ? limits.maxPartBytes : undefined,
+	);
+	const maxTotalBytes = checkedLimit(
+		'maxTotalBytes',
+		Object.hasOwn(limits, 'maxTotalBytes') ? limits.maxTotalBytes : undefined,
+	);
+	const maxXmlElements = checkedLimit(
+		'maxXmlElements',
+		Object.hasOwn(limits, 'maxXmlElements') ? limits.maxXmlElements : undefined,
+	);
+	return { maxInputBytes, maxParts, maxPartBytes, maxTotalBytes, maxXmlElements };
+}
+
+function checkedLimit(name: keyof XlsxLoadLimits, value: number | undefined): number {
+	if (value === undefined) return DEFAULT_XLSX_LOAD_LIMITS[name];
+	if (!Number.isFinite(value) || value <= 0)
+		throw new RangeError(`limits.${name} must be a positive finite number`);
+	return value;
 }
 
 /** The workbook limit behind each size check of the zip guard. */

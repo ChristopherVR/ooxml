@@ -9,10 +9,7 @@ export { startVbaWorker, type VbaWorkerEndpoint };
 /** The Worker name that makes the module wait for a MessagePort. */
 export const VBA_PORT_WORKER_NAME = 'ooxml-vba-port';
 
-interface PortHandoff {
-	readonly data: unknown;
-	readonly ports: readonly VbaWorkerEndpoint[];
-}
+type PortHandoff = Pick<MessageEvent<unknown>, 'data' | 'isTrusted' | 'ports' | 'source'>;
 
 interface WorkerScope {
 	readonly name: string;
@@ -21,15 +18,20 @@ interface WorkerScope {
 }
 
 const scope = globalThis as unknown as Partial<WorkerScope> & Partial<VbaWorkerEndpoint>;
-const WorkerGlobal = (globalThis as { WorkerGlobalScope?: abstract new () => unknown })
-	.WorkerGlobalScope;
+const DedicatedWorkerGlobal = (
+	globalThis as { DedicatedWorkerGlobalScope?: abstract new () => unknown }
+).DedicatedWorkerGlobalScope;
 
-if (WorkerGlobal !== undefined && scope instanceof WorkerGlobal) {
+if (DedicatedWorkerGlobal !== undefined && scope instanceof DedicatedWorkerGlobal) {
 	if (scope.name === VBA_PORT_WORKER_NAME) {
 		const handoff = (event: PortHandoff): void => {
+			// A dedicated worker receives its owner's messages on an implicit MessagePort. Those
+			// browser-delivered events have no source window; the sandbox owner's origin is opaque.
+			if (!event.isTrusted || event.source !== null || event.ports.length !== 1) return;
 			const port = event.ports[0];
-			const data = event.data as { type?: unknown } | null;
-			if (!port || data?.type !== VBA_PORT_WORKER_NAME) return;
+			const data = event.data;
+			if (!port || !data || typeof data !== 'object' || !('type' in data)) return;
+			if (data.type !== VBA_PORT_WORKER_NAME) return;
 			scope.removeEventListener?.('message', handoff);
 			startVbaWorker(port);
 		};

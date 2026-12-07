@@ -110,6 +110,36 @@ describe('security lint rules', () => {
 		});
 	}
 
+	it('checks named message callbacks registered through local aliases of the global scope', () => {
+		const source =
+			"const scope = globalThis as Window; function onMessage(event: MessageEvent) { record(event.data); } const callback = onMessage; scope.addEventListener?.('message', callback);";
+		assert.deepEqual(findings(source), ['no-message-without-origin-check']);
+		assert.deepEqual(
+			findings(
+				source.replace(
+					'record(event.data);',
+					'if (event.source !== parent) return; record(event.data);',
+				),
+			),
+			[],
+		);
+	});
+
+	it('checks named onmessage assignments and respects shadowed receivers and functions', () => {
+		assert.deepEqual(
+			findings(
+				'const scope = self; const callback = (event: MessageEvent) => record(event.data); scope.onmessage = callback;',
+			),
+			['no-message-without-origin-check'],
+		);
+		assert.deepEqual(
+			findings(
+				"function configure(window: MessagePort, addEventListener: (...args: unknown[]) => void) { const scope = window; const callback = (event: MessageEvent) => record(event.data); scope.addEventListener('message', callback); addEventListener('message', callback); }",
+			),
+			[],
+		);
+	});
+
 	it('flags markup removal whatever the case of the tag', () => {
 		assert.deepEqual(findings("export const f = (x: string) => x.replace(/<SCRIPT[^>]*>/g, '');"), [
 			'no-regex-markup-removal',
@@ -133,6 +163,47 @@ describe('security lint rules', () => {
 			findings(
 				'export const f = (g: boolean[][], n: number) => { for (let rr = 0; rr < n; rr++) g[rr]![rr] = true; };',
 			),
+			[],
+		);
+	});
+
+	it('requires explicitly named copies from public options', () => {
+		const rule = 'no-dynamic-option-copy';
+		assert.deepEqual(
+			findings(`
+			export function merge(options: { height?: number }) {
+				const result = { height: 20 };
+				for (const key of Object.keys(result) as (keyof typeof result)[]) {
+					const height = options[key];
+					if (height === undefined) continue;
+					result[key] = height;
+				}
+				return result;
+			}
+		`),
+			[rule],
+		);
+		assert.deepEqual(
+			findings(`
+			export const merge = (options: Record<string, number>) => {
+				const result: Record<string, number> = { height: 20 };
+				for (const key of Object.keys(result)) { result[key] = options[key]; }
+				return result;
+			};
+		`),
+			[rule],
+		);
+		assert.deepEqual(
+			findings(`
+			export function merge(options: { height?: number }) {
+				return { height: options.height ?? 20 };
+			}
+			export function labels() {
+				const result: Record<string, number> = {};
+				for (const key of Object.keys(result)) { result[key] = key.length; }
+				return result;
+			}
+		`),
 			[],
 		);
 	});

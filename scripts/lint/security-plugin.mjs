@@ -211,30 +211,51 @@ const noIncompleteEscape = {
 
 const GLOBAL_TARGETS = new Set(['window', 'self', 'globalThis', 'top', 'parent']);
 
-/** Whether a `message` listener is registered on the window or worker global scope. */
-function isGlobalTarget(callee) {
-	if (callee.type === 'Identifier') return true;
-	return callee.type === 'MemberExpression' && callee.object.type === 'Identifier'
-		? GLOBAL_TARGETS.has(callee.object.name)
-		: false;
-}
-
 const noMessageWithoutOriginCheck = {
 	meta: {
 		type: 'problem',
 		docs: { description: 'A window or worker-scope message listener checks who sent the message.' },
 		messages: {
 			origin:
-				'A message handler on the global scope must check event.origin (or event.source) before it acts: any page or frame can post to it.',
+				'A message handler on the global scope must check event.origin or event.source before acting. For a dedicated worker, check that the event came through its private browser channel.',
 		},
 		schema: [],
 	},
 	create(context) {
 		const source = context.sourceCode ?? context.getSourceCode();
-		const check = (handler, node) => {
+		const binding = (identifier) => {
+			for (let scope = source.getScope(identifier); scope; scope = scope.upper) {
+				const variable = scope.set.get(identifier.name);
+				if (variable) return variable;
+			}
+			return undefined;
+		};
+		const unbound = (identifier) => !binding(identifier)?.defs.length;
+		const resolve = (expression, seen = new Set()) => {
+			const node = unwrap(expression);
+			if (node?.type !== 'Identifier') return node;
+			const defs = binding(node)?.defs;
+			if (defs?.length !== 1) return node;
+			const { node: definition, parent } = defs[0];
+			if (seen.has(definition)) return node;
+			seen.add(definition);
+			if (definition.type === 'FunctionDeclaration') return definition;
+			if (definition.type === 'VariableDeclarator' && parent?.kind === 'const') {
+				if (definition.id.type === 'Identifier') return resolve(definition.init, seen);
+			}
+			return node;
+		};
+		const globalObject = (expression) => {
+			const target = resolve(expression);
+			return target?.type === 'Identifier' && GLOBAL_TARGETS.has(target.name) && unbound(target);
+		};
+		const check = (listener, node) => {
+			const handler = resolve(listener);
 			if (
 				handler &&
-				(handler.type === 'ArrowFunctionExpression' || handler.type === 'FunctionExpression') &&
+				(handler.type === 'ArrowFunctionExpression' ||
+					handler.type === 'FunctionExpression' ||
+					handler.type === 'FunctionDeclaration') &&
 				!/\.(?:origin|source)\b|\b(?:origin|source)\b\s*[,}]/.test(source.getText(handler))
 			) {
 				context.report({ node, messageId: 'origin' });
@@ -242,19 +263,21 @@ const noMessageWithoutOriginCheck = {
 		};
 		return {
 			CallExpression(node) {
-				const name = node.callee.type === 'Identifier' ? node.callee.name : methodName(node);
-				if (name !== 'addEventListener' || staticString(node.arguments[0]) !== 'message') return;
-				if (!isGlobalTarget(node.callee)) return;
-				check(node.arguments[1], node);
+				if (staticString(node.arguments[0]) !== 'message') return;
+				const callee = node.callee;
+				const global =
+					callee.type === 'Identifier'
+						? callee.name === 'addEventListener' && unbound(callee)
+						: propertyName(callee) === 'addEventListener' && globalObject(callee.object);
+				if (global) check(node.arguments[1], node);
 			},
 			AssignmentExpression(node) {
 				const target = node.left;
 				const global =
 					target.type === 'MemberExpression' &&
 					propertyName(target) === 'onmessage' &&
-					target.object.type === 'Identifier' &&
-					GLOBAL_TARGETS.has(target.object.name);
-				const bare = target.type === 'Identifier' && target.name === 'onmessage';
+					globalObject(target.object);
+				const bare = target.type === 'Identifier' && target.name === 'onmessage' && unbound(target);
 				if (global || bare) check(node.right, node);
 			},
 		};
@@ -477,6 +500,76 @@ const noPrototypePollutingAssignment = {
 	},
 };
 
+/**
+ * A key loop does not define the schema of an options object. In particular, enumerating a
+ * mutable defaults object and copying fields from a public input by that same key is not a fixed
+ * allow-list. Flag this narrow shape without requiring whole-program data flow.
+ */
+const noDynamicOptionCopy = {
+	meta: {
+		type: 'problem',
+		docs: { description: 'Copy known options through explicitly named fields, not dynamic keys.' },
+		messages: {
+			copy: 'Copy options through explicitly named fields and validate each value; do not mirror dynamic keys from a public input.',
+		},
+		schema: [],
+	},
+	create(context) {
+		function throughKey(node, name) {
+			const member = unwrap(node);
+			return member?.type === 'MemberExpression' &&
+				member.computed &&
+				member.property.type === 'Identifier' &&
+				member.property.name === name
+				? member
+				: undefined;
+		}
+		return {
+			ForOfStatement(loop) {
+				const keys = unwrap(loop.right);
+				if (
+					keys?.type !== 'CallExpression' ||
+					methodName(keys) !== 'keys' ||
+					keys.callee.object?.type !== 'Identifier' ||
+					keys.callee.object.name !== 'Object' ||
+					loop.left.type !== 'VariableDeclaration' ||
+					loop.left.kind !== 'const' ||
+					loop.body.type !== 'BlockStatement'
+				)
+					return;
+				const key = loop.left.declarations[0]?.id;
+				if (key?.type !== 'Identifier') return;
+				const isPublicRead = (node) => {
+					const member = throughKey(node, key.name);
+					return !!member && isLibraryParameter(unwrap(member.object));
+				};
+				const reads = new Set();
+				for (const statement of loop.body.body) {
+					if (statement.type === 'VariableDeclaration' && statement.kind === 'const') {
+						for (const declaration of statement.declarations) {
+							if (declaration.id.type === 'Identifier' && isPublicRead(declaration.init)) {
+								reads.add(declaration.id.name);
+							}
+						}
+					}
+					if (statement.type !== 'ExpressionStatement') continue;
+					const write = unwrap(statement.expression);
+					if (
+						write?.type !== 'AssignmentExpression' ||
+						write.operator !== '=' ||
+						!throughKey(write.left, key.name)
+					)
+						continue;
+					const value = unwrap(write.right);
+					if (isPublicRead(value) || (value.type === 'Identifier' && reads.has(value.name))) {
+						context.report({ node: write, messageId: 'copy' });
+					}
+				}
+			},
+		};
+	},
+};
+
 const SECRET_NAME =
 	/(?:^|[^a-z])(?:token|secret|nonce|salt|password|passcode|otp|session|csrf|key)(?:$|[^a-z])|(?:Token|Secret|Nonce|Salt|Password|Session|Csrf)/;
 
@@ -655,6 +748,7 @@ export default {
 		'no-incomplete-url-scheme-check': noIncompleteUrlSchemeCheck,
 		'no-loose-host-regexp': noLooseHostRegExp,
 		'no-prototype-polluting-assignment': noPrototypePollutingAssignment,
+		'no-dynamic-option-copy': noDynamicOptionCopy,
 		'no-insecure-randomness': noInsecureRandomness,
 		'no-predictable-temp-path': noPredictableTempPath,
 		'no-regex-markup-removal': noRegexMarkupRemoval,

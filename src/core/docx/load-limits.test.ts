@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadDocument } from './load/detect';
+import { DEFAULT_DOCX_LOAD_LIMITS, resolveDocxLimits } from './package-limits';
 import { loadDocx } from './parse';
 import { docx, p } from './test-support/compare-docs';
 import { parseXml } from './xml';
@@ -8,6 +9,23 @@ import { parseXml } from './xml';
 afterEach(() => vi.restoreAllMocks());
 
 describe('docx load limits', () => {
+	it('uses only explicitly supplied document limit options', () => {
+		const options = Object.create({ maxParts: 12 });
+		options.maxDocumentPartBytes = 1024;
+		options.displayMode = 'compact';
+
+		expect(resolveDocxLimits(options)).toEqual({
+			zip: {
+				maxInputBytes: DEFAULT_DOCX_LOAD_LIMITS.maxInputBytes,
+				maxEntries: DEFAULT_DOCX_LOAD_LIMITS.maxParts,
+				maxEntryBytes: DEFAULT_DOCX_LOAD_LIMITS.maxPartBytes,
+				maxTotalBytes: DEFAULT_DOCX_LOAD_LIMITS.maxTotalBytes,
+				label: 'DOCX',
+			},
+			maxDocumentPartBytes: 1024,
+		});
+	});
+
 	it('rejects a main document part over limits.maxDocumentPartBytes and loads it when raised', async () => {
 		const bytes = await docx(p('x'.repeat(4000)));
 		await expect(loadDocx(bytes, { limits: { maxDocumentPartBytes: 2000 } })).rejects.toThrow(
