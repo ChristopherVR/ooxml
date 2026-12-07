@@ -167,13 +167,15 @@ export function distributeColumns(columns: AutofitColumn[], target: AutofitTarge
 	if (sum(max) <= limit) {
 		if (tableWidth === undefined) return roundToTotal(max);
 		// A table wider than its content grows the automatic columns in proportion to their
-		// maximum (every column, when all have a preferred width).
+		// maximum (every column, when all have a preferred width), in equal shares when they are
+		// empty (a column that only merged cells cover).
 		const grow = fixed.every(Boolean) ? fixed.map(() => true) : fixed.map((value) => !value);
 		const growing = sum(max.filter((_, index) => grow[index]));
+		const growCount = grow.filter(Boolean).length;
 		const extra = tableWidth - sum(max);
 		return roundToTotal(
 			max.map((value, index) =>
-				grow[index] ? value + (growing > 0 ? (extra * value) / growing : 0) : value,
+				grow[index] ? value + (growing > 0 ? (extra * value) / growing : extra / growCount) : value,
 			),
 		);
 	}
