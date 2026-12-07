@@ -5,7 +5,12 @@ import { chartPlotRect, wordColumnPlot } from './chart-svg-plot-layout';
 import { hasManualLayoutFields, type ChartFrameSize } from '../manual-layout';
 import { chartMarkerRadius, chartSeriesMarkerSvg } from './chart-svg-markers';
 import { axisTickText, axisGridlines, axisLine } from './chart-svg-axes';
-import { chartAxisRatio, chartAxisLabels, valueLabelsAtCategoryHighEnd } from './chart-view-axes';
+import {
+	chartAxisRatio,
+	chartAxisLabels,
+	horizontalValueAxisAtTop,
+	valueLabelsAtCategoryHighEnd,
+} from './chart-view-axes';
 import { fit, n, text, textWidth, type Rect } from './chart-svg-util';
 import { extentOf } from '../extent';
 import { calcDrawingCoordinate } from '../../drawingml/print-font-size';
@@ -146,8 +151,8 @@ export function cartesianAxes(
 				: Math.max(...secondLabels.map((l) => textWidth(l, valueSize)), 8) + 8
 			: 4
 		: 0;
-	// PowerPoint draws `high` value labels (or `nextTo` on a reversed category axis) at the far end.
-	const highValueLabels = !options?.calcPrint && valueLabelsAtCategoryHighEnd(model.axes);
+	const highValueLabels =
+		!options?.calcPrint && valueLabelsAtCategoryHighEnd(model.axes, horizontal);
 	const left = calcPlot
 		? Math.max(area.x, outerInset) + leftInset
 		: area.x + (highValueLabels ? 4 : labelW);
@@ -439,7 +444,8 @@ export function cartesianAxes(
 				);
 		}
 	});
-	const source = model.axes?.value?.source;
+	// For bars the category axis crosses the horizontal scale; its own crossing selects the value.
+	const source = (horizontal ? model.axes?.category : model.axes?.value)?.source;
 	const crossing =
 		source?.crosses === 'max'
 			? scale.max
@@ -466,21 +472,15 @@ export function cartesianAxes(
 			),
 		);
 	const valueAxis = model.axes?.value;
-	if (printOptions && valueAxis?.source.spPr?.line) {
+	if (
+		horizontal &&
+		(valueAxis?.source.crosses === 'max' || (printOptions && valueAxis?.source.spPr?.line))
+	) {
+		const y = horizontalValueAxisAtTop(model.axes) ? plot.y : plot.y + plot.h;
+		out.push(axisLine(model, valueAxis, 'valueAxis', plot.x, y, plot.x + plot.w, y));
+	} else if (!horizontal && printOptions && valueAxis?.source.spPr?.line) {
 		const x = valueAxis.source.position === 'r' ? plot.x + plot.w : plot.x;
-		out.push(
-			horizontal
-				? axisLine(
-						model,
-						valueAxis,
-						'valueAxis',
-						plot.x,
-						plot.y + plot.h,
-						plot.x + plot.w,
-						plot.y + plot.h,
-					)
-				: axisLine(model, valueAxis, 'valueAxis', x, plot.y, x, plot.y + plot.h),
-		);
+		out.push(axisLine(model, valueAxis, 'valueAxis', x, plot.y, x, plot.y + plot.h));
 	}
 	out.push(...dateMarkup);
 	const step = Math.max(

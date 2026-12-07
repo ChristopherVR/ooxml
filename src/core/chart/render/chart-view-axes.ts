@@ -56,12 +56,18 @@ export function valueTickLabelsAtCategoryHighEnd(
 	return (tickLabelPosition === 'high') !== !!categoriesReversed;
 }
 
+/** Whether the horizontal value axis crosses the category axis at the top of the plot. */
+export function horizontalValueAxisAtTop(axes?: ChartAxesView): boolean {
+	return (axes?.value?.source.crosses === 'max') !== !!axes?.category?.range.reverseOrder;
+}
+
 /** {@link valueTickLabelsAtCategoryHighEnd} for the axes of a chart view model. */
-export function valueLabelsAtCategoryHighEnd(axes?: ChartAxesView): boolean {
-	return valueTickLabelsAtCategoryHighEnd(
-		axes?.value?.source.tickLabelPosition,
-		axes?.category?.range.reverseOrder,
-	);
+export function valueLabelsAtCategoryHighEnd(axes?: ChartAxesView, horizontal = false): boolean {
+	const position = axes?.value?.source.tickLabelPosition;
+	if (horizontal && (position === undefined || position === 'nextTo')) {
+		return horizontalValueAxisAtTop(axes);
+	}
+	return valueTickLabelsAtCategoryHighEnd(position, axes?.category?.range.reverseOrder);
 }
 
 function options(axis: ChartAxis): ChartAxisOptions {

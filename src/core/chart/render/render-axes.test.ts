@@ -20,6 +20,37 @@ const render = (source: string) =>
 	renderChartSpaceSvg(parseChartSpace(source).chartSpace, { width: 480, height: 300 });
 
 describe('shared native chart axes', () => {
+	it.each([
+		['maxMin', 'max', 'bottom'],
+		['maxMin', 'autoZero', 'top'],
+		['minMax', 'max', 'top'],
+		['minMax', 'autoZero', 'bottom'],
+	])('places horizontal %s value labels crossing %s at the %s', (orientation, crosses, side) => {
+		const source = xml(`<c:crosses val="${crosses}"/><c:tickLblPos val="nextTo"/>`)
+			.replace('<c:barDir val="col"/>', '<c:barDir val="bar"/>')
+			.replace('<c:scaling/>', `<c:scaling><c:orientation val="${orientation}"/></c:scaling>`);
+		const svg = render(source);
+		const lines = [
+			...svg.matchAll(/<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/gu),
+		];
+		const categoryAxis = lines.find((line) => line[1] === line[3] && line[2] !== line[4]);
+		const label = /<text [^>]* y="([\d.]+)"[^>]*>100<\/text>/u.exec(svg);
+		const top = Number(categoryAxis?.[2]);
+		const bottom = Number(categoryAxis?.[4]);
+		const y = Number(label?.[1]);
+		expect(Number.isFinite(y + top + bottom)).toBe(true);
+		if (side === 'top') expect(y).toBeLessThan(top);
+		else expect(y).toBeGreaterThan(bottom);
+		if (crosses === 'max') {
+			const yEdge = side === 'top' ? top : bottom;
+			expect(
+				lines.some(
+					(line) => line[1] !== line[3] && Number(line[2]) === yEdge && Number(line[4]) === yEdge,
+				),
+			).toBe(true);
+		}
+	});
+
 	it('prints column chart captions and legend keys at Calc device sizes', () => {
 		const model = chartSummaryView(
 			{
