@@ -133,6 +133,13 @@ export function stackParagraphs(
 	return { heightPx: y, boxes };
 }
 
+/** Word ignores continuing cell content when a cell of the row's own can size it. */
+export function hidesVerticalMergeContinuations(row: LayoutTableRow): boolean {
+	return row.cells.some(
+		(cell) => !cell.verticalMerge || (cell.verticalMerge === 'restart' && (cell.rowSpan ?? 1) < 2),
+	);
+}
+
 /**
  * Lays out one table row. Cells take their grid position and width when the table has a grid,
  * otherwise the table width split evenly, and their content is inset by the cell margins.
@@ -175,6 +182,7 @@ export function layoutRow(
 	let x = 0;
 	const geometry: LayoutCellGeometry[] = [];
 	let rotatedCells: Map<number, RotatedTableCell> | undefined;
+	const hidesContinuations = hidesVerticalMergeContinuations(row);
 	const laidOut = row.cells.map((cell) => {
 		const continuation = remaining?.[geometry.length];
 		const starts = continuation
@@ -209,9 +217,11 @@ export function layoutRow(
 		const paintWidth =
 			widthPx + (frameBorders ? (leftBorder - rightBorder) / 2 + externalRight : 0);
 		const frameX = frameBorders ? ((frameLeftBorderPx ?? leftBorder) - leftBorder) / 2 : 0;
-		const rotation = cell.textRotation;
+		const hidden = hidesContinuations && cell.verticalMerge === 'continue';
+		const rotation = hidden ? undefined : cell.textRotation;
 		if (rotation) (rotatedCells ??= new Map()).set(geometry.length, { cell, rotation, padding });
-		const content: ReturnType<typeof stackCellBlocks> = rotation
+		const noContent = !!rotation || hidden;
+		const content: ReturnType<typeof stackCellBlocks> = noContent
 			? { boxes: [], heightPx: padding.top }
 			: stackCellBlocks(
 					cell,

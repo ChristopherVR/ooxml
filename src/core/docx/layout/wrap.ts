@@ -25,6 +25,8 @@ export interface Exclusion {
 	fromTable?: true;
 	/** The floating table's block id, to tell a table placed again in this pass from its last place. */
 	tableId?: string;
+	/** A paragraph's last line fits above this table only with its spacing after (before mode 15). */
+	spaceAfterAbove?: true;
 	/** True when this exclusion comes from a legacy paragraph frame (`w:framePr`). */
 	fromTextFrame?: true;
 	/** The transformed wrap contour, with padding applied to the line's occupied interval. */
@@ -166,6 +168,7 @@ export function floatingTableExclusion(
 		minSideWidthPx: FLOATING_TABLE_MIN_SIDE_WIDTH_PX,
 		fromTable: true,
 		tableId: block.blockId,
+		...(distance.spaceAfterAbove && { spaceAfterAbove: true as const }),
 	};
 }
 

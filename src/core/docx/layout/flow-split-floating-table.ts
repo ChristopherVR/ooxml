@@ -89,6 +89,7 @@ export function placeSplitFloatingTable(
 						...frame.distance,
 						topPx: frame.distance.topPx - wrapInset,
 						...(frame.alignH ? {} : { positionedByOffset: true }),
+						...(frame.spaceAfterAbove && { spaceAfterAbove: true }),
 					},
 				},
 				0,

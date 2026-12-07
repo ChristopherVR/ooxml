@@ -1,0 +1,53 @@
+import JSZip from 'jszip';
+import { expect, it } from 'vitest';
+import { loadDocx } from '../index';
+import { layoutDocumentModel } from './layout';
+import type { TextMeasurer } from './measure';
+import type { LayoutParagraphBox, LayoutTableBox } from './result';
+
+const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const monospace: TextMeasurer = {
+	widthOf: (text, font) => [...text].length * font.sizePx * 0.6,
+	lineHeightOf: (font) => font.sizePx * 1.15,
+};
+
+// Word 16: a floating table 18.5 pt below the top of the paragraph after it. The paragraph's one
+// line fits above the table, its 12 pt spacing after does not. Before mode 15 Word moves the line
+// below the table; from mode 15 on it keeps it above. The table fills the text column.
+it.each([
+	[14, false, 'below'],
+	[14, true, 'above'],
+	[15, false, 'above'],
+])(
+	'puts a last line in mode %i (contextual spacing %s) %s a floating table',
+	async (mode, contextualSpacing, side) => {
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${W}"><w:body>` +
+				'<w:tbl><w:tblPr><w:tblpPr w:vertAnchor="text" w:horzAnchor="margin" w:tblpY="370"/>' +
+				'<w:tblW w:w="9638" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="9638"/></w:tblGrid>' +
+				'<w:tr><w:tc><w:tcPr><w:tcW w:w="9638" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>' +
+				'<w:p><w:pPr><w:pStyle w:val="Body"/><w:spacing w:after="240"/>' +
+				(contextualSpacing ? '<w:contextualSpacing/>' : '') +
+				'</w:pPr><w:r><w:t>Short line</w:t></w:r></w:p>' +
+				(contextualSpacing
+					? '<w:p><w:pPr><w:pStyle w:val="Body"/></w:pPr><w:r><w:t>Same style</w:t></w:r></w:p>'
+					: '') +
+				'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1134" w:bottom="1440" w:left="1134"/></w:sectPr>' +
+				'</w:body></w:document>',
+		);
+		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		model.compatibilityMode = mode;
+		const blocks = layoutDocumentModel(model, monospace).pages[0]!.columns[0]!.blocks;
+		const table = blocks.find((block): block is LayoutTableBox => block.kind === 'table')!;
+		const paragraph = blocks.find(
+			(block): block is LayoutParagraphBox =>
+				block.kind === 'paragraph' && block.lines.some((line) => line.fragments.length > 0),
+		)!;
+		const line = paragraph.lines[0]!;
+		const top = paragraph.yPx + line.yPx;
+		if (side === 'below') expect(top).toBeGreaterThanOrEqual(table.yPx + table.heightPx - 1e-6);
+		else expect(top + line.heightPx).toBeLessThanOrEqual(table.yPx + 1e-6);
+	},
+);

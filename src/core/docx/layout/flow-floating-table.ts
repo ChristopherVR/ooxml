@@ -276,6 +276,7 @@ export function placeFloatingTable(
 					paragraphFrameIndentPx: frame.paragraphFrameIndentPx,
 				}),
 				...(frame.autoParagraphFrameX && { autoParagraphFrameX: true }),
+				...(frame.spaceAfterAbove && { spaceAfterAbove: true }),
 			},
 		};
 		cursor.place(box, 0, top - cursor.page.marginTopPx - cursor.y);

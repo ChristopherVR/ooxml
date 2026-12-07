@@ -555,6 +555,8 @@ export interface LayoutTableFloating {
 	offsetYPx: number;
 	/** Distance kept between the table and the text wrapped around it. */
 	distance: { topPx: number; rightPx: number; bottomPx: number; leftPx: number };
+	/** Before mode 15, a paragraph's last line fits above the table only with its spacing after. */
+	spaceAfterAbove?: true;
 }
 
 export interface LayoutTableAutofit {

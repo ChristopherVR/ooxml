@@ -1,12 +1,17 @@
 import type { LayoutTableCell, LayoutTableRow } from './input';
 import type { TextMeasurer } from './measure';
 import type { LayoutTableRowBox } from './result';
-import { stackParagraphs } from './table-layout';
+import { hidesVerticalMergeContinuations, stackParagraphs } from './table-layout';
 import { NO_TWIPS } from './units';
 
-function turnsInFragment(cell: LayoutTableCell, row: LayoutTableRow): boolean {
+function turnsInFragment(
+	cell: LayoutTableCell,
+	row: LayoutTableRow,
+	hidesContinuations: boolean,
+): boolean {
 	return Boolean(
 		cell.textRotation &&
+		!(hidesContinuations && cell.verticalMerge === 'continue') &&
 		((row.heightPx && (row.heightRule === 'exact' || row.cantSplit)) || (cell.rowSpan ?? 1) > 1) &&
 		cell.paragraphs.length &&
 		!cell.blocks?.some((block) => block.kind === 'table') &&
@@ -16,12 +21,13 @@ function turnsInFragment(cell: LayoutTableCell, row: LayoutTableRow): boolean {
 
 /** Size the row from its other cells and explicit minima before measuring turned text. */
 export function deferRotatedCellText(row: LayoutTableRow, source: LayoutTableRow): LayoutTableRow {
-	if (!source.cells.some((cell) => turnsInFragment(cell, source))) return row;
+	const hidesContinuations = hidesVerticalMergeContinuations(source);
+	if (!source.cells.some((cell) => turnsInFragment(cell, source, hidesContinuations))) return row;
 	return {
 		...row,
 		cells: row.cells.map((cell, index) => {
 			const original = source.cells[index];
-			return original && turnsInFragment(original, source)
+			return original && turnsInFragment(original, source, hidesContinuations)
 				? { ...cell, paragraphs: [], blocks: [] }
 				: cell;
 		}),
@@ -38,10 +44,11 @@ export function layOutRotatedCellText(
 	for (const [rowIndex, row] of rows.entries()) {
 		const source = sources.get(row);
 		if (!source) continue;
+		const hidesContinuations = hidesVerticalMergeContinuations(source);
 		for (const [cellIndex, cell] of source.cells.entries()) {
 			const rotation = cell.textRotation;
 			const geometry = row.geometry?.[cellIndex];
-			if (!rotation || !geometry || !turnsInFragment(cell, source)) continue;
+			if (!rotation || !geometry || !turnsInFragment(cell, source, hidesContinuations)) continue;
 			const lastIndex = Math.min(rowIndex + (cell.rowSpan ?? 1) - 1, rows.length - 1);
 			const last = rows[lastIndex] ?? row;
 			const height = last.yPx + last.heightPx - row.yPx;
