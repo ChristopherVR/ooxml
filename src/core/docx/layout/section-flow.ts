@@ -301,9 +301,14 @@ export class SectionFlow {
 	private spacingAfterSuppressed(index: number): boolean {
 		const block = this.blocks[index];
 		const next = this.blocks[index + 1];
+		if (block?.kind !== 'paragraph' || block.textFrame) return false;
+		// Before a table, inline or floating, Word 16 compares the first paragraph of its first cell.
+		if (next?.kind === 'table') {
+			const cell = next.rows[0]?.cells[0];
+			const first = cell?.blocks ? cell.blocks[0] : cell?.paragraphs[0];
+			return first?.kind === 'paragraph' && suppressesSpacing(block, first);
+		}
 		return (
-			block?.kind === 'paragraph' &&
-			!block.textFrame &&
 			next?.kind === 'paragraph' &&
 			!next.textFrame &&
 			(suppressesSpacing(block, next) || dropsAutoAfter(block, next))
