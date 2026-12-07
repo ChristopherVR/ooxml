@@ -25,10 +25,10 @@
 		"lint:fix": "oxlint --fix"
 	},
 	"dependencies": {
-		"@angular/common": "^22.3.0",
-		"@angular/compiler": "^22.3.0",
-		"@angular/core": "^22.3.0",
-		"@angular/platform-browser": "^22.3.0",
+		"@angular/common": "^22.3.2",
+		"@angular/compiler": "^22.3.2",
+		"@angular/core": "^22.3.2",
+		"@angular/platform-browser": "^22.3.2",
 		"@xmldom/xmldom": "^0.9.12",
 		"jszip": "^3.10.2",
 		"react": "^19.3.1",

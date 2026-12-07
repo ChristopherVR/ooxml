@@ -5,9 +5,9 @@
 	"description": "The xlsx demo app. It builds with the vite config of viewers/xlsx; these are the packages its own files import.",
 	"type": "module",
 	"dependencies": {
-		"@angular/common": "^22.3.0",
-		"@angular/core": "^22.3.0",
-		"@angular/platform-browser": "^22.3.0",
+		"@angular/common": "^22.3.2",
+		"@angular/core": "^22.3.2",
+		"@angular/platform-browser": "^22.3.2",
 		"ooxml-core": "workspace:*",
 		"ooxml-demo-onedrive": "workspace:*",
 		"ooxml-ui": "workspace:*",
@@ -22,8 +22,8 @@
 	"devDependencies": {
 		"@analogjs/vite-plugin-angular": "^3.0.1",
 		"@angular/build": "^22.3.0",
-		"@angular/compiler": "^22.3.0",
-		"@angular/compiler-cli": "^22.3.0",
+		"@angular/compiler": "^22.3.2",
+		"@angular/compiler-cli": "^22.3.2",
 		"@types/node": "^26.6.11",
 		"@types/react": "^19.3.3",
 		"@types/react-dom": "^19.3.0",
