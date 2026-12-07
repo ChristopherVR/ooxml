@@ -41,7 +41,7 @@ export interface FormatOptions {
 	/**
 	 * The code is a `numFmt` the workbook declares, not a built-in id. Excel shows it as written,
 	 * so the locale changes its separators and names but not into the regional forms of built-in
-	 * formats 14 to 17 and 22, even when the code is the same text.
+	 * formats 14 to 17 and 20 to 22, even when the code is the same text.
 	 */
 	declared?: boolean;
 }

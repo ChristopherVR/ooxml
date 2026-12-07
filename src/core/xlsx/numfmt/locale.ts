@@ -1,6 +1,6 @@
 // What Excel takes from the machine's regional settings when it shows a number format: the
 // digit group and decimal separators of `#,##0.00`, the short date and time of built-in formats
-// 14 to 17 and 22, and the month and weekday names of `mmm`, `mmmm`, `ddd` and `dddd`. These are
+// 14 to 17 and 20 to 22, and the month and weekday names of `mmm`, `mmmm`, `ddd` and `dddd`. These are
 // derived from `Intl` (CLDR) for any BCP 47 tag, so they can differ from a Windows locale in
 // small ways (CLDR abbreviates German March as `Mär` where Windows writes `Mrz`).
 
@@ -138,7 +138,8 @@ export function numberFormatLocale(tag: string): NumberFormatLocale | undefined 
 
 /**
  * Built-in formats that Excel shows in the machine's locale instead of their en-US code: the
- * short date and time for ids 14 and 22, and for the day and month formats 15 to 17 the day
+ * short date for id 14, short time for ids 20 and 21, both for id 22, and for the day and
+ * month formats 15 to 17 the day
  * padding and separator of the short date (`dd-mmm-yy` where the short date pads the day,
  * `d.mmm.yy` or `dd/mmm/yy` in the measured locales that separate it so, `dd. mmm yy` in German).
  */
@@ -146,6 +147,10 @@ export function localizedBuiltin(format: string, locale: NumberFormatLocale): st
 	switch (format) {
 		case 'm/d/yyyy':
 			return locale.shortDate;
+		case 'h:mm':
+			return locale.shortTime ?? 'h:mm';
+		case 'h:mm:ss':
+			return `${locale.shortTime ?? 'h:mm'}:ss`;
 		case 'm/d/yyyy h:mm':
 			return `${locale.shortDate} ${locale.shortTime ?? 'h:mm'}`;
 		case 'd-mmm-yy':
