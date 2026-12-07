@@ -48,6 +48,11 @@ export interface ClipboardCells {
 	hyperlinks?: Hyperlink[];
 	/** Conditional rules with relative ranges and formulas anchored in the original sheet. */
 	conditionalFormats?: ConditionalFormat[];
+	/**
+	 * The date system (1904 or 1900) of the workbook the cells were copied from, so a paste into
+	 * the other system moves the dates. Unset when unknown.
+	 */
+	date1904?: boolean;
 	/** Where the cells were copied from, when they came from a session. */
 	source?: { sheet: number; range: CellRange };
 }

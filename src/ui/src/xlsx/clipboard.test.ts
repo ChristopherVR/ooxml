@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { getCell, parseRange } from 'ooxml-core/xlsx';
+import { createEditSession, createWorkbook, getCell, parseRange } from 'ooxml-core/xlsx';
 import { createGridClipboard } from './clipboard';
 import { createTestContext } from './grid/test-context';
 import { provideCustomization, resolveExcelCustomization } from './customization';
@@ -79,3 +79,61 @@ describe('grid clipboard with capabilities.copy off', () => {
 		}
 	});
 });
+
+// A date copied in one workbook and pasted after a swap to a workbook with the
+// other date system keeps its calendar date (1/15/2024 is 45306 in 1900 and 43844 in 1904).
+describe.each([
+	['1900 to 1904', false, 45306, 43844],
+	['1904 to 1900', true, 43844, 45306],
+])(
+	'grid clipboard across a workbook swap, %s',
+	(_name, sourceIs1904, sourceSerial, targetSerial) => {
+		const swapSetup = () => {
+			const sourceWb = createWorkbook();
+			sourceWb.date1904 = sourceIs1904;
+			const targetWb = createWorkbook();
+			targetWb.date1904 = !sourceIs1904;
+			const source = createEditSession(sourceWb, { recalc: false });
+			const target = createEditSession(targetWb, { recalc: false });
+			let current = source;
+			const base = createTestContext(sourceWb);
+			const ctx = Object.assign(Object.create(base) as typeof base, {
+				session: () => current,
+				workbook: () => current.workbook,
+			});
+			const clipboard = createGridClipboard({
+				ctx,
+				sink: document.createElement('textarea'),
+				isEditing: () => false,
+				setMarquee: () => undefined,
+				selectRange: (next) => base.selection.set({ ranges: [next] }),
+			});
+			source.setCellValue(0, 0, 0, sourceSerial);
+			source.setCellValue(0, 1, 0, 7);
+			source.applyStyle(0, [range('A1')], { numFmt: 'm/d/yyyy' });
+			return { base, clipboard, target, swap: () => (current = target), source };
+		};
+
+		it('internal paste moves the date and leaves a plain number', () => {
+			const { base, clipboard, target, swap } = swapSetup();
+			base.selection.set({ ranges: [range('A1:A2')] });
+			clipboard.copy(false);
+			swap();
+			base.selection.set({ ranges: [range('C3')] });
+			expect(clipboard.paste({ text: '' })).toBe(true);
+			expect(getCell(target.workbook.sheets[0]!, 2, 2)?.value).toBe(targetSerial);
+			expect(getCell(target.workbook.sheets[0]!, 3, 2)?.value).toBe(7);
+		});
+
+		it('the HTML route moves the date too', () => {
+			const { base, clipboard, target, swap } = swapSetup();
+			base.selection.set({ ranges: [range('A1')] });
+			const payload = clipboard.copy(false)!;
+			swap();
+			base.selection.set({ ranges: [range('C3')] });
+			// A different system text, so the internal copy is not used (as when another app wrote it).
+			expect(clipboard.paste({ html: payload.html, text: 'not the same text' })).toBe(true);
+			expect(getCell(target.workbook.sheets[0]!, 2, 2)?.value).toBe(targetSerial);
+		});
+	},
+);

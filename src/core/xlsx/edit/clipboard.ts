@@ -10,6 +10,7 @@ import {
 import { deleteCell, forEachCellInRange, usedRange } from '../cells';
 import type { CellStyle, Workbook } from '../model';
 import { internStyle, styleAt } from '../styles';
+import { cellsForDateSystem } from './clipboard-date-system';
 import { toHtml } from './clipboard-html';
 import { parseHtmlTable } from './clipboard-html-parse';
 import { parseTsv, toTsv } from './clipboard-text';
@@ -90,7 +91,15 @@ export function copyRange(workbook: Workbook, s: number, range: CellRange): Clip
 			start: { row: m.start.row - r.start.row, col: m.start.col - r.start.col },
 			end: { row: m.end.row - r.start.row, col: m.end.col - r.start.col },
 		}));
-	const cells: ClipboardCells = { rows, cols, data, merges, source: { sheet: s, range: clipped } };
+	const cells: ClipboardCells = {
+		rows,
+		cols,
+		data,
+		merges,
+		// The source date system travels with the cells.
+		date1904: workbook.date1904,
+		source: { sheet: s, range: clipped },
+	};
 	Object.assign(cells, copyAnnotations(sheet, clipped));
 	cells.hyperlinks = copyHyperlinks(sheet, clipped);
 	cells.conditionalFormats = copyConditionalFormats(sheet, clipped);
@@ -106,7 +115,7 @@ export function copyRange(workbook: Workbook, s: number, range: CellRange): Clip
 /** Clipboard text (HTML table or TSV) as cells; plain text goes through input parsing. */
 export function cellsFromText(workbook: Workbook, text: string): ClipboardCells {
 	if (/<table\b/i.test(text)) {
-		const parsed = parseHtmlTable(text, styleAt(workbook, 0));
+		const parsed = parseHtmlTable(text, styleAt(workbook, 0), { date1904: workbook.date1904 });
 		if (parsed) return parsed;
 	}
 	const grid = parseTsv(text);
@@ -140,7 +149,11 @@ export function pasteAt(
 ): CellRange {
 	const { workbook } = ctx;
 	const sheet = sheetAt(workbook, s);
-	const cells = typeof payload === 'string' ? cellsFromText(workbook, payload) : payload.cells;
+	// Dates copied from the other date system keep their calendar date.
+	const cells =
+		typeof payload === 'string'
+			? cellsFromText(workbook, payload)
+			: cellsForDateSystem(payload.cells, workbook.date1904);
 	const { mode, transpose, skipBlanks, operation } = resolvePasteOptions(request);
 	if ((mode === 'comments' && !cells.comments) || (mode === 'validation' && !cells.dataValidations))
 		throw new RangeError('The clipboard does not contain annotation metadata.');
