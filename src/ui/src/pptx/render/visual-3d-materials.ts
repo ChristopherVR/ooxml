@@ -144,7 +144,8 @@ export function getMaterialCssOverrides(
 	if (!material) {
 		return {};
 	}
-	return MATERIAL_MAP[material] ?? {};
+	// `prstMaterial` is file-supplied; `constructor` is not a material, so no overrides.
+	return Object.hasOwn(MATERIAL_MAP, material) ? (MATERIAL_MAP[material] ?? {}) : {};
 }
 
 // ── Camera-aware front-face material overlay ─────────────────────────────

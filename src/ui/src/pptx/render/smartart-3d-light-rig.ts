@@ -64,7 +64,11 @@ export function smartArt3DRigSpecularLights(
 	rig: string | undefined,
 	perspective: boolean,
 ): readonly SmartArt3DRigLight[] {
-	const own = perspective && rig ? SMARTART_RIG_SPECULAR_LIGHTS[rig] : undefined;
+	// Own-property guard (`constructor` is not a table key).
+	const own =
+		perspective && rig && Object.hasOwn(SMARTART_RIG_SPECULAR_LIGHTS, rig)
+			? SMARTART_RIG_SPECULAR_LIGHTS[rig]
+			: undefined;
 	return own ?? DEFAULT_HIGHLIGHT;
 }
 
@@ -101,5 +105,8 @@ export function smartArt3DRigKeyLight(
 	rig: string | undefined,
 	sceneCamera: boolean,
 ): SmartArt3DRigKeyLight | undefined {
-	return sceneCamera && rig ? SMARTART_RIG_SCENE_KEY_LIGHTS[rig] : undefined;
+	// Own-property guard (`constructor` is not a table key).
+	return sceneCamera && rig && Object.hasOwn(SMARTART_RIG_SCENE_KEY_LIGHTS, rig)
+		? SMARTART_RIG_SCENE_KEY_LIGHTS[rig]
+		: undefined;
 }

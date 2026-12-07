@@ -192,7 +192,10 @@ export function getMeasuredPanelDepthSkew(
 	if (!preset) {
 		return undefined;
 	}
-	const entry = PANEL_DEPTH_SKEW_MAP[preset];
+	// Own-property guard (`constructor` is not a table key).
+	const entry = Object.hasOwn(PANEL_DEPTH_SKEW_MAP, preset)
+		? PANEL_DEPTH_SKEW_MAP[preset]
+		: undefined;
 	if (!entry) {
 		return undefined;
 	}

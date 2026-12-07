@@ -26,7 +26,10 @@ export function standardPictureFilter(
 	};
 	const value = effect.values ?? {};
 	const colors = effect.colors?.map((color) => {
-		const resolved = resolveDrawingColor(color, { scheme: (name) => scheme[name] });
+		// A scheme name such as `constructor` is not a member of the theme.
+		const resolved = resolveDrawingColor(color, {
+			scheme: (name) => (Object.hasOwn(scheme, name) ? scheme[name] : undefined),
+		});
 		const rgb = resolved ? hexToRgbChannels(resolved.hex) : undefined;
 		return rgb && resolved
 			? { r: rgb.r / 255, g: rgb.g / 255, b: rgb.b / 255, a: resolved.alpha }

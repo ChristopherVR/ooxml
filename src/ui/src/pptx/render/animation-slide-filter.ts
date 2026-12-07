@@ -48,7 +48,9 @@ export function slideFilterEffectName(
 	subtype: string | undefined,
 	isExit: boolean,
 ): SlideFilterEffectName {
-	const edge = (subtype && TOKEN_TO_EDGE[subtype]) || 'Bottom';
+	// `constructor`/`__proto__` from the file are not members of the table.
+	const edge =
+		(subtype && Object.hasOwn(TOKEN_TO_EDGE, subtype) && TOKEN_TO_EDGE[subtype]) || 'Bottom';
 	return isExit ? `slideOut${edge}` : `slideIn${edge}`;
 }
 

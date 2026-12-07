@@ -342,7 +342,10 @@ const BEVEL_LIGHT_OFFSETS: Record<string, { x: number; y: number }> = {
 export function cell3DBevelCss(cell3D: PptxTableCell3D): TableCellCss {
 	const size = Math.max(cell3D.bevelHeight ?? cell3D.bevelWidth ?? 4, 1),
 		dir = cell3D.lightRigDirection ?? 'tl',
-		off = BEVEL_LIGHT_OFFSETS[dir] ?? BEVEL_LIGHT_OFFSETS.tl,
+		// Own-property guard (`constructor` is not a table key).
+		off =
+			(Object.hasOwn(BEVEL_LIGHT_OFFSETS, dir) ? BEVEL_LIGHT_OFFSETS[dir] : undefined) ??
+			BEVEL_LIGHT_OFFSETS.tl,
 		highlight = `inset ${off.x * size}px ${off.y * size}px ${size}px rgba(255,255,255,0.55)`,
 		shadow = `inset ${-off.x * size}px ${-off.y * size}px ${size}px rgba(0,0,0,0.4)`;
 	return { boxShadow: `${highlight}, ${shadow}` };

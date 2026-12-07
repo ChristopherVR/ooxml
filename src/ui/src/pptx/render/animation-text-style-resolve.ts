@@ -106,7 +106,10 @@ function applyDecodedValue(
 	attrName: string,
 	value: string | boolean | number,
 ): void {
-	const boolField = BOOLEAN_ATTR_FIELD[attrName];
+	// `constructor`/`__proto__` from the file are not members of the table.
+	const boolField = Object.hasOwn(BOOLEAN_ATTR_FIELD, attrName)
+		? BOOLEAN_ATTR_FIELD[attrName]
+		: undefined;
 	if (boolField) {
 		descriptor[boolField] = decodeBooleanAttr(attrName, value);
 		return;
