@@ -50,9 +50,7 @@ describe('Word window chrome', () => {
 		expect(editor.hasAttribute('show-thumbnails')).toBe(true);
 		dialog.show();
 		await apply(['spellCheck'], 'proofing');
-		expect(
-			(editor as unknown as { view: import('prosemirror-view').EditorView }).view.dom.spellcheck,
-		).toBe(false);
+		expect(r.querySelector('.ProseMirror')?.getAttribute('spellcheck')).toBe('false');
 		expect(editor.dirty).toBe(false);
 		dialog.show();
 		await apply(['showRuler'], 'display');
