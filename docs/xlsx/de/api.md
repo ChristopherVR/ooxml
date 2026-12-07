@@ -146,9 +146,11 @@ editor.addEventListener('file-command', (event) => {
 - `file-command` wird weiterhin zuerst ausgelöst; ein Host, der `preventDefault()` aufruft, führt den
   Befehl selbst aus, und `storage` wird nicht aufgerufen.
 
-Exportieren, Als CSV speichern und Drucken laden weiterhin im Browser herunter bzw. drucken dort. Excel
-hat keine AutoWiederherstellung, daher werden die Wiederherstellungsmethoden von `DocumentStorage`
-nicht verwendet.
+Exportieren, Als CSV speichern und Drucken laden weiterhin im Browser herunter bzw. drucken dort.
+Unter **Datei > Optionen > Speichern** lässt sich die AutoWiederherstellung für benannte
+Arbeitsmappen aktivieren. Stellen Sie `readRecovery`, `writeRecovery` und `clearRecovery`
+bereit, um die Kopien im Speicher der Host-Anwendung abzulegen. Excel überspringt
+kennwortgeschützte Arbeitsmappen.
 
 ```ts
 editor.storage = {

@@ -135,7 +135,9 @@ editor.addEventListener('file-command', (event) => {
 - 同一时间只运行一次保存：保存进行中时再次保存会被忽略，而不是排队。在宿主保存运行期间所做的编辑会使工作簿保持已修改状态，因为已保存的字节不包含该编辑。
 - `file-command` 仍会先触发；调用 `preventDefault()` 的宿主自行处理该命令，此时不会调用 `storage`。
 
-“导出”“另存为 CSV”和“打印”仍在浏览器中下载或打印。Excel 没有自动恢复，因此不会使用 `DocumentStorage` 的恢复方法。
+“导出”“另存为 CSV”和“打印”仍在浏览器中下载或打印。可在 **文件 > 选项 > 保存** 中为已命名的工作簿启用自动恢复。
+提供 `readRecovery`、`writeRecovery` 和 `clearRecovery`，将恢复副本保存在宿主应用的存储中。
+Excel 会跳过受密码保护的工作簿。
 
 ```ts
 editor.storage = {

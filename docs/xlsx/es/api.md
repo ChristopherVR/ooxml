@@ -145,8 +145,11 @@ editor.addEventListener('file-command', (event) => {
 - `file-command` se sigue disparando primero; un host que llama a `preventDefault()` gestiona el comando
   por su cuenta y no se llama a `storage`.
 
-Exportar, Guardar como CSV e Imprimir siguen descargando o imprimiendo en el navegador. Excel no tiene
-Autorrecuperación, por lo que no se usan los métodos de recuperación de `DocumentStorage`.
+Exportar, Guardar como CSV e Imprimir siguen descargando o imprimiendo en el navegador. En
+**Archivo > Opciones > Guardar** se puede activar la Autorrecuperación para los libros con
+nombre. Proporcione `readRecovery`, `writeRecovery` y `clearRecovery` para guardar las copias
+en el almacenamiento de la aplicación anfitriona. Excel omite los libros protegidos con
+contraseña.
 
 ```ts
 editor.storage = {
