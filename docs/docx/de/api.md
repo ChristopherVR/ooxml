@@ -211,9 +211,11 @@ aus `ooxml-core/embedding` entgegen. Ist er gesetzt:
 - Ein Host, der Speichern entfernt hat (`customization.capabilities.save: false`), erhält weder das
   Ereignis `save` noch `storage.save`; Speichern unter (die Capability `export`) lädt dann nur herunter.
 
-Exportieren, Als Text exportieren und Drucken verwenden weiterhin den Browser. Word hat keine
-AutoWiederherstellung, daher werden die Wiederherstellungsmethoden von `DocumentStorage` nicht
-verwendet.
+Exportieren, Als Text exportieren und Drucken verwenden weiterhin den Browser. Unter **Datei >
+Optionen > Speichern** lässt sich die AutoWiederherstellung für benannte Dokumente aktivieren.
+Stellen Sie `readRecovery`, `writeRecovery` und `clearRecovery` bereit, um die Kopien im Speicher
+der Host-Anwendung abzulegen. Wenn die Host-Anwendung das Dokument öffnet, übergeben Sie
+`fileName` als zweites Argument an `editor.load(bytes, fileName)`.
 
 ```ts
 editor.storage = {

@@ -216,9 +216,11 @@ indique qu'il ne peut pas être modifié ; voir
   l'événement `save` ni `storage.save` ; Enregistrer sous (la capacité `export`) ne fait alors que
   télécharger.
 
-Exporter, Exporter en texte et Imprimer utilisent toujours le navigateur. Word n'a pas de
-récupération automatique, donc les méthodes de récupération de `DocumentStorage` ne sont pas
-utilisées.
+Exporter, Exporter en texte et Imprimer utilisent toujours le navigateur. **Fichier >
+Options > Enregistrement** permet d'activer la récupération automatique des documents
+nommés. Fournissez `readRecovery`, `writeRecovery` et `clearRecovery` pour conserver les copies
+dans le stockage de l'application hôte. Lorsque l'application hôte ouvre le document, passez
+`fileName` comme deuxième argument de `editor.load(bytes, fileName)`.
 
 ```ts
 editor.storage = {

@@ -146,9 +146,11 @@ editor.addEventListener('file-command', (event) => {
 - `file-command` est toujours déclenché en premier ; un hôte qui appelle `preventDefault()` gère la
   commande lui-même et `storage` n'est pas appelé.
 
-Exporter, Enregistrer au format CSV et Imprimer continuent de télécharger ou d'imprimer dans le
-navigateur. Excel n'a pas de récupération automatique, donc les méthodes de récupération de
-`DocumentStorage` ne sont pas utilisées.
+Exporter, Enregistrer au format CSV et Imprimer continuent de télécharger ou d'imprimer dans
+le navigateur. **Fichier > Options > Enregistrement** permet d'activer la récupération
+automatique des classeurs nommés. Fournissez `readRecovery`, `writeRecovery` et `clearRecovery`
+pour conserver les copies dans le stockage de l'application hôte. Excel ignore les classeurs
+protégés par mot de passe.
 
 ```ts
 editor.storage = {

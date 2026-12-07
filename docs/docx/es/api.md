@@ -214,8 +214,11 @@ indica que no se puede editar; consulte [integración con OneDrive](/onedrive#op
 - Un host que eliminó Guardar (`customization.capabilities.save: false`) no recibe ni el evento
   `save` ni `storage.save`; Guardar como (la capacidad `export`) entonces solo descarga.
 
-Exportar, Exportar como texto e Imprimir siguen usando el navegador. Word no tiene
-Autorrecuperación, así que los métodos de recuperación de `DocumentStorage` no se usan.
+Exportar, Exportar como texto e Imprimir siguen usando el navegador. En **Archivo > Opciones >
+Guardar** se puede activar la Autorrecuperación para los documentos con nombre. Proporcione
+`readRecovery`, `writeRecovery` y `clearRecovery` para guardar las copias en el almacenamiento
+de la aplicación anfitriona. Cuando la aplicación anfitriona abra el documento, pase `fileName`
+como segundo argumento a `editor.load(bytes, fileName)`.
 
 ```ts
 editor.storage = {

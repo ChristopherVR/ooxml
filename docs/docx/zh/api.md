@@ -194,7 +194,9 @@ console.log(report.pages, report.fontMeasurement, report.notes);
 - `file-command` 仍然先触发。调用 `preventDefault()` 的宿主自行处理该命令，此时不会调用 `storage`。“另存为”会先发出 `saveAs`，再发出 `save`。
 - 移除了保存功能（`customization.capabilities.save: false`）的宿主既不会收到 `save` 事件，也不会调用 `storage.save`；此时“另存为”（`export` 能力）只会下载。
 
-导出、导出为文本和打印仍使用浏览器。Word 没有自动恢复功能，因此不会使用 `DocumentStorage` 的恢复方法。
+导出、导出为文本和打印仍使用浏览器。可在 **文件 > 选项 > 保存** 中为已命名的文档启用自动恢复。
+提供 `readRecovery`、`writeRecovery` 和 `clearRecovery`，将恢复副本保存在宿主应用的存储中。
+宿主应用打开文档时，请将 `fileName` 作为第二个参数传给 `editor.load(bytes, fileName)`。
 
 ```ts
 editor.storage = {
