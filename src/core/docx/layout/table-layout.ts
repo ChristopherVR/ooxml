@@ -175,6 +175,11 @@ export function layoutRow(
 	let x = 0;
 	const geometry: LayoutCellGeometry[] = [];
 	let rotatedCells: Map<number, RotatedTableCell> | undefined;
+	// Word neither draws nor sizes the content of a cell that continues a vertical merge, as long
+	// as the row has a cell of its own to size it.
+	const hidesContinuations = row.cells.some(
+		(cell) => !cell.verticalMerge || (cell.verticalMerge === 'restart' && (cell.rowSpan ?? 1) < 2),
+	);
 	const laidOut = row.cells.map((cell) => {
 		const continuation = remaining?.[geometry.length];
 		const starts = continuation
@@ -211,7 +216,8 @@ export function layoutRow(
 		const frameX = frameBorders ? ((frameLeftBorderPx ?? leftBorder) - leftBorder) / 2 : 0;
 		const rotation = cell.textRotation;
 		if (rotation) (rotatedCells ??= new Map()).set(geometry.length, { cell, rotation, padding });
-		const content: ReturnType<typeof stackCellBlocks> = rotation
+		const noContent = !!rotation || (hidesContinuations && cell.verticalMerge === 'continue');
+		const content: ReturnType<typeof stackCellBlocks> = noContent
 			? { boxes: [], heightPx: padding.top }
 			: stackCellBlocks(
 					cell,
