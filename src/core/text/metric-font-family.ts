@@ -10,6 +10,7 @@ export const METRIC_FONT_SUBSTITUTES: Record<string, { fallbacks: string[]; gene
 	'aptos narrow': { fallbacks: ['Carlito'], generic: 'sans-serif' },
 	'aptos serif': { fallbacks: ['Caladea'], generic: 'serif' },
 	arial: { fallbacks: ['Arimo', 'Liberation Sans'], generic: 'sans-serif' },
+	'arial narrow': { fallbacks: ['Liberation Sans Narrow'], generic: 'sans-serif' },
 	helvetica: { fallbacks: ['Arimo', 'Liberation Sans'], generic: 'sans-serif' },
 	'times new roman': { fallbacks: ['Tinos', 'Liberation Serif'], generic: 'serif' },
 	times: { fallbacks: ['Tinos', 'Liberation Serif'], generic: 'serif' },

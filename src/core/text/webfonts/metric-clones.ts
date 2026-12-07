@@ -25,6 +25,7 @@
  * this repo has real measurements for (see `font-substitution.test.ts`'s
  * "aptos metric-compatible match" suite). Its letterforms differ, though; PowerPoint, which
  * corrects widths itself, asks for the look-alike in `look-alikes.ts` instead.
+ * Arial Narrow uses local Liberation Sans Narrow, which Google Fonts does not serve.
  */
 export const METRIC_COMPATIBLE_CLONES: Readonly<Record<string, string>> = {
 	Calibri: 'Carlito',
@@ -36,7 +37,6 @@ export const METRIC_COMPATIBLE_CLONES: Readonly<Record<string, string>> = {
 	'Aptos Serif': 'Caladea',
 	Arial: 'Arimo',
 	'Arial Black': 'Arimo',
-	'Arial Narrow': 'Arimo',
 	Helvetica: 'Arimo',
 	'Helvetica Neue': 'Arimo',
 	'Times New Roman': 'Tinos',
