@@ -218,6 +218,7 @@ function sameExclusionList(
 			x.fromTable !== y.fromTable ||
 			x.tableId !== y.tableId ||
 			x.fromTextFrame !== y.fromTextFrame ||
+			x.anchorParagraphId !== y.anchorParagraphId ||
 			x.textBox !== y.textBox ||
 			(x.textBox && x.anchorParagraphId !== y.anchorParagraphId) ||
 			x.textBoxWrapPadding?.top !== y.textBoxWrapPadding?.top ||
@@ -260,18 +261,74 @@ export function unionExclusions(
 /** Bound extra passes for chains of wrapped pictures moving between pages (#847). */
 export const FLOAT_PAGE_RECONCILIATION_PASSES = 5;
 
+function drawingPages(
+	exclusionsByPage: ReadonlyMap<number, Exclusion[]>,
+): Map<string, Map<number, number>> {
+	const result = new Map<string, Map<number, number>>();
+	for (const [page, exclusions] of exclusionsByPage)
+		for (const { anchorParagraphId, anchorFloatIndex } of exclusions) {
+			if (anchorParagraphId === undefined || anchorFloatIndex === undefined) continue;
+			let drawings = result.get(anchorParagraphId);
+			if (!drawings) result.set(anchorParagraphId, (drawings = new Map()));
+			drawings.set(anchorFloatIndex, page);
+		}
+	return result;
+}
+
+/** Accept a cycle-breaking union only if everything outside the moving drawings still fits. */
+export function verifyResolvedFloatCycle(
+	before: Map<number, Exclusion[]>,
+	after: Map<number, Exclusion[]>,
+): ((candidate: Map<number, Exclusion[]>) => boolean) | undefined {
+	const previousPages = drawingPages(before);
+	const nextPages = drawingPages(after);
+	const moving = new Map<string, Set<number>>();
+	for (const [id, drawings] of previousPages)
+		for (const [index, page] of drawings) {
+			const next = nextPages.get(id)?.get(index);
+			if (next === undefined || next === page) continue;
+			let indices = moving.get(id);
+			if (!indices) moving.set(id, (indices = new Set()));
+			indices.add(index);
+		}
+	if (!moving.size) return undefined;
+	const fixedExclusions = (exclusionsByPage: Map<number, Exclusion[]>) => {
+		const result = new Map<number, Exclusion[]>();
+		for (const [page, exclusions] of exclusionsByPage) {
+			const fixed = exclusions.filter(
+				({ anchorParagraphId, anchorFloatIndex }) =>
+					anchorParagraphId === undefined ||
+					anchorFloatIndex === undefined ||
+					!moving.get(anchorParagraphId)?.has(anchorFloatIndex),
+			);
+			if (fixed.length) result.set(page, fixed);
+		}
+		return result;
+	};
+	const fixed = fixedExclusions(after);
+	if (!sameExclusions(fixed, fixedExclusions(before))) return undefined;
+	return (candidate) => {
+		if (!sameExclusions(fixed, fixedExclusions(candidate))) return false;
+		const actualPages = drawingPages(candidate);
+		for (const [id, indices] of moving)
+			for (const index of indices) {
+				const page = actualPages.get(id)?.get(index);
+				if (
+					page === undefined ||
+					(page !== previousPages.get(id)?.get(index) && page !== nextPages.get(id)?.get(index))
+				) {
+					return false;
+				}
+			}
+		return true;
+	};
+}
+
 export function floatExclusionsMovedPage(
 	before: ReadonlyMap<number, Exclusion[]>,
 	after: ReadonlyMap<number, Exclusion[]>,
 ): boolean {
-	const nextPages = new Map<string, Map<number, number>>();
-	for (const [page, exclusions] of after)
-		for (const { anchorParagraphId, anchorFloatIndex } of exclusions) {
-			if (anchorParagraphId === undefined || anchorFloatIndex === undefined) continue;
-			let drawings = nextPages.get(anchorParagraphId);
-			if (!drawings) nextPages.set(anchorParagraphId, (drawings = new Map()));
-			drawings.set(anchorFloatIndex, page);
-		}
+	const nextPages = drawingPages(after);
 	for (const [page, exclusions] of before)
 		for (const { anchorParagraphId, anchorFloatIndex } of exclusions) {
 			if (anchorParagraphId === undefined || anchorFloatIndex === undefined) continue;

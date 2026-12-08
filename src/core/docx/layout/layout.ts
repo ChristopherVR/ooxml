@@ -12,6 +12,7 @@ import {
 	FLOAT_PAGE_RECONCILIATION_PASSES,
 	sameExclusions,
 	unionExclusions,
+	verifyResolvedFloatCycle,
 	wrapExclusions,
 	type Exclusion,
 } from './wrap';
@@ -92,6 +93,7 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 	let prevExclusions = EMPTY_EXCLUSIONS;
 	let passes = 3;
 	let settled = false;
+	let verifyFloatCycle: ReturnType<typeof verifyResolvedFloatCycle>;
 	let beforeReconciliation:
 		| { result: LayoutResult; story: StoryExclusions | undefined }
 		| undefined;
@@ -123,12 +125,19 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 		body = wrapExclusions(result.pages, flowedWraps);
 		story = input.storyWrap?.(result.pages);
 		const next = combinedExclusions(result.pages, body, story);
+		if (verifyFloatCycle) {
+			if (verifyFloatCycle(next)) beforeReconciliation = undefined;
+			break;
+		}
 		if (settled || sameExclusions(next, exclusions)) {
 			beforeReconciliation = undefined;
 			break;
 		}
 		if (sameExclusions(next, prevExclusions)) {
-			if (beforeReconciliation) break;
+			if (beforeReconciliation) {
+				verifyFloatCycle = verifyResolvedFloatCycle(exclusions, next);
+				if (!verifyFloatCycle) break;
+			}
 			// Alternating between two layouts: lay out once more around both (#699).
 			body = unionExclusions(laidOutBody, body);
 			passes = pass + 2;

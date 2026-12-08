@@ -3,6 +3,7 @@ import { layoutDocumentIncremental, type IncrementalMemory } from './incremental
 import type { LayoutDocumentInput, LayoutParagraph } from './input';
 import { layoutDocument } from './layout';
 import type { TextMeasurer } from './measure';
+import { firstChangedExclusionPage, lineBoxesFor } from './wrap';
 
 const page = {
 	widthPx: 500,
@@ -147,5 +148,52 @@ describe('page migrations during picture wrap reconciliation (#847)', () => {
 		const updated = layoutDocumentIncremental(input, measurer, memory);
 		expectSettledMigrations(updated, true);
 		expect(updated.pages[0]).toBe(initial.pages[0]);
+	});
+	it.each([
+		['full', (input: LayoutDocumentInput) => layoutDocument(input, measurer)],
+		['incremental', (input: LayoutDocumentInput) => layoutDocumentIncremental(input, measurer, {})],
+	])('limits a late two-cycle to its oscillating picture (%s)', (_name, layout) => {
+		const blocks = [
+			figure('intro', 3, 74, 85),
+			paragraph('summary', 3),
+			paragraph('body', 5),
+			paragraph('transition', 2),
+			figure('first-shot', 5, 119, 84),
+			figure('second-shot', 1, 181, 140),
+			paragraph('steps', 6),
+			figure('third-shot', 2, 89, 101),
+			figure('alternating-shot', 6, 174, 116),
+		];
+		const result = layout({ sections: [{ page, blocks, break: 'nextPage' }] });
+		expect(result.pages).toHaveLength(6);
+		expect(
+			result.pages.slice(-4).map((item) => ({
+				pictures: item.floats?.map((float) => float.blockId),
+				text: item.columns.flatMap((column) => column.blocks.map((block) => block.blockId)),
+			})),
+		).toEqual([
+			{ pictures: ['first-shot'], text: ['first-shot'] },
+			{ pictures: ['second-shot'], text: ['second-shot', 'steps'] },
+			{ pictures: ['third-shot'], text: ['third-shot'] },
+			{ pictures: ['alternating-shot'], text: ['alternating-shot'] },
+		]);
+	});
+
+	it('reflows identical rectangles when their anchor ownership changes the before spacing', () => {
+		const own = {
+			xPx: 0,
+			yPx: 25,
+			widthPx: 100,
+			heightPx: 30,
+			topAndBottom: true,
+			anchorParagraphId: 'own',
+		};
+		const preceding = { ...own, anchorParagraphId: 'previous' };
+		const spacing = { id: 'own', beforePx: 15 };
+		expect(lineBoxesFor([own], 20, 0, 300, undefined, spacing)(0, 20, true).gapBeforePx).toBe(35);
+		expect(lineBoxesFor([preceding], 20, 0, 300, undefined, spacing)(0, 20, true).gapBeforePx).toBe(
+			50,
+		);
+		expect(firstChangedExclusionPage(new Map([[2, [own]]]), new Map([[2, [preceding]]]))).toBe(2);
 	});
 });

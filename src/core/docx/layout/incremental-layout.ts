@@ -9,6 +9,7 @@ import {
 	FLOAT_PAGE_RECONCILIATION_PASSES,
 	sameExclusions,
 	unionExclusions,
+	verifyResolvedFloatCycle,
 	wrapExclusions,
 	type Exclusion,
 } from './wrap';
@@ -354,6 +355,7 @@ function layoutGeneralSection(
 		let prev = EMPTY_EXCLUSIONS;
 		let passes = 3;
 		let settled = false;
+		let verifyFloatCycle: ReturnType<typeof verifyResolvedFloatCycle>;
 		let beforeReconciliation: ReturnType<typeof runOnePass> | undefined;
 		for (let pass = 0; body.size && pass < passes; pass++) {
 			const changed = firstChangedExclusionPage(prev, body);
@@ -363,6 +365,10 @@ function layoutGeneralSection(
 			notes = nextPass.notes;
 			positionFloats(singleInput, sectionPages, undefined, flowedWraps);
 			const nextBody = wrapExclusions(sectionPages, flowedWraps);
+			if (verifyFloatCycle) {
+				if (verifyFloatCycle(nextBody)) beforeReconciliation = undefined;
+				break;
+			}
 			if (settled || sameExclusions(nextBody, body)) {
 				beforeReconciliation = undefined;
 				break;
@@ -370,7 +376,10 @@ function layoutGeneralSection(
 			const alternating = sameExclusions(nextBody, prev);
 			prev = body;
 			if (alternating) {
-				if (beforeReconciliation) break;
+				if (beforeReconciliation) {
+					verifyFloatCycle = verifyResolvedFloatCycle(body, nextBody);
+					if (!verifyFloatCycle) break;
+				}
 				// Alternating between two layouts: lay out once more around both (#699).
 				body = unionExclusions(body, nextBody);
 				passes = pass + 2;
