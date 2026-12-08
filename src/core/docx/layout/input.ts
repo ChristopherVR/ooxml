@@ -461,6 +461,8 @@ export interface LayoutTableCell {
 	gridSpan?: number;
 	/** Top and bottom edges hidden inside a vertical merge, drawn where a page break cuts it. */
 	mergeEdges?: LayoutCellBorders;
+	/** The stronger of the two edges a merge hides between this row and the one above: its room. */
+	mergeRoomTop?: LayoutBorder;
 	verticalMerge?: 'restart' | 'continue';
 	/** Continuation carries just an unformatted source paragraph mark. */
 	bareMergeMark?: true;

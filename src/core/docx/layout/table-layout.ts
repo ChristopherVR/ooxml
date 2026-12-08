@@ -181,11 +181,13 @@ export function layoutRow(
 						: 0,
 				);
 	// Word sets the text of every cell below the row's widest top edge (measured, s18), counting
-	// the top a vertical merge hides: a continued cell keeps its authored edge's room.
+	// the top a vertical merge hides: a continued cell keeps the room of the stronger hidden edge.
 	const rowTopBorder = frameBorders
 		? Math.max(
 				0,
-				...row.cells.map((cell) => (cell.borders?.top ?? cell.mergeEdges?.top)?.widthPx ?? 0),
+				...row.cells.map(
+					(cell) => (cell.borders?.top ?? cell.mergeRoomTop ?? cell.mergeEdges?.top)?.widthPx ?? 0,
+				),
 			)
 		: 0;
 	const topBorder = rowMinHeight ? rowTopBorder : 0;

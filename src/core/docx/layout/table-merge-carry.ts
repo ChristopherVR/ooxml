@@ -51,14 +51,18 @@ export function cutMergedText(
 			const continues = rowContinues && index + count >= rows.length;
 			if (covered.length === count && !continues) return;
 			const last = covered.at(-1)!;
+			// Cut between two of its rows, the merge closes with its bottom border on this page,
+			// and Word keeps that border's width free below the last line it keeps here.
+			let closingBorderPx = 0;
 			if (covered.length < count) {
 				geometry.mergeRows = covered.length;
 				const edge = last.geometry?.find((item) => sameColumn(item, geometry.xPx));
 				if (edge?.mergeEdges?.bottom)
 					edge.borders = { ...edge.borders, bottom: edge.mergeEdges.bottom };
+				closingBorderPx = edge?.borders?.bottom?.widthPx ?? 0;
 			}
 			if (!boxes?.length) return;
-			const available = last.yPx + last.heightPx - row.yPx;
+			const available = last.yPx + last.heightPx - row.yPx - closingBorderPx;
 			const cut = keepNextParagraphs.size
 				? keepNextCellCut(boxes, keepNextParagraphs, available, {
 						fresh: atColumnTop && row.yPx === 0,
