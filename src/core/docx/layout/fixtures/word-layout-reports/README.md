@@ -216,16 +216,14 @@ lands on. To regenerate it, call `cyclicPictureDocument()` from
 `src/core/docx/pdf-export/__fixtures__/float-wrap-cycle.ts` and save the returned bytes.
 
 
-In Word 16.0.20625, the fixture exports to seven pages; the OOXML regression uses a stable
-test measurer and exports six. The default exporter also produced six locally. In Word,
-the 105 pt tall second screenshot is moved up to y = 82.5 pt, exactly at the 187.5 pt page
-edge. The default OOXML export leaves it at its authored y = 135.75 pt. Separate native
-controls moved a square-wrapped picture the same way, kept an unwrapped picture at its
-authored offset, and clamped a negative top-and-bottom offset to the top edge. The fixture
-proves wrap-cycle reflow, not complete Word PDF parity.
+Word 16.0.20625 exports seven pages. The PDF regression checks every numbered line and
+picture by page, plus the vertical positions (82.5 and 100.5 pt) of the two pictures moved
+against the 187.5 pt page's bottom edge. A shifted picture stays with its anchor rather
+than taking up space before that anchor from a previous pass. Word puts the final line on
+page seven without moving the preceding line with it: the picture itself forces the break.
 
 The first screenshot isolates a separate wrap error even when it is the only picture and fits
 on the page. Its top is 89.25 pt. The fifth exact 15 pt line would occupy 75 to 90 pt, so Word
 moves it below the picture. The exporter now uses the exact line height for this wrap check
 instead of the font's natural height. The PDF test checks the fifth line's 92.25 pt offset
-from the fourth. The full document still needs the page-edge placement correction above.
+from the fourth.

@@ -435,6 +435,17 @@ export class SectionFlow {
 			exclusions = exclusions ? [...exclusions, ...own] : own;
 		}
 		if (!exclusions) return plain;
+		if (exclusions.some((item) => item.bottomClamped)) {
+			const order = (this.blockIndexes ??= new Map(this.blocks.map((item, i) => [item.id, i])));
+			// An upward-shifted drawing from a later anchor must not push preceding text
+			// onto the next page based on the old page assignment.
+			exclusions = exclusions.filter(
+				(item) =>
+					!item.bottomClamped ||
+					item.anchorParagraphId === undefined ||
+					(order.get(item.anchorParagraphId) ?? -1) <= index,
+			);
+		}
 		const emptyMark =
 			!start && block.runs.every((run) => !run.text && !run.object && !run.breakAfter);
 		const markHeightPx = emptyMark ? plain.lines[0]?.heightPx : undefined;
@@ -476,14 +487,10 @@ export class SectionFlow {
 			...(markHeightPx && { emptyMarkHeightPx: markHeightPx }),
 		};
 		const around = exclusions;
-		const boxes = lineBoxesFor(
-			around,
-			topPx,
-			columnLeftPx,
-			width,
-			track,
-			!start && spacingBeforePx ? { id: block.id, beforePx: spacingBeforePx } : undefined,
-		);
+		const boxes = lineBoxesFor(around, topPx, columnLeftPx, width, track, {
+			id: block.id,
+			beforePx: start ? 0 : spacingBeforePx,
+		});
 		const tables = around.filter((item) => item.spaceAfterAbove);
 		const tableBoxes = lineBoxesFor(tables, topPx, columnLeftPx, width, track);
 		// The last line, with the spacing after, moves below the floating tables it would reach.

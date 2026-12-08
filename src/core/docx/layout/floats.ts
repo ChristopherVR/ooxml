@@ -287,13 +287,24 @@ export function placeInPageFrames(
 	return position;
 }
 
+export type FloatPlacement = ReturnType<typeof placeInFrames> & { bottomClamped?: true };
+
 /** Word can reduce a top-and-bottom float's offset when the object still fits below its anchor. */
 export function placeBodyFloat(
 	float: LayoutFloat,
 	frames: FloatFrames,
 	keepWrappingFloatsAboveBottomMargin: boolean,
-): ReturnType<typeof placeInFrames> {
+): FloatPlacement {
 	const position = placeInPageFrames(float, frames);
+	const pageBottom = frames.pageV.start + frames.pageV.size;
+	const bottomClamped =
+		float.relativeFromV === 'page' &&
+		float.wrap === 'topAndBottom' &&
+		float.contentType.startsWith('image/') &&
+		!float.behindText &&
+		position.heightPx <= frames.pageV.size &&
+		position.yPx + position.heightPx > pageBottom;
+	if (bottomClamped) position.yPx = pageBottom - position.heightPx;
 	const limit = frames.bottomMargin.start - position.heightPx;
 	if (
 		keepWrappingFloatsAboveBottomMargin &&
@@ -302,7 +313,7 @@ export function placeBodyFloat(
 		position.originYPx <= limit
 	)
 		position.yPx = Math.min(position.yPx, limit);
-	return position;
+	return bottomClamped ? { ...position, bottomClamped: true } : position;
 }
 
 /**
@@ -411,7 +422,7 @@ export function floatBox(
 	blockId: string,
 	float: LayoutFloat,
 	index: number,
-	position: ReturnType<typeof placeInFrames>,
+	position: FloatPlacement,
 	inCell = false,
 ): LayoutFloatBox {
 	const { widthPx, heightPx } = position;
@@ -438,6 +449,7 @@ export function floatBox(
 		...(drawing.textBoxLayout ? { textBoxLayout: drawing.textBoxLayout } : {}),
 		...(drawing.groupTextBoxes ? { groupTextBoxes: drawing.groupTextBoxes } : {}),
 		behindText: Boolean(float.behindText),
+		...(position.bottomClamped && { bottomClamped: true }),
 		...(float.wrap ? { wrap: float.wrap } : {}),
 		...(float.wrapText ? { wrapText: float.wrapText } : {}),
 		...(float.wrapSidesPx ? { wrapSidesPx: float.wrapSidesPx } : {}),

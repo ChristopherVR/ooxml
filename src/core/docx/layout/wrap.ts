@@ -17,6 +17,7 @@ export interface Exclusion {
 	heightPx: number;
 	/** Top-and-bottom wrapping keeps both sides empty. */
 	topAndBottom: boolean;
+	bottomClamped?: true;
 	/** Body paragraph that owns the drawing anchor, when known. */
 	anchorParagraphId?: string;
 	/** Drawing ordinal within its anchor paragraph; only available after placing body floats. */
@@ -140,6 +141,8 @@ export function wrapExclusions(
 				return {
 					...exclusion,
 					anchorFloatIndex: float.index,
+					...(float.bottomClamped &&
+						float.yPx + float.heightPx <= page.heightPx + 1e-6 && { bottomClamped: true }),
 					...(textBox && { textBox: true }),
 					...(textBox &&
 						!exclusion.contour &&
@@ -214,6 +217,7 @@ function sameExclusionList(
 			Math.round(x.widthPx) !== Math.round(y.widthPx) ||
 			Math.round(x.heightPx) !== Math.round(y.heightPx) ||
 			x.topAndBottom !== y.topAndBottom ||
+			x.bottomClamped !== y.bottomClamped ||
 			x.minSideWidthPx !== y.minSideWidthPx ||
 			x.fromTable !== y.fromTable ||
 			x.tableId !== y.tableId ||
@@ -381,6 +385,7 @@ export function lineBoxesFor(
 		let overlappingTables = 0;
 		let overlappingTextBoxes = 0;
 		let pageSpanningWrap = false;
+		let ownBottomClampedWrap = false;
 		const shared: { start: number; end: number }[] = [];
 		for (const exclusion of exclusions) {
 			const overlapsLine =
@@ -418,13 +423,16 @@ export function lineBoxesFor(
 					exclusion.anchorParagraphId !== paragraphSpacing.id &&
 					!exclusion.fromTextFrame &&
 					!exclusion.fromTable;
-				gapBeforePx = Math.max(
-					gapBeforePx,
+				const gap =
 					exclusion.yPx +
-						exclusion.heightPx -
-						top +
-						(preserveBefore ? paragraphSpacing.beforePx : 0),
-				);
+					exclusion.heightPx -
+					top +
+					(preserveBefore ? paragraphSpacing.beforePx : 0);
+				if (gap > gapBeforePx) {
+					gapBeforePx = gap;
+					ownBottomClampedWrap =
+						!!exclusion.bottomClamped && exclusion.anchorParagraphId === paragraphSpacing?.id;
+				}
 				continue;
 			}
 			const bothFit = exclusion.fromTable
@@ -473,6 +481,7 @@ export function lineBoxesFor(
 			rightInsetPx,
 			gapBeforePx,
 			...(pageSpanningWrap ? { pageSpanningWrap: true } : {}),
+			...(ownBottomClampedWrap ? { ownBottomClampedWrap: true } : {}),
 			...(single ? { hole: { startPx: single.start, endPx: single.end } } : {}),
 		};
 	};

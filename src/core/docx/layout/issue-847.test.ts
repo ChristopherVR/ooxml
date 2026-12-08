@@ -37,6 +37,20 @@ function figure(id: string, lines: number, offsetYPx: number, heightPx: number):
 	};
 }
 
+// Keep the convergence-only cases independent of physical page-edge placement.
+function marginFigure(
+	id: string,
+	lines: number,
+	offsetYPx: number,
+	heightPx: number,
+): LayoutParagraph {
+	const block = figure(id, lines, offsetYPx - page.marginTopPx, heightPx);
+	return {
+		...block,
+		floats: block.floats?.map((float) => ({ ...float, relativeFromV: 'margin' })) ?? [],
+	};
+}
+
 function document(preamble: boolean): LayoutDocumentInput {
 	const blocks = [
 		figure('first-figure', 3, 80, 110),
@@ -96,16 +110,16 @@ describe('page migrations during picture wrap reconciliation (#847)', () => {
 	});
 	function chainedMigrations(preamble = false): LayoutDocumentInput {
 		const blocks = [
-			figure('intro', 5, 77, 62),
-			figure('step-one', 5, 81, 93),
-			figure('step-two', 5, 142, 135),
-			figure('step-three', 3, 75, 86),
+			marginFigure('intro', 5, 77, 62),
+			marginFigure('step-one', 5, 81, 93),
+			marginFigure('step-two', 5, 142, 135),
+			marginFigure('step-three', 3, 75, 86),
 			{ ...paragraph('section-start', 3), pageBreakBefore: true },
-			figure('first-screenshot', 5, 194, 128),
-			figure('second-screenshot', 5, 183, 78),
+			marginFigure('first-screenshot', 5, 194, 128),
+			marginFigure('second-screenshot', 5, 183, 78),
 			paragraph('instructions', 2),
-			figure('third-screenshot', 3, 32, 130),
-			figure('fourth-screenshot', 3, 131, 45),
+			marginFigure('third-screenshot', 3, 32, 130),
+			marginFigure('fourth-screenshot', 3, 131, 45),
 		];
 		return {
 			sections: preamble
@@ -154,15 +168,15 @@ describe('page migrations during picture wrap reconciliation (#847)', () => {
 		['incremental', (input: LayoutDocumentInput) => layoutDocumentIncremental(input, measurer, {})],
 	])('limits a late two-cycle to its oscillating picture (%s)', (_name, layout) => {
 		const blocks = [
-			figure('intro', 3, 74, 85),
+			marginFigure('intro', 3, 74, 85),
 			paragraph('summary', 3),
 			paragraph('body', 5),
 			paragraph('transition', 2),
-			figure('first-shot', 5, 119, 84),
-			figure('second-shot', 1, 181, 140),
+			marginFigure('first-shot', 5, 119, 84),
+			marginFigure('second-shot', 1, 181, 140),
 			paragraph('steps', 6),
-			figure('third-shot', 2, 89, 101),
-			figure('alternating-shot', 6, 174, 116),
+			marginFigure('third-shot', 2, 89, 101),
+			marginFigure('alternating-shot', 6, 174, 116),
 		];
 		const result = layout({ sections: [{ page, blocks, break: 'nextPage' }] });
 		expect(result.pages).toHaveLength(6);

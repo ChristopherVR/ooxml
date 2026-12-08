@@ -195,6 +195,7 @@ export type LineBoxFn = (
 	rightInsetPx: number;
 	gapBeforePx: number;
 	pageSpanningWrap?: true;
+	ownBottomClampedWrap?: true;
 	/** A picture the line runs around: text fills the space before it, then the space after it. */
 	hole?: { startPx: number; endPx: number };
 };
@@ -342,6 +343,7 @@ function measureParagraph(
 		rightInsetPx: number;
 		gapBeforePx: number;
 		pageSpanningWrap?: true;
+		ownBottomClampedWrap?: true;
 		splitAt?: number;
 		hole?: { startPx: number; endPx: number };
 	}[] = [];
@@ -359,10 +361,12 @@ function measureParagraph(
 	const boxFor = (lineIndex: number) => {
 		if (!boxes[lineIndex]) {
 			let gap = 0;
+			let ownBottomClampedWrap = false;
 			let box = lineBox?.(runningY, guessHeight, lineIndex === 0);
 			// Skipping below one picture can reach another; settle within a few steps.
 			for (let step = 0; box && box.gapBeforePx > 0 && step < 8; step++) {
 				gap += box.gapBeforePx;
+				ownBottomClampedWrap ||= box.ownBottomClampedWrap === true;
 				box = lineBox!(runningY + gap, guessHeight, lineIndex === 0);
 			}
 			boxes[lineIndex] = {
@@ -370,6 +374,7 @@ function measureParagraph(
 				rightInsetPx: box?.rightInsetPx ?? 0,
 				gapBeforePx: gap,
 				...(box?.pageSpanningWrap ? { pageSpanningWrap: true } : {}),
+				...(ownBottomClampedWrap ? { ownBottomClampedWrap: true } : {}),
 				...(box?.hole ? { hole: box.hole } : {}),
 			};
 		}
@@ -693,6 +698,7 @@ function measureParagraph(
 				? { firstToken }
 				: { firstToken: firstToken.index, firstTokenOffset: firstToken.offset }),
 			...(gapBeforePx ? { gapBeforePx } : {}),
+			...(box.ownBottomClampedWrap ? { ownBottomClampedWrap: true } : {}),
 			...(extraBelowPx ? { extraBelowPx } : {}),
 		});
 		runningY += gapBeforePx + heightPx;

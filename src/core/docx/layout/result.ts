@@ -100,6 +100,8 @@ export interface LayoutLine {
 	baselinePx?: number;
 	/** Space skipped above this line to clear a picture wrapped top-and-bottom; `yPx` is below it. */
 	gapBeforePx?: number;
+	/** The gap clears a bottom-clamped picture belonging to this paragraph. */
+	ownBottomClampedWrap?: true;
 	/**
 	 * Multiple line spacing's extra space below the text, included in `heightPx`. Word lets it run
 	 * past the bottom margin on the last line of a page or column.
@@ -406,6 +408,8 @@ export function noteBoxes(blocks: LayoutBlockBox[]): {
 }
 
 export interface LayoutFloatBox {
+	/** The page bottom limited the authored vertical offset of this body picture. */
+	bottomClamped?: true;
 	/** `allowOverlap="0"`: Word keeps later drawings on the page clear of this one. */
 	allowOverlap?: false;
 	relativeHeight?: number;

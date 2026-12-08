@@ -261,6 +261,7 @@ export function placeParagraph(
 		let end = lineCursor;
 		let forced: 'page' | 'column' | undefined;
 		let movesPastWrapGap = false;
+		let breaksAtOwnBottomClampedWrap = false;
 		// A fresh layout computed its first line against this column's floats.
 		// Only a line reused from the previous column can carry a stale gap.
 		const keepLeadingGap = firstSegment || lineCursor === 0;
@@ -300,6 +301,10 @@ export function placeParagraph(
 					cursor.hasPrecedingBand ||
 					onlyWrapGapPastBottom)
 			) {
+				breaksAtOwnBottomClampedWrap =
+					line.ownBottomClampedWrap === true &&
+					gap > 0 &&
+					cumulative + height - gap + insetTop + insetBottom - overhang <= budget + 1e-6;
 				if (onlyWrapGapPastBottom && end === lineCursor) {
 					deferredPastWrapGap = true;
 					movesPastWrapGap = true;
@@ -354,7 +359,10 @@ export function placeParagraph(
 			placedCount = adjustForWidowOrphan(remainingLines, Math.max(0, remainingLines - 1), widow);
 		}
 		const splitsParagraph = !forced && (end < layout.lines.length || keepNextForcesSplit);
-		if (splitsParagraph && !keepNextForcesSplit)
+		// A line forced out by its own picture against the paper edge goes alone in Word.
+		const ownPictureForcesLastLine =
+			placedCount >= 2 && remainingLines - placedCount === 1 && breaksAtOwnBottomClampedWrap;
+		if (splitsParagraph && !keepNextForcesSplit && !ownPictureForcesLastLine)
 			placedCount = adjustForWidowOrphan(remainingLines, placedCount, widow);
 		// If widow/orphan control cannot fit on an empty track, try moving just the word
 		// instead of placing a hyphenated line through the oversized-line fallback.

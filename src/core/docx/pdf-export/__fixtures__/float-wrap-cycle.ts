@@ -1,6 +1,6 @@
 import { anchoredPicture, picturePackage } from '../../test-support/picture-package';
 
-/** A generated six-page DOCX with wrapping screenshots and no external media. */
+/** A generated DOCX with wrapping screenshots and no external media. */
 export function cyclicPictureDocument(): Promise<Uint8Array> {
 	const blocks = [
 		['Intro', 3, 74, 85],

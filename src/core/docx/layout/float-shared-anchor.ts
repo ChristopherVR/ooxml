@@ -1,5 +1,5 @@
 import { wordShapeExtentPx } from '../drawing-units';
-import { placeInFrames, type FloatFrames } from './floats';
+import { placeInFrames, type FloatFrames, type FloatPlacement } from './floats';
 import type { LayoutFloat } from './input';
 import { floatExclusion, lineBoxesFor, wrapsText } from './wrap';
 
@@ -7,7 +7,7 @@ export interface AnchoredFloat {
 	float: LayoutFloat;
 	index: number;
 	frames: FloatFrames;
-	position: ReturnType<typeof placeInFrames>;
+	position: FloatPlacement;
 }
 
 /** The text track beside the paragraph's own wrapping objects, before applying paragraph indents. */
