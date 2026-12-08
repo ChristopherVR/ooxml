@@ -1,0 +1,42 @@
+name: Dependency audit
+
+# Dependency review compares pull requests only. Audit the resolved npm versions too,
+# including changes pushed directly to main and advisories published after a merge.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'bun.lock'
+      - 'desktop/bun.lock'
+      - '.github/workflows/dependency-audit.yml'
+  schedule:
+    - cron: '13 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Audit npm dependencies (${{ matrix.lockfile }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lockfile: bun.lock
+            directory: .
+          - lockfile: desktop/bun.lock
+            directory: desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.4'
+      # Read the lockfile without installing dependencies or running lifecycle scripts.
+      - name: Check for high or critical advisories
+        working-directory: ${{ matrix.directory }}
+        run: bun audit --audit-level=high
