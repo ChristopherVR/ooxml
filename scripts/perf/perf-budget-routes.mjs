@@ -55,7 +55,7 @@ export function* scriptFiles(dir, skip = () => false) {
 }
 
 /** `node scripts/suite/preview-site.mjs` on a free port, serving `site`. */
-async function serve(site) {
+export async function serveSuite(site) {
 	const server = spawn(
 		process.execPath,
 		[join(ROOT, 'scripts/suite/preview-site.mjs'), '0', site],
@@ -124,7 +124,7 @@ export async function measureSuiteSite(site, { onRoute = () => {} } = {}) {
 	const sizes = { 'suite/all javascript': [...gzip.values()].reduce((a, b) => a + b, 0) };
 	// The workspace declares Playwright for its browser tests; the accessibility gates use Chromium.
 	const { chromium } = createRequire(join(ROOT, 'e2e/a11y/package.json'))('@playwright/test');
-	const server = await serve(site);
+	const server = await serveSuite(site);
 	const browser = await chromium.launch();
 	try {
 		for (const [name, route] of Object.entries(SUITE_ROUTES)) {
