@@ -1,14 +1,13 @@
 import { partNameKey } from './part-names';
 import type { ZipLimits } from './zip-limits';
 import { locateZipEndRecord } from './zip-end-record';
+import { decodeZipEntryName } from './zip-entry-name';
 import { readZipUint16, readZipUint32 } from './zip-field-readers';
 
 type ZipFailure = (code: string, message: string) => never;
 type HeaderLimits = Required<Pick<ZipLimits, 'maxEntries' | 'maxEntryBytes' | 'maxTotalBytes'>> & {
 	maxCompressionRatio?: number;
 };
-
-const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 export function decodeZipPath(path: string, fail: ZipFailure): string {
 	try {
@@ -97,7 +96,7 @@ export function inspectZipHeaders(
 				id === 0x7075 &&
 				(size < 5 ||
 					bytes[start] !== 1 ||
-					utf8.decode(bytes.subarray(start + 5, start + size)) !== name)
+					decodeZipEntryName(bytes, start + 5, start + size) !== name)
 			)
 				fail('ZIP_MISMATCH', 'Unicode path override differs from ZIP name');
 			start += size;
@@ -121,7 +120,7 @@ export function inspectZipHeaders(
 		if (compressed === 0xffffffff || size === 0xffffffff || local === 0xffffffff)
 			fail('UNSUPPORTED_ZIP', 'ZIP64 entries are unsupported');
 		bounds(offset + 46, nameLength + extraLength + commentLength);
-		const name = utf8.decode(bytes.subarray(offset + 46, offset + 46 + nameLength));
+		const name = decodeZipEntryName(bytes, offset + 46, offset + 46 + nameLength);
 		const directory = name.endsWith('/');
 		safeZipPath(name, directory, fail);
 		const key = decodeZipPath(name, fail).replace(/\/$/, '');
