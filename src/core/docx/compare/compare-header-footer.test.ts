@@ -102,7 +102,7 @@ it('compares header and footer text by section and slot even when part names dif
 	}
 });
 
-it('compares a shared part once and reports conflicting original pairings', async () => {
+it('compares an unambiguous shared part once', async () => {
 	const revised = await packageWithStories(
 		[['header', 'default', 3, 'New header']],
 		[['header', 'default', 3, 'New header']],
@@ -114,14 +114,74 @@ it('compares a shared part once and reports conflicting original pairings', asyn
 	const matched = await compareDocuments(shared, revised, COMPARE_OPTIONS);
 	expect(matched.summary).toMatchObject({ insertions: 1, deletions: 1 });
 	expect(matched.notCompared).not.toContain('headersAndFooters');
+});
+
+it('splits a changed shared plain story by the original part, preserving the other references', async () => {
+	const split = await packageWithStories(
+		[['header', 'default', 1, 'First header']],
+		[['header', 'default', 2, 'Second header']],
+		[['header', 'default', 2, 'Second header']],
+		[],
+	);
+	const shared = await packageWithStories(
+		[['header', 'default', 3, 'Updated header']],
+		[['header', 'default', 3, 'Updated header']],
+		[['header', 'default', 3, 'Updated header']],
+		[],
+	);
+	const result = await compareDocuments(split, shared, COMPARE_OPTIONS);
+	expect(result.notCompared).not.toContain('headersAndFooters');
+	expect(result.summary).toMatchObject({ insertions: 2, deletions: 2 });
+
+	for (const [resolve, expected] of [
+		[acceptAllRevisions, ['Updated header', 'Updated header']],
+		[rejectAllRevisions, ['First header', 'Second header']],
+	] as const) {
+		const loaded = await loadDocx(result.bytes);
+		const reopened = await loadDocx(await loaded.save(resolve(loaded.model)));
+		const [first, second, third, inherited] = reopened.model.sections!;
+		expect(texts(first!.headers!.default!.blocks)).toEqual([expected[0]]);
+		expect(texts(second!.headers!.default!.blocks)).toEqual([expected[1]]);
+		expect(texts(third!.headers!.default!.blocks)).toEqual([expected[1]]);
+		expect(first!.headers!.default!.partName).toBe('word/header3.xml');
+		expect(second!.headers!.default!.partName).not.toBe(first!.headers!.default!.partName);
+		expect(third!.headers!.default!.partName).toBe(second!.headers!.default!.partName);
+		expect(inherited!.headers?.default).toBeUndefined();
+		expect(listRevisions(reopened.model)).toEqual([]);
+	}
+});
+
+it('keeps an ambiguous shared story intact when either input has a relationship sidecar', async () => {
 	const split = await packageWithStories(
 		[['header', 'default', 1, 'Old header']],
 		[['header', 'default', 2, 'Other header']],
 	);
-	const ambiguous = await compareDocuments(split, revised, COMPARE_OPTIONS);
-	expect(ambiguous.notCompared).toContain('headersAndFooters');
-	expect(ambiguous.warnings).toEqual([expect.stringContaining('differently shared')]);
-	expect(listRevisions(ambiguous.model)).toEqual([]);
+	const shared = await packageWithStories(
+		[['header', 'default', 3, 'New header']],
+		[['header', 'default', 3, 'New header']],
+	);
+	for (const originalSidecar of [false, true]) {
+		const packageWithSidecar = await JSZip.loadAsync(originalSidecar ? split : shared);
+		const sidecarName = 'word/_rels/header' + (originalSidecar ? '2' : '3') + '.xml.rels';
+		const sidecar = '<Relationships xmlns="' + P + '"/>';
+		packageWithSidecar.file(sidecarName, sidecar);
+		const marked = await packageWithSidecar.generateAsync({ type: 'uint8array' });
+		const result = await compareDocuments(
+			originalSidecar ? marked : split,
+			originalSidecar ? shared : marked,
+			COMPARE_OPTIONS,
+		);
+		expect(result.notCompared).toContain('headersAndFooters');
+		expect(result.warnings).toEqual([expect.stringContaining('differently shared')]);
+		expect(listRevisions(result.model)).toEqual([]);
+		const [first, second] = result.model.sections!;
+		expect(first!.headers!.default!.partName).toBe('word/header3.xml');
+		expect(second!.headers!.default!.partName).toBe('word/header3.xml');
+		if (!originalSidecar)
+			expect(await (await JSZip.loadAsync(result.bytes)).file(sidecarName)!.async('string')).toBe(
+				sidecar,
+			);
+	}
 });
 
 it('leaves unmatched slots unchanged and reports the omission', async () => {

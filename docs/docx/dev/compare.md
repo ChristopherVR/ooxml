@@ -74,6 +74,9 @@ can leave an empty referenced part, as in Word. When an enabled slot in a later 
 switches between inherited and explicit plain text, comparison tracks the two effective stories
 in an independent part. As in Word, that section retains the explicit override after accepting
 or rejecting, while subsequent inheriting sections follow it. Unrelated slots keep their links.
+If several explicit slots share a plain revised part but used different parts before, the comparison
+makes one independently revisable copy per original story. Slots that shared the same story in both
+inputs stay shared. Conflicting parts that have their own relationships are kept as revised.
 
 Footnotes and endnotes pair at a unique position in unchanged paragraph text, even when Word
 renumbers the references. Other references and their available note text are shown as inserted
@@ -84,16 +87,16 @@ inside its text. The comparison does not match grouped, linked, WordArt, or comp
 
 `notCompared` lists parts that the comparison did not cover in full:
 
-| Part                  | What the result shows                                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `headersAndFooters`   | Unmatched slots, conflicting shared references and differing section counts stay as revised.                       |
-| `notes`               | References without note content to compare.                                                                        |
-| `comments`            | Comment edits are not tracked. Original comments anchored to deleted text are retained.                            |
-| `textBoxes`           | Unmatched or unsupported boxes, including linked and grouped stories, remain whole objects.                        |
-| `moves`               | Moves outside unique, wholly tracked body paragraphs remain delete and insert changes.                             |
-| `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored. |
-| `tableFormatting`     | Formatting disabled, or some grid, row, cell or table properties could not be restored safely.                     |
-| `sections`            | Formatting disabled, or unmatched boundaries and untracked page setup settings.                                    |
+| Part                  | What the result shows                                                                                                            |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `headersAndFooters`   | Unmatched slots, conflicting shared parts with relationships or non-plain content, and differing section counts stay as revised. |
+| `notes`               | References without note content to compare.                                                                                      |
+| `comments`            | Comment edits are not tracked. Original comments anchored to deleted text are retained.                                          |
+| `textBoxes`           | Unmatched or unsupported boxes, including linked and grouped stories, remain whole objects.                                      |
+| `moves`               | Moves outside unique, wholly tracked body paragraphs remain delete and insert changes.                                           |
+| `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored.               |
+| `tableFormatting`     | Formatting disabled, or some grid, row, cell or table properties could not be restored safely.                                   |
+| `sections`            | Formatting disabled, or unmatched boundaries and untracked page setup settings.                                                  |
 
 ## Checking against Word
 

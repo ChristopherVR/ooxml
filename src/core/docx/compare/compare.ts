@@ -98,18 +98,22 @@ export async function compareDocuments(
 	const originalAccepted = acceptForComparison(originalDocument.model, accepted);
 	const after = acceptForComparison(revisedDocument.model, accepted);
 	const notes = prepareNoteComparison(originalAccepted, after);
-	let partNames: ReadonlySet<string> | undefined;
-	const revisedPartNames = () => {
-		if (partNames) return partNames;
-		try {
-			const index = indexZipArchive(toBytes(revised));
-			return (partNames ??= index
-				? new Set(index.order.map((name) => name.toLowerCase()))
-				: undefined);
-		} catch {
-			return undefined;
-		}
+	const archivePartNames = (input: typeof revised) => {
+		let partNames: ReadonlySet<string> | undefined;
+		return () => {
+			if (partNames) return partNames;
+			try {
+				const index = indexZipArchive(toBytes(input));
+				return (partNames ??= index
+					? new Set(index.order.map((name) => name.toLowerCase()))
+					: undefined);
+			} catch {
+				return undefined;
+			}
+		};
 	};
+	const revisedPartNames = archivePartNames(revised);
+	const originalPartNames = archivePartNames(original);
 	const before = notes.normalized;
 	// The writer refuses to re-split a paragraph whose runs carry properties it cannot rebuild;
 	// such a paragraph is compared again shown inserted whole, which keeps its runs as they are.
@@ -153,6 +157,7 @@ export async function compareDocuments(
 			after.sections,
 			context,
 			revisedPartNames,
+			originalPartNames,
 			Boolean(before.evenAndOddHeaders && after.evenAndOddHeaders),
 		);
 		const sections = compareSections(before.sections, stories, blocks, context);

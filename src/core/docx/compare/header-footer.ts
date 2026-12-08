@@ -4,6 +4,8 @@ import { compareStory } from './story';
 import { isAtomicRun } from './tokens';
 
 const KINDS = ['headers', 'footers'] as const;
+type StoryKind = (typeof KINDS)[number];
+type StorySlot = keyof HeaderFooterSlots;
 const SLOTS = ['default', 'first', 'even'] as const satisfies readonly (keyof HeaderFooterSlots)[];
 
 const emptyStory = (context: CompareContext): Block[] => [
@@ -18,7 +20,10 @@ function plainStory(content: HeaderFooterContent): boolean {
 			!block.numbering &&
 			!block.bookmarks?.length &&
 			!block.contentControl &&
-			block.runs.every((run) => !isAtomicRun(run) && !run.style && !run.commentIds?.length),
+			block.runs.every(
+				(run) =>
+					!isAtomicRun(run) && !run.style && !run.link && !run.field && !run.commentIds?.length,
+			),
 	);
 }
 
@@ -41,53 +46,96 @@ function rememberStory(
 	}
 }
 
+interface StoryUse {
+	index: number;
+	kind: StoryKind;
+	slot: StorySlot;
+}
+
 interface StoryPair {
 	original: HeaderFooterContent | undefined;
 	revised: HeaderFooterContent;
-	ambiguous: boolean;
-	compareFromEmpty?: boolean;
+	compareFromEmpty: boolean;
+	uses: StoryUse[];
 }
 
-/** Match explicit section slots; a shared revised part cannot hold conflicting changes. */
+function hasRelationshipSidecar(part: string, names: ReadonlySet<string>): boolean {
+	const slash = part.lastIndexOf('/');
+	return names.has(
+		(part.slice(0, slash + 1) + '_rels/' + part.slice(slash + 1) + '.rels').toLowerCase(),
+	);
+}
+
+/** Match section slots, splitting a shared plain part only if the original stories disagree. */
 export function compareHeadersAndFooters(
 	original: SectionProperties[] | undefined,
 	revised: SectionProperties[] | undefined,
 	context: CompareContext,
 	partNames: () => ReadonlySet<string> | undefined,
+	originalPartNames: () => ReadonlySet<string> | undefined,
 	bothEven: boolean,
 ): { sections: SectionProperties[] | undefined; complete: boolean } {
 	const before = original ?? [];
 	const after = revised ?? [];
-	const pairs = new Map<string, StoryPair>();
-	const restored = new Map<number, Partial<Record<(typeof KINDS)[number], HeaderFooterSlots>>>();
-	const inheritedBefore: Record<(typeof KINDS)[number], HeaderFooterSlots> = {
+	const pairs = new Map<string, Map<string | null | undefined, StoryPair>>();
+	const restored = new Map<number, Partial<Record<StoryKind, HeaderFooterSlots>>>();
+	const inheritedBefore: Record<StoryKind, HeaderFooterSlots> = {
 		headers: {},
 		footers: {},
 	};
-	const inheritedAfter: Record<(typeof KINDS)[number], HeaderFooterSlots> = {
+	const inheritedAfter: Record<StoryKind, HeaderFooterSlots> = {
 		headers: {},
 		footers: {},
 	};
 	const canUseEmpty = before.length === 1 && after.length === 1;
 	let occupied: Set<string> | undefined;
-	const nextStoryName = (kind: (typeof KINDS)[number]) => {
+	const nextIndices = new Map<StoryKind, number>();
+	const nextStoryName = (kind: StoryKind) => {
 		if (!occupied) {
 			const names = partNames();
 			if (!names) return undefined;
 			occupied = new Set(names);
 		}
-		for (let n = 1; n <= occupied.size + 1; n++) {
+		const start = nextIndices.get(kind) ?? 1;
+		for (let n = start; n <= start + occupied.size; n++) {
 			const filename = (kind === 'headers' ? 'header' : 'footer') + 'Compare' + n + '.xml';
 			if (
 				!occupied.has(('word/' + filename).toLowerCase()) &&
 				!occupied.has(('word/_rels/' + filename + '.rels').toLowerCase())
 			) {
 				occupied.add(('word/' + filename).toLowerCase());
+				nextIndices.set(kind, n + 1);
 				return 'word/' + filename;
 			}
 		}
 		return undefined;
 	};
+	const restoreStory = ({ index, kind, slot }: StoryUse, story: HeaderFooterContent) => {
+		const byKind = restored.get(index) ?? {};
+		const slots = byKind[kind] ?? {};
+		rememberStory(slots, slot, story);
+		if (kind === 'headers') byKind.headers = slots;
+		else byKind.footers = slots;
+		restored.set(index, byKind);
+	};
+	const canSplit = (groups: StoryPair[], part: string, kind: StoryKind): boolean => {
+		const revisedNames = partNames();
+		const originalNames = originalPartNames();
+		return (
+			!!revisedNames &&
+			!!originalNames &&
+			!hasRelationshipSidecar(part, revisedNames) &&
+			plainStory(groups[0]!.revised) &&
+			groups.every(
+				({ original, uses }) =>
+					!!original?.partName &&
+					!hasRelationshipSidecar(original.partName, originalNames) &&
+					plainStory(original) &&
+					uses.every((use) => use.kind === kind),
+			)
+		);
+	};
+
 	let complete = true;
 	if (before.length !== after.length) {
 		const hasStories = [...before, ...after].some((section) =>
@@ -138,45 +186,56 @@ export function compareHeadersAndFooters(
 				if (!b && a?.partName && ((blankAllowed && plainStory(a)) || linkedB)) {
 					const partName = nextStoryName(kind);
 					if (partName) {
-						const byKind = restored.get(index) ?? {};
-						const slots = byKind[kind] ?? {};
-						slots[slot] = {
-							partName,
-							blocks: compareStory(a.blocks, linkedB?.blocks ?? emptyStory(context), context),
-						};
-						byKind[kind] = slots;
-						restored.set(index, byKind);
+						restoreStory(
+							{ index, kind, slot },
+							{
+								partName,
+								blocks: compareStory(a.blocks, linkedB?.blocks ?? emptyStory(context), context),
+							},
+						);
 						continue;
 					}
 				}
 				const source = a ?? linkedA;
 				if ((!source?.partName && !compareFromEmpty) || !b?.partName) complete = false;
 				if (!b?.partName) continue;
-				const pair = pairs.get(b.partName);
-				if (pair) {
-					if (
-						pair.original?.partName !== source?.partName ||
-						(pair.compareFromEmpty ?? false) !== compareFromEmpty
-					)
-						pair.ambiguous = true;
-				} else
-					pairs.set(b.partName, {
-						original: source,
-						revised: b,
-						ambiguous: false,
-						compareFromEmpty,
-					});
+				const groups = pairs.get(b.partName) ?? new Map();
+				const use = { index, kind, slot };
+				const key = source?.partName ?? (compareFromEmpty ? null : undefined);
+				const group = groups.get(key);
+				if (group) group.uses.push(use);
+				else groups.set(key, { original: source, revised: b, compareFromEmpty, uses: [use] });
+				pairs.set(b.partName, groups);
 			}
 	const compared = new Map<string, Block[]>();
-	for (const [partName, pair] of pairs) {
-		if ((!pair.original?.partName && !pair.compareFromEmpty) || pair.ambiguous) {
+	for (const [partName, bySource] of pairs) {
+		const groups = [...bySource.values()];
+		const first = groups[0]!;
+		if (!first.original?.partName && !first.compareFromEmpty) {
+			complete = false;
+			continue;
+		}
+		const kind = first.uses[0]!.kind;
+		if (groups.length > 1 && !canSplit(groups, partName, kind)) {
 			complete = false;
 			continue;
 		}
 		compared.set(
 			partName,
-			compareStory(pair.original?.blocks ?? emptyStory(context), pair.revised.blocks, context),
+			compareStory(first.original?.blocks ?? emptyStory(context), first.revised.blocks, context),
 		);
+		for (const pair of groups.slice(1)) {
+			const fresh = nextStoryName(kind);
+			if (!fresh || !pair.original) {
+				complete = false;
+				continue;
+			}
+			const story = {
+				partName: fresh,
+				blocks: compareStory(pair.original.blocks, pair.revised.blocks, context),
+			};
+			for (const use of pair.uses) restoreStory(use, story);
+		}
 	}
 	if (!complete)
 		context.warn(
