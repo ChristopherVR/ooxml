@@ -126,6 +126,37 @@ for (const { season, now, start, end, included } of [
 	});
 }
 
+test('calendar: an open agenda refreshes its Join button and expires a finished meeting', async ({
+	browser,
+}) => {
+	const context = await browser.newContext({ timezoneId: 'UTC' });
+	try {
+		const page = await context.newPage();
+		await page.clock.install({ time: new Date('2026-10-15T14:01:00Z') });
+		await page.goto('/?local=1&name=Ada&room=cal-agenda-live-clock');
+		await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+		await rail(page).getByRole('button', { name: 'Calendar', exact: true }).click();
+		await calendar(page).getByRole('button', { name: 'New meeting', exact: true }).click();
+		const dialog = page.getByRole('dialog', { name: 'New meeting', exact: true });
+		await dialog.getByRole('textbox', { name: 'Title', exact: true }).fill('Clock refresh');
+		await dialog.getByLabel('Start', { exact: true }).fill('2026-10-15T14:17');
+		await dialog.getByLabel('End', { exact: true }).fill('2026-10-15T14:47');
+		await dialog.getByRole('button', { name: 'Send', exact: true }).click();
+
+		const row = agenda(page).getByRole('button', { name: /^Clock refresh,/u });
+		const join = agenda(page).getByRole('button', { name: /join.*clock refresh/iu });
+		await expect(row).toBeVisible();
+		await expect(join).toHaveCount(0);
+
+		await page.clock.fastForward('02:00');
+		await expect(join).toBeVisible();
+		await page.clock.fastForward('45:00');
+		await expect(row).toHaveCount(0);
+	} finally {
+		await context.close();
+	}
+});
+
 test('calendar: week view, scheduling, details, join and .ics', async ({ browser }) => {
 	const room = `cal-${Date.now()}`;
 	const context = await browser.newContext({ acceptDownloads: true });

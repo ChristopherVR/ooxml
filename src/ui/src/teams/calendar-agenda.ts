@@ -14,6 +14,7 @@ import { icon } from './icons';
 import css from './calendar-agenda.css?raw';
 
 const HORIZON_DAYS = 14;
+const AGENDA_REFRESH_MS = 60_000;
 const JOIN_WINDOW_MS = 15 * 60_000;
 
 /**
@@ -32,12 +33,27 @@ export class OfficeUiCalendarAgenda extends TeamsElement {
 	declare meetings: MeetingView[];
 	declare zone: string;
 	declare now: number;
+	private refreshTimer: ReturnType<typeof setInterval> | undefined;
 
 	constructor() {
 		super();
 		this.meetings = [];
 		this.zone = localZone();
 		this.now = 0;
+	}
+
+	override connectedCallback(): void {
+		super.connectedCallback();
+		this.requestUpdate();
+		// The join window and agenda expiry depend on time even if the store is unchanged.
+		this.refreshTimer = setInterval(() => {
+			if (!this.now) this.requestUpdate();
+		}, AGENDA_REFRESH_MS);
+	}
+
+	override disconnectedCallback(): void {
+		clearInterval(this.refreshTimer);
+		super.disconnectedCallback();
 	}
 
 	protected override render() {
