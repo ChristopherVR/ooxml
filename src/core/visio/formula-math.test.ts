@@ -47,6 +47,23 @@ describe('ShapeSheet rounding, power, logarithm and inverse trigonometric functi
 		expect(analyzeVisioFormula('INTUP(Width/7IN)').unsupportedFunctions).toEqual([]);
 	});
 
+	it('rounds scalar multiples away from or toward zero as Visio does', () => {
+		expect(run('CEILING(-3.7)')).toEqual(scalar(-4));
+		expect(run('FLOOR(-3.7)')).toEqual(scalar(-3));
+		expect(run('CEILING(-3.7,-0.25)')).toEqual(scalar(-3.75));
+		expect(run('FLOOR(-3.7,-0.5)')).toEqual(scalar(-3.5));
+		expect(run('CEILING(200.00000005,100)')).toEqual(scalar(200));
+		expect(run('CEILING(200.0000002,100)')).toEqual(scalar(300));
+		expect(run('FLOOR(2.9999999999)')).toEqual(scalar(2));
+		expect(run('FLOOR(0.3,0.1)')).toEqual(scalar(0.2));
+		expect(run('CEILING(1e-9,-1)')).toEqual(scalar(0));
+		expect(run('CEILING(1,1e-9)')).toEqual(scalar(0));
+		expect(run('FLOOR(0,-1)')).toEqual(scalar(0));
+		expect(() => run('CEILING(2,-1)')).toThrow(/same sign/);
+		expect(() => run('FLOOR(-2,1)')).toThrow(/same sign/);
+		expect(() => run('CEILING(1,2,3)')).toThrow(/argument count/);
+	});
+
 	it('truncates scalar values to the requested decimal place as Visio does', () => {
 		expect(run('TRUNC(123.654,2)')).toEqual(scalar(123.65));
 		expect(run('TRUNC(-123.654,-1)')).toEqual(scalar(-120));

@@ -33,6 +33,21 @@ export function evaluateNumericFormulaFunction(
 		// https://learn.microsoft.com/en-us/office/client-developer/visio/ceiling-function
 		arity(1, 2);
 		const value = finiteFormulaValue(args[0]!);
+		const explicitStep = args[1];
+		if (value.unit === 'scalar' && (!explicitStep || explicitStep.unit === 'scalar')) {
+			const step = explicitStep ? finiteFormulaValue(explicitStep).value : Math.sign(value.value);
+			const epsilon = 1e-9;
+			if (Math.abs(value.value) <= epsilon || Math.abs(step) <= epsilon) return scalar(0);
+			if (Math.sign(step) !== Math.sign(value.value))
+				return formulaFailure(
+					'value',
+					`${name} requires the number and multiple to have the same sign`,
+				);
+			const quotient = value.value / step;
+			// Native CEILING admits a near-integer quotient; FLOOR truncates without snapping.
+			const count = name === 'CEILING' ? Math.ceil(quotient - epsilon) : Math.floor(quotient);
+			return finiteFormulaValue(scalar(count === 0 ? 0 : count * step));
+		}
 		const step = args[1] ? finiteFormulaValue(args[1]) : { value: 1, unit: 'scalar' as const };
 		if (step.unit !== 'scalar' && step.unit !== value.unit && value.unit !== 'scalar')
 			return formulaFailure('unit', `Invalid ${name} multiple`);

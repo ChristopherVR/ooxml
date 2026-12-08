@@ -1,5 +1,18 @@
 # Visio capability ledger
 
+## Scalar ShapeSheet CEILING and FLOOR
+
+`CEILING` rounds away from zero and `FLOOR` rounds toward zero. With no
+multiple supplied, both accept negative numbers and round to an integer.
+With an explicit nonzero multiple, both require matching signs. Visio 16
+treats scalar magnitudes up to one billionth as zero. `CEILING` tolerates a
+quotient just above an integer; `FLOOR` uses the quotient as calculated.
+A resize and reopen check verifies that ShapeSheet formulas remain intact
+while their results update. This comparison does not cover unit-bearing arguments.
+
+See [Visio CEILING](https://learn.microsoft.com/en-us/office/client-developer/visio/ceiling-function)
+and [Visio FLOOR](https://learn.microsoft.com/en-us/office/client-developer/visio/floor-function).
+
 ## Scalar ShapeSheet INTUP recalculation
 
 `INTUP(number)` rounds scalar inputs toward positive infinity. Visio 16 treated

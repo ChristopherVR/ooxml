@@ -118,6 +118,27 @@ describe('numeric formula cache transactions', () => {
 		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('1');
 	});
 
+	it('updates scalar CEILING and FLOOR caches while keeping their formulas', async () => {
+		const up = 'CEILING(Width/7IN,0.25)';
+		const down = 'FLOOR(-Width/7IN,-0.25)';
+		const negative = 'CEILING(-Width/7IN)';
+		const original = await source(
+			'',
+			user('Up', 0.5, up) + user('Down', -0.25, down) + user('Negative', -1, negative),
+		);
+		const resized = await editVsdx(original, [{ ...resize, width: 8 }]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		const resizedCaches = (await caches(resized.bytes)).formulas;
+		expect(resizedCaches.get(up)).toBe('1.25');
+		expect(resizedCaches.get(down)).toBe('-1');
+		expect(resizedCaches.get(negative)).toBe('-2');
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const restoredCaches = (await caches(restored.bytes)).formulas;
+		expect(restoredCaches.get(up)).toBe('0.5');
+		expect(restoredCaches.get(down)).toBe('-0.25');
+		expect(restoredCaches.get(negative)).toBe('-1');
+	});
+
 	it('refreshes the two-argument TRUNC cache when its scalar input changes', async () => {
 		const formula = 'TRUNC(Width/7IN,2)';
 		const original = await source('', user('Fraction', 0.42, formula));
