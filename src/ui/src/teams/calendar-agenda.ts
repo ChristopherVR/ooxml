@@ -1,8 +1,8 @@
 import { html } from 'lit';
 import {
-	DAY_MS,
 	type MeetingView,
 	type Occurrence,
+	addDays,
 	dayKey,
 	localZone,
 	occurrencesBetween,
@@ -43,10 +43,9 @@ export class OfficeUiCalendarAgenda extends TeamsElement {
 	protected override render() {
 		const now = this.now || Date.now();
 		const from = startOfDay(now, this.zone);
+		const to = addDays(from, HORIZON_DAYS, this.zone);
 		const rows = this.meetings
-			.flatMap((m) =>
-				occurrencesBetween(m, from, from + HORIZON_DAYS * DAY_MS).map((o) => ({ o, m })),
-			)
+			.flatMap((m) => occurrencesBetween(m, from, to).map((o) => ({ o, m })))
 			.filter(({ o }) => o.end > now)
 			.sort((a, b) => a.o.start - b.o.start);
 		const groups = new Map<string, { label: string; rows: typeof rows }>();

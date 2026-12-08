@@ -90,6 +90,42 @@ test('calendar: toolbar schedules on the date being viewed', async ({ browser })
 	await context.close();
 });
 
+for (const { season, now, start, end, included } of [
+	{
+		season: 'spring forward',
+		now: '2026-03-01T17:00:00Z',
+		start: '2026-03-15T00:30',
+		end: '2026-03-15T00:50',
+		included: false,
+	},
+	{
+		season: 'fall back',
+		now: '2026-10-25T16:00:00Z',
+		start: '2026-11-07T23:15',
+		end: '2026-11-07T23:45',
+		included: true,
+	},
+]) {
+	test(`calendar: agenda uses local dates across ${season}`, async ({ browser }) => {
+		const context = await browser.newContext({ timezoneId: 'America/New_York' });
+		const page = await open(context, 'Ada', 'cal-agenda-dst', true);
+		await page.clock.setFixedTime(new Date(now));
+		await rail(page).getByRole('button', { name: 'Calendar', exact: true }).click();
+		await calendar(page).getByRole('button', { name: 'New meeting', exact: true }).click();
+		const dialog = page.getByRole('dialog', { name: 'New meeting', exact: true });
+		await dialog.getByRole('textbox', { name: 'Title', exact: true }).fill('Agenda boundary');
+		await dialog.getByLabel('Start', { exact: true }).fill(start);
+		await dialog.getByLabel('End', { exact: true }).fill(end);
+		await dialog.getByRole('button', { name: 'Send', exact: true }).click();
+		await expect(dialog).toBeHidden();
+		await expect.poll(() => count(page, 'meetings')).toBe(1);
+		await expect(agenda(page).getByRole('button', { name: /^Agenda boundary,/u })).toHaveCount(
+			included ? 1 : 0,
+		);
+		await context.close();
+	});
+}
+
 test('calendar: week view, scheduling, details, join and .ics', async ({ browser }) => {
 	const room = `cal-${Date.now()}`;
 	const context = await browser.newContext({ acceptDownloads: true });
