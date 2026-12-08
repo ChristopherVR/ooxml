@@ -39,8 +39,8 @@ def scan(value):
     flags = set()
     if COMMAND_PIPE.search(value):
         flags.add("M01")
+    # The field cap above also bounds the work on a single long line.
     for line in value.splitlines():
-        line = line[:2048]
         if NETWORK_URI.search(line) and PS_FETCH.search(line) and PS_EVAL.search(line):
             flags.add("M04")
         if ENCODED_SHELL.search(line) or (NETWORK_URI.search(line) and NATIVE_TRANSFER.search(line)):
@@ -174,6 +174,10 @@ def review_window(repo, token, fetch=review_page):
 
 def render_review_window(reports, scanned, skipped, truncated):
     status = "Review recommended" if reports else "No matching indicators"
+    if skipped or truncated:
+        if not reports:
+            status += " in scanned text"
+        status += " (scan incomplete)"
     lines = ["## Recent inline review malware indicators", "", f"**{status}**.",
              f"Scanned {scanned} inline review comments; "
              f"skipped {skipped} with invalid metadata; truncated {truncated}."]

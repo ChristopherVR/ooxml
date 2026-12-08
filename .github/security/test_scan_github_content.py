@@ -95,6 +95,29 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(fetch.call_args_list, [
             mock.call("example/demo", 1, "fixture-token"), mock.call("example/demo", 2, "fixture-token")])
 
+
+    def test_discussion_indicators_after_long_inline_prose(self):
+        text = "Documentation notes. " * 115 + "The PowerShell docs describe the flag -EncodedCommand in a list."
+        self.assertLess(len(text), scanner.MAX_TEXT)
+        payload = {"action": "opened", "issue": {"number": 123, "body": text}}
+        link, ids, truncated = scanner.inspect("issues", payload, "example/demo")
+        self.assertEqual(link, "https://github.com/example/demo/issues/123")
+        self.assertEqual(ids, ["M05"])
+        self.assertFalse(truncated)
+        self.assertNotIn("Documentation notes", scanner.render(link, ids, truncated))
+
+    def test_inline_review_reports_incomplete_coverage(self):
+        path = "https://api.github.com/repos/example/demo/pulls/123"
+        comments = [
+            {"id": 1, "pull_request_url": path, "body": "Documentation notes."},
+            {"id": 2, "pull_request_url": path, "body": "x" * (scanner.MAX_TEXT + 1)},
+            {"id": 3, "pull_request_url": path},
+        ]
+        result = scanner.review_window("example/demo", "fixture-token", fetch=mock.Mock(return_value=comments))
+        self.assertEqual(result, ([], 2, 1, 1))
+        summary = scanner.render_review_window(*result)
+        self.assertIn("No matching indicators in scanned text (scan incomplete)", summary)
+        self.assertIn("skipped 1 with invalid metadata; truncated 1", summary)
     def test_review_api_does_not_follow_redirects(self):
         conn = mock.Mock()
         conn.getresponse.return_value.status = 302
