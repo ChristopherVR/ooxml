@@ -52,7 +52,15 @@ export function wrapSvgBackgroundImage(
 	const fallback = () => renderImage(width, height, false);
 	if (tileScaleX !== undefined || tileScaleY !== undefined) return fallback();
 	if ([fillRectLeft, fillRectTop, fillRectRight, fillRectBottom].every((edge) => edge === 0)) {
-		return wrapSvgImageCrop(frame, (cropped) => renderImage(width, height, cropped));
+		const explicitStretch = [
+			frame.fillRectLeft,
+			frame.fillRectTop,
+			frame.fillRectRight,
+			frame.fillRectBottom,
+		].some((edge) => edge !== undefined);
+		return wrapSvgImageCrop(frame, (cropped) =>
+			renderImage(width, height, cropped || explicitStretch),
+		);
 	}
 
 	const x = width * fillRectLeft;

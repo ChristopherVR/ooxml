@@ -114,12 +114,30 @@ describe('SVG picture source crop', () => {
 		},
 	);
 	it.each([
-		{ fill: '', crop: true, left: 0, top: 0, w: 1, h: 1 },
-		{ fill: ' l="25000" t="25000" r="25000"', crop: true, left: 0.25, top: 0.25, w: 0.5, h: 0.75 },
-		{ fill: ' l="-25000" t="25000"', crop: false, left: -0.25, top: 0.25, w: 1.25, h: 0.75 },
+		{ fill: '', crop: true, left: 0, top: 0, w: 1, h: 1, stretch: true },
+		{ fill: '', crop: false, left: 0, top: 0, w: 1, h: 1, stretch: true },
+		{ fill: '', crop: false, left: 0, top: 0, w: 1, h: 1, stretch: false },
+		{
+			fill: ' l="25000" t="25000" r="25000"',
+			crop: true,
+			left: 0.25,
+			top: 0.25,
+			w: 0.5,
+			h: 0.75,
+			stretch: true,
+		},
+		{
+			fill: ' l="-25000" t="25000"',
+			crop: false,
+			left: -0.25,
+			top: 0.25,
+			w: 1.25,
+			h: 0.75,
+			stretch: true,
+		},
 	])(
-		'maps authored background source and destination bounds in public SVG output ($fill)',
-		async ({ fill, crop, left, top, w, h }) => {
+		'maps authored background source and destination bounds in public SVG output ($fill $crop $stretch)',
+		async ({ fill, crop, left, top, w, h, stretch }) => {
 			const seed = await PresentationBuilder.create();
 			seed.data.slides.push(seed.createSlide('Blank').build());
 			const zip = await JSZip.loadAsync(await seed.handler.save(seed.data.slides));
@@ -128,9 +146,10 @@ describe('SVG picture source crop', () => {
 			const slide = await must(zip.file(path)).async('string');
 			const rels = await must(zip.file(relsPath)).async('string');
 			const types = await must(zip.file('[Content_Types].xml')).async('string');
+			const placement = stretch ? `<a:stretch><a:fillRect${fill}/></a:stretch>` : '';
 			const background =
 				'<p:bg><p:bgPr><a:blipFill><a:blip r:embed="rIdTestBackground"><a:alphaModFix amt="60000"/></a:blip>' +
-				`${crop ? '<a:srcRect r="50000"/>' : ''}<a:stretch><a:fillRect${fill}/></a:stretch></a:blipFill></p:bgPr></p:bg>`;
+				`${crop ? '<a:srcRect r="50000"/>' : ''}${placement}</a:blipFill></p:bgPr></p:bg>`;
 			const withoutBackground = slide.replace(/<p:bg>[\s\S]*?<\/p:bg>/u, '');
 			zip.file(path, withoutBackground.replace(/<p:cSld([^>]*)>/u, `<p:cSld$1>${background}`));
 			zip.file(
@@ -148,7 +167,7 @@ describe('SVG picture source crop', () => {
 			}
 			zip.file(
 				'ppt/media/test-background.png',
-				encodePng(2, 1, Uint8Array.of(255, 0, 0, 0, 0, 255)),
+				encodePng(3, 1, Uint8Array.of(255, 0, 0, 0, 255, 0, 0, 0, 255)),
 			);
 
 			const { svgs } = await handleExportSvg(await zip.generateAsync({ type: 'uint8array' }));
@@ -165,8 +184,8 @@ describe('SVG picture source crop', () => {
 			}
 			if (crop) expect(svg).toContain(`viewBox="0 0 ${destWidth / 2} ${destHeight}"`);
 			expect(svg).toContain(`<image width="${destWidth}" height="${destHeight}"`);
-			expect(svg).toMatch(
-				/<image[^>]*opacity="0\.6"[^>]*preserveAspectRatio="none"[^>]*href="data:image\/png;base64,/u,
+			expect(svg).toContain(
+				`opacity="0.6" preserveAspectRatio="${stretch ? 'none' : 'xMidYMid slice'}" href="data:image/png;base64,`,
 			);
 		},
 	);

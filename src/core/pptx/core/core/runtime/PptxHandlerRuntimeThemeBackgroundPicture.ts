@@ -40,6 +40,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const properties: PptxImageProperties = {
 			...this.readImageCropFromBlipFill(blipFill),
 		};
+		// An explicit stretch with no insets still stretches to the full slide.
+		// Keep its zero bounds distinct from a fill mode that was not authored.
+		if (xmlHasChild(blipFill, 'a:stretch')) {
+			properties.fillRectLeft ??= 0;
+			properties.fillRectTop ??= 0;
+			properties.fillRectRight ??= 0;
+			properties.fillRectBottom ??= 0;
+		}
 		const imageEffects = this.extractImageEffects(blip);
 		if (imageEffects) {
 			properties.imageEffects = imageEffects;
