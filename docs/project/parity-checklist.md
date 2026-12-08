@@ -754,7 +754,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       on a sheet with active criteria. Delete Cells shifted left preserves active criteria and hidden
       rows, removes the filter if its full header is deleted, and moves an arrows-only filter only
       when all its cells move together (measured). Right shifts with just the filter arrows and
-      some table filter shifts still differ; a column inserted
+      some table filter shifts still differ. Excel 16 allows horizontal cell shifts entirely left of a
+      table when the selection includes all table rows, including with active filters. A column inserted
       into a table by Insert cells is named `Column1` where Excel named it after an old header in
       the recording; deleting every data row of a table keeps a one-row table in Excel, not here;
       a rule whose bounding-box anchor lies in none of its ranges (Excel splits off the deleted

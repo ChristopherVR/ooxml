@@ -3,7 +3,8 @@
 // (`__fixtures__/excel-structural-shifts.json`):
 // - a merged range crossing the band's edge is unmerged (Excel asks first);
 // - a table the shift reaches is moved only when the band spans exactly its columns (rows), or,
-//   for a delete, lies inside them (the table then shrinks); anything else is refused.
+//   for a delete, lies inside them (the table then shrinks). A horizontal band that starts
+//   and edits wholly to the left can also move every table row together, as in Excel 16.
 import { MAX_COL, MAX_ROW, type CellRange, rangesIntersect } from '../address';
 import type { Table, Worksheet } from '../model';
 import { type AxisShift, cellRange } from './range-math';
@@ -59,6 +60,14 @@ export function tableReach(table: Table, shift: AxisShift, band: Band): TableRea
 	const other = shift.axis === 'row' ? 'col' : 'row';
 	const { start, end } = table.range;
 	if (band.lo === start[other] && band.hi === end[other]) return 'whole';
+	// A horizontal edit wholly to the left may move a table without cutting any of its rows.
+	if (
+		shift.axis === 'col' &&
+		band.lo <= start.row &&
+		band.hi >= end.row &&
+		(shift.count > 0 ? shift.at < start.col : shift.at - shift.count <= start.col)
+	)
+		return 'whole';
 	// A delete lying within the table's data rows (columns); one starting above the data or
 	// reaching past the table's last row (column) is refused (Excel would move cells below it).
 	if (

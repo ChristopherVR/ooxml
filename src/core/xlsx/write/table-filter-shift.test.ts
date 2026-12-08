@@ -195,3 +195,42 @@ describe('partial cell shifts on a filtered table', () => {
 		expect(getCell(sheet, 2, 2)?.value).toBe(20);
 	});
 });
+
+describe('horizontal cell shifts to the left of a table', () => {
+	// Desktop Excel keeps the table and its filters intact when the selection spans
+	// all table rows, even when it also contains rows above or below the table.
+	it.each(['right', 'left'] as const)(
+		'moves the complete filtered table on shift %s',
+		async (direction) => {
+			const wb = await filteredTable();
+			const s = createEditSession(wb);
+			s.insertRows(0, 0, 1);
+			s.insertColumns(0, 0, 1);
+			const range = parseRange('A1:A5')!;
+			const sheet = wb.sheets[0]!;
+			expect(bandShiftAllowed(sheet, range, direction)).toBe(true);
+			if (direction === 'right') s.insertCellsShift(0, range, direction);
+			else s.deleteCellsShift(0, range, direction);
+
+			const again = await loadXlsx(await saveXlsx(wb));
+			const result = again.sheets[0]!;
+			const right = direction === 'right';
+			expect(result.tables[0]?.range).toEqual(parseRange(right ? 'C2:E4' : 'A2:C4'));
+			expect(getCell(result, 2, right ? 4 : 2)?.value).toBe(20);
+			expect(filterIds(await tableXml(again))).toEqual([2]);
+			expect(s.undo()).toBe(true);
+			expect(sheet.tables[0]?.range).toEqual(parseRange('B2:D4'));
+		},
+	);
+
+	it('still refuses shifts that reach only some table rows or delete a table column', async () => {
+		const wb = await filteredTable();
+		const s = createEditSession(wb);
+		s.insertRows(0, 0, 1);
+		s.insertColumns(0, 0, 1);
+		const sheet = wb.sheets[0]!;
+		for (const direction of ['right', 'left'] as const)
+			expect(bandShiftAllowed(sheet, parseRange('A3:A5')!, direction)).toBe(false);
+		expect(bandShiftAllowed(sheet, parseRange('A1:B5')!, 'left')).toBe(false);
+	});
+});
