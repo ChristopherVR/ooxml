@@ -18,6 +18,8 @@ parity. It implements:
 - files shared in the conversation as links, with Word, Excel, PowerPoint and Visio files
   recognised by name.
 
+Selecting a message search result opens its conversation and focuses the matching post or reply.
+
 It does **not** implement recording, background blur, live captions, push or email notifications
 (notifications work only while the app is open), invitations outside the workspace or RSVP.
 

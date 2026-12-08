@@ -104,3 +104,52 @@ test('keeps an edited workbook mounted when compact navigation is cancelled', as
 	await expect(list).toBeVisible();
 	await expect(formula).not.toBeVisible();
 });
+
+test('continues to an exact search result after discarding workbook edits', async ({ page }) => {
+	test.setTimeout(90_000);
+	const bytes = await readFile(
+		new URL('../../src/core/xlsx/__fixtures__/openpyxl-features.xlsx', import.meta.url),
+	);
+	await page.route('https://files.test/Budget.xlsx', (route) =>
+		route.fulfill({
+			body: bytes,
+			contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+		}),
+	);
+	await seedChannels(page);
+	await page.setViewportSize({ width: 1366, height: 900 });
+	await page.locator('teams-app').evaluate((element) => {
+		const app = element as TeamsApp;
+		const client = app.client!;
+		const design = client.getState().channels.find(({ name }) => name === 'Design')!;
+		client.workspace.chat.post(design.id, { text: 'Design discussion for Tuesday' });
+		app.previewContent({
+			attachment: { name: 'Budget.xlsx', kind: 'xlsx', url: 'https://files.test/Budget.xlsx' },
+			url: 'https://files.test/Budget.xlsx',
+		});
+	});
+	await page.getByRole('button', { name: 'Edit workbook', exact: true }).click({ timeout: 60_000 });
+	const formula = page.getByRole('textbox', { name: 'Formula Bar', exact: true });
+	await formula.click();
+	await formula.press('ControlOrMeta+A');
+	await formula.pressSequentially('Unsaved budget');
+	await formula.press('Enter');
+	const nameBox = page.getByRole('combobox', { name: 'Name Box', exact: true });
+	await nameBox.fill('A1');
+	await nameBox.press('Enter');
+
+	const search = page.getByRole('searchbox', { name: 'Search messages', exact: true });
+	await search.fill('Design discussion');
+	const hit = page.getByRole('listbox', { name: 'Search results' }).getByRole('button');
+	await hit.click();
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+	await expect(formula).toHaveValue('Unsaved budget');
+	await hit.click();
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Discard', exact: true }).click();
+	await expect(page.getByRole('heading', { name: '# Design', exact: true })).toBeVisible();
+	const thread = page.getByRole('complementary', { name: 'Thread', exact: true });
+	const match = thread.locator('[data-message-id]', { hasText: 'Design discussion for Tuesday' });
+	await expect(match).toBeFocused();
+	await expect(match).toHaveAttribute('data-highlight', 'true');
+	await expect(formula).not.toBeVisible();
+});

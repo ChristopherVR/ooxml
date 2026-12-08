@@ -616,8 +616,8 @@ export class TeamsApp extends TeamsLitElement {
 		this.rail = this.teams.state?.chats.some((c) => c.id === target) ? 'chat' : 'teams';
 	}
 
-	private selectChannel(id: string): boolean {
-		if (!this.closePreview(() => this.selectChannel(id))) return false;
+	private selectChannel(id: string, retry: () => void = () => this.selectChannel(id)): boolean {
+		if (!this.closePreview(retry)) return false;
 		this.settingsOpen = false;
 		this.addingTab = false;
 		this.creatingChannel = false;
@@ -860,12 +860,7 @@ export class TeamsApp extends TeamsLitElement {
 														html`<li>
 															<button
 																type="button"
-																@click=${() => {
-																	if (this.selectChannel(h.channelId)) {
-																		this.teams.client?.search('');
-																		void this.openThread(h.message.id);
-																	}
-																}}
+																@click=${() => void this.openSearchHit(h.channelId, h.message.id)}
 															>
 																<strong>${h.message.authorName}</strong>
 																<span class="in"
@@ -1369,24 +1364,37 @@ export class TeamsApp extends TeamsLitElement {
 		this.creatingChannel = false;
 	}
 
-	/** Scroll a message into view and highlight it, opening its thread when it is a reply. */
-	private async revealMessage(id: string): Promise<void> {
+	private async openSearchHit(channelId: string, id: string): Promise<void> {
+		if (!this.selectChannel(channelId, () => void this.openSearchHit(channelId, id))) return;
+		// The client publishes the new channel state on the next microtask.
+		await Promise.resolve();
+		if (this.teams.state?.selectedChannelId === channelId) await this.revealMessage(id, true);
+	}
+
+	/** Scroll a message into view and highlight it, opening its thread when needed. */
+	private async revealMessage(id: string, openRootThread = false): Promise<void> {
 		const message = this.teams.state?.messages.find((m) => m.id === id);
 		if (!message) return;
-		if (message.replyTo) await this.openThread(id);
-		await this.updateComplete;
-		const lists = [...this.renderRoot.querySelectorAll<LitElement>('office-ui-chat-list')];
-		await Promise.all(lists.map((list) => list.updateComplete));
-		const row = lists
-			.flatMap((list) => [
-				...(list.shadowRoot?.querySelectorAll<HTMLElement>('[data-message-id]') ?? []),
-			])
-			.find((element) => element.dataset.messageId === id);
-		row?.scrollIntoView({ block: 'center' });
-		row?.focus();
+		const useThread = Boolean(message.replyTo) || openRootThread;
+		if (useThread) await this.openThread(id);
+		if (this.teams.state?.selectedChannelId !== message.channelId) return;
 		this.highlightId = id;
 		clearTimeout(this.highlightTimer);
 		this.highlightTimer = setTimeout(() => (this.highlightId = ''), 2500);
+		await this.updateComplete;
+		const lists = this.renderRoot.querySelectorAll<LitElement>(
+			useThread ? '.thread-pane office-ui-chat-list' : 'office-ui-chat-list',
+		);
+		await Promise.all([...lists].map((list) => list.updateComplete));
+		for (const list of lists) {
+			const row = [
+				...(list.shadowRoot?.querySelectorAll<HTMLElement>('[data-message-id]') ?? []),
+			].find((element) => element.dataset.messageId === id);
+			if (!row) continue;
+			row.focus({ preventScroll: true });
+			row.scrollIntoView({ block: 'center' });
+			break;
+		}
 	}
 
 	/** Open an Activity item: its channel or thread, scrolled to the message, and mark it read. */
