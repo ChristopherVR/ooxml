@@ -814,6 +814,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			this.annotations.sync(this.presenterSnapshot);
 			if (previous.presenting && !state.presenting) {
 				void this.annotations.finish();
+				this.closePresenterView();
 			}
 			// The console paints its own copy of the current slide, the next-slide
 			// preview and the notes, none of which the stage renderer touches.
@@ -1806,10 +1807,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			toggleAudience: () =>
 				this.isAudienceWindowOpen() ? this.closeAudienceWindow() : this.openAudienceWindow(),
 			swapDisplays: () => this.swapPresenterDisplays(),
-			end: () => {
-				this.closeAudienceWindow();
-				void this.exitPresentation();
-			},
+			end: () => void this.exitPresentation(),
 		};
 	}
 
@@ -1856,16 +1854,23 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	 */
 	togglePresenterView(): void {
 		if (this.presenterView) {
-			this.closeAudienceWindow();
-			this.presenterView.dispose();
-			this.presenterView = null;
-			this.presenterCaptions?.dispose();
-			this.presenterCaptions = null;
-			this.markPresenterConsoleOpen(false);
-			this.syncPresentationToolbar();
+			this.closePresenterView();
 			return;
 		}
 		this.openPresenterView();
+		this.syncPresentationToolbar();
+	}
+
+	private closePresenterView(): void {
+		if (!this.presenterView) {
+			return;
+		}
+		this.presenterView.dispose();
+		this.presenterView = null;
+		this.closeAudienceWindow();
+		this.presenterCaptions?.dispose();
+		this.presenterCaptions = null;
+		this.markPresenterConsoleOpen(false);
 		this.syncPresentationToolbar();
 	}
 

@@ -379,3 +379,21 @@ test.describe('cross-binding presenter view', () => {
 		},
 	);
 });
+
+for (const exit of ['leaving fullscreen', 'End Show'] as const) {
+	test(`presenter console closes when the show ends via ${exit}`, async ({ page, baseURL }) => {
+		await openPresenterView(page, baseURL!, ONE_SLIDE_DECK);
+		const end = page.locator('[data-pptx-presenter-control="end"]');
+		await expect(end).toBeVisible();
+
+		if (exit === 'leaving fullscreen') {
+			// Playwright's keyboard does not send Escape to the browser's own fullscreen chrome.
+			await page.evaluate(() => document.exitFullscreen());
+		} else {
+			await end.click();
+		}
+
+		await expect(page.locator('[data-pptx-presenting]')).toHaveCount(0);
+		await expect(end).toHaveCount(0);
+	});
+}
