@@ -474,11 +474,19 @@ export class SectionFlow {
 		const bottomPx = topPx + plain.contentHeightPx;
 		// Before mode 15 a final text line must fit above a floating table with its spacing
 		// after. An empty mark still wraps on overlap, but its spacing alone cannot move it.
-		const afterPx = emptyMark || this.spacingAfterSuppressed(index) ? 0 : plain.spacingAfterPx;
+		// Above a top-and-bottom drawing the spacing after counts for an empty mark too.
+		const afterPx = this.spacingAfterSuppressed(index) ? 0 : plain.spacingAfterPx;
+		const clearsWithSpacing = (item: Exclusion) =>
+			item.spaceAfterAbove
+				? !emptyMark
+				: !!this.section.spacingAfterAboveTopAndBottom &&
+					item.topAndBottom &&
+					!item.fromTable &&
+					!item.fromTextFrame;
 		if (
 			!exclusions.some(
 				(item) =>
-					item.yPx < bottomPx + (item.spaceAfterAbove ? afterPx : 0) &&
+					item.yPx < bottomPx + (clearsWithSpacing(item) ? afterPx : 0) &&
 					item.yPx + item.heightPx > topPx,
 			)
 		)
@@ -490,19 +498,18 @@ export class SectionFlow {
 			...(markHeightPx && { emptyMarkHeightPx: markHeightPx }),
 		};
 		const around = exclusions;
-		const boxes = lineBoxesFor(around, topPx, columnLeftPx, width, track, {
-			id: block.id,
-			beforePx: start ? 0 : spacingBeforePx,
-		});
-		const tables = around.filter((item) => item.spaceAfterAbove);
-		const tableBoxes = lineBoxesFor(tables, topPx, columnLeftPx, width, track);
-		// The last line, with the spacing after, moves below the floating tables it would reach.
+		const paragraphSpacing = { id: block.id, beforePx: start ? 0 : spacingBeforePx };
+		const boxes = lineBoxesFor(around, topPx, columnLeftPx, width, track, paragraphSpacing);
+		const tables = around.filter(clearsWithSpacing);
+		const tableBoxes = lineBoxesFor(tables, topPx, columnLeftPx, width, track, paragraphSpacing);
+		// The last line, with the spacing after, moves below the floating tables (and legacy
+		// top-and-bottom drawings) it would reach.
 		const lastLineClears =
 			(lastLineY: number, heightPx: number, useSide: boolean): LineBoxFn =>
 			(yPx, guessPx, firstLine) => {
 				const box = boxes(yPx, guessPx, firstLine);
 				if (Math.abs(yPx - lastLineY) > 1e-6 || box.gapBeforePx) return box;
-				const tableBox = tableBoxes(yPx, heightPx);
+				const tableBox = tableBoxes(yPx, heightPx, firstLine);
 				if (tableBox.gapBeforePx > 0) return { ...box, gapBeforePx: tableBox.gapBeforePx };
 				return useSide && !box.leftInsetPx && !box.rightInsetPx && !box.hole
 					? { ...box, leftInsetPx: tableBox.leftInsetPx, rightInsetPx: tableBox.rightInsetPx }

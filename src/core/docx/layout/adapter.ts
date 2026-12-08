@@ -1260,7 +1260,9 @@ export function adaptDocumentModel(
 					...(keepWrappingFloatsAboveBottomMargin
 						? { keepWrappingFloatsAboveBottomMargin: true }
 						: {}),
-					...(compatibility.generation === 'legacy' ? { nonWrappingFloatsFollowText: true } : {}),
+					...(compatibility.generation === 'legacy'
+						? { nonWrappingFloatsFollowText: true, spacingAfterAboveTopAndBottom: true }
+						: {}),
 					...(modernFootnoteSeparator ? { modernFootnoteSeparator: true } : {}),
 					...(legacyFootnoteColumns ? { legacyFootnoteColumns: true } : {}),
 					...(compatibility.mode === 14 ? { legacyLaterFootnoteReference: true } : {}),
@@ -1395,7 +1397,9 @@ export function adaptDocumentModel(
 				: {}),
 			...(suppressTrackBottomHyphenation ? { suppressTrackBottomHyphenation } : {}),
 			...(keepWrappingFloatsAboveBottomMargin ? { keepWrappingFloatsAboveBottomMargin: true } : {}),
-			...(compatibility.generation === 'legacy' ? { nonWrappingFloatsFollowText: true } : {}),
+			...(compatibility.generation === 'legacy'
+				? { nonWrappingFloatsFollowText: true, spacingAfterAboveTopAndBottom: true }
+				: {}),
 			...(sectionStart && { break: sectionStart }),
 			...(section.verticalAlign ? { verticalAlign: section.verticalAlign } : {}),
 			// Empty text break markers share the preceding line. The mandatory
