@@ -208,6 +208,18 @@ export function placeParagraph(
 								bodyMinimum - (last.yPx + last.heightPx - line.yPx - line.heightPx),
 							);
 					}
+			// Mode 14 keeps a reference line and defers its whole note only when moving the line
+			// would carry this paragraph's whole part on the page, widow and orphan control
+			// included; otherwise the paragraph breaks before the line (Word 16).
+			const at = lines.findIndex((line) =>
+				line.fragments.some((fragment) => {
+					const id = paragraph.runs[fragment.runIndex]?.footnoteReferenceId;
+					return notes.some((note) => note.id === id);
+				}),
+			);
+			let staying = at;
+			if (widow && lineCursor + at === layout.lines.length - 1) staying--;
+			if (widow && firstSegment && staying === 1) staying = 0;
 			cursor.holdFootnotes(
 				paragraph.id,
 				notes,
@@ -215,6 +227,7 @@ export function placeParagraph(
 				Math.max(0, ...lines.map((line) => line.heightPx)),
 				'paragraph',
 				referenceHeights,
+				staying <= 0,
 			);
 		}
 		return notes;

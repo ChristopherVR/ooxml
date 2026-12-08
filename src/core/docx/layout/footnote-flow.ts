@@ -51,6 +51,7 @@ export class FootnoteFlow {
 				freshBodyMinimum: number;
 				reference: FootnoteReferenceKind;
 				referenceHeights: ReadonlyMap<string, number> | undefined;
+				deferrable: boolean;
 		  }
 		| undefined;
 	private remaining: LayoutFootnoteBox[] = [];
@@ -116,9 +117,10 @@ export class FootnoteFlow {
 		freshBodyMinimum = bodyMinimum,
 		reference: FootnoteReferenceKind = 'paragraph',
 		referenceHeights?: ReadonlyMap<string, number>,
+		deferrable = true,
 	): void {
 		this.pending = notes.length
-			? { blockId, notes, bodyMinimum, freshBodyMinimum, reference, referenceHeights }
+			? { blockId, notes, bodyMinimum, freshBodyMinimum, reference, referenceHeights, deferrable }
 			: undefined;
 	}
 
@@ -173,7 +175,9 @@ export class FootnoteFlow {
 			!this.hasContinuation
 		) {
 			const minimum =
-				this.laterReference === 'canDefer' ? 0 : firstLineBottom(this.pending.notes[0]);
+				this.laterReference === 'canDefer' && this.pending.deferrable
+					? 0
+					: firstLineBottom(this.pending.notes[0]);
 			return Math.max(available, minimum);
 		}
 		const referenceHeights = this.pending.referenceHeights;

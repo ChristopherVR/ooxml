@@ -696,7 +696,10 @@ export class SectionFlow {
 					...(this.section.modernFootnoteSeparator || this.section.legacyFootnoteColumns
 						? { trimLeadingColumnBreak: true }
 						: {}),
-					...(this.section.modernFootnoteSeparator ? { keepWholeFootnotes: true } : {}),
+					// Mode 14 also moves a later reference line whose note cannot follow an earlier one.
+					...(this.section.modernFootnoteSeparator || this.section.legacyLaterFootnoteReference
+						? { keepWholeFootnotes: true }
+						: {}),
 					...(this.section.suppressTrackBottomHyphenation
 						? { suppressTrackBottomHyphenation: this.section.suppressTrackBottomHyphenation }
 						: {}),

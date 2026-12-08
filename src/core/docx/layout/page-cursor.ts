@@ -315,8 +315,17 @@ export class PageCursor {
 		freshBodyMinimum = bodyMinimum,
 		reference: FootnoteReferenceKind = 'paragraph',
 		referenceHeights?: ReadonlyMap<string, number>,
+		deferrable?: boolean,
 	): void {
-		this.footnotes.hold(blockId, notes, bodyMinimum, freshBodyMinimum, reference, referenceHeights);
+		this.footnotes.hold(
+			blockId,
+			notes,
+			bodyMinimum,
+			freshBodyMinimum,
+			reference,
+			referenceHeights,
+			deferrable,
+		);
 	}
 
 	/** Finish long notes even when the section has no more body paragraphs. */
