@@ -210,3 +210,18 @@ samples. `--rows 100 --runs 2` is a smoke test, not a performance comparison. Fo
 use the same arguments and runtime on two clean builds, verify matching fixture fingerprints
 and output semantics, and alternate at least five paired runs. Repeated saves are not a
 stand-in for first saves. There is no timing gate.
+
+### Incremental Office package save
+
+After `bun run build`, run `node scripts/perf/bench-opc.mjs` from the same checkout. The benchmark
+uses the existing 36-slide, 22.5 MB PowerPoint fixture and measures the shared Office package
+engine, not the PowerPoint renderer. It indexes the package and reads the first slide, then
+edits one title and saves the package without changing other parts. File reads, module startup,
+and output verification are outside the timed regions.
+
+After one warm-up, it reports five samples per phase and checks that the edited slide reopens
+with its CRC verified, the part order is unchanged, and every untouched part retains its
+compressed bytes, compression method and checksum. The output includes the retained byte count
+and SHA-256 fingerprints so two runs can confirm they did the same work. Use `--runs 1` for a
+smoke test or the same repeated-run procedure as the spreadsheet benchmark for comparisons.
+There is no timing gate.
