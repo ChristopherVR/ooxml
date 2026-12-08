@@ -18,7 +18,9 @@ describe('compareDocuments', () => {
 		const result = await compareDocuments(bytes, bytes, OPTIONS);
 		expect(result.summary).toEqual({ insertions: 0, deletions: 0, formatChanges: 0 });
 		expect(listRevisions(result.model)).toEqual([]);
-		expect(result.notCompared).toEqual(UNCOMPARED_DOCUMENT_PARTS);
+		expect(result.notCompared).toEqual(
+			UNCOMPARED_DOCUMENT_PARTS.filter((part) => part !== 'headersAndFooters'),
+		);
 	});
 
 	it('marks changed words, stamps the author and date and numbers ids as decimals', async () => {

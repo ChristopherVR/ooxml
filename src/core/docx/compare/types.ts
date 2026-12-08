@@ -14,9 +14,9 @@ export interface CompareDocumentsOptions {
 	compareFormatting?: boolean;
 }
 
-/** Parts of a document the comparison does not look at; listed in every result. */
+/** Document parts a comparison may report as omitted or incomplete. */
 export const UNCOMPARED_DOCUMENT_PARTS = [
-	/** Headers and footers keep the revised document's. */
+	/** Some header/footer slots were not compared. */
 	'headersAndFooters',
 	/** Footnotes and endnotes keep the revised document's; deleted note references are dropped. */
 	'notes',
@@ -52,5 +52,6 @@ export interface CompareDocumentsResult {
 	summary: CompareSummary;
 	/** Content the comparison could not carry over or represent, in plain words. */
 	warnings: string[];
+	/** Parts that were not compared in full for this result. */
 	notCompared: readonly UncomparedDocumentPart[];
 }

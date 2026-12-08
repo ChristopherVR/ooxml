@@ -65,18 +65,22 @@ The rules follow Word 16's observable output (`Application.CompareDocuments`, ne
 
 ## Not compared
 
-`notCompared` (`UNCOMPARED_DOCUMENT_PARTS`) lists them in every result:
+Matched headers and footers track text changes in their own parts. The match uses the section
+position and the default, first-page or even-page slot, not the file name. A shared part is
+compared once when its corresponding original references agree.
 
-| Part                  | What the result shows                                                          |
-| --------------------- | ------------------------------------------------------------------------------ |
-| `headersAndFooters`   | The revised document's headers and footers.                                    |
-| `notes`               | The revised document's footnotes and endnotes.                                 |
-| `comments`            | The revised document's comments; anchors in deleted text are dropped.          |
-| `textBoxes`           | Text boxes, shapes and drawings compared as whole objects only.                |
-| `moves`               | Moved text as a deletion and an insertion, never `w:moveFrom`/`w:moveTo`.      |
-| `paragraphFormatting` | The revised paragraph properties; no `w:pPrChange`.                            |
-| `tableFormatting`     | The revised table, row and cell properties; no `w:tblPrChange`/`w:tcPrChange`. |
-| `sections`            | The revised section and page setup.                                            |
+`notCompared` lists parts that the comparison did not cover in full:
+
+| Part                  | What the result shows                                                                        |
+| --------------------- | -------------------------------------------------------------------------------------------- |
+| `headersAndFooters`   | Unmatched slots, conflicting shared references and differing section counts stay as revised. |
+| `notes`               | The revised document's footnotes and endnotes.                                               |
+| `comments`            | The revised document's comments; anchors in deleted text are dropped.                        |
+| `textBoxes`           | Text boxes, shapes and drawings compared as whole objects only.                              |
+| `moves`               | Moved text as a deletion and an insertion, never `w:moveFrom`/`w:moveTo`.                    |
+| `paragraphFormatting` | The revised paragraph properties; no `w:pPrChange`.                                          |
+| `tableFormatting`     | The revised table, row and cell properties; no `w:tblPrChange`/`w:tcPrChange`.               |
+| `sections`            | The revised section and page setup.                                                          |
 
 ## Checking against Word
 

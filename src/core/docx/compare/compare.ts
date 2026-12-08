@@ -1,5 +1,5 @@
 import type { Block, DocumentModel } from '../model';
-import { mapDocumentParagraphs } from '../document-paragraphs';
+import { documentBlockLists, mapDocumentParagraphs } from '../document-paragraphs';
 import { loadDocx } from '../parse';
 import {
 	acceptAllRevisions,
@@ -8,6 +8,7 @@ import {
 	listRevisions,
 } from '../revision-commands';
 import { createContext, revisionDate } from './context';
+import { compareHeadersAndFooters } from './header-footer';
 import { compareStory } from './story';
 import { tableLayout } from './table';
 import {
@@ -93,9 +94,11 @@ export async function compareDocuments(
 	// The writer refuses to re-split a paragraph whose runs carry properties it cannot rebuild;
 	// such a paragraph is compared again shown inserted whole, which keeps its runs as they are.
 	const sourceLayouts = new Map(
-		revisedDocument.model.blocks.flatMap((block) =>
-			block.type === 'table' ? [[block.id, tableLayout(block)] as const] : [],
-		),
+		documentBlockLists(revisedDocument.model)
+			.flat()
+			.flatMap((block) =>
+				block.type === 'table' ? [[block.id, tableLayout(block)] as const] : [],
+			),
 	);
 	const whole = new Set<string>();
 	for (;;) {
@@ -115,7 +118,16 @@ export async function compareDocuments(
 			warnings,
 		});
 		const blocks = compareStory(before.blocks, after.blocks, context);
-		const result: DocumentModel = structuredClone({ ...after, blocks });
+		const { sections, complete } = compareHeadersAndFooters(
+			before.sections,
+			after.sections,
+			context,
+		);
+		const result: DocumentModel = structuredClone({
+			...after,
+			blocks,
+			...(sections && { sections }),
+		});
 		let bytes: Uint8Array;
 		try {
 			bytes = await revisedDocument.save(result);
@@ -134,7 +146,9 @@ export async function compareDocuments(
 			model: reloaded.model,
 			summary: context.summary,
 			warnings,
-			notCompared: UNCOMPARED_DOCUMENT_PARTS,
+			notCompared: UNCOMPARED_DOCUMENT_PARTS.filter(
+				(part) => part !== 'headersAndFooters' || !complete,
+			),
 		};
 	}
 }
