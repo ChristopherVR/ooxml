@@ -82,7 +82,7 @@ export function buildFragments(
 					widthPx: entry.widthPx,
 					runIndex,
 				};
-		if (entry.fixedWhenShrinking) fragment.fixedWhenShrinking = true;
+		if (entry.fixedWidth) fragment.fixedWidth = true;
 		if (entry.kernAfterPx) fragment.kernAfterPx = entry.kernAfterPx;
 		if (!entry.leader && token.kind === 'tab' && run?.marker && !run.marker.widthPx) {
 			const label = run.text.slice(0, run.marker.length);
@@ -137,9 +137,7 @@ function justify(
 	// Spaces that open the line (a paragraph typed with a leading space) keep their width: Word
 	// stretches only the spaces after the line's first character.
 	if (from === 0) while (from < count && fragments[from]!.text === ' ') from++;
-	const shrinking = natural > width;
-	const adjustable = (fragment: LayoutFragment) =>
-		fragment.text === ' ' && (!shrinking || !fragment.fixedWhenShrinking);
+	const adjustable = (fragment: LayoutFragment) => fragment.text === ' ' && !fragment.fixedWidth;
 	let spaceCount = 0;
 	for (let i = from; i < count; i++) {
 		if (adjustable(fragments[i]!)) spaceCount++;

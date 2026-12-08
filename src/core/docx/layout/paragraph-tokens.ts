@@ -396,8 +396,8 @@ export function tokenizeParagraph(paragraph: LayoutParagraph): {
 }
 
 export interface PlacedToken {
-	/** A widened space which justification can stretch but not shrink. */
-	fixedWhenShrinking?: true;
+	/** A widened space which justification neither stretches nor shrinks. */
+	fixedWidth?: true;
 	token: BreakToken;
 	widthPx: number;
 	/** Rendered text when it differs from `token.text` (e.g. a hyphenated prefix with `-`). */
