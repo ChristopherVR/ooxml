@@ -6,6 +6,46 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.11.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-angular-viewer@5.11.0) - 2026-12-08
+
+### Features
+
+- **pptx:** Round-trip the presentation media-controls setting ([99bdc4d](https://github.com/ChristopherVR/ooxml/commit/99bdc4dd9510d68627a5785473d0ade4148f7e1c))
+- **pptx:** Round-trip the native laser pointer color ([880bdc2](https://github.com/ChristopherVR/ooxml/commit/880bdc26f4ff4135f8e4304a77b1650a093f9f9c))
+- **pptx:** Round-trip browsed slide-show status bar settings ([07abf8f](https://github.com/ChristopherVR/ooxml/commit/07abf8f761416d2bc36c9716b000496c6e889254))
+
+### Bug Fixes
+
+- **ui:** Harden PowerPoint and SmartArt name lookups ([0e60773](https://github.com/ChristopherVR/ooxml/commit/0e60773d984cb279a3044cce3c011a4b0e0c86db))
+- **chart:** Honor horizontal value-axis crossing at maximum ([ff22642](https://github.com/ChristopherVR/ooxml/commit/ff22642fdb3eede43710483df2975f73ae5f21c7))
+- **docx:** Use a narrow fallback for Arial Narrow ([b9a9a62](https://github.com/ChristopherVR/ooxml/commit/b9a9a62794a2756c9d48c4b1e974e63b7ff39616))
+- **docx:** Preserve float spacing and Word chart axis formatting ([b794e3d](https://github.com/ChristopherVR/ooxml/commit/b794e3d1bc4694c255e7d715a24011e9ea62f691))
+- **pdf:** Keep metafile text searchable beside embedded images ([c214f42](https://github.com/ChristopherVR/ooxml/commit/c214f4201e9d63679b4c90ef2afe72665ae3a986))
+- **chart:** Pass only stroke arguments to leader-line styling ([46f41b7](https://github.com/ChristopherVR/ooxml/commit/46f41b7a1720e6bcc0fbafa5c6944253e9409294))
+- **pptx:** Preserve slide picture background crops in SVG exports ([0b1246b](https://github.com/ChristopherVR/ooxml/commit/0b1246b8953da735729653c8213cd53adcf32513))
+- **pptx:** Place stretched slide backgrounds within authored SVG bounds ([62739c9](https://github.com/ChristopherVR/ooxml/commit/62739c9175868ed956931ad2c6363866fc69bb46))
+- **pptx:** Honor explicit full-slide picture stretch in SVG ([3f51ec3](https://github.com/ChristopherVR/ooxml/commit/3f51ec3bf73d91273ba530b58aa5cd13687d4d5a))
+- **pptx:** Preserve tiled slide backgrounds in SVG exports ([de7282a](https://github.com/ChristopherVR/ooxml/commit/de7282a83a01d99db4cd27afe299185d9f9e7b12))
+- **docx:** Scan flat OpenDocument root attributes in linear time ([5624ae8](https://github.com/ChristopherVR/ooxml/commit/5624ae8d030645bbaa4f4e06bdec11edebf4a71e))
+- **pptx:** Omit unset options from SVG tile geometry ([551f01f](https://github.com/ChristopherVR/ooxml/commit/551f01f49422f85e139ada81b3117ba5b5ccf24b))
+- **pptx:** Crop tiled slide backgrounds in PDF exports ([da55925](https://github.com/ChristopherVR/ooxml/commit/da55925a2d76069aa87764ae0c0a568a33f96417))
+- **pptx:** Validate geometry at the slide SVG boundary ([ede33ec](https://github.com/ChristopherVR/ooxml/commit/ede33ece3a192387f31d06c3df144f8b0177d60d))
+- **pptx:** Show the current presentation in the File footer ([1dd0aff](https://github.com/ChristopherVR/ooxml/commit/1dd0aff7f18e6b9f6ae70bbf7b9372057cf9944c))
+- **pptx:** Harden SVG viewport and picture attributes ([43a360d](https://github.com/ChristopherVR/ooxml/commit/43a360ddb7e14802bc09f48cb2aa7d1b7451b8fd))
+- **docx:** Fit and style 3-D pie charts in Word PDF export ([375f0e9](https://github.com/ChristopherVR/ooxml/commit/375f0e9166893b64045549d417b7bbd9e4934ecb))
+
+### Refactor
+
+- **xml:** Share byte-order classification with native consumers ([3b24095](https://github.com/ChristopherVR/ooxml/commit/3b24095bad1d66e533e0e83a0eb4738feb5a843a))
+- **xml:** Share lenient encoding decoders ([abadce7](https://github.com/ChristopherVR/ooxml/commit/abadce7babd6c2f5d1417de71ccc8224ebc7822c))
+- **opc:** Isolate ZIP directory end discovery ([7e28914](https://github.com/ChristopherVR/ooxml/commit/7e289145d57b5c37d8590a2d33c9747997f22aaa))
+- **opc:** Share checked ZIP field readers ([92a5586](https://github.com/ChristopherVR/ooxml/commit/92a5586ea9d6a25aa4ef727f95beccb4928855a4))
+- **opc:** Isolate strict ZIP name decoding ([d5bd818](https://github.com/ChristopherVR/ooxml/commit/d5bd818cc4950aaf93dca33ee5df80f5b7b912e1))
+
+### Testing
+
+- **pdf:** Verify searchable EMF captions alongside native-resolution bitmaps ([44176f9](https://github.com/ChristopherVR/ooxml/commit/44176f962081e349ece0b155724853d58b7a20c3))
+
 ## [5.10.1](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-angular-viewer@5.10.1) - 2026-12-07
 
 ### Bug Fixes

@@ -6,6 +6,34 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.14.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.14.0) - 2026-12-08
+
+### Features
+
+- **docx:** Apply a document model to the open editor in place ([c1486a8](https://github.com/ChristopherVR/ooxml/commit/c1486a8697b6b5c714af23543983c4d561ae0467))
+- **docx:** Merge in-place model updates ([#873](https://github.com/ChristopherVR/ooxml/issues/873)) ([f060a5c](https://github.com/ChristopherVR/ooxml/commit/f060a5c92f430444283dc1176dfd0f8f8fde5509))
+- **xlsx:** Convert workbooks and templates in Save As ([2d96bf1](https://github.com/ChristopherVR/ooxml/commit/2d96bf19e7ddf8193d9fb7bbdccb30f8a59e079e))
+
+### Bug Fixes
+
+- **ui:** Harden PowerPoint and SmartArt name lookups ([0e60773](https://github.com/ChristopherVR/ooxml/commit/0e60773d984cb279a3044cce3c011a4b0e0c86db))
+- **docx:** Preserve custom footnote reference marks ([77aa21c](https://github.com/ChristopherVR/ooxml/commit/77aa21ce532b132a229bedd246ca771752aa04bd))
+- **teams:** Distinguish overlapping recurring calendar events ([e449deb](https://github.com/ChristopherVR/ooxml/commit/e449deb1c9dfa41cf93518450b3bb47c8e2ce0c3))
+- **visio:** Surface file export failures in Office ([c384bd1](https://github.com/ChristopherVR/ooxml/commit/c384bd1cc61be16440312f6e6051bb9e945cb002))
+- **teams:** Schedule meetings on the viewed calendar date ([a9c779e](https://github.com/ChristopherVR/ooxml/commit/a9c779e570d00a16f6c803b41ff010b5b4389ac7))
+- **teams:** Make calendar days keyboard schedulable ([0579730](https://github.com/ChristopherVR/ooxml/commit/057973027edf266a1161b09c977ba7511aecd6f4))
+- **teams:** Keep agenda cutoff aligned with local dates ([eb73720](https://github.com/ChristopherVR/ooxml/commit/eb73720fe3ca1e1eae8660d4a9360f6b321291e0))
+- **teams:** Refresh the agenda as meeting times pass ([c581061](https://github.com/ChristopherVR/ooxml/commit/c5810613d518bed9a6d5594af9b7d502be6ccee8))
+- **docx:** Check model edits against the mounted document ([3a3cfc4](https://github.com/ChristopherVR/ooxml/commit/3a3cfc4076a2cac78f5d41ff2fed6db4aa8cbbdd))
+- **teams:** Focus the exact message selected in search ([08d1636](https://github.com/ChristopherVR/ooxml/commit/08d1636ac1a34699deafde07678088bfc7cc4600))
+- **pptx:** Keep unsaved status after recovery snapshots ([f8c905c](https://github.com/ChristopherVR/ooxml/commit/f8c905c2ec5521d05d5435024311eb66c3df42b2))
+- **teams:** Preserve meeting times across the repeated hour ([dc4517a](https://github.com/ChristopherVR/ooxml/commit/dc4517a7f392c4e17fd15bd059c8d74eb75b5509))
+- **xlsx:** Preserve Excel templates on save ([1def9f9](https://github.com/ChristopherVR/ooxml/commit/1def9f953baf6cdab5efbebaa3e085b8dec52a98))
+- **teams:** Resume incomplete shared file uploads ([fa0da14](https://github.com/ChristopherVR/ooxml/commit/fa0da14d0f78044582720d612078b2160901d3a6))
+- **teams:** Leave composition keys to the input method ([3d25df5](https://github.com/ChristopherVR/ooxml/commit/3d25df5e4097dd4df68a64e79394865f6c77d11a))
+- **docx:** Write an underscore tab leader as characters on the leader grid ([da49e11](https://github.com/ChristopherVR/ooxml/commit/da49e112642f61633589ed2ffc9c3178b95dd603))
+- **teams:** Distinguish meeting times across clock changes ([c427a5f](https://github.com/ChristopherVR/ooxml/commit/c427a5f71d60e9746ebba67616f45b332637cbeb))
+
 ## [2.13.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.13.1) - 2026-12-07
 
 ### Bug Fixes
