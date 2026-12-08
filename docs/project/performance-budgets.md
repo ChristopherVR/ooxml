@@ -367,3 +367,18 @@ Every non-VBA package part must keep its original compression, checksum and byte
 preparing the fixture and across measured saves. The report includes built entry and fixture
 fingerprints and wall and CPU timing ranges. Use `--modules 1 --runs 1` for a smoke test.
 Compare the same fixture and expected output on the same runtime and computer. There is no timing gate.
+
+### Password-protected Office packages
+
+From a clean checkout, run `bun run build` and then `node scripts/perf/bench-protected-office.mjs`.
+The default is the public Word technical report. Use `--fixture deck` for the existing 36-slide,
+22.5 MB PowerPoint fixture. The benchmark protects the in-memory Office ZIP with a benchmark
+password using the shipped Agile defaults and unlocks it with normal integrity verification.
+Each report separates the first round trip after module import from five warm round trips.
+No application startup, disk reads, browser rendering or output inspection is timed.
+
+Every unlocked ZIP must match the original bytes, and every protected package must carry
+AES-256, SHA-512, 100,000 password spins and an integrity record. Ciphertext changes with
+random salts and keys, so comparisons use the fixture and recovered ZIP fingerprints, not
+ciphertext equality. Use `--runs 1` for a smoke test. For comparisons, alternate repeated runs
+from matching clean builds with the same fixture and runtime. There is no timing gate.
