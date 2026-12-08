@@ -254,3 +254,18 @@ cover title, body text, landscape section, pictures, and dataset link survive. T
 includes document and PDF fingerprints, work counts, and export warnings. It excludes
 disk I/O, browser rendering, font file loading, and module startup. Use `--runs 1` for a
 smoke test and use matching input fingerprints for comparisons. There is no timing gate.
+
+### Teams workspace restore and search
+
+From a clean checkout, run `bun run build` and then `node scripts/perf/bench-teams-search.mjs`.
+The benchmark restores the Teams client's local snapshot with 7,200 messages from four authors
+across 12 channels. It measures the in-memory restore and the time from the public client's
+search action to its next results snapshot for a broad query, a narrowed query, an author
+search, a miss and clearing the search. It does not measure browser paint, network sync,
+disk I/O, fixture creation, or module startup.
+
+After one warm-up it reports five samples per stage. Each search must return the exact
+newest-first results, capped at 50, with archived channels and deleted messages excluded.
+The report includes wall and CPU timing ranges and stable content fingerprints. Use
+`--rows 8 --runs 1` for a smoke test, or alternate five or more paired samples on clean
+builds with matching fixture and result fingerprints. There is no timing gate.
