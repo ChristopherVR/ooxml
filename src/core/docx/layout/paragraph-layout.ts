@@ -656,6 +656,7 @@ function measureParagraph(
 			fonts,
 			paragraph,
 			measurer,
+			nextIndex >= tokens.length,
 		);
 		tagLiftPx += uncountedPx;
 		// Each fragment's box is placed so its baseline sits on the line's.

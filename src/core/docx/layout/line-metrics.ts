@@ -142,6 +142,7 @@ export function lineMetrics(
 	fonts: LayoutFontSpec[],
 	paragraph: LayoutParagraph,
 	measurer: TextMeasurer,
+	lastLine = false,
 ): { heightPx: number; baselinePx: number; extraBelowPx: number; uncountedPx: number } {
 	// A run that holds only spaces or tabs does not make a line taller than its other text (#393, #602).
 	const spaceOnly = (token: BreakToken) => {
@@ -152,9 +153,8 @@ export function lineMetrics(
 	const hasText = placed.some(
 		({ token }) => !spaceOnly(token) && !paragraph.runs[token.runIndex]?.marker,
 	);
-	const markFont = hasText
-		? undefined
-		: (paragraph.emptyLineFont ?? fonts[0] ?? fontOf({ text: '' }));
+	const lineFont = (lastLine && paragraph.blankLastLineFont) || paragraph.emptyLineFont;
+	const markFont = hasText ? undefined : (lineFont ?? fonts[0] ?? fontOf({ text: '' }));
 	const mark = markFont ? fontMetrics(measurer, markFont) : undefined;
 	let above = mark?.ascent ?? 0;
 	let below = mark?.descent ?? 0;
@@ -171,7 +171,7 @@ export function lineMetrics(
 	let marker: { above: number; below: number; sizePx: number; symbol: boolean } | undefined;
 	for (const { token } of placed) {
 		const run = paragraph.runs[token.runIndex];
-		if (!run?.marker && (hasText || paragraph.emptyLineFont) && spaceOnly(token)) continue;
+		if (!run?.marker && (hasText || lineFont) && spaceOnly(token)) continue;
 		const metrics = run?.object?.noteSeparator
 			? fontMetrics(measurer, fonts[token.runIndex] ?? fontOf(run))
 			: undefined;

@@ -999,6 +999,13 @@ export function adaptDocumentModel(
 		const hasLineBreak =
 			hasText && runs.some((run) => !run.hidden && (run.breakAfter || run.text.includes('\n')));
 		const mark = !hasText || hasLineBreak ? markRun() : undefined;
+		// Spaces or tabs that wrap past the text leave a last line as tall as the paragraph mark,
+		// whatever their own size (Word 16).
+		const blankEnd =
+			!mark &&
+			isLineHeightSpacing(
+				runs.filter((run) => !run.hidden && (run.object || run.text)).at(-1)?.text ?? 'x',
+			);
 		// Before mode 15, a picture alone on its line takes the paragraph mark's font for leading.
 		const legacyPictureLeading =
 			compatibility.generation !== 'modern' &&
@@ -1064,6 +1071,7 @@ export function adaptDocumentModel(
 				emptyLineFont:
 					mark || legacyPictureLeading ? fontOf(withFontFallback(mark ?? markRun())) : undefined,
 				paragraphMarkFont,
+				blankLastLineFont: blankEnd ? fontOf(withFontFallback(markRun())) : undefined,
 				align:
 					paragraph.runs.find((run) => run.image?.horizontalRule)?.image?.horizontalRule?.align ??
 					mathAlignment ??
