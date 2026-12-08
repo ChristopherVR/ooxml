@@ -382,3 +382,19 @@ AES-256, SHA-512, 100,000 password spins and an integrity record. Ciphertext cha
 random salts and keys, so comparisons use the fixture and recovered ZIP fingerprints, not
 ciphertext equality. Use `--runs 1` for a smoke test. For comparisons, alternate repeated runs
 from matching clean builds with the same fixture and runtime. There is no timing gate.
+
+### Word: combine a batch of mail-merge letters
+
+From a clean checkout, run `bun run build` and then `node scripts/perf/bench-docx-mail-merge.mjs`.
+The benchmark imports a synthetic dispatch CSV with 200 recipients, opens a DOCX letter
+template, and follows the Word editor's headless combined merge and save path. It reports
+the template open, streamed CSV import, combined merge, DOCX save and total time. The
+first pass and five warm samples are reported separately. It does not measure file
+selection, disk I/O, rendering, template generation, or module startup before the first
+pass.
+
+The benchmark reopens every output to check the exact letter contents in recipient order,
+one section and a personalized header per letter, and no leftover merge fields. The
+report fingerprints both inputs, the output ZIP, and the reopened text and headers. Use
+`--recipients 2 --runs 1` for a smoke test. Compare the same input fingerprints on the same
+runtime and computer. There is no timing gate.
