@@ -20,6 +20,8 @@ export interface ChartSvgOptions {
 	powerpointPrint?: { measureText?: MeasureChartText };
 	/** Use Word's automatic axis-title margins. */
 	wordAxisTitleLayout?: true;
+	/** Use Word's shallow 3-D pie projection and automatic plot margins. */
+	wordPieLayout?: true;
 	/** The host's localized number format for the workbook's built-in short date (ID 14). */
 	shortDateFormat?: string;
 	/** Host width in CSS pixels for the painter's exact CSS font. Core never accesses a DOM. */

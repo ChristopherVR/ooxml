@@ -76,6 +76,7 @@ export function docxChartPaint(
 			fonts,
 			wordAxes: true,
 			wordAxisTitleLayout: true,
+			wordPieLayout: true,
 			...chartMetrics(measurer),
 			...(shortDateFormat ? { shortDateFormat } : {}),
 			...(altText ? { altText } : {}),

@@ -230,10 +230,18 @@ export function chartSummaryView<S extends ChartSummarySeries>(
 
 	if (byPoint) {
 		series.forEach((s, seriesIndex) => {
+			const source = chart.series[seriesIndex];
+			const authoredPieColor =
+				type === 'pie' &&
+				chart.view3D !== undefined &&
+				(source?.drawingColor || source?.fill?.kind === 'solid' || source?.fill?.kind === 'none')
+					? s.color
+					: undefined;
 			s.pointColors = s.values.map((_, i) => {
-				const explicit = drawingColor(chart.series[seriesIndex]?.pointColors?.[i]);
+				const explicit = drawingColor(source?.pointColors?.[i]);
 				return (
 					explicit ??
+					authoredPieColor ??
 					(palette
 						? chartPaletteSeriesColor(palette, i, s.values.length, scheme)
 						: autoSeriesColor(theme, i))

@@ -17,6 +17,7 @@ import { chart3DSurfaceMeshes } from './chart-3d-surface';
 import { chart3DLabelMargins, chart3DLabelsSvg, chart3DWallsSvg } from './chart-3d-walls';
 import { chartAreaRect } from './chart-svg-appearance';
 import type { Rect } from './chart-svg-util';
+import type { ChartSvgOptions } from './chart-svg-text-metrics';
 import type { ChartViewModel } from './chart-view';
 
 const PROJECTION_TYPE: Partial<Record<ChartViewModel['type'], string>> = {
@@ -34,10 +35,13 @@ export function chart3DApplies(model: ChartViewModel): boolean {
 }
 
 /** A 3-D chart into `area`. Call only when {@link chart3DApplies}. */
-export function chart3DSvg(model: ChartViewModel, area: Rect): string {
+export function chart3DSvg(
+	model: ChartViewModel,
+	area: Rect,
+	options: ChartSvgOptions = {},
+): string {
 	const view = model.view3D ?? {};
-	if (model.type === 'pie')
-		return chartAreaRect(model, 'plotArea', area) + chart3DPieSvg(model, area, view);
+	if (model.type === 'pie') return chart3DPieSvg(model, area, view, options);
 	const projection = resolveChart3DProjection(PROJECTION_TYPE[model.type] ?? 'bar3D', view);
 	const margins = chart3DLabelMargins(model);
 	const inner: Rect = {
