@@ -23,6 +23,20 @@ import {
 
 const SLOT = 30 * MINUTE_MS;
 
+interface LocalDateTime {
+	text: string;
+	instant: number;
+}
+
+function localDateTime(instant: number): LocalDateTime {
+	return { text: toLocalInput(instant), instant };
+}
+
+function editLocalDateTime(current: LocalDateTime, text: string): LocalDateTime {
+	// A repeated clock time can name two instants. Keep the known one until the input changes.
+	return text === current.text ? current : { text, instant: new Date(text).getTime() };
+}
+
 const repeatOption = (o: { value: string; label: string }, current: string) =>
 	html`<option value=${o.value} ?selected=${o.value === current}>${o.label}</option>`;
 
@@ -62,8 +76,8 @@ export class TeamsMeetingDialog extends TeamsDialog {
 		save: { attribute: false },
 		meetingTitle: { state: true },
 		description: { state: true },
-		startText: { state: true },
-		endText: { state: true },
+		startTime: { state: true },
+		endTime: { state: true },
 		repeatChoice: { state: true },
 		endMode: { state: true },
 		untilText: { state: true },
@@ -80,8 +94,8 @@ export class TeamsMeetingDialog extends TeamsDialog {
 	declare save: ((form: MeetingFormInput, id?: string, occurrence?: number) => boolean) | undefined;
 	declare meetingTitle: string;
 	declare description: string;
-	declare startText: string;
-	declare endText: string;
+	declare startTime: LocalDateTime;
+	declare endTime: LocalDateTime;
 	declare repeatChoice: RepeatSelection;
 	declare endMode: 'never' | 'date' | 'count';
 	declare untilText: string;
@@ -100,8 +114,8 @@ export class TeamsMeetingDialog extends TeamsDialog {
 		this.save = undefined;
 		this.meetingTitle = '';
 		this.description = '';
-		this.startText = '';
-		this.endText = '';
+		this.startTime = { text: '', instant: NaN };
+		this.endTime = { text: '', instant: NaN };
 		this.repeatChoice = NO_REPEAT;
 		this.endMode = 'never';
 		this.untilText = '';
@@ -119,8 +133,8 @@ export class TeamsMeetingDialog extends TeamsDialog {
 		const begin = one?.start ?? m?.start ?? (this.start || Math.ceil(Date.now() / SLOT) * SLOT);
 		this.meetingTitle = one?.title ?? m?.title ?? '';
 		this.description = one?.description ?? m?.description ?? '';
-		this.startText = toLocalInput(begin);
-		this.endText = toLocalInput(one?.end ?? m?.end ?? begin + SLOT);
+		this.startTime = localDateTime(begin);
+		this.endTime = localDateTime(one?.end ?? m?.end ?? begin + SLOT);
 		this.repeatChoice = m
 			? { repeat: m.repeat, monthlyBy: m.monthlyBy ?? 'date', ordinal: m.ordinal ?? 1 }
 			: NO_REPEAT;
@@ -133,13 +147,13 @@ export class TeamsMeetingDialog extends TeamsDialog {
 	}
 
 	private moveStart(value: string): void {
-		const before = new Date(this.startText).getTime();
-		const after = new Date(value).getTime();
-		const end = new Date(this.endText).getTime();
-		this.startText = value;
+		const before = this.startTime.instant;
+		this.startTime = editLocalDateTime(this.startTime, value);
+		const after = this.startTime.instant;
+		const end = this.endTime.instant;
 		// Keep the length of the meeting when its start moves, as calendars do.
 		if (Number.isFinite(before) && Number.isFinite(after) && Number.isFinite(end))
-			this.endText = toLocalInput(end + (after - before));
+			this.endTime = localDateTime(end + (after - before));
 		this.issue = '';
 	}
 
@@ -186,8 +200,8 @@ export class TeamsMeetingDialog extends TeamsDialog {
 
 	private submit(event: Event): void {
 		event.preventDefault();
-		const start = new Date(this.startText).getTime();
-		const end = new Date(this.endText).getTime();
+		const start = this.startTime.instant;
+		const end = this.endTime.instant;
 		if (!this.meetingTitle.trim()) this.issue = this.t('meeting.addTitle');
 		else if (!Number.isFinite(start) || !Number.isFinite(end))
 			this.issue = this.t('meeting.pickStartEnd');
@@ -230,7 +244,7 @@ export class TeamsMeetingDialog extends TeamsDialog {
 	protected override render() {
 		const editing = this.meeting !== null;
 		const single = this.occurrence !== 0;
-		const current = repeatValue(this.repeatToStore(new Date(this.startText).getTime()));
+		const current = repeatValue(this.repeatToStore(this.startTime.instant));
 		return this.frame(
 			this.t(single ? 'meeting.editEvent' : editing ? 'meeting.edit' : 'calendar.newMeeting'),
 			html`<form @submit=${this.submit}>
@@ -248,15 +262,18 @@ export class TeamsMeetingDialog extends TeamsDialog {
 					<label
 						>${this.t('meeting.start')}<input
 							type="datetime-local"
-							.value=${this.startText}
+							.value=${this.startTime.text}
 							@change=${(e: Event) => this.moveStart((e.target as HTMLInputElement).value)}
 					/></label>
 					<label
 						>${this.t('meeting.end')}<input
 							type="datetime-local"
-							.value=${this.endText}
+							.value=${this.endTime.text}
 							@change=${(e: Event) => {
-								this.endText = (e.target as HTMLInputElement).value;
+								this.endTime = editLocalDateTime(
+									this.endTime,
+									(e.target as HTMLInputElement).value,
+								);
 								this.issue = '';
 							}}
 					/></label>
@@ -270,7 +287,7 @@ export class TeamsMeetingDialog extends TeamsDialog {
 										@change=${(e: Event) => (this.repeatChoice = parseRepeatValue((e.target as HTMLSelectElement).value))}
 									>
 										${repeatOptions(
-											new Date(this.startText).getTime() || Date.now(),
+											this.startTime.instant || Date.now(),
 											this.zone(),
 											this.i18n,
 										).map((o) => repeatOption(o, current))}

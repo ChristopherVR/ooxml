@@ -379,3 +379,57 @@ test('calendar: keyboard schedules a meeting on a chosen work-week day', async (
 		await context.close();
 	}
 });
+
+test('calendar: editing across the repeated hour preserves the original instants and duration', async ({
+	browser,
+}) => {
+	const context = await browser.newContext({ timezoneId: 'America/New_York' });
+	try {
+		const page = await open(context, 'Ada', 'cal-edit-repeated-hour', true);
+		await page.clock.setFixedTime(new Date('2026-11-01T04:00:00Z'));
+		await page.locator('teams-app').evaluate((element) => {
+			const client = (element as TeamsApp).client!;
+			client.createMeeting({
+				title: 'Overnight handover',
+				start: Date.parse('2026-11-01T05:50:00Z'),
+				end: Date.parse('2026-11-01T06:20:00Z'),
+			});
+		});
+		await rail(page).getByRole('button', { name: 'Calendar', exact: true }).click();
+		const edit = async (title: string, rowName: RegExp): Promise<void> => {
+			await agenda(page).getByRole('button', { name: rowName }).click();
+			await page
+				.getByRole('dialog', { name: title, exact: true })
+				.getByRole('button', { name: 'Edit', exact: true })
+				.click();
+		};
+		const form = page.getByRole('dialog', { name: 'Edit meeting', exact: true });
+		const start = form.getByLabel('Start', { exact: true });
+		const end = form.getByLabel('End', { exact: true });
+		await edit('Overnight handover', /^Overnight handover,/u);
+		await expect(start).toHaveValue('2026-11-01T01:50');
+		await expect(end).toHaveValue('2026-11-01T01:20');
+		await form.getByRole('textbox', { name: 'Title', exact: true }).fill('Renamed handover');
+		await form.getByRole('button', { name: 'Save', exact: true }).click();
+		await expect(form).toBeHidden();
+		const storedTimes = () =>
+			page.locator('teams-app').evaluate((element) => {
+				const meeting = (element as TeamsApp).client!.getState().meetings[0]!;
+				return [new Date(meeting.start).toISOString(), new Date(meeting.end).toISOString()];
+			});
+		await expect
+			.poll(storedTimes)
+			.toEqual(['2026-11-01T05:50:00.000Z', '2026-11-01T06:20:00.000Z']);
+
+		await edit('Renamed handover', /^Renamed handover,/u);
+		await start.fill('2026-11-01T03:00');
+		await expect(end).toHaveValue('2026-11-01T03:30');
+		await form.getByRole('button', { name: 'Save', exact: true }).click();
+		await expect(form).toBeHidden();
+		await expect
+			.poll(storedTimes)
+			.toEqual(['2026-11-01T08:00:00.000Z', '2026-11-01T08:30:00.000Z']);
+	} finally {
+		await context.close();
+	}
+});

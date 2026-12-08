@@ -101,7 +101,7 @@ describe('meeting dialog: recurrence end', () => {
 
 		await choose(el, 'Ends', 'date');
 		const date = labelled<HTMLInputElement>(el, 'End date', 'input');
-		const start = new Date(el.startText).getTime();
+		const start = new Date(labelled<HTMLInputElement>(el, 'Start', 'input').value).getTime();
 		const day = new Date(start + 7 * 86_400_000);
 		date.value = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
 		date.dispatchEvent(new Event('change'));
