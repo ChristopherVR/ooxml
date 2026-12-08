@@ -2,7 +2,15 @@ import type { DocumentModel, Paragraph, Revision, TableCell, TextRun } from '../
 import type { CompareGranularity, CompareSummary, UncomparedDocumentPart } from './types';
 import { priorParagraphProperties } from './paragraph-format';
 
-export type ChangeKind = 'insert' | 'delete' | 'formatChange' | 'paragraphChange';
+export type ChangeKind =
+	| 'insert'
+	| 'delete'
+	| 'formatChange'
+	| 'paragraphChange'
+	| 'sectionChange'
+	| 'tableChange'
+	| 'rowChange'
+	| 'cellChange';
 
 /** Shared state of one comparison: options, the revision factory and what it reports. */
 export interface CompareContext {

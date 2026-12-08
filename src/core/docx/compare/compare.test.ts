@@ -21,7 +21,11 @@ describe('compareDocuments', () => {
 		expect(result.notCompared).toEqual(
 			UNCOMPARED_DOCUMENT_PARTS.filter(
 				(part) =>
-					part !== 'headersAndFooters' && part !== 'paragraphFormatting' && part !== 'notes',
+					part !== 'headersAndFooters' &&
+					part !== 'paragraphFormatting' &&
+					part !== 'notes' &&
+					part !== 'sections' &&
+					part !== 'tableFormatting',
 			),
 		);
 	});
@@ -270,4 +274,86 @@ it('reports omitted paragraph formatting rather than restoring an unrelated list
 	expect(result.notCompared).toContain('paragraphFormatting');
 	expect(result.warnings).toEqual([expect.stringContaining('cannot be restored safely')]);
 	expect(listRevisions(result.model)).toEqual([]);
+});
+
+it('tracks paired page setup and restores the original on rejection', async () => {
+	const section = async (top: number, orientation: 'portrait' | 'landscape') => {
+		const zip = await JSZip.loadAsync(await docx(p('Body')));
+		const part = zip.file('word/document.xml')!;
+		const xml = await part.async('string');
+		zip.file(
+			'word/document.xml',
+			xml.replace(
+				'<w:sectPr/>',
+				'<w:sectPr><w:pgSz w:w="12240" w:h="15840" w:orient="' +
+					orientation +
+					'"/><w:pgMar w:top="' +
+					top +
+					'" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr>',
+			),
+		);
+		return zip.generateAsync({ type: 'uint8array' });
+	};
+	const result = await compareDocuments(
+		await section(960, 'portrait'),
+		await section(1440, 'landscape'),
+		OPTIONS,
+	);
+	expect(result.notCompared).not.toContain('sections');
+	expect(listRevisions(result.model)).toEqual([expect.objectContaining({ kind: 'sectionChange' })]);
+	const zip = await JSZip.loadAsync(result.bytes);
+	expect(await zip.file('word/document.xml')!.async('string')).toMatch(
+		/<w:sectPrChange[^>]*>[\s\S]*?w:top="960"/,
+	);
+	for (const [resolve, margin, orientation] of [
+		[acceptAllRevisions, 1440, 'landscape'],
+		[rejectAllRevisions, 960, 'portrait'],
+	] as const) {
+		const loaded = await loadDocx(result.bytes);
+		const reloaded = await loadDocx(await loaded.save(resolve(loaded.model)));
+		expect(reloaded.model.sections?.[0]).toMatchObject({ marginTopTwips: margin, orientation });
+		expect(listRevisions(reloaded.model)).toEqual([]);
+	}
+});
+
+it('tracks paired table, row and cell properties and restores their original values', async () => {
+	const table = (width: number, height: number, fill: string) =>
+		docx(
+			'<w:tbl><w:tblPr><w:tblW w:w="' +
+				width +
+				'" w:type="dxa"/></w:tblPr>' +
+				'<w:tblGrid><w:gridCol w:w="3000"/></w:tblGrid><w:tr><w:trPr><w:trHeight w:val="' +
+				height +
+				'" w:hRule="atLeast"/></w:trPr><w:tc><w:tcPr><w:shd w:val="clear" w:fill="' +
+				fill +
+				'"/></w:tcPr>' +
+				p('Cell') +
+				'</w:tc></w:tr></w:tbl>' +
+				p('After'),
+		);
+	const result = await compareDocuments(
+		await table(2000, 300, 'FF0000'),
+		await table(2500, 450, '00FF00'),
+		OPTIONS,
+	);
+	expect(result.notCompared).not.toContain('tableFormatting');
+	const zip = await JSZip.loadAsync(result.bytes);
+	const xml = await zip.file('word/document.xml')!.async('string');
+	for (const name of ['tblPrChange', 'trPrChange', 'tcPrChange'])
+		expect(xml).toContain('<w:' + name);
+	for (const [resolve, width, height, fill] of [
+		[acceptAllRevisions, 2500, 450, '00FF00'],
+		[rejectAllRevisions, 2000, 300, 'FF0000'],
+	] as const) {
+		const loaded = await loadDocx(result.bytes);
+		const reloaded = await loadDocx(await loaded.save(resolve(loaded.model)));
+		const block = reloaded.model.blocks[0];
+		expect(block).toMatchObject({
+			type: 'table',
+			widthTwips: width,
+			rowProperties: [expect.objectContaining({ heightTwips: height })],
+			rows: [[expect.objectContaining({ shadingFill: '#' + fill })]],
+		});
+		expect(listRevisions(reloaded.model)).toEqual([]);
+	}
 });

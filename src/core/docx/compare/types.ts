@@ -28,9 +28,9 @@ export const UNCOMPARED_DOCUMENT_PARTS = [
 	'moves',
 	/** Paragraph formatting keeps the revised document's; no `w:pPrChange` is recorded. */
 	'paragraphFormatting',
-	/** Table, row and cell properties keep the revised document's; no `w:tblPrChange`/`w:tcPrChange`. */
+	/** Some table properties, including changed grids, remain untracked. */
 	'tableFormatting',
-	/** Section and page setup keeps the revised document's. */
+	/** Some section boundaries or settings were not compared. */
 	'sections',
 ] as const;
 export type UncomparedDocumentPart = (typeof UNCOMPARED_DOCUMENT_PARTS)[number];

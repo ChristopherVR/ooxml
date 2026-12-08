@@ -10,6 +10,7 @@ import {
 import { createContext, revisionDate } from './context';
 import { compareHeadersAndFooters } from './header-footer';
 import { compareNotes, prepareNoteComparison } from './notes';
+import { compareSections } from './section-format';
 import { compareStory } from './story';
 import { tableLayout } from './table';
 import {
@@ -123,11 +124,13 @@ export async function compareDocuments(
 			warnings,
 		});
 		const blocks = compareStory(before.blocks, after.blocks, context);
-		const { sections, complete } = compareHeadersAndFooters(
+		const { sections: stories, complete } = compareHeadersAndFooters(
 			before.sections,
 			after.sections,
 			context,
 		);
+		const sections = compareSections(before.sections, stories, blocks, context);
+		if (before.evenAndOddHeaders !== after.evenAndOddHeaders) context.omitted.add('sections');
 		const comparedNotes = compareNotes(
 			notes,
 			after,
@@ -168,6 +171,8 @@ export async function compareDocuments(
 			notCompared: UNCOMPARED_DOCUMENT_PARTS.filter((part) => {
 				if (part === 'headersAndFooters') return !complete;
 				if (part === 'notes') return context.omitted.has(part);
+				if (part === 'sections' || part === 'tableFormatting')
+					return !context.compareFormatting || context.omitted.has(part);
 				if (part === 'paragraphFormatting')
 					return !context.compareFormatting || context.omitted.has(part);
 				return true;

@@ -3,6 +3,7 @@ import type { TableRowProperties } from '../table-model';
 import type { CompareContext } from './context';
 import { diffKeys } from './diff';
 import { compareStory, wholeStory } from './story';
+import { compareCellFormat, compareRowFormat, compareTableFormat } from './table-format';
 import { rowKey } from './tokens';
 
 type Row = TableCell[];
@@ -235,19 +236,34 @@ export function insertedTable(table: Table, context: CompareContext): Block[] {
  */
 export function compareTables(original: Table, revised: Table, context: CompareContext): Block[] {
 	const summary = { ...context.summary };
+	if (context.compareFormatting && JSON.stringify(original.grid) !== JSON.stringify(revised.grid))
+		context.omitted.add('tableFormatting');
 	const rows: Row[] = [];
 	const properties: TableRowProperties[] = [];
 	for (const step of rowSteps(original, revised, context)) {
 		if (step.kind === 'pair') {
 			const a = original.rows[step.a]!;
 			rows.push(
-				revised.rows[step.b]!.map((cell, index) => ({
-					...cell,
-					paragraphs: paragraphsOf(compareStory(a[index]!.paragraphs, cell.paragraphs, context)),
-				})),
+				revised.rows[step.b]!.map((cell, index) => {
+					const before = a[index]!;
+					const formatRevision = compareCellFormat(before, cell, context);
+					return {
+						...cell,
+						...(formatRevision && { formatRevision }),
+						paragraphs: paragraphsOf(compareStory(before.paragraphs, cell.paragraphs, context)),
+					};
+				}),
 			);
-			properties.push(rowProperties(revised.rowProperties?.[step.b]));
+			const row = rowProperties(revised.rowProperties?.[step.b]);
+			const format = compareRowFormat(
+				original.rowProperties?.[step.a],
+				revised.rowProperties?.[step.b],
+				context,
+			);
+			if (format) row.formatRevision = format;
+			properties.push(row);
 		} else if (step.kind === 'keep') {
+			if (context.compareFormatting) context.omitted.add('tableFormatting');
 			rows.push(revised.rows[step.b]!);
 			properties.push({ ...revised.rowProperties?.[step.b] });
 		} else if (step.kind === 'delete') {
@@ -261,10 +277,13 @@ export function compareTables(original: Table, revised: Table, context: CompareC
 		}
 	}
 	const result: Table = { ...revised, rows };
+	const format = compareTableFormat(original, revised, context);
+	if (format) result.formatRevision = format;
 	if (revised.rowProperties || properties.some((entry) => Object.keys(entry).length))
 		result.rowProperties = properties;
 	if (!writable(result, revised, context)) {
 		Object.assign(context.summary, summary);
+		if (context.compareFormatting) context.omitted.add('tableFormatting');
 		context.warn(
 			'A table whose rows or columns cannot be restructured is shown deleted and inserted whole.',
 		);

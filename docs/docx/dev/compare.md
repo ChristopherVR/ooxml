@@ -83,8 +83,8 @@ or deleted instead of guessing a match.
 | `textBoxes`           | Text boxes, shapes and drawings compared as whole objects only.                                                    |
 | `moves`               | Moved text as a deletion and an insertion, never `w:moveFrom`/`w:moveTo`.                                          |
 | `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored. |
-| `tableFormatting`     | The revised table, row and cell properties; no `w:tblPrChange`/`w:tcPrChange`.                                     |
-| `sections`            | The revised section and page setup.                                                                                |
+| `tableFormatting`     | Formatting disabled, or some grid, row, cell or table properties could not be restored safely.                     |
+| `sections`            | Formatting disabled, or unmatched boundaries and untracked page setup settings.                                    |
 
 ## Checking against Word
 
