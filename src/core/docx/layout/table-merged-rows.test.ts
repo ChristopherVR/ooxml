@@ -141,6 +141,20 @@ describe('rows spanned by a vertical merge', () => {
 		},
 	);
 
+	it('keeps the authored spacing of a blank, visible neighboring cell in a minimum-height row', async () => {
+		const empty = '<w:p><w:pPr><w:spacing w:before="120" w:after="120"/></w:pPr></w:p>';
+		const rows =
+			tr(tc(p('merged'), '<w:vMerge w:val="restart"/>') + tc(p('a'))) +
+			tr(tc('<w:p/>', '<w:vMerge/>') + tc(empty), '<w:trHeight w:val="20"/>');
+		const xml = `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>${rows}</w:tbl>`;
+		const { model } = await loadDocx(await packProbe(xml, undefined, 15, false));
+		const box = layoutDocumentModel(model, measurer).pages[0]?.columns[0]?.blocks[0];
+		if (box?.kind !== 'table') throw new Error('Expected the table');
+		expect(box.rows[1]?.cells[0]).toEqual([]);
+		expect(box.rows[1]?.cells[1]).toHaveLength(1);
+		expect(box.rows[1]?.heightPx).toBeCloseTo(36, 6);
+	});
+
 	it('keeps a row with a continuing cell on its page before text and a break-only paragraph', async () => {
 		// Word 16, mode 15, A4 page with 1134-twip margins (971 px of text height): 46 lines, a table
 		// whose last row continues a merge with 20 px of space after in that cell, 46 lines and a

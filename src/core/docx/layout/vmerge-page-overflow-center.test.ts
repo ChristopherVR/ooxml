@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { loadDocx } from '../index';
@@ -45,7 +46,11 @@ async function layoutTableFragments(fillers: string, rows: string): Promise<Layo
 		'word/settings.xml',
 		`<w:settings xmlns:w="${w}"><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`,
 	);
-	const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+	return openTableFragments(await zip.generateAsync({ type: 'uint8array' }));
+}
+
+async function openTableFragments(bytes: Uint8Array): Promise<LayoutTableBox[]> {
+	const { model } = await loadDocx(bytes);
 	return layoutDocumentModel(model, {
 		widthOf: (value) => value.length * 6,
 		lineHeightOf: () => 18.4,
@@ -80,10 +85,10 @@ function widowTable(widow: boolean): Promise<LayoutTableBox[]> {
 	);
 }
 
-const placedLines = (table: LayoutTableBox) =>
+const placedLines = (table: LayoutTableBox, column = 1) =>
 	table.rows
 		.flatMap((row) =>
-			(row.cells[1] ?? []).flatMap((box) =>
+			(row.cells[column] ?? []).flatMap((box) =>
 				box.lines.map((line) =>
 					line.fragments
 						.map((fragment) => fragment.text)
@@ -141,7 +146,7 @@ describe('a vertically centred merge whose last row overflows the page (#801)', 
 		const disabled = await widowTable(false);
 		for (const fragments of [enabled, disabled]) {
 			expect(fragments.map((table) => table.rows.length)).toEqual([4, 3]);
-			expect(fragments.flatMap(placedLines)).toEqual(
+			expect(fragments.flatMap((table) => placedLines(table))).toEqual(
 				Array.from({ length: 6 }, (_, i) => `Merged line ${i + 1}`),
 			);
 		}
@@ -166,9 +171,30 @@ describe('a vertically centred merge whose last row overflows the page (#801)', 
 		// but moves merged paragraphs five and six as a group with paragraph seven.
 		expect(kept.map((table) => table.rows.length)).toEqual([4, 3]);
 		expect(unkept.map((table) => table.rows.length)).toEqual([4, 3]);
-		expect(kept.map(placedLines)).toEqual([labels.slice(0, 4), labels.slice(4)]);
-		expect(unkept.map(placedLines)).toEqual([labels.slice(0, 6), labels.slice(6)]);
+		expect(kept.map((table) => placedLines(table))).toEqual([labels.slice(0, 4), labels.slice(4)]);
+		expect(unkept.map((table) => placedLines(table))).toEqual([
+			labels.slice(0, 6),
+			labels.slice(6),
+		]);
 		const first = kept[0]!.rows[0]!;
 		expect(cellVerticalOffset(first.geometry![1]!, first.heightPx)).toBeGreaterThan(10);
+	});
+
+	it('keeps three top-aligned lines beside three authored minimum-height anchor rows', async () => {
+		const file = new URL(
+			'../__fixtures__/vmerge-minimum-rows/top-aligned-bare-continuation.docx',
+			import.meta.url,
+		);
+		const pages = await openTableFragments(readFileSync(file));
+		const anchors = pages.map((table) => placedLines(table, 0));
+		expect(anchors).toEqual([
+			['Anchor 01', 'Anchor 02', 'Anchor 03'],
+			['Anchor 04', 'Anchor 05', 'Anchor 06', 'Anchor 07'],
+		]);
+		const text = pages.map((table) => placedLines(table));
+		expect(text).toEqual([
+			['Merged line 01', 'Merged line 02', 'Merged line 03'],
+			['Merged line 04', 'Merged line 05', 'Merged line 06'],
+		]);
 	});
 });

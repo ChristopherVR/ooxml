@@ -438,6 +438,21 @@ export function adaptTable(
 				const first = blocks[0];
 				const last = blocks.at(-1);
 				const nestedTableEnd = blocks.at(-2)?.type === 'table';
+				const bareMergeMark =
+					cell.verticalMerge === 'continue' &&
+					blocks.length === 1 &&
+					first?.type === 'paragraph' &&
+					!first.sourceParagraphPropertiesXml &&
+					!first.restoredParagraphPropertiesXml &&
+					!first.style &&
+					first.lineSpacingTwips === undefined &&
+					first.spacingBeforeTwips === undefined &&
+					first.spacingAfterTwips === undefined &&
+					!first.spacingBeforeAuto &&
+					!first.spacingAfterAuto &&
+					isEmptyParagraph(first) &&
+					first.runs.length <= 1 &&
+					first.runs.every((run) => Object.keys(run).length === 1 && run.text === '');
 				const adaptCellParagraph = (paragraph: Paragraph): LayoutParagraph => {
 					// An exact-height cell starts its first paragraph without automatic space above it.
 					const suppressAutoBefore = layout.heightRule === 'exact' && first?.id === paragraph.id;
@@ -498,6 +513,7 @@ export function adaptTable(
 					paragraphs: cellBlocks.filter((block) => block.kind === 'paragraph'),
 					...(cell.gridSpan !== undefined ? { gridSpan: cell.gridSpan } : {}),
 					...(cell.verticalMerge ? { verticalMerge: cell.verticalMerge } : {}),
+					...(bareMergeMark ? { bareMergeMark: true as const } : {}),
 					...(mergeEdges ? { mergeEdges } : {}),
 					...(rowSpan > 1 ? { rowSpan } : {}),
 					...(cell.sourceBlocks ? { blocks: cellBlocks } : {}),

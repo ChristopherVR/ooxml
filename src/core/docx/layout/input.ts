@@ -460,6 +460,8 @@ export interface LayoutTableCell {
 	/** Top and bottom edges hidden inside a vertical merge, drawn where a page break cuts it. */
 	mergeEdges?: LayoutCellBorders;
 	verticalMerge?: 'restart' | 'continue';
+	/** Continuation carries just an unformatted source paragraph mark. */
+	bareMergeMark?: true;
 	/** Rows a vertical merge starting at this cell covers (2 or more), for vertical alignment. */
 	rowSpan?: number;
 	/** Source child order including read-only nested table stories. */

@@ -136,7 +136,7 @@ export function hidesVerticalMergeContinuations(row: LayoutTableRow): boolean {
 	);
 }
 
-/** A minimum or fixed row height keeps the existing blank continuation metrics (#843). */
+/** Preserve the metrics of authored blank marks on fixed/minimum rows (#843), not bare placeholders. */
 export function hidesVerticalMergeContinuation(
 	row: LayoutTableRow,
 	cell: LayoutTableCell,
@@ -144,6 +144,7 @@ export function hidesVerticalMergeContinuation(
 	return (
 		cell.verticalMerge === 'continue' &&
 		(row.heightPx === undefined ||
+			(row.heightRule === 'atLeast' && cell.bareMergeMark) ||
 			cell.paragraphs.some((paragraph) => paragraph.runs.some((run) => run.text.trim() !== '')))
 	);
 }
