@@ -17,6 +17,7 @@ import {
 	filterVisibleTabs,
 	isActionHidden,
 	isDialogAvailable,
+	isFeatureEnabled,
 	isPanelVisible,
 	resolveActiveRibbonAddIn,
 	resolveActiveRibbonTab,
@@ -99,6 +100,8 @@ export function createRibbon(
 	const primary = createRibbonPrimaryRow(doc, t, handlers, hiddenActions, showInspector);
 	el.append(primary.el);
 
+	const resolved = (): ResolvedCustomization =>
+		handlers.nav.getCustomization?.() ?? EMPTY_RESOLVED_CUSTOMIZATION;
 	const tabBar = createRibbonTabBar(
 		doc,
 		t,
@@ -109,7 +112,9 @@ export function createRibbon(
 		hiddenActions,
 		{
 			startRecording: () => handlers.slideShow.startRehearsal(),
-			openComments: () => handlers.nav.openComments(true),
+			...(isFeatureEnabled(resolved(), 'comments') && {
+				openComments: () => handlers.nav.openComments(true),
+			}),
 		},
 	);
 	tabBar.el.hidden = true;
@@ -132,8 +137,6 @@ export function createRibbon(
 
 	// The host can remove the Find and Equation panels outright; every path that
 	// opens them (ribbon, keyboard, context menu) goes through these guards.
-	const resolved = (): ResolvedCustomization =>
-		handlers.nav.getCustomization?.() ?? EMPTY_RESOLVED_CUSTOMIZATION;
 	const findReplace = createFindReplacePanel(doc, t, handlers.findReplace);
 	el.appendChild(findReplace.el);
 	const toggleFindReplace = (mode?: FindReplaceMode): void => {

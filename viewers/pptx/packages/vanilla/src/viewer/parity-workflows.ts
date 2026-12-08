@@ -16,6 +16,7 @@ import {
 	compareSlides,
 	firstShowSlideIndex,
 	isDialogAvailable,
+	isFeatureEnabled,
 	isPanelVisible,
 	openPptxFile,
 	resolveAllowExternalContent,
@@ -263,6 +264,9 @@ export function createParityWorkflows(host: ParityWorkflowHost): ParityWorkflows
 			outline.close();
 		},
 		openComments(toggle) {
+			if (host.getCustomization && !isFeatureEnabled(host.getCustomization(), 'comments')) {
+				return;
+			}
 			const root = host.root();
 			const body = root.querySelector<HTMLElement>('.pptxv-body') ?? root;
 			const notify = (open: boolean): void => {

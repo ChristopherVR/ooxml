@@ -63,10 +63,10 @@ export function openCommentsPanel(
 	empty.textContent = t('pptx.comments.noneOnSlide');
 	list.append(threads.el, empty);
 
-	const render = (): void => {
+	const render = (editable: boolean): void => {
 		const comments: readonly PptxComment[] = model.getComments();
 		empty.hidden = comments.length > 0;
-		threads.update(comments, true);
+		threads.update(comments, editable);
 	};
 
 	// The new-comment draft is the slide's, kept by the shared controller.
@@ -109,8 +109,18 @@ export function openCommentsPanel(
 			showDraft();
 		}
 	});
-	showDraft();
-	list.append(draft, draftMentionTypeahead.el, add);
+	const syncComposer = (editable: boolean): void => {
+		if (editable) {
+			showDraft();
+			list.append(draft, draftMentionTypeahead.el, add);
+		} else {
+			draft.remove();
+			draftMentionTypeahead.el.remove();
+			add.remove();
+		}
+	};
+	let lastEditable = panel.canEdit();
+	syncComposer(lastEditable);
 	pane.appendChild(list);
 
 	// Re-render only when the comment ARRAY changes (every mutation replaces
@@ -127,18 +137,23 @@ export function openCommentsPanel(
 			dispose();
 			return;
 		}
-		if (panel.slideId() !== draftSlideId) {
+		const editable = panel.canEdit();
+		const editabilityChanged = editable !== lastEditable;
+		if (editabilityChanged) {
+			lastEditable = editable;
+			syncComposer(editable);
+		} else if (editable && panel.slideId() !== draftSlideId) {
 			showDraft();
 		}
 		const next = model.getComments();
-		if (next !== lastRendered) {
+		if (editabilityChanged || next !== lastRendered) {
 			lastRendered = next;
-			render();
+			render(editable);
 		}
 	});
 	pane[DISPOSE] = dispose;
 
-	render();
+	render(lastEditable);
 	host.appendChild(pane);
 	const detach = attachCommentsTaskPane(pane, {
 		label: t('pptx.toolbar.comments'),

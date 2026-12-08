@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { PptxViewer } from './PptxViewer';
+import type { PptxViewerOptions } from './types';
 
 let viewer: PptxViewer | undefined;
 
@@ -43,4 +44,39 @@ test('keeps the header Comments button pressed while its pane is open and return
 	close?.click();
 	expect(opener?.getAttribute('aria-pressed')).toBe('false');
 	await vi.waitFor(() => expect(actions?.activeElement).toBe(opener));
+});
+
+function mount(options: PptxViewerOptions = {}) {
+	const host = document.createElement('main');
+	document.body.append(host);
+	viewer = new PptxViewer(host, { editable: true, ...options });
+	const opener = () =>
+		host
+			.querySelector('pptx-ui-ribbon-actions')
+			?.shadowRoot?.querySelector<HTMLButtonElement>('[part~="comments"]');
+	const comments = () => host.querySelector('[data-pptx-comments-panel]');
+	return { viewer, opener, comments };
+}
+
+test.each([{ disabledFeatures: ['comments'] as const }, { capabilities: { comment: false } }])(
+	'does not offer or open comments with %j',
+	(customization) => {
+		const { viewer, opener, comments } = mount({ customization });
+		expect(opener()?.hidden).toBe(true);
+		viewer.openComments();
+		expect(comments()).toBeNull();
+	},
+);
+
+test('view-only users can read the comments pane but cannot compose', () => {
+	const { viewer, opener, comments } = mount({ readOnly: true });
+	expect(opener()?.hidden).toBe(false);
+	viewer.openComments();
+	expect(comments()).not.toBeNull();
+	expect(comments()?.querySelector('[data-pptx-comment-draft]')).toBeNull();
+
+	viewer.setReadOnly(false);
+	expect(comments()?.querySelector('[data-pptx-comment-draft]')).not.toBeNull();
+	viewer.setReadOnly(true);
+	expect(comments()?.querySelector('[data-pptx-comment-draft]')).toBeNull();
 });
