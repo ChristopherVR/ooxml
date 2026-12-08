@@ -1,6 +1,13 @@
 import { readFile } from 'node:fs/promises';
+import { svgTreeToString, type SvgNode } from 'emf-converter';
 import { describe, expect, it } from 'vitest';
-import { convertMetafilePicture, isMetafilePicture, stripEmfPngPadding } from './metafile-picture';
+import { drawSvgSubtree, parseSvgMarkup, pdfPictureResource, PdfVectorPage } from '../pdf/write';
+import {
+	convertMetafilePicture,
+	isMetafilePicture,
+	prepareMetafileSvg,
+	stripEmfPngPadding,
+} from './metafile-picture';
 
 function emfHeader(records: number): Uint8Array {
 	const bytes = new Uint8Array(108);
@@ -22,6 +29,87 @@ function wmfHeader(placeable: boolean): Uint8Array {
 	view.setUint32(offset + 6, 12, true);
 	return bytes;
 }
+
+import { encodePng } from './raster-encode';
+
+describe('metafile SVG image resources', () => {
+	const bytes = encodePng(1, 1, Uint8Array.of(20, 40, 60));
+	const png = Buffer.from(bytes).toString('base64');
+	const tree = (): SvgNode => ({
+		tag: 'svg',
+		attrs: { xmlns: 'http://www.w3.org/2000/svg' },
+		children: [
+			{ tag: 'image', attrs: { href: `data:image/png;base64,${png}` } },
+			{ tag: 'text', attrs: {}, text: 'Example header' },
+		],
+	});
+
+	it('externalizes an ordinary logo while keeping the text in compact SVG', () => {
+		const result = prepareMetafileSvg(tree(), svgTreeToString, 'word-', {
+			markup: 145,
+			raster: png.length,
+			pixels: 1,
+		});
+		expect(result?.markup).toContain('<text>Example header</text>');
+		expect(result?.markup).toContain('href="data:image/x-ooxml-pdf-metafile-raster,word-0"');
+		expect(result?.markup).not.toContain(png);
+		expect([...result!.images]).toEqual([
+			['data:image/x-ooxml-pdf-metafile-raster,word-0', { mime: 'image/png', bytes }],
+		]);
+	});
+
+	it('writes actual PDF text and retains the logo as its own image', async () => {
+		const header = tree();
+		header.children![0]!.attrs.width = 8;
+		header.children![0]!.attrs.height = 8;
+		header.children![1]!.attrs.y = 12;
+		const limit = svgTreeToString(header).length - 20;
+		expect(svgTreeToString(header).length).toBeGreaterThan(limit);
+
+		const prepared = prepareMetafileSvg(header, svgTreeToString, 'word-', {
+			markup: limit,
+			raster: png.length,
+			pixels: 1,
+		})!;
+		const imageResources = new Map(
+			Array.from(prepared.images, ([href, image]) => [href, pdfPictureResource(image.bytes)!]),
+		);
+		const page = new PdfVectorPage(100, 50);
+		const svg = (await parseSvgMarkup(prepared.markup))!;
+		drawSvgSubtree(page, svg, imageResources);
+		expect(page.content).toContain('(Example header) Tj');
+		expect(page.images.get('Im0')).toMatchObject({ width: 1, height: 1 });
+	});
+
+	it('budgets the sum of staged pixels before painting', () => {
+		const logoAndText = tree();
+		logoAndText.children!.push({ tag: 'image', attrs: { href: `data:image/png;base64,${png}` } });
+		expect(
+			prepareMetafileSvg(logoAndText, svgTreeToString, 'word-', {
+				markup: 300,
+				raster: 2 * png.length,
+				pixels: 1,
+			}),
+		).toBeUndefined();
+	});
+
+	it('retains independent raster and structural limits', () => {
+		expect(
+			prepareMetafileSvg(tree(), svgTreeToString, 'word-', {
+				markup: 145,
+				raster: png.length - 1,
+				pixels: 1,
+			}),
+		).toBeUndefined();
+		expect(
+			prepareMetafileSvg(tree(), svgTreeToString, 'word-', {
+				markup: 100,
+				raster: 250,
+				pixels: 1,
+			}),
+		).toBeUndefined();
+	});
+});
 
 describe('isMetafilePicture', () => {
 	it('recognises EMF, WMF and placeable WMF headers', () => {

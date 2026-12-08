@@ -17,7 +17,12 @@ import {
 	wordArtRgb,
 	wordArtShadowGeometry,
 } from '../../drawingml/index';
-import { convertMetafilePicture, stripEmfPngPadding } from '../../drawingml/metafile-picture';
+import {
+	convertMetafilePicture,
+	stripEmfPngPadding,
+	type MetafileSvgImage,
+	type MetafileSvgImages,
+} from '../../drawingml/metafile-picture';
 import { collectSvgImages, drawSvgSubtree } from '../../pdf/write/pdf-svg';
 import type { PdfFontFile } from '../../pdf/write/pdf-embedded-font';
 import { descendantElements, parseSvgMarkup } from '../../pdf/write/pdf-svg-dom';
@@ -143,9 +148,9 @@ export class DocxPdfDrawings {
 			...drawn,
 			fonts: this.fontFiles.map(({ data }) => data),
 			idPrefix: 'docx-emf-',
-			vector: async (markup, { pathClips }) => {
+			vector: async (markup, { pathClips, images }) => {
 				if (pathClips) return undefined;
-				const prepared = await this.#parse(markup, 'emf');
+				const prepared = await this.#parse(markup, 'emf', images);
 				return typeof prepared === 'string' ? undefined : prepared;
 			},
 		});
@@ -171,7 +176,11 @@ export class DocxPdfDrawings {
 		return true;
 	}
 
-	async #parse(markup: string, source: DrawingSource = 'svg'): Promise<PreparedSvg | string> {
+	async #parse(
+		markup: string,
+		source: DrawingSource = 'svg',
+		embedded?: MetafileSvgImages,
+	): Promise<PreparedSvg | string> {
 		const svg = await parseSvgMarkup(markup);
 		if (!svg) return 'The drawing could not be read.';
 		for (const node of [svg, ...descendantElements(svg)])
@@ -179,7 +188,7 @@ export class DocxPdfDrawings {
 				node.setAttribute('font-family', firstFamily(node.getAttribute('font-family')!));
 		const images = new Map<string, PdfImageResource>();
 		for (const href of collectSvgImages(svg)) {
-			const image = await this.#dataImage(href, source);
+			const image = await this.#dataImage(href, source, embedded?.get(href));
 			if (image) images.set(href, image);
 		}
 		try {
@@ -201,16 +210,22 @@ export class DocxPdfDrawings {
 	}
 
 	/** A picture embedded in the SVG as a data URL; nothing else is ever fetched. */
-	async #dataImage(href: string, source: DrawingSource): Promise<PdfImageResource | undefined> {
+	async #dataImage(
+		href: string,
+		source: DrawingSource,
+		embedded?: MetafileSvgImage,
+	): Promise<PdfImageResource | undefined> {
 		const part = docxPartOfHref(href);
 		if (part) return this.pictures.partResource(part);
+		if (embedded) return (await this.pictures.decode(embedded.bytes, embedded.mime)) ?? undefined;
 		const match = DATA_URL.exec(href);
-		if (!match?.[3] || typeof atob === 'undefined') return undefined;
+		const base64 = match?.[3] ? match[4] : undefined;
+		if (!base64 || typeof atob === 'undefined') return undefined;
 		try {
-			const binary = atob(match[4]!.trim());
+			const binary = atob(base64.trim());
 			const bytes = new Uint8Array(binary.length);
 			for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
-			const mime = match[1] ?? '';
+			const mime = match?.[1] ?? '';
 			const picture = source === 'emf' ? stripEmfPngPadding(bytes, mime) : bytes;
 			return (await this.pictures.decode(picture, mime)) ?? undefined;
 		} catch {

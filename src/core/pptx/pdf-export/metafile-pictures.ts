@@ -1,4 +1,8 @@
-import { convertMetafilePicture, stripEmfPngPadding } from '../../drawingml/metafile-picture';
+import {
+	convertMetafilePicture,
+	stripEmfPngPadding,
+	type MetafileSvgImages,
+} from '../../drawingml/metafile-picture';
 import { decodeBase64 } from '../../digest';
 import {
 	collectSvgImages,
@@ -42,7 +46,7 @@ export async function prepareMetafilePicture(
 		height: Math.max(1, size.height) * RASTER_SCALE,
 		...(context.fontFiles && { fonts: context.fontFiles }),
 		idPrefix: `pptx-metafile-${context.nextId()}-`,
-		vector: (markup, { pathClips }) => vectorMetafile(markup, pathClips, context),
+		vector: (markup, { pathClips, images }) => vectorMetafile(markup, pathClips, context, images),
 	});
 	if (!result) return undefined;
 	if ('vector' in result) return { svg: result.vector };
@@ -65,6 +69,7 @@ async function vectorMetafile(
 	markup: string,
 	pathClips: boolean,
 	context: PptxPdfMetafileContext,
+	embedded?: MetafileSvgImages,
 ): Promise<Element | undefined> {
 	const svg = await parseSvgMarkup(markup);
 	if (!svg) return undefined;
@@ -73,9 +78,11 @@ async function vectorMetafile(
 			node.setAttribute('font-family', firstFamily(node.getAttribute('font-family')!));
 	for (const href of collectSvgImages(svg)) {
 		if (context.images.has(href)) continue;
-		const match = DATA_URL.exec(href);
+		const resource = embedded?.get(href);
+		const match = resource ? null : DATA_URL.exec(href);
 		const decoded = match && decodeBase64(href.slice(match[0].length));
-		const image = decoded && (await context.decode(stripEmfPngPadding(decoded, match[1] ?? '')));
+		const bytes = resource?.bytes ?? (decoded && stripEmfPngPadding(decoded, match?.[1] ?? ''));
+		const image = bytes && (await context.decode(bytes));
 		if (image) context.images.set(href, image);
 	}
 	try {

@@ -1,3 +1,7 @@
+import type { SvgNode } from 'emf-converter';
+import { decodeBase64 } from '../digest';
+import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from './raster-image';
+
 /**
  * EMF and WMF pictures for the headless PDF exports: a bounded replay through `emf-converter`,
  * as vectors when the caller can draw the converter's SVG, otherwise as pixels.
@@ -18,6 +22,65 @@ export const METAFILE_PICTURE_OPTIONS = {
 const MAX_EMF_BYTES = 16 * 1024 * 1024;
 const MAX_WMF_BYTES = 2 * 1024 * 1024;
 const MAX_SVG_MARKUP = 4 * 1024 * 1024;
+// Encoded bytes externalized from XML for a single picture; image dimensions still go
+// through the PDF writers' ordinary raster decoders and limits.
+const MAX_SVG_RASTER_DATA = 8 * 1024 * 1024;
+const RASTER_HREF = /^data:(image\/(?:png|jpeg));base64,/u;
+
+export interface MetafileSvgImage {
+	mime: string;
+	bytes: Uint8Array;
+}
+export type MetafileSvgImages = ReadonlyMap<string, MetafileSvgImage>;
+
+/** Separate bitmaps in the converter-owned tree before serializing vector geometry and text. */
+export function prepareMetafileSvg(
+	tree: SvgNode,
+	toMarkup: (tree: SvgNode) => string,
+	idPrefix: string,
+	limits = {
+		markup: MAX_SVG_MARKUP,
+		raster: MAX_SVG_RASTER_DATA,
+		pixels: RASTER_IMAGE_LIMITS.maxPixels,
+	},
+): { markup: string; images: MetafileSvgImages } | undefined {
+	const images = new Map<string, MetafileSvgImage>();
+	const pending = [tree];
+	const prefix = idPrefix.replace(/[^\w-]/gu, '');
+	let rasterLength = 0;
+	let pixels = 0;
+	while (pending.length) {
+		const node = pending.pop()!;
+		if (node.children) for (const child of node.children) pending.push(child);
+		const href = node.attrs.href;
+		if (node.tag !== 'image' || typeof href !== 'string') continue;
+		const match = RASTER_HREF.exec(href);
+		if (!match) continue;
+		const base64 = href.slice(match[0].length);
+		rasterLength += base64.length;
+		if (rasterLength > limits.raster) return undefined;
+		const key = `data:image/x-ooxml-pdf-metafile-raster,${prefix}${images.size}`;
+		const mime = match[1]!;
+		const decoded = decodeBase64(base64);
+		if (!decoded) return undefined;
+		const bytes = stripEmfPngPadding(decoded, mime);
+		// Check the total retained bitmap footprint before the PDF writer decodes pixels.
+		try {
+			const info = inspectRasterImageStructure(bytes, RASTER_IMAGE_LIMITS, {
+				allowPngMetadataErrors: true,
+			});
+			pixels += info.pixelWidth * info.pixelHeight;
+			if (info.mimeType !== mime || pixels > limits.pixels) return undefined;
+		} catch {
+			return undefined;
+		}
+		images.set(key, { mime, bytes });
+		node.attrs.href = key;
+	}
+	const markup = toMarkup(tree);
+	return markup.length <= limits.markup ? { markup, images } : undefined;
+}
+
 const PNG_IEND = [0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
 
 /** A metafile replayed into pixels: 8-bit RGBA, `width * height * 4` bytes. */
@@ -40,7 +103,10 @@ export interface MetafilePictureRequest<T> {
 	 * Called with `pathClips: false` first; when the pixel replay gives nothing either, it is
 	 * called again with `pathClips: true`, so a drawing clipped by paths is not lost.
 	 */
-	vector?: (markup: string, options: { pathClips: boolean }) => Promise<T | undefined>;
+	vector?: (
+		markup: string,
+		options: { pathClips: boolean; images: MetafileSvgImages },
+	) => Promise<T | undefined>;
 }
 
 /** Whether `bytes` start like an EMF, a WMF or a placeable WMF within the replay's size limit. */
@@ -79,9 +145,13 @@ export async function convertMetafilePicture<T>(
 ): Promise<{ vector: T } | { raster: MetafileRaster } | undefined> {
 	if (!isMetafilePicture(bytes)) return undefined;
 	try {
-		const { convertMetafileToSvg, convertMetafileToImageData, getMetafileInfo } =
-			await import('emf-converter');
-		let markup: string | false | null | undefined;
+		const {
+			convertMetafileToSvgTree,
+			convertMetafileToImageData,
+			getMetafileInfo,
+			svgTreeToString,
+		} = await import('emf-converter');
+		let svg: ReturnType<typeof prepareMetafileSvg>;
 		if (request.vector) {
 			const info = await getMetafileInfo(bytes, {
 				maxRecords: METAFILE_PICTURE_OPTIONS.maxRecords,
@@ -94,9 +164,9 @@ export async function convertMetafilePicture<T>(
 				records?.META_EXTFLOODFILL ||
 				records?.EMR_INVERTRGN ||
 				records?.META_INVERTREGION;
-			markup =
+			const tree =
 				!needsReadback &&
-				(await convertMetafileToSvg(bytes, {
+				(await convertMetafileToSvgTree(bytes, {
 					...METAFILE_PICTURE_OPTIONS,
 					// The converter includes its first SVG backend load in the replay deadline.
 					timeoutMs: 5000,
@@ -104,9 +174,9 @@ export async function convertMetafilePicture<T>(
 					exactRasterOps: false,
 					idPrefix: request.idPrefix,
 				}));
-			if (markup && markup.length > MAX_SVG_MARKUP) markup = undefined;
-			if (markup) {
-				const vector = await request.vector(markup, { pathClips: false });
+			svg = tree ? prepareMetafileSvg(tree, svgTreeToString, request.idPrefix) : undefined;
+			if (svg) {
+				const vector = await request.vector(svg.markup, { pathClips: false, images: svg.images });
 				if (vector !== undefined) return { vector };
 			}
 		}
@@ -125,7 +195,13 @@ export async function convertMetafilePicture<T>(
 		if (raster)
 			return { raster: { width: raster.width, height: raster.height, rgba: raster.data } };
 		// Clip paths are approximated as vectors, which still beats a missing picture.
-		const vector = markup && request.vector && (await request.vector(markup, { pathClips: true }));
+		const vector =
+			svg &&
+			request.vector &&
+			(await request.vector(svg.markup, {
+				pathClips: true,
+				images: svg.images,
+			}));
 		if (vector) return { vector };
 	} catch {
 		// Invalid, unsupported or over-budget input.
