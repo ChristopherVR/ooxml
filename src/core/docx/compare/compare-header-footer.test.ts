@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import { expect, it } from 'vitest';
+import { fieldHyperlink } from '../hyperlink';
 import { loadDocx } from '../parse';
 import { acceptAllRevisions, listRevisions, rejectAllRevisions } from '../revision-commands';
 import { COMPARE_OPTIONS, p, texts } from '../test-support/compare-docs';
@@ -385,5 +386,85 @@ it('tracks linked plain header and footer overrides without changing unrelated o
 			expect(third!.footers?.even).toBeUndefined();
 			expect(listRevisions(reloaded.model)).toEqual([]);
 		}
+	}
+});
+
+async function linkedHeaderFixture(first: Slot, second?: Slot, extraRelationship = false) {
+	const zip = await JSZip.loadAsync(await packageWithStories([first], second ? [second] : [], []));
+	for (const slot of second ? [first, second] : [first]) {
+		const [, , id, text] = slot;
+		const path = 'word/header' + id + '.xml';
+		const href = 'https://example.org/ref' + id;
+		zip.file(
+			path,
+			`<w:hdr xmlns:w="${W}" xmlns:r="${R}"><w:p><w:hyperlink r:id="rId1" w:history="1"><w:r><w:t>${text}</w:t></w:r></w:hyperlink></w:p></w:hdr>`,
+		);
+		const extra = extraRelationship
+			? `<Relationship Id="rId2" Type="${R}/hyperlink" Target="https://example.org/unrelated" TargetMode="External"/>`
+			: '';
+		zip.file(
+			'word/_rels/header' + id + '.xml.rels',
+			`<Relationships xmlns="${P}"><Relationship Id="rId1" Type="${R}/hyperlink" Target="${href}" TargetMode="External"/>${extra}</Relationships>`,
+		);
+	}
+	return zip.generateAsync({ type: 'uint8array' });
+}
+
+it.each([
+	{ addedOverride: true, revisedLabel: 'Updated manual' },
+	{ addedOverride: false, revisedLabel: 'Updated manual' },
+	{ addedOverride: true, revisedLabel: 'Reference' },
+])('reviews one inherited hyperlink override: %j', async ({ addedOverride, revisedLabel }) => {
+	const first = ['header', 'default', 1, 'Reference'] as const;
+	const linked = await linkedHeaderFixture(first);
+	const override = await linkedHeaderFixture(first, ['header', 'default', 2, revisedLabel]);
+	const [before, after] = addedOverride ? [linked, override] : [override, linked];
+	const result = await compareDocuments(before, after, COMPARE_OPTIONS);
+	expect(result.notCompared).not.toContain('headersAndFooters');
+	expect(result.summary).toMatchObject({ insertions: 1, deletions: 1 });
+
+	for (const [resolve, takeOverride] of [
+		[acceptAllRevisions, addedOverride],
+		[rejectAllRevisions, !addedOverride],
+	] as const) {
+		const load = await loadDocx(result.bytes);
+		const reviewed = await loadDocx(await load.save(resolve(load.model)));
+		const sections = reviewed.model.sections!;
+		const selected = sections[1]?.headers?.default?.blocks[0];
+		expect(selected?.type).toBe('paragraph');
+		if (selected?.type !== 'paragraph') throw new Error('Expected a header paragraph');
+		expect(
+			selected.runs
+				.filter((run) => run.text)
+				.map(({ text, link, field }) => [
+					text,
+					link?.href ?? (field && fieldHyperlink(field.instr)?.href),
+				]),
+		).toEqual([
+			[
+				takeOverride ? revisedLabel : 'Reference',
+				'https://example.org/ref' + (takeOverride ? 2 : 1),
+			],
+		]);
+		expect(sections[2]?.headers?.default).toBeUndefined();
+	}
+});
+
+it('keeps an inherited hyperlink override with extra relationships as revised', async () => {
+	const first = ['header', 'default', 1, 'Reference'] as const;
+	const before = await linkedHeaderFixture(first);
+	const revised = await linkedHeaderFixture(
+		first,
+		['header', 'default', 2, 'Updated manual'],
+		true,
+	);
+	const result = await compareDocuments(before, revised, COMPARE_OPTIONS);
+	expect(result.notCompared).toContain('headersAndFooters');
+	const actual = await JSZip.loadAsync(result.bytes);
+	const expected = await JSZip.loadAsync(revised);
+	for (const path of ['word/header2.xml', 'word/_rels/header2.xml.rels']) {
+		expect(await actual.file(path)!.async('string')).toBe(
+			await expected.file(path)!.async('string'),
+		);
 	}
 });

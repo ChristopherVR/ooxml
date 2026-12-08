@@ -15,6 +15,7 @@ import { planImportedComments } from './comments';
 import { prepareCommonComments } from './common-comments';
 import { createContext, revisionDate } from './context';
 import { compareHeadersAndFooters } from './header-footer';
+import { simpleHeaderFooterLinks } from './header-footer-links';
 import { compareNotes, prepareNoteComparison } from './notes';
 import { markParagraphMoves } from './paragraph-moves';
 import { compareSections } from './section-format';
@@ -145,10 +146,13 @@ export async function compareDocuments(
 	const revisedPartNames = archivePartNames(revised);
 	const originalPartNames = archivePartNames(original);
 	const before = notes.normalized;
-	const [unmatchedOriginalStories, unmatchedRevisedStories] = await Promise.all([
-		unmatchedHeaderFooters(toBytes(original), before),
-		unmatchedHeaderFooters(toBytes(revised), after),
-	]);
+	const [unmatchedOriginalStories, unmatchedRevisedStories, originalLinks, revisedLinks] =
+		await Promise.all([
+			unmatchedHeaderFooters(toBytes(original), before),
+			unmatchedHeaderFooters(toBytes(revised), after),
+			simpleHeaderFooterLinks(toBytes(original), before),
+			simpleHeaderFooterLinks(toBytes(revised), after),
+		]);
 	const originalTextBoxCount = countTextBoxes(before);
 	const revisedTextBoxCount = countTextBoxes(after);
 	const commonComments = await prepareCommonComments(
@@ -209,6 +213,7 @@ export async function compareDocuments(
 			Boolean(before.evenAndOddHeaders && after.evenAndOddHeaders),
 			unmatchedOriginalStories,
 			unmatchedRevisedStories,
+			{ original: originalLinks, revised: revisedLinks },
 		);
 		const sections = compareSections(before.sections, stories, blocks, context);
 		if (before.evenAndOddHeaders !== after.evenAndOddHeaders) context.omitted.add('sections');

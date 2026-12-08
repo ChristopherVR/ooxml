@@ -1,5 +1,12 @@
-import type { Block, HeaderFooterContent, HeaderFooterSlots, SectionProperties } from '../model';
+import type {
+	Block,
+	HeaderFooterContent,
+	HeaderFooterSlots,
+	Paragraph,
+	SectionProperties,
+} from '../model';
 import type { CompareContext } from './context';
+import { trackedLinkField } from './header-footer-links';
 import { compareStory } from './story';
 import { compareStoryTextBoxes } from './text-boxes';
 import { isAtomicRun } from './tokens';
@@ -77,6 +84,7 @@ export function compareHeadersAndFooters(
 	bothEven: boolean,
 	unmatchedOriginalStories: ReadonlySet<string>,
 	unmatchedRevisedStories: ReadonlySet<string>,
+	links: { original: ReadonlySet<string>; revised: ReadonlySet<string> },
 ): { sections: SectionProperties[] | undefined; complete: boolean } {
 	const before = original ?? [];
 	const after = revised ?? [];
@@ -139,6 +147,30 @@ export function compareHeadersAndFooters(
 		);
 	};
 
+	const linkPair = (a: HeaderFooterContent, b: HeaderFooterContent): boolean =>
+		!!a.partName && !!b.partName && links.original.has(a.partName) && links.revised.has(b.partName);
+	const compareLink = (a: HeaderFooterContent, b: HeaderFooterContent): Block[] => {
+		const original = a.blocks[0] as Paragraph;
+		const revised = b.blocks[0] as Paragraph;
+		const oldLink = original.runs[0]!;
+		const newLink = revised.runs[0]!;
+		if (oldLink.text === newLink.text && oldLink.link?.href === newLink.link?.href) {
+			return compareStory(a.blocks, b.blocks, context);
+		}
+		// An entire hyperlink is replaced even if its displayed address text did not change.
+		const previous = context.importRun(oldLink)!;
+		const formatRevision = context.paragraphFormat(original, revised);
+		return [
+			{
+				...revised,
+				runs: [
+					...trackedLinkField(previous, context.revision('delete')),
+					...trackedLinkField(newLink, context.revision('insert')),
+				],
+				...(formatRevision && { formatRevision }),
+			},
+		];
+	};
 	let complete = true;
 	if (before.length !== after.length) {
 		const hasStories = [...before, ...after].some((section) =>
@@ -170,8 +202,7 @@ export function compareHeadersAndFooters(
 					enabled &&
 					inheritedA?.partName &&
 					b &&
-					plainStory(inheritedA) &&
-					plainStory(b)
+					((plainStory(inheritedA) && plainStory(b)) || linkPair(inheritedA, b))
 						? inheritedA
 						: undefined;
 				const linkedB =
@@ -180,8 +211,7 @@ export function compareHeadersAndFooters(
 					enabled &&
 					inheritedB?.partName &&
 					a &&
-					plainStory(inheritedB) &&
-					plainStory(a)
+					((plainStory(inheritedB) && plainStory(a)) || linkPair(a, inheritedB))
 						? inheritedB
 						: undefined;
 				const blankAllowed = canUseEmpty && enabled;
@@ -193,7 +223,10 @@ export function compareHeadersAndFooters(
 							{ index, kind, slot },
 							{
 								partName,
-								blocks: compareStory(a.blocks, linkedB?.blocks ?? emptyStory(context), context),
+								blocks:
+									linkedB && linkPair(a, linkedB)
+										? compareLink(a, linkedB)
+										: compareStory(a.blocks, linkedB?.blocks ?? emptyStory(context), context),
 							},
 						);
 						continue;
@@ -233,6 +266,18 @@ export function compareHeadersAndFooters(
 			context.warn(
 				'A header or footer with different text in its drawing compatibility fallback was kept as revised.',
 			);
+			continue;
+		}
+		if (
+			first.original?.partName &&
+			groups.length === 1 &&
+			(links.original.has(first.original.partName) || links.revised.has(partName))
+		) {
+			if (linkPair(first.original, first.revised)) {
+				compared.set(partName, compareLink(first.original, first.revised));
+			} else {
+				complete = false;
+			}
 			continue;
 		}
 		const originalBlocks = first.original?.blocks ?? emptyStory(context);

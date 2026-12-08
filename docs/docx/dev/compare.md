@@ -79,6 +79,9 @@ can leave an empty referenced part, as in Word. When an enabled slot in a later 
 switches between inherited and explicit plain text, comparison tracks the two effective stories
 in an independent part. As in Word, that section retains the explicit override after accepting
 or rejecting, while subsequent inheriting sections follow it. Unrelated slots keep their links.
+When both effective stories are a single paragraph containing only one plain HTTP(S) hyperlink,
+comparison also tracks changes to the label or destination as a whole field. This does not copy
+other relationships or change the link in earlier sections.
 If several explicit slots share a plain revised part but used different parts before, the comparison
 makes one independently revisable copy per original story. Slots that shared the same story in both
 inputs stay shared. Conflicting parts that have their own relationships are kept as revised.
