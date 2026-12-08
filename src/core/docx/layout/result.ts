@@ -169,6 +169,8 @@ export interface LayoutParagraphBox {
 	floats?: LayoutCellFloat[];
 	/** A framed paragraph (`w:framePr`) placed out of the text flow; `xPx` and `widthPx` are set. */
 	floating?: LayoutParagraphFloating;
+	/** A note paragraph under widow and orphan control: a page break leaves two lines on each side. */
+	widowControl?: true;
 }
 
 /**

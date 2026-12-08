@@ -1,8 +1,9 @@
 import { placeTable } from './flow-table';
 import type { LayoutBlock, LayoutNote, LayoutParagraph } from './input';
 import type { TextMeasurer } from './measure';
+import { widowControlEnabled } from './keep-rules';
 import { PageCursor } from './page-cursor';
-import { noteBoxes, type LayoutFootnoteBox } from './result';
+import { noteBoxes, type LayoutFootnoteBox, type LayoutParagraphBox } from './result';
 import { stackParagraphs } from './table-layout';
 import type { TokenPosition } from './text-breaks';
 
@@ -16,7 +17,8 @@ export function layoutFootnoteStory(
 ): LayoutFootnoteBox {
 	if (!note.blocks) {
 		const stack = stackParagraphs(note.paragraphs, widthPx, measurer, report, 0, starts);
-		return { id: note.id, yPx: 0, heightPx: stack.heightPx, paragraphs: stack.boxes };
+		const paragraphs = markWidowControl(stack.boxes, note.paragraphs);
+		return { id: note.id, yPx: 0, heightPx: stack.heightPx, paragraphs };
 	}
 	const cursor = new PageCursor(
 		[],
@@ -35,7 +37,7 @@ export function layoutFootnoteStory(
 		if (!pending.length) return;
 		const stack = stackParagraphs(pending, widthPx, measurer, report, 0, starts);
 		let position = 0;
-		for (const [index, paragraph] of stack.boxes.entries()) {
+		for (const [index, paragraph] of markWidowControl(stack.boxes, pending).entries()) {
 			const next = stack.boxes[index + 1]?.yPx ?? stack.heightPx;
 			cursor.place(paragraph, next - position, paragraph.yPx - position);
 			position = next;
@@ -59,6 +61,16 @@ export function layoutFootnoteStory(
 		heightPx: cursor.usedColumnHeightPx,
 		...noteBoxes(cursor.column.blocks),
 	};
+}
+
+function markWidowControl(
+	boxes: LayoutParagraphBox[],
+	paragraphs: readonly LayoutParagraph[],
+): LayoutParagraphBox[] {
+	const controlled = new Set(
+		paragraphs.filter((paragraph) => widowControlEnabled(paragraph.widowControl)).map((p) => p.id),
+	);
+	return boxes.map((box) => (controlled.has(box.blockId) ? { ...box, widowControl: true } : box));
 }
 
 /** Resolve source blocks that are still visible in a continued note. */

@@ -273,7 +273,13 @@ export function placeParagraph(
 			}
 			const gap = i === lineCursor && !keepLeadingGap ? 0 : (line.gapBeforePx ?? 0);
 			const height = lineHeight(line, i) + gap;
-			hold(layout.lines.slice(lineCursor, i + 1), cumulative + height + leadPx());
+			// Notes start below the paragraph's space after: it cannot run past the bottom margin into them.
+			const finalSpaceAfter = i === layout.lines.length - 1 ? spacingAfterPx : 0;
+			const held = hold(
+				layout.lines.slice(lineCursor, i + 1),
+				cumulative + height + leadPx() + finalSpaceAfter,
+			);
+			const spaceAboveNotes = held.length ? finalSpaceAfter : 0;
 			const budget = cursor.remainingHeightPx() - leadPx();
 			// A line that does not fit waits for the next column, unless the column is empty. Multiple
 			// spacing's extra space below the text may run past the bottom margin (#360).
@@ -286,7 +292,8 @@ export function placeParagraph(
 				line.extraBelowPx && !insetBottom && lineHeight(line, i) && cursor.allowsLineSpacingOverhang
 					? line.extraBelowPx
 					: 0;
-			const pastBottom = cumulative + height + insetTop + insetBottom - overhang > budget + 1e-6;
+			const pastBottom =
+				cumulative + height + insetTop + insetBottom + spaceAboveNotes - overhang > budget + 1e-6;
 			const onlyWrapGapPastBottom =
 				pastBottom &&
 				i === lineCursor &&

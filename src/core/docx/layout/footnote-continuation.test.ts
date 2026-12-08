@@ -145,7 +145,8 @@ describe('long footnote continuation', () => {
 		const ref = reference(1);
 		ref.footnotes![0]!.paragraphs = [
 			paragraph('a', 2),
-			{ ...paragraph('b', 4), runs: [{ text: 'b0\nb1\nb2\nb3', bold: true }] },
+			// Widow and orphan control off: the note splits after its first line.
+			{ ...paragraph('b', 4), runs: [{ text: 'b0\nb1\nb2\nb3', bold: true }], widowControl: false },
 		];
 		const result = layoutSections({ sections: [{ page, blocks: [ref] }] }, measurer);
 		expect(texts(result)).toEqual(['a0', 'a1', 'b0', 'b1', 'b2', 'b3']);
@@ -159,7 +160,12 @@ describe('long footnote continuation', () => {
 
 	it('retains reference order for multiple notes when the first continues', () => {
 		const ref = reference(6);
-		ref.footnotes!.push({ id: '2', paragraphs: [paragraph('other', 2)] });
+		// Widow and orphan control off: each note splits at any line.
+		ref.footnotes![0]!.paragraphs[0]!.widowControl = false;
+		ref.footnotes!.push({
+			id: '2',
+			paragraphs: [{ ...paragraph('other', 2), widowControl: false }],
+		});
 		const result = layoutSections({ sections: [{ page, blocks: [ref] }] }, measurer);
 		expect(result.pages.flatMap((sheet) => sheet.footnotes ?? []).map((note) => note.id)).toEqual([
 			'1',
