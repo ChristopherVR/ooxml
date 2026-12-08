@@ -19,7 +19,7 @@ import { customGeometryPathsInPixels } from '../core/geometry/custom-geometry';
 import type { PptxSlide, PptxData } from '../core/types/presentation';
 import type { TextSegment, TextStyle } from '../core/types/text';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
-import { wrapSvgImageCrop } from './svg-image-crop';
+import { wrapSvgBackgroundImage, wrapSvgImageCrop } from './svg-image-crop';
 import { buildImageEffectsFilter, splitImageEffectsOpacity } from './svg-image-effects';
 import { svgBulletSegments } from './svg-bullet-markers';
 import { svgScriptSegments } from './svg-script-fonts';
@@ -1378,25 +1378,14 @@ function renderBackground(
 	const backgroundImage = slide.backgroundImage;
 	if (backgroundImage) {
 		const properties = slide.backgroundImageProperties;
-		const render = (cropped: boolean) =>
+		const render = (width: number, height: number, stretch: boolean) =>
 			`<image${attrs({
 				width,
 				height,
 				opacity: splitImageEffectsOpacity(properties?.imageEffects).opacity,
-				preserveAspectRatio: cropped ? 'none' : 'xMidYMid slice',
+				preserveAspectRatio: stretch ? 'none' : 'xMidYMid slice',
 			})} href="${escXml(backgroundImage)}" />`;
-		// A source rectangle fills the slide for an ordinary stretch. Tiling and a
-		// non-zero destination rectangle need their own placement, not this viewport.
-		const usesDefaultStretch =
-			properties?.tileScaleX === undefined &&
-			properties?.tileScaleY === undefined &&
-			!properties?.fillRectLeft &&
-			!properties?.fillRectTop &&
-			!properties?.fillRectRight &&
-			!properties?.fillRectBottom;
-		const image = usesDefaultStretch
-			? wrapSvgImageCrop({ ...properties, width, height }, render)
-			: render(false);
+		const image = wrapSvgBackgroundImage({ ...properties, width, height }, render);
 		return `<rect${attrs({ width, height, fill: '#FFFFFF' })} />${image}`;
 	}
 

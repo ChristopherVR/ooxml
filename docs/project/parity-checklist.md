@@ -3099,9 +3099,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       reports an AutoRecover snapshot as "Saved" while the presentation has unsaved edits.
 - [ ] **P1** Headless SVG export (`pptx/converter/SvgExporter.ts`, the CLI `export-svg` and the
       `export_slide_svg` tool) uses a simplified renderer that trails the editor (plain `<text>`,
-      no warp, fewer effects); server output does not share the editor's paint. Standard stretched
-      slide picture backgrounds now honour `a:srcRect` in SVG and retain their transparency;
-      the CLI embeds package-local background bytes. Tiled and inset stretch backgrounds remain open.
+      no warp, fewer effects); server output does not share the editor's paint. Stretched slide picture
+      backgrounds honour `a:srcRect` and signed destination `a:fillRect` bounds in SVG, preserving
+      transparency. The CLI embeds package-local background bytes; tiled backgrounds remain open.
 - [ ] **P2** Automation is element-level MCP tools only: no Office.js-shaped object model
       (`RequestContext`/`load`/`sync`, text ranges, table borders and margins, adjustments, custom
       XML) for add-in style scripts.

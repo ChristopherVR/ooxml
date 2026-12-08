@@ -33,3 +33,41 @@ export function wrapSvgImageCrop(
 		` preserveAspectRatio="none" overflow="hidden">${renderImage(true)}</svg>`
 	);
 }
+
+/** Stretch the selected source rectangle into the signed destination bounds on a slide. */
+export function wrapSvgBackgroundImage(
+	frame: ImageCropFrame,
+	renderImage: (width: number, height: number, stretch: boolean) => string,
+): string {
+	const {
+		width,
+		height,
+		tileScaleX,
+		tileScaleY,
+		fillRectLeft = 0,
+		fillRectTop = 0,
+		fillRectRight = 0,
+		fillRectBottom = 0,
+	} = frame;
+	const fallback = () => renderImage(width, height, false);
+	if (tileScaleX !== undefined || tileScaleY !== undefined) return fallback();
+	if ([fillRectLeft, fillRectTop, fillRectRight, fillRectBottom].every((edge) => edge === 0)) {
+		return wrapSvgImageCrop(frame, (cropped) => renderImage(width, height, cropped));
+	}
+
+	const x = width * fillRectLeft;
+	const y = height * fillRectTop;
+	const destWidth = width * (1 - fillRectLeft - fillRectRight);
+	const destHeight = height * (1 - fillRectTop - fillRectBottom);
+	if (![x, y, destWidth, destHeight].every(Number.isFinite) || destWidth <= 0 || destHeight <= 0) {
+		return fallback();
+	}
+
+	const image = wrapSvgImageCrop({ ...frame, width: destWidth, height: destHeight }, () =>
+		renderImage(destWidth, destHeight, true),
+	);
+	return (
+		`<svg width="${width}" height="${height}" overflow="hidden"><g transform="translate(${x} ${y})">` +
+		`${image}</g></svg>`
+	);
+}
