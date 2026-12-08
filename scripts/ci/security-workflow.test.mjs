@@ -86,3 +86,27 @@ test('comment scanner coverage checks run on changes without a writable token', 
 	assert.match(testStep?.run ?? '', /^python3 -I -B -m unittest discover -s \.github\/security /u);
 	assert.equal(testStep.env, undefined);
 });
+
+test('PR hygiene checks out only its trusted event commit and does not persist credentials', () => {
+	const workflow = parse(
+		readFileSync(new URL('../../.github/workflows/pr-hygiene.yml', import.meta.url), 'utf8'),
+	);
+	// github.sha is the trusted base-repository commit for this event, not the pull request head.
+	assert.deepEqual(Object.keys(workflow.on), ['pull_request_target']);
+	assert.deepEqual(workflow.permissions, { contents: 'read', 'pull-requests': 'read' });
+	assert.equal(workflow.jobs.commits.permissions, undefined);
+	assert.deepEqual(workflow.jobs.label.permissions, {
+		contents: 'read',
+		'pull-requests': 'write',
+		issues: 'write',
+	});
+	for (const [name, job] of Object.entries(workflow.jobs)) {
+		const checkouts = job.steps.filter(({ uses }) => uses?.startsWith('actions/checkout@'));
+		assert.equal(checkouts.length, 1, name);
+		assert.deepEqual(
+			checkouts[0].with,
+			{ ref: '${{ github.sha }}', 'persist-credentials': false },
+			name,
+		);
+	}
+});

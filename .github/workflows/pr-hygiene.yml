@@ -6,10 +6,9 @@ name: PR hygiene
 # Runs on `pull_request_target` so the check also works on PRs from forks, which get a read-only
 # token under the plain `pull_request` trigger.
 #
-# SECURITY: nothing here may ever check out, build, or execute the PR's code. `actions/checkout`
-# resolves to the BASE branch (the default for this trigger), so every script that runs is trusted
-# repo code. The PR is only ever read as DATA through the API (commit subjects, title). A job that
-# needs the PR's contents belongs in ci.yml under `pull_request`.
+# SECURITY: check out only the trusted commit of this base-repository event. Never check out or
+# execute PR code, or leave checkout credentials in Git config. This workflow reads PR metadata
+# through the API. A job that needs the PR's contents belongs in ci.yml under `pull_request`.
 on:
   pull_request_target: # zizmor: ignore[dangerous-triggers] the jobs never check out or run PR code (see above)
     types: [opened, edited, synchronize, reopened, ready_for_review]
@@ -30,6 +29,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
       - name: Collect the PR title and commit subjects
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
@@ -67,6 +69,9 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
       - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7
         with:
