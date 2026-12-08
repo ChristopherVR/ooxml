@@ -11,6 +11,8 @@ import {
 	fixedPictureReservation,
 	boundedAnchorPages,
 	applyAnchorReservation,
+	anchorReservationPasses,
+	isPlainWrapTable,
 } from './float-anchor-reservation';
 import {
 	firstChangedExclusionPage,
@@ -110,7 +112,10 @@ function layoutDocumentWithAnchors(
 	let exclusions = combinedExclusions(result.pages, body, story);
 	let exact = !exclusions.size;
 	let prevExclusions = EMPTY_EXCLUSIONS;
-	let passes = 3;
+	let passes =
+		acceptFixedReservation && input.sections.length === 1
+			? anchorReservationPasses(input.sections[0])
+			: 3;
 	let settled = false;
 	let verifyingLastMigration = false;
 	let verifyFloatCycle: ReturnType<typeof verifyResolvedFloatCycle>;
@@ -260,20 +265,22 @@ function independentSectionRetry(
 				(index > 0 && section.break !== 'nextPage') ||
 				(section.columns?.count ?? 1) !== 1 ||
 				(section.verticalAlign && section.verticalAlign !== 'top') ||
-				section.blocks.some(
-					(block) =>
-						block.kind !== 'paragraph' ||
-						Boolean(block.footnotes?.length) ||
-						block.floats?.some(
-							(float) => float.wrap !== 'topAndBottom' || float.relativeFromV !== 'margin',
-						),
+				section.blocks.some((block) =>
+					block.kind === 'table'
+						? !isPlainWrapTable(block)
+						: Boolean(block.footnotes?.length) ||
+							block.floats?.some(
+								(float) => float.wrap !== 'topAndBottom' || float.relativeFromV !== 'margin',
+							),
 				),
 		)
 	)
 		return undefined;
 	const pages: LayoutPageBox[] = [];
 	const notes = new Set<string>();
+	let tableSections = 0;
 	for (const [sectionIndex, section] of input.sections.entries()) {
+		if (section.blocks.some(isPlainWrapTable)) tableSections++;
 		let exact = false;
 		const part = layoutDocumentWithAnchors(
 			{
@@ -305,8 +312,16 @@ function independentSectionRetry(
 	positionFloats(input, pages, undefined, flow);
 	if (!fixedPictureReservation(expected, wrapExclusions(pages, flow))) return undefined;
 	// Independent local convergence adds at most one reservation per section. The old
-	// global approximation can underflow by a further page at each affected boundary.
-	if (!boundedAnchorPages(baseline.pages, pages, firstStalePage, input.sections.length * 2))
+	// global approximation can underflow by a further page at each boundary. A section
+	// with an ordinary table may also lose the page where the table pushes its follower.
+	if (
+		!boundedAnchorPages(
+			baseline.pages,
+			pages,
+			firstStalePage,
+			input.sections.length * 2 + tableSections,
+		)
+	)
 		return undefined;
 	return { pages, approximations: [...notes] };
 }

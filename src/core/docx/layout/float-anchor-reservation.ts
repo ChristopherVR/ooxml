@@ -1,4 +1,5 @@
-import type { LayoutFloat, LayoutParagraph, LayoutSection } from './input';
+import type { LayoutBlock, LayoutFloat, LayoutParagraph, LayoutSection } from './input';
+import { hasFramedTableRows } from './adapt-table-floating';
 import type { LayoutPageBox } from './result';
 import { sameExclusions, type Exclusion } from './wrap';
 
@@ -25,6 +26,38 @@ function fixedCaption(drawing: LayoutFloat): boolean {
 		box.blocks.length > 0 &&
 		box.blocks.every((block) => block.type === 'paragraph')
 	);
+}
+
+function plainCellParagraph(paragraph: LayoutParagraph): boolean {
+	return !paragraph.footnotes?.length && !paragraph.floats?.length && !paragraph.textFrame;
+}
+
+/** Ordinary in-flow tables cannot carry a floating or footnote story across the section boundary. */
+export function isPlainWrapTable(block: LayoutBlock): boolean {
+	return (
+		block.kind === 'table' &&
+		block.rows.length > 0 &&
+		!block.floating &&
+		!hasFramedTableRows(block) &&
+		block.rows.every(
+			(row) =>
+				(!row.mergedRowMark || plainCellParagraph(row.mergedRowMark.paragraph)) &&
+				row.cells.every(
+					(cell) =>
+						cell.paragraphs.every(plainCellParagraph) &&
+						(!cell.blocks ||
+							cell.blocks.every(
+								(nested) => nested.kind === 'paragraph' && plainCellParagraph(nested),
+							)),
+				),
+		)
+	);
+}
+
+/** A table may move its following anchor one pass later; scope that proof to ordinary tables. */
+export function anchorReservationPasses(section: LayoutSection | undefined): number {
+	const tables = section?.blocks.filter((block) => block.kind === 'table');
+	return tables?.length && tables.every(isPlainWrapTable) ? 4 : 3;
 }
 
 interface AnchorReservation {

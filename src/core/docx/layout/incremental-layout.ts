@@ -7,6 +7,8 @@ import {
 	fixedPictureReservation,
 	boundedAnchorPages,
 	applyAnchorReservation,
+	anchorReservationPasses,
+	isPlainWrapTable,
 } from './float-anchor-reservation';
 import { FLOAT_WRAP_NOTE } from './floats';
 import {
@@ -401,8 +403,8 @@ function layoutGeneralSection(
 					passes += FLOAT_PAGE_RECONCILIATION_PASSES;
 					if (
 						!input.storyWrap &&
-						!section.blocks.some(
-							(block) => block.kind === 'table' || (block.kind === 'paragraph' && block.textFrame),
+						!section.blocks.some((block) =>
+							block.kind === 'table' ? !isPlainWrapTable(block) : Boolean(block.textFrame),
 						)
 					) {
 						migrations = new FloatAnchorMigrations();
@@ -423,7 +425,8 @@ function layoutGeneralSection(
 				let replay = runOnePass(undefined, planned);
 				positionFloats(input, replay.sectionPages, undefined, flowedWraps);
 				let body = wrapExclusions(replay.sectionPages, flowedWraps);
-				for (let pass = 0; body.size && pass < 3; pass++) {
+				const maxPasses = anchorReservationPasses(planned);
+				for (let pass = 0; body.size && pass < maxPasses; pass++) {
 					replay = runOnePass(body, planned);
 					positionFloats(input, replay.sectionPages, undefined, flowedWraps);
 					const actual = wrapExclusions(replay.sectionPages, flowedWraps);

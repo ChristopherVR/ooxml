@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { anchorReservationPasses } from './float-anchor-reservation';
 import { layoutDocumentIncremental, type IncrementalMemory } from './incremental-layout';
-import type { LayoutDocumentInput, LayoutFloat, LayoutParagraph } from './input';
+import type { LayoutBlock, LayoutDocumentInput, LayoutFloat, LayoutParagraph } from './input';
 import { layoutDocument } from './layout';
 import type { TextMeasurer } from './measure';
+import type { LayoutTableBox } from './result';
 import { firstChangedExclusionPage, lineBoxesFor } from './wrap';
 
 const page = {
@@ -464,3 +466,63 @@ it.each(['picture', 'caption'] as const)(
 		});
 	},
 );
+
+it('retains ordinary table rows when two sections reconcile their migrating pictures independently', () => {
+	const first = exhausted(true).sections[0]!;
+	const second = exhausted(false).sections[0]!;
+	const blocks = second.blocks.map((block) => ({ ...block, id: 'table-section-' + block.id }));
+	blocks.splice(4, 0, {
+		kind: 'table',
+		id: 'steps',
+		rows: [1, 2].map((row) => ({
+			cantSplit: true,
+			cells: [1, 2].map((col) => ({ paragraphs: [paragraph(`step-${row}-${col}`, 1)] })),
+		})),
+	});
+	const input: LayoutDocumentInput = {
+		sections: [first, { ...second, blocks, break: 'nextPage' }],
+	};
+	const full = layoutDocument(input, measurer);
+	const incremental = layoutDocumentIncremental(input, measurer, {});
+	for (const result of [full, incremental]) {
+		const table = result.pages
+			.flatMap((page) => page.columns.flatMap((column) => column.blocks))
+			.filter(
+				(block): block is LayoutTableBox => block.kind === 'table' && block.blockId === 'steps',
+			);
+		expect(
+			table.flatMap((block) =>
+				block.rows.flatMap((row) => row.cells.flat().map((cell) => cell.blockId)),
+			),
+		).toEqual(['step-1-1', 'step-1-2', 'step-2-1', 'step-2-2']);
+		expect(crossings(result)).toBe(0);
+		expect(
+			result.pages.every(
+				(page) => page.floats?.length || page.columns.some((column) => column.blocks.length),
+			),
+		).toBe(true);
+	}
+	const plan = (output: typeof full) =>
+		output.pages.map((page) => page.floats?.map((float) => float.blockId) ?? []);
+	expect(plan(full)).toEqual(plan(incremental));
+});
+
+it('keeps the extra proof pass unavailable for sections without only ordinary in-flow tables', () => {
+	const {
+		sections: [first],
+	} = exhausted(true);
+	if (!first) throw new Error('Missing section');
+	expect(anchorReservationPasses(first)).toBe(3);
+	const simple = {
+		kind: 'table',
+		id: 'steps',
+		rows: [{ cells: [{ paragraphs: [paragraph('cell', 1)] }] }],
+	} satisfies LayoutBlock;
+	expect(anchorReservationPasses({ ...first, blocks: [...first.blocks, simple] })).toBe(4);
+	const nested = {
+		...simple,
+		id: 'nested',
+		rows: [{ cells: [{ paragraphs: [paragraph('cell', 1)], blocks: [simple] }] }],
+	};
+	expect(anchorReservationPasses({ ...first, blocks: [...first.blocks, simple, nested] })).toBe(3);
+});
