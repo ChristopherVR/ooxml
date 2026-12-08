@@ -8,6 +8,11 @@ describe('parsePath', () => {
 		expect(isRectanglePath(parsePath('M0 0L4 0L4 3L1 3Z')!)).toBe(false);
 		expect(isRectanglePath(parsePath('M0 0H4V3H0ZM1 1H2V2Z')!)).toBe(false);
 	});
+	it('recognizes a relative rectangular clip whose last corner drifts by a rounding error', () => {
+		// 1218.46 + 876.51 - 876.51 is 1218.4600000000003 in binary floating point.
+		expect(isRectanglePath(parsePath('M1218.46 0l876.51 0 0 316.85-876.51 0zm0 0')!)).toBe(true);
+		expect(isRectanglePath(parsePath('M1218.46 0l876.51 0 0 316.85-876.5 0zm0 0')!)).toBe(false);
+	});
 	it('makes relative, shorthand and arc commands absolute cubic or line segments', () => {
 		const segments = parsePath('m 1 1 h 2 v 2 q 1 1 2 0 a 1 1 0 0 1 2 0 z')!;
 		expect(segments[0]).toEqual({ t: 'M', x: 1, y: 1 });

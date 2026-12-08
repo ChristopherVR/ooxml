@@ -9,14 +9,18 @@ export {
 
 const n = (value: number) => (Number.isFinite(value) ? String(Math.round(value * 1e6) / 1e6) : '0');
 
+// Relative commands sum their steps, so a corner can miss the start by a rounding error; the
+// writer keeps six decimals (`n`), and so does this comparison.
+const same = (p: number, q: number) => Math.abs(p - q) < 1e-6;
+
 /** A closed, axis-aligned clip that may have empty trailing subpaths. */
 export function isRectanglePath(segments: readonly PathSegment[]): boolean {
 	const [a, b, c, d, end, ...trailing] = segments;
 	if (a?.t !== 'M' || b?.t !== 'L' || c?.t !== 'L' || d?.t !== 'L' || end?.t !== 'Z') return false;
-	if (a.x === c.x || a.y === c.y || trailing.some(({ t }) => t !== 'M')) return false;
+	if (same(a.x, c.x) || same(a.y, c.y) || trailing.some(({ t }) => t !== 'M')) return false;
 	return (
-		(b.x === c.x && b.y === a.y && d.x === a.x && d.y === c.y) ||
-		(b.x === a.x && b.y === c.y && d.x === c.x && d.y === a.y)
+		(same(b.x, c.x) && same(b.y, a.y) && same(d.x, a.x) && same(d.y, c.y)) ||
+		(same(b.x, a.x) && same(b.y, c.y) && same(d.x, c.x) && same(d.y, a.y))
 	);
 }
 
