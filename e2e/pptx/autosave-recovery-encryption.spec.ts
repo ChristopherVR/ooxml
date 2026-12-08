@@ -213,6 +213,9 @@ test.describe('autosave recovery vs password protection', () => {
 			true,
 		);
 		expect(snapshot.size).toBeGreaterThan(10_000);
+		await expect(page.locator('pptx-ui-status-bar [data-item="save"]')).toHaveText(
+			'Unsaved changes',
+		);
 
 		// The bytes are the proof of container; this is the proof of USE.
 		// `restoreSessionDeck` prefers a newer autosave snapshot over the bytes

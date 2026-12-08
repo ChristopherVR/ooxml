@@ -97,7 +97,7 @@ describe('createStatusBar', () => {
 		expect(button('pptx.statusBar.slideShow').getAttribute('aria-pressed')).toBe('true');
 	});
 
-	it('shows the autosave state, then falls back to the dirty/saved text', () => {
+	it('shows progress without letting recovery override unsaved edits', () => {
 		const { bar, root } = open();
 		const save = root.querySelector('[data-item="save"]')!;
 		expect(save.textContent).toBe(t('pptx.statusBar.allSaved'));
@@ -107,9 +107,9 @@ describe('createStatusBar', () => {
 		expect(save.textContent).toBe(t('pptx.autosave.saving'));
 		expect(save.classList.contains('saving')).toBeTruthy();
 		bar.setAutosave({ state: 'saved', timestamp: Date.now() - 3 * 60_000 });
-		expect(save.textContent).toBe('Saved 3 min ago');
-		bar.setAutosave({ state: 'idle' });
 		expect(save.textContent).toBe(t('pptx.statusBar.unsavedChanges'));
+		bar.setDirty(false);
+		expect(save.textContent).toBe('Saved 3 min ago');
 	});
 
 	it('projects the collaboration element into the named slot', () => {

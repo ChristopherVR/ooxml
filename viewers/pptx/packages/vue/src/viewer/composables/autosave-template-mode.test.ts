@@ -111,7 +111,7 @@ describe('edit-template-mode edits reach autosave', () => {
 		vi.useRealTimers();
 	});
 
-	it('marks the document dirty and saves after a template-only edit', async () => {
+	it('keeps a template-only edit unsaved after writing its recovery copy', async () => {
 		const h = harness();
 		expect(h.autosave.isDirty.value).toBeFalsy();
 
@@ -134,7 +134,7 @@ describe('edit-template-mode edits reach autosave', () => {
 		vi.advanceTimersByTime(2000);
 		await vi.runOnlyPendingTimersAsync();
 		expect(h.saves).toBe(1);
-		expect(h.autosave.isDirty.value).toBeFalsy();
+		expect(h.autosave.isDirty.value).toBeTruthy();
 
 		h.scope.stop();
 	});

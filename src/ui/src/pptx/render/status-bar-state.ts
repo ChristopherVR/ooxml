@@ -75,7 +75,7 @@ function formatAge(timestamp: number, t: StatusBarTranslate, now: number): strin
 	return t('pptx.autosave.minutesAgo', { count: minutes });
 }
 
-/** The one save-indicator rule: autosave state first, then the dirty flag. */
+/** Keep save progress and failures visible, but never let a recovery copy mask unsaved edits. */
 export function resolveStatusBarSave(
 	t: StatusBarTranslate,
 	autosave: StatusBarAutosave | undefined,
@@ -89,7 +89,7 @@ export function resolveStatusBarSave(
 	if (autosave?.state === 'saving') {
 		return { text: t('pptx.autosave.saving'), kind: 'saving' };
 	}
-	if (autosave?.state === 'saved' && typeof autosave.timestamp === 'number') {
+	if (!dirty && autosave?.state === 'saved' && typeof autosave.timestamp === 'number') {
 		return {
 			text: t('pptx.autosave.saved', { time: formatAge(autosave.timestamp, t, now) }),
 			kind: 'idle',

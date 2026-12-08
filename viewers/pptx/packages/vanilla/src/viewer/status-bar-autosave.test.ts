@@ -1,7 +1,5 @@
 /**
- * The status bar shows the autosave state, and keeps showing it after a locale switch rebuilds
- * the chrome: a recovery snapshot leaves the deck dirty, so a rebuilt bar that forgot the save
- * would say "Unsaved changes" until the next edit is saved.
+ * A recovery snapshot leaves the deck dirty, including after the chrome is rebuilt.
  */
 import { PptxHandler } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -27,7 +25,7 @@ const saveText = (container: HTMLElement) =>
 		?.textContent;
 
 describe('vanilla status bar and autosave', () => {
-	it('shows the last save, also after the chrome is rebuilt', async () => {
+	it('keeps unsaved edits visible, also after the chrome is rebuilt', async () => {
 		const { handler, data } = await PptxHandler.create({ initialSlideCount: 2 });
 		const bytes = await handler.save(data.slides);
 		handler.dispose();
@@ -38,8 +36,6 @@ describe('vanilla status bar and autosave', () => {
 			fileName: 'deck.pptx',
 			messages: {
 				de: {
-					'pptx.autosave.saved': 'Gespeichert {{time}}',
-					'pptx.autosave.justNow': 'gerade eben',
 					'pptx.statusBar.unsavedChanges': 'Ungespeicherte Änderungen',
 				},
 			},
@@ -50,9 +46,9 @@ describe('vanilla status bar and autosave', () => {
 		expect(saveText(container)).toBe('Unsaved changes');
 
 		await viewer.autosaveNow();
-		expect(saveText(container)).toBe('Saved just now');
+		expect(saveText(container)).toBe('Unsaved changes');
 
 		viewer.setLocale('de');
-		expect(saveText(container)).toBe('Gespeichert gerade eben');
+		expect(saveText(container)).toBe('Ungespeicherte Änderungen');
 	});
 });

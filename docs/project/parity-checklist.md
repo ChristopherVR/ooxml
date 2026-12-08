@@ -3105,8 +3105,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** File shows the open presentation's name in every binding. Angular, Vue and vanilla
       now pass the active document name to the File footer, including when it changes.
       Evidence: `e2e/pptx/backstage-nav-spacing.spec.ts` and the vanilla cloud-open viewer test.
-- [ ] **P2** The status bar reports an AutoRecover snapshot as "Saved" while the presentation has
-      unsaved edits.
+- [x] **P2** The status bar keeps committed edits marked as unsaved after AutoRecover writes a
+      recovery copy. A successful save to the original file can clear this state.
+      Evidence: `e2e/pptx/autosave-recovery-encryption.spec.ts` and the status bar tests.
 - [ ] **P1** Headless SVG export (`pptx/converter/SvgExporter.ts`, the CLI `export-svg` and the
       `export_slide_svg` tool) uses a simplified renderer that trails the editor (plain `<text>`,
       no warp, fewer effects); server output does not share the editor's paint. Stretched slide picture

@@ -52,7 +52,12 @@ async function openInBackstage(page: Page, name: string): Promise<void> {
 	await backstage.getByRole('option', { name: new RegExp(name, 'iu') }).click();
 	// Opening closes File and replaces the deck that was showing (the title bar names the file).
 	await expect(backstage).toBeHidden({ timeout: 30_000 });
-	await expect(page.getByText(new RegExp(`${name}\\.pptx`, 'iu')).first()).toBeVisible();
+	await expect(
+		page
+			.getByText(new RegExp(`${name}\\.pptx`, 'iu'))
+			.filter({ visible: true })
+			.first(),
+	).toBeVisible();
 	await expect(page.locator('[data-pptx-viewport] [data-pptx-element="true"]').first()).toBeVisible(
 		{ timeout: 30_000 },
 	);
@@ -181,7 +186,7 @@ test.describe('OneDrive under File > Open', () => {
 		await openFromOneDrive(page, 'Quarterly review');
 		await addSlide(page);
 		await fileSave(page);
-		// "All saved", or the autosave line once its recovery copy landed (it takes precedence).
+		// Bindings can include the time of the last save once the actual file is clean.
 		await expect(page.getByText(/^(All saved|Saved (just now|\d+ min.*))$/u).first()).toBeVisible({
 			timeout: 30_000,
 		});

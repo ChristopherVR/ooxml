@@ -44,7 +44,14 @@ describe('statusBarState', () => {
 		expect(done).not.toHaveProperty('fontTitle');
 	});
 
-	it('reads the autosave time, then the dirty flag', () => {
+	it('shows unsaved edits even after a recovery snapshot succeeds', () => {
+		const now = Date.UTC(2026, 0, 1, 12, 5);
+		expect(
+			statusBarState(host({ autosave: { state: 'saved', timestamp: now }, dirty: true, now })),
+		).toMatchObject({ saveText: 'pptx.statusBar.unsavedChanges', saveKind: 'idle' });
+	});
+
+	it('reads the autosave time only when the document is clean', () => {
 		const now = Date.UTC(2026, 0, 1, 12, 5);
 		const saved = { state: 'saved' as const, timestamp: now - 3 * 60_000 };
 		expect(statusBarState(host({ autosave: saved, now })).saveText).toBe(

@@ -53,6 +53,43 @@ describe('useAutosave', () => {
 		scope.stop();
 	});
 
+	it('keeps document edits dirty after writing only a recovery copy', async () => {
+		const slides = ref<PptxSlide[]>([slide('a')]);
+		const save = vi.fn(async () => undefined);
+		const writeRecovery = vi.fn(async () => undefined);
+		const scope = effectScope();
+		try {
+			const api = scope.run(() =>
+				useAutosave({
+					slides,
+					intervalMs: 1000,
+					filePath: () => 'vue-document-dirty-regression.pptx',
+					serialize: async () => new Uint8Array([1]),
+					storage: () => ({
+						save,
+						writeRecovery,
+						readRecovery: async () => undefined,
+						clearRecovery: async () => undefined,
+					}),
+				}),
+			);
+			if (!api) throw new Error('Expected an active autosave scope');
+			slides.value = [slide('a'), slide('b')];
+
+			await api.saveNow();
+
+			expect(writeRecovery).toHaveBeenCalledOnce();
+			expect(save).not.toHaveBeenCalled();
+			expect(api.status.value).toBe('saved');
+			expect(api.isDirty.value).toBe(true);
+
+			api.isDirty.value = false;
+			expect(api.isDirty.value).toBe(false);
+		} finally {
+			scope.stop();
+		}
+	});
+
 	it('coalesces rapid edits into a single save, one interval after the first', async () => {
 		const slides = ref<PptxSlide[]>([slide('a')]);
 		const onSave = vi.fn(() => Promise.resolve());

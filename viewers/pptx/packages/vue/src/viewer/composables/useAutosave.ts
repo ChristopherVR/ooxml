@@ -6,7 +6,7 @@ import type {
 	PptxAutosaveStatusKind,
 } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
-import { computed, onScopeDispose, toValue, watch } from 'vue';
+import { computed, onScopeDispose, ref, toValue, watch } from 'vue';
 import type { Ref, WritableComputedRef } from 'vue';
 
 import { useController } from './useController';
@@ -84,8 +84,8 @@ export interface UseAutosaveResult {
 	/** The engine, which receives in-progress inline text (`reportInlineTextDraft`). */
 	engine: InlineTextDraftSink;
 	/**
-	 * True when there are edits no snapshot has captured yet. Setting it true is
-	 * an edit (it starts the interval); setting it false clears them.
+	 * True when the document has unsaved edits. A recovery snapshot does not
+	 * clear them. Setting this true also starts the recovery interval.
 	 */
 	isDirty: WritableComputedRef<boolean>;
 }
@@ -135,9 +135,12 @@ export function useAutosave(options: UseAutosaveOptions): UseAutosaveResult {
 
 	const status = computed(() => state.value.status.state);
 	const lastSavedAt = computed(() => state.value.lastSavedAt);
+	const documentDirty = ref(false);
 	const isDirty = computed({
-		get: () => state.value.dirty,
+		get: () => documentDirty.value || state.value.dirty,
 		set: (next: boolean) => {
+			// A host-owned onSave persists the document itself. Our own writes only capture recovery.
+			documentDirty.value = ownsWrite && next;
 			if (next) {
 				controller.markEdited();
 			} else {
@@ -153,7 +156,7 @@ export function useAutosave(options: UseAutosaveOptions): UseAutosaveResult {
 		templateElements ? [slides, templateElements] : [slides],
 		() => {
 			if (!paused?.value) {
-				controller.markEdited();
+				isDirty.value = true;
 			}
 		},
 		{ flush: 'sync' },
