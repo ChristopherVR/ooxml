@@ -623,7 +623,8 @@ export class VisioViewerElement extends BaseElement {
 			showOptions: () => this.#profile.showOptions(),
 			announce: (message) => {
 				this.#announcement = message;
-				this.#status.textContent = message;
+				if (message === undefined) this.#render(this.controller.state);
+				else this.#status.textContent = message;
 			},
 			noteCount: () => this.#notes.children.length,
 			pageSetup: () =>
@@ -652,9 +653,14 @@ export class VisioViewerElement extends BaseElement {
 				}
 				this.#render(this.controller.state);
 			},
-			saveFailed: (error) =>
+			fileFailed: (error) =>
 				this.dispatchEvent(
-					new CustomEvent('document-error', { detail: error, bubbles: true, composed: true }),
+					new CustomEvent('document-error', {
+						detail: error,
+						bubbles: true,
+						composed: true,
+						cancelable: true,
+					}),
 				),
 			customization: () => this.#custom.resolved,
 			fonts: () => this.#hostFonts.option,

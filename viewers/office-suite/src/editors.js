@@ -355,11 +355,13 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 	// Opens reject through the suite's command; later editor commands have their own error events.
 	const errorEvent = doc.kind === 'xlsx' ? 'workbook-error' : 'document-error';
 	element.addEventListener(errorEvent, (event) => {
-		if (host.isConnected)
-			reportSuiteError(doc.kind === 'xlsx' ? event.detail?.error : event.detail, undefined, {
-				// Excel shows an alert for active-workbook command errors; keep one live announcement.
-				announce: doc.kind !== 'xlsx' || host.hidden,
-			});
+		if (!host.isConnected) return;
+		// Visio lets an embedding take over its file-error announcement.
+		if (doc.kind === 'vsdx') event.preventDefault();
+		reportSuiteError(doc.kind === 'xlsx' ? event.detail?.error : event.detail, undefined, {
+			// Excel shows an alert for active-workbook command errors; keep one live announcement.
+			announce: doc.kind !== 'xlsx' || host.hidden,
+		});
 	});
 	fit();
 	for (const name of ['document-change', 'workbook-change'])

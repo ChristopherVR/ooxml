@@ -277,6 +277,11 @@ geben Sie `false` aus dem Binding-Callback `events['file-command']` zurück, um 
 behandeln; der Viewer unternimmt dann nichts. Der Angular-Output `(fileCommand)` meldet den Befehl nur,
 daher bricht ein Angular-Host über den Input `events` ab.
 
+Beim Speichern oder Herunterladen einer Kopie sowie beim SVG-, PNG- oder PDF-Export über Datei
+meldet der Viewer Fehler über `document-error` mit einem `Error` als Detail. Der Viewer zeigt
+die Fehlermeldung an, sofern der Host das abbrechbare DOM-Ereignis nicht mit `preventDefault()`
+selbst behandelt. Der Abbruch des Vorgangs ist kein Fehler.
+
 `storage` (eine Eigenschaft des Elements und eine Prop jedes Bindings) nimmt ein `DocumentStorage` aus
 `ooxml-core/embedding` entgegen. Ist es gesetzt:
 

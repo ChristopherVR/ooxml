@@ -293,6 +293,10 @@ callback `events['file-command']`, to handle the command yourself; the viewer th
 The Angular `(fileCommand)` output only reports the command, so an Angular host cancels through
 the `events` input.
 
+Saving or downloading a copy, and exporting SVG, PNG, or PDF from the File tab can raise
+`document-error` with an `Error` as its detail. The viewer announces the failure unless the host
+handles the cancelable DOM event with `preventDefault()`. Canceling the operation is not an error.
+
 `storage` (a property of the element and a prop of every binding) takes a `DocumentStorage` from
 `ooxml-core/embedding`. When it is set:
 

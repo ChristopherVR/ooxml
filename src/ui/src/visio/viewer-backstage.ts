@@ -61,7 +61,7 @@ export interface BackstageHost {
 	): Promise<{ blob: Blob; pageIndex: number; report?: PdfReportSummary }>;
 	closeDocument(): void;
 	showOptions(): void;
-	announce(message: string): void;
+	announce(message: string | undefined): void;
 	noteCount(): number;
 	/** File > Print > Page Setup. */
 	pageSetup?(): void;
@@ -77,8 +77,8 @@ export interface BackstageHost {
 	savedToStorage?(fileName: string, revision: unknown): void;
 	/** The progress of a host save as status text (undefined when it ends); `announce` for a live region. */
 	saveProgress?(label: string | undefined, announce: boolean): void;
-	/** A host save failed (reported as `document-error`). */
-	saveFailed?(error: Error): void;
+	/** A save or export failed. Return false if the embedding already reports the error. */
+	fileFailed?(error: Error): boolean;
 	/** A copy was downloaded: the AutoRecover copy has done its job. */
 	downloaded?(): void;
 	/** The host customisation: removed pages and commands, and host pages. */
@@ -322,6 +322,11 @@ export class ViewerBackstage {
 			this.host.pageSetup?.();
 		}
 	}
+	#reportFileFailure(cause: unknown): void {
+		const error = cause instanceof Error ? cause : new Error(String(cause));
+		const handled = error.name === 'AbortError' || this.host.fileFailed?.(error) === false;
+		this.host.announce(handled ? undefined : error.message);
+	}
 	#save(blob: Blob, name: string): void {
 		const doc = this.host.root.ownerDocument;
 		const url = URL.createObjectURL(blob);
@@ -330,9 +335,16 @@ export class ViewerBackstage {
 		anchor.href = url;
 		anchor.download = name;
 		anchor.hidden = true;
-		this.host.root.append(anchor);
-		anchor.click();
-		anchor.remove();
+		try {
+			this.host.root.append(anchor);
+			anchor.click();
+		} catch (error) {
+			this.#urls.delete(url);
+			URL.revokeObjectURL(url);
+			throw error;
+		} finally {
+			anchor.remove();
+		}
 		// Keep the URL alive through browser download dispatch, then release it.
 		doc.defaultView?.setTimeout(() => {
 			if (this.#urls.delete(url)) URL.revokeObjectURL(url);
@@ -371,7 +383,7 @@ export class ViewerBackstage {
 			this.hide();
 			this.#say('Downloaded a copy of the drawing.');
 		} catch (error) {
-			this.host.announce(error instanceof Error ? error.message : String(error));
+			this.#reportFileFailure(error);
 		}
 	}
 	/** True while a host save is pending. */
@@ -395,10 +407,8 @@ export class ViewerBackstage {
 			});
 			this.host.savedToStorage?.(name, revision);
 			this.#say('Saved the drawing.');
-		} catch (cause) {
-			const error = cause instanceof Error ? cause : new Error(String(cause));
-			this.host.saveFailed?.(error);
-			this.host.announce(error.message);
+		} catch (error) {
+			this.#reportFileFailure(error);
 		} finally {
 			this.#saving = false;
 			this.host.saveProgress?.(undefined, false);
@@ -414,7 +424,7 @@ export class ViewerBackstage {
 			this.hide();
 			this.#say('SVG export requested. This is an approximate snapshot.');
 		} catch (error) {
-			this.host.announce(error instanceof Error ? error.message : String(error));
+			this.#reportFileFailure(error);
 		}
 	}
 	async #exportPicture(format: 'pdf' | 'png'): Promise<void> {
@@ -443,7 +453,7 @@ export class ViewerBackstage {
 						: 'PDF export requested.',
 			);
 		} catch (error) {
-			this.host.announce(error instanceof Error ? error.message : String(error));
+			this.#reportFileFailure(error);
 		}
 	}
 	/** The shared print preview shows an inert clone of the rendered page, never parsed markup. */
