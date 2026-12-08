@@ -231,3 +231,49 @@ test('an editor startup failure leaves the previous document usable and allows r
 		'true',
 	);
 });
+
+test('a file removed after a connected-folder search tells the user how to refresh', async ({
+	page,
+}) => {
+	await openHome(page);
+	const workbook = await excelWorkbook();
+	await page.evaluate(
+		async ({ name, bytes }) => {
+			const root = await navigator.storage.getDirectory();
+			const folder = await root.getDirectoryHandle('Test connected folder', { create: true });
+			const file = await folder.getFileHandle(name, { create: true });
+			const writer = await file.createWritable();
+			await writer.write(Uint8Array.from(bytes));
+			await writer.close();
+			Object.defineProperty(window, 'showDirectoryPicker', { value: async () => folder });
+		},
+		{ name: workbook.name, bytes: Array.from(workbook.buffer) },
+	);
+
+	const storage = page.locator('#storage-menu');
+	await page.locator('#storage-toggle').click();
+	await storage.locator('[data-connect-folder]').click();
+	await expect(storage.getByRole('button', { name: 'Refresh folder search' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	const diskResults = page.locator('#disk-search');
+	const file = diskResults.getByRole('button', { name: /Accessible sales\.xlsx/u }).first();
+	await expect(file).toBeVisible();
+	await page.evaluate(async (name) => {
+		const root = await navigator.storage.getDirectory();
+		const folder = await root.getDirectoryHandle('Test connected folder');
+		await folder.removeEntry(name);
+	}, workbook.name);
+	await file.click();
+
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	await expect(errors.getByRole('listitem')).toHaveText(
+		'This file is no longer in the connected folder. Refresh folder search and try again.',
+	);
+	await expect(page.locator('xlsx-editor')).toHaveCount(0);
+	await expect(errors.getByRole('listitem')).toHaveCount(1);
+	await page.locator('#storage-toggle').click();
+	await storage.getByRole('button', { name: 'Refresh folder search' }).click();
+	await page.keyboard.press('Escape');
+	await expect(diskResults).toContainText('0 matches');
+	await expect(file).toHaveCount(0);
+});

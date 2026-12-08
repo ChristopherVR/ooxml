@@ -124,13 +124,33 @@ export async function* entries(folder, signal) {
 		if (skipped) folder.warning = `${skipped} inaccessible folders were skipped.`;
 	}
 }
+async function readConnectedFile(read) {
+	try {
+		return await read();
+	} catch (error) {
+		if (error?.name === 'AbortError') throw error;
+		const message =
+			error?.name === 'NotFoundError'
+				? 'This file is no longer in the connected folder. Refresh folder search and try again.'
+				: error?.name === 'NotAllowedError' || error?.name === 'SecurityError'
+					? 'OOXML Office no longer has access to this file. Reconnect the folder and try again.'
+					: 'This file could not be read. Refresh folder search or reconnect the folder and try again.';
+		throw new Error(message, { cause: error });
+	}
+}
+
 export async function readEntry(folder, entry) {
 	if (folder.type === 'native')
 		return {
 			name: entry.name,
-			bytes: new Uint8Array(await native('disk_read', { root: folder.root, path: entry.path })),
+			bytes: new Uint8Array(
+				await readConnectedFile(() => native('disk_read', { root: folder.root, path: entry.path })),
+			),
 		};
-	const file = entry.file ?? (await entry.handle.getFile());
+	const file = entry.file ?? (await readConnectedFile(() => entry.handle.getFile()));
 	if (file.size > 32 * 1024 * 1024) throw new Error('Choose a file smaller than 32 MB.');
-	return { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+	return {
+		name: file.name,
+		bytes: new Uint8Array(await readConnectedFile(() => file.arrayBuffer())),
+	};
 }
