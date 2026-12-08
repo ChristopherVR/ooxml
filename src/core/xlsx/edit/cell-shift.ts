@@ -93,10 +93,10 @@ interface RowDeleteSpan {
 const MAX_FILTER_DELETE_SPANS = 128;
 
 /**
- * When a partial-width Shift Up crosses an active filter header, Excel deletes whole visible
- * rows rather than shifting just the selected columns. An arrows-only filter does not do this.
+ * An active worksheet filter can turn a partial-width Shift Up into a whole-row delete,
+ * including outside the filtered columns. The header and body have separate visibility rules.
  */
-function filteredHeaderDeleteSpans(
+function filteredUpDeleteSpans(
 	sheet: Worksheet,
 	range: CellRange,
 	direction: Direction,
@@ -106,7 +106,12 @@ function filteredHeaderDeleteSpans(
 	const { row: first } = range.start;
 	const { row: last } = range.end;
 	const header = filter.range.start.row;
-	if (header < first || header > last || (first !== last && sheet.rowInfo.get(header)?.hidden))
+	const cutsHeader = first <= header && header <= last;
+	const insideBody = header < first && last <= filter.range.end.row;
+	if (
+		(!cutsHeader && !insideBody) ||
+		(cutsHeader && first !== last && sheet.rowInfo.get(header)?.hidden)
+	)
 		return undefined;
 	const overlaps = (target: CellRange) => target.start.row <= last && target.end.row >= first;
 	if (
@@ -116,13 +121,15 @@ function filteredHeaderDeleteSpans(
 		return undefined;
 	if (first === last) return [{ at: first, count: 1 }];
 
-	return visibleRowSpans(
-		first,
-		last,
-		[...sheet.rowInfo]
-			.filter(([row, info]) => row >= first && row <= last && info.hidden)
-			.map(([row]) => row),
-	);
+	const hidden: number[] = [];
+	for (const [row, info] of sheet.rowInfo) {
+		if (row < first || row > last || !info.hidden) continue;
+		if (insideBody && (!info.filteredOut || info.manuallyHidden)) return undefined;
+		hidden.push(row);
+	}
+	// A fully hidden body selection is not the same as a mixed visible selection.
+	if (insideBody && hidden.length === last - first + 1) return undefined;
+	return visibleRowSpans(first, last, hidden);
 }
 
 function visibleRowSpans(first: number, last: number, hidden: number[]): RowDeleteSpan[] {
@@ -178,7 +185,7 @@ function filteredLeftBands(
 	}));
 }
 
-function deleteFilteredHeaderRows(
+function deleteFilteredRows(
 	ctx: EditContext,
 	s: number,
 	sheet: Worksheet,
@@ -224,7 +231,7 @@ export function bandShiftUnmerges(
 	const r = normalizeRange(range);
 	if (
 		((direction === 'down' || direction === 'up') && isWholeRows(r)) ||
-		filteredHeaderDeleteSpans(sheet, r, direction)
+		filteredUpDeleteSpans(sheet, r, direction)
 	)
 		return false;
 	if ((direction === 'right' || direction === 'left') && isWholeColumns(r)) return false;
@@ -249,7 +256,7 @@ export function bandShiftAllowed(
 	const r = normalizeRange(range);
 	if ((direction === 'down' || direction === 'up') && isWholeRows(r)) return true;
 	const filtered =
-		filteredHeaderDeleteSpans(sheet, r, direction) ?? filteredLeftBands(sheet, r, direction);
+		filteredUpDeleteSpans(sheet, r, direction) ?? filteredLeftBands(sheet, r, direction);
 	if (filtered) return filtered.length <= MAX_FILTER_DELETE_SPANS;
 	if ((direction === 'right' || direction === 'left') && isWholeColumns(r)) return true;
 	const { shift, band } = bandOf(r, direction);
@@ -357,8 +364,8 @@ export function deleteCellsShift(
 	if (direction === 'up') {
 		if (isWholeRows(r)) return deleteRows(ctx, s, r.start.row, r.end.row - r.start.row + 1);
 		const sheet = sheetAt(ctx.workbook, s);
-		const filtered = filteredHeaderDeleteSpans(sheet, r, direction);
-		if (filtered) return deleteFilteredHeaderRows(ctx, s, sheet, filtered);
+		const filtered = filteredUpDeleteSpans(sheet, r, direction);
+		if (filtered) return deleteFilteredRows(ctx, s, sheet, filtered);
 	}
 	if (direction === 'left') {
 		if (isWholeColumns(r)) return deleteColumns(ctx, s, r.start.col, r.end.col - r.start.col + 1);

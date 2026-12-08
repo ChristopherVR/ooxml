@@ -775,9 +775,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the first level's reference including the header row; neither changes the columns Reapply
       sorts by. Deleting every worksheet AutoFilter header cell in Delete Rows or Shift Up drops
       the filter and its sort. With active criteria, Shift Up on just the header row deletes that
-      entire worksheet row (measured), even outside the filter columns; separate table and
-      PivotTable footprints on that row are not covered. Multi-row partial-width deletes with
-      active criteria still differ (Excel can keep filtered-out selected rows). Excel keeps one blank
+      entire worksheet row (measured), even outside the filter columns. Inside the body of an active
+      worksheet filter, Shift Up likewise deletes an explicitly selected single row or only the
+      visible rows of a mixed filter-hidden selection; the filter stays active. The body rule does
+      not cover table or PivotTable overlaps, all-hidden selections, multi-row selections with
+      manually hidden rows, or selections extending past the filter body. Excel keeps one blank
       data row in a table (the model's table loses it).
       Left-to-right sorts (`columnSort`) move like plain ranges (not measured).
 

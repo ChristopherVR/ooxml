@@ -912,6 +912,57 @@ describe('multi-row Shift Up crossing an active worksheet filter header', () => 
 	});
 });
 
+describe('Shift Up within an active worksheet filter body', () => {
+	it.each([
+		['B3', [4, 5, 6, 7], [3, 5]],
+		['AA3', [4, 5, 6, 7], [3, 5]],
+		['E4', [3, 5, 6, 7], [5]],
+		['E3:E5', [4, 6, 7], [3, 4]],
+	] as const)(
+		'deletes full worksheet rows for %s without removing the filter',
+		async (area, rows, hidden) => {
+			const wb = createWorkbook({ sheets: ['Data', 'Totals'] });
+			const sheet = sheetOf(wb);
+			sheet.autoFilter = { range: R('B2:D7'), columns: [{ offset: 0, values: ['Keep'] }] };
+			for (let row = 2; row <= 7; row++) {
+				putCell(sheet, row - 1, 0, { value: row });
+				putCell(sheet, row - 1, 1, {
+					value: row === 2 ? 'Key' : row === 4 || row === 6 ? 'Hide' : 'Keep',
+				});
+				putCell(sheet, row - 1, 4, { value: 'E' + row });
+				putCell(sheet, row - 1, 26, { value: 'AA' + row });
+			}
+			for (const row of [4, 6]) sheet.rowInfo.set(row - 1, { hidden: true, filteredOut: true });
+			const range = R(area);
+			const edit = createEditSession(wb);
+			edit.setCellInput(1, 0, 0, '=Data!A7');
+			expect(bandShiftAllowed(sheet, range, 'up')).toBe(true);
+			expect(bandShiftUnmerges(sheet, range, 'up')).toBe(false);
+			edit.deleteCellsShift(0, range, 'up');
+			const reopened = await loadXlsx(await saveXlsx(wb));
+			const result = sheetOf(reopened);
+			for (const [index, row] of rows.entries()) {
+				expect(getCell(result, index + 2, 0)?.value).toBe(row);
+				expect(getCell(result, index + 2, 4)?.value).toBe('E' + row);
+				expect(getCell(result, index + 2, 26)?.value).toBe('AA' + row);
+			}
+			expect(getCell(result, rows.length + 2, 0)).toBeUndefined();
+			expect(result.autoFilter?.range).toEqual(R('B2:D' + (rows.length + 2)));
+			expect(result.autoFilter?.columns?.[0]?.values).toEqual(['Keep']);
+			expect([...result.rowInfo].filter(([, info]) => info.hidden).map(([row]) => row + 1)).toEqual(
+				hidden,
+			);
+			expect(getCell(reopened.sheets[1]!, 0, 0)?.formula).toBe('Data!A' + (rows.length + 2));
+			edit.undo();
+			expect(sheet.autoFilter?.range).toEqual(R('B2:D7'));
+			expect(getCell(sheet, 6, 26)?.value).toBe('AA7');
+			expect(getCell(wb.sheets[1]!, 0, 0)?.formula).toBe('Data!A7');
+			edit.redo();
+			expect(getCell(sheet, rows.length + 1, 26)?.value).toBe('AA7');
+		},
+	);
+});
+
 describe('Shift Left within an active worksheet filter body', () => {
 	it.each([
 		['C3:C5', [4, 6], ['d3', 'c4', 'd5'], [undefined, 'z4', undefined]],
