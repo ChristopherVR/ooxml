@@ -327,6 +327,19 @@ describe('resolveTableAutofit', () => {
 		},
 	);
 
+	it('stops widening a cell maximum at 22 inches', () => {
+		// Word 16, modes 14 and 15: past 31680 twips with its cell margins, a longer paragraph
+		// leaves the columns where they are; the other column keeps its share.
+		const widths = (repeat: number) =>
+			resolveTableAutofit(
+				table(['Alpha Beta Gamma Delta', 'lorem ipsum '.repeat(repeat)]),
+				600,
+				courier,
+			).rows[0]!.cells.map((cell) => cell.widthPx);
+		expect(widths(30)).toEqual(widths(40));
+		expect(widths(16)).not.toEqual(widths(30));
+	});
+
 	it.each([
 		[undefined, 200],
 		[120, 190],
