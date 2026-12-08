@@ -263,16 +263,18 @@ describe('exportDocxPdf', () => {
 		}
 	});
 
-	it('exports a 2.8 MB inline EMF as a picture at the document extent', async () => {
+	it('keeps the caption searchable beside the bitmap in a 2.8 MB EMF', async () => {
 		const { model, media } = await docx(
 			`<w:p><w:r><w:drawing><wp:inline><wp:extent cx="5400000" cy="3780000"/><wp:docPr id="1" name="Scan"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="rScan"/></pic:blipFill><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`,
-			{ 'word/media/scan.emf': bitmapEmf(1000, 700) },
+			{ 'word/media/scan.emf': bitmapEmf(1000, 700, 'Quarterly report') },
 			`<Relationship Id="rScan" Type="${R}/image" Target="media/scan.emf"/>`,
 		);
 		const { bytes, report } = await exportDocxPdf(model, { measurer, media: media! });
 		expect(report.omitted).toEqual([]);
-		const { images } = await (await openPdf(bytes)).page(0, { images: true });
+		const { images, spans } = await (await openPdf(bytes)).page(0, { images: true });
+		expect(spans.map(({ text }) => text).join('')).toContain('Quarterly report');
 		expect(images).toHaveLength(1);
+		expect(images[0]).toMatchObject({ pixelWidth: 1000, pixelHeight: 700 });
 		expect(Math.abs(images[0]!.width - 5400000 / 12700)).toBeLessThan(1);
 		expect(Math.abs(images[0]!.height - 3780000 / 12700)).toBeLessThan(1);
 	});

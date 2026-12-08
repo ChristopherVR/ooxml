@@ -102,15 +102,16 @@ it('keeps the placeholder for metafile bytes the converter cannot read', async (
 	]);
 });
 
-it('exports an EMF with a 2.8 MB embedded bitmap', async () => {
-	const emf = bitmapEmf(1000, 700);
+it('keeps the caption searchable beside the bitmap in a 2.8 MB EMF', async () => {
+	const emf = bitmapEmf(1000, 700, 'Quarterly report');
 	const { bytes, report } = await exportPptxPdf(pictureDeck('ppt/media/image1.emf'), {
 		loadImage: async () => emf.buffer,
 	});
 	expect(report.omitted).toEqual([]);
 	const page = await (await openPdf(bytes)).page(0, { images: true });
 	expect(page.images).toHaveLength(1);
-	expect(page.images[0]).toMatchObject({ x: 72, y: 72 });
+	expect(page.spans.map(({ text }) => text).join('')).toContain('Quarterly report');
+	expect(page.images[0]).toMatchObject({ x: 72, y: 72, pixelWidth: 1000, pixelHeight: 700 });
 	expect(page.images[0]?.width).toBeCloseTo(288, 0);
 	expect(page.images[0]?.height).toBeCloseTo(144, 0);
 });
