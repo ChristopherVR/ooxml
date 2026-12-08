@@ -1165,7 +1165,9 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 
 	/** Push the document's name and edit right to the chrome after a cloud open or clear. */
 	private applyCloudDocument(): void {
-		this.lifecycle?.chrome.titleBar?.setFileName(this.documentView().fileName);
+		const fileName = this.getFileName();
+		this.lifecycle?.chrome.titleBar?.setFileName(fileName);
+		this.lifecycle?.chrome.ribbon?.setFileName(fileName);
 		this.applyEditable(this.effectiveEditable());
 	}
 

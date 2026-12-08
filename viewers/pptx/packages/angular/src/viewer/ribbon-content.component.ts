@@ -69,6 +69,7 @@ import type { RibbonTab } from './ribbon-types';
 		@switch (activeTab()) {
 			@case ('file') {
 				<pptx-ribbon-file-section
+					[fileName]="fileName()"
 					(close)="selectTab.emit('home')"
 					(createPresentation)="createPresentation.emit($event)"
 					[slideCount]="slideCount()"
@@ -179,6 +180,7 @@ export class RibbonContentComponent {
 
 	readonly activeTab = input.required<RibbonTab>();
 	readonly slideIndex = input<number>(0);
+	readonly fileName = input<string>();
 	readonly slideCount = input<number>(0);
 	readonly canEdit = input<boolean>(false);
 	readonly selectedElement = input<PptxElement | null>(null);

@@ -3098,8 +3098,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the shared `createProgressiveDeckController`
       (`render/controller/progressive-deck-controller.ts`); the five bindings do not use it yet
       and still mount the editor only when `load()` resolves.
-- [ ] **P2** The File page footer always names "Untitled Presentation.pptx", and the status bar
-      reports an AutoRecover snapshot as "Saved" while the presentation has unsaved edits.
+- [x] **P2** File shows the open presentation's name in every binding. Angular, Vue and vanilla
+      now pass the active document name to the File footer, including when it changes.
+      Evidence: `e2e/pptx/backstage-nav-spacing.spec.ts` and the vanilla cloud-open viewer test.
+- [ ] **P2** The status bar reports an AutoRecover snapshot as "Saved" while the presentation has
+      unsaved edits.
 - [ ] **P1** Headless SVG export (`pptx/converter/SvgExporter.ts`, the CLI `export-svg` and the
       `export_slide_svg` tool) uses a simplified renderer that trails the editor (plain `<text>`,
       no warp, fewer effects); server output does not share the editor's paint. Stretched slide picture

@@ -270,6 +270,7 @@ export function buildViewerChrome(
 			options.hiddenActions,
 			options.accountAuth,
 		);
+		ribbon.setFileName(options.titleBar.fileName);
 		if (!options.showFormatToolbar) {
 			ribbon.setEditable(false);
 		}

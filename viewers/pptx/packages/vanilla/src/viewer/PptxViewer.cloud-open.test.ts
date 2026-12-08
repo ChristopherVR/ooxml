@@ -3,6 +3,7 @@
  * like any open, File > Save goes to the file's own storage instead of the host's, and a file the
  * service leaves read-only stays read-only until another document is loaded.
  */
+import { ribbonTab } from 'ooxml-ui/pptx';
 import type { CloudFileProvider, CloudOpenedFile, DocumentStorage } from 'ooxml-ui/pptx';
 import { translationsEn } from 'ooxml-ui/pptx/i18n';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -121,6 +122,23 @@ describe('PptxViewer opening from a cloud place', () => {
 		);
 		expect(hostSave).not.toHaveBeenCalled();
 		expect(viewer.isDirty()).toBe(false);
+	});
+
+	it('keeps the File footer in sync when changing documents', async () => {
+		const { viewer, root } = await mount({ save: vi.fn(async () => undefined) });
+		const footerName = () => {
+			const file = ribbonTab(root, '[data-tab="file"]');
+			expect(file).not.toBeNull();
+			file?.click();
+			return root.querySelector('.pptxv-backstage main footer')?.textContent;
+		};
+
+		expect(footerName()).toContain('Host.pptx');
+		await openFromCloud(viewer, root, await cloudFile({ save: vi.fn() }, true, 4), 4);
+		expect(footerName()).toContain('Cloud.pptx');
+
+		await viewer.loadFile(await deck(2));
+		expect(footerName()).toContain('Host.pptx');
 	});
 
 	it('stays unsaved when the cloud save fails', async () => {

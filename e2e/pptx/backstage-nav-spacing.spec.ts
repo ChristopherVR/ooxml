@@ -19,6 +19,15 @@ const LABELS = [
 	'Options',
 ];
 
+test('File shows the open presentation name', async ({ page }) => {
+	await loadDeck(page);
+	await page.getByRole('tab', { name: 'File', exact: true }).click();
+	const file = page.getByRole('dialog', { name: 'File' });
+	const footer = file.locator('main > :is(footer, p)').last();
+	await expect(footer).toBeVisible();
+	await expect(footer).toContainText('sample-deck.pptx');
+});
+
 test('main and footer rows share readable height, icon alignment, and states', async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await loadDeck(page);

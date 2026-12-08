@@ -540,6 +540,7 @@ export function createRibbon(
 		},
 		setTemplateEditing: (active) => viewTab?.setTemplateEditing(active),
 		setViewOptions: (options) => viewTab?.setViewOptions(options),
+		setFileName: (fileName) => fileTab?.setFileName(fileName),
 		setHasMacros: (hasMacros) => fileTab?.setHasMacros(hasMacros),
 		setSubtitlesVisible: (visible) => slideShowTab?.setSubtitlesVisible(visible),
 		setHideSlideActive: (active) => slideShowTab?.setHideSlideActive(active),

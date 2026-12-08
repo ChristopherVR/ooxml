@@ -29,6 +29,7 @@ export interface Ribbon {
 	setTemplateEditing(active: boolean): void;
 	/** Reflect the View tab's Show toggles (rulers/grid/guides/snapping). */
 	setViewOptions(options: ViewToggleState): void;
+	setFileName(fileName: string | undefined): void;
 	setHasMacros(hasMacros: boolean): void;
 	setSubtitlesVisible(visible: boolean): void;
 	/** Reflect the active slide's `hidden` flag on the Hide Slide toggle. */

@@ -2215,6 +2215,7 @@ const viewZoom = {
 };
 const ribbonProps = computed(() => ({
 	...customizedRibbonProps.value,
+	fileName: cloudView.value.fileName ?? '',
 	viewZoom,
 	onPatchElement: ops.updateElement,
 	picture: {

@@ -30,6 +30,7 @@ import { createOpenPlaces } from './file-tab-places';
 
 export interface FileTab {
 	el: HTMLElement;
+	setFileName(fileName: string | undefined): void;
 	setHasMacros(hasMacros: boolean): void;
 	/**
 	 * The File tab was shown or left. Host-supplied page renderers are mounted
@@ -66,6 +67,11 @@ export function createFileTab(
 	const nav = doc.createElement('nav');
 	aside.append(backRow, nav);
 	const main = doc.createElement('main');
+	const footer = doc.createElement('footer');
+	function setFileName(fileName: string | undefined): void {
+		const name = fileName || t('pptx.backstage.untitled');
+		footer.textContent = `${name} · ${t('pptx.backstage.savedToBrowser')}`;
+	}
 	el.append(aside, main);
 	// The host's customisation removes pages; the chrome is rebuilt when it
 	// changes, so resolving once per build is enough.
@@ -328,13 +334,13 @@ export function createFileTab(
 				handlers.getCloudFiles?.().providers,
 			);
 		}
-		const footer = doc.createElement('footer');
-		footer.textContent = `${t('pptx.backstage.untitled')} · ${t('pptx.backstage.savedToBrowser')}`;
 		main.appendChild(footer);
 	}
+	setFileName(undefined);
 	render();
 	return {
 		el,
+		setFileName,
 		setHasMacros(value) {
 			hasMacros = value;
 			if (page === 'saveAs') {

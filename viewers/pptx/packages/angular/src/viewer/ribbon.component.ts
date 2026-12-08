@@ -151,6 +151,7 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 						<pptx-ui-ribbon-add-in [tab]="addIn"></pptx-ui-ribbon-add-in>
 					}
 					<pptx-ribbon-content
+						[fileName]="fileName()"
 						[style.display]="activeAddIn() ? 'none' : null"
 						[activeTab]="activeTab()"
 						[slideIndex]="slideIndex()"
@@ -267,6 +268,7 @@ import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
 })
 export class RibbonComponent {
 	readonly slideIndex = input<number>(0);
+	readonly fileName = input<string>();
 	readonly slideCount = input<number>(0);
 	/** Whether the deck is editable (gates the template-editing toggle). */
 	readonly canEdit = input<boolean>(false);

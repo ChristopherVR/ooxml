@@ -473,6 +473,7 @@ const noopClose = (): void => undefined;
 						/>
 					}
 					<pptx-ribbon
+						[fileName]="fileName()"
 						[slideIndex]="activeSlideIndex()"
 						[slideCount]="slideCount()"
 						[canEdit]="canEdit()"
