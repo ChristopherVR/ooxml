@@ -115,6 +115,16 @@ const ADDITIONAL_WORD_STYLES = [
 	['Page Number', 'PageNumber', 'character'],
 	['Plain Text', 'PlainText', 'paragraph'],
 	['Salutation', 'Salutation', 'paragraph'],
+	['HTML Acronym', 'HTMLAcronym', 'character'],
+	['HTML Address', 'HTMLAddress', 'paragraph'],
+	['HTML Cite', 'HTMLCite', 'character'],
+	['HTML Code', 'HTMLCode', 'character'],
+	['HTML Definition', 'HTMLDefinition', 'character'],
+	['HTML Keyboard', 'HTMLKeyboard', 'character'],
+	['HTML Preformatted', 'HTMLPreformatted', 'paragraph'],
+	['HTML Sample', 'HTMLSample', 'character'],
+	['HTML Typewriter', 'HTMLTypewriter', 'character'],
+	['HTML Variable', 'HTMLVariable', 'character'],
 ] as const;
 
 it.each(ADDITIONAL_WORD_STYLES)(

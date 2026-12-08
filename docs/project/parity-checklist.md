@@ -1797,9 +1797,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       installs its missing next-paragraph style, Index 1. Word can use the preserved
       `w:autoRedefine` flag in Index styles; automatically redefining styles during editing
       is not implemented here.
+- [x] **P3** Ten Word 16 HTML-derived paragraph and character styles materialize on first
+      apply, including linked character styles for HTML Address and HTML Preformatted.
 - [ ] **P3** Built-in styles other than those captured are not offered until a document defines
-      them. Remaining groups include numbered and bulleted list styles, HTML-derived styles
-      and other legacy styles. List definitions also need numbering, not just style XML.
+      them. Remaining groups include numbered and bulleted list styles and other legacy styles.
+      List definitions also need numbering, not just style XML.
       Compare all-style visibility, localization of built-in names, and unsupported formatting
       properties separately from first-use materialization.
 - [ ] **P3** A picture bullet whose shape size differs from its image's own size differs from Word.

@@ -17,7 +17,9 @@ $names = @(
 	'Index 1', 'Index 2', 'Index 3', 'Index 4', 'Index 5', 'Index 6', 'Index 7', 'Index 8', 'Index 9',
 	'Index Heading', 'Table of Figures', 'Table of Authorities', 'TOA Heading',
 	'Block Text', 'Plain Text', 'Bibliography', 'Balloon Text', 'Comment Text', 'Comment Reference',
-	'Document Map', 'Line Number', 'Page Number', 'E-mail Signature', 'Salutation', 'Closing'
+	'Document Map', 'Line Number', 'Page Number', 'E-mail Signature', 'Salutation', 'Closing',
+	'HTML Acronym', 'HTML Address', 'HTML Cite', 'HTML Code', 'HTML Definition',
+	'HTML Keyboard', 'HTML Preformatted', 'HTML Sample', 'HTML Typewriter', 'HTML Variable'
 )
 Add-Type -AssemblyName System.IO.Compression
 New-Item -ItemType Directory -Force $Out | Out-Null
