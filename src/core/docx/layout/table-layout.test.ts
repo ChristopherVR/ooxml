@@ -56,6 +56,27 @@ describe('layoutRow', () => {
 			split.after!.geometry[0]!.contentHeightPx,
 		]).toEqual([30, 30]);
 	});
+	it('sets the row below the top edge a vertical merge hides', () => {
+		// Word 16 reserves the authored top of a continued cell, though it draws no edge there: the
+		// text beside it sits below that edge (1.8 pt lower for a 2.25 pt double over a 0.5 pt single).
+		const double = { widthPx: 3, style: 'double' as const, color: '#000000', compound: [1, 1, 1] };
+		const single = { widthPx: 1, style: 'solid' as const, color: '#000000' };
+		const row = layoutRow(
+			{
+				cells: [
+					{ paragraphs: [], verticalMerge: 'continue', mergeEdges: { top: double } },
+					{ paragraphs: [cellParagraph('b', 'Two')], borders: { top: single } },
+				],
+			},
+			200,
+			measurer,
+			noop,
+			undefined,
+			undefined,
+			true,
+		);
+		expect(row.cells[1]![0]!.yPx).toBe(3);
+	});
 	it('aligns a cell that ends before a row split with its space after', () => {
 		const row = layoutRow(
 			{

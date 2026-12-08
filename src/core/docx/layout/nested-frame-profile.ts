@@ -62,25 +62,10 @@ export function nestedFrameProfile(
 		row.cells.some((cell) => cell.borders?.top || cell.borders?.bottom),
 	);
 	const solid = (side: LayoutBorder | undefined) => side?.style === 'solid' && side.widthPx > 0;
-	// Double vertical rules also occupy this frame on a merged grid with simple horizontals.
-	// Preserve fallback when a merge crosses compound or patterned horizontal edges: their
-	// row insets and suppressed edges depend on how Word resolves the whole span.
-	const mergedGrid = table.rows.some((row) =>
-		row.cells.some((cell) => cell.verticalMerge || (cell.gridSpan ?? 1) > 1),
-	);
-	const allowDoubleEdges =
-		merges &&
-		(!mergedGrid ||
-			table.rows.every((row) =>
-				row.cells.every((cell) =>
-					[cell.borders?.top, cell.borders?.bottom].every(
-						(side) => !side || (solid(side) && !side.compound),
-					),
-				),
-			));
+	// Double vertical rules occupy this frame too, merged grid or not, whatever the horizontal
+	// edges: Word places the text as in the same table without merges.
 	const double = (side: LayoutBorder | undefined) => side?.style === 'double' && side.widthPx > 0;
-	const vertical = (side: LayoutBorder | undefined) =>
-		solid(side) || ((!merges || allowDoubleEdges) && double(side));
+	const vertical = (side: LayoutBorder | undefined) => solid(side) || double(side);
 	if (
 		!table.rows.every((row) =>
 			row.cells.every(
