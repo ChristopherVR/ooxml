@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { layoutDocumentIncremental, type IncrementalMemory } from './incremental-layout';
-import type { LayoutDocumentInput, LayoutParagraph } from './input';
+import type { LayoutDocumentInput, LayoutFloat, LayoutParagraph } from './input';
 import { layoutDocument } from './layout';
 import type { TextMeasurer } from './measure';
 import { firstChangedExclusionPage, lineBoxesFor } from './wrap';
@@ -412,29 +412,55 @@ it('keeps wrapping in sync across repeated independent picture sequences', () =>
 	expect(occupancy(result)).toEqual(occupancy(incremental));
 });
 
-it('keeps top-and-bottom pictures sharing one anchor together when wrap retries exhaust', () => {
-	const input = exhausted(true);
-	const section = input.sections[0]!;
-	section.blocks = section.blocks.map((block) => {
-		if (block.kind !== 'paragraph' || block.id !== 'f9') return block;
-		const companion = marginFigure('f9', 1, 197, 27).floats?.[0];
-		if (!companion) throw new Error('Missing companion drawing');
-		return { ...block, floats: [...(block.floats ?? []), { ...companion, index: 1 }] };
-	});
-	const full = layoutDocument(input, measurer);
-	const incremental = layoutDocumentIncremental(input, measurer, {});
-	for (const result of [full, incremental]) {
-		expect(crossings(result)).toBe(0);
-		expect(result.pages).toHaveLength(14);
-		const anchorPage = result.pages.find((page) =>
-			page.columns.some((column) => column.blocks.some((block) => block.blockId === 'f9')),
-		);
-		expect(anchorPage?.index).toBe(11);
-		expect(
-			anchorPage?.floats?.filter((float) => float.blockId === 'f9').map((float) => float.index),
-		).toEqual([0, 1]);
-	}
-	expect(section.blocks.find((block) => block.id === 'f9')).toMatchObject({
-		pageBreakBefore: false,
-	});
-});
+it.each(['picture', 'caption'] as const)(
+	'keeps a top-and-bottom %s with its picture when wrap retries exhaust',
+	(kind) => {
+		const input = exhausted(true);
+		const section = input.sections[0]!;
+		section.blocks = section.blocks.map((block) => {
+			if (block.kind !== 'paragraph' || block.id !== 'f9') return block;
+			const companion = marginFigure('f9', 1, 197, 27).floats?.[0];
+			if (!companion) throw new Error('Missing companion drawing');
+			const extra: LayoutFloat =
+				kind === 'caption'
+					? {
+							...companion,
+							partName: '',
+							contentType: 'application/octet-stream',
+							chart: {
+								svg: '',
+								label: 'Caption',
+								shape: true,
+								pageShape: {
+									kind: 'rect',
+									fill: 'none',
+									stroke: 'none',
+									strokeWidthPx: 0,
+									strokeJoin: 'round',
+								},
+							},
+							textBox: {
+								blocks: [{ type: 'paragraph', id: 'caption', runs: [{ text: 'Caption' }] }],
+							},
+						}
+					: companion;
+			return { ...block, floats: [...(block.floats ?? []), { ...extra, index: 1 }] };
+		});
+		const full = layoutDocument(input, measurer);
+		const incremental = layoutDocumentIncremental(input, measurer, {});
+		for (const result of [full, incremental]) {
+			expect(crossings(result)).toBe(0);
+			expect(result.pages).toHaveLength(14);
+			const anchorPage = result.pages.find((page) =>
+				page.columns.some((column) => column.blocks.some((block) => block.blockId === 'f9')),
+			);
+			expect(anchorPage?.index).toBe(11);
+			expect(
+				anchorPage?.floats?.filter((float) => float.blockId === 'f9').map((float) => float.index),
+			).toEqual([0, 1]);
+		}
+		expect(section.blocks.find((block) => block.id === 'f9')).toMatchObject({
+			pageBreakBefore: false,
+		});
+	},
+);

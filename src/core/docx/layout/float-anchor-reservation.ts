@@ -1,8 +1,31 @@
-import type { LayoutParagraph, LayoutSection } from './input';
+import type { LayoutFloat, LayoutParagraph, LayoutSection } from './input';
 import type { LayoutPageBox } from './result';
 import { sameExclusions, type Exclusion } from './wrap';
 
 type WrapMap = Map<number, Exclusion[]>;
+
+function ordinaryPicture(drawing: LayoutFloat): boolean {
+	return (
+		!!drawing.partName &&
+		drawing.contentType.startsWith('image/') &&
+		!drawing.textBox &&
+		!drawing.chart
+	);
+}
+
+function fixedCaption(drawing: LayoutFloat): boolean {
+	const box = drawing.textBox;
+	return (
+		!!box &&
+		!box.link &&
+		!box.textWarp &&
+		!box.wordArt &&
+		(!box.autofit || box.autofit === 'none') &&
+		drawing.chart?.pageShape?.kind === 'rect' &&
+		box.blocks.length > 0 &&
+		box.blocks.every((block) => block.type === 'paragraph')
+	);
+}
 
 interface AnchorReservation {
 	section: number;
@@ -71,14 +94,13 @@ export class FloatAnchorMigrations {
 				)
 					continue;
 				if (
+					!block.floats.some(ordinaryPicture) ||
+					!block.floats.some(ordinaryPicture) ||
 					block.floats.some(
-						(picture) =>
-							picture.wrap !== 'topAndBottom' ||
-							picture.relativeFromV !== 'margin' ||
-							!picture.partName ||
-							!picture.contentType.startsWith('image/') ||
-							picture.textBox ||
-							picture.chart,
+						(drawing) =>
+							drawing.wrap !== 'topAndBottom' ||
+							drawing.relativeFromV !== 'margin' ||
+							(!ordinaryPicture(drawing) && !fixedCaption(drawing)),
 					)
 				)
 					continue;
