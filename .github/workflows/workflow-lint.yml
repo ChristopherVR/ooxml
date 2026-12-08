@@ -43,9 +43,6 @@ concurrency:
   group: workflow-lint-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-env:
-  ACTIONLINT_VERSION: 1.7.12.25
-
 jobs:
   policy:
     name: supply-chain policy
@@ -60,23 +57,32 @@ jobs:
   actionlint:
     name: actionlint
     runs-on: ubuntu-latest
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      # Linux x86_64 archive from rhysd/actionlint's v1.7.12 published checksums.
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Install actionlint (pinned by hash)
+        shell: bash
+        run: |
+          name="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          archive="$RUNNER_TEMP/$name"
+          curl --proto '=https' --proto-redir '=https' --location --fail --silent --show-error --retry 3 \
+            --output "$archive" "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/$name"
+          printf '%s  %s\n' "$ACTIONLINT_SHA256" "$archive" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
       # Info and style notes from shellcheck are left out; deliberate word splitting is marked
       # with `# shellcheck disable=...` where it happens.
-      # TODO(supply-chain): pinned by version only. actionlint-py is published as an sdist alone
-      # (its build downloads the actionlint binary), so `pip --require-hashes` cannot cover it
-      # honestly; replace it with a hash-pinned actionlint release binary or a pinned container
-      # image when one is chosen. Hashes are never typed by hand.
       - name: Lint the workflows
         env:
           SHELLCHECK_OPTS: --severity=warning
         run: |
           # One `::error` annotation per finding; the template's line break separates them.
           # shellcheck disable=SC2016
-          pipx run "actionlint-py==$ACTIONLINT_VERSION" -format \
+          "$RUNNER_TEMP/actionlint" -format \
             '{{range $err := .}}::error file={{$err.Filepath}},line={{$err.Line}},col={{$err.Column}}::{{$err.Message}}
           {{end}}'
 
