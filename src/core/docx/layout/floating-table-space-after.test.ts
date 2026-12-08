@@ -13,12 +13,14 @@ const monospace: TextMeasurer = {
 
 // Word 16: a floating table 18.5 pt below the top of the paragraph after it. The paragraph's one
 // line fits above the table, its 12 pt spacing after does not. Before mode 15 Word moves the line
-// below the table; from mode 15 on it keeps it above. The table fills the text column.
+// below the table, an empty mark as well (both at 115 pt, the table at 90.25 pt); from mode 15 on
+// it keeps it above (72 pt). The table fills the text column.
 it.each([
 	[14, false, 'Short line', 'below', 9638],
 	[14, false, 'Short line', 'beside', 4400],
 	[15, false, 'Short line', 'above', 4400],
-	[14, false, '', 'above', 9638],
+	[14, false, '', 'below', 9638],
+	[15, false, '', 'above', 9638],
 	[14, true, 'Short line', 'above', 9638],
 	[15, false, 'Short line', 'above', 9638],
 ])(

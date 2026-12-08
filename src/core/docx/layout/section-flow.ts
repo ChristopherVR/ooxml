@@ -472,9 +472,9 @@ export class SectionFlow {
 			});
 		}
 		const bottomPx = topPx + plain.contentHeightPx;
-		// Before mode 15 a final text line must fit above a floating table with its spacing
-		// after. An empty mark still wraps on overlap, but its spacing alone cannot move it.
-		const afterPx = emptyMark || this.spacingAfterSuppressed(index) ? 0 : plain.spacingAfterPx;
+		// Before mode 15 the paragraph's last line, an empty mark included, must fit above a
+		// floating table with its spacing after.
+		const afterPx = this.spacingAfterSuppressed(index) ? 0 : plain.spacingAfterPx;
 		if (
 			!exclusions.some(
 				(item) =>
