@@ -231,15 +231,20 @@ export function placeTable(
 		? new TableFootnotes(cursor, table, () => fragmentHeight, resolveFootnotes)
 		: undefined;
 
-	// The direct story of a vertical merge can split between its rows, without row-level widows.
+	// A vertical merge can split between its rows, without normal row paragraph keeps.
 	const mergedWidowParagraphs = new Set<string>();
+	const mergedKeepNextParagraphs = new Set<string>();
 	if (!table.rowSplitIgnoresParagraphKeeps) {
 		for (const row of table.rows)
-			for (const cell of row.cells)
-				if ((cell.rowSpan ?? 1) > 1)
-					for (const paragraph of cell.paragraphs)
-						if (widowControlEnabled(paragraph.widowControl))
-							mergedWidowParagraphs.add(paragraph.id);
+			for (const cell of row.cells) {
+				if ((cell.rowSpan ?? 1) < 2) continue;
+				const hasNestedStory = cell.blocks?.some((block) => block.kind !== 'paragraph');
+				for (const [index, paragraph] of cell.paragraphs.entries()) {
+					if (widowControlEnabled(paragraph.widowControl)) mergedWidowParagraphs.add(paragraph.id);
+					if (paragraph.keepNext && index + 1 < cell.paragraphs.length && !hasNestedStory)
+						mergedKeepNextParagraphs.add(paragraph.id);
+				}
+			}
 	}
 
 	// Text of a vertical merge cut at the last break, and whether that break split a row.
@@ -272,7 +277,11 @@ export function placeTable(
 
 	function flushFragment() {
 		fragmentHeight += fragmentBorders.restore(fragmentRows.at(-1));
-		mergeCarries = cutMergedText(fragmentRows, rowContinues, mergedWidowParagraphs);
+		mergeCarries = cutMergedText(fragmentRows, rowContinues, {
+			widowParagraphs: mergedWidowParagraphs,
+			keepNextParagraphs: mergedKeepNextParagraphs,
+			atColumnTop: cursor.atColumnTop,
+		});
 		rowContinues = false;
 		alignMergedCells(fragmentRows);
 		placeRotatedTableCells(fragmentRows, rotatedCells, measurer, note);

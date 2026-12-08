@@ -1,6 +1,7 @@
 import { cellContentBottom } from './table-content';
 import type { LayoutCellGeometry, LayoutParagraphBox, LayoutTableRowBox } from './result';
 import type { RowLayout } from './table-layout';
+import { keepNextCellCut } from './table-keep-next';
 import { splitCellAtHeight } from './table-row-split';
 import { paragraphWidowCut } from './table-widow-cuts';
 
@@ -29,7 +30,15 @@ const sameColumn = (geometry: LayoutCellGeometry, xPx: number) =>
 export function cutMergedText(
 	rows: LayoutTableRowBox[],
 	rowContinues: boolean,
-	widowParagraphs: ReadonlySet<string>,
+	{
+		widowParagraphs,
+		keepNextParagraphs,
+		atColumnTop,
+	}: {
+		widowParagraphs: ReadonlySet<string>;
+		keepNextParagraphs: ReadonlySet<string>;
+		atColumnTop: boolean;
+	},
 ): MergeCarry[] {
 	const carries: MergeCarry[] = [];
 	rows.forEach((row, index) => {
@@ -49,7 +58,12 @@ export function cutMergedText(
 					edge.borders = { ...edge.borders, bottom: edge.mergeEdges.bottom };
 			}
 			if (!boxes?.length) return;
-			const cut = last.yPx + last.heightPx - row.yPx;
+			const available = last.yPx + last.heightPx - row.yPx;
+			const cut = keepNextParagraphs.size
+				? keepNextCellCut(boxes, keepNextParagraphs, available, {
+						fresh: atColumnTop && row.yPx === 0,
+					})
+				: available;
 			let paragraphCuts: Map<string, number> | undefined;
 			for (const box of boxes) {
 				if (!widowParagraphs.has(box.blockId)) continue;

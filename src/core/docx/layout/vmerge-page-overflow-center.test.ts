@@ -56,19 +56,28 @@ async function layoutTableFragments(fillers: string, rows: string): Promise<Layo
 	);
 }
 
-function widowTable(widow: boolean): Promise<LayoutTableBox[]> {
-	const exact = (runText: string, line: number) =>
-		`<w:p><w:pPr><w:widowControl w:val="${widow ? 1 : 0}"/><w:spacing w:before="0" w:after="0" w:line="${line}" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="24"/></w:rPr>${runText}</w:r></w:p>`;
-	const fillers = exact('<w:t>Before</w:t>', 12238);
-	const merge = exact(
-		Array.from({ length: 6 }, (_, i) => `<w:t>Merged line ${i + 1}</w:t>`).join('<w:br/>'),
-		300,
-	);
+function exact(runText: string, line: number, widow = true, keepNext = false): string {
+	return `<w:p><w:pPr>${keepNext ? '<w:keepNext/>' : ''}<w:widowControl w:val="${widow ? 1 : 0}"/><w:spacing w:before="0" w:after="0" w:line="${line}" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="24"/></w:rPr>${runText}</w:r></w:p>`;
+}
+
+function exactSevenRowMerge(merge: string, available: number): Promise<LayoutTableBox[]> {
+	const fillers = exact('<w:t>Before</w:t>', 13958 - available);
 	const rows = Array.from({ length: 7 }, (_, i) => {
 		const vMerge = i ? '<w:vMerge/>' : '<w:vMerge w:val="restart"/>';
 		return `<w:tr>${tc(exact(`<w:t>Anchor ${i + 1}</w:t>`, 380))}${tc(i ? '<w:p/>' : merge, `${vMerge}<w:vAlign w:val="center"/>`)}</w:tr>`;
 	}).join('');
 	return layoutTableFragments(fillers, rows);
+}
+
+function widowTable(widow: boolean): Promise<LayoutTableBox[]> {
+	return exactSevenRowMerge(
+		exact(
+			Array.from({ length: 6 }, (_, i) => `<w:t>Merged line ${i + 1}</w:t>`).join('<w:br/>'),
+			300,
+			widow,
+		),
+		1720,
+	);
 }
 
 const placedLines = (table: LayoutTableBox) =>
@@ -140,5 +149,26 @@ describe('a vertically centred merge whose last row overflows the page (#801)', 
 		expect(disabled.map((table) => placedLines(table).length)).toEqual([5, 1]);
 		const row = enabled[0]!.rows[0]!;
 		expect(cellVerticalOffset(row.geometry![1]!, row.heightPx)).toBeGreaterThan(0);
+	});
+
+	it('moves a keep-next chain in the merged story and centers the lines left behind', async () => {
+		const labels = Array.from({ length: 10 }, (_, i) => `Merged line ${i + 1}`);
+		const layout = (keep: boolean) =>
+			exactSevenRowMerge(
+				labels
+					.map((label, i) => exact(`<w:t>${label}</w:t>`, 240, true, keep && (i === 4 || i === 5)))
+					.join(''),
+				1780,
+			);
+		const kept = await layout(true);
+		const unkept = await layout(false);
+		// Word 16 leaves four ordinary anchor cells on page one in both controls,
+		// but moves merged paragraphs five and six as a group with paragraph seven.
+		expect(kept.map((table) => table.rows.length)).toEqual([4, 3]);
+		expect(unkept.map((table) => table.rows.length)).toEqual([4, 3]);
+		expect(kept.map(placedLines)).toEqual([labels.slice(0, 4), labels.slice(4)]);
+		expect(unkept.map(placedLines)).toEqual([labels.slice(0, 6), labels.slice(6)]);
+		const first = kept[0]!.rows[0]!;
+		expect(cellVerticalOffset(first.geometry![1]!, first.heightPx)).toBeGreaterThan(10);
 	});
 });

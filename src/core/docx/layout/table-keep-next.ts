@@ -1,6 +1,7 @@
 import type { LayoutTable, LayoutTableRow } from './input';
 import { cellParagraphs } from './table-cell-layout';
 import type { RowLayout } from './table-layout';
+import type { LayoutParagraphBox } from './result';
 
 export interface TableKeepNext {
 	wholeRow: boolean;
@@ -44,34 +45,55 @@ export function tableKeepNext(
 				prior = cut;
 				for (const [index, cell] of row.cells.entries()) {
 					const bottom = row.cellPadding?.[index]?.bottom ?? 0;
-					let chainStart: number | undefined;
-					for (const [position, box] of cell.entries()) {
-						const next = cell[position + 1];
-						if (kept.has(box.blockId)) {
-							chainStart ??= box.yPx;
-							const first = next?.lines[0];
-							const end =
-								next && first
-									? next.yPx +
-										first.yPx +
-										first.heightPx +
-										(next.tableFragmentBottomPx ?? next.tableFrameInsets?.bottom ?? 0) +
-										bottom
-									: row.heightPx + following;
-							const before = chainStart + bottom + 1e-6;
-							if (
-								end > cut + 1e-6 &&
-								before < cut - 1e-6 &&
-								!(fresh && chainStart === cell[0]?.yPx)
-							)
-								cut = before;
-						} else chainStart = undefined;
-					}
+					cut = keepNextCellCut(cell, kept, cut, {
+						bottom,
+						following: row.heightPx + following,
+						fresh,
+					});
 				}
 			} while (cut < prior);
 			return cut;
 		},
 	};
+}
+
+/** Cut before a keep-next chain whose following line cannot stay in this fragment. */
+export function keepNextCellCut(
+	cell: readonly LayoutParagraphBox[],
+	kept: ReadonlySet<string>,
+	available: number,
+	{
+		bottom = 0,
+		following,
+		fresh = false,
+	}: { bottom?: number; following?: number; fresh?: boolean } = {},
+): number {
+	let cut = available;
+	let chainStart: number | undefined;
+	for (const [position, box] of cell.entries()) {
+		const next = cell[position + 1];
+		if (kept.has(box.blockId)) {
+			chainStart ??= box.yPx;
+			const first = next?.lines[0];
+			const end =
+				next && first
+					? next.yPx +
+						first.yPx +
+						first.heightPx +
+						(next.tableFragmentBottomPx ?? next.tableFrameInsets?.bottom ?? 0) +
+						bottom
+					: following;
+			const before = chainStart + bottom + 1e-6;
+			if (
+				end !== undefined &&
+				end > cut + 1e-6 &&
+				before < cut - 1e-6 &&
+				!(fresh && chainStart === cell[0]?.yPx)
+			)
+				cut = before;
+		} else chainStart = undefined;
+	}
+	return cut;
 }
 
 export function firstRowLine(row: RowLayout): number {
