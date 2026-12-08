@@ -106,7 +106,10 @@ const { html, report, attachments } = await exportEmailHtml(message, { timeZone:
 The document has the same header block as the PDF (options `heading`, `labels`, `locale`,
 `timeZone`, `includeBcc`), then the body. `cid:` pictures are inlined as `data:` URLs (PNG, JPEG,
 GIF, WebP and BMP, recognised by their bytes); a picture on the web is replaced by its
-description (reported as `remote-picture`). The body is sanitised with an allow-list: no scripts,
+description (reported as `remote-picture`). Embedded pictures are limited to 12 MiB per data URL and
+24 MiB for all exported picture URLs, counting each occurrence. Callers can lower the total with
+`maxInlinePictureBytes`. Pictures exceeding either limit are replaced by their descriptions when
+available, reported as `picture-budget`. The body is sanitised with an allow-list: no scripts,
 event handlers, forms, frames, objects, embeds, media, `base` or `meta` elements; links only to
 `http:`, `https:`, `mailto:`, `tel:` and in-page anchors; styles without `url()`, `expression()`,
 `@import`, escapes, unbalanced quotes or `!important`, and without what moves a box out of its

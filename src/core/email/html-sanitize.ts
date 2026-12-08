@@ -93,9 +93,11 @@ export function safeHref(href: string): string | undefined {
 
 const DATA_PICTURE = /^data:image\/(?:png|jpeg|gif|webp|bmp);base64,[a-z0-9+/=\s]+$/i;
 
+export const isRasterPictureDataUrl = (data: string): boolean => DATA_PICTURE.test(data);
+
 export interface SanitizeOptions {
-	/** The `data:` URL a picture's `src` stands for (`cid:` attachments), or `undefined`. */
-	picture(src: string): string | undefined;
+	/** The embedded data URL, `null` when over budget, or `undefined` if unavailable. */
+	picture(src: string): string | null | undefined;
 	maxTokens?: number;
 }
 
@@ -104,8 +106,8 @@ export interface SanitizedHtml {
 	html: string;
 	/** The body's `<style>` rules, scoped to that element. */
 	css: string;
-	/** Pictures not shown because they are on the web, or missing. */
-	pictures: { remote: number; missing: number };
+	/** Pictures left out because they are remote, unavailable, or over budget. */
+	pictures: { remote: number; missing: number; limited: number };
 }
 
 function attributes(
@@ -136,7 +138,11 @@ function attributes(
 	if (name === 'img') {
 		const src = attrs.get('src') ?? '';
 		const data = /^(?:cid|data):/i.test(src) ? options.picture(src) : undefined;
-		if (!data || !DATA_PICTURE.test(data)) {
+		if (data === null) {
+			counts.limited++;
+			return undefined;
+		}
+		if (!data || !isRasterPictureDataUrl(data)) {
 			if (/^(?:cid|data):/i.test(src)) counts.missing++;
 			else counts.remote++;
 			return undefined;
@@ -148,7 +154,7 @@ function attributes(
 
 /** The safe markup and scoped style rules of a mail body. */
 export function sanitizeEmailHtml(html: string, options: SanitizeOptions): SanitizedHtml {
-	const pictures = { remote: 0, missing: 0 };
+	const pictures = { remote: 0, missing: 0, limited: 0 };
 	const stack: string[] = [];
 	let out = '';
 	for (const token of tokenizeHtml(html, options.maxTokens ?? 200_000)) {

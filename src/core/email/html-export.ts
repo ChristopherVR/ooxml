@@ -15,6 +15,8 @@ export interface EmailHtmlExportOptions {
 	timeZone?: string;
 	/** List Bcc recipients when the message has them; false by default. */
 	includeBcc?: boolean;
+	/** Total bytes of inlined picture URLs. May lower the 24 MiB limit; 0 omits all pictures. */
+	maxInlinePictureBytes?: number;
 }
 
 export interface EmailHtmlExportResult {
@@ -23,7 +25,7 @@ export interface EmailHtmlExportResult {
 	report: {
 		/** Which body was written. */
 		body: 'html' | 'text' | 'none';
-		/** What was left out, one entry per kind (`remote-picture`, `picture`). */
+		/** What was left out, one entry per kind (`remote-picture`, `picture`, `picture-budget`). */
 		omitted: { kind: string; reason: string }[];
 	};
 	/** The listed attachments (not the inline pictures), for the caller to save or convert. */

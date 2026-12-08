@@ -1,5 +1,13 @@
 import { buildCompoundFile, type CompoundFileNode } from '@christophervr/ole2/ole2-tree-write';
-import { decompressRtf, EmailLimitError, parseEml, parseMsg } from '../../../email/index';
+import { encodeBase64 } from '../../../digest/base64';
+import { encodePng } from '../../../drawingml/raster-encode';
+import {
+	decompressRtf,
+	EmailLimitError,
+	exportEmailHtml,
+	parseEml,
+	parseMsg,
+} from '../../../email/index';
 import { EmailBudget } from '../../../email/limits';
 import type { SecurityCase } from '../case';
 
@@ -67,5 +75,34 @@ export const cases: readonly SecurityCase[] = [
 			return limitCode(() => decompressRtf(input, new EmailBudget()));
 		},
 		expected: { code: 'rtf-size' },
+	},
+	{
+		name: 'email HTML uses its inline picture allowance before embedding another image',
+		limits: { ms: 1_000, heapMb: 64 },
+		async run() {
+			const bytes = encodePng(1, 1, Uint8Array.of(255, 255, 255));
+			const result = await exportEmailHtml(
+				{
+					format: 'eml',
+					subject: 'Pictures',
+					to: [],
+					cc: [],
+					bcc: [],
+					headers: [],
+					body: { html: '<img src="cid:pic@x"><img src="cid:pic@x" alt="second picture">' },
+					attachments: [
+						{ name: 'pic.png', mimeType: 'image/png', bytes, contentId: 'pic@x', inline: true },
+					],
+					warnings: [],
+				},
+				{ maxInlinePictureBytes: 'data:image/png;base64,'.length + encodeBase64(bytes).length },
+			);
+			return {
+				images: (result.html.match(/<img /g) ?? []).length,
+				fallback: result.html.includes('[second picture]'),
+				omitted: result.report.omitted.map(({ kind }) => kind),
+			};
+		},
+		expected: { images: 1, fallback: true, omitted: ['picture-budget'] },
 	},
 ];

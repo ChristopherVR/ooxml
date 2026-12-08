@@ -70,6 +70,20 @@ describe('exportEmailHtml', () => {
 		expect(result.report.omitted.map((entry) => entry.kind)).toEqual(['remote-picture']);
 	});
 
+	it('accounts for both embedded sources and repeated inline pictures under one budget', async () => {
+		const data = 'data:image/png;base64,' + Buffer.from(PNG).toString('base64');
+		const result = await exportEmailHtml(
+			message(
+				'<img src="cid:pic@x" alt="attached image"><img src="' +
+					data +
+					'" alt="embedded image"><img src="cid:pic@x" alt="repeated image">',
+			),
+			{ maxInlinePictureBytes: data.length * 2 },
+		);
+		expect(result.html.match(/<img /g)).toHaveLength(2);
+		expect(result.html).toContain('[repeated image]');
+		expect(result.report.omitted.map((entry) => entry.kind)).toEqual(['picture-budget']);
+	});
 	it('removes scripts and event handlers', async () => {
 		const html = await body(
 			'<script>alert(1)</script><p onclick="alert(2)" onmouseover=alert(3)>x</p><img src="cid:pic@x" onerror="alert(4)"><svg onload="alert(5)"><a href="#">s</a></svg>',

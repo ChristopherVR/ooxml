@@ -6,8 +6,11 @@
 import { encodeBase64 } from '../digest/base64';
 import { headerFields } from './header-fields';
 import type { EmailHtmlExportOptions, EmailHtmlExportResult } from './html-export';
-import { BODY_CLASS, escapeHtml, sanitizeEmailHtml } from './html-sanitize';
+import { BODY_CLASS, escapeHtml, isRasterPictureDataUrl, sanitizeEmailHtml } from './html-sanitize';
 import type { EmailAttachment, EmailMessage } from './model';
+
+const MAX_INLINE_PICTURE_BYTES = 12 * 1024 * 1024;
+const MAX_INLINE_PICTURES_TOTAL_BYTES = 24 * 1024 * 1024;
 
 const PICTURE_TYPES = /^image\/(png|jpeg|gif|webp|bmp)$/;
 const SIGNATURES: [RegExp, number[]][] = [
@@ -51,9 +54,23 @@ export function emailHtmlDocument(
 	for (const attachment of message.attachments)
 		if (attachment.contentId) byId.set(attachment.contentId.toLowerCase(), attachment);
 	const omitted = new Map<string, string>();
-	const picture = (src: string): string | undefined => {
-		if (/^data:/i.test(src))
-			return src.length <= 12 * 1024 * 1024 ? src.replace(/\s+/g, '') : undefined;
+	const requested = options.maxInlinePictureBytes;
+	let pictureBytesLeft =
+		requested !== undefined && Number.isSafeInteger(requested) && requested >= 0
+			? Math.min(requested, MAX_INLINE_PICTURES_TOTAL_BYTES)
+			: MAX_INLINE_PICTURES_TOTAL_BYTES;
+	const reservePicture = (bytes: number): boolean => {
+		if (bytes > MAX_INLINE_PICTURE_BYTES || bytes > pictureBytesLeft) return false;
+		pictureBytesLeft -= bytes;
+		return true;
+	};
+	const picture = (src: string): string | null | undefined => {
+		if (/^data:/i.test(src)) {
+			if (src.length > MAX_INLINE_PICTURE_BYTES) return null;
+			const data = src.replace(/\s+/g, '');
+			if (!isRasterPictureDataUrl(data)) return undefined;
+			return reservePicture(data.length) ? data : null;
+		}
 		let id = src.slice(4);
 		try {
 			id = decodeURIComponent(id);
@@ -62,7 +79,10 @@ export function emailHtmlDocument(
 		}
 		const attachment = byId.get(id.toLowerCase());
 		const type = attachment && pictureType(attachment);
-		return attachment && type ? `data:${type};base64,${encodeBase64(attachment.bytes)}` : undefined;
+		if (!attachment || !type) return undefined;
+		const prefix = `data:${type};base64,`;
+		const bytes = prefix.length + Math.ceil(attachment.bytes.length / 3) * 4;
+		return reservePicture(bytes) ? prefix + encodeBase64(attachment.bytes) : null;
 	};
 	let body = '';
 	let css = '';
@@ -76,6 +96,11 @@ export function emailHtmlDocument(
 			omitted.set(
 				'remote-picture',
 				'Pictures on the web are not included; their descriptions are shown instead.',
+			);
+		if (safe.pictures.limited)
+			omitted.set(
+				'picture-budget',
+				'Pictures that exceed the inline size limit are shown by their descriptions, when available.',
 			);
 		if (safe.pictures.missing)
 			omitted.set(
