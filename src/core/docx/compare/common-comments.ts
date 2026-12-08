@@ -1,4 +1,4 @@
-import JSZip from 'jszip';
+import { openZip } from '../../opc/zip-limits';
 import { readCommentParts } from '../comment-parts';
 import { documentBlockLists, mapBlockParagraphs } from '../document-paragraphs';
 import type { Block, Comment, DocumentModel, Paragraph } from '../model';
@@ -39,7 +39,7 @@ function plainComment(element: XmlElement): boolean {
 
 async function plainCommentIds(bytes: Uint8Array, model: DocumentModel): Promise<Set<string>> {
 	if (!model.comments?.length) return new Set();
-	const { comments } = await readCommentParts(await JSZip.loadAsync(bytes));
+	const { comments } = await readCommentParts(await openZip(bytes));
 	if (!comments.xml) return new Set();
 	const lookup = new Set<string>();
 	const repeated = new Set<string>();
