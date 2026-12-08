@@ -165,7 +165,9 @@ if (p.test.run) add('test:core', `bun run test${p.test.mode === 'all' ? '' : cha
 if (p.checks.ui)
 	// Measured: without `src/core/dist` a pptx test in the suite fails to resolve `ooxml-core/pptx`.
 	add('test:ui', `bunx vitest run${changedTests}`, 'src/ui', ['build:core']);
-if (p.scripts) add('test:scripts', 'bun run test:scripts');
+// Cold script checks can run without dist. If this plan also rebuilds core, wait until it stops
+// replacing the package exports that Vite's worker bundler can resolve during the script checks.
+if (p.scripts) add('test:scripts', 'bun run test:scripts', '.', p.build ? ['build:core'] : []);
 if (p.mcp) add('test:mcp', 'bun run test:mcp');
 for (const viewer of p.viewers) {
 	// Within a viewer the commands keep their order (they have some, for example a build before a
