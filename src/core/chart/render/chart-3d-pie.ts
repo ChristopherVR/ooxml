@@ -3,6 +3,7 @@
 // o'clock (plus `firstSliceAngle`) and run clockwise like the flat pie. Exploded slices shift
 // outward along their bisector, expose their radial cut walls and are depth-sorted back-to-front.
 import { applyLabelManualLayout, hasManualLayoutFields } from '../manual-layout';
+import { chartPointsToPixels } from './chart-appearance';
 import { resolveChart3DProjection, type Chart3DViewInput } from './chart-3d-projection';
 import { shadeChart3DFace } from './chart-3d-shading';
 import { strokeAttributes } from './chart-svg-analysis';
@@ -16,6 +17,8 @@ import { pieSliceExplosions } from './pie-slice-explosion';
 
 const STEP = Math.PI / 45;
 const LABEL_GAP = 4;
+const WORD_LEADER_TEXT_GAP = chartPointsToPixels(1.6);
+const WORD_LEADER_TAIL = chartPointsToPixels(4.5);
 
 export interface Chart3DPieGeometry {
 	cx: number;
@@ -170,10 +173,23 @@ function drawPie3DLabels(
 				const placed = model.frameSize
 					? applyLabelManualLayout(label.layout, model.frameSize, auto)
 					: auto;
-				const stroke = label.leaderLine ?? { color: '#94a3b8', width: 0.75 };
-				out.push(
-					`<line x1="${n(rimX)}" y1="${n(rimY)}" x2="${n(placed.x)}" y2="${n(placed.y)}" ${strokeAttributes(stroke)} data-chart-part="leaderLine"/>`,
-				);
+				const stroke = strokeAttributes(label.leaderLine ?? { color: '#94a3b8', width: 0.75 });
+				const side = placed.x >= rimX ? 1 : -1;
+				const edgeX = placed.x - side * (m.w / 2 + WORD_LEADER_TEXT_GAP);
+				const run = side * (edgeX - rimX);
+				if (options.wordPieLayout && m.lines.length === 1 && run > 0) {
+					// A sideways single-line Word label has a short horizontal tail at the glyph
+					// baseline. Stop outside the measured text instead of crossing to its centre.
+					const elbowX = edgeX - side * Math.min(WORD_LEADER_TAIL, run / 2);
+					const baselineY = placed.y - m.h / 2 + m.baseline;
+					out.push(
+						`<path d="M${n(rimX)},${n(rimY)} L${n(elbowX)},${n(baselineY)} L${n(edgeX)},${n(baselineY)}" fill="none" ${stroke} data-chart-part="leaderLine"/>`,
+					);
+				} else {
+					out.push(
+						`<line x1="${n(rimX)}" y1="${n(rimY)}" x2="${n(placed.x)}" y2="${n(placed.y)}" ${stroke} data-chart-part="leaderLine"/>`,
+					);
+				}
 			}
 		} else {
 			lx = slice.scx + rx * 0.62 * ux;

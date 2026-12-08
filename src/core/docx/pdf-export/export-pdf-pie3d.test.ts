@@ -15,11 +15,18 @@ interface PieOptions {
 	width?: number;
 	height?: number;
 	rotation?: number;
+	leaderLines?: boolean;
 	labels?: 'offset' | 'zero' | 'bestFit' | 'none';
 }
 
 async function exportedPie(tilt: number, manual: boolean, options: PieOptions = {}) {
-	const { width = 463.5, height = 126.75, rotation = 0, labels: labelMode = 'offset' } = options;
+	const {
+		width = 463.5,
+		height = 126.75,
+		rotation = 0,
+		leaderLines = true,
+		labels: labelMode = 'offset',
+	} = options;
 	const zip = new JSZip();
 	const layout = manual
 		? '<c:layout><c:manualLayout><c:layoutTarget val="inner"/><c:xMode val="edge"/><c:yMode val="edge"/><c:x val="0.125"/><c:y val="0.239"/><c:w val="0.348"/><c:h val="0.528"/></c:manualLayout></c:layout>'
@@ -33,7 +40,7 @@ async function exportedPie(tilt: number, manual: boolean, options: PieOptions = 
 	const labels =
 		labelMode === 'none'
 			? ''
-			: `<c:dLbls>${labelMode === 'bestFit' ? '' : offsets}<c:dLblPos val="bestFit"/><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showLeaderLines val="1"/></c:dLbls>`;
+			: `<c:dLbls>${labelMode === 'bestFit' ? '' : offsets}<c:dLblPos val="bestFit"/><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showLeaderLines val="${leaderLines ? 1 : 0}"/></c:dLbls>`;
 	zip.file(
 		'word/document.xml',
 		`<w:document xmlns:w="${W}" xmlns:wp="${WP}" xmlns:a="${A}" xmlns:c="${C}" xmlns:r="${R}"><w:body><w:p><w:r><w:drawing><wp:inline><wp:extent cx="${Math.round(width * 12700)}" cy="${Math.round(height * 12700)}"/><wp:docPr id="1" name="Exploded pie"/><a:graphic><a:graphicData uri="${C}"><c:chart r:id="rId1"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="2160" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`,
@@ -123,4 +130,36 @@ it('moves the slices and their data labels together when the Word chart is rotat
 	expect(x(defaultView, '21%')).toBeLessThan(x(defaultView, '79%'));
 	expect(rotated.point.x1).toBeGreaterThan(rotated.face.x1);
 	expect(x(rotated, '21%')).toBeGreaterThan(x(rotated, '79%'));
+});
+
+it('ends each bent leader just outside its dragged Word PDF label at the text baseline', async () => {
+	const { page } = await exportedPie(30, true);
+	const leaders = page.paths?.filter(({ stroke }) => stroke === '#94a3b8') ?? [];
+	expect(leaders).toHaveLength(2);
+	for (const [text, side, leader] of [
+		['79%', 1, leaders[0]],
+		['21%', -1, leaders[1]],
+	] as const) {
+		const label = page.spans.find((span) => span.text === text)!;
+		const [rim, elbow, end] = leader!.segments;
+		expect(leader!.segments.map(({ op }) => op)).toEqual(['M', 'L', 'L']);
+		if (!rim || rim.op === 'Z' || !elbow || elbow.op !== 'L' || !end || end.op !== 'L') {
+			throw new Error('Expected a two-segment PDF leader');
+		}
+		const nearEdge = side > 0 ? label.x : label.x + label.width;
+		// Word 16 manual tilt 30: a 4.5pt horizontal turn stops 1.6pt from each glyph run.
+		expect(side * (end.x - elbow.x)).toBeCloseTo(4.5, 1);
+		expect(side * (nearEdge - end.x)).toBeGreaterThan(0.5);
+		expect(side * (nearEdge - end.x)).toBeLessThan(3);
+		expect(elbow.y).toBeCloseTo(label.y, 1);
+		expect(end.y).toBeCloseTo(label.y, 1);
+		expect(side * (elbow.x - rim.x)).toBeGreaterThan(0);
+	}
+
+	const disabled = await exportedPie(30, true, { leaderLines: false });
+	expect(disabled.page.paths?.filter(({ stroke }) => stroke === '#94a3b8')).toHaveLength(0);
+	expect(disabled.page.spans.find((span) => span.text === '79%')?.x).toBeCloseTo(
+		page.spans.find((span) => span.text === '79%')!.x,
+		1,
+	);
 });
