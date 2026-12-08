@@ -65,6 +65,20 @@ describe('ShapeSheet string functions on literal text', () => {
 		expect(number(formula)).toBe(expected);
 	});
 
+	it.each([
+		['LEN(MID("ABCDE",-1,2))', 0],
+		['LEN(MID("ABCDE",-1.9,-1))', 0],
+		['IFERROR(LEN(MID("ABCDE",-0.9,2)),99)', 99],
+		['STRSAME(MID("ABCDE",1.9,2.9),"AB")', 1],
+		['STRSAME(MID("ABCDE",4294967297,2),"AB")', 1],
+		['STRSAME(MID("ABCDE",1,4294967297),"A")', 1],
+		['STRSAME(MID("ABCDE",1,-4294967295),"A")', 1],
+		['LEN(MID("ABCDE",3,2147483648))', 3],
+		['LEN(MID("ABCDE",3,-0.9))', 0],
+	])('matches native Visio MID scalar indexes for %s', (formula, expected) => {
+		expect(number(formula)).toBe(expected);
+	});
+
 	it('changes text', () => {
 		expect(number('LEN(UPPER("ab")&"cd")')).toBe(4);
 		expect(number('LEN(LOWER("ABC"))')).toBe(3);
@@ -154,9 +168,10 @@ describe('ShapeSheet angle, sum and point functions', () => {
 	});
 });
 
-it('refreshes LEFT and RIGHT caches without changing their formulas when a shape is resized', async () => {
+it('refreshes text extraction caches without changing their formulas when a shape is resized', async () => {
 	const originalValues = [
 		{ name: 'Start', formula: 'LEN(LEFT("ABCDE",Width/1 in-0.1))', before: 2, after: 5 },
+		{ name: 'Middle', formula: 'LEN(MID("ABCDE",4.1-Width/1 in,2))', before: 2, after: 0 },
 		{ name: 'End', formula: 'LEN(RIGHT("ABCDE",Width/1 in-0.1))', before: 2, after: 5 },
 		{ name: 'Rest', formula: 'LEN(RIGHT("ABCDE",3.1-Width/1 in))', before: 0, after: 5 },
 	];

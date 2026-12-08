@@ -1,5 +1,17 @@
 # Visio capability ledger
 
+## ShapeSheet MID positions and lengths
+
+Native Visio 16 truncates scalar positions and lengths and uses their low 32
+bits as unsigned integers. A zero position returns `#VALUE!`. A position
+beyond the text returns empty text (for example, a position of -1); a length
+beyond the remaining characters takes the rest. A resize refreshes parts of
+numeric formulas such as `LEN(MID(...))` without replacing their formulas.
+Arguments with units are unchanged.
+
+See [Visio MID](https://learn.microsoft.com/en-us/office/client-developer/visio/mid-function-visioshapesheet)
+for the ordinary one-based syntax.
+
 ## ShapeSheet LEFT and RIGHT character counts
 
 Native Visio 16 truncates a scalar character count toward zero, so

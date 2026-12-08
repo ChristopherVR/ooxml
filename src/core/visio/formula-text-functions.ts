@@ -118,11 +118,12 @@ export function evaluateFormulaText(
 	if (name === 'MID') {
 		arity(3);
 		const source = text(args[0], name),
-			start = integer(context, args[1]!, name),
-			length = integer(context, args[2]!, name);
-		if (start < 1) return formulaFailure('value', 'MID start must be at least 1');
-		// A negative length takes the rest of the string, as Visio does.
-		return length < 0 ? source.slice(start - 1) : source.slice(start - 1, start - 1 + length);
+			// Native Visio uses the low 32 bits of scalar indexes after truncation.
+			start = integer(context, args[1]!, name) >>> 0,
+			length = integer(context, args[2]!, name) >>> 0;
+		if (start === 0) return formulaFailure('value', 'MID start must be at least 1');
+		const offset = start - 1;
+		return source.slice(offset, offset + length);
 	}
 	if (name === 'LEFT' || name === 'RIGHT') {
 		arity(1, 2);
