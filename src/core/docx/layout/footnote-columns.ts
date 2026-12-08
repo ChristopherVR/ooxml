@@ -23,6 +23,7 @@ export function packFootnotes(
 	columns: readonly FootnoteColumn[],
 	height: number,
 	reflow: ReflowFootnote,
+	controlWidows = true,
 ) {
 	const remaining = [...notes],
 		placed: LayoutFootnoteBox[] = [];
@@ -31,7 +32,7 @@ export function packFootnotes(
 		let y = 0;
 		while (remaining.length) {
 			const current = reflow(remaining[0]!, column.widthPx);
-			const split = splitNote(current, Math.max(0, height - y));
+			const split = splitNote(current, Math.max(0, height - y), controlWidows);
 			if (!split.before) break;
 			placed.push({
 				...split.before,
@@ -57,18 +58,20 @@ export function balancedFootnotes(
 	columns: readonly FootnoteColumn[],
 	limit: number,
 	reflow: ReflowFootnote,
+	controlWidows = true,
 ) {
 	if (!notes.length) return { placed: [], remaining: [], heightPx: 0 };
-	const full = packFootnotes(notes, columns, limit, reflow);
+	const full = packFootnotes(notes, columns, limit, reflow, controlWidows);
 	if (full.remaining.length) return full;
 	let lower = 0,
 		upper = limit;
 	for (let step = 0; step < 24 && upper - lower > 0.005; step++) {
 		const middle = (lower + upper) / 2;
-		if (packFootnotes(notes, columns, middle, reflow).remaining.length) lower = middle;
+		if (packFootnotes(notes, columns, middle, reflow, controlWidows).remaining.length)
+			lower = middle;
 		else upper = middle;
 	}
-	return packFootnotes(notes, columns, Math.ceil(upper * 100) / 100, reflow);
+	return packFootnotes(notes, columns, Math.ceil(upper * 100) / 100, reflow, controlWidows);
 }
 export function minimumFootnoteHeight(
 	notes: readonly LayoutFootnoteBox[],

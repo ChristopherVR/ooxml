@@ -195,6 +195,7 @@ export type LineBoxFn = (
 	rightInsetPx: number;
 	gapBeforePx: number;
 	pageSpanningWrap?: true;
+	besideWrappedDrawing?: true;
 	ownBottomClampedWrap?: true;
 	/** A picture the line runs around: text fills the space before it, then the space after it. */
 	hole?: { startPx: number; endPx: number };
@@ -343,6 +344,7 @@ function measureParagraph(
 		rightInsetPx: number;
 		gapBeforePx: number;
 		pageSpanningWrap?: true;
+		besideWrappedDrawing?: true;
 		ownBottomClampedWrap?: true;
 		splitAt?: number;
 		hole?: { startPx: number; endPx: number };
@@ -373,6 +375,7 @@ function measureParagraph(
 				leftInsetPx: box?.leftInsetPx ?? 0,
 				rightInsetPx: box?.rightInsetPx ?? 0,
 				gapBeforePx: gap,
+				...(box?.besideWrappedDrawing ? { besideWrappedDrawing: true } : {}),
 				...(box?.pageSpanningWrap ? { pageSpanningWrap: true } : {}),
 				...(ownBottomClampedWrap ? { ownBottomClampedWrap: true } : {}),
 				...(box?.hole ? { hole: box.hole } : {}),
@@ -703,6 +706,7 @@ function measureParagraph(
 				: { firstToken: firstToken.index, firstTokenOffset: firstToken.offset }),
 			...(gapBeforePx ? { gapBeforePx } : {}),
 			...(box.ownBottomClampedWrap ? { ownBottomClampedWrap: true } : {}),
+			...(box.besideWrappedDrawing ? { besideWrap: true } : {}),
 			...(extraBelowPx ? { extraBelowPx } : {}),
 		});
 		runningY += gapBeforePx + heightPx;

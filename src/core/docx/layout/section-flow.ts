@@ -472,13 +472,19 @@ export class SectionFlow {
 			});
 		}
 		const bottomPx = topPx + plain.contentHeightPx;
-		// Before mode 15 the paragraph's last line, an empty mark included, must fit above a
-		// floating table with its spacing after.
+		// Before mode 15, the last line (including an empty mark) must clear floating tables
+		// and top-and-bottom drawings with its spacing after.
 		const afterPx = this.spacingAfterSuppressed(index) ? 0 : plain.spacingAfterPx;
+		const clearsWithSpacing = (item: Exclusion) =>
+			item.spaceAfterAbove ||
+			(!!this.section.spacingAfterAboveTopAndBottom &&
+				item.topAndBottom &&
+				!item.fromTable &&
+				!item.fromTextFrame);
 		if (
 			!exclusions.some(
 				(item) =>
-					item.yPx < bottomPx + (item.spaceAfterAbove ? afterPx : 0) &&
+					item.yPx < bottomPx + (clearsWithSpacing(item) ? afterPx : 0) &&
 					item.yPx + item.heightPx > topPx,
 			)
 		)
@@ -490,19 +496,18 @@ export class SectionFlow {
 			...(markHeightPx && { emptyMarkHeightPx: markHeightPx }),
 		};
 		const around = exclusions;
-		const boxes = lineBoxesFor(around, topPx, columnLeftPx, width, track, {
-			id: block.id,
-			beforePx: start ? 0 : spacingBeforePx,
-		});
-		const tables = around.filter((item) => item.spaceAfterAbove);
-		const tableBoxes = lineBoxesFor(tables, topPx, columnLeftPx, width, track);
-		// The last line, with the spacing after, moves below the floating tables it would reach.
+		const paragraphSpacing = { id: block.id, beforePx: start ? 0 : spacingBeforePx };
+		const boxes = lineBoxesFor(around, topPx, columnLeftPx, width, track, paragraphSpacing);
+		const tables = around.filter(clearsWithSpacing);
+		const tableBoxes = lineBoxesFor(tables, topPx, columnLeftPx, width, track, paragraphSpacing);
+		// The last line, with the spacing after, moves below the floating tables (and legacy
+		// top-and-bottom drawings) it would reach.
 		const lastLineClears =
 			(lastLineY: number, heightPx: number, useSide: boolean): LineBoxFn =>
 			(yPx, guessPx, firstLine) => {
 				const box = boxes(yPx, guessPx, firstLine);
 				if (Math.abs(yPx - lastLineY) > 1e-6 || box.gapBeforePx) return box;
-				const tableBox = tableBoxes(yPx, heightPx);
+				const tableBox = tableBoxes(yPx, heightPx, firstLine);
 				if (tableBox.gapBeforePx > 0) return { ...box, gapBeforePx: tableBox.gapBeforePx };
 				return useSide && !box.leftInsetPx && !box.rightInsetPx && !box.hole
 					? { ...box, leftInsetPx: tableBox.leftInsetPx, rightInsetPx: tableBox.rightInsetPx }
@@ -692,11 +697,17 @@ export class SectionFlow {
 					...(this.section.keepWrappingFloatsAboveBottomMargin
 						? { keepWrappingFloatsAboveBottomMargin: true }
 						: {}),
+					...(this.section.spacingAfterBesideWrapAtBottom
+						? { spacingAfterBesideWrapAtBottom: true }
+						: {}),
 					...(this.spacingAfterSuppressed(index) ? { spacingAfterPx: 0 } : {}),
 					...(this.section.modernFootnoteSeparator || this.section.legacyFootnoteColumns
 						? { trimLeadingColumnBreak: true }
 						: {}),
-					...(this.section.modernFootnoteSeparator ? { keepWholeFootnotes: true } : {}),
+					// Mode 14 also moves a later reference line whose note cannot follow an earlier one.
+					...(this.section.modernFootnoteSeparator || this.section.legacyLaterFootnoteReference
+						? { keepWholeFootnotes: true }
+						: {}),
 					...(this.section.suppressTrackBottomHyphenation
 						? { suppressTrackBottomHyphenation: this.section.suppressTrackBottomHyphenation }
 						: {}),

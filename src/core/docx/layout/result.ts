@@ -102,6 +102,8 @@ export interface LayoutLine {
 	gapBeforePx?: number;
 	/** The gap clears a bottom-clamped picture belonging to this paragraph. */
 	ownBottomClampedWrap?: true;
+	/** The line runs beside a wrapped picture: a float narrows it. */
+	besideWrap?: true;
 	/**
 	 * Multiple line spacing's extra space below the text, included in `heightPx`. Word lets it run
 	 * past the bottom margin on the last line of a page or column.
@@ -169,6 +171,8 @@ export interface LayoutParagraphBox {
 	floats?: LayoutCellFloat[];
 	/** A framed paragraph (`w:framePr`) placed out of the text flow; `xPx` and `widthPx` are set. */
 	floating?: LayoutParagraphFloating;
+	/** A note paragraph under widow and orphan control: a page break leaves two lines on each side. */
+	widowControl?: true;
 }
 
 /**

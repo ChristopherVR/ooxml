@@ -4,6 +4,7 @@ import { noteBoxes, type LayoutBlockBox, type LayoutFootnoteBox } from './result
 export function splitNote(
 	note: LayoutFootnoteBox,
 	budget: number,
+	controlWidows = true,
 ): {
 	before?: LayoutFootnoteBox;
 	after?: LayoutFootnoteBox;
@@ -44,14 +45,23 @@ export function splitNote(
 			continue;
 		}
 		const paragraph = block;
-		const count = paragraph.lines.filter(
+		let count = paragraph.lines.filter(
 			(line) => paragraph.yPx + line.yPx + line.heightPx <= budget + 1e-6,
 		).length;
+		// Widow and orphan control leaves at least two lines of the paragraph on each page (Word 16).
+		if (controlWidows && paragraph.widowControl && count < paragraph.lines.length) {
+			if (paragraph.lines.length - count === 1) count--;
+			if (count === 1) count = 0;
+		}
 		const head = paragraph.lines.slice(0, count);
 		const tail = paragraph.lines.slice(count);
 		if (head.length) {
 			const bottom = head.at(-1)!.yPx + head.at(-1)!.heightPx;
 			before.push({ ...paragraph, heightPx: bottom, lines: head });
+		}
+		if (head.length && !tail.length) {
+			origin = paragraph.yPx + paragraph.heightPx;
+			continue;
 		}
 		const first = tail[0];
 		const line = head.at(-1);

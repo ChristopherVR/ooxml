@@ -720,6 +720,38 @@ describe('text wrapping around floats', () => {
 	});
 
 	it.each([
+		['an empty mark', false, '', true],
+		['an empty mark', true, '', false],
+		['a text line', false, 'Line', true],
+		['a text line', true, 'Line', false],
+	])(
+		'fits %s above a top-and-bottom picture with its spacing after only (legacy %s)',
+		(_kind, legacy, text, above) => {
+			// 25 px between the anchor line and the picture: room for the 20 px line, not with 12 px after.
+			const anchor = anchoredIn('anchor', {
+				wrap: 'topAndBottom',
+				relativeFromV: 'paragraph',
+				offsetYPx: 45,
+				heightPx: 80,
+			});
+			const spacer: LayoutParagraph = {
+				kind: 'paragraph',
+				id: 'spacer',
+				runs: [{ text }],
+				spacingAfterTwips: twips(pxToTwips(12)),
+			};
+			const data = input([anchor, spacer]);
+			if (legacy) at(data.sections, 0).spacingAfterAboveTopAndBottom = true;
+			const page = at(layoutDocument(data, measurer).pages, 0);
+			const box = at(at(page.columns, 0).blocks, 1);
+			if (box.kind !== 'paragraph') throw new Error('Expected a paragraph');
+			const float = at(page.floats, 0);
+			const top = page.marginTopPx + box.yPx + at(box.lines, 0).yPx;
+			expect(top).toBe(above ? page.marginTopPx + 20 : float.yPx + float.heightPx);
+		},
+	);
+
+	it.each([
 		[0, 0, 0],
 		[16, 0, 16],
 		[16, 12, 4],

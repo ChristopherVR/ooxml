@@ -414,6 +414,7 @@ export function lineBoxesFor(
 		let overlappingTextBoxes = 0;
 		let pageSpanningWrap = false;
 		let ownBottomClampedWrap = false;
+		let besideWrappedDrawing = false;
 		const shared: { start: number; end: number }[] = [];
 		for (const exclusion of exclusions) {
 			const overlapsLine =
@@ -463,6 +464,7 @@ export function lineBoxesFor(
 				}
 				continue;
 			}
+			if (!exclusion.fromTable && !exclusion.fromTextFrame) besideWrappedDrawing = true;
 			const bothFit = exclusion.fromTable
 				? Math.min(left, right) > minSide + 1e-6
 				: Math.min(left, right) + 1e-6 >= minSide;
@@ -508,6 +510,7 @@ export function lineBoxesFor(
 			leftInsetPx,
 			rightInsetPx,
 			gapBeforePx,
+			...(besideWrappedDrawing ? { besideWrappedDrawing: true } : {}),
 			...(pageSpanningWrap ? { pageSpanningWrap: true } : {}),
 			...(ownBottomClampedWrap ? { ownBottomClampedWrap: true } : {}),
 			...(single ? { hole: { startPx: single.start, endPx: single.end } } : {}),

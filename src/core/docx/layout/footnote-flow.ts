@@ -17,6 +17,18 @@ function firstLineBottom(note: LayoutFootnoteBox | undefined): number {
 }
 
 /**
+ * Bottom of the lines a note can start a page with: its first line, or under widow and orphan
+ * control two lines of its first paragraph, and all of a paragraph of two or three lines.
+ */
+function openingBottom(note: LayoutFootnoteBox | undefined): number {
+	const first = note?.blocks?.[0] ?? note?.paragraphs[0];
+	if (first?.kind !== 'paragraph' || !first.widowControl || first.lines.length < 2)
+		return firstLineBottom(note);
+	const line = first.lines[first.lines.length <= 3 ? first.lines.length - 1 : 1]!;
+	return first.yPx + line.yPx + line.heightPx;
+}
+
+/**
  * Bottom of the second line of a note, or of its only line: Word keeps a reference line on the
  * page only while at least two lines of its note fit below it (#423).
  */
@@ -26,7 +38,10 @@ function minimumBottom(note: LayoutFootnoteBox | undefined): number {
 			? block.rows.map((row) => block.yPx + row.yPx + row.heightPx)
 			: block.lines.map((line) => block.yPx + line.yPx + line.heightPx),
 	);
-	return bottoms[Math.min(2, bottoms.length) - 1] ?? firstLineBottom(note);
+	return Math.max(
+		openingBottom(note),
+		bottoms[Math.min(2, bottoms.length) - 1] ?? firstLineBottom(note),
+	);
 }
 
 /** Space for the short rule above a page's footnotes. */
@@ -51,6 +66,7 @@ export class FootnoteFlow {
 				freshBodyMinimum: number;
 				reference: FootnoteReferenceKind;
 				referenceHeights: ReadonlyMap<string, number> | undefined;
+				deferrable: boolean;
 		  }
 		| undefined;
 	private remaining: LayoutFootnoteBox[] = [];
@@ -116,9 +132,10 @@ export class FootnoteFlow {
 		freshBodyMinimum = bodyMinimum,
 		reference: FootnoteReferenceKind = 'paragraph',
 		referenceHeights?: ReadonlyMap<string, number>,
+		deferrable = true,
 	): void {
 		this.pending = notes.length
-			? { blockId, notes, bodyMinimum, freshBodyMinimum, reference, referenceHeights }
+			? { blockId, notes, bodyMinimum, freshBodyMinimum, reference, referenceHeights, deferrable }
 			: undefined;
 	}
 
@@ -173,7 +190,9 @@ export class FootnoteFlow {
 			!this.hasContinuation
 		) {
 			const minimum =
-				this.laterReference === 'canDefer' ? 0 : firstLineBottom(this.pending.notes[0]);
+				this.laterReference === 'canDefer' && this.pending.deferrable
+					? 0
+					: openingBottom(this.pending.notes[0]);
 			return Math.max(available, minimum);
 		}
 		const referenceHeights = this.pending.referenceHeights;
@@ -249,6 +268,7 @@ export class FootnoteFlow {
 					geometry,
 					firstLineBottom(this.reflowNote(sources[0]!, geometry[0]!.widthPx)),
 					this.reflowNote,
+					false,
 				);
 			}
 			page.footnotes = packed.placed;
@@ -265,7 +285,7 @@ export class FootnoteFlow {
 			const note = notes[index]!;
 			let split = splitNote(note, budget);
 			if (!split.before && !page.footnotes?.length) {
-				split = splitNote(note, firstLineBottom(note));
+				split = splitNote(note, firstLineBottom(note), false);
 				this.report(
 					'A footnote line was taller than its available page area and was placed without splitting.',
 				);

@@ -23,6 +23,7 @@ export interface ParagraphPlacement {
 	keepWholeFootnotes?: true;
 	suppressTrackBottomHyphenation?: LayoutSection['suppressTrackBottomHyphenation'];
 	keepWrappingFloatsAboveBottomMargin?: true;
+	spacingAfterBesideWrapAtBottom?: true;
 	/** Spacing-after in px when it differs from the paragraph's own (contextual spacing). */
 	spacingAfterPx?: number;
 	/**
@@ -208,6 +209,18 @@ export function placeParagraph(
 								bodyMinimum - (last.yPx + last.heightPx - line.yPx - line.heightPx),
 							);
 					}
+			// Mode 14 keeps a reference line and defers its whole note only when moving the line
+			// would carry this paragraph's whole part on the page, widow and orphan control
+			// included; otherwise the paragraph breaks before the line (Word 16).
+			const at = lines.findIndex((line) =>
+				line.fragments.some((fragment) => {
+					const id = paragraph.runs[fragment.runIndex]?.footnoteReferenceId;
+					return notes.some((note) => note.id === id);
+				}),
+			);
+			let staying = at;
+			if (widow && lineCursor + at === layout.lines.length - 1) staying--;
+			if (widow && firstSegment && staying === 1) staying = 0;
 			cursor.holdFootnotes(
 				paragraph.id,
 				notes,
@@ -215,6 +228,7 @@ export function placeParagraph(
 				Math.max(0, ...lines.map((line) => line.heightPx)),
 				'paragraph',
 				referenceHeights,
+				staying <= 0,
 			);
 		}
 		return notes;
@@ -273,7 +287,13 @@ export function placeParagraph(
 			}
 			const gap = i === lineCursor && !keepLeadingGap ? 0 : (line.gapBeforePx ?? 0);
 			const height = lineHeight(line, i) + gap;
-			hold(layout.lines.slice(lineCursor, i + 1), cumulative + height + leadPx());
+			// Notes start below the paragraph's space after: it cannot run past the bottom margin into them.
+			const finalSpaceAfter = i === layout.lines.length - 1 ? spacingAfterPx : 0;
+			const held = hold(
+				layout.lines.slice(lineCursor, i + 1),
+				cumulative + height + leadPx() + finalSpaceAfter,
+			);
+			const spaceAboveNotes = held.length ? finalSpaceAfter : 0;
 			const budget = cursor.remainingHeightPx() - leadPx();
 			// A line that does not fit waits for the next column, unless the column is empty. Multiple
 			// spacing's extra space below the text may run past the bottom margin (#360).
@@ -286,7 +306,12 @@ export function placeParagraph(
 				line.extraBelowPx && !insetBottom && lineHeight(line, i) && cursor.allowsLineSpacingOverhang
 					? line.extraBelowPx
 					: 0;
-			const pastBottom = cumulative + height + insetTop + insetBottom - overhang > budget + 1e-6;
+			// A final line may need its spacing after for either constraint; count it once.
+			const fitSpaceAfter =
+				spaceAboveNotes ||
+				(placement.spacingAfterBesideWrapAtBottom && line.besideWrap ? finalSpaceAfter : 0);
+			const pastBottom =
+				cumulative + height + insetTop + insetBottom + fitSpaceAfter - overhang > budget + 1e-6;
 			const onlyWrapGapPastBottom =
 				pastBottom &&
 				i === lineCursor &&
