@@ -127,3 +127,33 @@ test('Pages keeps checkout credentials out of the build and deploys with separat
 	assert.equal(deploy.steps.length, 1);
 	assert.match(deploy.steps[0].uses, /^actions\/deploy-pages@[a-f0-9]{40}$/u);
 });
+
+test('label synchronization uses its API token without persisting checkout credentials', () => {
+	const labels = parse(
+		readFileSync(new URL('../../.github/workflows/labels.yml', import.meta.url), 'utf8'),
+	);
+	assert.deepEqual(labels.permissions, { contents: 'read', issues: 'write' });
+	assert.equal(labels.jobs.sync.permissions, undefined);
+	const checkout = labels.jobs.sync.steps.find(({ uses }) => uses?.startsWith('actions/checkout@'));
+	assert.equal(checkout?.with?.['persist-credentials'], false);
+});
+
+test('release retention confines authentication to gh and does not use package caches', () => {
+	const retention = parse(
+		readFileSync(new URL('../../.github/workflows/prune-releases.yml', import.meta.url), 'utf8'),
+	);
+	assert.deepEqual(retention.permissions, { contents: 'read' });
+	const { prune } = retention.jobs;
+	assert.deepEqual(prune.permissions, { contents: 'write' });
+	assert.equal(retention.env?.GH_TOKEN, undefined);
+	assert.equal(prune.env?.GH_TOKEN, undefined);
+	const checkout = prune.steps.find(({ uses }) => uses?.startsWith('actions/checkout@'));
+	assert.equal(checkout?.with?.['persist-credentials'], false);
+	const node = prune.steps.find(({ uses }) => uses?.startsWith('actions/setup-node@'));
+	assert.equal(node?.with?.['package-manager-cache'], false);
+	assert.equal(node?.with?.cache, undefined);
+	assert.deepEqual(
+		prune.steps.filter(({ env }) => env?.GH_TOKEN).map(({ name }) => name),
+		['Prune old releases'],
+	);
+});
