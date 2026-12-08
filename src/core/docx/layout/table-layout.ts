@@ -144,7 +144,6 @@ export function hidesVerticalMergeContinuation(
 	return (
 		cell.verticalMerge === 'continue' &&
 		(row.heightPx === undefined ||
-			row.heightRule === 'auto' ||
 			cell.paragraphs.some((paragraph) => paragraph.runs.some((run) => run.text.trim() !== '')))
 	);
 }
