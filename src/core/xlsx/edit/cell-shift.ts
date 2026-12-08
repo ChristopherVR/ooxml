@@ -7,16 +7,28 @@ import type { AxisShift } from './range-math';
 import { capturePristine } from './band-rule-anchors';
 import { rewriteFormulas } from './shift-formulas';
 import { rebaseRulesForDeletion } from './shift-rule-anchors';
-import { tableReach, tornByBand, widenBandForTables } from './band-guards';
+import { crossesBand, tableReach, tornByBand, widenBandForTables } from './band-guards';
 import { type Band, shiftSheetContent } from './shift-sheet';
 import { deleteColumns, deleteRows, insertColumns, insertRows } from './structure';
 import { sweepingSlicers } from '../slicer/kept';
 
-/**
- * Excel refuses a band shift that reaches a table it cannot move whole (merged ranges crossing the
- * band's edge are unmerged instead, see `shiftSheetContent`).
- */
+/** Whether a vertical band would shift only part of the sheet AutoFilter's header. */
+function cutsFilterHeader(sheet: Worksheet, shift: AxisShift, band: Band): boolean {
+	const filter = sheet.autoFilter?.range;
+	if (!filter || shift.axis !== 'row') return false;
+	// Inserting at or above the header, or deleting cells strictly above it, must move
+	// every filter column together. A delete touching the header follows a different rule.
+	const header = filter.start.row;
+	const movesHeader = shift.count > 0 ? shift.at <= header : shift.at - shift.count <= header;
+	return movesHeader && crossesBand(shift, band)(filter);
+}
+
+/** Tables and filter headers must stay intact; merged ranges may unmerge instead. */
 function assertBandIntact(sheet: Worksheet, shift: AxisShift, band: Band): void {
+	if (cutsFilterHeader(sheet, shift, band))
+		throw new Error(
+			'Cannot shift cells: this would change a filtered range. Remove AutoFilters first.',
+		);
 	if (sheet.tables.some((t) => tableReach(t, shift, band) === 'refused'))
 		throw new Error('Cannot shift cells: a table would be split.');
 }
@@ -59,7 +71,8 @@ export function bandShiftUnmerges(
 
 /**
  * Whether Excel would carry out inserting or deleting the cells of `range` (it refuses when a
- * table the band reaches cannot move whole). A host checks this before it asks about unmerging.
+ * table the band reaches cannot move whole or a filter header would split). A host checks
+ * this before it asks about unmerging.
  */
 export function bandShiftAllowed(
 	sheet: Worksheet,
@@ -68,8 +81,10 @@ export function bandShiftAllowed(
 ): boolean {
 	const r = normalizeRange(range);
 	const { shift, band } = bandOf(r, direction);
-	return !sheet.tables.some(
-		(t) => tableReach(t, shift, widenBandForTables(sheet, shift, band)) === 'refused',
+	const widened = widenBandForTables(sheet, shift, band);
+	return (
+		!cutsFilterHeader(sheet, shift, widened) &&
+		!sheet.tables.some((t) => tableReach(t, shift, widened) === 'refused')
 	);
 }
 

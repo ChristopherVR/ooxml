@@ -250,6 +250,47 @@ describe('sort states follow row and column inserts and deletes (Excel)', () => 
 });
 
 describe('bandShiftAllowed and bandShiftUnmerges', () => {
+	it.each(
+		fixture.band.filter(
+			(c) =>
+				c.kind === 'autofilter' &&
+				!!c.error &&
+				(c.verb === 'insert-down' || c.verb === 'delete-up'),
+		),
+	)('refuses $verb on $bandRange above part of an AutoFilter', (c) => {
+		const wb = createWorkbook({ sheets: ['S'] });
+		const sheet = sheetOf(wb);
+		fill(sheet, 0, 9, 5);
+		sheet.autoFilter = { range: R(c.before[0]!) };
+		const s = createEditSession(wb, { recalc: false });
+		const range = R(c.bandRange);
+		const values = () =>
+			Array.from({ length: 9 }, (_, row) =>
+				Array.from({ length: 5 }, (_, col) => getCell(sheet, row, col)?.value),
+			);
+		const beforeCells = values();
+		const down = c.verb === 'insert-down';
+		expect(bandShiftAllowed(sheet, range, down ? 'down' : 'up')).toBe(false);
+		expect(() =>
+			down ? s.insertCellsShift(0, range, 'down') : s.deleteCellsShift(0, range, 'up'),
+		).toThrow(/filtered range/i);
+		expect(values()).toEqual(beforeCells);
+		expect(sheet.autoFilter.range).toEqual(R(c.before[0]!));
+	});
+
+	it.each([
+		['B2', 'down', false],
+		['B2', 'up', true],
+		['C1:C3', 'up', true],
+		['C3', 'down', true],
+		['B1:D1', 'up', true],
+		['B1:D1', 'down', true],
+		['A1', 'down', true],
+	] as const)('agrees with Excel 16 for %s shifted %s', (address, direction, allowed) => {
+		const sheet = sheetOf(createWorkbook({ sheets: ['S'] }));
+		sheet.autoFilter = { range: R('B2:D6') };
+		expect(bandShiftAllowed(sheet, R(address), direction)).toBe(allowed);
+	});
 	it('refuse before asking: a refused shift is not allowed, a cut merge unmerges', () => {
 		const wb = createWorkbook({ sheets: ['S'] });
 		const sheet = sheetOf(wb);

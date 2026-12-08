@@ -748,8 +748,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       range, header row included (measured).
 - [ ] **P2** Insert cells and delete cells (a band) still leave a range that crosses the band's edge
       where it is for the edit ranges, ignored errors and hyperlinks of a sheet (not measured); the
-      auto-filter, whose live range and saved range disagree after a band shift in Excel 16
-      (a filtered range often refuses the shift), keeps the saved-markup rule; a column inserted
+      auto-filter, whose live range and saved range disagree after a band shift in Excel 16,
+      keeps the saved-markup rule; vertical shifts that would split the filter header now refuse
+      the edit (Excel 16), but other AutoFilter shift restrictions remain; a column inserted
       into a table by Insert cells is named `Column1` where Excel named it after an old header in
       the recording; deleting every data row of a table keeps a one-row table in Excel, not here;
       a rule whose bounding-box anchor lies in none of its ranges (Excel splits off the deleted
