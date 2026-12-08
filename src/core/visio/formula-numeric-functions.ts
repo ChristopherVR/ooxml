@@ -16,7 +16,17 @@ export const numericFormulaFunctions = new Set([
 	'CEILING',
 	'FLOOR',
 ]);
-/** Numeric-only subset of Microsoft ShapeSheet AND/OR/NOT, BITAND/BITOR/BITXOR and remainder functions.
+function scalarBitMask(input: VisioFormulaValue, name: string): number {
+	const value = finiteFormulaValue(input);
+	if (value.unit !== 'scalar') return formulaFailure('unit', `${name} requires a scalar bitmask`);
+	// ShapeSheet truncates toward zero and uses the low 16 bits of the signed operand.
+	const bits = Math.trunc(value.value);
+	if (bits < -0x80000000 || bits > 0x7fffffff)
+		return formulaFailure('value', `${name} requires a signed 32-bit input after truncation`);
+	return bits & 0xffff;
+}
+
+/** Numeric-only subset of Microsoft ShapeSheet logical, bitmask and remainder functions.
  * https://learn.microsoft.com/en-us/office/client-developer/visio/modulus-function
  * https://learn.microsoft.com/en-us/office/client-developer/visio/bitxor-function
  */
@@ -81,29 +91,14 @@ export function evaluateNumericFormulaFunction(
 	}
 	if (name === 'BITNOT') {
 		arity(1);
-		const value = finiteFormulaValue(args[0]!);
-		if (value.unit !== 'scalar') return formulaFailure('unit', 'BITNOT requires a scalar bitmask');
-		const bits = Math.trunc(value.value);
-		if (bits < -0x80000000 || bits > 0x7fffffff)
-			return formulaFailure('value', 'BITNOT requires a signed 32-bit input after truncation');
-		return scalar(~bits & 0xffff);
+		return scalar(~scalarBitMask(args[0]!, name) & 0xffff);
 	}
 	if (['BITAND', 'BITOR', 'BITXOR'].includes(name)) {
 		arity(2);
-		const values = args.map((arg) => {
-			if (arg.unit !== 'scalar') return formulaFailure('unit', `${name} requires scalar bitmasks`);
-			// Docs specify 16 bits but no fractional truncation or negative coercion semantics.
-			// Admit only the unambiguous nonnegative integral subset.
-			if (!Number.isInteger(arg.value) || arg.value < 0 || arg.value > 65535)
-				return formulaFailure('value', `${name} requires an integer from 0 to 65535`);
-			return arg.value;
-		});
+		const left = scalarBitMask(args[0]!, name);
+		const right = scalarBitMask(args[1]!, name);
 		return scalar(
-			name === 'BITAND'
-				? values[0]! & values[1]!
-				: name === 'BITOR'
-					? values[0]! | values[1]!
-					: values[0]! ^ values[1]!,
+			name === 'BITAND' ? left & right : name === 'BITOR' ? left | right : left ^ right,
 		);
 	}
 	if (name === 'MOD' || name === '_MOD' || name === 'MODULUS') {

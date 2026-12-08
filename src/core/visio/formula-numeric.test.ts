@@ -29,19 +29,25 @@ describe('bounded numeric ShapeSheet extension', () => {
 		expect(() => evaluateVisioFormula('AND(0,Missing)', resolve)).toThrow(/Unknown cell/);
 		expect(() => evaluateVisioFormula('OR(1,1/0)', resolve)).toThrow(/Division by zero/);
 	});
-	it('evaluates unsigned 16-bit masks without Javascript truncation/coercion', () => {
+	it('matches native 16-bit masks for signed, fractional and overflowing scalar inputs', () => {
 		for (const [source, expected] of [
 			['BITAND(12,6)', 4],
 			['BITOR(12,6)', 14],
 			['BITXOR(12,6)', 10],
 			['BITAND(65535,32768)', 32768],
 			['BITXOR(65535,65535)', 0],
+			['BITAND(-1,15)', 15],
+			['BITAND(5.9,6.9)', 4],
+			['BITAND(5.9999999999,7)', 5],
+			['BITOR(-5.9,6.9)', 65535],
+			['BITOR(65536,1)', 1],
+			['BITXOR(5,-0.5)', 5],
+			['BITXOR(2147483647,0)', 65535],
 		] as const)
 			expect(evaluateVisioFormula(source, resolve)).toEqual({ value: expected, unit: 'scalar' });
 		for (const source of [
-			'BITAND(-1,1)',
-			'BITOR(65536,1)',
-			'BITXOR(0.5,1)',
+			'BITAND(2147483648,1)',
+			'BITOR(0,-2147483649)',
 			'BITAND(Width,1)',
 			'BITAND("12",6)',
 			'BITAND(1)',

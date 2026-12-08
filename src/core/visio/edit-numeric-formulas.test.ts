@@ -157,6 +157,27 @@ describe('numeric formula cache transactions', () => {
 		expect(restoredValues.get(mask)).toBe('12');
 	});
 
+	it('refreshes native binary masks with fractional and wrapped operands after resizing', async () => {
+		const fields = [
+			['And', 'BITAND(Width/1IN+0.9,15)', 3, 8],
+			['Or', 'BITOR(-Width/1IN,1)', 65533, 65529],
+			['Xor', 'BITXOR(65536+Width/1IN,3)', 0, 11],
+		] as const;
+		const original = await source(
+			'',
+			fields.map(([name, formula, initial]) => user(name, initial, formula)).join(''),
+		);
+		const resized = await editVsdx(original, [{ ...resize, width: 8 }]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		const changed = (await caches(resized.bytes)).formulas;
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const restoredValues = (await caches(restored.bytes)).formulas;
+		for (const [, formula, initial, after] of fields) {
+			expect(changed.get(formula)).toBe(String(after));
+			expect(restoredValues.get(formula)).toBe(String(initial));
+		}
+	});
+
 	it('recalculates a native ATAN2 angular cache on resize without replacing its formula', async () => {
 		const formula = 'ATAN2(2,Width)';
 		const original = await source(
@@ -250,7 +271,7 @@ describe('numeric formula cache transactions', () => {
 	it('retains protections and mutation isolation for failures after numeric closure work', async () => {
 		for (const [extra, extraUser] of [
 			[cell('LockWidth', 1), ''],
-			['', user('Bad', 0, 'BITAND(Width/Height*65536,1)')],
+			['', user('Bad', 0, 'BITAND(Width/Height*2147483648,1)')],
 			['', user('WrongUnit', 0, 'Width*Height')],
 			['', user('CycleA', 0, 'IF(Width>0,User.CycleB,0)') + user('CycleB', 0, 'ABS(User.CycleA)')],
 		]) {
@@ -258,7 +279,7 @@ describe('numeric formula cache transactions', () => {
 				snapshot = original.slice();
 			const transaction = editVsdx(original, [resize]);
 			if (extraUser?.includes('N="Bad"'))
-				await expect(transaction).rejects.toThrow(/integer from 0 to 65535/);
+				await expect(transaction).rejects.toThrow(/signed 32-bit input/);
 			else if (extraUser?.includes('N="WrongUnit"'))
 				await expect(transaction).rejects.toMatchObject({ code: 'EDIT_FORMULA_UNIT' });
 			else await expect(transaction).rejects.toThrow();
