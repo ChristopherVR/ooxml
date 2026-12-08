@@ -16,6 +16,13 @@ confirmed those boundaries, and a resize test verifies that all three VSDX cache
 without replacing their formulas.
 [Visio DAYOFYEAR](https://learn.microsoft.com/en-us/office/client-developer/visio/dayofyear-function)
 
+`TIME(hour, minute, second)` recalculates from plain numeric components. It truncates each
+component to a whole number, keeps its unsigned 16-bit value (zero on signed 32-bit overflow),
+and wraps the resulting time at midnight. Edits write timezone-free ISO DATE caches and refresh
+dependent clock fields, without replacing the formulas.
+Time-unit and locale-text coercions are not supported.
+[Visio TIME](https://learn.microsoft.com/en-us/office/client-developer/visio/time-function-visioshapesheet)
+
 ## Embedded Word equations, checked against Visio 16, 2026-11-26
 
 Visio 16 disabled `DoCmd(1646)` (`visCmdMSOInsertEquation`). `InsertObject` rejected the

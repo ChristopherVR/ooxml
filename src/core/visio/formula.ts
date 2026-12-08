@@ -1,3 +1,4 @@
+import { visioIsoDateSerial } from './date-cache';
 import { readPageQualifier } from './formula-page-qualifier';
 /** Conservative numeric ShapeSheet interpreter. Values use Visio internal units. */
 export type VisioFormulaUnit = 'scalar' | 'length' | 'area' | 'angle' | 'time';
@@ -101,11 +102,16 @@ const units: Record<string, [VisioFormulaUnit, number]> = {
 };
 /** Cached V attributes already contain internal values, so U is a dimension tag only. */
 export function visioFormulaCachedValue(value: string, unit?: string): VisioFormulaValue {
+	if (unit?.toUpperCase() === 'DATE') {
+		const date = visioIsoDateSerial(value);
+		if (date !== undefined) return { value: date, unit: 'time' };
+	}
 	if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim()))
 		return formulaFailure('value', 'Non-numeric cell cache');
 	const numeric = Number(value);
 	if (!Number.isFinite(numeric)) return formulaFailure('value', 'Non-finite cell cache');
 	if (!unit || unit === 'NUM' || unit === 'BOOL') return { value: numeric, unit: 'scalar' };
+	if (unit.toUpperCase() === 'DATE') return { value: numeric, unit: 'time' };
 	const definition = Object.hasOwn(units, unit.toUpperCase())
 		? units[unit.toUpperCase()]
 		: undefined;

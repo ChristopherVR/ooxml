@@ -141,6 +141,39 @@ describe('numeric ShapeSheet clock components', () => {
 	});
 });
 
+describe('TIME', () => {
+	// Native Visio 16 ShapeSheet ResultU, via record-visio-formula-functions.ps1.
+	it.each([
+		['TIME(15,30,30)', 55830],
+		['TIME(25,0,0)', 3600],
+		['TIME(0,60,61)', 3661],
+		['TIME(23,59,59.5)', 86399],
+		['TIME(1.5,1.5,1.5)', 3661],
+		['TIME(24,0,0)', 0],
+		['TIME(-1,0,0)', 54000],
+		['TIME(1,-1,0)', 47700],
+		['TIME(0,0,-1.5)', 65535],
+		['TIME(0,0,-0.5)', 0],
+		['TIME(65535,65535,65535)', 77235],
+		['TIME(65536,65536,65537)', 1],
+		['TIME(0,0,2147483647.5)', 65535],
+		['TIME(0,0,-2147483647.5)', 1],
+		['TIME(0,0,2147483648)', 0],
+		['TIME(0,0,-2147483649)', 0],
+	] as const)('%s returns %s seconds since midnight', (formula, seconds) => {
+		expect(run(formula)).toEqual({ value: seconds / 86400, unit: 'time' });
+		expect(analyzeVisioFormula(formula).unsupportedFunctions).toEqual([]);
+	});
+
+	it('composes with clock components and refuses unverified coercions', () => {
+		expect(number('HOUR(TIME(25,0,0))')).toBe(1);
+		expect(number('SECOND(TIME(0,0,61))')).toBe(1);
+		expect(() => run('TIME(1,2)')).toThrow(/argument count/);
+		expect(() => run('TIME(1 in,0,0)')).toThrow(/plain numbers/);
+		expect(() => run('TIME("2",0,0)')).toThrow(/text arguments/);
+	});
+});
+
 describe('ANGLETOLOC and LOCTOPAR', () => {
 	it('converts an angle and a point between parent and local frames', () => {
 		const angle = run('ANGLETOLOC(SHEETREF(),180 deg)');

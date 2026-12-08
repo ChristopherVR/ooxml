@@ -22,6 +22,7 @@ import {
 	localToParent,
 	visioDateTimePart,
 	visioDateSerial,
+	visioTimeSerial,
 } from './formula-extra-functions';
 import { mathFormulaFunctions, evaluateMathFormulaFunction } from './formula-math-functions';
 import { formulaFailure, formulaLimit, parseVisioFormula, VisioFormulaError } from './formula';
@@ -154,6 +155,12 @@ export function evaluateVisioFormula(
 				return part.value;
 			});
 			return { value: visioDateSerial(year!, month!, day!), unit: 'time' };
+		}
+		if (name === 'TIME') {
+			arity(3);
+			if (node.args.some((part) => part.kind === 'string'))
+				return formulaFailure('unsupported', 'TIME with text arguments');
+			return visioTimeSerial({ hour: arg(0), minute: arg(1), second: arg(2) });
 		}
 		if (name === 'SHEETREF' || name === 'LOCTOPAR')
 			return formulaFailure('unsupported', `${name} does not return a number`);

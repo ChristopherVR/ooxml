@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { visioIsoDateSerial } from './date-cache';
+import { visioDateCacheText, visioIsoDateSerial } from './date-cache';
 import { visioSerialDate } from './text-fields';
 
 it('retains native wall-clock ISO date caches independent of local timezone', () => {
@@ -33,4 +33,14 @@ it('keeps invalid Gregorian dates and zoned caches unsupported instead of normal
 		'30177-04-13',
 	])
 		expect(visioIsoDateSerial(text)).toBeUndefined();
+});
+
+it('writes changed DATE values as timezone-free wall-clock caches', () => {
+	for (const text of ['1899-12-30T00:00:00', '2024-02-29T13:17:00.123', '9999-12-31T23:59:59']) {
+		const serial = visioIsoDateSerial(text)!;
+		expect(visioDateCacheText(serial)).toBe(text);
+	}
+	expect(visioDateCacheText(-1)).toBeUndefined();
+	expect(visioDateCacheText(2_958_466)).toBeUndefined();
+	expect(visioDateCacheText(Number.NaN)).toBeUndefined();
 });

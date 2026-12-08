@@ -95,6 +95,25 @@ describe('numeric formula cache transactions', () => {
 		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
 		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('60');
 	});
+
+	it('refreshes dependent TIME and SECOND caches when a shape is resized', async () => {
+		const time = 'TIME(23,59,Width*10/1 in)';
+		const second = 'SECOND(User.Clock)';
+		const original = await source(
+			'',
+			'<Row N="Clock"><Cell N="Value" V="1899-12-30T23:59:30" U="DATE" F="TIME(23,59,Width*10/1 in)"/></Row>' +
+				user('Seconds', 30, second),
+		);
+		const resized = await editVsdx(original, [resize]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		const resizedCaches = (await caches(resized.bytes)).formulas;
+		expect(resizedCaches.get(time)).toBe('1899-12-30T00:00:00');
+		expect(resizedCaches.get(second)).toBe('0');
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const restoredCaches = (await caches(restored.bytes)).formulas;
+		expect(restoredCaches.get(time)).toBe('1899-12-30T23:59:30');
+		expect(restoredCaches.get(second)).toBe('30');
+	});
 	it('refreshes ShapeSheet clock fields when the shape is resized', async () => {
 		const fields = [
 			['Hour', 6, 12, 'HOUR(36526+Width/12 in)'],

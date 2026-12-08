@@ -1,3 +1,6 @@
+const epochMs = Date.UTC(1899, 11, 30);
+const millisecondsPerDay = 86_400_000;
+
 /** Native DATE caches are wall-clock ISO text, without a timezone. */
 export function visioIsoDateSerial(text: string): number | undefined {
 	const match = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?)?$/.exec(
@@ -21,5 +24,14 @@ export function visioIsoDateSerial(text: string): number | undefined {
 		date.getUTCDate() !== day
 	)
 		return undefined;
-	return (date.getTime() - Date.UTC(1899, 11, 30)) / 86_400_000;
+	return (date.getTime() - epochMs) / millisecondsPerDay;
+}
+
+/** Write the timezone-free ISO cache that Visio uses for nonnegative DATE serials. */
+export function visioDateCacheText(serial: number): string | undefined {
+	if (!Number.isFinite(serial) || serial < 0) return undefined;
+	const date = new Date(epochMs + Math.round(serial * millisecondsPerDay));
+	const year = date.getUTCFullYear();
+	if (!(year >= 1899 && year <= 9999)) return undefined;
+	return date.toISOString().replace(/(?:\.000)?Z$/u, '');
 }

@@ -1,3 +1,4 @@
+import { visioDateCacheText, visioIsoDateSerial } from './date-cache';
 import { createVisioCellEvaluator } from './edit-recalculate-values';
 import { children, attribute } from './sheet';
 import { fail } from './package-common';
@@ -74,6 +75,7 @@ export function recalculateVisioCells(
 		...options,
 	});
 	const values = new Map<string, VisioFormulaValue>();
+	const dateCaches = new Map<string, string>();
 	for (const id of affected) {
 		// The edited text is an input, not a cell with a formula or a cache.
 		if (!cells.has(id) && id.endsWith('\0thetext')) continue;
@@ -87,7 +89,20 @@ export function recalculateVisioCells(
 			continue;
 		}
 		try {
-			values.set(id, evaluate(id));
+			const value = evaluate(id);
+			values.set(id, value);
+			const node = cells.get(id)?.node;
+			if (cells.get(id)?.formula && node?.getAttribute('U')?.toUpperCase() === 'DATE') {
+				const old = node.getAttribute('V');
+				if (old !== null && visioIsoDateSerial(old) === value.value) {
+					dateCaches.set(id, old);
+				} else {
+					const cache = visioDateCacheText(value.value);
+					if (cache === undefined)
+						fail('EDIT_FORMULA_VALUE', 'Affected DATE cache is outside the supported range.');
+					dateCaches.set(id, cache);
+				}
+			}
 		} catch (error) {
 			if (
 				options.cycles !== 'keep' ||
@@ -107,15 +122,16 @@ export function recalculateVisioCells(
 		const item = cells.get(id);
 		if (item?.node && item.formula && values.has(id)) {
 			const result = values.get(id)!.value;
-			const value = String(result);
+			const old = item.node.getAttribute('V');
+			const value = dateCaches.get(id) ?? String(result);
+
 			if (item.stored) {
 				// The page and document sheets are saved with their own parts, not as a page.
-				const old = item.node.getAttribute('V');
 				if (old === value || (old !== null && old.trim() !== '' && Number(old) === result))
 					continue;
 				item.node.setAttribute('V', value);
 				context?.dirtySheets.add(item.stored);
-			} else if (item.node.getAttribute('V') !== value) {
+			} else if (old !== value) {
 				item.node.setAttribute('V', value);
 				pages.add(item.pageId);
 			}

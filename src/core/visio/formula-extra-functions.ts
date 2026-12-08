@@ -3,7 +3,7 @@ import type { VisioFormulaValue } from './formula';
 
 /**
  * Remaining ShapeSheet functions with a bounded, documented subset: STRSAMEEX comparison flags,
- * FORMAT pictures, DATE and the angle and point conversions between a shape and its parent.
+ * FORMAT pictures, DATE, TIME and the angle and point conversions between a shape and its parent.
  * Anything outside the subset is refused as unsupported instead of guessed.
  * https://learn.microsoft.com/en-us/office/client-developer/visio/strsameex-function
  * https://learn.microsoft.com/en-us/office/client-developer/visio/format-function
@@ -66,7 +66,8 @@ export function formatNumberPicture(value: VisioFormulaValue, picture: string): 
 }
 
 const dateEpochMs = Date.UTC(1899, 11, 30);
-const millisecondsPerDay = 86_400_000;
+const secondsPerDay = 86_400;
+const millisecondsPerDay = secondsPerDay * 1000;
 export const dateTimePartFunctions = new Set([
 	'YEAR',
 	'MONTH',
@@ -91,7 +92,7 @@ export function visioDateTimePart(name: string, serial: VisioFormulaValue): Visi
 			return formulaFailure('value', `${name} date serial is outside the supported clock range`);
 		// Clock fields round the fractional day to whole seconds. Near midnight,
 		// Visio returns hour 24 without changing the whole-day calendar fields.
-		const seconds = Math.round((serial.value % 1) * 86_400);
+		const seconds = Math.round((serial.value % 1) * secondsPerDay);
 		const value =
 			name === 'HOUR'
 				? Math.floor(seconds / 3600)
@@ -122,6 +123,28 @@ export function visioDateSerial(year: number, month: number, day: number): numbe
 	date.setUTCFullYear(year, month - 1, day);
 	if (date.getUTCMonth() !== month - 1) return formulaFailure('value', 'DATE is not a real day');
 	return (date.getTime() - dateEpochMs) / millisecondsPerDay;
+}
+
+function timeComponent(value: VisioFormulaValue): number {
+	if (value.unit !== 'scalar') return formulaFailure('unit', 'TIME requires plain numbers');
+	// Visio truncates to a signed 32-bit integer and keeps only its low 16 bits.
+	// Out-of-range inputs become zero components rather than wrapping from wider integers.
+	const integer = Math.trunc(value.value);
+	return integer >= -0x8000_0000 && integer <= 0x7fff_ffff ? integer & 0xffff : 0;
+}
+
+/** TIME(hour, minute, second) as the fraction of a day since midnight. */
+export function visioTimeSerial({
+	hour,
+	minute,
+	second,
+}: {
+	hour: VisioFormulaValue;
+	minute: VisioFormulaValue;
+	second: VisioFormulaValue;
+}): VisioFormulaValue {
+	const seconds = timeComponent(hour) * 3600 + timeComponent(minute) * 60 + timeComponent(second);
+	return { value: (seconds % secondsPerDay) / secondsPerDay, unit: 'time' };
 }
 
 export interface ShapeFrame {
