@@ -870,5 +870,8 @@ ${REGION_CSS}
 ${EDITOR_CHROME_CSS}`;
 	// A named import, not a namespace read: reading `ooxml-ui/pptx` by a computed name kept every
 	// one of its exports in the bundle.
-	return withOfficeThemeCss(css, '.pptxv, .pptxv-inspector');
+	return withOfficeThemeCss(
+		css,
+		'.pptxv, .pptxv-inspector, .pptxv-parity-backdrop, .pptxv-parity-dialog, .pptxv-modal-backdrop',
+	);
 }

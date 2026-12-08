@@ -28,6 +28,9 @@ test.describe('custom shows dialog', () => {
 		await page.getByRole('button', { name: 'Custom Slide Show' }).first().click();
 
 		const saved = page.getByRole('listbox', { name: 'Saved Shows' });
+		const dialog = page.getByRole('dialog').filter({ has: saved });
+		await expect(dialog).toBeVisible();
+		await expect(dialog).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 		await expect(saved.getByRole('option', { name: 'Short Show' })).toBeVisible();
 		await expect(saved.getByRole('option', { name: 'Reverse' })).toBeVisible();
 

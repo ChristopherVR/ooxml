@@ -1,8 +1,9 @@
-import { activateModalFocus, defaultCssVars } from 'ooxml-ui/pptx';
+import { activateModalFocus } from 'ooxml-ui/pptx';
 import type { ViewerDialogRegionId } from 'ooxml-ui/pptx';
 
 import type { Translator } from '../../i18n';
 import { createEl } from '../../render';
+import { copyPortalTheme } from '../../theme-apply';
 import type { RegionHandle, RegionSet } from '../../ui/region-set';
 
 /**
@@ -108,22 +109,6 @@ export function createModalDialog(
 		bodyEl.hidden = footerEl.hidden = false;
 	};
 
-	/** Mirror the viewer root's current `--pptx-*` vars onto the backdrop. */
-	function syncThemeVars(): void {
-		const host = options.themeHost?.();
-		const view = host?.ownerDocument.defaultView;
-		if (!host || !view) {
-			return;
-		}
-		const computed = view.getComputedStyle(host);
-		for (const key of Object.keys(defaultCssVars())) {
-			const value = computed.getPropertyValue(key).trim();
-			if (value) {
-				backdrop.style.setProperty(key, value);
-			}
-		}
-	}
-
 	return {
 		el: backdrop,
 		bodyEl,
@@ -138,7 +123,7 @@ export function createModalDialog(
 			isOpen = open;
 			backdrop.hidden = !open;
 			if (open) {
-				syncThemeVars();
+				copyPortalTheme(options.themeHost?.(), backdrop);
 				mountRegion();
 				releaseFocus = activateModalFocus(panel, { onEscape: options.onClose });
 			} else {

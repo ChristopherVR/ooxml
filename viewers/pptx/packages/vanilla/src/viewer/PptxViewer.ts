@@ -2594,7 +2594,10 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 
 	/** The region set of the dialogs (Options, Share, Broadcast, Print). */
 	private getDialogRegions(): RegionSet {
-		this.dialogRegions ??= createRegionSet(this.getRegionSupport());
+		this.dialogRegions ??= createRegionSet(
+			this.getRegionSupport(),
+			() => this.lifecycle?.chrome.root,
+		);
 		return this.dialogRegions;
 	}
 

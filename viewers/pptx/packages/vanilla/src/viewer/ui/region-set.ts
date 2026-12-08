@@ -49,6 +49,8 @@ export interface RegionMountOptions {
 export interface RegionSet {
 	/** The context builder and change feed behind the set (absent in {@link NO_REGIONS}). */
 	readonly support?: RegionSupport;
+	/** The owning viewer root supplies theme tokens to dialogs mounted on the body. */
+	readonly themeHost?: (() => HTMLElement | undefined) | undefined;
 	/** True when the host replaced `region` (and did not also hide it). */
 	isReplaced(region: ViewerRegionId): boolean;
 	/** Mount the host's renderer for `region` into `parent`, or null when it is not replaced. */
@@ -103,7 +105,10 @@ export const NO_REGIONS: RegionSet = {
 	destroy: () => undefined,
 };
 
-export function createRegionSet(support: RegionSupport | undefined): RegionSet {
+export function createRegionSet(
+	support: RegionSupport | undefined,
+	themeHost?: () => HTMLElement | undefined,
+): RegionSet {
 	if (!support) {
 		return NO_REGIONS;
 	}
@@ -175,6 +180,7 @@ export function createRegionSet(support: RegionSupport | undefined): RegionSet {
 
 	return {
 		support,
+		themeHost,
 		isReplaced: (region) => getRegionRenderer(support.getResolved(), region) !== undefined,
 		mount(region, parent, options) {
 			const renderer = getRegionRenderer(support.getResolved(), region);
