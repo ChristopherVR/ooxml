@@ -113,6 +113,7 @@ export async function compareDocuments(
 			granularity: options.granularity ?? 'word',
 			compareFormatting: options.compareFormatting ?? true,
 			revised: after,
+			original: before,
 			sourceLayouts,
 			whole,
 			warnings,
@@ -146,9 +147,12 @@ export async function compareDocuments(
 			model: reloaded.model,
 			summary: context.summary,
 			warnings,
-			notCompared: UNCOMPARED_DOCUMENT_PARTS.filter(
-				(part) => part !== 'headersAndFooters' || !complete,
-			),
+			notCompared: UNCOMPARED_DOCUMENT_PARTS.filter((part) => {
+				if (part === 'headersAndFooters') return !complete;
+				if (part === 'paragraphFormatting')
+					return !context.compareFormatting || context.omitted.has(part);
+				return true;
+			}),
 		};
 	}
 }

@@ -10,7 +10,7 @@ export interface CompareDocumentsOptions {
 	date?: string | Date;
 	/** Default `word`. */
 	granularity?: CompareGranularity;
-	/** Record formatting differences of unchanged text as `w:rPrChange`; default true. */
+	/** Record differences in run and paragraph formatting; default true. */
 	compareFormatting?: boolean;
 }
 
@@ -40,7 +40,7 @@ export interface CompareSummary {
 	insertions: number;
 	/** Spans of deleted text, paragraph marks and table rows. */
 	deletions: number;
-	/** Spans of unchanged text whose run formatting changed. */
+	/** Run and paragraph formatting revisions. */
 	formatChanges: number;
 }
 

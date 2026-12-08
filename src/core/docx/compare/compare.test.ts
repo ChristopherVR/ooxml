@@ -19,7 +19,9 @@ describe('compareDocuments', () => {
 		expect(result.summary).toEqual({ insertions: 0, deletions: 0, formatChanges: 0 });
 		expect(listRevisions(result.model)).toEqual([]);
 		expect(result.notCompared).toEqual(
-			UNCOMPARED_DOCUMENT_PARTS.filter((part) => part !== 'headersAndFooters'),
+			UNCOMPARED_DOCUMENT_PARTS.filter(
+				(part) => part !== 'headersAndFooters' && part !== 'paragraphFormatting',
+			),
 		);
 	});
 
@@ -214,4 +216,57 @@ describe('compareDocuments', () => {
 			expect(bodyText(acceptAllRevisions(result.model)), name).toEqual(bodyText(expectedRevised));
 		}
 	});
+});
+
+it('tracks aligned paragraph formatting and restores it after a save and reject', async () => {
+	const paragraph = (text: string, properties: string) =>
+		'<w:p><w:pPr>' + properties + '</w:pPr><w:r><w:t>' + text + '</w:t></w:r></w:p>';
+	const original = await docx(
+		paragraph(
+			'First version',
+			'<w:spacing w:after="120"/><w:ind w:left="360"/><w:jc w:val="left"/>',
+		),
+	);
+	const revised = await docx(
+		paragraph(
+			'Second version',
+			'<w:spacing w:after="240"/><w:ind w:left="720"/><w:jc w:val="right"/>',
+		),
+	);
+	const result = await compareDocuments(original, revised, OPTIONS);
+	expect(result.notCompared).not.toContain('paragraphFormatting');
+	expect(listRevisions(result.model)).toEqual(
+		expect.arrayContaining([expect.objectContaining({ kind: 'paragraphChange' })]),
+	);
+	const zip = await JSZip.loadAsync(result.bytes);
+	const xml = await zip.file('word/document.xml')!.async('string');
+	expect(xml).toMatch(/<w:pPrChange[^>]*><w:pPr[^>]*><w:spacing w:after="120"\/>/);
+	for (const [resolve, text, align, after, indent] of [
+		[acceptAllRevisions, 'Second version', 'right', 240, 720],
+		[rejectAllRevisions, 'First version', 'left', 120, 360],
+	] as const) {
+		const loaded = await loadDocx(result.bytes);
+		const reloaded = await loadDocx(await loaded.save(resolve(loaded.model)));
+		expect(bodyText(reloaded.model)).toEqual([text]);
+		expect(reloaded.model.blocks[0]).toMatchObject({
+			align,
+			spacingAfterTwips: after,
+			indentLeftTwips: indent,
+		});
+		expect(listRevisions(reloaded.model)).toEqual([]);
+	}
+	const off = await compareDocuments(original, revised, { ...OPTIONS, compareFormatting: false });
+	expect(off.notCompared).toContain('paragraphFormatting');
+	expect(listRevisions(off.model).some((rev) => rev.kind === 'paragraphChange')).toBe(false);
+});
+
+it('reports omitted paragraph formatting rather than restoring an unrelated list', async () => {
+	const original = await docx(
+		'<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="42"/></w:numPr></w:pPr><w:r><w:t>Item</w:t></w:r></w:p>',
+	);
+	const revised = await docx(p('Item'));
+	const result = await compareDocuments(original, revised, OPTIONS);
+	expect(result.notCompared).toContain('paragraphFormatting');
+	expect(result.warnings).toEqual([expect.stringContaining('cannot be restored safely')]);
+	expect(listRevisions(result.model)).toEqual([]);
 });

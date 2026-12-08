@@ -97,12 +97,16 @@ export class StoryBuilder {
 		}
 	}
 
-	private close(paragraph: Paragraph, mark?: 'insert' | 'delete'): void {
+	private close(paragraph: Paragraph, mark?: 'insert' | 'delete', original?: Paragraph): void {
 		const runs = this.runs;
 		const result: Paragraph = { ...paragraph, runs };
 		delete result.markRevision;
 		delete result.formatRevision;
 		if (mark) result.markRevision = this.context.revision(mark);
+		if (original) {
+			const revision = this.context.paragraphFormat(original, paragraph);
+			if (revision) result.formatRevision = revision;
+		}
 		this.blocks.push(result);
 		this.runs = [];
 		this.sources = [];
@@ -112,7 +116,12 @@ export class StoryBuilder {
 	/** Adds one aligned step; tables come in through {@link addBlock}. */
 	add(op: StreamOp): void {
 		if (op.kind === 'equal') {
-			if (op.b.kind === 'mark') return this.close(op.b.paragraph);
+			if (op.b.kind === 'mark')
+				return this.close(
+					op.b.paragraph,
+					undefined,
+					op.a.kind === 'mark' ? op.a.paragraph : undefined,
+				);
 			if (op.b.kind === 'text' && op.a.kind === 'text')
 				return this.equalText(op.a.pieces, op.b.pieces);
 			for (const piece of this.pieces(op.b)) this.push(piece.run, piece.text);

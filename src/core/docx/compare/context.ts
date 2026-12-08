@@ -1,7 +1,8 @@
 import type { DocumentModel, Paragraph, Revision, TableCell, TextRun } from '../model';
-import type { CompareGranularity, CompareSummary } from './types';
+import type { CompareGranularity, CompareSummary, UncomparedDocumentPart } from './types';
+import { priorParagraphProperties } from './paragraph-format';
 
-export type ChangeKind = 'insert' | 'delete' | 'formatChange';
+export type ChangeKind = 'insert' | 'delete' | 'formatChange' | 'paragraphChange';
 
 /** Shared state of one comparison: options, the revision factory and what it reports. */
 export interface CompareContext {
@@ -10,9 +11,11 @@ export interface CompareContext {
 	whole: ReadonlySet<string>;
 	compareFormatting: boolean;
 	/** A new revision with a provisional id; saving numbers it with the document's allocator. */
-	revision(kind: ChangeKind, previousRunPropertiesXml?: string): Revision;
+	revision(kind: ChangeKind, previousPropertiesXml?: string): Revision;
 	/** A new block id, for content carried over from the original. */
 	blockId(): string;
+	paragraphFormat(before: Paragraph, after: Paragraph): Revision | undefined;
+	omitted: Set<UncomparedDocumentPart>;
 	/** A run of the original as deleted text in the revised package, or undefined to drop it. */
 	importRun(run: TextRun): TextRun | undefined;
 	/** The properties of an original paragraph whose deleted mark the result shows. */
@@ -34,6 +37,7 @@ export interface ContextOptions {
 	compareFormatting: boolean;
 	/** The revised document: its catalogs decide which original styles and lists can be kept. */
 	revised: DocumentModel;
+	original: DocumentModel;
 	/** Table layouts of the revised package as loaded (`tableLayout`), keyed by table id. */
 	sourceLayouts: ReadonlyMap<string, string>;
 	whole: ReadonlySet<string>;
@@ -62,23 +66,39 @@ export function createContext(options: ContextOptions): CompareContext {
 	const tableStyles = revised.tableStyles?.styles ?? {};
 	const nums = revised.numberingCatalog?.nums ?? {};
 	const summary: CompareSummary = { insertions: 0, deletions: 0, formatChanges: 0 };
+	const omitted = new Set<UncomparedDocumentPart>();
+	const revisionFor = (kind: ChangeKind, previous?: string): Revision => {
+		if (kind === 'insert') summary.insertions++;
+		else if (kind === 'delete') summary.deletions++;
+		else summary.formatChanges++;
+		return {
+			kind,
+			author: options.author,
+			date: options.date,
+			id: 'compare-' + ++revisions,
+			...(previous !== undefined
+				? kind === 'paragraphChange'
+					? { previousParagraphPropertiesXml: previous }
+					: { previousRunPropertiesXml: previous }
+				: {}),
+		};
+	};
 	return {
 		granularity: options.granularity,
 		whole: options.whole,
 		compareFormatting: options.compareFormatting,
-		revision(kind, previousRunPropertiesXml) {
-			if (kind === 'insert') summary.insertions++;
-			else if (kind === 'delete') summary.deletions++;
-			else summary.formatChanges++;
-			const revision: Revision = {
-				kind,
-				author: options.author,
-				date: options.date,
-				id: `compare-${++revisions}`,
-			};
-			if (previousRunPropertiesXml !== undefined)
-				revision.previousRunPropertiesXml = previousRunPropertiesXml;
-			return revision;
+		revision: revisionFor,
+		omitted,
+		paragraphFormat(before, after) {
+			if (!options.compareFormatting) return undefined;
+			const prior = priorParagraphProperties(before, after, options.original, revised);
+			if (prior === null) {
+				omitted.add('paragraphFormatting');
+				warn(
+					'Some prior paragraph formatting refers to a style, list or relationship that cannot be restored safely.',
+				);
+			}
+			return prior ? revisionFor('paragraphChange', prior) : undefined;
 		},
 		blockId: () => `compare-block-${++blocks}`,
 		importRun(source) {
