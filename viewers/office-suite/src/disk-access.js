@@ -116,7 +116,7 @@ export async function* entries(folder, signal) {
 					if (count % 50 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
 				}
 			} catch (error) {
-				if (signal.aborted || error.name === 'NotAllowedError') throw error;
+				if (signal.aborted || depth === 0 || error?.name === 'NotAllowedError') throw error;
 				skipped++;
 			}
 		}

@@ -113,7 +113,7 @@ export function mountDiskSearch({ store, open, refresh }) {
 				} catch (error) {
 					if (signal.aborted) return;
 					issues.push(
-						`${folder.name}: ${error.name === 'NotAllowedError' ? 'Reconnect this folder to renew access.' : error.message}`,
+						`${folder.name}: ${error?.name === 'NotAllowedError' ? 'Reconnect this folder to renew access.' : 'Could not search this folder. Refresh the search or reconnect the folder.'}`,
 					);
 				}
 			}

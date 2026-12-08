@@ -65,8 +65,46 @@ try {
 	await expect(folderError).toContainText('Folder access was not granted');
 	await page.locator('#storage-menu [data-reconnect]').click();
 	await expect(folderError).toBeEmpty();
+	await page.evaluate(async (bytes) => {
+		const root = await navigator.storage.getDirectory();
+		const folder = await root.getDirectoryHandle('Backup folder', { create: true });
+		const handle = await folder.getFileHandle('retained.docx', { create: true });
+		const writer = await handle.createWritable();
+		await writer.write(new Uint8Array(bytes));
+		await writer.close();
+		window.showDirectoryPicker = async () => folder;
+	}, bytes);
+	await page.locator('#storage-menu [data-connect-folder]').click();
+	await expect(page.locator('#storage-menu .connected-folders')).toContainText('Backup folder');
 	await page.keyboard.press('Escape');
-	await page.locator('#search').fill('brief');
+	await page.evaluate(() => {
+		const prototype = FileSystemDirectoryHandle.prototype;
+		window.restoreFolderSearch = () => {
+			prototype.values = original;
+		};
+		const original = prototype.values;
+		prototype.values = function () {
+			if (this.name === 'Fixture folder')
+				throw new DOMException('Private diagnostic from the folder scan.', 'InvalidStateError');
+			return original.call(this);
+		};
+	});
+	await page.locator('#search').fill('retained');
+	const searchIssue = page.locator('#disk-search .search-issue');
+	await expect(searchIssue).toContainText('Fixture folder: Could not search this folder.');
+	await expect(searchIssue.getByRole('button', { name: 'Manage folders' })).toBeVisible();
+	await expect(page.locator('#disk-search')).not.toContainText('Private diagnostic');
+	await expect(page.locator('#disk-search')).not.toHaveAttribute('aria-busy', 'true');
+	await expect(page.locator('#disk-search [data-disk-open]')).toContainText('retained.docx');
+	await searchIssue.getByRole('button', { name: 'Manage folders' }).click();
+	await expect(page.locator('#storage-menu')).toBeVisible();
+	const backup = page.locator('.connected-folders > div').filter({ hasText: 'Backup folder' });
+	await backup.getByRole('button', { name: 'Disconnect' }).click();
+	await expect(backup).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await page.evaluate(() => window.restoreFolderSearch());
+	await page.locator('#search').fill('brief.docx');
+	await expect(searchIssue).toHaveCount(0);
 	await expect(page.locator('#disk-search [data-disk-open]')).toHaveCount(1);
 	await expect(page.locator('#disk-search')).toContainText('brief.docx');
 	await page.locator('#search').fill('bud');
