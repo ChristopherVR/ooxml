@@ -214,3 +214,12 @@ reporter's file. It has five top-and-bottom wrapped images with page-relative an
 numbered instructions. The PDF regression compares which page each instruction and image
 lands on. To regenerate it, call `cyclicPictureDocument()` from
 `src/core/docx/pdf-export/__fixtures__/float-wrap-cycle.ts` and save the returned bytes.
+
+
+In Word 16.0.20625, the fixture exports to seven pages; the OOXML regression uses a stable
+test measurer and exports six. The default exporter also produced six locally. In Word,
+the 105 pt tall second screenshot is moved up to y = 82.5 pt, exactly at the 187.5 pt page
+edge. The default OOXML export leaves it at its authored y = 135.75 pt. Separate native
+controls moved a square-wrapped picture the same way, kept an unwrapped picture at its
+authored offset, and clamped a negative top-and-bottom offset to the top edge. The fixture
+proves wrap-cycle reflow, not complete Word PDF parity.
