@@ -5,6 +5,8 @@ import { positionFloats } from './position-floats';
 import { FLOAT_WRAP_NOTE } from './floats';
 import {
 	firstChangedExclusionPage,
+	floatExclusionsMovedPage,
+	FLOAT_PAGE_RECONCILIATION_PASSES,
 	sameExclusions,
 	unionExclusions,
 	wrapExclusions,
@@ -352,6 +354,7 @@ function layoutGeneralSection(
 		let prev = EMPTY_EXCLUSIONS;
 		let passes = 3;
 		let settled = false;
+		let beforeReconciliation: ReturnType<typeof runOnePass> | undefined;
 		for (let pass = 0; body.size && pass < passes; pass++) {
 			const changed = firstChangedExclusionPage(prev, body);
 			if (changed === Infinity) break;
@@ -360,16 +363,31 @@ function layoutGeneralSection(
 			notes = nextPass.notes;
 			positionFloats(singleInput, sectionPages, undefined, flowedWraps);
 			const nextBody = wrapExclusions(sectionPages, flowedWraps);
-			if (settled || sameExclusions(nextBody, body)) break;
+			if (settled || sameExclusions(nextBody, body)) {
+				beforeReconciliation = undefined;
+				break;
+			}
 			const alternating = sameExclusions(nextBody, prev);
 			prev = body;
 			if (alternating) {
+				if (beforeReconciliation) break;
 				// Alternating between two layouts: lay out once more around both (#699).
 				body = unionExclusions(body, nextBody);
 				passes = pass + 2;
 				settled = true;
-			} else body = nextBody;
+			} else {
+				if (
+					pass + 1 === passes &&
+					!beforeReconciliation &&
+					floatExclusionsMovedPage(body, nextBody)
+				) {
+					beforeReconciliation = nextPass;
+					passes += FLOAT_PAGE_RECONCILIATION_PASSES;
+				}
+				body = nextBody;
+			}
 		}
+		if (beforeReconciliation) ({ sectionPages, notes } = beforeReconciliation);
 		if (pictures) notes.add(FLOAT_WRAP_NOTE);
 	}
 	for (let i = 0; i < sectionPages.length; i++) pages.push(sectionPages[i]!);

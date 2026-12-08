@@ -19,6 +19,8 @@ export interface Exclusion {
 	topAndBottom: boolean;
 	/** Body paragraph that owns the drawing anchor, when known. */
 	anchorParagraphId?: string;
+	/** Drawing ordinal within its anchor paragraph; only available after placing body floats. */
+	anchorFloatIndex?: number;
 	/** `wrapText="bothSides"`: text fills both sides of the picture on the same line. */
 	bothSides?: boolean;
 	/** Minimum side space (px) required to place lines beside this exclusion; defaults to 48 px (36 pt). */
@@ -124,10 +126,10 @@ export function wrapExclusions(
 ): Map<number, Exclusion[]> {
 	const exclusions = new Map<number, Exclusion[]>();
 	for (const page of pages) {
-		const floats = page.floats ?? [];
-		const list = floatExclusions(
-			flowedWraps ? floats.filter((float) => !flowedWraps.has(float)) : floats,
-		);
+		// Track drawing identity only for body pagination; story wrap uses geometry alone.
+		const list: Exclusion[] = (page.floats ?? [])
+			.filter((float) => wrapsText(float) && !float.inCell && !flowedWraps?.has(float))
+			.map((float) => ({ ...floatExclusion(float, float.blockId), anchorFloatIndex: float.index }));
 		// Floating tables (`w:tblpPr`) and text frames (`w:framePr`): text wraps around their boxes.
 		for (const column of page.columns)
 			for (const block of column.blocks) {
@@ -231,6 +233,30 @@ export function unionExclusions(
 		union.set(page, [...own, ...added]);
 	}
 	return union;
+}
+
+/** Allow a bounded retry when a previous wrap area would affect the wrong sheet (#847). */
+export const FLOAT_PAGE_RECONCILIATION_PASSES = 2;
+
+export function floatExclusionsMovedPage(
+	before: ReadonlyMap<number, Exclusion[]>,
+	after: ReadonlyMap<number, Exclusion[]>,
+): boolean {
+	const nextPages = new Map<string, Map<number, number>>();
+	for (const [page, exclusions] of after)
+		for (const { anchorParagraphId, anchorFloatIndex } of exclusions) {
+			if (anchorParagraphId === undefined || anchorFloatIndex === undefined) continue;
+			let drawings = nextPages.get(anchorParagraphId);
+			if (!drawings) nextPages.set(anchorParagraphId, (drawings = new Map()));
+			drawings.set(anchorFloatIndex, page);
+		}
+	for (const [page, exclusions] of before)
+		for (const { anchorParagraphId, anchorFloatIndex } of exclusions) {
+			if (anchorParagraphId === undefined || anchorFloatIndex === undefined) continue;
+			const next = nextPages.get(anchorParagraphId)?.get(anchorFloatIndex);
+			if (next !== undefined && next !== page) return true;
+		}
+	return false;
 }
 
 /** Earliest page index whose exclusion list differs between `a` and `b`, or `Infinity` if equal. */

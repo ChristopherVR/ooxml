@@ -8,6 +8,8 @@ import { FLOAT_WRAP_NOTE } from './floats';
 import { positionFloats } from './position-floats';
 import {
 	firstChangedExclusionPage,
+	floatExclusionsMovedPage,
+	FLOAT_PAGE_RECONCILIATION_PASSES,
 	sameExclusions,
 	unionExclusions,
 	wrapExclusions,
@@ -90,6 +92,9 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 	let prevExclusions = EMPTY_EXCLUSIONS;
 	let passes = 3;
 	let settled = false;
+	let beforeReconciliation:
+		| { result: LayoutResult; story: StoryExclusions | undefined }
+		| undefined;
 	for (let pass = 0; exclusions.size && pass < passes; pass++) {
 		const beforePage = firstChangedExclusionPage(prevExclusions, exclusions);
 		const nextEndPages: number[] = [];
@@ -118,8 +123,12 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 		body = wrapExclusions(result.pages, flowedWraps);
 		story = input.storyWrap?.(result.pages);
 		const next = combinedExclusions(result.pages, body, story);
-		if (settled || sameExclusions(next, exclusions)) break;
+		if (settled || sameExclusions(next, exclusions)) {
+			beforeReconciliation = undefined;
+			break;
+		}
 		if (sameExclusions(next, prevExclusions)) {
+			if (beforeReconciliation) break;
 			// Alternating between two layouts: lay out once more around both (#699).
 			body = unionExclusions(laidOutBody, body);
 			passes = pass + 2;
@@ -128,9 +137,24 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 			exclusions = combinedExclusions(result.pages, body, story);
 			continue;
 		}
+		if (
+			pass + 1 === passes &&
+			!beforeReconciliation &&
+			floatExclusionsMovedPage(laidOutBody, body)
+		) {
+			// Retry with the pictures' latest pages, not a union that keeps their old areas.
+			// A failed retry must not replace the pre-existing bounded approximation.
+			// A reused prefix page can be assigned floats during replay; preserve its page fields.
+			beforeReconciliation = {
+				result: { ...result, pages: result.pages.map((page) => ({ ...page })) },
+				story,
+			};
+			passes += FLOAT_PAGE_RECONCILIATION_PASSES;
+		}
 		prevExclusions = exclusions;
 		exclusions = next;
 	}
+	if (beforeReconciliation) ({ result, story } = beforeReconciliation);
 	const notes =
 		pictures || result.pages.some((page) => story?.(result.pages, page).length)
 			? [...result.approximations, FLOAT_WRAP_NOTE]
