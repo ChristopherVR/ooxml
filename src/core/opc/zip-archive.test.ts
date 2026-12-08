@@ -71,6 +71,33 @@ function buildDataDescriptorZip(name: string, content: string): Uint8Array {
 }
 
 describe('zip-archive', () => {
+	it.each(['STORE', 'DEFLATE'] as const)(
+		'reads %s fields from a nonzero-offset archive view',
+		async (compression) => {
+			const path = 'word/document.xml';
+			const body = '<document>Hello from a ZIP view.</document>';
+			const archive = new JSZip();
+			archive.file(path, body);
+			const bytes = await archive.generateAsync({ type: 'uint8array', compression });
+			const backing = new Uint8Array(bytes.length + 9).fill(0xab);
+			backing.set(bytes, 3);
+			const view = backing.subarray(3, 3 + bytes.length);
+			const indexed = indexZipArchive(view)!.entries.get(path)!;
+			const inspected = inspectZipHeaders(
+				view,
+				{ maxEntries: 10, maxEntryBytes: 1000, maxTotalBytes: 1000 },
+				(_code, message) => {
+					throw new Error(message);
+				},
+			).get(path)!;
+			expect(indexed.method).toBe(compression === 'STORE' ? 0 : 8);
+			expect(inspected.method).toBe(indexed.method);
+			expect(inspected.size).toBe(body.length);
+			expect(inspected.crc).toBe(crc32(enc.encode(body)));
+			expect(await inflateZipEntry(indexed)).toEqual(enc.encode(body));
+		},
+	);
+
 	it('computes standard IEEE 802.3 CRC-32 values', () => {
 		expect(crc32(new Uint8Array(0))).toBe(0x00000000);
 		expect(crc32(enc.encode('123456789'))).toBe(0xcbf43926);

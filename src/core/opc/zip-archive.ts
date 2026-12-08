@@ -6,6 +6,7 @@ import { ieeeCrc32 } from '../digest/crc32';
 import { nodeZlib } from '../digest/node-zlib';
 import { inflateRawCapped } from './inflate-raw';
 import { OFFICE_ZIP_DATE } from './reproducible';
+import { readZipUint16, readZipUint32 } from './zip-field-readers';
 import { decodeZipPath, safeZipPath } from './zip-headers';
 import {
 	DEFAULT_ZIP_LIMITS,
@@ -217,11 +218,11 @@ export function indexZipArchive(
 	};
 	const u16 = (offset: number): number => {
 		bounds(offset, 2);
-		return view.getUint16(offset, true);
+		return readZipUint16(view, offset);
 	};
 	const u32 = (offset: number): number => {
 		bounds(offset, 4);
-		return view.getUint32(offset, true);
+		return readZipUint32(view, offset);
 	};
 
 	let end = -1;

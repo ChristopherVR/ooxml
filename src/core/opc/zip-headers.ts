@@ -1,6 +1,7 @@
 import { partNameKey } from './part-names';
 import type { ZipLimits } from './zip-limits';
 import { locateZipEndRecord } from './zip-end-record';
+import { readZipUint16, readZipUint32 } from './zip-field-readers';
 
 type ZipFailure = (code: string, message: string) => never;
 type HeaderLimits = Required<Pick<ZipLimits, 'maxEntries' | 'maxEntryBytes' | 'maxTotalBytes'>> & {
@@ -55,11 +56,11 @@ export function inspectZipHeaders(
 	};
 	const u16 = (offset: number) => {
 		bounds(offset, 2);
-		return view.getUint16(offset, true);
+		return readZipUint16(view, offset);
 	};
 	const u32 = (offset: number) => {
 		bounds(offset, 4);
-		return view.getUint32(offset, true);
+		return readZipUint32(view, offset);
 	};
 	const end = locateZipEndRecord(bytes);
 	if (end < 0) fail('INVALID_ZIP', 'Missing ZIP end record');
