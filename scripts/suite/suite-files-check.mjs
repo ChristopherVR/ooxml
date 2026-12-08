@@ -199,6 +199,33 @@ try {
 	await expect(page.locator('#disk-search')).toContainText('Connect a folder');
 	await page.locator('#search').fill('');
 	await expect(page.locator('#library-title')).toHaveText('Your documents');
+	await page.evaluate(() => {
+		const original = File.prototype.arrayBuffer;
+		File.prototype.arrayBuffer = function () {
+			if (this.name === 'cannot-read.docx')
+				return Promise.reject(
+					new DOMException('Private diagnostic from the file reader.', 'NotReadableError'),
+				);
+			if (this.name === 'cancelled.docx')
+				return Promise.reject(new DOMException('Cancelled.', 'AbortError'));
+			return original.call(this);
+		};
+	});
+	await page.locator('#file-input').setInputFiles([
+		{ name: 'cannot-read.docx', mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) },
+		{ name: 'cancelled.docx', mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) },
+		{ name: 'imported.docx', mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) },
+	]);
+	const importErrors = page.locator('#workspace-errors li');
+	await expect(importErrors).toHaveCount(1);
+	await expect(importErrors).toHaveText(
+		'Could not read a selected file. Choose it again or try a local copy.',
+	);
+	await expect(
+		page.locator('.file-tab [data-open]').filter({ hasText: 'imported.docx' }),
+	).toBeVisible();
+	await page.locator('#dismiss-workspace-errors').click();
+	await page.locator('#rail [data-home]').click();
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.locator('[data-storage]').first().click();
 	const box = await page.locator('#storage-menu').boundingBox();

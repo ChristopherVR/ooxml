@@ -428,7 +428,18 @@ async function importFiles(items) {
 	for (const file of items) {
 		try {
 			if (file.size > 32 * 1024 * 1024) throw new Error('Choose a file smaller than 32 MB.');
-			let item = { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+			let bytes;
+			try {
+				bytes = await file.arrayBuffer();
+			} catch (error) {
+				if (error?.name !== 'AbortError')
+					reportSuiteError(
+						undefined,
+						'Could not read a selected file. Choose it again or try a local copy.',
+					);
+				continue;
+			}
+			let item = { name: file.name, bytes: new Uint8Array(bytes) };
 			if (/\.xlsb$/i.test(item.name))
 				item = await (await import('./xlsb-import.js')).convertXlsb(item.name, item.bytes);
 			const doc = await store.create(item.name, item.bytes);
