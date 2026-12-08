@@ -27,11 +27,20 @@ export function task(fn) {
 		.catch((error) => reportSuiteError(error));
 }
 export function download(doc) {
-	const url = URL.createObjectURL(new Blob([doc.bytes]));
-	const a = document.createElement('a');
-	a.href = url;
-	a.download = doc.name;
-	a.click();
+	let url;
+	try {
+		url = URL.createObjectURL(new Blob([doc.bytes]));
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = doc.name;
+		a.click();
+	} catch (cause) {
+		if (url) URL.revokeObjectURL(url);
+		if (cause?.name === 'AbortError') throw cause;
+		throw new Error('The browser could not start the download. Try downloading the file again.', {
+			cause,
+		});
+	}
 	setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 export function choose(title, content) {
