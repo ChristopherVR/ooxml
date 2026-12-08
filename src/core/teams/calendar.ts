@@ -8,7 +8,7 @@ import { seriesBetween, seriesIndexOf } from './recurrence';
 import { MINUTE_MS, addDays, minuteOfDay, startOfDay, zonedParts } from './time-zone';
 
 export interface Occurrence {
-	/** `<meeting id>@<start>`: stable per occurrence, what reminders remember. */
+	/** Unique per occurrence and scheduled start, so a reschedule can trigger a new reminder. */
 	key: string;
 	meetingId: string;
 	start: number;
@@ -37,7 +37,7 @@ export function occurrencesBetween(meeting: Meeting, from: number, to: number): 
 	const make = (index: number, original: number, e?: MeetingException): Occurrence => {
 		const start = e?.start ?? original;
 		return {
-			key: `${meeting.id}@${start}`,
+			key: start === original ? `${meeting.id}@${start}` : `${meeting.id}@${start}@${original}`,
 			meetingId: meeting.id,
 			start,
 			end: e?.end ?? start + span,
@@ -64,9 +64,15 @@ export function occurrencesBetween(meeting: Meeting, from: number, to: number): 
 	return out.sort((a, b) => a.start - b.start || a.index - b.index).slice(0, MAX_OCCURRENCES);
 }
 
-/** The occurrence that starts exactly at `start` (as shown), or null. */
-export const occurrenceAt = (meeting: Meeting, start: number): Occurrence | null =>
-	occurrencesBetween(meeting, start, start + 1).find((o) => o.start === start) ?? null;
+/** Find an occurrence by displayed start and, when supplied, its original series start. */
+export const occurrenceAt = (
+	meeting: Meeting,
+	start: number,
+	recurrenceId?: number,
+): Occurrence | null =>
+	occurrencesBetween(meeting, start, start + 1).find(
+		(o) => o.start === start && (recurrenceId === undefined || o.recurrenceId === recurrenceId),
+	) ?? null;
 
 export type CalendarMode = 'workweek' | 'week' | 'day';
 

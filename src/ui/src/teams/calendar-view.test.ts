@@ -102,6 +102,29 @@ describe('office-ui-calendar-view', () => {
 		expect(qa(el, '.event')).toHaveLength(5);
 	});
 
+	it('identifies both recurring events that start at the same time', async () => {
+		const previous = at(13, 9);
+		const start = at(14, 9);
+		const el = await mount([
+			meeting({
+				id: 'daily',
+				start: previous,
+				end: at(13, 10),
+				repeat: 'daily',
+				count: 2,
+				exceptions: [{ originalStart: previous, start, cancelled: false, title: 'Moved' }],
+			}),
+		]);
+		const ids: number[] = [];
+		el.addEventListener('office-calendar-open', (e) =>
+			ids.push((e as CustomEvent).detail.recurrenceId),
+		);
+		const events = qa<HTMLButtonElement>(el, '.event');
+		expect(events).toHaveLength(2);
+		for (const event of events) event.click();
+		expect(ids).toEqual([previous, start]);
+	});
+
 	it('emits open for a meeting and new for an empty slot or the button', async () => {
 		const el = await mount([meeting({ id: 'a', start: at(14, 9), end: at(14, 10) })]);
 		const got: { type: string; detail: unknown }[] = [];

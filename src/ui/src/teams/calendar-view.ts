@@ -29,7 +29,7 @@ const FIRST_VISIBLE_HOUR = 8;
  * A Teams-style calendar: a time grid for the work week, the full week or one day in the viewer's
  * zone, with Today, previous and next, and the view switch. Overlapping meetings share a column.
  * Properties: `meetings` (core `MeetingView[]`), `zone` (default: this device's), `now` (the
- * clock, for tests), `mode`. Events: `office-calendar-open` `{ meetingId, start }`,
+ * clock, for tests), `mode`. Events: `office-calendar-open` `{ meetingId, start, recurrenceId? }`,
  * `office-calendar-new` `{ start }` (a click on an empty slot, or the New meeting button), and
  * `office-calendar-mode` `{ mode }`.
  */
@@ -262,6 +262,9 @@ export class OfficeUiCalendarView extends TeamsElement {
 						this.fire('office-calendar-open', {
 							meetingId: meeting.id,
 							start: p.occurrence.start,
+							...(p.occurrence.recurrenceId !== undefined
+								? { recurrenceId: p.occurrence.recurrenceId }
+								: {}),
 						});
 					}}
 				>

@@ -19,7 +19,7 @@ const JOIN_WINDOW_MS = 15 * 60_000;
 /**
  * The Calendar app's side list: meetings in the next two weeks grouped by day, each with its time
  * and a Join button once it is near or live. Properties: `meetings`, `zone`, `now` (the clock, for
- * tests). Emits `office-agenda-open` `{ meetingId, start }`, `office-agenda-join` `{ meetingId }`
+ * tests). Emits `office-agenda-open` `{ meetingId, start, recurrenceId? }`, `office-agenda-join` `{ meetingId }`
  * and `office-agenda-new` `{}`.
  */
 export class OfficeUiCalendarAgenda extends TeamsElement {
@@ -110,7 +110,7 @@ export class OfficeUiCalendarAgenda extends TeamsElement {
 				class="row"
 				data-live=${String(m.live)}
 				aria-label=${`${title}, ${time}`}
-				@click=${() => this.fire('office-agenda-open', { meetingId: m.id, start: o.start })}
+				@click=${() => this.fire('office-agenda-open', { meetingId: m.id, start: o.start, ...(o.recurrenceId !== undefined ? { recurrenceId: o.recurrenceId } : {}) })}
 			>
 				<span class="time">${time}</span>
 				<span class="title">${title}</span>

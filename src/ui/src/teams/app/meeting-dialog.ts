@@ -114,7 +114,8 @@ export class TeamsMeetingDialog extends TeamsDialog {
 	protected override willUpdate(changed: PropertyValues<this>): void {
 		if (!changed.has('open') || !this.open) return;
 		const m = this.meeting;
-		const one = m && this.occurrence ? occurrenceAt(m, this.start || m.start) : null;
+		const one =
+			m && this.occurrence ? occurrenceAt(m, this.start || m.start, this.occurrence) : null;
 		const begin = one?.start ?? m?.start ?? (this.start || Math.ceil(Date.now() / SLOT) * SLOT);
 		this.meetingTitle = one?.title ?? m?.title ?? '';
 		this.description = one?.description ?? m?.description ?? '';

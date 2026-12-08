@@ -100,7 +100,7 @@ describe('occurrence exceptions', () => {
 			changed: true,
 			index: 1,
 		});
-		expect(occurrenceAt(m, at(3, 3, 14))?.key).toBe(`m1@${at(3, 3, 14)}`);
+		expect(occurrenceAt(m, at(3, 3, 14), at(3, 3))?.title).toBe('Moved');
 		// The original slot is gone, the neighbours are untouched.
 		expect(occurrenceAt(m, at(3, 3))).toBeNull();
 		expect(occurrenceAt(m, at(3, 4))).toMatchObject({ index: 2 });

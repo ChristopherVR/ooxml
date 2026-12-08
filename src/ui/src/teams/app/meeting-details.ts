@@ -20,7 +20,8 @@ export interface MeetingChange {
 
 /**
  * A meeting's details with its actions. Properties: `open`, `meeting`, `occurrenceStart` (the
- * occurrence that was opened), `zone` (the viewer's), `channelName`. Emits `teams-meeting-join`,
+ * occurrence that was opened), `occurrenceId` (its original series start), `zone` (the viewer's),
+ * `channelName`. Emits `teams-meeting-join`,
  * `teams-meeting-chat`, `teams-meeting-ics` (all `{ meetingId }`), `teams-meeting-edit` and
  * `teams-meeting-cancel` (`{ meetingId, scope, recurrenceId }`; a repeating meeting first asks
  * whether the change is for this event or the series) and `teams-dialog-close`.
@@ -31,6 +32,7 @@ export class TeamsMeetingDetails extends TeamsDialog {
 		...TeamsDialog.properties,
 		meeting: { attribute: false },
 		occurrenceStart: { type: Number },
+		occurrenceId: { type: Number },
 		zone: { type: String },
 		channelName: { type: String },
 		pending: { state: true },
@@ -38,6 +40,7 @@ export class TeamsMeetingDetails extends TeamsDialog {
 	};
 	declare meeting: MeetingView | null;
 	declare occurrenceStart: number;
+	declare occurrenceId: number | undefined;
 	declare zone: string;
 	declare channelName: string;
 	declare pending: 'edit' | 'cancel' | null;
@@ -54,17 +57,17 @@ export class TeamsMeetingDetails extends TeamsDialog {
 	}
 
 	protected override willUpdate(changed: PropertyValues<this>): void {
-		if (changed.has('open') || changed.has('meeting') || changed.has('occurrenceStart'))
+		if (
+			changed.has('open') ||
+			changed.has('meeting') ||
+			changed.has('occurrenceStart') ||
+			changed.has('occurrenceId')
+		)
 			this.pending = null;
 	}
 
 	private emit(name: string): void {
 		if (this.meeting) this.fire(name, { meetingId: this.meeting.id });
-	}
-
-	private recurrenceId(): number {
-		const m = this.meeting;
-		return m ? (occurrenceAt(m, this.occurrenceStart || m.start)?.recurrenceId ?? m.start) : 0;
 	}
 
 	/** Edit or cancel: a repeating meeting asks which events first. */
@@ -81,7 +84,10 @@ export class TeamsMeetingDetails extends TeamsDialog {
 		this.fire(`teams-meeting-${action}`, {
 			meetingId: this.meeting.id,
 			scope,
-			recurrenceId: this.recurrenceId(),
+			recurrenceId:
+				this.occurrenceId ??
+				occurrenceAt(this.meeting, this.occurrenceStart || this.meeting.start)?.recurrenceId ??
+				this.meeting.start,
 		});
 		this.pending = null;
 	}
@@ -141,7 +147,7 @@ export class TeamsMeetingDetails extends TeamsDialog {
 		const m = this.meeting;
 		if (!m)
 			return this.frame(this.t('details.meeting'), html``, this.t('dialog.closeMeetingDetails'));
-		const occurrence = occurrenceAt(m, this.occurrenceStart || m.start);
+		const occurrence = occurrenceAt(m, this.occurrenceStart || m.start, this.occurrenceId);
 		const start = occurrence?.start ?? (this.occurrenceStart || m.start);
 		const end = occurrence?.end ?? start + (m.end - m.start);
 		const description = occurrence?.description ?? m.description;

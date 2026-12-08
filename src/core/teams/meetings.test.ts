@@ -120,6 +120,20 @@ describe('reminders', () => {
 		).toEqual([]);
 	});
 
+	it('reminds separately for recurring events moved to the same time', () => {
+		const start = 34 * HOUR;
+		const meeting = m({
+			repeat: 'daily',
+			exceptions: [{ originalStart: 10 * HOUR, start, cancelled: false, title: 'Moved' }],
+		});
+		const reminders = createMeetingReminders(undefined, 'k');
+		const now = start - 4 * 60_000;
+		const due = reminders.due([meeting], 'ada', now, () => true);
+		expect(due.map((item) => item.channelName)).toEqual(['Moved', 'Sync']);
+		expect(new Set(due.map((item) => item.id)).size).toBe(2);
+		expect(reminders.due([meeting], 'ada', now + 60_000, () => true)).toEqual([]);
+	});
+
 	it('holds a reminder back while it is not allowed and releases it when it is', () => {
 		const r = createMeetingReminders(undefined, 'k');
 		const now = 10 * HOUR - 4 * 60_000;

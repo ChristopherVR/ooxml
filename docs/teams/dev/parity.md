@@ -174,7 +174,9 @@ and Microsoft-generated reference output, rather than claiming lossless parity.
   the viewer's zone. A repeat ends never, on a date (the end of that day on the organizer's device)
   or after N occurrences. The organizer can cancel or change one occurrence (Edit or Cancel on a
   repeating meeting asks "This event" or "All events in the series"); exceptions are keyed by the
-  occurrence's original start and are voided when the series start or repeat changes. A meeting can
+  occurrence's original start and are voided when the series start or repeat changes. If two events
+  in a series share a scheduled start after an edit, either can be opened, modified or cancelled
+  independently, and both have their own reminders. A meeting can
   last at most 24 hours. The `.ics` carries the organizer's TZID on DTSTART and DTEND with a
   VTIMEZONE derived from `Intl` (yearly rules where the zone repeats them, each change written out
   for ten years otherwise), COUNT or UNTIL (UTC), EXDATE for cancelled occurrences and an

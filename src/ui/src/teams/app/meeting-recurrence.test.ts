@@ -283,6 +283,68 @@ describe('<teams-app> recurring meeting changes', () => {
 		return el;
 	}
 
+	it('opens, edits and cancels the right event when agenda slots overlap', async () => {
+		const el = await mount();
+		const start = Math.ceil((Date.now() + 2 * 86_400_000) / HOUR) * HOUR;
+		const second = start + 86_400_000;
+		const client = el.client!;
+		const meeting = client.createMeeting({
+			title: 'Daily',
+			start,
+			end: start + HOUR,
+			repeat: 'daily',
+			count: 2,
+			zone: 'UTC',
+		})!;
+		expect(
+			client.editOccurrence(meeting.id, start, {
+				title: 'Moved',
+				start: second,
+				end: second + HOUR,
+			}),
+		).toBeTruthy();
+		el.shadowRoot!.querySelector('office-ui-app-rail')!.dispatchEvent(
+			new CustomEvent('office-rail-select', { detail: { id: 'calendar' } }),
+		);
+		await tick(10);
+		await el.updateComplete;
+		const agenda = field(el, 'office-ui-calendar-agenda');
+		const details = field<TeamsMeetingDetails>(el, 'teams-meeting-details');
+		const chooseRow = (title: string) =>
+			agenda.shadowRoot!.querySelector<HTMLButtonElement>(`button.row[aria-label^="${title},"]`)!;
+		const action = (text: string) =>
+			Array.from(details.shadowRoot!.querySelectorAll('button')).find(
+				(b) => b.textContent?.trim() === text,
+			)!;
+		const confirmScope = () =>
+			field<HTMLFormElement>(details, 'form.scope').dispatchEvent(
+				new Event('submit', { cancelable: true }),
+			);
+
+		chooseRow('Daily').click();
+		await el.updateComplete;
+		expect(details.shadowRoot!.textContent).not.toContain('Moved');
+		action('Edit').click();
+		await details.updateComplete;
+		confirmScope();
+		await el.updateComplete;
+		const form = field<TeamsMeetingDialog>(el, 'teams-meeting-dialog');
+		expect(form.meetingTitle).toBe('Daily');
+		expect(form.occurrence).toBe(second);
+
+		chooseRow('Moved').click();
+		await el.updateComplete;
+		expect(details.shadowRoot!.textContent).toContain('Moved');
+		action('Cancel meeting').click();
+		await details.updateComplete;
+		confirmScope();
+		await tick(10);
+		expect(client.getState().meetings[0]?.exceptions).toEqual([
+			{ originalStart: start, cancelled: true },
+		]);
+		el.remove();
+	});
+
 	it('cancels one occurrence and edits another without touching the series', async () => {
 		const el = await mount();
 		const start = Math.ceil((Date.now() + 2 * 86_400_000) / HOUR) * HOUR;

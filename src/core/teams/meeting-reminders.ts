@@ -50,7 +50,7 @@ export function createMeetingReminders(
 					id: `meeting:${occurrence.key}`,
 					kind: 'meeting',
 					channelId: meeting.chatId ?? meeting.channelId ?? '',
-					channelName: meeting.title,
+					channelName: occurrence.title ?? meeting.title,
 					messageId: meeting.id,
 					rootId: meeting.id,
 					actorId: meeting.organizerId,

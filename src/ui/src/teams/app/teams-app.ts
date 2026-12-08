@@ -190,7 +190,7 @@ export class TeamsApp extends TeamsLitElement {
 	 * occurrence of a repeating meeting is edited, its original start. */
 	declare meetingForm: { meetingId: string; start: number; occurrence?: number } | null;
 	/** The meeting details dialog: the meeting and the occurrence that was opened. */
-	declare meetingDetails: { meetingId: string; start: number } | null;
+	declare meetingDetails: { meetingId: string; start: number; recurrenceId?: number } | null;
 	declare panel: Panel;
 	declare meeting: boolean;
 	declare settingsOpen: boolean;
@@ -968,7 +968,7 @@ export class TeamsApp extends TeamsLitElement {
 			return html`<office-ui-calendar-agenda
 					.meetings=${s.meetings}
 					.zone=${s.viewerZone}
-					@office-agenda-open=${(e: CustomEvent<{ meetingId: string; start: number }>) => (this.meetingDetails = { meetingId: e.detail.meetingId, start: e.detail.start })}
+					@office-agenda-open=${(e: CustomEvent<NonNullable<TeamsApp['meetingDetails']>>) => (this.meetingDetails = e.detail)}
 					@office-agenda-join=${(e: CustomEvent<{ meetingId: string }>) => void this.joinMeeting(e.detail.meetingId)}
 					@office-agenda-new=${() => (this.meetingForm = { meetingId: '', start: 0 })}
 				></office-ui-calendar-agenda>
@@ -1497,7 +1497,7 @@ export class TeamsApp extends TeamsLitElement {
 			<office-ui-calendar-view
 				.meetings=${s.meetings}
 				.zone=${s.viewerZone}
-				@office-calendar-open=${(e: CustomEvent<{ meetingId: string; start: number }>) => (this.meetingDetails = { meetingId: e.detail.meetingId, start: e.detail.start })}
+				@office-calendar-open=${(e: CustomEvent<NonNullable<TeamsApp['meetingDetails']>>) => (this.meetingDetails = e.detail)}
 				@office-calendar-new=${(e: CustomEvent<{ start: number }>) => (this.meetingForm = { meetingId: '', start: e.detail.start })}
 			></office-ui-calendar-view>
 		`;
@@ -1566,6 +1566,7 @@ export class TeamsApp extends TeamsLitElement {
 				?open=${details !== null}
 				.meeting=${details}
 				.occurrenceStart=${this.meetingDetails?.start ?? 0}
+				.occurrenceId=${this.meetingDetails?.recurrenceId}
 				.zone=${s.viewerZone}
 				.channelName=${s.channels.find((ch) => ch.id === details?.channelId)?.name ?? ''}
 				@teams-meeting-join=${(e: CustomEvent<{ meetingId: string }>) => void this.joinMeeting(e.detail.meetingId)}
