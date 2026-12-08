@@ -67,3 +67,55 @@ test('preserves post and thread drafts, finds them centrally and requires restor
 	await page.getByRole('button', { name: 'Drafts', exact: true }).click();
 	await expect(drafts.getByText('No unsent drafts.', { exact: true })).toBeVisible();
 });
+
+test('resumes a direct chat draft in Chat and focuses the unsent message', async ({
+	page,
+	context,
+}) => {
+	const room = `direct-drafts-${Date.now()}`;
+	const colleague = await context.newPage();
+	await colleague.goto(`/?local=1&name=Bob&room=${room}`);
+	await expect(colleague.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	await page.goto(`/?local=1&name=Ada&room=${room}`);
+	const rail = page.getByRole('navigation', { name: 'App bar', exact: true });
+	await rail.getByRole('button', { name: 'Chat', exact: true }).click();
+	await page
+		.locator('office-ui-chat-sidebar')
+		.getByRole('button', { name: 'New chat', exact: true })
+		.click();
+	const dialog = page.getByRole('dialog', { name: 'New chat', exact: true });
+	await dialog.getByRole('checkbox', { name: /Bob/u }).check();
+	await dialog.getByRole('button', { name: 'Start chat', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Bob', exact: true })).toBeVisible();
+	const message = page.getByRole('textbox', { name: 'Message', exact: true });
+	await message.fill('Unsent chat message');
+	await rail.getByRole('button', { name: 'Drafts', exact: true }).click();
+	const drafts = page.getByRole('region', { name: 'Drafts', exact: true });
+	const resume = drafts.getByRole('button', { name: 'Resume draft in Bob: Unsent chat message' });
+	await expect(resume.getByText('Bob', { exact: true })).toBeVisible();
+	await resume.click();
+	await expect(page.locator('office-ui-chat-sidebar')).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Bob', exact: true })).toBeVisible();
+	await expect(message).toHaveValue('Unsent chat message');
+	await expect(message).toBeFocused();
+});
+
+test('resuming a channel draft on a phone opens the composer instead of the channel list', async ({
+	page,
+}) => {
+	await page.goto(`/?local=1&name=Ada&room=compact-drafts-${Date.now()}`);
+	const rail = page.getByRole('navigation', { name: 'App bar', exact: true });
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	await page.setViewportSize({ width: 390, height: 844 });
+	const message = page.getByRole('textbox', { name: 'Message', exact: true });
+	await message.fill('Unsent phone message');
+	await rail.getByRole('button', { name: 'More', exact: true }).click();
+	await page
+		.getByRole('dialog', { name: 'More apps' })
+		.getByRole('button', { name: 'Drafts', exact: true })
+		.click();
+	await page.getByRole('button', { name: 'Resume draft in General: Unsent phone message' }).click();
+	await expect(message).toBeVisible();
+	await expect(message).toHaveValue('Unsent phone message');
+	await expect(message).toBeFocused();
+});

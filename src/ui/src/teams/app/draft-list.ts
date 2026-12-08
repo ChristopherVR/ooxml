@@ -1,4 +1,4 @@
-import { html } from 'lit';
+import { html, nothing } from 'lit';
 import type { DraftContext, TeamsClient, TeamsState } from 'ooxml-core/teams';
 import { teamsI18n, type TeamsI18n } from '../i18n/translator';
 import { confirmTeams } from './dialogs';
@@ -17,20 +17,23 @@ export function draftList(
 			${
 				state.drafts.length
 					? state.drafts.map((draft) => {
-							const channel = state.channels.find((item) => item.id === draft.context.channelId)!;
+							const channel = state.channels.find((item) => item.id === draft.context.channelId);
+							const chat = state.chats.find((item) => item.id === draft.context.channelId);
+							const name = chat?.title ?? channel?.name;
+							if (name === undefined) return nothing;
 							const body = draft.text || t('drafts.attachments');
 							return html`<li>
 								<button
 									type="button"
 									aria-label=${t('drafts.resume', {
-										channel: channel.name,
+										channel: name,
 										text: draft.text.slice(0, 80) || t('drafts.attachments'),
 									})}
 									@click=${() => open(draft.context)}
 								>
-									<strong># ${channel.name}</strong><span>${body}</span
+									<strong>${chat ? name : `# ${name}`}</strong><span>${body}</span
 									><small
-										>${draft.context.editId ? t('drafts.edit') : draft.context.threadId ? t('drafts.threadReply') : t('drafts.newPost')}
+										>${draft.context.editId ? t('drafts.edit') : draft.context.threadId ? t('drafts.threadReply') : t(chat ? 'rail.chat' : 'drafts.newPost')}
 										·
 										${tn('drafts.attachmentCount', draft.files.length + draft.missingFiles.length)}</small
 									></button

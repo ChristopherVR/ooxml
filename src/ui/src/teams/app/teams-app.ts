@@ -67,7 +67,7 @@ import { watchActivity } from './activity';
 import { browserDeliveryEnv, deliverNotification } from './notify-delivery';
 import { defineTeamsAddTabDialog } from './add-tab-dialog';
 import { icon } from '../icons';
-import type { ChatSendDetail } from '../chat-composer';
+import type { ChatSendDetail, OfficeUiChatComposer } from '../chat-composer';
 import { defineTeamsCreateChannelDialog } from './create-channel-dialog';
 import { defineTeamsNewChatDialog } from './new-chat-dialog';
 import { defineTeamsChatPeopleDialog } from './chat-people-dialog';
@@ -1623,15 +1623,16 @@ export class TeamsApp extends TeamsLitElement {
 			!this.teams.client?.openDraft(context)
 		)
 			return;
-		this.rail = 'teams';
+		this.rail = this.teams.state?.chats.some((chat) => chat.id === context.channelId)
+			? 'chat'
+			: 'teams';
 		this.tab = 'posts';
 		this.meeting = false;
-		await Promise.resolve();
+		this.mobileView = 'conversation';
 		await this.updateComplete;
-		this.shadowRoot
-			?.querySelector('office-ui-chat-composer')
-			?.shadowRoot?.querySelector('textarea')
-			?.focus();
+		const composer = this.renderRoot.querySelector<OfficeUiChatComposer>('office-ui-chat-composer');
+		await composer?.updateComplete;
+		composer?.shadowRoot?.querySelector('textarea')?.focus();
 	}
 	private async closeThread(): Promise<void> {
 		const client = this.teams.client;
