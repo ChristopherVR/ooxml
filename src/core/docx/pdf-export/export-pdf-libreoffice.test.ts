@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { decodePng } from '../../drawingml/raster-decode';
 import { openPdf, type PdfPageContent } from '../../pdf/index';
 import { loadDocx } from '../index';
 import { pageLines } from '../pdf-import/lines';
@@ -205,24 +204,23 @@ describe('Word PDF export with LibreOffice regression fixtures', () => {
 			expect(images[0]).toMatchObject({ format: 'jpeg', y: expect.any(Number) });
 	});
 
-	it('paints the OLE preview with a raster sized for its print box (#626)', async () => {
+	it('paints the OLE preview within its print box with searchable text (#626)', async () => {
 		const { pdf, report } = await exportFixture('tdf95777');
 		expect(report.omitted).toEqual([]);
-		const { images } = await pdf.page(0, { images: true });
-		expect(images).toHaveLength(1);
-		const image = images[0];
-		expect(image).toMatchObject({
-			width: 358.5,
-			height: 269.25,
-			pixelWidth: 478,
-			pixelHeight: 359,
-		});
-		const raster = image?.data && decodePng(image.data);
-		expect(
-			raster?.rgb.some(
-				(value, index) => value < 100 && (raster.alpha?.[Math.floor(index / 3)] ?? 255) > 0,
-			),
-		).toBe(true);
+		const page = await pdf.page(0, { images: true });
+		expect(page.images).toEqual([]);
+		expect(page.spans.map(({ text }) => text).join('')).toContain('Offreconcurrente');
+		const painted = page.paths?.filter(({ fill }) => fill !== undefined) ?? [];
+		expect(painted.length).toBeGreaterThan(0);
+		// The original 358.5 by 269.25 pt preview starts at (85.05, 56.7).
+		for (const path of painted) {
+			expect(path.x0).toBeGreaterThanOrEqual(85.05);
+			expect(path.y0).toBeGreaterThanOrEqual(56.7);
+			expect(path.x1).toBeLessThanOrEqual(443.55);
+			expect(path.y1).toBeLessThanOrEqual(325.95);
+		}
+		// Preserve a substantial painted shape, not just the appearance of text.
+		expect(painted.some(({ x0, y0, x1, y1 }) => x1 - x0 > 180 && y1 - y0 > 120)).toBe(true);
 	});
 
 	// Word 16 (Range.Information): page 1 ends with the "PNG" caption, whose picture paragraph

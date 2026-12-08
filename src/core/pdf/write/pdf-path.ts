@@ -7,16 +7,20 @@ export {
 	type PathSegment,
 } from '../../geometry/index';
 
-const n = (value: number) => (Number.isFinite(value) ? String(Math.round(value * 1e6) / 1e6) : '0');
+const atPdfPrecision = (value: number) => Math.round(value * 1e6);
+const n = (value: number) => (Number.isFinite(value) ? String(atPdfPrecision(value) / 1e6) : '0');
+
+// Compare the coordinates the PDF will draw, not the accumulated relative steps.
+const same = (p: number, q: number) => atPdfPrecision(p) - atPdfPrecision(q) === 0;
 
 /** A closed, axis-aligned clip that may have empty trailing subpaths. */
 export function isRectanglePath(segments: readonly PathSegment[]): boolean {
 	const [a, b, c, d, end, ...trailing] = segments;
 	if (a?.t !== 'M' || b?.t !== 'L' || c?.t !== 'L' || d?.t !== 'L' || end?.t !== 'Z') return false;
-	if (a.x === c.x || a.y === c.y || trailing.some(({ t }) => t !== 'M')) return false;
+	if (same(a.x, c.x) || same(a.y, c.y) || trailing.some(({ t }) => t !== 'M')) return false;
 	return (
-		(b.x === c.x && b.y === a.y && d.x === a.x && d.y === c.y) ||
-		(b.x === a.x && b.y === c.y && d.x === c.x && d.y === a.y)
+		(same(b.x, c.x) && same(b.y, a.y) && same(d.x, a.x) && same(d.y, c.y)) ||
+		(same(b.x, a.x) && same(b.y, c.y) && same(d.x, c.x) && same(d.y, a.y))
 	);
 }
 
