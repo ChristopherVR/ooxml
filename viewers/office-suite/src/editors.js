@@ -346,6 +346,12 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 	const fit = () =>
 		doc.kind === 'vsdx' && requestAnimationFrame(() => element.isConnected && element.fit());
 	await element.load(doc.bytes, doc.name);
+	// Word's own file commands report asynchronous failures (including lazy PDF imports)
+	// here, not through the suite's command callback. Announce them in the workspace status.
+	if (doc.kind === 'docx')
+		element.addEventListener('document-error', (event) => {
+			if (!host.hidden) notify(event.detail);
+		});
 	fit();
 	for (const name of ['document-change', 'workbook-change'])
 		element.addEventListener(name, (event) => {
