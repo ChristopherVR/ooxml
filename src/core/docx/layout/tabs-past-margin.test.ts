@@ -103,6 +103,64 @@ describe('a tab past the right margin in compatibility mode 14', () => {
 		expect(lines.every((line) => !line.pastMargin)).toBe(true);
 	});
 
+	it('keeps the text after a left tab that ends at the right limit on the line', () => {
+		// Word 16, mode 14, body and table cell: `(c)`, a tab to a dot-leader stop at the right limit
+		// and dots that end before the page edge stay on one line; a stop 15 pt inside the limit
+		// moves the tab and the dots to the next line, and so does mode 15.
+		const atStop = (posPx: number, legacy: boolean) =>
+			layoutParagraph(
+				{
+					...paragraph('(c) some words	........', legacy),
+					tabStops: [{ posPx, align: 'left', leader: 'dot' }],
+				},
+				400,
+				measurer,
+				() => {},
+			).lines;
+		expect(atStop(400, true)).toHaveLength(1);
+		expect(atStop(400, true)[0]!.pastMargin).toBe(true);
+		expect(atStop(380, true).length).toBeGreaterThan(1);
+		expect(atStop(400, false).length).toBeGreaterThan(1);
+	});
+
+	it('keeps a long word after such a tab on the line in a table cell, which has no page edge', () => {
+		// Word 16, mode 14: 70 capitals after a tab to the cell's right limit stay on the line.
+		const { pageEdgeRoomPx: _room, ...body } = paragraph(`Text	${'W'.repeat(70)}`, true);
+		const cell = (pageEdgeRoomPx?: number) =>
+			layoutParagraph(
+				{
+					...body,
+					tabStops: [{ posPx: 400, align: 'left' }],
+					...(pageEdgeRoomPx === undefined ? { inTableCell: true as const } : { pageEdgeRoomPx }),
+				},
+				400,
+				measurer,
+				() => {},
+			).lines;
+		expect(cell()).toHaveLength(1);
+		expect(cell(96).length).toBeGreaterThan(1);
+	});
+
+	it('keeps a word after spaces at the right limit without crossing the body page edge', () => {
+		// Native Word 16: a mode-14 right-limit leader keeps the next word on the same
+		// line even with a space after the tab, both in body text and in a table cell.
+		const { pageEdgeRoomPx: _room, ...base } = paragraph('Prefix\t Next', true);
+		const withTab = {
+			...base,
+			tabStops: [{ posPx: 400, align: 'left' as const, leader: 'dot' as const }],
+		};
+		const lines = (p: LayoutParagraph) => layoutParagraph(p, 400, measurer, () => {}).lines;
+		expect(lines({ ...withTab, pageEdgeRoomPx: 96 })).toHaveLength(1);
+		expect(lines({ ...withTab, inTableCell: true })).toHaveLength(1);
+		// There is only enough page room for the word without the intervening space.
+		expect(lines({ ...withTab, pageEdgeRoomPx: 32 }).length).toBeGreaterThan(1);
+		const beforeBreak = {
+			...withTab,
+			runs: [{ text: 'Prefix\t \nNext', fontFamily: 'Calibri', fontSizePt: 11 }],
+		};
+		expect(lines({ ...beforeBreak, pageEdgeRoomPx: 96 })[0]?.pastMargin).toBeUndefined();
+	});
+
 	it('goes to the next line in compatibility mode 15', () => {
 		const { lines } = layoutParagraph(
 			paragraph('Left\tRight\tAfter the margin', false),
