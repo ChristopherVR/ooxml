@@ -64,7 +64,7 @@ export interface PrintLayoutHandle {
 
 /**
  * A tab's leader: repeated characters (dots, hyphens) placed where Word puts them, on its page grid
- * (`tabLeaderRun`, shared with the PDF export), or a rule (underscore, heavy) across its width.
+ * (`tabLeaderRun`, shared with the PDF export), or a rule (heavy) across its width.
  * `originXPx` is where the paragraph's left edge is on the page.
  */
 function leaderElement(
@@ -118,7 +118,7 @@ function leaderElement(
 	} else {
 		el.classList.remove('dve-print-text');
 		el.style.height = '1em';
-		el.style.borderBottom = `${fragment.leader === 'heavy' ? 2 : 1}px solid currentColor`;
+		el.style.borderBottom = '2px solid currentColor';
 	}
 	return el;
 }

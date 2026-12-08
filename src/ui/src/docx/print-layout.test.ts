@@ -407,7 +407,7 @@ describe('Print Layout tab leaders', () => {
 		if (paragraph.kind === 'paragraph')
 			at(paragraph.lines, 0).fragments.push(
 				{ text: '', xPx: 40, widthPx: 120, runIndex: 0, leader: 'dot' },
-				{ text: '', xPx: 160, widthPx: 30, runIndex: 0, leader: 'underscore' },
+				{ text: '', xPx: 160, widthPx: 30, runIndex: 0, leader: 'heavy' },
 			);
 		const { element } = renderPrintLayout(result);
 		const leaders = element.querySelectorAll<HTMLElement>('.dve-print-leader');
