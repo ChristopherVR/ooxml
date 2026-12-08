@@ -17,7 +17,7 @@ test('builds deterministic namespaced Word notes and changes only the middle par
 	assert.equal(
 		expectedOutput.replace(
 			'Review complete &amp; filed &lt;today&gt; Zürich',
-			'Outstanding &amp; scheduled — Zürich',
+			'Outstanding &amp; scheduled \u2014 Zürich',
 		),
 		source,
 	);

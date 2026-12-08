@@ -21,7 +21,7 @@ function label(index) {
 export function wordBodyFixture(paragraphs) {
 	const target = Math.floor(paragraphs / 2);
 	const edit = 'Review complete & filed <today> Zürich';
-	const originalMarkup = 'Outstanding &amp; scheduled — Zürich';
+	const originalMarkup = 'Outstanding &amp; scheduled \u2014 Zürich';
 	const editedMarkup = 'Review complete &amp; filed &lt;today&gt; Zürich';
 	const body = Array.from(
 		{ length: paragraphs },
@@ -59,7 +59,7 @@ export function verifyWordBody(xml, document, expectedCount, edited) {
 		assert.equal(actual[0].getAttributeNS(XML, 'space'), 'preserve', 'Lost label whitespace');
 		assert.equal(
 			actual[1].textContent,
-			index === edited?.target ? edited.edit : 'Outstanding & scheduled — Zürich',
+			index === edited?.target ? edited.edit : 'Outstanding & scheduled \u2014 Zürich',
 			`Note changed at case ${index + 1}`,
 		);
 	}
