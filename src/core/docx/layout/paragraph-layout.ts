@@ -1060,17 +1060,26 @@ function measureParagraph(
 		) {
 			const tabStartPx = lineStart(lineIndex) + lineWidthPx;
 			const stopPx = tabStartPx + width;
-			const next = tokens[tokenIndex + 1];
+			let nextIndex = tokenIndex + 1;
+			let next = tokens[nextIndex];
+			let spaceAfterTabPx = 0;
+			// Word also keeps a word after ordinary spaces on this line. Include those
+			// spaces in the body page-edge check, and do not look past a forced break.
+			while (next?.kind === 'space' && next.text === ' ') {
+				spaceAfterTabPx += pieceWidths[nextIndex] ?? 0;
+				next = tokens[++nextIndex];
+			}
 			const firstWordPx =
 				next?.kind === 'word'
-					? (wordWidth.get(wordStart[tokenIndex + 1] ?? tokenIndex + 1) ??
-						pieceWidths[tokenIndex + 1] ??
-						0)
+					? spaceAfterTabPx +
+						(wordWidth.get(wordStart[nextIndex] ?? nextIndex) ?? pieceWidths[nextIndex] ?? 0)
 					: 0;
 			if (
 				(followsAlignedTab ||
 					goesToCustomStop(tabStartPx, paragraph.tabStops ?? [], hangingStopPx)) &&
-				(countedWidthPx + width > limit || next?.kind === 'word' || next?.kind === 'tab') &&
+				(countedWidthPx + width > limit ||
+					next?.kind === 'word' ||
+					(nextIndex === tokenIndex + 1 && next?.kind === 'tab')) &&
 				(paragraph.pageEdgeRoomPx === undefined ||
 					stopPx + firstWordPx <= contentWidthPx + paragraph.pageEdgeRoomPx + 0.5)
 			)

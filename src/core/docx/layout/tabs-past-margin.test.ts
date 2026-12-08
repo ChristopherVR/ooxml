@@ -141,6 +141,26 @@ describe('a tab past the right margin in compatibility mode 14', () => {
 		expect(cell(96).length).toBeGreaterThan(1);
 	});
 
+	it('keeps a word after spaces at the right limit without crossing the body page edge', () => {
+		// Native Word 16: a mode-14 right-limit leader keeps the next word on the same
+		// line even with a space after the tab, both in body text and in a table cell.
+		const { pageEdgeRoomPx: _room, ...base } = paragraph('Prefix\t Next', true);
+		const withTab = {
+			...base,
+			tabStops: [{ posPx: 400, align: 'left' as const, leader: 'dot' as const }],
+		};
+		const lines = (p: LayoutParagraph) => layoutParagraph(p, 400, measurer, () => {}).lines;
+		expect(lines({ ...withTab, pageEdgeRoomPx: 96 })).toHaveLength(1);
+		expect(lines({ ...withTab, inTableCell: true })).toHaveLength(1);
+		// There is only enough page room for the word without the intervening space.
+		expect(lines({ ...withTab, pageEdgeRoomPx: 32 }).length).toBeGreaterThan(1);
+		const beforeBreak = {
+			...withTab,
+			runs: [{ text: 'Prefix\t \nNext', fontFamily: 'Calibri', fontSizePt: 11 }],
+		};
+		expect(lines({ ...beforeBreak, pageEdgeRoomPx: 96 })[0]?.pastMargin).toBeUndefined();
+	});
+
 	it('goes to the next line in compatibility mode 15', () => {
 		const { lines } = layoutParagraph(
 			paragraph('Left\tRight\tAfter the margin', false),
