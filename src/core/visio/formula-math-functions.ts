@@ -11,7 +11,7 @@ import {
  * shape formulas use most after arithmetic and IF (`ROUND(Width*0.5,2)`, `POW(Width,2)`,
  * `ATAN(Height/Width)`). Units follow the argument: rounding keeps the unit of the value, the
  * transcendental functions take and return scalars, the inverse trigonometric ones return angles.
- * https://learn.microsoft.com/en-us/office/client-developer/visio/round-function
+ * https://learn.microsoft.com/en-us/office/client-developer/visio/round-function-visioshapesheet
  */
 export const mathFormulaFunctions: ReadonlySet<string> = new Set([
 	'ROUND',
@@ -56,14 +56,16 @@ export function evaluateMathFormulaFunction(
 	if (name === 'ROUND') {
 		arity(1, 2);
 		const digits = args[1] ? finiteFormulaValue(args[1]) : { value: 0, unit: 'scalar' as const };
-		if (digits.unit !== 'scalar' || !Number.isInteger(digits.value) || Math.abs(digits.value) > 15)
-			return formulaFailure('value', 'ROUND requires a whole number of digits from -15 to 15');
-		const factor = 10 ** digits.value;
-		// Half away from zero, as the ShapeSheet shows it.
+		const places = value.unit === 'scalar' ? Math.trunc(digits.value) : digits.value;
+		if (digits.unit !== 'scalar' || !Number.isInteger(places) || Math.abs(places) > 15)
+			return formulaFailure('value', 'ROUND requires a supported number of digits from -15 to 15');
+		const factor = 10 ** places;
+		// For a scalar, Visio rounds the actual scaled value; 1.005 * 100 falls below 100.5.
 		let scaled = Math.abs(value.value) * factor;
-		// A product a rounding error short of a half rounds up, as 1.005 does at two digits.
-		const nearest = Math.round(scaled * 2) / 2;
-		if (Math.abs(scaled - nearest) < 1e-9 * Math.max(1, scaled)) scaled = nearest;
+		if (value.unit !== 'scalar') {
+			const nearest = Math.round(scaled * 2) / 2;
+			if (Math.abs(scaled - nearest) < 1e-9 * Math.max(1, scaled)) scaled = nearest;
+		}
 		return finiteFormulaValue({
 			value: (Math.sign(value.value) * Math.round(scaled)) / factor,
 			unit: value.unit,

@@ -1,5 +1,15 @@
 # Visio capability ledger
 
+## Scalar ShapeSheet ROUND
+
+Within the supported precision range of -15 to 15 decimal places, `ROUND`
+truncates fractional precision toward zero and rounds the scaled scalar without
+snapping near-midpoints. For example, `ROUND(3.625,1.9)` returns 3.6 and
+`ROUND(1.005,2)` returns 1. A native VSDX resize and reopen checks that stored
+results update without replacing the formulas. Dimensional rounding is unchanged.
+
+See [Visio ROUND](https://learn.microsoft.com/en-us/office/client-developer/visio/round-function-visioshapesheet).
+
 ## ShapeSheet 16-bit masks
 
 `BITAND`, `BITOR`, `BITXOR` and `BITNOT` return unsigned 16-bit masks. Native Visio

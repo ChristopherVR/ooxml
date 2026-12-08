@@ -20,9 +20,22 @@ describe('ShapeSheet rounding, power, logarithm and inverse trigonometric functi
 		expect(run('ROUND(1.2345,2)').value).toBeCloseTo(1.23, 12);
 		expect(run('ROUND(1250,-2)')).toEqual(scalar(1300));
 		expect(run('ROUND(Width,1)')).toEqual({ value: 3.3, unit: 'length' });
-		expect(run('ROUND(1.005,2)').value).toBeCloseTo(1.01, 12);
-		expect(() => run('ROUND(1.5,0.5)')).toThrow(/digits/);
+		expect(() => run('ROUND(Width,0.5)')).toThrow(/digits/);
 		expect(() => run('ROUND(1,2,3)')).toThrow(/argument count/);
+	});
+
+	it.each([
+		['ROUND(3.625,1.9)', 3.6],
+		['ROUND(-3.625,1.9)', -3.6],
+		['ROUND(3.625,-0.9)', 4],
+		['ROUND(3.625,-1.9)', 0],
+		['ROUND(1.005,2)', 1],
+		['ROUND(-1.005,2)', -1],
+		['ROUND(1.045,2)', 1.05],
+		['ROUND(2.675,2)', 2.68],
+		['ROUND(3.5-0.0000000001,0)', 3],
+	])('matches Visio scalar rounding for %s', (formula, expected) => {
+		expect(run(formula)).toEqual(scalar(expected));
 	});
 
 	it('takes the floor with INT and the integer part with TRUNC', () => {
@@ -160,6 +173,7 @@ describe('a resize recalculates cells that use them', () => {
 							section(
 								'User',
 								user('Ratio', 0.75, 'ROUND(Width/Height,2)') +
+									user('FractionalDigits', 0.8, 'ROUND(Width/Height,1.9)') +
 									user('Cells', 3, 'INT(Width/Height*4)') +
 									user('Square', 0.5625, 'POW(Width/Height,2)') +
 									user('Level', 1, 'IF(ROUND(Width/Height,1)>1,2,1)') +
@@ -182,6 +196,7 @@ describe('a resize recalculates cells that use them', () => {
 			if (node.hasAttribute('F'))
 				caches.set(node.getAttribute('F')!, Number(node.getAttribute('V')));
 		expect(caches.get('ROUND(Width/Height,2)')).toBeCloseTo(3.18, 12);
+		expect(caches.get('ROUND(Width/Height,1.9)')).toBe(3.2);
 		expect(caches.get('INT(Width/Height*4)')).toBe(12);
 		expect(caches.get('POW(Width/Height,2)')).toBeCloseTo((6.35 / 2) ** 2, 12);
 		expect(caches.get('IF(ROUND(Width/Height,1)>1,2,1)')).toBe(2);
