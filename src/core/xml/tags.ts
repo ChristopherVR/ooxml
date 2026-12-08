@@ -33,6 +33,41 @@ const isNameChar = (code: number): boolean =>
 	code === 46 ||
 	code > 127;
 
+/** Attributes from one tag, with raw quoted values; undefined for malformed markup. */
+export function xmlTagAttributes(text: string): ReadonlyMap<string, string> | undefined {
+	const attributes = new Map<string, string>();
+	const skipSpace = (start: number): number => {
+		while (start < text.length) {
+			const code = text.charCodeAt(start);
+			if (code !== 32 && code !== 9 && code !== 10 && code !== 13) break;
+			start++;
+		}
+		return start;
+	};
+	let index = 0;
+	while (index < text.length) {
+		const start = skipSpace(index);
+		if (start === text.length) break;
+		if (start === index) return undefined;
+		index = start;
+		while (index < text.length && isNameChar(text.charCodeAt(index))) index++;
+		if (index === start) return undefined;
+		const name = text.slice(start, index);
+		index = skipSpace(index);
+		if (text[index] !== '=') return undefined;
+		index = skipSpace(index + 1);
+		const quote = text[index];
+		if (quote !== '"' && quote !== "'") return undefined;
+		const end = text.indexOf(quote, index + 1);
+		if (end < 0 || attributes.has(name)) return undefined;
+		const value = text.slice(index + 1, end);
+		if (value.includes('<')) return undefined;
+		attributes.set(name, value);
+		index = end + 1;
+	}
+	return attributes;
+}
+
 /** Index just past the end of the markup that starts with `open` at `from`, or -1. */
 function skip(xml: string, from: number, open: string, close: string): number {
 	const end = xml.indexOf(close, from + open.length);

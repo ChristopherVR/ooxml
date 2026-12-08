@@ -1,4 +1,5 @@
 import { decodeXmlBytes } from '../../xml/decode';
+import { xmlTagAttributes, xmlTags } from '../../xml/tags';
 
 export const ODF_OFFICE = 'urn:oasis:names:tc:opendocument:xmlns:office:1.0';
 const ODF_TEXT = 'application/vnd.oasis.opendocument.text';
@@ -35,18 +36,14 @@ export function sniffFlatOdfText(bytes: Uint8Array): boolean {
 		if (end < 0) return false;
 		at = end + closing.length;
 	}
-	const root = /<((?:[\w.-]+:)?document)(?=\s)((?:"[^"]*"|'[^']*'|[^"'<>])*)>/uy;
-	root.lastIndex = at;
-	const match = root.exec(head);
-	if (!match) return false;
-	const prefix = match[1]!.slice(0, -'document'.length);
-	const attrs = new Map(
-		Array.from(
-			match[2]!.matchAll(/([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gu),
-			([, key, double, single]) => [key!, double ?? single!],
-		),
-	);
-	if (attrs.get(prefix ? `xmlns:${prefix.slice(0, -1)}` : 'xmlns') !== ODF_OFFICE) return false;
+	const root = head.slice(at);
+	if (!root.startsWith('<')) return false;
+	const tag = xmlTags(root).next().value;
+	if (!tag || tag.local !== 'document' || !root.startsWith(`<${tag.name}`)) return false;
+	const attrs = xmlTagAttributes(tag.attributes);
+	const colon = tag.name.indexOf(':');
+	const xmlns = colon < 0 ? 'xmlns' : `xmlns:${tag.name.slice(0, colon)}`;
+	if (attrs?.get(xmlns) !== ODF_OFFICE) return false;
 	for (const [name, ns] of attrs) {
 		if (!name.startsWith('xmlns:') || ns !== ODF_OFFICE) continue;
 		const mime = attrs.get(`${name.slice(6)}:mimetype`);
