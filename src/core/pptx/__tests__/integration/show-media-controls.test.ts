@@ -93,3 +93,44 @@ describe('Show Media Controls presentation setting', () => {
 		expect(reopened.presentationProperties?.showMediaControls).toBe(true);
 	});
 });
+
+describe('laser pointer color', () => {
+	it('edits the native color independently of the pen and media control settings', async () => {
+		const media = `<p:ext uri="${MEDIA_URI}"><p14:showMediaCtrls xmlns:p14="${POWERPOINT_NS}" val="0"/></p:ext>`;
+		const { reader, loaded } = await loadDeck(
+			properties(media).replace(
+				'<p:sldAll/>',
+				'<p:sldAll/><p:penClr><a:srgbClr val="001122"/></p:penClr>',
+			),
+		);
+		expect(loaded.presentationProperties?.laserPointerColor).toMatch(/^#ff0000$/iu);
+		const bytes = await reader.save(loaded.slides, {
+			presentationProperties: { ...loaded.presentationProperties, laserPointerColor: '#00ff00' },
+		});
+		const reopened = await new PptxHandler().load(Uint8Array.from(bytes).buffer);
+		expect(reopened.presentationProperties?.laserPointerColor).toMatch(/^#00ff00$/iu);
+		expect(reopened.presentationProperties?.penColor).toMatch(/^#001122$/iu);
+		expect(reopened.presentationProperties?.showMediaControls).toBe(false);
+	});
+	it('preserves an untouched color choice and can author a color without a show properties node', async () => {
+		const { reader, loaded } = await loadDeck(
+			properties().replace('<a:srgbClr val="FF0000"/>', '<a:prstClr val="blue"/>'),
+		);
+		expect(loaded.presentationProperties?.laserPointerColor).toMatch(/^#0000ff$/iu);
+		const unchanged = await reader.save(loaded.slides, {
+			presentationProperties: loaded.presentationProperties,
+		});
+		const xml = await (await JSZip.loadAsync(unchanged)).file(PART)?.async('string');
+		expect(xml).toMatch(/<p14:laserClr[^>]*><a:prstClr val="blue"/u);
+
+		const empty = await loadDeck(
+			'<p:presentationPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" />',
+		);
+		expect(empty.loaded.presentationProperties?.laserPointerColor).toBeUndefined();
+		const authored = await empty.reader.save(empty.loaded.slides, {
+			presentationProperties: { laserPointerColor: '#0000ff' },
+		});
+		const reopened = await new PptxHandler().load(Uint8Array.from(authored).buffer);
+		expect(reopened.presentationProperties?.laserPointerColor).toMatch(/^#0000ff$/iu);
+	});
+});

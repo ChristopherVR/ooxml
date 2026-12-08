@@ -423,6 +423,10 @@ export interface PptxPresentationProperties {
 	showWithAnimation?: boolean;
 	/** Native PowerPoint slide-show media controls setting, when explicitly stored. */
 	showMediaControls?: boolean;
+	/** Native PowerPoint slide-show laser pointer color, independent of the pen color. */
+	laserPointerColor?: string;
+	/** Internal round-trip bookkeeping for authored theme and preset colors. */
+	laserPointerColorOriginal?: string;
 	/** Advance slides mode: manual click or use stored timings. */
 	advanceMode?: 'manual' | 'useTimings';
 	/** Show slides: 'all', a custom show id, or a from-to range. */
