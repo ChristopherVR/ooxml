@@ -1,5 +1,15 @@
 # Visio capability ledger
 
+## ShapeSheet remainder functions, checked against Visio 16
+
+Both `MOD` and `MODULUS` calculate numeric remainders in internal units and keep the
+dividend's unit. Visio saves legacy `MOD` as `_MOD`. It ignores the dividend's sign;
+`MODULUS` uses both operand
+signs. For example, `MOD(-5,1.4)` returns 0.8, while `MODULUS(-5,1.4)` returns 0.6.
+Both report division by zero. A VSDX resize test checks that both formula caches update
+without replacing their formulas. Text and omitted-argument coercion are outside this check.
+[Visio MODULUS](https://learn.microsoft.com/en-us/office/client-developer/visio/modulus-function)
+
 ## ShapeSheet date and time fields, checked against Visio 16
 
 The formula evaluator recalculates `YEAR`, `MONTH`, `DAY` and `DAYOFYEAR` for nonnegative

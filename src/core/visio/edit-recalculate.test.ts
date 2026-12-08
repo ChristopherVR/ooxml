@@ -109,12 +109,12 @@ describe('dependency-aware ShapeSheet cache writeback', () => {
 				cell('Width', '8') +
 					cell('Height', '2') +
 					cell('PinX', '1', 'Width*0.5') +
-					cell('PinY', '2', 'MOD(Height,0)'),
+					cell('PinY', '2', 'LOG(Height,0)'),
 			),
 		);
 		recalculateVisioCells(new Map([['0', root]]), widthChange);
 		expect(getCell(root, 'PinY').getAttribute('V')).toBe('2');
-		getCell(root, 'PinY').setAttribute('F', 'MOD(Width,0)');
+		getCell(root, 'PinY').setAttribute('F', 'LOG(Width,0)');
 		getCell(root, 'PinX').setAttribute('V', '1');
 		const diagnostics: { code: string; message: string }[] = [];
 		recalculateVisioCells(new Map([['0', root]]), widthChange, { diagnostics });

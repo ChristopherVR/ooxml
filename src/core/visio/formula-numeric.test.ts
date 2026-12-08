@@ -66,13 +66,31 @@ describe('bounded numeric ShapeSheet extension', () => {
 			value: 1,
 			unit: 'length',
 		});
-		for (const source of [
-			'MODULUS(Width,Angle)',
-			'MODULUS(1,0)',
-			'MODULUS(1)',
-			'MODULUS(1e308,1e-308)',
-		])
+		expect(evaluateVisioFormula('MODULUS(7 cm,3 deg)', resolve)).toEqual({
+			value: expect.closeTo(0.033191878699863064, 12),
+			unit: 'length',
+		});
+		expect(evaluateVisioFormula('MODULUS(7,3 in)', resolve)).toEqual({ value: 1, unit: 'scalar' });
+		for (const source of ['MODULUS(1,0)', 'MODULUS(1)', 'MODULUS(1e308,1e-308)'])
 			expect(() => evaluateVisioFormula(source, resolve), source).toThrow(VisioFormulaError);
+	});
+	it('matches native legacy MOD rather than MODULUS for signed inputs', () => {
+		for (const [formula, expected] of [
+			['MOD(5,1.4)', 0.8],
+			['MOD(5,-1.4)', -0.8],
+			['MOD(-5,1.4)', 0.8],
+			['_MOD(-5,1.4)', 0.8],
+			['MOD(-5,-1.4)', -0.8],
+			['MOD(1,0.1)', 0],
+			['MOD(0.3,0.1)', 0.1],
+		] as const)
+			expect(evaluateVisioFormula(formula, resolve).value).toBeCloseTo(expected, 12);
+		expect(evaluateVisioFormula('MOD(1 in,10 mm)', resolve)).toEqual({
+			value: expect.closeTo(0.21259842519685046, 12),
+			unit: 'length',
+		});
+		expect(evaluateVisioFormula('IFERROR(MOD(1,0),-1)', resolve).value).toBe(-1);
+		expect(() => evaluateVisioFormula('MOD(1,2,3)', resolve)).toThrow(/argument count/);
 	});
 	it('carries square inches through distance formulas and restores inches only through valid algebra', () => {
 		expect(evaluateVisioFormula('Width^2+Height^2', resolve)).toEqual({ value: 25, unit: 'area' });

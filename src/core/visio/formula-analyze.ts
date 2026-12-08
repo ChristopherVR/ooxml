@@ -73,7 +73,6 @@ const staticUnsupported = new Set([
 	// NURBS likewise carries explicit control points (curved connectors write literal ones).
 	// https://learn.microsoft.com/en-us/office/client-developer/visio/nurbs-function
 	'NURBS',
-	'MOD',
 	'LOG',
 	'AND',
 	'OR',
@@ -91,7 +90,6 @@ const staticUnsupported = new Set([
 	'MSOTINT',
 	'SHADE',
 	'LUMDIFF',
-	'MODULUS',
 	// Reads an argument of the master the shape was dropped from; pure, evaluated in master scope.
 	'ARG',
 ]);

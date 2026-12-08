@@ -1,6 +1,6 @@
 import { formulaFailure } from './formula';
 import type { VisioFormulaValue } from './formula';
-import { compatibleFormulaUnits, finiteFormulaValue } from './formula-arithmetic';
+import { finiteFormulaValue } from './formula-arithmetic';
 
 export const numericFormulaFunctions = new Set([
 	'AND',
@@ -9,11 +9,13 @@ export const numericFormulaFunctions = new Set([
 	'BITAND',
 	'BITOR',
 	'BITXOR',
+	'MOD',
+	'_MOD',
 	'MODULUS',
 	'CEILING',
 	'FLOOR',
 ]);
-/** Numeric-only subset of Microsoft ShapeSheet AND/OR/NOT, BITAND/BITOR/BITXOR and MODULUS.
+/** Numeric-only subset of Microsoft ShapeSheet AND/OR/NOT, BITAND/BITOR/BITXOR and remainder functions.
  * https://learn.microsoft.com/en-us/office/client-developer/visio/modulus-function
  * https://learn.microsoft.com/en-us/office/client-developer/visio/bitxor-function
  */
@@ -79,14 +81,19 @@ export function evaluateNumericFormulaFunction(
 					: values[0]! ^ values[1]!,
 		);
 	}
-	if (name === 'MODULUS') {
+	if (name === 'MOD' || name === '_MOD' || name === 'MODULUS') {
 		arity(2);
 		const dividend = finiteFormulaValue(args[0]!),
 			divisor = finiteFormulaValue(args[1]!);
-		const unit = compatibleFormulaUnits(dividend, divisor);
-		if (divisor.value === 0) return formulaFailure('value', 'MODULUS division by zero');
-		const remainder = dividend.value - Math.floor(dividend.value / divisor.value) * divisor.value;
-		return finiteFormulaValue({ value: remainder === 0 ? 0 : remainder, unit });
+		if (divisor.value === 0) return formulaFailure('value', `${name} division by zero`);
+		// Visio computes both functions in internal units and keeps the dividend's unit.
+		// Legacy MOD ignores the dividend's sign; MODULUS uses both signs for the quotient.
+		const legacy = name !== 'MODULUS';
+		const numerator = legacy ? Math.abs(dividend.value) : dividend.value;
+		const denominator = legacy ? Math.abs(divisor.value) : divisor.value;
+		const remainder = numerator - Math.floor(numerator / denominator) * denominator;
+		const value = legacy && divisor.value < 0 ? -remainder : remainder;
+		return finiteFormulaValue({ value: value === 0 ? 0 : value, unit: dividend.unit });
 	}
 	return formulaFailure('unsupported', `Unsupported numeric function ${name}`);
 }

@@ -86,6 +86,18 @@ describe('numeric formula cache transactions', () => {
 		).toBe('1.5');
 		expect((await caches(roundtrip.bytes)).formulas.get('BITXOR(Sheet.1!User.Mask,1)')).toBe('1');
 	});
+	it('updates native MOD and MODULUS caches independently after a resize', async () => {
+		const mod = '_MOD(-Width,2IN)';
+		const modulus = 'MODULUS(-Width,2IN)';
+		const typed = (name: string, formula: string) =>
+			`<Row N="${name}"><Cell N="Value" V="1" U="DL" F="${formula}"/></Row>`;
+		const original = await source('', typed('Legacy', mod) + typed('Modern', modulus));
+		const result = await editVsdx(original, [{ ...resize, width: 4.5 }]);
+		expect(result.changedParts).toEqual(['visio/pages/page1.xml']);
+		const { formulas } = await caches(result.bytes);
+		expect(formulas.get(mod)).toBe('0.5');
+		expect(formulas.get(modulus)).toBe('1.5');
+	});
 	it('refreshes Gregorian date fields when a resize changes a numeric serial', async () => {
 		const formula = 'DAYOFYEAR(Width/1 in+36582)';
 		const original = await source('', user('Day', 60, formula));
