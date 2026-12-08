@@ -7,7 +7,7 @@ import {
 	type WordArtStyle,
 } from '../../drawingml/index';
 import { drawBlurredSilhouette, type SilhouettePart } from '../../pdf/write/pdf-blur-mask';
-import { pathOperators, type PathSegment } from '../../pdf/write/pdf-path';
+import type { PathSegment } from '../../pdf/write/pdf-path';
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import { rgb } from './pdf-word-art-geometry';
 import { wordArtSoftCopies } from './pdf-soft-copies';

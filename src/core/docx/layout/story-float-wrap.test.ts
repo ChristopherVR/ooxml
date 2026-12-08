@@ -199,6 +199,7 @@ it('turns only wrapping page floats into exclusions with side clearance', async 
 		floatExclusions([picture, { ...picture, inCell: true }, { ...picture, wrap: 'none' }]),
 	).toEqual([
 		{
+			anchorParagraphId: picture.blockId,
 			xPx: picture.xPx - 12,
 			yPx: picture.yPx,
 			widthPx: picture.widthPx + 24,
