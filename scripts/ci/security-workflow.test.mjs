@@ -110,3 +110,20 @@ test('PR hygiene checks out only its trusted event commit and does not persist c
 		);
 	}
 });
+
+test('Pages keeps checkout credentials out of the build and deploys with separate permissions', () => {
+	const pages = parse(
+		readFileSync(new URL('../../.github/workflows/pages.yml', import.meta.url), 'utf8'),
+	);
+	assert.deepEqual(pages.permissions, { contents: 'read' });
+	const { build, deploy } = pages.jobs;
+	assert.equal(build.permissions, undefined);
+	const checkouts = build.steps.filter(({ uses }) => uses?.startsWith('actions/checkout@'));
+	assert.equal(checkouts.length, 1);
+	assert.equal(checkouts[0].with['fetch-depth'], 0);
+	assert.equal(checkouts[0].with['persist-credentials'], false);
+	assert.equal(deploy.needs, 'build');
+	assert.deepEqual(deploy.permissions, { pages: 'write', 'id-token': 'write' });
+	assert.equal(deploy.steps.length, 1);
+	assert.match(deploy.steps[0].uses, /^actions\/deploy-pages@[a-f0-9]{40}$/u);
+});
