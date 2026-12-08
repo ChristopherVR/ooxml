@@ -1,6 +1,7 @@
 import type { LayoutTableRow } from './input';
 import { adjustForWidowOrphan, widowControlEnabled } from './keep-rules';
 import type { RowLayout } from './table-layout';
+import type { LayoutParagraphBox } from './result';
 import { cellParagraphs } from './table-cell-layout';
 
 /**
@@ -24,32 +25,36 @@ export function widowControlCut(
 		const padding = row.cellPadding?.[index]?.bottom ?? 0;
 		const cut = available - padding;
 		for (const box of cell) {
-			const bottom = box.tableFragmentBottomPx ?? box.tableFrameInsets?.bottom ?? 0;
-			const finalLine = box.lines.at(-1);
-			const fitting = box.lines.filter(
-				(line) =>
-					box.yPx +
-						line.yPx +
-						line.heightPx +
-						(line === finalLine ? (line.spaceAfterPx ?? 0) : 0) +
-						bottom <=
-					cut,
-			).length;
-			if (fitting === 0 || fitting >= box.lines.length) continue;
 			const paragraph = paragraphs.get(box.blockId);
-			if (!paragraph) continue;
-			// A continuation (the paragraph already started on an earlier page) has no orphan to keep.
-			const continued = (box.lines[0]?.firstToken ?? 0) > 0 || !!box.lines[0]?.firstTokenOffset;
-			const enabled = widowControlEnabled(paragraph.widowControl);
-			let kept = adjustForWidowOrphan(box.lines.length, fitting, enabled);
-			if (continued && kept === 0 && fitting > 0)
-				kept = box.lines.length - fitting === 1 ? Math.max(1, fitting - 1) : fitting;
-			if (kept === fitting) continue;
-			const last = box.lines[kept - 1];
-			// Above the first line that has to move: keep the lines before it, or none of the box.
-			const at = (last ? box.yPx + last.yPx + last.heightPx + bottom : box.yPx) + padding;
-			lowest = Math.min(lowest ?? Infinity, at + 1e-6);
+			if (!paragraph || !widowControlEnabled(paragraph.widowControl)) continue;
+			const at = paragraphWidowCut(box, cut);
+			if (at !== undefined) lowest = Math.min(lowest ?? Infinity, at + padding);
 		}
 	});
 	return lowest;
+}
+
+/** Cut just before the lines of a single story that widow/orphan control moves forward. */
+export function paragraphWidowCut(box: LayoutParagraphBox, cut: number): number | undefined {
+	const bottom = box.tableFragmentBottomPx ?? box.tableFrameInsets?.bottom ?? 0;
+	const finalLine = box.lines.at(-1);
+	const fitting = box.lines.filter(
+		(line) =>
+			box.yPx +
+				line.yPx +
+				line.heightPx +
+				(line === finalLine ? (line.spaceAfterPx ?? 0) : 0) +
+				bottom <=
+			cut,
+	).length;
+	if (fitting === 0 || fitting >= box.lines.length) return undefined;
+	// A continuation (the paragraph already started on an earlier page) has no orphan to keep.
+	const continued = (box.lines[0]?.firstToken ?? 0) > 0 || !!box.lines[0]?.firstTokenOffset;
+	let kept = adjustForWidowOrphan(box.lines.length, fitting, true);
+	if (continued && kept === 0 && fitting > 0)
+		kept = box.lines.length - fitting === 1 ? Math.max(1, fitting - 1) : fitting;
+	if (kept === fitting) return undefined;
+	const last = box.lines[kept - 1];
+	// Above the first line that has to move: keep the lines before it, or none of the box.
+	return (last ? box.yPx + last.yPx + last.heightPx + bottom : box.yPx) + 1e-6;
 }

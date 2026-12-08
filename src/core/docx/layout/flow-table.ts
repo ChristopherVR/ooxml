@@ -1,6 +1,7 @@
 import { reflowNestedFragments } from './nested-fragment-edges';
 import { tableParagraphKeeps } from './table-paragraph-keeps';
 import { widowControlCut } from './table-widow-cuts';
+import { widowControlEnabled } from './keep-rules';
 import { keptRowsHeight, tableKeepNext, type TableKeepNext } from './table-keep-next';
 import { independentNoteStories, measuredNoteReferences } from './table-note-stories';
 import { layoutBorderedRow, TableFragmentBorders } from './table-border-layout';
@@ -230,6 +231,17 @@ export function placeTable(
 		? new TableFootnotes(cursor, table, () => fragmentHeight, resolveFootnotes)
 		: undefined;
 
+	// The direct story of a vertical merge can split between its rows, without row-level widows.
+	const mergedWidowParagraphs = new Set<string>();
+	if (!table.rowSplitIgnoresParagraphKeeps) {
+		for (const row of table.rows)
+			for (const cell of row.cells)
+				if ((cell.rowSpan ?? 1) > 1)
+					for (const paragraph of cell.paragraphs)
+						if (widowControlEnabled(paragraph.widowControl))
+							mergedWidowParagraphs.add(paragraph.id);
+	}
+
 	// Text of a vertical merge cut at the last break, and whether that break split a row.
 	let mergeCarries: MergeCarry[] = [];
 	let rowContinues = false;
@@ -260,7 +272,7 @@ export function placeTable(
 
 	function flushFragment() {
 		fragmentHeight += fragmentBorders.restore(fragmentRows.at(-1));
-		mergeCarries = cutMergedText(fragmentRows, rowContinues);
+		mergeCarries = cutMergedText(fragmentRows, rowContinues, mergedWidowParagraphs);
 		rowContinues = false;
 		alignMergedCells(fragmentRows);
 		placeRotatedTableCells(fragmentRows, rotatedCells, measurer, note);

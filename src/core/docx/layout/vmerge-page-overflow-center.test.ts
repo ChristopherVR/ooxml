@@ -11,14 +11,28 @@ const grid = '<w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/></w:tblGr
 const tc = (body: string, properties = '') =>
 	`<w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/>${properties}</w:tcPr>${body}</w:tc>`;
 
-async function tables(align: 'top' | 'center'): Promise<LayoutTableBox[]> {
-	const fillers = Array.from({ length: 40 }, (_, i) => p(`Filler ${i + 1}`)).join('');
-	const merge = Array.from({ length: 20 }, (_, i) => p(`Merged line ${i + 1}`)).join('');
-	const rows = Array.from({ length: 4 }, (_, i) => {
+const lines = (label: string, count: number) =>
+	Array.from({ length: count }, (_, i) => p(`${label} ${i + 1}`)).join('');
+
+async function tables(
+	align: 'top' | 'center',
+	fragment: 'split-row' | 'row-boundary' = 'split-row',
+): Promise<LayoutTableBox[]> {
+	const rowBoundary = fragment === 'row-boundary';
+	const fillers = lines('Filler', rowBoundary ? 43 : 40);
+	const merge = lines('Merged line', rowBoundary ? 8 : 20);
+	const rows = Array.from({ length: rowBoundary ? 7 : 4 }, (_, i) => {
 		const vMerge = i ? '<w:vMerge/>' : '<w:vMerge w:val="restart"/>';
 		const props = `${vMerge}<w:vAlign w:val="${align}"/>`;
-		return `<w:tr>${tc(p(`Row ${i + 1}`))}${tc(i ? '<w:p/>' : merge, props)}</w:tr>`;
+		const rowProps = rowBoundary
+			? '<w:trPr><w:cantSplit/><w:trHeight w:val="360" w:hRule="atLeast"/></w:trPr>'
+			: '';
+		return `<w:tr>${rowProps}${tc(p(`Row ${i + 1}`))}${tc(i ? '<w:p/>' : merge, props)}</w:tr>`;
 	}).join('');
+	return layoutTableFragments(fillers, rows);
+}
+
+async function layoutTableFragments(fillers: string, rows: string): Promise<LayoutTableBox[]> {
 	const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
 		.map((edge) => `<w:${edge} w:val="single" w:sz="4"/>`)
 		.join('');
@@ -41,6 +55,35 @@ async function tables(align: 'top' | 'center'): Promise<LayoutTableBox[]> {
 		),
 	);
 }
+
+function widowTable(widow: boolean): Promise<LayoutTableBox[]> {
+	const exact = (runText: string, line: number) =>
+		`<w:p><w:pPr><w:widowControl w:val="${widow ? 1 : 0}"/><w:spacing w:before="0" w:after="0" w:line="${line}" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="24"/></w:rPr>${runText}</w:r></w:p>`;
+	const fillers = exact('<w:t>Before</w:t>', 12238);
+	const merge = exact(
+		Array.from({ length: 6 }, (_, i) => `<w:t>Merged line ${i + 1}</w:t>`).join('<w:br/>'),
+		300,
+	);
+	const rows = Array.from({ length: 7 }, (_, i) => {
+		const vMerge = i ? '<w:vMerge/>' : '<w:vMerge w:val="restart"/>';
+		return `<w:tr>${tc(exact(`<w:t>Anchor ${i + 1}</w:t>`, 380))}${tc(i ? '<w:p/>' : merge, `${vMerge}<w:vAlign w:val="center"/>`)}</w:tr>`;
+	}).join('');
+	return layoutTableFragments(fillers, rows);
+}
+
+const placedLines = (table: LayoutTableBox) =>
+	table.rows
+		.flatMap((row) =>
+			(row.cells[1] ?? []).flatMap((box) =>
+				box.lines.map((line) =>
+					line.fragments
+						.map((fragment) => fragment.text)
+						.join('')
+						.trim(),
+				),
+			),
+		)
+		.filter(Boolean);
 
 describe('a vertically centred merge whose last row overflows the page (#801)', () => {
 	it('starts the overflowing merge at the same top as top-aligned text', async () => {
@@ -65,5 +108,37 @@ describe('a vertically centred merge whose last row overflows the page (#801)', 
 		expect(
 			first.cells[1]![0]!.yPx + cellVerticalOffset(first.geometry![1]!, first.heightPx),
 		).toBeCloseTo(topFirst.cells[1]![0]!.yPx, 5);
+	});
+
+	it('top-aligns the carried text after a break between merged rows', async () => {
+		const centred = await tables('center', 'row-boundary');
+		const top = await tables('top', 'row-boundary');
+		expect(centred).toHaveLength(2);
+		expect(top).toHaveLength(2);
+		const first = centred[0]!.rows[0]!;
+		expect(cellVerticalOffset(first.geometry![1]!, first.heightPx)).toBeGreaterThan(0);
+		const continuation = centred[1]!.rows[0]!;
+		const topContinuation = top[1]!.rows[0]!;
+		expect(continuation.geometry![1]!.mergeRows).toBeGreaterThan(1);
+		expect(continuation.cells[1]!.length).toBeGreaterThan(0);
+		expect(continuation.cells[1]).toEqual(topContinuation.cells[1]);
+		expect(cellVerticalOffset(continuation.geometry![1]!, continuation.heightPx)).toBe(0);
+	});
+
+	it('keeps two carried lines from a six-line paragraph with widow control enabled', async () => {
+		// Native Word 16 mode 15: four anchor rows on page one in both cases,
+		// but with widow control it moves an extra line of the merged paragraph.
+		const enabled = await widowTable(true);
+		const disabled = await widowTable(false);
+		for (const fragments of [enabled, disabled]) {
+			expect(fragments.map((table) => table.rows.length)).toEqual([4, 3]);
+			expect(fragments.flatMap(placedLines)).toEqual(
+				Array.from({ length: 6 }, (_, i) => `Merged line ${i + 1}`),
+			);
+		}
+		expect(enabled.map((table) => placedLines(table).length)).toEqual([4, 2]);
+		expect(disabled.map((table) => placedLines(table).length)).toEqual([5, 1]);
+		const row = enabled[0]!.rows[0]!;
+		expect(cellVerticalOffset(row.geometry![1]!, row.heightPx)).toBeGreaterThan(0);
 	});
 });

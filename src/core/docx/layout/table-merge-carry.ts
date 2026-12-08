@@ -2,6 +2,7 @@ import { cellContentBottom } from './table-content';
 import type { LayoutCellGeometry, LayoutParagraphBox, LayoutTableRowBox } from './result';
 import type { RowLayout } from './table-layout';
 import { splitCellAtHeight } from './table-row-split';
+import { paragraphWidowCut } from './table-widow-cuts';
 
 /** The text of a vertical merge that did not fit above a page or column break. */
 export interface MergeCarry {
@@ -25,7 +26,11 @@ const sameColumn = (geometry: LayoutCellGeometry, xPx: number) =>
  * merge in the fragment at its last row there and returns the text that continues.
  * `rowContinues` says the fragment's last row split.
  */
-export function cutMergedText(rows: LayoutTableRowBox[], rowContinues: boolean): MergeCarry[] {
+export function cutMergedText(
+	rows: LayoutTableRowBox[],
+	rowContinues: boolean,
+	widowParagraphs: ReadonlySet<string>,
+): MergeCarry[] {
 	const carries: MergeCarry[] = [];
 	rows.forEach((row, index) => {
 		if (row.repeated) return;
@@ -44,7 +49,14 @@ export function cutMergedText(rows: LayoutTableRowBox[], rowContinues: boolean):
 					edge.borders = { ...edge.borders, bottom: edge.mergeEdges.bottom };
 			}
 			if (!boxes?.length) return;
-			const { before, after } = splitCellAtHeight(boxes, last.yPx + last.heightPx - row.yPx, 0);
+			const cut = last.yPx + last.heightPx - row.yPx;
+			let paragraphCuts: Map<string, number> | undefined;
+			for (const box of boxes) {
+				if (!widowParagraphs.has(box.blockId)) continue;
+				const widowCut = paragraphWidowCut(box, cut);
+				if (widowCut !== undefined) (paragraphCuts ??= new Map()).set(box.blockId, widowCut);
+			}
+			const { before, after } = splitCellAtHeight(boxes, cut, 0, paragraphCuts);
 			if (!after.length) return;
 			row.cells[cellIndex] = before;
 			geometry.contentHeightPx = cellContentBottom(before, 0);
@@ -85,7 +97,13 @@ export function placeMergeCarry(
 			const boxes = carry.boxes.map((box) => ({ ...box, yPx: box.yPx + carry.topPx }));
 			const bottom = cellContentBottom(boxes, layout.cellPadding?.[index]?.bottom ?? 0);
 			cells[index] = boxes;
-			const { mergeRows: _rows, mergeContinuation: _continuation, ...cell } = geometry[index]!;
+			const {
+				mergeRows: _rows,
+				mergeContinuation: _continuation,
+				// A vertical merge's continuation starts at the top, like a split row's tail.
+				verticalAlign: _align,
+				...cell
+			} = geometry[index]!;
 			geometry[index] = {
 				...cell,
 				...(cell.mergeEdges?.top ? { borders: { ...cell.borders, top: cell.mergeEdges.top } } : {}),
