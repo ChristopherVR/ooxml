@@ -20,6 +20,7 @@ import type { PptxSlide, PptxData } from '../core/types/presentation';
 import type { TextSegment, TextStyle } from '../core/types/text';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
 import { wrapSvgBackgroundImage, wrapSvgImageCrop } from './svg-image-crop';
+import { svgBackgroundTilePattern } from './svg-background-tile';
 import { buildImageEffectsFilter, splitImageEffectsOpacity } from './svg-image-effects';
 import { svgBulletSegments } from './svg-bullet-markers';
 import { svgScriptSegments } from './svg-script-fonts';
@@ -72,6 +73,8 @@ export interface SvgExportOptions {
 	defaultFontFamily?: string;
 	/** Omit the slide background for a transparent Zoom preview. */
 	transparentBackground?: boolean;
+	/** The PDF writer places background picture tiles separately. */
+	backgroundPictureTiling?: boolean;
 	/** Default font size in CSS pixels when the element does not specify one. */
 	defaultFontSize?: number;
 	/** Optional host font metrics. Headless exports fall back to measured font tables. */
@@ -1374,6 +1377,7 @@ function renderBackground(
 	width: number,
 	height: number,
 	ctx: RenderContext,
+	tilePictures: boolean,
 ): string {
 	const backgroundImage = slide.backgroundImage;
 	if (backgroundImage) {
@@ -1385,7 +1389,14 @@ function renderBackground(
 				opacity: splitImageEffectsOpacity(properties?.imageEffects).opacity,
 				preserveAspectRatio: stretch ? 'none' : 'xMidYMid slice',
 			})} href="${escXml(backgroundImage)}" />`;
-		const image = wrapSvgBackgroundImage({ ...properties, width, height }, render);
+		const frame = { ...properties, width, height };
+		const id = `background_tile_${ctx.slideIndex}`;
+		const pattern = tilePictures && svgBackgroundTilePattern(id, frame, backgroundImage, render);
+		if (pattern) {
+			ctx.defs.push(pattern);
+			return `<rect${attrs({ width, height, fill: '#FFFFFF' })} /><rect${attrs({ width, height, fill: `url(#${id})` })} />`;
+		}
+		const image = wrapSvgBackgroundImage(frame, render);
 		return `<rect${attrs({ width, height, fill: '#FFFFFF' })} />${image}`;
 	}
 
@@ -1454,7 +1465,9 @@ export class SvgExporter {
 
 		const bodyParts: string[] = [];
 		if (!options?.transparentBackground)
-			bodyParts.push(renderBackground(slide, width, height, ctx));
+			bodyParts.push(
+				renderBackground(slide, width, height, ctx, options?.backgroundPictureTiling !== false),
+			);
 
 		for (const el of slide.elements) {
 			bodyParts.push(renderElement(el, defaults, ctx));

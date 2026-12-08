@@ -36,6 +36,41 @@ function exportImage(overrides: Partial<ImagePptxElement | PicturePptxElement> =
 	);
 }
 
+async function savedPictureBackground(placement: string, crop = false) {
+	const seed = await PresentationBuilder.create();
+	seed.data.slides.push(seed.createSlide('Blank').build());
+	const zip = await JSZip.loadAsync(await seed.handler.save(seed.data.slides));
+	const path = 'ppt/slides/slide1.xml';
+	const relsPath = 'ppt/slides/_rels/slide1.xml.rels';
+	const slide = await must(zip.file(path)).async('string');
+	const rels = await must(zip.file(relsPath)).async('string');
+	const types = await must(zip.file('[Content_Types].xml')).async('string');
+	const background =
+		'<p:bg><p:bgPr><a:blipFill><a:blip r:embed="rIdTestBackground"><a:alphaModFix amt="60000"/></a:blip>' +
+		`${crop ? '<a:srcRect r="50000"/>' : ''}${placement}</a:blipFill></p:bgPr></p:bg>`;
+	const withoutBackground = slide.replace(/<p:bg>[\s\S]*?<\/p:bg>/u, '');
+	zip.file(path, withoutBackground.replace(/<p:cSld([^>]*)>/u, `<p:cSld$1>${background}`));
+	zip.file(
+		relsPath,
+		rels.replace(
+			'</Relationships>',
+			'<Relationship Id="rIdTestBackground" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/test-background.png"/></Relationships>',
+		),
+	);
+	if (!types.includes('Extension="png"')) {
+		zip.file(
+			'[Content_Types].xml',
+			types.replace('</Types>', '<Default Extension="png" ContentType="image/png"/></Types>'),
+		);
+	}
+	zip.file(
+		'ppt/media/test-background.png',
+		encodePng(3, 1, Uint8Array.of(255, 0, 0, 0, 255, 0, 0, 0, 255)),
+	);
+
+	return zip.generateAsync({ type: 'uint8array' });
+}
+
 describe('SVG picture source crop', () => {
 	it.each(['image', 'picture'] as const)('clips the source for a %s element', (type) => {
 		const svg = exportImage({ type, cropRight: 0.5 });
@@ -138,39 +173,8 @@ describe('SVG picture source crop', () => {
 	])(
 		'maps authored background source and destination bounds in public SVG output ($fill $crop $stretch)',
 		async ({ fill, crop, left, top, w, h, stretch }) => {
-			const seed = await PresentationBuilder.create();
-			seed.data.slides.push(seed.createSlide('Blank').build());
-			const zip = await JSZip.loadAsync(await seed.handler.save(seed.data.slides));
-			const path = 'ppt/slides/slide1.xml';
-			const relsPath = 'ppt/slides/_rels/slide1.xml.rels';
-			const slide = await must(zip.file(path)).async('string');
-			const rels = await must(zip.file(relsPath)).async('string');
-			const types = await must(zip.file('[Content_Types].xml')).async('string');
 			const placement = stretch ? `<a:stretch><a:fillRect${fill}/></a:stretch>` : '';
-			const background =
-				'<p:bg><p:bgPr><a:blipFill><a:blip r:embed="rIdTestBackground"><a:alphaModFix amt="60000"/></a:blip>' +
-				`${crop ? '<a:srcRect r="50000"/>' : ''}${placement}</a:blipFill></p:bgPr></p:bg>`;
-			const withoutBackground = slide.replace(/<p:bg>[\s\S]*?<\/p:bg>/u, '');
-			zip.file(path, withoutBackground.replace(/<p:cSld([^>]*)>/u, `<p:cSld$1>${background}`));
-			zip.file(
-				relsPath,
-				rels.replace(
-					'</Relationships>',
-					'<Relationship Id="rIdTestBackground" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/test-background.png"/></Relationships>',
-				),
-			);
-			if (!types.includes('Extension="png"')) {
-				zip.file(
-					'[Content_Types].xml',
-					types.replace('</Types>', '<Default Extension="png" ContentType="image/png"/></Types>'),
-				);
-			}
-			zip.file(
-				'ppt/media/test-background.png',
-				encodePng(3, 1, Uint8Array.of(255, 0, 0, 0, 255, 0, 0, 0, 255)),
-			);
-
-			const { svgs } = await handleExportSvg(await zip.generateAsync({ type: 'uint8array' }));
+			const { svgs } = await handleExportSvg(await savedPictureBackground(placement, crop));
 			expect(svgs).toHaveLength(1);
 			const svg = at(svgs, 0);
 			const [size] = svg.matchAll(/<svg[^>]*viewBox="0 0 ([\d.]+) ([\d.]+)"/gu);
@@ -187,6 +191,28 @@ describe('SVG picture source crop', () => {
 			expect(svg).toContain(
 				`opacity="0.6" preserveAspectRatio="${stretch ? 'none' : 'xMidYMid slice'}" href="data:image/png;base64,`,
 			);
+		},
+	);
+
+	it.each([false, true])(
+		'repeats and mirrors a picture background through the CLI (cropped: %s)',
+		async (crop) => {
+			const deck = await savedPictureBackground(
+				'<a:tile sx="200000" sy="300000" tx="19050" ty="9525" algn="br" flip="xy"/>',
+				crop,
+			);
+			const { svgs } = await handleExportSvg(deck);
+			const svg = at(svgs, 0);
+			const [size] = svg.matchAll(/<svg[^>]*viewBox="0 0 ([\d.]+) ([\d.]+)"/gu);
+			const [, width, height] = must(size);
+			expect(svg).toContain(
+				`x="${Number(width) - 4}" y="${Number(height) - 2}" width="12" height="6" patternUnits="userSpaceOnUse"`,
+			);
+			expect(svg).toContain('translate(12 0) scale(-1 1)');
+			expect(svg).toContain('translate(0 6) scale(1 -1)');
+			expect(svg).toContain('translate(12 6) scale(-1 -1)');
+			expect(svg).toContain('<image width="6" height="3" opacity="0.6" preserveAspectRatio="none"');
+			if (crop) expect(svg).toContain('viewBox="0 0 3 3"');
 		},
 	);
 });

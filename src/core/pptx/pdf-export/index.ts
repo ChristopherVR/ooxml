@@ -197,6 +197,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 			const svg = await parseSvgMarkup(
 				SvgExporter.exportSlide(styled ?? prepared, data.width, data.height, {
 					...(tiles?.length && { transparentBackground: true }),
+					backgroundPictureTiling: false,
 					...(data.theme?.fontScheme?.minorFont?.latin && {
 						defaultFontFamily: data.theme.fontScheme.minorFont.latin,
 					}),

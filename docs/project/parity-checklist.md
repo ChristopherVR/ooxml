@@ -3104,7 +3104,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       no warp, fewer effects); server output does not share the editor's paint. Stretched slide picture
       backgrounds honour `a:srcRect` and signed destination `a:fillRect` bounds in SVG, including an
       explicit full-slide stretch with no insets or crop. Transparency is preserved. The CLI embeds
-      package-local background bytes; tiled backgrounds remain open.
+      package-local background bytes. Tiled PNG, JPEG and GIF slide backgrounds repeat with authored
+      scale, alignment, offsets, flips and source crop at 96 dpi. Other image formats retain the
+      fallback. PowerPoint 16 PNG and headless Chromium SVG rasterizations matched solid interior
+      probes on scaled, offset, mirrored PNG test slides, with and without a source crop.
 - [ ] **P2** Automation is element-level MCP tools only: no Office.js-shaped object model
       (`RequestContext`/`load`/`sync`, text ranges, table borders and margins, adjustments, custom
       XML) for add-in style scripts.
