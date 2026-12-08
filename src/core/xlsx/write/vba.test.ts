@@ -187,3 +187,22 @@ describe('Excel template saves', () => {
 		expect(xlsxSaveExtension(workbook)).toBe('xlsx');
 	});
 });
+
+it.each([false, true])(
+	'converts workbook and template kind without changing VBA trust (%s)',
+	async (macroEnabled) => {
+		const source = await loadXlsx(macroEnabled ? await withProject() : plainBytes());
+		const options = { packageKind: 'template' } as const;
+		expect(xlsxSaveExtension(source, options)).toBe(macroEnabled ? 'xltm' : 'xltx');
+		const template = await loadXlsx(await saveXlsx(source, options));
+		expect(template.format).toBe(macroEnabled ? 'xltm' : 'xltx');
+		expect(workbookVbaProject(template)).toEqual(macroEnabled ? SYNTHETIC_PROJECT : undefined);
+
+		const reverse = { packageKind: 'workbook' } as const;
+		expect(xlsxSaveExtension(template, reverse)).toBe(macroEnabled ? 'xlsm' : 'xlsx');
+		const workbook = await loadXlsx(await saveXlsx(template, reverse));
+		expect(workbook.format).toBe(macroEnabled ? 'xlsm' : 'xlsx');
+		expect(workbookVbaProject(workbook)).toEqual(macroEnabled ? SYNTHETIC_PROJECT : undefined);
+		expect(source.format).toBe(macroEnabled ? 'xlsm' : 'xlsx');
+	},
+);

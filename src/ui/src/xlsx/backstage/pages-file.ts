@@ -70,13 +70,16 @@ export function renderSaveAs(page: PageContext): void {
 		xltm: 'Excel Macro-Enabled Template (*.xltm)',
 		xlsx: 'Excel Workbook (*.xlsx)',
 	} as const;
-	// The workbook's own format first, then the other workbook format, then CSV.
-	const workbookFormats = [
+	// Preserve the source first. Offer conversion without adding or silently discarding VBA.
+	const macro = workbookExtension === 'xlsm' || workbookExtension === 'xltm';
+	const workbookFormats = new Set<keyof typeof labels>([
 		workbookExtension,
-		workbookExtension === 'ods' ? 'xlsx' : 'ods',
-	] as const;
+		macro ? 'xlsm' : 'xlsx',
+		macro ? 'xltm' : 'xltx',
+		'ods',
+	]);
 	format.append(
-		...workbookFormats.map((extension) => new Option(t(labels[extension]), extension)),
+		...[...workbookFormats].map((extension) => new Option(t(labels[extension]), extension)),
 		new Option(t('CSV UTF-8 (Comma delimited) (*.csv), current sheet only'), 'csv'),
 	);
 	const save = () => {

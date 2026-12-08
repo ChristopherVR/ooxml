@@ -7,9 +7,16 @@ export function workbookVbaProject(workbook: Workbook): Uint8Array | undefined {
 	return name ? workbook.source?.parts.get(name) : undefined;
 }
 
-/** Chooses the package extension without changing the workbook or template kind. */
-export function xlsxPackageExtension(workbook: Workbook, macroEnabled: boolean) {
-	if (workbook.format === 'xltx' || workbook.format === 'xltm')
+/** Resolves the target package family separately from whether it can carry macros. */
+export function xlsxPackageExtension(
+	workbook: Workbook,
+	macroEnabled: boolean,
+	packageKind?: SaveXlsxOptions['packageKind'],
+) {
+	if (
+		packageKind === 'template' ||
+		(packageKind === undefined && (workbook.format === 'xltx' || workbook.format === 'xltm'))
+	)
 		return macroEnabled ? 'xltm' : 'xltx';
 	return macroEnabled ? 'xlsm' : 'xlsx';
 }
@@ -21,5 +28,9 @@ export function xlsxSaveExtension(
 ): ReturnType<typeof xlsxPackageExtension> {
 	const vba = workbook.vba;
 	const project = options.vbaProject === undefined ? vba?.trusted === true : !!options.vbaProject;
-	return xlsxPackageExtension(workbook, project || (vba?.macroEnabled === true && vba.macroSheets));
+	return xlsxPackageExtension(
+		workbook,
+		project || (vba?.macroEnabled === true && vba.macroSheets),
+		options.packageKind,
+	);
 }

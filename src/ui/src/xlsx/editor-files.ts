@@ -8,7 +8,7 @@ import {
 	type CloudOpenedFile,
 	type DocumentSaveReason,
 } from 'ooxml-core/embedding';
-import { createWorkbook, saveXlsx, type Workbook } from 'ooxml-core/xlsx';
+import { createWorkbook, saveXlsx, type SaveXlsxOptions, type Workbook } from 'ooxml-core/xlsx';
 import { contentNotes, createTemplateWorkbook, formatNotes, type TemplateId } from './backstage';
 import type { EditorCore } from './editor-core';
 import { DEFAULT_FILE_NAME } from './editor-attributes';
@@ -17,9 +17,11 @@ import {
 	announceFileCommand,
 	blobFor,
 	downloadBytes,
+	extensionOf,
 	pickFile,
 	saveExtension,
 	withExtension,
+	workbookMime,
 } from './file-commands';
 import { sheetBaseName } from 'ooxml-core/xlsx/ui';
 import { confirmDialog } from '../dialog/message-dialogs';
@@ -240,6 +242,7 @@ export function templateInto(core: EditorCore, id: TemplateId, chrome?: FileChro
 export async function saveBytes(
 	core: EditorCore,
 	format: 'xlsx' | 'csv' | 'ods' = 'xlsx',
+	packageKind?: SaveXlsxOptions['packageKind'],
 ): Promise<Uint8Array> {
 	if (!core.workbook) throw new Error('No workbook is open');
 	const grid = core.ctx.grid();
@@ -248,7 +251,9 @@ export async function saveBytes(
 	// A plain package is written by the main entry; the format loader (CSV, password) loads on use.
 	if (format === 'xlsx') {
 		const password = core.savePassword;
-		const bytes = await core.vba.save(await saveXlsx(core.workbook));
+		const bytes = await core.vba.save(
+			await saveXlsx(core.workbook, packageKind ? { packageKind } : {}),
+		);
 		if (password === undefined) return bytes;
 		const { encryptOoxmlPackage } = await import('ooxml-core/crypto');
 		return encryptOoxmlPackage(bytes, password);
@@ -282,9 +287,21 @@ export async function saveBlob(core: EditorCore): Promise<Blob> {
 	return blobFor(bytes, withExtension(core.fileName, savedExtension(core, format)));
 }
 
-export const savedExtension = (core: EditorCore, format: 'xlsx' | 'ods'): string =>
-	(format === 'xlsx' ? core.vba.savedExtension : undefined) ??
-	saveExtension(core.fileName, core.workbook);
+export const savedExtension = (
+	core: EditorCore,
+	format: 'xlsx' | 'ods',
+	packageKind?: SaveXlsxOptions['packageKind'],
+): string =>
+	format === 'ods'
+		? 'ods'
+		: (core.vba.savedExtension ?? saveExtension('', core.workbook, packageKind));
+
+function saveAsPackageKind(fileName: string): SaveXlsxOptions['packageKind'] {
+	const extension = extensionOf(fileName);
+	if (extension === 'xltx' || extension === 'xltm') return 'template';
+	if (extension === 'xlsx' || extension === 'xlsm') return 'workbook';
+	return undefined;
+}
 
 /** Editors with a save pending; a Save or Save As meanwhile is ignored, not queued. */
 const saving = new WeakSet<EditorCore>();
@@ -301,10 +318,14 @@ async function saveDownload(
 	core: EditorCore,
 	chrome?: FileChrome,
 	reason: DocumentSaveReason = 'save',
+	requestedName = core.fileName,
 ): Promise<void> {
 	const acknowledge = core.recovery?.saveAcknowledgement();
-	const source = core.workbook?.format;
-	let name = withExtension(core.fileName, saveExtension(core.fileName, core.workbook));
+	const workbook = core.workbook;
+	const source = workbook?.format;
+	const packageKind = reason === 'saveAs' ? saveAsPackageKind(requestedName) : undefined;
+	const format = saveFormat(requestedName);
+	let name = withExtension(requestedName, saveExtension(requestedName, workbook, packageKind));
 	// A host that removed Save (`save: false`) never gets `storage.save`: Save As then downloads.
 	const storage = core.customization.commands.has('file.save')
 		? undefined
@@ -314,12 +335,13 @@ async function saveDownload(
 	saving.add(core);
 	chrome?.setSaveState('saving');
 	try {
-		const bytes = await saveBytes(core, saveFormat(name));
-		name = withExtension(name, savedExtension(core, saveFormat(name)));
+		const bytes = await saveBytes(core, format, packageKind);
+		const extension = savedExtension(core, format, packageKind);
+		name = withExtension(name, extension);
 		core.host.addEventListener('workbook-change', changed);
 		if (storage)
 			name = await saveToStorage(storage, bytes, {
-				...documentSaveMeta(name, reason),
+				...documentSaveMeta(name, reason, workbookMime(name)),
 				onProgress: (progress) =>
 					chrome?.setSaveState(
 						'saving',
@@ -327,6 +349,13 @@ async function saveDownload(
 					),
 			});
 		else downloadBytes(core.host.ownerDocument, bytes, name);
+		if (
+			core.workbook === workbook &&
+			workbook &&
+			packageKind &&
+			(extension === 'xlsx' || extension === 'xlsm' || extension === 'xltx' || extension === 'xltm')
+		)
+			workbook.format = extension;
 	} catch (error) {
 		chrome?.setSaveState('dirty');
 		throw error;
@@ -334,6 +363,7 @@ async function saveDownload(
 		core.host.removeEventListener('workbook-change', changed);
 		saving.delete(core);
 	}
+	if (core.workbook !== workbook) return;
 	if (name !== core.fileName) {
 		core.fileName = name;
 		chrome?.fileNameChanged();
@@ -423,15 +453,13 @@ export async function runFileCommand(
 			case 'saveAs': {
 				const name = (fileName ?? '').trim();
 				if (!name) return options.openBackstage?.('saveAs');
-				core.fileName = withExtension(name, saveExtension(name, core.workbook));
-				chrome?.fileNameChanged();
-				return await saveDownload(core, chrome, 'saveAs');
+				return await saveDownload(core, chrome, 'saveAs', name);
 			}
 			case 'export':
 				return downloadBytes(
 					core.host.ownerDocument,
 					await saveBytes(core, 'xlsx'),
-					withExtension(fileName ?? core.fileName, core.vba.savedExtension ?? 'xlsx'),
+					withExtension(fileName ?? core.fileName, savedExtension(core, 'xlsx')),
 				);
 			case 'exportCsv': {
 				const name = withExtension(fileName ?? core.fileName, 'csv');

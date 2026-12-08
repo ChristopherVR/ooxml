@@ -4,7 +4,7 @@
  * editor runs a browser-only default (file picker, download, print).
  */
 import { fileCommandDetail } from 'ooxml-core/embedding';
-import { xlsxSaveExtension, type Workbook } from 'ooxml-core/xlsx';
+import { xlsxSaveExtension, type SaveXlsxOptions, type Workbook } from 'ooxml-core/xlsx';
 import { emit, type FileCommand } from './events';
 
 export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -48,14 +48,17 @@ export function withExtension(fileName: string, extension: string): string {
 export function saveExtension(
 	fileName: string,
 	workbook: Workbook | undefined,
+	packageKind?: SaveXlsxOptions['packageKind'],
 ): ReturnType<typeof xlsxSaveExtension> | 'ods' {
 	const extension = extensionOf(fileName);
 	if (extension === 'ods' || extension === 'fods') return 'ods';
-	return workbook ? xlsxSaveExtension(workbook) : 'xlsx';
+	return workbook ? xlsxSaveExtension(workbook, packageKind ? { packageKind } : {}) : 'xlsx';
 }
 
+export const workbookMime = (fileName: string): string => TYPES[extensionOf(fileName)] ?? XLSX_TYPE;
+
 export function blobFor(bytes: Uint8Array, fileName: string): Blob {
-	return new Blob([new Uint8Array(bytes)], { type: TYPES[extensionOf(fileName)] ?? XLSX_TYPE });
+	return new Blob([new Uint8Array(bytes)], { type: workbookMime(fileName) });
 }
 
 /** Starts a browser download of `bytes` named `fileName`. */

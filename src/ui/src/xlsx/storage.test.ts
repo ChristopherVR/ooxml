@@ -151,3 +151,58 @@ describe('<xlsx-editor> host-owned storage', () => {
 		expect(core.workbook).toBe(before);
 	});
 });
+
+it('Save As converts an ordinary workbook into a template and back', async () => {
+	const { core } = shellFixture();
+	const { storage, saves } = recording();
+	core.storage = storage;
+	core.ctx.session()!.setCellInput(0, 0, 0, 'Template content');
+	await runFileCommand(core, 'saveAs', 'Budget.xltx');
+	const [templateBytes, templateMeta] = saves[0]!;
+	expect(templateMeta).toMatchObject({
+		fileName: 'Budget.xltx',
+		mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.template',
+		reason: 'saveAs',
+	});
+	const template = await loadWorkbook(templateBytes);
+	expect(template.format).toBe('xltx');
+	expect(template.sheets[0]?.rows.get(0)?.get(0)?.value).toBe('Template content');
+	expect(core.fileName).toBe('Budget.xltx');
+	expect(core.workbook?.format).toBe('xltx');
+
+	await runFileCommand(core, 'save', undefined);
+	expect((await loadWorkbook(saves[1]![0])).format).toBe('xltx');
+
+	await runFileCommand(core, 'saveAs', 'Working copy.xlsx');
+	expect((await loadWorkbook(saves[2]![0])).format).toBe('xlsx');
+	expect(saves[2]![1].fileName).toBe('Working copy.xlsx');
+	expect(core.workbook?.format).toBe('xlsx');
+});
+
+it('does not change the open workbook kind or name when template conversion fails', async () => {
+	const { core } = shellFixture();
+	const original = core.workbook?.format;
+	core.storage = {
+		save: async () => {
+			throw new Error('offline');
+		},
+	};
+	core.dirty.set(true);
+	await runFileCommand(core, 'saveAs', 'Budget.xltx');
+	expect(core.fileName).toBe('Book1.xlsx');
+	expect(core.workbook?.format).toBe(original);
+	expect(core.dirty.dirty).toBe(true);
+});
+
+it('downloads an exported template with its actual saved extension', async () => {
+	const { core } = shellFixture();
+	const { storage } = recording();
+	core.storage = storage;
+	await runFileCommand(core, 'saveAs', 'Budget.xltx');
+	const download = vi.spyOn(fileCommands, 'downloadBytes').mockImplementation(() => {});
+	await runFileCommand(core, 'export', 'Budget copy.xlsx');
+	expect(download).toHaveBeenCalledTimes(1);
+	const [, bytes, name] = download.mock.calls[0]!;
+	expect(name).toBe('Budget copy.xltx');
+	expect((await loadWorkbook(bytes)).format).toBe('xltx');
+});

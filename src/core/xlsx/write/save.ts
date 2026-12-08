@@ -83,6 +83,8 @@ const ROOT_REGENERATED = new Set<string>([
 ]);
 
 export interface SaveXlsxOptions {
+	/** Choose the workbook or template family without changing the VBA policy. Defaults to the source family. */
+	packageKind?: 'workbook' | 'template';
 	/**
 	 * Replaces (bytes), adds (bytes, to a workbook without a project) or removes (`null`) the VBA
 	 * project. Bytes make the file macro-enabled (`.xlsm` or `.xltm`) and drop its signatures, which
@@ -290,7 +292,7 @@ export async function saveXlsx(
 			),
 			rels,
 		),
-		WORKBOOK_CONTENT_TYPE[xlsxPackageExtension(workbook, keptVba)],
+		WORKBOOK_CONTENT_TYPE[xlsxPackageExtension(workbook, keptVba, options.packageKind)],
 	);
 	writer.rels(bookPart, rels);
 	edited?.writeEditedLinks(writer, workbook, source);
