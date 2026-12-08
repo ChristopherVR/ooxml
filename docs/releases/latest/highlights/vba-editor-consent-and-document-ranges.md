@@ -1,6 +1,6 @@
 ---
 title: Enable and run macros from the VBA editor
-product: suite
+product: vba
 date: 2026-12-07
 ---
 

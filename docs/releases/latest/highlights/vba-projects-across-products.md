@@ -1,6 +1,6 @@
 ---
 title: Replace, add or remove the VBA project of Office files
-product: suite
+product: vba
 date: 2026-12-06
 ---
 

@@ -11,7 +11,7 @@
  *
  *     ---
  *     title: Import email messages
- *     product: word            (word, excel, powerpoint, visio, teams or suite)
+ *     product: word            (word, excel, powerpoint, visio, teams, vba or suite)
  *     date: 2026-12-04
  *     ---
  *     A paragraph or two in the post's voice, then optionally a picture alone in a paragraph
@@ -45,6 +45,7 @@ export const RELEASE_NOTES_LINK = [
 
 /** Post chapters, in order: id, label, the edition's product and the changelog areas they take. */
 const CHAPTERS = [
+	{ id: 'vba-support', label: 'VBA support', product: 'office' },
 	{ id: 'word', label: 'Word', product: 'word' },
 	{ id: 'excel', label: 'Excel', product: 'excel' },
 	{ id: 'powerpoint', label: 'PowerPoint', product: 'powerpoint' },
@@ -52,7 +53,7 @@ const CHAPTERS = [
 	{ id: 'openteams', label: 'OpenTeams', product: 'teams' },
 	{ id: 'across-the-suite', label: 'Suite', product: 'office', heading: 'Across the suite' },
 ];
-const FRAGMENT_PRODUCT = { teams: 'openteams', suite: 'across-the-suite' };
+const FRAGMENT_PRODUCT = { teams: 'openteams', suite: 'across-the-suite', vba: 'vba-support' };
 /** Scopes of the core, UI and MCP changelogs that belong to one product's chapter. */
 const SCOPE_CHAPTER = {
 	docx: 'word',
@@ -60,6 +61,7 @@ const SCOPE_CHAPTER = {
 	pptx: 'powerpoint',
 	visio: 'visio',
 	teams: 'openteams',
+	vba: 'vba-support',
 };
 /** The changelog sections a chapter shows, with their headings there. */
 const KINDS = [
@@ -231,7 +233,7 @@ export function latestPostMarkdown(latest, { sincePost } = {}) {
 			const pkgs = [...group.packages].map((pkg) => `\`${pkg}\``).join(', ');
 			lines.push(`<a id="changes-${area}"></a>`, '<details>');
 			lines.push(
-				`<summary><strong>${AREA_LABELS[area] ?? area}</strong>${pkgs ? ` · ${pkgs}` : ''}</summary>`,
+				`<summary><strong>${AREA_LABELS[area] ?? area}</strong>${pkgs ? ` Â· ${pkgs}` : ''}</summary>`,
 				'',
 				bullets(items),
 				'',

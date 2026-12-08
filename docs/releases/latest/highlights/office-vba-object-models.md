@@ -1,6 +1,6 @@
 ---
 title: Run VBA in standalone PowerPoint and work with document content
-product: suite
+product: vba
 date: 2026-12-07
 ---
 

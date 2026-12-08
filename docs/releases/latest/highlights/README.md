@@ -27,7 +27,7 @@ _An Outlook message with two attachments._
 Learn more: [Email messages](../../../shared/email.md)
 ```
 
-- `product` is `word`, `excel`, `powerpoint`, `visio`, `teams` or `suite`; it picks the chapter.
+- `product` is `word`, `excel`, `powerpoint`, `visio`, `teams`, `vba` or `suite`; it picks the chapter.
 - `date` is the day the change lands on `main` (`YYYY-MM-DD`). A highlight dated on or before the
   newest crafted post (`docs/releases/<name>.md`) is left out, since that post covers it: fold it
   into the post and delete it when you write one.

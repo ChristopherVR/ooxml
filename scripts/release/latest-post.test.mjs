@@ -132,6 +132,16 @@ test('latestPostMarkdown writes product chapters, the complete lists and a match
 	);
 });
 
+test('VBA highlights lead the latest post and keep their screenshot', () => {
+	const note = parseFragment(
+		'---\ntitle: Run VBA\nproduct: vba\ndate: 2026-12-04\n---\n![VBA editor](latest/assets/vba-editor.webp)\n',
+	);
+	const latest = collectLatest([parseChangelog(CORE, core)], [note], '2026-12-03');
+	const { markdown, showcase } = latestPostMarkdown(latest);
+	assert.equal(showcase.sections[0].id, 'vba-support');
+	assert.match(markdown, /## VBA support\n\n### Run VBA\n\n!\[VBA editor\]/);
+});
+
 test('the latest post is built with its pictures and pinned first among the highlights', () => {
 	const root = mkdtempSync(join(tmpdir(), 'latest-post-'));
 	const out = mkdtempSync(join(tmpdir(), 'latest-out-'));

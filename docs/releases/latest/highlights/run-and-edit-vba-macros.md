@@ -1,6 +1,6 @@
 ---
 title: Run and edit VBA macros
-product: suite
+product: vba
 date: 2026-12-06
 ---
 
