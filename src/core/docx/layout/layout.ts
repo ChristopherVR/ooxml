@@ -62,6 +62,7 @@ function layoutDocumentWithAnchors(
 	input: LayoutDocumentInput,
 	measurer: TextMeasurer,
 	acceptFixedReservation?: () => void,
+	onExact?: () => void,
 ): LayoutResult {
 	const tables = input.sections.some((section) =>
 		section.blocks.some(
@@ -98,19 +99,23 @@ function layoutDocumentWithAnchors(
 	const frames = input.sections.some((section) =>
 		section.blocks.some((block) => block.kind === 'paragraph' && block.textFrame),
 	);
-	if (!pictures && !tables && !frames && !input.storyWrap) return result;
+	if (!pictures && !tables && !frames && !input.storyWrap) {
+		onExact?.();
+		return result;
+	}
 	// Wrapped pictures and floating tables take room from the text, which can move their anchors:
 	// lay out again around them until their positions settle (usually one extra pass).
 	let body = wrapExclusions(result.pages, flowedWraps);
 	let story = input.storyWrap?.(result.pages);
 	let exclusions = combinedExclusions(result.pages, body, story);
+	let exact = !exclusions.size;
 	let prevExclusions = EMPTY_EXCLUSIONS;
 	let passes = 3;
 	let settled = false;
 	let verifyingLastMigration = false;
 	let verifyFloatCycle: ReturnType<typeof verifyResolvedFloatCycle>;
 	let beforeReconciliation:
-		| { result: LayoutResult; story: StoryExclusions | undefined }
+		| { result: LayoutResult; story: StoryExclusions | undefined; firstStalePage: number }
 		| undefined;
 	let migrations: FloatAnchorMigrations | undefined;
 	for (let pass = 0; exclusions.size && pass < passes; pass++) {
@@ -156,6 +161,7 @@ function layoutDocumentWithAnchors(
 			break;
 		}
 		if (settled || sameExclusions(next, exclusions)) {
+			exact = !!onExact && fixedPictureReservation(exclusions, next);
 			beforeReconciliation = undefined;
 			break;
 		}
@@ -181,6 +187,7 @@ function layoutDocumentWithAnchors(
 			beforeReconciliation = {
 				result: { ...result, pages: result.pages.map((page) => ({ ...page })) },
 				story,
+				firstStalePage: firstChangedExclusionPage(exclusions, next),
 			};
 			passes += FLOAT_PAGE_RECONCILIATION_PASSES;
 			if (!acceptFixedReservation && !input.storyWrap && !frames && !tables) {
@@ -209,16 +216,96 @@ function layoutDocumentWithAnchors(
 			if (
 				verified &&
 				boundedAnchorPages(beforeReconciliation.result.pages, retry.pages, plan.firstPage)
-			)
+			) {
+				onExact?.();
 				return retry;
+			}
 		}
+		const independent =
+			!acceptFixedReservation &&
+			!onExact &&
+			!tables &&
+			!frames &&
+			independentSectionRetry(
+				input,
+				activeMeasurer,
+				beforeReconciliation.result,
+				beforeReconciliation.firstStalePage,
+			);
+		if (independent) return independent;
 		({ result, story } = beforeReconciliation);
 	}
+	if (exact) onExact?.();
 	const notes =
 		pictures || result.pages.some((page) => story?.(result.pages, page).length)
 			? [...result.approximations, FLOAT_WRAP_NOTE]
 			: result.approximations;
 	return { ...result, approximations: [...new Set(notes)] };
+}
+
+/** Exhausted global page-array retries can couple otherwise independent page-breaking sections. */
+function independentSectionRetry(
+	input: LayoutDocumentInput,
+	measurer: TextMeasurer,
+	baseline: LayoutResult,
+	firstStalePage: number,
+): LayoutResult | undefined {
+	if (
+		input.sections.length < 2 ||
+		input.storyMargins ||
+		input.storyWrap ||
+		input.pageNumberValues ||
+		input.sections.some(
+			(section, index) =>
+				(index > 0 && section.break !== 'nextPage') ||
+				(section.columns?.count ?? 1) !== 1 ||
+				(section.verticalAlign && section.verticalAlign !== 'top') ||
+				section.blocks.some(
+					(block) =>
+						block.kind !== 'paragraph' ||
+						Boolean(block.footnotes?.length) ||
+						block.floats?.some(
+							(float) => float.wrap !== 'topAndBottom' || float.relativeFromV !== 'margin',
+						),
+				),
+		)
+	)
+		return undefined;
+	const pages: LayoutPageBox[] = [];
+	const notes = new Set<string>();
+	for (const [sectionIndex, section] of input.sections.entries()) {
+		let exact = false;
+		const part = layoutDocumentWithAnchors(
+			{ ...input, blankPageBefore: undefined, sections: [section] },
+			measurer,
+			undefined,
+			() => {
+				exact = true;
+			},
+		);
+		if (!exact) return undefined;
+		if (input.blankPageBefore?.(pages, sectionIndex)) return undefined;
+		for (const page of part.pages)
+			pages.push({
+				...page,
+				index: pages.length,
+				sectionIndex,
+				...(page.sectionIndices && { sectionIndices: [sectionIndex] }),
+				columns: page.columns.map((column) =>
+					column.sectionIndex === undefined ? column : { ...column, sectionIndex },
+				),
+			});
+		for (const note of part.approximations) notes.add(note);
+	}
+	const expected = wrapExclusions(pages);
+	const flow = new WeakSet<LayoutFloatBox>();
+	positionFloats(input, pages, undefined, flow);
+	if (!fixedPictureReservation(expected, wrapExclusions(pages, flow))) return undefined;
+	// Independent local convergence adds at most one reservation per section. The old
+	// global approximation can underflow by a further page at each affected boundary.
+	if (!boundedAnchorPages(baseline.pages, pages, firstStalePage, input.sections.length * 2))
+		return undefined;
+	return { pages, approximations: [...notes] };
 }
 
 function combinedExclusions(

@@ -122,11 +122,12 @@ export function boundedAnchorPages(
 	base: readonly LayoutPageBox[],
 	retry: readonly LayoutPageBox[],
 	firstPage: number,
+	maxAdditionalPages = 1,
 ): boolean {
 	const vacant = (pages: readonly LayoutPageBox[]) =>
 		pages.filter((page) => !page.floats?.length && page.columns.every((c) => !c.blocks.length))
 			.length;
-	if (retry.length > base.length + 1 || vacant(retry) > vacant(base)) return false;
+	if (retry.length > base.length + maxAdditionalPages || vacant(retry) > vacant(base)) return false;
 	// The retry may not change any page before the first observed anchor migration. Compare
 	// each page on its own so a long, unaffected prefix never needs one large serialization.
 	for (const [i, page] of base.entries()) {

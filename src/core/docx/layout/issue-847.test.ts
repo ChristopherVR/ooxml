@@ -374,3 +374,40 @@ it.each([
 		expect(getAnchor()).toMatchObject({ pageBreakBefore: false });
 	},
 );
+it('keeps wrapping in sync across repeated independent picture sequences', () => {
+	const first = exhausted(true).sections[0]!;
+	const second = exhausted(false).sections[0]!;
+	const rename = (id: string) => 'second-' + id;
+	const input: LayoutDocumentInput = {
+		sections: [
+			first,
+			{
+				...second,
+				break: 'nextPage',
+				blocks: second.blocks.map((block) => ({ ...block, id: rename(block.id) })),
+			},
+		],
+	};
+	const result = layoutDocument(input, measurer);
+	expect(result.pages).toHaveLength(30);
+	expect(crossings(result)).toBe(0);
+	expect(result.pages.map((page) => page.sectionIndex)).toEqual([
+		...Array(14).fill(0),
+		...Array(16).fill(1),
+	]);
+	expect(
+		result.pages.every(
+			(page) => page.floats?.length || page.columns.some((column) => column.blocks.length),
+		),
+	).toBe(true);
+	expect(input.sections[0]?.blocks.find((block) => block.id === 'f9')).toMatchObject({
+		pageBreakBefore: false,
+	});
+	expect(input.sections[1]?.blocks.find((block) => block.id === 'second-f6')).toMatchObject({
+		pageBreakBefore: false,
+	});
+	const incremental = layoutDocumentIncremental(input, measurer, {});
+	const occupancy = (output: typeof result) =>
+		output.pages.map((page) => page.floats?.map((float) => float.blockId) ?? []);
+	expect(occupancy(result)).toEqual(occupancy(incremental));
+});
