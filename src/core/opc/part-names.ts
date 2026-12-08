@@ -6,27 +6,12 @@
  * `/a%20b.xml`, never `/a b.xml`.
  */
 
+import { asciiLowerCase } from './ascii-lower-case';
+
+export { asciiLowerCase };
+
 /** The ZIP item holding the Media Types stream. It is not a part. */
 export const MEDIA_TYPES_ITEM = '[Content_Types].xml';
-
-/** Maps A-Z only. `toLowerCase` also folds non-ASCII letters, which OPC keeps distinct. */
-export function asciiLowerCase(value: string): string {
-	let firstUpper = -1;
-	for (let i = 0; i < value.length; i++) {
-		const code = value.charCodeAt(i);
-		if (code >= 65 && code <= 90) {
-			firstUpper = i;
-			break;
-		}
-	}
-	if (firstUpper < 0) return value;
-	let out = value.slice(0, firstUpper);
-	for (let i = firstUpper; i < value.length; i++) {
-		const code = value.charCodeAt(i);
-		out += code >= 65 && code <= 90 ? String.fromCharCode(code + 32) : value.charAt(i);
-	}
-	return out;
-}
 
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 
