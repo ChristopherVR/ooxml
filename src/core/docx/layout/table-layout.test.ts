@@ -95,6 +95,36 @@ describe('layoutRow', () => {
 		// Word 16 centres the first cell's 20 px line and 20 px space after in the first fragment.
 		expect(splitRowAtHeight(row, 50).before.geometry[0]!.contentHeightPx).toBe(40);
 	});
+	it('keeps an exactly fitting cell before a split despite fractional border padding', () => {
+		const border = 2 / 3;
+		const row = layoutRow(
+			{
+				cells: [
+					{
+						verticalAlign: 'center',
+						padding: { top: border, right: 0, bottom: border, left: 0 },
+						paragraphs: [{ ...cellParagraph('a', 'One'), spacingAfterTwips: twips(200) }],
+					},
+					{ paragraphs: [cellParagraph('b', 'L1\nL2\nL3')] },
+				],
+			},
+			200,
+			measurer,
+			noop,
+		);
+		const full = at(row.geometry, 0).contentHeightPx;
+		// Subtracting a footer and the preceding content lost a few floating-point ulps in the
+		// matching Word 16 fixture. A geometrically exact fit must still keep the line.
+		const exact = splitRowAtHeight(row, full - 1e-12);
+		expect(exact.before.cells[0]?.map((box) => box.blockId)).toEqual(['a']);
+		expect(exact.after?.cells[0]).toEqual([]);
+		expect(exact.before.geometry[0]?.contentHeightPx).toBeCloseTo(full, 6);
+		// A real shortfall of a twip still keeps the trailing spacing with its line.
+		const short = splitRowAtHeight(row, full - 1 / 15);
+		expect(short.before.cells[0]).toEqual([]);
+		expect(short.after?.cells[0]?.map((box) => box.blockId)).toEqual(['a']);
+	});
+
 	it('sizes the row to the tallest cell', () => {
 		const row = layoutRow(threeAndTwoLineRow(), 200, measurer, noop);
 		expect(row.heightPx).toBe(60); // 3 lines * 20px

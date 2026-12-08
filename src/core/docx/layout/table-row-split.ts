@@ -26,7 +26,8 @@ export function splitCellAtHeight(
 	let beforeHeightPx = 0;
 	let afterTrailingPx = 0;
 	for (const box of boxes) {
-		const cut = paragraphCuts?.get(box.blockId) ?? cutHeightPx;
+		// The same twip boundary can round differently through page geometry and cell padding.
+		const cut = (paragraphCuts?.get(box.blockId) ?? cutHeightPx) + 1e-6;
 		const trailing = box === boxes.at(-1) ? trailingPx : 0;
 		const frameBottom = box.tableFragmentBottomPx ?? box.tableFrameInsets?.bottom ?? 0;
 		const contentBottom = box.yPx + box.heightPx + frameBottom;
