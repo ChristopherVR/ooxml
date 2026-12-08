@@ -7,11 +7,11 @@ export {
 	type PathSegment,
 } from '../../geometry/index';
 
-const n = (value: number) => (Number.isFinite(value) ? String(Math.round(value * 1e6) / 1e6) : '0');
+const atPdfPrecision = (value: number) => Math.round(value * 1e6);
+const n = (value: number) => (Number.isFinite(value) ? String(atPdfPrecision(value) / 1e6) : '0');
 
-// Relative commands sum their steps, so a corner can miss the start by a rounding error; the
-// writer keeps six decimals (`n`), and so does this comparison.
-const same = (p: number, q: number) => Math.abs(p - q) < 1e-6;
+// Compare the coordinates the PDF will draw, not the accumulated relative steps.
+const same = (p: number, q: number) => atPdfPrecision(p) - atPdfPrecision(q) === 0;
 
 /** A closed, axis-aligned clip that may have empty trailing subpaths. */
 export function isRectanglePath(segments: readonly PathSegment[]): boolean {

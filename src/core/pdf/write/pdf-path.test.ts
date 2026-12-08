@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { PdfFallback } from './pdf-svg-style';
+import { drawSvgSubtree } from './pdf-svg';
+import { parseSvgMarkup } from './pdf-svg-dom';
+import { PdfVectorPage } from './pdf-vector';
 import { isRectanglePath, parsePath, pathEnds, pathOperators } from './pdf-path';
 
 describe('parsePath', () => {
@@ -30,4 +34,21 @@ describe('parsePath', () => {
 		expect(ends.start!.angle).toBeCloseTo(0);
 		expect(ends.end!.angle).toBeCloseTo(Math.PI / 2);
 	});
+});
+
+it('writes the rounded relative clip and its paint into the restricted PDF vector path', async () => {
+	const paint = async (d: string) => {
+		const page = new PdfVectorPage(2500, 600);
+		const svg = (await parseSvgMarkup(
+			`<svg xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="clip"><path d="${d}"/></clipPath></defs><g clip-path="url(#clip)"><rect x="1000" y="10" width="1300" height="100" fill="black"/></g></svg>`,
+		))!;
+		drawSvgSubtree(page, svg, new Map(), undefined, 1, false);
+		return page.content;
+	};
+	await expect(paint('M1218.46 0l876.51 0 0 316.85-876.51 0zm0 0')).resolves.toMatch(
+		/1218\.46 0 m\n2094\.97 0 l\n2094\.97 316\.85 l\n1218\.46 316\.85 l\nh\n1218\.46 0 m\nW n[\s\S]*1000 10 m\n2300 10 l\n2300 110 l\n1000 110 l\nh\nf/u,
+	);
+	await expect(paint('M1218.46 0l876.51 0 0 316.85-876.5099994 0zm0 0')).rejects.toThrow(
+		PdfFallback,
+	);
 });
