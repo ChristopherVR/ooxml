@@ -150,10 +150,24 @@ export function lineMetrics(
 		if (token.kind === 'space' || token.kind === 'tab') return !text?.trim();
 		return token.kind === 'word' && !!text && isLineHeightSpacing(text);
 	};
+	const lastMarkFont =
+		lastLine &&
+		paragraph.blankLastLineFont &&
+		placed.every(
+			({ token }) =>
+				token.kind === 'space' ||
+				token.kind === 'tab' ||
+				spaceOnly(token) ||
+				paragraph.runs[token.runIndex]?.marker,
+		)
+			? paragraph.blankLastLineFont
+			: undefined;
+	const ignoredSpace = (token: BreakToken) =>
+		(lastMarkFont && (token.kind === 'space' || token.kind === 'tab')) || spaceOnly(token);
 	const hasText = placed.some(
-		({ token }) => !spaceOnly(token) && !paragraph.runs[token.runIndex]?.marker,
+		({ token }) => !ignoredSpace(token) && !paragraph.runs[token.runIndex]?.marker,
 	);
-	const lineFont = (lastLine && paragraph.blankLastLineFont) || paragraph.emptyLineFont;
+	const lineFont = lastMarkFont ?? paragraph.emptyLineFont;
 	const markFont = hasText ? undefined : (lineFont ?? fonts[0] ?? fontOf({ text: '' }));
 	const mark = markFont ? fontMetrics(measurer, markFont) : undefined;
 	let above = mark?.ascent ?? 0;
@@ -171,7 +185,7 @@ export function lineMetrics(
 	let marker: { above: number; below: number; sizePx: number; symbol: boolean } | undefined;
 	for (const { token } of placed) {
 		const run = paragraph.runs[token.runIndex];
-		if (!run?.marker && (hasText || lineFont) && spaceOnly(token)) continue;
+		if (!run?.marker && (hasText || lineFont) && ignoredSpace(token)) continue;
 		const metrics = run?.object?.noteSeparator
 			? fontMetrics(measurer, fonts[token.runIndex] ?? fontOf(run))
 			: undefined;

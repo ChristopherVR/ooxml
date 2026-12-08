@@ -1001,11 +1001,11 @@ export function adaptDocumentModel(
 		const mark = !hasText || hasLineBreak ? markRun() : undefined;
 		// Spaces or tabs that wrap past the text leave a last line as tall as the paragraph mark,
 		// whatever their own size (Word 16).
-		const blankEnd =
-			!mark &&
-			isLineHeightSpacing(
-				runs.filter((run) => !run.hidden && (run.object || run.text)).at(-1)?.text ?? 'x',
-			);
+		const lastVisibleRun = !mark
+			? runs.filter((run) => !run.hidden && (run.object || run.text)).at(-1)
+			: undefined;
+		const trailingCharacter = !lastVisibleRun?.object && lastVisibleRun?.text.at(-1);
+		const blankEnd = trailingCharacter && isLineHeightSpacing(trailingCharacter);
 		// Before mode 15, a picture alone on its line takes the paragraph mark's font for leading.
 		const legacyPictureLeading =
 			compatibility.generation !== 'modern' &&
