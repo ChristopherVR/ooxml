@@ -16,7 +16,22 @@ export function threadPane(
 	const thread = state.thread;
 	if (!thread) return nothing;
 	const { t } = i18n;
-	return html`<aside class="thread-pane" aria-label=${t('thread.title')}>
+	return html`<aside
+		class="thread-pane"
+		aria-label=${t('thread.title')}
+		@keydown=${(event: KeyboardEvent) => {
+			if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+			// Leave nested menus and dialogs in control of their own keyboard shortcuts.
+			const path = event.composedPath();
+			const inHeader = path.some(
+				(node) => node instanceof HTMLElement && node.matches('.thread-head'),
+			);
+			const inDraft = path[0] instanceof HTMLTextAreaElement;
+			if (!inHeader && !inDraft) return;
+			event.preventDefault();
+			close();
+		}}
+	>
 		<header class="thread-head">
 			<h2 tabindex="-1" data-thread-heading>${t('thread.title')}</h2>
 			<button

@@ -1649,7 +1649,10 @@ export class TeamsApp extends TeamsLitElement {
 		const message = Array.from(
 			list?.shadowRoot?.querySelectorAll<HTMLElement>('[data-message-id]') ?? [],
 		).find((element) => element.dataset.messageId === root);
-		message?.querySelector<HTMLElement>('.thread-link, [data-action="reply"]')?.focus();
+		const opener =
+			message?.querySelector<HTMLElement>('.thread-link') ??
+			message?.querySelector<HTMLElement>('[data-action="reply"]');
+		opener?.focus();
 	}
 
 	private pinFile(file: TeamsState['files'][number]): void {

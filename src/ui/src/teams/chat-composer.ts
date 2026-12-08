@@ -208,6 +208,7 @@ export class OfficeUiChatComposer extends TeamsElement {
 		if (event.isComposing) return;
 		if (this.pickerKey(event)) return;
 		if (event.key === 'Escape' && this.emojiOpen) {
+			event.preventDefault();
 			this.emojiOpen = false;
 			this.focusMessage();
 			return;
@@ -216,6 +217,7 @@ export class OfficeUiChatComposer extends TeamsElement {
 			event.preventDefault();
 			this.submit();
 		} else if (event.key === 'Escape' && (this.replyingTo !== null || this.editing)) {
+			event.preventDefault();
 			this.fire('office-chat-cancel', {});
 		}
 	}

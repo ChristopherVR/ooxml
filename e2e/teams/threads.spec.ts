@@ -129,6 +129,46 @@ test('opens channel threads, synchronizes replies and retains deleted parents', 
 	).toBeVisible();
 	await peer.close();
 });
+test('Escape closes a focused thread and returns focus to the post without losing its draft', async ({
+	page,
+}) => {
+	await page.goto(`/?local=1&name=Ada&room=thread-escape-${Date.now()}`);
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+	await composer.fill('Release planning');
+	await composer.press('Enter');
+	const post = page.locator('[data-message-id]', { hasText: 'Release planning' });
+	await post.hover();
+	await post.getByRole('button', { name: 'Reply', exact: true }).click();
+	const thread = page.getByRole('complementary', { name: 'Thread', exact: true });
+	const draft = thread.getByRole('textbox', { name: 'Message', exact: true });
+	await draft.fill('First reply');
+	await draft.press('Enter');
+	await expect(thread.getByText('First reply', { exact: true })).toBeVisible();
+	await thread.getByRole('button', { name: 'Close thread', exact: true }).click();
+	const reply = page.getByRole('button', { name: '1 reply', exact: true });
+	await reply.click();
+	await draft.pressSequentially('@');
+	const suggestions = thread.getByRole('listbox');
+	await expect(suggestions).toBeVisible();
+	await draft.press('Escape');
+	await expect(suggestions).toHaveCount(0);
+	await expect(thread).toBeVisible();
+	await draft.fill('Unsent reply');
+	await draft.dispatchEvent('keydown', {
+		key: 'Escape',
+		bubbles: true,
+		composed: true,
+		isComposing: true,
+	});
+	await expect(thread).toBeVisible();
+	await draft.press('Escape');
+	await expect(thread).toHaveCount(0);
+	await expect(reply).toBeFocused();
+	await reply.press('Enter');
+	await expect(draft).toHaveValue('Unsent reply');
+});
+
 test('search opens a different channel and focuses the matching post', async ({ page }) => {
 	await page.goto(`/?local=1&name=Ada&room=search-post-${Date.now()}`);
 	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible({

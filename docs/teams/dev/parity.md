@@ -93,6 +93,13 @@ and Microsoft-generated reference output, rather than claiming lossless parity.
     ignore it and see Busy, and unknown values or other statuses are dropped on receipt. This is
     workspace meetings only, not an Outlook or Exchange calendar.
 
+## Thread keyboard navigation
+
+Escape closes a thread when focus is in its header or reply text box, then returns focus to the
+thread opener. Unsent draft text stays available when the thread is reopened. Escape dismisses
+the mention picker or cancels an active edit first, and does not close the thread during text
+composition.
+
 ## Mentions, activity and notifications
 
 - **@mentions.** Typing `@` in the composer opens a people picker (people who wrote in the
