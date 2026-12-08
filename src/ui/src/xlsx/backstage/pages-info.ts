@@ -84,6 +84,8 @@ const MORE_PROPERTY_FIELDS: ReadonlyArray<readonly [TextProperty, string]> = [
 const FORMAT_NAMES: Record<Workbook['format'], string> = {
 	xlsx: 'Excel Workbook (.xlsx)',
 	xlsm: 'Excel Macro-Enabled Workbook (.xlsm)',
+	xltx: 'Excel Template (.xltx)',
+	xltm: 'Excel Macro-Enabled Template (.xltm)',
 	xls: 'Excel 97-2003 Workbook (.xls)',
 	xlsb: 'Excel Binary Workbook (.xlsb)',
 	csv: 'CSV (Comma delimited)',

@@ -167,6 +167,8 @@ export const shell: Record<string, string> = {
 	'Last modified': '上次修改时间',
 	'Excel Workbook (.xlsx)': 'Excel 工作簿 (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Excel 启用宏的工作簿 (.xlsm)',
+	'Excel Template (.xltx)': 'Excel 模板 (.xltx)',
+	'Excel Macro-Enabled Template (.xltm)': 'Excel 启用宏的模板 (.xltm)',
 	'Excel 97-2003 Workbook (.xls)': 'Excel 97-2003 工作簿 (.xls)',
 	'Excel Binary Workbook (.xlsb)': 'Excel 二进制工作簿 (.xlsb)',
 	'OpenDocument Spreadsheet (.ods)': 'OpenDocument 电子表格 (.ods)',
@@ -182,6 +184,8 @@ export const shell: Record<string, string> = {
 		'从此设备打开 Excel 工作簿（.xlsx、.xlsm、.xlsb、.xls）、OpenDocument 电子表格 (.ods) 或 CSV 文件。',
 	'Browse...': '浏览...',
 	'Files are processed entirely in the browser.': '文件完全在浏览器中处理。',
+	'Excel Template (*.xltx)': 'Excel 模板 (*.xltx)',
+	'Excel Macro-Enabled Template (*.xltm)': 'Excel 启用宏的模板 (*.xltm)',
 	'Excel Workbook (*.xlsx)': 'Excel 工作簿 (*.xlsx)',
 	'Excel Macro-Enabled Workbook (*.xlsm)': 'Excel 启用宏的工作簿 (*.xlsm)',
 	'CSV UTF-8 (Comma delimited) (*.csv), current sheet only':

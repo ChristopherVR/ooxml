@@ -16,6 +16,7 @@ import { prepareXlsxSmartArtEngine } from '../smart-art-engine';
 import { patchCarriedParts, workbookRefEdits } from './carried-refs';
 import { MetadataPlan, writeMetadataPart } from './metadata';
 import { PackageWriter, RelationshipSet } from './package-writer';
+import { xlsxPackageExtension } from './vba';
 import { SharedStringTable } from './shared-strings';
 import { StyleWriter } from './styles';
 import { themePart } from './theme';
@@ -37,6 +38,13 @@ async function loadLinkWriters() {
 const MAX_MEMO_BYTES = 32 * 1024 * 1024;
 /** Compressed parts of each workbook's last saves, so a re-save copies the sheets that did not change. */
 const compressedParts = new WeakMap<Workbook, CompressedPartMemo>();
+
+const WORKBOOK_CONTENT_TYPE = {
+	xlsx: CONTENT_TYPES.workbook,
+	xlsm: CONTENT_TYPES.workbookMacro,
+	xltx: CONTENT_TYPES.template,
+	xltm: CONTENT_TYPES.templateMacro,
+} as const;
 
 const INTL_MACROSHEET = 'http://schemas.microsoft.com/office/2006/relationships/xlIntlMacrosheet';
 
@@ -77,7 +85,7 @@ const ROOT_REGENERATED = new Set<string>([
 export interface SaveXlsxOptions {
 	/**
 	 * Replaces (bytes), adds (bytes, to a workbook without a project) or removes (`null`) the VBA
-	 * project. Bytes make the file macro-enabled (`.xlsm`) and drop the project's signatures, which
+	 * project. Bytes make the file macro-enabled (`.xlsm` or `.xltm`) and drop its signatures, which
 	 * no longer match; `null` makes it macro-free. Absent keeps what was loaded (see `saveXlsx`).
 	 * `xlsxSaveExtension` names the extension the saved file needs.
 	 */
@@ -90,9 +98,9 @@ export interface SaveXlsxOptions {
 }
 
 /**
- * Writes the workbook as an `.xlsx` (or `.xlsm` when it was loaded with VBA). Workbook, sheet,
- * style, string, table, comment and property parts are regenerated from the model; every
- * other part of the source package that is still referenced is copied unchanged. A VBA project
+ * Writes a workbook as `.xlsx` or `.xlsm`, or preserves its `.xltx` or `.xltm` template kind.
+ * Workbook, sheet, style, string, table, comment and property parts are regenerated from
+ * the model; other referenced source parts are copied unchanged. A VBA project
  * is kept byte for byte (never run) only when the workbook was loaded as macro-enabled.
  */
 export async function saveXlsx(
@@ -282,7 +290,7 @@ export async function saveXlsx(
 			),
 			rels,
 		),
-		keptVba ? CONTENT_TYPES.workbookMacro : CONTENT_TYPES.workbook,
+		WORKBOOK_CONTENT_TYPE[xlsxPackageExtension(workbook, keptVba)],
 	);
 	writer.rels(bookPart, rels);
 	edited?.writeEditedLinks(writer, workbook, source);

@@ -63,18 +63,20 @@ export function renderSaveAs(page: PageContext): void {
 	name.value = host.fileName().replace(/\.[^.]+$/, '');
 	const format = doc.createElement('select');
 	const workbookExtension = saveExtension(host.fileName(), host.ctx.workbook());
-	const label = (extension: string): string =>
-		t(
-			extension === 'ods'
-				? 'OpenDocument Spreadsheet (*.ods)'
-				: extension === 'xlsm'
-					? 'Excel Macro-Enabled Workbook (*.xlsm)'
-					: 'Excel Workbook (*.xlsx)',
-		);
+	const labels = {
+		ods: 'OpenDocument Spreadsheet (*.ods)',
+		xlsm: 'Excel Macro-Enabled Workbook (*.xlsm)',
+		xltx: 'Excel Template (*.xltx)',
+		xltm: 'Excel Macro-Enabled Template (*.xltm)',
+		xlsx: 'Excel Workbook (*.xlsx)',
+	} as const;
 	// The workbook's own format first, then the other workbook format, then CSV.
-	const workbookFormats = [workbookExtension, workbookExtension === 'ods' ? 'xlsx' : 'ods'];
+	const workbookFormats = [
+		workbookExtension,
+		workbookExtension === 'ods' ? 'xlsx' : 'ods',
+	] as const;
 	format.append(
-		...workbookFormats.map((extension) => new Option(label(extension), extension)),
+		...workbookFormats.map((extension) => new Option(t(labels[extension]), extension)),
 		new Option(t('CSV UTF-8 (Comma delimited) (*.csv), current sheet only'), 'csv'),
 	);
 	const save = () => {

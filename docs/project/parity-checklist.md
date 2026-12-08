@@ -593,9 +593,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       drops its VBA project; the add-in content type is not kept. Open: load it as an add-in,
       keep the project byte for byte and save it as `.xlam` (the shared `opc/vba` transform already
       keeps add-ins macro-enabled).
-- [ ] **P2** Templates (`.xltx`, `.xltm`) are saved as workbooks (`.xlsx`, `.xlsm`): the template
-      main content type is not kept, so a saved template opens in Excel as a workbook. Open: keep
-      the template kind through a save (and offer Save as template).
+- [ ] **P2** Existing Excel templates retain their package kind on save. The standalone editor
+      uses .xltx for a macro-free template and .xltm when it retains macros; the file name alone
+      does not change workbook or macro kind. Creating a template from an ordinary workbook and
+      choosing an explicit workbook/template conversion in Save As are still open.
 - [x] **P1** Every save writes `fullCalcOnLoad="1"` and `calcId="191029"`
       (`src/core/xlsx/write/workbook-part.ts`), so Excel recalculates each saved file and asks to
       save on close. Write it only when cached values may be stale.

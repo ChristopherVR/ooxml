@@ -169,6 +169,8 @@ export const shell: Record<string, string> = {
 	'Last modified': 'Dernière modification',
 	'Excel Workbook (.xlsx)': 'Classeur Excel (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Classeur Excel prenant en charge les macros (.xlsm)',
+	'Excel Template (.xltx)': 'Modèle Excel (.xltx)',
+	'Excel Macro-Enabled Template (.xltm)': 'Modèle Excel prenant en charge les macros (.xltm)',
 	'Excel 97-2003 Workbook (.xls)': 'Classeur Excel 97-2003 (.xls)',
 	'Excel Binary Workbook (.xlsb)': 'Classeur binaire Excel (.xlsb)',
 	'OpenDocument Spreadsheet (.ods)': 'Feuille de calcul OpenDocument (.ods)',
@@ -185,6 +187,8 @@ export const shell: Record<string, string> = {
 	'Browse...': 'Parcourir...',
 	'Files are processed entirely in the browser.':
 		'Les fichiers sont traités entièrement dans le navigateur.',
+	'Excel Template (*.xltx)': 'Modèle Excel (*.xltx)',
+	'Excel Macro-Enabled Template (*.xltm)': 'Modèle Excel prenant en charge les macros (*.xltm)',
 	'Excel Workbook (*.xlsx)': 'Classeur Excel (*.xlsx)',
 	'Excel Macro-Enabled Workbook (*.xlsm)': 'Classeur Excel prenant en charge les macros (*.xlsm)',
 	'CSV UTF-8 (Comma delimited) (*.csv), current sheet only':

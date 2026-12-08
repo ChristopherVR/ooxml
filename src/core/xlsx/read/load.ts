@@ -27,9 +27,11 @@ import { liftPrintAreas, readProperties } from './book-finish';
 import { resolveSmartArt } from './smart-art';
 import { parseWorksheet, type SheetContext } from './worksheet';
 
-const MACRO_TYPES = new Set<string>(
-	[CONTENT_TYPES.workbookMacro, CONTENT_TYPES.templateMacro].map(contentTypeKey),
-);
+const WORKBOOK_KINDS = new Map<string, Workbook['format']>([
+	[contentTypeKey(CONTENT_TYPES.workbookMacro), 'xlsm'],
+	[contentTypeKey(CONTENT_TYPES.template), 'xltx'],
+	[contentTypeKey(CONTENT_TYPES.templateMacro), 'xltm'],
+]);
 export interface LoadXlsxOptions {
 	/**
 	 * Size limits on the package and its parts (see {@link XlsxLoadLimits}). The defaults guard
@@ -41,7 +43,7 @@ export interface LoadXlsxOptions {
 }
 
 /**
- * Reads an `.xlsx`, `.xlsm` or `.xltx` package into the workbook model. Parts the model does not
+ * Reads an `.xlsx`, `.xlsm`, `.xltx` or `.xltm` package into the workbook model. Parts the model does not
  * represent stay in `workbook.source.parts` and are written back by `saveXlsx`.
  */
 export async function loadXlsx(
@@ -155,7 +157,7 @@ export async function loadXlsx(
 		date1904: book.date1904,
 		properties,
 		source: archive ? { parts, archive } : { parts },
-		format: MACRO_TYPES.has(contentTypeKey(contentType)) ? 'xlsm' : 'xlsx',
+		format: WORKBOOK_KINDS.get(contentTypeKey(contentType)) ?? 'xlsx',
 		warnings,
 	};
 	if (vba.vba) workbook.vba = vba.vba;

@@ -170,6 +170,8 @@ export const shell: Record<string, string> = {
 	'Last modified': 'Zuletzt geändert',
 	'Excel Workbook (.xlsx)': 'Excel-Arbeitsmappe (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Excel-Arbeitsmappe mit Makros (.xlsm)',
+	'Excel Template (.xltx)': 'Excel-Vorlage (.xltx)',
+	'Excel Macro-Enabled Template (.xltm)': 'Excel-Vorlage mit Makros (.xltm)',
 	'Excel 97-2003 Workbook (.xls)': 'Excel 97-2003-Arbeitsmappe (.xls)',
 	'Excel Binary Workbook (.xlsb)': 'Excel-Binärarbeitsmappe (.xlsb)',
 	'OpenDocument Spreadsheet (.ods)': 'OpenDocument-Spreadsheet (.ods)',
@@ -186,6 +188,8 @@ export const shell: Record<string, string> = {
 	'Browse...': 'Durchsuchen...',
 	'Files are processed entirely in the browser.':
 		'Dateien werden vollständig im Browser verarbeitet.',
+	'Excel Template (*.xltx)': 'Excel-Vorlage (*.xltx)',
+	'Excel Macro-Enabled Template (*.xltm)': 'Excel-Vorlage mit Makros (*.xltm)',
 	'Excel Workbook (*.xlsx)': 'Excel-Arbeitsmappe (*.xlsx)',
 	'Excel Macro-Enabled Workbook (*.xlsm)': 'Excel-Arbeitsmappe mit Makros (*.xlsm)',
 	'CSV UTF-8 (Comma delimited) (*.csv), current sheet only':
