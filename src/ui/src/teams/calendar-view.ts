@@ -224,10 +224,18 @@ export class OfficeUiCalendarView extends TeamsElement {
 			weekday: 'short',
 			timeZone: this.zone,
 		}).format(day.start);
-		return html`<div class="head" data-today=${String(today)}>
+		const date = this.range([day]);
+		return html`<button
+			type="button"
+			class="head"
+			data-today=${String(today)}
+			aria-label=${`${this.t('calendar.newMeeting')}: ${date}`}
+			@click=${() =>
+				this.fire('office-calendar-new', { start: this.slotStart(day, FIRST_VISIBLE_HOUR * 60) })}
+		>
 			<span class="dow">${name}</span>
 			<span class="dom">${day.day}</span>
-		</div>`;
+		</button>`;
 	}
 
 	private column(day: CalendarDay, today: boolean, nowMinute: number) {

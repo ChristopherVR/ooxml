@@ -163,7 +163,8 @@ and Microsoft-generated reference output, rather than claiming lossless parity.
   week and day, has Today and previous / next, lays overlapping meetings side by side and marks
   the current time. New meeting defaults to the next time slot when today is visible; on a
   different date it starts at 8:00 on the day in view (or the first visible day if the work-week
-  anchor falls on a weekend). Click an empty slot instead to set the time directly.
+  anchor falls on a weekend). Select a day heading with the keyboard or pointer to start a meeting
+  at 8:00 a.m. that day. Click an empty slot to set a specific time directly.
   The side list shows the next two weeks with a Join button when a meeting is
   near or live. New meeting takes a title, attendees (or a channel), start, end, repeat (none,
   daily, weekly) and details; the organizer can edit or cancel, anyone can Export .ics. A meeting

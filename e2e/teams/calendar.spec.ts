@@ -275,3 +275,40 @@ test('phone: calendar list, details and week view are full screen views', async 
 	await expect(agenda(ada)).toBeVisible();
 	await context.close();
 });
+
+test('calendar: keyboard schedules a meeting on a chosen work-week day', async ({ browser }) => {
+	const context = await browser.newContext({ timezoneId: 'UTC' });
+	try {
+		const page = await context.newPage();
+		await page.clock.setFixedTime(new Date('2026-10-15T11:00:00Z'));
+		await page.goto('/?local=1&name=Ada&room=keyboard-calendar');
+		await rail(page).getByRole('button', { name: 'Calendar', exact: true }).click();
+		await calendar(page).getByRole('button', { name: 'Next week', exact: true }).click();
+		await calendar(page).getByRole('button', { name: 'New meeting', exact: true }).focus();
+		await page.keyboard.press('Tab');
+		await expect(
+			calendar(page).getByRole('button', {
+				name: 'New meeting: Monday, October 19, 2026',
+			}),
+		).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect(
+			calendar(page).getByRole('button', {
+				name: 'New meeting: Tuesday, October 20, 2026',
+			}),
+		).toBeFocused();
+		await page.keyboard.press('Space');
+		const dialog = page.getByRole('dialog', { name: 'New meeting', exact: true });
+		await expect(dialog.getByLabel('Start', { exact: true })).toHaveValue('2026-10-20T08:00');
+		await expect(dialog.getByLabel('End', { exact: true })).toHaveValue('2026-10-20T08:30');
+		await dialog.getByRole('textbox', { name: 'Title', exact: true }).fill('Planning review');
+		await dialog.getByRole('button', { name: 'Send', exact: true }).click();
+		await expect(
+			calendar(page)
+				.getByRole('group', { name: 'Tuesday, October 20' })
+				.getByRole('button', { name: /^Planning review/u }),
+		).toHaveCount(1);
+	} finally {
+		await context.close();
+	}
+});

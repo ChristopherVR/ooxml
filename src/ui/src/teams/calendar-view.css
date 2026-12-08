@@ -89,7 +89,14 @@ button:hover {
 	display: grid;
 	justify-items: center;
 	padding: var(--office-space-2) 0;
+	border-block-start: 0;
+	border-inline-end: 0;
 	border-inline-start: var(--office-border-width) solid var(--office-teams-divider);
+	border-radius: 0;
+}
+.head:focus-visible {
+	outline: var(--office-border-width-thick) solid var(--office-teams-brand);
+	outline-offset: calc(-1 * var(--office-border-width-thick));
 }
 .dow {
 	color: var(--office-teams-text-subtle);
