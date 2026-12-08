@@ -108,3 +108,32 @@ it('lays out a table of percentage cells at its content width instead of its min
 	expect(new Set(box.rows.map((row) => Math.round(row.heightPx))).size).toBe(1);
 	expect(first!.widthPx / (first!.widthPx + second!.widthPx)).toBeCloseTo(0.141, 2);
 });
+
+it.each([
+	[3000, 1000, 750, 0.6, 0.2, 0.2],
+	[3000, 750, 750, 0.6, 0.15, 0.25],
+	[3000, 1000, 1250, 0.6, 0.2, 0.2],
+	[1000, 1000, 1000, 0.2, 0.2, 0.6],
+])(
+	'keeps a spanning cell of %i/%i/%i fiftieths at its own share (Word 16)',
+	async (firstShare, middleShare, lastShare, expectedFirst, expectedMiddle, expectedLast) => {
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${W}"><w:body><w:tbl><w:tblPr><w:tblW w:w="4850" w:type="pct"/><w:jc w:val="center"/></w:tblPr>` +
+				'<w:tblGrid><w:gridCol w:w="4200"/><w:gridCol w:w="740"/><w:gridCol w:w="1000"/><w:gridCol w:w="1260"/></w:tblGrid>' +
+				`<w:tr>${cell(firstShare, 'ONE')}${cell(middleShare, 'TWO', '<w:gridSpan w:val="2"/>')}${cell(lastShare, 'THR')}</w:tr>` +
+				`<w:tr>${cell(5000, 'ALL', '<w:gridSpan w:val="4"/>')}</w:tr>` +
+				'</w:tbl><w:p/><w:sectPr><w:pgSz w:w="10080" w:h="12960"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/></w:sectPr></w:body></w:document>',
+		);
+		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const table = layoutDocumentModel(model, monospace).pages[0]!.columns[0]!.blocks.find(
+			(block): block is LayoutTableBox => block.kind === 'table',
+		)!;
+		const [first, middle, last] = table.rows[0]!.geometry!;
+		const width = first!.widthPx + middle!.widthPx + last!.widthPx;
+		expect(first!.widthPx / width).toBeCloseTo(expectedFirst, 3);
+		expect(middle!.widthPx / width).toBeCloseTo(expectedMiddle, 3);
+		expect(last!.widthPx / width).toBeCloseTo(expectedLast, 3);
+	},
+);

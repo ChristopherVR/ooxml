@@ -12,7 +12,11 @@ import type { LayoutBlock, LayoutTable, LayoutTableCell } from './input';
 import type { TextMeasurer } from './measure';
 import { DIRECT_SPAN_SUM } from './grid-sums';
 import { cellRange, TWIP_PX, type ContentRange } from './table-autofit-measure';
-import { distributeColumns, type AutofitColumn } from './table-autofit-distribute';
+import {
+	distributeColumns,
+	type AutofitColumn,
+	type AutofitPercentSegment,
+} from './table-autofit-distribute';
 import { nestedFrameProfile } from './nested-frame-profile';
 
 type Table = Extract<LayoutBlock, { kind: 'table' }>;
@@ -42,6 +46,43 @@ function placedCells(table: Table): Placed[][] {
 			return placed;
 		});
 	});
+}
+
+/**
+ * These segment shares are usable only when no other row exposes their inner boundaries or gives
+ * them a conflicting preferred width. A row whose single cell spans the whole width is neutral.
+ */
+function sharedPercentSegments(
+	rows: Placed[][],
+	table: LayoutTable,
+	count: number,
+): AutofitPercentSegment[] | undefined {
+	let segments: AutofitPercentSegment[] | undefined;
+	for (const [index, row] of rows.entries()) {
+		const input = table.rows[index];
+		if (input?.fixedGrid || row[0]?.start !== 0) return undefined;
+		const last = row.at(-1);
+		if (!last || last.start + last.span !== count || input?.gridAfter) return undefined;
+		if (row.length === 1 && last.cell.preferredFraction === 1) continue;
+		const pattern: AutofitPercentSegment[] = [];
+		for (const { cell, span } of row) {
+			const fraction = cell.preferredFraction;
+			if (!(fraction !== undefined && fraction > 0) || cell.preferredWidthPx !== undefined)
+				return undefined;
+			pattern.push({ span, fraction });
+		}
+		if (!segments) segments = pattern;
+		else if (
+			segments.length !== pattern.length ||
+			segments.some(
+				({ span, fraction }, i) => span !== pattern[i]!.span || fraction !== pattern[i]!.fraction,
+			)
+		)
+			return undefined;
+	}
+	return segments && segments.length > 1 && segments.some(({ span }) => span > 1)
+		? segments
+		: undefined;
 }
 
 /** Spreads `total` over the columns in proportion to `weight`, raising only where it adds room. */
@@ -357,7 +398,13 @@ export function resolveTableAutofit(
 	const wrapRoom = reference - Math.max(0, table.indentPx ?? 0) - outerStrokes;
 	const wrapWithin =
 		autofit.widthPx !== undefined && autofit.widthPx >= room - TWIP_PX ? undefined : wrapRoom;
+	const placedRows = placedCells(table);
+	const percentSegments =
+		autofit.widthPx !== undefined || autofit.widthFraction !== undefined
+			? sharedPercentSegments(placedRows, table, columns.length)
+			: undefined;
 	const widths = distributeColumns(columns, {
+		...(percentSegments ? { percentSegments } : {}),
 		availablePx: room,
 		...(wrapWithin !== undefined ? { wrapWithinPx: wrapWithin } : {}),
 		percentRoomPx: reference - Math.max(0, table.indentPx ?? 0),
@@ -375,7 +422,6 @@ export function resolveTableAutofit(
 		runningOffset += widths[i]!;
 	}
 	offsets[widths.length] = runningOffset;
-	const placedRows = placedCells(table);
 	const result: LayoutTable = {
 		...table,
 		widthPx: Math.max(

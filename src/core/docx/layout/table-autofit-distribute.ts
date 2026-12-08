@@ -12,7 +12,15 @@ export interface AutofitColumn {
 	marginPx?: number;
 }
 
+/** A percentage-width cell that covers one or more adjacent grid columns. */
+export interface AutofitPercentSegment {
+	span: number;
+	fraction: number;
+}
+
 export interface AutofitTarget {
+	/** Repeated cell geometry whose authored percentage spans can be kept intact. */
+	percentSegments?: AutofitPercentSegment[];
 	/** Room in the text column. */
 	availablePx: number;
 	/** The table's preferred width (`w:tblW` dxa or pct), when it has one. */
@@ -103,6 +111,40 @@ function breakWords(min: number[], margins: number[], room: number): number[] {
 	);
 }
 
+/**
+ * Where every row uses the same cell boundaries, a spanning cell can keep its whole percentage
+ * share. Word uses the final cell for the remainder when all cells still fit their content.
+ */
+function percentSegmentWidths(
+	segments: AutofitPercentSegment[],
+	min: number[],
+	contentMax: number[],
+	tableWidth: number,
+): number[] | undefined {
+	const result: number[] = [];
+	let start = 0;
+	let remaining = tableWidth;
+	for (const [index, { span, fraction }] of segments.entries()) {
+		const end = start + span;
+		const width = index === segments.length - 1 ? remaining : Math.round(tableWidth * fraction);
+		const ownMin = min.slice(start, end);
+		const minTotal = ownMin.reduce((sum, value) => sum + value, 0);
+		if (width < minTotal) return undefined;
+		const weights = contentMax.slice(start, end).map((value, i) => value - ownMin[i]!);
+		const weightTotal = weights.reduce((sum, value) => sum + value, 0);
+		for (const part of roundToTotal(
+			ownMin.map((value, i) => {
+				const share = weightTotal > 0 ? weights[i]! / weightTotal : 1 / span;
+				return value + (width - minTotal) * share;
+			}),
+		))
+			result.push(part);
+		remaining -= width;
+		start = end;
+	}
+	return result;
+}
+
 /** Column widths in whole twips. */
 export function distributeColumns(columns: AutofitColumn[], target: AutofitTarget): number[] {
 	if (!columns.length) return [];
@@ -122,6 +164,10 @@ export function distributeColumns(columns: AutofitColumn[], target: AutofitTarge
 					fractions,
 					target.percentRoomPx === undefined ? available : toTwips(target.percentRoomPx),
 				);
+	if (target.targetPx !== undefined && tableWidth !== undefined && target.percentSegments) {
+		const widths = percentSegmentWidths(target.percentSegments, min, contentMax, tableWidth);
+		if (widths) return widths;
+	}
 	const fractionSum = Math.min(
 		0.99,
 		fractions.reduce((sum, value) => sum + value, 0),
