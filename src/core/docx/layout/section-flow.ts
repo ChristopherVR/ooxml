@@ -498,14 +498,17 @@ export class SectionFlow {
 		const tableBoxes = lineBoxesFor(tables, topPx, columnLeftPx, width, track);
 		// The last line, with the spacing after, moves below the floating tables it would reach.
 		const lastLineClears =
-			(lastLineY: number, heightPx: number): LineBoxFn =>
+			(lastLineY: number, heightPx: number, useSide: boolean): LineBoxFn =>
 			(yPx, guessPx, firstLine) => {
 				const box = boxes(yPx, guessPx, firstLine);
 				if (Math.abs(yPx - lastLineY) > 1e-6 || box.gapBeforePx) return box;
-				const gapBeforePx = tableBoxes(yPx, heightPx).gapBeforePx;
-				return gapBeforePx > 0 ? { ...box, gapBeforePx } : box;
+				const tableBox = tableBoxes(yPx, heightPx);
+				if (tableBox.gapBeforePx > 0) return { ...box, gapBeforePx: tableBox.gapBeforePx };
+				return useSide && !box.leftInsetPx && !box.rightInsetPx && !box.hole
+					? { ...box, leftInsetPx: tableBox.leftInsetPx, rightInsetPx: tableBox.rightInsetPx }
+					: box;
 			};
-		const wrapped = (lastLine?: { yPx: number; heightPx: number }) =>
+		const wrapped = (lastLine?: { yPx: number; heightPx: number; useSide: boolean }) =>
 			cachedWrappedLayout(
 				this.measurer,
 				block,
@@ -520,7 +523,7 @@ export class SectionFlow {
 						track,
 						// Lines start at `topPx`: objects ending above it do not change them.
 						around.filter((item) => item.yPx + item.heightPx > topPx),
-						lastLine?.yPx ?? -1,
+						lastLine ?? null,
 					]),
 				this.note,
 				(note) =>
@@ -529,7 +532,7 @@ export class SectionFlow {
 						width,
 						this.measurer,
 						note,
-						lastLine ? lastLineClears(lastLine.yPx, lastLine.heightPx) : boxes,
+						lastLine ? lastLineClears(lastLine.yPx, lastLine.heightPx, lastLine.useSide) : boxes,
 						start,
 						suppressHyphenOnLines,
 					),
@@ -543,7 +546,17 @@ export class SectionFlow {
 				.reduce((sum, line) => sum + (line.gapBeforePx ?? 0) + line.heightPx, 0),
 			heightPx: last.heightPx + afterPx,
 		};
-		return tableBoxes(lastLine.yPx, lastLine.heightPx).gapBeforePx > 0 ? wrapped(lastLine) : result;
+		const extended = tableBoxes(lastLine.yPx, lastLine.heightPx);
+		if (extended.gapBeforePx > 0) return wrapped({ ...lastLine, useSide: false });
+		// Word centers a single line in the side lane when its text fits above the table but
+		// its spacing after reaches the table. Leave lines that already wrap to their actual lane.
+		const alignment = last.horizontalAlignment;
+		const inset = extended.leftInsetPx + extended.rightInsetPx;
+		if (result.lines.length !== 1 || alignment?.kind !== 'center' || inset <= 0) return result;
+		const actual = boxes(lastLine.yPx, last.heightPx, true);
+		if (actual.leftInsetPx || actual.rightInsetPx || actual.hole) return result;
+		const laneWidth = alignment.rightPx - alignment.leftPx - inset;
+		return alignment.textWidthPx <= laneWidth ? wrapped({ ...lastLine, useSide: true }) : result;
 	}
 
 	run(): void {

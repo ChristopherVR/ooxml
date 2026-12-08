@@ -15,21 +15,23 @@ const monospace: TextMeasurer = {
 // line fits above the table, its 12 pt spacing after does not. Before mode 15 Word moves the line
 // below the table; from mode 15 on it keeps it above. The table fills the text column.
 it.each([
-	[14, false, 'Short line', 'below'],
-	[14, false, '', 'above'],
-	[14, true, 'Short line', 'above'],
-	[15, false, 'Short line', 'above'],
+	[14, false, 'Short line', 'below', 9638],
+	[14, false, 'Short line', 'beside', 4400],
+	[15, false, 'Short line', 'above', 4400],
+	[14, false, '', 'above', 9638],
+	[14, true, 'Short line', 'above', 9638],
+	[15, false, 'Short line', 'above', 9638],
 ])(
 	'puts the last line in mode %i (contextual spacing %s, text %j) %s a floating table',
-	async (mode, contextualSpacing, text, side) => {
+	async (mode, contextualSpacing, text, side, width) => {
 		const zip = new JSZip();
 		zip.file(
 			'word/document.xml',
 			`<w:document xmlns:w="${W}"><w:body>` +
 				'<w:tbl><w:tblPr><w:tblpPr w:vertAnchor="text" w:horzAnchor="margin" w:tblpY="370"/>' +
-				'<w:tblW w:w="9638" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="9638"/></w:tblGrid>' +
-				'<w:tr><w:tc><w:tcPr><w:tcW w:w="9638" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>' +
-				'<w:p><w:pPr><w:pStyle w:val="Body"/><w:spacing w:after="240"/>' +
+				`<w:tblW w:w="${width}" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="${width}"/></w:tblGrid>` +
+				`<w:tr><w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>` +
+				'<w:p><w:pPr><w:pStyle w:val="Body"/><w:spacing w:after="240"/><w:jc w:val="center"/>' +
 				(contextualSpacing ? '<w:contextualSpacing/>' : '') +
 				'</w:pPr>' +
 				(text ? `<w:r><w:t>${text}</w:t></w:r>` : '') +
@@ -50,6 +52,13 @@ it.each([
 		const line = paragraph.lines[0]!;
 		const top = paragraph.yPx + line.yPx;
 		if (side === 'below') expect(top).toBeGreaterThanOrEqual(table.yPx + table.heightPx - 1e-6);
-		else expect(top + line.heightPx).toBeLessThanOrEqual(table.yPx + 1e-6);
+		else {
+			expect(top + line.heightPx).toBeLessThanOrEqual(table.yPx + 1e-6);
+			if (width === 4400) {
+				const anchor = line.horizontalAlignment!;
+				if (side === 'beside') expect(anchor.leftPx).toBeGreaterThan(250);
+				else expect(anchor.leftPx).toBe(0);
+			}
+		}
 	},
 );
