@@ -121,8 +121,13 @@ function applyRangeChoice(
 		};
 		return;
 	}
-	if (properties.showSlidesMode === 'customShow' && properties.showSlidesCustomShowId) {
-		target['p:custShow'] = { '@_id': properties.showSlidesCustomShowId };
+	const customShowId = properties.showSlidesCustomShowId;
+	if (
+		customShowId &&
+		(properties.showSlidesMode === 'customShow' ||
+			(properties.showSlidesMode === undefined && existing['p:custShow'] !== undefined))
+	) {
+		target['p:custShow'] = { '@_id': customShowId };
 		return;
 	}
 	if (properties.showSlidesMode === 'all') {
