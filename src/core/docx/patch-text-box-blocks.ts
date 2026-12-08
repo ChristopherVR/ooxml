@@ -12,7 +12,14 @@ import { isElement, type XmlDocument, type XmlElement } from './xml';
 export function textBoxBlocksChanged(image: InlineImage, base: InlineImage): boolean {
 	const next = image.textBoxContent?.blocks;
 	const previous = base.textBoxContent?.blocks;
-	if (!next || !previous || next === previous || image.textBoxEditable) return false;
+	if (!next || !previous || next === previous) return false;
+	// A simple box's ordinary text edit is handled by its existing writer. When only its nested
+	// blocks changed (e.g. resolving revisions), preserve the tracked story instead.
+	if (
+		image.textBoxEditable &&
+		JSON.stringify(image.textBoxText) !== JSON.stringify(base.textBoxText)
+	)
+		return false;
 	return JSON.stringify(next) !== JSON.stringify(previous);
 }
 

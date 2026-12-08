@@ -2,7 +2,7 @@
 // Section and table property changes as `listRevisions` entries, and resolving one.
 import type { Block, DocumentModel } from './model';
 import type { RevisionEntry } from './revision-commands';
-import { documentBlockLists } from './document-paragraphs';
+import { documentRevisionBlockLists } from './document-paragraphs';
 import {
 	resolveSectionPropertyRevision,
 	resolveTablePropertyRevisions,
@@ -45,7 +45,7 @@ export function resolveProperties(
 		if (section) resolveSectionPropertyRevision(section, mode);
 		return next;
 	}
-	for (const blocks of documentBlockLists(next))
+	for (const blocks of documentRevisionBlockLists(next))
 		for (const block of blocks)
 			if (block.type === 'table' && block.id === entry.table?.tableId) {
 				resolveTablePropertyRevisions(block, mode);

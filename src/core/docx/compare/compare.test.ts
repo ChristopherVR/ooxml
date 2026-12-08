@@ -25,7 +25,8 @@ describe('compareDocuments', () => {
 					part !== 'paragraphFormatting' &&
 					part !== 'notes' &&
 					part !== 'sections' &&
-					part !== 'tableFormatting',
+					part !== 'tableFormatting' &&
+					part !== 'textBoxes',
 			),
 		);
 	});

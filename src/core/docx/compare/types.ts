@@ -22,7 +22,7 @@ export const UNCOMPARED_DOCUMENT_PARTS = [
 	'notes',
 	/** Comment edits are not revisions; original comments are kept where their anchored text is deleted. */
 	'comments',
-	/** Text boxes, shapes and drawings are compared as whole objects, never inside. */
+	/** Text boxes or shapes without a matching supported story remain whole objects. */
 	'textBoxes',
 	/** Moves other than unique, whole unchanged body paragraphs may remain insertions and deletions. */
 	'moves',

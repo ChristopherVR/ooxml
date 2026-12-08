@@ -2,7 +2,7 @@
 import type { Block, DocumentModel, Paragraph, Revision } from './model';
 import { restoreRunFormatting } from './restore-run-format';
 import { restoreParagraphFormatting } from './restore-paragraph-format';
-import { documentBlockLists } from './document-paragraphs';
+import { documentRevisionBlockLists } from './document-paragraphs';
 import { isEmptyParagraph } from './paragraph-content';
 import { tablePropertyRevisions } from './property-revisions';
 import {
@@ -52,7 +52,7 @@ function paragraphsOf(blocks: Block[]): Paragraph[] {
 }
 
 function documentParagraphs(model: DocumentModel): Paragraph[] {
-	return documentBlockLists(model).flatMap(paragraphsOf);
+	return documentRevisionBlockLists(model).flatMap(paragraphsOf);
 }
 
 /** Table and row revisions of a story's tables, keyed by the first paragraph they precede. */
@@ -91,7 +91,9 @@ function rowEntries(blocks: Block[]): Map<string, RevisionEntry[]> {
 /** Lists every row/run/paragraph revision in document order, for navigation and enumeration. */
 export function listRevisions(model: DocumentModel): RevisionEntry[] {
 	const entries: RevisionEntry[] = [];
-	const rows = new Map(documentBlockLists(model).flatMap((blocks) => [...rowEntries(blocks)]));
+	const rows = new Map(
+		documentRevisionBlockLists(model).flatMap((blocks) => [...rowEntries(blocks)]),
+	);
 	const sections = sectionEntries(model);
 	for (const paragraph of documentParagraphs(model)) {
 		entries.push(...(rows.get(paragraph.id) ?? []));
@@ -175,7 +177,7 @@ export function resolveParagraphMark(
 		keepMark(paragraph);
 		return next;
 	}
-	for (const blocks of documentBlockLists(next)) {
+	for (const blocks of documentRevisionBlockLists(next)) {
 		const lists: Block[][] = [
 			blocks,
 			...blocks.flatMap((block) =>
@@ -240,7 +242,7 @@ function clearRunRevision(paragraph: Paragraph, runIndex: number): void {
 /** Keeps (`remove` false) or removes a tracked row; a table left without rows goes too. */
 function resolveRow(model: DocumentModel, id: string, remove: boolean): DocumentModel {
 	const next = structuredClone(model);
-	for (const blocks of documentBlockLists(next))
+	for (const blocks of documentRevisionBlockLists(next))
 		for (const [blockIndex, table] of blocks.entries()) {
 			if (table.type !== 'table') continue;
 			const index = table.rowProperties?.findIndex((row) => row.revision?.id === id) ?? -1;

@@ -73,6 +73,9 @@ Footnotes and endnotes pair at a unique position in unchanged paragraph text, ev
 renumbers the references. Other references and their available note text are shown as inserted
 or deleted instead of guessing a match.
 
+Uniquely matched modern text boxes in the main body keep the revised drawing and track changes
+inside its text. The comparison does not match grouped, linked, WordArt, or complex stories.
+
 `notCompared` lists parts that the comparison did not cover in full:
 
 | Part                  | What the result shows                                                                                              |
@@ -80,7 +83,7 @@ or deleted instead of guessing a match.
 | `headersAndFooters`   | Unmatched slots, conflicting shared references and differing section counts stay as revised.                       |
 | `notes`               | References without note content to compare.                                                                        |
 | `comments`            | Comment edits are not tracked. Original comments anchored to deleted text are retained.                            |
-| `textBoxes`           | Text boxes, shapes and drawings compared as whole objects only.                                                    |
+| `textBoxes`           | Unmatched or unsupported boxes, including linked and grouped stories, remain whole objects.                        |
 | `moves`               | Moves outside unique, wholly tracked body paragraphs remain delete and insert changes.                             |
 | `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored. |
 | `tableFormatting`     | Formatting disabled, or some grid, row, cell or table properties could not be restored safely.                     |

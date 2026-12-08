@@ -1,5 +1,5 @@
 import type { Block, DocumentModel } from '../model';
-import { documentBlockLists, mapDocumentParagraphs } from '../document-paragraphs';
+import { documentBlockLists, mapDocumentRevisionParagraphs } from '../document-paragraphs';
 import { loadDocx } from '../parse';
 import {
 	acceptAllRevisions,
@@ -15,6 +15,7 @@ import { markParagraphMoves } from './paragraph-moves';
 import { compareSections } from './section-format';
 import { compareStory } from './story';
 import { tableLayout } from './table';
+import { compareBodyTextBoxes, countTextBoxes } from './text-boxes';
 import {
 	UNCOMPARED_DOCUMENT_PARTS,
 	type CompareDocumentsOptions,
@@ -23,7 +24,7 @@ import {
 
 /** Keeps a paragraph break whose tracked mark cannot be resolved (the end of a story). */
 function keepMark(model: DocumentModel, id: string): DocumentModel {
-	return mapDocumentParagraphs(model, (paragraph) => {
+	return mapDocumentRevisionParagraphs(model, (paragraph) => {
 		if (paragraph.markRevision?.id !== id) return paragraph;
 		const { markRevision: _resolved, ...rest } = paragraph;
 		return rest;
@@ -127,10 +128,11 @@ export async function compareDocuments(
 			whole,
 			warnings,
 		});
+		const boxes = compareBodyTextBoxes(before.blocks, after.blocks, context);
 		const blocks = markParagraphMoves(
 			before.blocks,
 			after.blocks,
-			compareStory(before.blocks, after.blocks, context),
+			compareStory(boxes.original, boxes.revised, context),
 			context,
 		);
 		const { sections: stories, complete } = compareHeadersAndFooters(
@@ -184,6 +186,10 @@ export async function compareDocuments(
 			notCompared: UNCOMPARED_DOCUMENT_PARTS.filter((part) => {
 				if (part === 'headersAndFooters') return !complete;
 				if (part === 'notes') return context.omitted.has(part);
+				if (part === 'textBoxes')
+					return (
+						boxes.matched !== countTextBoxes(before) || boxes.matched !== countTextBoxes(after)
+					);
 				if (part === 'sections' || part === 'tableFormatting')
 					return !context.compareFormatting || context.omitted.has(part);
 				if (part === 'paragraphFormatting')

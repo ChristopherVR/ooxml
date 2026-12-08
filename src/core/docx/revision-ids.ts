@@ -2,9 +2,9 @@
 // Word requires decimal revision ids (`w:ins/@w:id`, `w:del/@w:id`, …; ST_DecimalNumber).
 import type { DocumentModel, Paragraph, Revision, Table } from './model';
 import {
-	documentBlockLists,
+	documentRevisionBlockLists,
 	mapBlockParagraphs,
-	mapDocumentParagraphs,
+	mapDocumentRevisionParagraphs,
 } from './document-paragraphs';
 import { tablePropertyRevisions } from './property-revisions';
 
@@ -18,7 +18,7 @@ const DECIMAL_ID = /^\d{1,9}$/;
 export function numberRevisionIds(model: DocumentModel, reservedMax = -1): DocumentModel {
 	const ids = new Set<string>();
 	const collect = (revision: Revision | undefined) => revision && ids.add(revision.id);
-	for (const blocks of documentBlockLists(model))
+	for (const blocks of documentRevisionBlockLists(model))
 		mapBlockParagraphs(blocks, (paragraph) => {
 			collect(paragraph.markRevision);
 			collect(paragraph.markInsertion);
@@ -60,8 +60,8 @@ export function numberRevisionIds(model: DocumentModel, reservedMax = -1): Docum
 			...(run.formatRevision ? { formatRevision: rename(run.formatRevision) } : {}),
 		})),
 	});
-	const result = mapDocumentParagraphs(model, paragraph);
-	// mapDocumentParagraphs copies every table, so its row properties can be replaced in place.
+	const result = mapDocumentRevisionParagraphs(model, paragraph);
+	// mapDocumentRevisionParagraphs copies every table, so its row properties can be replaced in place.
 	for (const table of documentTables(result)) {
 		if (table.rowProperties?.some((row) => row.revision))
 			table.rowProperties = table.rowProperties.map((row) =>
@@ -101,7 +101,7 @@ function renameTableProperties(
 
 /** Every table of every story, with row revisions to number. */
 function documentTables(model: DocumentModel): Table[] {
-	return documentBlockLists(model).flatMap((blocks) =>
+	return documentRevisionBlockLists(model).flatMap((blocks) =>
 		blocks.filter((block): block is Table => block.type === 'table'),
 	);
 }

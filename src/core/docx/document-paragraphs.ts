@@ -84,3 +84,47 @@ export function mapDocumentParagraphs(
 			: {}),
 	};
 }
+
+/** Editable revision stories, including direct Word text inside drawings. */
+export function documentRevisionBlockLists(model: DocumentModel): Block[][] {
+	const lists = new Set(documentBlockLists(model));
+	for (const blocks of lists)
+		for (const block of blocks) {
+			const paragraphs =
+				block.type === 'paragraph'
+					? [block]
+					: block.rows.flatMap((row) => row.flatMap((cell) => cell.paragraphs));
+			for (const paragraph of paragraphs)
+				for (const run of paragraph.runs)
+					if (run.image?.textBoxContent) lists.add(run.image.textBoxContent.blocks);
+		}
+	return [...lists];
+}
+
+/** Map revised paragraphs and the nested stories they contain without changing drawing metadata. */
+export function mapDocumentRevisionParagraphs(
+	model: DocumentModel,
+	map: (paragraph: Paragraph) => Paragraph,
+): DocumentModel {
+	const visit = (paragraph: Paragraph): Paragraph => {
+		const edited = map(paragraph);
+		if (!edited.runs.some((run) => run.image?.textBoxContent)) return edited;
+		return {
+			...edited,
+			runs: edited.runs.map((run) => {
+				const image = run.image;
+				const content = image?.textBoxContent;
+				return image && content
+					? {
+							...run,
+							image: {
+								...image,
+								textBoxContent: { ...content, blocks: mapBlockParagraphs(content.blocks, visit) },
+							},
+						}
+					: run;
+			}),
+		};
+	};
+	return mapDocumentParagraphs(model, visit);
+}
