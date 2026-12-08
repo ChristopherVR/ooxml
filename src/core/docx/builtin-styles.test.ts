@@ -72,3 +72,78 @@ it("uses Word 16's latent settings for a document without a latentStyles table",
 	expect(ids).not.toContain('TOC1');
 	expect(ids).not.toContain('Caption');
 });
+
+const ADDITIONAL_WORD_STYLES = [
+	['Body Text', 'BodyText', 'paragraph'],
+	['Body Text 2', 'BodyText2', 'paragraph'],
+	['Body Text 3', 'BodyText3', 'paragraph'],
+	['Body Text Indent', 'BodyTextIndent', 'paragraph'],
+	['Body Text Indent 2', 'BodyTextIndent2', 'paragraph'],
+	['Body Text Indent 3', 'BodyTextIndent3', 'paragraph'],
+	['Body Text First Indent', 'BodyTextFirstIndent', 'paragraph'],
+	['Body Text First Indent 2', 'BodyTextFirstIndent2', 'paragraph'],
+	['Header', 'Header', 'paragraph'],
+	['Footer', 'Footer', 'paragraph'],
+	['Footnote Text', 'FootnoteText', 'paragraph'],
+	['Footnote Reference', 'FootnoteReference', 'character'],
+	['Endnote Text', 'EndnoteText', 'paragraph'],
+	['Endnote Reference', 'EndnoteReference', 'character'],
+	['Hyperlink', 'Hyperlink', 'character'],
+	['FollowedHyperlink', 'FollowedHyperlink', 'character'],
+] as const;
+
+it.each(ADDITIONAL_WORD_STYLES)(
+	'exposes %s when latent settings allow it and saves its native definition',
+	async (name, id, kind) => {
+		const loaded = await opened(LATENT + NORMAL);
+		const latent = loaded.model.latentStyles;
+		expect(latentStyleChoices(loaded.model, latent)).toEqual(
+			expect.arrayContaining([expect.objectContaining({ id, kind })]),
+		);
+		const catalogs = stylesForApply(loaded.model, latent, id)!;
+		expect(catalogs.characterStyles?.styles[id]?.type).toBe(kind);
+		Object.assign(loaded.model, catalogs);
+		loaded.model.blocks = [
+			{
+				type: 'paragraph',
+				id: 'p',
+				...(kind === 'paragraph' && { style: id }),
+				runs: [{ text: 'Sample', ...(kind === 'character' && { style: id }) }],
+			},
+		];
+		const saved = await loaded.save();
+		const zip = await JSZip.loadAsync(saved);
+		const xml = await zip.file('word/styles.xml')!.async('string');
+		const reference = BUILTIN_STYLE_DEFINITIONS[name]!;
+		for (const definition of reference.xml) {
+			const styleId = /w:styleId="([^"]+)"/.exec(definition)![1]!;
+			expect(xml).toContain(`w:styleId="${styleId}"`);
+		}
+		const restored = await loadDocx(saved);
+		const block = restored.model.blocks[0];
+		expect(block?.type).toBe('paragraph');
+		if (block?.type === 'paragraph') {
+			expect(kind === 'paragraph' ? block.style : block.runs[0]?.style).toBe(id);
+		}
+		expect(restored.model.characterStyles?.styles[id]).toEqual(
+			catalogs.characterStyles?.styles[id],
+		);
+		if (kind === 'paragraph')
+			expect(restored.model.paragraphStyles?.styles[id]).toEqual(
+				catalogs.paragraphStyles?.styles[id],
+			);
+	},
+);
+
+it('keeps a custom parent when the native style definition depends on it', async () => {
+	const { model } = await opened(
+		NORMAL +
+			'<w:style w:type="paragraph" w:styleId="BodyText"><w:name w:val="Body Text"/><w:pPr><w:spacing w:after="300"/></w:pPr></w:style>',
+	);
+	const catalogs = stylesForApply(model, model.latentStyles, 'BodyTextFirstIndent')!;
+	expect(catalogs.paragraphStyles?.styles.BodyText).toBe(model.paragraphStyles?.styles.BodyText);
+	expect(catalogs.paragraphStyles?.styles.BodyTextFirstIndent?.basedOn).toBe('BodyText');
+	expect(catalogs.characterStyles?.styles.BodyTextFirstIndentChar?.linkedStyle).toBe(
+		'BodyTextFirstIndent',
+	);
+});

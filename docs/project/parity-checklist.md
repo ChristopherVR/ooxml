@@ -1784,9 +1784,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       writes (`docx/builtin-style-definitions.generated.ts`, captured by
       `__fixtures__/builtin-styles/capture-word-styles.ps1`); applying a style unhides it; a
       double strikethrough is two lines one thickness apart, as in Word's PDF.
+- [x] **P3** 16 additional Word 16 paragraph and character styles now materialize from
+      native definitions: body-text variants, Header and Footer, footnote and endnote text and
+      references, Hyperlink and FollowedHyperlink. Their original latent visibility still applies.
 - [ ] **P3** Built-in styles other than those captured are not offered until a document defines
-      them; a picture bullet whose shape size differs from its image's own size differs from
-      Word.
+      them. Remaining groups include numbered and bulleted list styles, index and table-of-
+      authorities styles, HTML-derived styles and other legacy styles. List definitions also need
+      numbering, not just style XML. Compare all-style visibility, localization of built-in
+      display names, and unsupported formatting properties separately from first-use materialization.
+- [ ] **P3** A picture bullet whose shape size differs from its image's own size differs from Word.
 - [ ] **P1** Legacy VML text boxes and groups are preserved, but their geometry, text and
       placement are incomplete in Print Layout and PDF export (#511).
 - [x] **P1** Absolutely positioned VML rectangles and literal freeforms float in Print Layout and

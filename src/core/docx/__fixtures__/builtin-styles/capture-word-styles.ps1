@@ -9,15 +9,17 @@ $names = @(
 	'Heading 8', 'Heading 9', 'Title', 'Subtitle', 'Quote', 'Intense Quote', 'List Paragraph',
 	'Caption', 'No Spacing', 'TOC Heading', 'TOC 1', 'TOC 2', 'TOC 3', 'TOC 4', 'TOC 5', 'TOC 6',
 	'TOC 7', 'TOC 8', 'TOC 9', 'Strong', 'Emphasis', 'Subtle Emphasis', 'Intense Emphasis',
-	'Subtle Reference', 'Intense Reference', 'Book Title'
+	'Subtle Reference', 'Intense Reference', 'Book Title',
+	'Body Text', 'Body Text 2', 'Body Text 3', 'Body Text Indent', 'Body Text Indent 2',
+	'Body Text Indent 3', 'Body Text First Indent', 'Body Text First Indent 2',
+	'Header', 'Footer', 'Footnote Text', 'Footnote Reference', 'Endnote Text', 'Endnote Reference',
+	'Hyperlink', 'FollowedHyperlink'
 )
 Add-Type -AssemblyName System.IO.Compression
 New-Item -ItemType Directory -Force $Out | Out-Null
 $word = New-Object -ComObject Word.Application
 $word.Visible = $false
 $word.DisplayAlerts = 0
-$word.UserName = 'Test User'
-$word.UserInitials = 'TU'
 function Save-Document($doc, $file) {
 	try { $doc.SaveAs2($file, 12) } finally { $doc.Close(0) }
 }
