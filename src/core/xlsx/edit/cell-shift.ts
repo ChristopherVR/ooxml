@@ -85,6 +85,32 @@ function bandOf(r: CellRange, direction: Direction): { shift: AxisShift; band: B
 }
 
 /**
+ * With active criteria, Excel treats Shift Up on just the worksheet filter's header row
+ * as Delete Row, even outside its columns. Multi-row filtered deletes need separate handling
+ * (Excel can keep filtered-out selected rows). Leave adjacent table or PivotTable edits alone.
+ */
+function deletesFilteredHeaderRow(
+	sheet: Worksheet,
+	range: CellRange,
+	direction: Direction,
+): boolean {
+	const filter = sheet.autoFilter;
+	const row = range.start.row;
+	if (
+		direction !== 'up' ||
+		row !== range.end.row ||
+		filter?.range.start.row !== row ||
+		!filter.columns?.some(hasFilterCriteria)
+	)
+		return false;
+	const intersects = (target: CellRange) => target.start.row <= row && target.end.row >= row;
+	return (
+		!sheet.tables.some((table) => intersects(table.range)) &&
+		!sheet.pivotTables?.some((pivot) => intersects(pivot.location))
+	);
+}
+
+/**
  * Whether inserting or deleting the cells of `range` would unmerge a merged range the band cuts.
  * Excel asks "This operation will cause some merged cells to unmerge" before it does; a host
  * confirms first. Whole rows and columns never unmerge through this path.
@@ -95,7 +121,11 @@ export function bandShiftUnmerges(
 	direction: Direction,
 ): boolean {
 	const r = normalizeRange(range);
-	if ((direction === 'down' || direction === 'up') && isWholeRows(r)) return false;
+	if (
+		((direction === 'down' || direction === 'up') && isWholeRows(r)) ||
+		deletesFilteredHeaderRow(sheet, r, direction)
+	)
+		return false;
 	if ((direction === 'right' || direction === 'left') && isWholeColumns(r)) return false;
 	const { shift, band: raw } = bandOf(r, direction);
 	const band = widenBandForTables(sheet, shift, raw);
@@ -114,7 +144,11 @@ export function bandShiftAllowed(
 	direction: Direction,
 ): boolean {
 	const r = normalizeRange(range);
-	if ((direction === 'down' || direction === 'up') && isWholeRows(r)) return true;
+	if (
+		((direction === 'down' || direction === 'up') && isWholeRows(r)) ||
+		deletesFilteredHeaderRow(sheet, r, direction)
+	)
+		return true;
 	if ((direction === 'right' || direction === 'left') && isWholeColumns(r)) return true;
 	const { shift, band } = bandOf(r, direction);
 	const widened = widenBandForTables(sheet, shift, band);
@@ -184,7 +218,10 @@ export function deleteCellsShift(
 	direction: 'up' | 'left',
 ): void {
 	const r = normalizeRange(range);
-	if (direction === 'up' && isWholeRows(r))
+	if (
+		direction === 'up' &&
+		(isWholeRows(r) || deletesFilteredHeaderRow(sheetAt(ctx.workbook, s), r, direction))
+	)
 		return deleteRows(ctx, s, r.start.row, r.end.row - r.start.row + 1);
 	if (direction === 'left' && isWholeColumns(r))
 		return deleteColumns(ctx, s, r.start.col, r.end.col - r.start.col + 1);

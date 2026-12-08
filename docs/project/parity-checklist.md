@@ -774,8 +774,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the header row leaves the range starting at the first data row), and after a reopen it writes
       the first level's reference including the header row; neither changes the columns Reapply
       sorts by. Deleting every worksheet AutoFilter header cell in Delete Rows or Shift Up drops
-      the filter and its sort (measured). Partial-width Shift Up with active criteria is not yet
-      reproduced. Excel keeps one blank data row in a table (the model's table loses it).
+      the filter and its sort. With active criteria, Shift Up on just the header row deletes that
+      entire worksheet row (measured), even outside the filter columns; separate table and
+      PivotTable footprints on that row are not covered. Multi-row partial-width deletes with
+      active criteria still differ (Excel can keep filtered-out selected rows). Excel keeps one blank
+      data row in a table (the model's table loses it).
       Left-to-right sorts (`columnSort`) move like plain ranges (not measured).
 
 ### Calculation

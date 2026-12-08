@@ -189,6 +189,7 @@ export interface EditSession {
 	insertColumns(sheet: number, at: number, count: number): void;
 	deleteColumns(sheet: number, at: number, count: number): void;
 	insertCellsShift(sheet: number, range: CellRange, direction: 'down' | 'right'): void;
+	/** Shift Up on an active worksheet filter's header can delete the entire row, as in Excel. */
 	deleteCellsShift(sheet: number, range: CellRange, direction: 'up' | 'left'): void;
 	setColumnWidth(
 		sheet: number,

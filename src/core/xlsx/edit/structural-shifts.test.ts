@@ -8,7 +8,7 @@ import { getCell, putCell } from '../cells';
 import { createCalcEngine } from '../formula/engine';
 import { createConditionalFormatEvaluator } from '../layout/cf-evaluator';
 import { validateCellInput } from './validation';
-import type { Workbook, Worksheet } from '../model';
+import type { AutoFilterColumn, Workbook, Worksheet } from '../model';
 import type { SortState } from '../model-sort';
 import { loadXlsx } from '../read/load';
 import { createWorkbook } from '../workbook';
@@ -718,7 +718,7 @@ describe('deleting a complete worksheet AutoFilter header', () => {
 
 		createEditSession(wb, { recalc: false }).deleteCellsShift(0, R(area), 'up');
 
-		const rowShift = area === '2:2' ? 1 : 0;
+		const rowShift = 1;
 		expect(sheet.rowInfo.get(3 - rowShift)?.hidden).toBeUndefined();
 		expect(sheet.rowInfo.get(4 - rowShift)?.hidden).toBe(true);
 		expect(sheet.rowInfo.get(4 - rowShift)?.filteredOut).toBeUndefined();
@@ -743,3 +743,97 @@ it('recalculates a subtotal when deleting its filtered sheet header', () => {
 	edit.undo();
 	expect(getCell(wb.sheets[1]!, 0, 0)?.value).toBe(80);
 });
+
+describe('Shift Up cuts the header row of an active worksheet filter', () => {
+	const criteria: readonly (readonly [string, AutoFilterColumn, readonly number[]])[] = [
+		['value checklist', { offset: 0, values: ['Keep'] }, [3]],
+		[
+			'all matching',
+			{ offset: 1, custom: { conditions: [{ operator: 'greaterThanOrEqual', value: '30' }] } },
+			[],
+		],
+		[
+			'none matching',
+			{ offset: 1, custom: { conditions: [{ operator: 'greaterThanOrEqual', value: '100' }] } },
+			[2, 3, 4],
+		],
+	] as const;
+	// Saved by Excel 16.0.20625: the active filter goes even when no filter
+	// column is selected. Criteria that match every row still activate it.
+	it.each(
+		criteria.flatMap(([label, filter, hidden]) =>
+			['A2', 'B2', 'C2', 'D2', 'E2', 'AA2'].map((area) => ({
+				label,
+				filter,
+				hidden,
+				area,
+			})),
+		),
+	)('clears $label criteria on $area', async ({ filter, hidden, area }) => {
+		const wb = createWorkbook({ sheets: ['Data'] });
+		const sheet = sheetOf(wb);
+		for (const [col, label] of ['Key', 'Price', 'Qty'].entries())
+			putCell(sheet, 1, col + 1, { value: label });
+		for (const [row, key] of ['Keep', 'Hide', 'Keep'].entries()) {
+			putCell(sheet, row + 2, 1, { value: key });
+			putCell(sheet, row + 2, 2, { value: 30 + row * 10 });
+			putCell(sheet, row + 2, 3, { value: 3 + row });
+		}
+		putCell(sheet, 7, 26, { value: 'Far' });
+		putCell(sheet, 1, 27, { value: 'On the deleted row' });
+		sheet.merges = [R('A7:C7')];
+		for (const row of hidden) sheet.rowInfo.set(row, { hidden: true, filteredOut: true });
+		sheet.autoFilter = {
+			range: R('B2:D5'),
+			columns: [structuredClone(filter)],
+			sortState: state('B3:D5', [['C3:C5']]),
+		};
+		wb.definedNames.push({
+			name: '_xlnm._FilterDatabase',
+			formula: 'Data!$B$2:$D$5',
+			localSheet: 0,
+			hidden: true,
+		});
+
+		const edit = createEditSession(wb, { recalc: false });
+		expect(bandShiftAllowed(sheet, R(area), 'up')).toBe(true);
+		expect(bandShiftUnmerges(sheet, R(area), 'up')).toBe(false);
+		edit.deleteCellsShift(0, R(area), 'up');
+
+		const saved = await loadXlsx(await saveXlsx(wb));
+		expect(sheetOf(saved).autoFilter).toBeUndefined();
+		expect(saved.definedNames).toEqual([]);
+		expect([...sheetOf(saved).rowInfo.values()].some((row) => row.hidden)).toBe(false);
+		expect(getCell(sheetOf(saved), 6, 26)?.value).toBe('Far');
+		expect(getCell(sheetOf(saved), 1, 27)).toBeUndefined();
+		expect(getCell(sheetOf(saved), 1, 1)?.value).toBe('Keep');
+		expect(sheetOf(saved).merges).toEqual([R('A6:C6')]);
+		edit.undo();
+		expect(sheetOf(wb).autoFilter?.range).toEqual(R('B2:D5'));
+		expect([...sheetOf(wb).rowInfo].filter(([, row]) => row.hidden).map(([row]) => row)).toEqual(
+			hidden,
+		);
+	});
+});
+
+it.each(['A2', 'C2', 'AA1:AA6'] as const)(
+	'leaves worksheet filter arrows when Shift Up deletes only part of their header row: %s',
+	async (area) => {
+		const wb = createWorkbook({ sheets: ['Data'] });
+		const sheet = sheetOf(wb);
+		sheet.autoFilter = { range: R('B2:D5'), columns: [{ offset: 0, hiddenButton: true }] };
+		createEditSession(wb, { recalc: false }).deleteCellsShift(0, R(area), 'up');
+		expect(sheetOf(await loadXlsx(await saveXlsx(wb))).autoFilter?.range).toEqual(R('B2:D5'));
+	},
+);
+
+it.each(['A1', 'E3'] as const)(
+	'keeps an active filter when Shift Up at %s misses its header row',
+	(area) => {
+		const wb = createWorkbook({ sheets: ['Data'] });
+		const sheet = sheetOf(wb);
+		sheet.autoFilter = { range: R('B2:D5'), columns: [{ offset: 0, values: ['Keep'] }] };
+		createEditSession(wb, { recalc: false }).deleteCellsShift(0, R(area), 'up');
+		expect(sheet.autoFilter?.columns?.[0]?.values).toEqual(['Keep']);
+	},
+);
