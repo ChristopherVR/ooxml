@@ -39,7 +39,7 @@ test('Word File > Export reports an unavailable PDF writer in the Office suite',
 	const options = await createWordPdf(page);
 	await expect(options).toBeVisible();
 	await options.getByRole('button', { name: 'Export', exact: true }).click();
-	const status = page.locator('#status');
-	await expect(status).toBeVisible();
-	await expect(status).toContainText(/dynamically imported module|module script|preload/iu);
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	await expect(errors).toBeVisible();
+	await expect(errors).toContainText('Could not load part of the app.');
 });

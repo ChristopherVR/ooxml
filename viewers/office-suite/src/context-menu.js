@@ -1,3 +1,5 @@
+import { reportSuiteError } from './errors.js';
+
 /**
  * Small keyboard-accessible context menu, shared by tabs, library rows and the model menu. An item
  * with `checked` is a radio choice; `{ separator: true }` draws a rule.
@@ -24,7 +26,7 @@ export function contextMenu(event, items) {
 			menu.hidePopover();
 			Promise.resolve()
 				.then(item.run)
-				.catch(item.error ?? console.error);
+				.catch(item.error ?? ((error) => reportSuiteError(error)));
 		};
 		menu.append(button);
 	}

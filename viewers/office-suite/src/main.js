@@ -22,6 +22,7 @@ import { mountDocumentBar } from './document-bar.js';
 import { icon } from './icons.js';
 import { localAttachmentId, showAttachment } from './attachments.js';
 import { mountOneDrive } from './onedrive.js';
+import { reportSuiteError, suiteErrorMessage } from './errors.js';
 import { cloudSaveLabel, cloudProviderLabel } from './cloud-files.js';
 
 // Every write keeps the bytes it replaces as a version, unless the AI policy turns history off.
@@ -54,7 +55,7 @@ const sessions = new SuiteSessions(store, $('editors'), renderTabs, async (comma
 			void refresh();
 		} else await create((await store.get(id)).kind);
 	} catch (error) {
-		notify(error);
+		reportSuiteError(error);
 		throw error;
 	}
 });
@@ -189,7 +190,11 @@ function renderTabs() {
 		const hide = view !== 'editor' || s.doc.id !== active;
 		// A hidden editor must not keep a full-screen layer (a Visio presentation) over the next tab.
 		if (hide && !s.node.hidden && s.node.contains(document.fullscreenElement))
-			void document.exitFullscreen?.().catch(() => {});
+			void document
+				.exitFullscreen?.()
+				.catch((error) =>
+					reportSuiteError(error, 'The app could not close full-screen mode. Press Escape.'),
+				);
 		s.node.hidden = hide;
 	}
 	$('home').hidden = view !== 'home';
@@ -378,11 +383,15 @@ async function openSample() {
 		active = null;
 		view = 'home';
 		renderTabs();
-		notify(error);
-		samples?.showSampleNotice(error instanceof Error ? error.message : String(error), {
-			base: suiteBase,
-			host: document.querySelector('.suite-body'),
-		});
+		const message = suiteErrorMessage(error, 'The sample could not be opened. Try again.');
+		if (samples) {
+			// This notice already offers recovery and the ordinary status announces it once.
+			notify(message);
+			samples.showSampleNotice(message, {
+				base: suiteBase,
+				host: document.querySelector('.suite-body'),
+			});
+		} else reportSuiteError(error, message);
 		return false;
 	}
 }

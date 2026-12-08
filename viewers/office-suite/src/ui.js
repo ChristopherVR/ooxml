@@ -1,3 +1,5 @@
+import { reportSuiteError } from './errors.js';
+
 /** The apps, with the maturity each one declares on its own site. */
 export const apps = [
 	{ id: 'docx', name: 'Word', letter: 'W', color: '#185abd' },
@@ -16,10 +18,13 @@ export const badge = (kind) => {
 	return `<span class="app-badge" style="--app:${a?.color ?? teamsApp.color}">${a?.letter ?? teamsApp.letter}</span>`;
 };
 export function notify(message) {
-	$('status').textContent = message instanceof Error ? message.message : message;
+	if (message instanceof Error) reportSuiteError(message);
+	else $('status').textContent = message;
 }
 export function task(fn) {
-	return Promise.resolve().then(fn).catch(notify);
+	return Promise.resolve()
+		.then(fn)
+		.catch((error) => reportSuiteError(error));
 }
 export function download(doc) {
 	const url = URL.createObjectURL(new Blob([doc.bytes]));

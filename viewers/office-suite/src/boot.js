@@ -3,6 +3,7 @@
  * the workspace shell stays hidden and the suite module (editors, storage, Teams) is fetched
  * only once the suite is picked. Product pages and links into a file load the suite at once.
  */
+import { installSuiteErrorReporting, reportSuiteError } from './errors.js';
 import { needsChooser, showChooser } from './start.js';
 import { onNewVersion, scheduleWorker } from './updates.js';
 
@@ -24,10 +25,12 @@ if (/^https?:$/.test(location.protocol)) {
 	});
 }
 
+installSuiteErrorReporting();
+
 const loadMain = () =>
 	import('./main.js').catch((error) => {
 		delete document.documentElement.dataset.boot;
-		throw error;
+		reportSuiteError(error, 'OOXML Office could not start. Reload the app to try again.');
 	});
 
 if (needsChooser()) {

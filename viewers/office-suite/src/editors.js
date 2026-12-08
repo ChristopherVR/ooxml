@@ -4,6 +4,7 @@ import { editorColors, applyOfficeTheme } from './theme-tokens.js';
 import { setEditorReadOnly } from './editor-read-only.js';
 import { cloudReadOnly } from './cloud-files.js';
 import { download, notify } from './ui.js';
+import { reportSuiteError } from './errors.js';
 import { editorGoogleFonts, googleFontsOption } from './font-downloads.js';
 import {
 	authorName,
@@ -199,8 +200,13 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 				} else updateSettings({ ribbonDisplay: mode });
 			},
 			autosave: false,
-			onError: () => {
+			onError: (_message, error) => {
 				if (loading) loadFailed = true;
+				else if (host.isConnected)
+					reportSuiteError(error, 'This PowerPoint action did not finish. Try again.', {
+						// The active viewer already announces failed saves via its own notice.
+						announce: host.hidden,
+					});
 			},
 			availableThemes: [
 				{ key: 'default', labelKey: 'pptx.settings.theme.default', theme: undefined },
@@ -346,12 +352,15 @@ export async function mountEditor(host, doc, changed, command, moved = () => {},
 	const fit = () =>
 		doc.kind === 'vsdx' && requestAnimationFrame(() => element.isConnected && element.fit());
 	await element.load(doc.bytes, doc.name);
-	// Word's own file commands report asynchronous failures (including lazy PDF imports)
-	// here, not through the suite's command callback. Announce them in the workspace status.
-	if (doc.kind === 'docx')
-		element.addEventListener('document-error', (event) => {
-			if (!host.hidden) notify(event.detail);
-		});
+	// Opens reject through the suite's command; later editor commands have their own error events.
+	const errorEvent = doc.kind === 'xlsx' ? 'workbook-error' : 'document-error';
+	element.addEventListener(errorEvent, (event) => {
+		if (host.isConnected)
+			reportSuiteError(doc.kind === 'xlsx' ? event.detail?.error : event.detail, undefined, {
+				// Excel shows an alert for active-workbook command errors; keep one live announcement.
+				announce: doc.kind !== 'xlsx' || host.hidden,
+			});
+	});
 	fit();
 	for (const name of ['document-change', 'workbook-change'])
 		element.addEventListener(name, (event) => {

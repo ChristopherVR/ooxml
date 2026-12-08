@@ -1090,3 +1090,28 @@ dialog h2 {
 		color: HighlightText;
 	}
 }
+
+.workspace-error-panel {
+	position: fixed;
+	z-index: 2000;
+	inset-inline-end: 12px;
+	inset-block-end: 30px;
+	max-inline-size: min(420px, calc(100vw - 24px));
+	max-block-size: 45dvh;
+	overflow: auto;
+	padding: 10px 14px;
+	color: var(--text);
+	background: var(--canvas);
+	border: 1px solid var(--line-strong, var(--line));
+	border-inline-start: 4px solid var(--office-error, #b00020);
+	border-radius: 6px;
+	box-shadow: 0 4px 20px #0003;
+}
+.workspace-error-panel ul {
+	margin: 0 0 8px;
+	padding-inline-start: 20px;
+	overflow-wrap: anywhere;
+}
+.workspace-error-panel button {
+	font: inherit;
+}

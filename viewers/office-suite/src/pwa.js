@@ -76,7 +76,7 @@ export function mountPwa({ idle }) {
 			const found = await checkForUpdates();
 			notify(found ? 'A new version is downloading.' : 'You have the latest version.');
 		} catch {
-			notify('Could not check for updates. Try again when you are online.');
+			notify(new Error('Could not check for updates. Try again when you are online.'));
 		} finally {
 			check.disabled = false;
 		}
