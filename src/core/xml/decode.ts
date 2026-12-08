@@ -1,12 +1,14 @@
+import { XML_UTF16_BE, XML_UTF16_LE, xmlEncodingCode } from './xml-byte-order';
+
 /**
  * The text of an XML part's bytes. ECMA-376 Part 2 lets a part be UTF-8 or UTF-16 (either byte
  * order); the byte order mark, or the first character `<` when there is none, tells them apart
  * (XML 1.0, appendix F.1).
  */
 export function xmlEncodingOf(bytes: Uint8Array): 'utf-8' | 'utf-16le' | 'utf-16be' {
-	const [first, second] = bytes;
-	if ((first === 0xff && second === 0xfe) || (first === 0x3c && second === 0)) return 'utf-16le';
-	if ((first === 0xfe && second === 0xff) || (first === 0 && second === 0x3c)) return 'utf-16be';
+	const encoding = xmlEncodingCode(bytes);
+	if (encoding === XML_UTF16_LE) return 'utf-16le';
+	if (encoding === XML_UTF16_BE) return 'utf-16be';
 	return 'utf-8';
 }
 
