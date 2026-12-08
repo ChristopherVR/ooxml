@@ -220,7 +220,6 @@ function sameExclusionList(
 			x.fromTextFrame !== y.fromTextFrame ||
 			x.anchorParagraphId !== y.anchorParagraphId ||
 			x.textBox !== y.textBox ||
-			(x.textBox && x.anchorParagraphId !== y.anchorParagraphId) ||
 			x.textBoxWrapPadding?.top !== y.textBoxWrapPadding?.top ||
 			x.textBoxWrapPadding?.bottom !== y.textBoxWrapPadding?.bottom ||
 			!sameContour(x.contour, y.contour) ||
