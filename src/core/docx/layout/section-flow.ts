@@ -238,7 +238,9 @@ export class SectionFlow {
 			footnoteArea,
 			section.modernFootnoteSeparator
 				? 'oneLine'
-				: section.legacyLaterFootnoteReference ? 'canDefer' : undefined,
+				: section.legacyLaterFootnoteReference
+					? 'canDefer'
+					: undefined,
 		);
 		this.referenceFootnotes = createReferenceFootnotes(
 			() => this.cursor.footnoteWidthPx,
@@ -470,8 +472,9 @@ export class SectionFlow {
 			});
 		}
 		const bottomPx = topPx + plain.contentHeightPx;
-		// Before mode 15 the paragraph's spacing after must fit above a floating table too.
-		const afterPx = this.spacingAfterSuppressed(index) ? 0 : plain.spacingAfterPx;
+		// Before mode 15 a final text line must fit above a floating table with its spacing
+		// after. An empty mark still wraps on overlap, but its spacing alone cannot move it.
+		const afterPx = emptyMark || this.spacingAfterSuppressed(index) ? 0 : plain.spacingAfterPx;
 		if (
 			!exclusions.some(
 				(item) =>

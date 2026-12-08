@@ -15,12 +15,13 @@ const monospace: TextMeasurer = {
 // line fits above the table, its 12 pt spacing after does not. Before mode 15 Word moves the line
 // below the table; from mode 15 on it keeps it above. The table fills the text column.
 it.each([
-	[14, false, 'below'],
-	[14, true, 'above'],
-	[15, false, 'above'],
+	[14, false, 'Short line', 'below'],
+	[14, false, '', 'above'],
+	[14, true, 'Short line', 'above'],
+	[15, false, 'Short line', 'above'],
 ])(
-	'puts a last line in mode %i (contextual spacing %s) %s a floating table',
-	async (mode, contextualSpacing, side) => {
+	'puts the last line in mode %i (contextual spacing %s, text %j) %s a floating table',
+	async (mode, contextualSpacing, text, side) => {
 		const zip = new JSZip();
 		zip.file(
 			'word/document.xml',
@@ -30,7 +31,9 @@ it.each([
 				'<w:tr><w:tc><w:tcPr><w:tcW w:w="9638" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>' +
 				'<w:p><w:pPr><w:pStyle w:val="Body"/><w:spacing w:after="240"/>' +
 				(contextualSpacing ? '<w:contextualSpacing/>' : '') +
-				'</w:pPr><w:r><w:t>Short line</w:t></w:r></w:p>' +
+				'</w:pPr>' +
+				(text ? `<w:r><w:t>${text}</w:t></w:r>` : '') +
+				'</w:p>' +
 				(contextualSpacing
 					? '<w:p><w:pPr><w:pStyle w:val="Body"/></w:pPr><w:r><w:t>Same style</w:t></w:r></w:p>'
 					: '') +
@@ -42,8 +45,7 @@ it.each([
 		const blocks = layoutDocumentModel(model, monospace).pages[0]!.columns[0]!.blocks;
 		const table = blocks.find((block): block is LayoutTableBox => block.kind === 'table')!;
 		const paragraph = blocks.find(
-			(block): block is LayoutParagraphBox =>
-				block.kind === 'paragraph' && block.lines.some((line) => line.fragments.length > 0),
+			(block): block is LayoutParagraphBox => block.kind === 'paragraph',
 		)!;
 		const line = paragraph.lines[0]!;
 		const top = paragraph.yPx + line.yPx;
