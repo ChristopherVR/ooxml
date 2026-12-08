@@ -1,6 +1,7 @@
 import { pictureTileAlignment } from '../../geometry/picture-tile';
 import { IDENTITY, pdfDataPictureResource, type PdfImageResource } from '../../pdf/write';
 import type { ImageItem } from '../../pdf/write/pdf-scene-model';
+import { pictureSourceViewport } from '../converter/svg-image-crop';
 import { splitImageEffectsOpacity } from '../converter/svg-image-effects';
 import type { PptxSlide } from '../core/types';
 
@@ -40,6 +41,14 @@ export function backgroundTiles(
 	const alpha = splitImageEffectsOpacity(props.imageEffects).opacity ?? 1;
 	const flipX = props.tileFlip === 'x' || props.tileFlip === 'xy';
 	const flipY = props.tileFlip === 'y' || props.tileFlip === 'xy';
+	const crop = pictureSourceViewport({ ...props, width: tileWidth, height: tileHeight });
+	const scaleX = crop ? tileWidth / crop.width : 1;
+	const scaleY = crop ? tileHeight / crop.height : 1;
+	const imageWidth = tileWidth * scaleX;
+	const imageHeight = tileHeight * scaleY;
+	const shiftX = crop ? -crop.x * scaleX : 0;
+	const shiftY = crop ? -crop.y * scaleY : 0;
+	const clipCrop = crop && [imageWidth, imageHeight, shiftX, shiftY].every(Number.isFinite);
 	const tiles: ImageItem[] = [];
 	for (let row = firstRow; row < endRow; row++) {
 		for (let col = firstCol; col < endCol; col++) {
@@ -60,12 +69,19 @@ export function backgroundTiles(
 								mirrorY ? 2 * y + tileHeight : 0,
 							]
 						: IDENTITY,
-				clips: [],
+				clips: clipCrop
+					? [
+							{
+								matrix: IDENTITY,
+								d: `M ${x} ${y} L ${x + tileWidth} ${y} L ${x + tileWidth} ${y + tileHeight} L ${x} ${y + tileHeight} Z`,
+							},
+						]
+					: [],
 				alpha,
-				x,
-				y,
-				width: tileWidth,
-				height: tileHeight,
+				x: clipCrop ? x + shiftX : x,
+				y: clipCrop ? y + shiftY : y,
+				width: clipCrop ? imageWidth : tileWidth,
+				height: clipCrop ? imageHeight : tileHeight,
 				image,
 			});
 		}

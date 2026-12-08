@@ -56,6 +56,32 @@ it.each([false, true])(
 	},
 );
 
+it('clips each headless PDF background tile to its source rectangle', async () => {
+	const png = encodePng(4, 1, Uint8Array.of(255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 0));
+	const { bytes, report } = await exportPptxPdf({
+		width: 200,
+		height: 100,
+		slides: [
+			{
+				id: '1',
+				rId: 'rId1',
+				slideNumber: 1,
+				elements: [],
+				backgroundImage: `data:image/png;base64,${encodeBase64(png)}`,
+				backgroundImageProperties: { cropRight: 0.5, tileScaleX: 25, tileScaleY: 100 },
+			},
+		],
+	});
+	const document = await PdfDocument.open(bytes);
+	const stream = await document.resolve(document.pages[0]?.dict.get('Contents'));
+	if (!(stream instanceof PdfStream)) throw new Error('Expected page content');
+	const content = new TextDecoder().decode(await document.streamBytes(stream));
+	expect(report.notes).toEqual([]);
+	expect(content).toMatch(/0 0 m\s+100 0 l\s+100 100 l\s+0 100 l\s+h\s+W n/u);
+	expect(content).toMatch(/200 0 0 -100 0 100 cm/u);
+	expect(content).toMatch(/100 0 m\s+200 0 l\s+200 100 l\s+100 100 l\s+h\s+W n/u);
+});
+
 it('keeps fixed picture opacity and source alpha with or without other blip effects', async () => {
 	const deck = new Uint8Array(
 		await readFile(new URL('../__tests__/fixtures/e2e/image-alpha-effects.pptx', import.meta.url)),

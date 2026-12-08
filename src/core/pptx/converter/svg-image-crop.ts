@@ -5,15 +5,12 @@ interface ImageCropFrame extends PptxImageProperties {
 	height: number;
 }
 
-/** Map the source crop into a clipped viewport without changing the picture's frame. */
-export function wrapSvgImageCrop(
+/** The signed source viewport in the image frame's own units, if there is a valid crop. */
+export function pictureSourceViewport(
 	frame: ImageCropFrame,
-	renderImage: (cropped: boolean) => string,
-): string {
+): { x: number; y: number; width: number; height: number } | undefined {
 	const { width, height, cropLeft = 0, cropTop = 0, cropRight = 0, cropBottom = 0 } = frame;
-	if (cropLeft === 0 && cropTop === 0 && cropRight === 0 && cropBottom === 0) {
-		return renderImage(false);
-	}
+	if (cropLeft === 0 && cropTop === 0 && cropRight === 0 && cropBottom === 0) return undefined;
 	const x = width * cropLeft;
 	const y = height * cropTop;
 	const visibleWidth = width * (1 - cropLeft - cropRight);
@@ -24,12 +21,21 @@ export function wrapSvgImageCrop(
 		height <= 0 ||
 		visibleWidth <= 0 ||
 		visibleHeight <= 0
-	) {
-		return renderImage(false);
-	}
+	)
+		return undefined;
+	return { x, y, width: visibleWidth, height: visibleHeight };
+}
+
+/** Map the source crop into a clipped viewport without changing the picture's frame. */
+export function wrapSvgImageCrop(
+	frame: ImageCropFrame,
+	renderImage: (cropped: boolean) => string,
+): string {
+	const viewport = pictureSourceViewport(frame);
+	if (!viewport) return renderImage(false);
 	// Signed insets also represent padding, so do not clamp them to [0, 1].
 	return (
-		`<svg width="${width}" height="${height}" viewBox="${x} ${y} ${visibleWidth} ${visibleHeight}"` +
+		`<svg width="${frame.width}" height="${frame.height}" viewBox="${viewport.x} ${viewport.y} ${viewport.width} ${viewport.height}"` +
 		` preserveAspectRatio="none" overflow="hidden">${renderImage(true)}</svg>`
 	);
 }
