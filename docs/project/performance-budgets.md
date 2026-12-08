@@ -339,3 +339,17 @@ wall-time ranges and fingerprints. Every download is reopened to verify the new
 label, unchanged other pages, and byte-for-byte compressed payload preservation
 for every part except the edited page. Use `--runs 1` for a smoke test. There is
 no timing gate.
+
+### Email: MIME import, offline HTML and PDF
+
+From a clean checkout, run `bun run build` and then `node scripts/perf/bench-email.mjs`.
+The published Email entry imports a synthetic operations bulletin with plain and HTML
+alternatives, an inline PNG and two ordinary attachments. It exports self-contained HTML
+and a paginated PDF. The published PDF entry reopens the PDF and reads all pages. Timings
+exclude fixture generation, first-use module loading, disk I/O and output assertions.
+
+The benchmark checks the exact decoded message, both attachment payloads, all 180 table rows
+in order in each export, and that the PDF displays the inline picture and the final paragraph.
+The report includes fixture and output fingerprints and wall and CPU timing ranges. Use
+`--rows 8 --runs 1` for a smoke test. Compare the same fixture and built entries on the same
+runtime. There is no timing gate.
