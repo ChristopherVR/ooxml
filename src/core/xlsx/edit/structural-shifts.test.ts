@@ -668,7 +668,7 @@ describe('inserting cells right around worksheet AutoFilter arrows', () => {
 describe('deleting a complete worksheet AutoFilter header', () => {
 	const areas = ['2:2', '1:2', '2:3', 'B2:D2', 'B1:D2', 'A2:E2', 'B2:D5'] as const;
 	// Excel 16.0.20625 reopened all of these without autoFilter, with any filter-hidden
-	// rows shown again. The worksheet contents still move normally within the selected band.
+	// rows shown again. Active multi-row Shift Up skips filtered-out selected rows.
 	it.each([false, true].flatMap((active) => areas.map((area) => [active, area] as const)))(
 		'clears the filter and its sort (active=%s, delete %s)',
 		async (active, area) => {
@@ -699,7 +699,8 @@ describe('deleting a complete worksheet AutoFilter header', () => {
 			expect(saved.definedNames.map((name) => name.name)).toEqual(['Stock']);
 			expect([...reloaded.rowInfo.values()].some((row) => row.hidden)).toBe(false);
 			const { start, end } = R(area);
-			expect(getCell(reloaded, 6 - (end.row - start.row + 1), 1)?.value).toBe('Outside');
+			const removed = end.row - start.row + 1 - Number(active && area === 'B2:D5');
+			expect(getCell(reloaded, 6 - removed, 1)?.value).toBe('Outside');
 			edit.undo();
 			expect(sheetOf(wb).autoFilter?.range).toEqual(R('B2:D5'));
 			expect(sheetOf(wb).autoFilter?.sortState).toBeDefined();
@@ -837,3 +838,76 @@ it.each(['A1', 'E3'] as const)(
 		expect(sheet.autoFilter?.columns?.[0]?.values).toEqual(['Keep']);
 	},
 );
+
+describe('multi-row Shift Up crossing an active worksheet filter header', () => {
+	it.each([
+		['some visible', 'AA2:AA6', [4, 6], ['a4', 'a6', 'a7', 'a8'], 2],
+		['none visible', 'C2:C4', [3, 4, 5, 6, 7], ['a3', 'a4', 'a5', 'a6'], 3],
+		['all visible', 'AA1:AA3', [], ['a5', 'a6', 'a7', 'a8'], 1],
+	] as const)(
+		'deletes whole selected visible rows with %s',
+		async (_, area, hidden, expected, formulaRow) => {
+			const wb = createWorkbook({ sheets: ['Data', 'Totals'] });
+			const sheet = sheetOf(wb);
+			sheet.autoFilter = { range: R('B2:D7'), columns: [{ offset: 0, values: ['Keep'] }] };
+			wb.definedNames.push({
+				name: '_xlnm._FilterDatabase',
+				formula: 'Data!$B$2:$D$7',
+				localSheet: 0,
+				hidden: true,
+			});
+			for (let row = 2; row <= 10; row++) {
+				for (const [col, text] of [
+					[0, 'a'],
+					[2, 'c'],
+					[26, 'z'],
+				] as const)
+					putCell(sheet, row - 1, col, { value: text + row });
+				if (row <= 7)
+					putCell(sheet, row - 1, 1, {
+						value: (hidden as readonly number[]).includes(row) ? 'Hide' : 'Keep',
+					});
+			}
+			for (const row of hidden) sheet.rowInfo.set(row - 1, { hidden: true, filteredOut: true });
+			const edit = createEditSession(wb);
+			edit.setCellInput(1, 0, 0, '=Data!A4');
+			edit.deleteCellsShift(0, R(area), 'up');
+			const output = await loadXlsx(await saveXlsx(wb));
+			const result = sheetOf(output);
+			expect(result.autoFilter).toBeUndefined();
+			expect(output.definedNames).toEqual([]);
+			expect([...result.rowInfo.values()].every((row) => !row.hidden)).toBe(true);
+			for (const [index, value] of expected.entries()) {
+				expect(getCell(result, index + 1, 0)?.value).toBe(value);
+				expect(getCell(result, index + 1, 2)?.value).toBe('c' + value.slice(1));
+				expect(getCell(result, index + 1, 26)?.value).toBe('z' + value.slice(1));
+			}
+			expect(getCell(output.sheets[1]!, 0, 0)?.formula).toBe(`Data!A${formulaRow}`);
+			edit.undo();
+			expect(sheet.autoFilter?.range).toEqual(R('B2:D7'));
+			expect(getCell(sheet, 1, 26)?.value).toBe('z2');
+			expect(getCell(wb.sheets[1]!, 0, 0)?.formula).toBe('Data!A4');
+			expect(
+				[...sheet.rowInfo].filter(([, row]) => row.filteredOut).map(([row]) => row + 1),
+			).toEqual(hidden);
+			edit.redo();
+			expect(sheet.autoFilter).toBeUndefined();
+			expect(getCell(sheet, 1, 26)?.value).toBe('z' + expected[0].slice(1));
+			expect(getCell(wb.sheets[1]!, 0, 0)?.formula).toBe(`Data!A${formulaRow}`);
+		},
+	);
+
+	it('refuses over-fragmented selections before touching any row', () => {
+		const wb = createWorkbook({ sheets: ['Data'] });
+		const sheet = sheetOf(wb);
+		sheet.autoFilter = { range: R('B2:D500'), columns: [{ offset: 0, values: ['Keep'] }] };
+		putCell(sheet, 1, 1, { value: 'Header' });
+		for (let row = 2; row < 500; row += 2)
+			sheet.rowInfo.set(row, { hidden: true, filteredOut: true });
+		const range = R('AA2:AA500');
+		expect(bandShiftAllowed(sheet, range, 'up')).toBe(false);
+		expect(() => createEditSession(wb).deleteCellsShift(0, range, 'up')).toThrow(/smaller range/u);
+		expect(sheet.autoFilter.range).toEqual(R('B2:D500'));
+		expect(getCell(sheet, 1, 1)?.value).toBe('Header');
+	});
+});

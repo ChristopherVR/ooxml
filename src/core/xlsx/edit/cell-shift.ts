@@ -18,7 +18,7 @@ import {
 	widenBandForTables,
 } from './band-guards';
 import { type Band, shiftSheetContent } from './shift-sheet';
-import { deleteColumns, deleteRows, insertColumns, insertRows } from './structure';
+import { applyAxisShift, deleteColumns, deleteRows, insertColumns, insertRows } from './structure';
 import { sweepingSlicers } from '../slicer/kept';
 
 /** Whether a cell band is blocked by a worksheet or table filter. */
@@ -84,29 +84,82 @@ function bandOf(r: CellRange, direction: Direction): { shift: AxisShift; band: B
 	};
 }
 
+interface RowDeleteSpan {
+	at: number;
+	count: number;
+}
+
+// Each disjoint span rewrites workbook references. Bound that work before changing any rows.
+const MAX_FILTER_DELETE_SPANS = 128;
+
 /**
- * With active criteria, Excel treats Shift Up on just the worksheet filter's header row
- * as Delete Row, even outside its columns. Multi-row filtered deletes need separate handling
- * (Excel can keep filtered-out selected rows). Leave adjacent table or PivotTable edits alone.
+ * When a partial-width Shift Up crosses an active filter header, Excel deletes whole visible
+ * rows rather than shifting just the selected columns. An arrows-only filter does not do this.
  */
-function deletesFilteredHeaderRow(
+function filteredHeaderDeleteSpans(
 	sheet: Worksheet,
 	range: CellRange,
 	direction: Direction,
-): boolean {
+): RowDeleteSpan[] | undefined {
 	const filter = sheet.autoFilter;
-	const row = range.start.row;
+	if (direction !== 'up' || !filter?.columns?.some(hasFilterCriteria)) return undefined;
+	const { row: first } = range.start;
+	const { row: last } = range.end;
+	const header = filter.range.start.row;
+	if (header < first || header > last || (first !== last && sheet.rowInfo.get(header)?.hidden))
+		return undefined;
+	const overlaps = (target: CellRange) => target.start.row <= last && target.end.row >= first;
 	if (
-		direction !== 'up' ||
-		row !== range.end.row ||
-		filter?.range.start.row !== row ||
-		!filter.columns?.some(hasFilterCriteria)
+		sheet.tables.some((table) => overlaps(table.range)) ||
+		sheet.pivotTables?.some((pivot) => overlaps(pivot.location))
 	)
-		return false;
-	const intersects = (target: CellRange) => target.start.row <= row && target.end.row >= row;
-	return (
-		!sheet.tables.some((table) => intersects(table.range)) &&
-		!sheet.pivotTables?.some((pivot) => intersects(pivot.location))
+		return undefined;
+	if (first === last) return [{ at: first, count: 1 }];
+
+	const hidden = [...sheet.rowInfo]
+		.filter(([row, info]) => row >= first && row <= last && info.hidden)
+		.map(([row]) => row)
+		.sort((a, b) => a - b);
+	const spans: RowDeleteSpan[] = [];
+	let at = first;
+	for (const row of hidden) {
+		if (row > at) spans.push({ at, count: row - at });
+		at = row + 1;
+	}
+	if (at <= last) spans.push({ at, count: last - at + 1 });
+	return spans;
+}
+
+function deleteFilteredHeaderRows(
+	ctx: EditContext,
+	s: number,
+	sheet: Worksheet,
+	spans: readonly RowDeleteSpan[],
+): void {
+	const first = spans[0];
+	if (!first) return;
+	if (spans.length === 1) return deleteRows(ctx, s, first.at, first.count);
+	if (spans.length > MAX_FILTER_DELETE_SPANS)
+		throw new Error(
+			'Too many visible row groups to delete together. Select a smaller range and try again.',
+		);
+	// One edit and one undo; retain other sheets' rewritten references as well as the changed sheet.
+	ctx.run(
+		'Delete visible rows',
+		'structure',
+		[
+			{ kind: 'refs' },
+			{ kind: 'sheet', sheet: s },
+			...(ctx.workbook.slicers ? [{ kind: 'meta' as const }] : []),
+		],
+		() =>
+			sweepingSlicers(ctx.workbook, () => {
+				for (let i = spans.length - 1; i >= 0; i--) {
+					const { at, count } = spans[i]!;
+					applyAxisShift(ctx, sheet, { axis: 'row', at, count: -count });
+				}
+			}),
+		{ sheet: s, structural: true },
 	);
 }
 
@@ -123,7 +176,7 @@ export function bandShiftUnmerges(
 	const r = normalizeRange(range);
 	if (
 		((direction === 'down' || direction === 'up') && isWholeRows(r)) ||
-		deletesFilteredHeaderRow(sheet, r, direction)
+		filteredHeaderDeleteSpans(sheet, r, direction)
 	)
 		return false;
 	if ((direction === 'right' || direction === 'left') && isWholeColumns(r)) return false;
@@ -144,11 +197,9 @@ export function bandShiftAllowed(
 	direction: Direction,
 ): boolean {
 	const r = normalizeRange(range);
-	if (
-		((direction === 'down' || direction === 'up') && isWholeRows(r)) ||
-		deletesFilteredHeaderRow(sheet, r, direction)
-	)
-		return true;
+	if ((direction === 'down' || direction === 'up') && isWholeRows(r)) return true;
+	const filtered = filteredHeaderDeleteSpans(sheet, r, direction);
+	if (filtered) return filtered.length <= MAX_FILTER_DELETE_SPANS;
 	if ((direction === 'right' || direction === 'left') && isWholeColumns(r)) return true;
 	const { shift, band } = bandOf(r, direction);
 	const widened = widenBandForTables(sheet, shift, band);
@@ -218,11 +269,12 @@ export function deleteCellsShift(
 	direction: 'up' | 'left',
 ): void {
 	const r = normalizeRange(range);
-	if (
-		direction === 'up' &&
-		(isWholeRows(r) || deletesFilteredHeaderRow(sheetAt(ctx.workbook, s), r, direction))
-	)
-		return deleteRows(ctx, s, r.start.row, r.end.row - r.start.row + 1);
+	if (direction === 'up') {
+		if (isWholeRows(r)) return deleteRows(ctx, s, r.start.row, r.end.row - r.start.row + 1);
+		const sheet = sheetAt(ctx.workbook, s);
+		const filtered = filteredHeaderDeleteSpans(sheet, r, direction);
+		if (filtered) return deleteFilteredHeaderRows(ctx, s, sheet, filtered);
+	}
 	if (direction === 'left' && isWholeColumns(r))
 		return deleteColumns(ctx, s, r.start.col, r.end.col - r.start.col + 1);
 	shiftBand(ctx, s, r, direction);
