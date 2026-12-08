@@ -607,3 +607,61 @@ describe('Insert cells / Delete cells over ranges that straddle the band (Excel)
 			expect([sheet.conditionalFormats, sheet.dataValidations], 'undo').toEqual(before);
 		});
 });
+
+// Excel 16.0.20625: arrows-only AutoFilter B2:D5, filled with ordinary text.
+// Results below compare the COM operation and the saved sheet's autoFilter ref.
+describe('inserting cells right around worksheet AutoFilter arrows', () => {
+	it.each([
+		['A1:A5', 'C2:E5'],
+		['A2:A4', null],
+		['B1:B6', 'C2:E5'],
+		['B2:B4', null],
+		['B2:B5', 'C2:E5'],
+		['B3:B5', null],
+		['C1:C5', 'B2:D5'],
+		['C2:C5', null],
+		['C3:C5', 'B2:D5'],
+		['D1:D5', 'B2:D5'],
+		['D2:D5', null],
+		['D3:D5', 'B2:D5'],
+		['B1:B2', null],
+		['C1:C2', 'B2:D5'],
+		['B5:B6', null],
+		['B6:B7', 'B2:D5'],
+		['E2:E5', 'B2:D5'],
+	] as const)('%s follows the native saved filter range %s', async (selection, saved) => {
+		const wb = createWorkbook({ sheets: ['Data'] });
+		const sheet = sheetOf(wb);
+		for (let row = 1; row < 5; row++)
+			for (let col = 1; col < 4; col++)
+				putCell(sheet, row, col, { value: 'r' + (row + 1) + '-c' + (col + 1) });
+		sheet.autoFilter = { range: R('B2:D5') };
+		const edit = createEditSession(wb, { recalc: false });
+		const range = R(selection);
+		const before = await saveXlsx(wb);
+		expect(bandShiftAllowed(sheet, range, 'right')).toBe(saved !== null);
+		if (saved === null) {
+			expect(() => edit.insertCellsShift(0, range, 'right')).toThrow(/filtered range/i);
+			expect(edit.canUndo()).toBe(false);
+			expect(await saveXlsx(wb)).toEqual(before);
+			return;
+		}
+		edit.insertCellsShift(0, range, 'right');
+		const reloaded = sheetOf(await loadXlsx(await saveXlsx(wb)));
+		expect(reloaded.autoFilter?.range).toEqual(R(saved));
+		const { start, end } = range;
+		for (let row = 1; row < 5; row++)
+			for (let col = 1; col < 4; col++) {
+				const moves = row >= start.row && row <= end.row && col >= start.col;
+				expect(getCell(reloaded, row, col + Number(moves))?.value).toBe(
+					'r' + (row + 1) + '-c' + (col + 1),
+				);
+			}
+		edit.undo();
+		const undone = sheetOf(await loadXlsx(await saveXlsx(wb)));
+		expect(undone.autoFilter?.range).toEqual(R('B2:D5'));
+		for (let row = 1; row < 5; row++)
+			for (let col = 1; col < 4; col++)
+				expect(getCell(undone, row, col)?.value).toBe('r' + (row + 1) + '-c' + (col + 1));
+	});
+});
