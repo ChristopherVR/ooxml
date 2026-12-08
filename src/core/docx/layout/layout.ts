@@ -8,7 +8,7 @@ import { FLOAT_WRAP_NOTE } from './floats';
 import { positionFloats } from './position-floats';
 import {
 	firstChangedExclusionPage,
-	floatExclusionsMovedPage,
+	countFloatExclusionsMovedPage,
 	FLOAT_PAGE_RECONCILIATION_PASSES,
 	sameExclusions,
 	unionExclusions,
@@ -93,6 +93,7 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 	let prevExclusions = EMPTY_EXCLUSIONS;
 	let passes = 3;
 	let settled = false;
+	let verifyingLastMigration = false;
 	let verifyFloatCycle: ReturnType<typeof verifyResolvedFloatCycle>;
 	let beforeReconciliation:
 		| { result: LayoutResult; story: StoryExclusions | undefined }
@@ -133,6 +134,7 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 			beforeReconciliation = undefined;
 			break;
 		}
+		if (verifyingLastMigration) break;
 		if (sameExclusions(next, prevExclusions)) {
 			if (beforeReconciliation) {
 				verifyFloatCycle = verifyResolvedFloatCycle(exclusions, next);
@@ -146,11 +148,8 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 			exclusions = combinedExclusions(result.pages, body, story);
 			continue;
 		}
-		if (
-			pass + 1 === passes &&
-			!beforeReconciliation &&
-			floatExclusionsMovedPage(laidOutBody, body)
-		) {
+		const moved = pass + 1 === passes ? countFloatExclusionsMovedPage(laidOutBody, body) : 0;
+		if (moved && !beforeReconciliation) {
 			// Retry with the pictures' latest pages, not a union that keeps their old areas.
 			// A failed retry must not replace the pre-existing bounded approximation.
 			// A reused prefix page can be assigned floats during replay; preserve its page fields.
@@ -159,6 +158,11 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 				story,
 			};
 			passes += FLOAT_PAGE_RECONCILIATION_PASSES;
+		} else if (moved === 1 && verifyResolvedFloatCycle(exclusions, next)) {
+			// All but one picture stayed on its page. Spend one last pass only to
+			// prove an exact wrap-map match; otherwise restore the original layout.
+			verifyingLastMigration = true;
+			passes++;
 		}
 		prevExclusions = exclusions;
 		exclusions = next;

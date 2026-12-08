@@ -5,7 +5,7 @@ import { positionFloats } from './position-floats';
 import { FLOAT_WRAP_NOTE } from './floats';
 import {
 	firstChangedExclusionPage,
-	floatExclusionsMovedPage,
+	countFloatExclusionsMovedPage,
 	FLOAT_PAGE_RECONCILIATION_PASSES,
 	sameExclusions,
 	unionExclusions,
@@ -355,6 +355,7 @@ function layoutGeneralSection(
 		let prev = EMPTY_EXCLUSIONS;
 		let passes = 3;
 		let settled = false;
+		let verifyingLastMigration = false;
 		let verifyFloatCycle: ReturnType<typeof verifyResolvedFloatCycle>;
 		let beforeReconciliation: ReturnType<typeof runOnePass> | undefined;
 		for (let pass = 0; body.size && pass < passes; pass++) {
@@ -373,6 +374,7 @@ function layoutGeneralSection(
 				beforeReconciliation = undefined;
 				break;
 			}
+			if (verifyingLastMigration) break;
 			const alternating = sameExclusions(nextBody, prev);
 			prev = body;
 			if (alternating) {
@@ -385,13 +387,13 @@ function layoutGeneralSection(
 				passes = pass + 2;
 				settled = true;
 			} else {
-				if (
-					pass + 1 === passes &&
-					!beforeReconciliation &&
-					floatExclusionsMovedPage(body, nextBody)
-				) {
+				const moved = pass + 1 === passes ? countFloatExclusionsMovedPage(body, nextBody) : 0;
+				if (moved && !beforeReconciliation) {
 					beforeReconciliation = nextPass;
 					passes += FLOAT_PAGE_RECONCILIATION_PASSES;
+				} else if (moved === 1 && verifyResolvedFloatCycle(body, nextBody)) {
+					verifyingLastMigration = true;
+					passes++;
 				}
 				body = nextBody;
 			}

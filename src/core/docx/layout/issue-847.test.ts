@@ -196,4 +196,58 @@ describe('page migrations during picture wrap reconciliation (#847)', () => {
 		);
 		expect(firstChangedExclusionPage(new Map([[2, [own]]]), new Map([[2, [preceding]]]))).toBe(2);
 	});
+	it.each([
+		['full', (input: LayoutDocumentInput) => layoutDocument(input, measurer)],
+		['incremental', (input: LayoutDocumentInput) => layoutDocumentIncremental(input, measurer, {})],
+	])('proves the final relocation of a nonrepeating wrap chain (%s)', (_name, layout) => {
+		function anchored(
+			id: string,
+			lines: number,
+			offset: number,
+			height: number,
+			{
+				relativeFromV = 'page',
+				sourceOffset = 1,
+				pageBreakBefore = false,
+			}: {
+				relativeFromV?: 'page' | 'paragraph';
+				sourceOffset?: number;
+				pageBreakBefore?: boolean;
+			} = {},
+		): LayoutParagraph {
+			const block = figure(id, lines, offset, height);
+			return {
+				...block,
+				pageBreakBefore,
+				floats: block.floats?.map((float) => ({ ...float, relativeFromV, sourceOffset })) ?? [],
+			};
+		}
+		const blocks = [
+			anchored('opening', 4, 127, 45, { relativeFromV: 'paragraph' }),
+			anchored('lead-in', 4, 38, 62, { relativeFromV: 'paragraph' }),
+			anchored('overview', 4, 51, 71),
+			anchored('section-start', 1, 153, 102, { relativeFromV: 'paragraph', pageBreakBefore: true }),
+			paragraph('section-text', 4),
+			paragraph('section-end', 3),
+			anchored('next-section', 2, 61, 81, { sourceOffset: 2, pageBreakBefore: true }),
+			paragraph('instructions', 7),
+			anchored('detail', 1, 73, 120, {
+				relativeFromV: 'paragraph',
+				sourceOffset: 2,
+				pageBreakBefore: true,
+			}),
+			anchored('detail-example', 4, 148, 37),
+			paragraph('details-end', 3),
+			anchored('final-section', 5, 39, 119, { pageBreakBefore: true }),
+			anchored('final-example', 5, 185, 85),
+		];
+		const { pages } = layout({ sections: [{ page, blocks, break: 'nextPage' }] });
+		expect(pages).toHaveLength(10);
+		const ids = (index: number) =>
+			pages[index]?.columns.flatMap((column) => column.blocks.map((block) => block.blockId));
+		expect(ids(3)).toEqual(['section-end']);
+		expect(ids(7)).toEqual(['detail-example', 'details-end']);
+		expect(ids(9)).toEqual(['final-section', 'final-example']);
+		expect(pages[9]?.floats?.map((float) => float.blockId)).toEqual(['final-example']);
+	});
 });

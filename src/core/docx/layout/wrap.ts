@@ -323,18 +323,19 @@ export function verifyResolvedFloatCycle(
 	};
 }
 
-export function floatExclusionsMovedPage(
+export function countFloatExclusionsMovedPage(
 	before: ReadonlyMap<number, Exclusion[]>,
 	after: ReadonlyMap<number, Exclusion[]>,
-): boolean {
+): number {
 	const nextPages = drawingPages(after);
+	let moved = 0;
 	for (const [page, exclusions] of before)
 		for (const { anchorParagraphId, anchorFloatIndex } of exclusions) {
 			if (anchorParagraphId === undefined || anchorFloatIndex === undefined) continue;
 			const next = nextPages.get(anchorParagraphId)?.get(anchorFloatIndex);
-			if (next !== undefined && next !== page) return true;
+			if (next !== undefined && next !== page) moved++;
 		}
-	return false;
+	return moved;
 }
 
 /** Earliest page index whose exclusion list differs between `a` and `b`, or `Infinity` if equal. */
