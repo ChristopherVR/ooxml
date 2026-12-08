@@ -23,6 +23,16 @@ test('security supersedes only running checks for the same pull request', () => 
 	assert.doesNotMatch(concurrency, /^\s*queue:\s*max\b/mu);
 });
 
+test('security jobs do not persist their write-scoped GitHub token in checkout', () => {
+	const { jobs } = parse(workflow);
+	for (const name of ['dependency-review', 'codeql']) {
+		const checkouts = jobs[name].steps.filter(({ uses }) => uses?.startsWith('actions/checkout@'));
+		assert.ok(checkouts.length > 0, name);
+		for (const checkout of checkouts) {
+			assert.equal(checkout.with?.['persist-credentials'], false, name);
+		}
+	}
+});
 const dependencyAudit = parse(
 	readFileSync(new URL('../../.github/workflows/dependency-audit.yml', import.meta.url), 'utf8'),
 );

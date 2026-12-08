@@ -1,5 +1,6 @@
 import { XmlObject } from '../../types';
 import type { PptxPresentationProperties } from '../../types';
+import { readShowMediaControls } from './pptx-show-media-controls';
 
 function parseXmlBoolean(value: unknown, defaultValue: boolean): boolean {
 	if (value === true || value === 1) {
@@ -70,6 +71,8 @@ export function parseShowProperties(
 	props.loopContinuously = parseXmlBoolean(showPr['@_loop'], false);
 	props.showWithNarration = parseXmlBoolean(showPr['@_showNarration'], true);
 	props.showWithAnimation = parseXmlBoolean(showPr['@_showAnimation'], true);
+	const showMediaControls = readShowMediaControls(showPr);
+	if (showMediaControls !== undefined) props.showMediaControls = showMediaControls;
 
 	// Advance mode
 	if (!parseXmlBoolean(showPr['@_useTimings'], true)) {

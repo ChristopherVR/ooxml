@@ -64,6 +64,20 @@ describe('ShapeSheet rounding, power, logarithm and inverse trigonometric functi
 		expect(() => run('CEILING(1,2,3)')).toThrow(/argument count/);
 	});
 
+	it('evaluates native hyperbolic functions on radian scalars and explicit angles', () => {
+		expect(run('SINH(45DEG)').value).toBeCloseTo(0.868670961486012, 14);
+		expect(run('COSH(45DEG)').value).toBeCloseTo(1.32460908925201, 14);
+		expect(run('TANH(-45DEG)').value).toBeCloseTo(-0.655794202632673, 14);
+		expect(run('TANH(-45)')).toEqual(scalar(-1));
+		expect(run('SINH(1e-16)')).toEqual(scalar(1e-16));
+		expect(run('COSH(0)')).toEqual(scalar(1));
+		expect(run('TANH(720)')).toEqual(scalar(1));
+		expect(() => run('SINH(720)')).toThrow(/not finite/);
+		expect(() => run('COSH(1,2)')).toThrow(/argument count/);
+		expect(() => run('TANH(1IN)')).toThrow(/angle or a number/);
+		expect(analyzeVisioFormula('COSH(1)+TANH(45DEG)+SINH(0)').unsupportedFunctions).toEqual([]);
+	});
+
 	it('truncates scalar values to the requested decimal place as Visio does', () => {
 		expect(run('TRUNC(123.654,2)')).toEqual(scalar(123.65));
 		expect(run('TRUNC(-123.654,-1)')).toEqual(scalar(-120));

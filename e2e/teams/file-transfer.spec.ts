@@ -95,3 +95,49 @@ test('cancels pending uploads, ignores late completion and retries with file pro
 	await expect(page.getByRole('button', { name: /^Open / })).toHaveCount(2);
 	await expect(page.getByRole('button', { name: 'Close preview', exact: true })).toHaveCount(0);
 });
+
+test('retries only unfinished uploads after a partial failure and shares the batch once', async ({
+	page,
+}) => {
+	await page.goto('/?local=1&name=Ada&room=transfer-partial-retry');
+	await page.locator('teams-app').evaluate((element) => {
+		const app = element as TeamsApp;
+		const calls: string[] = [];
+		Object.assign(window, { uploadCalls: calls });
+		app.uploadFile = async (file) => {
+			calls.push(file.originalName ?? file.name);
+			if (calls.length === 2) throw new Error('Storage temporarily unavailable');
+			return { url: location.origin + '/content/' + file.name };
+		};
+		app.workspaceId = 'transfer-partial-retry-storage';
+	});
+	await expect
+		.poll(() =>
+			page
+				.locator('teams-app')
+				.evaluate((el) => (el as TeamsApp).client?.getState().canUploadFiles),
+		)
+		.toBe(true);
+	await page
+		.locator('teams-app')
+		.evaluate((element) => (element as TeamsApp).client!.createChannel('Retry transfers'));
+	await expect(page.getByRole('heading', { name: '# Retry transfers', exact: true })).toBeVisible();
+	await page.getByRole('tab', { name: 'Shared', exact: true }).click();
+	await page.getByLabel('Upload files', { exact: true }).setInputFiles([
+		{ name: 'Budget.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('workbook') },
+		{ name: 'Notes.md', mimeType: 'text/markdown', buffer: Buffer.from('# Notes') },
+	]);
+	await expect(
+		page.getByRole('alert').filter({ hasText: 'Storage temporarily unavailable' }),
+	).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Open /u })).toHaveCount(0);
+
+	await page.getByRole('button', { name: 'Retry sharing files', exact: true }).click();
+	await expect(page.getByRole('button', { name: /^Open /u })).toHaveCount(2);
+	const calls = await page.evaluate(
+		() => (window as unknown as { uploadCalls: string[] }).uploadCalls,
+	);
+	expect(calls).toEqual(['Budget.xlsx', 'Notes.md', 'Notes.md']);
+	await page.getByRole('tab', { name: 'Posts', exact: true }).click();
+	await expect(page.getByText('Shared files', { exact: true })).toHaveCount(1);
+});

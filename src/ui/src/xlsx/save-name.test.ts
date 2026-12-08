@@ -3,7 +3,7 @@
 import JSZip from 'jszip';
 import { createWorkbook, loadXlsx, saveXlsx } from 'ooxml-core/xlsx';
 import { describe, expect, it } from 'vitest';
-import { saveExtension, withExtension } from './file-commands';
+import { blobFor, saveExtension, withExtension } from './file-commands';
 import { readWorkbook } from './workbook-read';
 
 const PROJECT = Uint8Array.of(0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 1, 2, 3);
@@ -46,4 +46,29 @@ describe('Excel save names', () => {
 		expect(saveExtension('Book1.xlsm', workbook)).toBe('xlsx');
 		expect(saveExtension('Book1.ods', workbook)).toBe('ods');
 	});
+});
+
+it('saves Excel templates with matching file names, MIME types, and package kinds', async () => {
+	const zip = await JSZip.loadAsync(await saveXlsx(createWorkbook({ sheets: ['Sheet1'] })));
+	const types = await zip.file('[Content_Types].xml')!.async('string');
+	zip.file(
+		'[Content_Types].xml',
+		types.replace('spreadsheetml.sheet.main+xml', 'spreadsheetml.template.main+xml'),
+	);
+	const template = await readWorkbook(await zip.generateAsync({ type: 'uint8array' }), {
+		fileName: 'Budget.xlsx',
+	});
+	const plainBytes = await saveXlsx(template);
+	const plainName = withExtension('Budget.xlsx', saveExtension('Budget.xlsx', template));
+	expect(plainName).toBe('Budget.xltx');
+	expect(blobFor(plainBytes, plainName).type).toBe(
+		'application/vnd.openxmlformats-officedocument.spreadsheetml.template',
+	);
+	const macroBytes = await saveXlsx(template, { vbaProject: PROJECT });
+	const macro = await readWorkbook(macroBytes, { fileName: 'Budget.xlsx' });
+	const macroName = withExtension('Budget.xlsx', saveExtension('Budget.xlsx', macro));
+	expect(macroName).toBe('Budget.xltm');
+	expect(blobFor(macroBytes, macroName).type).toBe(
+		'application/vnd.ms-excel.template.macroenabled.12',
+	);
 });

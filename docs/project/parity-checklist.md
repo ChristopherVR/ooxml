@@ -593,9 +593,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       drops its VBA project; the add-in content type is not kept. Open: load it as an add-in,
       keep the project byte for byte and save it as `.xlam` (the shared `opc/vba` transform already
       keeps add-ins macro-enabled).
-- [ ] **P2** Templates (`.xltx`, `.xltm`) are saved as workbooks (`.xlsx`, `.xlsm`): the template
-      main content type is not kept, so a saved template opens in Excel as a workbook. Open: keep
-      the template kind through a save (and offer Save as template).
+- [x] **P2** Existing Excel templates retain their package kind on save. In standalone Excel,
+      File > Save As also converts between a workbook and a template. It uses .xlsx/.xltx
+      without retained macros and .xlsm/.xltm when macros are retained. A file name alone never
+      makes a macro runnable, and Export names the file according to the package it writes.
 - [x] **P1** Every save writes `fullCalcOnLoad="1"` and `calcId="191029"`
       (`src/core/xlsx/write/workbook-part.ts`), so Excel recalculates each saved file and asks to
       save on close. Write it only when cached values may be stale.
@@ -3226,7 +3227,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P2** Notes Master and Handout Master are placeholders; no Notes Page view; no Grayscale or
       Black and White view.
 - [ ] **P2** Designer, Rehearse with Coach, Keep Slides Updated and Media
-      Controls are disabled.
+      Controls are disabled in the ribbon. The file API reads and writes PowerPoint's Show Media
+      Controls setting and preserves sibling show extensions; live transport is still open.
 - [ ] **P2** Effect DAGs (`a:effectDag`) are painted as one effect list plus colour operations
       (`interpretDrawingEffectDag`, `src/core/drawingml/effect-dag.ts`): effects and colour
       operations inside `a:cont` and `a:blend` containers are found, `alphaModFix` and `alphaRepl`

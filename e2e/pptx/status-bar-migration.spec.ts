@@ -1,12 +1,17 @@
 /* oxlint-disable vitest/prefer-importing-vitest-globals -- Playwright API */
+import { readFile } from 'node:fs/promises';
+import { basename } from 'node:path';
+
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import JSZip from 'jszip';
 
 import { zoomInButton, zoomOutButton, stageWidth } from './support/chrome';
-import { loadDeck, openRibbonTab, slideStage, zoomFitButton } from './support/deck';
+import { loadDeck, openRibbonTab, SAMPLE_DECK, slideStage, zoomFitButton } from './support/deck';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-const bar = (page: import('@playwright/test').Page) => page.locator('pptx-ui-status-bar');
+const bar = (page: Page) => page.locator('pptx-ui-status-bar');
 
 test('the shared status bar exposes the counter, save state and named controls', async ({
 	page,
@@ -95,17 +100,74 @@ test.describe('touch status bar', () => {
 	});
 });
 
-test('the save state follows autosave once an edit has been saved', async ({ page }) => {
-	// The demos autosave every 2s. Every binding's bar reads the autosave state through the
-	// shared rule, so after an edit it says when the deck was last saved, not just "unsaved".
+async function readRecoveryBytes(page: Page, fileName: string): Promise<number[] | null> {
+	return page.evaluate(async (name) => {
+		const dbName = 'pptx-viewer-autosave';
+		// An early probe must not create an empty version 1 database before AutoRecover.
+		if (!(await indexedDB.databases()).some(({ name }) => name === dbName)) return null;
+		return new Promise<number[] | null>((resolve, reject) => {
+			const open = indexedDB.open(dbName);
+			open.onerror = () => reject(open.error);
+			open.onsuccess = () => {
+				const db = open.result;
+				if (!db.objectStoreNames.contains('recoveryVersions')) {
+					db.close();
+					resolve(null);
+					return;
+				}
+				const read = db
+					.transaction('recoveryVersions', 'readonly')
+					.objectStore('recoveryVersions')
+					.get(name);
+				read.onerror = () => {
+					db.close();
+					reject(read.error);
+				};
+				read.onsuccess = () => {
+					db.close();
+					const bytes: unknown = read.result?.data;
+					if (bytes instanceof ArrayBuffer) resolve(Array.from(new Uint8Array(bytes)));
+					else resolve(bytes instanceof Uint8Array ? Array.from(bytes) : null);
+				};
+			};
+		});
+	}, fileName);
+}
+
+async function slideCount(bytes: Uint8Array): Promise<number> {
+	const file = await (await JSZip.loadAsync(bytes)).file('ppt/presentation.xml')?.async('string');
+	if (!file) throw new Error('Recovery snapshot was missing the presentation part.');
+	return [...file.matchAll(/<p:sldId(?=[\s/>])/gu)].length;
+}
+
+test('AutoRecover captures an added slide without marking the document as saved', async ({
+	page,
+}) => {
 	await loadDeck(page);
 	await slideStage(page).waitFor();
-	const save = bar(page).getByText(/saved|unsaved/iu);
-	await expect(save).toHaveText(/^all saved$/iu);
+	const save = bar(page).locator('[data-item="save"]');
+	const fileName = basename(SAMPLE_DECK);
+	const originalCount = await slideCount(await readFile(SAMPLE_DECK));
+	expect(originalCount).toBeGreaterThan(0);
+	await expect(save).toHaveText('All saved');
+	expect(await readRecoveryBytes(page, fileName)).toBeNull();
+
 	await openRibbonTab(page, 'Home');
 	await page
 		.getByRole('button', { name: /new slide/iu })
 		.first()
 		.click();
-	await expect(save).toHaveText(/^saved (just now|\d+ min ago)$/iu, { timeout: 30_000 });
+
+	// Check the recovered presentation's actual slide IDs. A timer or a status
+	// label alone cannot prove that the edited deck made it into recovery storage.
+	await expect
+		.poll(
+			async () => {
+				const bytes = await readRecoveryBytes(page, fileName);
+				return bytes ? slideCount(Uint8Array.from(bytes)) : null;
+			},
+			{ timeout: 30_000 },
+		)
+		.toBe(originalCount + 1);
+	await expect(save).toHaveText('Unsaved changes');
 });

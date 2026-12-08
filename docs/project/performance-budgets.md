@@ -284,3 +284,21 @@ result retains all paragraphs and text runs. The report records the parser used,
 and workload fingerprints, and median/minimum/maximum wall and CPU timing after a warm-up.
 Use `--paragraphs 10 --runs 1` for a smoke test. Compare matching workloads on the same
 runtime with at least five paired runs. There is no timing gate.
+
+### Excel in the browser: open, switch sheets, edit and download
+
+Build `ooxml-core` and `ooxml-ui` with `bun run build` and `bun run --cwd src/ui build`,
+then run `node scripts/perf/bench-xlsx-browser.mjs` with Playwright Chromium installed.
+This uses the same 5,000-row order workbook as the headless spreadsheet benchmark. A
+fresh browser context opens the local file in the built Excel suite, switches to Review,
+commits a change to B1, and downloads via File > Export > Save a copy as XLSX. For the first three stages,
+timing ends after the expected cell is visible and two animation-frame callbacks have
+run. This gives the grid an opportunity to paint; it does not measure physical display
+presentation. Download timing ends when Chromium has completed writing the file.
+
+Each downloaded workbook is reopened outside the timed interval, and all 60,014 cells
+are checked, including the changed note and otherwise unchanged order sheet. The report
+includes fixture and download fingerprints, browser/runtime metadata and wall time
+ranges. Fresh contexts block service workers; landing navigation, typing before Enter,
+ribbon navigation, and suite build and launch are not timed. Use `--rows 10 --runs 1`
+as a smoke test. There is no timing gate.

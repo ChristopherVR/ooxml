@@ -25,6 +25,9 @@ export const mathFormulaFunctions: ReadonlySet<string> = new Set([
 	'ASIN',
 	'ACOS',
 	'ATAN',
+	'SINH',
+	'COSH',
+	'TANH',
 	'DEG',
 	'RAD',
 	'ANG360',
@@ -136,6 +139,19 @@ export function evaluateMathFormulaFunction(
 		return finiteFormulaValue({ value: result, unit: formulaExponentUnit(value.unit, exponent) });
 	}
 	arity(1);
+	if (name === 'SINH' || name === 'COSH' || name === 'TANH') {
+		if (value.unit !== 'scalar' && value.unit !== 'angle')
+			return formulaFailure('unit', `${name} requires an angle or a number`);
+		// Visio treats bare numbers as radians; explicit angles already use internal radians.
+		const radians = value.value;
+		return scalar(
+			name === 'SINH'
+				? Math.sinh(radians)
+				: name === 'COSH'
+					? Math.cosh(radians)
+					: Math.tanh(radians),
+		);
+	}
 	if (value.unit !== 'scalar') return formulaFailure('unit', `${name} requires a scalar`);
 	if (name === 'EXP') return scalar(Math.exp(value.value));
 	if (name === 'LN' || name === 'LOG10') {

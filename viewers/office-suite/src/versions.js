@@ -12,20 +12,22 @@ const databases = new Map();
 function database() {
 	const id = currentProfile().id;
 	const name = id === 'default' ? 'ooxml-suite-versions' : `ooxml-suite-versions-${id}`;
-	if (!databases.has(name))
-		databases.set(
-			name,
-			new Promise((resolve, reject) => {
-				const request = indexedDB.open(name, 1);
-				request.onupgradeneeded = () =>
-					request.result
-						.createObjectStore('versions', { keyPath: 'id' })
-						.createIndex('documentId', 'documentId');
-				request.onsuccess = () => resolve(request.result);
-				request.onerror = () => reject(request.error);
-			}),
-		);
-	return databases.get(name);
+	const existing = databases.get(name);
+	if (existing) return existing;
+	const pending = new Promise((resolve, reject) => {
+		const request = indexedDB.open(name, 1);
+		request.onupgradeneeded = () =>
+			request.result
+				.createObjectStore('versions', { keyPath: 'id' })
+				.createIndex('documentId', 'documentId');
+		request.onsuccess = () => resolve(request.result);
+		request.onerror = () => reject(request.error);
+	}).catch((error) => {
+		databases.delete(name);
+		throw error;
+	});
+	databases.set(name, pending);
+	return pending;
 }
 async function run(mode, action) {
 	const db = await database();
@@ -98,7 +100,12 @@ const size = (bytes) => `${Math.max(1, Math.round(bytes.length / 1024))} KB`;
 /** The version history dialog for one document, with restore and download. */
 export async function showVersions({ id, store, sessions, refresh }) {
 	const doc = await store.get(id);
-	const list = await versions.list(id);
+	const list = await versions.list(id).catch((cause) => {
+		throw new Error(
+			'Office could not open version history on this device. Open Version history again to retry.',
+			{ cause },
+		);
+	});
 	const content = document.createElement('div');
 	content.className = 'version-list';
 	content.innerHTML =

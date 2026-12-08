@@ -4,7 +4,7 @@
  * editor runs a browser-only default (file picker, download, print).
  */
 import { fileCommandDetail } from 'ooxml-core/embedding';
-import { xlsxSaveExtension, type Workbook } from 'ooxml-core/xlsx';
+import { xlsxSaveExtension, type SaveXlsxOptions, type Workbook } from 'ooxml-core/xlsx';
 import { emit, type FileCommand } from './events';
 
 export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -12,13 +12,15 @@ export const ODS_TYPE = 'application/vnd.oasis.opendocument.spreadsheet';
 const TYPES: Record<string, string> = {
 	xlsx: XLSX_TYPE,
 	xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12',
+	xltx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.template',
+	xltm: 'application/vnd.ms-excel.template.macroEnabled.12',
 	csv: 'text/csv;charset=utf-8',
 	xls: 'application/vnd.ms-excel',
 	ods: ODS_TYPE,
 };
 
 /** File types the Open picker accepts. */
-export const OPEN_ACCEPT = '.xlsx,.xlsm,.xltx,.xlsb,.xls,.ods,.fods,.csv,.tsv,.txt';
+export const OPEN_ACCEPT = '.xlsx,.xlsm,.xltx,.xltm,.xlsb,.xls,.ods,.fods,.csv,.tsv,.txt';
 
 /** Dispatches `file-command`; false when a host canceled it. */
 export function announceFileCommand(
@@ -40,21 +42,23 @@ export function withExtension(fileName: string, extension: string): string {
 
 /**
  * The extension a save writes. OpenDocument spreadsheets stay .ods (a flat .fods is saved as
- * .ods); a package is named by what the save writes, never by the name it was opened under: .xlsm
- * only when the saved workbook keeps macros (`xlsxSaveExtension`), else .xlsx (also for .xlsb,
- * .xls and .csv). Excel refuses a file whose extension does not match its content type.
+ * .ods). An Excel package is named by its written package kind and whether it retains macros,
+ * never by the name it was opened under. Excel refuses mismatched extensions and content types.
  */
 export function saveExtension(
 	fileName: string,
 	workbook: Workbook | undefined,
-): 'xlsx' | 'xlsm' | 'ods' {
+	packageKind?: SaveXlsxOptions['packageKind'],
+): ReturnType<typeof xlsxSaveExtension> | 'ods' {
 	const extension = extensionOf(fileName);
 	if (extension === 'ods' || extension === 'fods') return 'ods';
-	return workbook ? xlsxSaveExtension(workbook) : 'xlsx';
+	return workbook ? xlsxSaveExtension(workbook, packageKind ? { packageKind } : {}) : 'xlsx';
 }
 
+export const workbookMime = (fileName: string): string => TYPES[extensionOf(fileName)] ?? XLSX_TYPE;
+
 export function blobFor(bytes: Uint8Array, fileName: string): Blob {
-	return new Blob([new Uint8Array(bytes)], { type: TYPES[extensionOf(fileName)] ?? XLSX_TYPE });
+	return new Blob([new Uint8Array(bytes)], { type: workbookMime(fileName) });
 }
 
 /** Starts a browser download of `bytes` named `fileName`. */

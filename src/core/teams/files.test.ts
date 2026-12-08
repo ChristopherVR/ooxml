@@ -169,3 +169,32 @@ describe('channel file actions', () => {
 		expect(actions.messages).toEqual([]);
 	});
 });
+
+describe('resumable channel file batches', () => {
+	it('keeps completed files when retrying and publishes a captured batch only once', async () => {
+		const actions = setup();
+		const files = ['one.md', 'two.txt', 'three.csv'].map((name) =>
+			Object.assign(new Blob([name]), { name }),
+		);
+		const first = {
+			name: 'one.md',
+			kind: 'other' as const,
+			url: 'https://files.test/original.md',
+		};
+		actions.upload.mockResolvedValueOnce(first).mockRejectedValueOnce(new Error('Storage offline'));
+		const retry = actions.prepareFileUpload('finance', files);
+		await expect(retry()).rejects.toThrow('Storage offline');
+		expect(actions.messages).toEqual([]);
+		const progress: number[] = [];
+		const shared = await retry({ onProgress: ({ completed }) => progress.push(completed) });
+		expect(progress).toEqual([1, 2, 2, 3]);
+		expect(shared[0]?.url).toBe(first.url);
+		expect(shared.map(({ name }) => name)).toEqual(['one.md', 'two.txt', 'three.csv']);
+		expect(actions.upload).toHaveBeenCalledTimes(4);
+		await expect(retry()).resolves.toEqual(shared);
+		expect(actions.upload).toHaveBeenCalledTimes(4);
+		expect(actions.messages).toEqual([
+			{ channelId: 'finance', attachments: shared, text: 'Shared files' },
+		]);
+	});
+});

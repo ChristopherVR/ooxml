@@ -35,7 +35,8 @@ never translated.
 
 Files views support direct upload, blank Excel creation and metadata search when
 storage is configured. Uploads show a busy state and allow cancellation and retry, with no byte
-progress. A failed batch can leave files that were uploaded before the failure and are not
+progress. Retrying from the same Shared pane reuses files whose upload already completed.
+An abandoned batch or an upload that ends without confirmation can leave files that are not
 referenced by any message; the reference server removes its partial uploads and lets the uploader or a
 moderator delete the rest (`DELETE /files/<scope>/<name>`), but does not remove them on its own.
 The reference server limits private chat files to the chat's members and counts storage per

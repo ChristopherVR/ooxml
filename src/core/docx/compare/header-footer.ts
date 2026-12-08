@@ -35,23 +35,37 @@ export function compareHeadersAndFooters(
 	revised: SectionProperties[] | undefined,
 	context: CompareContext,
 	partNames: () => ReadonlySet<string> | undefined,
+	bothEven: boolean,
 ): { sections: SectionProperties[] | undefined; complete: boolean } {
 	const before = original ?? [];
 	const after = revised ?? [];
 	const pairs = new Map<string, StoryPair>();
-	const deleted = new Map<string, HeaderFooterContent>();
+	const restored = new Map<number, Partial<Record<(typeof KINDS)[number], HeaderFooterSlots>>>();
+	const inheritedBefore: Record<(typeof KINDS)[number], HeaderFooterSlots> = {
+		headers: {},
+		footers: {},
+	};
+	const inheritedAfter: Record<(typeof KINDS)[number], HeaderFooterSlots> = {
+		headers: {},
+		footers: {},
+	};
 	const canUseEmpty = before.length === 1 && after.length === 1;
-	let occupied: ReadonlySet<string> | undefined;
+	let occupied: Set<string> | undefined;
 	const nextStoryName = (kind: (typeof KINDS)[number]) => {
-		occupied ??= partNames();
-		if (!occupied) return undefined;
+		if (!occupied) {
+			const names = partNames();
+			if (!names) return undefined;
+			occupied = new Set(names);
+		}
 		for (let n = 1; n <= occupied.size + 1; n++) {
 			const filename = (kind === 'headers' ? 'header' : 'footer') + 'Compare' + n + '.xml';
 			if (
 				!occupied.has(('word/' + filename).toLowerCase()) &&
 				!occupied.has(('word/_rels/' + filename + '.rels').toLowerCase())
-			)
+			) {
+				occupied.add(('word/' + filename).toLowerCase());
 				return 'word/' + filename;
+			}
 		}
 		return undefined;
 	};
@@ -69,30 +83,70 @@ export function compareHeadersAndFooters(
 			for (const slot of SLOTS) {
 				const a = before[index]?.[kind]?.[slot];
 				const b = section[kind]?.[slot];
+				const inheritedA = inheritedBefore[kind][slot];
+				const inheritedB = inheritedAfter[kind][slot];
+				if (a) inheritedBefore[kind][slot] = a;
+				if (b) inheritedAfter[kind][slot] = b;
 				if (!a && !b) continue;
-				const compareFromEmpty =
-					canUseEmpty && slot === 'default' && !a && Boolean(b && plainStory(b));
-				if (!b && canUseEmpty && slot === 'default' && a?.partName && plainStory(a)) {
+				const enabled =
+					slot === 'default' ||
+					(slot === 'first' && before[index]?.titlePage && section.titlePage) ||
+					(slot === 'even' && bothEven);
+				// Word retains an explicit override when resolving the revision in either direction.
+				// Compare independent plain copies, leaving unrelated slots and later links untouched.
+				const linkedA =
+					!a &&
+					index > 0 &&
+					enabled &&
+					inheritedA?.partName &&
+					b &&
+					plainStory(inheritedA) &&
+					plainStory(b)
+						? inheritedA
+						: undefined;
+				const linkedB =
+					!b &&
+					index > 0 &&
+					enabled &&
+					inheritedB?.partName &&
+					a &&
+					plainStory(inheritedB) &&
+					plainStory(a)
+						? inheritedB
+						: undefined;
+				const blankAllowed = canUseEmpty && enabled;
+				const compareFromEmpty = Boolean(blankAllowed && !a && b && plainStory(b));
+				if (!b && a?.partName && ((blankAllowed && plainStory(a)) || linkedB)) {
 					const partName = nextStoryName(kind);
 					if (partName) {
-						deleted.set(kind, {
+						const byKind = restored.get(index) ?? {};
+						const slots = byKind[kind] ?? {};
+						slots[slot] = {
 							partName,
-							blocks: compareStory(a.blocks, emptyStory(context), context),
-						});
+							blocks: compareStory(a.blocks, linkedB?.blocks ?? emptyStory(context), context),
+						};
+						byKind[kind] = slots;
+						restored.set(index, byKind);
 						continue;
 					}
 				}
-				if ((!a?.partName && !compareFromEmpty) || !b?.partName) complete = false;
+				const source = a ?? linkedA;
+				if ((!source?.partName && !compareFromEmpty) || !b?.partName) complete = false;
 				if (!b?.partName) continue;
 				const pair = pairs.get(b.partName);
 				if (pair) {
 					if (
-						pair.original?.partName !== a?.partName ||
+						pair.original?.partName !== source?.partName ||
 						(pair.compareFromEmpty ?? false) !== compareFromEmpty
 					)
 						pair.ambiguous = true;
 				} else
-					pairs.set(b.partName, { original: a, revised: b, ambiguous: false, compareFromEmpty });
+					pairs.set(b.partName, {
+						original: source,
+						revised: b,
+						ambiguous: false,
+						compareFromEmpty,
+					});
 			}
 	const compared = new Map<string, Block[]>();
 	for (const [partName, pair] of pairs) {
@@ -109,15 +163,15 @@ export function compareHeadersAndFooters(
 		context.warn(
 			'Header and footer slots with added, removed or differently shared references were kept as revised.',
 		);
-	if (!compared.size && !deleted.size) return { sections: revised, complete };
+	if (!compared.size && !restored.size) return { sections: revised, complete };
 	return {
-		sections: after.map((section) => {
+		sections: after.map((section, index) => {
 			const copy = { ...section };
 			for (const kind of KINDS) {
 				const slots = section[kind];
-				const removed = deleted.get(kind);
+				const removed = restored.get(index)?.[kind];
 				if (!slots && !removed) continue;
-				const next = { ...slots, ...(removed && { default: removed }) };
+				const next = { ...slots, ...removed };
 				for (const slot of SLOTS) {
 					const content = next[slot];
 					const blocks = content?.partName && compared.get(content.partName);

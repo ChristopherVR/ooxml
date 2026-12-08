@@ -4,6 +4,7 @@ import { pictureTileGeometry } from '../../geometry/picture-tile';
 import { EMU_PER_PIXEL } from '../../units/constants';
 import type { PptxImageProperties } from '../core/types/image';
 import { wrapSvgImageCrop } from './svg-image-crop';
+import { svgAttributes as attrs } from './svg-xml';
 
 type Frame = PptxImageProperties & { width: number; height: number };
 
@@ -53,18 +54,19 @@ export function svgBackgroundTilePattern(
 	const image = wrapSvgImageCrop({ ...frame, width, height }, () =>
 		renderImage(width, height, true),
 	);
-	const copies = [`<use href="#${imageId}" />`];
-	if (columns === 2)
-		copies.push(`<use href="#${imageId}" transform="translate(${width * 2} 0) scale(-1 1)" />`);
-	if (rows === 2)
-		copies.push(`<use href="#${imageId}" transform="translate(0 ${height * 2}) scale(1 -1)" />`);
+	const copy = (transform?: string) => `<use${attrs({ href: `#${imageId}`, transform })} />`;
+	const copies = [copy()];
+	if (columns === 2) copies.push(copy(`translate(${width * 2} 0) scale(-1 1)`));
+	if (rows === 2) copies.push(copy(`translate(0 ${height * 2}) scale(1 -1)`));
 	if (columns === 2 && rows === 2)
-		copies.push(
-			`<use href="#${imageId}" transform="translate(${width * 2} ${height * 2}) scale(-1 -1)" />`,
-		);
-	return (
-		`<g id="${imageId}">${image}</g>` +
-		`<pattern id="${id}" x="${x}" y="${y}" width="${patternWidth}" height="${patternHeight}" patternUnits="userSpaceOnUse">` +
-		`${copies.join('')}</pattern>`
-	);
+		copies.push(copy(`translate(${width * 2} ${height * 2}) scale(-1 -1)`));
+	const patternAttrs = attrs({
+		id,
+		x,
+		y,
+		width: patternWidth,
+		height: patternHeight,
+		patternUnits: 'userSpaceOnUse',
+	});
+	return `<g${attrs({ id: imageId })}>${image}</g><pattern${patternAttrs}>${copies.join('')}</pattern>`;
 }

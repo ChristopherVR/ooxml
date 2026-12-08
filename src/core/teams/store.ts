@@ -230,6 +230,11 @@ export interface TeamsClient extends ChatActions, MeetingActions {
 		files: (UploadableFile & Blob)[],
 		options?: FileOperationOptions,
 	) => Promise<Attachment[]>;
+	/** Prepare a batch that can retry unfinished files for this captured destination. */
+	prepareFileUpload: (
+		channelId: string,
+		files: readonly (UploadableFile & Blob)[],
+	) => (options?: FileOperationOptions) => Promise<Attachment[]>;
 	/** Create a blank native Excel workbook and share it in the captured channel. */
 	createWorkbook: (
 		channelId: string,

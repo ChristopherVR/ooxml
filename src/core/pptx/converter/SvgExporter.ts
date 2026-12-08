@@ -21,6 +21,7 @@ import type { TextSegment, TextStyle } from '../core/types/text';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
 import { wrapSvgBackgroundImage, wrapSvgImageCrop } from './svg-image-crop';
 import { svgBackgroundTilePattern } from './svg-background-tile';
+import { escapeSvgXml as escXml, svgAttributes as attrs } from './svg-xml';
 import { buildImageEffectsFilter, splitImageEffectsOpacity } from './svg-image-effects';
 import { svgBulletSegments } from './svg-bullet-markers';
 import { svgScriptSegments } from './svg-script-fonts';
@@ -103,27 +104,6 @@ export interface SvgExportOptions {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const XLINK_NS = 'http://www.w3.org/1999/xlink';
-
-/** Escape the five XML-reserved characters. */
-function escXml(s: string): string {
-	return s
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;')
-		.replace(/'/g, '&apos;');
-}
-
-/** Build an XML attribute string from a record. Values are escaped. */
-function attrs(map: Record<string, string | number | undefined>): string {
-	let out = '';
-	for (const [k, v] of Object.entries(map)) {
-		if (v !== undefined && v !== '') {
-			out += ` ${k}="${escXml(String(v))}"`;
-		}
-	}
-	return out;
-}
 
 // ────────────────────────────────────────────────────────────────────
 // Resolved defaults
@@ -1463,6 +1443,7 @@ export class SvgExporter {
 	 * @param height - SVG viewport height (pixels).
 	 * @param options - Optional export settings.
 	 * @returns A complete SVG document as a string.
+	 * @throws RangeError when either viewport dimension is not a positive finite number.
 	 */
 	static exportSlide(
 		slide: PptxSlide,
@@ -1470,6 +1451,9 @@ export class SvgExporter {
 		height: number,
 		options?: SvgExportOptions,
 	): string {
+		if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+			throw new RangeError('Slide SVG viewport dimensions must be positive finite numbers');
+		}
 		const defaults = resolveDefaults(options);
 		// Slide.slideId / sequence-number not always present; use a hash of
 		// elements length as a stable slide-local namespace for filter ids.

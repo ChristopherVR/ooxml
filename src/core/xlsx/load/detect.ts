@@ -171,7 +171,7 @@ async function decryptWorkbook(bytes: Uint8Array, password: string | undefined) 
 }
 
 /**
- * Loads any supported spreadsheet: .xlsx, .xlsm, .xltx, .xlsb (also password-protected), .xls,
+ * Loads any supported spreadsheet: .xlsx, .xlsm, .xltx, .xltm, .xlsb (also password-protected), .xls,
  * .ods or CSV.
  */
 export async function loadWorkbook(
@@ -238,7 +238,7 @@ export interface SaveWorkbookOptions {
 
 /**
  * Serializes a workbook. `'xlsx'` writes the whole workbook as an OOXML package (an .xls or CSV
- * source is converted: the result is always .xlsx/.xlsm content), encrypted when `password` is
+ * source is converted to .xlsx; templates keep .xltx/.xltm content), encrypted when `password` is
  * given; `'ods'` writes an OpenDocument Spreadsheet; `'csv'` writes one sheet (`sheetIndex`, default the active sheet) as UTF-8 CSV with a
  * byte-order mark, as Excel's "CSV UTF-8" does. A number as the third argument is the
  * `sheetIndex` (the original signature).

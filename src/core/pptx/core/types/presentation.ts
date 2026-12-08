@@ -421,6 +421,8 @@ export interface PptxPresentationProperties {
 	showWithNarration?: boolean;
 	/** Whether to show without animation. */
 	showWithAnimation?: boolean;
+	/** Native PowerPoint slide-show media controls setting, when explicitly stored. */
+	showMediaControls?: boolean;
 	/** Advance slides mode: manual click or use stored timings. */
 	advanceMode?: 'manual' | 'useTimings';
 	/** Show slides: 'all', a custom show id, or a from-to range. */

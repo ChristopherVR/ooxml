@@ -86,14 +86,22 @@ export function assertWorkbook(workbook, rows, review) {
 	});
 }
 
-export async function benchmarkXlsx(engine, { rows, runs }) {
-	const { createWorkbook, createEditSession, loadXlsx, putCell, saveXlsx } = engine;
-	const input = createWorkbook({ sheets: NAMES });
+export async function createOrderReviewFixture({ createWorkbook, putCell, saveXlsx }, rows) {
+	const workbook = createWorkbook({ sheets: NAMES });
 	visitExpected(rows, 0, (sheet, row, col, value) =>
-		putCell(input.sheets[sheet], row, col, { value }),
+		putCell(workbook.sheets[sheet], row, col, { value }),
 	);
+	return {
+		bytes: await saveXlsx(workbook, { now: NOW }),
+		columns: COLUMNS.length,
+		cells: (rows + 1) * COLUMNS.length + 2,
+	};
+}
+
+export async function benchmarkXlsx(engine, { rows, runs }) {
+	const { createEditSession, loadXlsx, saveXlsx } = engine;
+	const { bytes: fixture, columns, cells } = await createOrderReviewFixture(engine, rows);
 	const save = (workbook) => saveXlsx(workbook, { now: NOW });
-	const fixture = await save(input);
 	const measurements = { load: [], firstEditAndSave: [], repeatEditAndSave: [] };
 	const saves = {};
 	for (let run = 0; run <= runs; run++) {
@@ -120,8 +128,8 @@ export async function benchmarkXlsx(engine, { rows, runs }) {
 		warmups: 1,
 		fixture: {
 			dataRows: rows,
-			columns: COLUMNS.length,
-			cells: (rows + 1) * COLUMNS.length + 2,
+			columns,
+			cells,
 			bytes: fixture.byteLength,
 			sha256: sha256(fixture),
 		},

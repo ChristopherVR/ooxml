@@ -345,3 +345,35 @@ for (const source of ['menu', 'keyboard']) {
 		await expect(editable).not.toContainText('Unsaved version check.');
 	});
 }
+
+test('Version history can be reopened after the local history database fails to open', async ({
+	page,
+}) => {
+	await openDocument(page, 'docx');
+	await page.evaluate(() => {
+		const open = IDBFactory.prototype.open;
+		IDBFactory.prototype.open = function (name, version) {
+			if (name === 'ooxml-suite-versions') {
+				IDBFactory.prototype.open = open;
+				throw new DOMException('PRIVATE-HISTORY-DATABASE-DETAIL', 'UnknownError');
+			}
+			return open.call(this, name, version);
+		};
+	});
+	const openHistory = async () => {
+		await page.locator('#actions-more').click();
+		await page.getByRole('menuitem', { name: 'Versions', exact: true }).click();
+	};
+	await openHistory();
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	await expect(errors.getByRole('listitem')).toHaveCount(1);
+	const failure = await errors.getByRole('listitem').textContent();
+	await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+	await openHistory();
+	const history = page.locator('dialog#dialog');
+	await expect(history).toContainText('No earlier versions yet.');
+	await expect(errors).toBeHidden();
+	expect(failure).toBe(
+		'Office could not open version history on this device. Open Version history again to retry.',
+	);
+});

@@ -168,6 +168,8 @@ export const shell: Record<string, string> = {
 	'Last modified': 'Last modified',
 	'Excel Workbook (.xlsx)': 'Excel Workbook (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Excel Macro-Enabled Workbook (.xlsm)',
+	'Excel Template (.xltx)': 'Excel Template (.xltx)',
+	'Excel Macro-Enabled Template (.xltm)': 'Excel Macro-Enabled Template (.xltm)',
 	'Excel 97-2003 Workbook (.xls)': 'Excel 97-2003 Workbook (.xls)',
 	'Excel Binary Workbook (.xlsb)': 'Excel Binary Workbook (.xlsb)',
 	'OpenDocument Spreadsheet (.ods)': 'OpenDocument Spreadsheet (.ods)',
@@ -183,6 +185,8 @@ export const shell: Record<string, string> = {
 		'Open an Excel workbook (.xlsx, .xlsm, .xlsb, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.',
 	'Browse...': 'Browse...',
 	'Files are processed entirely in the browser.': 'Files are processed entirely in the browser.',
+	'Excel Template (*.xltx)': 'Excel Template (*.xltx)',
+	'Excel Macro-Enabled Template (*.xltm)': 'Excel Macro-Enabled Template (*.xltm)',
 	'Excel Workbook (*.xlsx)': 'Excel Workbook (*.xlsx)',
 	'Excel Macro-Enabled Workbook (*.xlsm)': 'Excel Macro-Enabled Workbook (*.xlsm)',
 	'CSV UTF-8 (Comma delimited) (*.csv), current sheet only':

@@ -1,4 +1,5 @@
 import type { PptxImageProperties } from '../core/types/image';
+import { svgAttributes as attrs } from './svg-xml';
 
 interface ImageCropFrame extends PptxImageProperties {
 	width: number;
@@ -34,10 +35,14 @@ export function wrapSvgImageCrop(
 	const viewport = pictureSourceViewport(frame);
 	if (!viewport) return renderImage(false);
 	// Signed insets also represent padding, so do not clamp them to [0, 1].
-	return (
-		`<svg width="${frame.width}" height="${frame.height}" viewBox="${viewport.x} ${viewport.y} ${viewport.width} ${viewport.height}"` +
-		` preserveAspectRatio="none" overflow="hidden">${renderImage(true)}</svg>`
-	);
+	const attributes = attrs({
+		width: frame.width,
+		height: frame.height,
+		viewBox: `${viewport.x} ${viewport.y} ${viewport.width} ${viewport.height}`,
+		preserveAspectRatio: 'none',
+		overflow: 'hidden',
+	});
+	return `<svg${attributes}>${renderImage(true)}</svg>`;
 }
 
 /** Stretch the selected source rectangle into the signed destination bounds on a slide. */
@@ -80,8 +85,7 @@ export function wrapSvgBackgroundImage(
 	const image = wrapSvgImageCrop({ ...frame, width: destWidth, height: destHeight }, () =>
 		renderImage(destWidth, destHeight, true),
 	);
-	return (
-		`<svg width="${width}" height="${height}" overflow="hidden"><g transform="translate(${x} ${y})">` +
-		`${image}</g></svg>`
-	);
+	const viewportAttrs = attrs({ width, height, overflow: 'hidden' });
+	const groupAttrs = attrs({ transform: `translate(${x} ${y})` });
+	return `<svg${viewportAttrs}><g${groupAttrs}>${image}</g></svg>`;
 }

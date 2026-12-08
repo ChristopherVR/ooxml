@@ -68,8 +68,12 @@ The rules follow Word 16's observable output (`Application.CompareDocuments`, ne
 Matched headers and footers track text changes in their own parts. The match uses the section
 position and the default, first-page or even-page slot, not the file name. A shared part is
 compared once when its corresponding original references agree. In a single section, a plain
-default header or footer added or removed is compared with an empty story. Accepting or rejecting
-can leave an empty referenced part, as in Word.
+header or footer added or removed is compared with an empty story. First-page and even-page
+slots require the corresponding page mode to be active in both documents. Accepting or rejecting
+can leave an empty referenced part, as in Word. When an enabled slot in a later section
+switches between inherited and explicit plain text, comparison tracks the two effective stories
+in an independent part. As in Word, that section retains the explicit override after accepting
+or rejecting, while subsequent inheriting sections follow it. Unrelated slots keep their links.
 
 Footnotes and endnotes pair at a unique position in unchanged paragraph text, even when Word
 renumbers the references. Other references and their available note text are shown as inserted

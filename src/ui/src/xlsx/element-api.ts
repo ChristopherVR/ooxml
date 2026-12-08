@@ -14,6 +14,7 @@ import {
 	saveBlob,
 	saveBytes,
 	saveFormat,
+	savedExtension,
 	type FileChrome,
 } from './editor-files';
 import { downloadBytes, saveExtension, withExtension } from './file-commands';
@@ -188,8 +189,7 @@ export class XlsxEditorApi extends HTMLElementBase {
 			withExtension(this.core.fileName, saveExtension(this.core.fileName, this.core.workbook));
 		const format = saveFormat(provisionalName);
 		const bytes = await this.saveBytes(format);
-		const extension = format === 'xlsx' ? this.core.vba.savedExtension : undefined;
-		const fileName = extension ? withExtension(provisionalName, extension) : provisionalName;
+		const fileName = withExtension(provisionalName, savedExtension(this.core, format));
 		downloadBytes(this.ownerDocument, bytes, fileName);
 		this.markClean();
 	}

@@ -3,12 +3,17 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { OTHER_PROJECT, SYNTHETIC_PROJECT } from '../../opc/__fixtures__/vba-packages';
+import { getCell } from '../cells';
+import { createEditSession } from '../edit/session';
 import { loadWorkbook } from '../load/detect';
 import { loadXlsx } from '../read/index';
 import { saveXlsx, workbookVbaProject, xlsxSaveExtension } from './index';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
 const XLSM_TYPE = 'application/vnd.ms-excel.sheet.macroEnabled.main+xml';
+const XLSX_TEMPLATE =
+	'application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml';
+const XLSM_TEMPLATE = 'application/vnd.ms-excel.template.macroEnabled.main+xml';
 const VBA_REL = 'http://schemas.microsoft.com/office/2006/relationships/vbaProject';
 const SIG_REL = 'http://schemas.microsoft.com/office/2014/relationships/vbaProjectSignatureAgile';
 
@@ -132,3 +137,72 @@ describe('xlsx VBA projects', () => {
 		expect(await saved.text('[Content_Types].xml')).not.toContain('macroEnabled');
 	});
 });
+
+describe('Excel template saves', () => {
+	async function templateBytes() {
+		const zip = await JSZip.loadAsync(plainBytes());
+		zip.file(
+			'[Content_Types].xml',
+			(await zip.file('[Content_Types].xml')!.async('string')).replace(XLSX_TYPE, XLSX_TEMPLATE),
+		);
+		return zip.generateAsync({ type: 'uint8array' });
+	}
+
+	it('recognises a template from its content, then loads an edited save as a template again', async () => {
+		const workbook = await loadWorkbook(await templateBytes(), { fileName: 'renamed.xlsx' });
+		expect(workbook.format).toBe('xltx');
+		createEditSession(workbook).setCellValue(0, 10, 0, 'Template placeholder');
+		expect(xlsxSaveExtension(workbook)).toBe('xltx');
+
+		const bytes = await saveXlsx(workbook);
+		const saved = await unzip(bytes);
+		expect(await saved.text('[Content_Types].xml')).toContain(XLSX_TEMPLATE);
+		const reloaded = await loadWorkbook(bytes);
+		expect(reloaded.format).toBe('xltx');
+		expect(getCell(reloaded.sheets[0]!, 10, 0)?.value).toBe('Template placeholder');
+	});
+
+	it('keeps template kind when adding, retaining, and removing a project', async () => {
+		const workbook = await loadXlsx(await templateBytes());
+		const options = { vbaProject: SYNTHETIC_PROJECT };
+		expect(xlsxSaveExtension(workbook, options)).toBe('xltm');
+		const macro = await loadWorkbook(await saveXlsx(workbook, options));
+		expect(macro.format).toBe('xltm');
+		expect(xlsxSaveExtension(macro)).toBe('xltm');
+
+		const kept = await unzip(await saveXlsx(macro));
+		expect(await kept.text('[Content_Types].xml')).toContain(XLSM_TEMPLATE);
+		expect(await kept.bytes('xl/vbaProject.bin')).toEqual(SYNTHETIC_PROJECT);
+
+		const remove = { vbaProject: null };
+		expect(xlsxSaveExtension(macro, remove)).toBe('xltx');
+		const stripped = await unzip(await saveXlsx(macro, remove));
+		expect(await stripped.text('[Content_Types].xml')).toContain(XLSX_TEMPLATE);
+		expect(await stripped.bytes('xl/vbaProject.bin')).toBeUndefined();
+	});
+
+	it('does not use a template file name as a substitute for a template declaration', async () => {
+		const workbook = await loadWorkbook(plainBytes(), { fileName: 'renamed.xltx' });
+		expect(workbook.format).toBe('xlsx');
+		expect(xlsxSaveExtension(workbook)).toBe('xlsx');
+	});
+});
+
+it.each([false, true])(
+	'converts workbook and template kind without changing VBA trust (%s)',
+	async (macroEnabled) => {
+		const source = await loadXlsx(macroEnabled ? await withProject() : plainBytes());
+		const options = { packageKind: 'template' } as const;
+		expect(xlsxSaveExtension(source, options)).toBe(macroEnabled ? 'xltm' : 'xltx');
+		const template = await loadXlsx(await saveXlsx(source, options));
+		expect(template.format).toBe(macroEnabled ? 'xltm' : 'xltx');
+		expect(workbookVbaProject(template)).toEqual(macroEnabled ? SYNTHETIC_PROJECT : undefined);
+
+		const reverse = { packageKind: 'workbook' } as const;
+		expect(xlsxSaveExtension(template, reverse)).toBe(macroEnabled ? 'xlsm' : 'xlsx');
+		const workbook = await loadXlsx(await saveXlsx(template, reverse));
+		expect(workbook.format).toBe(macroEnabled ? 'xlsm' : 'xlsx');
+		expect(workbookVbaProject(workbook)).toEqual(macroEnabled ? SYNTHETIC_PROJECT : undefined);
+		expect(source.format).toBe(macroEnabled ? 'xlsm' : 'xlsx');
+	},
+);

@@ -153,6 +153,7 @@ export async function compareDocuments(
 			after.sections,
 			context,
 			revisedPartNames,
+			Boolean(before.evenAndOddHeaders && after.evenAndOddHeaders),
 		);
 		const sections = compareSections(before.sections, stories, blocks, context);
 		if (before.evenAndOddHeaders !== after.evenAndOddHeaders) context.omitted.add('sections');

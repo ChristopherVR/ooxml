@@ -7,17 +7,30 @@ export function workbookVbaProject(workbook: Workbook): Uint8Array | undefined {
 	return name ? workbook.source?.parts.get(name) : undefined;
 }
 
-/**
- * The extension `saveXlsx(workbook, options)` writes, from the same decision the save takes:
- * `xlsm` when the saved workbook keeps macros (its trusted project, `vbaProject` bytes, or macro
- * sheets of a workbook that was macro-enabled), else `xlsx`. Templates and add-ins are saved as
- * workbooks.
- */
+/** Resolves the target package family separately from whether it can carry macros. */
+export function xlsxPackageExtension(
+	workbook: Workbook,
+	macroEnabled: boolean,
+	packageKind?: SaveXlsxOptions['packageKind'],
+) {
+	if (
+		packageKind === 'template' ||
+		(packageKind === undefined && (workbook.format === 'xltx' || workbook.format === 'xltm'))
+	)
+		return macroEnabled ? 'xltm' : 'xltx';
+	return macroEnabled ? 'xlsm' : 'xlsx';
+}
+
+/** The extension `saveXlsx` writes: templates stay templates and only retained macros enable VBA. */
 export function xlsxSaveExtension(
 	workbook: Workbook,
 	options: SaveXlsxOptions = {},
-): 'xlsx' | 'xlsm' {
+): ReturnType<typeof xlsxPackageExtension> {
 	const vba = workbook.vba;
 	const project = options.vbaProject === undefined ? vba?.trusted === true : !!options.vbaProject;
-	return project || (vba?.macroEnabled === true && vba.macroSheets) ? 'xlsm' : 'xlsx';
+	return xlsxPackageExtension(
+		workbook,
+		project || (vba?.macroEnabled === true && vba.macroSheets),
+		options.packageKind,
+	);
 }
