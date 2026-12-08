@@ -136,11 +136,16 @@ export function hidesVerticalMergeContinuations(row: LayoutTableRow): boolean {
 	);
 }
 
-/** Preserve the authored paragraph mark and its row metrics in empty continuations. */
-export function hidesVerticalMergeContinuation(cell: LayoutTableCell): boolean {
+/** A minimum or fixed row height keeps the existing blank continuation metrics (#843). */
+export function hidesVerticalMergeContinuation(
+	row: LayoutTableRow,
+	cell: LayoutTableCell,
+): boolean {
 	return (
 		cell.verticalMerge === 'continue' &&
-		cell.paragraphs.some((paragraph) => paragraph.runs.some((run) => run.text.trim() !== ''))
+		(row.heightPx === undefined ||
+			row.heightRule === 'auto' ||
+			cell.paragraphs.some((paragraph) => paragraph.runs.some((run) => run.text.trim() !== '')))
 	);
 }
 
@@ -225,7 +230,7 @@ export function layoutRow(
 		const paintWidth =
 			widthPx + (frameBorders ? (leftBorder - rightBorder) / 2 + externalRight : 0);
 		const frameX = frameBorders ? ((frameLeftBorderPx ?? leftBorder) - leftBorder) / 2 : 0;
-		const hidden = hidesContinuations && hidesVerticalMergeContinuation(cell);
+		const hidden = hidesContinuations && hidesVerticalMergeContinuation(row, cell);
 		const rotation = hidden ? undefined : cell.textRotation;
 		if (rotation) (rotatedCells ??= new Map()).set(geometry.length, { cell, rotation, padding });
 		const noContent = !!rotation || hidden;

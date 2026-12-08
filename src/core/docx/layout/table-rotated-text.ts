@@ -15,7 +15,7 @@ function turnsInFragment(
 ): boolean {
 	return Boolean(
 		cell.textRotation &&
-		!(hidesContinuations && hidesVerticalMergeContinuation(cell)) &&
+		!(hidesContinuations && hidesVerticalMergeContinuation(row, cell)) &&
 		((row.heightPx && (row.heightRule === 'exact' || row.cantSplit)) || (cell.rowSpan ?? 1) > 1) &&
 		cell.paragraphs.length &&
 		!cell.blocks?.some((block) => block.kind === 'table') &&
