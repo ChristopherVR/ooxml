@@ -156,6 +156,25 @@ describe('a vertically centred merge whose last row overflows the page (#801)', 
 		expect(cellVerticalOffset(row.geometry![1]!, row.heightPx)).toBeGreaterThan(0);
 	});
 
+	it.each([
+		[310, [5, 1]],
+		[312, [4, 2]],
+	])(
+		'keeps the closing border below the merged lines left on the page (%i twip lines)',
+		async (line, counts) => {
+			// Word 16 mode 15: the four anchor rows leave 1550 twips between the merge's top and
+			// bottom borders. Five 310-twip lines fit there; five 312-twip lines would reach into
+			// the 10-twip bottom border, so Word keeps four.
+			const labels = Array.from({ length: 6 }, (_, i) => `Merged line ${i + 1}`);
+			const fragments = await exactSevenRowMerge(
+				labels.map((label) => exact(`<w:t>${label}</w:t>`, line, false)).join(''),
+				1720,
+			);
+			expect(fragments.map((table) => table.rows.length)).toEqual([4, 3]);
+			expect(fragments.map((table) => placedLines(table).length)).toEqual(counts);
+		},
+	);
+
 	it('moves a keep-next chain in the merged story and centers the lines left behind', async () => {
 		const labels = Array.from({ length: 10 }, (_, i) => `Merged line ${i + 1}`);
 		const layout = (keep: boolean) =>
@@ -196,5 +215,22 @@ describe('a vertically centred merge whose last row overflows the page (#801)', 
 			['Merged line 01', 'Merged line 02', 'Merged line 03'],
 			['Merged line 04', 'Merged line 05', 'Merged line 06'],
 		]);
+	});
+});
+
+describe('the edges a vertical merge hides', () => {
+	it('keep the room of a thick bottom border of the merged cells at every row inside it', async () => {
+		// Word 16 mode 15: a 3 pt bottom border on the merged cells (0.5 pt inside lines) makes each
+		// row of the merge 2.5 pt taller, though it only shows below the merge.
+		const pitch = async (cellBorders: string) => {
+			const rows = Array.from({ length: 3 }, (_, i) => {
+				const vMerge = i ? '<w:vMerge/>' : '<w:vMerge w:val="restart"/>';
+				return `<w:tr>${tc(p(`Row ${i + 1}`))}${tc(i ? '<w:p/>' : p('Merged'), `${vMerge}${cellBorders}`)}</w:tr>`;
+			}).join('');
+			const [table] = await layoutTableFragments('', rows);
+			return table!.rows[2]!.yPx - table!.rows[1]!.yPx;
+		};
+		const thick = await pitch('<w:tcBorders><w:bottom w:val="single" w:sz="24"/></w:tcBorders>');
+		expect(thick - (await pitch(''))).toBeCloseTo((2.5 * 4) / 3, 5);
 	});
 });

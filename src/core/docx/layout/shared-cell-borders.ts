@@ -82,7 +82,12 @@ export function resolveSharedCellBorders(rows: LayoutTableRow[], gridIndexes: nu
 				const lower = nextRow.cells[nc]!;
 				const lStart = lowerStarts[nc]!;
 				if (lStart >= uEnd) break;
-				if (lower.verticalMerge === 'continue') continue;
+				if (lower.verticalMerge === 'continue') {
+					// The edge a merge hides still takes its stronger side's room in the row (Word 16).
+					const hidden = strongerBorder(upper.mergeEdges?.bottom, lower.mergeEdges?.top);
+					if (hidden) lower.mergeRoomTop = hidden;
+					continue;
+				}
 				const lEnd = lStart + (lower.gridSpan ?? 1);
 				if (lEnd <= uStart) continue;
 				const winner = strongerBorder(upper.borders?.bottom, lower.borders?.top);
