@@ -423,6 +423,8 @@ export interface PptxPresentationProperties {
 	showWithAnimation?: boolean;
 	/** Native PowerPoint slide-show media controls setting, when explicitly stored. */
 	showMediaControls?: boolean;
+	/** Native status bar visibility in a browsed slide show, independent of the scrollbar. */
+	showBrowseStatus?: boolean;
 	/** Native PowerPoint slide-show laser pointer color, independent of the pen color. */
 	laserPointerColor?: string;
 	/** Internal round-trip bookkeeping for authored theme and preset colors. */

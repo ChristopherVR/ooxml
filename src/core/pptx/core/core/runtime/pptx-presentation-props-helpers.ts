@@ -1,6 +1,10 @@
 import { XmlObject } from '../../types';
 import type { PptxPresentationProperties } from '../../types';
-import { readLaserPointerColor, readShowMediaControls } from './pptx-show-extensions';
+import {
+	readLaserPointerColor,
+	readShowBrowseStatus,
+	readShowMediaControls,
+} from './pptx-show-extensions';
 
 function parseXmlBoolean(value: unknown, defaultValue: boolean): boolean {
 	if (value === true || value === 1) {
@@ -73,6 +77,8 @@ export function parseShowProperties(
 	props.showWithAnimation = parseXmlBoolean(showPr['@_showAnimation'], true);
 	const showMediaControls = readShowMediaControls(showPr);
 	if (showMediaControls !== undefined) props.showMediaControls = showMediaControls;
+	const showBrowseStatus = readShowBrowseStatus(showPr);
+	if (showBrowseStatus !== undefined) props.showBrowseStatus = showBrowseStatus;
 	readLaserPointerColor(showPr, props, parseColor);
 
 	// Advance mode

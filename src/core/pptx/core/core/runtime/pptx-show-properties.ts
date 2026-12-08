@@ -29,6 +29,7 @@ export function hasShowPropertyEdits(properties: PptxPresentationProperties): bo
 		properties.showWithNarration !== undefined ||
 		properties.showWithAnimation !== undefined ||
 		properties.showMediaControls !== undefined ||
+		properties.showBrowseStatus !== undefined ||
 		properties.laserPointerColor !== undefined ||
 		properties.advanceMode !== undefined ||
 		properties.showSlidesMode !== undefined ||
@@ -58,7 +59,12 @@ function applyShowChoice(
 	existing: XmlObject,
 	properties: PptxPresentationProperties,
 ): void {
-	if (properties.showType === 'browsed') {
+	if (
+		properties.showType === 'browsed' ||
+		(properties.showType === undefined &&
+			properties.showScrollbar !== undefined &&
+			existing['p:browse'] !== undefined)
+	) {
 		// P1-G1: carry over `@showScrollbar` instead of unconditionally emitting
 		// an empty `p:browse` (which silently dropped an authored `false` on
 		// ANY show-property edit, e.g. toggling an unrelated `loopContinuously`,

@@ -134,3 +134,57 @@ describe('laser pointer color', () => {
 		expect(reopened.presentationProperties?.laserPointerColor).toMatch(/^#0000ff$/iu);
 	});
 });
+
+describe('browsed slide-show status bar', () => {
+	const BROWSE_URI = '{F99C55AA-B7CB-42B0-86F8-08522FDF87E8}';
+	const browsed = (extension = '') =>
+		properties(extension).replace('<p:present/>', '<p:browse showScrollbar="0"/>');
+
+	it('loads the authored status bar and updates it independently of the scrollbar', async () => {
+		const { reader, loaded } = await loadDeck(
+			browsed(
+				`<p:ext uri="${BROWSE_URI}"><alt:browseMode xmlns:alt="${POWERPOINT_NS}" showStatus="false"/></p:ext>`,
+			),
+		);
+		expect(loaded.presentationProperties).toMatchObject({
+			showType: 'browsed',
+			showScrollbar: false,
+			showBrowseStatus: false,
+		});
+		const saved = await reader.save(loaded.slides, {
+			presentationProperties: { showBrowseStatus: true },
+		});
+		const xml = await (await JSZip.loadAsync(saved)).file(PART)?.async('string');
+		expect(xml).toContain(`<alt:browseMode xmlns:alt="${POWERPOINT_NS}" showStatus="1"`);
+		const reopened = await new PptxHandler().load(Uint8Array.from(saved).buffer);
+		expect(reopened.presentationProperties).toMatchObject({
+			showType: 'browsed',
+			showScrollbar: false,
+			showBrowseStatus: true,
+		});
+		expect(reopened.presentationProperties?.laserPointerColor).toMatch(/^#ff0000$/iu);
+	});
+
+	it('does not add the extension to an unset deck on a scrollbar-only edit', async () => {
+		const { reader, loaded } = await loadDeck(browsed());
+		expect(loaded.presentationProperties?.showBrowseStatus).toBeUndefined();
+		const saved = await reader.save(loaded.slides, {
+			presentationProperties: { showScrollbar: true },
+		});
+		const xml = await (await JSZip.loadAsync(saved)).file(PART)?.async('string');
+		expect(xml).not.toContain(BROWSE_URI);
+		const reopened = await new PptxHandler().load(Uint8Array.from(saved).buffer);
+		expect(reopened.presentationProperties).toMatchObject({
+			showType: 'browsed',
+			showScrollbar: true,
+		});
+		expect(reopened.presentationProperties?.showBrowseStatus).toBeUndefined();
+		const authored = await reader.save(loaded.slides, {
+			presentationProperties: { showBrowseStatus: false },
+		});
+		const authoredXml = await (await JSZip.loadAsync(authored)).file(PART)?.async('string');
+		expect(authoredXml).toContain(
+			`<p:ext uri="${BROWSE_URI}"><p14:browseMode xmlns:p14="${POWERPOINT_NS}" showStatus="0"`,
+		);
+	});
+});
