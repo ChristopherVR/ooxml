@@ -35,23 +35,29 @@ export function compareHeadersAndFooters(
 	revised: SectionProperties[] | undefined,
 	context: CompareContext,
 	partNames: () => ReadonlySet<string> | undefined,
+	bothEven: boolean,
 ): { sections: SectionProperties[] | undefined; complete: boolean } {
 	const before = original ?? [];
 	const after = revised ?? [];
 	const pairs = new Map<string, StoryPair>();
-	const deleted = new Map<string, HeaderFooterContent>();
+	const deleted = new Map<(typeof KINDS)[number], HeaderFooterSlots>();
 	const canUseEmpty = before.length === 1 && after.length === 1;
-	let occupied: ReadonlySet<string> | undefined;
+	let occupied: Set<string> | undefined;
 	const nextStoryName = (kind: (typeof KINDS)[number]) => {
-		occupied ??= partNames();
-		if (!occupied) return undefined;
+		if (!occupied) {
+			const names = partNames();
+			if (!names) return undefined;
+			occupied = new Set(names);
+		}
 		for (let n = 1; n <= occupied.size + 1; n++) {
 			const filename = (kind === 'headers' ? 'header' : 'footer') + 'Compare' + n + '.xml';
 			if (
 				!occupied.has(('word/' + filename).toLowerCase()) &&
 				!occupied.has(('word/_rels/' + filename + '.rels').toLowerCase())
-			)
+			) {
+				occupied.add(('word/' + filename).toLowerCase());
 				return 'word/' + filename;
+			}
 		}
 		return undefined;
 	};
@@ -70,15 +76,22 @@ export function compareHeadersAndFooters(
 				const a = before[index]?.[kind]?.[slot];
 				const b = section[kind]?.[slot];
 				if (!a && !b) continue;
-				const compareFromEmpty =
-					canUseEmpty && slot === 'default' && !a && Boolean(b && plainStory(b));
-				if (!b && canUseEmpty && slot === 'default' && a?.partName && plainStory(a)) {
+				// Only standalone sections can synthesize a blank story without hiding an inherited one.
+				const blankAllowed =
+					canUseEmpty &&
+					(slot === 'default' ||
+						(slot === 'first' && before[index]?.titlePage && section.titlePage) ||
+						(slot === 'even' && bothEven));
+				const compareFromEmpty = Boolean(blankAllowed && !a && b && plainStory(b));
+				if (!b && blankAllowed && a?.partName && plainStory(a)) {
 					const partName = nextStoryName(kind);
 					if (partName) {
-						deleted.set(kind, {
+						const removed = deleted.get(kind) ?? {};
+						removed[slot] = {
 							partName,
 							blocks: compareStory(a.blocks, emptyStory(context), context),
-						});
+						};
+						deleted.set(kind, removed);
 						continue;
 					}
 				}
@@ -117,7 +130,7 @@ export function compareHeadersAndFooters(
 				const slots = section[kind];
 				const removed = deleted.get(kind);
 				if (!slots && !removed) continue;
-				const next = { ...slots, ...(removed && { default: removed }) };
+				const next = { ...slots, ...removed };
 				for (const slot of SLOTS) {
 					const content = next[slot];
 					const blocks = content?.partName && compared.get(content.partName);

@@ -178,3 +178,100 @@ it('tracks an added or removed single-section default header and footer against 
 		}
 	}
 });
+
+async function withVariantModes(bytes: Uint8Array, first = true, even = true) {
+	const zip = await JSZip.loadAsync(bytes);
+	const document = await zip.file('word/document.xml')!.async('string');
+	if (first)
+		zip.file('word/document.xml', document.replace('</w:sectPr>', '<w:titlePg/></w:sectPr>'));
+	if (even)
+		zip.file(
+			'word/settings.xml',
+			'<w:settings xmlns:w="' + W + '"><w:evenAndOddHeaders/></w:settings>',
+		);
+	return zip.generateAsync({ type: 'uint8array' });
+}
+
+it('tracks first and even story additions and deletions when both documents enable those page modes', async () => {
+	const populated = await withVariantModes(
+		await packageWithStories([
+			['header', 'first', 1, 'First-page heading'],
+			['header', 'even', 2, 'Even-page heading'],
+			['footer', 'first', 1, 'First-page footer'],
+			['footer', 'even', 2, 'Even-page footer'],
+		]),
+	);
+	const empty = await withVariantModes(await packageWithStories([]));
+	for (const [original, revised, deleted] of [
+		[populated, empty, true],
+		[empty, populated, false],
+	] as const) {
+		const result = await compareDocuments(original, revised, COMPARE_OPTIONS);
+		expect(result.notCompared).not.toContain('headersAndFooters');
+		const section = result.model.sections![0]!;
+		const stories = [
+			section.headers!.first!,
+			section.headers!.even!,
+			section.footers!.first!,
+			section.footers!.even!,
+		];
+		expect(new Set(stories.map((story) => story.partName)).size).toBe(4);
+		const zip = await JSZip.loadAsync(result.bytes);
+		for (const story of stories) {
+			const xml = await zip.file(story.partName!)!.async('string');
+			expect(xml).toContain(deleted ? '<w:del ' : '<w:ins ');
+		}
+		for (const [resolve, present] of [
+			[acceptAllRevisions, !deleted],
+			[rejectAllRevisions, deleted],
+		] as const) {
+			const loaded = await loadDocx(result.bytes);
+			const reloaded = await loadDocx(await loaded.save(resolve(loaded.model)));
+			const current = reloaded.model.sections![0]!;
+			expect(current.titlePage).toBe(true);
+			expect(reloaded.model.evenAndOddHeaders).toBe(true);
+			expect([
+				texts(current.headers!.first!.blocks),
+				texts(current.headers!.even!.blocks),
+				texts(current.footers!.first!.blocks),
+				texts(current.footers!.even!.blocks),
+			]).toEqual(
+				present
+					? [
+							['First-page heading'],
+							['Even-page heading'],
+							['First-page footer'],
+							['Even-page footer'],
+						]
+					: [[''], [''], [''], ['']],
+			);
+			expect(listRevisions(reloaded.model)).toEqual([]);
+		}
+	}
+});
+
+it('does not materialize disabled page variants that cannot be paired', async () => {
+	const original = await withVariantModes(
+		await packageWithStories([['header', 'even', 4, 'Even-page heading']]),
+	);
+	const revised = await withVariantModes(await packageWithStories([]), true, false);
+	const result = await compareDocuments(original, revised, COMPARE_OPTIONS);
+	expect(result.notCompared).toContain('headersAndFooters');
+	expect(result.model.sections![0]!.headers?.even).toBeUndefined();
+});
+
+it('retains an inherited header link rather than masking it with an empty comparison part', async () => {
+	const original = await packageWithStories(
+		[['header', 'default', 1, 'First header']],
+		[['header', 'default', 2, 'Independent header']],
+	);
+	const revised = await packageWithStories([['header', 'default', 3, 'First header']], []);
+	const result = await compareDocuments(original, revised, COMPARE_OPTIONS);
+	expect(result.notCompared).toContain('headersAndFooters');
+	expect(result.model.sections?.[1]?.headers?.default).toBeUndefined();
+	const zip = await JSZip.loadAsync(result.bytes);
+	expect(Object.keys(zip.files).filter((name) => /^word\/header[^/]+\.xml$/u.test(name))).toEqual([
+		'word/header3.xml',
+	]);
+	expect(listRevisions(result.model)).toEqual([]);
+});
