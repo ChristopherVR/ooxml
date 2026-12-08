@@ -195,10 +195,7 @@ export class OfficeUiChatComposer extends TeamsElement {
 		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 			const step = event.key === 'ArrowDown' ? 1 : -1;
 			this.pickerIndex = (this.pickerIndex + step + options.length) % options.length;
-		} else if (
-			(event.key === 'Enter' && !event.shiftKey && !event.isComposing) ||
-			event.key === 'Tab'
-		) {
+		} else if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Tab') {
 			this.chooseMention(options[Math.min(this.pickerIndex, options.length - 1)]!);
 		} else if (event.key === 'Escape') this.picker = null;
 		else return false;
@@ -207,13 +204,15 @@ export class OfficeUiChatComposer extends TeamsElement {
 	}
 
 	private onKeydown(event: KeyboardEvent): void {
+		// The IME owns navigation, confirmation and dismissal until its composition ends.
+		if (event.isComposing) return;
 		if (this.pickerKey(event)) return;
 		if (event.key === 'Escape' && this.emojiOpen) {
 			this.emojiOpen = false;
 			this.focusMessage();
 			return;
 		}
-		if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+		if (event.key === 'Enter' && !event.shiftKey) {
 			event.preventDefault();
 			this.submit();
 		} else if (event.key === 'Escape' && (this.replyingTo !== null || this.editing)) {

@@ -248,3 +248,39 @@ test('notifications: Do not disturb suppresses them and settings choose the leve
 	await expect(toast).toHaveCount(0);
 	await context.close();
 });
+
+test('chat composition keys do not hijack the mention picker while an IME is active', async ({
+	page,
+}) => {
+	await page.goto(`/?local=1&name=Ada&room=mentions-ime-${Date.now()}`);
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	const input = composer(page);
+	await input.pressSequentially('Please tell @');
+	const picker = page.getByRole('listbox', { name: 'People to mention', exact: true });
+	await expect(picker).toBeVisible();
+	const option = 'mention-option-0';
+	await expect(input).toHaveAttribute('aria-activedescendant', option);
+
+	for (const key of ['ArrowDown', 'Enter', 'Tab', 'Escape']) {
+		const consumed = await input.evaluate((element, key) => {
+			const event = new KeyboardEvent('keydown', {
+				key,
+				isComposing: true,
+				bubbles: true,
+				cancelable: true,
+				composed: true,
+			});
+			return !element.dispatchEvent(event);
+		}, key);
+		expect(consumed, key).toBe(false);
+		await expect(input).toHaveAttribute('aria-activedescendant', option);
+		await expect(input).toHaveValue('Please tell @');
+		await expect(picker).toBeVisible();
+	}
+	await input.press('ArrowDown');
+	await expect(input).not.toHaveAttribute('aria-activedescendant', option);
+	await input.press('Tab');
+	await expect(picker).toBeHidden();
+	await expect(input).not.toHaveValue('Please tell @');
+	await expect(row(page, 'Please tell')).toHaveCount(0);
+});
