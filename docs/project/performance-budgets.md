@@ -353,3 +353,17 @@ in order in each export, and that the PDF displays the inline picture and the fi
 The report includes fixture and output fingerprints and wall and CPU timing ranges. Use
 `--rows 8 --runs 1` for a smoke test. Compare the same fixture and built entries on the same
 runtime. There is no timing gate.
+
+### VBA: inspect and save an Excel project
+
+From a clean checkout run `bun run build`, then `node scripts/perf/bench-vba-project.mjs`.
+The benchmark expands the repository's Office-authored `.xlsm` with twelve standard
+modules, each containing 24 small functions. It measures reading and listing the project,
+adding one source comment and saving, then reopening and listing again. It never executes
+the module code.
+
+The benchmark checks module source and attributes, procedure and macro lists, and references.
+Every non-VBA package part must keep its original compression, checksum and bytes, both when
+preparing the fixture and across measured saves. The report includes built entry and fixture
+fingerprints and wall and CPU timing ranges. Use `--modules 1 --runs 1` for a smoke test.
+Compare the same fixture and expected output on the same runtime and computer. There is no timing gate.
