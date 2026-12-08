@@ -148,6 +148,28 @@ describe('applyDocumentModel', () => {
 		expect(editor.shadowRoot?.textContent).not.toContain('Old header');
 	});
 
+	it('updates the current view when the incoming model first enables Restrict Editing', () => {
+		const model = createDocument();
+		model.blocks = [{ type: 'paragraph', id: 'p1', runs: [{ text: 'Before' }] }];
+		const editor = mount(model);
+		const { view } = internals(editor);
+		const changes = vi.fn();
+		editor.addEventListener('document-change', changes);
+
+		editor.applyDocumentModel({
+			...model,
+			blocks: [{ type: 'paragraph', id: 'p1', runs: [{ text: 'After' }] }],
+			protection: { enforced: true, edit: 'readOnly' },
+		});
+
+		expect(internals(editor).view).toBe(view);
+		expect(text(view)).toBe('After');
+		expect(changes).toHaveBeenCalledOnce();
+		expect(editor.dirty).toBe(true);
+		view.dispatch(view.state.tr.insertText('X', 1));
+		expect(text(view)).toBe('After');
+	});
+
 	it('replaces the document as the setter does when Restrict Editing refuses the change', () => {
 		const model = (text: string): DocumentModel => ({
 			...createDocument(),

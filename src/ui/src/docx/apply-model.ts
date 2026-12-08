@@ -8,6 +8,12 @@ import type { EditorState, Transaction } from 'prosemirror-state';
 import type { EditorCore } from './editor-core';
 import { modelToDoc } from './model-adapter';
 
+const incomingModels = new WeakMap<Transaction, DocumentModel>();
+
+/** Read only after ProseMirror has accepted the transaction against the mounted model. */
+export const modelForAcceptedEdit = (transaction: Transaction): DocumentModel | undefined =>
+	incomingModels.get(transaction);
+
 /** Whether two document attributes hold the same value (objects of the same members are). */
 function sameAttr(left: unknown, right: unknown): boolean {
 	if (left === right) return true;
@@ -92,23 +98,21 @@ export function applyModelEdit(core: EditorCore, model: DocumentModel): boolean 
 	const view = core.view!;
 	const before = view.state.doc;
 	const tr = editTo(view.state, modelToDoc(model));
-	const previous = core.model;
-	// The parts the body does not hold (styles, numbering, sections, notes, settings) are the new
-	// model's: the conversion after the change starts from it.
-	core.model = model;
 	if (!tr.docChanged) {
-		if (model !== previous) core.markEditedOutsideBody();
+		if (model !== core.model) {
+			core.model = model;
+			core.markEditedOutsideBody();
+		}
 		return true;
 	}
 	// Out of the undo history: the host's values are its own, and Undo is held to content locks.
 	// It fills locked controls, and the model is the result: no tracked revision of it.
+	incomingModels.set(tr, model);
 	view.dispatch(
 		tr
 			.setMeta('addToHistory', false)
 			.setMeta(CONTROL_EDIT_META, true)
 			.setMeta(trackChangesPluginKey, { tracked: true }),
 	);
-	if (view.state.doc !== before) return true;
-	core.model = previous;
-	return false;
+	return view.state.doc !== before;
 }
