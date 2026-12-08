@@ -109,6 +109,38 @@ describe('numeric Gregorian date components', () => {
 	});
 });
 
+describe('numeric ShapeSheet clock components', () => {
+	// Native Visio 16 ShapeSheet ResultStrU values.
+	it.each([
+		['HOUR(45292.5)', 12],
+		['MINUTE(0.25+30/1440)', 30],
+		['SECOND(42/86400)', 42],
+		['SECOND(0.5/86400)', 1],
+		['SECOND(30.5/86400)', 30],
+		['SECOND(30.5001/86400)', 31],
+		['HOUR(3599.5/86400)', 1],
+		['MINUTE(3599.5/86400)', 0],
+		['SECOND(3599.5/86400)', 0],
+		['HOUR(0.99999999)', 24],
+		['MINUTE(0.99999999)', 0],
+		['SECOND(0.99999999)', 0],
+		['HOUR(DATE(2024,2,29))', 0],
+		['HOUR(4294967295)', 0],
+	] as const)('%s returns %s', (formula, expected) => {
+		expect(run(formula)).toEqual({ value: expected, unit: 'scalar' });
+		expect(analyzeVisioFormula(formula).unsupportedFunctions).toEqual([]);
+	});
+
+	it('reports invalid negative numeric serials and refuses unverified argument types', () => {
+		expect(number('IFERROR(SECOND(-0.25),-1)')).toBe(-1);
+		expect(number('IFERROR(HOUR(4294967295.25),-1)')).toBe(-1);
+		expect(() => run('HOUR()')).toThrow(/argument count/);
+		expect(() => run('HOUR("06:00")')).toThrow(/unsupported|locale/i);
+		expect(() => run('MINUTE(0,1033)')).toThrow(/unsupported|locale/i);
+		expect(() => run('SECOND(1 in)')).toThrow(/date serial/);
+	});
+});
+
 describe('ANGLETOLOC and LOCTOPAR', () => {
 	it('converts an angle and a point between parent and local frames', () => {
 		const angle = run('ANGLETOLOC(SHEETREF(),180 deg)');

@@ -67,10 +67,18 @@ export function formatNumberPicture(value: VisioFormulaValue, picture: string): 
 
 const dateEpochMs = Date.UTC(1899, 11, 30);
 const millisecondsPerDay = 86_400_000;
-export const calendarPartFunctions = new Set(['YEAR', 'MONTH', 'DAY', 'DAYOFYEAR']);
+export const dateTimePartFunctions = new Set([
+	'YEAR',
+	'MONTH',
+	'DAY',
+	'DAYOFYEAR',
+	'HOUR',
+	'MINUTE',
+	'SECOND',
+]);
 
-/** Read a Gregorian field from the whole-day portion of a nonnegative Visio serial. */
-export function visioCalendarPart(name: string, serial: VisioFormulaValue): VisioFormulaValue {
+/** Read a calendar or clock component from a Visio date serial. */
+export function visioDateTimePart(name: string, serial: VisioFormulaValue): VisioFormulaValue {
 	if (serial.unit !== 'scalar' && serial.unit !== 'time')
 		return formulaFailure('unsupported', `${name} requires a date serial`);
 	if (serial.value < 0)
@@ -78,6 +86,20 @@ export function visioCalendarPart(name: string, serial: VisioFormulaValue): Visi
 			serial.unit === 'time' ? 'unsupported' : 'value',
 			`${name} requires a nonnegative date serial`,
 		);
+	if (name === 'HOUR' || name === 'MINUTE' || name === 'SECOND') {
+		if (serial.value > 0xffff_ffff)
+			return formulaFailure('value', `${name} date serial is outside the supported clock range`);
+		// Clock fields round the fractional day to whole seconds. Near midnight,
+		// Visio returns hour 24 without changing the whole-day calendar fields.
+		const seconds = Math.round((serial.value % 1) * 86_400);
+		const value =
+			name === 'HOUR'
+				? Math.floor(seconds / 3600)
+				: name === 'MINUTE'
+					? Math.floor(seconds / 60) % 60
+					: seconds % 60;
+		return { value, unit: 'scalar' };
+	}
 	const date = new Date(dateEpochMs + Math.trunc(serial.value) * millisecondsPerDay);
 	if (!Number.isFinite(date.getTime()))
 		return formulaFailure('unsupported', `${name} date is outside the supported calendar range`);

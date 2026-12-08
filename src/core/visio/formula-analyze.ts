@@ -1,4 +1,4 @@
-import { calendarPartFunctions } from './formula-extra-functions';
+import { dateTimePartFunctions } from './formula-extra-functions';
 import { themeInputs } from './formula-theme';
 import { numericFormulaFunctions } from './formula-numeric-functions';
 import { isTheText, textNumberFunctions, textResultFunctions } from './formula-text-functions';
@@ -31,7 +31,7 @@ export const supported = new Set([
 	'INDIRECT',
 	'EVALCELL',
 	'DATE',
-	...calendarPartFunctions,
+	...dateTimePartFunctions,
 	'ANGLETOLOC',
 	'LOCTOPAR',
 	'SHEETREF',

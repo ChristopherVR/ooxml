@@ -95,6 +95,27 @@ describe('numeric formula cache transactions', () => {
 		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
 		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('60');
 	});
+	it('refreshes ShapeSheet clock fields when the shape is resized', async () => {
+		const fields = [
+			['Hour', 6, 12, 'HOUR(36526+Width/12 in)'],
+			['Minute', 3, 6, 'MINUTE(Width/1440 in)'],
+			['Second', 3, 6, 'SECOND(Width/86400 in)'],
+		] as const;
+		const original = await source(
+			'',
+			fields.map(([name, initial, , formula]) => user(name, initial, formula)).join(''),
+		);
+		const resized = await editVsdx(original, [resize]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const resizedCaches = (await caches(resized.bytes)).formulas;
+		const restoredCaches = (await caches(restored.bytes)).formulas;
+		for (const [, initial, changed, formula] of fields) {
+			expect(resizedCaches.get(formula)).toBe(String(changed));
+			expect(restoredCaches.get(formula)).toBe(String(initial));
+		}
+	});
+
 	it('retains protections and mutation isolation for failures after numeric closure work', async () => {
 		for (const [extra, extraUser] of [
 			[cell('LockWidth', 1), ''],
