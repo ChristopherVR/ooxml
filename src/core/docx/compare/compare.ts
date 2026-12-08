@@ -1,3 +1,4 @@
+import { indexZipArchive } from '../../opc/zip-archive';
 import type { Block, DocumentModel } from '../model';
 import { documentBlockLists, mapDocumentRevisionParagraphs } from '../document-paragraphs';
 import { loadDocx } from '../parse';
@@ -97,6 +98,18 @@ export async function compareDocuments(
 	const originalAccepted = acceptForComparison(originalDocument.model, accepted);
 	const after = acceptForComparison(revisedDocument.model, accepted);
 	const notes = prepareNoteComparison(originalAccepted, after);
+	let partNames: ReadonlySet<string> | undefined;
+	const revisedPartNames = () => {
+		if (partNames) return partNames;
+		try {
+			const index = indexZipArchive(toBytes(revised));
+			return (partNames ??= index
+				? new Set(index.order.map((name) => name.toLowerCase()))
+				: undefined);
+		} catch {
+			return undefined;
+		}
+	};
 	const before = notes.normalized;
 	// The writer refuses to re-split a paragraph whose runs carry properties it cannot rebuild;
 	// such a paragraph is compared again shown inserted whole, which keeps its runs as they are.
@@ -139,6 +152,7 @@ export async function compareDocuments(
 			before.sections,
 			after.sections,
 			context,
+			revisedPartNames,
 		);
 		const sections = compareSections(before.sections, stories, blocks, context);
 		if (before.evenAndOddHeaders !== after.evenAndOddHeaders) context.omitted.add('sections');

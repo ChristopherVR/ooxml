@@ -126,10 +126,55 @@ it('compares a shared part once and reports conflicting original pairings', asyn
 
 it('leaves unmatched slots unchanged and reports the omission', async () => {
 	const a = await packageWithStories([['header', 'first', 1, 'Old first']]);
-	const b = await packageWithStories([['header', 'default', 2, 'New default']]);
+	const b = await packageWithStories([['header', 'even', 2, 'New even']]);
 	const result = await compareDocuments(a, b, COMPARE_OPTIONS);
 	expect(result.notCompared).toContain('headersAndFooters');
 	expect(result.warnings).toEqual([expect.stringContaining('added, removed')]);
-	expect(texts(result.model.sections![0]!.headers!.default!.blocks)).toEqual(['New default']);
+	expect(texts(result.model.sections![0]!.headers!.even!.blocks)).toEqual(['New even']);
 	expect(listRevisions(result.model)).toEqual([]);
+});
+
+it('tracks an added or removed single-section default header and footer against an empty story', async () => {
+	const populated = await packageWithStories([
+		['header', 'default', 1, 'Header text'],
+		['footer', 'default', 1, 'Footer text'],
+	]);
+	const base = await JSZip.loadAsync(await packageWithStories([]));
+	// Preserve unreferenced package entries instead of overwriting them as we allocate a review part.
+	base.file('word/HeaderCompare1.xml', 'unreferenced part');
+	base.file('word/_rels/footerCompare1.xml.rels', 'unreferenced relationships');
+	const empty = await base.generateAsync({ type: 'uint8array' });
+	for (const [original, revised, deleted] of [
+		[populated, empty, true],
+		[empty, populated, false],
+	] as const) {
+		const result = await compareDocuments(original, revised, COMPARE_OPTIONS);
+		expect(result.notCompared).not.toContain('headersAndFooters');
+		const zip = await JSZip.loadAsync(result.bytes);
+		if (deleted) {
+			expect(await zip.file('word/HeaderCompare1.xml')!.async('string')).toBe('unreferenced part');
+			expect(await zip.file('word/_rels/footerCompare1.xml.rels')!.async('string')).toBe(
+				'unreferenced relationships',
+			);
+		}
+		for (const kind of ['header', 'footer']) {
+			const path = 'word/' + kind + (deleted ? 'Compare2' : '1') + '.xml';
+			const xml = await zip.file(path)!.async('string');
+			expect(xml).toContain(deleted ? '<w:del ' : '<w:ins ');
+		}
+		for (const [resolve, present] of [
+			[acceptAllRevisions, !deleted],
+			[rejectAllRevisions, deleted],
+		] as const) {
+			const loaded = await loadDocx(result.bytes);
+			const reloaded = await loadDocx(await loaded.save(resolve(loaded.model)));
+			expect(texts(reloaded.model.sections![0]!.headers!.default!.blocks)).toEqual([
+				present ? 'Header text' : '',
+			]);
+			expect(texts(reloaded.model.sections![0]!.footers!.default!.blocks)).toEqual([
+				present ? 'Footer text' : '',
+			]);
+			expect(listRevisions(reloaded.model)).toEqual([]);
+		}
+	}
 });

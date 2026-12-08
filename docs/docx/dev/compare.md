@@ -67,7 +67,9 @@ The rules follow Word 16's observable output (`Application.CompareDocuments`, ne
 
 Matched headers and footers track text changes in their own parts. The match uses the section
 position and the default, first-page or even-page slot, not the file name. A shared part is
-compared once when its corresponding original references agree.
+compared once when its corresponding original references agree. In a single section, a plain
+default header or footer added or removed is compared with an empty story. Accepting or rejecting
+can leave an empty referenced part, as in Word.
 
 Footnotes and endnotes pair at a unique position in unchanged paragraph text, even when Word
 renumbers the references. Other references and their available note text are shown as inserted
