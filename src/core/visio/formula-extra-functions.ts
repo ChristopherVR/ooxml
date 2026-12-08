@@ -65,6 +65,31 @@ export function formatNumberPicture(value: VisioFormulaValue, picture: string): 
 	return `${negative ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}${percent ? '%' : ''}`;
 }
 
+const dateEpochMs = Date.UTC(1899, 11, 30);
+const millisecondsPerDay = 86_400_000;
+export const calendarPartFunctions = new Set(['YEAR', 'MONTH', 'DAY', 'DAYOFYEAR']);
+
+/** Read a Gregorian field from the whole-day portion of a nonnegative Visio serial. */
+export function visioCalendarPart(name: string, serial: VisioFormulaValue): VisioFormulaValue {
+	if (serial.unit !== 'scalar' && serial.unit !== 'time')
+		return formulaFailure('unsupported', `${name} requires a date serial`);
+	if (serial.value < 0)
+		return formulaFailure(
+			serial.unit === 'time' ? 'unsupported' : 'value',
+			`${name} requires a nonnegative date serial`,
+		);
+	const date = new Date(dateEpochMs + Math.trunc(serial.value) * millisecondsPerDay);
+	if (!Number.isFinite(date.getTime()))
+		return formulaFailure('unsupported', `${name} date is outside the supported calendar range`);
+	if (name === 'YEAR') return { value: date.getUTCFullYear(), unit: 'scalar' };
+	if (name === 'MONTH') return { value: date.getUTCMonth() + 1, unit: 'scalar' };
+	if (name === 'DAY') return { value: date.getUTCDate(), unit: 'scalar' };
+	const year = date.getUTCFullYear();
+	// Every supported serial is in 1899 or later, so Date.UTC's 0-99 year remapping is irrelevant.
+	const dayOfYear = (date.getTime() - Date.UTC(year, 0, 1)) / millisecondsPerDay + 1;
+	return { value: dayOfYear, unit: 'scalar' };
+}
+
 /** DATE(year, month, day) as an OLE date serial (days since 1899-12-30). */
 export function visioDateSerial(year: number, month: number, day: number): number {
 	if (![year, month, day].every(Number.isInteger))
@@ -74,7 +99,7 @@ export function visioDateSerial(year: number, month: number, day: number): numbe
 	const date = new Date(0);
 	date.setUTCFullYear(year, month - 1, day);
 	if (date.getUTCMonth() !== month - 1) return formulaFailure('value', 'DATE is not a real day');
-	return (date.getTime() - Date.UTC(1899, 11, 30)) / 86_400_000;
+	return (date.getTime() - dateEpochMs) / millisecondsPerDay;
 }
 
 export interface ShapeFrame {

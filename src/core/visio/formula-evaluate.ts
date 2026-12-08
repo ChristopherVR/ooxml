@@ -16,7 +16,13 @@ import {
 	textNumberFunctions,
 	textResultFunctions,
 } from './formula-text-functions';
-import { angleToLocal, localToParent, visioDateSerial } from './formula-extra-functions';
+import {
+	angleToLocal,
+	calendarPartFunctions,
+	localToParent,
+	visioCalendarPart,
+	visioDateSerial,
+} from './formula-extra-functions';
 import { mathFormulaFunctions, evaluateMathFormulaFunction } from './formula-math-functions';
 import { formulaFailure, formulaLimit, parseVisioFormula, VisioFormulaError } from './formula';
 import type {
@@ -132,6 +138,12 @@ export function evaluateVisioFormula(
 					return arg(1);
 				throw error;
 			}
+		}
+		if (calendarPartFunctions.has(name)) {
+			arity(1, 2);
+			if (node.args.length === 2 || node.args[0]?.kind === 'string')
+				return formulaFailure('unsupported', `${name} with locale or text date arguments`);
+			return visioCalendarPart(name, arg(0));
 		}
 		if (name === 'DATE') {
 			// DATE(year, month, day): an OLE date serial; the unit keeps it from posing as a plain number.

@@ -82,6 +82,33 @@ describe('DATE', () => {
 	});
 });
 
+describe('numeric Gregorian date components', () => {
+	// Native Visio 16 ShapeSheet cells, recorded with record-visio-formula-functions.ps1.
+	it.each([
+		['YEAR(DATE(2024,2,29))', 2024],
+		['MONTH(DATE(2024,2,29))', 2],
+		['DAY(DATE(2024,2,29))', 29],
+		['DAYOFYEAR(DATE(2024,2,29))', 60],
+		['YEAR(0)', 1899],
+		['DAYOFYEAR(0)', 364],
+		['DAY(0.99999999999)', 30],
+		['DAY(1.9)', 31],
+		['DAY(36585.99999999)', 29],
+		['YEAR(2958466)', 10000],
+	] as const)('%s returns %s', (formula, expected) => {
+		expect(run(formula)).toEqual({ value: expected, unit: 'scalar' });
+		expect(analyzeVisioFormula(formula).unsupportedFunctions).toEqual([]);
+	});
+
+	it('reports native invalid negative numeric dates and refuses unverified argument types', () => {
+		expect(number('IFERROR(DAY(-1.5),-1)')).toBe(-1);
+		expect(() => run('DAY()')).toThrow(/argument count/);
+		expect(() => run('YEAR("2024-02-29")')).toThrow(/unsupported|locale/i);
+		expect(() => run('MONTH(0,1033)')).toThrow(/unsupported|locale/i);
+		expect(() => run('DAY(1 in)')).toThrow(/date serial/);
+	});
+});
+
 describe('ANGLETOLOC and LOCTOPAR', () => {
 	it('converts an angle and a point between parent and local frames', () => {
 		const angle = run('ANGLETOLOC(SHEETREF(),180 deg)');

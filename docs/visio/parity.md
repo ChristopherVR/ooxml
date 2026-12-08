@@ -1,5 +1,15 @@
 # Visio capability ledger
 
+## Gregorian ShapeSheet date fields, checked against Visio 16
+
+The formula evaluator recalculates `YEAR`, `MONTH`, `DAY` and `DAYOFYEAR` for nonnegative
+scalar OLE date serials and supported `DATE(...)` results. Visio 16 ShapeSheet probes confirmed
+the leap-day result, the 1899-12-30 epoch, and that a fractional time does not round into the
+next day. A VSDX edit test resizes a shape and reopens the output package to check the updated
+formula cache. Locale-sensitive date text, explicit locale arguments, non-date units and
+pre-epoch typed dates remain out of scope.
+[Visio DAYOFYEAR](https://learn.microsoft.com/en-us/office/client-developer/visio/dayofyear-function)
+
 ## Embedded Word equations, checked against Visio 16, 2026-11-26
 
 Visio 16 disabled `DoCmd(1646)` (`visCmdMSOInsertEquation`). `InsertObject` rejected the

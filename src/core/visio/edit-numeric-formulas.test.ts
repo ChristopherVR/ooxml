@@ -86,6 +86,15 @@ describe('numeric formula cache transactions', () => {
 		).toBe('1.5');
 		expect((await caches(roundtrip.bytes)).formulas.get('BITXOR(Sheet.1!User.Mask,1)')).toBe('1');
 	});
+	it('refreshes Gregorian date fields when a resize changes a numeric serial', async () => {
+		const formula = 'DAYOFYEAR(Width/1 in+36582)';
+		const original = await source('', user('Day', 60, formula));
+		const resized = await editVsdx(original, [resize]);
+		expect((await caches(resized.bytes)).formulas.get(formula)).toBe('63');
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('60');
+	});
 	it('retains protections and mutation isolation for failures after numeric closure work', async () => {
 		for (const [extra, extraUser] of [
 			[cell('LockWidth', 1), ''],
