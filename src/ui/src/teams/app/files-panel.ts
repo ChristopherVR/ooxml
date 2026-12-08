@@ -148,7 +148,7 @@ export class TeamsFilesPanel extends TeamsLitElement {
 		input.value = '';
 		const { client, channelId } = this;
 		if (!client || !files.length) return;
-		void this.run((options) => client.uploadFiles(channelId, files, options));
+		void this.run(client.prepareFileUpload(channelId, files));
 	}
 	private create(event: SubmitEvent): void {
 		event.preventDefault();
