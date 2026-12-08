@@ -7,6 +7,7 @@ export const numericFormulaFunctions = new Set([
 	'OR',
 	'NOT',
 	'BITAND',
+	'BITNOT',
 	'BITOR',
 	'BITXOR',
 	'MOD',
@@ -77,6 +78,15 @@ export function evaluateNumericFormulaFunction(
 				name === 'AND' ? values.every(Boolean) : name === 'OR' ? values.some(Boolean) : !values[0],
 			),
 		);
+	}
+	if (name === 'BITNOT') {
+		arity(1);
+		const value = finiteFormulaValue(args[0]!);
+		if (value.unit !== 'scalar') return formulaFailure('unit', 'BITNOT requires a scalar bitmask');
+		const bits = Math.trunc(value.value);
+		if (bits < -0x80000000 || bits > 0x7fffffff)
+			return formulaFailure('value', 'BITNOT requires a signed 32-bit input after truncation');
+		return scalar(~bits & 0xffff);
 	}
 	if (['BITAND', 'BITOR', 'BITXOR'].includes(name)) {
 		arity(2);

@@ -51,6 +51,25 @@ describe('bounded Visio ShapeSheet formulas', () => {
 		expect(evaluateVisioFormula('SIGN(-0.000000002)', resolve)).toEqual(scalar(-1));
 		expect(evaluateVisioFormula('SIGN(0.01,0.1)', resolve)).toEqual(scalar(0));
 	});
+	it('complements the low 16 bits after truncating native scalar BITNOT inputs', () => {
+		const cases = [
+			['BITNOT(6)', 65529],
+			['BITNOT(0)', 65535],
+			['BITNOT(65535)', 0],
+			['BITNOT(65537)', 65534],
+			['BITNOT(5.9999999999)', 65530],
+			['BITNOT(-5.9999999999)', 4],
+			['BITNOT(-1)', 0],
+			['BITNOT(-0.5)', 65535],
+			['BITAND(BITNOT(6),15)', 9],
+		] as const;
+		for (const [formula, result] of cases)
+			expect(evaluateVisioFormula(formula, resolve)).toEqual(scalar(result));
+		expect(analyzeVisioFormula('BITNOT(Width/1IN)').unsupportedFunctions).toEqual([]);
+		expect(() => evaluateVisioFormula('BITNOT(2,3)', resolve)).toThrow(/argument count/);
+		expect(() => evaluateVisioFormula('BITNOT(Width)', resolve)).toThrow(/scalar bitmask/);
+		expect(() => evaluateVisioFormula('BITNOT(2147483648)', resolve)).toThrow(/32-bit/);
+	});
 	it('honors precedence, exponent association, unary signs, and scientific notation', () => {
 		expect(evaluateVisioFormula('=2+3*4', resolve)).toEqual(scalar(14));
 		expect(evaluateVisioFormula('2^3^2', resolve)).toEqual(scalar(512));

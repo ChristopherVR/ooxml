@@ -139,6 +139,24 @@ describe('numeric formula cache transactions', () => {
 		expect(restoredCaches.get(negative)).toBe('-1');
 	});
 
+	it('recalculates a 16-bit ShapeSheet complement when its inputs resize', async () => {
+		const complement = 'BITNOT(Width/1IN)';
+		const mask = 'BITAND(User.Complement,15)';
+		const original = await source(
+			'',
+			user('Complement', 65532, complement) + user('MaskAfterComplement', 12, mask),
+		);
+		const resized = await editVsdx(original, [{ ...resize, width: 8 }]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		const values = (await caches(resized.bytes)).formulas;
+		expect(values.get(complement)).toBe('65527');
+		expect(values.get(mask)).toBe('7');
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const restoredValues = (await caches(restored.bytes)).formulas;
+		expect(restoredValues.get(complement)).toBe('65532');
+		expect(restoredValues.get(mask)).toBe('12');
+	});
+
 	it('recalculates a native ATAN2 angular cache on resize without replacing its formula', async () => {
 		const formula = 'ATAN2(2,Width)';
 		const original = await source(

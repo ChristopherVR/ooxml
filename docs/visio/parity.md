@@ -1,5 +1,16 @@
 # Visio capability ledger
 
+## ShapeSheet BITNOT
+
+`BITNOT` returns the unsigned complement of the low 16 bits. Native Visio
+truncates finite scalar input toward zero before applying the mask, so
+`BITNOT(5.9)` returns 65530 and `BITNOT(-1)` returns 0. The tested evaluator
+supports scalars within the signed 32-bit range after truncation; larger inputs
+and unit coercion are outside this check. A resize and reopen check covers both
+the complement and a downstream mask that depends on it.
+
+See [Visio BITNOT](https://learn.microsoft.com/en-us/office/client-developer/visio/bitnot-function).
+
 ## Mixed-coordinate ShapeSheet ATAN2
 
 `ATAN2(y, x)` accepts a bare number paired with a length, as native Visio
