@@ -692,6 +692,9 @@ export class SectionFlow {
 					...(this.section.keepWrappingFloatsAboveBottomMargin
 						? { keepWrappingFloatsAboveBottomMargin: true }
 						: {}),
+					...(this.section.spacingAfterBesideWrapAtBottom
+						? { spacingAfterBesideWrapAtBottom: true }
+						: {}),
 					...(this.spacingAfterSuppressed(index) ? { spacingAfterPx: 0 } : {}),
 					...(this.section.modernFootnoteSeparator || this.section.legacyFootnoteColumns
 						? { trimLeadingColumnBreak: true }

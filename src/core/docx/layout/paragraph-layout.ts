@@ -700,6 +700,7 @@ function measureParagraph(
 				: { firstToken: firstToken.index, firstTokenOffset: firstToken.offset }),
 			...(gapBeforePx ? { gapBeforePx } : {}),
 			...(box.ownBottomClampedWrap ? { ownBottomClampedWrap: true } : {}),
+			...(box.leftInsetPx || box.rightInsetPx || box.hole ? { besideWrap: true } : {}),
 			...(extraBelowPx ? { extraBelowPx } : {}),
 		});
 		runningY += gapBeforePx + heightPx;

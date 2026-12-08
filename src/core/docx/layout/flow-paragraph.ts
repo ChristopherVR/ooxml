@@ -23,6 +23,7 @@ export interface ParagraphPlacement {
 	keepWholeFootnotes?: true;
 	suppressTrackBottomHyphenation?: LayoutSection['suppressTrackBottomHyphenation'];
 	keepWrappingFloatsAboveBottomMargin?: true;
+	spacingAfterBesideWrapAtBottom?: true;
 	/** Spacing-after in px when it differs from the paragraph's own (contextual spacing). */
 	spacingAfterPx?: number;
 	/**
@@ -286,7 +287,13 @@ export function placeParagraph(
 				line.extraBelowPx && !insetBottom && lineHeight(line, i) && cursor.allowsLineSpacingOverhang
 					? line.extraBelowPx
 					: 0;
-			const pastBottom = cumulative + height + insetTop + insetBottom - overhang > budget + 1e-6;
+			// Before mode 15 a last line beside a wrapped picture must fit with its spacing after.
+			const afterBesideWrap =
+				placement.spacingAfterBesideWrapAtBottom && line.besideWrap && i === layout.lines.length - 1
+					? spacingAfterPx
+					: 0;
+			const pastBottom =
+				cumulative + height + insetTop + insetBottom + afterBesideWrap - overhang > budget + 1e-6;
 			const onlyWrapGapPastBottom =
 				pastBottom &&
 				i === lineCursor &&

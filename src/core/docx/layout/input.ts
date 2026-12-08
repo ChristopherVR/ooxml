@@ -633,6 +633,8 @@ export interface LayoutSection {
 	keepWrappingFloatsAboveBottomMargin?: true;
 	/** Legacy Word moves a non-wrapping sibling with text displaced sideways by wrapping floats. */
 	nonWrappingFloatsFollowText?: true;
+	/** Before mode 15 a paragraph's last line beside a wrapped picture fits above the bottom margin only with its spacing after. */
+	spacingAfterBesideWrapAtBottom?: true;
 	/** Space after (px) of the previous section's last paragraph, which collapses with this one's first. */
 	leadingSpacingAfterPx?: number;
 	/** Measured Word compatibility modes 12 and 14 attach notes to body columns. */
