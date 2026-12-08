@@ -240,3 +240,17 @@ change just the edited page and retain every other compressed part. The reopened
 contain the expected label and preserve the other pages. The cached reopen is checked against
 a separate full read outside the timed region. Input and output fingerprints identify the
 work done. Use `--runs 1` for a smoke test. There is no timing gate.
+
+### Word technical report to PDF
+
+From a clean checkout, run `bun run build` and then `node scripts/perf/bench-docx-pdf.mjs`.
+The benchmark uses the public `samples/docx/technical-report.docx` sample. It measures the
+headless engine opening in-memory bytes and exporting all pages as a tagged PDF with the
+default Node font fallback. It reports the open, export, and combined wall and CPU times
+after one warm-up, with five samples per phase by default.
+
+The benchmark reopens every exported PDF outside the timed interval. It checks that the
+cover title, body text, landscape section, pictures, and dataset link survive. The report
+includes document and PDF fingerprints, work counts, and export warnings. It excludes
+disk I/O, browser rendering, font file loading, and module startup. Use `--runs 1` for a
+smoke test and use matching input fingerprints for comparisons. There is no timing gate.
