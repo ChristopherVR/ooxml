@@ -20,7 +20,8 @@ describe('compareDocuments', () => {
 		expect(listRevisions(result.model)).toEqual([]);
 		expect(result.notCompared).toEqual(
 			UNCOMPARED_DOCUMENT_PARTS.filter(
-				(part) => part !== 'headersAndFooters' && part !== 'paragraphFormatting',
+				(part) =>
+					part !== 'headersAndFooters' && part !== 'paragraphFormatting' && part !== 'notes',
 			),
 		);
 	});

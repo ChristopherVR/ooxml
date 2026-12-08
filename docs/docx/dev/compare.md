@@ -57,7 +57,7 @@ The rules follow Word 16's observable output (`Application.CompareDocuments`, ne
 - Pictures, field markers, breaks and other non-text runs are compared whole, never split. A
   simple field (`w:fldSimple`) is marked through its result runs only: rejecting its insertion
   in Word removes the result text but keeps the field, which Word then updates.
-  Pictures and note references deleted from the original are not carried into the result (a
+  Pictures deleted from the original are not carried into the result (a
   warning says so); deleted text keeps its direct formatting and any style or list the revised
   document also defines. A revised paragraph whose runs carry formatting the writer cannot split
   (and, when the writer refuses a picture, every paragraph with a picture) is shown inserted
@@ -69,12 +69,16 @@ Matched headers and footers track text changes in their own parts. The match use
 position and the default, first-page or even-page slot, not the file name. A shared part is
 compared once when its corresponding original references agree.
 
+Footnotes and endnotes pair at a unique position in unchanged paragraph text, even when Word
+renumbers the references. Other references and their available note text are shown as inserted
+or deleted instead of guessing a match.
+
 `notCompared` lists parts that the comparison did not cover in full:
 
 | Part                  | What the result shows                                                                                              |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `headersAndFooters`   | Unmatched slots, conflicting shared references and differing section counts stay as revised.                       |
-| `notes`               | The revised document's footnotes and endnotes.                                                                     |
+| `notes`               | References without note content to compare.                                                                        |
 | `comments`            | The revised document's comments; anchors in deleted text are dropped.                                              |
 | `textBoxes`           | Text boxes, shapes and drawings compared as whole objects only.                                                    |
 | `moves`               | Moved text as a deletion and an insertion, never `w:moveFrom`/`w:moveTo`.                                          |

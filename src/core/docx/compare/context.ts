@@ -38,6 +38,7 @@ export interface ContextOptions {
 	/** The revised document: its catalogs decide which original styles and lists can be kept. */
 	revised: DocumentModel;
 	original: DocumentModel;
+	canImportNote(reference: NonNullable<TextRun['noteReference']>): boolean;
 	/** Table layouts of the revised package as loaded (`tableLayout`), keyed by table id. */
 	sourceLayouts: ReadonlyMap<string, string>;
 	whole: ReadonlySet<string>;
@@ -106,7 +107,8 @@ export function createContext(options: ContextOptions): CompareContext {
 				warn('Pictures and drawings deleted from the original are not shown in the comparison.');
 				return undefined;
 			}
-			if (source.noteReference) {
+			if (source.noteReference && !options.canImportNote(source.noteReference)) {
+				omitted.add('notes');
 				warn('Footnote and endnote references deleted from the original are not shown.');
 				return undefined;
 			}

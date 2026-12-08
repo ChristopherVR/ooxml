@@ -9,6 +9,7 @@ import {
 } from '../revision-commands';
 import { createContext, revisionDate } from './context';
 import { compareHeadersAndFooters } from './header-footer';
+import { compareNotes, prepareNoteComparison } from './notes';
 import { compareStory } from './story';
 import { tableLayout } from './table';
 import {
@@ -89,8 +90,10 @@ export async function compareDocuments(
 		loadDocx(toBytes(revised)),
 	]);
 	const accepted: string[] = [];
-	const before = acceptForComparison(originalDocument.model, accepted);
+	const originalAccepted = acceptForComparison(originalDocument.model, accepted);
 	const after = acceptForComparison(revisedDocument.model, accepted);
+	const notes = prepareNoteComparison(originalAccepted, after);
+	const before = notes.normalized;
 	// The writer refuses to re-split a paragraph whose runs carry properties it cannot rebuild;
 	// such a paragraph is compared again shown inserted whole, which keeps its runs as they are.
 	const sourceLayouts = new Map(
@@ -114,6 +117,7 @@ export async function compareDocuments(
 			compareFormatting: options.compareFormatting ?? true,
 			revised: after,
 			original: before,
+			canImportNote: (reference) => notes.stories.has(reference.kind + ':' + reference.id),
 			sourceLayouts,
 			whole,
 			warnings,
@@ -124,8 +128,22 @@ export async function compareDocuments(
 			after.sections,
 			context,
 		);
+		const comparedNotes = compareNotes(
+			notes,
+			after,
+			documentBlockLists({
+				...after,
+				blocks,
+				...(sections && { sections }),
+				footnotes: [],
+				endnotes: [],
+				footnoteSeparators: {},
+			}).flat(),
+			context,
+		);
 		const result: DocumentModel = structuredClone({
 			...after,
+			...comparedNotes,
 			blocks,
 			...(sections && { sections }),
 		});
@@ -149,6 +167,7 @@ export async function compareDocuments(
 			warnings,
 			notCompared: UNCOMPARED_DOCUMENT_PARTS.filter((part) => {
 				if (part === 'headersAndFooters') return !complete;
+				if (part === 'notes') return context.omitted.has(part);
 				if (part === 'paragraphFormatting')
 					return !context.compareFormatting || context.omitted.has(part);
 				return true;

@@ -60,7 +60,12 @@ const ATOMIC_FIELDS = [
 	'break',
 	'noteSeparator',
 ];
-const atomicKey = (run: TextRun): string => `￼${JSON.stringify(run, ATOMIC_FIELDS)}`;
+const atomicKey = (run: TextRun): string => {
+	const ref = run.noteReference;
+	return ref
+		? '\uFFFCnote:' + JSON.stringify([ref.kind, ref.id, ref.customMark])
+		: '\uFFFC' + JSON.stringify(run, ATOMIC_FIELDS);
+};
 
 function splitText(text: string, granularity: CompareGranularity): string[] {
 	return granularity === 'character' ? Array.from(text) : (text.match(WORD) ?? []);

@@ -18,7 +18,7 @@ export interface CompareDocumentsOptions {
 export const UNCOMPARED_DOCUMENT_PARTS = [
 	/** Some header/footer slots were not compared. */
 	'headersAndFooters',
-	/** Footnotes and endnotes keep the revised document's; deleted note references are dropped. */
+	/** Some footnote or endnote references have no note content to compare. */
 	'notes',
 	/** Comments keep the revised document's; comment anchors in deleted text are dropped. */
 	'comments',
