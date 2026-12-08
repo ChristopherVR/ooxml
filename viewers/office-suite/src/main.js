@@ -226,6 +226,7 @@ function renderTabs() {
 	renderDocumentBar();
 	applyShell();
 }
+let pendingOpen;
 /**
  * Opens a document in its tab. `focus` moves the keyboard into it when the user asked to open it
  * (new, upload, the file list, a connected folder's search, a Teams attachment), not on a restored
@@ -236,17 +237,45 @@ function renderTabs() {
 async function open(id, origin, { focus = false } = {}) {
 	if (origin) origins.set(id, origin);
 	const existing = sessions.sessions.get(id);
+	const previous =
+		view === 'editor' && pendingOpen?.id === active
+			? pendingOpen.previous
+			: { active, view, hash: location.hash };
+	const request = { id, previous };
+	pendingOpen = request;
 	active = id;
 	view = 'editor';
 	renderTabs();
-	const doc = existing?.doc ?? (await store.get(id));
-	if (!existing) {
-		notify(`Opening ${doc.name}...`);
-		await sessions.open(doc);
+	let doc;
+	try {
+		doc = existing?.doc ?? (await store.get(id));
+		if (!existing) {
+			if (pendingOpen === request && active === id && view === 'editor')
+				notify(`Opening ${doc.name}...`);
+			await sessions.open(doc);
+		} else {
+			await existing.ready;
+		}
+	} catch (error) {
+		if (pendingOpen === request && active === id && view === 'editor') {
+			const previousClosed = previous.view === 'editor' && !sessions.sessions.has(previous.active);
+			active = previousClosed ? null : previous.active;
+			view = previousClosed ? 'home' : previous.view;
+			const hash =
+				active && view === 'editor' ? `#/file/${active}` : view === 'home' ? '#/' : previous.hash;
+			history.replaceState(null, '', hash);
+		}
 		renderTabs();
-	} else {
-		await existing.ready;
+		if (error?.name === 'AbortError') throw error;
+		const message =
+			'The editor could not open this document. Open it again from Home, or reload OOXML Office and retry.';
+		if (pendingOpen === request) notify(message);
+		throw new Error(message, { cause: error });
+	} finally {
+		if (pendingOpen === request) pendingOpen = undefined;
 	}
+	renderTabs();
+	if (active !== id || view !== 'editor') return;
 	notify(
 		doc.cloud
 			? doc.cloud.pending

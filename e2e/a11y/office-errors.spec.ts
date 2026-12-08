@@ -191,3 +191,43 @@ for (const order of ['first', 'last']) {
 		await expect(errors.getByRole('listitem')).toHaveCount(1);
 	});
 }
+test('an editor startup failure leaves the previous document usable and allows retry from Home', async ({
+	page,
+}) => {
+	await openDocument(page, 'docx');
+	const originalTab = page.getByRole('tab', { name: /Accessible report/u });
+	const originalRoute = new URL(page.url()).hash;
+	const workbook = await excelWorkbook();
+	await page.evaluate(() => {
+		const append = Element.prototype.append;
+		Element.prototype.append = function (...nodes) {
+			if (
+				this.id === 'editors' &&
+				nodes.some(
+					(node) => node instanceof HTMLElement && node.classList.contains('document-host'),
+				)
+			) {
+				Element.prototype.append = append;
+				throw new Error('Private document contents from the failing editor.');
+			}
+			append.apply(this, nodes);
+		};
+	});
+	await page.locator('#file-input').setInputFiles(workbook);
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	await expect(errors.getByRole('listitem')).toHaveText(
+		'The editor could not open this document. Open it again from Home, or reload OOXML Office and retry.',
+	);
+	await expect(page.locator('docx-editor')).toBeVisible();
+	await expect(originalTab).toHaveAttribute('aria-selected', 'true');
+	expect(new URL(page.url()).hash).toBe(originalRoute);
+	await expect(page.getByRole('tab', { name: /Accessible sales.xlsx/u })).toHaveCount(0);
+
+	await page.locator('#tabs').getByRole('tab', { name: 'Home', exact: true }).click();
+	await page.locator('button.file-name').filter({ hasText: workbook.name }).click();
+	await expect(page.locator('xlsx-editor')).toBeVisible();
+	await expect(page.getByRole('tab', { name: /Accessible sales.xlsx/u })).toHaveAttribute(
+		'aria-selected',
+		'true',
+	);
+});
