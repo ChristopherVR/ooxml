@@ -104,6 +104,9 @@ place and have unique, unchanged text outside the text box. Existing individuall
 | `tableFormatting`     | Formatting disabled, or some grid, row, cell or table properties could not be restored safely.                                   |
 | `sections`            | Formatting disabled, or unmatched boundaries and untracked page setup settings.                                                  |
 
+A single otherwise unchanged move to or from the final body paragraph keeps the separate
+tracked paragraph breaks that Word uses.
+
 ## Checking against Word
 
 `src/core/docx/__fixtures__/compare/generate-word-compare.ps1` (Windows, Word 16, manual) builds

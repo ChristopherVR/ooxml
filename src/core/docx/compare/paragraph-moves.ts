@@ -39,13 +39,76 @@ const appearance = (paragraph: Paragraph) =>
 		]),
 	);
 
-function moveParagraph(paragraph: Paragraph, kind: 'moveFrom' | 'moveTo', name: string): Paragraph {
+function moveParagraph(
+	paragraph: Paragraph,
+	kind: 'moveFrom' | 'moveTo',
+	name: string,
+	includeParagraphMark: boolean,
+): Paragraph {
 	const move = (revision: Revision): Revision => ({ ...revision, kind, move: { name } });
 	return {
 		...paragraph,
-		markRevision: move(paragraph.markRevision!),
+		...(includeParagraphMark && { markRevision: move(paragraph.markRevision!) }),
 		runs: paragraph.runs.map((run) => ({ ...run, revision: move(run.revision!) })),
 	};
+}
+
+type TrackedParagraph = { paragraph: Paragraph; index: number };
+
+function hasWholeRunRevision(paragraph: Paragraph, kind: 'insert' | 'delete'): boolean {
+	return paragraph.runs.every((run) => run.revision?.kind === kind);
+}
+
+/**
+ * Compare tracks a trailing insert/delete using the previous paragraph's mark, not the final
+ * paragraph's mark. Detect just one move touching that boundary, in otherwise unchanged body
+ * text. The ordinary mark revisions must remain separate so Accept/Reject preserves the break.
+ */
+function trailingMove(
+	result: Block[],
+	deleted: Map<string, TrackedParagraph>,
+	inserted: Map<string, TrackedParagraph>,
+): { kind: 'insert' | 'delete'; entry: TrackedParagraph } | undefined {
+	const index = result.length - 1;
+	const paragraph = result[index];
+	const preceding = result[index - 1];
+	if (
+		!paragraph ||
+		!preceding ||
+		!wholeText(paragraph) ||
+		!wholeText(preceding) ||
+		paragraph.markRevision ||
+		paragraph.markInsertion ||
+		paragraph.formatRevision ||
+		preceding.markInsertion ||
+		preceding.formatRevision ||
+		preceding.runs.some((run) => run.revision)
+	)
+		return undefined;
+	const kind = preceding.markRevision?.kind;
+	if ((kind !== 'insert' && kind !== 'delete') || !hasWholeRunRevision(paragraph, kind))
+		return undefined;
+	const own = kind === 'insert' ? inserted : deleted;
+	const other = kind === 'insert' ? deleted : inserted;
+	const match = other.get(textOf(paragraph));
+	if (
+		own.size ||
+		other.size !== 1 ||
+		!match ||
+		result.some(
+			(block, i) =>
+				i !== index &&
+				i !== index - 1 &&
+				i !== match.index &&
+				(!wholeText(block) ||
+					block.markRevision ||
+					block.markInsertion ||
+					block.formatRevision ||
+					block.runs.some((run) => run.revision)),
+		)
+	)
+		return undefined;
+	return { kind, entry: { paragraph, index } };
 }
 
 /** Display unchanged whole-paragraph replacements as moves when the source and target are unique. */
@@ -55,20 +118,21 @@ export function markParagraphMoves(
 	result: Block[],
 	context: CompareContext,
 ): Block[] {
-	const deleted = new Map<string, { paragraph: Paragraph; index: number }>();
-	const inserted = new Map<string, { paragraph: Paragraph; index: number }>();
+	const deleted = new Map<string, TrackedParagraph>();
+	const inserted = new Map<string, TrackedParagraph>();
 	for (const [index, block] of result.entries()) {
 		if (!wholeText(block)) continue;
 		const kind = block.markRevision?.kind;
-		if (
-			(kind !== 'insert' && kind !== 'delete') ||
-			block.runs.some((run) => run.revision?.kind !== kind)
-		)
-			continue;
+		if ((kind !== 'insert' && kind !== 'delete') || !hasWholeRunRevision(block, kind)) continue;
 		const byKind = kind === 'delete' ? deleted : inserted;
 		const key = textOf(block);
 		if (byKind.has(key)) return result;
 		byKind.set(key, { paragraph: block, index });
+	}
+	const trailing = trailingMove(result, deleted, inserted);
+	if (trailing) {
+		const { kind, entry } = trailing;
+		(kind === 'delete' ? deleted : inserted).set(textOf(entry.paragraph), entry);
 	}
 	if (!deleted.size || !inserted.size) return result;
 	const oldCounts = textCounts(original);
@@ -92,8 +156,8 @@ export function markParagraphMoves(
 		)
 			continue;
 		const name = context.blockId();
-		changes.set(from.index, moveParagraph(from.paragraph, 'moveFrom', name));
-		changes.set(to.index, moveParagraph(to.paragraph, 'moveTo', name));
+		changes.set(from.index, moveParagraph(from.paragraph, 'moveFrom', name, !trailing));
+		changes.set(to.index, moveParagraph(to.paragraph, 'moveTo', name, !trailing));
 	}
 	return changes.size ? result.map((block, index) => changes.get(index) ?? block) : result;
 }

@@ -396,3 +396,84 @@ it('records a unique whole paragraph move as linked Word move ranges', async () 
 		expect(listRevisions(reloaded.model)).toEqual([]);
 	}
 });
+
+it.each([
+	['first to last', [1, 2, 3, 0], 0],
+	['last to first', [3, 0, 1, 2], 3],
+	['swap the last two', [0, 1, 3, 2], 2],
+])(
+	'records a single boundary move (%s) with a separate paragraph break',
+	async (_, order, moved) => {
+		const text = [
+			'A longer introductory passage tells the reader what this report covers.',
+			'Brief note for our reviewers.',
+			'The next section explains several expected changes in detail.',
+			'The conclusion summarizes the specific reporting requirements for this release.',
+		];
+		const expected = order.map((index) => text[index]!);
+		const result = await compareDocuments(
+			await docx(p(...text)),
+			await docx(p(...expected)),
+			OPTIONS,
+		);
+		const xml = await (
+			await JSZip.loadAsync(result.bytes)
+		)
+			.file('word/document.xml')!
+			.async('string');
+		expect(xml.match(/<w:moveFromRangeStart\b/g)).toHaveLength(1);
+		expect(xml.match(/<w:moveToRangeStart\b/g)).toHaveLength(1);
+		expect(xml).toMatch(/<w:moveFrom [^>]+><w:r><w:t>[^<]+<\/w:t>/);
+		expect(
+			result.model.blocks.filter(
+				(block) =>
+					block.type === 'paragraph' &&
+					block.runs.map((run) => run.text).join('') === text[moved] &&
+					block.runs.some((run) => run.revision?.move),
+			),
+		).toHaveLength(2);
+		// Native Word uses ordinary paragraph-mark revisions when the range touches the last paragraph.
+		expect(
+			result.model.blocks.some(
+				(block) => block.type === 'paragraph' && block.markRevision?.kind === 'delete',
+			),
+		).toBe(true);
+		expect(
+			result.model.blocks.some(
+				(block) => block.type === 'paragraph' && block.markRevision?.kind === 'insert',
+			),
+		).toBe(true);
+		const loaded = await loadDocx(result.bytes);
+		for (const [resolve, wanted] of [
+			[acceptAllRevisions, expected],
+			[rejectAllRevisions, text],
+		] as const) {
+			const resolved = await loadDocx(await loaded.save(resolve(loaded.model)));
+			expect(bodyText(resolved.model)).toEqual(wanted);
+			expect(listRevisions(resolved.model)).toEqual([]);
+		}
+	},
+);
+
+it('does not infer a boundary move alongside an unrelated paragraph edit', async () => {
+	const oldText = [
+		'An introductory passage tells the reader what this report covers.',
+		'A short note for our reviewers.',
+		'The conclusion explains which records will appear in the report.',
+	];
+	const newText = ['An updated note for our reviewers.', oldText[2]!, oldText[0]!];
+	const result = await compareDocuments(
+		await docx(p(...oldText)),
+		await docx(p(...newText)),
+		OPTIONS,
+	);
+	expect(listRevisions(result.model).some((revision) => revision.move)).toBe(false);
+	const loaded = await loadDocx(result.bytes);
+	for (const [resolve, wanted] of [
+		[acceptAllRevisions, newText],
+		[rejectAllRevisions, oldText],
+	] as const) {
+		const resolved = await loadDocx(await loaded.save(resolve(loaded.model)));
+		expect(bodyText(resolved.model)).toEqual(wanted);
+	}
+});
