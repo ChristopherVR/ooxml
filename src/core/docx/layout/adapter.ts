@@ -388,7 +388,7 @@ export function adaptDocumentModel(
 	const openType = enablesOpenTypeFeatures(model);
 	const balancedSpaces = balancedSpaceWidth(
 		model.balanceSingleByteDoubleByteWidth,
-		runCatalog?.docDefaults,
+		model.characterStyles?.usesImplicitRunDefaults ? undefined : model.characterStyles?.docDefaults,
 	);
 	const addParagraphSpacing = addsParagraphSpacing(compatibility);
 	const squeeze = squeezesJustifiedSpaces(compatibility);

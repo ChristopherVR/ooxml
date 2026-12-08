@@ -2,6 +2,8 @@ import type { NumberTypography } from '../number-typography';
 
 /** One laid-out fragment of text within a line, styled by a single run. */
 export interface LayoutFragment extends NumberTypography {
+	/** A widened space which justification can stretch but not shrink. */
+	fixedWhenShrinking?: true;
 	text: string;
 	xPx: number;
 	widthPx: number;

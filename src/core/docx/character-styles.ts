@@ -10,7 +10,7 @@ const eastAsiaLanguageOf = (rPr: XmlElement | undefined) => getW(first(rPr, 'lan
 /** Parses `styles.xml`'s `rPrDefault` plus every character/paragraph style's `w:rPr`. */
 export function parseRunStyleCatalog(xml: string | XmlElement): RunStyleCatalog {
 	const root = typeof xml === 'string' ? parseXml(xml).documentElement : xml;
-	const defaults = first(first(root, 'docDefaults'), 'rPrDefault');
+	const defaults = first(first(first(root, 'docDefaults'), 'rPrDefault'), 'rPr');
 	const styles = Object.create(null) as Record<string, CharacterStyleDefinition>;
 	const reservedStyleIds: string[] = [];
 	for (const element of children(root, 'style')) {
@@ -34,9 +34,10 @@ export function parseRunStyleCatalog(xml: string | XmlElement): RunStyleCatalog 
 	const warnings = inheritanceCycleEntries(styles).map(
 		(id) => `Character style inheritance cycle detected at "${id}"; cyclic inheritance is ignored.`,
 	);
-	const docDefaultsEastAsiaLanguage = eastAsiaLanguageOf(first(defaults, 'rPr'));
+	const docDefaultsEastAsiaLanguage = eastAsiaLanguageOf(defaults);
 	return {
-		docDefaults: parseRunProperties(first(defaults, 'rPr')),
+		docDefaults: parseRunProperties(defaults),
+		...(defaults ? {} : { usesImplicitRunDefaults: true }),
 		...(docDefaultsEastAsiaLanguage ? { docDefaultsEastAsiaLanguage } : {}),
 		styles,
 		...(reservedStyleIds.length && { reservedStyleIds }),

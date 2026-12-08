@@ -64,6 +64,8 @@ export interface CharacterStyleDefinition extends StyleMetadata {
 /** Parsed run-level style data (docDefaults `rPrDefault` plus character/paragraph style `rPr`). */
 export interface RunStyleCatalog {
 	docDefaults: RunFormatting;
+	/** No document-level default w:rPr was declared in the styles part. */
+	usesImplicitRunDefaults?: true;
 	/** `w:rPrDefault`'s `w:lang/@w:eastAsia`. */
 	docDefaultsEastAsiaLanguage?: string;
 	styles: Record<string, CharacterStyleDefinition>;

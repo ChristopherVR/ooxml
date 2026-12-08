@@ -120,6 +120,7 @@ export function runTextWidth(
 	run: LayoutRun,
 	measurer: TextMeasurer,
 	font = fontOf(run),
+	glyphWidthPx?: number,
 ): number {
 	const visible =
 		text.includes('\u00ad') ||
@@ -134,7 +135,9 @@ export function runTextWidth(
 	}
 	return Math.max(
 		0,
-		(measurer.widthOf(visible, font) * effectiveTextScalePercent(run.textScalePercent)) / 100 +
+		((glyphWidthPx ?? measurer.widthOf(visible, font)) *
+			effectiveTextScalePercent(run.textScalePercent)) /
+			100 +
 			characters * (run.characterSpacingPx ?? 0),
 	);
 }
@@ -393,6 +396,8 @@ export function tokenizeParagraph(paragraph: LayoutParagraph): {
 }
 
 export interface PlacedToken {
+	/** A widened space which justification can stretch but not shrink. */
+	fixedWhenShrinking?: true;
 	token: BreakToken;
 	widthPx: number;
 	/** Rendered text when it differs from `token.text` (e.g. a hyphenated prefix with `-`). */

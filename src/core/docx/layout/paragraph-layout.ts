@@ -487,6 +487,7 @@ function measureParagraph(
 	const kerns = new Float64Array(tokens.length);
 	const widths: number[] = new Array(tokens.length);
 	const balanced = paragraph.balancedSpaces;
+	const fixedShrinkSpaces = balanced === undefined ? undefined : new Set<number>();
 	const isSpace = (token: BreakToken | undefined) => token?.kind === 'space' && token.text === ' ';
 	const isBalancedSpace = (i: number) =>
 		balanced !== undefined &&
@@ -500,7 +501,15 @@ function measureParagraph(
 		const balancedPx = isBalancedSpace(i)
 			? balancedSpacePx(balanced!, fonts[token.runIndex])
 			: undefined;
-		widths[i] = (balancedPx ?? tokenWidth(token)) + k;
+		if (balancedPx === undefined) {
+			widths[i] = tokenWidth(token) + k;
+		} else {
+			const run = expectDefined(paragraph.runs[token.runIndex], 'balanced space run');
+			widths[i] = runTextWidth(' ', run, measurer, fonts[token.runIndex], balancedPx) + k;
+			// Word 16 keeps widened runs fixed when modern justification squeezes (#841).
+			// Legacy half-average squeezing already excludes the spaces balanced to half an em.
+			if (!halfAverageSqueeze || typeof balanced === 'number') fixedShrinkSpaces?.add(i);
+		}
 	}
 	const ends = new Set(['tab', 'lineBreak', 'pageBreak', 'columnBreak']);
 	const beforeStart = tokens[startIndex - 1]?.kind;
@@ -1214,6 +1223,7 @@ function measureParagraph(
 			...(positionalTab ? { positionalTab } : {}),
 			...(markerShiftPx ? { xOffsetPx: -markerShiftPx } : {}),
 			...(markerFactor || spacePx ? { advancePx: advance + spacePx } : {}),
+			...(fixedShrinkSpaces?.has(tokenIndex) ? { fixedWhenShrinking: true } : {}),
 			...(previousSpace?.token.kind === 'space'
 				? { spaceRunPx: advance + (previousSpace.spaceRunPx ?? previousSpace.widthPx) }
 				: {}),
@@ -1226,7 +1236,7 @@ function measureParagraph(
 		}
 		if (token.kind === 'space') {
 			lineSpacePx += advance;
-			lineSpaceShrinkUnits += spaceShrinkUnits(advance);
+			if (!fixedShrinkSpaces?.has(tokenIndex)) lineSpaceShrinkUnits += spaceShrinkUnits(advance);
 			lineSpaceExpandUnits += spaceExpandUnits(advance);
 			// With half an em balanced against (a double-byte font named in the defaults), a single space
 			// squeezes down to a quarter em and a balanced one not at all (Word 16, mode 12).
