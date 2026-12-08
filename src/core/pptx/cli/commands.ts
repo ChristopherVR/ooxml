@@ -254,6 +254,9 @@ export async function handleExportSvg(
 ): Promise<ExportSvgResult> {
 	const { data } = await loadPptx(bytes, { eagerDecodeImages: true });
 	for (const slide of data.slides) {
+		if (slide.backgroundImage?.startsWith('blob:')) {
+			slide.backgroundImage = await blobUrlToDataUrl(slide.backgroundImage, 'image/png');
+		}
 		await resolveBlobImageUrls(slide.elements);
 	}
 

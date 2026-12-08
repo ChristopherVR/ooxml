@@ -1,5 +1,9 @@
 import { readFile } from 'node:fs/promises';
 
+import JSZip from 'jszip';
+import { encodePng } from '../../drawingml/raster-encode';
+import { PresentationBuilder } from '../core/builders/sdk/PresentationBuilder';
+import { at, must } from '../test-support/access';
 import { describe, expect, it } from 'vitest';
 
 import { handleExportSvg } from '../cli/commands';
@@ -87,5 +91,65 @@ describe('SVG picture source crop', () => {
 		expect(svgs).toHaveLength(1);
 		expect(svgs[0]).toContain('viewBox="0 0 330 396"');
 		expect(svgs[0]).toContain('data:image/png;base64,');
+	});
+
+	it.each([{ tileScaleX: 1 }, { fillRectLeft: 0.25 }])(
+		'does not apply the default stretch crop to another background placement %j',
+		(placement) => {
+			const slide = {
+				id: 'slide1',
+				rId: 'rId1',
+				slideNumber: 1,
+				elements: [],
+				backgroundImage: imageData,
+			};
+			const fallback = SvgExporter.exportSlide(slide, 200, 100);
+			expect(
+				SvgExporter.exportSlide(
+					{ ...slide, backgroundImageProperties: { cropRight: 0.5, ...placement } },
+					200,
+					100,
+				),
+			).toBe(fallback);
+		},
+	);
+	it('exports an authored background crop and retains its alpha in the public SVG command', async () => {
+		const seed = await PresentationBuilder.create();
+		seed.data.slides.push(seed.createSlide('Blank').build());
+		const zip = await JSZip.loadAsync(await seed.handler.save(seed.data.slides));
+		const path = 'ppt/slides/slide1.xml';
+		const relsPath = 'ppt/slides/_rels/slide1.xml.rels';
+		const slide = await must(zip.file(path)).async('string');
+		const rels = await must(zip.file(relsPath)).async('string');
+		const types = await must(zip.file('[Content_Types].xml')).async('string');
+		const background =
+			'<p:bg><p:bgPr><a:blipFill><a:blip r:embed="rIdTestBackground"><a:alphaModFix amt="60000"/></a:blip>' +
+			'<a:srcRect r="50000"/><a:stretch><a:fillRect/></a:stretch></a:blipFill></p:bgPr></p:bg>';
+		const withoutBackground = slide.replace(/<p:bg>[\s\S]*?<\/p:bg>/u, '');
+		zip.file(path, withoutBackground.replace(/<p:cSld([^>]*)>/u, `<p:cSld$1>${background}`));
+		zip.file(
+			relsPath,
+			rels.replace(
+				'</Relationships>',
+				'<Relationship Id="rIdTestBackground" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/test-background.png"/></Relationships>',
+			),
+		);
+		if (!types.includes('Extension="png"')) {
+			zip.file(
+				'[Content_Types].xml',
+				types.replace('</Types>', '<Default Extension="png" ContentType="image/png"/></Types>'),
+			);
+		}
+		zip.file('ppt/media/test-background.png', encodePng(2, 1, Uint8Array.of(255, 0, 0, 0, 0, 255)));
+
+		const { svgs } = await handleExportSvg(await zip.generateAsync({ type: 'uint8array' }));
+		expect(svgs).toHaveLength(1);
+		const svg = at(svgs, 0);
+		const [size] = svg.matchAll(/<svg[^>]*viewBox="0 0 ([\d.]+) ([\d.]+)"/gu);
+		const [, width, height] = must(size);
+		expect(svg).toContain(`viewBox="0 0 ${Number(width) / 2} ${height}"`);
+		expect(svg).toMatch(
+			/<image[^>]*opacity="0\.6"[^>]*preserveAspectRatio="none"[^>]*href="data:image\/png;base64,/u,
+		);
 	});
 });

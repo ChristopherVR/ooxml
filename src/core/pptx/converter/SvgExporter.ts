@@ -895,7 +895,7 @@ function renderImageElement(
 		preserveAspectRatio: 'none',
 		opacity: opacity !== undefined && opacity < 1 ? opacity : undefined,
 	})} href="${escXml(imageData)}"${filterAttr} />`;
-	const cropped = wrapSvgImageCrop(el, image);
+	const cropped = wrapSvgImageCrop(el, () => image);
 	const clip = pictureClipPath(el);
 	if (!clip) return cropped;
 	const id = `picture-clip-${ctx.slideIndex}-${ctx.pictureClipCounter++}`;
@@ -1375,16 +1375,29 @@ function renderBackground(
 	height: number,
 	ctx: RenderContext,
 ): string {
-	if (slide.backgroundImage) {
-		return (
-			`<rect${attrs({ width, height, fill: '#FFFFFF' })} />` +
+	const backgroundImage = slide.backgroundImage;
+	if (backgroundImage) {
+		const properties = slide.backgroundImageProperties;
+		const render = (cropped: boolean) =>
 			`<image${attrs({
 				width,
 				height,
-				opacity: splitImageEffectsOpacity(slide.backgroundImageProperties?.imageEffects).opacity,
-				preserveAspectRatio: 'xMidYMid slice',
-			})} href="${escXml(slide.backgroundImage)}" />`
-		);
+				opacity: splitImageEffectsOpacity(properties?.imageEffects).opacity,
+				preserveAspectRatio: cropped ? 'none' : 'xMidYMid slice',
+			})} href="${escXml(backgroundImage)}" />`;
+		// A source rectangle fills the slide for an ordinary stretch. Tiling and a
+		// non-zero destination rectangle need their own placement, not this viewport.
+		const usesDefaultStretch =
+			properties?.tileScaleX === undefined &&
+			properties?.tileScaleY === undefined &&
+			!properties?.fillRectLeft &&
+			!properties?.fillRectTop &&
+			!properties?.fillRectRight &&
+			!properties?.fillRectBottom;
+		const image = usesDefaultStretch
+			? wrapSvgImageCrop({ ...properties, width, height }, render)
+			: render(false);
+		return `<rect${attrs({ width, height, fill: '#FFFFFF' })} />${image}`;
 	}
 
 	if (slide.backgroundPattern) {
