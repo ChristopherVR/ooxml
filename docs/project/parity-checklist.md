@@ -773,9 +773,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       not mirrored: inside the session that made a sort it keeps the header with the data (deleting
       the header row leaves the range starting at the first data row), and after a reopen it writes
       the first level's reference including the header row; neither changes the columns Reapply
-      sorts by. Not covered: Excel drops an auto-filter, and with it its sort, when its header row
-      is deleted (the model keeps the filter), and keeps one blank data row in a table (the model's
-      table loses it). Left-to-right sorts (`columnSort`) move like plain ranges (not measured).
+      sorts by. Deleting every worksheet AutoFilter header cell in Delete Rows or Shift Up drops
+      the filter and its sort (measured). Partial-width Shift Up with active criteria is not yet
+      reproduced. Excel keeps one blank data row in a table (the model's table loses it).
+      Left-to-right sorts (`columnSort`) move like plain ranges (not measured).
 
 ### Calculation
 

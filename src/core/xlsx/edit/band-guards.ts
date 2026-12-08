@@ -7,7 +7,7 @@
 //   and edits wholly to the left can also move every table row together, as in Excel 16.
 import { MAX_COL, MAX_ROW, type CellRange, rangesIntersect } from '../address';
 import type { Table, Worksheet } from '../model';
-import { type AxisShift, cellRange } from './range-math';
+import { type AxisShift, cellRange, shiftIndex } from './range-math';
 import type { Band } from './shift-sheet';
 
 /** The cells a band shift moves or removes, from the shift position on. */
@@ -40,6 +40,16 @@ export function crossesBand(shift: AxisShift, band: Band): (range: CellRange) =>
 		range.end[other] >= band.lo &&
 		range.start[other] <= band.hi &&
 		(range.start[other] < band.lo || range.end[other] > band.hi);
+}
+
+/** Whether Delete Rows or Shift Up deletes every cell of an AutoFilter header. */
+export function deletesFilterHeaderUp(shift: AxisShift, range: CellRange, band?: Band): boolean {
+	return (
+		shift.axis === 'row' &&
+		shift.count < 0 &&
+		shiftIndex(range.start.row, shift) === undefined &&
+		(!band || (band.lo <= range.start.col && band.hi >= range.end.col))
+	);
 }
 
 /** Whether Shift right begins after the first filter column and inside the remaining ones. */

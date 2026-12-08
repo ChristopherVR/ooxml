@@ -29,10 +29,17 @@ export function setRowFiltered(
 	else sheet.rowInfo.delete(row);
 }
 
+/** Removes Excel's hidden AutoFilter name on the affected sheet only. */
+export function removeFilterDatabaseName(workbook: Workbook, sheetIndex: number): void {
+	workbook.definedNames = workbook.definedNames.filter(
+		(name) => name.localSheet !== sheetIndex || name.name.toLowerCase() !== '_xlnm._filterdatabase',
+	);
+}
+
 /** Removing the filter restores rows hidden only by it, retaining manual hiding. */
-export function clearFilteredRows(sheet: Worksheet): void {
+export function clearFilteredRows(sheet: Worksheet, includesRow = (_row: number) => true): void {
 	for (const [row, info] of sheet.rowInfo)
-		if (info.filteredOut !== undefined || info.manuallyHidden !== undefined)
+		if ((info.filteredOut !== undefined || info.manuallyHidden !== undefined) && includesRow(row))
 			setRowFiltered(sheet, row, false);
 }
 

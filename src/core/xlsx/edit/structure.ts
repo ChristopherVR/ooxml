@@ -1,5 +1,7 @@
 import { MAX_COL, MAX_ROW } from '../address';
 import { getCell, putCell } from '../cells';
+import { removeFilterDatabaseName } from '../filter-rows';
+import { deletesFilterHeaderUp } from './band-guards';
 import type { Worksheet } from '../model';
 import { type EditContext, type RunInfo, sheetAt } from './context';
 import { shiftFormula } from './deps';
@@ -32,7 +34,8 @@ export function applyAxisShift(ctx: EditContext, sheet: Worksheet, shift: AxisSh
 	rewriteFormulas(ctx.workbook, (formula, formulaSheet) =>
 		shiftFormula(formula, formulaSheet, spec),
 	);
-	shiftSheetContent(sheet, shift);
+	if (shiftSheetContent(sheet, shift))
+		removeFilterDatabaseName(ctx.workbook, ctx.workbook.sheets.indexOf(sheet));
 }
 
 /** Inserted rows and columns take the format of the row above or the column to the left. */
@@ -73,7 +76,11 @@ function shiftAxis(
 	assertInsertFits(sheet, shift);
 	const info: RunInfo = { sheet: s, structural: true };
 	// Removing a filter changes row visibility, so SUBTOTAL also needs a fresh calculation.
-	if (!sheet.autoFilter || shiftRange(sheet.autoFilter.range, shift))
+	if (
+		!sheet.autoFilter ||
+		(shiftRange(sheet.autoFilter.range, shift) &&
+			!deletesFilterHeaderUp(shift, sheet.autoFilter.range))
+	)
 		info.calc = { kind: 'shift', sheet: s, shift };
 	ctx.run(
 		`${insert ? 'Insert' : 'Delete'} ${noun}`,

@@ -25,7 +25,7 @@ import {
 	splitRangeInBand,
 } from './range-math';
 import { shiftSortStates } from './shift-sort-states';
-import { insertsRightWithinFilterColumns, tornByBand } from './band-guards';
+import { deletesFilterHeaderUp, insertsRightWithinFilterColumns, tornByBand } from './band-guards';
 import {
 	type PristineRules,
 	needsPerRange,
@@ -45,14 +45,17 @@ export interface Band {
  * conditional-format and validation ranges, hyperlinks, comments, tables, drawing anchors, row and
  * column formats, the auto-filter, the freeze pane, the print area, the ignored errors, and the page
  * breaks, sparklines, x14 extensions, edit ranges, cell watches and smart tags kept as XML. Formulas
- * are rewritten separately (they live on every sheet).
+ * are rewritten separately (they live on every sheet). Returns true when an upward deletion
+ * removes the worksheet filter header so the caller can remove its workbook-scoped name.
  */
 export function shiftSheetContent(
 	sheet: Worksheet,
 	shift: AxisShift,
 	band?: Band,
 	pristine?: PristineRules,
-): void {
+): boolean {
+	const removedFilter =
+		!!sheet.autoFilter && deletesFilterHeaderUp(shift, sheet.autoFilter.range, band);
 	assertInsertFits(sheet, shift, band);
 	const moveRange = (range: CellRange): CellRange | undefined =>
 		band ? shiftRangeInBand(range, shift, band.lo, band.hi) : shiftRange(range, shift);
@@ -143,10 +146,12 @@ export function shiftSheetContent(
 	if (!band) shiftAxisFormats(sheet, shift);
 	if (sheet.autoFilter) {
 		const old = sheet.autoFilter.range;
+		// Excel removes the filter, rather than promoting a data row to header, when
+		// Delete Rows or Shift Up removes every header cell.
 		// Delete Cells → Shift left removes the filter only when every header cell is
 		// deleted. An arrows-only filter can move left as one block with its cells.
 		const deletesLeft = band && shift.axis === 'col' && shift.count < 0;
-		const removesHeader =
+		const removesHeaderLeft =
 			deletesLeft &&
 			band.lo <= old.start.row &&
 			band.hi >= old.start.row &&
@@ -158,10 +163,18 @@ export function shiftSheetContent(
 			(deletesLeft &&
 				(shift.at - shift.count > old.start.col ||
 					sheet.autoFilter.columns?.some(hasFilterCriteria)));
-		const range = removesHeader ? undefined : keepsFilter ? old : moveRange(old);
+		const range =
+			removedFilter || removesHeaderLeft ? undefined : keepsFilter ? old : moveRange(old);
 		if (!range) {
 			delete sheet.autoFilter;
-			clearFilteredRows(sheet);
+			if (removedFilter) {
+				// Whole rows already moved their visibility; a cell band leaves row metadata in
+				// place. Only release the old filter's rows, not an unrelated filtered region.
+				const start = old.start.row + 1;
+				const end = old.end.row;
+				const rows = start > end ? undefined : band ? { start, end } : shiftSpan(start, end, shift);
+				if (rows) clearFilteredRows(sheet, (row) => row >= rows.start && row <= rows.end);
+			} else clearFilteredRows(sheet);
 		} else if (!keepsFilter) {
 			const filter = { ...sheet.autoFilter, range };
 			if (shift.axis === 'col' && filter.columns)
@@ -180,6 +193,7 @@ export function shiftSheetContent(
 		else delete sheet.pageSetup.printArea;
 	}
 	shiftPreservedXml(sheet, shift, moveRange, !!band, moveRanges);
+	return removedFilter;
 }
 
 const toList = (range: CellRange | undefined): CellRange[] => (range ? [range] : []);

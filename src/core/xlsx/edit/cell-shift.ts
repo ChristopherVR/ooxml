@@ -1,5 +1,6 @@
 import { type CellRange, normalizeRange, rangesIntersect } from '../address';
 import { hasFilterCriteria } from '../filter-menu';
+import { removeFilterDatabaseName } from '../filter-rows';
 import type { Worksheet } from '../model';
 import { shiftFormulaInBand } from './band-formulas';
 import { assertInsertFits } from './insert-guard';
@@ -147,7 +148,8 @@ function shiftBand(ctx: EditContext, s: number, range: CellRange, direction: Dir
 				rewriteFormulas(ctx.workbook, (formula, formulaSheet) =>
 					shiftFormulaInBand(formula, formulaSheet, sheet.name, shift, band),
 				);
-				shiftSheetContent(sheet, shift, band, pristine);
+				if (shiftSheetContent(sheet, shift, band, pristine))
+					removeFilterDatabaseName(ctx.workbook, s);
 			}),
 		{ sheet: s, ranges: [r], structural: true },
 	);

@@ -118,11 +118,10 @@ describe('sort states follow row and column inserts and deletes (Excel)', () => 
 		} else if (/^insert-col-before/.test(op)) s.insertColumns(0, 0, 1);
 		else throw new Error(op);
 	};
-	// Known gaps: Excel drops a filter whose header row is deleted (the model keeps it), keeps one
-	// blank data row in a table (the model's table loses it), and refuses to delete a table's header
-	// row or a table column in a two-area delete (the model does not refuse). Cases that Excel
-	// refused (`error`) are in the same list.
-	const skipped = new Set(['autofilter delete-row-1-header', 'table delete-rows-2-to-9']);
+	// Known gaps: Excel keeps one blank data row in a table (the model's table loses it),
+	// and refuses to delete a table's header row or a table column in a two-area delete (the model
+	// does not refuse). Cases that Excel refused (`error`) are in the same list.
+	const skipped = new Set(['table delete-rows-2-to-9']);
 	// Excel keeps the header with the data range inside the session that made the sort; a loaded
 	// file moves as a plain range (see `shift-sort-states.ts`).
 	const inSessionQuirk = new Set(['sheet delete-row-1-header']);
@@ -664,4 +663,83 @@ describe('inserting cells right around worksheet AutoFilter arrows', () => {
 			for (let col = 1; col < 4; col++)
 				expect(getCell(undone, row, col)?.value).toBe('r' + (row + 1) + '-c' + (col + 1));
 	});
+});
+
+describe('deleting a complete worksheet AutoFilter header', () => {
+	const areas = ['2:2', '1:2', '2:3', 'B2:D2', 'B1:D2', 'A2:E2', 'B2:D5'] as const;
+	// Excel 16.0.20625 reopened all of these without autoFilter, with any filter-hidden
+	// rows shown again. The worksheet contents still move normally within the selected band.
+	it.each([false, true].flatMap((active) => areas.map((area) => [active, area] as const)))(
+		'clears the filter and its sort (active=%s, delete %s)',
+		async (active, area) => {
+			const wb = createWorkbook({ sheets: ['Data'] });
+			const sheet = sheetOf(wb);
+			for (const [col, header] of ['Key', 'Price', 'Qty'].entries())
+				putCell(sheet, 1, col + 1, { value: header });
+			for (const [row, key] of ['Keep', 'Hide', 'Keep'].entries())
+				putCell(sheet, row + 2, 1, { value: key });
+			putCell(sheet, 6, 1, { value: 'Outside' });
+			sheet.autoFilter = {
+				range: R('B2:D5'),
+				sortState: state('B3:D5', [['C3:C5']]),
+				...(active ? { columns: [{ offset: 0, values: ['Keep'] }] } : {}),
+			};
+			wb.definedNames.push(
+				{ name: '_xlnm._FilterDatabase', formula: 'Data!$B$2:$D$5', localSheet: 0, hidden: true },
+				{ name: 'Stock', formula: 'Data!$B$7' },
+			);
+			if (active) sheet.rowInfo.set(3, { hidden: true, filteredOut: true });
+			const edit = createEditSession(wb, { recalc: false });
+
+			edit.deleteCellsShift(0, R(area), 'up');
+
+			const saved = await loadXlsx(await saveXlsx(wb));
+			const reloaded = sheetOf(saved);
+			expect(reloaded.autoFilter).toBeUndefined();
+			expect(saved.definedNames.map((name) => name.name)).toEqual(['Stock']);
+			expect([...reloaded.rowInfo.values()].some((row) => row.hidden)).toBe(false);
+			const { start, end } = R(area);
+			expect(getCell(reloaded, 6 - (end.row - start.row + 1), 1)?.value).toBe('Outside');
+			edit.undo();
+			expect(sheetOf(wb).autoFilter?.range).toEqual(R('B2:D5'));
+			expect(sheetOf(wb).autoFilter?.sortState).toBeDefined();
+			expect(wb.definedNames.map((name) => name.name)).toEqual(['_xlnm._FilterDatabase', 'Stock']);
+			expect(sheetOf(wb).rowInfo.get(3)?.hidden).toBe(active ? true : undefined);
+		},
+	);
+
+	it.each(['2:2', 'B2:D2'] as const)('keeps other row visibility when deleting %s', (area) => {
+		const wb = createWorkbook({ sheets: ['Data'] });
+		const sheet = sheetOf(wb);
+		sheet.autoFilter = { range: R('B2:D5'), columns: [{ offset: 0, values: ['Keep'] }] };
+		sheet.rowInfo.set(3, { hidden: true, filteredOut: true });
+		sheet.rowInfo.set(4, { hidden: true, filteredOut: true, manuallyHidden: true });
+		sheet.rowInfo.set(8, { hidden: true, filteredOut: true });
+
+		createEditSession(wb, { recalc: false }).deleteCellsShift(0, R(area), 'up');
+
+		const rowShift = area === '2:2' ? 1 : 0;
+		expect(sheet.rowInfo.get(3 - rowShift)?.hidden).toBeUndefined();
+		expect(sheet.rowInfo.get(4 - rowShift)?.hidden).toBe(true);
+		expect(sheet.rowInfo.get(4 - rowShift)?.filteredOut).toBeUndefined();
+		expect(sheet.rowInfo.get(8 - rowShift)).toEqual({ hidden: true, filteredOut: true });
+	});
+});
+
+it('recalculates a subtotal when deleting its filtered sheet header', () => {
+	const wb = createWorkbook({ sheets: ['Data', 'Totals'] });
+	const sheet = sheetOf(wb);
+	sheet.autoFilter = { range: R('B2:C5'), columns: [{ offset: 0, values: ['Keep'] }] };
+	for (const [index, key] of ['Keep', 'Hide', 'Keep'].entries()) {
+		putCell(sheet, 2 + index, 1, { value: key });
+		putCell(sheet, 2 + index, 2, { value: 30 + index * 10 });
+	}
+	sheet.rowInfo.set(3, { hidden: true, filteredOut: true });
+	const edit = createEditSession(wb);
+	edit.setCellInput(1, 0, 0, '=SUBTOTAL(109,Data!C3:C5)');
+	expect(getCell(wb.sheets[1]!, 0, 0)?.value).toBe(80);
+	edit.deleteRows(0, 1, 1);
+	expect(getCell(wb.sheets[1]!, 0, 0)?.value).toBe(120);
+	edit.undo();
+	expect(getCell(wb.sheets[1]!, 0, 0)?.value).toBe(80);
 });
