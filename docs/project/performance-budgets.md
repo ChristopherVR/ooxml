@@ -193,3 +193,20 @@ headroom stated next to it.
 generated decks. It records file selection to the first slide paint and input to paint for
 shape selection, inline typing and switching slides. The report measures these actions after
 the editable deck is ready.
+
+### Spreadsheet open, edit and save
+
+After `bun run build`, run `node scripts/perf/bench-xlsx.mjs` from a clean checkout with that
+build. The default order-review workbook has 5,000 order rows (60,014 cells) and a small
+review sheet. After a warm-up, the benchmark times five opens from in-memory XLSX bytes,
+the first edit and save for each opened workbook, and a second edit and save in the same
+session. The large sheet stays unchanged during both edits. This exercises the shipped
+headless spreadsheet engine, not the browser, disk I/O or startup.
+
+Reports include the revision, runtime and workload fingerprints, output fingerprints, and
+median/minimum/maximum wall and CPU times. Every output is reopened and all cells are
+verified outside the timed interval; outputs for each step must match byte-for-byte across
+samples. `--rows 100 --runs 2` is a smoke test, not a performance comparison. For a comparison,
+use the same arguments and runtime on two clean builds, verify matching fixture fingerprints
+and output semantics, and alternate at least five paired runs. Repeated saves are not a
+stand-in for first saves. There is no timing gate.
