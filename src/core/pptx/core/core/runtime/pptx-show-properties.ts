@@ -1,5 +1,6 @@
 import type { PptxPresentationProperties, XmlObject } from '../../types';
 import { colorsEqual } from '../../utils/color-xml-preservation';
+import { writeShowMediaControls } from './pptx-show-media-controls';
 
 /**
  * `p:showPr` (`CT_ShowProperties`) serialization.
@@ -27,6 +28,7 @@ export function hasShowPropertyEdits(properties: PptxPresentationProperties): bo
 		properties.loopContinuously !== undefined ||
 		properties.showWithNarration !== undefined ||
 		properties.showWithAnimation !== undefined ||
+		properties.showMediaControls !== undefined ||
 		properties.advanceMode !== undefined ||
 		properties.showSlidesMode !== undefined ||
 		properties.showSlidesFrom !== undefined ||
@@ -179,7 +181,9 @@ export function rebuildShowProperties(
 	if (existing['p:sldLst'] !== undefined) {
 		result['p:sldLst'] = existing['p:sldLst'];
 	}
-	if (existing['p:extLst'] !== undefined) {
+	if (properties.showMediaControls !== undefined) {
+		result['p:extLst'] = writeShowMediaControls(existing, properties.showMediaControls);
+	} else if (existing['p:extLst'] !== undefined) {
 		result['p:extLst'] = existing['p:extLst'];
 	}
 	return result;
