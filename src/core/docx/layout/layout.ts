@@ -276,7 +276,10 @@ function independentSectionRetry(
 	for (const [sectionIndex, section] of input.sections.entries()) {
 		let exact = false;
 		const part = layoutDocumentWithAnchors(
-			{ ...input, blankPageBefore: undefined, sections: [section] },
+			{
+				sections: [section],
+				...(input.oversizedCantSplitRow && { oversizedCantSplitRow: input.oversizedCantSplitRow }),
+			},
 			measurer,
 			undefined,
 			() => {
