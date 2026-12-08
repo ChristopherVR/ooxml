@@ -183,7 +183,7 @@ async function withVariantModes(bytes: Uint8Array, first = true, even = true) {
 	const zip = await JSZip.loadAsync(bytes);
 	const document = await zip.file('word/document.xml')!.async('string');
 	if (first)
-		zip.file('word/document.xml', document.replace('</w:sectPr>', '<w:titlePg/></w:sectPr>'));
+		zip.file('word/document.xml', document.replaceAll('</w:sectPr>', '<w:titlePg/></w:sectPr>'));
 	if (even)
 		zip.file(
 			'word/settings.xml',
@@ -277,6 +277,7 @@ it('tracks linked plain header and footer overrides without changing unrelated o
 	const leading: Slot[] = [
 		['header', 'default', 1, 'First header'],
 		['header', 'even', 2, 'Even header'],
+		['header', 'first', 4, 'First-page header'],
 		['footer', 'default', 1, 'First footer'],
 		['footer', 'even', 2, 'Even footer'],
 	];
@@ -286,6 +287,7 @@ it('tracks linked plain header and footer overrides without changing unrelated o
 			leading,
 			[
 				['header', 'default', 3, 'Override header'],
+				['header', 'first', 5, 'Override first-page header'],
 				['footer', 'even', 3, 'Override even footer'],
 			],
 			[],
@@ -296,7 +298,7 @@ it('tracks linked plain header and footer overrides without changing unrelated o
 		const revised = relink ? linked : independent;
 		const result = await compareDocuments(original, revised, COMPARE_OPTIONS);
 		expect(result.notCompared).not.toContain('headersAndFooters');
-		expect(result.summary).toMatchObject({ insertions: 2, deletions: 2 });
+		expect(result.summary).toMatchObject({ insertions: 3, deletions: 3 });
 		for (const [resolve, hasOverride] of [
 			[acceptAllRevisions, !relink],
 			[rejectAllRevisions, relink],
@@ -306,6 +308,7 @@ it('tracks linked plain header and footer overrides without changing unrelated o
 			const [first, second, third] = reloaded.model.sections!;
 			expect(texts(first!.headers!.default!.blocks)).toEqual(['First header']);
 			expect(texts(first!.footers!.even!.blocks)).toEqual(['Even footer']);
+			expect(texts(first!.headers!.first!.blocks)).toEqual(['First-page header']);
 			expect(second!.headers!.even).toBeUndefined();
 			expect(second!.footers!.default).toBeUndefined();
 			expect(texts(second!.headers!.default!.blocks)).toEqual([
@@ -314,7 +317,11 @@ it('tracks linked plain header and footer overrides without changing unrelated o
 			expect(texts(second!.footers!.even!.blocks)).toEqual([
 				hasOverride ? 'Override even footer' : 'Even footer',
 			]);
+			expect(texts(second!.headers!.first!.blocks)).toEqual([
+				hasOverride ? 'Override first-page header' : 'First-page header',
+			]);
 			expect(third!.headers?.default).toBeUndefined();
+			expect(third!.headers?.first).toBeUndefined();
 			expect(third!.footers?.even).toBeUndefined();
 			expect(listRevisions(reloaded.model)).toEqual([]);
 		}

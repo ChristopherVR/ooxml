@@ -22,6 +22,25 @@ function plainStory(content: HeaderFooterContent): boolean {
 	);
 }
 
+function rememberStory(
+	slots: HeaderFooterSlots,
+	slot: keyof HeaderFooterSlots,
+	story: HeaderFooterContent | undefined,
+): void {
+	if (!story) return;
+	switch (slot) {
+		case 'default':
+			slots.default = story;
+			break;
+		case 'first':
+			slots.first = story;
+			break;
+		case 'even':
+			slots.even = story;
+			break;
+	}
+}
+
 interface StoryPair {
 	original: HeaderFooterContent | undefined;
 	revised: HeaderFooterContent;
@@ -85,8 +104,8 @@ export function compareHeadersAndFooters(
 				const b = section[kind]?.[slot];
 				const inheritedA = inheritedBefore[kind][slot];
 				const inheritedB = inheritedAfter[kind][slot];
-				if (a) inheritedBefore[kind][slot] = a;
-				if (b) inheritedAfter[kind][slot] = b;
+				rememberStory(inheritedBefore[kind], slot, a);
+				rememberStory(inheritedAfter[kind], slot, b);
 				if (!a && !b) continue;
 				const enabled =
 					slot === 'default' ||
