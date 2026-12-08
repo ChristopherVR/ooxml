@@ -67,18 +67,19 @@ export class FloatAnchorMigrations {
 					block.textFrame ||
 					block.keepNext ||
 					block.keepLines ||
-					block.floats?.length !== 1
+					!block.floats?.length
 				)
 					continue;
-				const picture = block.floats[0];
 				if (
-					!picture ||
-					picture.wrap !== 'topAndBottom' ||
-					picture.relativeFromV !== 'margin' ||
-					!picture.partName ||
-					!picture.contentType.startsWith('image/') ||
-					picture.textBox ||
-					picture.chart
+					block.floats.some(
+						(picture) =>
+							picture.wrap !== 'topAndBottom' ||
+							picture.relativeFromV !== 'margin' ||
+							!picture.partName ||
+							!picture.contentType.startsWith('image/') ||
+							picture.textBox ||
+							picture.chart,
+					)
 				)
 					continue;
 				if (target) return undefined;

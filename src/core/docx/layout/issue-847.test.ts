@@ -411,3 +411,30 @@ it('keeps wrapping in sync across repeated independent picture sequences', () =>
 		output.pages.map((page) => page.floats?.map((float) => float.blockId) ?? []);
 	expect(occupancy(result)).toEqual(occupancy(incremental));
 });
+
+it('keeps top-and-bottom pictures sharing one anchor together when wrap retries exhaust', () => {
+	const input = exhausted(true);
+	const section = input.sections[0]!;
+	section.blocks = section.blocks.map((block) => {
+		if (block.kind !== 'paragraph' || block.id !== 'f9') return block;
+		const companion = marginFigure('f9', 1, 197, 27).floats?.[0];
+		if (!companion) throw new Error('Missing companion drawing');
+		return { ...block, floats: [...(block.floats ?? []), { ...companion, index: 1 }] };
+	});
+	const full = layoutDocument(input, measurer);
+	const incremental = layoutDocumentIncremental(input, measurer, {});
+	for (const result of [full, incremental]) {
+		expect(crossings(result)).toBe(0);
+		expect(result.pages).toHaveLength(14);
+		const anchorPage = result.pages.find((page) =>
+			page.columns.some((column) => column.blocks.some((block) => block.blockId === 'f9')),
+		);
+		expect(anchorPage?.index).toBe(11);
+		expect(
+			anchorPage?.floats?.filter((float) => float.blockId === 'f9').map((float) => float.index),
+		).toEqual([0, 1]);
+	}
+	expect(section.blocks.find((block) => block.id === 'f9')).toMatchObject({
+		pageBreakBefore: false,
+	});
+});
