@@ -13,7 +13,9 @@ $names = @(
 	'Body Text', 'Body Text 2', 'Body Text 3', 'Body Text Indent', 'Body Text Indent 2',
 	'Body Text Indent 3', 'Body Text First Indent', 'Body Text First Indent 2',
 	'Header', 'Footer', 'Footnote Text', 'Footnote Reference', 'Endnote Text', 'Endnote Reference',
-	'Hyperlink', 'FollowedHyperlink'
+	'Hyperlink', 'FollowedHyperlink',
+	'Index 1', 'Index 2', 'Index 3', 'Index 4', 'Index 5', 'Index 6', 'Index 7', 'Index 8', 'Index 9',
+	'Index Heading', 'Table of Figures', 'Table of Authorities', 'TOA Heading'
 )
 Add-Type -AssemblyName System.IO.Compression
 New-Item -ItemType Directory -Force $Out | Out-Null

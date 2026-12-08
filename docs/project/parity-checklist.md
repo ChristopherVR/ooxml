@@ -1787,11 +1787,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P3** 16 additional Word 16 paragraph and character styles now materialize from
       native definitions: body-text variants, Header and Footer, footnote and endnote text and
       references, Hyperlink and FollowedHyperlink. Their original latent visibility still applies.
+- [x] **P3** 13 additional native Word 16 paragraph styles cover Index 1–9, Index Heading,
+      Table of Authorities, TOA Heading and Table of Figures. Materializing Index Heading also
+      installs its missing next-paragraph style, Index 1. Word can use the preserved
+      `w:autoRedefine` flag in Index styles; automatically redefining styles during editing
+      is not implemented here.
 - [ ] **P3** Built-in styles other than those captured are not offered until a document defines
-      them. Remaining groups include numbered and bulleted list styles, index and table-of-
-      authorities styles, HTML-derived styles and other legacy styles. List definitions also need
-      numbering, not just style XML. Compare all-style visibility, localization of built-in
-      display names, and unsupported formatting properties separately from first-use materialization.
+      them. Remaining groups include numbered and bulleted list styles, HTML-derived styles
+      and other legacy styles. List definitions also need numbering, not just style XML.
+      Compare all-style visibility, localization of built-in names, and unsupported formatting
+      properties separately from first-use materialization.
 - [ ] **P3** A picture bullet whose shape size differs from its image's own size differs from Word.
 - [ ] **P1** Legacy VML text boxes and groups are preserved, but their geometry, text and
       placement are incomplete in Print Layout and PDF export (#511).
@@ -1978,8 +1983,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       shared with the room.
 - [x] **P1** Index (Mark Entry, Insert and Update Index), citations and bibliography (Manage
       Sources in `b:Sources`, APA, MLA and Chicago), and Table of Authorities (2026-11-27).
-- [ ] **P2** The Index's section layout, the native Index and TOA styles and tab stops, and the
-      Bibliography gallery's nested content control differ from Word.
+- [ ] **P2** Automatic Index and TOA generation still differs from Word in section layout,
+      field-specific style application and tab stops. The Bibliography gallery still lacks its
+      native nested content control.
 - [ ] **P1** Compare is core only (`docx/compare/`, `docs/docx/dev/compare.md`): body text and tables
       become tracked changes at word or character level, matching Word 16's CompareDocuments on 8
       fixture pairs. Not compared: moves, headers and footers, notes, comments, text boxes,

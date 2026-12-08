@@ -90,6 +90,19 @@ const ADDITIONAL_WORD_STYLES = [
 	['Endnote Reference', 'EndnoteReference', 'character'],
 	['Hyperlink', 'Hyperlink', 'character'],
 	['FollowedHyperlink', 'FollowedHyperlink', 'character'],
+	['Index 1', 'Index1', 'paragraph'],
+	['Index 2', 'Index2', 'paragraph'],
+	['Index 3', 'Index3', 'paragraph'],
+	['Index 4', 'Index4', 'paragraph'],
+	['Index 5', 'Index5', 'paragraph'],
+	['Index 6', 'Index6', 'paragraph'],
+	['Index 7', 'Index7', 'paragraph'],
+	['Index 8', 'Index8', 'paragraph'],
+	['Index 9', 'Index9', 'paragraph'],
+	['Index Heading', 'IndexHeading', 'paragraph'],
+	['Table of Authorities', 'TableofAuthorities', 'paragraph'],
+	['TOA Heading', 'TOAHeading', 'paragraph'],
+	['Table of Figures', 'TableofFigures', 'paragraph'],
 ] as const;
 
 it.each(ADDITIONAL_WORD_STYLES)(
@@ -146,4 +159,17 @@ it('keeps a custom parent when the native style definition depends on it', async
 	expect(catalogs.characterStyles?.styles.BodyTextFirstIndentChar?.linkedStyle).toBe(
 		'BodyTextFirstIndent',
 	);
+});
+
+it('preserves Word’s hidden next style and its automatic redefine flag when applying Index Heading', async () => {
+	const loaded = await opened(NORMAL);
+	const catalogs = stylesForApply(loaded.model, undefined, 'IndexHeading')!;
+	expect(catalogs.paragraphStyles?.styles.IndexHeading?.next).toBe('Index1');
+	expect(catalogs.paragraphStyles?.styles.Index1?.semiHidden).toBe(true);
+	Object.assign(loaded.model, catalogs);
+	const zip = await JSZip.loadAsync(await loaded.save());
+	const xml = await zip.file('word/styles.xml')!.async('string');
+	const index = xml.match(/<w:style [^>]*w:styleId="Index1"[^>]*>[^]*?<\/w:style>/)?.[0];
+	expect(index).toContain('<w:autoRedefine/>');
+	expect(index).toMatch(/<w:semiHidden(?: w:val="1")?\/>/);
 });
