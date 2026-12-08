@@ -116,18 +116,66 @@ function filteredHeaderDeleteSpans(
 		return undefined;
 	if (first === last) return [{ at: first, count: 1 }];
 
-	const hidden = [...sheet.rowInfo]
-		.filter(([row, info]) => row >= first && row <= last && info.hidden)
-		.map(([row]) => row)
-		.sort((a, b) => a - b);
+	return visibleRowSpans(
+		first,
+		last,
+		[...sheet.rowInfo]
+			.filter(([row, info]) => row >= first && row <= last && info.hidden)
+			.map(([row]) => row),
+	);
+}
+
+function visibleRowSpans(first: number, last: number, hidden: number[]): RowDeleteSpan[] {
 	const spans: RowDeleteSpan[] = [];
 	let at = first;
-	for (const row of hidden) {
+	for (const row of hidden.sort((a, b) => a - b)) {
 		if (row > at) spans.push({ at, count: row - at });
 		at = row + 1;
 	}
 	if (at <= last) spans.push({ at, count: last - at + 1 });
 	return spans;
+}
+
+/** Excel shifts only visible rows of a mixed selection to the right of active filter criteria. */
+function filteredLeftBands(
+	sheet: Worksheet,
+	range: CellRange,
+	direction: Direction,
+): Band[] | undefined {
+	const filter = sheet.autoFilter;
+	if (
+		direction !== 'left' ||
+		!filter ||
+		range.start.row === range.end.row ||
+		range.start.row <= filter.range.start.row ||
+		range.end.row > filter.range.end.row
+	)
+		return undefined;
+	const columns = filter.columns?.filter(hasFilterCriteria);
+	if (
+		!columns?.length ||
+		columns.some(({ offset }) => filter.range.start.col + offset >= range.start.col)
+	)
+		return undefined;
+	const zone = bandZone(bandOf(range, direction).shift, { lo: range.start.row, hi: range.end.row });
+	if (
+		sheet.tables.some((table) => rangesIntersect(table.range, zone)) ||
+		sheet.pivotTables?.some((pivot) => rangesIntersect(pivot.location, zone))
+	)
+		return undefined;
+	const hidden: number[] = [];
+	for (const [row, info] of sheet.rowInfo) {
+		if (row < range.start.row || row > range.end.row || !info.hidden) continue;
+		if (!info.filteredOut) return undefined;
+		hidden.push(row);
+	}
+	const height = range.end.row - range.start.row + 1;
+	// If no selected rows are visible, Excel applies the explicit selection instead.
+	if (hidden.length === 0 || hidden.length === height) return undefined;
+	return visibleRowSpans(range.start.row, range.end.row, hidden).map(({ at, count }) => ({
+		lo: at,
+		hi: at + count - 1,
+	}));
 }
 
 function deleteFilteredHeaderRows(
@@ -181,6 +229,8 @@ export function bandShiftUnmerges(
 		return false;
 	if ((direction === 'right' || direction === 'left') && isWholeColumns(r)) return false;
 	const { shift, band: raw } = bandOf(r, direction);
+	const visible = filteredLeftBands(sheet, r, direction);
+	if (visible) return visible.some((band) => sheet.merges.some(tornByBand(shift, band)));
 	const band = widenBandForTables(sheet, shift, raw);
 	const torn = tornByBand(shift, band);
 	return sheet.merges.some(torn);
@@ -198,7 +248,8 @@ export function bandShiftAllowed(
 ): boolean {
 	const r = normalizeRange(range);
 	if ((direction === 'down' || direction === 'up') && isWholeRows(r)) return true;
-	const filtered = filteredHeaderDeleteSpans(sheet, r, direction);
+	const filtered =
+		filteredHeaderDeleteSpans(sheet, r, direction) ?? filteredLeftBands(sheet, r, direction);
 	if (filtered) return filtered.length <= MAX_FILTER_DELETE_SPANS;
 	if ((direction === 'right' || direction === 'left') && isWholeColumns(r)) return true;
 	const { shift, band } = bandOf(r, direction);
@@ -226,17 +277,51 @@ function shiftBand(ctx: EditContext, s: number, range: CellRange, direction: Dir
 			{ kind: 'shift', sheet: s, shift, band },
 			...(ctx.workbook.slicers ? [{ kind: 'meta' as const }] : []),
 		],
+		() => sweepingSlicers(ctx.workbook, () => applyBandShift(ctx, s, sheet, shift, band)),
+		{ sheet: s, ranges: [r], structural: true },
+	);
+}
+
+function applyBandShift(
+	ctx: EditContext,
+	s: number,
+	sheet: Worksheet,
+	shift: AxisShift,
+	band: Band,
+): void {
+	rebaseRulesForDeletion(sheet, shift, band);
+	const pristine = capturePristine(sheet, shift, band);
+	rewriteFormulas(ctx.workbook, (formula, formulaSheet) =>
+		shiftFormulaInBand(formula, formulaSheet, sheet.name, shift, band),
+	);
+	if (shiftSheetContent(sheet, shift, band, pristine)) removeFilterDatabaseName(ctx.workbook, s);
+}
+
+function deleteVisibleLeftBands(
+	ctx: EditContext,
+	s: number,
+	sheet: Worksheet,
+	range: CellRange,
+	bands: Band[],
+): void {
+	if (bands.length > MAX_FILTER_DELETE_SPANS)
+		throw new Error(
+			'Too many visible row groups to delete together. Select a smaller range and try again.',
+		);
+	const { shift } = bandOf(range, 'left');
+	ctx.run(
+		'Delete visible cells',
+		'structure',
+		[
+			{ kind: 'refs' },
+			{ kind: 'sheet', sheet: s },
+			...(ctx.workbook.slicers ? [{ kind: 'meta' as const }] : []),
+		],
 		() =>
 			sweepingSlicers(ctx.workbook, () => {
-				rebaseRulesForDeletion(sheet, shift, band);
-				const pristine = capturePristine(sheet, shift, band);
-				rewriteFormulas(ctx.workbook, (formula, formulaSheet) =>
-					shiftFormulaInBand(formula, formulaSheet, sheet.name, shift, band),
-				);
-				if (shiftSheetContent(sheet, shift, band, pristine))
-					removeFilterDatabaseName(ctx.workbook, s);
+				for (const band of bands) applyBandShift(ctx, s, sheet, shift, band);
 			}),
-		{ sheet: s, ranges: [r], structural: true },
+		{ sheet: s, ranges: [range], structural: true },
 	);
 }
 
@@ -275,7 +360,11 @@ export function deleteCellsShift(
 		const filtered = filteredHeaderDeleteSpans(sheet, r, direction);
 		if (filtered) return deleteFilteredHeaderRows(ctx, s, sheet, filtered);
 	}
-	if (direction === 'left' && isWholeColumns(r))
-		return deleteColumns(ctx, s, r.start.col, r.end.col - r.start.col + 1);
+	if (direction === 'left') {
+		if (isWholeColumns(r)) return deleteColumns(ctx, s, r.start.col, r.end.col - r.start.col + 1);
+		const sheet = sheetAt(ctx.workbook, s);
+		const bands = filteredLeftBands(sheet, r, direction);
+		if (bands) return deleteVisibleLeftBands(ctx, s, sheet, r, bands);
+	}
 	shiftBand(ctx, s, r, direction);
 }

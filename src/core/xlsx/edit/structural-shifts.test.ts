@@ -911,3 +911,52 @@ describe('multi-row Shift Up crossing an active worksheet filter header', () => 
 		expect(getCell(sheet, 1, 1)?.value).toBe('Header');
 	});
 });
+
+describe('Shift Left within an active worksheet filter body', () => {
+	it.each([
+		['C3:C5', [4, 6], ['d3', 'c4', 'd5'], [undefined, 'z4', undefined]],
+		['C4:C5', [4, 6], ['c3', 'c4', 'd5'], ['z3', 'z4', undefined]],
+		['C4', [4, 6], ['c3', 'd4', 'c5'], ['z3', undefined, 'z5']],
+		['C3:C5', [3, 4, 5, 6, 7], ['d3', 'd4', 'd5'], [undefined, undefined, undefined]],
+	] as const)('matches Excel for %s with hidden rows %j', async (area, hidden, cells, farCells) => {
+		const wb = createWorkbook({ sheets: ['Data', 'Totals'] });
+		const sheet = sheetOf(wb);
+		const values = hidden.length === 5 ? ['never'] : ['Keep'];
+		sheet.autoFilter = { range: R('B2:D7'), columns: [{ offset: 0, values }] };
+		for (let row = 2; row <= 7; row++) {
+			for (const [col, prefix] of [
+				[0, 'a'],
+				[2, 'c'],
+				[3, 'd'],
+				[26, 'z'],
+			] as const)
+				putCell(sheet, row - 1, col, { value: prefix + row });
+			const filteredOut = (hidden as readonly number[]).includes(row);
+			putCell(sheet, row - 1, 1, { value: row === 2 ? 'Key' : filteredOut ? 'Hide' : 'Keep' });
+			if (filteredOut) sheet.rowInfo.set(row - 1, { hidden: true, filteredOut: true });
+		}
+		const edit = createEditSession(wb);
+		edit.setCellInput(1, 0, 0, '=Data!D3+Data!D4+Data!D5');
+		edit.deleteCellsShift(0, R(area), 'left');
+		const result = sheetOf(await loadXlsx(await saveXlsx(wb)));
+		expect(result.autoFilter).toMatchObject({
+			range: R('B2:D7'),
+			columns: [{ offset: 0, values }],
+		});
+		expect([...result.rowInfo].filter(([, info]) => info.hidden).map(([row]) => row + 1)).toEqual(
+			hidden,
+		);
+		expect([2, 3, 4].map((row) => getCell(result, row, 2)?.value)).toEqual(cells);
+		expect([2, 3, 4].map((row) => getCell(result, row, 26)?.value)).toEqual(farCells);
+		if (area === 'C3:C5' && hidden.length === 2) {
+			expect(getCell(wb.sheets[1]!, 0, 0)?.formula).toBe('Data!C3+Data!D4+Data!C5');
+			edit.undo();
+			expect(getCell(sheet, 2, 2)?.value).toBe('c3');
+			expect(getCell(sheet, 4, 2)?.value).toBe('c5');
+			expect(getCell(wb.sheets[1]!, 0, 0)?.formula).toBe('Data!D3+Data!D4+Data!D5');
+			edit.redo();
+			expect(getCell(sheet, 4, 2)?.value).toBe('d5');
+			expect(getCell(wb.sheets[1]!, 0, 0)?.formula).toBe('Data!C3+Data!D4+Data!C5');
+		}
+	});
+});
