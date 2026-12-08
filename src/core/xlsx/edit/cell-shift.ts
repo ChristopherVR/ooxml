@@ -1,4 +1,5 @@
 import { type CellRange, normalizeRange } from '../address';
+import { hasFilterCriteria } from '../filter-menu';
 import type { Worksheet } from '../model';
 import { shiftFormulaInBand } from './band-formulas';
 import { assertInsertFits } from './insert-guard';
@@ -12,20 +13,24 @@ import { type Band, shiftSheetContent } from './shift-sheet';
 import { deleteColumns, deleteRows, insertColumns, insertRows } from './structure';
 import { sweepingSlicers } from '../slicer/kept';
 
-/** Whether a vertical band would shift only part of the sheet AutoFilter's header. */
-function cutsFilterHeader(sheet: Worksheet, shift: AxisShift, band: Band): boolean {
-	const filter = sheet.autoFilter?.range;
-	if (!filter || shift.axis !== 'row') return false;
+/** Whether a cell band is blocked by the worksheet AutoFilter. */
+function refusesFilterShift(sheet: Worksheet, shift: AxisShift, band: Band): boolean {
+	const filter = sheet.autoFilter;
+	if (!filter) return false;
+	// Excel refuses Insert Cells anywhere on the sheet while criteria are active,
+	// including when every row matches. Whole-axis inserts bypass this check.
+	if (shift.count > 0 && filter.columns?.some(hasFilterCriteria)) return true;
+	if (shift.axis !== 'row') return false;
 	// Inserting at or above the header, or deleting cells strictly above it, must move
 	// every filter column together. A delete touching the header follows a different rule.
-	const header = filter.start.row;
+	const header = filter.range.start.row;
 	const movesHeader = shift.count > 0 ? shift.at <= header : shift.at - shift.count <= header;
-	return movesHeader && crossesBand(shift, band)(filter);
+	return movesHeader && crossesBand(shift, band)(filter.range);
 }
 
-/** Tables and filter headers must stay intact; merged ranges may unmerge instead. */
+/** Enforces Excel's table and AutoFilter restrictions before mutating the sheet. */
 function assertBandIntact(sheet: Worksheet, shift: AxisShift, band: Band): void {
-	if (cutsFilterHeader(sheet, shift, band))
+	if (refusesFilterShift(sheet, shift, band))
 		throw new Error(
 			'Cannot shift cells: this would change a filtered range. Remove AutoFilters first.',
 		);
@@ -71,8 +76,8 @@ export function bandShiftUnmerges(
 
 /**
  * Whether Excel would carry out inserting or deleting the cells of `range` (it refuses when a
- * table the band reaches cannot move whole or a filter header would split). A host checks
- * this before it asks about unmerging.
+ * table the band reaches cannot move whole or the sheet AutoFilter blocks the shift). A host
+ * checks this before it asks about unmerging.
  */
 export function bandShiftAllowed(
 	sheet: Worksheet,
@@ -80,10 +85,12 @@ export function bandShiftAllowed(
 	direction: Direction,
 ): boolean {
 	const r = normalizeRange(range);
+	if ((direction === 'down' || direction === 'up') && isWholeRows(r)) return true;
+	if ((direction === 'right' || direction === 'left') && isWholeColumns(r)) return true;
 	const { shift, band } = bandOf(r, direction);
 	const widened = widenBandForTables(sheet, shift, band);
 	return (
-		!cutsFilterHeader(sheet, shift, widened) &&
+		!refusesFilterShift(sheet, shift, widened) &&
 		!sheet.tables.some((t) => tableReach(t, shift, widened) === 'refused')
 	);
 }
