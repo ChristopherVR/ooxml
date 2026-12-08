@@ -223,3 +223,9 @@ edge. The default OOXML export leaves it at its authored y = 135.75 pt. Separate
 controls moved a square-wrapped picture the same way, kept an unwrapped picture at its
 authored offset, and clamped a negative top-and-bottom offset to the top edge. The fixture
 proves wrap-cycle reflow, not complete Word PDF parity.
+
+The first screenshot isolates a separate wrap error even when it is the only picture and fits
+on the page. Its top is 89.25 pt. The fifth exact 15 pt line would occupy 75 to 90 pt, so Word
+moves it below the picture. The exporter now uses the exact line height for this wrap check
+instead of the font's natural height. The PDF test checks the fifth line's 92.25 pt offset
+from the fourth. The full document still needs the page-edge placement correction above.

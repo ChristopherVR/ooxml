@@ -5,6 +5,7 @@ import { loadDocx } from '../index';
 import type { TextMeasurer } from '../layout/index';
 import { pageLines } from '../pdf-import/lines';
 import { exportDocxPdf } from './index';
+import { anchoredPicture, picturePackage } from '../test-support/picture-package';
 
 const measurer: TextMeasurer = {
 	widthOf: (text) => text.length * 10,
@@ -43,4 +44,43 @@ it('keeps text and pictures on the right pages after a late wrap cycle (#847)', 
 		{ pictures: 1, lines: numbered('Third screenshot', 2) },
 		{ pictures: 1, lines: numbered('Alternating screenshot', 6) },
 	]);
+});
+
+it('wraps the full exact line box at an in-bounds picture edge (#847)', async () => {
+	const picture = anchoredPicture({
+		id: 1,
+		h: ['column', 0],
+		v: ['page', 89.25],
+		cx: 100 * 9525,
+		cy: 84 * 9525,
+		wrap: '<wp:wrapTopAndBottom/>',
+	});
+	const text = numbered('First screenshot', 5)
+		.map((line, index) => '<w:t>' + (index === 0 ? line.slice(1) : line) + '</w:t>')
+		.join('<w:br/>');
+	const bytes = await picturePackage(
+		'<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:lineRule="exact" w:line="300"/></w:pPr>' +
+			'<w:r><w:t>F</w:t></w:r>' +
+			picture +
+			'<w:r>' +
+			text +
+			'</w:r></w:p>',
+		'<w:pgSz w:w="7500" w:h="3750"/>' +
+			'<w:pgMar w:top="300" w:right="300" w:bottom="300" w:left="300" w:header="0" w:footer="0" w:gutter="0"/>',
+	);
+	const { model, media } = await loadDocx(bytes);
+	if (!media) throw new Error('fixture must contain its embedded picture');
+	const result = await exportDocxPdf(model, {
+		measurer: { ...measurer, lineHeightOf: () => 16 },
+		media,
+		taggedPdf: false,
+	});
+	const pdf = await openPdf(result.bytes);
+	expect(pdf.pageCount).toBe(1);
+	const page = await pdf.page(0);
+	const { lines } = pageLines(page.index, page.spans);
+	expect(lines.map((line) => line.text.trim())).toEqual(numbered('First screenshot', 5));
+	expect(page.images).toHaveLength(1);
+	// Desktop Word moves the fifth line below the picture, 92.25 pt after the fourth.
+	expect(Math.abs(lines[4]!.baseline - lines[3]!.baseline)).toBeCloseTo(92.25, 0);
 });

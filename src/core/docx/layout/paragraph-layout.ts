@@ -350,7 +350,12 @@ function measureParagraph(
 	let tagLiftPx = 0;
 	const naturalGuess = measurer.lineHeightOf(fonts[0] ?? fontOf({ text: '' }));
 	const gridPitch = paragraph.lineSpacingRule === 'exact' ? undefined : paragraph.gridLinePitchPx;
-	const guessHeight = gridPitch ? Math.ceil(naturalGuess / gridPitch) * gridPitch : naturalGuess;
+	const guessHeight =
+		paragraph.lineSpacingRule === 'exact' && paragraph.lineSpacingTwips !== undefined
+			? twipsToPx(paragraph.lineSpacingTwips)
+			: gridPitch
+				? Math.ceil(naturalGuess / gridPitch) * gridPitch
+				: naturalGuess;
 	const boxFor = (lineIndex: number) => {
 		if (!boxes[lineIndex]) {
 			let gap = 0;
