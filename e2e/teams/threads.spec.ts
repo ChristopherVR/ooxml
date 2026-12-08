@@ -194,3 +194,26 @@ test('search opens a different channel and focuses the matching post', async ({ 
 	await expect(match).toHaveAttribute('data-highlight', 'true');
 	await expect(search).toHaveValue('');
 });
+
+test('identifies followed file-only threads by their attachment name', async ({ page }) => {
+	await page.goto(`/?local=1&name=Ada&room=followed-files-${Date.now()}`);
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	await page.locator('teams-app').evaluate((element) => {
+		const client = (element as TeamsApp).client!;
+		const channel = client.getState().selectedChannelId;
+		for (const name of ['Budget.xlsx', 'Forecast.xlsx']) {
+			const post = client.workspace.chat.post(channel, { attachments: [{ name, kind: 'xlsx' }] })!;
+			client.followThread(channel, post.id, true);
+			client.workspace.chat.post(channel, { text: `Review ${name}`, replyTo: post.id });
+		}
+	});
+	await page.getByRole('button', { name: 'Followed threads', exact: true }).click();
+	const followed = page.getByRole('region', { name: 'Followed threads', exact: true });
+	await expect(followed.getByText('Budget.xlsx', { exact: true })).toBeVisible();
+	await followed
+		.getByRole('button', { name: 'Open thread in General: Forecast.xlsx', exact: true })
+		.click();
+	const thread = page.getByRole('complementary', { name: 'Thread', exact: true });
+	await expect(thread.getByText('Review Forecast.xlsx', { exact: true })).toBeVisible();
+	await expect(thread.getByText('Review Budget.xlsx', { exact: true })).toHaveCount(0);
+});

@@ -11,6 +11,8 @@ export function followedThreads(
 	i18n: TeamsI18n = teamsI18n(),
 ) {
 	const { t, tn } = i18n;
+	const preview = ({ root }: FollowedThread) =>
+		root.text || root.attachments[0]?.name || t('followed.sharedFile');
 	const threads = state.followedThreads.filter((thread) => !unreadOnly || thread.unread > 0);
 	return html`<section class="followed-threads" aria-label=${t('followed.title')}>
 		<h1>${t('followed.title')}</h1>
@@ -53,13 +55,11 @@ export function followedThreads(
 										@click=${() => open(thread)}
 										aria-label=${t('followed.open', {
 											channel: thread.channelName,
-											text: thread.root.deleted ? t('followed.deletedMessage') : thread.root.text,
+											text: thread.root.deleted ? t('followed.deletedMessage') : preview(thread),
 										})}
 									>
 										<strong># ${thread.channelName}</strong
-										><span
-											>${thread.root.deleted ? t('chat.deleted') : thread.root.text || t('followed.sharedFile')}</span
-										>
+										><span>${thread.root.deleted ? t('chat.deleted') : preview(thread)}</span>
 										<small
 											>${tn('chat.replies', thread.replyCount)} ·
 											${new Date(thread.updatedAt).toLocaleString(i18n.intl)}</small

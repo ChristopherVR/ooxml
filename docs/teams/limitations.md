@@ -19,6 +19,7 @@ parity. It implements:
   recognised by name.
 
 Selecting a message search result opens its conversation and focuses the matching post or reply.
+In Followed threads, a post without text is identified by its first attachment's filename.
 
 It does **not** implement recording, background blur, live captions, push or email notifications
 (notifications work only while the app is open), invitations outside the workspace or RSVP.
