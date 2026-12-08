@@ -2,6 +2,12 @@ import { layoutDocument } from './layout';
 import { hasFramedTableRows } from './adapt-table-floating';
 import { SectionFlow } from './section-flow';
 import { positionFloats } from './position-floats';
+import {
+	FloatAnchorMigrations,
+	fixedPictureReservation,
+	boundedAnchorPages,
+	applyAnchorReservation,
+} from './float-anchor-reservation';
 import { FLOAT_WRAP_NOTE } from './floats';
 import {
 	firstChangedExclusionPage,
@@ -324,11 +330,11 @@ function layoutGeneralSection(
 ): SectionSnapshot {
 	const startPage = pages.length;
 	const prefixPages = pages.slice();
-	const runOnePass = (exclusions?: ReadonlyMap<number, Exclusion[]>) => {
+	const runOnePass = (exclusions?: ReadonlyMap<number, Exclusion[]>, plannedSection = section) => {
 		const passPages = prefixPages.slice();
 		const notes = new Set<string>();
 		const flow = new SectionFlow(
-			section,
+			plannedSection,
 			passPages,
 			measurer,
 			(message) => notes.add(message),
@@ -358,6 +364,7 @@ function layoutGeneralSection(
 		let verifyingLastMigration = false;
 		let verifyFloatCycle: ReturnType<typeof verifyResolvedFloatCycle>;
 		let beforeReconciliation: ReturnType<typeof runOnePass> | undefined;
+		let migrations: FloatAnchorMigrations | undefined;
 		for (let pass = 0; body.size && pass < passes; pass++) {
 			const changed = firstChangedExclusionPage(prev, body);
 			if (changed === Infinity) break;
@@ -366,6 +373,7 @@ function layoutGeneralSection(
 			notes = nextPass.notes;
 			positionFloats(singleInput, sectionPages, undefined, flowedWraps);
 			const nextBody = wrapExclusions(sectionPages, flowedWraps);
+			migrations?.observe(body, nextBody);
 			if (verifyFloatCycle) {
 				if (verifyFloatCycle(nextBody)) beforeReconciliation = undefined;
 				break;
@@ -391,6 +399,15 @@ function layoutGeneralSection(
 				if (moved && !beforeReconciliation) {
 					beforeReconciliation = nextPass;
 					passes += FLOAT_PAGE_RECONCILIATION_PASSES;
+					if (
+						!input.storyWrap &&
+						!section.blocks.some(
+							(block) => block.kind === 'table' || (block.kind === 'paragraph' && block.textFrame),
+						)
+					) {
+						migrations = new FloatAnchorMigrations();
+						migrations.observe(body, nextBody);
+					}
 				} else if (moved === 1 && verifyResolvedFloatCycle(body, nextBody)) {
 					verifyingLastMigration = true;
 					passes++;
@@ -398,7 +415,34 @@ function layoutGeneralSection(
 				body = nextBody;
 			}
 		}
-		if (beforeReconciliation) ({ sectionPages, notes } = beforeReconciliation);
+		if (beforeReconciliation) {
+			const plan = migrations?.plan([section]);
+			if (plan) {
+				const planned = applyAnchorReservation(section, plan.paragraph);
+				const input = { sections: [planned] };
+				let replay = runOnePass(undefined, planned);
+				positionFloats(input, replay.sectionPages, undefined, flowedWraps);
+				let body = wrapExclusions(replay.sectionPages, flowedWraps);
+				for (let pass = 0; body.size && pass < 3; pass++) {
+					replay = runOnePass(body, planned);
+					positionFloats(input, replay.sectionPages, undefined, flowedWraps);
+					const actual = wrapExclusions(replay.sectionPages, flowedWraps);
+					if (fixedPictureReservation(body, actual)) {
+						if (
+							boundedAnchorPages(
+								beforeReconciliation.sectionPages,
+								replay.sectionPages,
+								plan.firstPage,
+							)
+						)
+							beforeReconciliation = replay;
+						break;
+					}
+					body = actual;
+				}
+			}
+			({ sectionPages, notes } = beforeReconciliation);
+		}
 		if (pictures) notes.add(FLOAT_WRAP_NOTE);
 	}
 	for (let i = 0; i < sectionPages.length; i++) pages.push(sectionPages[i]!);

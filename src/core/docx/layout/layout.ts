@@ -7,6 +7,12 @@ import { layoutSections } from './page-flow';
 import { FLOAT_WRAP_NOTE } from './floats';
 import { positionFloats } from './position-floats';
 import {
+	FloatAnchorMigrations,
+	fixedPictureReservation,
+	boundedAnchorPages,
+	applyAnchorReservation,
+} from './float-anchor-reservation';
+import {
 	firstChangedExclusionPage,
 	countFloatExclusionsMovedPage,
 	FLOAT_PAGE_RECONCILIATION_PASSES,
@@ -49,6 +55,14 @@ function callMeasurer(measurer: TextMeasurer): TextMeasurer {
 
 /** Paginates an engine-native `LayoutDocumentInput` (bypasses the DocumentModel adapter). */
 export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasurer): LayoutResult {
+	return layoutDocumentWithAnchors(input, measurer);
+}
+
+function layoutDocumentWithAnchors(
+	input: LayoutDocumentInput,
+	measurer: TextMeasurer,
+	acceptFixedReservation?: () => void,
+): LayoutResult {
 	const tables = input.sections.some((section) =>
 		section.blocks.some(
 			(block) => block.kind === 'table' && (block.floating || hasFramedTableRows(block)),
@@ -98,6 +112,7 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 	let beforeReconciliation:
 		| { result: LayoutResult; story: StoryExclusions | undefined }
 		| undefined;
+	let migrations: FloatAnchorMigrations | undefined;
 	for (let pass = 0; exclusions.size && pass < passes; pass++) {
 		const beforePage = firstChangedExclusionPage(prevExclusions, exclusions);
 		const nextEndPages: number[] = [];
@@ -126,6 +141,16 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 		body = wrapExclusions(result.pages, flowedWraps);
 		story = input.storyWrap?.(result.pages);
 		const next = combinedExclusions(result.pages, body, story);
+		migrations?.observe(laidOutBody, body);
+		if (acceptFixedReservation) {
+			if (fixedPictureReservation(exclusions, next)) {
+				acceptFixedReservation();
+				break;
+			}
+			prevExclusions = exclusions;
+			exclusions = next;
+			continue;
+		}
 		if (verifyFloatCycle) {
 			if (verifyFloatCycle(next)) beforeReconciliation = undefined;
 			break;
@@ -158,6 +183,10 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 				story,
 			};
 			passes += FLOAT_PAGE_RECONCILIATION_PASSES;
+			if (!acceptFixedReservation && !input.storyWrap && !frames && !tables) {
+				migrations = new FloatAnchorMigrations();
+				migrations.observe(laidOutBody, body);
+			}
 		} else if (moved === 1 && verifyResolvedFloatCycle(exclusions, next)) {
 			// All but one picture stayed on its page. Spend one last pass only to
 			// prove an exact wrap-map match; otherwise restore the original layout.
@@ -167,7 +196,24 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 		prevExclusions = exclusions;
 		exclusions = next;
 	}
-	if (beforeReconciliation) ({ result, story } = beforeReconciliation);
+	if (beforeReconciliation) {
+		const plan = migrations?.plan(input.sections);
+		if (plan) {
+			const sections = input.sections.map((section, index) =>
+				index === plan.section ? applyAnchorReservation(section, plan.paragraph) : section,
+			);
+			let verified = false;
+			const retry = layoutDocumentWithAnchors({ ...input, sections }, activeMeasurer, () => {
+				verified = true;
+			});
+			if (
+				verified &&
+				boundedAnchorPages(beforeReconciliation.result.pages, retry.pages, plan.firstPage)
+			)
+				return retry;
+		}
+		({ result, story } = beforeReconciliation);
+	}
 	const notes =
 		pictures || result.pages.some((page) => story?.(result.pages, page).length)
 			? [...result.approximations, FLOAT_WRAP_NOTE]

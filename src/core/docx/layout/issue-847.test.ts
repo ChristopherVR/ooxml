@@ -265,3 +265,112 @@ describe('page migrations during picture wrap reconciliation (#847)', () => {
 		expect(pages[9]?.floats?.map((float) => float.blockId)).toEqual(['final-example']);
 	});
 });
+
+function exhausted(first: boolean, preamble = false): LayoutDocumentInput {
+	const rows: [string, number, number?, number?][] = first
+		? [
+				['f0', 1, 70, 66],
+				['f1', 5, 178, 136],
+				['f2', 5, 94, 112],
+				['f3', 5, 90, 144],
+				['f4', 3, 196, 46],
+				['f5', 5, 112, 52],
+				['f6', 3, 148, 122],
+				['f7', 1, 68, 78],
+				['f8', 5, 126, 42],
+				['f9', 1, 96, 98],
+				['f10', 3, 70, 82],
+				['f11', 3, 156, 138],
+			]
+		: [
+				['f0', 1, 104, 120],
+				['f1', 3, 160, 40],
+				['f2', 1, 184, 52],
+				['f3', 5, 90, 74],
+				['p4', 1],
+				['f5', 5, 164, 134],
+				['f6', 5, 66, 120],
+				['f7', 5, 38, 68],
+				['f8', 1, 194, 84],
+				['p9', 5],
+				['f10', 5, 30, 58],
+				['f11', 5, 166, 40],
+				['f12', 5, 110, 128],
+				['p13', 3],
+			];
+	const blocks = rows.map(([id, lines, y, h]) => ({
+		...(y === undefined || h === undefined ? paragraph(id, lines) : marginFigure(id, lines, y, h)),
+		pageBreakBefore: id !== (first ? 'f9' : 'f6'),
+	}));
+	return {
+		sections: preamble
+			? [
+					{ page, blocks: [paragraph('preamble', 2)] },
+					{ page, blocks, break: 'nextPage' },
+				]
+			: [{ page, blocks }],
+	};
+}
+
+function crossings({ pages }: ReturnType<typeof layoutDocument>): number {
+	let count = 0;
+	for (const page of pages)
+		for (const column of page.columns)
+			for (const block of column.blocks)
+				if (block.kind === 'paragraph')
+					for (const line of block.lines) {
+						const top = page.marginTopPx + block.yPx + line.yPx;
+						if (
+							line.fragments.some((f) => f.text.trim()) &&
+							page.floats?.some(
+								(float) =>
+									float.wrap === 'topAndBottom' &&
+									top < float.yPx + float.heightPx - 1e-6 &&
+									top + line.heightPx > float.yPx + 1e-6,
+							)
+						)
+							count++;
+					}
+	return count;
+}
+
+it.each([
+	{ first: true, anchor: 'f9', pages: 15 },
+	{ first: false, anchor: 'f6', pages: 17 },
+])(
+	'reserves a fresh page for the one oscillating picture ($anchor)',
+	({ first, anchor, pages }) => {
+		const input = exhausted(first, true);
+		const section = input.sections[1]!;
+		const getAnchor = () => section.blocks.find((block) => block.id === anchor);
+		const assertPlacement = (result: ReturnType<typeof layoutDocument>) => {
+			expect(result.pages).toHaveLength(pages);
+			expect(crossings(result)).toBe(0);
+			const photo = result.pages.find((page) =>
+				page.floats?.some((float) => float.blockId === anchor),
+			);
+			const text = result.pages.find((page) =>
+				page.columns.some((column) => column.blocks.some((block) => block.blockId === anchor)),
+			);
+			expect(photo).toBeDefined();
+			expect(photo).toBe(text);
+		};
+		const full = layoutDocument(input, measurer);
+		assertPlacement(full);
+		expect(getAnchor()).toMatchObject({ pageBreakBefore: false });
+
+		const memory: IncrementalMemory = {};
+		const initial = layoutDocumentIncremental(input, measurer, memory);
+		assertPlacement(initial);
+		expect(getAnchor()).toMatchObject({ pageBreakBefore: false });
+
+		const preamble = initial.pages[0];
+		const start = section.blocks[0];
+		if (start?.kind !== 'paragraph') throw new Error('Missing opening paragraph');
+		section.blocks = [{ ...start, runs: [{ text: 'edit' }] }, ...section.blocks.slice(1)];
+		const edited = layoutDocumentIncremental(input, measurer, memory);
+		assertPlacement(edited);
+		expect(edited.pages[0]).toBe(preamble);
+		expect(getAnchor()).toMatchObject({ pageBreakBefore: false });
+	},
+);
