@@ -8,7 +8,13 @@ import type { AxisShift } from './range-math';
 import { capturePristine } from './band-rule-anchors';
 import { rewriteFormulas } from './shift-formulas';
 import { rebaseRulesForDeletion } from './shift-rule-anchors';
-import { crossesBand, tableReach, tornByBand, widenBandForTables } from './band-guards';
+import {
+	crossesBand,
+	insertsRightWithinFilterColumns,
+	tableReach,
+	tornByBand,
+	widenBandForTables,
+} from './band-guards';
 import { type Band, shiftSheetContent } from './shift-sheet';
 import { deleteColumns, deleteRows, insertColumns, insertRows } from './structure';
 import { sweepingSlicers } from '../slicer/kept';
@@ -20,7 +26,10 @@ function refusesFilterShift(sheet: Worksheet, shift: AxisShift, band: Band): boo
 	// Excel refuses Insert Cells anywhere on the sheet while criteria are active,
 	// including when every row matches. Whole-axis inserts bypass this check.
 	if (shift.count > 0 && filter.columns?.some(hasFilterCriteria)) return true;
-	if (shift.axis !== 'row') return false;
+	if (shift.axis === 'col')
+		return (
+			band.lo === filter.range.start.row && insertsRightWithinFilterColumns(shift, filter.range)
+		);
 	// Inserting at or above the header, or deleting cells strictly above it, must move
 	// every filter column together. A delete touching the header follows a different rule.
 	const header = filter.range.start.row;

@@ -41,6 +41,16 @@ export function crossesBand(shift: AxisShift, band: Band): (range: CellRange) =>
 		(range.start[other] < band.lo || range.end[other] > band.hi);
 }
 
+/** Whether Shift right begins after the first filter column and inside the remaining ones. */
+export function insertsRightWithinFilterColumns(shift: AxisShift, range: CellRange): boolean {
+	return (
+		shift.axis === 'col' &&
+		shift.count > 0 &&
+		shift.at > range.start.col &&
+		shift.at <= range.end.col
+	);
+}
+
 /** How a band shift treats a table it reaches. */
 export type TableReach = 'clear' | 'whole' | 'inside' | 'refused';
 

@@ -155,3 +155,39 @@ describe('Delete cells shifted left on a worksheet with active AutoFilter criter
 		},
 	);
 });
+
+describe('Insert cells shifted right on a worksheet with filter arrows only', () => {
+	// Native Excel refuses a selection anchored on the header that starts inside
+	// the filter, but accepts the identical cells shifted from above or below it.
+	it.each(['C2', 'C2:C9', 'D2:D4'])(
+		'refuses a right insert from the header at %s',
+		async (address) => {
+			const { workbook, session, sheet } = workbookWithFilter();
+			session.setAutoFilter(0, range('B2:D9'));
+			const selection = range(address);
+			const before = await saveXlsx(workbook);
+			expect(bandShiftAllowed(sheet, selection, 'right')).toBe(false);
+			expect(() => session.insertCellsShift(0, selection, 'right')).toThrow(/filtered range/i);
+			expect(await saveXlsx(workbook)).toEqual(before);
+		},
+	);
+
+	it.each([
+		['C1:C9', 'D2', 203],
+		['C3:C9', 'D3', 303],
+		['D1:D9', 'E2', 204],
+		['E2:E9', 'F2', 205],
+	] as const)('keeps the filter range while inserting %s', async (address, moved, want) => {
+		const { workbook, session, sheet } = workbookWithFilter();
+		const filter = range('B2:D9');
+		const selection = range(address);
+		session.setAutoFilter(0, filter);
+		expect(bandShiftAllowed(sheet, selection, 'right')).toBe(true);
+		session.insertCellsShift(0, selection, 'right');
+		const saved = (await loadXlsx(await saveXlsx(workbook))).sheets[0];
+		if (!saved) throw new Error('No sheet');
+		const { row, col } = range(moved).start;
+		expect(getCell(saved, row, col)?.value).toBe(want);
+		expect(saved.autoFilter?.range).toEqual(filter);
+	});
+});

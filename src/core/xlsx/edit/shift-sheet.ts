@@ -25,7 +25,7 @@ import {
 	splitRangeInBand,
 } from './range-math';
 import { shiftSortStates } from './shift-sort-states';
-import { tornByBand } from './band-guards';
+import { insertsRightWithinFilterColumns, tornByBand } from './band-guards';
 import {
 	type PristineRules,
 	needsPerRange,
@@ -152,9 +152,12 @@ export function shiftSheetContent(
 			band.hi >= old.start.row &&
 			shift.at <= old.start.col &&
 			shift.at - shift.count > old.end.col;
+		// Shift right inside an arrows-only filter leaves its range and arrow columns in place.
 		const keepsFilter =
-			deletesLeft &&
-			(shift.at - shift.count > old.start.col || sheet.autoFilter.columns?.some(hasFilterCriteria));
+			(band && insertsRightWithinFilterColumns(shift, old)) ||
+			(deletesLeft &&
+				(shift.at - shift.count > old.start.col ||
+					sheet.autoFilter.columns?.some(hasFilterCriteria)));
 		const range = removesHeader ? undefined : keepsFilter ? old : moveRange(old);
 		if (!range) {
 			delete sheet.autoFilter;
