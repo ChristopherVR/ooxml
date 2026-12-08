@@ -103,6 +103,18 @@ const ADDITIONAL_WORD_STYLES = [
 	['Table of Authorities', 'TableofAuthorities', 'paragraph'],
 	['TOA Heading', 'TOAHeading', 'paragraph'],
 	['Table of Figures', 'TableofFigures', 'paragraph'],
+	['Balloon Text', 'BalloonText', 'paragraph'],
+	['Bibliography', 'Bibliography', 'paragraph'],
+	['Block Text', 'BlockText', 'paragraph'],
+	['Closing', 'Closing', 'paragraph'],
+	['Comment Reference', 'CommentReference', 'character'],
+	['Comment Text', 'CommentText', 'paragraph'],
+	['Document Map', 'DocumentMap', 'paragraph'],
+	['E-mail Signature', 'E-mailSignature', 'paragraph'],
+	['Line Number', 'LineNumber', 'character'],
+	['Page Number', 'PageNumber', 'character'],
+	['Plain Text', 'PlainText', 'paragraph'],
+	['Salutation', 'Salutation', 'paragraph'],
 ] as const;
 
 it.each(ADDITIONAL_WORD_STYLES)(
@@ -172,4 +184,17 @@ it('preserves Word’s hidden next style and its automatic redefine flag when ap
 	const index = xml.match(/<w:style [^>]*w:styleId="Index1"[^>]*>[^]*?<\/w:style>/)?.[0];
 	expect(index).toContain('<w:autoRedefine/>');
 	expect(index).toMatch(/<w:semiHidden(?: w:val="1")?\/>/);
+});
+
+it('uses the serialized annotation names in Word latent settings', async () => {
+	const { model } = await opened(NORMAL);
+	const ids = latentStyleChoices(model, undefined).map((choice) => choice.id);
+	expect(ids).not.toContain('CommentText');
+	expect(ids).not.toContain('CommentReference');
+	const installed = stylesForApply(model, undefined, 'CommentText');
+	expect(installed?.paragraphStyles?.styles.CommentText).toMatchObject({
+		name: 'annotation text',
+		unhideWhenUsed: true,
+	});
+	expect(installed?.characterStyles?.styles.CommentTextChar?.linkedStyle).toBe('CommentText');
 });

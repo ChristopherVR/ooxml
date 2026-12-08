@@ -24,11 +24,19 @@ const stylesXml = async (file) =>
 
 const blank = styles(await stylesXml('blank.docx'));
 const table = {};
+// Capture filenames slug spaces, but E-mail keeps its hyphen in Word's UI name.
+const filenameNames = new Map([['E-mail-Signature', 'E-mail Signature']]);
+// Word's UI and its serialized style names differ for annotation styles.
+const xmlNames = new Map([
+	['Comment Text', 'annotation text'],
+	['Comment Reference', 'annotation reference'],
+]);
 for (const file of readdirSync(folder).filter((f) => f.endsWith('.docx') && f !== 'blank.docx')) {
-	const name = file.replace(/\.docx$/, '').replace(/-/g, ' ');
+	const stem = file.replace(/\.docx$/, '');
+	const name = filenameNames.get(stem) ?? stem.replace(/-/g, ' ');
+	const xmlName = (xmlNames.get(name) ?? name).toLowerCase();
 	const added = [...styles(await stylesXml(file))].filter(([id]) => !blank.has(id));
-	const own = added.find(([, xml]) => xml.includes(`<w:name w:val="${name.toLowerCase()}"/>`) ||
-		xml.includes(`<w:name w:val="${name}"/>`));
+	const own = added.find(([, xml]) => /<w:name w:val="([^"]+)"/.exec(xml)?.[1].toLowerCase() === xmlName);
 	if (!own) throw new Error(`No definition of ${name} in ${file}`);
 	table[name] = { id: own[0], xml: added.map(([, xml]) => xml) };
 }
