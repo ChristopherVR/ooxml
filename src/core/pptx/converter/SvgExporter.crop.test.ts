@@ -194,6 +194,33 @@ describe('SVG picture source crop', () => {
 		},
 	);
 
+	it.each([
+		[{ tileScaleX: 2 }, 6, 1],
+		[{ tileScaleY: 2 }, 3, 2],
+	] as const)(
+		'defaults omitted tile settings for %j',
+		(backgroundImageProperties, width, height) => {
+			const png = encodePng(3, 1, Uint8Array.of(255, 0, 0, 0, 255, 0, 0, 0, 255));
+			const svg = SvgExporter.exportSlide(
+				{
+					id: 'slide1',
+					rId: 'rId1',
+					slideNumber: 1,
+					elements: [],
+					backgroundImage: `data:image/png;base64,${Buffer.from(png).toString('base64')}`,
+					backgroundImageProperties,
+				},
+				200,
+				100,
+			);
+
+			expect(svg).toContain(
+				`x="0" y="0" width="${width}" height="${height}" patternUnits="userSpaceOnUse"`,
+			);
+			expect(svg.match(/<use /gu)).toHaveLength(1);
+		},
+	);
+
 	it.each([false, true])(
 		'repeats and mirrors a picture background through the CLI (cropped: %s)',
 		async (crop) => {

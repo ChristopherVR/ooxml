@@ -37,12 +37,12 @@ export function svgBackgroundTilePattern(
 	if (!raster) return undefined;
 
 	const cell = pictureTileGeometry(frame, raster, {
-		scaleX: frame.tileScaleX,
-		scaleY: frame.tileScaleY,
+		...(frame.tileScaleX !== undefined && { scaleX: frame.tileScaleX }),
+		...(frame.tileScaleY !== undefined && { scaleY: frame.tileScaleY }),
 		offsetXEmu: (frame.tileOffsetX ?? 0) * EMU_PER_PIXEL,
 		offsetYEmu: (frame.tileOffsetY ?? 0) * EMU_PER_PIXEL,
-		alignment: frame.tileAlignment,
-		flip: frame.tileFlip,
+		...(frame.tileAlignment !== undefined && { alignment: frame.tileAlignment }),
+		...(frame.tileFlip !== undefined && { flip: frame.tileFlip }),
 	});
 	if (!cell) return undefined;
 	const { width, height, x, y, columns, rows } = cell;
