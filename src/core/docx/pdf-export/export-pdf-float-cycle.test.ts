@@ -1,9 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
 import { loadDocx } from '../index';
 import type { TextMeasurer } from '../layout/index';
 import { pageLines } from '../pdf-import/lines';
-import { cyclicPictureDocument } from './__fixtures__/float-wrap-cycle';
 import { exportDocxPdf } from './index';
 
 const measurer: TextMeasurer = {
@@ -15,7 +15,11 @@ const numbered = (label: string, count: number) =>
 	Array.from({ length: count }, (_, index) => label + ' ' + (index + 1));
 
 it('keeps text and pictures on the right pages after a late wrap cycle (#847)', async () => {
-	const { model, media } = await loadDocx(await cyclicPictureDocument());
+	const fixture = new URL(
+		'../layout/fixtures/word-layout-reports/issue-847-float-wrap-cycle.docx',
+		import.meta.url,
+	);
+	const { model, media } = await loadDocx(new Uint8Array(readFileSync(fixture)));
 	if (!media) throw new Error('fixture must contain its embedded picture');
 	const { bytes } = await exportDocxPdf(model, { measurer, media, taggedPdf: false });
 	const pdf = await openPdf(bytes);

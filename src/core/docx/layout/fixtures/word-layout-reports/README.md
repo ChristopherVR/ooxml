@@ -207,3 +207,10 @@ blank paragraph between Side B and Box C so Box C's anchor paragraph itself enco
 blocked line. Both are synthetic, not reporter uploads. Word 16 build 16.0.20625 exported both
 with `ExportAsFixedFormat`. The test compares the seven searchable text origins against those
 PDFs, including the unshifted Box C anchor in the shortened case and the following paragraph.
+
+
+`issue-847-float-wrap-cycle.docx` is an independently generated example, not the original
+reporter's file. It has five top-and-bottom wrapped images with page-relative anchors and
+numbered instructions. The PDF regression compares which page each instruction and image
+lands on. To regenerate it, call `cyclicPictureDocument()` from
+`src/core/docx/pdf-export/__fixtures__/float-wrap-cycle.ts` and save the returned bytes.
