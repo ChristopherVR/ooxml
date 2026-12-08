@@ -1,6 +1,7 @@
 import type { Block, HeaderFooterContent, HeaderFooterSlots, SectionProperties } from '../model';
 import type { CompareContext } from './context';
 import { compareStory } from './story';
+import { compareStoryTextBoxes } from './text-boxes';
 import { isAtomicRun } from './tokens';
 
 const KINDS = ['headers', 'footers'] as const;
@@ -74,6 +75,8 @@ export function compareHeadersAndFooters(
 	partNames: () => ReadonlySet<string> | undefined,
 	originalPartNames: () => ReadonlySet<string> | undefined,
 	bothEven: boolean,
+	unmatchedOriginalStories: ReadonlySet<string>,
+	unmatchedRevisedStories: ReadonlySet<string>,
 ): { sections: SectionProperties[] | undefined; complete: boolean } {
 	const before = original ?? [];
 	const after = revised ?? [];
@@ -220,10 +223,27 @@ export function compareHeadersAndFooters(
 			complete = false;
 			continue;
 		}
-		compared.set(
-			partName,
-			compareStory(first.original?.blocks ?? emptyStory(context), first.revised.blocks, context),
-		);
+		if (
+			unmatchedRevisedStories.has(partName) ||
+			groups.some(
+				({ original }) => !!original?.partName && unmatchedOriginalStories.has(original.partName),
+			)
+		) {
+			complete = false;
+			context.warn(
+				'A header or footer with different text in its drawing compatibility fallback was kept as revised.',
+			);
+			continue;
+		}
+		const originalBlocks = first.original?.blocks ?? emptyStory(context);
+		const revisedBlocks = first.revised.blocks;
+		const onlyUse = first.uses.length === 1 ? first.uses[0] : undefined;
+		const directOriginal = onlyUse && before[onlyUse.index]?.[onlyUse.kind]?.[onlyUse.slot];
+		const boxes =
+			groups.length === 1 && directOriginal && directOriginal === first.original
+				? compareStoryTextBoxes(originalBlocks, revisedBlocks, context, compareStory)
+				: { original: originalBlocks, revised: revisedBlocks };
+		compared.set(partName, compareStory(boxes.original, boxes.revised, context));
 		for (const pair of groups.slice(1)) {
 			const fresh = nextStoryName(kind);
 			if (!fresh || !pair.original) {

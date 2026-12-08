@@ -1,7 +1,10 @@
 import { indexZipArchive } from '../../opc/zip-archive';
+import { openZip } from '../../opc/zip-limits';
 import type { Block, DocumentModel } from '../model';
 import { documentBlockLists, mapDocumentRevisionParagraphs } from '../document-paragraphs';
 import { loadDocx } from '../parse';
+import { hasUnmatchedTextBoxFallback } from '../patch-text-box-blocks';
+import { parseXml } from '../xml';
 import {
 	acceptAllRevisions,
 	acceptRevision,
@@ -23,6 +26,32 @@ import {
 	type CompareDocumentsOptions,
 	type CompareDocumentsResult,
 } from './types';
+
+async function unmatchedHeaderFooters(
+	bytes: Uint8Array,
+	model: DocumentModel,
+): Promise<Set<string>> {
+	const parts = new Set<string>();
+	for (const section of model.sections ?? [])
+		for (const slots of [section.headers, section.footers])
+			for (const story of [slots?.default, slots?.first, slots?.even])
+				if (
+					story?.partName &&
+					story.blocks.some(
+						(block) =>
+							block.type === 'paragraph' && block.runs.some((run) => run.image?.textBoxContent),
+					)
+				)
+					parts.add(story.partName);
+	const unmatched = new Set<string>();
+	if (!parts.size) return unmatched;
+	const archive = await openZip(bytes);
+	for (const part of parts) {
+		const xml = await archive.file(part)?.async('string');
+		if (!xml || hasUnmatchedTextBoxFallback(parseXml(xml))) unmatched.add(part);
+	}
+	return unmatched;
+}
 
 /** Keeps a paragraph break whose tracked mark cannot be resolved (the end of a story). */
 function keepMark(model: DocumentModel, id: string): DocumentModel {
@@ -116,6 +145,10 @@ export async function compareDocuments(
 	const revisedPartNames = archivePartNames(revised);
 	const originalPartNames = archivePartNames(original);
 	const before = notes.normalized;
+	const [unmatchedOriginalStories, unmatchedRevisedStories] = await Promise.all([
+		unmatchedHeaderFooters(toBytes(original), before),
+		unmatchedHeaderFooters(toBytes(revised), after),
+	]);
 	const originalTextBoxCount = countTextBoxes(before);
 	const revisedTextBoxCount = countTextBoxes(after);
 	const commonComments = await prepareCommonComments(
@@ -174,6 +207,8 @@ export async function compareDocuments(
 			revisedPartNames,
 			originalPartNames,
 			Boolean(before.evenAndOddHeaders && after.evenAndOddHeaders),
+			unmatchedOriginalStories,
+			unmatchedRevisedStories,
 		);
 		const sections = compareSections(before.sections, stories, blocks, context);
 		if (before.evenAndOddHeaders !== after.evenAndOddHeaders) context.omitted.add('sections');

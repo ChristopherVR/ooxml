@@ -1,3 +1,4 @@
+import { twips } from '../index';
 import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import { createDocument, type DocumentModel } from '../model';
@@ -7,30 +8,32 @@ import { acceptAllRevisions, listRevisions, rejectAllRevisions } from '../revisi
 import { COMPARE_OPTIONS, texts } from '../test-support/compare-docs';
 import { compareDocuments } from './compare';
 
+function boxParagraph(text: string, id = 'outer'): DocumentModel['blocks'][number] {
+	return {
+		type: 'paragraph',
+		id,
+		runs: [
+			{ text: 'Label' },
+			{
+				text: '',
+				image: {
+					relId: '',
+					partName: '',
+					contentType: 'application/octet-stream',
+					widthPx: 192,
+					heightPx: 96,
+					textBoxEditable: true,
+					textBoxText: [text],
+					textBoxContent: { blocks: [{ type: 'paragraph', id: id + '-story', runs: [{ text }] }] },
+				},
+			},
+		],
+	};
+}
+
 function fixture(text: string) {
 	const model = createDocument();
-	model.blocks = [
-		{
-			type: 'paragraph',
-			id: 'outer',
-			runs: [
-				{ text: 'Label' },
-				{
-					text: '',
-					image: {
-						relId: '',
-						partName: '',
-						contentType: 'application/octet-stream',
-						widthPx: 192,
-						heightPx: 96,
-						textBoxEditable: true,
-						textBoxText: [text],
-						textBoxContent: { blocks: [{ type: 'paragraph', id: 'story', runs: [{ text }] }] },
-					},
-				},
-			],
-		},
-	];
+	model.blocks = [boxParagraph(text)];
 	return saveDocx(model);
 }
 
@@ -191,4 +194,131 @@ it('does not guess which repeated table row owns the text box', async () => {
 	);
 	expect(result.notCompared).toContain('textBoxes');
 	expect(listRevisions(result.model)).toEqual([]);
+});
+
+async function withStoryTextBoxes(text: string, differingFallback = false) {
+	const model = createDocument();
+	model.blocks = [{ type: 'paragraph', id: 'body', runs: [{ text: 'Unaffected main body' }] }];
+	model.sections = [
+		{
+			endsAtBlockId: 'body',
+			type: 'nextPage',
+			pageWidthTwips: twips(12240),
+			pageHeightTwips: twips(15840),
+			orientation: 'portrait',
+			marginTopTwips: twips(1440),
+			marginRightTwips: twips(1440),
+			marginBottomTwips: twips(1440),
+			marginLeftTwips: twips(1440),
+			columns: { count: 1, equalWidth: true },
+			headers: {
+				default: {
+					partName: 'word/header1.xml',
+					blocks: [boxParagraph(text + ' header', 'header')],
+				},
+			},
+			footers: {
+				default: {
+					partName: 'word/footer1.xml',
+					blocks: [boxParagraph(text + ' footer', 'footer')],
+				},
+			},
+		},
+	];
+	const zip = await JSZip.loadAsync(await saveDocx(model));
+	for (const partName of ['word/header1.xml', 'word/footer1.xml']) {
+		const xml = await zip.file(partName)!.async('string');
+		const drawing = xml.match(/<w:drawing[ >][\s\S]*?<\/w:drawing>/)?.[0];
+		const story = drawing?.match(/<w:txbxContent[ >][\s\S]*?<\/w:txbxContent>/)?.[0];
+		if (!drawing || !story) throw new Error('Expected a native textbox story');
+		const fallbackStory = differingFallback ? story.replace(text, 'Different fallback') : story;
+		const compatibility =
+			'<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">' +
+			'<mc:Choice Requires="wps" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">' +
+			drawing +
+			'</mc:Choice><mc:Fallback><w:pict xmlns:v="urn:schemas-microsoft-com:vml">' +
+			VML_RECT +
+			'<v:textbox>' +
+			fallbackStory +
+			'</v:textbox></v:rect></w:pict></mc:Fallback></mc:AlternateContent>';
+		zip.file(partName, xml.replace(drawing, compatibility));
+	}
+	return zip.generateAsync({ type: 'uint8array' });
+}
+
+it('tracks text in one existing header and footer drawing without revising its anchor', async () => {
+	const result = await compareDocuments(
+		await withStoryTextBoxes('An old'),
+		await withStoryTextBoxes('A new'),
+		COMPARE_OPTIONS,
+	);
+	expect(result.notCompared).not.toContain('textBoxes');
+	expect(listRevisions(result.model).map((rev) => rev.kind)).toEqual([
+		'delete',
+		'insert',
+		'delete',
+		'insert',
+	]);
+	const stories = (model: DocumentModel) => {
+		const section = model.sections?.[0];
+		return [section?.headers?.default, section?.footers?.default];
+	};
+	const archive = await JSZip.loadAsync(result.bytes);
+	for (const story of stories(result.model)) {
+		const xml = await archive.file(story!.partName!)!.async('string');
+		expect(xml.match(/<w:drawing[ >]/g)).toHaveLength(1);
+		expect(xml.match(/<v:rect[ >]/g)).toHaveLength(1);
+		expect(xml.match(/<w:txbxContent[ >]/g)).toHaveLength(2);
+		expect(xml.match(/<w:del /g)).toHaveLength(2);
+		expect(xml.match(/<w:ins /g)).toHaveLength(2);
+		const outer = xml.slice(0, xml.indexOf('<w:txbxContent'));
+		expect(outer).not.toMatch(/<w:(ins|del) /);
+		const inner = xml.slice(xml.indexOf('<w:txbxContent'), xml.indexOf('</w:txbxContent>'));
+		expect(inner).toMatch(/<w:del /);
+		expect(inner).toMatch(/<w:ins /);
+	}
+	for (const [resolve, expected] of [
+		[acceptAllRevisions, 'A new'],
+		[rejectAllRevisions, 'An old'],
+	] as const) {
+		const base = await loadDocx(result.bytes);
+		const resolved = await base.save(resolve(base.model));
+		const resolvedZip = await JSZip.loadAsync(resolved);
+		const reopened = await loadDocx(resolved);
+		expect(texts(reopened.model.blocks)).toEqual(['Unaffected main body']);
+		for (const [index, story] of stories(reopened.model).entries()) {
+			const block = story?.blocks[0];
+			if (block?.type !== 'paragraph' || !story?.partName)
+				throw new Error('Expected the reopened textbox anchor');
+			const xml = await resolvedZip.file(story.partName)!.async('string');
+			const branches = xml.match(/<w:txbxContent[ >][\s\S]*?<\/w:txbxContent>/g);
+			expect(branches).toHaveLength(2);
+			expect(branches?.[0]).toBe(branches?.[1]);
+			const images = block.runs.flatMap((run) => (run.image ? [run.image] : []));
+			expect(images).toHaveLength(1);
+			expect(texts(images[0]?.textBoxContent?.blocks ?? [])).toEqual([
+				expected + (index === 0 ? ' header' : ' footer'),
+			]);
+			expect(images[0]?.widthPx).toBe(192);
+			expect(images[0]?.heightPx).toBe(96);
+		}
+		expect(listRevisions(reopened.model)).toEqual([]);
+	}
+});
+
+it('does not project changes into a structurally different fallback textbox', async () => {
+	const revised = await withStoryTextBoxes('A new', true);
+	const result = await compareDocuments(
+		await withStoryTextBoxes('An old', true),
+		revised,
+		COMPARE_OPTIONS,
+	);
+	const archive = await JSZip.loadAsync(result.bytes);
+	const header = await archive.file('word/header1.xml')!.async('string');
+	expect(result.notCompared).toEqual(expect.arrayContaining(['headersAndFooters', 'textBoxes']));
+	expect(header.match(/<w:txbxContent[ >]/g)).toHaveLength(2);
+	expect(header).not.toMatch(/<w:(ins|del) /);
+	expect(header).toBe(
+		await (await JSZip.loadAsync(revised)).file('word/header1.xml')!.async('string'),
+	);
 });

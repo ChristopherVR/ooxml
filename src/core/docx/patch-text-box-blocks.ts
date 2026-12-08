@@ -2,13 +2,13 @@
 // Writes a text box's changed paragraphs and tables (`InlineImage.textBoxContent.blocks`) into
 // its `w:txbxContent` through the body's block writer, so a merged field result inside a text box
 // is saved. Only the blocks that changed are rewritten; the shape keeps its XML.
-import { elements, first } from '../xml/index';
+import { buildXml, elements, first } from '../xml/index';
 import type { InlineImage, ParagraphStyleCatalog } from './model';
 import type { RelationshipAllocator } from './relationship-allocator';
 import { applyBlocks } from './write';
 import { W_NS, WPS_NS } from './shape-parse';
 import { isVmlShape, VML_NS } from './vml-placement';
-import { isElement, type XmlDocument, type XmlElement } from './xml';
+import type { XmlDocument, XmlElement } from './xml';
 
 /** Whether the text box content of `image` differs from the loaded `base`. */
 export function textBoxBlocksChanged(image: InlineImage, base: InlineImage): boolean {
@@ -36,9 +36,37 @@ function textBoxContainer(drawing: XmlElement): XmlElement | undefined {
 	return box && first(box, 'txbxContent', W_NS);
 }
 
+const MC_NS = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
+
+function fallbackStory(fallback: XmlElement): XmlElement | undefined {
+	const vml = elements(fallback);
+	return vml.length === 1 && vml[0]?.localName === 'pict' && vml[0]?.namespaceURI === W_NS
+		? textBoxContainer(vml[0])
+		: undefined;
+}
+
+function sameStory(
+	alternate: XmlElement | undefined,
+	content: XmlElement,
+): alternate is XmlElement {
+	return !!alternate && buildXml(alternate) === buildXml(content);
+}
+
+export function hasUnmatchedTextBoxFallback(doc: XmlDocument): boolean {
+	for (const alternate of Array.from(doc.getElementsByTagNameNS(MC_NS, 'AlternateContent'))) {
+		const fallback = first(alternate, 'Fallback', MC_NS);
+		if (!fallback) continue;
+		const choice = first(alternate, 'Choice', MC_NS);
+		const drawing = choice && first(choice, 'drawing', W_NS);
+		const content = drawing && textBoxContainer(drawing);
+		if (content && !sameStory(fallbackStory(fallback), content)) return true;
+	}
+	return false;
+}
+
 /**
  * Rewrites a standalone native text box's changed blocks, leaving the source shape in place.
- * A DrawingML box's VML fallback is removed rather than left stale. A standalone VML box stays VML.
+ * A byte-identical standalone VML fallback follows the same edits; unrelated fallbacks stay unsupported.
  */
 export function patchTextBoxBlocks(
 	doc: XmlDocument,
@@ -54,6 +82,9 @@ export function patchTextBoxBlocks(
 	const blocks = image.textBoxContent?.blocks;
 	const original = base.textBoxContent?.blocks;
 	if (!content || !blocks || !original) return false;
+	const fallback = container && first(container, 'Fallback', MC_NS);
+	const alternateStory = fallback && fallbackStory(fallback);
+	const sameAlternate = sameStory(alternateStory, content);
 	applyBlocks(
 		doc,
 		content,
@@ -65,8 +96,11 @@ export function patchTextBoxBlocks(
 		undefined,
 		styles,
 	);
-	if (container?.localName === 'AlternateContent')
-		for (const child of Array.from(container.childNodes))
-			if (isElement(child) && child.localName === 'Fallback') container.removeChild(child);
+	if (sameAlternate && alternateStory?.parentNode) {
+		// Markup compatibility selects only one branch, so both views use the same nested revisions.
+		alternateStory.parentNode.replaceChild(content.cloneNode(true), alternateStory);
+	} else if (fallback) {
+		container?.removeChild(fallback);
+	}
 	return true;
 }

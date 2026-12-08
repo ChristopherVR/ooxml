@@ -89,7 +89,7 @@ or deleted instead of guessing a match.
 
 Uniquely matched DrawingML and standalone legacy VML text boxes in the main body and in paired
 table cells keep the revised drawing and track text changes inside it. A table row must stay in
-place and have unique, unchanged text outside the text box. The comparison does not match grouped, linked, WordArt, or complex stories.
+place and have unique, unchanged text outside the text box. Existing individually matched header and footer parts also track nested text changes. An identical standalone VML fallback tracks the same edits. If the fallback differs from the primary story, comparison keeps the revised header or footer unchanged and reports the omission. Grouped, linked, WordArt, and other complex stories are not matched.
 
 `notCompared` lists parts that the comparison did not cover in full:
 
