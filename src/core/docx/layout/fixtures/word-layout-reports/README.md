@@ -200,3 +200,10 @@ Run the Word export again with `pwsh -File src/core/scripts/docx-layout-reports-
 `issue-442-tab-overflow-fill.docx` holds ten paragraphs from the same generator whose text after the tab cannot end at the margin even moved: four with a decimal tab justified, the same four left-aligned, and two with a centre tab justified. Word 16 (`ExportAsFixedFormat` to PDF) then fills the tab's line word by word: the tab takes no width while the words fit between it and the margin, the next word wraps, and the words on the line end at the margin (justified lines stretch only the spaces after the tab). Same test file.
 
 `issue-450-small-caps-scale.docx` is four Arial 11 pt small-caps paragraphs with `w:w` 50, 100, 150 and 200. Word 16 (`ExportAsFixedFormat` to PDF) breaks them into 1, 2, 3 and 4 lines; the layout matches within 0.8 pt, so the combination needed no fix. Tests: `layout/issue-450-small-caps-scale.test.ts`, and in the UI `print-layout.test.ts` and `run-scale.test.ts`.
+
+`issue-809-text-box-column.docx` reconstructs the six floating text boxes and thirteen paragraphs
+listed in #809 on the reported A4 page. `issue-809-text-box-anchor-in-gap.docx` removes the second
+blank paragraph between Side B and Box C so Box C's anchor paragraph itself encounters the
+blocked line. Both are synthetic, not reporter uploads. Word 16 build 16.0.20625 exported both
+with `ExportAsFixedFormat`. The test compares the seven searchable text origins against those
+PDFs, including the unshifted Box C anchor in the shortened case and the following paragraph.

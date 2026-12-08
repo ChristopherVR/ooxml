@@ -33,6 +33,9 @@ export interface Exclusion {
 	spaceAfterAbove?: true;
 	/** True when this exclusion comes from a legacy paragraph frame (`w:framePr`). */
 	fromTextFrame?: true;
+	/** An inline-flow mark may need to clear adjacent wrapped text boxes in whole lines. */
+	textBox?: true;
+	textBoxWrapPadding?: { top: number; bottom: number };
 	/** The transformed wrap contour, with padding applied to the line's occupied interval. */
 	contour?: { vertices: Point[]; left: number; right: number };
 }
@@ -129,7 +132,22 @@ export function wrapExclusions(
 		// Track drawing identity only for body pagination; story wrap uses geometry alone.
 		const list: Exclusion[] = (page.floats ?? [])
 			.filter((float) => wrapsText(float) && !float.inCell && !flowedWraps?.has(float))
-			.map((float) => ({ ...floatExclusion(float, float.blockId), anchorFloatIndex: float.index }));
+			.map((float) => {
+				const exclusion = floatExclusion(float, float.blockId);
+				const textBox =
+					float.textBox &&
+					(float.wrap === 'square' || float.wrap === 'tight' || float.wrap === 'through');
+				return {
+					...exclusion,
+					anchorFloatIndex: float.index,
+					...(textBox && { textBox: true }),
+					...(textBox &&
+						!exclusion.contour &&
+						float.wrapVerticalPx && {
+							textBoxWrapPadding: float.wrapVerticalPx,
+						}),
+				};
+			});
 		// Floating tables (`w:tblpPr`) and text frames (`w:framePr`): text wraps around their boxes.
 		for (const column of page.columns)
 			for (const block of column.blocks) {
@@ -200,6 +218,10 @@ function sameExclusionList(
 			x.fromTable !== y.fromTable ||
 			x.tableId !== y.tableId ||
 			x.fromTextFrame !== y.fromTextFrame ||
+			x.textBox !== y.textBox ||
+			(x.textBox && x.anchorParagraphId !== y.anchorParagraphId) ||
+			x.textBoxWrapPadding?.top !== y.textBoxWrapPadding?.top ||
+			x.textBoxWrapPadding?.bottom !== y.textBoxWrapPadding?.bottom ||
 			!sameContour(x.contour, y.contour) ||
 			Boolean(x.bothSides) !== Boolean(y.bothSides)
 		)
@@ -284,7 +306,7 @@ export function lineBoxesFor(
 	topPx: number,
 	columnLeftPx: number,
 	columnWidthPx: number,
-	track?: { topPx: number; bottomPx: number },
+	track?: { topPx: number; bottomPx: number; emptyMarkHeightPx?: number },
 	paragraphSpacing?: { id: string; beforePx: number },
 ): LineBoxFn {
 	return (yPx, heightPx, firstLine) => {
@@ -300,6 +322,7 @@ export function lineBoxesFor(
 		let closestBottomPx = Infinity;
 		let minimumSidePx = 0;
 		let overlappingTables = 0;
+		let overlappingTextBoxes = 0;
 		let pageSpanningWrap = false;
 		const shared: { start: number; end: number }[] = [];
 		for (const exclusion of exclusions) {
@@ -323,6 +346,7 @@ export function lineBoxesFor(
 			closestBottomPx = Math.min(closestBottomPx, exclusion.yPx + exclusion.heightPx);
 			minimumSidePx = Math.max(minimumSidePx, minSide);
 			if (exclusion.fromTable) overlappingTables++;
+			if (exclusion.textBox) overlappingTextBoxes++;
 			const tooNarrow = exclusion.fromTable
 				? Math.max(left, right) <= minSide + 1e-6
 				: Math.max(left, right) + 1e-6 < minSide;
@@ -375,6 +399,18 @@ export function lineBoxesFor(
 			columnWidthPx - leftInsetPx - rightInsetPx < minimumSidePx
 		)
 			gapBeforePx = closestBottomPx - top;
+		const pitch = track?.emptyMarkHeightPx;
+		// Word 16 retries an empty mark at the next whole line position below the nearer box
+		// when boxes on opposite sides leave no usable strip (#809).
+		if (
+			pitch &&
+			overlappingTextBoxes > 1 &&
+			!gapBeforePx &&
+			leftInsetPx &&
+			rightInsetPx &&
+			columnWidthPx - leftInsetPx - rightInsetPx < minimumSidePx
+		)
+			gapBeforePx = Math.max(1, Math.ceil((closestBottomPx - top) / pitch - 1e-6)) * pitch;
 		return {
 			leftInsetPx,
 			rightInsetPx,

@@ -51,6 +51,7 @@ export class SectionFlow {
 	balanceValid = true;
 	balanced = false;
 	private readonly blocks: LayoutBlock[];
+	private blockIndexes?: Map<string, number>;
 	private readonly measurer: TextMeasurer;
 	private readonly note: (message: string) => void;
 	private readonly paragraphCache = new Map<string, ParagraphLayoutResult>();
@@ -434,6 +435,29 @@ export class SectionFlow {
 			exclusions = exclusions ? [...exclusions, ...own] : own;
 		}
 		if (!exclusions) return plain;
+		const emptyMark =
+			!start && block.runs.every((run) => !run.text && !run.object && !run.breakAfter);
+		const markHeightPx = emptyMark ? plain.lines[0]?.heightPx : undefined;
+		if (markHeightPx && exclusions.some((item) => item.textBox)) {
+			const order = (this.blockIndexes ??= new Map(this.blocks.map((item, i) => [item.id, i])));
+			// Empty paragraph marks flow around text boxes already anchored in the story,
+			// not boxes belonging to later paragraphs at their previous-pass positions.
+			exclusions = exclusions.flatMap((item) => {
+				if (!item.textBox) return [item];
+				const from = item.anchorParagraphId;
+				if (from !== undefined && (order.get(from) ?? -1) > index) return [];
+				const padding = item.textBoxWrapPadding;
+				return padding
+					? [
+							{
+								...item,
+								yPx: item.yPx - padding.top,
+								heightPx: item.heightPx + padding.top + padding.bottom,
+							},
+						]
+					: [item];
+			});
+		}
 		const bottomPx = topPx + plain.contentHeightPx;
 		// Before mode 15 the paragraph's spacing after must fit above a floating table too.
 		const afterPx = this.spacingAfterSuppressed(index) ? 0 : plain.spacingAfterPx;
@@ -446,7 +470,11 @@ export class SectionFlow {
 		)
 			return plain;
 		const columnLeftPx = page.marginLeftPx + this.cursor.column.xPx;
-		const track = { topPx: page.marginTopPx, bottomPx: page.heightPx - page.marginBottomPx };
+		const track = {
+			topPx: page.marginTopPx,
+			bottomPx: page.heightPx - page.marginBottomPx,
+			...(markHeightPx && { emptyMarkHeightPx: markHeightPx }),
+		};
 		const around = exclusions;
 		const boxes = lineBoxesFor(
 			around,
