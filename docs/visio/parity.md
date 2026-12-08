@@ -1,5 +1,15 @@
 # Visio capability ledger
 
+## Mixed-coordinate ShapeSheet ATAN2
+
+`ATAN2(y, x)` accepts a bare number paired with a length, as native Visio
+does. Lengths are evaluated in internal inches: for example,
+`ATAN2(-2,5.08 cm)` returns -45 degrees. The saved angle is in radians.
+A native resize/reopen check verifies that the result updates without changing
+the formula. Coercion for other mixed dimensions is unchanged.
+
+See [Visio ATAN2](https://learn.microsoft.com/en-us/office/client-developer/visio/atan2-function).
+
 ## ShapeSheet hyperbolic functions
 
 `SINH`, `COSH`, and `TANH` recalculate finite scalar and angle arguments.

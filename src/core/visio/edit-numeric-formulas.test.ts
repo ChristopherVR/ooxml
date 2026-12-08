@@ -139,6 +139,25 @@ describe('numeric formula cache transactions', () => {
 		expect(restoredCaches.get(negative)).toBe('-1');
 	});
 
+	it('recalculates a native ATAN2 angular cache on resize without replacing its formula', async () => {
+		const formula = 'ATAN2(2,Width)';
+		const original = await source(
+			'',
+			`<Row N="Heading"><Cell N="Value" V="0.588002603547568" U="DA" F="${formula}"/></Row>`,
+		);
+		const resized = await editVsdx(original, [{ ...resize, width: 8 }]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		expect(Number((await caches(resized.bytes)).formulas.get(formula))).toBeCloseTo(
+			0.244978663126864,
+			14,
+		);
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		expect(Number((await caches(restored.bytes)).formulas.get(formula))).toBeCloseTo(
+			0.588002603547568,
+			14,
+		);
+	});
+
 	it('recalculates native hyperbolic results after a resize without replacing formulas', async () => {
 		const cases = [
 			['Sinh', 'SINH(Width/1IN)', 10.0178749274099, 1490.47882578955],

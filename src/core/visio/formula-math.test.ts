@@ -64,6 +64,23 @@ describe('ShapeSheet rounding, power, logarithm and inverse trigonometric functi
 		expect(() => run('CEILING(1,2,3)')).toThrow(/argument count/);
 	});
 
+	it('evaluates ATAN2 in native ShapeSheet y, x order', () => {
+		expect(run('ATAN2(2,3)')).toMatchObject({ unit: 'angle' });
+		expect(run('ATAN2(2,3)').value).toBeCloseTo(0.588002603547568, 14);
+		expect(run('ATAN2(3,2)').value).toBeCloseTo(0.982793723247329, 14);
+		expect(run('ATAN2(-2,-3)').value).toBeCloseTo(-2.55359005004223, 14);
+		expect(run('ATAN2(0,0)')).toEqual({ value: 0, unit: 'angle' });
+		expect(run('ATAN2(0,-1)').value).toBeCloseTo(Math.PI, 14);
+		expect(run('ATAN2(-0,-1)').value).toBeCloseTo(-Math.PI, 14);
+		expect(run('ATAN2(1e-13,0)').value).toBeCloseTo(Math.PI / 2, 14);
+		expect(() => run('ATAN2(1)')).toThrow(/argument count/);
+		expect(run('ATAN2(2,3IN)').value).toBeCloseTo(0.588002603547568, 14);
+		expect(run('ATAN2(3IN,2)').value).toBeCloseTo(0.982793723247329, 14);
+		expect(run('ATAN2(-2,5.08CM)').value).toBeCloseTo(-Math.PI / 4, 14);
+		expect(() => run('ATAN2(2DEG,3IN)')).toThrow(/units/);
+		expect(analyzeVisioFormula('ATAN2(Width/1IN,2)').unsupportedFunctions).toEqual([]);
+	});
+
 	it('evaluates native hyperbolic functions on radian scalars and explicit angles', () => {
 		expect(run('SINH(45DEG)').value).toBeCloseTo(0.868670961486012, 14);
 		expect(run('COSH(45DEG)').value).toBeCloseTo(1.32460908925201, 14);

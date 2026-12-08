@@ -267,7 +267,12 @@ export function evaluateVisioFormula(
 			arity(2);
 			const y = arg(0),
 				x = arg(1);
-			compatible(y, x);
+			// Native connector calculations can pair an explicit length with a bare number.
+			// Length values are already normalized to inches at the formula boundary.
+			const scalarAndLength =
+				(y.unit === 'scalar' && x.unit === 'length') ||
+				(y.unit === 'length' && x.unit === 'scalar');
+			if (!scalarAndLength) compatible(y, x);
 			return { value: Math.atan2(y.value, x.value), unit: 'angle' };
 		}
 		if (name === 'SIGN') {
