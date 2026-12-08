@@ -48,6 +48,10 @@ export function cutMergedText(rows: LayoutTableRowBox[], rowContinues: boolean):
 			if (!after.length) return;
 			row.cells[cellIndex] = before;
 			geometry.contentHeightPx = cellContentBottom(before, 0);
+			// When the last row itself splits, the merge is full rather than short enough
+			// to centre. Slack after its last fitting line belongs at the bottom (#801).
+			if (continues && covered.length === count && geometry.verticalAlign === 'center')
+				geometry.verticalAlign = 'top';
 			const first = boxes[0]!;
 			carries.push({
 				xPx: geometry.xPx,
