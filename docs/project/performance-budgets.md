@@ -225,3 +225,18 @@ compressed bytes, compression method and checksum. The output includes the retai
 and SHA-256 fingerprints so two runs can confirm they did the same work. Use `--runs 1` for a
 smoke test or the same repeated-run procedure as the spreadsheet benchmark for comparisons.
 There is no timing gate.
+
+### Visio open, edit and save
+
+From a clean checkout, run `bun run build` and then `node scripts/perf/bench-visio.mjs`.
+The benchmark opens the public platform-architecture sample, which has two foreground pages, a
+background page, 122 top-level shapes and 74 connectors. It changes one label on the second
+page, saves and reopens the drawing with an empty document-level cache. A second edit to the
+same label follows, with a reopen that keeps the cache. These stages measure the headless
+engine, not file I/O, font loading, worker startup or browser drawing.
+
+After one warm-up, the report summarizes five wall and CPU samples per stage. Each save must
+change just the edited page and retain every other compressed part. The reopened model must
+contain the expected label and preserve the other pages. The cached reopen is checked against
+a separate full read outside the timed region. Input and output fingerprints identify the
+work done. Use `--runs 1` for a smoke test. There is no timing gate.

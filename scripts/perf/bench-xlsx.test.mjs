@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { assertWorkbook, summarize } from './bench-xlsx.mjs';
+import { assertWorkbook } from './bench-xlsx.mjs';
+import { summarize } from './benchmark-timing.mjs';
 
 const script = fileURLToPath(new URL('./bench-xlsx.mjs', import.meta.url));
 const cells = (values) => new Map(values.map((value, col) => [col, { value }]));

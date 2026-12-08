@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { availableParallelism, release } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { summarizeTimings, time } from './benchmark-timing.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
 const ENTRY = new URL('src/core/dist/xlsx/index.mjs', ROOT);
@@ -85,30 +86,6 @@ export function assertWorkbook(workbook, rows, review) {
 	});
 }
 
-export function summarize(samples) {
-	const sorted = [...samples].sort((a, b) => a - b);
-	if (!sorted.length) throw new RangeError('Expected at least one timing sample');
-	const round = (value) => Number(value.toFixed(2));
-	return {
-		median: round(
-			(sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.floor(sorted.length / 2)]) / 2,
-		),
-		min: round(sorted[0]),
-		max: round(sorted.at(-1)),
-	};
-}
-
-async function time(operation, samples) {
-	if (!samples) return await operation();
-	const cpuStart = process.cpuUsage();
-	const start = performance.now();
-	const result = await operation();
-	const wallMs = performance.now() - start;
-	const cpu = process.cpuUsage(cpuStart);
-	samples.push({ wallMs, cpuMs: (cpu.user + cpu.system) / 1000 });
-	return result;
-}
-
 export async function benchmarkXlsx(engine, { rows, runs }) {
 	const { createWorkbook, createEditSession, loadXlsx, putCell, saveXlsx } = engine;
 	const input = createWorkbook({ sheets: NAMES });
@@ -138,15 +115,6 @@ export async function benchmarkXlsx(engine, { rows, runs }) {
 			saves[name] = fingerprint;
 		}
 	}
-	const timing = Object.fromEntries(
-		Object.entries(measurements).map(([name, samples]) => [
-			name,
-			{
-				wallMs: summarize(samples.map((sample) => sample.wallMs)),
-				cpuMs: summarize(samples.map((sample) => sample.cpuMs)),
-			},
-		]),
-	);
 	return {
 		runs,
 		warmups: 1,
@@ -158,7 +126,7 @@ export async function benchmarkXlsx(engine, { rows, runs }) {
 			sha256: sha256(fixture),
 		},
 		saves,
-		timing,
+		timing: summarizeTimings(measurements),
 	};
 }
 
