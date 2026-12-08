@@ -118,6 +118,9 @@ export async function showVersions({ id, store, sessions, refresh }) {
 					)
 					.join('')}</ol>`
 			: '<p class="version-empty">No earlier versions yet. One is kept each time this file is saved or changed by the assistant.</p>');
+	const downloadAlert = document.createElement('div');
+	downloadAlert.setAttribute('role', 'alert');
+	content.prepend(downloadAlert);
 	async function requireVersion(versionId) {
 		const version = await versions.get(versionId);
 		if (version) return version;
@@ -133,11 +136,19 @@ export async function showVersions({ id, store, sessions, refresh }) {
 		const save = event.target.closest('[data-version-download]')?.dataset.versionDownload;
 		if (save)
 			task(async () => {
+				downloadAlert.textContent = '';
 				const v = await requireVersion(save);
-				download({
-					name: v.name.replace(/(\.\w+)$/u, ` (${when(v.modified).replace(/[/:]/gu, '-')})$1`),
-					bytes: v.bytes,
-				});
+				try {
+					download({
+						name: v.name.replace(/(\.\w+)$/u, ` (${when(v.modified).replace(/[/:]/gu, '-')})$1`),
+						bytes: v.bytes,
+					});
+				} catch (error) {
+					if (error?.name === 'AbortError') return;
+					if (!$('dialog').open || !content.isConnected) throw error;
+					downloadAlert.textContent =
+						'The browser could not start downloading this version. Try Download again.';
+				}
 			});
 		if (restore)
 			task(async () => {

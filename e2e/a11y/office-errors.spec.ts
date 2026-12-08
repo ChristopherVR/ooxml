@@ -1,4 +1,5 @@
 import { open, readFile, writeFile } from 'node:fs/promises';
+import JSZip from 'jszip';
 import { excelWorkbook, wordDocument } from './support/fixtures';
 import { expect, openDocument, openHome, test } from './support/suite';
 
@@ -161,6 +162,50 @@ for (const action of ['Download', 'Restore']) {
 		await expect(history).toContainText('No earlier versions yet.');
 	});
 }
+
+test('Version history shows a failed download inside the dialog and retries the same version', async ({
+	page,
+}) => {
+	await openDocument(page, 'docx');
+	const editable = page.locator('docx-editor .ProseMirror').first();
+	await editable.focus();
+	await page.keyboard.press('Control+End');
+	await page.keyboard.type(' Newer edits stay open.');
+	await page.keyboard.press('Control+s');
+	await expect(page.locator('footer.statusbar #status')).toHaveText('Saved to this device');
+
+	await page.locator('#actions-more').click();
+	await page.getByRole('menuitem', { name: 'Versions', exact: true }).click();
+	const history = page.getByRole('dialog', { name: 'Version history' });
+	const downloadVersion = history.getByRole('button', { name: 'Download', exact: true });
+	await page.evaluate(() => {
+		const click = HTMLAnchorElement.prototype.click;
+		HTMLAnchorElement.prototype.click = function () {
+			if (this.download.startsWith('Accessible report (')) {
+				HTMLAnchorElement.prototype.click = click;
+				throw new Error('PRIVATE-VERSION-DOWNLOAD-DIAGNOSTIC');
+			}
+			click.call(this);
+		};
+	});
+
+	await downloadVersion.click();
+	const alert = history.getByRole('alert');
+	await expect(alert).toHaveText(
+		'The browser could not start downloading this version. Try Download again.',
+	);
+	await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
+	const [file] = await Promise.all([page.waitForEvent('download'), downloadVersion.click()]);
+	expect(file.suggestedFilename()).toMatch(/^Accessible report \(.*\)\.docx$/u);
+	const zip = await JSZip.loadAsync(await readFile(await file.path()));
+	const xml = await zip.file('word/document.xml')?.async('string');
+	expect(xml).toContain('Annual report');
+	expect(xml).not.toContain('Newer edits stay open.');
+	await expect(history).toBeVisible();
+	await expect(alert).toBeEmpty();
+	await history.getByRole('button', { name: 'Close' }).click();
+	await expect(editable).toContainText('Newer edits stay open.');
+});
 
 for (const order of ['first', 'last']) {
 	test('a rejected file does not hide a valid file: ' + order, async ({ page }, testInfo) => {
