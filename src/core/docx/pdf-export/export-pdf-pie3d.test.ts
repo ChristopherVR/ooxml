@@ -16,6 +16,7 @@ interface PieOptions {
 	height?: number;
 	rotation?: number;
 	leaderLines?: boolean;
+	leaderStyle?: 'crimson';
 	labels?: 'offset' | 'zero' | 'bestFit' | 'none';
 }
 
@@ -25,6 +26,7 @@ async function exportedPie(tilt: number, manual: boolean, options: PieOptions = 
 		height = 126.75,
 		rotation = 0,
 		leaderLines = true,
+		leaderStyle,
 		labels: labelMode = 'offset',
 	} = options;
 	const zip = new JSZip();
@@ -37,10 +39,14 @@ async function exportedPie(tilt: number, manual: boolean, options: PieOptions = 
 				`<c:dLbl><c:idx val="${i}"/><c:layout><c:manualLayout><c:x val="${labelMode === 'offset' ? x : 0}"/><c:y val="0"/></c:manualLayout></c:layout><c:dLblPos val="bestFit"/><c:showPercent val="1"/></c:dLbl>`,
 		)
 		.join('');
+	const leaderShape =
+		leaderStyle === 'crimson'
+			? '<c:leaderLines><c:spPr><a:ln w="28575"><a:solidFill><a:srgbClr val="D01A42"/></a:solidFill></a:ln></c:spPr></c:leaderLines>'
+			: '';
 	const labels =
 		labelMode === 'none'
 			? ''
-			: `<c:dLbls>${labelMode === 'bestFit' ? '' : offsets}<c:dLblPos val="bestFit"/><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showLeaderLines val="${leaderLines ? 1 : 0}"/></c:dLbls>`;
+			: `<c:dLbls>${labelMode === 'bestFit' ? '' : offsets}<c:dLblPos val="bestFit"/><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showLeaderLines val="${leaderLines ? 1 : 0}"/>${leaderShape}</c:dLbls>`;
 	zip.file(
 		'word/document.xml',
 		`<w:document xmlns:w="${W}" xmlns:wp="${WP}" xmlns:a="${A}" xmlns:c="${C}" xmlns:r="${R}"><w:body><w:p><w:r><w:drawing><wp:inline><wp:extent cx="${Math.round(width * 12700)}" cy="${Math.round(height * 12700)}"/><wp:docPr id="1" name="Exploded pie"/><a:graphic><a:graphicData uri="${C}"><c:chart r:id="rId1"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="2160" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`,
@@ -82,7 +88,9 @@ it('prints a shallow styled 3-D pie in its authored plot with independent label 
 	expect(wall).toBeDefined();
 	expect(wall!.y1 - manual.face.y1).toBeGreaterThan(2);
 	expect(wall!.y1 - manual.face.y1).toBeLessThan(12);
-	expect(manual.page.paths?.filter(({ stroke }) => stroke === '#94a3b8')).toHaveLength(2);
+	expect(
+		manual.page.paths?.filter(({ fill, stroke }) => !fill && stroke === '#000000'),
+	).toHaveLength(2);
 
 	const baseline = await exportedPie(15, true, { labels: 'zero' });
 	for (const [label, shift] of [
@@ -134,7 +142,7 @@ it('moves the slices and their data labels together when the Word chart is rotat
 
 it('ends each bent leader just outside its dragged Word PDF label at the text baseline', async () => {
 	const { page } = await exportedPie(30, true);
-	const leaders = page.paths?.filter(({ stroke }) => stroke === '#94a3b8') ?? [];
+	const leaders = page.paths?.filter(({ fill, stroke }) => !fill && stroke === '#000000') ?? [];
 	expect(leaders).toHaveLength(2);
 	for (const [text, side, leader] of [
 		['79%', 1, leaders[0]],
@@ -157,9 +165,35 @@ it('ends each bent leader just outside its dragged Word PDF label at the text ba
 	}
 
 	const disabled = await exportedPie(30, true, { leaderLines: false });
-	expect(disabled.page.paths?.filter(({ stroke }) => stroke === '#94a3b8')).toHaveLength(0);
+	expect(
+		disabled.page.paths?.filter(({ fill, stroke }) => !fill && stroke === '#000000'),
+	).toHaveLength(0);
 	expect(disabled.page.spans.find((span) => span.text === '79%')?.x).toBeCloseTo(
 		page.spans.find((span) => span.text === '79%')!.x,
 		1,
 	);
+});
+
+it('uses black one-point Word leaders only when their stroke is not authored', async () => {
+	for (const [options, stroke, width, count] of [
+		[{}, '#000000', 1, 2],
+		[{ leaderStyle: 'crimson' }, '#d01a42', 2.25, 2],
+		[{ leaderLines: false }, '#000000', 1, 0],
+	] as const) {
+		const { page } = await exportedPie(25, true, options);
+		const leaders =
+			page.paths?.filter(
+				({ fill, stroke, segments }) =>
+					!fill &&
+					stroke !== undefined &&
+					segments.length === 3 &&
+					segments.every(({ op }) => op === 'M' || op === 'L'),
+			) ?? [];
+
+		expect(leaders).toHaveLength(count);
+		for (const leader of leaders) {
+			expect(leader.stroke).toBe(stroke);
+			expect(leader.lineWidth).toBeCloseTo(width, 2);
+		}
+	}
 });

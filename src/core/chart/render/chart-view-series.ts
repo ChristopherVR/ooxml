@@ -34,6 +34,8 @@ export interface ChartViewOptions<S extends ChartSummarySeries> {
 	wordAreaAxis?: boolean;
 	/** Apply Word's number formatting and automatic axis bounds. */
 	wordAxes?: boolean;
+	/** Apply Word's default leader stroke to 3-D pie labels. */
+	wordPieLayout?: true;
 	/** Available plot height for PowerPoint print's automatic ticks on a manually bounded axis. */
 	powerpointPlotHeight?: number;
 }

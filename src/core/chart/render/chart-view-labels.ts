@@ -1,6 +1,6 @@
 import type { ChartManualLayout } from '../manual-layout';
 import type { ChartAppearanceEntry } from './chart-appearance';
-import { chartTypeface } from './chart-appearance';
+import { chartPointsToPixels, chartTypeface } from './chart-appearance';
 import { strokeOf, type ChartStrokeView } from './chart-view-analysis';
 // Resolves the data labels of a series into the text and placement the painters draw: the
 // point > series > group cascade of `c:dLbls` over the series' categories and values.
@@ -40,6 +40,7 @@ function labelsOf(
 		color: import('../../drawingml/types').DrawingColor | undefined,
 	) => string | undefined,
 	wordAxes: boolean,
+	leaderFallback: ChartStrokeView,
 ): SeriesLabelViews | undefined {
 	const { chart, series, points } = source;
 	if ((series?.deleted ?? chart?.deleted) === true) return undefined;
@@ -96,7 +97,7 @@ function labelsOf(
 		const showLeaderLines = series?.showLeaderLines ?? chart?.showLeaderLines;
 		const leaderLine = strokeOf(
 			series?.leaderLine ?? chart?.leaderLine,
-			{ color: '#94a3b8', width: 0.75 },
+			leaderFallback,
 			resolveColor,
 		) ?? { color: 'none', width: 0 };
 		any = true;
@@ -131,8 +132,12 @@ export function applyDataLabels(
 	resolveColor: (
 		color: import('../../drawingml/types').DrawingColor | undefined,
 	) => string | undefined,
-	wordAxes = false,
+	{ wordAxes = false, wordPieLayout = false }: { wordAxes?: boolean; wordPieLayout?: boolean } = {},
 ): void {
+	const leaderFallback: ChartStrokeView =
+		wordPieLayout && model.type === 'pie' && model.view3D
+			? { color: '#000000', width: chartPointsToPixels(1) }
+			: { color: '#94a3b8', width: 0.75 };
 	const apply = (source: ChartSummarySeries | undefined, view: ChartSeriesView): void => {
 		if (!source?.dataLabels) return;
 		const labels = labelsOf(
@@ -143,6 +148,7 @@ export function applyDataLabels(
 			theme,
 			resolveColor,
 			wordAxes,
+			leaderFallback,
 		);
 		if (labels) view.labels = labels;
 	};

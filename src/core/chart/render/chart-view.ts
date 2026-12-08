@@ -344,7 +344,7 @@ export function chartSummaryView<S extends ChartSummarySeries>(
 		chartExtraView(chart, model, ctx, total, collect);
 	if (type === 'waterfall') waterfallView(chart, model, ctx);
 	else if (!byPoint) model.valueAxis = valueAxis(model, options.wordAreaAxis || options.wordAxes);
-	applyDataLabels(model, chart.series, extra, theme, ctx.drawingColor, options.wordAxes);
+	applyDataLabels(model, chart.series, extra, theme, ctx.drawingColor, options);
 	chartExtraAxes(model);
 	if (type === 'histogram' && chart.histogram?.pareto) paretoAxis(model);
 	applyChartAxes(

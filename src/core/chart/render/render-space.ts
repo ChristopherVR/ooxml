@@ -112,6 +112,7 @@ export function renderChartSpaceSvg(space: ChartSpace, options: RenderChartSpace
 		pictureSource: pictureSource ?? ((relId) => sources?.[relId]),
 		...(wordAreaAxis ? { wordAreaAxis } : {}),
 		...(wordAxes ? { wordAxes } : {}),
+		...(svg.wordPieLayout ? { wordPieLayout: svg.wordPieLayout } : {}),
 	});
 	return renderChartSvg(view, width, height, svg);
 }
