@@ -269,3 +269,18 @@ newest-first results, capped at 50, with archived channels and deleted messages 
 The report includes wall and CPU timing ranges and stable content fingerprints. Use
 `--rows 8 --runs 1` for a smoke test, or alternate five or more paired samples on clean
 builds with matching fixture and result fingerprints. There is no timing gate.
+
+### Shared XML read, edit and write
+
+From a clean checkout, run `bun run build` and then `node scripts/perf/bench-xml.mjs`.
+The benchmark uses the published shared XML entry and a synthetic Word part containing
+8,000 case-note paragraphs with bold labels, preserved spaces and escaped text. It times
+read-only parsing, parsing into an editable tree, changing one note and serializing the
+part, and a fresh read-only parse of the result. It does not measure Word layout,
+ZIP packaging, disk I/O or application startup.
+
+Each run checks that the serializer changed only the requested note and that the reopened
+result retains all paragraphs and text runs. The report records the parser used, runtime
+and workload fingerprints, and median/minimum/maximum wall and CPU timing after a warm-up.
+Use `--paragraphs 10 --runs 1` for a smoke test. Compare matching workloads on the same
+runtime with at least five paired runs. There is no timing gate.
