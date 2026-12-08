@@ -137,7 +137,9 @@ Excel options, interactions or visual details in that area are implemented.
    `COPILOT`, `TRANSLATE` and `DETECTLANGUAGE`) execute through opt-in host-supplied providers on
    `CalcEngineOptions` (`formula/providers.ts`, plus `createMemoryCubeProvider` for local OLAP
    cubes). Core makes zero network requests: without a configured provider, cached results survive
-   initial loading and newly entered formulas return `#NAME?`. `FILTERXML`, `INFO`, `ASC`, `DBCS`,
+   initial loading and newly entered formulas return `#NAME?`. Native Excel 16 checks
+   confirm that negative occurrences in `TEXTBEFORE` and `TEXTAFTER` scan from
+   the right and skip overlaps in that direction. `FILTERXML`, `INFO`, `ASC`, `DBCS`,
    `JIS`, `PHONETIC` and `EUROCONVERT` are implemented locally.
 10. Data tools and auditing (View > Split is implemented: `layout/split.ts`, `SheetView.split`):
     Flash Fill, Subtotal, Consolidate and Advanced filter are wired on the Data tab (`src/ui/src/xlsx/ribbon/tabs/formulas-data.ts`) with their dialogs and undo. Formula auditing (Trace

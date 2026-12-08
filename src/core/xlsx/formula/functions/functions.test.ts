@@ -36,6 +36,27 @@ describe('FUNCTION_CATALOG', () => {
 	});
 });
 
+describe('TEXTBEFORE and TEXTAFTER occurrence direction', () => {
+	it.each([
+		['TEXTBEFORE("ababa","aba",-1)', 'ab'],
+		['TEXTAFTER("ababa","aba",-1)', ''],
+		['TEXTAFTER("ababa","aba",1)', 'ba'],
+		['TEXTBEFORE("aaaa","aaa",-1)', 'a'],
+		['TEXTBEFORE("aaaa","aaa",-2)', E.NA],
+		['TEXTBEFORE("xababayababay","aba",-2)', 'xab'],
+		['TEXTAFTER("xababayababay","aba",-2)', 'yababay'],
+		['TEXTAFTER("xxAbAbA","ABA",-1,1)', ''],
+		['TEXTBEFORE("xxabc",{"abc","b"},-1)', 'xxa'],
+		['TEXTAFTER("xxabc",{"abc","b"},-1)', 'c'],
+		['TEXTAFTER("xxabc",{"b","bc"},-1)', ''],
+		['TEXTAFTER("xxabc",{"bc","b"},-1)', ''],
+		['TEXTAFTER("ababa","aba",-2,0,1,"N")', 'ababa'],
+		['TEXTAFTER("abc","b",-3,0,1,"N")', 'N'],
+	])('matches Excel 16 for %s', (formula, expected) => {
+		expect(calc(formula)).toEqual(expected);
+	});
+});
+
 describe('dynamic array functions', () => {
 	const data = { A1: 3, A2: 1, A3: 2, B1: 'c', B2: 'a', B3: 'b' };
 

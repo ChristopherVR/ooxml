@@ -19,28 +19,34 @@ function delimitersOf(ctx: CallContext, value: Value | undefined): string[] {
 		});
 }
 
-/** Positions of every delimiter occurrence, left to right, non-overlapping. */
+/** Positions of non-overlapping delimiters, in the requested search direction. */
 function occurrences(
 	text: string,
 	delimiters: string[],
 	insensitive: boolean,
+	fromEnd = false,
 ): { at: number; length: number }[] {
 	const hay = insensitive ? text.toLowerCase() : text;
 	const needles = delimiters.map((d) => (insensitive ? d.toLowerCase() : d));
 	const out: { at: number; length: number }[] = [];
-	let i = 0;
-	while (i <= hay.length) {
+	let cursor = fromEnd ? hay.length : 0;
+	while (true) {
 		let best: { at: number; length: number } | undefined;
 		for (const n of needles) {
-			if (n === '') continue;
-			const at = hay.indexOf(n, i);
-			if (at >= 0 && (!best || at < best.at || (at === best.at && n.length > best.length))) {
+			if (n === '' || (fromEnd && n.length > cursor)) continue;
+			const at = fromEnd ? hay.lastIndexOf(n, cursor - n.length) : hay.indexOf(n, cursor);
+			if (
+				at >= 0 &&
+				(!best ||
+					(fromEnd ? at > best.at : at < best.at) ||
+					(at === best.at && n.length > best.length))
+			) {
 				best = { at, length: n.length };
 			}
 		}
 		if (!best) break;
 		out.push(best);
-		i = best.at + best.length;
+		cursor = fromEnd ? best.at : best.at + best.length;
 	}
 	return out;
 }
@@ -56,14 +62,11 @@ function textAround(args: Value[], ctx: CallContext, before: boolean): Value {
 	if (delimiters.length === 0 || delimiters.every((d) => d === '')) {
 		return before ? (instance > 0 ? '' : text) : instance > 0 ? text : '';
 	}
-	const found = occurrences(text, delimiters, insensitive);
-	if (matchEnd) {
-		if (instance > 0) found.push({ at: text.length, length: 0 });
-		else found.unshift({ at: 0, length: 0 });
-	}
-	const index = instance > 0 ? instance - 1 : found.length + instance;
-	const hit = found[index];
-	if (!hit || index < 0) return notFound;
+	const fromEnd = instance < 0;
+	const found = occurrences(text, delimiters, insensitive, fromEnd);
+	if (matchEnd) found.push({ at: fromEnd ? 0 : text.length, length: 0 });
+	const hit = found[Math.abs(instance) - 1];
+	if (!hit) return notFound;
 	return before ? text.slice(0, hit.at) : text.slice(hit.at + hit.length);
 }
 
