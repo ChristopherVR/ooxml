@@ -4,6 +4,7 @@ import type { CompareContext } from './context';
 import { diffKeys } from './diff';
 import { compareStory, wholeStory } from './story';
 import { compareCellFormat, compareRowFormat, compareTableFormat } from './table-format';
+import { compareStoryTextBoxes } from './text-boxes';
 import { rowKey } from './tokens';
 
 type Row = TableCell[];
@@ -51,6 +52,26 @@ function comparable(a: Row, b: Row): boolean {
 				!b[index]!.sourceBlocks,
 		)
 	);
+}
+
+/** Stable visible row text distinguishes cell stories without using the drawing's own text. */
+function uniqueTextRows(table: Table): (string | undefined)[] {
+	const counts = new Map<string, number>();
+	const rows = table.rows.map((row) => {
+		const values = row.map((cell) =>
+			cell.paragraphs.map((paragraph) =>
+				paragraph.runs
+					.filter((run) => !run.image)
+					.map((run) => run.text)
+					.join(''),
+			),
+		);
+		if (!values.some((cell) => cell.some((text) => text.trim()))) return undefined;
+		const key = JSON.stringify(values);
+		counts.set(key, (counts.get(key) ?? 0) + 1);
+		return key;
+	});
+	return rows.map((key) => (key && counts.get(key) === 1 ? key : undefined));
 }
 
 type RowStep =
@@ -234,23 +255,37 @@ export function insertedTable(table: Table, context: CompareContext): Block[] {
  * deletions. When the writer could not save that (a revised table it cannot restructure, or rows
  * of different widths after a column was added or removed), the table is shown replaced.
  */
-export function compareTables(original: Table, revised: Table, context: CompareContext): Block[] {
+export function compareTables(
+	original: Table,
+	revised: Table,
+	context: CompareContext,
+	compareCellTextBoxes: boolean,
+): Block[] {
 	const summary = { ...context.summary };
+	const textBoxesMatched = context.textBoxesMatched;
 	if (context.compareFormatting && JSON.stringify(original.grid) !== JSON.stringify(revised.grid))
 		context.omitted.add('tableFormatting');
+	const originalTextRows = compareCellTextBoxes ? uniqueTextRows(original) : [];
+	const revisedTextRows = compareCellTextBoxes ? uniqueTextRows(revised) : [];
 	const rows: Row[] = [];
 	const properties: TableRowProperties[] = [];
 	for (const step of rowSteps(original, revised, context)) {
 		if (step.kind === 'pair') {
 			const a = original.rows[step.a]!;
+			const stableText = originalTextRows[step.a];
+			const compareCellStories =
+				step.a === step.b && stableText && stableText === revisedTextRows[step.b];
 			rows.push(
 				revised.rows[step.b]!.map((cell, index) => {
 					const before = a[index]!;
 					const formatRevision = compareCellFormat(before, cell, context);
+					const boxes = compareCellStories
+						? compareStoryTextBoxes(before.paragraphs, cell.paragraphs, context, compareStory)
+						: { original: before.paragraphs, revised: cell.paragraphs };
 					return {
 						...cell,
 						...(formatRevision && { formatRevision }),
-						paragraphs: paragraphsOf(compareStory(before.paragraphs, cell.paragraphs, context)),
+						paragraphs: paragraphsOf(compareStory(boxes.original, boxes.revised, context)),
 					};
 				}),
 			);
@@ -283,6 +318,7 @@ export function compareTables(original: Table, revised: Table, context: CompareC
 		result.rowProperties = properties;
 	if (!writable(result, revised, context)) {
 		Object.assign(context.summary, summary);
+		context.textBoxesMatched = textBoxesMatched;
 		if (context.compareFormatting) context.omitted.add('tableFormatting');
 		context.warn(
 			'A table whose rows or columns cannot be restructured is shown deleted and inserted whole.',

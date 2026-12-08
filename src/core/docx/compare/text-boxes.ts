@@ -1,7 +1,6 @@
 import { documentRevisionBlockLists, mapBlockParagraphs } from '../document-paragraphs';
 import type { Block, DocumentModel, InlineImage, Paragraph } from '../model';
 import type { CompareContext } from './context';
-import { compareStory } from './story';
 import { isAtomicRun } from './tokens';
 
 const textOf = (paragraph: Paragraph) =>
@@ -74,14 +73,15 @@ function withBoxes(blocks: Block[], boxes: Map<InlineImage, InlineImage>): Block
 }
 
 /** Compare unique unlinked text boxes in situ, then use the revised drawing in the outer story. */
-export function compareBodyTextBoxes(
+export function compareStoryTextBoxes(
 	original: Block[],
 	revised: Block[],
 	context: CompareContext,
-): { original: Block[]; revised: Block[]; matched: number } {
+	compareInner: (original: Block[], revised: Block[], context: CompareContext) => Block[],
+): { original: Block[]; revised: Block[] } {
 	const aBoxes = candidates(original, context);
 	const bBoxes = candidates(revised, context);
-	if (!aBoxes.size || !bBoxes.size) return { original, revised, matched: 0 };
+	if (!aBoxes.size || !bBoxes.size) return { original, revised };
 	const before = new Map<InlineImage, InlineImage>();
 	const after = new Map<InlineImage, InlineImage>();
 	for (const [key, left] of aBoxes) {
@@ -90,15 +90,15 @@ export function compareBodyTextBoxes(
 		const b = right?.[0];
 		if (left.length !== 1 || right?.length !== 1 || !a?.textBoxContent || !b?.textBoxContent)
 			continue;
-		const inner = compareStory(a.textBoxContent.blocks, b.textBoxContent.blocks, context);
+		const inner = compareInner(a.textBoxContent.blocks, b.textBoxContent.blocks, context);
 		const image = { ...b, textBoxContent: { ...b.textBoxContent, blocks: inner } };
 		before.set(a, image);
 		after.set(b, image);
 	}
+	context.textBoxesMatched += after.size;
 	return {
 		original: withBoxes(original, before),
 		revised: withBoxes(revised, after),
-		matched: after.size,
 	};
 }
 

@@ -115,3 +115,80 @@ it('serializes nested legacy VML edits without replacing the shape', async () =>
 		expect(await assertVml(saved)).not.toMatch(/<w:(?:ins|del) /);
 	}
 });
+
+async function tableFixture(bytes: Uint8Array) {
+	const zip = await JSZip.loadAsync(bytes);
+	const xml = await zip.file('word/document.xml')!.async('string');
+	const start = xml.indexOf('<w:body>') + '<w:body>'.length;
+	const end = xml.lastIndexOf('</w:p>', xml.indexOf('<w:sectPr', start));
+	const section = xml.indexOf('<w:sectPr', end);
+	const table =
+		'<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/></w:tblPr>' +
+		'<w:tblGrid><w:gridCol w:w="4800"/><w:gridCol w:w="4800"/></w:tblGrid><w:tr>' +
+		'<w:tc><w:tcPr><w:tcW w:w="4800" w:type="dxa"/></w:tcPr>' +
+		xml.slice(start, end + '</w:p>'.length) +
+		'</w:tc><w:tc><w:tcPr><w:tcW w:w="4800" w:type="dxa"/></w:tcPr>' +
+		'<w:p><w:r><w:t>Unaffected adjacent cell.</w:t></w:r></w:p></w:tc></w:tr></w:tbl>';
+	zip.file('word/document.xml', xml.slice(0, start) + table + xml.slice(section));
+	return zip.generateAsync({ type: 'uint8array' });
+}
+
+it.each([
+	['DrawingML', fixture],
+	['VML', legacyBoxFixture],
+] as const)(
+	'tracks the %s story inside one paired table cell without revising its table',
+	async (_name, make) => {
+		const result = await compareDocuments(
+			await tableFixture(await make('An old label')),
+			await tableFixture(await make('A new label')),
+			COMPARE_OPTIONS,
+		);
+		expect(result.notCompared).not.toContain('textBoxes');
+		expect(
+			listRevisions(result.model)
+				.map(({ kind }) => kind)
+				.sort(),
+		).toEqual(['delete', 'insert']);
+		for (const [resolve, text] of [
+			[acceptAllRevisions, 'A new label'],
+			[rejectAllRevisions, 'An old label'],
+		] as const) {
+			const loaded = await loadDocx(result.bytes);
+			const reopened = await loadDocx(await loaded.save(resolve(loaded.model)));
+			const table = reopened.model.blocks[0];
+			expect(table?.type).toBe('table');
+			if (table?.type !== 'table') throw new Error('Expected table');
+			const cells = table.rows[0]!;
+			const images = cells[0]!.paragraphs[0]!.runs.flatMap(({ image }) => (image ? [image] : []));
+			expect(images).toHaveLength(1);
+			expect(texts(images[0]!.textBoxContent!.blocks)).toEqual([text]);
+			expect(texts(cells[1]!.paragraphs)).toEqual(['Unaffected adjacent cell.']);
+			expect(listRevisions(reopened.model)).toEqual([]);
+		}
+	},
+);
+
+it('does not guess which repeated table row owns the text box', async () => {
+	const duplicateRow = async (value: string) => {
+		const zip = await JSZip.loadAsync(await tableFixture(await legacyBoxFixture(value)));
+		const xml = await zip.file('word/document.xml')!.async('string');
+		const start = xml.indexOf('<w:tr>');
+		const end = xml.indexOf('</w:tr>', start) + '</w:tr>'.length;
+		const row = xml.slice(start, end);
+		zip.file(
+			'word/document.xml',
+			xml.slice(0, end) +
+				row.replace('id="LegacyLabel"', 'id="SecondLegacyLabel"') +
+				xml.slice(end),
+		);
+		return zip.generateAsync({ type: 'uint8array' });
+	};
+	const result = await compareDocuments(
+		await duplicateRow('Old label'),
+		await duplicateRow('New label'),
+		COMPARE_OPTIONS,
+	);
+	expect(result.notCompared).toContain('textBoxes');
+	expect(listRevisions(result.model)).toEqual([]);
+});

@@ -24,6 +24,8 @@ export interface CompareContext {
 	blockId(): string;
 	paragraphFormat(before: Paragraph, after: Paragraph): Revision | undefined;
 	omitted: Set<UncomparedDocumentPart>;
+	/** Number of unchanged drawing anchors whose inner stories were compared. */
+	textBoxesMatched: number;
 	/** A run of the original as deleted text in the revised package, or undefined to drop it. */
 	importRun(run: TextRun): TextRun | undefined;
 	/** The properties of an original paragraph whose deleted mark the result shows. */
@@ -99,6 +101,7 @@ export function createContext(options: ContextOptions): CompareContext {
 		compareFormatting: options.compareFormatting,
 		revision: revisionFor,
 		omitted,
+		textBoxesMatched: 0,
 		paragraphFormat(before, after) {
 			if (!options.compareFormatting) return undefined;
 			const prior = priorParagraphProperties(before, after, options.original, revised);

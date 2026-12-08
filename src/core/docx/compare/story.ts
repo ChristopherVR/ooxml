@@ -200,11 +200,13 @@ export function compareStory(
 	original: Block[],
 	revised: Block[],
 	context: CompareContext,
+	compareCellTextBoxes = false,
 ): Block[] {
 	const builder = new StoryBuilder(context);
 	for (const op of storyOps(original, revised, context)) {
 		if (op.kind === 'equal' && op.a.kind === 'table' && op.b.kind === 'table')
-			for (const block of compareTables(op.a.table, op.b.table, context)) builder.addBlock(block);
+			for (const block of compareTables(op.a.table, op.b.table, context, compareCellTextBoxes))
+				builder.addBlock(block);
 		else if (op.kind === 'delete' && op.a.kind === 'table')
 			for (const block of deletedTable(op.a.table, context)) builder.addBlock(block);
 		else if (op.kind === 'insert' && op.b.kind === 'table')

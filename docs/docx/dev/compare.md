@@ -87,8 +87,9 @@ Footnotes and endnotes pair at a unique position in unchanged paragraph text, ev
 renumbers the references. Other references and their available note text are shown as inserted
 or deleted instead of guessing a match.
 
-Uniquely matched DrawingML and standalone legacy VML text boxes in the main body keep the revised drawing and track changes
-inside its text. The comparison does not match grouped, linked, WordArt, or complex stories.
+Uniquely matched DrawingML and standalone legacy VML text boxes in the main body and in paired
+table cells keep the revised drawing and track text changes inside it. A table row must stay in
+place and have unique, unchanged text outside the text box. The comparison does not match grouped, linked, WordArt, or complex stories.
 
 `notCompared` lists parts that the comparison did not cover in full:
 

@@ -17,7 +17,7 @@ import { markParagraphMoves } from './paragraph-moves';
 import { compareSections } from './section-format';
 import { compareStory } from './story';
 import { tableLayout } from './table';
-import { compareBodyTextBoxes, countTextBoxes } from './text-boxes';
+import { compareStoryTextBoxes, countTextBoxes } from './text-boxes';
 import {
 	UNCOMPARED_DOCUMENT_PARTS,
 	type CompareDocumentsOptions,
@@ -116,6 +116,8 @@ export async function compareDocuments(
 	const revisedPartNames = archivePartNames(revised);
 	const originalPartNames = archivePartNames(original);
 	const before = notes.normalized;
+	const originalTextBoxCount = countTextBoxes(before);
+	const revisedTextBoxCount = countTextBoxes(after);
 	const commonComments = await prepareCommonComments(
 		toBytes(original),
 		toBytes(revised),
@@ -153,11 +155,16 @@ export async function compareDocuments(
 			warnings,
 		});
 		const comparisonBlocks = commonComments.apply(importedComments.importAnchor, whole);
-		const boxes = compareBodyTextBoxes(before.blocks, comparisonBlocks, context);
+		const boxes = compareStoryTextBoxes(before.blocks, comparisonBlocks, context, compareStory);
 		const blocks = markParagraphMoves(
 			before.blocks,
 			after.blocks,
-			compareStory(boxes.original, boxes.revised, context),
+			compareStory(
+				boxes.original,
+				boxes.revised,
+				context,
+				originalTextBoxCount > 0 && revisedTextBoxCount > 0,
+			),
 			context,
 		);
 		const { sections: stories, complete } = compareHeadersAndFooters(
@@ -217,7 +224,8 @@ export async function compareDocuments(
 				if (part === 'comments') return !commonComments.complete(whole);
 				if (part === 'textBoxes')
 					return (
-						boxes.matched !== countTextBoxes(before) || boxes.matched !== countTextBoxes(after)
+						context.textBoxesMatched !== originalTextBoxCount ||
+						context.textBoxesMatched !== revisedTextBoxCount
 					);
 				if (part === 'sections' || part === 'tableFormatting')
 					return !context.compareFormatting || context.omitted.has(part);
