@@ -1,5 +1,5 @@
 import { open, readFile, writeFile } from 'node:fs/promises';
-import { excelWorkbook } from './support/fixtures';
+import { excelWorkbook, wordDocument } from './support/fixtures';
 import { expect, openDocument, openHome, test } from './support/suite';
 
 test('Excel export failures stay visible after a successful save, until dismissed', async ({
@@ -408,4 +408,76 @@ test('the shared Download action explains a failed browser handoff and allows a 
 	const bytes = await readFile(await file.path());
 	expect(bytes.subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
 	await expect(errors).toBeHidden();
+});
+
+test('connected file open and share report failures in their dialogs and keep retry usable', async ({
+	page,
+}) => {
+	const doc = await wordDocument();
+	await page.addInitScript(
+		({ bytes, name }) => {
+			let opens = 0;
+			let shares = 0;
+			const file = {
+				driveId: 'drive',
+				itemId: 'document',
+				name,
+				eTag: '1',
+				kind: 'docx',
+				access: 'write',
+			};
+			Object.assign(globalThis, {
+				ooxmlOneDriveOptions: {
+					merge: false,
+					client: {
+						async open() {
+							if (++opens === 1) throw new Error('provider-private-open-detail');
+							return { file, bytes: Uint8Array.from(bytes) };
+						},
+						async metadata() {
+							if (++shares === 2) throw new Error('provider-private-share-detail');
+							return { ...file, webUrl: `https://example.invalid/shared/version-${shares}` };
+						},
+					},
+				},
+			});
+		},
+		{ bytes: Array.from(doc.buffer), name: doc.name },
+	);
+	await openHome(page);
+	await page.getByRole('button', { name: 'Open from OneDrive', exact: true }).click();
+	const openDialog = page.getByRole('dialog', { name: 'Open from OneDrive' });
+	const reference = openDialog.getByRole('textbox', { name: 'OneDrive sharing link' });
+	const link = 'https://example.invalid/files/demo';
+	await reference.fill(link);
+	const submit = openDialog.getByRole('button', { name: 'Open from OneDrive' });
+	await submit.click();
+	await expect(openDialog.getByRole('alert')).toHaveText(
+		'OneDrive could not open this file. Check sign-in, the link and your access.',
+	);
+	await expect(reference).toHaveValue(link);
+	await expect(submit).toBeEnabled();
+	await submit.click();
+	await expect(openDialog).toBeHidden();
+	await expect(page.locator('docx-editor .ProseMirror').first()).toContainText('Annual report');
+
+	await page.locator('docx-editor').getByRole('button', { name: 'Share', exact: true }).click();
+	const shareDialog = page.getByRole('dialog', { name: 'Share in OneDrive' });
+	const getLink = shareDialog.getByRole('button', { name: 'Get link', exact: true });
+	const output = shareDialog.getByRole('textbox', { name: 'Link', exact: true });
+	await getLink.click();
+	await expect(output).toHaveValue('https://example.invalid/shared/version-1');
+	await expect(shareDialog.getByRole('status')).toContainText('OneDrive link ready.');
+	await getLink.click();
+	await expect(shareDialog.getByRole('alert')).toHaveText(
+		'The OneDrive link could not be created. Check sign-in, sharing permissions and organization policy.',
+	);
+	await expect(output).toHaveValue('');
+	await expect(shareDialog.getByRole('status')).toBeEmpty();
+	await expect(getLink).toBeEnabled();
+	await getLink.click();
+	await expect(output).toHaveValue('https://example.invalid/shared/version-3');
+	await expect(shareDialog.getByRole('alert')).toBeEmpty();
+	await expect(shareDialog.getByRole('status')).toContainText('OneDrive link ready.');
+	await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
 });

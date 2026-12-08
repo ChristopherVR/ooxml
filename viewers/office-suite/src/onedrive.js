@@ -3,6 +3,7 @@ import { mountCloudBrowser } from './cloud-browser.js';
 import { resolveCloudOptions } from './cloud-options.js';
 import { takeLaunchLink } from './launch-link.js';
 import { conflictDetailsHtml } from './onedrive-conflict.js';
+import { reportSuiteError } from './errors.js';
 
 let labels;
 /**
@@ -12,6 +13,31 @@ let labels;
 const saveProgressText = async (step) =>
 	(await (labels ??= import('ooxml-ui/files'))).saveProgressLabel(step);
 import { $, choose, download, escape, notify, task } from './ui.js';
+
+/** Keep feedback in the top-layer dialog where a keyboard or screen reader user can reach it. */
+function cloudFormFeedback(form) {
+	const alert = document.createElement('div');
+	alert.setAttribute('role', 'alert');
+	const status = document.createElement('div');
+	status.setAttribute('role', 'status');
+	form.append(alert, status);
+	const isCurrent = () => $('dialog').open && form.isConnected;
+	return {
+		isCurrent,
+		clear() {
+			alert.textContent = '';
+			status.textContent = '';
+		},
+		failed(error, fallback) {
+			if (error?.name === 'AbortError') return;
+			if (isCurrent()) alert.textContent = fallback;
+			else reportSuiteError(undefined, fallback);
+		},
+		done(text) {
+			if (isCurrent()) status.textContent = text;
+		},
+	};
+}
 
 /** Shared shell controls for Word, Excel, PowerPoint and Visio, including standalone apps. */
 export function mountOneDrive({ store, sessions, open, refresh, showView, isActive }) {
@@ -124,25 +150,35 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 		content.innerHTML = html(content.innerHTML);
 		const input = content.querySelector('#onedrive-link');
 		if (input && link) input.value = link;
-		content.onsubmit = (event) => {
-			event.preventDefault();
-			const button = content.querySelector('button');
-			button.disabled = true;
-			void task(async () => {
-				try {
-					const doc = await cloud.open(new FormData(content).get('link').trim());
-					$('dialog').close();
+		if (input) {
+			const feedback = cloudFormFeedback(content);
+			content.onsubmit = (event) => {
+				event.preventDefault();
+				const button = content.querySelector('button');
+				if (button.disabled) return;
+				button.disabled = true;
+				feedback.clear();
+				void task(async () => {
+					let doc;
+					try {
+						doc = await cloud.open(input.value.trim());
+					} catch (error) {
+						feedback.failed(
+							error,
+							message(
+								'OneDrive could not open this file. Check sign-in, the link and your access.',
+							),
+						);
+						return;
+					} finally {
+						button.disabled = false;
+					}
+					if (feedback.isCurrent()) $('dialog').close();
 					await open(doc.id, undefined, { focus: true });
 					await refresh();
-				} catch {
-					notify(
-						message('OneDrive could not open this file. Check sign-in, the link and your access.'),
-					);
-				} finally {
-					button.disabled = false;
-				}
-			});
-		};
+				});
+			};
+		}
 		choose(message('Open from OneDrive'), content);
 	};
 	cloud.showShare = (doc, { unsaved = false } = {}) => {
@@ -164,22 +200,30 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 				'<p class="cloud-share-unsaved" role="note">Your latest edits are only on this device. People with the link see the version in OneDrive until you save.</p>',
 			);
 		content.innerHTML = html(content.innerHTML);
+		const feedback = cloudFormFeedback(content);
 		content.onsubmit = (event) => {
 			event.preventDefault();
 			const button = content.querySelector('button');
+			if (button.disabled) return;
+			const link = content.querySelector('#onedrive-share-link');
 			button.disabled = true;
+			link.value = '';
+			feedback.clear();
 			void task(async () => {
 				try {
 					const data = new FormData(content);
-					content.querySelector('#onedrive-share-link').value = await cloud.share(
+					link.value = await cloud.share(
 						await store.get(doc.id),
 						choices
 							? choices[Number(data.get('choice'))].options
 							: { type: data.get('type'), scope: data.get('scope') },
 					);
-					notify(message('OneDrive link ready. Copy it to share with the intended recipients.'));
-				} catch {
-					notify(
+					feedback.done(
+						message('OneDrive link ready. Copy it to share with the intended recipients.'),
+					);
+				} catch (error) {
+					feedback.failed(
+						error,
 						message(
 							'The OneDrive link could not be created. Check sign-in, sharing permissions and organization policy.',
 						),
