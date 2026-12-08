@@ -80,7 +80,10 @@ export function createRibbon(
 	handlers: RibbonHandlers,
 	hostHiddenActions?: readonly ToolbarActionId[],
 	accountAuth?: AccountAuthConfig,
-	showFormatToolbar = true,
+	{
+		showFormatToolbar = true,
+		showInspector = true,
+	}: { showFormatToolbar?: boolean; showInspector?: boolean } = {},
 ): Ribbon {
 	const hiddenActions: readonly ToolbarActionId[] | undefined = showFormatToolbar
 		? hostHiddenActions
@@ -93,7 +96,7 @@ export function createRibbon(
 	// A short window collapses the ribbon while it is still being built, before the panes and the
 	// active tab exist; the first `setActiveTab` below applies that layout instead.
 	let panesReady = false;
-	const primary = createRibbonPrimaryRow(doc, t, handlers, hiddenActions);
+	const primary = createRibbonPrimaryRow(doc, t, handlers, hiddenActions, showInspector);
 	el.append(primary.el);
 
 	const tabBar = createRibbonTabBar(

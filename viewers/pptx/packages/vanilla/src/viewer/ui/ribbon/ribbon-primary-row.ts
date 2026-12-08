@@ -40,6 +40,7 @@ export function createRibbonPrimaryRow(
 	t: Translator,
 	handlers: RibbonHandlers,
 	hiddenActions?: readonly ToolbarActionId[],
+	showInspector = true,
 ): RibbonPrimaryRow {
 	const el = createEl(doc, 'div', 'pptxv-ribbon-primary');
 	el.dataset.pptxChrome = 'ribbon-primary';
@@ -81,15 +82,31 @@ export function createRibbonPrimaryRow(
 	showBtn.addEventListener('click', () => handlers.slideShow.openCustomShows());
 	el.appendChild(showBtn);
 
-	el.appendChild(createEl(doc, 'span', 'pptxv-primary-sep'));
+	const separator = createEl(doc, 'span', 'pptxv-primary-sep');
+	el.appendChild(separator);
 
 	// -- Inspector toggle ----------------------------------------------------
-	const inspectorToggle = makeButton(doc, {
-		label: t('pptx.toolbar.toggleInspector'),
-		icon: 'panel-right',
-		onClick: () => handlers.nav.toggleInspector?.(),
-	});
-	el.appendChild(inspectorToggle.btn);
+	const inspectorToggle = showInspector
+		? makeButton(doc, {
+				label: t('pptx.toolbar.toggleInspector'),
+				icon: 'panel-right',
+				onClick: () => handlers.nav.toggleInspector?.(),
+			})
+		: null;
+	if (inspectorToggle) {
+		el.appendChild(inspectorToggle.btn);
+	}
+
+	const setAuthoringVisibility = (editable: boolean): void => {
+		showBtn.hidden = !editable;
+		showBtn.disabled = !editable;
+		separator.hidden = !editable;
+		if (inspectorToggle) {
+			inspectorToggle.btn.hidden = !editable;
+			inspectorToggle.setDisabled(!editable);
+		}
+	};
+	setAuthoringVisibility(false);
 
 	// -- Settings gear -------------------------------------------------------
 	const settings = makeButton(doc, {
@@ -131,6 +148,7 @@ export function createRibbonPrimaryRow(
 	return {
 		el,
 		setEditState({ editable }) {
+			setAuthoringVisibility(editable);
 			readOnlyBadge.hidden = !resolveReadOnlyBadge({ editable }).visible;
 			// Shown once the document is known, read-only too: Present and Share live here.
 			el.hidden = false;
@@ -141,7 +159,7 @@ export function createRibbonPrimaryRow(
 		},
 		setAutosaveStatus() {},
 		setInspectorOpen(open) {
-			inspectorToggle.setActive(open);
+			inspectorToggle?.setActive(open);
 		},
 	};
 }

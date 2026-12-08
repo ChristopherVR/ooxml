@@ -8,6 +8,7 @@
 export const RIBBON_QUICK_CSS = `
 /* ── Primary-row quick actions ──────────────────────────────────────────── */
 .pptxv-primary-sep { width: 1px; align-self: stretch; margin: 0 4px; background: color-mix(in srgb, var(--pptx-border) 40%, transparent); }
+.pptxv-ribbon-primary > button[hidden], .pptxv-primary-sep[hidden] { display: none; }
 /* React-style "Present" split button + its options dropdown. */
 .pptxv-present-split { position: relative; display: inline-flex; align-items: stretch; border-left: 1px solid var(--pptx-border); }
 .pptxv-present-main {

@@ -153,6 +153,7 @@ describe('createRibbon', () => {
 		const t = createTranslator('zh-CN', { 'zh-CN': messages });
 		const handlers = buildHandlers();
 		const row = createRibbonPrimaryRow(document, t, handlers);
+		row.setEditState({ editable: true, canUndo: false, canRedo: false });
 		const button = row.el.querySelector<HTMLButtonElement>('.pptxv-show-btn')!;
 		expect(button.textContent).toBe(messages['pptx.customShows.addShow']);
 		expect(button.title).toBe(messages['pptx.customShows.createTooltip']);

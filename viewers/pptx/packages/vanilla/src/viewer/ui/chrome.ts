@@ -269,7 +269,7 @@ export function buildViewerChrome(
 			options.ribbonHandlers,
 			options.hiddenActions,
 			options.accountAuth,
-			options.showFormatToolbar,
+			{ showFormatToolbar: options.showFormatToolbar, showInspector: options.showInspector },
 		);
 		ribbon.setFileName(options.titleBar.fileName);
 		root.appendChild(ribbon.el);
