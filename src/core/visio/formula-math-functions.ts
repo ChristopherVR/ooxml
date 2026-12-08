@@ -65,6 +65,23 @@ export function evaluateMathFormulaFunction(
 			unit: value.unit,
 		});
 	}
+	if (name === 'TRUNC' && args.length === 2) {
+		const digits = finiteFormulaValue(args[1]!);
+		if (value.unit !== 'scalar' || digits.unit !== 'scalar')
+			return formulaFailure('unit', 'Two-argument TRUNC requires scalar arguments');
+		const places = Math.trunc(digits.value);
+		// Visio leaves the value unchanged below -8 places. At very large positive
+		// precision, overflowing the scale also leaves no fractional digits to remove.
+		if (places < -8 || places > 308) return value;
+		if (places < 0) {
+			const factor = 10 ** -places;
+			return scalar(Math.trunc(value.value / factor) * factor);
+		}
+		const factor = 10 ** places;
+		const scaled = value.value * factor;
+		// Unlike ROUND, Visio does not snap a product just below an integer (0.29 * 100).
+		return Number.isFinite(scaled) ? scalar(Math.trunc(scaled) / factor) : value;
+	}
 	if (name === 'INT' || name === 'TRUNC') {
 		arity(1);
 		const whole = snap(value.value);

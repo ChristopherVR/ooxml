@@ -34,6 +34,19 @@ describe('ShapeSheet rounding, power, logarithm and inverse trigonometric functi
 		expect(run('INT(2.9999999999)')).toEqual(scalar(3));
 	});
 
+	it('truncates scalar values to the requested decimal place as Visio does', () => {
+		expect(run('TRUNC(123.654,2)')).toEqual(scalar(123.65));
+		expect(run('TRUNC(-123.654,-1)')).toEqual(scalar(-120));
+		expect(run('TRUNC(123.654,1.8)')).toEqual(scalar(123.6));
+		expect(run('TRUNC(0.29,2)')).toEqual(scalar(0.28));
+		expect(run('TRUNC(1.9999999999,0)')).toEqual(scalar(1));
+		expect(run('TRUNC(123.654,-8)')).toEqual(scalar(0));
+		expect(run('TRUNC(123.654,-9)')).toEqual(scalar(123.654));
+		expect(run('TRUNC(123.654,300)')).toEqual(scalar(123.654));
+		expect(() => run('TRUNC(15 mm,2)')).toThrow(/scalar/);
+		expect(() => run('TRUNC(1,2,3)')).toThrow(/argument count/);
+	});
+
 	it('raises to a power with the dimension of the result', () => {
 		expect(run('POW(2,10)')).toEqual(scalar(1024));
 		expect(run('POW(Width,2)')).toEqual({ value: 3.25 ** 2, unit: 'area' });

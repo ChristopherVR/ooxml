@@ -108,6 +108,17 @@ describe('numeric formula cache transactions', () => {
 		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('60');
 	});
 
+	it('refreshes the two-argument TRUNC cache when its scalar input changes', async () => {
+		const formula = 'TRUNC(Width/7IN,2)';
+		const original = await source('', user('Fraction', 0.42, formula));
+		const resized = await editVsdx(original, [resize]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		expect((await caches(resized.bytes)).formulas.get(formula)).toBe('0.85');
+		expect((await parseVsdx(resized.bytes)).pages[0]?.shapes[0]?.width).toBe(6);
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('0.42');
+	});
+
 	it('refreshes dependent TIME and SECOND caches when a shape is resized', async () => {
 		const time = 'TIME(23,59,Width*10/1 in)';
 		const second = 'SECOND(User.Clock)';

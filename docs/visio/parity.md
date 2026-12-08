@@ -1,5 +1,14 @@
 # Visio capability ledger
 
+## ShapeSheet decimal truncation, checked against Visio 16
+
+`TRUNC(number, digits)` recalculates scalar values toward zero at the given decimal
+place. Negative precision removes digits to the left of the decimal point; Visio
+leaves the input unchanged for precision below -8. A resize and VSDX reopen test
+checks that the stored result changes without replacing the formula.
+Unit-bearing inputs and text coercion are outside this check.
+[Visio TRUNC](https://learn.microsoft.com/en-us/office/client-developer/visio/trunc-function)
+
 ## ShapeSheet remainder functions, checked against Visio 16
 
 Both `MOD` and `MODULUS` calculate numeric remainders in internal units and keep the
