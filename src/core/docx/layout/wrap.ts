@@ -235,8 +235,8 @@ export function unionExclusions(
 	return union;
 }
 
-/** Allow a bounded retry when a previous wrap area would affect the wrong sheet (#847). */
-export const FLOAT_PAGE_RECONCILIATION_PASSES = 2;
+/** Bound extra passes for chains of wrapped pictures moving between pages (#847). */
+export const FLOAT_PAGE_RECONCILIATION_PASSES = 5;
 
 export function floatExclusionsMovedPage(
 	before: ReadonlyMap<number, Exclusion[]>,

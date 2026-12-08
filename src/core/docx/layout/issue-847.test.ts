@@ -93,4 +93,59 @@ describe('page migrations during picture wrap reconciliation (#847)', () => {
 		assertLastTwoPages(updated, 5);
 		expect(updated.pages[0]).toBe(initial.pages[0]);
 	});
+	function chainedMigrations(preamble = false): LayoutDocumentInput {
+		const blocks = [
+			figure('intro', 5, 77, 62),
+			figure('step-one', 5, 81, 93),
+			figure('step-two', 5, 142, 135),
+			figure('step-three', 3, 75, 86),
+			{ ...paragraph('section-start', 3), pageBreakBefore: true },
+			figure('first-screenshot', 5, 194, 128),
+			figure('second-screenshot', 5, 183, 78),
+			paragraph('instructions', 2),
+			figure('third-screenshot', 3, 32, 130),
+			figure('fourth-screenshot', 3, 131, 45),
+		];
+		return {
+			sections: preamble
+				? [
+						{ page, blocks: [paragraph('preamble', 2)] },
+						{ page, blocks, break: 'nextPage' },
+					]
+				: [{ page, blocks }],
+		};
+	}
+
+	function expectSettledMigrations({ pages }: ReturnType<typeof layoutDocument>, preamble = false) {
+		expect(pages).toHaveLength(preamble ? 9 : 8);
+		expect(
+			pages.slice(-3).map((item) => ({
+				pictures: item.floats?.map((float) => float.blockId),
+				text: item.columns.flatMap((column) => column.blocks.map((block) => block.blockId)),
+			})),
+		).toEqual([
+			{ pictures: ['second-screenshot'], text: ['second-screenshot', 'instructions'] },
+			{ pictures: ['third-screenshot'], text: ['third-screenshot'] },
+			{ pictures: ['fourth-screenshot'], text: ['fourth-screenshot'] },
+		]);
+	}
+
+	it('lets chained page migrations settle before exporting', () => {
+		expectSettledMigrations(layoutDocument(chainedMigrations(), measurer));
+	});
+
+	it('settles the same chain after reusing an earlier section', () => {
+		const memory: IncrementalMemory = {};
+		const input = chainedMigrations(true);
+		const initial = layoutDocumentIncremental(input, measurer, memory);
+		const section = input.sections[1]!;
+		section.blocks = section.blocks.map((block) =>
+			block.id === 'instructions'
+				? { ...paragraph('instructions', 2), runs: [{ text: 'edit\nline' }] }
+				: block,
+		);
+		const updated = layoutDocumentIncremental(input, measurer, memory);
+		expectSettledMigrations(updated, true);
+		expect(updated.pages[0]).toBe(initial.pages[0]);
+	});
 });
