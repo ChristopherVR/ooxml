@@ -20,9 +20,9 @@ function properties(extension = ''): string {
 	);
 }
 
-async function loadDeck(xml: string) {
+async function loadDeck(xml: string, slideCount = 1) {
 	const { handler, data, createSlide } = await PresentationBuilder.create();
-	data.slides.push(createSlide('Blank').build());
+	for (let index = 0; index < slideCount; index++) data.slides.push(createSlide('Blank').build());
 	const zip = await JSZip.loadAsync(await handler.save(data.slides));
 	handler.dispose();
 	zip.file(PART, xml);
@@ -186,5 +186,39 @@ describe('browsed slide-show status bar', () => {
 		expect(authoredXml).toContain(
 			`<p:ext uri="${BROWSE_URI}"><p14:browseMode xmlns:p14="${POWERPOINT_NS}" showStatus="0"`,
 		);
+	});
+});
+
+describe('Set Up Slide Show range', () => {
+	it.each([
+		[{ showSlidesFrom: 4 }, 4, 7],
+		[{ showSlidesTo: 8 }, 3, 8],
+		[{ showSlidesMode: 'range', showSlidesFrom: 4 }, 4, 7],
+		[{ showSlidesMode: 'range', showSlidesTo: 8 }, 3, 8],
+	] as const)(
+		'edits a native range endpoint without resetting its counterpart',
+		async (edit, from, to) => {
+			const { reader, loaded } = await loadDeck(
+				properties().replace('<p:sldAll/>', '<p:sldRg st="3" end="7"/>'),
+				8,
+			);
+			const bytes = await reader.save(loaded.slides, { presentationProperties: edit });
+			const reopened = await new PptxHandler().load(Uint8Array.from(bytes).buffer);
+			expect(reopened.presentationProperties).toMatchObject({
+				showSlidesMode: 'range',
+				showSlidesFrom: from,
+				showSlidesTo: to,
+			});
+		},
+	);
+
+	it('does not switch the show from all slides for an endpoint-only edit', async () => {
+		const { reader, loaded } = await loadDeck(properties(), 8);
+		const bytes = await reader.save(loaded.slides, {
+			presentationProperties: { showSlidesTo: 8 },
+		});
+		const reopened = await new PptxHandler().load(Uint8Array.from(bytes).buffer);
+		expect(reopened.presentationProperties?.showSlidesMode).toBe('all');
+		expect(reopened.presentationProperties?.showSlidesTo).toBeUndefined();
 	});
 });

@@ -108,10 +108,16 @@ function applyRangeChoice(
 	existing: XmlObject,
 	properties: PptxPresentationProperties,
 ): void {
-	if (properties.showSlidesMode === 'range') {
+	const existingRange = existing['p:sldRg'] as XmlObject | undefined;
+	if (
+		properties.showSlidesMode === 'range' ||
+		(properties.showSlidesMode === undefined &&
+			existingRange !== undefined &&
+			(properties.showSlidesFrom !== undefined || properties.showSlidesTo !== undefined))
+	) {
 		target['p:sldRg'] = {
-			'@_st': String(properties.showSlidesFrom ?? 1),
-			'@_end': String(properties.showSlidesTo ?? 1),
+			'@_st': String(properties.showSlidesFrom ?? existingRange?.['@_st'] ?? 1),
+			'@_end': String(properties.showSlidesTo ?? existingRange?.['@_end'] ?? 1),
 		};
 		return;
 	}
