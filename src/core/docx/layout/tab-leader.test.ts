@@ -36,8 +36,20 @@ describe('tabLeaderRun (#449)', () => {
 	});
 
 	it('has no characters for a rule leader', () => {
-		expect(tabLeaderRun(measurer, 'underscore', 300, font, 0, 0)).toBeUndefined();
+		expect(tabLeaderRun(measurer, 'heavy', 300, font, 0, 0)).toBeUndefined();
 		expect(leaderCharacter('heavy')).toBeUndefined();
 		expect(leaderCharacter('hyphen')).toBe('-');
+	});
+
+	// Word 16 writes an underscore leader as characters on the same grid as dots: in Calibri
+	// Italic 9.96 pt, 63 underscores 4.92 pt apart (41 units), the first at 226.37 pt (46 cells).
+	it('puts underscores on the grid of their advance', () => {
+		const run = tabLeaderRun(measurer, 'underscore', 300, font, 94.45, 40)!;
+		expect(run.text).toBe('_'.repeat(run.text.length));
+		expect(run.text.length).toBeGreaterThan(0);
+		expect(run).toEqual({
+			...tabLeaderRun(measurer, 'dot', 300, font, 94.45, 40)!,
+			text: run.text,
+		});
 	});
 });

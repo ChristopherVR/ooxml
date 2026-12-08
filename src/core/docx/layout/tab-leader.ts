@@ -11,7 +11,12 @@ import type { LayoutFontSpec, TextMeasurer } from './measure';
 const UNITS_PER_PX = 600 / 96;
 /** A cell may overhang the text after the tab by this share of an advance, to absorb rounding. */
 const END_TOLERANCE = 0.01;
-const CHARACTERS: Record<string, string> = { dot: '.', hyphen: '-', middleDot: '·' };
+const CHARACTERS: Record<string, string> = {
+	dot: '.',
+	hyphen: '-',
+	underscore: '_',
+	middleDot: '·',
+};
 
 export interface TabLeaderRun {
 	text: string;
@@ -23,7 +28,7 @@ export interface TabLeaderRun {
 	advancePx: number;
 }
 
-/** The character a leader style repeats, `undefined` for a rule (underscore, heavy) or no leader. */
+/** The character a leader style repeats, `undefined` for a rule (heavy) or no leader. */
 export const leaderCharacter = (leader: string | undefined): string | undefined =>
 	leader === undefined ? undefined : CHARACTERS[leader];
 

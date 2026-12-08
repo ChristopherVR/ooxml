@@ -259,7 +259,11 @@ export class DocxPdfText {
 		// of successive lines share one grid, as in Word.
 		const leader = fragment.leader ? this.leaders?.leaderRun(this, fragment, font, x) : undefined;
 		if (leader) {
-			if (fragment.leader === 'dot' && leader.text && leader.xPx - x > 0.01) {
+			if (
+				(fragment.leader === 'dot' || fragment.leader === 'underscore') &&
+				leader.text &&
+				leader.xPx - x > 0.01
+			) {
 				// Word writes a space at the tab's start, before the first whole dot cell.
 				fillWith(page, fragment.color);
 				const space = { ...fragment, widthPx: this.measurer.widthOf(' ', font) };
@@ -275,14 +279,8 @@ export class DocxPdfText {
 			!fragment.leader && fragment.bidiDirection === 'rtl'
 				? visualBidiText(rawText, 'rtl', fragment.bidiOverride)
 				: rawText;
-		if (fragment.leader === 'underscore' || fragment.leader === 'heavy') {
-			this.#rule(
-				page,
-				fragment,
-				x,
-				baseline + font.sizePx * 0.1,
-				fragment.leader === 'heavy' ? 2 : 1,
-			);
+		if (fragment.leader === 'heavy') {
+			this.#rule(page, fragment, x, baseline + font.sizePx * 0.1, 2);
 		} else if (
 			fragment.listTab &&
 			fragment.widthPx > 0 &&
