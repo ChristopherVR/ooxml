@@ -136,13 +136,21 @@ async function benchmark({ parseVsdx, editVsdx }, index, file, runs) {
 	return { runs, warmups: 1, saves, timing: summarizeTimings(measurements) };
 }
 
+export function readArchitectureFixture() {
+	const input = readFileSync(new URL(FIXTURE, ROOT));
+	assert.equal(sha256(input), FIXTURE_SHA256, 'The benchmark fixture changed');
+	return {
+		input,
+		info: { path: FIXTURE, bytes: input.byteLength, sha256: FIXTURE_SHA256, pages: PAGES },
+	};
+}
+
 async function main() {
 	const { values } = parseArgs({ options: { runs: { type: 'string', default: '5' } } });
 	const runs = Number(values.runs);
 	if (!/^[1-9]\d*$/u.test(values.runs) || runs > 50)
 		throw new RangeError('--runs must be an integer between 1 and 50');
-	const input = readFileSync(new URL(FIXTURE, ROOT));
-	assert.equal(sha256(input), FIXTURE_SHA256, 'The benchmark fixture changed');
+	const { input, info: fixture } = readArchitectureFixture();
 	const revision = execFileSync('git', ['rev-parse', 'HEAD'], {
 		cwd: ROOT,
 		encoding: 'utf8',
@@ -166,7 +174,7 @@ async function main() {
 					visioEntrySha256: sha256(readFileSync(VISIO)),
 					opcEntrySha256: sha256(readFileSync(OPC)),
 				},
-				fixture: { path: FIXTURE, bytes: input.byteLength, sha256: FIXTURE_SHA256, pages: PAGES },
+				fixture,
 				...result,
 			},
 			null,

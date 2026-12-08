@@ -322,3 +322,20 @@ Within one run, the verified page text, images and links must match between cold
 repeat exports. The report records wall-time ranges, page counts and fingerprints.
 Use `--runs 1` as a smoke test. Compare matched environments and fixture fingerprints;
 different font environments may paginate differently. There is no timing gate.
+
+### Visio in the browser: open, switch pages, edit and download
+
+Build both packages with `bun run build` and `bun run --cwd src/ui build`, then run
+`node scripts/perf/bench-visio-browser.mjs` with Playwright Chromium installed.
+The built Visio suite opens the same platform-architecture sample as the headless
+benchmark in a fresh browser context. It selects Deployment network, edits a visible
+shape label in place, and downloads the changed VSDX through More actions > Download.
+
+The first three timers stop after the expected diagram text is visible and two
+animation-frame callbacks have run, not after physical display presentation.
+The final timer stops at the completed download. Landing and menu navigation,
+typing before committing, suite build and launch are not timed. The report records
+wall-time ranges and fingerprints. Every download is reopened to verify the new
+label, unchanged other pages, and byte-for-byte compressed payload preservation
+for every part except the edited page. Use `--runs 1` for a smoke test. There is
+no timing gate.
