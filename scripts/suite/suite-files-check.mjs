@@ -42,7 +42,29 @@ try {
 		window.showDirectoryPicker = async () => folder;
 	}, bytes);
 	await page.locator('#storage-toggle').click();
+	await page.evaluate(() => {
+		const picker = window.showDirectoryPicker;
+		window.showDirectoryPicker = async () => {
+			window.showDirectoryPicker = picker;
+			throw new DOMException('Private diagnostic from the picker.', 'SecurityError');
+		};
+	});
 	await page.locator('#storage-menu [data-connect-folder]').click();
+	const folderError = page.locator('#storage-menu .storage-folder-error');
+	await expect(folderError).toContainText('Could not connect the folder');
+	await expect(page.locator('#storage-menu')).not.toContainText('Private diagnostic');
+	await page.locator('#storage-menu [data-connect-folder]').click();
+	await expect(page.locator('#storage-menu .connected-folders')).toContainText('Fixture folder');
+	await expect(folderError).toBeEmpty();
+	await page.evaluate(() => {
+		const prototype = FileSystemDirectoryHandle.prototype;
+		let attempts = 0;
+		prototype.requestPermission = async () => (++attempts === 1 ? 'denied' : 'granted');
+	});
+	await page.locator('#storage-menu [data-reconnect]').click();
+	await expect(folderError).toContainText('Folder access was not granted');
+	await page.locator('#storage-menu [data-reconnect]').click();
+	await expect(folderError).toBeEmpty();
 	await page.keyboard.press('Escape');
 	await page.locator('#search').fill('brief');
 	await expect(page.locator('#disk-search [data-disk-open]')).toHaveCount(1);

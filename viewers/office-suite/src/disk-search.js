@@ -21,7 +21,13 @@ export function mountDiskSearch({ store, open, refresh }) {
 		controller?.abort();
 		panel.removeAttribute('aria-busy');
 	}
+	function showFolderError(message = '') {
+		const feedback = menu.querySelector('.storage-folder-error');
+		if (feedback) feedback.textContent = menu.matches(':popover-open') ? message : '';
+		if (message && (!feedback || !menu.matches(':popover-open'))) notify(new Error(message));
+	}
 	async function connect(replaceId) {
+		showFolderError();
 		try {
 			const folder = await chooseFolder();
 			if (!folder) return;
@@ -36,11 +42,12 @@ export function mountDiskSearch({ store, open, refresh }) {
 			renderStorage();
 			search(lastFilter);
 		} catch (error) {
-			if (error.name !== 'AbortError') notify(error);
+			if (error?.name !== 'AbortError')
+				showFolderError('Could not connect the folder. Choose it again and allow access.');
 		}
 	}
 	function renderStorage() {
-		menu.innerHTML = `<div class="storage-menu-heading"><h2>Storage & folders</h2><p>Your app library stores editable copies. Connect folders to find files on disk by name.</p></div><button data-connect-folder>Connect folder…</button><button data-refresh-folders>Refresh folder search</button><div class="connected-folders">${folders.map((f) => `<div><strong>${escape(f.name)}</strong><small>${f.type === 'native' ? 'Desktop folder' : f.type === 'snapshot' ? 'Selected files, this session only' : 'Connected folder'}</small><button data-reconnect="${escape(f.id)}">Reconnect</button><button data-disconnect="${escape(f.id)}">Disconnect</button></div>`).join('') || '<p>No folders connected.</p>'}</div><p class="storage-note">${desktop ? 'Files are searched only inside folders you choose.' : window.showDirectoryPicker ? 'Your browser may ask to renew folder access after reopening.' : 'This browser can search a selected folder snapshot. Select it again to refresh; access ends when this page closes.'}</p>`;
+		menu.innerHTML = `<div class="storage-menu-heading"><h2>Storage & folders</h2><p>Your app library stores editable copies. Connect folders to find files on disk by name.</p></div><button data-connect-folder>Connect folder…</button><button data-refresh-folders>Refresh folder search</button><p class="storage-folder-error" role="alert"></p><div class="connected-folders">${folders.map((f) => `<div><strong>${escape(f.name)}</strong><small>${f.type === 'native' ? 'Desktop folder' : f.type === 'snapshot' ? 'Selected files, this session only' : 'Connected folder'}</small><button data-reconnect="${escape(f.id)}">Reconnect</button><button data-disconnect="${escape(f.id)}">Disconnect</button></div>`).join('') || '<p>No folders connected.</p>'}</div><p class="storage-note">${desktop ? 'Files are searched only inside folders you choose.' : window.showDirectoryPicker ? 'Your browser may ask to renew folder access after reopening.' : 'This browser can search a selected folder snapshot. Select it again to refresh; access ends when this page closes.'}</p>`;
 		menu.querySelector('[data-connect-folder]').onclick = connect;
 		menu.querySelector('[data-refresh-folders]').onclick = () => search(lastFilter);
 		menu.querySelectorAll('[data-disconnect]').forEach(
@@ -58,13 +65,20 @@ export function mountDiskSearch({ store, open, refresh }) {
 			(b) =>
 				(b.onclick = async () => {
 					const folder = folders.find((f) => f.id === b.dataset.reconnect);
+					showFolderError();
 					try {
 						if (folder.handle) {
-							await folder.handle.requestPermission({ mode: 'read' });
+							if ((await folder.handle.requestPermission({ mode: 'read' })) !== 'granted') {
+								showFolderError(
+									'Folder access was not granted. Select Reconnect and allow read access.',
+								);
+								return;
+							}
 							search(lastFilter);
 						} else await connect(folder.id);
 					} catch (error) {
-						notify(error);
+						if (error?.name !== 'AbortError')
+							showFolderError('Could not reconnect the folder. Try reconnecting again.');
 					}
 				}),
 		);
