@@ -260,18 +260,63 @@ it('does not materialize disabled page variants that cannot be paired', async ()
 	expect(result.model.sections![0]!.headers?.even).toBeUndefined();
 });
 
-it('retains an inherited header link rather than masking it with an empty comparison part', async () => {
-	const original = await packageWithStories(
-		[['header', 'default', 1, 'First header']],
-		[['header', 'default', 2, 'Independent header']],
-	);
-	const revised = await packageWithStories([['header', 'default', 3, 'First header']], []);
+it('does not synthesize a paired story if a multi-section slot has no inherited source', async () => {
+	const original = await packageWithStories([], [['header', 'default', 2, 'Independent header']]);
+	const revised = await packageWithStories([], []);
 	const result = await compareDocuments(original, revised, COMPARE_OPTIONS);
 	expect(result.notCompared).toContain('headersAndFooters');
 	expect(result.model.sections?.[1]?.headers?.default).toBeUndefined();
 	const zip = await JSZip.loadAsync(result.bytes);
-	expect(Object.keys(zip.files).filter((name) => /^word\/header[^/]+\.xml$/u.test(name))).toEqual([
-		'word/header3.xml',
-	]);
+	expect(Object.keys(zip.files).filter((name) => /^word\/header[^/]+\.xml$/u.test(name))).toEqual(
+		[],
+	);
 	expect(listRevisions(result.model)).toEqual([]);
+});
+
+it('tracks linked plain header and footer overrides without changing unrelated or downstream links', async () => {
+	const leading: Slot[] = [
+		['header', 'default', 1, 'First header'],
+		['header', 'even', 2, 'Even header'],
+		['footer', 'default', 1, 'First footer'],
+		['footer', 'even', 2, 'Even footer'],
+	];
+	const linked = await withVariantModes(await packageWithStories(leading, [], []));
+	const independent = await withVariantModes(
+		await packageWithStories(
+			leading,
+			[
+				['header', 'default', 3, 'Override header'],
+				['footer', 'even', 3, 'Override even footer'],
+			],
+			[],
+		),
+	);
+	for (const relink of [false, true]) {
+		const original = relink ? independent : linked;
+		const revised = relink ? linked : independent;
+		const result = await compareDocuments(original, revised, COMPARE_OPTIONS);
+		expect(result.notCompared).not.toContain('headersAndFooters');
+		expect(result.summary).toMatchObject({ insertions: 2, deletions: 2 });
+		for (const [resolve, hasOverride] of [
+			[acceptAllRevisions, !relink],
+			[rejectAllRevisions, relink],
+		] as const) {
+			const loaded = await loadDocx(result.bytes);
+			const reloaded = await loadDocx(await loaded.save(resolve(loaded.model)));
+			const [first, second, third] = reloaded.model.sections!;
+			expect(texts(first!.headers!.default!.blocks)).toEqual(['First header']);
+			expect(texts(first!.footers!.even!.blocks)).toEqual(['Even footer']);
+			expect(second!.headers!.even).toBeUndefined();
+			expect(second!.footers!.default).toBeUndefined();
+			expect(texts(second!.headers!.default!.blocks)).toEqual([
+				hasOverride ? 'Override header' : 'First header',
+			]);
+			expect(texts(second!.footers!.even!.blocks)).toEqual([
+				hasOverride ? 'Override even footer' : 'Even footer',
+			]);
+			expect(third!.headers?.default).toBeUndefined();
+			expect(third!.footers?.even).toBeUndefined();
+			expect(listRevisions(reloaded.model)).toEqual([]);
+		}
+	}
 });

@@ -40,7 +40,15 @@ export function compareHeadersAndFooters(
 	const before = original ?? [];
 	const after = revised ?? [];
 	const pairs = new Map<string, StoryPair>();
-	const deleted = new Map<(typeof KINDS)[number], HeaderFooterSlots>();
+	const restored = new Map<number, Partial<Record<(typeof KINDS)[number], HeaderFooterSlots>>>();
+	const inheritedBefore: Record<(typeof KINDS)[number], HeaderFooterSlots> = {
+		headers: {},
+		footers: {},
+	};
+	const inheritedAfter: Record<(typeof KINDS)[number], HeaderFooterSlots> = {
+		headers: {},
+		footers: {},
+	};
 	const canUseEmpty = before.length === 1 && after.length === 1;
 	let occupied: Set<string> | undefined;
 	const nextStoryName = (kind: (typeof KINDS)[number]) => {
@@ -75,37 +83,70 @@ export function compareHeadersAndFooters(
 			for (const slot of SLOTS) {
 				const a = before[index]?.[kind]?.[slot];
 				const b = section[kind]?.[slot];
+				const inheritedA = inheritedBefore[kind][slot];
+				const inheritedB = inheritedAfter[kind][slot];
+				if (a) inheritedBefore[kind][slot] = a;
+				if (b) inheritedAfter[kind][slot] = b;
 				if (!a && !b) continue;
-				// Only standalone sections can synthesize a blank story without hiding an inherited one.
-				const blankAllowed =
-					canUseEmpty &&
-					(slot === 'default' ||
-						(slot === 'first' && before[index]?.titlePage && section.titlePage) ||
-						(slot === 'even' && bothEven));
+				const enabled =
+					slot === 'default' ||
+					(slot === 'first' && before[index]?.titlePage && section.titlePage) ||
+					(slot === 'even' && bothEven);
+				// Word retains an explicit override when resolving the revision in either direction.
+				// Compare independent plain copies, leaving unrelated slots and later links untouched.
+				const linkedA =
+					!a &&
+					index > 0 &&
+					enabled &&
+					inheritedA?.partName &&
+					b &&
+					plainStory(inheritedA) &&
+					plainStory(b)
+						? inheritedA
+						: undefined;
+				const linkedB =
+					!b &&
+					index > 0 &&
+					enabled &&
+					inheritedB?.partName &&
+					a &&
+					plainStory(inheritedB) &&
+					plainStory(a)
+						? inheritedB
+						: undefined;
+				const blankAllowed = canUseEmpty && enabled;
 				const compareFromEmpty = Boolean(blankAllowed && !a && b && plainStory(b));
-				if (!b && blankAllowed && a?.partName && plainStory(a)) {
+				if (!b && a?.partName && ((blankAllowed && plainStory(a)) || linkedB)) {
 					const partName = nextStoryName(kind);
 					if (partName) {
-						const removed = deleted.get(kind) ?? {};
-						removed[slot] = {
+						const byKind = restored.get(index) ?? {};
+						const slots = byKind[kind] ?? {};
+						slots[slot] = {
 							partName,
-							blocks: compareStory(a.blocks, emptyStory(context), context),
+							blocks: compareStory(a.blocks, linkedB?.blocks ?? emptyStory(context), context),
 						};
-						deleted.set(kind, removed);
+						byKind[kind] = slots;
+						restored.set(index, byKind);
 						continue;
 					}
 				}
-				if ((!a?.partName && !compareFromEmpty) || !b?.partName) complete = false;
+				const source = a ?? linkedA;
+				if ((!source?.partName && !compareFromEmpty) || !b?.partName) complete = false;
 				if (!b?.partName) continue;
 				const pair = pairs.get(b.partName);
 				if (pair) {
 					if (
-						pair.original?.partName !== a?.partName ||
+						pair.original?.partName !== source?.partName ||
 						(pair.compareFromEmpty ?? false) !== compareFromEmpty
 					)
 						pair.ambiguous = true;
 				} else
-					pairs.set(b.partName, { original: a, revised: b, ambiguous: false, compareFromEmpty });
+					pairs.set(b.partName, {
+						original: source,
+						revised: b,
+						ambiguous: false,
+						compareFromEmpty,
+					});
 			}
 	const compared = new Map<string, Block[]>();
 	for (const [partName, pair] of pairs) {
@@ -122,13 +163,13 @@ export function compareHeadersAndFooters(
 		context.warn(
 			'Header and footer slots with added, removed or differently shared references were kept as revised.',
 		);
-	if (!compared.size && !deleted.size) return { sections: revised, complete };
+	if (!compared.size && !restored.size) return { sections: revised, complete };
 	return {
-		sections: after.map((section) => {
+		sections: after.map((section, index) => {
 			const copy = { ...section };
 			for (const kind of KINDS) {
 				const slots = section[kind];
-				const removed = deleted.get(kind);
+				const removed = restored.get(index)?.[kind];
 				if (!slots && !removed) continue;
 				const next = { ...slots, ...removed };
 				for (const slot of SLOTS) {
