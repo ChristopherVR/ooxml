@@ -93,3 +93,65 @@ describe('Insert cells on a worksheet with active AutoFilter criteria', () => {
 		expect(getCell(other, 6, 5)?.value).toBe('unfiltered');
 	});
 });
+
+describe('Delete cells shifted left on a worksheet with active AutoFilter criteria', () => {
+	// Excel 16.0.20625 keeps the same filter columns and hidden rows after a partial
+	// left shift, including when the selection contains the header or every filter row.
+	it.each([
+		['C3', 'C3', 304],
+		['C7', 'C7', 704],
+		['C2', 'C2', 204],
+		['C2:C9', 'C9', 904],
+		['A2:A9', 'A2', 202],
+		['B3:D9', 'B3', 305],
+	])(
+		'keeps the saved AutoFilter and row visibility after deleting %s',
+		async (address, cell, value) => {
+			const { workbook, session, sheet } = workbookWithFilter();
+			session.setAutoFilter(0, range('B2:D9'));
+			session.setFilterCriteria(0, 2, {
+				custom: { conditions: [{ operator: 'greaterThanOrEqual', value: '403' }] },
+			});
+			const originalFilter = structuredClone(sheet.autoFilter);
+			session.deleteCellsShift(0, range(address), 'left');
+			const reopened = await loadXlsx(await saveXlsx(workbook));
+			const saved = reopened.sheets[0];
+			if (!saved) throw new Error('No sheet');
+			const moved = range(cell).start;
+			expect(getCell(saved, moved.row, moved.col)?.value).toBe(value);
+			expect(saved.autoFilter?.range).toEqual(originalFilter?.range);
+			expect(saved.autoFilter?.columns?.map(({ offset, custom }) => ({ offset, custom }))).toEqual(
+				originalFilter?.columns,
+			);
+			expect([...saved.rowInfo].filter(([, row]) => row.hidden).map(([row]) => row)).toEqual([2]);
+		},
+	);
+	it.each([
+		['A2:A9', 'A2:C9'],
+		['A2:A8', 'B2:D9'],
+		['C2:C9', 'B2:D9'],
+	] as const)(
+		'keeps the right arrows-only filter range after deleting %s',
+		async (address, expected) => {
+			const { workbook, session } = workbookWithFilter();
+			session.setAutoFilter(0, range('B2:D9'));
+			session.deleteCellsShift(0, range(address), 'left');
+			const reopened = await loadXlsx(await saveXlsx(workbook));
+			expect(reopened.sheets[0]?.autoFilter?.range).toEqual(range(expected));
+		},
+	);
+	it.each(['B2:D2', 'B2:D6'])(
+		'removes the worksheet filter and reveals filtered rows after deleting its full header in %s',
+		async (address) => {
+			const { workbook, session, sheet } = workbookWithFilter(403);
+			expect(sheet.rowInfo.get(2)?.hidden).toBe(true);
+			session.deleteCellsShift(0, range(address), 'left');
+			const reopened = await loadXlsx(await saveXlsx(workbook));
+			const saved = reopened.sheets[0];
+			if (!saved) throw new Error('No sheet');
+			expect(getCell(saved, 1, 1)?.value).toBe(205);
+			expect(saved.autoFilter).toBeUndefined();
+			expect(saved.rowInfo.get(2)?.hidden).not.toBe(true);
+		},
+	);
+});

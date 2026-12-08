@@ -1,5 +1,6 @@
 import type { CellRange } from '../address';
 import { putCell } from '../cells';
+import { hasFilterCriteria } from '../filter-menu';
 import { clearFilteredRows } from '../filter-rows';
 import type {
 	Cell,
@@ -142,11 +143,23 @@ export function shiftSheetContent(
 	if (!band) shiftAxisFormats(sheet, shift);
 	if (sheet.autoFilter) {
 		const old = sheet.autoFilter.range;
-		const range = moveRange(old);
+		// Delete Cells → Shift left removes the filter only when every header cell is
+		// deleted. An arrows-only filter can move left as one block with its cells.
+		const deletesLeft = band && shift.axis === 'col' && shift.count < 0;
+		const removesHeader =
+			deletesLeft &&
+			band.lo <= old.start.row &&
+			band.hi >= old.start.row &&
+			shift.at <= old.start.col &&
+			shift.at - shift.count > old.end.col;
+		const keepsFilter =
+			deletesLeft &&
+			(shift.at - shift.count > old.start.col || sheet.autoFilter.columns?.some(hasFilterCriteria));
+		const range = removesHeader ? undefined : keepsFilter ? old : moveRange(old);
 		if (!range) {
 			delete sheet.autoFilter;
 			clearFilteredRows(sheet);
-		} else {
+		} else if (!keepsFilter) {
 			const filter = { ...sheet.autoFilter, range };
 			if (shift.axis === 'col' && filter.columns)
 				filter.columns = filter.columns.flatMap((fc) => {
