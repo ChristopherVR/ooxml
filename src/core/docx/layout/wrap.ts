@@ -51,17 +51,24 @@ export function floatExclusion(
 	float: Pick<
 		LayoutFloatBox,
 		'xPx' | 'yPx' | 'widthPx' | 'heightPx' | 'wrap' | 'wrapText' | 'wrapSidesPx' | 'wrapPolygon'
-	>,
+	> &
+		Partial<Pick<LayoutFloatBox, 'chart'>>,
 	anchorParagraphId?: string,
 ): Exclusion {
-	const authored =
-		float.wrap === 'tight' || float.wrap === 'through' ? float.wrapPolygon : undefined;
+	const contoured = float.wrap === 'tight' || float.wrap === 'through';
+	const authored = contoured ? float.wrapPolygon : undefined;
 	const left = authored?.leftPx ?? float.wrapSidesPx?.left ?? SIDE_DISTANCE_PX;
 	const right = authored?.rightPx ?? float.wrapSidesPx?.right ?? SIDE_DISTANCE_PX;
-	const vertices = authored?.vertices.map(({ x, y }) => ({
-		x: float.xPx + x * float.widthPx,
-		y: float.yPx + y * float.heightPx,
-	}));
+	// Without an edited polygon, Word wraps a turned shape tightly around its turned outline.
+	const turn = contoured && !authored ? (float.chart?.rotation ?? 0) % 360 : 0;
+	const vertices = authored
+		? authored.vertices.map(({ x, y }) => ({
+				x: float.xPx + x * float.widthPx,
+				y: float.yPx + y * float.heightPx,
+			}))
+		: turn
+			? turnedCorners(float, turn)
+			: undefined;
 	let top = float.yPx;
 	let bottom = top + float.heightPx;
 	for (const point of vertices ?? []) {
@@ -78,6 +85,27 @@ export function floatExclusion(
 		...(float.wrapText === 'bothSides' ? { bothSides: true } : {}),
 		...(vertices && { contour: { vertices, left, right } }),
 	};
+}
+
+/** The corners of a box turned clockwise by `degrees` about its centre. */
+function turnedCorners(
+	box: Pick<LayoutFloatBox, 'xPx' | 'yPx' | 'widthPx' | 'heightPx'>,
+	degrees: number,
+): Point[] {
+	const angle = (degrees * Math.PI) / 180;
+	const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+	const cx = box.xPx + box.widthPx / 2;
+	const cy = box.yPx + box.heightPx / 2;
+	return [
+		[-1, -1],
+		[1, -1],
+		[1, 1],
+		[-1, 1],
+	].map(([sx, sy]) => {
+		const dx = (sx! * box.widthPx) / 2;
+		const dy = (sy! * box.heightPx) / 2;
+		return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
+	});
 }
 
 /** Project a polygon's edges within the line's vertical band onto the horizontal axis. */
