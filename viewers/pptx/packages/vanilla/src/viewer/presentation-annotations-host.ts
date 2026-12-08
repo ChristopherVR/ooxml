@@ -5,7 +5,6 @@ import type { Translator } from './i18n';
 import type { PresentationAnnotationsController } from './presentation-annotations';
 import { createPresentationAnnotationsController } from './presentation-annotations';
 import type { Store, ViewerState } from './state';
-import type { ViewerChrome } from './ui';
 
 export interface PresentationAnnotationsHost {
 	sync(snapshot: PresentationSnapshot): void;
@@ -27,7 +26,8 @@ export function createPresentationAnnotationsHost(options: {
 	t: Translator;
 	store: Store<ViewerState>;
 	editor: EditorController;
-	getChrome(): ViewerChrome;
+	getStageWrap(): HTMLElement;
+	isAudience(): boolean;
 	getSnapshot(): PresentationSnapshot;
 	updateSnapshot(patch: Partial<PresentationSnapshot>): void;
 	/** File > Options > Advanced > "Prompt to keep ink annotations when exiting". */
@@ -56,9 +56,9 @@ export function createPresentationAnnotationsHost(options: {
 		sync(snapshot) {
 			const state = options.store.get();
 			controller.syncStage({
-				stageWrap: options.getChrome().stageWrap,
+				stageWrap: options.getStageWrap(),
 				// Ctrl+M hides the ink overlay without discarding the strokes.
-				active: state.presenting && snapshot.inkMarkupVisible !== false,
+				active: state.presenting && !options.isAudience() && snapshot.inkMarkupVisible !== false,
 				slideIndex: state.currentSlide,
 				canvasSize: state.canvasSize,
 				pointer: snapshot.pointer,

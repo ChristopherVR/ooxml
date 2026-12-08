@@ -1,4 +1,5 @@
 import {
+	annotationCapturesPointer,
 	annotationOverlayZIndex,
 	appendPresentationInkPoint,
 	cursorForTool,
@@ -56,9 +57,7 @@ function createPath(doc: Document, stroke: PresentationInkStroke): SVGPathElemen
 export function mountAnnotationOverlay(options: AnnotationOverlayOptions): () => void {
 	const { stageWrap, slideIndex, tool } = options;
 	stageWrap.querySelector('.pptxv-presentation-annotations')?.remove();
-	if (tool === 'none') {
-		return () => undefined;
-	}
+	const capturing = annotationCapturesPointer(tool);
 
 	const doc = stageWrap.ownerDocument;
 	const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -75,7 +74,8 @@ export function mountAnnotationOverlay(options: AnnotationOverlayOptions): () =>
 		width: '100%',
 		height: '100%',
 		cursor: cursorForTool(tool),
-		touchAction: 'none',
+		pointerEvents: capturing ? 'auto' : 'none',
+		touchAction: capturing ? 'none' : 'auto',
 	});
 	let strokes = [...options.strokes];
 	let current: PresentationInkStroke | null = null;
@@ -158,11 +158,13 @@ export function mountAnnotationOverlay(options: AnnotationOverlayOptions): () =>
 		laser.style.display = 'none';
 		finish();
 	};
-	svg.addEventListener('pointerdown', onDown);
-	svg.addEventListener('pointermove', onMove);
-	svg.addEventListener('pointerup', finish);
-	svg.addEventListener('pointercancel', finish);
-	svg.addEventListener('pointerleave', onLeave);
+	if (capturing) {
+		svg.addEventListener('pointerdown', onDown);
+		svg.addEventListener('pointermove', onMove);
+		svg.addEventListener('pointerup', finish);
+		svg.addEventListener('pointercancel', finish);
+		svg.addEventListener('pointerleave', onLeave);
+	}
 	stageWrap.append(svg);
 	render();
 	return () => svg.remove();

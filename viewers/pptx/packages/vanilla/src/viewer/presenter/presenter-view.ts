@@ -59,6 +59,8 @@ export interface PresenterViewOptions extends Omit<
 
 /** A mounted console: refresh hooks plus teardown. */
 export interface PresenterViewHandle {
+	/** The visible current-slide frame, sized and transformed with the slide. */
+	annotationStage: HTMLElement;
 	/** Repaint everything that depends on which slide is current. */
 	syncSlide: () => void;
 	/** Repaint the strip's pressed states and state-dependent labels. */
@@ -227,6 +229,7 @@ export function mountPresenterView(options: PresenterViewOptions): PresenterView
 	const clockTimer = setInterval(syncClock, 1000);
 
 	return {
+		annotationStage: mainFrame,
 		syncSlide,
 		syncSnapshot: () => {
 			strip.sync();

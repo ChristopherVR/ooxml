@@ -591,7 +591,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			t: this.t,
 			store: this.store,
 			editor: this.editor,
-			getChrome: () => this.lifecycle.chrome,
+			getStageWrap: () => this.presenterView?.annotationStage ?? this.lifecycle.chrome.stageWrap,
+			isAudience: () => this.presenterSession.getSnapshot().role === 'audience',
 			getSnapshot: () => this.presenterSnapshot,
 			updateSnapshot: (patch) => this.updatePresenterSnapshot(patch),
 			// Read lazily: the options controller is constructed further down.
@@ -811,7 +812,6 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			if (this.presenterSession.getSnapshot().role === 'presenter') {
 				this.presenterSession.updateSnapshot({ slideIndex: state.currentSlide });
 			}
-			this.annotations.sync(this.presenterSnapshot);
 			if (previous.presenting && !state.presenting) {
 				void this.annotations.finish();
 				this.closePresenterView();
@@ -820,7 +820,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			// preview and the notes, none of which the stage renderer touches.
 			if (state.currentSlide !== previous.currentSlide || state.slides !== previous.slides) {
 				this.presenterView?.syncSlide();
+				this.renderLocalPresenterEffects();
+			} else if (state.presenting !== previous.presenting) {
+				this.renderLocalPresenterEffects();
 			}
+			this.annotations.sync(this.presenterSnapshot);
 		});
 		this.detachSignatureWarning = this.store.subscribe((state, previous) => {
 			if (!state.dirty || previous.dirty || this.signatureWarningAcknowledged) {
@@ -1682,6 +1686,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.presenterView?.dispose();
 		this.presenterView = mountPresenterView(this.buildPresenterViewOptions());
 		this.markPresenterConsoleOpen(true);
+		this.renderLocalPresenterEffects();
+		this.annotations.sync(this.presenterSnapshot);
 
 		// The presenter's own screen must be IN the show, not an editor with a
 		// console laid over it: without this `presenting` stayed false, so the
@@ -1730,17 +1736,27 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 
 	updatePresenterSnapshot(patch: Partial<PresentationSnapshot>): void {
 		this.presenterSession.updateSnapshot(patch);
-		// Painted into the CHROME ROOT (the element the Fullscreen API holds and
-		// the `.pptxv` positioning context), not the host container: a blackout
-		// sheet mounted beside the fullscreen element is never drawn during a
-		// real fullscreen show.
-		renderAudienceEffects(this.lifecycle.chrome.root, this.presenterSnapshot);
+		this.renderLocalPresenterEffects();
 		this.annotations.sync(this.presenterSnapshot);
 		this.syncPresentationToolbar();
 		// The console reads the snapshot for its pressed states and its zoom, and
 		// it holds no copy of its own: every mutation, wherever it came from,
 		// lands here and repaints it.
 		this.presenterView?.syncSnapshot();
+	}
+
+	private renderLocalPresenterEffects(): void {
+		if (this.presenterSession.getSnapshot().role === 'audience') {
+			return;
+		}
+		const root = this.lifecycle.chrome.root;
+		renderAudienceEffects(
+			root,
+			this.store.get().presenting
+				? this.presenterSnapshot
+				: { ...this.presenterSnapshot, blackout: 'none', subtitlesVisible: false },
+			{ blackoutContainer: this.presenterView?.annotationStage ?? root },
+		);
 	}
 
 	/**
@@ -1871,6 +1887,8 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.presenterCaptions?.dispose();
 		this.presenterCaptions = null;
 		this.markPresenterConsoleOpen(false);
+		this.renderLocalPresenterEffects();
+		this.annotations.sync(this.presenterSnapshot);
 		this.syncPresentationToolbar();
 	}
 

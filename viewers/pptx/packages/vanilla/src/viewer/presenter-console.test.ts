@@ -10,7 +10,7 @@
  */
 import { PRESENT_BLACKOUT_Z } from 'ooxml-ui/pptx';
 import type { PresentationSnapshot } from 'ooxml-ui/pptx';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, test } from 'vitest';
 
 import { renderAudienceEffects } from './presenter-console';
 
@@ -52,4 +52,36 @@ describe('renderAudienceEffects', () => {
 
 		expect(container.querySelectorAll('[data-pptx-blackout]')).toHaveLength(1);
 	});
+});
+
+test('mirrors one stroke for the audience, but leaves local ink to the input surface', () => {
+	const container = document.createElement('div');
+	const slide = document.createElement('div');
+	container.append(slide);
+	const effects = snapshot({
+		blackout: 'black',
+		inkStrokes: [
+			{
+				id: 'stroke',
+				slideIndex: 0,
+				tool: 'pen',
+				color: '#ef4444',
+				width: 2.5,
+				points: [
+					{ x: 0.1, y: 0.1 },
+					{ x: 0.6, y: 0.6 },
+				],
+			},
+		],
+	});
+
+	renderAudienceEffects(container, effects);
+
+	expect(container.querySelectorAll('polyline')).toHaveLength(1);
+	expect(container.querySelector('[data-pptx-blackout]')?.parentElement).toBe(container);
+
+	renderAudienceEffects(container, effects, { blackoutContainer: slide });
+
+	expect(container.querySelectorAll('polyline')).toHaveLength(0);
+	expect(container.querySelector('[data-pptx-blackout]')?.parentElement).toBe(slide);
 });

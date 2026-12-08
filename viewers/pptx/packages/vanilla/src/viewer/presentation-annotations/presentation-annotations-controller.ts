@@ -93,7 +93,10 @@ export function createPresentationAnnotationsController(
 		unmount();
 		const stage = lastStage;
 		const tool = stage?.pointer?.tool ?? 'none';
-		if (!stage?.active || tool === 'none') {
+		if (
+			!stage?.active ||
+			(tool === 'none' && !strokes().some((s) => s.slideIndex === stage.slideIndex))
+		) {
 			return;
 		}
 		unmount = mountAnnotationOverlay({

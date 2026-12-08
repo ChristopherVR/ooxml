@@ -16,16 +16,18 @@ import type { PresentationSnapshot } from 'ooxml-ui/pptx';
 export function renderAudienceEffects(
 	container: HTMLElement,
 	snapshot: PresentationSnapshot,
+	/** Local editing owns one ink overlay; only the remote audience paints a mirror. */
+	local?: { blackoutContainer: HTMLElement },
 ): void {
 	container.querySelectorAll('.pptxv-presenter-effect').forEach((node) => node.remove());
-	const add = (className: string) => {
+	const add = (className: string, target = container) => {
 		const el = container.ownerDocument.createElement('div');
 		el.className = `pptxv-presenter-effect ${className}`;
-		container.append(el);
+		target.append(el);
 		return el;
 	};
 	if (snapshot.blackout !== 'none') {
-		const el = add('blank');
+		const el = add('blank', local?.blackoutContainer);
 		// E2E contract: the blackout sheet, stacked at the shared blackout level
 		// so the annotation overlay's blackboard z-index can beat it.
 		el.setAttribute('data-pptx-blackout', '');
@@ -42,7 +44,7 @@ export function renderAudienceEffects(
 			pointerEvents: 'none',
 		});
 	}
-	if (snapshot.pointer?.tool === 'laser') {
+	if (!local && snapshot.pointer?.tool === 'laser') {
 		const el = add('laser');
 		Object.assign(el.style, {
 			position: 'absolute',
@@ -55,11 +57,13 @@ export function renderAudienceEffects(
 			borderRadius: '50%',
 			background: '#ef4444',
 			boxShadow: '0 0 20px 8px #ef444488',
+			pointerEvents: 'none',
 		});
 	}
-	const currentStrokes = snapshot.inkStrokes?.filter(
-		(stroke) => stroke.slideIndex === snapshot.slideIndex,
-	);
+	const currentStrokes =
+		local || snapshot.inkMarkupVisible === false
+			? undefined
+			: snapshot.inkStrokes?.filter((stroke) => stroke.slideIndex === snapshot.slideIndex);
 	if (currentStrokes?.length) {
 		const svg = container.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'svg');
 		svg.classList.add('pptxv-presenter-effect', 'ink');
