@@ -65,6 +65,7 @@ export class FootnoteFlow {
 		private readonly columns?: LayoutColumns,
 		private readonly reflow: ReflowFootnote = (note) => note,
 		private readonly continued?: { pageIndex: number; area: FootnotePageArea },
+		private readonly laterReference?: 'oneLine' | 'canDefer',
 	) {}
 
 	columnsFor(page: LayoutPageBox): LayoutColumns | undefined {
@@ -161,6 +162,20 @@ export class FootnoteFlow {
 		// A note that fits stays whole with its reference line. One that does not fit is split at a
 		// line boundary: the reference line stays while two note lines fit below it (#423).
 		if (total + separator <= available) return total + separator;
+		// A later paragraph only needs the start of its newer note when an earlier
+		// note was fully laid out on this page. Mode 14 can defer it whole (#800).
+		if (
+			this.laterReference &&
+			this.pending.reference === 'paragraph' &&
+			this.pending.notes.length === 1 &&
+			page.footnotes?.length &&
+			!page.footnotes.at(-1)?.continued &&
+			!this.hasContinuation
+		) {
+			const minimum =
+				this.laterReference === 'canDefer' ? 0 : firstLineBottom(this.pending.notes[0]);
+			return Math.max(available, minimum);
+		}
 		const referenceHeights = this.pending.referenceHeights;
 		if (referenceHeights?.size) {
 			const last = this.pending.notes.at(-1)!;

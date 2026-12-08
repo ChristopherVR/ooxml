@@ -1263,6 +1263,7 @@ export function adaptDocumentModel(
 					...(compatibility.generation === 'legacy' ? { nonWrappingFloatsFollowText: true } : {}),
 					...(modernFootnoteSeparator ? { modernFootnoteSeparator: true } : {}),
 					...(legacyFootnoteColumns ? { legacyFootnoteColumns: true } : {}),
+					...(compatibility.mode === 14 ? { legacyLaterFootnoteReference: true } : {}),
 					blocks: withPageEdgeRoom(
 						model.page.marginRight,
 						blocks.filter((block) => !folded.has(block)),
@@ -1330,6 +1331,7 @@ export function adaptDocumentModel(
 			...(footnoteSeparators ? { footnoteSeparators } : {}),
 			...(modernFootnoteSeparator ? { modernFootnoteSeparator: true } : {}),
 			...(legacyFootnoteColumns ? { legacyFootnoteColumns: true } : {}),
+			...(compatibility.mode === 14 ? { legacyLaterFootnoteReference: true } : {}),
 			...(section.footnoteColumns !== undefined && modernFootnoteSeparator
 				? {
 						footnoteColumns: {

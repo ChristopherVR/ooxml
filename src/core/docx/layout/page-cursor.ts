@@ -42,9 +42,15 @@ export class PageCursor {
 		pageInSectionStart = 0,
 		private readonly storyMargins?: StoryMargins,
 		footnoteArea?: FootnotePageArea,
+		laterFootnoteReference?: 'oneLine' | 'canDefer',
 	) {
 		this.footnotes = legacyFootnoteColumns
-			? new LegacyFootnoteFlow(report, separator, reflow)
+			? new LegacyFootnoteFlow(
+					report,
+					separator,
+					reflow,
+					columns.count === 1 && laterFootnoteReference === 'canDefer',
+				)
 			: new FootnoteFlow(
 					report,
 					separator,
@@ -54,6 +60,7 @@ export class PageCursor {
 						pageIndex: expectDefined(pages.at(-1), 'continued footnote page').index,
 						area: footnoteArea,
 					},
+					columns.count === 1 ? laterFootnoteReference : undefined,
 				);
 		this.sectionIndex = sectionIndex;
 		this.pageInSection = pageInSectionStart;

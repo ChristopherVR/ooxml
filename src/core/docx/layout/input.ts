@@ -633,6 +633,8 @@ export interface LayoutSection {
 	leadingSpacingAfterPx?: number;
 	/** Measured Word compatibility modes 12 and 14 attach notes to body columns. */
 	legacyFootnoteColumns?: boolean;
+	/** Measured mode 14 can defer a later note while keeping its reference line. */
+	legacyLaterFootnoteReference?: boolean;
 	footnoteSeparators?: { separator?: LayoutParagraph[]; continuationSeparator?: LayoutParagraph[] };
 	page: LayoutPageGeometry;
 	columns?: LayoutColumns;

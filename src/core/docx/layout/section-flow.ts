@@ -235,6 +235,9 @@ export class SectionFlow {
 			resume?.pageInSection ?? 0,
 			storyMargins,
 			footnoteArea,
+			section.modernFootnoteSeparator
+				? 'oneLine'
+				: section.legacyLaterFootnoteReference ? 'canDefer' : undefined,
 		);
 		this.referenceFootnotes = createReferenceFootnotes(
 			() => this.cursor.footnoteWidthPx,

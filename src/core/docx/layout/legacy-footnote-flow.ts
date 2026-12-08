@@ -11,8 +11,16 @@ export class LegacyFootnoteFlow {
 			| ((page: LayoutPageBox, continued: boolean) => LayoutPageBox['footnoteSeparator'])
 			| undefined,
 		reflow: ReflowFootnote = (note) => note,
+		deferLaterReference = false,
 	) {
-		this.flow = new FootnoteFlow(report, separator, undefined, reflow);
+		this.flow = new FootnoteFlow(
+			report,
+			separator,
+			undefined,
+			reflow,
+			undefined,
+			deferLaterReference ? 'canDefer' : undefined,
+		);
 	}
 	private view(page: LayoutPageBox, index: number): LayoutPageBox {
 		let views = this.views.get(page);
