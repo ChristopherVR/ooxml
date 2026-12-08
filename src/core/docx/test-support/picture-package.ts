@@ -50,7 +50,10 @@ export function inlineGraphic(uri: string, data: string, cx = 2857500, cy = 1524
 }
 
 /** A package whose body is `body` and whose `rId1` is the test PNG. */
-export async function picturePackage(body: string): Promise<Uint8Array> {
+export async function picturePackage(
+	body: string,
+	sectionProperties = '<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/>',
+): Promise<Uint8Array> {
 	const zip = new JSZip();
 	zip.file(
 		'[Content_Types].xml',
@@ -62,7 +65,7 @@ export async function picturePackage(body: string): Promise<Uint8Array> {
 	);
 	zip.file(
 		'word/document.xml',
-		`<?xml version="1.0"?><w:document ${PICTURE_NS}><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`,
+		`<?xml version="1.0"?><w:document ${PICTURE_NS}><w:body>${body}<w:sectPr>${sectionProperties}</w:sectPr></w:body></w:document>`,
 	);
 	zip.file(
 		'word/_rels/document.xml.rels',
