@@ -1,3 +1,8 @@
+import {
+	decodeUtf16BeReplacing,
+	decodeUtf16LeReplacing,
+	decodeUtf8KeepingBom,
+} from './decode-replacing';
 import { XML_UTF16_BE, XML_UTF16_LE, xmlEncodingCode } from './xml-byte-order';
 
 /**
@@ -18,11 +23,7 @@ const FATAL_DECODERS = {
 	'utf-16be': new TextDecoder('utf-16be', { fatal: true }),
 } as const;
 
-const LENIENT_DECODERS = {
-	'utf-8': new TextDecoder('utf-8', { fatal: false }),
-	'utf-16le': new TextDecoder('utf-16le', { fatal: false }),
-	'utf-16be': new TextDecoder('utf-16be', { fatal: false }),
-} as const;
+const UTF8_STRIP_BOM = new TextDecoder('utf-8');
 
 /**
  * {@link xmlEncodingOf} applied: the decoded text, without its byte order mark. Malformed bytes
@@ -33,10 +34,11 @@ export function decodeXmlBytes(
 	{ fatal = true }: { fatal?: boolean } = {},
 ): string {
 	const encoding = xmlEncodingOf(bytes);
-	return (fatal ? FATAL_DECODERS : LENIENT_DECODERS)[encoding].decode(bytes);
+	if (fatal) return FATAL_DECODERS[encoding].decode(bytes);
+	if (encoding === 'utf-16le') return decodeUtf16LeReplacing(bytes);
+	if (encoding === 'utf-16be') return decodeUtf16BeReplacing(bytes);
+	return UTF8_STRIP_BOM.decode(bytes);
 }
-
-const UTF8_KEEP_BOM = new TextDecoder('utf-8', { ignoreBOM: true });
 
 /** How many leading characters of a UTF-16 part are searched for its XML declaration. */
 const DECLARATION_WINDOW = 1024;
@@ -50,8 +52,9 @@ const DECLARATION_WINDOW = 1024;
  */
 export function decodeXmlPartText(bytes: Uint8Array): string {
 	const encoding = xmlEncodingOf(bytes);
-	if (encoding === 'utf-8') return UTF8_KEEP_BOM.decode(bytes);
-	const text = LENIENT_DECODERS[encoding].decode(bytes);
+	if (encoding === 'utf-8') return decodeUtf8KeepingBom(bytes);
+	const text =
+		encoding === 'utf-16le' ? decodeUtf16LeReplacing(bytes) : decodeUtf16BeReplacing(bytes);
 	// Only a declaration at the very start names the encoding, so the rewrite reads a bounded
 	// prefix: a regular expression over a long malformed prolog would be slow.
 	const head = text.slice(0, DECLARATION_WINDOW);

@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { guardZip } from '../opc/zip-limits';
-import { decodeXmlPartText } from './decode';
+import { decodeXmlBytes, decodeXmlPartText } from './decode';
 
 const text = '<?xml version="1.0" encoding="UTF-16"?><a t="café 中文 😀"/>';
 const decoded = '<?xml version="1.0" encoding="UTF-8"?><a t="café 中文 😀"/>';
@@ -50,6 +50,23 @@ describe('decodeXmlPartText', () => {
 		const declared = new TextEncoder().encode('<?xml version="1.0" encoding="UTF-16"?><a/>');
 		expect(decodeXmlPartText(declared)).toBe('<?xml version="1.0" encoding="UTF-16"?><a/>');
 	});
+	it('replaces invalid UTF-8 and preserves its BOM for package parts only', () => {
+		const bytes = Uint8Array.of(0xef, 0xbb, 0xbf, 0x41, 0xf0, 0x9d, 0x84, 0x9e, 0xc3, 0x5a);
+		expect(decodeXmlPartText(bytes)).toBe('\uFEFFA\u{1D11E}\uFFFDZ');
+		expect(decodeXmlBytes(bytes, { fatal: false })).toBe('A\u{1D11E}\uFFFDZ');
+		expect(() => decodeXmlBytes(bytes)).toThrow(TypeError);
+	});
+
+	it.each(['le', 'be'] as const)(
+		'replaces malformed UTF-16 %s without dropping valid units',
+		(order) => {
+			const invalid = utf16('A\uD800Z\u{1D11E}', order, true);
+			const bytes = Uint8Array.of(...invalid, 0x42);
+			expect(decodeXmlPartText(bytes)).toBe('A\uFFFDZ\u{1D11E}\uFFFD');
+			expect(decodeXmlBytes(bytes, { fatal: false })).toBe('A\uFFFDZ\u{1D11E}\uFFFD');
+			expect(() => decodeXmlBytes(bytes)).toThrow(TypeError);
+		},
+	);
 });
 
 describe('guardZip text reads', () => {
