@@ -814,6 +814,7 @@ function paintTable(
 				const left = resolve(borders?.left);
 				const right = resolve(borders?.right);
 				const cell = { columnX: originX, x, y: rowY, width, height };
+				const patternRight = geometry.patternRightOffsetPx ?? 0;
 				if (
 					!pageCoordinates ||
 					box.floating ||
@@ -831,7 +832,7 @@ function paintTable(
 				drawTableVerticalBorder(
 					painter,
 					left,
-					x + BORDER_CENTRE_PX - borderWidth(left) / 2,
+					x + (geometry.patternLeftOffsetPx ?? 0) + BORDER_CENTRE_PX - borderWidth(left) / 2,
 					rowY,
 					height,
 					borderGridHeight,
@@ -841,19 +842,15 @@ function paintTable(
 					(!pageCoordinates ||
 						box.floating ||
 						painter.opaqueBorders ||
-						!paintShortDashCellBorder(
-							page,
-							pageHeight,
-							'right',
-							borders?.right,
-							borders?.top,
-							cell,
-						))
+						!paintShortDashCellBorder(page, pageHeight, 'right', borders?.right, borders?.top, {
+							...cell,
+							width: width + patternRight,
+						}))
 				)
 					drawTableVerticalBorder(
 						painter,
 						right,
-						x + width + BORDER_CENTRE_PX - borderWidth(right) / 2,
+						x + width + patternRight + BORDER_CENTRE_PX - borderWidth(right) / 2,
 						rowY,
 						height,
 						borderGridHeight,

@@ -234,6 +234,9 @@ export interface LayoutCellGeometry {
 	contentHeightPx: number;
 	/** Nested frame side borders are already included in source-coordinate content insets. */
 	borderInsetsReserved?: boolean;
+	/** Paint patterned vertical strokes at the gridline, independent of text inset geometry. */
+	patternLeftOffsetPx?: number;
+	patternRightOffsetPx?: number;
 	/** Distance between the upper border and the content edge, before its border is added. */
 	borderTopMarginPx?: number;
 	alignmentHeightPx?: number;

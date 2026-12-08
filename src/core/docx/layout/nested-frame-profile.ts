@@ -65,7 +65,13 @@ export function nestedFrameProfile(
 	// Double vertical rules occupy this frame too, merged grid or not, whatever the horizontal
 	// edges: Word places the text as in the same table without merges.
 	const double = (side: LayoutBorder | undefined) => side?.style === 'double' && side.widthPx > 0;
-	const vertical = (side: LayoutBorder | undefined) => solid(side) || double(side);
+	const vertical = (side: LayoutBorder | undefined) =>
+		solid(side) ||
+		double(side) ||
+		(merges &&
+			side !== undefined &&
+			side.widthPx > 0 &&
+			(side.style === 'dotted' || side.style === 'dashed'));
 	if (
 		!table.rows.every((row) =>
 			row.cells.every(

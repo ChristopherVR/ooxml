@@ -229,6 +229,8 @@ export function layoutRow(
 		const paintWidth =
 			widthPx + (frameBorders ? (leftBorder - rightBorder) / 2 + externalRight : 0);
 		const frameX = frameBorders ? ((frameLeftBorderPx ?? leftBorder) - leftBorder) / 2 : 0;
+		const leftStyle = cell.borders?.left?.style;
+		const rightStyle = cell.borders?.right?.style;
 		const hidden = hidesContinuations && hidesVerticalMergeContinuation(row, cell);
 		const rotation = hidden ? undefined : cell.textRotation;
 		if (rotation) (rotatedCells ??= new Map()).set(geometry.length, { cell, rotation, padding });
@@ -278,6 +280,12 @@ export function layoutRow(
 		geometry.push({
 			xPx: (cell.xPx ?? x) + frameX,
 			widthPx: paintWidth,
+			...(frameBorders && (leftStyle === 'dotted' || leftStyle === 'dashed')
+				? { patternLeftOffsetPx: -frameX }
+				: {}),
+			...(frameBorders && (rightStyle === 'dotted' || rightStyle === 'dashed')
+				? { patternRightOffsetPx: widthPx - paintWidth - frameX }
+				: {}),
 			...(frameBorders ? { borderInsetsReserved: true, borderTopMarginPx: margins.top } : {}),
 			paddingLeftPx: padding.left,
 			paddingRightPx: padding.right + externalRight,
