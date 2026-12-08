@@ -79,7 +79,7 @@ or deleted instead of guessing a match.
 | --------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `headersAndFooters`   | Unmatched slots, conflicting shared references and differing section counts stay as revised.                       |
 | `notes`               | References without note content to compare.                                                                        |
-| `comments`            | The revised document's comments; anchors in deleted text are dropped.                                              |
+| `comments`            | Comment edits are not tracked. Original comments anchored to deleted text are retained.                            |
 | `textBoxes`           | Text boxes, shapes and drawings compared as whole objects only.                                                    |
 | `moves`               | Moves outside unique, wholly tracked body paragraphs remain delete and insert changes.                             |
 | `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored. |

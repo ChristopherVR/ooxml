@@ -46,6 +46,7 @@ export interface ContextOptions {
 	/** The revised document: its catalogs decide which original styles and lists can be kept. */
 	revised: DocumentModel;
 	original: DocumentModel;
+	importCommentAnchor(id: string): string | undefined;
 	canImportNote(reference: NonNullable<TextRun['noteReference']>): boolean;
 	/** Table layouts of the revised package as loaded (`tableLayout`), keyed by table id. */
 	sourceLayouts: ReadonlyMap<string, string>;
@@ -123,7 +124,14 @@ export function createContext(options: ContextOptions): CompareContext {
 			const run: TextRun = { ...source };
 			delete run.revision;
 			delete run.formatRevision;
-			delete run.commentIds;
+			if (source.commentIds) {
+				const ids = source.commentIds.flatMap((id) => {
+					const imported = options.importCommentAnchor(id);
+					return imported === undefined ? [] : [imported];
+				});
+				if (ids.length) run.commentIds = ids;
+				else delete run.commentIds;
+			}
 			delete run.contentControl;
 			delete run.outerContentControls;
 			delete run.restoredRunPropertiesXml;

@@ -20,7 +20,7 @@ export const UNCOMPARED_DOCUMENT_PARTS = [
 	'headersAndFooters',
 	/** Some footnote or endnote references have no note content to compare. */
 	'notes',
-	/** Comments keep the revised document's; comment anchors in deleted text are dropped. */
+	/** Comment edits are not revisions; original comments are kept where their anchored text is deleted. */
 	'comments',
 	/** Text boxes, shapes and drawings are compared as whole objects, never inside. */
 	'textBoxes',

@@ -7,6 +7,7 @@ import {
 	findRevision,
 	listRevisions,
 } from '../revision-commands';
+import { planImportedComments } from './comments';
 import { createContext, revisionDate } from './context';
 import { compareHeadersAndFooters } from './header-footer';
 import { compareNotes, prepareNoteComparison } from './notes';
@@ -108,6 +109,7 @@ export async function compareDocuments(
 	const whole = new Set<string>();
 	for (;;) {
 		const warnings = [...accepted];
+		const importedComments = planImportedComments(before, after);
 		if (whole.size)
 			warnings.push(
 				'Paragraphs whose runs carry formatting the writer cannot split are shown inserted whole, with the original text deleted.',
@@ -119,6 +121,7 @@ export async function compareDocuments(
 			compareFormatting: options.compareFormatting ?? true,
 			revised: after,
 			original: before,
+			importCommentAnchor: importedComments.importAnchor,
 			canImportNote: (reference) => notes.stories.has(reference.kind + ':' + reference.id),
 			sourceLayouts,
 			whole,
@@ -150,12 +153,16 @@ export async function compareDocuments(
 			}).flat(),
 			context,
 		);
+
 		const result: DocumentModel = structuredClone({
 			...after,
+
 			...comparedNotes,
 			blocks,
 			...(sections && { sections }),
 		});
+		const comments = importedComments.comments(result);
+		if (comments) result.comments = comments;
 		let bytes: Uint8Array;
 		try {
 			bytes = await revisedDocument.save(result);
