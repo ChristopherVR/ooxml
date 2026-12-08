@@ -72,6 +72,24 @@ async function scheduleMeeting(
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
+test('calendar: toolbar schedules on the date being viewed', async ({ browser }) => {
+	const context = await browser.newContext({ timezoneId: 'America/New_York' });
+	const page = await open(context, 'Ada', 'cal-new-on-viewed-date', true);
+	await page.clock.setFixedTime(new Date('2026-10-15T15:00:00Z'));
+	await rail(page).getByRole('button', { name: 'Calendar', exact: true }).click();
+	const grid = calendar(page);
+	await grid.getByRole('button', { name: 'Day', exact: true }).click();
+	await grid.getByRole('button', { name: 'Next day', exact: true }).click();
+	await grid.getByRole('button', { name: 'New meeting', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: 'New meeting', exact: true });
+	await expect(dialog.getByLabel('Start', { exact: true })).toHaveValue('2026-10-16T08:00');
+	await expect(dialog.getByLabel('End', { exact: true })).toHaveValue('2026-10-16T08:30');
+	await dialog.getByRole('textbox', { name: 'Title', exact: true }).fill('Next-day planning');
+	await dialog.getByRole('button', { name: 'Send', exact: true }).click();
+	await expect(grid.getByRole('button', { name: /^Next-day planning,/u })).toBeVisible();
+	await context.close();
+});
+
 test('calendar: week view, scheduling, details, join and .ics', async ({ browser }) => {
 	const room = `cal-${Date.now()}`;
 	const context = await browser.newContext({ acceptDownloads: true });

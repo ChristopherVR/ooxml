@@ -161,7 +161,10 @@ and Microsoft-generated reference output, rather than claiming lossless parity.
   the member list shown is what members declared; people removed from a chat keep what they already synced.
 - **Calendar app.** Calendar follows Teams in the rail. The week view switches between work week,
   week and day, has Today and previous / next, lays overlapping meetings side by side and marks
-  the current time. The side list shows the next two weeks with a Join button when a meeting is
+  the current time. New meeting defaults to the next time slot when today is visible; on a
+  different date it starts at 8:00 on the day in view (or the first visible day if the work-week
+  anchor falls on a weekend). Click an empty slot instead to set the time directly.
+  The side list shows the next two weeks with a Join button when a meeting is
   near or live. New meeting takes a title, attendees (or a channel), start, end, repeat (none,
   daily, weekly) and details; the organizer can edit or cancel, anyone can Export .ics. A meeting
   with attendees gets a group chat with a meeting card; a channel meeting posts the card in the

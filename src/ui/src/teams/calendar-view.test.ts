@@ -78,6 +78,27 @@ describe('office-ui-calendar-view', () => {
 		expect(qa(el, '.head .dom').map((d) => d.textContent)).toEqual(['19', '20', '21', '22', '23']);
 	});
 
+	it('defaults new meetings to the day or work week being viewed', async () => {
+		const el = await mount([]);
+		const starts: number[] = [];
+		el.addEventListener('office-calendar-new', (e) => starts.push((e as CustomEvent).detail.start));
+		const click = (selector: string): void => qa<HTMLButtonElement>(el, selector)[0]!.click();
+		click('.new');
+		click('.modes button:last-child');
+		await el.updateComplete;
+		click('[aria-label="Next day"]');
+		await el.updateComplete;
+		click('.new');
+		click('[aria-label="Next day"]');
+		await el.updateComplete;
+		click('.modes button:first-child');
+		await el.updateComplete;
+		click('[aria-label="Next week"]');
+		await el.updateComplete;
+		click('.new');
+		expect(starts).toEqual([0, at(16, 8), at(19, 8)]);
+	});
+
 	it('places meetings in their day and lets overlapping ones share the column', async () => {
 		const el = await mount([
 			meeting({ id: 'a', start: at(14, 9), end: at(14, 10) }),

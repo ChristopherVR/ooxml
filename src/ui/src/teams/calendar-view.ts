@@ -134,11 +134,25 @@ export class OfficeUiCalendarView extends TeamsElement {
 		const box = column.getBoundingClientRect();
 		const fraction = box.height ? (event.clientY - box.top) / box.height : 0;
 		const minute = Math.floor((Math.max(0, fraction) * 1440) / SLOT_MINUTES) * SLOT_MINUTES;
-		const start = zonedToUtc(
+		this.fire('office-calendar-new', { start: this.slotStart(day, minute) });
+	}
+
+	private slotStart(day: CalendarDay, minute: number): number {
+		return zonedToUtc(
 			{ year: day.year, month: day.month, day: day.day, hour: 0, minute },
 			this.zone,
 		);
-		this.fire('office-calendar-new', { start });
+	}
+
+	private newFromToolbar(days: CalendarDay[], today: number): void {
+		if (days.some((d) => d.start === today)) {
+			this.fire('office-calendar-new', { start: 0 }); // Keep the dialog's next-slot default.
+			return;
+		}
+		const anchorDay = startOfDay(this.anchor || this.clock(), this.zone);
+		// A work-week view can be anchored to a weekend it does not display.
+		const day = days.find((d) => d.start === anchorDay) ?? days[0]!;
+		this.fire('office-calendar-new', { start: this.slotStart(day, FIRST_VISIBLE_HOUR * 60) });
 	}
 
 	protected override render() {
@@ -180,11 +194,7 @@ export class OfficeUiCalendarView extends TeamsElement {
 							</button>`,
 					)}
 				</div>
-				<button
-					type="button"
-					class="new"
-					@click=${() => this.fire('office-calendar-new', { start: 0 })}
-				>
+				<button type="button" class="new" @click=${() => this.newFromToolbar(days, todayStart)}>
 					${icon('plus')} ${this.t('calendar.newMeeting')}
 				</button>
 			</div>
