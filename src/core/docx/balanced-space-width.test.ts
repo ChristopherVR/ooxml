@@ -71,6 +71,31 @@ describe('w:balanceSingleByteDoubleByteWidth', () => {
 		expect(eight).toBeCloseTo(32.07, 1);
 	});
 
+	it('keeps widened spaces at their width on a stretched justified line', async () => {
+		// Word 16 stretches only the single spaces: the pair stays as wide as on a left-aligned line.
+		const zip = new JSZip();
+		const text = `X  Y ${'word '.repeat(40)}`;
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${W}"><w:body><w:p><w:pPr><w:jc w:val="both"/></w:pPr><w:r>${RUN}<w:t xml:space="preserve">${text}</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`,
+		);
+		zip.file(
+			'word/settings.xml',
+			`<w:settings xmlns:w="${W}"><w:compat><w:balanceSingleByteDoubleByteWidth/></w:compat></w:settings>`,
+		);
+		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const block = at(adaptDocumentModel(model).sections, 0).blocks[0] as LayoutParagraph;
+		const fragments = at(
+			layoutParagraph(block, 300, memoizedMeasurer(createEstimatedMeasurer()), () => {}).lines,
+			0,
+		).fragments;
+		const x = fragments.find((fragment) => fragment.text === 'X')!;
+		const y = fragments.find((fragment) => fragment.text === 'Y')!;
+		const single = fragments.find((fragment, i) => i > 3 && fragment.text === ' ')!;
+		expect((y.xPx - x.xPx - x.widthPx) * 0.75).toBeCloseTo(8.02, 1);
+		expect(single.widthPx * 0.75).toBeGreaterThan(2.6);
+	});
+
 	it('gives each space of a run half an em with a double-byte East Asian font named', async () => {
 		const [one, two] = await gapsPt(runDefaults('<w:rFonts w:eastAsia="MS Mincho"/>'));
 		expect(one).toBeCloseTo(2.5, 1);

@@ -497,7 +497,10 @@ function measureParagraph(
 	const kerns = new Float64Array(tokens.length);
 	const widths: number[] = new Array(tokens.length);
 	const balanced = paragraph.balancedSpaces;
-	const fixedShrinkSpaces = balanced === undefined ? undefined : new Set<number>();
+	const fixedSpaces = balanced === undefined ? undefined : new Set<number>();
+	/** The stretch a wrapped word's trailing spaces would no longer offer. */
+	const trailingExpandUnits = (placed: PlacedToken) =>
+		placed.fixedWidth ? 0 : spaceExpandUnits(placed.spaceRunPx ?? placed.widthPx);
 	const isSpace = (token: BreakToken | undefined) => token?.kind === 'space' && token.text === ' ';
 	const isBalancedSpace = (i: number) =>
 		balanced !== undefined &&
@@ -518,7 +521,7 @@ function measureParagraph(
 			widths[i] = runTextWidth(' ', run, measurer, fonts[token.runIndex], balancedPx) + k;
 			// Word 16 keeps widened runs fixed when modern justification squeezes (#841).
 			// Legacy half-average squeezing already excludes the spaces balanced to half an em.
-			if (!halfAverageSqueeze || typeof balanced === 'number') fixedShrinkSpaces?.add(i);
+			if (!halfAverageSqueeze || typeof balanced === 'number') fixedSpaces?.add(i);
 		}
 	}
 	const ends = new Set(['tab', 'lineBreak', 'pageBreak', 'columnBreak']);
@@ -1037,8 +1040,7 @@ function measureParagraph(
 							overflowPx,
 							wholeWordPx(tokenIndex, advance),
 							lineSpaceShrinkUnits,
-							lineSpaceExpandUnits -
-								spaceExpandUnits(beforePlaced!.spaceRunPx ?? beforePlaced!.widthPx),
+							lineSpaceExpandUnits - trailingExpandUnits(beforePlaced!),
 						)
 					: before?.kind === 'word' && endsWithDash(before.text)
 						? fitsJustifiedSqueeze(
@@ -1151,8 +1153,7 @@ function measureParagraph(
 						? maxJustifiedSqueezePx(
 								wholeWordPx(tokenIndex, advance),
 								lineSpaceShrinkUnits,
-								lineSpaceExpandUnits -
-									spaceExpandUnits(beforePlaced!.spaceRunPx ?? beforePlaced!.widthPx),
+								lineSpaceExpandUnits - trailingExpandUnits(beforePlaced!),
 							)
 						: before?.kind === 'word' && endsWithDash(before.text)
 							? maxJustifiedSqueezePx(
@@ -1247,7 +1248,7 @@ function measureParagraph(
 			...(positionalTab ? { positionalTab } : {}),
 			...(markerShiftPx ? { xOffsetPx: -markerShiftPx } : {}),
 			...(markerFactor || spacePx ? { advancePx: advance + spacePx } : {}),
-			...(fixedShrinkSpaces?.has(tokenIndex) ? { fixedWhenShrinking: true } : {}),
+			...(fixedSpaces?.has(tokenIndex) ? { fixedWidth: true } : {}),
 			...(previousSpace?.token.kind === 'space'
 				? { spaceRunPx: advance + (previousSpace.spaceRunPx ?? previousSpace.widthPx) }
 				: {}),
@@ -1260,8 +1261,10 @@ function measureParagraph(
 		}
 		if (token.kind === 'space') {
 			lineSpacePx += advance;
-			if (!fixedShrinkSpaces?.has(tokenIndex)) lineSpaceShrinkUnits += spaceShrinkUnits(advance);
-			lineSpaceExpandUnits += spaceExpandUnits(advance);
+			if (!fixedSpaces?.has(tokenIndex)) lineSpaceShrinkUnits += spaceShrinkUnits(advance);
+			// Widened consecutive spaces keep their width when Word weighs stretching the line
+			// instead of squeezing it, as when it squeezes (#841).
+			if (!fixedSpaces?.has(tokenIndex)) lineSpaceExpandUnits += spaceExpandUnits(advance);
 			// With half an em balanced against (a double-byte font named in the defaults), a single space
 			// squeezes down to a quarter em and a balanced one not at all (Word 16, mode 12).
 			const halfEm = typeof balanced === 'number';
