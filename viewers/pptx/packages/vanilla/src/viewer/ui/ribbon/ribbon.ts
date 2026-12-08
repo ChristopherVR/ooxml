@@ -78,9 +78,13 @@ export function createRibbon(
 	doc: Document,
 	t: Translator,
 	handlers: RibbonHandlers,
-	hiddenActions?: readonly ToolbarActionId[],
+	hostHiddenActions?: readonly ToolbarActionId[],
 	accountAuth?: AccountAuthConfig,
+	showFormatToolbar = true,
 ): Ribbon {
+	const hiddenActions: readonly ToolbarActionId[] | undefined = showFormatToolbar
+		? hostHiddenActions
+		: [...(hostHiddenActions ?? []), 'insert', 'draw', 'design', 'transitions', 'animations'];
 	const el = createEl(doc, 'div', 'pptxv-ribbon');
 	el.dataset.pptxChrome = 'ribbon';
 	el.setAttribute('role', 'toolbar');
@@ -180,6 +184,7 @@ export function createRibbon(
 				openSelectionPane: () => handlers.nav.openSelectionPane(),
 				openPositionPane: () => handlers.nav.requestFormatPane?.('sizePosition'),
 				isSlideTemplatesAvailable: () => isDialogAvailable(resolved(), 'slideTemplates'),
+				showFormatToolbar,
 				hiddenActions,
 				galleryHub,
 			});
@@ -373,10 +378,9 @@ export function createRibbon(
 	let latestExtra: RibbonSelectionState = { hasClipboard: false, slideCount: 0, selectedCount: 0 };
 
 	const syncContextual = (): void => {
-		const visible = visibleContextualTabs(
-			latestSelected ?? null,
-			handlers.nav.getCustomization?.(),
-		);
+		const visible = showFormatToolbar
+			? visibleContextualTabs(latestSelected ?? null, handlers.nav.getCustomization?.())
+			: [];
 		tabBar.setContextualTabs(visible);
 		mountVisibleContextualPanes(el, contextualPanes, visible);
 		const next = resolveActiveRibbonTab(activeTab, visible, defaultVisibleTab);

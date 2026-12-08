@@ -269,11 +269,9 @@ export function buildViewerChrome(
 			options.ribbonHandlers,
 			options.hiddenActions,
 			options.accountAuth,
+			options.showFormatToolbar,
 		);
 		ribbon.setFileName(options.titleBar.fileName);
-		if (!options.showFormatToolbar) {
-			ribbon.setEditable(false);
-		}
 		root.appendChild(ribbon.el);
 		const commentsRibbon = ribbon;
 		root.addEventListener('pptx-comments-visibility', (event) => {

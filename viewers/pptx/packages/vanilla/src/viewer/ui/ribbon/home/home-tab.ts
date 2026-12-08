@@ -34,6 +34,7 @@ export interface HomeTabDeps {
 	isSlideTemplatesAvailable?(): boolean;
 	/** Host-hidden ribbon controls (Merge Shapes / Crop are never built when hidden). */
 	hiddenActions?: readonly ToolbarActionId[];
+	showFormatToolbar?: boolean;
 	/** The ribbon's gallery hub (omitted: a private one dispatching through `edit`). */
 	galleryHub?: RibbonGalleryHub;
 }
@@ -187,7 +188,11 @@ export function createHomeTab(doc: Document, t: Translator, deps: HomeTabDeps): 
 		galleryHub,
 	);
 	const addIns = doc.createElement('pptx-ui-ribbon-home-add-ins');
-	el.append(clipboard.el, slides.el, font.el, paragraph.el, drawing.el, editing.el, addIns);
+	el.append(clipboard.el, slides.el);
+	if (deps.showFormatToolbar !== false) {
+		el.append(font.el, paragraph.el, drawing.el);
+	}
+	el.append(editing.el, addIns);
 
 	return {
 		el,
