@@ -48,15 +48,27 @@ export function chart3DPieGeometry(area: Rect, view: Chart3DViewInput): Chart3DP
 }
 
 /** Word fits a shallow pie into the authored plot box, or reserves space around an automatic plot. */
-function wordPieGeometry(area: Rect, view: Chart3DViewInput, manual: boolean): Chart3DPieGeometry {
+function wordPieGeometry(
+	area: Rect,
+	view: Chart3DViewInput,
+	manual: boolean,
+	hasLabels: boolean,
+): Chart3DPieGeometry {
 	const tilt =
 		(Math.min(90, Math.abs(resolveChart3DProjection('pie3D', view).rotXDeg)) * Math.PI) / 180;
-	const sin = Math.max(0.08, Math.sin(tilt));
+	const cos = Math.cos(tilt);
+	// The automatic plot's effective ellipse is slightly taller than the orthographic
+	// disc. Retain the authored plot's sizing; its rectangle already frames the pie.
+	const sin = Math.min(1, Math.max(0.08, Math.sin(tilt) + (manual ? 0 : 0.042 * cos)));
 	const depth = Math.min(2000, Math.max(20, view.depthPercent ?? 100)) / 100;
 	// At 15° and 30° Word leaves a narrow, tilt-dependent visible rim, not a third of the radius.
-	const wall = 0.13 * Math.cos(tilt) * depth;
-	const height = area.h * (manual ? 1 : 0.72);
-	const rx = Math.max(1, Math.min(area.w / 2, height / (2 * sin + wall)));
+	const wall = 0.13 * cos * depth;
+	// Word's automatic layout leaves room around the pie, then reserves a label band on
+	// both axes even for best-fit labels that eventually end up over their slices.
+	const labelFit = hasLabels && !manual ? 0.86 : 1;
+	const width = (manual ? area.w : area.w * 0.96 - 15) * labelFit;
+	const height = (manual ? area.h : area.h - 11) * labelFit;
+	const rx = Math.max(1, Math.min(width / 2, height / (2 * sin + wall)));
 	const thickness = Math.min(rx * wall, Math.max(0, height - rx * sin * 2));
 	return {
 		cx: area.x + area.w / 2,
@@ -198,7 +210,12 @@ export function chart3DPieSvg(
 				}
 			: plot;
 	const baseGeom = options.wordPieLayout
-		? wordPieGeometry(fitArea, view, manual)
+		? wordPieGeometry(
+				fitArea,
+				view,
+				manual,
+				series.labels?.some((label, i) => !!label && (series.values[i] ?? 0) > 0) ?? false,
+			)
 		: chart3DPieGeometry(fitArea, view);
 	const { fractions: explosions, maximum: maxExplosion } = pieSliceExplosions(series);
 	const scale = 1 / (1 + maxExplosion);
@@ -210,7 +227,9 @@ export function chart3DPieSvg(
 		thickness: baseGeom.thickness * scale,
 	};
 	const slices: PieSlice3D[] = [];
-	let angle = -Math.PI / 2 + ((model.firstSliceAngle ?? 0) * Math.PI) / 180;
+	// A Word pie's view azimuth rotates the top faces, side walls and label anchors together.
+	const azimuth = options.wordPieLayout ? (view.rotY ?? 0) % 360 : 0;
+	let angle = -Math.PI / 2 + (((model.firstSliceAngle ?? 0) + azimuth) * Math.PI) / 180;
 	series.values.forEach((v, i) => {
 		if (v === null || v <= 0) return;
 		const sweep = (v / total) * Math.PI * 2;
