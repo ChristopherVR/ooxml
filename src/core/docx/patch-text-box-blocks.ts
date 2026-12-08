@@ -2,10 +2,12 @@
 // Writes a text box's changed paragraphs and tables (`InlineImage.textBoxContent.blocks`) into
 // its `w:txbxContent` through the body's block writer, so a merged field result inside a text box
 // is saved. Only the blocks that changed are rewritten; the shape keeps its XML.
+import { elements, first } from '../xml/index';
 import type { InlineImage, ParagraphStyleCatalog } from './model';
 import type { RelationshipAllocator } from './relationship-allocator';
 import { applyBlocks } from './write';
 import { W_NS, WPS_NS } from './shape-parse';
+import { isVmlShape, VML_NS } from './vml-placement';
 import { isElement, type XmlDocument, type XmlElement } from './xml';
 
 /** Whether the text box content of `image` differs from the loaded `base`. */
@@ -24,16 +26,19 @@ export function textBoxBlocksChanged(image: InlineImage, base: InlineImage): boo
 }
 
 function textBoxContainer(drawing: XmlElement): XmlElement | undefined {
+	if (drawing.namespaceURI === W_NS && drawing.localName === 'pict') {
+		const shapes = elements(drawing).filter(isVmlShape);
+		const shape = shapes.length === 1 ? shapes[0] : undefined;
+		const box = shape && first(shape, 'textbox', VML_NS);
+		return box && first(box, 'txbxContent', W_NS);
+	}
 	const box = drawing.getElementsByTagNameNS(WPS_NS, 'txbx')[0];
-	for (const child of Array.from(box?.childNodes ?? []))
-		if (isElement(child) && child.namespaceURI === W_NS && child.localName === 'txbxContent')
-			return child;
-	return undefined;
+	return box && first(box, 'txbxContent', W_NS);
 }
 
 /**
- * Rewrites the changed blocks of a DrawingML text box. Its VML fallback (an older copy of the same
- * text) is removed rather than left stale. Returns false when the drawing has no text box content.
+ * Rewrites a standalone native text box's changed blocks, leaving the source shape in place.
+ * A DrawingML box's VML fallback is removed rather than left stale. A standalone VML box stays VML.
  */
 export function patchTextBoxBlocks(
 	doc: XmlDocument,
@@ -44,6 +49,7 @@ export function patchTextBoxBlocks(
 	allocator: RelationshipAllocator | undefined,
 	styles?: ParagraphStyleCatalog,
 ): boolean {
+	if (drawing.localName === 'pict' && container?.localName === 'AlternateContent') return false;
 	const content = textBoxContainer(drawing);
 	const blocks = image.textBoxContent?.blocks;
 	const original = base.textBoxContent?.blocks;

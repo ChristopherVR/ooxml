@@ -73,7 +73,7 @@ function withBoxes(blocks: Block[], boxes: Map<InlineImage, InlineImage>): Block
 	});
 }
 
-/** Compare unique modern text boxes in situ, then use the revised drawing in the outer story. */
+/** Compare unique unlinked text boxes in situ, then use the revised drawing in the outer story. */
 export function compareBodyTextBoxes(
 	original: Block[],
 	revised: Block[],
