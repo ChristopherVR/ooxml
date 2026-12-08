@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { parse } from 'yaml';
+
 const workflow = readFileSync(
 	new URL('../../.github/workflows/security.yml', import.meta.url),
 	'utf8',
@@ -19,4 +21,35 @@ test('security supersedes only running checks for the same pull request', () => 
 		/^  cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$/mu,
 	);
 	assert.doesNotMatch(concurrency, /^\s*queue:\s*max\b/mu);
+});
+
+const dependencyAudit = parse(
+	readFileSync(new URL('../../.github/workflows/dependency-audit.yml', import.meta.url), 'utf8'),
+);
+
+test('dependency audit covers both committed lockfiles before and after merge', () => {
+	for (const event of ['pull_request', 'push']) {
+		assert.deepEqual(dependencyAudit.on[event]?.branches, ['main']);
+		assert.deepEqual(dependencyAudit.on[event]?.paths, [
+			'bun.lock',
+			'desktop/bun.lock',
+			'.github/workflows/dependency-audit.yml',
+		]);
+	}
+	assert.ok(dependencyAudit.on.schedule.length > 0);
+	assert.ok(Object.hasOwn(dependencyAudit.on, 'workflow_dispatch'));
+	assert.deepEqual(dependencyAudit.jobs.audit.strategy.matrix.lockfile, [
+		'bun.lock',
+		'desktop/bun.lock',
+	]);
+});
+
+test('dependency audit reads PR data without a writable or persisted checkout token', () => {
+	assert.deepEqual(dependencyAudit.permissions, { contents: 'read' });
+	assert.equal(dependencyAudit.jobs.audit.permissions, undefined);
+	assert.equal(dependencyAudit.on.pull_request_target, undefined);
+	const checkout = dependencyAudit.jobs.audit.steps.find(({ uses }) =>
+		uses?.startsWith('actions/checkout@'),
+	);
+	assert.equal(checkout?.with['persist-credentials'], false);
 });

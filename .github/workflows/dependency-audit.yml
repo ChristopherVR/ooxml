@@ -1,8 +1,14 @@
 name: Dependency audit
 
-# Dependency review compares pull requests only. Audit the resolved npm versions too,
-# including changes pushed directly to main and advisories published after a merge.
+# Audit resolved npm versions before merge, after direct pushes, and as new
+# advisories are published. Dependency review alone doesn't run on main pushes.
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'bun.lock'
+      - 'desktop/bun.lock'
+      - '.github/workflows/dependency-audit.yml'
   push:
     branches: [main]
     paths:
@@ -24,11 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - lockfile: bun.lock
-            directory: .
-          - lockfile: desktop/bun.lock
-            directory: desktop
+        lockfile: [bun.lock, desktop/bun.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -36,7 +38,15 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.4.4'
-      # Read the lockfile without installing dependencies or running lifecycle scripts.
+      # Use the committed lockfile as data, with no installs, lifecycle scripts,
+      # or registry configuration from the checkout. git show doesn't follow symlinks.
       - name: Check for high or critical advisories
-        working-directory: ${{ matrix.directory }}
-        run: bun audit --audit-level=high
+        shell: bash
+        env:
+          LOCKFILE: ${{ matrix.lockfile }}
+        run: |
+          audit_dir=$(mktemp -d "$RUNNER_TEMP/dependency-audit.XXXXXX")
+          git show "HEAD:$LOCKFILE" > "$audit_dir/bun.lock"
+          printf '%s\n' '{"name":"ooxml-dependency-audit","private":true}' > "$audit_dir/package.json"
+          cd "$audit_dir"
+          bun audit --audit-level=high
