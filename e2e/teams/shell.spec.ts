@@ -69,3 +69,31 @@ test('opens settings from the more menu and changes synchronized status in the p
 	await page.screenshot({ path: test.info().outputPath('profile-mobile.png') });
 	await peer.close();
 });
+
+test('opens global message search with the Teams web shortcut without losing a draft', async ({
+	page,
+}) => {
+	await page.goto(`/?local=1&name=Ada&room=search-shortcut-${Date.now()}`);
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+	await composer.fill('Quarterly forecast');
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	await expect(page.getByText('Quarterly forecast', { exact: true })).toBeVisible();
+	await composer.fill('Unsent note');
+	await composer.press('Control+Alt+e');
+	const search = page.getByRole('searchbox', { name: 'Search messages', exact: true });
+	await expect(search).toBeFocused();
+	await search.fill('Quarterly forecast');
+	await expect(
+		page.getByRole('listbox').getByText('Quarterly forecast', { exact: true }),
+	).toBeVisible();
+	await expect(composer).toHaveValue('Unsent note');
+
+	await page.getByRole('button', { name: 'Settings and more', exact: true }).click();
+	await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+	const close = page.getByRole('button', { name: 'Close settings', exact: true });
+	await close.focus();
+	await close.press('Control+Alt+e');
+	await expect(close).toBeFocused();
+	await expect(search).not.toBeFocused();
+});

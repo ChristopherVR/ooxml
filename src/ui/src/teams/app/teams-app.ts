@@ -655,6 +655,28 @@ export class TeamsApp extends TeamsLitElement {
 		return listed && this.mobileView === 'list' && !(this.meeting && s.call) ? 'list' : 'content';
 	}
 
+	private focusMessageSearch(event: KeyboardEvent): boolean {
+		if (
+			event.defaultPrevented ||
+			event.isComposing ||
+			event.getModifierState('AltGraph') ||
+			!event.ctrlKey ||
+			!event.altKey ||
+			event.shiftKey ||
+			event.metaKey ||
+			event.key.toLowerCase() !== 'e' ||
+			this.settingsOpen ||
+			event
+				.composedPath()
+				.some((node) => node instanceof HTMLElement && node.matches('dialog, [role="dialog"]'))
+		)
+			return false;
+		const search = this.renderRoot.querySelector<HTMLInputElement>('.topbar input[type="search"]');
+		if (!search) return false;
+		search.focus();
+		return true;
+	}
+
 	// ---- template ---------------------------------------------------------------------------
 	protected override render() {
 		if (this.popoutRequested)
@@ -674,7 +696,8 @@ export class TeamsApp extends TeamsLitElement {
 				class="shell"
 				data-mobile-view=${this.mobileScreen(s)}
 				@keydown=${(event: KeyboardEvent) => {
-					if (moveTeamsRegion(this.renderRoot, event)) event.preventDefault();
+					if (this.focusMessageSearch(event) || moveTeamsRegion(this.renderRoot, event))
+						event.preventDefault();
 				}}
 				@office-chat-open-tab=${(event: CustomEvent<{ tabId: string }>) => {
 					if (this.teams.state?.tabs.some((entry) => entry.id === event.detail.tabId))
@@ -844,6 +867,7 @@ export class TeamsApp extends TeamsLitElement {
 				<div class="search">
 					<input
 						type="search"
+						aria-keyshortcuts="Control+Alt+E"
 						placeholder=${this.t('search.messages')}
 						aria-label=${this.t('search.messages')}
 						.value=${s.searchQuery}
