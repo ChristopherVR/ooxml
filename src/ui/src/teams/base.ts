@@ -5,6 +5,7 @@
 import { type CSSResult, type PropertyDeclarations, type PropertyValues } from 'lit';
 import { hslToRgb, toHex } from 'ooxml-core/color';
 import type { MessageParams } from 'ooxml-core/i18n';
+import { dayKey, localZone, offsetMinutes } from 'ooxml-core/teams';
 import { OfficeElement, controlStyles } from '../base';
 import { inheritLocale, LOCALE_HOST, pushLocale, type LocaleHost } from './i18n/runtime';
 import {
@@ -116,19 +117,41 @@ export function formatSize(bytes?: number, locale?: string): string {
 	return i18n.t('size.mb', { size: number(bytes / 1_048_576, 1) });
 }
 
-const timeOnly = (ts: number, intl: string | undefined): string =>
-	new Date(ts).toLocaleTimeString(intl, { hour: 'numeric', minute: '2-digit' });
+/** Distinguish meeting endpoints spanning a local UTC-offset change without adding clutter otherwise. */
+export function formatMeetingTimes(
+	start: number,
+	end: number,
+	locale?: string,
+	zone = localZone(),
+): [start: string, end: string] {
+	const changesOffset = offsetMinutes(start, zone) !== offsetMinutes(end, zone);
+	const clock = new Intl.DateTimeFormat(teamsI18n(locale).intl, {
+		hour: 'numeric',
+		minute: '2-digit',
+		timeZone: zone,
+		...(changesOffset ? { timeZoneName: 'shortOffset' } : {}),
+	});
+	return [clock.format(start), clock.format(end)];
+}
+
 /** "Thu, Oct 15, 2:00 PM - 3:00 PM" in the viewer's zone (the end shows its date when it differs). */
-export function formatWhen(start: number, end: number, locale?: string): string {
+export function formatWhen(
+	start: number,
+	end: number,
+	locale?: string,
+	zone = localZone(),
+): string {
 	const intl = teamsI18n(locale).intl;
 	const day = new Date(start).toLocaleDateString(intl, {
 		weekday: 'short',
 		month: 'short',
 		day: 'numeric',
+		timeZone: zone,
 	});
-	const sameDay = new Date(start).toDateString() === new Date(end).toDateString();
-	const tail = sameDay
-		? timeOnly(end, intl)
-		: `${new Date(end).toLocaleDateString(intl, { month: 'short', day: 'numeric' })}, ${timeOnly(end, intl)}`;
-	return `${day}, ${timeOnly(start, intl)} - ${tail}`;
+	const [startTime, endTime] = formatMeetingTimes(start, end, locale, zone);
+	const tail =
+		dayKey(start, zone) === dayKey(end, zone)
+			? endTime
+			: `${new Date(end).toLocaleDateString(intl, { month: 'short', day: 'numeric', timeZone: zone })}, ${endTime}`;
+	return `${day}, ${startTime} - ${tail}`;
 }

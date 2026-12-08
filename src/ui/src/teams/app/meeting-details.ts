@@ -155,7 +155,9 @@ export class TeamsMeetingDetails extends TeamsDialog {
 		return this.frame(
 			occurrence?.title ?? m.title,
 			html`<div class="body">
-				<p class="when">${icon('calendar')} ${formatWhen(start, end, this.locale)}</p>
+				<p class="when">
+					${icon('calendar')} ${formatWhen(start, end, this.locale, this.zone || undefined)}
+				</p>
 				${m.repeat !== 'none' ? html`<p>${repeatText(m, this.i18n)}${this.endText(m)}</p>` : nothing}
 				${
 					m.zone !== this.zone

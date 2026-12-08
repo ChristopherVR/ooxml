@@ -433,3 +433,43 @@ test('calendar: editing across the repeated hour preserves the original instants
 		await context.close();
 	}
 });
+
+test('calendar: labels both offsets when a meeting spans the repeated hour', async ({
+	browser,
+}) => {
+	const context = await browser.newContext({ timezoneId: 'America/New_York' });
+	try {
+		const page = await open(context, 'Ada', 'cal-label-repeated-hour', true);
+		await page.clock.setFixedTime(new Date('2026-11-01T04:00:00Z'));
+		await page.locator('teams-app').evaluate((element) => {
+			const client = (element as TeamsApp).client!;
+			client.createMeeting({
+				title: 'Repeated-hour handover',
+				start: Date.parse('2026-11-01T05:30:00Z'),
+				end: Date.parse('2026-11-01T06:30:00Z'),
+			});
+			client.createMeeting({
+				title: 'Morning briefing',
+				start: Date.parse('2026-11-01T08:30:00Z'),
+				end: Date.parse('2026-11-01T09:00:00Z'),
+			});
+		});
+		await rail(page).getByRole('button', { name: 'Calendar', exact: true }).click();
+		const shifted = /1:30\s+AM GMT-4 - 1:30\s+AM GMT-5/u;
+		const row = agenda(page).getByRole('button', { name: /^Repeated-hour handover,/u });
+		await expect(row).toHaveAccessibleName(shifted);
+		await expect(row).toContainText(shifted);
+		await expect(
+			agenda(page).getByRole('button', { name: /^Morning briefing,/u }),
+		).toHaveAccessibleName(/3:30\s+AM - 4:00\s+AM$/u);
+		await calendar(page).getByRole('button', { name: 'Day', exact: true }).click();
+		await expect(
+			calendar(page).getByRole('button', { name: /^Repeated-hour handover,/u }),
+		).toHaveAccessibleName(shifted);
+		await row.click();
+		const details = page.getByRole('dialog', { name: 'Repeated-hour handover', exact: true });
+		await expect(details).toContainText(shifted);
+	} finally {
+		await context.close();
+	}
+});

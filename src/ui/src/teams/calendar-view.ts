@@ -13,7 +13,7 @@ import {
 	startOfDay,
 } from 'ooxml-core/teams';
 import { definer } from '../registry';
-import { TeamsElement, withStyles } from './base';
+import { TeamsElement, formatMeetingTimes, withStyles } from './base';
 import { icon } from './icons';
 import css from './calendar-view.css?raw';
 
@@ -266,7 +266,12 @@ export class OfficeUiCalendarView extends TeamsElement {
 			${placed.map((p) => {
 				const meeting = byKey.get(p.occurrence.key)!;
 				const title = p.occurrence.title ?? meeting.title;
-				const time = `${this.clockText(p.occurrence.start)} - ${this.clockText(p.occurrence.end)}`;
+				const time = formatMeetingTimes(
+					p.occurrence.start,
+					p.occurrence.end,
+					this.locale,
+					this.zone,
+				).join(' - ');
 				return html`<button
 					type="button"
 					class="event"
@@ -300,14 +305,6 @@ export class OfficeUiCalendarView extends TeamsElement {
 					: nothing
 			}
 		</div>`;
-	}
-
-	private clockText(ms: number): string {
-		return new Date(ms).toLocaleTimeString(this.i18n.intl, {
-			hour: 'numeric',
-			minute: '2-digit',
-			timeZone: this.zone,
-		});
 	}
 }
 

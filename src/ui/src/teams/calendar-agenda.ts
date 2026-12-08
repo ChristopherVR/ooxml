@@ -9,7 +9,7 @@ import {
 	startOfDay,
 } from 'ooxml-core/teams';
 import { definer } from '../registry';
-import { TeamsElement, withStyles } from './base';
+import { TeamsElement, formatMeetingTimes, withStyles } from './base';
 import { icon } from './icons';
 import css from './calendar-agenda.css?raw';
 
@@ -117,7 +117,7 @@ export class OfficeUiCalendarAgenda extends TeamsElement {
 
 	private row(o: Occurrence, m: MeetingView, now: number) {
 		const title = o.title ?? m.title;
-		const time = `${this.clock(o.start)} - ${this.clock(o.end)}`;
+		const time = formatMeetingTimes(o.start, o.end, this.locale, this.zone).join(' - ');
 		const joinable = m.live || (o.start - now <= JOIN_WINDOW_MS && o.end > now);
 		return html`<li>
 			<button
@@ -144,14 +144,6 @@ export class OfficeUiCalendarAgenda extends TeamsElement {
 					: ''
 			}
 		</li>`;
-	}
-
-	private clock(ms: number): string {
-		return new Date(ms).toLocaleTimeString(this.i18n.intl, {
-			hour: 'numeric',
-			minute: '2-digit',
-			timeZone: this.zone,
-		});
 	}
 }
 
