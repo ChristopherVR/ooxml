@@ -34,6 +34,19 @@ describe('ShapeSheet rounding, power, logarithm and inverse trigonometric functi
 		expect(run('INT(2.9999999999)')).toEqual(scalar(3));
 	});
 
+	it('rounds scalars upward as Visio does, including the near-integer boundary', () => {
+		expect(run('INTUP(3.2)')).toEqual(scalar(4));
+		expect(run('INTUP(-3.2)')).toEqual(scalar(-3));
+		expect(run('INTUP(3)')).toEqual(scalar(3));
+		expect(run('INTUP(-0.001)')).toEqual(scalar(0));
+		expect(run('INTUP(2.0000000001)')).toEqual(scalar(2));
+		expect(run('INTUP(2.00000001)')).toEqual(scalar(3));
+		expect(run('INTUP(100.000000005)')).toEqual(scalar(101));
+		expect(() => run('INTUP(15MM)')).toThrow(/scalar/);
+		expect(() => run('INTUP(1,2)')).toThrow(/argument count/);
+		expect(analyzeVisioFormula('INTUP(Width/7IN)').unsupportedFunctions).toEqual([]);
+	});
+
 	it('truncates scalar values to the requested decimal place as Visio does', () => {
 		expect(run('TRUNC(123.654,2)')).toEqual(scalar(123.65));
 		expect(run('TRUNC(-123.654,-1)')).toEqual(scalar(-120));

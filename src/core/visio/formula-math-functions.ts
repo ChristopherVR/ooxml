@@ -16,6 +16,7 @@ import {
 export const mathFormulaFunctions: ReadonlySet<string> = new Set([
 	'ROUND',
 	'INT',
+	'INTUP',
 	'TRUNC',
 	'POW',
 	'EXP',
@@ -64,6 +65,12 @@ export function evaluateMathFormulaFunction(
 			value: (Math.sign(value.value) * Math.round(scaled)) / factor,
 			unit: value.unit,
 		});
+	}
+	if (name === 'INTUP') {
+		arity(1);
+		// Visio rounds in the argument's display unit; the evaluator stores only its dimension.
+		if (value.unit !== 'scalar') return formulaFailure('unit', 'INTUP requires a scalar');
+		return scalar(Math.ceil(value.value - 1e-9) + 0);
 	}
 	if (name === 'TRUNC' && args.length === 2) {
 		const digits = finiteFormulaValue(args[1]!);

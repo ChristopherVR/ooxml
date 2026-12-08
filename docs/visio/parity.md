@@ -1,5 +1,15 @@
 # Visio capability ledger
 
+## Scalar ShapeSheet INTUP recalculation
+
+`INTUP(number)` rounds scalar inputs toward positive infinity. Visio 16 treated
+values up to approximately one billionth above an integer as that integer.
+A native drawing using `INTUP(Width/7IN)` changes its cache from 1 to 2 when
+the width changes from 3 to 8 inches, without changing the formula. Dimensioned
+arguments still retain their saved caches: Visio rounds those in the argument's
+display unit (for example, 2.3 cm becomes 3 cm), which the evaluator does not retain.
+See [Visio INTUP](https://learn.microsoft.com/en-us/office/client-developer/visio/intup-function).
+
 ## ShapeSheet decimal truncation, checked against Visio 16
 
 `TRUNC(number, digits)` recalculates scalar values toward zero at the given decimal

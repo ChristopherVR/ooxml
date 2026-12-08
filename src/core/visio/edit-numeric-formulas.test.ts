@@ -108,6 +108,16 @@ describe('numeric formula cache transactions', () => {
 		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('60');
 	});
 
+	it('rounds a width-derived scalar up without replacing the ShapeSheet formula', async () => {
+		const formula = 'INTUP(Width/7IN)';
+		const original = await source('', user('Whole', 1, formula));
+		const resized = await editVsdx(original, [{ ...resize, width: 8 }]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		expect((await caches(resized.bytes)).formulas.get(formula)).toBe('2');
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('1');
+	});
+
 	it('refreshes the two-argument TRUNC cache when its scalar input changes', async () => {
 		const formula = 'TRUNC(Width/7IN,2)';
 		const original = await source('', user('Fraction', 0.42, formula));
