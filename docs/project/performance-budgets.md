@@ -302,3 +302,23 @@ includes fixture and download fingerprints, browser/runtime metadata and wall ti
 ranges. Fresh contexts block service workers; landing navigation, typing before Enter,
 ribbon navigation, and suite build and launch are not timed. Use `--rows 10 --runs 1`
 as a smoke test. There is no timing gate.
+
+### Word in the browser: PDF options and download
+
+Build both packages with `bun run build` and `bun run --cwd src/ui build`, then run
+`node scripts/perf/bench-docx-browser-pdf.mjs` with Playwright Chromium installed.
+The built Word suite opens the same technical report as the headless benchmark,
+opens File > Export > Create PDF, and downloads all pages as a tagged PDF. A second
+export in the same tab checks the repeat path. Each sample starts in a fresh browser
+context with service workers blocked.
+
+The benchmark measures file selection to visible cover text, Create PDF to visible
+options, and Export confirmation to the completed download. The first two end after
+two animation-frame callbacks, not after physical display presentation. Landing
+navigation, ribbon navigation, suite build, launch, and PDF verification are not timed.
+Every download is reopened and checked for the cover and conclusions, visible text
+on each page, accessibility tags, the landscape section, pictures, and the dataset link.
+Within one run, the verified page text, images and links must match between cold and
+repeat exports. The report records wall-time ranges, page counts and fingerprints.
+Use `--runs 1` as a smoke test. Compare matched environments and fixture fingerprints;
+different font environments may paginate differently. There is no timing gate.

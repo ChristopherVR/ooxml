@@ -13,7 +13,7 @@ const EXPORT = new URL('src/core/dist/docx/pdf-export/index.mjs', ROOT);
 const PDF = new URL('src/core/dist/pdf/index.mjs', ROOT);
 const FIXTURE = 'samples/docx/technical-report.docx';
 const FIXTURE_SHA256 = '708268a3bd8dbf65580d904bdfaefb8adb938df15691c31a4df201c9ea0cc293';
-const TITLE = 'Greywharf tidal energy pilot';
+export const REPORT_TITLE = 'Greywharf tidal energy pilot';
 const DATA_LINK = 'https://saltmarsh.example/greywharf';
 const OPTIONS = { now: new Date('2000-01-01T12:00:00Z'), shortDateFormat: 'yyyy-MM-dd' };
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -28,12 +28,13 @@ const pageText = ({ spans }) =>
 
 export async function inspectReportPdf(reader, expectedPageCount) {
 	assert.ok(reader.tagged, 'The PDF is missing structure tags');
-	assert.ok(reader.info.title?.startsWith(TITLE), 'The document title did not round-trip');
-	assert.equal(
-		reader.pageCount,
-		expectedPageCount,
-		'The PDF report and file disagree on page count',
-	);
+	assert.ok(reader.info.title?.startsWith(REPORT_TITLE), 'The document title did not round-trip');
+	if (expectedPageCount !== undefined)
+		assert.equal(
+			reader.pageCount,
+			expectedPageCount,
+			'The PDF report and file disagree on page count',
+		);
 	assert.ok(reader.pageCount > 1, 'The PDF lost the report body');
 	const pages = [];
 	for (let index = 0; index < reader.pageCount; index++) {
@@ -41,7 +42,7 @@ export async function inspectReportPdf(reader, expectedPageCount) {
 		assert.ok(pageText(page), 'No visible body text on page ' + (index + 1));
 		pages.push(page);
 	}
-	assert.ok(pageText(pages[0]).includes(TITLE), 'The PDF is missing the cover heading');
+	assert.ok(pageText(pages[0]).includes(REPORT_TITLE), 'The PDF is missing the cover heading');
 	const body = pages.slice(1).map(pageText).join(' ');
 	assert.ok(body.includes('The array delivered'), 'The PDF is missing the conclusions body');
 	assert.ok(
@@ -86,13 +87,18 @@ async function benchmark({ loadDocx }, { exportDocxPdf }, { openPdf }, input, ru
 	return { runs, warmups: 1, output: fingerprint, timing: summarizeTimings(measures) };
 }
 
+export function readTechnicalReportFixture() {
+	const input = readFileSync(new URL(FIXTURE, ROOT));
+	assert.equal(sha256(input), FIXTURE_SHA256, 'The benchmark fixture changed');
+	return { input, info: { path: FIXTURE, bytes: input.byteLength, sha256: FIXTURE_SHA256 } };
+}
+
 async function main() {
 	const { values } = parseArgs({ options: { runs: { type: 'string', default: '5' } } });
 	const runs = Number(values.runs);
 	if (!/^[1-9]\d*$/u.test(values.runs) || runs > 50)
 		throw new RangeError('--runs must be an integer between 1 and 50');
-	const input = readFileSync(new URL(FIXTURE, ROOT));
-	assert.equal(sha256(input), FIXTURE_SHA256, 'The benchmark fixture changed');
+	const { input, info: fixture } = readTechnicalReportFixture();
 	const revision = execFileSync('git', ['rev-parse', 'HEAD'], {
 		cwd: ROOT,
 		encoding: 'utf8',
@@ -119,7 +125,7 @@ async function main() {
 					pdfExportEntrySha256: sha256(readFileSync(EXPORT)),
 					pdfEntrySha256: sha256(readFileSync(PDF)),
 				},
-				fixture: { path: FIXTURE, bytes: input.byteLength, sha256: FIXTURE_SHA256 },
+				fixture,
 				...result,
 			},
 			null,
