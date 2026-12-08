@@ -357,3 +357,40 @@ it('tracks paired table, row and cell properties and restores their original val
 		expect(listRevisions(reloaded.model)).toEqual([]);
 	}
 });
+
+it('records a unique whole paragraph move as linked Word move ranges', async () => {
+	const original = await docx(p('First.', 'Relocated passage.', 'Second.', 'Third.', 'Last.'));
+	const revised = await docx(p('First.', 'Second.', 'Third.', 'Relocated passage.', 'Last.'));
+	const result = await compareDocuments(original, revised, OPTIONS);
+	const zip = await JSZip.loadAsync(result.bytes);
+	const xml = await zip.file('word/document.xml')!.async('string');
+	for (const name of [
+		'moveFromRangeStart',
+		'moveFrom',
+		'moveFromRangeEnd',
+		'moveToRangeStart',
+		'moveTo',
+		'moveToRangeEnd',
+	])
+		expect(xml).toContain('<w:' + name + ' ');
+	const moves = listRevisions(result.model).filter(
+		(entry) => entry.kind === 'moveFrom' || entry.kind === 'moveTo',
+	);
+	expect(moves).toEqual(
+		expect.arrayContaining([
+			expect.objectContaining({ kind: 'moveFrom' }),
+			expect.objectContaining({ kind: 'moveTo' }),
+		]),
+	);
+	expect(new Set(moves.map((entry) => entry.move?.name)).size).toBe(1);
+	for (const [resolve, position] of [
+		[acceptAllRevisions, 3],
+		[rejectAllRevisions, 1],
+	] as const) {
+		const loaded = await loadDocx(result.bytes);
+		const reloaded = await loadDocx(await loaded.save(resolve(loaded.model)));
+		expect(bodyText(reloaded.model).indexOf('Relocated passage.')).toBe(position);
+		expect(bodyText(reloaded.model)).toHaveLength(5);
+		expect(listRevisions(reloaded.model)).toEqual([]);
+	}
+});

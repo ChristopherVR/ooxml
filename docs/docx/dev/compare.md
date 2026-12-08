@@ -81,7 +81,7 @@ or deleted instead of guessing a match.
 | `notes`               | References without note content to compare.                                                                        |
 | `comments`            | The revised document's comments; anchors in deleted text are dropped.                                              |
 | `textBoxes`           | Text boxes, shapes and drawings compared as whole objects only.                                                    |
-| `moves`               | Moved text as a deletion and an insertion, never `w:moveFrom`/`w:moveTo`.                                          |
+| `moves`               | Moves outside unique, wholly tracked body paragraphs remain delete and insert changes.                             |
 | `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored. |
 | `tableFormatting`     | Formatting disabled, or some grid, row, cell or table properties could not be restored safely.                     |
 | `sections`            | Formatting disabled, or unmatched boundaries and untracked page setup settings.                                    |
@@ -96,6 +96,6 @@ and removed, formatting changes, inputs with their own tracked changes, characte
 table rows, a paragraph split in two, an inserted sentence that repeats the words around it and
 a deleted last paragraph.
 The pairs were compared with Word's moves detection off (`CompareMoves` false), since moves are
-not compared here. The results also open in Word with the same revision count, and rejecting
+not fully compared here. The results also open in Word with the same revision count, and rejecting
 them all in Word gives the original text. Each fixture result's accept-all and reject-all in the
 model give the revised and original body text (`compare.test.ts`).

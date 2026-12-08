@@ -10,6 +10,7 @@ import {
 import { createContext, revisionDate } from './context';
 import { compareHeadersAndFooters } from './header-footer';
 import { compareNotes, prepareNoteComparison } from './notes';
+import { markParagraphMoves } from './paragraph-moves';
 import { compareSections } from './section-format';
 import { compareStory } from './story';
 import { tableLayout } from './table';
@@ -123,7 +124,12 @@ export async function compareDocuments(
 			whole,
 			warnings,
 		});
-		const blocks = compareStory(before.blocks, after.blocks, context);
+		const blocks = markParagraphMoves(
+			before.blocks,
+			after.blocks,
+			compareStory(before.blocks, after.blocks, context),
+			context,
+		);
 		const { sections: stories, complete } = compareHeadersAndFooters(
 			before.sections,
 			after.sections,

@@ -24,7 +24,7 @@ export const UNCOMPARED_DOCUMENT_PARTS = [
 	'comments',
 	/** Text boxes, shapes and drawings are compared as whole objects, never inside. */
 	'textBoxes',
-	/** Moved text is shown as a deletion and an insertion, never as `w:moveFrom`/`w:moveTo`. */
+	/** Moves other than unique, whole unchanged body paragraphs may remain insertions and deletions. */
 	'moves',
 	/** Paragraph formatting keeps the revised document's; no `w:pPrChange` is recorded. */
 	'paragraphFormatting',
