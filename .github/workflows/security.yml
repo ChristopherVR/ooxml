@@ -28,7 +28,9 @@ permissions:
 
 concurrency:
   group: security-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Only a newer update to the same PR supersedes its running scan. Let branch scans finish
+  # and use GitHub's default single pending slot for the latest scan of that ref.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Fails a PR that adds a dependency with a known high-severity vulnerability, and comments a
