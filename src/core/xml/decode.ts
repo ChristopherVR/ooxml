@@ -3,6 +3,7 @@ import {
 	decodeUtf16LeReplacing,
 	decodeUtf8KeepingBom,
 } from './decode-replacing';
+import { decodeXmlBytesStrict } from './decode-strict';
 import { XML_UTF16_BE, XML_UTF16_LE, xmlEncodingCode } from './xml-byte-order';
 
 /**
@@ -17,12 +18,6 @@ export function xmlEncodingOf(bytes: Uint8Array): 'utf-8' | 'utf-16le' | 'utf-16
 	return 'utf-8';
 }
 
-const FATAL_DECODERS = {
-	'utf-8': new TextDecoder('utf-8', { fatal: true }),
-	'utf-16le': new TextDecoder('utf-16le', { fatal: true }),
-	'utf-16be': new TextDecoder('utf-16be', { fatal: true }),
-} as const;
-
 const UTF8_STRIP_BOM = new TextDecoder('utf-8');
 
 /**
@@ -33,8 +28,8 @@ export function decodeXmlBytes(
 	bytes: Uint8Array,
 	{ fatal = true }: { fatal?: boolean } = {},
 ): string {
+	if (fatal) return decodeXmlBytesStrict(bytes);
 	const encoding = xmlEncodingOf(bytes);
-	if (fatal) return FATAL_DECODERS[encoding].decode(bytes);
 	if (encoding === 'utf-16le') return decodeUtf16LeReplacing(bytes);
 	if (encoding === 'utf-16be') return decodeUtf16BeReplacing(bytes);
 	return UTF8_STRIP_BOM.decode(bytes);
