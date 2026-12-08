@@ -41,6 +41,8 @@ bun run preview:suite  # serves it, by default on port 8123
 
 Profiles are local conveniences, not sign-in. Files stay in the browser's IndexedDB and are never uploaded; Download always gives the saved bytes. The only cloud drive is a OneDrive connection the host configures, and document co-authoring is not yet wired to suite files. The full list is in [integration and limitations](../../docs/suite/integration.md); per-product gaps are in the [parity checklist](../../docs/project/parity-checklist.md).
 
+When Version history is enabled, a save that cannot keep the previous version leaves the edits open and reports the failure in **Office errors**. Retry the save without closing the editor.
+
 ## Privacy and network use
 
 The suite uses the editors, so their privacy notes apply. On top of them: the assistant is offline by default and talks to a provider only when the user or the deployment's [`ai-config.json`](../../docs/suite/ai-config.md) selects one; OneDrive is off unless the host configures it; Settings > Fonts chooses Google Fonts (the default), your own font server, or no downloads; and the installed app checks its own origin for updates. Every request is listed in [PRIVACY.md](../../PRIVACY.md#ooxml-office-suite-viewersoffice-suite-the-github-pages-site-and-the-desktop-app).

@@ -277,3 +277,48 @@ test('a file removed after a connected-folder search tells the user how to refre
 	await expect(diskResults).toContainText('0 matches');
 	await expect(file).toHaveCount(0);
 });
+
+test('saving remains retryable when the previous version cannot be read', async ({ page }) => {
+	await openDocument(page, 'docx');
+	const editable = page.locator('docx-editor .ProseMirror').first();
+	await editable.focus();
+	await page.keyboard.press('Control+End');
+	await page.keyboard.type(' Unsaved version check.');
+
+	// Fail only the previous document read, not the actual write transaction.
+	await page.evaluate(() => {
+		const get = IDBObjectStore.prototype.get;
+		IDBObjectStore.prototype.get = function (key) {
+			if (this.name === 'documents' && this.transaction.mode === 'readonly') {
+				IDBObjectStore.prototype.get = get;
+				throw new DOMException('Simulated local storage read failure', 'UnknownError');
+			}
+			return get.call(this, key);
+		};
+	});
+	await page.locator('#actions-more').click();
+	await page.getByRole('menuitem', { name: 'Save', exact: true }).click();
+
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	await expect(errors.getByRole('listitem')).toHaveText(
+		'Office could not keep the previous version. Your edits are still open. Try saving again.',
+	);
+	await expect(editable).toContainText('Unsaved version check.');
+	const tab = page.getByRole('tab', { name: /Accessible report.docx/u });
+	await expect(tab).toContainText('•');
+
+	await errors.getByRole('button', { name: 'Dismiss errors' }).click();
+	await editable.focus();
+	await page.locator('#actions-more').click();
+	await page.getByRole('menuitem', { name: 'Save', exact: true }).click();
+	await expect(tab).not.toContainText('•');
+	await expect(errors).toBeHidden();
+
+	await page.locator('#actions-more').click();
+	await page.getByRole('menuitem', { name: 'Versions', exact: true }).click();
+	const history = page.locator('dialog#dialog');
+	await expect(history.getByRole('button', { name: 'Restore', exact: true })).toHaveCount(1);
+	await history.getByRole('button', { name: 'Restore', exact: true }).click();
+	await expect(history).toBeHidden();
+	await expect(editable).not.toContainText('Unsaved version check.');
+});

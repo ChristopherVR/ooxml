@@ -73,9 +73,18 @@ export function withVersions(store, enabled = () => true) {
 	const commit = store.commit.bind(store);
 	store.commit = async (changes, reason = 'Saved') => {
 		if (enabled())
-			for (const { document } of changes) {
-				const current = await store.get(document.id).catch(() => undefined);
-				if (current && !same(current.bytes, document.bytes)) await versions.keep(current, reason);
+			for (const { document, expected } of changes) {
+				if (!expected) continue; // A new file has no previous version.
+				try {
+					const current = await store.get(document.id);
+					if (current.revision === expected && !same(current.bytes, document.bytes))
+						await versions.keep(current, reason);
+				} catch (error) {
+					throw new Error(
+						'Office could not keep the previous version. Your edits are still open. Try saving again.',
+						{ cause: error },
+					);
+				}
 			}
 		return commit(changes);
 	};
