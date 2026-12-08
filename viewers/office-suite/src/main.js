@@ -397,14 +397,18 @@ async function openSample() {
 }
 async function importFiles(items) {
 	for (const file of items) {
-		if (file.size > 32 * 1024 * 1024) throw new Error('Choose a file smaller than 32 MB.');
-		let item = { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
-		if (/\.xlsb$/i.test(item.name))
-			item = await (await import('./xlsb-import.js')).convertXlsb(item.name, item.bytes);
-		const doc = await store.create(item.name, item.bytes);
-		await open(doc.id, undefined, { focus: true });
+		try {
+			if (file.size > 32 * 1024 * 1024) throw new Error('Choose a file smaller than 32 MB.');
+			let item = { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+			if (/\.xlsb$/i.test(item.name))
+				item = await (await import('./xlsb-import.js')).convertXlsb(item.name, item.bytes);
+			const doc = await store.create(item.name, item.bytes);
+			await open(doc.id, undefined, { focus: true });
+		} catch (error) {
+			reportSuiteError(error, 'A selected file could not be opened. Try opening it again.');
+		}
 	}
-	if (items.length) void refresh();
+	if (items.length) await refresh();
 }
 async function embeddings() {
 	const doc = await sessions.save(active);

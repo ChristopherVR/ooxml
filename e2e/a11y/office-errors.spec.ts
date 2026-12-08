@@ -1,5 +1,6 @@
-import { readFile } from 'node:fs/promises';
-import { expect, openDocument, test } from './support/suite';
+import { open, readFile, writeFile } from 'node:fs/promises';
+import { excelWorkbook } from './support/fixtures';
+import { expect, openDocument, openHome, test } from './support/suite';
 
 test('Excel export failures stay visible after a successful save, until dismissed', async ({
 	page,
@@ -158,5 +159,35 @@ for (const action of ['Download', 'Restore']) {
 		await expect(editable).toContainText('Saved edit.');
 		await openHistory();
 		await expect(history).toContainText('No earlier versions yet.');
+	});
+}
+
+for (const order of ['first', 'last']) {
+	test('a rejected file does not hide a valid file: ' + order, async ({ page }, testInfo) => {
+		await openHome(page);
+		const workbook = await excelWorkbook();
+		const workbookPath = testInfo.outputPath(workbook.name);
+		const oversizePath = testInfo.outputPath('Oversize.docx');
+		const oversized = await open(oversizePath, 'w');
+		try {
+			await oversized.truncate(32 * 1024 * 1024 + 1);
+		} finally {
+			await oversized.close();
+		}
+		await writeFile(workbookPath, workbook.buffer);
+		await page
+			.locator('#file-input')
+			.setInputFiles(
+				order === 'first' ? [oversizePath, workbookPath] : [workbookPath, oversizePath],
+			);
+
+		const errors = page.getByRole('region', { name: 'Office errors' });
+		await expect(errors.getByRole('listitem')).toHaveText('Choose a file smaller than 32 MB.');
+		await expect(page.locator('xlsx-editor')).toBeVisible();
+		await expect(page.getByRole('tab', { name: /Accessible sales.xlsx/u })).toBeVisible();
+		await expect(page.getByRole('tab', { name: /Oversize.docx/u })).toHaveCount(0);
+		await page.locator('#tabs').getByRole('tab', { name: 'Home', exact: true }).click();
+		await expect(page.locator('button.file-name').filter({ hasText: workbook.name })).toBeVisible();
+		await expect(errors.getByRole('listitem')).toHaveCount(1);
 	});
 }
