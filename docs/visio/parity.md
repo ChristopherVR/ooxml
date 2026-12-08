@@ -1,5 +1,18 @@
 # Visio capability ledger
 
+## ShapeSheet hyperbolic functions
+
+`SINH`, `COSH`, and `TANH` recalculate finite scalar and angle arguments.
+Bare numbers are radians; explicit degrees are converted to radians. Resizing
+a native Visio 16 drawing updates all three dependent results without replacing
+their formulas. Non-angle units and non-finite cached results are outside
+this check.
+
+See the Microsoft ShapeSheet reference for
+[SINH](https://learn.microsoft.com/en-us/office/client-developer/visio/sinh-function),
+[COSH](https://learn.microsoft.com/en-us/office/client-developer/visio/cosh-function),
+and [TANH](https://learn.microsoft.com/en-us/office/client-developer/visio/tanh-function).
+
 ## Scalar ShapeSheet CEILING and FLOOR
 
 `CEILING` rounds away from zero and `FLOOR` rounds toward zero. With no

@@ -139,6 +139,27 @@ describe('numeric formula cache transactions', () => {
 		expect(restoredCaches.get(negative)).toBe('-1');
 	});
 
+	it('recalculates native hyperbolic results after a resize without replacing formulas', async () => {
+		const cases = [
+			['Sinh', 'SINH(Width/1IN)', 10.0178749274099, 1490.47882578955],
+			['Cosh', 'COSH(-Width/1IN)', 10.0676619957778, 1490.47916125218],
+			['Tanh', 'TANH(Width/1IN*15DEG)', 0.655794202632673, 0.970123821165931],
+		] as const;
+		const original = await source(
+			'',
+			cases.map(([name, formula, value]) => user(name, value, formula)).join(''),
+		);
+		const resized = await editVsdx(original, [{ ...resize, width: 8 }]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		const results = (await caches(resized.bytes)).formulas;
+		for (const [, formula, , expected] of cases)
+			expect(Number(results.get(formula)) / expected).toBeCloseTo(1, 14);
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const restoredResults = (await caches(restored.bytes)).formulas;
+		for (const [, formula, expected] of cases)
+			expect(Number(restoredResults.get(formula)) / expected).toBeCloseTo(1, 14);
+	});
+
 	it('refreshes the two-argument TRUNC cache when its scalar input changes', async () => {
 		const formula = 'TRUNC(Width/7IN,2)';
 		const original = await source('', user('Fraction', 0.42, formula));
