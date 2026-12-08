@@ -9,6 +9,7 @@ import {
 	listRevisions,
 } from '../revision-commands';
 import { planImportedComments } from './comments';
+import { prepareCommonComments } from './common-comments';
 import { createContext, revisionDate } from './context';
 import { compareHeadersAndFooters } from './header-footer';
 import { compareNotes, prepareNoteComparison } from './notes';
@@ -115,6 +116,12 @@ export async function compareDocuments(
 	const revisedPartNames = archivePartNames(revised);
 	const originalPartNames = archivePartNames(original);
 	const before = notes.normalized;
+	const commonComments = await prepareCommonComments(
+		toBytes(original),
+		toBytes(revised),
+		before,
+		after,
+	);
 	// The writer refuses to re-split a paragraph whose runs carry properties it cannot rebuild;
 	// such a paragraph is compared again shown inserted whole, which keeps its runs as they are.
 	const sourceLayouts = new Map(
@@ -145,7 +152,8 @@ export async function compareDocuments(
 			whole,
 			warnings,
 		});
-		const boxes = compareBodyTextBoxes(before.blocks, after.blocks, context);
+		const comparisonBlocks = commonComments.apply(importedComments.importAnchor, whole);
+		const boxes = compareBodyTextBoxes(before.blocks, comparisonBlocks, context);
 		const blocks = markParagraphMoves(
 			before.blocks,
 			after.blocks,
@@ -206,6 +214,7 @@ export async function compareDocuments(
 			notCompared: UNCOMPARED_DOCUMENT_PARTS.filter((part) => {
 				if (part === 'headersAndFooters') return !complete;
 				if (part === 'notes') return context.omitted.has(part);
+				if (part === 'comments') return !commonComments.complete(whole);
 				if (part === 'textBoxes')
 					return (
 						boxes.matched !== countTextBoxes(before) || boxes.matched !== countTextBoxes(after)

@@ -22,6 +22,7 @@ describe('compareDocuments', () => {
 			UNCOMPARED_DOCUMENT_PARTS.filter(
 				(part) =>
 					part !== 'headersAndFooters' &&
+					part !== 'comments' &&
 					part !== 'paragraphFormatting' &&
 					part !== 'notes' &&
 					part !== 'sections' &&

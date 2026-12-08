@@ -63,6 +63,11 @@ The rules follow Word 16's observable output (`Application.CompareDocuments`, ne
   (and, when the writer refuses a picture, every paragraph with a picture) is shown inserted
   whole with the original text deleted, so the result still saves; a warning says so.
 
+On a uniquely matched, unchanged main-body paragraph, simple independent comments are retained
+from both inputs. An edited comment appears as the original and revised comment, not a tracked
+change. Accepting or rejecting text revisions does not resolve those independent comments, as in
+Word. Unchanged comments at the same character range are not duplicated.
+
 ## Not compared
 
 Matched headers and footers track text changes in their own parts. The match uses the section
@@ -91,7 +96,7 @@ inside its text. The comparison does not match grouped, linked, WordArt, or comp
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `headersAndFooters`   | Unmatched slots, conflicting shared parts with relationships or non-plain content, and differing section counts stay as revised. |
 | `notes`               | References without note content to compare.                                                                                      |
-| `comments`            | Comment edits are not tracked. Original comments anchored to deleted text are retained.                                          |
+| `comments`            | Threaded, rich or ambiguously anchored comments are not compared. Original comments anchored to deleted text are retained.       |
 | `textBoxes`           | Unmatched or unsupported boxes, including linked and grouped stories, remain whole objects.                                      |
 | `moves`               | Moves outside unique, wholly tracked body paragraphs remain delete and insert changes.                                           |
 | `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored.               |

@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import type { DocumentModel } from '../model';
 import { loadDocx } from '../parse';
-import { acceptAllRevisions, rejectAllRevisions } from '../revision-commands';
+import { acceptAllRevisions, listRevisions, rejectAllRevisions } from '../revision-commands';
 import { COMPARE_OPTIONS, docx } from '../test-support/compare-docs';
 import { compareDocuments } from './compare';
 
@@ -75,4 +75,71 @@ it('keeps the original comment on deleted text without stealing a reused revised
 		const reloaded = await loadDocx(await loaded.save(resolve(loaded.model)));
 		expect(anchors(reloaded.model)).toEqual([[text, comment]]);
 	}
+});
+
+it('unions two independent comments at an unchanged anchor outside Accept and Reject', async () => {
+	const old = await withComment('Word', 'Original note');
+	const updated = await withComment('Word', 'Revised note');
+	const result = await compareDocuments(old, updated, COMPARE_OPTIONS);
+	expect(result.notCompared).not.toContain('comments');
+	expect(listRevisions(result.model)).toEqual([]);
+	const values = [
+		['Word', 'Original note'],
+		['Word', 'Revised note'],
+	];
+	expect(anchors(result.model)).toEqual(expect.arrayContaining(values));
+	expect(anchors(result.model)).toHaveLength(2);
+	for (const resolve of [acceptAllRevisions, rejectAllRevisions]) {
+		const loaded = await loadDocx(result.bytes);
+		const reopened = await loadDocx(await loaded.save(resolve(loaded.model)));
+		expect(anchors(reopened.model)).toEqual(expect.arrayContaining(values));
+		expect(anchors(reopened.model)).toHaveLength(2);
+		expect(listRevisions(reopened.model)).toEqual([]);
+	}
+});
+
+it('preserves a comment removed from the revised file at the original character offsets', async () => {
+	const withAnchor = await withComment('Word', 'Original note');
+	const oneRun = await docx('<w:p><w:r><w:t>Clause Word</w:t></w:r></w:p>');
+	for (const reversed of [false, true]) {
+		const result = await compareDocuments(
+			reversed ? oneRun : withAnchor,
+			reversed ? withAnchor : oneRun,
+			COMPARE_OPTIONS,
+		);
+		expect(result.notCompared).not.toContain('comments');
+		expect(listRevisions(result.model)).toEqual([]);
+		expect(anchors(result.model)).toEqual([['Word', 'Original note']]);
+	}
+});
+
+it('deduplicates an unchanged plain comment even when its timestamp differs', async () => {
+	const original = await withComment('Word', 'Same note');
+	const revised = await JSZip.loadAsync(original);
+	const part = await revised.file('word/comments.xml')!.async('string');
+	revised.file(
+		'word/comments.xml',
+		part.replace('w:id="0"', 'w:id="0" w:date="2001-02-03T00:00:00Z"'),
+	);
+	const result = await compareDocuments(
+		original,
+		await revised.generateAsync({ type: 'uint8array' }),
+		COMPARE_OPTIONS,
+	);
+	expect(result.notCompared).not.toContain('comments');
+	expect(anchors(result.model)).toEqual([['Word', 'Same note']]);
+});
+
+it('reports a rich original comment omitted rather than cloning only its text', async () => {
+	const original = await JSZip.loadAsync(await withComment('Word', 'Formatted note'));
+	const part = await original.file('word/comments.xml')!.async('string');
+	original.file('word/comments.xml', part.replace('<w:r><w:t>', '<w:r><w:rPr><w:b/></w:rPr><w:t>'));
+	const revised = await docx('<w:p><w:r><w:t>Clause Word</w:t></w:r></w:p>');
+	const result = await compareDocuments(
+		await original.generateAsync({ type: 'uint8array' }),
+		revised,
+		COMPARE_OPTIONS,
+	);
+	expect(result.notCompared).toContain('comments');
+	expect(anchors(result.model)).toEqual([]);
 });
