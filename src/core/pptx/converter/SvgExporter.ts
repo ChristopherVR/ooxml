@@ -380,7 +380,9 @@ function mirrorsContent(el: PptxElement): boolean {
  */
 function renderUnmirroredText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults>) {
 	const text = renderText(el, defaults);
-	return text ? `<g transform="translate(${el.width},0) scale(-1,1)">${text}</g>` : '';
+	return text
+		? `<g${attrs({ transform: `translate(${el.width},0) scale(-1,1)` })}>${text}</g>`
+		: '';
 }
 
 function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults>): string {
@@ -598,7 +600,7 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 		const transform = reverse
 			? `translate(0 ${el.height}) rotate(-90)`
 			: `translate(${el.width} 0) rotate(90)`;
-		return `<g transform="${transform}">${markup}</g>`;
+		return `<g${attrs({ transform })}>${markup}</g>`;
 	};
 	if (defaults.physicalTextSize) {
 		const lines = physicalLines(fontScale);
@@ -1260,6 +1262,16 @@ function renderElement(
 	ctx: RenderContext,
 ): string {
 	if (el.hidden) {
+		return '';
+	}
+	if (
+		!Number.isFinite(el.x) ||
+		!Number.isFinite(el.y) ||
+		!Number.isFinite(el.width) ||
+		!Number.isFinite(el.height) ||
+		(el.rotation !== undefined && !Number.isFinite(el.rotation))
+	) {
+		defaults.onPlaceholder?.(el.type);
 		return '';
 	}
 
