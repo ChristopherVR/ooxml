@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { parseRange } from '../address';
+import { getCell } from '../cells';
 import { loadXlsx } from '../read/load';
 import { saveXlsx } from './save';
 import { HEAD, R, X, miniPackage, ws } from './mini-package-fixtures';
+import { bandShiftAllowed } from '../edit/cell-shift';
 import { createEditSession } from '../edit/session';
 import type { Workbook } from '../model';
 
 /** Loads a complete table package with a criterion on one original column. */
-async function filteredTable(filterCol = 2) {
+async function filteredTable(
+	filterCol = 2,
+	filterBody = '<filters><filter val="20"/></filters>',
+	hideButton = false,
+) {
 	const headers = ['Item', 'Qty', 'Amt'];
 	const rows =
 		'<row r="1">' +
@@ -21,7 +27,7 @@ async function filteredTable(filterCol = 2) {
 		'</row>' +
 		'<row r="2"><c r="A2" t="inlineStr"><is><t>a</t></is></c><c r="B2"><v>2</v></c><c r="C2"><v>20</v></c></row>' +
 		'<row r="3"><c r="A3" t="inlineStr"><is><t>b</t></is></c><c r="B3"><v>3</v></c><c r="C3"><v>30</v></c></row>';
-	const table = `${HEAD}<table xmlns="${X}" id="1" name="Sales" displayName="Sales" ref="A1:C3"><autoFilter ref="A1:C3"><filterColumn colId="${filterCol}"><filters><filter val="20"/></filters></filterColumn></autoFilter><tableColumns count="3">${headers.map((name, i) => `<tableColumn id="${i + 1}" name="${name}"/>`).join('')}</tableColumns></table>`;
+	const table = `${HEAD}<table xmlns="${X}" id="1" name="Sales" displayName="Sales" ref="A1:C3"><autoFilter ref="A1:C3"><filterColumn colId="${filterCol}"${hideButton ? ' hiddenButton="1"' : ''}>${filterBody}</filterColumn></autoFilter><tableColumns count="3">${headers.map((name, i) => `<tableColumn id="${i + 1}" name="${name}"/>`).join('')}</tableColumns></table>`;
 	return loadXlsx(
 		await miniPackage({
 			sheets: [
@@ -128,5 +134,64 @@ describe('source column identity', () => {
 		const again = await loadXlsx(await saveXlsx(wb));
 		createEditSession(again).insertColumns(0, 1, 1);
 		expect(filterIds(await tableXml(again))).toEqual([4]);
+	});
+});
+
+describe('partial cell shifts on a filtered table', () => {
+	// Excel 16.0.20625: vertical shifts affecting a ListObject are refused while
+	// its criteria are active, even when the criterion admits all or none of the rows.
+	it.each([
+		'<filters><filter val="20"/></filters>',
+		'<customFilters><customFilter operator="greaterThanOrEqual" val="20"/></customFilters>',
+		'<customFilters><customFilter operator="greaterThanOrEqual" val="100"/></customFilters>',
+	])('preserves the workbook on refused vertical shifts with %s', async (criterion) => {
+		const wb = await filteredTable(2, criterion);
+		const s = createEditSession(wb, { recalc: false });
+		const sheet = wb.sheets[0]!;
+		const row = parseRange('A2:C2')!;
+		const before = await saveXlsx(wb);
+		expect(bandShiftAllowed(sheet, row, 'down')).toBe(false);
+		expect(bandShiftAllowed(sheet, row, 'up')).toBe(false);
+		expect(() => s.insertCellsShift(0, row, 'down')).toThrow(/filtered range/i);
+		expect(() => s.deleteCellsShift(0, row, 'up')).toThrow(/filtered range/i);
+		expect(s.canUndo()).toBe(false);
+		expect(await saveXlsx(wb)).toEqual(before);
+	});
+
+	it('keeps whole-row and horizontal shifts and vertical shifts below the table available', async () => {
+		const wb = await filteredTable();
+		const sheet = wb.sheets[0]!;
+		const s = createEditSession(wb);
+		expect(bandShiftAllowed(sheet, parseRange('A4:C4')!, 'down')).toBe(true);
+		s.insertCellsShift(0, parseRange('A4:C4')!, 'down');
+		expect(bandShiftAllowed(sheet, parseRange('B1:B3')!, 'right')).toBe(true);
+		s.insertCellsShift(0, parseRange('B1:B3')!, 'right');
+		expect(getCell(sheet, 1, 2)?.value).toBe(2);
+		expect(bandShiftAllowed(sheet, parseRange('2:2')!, 'down')).toBe(true);
+		s.insertCellsShift(0, parseRange('2:2')!, 'down');
+		expect(getCell(sheet, 2, 2)?.value).toBe(2);
+	});
+
+	it('allows vertical shifts after removing the column with the preserved custom criterion', async () => {
+		const wb = await filteredTable(
+			1,
+			'<customFilters><customFilter operator="greaterThan" val="1"/></customFilters>',
+		);
+		const s = createEditSession(wb);
+		const sheet = wb.sheets[0]!;
+		const row = parseRange('A2:B2')!;
+		s.deleteColumns(0, 1, 1);
+		expect(bandShiftAllowed(sheet, row, 'down')).toBe(true);
+		s.insertCellsShift(0, row, 'down');
+		expect(getCell(sheet, 2, 1)?.value).toBe(20);
+	});
+
+	it('does not treat button-only markup as an active criterion', async () => {
+		const wb = await filteredTable(2, '', true);
+		const sheet = wb.sheets[0]!;
+		const selection = parseRange('A2:C2')!;
+		expect(bandShiftAllowed(sheet, selection, 'down')).toBe(true);
+		createEditSession(wb).insertCellsShift(0, selection, 'down');
+		expect(getCell(sheet, 2, 2)?.value).toBe(20);
 	});
 });

@@ -1,5 +1,7 @@
 import { elements, parseReadOnlyXml, type XmlElement } from '../../xml/index';
 import { parseRange } from '../address';
+import { hasFilterCriteria } from '../filter-menu';
+import { readFilterColumn } from './filter-columns';
 import type { DifferentialStyle, Table, TableColumn } from '../model';
 import { readSortState } from './sort-state';
 import { readFormulaText } from './formula-text';
@@ -68,6 +70,8 @@ function readColumnFilters(
 		const simple = column && isValueListFilterColumn(node);
 		if (!simple) {
 			table.filterNotModeled = true;
+			if (column && hasFilterCriteria(readFilterColumn(node, dxfs)))
+				column.hasOpaqueFilterCriteria = true;
 			continue;
 		}
 		const values = xChildren(filters[0]!, 'filter').map((child) => xAtt(child, 'val') ?? '');

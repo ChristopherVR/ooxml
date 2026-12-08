@@ -607,6 +607,8 @@ export interface TableColumn {
 	 * table part. Absent means no value-list filter.
 	 */
 	filter?: TableColumnFilter;
+	/** Active criteria preserved only in the table part, not the value-list model. */
+	hasOpaqueFilterCriteria?: true;
 }
 
 /** An Excel table (ListObject). */

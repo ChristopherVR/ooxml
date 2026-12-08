@@ -249,6 +249,7 @@ export function updateTable(ctx: EditContext, s: number, ref: TableRef, patch: T
 					for (const [index, column] of table.columns.entries()) {
 						const sourceId = before[index]?.sourceId;
 						if (column.sourceId === undefined && sourceId !== undefined) column.sourceId = sourceId;
+						if (before[index]?.hasOpaqueFilterCriteria) column.hasOpaqueFilterCriteria = true;
 						const filter = before[index]?.filter;
 						if (column.filter === undefined && filter) column.filter = structuredClone(filter);
 					}

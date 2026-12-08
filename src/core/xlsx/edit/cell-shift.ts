@@ -1,4 +1,4 @@
-import { type CellRange, normalizeRange } from '../address';
+import { type CellRange, normalizeRange, rangesIntersect } from '../address';
 import { hasFilterCriteria } from '../filter-menu';
 import type { Worksheet } from '../model';
 import { shiftFormulaInBand } from './band-formulas';
@@ -9,6 +9,7 @@ import { capturePristine } from './band-rule-anchors';
 import { rewriteFormulas } from './shift-formulas';
 import { rebaseRulesForDeletion } from './shift-rule-anchors';
 import {
+	bandZone,
 	crossesBand,
 	insertsRightWithinFilterColumns,
 	tableReach,
@@ -19,8 +20,21 @@ import { type Band, shiftSheetContent } from './shift-sheet';
 import { deleteColumns, deleteRows, insertColumns, insertRows } from './structure';
 import { sweepingSlicers } from '../slicer/kept';
 
-/** Whether a cell band is blocked by the worksheet AutoFilter. */
+/** Whether a cell band is blocked by a worksheet or table filter. */
 function refusesFilterShift(sheet: Worksheet, shift: AxisShift, band: Band): boolean {
+	// Unlike worksheet AutoFilter, a filtered table only blocks a vertical band that reaches it.
+	if (shift.axis === 'row' && sheet.tables.length) {
+		const zone = bandZone(shift, band);
+		if (
+			sheet.tables.some(
+				(table) =>
+					table.headerRow &&
+					rangesIntersect(table.range, zone) &&
+					table.columns.some((column) => column.filter || column.hasOpaqueFilterCriteria),
+			)
+		)
+			return true;
+	}
 	const filter = sheet.autoFilter;
 	if (!filter) return false;
 	// Excel refuses Insert Cells anywhere on the sheet while criteria are active,
