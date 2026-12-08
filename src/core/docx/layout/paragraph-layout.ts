@@ -1049,13 +1049,14 @@ function measureParagraph(
 						: false);
 		// Only a tab that goes to a custom stop, or that follows a right, centre or decimal tab on its
 		// line, stays on the line, and only when the first word after it ends before the page's right
-		// edge: otherwise the tab moves to the next line, as in mode 15.
+		// edge (a table cell has no such limit): otherwise the tab moves to the next line, as in mode
+		// 15. A tab that ends at the line's right limit also keeps the text after it on the line.
 		if (
 			token.kind === 'tab' &&
 			paragraph.tabsPastMarginStayOnLine &&
-			paragraph.pageEdgeRoomPx !== undefined &&
+			(paragraph.pageEdgeRoomPx !== undefined || paragraph.inTableCell) &&
 			placed.length > 0 &&
-			countedWidthPx + width > limit
+			countedWidthPx + width > limit - 0.5
 		) {
 			const tabStartPx = lineStart(lineIndex) + lineWidthPx;
 			const stopPx = tabStartPx + width;
@@ -1069,7 +1070,9 @@ function measureParagraph(
 			if (
 				(followsAlignedTab ||
 					goesToCustomStop(tabStartPx, paragraph.tabStops ?? [], hangingStopPx)) &&
-				stopPx + firstWordPx <= contentWidthPx + paragraph.pageEdgeRoomPx + 0.5
+				(countedWidthPx + width > limit || next?.kind === 'word' || next?.kind === 'tab') &&
+				(paragraph.pageEdgeRoomPx === undefined ||
+					stopPx + firstWordPx <= contentWidthPx + paragraph.pageEdgeRoomPx + 0.5)
 			)
 				pastMargin = true;
 		}
