@@ -98,7 +98,6 @@ function labelsOf(
 			series?.leaderLine ?? chart?.leaderLine,
 			{ color: '#94a3b8', width: 0.75 },
 			resolveColor,
-			wordAxes,
 		) ?? { color: 'none', width: 0 };
 		any = true;
 		out[i] = {
