@@ -63,3 +63,26 @@ test('dependency audit reads PR data without a writable or persisted checkout to
 	);
 	assert.equal(checkout?.with['persist-credentials'], false);
 });
+
+test('comment scanner coverage checks run on changes without a writable token', () => {
+	const workflow = parse(
+		readFileSync(
+			new URL('../../.github/workflows/comment-malware-tests.yml', import.meta.url),
+			'utf8',
+		),
+	);
+	for (const event of ['pull_request', 'push']) {
+		assert.deepEqual(workflow.on[event].branches, ['main']);
+		assert.ok(workflow.on[event].paths.includes('.github/security/**'));
+		assert.ok(workflow.on[event].paths.includes('.github/workflows/comment-malware*.yml'));
+	}
+	assert.equal(workflow.on.pull_request_target, undefined);
+	assert.deepEqual(workflow.permissions, { contents: 'read' });
+	const { tests } = workflow.jobs;
+	assert.equal(tests.permissions, undefined);
+	const checkout = tests.steps.find(({ uses }) => uses?.startsWith('actions/checkout@'));
+	assert.equal(checkout?.with['persist-credentials'], false);
+	const testStep = tests.steps.find(({ run }) => run?.includes('-m unittest'));
+	assert.match(testStep?.run ?? '', /^python3 -I -B -m unittest discover -s \.github\/security /u);
+	assert.equal(testStep.env, undefined);
+});
