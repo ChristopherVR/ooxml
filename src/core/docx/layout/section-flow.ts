@@ -425,10 +425,9 @@ export class SectionFlow {
 			// Compute from this pass's cursor, not from the preceding pass's anchored positions (#646).
 			// For wrapping, start at the spaced text top so the space before falls below the float (#642).
 			const frames = pageFrames(page, this.cursor.column, { topPx, heightPx: 0 });
-			const own = ownWraps.map((float): Exclusion => ({
-				...floatExclusion({ ...float, ...placeInFrames(float, frames) }),
-				fromAnchorParagraph: true,
-			}));
+			const own = ownWraps.map((float) =>
+				floatExclusion({ ...float, ...placeInFrames(float, frames) }, block.id),
+			);
 			exclusions = exclusions ? [...exclusions, ...own] : own;
 		}
 		if (!exclusions) return plain;
@@ -452,7 +451,7 @@ export class SectionFlow {
 			columnLeftPx,
 			width,
 			track,
-			start ? 0 : spacingBeforePx,
+			!start && spacingBeforePx ? { id: block.id, beforePx: spacingBeforePx } : undefined,
 		);
 		const tables = around.filter((item) => item.spaceAfterAbove);
 		const tableBoxes = lineBoxesFor(tables, topPx, columnLeftPx, width, track);

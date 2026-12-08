@@ -17,8 +17,8 @@ export interface Exclusion {
 	heightPx: number;
 	/** Top-and-bottom wrapping keeps both sides empty. */
 	topAndBottom: boolean;
-	/** Positioned from the current paragraph's already-spaced text top. */
-	fromAnchorParagraph?: true;
+	/** Body paragraph that owns the drawing anchor, when known. */
+	anchorParagraphId?: string;
 	/** `wrapText="bothSides"`: text fills both sides of the picture on the same line. */
 	bothSides?: boolean;
 	/** Minimum side space (px) required to place lines beside this exclusion; defaults to 48 px (36 pt). */
@@ -46,6 +46,7 @@ export function floatExclusion(
 		LayoutFloatBox,
 		'xPx' | 'yPx' | 'widthPx' | 'heightPx' | 'wrap' | 'wrapText' | 'wrapSidesPx' | 'wrapPolygon'
 	>,
+	anchorParagraphId?: string,
 ): Exclusion {
 	const authored =
 		float.wrap === 'tight' || float.wrap === 'through' ? float.wrapPolygon : undefined;
@@ -67,6 +68,7 @@ export function floatExclusion(
 		widthPx: float.widthPx + left + right,
 		heightPx: bottom - top,
 		topAndBottom: float.wrap === 'topAndBottom',
+		...(anchorParagraphId !== undefined && { anchorParagraphId }),
 		...(float.wrapText === 'bothSides' ? { bothSides: true } : {}),
 		...(vertices && { contour: { vertices, left, right } }),
 	};
@@ -107,7 +109,9 @@ function sameContour(a: Exclusion['contour'], b: Exclusion['contour']): boolean 
 }
 
 export function floatExclusions(floats: readonly LayoutFloatBox[]): Exclusion[] {
-	return floats.filter((float) => wrapsText(float) && !float.inCell).map(floatExclusion);
+	return floats
+		.filter((float) => wrapsText(float) && !float.inCell)
+		.map((float) => floatExclusion(float, float.blockId));
 }
 
 /**
@@ -255,7 +259,7 @@ export function lineBoxesFor(
 	columnLeftPx: number,
 	columnWidthPx: number,
 	track?: { topPx: number; bottomPx: number },
-	spacingBeforePx = 0,
+	paragraphSpacing?: { id: string; beforePx: number },
 ): LineBoxFn {
 	return (yPx, heightPx, firstLine) => {
 		const top = topPx + yPx;
@@ -298,17 +302,21 @@ export function lineBoxesFor(
 				: Math.max(left, right) + 1e-6 < minSide;
 			if (exclusion.topAndBottom || tooNarrow) {
 				// Word preserves the collapsed before-spacing below a preceding top-and-bottom
-				// picture when it displaces the first line (#817). A picture anchored at this
-				// paragraph's spaced text top already leaves that room (#642).
+				// picture when it displaces the first line (#817). Don't apply it again for a
+				// picture anchored in this paragraph, whether positioned now or on a prior pass.
 				const preserveBefore =
 					firstLine &&
+					paragraphSpacing &&
 					exclusion.topAndBottom &&
-					!exclusion.fromAnchorParagraph &&
+					exclusion.anchorParagraphId !== paragraphSpacing.id &&
 					!exclusion.fromTextFrame &&
 					!exclusion.fromTable;
 				gapBeforePx = Math.max(
 					gapBeforePx,
-					exclusion.yPx + exclusion.heightPx - top + (preserveBefore ? spacingBeforePx : 0),
+					exclusion.yPx +
+						exclusion.heightPx -
+						top +
+						(preserveBefore ? paragraphSpacing.beforePx : 0),
 				);
 				continue;
 			}
