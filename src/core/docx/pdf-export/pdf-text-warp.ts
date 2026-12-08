@@ -1,6 +1,5 @@
 /**
- * A text box with a `prstTxWarp` (WordArt that Print Layout does not draw as its own WordArt
- * style), drawn as Word 16 saves it as PDF: the text is laid out unwarped in the box (wrapped at
+ * A text box with a `prstTxWarp`, drawn as Word 16 saves it as PDF: the text is laid out unwarped in the box (wrapped at
  * the shape's width less its insets, the box grown by `spAutoFit`), and then the whole block, its
  * ink bounding box, is bent between the preset's top and bottom paths across the text rectangle
  * (`createEnvelopeWarp`, the mapping the PowerPoint UI draws warped text with). Measured with
@@ -12,7 +11,7 @@
  * caller writes the laid-out text invisibly over them, as Word does, so it still selects. DOM-free.
  */
 import type { LayoutBlockBox } from '../layout/index';
-import type { DrawingTextWarp } from '../../drawingml/index';
+import { wordArtRgb, type DrawingTextWarp, type WordArtStyle } from '../../drawingml/index';
 import { createEnvelopeWarp, type EnvelopeWarp } from '../../drawingml/text-warp';
 import { PdfEmbeddedFont } from '../../pdf/write/pdf-embedded-font';
 import { pdfTextWidth } from '../../pdf/write/pdf-fonts';
@@ -24,6 +23,8 @@ import { paintBlock } from './pdf-blocks';
 import type { DocxPdfPictures } from './pdf-pictures';
 import { DocxPdfText } from './pdf-text';
 import { TextRecorder, type RecordedRun } from './pdf-text-effects';
+import { rgb } from './pdf-word-art-geometry';
+import { paintWarpEffects, type WarpedRunPaint } from './pdf-text-warp-effects';
 
 /** A standard font's letter cell for the ink box: Helvetica's ascender and descender. */
 const STANDARD_ASCENT = 0.718;
@@ -140,6 +141,20 @@ function placedLetters(
 	});
 }
 
+/** Whether a styled warp can use the laid-out text and its shared envelope. */
+export function canPaintStyledEnvelope(textWarp: DrawingTextWarp, style: WordArtStyle): boolean {
+	if (style.gradient || style.reflection || !(style.outline || style.shadow || style.glow))
+		return false;
+	const [adj, adj2] = warpAdjustments(textWarp);
+	const warp = createEnvelopeWarp(textWarp.preset, 1, 1, adj, adj2, {
+		left: 0,
+		top: 0,
+		right: 1,
+		bottom: 1,
+	});
+	return !!warp && !warp.clip;
+}
+
 /**
  * Draws the text `blocks` lay out (in the current space, the text rectangle's top left at the
  * origin) bent by `warp` across a `width` x `height` text rectangle. Returns false, drawing
@@ -154,6 +169,7 @@ export function paintWarpedText(
 	textWarp: DrawingTextWarp,
 	width: number,
 	height: number,
+	style?: WordArtStyle,
 ): boolean {
 	const recorder = new TextRecorder();
 	const painter = { page: recorder, text, pictures };
@@ -170,6 +186,45 @@ export function paintWarpedText(
 		bottom: ink[3],
 	});
 	if (!warp || warp.clip) return false;
+	if (style) {
+		const runs: WarpedRunPaint[] = [];
+		for (const { run, bounds } of prepared) {
+			if (!bounds) continue;
+			if (run.kind === 'embedded') {
+				if (run.font instanceof PdfEmbeddedFont)
+					runs.push({ segments: bentOutlines(run, run.font, warp) });
+			} else runs.push({ letters: (target) => placedLetters(target, run, warp) });
+		}
+		paintWarpEffects(page, runs, style);
+		const fill = rgb(wordArtRgb(style.fill) ?? '26374A');
+		const color = wordArtRgb(style.outline);
+		const outline = color && rgb(color);
+		for (const run of runs) {
+			page.save();
+			page.fillColor(fill.r, fill.g, fill.b);
+			if (outline) {
+				page.strokeColor(outline.r, outline.g, outline.b);
+				page.lineStyle(1, 0, 0);
+			}
+			if ('letters' in run) {
+				if (outline) page.op('2 Tr');
+				// The invisible unwarped lines carry the reading order.
+				page.op('/Span <</ActualText ()>> BDC');
+				run.letters(page);
+				page.endMarked();
+			} else {
+				const ops = pathOperators(run.segments);
+				if (outline) {
+					for (const op of ops) page.op(op);
+					page.op('S');
+				}
+				for (const op of ops) page.op(op);
+				page.op('f');
+			}
+			page.restore();
+		}
+		return true;
+	}
 	for (const { run, bounds } of prepared) {
 		if (!bounds) continue;
 		page.save();

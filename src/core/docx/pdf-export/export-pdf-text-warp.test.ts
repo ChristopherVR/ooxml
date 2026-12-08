@@ -9,7 +9,7 @@ import { pdfGlyphLines } from './__fixtures__/word-sizes/pdf-glyphs';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const WPS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
-const NS = `xmlns:w="${W}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:wps="${WPS}"`;
+const NS = `xmlns:w="${W}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:wps="${WPS}" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"`;
 /** Carlito's metrics are Calibri's (`__fixtures__/fonts/README.md`). */
 const CALIBRI = {
 	family: 'Calibri',
@@ -24,11 +24,11 @@ const CALIBRI = {
  * Issue #750: a 218 x 49 pt WordArt shape 250 pt right of the margin (Letter, 1 inch margins)
  * with Calibri 36 pt centred text, a `textSlantUp` warp and `spAutoFit`.
  */
-async function warpedDocument(text: string, warp = 'textSlantUp') {
+async function warpedDocument(text: string, warp = 'textSlantUp', style = '') {
 	const zip = new JSZip();
 	zip.file(
 		'word/document.xml',
-		`<w:document ${NS}><w:body><w:p><w:r><w:drawing><wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="2" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>3175000</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="2768600" cy="622300"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="1" name="WordArt 1"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="${WPS}"><wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2768600" cy="622300"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></wps:spPr><wps:txbx><w:txbxContent><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="72"/></w:rPr><w:t>${text}</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr wrap="square" fromWordArt="1"><a:prstTxWarp prst="${warp}"><a:avLst/></a:prstTxWarp><a:spAutoFit/></wps:bodyPr></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r><w:r><w:t>Paragraph that anchors the drawing.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720"/></w:sectPr></w:body></w:document>`,
+		`<w:document ${NS}><w:body><w:p><w:r><w:drawing><wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="2" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>3175000</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="2768600" cy="622300"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="1" name="WordArt 1"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="${WPS}"><wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2768600" cy="622300"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></wps:spPr><wps:txbx><w:txbxContent><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="72"/>${style}</w:rPr><w:t>${text}</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr wrap="square" fromWordArt="1"><a:prstTxWarp prst="${warp}"><a:avLst/></a:prstTxWarp><a:spAutoFit/></wps:bodyPr></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r><w:r><w:t>Paragraph that anchors the drawing.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720"/></w:sectPr></w:body></w:document>`,
 	);
 	return (await loadDocx(await zip.generateAsync({ type: 'uint8array' }))).model;
 }
@@ -79,6 +79,32 @@ describe('exportDocxPdf text box warps (#750)', () => {
 		const second = ink([item!, please!]);
 		expectBox(first, [335.4, 80.9, 528.1, 135.7]);
 		expectBox(second, [329.2, 103.8, 532.8, 160.1]);
+	});
+
+	it.each([
+		[
+			'outlined',
+			'<w14:textOutline w14:w="9525"><w14:solidFill><w14:srgbClr w14:val="000000"/></w14:solidFill></w14:textOutline>',
+		],
+		['shadowed', '<w14:shadow><w14:srgbClr w14:val="0000FF"/></w14:shadow>'],
+	])('wraps %s WordArt in PDF without losing its effect (#815)', async (kind, effect) => {
+		const fill =
+			'<w14:textFill><w14:solidFill><w14:srgbClr w14:val="FF0000"/></w14:solidFill></w14:textFill>';
+		const model = await warpedDocument('label every item please', 'textSlantUp', fill + effect);
+		const { bytes } = await exportDocxPdf(model, { fonts: [CALIBRI] });
+		const page = await (await openPdf(bytes)).page(0);
+		expect((await pdfGlyphLines(bytes)).map(({ text }) => text)).toEqual([
+			'Paragraphthatanchorsthedrawing.',
+			'labelevery',
+			'itemplease',
+		]);
+		const paths = page.paths ?? [];
+		const filled = paths.filter((path) => path.fill);
+		expect(filled).toHaveLength(4);
+		expect(filled[1]!.y0).toBeLessThan(filled[0]!.y0 - 20);
+		expect(filled[3]!.y0).toBeLessThan(filled[2]!.y0 - 20);
+		if (kind === 'outlined') expect(paths.filter((path) => path.stroke)).toHaveLength(4);
+		else expect(page.images?.length).toBeGreaterThan(0);
 	});
 
 	it('bends one line across the whole text rectangle', async () => {

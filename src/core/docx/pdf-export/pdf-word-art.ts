@@ -324,4 +324,4 @@ export function paintWordArt(
 /** Turns a text box by its shape's rotation: in this chunk so the export's entry loads one path. */
 export { turnTextBox } from './pdf-text-box-turn';
 /** Bends a text box's laid-out lines by its `prstTxWarp`: in this chunk for the same reason. */
-export { DocxPdfInvisibleText, paintWarpedText } from './pdf-text-warp';
+export { canPaintStyledEnvelope, DocxPdfInvisibleText, paintWarpedText } from './pdf-text-warp';

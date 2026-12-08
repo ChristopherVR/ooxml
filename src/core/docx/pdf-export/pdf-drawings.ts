@@ -252,7 +252,8 @@ export class DocxPdfDrawings {
 		// Print Layout draws warped and gradient WordArt in place of the laid-out lines.
 		const box = object.textBox;
 		const wordArt = this.#wordArt;
-		if (chart.svg && chart.shape && box && wordArt?.isDrawnAsWordArt(box))
+		const styledEnvelope = this.#usesStyledEnvelope(object);
+		if (chart.svg && chart.shape && box && wordArt?.isDrawnAsWordArt(box) && !styledEnvelope)
 			wordArt.paintWordArt(
 				page,
 				this.text,
@@ -269,7 +270,7 @@ export class DocxPdfDrawings {
 				!!prepared &&
 				typeof prepared !== 'string' &&
 				prepared.rectangles?.length === 1;
-			this.#paintTextBox(page, object, x, textY, pageAligned);
+			this.#paintTextBox(page, object, x, textY, pageAligned, styledEnvelope);
 		} else if (object.textBox)
 			this.report.omitted('textBox', 'A text box the page engine did not lay out was left out.');
 		if (object.groupTextBoxes?.length) {
@@ -303,7 +304,8 @@ export class DocxPdfDrawings {
 					textBox: child.textBox,
 					textBoxLayout: child.layout,
 				};
-				if (wordArt?.isDrawnAsWordArt(child.textBox)) {
+				const childEnvelope = this.#usesStyledEnvelope(childObj);
+				if (wordArt?.isDrawnAsWordArt(child.textBox) && !childEnvelope) {
 					wordArt.paintWordArt(
 						page,
 						this.text,
@@ -315,7 +317,14 @@ export class DocxPdfDrawings {
 						child.heightPx,
 					);
 				} else {
-					this.#paintTextBox(page, childObj, x + child.xPx, y + child.yPx, !groupRot);
+					this.#paintTextBox(
+						page,
+						childObj,
+						x + child.xPx,
+						y + child.yPx,
+						!groupRot,
+						childEnvelope,
+					);
 				}
 			}
 			if (groupRot) page.restore();
@@ -375,12 +384,27 @@ export class DocxPdfDrawings {
 		page.restore();
 	}
 
+	#usesStyledEnvelope(object: DocxPdfPicture): boolean {
+		const box = object.textBox;
+		const layout = object.textBoxLayout;
+		return Boolean(
+			box?.textWarp &&
+			box.wordArt &&
+			layout &&
+			layout.frame.widthPx > 0 &&
+			layout.frame.heightPx > 0 &&
+			!layout.rotation &&
+			this.#wordArt?.canPaintStyledEnvelope(box.textWarp, box.wordArt),
+		);
+	}
+
 	#paintTextBox(
 		page: PdfVectorPage,
 		object: DocxPdfPicture,
 		x: number,
 		y: number,
 		pageAligned = false,
+		styledEnvelope = false,
 	): void {
 		const layout = object.textBoxLayout!;
 		const { frame, rotation } = layout;
@@ -414,13 +438,15 @@ export class DocxPdfDrawings {
 		const blocks = withTextColor(layout.blocks, object.chart?.textColor);
 		// Word's leader grid is the page's, also in a text box and along turned text (#441).
 		this.text.origin = pageSpace ? [undefined, 0, 0, length] : [rotation, ox, oy, length];
-		// WordArt outline, glow, reflection and shadow on the lines, as `paintWordArtEffects` paints them.
-		const reflection = style && wordArtReflectionGeometry(style);
-		if (reflection) paintTextReflection(page, this.text, this.pictures, blocks, reflection);
-		const glow = style && wordArtGlowGeometry(style);
-		if (glow) paintTextGlow(page, this.text, this.pictures, blocks, glow);
-		const shadow = style && wordArtShadowGeometry(style);
-		if (shadow) paintTextShadow(page, this.text, this.pictures, blocks, shadow);
+		if (!styledEnvelope) {
+			// WordArt outline, glow, reflection and shadow on the lines, as `paintWordArtEffects` paints them.
+			const reflection = style && wordArtReflectionGeometry(style);
+			if (reflection) paintTextReflection(page, this.text, this.pictures, blocks, reflection);
+			const glow = style && wordArtGlowGeometry(style);
+			if (glow) paintTextGlow(page, this.text, this.pictures, blocks, glow);
+			const shadow = style && wordArtShadowGeometry(style);
+			if (shadow) paintTextShadow(page, this.text, this.pictures, blocks, shadow);
+		}
 		// A `prstTxWarp`: the lines bent as one block, with the text written invisibly over them.
 		const wordArt = this.#wordArt;
 		let warped = false;
@@ -434,6 +460,7 @@ export class DocxPdfDrawings {
 				textWarp,
 				frame.widthPx,
 				frame.heightPx,
+				styledEnvelope ? style : undefined,
 			);
 			hooks?.close();
 			if (!warped) this.report.note(STRAIGHT_WARP_NOTE);
