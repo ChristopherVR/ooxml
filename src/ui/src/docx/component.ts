@@ -41,6 +41,7 @@ import { leaveYjs } from './collaboration-room';
 import { EditorCore, type LoadedDocument } from './editor-core';
 import { buildShell, type ShellApi } from './editor-shell';
 import { renderDocument } from './editor-render';
+import { applyModelEdit } from './apply-model';
 import { DocxEditorApi } from './element-api';
 import { refreshDocxWebfonts } from './docx-webfonts';
 import { emit, type DocxEditorEventMap } from './events';
@@ -171,11 +172,12 @@ export class DocxEditorElement extends DocxEditorApi {
 		dirty: () => this.dirty,
 		snapshot: () => this.serializeDocument(true),
 		report: (message, failed) => {
-			if (failed) void alertDialog({
-				title: optionStrings[this.core.locale].AutoRecover ?? 'AutoRecover',
-				message,
-				host: this,
-			});
+			if (failed)
+				void alertDialog({
+					title: optionStrings[this.core.locale].AutoRecover ?? 'AutoRecover',
+					message,
+					host: this,
+				});
 		},
 		locale: () => this.locale,
 		t: (text) => optionStrings[this.core.locale][text] ?? text,
@@ -303,6 +305,25 @@ export class DocxEditorElement extends DocxEditorApi {
 		restoreWordDesignEffect(this.core, seed.effectName);
 		void refreshDocxWebfonts(this.core);
 		this.core.room.resume();
+	}
+
+	/**
+	 * Applies `model` to the document shown as one change, where assigning `documentModel`
+	 * replaces the document: only the blocks that differ change (one transaction), the selection
+	 * is mapped through it, nothing scrolls, the user's own edits stay in the undo history (the
+	 * change itself is not in it), `document-change` and `dirty-change` follow as for an edit, and
+	 * the print layout keeps its page and zoom. The parts the body does not hold (styles,
+	 * numbering, sections, headers and footers, notes, settings) are the new model's. Content
+	 * control locks do not apply: the host fills locked controls. Before a document is shown,
+	 * while one loads, or when another guard refuses the change (Restrict Editing, a table whose
+	 * structure is locked), it does what assigning `documentModel` does. Throws while
+	 * collaborating.
+	 */
+	applyDocumentModel(model: DocumentModel): void {
+		const { core } = this;
+		if (core.collab.active) throw new Error('Stop collaboration before applying a document model.');
+		if (core.view && !core.view.isDestroyed && !core.loading && applyModelEdit(core, model)) return;
+		this.documentModel = model;
 	}
 
 	get readOnly() {

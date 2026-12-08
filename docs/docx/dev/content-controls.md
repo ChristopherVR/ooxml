@@ -135,6 +135,25 @@ written from the model, so XML the model does not hold of those blocks (unmodele
 table properties) comes from neither file; text edited inside a controlled block is replaced too.
 Without `template`, copies are retagged and cannot be matched to the records again.
 
+## In the editor
+
+A host that shows the filled document in `<docx-editor>` and fills it again whenever a form
+beside it changes passes the model on screen and the template, then applies the result in place:
+
+```ts
+const { model } = fillContentControls(editor.documentModel, data, {
+	template: template.model,
+	optionalSuffix: '_optional',
+	lock: { invoice_number: 'sdtContentLocked' },
+});
+editor.applyDocumentModel(model);
+```
+
+Text the user typed outside the controls stays (see above), and so do the selection, the scroll
+position, the page shown and the user's undo history; locked controls are filled too.
+Assigning `documentModel` instead would rebuild the editor. See
+[Applying a model in place](../api.md#apply-document-model).
+
 ## Reading back
 
 `readContentControls(model, { prefix, as })` returns each tagged control's content by tag: the

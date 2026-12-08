@@ -6,7 +6,7 @@ Every framework adapter wraps the same `<docx-editor>` custom element. The adapt
 
 | Property                    | Attribute         | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | --------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `documentModel`             |                   | The `DocumentModel` shown. Assigning it is an external replacement, not an edit event.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `documentModel`             |                   | The `DocumentModel` shown. Assigning it is an external replacement, not an edit event; `applyDocumentModel(model)` applies one in place.                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `readOnly`                  | `read-only`       | Blocks local edits. Remote collaboration batches still apply.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `locale`                    | `locale`          | Interface language: `en`, `fr`, `de`, `es` or `zh-CN`. Document content is never translated.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `fileName`                  | `file-name`       | Name of the open document (default `Document1.docx`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -81,6 +81,7 @@ editor.customization = {
 | `download(fileName?)`                                           | Saves and starts a browser download.                                                                                                                                           |
 | `exportPdf(options?)`                                           | Resolves to `{ bytes, blob, report }`: a PDF with real, selectable text and vector borders, paginated as Print Layout shows it, with no dialog. See [PDF export](#pdf-export). |
 | `markClean()`                                                   | Clears the dirty flag after the host persisted the document.                                                                                                                   |
+| `applyDocumentModel(model)`                                     | Shows `model` as a change of the document on screen rather than a replacement. See [Applying a model in place](#apply-document-model).                                         |
 | `setLoadedDocument(session)`                                    | Mounts a `LoadedDocument` already parsed by `loadDocument`.                                                                                                                    |
 | `openCloudFile(file)`                                           | Opens a file from a `CloudFileProvider`, as File > Open > OneDrive does.                                                                                                       |
 | `getToolbarProps()`, `getNavigationProps()`, `getStatusProps()` | State and callbacks for host-built toolbar, page and status controls.                                                                                                          |
@@ -92,6 +93,35 @@ editor.customization = {
 | `receiveCollaboration(batch)`                                   | Apply an accepted batch from the authority.                                                                                                                                    |
 | `stopCollaboration(discardPending?)`                            | Leave the session; pending edits must be acknowledged or explicitly discarded.                                                                                                 |
 | `publishPresence`, `receivePresence`, `leavePresence`           | Transient presence channel; see [collaboration](/collaboration#presence).                                                                                                      |
+
+### Applying a model in place {#apply-document-model}
+
+Assigning `documentModel` replaces the document: the editor is rebuilt, so the selection, the undo
+history, the scroll position and the page shown are lost, and `dirty` is cleared. A host that
+derives a new model from the one shown, such as a form beside the editor that fills a content
+control template again on every change (`fillContentControls(editor.documentModel, data, { template })`,
+see `docs/docx/dev/content-controls.md`), calls `applyDocumentModel(model)` instead:
+
+- Only the top-level blocks that differ change, in one transaction, within each from where they
+  first differ to where they last do. A paragraph between two changed ones stays as it is.
+- The selection is mapped through the change and nothing scrolls. A caret inside a changed range
+  moves to its edge.
+- The user's own edits stay in the undo history, mapped through the change. The change itself is
+  not in it: the values are the host's, and Undo is held to content control locks, so undoing a
+  fill of a locked control would be refused.
+- `document-change` and `dirty-change` are emitted as for an edit; `dirty` becomes true.
+- The parts of the model the body does not hold (styles, numbering, sections and page setup,
+  headers and footers, notes, comments, settings) are taken from `model`; headers and footers
+  that changed are drawn again. Print Layout lays the pages out again and keeps the page shown
+  and the zoom.
+- Content control locks do not apply, so the host can fill locked controls; the change is not
+  tracked as a revision when Track Changes is on.
+
+Before a document is shown (the element not on a page yet), while a load is in progress, or when
+another guard of the editor refuses the change (Restrict Editing, a table whose structure is
+locked), it does what assigning `documentModel` does. It throws while a collaboration session is
+active. The framework components expose it through their `element` (`handle.element`, or the
+Angular component's `element`).
 
 ### PDF import {#pdf-import}
 

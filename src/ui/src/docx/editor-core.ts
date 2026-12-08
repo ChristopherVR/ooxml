@@ -25,6 +25,7 @@ import { createDocument } from 'ooxml-core/docx';
 import type { loadDocument } from 'ooxml-core/docx/load';
 import { refreshEditorControls } from './editor-controls';
 import { assignMissingParagraphIds, docToModel } from './model-adapter';
+import { modelForAcceptedEdit } from './apply-model';
 import type { SearchPanelHandle } from './search-panel';
 import { CollaborationSession } from './collaboration-session';
 import { roomFor, type DocxRoom } from './collaboration-room';
@@ -549,6 +550,10 @@ export class EditorCore {
 						)
 					: assignMissingParagraphIds(applied, result.transactions);
 		const next = repaired ? applied.apply(repaired) : applied;
+		// Filter the edit against the mounted protection rules, then retain the incoming model's
+		// non-body parts as the basis for conversion.
+		const incomingModel = modelForAcceptedEdit(transaction);
+		if (incomingModel) this.model = incomingModel;
 		const stylesChanged = previousDoc.attrs.styleCatalogs !== next.doc.attrs.styleCatalogs;
 		if (stylesChanged) this.model = withStyleCatalogs(this.model, next.doc);
 		const themeChanged = previousDoc.attrs.documentTheme !== next.doc.attrs.documentTheme;
