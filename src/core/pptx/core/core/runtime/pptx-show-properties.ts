@@ -81,10 +81,22 @@ function applyShowChoice(
 		target['p:browse'] = browse;
 		return;
 	}
-	if (properties.showType === 'kiosk') {
+	const existingKiosk = existing['p:kiosk'] as XmlObject | undefined;
+	if (
+		properties.showType === 'kiosk' ||
+		(properties.showType === undefined &&
+			existingKiosk !== undefined &&
+			properties.kioskRestartTime !== undefined &&
+			properties.kioskRestartTime > 0)
+	) {
 		const kiosk: XmlObject = {};
 		if (properties.kioskRestartTime !== undefined && properties.kioskRestartTime > 0) {
 			kiosk['@_restart'] = String(properties.kioskRestartTime);
+		} else if (
+			properties.kioskRestartTime === undefined &&
+			existingKiosk?.['@_restart'] !== undefined
+		) {
+			kiosk['@_restart'] = existingKiosk['@_restart'];
 		}
 		target['p:kiosk'] = kiosk;
 		return;

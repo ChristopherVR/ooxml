@@ -36,6 +36,7 @@ playback. Registered-tool round-trip coverage is in
 automation persistence gap, not the remaining slide-show and authoring gaps in the parity checklist.
 The reader also recognises empty `present`, `browse` and `kiosk` elements, so those slideshow
 modes survive a save and reload without requiring extra attributes.
+Saving an existing kiosk slide show can update its restart interval without changing its mode, and keeps the authored interval when none is supplied.
 
 You do not have to guess whether a file hit a limitation. The load pipeline reports many unsupported or approximated constructs (not all: animation substitutes, for example, raise no warning) on `data.warnings`, typed as `PptxCompatibilityWarning`:
 
