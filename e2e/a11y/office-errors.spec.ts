@@ -102,3 +102,61 @@ test('Visio File > Export still downloads the drawing when the PDF writer is ava
 	expect(pdf).toContain('/Type /Page');
 	await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
 });
+
+for (const action of ['Download', 'Restore']) {
+	test(`Version history explains when a version selected for ${action.toLowerCase()} has expired`, async ({
+		page,
+	}) => {
+		await openDocument(page, 'docx');
+		const editable = page.locator('docx-editor .ProseMirror').first();
+		await editable.focus();
+		await page.keyboard.press('Control+End');
+		await page.keyboard.type(' Saved edit.');
+		await page.keyboard.press('Control+s');
+		await expect(page.locator('footer.statusbar #status')).toHaveText('Saved to this device');
+
+		const openHistory = async () => {
+			await page.locator('#actions-more').click();
+			await page.getByRole('menuitem', { name: 'Versions', exact: true }).click();
+		};
+		await openHistory();
+		const history = page.locator('dialog#dialog');
+		await expect(history.getByRole('heading')).toHaveText('Version history');
+		const versionAction = history.getByRole('button', { name: action, exact: true });
+		await expect(versionAction).toHaveCount(1);
+		// Simulate another tab pruning the version after this tab opened its history.
+		const versionId = await versionAction.getAttribute(`data-version-${action.toLowerCase()}`);
+		if (!versionId) throw new Error('Expected an existing version');
+		await page.evaluate(
+			(id) =>
+				new Promise<void>((resolve, reject) => {
+					const open = indexedDB.open('ooxml-suite-versions', 1);
+					open.onerror = () => reject(open.error);
+					open.onsuccess = () => {
+						const db = open.result;
+						const tx = db.transaction('versions', 'readwrite');
+						tx.objectStore('versions').delete(id);
+						tx.oncomplete = () => {
+							db.close();
+							resolve();
+						};
+						tx.onabort = () => {
+							db.close();
+							reject(tx.error);
+						};
+					};
+				}),
+			versionId,
+		);
+
+		await versionAction.click();
+		await expect(history).toBeHidden();
+		const errors = page.getByRole('region', { name: 'Office errors' });
+		await expect(errors.getByRole('listitem')).toHaveText(
+			'This version is no longer available. Open Version history again to refresh the list.',
+		);
+		await expect(editable).toContainText('Saved edit.');
+		await openHistory();
+		await expect(history).toContainText('No earlier versions yet.');
+	});
+}

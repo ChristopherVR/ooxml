@@ -102,12 +102,22 @@ export async function showVersions({ id, store, sessions, refresh }) {
 					)
 					.join('')}</ol>`
 			: '<p class="version-empty">No earlier versions yet. One is kept each time this file is saved or changed by the assistant.</p>');
+	async function requireVersion(versionId) {
+		const version = await versions.get(versionId);
+		if (version) return version;
+		// Another tab can prune the version while this history dialog is open.
+		const dialog = $('dialog');
+		if (dialog.open && content.isConnected) dialog.close();
+		throw new Error(
+			'This version is no longer available. Open Version history again to refresh the list.',
+		);
+	}
 	content.addEventListener('click', (event) => {
 		const restore = event.target.closest('[data-version-restore]')?.dataset.versionRestore;
 		const save = event.target.closest('[data-version-download]')?.dataset.versionDownload;
 		if (save)
 			task(async () => {
-				const v = await versions.get(save);
+				const v = await requireVersion(save);
 				download({
 					name: v.name.replace(/(\.\w+)$/u, ` (${when(v.modified).replace(/[/:]/gu, '-')})$1`),
 					bytes: v.bytes,
@@ -115,7 +125,7 @@ export async function showVersions({ id, store, sessions, refresh }) {
 			});
 		if (restore)
 			task(async () => {
-				const v = await versions.get(restore);
+				const v = await requireVersion(restore);
 				const current = await sessions.save(id);
 				const next = {
 					...current,
