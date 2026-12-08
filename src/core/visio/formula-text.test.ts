@@ -1,4 +1,8 @@
+import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
+import { parseXml } from '../xml/index';
+import { editVsdx } from './edit';
+import { cell, fixture, rectangle, section, shape } from './test-fixtures';
 import { analyzeVisioFormula, evaluateVisioFormula, type VisioFormulaValue } from './formula';
 
 // Expected values were recorded from Visio 16 (scripts/office/visio/record-visio-formula-functions.ps1).
@@ -47,6 +51,18 @@ describe('ShapeSheet string functions on literal text', () => {
 		expect(number('LEN(RIGHT("hello",9))')).toBe(5);
 		expect(number('LEN(RIGHT("hello"))')).toBe(1);
 		expect(number('FIND("l",MID("hello",4,2))')).toBe(1);
+	});
+
+	it.each([
+		['STRSAME(LEFT("ABCDE",2.9),"AB")', 1],
+		['STRSAME(RIGHT("ABCDE",2.9),"DE")', 1],
+		['LEN(LEFT("ABCDE",0.9))', 0],
+		['LEN(RIGHT("ABCDE",-0.9))', 0],
+		['LEN(LEFT("ABCDE",-1.9))', 5],
+		['LEN(RIGHT("ABCDE",-1))', 5],
+		['LEN(RIGHT("ABCDE",-1.9))', 5],
+	])('matches native Visio text extraction for %s', (formula, expected) => {
+		expect(number(formula)).toBe(expected);
 	});
 
 	it('changes text', () => {
@@ -136,4 +152,39 @@ describe('ShapeSheet angle, sum and point functions', () => {
 		for (const name of ['ANGLETOPAR', 'LOCTOLOC', 'FORMATEX', 'DATEVALUE', 'EVALTEXT'])
 			expect(() => run(`${name}(1)`)).toThrow();
 	});
+});
+
+it('refreshes LEFT and RIGHT caches without changing their formulas when a shape is resized', async () => {
+	const originalValues = [
+		{ name: 'Start', formula: 'LEN(LEFT("ABCDE",Width/1 in-0.1))', before: 2, after: 5 },
+		{ name: 'End', formula: 'LEN(RIGHT("ABCDE",Width/1 in-0.1))', before: 2, after: 5 },
+		{ name: 'Rest', formula: 'LEN(RIGHT("ABCDE",3.1-Width/1 in))', before: 0, after: 5 },
+	];
+	const inputs = originalValues
+		.map(
+			({ name, formula, before }) =>
+				`<Row N="${name}">${cell('Value', before, formula.replaceAll('"', '&quot;'))}</Row>`,
+		)
+		.join('');
+	const dimensions = cell('PinX', 2) + cell('PinY', 3) + cell('Width', 3) + cell('Height', 4);
+	const input = await fixture({
+		pages: [
+			{
+				id: '0',
+				contents: `<Shapes>${shape('1', dimensions + rectangle + section('User', inputs))}</Shapes>`,
+			},
+		],
+	});
+	const result = await editVsdx(input, [
+		{ type: 'resize-shape', pageId: '0', shapeId: '1', width: 8, height: 4 },
+	]);
+	const zip = await JSZip.loadAsync(result.bytes);
+	const root = parseXml(await zip.file('visio/pages/page1.xml')!.async('string')).documentElement;
+	const caches = new Map<string, number>();
+	for (const node of Array.from(root.getElementsByTagName('*'))) {
+		const formula = node.getAttribute('F');
+		if (formula) caches.set(formula, Number(node.getAttribute('V')));
+	}
+	for (const { formula, after } of originalValues) expect(caches.get(formula)).toBe(after);
+	expect(result.changedParts).toEqual(['visio/pages/page1.xml']);
 });

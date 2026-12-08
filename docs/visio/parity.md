@@ -1,5 +1,13 @@
 # Visio capability ledger
 
+## ShapeSheet LEFT and RIGHT character counts
+
+Native Visio 16 truncates a scalar character count toward zero, so
+`RIGHT("ABCDE",2.9)` returns `"DE"`. After truncation, zero returns
+empty text and a negative count returns the whole input. When used inside
+a numeric formula such as `LEN`, the result updates after a shape resize
+without rewriting the formula. Coercion of counts with units is unchanged.
+
 ## Scalar ShapeSheet ROUND
 
 Within the supported precision range of -15 to 15 decimal places, `ROUND`

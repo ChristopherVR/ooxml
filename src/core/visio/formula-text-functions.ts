@@ -127,12 +127,9 @@ export function evaluateFormulaText(
 	if (name === 'LEFT' || name === 'RIGHT') {
 		arity(1, 2);
 		const source = text(args[0], name);
-		const count = args[1] ? exactInteger(context, args[1], name) : 1;
-		if (count < 0) {
-			// Recorded for LEFT only: a negative count returns the whole string.
-			if (name === 'RIGHT') return unsupported('RIGHT with a negative count');
-			return source;
-		}
+		const count = args[1] ? integer(context, args[1], name) : 1;
+		// Visio returns the entire input when the truncated count is negative.
+		if (count < 0) return source;
 		if (count === 0) return '';
 		return name === 'LEFT' ? source.slice(0, count) : source.slice(-count);
 	}
