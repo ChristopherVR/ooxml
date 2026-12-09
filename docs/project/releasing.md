@@ -224,6 +224,9 @@ open what we save without repair. Hosted runners have no Office, so
 runner (labels `self-hosted`, `windows`, `office`), one job at a time, never for a pull request and
 never from the main CI. It only reads the repository. A Stable label (see [stability](stability.md))
 requires a recent passing run of that product.
+For a manual run, select `main` in `ChristopherVR/ooxml`. The job checks the repository and branch before
+requesting an Office runner. GitHub compares these strings without regard to case, and an edited
+workflow can change the check. This does not replace runner isolation or access controls.
 
 `scripts/office/office-acceptance.mjs <word|excel|powerpoint|visio|all> [--out <dir>] [--require]`
 runs one product's scripts, each passing when `pwsh -File` exits 0, and writes `summary.json` (Office

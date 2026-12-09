@@ -191,3 +191,36 @@ test('CI artifact producers do not persist checkout credentials', () => {
 		assert.equal(checkout.with?.['persist-credentials'], false, name);
 	}
 });
+
+test('native Office checks the repository and main ref before requesting a self-hosted runner', () => {
+	const acceptance = parse(
+		readFileSync(new URL('../../.github/workflows/office-acceptance.yml', import.meta.url), 'utf8'),
+	);
+	assert.deepEqual(Object.keys(acceptance.on), ['schedule', 'workflow_dispatch']);
+	assert.deepEqual(acceptance.permissions, { contents: 'read' });
+
+	// Check the job condition, not a step condition: the runner is assigned before any step.
+	const job = acceptance.jobs.acceptance;
+	assert.ok(job['runs-on'].includes('self-hosted'));
+	assert.equal(typeof job.if, 'string');
+	const gates = /^github\.repository == '([^']+)' && github\.ref == '([^']+)'$/u.exec(job.if);
+	assert.ok(gates, 'the job must require both the repository and branch ref');
+	const [, repository, ref] = gates;
+	const cases = [
+		['weekly default branch', 'ChristopherVR/ooxml', 'refs/heads/main', true],
+		['manual main branch', 'ChristopherVR/ooxml', 'refs/heads/main', true],
+		['manual alternate branch', 'ChristopherVR/ooxml', 'refs/heads/topic', false],
+		['tag named main', 'ChristopherVR/ooxml', 'refs/tags/main', false],
+		['fork default branch', 'other/ooxml', 'refs/heads/main', false],
+		['other repository default branch', 'ChristopherVR/another', 'refs/heads/main', false],
+		['case-insensitive canonical name', 'christophervr/ooxml', 'refs/heads/main', true],
+		['case-insensitive branch ref', 'ChristopherVR/ooxml', 'refs/heads/MAIN', true],
+	];
+	for (const [name, actualRepository, actualRef, expected] of cases) {
+		// GitHub string comparisons are case-insensitive.
+		const allowed =
+			actualRepository.toLowerCase() === repository.toLowerCase() &&
+			actualRef.toLowerCase() === ref.toLowerCase();
+		assert.equal(allowed, expected, name);
+	}
+});
