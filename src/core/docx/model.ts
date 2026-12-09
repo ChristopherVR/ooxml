@@ -233,6 +233,8 @@ export interface DocumentModel {
 	doNotUseHtmlParagraphAutoSpacing?: boolean;
 	/** Preserve natural spacing on justified lines ending in a soft break. Read from settings.xml. */
 	doNotExpandShiftReturn?: boolean;
+	/** `w:compat/w:noLeading`, read from settings.xml (see `withoutFontLeading`). */
+	noLeading?: boolean;
 	/** Omit the final aligned tab from legacy line alignment, read from settings.xml. */
 	forgetLastTabAlignment?: boolean;
 	/** `w:compat/w:splitPgBreakAndParaMark`. */

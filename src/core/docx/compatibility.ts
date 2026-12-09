@@ -20,6 +20,8 @@ export interface CompatibilitySettings {
 	/** `w:compat/w:doNotUseHTMLParagraphAutoSpacing`. */
 	doNotUseHtmlParagraphAutoSpacing?: boolean;
 	doNotExpandShiftReturn?: boolean;
+	/** `w:compat/w:noLeading`: lines leave out the font's leading past its Windows ascent and descent. */
+	noLeading?: boolean;
 	/** `w:compat/w:balanceSingleByteDoubleByteWidth`: runs of spaces take an average character's width. */
 	balanceSingleByteDoubleByteWidth?: boolean;
 	/** `w:compat/w:adjustLineHeightInTable`: use the section line grid in table cells. */
@@ -77,6 +79,7 @@ export function readCompatibilitySettings(compat: XmlElement | undefined): Compa
 		...(onOffElement(first(compat, 'doNotExpandShiftReturn')) === true
 			? { doNotExpandShiftReturn: true }
 			: {}),
+		...(onOffElement(first(compat, 'noLeading')) === true ? { noLeading: true } : {}),
 		...(onOffElement(first(compat, 'balanceSingleByteDoubleByteWidth')) === true
 			? { balanceSingleByteDoubleByteWidth: true }
 			: {}),

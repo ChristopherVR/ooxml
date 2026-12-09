@@ -87,6 +87,17 @@ export function typoLineGapEm(family: string | undefined): number {
 }
 
 /**
+ * The leading (em) Word adds above an Office font's Windows ascent: the part of its `hhea` line
+ * past `winAscent` + `winDescent` (Times New Roman: 87 of 2048 units), 0 for a font with a
+ * typographic line gap or outside the table. Matching ignores case.
+ */
+export function officeFontLeadingEm(family: string | undefined): number {
+	const metrics = officeFontVerticalMetrics(family);
+	if (!metrics || metrics.lineGap || !family) return 0;
+	return OFFICE_FONT_LEADING.get(family.trim().toLowerCase()) ?? 0;
+}
+
+/**
  * An Office font's metrics as Word lays a line out on them: a font without a typographic line gap
  * keeps its Windows ascent and descent and gets the leading its `hhea` gap adds past them above
  * the ascent (Arial and Times New Roman: 2355/2048 em; Calibri: none, 1950 + 550). A font with

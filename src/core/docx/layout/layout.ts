@@ -27,6 +27,7 @@ import {
 import type { LayoutDocumentInput, StoryExclusions } from './input';
 import type { LayoutFloatBox, LayoutPageBox, LayoutResult } from './result';
 import type { TextMeasurer } from './measure';
+import { officeFontLeadingEm } from '../../text/font-metrics/vertical-metrics';
 import type { LayoutReviewOptions } from './review-display';
 import { reviewDocumentFormatting, reviewFormattingWarnings } from '../review-document-formatting';
 import { storyTextBoxLayouts } from './story-flow';
@@ -53,6 +54,29 @@ function callMeasurer(measurer: TextMeasurer): TextMeasurer {
 		measurer,
 		measurer.handlesGlyphFallback ? { handlesGlyphFallback: true } : {},
 	);
+}
+
+/**
+ * `w:compat/w:noLeading` ("Don't add leading between rows of text"), which Word honours in the
+ * compatibility modes before 15: each line is its font's Windows ascent and descent, without the
+ * leading Word otherwise adds above them (Times New Roman 12 pt: 13.29 pt rather than 13.80;
+ * M-128, mode 11).
+ */
+export function withoutFontLeading(measurer: TextMeasurer): TextMeasurer {
+	const lead = (font: Parameters<TextMeasurer['lineHeightOf']>[0]) =>
+		officeFontLeadingEm(font.family) * font.sizePx;
+	const ascentOf = measurer.ascentOf;
+	return {
+		get handlesGlyphFallback() {
+			return measurer.handlesGlyphFallback === true;
+		},
+		widthOf: (text, font) => measurer.widthOf(text, font),
+		lineHeightOf: (font) => measurer.lineHeightOf(font) - lead(font),
+		...(ascentOf ? { ascentOf: (font) => ascentOf.call(measurer, font) - lead(font) } : {}),
+		...(measurer.averageCharWidthOf
+			? { averageCharWidthOf: (font) => measurer.averageCharWidthOf!(font) }
+			: {}),
+	};
 }
 
 /** Paginates an engine-native `LayoutDocumentInput` (bypasses the DocumentModel adapter). */
@@ -348,6 +372,8 @@ export function layoutDocumentModel(
 	layout: (input: LayoutDocumentInput, measurer: TextMeasurer) => LayoutResult = layoutDocument,
 	adaptCache?: AdaptBlockCache,
 ): LayoutResult {
+	if (model.noLeading && !((model.compatibilityMode ?? 0) >= 15))
+		measurer = withoutFontLeading(measurer);
 	measurer = callMeasurer(measurer);
 	const projected = options.reviewProjected
 		? { model, diagnostics: [] }
