@@ -58,7 +58,8 @@ export interface VisioFormulaLimits {
 }
 export type VisioFormulaAst =
 	| { kind: 'number'; value: number; unit: VisioFormulaUnit }
-	| { kind: 'string'; value: string }
+	| { kind: 'string'; value: string; omitted?: false }
+	| { kind: 'string'; value: ''; omitted: true }
 	| { kind: 'reference'; reference: VisioFormulaReference }
 	| { kind: 'unary'; operator: string; operand: VisioFormulaAst }
 	| { kind: 'binary'; operator: string; left: VisioFormulaAst; right: VisioFormulaAst }
@@ -275,11 +276,11 @@ export function parseVisioFormula(
 					if (source.charCodeAt(offset) !== 41) {
 						for (;;) {
 							whitespace();
-							// An omitted argument (`SETATREF(User.X,,1)`) is an empty text.
+							// Keep empty-text behaviour while retaining the omitted slot for optional arguments.
 							const next = source.charCodeAt(offset);
 							args.push(
 								next === 44 || next === 41
-									? node({ kind: 'string', value: '' })
+									? node({ kind: 'string', value: '', omitted: true })
 									: expression(0, depth + 1),
 							);
 							whitespace();

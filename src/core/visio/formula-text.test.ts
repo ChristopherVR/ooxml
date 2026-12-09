@@ -136,6 +136,40 @@ describe('ShapeSheet string functions on literal text', () => {
 		expect(number(formula)).toBe(expected);
 	});
 
+	it.each([
+		['STRSAME(SUBSTITUTE("aaaaa","aa","X"),"XXa")', 1],
+		['STRSAME(SUBSTITUTE("aaaaa","aa","X",2),"aXaa")', 1],
+		['STRSAME(SUBSTITUTE("aaaaa","aa","X",3),"aaXa")', 1],
+		['STRSAME(SUBSTITUTE("aXaX","X","x",-1.9),"aXaX")', 1],
+		['STRSAME(SUBSTITUTE("aXaX","X","x",1.9),"axaX")', 1],
+		['STRSAME(SUBSTITUTE("aXaX","X","x",4294967297),"axaX")', 1],
+		['STRSAME(SUBSTITUTE("aXaX","X","x",-4294967295),"axaX")', 1],
+		['IFERROR(LEN(SUBSTITUTE("aXaX","X","x",4294967296)),77)', 77],
+		['IFERROR(LEN(SUBSTITUTE("aXaX","X","x",-0.9)),77)', 77],
+		['IFERROR(LEN(SUBSTITUTE("AB","","x",0)),77)', 77],
+		['STRSAME(SUBSTITUTE("AB","","x",1),"AB")', 1],
+		['STRSAME(SUBSTITUTE("aXAx","x","o", ,TRUE),"aoAo")', 1],
+		['STRSAME(SUBSTITUTE("aXAx","x","o", ,FALSE),"aXAo")', 1],
+		['STRSAME(SUBSTITUTE("aXAx","x","o",1,TRUE),"aoAx")', 1],
+		['STRSAME(SUBSTITUTE("aXAx","x","o",1, ),"aXAo")', 1],
+		['STRSAME(SUBSTITUTE("aAaA","AA","Z", ,TRUE),"ZZ")', 1],
+		['STRSAME(SUBSTITUTE("aXAx","x","$&", ,TRUE),"a$&A$&")', 1],
+		['STRSAME(SUBSTITUTE("aXAx","x","o",1," true "),"aoAx")', 1],
+		['STRSAME(SUBSTITUTE("aXAx","x","o",1,"FALSE"),"aXAo")', 1],
+		['STRSAME(SUBSTITUTE("aXAx","x","o",1,"1e2"),"aoAx")', 1],
+		['STRSAME(SUBSTITUTE("aXAx","x","o",1,0.5),"aoAx")', 1],
+		['STRSAME(SUBSTITUTE("aXAx","x","o"," 1.9 ",TRUE),"aoAx")', 1],
+		['STRSAME(SUBSTITUTE("aXAx","x","o","true",TRUE),"aoAx")', 1],
+		['IFERROR(LEN(SUBSTITUTE("aXAx","x","o",1,"")),77)', 77],
+		['IFERROR(LEN(SUBSTITUTE("aXAx","x","o","",TRUE)),77)', 77],
+	])('matches native Visio SUBSTITUTE for %s', (formula, expected) => {
+		expect(number(formula)).toBe(expected);
+	});
+
+	it('does not guess locale-dependent case conversion in SUBSTITUTE', () => {
+		expect(() => run('LEN(SUBSTITUTE("ÉéÉ","é","x", ,TRUE))')).toThrow(/locale-dependent/);
+	});
+
 	it('picks list items with INDEX and joins numbers with &', () => {
 		expect(number('LEN(INDEX(0,"abc;d"))')).toBe(3);
 		expect(number('LEN(INDEX(2.7,"a;bb;ccc"))')).toBe(3);
@@ -207,6 +241,59 @@ describe('ShapeSheet angle, sum and point functions', () => {
 		for (const name of ['ANGLETOPAR', 'LOCTOLOC', 'FORMATEX', 'DATEVALUE', 'EVALTEXT'])
 			expect(() => run(`${name}(1)`)).toThrow();
 	});
+});
+
+it('refreshes native SUBSTITUTE-derived values and retains formulas after a resize', async () => {
+	const values = [
+		{
+			name: 'Offset',
+			formula: 'FIND("x",SUBSTITUTE("aaaaa","aa","x",Width/1 in))',
+			before: 2,
+			after: 1,
+		},
+		{
+			name: 'Case',
+			formula: 'LEN(SUBSTITUTE("aXAx","x","ooo", ,Width/1 in>1))',
+			before: 8,
+			after: 6,
+		},
+		{
+			name: 'Occurrence',
+			formula: 'IFERROR(LEN(SUBSTITUTE("Xabcx","x","zz",Width/1 in-2,TRUE)),77)',
+			before: 77,
+			after: 5,
+		},
+	];
+	const inputs = values
+		.map(
+			({ name, formula, before }) =>
+				`<Row N="${name}">${cell('Value', before, formula.replaceAll('"', '&quot;').replaceAll('>', '&gt;'))}</Row>`,
+		)
+		.join('');
+	const dimensions = cell('PinX', 2) + cell('PinY', 2) + cell('Width', 2) + cell('Height', 1);
+	const input = await fixture({
+		pages: [
+			{
+				id: '0',
+				contents: `<Shapes>${shape('1', dimensions + rectangle + section('User', inputs))}</Shapes>`,
+			},
+		],
+	});
+	const result = await editVsdx(input, [
+		{ type: 'resize-shape', pageId: '0', shapeId: '1', width: 1, height: 1 },
+	]);
+	const archive = await JSZip.loadAsync(result.bytes);
+	const root = parseXml(
+		await archive.file('visio/pages/page1.xml')!.async('string'),
+	).documentElement;
+	const cells = new Map(
+		Array.from(root.getElementsByTagName('Cell')).map((node) => [
+			node.getAttribute('F'),
+			node.getAttribute('V'),
+		]),
+	);
+	for (const { formula, after } of values) expect(cells.get(formula)).toBe(String(after));
+	expect(result.changedParts).toEqual(['visio/pages/page1.xml']);
 });
 
 it('refreshes text function caches without changing their formulas when a shape is resized', async () => {

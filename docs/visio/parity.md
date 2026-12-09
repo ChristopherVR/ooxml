@@ -1,5 +1,18 @@
 # Visio capability ledger
 
+## ShapeSheet SUBSTITUTE occurrences and case
+
+Native Visio 16 truncates scalar occurrence numbers and uses their low 32 bits
+as unsigned integers. Zero returns `#VALUE!` even when the search text is empty.
+An omitted occurrence replaces all non-overlapping matches; a numbered
+occurrence counts overlapping starting positions. The optional Boolean flag
+supports case-insensitive ASCII search while preserving the untouched text and
+literal replacement. A VSDX resize updates dependent numeric caches without
+changing their formulas. Locale-dependent case conversion, unit-bearing
+occurrences and unverified literal coercions remain unsupported.
+
+See [Visio SUBSTITUTE](https://learn.microsoft.com/en-us/office/client-developer/visio/substitute-function).
+
 ## ShapeSheet REPLACE positions and lengths
 
 Native Visio 16 truncates scalar positions and lengths and uses their low 32

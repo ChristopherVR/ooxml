@@ -54,12 +54,27 @@ function integer(context: VisioTextContext, node: VisioFormulaAst, name: string)
 	return Math.trunc(value.value);
 }
 
-/** A whole-number argument that must not have a fractional part (rounding is unrecorded). */
-function exactInteger(context: VisioTextContext, node: VisioFormulaAst, name: string): number {
-	const value = context.number(node);
-	if (value.unit !== 'scalar') return formulaFailure('unit', `${name} requires a plain number`);
-	if (!Number.isInteger(value.value)) return unsupported(`${name} with a fractional number`);
-	return value.value;
+function hasArgument(node: VisioFormulaAst | undefined): node is VisioFormulaAst {
+	return node !== undefined && (node.kind !== 'string' || !node.omitted);
+}
+
+function numericTextOption(value: string): number | undefined {
+	const normalized = value.trim().toLowerCase();
+	if (normalized === 'true') return 1;
+	if (normalized === 'false') return 0;
+	if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/u.test(normalized)) {
+		const numeric = Number(normalized);
+		if (Number.isFinite(numeric)) return numeric;
+	}
+	return undefined;
+}
+
+function substituteOccurrence(context: VisioTextContext, node: VisioFormulaAst): number {
+	if (node.kind !== 'string') return integer(context, node, 'SUBSTITUTE') >>> 0;
+	if (node.value.trim() === '') return formulaFailure('value', 'SUBSTITUTE occurrence is empty');
+	const occurrence = numericTextOption(node.value);
+	if (occurrence === undefined) return unsupported('SUBSTITUTE occurrence with unrecognised text');
+	return Math.trunc(occurrence) >>> 0;
 }
 
 /** True for `TheText` and `Sheet.N!TheText`. */
@@ -145,20 +160,36 @@ export function evaluateFormulaText(
 		return text(args[0], name).replace(/ {2,}/g, ' ').replace(/^ | $/g, '');
 	}
 	if (name === 'SUBSTITUTE') {
-		arity(3, 4);
+		arity(3, 5);
 		const source = text(args[0], name),
 			find = text(args[1], name),
 			replacement = text(args[2], name);
+		const instance = hasArgument(args[3]) ? substituteOccurrence(context, args[3]) : undefined;
+		const ignoreCase = hasArgument(args[4]) && textSearchIgnoreCase(context, args[4], name);
+		if (instance === 0) return formulaFailure('value', 'SUBSTITUTE occurrence must be at least 1');
 		if (find === '') return source;
-		if (!args[3]) return source.split(find).join(replacement);
-		const instance = exactInteger(context, args[3], name);
-		if (instance < 1) return unsupported('SUBSTITUTE with an instance below 1');
-		let at = -1;
-		for (let seen = 0; seen < instance; seen++) {
-			at = source.indexOf(find, at + 1);
-			if (at < 0) return source;
+		if (ignoreCase && (/\P{ASCII}/u.test(find) || /\P{ASCII}/u.test(source)))
+			return unsupported('SUBSTITUTE with locale-dependent case conversion');
+		if (instance === undefined && !ignoreCase) return source.split(find).join(replacement);
+		const haystack = ignoreCase ? source.toLowerCase() : source,
+			needle = ignoreCase ? find.toLowerCase() : find;
+		if (instance !== undefined) {
+			let at = -1;
+			for (let seen = 0; seen < instance; seen++) {
+				// Visio counts overlapping starts when a single occurrence is requested.
+				at = haystack.indexOf(needle, at + 1);
+				if (at < 0) return source;
+			}
+			return source.slice(0, at) + replacement + source.slice(at + find.length);
 		}
-		return source.slice(0, at) + replacement + source.slice(at + find.length);
+		const parts: string[] = [];
+		let start = 0;
+		for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, start)) {
+			parts.push(source.slice(start, at), replacement);
+			start = at + find.length;
+		}
+		parts.push(source.slice(start));
+		return parts.join('');
 	}
 	if (name === 'REPLACE') {
 		arity(4);
@@ -190,17 +221,17 @@ export function evaluateFormulaText(
 	return index >= 0 && index < items.length ? items[index]! : '';
 }
 
-function findIgnoreCase(context: VisioTextContext, node: VisioFormulaAst): boolean {
+function textSearchIgnoreCase(
+	context: VisioTextContext,
+	node: VisioFormulaAst,
+	name: 'FIND' | 'SUBSTITUTE',
+): boolean {
 	if (node.kind !== 'string') return context.number(node).value !== 0;
-	const value = node.value.trim().toLowerCase();
-	if (value === 'true') return true;
-	if (value === 'false') return false;
-	if (value === '') return formulaFailure('value', 'FIND ignore_case is empty');
-	if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/u.test(value)) {
-		const numeric = Number(value);
-		if (Number.isFinite(numeric)) return numeric !== 0;
-	}
-	return unsupported('FIND ignore_case with unrecognised text');
+	if (node.value.trim() === '') return formulaFailure('value', `${name} ignore_case is empty`);
+	const numeric = numericTextOption(node.value);
+	return numeric === undefined
+		? unsupported(`${name} ignore_case with unrecognised text`)
+		: numeric !== 0;
 }
 
 /** `LEN`, `FIND`, `STRSAME` and `LOOKUP`: numeric results of text arguments. */
@@ -224,7 +255,7 @@ export function evaluateTextNumberFunction(
 		const find = text(0),
 			within = text(1);
 		const start = args[2] ? integer(context, args[2], name) >>> 0 : 1;
-		const ignoreCase = args[3] ? findIgnoreCase(context, args[3]) : false;
+		const ignoreCase = args[3] ? textSearchIgnoreCase(context, args[3], 'FIND') : false;
 		if (start === 0 || (find !== '' && start > within.length))
 			return formulaFailure('value', 'FIND start is outside the text');
 		if (find === '') return scalar(Math.min(start, within.length + 1));
