@@ -6,7 +6,7 @@ import {
 	initials,
 	profilePhoto,
 	updateProfile,
-	addProfile,
+	createAndSelectProfile,
 	selectProfile,
 	onProfile,
 } from './profile-state.js';
@@ -164,21 +164,39 @@ export function mountProfile({ beforeSwitch, changed }) {
 		const form = document.createElement('form');
 		form.innerHTML =
 			'<p>Create a separate local library and Teams workspace. Your current files remain in your existing profile.</p><label>Profile name<input name="name" required maxlength="80" placeholder="e.g. Personal or Design studio" /></label><p class="form-error" role="alert"></p><button class="primary">Create profile</button>';
+		const field = form.querySelector('input');
+		const feedback = form.querySelector('.form-error');
+		const submit = form.querySelector('button');
+		const modal = choose('Add a local profile', form);
 		form.onsubmit = async (event) => {
 			event.preventDefault();
-			const submit = form.querySelector('button');
+			if (submit.disabled) return;
+			const name = field.value.trim();
+			if (!name) {
+				feedback.textContent = 'Enter a profile name.';
+				field.focus();
+				return;
+			}
+			feedback.textContent = '';
 			submit.disabled = true;
+			let savesFinished = false;
 			try {
 				await beforeSwitch();
-				const p = addProfile(new FormData(form).get('name'));
-				selectProfile(p.id);
-				location.replace(`${location.pathname}${location.search}#/`);
-				location.reload();
+				if (!modal.open || !form.isConnected) return;
+				savesFinished = true;
+				createAndSelectProfile(name);
 			} catch (error) {
-				form.querySelector('.form-error').textContent = error.message;
+				if (!modal.open || !form.isConnected) return;
 				submit.disabled = false;
+				if (!savesFinished && error?.name === 'AbortError') return;
+				feedback.textContent = savesFinished
+					? 'Could not create a workspace on this device. Try again.'
+					: 'Could not save your open documents before creating a workspace. Save them and try again.';
+				if (!form.contains(document.activeElement)) submit.focus();
+				return;
 			}
+			location.replace(`${location.pathname}${location.search}#/`);
+			location.reload();
 		};
-		choose('Add a local profile', form);
 	}
 }

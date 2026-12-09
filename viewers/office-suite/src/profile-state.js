@@ -83,7 +83,7 @@ export function updateProfile(values) {
 		profiles: state.profiles.map((existing) => (existing.id === p.id ? p : existing)),
 	});
 }
-export function addProfile(name) {
+export function createAndSelectProfile(name) {
 	name = name.trim().slice(0, 80);
 	if (!name) throw new Error('Enter a profile name.');
 	const p = {
@@ -95,8 +95,7 @@ export function addProfile(name) {
 		title: '',
 		photo: '',
 	};
-	persist({ ...state, profiles: [...state.profiles, p] });
-	return p;
+	persist({ active: p.id, profiles: [...state.profiles, p] });
 }
 export function selectProfile(id) {
 	if (!state.profiles.some((p) => p.id === id)) throw new Error('Profile not found.');
