@@ -158,7 +158,11 @@ function drawingSidePx(element: XmlElement | undefined, name: string): number | 
 	const value = element?.getAttribute(name);
 	if (!value || !/^\d+$/.test(value)) return undefined;
 	const emu = Number(value);
-	return Number.isFinite(emu) ? emu / EMU_PER_PIXEL : undefined;
+	if (!Number.isFinite(emu)) return undefined;
+	// Some writers store a distance of -1 as the unsigned 4294967295 (with a VML fallback of
+	// -3e-5 mm): Word reads it as a signed value, no clear space at all (3172).
+	if (emu >= 2 ** 31) return 0;
+	return emu / EMU_PER_PIXEL;
 }
 function drawingEffectExtent(drawing: XmlElement | undefined) {
 	const extent = firstNS(drawing, WP_NS, 'effectExtent');
