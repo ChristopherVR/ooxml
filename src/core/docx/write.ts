@@ -54,6 +54,8 @@ export interface WriteScope {
 	documentMaxId: number;
 	/** The comment range edges between the part's blocks, written or not. */
 	outside?: OutsideCommentAnchors;
+	/** Where blocks beyond the written source blocks go (instead of before the final `w:sectPr`). */
+	anchor?: XmlElement;
 }
 
 /**
@@ -220,7 +222,7 @@ export function applyModel(
 		original,
 		allocator,
 		contentWidthTwips,
-		children(body, 'sectPr').at(-1) ?? null,
+		scope?.anchor ?? children(body, 'sectPr').at(-1) ?? null,
 		copies,
 		model.paragraphStyles,
 		scope,

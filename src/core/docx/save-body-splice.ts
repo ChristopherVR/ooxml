@@ -47,17 +47,22 @@ function sectionsInBody(sections: DocumentModel['sections']): unknown {
 	}));
 }
 
+/** Blocks `[from, to)` of the model written in place of blocks `[from, to)` of the source. */
+export interface BlockRegion {
+	model: readonly [number, number];
+	base: readonly [number, number];
+}
+
 /**
- * The body blocks a full write would rewrite (`writeParagraphImpl` and `writeTable` return the
- * others untouched), or undefined when this save must take the full path.
+ * The regions of the body a full write would rewrite (`writeParagraphImpl` and `writeTable` return
+ * the other blocks untouched), or undefined when this save must take the full path.
  */
 export function changedBlocks(
 	model: DocumentModel,
 	base: DocumentModel,
 	index: BodyIndex,
-): number[] | undefined {
+): BlockRegion[] | undefined {
 	if (
-		model.blocks.length !== base.blocks.length ||
 		index.blocks.length !== base.blocks.length ||
 		pageColorChanged(model, base) ||
 		!deepEqual(sectionsInBody(model.sections), sectionsInBody(base.sections))
@@ -68,20 +73,25 @@ export function changedBlocks(
 	for (const at of index.sectionBreaks) if (!ends.has(base.blocks[at]!.id)) return undefined;
 	const next = commentContinuations(model.blocks);
 	const original = commentContinuations(base.blocks);
+	const same = (block: Block, before: Block) =>
+		block.id === before.id &&
+		block.type === before.type &&
+		equivalentBlocks(block, before) &&
+		(block.type !== 'paragraph' ||
+			continuationKey(next.get(block.id)) === continuationKey(original.get(block.id)));
+	// Row and cell controls take fresh ids from every control in the part.
+	const tableControls = (block: Block, before?: Block) =>
+		block.type === 'table' && JSON.stringify([block, before]).includes('"contentControl"');
+	if (model.blocks.length !== base.blocks.length)
+		return addedOrRemoved(model.blocks, base.blocks, index, same, tableControls);
 	const changed: number[] = [];
 	const controls = new Set<number>();
 	for (let at = 0; at < model.blocks.length; at++) {
 		const block = model.blocks[at]!;
 		const before = base.blocks[at]!;
 		if (block.id !== before.id || block.type !== before.type) return undefined;
-		const same =
-			equivalentBlocks(block, before) &&
-			(block.type !== 'paragraph' ||
-				continuationKey(next.get(block.id)) === continuationKey(original.get(block.id)));
-		if (same) continue;
-		// Row and cell controls take fresh ids from every control in the part.
-		if (block.type === 'table' && JSON.stringify([block, before]).includes('"contentControl"'))
-			return undefined;
+		if (same(block, before)) continue;
+		if (tableControls(block, before)) return undefined;
 		if (block.contentControl || before.contentControl || block.outerContentControls) {
 			// An edit inside a block control that stays as it was rewrites the whole control, which
 			// the writer places by id among its blocks (`placeBlocksById`) as in the full body.
@@ -95,12 +105,69 @@ export function changedBlocks(
 		}
 		changed.push(at);
 	}
-	if (!controls.size) return changed;
 	const whole = new Set(changed);
-	index.blocks.forEach((child, at) => {
-		if (controls.has(child)) whole.add(at);
-	});
-	return [...whole].sort((a, b) => a - b);
+	if (controls.size)
+		index.blocks.forEach((child, at) => {
+			if (controls.has(child)) whole.add(at);
+		});
+	const sorted = [...whole].sort((a, b) => a - b);
+	const regions: BlockRegion[] = [];
+	for (let at = 0; at < sorted.length; at++) {
+		const from = sorted[at]!;
+		let to = from;
+		while (sorted[at + 1] === to + 1) to = sorted[++at]!;
+		regions.push({ model: [from, to + 1], base: [from, to + 1] });
+	}
+	return regions;
+}
+
+/**
+ * Paragraphs added or removed (Enter, Backspace across paragraphs, paste): the blocks between the
+ * unchanged start and end of the body, written in place of the source's. Moves, and blocks in
+ * controls, take the full path.
+ */
+function addedOrRemoved(
+	blocks: readonly Block[],
+	base: readonly Block[],
+	index: BodyIndex,
+	same: (block: Block, before: Block) => boolean,
+	tableControls: (block: Block) => boolean,
+): BlockRegion[] | undefined {
+	const shortest = Math.min(blocks.length, base.length);
+	let head = 0;
+	while (head < shortest && same(blocks[head]!, base[head]!)) head++;
+	let tail = 0;
+	while (
+		tail < shortest - head &&
+		same(blocks[blocks.length - 1 - tail]!, base[base.length - 1 - tail]!)
+	)
+		tail++;
+	// The writer places new blocks after the source blocks it was given: give it one at least.
+	if (head === base.length - tail) {
+		if (head > 0) head--;
+		else if (tail > 0) tail--;
+		else return undefined;
+	}
+	const region: BlockRegion = {
+		model: [head, blocks.length - tail],
+		base: [head, base.length - tail],
+	};
+	const written = blocks.slice(...region.model);
+	const replaced = base.slice(...region.base);
+	const kept = new Set([...base.slice(0, head), ...base.slice(base.length - tail)].map((b) => b.id));
+	const ids = new Set<string>();
+	for (const block of [...written, ...replaced]) {
+		if (block.contentControl || block.outerContentControls || tableControls(block)) return undefined;
+	}
+	for (const block of written) {
+		if (kept.has(block.id) || ids.has(block.id)) return undefined;
+		ids.add(block.id);
+	}
+	// The region's edges are body children of their own (not inside a control).
+	const edge = (at: number) => index.blocks[at];
+	if (head > 0 && edge(head - 1) === edge(head)) return undefined;
+	if (tail > 0 && edge(base.length - tail - 1) === edge(base.length - tail)) return undefined;
+	return [region];
 }
 
 export type SpliceWrite = (
@@ -155,6 +222,15 @@ function sectionBreaksKept(
 	});
 }
 
+/** The comment `text` among the body's children (a stretch's end marker). */
+function endMarker(document: XmlDocument, text: string): XmlElement | undefined {
+	const data = text.slice('<!--'.length, -'-->'.length);
+	for (let node = bodyOf(document)?.firstChild; node; node = node.nextSibling)
+		if (node.nodeType === 8 && (node as unknown as { data: string }).data === data)
+			return node as unknown as XmlElement;
+	return undefined;
+}
+
 function firstWord(element: XmlElement, local: string): XmlElement | undefined {
 	for (let child = element.firstChild; child; child = child.nextSibling)
 		if (
@@ -175,7 +251,7 @@ export function spliceBody(
 	binding: PackageContext,
 	index: BodyIndex,
 	model: DocumentModel,
-	changed: readonly number[],
+	regions: readonly BlockRegion[],
 	write: SpliceWrite,
 ): { xml: string; result: ApplyModelResult } | undefined {
 	const source = binding.sourceXml;
@@ -183,17 +259,11 @@ export function spliceBody(
 	const base = binding.base.blocks;
 	const childOf = (block: number) => index.children[index.blocks[block]!]!;
 	const section = index.children[index.section]!;
-	// Each run of changed blocks, with the markup between it and its unchanged neighbours.
-	const stretches: { start: number; end: number }[] = [];
-	for (let at = 0; at < changed.length; at++) {
-		const from = changed[at]!;
-		let to = from;
-		while (changed[at + 1] === to + 1) to = changed[++at]!;
-		stretches.push({
-			start: from === 0 ? index.innerStart : childOf(from - 1).end,
-			end: to === base.length - 1 ? section.start : childOf(to + 1).start,
-		});
-	}
+	// Each region of changed blocks, with the markup between it and its unchanged neighbours.
+	const stretches: { start: number; end: number }[] = regions.map(({ base: [from, to] }) => ({
+		start: from === 0 ? index.innerStart : childOf(from - 1).end,
+		end: to === base.length ? section.start : childOf(to).start,
+	}));
 	stretches.push({ start: section.start, end: section.end });
 	let documentMaxId = index.outsideMaxId;
 	for (const child of index.children)
@@ -210,13 +280,25 @@ export function spliceBody(
 			source.slice(index.innerEnd),
 	);
 	const before = frame(document);
-	const blocks = changed.map((at) => model.blocks[at]!);
+	const blocks = regions.flatMap(({ model: [from, to] }) => model.blocks.slice(from, to));
+	// New blocks go after the source blocks of their region, before its end marker.
+	const grows = regions.findIndex(
+		({ model: [from, to], base: [start, end] }) => to - from > end - start,
+	);
+	const anchor = grows < 0 ? undefined : endMarker(document, marker(grows, true));
+	if (grows >= 0 && !anchor) return undefined;
 	const { sections: _sections, ...rest } = model;
 	const result = write(
 		document,
 		{ ...rest, blocks },
-		changed.map((at) => base[at]!),
-		{ blocks: model.blocks, original: base, documentMaxId, outside: index.outsideComments },
+		regions.flatMap(({ base: [from, to] }) => base.slice(from, to)),
+		{
+			blocks: model.blocks,
+			original: base,
+			documentMaxId,
+			outside: index.outsideComments,
+			...(anchor && { anchor }),
+		},
 	);
 	const ends = new Set((model.sections ?? []).slice(0, -1).map((entry) => entry.endsAtBlockId));
 	if (
