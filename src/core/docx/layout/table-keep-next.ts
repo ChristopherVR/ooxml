@@ -10,10 +10,11 @@ export interface TableKeepNext {
 }
 
 /**
- * Keep chains within each cell. A chain can also link the row to the next one, and only the first
- * cell does that: Word 16 keeps a row with the next when the last paragraph of its first cell has
- * `w:keepNext`, and ignores the same paragraph in any other cell (modes 14 and 15).
- * `withinCells` false leaves out the chains between two paragraphs of one cell.
+ * Keep chains within each cell. The row can also be linked to the next one, and only the first
+ * paragraph of its first cell does that: Word 16 moves a row on with the next block when that
+ * paragraph has `w:keepNext` (directly or by style), and ignores the property on the cell's later
+ * paragraphs, its last one included, and in any other cell (modes 14 and 15; R-rangee-garder,
+ * M-130 t35). `withinCells` false leaves out the chains between two paragraphs of one cell.
  */
 export function tableKeepNext(
 	source: LayoutTableRow,
@@ -25,18 +26,17 @@ export function tableKeepNext(
 		cells.flatMap((cell, cellIndex) =>
 			cell
 				.filter((paragraph, index) =>
-					index + 1 < cell.length
-						? paragraph.keepNext && withinCells
-						: paragraph.keepNext && linkRows && cellIndex === 0,
+					index + 1 < cell.length ? paragraph.keepNext && withinCells : false,
 				)
 				.map((paragraph) => paragraph.id),
 		),
 	);
-	if (!kept.size) return undefined;
 	const first = cells[0] ?? [];
+	const linked = linkRows && !!first[0]?.keepNext;
+	if (!kept.size && !linked) return undefined;
 	return {
 		wholeRow: linkRows && first.length > 0 && first.every((p) => kept.has(p.id)),
-		trailsRow: linkRows && !!first.at(-1)?.keepNext,
+		trailsRow: linked,
 		cut(row, available, following, fresh) {
 			let cut = available;
 			let prior: number;
@@ -50,6 +50,12 @@ export function tableKeepNext(
 						following: row.heightPx + following,
 						fresh,
 					});
+				}
+				// The row goes on with the next block from its first paragraph.
+				const lead = row.cells[0]?.[0];
+				if (linked && lead) {
+					const before = lead.yPx + (row.cellPadding?.[0]?.bottom ?? 0) + 1e-6;
+					if (row.heightPx + following > cut + 1e-6 && before < cut - 1e-6 && !fresh) cut = before;
 				}
 			} while (cut < prior);
 			return cut;

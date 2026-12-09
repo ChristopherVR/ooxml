@@ -371,6 +371,9 @@ export class SectionFlow {
 				break;
 			}
 			if (block.textFrame) break;
+			// An empty new-page section mark never leaves its page: it takes no room in the chain
+			// (R-chaine-m130-2, T2: a table kept with the mark ends 11 pt above the margin).
+			if (block.beforePageSectionBreak) break;
 			const layout = this.paragraphLayout(i);
 			const before = this.spacingBeforeFor(i);
 			// A paragraph kept with the next one brings its space after into the chain whether or not
