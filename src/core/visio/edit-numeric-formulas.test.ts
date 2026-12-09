@@ -108,6 +108,43 @@ describe('numeric formula cache transactions', () => {
 		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('60');
 	});
 
+	it('updates MAGNITUDE and dependent scalar caches when a VSDX shape is resized', async () => {
+		const distance = 'MAGNITUDE(1,Width/(1 in),2,Height/(2 in))';
+		const category = 'IF(User.Distance>10,2,1)';
+		const original = await source(
+			'',
+			user('Distance', 5, distance) + user('Category', 1, category),
+		);
+		const snapshot = original.slice();
+		const resized = await editVsdx(original, [{ ...resize, width: 5, height: 12 }]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		const before = await caches(original),
+			after = await caches(resized.bytes);
+		expect(after.formulas.get(distance)).toBe('13');
+		expect(after.formulas.get(category)).toBe('2');
+		expect([...after.formulas.keys()].sort()).toEqual([...before.formulas.keys()].sort());
+		expect(await after.zip.file('custom/unknown.bin')!.async('uint8array')).toEqual(
+			await before.zip.file('custom/unknown.bin')!.async('uint8array'),
+		);
+		expect(original).toEqual(snapshot);
+		const parsed = await parseVsdx(resized.bytes);
+		expect([parsed.pages[0]!.shapes[0]!.width, parsed.pages[0]!.shapes[0]!.height]).toEqual([
+			5, 12,
+		]);
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const restoredCaches = (await caches(restored.bytes)).formulas;
+		expect(restoredCaches.get(distance)).toBe('5');
+		expect(restoredCaches.get(category)).toBe('1');
+	});
+
+	it('preserves a cached MAGNITUDE with unsupported unit-bearing inputs', async () => {
+		const formula = 'MAGNITUDE(1,Width,1,Height)';
+		const original = await source('', user('Distance', 5, formula));
+		const resized = await editVsdx(original, [resize]);
+		expect((await caches(resized.bytes)).formulas.get(formula)).toBe('5');
+		expect(resized.diagnostics.map((notice) => notice.code)).toContain('FORMULA_STALE');
+	});
+
 	it('rounds a width-derived scalar up without replacing the ShapeSheet formula', async () => {
 		const formula = 'INTUP(Width/7IN)';
 		const original = await source('', user('Whole', 1, formula));

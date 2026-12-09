@@ -121,6 +121,25 @@ describe('ShapeSheet rounding, power, logarithm and inverse trigonometric functi
 		expect(() => run('TRUNC(1,2,3)')).toThrow(/argument count/);
 	});
 
+	it.each([
+		['MAGNITUDE(1,3,1,4)', 5],
+		['MAGNITUDE(2,3,-3,8/3)', 10],
+		['MAGNITUDE(-1,-3,1,-4)', 5],
+		['MAGNITUDE(0,99,0,-99)', 0],
+		['MAGNITUDE(0.5,1.2,2,0.4)', 1],
+	])('calculates the spec-defined scalar vector magnitude for %s', (formula, expected) => {
+		expect(run(formula)).toEqual(scalar(expected));
+	});
+
+	it('does not coerce out-of-scope arguments or overflow for MAGNITUDE', () => {
+		expect(() => run('MAGNITUDE(1,3,1)')).toThrow(/argument count/);
+		expect(() => run('MAGNITUDE(1,Width,1,4)')).toThrow(/plain numbers/);
+		expect(() => run('MAGNITUDE(1,1e308,1,4)')).toThrow(/not finite/);
+		expect(analyzeVisioFormula('MAGNITUDE(1,Width/1IN,1,Height/1IN)').unsupportedFunctions).toEqual(
+			[],
+		);
+	});
+
 	it('raises to a power with the dimension of the result', () => {
 		expect(run('POW(2,10)')).toEqual(scalar(1024));
 		expect(run('POW(Width,2)')).toEqual({ value: 3.25 ** 2, unit: 'area' });

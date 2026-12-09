@@ -19,6 +19,7 @@ export const mathFormulaFunctions: ReadonlySet<string> = new Set([
 	'INTUP',
 	'TRUNC',
 	'POW',
+	'MAGNITUDE',
 	'EXP',
 	'LN',
 	'LOG10',
@@ -101,6 +102,14 @@ export function evaluateMathFormulaFunction(
 			value: name === 'INT' ? Math.floor(whole) : Math.trunc(whole),
 			unit: value.unit,
 		});
+	}
+	if (name === 'MAGNITUDE') {
+		arity(4);
+		if (args.some((part) => part.unit !== 'scalar'))
+			return formulaFailure('unsupported', 'MAGNITUDE requires plain numbers');
+		const rise = value.value * args[1]!.value;
+		const run = args[2]!.value * args[3]!.value;
+		return scalar(Math.sqrt(rise ** 2 + run ** 2));
 	}
 	if (name === 'SUM') {
 		// Adds its arguments, which must share a dimension (`SUM(1 in,2 in)` is 3 in).

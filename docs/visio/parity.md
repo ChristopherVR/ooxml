@@ -1,5 +1,13 @@
 # Visio capability ledger
 
+## Scalar ShapeSheet MAGNITUDE
+
+`MAGNITUDE` returns the weighted length of a vector whose rise and run are plain
+numbers. A specification-grounded VSDX test resizes a shape, saves and reopens
+the edited drawing, and checks that the distance and a dependent user cell update
+without replacing their formulas. Unit-bearing arguments remain unsupported.
+See [Visio MAGNITUDE](https://learn.microsoft.com/en-us/office/client-developer/visio/magnitude-function).
+
 ## Bounded ShapeSheet DATETIME
 
 `DATETIME` converts a plain OLE serial or an existing date/time value to a
