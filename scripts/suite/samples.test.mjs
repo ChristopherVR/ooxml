@@ -13,6 +13,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
 	SAMPLE_ID,
+	SampleConnectionError,
 	downloadSample,
 	findSample,
 	sha256Hex,
@@ -257,6 +258,33 @@ test('the suite fetches only the manifest and the file it lists, from its own si
 		downloadSample(found, { fetch: async () => ({ ok: false }) }),
 		/not available/,
 	);
+});
+
+test('only recoverable sample connection errors offer retry', async () => {
+	const base = 'https://example.invalid/ooxml/';
+	const sample = { url: base + 'samples/docx/example.docx' };
+	for (const status of [429, 503]) {
+		const fetch = async () => ({ ok: false, status });
+		await assert.rejects(findSample('example', { base, fetch }), SampleConnectionError);
+		await assert.rejects(downloadSample(sample, { fetch }), SampleConnectionError);
+	}
+	const missing = async () => ({ ok: false, status: 404 });
+	const notRetryable = (error) =>
+		error instanceof Error && !(error instanceof SampleConnectionError);
+	await assert.rejects(findSample('example', { base, fetch: missing }), notRetryable);
+	await assert.rejects(downloadSample(sample, { fetch: missing }), notRetryable);
+	const abort = new DOMException('Cancelled.', 'AbortError');
+	const interrupted = () => Promise.reject(abort);
+	await assert.rejects(
+		findSample('example', { base, fetch: interrupted }),
+		(error) => error === abort,
+	);
+	await assert.rejects(downloadSample(sample, { fetch: interrupted }), (error) => error === abort);
+	const fetch = async () => ({
+		ok: true,
+		arrayBuffer: () => Promise.reject(new TypeError('Network unavailable.')),
+	});
+	await assert.rejects(downloadSample(sample, { fetch }), SampleConnectionError);
 });
 
 test('a downloaded file that is not the one the manifest describes is refused', async () => {

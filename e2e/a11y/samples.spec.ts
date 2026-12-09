@@ -245,6 +245,60 @@ test('opening a sample twice reuses the untouched copy', async ({ page }) => {
 	await expect(page.locator('#files [data-open]').filter({ hasText: name })).toHaveCount(1);
 });
 
+test.describe('sample connection retry', () => {
+	test.use({ serviceWorkers: 'block' });
+	test('a sample retries a temporary connection failure without leaving the workspace', async ({
+		page,
+	}) => {
+		const sample = manifest.samples.find((item) => item.product === 'docx')!;
+		let requests = 0;
+		let respond: () => void = () => {};
+		const waitToRecover = new Promise<void>((resolve) => {
+			respond = resolve;
+		});
+		await page.route('**/samples/manifest.json', async (route) => {
+			requests++;
+			if (requests < 3) {
+				await route.fulfill({ status: 503, body: 'Internal test diagnostic' });
+			} else {
+				await waitToRecover;
+				await route.continue();
+			}
+		});
+
+		await page.goto('/?sample=' + sample.id);
+		const notice = page.locator('#sample-notice');
+		const retry = notice.getByRole('button', { name: 'Retry' });
+		await expect(notice).toContainText('The samples could not be loaded. Check your connection.');
+		await expect(notice).not.toContainText('Internal test diagnostic');
+		await expect(page.locator(STATUS)).toHaveText(
+			'The samples could not be loaded. Check your connection.',
+		);
+		await expect(retry).toBeEnabled();
+		await page.locator('html').evaluate((element) => element.setAttribute('data-same-page', 'yes'));
+		expect(new URL(page.url()).searchParams.has('sample')).toBe(false);
+		await retry.click();
+		await expect.poll(() => requests).toBe(2);
+		await expect(retry).toBeEnabled();
+		await expect(notice).toHaveCount(1);
+		await retry.click();
+		await expect.poll(() => requests).toBe(3);
+		await expect(retry).toBeDisabled();
+		respond();
+
+		const host = page.locator('.document-host:not([hidden])');
+		await expect(host.locator('docx-editor')).toBeVisible({ timeout: 60_000 });
+		await expect(page.locator(STATUS)).toHaveText(/^Ready/u, { timeout: 60_000 });
+		await expect(notice).toHaveCount(0);
+		await expect(page.locator('html')).toHaveAttribute('data-same-page', 'yes');
+		await expect(page.locator('.file-tab .tab-name')).toHaveText(sample.file.split('/')[1]!);
+		await page.goto('/?suite#/');
+		await expect(
+			page.locator('#files [data-open]').filter({ hasText: sample.file.split('/')[1]! }),
+		).toHaveCount(1);
+	});
+});
+
 for (const [what, id] of [
 	['an unknown sample', 'no-such-sample'],
 	['an id that cannot be one', '../index'],
@@ -254,6 +308,7 @@ for (const [what, id] of [
 		const notice = page.locator('#sample-notice');
 		await expect(notice).toBeVisible();
 		await expect(notice).toContainText('That sample is not available.');
+		await expect(notice.getByRole('button', { name: 'Retry' })).toHaveCount(0);
 		// The same words reach assistive technology through the status line, once.
 		await expect(page.locator(STATUS)).toHaveText('That sample is not available.');
 		await expect(page.locator('.document-host:not([hidden])')).toHaveCount(0);

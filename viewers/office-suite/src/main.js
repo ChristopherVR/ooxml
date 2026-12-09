@@ -377,50 +377,28 @@ async function create(kind) {
 	await open(doc.id, undefined, { focus: true });
 	void refresh();
 }
-/**
- * Opens the sample the address names (`?sample=<id>`, from the gallery at samples/): an earlier
- * copy that was never edited, or a new one fetched from this site. See samples.js. Returns whether
- * it opened: a link that fails says why in a notice with the way back to the gallery, and leaves
- * the workspace to its usual route.
- */
 async function openSample() {
-	let samples;
-	try {
-		samples = await import('./samples.js');
-		const link = samples.takeSampleLink(location.href);
-		history.replaceState(null, '', link.href);
-		if (!link.id) throw new Error('That sample is not available.');
-		notify('Opening the sample...');
-		const sample = await samples.findSample(link.id, { base: suiteBase });
-		const existing = await samples.untouchedCopy(files, sample, { read: (id) => store.get(id) });
-		const doc =
-			existing ??
-			(await store.create(sample.name, await samples.downloadSample(sample), {
-				sourceUrl: sample.url,
-			}));
-		await open(doc.id, undefined, { focus: true });
-		if (!existing) void refresh();
-		// The Word samples are designed pages (a cover, columns, text boxes): show them as pages.
-		if (doc.kind === 'docx')
-			sessions.sessions
-				.get(doc.id)
-				?.node.querySelector('docx-editor')
-				?.getNavigationProps?.()
-				.onViewModeChange?.('print');
-		return true;
-	} catch (error) {
+	const fallback = () => {
 		active = null;
 		view = 'home';
 		renderTabs();
-		const message = suiteErrorMessage(error, 'The sample could not be opened. Try again.');
-		if (samples) {
-			// This notice already offers recovery and the ordinary status announces it once.
-			notify(message);
-			samples.showSampleNotice(message, {
-				base: suiteBase,
-				host: document.querySelector('.suite-body'),
-			});
-		} else reportSuiteError(error, message);
+	};
+	try {
+		const { openSampleLink } = await import('./samples.js');
+		return await openSampleLink({
+			base: suiteBase,
+			list: () => files,
+			store,
+			sessions,
+			notify,
+			fallback,
+			open,
+			refresh,
+			formatError: suiteErrorMessage,
+		});
+	} catch (error) {
+		fallback();
+		reportSuiteError(error, 'The sample could not be opened. Try again.');
 		return false;
 	}
 }

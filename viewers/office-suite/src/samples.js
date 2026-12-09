@@ -16,6 +16,20 @@ const SHA256 = /^[0-9a-f]{64}$/u;
 const LIMIT = 32 * 1024 * 1024;
 const unavailable = () => new Error('That sample is not available.');
 
+export class SampleConnectionError extends Error {}
+
+async function fetchSample(url, fetch, message) {
+	let response;
+	try {
+		response = await fetch(url);
+	} catch (cause) {
+		if (cause?.name === 'AbortError') throw cause;
+		throw new SampleConnectionError(message, { cause });
+	}
+	if (response.status === 429 || response.status >= 500) throw new SampleConnectionError(message);
+	return response;
+}
+
 /**
  * Read the sample id from `href` and the address without it (so a reload does not open another
  * copy).
@@ -38,8 +52,9 @@ export function takeSampleLink(href) {
  */
 export async function findSample(id, { base, fetch = globalThis.fetch }) {
 	const root = new URL('samples/', base);
-	const listing = await fetch(new URL('manifest.json', root)).catch(() => undefined);
-	if (!listing?.ok) throw new Error('The samples could not be loaded. Check your connection.');
+	const message = 'The samples could not be loaded. Check your connection.';
+	const listing = await fetchSample(new URL('manifest.json', root), fetch, message);
+	if (!listing.ok) throw new Error(message);
 	const manifest = await listing.json().catch(() => undefined);
 	const entry = manifest?.samples?.find?.((sample) => sample?.id === id);
 	if (
@@ -86,9 +101,16 @@ export async function downloadSample(
 	sample,
 	{ fetch = globalThis.fetch, subtle = globalThis.crypto?.subtle } = {},
 ) {
-	const response = await fetch(sample.url).catch(() => undefined);
-	if (!response?.ok) throw unavailable();
-	const bytes = new Uint8Array(await response.arrayBuffer());
+	const message = 'The sample could not be downloaded. Check your connection.';
+	const response = await fetchSample(sample.url, fetch, message);
+	if (!response.ok) throw unavailable();
+	let bytes;
+	try {
+		bytes = new Uint8Array(await response.arrayBuffer());
+	} catch (cause) {
+		if (cause?.name === 'AbortError') throw cause;
+		throw new SampleConnectionError(message, { cause });
+	}
 	if (!(await matches(bytes, sample, subtle))) throw unavailable();
 	return bytes;
 }
@@ -119,9 +141,13 @@ export async function untouchedCopy(
  * gallery; the status line announces the same message (ui.js `notify`), so this adds no second
  * live region. Returns the notice element.
  * @param {string} message
- * @param {{ base: string | URL, host: Element, document?: Document }} options
+ * @param {{ base: string | URL, host: Element, document?: Document, retry?: () =>
+ * Promise<{ message: string, retryable: boolean } | null> }} options
  */
-export function showSampleNotice(message, { base, host, document: doc = globalThis.document }) {
+export function showSampleNotice(
+	message,
+	{ base, host, document: doc = globalThis.document, retry },
+) {
 	doc.getElementById('sample-notice')?.remove();
 	const notice = doc.createElement('div');
 	notice.id = 'sample-notice';
@@ -134,7 +160,98 @@ export function showSampleNotice(message, { base, host, document: doc = globalTh
 	const close = doc.createElement('button');
 	close.textContent = 'Dismiss';
 	close.onclick = () => notice.remove();
-	notice.append(text, browse, close);
+	notice.append(text);
+	if (retry) {
+		const button = doc.createElement('button');
+		button.textContent = 'Retry';
+		button.onclick = async () => {
+			if (button.disabled) return;
+			button.disabled = true;
+			close.disabled = true;
+			try {
+				const failure = await retry();
+				if (!failure) {
+					notice.remove();
+					return;
+				}
+				text.textContent = failure.message;
+				if (!failure.retryable) {
+					if (doc.activeElement === button || doc.activeElement === doc.body) browse.focus();
+					button.remove();
+				}
+			} finally {
+				button.disabled = false;
+				close.disabled = false;
+			}
+		};
+		notice.append(button);
+	}
+	notice.append(browse, close);
 	host.prepend(notice);
 	return notice;
+}
+
+/** Opens a gallery sample, with direct recovery for a temporary connection failure. */
+export async function openSampleLink({
+	base,
+	list,
+	store,
+	sessions,
+	notify,
+	fallback,
+	open,
+	refresh,
+	formatError,
+}) {
+	const link = takeSampleLink(location.href);
+	if (link) history.replaceState(null, '', link.href);
+	const id = link?.id;
+	const load = async () => {
+		if (!id) throw unavailable();
+		notify('Opening the sample...');
+		const sample = await findSample(id, { base });
+		const existing = await untouchedCopy(list(), sample, { read: (id) => store.get(id) });
+		const doc =
+			existing ??
+			(await store.create(sample.name, await downloadSample(sample), { sourceUrl: sample.url }));
+		await open(doc.id, undefined, { focus: true });
+		if (!existing) void refresh();
+		// Designed Word samples use Print Layout.
+		if (doc.kind === 'docx')
+			sessions.sessions
+				.get(doc.id)
+				?.node.querySelector('docx-editor')
+				?.getNavigationProps?.()
+				.onViewModeChange?.('print');
+	};
+	const failure = (error) => ({
+		message: formatError(error, 'The sample could not be opened. Try again.'),
+		retryable: error instanceof SampleConnectionError,
+	});
+	try {
+		await load();
+		return true;
+	} catch (error) {
+		fallback();
+		const { message, retryable } = failure(error);
+		// The existing status announces this message once; the notice offers recovery.
+		notify(message);
+		showSampleNotice(message, {
+			base,
+			host: document.querySelector('.suite-body'),
+			retry: retryable
+				? async () => {
+						try {
+							await load();
+							return null;
+						} catch (error) {
+							const next = failure(error);
+							notify(next.message);
+							return next;
+						}
+					}
+				: undefined,
+		});
+		return false;
+	}
 }
