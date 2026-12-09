@@ -331,6 +331,8 @@ function measureParagraph(
 	let pastMargin = false;
 	let consecutiveHyphens = 0;
 	let tokenCursor: TokenPosition = startToken;
+	// The font of the line break that ends the line being flushed.
+	let lineBreakFont: LayoutFontSpec | undefined;
 	let firstToken: TokenPosition = startToken;
 	const wordPosition = (index: number, token: BreakToken, advance = 0): TokenPosition => {
 		const start = originalWordStarts.get(index) ?? token.sourceStart;
@@ -663,6 +665,7 @@ function measureParagraph(
 			paragraph,
 			measurer,
 			nextIndex >= tokens.length,
+			lineBreakFont,
 		);
 		tagLiftPx += uncountedPx;
 		// Each fragment's box is placed so its baseline sits on the line's.
@@ -900,7 +903,9 @@ function measureParagraph(
 		if (token.kind === 'lineBreak') {
 			if (!placed.length) firstToken = tokenIndex;
 			softBreakLines?.add(lines.length);
+			lineBreakFont = fonts[token.runIndex];
 			flushLine(true, undefined);
+			lineBreakFont = undefined;
 			keepLeadingSpaces = true;
 			continue;
 		}
