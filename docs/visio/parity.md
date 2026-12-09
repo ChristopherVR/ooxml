@@ -1,5 +1,17 @@
 # Visio capability ledger
 
+## Bounded ShapeSheet DATETIME
+
+`DATETIME` converts a plain OLE serial or an existing date/time value to a
+typed date/time, preserving the fractional day. The supported range is
+1899-12-30 through 9999-12-31. Visio shape edits can refresh a dependent
+`DATE` cache and its clock fields without replacing the formula.
+
+Blank input produces a value error. Text date parsing, explicit locales and
+noncanonical or dimension-bearing inputs remain unsupported.
+
+See [Visio DATETIME](https://learn.microsoft.com/en-us/office/client-developer/visio/datetime-function).
+
 ## Bounded ShapeSheet WEEKDAY
 
 `WEEKDAY` returns Monday as 1 through Sunday as 7. It discards the fractional

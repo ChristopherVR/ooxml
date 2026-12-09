@@ -21,6 +21,7 @@ import {
 	angleToLocal,
 	dateTimePartFunctions,
 	localToParent,
+	visioDateTime,
 	visioDateTimePart,
 	visioDateSerial,
 	visioDateValue,
@@ -174,13 +175,16 @@ export function evaluateVisioFormula(
 				return formulaFailure('unsupported', 'TIME with text arguments');
 			return visioTimeSerial({ hour: arg(0), minute: arg(1), second: arg(2) });
 		}
-		if (name === 'DATEVALUE' || name === 'TIMEVALUE' || name === 'WEEKDAY') {
+		if (name === 'DATEVALUE' || name === 'DATETIME' || name === 'TIMEVALUE' || name === 'WEEKDAY') {
+			if (name === 'DATETIME' && node.args.length === 0)
+				return formulaFailure('value', 'DATETIME requires a date');
 			arity(1, 2);
 			const locale = node.args[1];
 			if (locale && (name === 'TIMEVALUE' || locale.kind !== 'string' || !locale.omitted))
 				return formulaFailure('unsupported', name + ' with a locale argument');
 			const first = node.args[0]!;
 			const date = isFormulaTextValue(first) ? evaluateFormulaText(first, textContext, 1) : arg(0);
+			if (name === 'DATETIME') return visioDateTime(date);
 			if (name === 'DATEVALUE') return visioDateValue(date);
 			return name === 'WEEKDAY' ? visioWeekday(date) : visioTimeValue(date);
 		}

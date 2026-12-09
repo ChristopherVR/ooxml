@@ -68,6 +68,7 @@ export function formatNumberPicture(value: VisioFormulaValue, picture: string): 
 const dateEpochMs = Date.UTC(1899, 11, 30);
 const secondsPerDay = 86_400;
 const millisecondsPerDay = secondsPerDay * 1000;
+const lastCanonicalDate = 2_958_465;
 export const dateTimePartFunctions = new Set([
 	'YEAR',
 	'MONTH',
@@ -127,6 +128,22 @@ export function visioDateSerial(year: number, month: number, day: number): numbe
 
 const dateValueText = /^ *(\d{4})-(\d{1,2})-(\d{1,2})(?: +(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)? *$/u;
 
+/**
+ * DATETIME accepts an OLE serial and retains both the day and fractional clock.
+ * https://learn.microsoft.com/en-us/office/client-developer/visio/datetime-function
+ */
+export function visioDateTime(value: VisioFormulaValue | string): VisioFormulaValue {
+	if (typeof value === 'string') {
+		if (value.trim() === '') return formulaFailure('value', 'DATETIME requires a date');
+		return formulaFailure('unsupported', 'DATETIME text parsing requires native locale support');
+	}
+	if ((value.unit !== 'scalar' && value.unit !== 'time') || value.value < 0)
+		return formulaFailure('unsupported', 'DATETIME requires a nonnegative date serial');
+	if (Math.trunc(value.value) > lastCanonicalDate)
+		return formulaFailure('unsupported', 'DATETIME outside the canonical VSDX date range');
+	return { value: value.value, unit: 'time' };
+}
+
 /** DATEVALUE strips the time while preserving a date in the canonical VSDX cache range. */
 export function visioDateValue(value: VisioFormulaValue | string): VisioFormulaValue {
 	let serial: number;
@@ -148,7 +165,7 @@ export function visioDateValue(value: VisioFormulaValue | string): VisioFormulaV
 			return formulaFailure('unsupported', 'DATEVALUE requires a nonnegative date serial');
 		serial = Math.trunc(value.value);
 	}
-	if (serial < 0 || serial > 2_958_465)
+	if (serial < 0 || serial > lastCanonicalDate)
 		return formulaFailure('unsupported', 'DATEVALUE outside the canonical VSDX date range');
 	return { value: serial, unit: 'time' };
 }
@@ -166,7 +183,7 @@ export function visioWeekday(value: VisioFormulaValue | string): VisioFormulaVal
 	if (date.value < 0 || date.value > 0xffff_ffff)
 		return formulaFailure('value', 'WEEKDAY date serial is out of range');
 	const day = Math.trunc(date.value);
-	if (day > 2_958_465)
+	if (day > lastCanonicalDate)
 		return formulaFailure('unsupported', 'WEEKDAY beyond the canonical VSDX date range');
 	return { value: ((day + 5) % 7) + 1, unit: 'scalar' };
 }

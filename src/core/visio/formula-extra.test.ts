@@ -82,6 +82,41 @@ describe('DATE', () => {
 	});
 });
 
+describe('bounded ShapeSheet DATETIME', () => {
+	it('preserves the date and time in the Microsoft-documented OLE serial example', () => {
+		expect(run('DATETIME(35580.6337)')).toEqual({ value: 35580.6337, unit: 'time' });
+		expect(analyzeVisioFormula('DATETIME(35580.6337)').unsupportedFunctions).toEqual([]);
+		expect(number('YEAR(DATETIME(35580.6337))')).toBe(1997);
+		expect(number('DAY(DATETIME(35580.6337))')).toBe(30);
+		expect(number('HOUR(DATETIME(35580.6337))')).toBe(15);
+		expect(number('MINUTE(DATETIME(35580.6337))')).toBe(12);
+		expect(number('SECOND(DATETIME(35580.6337))')).toBe(32);
+	});
+
+	it('retains the DATE type and handles the canonical epoch and final day', () => {
+		expect(run('DATETIME(0)')).toEqual({ value: 0, unit: 'time' });
+		expect(run('DATETIME(2958465.75)')).toEqual({ value: 2958465.75, unit: 'time' });
+		expect(run('DATETIME(DATE(2000,2,29)+TIME(12,0,0))')).toEqual({
+			value: 36585.5,
+			unit: 'time',
+		});
+	});
+
+	it('returns a value error when no datetime is supplied', () => {
+		expect(number('IFERROR(DATETIME(),77)')).toBe(77);
+		expect(number('IFERROR(DATETIME(""),77)')).toBe(77);
+	});
+
+	it.each(['"05/30/1997"', '"1997-05-30 15:12:32"', '-1', '2958466', '1 in', '1,1033'])(
+		'leaves undocumented or unimplemented input %s unsupported instead of guessing',
+		(arg) => {
+			expect(() => run('IFERROR(DATETIME(' + arg + '),77)')).toThrow(
+				expect.objectContaining({ code: 'unsupported' }),
+			);
+		},
+	);
+});
+
 describe('bounded native DATEVALUE', () => {
 	it.each([
 		['DATEVALUE(0.9999996)', 0],

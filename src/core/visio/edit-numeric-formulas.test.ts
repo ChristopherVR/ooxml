@@ -293,6 +293,27 @@ describe('numeric formula cache transactions', () => {
 		expect(restore.get(day)).toBe('25');
 	});
 
+	it('refreshes a numeric DATETIME cache and dependent hour without changing formulas', async () => {
+		const dateTime = 'DATETIME(35580+Width/(12 in))';
+		const hour = 'HOUR(User.Timestamp)';
+		const original = await source(
+			'',
+			'<Row N="Timestamp"><Cell N="Value" V="1997-05-30T06:00:00" U="DATE" F="' +
+				dateTime +
+				'"/></Row>' +
+				user('Hour', 6, hour),
+		);
+		const resized = await editVsdx(original, [resize]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		const updated = (await caches(resized.bytes)).formulas;
+		expect(updated.get(dateTime)).toBe('1997-05-30T12:00:00');
+		expect(updated.get(hour)).toBe('12');
+		const reopened = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const restored = (await caches(reopened.bytes)).formulas;
+		expect(restored.get(dateTime)).toBe('1997-05-30T06:00:00');
+		expect(restored.get(hour)).toBe('6');
+	});
+
 	it('refreshes transitive weekday and schedule values when a shape is resized', async () => {
 		const weekday = 'WEEKDAY(36582.75+Width/(1 in))';
 		const date = 'WEEKDAY(DATEVALUE(36582.75+Width/(1 in)))';

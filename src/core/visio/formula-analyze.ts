@@ -31,6 +31,7 @@ export const supported = new Set([
 	'INDIRECT',
 	'EVALCELL',
 	'DATE',
+	'DATETIME',
 	'DATEVALUE',
 	'TIME',
 	'TIMEVALUE',
