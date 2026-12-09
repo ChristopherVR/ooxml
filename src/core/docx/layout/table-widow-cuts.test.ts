@@ -180,15 +180,9 @@ describe('table rows and widow control', () => {
 	);
 	it.each([
 		[false, [[[[1, 1, 1]]], [[[1, 1, 1]], [[1]]]]],
-		[
-			true,
-			[
-				[[[1, 1, 1]], [[1, 1]]],
-				[[[1]], [[1]]],
-			],
-		],
+		[true, [[[[1, 1, 1]]], [[[1, 1, 1]], [[1]]]]],
 	] as const)(
-		'splits a row whose first cell is all keep-with-next before mode 15 (%s)',
+		'moves a row whose first cell is all keep-with-next with the next row, before mode 15 too (%s)',
 		(legacy, expected) => {
 			const kept = (id: string): LayoutParagraph => ({
 				kind: 'paragraph',
@@ -214,8 +208,8 @@ describe('table rows and widow control', () => {
 					{ cells: [cell([{ kind: 'paragraph', id: 'z', runs: [{ text: 'z' }] }])] },
 				],
 			};
-			// Before mode 15 the chain inside the first cell no longer makes the row whole; only its
-			// last paragraph links it to the next row.
+			// Word 16, mode 14 (R-keepnext-tableau-36): rows whose first cell is all keep-with-next
+			// stay with the next row whole, although the row cut ignores the chains inside a cell.
 			expect(pages(true, source)).toEqual(expected);
 		},
 	);
