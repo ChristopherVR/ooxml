@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { loadDocx, type DocumentModel } from '../index';
 import { adaptDocumentModel } from './adapter';
-import { cssFontStack } from './fonts';
+import { cssFontStack, wordFaceVerticalMetrics, wordOwnVerticalMetrics } from './fonts';
 import type { LayoutParagraph } from './input';
 import { layoutDocumentModel } from './layout';
 import type { TextMeasurer } from './measure';
@@ -120,5 +120,19 @@ describe('cssFontStack for a font Word neither has nor knows', () => {
 		expect(cssFontStack('Marianne')).toContain('"Cambria", "Caladea"');
 		// A font Word knows keeps its own metric clones only.
 		expect(cssFontStack('Arial')).not.toContain('Calibri');
+	});
+
+	it('draws Linux Libertine with Cambria, whatever its font table class (R-police-auto, M-112)', () => {
+		// Word 16: the entry LibreOffice saves (family auto) under this name -> Cambria; the same
+		// entry under an unknown name -> Calibri.
+		const auto = { familyClass: 'auto' as const, panose: '02000503000000000000' };
+		expect(cssFontStack('Linux Libertine Display G', auto)).toContain('"Cambria", "Caladea"');
+		expect(cssFontStack('Linux Libertine G', auto)).not.toContain('Calibri');
+		expect(cssFontStack('Inconnue A', auto)).toContain('"Calibri"');
+		// Its lines are Cambria's, not those of the Libertine face Word does not draw.
+		expect(wordOwnVerticalMetrics('Linux Libertine Display G')).toBeUndefined();
+		expect(wordFaceVerticalMetrics('Linux Libertine Display G', auto)).toStrictEqual(
+			wordFaceVerticalMetrics('Cambria'),
+		);
 	});
 });
