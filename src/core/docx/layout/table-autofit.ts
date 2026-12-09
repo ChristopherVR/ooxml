@@ -197,8 +197,11 @@ function measureColumns(
 		const cell = row.at(-1);
 		return cell ? cell.start + cell.span : 0;
 	});
+	// A column that only exists inside merged cells has no content of its own: Word sizes it from
+	// the preferred widths of the merged cells around it (2405: a 37.5 pt column between a
+	// three-column and a two-column merge), with or without a table width.
 	const usedPreferredSpans =
-		table.autofit?.widthPx !== undefined &&
+		(table.autofit?.widthPx !== undefined || ownCell.includes(false)) &&
 		rowEnds.includes(count) &&
 		(rowEnds.some((end) => end > 0 && end < count) ||
 			ownCell.includes(false) ||
