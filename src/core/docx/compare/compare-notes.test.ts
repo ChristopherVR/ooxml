@@ -12,21 +12,36 @@ const P = 'http://schemas.openxmlformats.org/package/2006/relationships';
 type Kind = 'footnote' | 'endnote';
 type Sample = readonly [Kind, number, string, string?, string?];
 
-async function fixture(...samples: Sample[]) {
-	const body = samples
-		.map(
-			([kind, id, , anchor, after]) =>
-				'<w:p><w:r><w:t>' +
-				(anchor ?? (kind === 'footnote' ? 'Reference one' : 'Reference two')) +
-				'</w:t></w:r><w:r><w:' +
-				kind +
-				'Reference w:id="' +
-				id +
-				'"/></w:r>' +
-				(after ? '<w:r><w:t xml:space="preserve">' + after + '</w:t></w:r>' : '') +
-				'</w:p>',
-		)
-		.join('');
+const fixture = (...samples: Sample[]) => fixtureWithLayout('body', ...samples);
+
+async function fixtureWithLayout(layout: 'body' | 'table', ...samples: Sample[]) {
+	const paragraphs = samples.map(
+		([kind, id, , anchor, after]) =>
+			'<w:p><w:r><w:t>' +
+			(anchor ?? (kind === 'footnote' ? 'Reference one' : 'Reference two')) +
+			'</w:t></w:r><w:r><w:' +
+			kind +
+			'Reference w:id="' +
+			id +
+			'"/></w:r>' +
+			(after ? '<w:r><w:t xml:space="preserve">' + after + '</w:t></w:r>' : '') +
+			'</w:p>',
+	);
+	const body =
+		layout === 'table'
+			? '<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>' +
+				paragraphs
+					.map(
+						(paragraph, index) =>
+							'<w:tr><w:tc>' +
+							paragraph +
+							'</w:tc><w:tc><w:p><w:r><w:t>Stable companion ' +
+							index +
+							'</w:t></w:r></w:p></w:tc></w:tr>',
+					)
+					.join('') +
+				'</w:tbl><w:p/>'
+			: paragraphs.join('');
 	const zip = await JSZip.loadAsync(
 		await docx(body || '<w:p><w:r><w:t>Reference one</w:t></w:r></w:p>'),
 	);
@@ -68,16 +83,20 @@ async function fixture(...samples: Sample[]) {
 }
 
 function visibleNotes(model: DocumentModel): string[] {
-	return model.blocks.flatMap((block) =>
-		block.type === 'paragraph'
-			? block.runs.flatMap((run) => {
-					const ref = run.noteReference;
-					if (!ref) return [];
-					const notes = ref.kind === 'footnote' ? model.footnotes : model.endnotes;
-					return texts(notes?.find((note) => note.id === ref.id)?.blocks ?? []);
-				})
-			: [],
-	);
+	return model.blocks
+		.flatMap((block) =>
+			block.type === 'paragraph'
+				? [block]
+				: block.rows.flatMap((row) => row.flatMap((cell) => cell.paragraphs)),
+		)
+		.flatMap((paragraph) =>
+			paragraph.runs.flatMap((run) => {
+				const ref = run.noteReference;
+				if (!ref) return [];
+				const notes = ref.kind === 'footnote' ? model.footnotes : model.endnotes;
+				return texts(notes?.find((note) => note.id === ref.id)?.blocks ?? []);
+			}),
+		);
 }
 
 it('pairs footnote and endnote references despite different package ids', async () => {
@@ -142,14 +161,21 @@ it('does not match unrelated references that reuse a package-local note id', asy
 	}
 });
 
-it.each(['before', 'after'] as const)(
-	'keeps note references while nearby text changes %s them',
-	async (side) => {
-		const original = await fixture(
+it.each([
+	['before', 'body'],
+	['after', 'body'],
+	['before', 'table'],
+	['after', 'table'],
+] as const)(
+	'keeps note references while nearby text changes %s them in a %s',
+	async (side, layout) => {
+		const original = await fixtureWithLayout(
+			layout,
 			['footnote', 3, 'Old citation', 'The research report', ' lists safety findings.'],
 			['endnote', 4, 'Old appendix', 'The control group', ' has early results.'],
 		);
-		const revised = await fixture(
+		const revised = await fixtureWithLayout(
+			layout,
 			[
 				'footnote',
 				9,
@@ -202,4 +228,30 @@ it('does not pair edited references that have the same repeated context', async 
 	const zip = await JSZip.loadAsync(result.bytes);
 	const body = await zip.file('word/document.xml')!.async('string');
 	expect(body.match(/<w:footnoteReference\b/g)).toHaveLength(4);
+});
+
+it('does not guess edited table-note identities when the row structure differs', async () => {
+	const before = await fixtureWithLayout(
+		'table',
+		['footnote', 3, 'Old citation', 'The research report', ' lists safety findings.'],
+		['endnote', 4, 'Old appendix', 'The control group', ' has early results.'],
+	);
+	const after = await fixtureWithLayout(
+		'table',
+		['footnote', 11, 'New source', 'Other appendix'],
+		['footnote', 9, 'New citation', 'The research report', ' is ready.'],
+		['endnote', 8, 'New appendix', 'The control group', ' needs another sample.'],
+	);
+	const result = await compareDocuments(before, after, COMPARE_OPTIONS);
+	const zip = await JSZip.loadAsync(result.bytes);
+	const body = await zip.file('word/document.xml')!.async('string');
+	expect(body.match(/<w:(?:footnote|endnote)Reference\b/g)).toHaveLength(5);
+	for (const [resolve, expected] of [
+		[acceptAllRevisions, ['New source', 'New citation', 'New appendix']],
+		[rejectAllRevisions, ['Old citation', 'Old appendix']],
+	] as const) {
+		const loaded = await loadDocx(result.bytes);
+		const reviewed = await loadDocx(await loaded.save(resolve(loaded.model)));
+		expect(visibleNotes(reviewed.model)).toEqual(expected);
+	}
 });

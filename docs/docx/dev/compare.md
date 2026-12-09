@@ -89,7 +89,8 @@ inputs stay shared. Conflicting parts that have their own relationships are kept
 Footnotes and endnotes pair at a unique position in unchanged paragraph text, even when Word
 renumbers the references. A plain note can also stay paired when the same-position paragraph
 is edited, if its single reference still has a unique unchanged beginning or ending with at
-least two words. Other references and their available note text are shown as inserted or
+least two words. This also applies to corresponding cells in a single ordinary rectangular table
+when its rows remain aligned in place. Other references and their available note text are shown as inserted or
 deleted instead of guessing a match.
 
 Uniquely matched DrawingML and standalone legacy VML text boxes in the main body and in paired

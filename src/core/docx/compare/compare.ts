@@ -128,7 +128,8 @@ export async function compareDocuments(
 	const accepted: string[] = [];
 	const originalAccepted = acceptForComparison(originalDocument.model, accepted);
 	const after = acceptForComparison(revisedDocument.model, accepted);
-	const notes = prepareNoteComparison(originalAccepted, after);
+	const granularity = options.granularity ?? 'word';
+	const notes = prepareNoteComparison(originalAccepted, after, granularity);
 	const archivePartNames = (input: typeof revised) => {
 		let partNames: ReadonlySet<string> | undefined;
 		return () => {
@@ -181,7 +182,7 @@ export async function compareDocuments(
 		const context = createContext({
 			author: options.author,
 			date: revisionDate(options.date),
-			granularity: options.granularity ?? 'word',
+			granularity,
 			compareFormatting: options.compareFormatting ?? true,
 			revised: after,
 			original: before,

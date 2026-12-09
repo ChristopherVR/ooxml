@@ -6,6 +6,7 @@ import { compareStory, wholeStory } from './story';
 import { compareCellFormat, compareRowFormat, compareTableFormat } from './table-format';
 import { compareStoryTextBoxes } from './text-boxes';
 import { rowKey } from './tokens';
+import type { CompareGranularity } from './types';
 
 type Row = TableCell[];
 
@@ -115,8 +116,8 @@ function pairGap(original: Row[], revised: Row[], aRows: number[], bRows: number
 	return steps;
 }
 
-function rowSteps(original: Table, revised: Table, context: CompareContext): RowStep[] {
-	const keys = (table: Table) => table.rows.map((row) => rowKey(row, context.granularity));
+function rowSteps(original: Table, revised: Table, granularity: CompareGranularity): RowStep[] {
+	const keys = (table: Table) => table.rows.map((row) => rowKey(row, granularity));
 	const steps: RowStep[] = [];
 	let aGap: number[] = [];
 	let bGap: number[] = [];
@@ -138,6 +139,20 @@ function rowSteps(original: Table, revised: Table, context: CompareContext): Row
 	}
 	flush();
 	return steps;
+}
+
+/** True when the table comparison pairs every row at its existing position. */
+export function matchesRowsInPlace(
+	original: Table,
+	revised: Table,
+	granularity: CompareGranularity,
+): boolean {
+	return (
+		original.rows.length === revised.rows.length &&
+		rowSteps(original, revised, granularity).every(
+			(step) => step.kind === 'pair' && step.a === step.b,
+		)
+	);
 }
 
 /** A result row's properties; a row of the original keeps no content control. */
@@ -269,7 +284,7 @@ export function compareTables(
 	const revisedTextRows = compareCellTextBoxes ? uniqueTextRows(revised) : [];
 	const rows: Row[] = [];
 	const properties: TableRowProperties[] = [];
-	for (const step of rowSteps(original, revised, context)) {
+	for (const step of rowSteps(original, revised, context.granularity)) {
 		if (step.kind === 'pair') {
 			const a = original.rows[step.a]!;
 			const stableText = originalTextRows[step.a];

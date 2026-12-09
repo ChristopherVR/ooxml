@@ -1,8 +1,10 @@
 import { documentBlockLists, mapDocumentParagraphs } from '../document-paragraphs';
-import type { Block, DocumentModel, Note, Paragraph, TextRun } from '../model';
+import type { Block, DocumentModel, Note, Paragraph, Table, TextRun } from '../model';
 import type { CompareContext } from './context';
 import { compareStory } from './story';
+import { matchesRowsInPlace } from './table';
 import { isAtomicRun } from './tokens';
+import type { CompareGranularity } from './types';
 
 type Ref = NonNullable<TextRun['noteReference']>;
 type Kind = Ref['kind'];
@@ -106,15 +108,73 @@ function flankCounts(anchors: readonly (OrdinaryAnchor | undefined)[], side: 'le
 	return counts;
 }
 
+function rectangularCellAnchors(table: Table): (OrdinaryAnchor | undefined)[] | undefined {
+	const columns = table.rows[0]?.length;
+	if (!columns || table.contentControl || table.outerContentControls?.length) return undefined;
+	const anchors: (OrdinaryAnchor | undefined)[] = [];
+	for (const [rowIndex, row] of table.rows.entries()) {
+		const rowProperties = table.rowProperties?.[rowIndex];
+		if (row.length !== columns || rowProperties?.gridBefore || rowProperties?.gridAfter)
+			return undefined;
+		for (const cell of row) {
+			if (
+				(cell.gridSpan ?? 1) !== 1 ||
+				cell.verticalMerge ||
+				cell.contentControl ||
+				cell.nestedTables?.length ||
+				cell.sourceBlocks ||
+				cell.paragraphs.length !== 1
+			)
+				return undefined;
+			const paragraph = cell.paragraphs[0]!;
+			const anchor = ordinaryAnchor(paragraph);
+			if (!anchor && paragraph.runs.some((run) => run.noteReference)) return undefined;
+			anchors.push(anchor);
+		}
+	}
+	return anchors;
+}
+
 /** An edited paragraph can keep its single note when a whole, unique flank stays anchored. */
-function editedAnchorPairs(original: Block[], revised: Block[]): Array<[Ref, Ref]> {
+function editedAnchorPairs(
+	original: Block[],
+	revised: Block[],
+	granularity: CompareGranularity,
+	exactIds: ReadonlyMap<string, string>,
+): Array<[Ref, Ref]> {
 	if (
 		original.length !== revised.length ||
 		original.some((block, index) => block.type !== revised[index]?.type)
 	)
 		return [];
-	const from = original.map(ordinaryAnchor);
-	const to = revised.map(ordinaryAnchor);
+	const from: (OrdinaryAnchor | undefined)[] = [];
+	const to: (OrdinaryAnchor | undefined)[] = [];
+	const singleTable = original.filter((block) => block.type === 'table').length === 1;
+	for (const [index, block] of original.entries()) {
+		const other = revised[index]!;
+		if (block.type === 'paragraph' && other.type === 'paragraph') {
+			from.push(ordinaryAnchor(block));
+			to.push(ordinaryAnchor(other));
+		} else if (singleTable && block.type === 'table' && other.type === 'table') {
+			const a = rectangularCellAnchors(block);
+			const b = rectangularCellAnchors(other);
+			if (
+				a?.some(Boolean) &&
+				b?.some(Boolean) &&
+				a.every((anchor, cellIndex) => {
+					const id = anchor && exactIds.get(referenceKey(anchor.ref));
+					const revisedNote = b[cellIndex]?.ref;
+					return !id || (revisedNote?.kind === anchor?.ref.kind && revisedNote?.id === id);
+				}) &&
+				matchesRowsInPlace(block, other, granularity)
+			) {
+				for (const [cellIndex, anchor] of a.entries()) {
+					from.push(anchor);
+					to.push(b[cellIndex]);
+				}
+			}
+		}
+	}
 	const leftBefore = flankCounts(from, 'left');
 	const leftAfter = flankCounts(to, 'left');
 	const rightBefore = flankCounts(from, 'right');
@@ -146,7 +206,11 @@ interface NoteStory {
  * position, or through an unchanged flank in a comparable edited paragraph. Preserve uncertain
  * matches as deletions/insertions.
  */
-export function prepareNoteComparison(original: DocumentModel, revised: DocumentModel) {
+export function prepareNoteComparison(
+	original: DocumentModel,
+	revised: DocumentModel,
+	granularity: CompareGranularity,
+) {
 	const references = (model: DocumentModel) =>
 		documentBlockLists(model)
 			.flatMap(paragraphs)
@@ -199,7 +263,8 @@ export function prepareNoteComparison(original: DocumentModel, revised: Document
 		pair(from[0]!, to[0]!);
 	}
 	if (originalRefs.size > refIds.size && revisedRefs.size > stories.size) {
-		for (const [a, b] of editedAnchorPairs(original.blocks, revised.blocks)) pair(a, b, true);
+		for (const [a, b] of editedAnchorPairs(original.blocks, revised.blocks, granularity, refIds))
+			pair(a, b, true);
 	}
 	const occupied = {
 		footnote: new Set(revisions.footnote.keys()),
