@@ -230,6 +230,25 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		}
 	});
 
+	it('edits a paragraph whose run holds a field separator and end together', async () => {
+		// 4305: `<w:r><w:fldChar w:fldCharType="separate"/><w:fldChar w:fldCharType="end"/></w:r>`
+		// made the paragraph impossible to edit: the save was refused.
+		const field = `${run('Linked ')}<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> HYPERLINK "http://example.org/" </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/><w:fldChar w:fldCharType="end"/></w:r>`;
+		const odd = DOCUMENT.replace(
+			paragraph(run('Last paragraph')),
+			paragraph(`${run('Last paragraph')}${field}`),
+		);
+		const { spliced, full } = await bothWays(await fixture(odd), [
+			EDITS['types into the last paragraph']!,
+		]);
+		for (const xml of [spliced['word/document.xml']!, full['word/document.xml']!]) {
+			expect(xml).toContain('Last paragraphX');
+			expect(xml).toContain('HYPERLINK "http://example.org/"');
+			const markers = xml.match(/w:fldCharType="(?:begin|separate|end)"/g) ?? [];
+			expect(markers.length).toBeGreaterThanOrEqual(5);
+		}
+	});
+
 	it('takes the full path for a block content control', async () => {
 		const withControl = DOCUMENT.replace(
 			'<w:proofErr w:type="spellStart"/>',
