@@ -1,4 +1,5 @@
 import { createReferenceFootnotes, type ReferenceFootnotes } from './reference-footnotes';
+import type { FloatingTablePin } from './flow-floating-table';
 import { layoutFootnoteStory, remainingNoteBlocks } from './footnote-story';
 import { cellParagraphs } from './table-cell-layout';
 import { NO_TWIPS } from './units';
@@ -72,7 +73,7 @@ export class SectionFlow {
 		storyMargins?: StoryMargins,
 		private readonly oversizedCantSplitRow: OversizedCantSplitRow = 'split',
 		footnoteArea?: FootnotePageArea,
-		private readonly pinnedFloatingTables?: Map<string, { pageIndex: number; yPx: number }>,
+		private readonly pinnedFloatingTables?: Map<string, FloatingTablePin>,
 	) {
 		const noteColumns =
 			section.footnoteColumns ??

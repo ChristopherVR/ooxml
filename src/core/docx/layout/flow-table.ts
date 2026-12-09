@@ -15,7 +15,11 @@ import { cutMergedText, placeMergeCarry, type MergeCarry } from './table-merge-c
 import { deferRotatedCellText, layOutRotatedCellText } from './table-rotated-text';
 import { borderedCellLeftInset, splitRowAtHeight, type RowLayout } from './table-layout';
 import { resolveTableAutofit } from './table-autofit';
-import { floatingTablePosition, placeFloatingTable } from './flow-floating-table';
+import {
+	floatingTablePosition,
+	placeFloatingTable,
+	type FloatingTablePin,
+} from './flow-floating-table';
 import { paragraphFramedTableGroups } from './adapt-table-floating';
 import type { TextMeasurer } from './measure';
 import type { LayoutTable, LayoutTableRow, OversizedCantSplitRow } from './input';
@@ -105,7 +109,7 @@ export function placeTable(
 		/** For a floating table: the last in-flow table before it in the flow. */
 		previousTableId?: string;
 	},
-	pinnedFloatingTables?: Map<string, { pageIndex: number; yPx: number }>,
+	pinnedFloatingTables?: Map<string, FloatingTablePin>,
 	exclusions?: (pageIndex: number) => readonly import('./wrap').Exclusion[] | undefined,
 ): boolean {
 	const firstCell = source.rows[0]?.cells[0];

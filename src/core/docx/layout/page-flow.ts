@@ -1,4 +1,5 @@
 import { SectionFlow } from './section-flow';
+import type { FloatingTablePin } from './flow-floating-table';
 import { FOOTNOTE_SEPARATOR_PX } from './page-cursor';
 import { balanceColumns, canBalanceBlock } from './balance-columns';
 import type { TextMeasurer } from './measure';
@@ -233,7 +234,7 @@ export function layoutSections(
 	prefixReuse?: SectionPrefixReuse,
 	outSectionEndPages?: number[],
 	outSectionNotes?: string[][],
-	pinnedFloatingTables?: Map<string, { pageIndex: number; yPx: number }>,
+	pinnedFloatingTables?: Map<string, FloatingTablePin>,
 ): LayoutResult {
 	const approximations = new Set<string>();
 	const pages: LayoutPageBox[] = [];

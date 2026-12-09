@@ -1,4 +1,5 @@
 import type { DocumentModel } from '../index';
+import type { FloatingTablePin } from './flow-floating-table';
 import { adaptDocumentModel, type AdaptBlockCache } from './adapter';
 import { hasFramedTableRows } from './adapt-table-floating';
 import { withComputedFieldRuns } from './computed-field-runs';
@@ -85,7 +86,7 @@ function layoutDocumentWithAnchors(
 	// Share a per-call WeakMap paragraph cache across float-convergence passes so unaffected
 	// paragraphs (and table cells/footnotes) are measured once instead of up to 4 times.
 	const activeMeasurer = hasFloatsOrFrames ? withParagraphCache(measurer) : callMeasurer(measurer);
-	const pinnedFloatingTables = new Map<string, { pageIndex: number; yPx: number }>();
+	const pinnedFloatingTables = new Map<string, FloatingTablePin>();
 	let sectionEndPages: number[] = [];
 	let sectionNotes: string[][] = [];
 	let result = layoutSections(
