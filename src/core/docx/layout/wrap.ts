@@ -56,6 +56,8 @@ export interface Exclusion {
 	anchorBlockId?: string;
 	/** Top of that paragraph's frame (`originYPx`) when the picture was placed. */
 	anchorOriginPx?: number;
+	/** A picture placed from its paragraph that rises above that paragraph's top. */
+	raised?: true;
 }
 
 /** Whether text wraps around a floating object (any wrapping but none, in front or behind). */
@@ -201,6 +203,12 @@ function belowOwnAnchorTop(float: LayoutFloatBox): boolean {
 	return (rel === undefined || rel === 'paragraph') && float.yPx >= float.originYPx - 1e-6;
 }
 
+/** A picture positioned from its paragraph that starts above that paragraph's top. */
+function risesAboveOwnAnchor(float: LayoutFloatBox): boolean {
+	const rel = float.relativeFromV;
+	return (rel === undefined || rel === 'paragraph') && float.yPx < float.originYPx - 1e-6;
+}
+
 export function floatExclusions(floats: readonly LayoutFloatBox[]): Exclusion[] {
 	return floats
 		.filter((float) => wrapsText(float) && !float.inCell)
@@ -230,7 +238,9 @@ export function wrapExclusions(
 					anchorFloatIndex: float.index,
 					...(belowOwnAnchorTop(float)
 						? { anchorBlockId: float.blockId, anchorOriginPx: float.originYPx }
-						: {}),
+						: risesAboveOwnAnchor(float)
+							? { raised: true as const }
+							: {}),
 					...(float.bottomClamped &&
 						float.yPx + float.heightPx <= page.heightPx + 1e-6 && { bottomClamped: true }),
 					...(textBox && { textBox: true }),

@@ -10,6 +10,7 @@ import {
 	anchorReservationPasses,
 	isPlainWrapTable,
 } from './float-anchor-reservation';
+import { pinRaisedFloats, type RaisedFloatPins } from './raised-float-pins';
 import { FLOAT_WRAP_NOTE } from './floats';
 import {
 	firstChangedExclusionPage,
@@ -359,6 +360,8 @@ function layoutGeneralSection(
 		const singleInput: LayoutDocumentInput = { sections: [section] };
 		const flowedWraps = new WeakSet<LayoutFloatBox>();
 		const pictures = positionFloats(singleInput, sectionPages, undefined, flowedWraps);
+		const pins: RaisedFloatPins = new Map();
+		pinRaisedFloats(sectionPages, pins);
 		let body = wrapExclusions(sectionPages, flowedWraps);
 		let prev = EMPTY_EXCLUSIONS;
 		let passes = 3;
@@ -374,6 +377,7 @@ function layoutGeneralSection(
 			sectionPages = nextPass.sectionPages;
 			notes = nextPass.notes;
 			positionFloats(singleInput, sectionPages, undefined, flowedWraps);
+			pinRaisedFloats(sectionPages, pins);
 			const nextBody = wrapExclusions(sectionPages, flowedWraps);
 			migrations?.observe(body, nextBody);
 			if (verifyFloatCycle) {
