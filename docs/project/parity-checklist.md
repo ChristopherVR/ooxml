@@ -1722,6 +1722,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       reference records an insertion, and deleting one keeps it as a tracked deletion, as Word
       does; rejecting an inserted reference removes its note (`docx/ui/hard-break-revisions.ts`,
       `src/ui/src/docx/track-breaks-and-notes.test.ts`). The text of a new note is not tracked.
+- [x] **P1** With Track Changes on, an inserted or pasted inline picture records an insertion and a
+      deleted one stays as a tracked deletion; dragging a picture records its deletion and its
+      insertion (`src/ui/src/docx/track-pictures.test.ts`). Word records a dragged picture as a move.
 - [x] **P1** Fields update as in Word: each shows its saved result until updated (F9 on the
       selection, right-click Update Field, Ctrl+A then F9, References > Update Fields), and PAGE,
       NUMPAGES and SECTIONPAGES (with `\*` number formats) follow the pagination in the body,
