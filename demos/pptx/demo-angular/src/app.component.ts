@@ -77,21 +77,6 @@ type DemoContent = Uint8Array | ArrayBuffer;
 	standalone: true,
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [PowerPointViewerComponent, DropzoneComponent],
-	styles: [
-		`
-			:host {
-				display: block;
-				height: 100dvh;
-				width: 100vw;
-				overflow: hidden;
-				font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-			}
-			.demo-viewer-host {
-				height: 100dvh;
-				width: 100vw;
-			}
-		`,
-	],
 	template: `
 		@if (content()) {
 			<main class="demo-viewer-host">

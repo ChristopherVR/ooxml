@@ -1,3 +1,5 @@
+import { writeFile } from 'node:fs/promises';
+
 /* oxlint-disable vitest/prefer-importing-vitest-globals -- Playwright spec, `test`/`expect` come from @playwright/test */
 /**
  * Choosing "Slide background fill" in the Fill section paints the shape with
@@ -9,6 +11,7 @@
  */
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { PresentationBuilder } from 'pptx-viewer-core';
 
 import { stageElements } from './support/context-menu';
 import { inspector, loadDeck, selectElement } from './support/deck';
@@ -54,4 +57,42 @@ test('a shape switched to the slide background fill paints it live', async ({ pa
 	// The stage published the slide background, and the shape paints it.
 	expect(paint.published).not.toBe('');
 	expect(paint.color).not.toBe('rgba(0, 0, 0, 0)');
+});
+
+test('keeps the slide in a short desktop viewport and reaches the shape Fill section', async ({
+	page,
+}, info) => {
+	await page.setViewportSize({ width: 1280, height: 720 });
+	const { handler, createSlide } = await PresentationBuilder.create();
+	const source = info.outputPath('short-desktop.pptx');
+	try {
+		const slides = Array.from({ length: 7 }, (_item, index) => {
+			const slide = createSlide('Blank')
+				.addShape('rect', {
+					x: 112,
+					y: 420,
+					width: 360,
+					height: 52,
+					fill: { type: 'solid', color: '#3355aa' },
+				})
+				.build();
+			const shape = slide.elements[0];
+			if (shape?.type !== 'shape') throw new Error('Expected an editable rectangle');
+			shape.text = `Viewport shape ${index + 1}`;
+			shape.textSegments = [{ text: shape.text }];
+			return slide;
+		});
+		await writeFile(source, await handler.save(slides));
+	} finally {
+		handler.dispose();
+	}
+	await loadDeck(page, source);
+	const shape = canvasShape(page, 'Viewport shape 1');
+	await expect(shape).toBeInViewport({ ratio: 1 });
+	await selectElement(page, shape);
+	const fill = await openFormatSection(page, 'fill');
+	const kind = fill.locator('[data-testid="fill-mode"]').first();
+	await chooseSelectValue(page, kind, 'background');
+	await expectSelectValue(kind, 'background');
+	await expect.poll(() => backgroundFillPaint(shape)).not.toBeNull();
 });

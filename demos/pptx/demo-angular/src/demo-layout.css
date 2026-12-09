@@ -1,0 +1,13 @@
+/* Keep the ordinary editor within the demo viewport, including under the dev server. */
+app-root:has(> app-dropzone, > .demo-viewer-host) {
+	display: block;
+	width: 100vw;
+	height: 100dvh;
+	overflow: hidden;
+	font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.demo-viewer-host {
+	width: 100%;
+	height: 100%;
+}

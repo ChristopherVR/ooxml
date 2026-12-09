@@ -16,6 +16,7 @@ import { i18nProviders } from './i18n';
 import { SameBrowserDemoComponent } from './same-browser-demo.component';
 
 import '../../shared/dropzone.css';
+import './demo-layout.css';
 
 if (!completeDemoSignInPopup()) {
 	enableDemoAddInPreferences(document.body);
