@@ -584,48 +584,88 @@ it.each(
 );
 
 it.each([
-	{ label: 'Updated manual', leading: 'Review: ', trailing: ' (external reference)' },
-	{ label: 'Reference', leading: 'Updated review: ', trailing: ' (external reference)' },
-	{ label: 'Reference', leading: 'Review: ', trailing: '' },
+	{
+		label: 'Updated manual',
+		leading: 'Review: ',
+		trailing: ' (external reference)',
+		stable: false,
+	},
+	{
+		label: 'Reference',
+		leading: 'Updated review: ',
+		trailing: ' (external reference)',
+		stable: false,
+	},
+	{ label: 'Reference', leading: 'Review: ', trailing: '', stable: false },
+	{ label: 'Reference', leading: 'Different memo: ', trailing: inlineFlanks[1], stable: true },
 ])(
 	'keeps an inherited link override with a less certain text match as revised: %j',
-	async ({ label, leading, trailing }) => {
+	async ({ label, leading, trailing, stable }) => {
 		const first = ['header', 'default', 1, 'Reference'] as const;
-		const before = await linkedStoryFixture(first, undefined, false, inlineFlanks);
+		const href = stable ? () => 'https://example.org/stable' : undefined;
+		const before = await linkedStoryFixture(
+			first,
+			undefined,
+			false,
+			inlineFlanks,
+			inlineFlanks,
+			href,
+		);
 		const revised = await linkedStoryFixture(
 			first,
 			['header', 'default', 2, label],
 			false,
 			inlineFlanks,
 			[leading, trailing],
+			href,
 		);
 		const result = await compareDocuments(before, revised, COMPARE_OPTIONS);
 		expect(result.notCompared).toContain('headersAndFooters');
 		const source = await JSZip.loadAsync(revised);
-		const expected = await source.file('word/header2.xml')?.async('string');
 		const actual = await JSZip.loadAsync(result.bytes);
-		expect(expected).toBeDefined();
-		expect(await actual.file('word/header2.xml')?.async('string')).toBe(expected);
+		for (const path of ['word/header2.xml', 'word/_rels/header2.xml.rels']) {
+			expect(await actual.file(path)!.async('string')).toBe(
+				await source.file(path)!.async('string'),
+			);
+		}
 	},
 );
 
+const bothStableFlanks = plainLinkEdits[2];
+const stableLinkEdits = [
+	{
+		side: 'leading',
+		flanks: [bothStableFlanks.flanks[0], bothStableFlanks.base[1]],
+		words: [bothStableFlanks.words[0]],
+	},
+	{
+		side: 'trailing',
+		flanks: [bothStableFlanks.base[0], bothStableFlanks.flanks[1]],
+		words: [bothStableFlanks.words[1]],
+	},
+	{ side: 'both', flanks: bothStableFlanks.flanks, words: bothStableFlanks.words },
+] as const;
+
 it.each(
-	(['header', 'footer'] as const).flatMap((kind) =>
-		[false, true].map((relink) => ({ kind, relink })),
+	stableLinkEdits.flatMap((edit) =>
+		(['header', 'footer'] as const).flatMap((kind) =>
+			[false, true].map((relink) => ({ edit, kind, relink })),
+		),
 	),
 )(
-	'keeps the link interactive while tracking nearby $kind text ($relink)',
-	async ({ kind, relink }) => {
+	'keeps the link interactive while tracking nearby $kind text ($edit.side, relink: $relink)',
+	async ({ edit, kind, relink }) => {
 		const first = [kind, 'default', 1, 'Reference'] as const;
 		const second = [kind, 'default', 2, 'Reference'] as const;
-		const { base, flanks, words } = plainLinkEdits[2];
+		const { base } = bothStableFlanks;
+		const { flanks, words } = edit;
 		const href = 'https://example.org/stable';
 		const linked = await linkedStoryFixture(first, undefined, false, base, base, () => href);
 		const explicit = await linkedStoryFixture(first, second, false, base, flanks, () => href);
 		const [before, after] = relink ? [explicit, linked] : [linked, explicit];
 		const result = await compareDocuments(before, after, COMPARE_OPTIONS);
 		expect(result.notCompared).not.toContain('headersAndFooters');
-		expect(result.summary).toMatchObject({ insertions: 2, deletions: 2 });
+		expect(result.summary).toMatchObject({ insertions: words.length, deletions: words.length });
 		const loaded = await loadDocx(result.bytes);
 		const slots = kind === 'header' ? 'headers' : 'footers';
 		const paragraph = loaded.model.sections?.[1]?.[slots]?.default?.blocks[0];
