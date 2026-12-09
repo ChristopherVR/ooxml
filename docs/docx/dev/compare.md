@@ -116,6 +116,8 @@ place and have unique, unchanged text outside the text box. Existing individuall
 
 Tracked page setup includes first-page and subsequent-page printer tray choices. Rejecting the
 change restores the original choices or removes an override if no tray was specified before.
+When both versions define a document grid, rejecting a change restores its earlier line and
+character spacing. An absent original grid is still reported as not compared.
 
 A single otherwise unchanged move to or from the final body paragraph keeps the separate
 tracked paragraph breaks that Word uses.

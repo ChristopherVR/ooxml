@@ -28,6 +28,7 @@ const WRITABLE = new Set([
 	'rtlGutter',
 	'columns',
 	'documentLineGrid',
+	'documentGrid',
 	'footnoteColumns',
 	'titlePage',
 	'verticalAlign',
