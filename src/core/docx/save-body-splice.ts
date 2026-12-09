@@ -15,6 +15,7 @@
  * root element, and a source the lightweight parser declines.
  */
 import { deepEqual } from './deep-equal';
+import { equivalentBlocks } from './equivalent-blocks';
 import { pageColorChanged } from './page-background';
 import { commentContinuations, continuationKey } from './comment-spans';
 import type { Block, DocumentModel } from './model';
@@ -51,7 +52,7 @@ export function changedBlocks(
 		const before = base.blocks[at]!;
 		if (block.id !== before.id || block.type !== before.type) return undefined;
 		const same =
-			deepEqual(block, before) &&
+			equivalentBlocks(block, before) &&
 			(block.type !== 'paragraph' ||
 				continuationKey(next.get(block.id)) === continuationKey(original.get(block.id)));
 		if (same) continue;
