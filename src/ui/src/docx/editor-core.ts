@@ -70,6 +70,7 @@ import type { MailMergeEmailProvider } from './mailings/email-provider';
 import { drawTab } from './draw-loader';
 import { insertPartsModule, signedDocumentModule } from './refresh-modules';
 import type { MailMergeDataSource } from 'ooxml-core/docx/mail-merge';
+import { syncForcedTrackingControls } from './forced-tracking';
 
 export type LoadedDocument = Awaited<ReturnType<typeof loadDocument>>;
 
@@ -637,7 +638,8 @@ export class EditorCore {
 			this.targetView() === this.view &&
 				this.canEditBody() &&
 				!this.collab.active &&
-				!this.model.protection?.enforced,
+				!this.model.protection?.enforced &&
+				!this.viewOptions.customization.forceTrackChanges,
 			this.pages.viewMode === 'print',
 		);
 		if (toolbar) syncDesignControls(this, toolbar);
@@ -661,6 +663,8 @@ export class EditorCore {
 		syncMailingsRibbon(this);
 		syncReferencesRibbon(this);
 		syncTableTab(this);
+		if (toolbar)
+			syncForcedTrackingControls(toolbar, this.viewOptions.customization.forceTrackChanges);
 		this.inserts.smartArt.sync();
 		this.inserts.equations.sync();
 		const target = this.targetView();
