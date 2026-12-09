@@ -36,7 +36,9 @@ export function addMonths(
 	ctx: CallContext,
 	endOfMonth: boolean,
 ): number {
-	const { year, month, day } = serialToYmd(serialArg(serial), ctx.date1904);
+	// EOMONTH rejects an invalid start in the workbook's date system before shifting.
+	const start = serialArg(serial, endOfMonth && ctx.date1904);
+	const { year, month, day } = serialToYmd(start, ctx.date1904);
 	const total = year * 12 + (month - 1) + Math.trunc(months);
 	const y = Math.floor(total / 12);
 	const m = (total % 12) + 1;
