@@ -230,6 +230,15 @@ describe('where the line gap goes (#382)', () => {
 		expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * (2789 - 492)) / 2048, 3);
 	});
 
+	it('gives MS Gothic the 1.3 em line Word does, not its 1 em glyph box (R-msgothic-ligne)', () => {
+		// 220 + 36 of 256 units in every table; Word adds 38 above and below (93.4 pt at 72 pt).
+		mockBrowser({ ...FACES, 'MS Gothic': { ascent: 1760, descent: 288, line: 2048 } });
+		const measurer = createCanvasMeasurer();
+		const font = { family: 'MS Gothic', sizePx };
+		expect(measurer.lineHeightOf(font)).toBeCloseTo((sizePx * 332) / 256, 2);
+		expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * 258) / 256, 2);
+	});
+
 	it('splits the typographic gap of a USE_TYPO_METRICS font above and below the text', () => {
 		mockBrowser();
 		const measurer = createCanvasMeasurer();
