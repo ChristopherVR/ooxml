@@ -118,7 +118,7 @@ export function placeFloatingTable(
 	table: LayoutTable & { floating: NonNullable<LayoutTable['floating']> },
 	measurer: TextMeasurer,
 	note: (message: string) => void,
-	pinnedY?: Map<string, { pageIndex: number; yPx: number }>,
+	pinnedY?: Map<string, { pageIndex: number; yPx: number; anchorPx?: number }>,
 	paginateRows?: PaginateFloatingRows,
 ): boolean {
 	if (!floatable(table)) {
@@ -207,15 +207,20 @@ export function placeFloatingTable(
 	const pinned = isNegativeParagraphAnchor ? pinnedY?.get(table.id) : undefined;
 	const pinnedTop = pinned?.pageIndex === cursor.page.index ? pinned.yPx : undefined;
 	// Keep the pin when this table wraps its own anchor. If an earlier table moved the text
-	// anchor below its frame, this table follows that moved anchor instead.
+	// anchor below its frame, this table follows that moved anchor instead. An anchor that was
+	// already below that table when the pin was taken was not moved by it: the frame overlapping
+	// the earlier table's bottom is where Word puts it (2486: the frame starts 1 pt inside the
+	// previous floating table and stays on its page).
 	const anchorTop = cursor.page.marginTopPx + cursor.y;
+	const pinnedAnchor = pinned?.anchorPx;
 	const wrappedBelowEarlierTable =
 		pinnedTop !== undefined &&
 		blockingTables(cursor.page, position.xPx, widthPx, false).some(
 			({ top, bottom }) =>
 				pinnedTop < bottom - 1e-6 &&
 				pinnedTop + heightPx > top + 1e-6 &&
-				anchorTop >= bottom - 1e-6,
+				anchorTop >= bottom - 1e-6 &&
+				!(pinnedAnchor !== undefined && pinnedAnchor >= bottom - 1e-6),
 		);
 	let topPx = wrappedBelowEarlierTable ? position.yPx : (pinnedTop ?? position.yPx);
 	let movedForFit = false;
@@ -286,9 +291,14 @@ export function placeFloatingTable(
 			isNegativeParagraphAnchor &&
 			(pinned?.pageIndex !== cursor.page.index || wrappedBelowEarlierTable)
 		) {
-			const blockers = blockingTables(cursor.page, position.xPx, widthPx, false);
+			// A pin may overlap the tables this one is allowed to overlap, as its placement does.
+			const blockers = blockingTables(cursor.page, position.xPx, widthPx, allowsOverlap);
 			if (nonOverlappingTop(blockers, topPx, heightPx) === topPx)
-				pinnedY?.set(table.id, { pageIndex: cursor.page.index, yPx: topPx });
+				pinnedY?.set(table.id, {
+					pageIndex: cursor.page.index,
+					yPx: topPx,
+					anchorPx: anchorTop,
+				});
 		}
 		note(FLOATING_TABLE_NOTE);
 		place(position.xPx, topPx, heightPx, rows);

@@ -83,7 +83,10 @@ function layoutDocumentWithAnchors(
 	// Share a per-call WeakMap paragraph cache across float-convergence passes so unaffected
 	// paragraphs (and table cells/footnotes) are measured once instead of up to 4 times.
 	const activeMeasurer = hasFloatsOrFrames ? withParagraphCache(measurer) : callMeasurer(measurer);
-	const pinnedFloatingTables = new Map<string, { pageIndex: number; yPx: number }>();
+	const pinnedFloatingTables = new Map<
+		string,
+		{ pageIndex: number; yPx: number; anchorPx?: number }
+	>();
 	let sectionEndPages: number[] = [];
 	let sectionNotes: string[][] = [];
 	let result = layoutSections(

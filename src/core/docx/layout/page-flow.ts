@@ -178,7 +178,7 @@ export function layoutSections(
 	prefixReuse?: SectionPrefixReuse,
 	outSectionEndPages?: number[],
 	outSectionNotes?: string[][],
-	pinnedFloatingTables?: Map<string, { pageIndex: number; yPx: number }>,
+	pinnedFloatingTables?: Map<string, { pageIndex: number; yPx: number; anchorPx?: number }>,
 ): LayoutResult {
 	const approximations = new Set<string>();
 	const pages: LayoutPageBox[] = [];

@@ -61,7 +61,7 @@ export function placeTable(
 	resolveFootnotes?: ReferenceFootnotes,
 	oversizedCantSplitRow: OversizedCantSplitRow = 'split',
 	keeps?: { followingHeight: () => number; precedingHeightPx?: number; releaseRowLinks?: boolean },
-	pinnedFloatingTables?: Map<string, { pageIndex: number; yPx: number }>,
+	pinnedFloatingTables?: Map<string, { pageIndex: number; yPx: number; anchorPx?: number }>,
 	exclusions?: (pageIndex: number) => readonly import('./wrap').Exclusion[] | undefined,
 ): boolean {
 	const firstCell = source.rows[0]?.cells[0];

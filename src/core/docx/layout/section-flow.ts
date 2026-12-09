@@ -72,7 +72,10 @@ export class SectionFlow {
 		storyMargins?: StoryMargins,
 		private readonly oversizedCantSplitRow: OversizedCantSplitRow = 'split',
 		footnoteArea?: FootnotePageArea,
-		private readonly pinnedFloatingTables?: Map<string, { pageIndex: number; yPx: number }>,
+		private readonly pinnedFloatingTables?: Map<
+			string,
+			{ pageIndex: number; yPx: number; anchorPx?: number }
+		>,
 	) {
 		const noteColumns =
 			section.footnoteColumns ??
