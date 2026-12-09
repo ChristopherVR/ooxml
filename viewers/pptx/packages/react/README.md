@@ -17,7 +17,7 @@ npm install pptx-react-viewer
 npm install react react-dom framer-motion lucide-react react-icons jspdf jszip fast-xml-parser i18next react-i18next
 ```
 
-The second line is the required peers: `react` and `react-dom` `^18.2.0 || ^19.0.0`, `framer-motion` 12, 13 or 14, `i18next` 26 or 27, `react-i18next` 17 or 18, `lucide-react` 1, `react-icons` 5, `jspdf` 4, `jszip` 3 and `fast-xml-parser` 5. The engine comes with it (`ooxml-core` and `ooxml-ui` are dependencies). Optional extras:
+The second line is the required peers: `react` and `react-dom` `^18.2.0 || ^19.0.0`, `framer-motion` 12, 13, 14 or 15, `i18next` 26 or 27, `react-i18next` 17 or 18, `lucide-react` 1, `react-icons` 5, `jspdf` 4, `jszip` 3 and `fast-xml-parser` 5. The engine comes with it (`ooxml-core` and `ooxml-ui` are dependencies). Optional extras:
 
 | For                                  | Add                                                                      |
 | ------------------------------------ | ------------------------------------------------------------------------ |

@@ -151,7 +151,7 @@ describe('react major compatibility', () => {
 		const declared = [...manifest.peerDependencies['framer-motion']!.matchAll(/\^(\d+)\./gu)].map(
 			(match) => match[1],
 		);
-		expect(declared).toStrictEqual(['12', '13', '14']);
+		expect(declared).toStrictEqual(['12', '13', '14', '15']);
 		expect(declared).toContain(installed.version.split('.')[0]);
 	});
 
