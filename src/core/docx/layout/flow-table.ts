@@ -47,14 +47,6 @@ export function tableKeepStartHeight(
 }
 import { drawingSizePage } from './float-relative-size';
 
-/**
- * Places a table row by row, splitting a row across a page/column boundary
- * unless it is `cantSplit`, and repeating `tblHeader` rows at the top of
- * every page/column fragment the table continues onto. Each fragment the
- * table touches becomes its own `LayoutTableBox` sharing the table's
- * `blockId`, since a single result box can only live in one column.
- * Returns whether an oversized keep chain should flow directly after the last row.
- */
 /** The previous pass put this float over an earlier in-flow table that cannot move below it. */
 function blocksEarlierTable(
 	cursor: PageCursor,
@@ -66,7 +58,8 @@ function blocksEarlierTable(
 	const floatBottom = float.yPx + float.heightPx;
 	return page.columns.some((column) =>
 		column.blocks.some((block) => {
-			if (block.kind !== 'table' || block.floating || block.blockId !== previousTableId) return false;
+			if (block.kind !== 'table' || block.floating || block.blockId !== previousTableId)
+				return false;
 			const top = page.marginTopPx + block.yPx;
 			const left = page.marginLeftPx + column.xPx + (block.xPx ?? 0);
 			if (
@@ -81,14 +74,19 @@ function blocksEarlierTable(
 					earlier.index < page.index &&
 					earlier.columns.some((col) => col.blocks.some((item) => item.blockId === block.blockId)),
 			);
-			return (
-				continued ||
-				floatBottom + block.heightPx > page.heightPx - page.marginBottomPx + 1e-6
-			);
+			return continued || floatBottom + block.heightPx > page.heightPx - page.marginBottomPx + 1e-6;
 		}),
 	);
 }
 
+/**
+ * Places a table row by row, splitting a row across a page/column boundary
+ * unless it is `cantSplit`, and repeating `tblHeader` rows at the top of
+ * every page/column fragment the table continues onto. Each fragment the
+ * table touches becomes its own `LayoutTableBox` sharing the table's
+ * `blockId`, since a single result box can only live in one column.
+ * Returns whether an oversized keep chain should flow directly after the last row.
+ */
 export function placeTable(
 	cursor: PageCursor,
 	source: LayoutTable,
@@ -247,23 +245,17 @@ export function placeTable(
 			'Ordinary table border occupancy remains approximate for missing edges, non-solid or conflicting shared borders and changing row grids.',
 		);
 
-	// Word moves an in-flow table below an overlapping text frame or wrapped picture (3266: a
-	// header logo, wrapTight, reaches 17 pt into the body; Word starts the full-width table under
-	// it, at 87.5 pt for a logo box ending at 89 pt and an unedited polygon ending at 87.2 pt), a
-	// picture with an authored polygon below that polygon, as its text does. It can place the
-	// table beside a floating table when there is enough room (#595).
-	// The fragments a table continues with on later pages clear that page's wrapped objects too
-	// (3266 p. 2: the header logo again; Word starts the continued table under it, 15.5 pt lower).
-	// The floating table that follows in the flow, anchored lower on this page, also pushes the whole
-	// table below it when the table's rows would reach it and it fits there (M-126: page-anchored w:tblpY under a full-page
-	// form; probes R-flottant-page-haut-2/-3: Word starts the table under the float, or sends the float
-	// and its anchor to the next page when the table no longer fits).
 	// Rows share their inner borders, as groupHeight counts them.
 	let rowLayouts: RowLayout[] | undefined;
 	const tableRows = () =>
 		(rowLayouts ??= table.rows.map((row) =>
 			layoutRow(row, cursor.columnWidthPx, measurer, () => {}),
 		));
+	// The floating table that follows in the flow, anchored lower on this page, also pushes the
+	// whole table below it when the table's rows would reach it and it fits there (M-126:
+	// page-anchored w:tblpY under a full-page form; probes R-flottant-page-haut-2/-3: Word starts the
+	// table under the float, or sends the float and its anchor to the next page when the table no
+	// longer fits).
 	const rowsReach = (gapPx: number) => {
 		const rows = tableRows();
 		for (let count = 1; count <= rows.length; count++)
@@ -273,6 +265,13 @@ export function placeTable(
 	const fitsBelow = (bottomPx: number) =>
 		bottomPx - cursor.page.marginTopPx + groupHeight(tableRows()) <=
 		cursor.y + cursor.remainingHeightPx() + 1e-6;
+	// Word moves an in-flow table below an overlapping text frame or wrapped picture (3266: a
+	// header logo, wrapTight, reaches 17 pt into the body; Word starts the full-width table under
+	// it, at 87.5 pt for a logo box ending at 89 pt and an unedited polygon ending at 87.2 pt), a
+	// picture with an authored polygon below that polygon, as its text does. It can place the
+	// table beside a floating table when there is enough room (#595).
+	// The fragments a table continues with on later pages clear that page's wrapped objects too
+	// (3266 p. 2: the header logo again; Word starts the continued table under it, 15.5 pt lower).
 	const moveBelowWrappedObjects = (wholeTable = false) => {
 		const pageExclusions = exclusions?.(cursor.page.index);
 		if (!table.floating && pageExclusions?.length) {

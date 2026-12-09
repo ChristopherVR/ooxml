@@ -14,12 +14,21 @@ const page = {
 	marginBottomPx: 100,
 	marginLeftPx: 100,
 };
-const paragraph = (id: string, text: string): LayoutParagraph => ({ kind: 'paragraph', id, runs: [{ text }] });
+const paragraph = (id: string, text: string): LayoutParagraph => ({
+	kind: 'paragraph',
+	id,
+	runs: [{ text }],
+});
 const rows = (prefix: string, count: number) =>
 	Array.from({ length: count }, (_, index) => ({
 		cells: [{ paragraphs: [paragraph(`${prefix}${index}`, 'row')], widthPx: 600 }],
 	}));
-const inFlow = (count: number): LayoutTable => ({ kind: 'table', id: 'form', widthPx: 600, rows: rows('r', count) });
+const inFlow = (count: number): LayoutTable => ({
+	kind: 'table',
+	id: 'form',
+	widthPx: 600,
+	rows: rows('r', count),
+});
 const float: LayoutTable = {
 	kind: 'table',
 	id: 'float',
@@ -41,7 +50,14 @@ const find = (pages: LayoutPageBox[], id: string) =>
 	);
 const layout = (count: number) =>
 	layoutDocument(
-		{ sections: [{ page, blocks: [paragraph('title', 'title'), inFlow(count), float, paragraph('anchor', '')] }] },
+		{
+			sections: [
+				{
+					page,
+					blocks: [paragraph('title', 'title'), inFlow(count), float, paragraph('anchor', '')],
+				},
+			],
+		},
 		measurer,
 	).pages;
 
