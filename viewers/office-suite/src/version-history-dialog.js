@@ -25,14 +25,24 @@ export async function openVersionHistory({ id, store, sessions, refresh, version
 					)
 					.join('')}</ol>`
 			: '<p class="version-empty">No earlier versions yet. One is kept each time this file is saved or changed by the assistant.</p>');
-	const downloadAlert = document.createElement('div');
-	downloadAlert.setAttribute('role', 'alert');
-	content.prepend(downloadAlert);
+	const actionAlert = document.createElement('div');
+	actionAlert.setAttribute('role', 'alert');
+	content.prepend(actionAlert);
 	const showing = () => $('dialog').open && content.isConnected;
-	function requireVersion(version) {
-		if (version) return version;
+	async function readVersion(id, action) {
+		actionAlert.textContent = '';
+		let selected;
+		try {
+			selected = await versions.get(id);
+		} catch {
+			if (showing())
+				actionAlert.textContent = `Office could not read this version on this device. Try ${action} again.`;
+			return;
+		}
+		if (!showing()) return;
+		if (selected) return selected;
 		// Another tab can prune the version while this history dialog is open.
-		if (showing()) $('dialog').close();
+		$('dialog').close();
 		throw new Error(
 			'This version is no longer available. Open Version history again to refresh the list.',
 		);
@@ -42,18 +52,8 @@ export async function openVersionHistory({ id, store, sessions, refresh, version
 		if (downloading) return;
 		downloading = true;
 		try {
-			downloadAlert.textContent = '';
-			let selected;
-			try {
-				selected = await versions.get(id);
-			} catch {
-				if (showing())
-					downloadAlert.textContent =
-						'Office could not read this version on this device. Try Download again.';
-				return;
-			}
-			if (!showing()) return;
-			const v = requireVersion(selected);
+			const v = await readVersion(id, 'Download');
+			if (!v) return;
 			try {
 				download({
 					name: v.name.replace(/(\.\w+)$/u, ` (${when(v.modified).replace(/[/:]/gu, '-')})$1`),
@@ -61,7 +61,7 @@ export async function openVersionHistory({ id, store, sessions, refresh, version
 				});
 			} catch (error) {
 				if (error?.name !== 'AbortError' && showing())
-					downloadAlert.textContent =
+					actionAlert.textContent =
 						'The browser could not start downloading this version. Try Download again.';
 			}
 		} finally {
@@ -74,7 +74,8 @@ export async function openVersionHistory({ id, store, sessions, refresh, version
 		if (save) task(() => downloadVersion(save));
 		if (restore)
 			task(async () => {
-				const v = requireVersion(await versions.get(restore));
+				const v = await readVersion(restore, 'Restore');
+				if (!v) return;
 				const current = await sessions.save(id);
 				const next = {
 					...current,

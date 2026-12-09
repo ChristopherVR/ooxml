@@ -376,6 +376,54 @@ test('Version history explains an interrupted version read and downloads only on
 	expect(downloads).toEqual([file.suggestedFilename()]);
 });
 
+test('Version history explains an interrupted restore read and restores only when retried', async ({
+	page,
+}) => {
+	await openDocument(page, 'docx');
+	const editable = page.locator('docx-editor .ProseMirror').first();
+	await editable.focus();
+	await page.keyboard.press('Control+End');
+	await page.keyboard.type(' Current version stays open.');
+	await page.keyboard.press('Control+s');
+	await expect(page.locator('footer.statusbar #status')).toHaveText('Saved to this device');
+
+	const openHistory = async () => {
+		await page.locator('#actions-more').click();
+		await page.getByRole('menuitem', { name: 'Versions', exact: true }).click();
+	};
+	await openHistory();
+	const history = page.getByRole('dialog', { name: 'Version history' });
+	const restore = history.getByRole('button', { name: 'Restore', exact: true });
+	await expect(restore).toBeVisible();
+	await page.evaluate(() => {
+		const get = IDBObjectStore.prototype.get;
+		IDBObjectStore.prototype.get = function (key) {
+			const request = get.call(this, key);
+			if (this.name === 'versions' && this.transaction.mode === 'readonly') {
+				IDBObjectStore.prototype.get = get;
+				this.transaction.abort();
+			}
+			return request;
+		};
+	});
+
+	await restore.click();
+	await expect(history.getByRole('alert')).toHaveText(
+		'Office could not read this version on this device. Try Restore again.',
+	);
+	await expect(restore).toBeFocused();
+	await expect(editable).toContainText('Current version stays open.');
+	await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
+
+	await restore.click();
+	await expect(history).toBeHidden();
+	await expect(editable).toContainText('Annual report');
+	await expect(editable).not.toContainText('Current version stays open.');
+	await openHistory();
+	await expect(history).toContainText('Replaced by: Restored an earlier version');
+	await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
+});
+
 test.describe('version history dialog loading', () => {
 	test.use({ serviceWorkers: 'block' });
 
