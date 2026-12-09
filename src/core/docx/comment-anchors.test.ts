@@ -89,6 +89,22 @@ describe('comment anchors at character precision', () => {
 		);
 	});
 
+	it('edits a paragraph whose comment reference run holds a cached page break', async () => {
+		// Word leaves its pagination cache in whichever run starts a page, the reference's too.
+		const reference = '<w:r><w:lastRenderedPageBreak/><w:commentReference w:id="0"/></w:r>';
+		const loaded = await loadDocx(
+			await docx(`<w:p>${start(0)}${run('Hello')}<w:commentRangeEnd w:id="0"/>${reference}</w:p>`),
+		);
+		expect(shape(loaded.model.blocks)).toEqual(['Hello[0]']);
+		const xml = await bodyXml(await loaded.save(upper(loaded.model)));
+		expect(xml).toBe(
+			`<w:p>${start(0)}${run('HELLO')}<w:commentRangeEnd w:id="0"/>${reference}</w:p>`.replace(
+				/ xml:space="preserve"/g,
+				'',
+			),
+		);
+	});
+
 	it('keeps a comment in an empty paragraph when text is typed into it', async () => {
 		const loaded = await loadDocx(await docx(`<w:p>${start(0)}${end(0)}</w:p>`));
 		expect(shape(loaded.model.blocks)).toEqual(['[0]']);
