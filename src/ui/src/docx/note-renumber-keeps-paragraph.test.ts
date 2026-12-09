@@ -47,7 +47,7 @@ async function file(body: string): Promise<Uint8Array> {
 	);
 	zip.file(
 		'word/footnotes.xml',
-		`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:footnotes xmlns:w="${W}"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="1"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> Note one.</w:t></w:r></w:p></w:footnote></w:footnotes>`,
+		`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:footnotes xmlns:w="${W}"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="1"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> Note one.</w:t></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> Note two.</w:t></w:r></w:p></w:footnote></w:footnotes>`,
 	);
 	return zip.generateAsync({ type: 'uint8array' });
 }
@@ -88,3 +88,32 @@ for (const tracked of [false, true])
 			.async('string');
 		expect(doc).toContain(LATER);
 	});
+
+it('keeps a paragraph whose note a deleted note renumbers as it was, the deletion rejected', async () => {
+	// 3017: deleting an earlier note reference with tracking rebuilt the later paragraphs unchanged;
+	// read as edited, the one the editor does not hold exactly was written again after Reject All.
+	const first =
+		'<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="2"/></w:r>';
+	const body = `<w:p><w:r><w:t>First paragraph here.</w:t></w:r>${first}</w:p>${LATER}`;
+	const editor = document.createElement('docx-editor') as DocxEditorElement;
+	editor.reviewAuthor = 'Ann';
+	editor.customization = { forceTrackChanges: { restoreOnSave: true } };
+	document.body.append(editor);
+	await editor.load(await file(body));
+	const view = (editor as unknown as { view: EditorView }).view;
+	let at = -1;
+	view.state.doc.descendants((node, pos) => {
+		if (at < 0 && node.type.name === 'noteReference') at = pos;
+		return at < 0;
+	});
+	view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at, at + 1)));
+	view.dispatch(view.state.tr.deleteSelection());
+	view.dispatch(closeHistory(view.state.tr));
+	rejectAllChanges(view, { authors: ['Ann'] });
+	const doc = await (
+		await JSZip.loadAsync(await editor.saveBytes())
+	)
+		.file('word/document.xml')!
+		.async('string');
+	expect(doc).toContain(LATER);
+});

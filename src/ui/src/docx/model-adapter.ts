@@ -180,14 +180,14 @@ function withDocumentInformation<T extends Partial<DocumentModel>>(
 }
 
 /**
- * Whether a paragraph differs from its previous editor node only by the numbers its note
+ * Whether a paragraph is its previous editor node again (an edit, such as a tracked deletion, can
+ * rebuild a paragraph it does not change), or differs from it only by the numbers its note
  * references show. Word renumbers notes after every insertion or deletion; the numbers are not in
  * the file (only the note ids are), so the paragraph keeps its model, and with it its source.
  */
 function onlyNoteNumbersDiffer(node: ProseMirrorNode, previous: ProseMirrorNode): boolean {
 	if (node === previous) return true;
 	if (!node.sameMarkup(previous) || node.childCount !== previous.childCount) return false;
-	let noteChanged = false;
 	for (let i = 0; i < node.childCount; i++) {
 		const child = node.child(i),
 			before = previous.child(i);
@@ -202,9 +202,8 @@ function onlyNoteNumbersDiffer(node: ProseMirrorNode, previous: ProseMirrorNode)
 			)
 		)
 			return false;
-		noteChanged = true;
 	}
-	return noteChanged;
+	return true;
 }
 
 function convertParagraphNode(
