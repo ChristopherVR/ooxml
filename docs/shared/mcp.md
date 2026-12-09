@@ -26,7 +26,9 @@ assistant drive the open editor").
 
 `ooxml-core/automation/node` adds the local filesystem: `runAutomationFileTool(files, tool,
 params)` runs a tool on a file confined to a root (reads never write, creates never overwrite,
-edits replace the source atomically unless `outputPath` is given), and
+edits replace the source atomically unless `outputPath` is given; a Word tool also takes a `.dotx`
+template, read as the new document it makes, and an edit writes that document to `outputPath`, a
+new `.docx`, leaving the template unchanged), and
 `registerAutomationTools(server, tools, { rootDir })` registers a list on an MCP SDK server with
 `filePath` (and `outputPath` for edits), the read-only and destructive hints, JSON text results
 and tool errors. Core types that server structurally and never imports the MCP SDK at runtime.

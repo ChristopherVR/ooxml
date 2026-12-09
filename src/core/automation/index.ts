@@ -1,5 +1,6 @@
 export * from './docx';
 export * from './docx-forms';
+export * from './docx-template';
 export * from './xlsx';
 export {
 	applyXlsxEdits,

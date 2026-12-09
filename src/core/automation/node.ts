@@ -1,8 +1,9 @@
 import { link, open, realpath, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, parse, relative, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { docxFromTemplate } from './docx-template';
 import { isUnsafePathSegment, pathSegments } from './node-paths';
-import type { AutomationTool } from './tools/types';
+import type { AutomationEditTool, AutomationTool } from './tools/types';
 
 const OUTSIDE_ROOT = 'Path is outside the configured root';
 
@@ -240,24 +241,59 @@ type FileOperations = ReturnType<typeof createFileOperations>;
 /** What `runAutomationFileTool` takes: the tool's own parameters plus where the file is. */
 export interface FileToolParams extends Record<string, unknown> {
 	filePath: string;
-	/** Edit tools only: save to this path instead of replacing the source. */
+	/**
+	 * Edit tools only: save to this path instead of replacing the source. Required for a Word
+	 * template, whose edits go to a new `.docx`.
+	 */
 	outputPath?: string;
 }
 
 /**
  * Runs a headless tool against a file under the root: reads never write, creates never
- * overwrite, and edits replace the source atomically unless `outputPath` is given.
+ * overwrite, and edits replace the source atomically unless `outputPath` is given. A Word tool
+ * also takes a template (`.dotx`), read as the new document it makes; an edit writes that
+ * document to `outputPath`, a new `.docx`, and the template never changes.
  */
 export async function runAutomationFileTool(
 	files: FileOperations,
 	tool: AutomationTool,
 	{ filePath, outputPath, ...params }: FileToolParams,
 ): Promise<unknown> {
+	const template = tool.format === 'docx' && extname(filePath).toLowerCase() === TEMPLATE;
 	if (tool.kind === 'read')
-		return files.inspect(filePath, tool.extensions, (bytes) => tool.run(bytes, params));
+		return template
+			? files.inspect(filePath, [TEMPLATE], async (bytes) =>
+					tool.run(await docxFromTemplate(bytes), params),
+				)
+			: files.inspect(filePath, tool.extensions, (bytes) => tool.run(bytes, params));
 	if (tool.kind === 'create')
 		return files.create(filePath, tool.extensions, () => tool.run(params));
+	if (template) return editTemplate(files, tool, filePath, outputPath, params);
 	return files.edit(filePath, tool.extensions, (bytes) => tool.run(bytes, params), outputPath);
+}
+
+const TEMPLATE = '.dotx';
+
+/** Writes the document a Word template makes, edited by `tool`, to a new file at `outputPath`. */
+async function editTemplate(
+	files: FileOperations,
+	tool: AutomationEditTool,
+	filePath: string,
+	outputPath: string | undefined,
+	params: Record<string, unknown>,
+) {
+	if (!outputPath)
+		throw new Error('A template is never changed: give an outputPath for the new .docx');
+	let report = {};
+	const saved = await files.create(outputPath, tool.extensions, () =>
+		files.inspect(filePath, [TEMPLATE], async (bytes) => {
+			const document = await docxFromTemplate(bytes);
+			const { bytes: edited, ...result } = await tool.run(document, params);
+			report = result;
+			return edited ?? document;
+		}),
+	);
+	return { ...report, ...saved };
 }
 
 /**
@@ -285,6 +321,10 @@ const NOTES = {
 	edit: ' Without outputPath the source is updated.',
 };
 
+/** Added to Word read and edit tools. */
+const TEMPLATE_NOTE =
+	' A .dotx template is read as the new document it makes; an edit writes that document to outputPath, a new .docx, and leaves the template unchanged.';
+
 /**
  * Registers headless tools on an MCP server as file tools confined to `rootDir`: each gains a
  * `filePath` (and, for edits, `outputPath`), returns its result as JSON text and reports a
@@ -299,7 +339,10 @@ export function registerAutomationTools(
 	for (const tool of tools) {
 		const readOnly = tool.kind === 'read';
 		const config: ToolConfig = {
-			description: tool.description + NOTES[tool.kind],
+			description:
+				tool.description +
+				NOTES[tool.kind] +
+				(tool.format === 'docx' && tool.kind !== 'create' ? TEMPLATE_NOTE : ''),
 			inputSchema: tool.fileInput,
 			annotations: { readOnlyHint: readOnly, destructiveHint: !readOnly, openWorldHint: false },
 			_meta: { schemaVersion: tool.version },

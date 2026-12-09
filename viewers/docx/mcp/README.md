@@ -54,7 +54,7 @@ The combined [`ooxml-mcp`](https://www.npmjs.com/package/ooxml-mcp) server calls
 | Edit   | `docx_suggest_run_text` | Proposes new text for runs as tracked changes (with an optional `author`), which the user accepts or rejects in Word.                            |
 | Edit   | `docx_fill_form_fields` | Fills form fields by id: text, a checkbox, a choice or a `YYYY-MM-DD` date. If any value is refused nothing is written, unless `partial` is set. |
 
-Every tool takes a `filePath` under the root; edit tools also take an optional `outputPath`. The tools, their schemas and their bounds are `docxTools` in `ooxml-core/automation`, shared with the Office suite's assistant and any host backend, and their schemas are versioned (see [MCP tools](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md) and the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md#mcp-schema-versioning)).
+Every tool takes a `filePath` under the root; edit tools also take an optional `outputPath`. A `.dotx` template is accepted too, read as the new document it makes; an edit to it writes that document to `outputPath`, which is then required and must be a new `.docx`, and the template never changes. The tools, their schemas and their bounds are `docxTools` in `ooxml-core/automation`, shared with the Office suite's assistant and any host backend, and their schemas are versioned (see [MCP tools](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md) and the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md#mcp-schema-versioning)).
 
 ## Safety and limits
 
