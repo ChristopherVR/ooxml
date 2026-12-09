@@ -321,9 +321,15 @@ export function layoutRow(
 		};
 	});
 	// The text of a vertically merged cell is sized with the rows it spans, not with its first row.
+	// The cells a merge continues into do not size their row either (M-131: an empty 11 pt
+	// paragraph with 8 pt after left in a continued cell; Word's row holds only its other cell).
 	const content = Math.max(
 		0,
-		...laidOut.map((cell, index) => ((row.cells[index]?.rowSpan ?? 1) > 1 ? 0 : cell.heightPx)),
+		...laidOut.map((cell, index) =>
+			(row.cells[index]?.rowSpan ?? 1) > 1 || row.cells[index]?.verticalMerge === 'continue'
+				? 0
+				: cell.heightPx,
+		),
 	);
 	// Word reserves the row's largest cell margins and its widest top edge around the minimum.
 	const ownMinimumHeightPx = rowMinHeight
