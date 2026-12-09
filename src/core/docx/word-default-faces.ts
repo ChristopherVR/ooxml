@@ -27,13 +27,42 @@ const key = (family: string) =>
 		.replace(/^['"]|['"]$/g, '')
 		.toLowerCase();
 
+// A LibreOffice fallback list saved as one Latin family name ("Univers;Arial"): Word does not fall
+// back to the second font, it looks the whole name up and finds only the fonts its own table
+// aliases by their first name; any other name is a font it neither has nor knows. Word 16
+// (R-police-pv): "Univers;Arial", "Tahoma;Arial", "Verdana;Arial", "Gill Sans;Arial" -> Cambria
+// (2454); "Helvetica;Arial", "Liberation Sans;Arial", "Arial;Univers" -> Arial; "CG Times;Times
+// New Roman" -> Times New Roman; "Lucida Grande;Arial" -> Segoe UI; "Futura;Arial" -> Century Gothic.
+const ARIAL = ['Arial', 'Liberation Sans', 'Arimo'];
+const TIMES = ['Times New Roman', 'Liberation Serif', 'Tinos'];
+const SEMICOLON_ALIASES: Record<string, readonly string[]> = {
+	arial: ARIAL,
+	helvetica: ARIAL,
+	'liberation sans': ARIAL,
+	'liberation serif': TIMES,
+	'cg times': TIMES,
+	'lucida grande': ['Segoe UI', 'Selawik'],
+	futura: ['Century Gothic', 'URW Gothic'],
+};
+const LATIN_NAME = /^[\p{Script=Latin}\p{Script=Common}]+$/u;
+const isLatinList = (name: string) => name.includes(';') && LATIN_NAME.test(name);
+
+/** The faces Word draws a Latin `A;B` family name with when its table aliases `A`, else `undefined`. */
+const semicolonAlias = (names: readonly string[]) => {
+	const name = names[0];
+	if (!name || !isLatinList(name)) return undefined;
+	const first = key(name.split(';')[0]!);
+	return Object.hasOwn(SEMICOLON_ALIASES, first) ? SEMICOLON_ALIASES[first] : undefined;
+};
+
 /** The lower-case names a family lists, and its font table alternate. */
 export function familyKeys(family: string, fallback?: FontFallback): string[] {
 	const names = family
 		.split(',')
 		.flatMap((name) => {
 			// LibreOffice can save a localized East Asian family and its English alias together.
-			return name.includes(';') ? [name, ...name.split(';')] : [name];
+			// A Latin list is one name to Word (see SEMICOLON_ALIASES).
+			return name.includes(';') && !isLatinList(name) ? [name, ...name.split(';')] : [name];
 		})
 		.map(key)
 		.filter(Boolean);
@@ -54,8 +83,11 @@ export const wordSymbolFace = (names: readonly string[], fallback?: FontFallback
 		? wordSymbolSubstitute(fallback.panose, fallback.familyClass)
 		: undefined;
 
-/** Word's default faces for a font it neither has nor knows (`names`), else `undefined`. */
+/** Word's default faces for a font it neither has nor knows (`names`), the faces a Latin `A;B` name
+ * aliases, else `undefined`. */
 export function wordDefaultFaces(names: readonly string[], fallback?: FontFallback) {
+	const alias = semicolonAlias(names);
+	if (alias) return alias;
 	if (names.some(knownToWord) || wordSymbolFace(names, fallback)) return undefined;
 	if (fallback?.symbol) return WORD_DEFAULT_SANS;
 	return !fallback || fallback.familyClass === 'roman' ? WORD_DEFAULT_SERIF : WORD_DEFAULT_SANS;
