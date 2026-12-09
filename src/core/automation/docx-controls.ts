@@ -3,6 +3,7 @@ import {
 	type ContentControl,
 	type ContentControlLock,
 } from '../docx/content-control-model';
+import { chainOf } from '../docx/content-controls/chains';
 import type { Block, Paragraph, TextRun } from '../docx/model';
 import { loadDocx } from '../docx/parse';
 import { docxParagraphs } from './docx';
@@ -13,8 +14,8 @@ const inField = (run: TextRun): boolean =>
 	Boolean(run.field || run.fieldChar || run.formField) || run.fieldCode !== undefined;
 
 /**
- * Saving writes a run in one wrapper only (its content control, else its hyperlink, else its
- * simple field), so a control is never added to a run that already has one.
+ * The tool adds a control only around runs in no wrapper yet: no content control (around it or
+ * its own), no hyperlink.
  */
 const wrapped = (run: TextRun): boolean =>
 	Boolean(run.link || run.contentControl || run.outerContentControls?.length);
@@ -73,8 +74,8 @@ function blockParagraphs(body: readonly Block[], wrap: DocxControlWrap): Paragra
 
 /**
  * Wraps runs of a paragraph (`inline`) or consecutive body paragraphs (`block`) in a new content
- * control and returns its id. Inline controls do not nest (saving writes only a run's own control)
- * and never hold a field, a hyperlink or a tracked change; a block control is rich text.
+ * control and returns its id. A new inline control goes only around runs in no control or
+ * hyperlink yet and never holds a field or a tracked change; a block control is rich text.
  */
 export async function wrapDocxContentControl(bytes: Uint8Array, wrap: DocxControlWrap) {
 	const { level, kind = 'richText', items, dateFormat } = wrap;
@@ -156,9 +157,6 @@ function eachHolder(blocks: readonly Block[], visit: (holder: Holder) => void): 
 			}
 	}
 }
-
-const chainOf = (holder: Holder): ContentControl[] =>
-	holder.contentControl ? [...(holder.outerContentControls ?? []), holder.contentControl] : [];
 
 /**
  * The body control `ref` names: `control:<id>` or `tag:<tag>` as `docx_list_form_fields` gives

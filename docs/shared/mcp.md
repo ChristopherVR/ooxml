@@ -70,9 +70,8 @@ is a visible diff. See [stability.md](../project/stability.md).
   `docx_wrap_content_control` (a new rich text, plain text, checkbox, list or date control around
   runs of a paragraph, or a rich text control around consecutive body paragraphs, with its tag,
   title, lock and items), `docx_unwrap_content_control` (removes a control, keeping its content)
-  and `docx_set_content_control_properties` (tag, title, lock, list items, date format). Inline
-  controls do not nest: saving writes a run's own control only, so runs already in a control, a
-  hyperlink or a field are refused. Paragraph ids are positions: after an insertion or a
+  and `docx_set_content_control_properties` (tag, title, lock, list items, date format). The wrap
+  tool refuses runs already in a control, a hyperlink or a field. Paragraph ids are positions: after an insertion or a
   deletion, the ids that follow change.
 - Excel, reads first and every read bounded: `xlsx_inspect` (sheets and their sizes; start here),
   `xlsx_read_range` (at most 10,000 cells), `xlsx_read_filled_cells` (one sheet or all, at most
