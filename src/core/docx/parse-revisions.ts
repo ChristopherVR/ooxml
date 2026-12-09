@@ -54,14 +54,21 @@ function trackMoveRange(item: XmlElement, moves: OpenMoves): boolean {
 	return true;
 }
 
-/** A `w:r` whose only content is a `w:commentReference`: a comment anchor, not document text. */
+/**
+ * A `w:r` whose only content is a `w:commentReference`: a comment anchor, not document text. A
+ * comment's own mark (`w:annotationRef`) that came into the body with the comment's pasted text
+ * shows nothing there in Word, so it is carried the same way.
+ */
 export function isCommentReferenceRun(run: XmlElement): boolean {
 	// Word's pagination cache (`w:lastRenderedPageBreak`) may sit in the reference run too.
 	const content = Array.from(run.childNodes).filter(
 		(child): child is XmlElement =>
 			isElement(child) && !named(child, 'rPr') && !isCachedPageBreak(child),
 	);
-	return content.length > 0 && content.every((child) => named(child, 'commentReference'));
+	return (
+		content.length > 0 &&
+		content.every((child) => named(child, 'commentReference') || named(child, 'annotationRef'))
+	);
 }
 
 function revisionFrom(node: XmlElement, kind: Revision['kind']): Revision {

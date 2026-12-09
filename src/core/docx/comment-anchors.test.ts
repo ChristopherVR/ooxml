@@ -105,6 +105,23 @@ describe('comment anchors at character precision', () => {
 		);
 	});
 
+	it('edits a paragraph holding a comment mark pasted with comment text (Institut Pasteur)', async () => {
+		// Word shows nothing for a `w:annotationRef` outside a comment; it stays where it was. Its run
+		// properties go, as a carried `w:commentReference` run's already do on main.
+		const mark = '<w:r><w:rPr><w:rStyle w:val="CommentReference"/></w:rPr><w:annotationRef/></w:r>';
+		const loaded = await loadDocx(
+			await docx(`<w:p>${run('entity in ')}${mark}${run('question')}</w:p>`),
+		);
+		expect(shape(loaded.model.blocks)).toEqual(['entity in |question']);
+		const xml = await bodyXml(await loaded.save(upper(loaded.model)));
+		expect(xml).toBe(
+			`<w:p>${run('ENTITY IN ')}<w:r><w:annotationRef/></w:r>${run('QUESTION')}</w:p>`.replace(
+				/ xml:space="preserve"/g,
+				'',
+			),
+		);
+	});
+
 	it('keeps a comment in an empty paragraph when text is typed into it', async () => {
 		const loaded = await loadDocx(await docx(`<w:p>${start(0)}${end(0)}</w:p>`));
 		expect(shape(loaded.model.blocks)).toEqual(['[0]']);
