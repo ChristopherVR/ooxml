@@ -59,6 +59,7 @@ interface SettingsInfo extends CompatibilitySettings {
 	mathDisplayAlignment?: MathDisplayAlignment | false;
 	footnoteNumFmt?: StNumberFormat;
 	endnoteNumFmt?: StNumberFormat;
+	endnotePosition?: 'sectEnd' | 'docEnd';
 }
 function parseSettingsFromRoot(root: XmlElement | null | undefined): SettingsInfo {
 	if (!root) return { evenAndOddHeaders: false, autoHyphenation: false };
@@ -72,6 +73,9 @@ function parseSettingsFromRoot(root: XmlElement | null | undefined): SettingsInf
 		getW(first(first(root, 'endnotePr'), 'numFmt'), 'val'),
 		'w:endnotePr/w:numFmt',
 	);
+	const endnotePos = getW(first(first(root, 'endnotePr'), 'pos'), 'val');
+	const endnotePosition =
+		endnotePos === 'sectEnd' || endnotePos === 'docEnd' ? endnotePos : undefined;
 	const kinsoku = parseKinsokuSettings(root);
 	const characterSpacingControl = readPunctuationCompression(root);
 	const mathDisplayAlignment = readMathDisplayAlignment(root);
@@ -93,6 +97,7 @@ function parseSettingsFromRoot(root: XmlElement | null | undefined): SettingsInf
 		...(doNotHyphenateCaps ? { doNotHyphenateCaps: true } : {}),
 		...(footnoteNumFmt ? { footnoteNumFmt } : {}),
 		...(endnoteNumFmt ? { endnoteNumFmt } : {}),
+		...(endnotePosition ? { endnotePosition } : {}),
 	};
 }
 
@@ -141,6 +146,7 @@ export interface DocumentPartsResult extends CompatibilitySettings {
 	characterSpacingControl?: PunctuationCompression;
 	footnoteNumFmt?: StNumberFormat;
 	endnoteNumFmt?: StNumberFormat;
+	endnotePosition?: 'sectEnd' | 'docEnd';
 	evenAndOddHeaders?: boolean;
 	gutterAtTop?: boolean;
 	autoHyphenation?: boolean;
@@ -290,6 +296,7 @@ export async function parseDocumentParts(
 		...(endnotes ? { endnotes } : {}),
 		...(settings.footnoteNumFmt ? { footnoteNumFmt: settings.footnoteNumFmt } : {}),
 		...(settings.endnoteNumFmt ? { endnoteNumFmt: settings.endnoteNumFmt } : {}),
+		...(settings.endnotePosition ? { endnotePosition: settings.endnotePosition } : {}),
 		...(settings.evenAndOddHeaders ? { evenAndOddHeaders: true } : {}),
 		...(settings.balanceSingleByteDoubleByteWidth
 			? { balanceSingleByteDoubleByteWidth: true }

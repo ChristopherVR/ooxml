@@ -195,6 +195,11 @@ function parseOneSection(section: XmlElement, endsAtBlockId: string): RawSection
 	const formatRevision = sectionFormatRevision(section);
 	const documentLineGrid = parseLineGrid(section);
 	const documentGrid = documentGridOf(first(section, 'docGrid'));
+	const endnoteNumFmt = enumValue(
+		isStNumberFormat,
+		getW(first(first(section, 'endnotePr'), 'numFmt'), 'val'),
+		'w:endnotePr/w:numFmt',
+	);
 	return {
 		endsAtBlockId,
 		type: typeValue ?? 'nextPage',
@@ -211,6 +216,8 @@ function parseOneSection(section: XmlElement, endsAtBlockId: string): RawSection
 		columns: parseColumns(section),
 		...(documentLineGrid ? { documentLineGrid } : {}),
 		...(footnoteColumns !== undefined ? { footnoteColumns } : {}),
+		...(endnoteNumFmt ? { endnoteNumFmt } : {}),
+		...(onOffElement(first(section, 'noEndnote')) === true ? { noEndnote: true as const } : {}),
 		...(onOffElement(first(section, 'titlePg')) === true ? { titlePage: true } : {}),
 		...(onOffElement(first(section, 'formProt')) === false
 			? { formProtection: false as const }

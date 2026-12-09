@@ -103,6 +103,10 @@ export interface SectionProperties {
 	};
 	/** w15:footnoteColumns; zero or absent matches the section columns. */
 	footnoteColumns?: number;
+	/** `w:endnotePr/w:numFmt` of the section: the format of the endnotes referenced in it. */
+	endnoteNumFmt?: StNumberFormat;
+	/** `w:noEndnote`: the section's endnotes go to the end of the next section that shows them. */
+	noEndnote?: true;
 	/** `w:titlePg`: the section's first page uses distinct first-page headers/footers. */
 	titlePage?: boolean;
 	/**
