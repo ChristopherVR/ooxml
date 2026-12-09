@@ -495,6 +495,12 @@ export function createImageRun(
 		return node;
 	}
 	if (base && oldDrawing && sameUnderlyingImage(base, image)) {
+		// A floating object keeps its VML source: only its frame and position are patched.
+		if (base.vmlFloat && isOleDrawing(oldDrawing)) {
+			patchVmlFloat(oldDrawing, image, base);
+			clearNonProperties(node, oldContainer);
+			return node;
+		}
 		if (named(oldDrawing, 'pict')) {
 			if (base.vmlFloat) patchVmlFloat(oldDrawing, image, base);
 			clearNonProperties(node, oldContainer);
