@@ -195,6 +195,9 @@
 	bottom: 0;
 }
 @media print {
+	.dve-print-story-cue {
+		display: none !important;
+	}
 	/* The title bar does not print either, so the pages start at the top of the sheet. */
 	.dve-titlebar,
 	[data-quick-access-row],
@@ -231,6 +234,50 @@
 /* Header and footer editing in place on a page: the body dims, like Word. */
 .dve-print-story-editing .dve-print-block {
 	opacity: 0.45;
+}
+/* customization.headerFooterCues, on screen only: headers and footers fade while the body is
+ * edited, and an open story is marked by a dashed line and a tab on every page, like Word. */
+@media screen {
+	.dve-print-header-footer-cues:not(.dve-print-story-editing)
+		:is(.dve-print-header, .dve-print-footer, .dve-print-float[data-story]) {
+		opacity: 0.5;
+	}
+	.dve-print-header-footer-cues
+		:is(.dve-print-header, .dve-print-footer).dve-header-footer-editing {
+		outline: none;
+	}
+}
+.dve-print-story-cue {
+	position: absolute;
+	left: 0;
+	right: 0;
+	z-index: 4;
+	height: 0;
+	border-top: 1px dashed var(--word);
+	pointer-events: none;
+}
+.dve-print-story-cue-label {
+	position: absolute;
+	top: 0;
+	padding: 1px 6px;
+	border: 1px solid var(--word);
+	border-top: none;
+	border-radius: 0 0 3px 3px;
+	background: color-mix(in srgb, var(--word) 12%, #fff);
+	color: var(--word-strong);
+	font: 11px/1.4 var(--office-font, system-ui, sans-serif);
+	white-space: nowrap;
+}
+.dve-print-story-cue[data-kind='footer'] .dve-print-story-cue-label {
+	top: auto;
+	bottom: 0;
+	border-top: 1px solid var(--word);
+	border-bottom: none;
+	border-radius: 3px 3px 0 0;
+}
+.dve-print-story-cue[data-active] .dve-print-story-cue-label {
+	background: var(--word);
+	color: #fff;
 }
 .dve-print-header.dve-header-footer-editing,
 .dve-print-footer.dve-header-footer-editing {

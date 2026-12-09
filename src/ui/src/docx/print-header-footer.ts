@@ -131,6 +131,7 @@ export function createPageDecorator(
 			for (const float of story.floats) {
 				const picture = printPicture(float, media, float.xPx, float.yPx);
 				picture.classList.add('dve-print-float');
+				picture.dataset.story = story.kind;
 				if (float.behindText) picture.classList.add('dve-print-float-behind');
 				picture.style.left = `${float.xPx}px`;
 				picture.style.top = `${float.yPx}px`;

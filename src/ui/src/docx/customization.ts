@@ -62,7 +62,15 @@ export type WordCustomization = EditorCustomization<
 	WordRegionRenderer,
 	WordMenuContext,
 	WordRibbonTabId | 'table'
->;
+> & {
+	/**
+	 * Word's on-screen cues for headers and footers in Print Layout: they are drawn faded while the
+	 * body is edited and at full strength while one is open; an open header or footer is marked by
+	 * a dashed line across each page and a tab naming the story. Printing and PDF export are
+	 * unchanged.
+	 */
+	readonly headerFooterCues?: boolean | undefined;
+};
 
 /** A customisation resolved into what each render site asks. */
 export interface ResolvedWordCustomization {
@@ -83,6 +91,8 @@ export interface ResolvedWordCustomization {
 	readonly hiddenTabs: ReadonlySet<string>;
 	/** True when `file` is hidden: the File tab and its backstage are gone. */
 	readonly fileHidden: boolean;
+	/** `customization.headerFooterCues`. */
+	readonly headerFooterCues: boolean;
 }
 
 /** Resolves a host customisation (none: everything on, nothing added). */
@@ -108,6 +118,7 @@ export function resolveWordCustomization(
 		menuCommands: customization?.contextMenu?.extraCommands ?? [],
 		hiddenTabs,
 		fileHidden: hiddenTabs.has(FILE_RIBBON_TAB),
+		headerFooterCues: customization?.headerFooterCues === true,
 	};
 }
 

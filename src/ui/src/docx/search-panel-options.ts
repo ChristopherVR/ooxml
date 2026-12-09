@@ -41,6 +41,21 @@ const HEADER_FOOTER_NAMES = {
 	footer: { default: 'Footer', first: 'First page footer', even: 'Even page footer' },
 } as const;
 
+/**
+ * A header or footer as Word names it: "First page header", followed by "-Section 2-" when a
+ * section is given.
+ */
+export function headerFooterStoryName(
+	locale: EditorLocale,
+	kind: 'header' | 'footer',
+	slot: 'default' | 'first' | 'even' | undefined,
+	sectionIndex?: number,
+): string {
+	const name = translate(locale, HEADER_FOOTER_NAMES[kind][slot ?? 'default']);
+	if (sectionIndex === undefined) return name;
+	return `${name} ${translateTemplate(locale, '-Section {section}-', { section: sectionIndex + 1 })}`;
+}
+
 /** The story a match is in, as Word names it: "Footnotes", "First page header -Section 2-". */
 export function storyLabel(locale: EditorLocale, story: SearchStoryInfo | undefined): string {
 	if (!story) return '';
@@ -54,10 +69,6 @@ export function storyLabel(locale: EditorLocale, story: SearchStoryInfo | undefi
 		case 'textBoxes':
 			return translate(locale, 'Text Boxes');
 		default:
-			return `${translate(locale, HEADER_FOOTER_NAMES[story.kind][story.slot ?? 'default'])} ${translateTemplate(
-				locale,
-				'-Section {section}-',
-				{ section: (story.sectionIndex ?? 0) + 1 },
-			)}`;
+			return headerFooterStoryName(locale, story.kind, story.slot, story.sectionIndex ?? 0);
 	}
 }
