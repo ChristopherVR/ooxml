@@ -569,27 +569,78 @@ export function assignMissingParagraphIds(
 	transactions?: readonly Transaction[],
 ): Transaction | null {
 	if (isInlineOnlyTransactions(transactions)) return null;
-	const seen = new Set<string>();
-	const toAssign: { pos: number; attrs: ProseMirrorNode['attrs'] }[] = [];
+	type Found = { pos: number; attrs: ProseMirrorNode['attrs'] };
+	const found = { paragraph: new Map<string, Found[]>(), table: new Map<string, Found[]>() };
+	const missing: Found[] = [];
 	state.doc.descendants((node, pos) => {
-		if (node.type.name !== 'paragraph') return;
+		const kind = node.type.name;
+		if (kind !== 'paragraph' && kind !== 'table') return;
 		const id = String(node.attrs.id || '');
-		if (id && !seen.has(id)) {
-			seen.add(id);
+		if (!id) {
+			if (kind === 'paragraph') missing.push({ pos, attrs: node.attrs });
 			return;
 		}
-		toAssign.push({ pos, attrs: node.attrs });
+		const list = found[kind].get(id);
+		if (list) list.push({ pos, attrs: node.attrs });
+		else found[kind].set(id, [{ pos, attrs: node.attrs }]);
 	});
-	if (toAssign.length === 0) return null;
-	let next = 1;
+	const repeated = (kind: 'paragraph' | 'table') =>
+		[...found[kind]].filter(([, list]) => list.length > 1);
+	const paragraphs = repeated('paragraph');
+	const tables = repeated('table');
+	if (missing.length === 0 && paragraphs.length === 0 && tables.length === 0) return null;
+	// A copy (Ctrl+drag, an internal paste) repeats the ids of what it copied. The node that was
+	// already there keeps its id, and with it its source, wherever the copy lands; each copy gets
+	// its own id, as the save refuses repeated ones. Without that history the first one keeps it.
+	const keptAt = keptPositions(new Set([...paragraphs, ...tables].map(([id]) => id)), transactions);
+	const copies = (list: [string, Found[]][]) =>
+		list.flatMap(([id, nodes]) => {
+			const keep = nodes.find((node) => node.pos === keptAt.get(id)) ?? nodes[0]!;
+			return nodes.filter((node) => node !== keep);
+		});
 	let transaction = state.tr;
-	for (const item of toAssign) {
-		let generated = '';
-		do {
-			generated = `p-edit-${next++}`;
-		} while (seen.has(generated));
-		seen.add(generated);
-		transaction = transaction.setNodeMarkup(item.pos, undefined, { ...item.attrs, id: generated });
-	}
+	const rename = (items: Found[], prefix: string, taken: ReadonlyMap<string, unknown>) => {
+		const used = new Set<string>();
+		let next = 1;
+		for (const item of items.sort((a, b) => a.pos - b.pos)) {
+			let generated = '';
+			do {
+				generated = `${prefix}-edit-${next++}`;
+			} while (taken.has(generated) || used.has(generated));
+			used.add(generated);
+			transaction = transaction.setNodeMarkup(item.pos, undefined, {
+				...item.attrs,
+				id: generated,
+			});
+		}
+	};
+	rename([...missing, ...copies(paragraphs)], 'p', found.paragraph);
+	rename(copies(tables), 't', found.table);
 	return transaction.docChanged ? transaction : null;
+}
+
+/** Where each of `ids` was before `transactions`, mapped into the document they produced. */
+function keptPositions(
+	ids: ReadonlySet<string>,
+	transactions?: readonly Transaction[],
+): Map<string, number> {
+	const kept = new Map<string, number>();
+	const before = transactions?.[0]?.before;
+	if (!before || ids.size === 0) return kept;
+	before.descendants((node, pos) => {
+		const id = String(node.attrs.id || '');
+		if (node.type.name !== 'paragraph' && node.type.name !== 'table') return;
+		if (!ids.has(id) || kept.has(id)) return;
+		let mapped: number | null = pos;
+		for (const tr of transactions!) {
+			const result = tr.mapping.mapResult(mapped, 1);
+			if (result.deletedAfter) {
+				mapped = null;
+				break;
+			}
+			mapped = result.pos;
+		}
+		if (mapped !== null) kept.set(id, mapped);
+	});
+	return kept;
 }
