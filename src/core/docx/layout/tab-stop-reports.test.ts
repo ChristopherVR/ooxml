@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import { loadDocx } from '../index';
 import { layoutDocumentModel } from './layout';
 import { layoutParagraph } from './paragraph-layout';
+import { flowStory } from './story-flow';
 import type { TextMeasurer } from './measure';
 
 // Half an em per character, so every width is exact and no font file is needed.
@@ -156,15 +157,16 @@ describe('a left tab before a word split across runs that does not fit', () => {
 	const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 	const r = (text: string) => `<w:r><w:t xml:space="preserve">${text}</w:t></w:r>`;
 	const tab = '<w:r><w:tab/></w:r>';
-	const field = (instr: string, result: string) =>
-		`<w:r><w:fldChar w:fldCharType="begin" w:fldLock="1"/></w:r><w:r><w:instrText> ${instr} </w:instrText></w:r>` +
+	const field = (instr: string, result: string, lock = ' w:fldLock="1"') =>
+		`<w:r><w:fldChar w:fldCharType="begin"${lock}/></w:r><w:r><w:instrText> ${instr} </w:instrText></w:r>` +
 		`<w:r><w:fldChar w:fldCharType="separate"/></w:r>${r(result)}<w:r><w:fldChar w:fldCharType="end"/></w:r>`;
 	const ends = {
 		word: r('10/29'),
 		runs: r('10') + r('/') + r('29'),
 		fields: field('PAGE', '10') + r('/') + field('NUMPAGES', '29'),
+		dynamic: field('PAGE', '10', '') + r('/') + field('NUMPAGES', '12', ''),
 	};
-	async function firstLines() {
+	async function firstLines(story = false) {
 		const ppr =
 			'<w:pPr><w:tabs><w:tab w:val="center" w:pos="4536"/><w:tab w:val="right" w:pos="9072"/></w:tabs>' +
 			'<w:spacing w:after="0"/><w:ind w:left="2160" w:right="100"/><w:jc w:val="right"/></w:pPr>';
@@ -185,11 +187,16 @@ describe('a left tab before a word split across runs that does not fit', () => {
 			`<w:settings xmlns:w="${W}"><w:defaultTabStop w:val="709"/></w:settings>`,
 		);
 		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
-		const { pages } = layoutDocumentModel(model, {
+		const measurer: TextMeasurer = {
 			widthOf: (text, font) => [...text].length * font.sizePx * 0.507,
 			lineHeightOf: (font) => font.sizePx * 1.22,
-		});
-		return pages[0]!.columns[0]!.blocks.map((block) =>
+		};
+		// As a footer of page 10 of 12: the page fields hold that page's values.
+		const blocks = story
+			? flowStory(model, model.blocks, 9752 / 15, measurer, {}, () => {}).storyPage!.columns[0]!
+					.blocks
+			: layoutDocumentModel(model, measurer).pages[0]!.columns[0]!.blocks;
+		return blocks.map((block) =>
 			block.kind === 'paragraph'
 				? block.lines.map((line) => line.fragments.map((f) => f.text || '⇥').join(''))
 				: [],
@@ -200,6 +207,14 @@ describe('a left tab before a word split across runs that does not fit', () => {
 		expect(word![0]!.endsWith('consortium⇥')).toBe(true);
 		expect(runs).toEqual(word);
 		expect(fields).toEqual(word);
+	});
+
+	// In a footer (R-champs-dynamiques-17 and doc 17 from page 10), Word breaks « 10/12 » after the slash,
+	// at the edge of the NUMPAGES field, and keeps the tabs and « 10/ » on the first line.
+	it('breaks at the edge of a page number field in a footer', async () => {
+		const [word, , , dynamic] = await firstLines(true);
+		expect(word![0]!.endsWith('consortium⇥')).toBe(true);
+		expect(dynamic).toEqual(['[Indiquer le Nom du projet] -Accord de consortium⇥⇥10/', '12']);
 	});
 });
 

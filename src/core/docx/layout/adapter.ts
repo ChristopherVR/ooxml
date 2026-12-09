@@ -706,6 +706,7 @@ export function adaptDocumentModel(
 		}
 		if (name === 'MERGEFIELD' || name === 'ADDRESSBLOCK' || name === 'GREETINGLINE')
 			adapted.mergeField = true;
+		if (name === 'PAGE' || name === 'NUMPAGES' || name === 'SECTIONPAGES') adapted.pageField = true;
 		if (run.noteReference?.kind === 'footnote') adapted.footnoteReferenceId = run.noteReference.id;
 		if (object) adapted.object = object;
 		const bold = complex ? (formatting.boldComplexScript ?? false) : formatting.bold;

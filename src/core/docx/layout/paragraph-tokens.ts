@@ -189,6 +189,7 @@ function glueAcrossRuns(paragraph: LayoutParagraph, tokens: BreakToken[], start:
 	const before = paragraph.runs[previous.runIndex];
 	const after = paragraph.runs[token.runIndex];
 	if (before?.synthetic || before?.marker) return;
+	if (paragraph.breaksAtPageFields && !!before?.pageField !== !!after?.pageField) return;
 	const last = graphemesOf(previous.text).at(-1) ?? '';
 	const first = graphemesOf(token.text)[0] ?? '';
 	if (!breakAllowedBetween(last, first)) token.glue = 'word';

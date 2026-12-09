@@ -82,6 +82,8 @@ export interface LayoutRun extends NumberTypography {
 	textBorder?: LayoutParagraphBorder;
 	reviewStyle?: ReturnType<typeof import('../review-colors').inlineRevisionStyle>;
 	mergeField?: true;
+	/** The result of a PAGE, NUMPAGES or SECTIONPAGES field, which a header or footer fills per page. */
+	pageField?: true;
 	/** `w:ptab`: the run's tabs go to a fixed point of the line, whatever the tab stops. */
 	positionalTab?: TextRun['positionalTab'];
 	underline?: boolean;
@@ -310,6 +312,11 @@ export interface LayoutTextFrame {
 }
 
 export interface LayoutParagraph {
+	/**
+	 * A header or footer paragraph: Word may break its lines at the edges of a page number field
+	 * (R-champs-dynamiques-17: « 10/ » | « 12 » in a footer, never in the body).
+	 */
+	breaksAtPageFields?: true;
 	/** Paragraph text inside a table cell. */
 	inTableCell?: true;
 	/** Word 2013+ measures extra leading for a line containing only a picture from its run font. */
