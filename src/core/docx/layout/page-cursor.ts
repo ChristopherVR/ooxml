@@ -25,6 +25,8 @@ export class PageCursor {
 	private yPx = 0;
 	private readonly sectionIndex: number;
 	private pageInSection = 0;
+	/** Floating tables (by id) that pushed an earlier in-flow table below them, with that page. */
+	readonly tablesPushedByFloat = new Map<string, number>();
 	private readonly footnotes: FootnoteFlow | LegacyFootnoteFlow;
 
 	constructor(

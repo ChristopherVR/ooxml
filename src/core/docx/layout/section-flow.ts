@@ -700,6 +700,9 @@ export class SectionFlow {
 					this.oversizedCantSplitRow,
 					{
 						followingHeight: () => this.requiredKeepHeight(index + 1),
+						...(block.floating
+							? previousInFlowTable(this.blocks, index)
+							: nextFloatingTable(this.blocks, index)),
 						precedingHeightPx:
 							keepChainStart?.column === this.cursor.column ? this.cursor.y - keepChainStart.y : 0,
 						releaseRowLinks,
@@ -879,4 +882,29 @@ function lastTableParagraph(
 	const cell = table.rows.at(-1)?.cells.at(-1);
 	const block = (cell?.blocks ?? cell?.paragraphs ?? []).at(-1);
 	return block?.kind === 'paragraph' ? block : undefined;
+}
+
+/** The first floating table after `index`, unless an in-flow table comes first. */
+function nextFloatingTable(
+	blocks: readonly LayoutBlock[],
+	index: number,
+): { nextFloatingTableId?: string } {
+	for (let at = index + 1; at < blocks.length; at++) {
+		const block = blocks[at]!;
+		if (block.kind !== 'table') continue;
+		return block.floating ? { nextFloatingTableId: block.id } : {};
+	}
+	return {};
+}
+
+/** The last in-flow table before `index`, past paragraphs and floating tables. */
+function previousInFlowTable(
+	blocks: readonly LayoutBlock[],
+	index: number,
+): { previousTableId?: string } {
+	for (let at = index - 1; at >= 0; at--) {
+		const block = blocks[at]!;
+		if (block.kind === 'table' && !block.floating) return { previousTableId: block.id };
+	}
+	return {};
 }
