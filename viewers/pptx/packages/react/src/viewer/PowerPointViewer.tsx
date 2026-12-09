@@ -80,6 +80,7 @@ import {
 } from 'ooxml-ui/pptx';
 import type { DocumentSaveReason, HistoryTheme } from 'ooxml-ui/pptx';
 import { installSvgIdScope } from 'ooxml-ui/pptx';
+import { hostAudienceDeckSession, loadPresenterSessionDeck } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSaveFormat, PptxSlide, PptxTheme } from 'pptx-viewer-core';
 import { buildThemeColorMap } from 'pptx-viewer-core';
 import { forwardRef, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -296,6 +297,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			listConversionScope,
 			allowExternalContent,
 			limits,
+			presenterSession,
 		} = props;
 		// A file opened from a File > Open cloud place brings its own storage, name and edit right
 		// until another document is loaded (shared `render/cloud-open`).
@@ -392,6 +394,33 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			setLoadOrigin('bootstrap');
 			cloudDocument.clear();
 		}, [incomingContent, cloudDocument]);
+
+		// An audience window whose host hands the deck over itself (`presenterSession.loadDeck`,
+		// for a viewer in a sandboxed frame) and passed no `content`: read it once, on mount.
+		const presenterSessionRef = useRef(presenterSession);
+		useEffect(() => {
+			const sessionId = hostAudienceDeckSession(
+				presenterSessionRef.current,
+				incomingContent != null,
+			);
+			if (!sessionId) {
+				return;
+			}
+			let cancelled = false;
+			void loadPresenterSessionDeck(presenterSessionRef.current, sessionId).then(
+				(bytes) => {
+					if (bytes && !cancelled) setContent(bytes);
+				},
+				() => {
+					if (!cancelled) onError?.(t('pptx.viewer.loadError'));
+				},
+			);
+			return () => {
+				cancelled = true;
+			};
+			// Mount only: the audience session is fixed for the life of this window.
+			// eslint-disable-next-line react-hooks/exhaustive-deps
+		}, []);
 
 		// File ▸ Open: let the host override (`onOpenFile` prop); otherwise fall
 		// back to a built-in native picker that loads the chosen deck in place.
@@ -933,6 +962,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 				activeCustomShowId: state.activeCustomShowId,
 				onSetActiveCustomShowId: state.setActiveCustomShowId,
 				onAddRunProgramNotice: runProgramNoticesState.addNotice,
+				presenterSession,
+				onPresenterSessionError: () => onError?.(t('pptx.presenter.audienceHandoffFailed')),
 			});
 
 		// The Custom Shows dialog's Show button selects a show and then starts the slide show. The

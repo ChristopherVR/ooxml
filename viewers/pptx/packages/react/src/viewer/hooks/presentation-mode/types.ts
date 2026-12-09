@@ -1,7 +1,9 @@
 import type {
 	MorphTransitionPlan,
 	PresentationPointerTool,
+	PptxPresenterSessionOptions,
 	PresentationSnapshot,
+	PresenterSessionHandoffError,
 	RunProgramNotice,
 	ZoomNavigationTarget,
 } from 'ooxml-ui/pptx';
@@ -131,6 +133,10 @@ export interface UsePresentationModeInput {
 	 * handled regardless of whether this is wired up.
 	 */
 	onAddRunProgramNotice?: (notice: RunProgramNotice) => void;
+	/** The host's own audience-window hand-off (`presenterSession` prop); read once on mount. */
+	presenterSession?: PptxPresenterSessionOptions;
+	/** The deck could not be handed to the audience window, which was closed. */
+	onPresenterSessionError?: (error: PresenterSessionHandoffError) => void;
 }
 
 export interface UsePresentationModeResult {

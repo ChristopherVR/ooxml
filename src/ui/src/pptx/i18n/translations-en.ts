@@ -1538,6 +1538,8 @@ export const translationsEn: Record<string, string> = {
 	'pptx.presenter.next': 'Next',
 	'pptx.presenter.nextSlide': 'Next Slide',
 	'pptx.presenter.noSlides': 'No slides',
+	'pptx.presenter.audienceHandoffFailed':
+		'The audience window could not receive the presentation, so it was closed.',
 	'pptx.presenter.openAudienceWindow': 'Open Audience Window',
 	'pptx.presenter.presenterView': 'Presenter View',
 	'pptx.presenter.prev': 'Prev',

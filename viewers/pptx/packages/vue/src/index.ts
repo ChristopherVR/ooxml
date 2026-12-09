@@ -1,3 +1,9 @@
+// The host's own audience-window hand-off (`presenterSession`), for a viewer in a sandboxed frame.
+export type {
+	PptxPresenterSessionOptions,
+	PresenterSessionChannel,
+	PresenterSessionDeckContext,
+} from 'ooxml-ui/pptx';
 export type { ElementUpdate, ElementUpdateOptions } from 'ooxml-ui/pptx';
 export type {
 	ExternalCollaborationSession,

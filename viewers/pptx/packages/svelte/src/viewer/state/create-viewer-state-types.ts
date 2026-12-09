@@ -16,6 +16,7 @@ import type {
 	PptxHostFonts,
 	MobileSheetKey,
 	PptxLoadLimits,
+	PptxPresenterSessionOptions,
 	ResolvedCustomization,
 	VectorPdfExportResult,
 	ViewerAutosaveStatus,
@@ -112,6 +113,8 @@ export interface CreateViewerStateOptions {
 	getAllowExternalContent?: () => boolean | undefined;
 	/** Host `limits` prop: the load limits passed to every load (unset keeps the core defaults). */
 	getLimits?: () => PptxLoadLimits | undefined;
+	/** Host `presenterSession` prop: the host's own audience-window hand-off. */
+	getPresenterSession?: () => PptxPresenterSessionOptions | undefined;
 	/** Already locale-bound translator; propagated to descendants via context. */
 	t: Translator;
 	getSmartArt3D: () => boolean;

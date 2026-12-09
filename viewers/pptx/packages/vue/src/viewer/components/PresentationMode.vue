@@ -48,6 +48,7 @@ import { useI18n } from 'vue-i18n';
 
 import { useLinkedContentAllowed } from '../composables/linked-content';
 import { providePresentationElementStates } from '../composables/presentation-element-states';
+import { useViewerPresenterSession } from '../composables/presenter-session-host';
 import { injectThemeColorMap } from '../composables/theme-color-map-context';
 import { useAnimationPlayback } from '../composables/useAnimationPlayback';
 import { useIsMobile } from '../composables/useIsMobile';
@@ -270,7 +271,10 @@ usePresentationVisibilityPause({
 });
 
 // -- Presenter session (audience display link) -------------------------
+const presenterSessionHost = useViewerPresenterSession();
 const presenterSession = usePresenterSession({
+	presenterSession: presenterSessionHost.options(),
+	onHandoffError: presenterSessionHost.onHandoffError,
 	currentSlideIndex: nav.currentIndex,
 	content: () => props.content ?? null,
 	onAudienceSlide: (index) => {

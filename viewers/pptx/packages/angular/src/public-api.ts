@@ -11,6 +11,12 @@ export * from './theme';
 export * from './building-blocks';
 export { cn, type ClassValue } from './utils';
 export { keyToLabel, translationsEn, LOCALE_CATALOG } from 'ooxml-ui/pptx/i18n';
+// The host's own audience-window hand-off (`presenterSession`), for a viewer in a sandboxed frame.
+export type {
+	PptxPresenterSessionOptions,
+	PresenterSessionChannel,
+	PresenterSessionDeckContext,
+} from 'ooxml-ui/pptx';
 export type { TranslationKey, LocaleCatalogEntry } from 'ooxml-ui/pptx/i18n';
 
 // ── AI assistant host-facing types (for typing the viewer's `ai` input). ──

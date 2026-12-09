@@ -7,8 +7,12 @@
  * @module composables/usePresenterSession
  */
 
-import { createPresenterSessionController } from 'ooxml-ui/pptx';
-import type { PresentationSnapshot } from 'ooxml-ui/pptx';
+import { createPresenterSessionController, presenterSessionHostDeps } from 'ooxml-ui/pptx';
+import type {
+	PptxPresenterSessionOptions,
+	PresentationSnapshot,
+	PresenterSessionHandoffError,
+} from 'ooxml-ui/pptx';
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
 import type { Ref } from 'vue';
 
@@ -19,10 +23,16 @@ export interface PresenterSessionOptions {
 	content: () => ArrayBuffer | Uint8Array | null;
 	onAudienceSlide: (index: number) => void;
 	onAudienceExit: () => void;
+	/** The host's own audience-window hand-off (the viewer's `presenterSession` prop). */
+	presenterSession?: PptxPresenterSessionOptions | undefined;
+	/** The deck could not be handed to the audience window, which was closed. */
+	onHandoffError?: (error: PresenterSessionHandoffError) => void;
 }
 
 export function usePresenterSession(options: PresenterSessionOptions) {
 	const session = createPresenterSessionController({
+		...presenterSessionHostDeps(options.presenterSession),
+		...(options.onHandoffError ? { onHandoffError: options.onHandoffError } : {}),
 		getSource: options.content,
 		initialSlideIndex: options.currentSlideIndex.value,
 		onAudienceSlide: options.onAudienceSlide,

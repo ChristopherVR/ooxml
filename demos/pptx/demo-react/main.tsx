@@ -49,6 +49,7 @@ import { invitationFromPage, showSessionInAddressBar } from '../shared/collabora
 import { enableDemoAddInPreferences } from '../shared/demo-add-ins';
 import { currentDemoCustomization } from '../shared/demo-customization';
 import { demoFileProviders } from '../shared/demo-file-providers';
+import { loadDemoAudienceDeck } from '../shared/demo-presenter-session';
 import { currentDemoRootOptions } from '../shared/demo-root-options';
 import { externalSessionRequested } from '../shared/host-owned-collaboration';
 import { currentDemo3DFlags } from '../shared/rendering-3d-flags';
@@ -656,14 +657,18 @@ function App() {
 			return;
 		}
 		let cancelled = false;
-		void loadAudienceContent(parseAudienceNonce() ?? undefined).then((bytes) => {
-			if (cancelled || !bytes) {
+		// `?hostAudience=1` reads it through the host hand-off instead (demo-presenter-session.ts).
+		const nonce = parseAudienceNonce();
+		void (nonce ? loadDemoAudienceDeck(nonce, loadAudienceContent) : loadAudienceContent()).then(
+			(bytes) => {
+				if (cancelled || !bytes) {
+					return undefined;
+				}
+				setContent(bytes);
+				setFileName('Audience View');
 				return undefined;
-			}
-			setContent(bytes);
-			setFileName('Audience View');
-			return undefined;
-		});
+			},
+		);
 		return () => {
 			cancelled = true;
 		};

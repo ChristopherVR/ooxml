@@ -1,6 +1,7 @@
 /* oxlint-disable eslint/one-var -- pre-existing throughout this file; independent concerns, not one statement */
 import { NgClass, NgStyle } from '@angular/common';
 import {
+	afterNextRender,
 	ChangeDetectionStrategy,
 	Component,
 	computed,
@@ -76,11 +77,14 @@ import {
 	attachTableCellsPaste,
 	applyRehearsalTimings,
 	createRemoteValueNotifier,
+	hostAudienceDeckSession,
+	loadPresenterSessionDeck,
 } from 'ooxml-ui/pptx';
 import type {
 	GoogleFontsOption,
 	ListConversionScope,
 	PptxLoadLimits,
+	PptxPresenterSessionOptions,
 	RibbonDisplayMode,
 	VectorPdfExportResult,
 } from 'ooxml-ui/pptx';
@@ -1854,6 +1858,16 @@ export class PowerPointViewerComponent
 	 */
 	readonly limits = input<PptxLoadLimits | undefined>(undefined);
 	/**
+	 * The host's own hand-off for the audience window, for a viewer in an
+	 * opaque-origin sandboxed frame (no IndexedDB, no BroadcastChannel):
+	 * `storeDeck` / `loadDeck` carry the deck, `channel` the snapshots and
+	 * `audienceUrl` names the page the audience window opens. Set it on the
+	 * presenter's and the audience page's viewer; an audience viewer given no
+	 * `content` loads its deck through `loadDeck`. Unset keeps IndexedDB,
+	 * BroadcastChannel and this page's address.
+	 */
+	readonly presenterSession = input<PptxPresenterSessionOptions | undefined>(undefined);
+	/**
 	 * Show the editor chrome: title bar, ribbon and toolbar, protected-view
 	 * and read-only banners, the mobile toolbar and the status bar. Default
 	 * `true`; `false` leaves the canvas (and the thumbnail pane, if shown).
@@ -2732,6 +2746,24 @@ export class PowerPointViewerComponent
 		getFocusedTargets: () => this.aiPanelStore.getFocusedTargets(),
 	});
 
+	/**
+	 * An audience window whose host hands the deck over itself (`presenterSession.loadDeck`, for
+	 * a viewer in a sandboxed frame) and passed no `content`: read it once and show it.
+	 */
+	private loadHostAudienceDeck(): void {
+		const options = this.presenterSession();
+		const sessionId = hostAudienceDeckSession(options, this.content() != null);
+		if (!sessionId) {
+			return;
+		}
+		loadPresenterSessionDeck(options, sessionId).then(
+			(bytes) => {
+				if (bytes) this.fileIO.contentOverride.set(bytes);
+			},
+			() => this.error.emit(this.translateService.instant('pptx.viewer.loadError')),
+		);
+	}
+
 	constructor() {
 		super();
 		this.editor.importSlides.set((source, indexes) =>
@@ -3334,20 +3366,29 @@ export class PowerPointViewerComponent
 				this.editor.applyReplacement(slides, 'Rehearse timings');
 			},
 		});
+		// The host's own audience-window hand-off (`presenterSession`), read when it is used.
+		this.presenterWindow.bindHost(
+			() => this.presenterSession(),
+			() => this.error.emit(this.translateService.instant('pptx.presenter.audienceHandoffFailed')),
+		);
 		if (parseAudienceNonce()) {
-			const disconnectAudience = this.presenterWindow.connectAudience(
-				(index) => this.activeSlideIndex.set(index),
-				// The presenter ended the session. Close this tab; when the browser
-				// refuses, raise the end-of-slide-show screen. Leaving presentation
-				// mode would drop the room into the editor.
-				() => {
-					if (endAudienceDisplay(window)) {
-						this.audienceSessionEnded.set(true);
-					}
-				},
-			);
 			this.presentationMode.presenting.set(true);
-			this.destroyRef.onDestroy(disconnectAudience);
+			// After the first render, when the inputs are set: the channel may be the host's.
+			afterNextRender(() => {
+				const disconnectAudience = this.presenterWindow.connectAudience(
+					(index) => this.activeSlideIndex.set(index),
+					// The presenter ended the session. Close this tab; when the browser
+					// refuses, raise the end-of-slide-show screen. Leaving presentation
+					// mode would drop the room into the editor.
+					() => {
+						if (endAudienceDisplay(window)) {
+							this.audienceSessionEnded.set(true);
+						}
+					},
+				);
+				this.destroyRef.onDestroy(disconnectAudience);
+				this.loadHostAudienceDeck();
+			});
 		}
 
 		// Hand the mobile-sheet controller the accessors its quick-insert action

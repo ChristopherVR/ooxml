@@ -45,6 +45,9 @@ export function viewerProps(getOptions: () => ViewerBuildingBlocksOptions): Powe
 		get limits() {
 			return option('limits');
 		},
+		get presenterSession() {
+			return option('presenterSession');
+		},
 		get collaboration() {
 			return option('collaboration');
 		},

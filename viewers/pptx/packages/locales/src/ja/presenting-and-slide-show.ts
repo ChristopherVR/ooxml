@@ -110,6 +110,8 @@ export const translations = {
 	'pptx.presenter.next': '次へ',
 	'pptx.presenter.nextSlide': '次のスライド',
 	'pptx.presenter.noSlides': 'スライドがありません',
+	'pptx.presenter.audienceHandoffFailed':
+		'聴衆ウィンドウがプレゼンテーションを受け取れなかったため、閉じられました。',
 	'pptx.presenter.openAudienceWindow': '聴衆ウィンドウを開く',
 	'pptx.presenter.presenterView': '発表者ツール',
 	'pptx.presenter.prev': '前へ',

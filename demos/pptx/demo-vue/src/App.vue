@@ -28,6 +28,7 @@ import { installDevViewerHandle } from '../../dev-viewer-handle';
 import { invitationFromPage, showSessionInAddressBar } from '../../shared/collaboration-link';
 import { currentDemoCustomization } from '../../shared/demo-customization';
 import { demoFileProviders } from '../../shared/demo-file-providers';
+import { loadDemoAudienceDeck } from '../../shared/demo-presenter-session';
 import { currentDemoRootOptions } from '../../shared/demo-root-options';
 import { currentDemo3DFlags } from '../../shared/rendering-3d-flags';
 import { useDemoAiAssistant } from './ai-config';
@@ -345,7 +346,9 @@ onMounted(() => {
 	if (!isAudienceTab()) {
 		return;
 	}
-	void loadAudienceContent(parsePresentationSessionId(window.location.hash) ?? undefined).then(
+	// `?hostAudience=1` reads it through the host hand-off instead (demo-presenter-session.ts).
+	const nonce = parsePresentationSessionId(window.location.hash);
+	void (nonce ? loadDemoAudienceDeck(nonce, loadAudienceContent) : loadAudienceContent()).then(
 		(bytes) => {
 			if (!bytes) {
 				return undefined;
@@ -522,6 +525,7 @@ function onZoneClick(e: MouseEvent): void {
 			:allow-external-content="rootOptions.allowExternalContent"
 			:list-conversion-scope="rootOptions.listConversionScope"
 			:limits="rootOptions.limits"
+			:presenter-session="rootOptions.presenterSession"
 			:inspector-initially-open="rootOptions.inspectorInitiallyOpen"
 			:ai="aiAssistant"
 			:author-name="collaborationConfig?.userName ?? autoName"

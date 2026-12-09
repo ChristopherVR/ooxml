@@ -123,6 +123,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		viewer,
 		options,
 		showEndOfShow: () => presentationCluster.presentation.showEndOfShow(),
+		loadAudienceDeck: (bytes) => loader.load(bytes, 'bootstrap'),
 	});
 
 	const editor = new EditorState({

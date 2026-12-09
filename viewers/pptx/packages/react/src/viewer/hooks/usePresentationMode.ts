@@ -63,6 +63,8 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		activeCustomShowId = null,
 		onSetActiveCustomShowId,
 		onAddRunProgramNotice,
+		presenterSession,
+		onPresenterSessionError,
 	} = input;
 
 	// -----------------------------------------------------------------------
@@ -288,6 +290,8 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		isPresenterMode: presenterMode,
 		content,
 		snapshot: presenterConsole.snapshot,
+		presenterSession,
+		onHandoffError: onPresenterSessionError,
 	});
 
 	// Audience tab auto-enters present mode and syncs slides via BroadcastChannel
@@ -303,6 +307,7 @@ export function usePresentationMode(input: UsePresentationModeInput): UsePresent
 		// The presenter ended the session but this tab could not close itself:
 		// show the black end-of-slide-show screen rather than the editor.
 		onPresenterEnded: () => setEndOfShowVisible(true),
+		presenterSession,
 	});
 
 	// -----------------------------------------------------------------------

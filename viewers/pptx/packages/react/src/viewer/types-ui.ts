@@ -7,6 +7,7 @@ import type {
 	HostFont,
 	ListConversionScope,
 	PptxLoadLimits,
+	PptxPresenterSessionOptions,
 	VectorPdfExportResult,
 } from 'ooxml-ui/pptx';
 import type {
@@ -781,6 +782,17 @@ export interface PowerPointViewerProps extends ViewportFitOptions {
 	 * A change applies from the next load.
 	 */
 	limits?: PptxLoadLimits;
+
+	/**
+	 * The host's own hand-off for the audience window, for a viewer in an
+	 * opaque-origin sandboxed frame (no IndexedDB, no BroadcastChannel):
+	 * `storeDeck` / `loadDeck` carry the deck, `channel` the snapshots and
+	 * `audienceUrl` names the page the audience window opens. Set it on the
+	 * presenter's and the audience page's viewer; an audience viewer given no
+	 * `content` loads its deck through `loadDeck`. Unset keeps IndexedDB,
+	 * BroadcastChannel and this page's address. Read when the viewer mounts.
+	 */
+	presenterSession?: PptxPresenterSessionOptions;
 }
 
 export interface PowerPointViewerHandle

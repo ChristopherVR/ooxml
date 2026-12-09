@@ -1,5 +1,6 @@
 import type {
 	PdfExportSettings,
+	PptxPresenterSessionOptions,
 	ViewerOptions,
 	ViewerOptionsStore,
 	ViewportFitOptions,
@@ -45,6 +46,8 @@ export interface UseViewerBuildingBlocksCoreInput extends ViewportFitOptions {
 	content: ArrayBuffer | Uint8Array | null;
 	canEdit: boolean;
 	inspectorInitiallyOpen?: boolean | undefined;
+	/** The host's own audience-window hand-off; see `PowerPointViewer`'s `presenterSession`. */
+	presenterSession?: PptxPresenterSessionOptions | undefined;
 }
 
 export interface ViewerBuildingBlocksCore {
@@ -225,6 +228,7 @@ export function useViewerBuildingBlocksCore(
 			setActiveSlideIndex: state.setActiveSlideIndex,
 			setSlides: state.setSlides,
 			history,
+			...(input.presenterSession ? { presenterSession: input.presenterSession } : {}),
 			// PowerPoint's bare `J` during a show toggles live captions.
 			onToggleSubtitles: () =>
 				state.setPresentationProperties((prev) => ({

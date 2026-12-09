@@ -1,6 +1,12 @@
 // The public API of `pptx-react-viewer` and `pptx-react-viewer/no-i18next`. Both entries
 // re-export exactly this module, so their exports cannot drift; they differ only in whether
 // react-i18next is registered as the fallback translation source (see `src/index.ts`).
+// The host's own audience-window hand-off (`presenterSession`), for a viewer in a sandboxed frame.
+export type {
+	PptxPresenterSessionOptions,
+	PresenterSessionChannel,
+	PresenterSessionDeckContext,
+} from 'ooxml-ui/pptx';
 export type { ElementUpdate, ElementUpdateOptions } from 'ooxml-ui/pptx';
 // ── React-based PowerPoint viewer/editor ──
 export { PowerPointViewer, getAnimationInitialStyle } from './viewer/PowerPointViewer';

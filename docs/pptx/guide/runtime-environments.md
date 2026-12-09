@@ -73,6 +73,103 @@ A host that opens decks it does not trust (uploads from the public, attachments)
 
 Unset, or a field left out, keeps the default, so a viewer without `limits` behaves as before. A deck over a limit stops loading at that check and the viewer shows its load-error screen with a localized message that names the limit and the deck's value, for example "This presentation has 120 slides, more than the 100 this viewer accepts." A value that is not a positive finite number is rejected as an error rather than ignored. The limits apply to the deck the viewer opens (the `content` / `source` deck and File > Open), not to a file the user picks for Compare or Reuse Slides; a change applies from the next load. Without the viewer, pass the same object as `handler.load(buffer, { limits })` (see [Load options](../core/loading.md#load-options)).
 
+### Sandboxed frames and the audience window {#sandboxed-audience-window}
+
+A host that shows untrusted decks can put the viewer in an `<iframe sandbox="allow-scripts allow-popups">` without `allow-same-origin`. The frame then has an opaque origin: it has no IndexedDB and no `BroadcastChannel` partner, and its address may be `about:srcdoc` or a `blob:` URL. Presenter View's Open Audience Window uses all three by default (it stores the deck in IndexedDB, keeps the audience in step over a `BroadcastChannel` and opens the audience window on the page's own address), so in such a frame it cannot work on its own. When the hand-off fails, the viewer closes the blank audience window and reports it through its error callback (`onError`, `@error`, `(error)`, `onerror`) with "The audience window could not receive the presentation, so it was closed."; it never fails silently.
+
+The `presenterSession` option, available on every binding (React, Vue, Angular, Svelte and vanilla), lets the host carry the hand-off itself. Each hook it leaves out keeps its default.
+
+| Hook                                   | Side      | Replaces                                                                                                                                                                                                                                      |
+| -------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audienceUrl(sessionId)`               | presenter | The page the audience window opens (this page's address). Must be HTTP(S) without credentials; the viewer appends `#pptx-audience&nonce=<sessionId>`.                                                                                         |
+| `storeDeck(sessionId, bytes, context)` | presenter | The IndexedDB store. `context.audienceWindow` is the `Window` `window.open()` returned, still blank: answer the audience page's request once it has loaded rather than posting the deck now.                                                  |
+| `loadDeck(sessionId)`                  | audience  | Reading the deck back. An audience viewer given no deck of its own calls it once on mount (the vanilla viewer also reads the IndexedDB copy without the hook; the framework bindings leave the default audience load to the host, as before). |
+| `channel`                              | both      | The `BroadcastChannel` for snapshots (slide, pointer, blackout, ink, captions). The host owns it: the viewer subscribes and unsubscribes but never closes it. `createChannel()` instead opens one per session, which the viewer closes.       |
+| `clearDeck(sessionId)`                 | both      | Dropping the stored deck when the session ends. Make it idempotent.                                                                                                                                                                           |
+
+Pass the same option to the presenter's viewer and to the audience page's viewer. In React, Vue, Angular and Svelte the option is read when the viewer (Vue: the slide show) mounts; the Angular audience connects after its first render, once its inputs are set.
+
+The example below carries the deck and the snapshots over `postMessage` between the sandboxed frame and the `Window` it opened. Both sides check `event.source` rather than `event.origin`, since an opaque origin is reported as `"null"`, and post with `"*"` for the same reason; the session id ties each message to one hand-off.
+
+```ts
+import type { PptxPresenterSessionOptions, PresenterSessionChannel } from 'pptx-vanilla-viewer';
+
+const TAG = 'my-app:audience';
+
+/** A snapshot transport over `postMessage` to the window `peer()` returns. */
+function windowChannel(peer: () => Window | null): PresenterSessionChannel {
+	const wrapped = new Map<(event: MessageEvent) => void, (event: MessageEvent) => void>();
+	return {
+		postMessage: (message) => peer()?.postMessage({ tag: TAG, kind: 'snapshot', message }, '*'),
+		addEventListener: (_type, listener) => {
+			const onMessage = (event: MessageEvent) => {
+				if (event.source === peer() && event.data?.tag === TAG && event.data.kind === 'snapshot') {
+					listener(new MessageEvent('message', { data: event.data.message }));
+				}
+			};
+			wrapped.set(listener, onMessage);
+			window.addEventListener('message', onMessage);
+		},
+		removeEventListener: (_type, listener) => {
+			const onMessage = wrapped.get(listener);
+			if (onMessage) window.removeEventListener('message', onMessage);
+			wrapped.delete(listener);
+		},
+		close: () => undefined,
+	};
+}
+
+/** In the sandboxed frame: the presenter's viewer. */
+export function presenterHandOff(): PptxPresenterSessionOptions {
+	let audience: Window | null = null;
+	const decks = new Map<string, Uint8Array>();
+	// The audience page asks for its deck once it has loaded.
+	window.addEventListener('message', (event) => {
+		const data = event.data;
+		if (event.source !== audience || data?.tag !== TAG || data.kind !== 'need-deck') return;
+		const bytes = decks.get(data.sessionId) ?? null;
+		audience?.postMessage({ tag: TAG, kind: 'deck', sessionId: data.sessionId, bytes }, '*');
+	});
+	return {
+		audienceUrl: () => 'https://viewer.example.com/audience.html',
+		storeDeck: (sessionId, bytes, { audienceWindow }) => {
+			audience = audienceWindow;
+			decks.set(sessionId, new Uint8Array(bytes));
+		},
+		clearDeck: (sessionId) => void decks.delete(sessionId),
+		channel: windowChannel(() => audience),
+	};
+}
+
+/** On the audience page (opened by the frame, so `window.opener` is the frame). */
+export function audienceHandOff(): PptxPresenterSessionOptions {
+	return {
+		loadDeck: (sessionId) =>
+			new Promise((resolve) => {
+				const onMessage = (event: MessageEvent) => {
+					const data = event.data;
+					if (event.source !== window.opener || data?.tag !== TAG || data.kind !== 'deck') return;
+					if (data.sessionId !== sessionId) return;
+					window.removeEventListener('message', onMessage);
+					resolve(data.bytes);
+				};
+				window.addEventListener('message', onMessage);
+				window.opener?.postMessage({ tag: TAG, kind: 'need-deck', sessionId }, '*');
+			}),
+		channel: windowChannel(() => window.opener),
+	};
+}
+```
+
+```ts
+// Presenter (in the frame) and audience page, vanilla. The other bindings take the same object
+// as their `presenterSession` prop or input.
+createPptxViewer(frameRoot, { source, presenterSession: presenterHandOff() });
+createPptxViewer(audienceRoot, { presenterSession: audienceHandOff() });
+```
+
+The frame still needs `allow-popups` for the audience window to open; this option does not change any sandbox flag, and without `allow-popups-to-escape-sandbox` the audience window is sandboxed too, which the example does not mind. The hand-off carries the whole presentation, speaker notes included: route it only to an audience page you trust, and treat the session id as an identifier, not a credential. The option adds no network request of its own; whatever transport the host plugs in is the host's (see `PRIVACY.md`).
+
 ### Run program actions (`ppaction://program`)
 
 PowerPoint's "Run program" action setting is parsed and round-tripped losslessly (the authored program path/command survives load and save unchanged), and the Action Settings dialog lets you view and edit it like any other action while editing. What a browser cannot do is what PowerPoint itself does when the action fires during a show: launch a local executable. No web platform API exists for that, by design (a page that could launch arbitrary local programs would be a critical security hole).

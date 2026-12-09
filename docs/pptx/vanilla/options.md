@@ -75,24 +75,31 @@ the same feature.
 ## Host-managed audience windows {#host-managed-audience}
 
 Presenter View normally shares the deck through IndexedDB and syncs over BroadcastChannel.
-A host embedding the vanilla viewer in an opaque-origin sandbox can keep the sandbox in place
-and provide the `presenterSession` transport instead. The browser must permit the user to open
-a popup; this option does not change iframe sandbox flags.
+A host embedding the viewer in an opaque-origin sandbox (`sandbox="allow-scripts allow-popups"`
+without `allow-same-origin`) can keep the sandbox in place and provide the `presenterSession`
+transport instead. The browser must permit the user to open a popup; this option does not change
+iframe sandbox flags. The same option exists in every binding.
 
 Provide the relevant hooks on the presenter and audience viewers:
 
-| Hook                          | What it does                                                                                              |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `audienceUrl(sessionId)`      | Returns the trusted HTTP(S) audience page. The viewer adds its normal session fragment.                   |
-| `storeDeck(sessionId, bytes)` | Publishes the current deck to that authenticated audience session before navigation.                      |
-| `loadDeck(sessionId)`         | Retrieves the deck in the audience viewer when it was created without a `source`.                         |
-| `createChannel()`             | Opens the host’s snapshot transport. It implements `postMessage`, message event subscription and `close`. |
-| `clearDeck(sessionId)`        | Removes the host’s temporary bytes. Make it idempotent, and expire abandoned sessions.                    |
+| Hook                                   | What it does                                                                                                                        |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `audienceUrl(sessionId)`               | Returns the trusted HTTP(S) audience page. The viewer adds its normal session fragment.                                             |
+| `storeDeck(sessionId, bytes, context)` | Publishes the current deck to that audience session before navigation. `context.audienceWindow` is the opened (still blank) window. |
+| `loadDeck(sessionId)`                  | Retrieves the deck in the audience viewer when it was created without a `source`.                                                   |
+| `channel`                              | The host's snapshot transport (`postMessage`, message event subscription, `close`). The viewer never closes it.                     |
+| `createChannel()`                      | Opens a snapshot transport per session instead, which the viewer closes. `channel` wins when both are set.                          |
+| `clearDeck(sessionId)`                 | Removes the host's temporary bytes. Make it idempotent, and expire abandoned sessions.                                              |
+
+A failed hand-off (no IndexedDB and no `storeDeck`, or a hook that throws) closes the audience
+window and calls `onError` with a localized message and a `PresenterSessionHandoffError` whose
+`stage` is `route`, `source` or `store`.
 
 The handoff contains the full presentation, including notes. Only route it to audience windows
 your application trusts. Authenticate the transport and verify peers and session IDs. The URL
 nonce identifies a session but does not grant access. Omitting these hooks retains the default
-same-origin storage and channel.
+same-origin storage and channel. A complete `postMessage` example is in
+[Sandboxed frames and the audience window](../guide/runtime-environments.md#sandboxed-audience-window).
 
 ## UI customization {#ui-customization}
 

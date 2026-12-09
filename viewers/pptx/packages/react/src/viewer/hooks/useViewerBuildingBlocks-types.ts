@@ -6,6 +6,7 @@ import type {
 	HostFont,
 	ListConversionScope,
 	PptxLoadLimits,
+	PptxPresenterSessionOptions,
 	ToolbarActionId,
 	ViewportFitOptions,
 } from 'ooxml-ui/pptx';
@@ -77,6 +78,11 @@ export interface UseViewerBuildingBlocksInput
 	 * defaults. A change applies from the next load.
 	 */
 	limits?: PptxLoadLimits;
+	/**
+	 * As `PowerPointViewer`'s `presenterSession`: the host's own hand-off for
+	 * the audience window (deck, snapshot channel, audience page). Read once.
+	 */
+	presenterSession?: PptxPresenterSessionOptions;
 	/** Whether the built-in autosave-to-localStorage recovery timer is active. Defaults to true. */
 	autosaveEnabled?: boolean;
 	/** Display name used as the author for comments. */

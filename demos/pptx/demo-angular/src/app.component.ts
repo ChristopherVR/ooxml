@@ -41,6 +41,7 @@ import { installDevViewerHandle } from '../../dev-viewer-handle';
 import { invitationFromPage, showSessionInAddressBar } from '../../shared/collaboration-link';
 import { currentDemoCustomization } from '../../shared/demo-customization';
 import { demoFileProviders } from '../../shared/demo-file-providers';
+import { loadDemoAudienceDeck } from '../../shared/demo-presenter-session';
 import { currentDemoRootOptions } from '../../shared/demo-root-options';
 import { currentDemo3DFlags } from '../../shared/rendering-3d-flags';
 import { buildDemoAi, readStoredAiFields } from './ai-config';
@@ -96,6 +97,7 @@ type DemoContent = Uint8Array | ArrayBuffer;
 					[allowExternalContent]="rootOptions.allowExternalContent"
 					[listConversionScope]="rootOptions.listConversionScope"
 					[limits]="rootOptions.limits"
+					[presenterSession]="rootOptions.presenterSession"
 					[inspectorInitiallyOpen]="rootOptions.inspectorInitiallyOpen"
 					[smartArt3D]="smartArt3D"
 					[surfaceChart3D]="surfaceChart3D"
@@ -488,7 +490,11 @@ export class AppComponent {
 		if (!isAudienceTab()) {
 			return;
 		}
-		const bytes = await loadAudienceContent(parseAudienceNonce() ?? undefined);
+		// `?hostAudience=1` reads it through the host hand-off instead (demo-presenter-session.ts).
+		const nonce = parseAudienceNonce();
+		const bytes = await (nonce
+			? loadDemoAudienceDeck(nonce, loadAudienceContent)
+			: loadAudienceContent());
 		if (!bytes || this.content()) {
 			return;
 		}

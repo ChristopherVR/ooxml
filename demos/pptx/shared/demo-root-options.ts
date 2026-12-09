@@ -22,11 +22,17 @@
  *   `?maxSlides=` and `?maxShapes=` set the matching field of the host
  *   `limits` option (a positive number; any other value is ignored).
  *
+ * - `?hostAudience=1` passes a `presenterSession` that hands the audience window its deck and
+ *   snapshots over `postMessage` (see `demo-presenter-session.ts`).
+ *
  * Only the options present in the query string are returned, so a demo opened
  * without them keeps the binding's own defaults. Kept binding-agnostic on
  * purpose (no import of any viewer package): the value is structurally the
  * bindings' `ViewerRootOptions`.
  */
+
+import { demoPresenterSession } from './demo-presenter-session';
+import type { DemoPresenterSessionOptions } from './demo-presenter-session';
 
 /** The subset of the root display options given on the query string. */
 export interface DemoRootOptions {
@@ -39,6 +45,8 @@ export interface DemoRootOptions {
 	allowExternalContent?: boolean;
 	listConversionScope?: 'paragraph' | 'list';
 	limits?: DemoLoadLimits;
+	/** `?hostAudience=1`: the host's own audience-window hand-off (`demo-presenter-session.ts`). */
+	presenterSession?: DemoPresenterSessionOptions;
 }
 
 /** The `limits` fields a demo URL can set (structurally the core's `PptxLoadLimits`). */
@@ -130,5 +138,13 @@ export function parseDemoRootOptions(search: string): DemoRootOptions {
 
 /** The root display options for the current page (empty when none were given). */
 export function currentDemoRootOptions(): DemoRootOptions {
-	return typeof window === 'undefined' ? {} : parseDemoRootOptions(window.location.search);
+	if (typeof window === 'undefined') {
+		return {};
+	}
+	const options = parseDemoRootOptions(window.location.search);
+	const presenterSession = demoPresenterSession();
+	if (presenterSession) {
+		options.presenterSession = presenterSession;
+	}
+	return options;
 }

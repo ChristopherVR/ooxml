@@ -12,7 +12,8 @@
  *
  *  - the popup opens synchronously inside the user gesture, then the deck is stored and the
  *    popup navigated; with no deck to hand over it is navigated anyway (the host may load its
- *    own source there), and a failed hand-over closes it;
+ *    own source there), and a failed hand-over closes it and is reported through
+ *    `onHandoffError` (a {@link PresenterSessionHandoffError}), never silently;
  *  - "audience ready" is answered with the current snapshot, never one captured at open;
  *  - a popup the user closes is noticed within a second and the session ended;
  *  - the stored deck is cleared on close, on page unload and when the audience receives the
@@ -30,7 +31,6 @@ import {
 	isPresentationSessionMessage,
 	parsePresentationSessionId,
 	placeAudienceWindow,
-	PRESENTATION_CHANNEL_NAME,
 	PRESENTATION_MESSAGE_ORIGIN,
 	resolveAudienceScreenPlacement,
 	storePresentationDeck,
@@ -39,6 +39,15 @@ import {
 import type { PresentationSnapshot } from '../presentation-session-types';
 import { createControllerStore } from './controller';
 import type { PptxController } from './controller';
+import {
+	audienceRoute,
+	createDefaultPresenterChannel,
+	PresenterSessionHandoffError,
+} from './presenter-session-host';
+import type {
+	PresenterSessionDeckContext,
+	PresenterSessionHandoffStage,
+} from './presenter-session-host';
 
 export type PresenterSessionRole = 'presenter' | 'audience';
 
@@ -77,11 +86,26 @@ export interface PresenterSessionControllerDeps {
 	onAudienceClosed?(): void;
 	/** The first snapshot's slide; defaults to 0. */
 	initialSlideIndex?: number;
-	/** An HTTP(S) route owned by the host. The controller appends the audience session fragment. */
-	audienceUrl?(sessionId: string): string | URL;
+	/**
+	 * An HTTP(S) route owned by the host. The controller appends the audience session fragment;
+	 * undefined keeps this page's address.
+	 */
+	audienceUrl?(sessionId: string): string | URL | undefined;
+	/** The snapshot transport; defaults to a `BroadcastChannel`. */
 	createChannel?(): PresenterSessionChannel | null;
-	storeDeck?(sessionId: string, bytes: DeckBytes): Promise<void>;
-	clearDeck?(sessionId: string): Promise<void>;
+	/** Hand the deck to the audience session; defaults to the same-origin IndexedDB store. */
+	storeDeck?(
+		sessionId: string,
+		bytes: DeckBytes,
+		context: PresenterSessionDeckContext,
+	): Promise<void> | void;
+	/** Drop a stored deck; defaults to the same-origin IndexedDB store. */
+	clearDeck?(sessionId: string): Promise<void> | void;
+	/**
+	 * Presenter: the deck could not be handed to the audience window, which was closed. Without
+	 * this hook the error is written to the console.
+	 */
+	onHandoffError?(error: PresenterSessionHandoffError): void;
 	/** How often a presenter checks that the popup is still open; defaults to 1000 ms. */
 	pollMs?: number;
 }
@@ -105,16 +129,6 @@ export interface PresenterSessionController extends PptxController<PresenterSess
 	dispose(): void;
 }
 
-function defaultChannel(): PresenterSessionChannel | null {
-	try {
-		return typeof BroadcastChannel === 'undefined'
-			? null
-			: new BroadcastChannel(PRESENTATION_CHANNEL_NAME);
-	} catch {
-		return null;
-	}
-}
-
 function hostWindow(deps: PresenterSessionControllerDeps): Window | null {
 	if (deps.window !== undefined) {
 		return deps.window;
@@ -134,7 +148,7 @@ export function createPresenterSessionController(
 	const pollMs = deps.pollMs ?? 1000;
 	const clearSessionDeck = (sessionId: string): void => {
 		try {
-			void clearDeck(sessionId).catch(() => undefined);
+			void Promise.resolve(clearDeck(sessionId)).catch(() => undefined);
 		} catch {
 			// Host cleanup is best-effort and must not prevent closing the window.
 		}
@@ -153,7 +167,7 @@ export function createPresenterSessionController(
 
 	const getChannel = (): PresenterSessionChannel | null => {
 		if (channel === undefined) {
-			channel = (deps.createChannel ?? defaultChannel)();
+			channel = (deps.createChannel ?? createDefaultPresenterChannel)();
 		}
 		return channel;
 	};
@@ -275,31 +289,42 @@ export function createPresenterSessionController(
 			});
 			const current = (): boolean =>
 				popup === opened && !opened.closed && store.getSnapshot().sessionId === sessionId;
+			const stage = <T>(
+				name: PresenterSessionHandoffStage,
+				run: () => T | Promise<T>,
+			): Promise<T> =>
+				Promise.resolve()
+					.then(run)
+					.catch((cause: unknown) => {
+						throw cause instanceof PresenterSessionHandoffError
+							? cause
+							: new PresenterSessionHandoffError(name, cause);
+					});
 			void Promise.resolve()
 				.then(async () => {
 					if (!current()) return;
-					const target = deps.audienceUrl?.(sessionId);
-					let url = win.location.href;
-					if (target !== undefined) {
-						const resolved = new URL(target, url);
-						if (
-							(resolved.protocol !== 'http:' && resolved.protocol !== 'https:') ||
-							resolved.username ||
-							resolved.password
-						)
-							throw new TypeError('The audience route must be an HTTP(S) URL without credentials.');
-						url = resolved.href;
-					}
-					const bytes = await deps.getSource?.();
+					const url = await stage('route', () =>
+						audienceRoute(win.location.href, deps.audienceUrl?.(sessionId)),
+					);
+					const bytes = await stage('source', () => deps.getSource?.());
 					if (bytes && current()) {
-						await storeDeck(sessionId, bytes);
+						await stage('store', () => storeDeck(sessionId, bytes, { audienceWindow: opened }));
 						if (!current()) clearSessionDeck(sessionId);
 					}
 					if (current()) opened.location.replace(buildPresentationAudienceUrl(url, sessionId));
 				})
-				.catch(() => {
-					if (current()) endSession(true);
-					else clearSessionDeck(sessionId);
+				.catch((error: unknown) => {
+					if (!current()) {
+						clearSessionDeck(sessionId);
+						return;
+					}
+					endSession(true);
+					const failure =
+						error instanceof PresenterSessionHandoffError
+							? error
+							: new PresenterSessionHandoffError('store', error);
+					if (deps.onHandoffError) deps.onHandoffError(failure);
+					else console.error(failure);
 				});
 			poll = setInterval(() => {
 				if (popup === opened && opened.closed) {

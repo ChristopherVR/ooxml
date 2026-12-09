@@ -69,7 +69,9 @@ describe('createPresenterSessionController', () => {
 		const { sessionId, audienceOpen } = presenter.getSnapshot();
 		expect(audienceOpen).toBe(true);
 		await vi.waitFor(() => expect(popup.location.replace).toHaveBeenCalled());
-		expect(storeDeck).toHaveBeenCalledWith(sessionId, new Uint8Array([1]));
+		expect(storeDeck).toHaveBeenCalledWith(sessionId, new Uint8Array([1]), {
+			audienceWindow: popup,
+		});
 		expect(String(popup.location.replace.mock.calls[0]![0])).toContain(sessionId);
 		presenter.dispose();
 	});
@@ -90,7 +92,9 @@ describe('createPresenterSessionController', () => {
 		const { sessionId } = presenter.getSnapshot();
 		await vi.waitFor(() => expect(popup.location.replace).toHaveBeenCalled());
 		expect(audienceUrl).toHaveBeenCalledWith(sessionId);
-		expect(storeDeck).toHaveBeenCalledWith(sessionId, new Uint8Array([9]));
+		expect(storeDeck).toHaveBeenCalledWith(sessionId, new Uint8Array([9]), {
+			audienceWindow: popup,
+		});
 		expect(popup.location.replace).toHaveBeenCalledWith(
 			`https://audience.example.test/slides?display=only#pptx-audience&nonce=${sessionId}`,
 		);
@@ -101,15 +105,18 @@ describe('createPresenterSessionController', () => {
 		const { win, popup } = fakeWindow();
 		const getSource = vi.fn(() => new Uint8Array([9]));
 		const storeDeck = vi.fn(async () => undefined);
+		const onHandoffError = vi.fn();
 		const presenter = createPresenterSessionController({
 			window: win,
 			audienceUrl: () => 'data:,not-a-web-route',
 			createChannel: createBus(),
 			getSource,
 			storeDeck,
+			onHandoffError,
 		});
 		expect(presenter.openAudience()).toBe(true);
 		await vi.waitFor(() => expect(popup.close).toHaveBeenCalled());
+		expect(onHandoffError).toHaveBeenCalledWith(expect.objectContaining({ stage: 'route' }));
 		expect(getSource).not.toHaveBeenCalled();
 		expect(storeDeck).not.toHaveBeenCalled();
 		expect(popup.location.replace).not.toHaveBeenCalled();

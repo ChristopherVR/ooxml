@@ -25,6 +25,7 @@ export type {
 	ExternalCollaborationSnapshot,
 } from 'ooxml-ui/pptx';
 export { createImageElementFromFile } from 'ooxml-ui/pptx';
+export type { PresenterSessionChannel, PresenterSessionDeckContext } from 'ooxml-ui/pptx';
 export type {
 	PptxPresenterSessionOptions,
 	PptxViewerCallbacks,

@@ -26,6 +26,7 @@ import { showSessionInAddressBar } from '../../shared/collaboration-link';
 import { enableDemoAddInPreferences } from '../../shared/demo-add-ins';
 import { currentDemoCustomization } from '../../shared/demo-customization';
 import { demoFileProviders } from '../../shared/demo-file-providers';
+import { loadDemoAudienceDeck } from '../../shared/demo-presenter-session';
 import { currentDemoRootOptions } from '../../shared/demo-root-options';
 import { externalSessionRequested } from '../../shared/host-owned-collaboration';
 import { currentDemo3DFlags } from '../../shared/rendering-3d-flags';
@@ -280,7 +281,8 @@ if (completeDemoSignInPopup()) {
 		app.textContent = String(error);
 	});
 } else if (audienceSession) {
-	void loadPresentationDeck(audienceSession).then((content) => {
+	// `?hostAudience=1` reads it through the host hand-off instead (demo-presenter-session.ts).
+	void loadDemoAudienceDeck(audienceSession, loadPresentationDeck).then((content) => {
 		if (content) {
 			openViewer(content, 'Audience View');
 		}

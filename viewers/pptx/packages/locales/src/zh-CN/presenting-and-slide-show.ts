@@ -108,6 +108,7 @@ export const translations = {
 	'pptx.presenter.next': '下一个',
 	'pptx.presenter.nextSlide': '下一张幻灯片',
 	'pptx.presenter.noSlides': '暂无幻灯片',
+	'pptx.presenter.audienceHandoffFailed': '观众窗口无法接收演示文稿，因此已关闭。',
 	'pptx.presenter.openAudienceWindow': '打开观众窗口',
 	'pptx.presenter.presenterView': '演示者视图',
 	'pptx.presenter.prev': '上一张',

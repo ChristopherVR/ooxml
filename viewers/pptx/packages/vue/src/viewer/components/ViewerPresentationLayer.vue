@@ -121,6 +121,7 @@ defineProps<{
 		:slides="mergedSlides"
 		:canvas-size="canvasSize"
 		:media-data-urls="mediaDataUrls"
+		:content="content"
 		:start-index="presentation.presentationStartIndex.value"
 		:start-in-presenter-view="presentation.startInPresenterView.value"
 		:presentation-properties="presentationProperties"

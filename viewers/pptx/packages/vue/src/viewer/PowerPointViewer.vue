@@ -35,6 +35,8 @@ import {
 	isPanelVisible,
 	signatureLoadNotice,
 	signatureStatusView,
+	hostAudienceDeckSession,
+	loadPresenterSessionDeck,
 } from 'ooxml-ui/pptx';
 import {
 	applyAutoCorrectToEdit,
@@ -151,6 +153,7 @@ import { FormatPaneKey } from './composables/format-pane-context';
 import { InspectorPreviewKey } from './composables/inspector-preview-context';
 import { provideLinkedContent } from './composables/linked-content';
 import { MergeCropKey } from './composables/merge-crop-context';
+import { ViewerPresenterSessionKey } from './composables/presenter-session-host';
 import { RecentColorsKey } from './composables/recent-colors-context';
 import { Rendering3DFlagsKey } from './composables/rendering-3d-flags';
 import { RibbonAddInsKey } from './composables/ribbon-add-ins';
@@ -334,6 +337,28 @@ const source = useContentSource({
 	onDocumentReplaced: cloudDocument.clear,
 });
 provide(ViewerStorageKey, () => props.storage);
+// The host's audience-window hand-off, for the slide show overlay that opens that window.
+provide(ViewerPresenterSessionKey, {
+	options: () => props.presenterSession,
+	onHandoffError: () => emit('error', t('pptx.presenter.audienceHandoffFailed')),
+});
+// An audience window whose host hands the deck over itself (`presenterSession.loadDeck`, for
+// a viewer in a sandboxed frame) and passed empty `content`: read it once, on mount.
+onMounted(() => {
+	const sessionId = hostAudienceDeckSession(
+		props.presenterSession,
+		Boolean(props.content && props.content.byteLength > 0),
+	);
+	if (!sessionId) {
+		return;
+	}
+	loadPresenterSessionDeck(props.presenterSession, sessionId).then(
+		(bytes) => {
+			if (bytes) source.openBytes(bytes);
+		},
+		() => emit('error', t('pptx.viewer.loadError')),
+	);
+});
 const NO_FILE_PROVIDERS: readonly CloudFileProvider[] = [];
 provide(ViewerCloudFilesKey, {
 	providers: () => props.fileProviders ?? NO_FILE_PROVIDERS,

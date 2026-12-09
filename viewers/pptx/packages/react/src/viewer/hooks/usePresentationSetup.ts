@@ -1,5 +1,9 @@
 import { playDeckSound, stopDeckSound } from 'ooxml-ui/pptx';
-import type { RunProgramNotice } from 'ooxml-ui/pptx';
+import type {
+	PptxPresenterSessionOptions,
+	PresenterSessionHandoffError,
+	RunProgramNotice,
+} from 'ooxml-ui/pptx';
 import type { PptxElement, PptxHandler, PptxSlide } from 'pptx-viewer-core';
 /**
  * usePresentationSetup: Wires up `usePresentationAnnotations` and
@@ -87,6 +91,10 @@ export interface UsePresentationSetupInput {
 	onToggleSubtitles?: () => void;
 	/** `ppaction://program`: push a non-blocking "cannot launch this" notice. */
 	onAddRunProgramNotice?: (notice: RunProgramNotice) => void;
+	/** The host's own audience-window hand-off (`presenterSession` prop); read once on mount. */
+	presenterSession?: PptxPresenterSessionOptions;
+	/** The deck could not be handed to the audience window, which was closed. */
+	onPresenterSessionError?: (error: PresenterSessionHandoffError) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -140,6 +148,8 @@ export function usePresentationSetup(input: UsePresentationSetupInput): Presenta
 		activeCustomShowId = null,
 		onSetActiveCustomShowId,
 		onAddRunProgramNotice,
+		presenterSession,
+		onPresenterSessionError,
 	} = input;
 
 	const actionSoundHandlerRef = useRef<PptxHandler | null>(null);
@@ -229,6 +239,8 @@ export function usePresentationSetup(input: UsePresentationSetupInput): Presenta
 		activeCustomShowId,
 		onSetActiveCustomShowId,
 		onAddRunProgramNotice,
+		presenterSession,
+		onPresenterSessionError,
 	});
 
 	return {

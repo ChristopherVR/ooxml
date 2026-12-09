@@ -15,6 +15,7 @@ import type {
 	ListConversionScope,
 	PowerPointViewerAPI,
 	PptxLoadLimits,
+	PptxPresenterSessionOptions,
 	ThemeCatalogEntry,
 	RibbonAddInTab,
 	RibbonDisplayMode,
@@ -187,6 +188,16 @@ export interface PowerPointViewerProps extends ViewportFitOptions {
 	 * A change applies from the next load.
 	 */
 	limits?: PptxLoadLimits;
+	/**
+	 * The host's own hand-off for the audience window, for a viewer in an
+	 * opaque-origin sandboxed frame (no IndexedDB, no BroadcastChannel):
+	 * `storeDeck` / `loadDeck` carry the deck, `channel` the snapshots and
+	 * `audienceUrl` names the page the audience window opens. Set it on the
+	 * presenter's and the audience page's viewer; an audience viewer given no
+	 * `source` loads its deck through `loadDeck`. Unset keeps IndexedDB,
+	 * BroadcastChannel and this page's address.
+	 */
+	presenterSession?: PptxPresenterSessionOptions;
 	/** Show the thumbnail sidebar. Default true. */
 	showThumbnails?: boolean;
 	/** Show the navigation/zoom toolbar. Default true. */

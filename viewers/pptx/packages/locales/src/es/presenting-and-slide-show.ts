@@ -100,6 +100,8 @@ export const translations = {
 	'pptx.presenter.next': 'Próximo',
 	'pptx.presenter.nextSlide': 'Siguiente diapositiva',
 	'pptx.presenter.noSlides': 'Sin diapositivas',
+	'pptx.presenter.audienceHandoffFailed':
+		'La ventana de audiencia no pudo recibir la presentación, por lo que se ha cerrado.',
 	'pptx.presenter.openAudienceWindow': 'Abrir ventana de audiencia',
 	'pptx.presenter.presenterView': 'Vista del presentador',
 	'pptx.presenter.prev': 'Anterior',

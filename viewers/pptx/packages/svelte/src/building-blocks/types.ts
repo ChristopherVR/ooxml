@@ -30,6 +30,7 @@ type ForwardedProps =
 	| 'listConversionScope'
 	| 'allowExternalContent'
 	| 'limits'
+	| 'presenterSession'
 	| 'authorName'
 	| 'collaboration'
 	| 'fitPadding'

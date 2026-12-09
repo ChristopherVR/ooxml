@@ -1,6 +1,8 @@
-import { createPresenterSessionController } from 'ooxml-ui/pptx';
+import { createPresenterSessionController, deferredPresenterSessionHostDeps } from 'ooxml-ui/pptx';
 import type {
+	PptxPresenterSessionOptions,
 	PresentationSnapshot,
+	PresenterSessionHandoffError,
 	PresenterSessionController,
 	PresenterSessionState,
 } from 'ooxml-ui/pptx';
@@ -12,6 +14,10 @@ export interface PresenterSessionOptions {
 	getSource: () => Uint8Array | ArrayBuffer | null | undefined;
 	onAudienceSlide: (index: number) => void;
 	onAudienceExit: () => void;
+	/** The host `presenterSession` prop, read when each hook runs (props stay reactive). */
+	getPresenterSession?: () => PptxPresenterSessionOptions | undefined;
+	/** The deck could not be handed to the audience window, which was closed. */
+	onHandoffError?: (error: PresenterSessionHandoffError) => void;
 }
 
 /**
@@ -24,7 +30,10 @@ export class PresenterSession {
 	readonly isAudience: boolean;
 
 	constructor(options: PresenterSessionOptions) {
+		const getPresenterSession = options.getPresenterSession;
 		this.controller = createPresenterSessionController({
+			...(getPresenterSession ? deferredPresenterSessionHostDeps(getPresenterSession) : {}),
+			...(options.onHandoffError ? { onHandoffError: options.onHandoffError } : {}),
 			getSource: options.getSource,
 			onAudienceSlide: options.onAudienceSlide,
 			onAudienceExit: options.onAudienceExit,

@@ -12,8 +12,14 @@ import {
 	PRESENTATION_MESSAGE_ORIGIN,
 	PRESENTATION_NONCE_KEY,
 	parseAudienceNonce as parseSharedAudienceNonce,
+	presenterSessionHostDeps,
 } from 'ooxml-ui/pptx';
-import type { PresentationSnapshot, PresenterSessionController } from 'ooxml-ui/pptx';
+import type {
+	PptxPresenterSessionOptions,
+	PresentationSnapshot,
+	PresenterSessionController,
+	PresenterSessionHandoffError,
+} from 'ooxml-ui/pptx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useController } from '../useController';
@@ -73,6 +79,10 @@ export interface UsePresenterWindowInput {
 	/** Raw PPTX bytes to share with the audience tab via IndexedDB. */
 	content?: ArrayBuffer | Uint8Array | null;
 	snapshot: PresentationSnapshot;
+	/** The host's own audience-window hand-off; read once, when the hook mounts. */
+	presenterSession?: PptxPresenterSessionOptions;
+	/** The deck could not be handed to the audience window, which was closed. */
+	onHandoffError?: (error: PresenterSessionHandoffError) => void;
 }
 
 export interface UsePresenterWindowResult {
@@ -88,8 +98,18 @@ export function usePresenterWindow(input: UsePresenterWindowInput): UsePresenter
 	const { isPresenterMode, content, snapshot } = input;
 	const contentRef = useRef(content);
 	contentRef.current = content;
+	const onHandoffErrorRef = useRef(input.onHandoffError);
+	onHandoffErrorRef.current = input.onHandoffError;
 	const [session] = useState<PresenterSessionController>(() =>
-		createPresenterSessionController({ getSource: () => contentRef.current }),
+		createPresenterSessionController({
+			...presenterSessionHostDeps(input.presenterSession),
+			getSource: () => contentRef.current,
+			onHandoffError: (error) => {
+				const report = onHandoffErrorRef.current;
+				if (report) report(error);
+				else console.error(error);
+			},
+		}),
 	);
 	const { audienceOpen } = useController(session);
 

@@ -655,7 +655,12 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
 
 - **PowerPoint:** autosave and recovery snapshots, the session, presenter and audience state in
   IndexedDB (`pptx-viewer-autosave`, `pptx-viewer-session`, `pptx-viewer-presentation`,
-  `pptx-viewer-audience`); preferences, including Trust Center choices, in localStorage
+  `pptx-viewer-audience`). A host that sets the viewer's `presenterSession` option takes over the
+  audience-window hand-off: the deck bytes go to its `storeDeck` hook instead of
+  `pptx-viewer-presentation`, and the presenter's slide-show state (slide, pointer, blackout, ink,
+  captions) goes over its `channel` instead of `BroadcastChannel`. The viewer sends no request of
+  its own for it; where the host carries the data is the host's choice. Preferences, including
+  Trust Center choices, are kept in localStorage
   (`pptx-viewer-prefs`). Draw saves pen type, colour and thickness there when a user adds or
   removes a preset. A host can use `configurePptxDraw` with its own `penPreferences` reader and
   writer to redirect persistence or keep presets in memory. File > Account > Storage & Privacy

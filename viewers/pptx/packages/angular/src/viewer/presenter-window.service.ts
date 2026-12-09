@@ -9,11 +9,17 @@
 import { Injectable } from '@angular/core';
 import {
 	createPresenterSessionController,
+	deferredPresenterSessionHostDeps,
 	PRESENTATION_CHANNEL_NAME,
 	PRESENTATION_MESSAGE_ORIGIN,
 	PRESENTATION_NONCE_KEY,
 } from 'ooxml-ui/pptx';
-import type { PresentationSnapshot, PresenterSessionController } from 'ooxml-ui/pptx';
+import type {
+	PptxPresenterSessionOptions,
+	PresentationSnapshot,
+	PresenterSessionController,
+	PresenterSessionHandoffError,
+} from 'ooxml-ui/pptx';
 
 import { controllerSignal } from './controller-signal';
 
@@ -61,12 +67,31 @@ export class PresenterWindowService {
 	private content: ArrayBuffer | Uint8Array | null = null;
 	private onSlide: (index: number) => void = () => undefined;
 	private onExit: () => void = () => undefined;
+	private hostOptions: () => PptxPresenterSessionOptions | undefined = () => undefined;
+	private reportHandoff: (error: PresenterSessionHandoffError) => void = (error) =>
+		console.error(error);
 	private readonly session: PresenterSessionController = createPresenterSessionController({
+		// The viewer's `presenterSession` input is read when each hook runs: this service is
+		// created before the component's inputs are set.
+		...deferredPresenterSessionHostDeps(() => this.hostOptions()),
+		onHandoffError: (error) => this.reportHandoff(error),
 		getSource: () => this.content,
 		onAudienceSlide: (index) => this.onSlide(index),
 		onAudienceExit: () => this.onExit(),
 	});
 	private readonly state = controllerSignal(this.session);
+
+	/**
+	 * Bind the viewer's `presenterSession` input (the host's own hand-off for the audience
+	 * window) and the report for a failed hand-off. Called once from the component.
+	 */
+	bindHost(
+		options: () => PptxPresenterSessionOptions | undefined,
+		onHandoffError: (error: PresenterSessionHandoffError) => void,
+	): void {
+		this.hostOptions = options;
+		this.reportHandoff = onHandoffError;
+	}
 
 	/** The snapshot both windows share (reactive). */
 	snapshot(): PresentationSnapshot {

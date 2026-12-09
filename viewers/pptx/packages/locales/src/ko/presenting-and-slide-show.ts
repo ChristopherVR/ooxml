@@ -109,6 +109,7 @@ export const translations = {
 	'pptx.presenter.next': '다음',
 	'pptx.presenter.nextSlide': '다음 슬라이드',
 	'pptx.presenter.noSlides': '슬라이드 없음',
+	'pptx.presenter.audienceHandoffFailed': '청중 창이 프레젠테이션을 받을 수 없어 닫혔습니다.',
 	'pptx.presenter.openAudienceWindow': '청중 창 열기',
 	'pptx.presenter.presenterView': '발표자 보기',
 	'pptx.presenter.prev': '이전',

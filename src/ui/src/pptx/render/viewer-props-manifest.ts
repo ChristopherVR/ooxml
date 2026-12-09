@@ -128,13 +128,9 @@ export const VIEWER_PROPS: readonly ViewerSurfaceEntry[] = [
 	{ id: 'showFormatToolbar', absent: onlyIn(['vanilla'], BINDING_ONLY) },
 	{ id: 'registry', absent: onlyIn(['vanilla'], BINDING_ONLY) },
 	{ id: 'rulerUnit', absent: onlyIn(['vanilla'], BINDING_ONLY) },
-	{
-		id: 'presenterSession',
-		absent: onlyIn(
-			['vanilla'],
-			'only the vanilla viewer exposes host-managed transport for a separate audience window',
-		),
-	},
+	// The host's own audience-window hand-off (deck, snapshot channel, audience page), for a viewer
+	// in an opaque-origin sandboxed frame: see render/controller/presenter-session-host.ts.
+	{ id: 'presenterSession' },
 ];
 
 /**

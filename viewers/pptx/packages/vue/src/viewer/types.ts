@@ -6,6 +6,7 @@ import type {
 	HostFont,
 	ListConversionScope,
 	PptxLoadLimits,
+	PptxPresenterSessionOptions,
 	RibbonDisplayMode,
 	VectorPdfExportResult,
 } from 'ooxml-ui/pptx';
@@ -313,6 +314,16 @@ export interface PowerPointViewerProps {
 	 * A change applies from the next load.
 	 */
 	limits?: PptxLoadLimits;
+	/**
+	 * The host's own hand-off for the audience window, for a viewer in an
+	 * opaque-origin sandboxed frame (no IndexedDB, no BroadcastChannel):
+	 * `storeDeck` / `loadDeck` carry the deck, `channel` the snapshots and
+	 * `audienceUrl` names the page the audience window opens. Set it on the
+	 * presenter's and the audience page's viewer; an audience viewer given
+	 * empty `content` loads its deck through `loadDeck`. Unset keeps IndexedDB,
+	 * BroadcastChannel and this page's address. Read when the slide show opens.
+	 */
+	presenterSession?: PptxPresenterSessionOptions;
 	/**
 	 * Show the editor chrome: title bar, ribbon and toolbar, protected-view
 	 * and read-only banners, the mobile toolbar and the status bar. Default

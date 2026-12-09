@@ -1,4 +1,9 @@
-import { createPresenterShowGuard, endAudienceDisplay } from 'ooxml-ui/pptx';
+import {
+	createPresenterShowGuard,
+	endAudienceDisplay,
+	hostAudienceDeckSession,
+	loadPresenterSessionDeck,
+} from 'ooxml-ui/pptx';
 import { onDestroy, onMount } from 'svelte';
 
 import { PresenterSession } from '../presentation';
@@ -15,6 +20,8 @@ export interface PresenterClusterDeps {
 	 * blackout / ink-markup keys); only ever called from a live session event.
 	 */
 	showEndOfShow(): void;
+	/** Show the deck an audience window's host handed over (`presenterSession.loadDeck`). */
+	loadAudienceDeck(bytes: Uint8Array): Promise<unknown>;
 }
 
 export interface PresenterCluster {
@@ -45,6 +52,8 @@ export function usePresenterCluster(deps: PresenterClusterDeps): PresenterCluste
 	const showGuard = createPresenterShowGuard();
 
 	const presenterSession = new PresenterSession({
+		getPresenterSession: () => options.getPresenterSession?.(),
+		onHandoffError: () => options.onerror?.(options.t('pptx.presenter.audienceHandoffFailed')),
 		getSource: options.getSource,
 		onAudienceSlide: (index) => viewer.goTo(index),
 		// The presenter ended the session: close this tab, and when the browser
@@ -64,6 +73,15 @@ export function usePresenterCluster(deps: PresenterClusterDeps): PresenterCluste
 		presenterSession.connect();
 		if (presenterSession.isAudience) {
 			viewer.isFullscreen = true;
+		}
+		// An audience window whose host hands the deck over itself (`presenterSession.loadDeck`,
+		// for a viewer in a sandboxed frame) and passed no `source`: read it once and show it.
+		const hostSession = options.getPresenterSession?.();
+		const sessionId = hostAudienceDeckSession(hostSession, options.getSource() != null);
+		if (sessionId) {
+			loadPresenterSessionDeck(hostSession, sessionId)
+				.then((bytes) => (bytes ? deps.loadAudienceDeck(bytes) : undefined))
+				.catch(() => options.onerror?.(options.t('pptx.viewer.loadError')));
 		}
 	});
 	onDestroy(() => presenterSession.dispose());

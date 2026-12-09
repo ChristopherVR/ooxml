@@ -103,6 +103,7 @@ export function toViewerStateOptions(
 		getListConversionScope: () => getProps().listConversionScope,
 		getAllowExternalContent: () => getProps().allowExternalContent,
 		getLimits: () => getProps().limits,
+		getPresenterSession: () => getProps().presenterSession,
 		getSmartArt3D: () => getProps().smartArt3D ?? false,
 		getSurfaceChart3D: () => getProps().surfaceChart3D ?? false,
 		getBarChart3D: () => getProps().barChart3D ?? false,

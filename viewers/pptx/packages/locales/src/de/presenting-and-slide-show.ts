@@ -100,6 +100,8 @@ export const translations = {
 	'pptx.presenter.next': 'Nächste',
 	'pptx.presenter.nextSlide': 'Nächste Folie',
 	'pptx.presenter.noSlides': 'Keine Folien',
+	'pptx.presenter.audienceHandoffFailed':
+		'Das Zielgruppenfenster konnte die Präsentation nicht empfangen und wurde geschlossen.',
 	'pptx.presenter.openAudienceWindow': 'Öffnen Sie das Zielgruppenfenster',
 	'pptx.presenter.presenterView': 'Referentenansicht',
 	'pptx.presenter.prev': 'Vorher',

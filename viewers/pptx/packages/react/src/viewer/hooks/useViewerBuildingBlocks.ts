@@ -137,6 +137,7 @@ export function useViewerBuildingBlocks(
 		canEdit: requestedCanEdit,
 		fitPadding: input.fitPadding,
 		maxFitScale: input.maxFitScale,
+		presenterSession: input.presenterSession,
 	});
 	const {
 		state,

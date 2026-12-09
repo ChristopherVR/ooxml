@@ -38,6 +38,7 @@
 	import { language, t } from './demo-i18n.svelte';
 	import { installDevViewerHandle } from '../../dev-viewer-handle';
 	import { currentDemoCustomization } from '../../shared/demo-customization';
+	import { loadDemoAudienceDeck } from '../../shared/demo-presenter-session';
 	import { currentDemoRootOptions } from '../../shared/demo-root-options';
 	import { currentDemo3DFlags } from '../../shared/rendering-3d-flags';
 	import { readStoredTheme, themes } from './themes';
@@ -66,7 +67,8 @@
 	const rootOptions = currentDemoRootOptions();
 	const audienceSession = parsePresentationSessionId(window.location.hash);
 	if (audienceSession) {
-		void loadPresentationDeck(audienceSession).then((content) => {
+		// `?hostAudience=1` reads it through the host hand-off instead (demo-presenter-session.ts).
+		void loadDemoAudienceDeck(audienceSession, loadPresentationDeck).then((content) => {
 			if (content) {
 				bytes = content;
 				fileName = 'Audience View';

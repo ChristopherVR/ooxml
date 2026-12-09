@@ -99,6 +99,8 @@ export const translations = {
 	'pptx.presenter.next': 'Suivant',
 	'pptx.presenter.nextSlide': 'Diapositive suivante',
 	'pptx.presenter.noSlides': 'Pas de diapositives',
+	'pptx.presenter.audienceHandoffFailed':
+		"La fenêtre du public n'a pas pu recevoir la présentation ; elle a été fermée.",
 	'pptx.presenter.openAudienceWindow': 'Ouvrir la fenêtre du public',
 	'pptx.presenter.presenterView': 'Vue Présentateur',
 	'pptx.presenter.prev': 'Précédent',

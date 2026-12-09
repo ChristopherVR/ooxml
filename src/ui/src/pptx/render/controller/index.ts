@@ -188,6 +188,19 @@ export type {
 	PresenterSessionState,
 } from './presenter-session-controller';
 export {
+	createDefaultPresenterChannel,
+	deferredPresenterSessionHostDeps,
+	hostAudienceDeckSession,
+	loadPresenterSessionDeck,
+	PresenterSessionHandoffError,
+	presenterSessionHostDeps,
+} from './presenter-session-host';
+export type {
+	PptxPresenterSessionOptions,
+	PresenterSessionDeckContext,
+	PresenterSessionHandoffStage,
+} from './presenter-session-host';
+export {
 	createProgressiveDeckController,
 	decideProgressiveOperation,
 	fillPendingSlides,

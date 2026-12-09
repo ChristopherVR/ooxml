@@ -21,7 +21,7 @@ import {
 	isEditingAllowed,
 	isPanelVisible,
 	loadDeckWebfontOutlines,
-	loadPresentationDeck,
+	loadPresenterSessionDeck,
 	makeSlideId,
 	remapZoomTargets,
 	mayLeaveSlideShow,
@@ -56,6 +56,7 @@ import {
 	writeStoredViewerPrefs,
 	confirmExternalHyperlinkDialog,
 	createPresenterSessionController,
+	presenterSessionHostDeps,
 	installSvgIdScope,
 	createRibbonDisplayController,
 	signatureStatusView,
@@ -242,7 +243,10 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 
 	private createPresenterSession(): PresenterSessionController {
 		return createPresenterSessionController({
-			...this.options.presenterSession,
+			// The host's own hand-off (a sandboxed frame has no IndexedDB or BroadcastChannel).
+			...presenterSessionHostDeps(this.options.presenterSession),
+			onHandoffError: (error) =>
+				this.options.onError?.(this.t('pptx.presenter.audienceHandoffFailed'), error),
 			// The audience gets the deck as edited, not as loaded.
 			getSource: () => {
 				const handler = this.loading.getHandler();
@@ -963,12 +967,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.renderer.renderAll();
 		this.setupAiChat();
 
-		if (options.source !== undefined) {
-			// The deck the host mounted with: a room that already has slides
-			// outranks it (late-joiner bootstrap), unlike one opened later.
-			void this.loading.load(options.source, 'bootstrap');
-		}
-		this.connectAudienceRole();
+		// The deck the host mounted with: a room that already has slides
+		// outranks it (late-joiner bootstrap), unlike one opened later.
+		const initialLoad =
+			options.source === undefined ? null : this.loading.load(options.source, 'bootstrap');
+		this.connectAudienceRole(initialLoad);
 	}
 
 	/**
@@ -1949,36 +1952,45 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		return this.presenterShowGuard.classifyFullscreenExit();
 	}
 
-	private connectAudienceRole(): void {
+	/**
+	 * Connect the presenter session; on an audience window, show the deck as a slide show on the
+	 * presenter's slide. The deck is the host's `source` (its load is `initialLoad`) or, without
+	 * one, the presenter's hand-off (`presenterSession.loadDeck`, else IndexedDB). The other
+	 * bindings start an audience window in the show whoever supplied the deck; so does this one.
+	 */
+	private connectAudienceRole(initialLoad: Promise<unknown> | null): void {
 		this.presenterSession.connect();
 		const audienceSession = parsePresentationSessionId(window.location.hash);
 		if (!audienceSession) {
 			return;
 		}
-		if (this.options.source === undefined) {
-			const loadDeck = this.options.presenterSession?.loadDeck ?? loadPresentationDeck;
-			void Promise.resolve()
-				.then(() => loadDeck(audienceSession))
+		const loaded =
+			initialLoad ??
+			Promise.resolve()
+				.then(() => loadPresenterSessionDeck(this.options.presenterSession, audienceSession))
 				.then(async (bytes) => {
 					if (!bytes || this.destroyed) {
-						return undefined;
+						return false;
 					}
 					// An audience-view handoff is a bootstrap too: nobody picked this
 					// deck during the session.
 					await this.loading.load(bytes, 'bootstrap');
-					if (this.destroyed) {
-						return undefined;
-					}
-					this.goToSlide(this.presenterSession.getSnapshot().snapshot.slideIndex);
-					await this.enterPresentation();
-					return undefined;
-				})
-				.catch((error: unknown) => {
-					if (!this.destroyed) {
-						this.options.onError?.(this.t('pptx.viewer.loadError'), error);
-					}
+					return true;
 				});
-		}
+		void loaded
+			.then(async (shown) => {
+				if (shown === false || this.destroyed || !this.loading.getHandler()) {
+					return undefined;
+				}
+				this.goToSlide(this.presenterSession.getSnapshot().snapshot.slideIndex);
+				await this.enterPresentation();
+				return undefined;
+			})
+			.catch((error: unknown) => {
+				if (!this.destroyed) {
+					this.options.onError?.(this.t('pptx.viewer.loadError'), error);
+				}
+			});
 	}
 
 	private closeAudienceWindow(): void {
