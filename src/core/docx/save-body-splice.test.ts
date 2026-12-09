@@ -270,6 +270,25 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		}
 	});
 
+	it('types beside a citation field that keeps its data', async () => {
+		// 4097, 4128 (EndNote): a begin marker holding w:fldData made every edit of its paragraph
+		// refuse to save; the data is the citation and must come back as it was.
+		const citation =
+			'<w:r><w:fldChar w:fldCharType="begin"><w:fldData xml:space="preserve">PEVuZE5vdGU+</w:fldData></w:fldChar></w:r>' +
+			'<w:r><w:instrText xml:space="preserve"> ADDIN EN.CITE.DATA </w:instrText></w:r>' +
+			'<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>(Smith, 2007)</w:t></w:r>' +
+			'<w:r><w:fldChar w:fldCharType="end"/></w:r>';
+		const cited = DOCUMENT.replace(
+			paragraph(run('Last paragraph')),
+			paragraph(`${run('Last paragraph')}${citation}`),
+		);
+		const { spliced, full } = await bothWays(await fixture(cited), [typeInto('Last paragraph')]);
+		for (const xml of [spliced['word/document.xml']!, full['word/document.xml']!]) {
+			expect(xml).toContain('Last paragraphX');
+			expect(xml).toContain(citation);
+		}
+	});
+
 	it('takes the full path for an edit inside a block content control', async () => {
 		const withControl = DOCUMENT.replace(
 			'<w:proofErr w:type="spellStart"/>',
