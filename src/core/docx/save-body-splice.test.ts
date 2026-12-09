@@ -289,6 +289,23 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		}
 	});
 
+	it('keeps an empty source run of the paragraph typed into as it was', async () => {
+		// 86: Word leaves runs with only their properties inside a field code; typing elsewhere in
+		// the paragraph gave each of them an empty w:t.
+		const empty = '<w:r w:rsidR="009A363B"><w:rPr><w:webHidden/></w:rPr></w:r>';
+		const withEmpty = DOCUMENT.replace(
+			run('Last paragraph'),
+			`${run('Last paragraph')}<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGEREF x \\h </w:instrText></w:r>${empty}<w:r><w:fldChar w:fldCharType="separate"/></w:r>${run('2')}<w:r><w:fldChar w:fldCharType="end"/></w:r>`,
+		);
+		const { spliced, full } = await bothWays(await fixture(withEmpty), [
+			EDITS['types into the last paragraph']!,
+		]);
+		for (const xml of [spliced['word/document.xml']!, full['word/document.xml']!]) {
+			expect(xml).toContain('Last paragraphX');
+			expect(xml).toContain(empty);
+		}
+	});
+
 	it('takes the full path for an edit inside a block content control', async () => {
 		const withControl = DOCUMENT.replace(
 			'<w:proofErr w:type="spellStart"/>',
