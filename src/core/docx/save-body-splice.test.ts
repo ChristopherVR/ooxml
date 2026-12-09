@@ -234,6 +234,19 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		}
 	});
 
+	it('edits a paragraph whose list level is negative and keeps it', async () => {
+		// 3011: `<w:ilvl w:val="-1"/><w:numId w:val="0"/>` on 26 paragraphs; every edit was refused.
+		const numbered = `<w:p><w:pPr><w:numPr><w:ilvl w:val="-1"/><w:numId w:val="0"/></w:numPr></w:pPr>${run('Last paragraph')}</w:p>`;
+		const odd = DOCUMENT.replace(paragraph(run('Last paragraph')), numbered);
+		const { spliced, full } = await bothWays(await fixture(odd), [
+			EDITS['types into the last paragraph']!,
+		]);
+		for (const xml of [spliced['word/document.xml']!, full['word/document.xml']!]) {
+			expect(xml).toContain('Last paragraphX');
+			expect(xml).toContain('<w:numPr><w:ilvl w:val="-1"/><w:numId w:val="0"/></w:numPr>');
+		}
+	});
+
 	it('takes the full path for an edit inside a block content control', async () => {
 		const withControl = DOCUMENT.replace(
 			'<w:proofErr w:type="spellStart"/>',

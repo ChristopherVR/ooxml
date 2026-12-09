@@ -177,7 +177,7 @@ function parseStyleNumbering(
 	if (!numPr) return undefined;
 	const numId = parseInteger(getW(first(numPr, 'numId'), 'val'));
 	if (numId === undefined) return undefined;
-	return { numId, level: parseInteger(getW(first(numPr, 'ilvl'), 'val')) ?? 0 };
+	return { numId, level: listLevel(numPr) };
 }
 
 export function parseParagraphStyleCatalog(xml: string | XmlElement): ParagraphStyleCatalog {
@@ -414,4 +414,13 @@ function mergeListIndents(base: ListIndents, overrides: ListIndents): ListIndent
 	if (overrides.hangingTwips !== undefined && overrides.firstLineTwips === undefined)
 		delete result.firstLineTwips;
 	return result;
+}
+
+/**
+ * A paragraph's list level, `w:ilvl` (0 when absent). A negative one (`w:ilvl w:val="-1"` beside
+ * `w:numId w:val="0"`, 3011) reads as 0, as an absent one: in the model it made every save of an
+ * edit fail validation. The source keeps its value: an unchanged numbering is not rewritten.
+ */
+export function listLevel(numPr: XmlElement | undefined): number {
+	return Math.max(0, parseInteger(getW(first(numPr, 'ilvl'), 'val')) ?? 0);
 }

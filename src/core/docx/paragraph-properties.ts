@@ -12,6 +12,7 @@ import {
 } from './simple-types';
 import {
 	EAST_ASIAN_TYPOGRAPHY_KEYS,
+	listLevel,
 	PAGINATION_KEYS,
 	parseFrameProperties,
 	parseOutlineLevel,
@@ -124,7 +125,8 @@ export function parseDirectParagraphProperties(
 	if (numPr && numId !== undefined && numId >= 0)
 		paragraph.numbering = {
 			numId,
-			level: parseInteger(getW(first(numPr, 'ilvl'), 'val')) ?? 0,
+			level: listLevel(numPr),
 		};
 	return paragraph;
 }
+
