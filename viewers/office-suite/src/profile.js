@@ -27,13 +27,23 @@ export function mountProfile({ beforeSwitch, changed }) {
 	async function switchTo(id) {
 		if (id === currentProfile().id || switching) return;
 		switching = true;
+		const feedback = workspace.querySelector('.account-feedback');
+		feedback.hidden = true;
+		feedback.textContent = '';
+		let savesFinished = false;
 		try {
 			await beforeSwitch();
+			savesFinished = true;
+			selectProfile(id);
 		} catch (error) {
 			switching = false;
-			throw error;
+			if (!savesFinished && error?.name === 'AbortError') return;
+			feedback.textContent = savesFinished
+				? 'Could not switch workspaces on this device. Try again.'
+				: 'Could not save your open documents before switching workspaces. Save them and try again.';
+			feedback.hidden = false;
+			return;
 		}
-		selectProfile(id);
 		location.replace(`${location.pathname}${location.search}#/`);
 		location.reload();
 	}
@@ -81,12 +91,7 @@ export function mountProfile({ beforeSwitch, changed }) {
 			menu.hidePopover();
 			$('theme-picker').click();
 		}
-		if (b.dataset.switchProfile)
-			void switchTo(b.dataset.switchProfile).catch((error) => {
-				const message = workspace.querySelector('.account-feedback');
-				message.hidden = false;
-				message.textContent = error.message;
-			});
+		if (b.dataset.switchProfile) void switchTo(b.dataset.switchProfile);
 	});
 	function edit() {
 		const p = currentProfile();
