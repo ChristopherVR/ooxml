@@ -217,6 +217,34 @@ describe('insensitive Greek sigma delimiters', () => {
 	});
 });
 
+describe('distinct Unicode characters in insensitive delimiter searches', () => {
+	it.each([
+		['\u212a', 'K', 'k'],
+		['\u212b', '\u00c5', '\u00e5'],
+		['\u2126', '\u03a9', '\u03c9'],
+		['\u1e9e', '\u00df', '\u00df'],
+	])('preserves %s instead of equating it to %s or %s', (distinct, uppercase, lowercase) => {
+		const source = `a${distinct}b${uppercase}c`;
+		expect(calc(`TEXTBEFORE("${source}","${lowercase}",1,1)`)).toBe(`a${distinct}b`);
+		expect(calc(`TEXTBEFORE("${source}","${distinct}",-1,1)`)).toBe('a');
+		expect(calc(`TEXTAFTER("${source}","${distinct}",-1,1)`)).toBe(`b${uppercase}c`);
+		expect(calc(`TEXTAFTER("${source}","${lowercase}",1,1)`)).toBe('c');
+		expect(calc(`TEXTAFTER("${source}","${distinct}",2,1)`)).toEqual(E.NA);
+	});
+
+	it('keeps original text and padding when splitting either axis', () => {
+		const source = '1\u212a2|3K4';
+		expect(calcArray(`TEXTSPLIT("${source}","\u212a","|",FALSE,1,"pad")`, {}, 2, 2)).toEqual([
+			['1', '2'],
+			['3K4', 'pad'],
+		]);
+		expect(calcArray(`TEXTSPLIT("${source}","|","\u212a",FALSE,1,"pad")`, {}, 2, 2)).toEqual([
+			['1', 'pad'],
+			['2', '3K4'],
+		]);
+	});
+});
+
 describe('TEXTSPLIT row and column delimiters', () => {
 	it.each([
 		['TEXTSPLIT("a/b/c","/","/")', '{"a","b","c"}'],

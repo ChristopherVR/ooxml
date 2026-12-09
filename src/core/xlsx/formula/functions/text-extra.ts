@@ -27,17 +27,31 @@ interface DelimiterHit {
 
 const EXCEL_SIGMA_BREAKS = `\t\n\r !"#$%&'+,-./:;<=>?@[\\]_{|}`;
 
+const DELIMITER_CASE_EXCEPTIONS = /[\u0130\u03a3\u1e9e\u2126\u212a\u212b]/;
+
 function foldDelimiterText(text: string): string {
-	const sigmaFolded = text.includes('\u03a3')
-		? text.replaceAll('\u03a3', (_, offset: number) => {
-				// Excel uses the next character, not JavaScript's contextual Unicode rule.
-				const next = text[offset + 1];
-				return next === undefined || EXCEL_SIGMA_BREAKS.includes(next) ? '\u03c2' : '\u03c3';
-			})
-		: text;
-	const lower = sigmaFolded.toLowerCase();
-	// Dotted capital I must not expand, since hits index the original UTF-16 text.
-	return lower.length === text.length ? lower : sigmaFolded.replaceAll('\u0130', 'i').toLowerCase();
+	if (!DELIMITER_CASE_EXCEPTIONS.test(text)) return text.toLowerCase();
+
+	let folded = '';
+	let from = 0;
+	for (const match of text.matchAll(new RegExp(DELIMITER_CASE_EXCEPTIONS, 'g'))) {
+		const at = match.index;
+		const character = match[0];
+		folded += text.slice(from, at).toLowerCase();
+		if (character === '\u0130') {
+			// Keep the original UTF-16 width instead of adding a combining dot.
+			folded += 'i';
+		} else if (character === '\u03a3') {
+			// Excel uses the next character rather than the standard Unicode context rule.
+			const next = text[at + 1];
+			folded += next === undefined || EXCEL_SIGMA_BREAKS.includes(next) ? '\u03c2' : '\u03c3';
+		} else {
+			// Capital sharp S and the ohm, kelvin and angstrom signs remain distinct.
+			folded += character;
+		}
+		from = at + 1;
+	}
+	return folded + text.slice(from).toLowerCase();
 }
 
 /** Positions of non-overlapping delimiters, in the requested search direction. */
