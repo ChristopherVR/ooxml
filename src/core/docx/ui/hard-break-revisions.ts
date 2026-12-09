@@ -3,10 +3,10 @@ import type { Transform } from 'prosemirror-transform';
 import { inlineNodeRun, runToInlineNodes } from './run-adapter';
 import { updatedInlineRunAttributes } from './inline-run-properties';
 
-/** Breaks and note references, which record their revisions in their own run properties. */
-const REVISED_ATOMS = new Set(['pageBreak', 'noteReference']);
+/** Breaks, note references and pictures: their revisions live in their own run properties. */
+const REVISED_ATOMS = new Set(['pageBreak', 'noteReference', 'image']);
 
-/** Whether Track Changes records an insertion or deletion of `node` (text, a break or a note). */
+/** Whether Track Changes records inserting or deleting `node` (text, break, note, picture). */
 export function isRevisedInline(node: Node): boolean {
 	return (
 		node.isText ||
@@ -16,7 +16,7 @@ export function isRevisedInline(node: Node): boolean {
 }
 
 /**
- * Text marks on line, page and column breaks and note references must be stored as run attributes
+ * Text marks on breaks, note references and pictures must be stored as run attributes
  * before Yjs sees them.
  */
 export function canonicalHardBreak(node: Node): Node {
