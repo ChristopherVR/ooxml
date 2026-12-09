@@ -6,6 +6,11 @@ import type { Point } from '../../geometry/element-transform';
 const SIDE_DISTANCE_PX = 12;
 /** Narrower than this, a side is left empty and the line moves below the picture. */
 const MIN_SIDE_WIDTH_PX = 48;
+/**
+ * An empty paragraph's mark goes beside a picture once the side is 18 pt wide, whatever the
+ * mark's size (R-cote-etroit-2: sides of 17 and 18 pt, marks of 11, 18 and 36 pt; M-51).
+ */
+const MARK_MIN_SIDE_WIDTH_PX = 24;
 /** Word fills a side beside a floating table once it is wider than 18 pt (#594). */
 export const FLOATING_TABLE_MIN_SIDE_WIDTH_PX = 24;
 
@@ -450,7 +455,7 @@ export function lineBoxesFor(
 	track?: { topPx: number; bottomPx: number; emptyMarkHeightPx?: number },
 	paragraphSpacing?: { id: string; beforePx: number },
 ): LineBoxFn {
-	return (yPx, heightPx, firstLine, stepPx) => {
+	return (yPx, heightPx, firstLine, stepPx, markOnly) => {
 		const top = topPx + yPx;
 		// A line that runs past the bottom margin is not placed on this page: it is laid out again
 		// where it lands. Wrapping it around this page's objects would change how many lines the
@@ -485,7 +490,8 @@ export function lineBoxesFor(
 				pageSpanningWrap = true;
 			const left = Math.max(0, start);
 			const right = Math.max(0, columnWidthPx - end);
-			const minSide = exclusion.minSideWidthPx ?? MIN_SIDE_WIDTH_PX;
+			const minSide =
+				exclusion.minSideWidthPx ?? (markOnly ? MARK_MIN_SIDE_WIDTH_PX : MIN_SIDE_WIDTH_PX);
 			closestBottomPx = Math.min(closestBottomPx, exclusion.yPx + exclusion.heightPx);
 			minimumSidePx = Math.max(minimumSidePx, minSide);
 			if (exclusion.fromTable) overlappingTables++;
