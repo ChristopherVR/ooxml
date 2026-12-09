@@ -6,6 +6,7 @@ export * from './docx-forms';
 export * from './docx-paragraphs';
 export * from './docx-revisions';
 export * from './docx-pdf';
+export * from './docx-template';
 export * from './xlsx';
 export {
 	applyXlsxEdits,

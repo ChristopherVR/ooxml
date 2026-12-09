@@ -78,7 +78,7 @@ Excel reads are bounded (at most 10,000 cells per read and 1,000 matches per fin
 ## Safety and limits
 
 - **Confined to one folder.** Every tool takes a path inside `--root`. Paths that leave it, UNC and device paths, and names Windows would reinterpret are refused on their text, before the disk is touched.
-- **Bounded reads, careful writes.** Reads never return file bytes and cap what they return; creates and exports never overwrite; edits replace the file atomically or write to `outputPath`.
+- **Bounded reads, careful writes.** Reads never return file bytes and cap what they return; creates and exports never overwrite; edits replace the file atomically or write to `outputPath`. The Word tools also read a `.dotx` template, and an edit to one writes a new `.docx` at `outputPath`.
 - **Safe for untrusted prompts.** Excel writes refuse formulas that could send workbook data out of the file (web, RTD, cube, macro and AI functions, external references), and no tool parameter turns that check off.
 - **Versioned schemas.** Each tool carries an integer schema version, sent to clients as `_meta.schemaVersion`, so a breaking schema change is always visible.
 - **Honest results.** An unsupported edit returns an error or the core's diagnostics instead of a damaged file. These tools are not Office and claim neither Office parity nor lossless export; open gaps are in the [parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).

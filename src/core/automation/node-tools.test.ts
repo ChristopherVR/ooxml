@@ -1,11 +1,12 @@
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import JSZip from 'jszip';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createFileOperations, registerAutomationTools, runAutomationFileTool } from './node';
-import { createDocx } from './docx';
+import { createDocx, inspectDocx } from './docx';
 import { docxTools, findAutomationTool, xlsxTools } from './tools/index';
 
 test('file tools read, create and edit confined files', async () => {
@@ -95,6 +96,85 @@ test('MCP registration gives an export tool a required outputPath and no destruc
 	expect(config.inputSchema.outputPath!.isOptional()).toBe(false);
 	expect(config.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
 	expect(config.description).toContain('never overwritten');
+});
+
+const WORD = 'application/vnd.openxmlformats-officedocument.wordprocessingml';
+const contentTypes = async (bytes: Uint8Array) =>
+	(await (await JSZip.loadAsync(bytes)).file('[Content_Types].xml')!.async('string')).match(
+		/wordprocessingml\.(document|template)\.main/u,
+	)?.[1];
+
+/** A Word template with one paragraph, `text`. */
+async function template(text: string) {
+	const zip = await JSZip.loadAsync(await createDocx([text]));
+	const types = await zip.file('[Content_Types].xml')!.async('string');
+	zip.file('[Content_Types].xml', types.replace(`${WORD}.document.main`, `${WORD}.template.main`));
+	return zip.generateAsync({ type: 'uint8array' });
+}
+
+test('word tools read a template and write the document it makes to a new docx', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'ooxml-template-tools-'));
+	const tool = (name: string) => findAutomationTool(name)!;
+	try {
+		const files = createFileOperations(root);
+		const source = await template('City');
+		expect(await contentTypes(source)).toBe('template');
+		await writeFile(join(root, 'letter.dotx'), source);
+		const read = (await runAutomationFileTool(files, tool('docx_inspect'), {
+			filePath: 'letter.dotx',
+		})) as Awaited<ReturnType<typeof inspectDocx>>;
+		expect(read.blocks).toMatchObject([{ id: 'p0', runs: [{ text: 'City' }] }]);
+		const set = { filePath: 'letter.dotx', paragraphId: 'p0', runIndex: 0, text: 'Item' };
+		expect(
+			await runAutomationFileTool(files, tool('docx_set_run_text'), {
+				...set,
+				outputPath: 'letter.docx',
+			}),
+		).toMatchObject({ filePath: 'letter.docx', saved: true });
+		const written = new Uint8Array(await readFile(join(root, 'letter.docx')));
+		expect(await contentTypes(written)).toBe('document');
+		expect((await inspectDocx(written)).blocks).toMatchObject([{ runs: [{ text: 'Item' }] }]);
+		expect(new Uint8Array(await readFile(join(root, 'letter.dotx')))).toEqual(source);
+		await expect(runAutomationFileTool(files, tool('docx_set_run_text'), set)).rejects.toThrow(
+			'never changed',
+		);
+		await expect(
+			runAutomationFileTool(files, tool('docx_set_run_text'), {
+				...set,
+				outputPath: 'letter.docx',
+			}),
+		).rejects.toThrow();
+		await expect(
+			runAutomationFileTool(files, tool('docx_set_run_text'), { ...set, outputPath: 'copy.dotx' }),
+		).rejects.toThrow('Unsupported file extension');
+		await expect(
+			runAutomationFileTool(files, tool('docx_create'), { filePath: 'new.dotx' }),
+		).rejects.toThrow('Unsupported file extension');
+		await writeFile(join(root, 'plain.dotx'), await createDocx(['City']));
+		await expect(
+			runAutomationFileTool(files, tool('docx_inspect'), { filePath: 'plain.dotx' }),
+		).rejects.toThrow('not a Word template');
+		await expect(
+			runAutomationFileTool(files, tool('xlsx_inspect'), { filePath: 'letter.dotx' }),
+		).rejects.toThrow('Unsupported file extension');
+		expect((await readdir(root)).sort()).toEqual(['letter.docx', 'letter.dotx', 'plain.dotx']);
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
+test('MCP registration says which word tools take a template', () => {
+	const descriptions = new Map<string, string>();
+	registerAutomationTools(
+		{
+			registerTool: (name: string, config: { description: string }) =>
+				descriptions.set(name, config.description),
+		} as never,
+		docxTools,
+	);
+	expect(descriptions.get('docx_inspect')).toContain('A .dotx template is read');
+	expect(descriptions.get('docx_set_run_text')).toContain('A .dotx template is read');
+	expect(descriptions.get('docx_create')).not.toContain('.dotx');
 });
 
 test('MCP registration exposes the core tools with file paths and hints', async () => {
