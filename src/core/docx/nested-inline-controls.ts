@@ -80,6 +80,56 @@ export function sharedRuns(
 	return count;
 }
 
+/**
+ * A run that shows and marks nothing (`<w:r><w:rPr>…</w:rPr></w:r>`): the editor does not keep
+ * one, so a paragraph read back from it has lost such runs without any edit.
+ */
+function isEmptyRun(run: TextRun): boolean {
+	return (
+		positionText(run) === '' &&
+		!run.commentIds?.length &&
+		!run.contentControl &&
+		!run.outerContentControls &&
+		!run.link &&
+		!run.formField &&
+		!run.symbol &&
+		!run.symbols &&
+		!run.positionalTab &&
+		!run.revision
+	);
+}
+
+/**
+ * `now` with the empty runs of `base` it lacks put back where they were, in the runs the edit left
+ * alone at the start and the end of the paragraph, so that those runs line up with the source.
+ */
+export function withDroppedEmptyRuns(now: Paragraph, base: Paragraph): Paragraph {
+	const a = base.runs;
+	const b = now.runs;
+	const head: TextRun[] = [];
+	let i = 0;
+	let j = 0;
+	while (i < a.length && j < b.length) {
+		if (deepEqual(a[i], b[j])) {
+			head.push(b[j++]!);
+			i++;
+		} else if (isEmptyRun(a[i]!)) head.push(a[i++]!);
+		else break;
+	}
+	const tail: TextRun[] = [];
+	let k = a.length - 1;
+	let l = b.length - 1;
+	while (k >= i && l >= j) {
+		if (deepEqual(a[k], b[l])) {
+			tail.unshift(b[l--]!);
+			k--;
+		} else if (isEmptyRun(a[k]!)) tail.unshift(a[k--]!);
+		else break;
+	}
+	const runs = [...head, ...b.slice(j, l + 1), ...tail];
+	return runs.length === b.length ? now : { ...now, runs };
+}
+
 interface Nest {
 	element: XmlElement;
 	/** Its runs in the source paragraph, and where they now are: [start, end). */
@@ -170,6 +220,7 @@ export function writeAroundNestedControls(
 	write: (now: Paragraph, base: Paragraph) => XmlElement,
 ): XmlElement | undefined {
 	if (now.bookmarkAnchors || base.bookmarkAnchors) return undefined;
+	now = withDroppedEmptyRuns(now, base);
 	const nests = findNests(node, base, now);
 	if (!nests) return undefined;
 	// A bookmark inside a nest stays there: it must still be in the model.

@@ -9,7 +9,7 @@ import { isSdt, sdtContent } from './content-control';
 import { patchContentControl } from './write-content-control';
 import { deepEqual } from './deep-equal';
 import { collectNestedInlineSlots } from './inline-slots';
-import { hasOpenRange, sharedRuns } from './nested-inline-controls';
+import { hasOpenRange, sharedRuns, withDroppedEmptyRuns } from './nested-inline-controls';
 import type { Paragraph, TextRun } from './model';
 import { getW, isElement, makeW, named, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
@@ -59,6 +59,7 @@ export function writeInsideNestedControl(
 	write: (now: Paragraph, base: Paragraph, target: XmlElement) => XmlElement,
 ): XmlElement | undefined {
 	if (now.bookmarkAnchors || base.bookmarkAnchors) return undefined;
+	now = withDroppedEmptyRuns(now, base);
 	const { runs: _now, bookmarks: nowNames, ...nowProps } = now;
 	const { runs: _base, bookmarks: baseNames, ...baseProps } = base;
 	if (!deepEqual(nowProps, baseProps)) return undefined;

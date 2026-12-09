@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { loadDocx } from './index';
 import { expectParagraph, must } from './test-support/access';
+import type { TextRun } from './model';
 import { WORD_NS } from './xml';
 
 // The shape of Aix-Marseille University's thesis declaration: a text form field in a content
@@ -116,6 +117,40 @@ describe('nested inline content controls through edits', () => {
 		within.paragraph.runs[1] = { ...within.paragraph.runs[1]!, text: 'the 2024 plan' };
 		const edited = await save(within.loaded);
 		expect(edited.xml).toContain(linked.replace('the plan', 'the 2024 plan'));
+	});
+
+	// Doc 107 of the corpus: a run with properties and no content (here inside the field code of a
+	// second form field) is not kept by the editor, so the paragraph read back has lost it.
+	describe('when the editor has dropped an empty run of the paragraph', () => {
+		const empty = '<w:r><w:rPr><w:iCs/></w:rPr></w:r>';
+		const field =
+			'<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>' +
+			`${empty}<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>3</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+		const withEmpty = `${source}${field}`;
+		const dropEmpty = (runs: TextRun[]) =>
+			runs.filter((run) => run.text !== '' || run.fieldChar || run.fieldCode !== undefined);
+
+		it('keeps the nest when text is typed before it', async () => {
+			const { loaded, paragraph } = await load(withEmpty);
+			const [first, ...rest] = dropEmpty(paragraph.runs);
+			expect(rest.length + 1).toBe(paragraph.runs.length - 1);
+			paragraph.runs = [{ ...must(first), text: 'I, the undersigned, ' }, ...rest];
+			const { xml, reopened } = await save(loaded);
+			expect(xml).toContain(NESTED);
+			// The empty run is not lost either.
+			expect(xml).toMatch(/<w:r><w:rPr><w:iCs\/><\/w:rPr>(<w:t\/>)?<\/w:r>/);
+			expect(text(reopened.runs)).toBe('I, the undersigned, Name, declare.3');
+		});
+
+		it('edits the inner control', async () => {
+			const { loaded, paragraph } = await load(withEmpty);
+			paragraph.runs = dropEmpty(paragraph.runs).map((run) =>
+				run.text === 'Name' ? { ...run, text: 'Jane Doe' } : run,
+			);
+			const { xml, reopened } = await save(loaded);
+			expect(xml).toContain(NESTED.replace('<w:t>Name</w:t>', '<w:t>Jane Doe</w:t>'));
+			expect(text(reopened.runs)).toBe('I, Jane Doe, declare.3');
+		});
 	});
 
 	it('still refuses an edit both inside and outside the nest rather than lose a control', async () => {
