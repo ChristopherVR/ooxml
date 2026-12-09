@@ -12,6 +12,7 @@ import type {
 	ThemeColorReference,
 } from 'ooxml-core/docx';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
+import { Mark } from 'prosemirror-model';
 import {
 	computeListLabels,
 	displayListLabel,
@@ -178,6 +179,34 @@ function withDocumentInformation<T extends Partial<DocumentModel>>(
 	return { ...rest, ...info } as T;
 }
 
+/**
+ * Whether a paragraph differs from its previous editor node only by the numbers its note
+ * references show. Word renumbers notes after every insertion or deletion; the numbers are not in
+ * the file (only the note ids are), so the paragraph keeps its model, and with it its source.
+ */
+function onlyNoteNumbersDiffer(node: ProseMirrorNode, previous: ProseMirrorNode): boolean {
+	if (node === previous) return true;
+	if (!node.sameMarkup(previous) || node.childCount !== previous.childCount) return false;
+	let noteChanged = false;
+	for (let i = 0; i < node.childCount; i++) {
+		const child = node.child(i),
+			before = previous.child(i);
+		if (child === before || child.eq(before)) continue;
+		if (
+			child.type.name !== 'noteReference' ||
+			before.type !== child.type ||
+			!Mark.sameSet(child.marks, before.marks) ||
+			Object.keys(child.attrs).some(
+				(key) =>
+					key !== 'number' && key !== 'label' && !sameJson(child.attrs[key], before.attrs[key]),
+			)
+		)
+			return false;
+		noteChanged = true;
+	}
+	return noteChanged;
+}
+
 function convertParagraphNode(
 	node: ProseMirrorNode,
 	previous: Paragraph | undefined,
@@ -299,6 +328,7 @@ function convertDocToModel(
 			const blocks = prior.blocks.slice();
 			for (const idx of changedIndices) {
 				const priorParagraph = prior.blocks[idx] as Paragraph;
+				if (onlyNoteNumbersDiffer(doc.child(idx), previousDoc.child(idx))) continue;
 				const updated = convertParagraphNode(
 					doc.child(idx),
 					priorParagraph,
@@ -340,11 +370,15 @@ function convertDocToModel(
 
 	const unchanged = new WeakMap<ProseMirrorNode, Paragraph>();
 	const unchangedTables = new WeakMap<ProseMirrorNode, Table>();
+	const previousNodes = new Map<string, ProseMirrorNode>();
 	previousDoc?.descendants((node) => {
 		if (duplicateIds.has(String(node.attrs.id))) return true;
 		if (node.type.name === 'paragraph') {
 			const paragraph = previousParagraphs.get(String(node.attrs.id));
-			if (paragraph) unchanged.set(node, paragraph);
+			if (paragraph) {
+				unchanged.set(node, paragraph);
+				previousNodes.set(paragraph.id, node);
+			}
 			return false;
 		}
 		if (node.type.name === 'table') {
@@ -358,6 +392,8 @@ function convertDocToModel(
 		if (cached) return cached;
 		const id = String(node.attrs.id || '');
 		const previous = id ? previousParagraphs.get(id) : undefined;
+		const previousNode = previous && previousNodes.get(id);
+		if (previous && previousNode && onlyNoteNumbersDiffer(node, previousNode)) return previous;
 		return convertParagraphNode(node, previous, () => `p-edit-${++nextId}`);
 	};
 
