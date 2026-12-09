@@ -11,18 +11,50 @@ const SUPER_RAISE = 0.33;
 const SUB_DROP = 0.14;
 
 /**
- * The room a `w14:shadow` takes above and below its text: 0.34 of the blur radius, moved down by
- * the same share of the offset's vertical part. Fits Word's measured line steps for blur radii of
- * 0, 4 and 8 pt and distances of 0, 3 and 6 pt at 45 degrees (#397).
+ * The share of a `w14:shadow`'s blur radius (and of its offset's vertical part) that Word adds to
+ * the line, by the run's size in points. It grows with the size and not with the face: Arial,
+ * Times New Roman and Calibri give the same steps (R-effets-taille, Word 16: 0.28 at 11 pt,
+ * 0.44 at 22 pt, 0.71 at 44 pt for blur radii of 3, 6 and 12 pt and offsets of 3 pt; #397: 0.345
+ * at 14 pt). Interpolated between those sizes, extended along the overall slope outside them.
  */
-function shadowRoomPx(shadow: LayoutRun['textShadow']): { above: number; below: number } {
+const SHADOW_ROOM_SHARE: readonly (readonly [sizePt: number, share: number])[] = [
+	[11, 0.28],
+	[14, 0.345],
+	[22, 0.437],
+	[44, 0.71],
+];
+const SHADOW_ROOM_SLOPE = 0.0124;
+
+export function shadowRoomShare(sizePt: number): number {
+	const first = SHADOW_ROOM_SHARE[0]!;
+	if (sizePt <= first[0]) return Math.max(0, first[1] - (first[0] - sizePt) * SHADOW_ROOM_SLOPE);
+	for (let i = 1; i < SHADOW_ROOM_SHARE.length; i++) {
+		const [size, share] = SHADOW_ROOM_SHARE[i]!;
+		if (sizePt <= size) {
+			const [lowSize, lowShare] = SHADOW_ROOM_SHARE[i - 1]!;
+			return lowShare + ((share - lowShare) * (sizePt - lowSize)) / (size - lowSize);
+		}
+	}
+	const last = SHADOW_ROOM_SHARE.at(-1)!;
+	return last[1] + (sizePt - last[0]) * SHADOW_ROOM_SLOPE;
+}
+
+/**
+ * The room a `w14:shadow` takes above and below its text: a share of the blur radius, moved down
+ * by the same share of the offset's vertical part (#397), the share set by the run's size.
+ */
+function shadowRoomPx(
+	shadow: LayoutRun['textShadow'],
+	sizePt: number,
+): { above: number; below: number } {
 	if (!shadow) return { above: 0, below: 0 };
 	const emuToPx = 96 / 914400;
 	const blur = shadow.blurRad * emuToPx;
 	const drop = shadow.dist * emuToPx * Math.sin(((shadow.dir / 60000) * Math.PI) / 180);
+	const share = shadowRoomShare(sizePt);
 	return {
-		above: Math.max(0, 0.34 * (blur - drop)),
-		below: Math.max(0, 0.34 * (blur + drop)),
+		above: Math.max(0, share * (blur - drop)),
+		below: Math.max(0, share * (blur + drop)),
 	};
 }
 
@@ -91,7 +123,7 @@ export function tokenExtent(
 	if (forLine) {
 		// A script measures at its unscaled size for line height. Its rise or drop only moves the glyph.
 		const lineShift = run?.positionPx ?? 0;
-		const room = shadowRoomPx(run?.textShadow);
+		const room = shadowRoomPx(run?.textShadow, run?.fontSizePt ?? DEFAULT_FONT_SIZE_PT);
 		const border = run?.textBorder;
 		const inset = border ? border.widthPx + border.spacePx : 0;
 		return {
@@ -170,8 +202,13 @@ export function lineMetrics(
 	const lineFont = lastMarkFont ?? paragraph.emptyLineFont;
 	const markFont = hasText ? undefined : (lineFont ?? fonts[0] ?? fontOf({ text: '' }));
 	const mark = markFont ? fontMetrics(measurer, markFont) : undefined;
-	let above = mark?.ascent ?? 0;
-	let below = mark?.descent ?? 0;
+	// A shadowed paragraph mark makes the line it supplies taller, as a shadowed run does (2159).
+	const markRoom =
+		markFont && markFont === paragraph.emptyLineFont
+			? shadowRoomPx(paragraph.emptyLineShadow, (markFont.sizePx * 3) / 4)
+			: undefined;
+	let above = (mark?.ascent ?? 0) + (markRoom?.above ?? 0);
+	let below = (mark?.descent ?? 0) + (markRoom?.below ?? 0);
 	// Tags Word does not count when it breaks a line (#415) keep their place above the baseline but
 	// add nothing to the paragraph's height (#427): the lift is returned as `uncountedPx`, and the
 	// paragraph takes it off its last line, not off the line that holds the tag (#434).
