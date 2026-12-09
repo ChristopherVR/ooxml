@@ -319,3 +319,27 @@ describe('tab stops', () => {
 		expect(at(result.lines, 0).sourceStart).toBe(0);
 	});
 });
+
+describe('tab stops in a right-to-left paragraph', () => {
+	// Word 16, M-150 (« Logo partenaire »): a bidi paragraph with a centre stop at 4536 and a right
+	// stop at 9072 twips, the text width: Word measures the stops from the right margin, so the text
+	// after the right tab ends against the left margin, in its own left-to-right order.
+	it('measures the stops from the right margin', () => {
+		const result = layoutParagraph(
+			paragraph('\t \tLogo partenaire', {
+				direction: 'rtl',
+				tabStops: [
+					{ posPx: 200, align: 'center' },
+					{ posPx: 400, align: 'right' },
+				],
+			}),
+			400,
+			measurer,
+			noop,
+		);
+		const words = fragmentsOf(result).filter(({ text }) => text.trim() && text !== '\t');
+		expect(words.map(({ text }) => text)).toEqual(['Logo', 'partenaire']);
+		expect(at(words, 0).xPx).toBeCloseTo(0, 6);
+		expect(at(words, 1).xPx).toBeCloseTo(50, 6);
+	});
+});

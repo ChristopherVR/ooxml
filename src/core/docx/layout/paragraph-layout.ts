@@ -1409,9 +1409,27 @@ function measureParagraph(
 		) {
 			alignSplitFragments(aligned, splitAt, width, availableWidth(index), effectiveAlign);
 		}
+		// A right-to-left paragraph measures its tab stops from the right margin: the line laid out
+		// from the start edge is mirrored, each part between tabs keeping its own bidi order (M-150:
+		// a right tab at the text width puts « Logo partenaire » against the left margin). Only
+		// lines whose indents match on both sides mirror onto the same stops.
+		const mirrored =
+			rtl &&
+			afterTabs.has(index) &&
+			!hole &&
+			splitAt === undefined &&
+			!compress &&
+			alignment !== 'justify' &&
+			Math.abs(startX - lineEnd(index)) < 0.5;
+		if (mirrored) mirrorTabbedLine(aligned, width, paragraph);
 		const end = aligned.at(-1);
 		// The legacy setting has already shifted this line using the forgotten tab width.
-		if (forgottenTabWidth === undefined && end && end.xPx + end.widthPx <= width + 1e-6) {
+		if (
+			!mirrored &&
+			forgottenTabWidth === undefined &&
+			end &&
+			end.xPx + end.widthPx <= width + 1e-6
+		) {
 			if (alignment === 'right') line.rightAlignEdgePx = startX + width;
 			if (alignment === 'center')
 				line.centerAlignEdgesPx = {
@@ -1521,4 +1539,31 @@ function measureParagraph(
 		pageBreakAfterLine,
 		columnBreakAfterLine,
 	};
+}
+
+/** Mirrors a tabbed line across its width; the text between two tabs keeps its visual order. */
+function mirrorTabbedLine(
+	fragments: LayoutFragment[],
+	widthPx: number,
+	paragraph: LayoutParagraph,
+): void {
+	const segments: LayoutFragment[][] = [[]];
+	for (const fragment of fragments) {
+		if (fragment.tab) {
+			fragment.xPx = widthPx - fragment.xPx - fragment.widthPx;
+			segments.push([]);
+		} else segments.at(-1)!.push(fragment);
+	}
+	for (const segment of segments) {
+		if (!segment.length) continue;
+		let endPx = -Infinity;
+		for (const fragment of segment) endPx = Math.max(endPx, fragment.xPx + fragment.widthPx);
+		let x = widthPx - endPx;
+		for (const fragment of segment) {
+			fragment.xPx = x;
+			x += fragment.widthPx;
+		}
+		reorderBidiFragments(segment, paragraph);
+	}
+	fragments.sort((a, b) => a.xPx - b.xPx);
 }
