@@ -4,6 +4,7 @@ import {
 	namedFontVerticalMetrics,
 	officeFontVerticalMetrics,
 	typoLineGapEm,
+	wordOfficeVerticalMetrics,
 } from './vertical-metrics';
 
 describe('namedFontVerticalMetrics', () => {
@@ -58,4 +59,17 @@ describe('typoLineGapEm', () => {
 			expect(typoLineGapEm(family)).toBe(0);
 		expect(typoLineGapEm(undefined)).toBe(0);
 	});
+});
+
+describe('Office cloud fonts', () => {
+	it.each(['Roboto', 'Roboto Light', ' roboto condensed medium '])(
+		'lays %s out on its Windows metrics, not its hhea ones',
+		(name) => {
+			const metrics = wordOfficeVerticalMetrics(name);
+			// winAscent 1946 + winDescent 512 of 2048 (hhea: 1900 + 500 = 1.1719 em).
+			expect(metrics?.ascent).toBeCloseTo(0.9502, 4);
+			expect(metrics?.descent).toBeCloseTo(0.25, 4);
+			expect(metrics?.lineGap).toBeUndefined();
+		},
+	);
 });

@@ -275,7 +275,19 @@ export async function readPackage(
 				const rel = fontRels.get(id);
 				return rel?.mode === 'Internal' ? resolvePartPath(fontTablePart, rel.target) : undefined;
 			}).filter((ref) => zip.file(ref.partName));
-			if (embedded.length) model.embeddedFonts = embedded;
+			if (embedded.length) {
+				// Which characters each face draws, for the text Word sets in a fallback face.
+				const { embeddedFaceCoverage } = await import('./embedded-coverage');
+				for (const ref of embedded) {
+					const bytes = await zip
+						.file(ref.partName)
+						?.async('uint8array')
+						.catch(() => undefined);
+					const coverage = bytes && embeddedFaceCoverage(bytes, ref.fontKey);
+					if (coverage) ref.coverage = coverage;
+				}
+				model.embeddedFonts = embedded;
+			}
 		}
 	}
 	const settingsRoot = settingsXml ? parseReadOnly(settingsXml).documentElement : null;

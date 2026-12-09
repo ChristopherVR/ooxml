@@ -2,6 +2,8 @@ import {
 	angsanaNewWidthEm,
 	createFakeMeasurer,
 	cssFontStack,
+	wordFaceVerticalMetrics,
+	wordOwnVerticalMetrics,
 	ligatureCss,
 	type LayoutFontSpec,
 	type TextMeasurer,
@@ -105,6 +107,31 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 			ascent: (ascent + above) / referencePx,
 			height: height / referencePx,
 		};
+		// Word lays an Office font's line out on its Windows metrics (and the hhea leading past
+		// them): ascent + descent + leading from the Office table. A browser that reads the hhea
+		// ascender and descender instead (Chromium on Linux) splits Calibri's 1950 + 550 units as
+		// 1536 + 452 of gap above and 512 below, each line's baseline 0.019 em low and a Symbol
+		// bullet's line 0.019 em short (M-104); and it makes Corbel's line its hhea 2473 units
+		// rather than Windows' 2500, 1.1% short (2149). When the browser's box is within 3% of the
+		// table's, the table's height and descent place the line; a box further off is another
+		// face than the one the table describes. The table of a font's alternate or of Word's
+		// default face describes the face the browser measured only when the boxes agree: a font
+		// the browser has (Roboto Light, alternate Times New Roman, in 52; Source Sans Pro, taken
+		// for a font Word draws with Calibri, in 3270) keeps its own height, as in Word, which
+		// has these fonts too; only its descent may follow the table.
+		const word = wordFaceVerticalMetrics(font.family, font.fallback);
+		if (word && !word.lineGap) {
+			const total = word.ascent + word.descent;
+			const off = Math.abs(metrics.height - total);
+			const own = wordOwnVerticalMetrics(font.family) !== undefined;
+			// The table keeps four decimals: within them, the browser's box is the table's already.
+			const heightOff = off > 0.002;
+			const descentOff = Math.abs(metrics.height - metrics.ascent - word.descent) > 0.002;
+			if (off < (own ? 0.03 * total : 0.005) && (heightOff || descentOff)) {
+				if (heightOff && own) metrics.height = total;
+				metrics.ascent = metrics.height - word.descent;
+			}
+		}
 		if (metricCache.size >= 256) metricCache.delete(metricCache.keys().next().value!);
 		metricCache.set(faceKey, metrics);
 		return metrics;
