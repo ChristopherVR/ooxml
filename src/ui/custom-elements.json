@@ -1144,6 +1144,10 @@
 						},
 						{
 							"kind": "field",
+							"name": "focusShortcut"
+						},
+						{
+							"kind": "field",
 							"name": "locale",
 							"type": {
 								"text": "string"

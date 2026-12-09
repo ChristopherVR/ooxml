@@ -1,11 +1,12 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createFileOperations, registerAutomationTools, runAutomationFileTool } from './node';
-import { findAutomationTool, xlsxTools } from './tools/index';
+import { createDocx } from './docx';
+import { docxTools, findAutomationTool, xlsxTools } from './tools/index';
 
 test('file tools read, create and edit confined files', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'ooxml-file-tools-'));
@@ -43,6 +44,57 @@ test('file tools read, create and edit confined files', async () => {
 	} finally {
 		await rm(root, { recursive: true, force: true });
 	}
+});
+
+test('export tools write a new file of their own format and never overwrite', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'ooxml-export-tools-'));
+	const tool = findAutomationTool('docx_export_pdf')!;
+	try {
+		const files = createFileOperations(root);
+		const source = await createDocx(['Item']);
+		await writeFile(join(root, 'letter.docx'), source);
+		const exported = await runAutomationFileTool(files, tool, {
+			filePath: 'letter.docx',
+			outputPath: 'letter.pdf',
+		});
+		expect(exported).toMatchObject({ filePath: 'letter.pdf', saved: true, report: { pages: 1 } });
+		expect(exported).not.toHaveProperty('bytes');
+		expect(
+			new TextDecoder().decode((await readFile(join(root, 'letter.pdf'))).subarray(0, 5)),
+		).toBe('%PDF-');
+		expect(new Uint8Array(await readFile(join(root, 'letter.docx')))).toEqual(source);
+		await expect(
+			runAutomationFileTool(files, tool, { filePath: 'letter.docx', outputPath: 'letter.pdf' }),
+		).rejects.toThrow();
+		await expect(
+			runAutomationFileTool(files, tool, { filePath: 'letter.docx', outputPath: 'copy.docx' }),
+		).rejects.toThrow('Unsupported file extension');
+		await expect(runAutomationFileTool(files, tool, { filePath: 'letter.docx' })).rejects.toThrow(
+			'needs an outputPath',
+		);
+		expect((await readdir(root)).sort()).toEqual(['letter.docx', 'letter.pdf']);
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
+test('MCP registration gives an export tool a required outputPath and no destructive hint', () => {
+	const configs = new Map<string, Record<string, unknown>>();
+	registerAutomationTools(
+		{
+			registerTool: (name: string, config: Record<string, unknown>) => configs.set(name, config),
+		} as never,
+		docxTools,
+	);
+	const config = configs.get('docx_export_pdf') as {
+		description: string;
+		inputSchema: Record<string, { isOptional(): boolean }>;
+		annotations: Record<string, boolean>;
+	};
+	expect(Object.keys(config.inputSchema)).toEqual(['filePath', 'outputPath', 'pages']);
+	expect(config.inputSchema.outputPath!.isOptional()).toBe(false);
+	expect(config.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+	expect(config.description).toContain('never overwritten');
 });
 
 test('MCP registration exposes the core tools with file paths and hints', async () => {

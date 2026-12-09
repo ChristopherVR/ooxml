@@ -35,9 +35,20 @@ function sameLink(a: HyperlinkInfo | undefined, b: HyperlinkInfo | undefined): b
 	);
 }
 
-/** The wrapper a run is written inside: a hyperlink, or a simple field (`w:fldSimple`). */
+/**
+ * The wrapper a run is written inside at the paragraph's level: its outermost content control, a
+ * hyperlink, or a simple field (`w:fldSimple`).
+ */
 export function containerGroup(run: TextRun): ContainerGroup | undefined {
-	if (run.contentControl) return { kind: 'control', control: run.contentControl };
+	const control = run.outerContentControls?.[0] ?? run.contentControl;
+	if (control) return { kind: 'control', control };
+	return wrapperGroup(run);
+}
+
+/** The hyperlink or simple field (`w:fldSimple`) a run is written inside, in its control if any. */
+export function wrapperGroup(
+	run: TextRun,
+): Exclude<ContainerGroup, { kind: 'control' }> | undefined {
 	if (run.link) return { kind: 'link', link: run.link };
 	if (run.field?.simple)
 		return {

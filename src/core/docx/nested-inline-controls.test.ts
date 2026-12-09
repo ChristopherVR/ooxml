@@ -64,11 +64,19 @@ describe('nested inline content controls through edits', () => {
 		expect(text(reopened.runs)).toMatch(/^I, .*Name.*, hereby declare\.$/);
 	});
 
-	it('still refuses an edit inside the nested control rather than lose the outer one', async () => {
+	it('writes an edit inside the nested control with both controls kept', async () => {
+		// Nested inline controls are written level by level (write-inline.ts), so the edit is saved.
 		const { loaded, paragraph } = await load(source);
 		paragraph.runs = paragraph.runs.map((run) =>
 			run.text === 'Name' ? { ...run, text: 'Jane Doe' } : run,
 		);
-		await expect(loaded.save(loaded.model)).rejects.toThrow(/cannot safely relocate/);
+		const { xml, reopened } = await save(loaded);
+		expect(xml.match(/<w:sdt>/g)).toHaveLength(2);
+		expect(xml.match(/<w:bookmarkStart /g)).toHaveLength(1);
+		expect(text(reopened.runs)).toMatch(/^I, .*Jane Doe.*, declare\.$/);
+		expect(reopened.runs.find((run) => run.text === 'Jane Doe')).toMatchObject({
+			contentControl: { id: '852456771' },
+			outerContentControls: [{ id: '1772749595' }],
+		});
 	});
 });

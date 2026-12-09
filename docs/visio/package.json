@@ -11,8 +11,8 @@
 		"@christophervr/visio-viewer": "workspace:*"
 	},
 	"devDependencies": {
-		"@fontsource-variable/bricolage-grotesque": "5.3.0",
-		"@fontsource/ibm-plex-mono": "5.3.0",
+		"@fontsource-variable/bricolage-grotesque": "5.3.1",
+		"@fontsource/ibm-plex-mono": "5.3.2",
 		"jsdom": "^31.0.1",
 		"vitepress": "^2.0.0-alpha.21"
 	}

@@ -25,13 +25,6 @@ export function compareSections(
 				(key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(section[key] ?? null),
 			).map((key) => [key, before[key] ?? null]),
 		);
-		// The section writer cannot currently encode an absent prior grid as a tracked default.
-		for (const key of ['documentGrid', 'documentLineGrid'] as const)
-			if (Object.hasOwn(prior, key) && prior[key] === null) {
-				delete prior[key];
-				context.omitted.add('sections');
-				context.warn('An earlier section grid default could not be restored safely.');
-			}
 		if (!Object.keys(prior).length) return section;
 		if (!available.has(section.endsAtBlockId)) {
 			context.omitted.add('sections');

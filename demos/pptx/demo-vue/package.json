@@ -9,9 +9,9 @@
 		"preview": "vite preview"
 	},
 	"dependencies": {
-		"@ai-sdk/openai-compatible": "^3.0.99",
-		"@ai-sdk/vue": "^4.0.190",
-		"ai": "^7.1.0",
+		"@ai-sdk/openai-compatible": "^3.0.100",
+		"@ai-sdk/vue": "^4.0.191",
+		"ai": "^7.1.1",
 		"emf-converter": "5.0.9",
 		"fast-xml-parser": "^5.12.1",
 		"jspdf": "^4.2.1",
@@ -21,7 +21,7 @@
 		"pptx-viewer-locales": "workspace:*",
 		"pptx-vue-viewer": "workspace:*",
 		"vue": "^3.5.47",
-		"vue-i18n": "^11.4.25"
+		"vue-i18n": "^11.4.26"
 	},
 	"devDependencies": {
 		"@tailwindcss/vite": "^4.3.5",
@@ -30,6 +30,6 @@
 		"tailwindcss": "^4.3.5",
 		"typescript": "6.0.3",
 		"vite": "^8.4.1",
-		"vue-tsc": "^3.3.14"
+		"vue-tsc": "^3.4.0"
 	}
 }

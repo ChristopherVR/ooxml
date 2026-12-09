@@ -190,6 +190,15 @@ export function priorSectionProperties(
 		for (const key of keys) prior[key] = structuredClone(parsed[key]);
 		// Word states an unset alignment as `top` in the snapshot.
 		if (prior.verticalAlign === 'top') prior.verticalAlign = undefined;
+		// A bare "default" snapshot records no grid. An explicit pitch or character spacing
+		// still belongs to the original settings and must survive rejection.
+		const grid = parsed.documentGrid;
+		if (
+			grid?.type === 'default' &&
+			grid.linePitchTwips === undefined &&
+			grid.charSpace === undefined
+		)
+			prior.documentGrid = undefined;
 		return prior as Partial<SectionProperties>;
 	} catch {
 		return undefined;

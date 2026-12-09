@@ -4,6 +4,8 @@ import {
 	type AutomationCreateTool,
 	type AutomationEditResult,
 	type AutomationEditTool,
+	type AutomationExportResult,
+	type AutomationExportTool,
 	type AutomationFormat,
 	type AutomationReadTool,
 } from './types';
@@ -24,7 +26,7 @@ const path = z.string().min(1);
 
 function base<S extends z.ZodRawShape>(
 	definition: Definition<S>,
-	kind: 'read' | 'create' | 'edit',
+	kind: 'read' | 'create' | 'edit' | 'export',
 ) {
 	const schema = z.strictObject(definition.input);
 	let json: Record<string, unknown> | undefined;
@@ -45,6 +47,7 @@ function base<S extends z.ZodRawShape>(
 			fileInput: {
 				filePath: path,
 				...(kind === 'edit' && { outputPath: path.optional() }),
+				...(kind === 'export' && { outputPath: path }),
 				...definition.input,
 			},
 			jsonSchema: () => (json ??= z.toJSONSchema(schema) as Record<string, unknown>),
@@ -83,6 +86,21 @@ export function editTool<S extends z.ZodRawShape>(
 		...tool,
 		description: definition.description + (definition.returnsText ? UNTRUSTED_NOTE : ''),
 		kind: 'edit',
+		run: async (bytes, params) => definition.run(bytes, parse(params)),
+	};
+}
+
+export function exportTool<S extends z.ZodRawShape>(
+	definition: Definition<S> & {
+		outputExtension: string;
+		run(bytes: Uint8Array, params: Params<S>): Promise<AutomationExportResult>;
+	},
+): AutomationExportTool {
+	const { parse, tool } = base(definition, 'export');
+	return {
+		...tool,
+		kind: 'export',
+		outputExtension: definition.outputExtension,
 		run: async (bytes, params) => definition.run(bytes, parse(params)),
 	};
 }
