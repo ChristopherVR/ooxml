@@ -130,6 +130,27 @@ it('takes the ascent of the Symbol bullet and the descent of the text (#645)', (
 	expect(at(result.lines, 0).heightPx).toBeCloseTo(12 * (1.01 + 1.2 - 0.99));
 });
 
+it('spaces a line its Symbol bullet raises from the text, adding only the overflow (M-111)', () => {
+	const marker = {
+		text: '\uf0b7\t',
+		fontFamily: 'Symbol',
+		fontSizePt: 9,
+		synthetic: true,
+		marker: { length: 1, alignment: 'left' as const },
+	};
+	const result = layoutParagraph(
+		paragraph([marker, { text: 'item', fontSizePt: 9 }], {
+			lineSpacingTwips: 288,
+			lineSpacingRule: 'auto',
+		}),
+		300,
+		measurer,
+		noop,
+	);
+	// Word: the 1.2 multiple of the text's 12 * 1.2 px line, plus the bullet's ascent over the text's.
+	expect(at(result.lines, 0).heightPx).toBeCloseTo(12 * 1.2 * 1.2 + 12 * (1.01 - 0.99));
+});
+
 it.each(['  ', '\t', '  \t '])(
 	'sizes a whitespace-only line to the paragraph mark (%j, #648)',
 	(text) => {

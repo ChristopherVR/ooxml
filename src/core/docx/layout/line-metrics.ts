@@ -240,6 +240,9 @@ export function lineMetrics(
 	countedAbove = Math.min(countedAbove, above);
 	// An oversized label or Symbol bullet adds room above the text without increasing its descent.
 	// In an empty numbered item, the paragraph mark takes the place of the text (#632).
+	// The line's own height before an oversized label raises it: Word spaces the line from it.
+	const unraisedHeight = above + below;
+	const raisedByMarker = !!marker && marker.above > above;
 	if (marker && marker.above > above) {
 		const markerDescent =
 			marker.symbol || (textSizePx && marker.sizePx > textSizePx)
@@ -279,10 +282,15 @@ export function lineMetrics(
 	const gridPitch = paragraph.gridLinePitchPx;
 	// Inline pictures enlarge the single-spaced box. Word bases the space added below it on
 	// the surrounding font, even when a picture occupies the entire line.
-	const spacingHeight = Math.max(pictureFontHeight, textAscent + textDescent);
+	// A Symbol bullet or label taller than the text is spaced the same way: the multiple adds room
+	// from the text's line, and the label only its overflow above (M-111: Arial 10 pt at 1.2 lines
+	// with a Symbol bullet, Word 14.5 pt, not 14.6; M-104: Calibri 11 pt at 1.15, 16.03, not 16.1).
+	const spacingHeight = raisedByMarker
+		? Math.max(pictureFontHeight, unraisedHeight)
+		: Math.max(pictureFontHeight, textAscent + textDescent);
 	const autoHeight = Math.max(
 		objectAscent + below,
-		pictureFontHeight && multiple > 1 && spacingHeight < natural
+		(pictureFontHeight || raisedByMarker) && multiple > 1 && spacingHeight < natural
 			? natural + (multiple - 1) * spacingHeight
 			: natural * multiple,
 	);
