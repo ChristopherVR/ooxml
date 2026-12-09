@@ -62,7 +62,13 @@ is a visible diff. See [stability.md](../project/stability.md).
 
 - Word: `docx_inspect` (blocks, stable paragraph ids, runs), `docx_list_form_fields`,
   `docx_create`, `docx_set_run_text` (ordinary runs only), `docx_suggest_run_text` (the same
-  edit as tracked changes) and `docx_fill_form_fields`.
+  edit as tracked changes), `docx_fill_form_fields`, `docx_wrap_content_control` (a new rich text,
+  plain text, checkbox, list or date control around runs of a paragraph, or a rich text control
+  around consecutive body paragraphs, with its tag, title, lock and items),
+  `docx_unwrap_content_control` (removes a control, keeping its content) and
+  `docx_set_content_control_properties` (tag, title, lock, list items, date format). Inline
+  controls do not nest: saving writes a run's own control only, so runs already in a control, a
+  hyperlink or a field are refused.
 - Excel, reads first and every read bounded: `xlsx_inspect` (sheets and their sizes; start here),
   `xlsx_read_range` (at most 10,000 cells), `xlsx_read_filled_cells` (one sheet or all, at most
   10,000 cells, default 2,000, with per-sheet totals and omitted counts; the function behind it,

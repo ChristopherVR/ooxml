@@ -1,4 +1,4 @@
-import { createDocument, type Paragraph } from '../docx/model';
+import { createDocument, type DocumentModel, type Paragraph } from '../docx/model';
 import { loadDocx } from '../docx/parse';
 import { saveDocx } from '../docx/save';
 
@@ -19,6 +19,14 @@ export async function createDocx(paragraphs: readonly string[]): Promise<Uint8Ar
 	return saveDocx(model);
 }
 
+/** The paragraphs the run tools reach: the body's and those of its tables' cells. */
+export const docxParagraphs = (model: DocumentModel): Paragraph[] =>
+	model.blocks.flatMap((block) =>
+		block.type === 'paragraph'
+			? [block]
+			: block.rows.flatMap((row) => row.flatMap((cell) => cell.paragraphs)),
+	);
+
 /** Edits a single ordinary text run without flattening paragraph formatting or fields. */
 export async function setDocxRunText(
 	bytes: Uint8Array,
@@ -27,11 +35,7 @@ export async function setDocxRunText(
 	text: string,
 ) {
 	const loaded = await loadDocx(bytes);
-	const paragraphs: Paragraph[] = loaded.model.blocks.flatMap((block) =>
-		block.type === 'paragraph'
-			? [block]
-			: block.rows.flatMap((row) => row.flatMap((cell) => cell.paragraphs)),
-	);
+	const paragraphs = docxParagraphs(loaded.model);
 	const paragraph = paragraphs.find((item) => item.id === paragraphId);
 	const run =
 		Number.isSafeInteger(runIndex) && runIndex >= 0 ? paragraph?.runs[runIndex] : undefined;
@@ -73,11 +77,7 @@ export async function suggestDocxRunText(
 	}: { author?: string; date?: string } = {},
 ) {
 	const loaded = await loadDocx(bytes);
-	const paragraphs: Paragraph[] = loaded.model.blocks.flatMap((block) =>
-		block.type === 'paragraph'
-			? [block]
-			: block.rows.flatMap((row) => row.flatMap((cell) => cell.paragraphs)),
-	);
+	const paragraphs = docxParagraphs(loaded.model);
 	let next = 0;
 	const revision = (kind: 'insert' | 'delete') => ({
 		kind,
