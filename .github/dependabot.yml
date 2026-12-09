@@ -104,6 +104,29 @@ updates:
       - dependency-name: 'prosemirror-view'
         versions: ['1.44.0']
 
+  # The desktop lockfiles are audited by dependency-audit.yml. Dependabot supports security
+  # updates for Cargo, but not for Bun, so desktop/bun.lock stays audit-only here.
+  - package-ecosystem: 'cargo'
+    directory: '/desktop/src-tauri'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      time: '06:00'
+      timezone: 'Africa/Johannesburg'
+    # Zero disables routine version updates, not advisory-driven security fixes.
+    open-pull-requests-limit: 0
+    cooldown:
+      default-days: 3
+    labels:
+      - 'dependencies'
+    commit-message:
+      prefix: 'chore(deps)'
+    groups:
+      desktop-rust-security:
+        applies-to: security-updates
+        patterns:
+          - '*'
+
   - package-ecosystem: 'github-actions'
     directory: '/'
     schedule:
