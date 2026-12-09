@@ -143,6 +143,8 @@ export function lineMetrics(
 	paragraph: LayoutParagraph,
 	measurer: TextMeasurer,
 	lastLine = false,
+	/** The font of the line break that ends this line, if one does. */
+	breakFont?: LayoutFontSpec,
 ): { heightPx: number; baselinePx: number; extraBelowPx: number; uncountedPx: number } {
 	// A run that holds only spaces or tabs does not make a line taller than its other text (#393, #602).
 	const spaceOnly = (token: BreakToken) => {
@@ -168,7 +170,11 @@ export function lineMetrics(
 		({ token }) => !ignoredSpace(token) && !paragraph.runs[token.runIndex]?.marker,
 	);
 	const lineFont = lastMarkFont ?? paragraph.emptyLineFont;
-	const markFont = hasText ? undefined : (lineFont ?? fonts[0] ?? fontOf({ text: '' }));
+	// A line left empty by a line break takes the height of the break's run, not of the paragraph
+	// mark (M-144: « INSA.<w:br/><w:br/>L'étudiant » in 11 pt under a 12 pt mark, 12.65 pt in Word).
+	const markFont = hasText
+		? undefined
+		: (breakFont ?? lineFont ?? fonts[0] ?? fontOf({ text: '' }));
 	const mark = markFont ? fontMetrics(measurer, markFont) : undefined;
 	let above = mark?.ascent ?? 0;
 	let below = mark?.descent ?? 0;
