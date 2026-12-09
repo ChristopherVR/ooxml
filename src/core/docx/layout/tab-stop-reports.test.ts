@@ -95,6 +95,37 @@ describe('text after a right tab that ends at the right margin (#404)', () => {
 	});
 });
 
+describe('a right tab stop in the right indent (M-106)', () => {
+	// Word's table of contents styles: a 360 twip (24 px) right indent and the page numbers on a
+	// right stop at the margin. The number keeps its stop, in the indent, beside a title that
+	// fills the line up to the indent.
+	const toc = (title: string) =>
+		layoutParagraph(
+			{
+				kind: 'paragraph',
+				id: 'p',
+				runs: [{ text: `${title}	13` }],
+				indentRightTwips: 360 as never,
+				tabStops: [{ posPx: 200, align: 'right', leader: 'dot' }],
+			},
+			200,
+			{
+				widthOf: (text) => [...text].filter((c) => c !== '\t').length * 10,
+				lineHeightOf: () => 20,
+			},
+			() => {},
+		);
+	it('keeps the page number on the title line, ending at the stop', () => {
+		const result = toc('a'.repeat(17));
+		expect(result.lines).toHaveLength(1);
+		const number = result.lines[0]!.fragments.find((fragment) => fragment.text === '13')!;
+		expect(number.xPx + number.widthPx).toBeCloseTo(200, 3);
+	});
+	it('still wraps a title that runs into the indent', () => {
+		expect(toc('a'.repeat(18)).lines).toHaveLength(2);
+	});
+});
+
 describe('a left tab whose following text does not fit (#420)', () => {
 	// 1134 and 3000 twips from the margin, 75.6 and 200 px.
 	it('moves the tab to the next line, to the first stop', async () => {
