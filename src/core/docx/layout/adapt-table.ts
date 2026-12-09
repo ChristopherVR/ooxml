@@ -200,6 +200,34 @@ function rowLayout(
  * columns), cell margins, resolved borders and shading (table style, table and cell layers), and
  * vertical merges drawn as one cell by hiding the borders between the merged cells.
  */
+/**
+ * Word starts a vertical merge at a `continue` cell with no merged cell above it: M-114's header
+ * table has only `continue` cells, and Word shows and sizes its first row's text, while the
+ * content of a real continuation is neither drawn nor sized (R-vmerge-suite, Word 16).
+ */
+function startOrphanMerges(table: Table): Table {
+	const starts = table.rows.map((row) => {
+		let index = 0;
+		return row.map((cell) => {
+			const start = index;
+			index += cell.gridSpan ?? 1;
+			return start;
+		});
+	});
+	let changed = false;
+	const rows = table.rows.map((row, rowIndex) =>
+		row.map((cell, cellIndex) => {
+			if (cell.verticalMerge !== 'continue') return cell;
+			const start = starts[rowIndex]![cellIndex]!;
+			const aboveIndex = rowIndex > 0 ? starts[rowIndex - 1]!.indexOf(start) : -1;
+			if (aboveIndex >= 0 && table.rows[rowIndex - 1]![aboveIndex]!.verticalMerge) return cell;
+			changed = true;
+			return { ...cell, verticalMerge: 'restart' as const };
+		}),
+	);
+	return changed ? { ...table, rows } : table;
+}
+
 export function adaptTable(
 	table: Table,
 	model: DocumentModel,
@@ -211,6 +239,7 @@ export function adaptTable(
 	) => LayoutParagraph,
 	parentLayout?: NonNullable<Table['layout']>,
 ): LayoutTable {
+	table = startOrphanMerges(table);
 	const fixedGrid = fixedTableGrid(table);
 	const grid = fixedGrid?.map(twipsToPx);
 	// A percentage table width sized the grid for the nominal text column; flow rescales it.
