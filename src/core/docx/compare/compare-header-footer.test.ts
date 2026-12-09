@@ -486,14 +486,30 @@ it.each([
 	},
 );
 
-it.each([
-	{ kind: 'header', relink: false },
-	{ kind: 'footer', relink: false },
-	{ kind: 'header', relink: true },
-	{ kind: 'footer', relink: true },
-] as const)(
-	'reviews an inherited link retarget and its trailing plain edit: %j',
-	async ({ kind, relink }) => {
+const plainLinkEdits = [
+	{
+		side: 'trailing',
+		flanks: [inlineFlanks[0], ' (external reference)'],
+		originalWord: 'internal',
+		revisedWord: 'external',
+	},
+	{
+		side: 'leading',
+		flanks: ['Review pending: ', inlineFlanks[1]],
+		originalWord: '',
+		revisedWord: 'pending',
+	},
+] as const;
+
+it.each(
+	plainLinkEdits.flatMap((edit) =>
+		(['header', 'footer'] as const).flatMap((kind) =>
+			[false, true].map((relink) => ({ edit, kind, relink })),
+		),
+	),
+)(
+	'tracks an inherited $kind link retarget and its $edit.side plain edit ($relink)',
+	async ({ edit, kind, relink }) => {
 		const first = [kind, 'default', 1, 'Reference'] as const;
 		const linked = await linkedStoryFixture(first, undefined, false, inlineFlanks);
 		const explicit = await linkedStoryFixture(
@@ -501,25 +517,31 @@ it.each([
 			[kind, 'default', 2, 'Reference'],
 			false,
 			inlineFlanks,
-			[inlineFlanks[0], ' (external reference)'],
+			edit.flanks,
 		);
 		const [before, after] = relink ? [explicit, linked] : [linked, explicit];
+		const [deletedWord, insertedWord] = relink
+			? [edit.revisedWord, edit.originalWord]
+			: [edit.originalWord, edit.revisedWord];
 		const result = await compareDocuments(before, after, COMPARE_OPTIONS);
 		expect(result.notCompared).not.toContain('headersAndFooters');
-		expect(result.summary).toMatchObject({ insertions: 2, deletions: 2 });
+		expect(result.summary).toMatchObject({
+			insertions: 1 + Number(Boolean(insertedWord)),
+			deletions: 1 + Number(Boolean(deletedWord)),
+		});
 
 		const loaded = await loadDocx(result.bytes);
 		const slots = kind === 'header' ? 'headers' : 'footers';
 		const paragraph = loaded.model.sections?.[1]?.[slots]?.default?.blocks[0];
 		if (paragraph?.type !== 'paragraph') throw new Error('Expected a compared story paragraph');
-		expect(
-			paragraph.runs
-				.filter((run) => /^(internal|external)$/u.test(run.text))
-				.map((run) => [run.text, run.revision?.kind]),
-		).toEqual([
-			[relink ? 'external' : 'internal', 'delete'],
-			[relink ? 'internal' : 'external', 'insert'],
+		const trackedWords = paragraph.runs
+			.map((run) => [run.text.trim(), run.revision?.kind])
+			.filter(([word]) => word && (word === deletedWord || word === insertedWord));
+		expect(trackedWords).toEqual([
+			...(deletedWord ? [[deletedWord, 'delete']] : []),
+			...(insertedWord ? [[insertedWord, 'insert']] : []),
 		]);
+
 		for (const [resolve, takeOverride] of [
 			[acceptAllRevisions, !relink],
 			[rejectAllRevisions, relink],
@@ -530,9 +552,9 @@ it.each([
 			const selected = secondSection?.[slots]?.default?.blocks[0];
 			if (firstParagraph?.type !== 'paragraph' || selected?.type !== 'paragraph')
 				throw new Error('Expected stories retained in first and second sections');
-			const word = takeOverride ? 'external' : 'internal';
+			const flanks = takeOverride ? edit.flanks : inlineFlanks;
 			expect(selected.runs.map((run) => run.text).join('')).toBe(
-				'Review: Reference (' + word + ' reference)',
+				flanks[0] + 'Reference' + flanks[1],
 			);
 			const link = selected.runs.find((run) => run.text === 'Reference');
 			expect(link?.link?.href ?? (link?.field && fieldHyperlink(link.field.instr)?.href)).toBe(

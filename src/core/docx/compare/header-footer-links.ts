@@ -34,22 +34,26 @@ interface SimpleHeaderFooterLink {
 
 /**
  * Word compares a retargeted link with its unchanged label as a whole field, separate from an
- * independently edited trailing plain run. Keep more ambiguous changes on the preserved path.
+ * independently edited plain run on one side, while the other side stays unchanged.
  */
 export function canCompareLinkNeighbours(
 	before: SimpleHeaderFooterLink,
 	after: SimpleHeaderFooterLink,
 ): boolean {
-	if (before.prefix?.text !== after.prefix?.text) return false;
-	if (before.suffix?.text === after.suffix?.text) return true;
+	const samePrefix = before.prefix?.text === after.prefix?.text;
+	const sameSuffix = before.suffix?.text === after.suffix?.text;
+	if (samePrefix && sameSuffix) return true;
+	if (!samePrefix && !sameSuffix) return false;
 	return (
-		Boolean(before.prefix?.text && before.suffix?.text && after.suffix?.text) &&
+		Boolean(
+			before.prefix?.text && after.prefix?.text && before.suffix?.text && after.suffix?.text,
+		) &&
 		before.run.text === after.run.text &&
 		before.run.link?.href !== after.run.link?.href
 	);
 }
 
-export function comparedLinkSuffix(
+export function comparePlainLinkNeighbour(
 	before: TextRun | undefined,
 	after: TextRun | undefined,
 	context: CompareContext,
@@ -63,7 +67,7 @@ export function comparedLinkSuffix(
 		[{ type: 'paragraph', id, runs: [after] }],
 		context,
 	);
-	if (paragraph?.type !== 'paragraph') throw new Error('Expected a compared plain suffix.');
+	if (paragraph?.type !== 'paragraph') throw new Error('Expected a compared plain link neighbour.');
 	return paragraph.runs;
 }
 

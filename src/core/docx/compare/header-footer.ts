@@ -2,7 +2,7 @@ import type { Block, HeaderFooterContent, HeaderFooterSlots, SectionProperties }
 import type { CompareContext } from './context';
 import {
 	canCompareLinkNeighbours,
-	comparedLinkSuffix,
+	comparePlainLinkNeighbour,
 	trackedLinkField,
 	type SimpleHeaderFooterLinks,
 } from './header-footer-links';
@@ -165,10 +165,10 @@ export function compareHeadersAndFooters(
 			{
 				...revised,
 				runs: [
-					...(prefix ? [prefix] : []),
+					...comparePlainLinkNeighbour(before.prefix, prefix, context),
 					...trackedLinkField(previous, context.revision('delete')),
 					...trackedLinkField(newLink, context.revision('insert')),
-					...comparedLinkSuffix(before.suffix, suffix, context),
+					...comparePlainLinkNeighbour(before.suffix, suffix, context),
 				],
 				...(formatRevision && { formatRevision }),
 			},
