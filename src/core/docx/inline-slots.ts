@@ -22,6 +22,8 @@ import { getW, isElement, named, type XmlElement } from './xml';
 export interface InlineSlot {
 	element?: XmlElement;
 	container?: XmlElement;
+	/** The content controls inside `container` around the run, outermost first. */
+	nested?: XmlElement[];
 	/** The tracked change (`w:ins`, `w:del`, `w:moveFrom`, `w:moveTo`) the run was read in. */
 	revision?: XmlElement;
 }
@@ -98,7 +100,8 @@ function runIsSafe(run: XmlElement): boolean {
 /**
  * Collects the slots and markers of `parent`'s children: the paragraph itself, or a container
  * (hyperlink, simple field or control content) or wrapper inside it, within the tracked change
- * `revision` if any. Inline content controls are read only at the paragraph's level.
+ * `revision` if any. An inline content control is read at the paragraph's level or directly in
+ * another one's content (`nested`, the controls inside `container`, outermost first).
  */
 function runsOf(
 	parent: XmlElement,
@@ -107,8 +110,16 @@ function runsOf(
 	markers: InlineMarker[],
 	paragraph: XmlElement,
 	revision?: XmlElement,
+	nested: readonly XmlElement[] = [],
 ): boolean {
-	const inContainer = { ...(container && { container }), ...(revision && { revision }) };
+	const inContainer = {
+		...(container && { container }),
+		...(nested.length && { nested: [...nested] }),
+		...(revision && { revision }),
+	};
+	// A marker goes back into the innermost control it was read in.
+	const within = nested.at(-1) ?? container;
+	const markerAt = { ...(within && { container: within }), ...(revision && { revision }) };
 	for (const child of Array.from(parent.childNodes)) {
 		if (!isElement(child)) {
 			if ((child.nodeType === 3 || typeof child === 'string') && nodeText(child)?.trim())
@@ -121,7 +132,7 @@ function runsOf(
 		} else if (named(child, 'r')) {
 			// A comment's reference run is carried like a marker (comment-anchors-write.ts).
 			if (isCommentReferenceRun(child))
-				markers.push({ element: child, boundary: slots.length, ...inContainer });
+				markers.push({ element: child, boundary: slots.length, ...markerAt });
 			else if (!runIsSafe(child)) return false;
 			else slots.push({ element: child, ...inContainer });
 		} else if (
@@ -129,7 +140,7 @@ function runsOf(
 			named(child, 'commentRangeStart') ||
 			named(child, 'commentRangeEnd')
 		) {
-			markers.push({ element: child, boundary: slots.length, ...inContainer });
+			markers.push({ element: child, boundary: slots.length, ...markerAt });
 		} else if (named(child, 'smartTagPr') || named(child, 'customXmlPr')) {
 			// An annotation wrapper's own properties, copied when the wrapper is restored.
 			if (!isAnnotationWrapper(parent)) return false;
@@ -139,18 +150,26 @@ function runsOf(
 					element: annotationEdge(child),
 					boundary: slots.length,
 					annotation: { wrapper: child, edge: side },
-					...inContainer,
+					...markerAt,
 				});
 			edge('start');
-			if (!runsOf(child, container, slots, markers, paragraph, revision)) return false;
+			if (!runsOf(child, container, slots, markers, paragraph, revision, nested)) return false;
 			edge('end');
 		} else if (isRevisionWrapperElement(child) && (!container || isSdt(container))) {
-			if (!runsOf(child, container, slots, markers, paragraph, child)) return false;
+			if (!runsOf(child, container, slots, markers, paragraph, child, nested)) return false;
 		} else if (isSdt(child) && parent === paragraph) {
 			const content = sdtContent(child);
 			const before = slots.length;
 			if (content && !runsOf(content, child, slots, markers, paragraph)) return false;
 			if (slots.length === before) slots.push({ container: child });
+		} else if (isSdt(child) && container && parent === sdtContent(nested.at(-1) ?? container)) {
+			// A control directly in a control's content, as Word nests them (no tracked change).
+			const inner = [...nested, child];
+			const content = sdtContent(child);
+			const before = slots.length;
+			if (content && !runsOf(content, container, slots, markers, paragraph, undefined, inner))
+				return false;
+			if (slots.length === before) slots.push({ container, nested: inner });
 		} else if ((named(child, 'hyperlink') || named(child, 'fldSimple')) && !container) {
 			const before = slots.length;
 			if (!runsOf(child, child, slots, markers, paragraph, revision)) return false;
