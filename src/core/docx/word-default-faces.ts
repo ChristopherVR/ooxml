@@ -62,6 +62,21 @@ const SEMICOLON_ALIASES: Record<string, readonly string[]> = {
 	'myriad pro cond': SEGOE,
 	futura: ['Century Gothic', 'URW Gothic'],
 };
+// The same table for a plain name, where Word draws another face than the browser's own
+// substitute: Word 16 (R-police-pv-2) draws "Futura" with Century Gothic (not its default face),
+// "Palatino" with Palatino Linotype on Palatino Linotype's Windows metrics (the browser's hhea
+// split puts the baseline 1.4 pt high at 12 pt), and "Times" with Times New Roman, which its PDF
+// names "Times" (the embedded subset carries Times New Roman's tables: 1825/443 and 87 leading).
+const PLAIN_ALIASES: Record<string, readonly string[]> = {
+	palatino: ['Palatino Linotype'],
+	futura: ['Century Gothic', 'URW Gothic'],
+	times: TIMES,
+};
+/** The faces Word draws a plain family name its alias table maps with, else `undefined`. */
+const plainAlias = (names: readonly string[]) => {
+	const name = names[0];
+	return name && Object.hasOwn(PLAIN_ALIASES, name) ? PLAIN_ALIASES[name] : undefined;
+};
 // Fonts Word lacks but knows by name, whatever their font table entry says: it draws them with its
 // default face for their real class. Word 16 (R-police-auto): "Linux Libertine G" and "Linux
 // Libertine Display G" (family auto, PANOSE 02000503..., as LibreOffice saves them) -> Cambria,
@@ -75,7 +90,9 @@ const NAMED_DEFAULT_FACES: Record<string, readonly string[]> = {
 /** The default faces Word draws a font it lacks but knows by name (`names[0]`) with, else `undefined`. */
 export const wordNamedDefaultFaces = (names: readonly string[]) => {
 	const first = names[0];
-	return first && Object.hasOwn(NAMED_DEFAULT_FACES, first) ? NAMED_DEFAULT_FACES[first] : undefined;
+	return first && Object.hasOwn(NAMED_DEFAULT_FACES, first)
+		? NAMED_DEFAULT_FACES[first]
+		: undefined;
 };
 
 const LATIN_NAME = /^[\p{Script=Latin}\p{Script=Common}]+$/u;
@@ -122,7 +139,7 @@ export const wordSymbolFace = (names: readonly string[], fallback?: FontFallback
  * aliases, else `undefined`.
  */
 export function wordDefaultFaces(names: readonly string[], fallback?: FontFallback) {
-	const alias = semicolonAlias(names) ?? wordNamedDefaultFaces(names);
+	const alias = semicolonAlias(names) ?? plainAlias(names) ?? wordNamedDefaultFaces(names);
 	if (alias) return alias;
 	if (names.some(knownToWord) || wordSymbolFace(names, fallback)) return undefined;
 	if (fallback?.symbol) return WORD_DEFAULT_SANS;

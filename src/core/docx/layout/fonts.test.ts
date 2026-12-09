@@ -140,4 +140,21 @@ describe('cssFontStack for a font Word neither has nor knows', () => {
 			wordFaceVerticalMetrics('Cambria'),
 		);
 	});
+	it("follows Word's alias table for plain names it maps (R-police-pv-2)", () => {
+		// Word 16: "Futura" -> Century Gothic, "Palatino" -> Palatino Linotype, "Times" -> Times New Roman.
+		expect(cssFontStack('Futura')).toContain('"Century Gothic"');
+		expect(cssFontStack('Futura')).not.toContain('Cambria');
+		expect(cssFontStack('Palatino')).toContain('"Palatino Linotype"');
+		expect(cssFontStack('Times')).toContain('"Times New Roman"');
+		// Lines on the Windows metrics of the face Word draws.
+		expect(wordFaceVerticalMetrics('Palatino')).toStrictEqual(
+			wordFaceVerticalMetrics('Palatino Linotype'),
+		);
+		expect(wordFaceVerticalMetrics('Times')).toStrictEqual(
+			wordFaceVerticalMetrics('Times New Roman'),
+		);
+		expect(wordFaceVerticalMetrics('Futura')).toStrictEqual(
+			wordFaceVerticalMetrics('Century Gothic'),
+		);
+	});
 });
