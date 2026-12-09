@@ -7,6 +7,7 @@
  * the Fullscreen API degrades gracefully to the fixed `inset: 0` overlay, so
  * every call here is defensive rather than feature-detected once.
  */
+import { createPresenterShowGuard } from 'ooxml-ui/pptx';
 import type { ComputedRef, CSSProperties, Ref } from 'vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
@@ -23,6 +24,8 @@ export interface UsePresentationViewportOptions {
 	 * retries once on the viewer's first interaction instead of giving up.
 	 */
 	isAudience: boolean;
+	/** A deliberate exit from native fullscreen ends the slide show. */
+	onFullscreenExit: () => void;
 }
 
 export interface UsePresentationViewportResult {
@@ -35,11 +38,16 @@ export interface UsePresentationViewportResult {
 	 * this wrapper.
 	 */
 	frameStyle: ComputedRef<CSSProperties>;
+	/** Open a popup without treating the resulting fullscreen bounce as End Show. */
+	openAudience: (open: () => boolean) => void;
 }
 
 export function usePresentationViewport(
 	options: UsePresentationViewportOptions,
 ): UsePresentationViewportResult {
+	const showGuard = createPresenterShowGuard();
+	let ownerDocument: Document | undefined;
+	let wasFullscreen = false;
 	const viewportWidth = ref(typeof window === 'undefined' ? 0 : window.innerWidth);
 	const viewportHeight = ref(typeof window === 'undefined' ? 0 : window.innerHeight);
 
@@ -75,36 +83,71 @@ export function usePresentationViewport(
 		}
 	}
 
-	function exitFullscreen(): void {
-		if (typeof document === 'undefined') {
-			return;
-		}
-		try {
-			if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
-				void document.exitFullscreen().catch(() => {
-					/* ignore */
-				});
-			}
-		} catch {
-			/* fullscreen not supported */
+	function ownsFullscreen(): boolean {
+		const overlay = options.overlayRef.value;
+		return Boolean(overlay?.contains(ownerDocument?.fullscreenElement ?? null));
+	}
+
+	function handleFullscreenChange(): void {
+		const fullscreen = ownsFullscreen();
+		const leftFullscreen = wasFullscreen && !fullscreen;
+		wasFullscreen = fullscreen;
+		if (leftFullscreen && showGuard.classifyFullscreenExit() === 'end-show') {
+			options.onFullscreenExit();
 		}
 	}
 
+	function openAudience(open: () => boolean): void {
+		if (ownsFullscreen()) {
+			showGuard.expectAudienceBounce();
+		}
+		if (!open()) {
+			showGuard.disarm();
+		}
+	}
+
+	function exitFullscreen(): void {
+		if (!ownerDocument || !ownsFullscreen() || typeof ownerDocument.exitFullscreen !== 'function') {
+			return;
+		}
+		try {
+			void ownerDocument.exitFullscreen().catch(() => {
+				/* Fullscreen already ended. */
+			});
+		} catch {
+			/* Fullscreen is unavailable in this host. */
+		}
+	}
+
+	function requestOnInteraction(): void {
+		removeInteractionListeners();
+		requestFullscreen();
+	}
+
+	function removeInteractionListeners(): void {
+		ownerDocument?.removeEventListener('pointerdown', requestOnInteraction);
+		ownerDocument?.removeEventListener('keydown', requestOnInteraction);
+	}
+
 	onMounted(() => {
+		ownerDocument = options.overlayRef.value?.ownerDocument;
+		ownerDocument?.addEventListener('fullscreenchange', handleFullscreenChange);
 		window.addEventListener('resize', handleResize);
 		handleResize();
 		requestFullscreen();
 		if (options.isAudience) {
-			const requestOnInteraction = (): void => requestFullscreen();
-			document.addEventListener('pointerdown', requestOnInteraction, { once: true });
-			document.addEventListener('keydown', requestOnInteraction, { once: true });
+			ownerDocument?.addEventListener('pointerdown', requestOnInteraction);
+			ownerDocument?.addEventListener('keydown', requestOnInteraction);
 		}
 	});
 
 	onBeforeUnmount(() => {
+		ownerDocument?.removeEventListener('fullscreenchange', handleFullscreenChange);
+		removeInteractionListeners();
 		window.removeEventListener('resize', handleResize);
+		showGuard.disarm();
 		exitFullscreen();
 	});
 
-	return { scale, frameStyle };
+	return { scale, frameStyle, openAudience };
 }

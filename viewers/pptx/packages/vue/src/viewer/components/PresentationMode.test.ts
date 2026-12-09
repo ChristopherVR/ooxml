@@ -83,6 +83,34 @@ function mountMode(
 	});
 }
 
+function stubFullscreen() {
+	const original = Object.getOwnPropertyDescriptor(document, 'fullscreenElement');
+	let element: Element | null = null;
+	Object.defineProperty(document, 'fullscreenElement', {
+		configurable: true,
+		get: () => element,
+	});
+	return {
+		change(next: Element | null): void {
+			element = next;
+			document.dispatchEvent(new Event('fullscreenchange'));
+		},
+		restore(): void {
+			if (original) {
+				Object.defineProperty(document, 'fullscreenElement', original);
+			} else {
+				Reflect.deleteProperty(document, 'fullscreenElement');
+			}
+		},
+	};
+}
+
+function presenterControl(id: string): HTMLButtonElement | null | undefined {
+	return document
+		.querySelector('pptx-ui-presenter-console')
+		?.shadowRoot?.querySelector<HTMLButtonElement>(`[data-pptx-presenter-control="${id}"]`);
+}
+
 function pressKey(key: string): void {
 	window.dispatchEvent(new KeyboardEvent('keydown', { key }));
 }
@@ -172,6 +200,101 @@ describe('presentationMode', () => {
 		await wrapper.vm.$nextTick();
 		expect(wrapper.emitted('slide-change')?.at(-1)).toStrictEqual([0]);
 		wrapper.unmount();
+	});
+
+	it.each(['desktop', 'mobile'] as const)(
+		'ends the show from the %s presenter controls',
+		(layout) => {
+			if (layout === 'mobile') {
+				vi.stubGlobal('matchMedia', () => ({
+					matches: true,
+					addEventListener: () => undefined,
+					removeEventListener: () => undefined,
+				}));
+			}
+			const wrapper = mountMode([makeSlide('s1')], 0, true);
+			try {
+				const button =
+					layout === 'mobile'
+						? document.querySelector<HTMLButtonElement>('.pptx-vue-mpresenter-exit')
+						: presenterControl('end');
+
+				expect(button).toBeTruthy();
+
+				button!.click();
+
+				expect(wrapper.emitted('close')).toHaveLength(1);
+			} finally {
+				wrapper.unmount();
+				if (layout === 'mobile') {
+					vi.unstubAllGlobals();
+				}
+			}
+		},
+	);
+
+	it('ends only when fullscreen owned by the show exits', () => {
+		const fullscreen = stubFullscreen();
+		const wrapper = mountMode([makeSlide('s1')], 0, true);
+		try {
+			fullscreen.change(document.body);
+			fullscreen.change(null);
+
+			expect(wrapper.emitted('close')).toBeUndefined();
+
+			const overlay = document.querySelector('.pptx-vue-presentation');
+
+			expect(overlay).not.toBeNull();
+
+			fullscreen.change(overlay);
+
+			expect(wrapper.emitted('close')).toBeUndefined();
+
+			fullscreen.change(null);
+			fullscreen.change(null);
+
+			expect(wrapper.emitted('close')).toHaveLength(1);
+		} finally {
+			wrapper.unmount();
+			fullscreen.restore();
+		}
+	});
+
+	it('does not end the show when a successful audience popup releases fullscreen', () => {
+		const fullscreen = stubFullscreen();
+		const closePopup = vi.fn();
+		const popup = { closed: false, close: closePopup, location: { replace: vi.fn() } };
+		const open = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+		const wrapper = mountMode([makeSlide('s1')], 0, true);
+		try {
+			const overlay = document.querySelector('.pptx-vue-presentation');
+
+			expect(overlay).not.toBeNull();
+
+			fullscreen.change(overlay);
+			const audience = presenterControl('audience');
+
+			expect(audience).toBeTruthy();
+
+			audience!.click();
+
+			expect(open).toHaveBeenCalledOnce();
+
+			fullscreen.change(null);
+
+			expect(wrapper.emitted('close')).toBeUndefined();
+
+			fullscreen.change(overlay);
+			fullscreen.change(null);
+
+			expect(wrapper.emitted('close')).toHaveLength(1);
+		} finally {
+			wrapper.unmount();
+			open.mockRestore();
+			fullscreen.restore();
+		}
+
+		expect(closePopup).toHaveBeenCalledOnce();
 	});
 
 	it('emits close on Escape', () => {

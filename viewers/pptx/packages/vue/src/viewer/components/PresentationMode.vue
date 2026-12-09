@@ -288,10 +288,11 @@ const presenterSession = usePresenterSession({
 	},
 });
 
-const { scale, frameStyle } = usePresentationViewport({
+const { scale, frameStyle, openAudience } = usePresentationViewport({
 	canvasSize: () => props.canvasSize,
 	overlayRef,
 	isAudience: presenterSession.isAudience,
+	onFullscreenExit: close,
 });
 
 // -- Ink annotations + exit prompt -------------------------------------
@@ -801,7 +802,7 @@ useTouchGestures({
 				:authored-range="authoredRange"
 				@click.stop
 				@move="onToolbarMove"
-				@exit="presenterMode = false"
+				@exit="close"
 			/>
 			<PresenterView
 				v-else-if="presenterMode"
@@ -817,12 +818,12 @@ useTouchGestures({
 				:open-slide-grid-nonce="openSlideGridNonce"
 				@click.stop
 				@move="onToolbarMove"
-				@open-audience="presenterSession.openAudience"
+				@open-audience="openAudience(presenterSession.openAudience)"
 				@close-audience="presenterSession.closeAudience"
 				@swap-displays="() => void presenterSession.swapDisplays()"
 				@navigate="nav.goTo"
 				@update-snapshot="presenterSession.updateSnapshot"
-				@exit="presenterMode = false"
+				@exit="close"
 			/>
 
 			<!-- Black "End of slide show" screen: the show has run past its last
