@@ -4,6 +4,7 @@ import { restoreRunFormatting } from './restore-run-format';
 import { restoreParagraphFormatting } from './restore-paragraph-format';
 import { documentRevisionBlockLists } from './document-paragraphs';
 import { isEmptyParagraph } from './paragraph-content';
+import { deepEqual } from './deep-equal';
 import { tablePropertyRevisions } from './property-revisions';
 import {
 	cellRevisionEntries,
@@ -378,7 +379,52 @@ function applyAll(
 	for (const entry of hidden.size ? listRevisions(current) : [])
 		if (hidden.delete(entry.id) && entry.kind === 'insert' && matches(entry, filter))
 			current = apply(current, entry.id);
+	const touched = new Set(entries.map((entry) => entry.paragraphId));
+	for (const paragraph of current === model ? [] : documentParagraphs(current))
+		if (touched.has(paragraph.id)) joinEqualRuns(paragraph);
 	return current;
+}
+
+/** Runs that hold something besides text: never joined with a neighbour. */
+const OBJECT_RUN_KEYS = [
+	'equation',
+	'break',
+	'noteReference',
+	'noteMark',
+	'noteSeparator',
+	'field',
+	'fieldChar',
+	'fieldCode',
+	'formField',
+	'symbol',
+	'symbols',
+	'positionalTab',
+	'image',
+	'literalSoftHyphens',
+] as const;
+
+/**
+ * Joins neighbouring text runs that differ only by their text, as an edit of the same paragraph
+ * without tracking leaves them (the editor holds one text node per formatting): resolving a
+ * revision then saves the paragraph exactly as the same edit made untracked.
+ */
+function joinEqualRuns(paragraph: Paragraph): void {
+	const plain = (run: Paragraph['runs'][number]) =>
+		run.text !== '' && OBJECT_RUN_KEYS.every((key) => run[key] === undefined);
+	const runs: Paragraph['runs'] = [];
+	for (const run of paragraph.runs) {
+		const last = runs.at(-1);
+		if (last && plain(last) && plain(run)) {
+			const { text: _a, ...left } = last;
+			const { text: _b, ...right } = run;
+			if (deepEqual(left, right)) {
+				runs[runs.length - 1] = { ...last, text: last.text + run.text };
+				continue;
+			}
+		}
+		runs.push(run);
+	}
+	if (runs.length !== paragraph.runs.length) paragraph.runs = runs;
 }
 
 /** Accepts every revision, or those `filter` selects (one reviewer's, formatting only). */
