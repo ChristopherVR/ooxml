@@ -10,9 +10,13 @@
  * so it makes the choices it makes in the full DOM, and the rewritten markup replaces those
  * stretches of the source text. Everything else keeps its source bytes.
  *
+ * An edit inside a block content control that stays as it was gives the writer the whole control,
+ * and takes back only the changed blocks' own elements when the writer left the rest of it as it
+ * was.
+ *
  * Whatever the writer could do outside those stretches sends the save down the full path: copies,
- * block content controls, section or page colour edits, added, removed or moved blocks, a changed
- * root element, and a source the lightweight parser declines.
+ * edited block content controls, section or page colour edits, added, removed or moved blocks, a
+ * changed root element, and a source the lightweight parser declines.
  */
 import { deepEqual } from './deep-equal';
 import { equivalentBlocks } from './equivalent-blocks';
@@ -51,6 +55,11 @@ function sectionsInBody(sections: DocumentModel['sections']): unknown {
 export interface BlockRegion {
 	model: readonly [number, number];
 	base: readonly [number, number];
+	/**
+	 * The blocks of a region around block controls that changed: only their own elements take the
+	 * written markup when the writer left the rest of the controls as they were.
+	 */
+	changed?: readonly number[];
 }
 
 /**
@@ -93,8 +102,8 @@ export function changedBlocks(
 		if (same(block, before)) continue;
 		if (tableControls(block, before)) return undefined;
 		if (block.contentControl || before.contentControl || block.outerContentControls) {
-			// An edit inside a block control that stays as it was rewrites the whole control, which
-			// the writer places by id among its blocks (`placeBlocksById`) as in the full body.
+			// An edit inside a block control that stays as it was gives the writer the whole control,
+			// which places its blocks by id (`placeBlocksById`) as in the full body.
 			if (
 				!block.contentControl ||
 				!deepEqual(block.contentControl, before.contentControl) ||
@@ -116,7 +125,12 @@ export function changedBlocks(
 		const from = sorted[at]!;
 		let to = from;
 		while (sorted[at + 1] === to + 1) to = sorted[++at]!;
-		regions.push({ model: [from, to + 1], base: [from, to + 1] });
+		const inside = changed.filter((block) => block >= from && block <= to);
+		regions.push({
+			model: [from, to + 1],
+			base: [from, to + 1],
+			...(inside.length < to + 1 - from && { changed: inside }),
+		});
 	}
 	return regions;
 }
@@ -270,15 +284,15 @@ export function spliceBody(
 		if (!stretches.some((stretch) => child.start >= stretch.start && child.end <= stretch.end))
 			documentMaxId = Math.max(documentMaxId, child.maxId);
 	const marker = (at: number, end = false) => `<!--${SENTINEL}${at}${end ? '.' : ''}-->`;
-	const document = parseXml(
+	const fragment =
 		source.slice(0, index.innerStart) +
-			stretches
-				.map(
-					(stretch, at) => marker(at) + source.slice(stretch.start, stretch.end) + marker(at, true),
-				)
-				.join('') +
-			source.slice(index.innerEnd),
-	);
+		stretches
+			.map((stretch, at) => marker(at) + source.slice(stretch.start, stretch.end) + marker(at, true))
+			.join('') +
+		source.slice(index.innerEnd);
+	const document = parseXml(fragment);
+	// The fragment as the source has it, to tell what the writer changed around controls' blocks.
+	const pristine = regions.some((region) => region.changed) ? parseXml(fragment) : undefined;
 	const before = frame(document);
 	const blocks = regions.flatMap(({ model: [from, to] }) => model.blocks.slice(from, to));
 	// New blocks go after the source blocks of their region, before its end marker.
@@ -308,6 +322,7 @@ export function spliceBody(
 		!sectionBreaksKept(document, blocks, ends)
 	)
 		return undefined;
+	const pieces = pristine && changedPieces(document, pristine, regions, index, marker);
 	const written = buildXml(document);
 	let xml = '';
 	let cursor = 0;
@@ -316,9 +331,110 @@ export function spliceBody(
 		const open = written.indexOf(marker(at), from);
 		const close = open < 0 ? -1 : written.indexOf(marker(at, true), open);
 		if (close < 0) return undefined;
-		xml += source.slice(cursor, stretch.start) + written.slice(open + marker(at).length, close);
+		xml += source.slice(cursor, stretch.start);
+		const own = pieces?.get(at);
+		if (own) {
+			// Only the changed blocks' own elements: the rest of their controls keeps its bytes.
+			let inner = stretch.start;
+			for (const piece of own) {
+				const begin = written.indexOf(piece.open, open);
+				const end = begin < 0 ? -1 : written.indexOf(piece.close, begin);
+				if (end < 0 || end > close) return undefined;
+				xml += source.slice(inner, piece.start) + written.slice(begin + piece.open.length, end);
+				inner = piece.end;
+			}
+			xml += source.slice(inner, stretch.end);
+		} else xml += written.slice(open + marker(at).length, close);
 		cursor = stretch.end;
 		from = close;
 	}
 	return { xml: xml + source.slice(cursor), result };
+}
+
+interface Piece {
+	/** The source span of the block's own element. */
+	start: number;
+	end: number;
+	/** The markers around its written element. */
+	open: string;
+	close: string;
+}
+
+/** The markup of `stretch` among the body's children, with `holes` written as one placeholder. */
+function stretchText(
+	document: XmlDocument,
+	open: string,
+	close: string,
+	holes: readonly XmlElement[],
+): string {
+	const swaps = holes.map((element) => {
+		const hole = document.createComment(`${SENTINEL}hole`);
+		element.parentNode!.replaceChild(hole, element);
+		return [element, hole] as const;
+	});
+	let text = '';
+	let inside = false;
+	for (let node = bodyOf(document)?.firstChild; node; node = node.nextSibling) {
+		const data = node.nodeType === 8 ? (node as unknown as { data: string }).data : undefined;
+		if (data === open) inside = true;
+		else if (data === close) break;
+		else if (inside) text += `\u0001${buildXml(node as XmlElement)}`;
+	}
+	for (const [element, hole] of swaps) hole.parentNode!.replaceChild(element, hole);
+	return text;
+}
+
+/**
+ * For each region around block controls whose writer changed nothing but its changed blocks'
+ * own elements (the controls, the other blocks and the markup between them as the source has
+ * them), markers around those written elements, by stretch. A region the writer changed more of
+ * is written whole.
+ */
+function changedPieces(
+	document: XmlDocument,
+	pristine: XmlDocument,
+	regions: readonly BlockRegion[],
+	index: BodyIndex,
+	marker: (at: number, end?: boolean) => string,
+): Map<number, Piece[]> {
+	const pieces = new Map<number, Piece[]>();
+	const writtenBody = bodyOf(document);
+	const sourceBody = bodyOf(pristine);
+	if (!writtenBody || !sourceBody) return pieces;
+	const written = flatBlocks(writtenBody).map((entry) => entry.element);
+	const source = flatBlocks(sourceBody).map((entry) => entry.element);
+	const data = (text: string) => text.slice('<!--'.length, -'-->'.length);
+	let writtenAt = 0;
+	let sourceAt = 0;
+	regions.forEach((region, at) => {
+		const { model, base, changed } = region;
+		if (changed?.length && model[1] - model[0] === base[1] - base[0]) {
+			const local = changed.map((block) => block - model[0]);
+			const mine = local.map((k) => written[writtenAt + k]);
+			const theirs = local.map((k) => source[sourceAt + k]);
+			const open = data(marker(at));
+			const close = data(marker(at, true));
+			if (
+				mine.every(Boolean) &&
+				theirs.every(Boolean) &&
+				stretchText(document, open, close, mine as XmlElement[]) ===
+					stretchText(pristine, open, close, theirs as XmlElement[])
+			)
+				pieces.set(
+					at,
+					(mine as XmlElement[]).map((element, k) => {
+						const mark = `${SENTINEL}${at}.${local[k]}`;
+						const before = document.createComment(`${mark}<`);
+						const after = document.createComment(`${mark}>`);
+						element.parentNode!.insertBefore(before, element);
+						element.parentNode!.insertBefore(after, element.nextSibling);
+						const span = index.spans[base[0] + local[k]!]!;
+						return { ...span, open: `<!--${mark}<-->`, close: `<!--${mark}>-->` };
+					}),
+				);
+		}
+		writtenAt += model[1] - model[0];
+		sourceAt += base[1] - base[0];
+	});
+	return pieces;
 }

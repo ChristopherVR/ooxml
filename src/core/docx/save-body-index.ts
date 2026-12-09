@@ -28,6 +28,8 @@ export interface BodyIndex {
 	children: Child[];
 	/** The child index of each body block (`w:p` or `w:tbl`, or the control around it), in model order. */
 	blocks: number[];
+	/** Where each body block's own `w:p` or `w:tbl` starts and ends (inside its controls). */
+	spans: { start: number; end: number }[];
 	/** The child index of the body's final `w:sectPr`. */
 	section: number;
 	/** Block indexes whose paragraph holds a section break. */
@@ -134,12 +136,12 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 	const starts: LiteElement[] = [];
 	const children: Child[] = [];
 	const blocks: number[] = [];
+	const spans: { start: number; end: number }[] = [];
 	const sectionBreaks: number[] = [];
 	let section = -1;
 	// The blocks of a block content control, in the order `flatBlocks` reads them (through nested
-	// controls; a control without content holds none). They all splice as the control's own
-	// stretch: an edit inside a control takes the full path (`changedBlocks`), an edit beside one
-	// leaves it as it was.
+	// controls; a control without content holds none). They all go to the writer as the control's
+	// own stretch (`changedBlocks`); an edit beside one leaves it as it was.
 	const controlBlocks = (sdt: LiteElement, index: number): void => {
 		const content = wordChild(sdt, 'sdtContent');
 		if (content)
@@ -148,6 +150,7 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 				else if (isWord(element, 'p') || isWord(element, 'tbl')) {
 					if (wordChild(wordChild(element, 'pPr'), 'sectPr')) sectionBreaks.push(blocks.length);
 					blocks.push(index);
+					spans.push({ start: element.sourceStart! + shift, end: element.sourceEnd! + shift });
 				}
 			}
 	};
@@ -157,6 +160,7 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 		if (isWord(child, 'p') || isWord(child, 'tbl')) {
 			if (wordChild(wordChild(child, 'pPr'), 'sectPr')) sectionBreaks.push(blocks.length);
 			blocks.push(index);
+			spans.push({ start: child.sourceStart! + shift, end: child.sourceEnd! + shift });
 		}
 		if (isWord(child, 'sectPr')) section = index;
 		children.push({
@@ -192,6 +196,7 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 		innerEnd: body.innerEnd! + shift,
 		children,
 		blocks,
+		spans,
 		section,
 		sectionBreaks,
 		outsideMaxId,

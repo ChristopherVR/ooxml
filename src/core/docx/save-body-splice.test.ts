@@ -446,6 +446,30 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		}
 	});
 
+	it('rewrites only the paragraph typed into inside a block content control', async () => {
+		// 86: a letter typed into one paragraph of a form control rewrote the whole control. The
+		// other blocks, the control's properties and the markup between them keep their bytes,
+		// even where a serialiser would write them otherwise.
+		const kept = (text: string) =>
+			`<w:p w:rsidR='00A1B2C3'><w:pPr><w:jc w:val='left' /></w:pPr><w:r><w:t xml:space='preserve'>${text}</w:t></w:r><w:bookmarkStart w:id='40' w:name='k${text.length}'></w:bookmarkStart><w:bookmarkEnd w:id='40' /></w:p>`;
+		const control = `<w:sdt><w:sdtPr><w:alias w:val='Form' /><w:id w:val="12"/></w:sdtPr><w:sdtContent>${kept('First in a control')}\n<w:sdt><w:sdtPr><w:id w:val="13"/></w:sdtPr><w:sdtContent>${paragraph(run('Nested in a control'))}${kept('Second nested')}</w:sdtContent></w:sdt>${paragraph(run('Typed in a control'))}${kept('Last in a control')}</w:sdtContent></w:sdt>`;
+		const withControl = DOCUMENT.replace('<w:proofErr w:type="spellStart"/>', control);
+		for (const text of ['Typed in a control', 'Nested in a control']) {
+			const before = bodySplicing.spliced;
+			const { spliced, full } = await bothWays(await fixture(withControl), [typeInto(text)]);
+			expect(bodySplicing.spliced, text).toBe(before + 1);
+			expect(canonical(spliced['word/document.xml']!), text).toBe(
+				canonical(full['word/document.xml']!),
+			);
+			const xml = spliced['word/document.xml']!;
+			expect(xml, text).toContain(`${text}X`);
+			const typed = paragraph(run(text));
+			const [head, tail] = control.split(typed);
+			expect(xml, text).toContain(head);
+			expect(xml, text).toContain(tail);
+		}
+	});
+
 	it('takes the full path when an edit changes the block control itself', async () => {
 		const withControl = DOCUMENT.replace(
 			'<w:proofErr w:type="spellStart"/>',
