@@ -12,7 +12,7 @@ import { deepEqual } from './deep-equal';
 import { collectNestedInlineSlots } from './inline-slots';
 import { positionText } from './inline-marker-positions';
 import type { Paragraph, TextRun } from './model';
-import { getW, isElement, makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
+import { getW, isElement, makeW, named, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
 /** Markers that pair a start with an end through `w:id`. */
 const PAIRED: Record<string, string> = {
@@ -147,10 +147,21 @@ export function holdsContainer(sdt: XmlElement): boolean {
 	);
 }
 
-/** The top-level controls of `node` holding another container, with their run ranges. */
+/** Whether a hyperlink holds another hyperlink, which the writer cannot rebuild either. */
+function holdsHyperlink(hyperlink: XmlElement): boolean {
+	return hyperlink.getElementsByTagNameNS(WORD_NS, 'hyperlink').length > 0;
+}
+
+/**
+ * The top-level controls of `node` holding another container, and its hyperlinks holding another
+ * hyperlink, with their run ranges.
+ */
 function findNests(node: XmlElement, base: Paragraph, now: Paragraph): Nest[] | undefined {
 	const tops = Array.from(node.childNodes).filter(
-		(child): child is XmlElement => isElement(child) && isSdt(child) && holdsContainer(child),
+		(child): child is XmlElement =>
+			isElement(child) &&
+			((isSdt(child) && holdsContainer(child)) ||
+				(named(child, 'hyperlink') && holdsHyperlink(child))),
 	);
 	if (!tops.length) return undefined;
 	const slots = collectNestedInlineSlots(node);
