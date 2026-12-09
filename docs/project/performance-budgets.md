@@ -466,3 +466,19 @@ benchmark checks all slide-preview callbacks and verifies that no package part e
 edited slide and core document properties changed. Its package fingerprint excludes the
 core properties part because the saved modification time can vary. Use
 `--deck small --runs 1` for a four-slide smoke test. There is no timing gate.
+
+### Shared OPC: reconcile two PowerPoint snapshots
+
+From a clean checkout, run `bun run build` and then
+`node scripts/perf/bench-opc-snapshot-merge.mjs`. This uses the Office suite's
+PowerPoint snapshot reconciliation path. Two branches of the repository's
+13-slide launch keynote edit separate text runs on the same slide and different
+document properties. A second case changes the same title property in both
+branches and must report a conflict without producing a package.
+
+The benchmark checks the two edited XML parts against the combined changes and
+verifies that the uncompressed bytes of every other file, including all media,
+are unchanged. It reopens every merged deck and checks the slide count and
+merged title. Input preparation and output checks are outside the timing. Each
+operation reports one first sample and five warm samples. Use `--runs 1` for a
+smoke test. There is no timing gate.
