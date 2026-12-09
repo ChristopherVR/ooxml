@@ -389,7 +389,8 @@ export class SectionFlow {
 						? layout.contentHeightPx + layout.spacingAfterPx
 						: this.canSplitParagraph(block, layout)
 							? this.leadingLinesHeight(layout, leadingLines)
-							: layout.contentHeightPx);
+							: // A whole follower above the notes brings its space after (R-apres-sur-notes).
+								layout.contentHeightPx + (this.cursor.notesBelowBody ? spacingAfterPx : 0));
 				break;
 			}
 			// Without keepLines, a splittable multi-line keepNext paragraph breaks the unbroken
