@@ -24,6 +24,12 @@ async function load(body: string) {
 		'word/document.xml',
 		`<w:document xmlns:w="${WORD_NS}"><w:body><w:p>${body}</w:p><w:sectPr/></w:body></w:document>`,
 	);
+	zip.file(
+		'word/_rels/document.xml.rels',
+		'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+			'<Relationship Id="rId11" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.org/plan" TargetMode="External"/>' +
+			'</Relationships>',
+	);
 	const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
 	return { loaded, paragraph: expectParagraph(loaded.model.blocks[0]) };
 }
@@ -64,10 +70,62 @@ describe('nested inline content controls through edits', () => {
 		expect(text(reopened.runs)).toMatch(/^I, .*Name.*, hereby declare\.$/);
 	});
 
-	it('still refuses an edit inside the nested control rather than lose the outer one', async () => {
+	it('rebuilds only the inner control when its text is edited', async () => {
 		const { loaded, paragraph } = await load(source);
 		paragraph.runs = paragraph.runs.map((run) =>
 			run.text === 'Name' ? { ...run, text: 'Jane Doe' } : run,
+		);
+		const { xml, reopened } = await save(loaded);
+		expect(xml).toContain(NESTED.replace('<w:t>Name</w:t>', '<w:t>Jane Doe</w:t>'));
+		expect(text(reopened.runs)).toBe('I, Jane Doe, declare.');
+		const typed = reopened.runs.find((run) => run.text === 'Jane Doe');
+		expect(typed?.contentControl?.id).toBe('852456771');
+		expect(typed?.outerContentControls?.map((control) => control.id)).toEqual(['1772749595']);
+	});
+
+	it('fills a placeholder nested in a control, as typing over it does', async () => {
+		const outer = '<w:sdtPr><w:id w:val="1082100181"/></w:sdtPr><w:sdtEndPr/>';
+		const { loaded, paragraph } = await load(
+			`<w:sdt>${outer}<w:sdtContent><w:sdt><w:sdtPr><w:id w:val="-795829522"/><w:showingPlcHdr/></w:sdtPr>` +
+				'<w:sdtContent><w:r><w:t>Click here.</w:t></w:r></w:sdtContent></w:sdt></w:sdtContent></w:sdt>',
+		);
+		const [only] = paragraph.runs;
+		const control = { ...only!.contentControl!, showingPlaceholder: false };
+		paragraph.runs = [{ ...only!, text: 'Chicoutimi', contentControl: control }];
+		const { xml, reopened } = await save(loaded);
+		expect(xml).toContain(
+			`<w:sdt>${outer}<w:sdtContent><w:sdt><w:sdtPr><w:id w:val="-795829522"/></w:sdtPr>`,
+		);
+		expect(xml).toContain('<w:t>Chicoutimi</w:t>');
+		expect(reopened.runs[0]?.contentControl?.showingPlaceholder).toBeFalsy();
+		expect(reopened.runs[0]?.outerContentControls?.[0]?.id).toBe('1082100181');
+	});
+
+	it('edits text around and inside a hyperlink held in a control', async () => {
+		const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+		const linked =
+			'<w:sdt><w:sdtPr><w:id w:val="2144691920"/></w:sdtPr><w:sdtContent>' +
+			`<w:hyperlink xmlns:r="${R}" r:id="rId11" w:history="1"><w:r><w:t>the plan</w:t></w:r></w:hyperlink>` +
+			'</w:sdtContent></w:sdt>';
+		const around = await load(`<w:r><w:t xml:space="preserve">See </w:t></w:r>${linked}`);
+		around.paragraph.runs[0] = { ...around.paragraph.runs[0]!, text: 'Please see ' };
+		const kept = await save(around.loaded);
+		expect(kept.xml).toContain(linked);
+		expect(text(kept.reopened.runs)).toBe('Please see the plan');
+		const within = await load(`<w:r><w:t xml:space="preserve">See </w:t></w:r>${linked}`);
+		within.paragraph.runs[1] = { ...within.paragraph.runs[1]!, text: 'the 2024 plan' };
+		const edited = await save(within.loaded);
+		expect(edited.xml).toContain(linked.replace('the plan', 'the 2024 plan'));
+	});
+
+	it('still refuses an edit both inside and outside the nest rather than lose a control', async () => {
+		const { loaded, paragraph } = await load(source);
+		paragraph.runs = paragraph.runs.map((run) =>
+			run.text === 'Name'
+				? { ...run, text: 'Jane Doe' }
+				: run.text === 'I, '
+					? { ...run, text: 'We, ' }
+					: run,
 		);
 		await expect(loaded.save(loaded.model)).rejects.toThrow(/cannot safely relocate/);
 	});

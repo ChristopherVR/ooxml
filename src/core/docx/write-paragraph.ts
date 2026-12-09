@@ -18,6 +18,7 @@ import { followContainers } from './inline-container-markers';
 import { followFormFieldBookmarks } from './inline-form-field-bookmarks';
 import { collectInlineSlots, replaceableInlineChildren } from './inline-slots';
 import { writeAroundNestedControls } from './nested-inline-controls';
+import { writeInsideNestedControl } from './nested-control-edits';
 import type { RelationshipAllocator } from './relationship-allocator';
 import { runsToWriteAnew } from './run-segmentation';
 import { writeParagraphMark } from './write-paragraph-mark';
@@ -43,12 +44,22 @@ export function writeParagraphImpl(
 	const base = fullBase && withoutCommentPoints(fullBase);
 	const layout = collectInlineSlots(node);
 	if (!layout) {
-		// Controls nested in a control are kept as read when the edit leaves them alone.
+		// Controls nested in a control are kept as read when the edit leaves them alone, and an
+		// edit inside one of them rebuilds only its content.
+		const write = (now: Paragraph, before: Paragraph, target = node) =>
+			writeParagraphImpl(
+				doc,
+				now,
+				target,
+				before,
+				allocator,
+				target === node ? spans : undefined,
+				styles,
+			);
 		const kept =
 			fullBase &&
-			writeAroundNestedControls(doc, full, node, fullBase, (now, before) =>
-				writeParagraphImpl(doc, now, node, before, allocator, spans, styles),
-			);
+			(writeAroundNestedControls(doc, full, node, fullBase, write) ??
+				writeInsideNestedControl(doc, full, node, fullBase, write));
 		if (kept) return kept;
 		throw new Error(
 			`Cannot edit paragraph ${paragraph.id}: it contains inline OOXML that this editor cannot safely relocate. The original DOCX package remains unchanged.`,
