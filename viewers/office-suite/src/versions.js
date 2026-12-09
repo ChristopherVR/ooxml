@@ -3,6 +3,7 @@
  * a version, with what replaced them ("Saved", "Assistant edits", "Restored"). Versions live on
  * this device beside the profile's library, at most `LIMIT` per document, oldest dropped first.
  */
+import { VersionHistorySaveError } from './errors.js';
 import { currentProfile } from './profile-state.js';
 import { $, choose, download, escape, notify, task } from './ui.js';
 
@@ -82,10 +83,7 @@ export function withVersions(store, enabled = () => true) {
 					if (current.revision === expected && !same(current.bytes, document.bytes))
 						await versions.keep(current, reason);
 				} catch (error) {
-					throw new Error(
-						'Office could not keep the previous version. Your edits are still open. Try saving again.',
-						{ cause: error },
-					);
+					throw new VersionHistorySaveError(error);
 				}
 			}
 		return commit(changes);

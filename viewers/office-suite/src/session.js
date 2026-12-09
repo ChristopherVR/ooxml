@@ -1,5 +1,6 @@
 import { mountEditor, previewRefusal } from './editors.js';
 import { cloudReadOnly } from './cloud-files.js';
+import { VersionHistorySaveError } from './errors.js';
 import { isLocked, lockInput, takeComposed, takeQueued } from './session-lock.js';
 import { deepActive, focusPlace, holds, returnFocus } from './focus-place.js';
 import { displayLanguage, onSettings } from './settings.js';
@@ -139,6 +140,7 @@ export class SuiteSessions {
 				try {
 					await this.store.commit(changes);
 				} catch (error) {
+					if (error instanceof VersionHistorySaveError) throw error;
 					if (/changed in another session/u.test(error?.message))
 						throw new Error(
 							'This file changed in another tab. Your edits are still open. Download a copy before reopening it.',

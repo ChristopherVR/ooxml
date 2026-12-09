@@ -3,6 +3,16 @@ const DEFAULT_ERROR = 'This action did not finish. Try again.';
 const RUNTIME_ERROR = 'OOXML Office ran into an unexpected error. Try the action again.';
 const abort = (error) => error?.name === 'AbortError';
 
+/** Saving must stop if Office cannot keep the previous version. */
+export class VersionHistorySaveError extends Error {
+	constructor(cause) {
+		super(
+			'Office could not keep the previous version. Your edits are still open. Try saving again.',
+			{ cause },
+		);
+	}
+}
+
 /** Keep action details useful without showing URLs, credentials, document markup or traces. */
 export function suiteErrorMessage(error, fallback = DEFAULT_ERROR) {
 	if (!(error instanceof Error)) return fallback;
