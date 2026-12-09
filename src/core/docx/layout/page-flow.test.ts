@@ -323,6 +323,61 @@ describe('layoutSections: odd/even section breaks and vertical alignment', () =>
 		expect(layout('center')).toBe(40);
 		expect(layout('bottom')).toBe(80);
 	});
+
+	describe('with a picture placed on the page behind the text (3316)', () => {
+		const picture = (heightPx: number, relativeFromV = 'page') => ({
+			partName: '/word/media/fond.png',
+			contentType: 'image/png',
+			widthPx: 200,
+			heightPx,
+			relativeFromV,
+			offsetYPx: 0,
+			behindText: true,
+			wrap: 'none',
+		});
+		const tops = (
+			heightPx: number,
+			{ relativeFromV = 'page', verticalAlign = 'center' as 'center' | 'bottom', lines = 1 } = {},
+		) =>
+			layoutSections(
+				{
+					sections: [
+						{
+							page: { ...geometry(200, 120), marginTopPx: 10, marginBottomPx: 10 },
+							verticalAlign,
+							blocks: [para('p1', lines, { floats: [picture(heightPx, relativeFromV)] })],
+						},
+					],
+				},
+				measurer,
+			).pages.map((page) => at(at(page.columns, 0).blocks, 0).yPx);
+
+		it('centres the text below it', () => {
+			// Word probe: a background picture anchored at a set offset from the page counts in the
+			// centred content; reaching the bottom margin, it leaves the text at the top.
+			// 100 px of text area, one 20 px line: centred at 40 without the picture.
+			expect(tops(5)).toEqual([40]);
+			// Picture bottom 70 px from the page top = 60 px into the text area: (100 - 60) / 2.
+			expect(tops(70)).toEqual([20]);
+			expect(tops(120)).toEqual([0]);
+			// Positioned from the paragraph, it moves with the text and does not count.
+			expect(tops(70, { relativeFromV: 'paragraph' })).toEqual([40]);
+		});
+
+		it('changes nothing when the picture ends above the text bottom', () => {
+			// Bottom 25 px from the page top: 15 px into the text area, above the line's 20 px.
+			expect(tops(25)).toEqual([40]);
+		});
+
+		it("counts it only on the page holding its paragraph's first fragment", () => {
+			// Seven lines: five fill page 1, two (40 px) are centred on page 2 as without a picture.
+			expect(tops(70, { lines: 7 })).toEqual([0, 30]);
+		});
+
+		it('leaves bottom-aligned text at the bottom margin (no Word evidence for pictures there)', () => {
+			expect(tops(70, { verticalAlign: 'bottom' })).toEqual([80]);
+		});
+	});
 });
 
 describe('layoutSections: page bottom', () => {
