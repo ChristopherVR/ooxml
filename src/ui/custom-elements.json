@@ -62,6 +62,9 @@
 							"name": "filter"
 						},
 						{
+							"name": "keyboard-shortcuts"
+						},
+						{
 							"name": "locale"
 						},
 						{
@@ -79,6 +82,14 @@
 						{
 							"kind": "field",
 							"name": "items"
+						},
+						{
+							"kind": "field",
+							"name": "keyboardShortcuts",
+							"type": {
+								"text": "boolean"
+							},
+							"attribute": "keyboard-shortcuts"
 						},
 						{
 							"kind": "field",
