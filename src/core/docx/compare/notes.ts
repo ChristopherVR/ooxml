@@ -2,6 +2,7 @@ import { documentBlockLists, mapDocumentParagraphs } from '../document-paragraph
 import type { Block, DocumentModel, Note, Paragraph, TextRun } from '../model';
 import type { CompareContext } from './context';
 import { compareStory } from './story';
+import { isAtomicRun } from './tokens';
 
 type Ref = NonNullable<TextRun['noteReference']>;
 type Kind = Ref['kind'];
@@ -44,6 +45,95 @@ function anchors(blocks: Block[]) {
 	);
 }
 
+interface OrdinaryAnchor {
+	ref: Ref;
+	left: string;
+	right: string;
+}
+
+function plainParagraph(block: Block): block is Paragraph {
+	return (
+		block.type === 'paragraph' &&
+		!block.bookmarks?.length &&
+		!block.bookmarkAnchors?.anchors.length &&
+		!block.contentControl
+	);
+}
+
+function plainTextRun(run: TextRun): boolean {
+	return (
+		!isAtomicRun(run) &&
+		!run.field &&
+		!run.link &&
+		!run.commentIds?.length &&
+		!run.contentControl &&
+		!run.outerContentControls?.length
+	);
+}
+
+function ordinaryAnchor(block: Block): OrdinaryAnchor | undefined {
+	if (!plainParagraph(block)) return undefined;
+	let ref: Ref | undefined;
+	let left = '';
+	let right = '';
+	for (const run of block.runs) {
+		if (run.noteReference) {
+			if (ref || run.noteReference.customMark) return undefined;
+			ref = run.noteReference;
+		} else {
+			if (!plainTextRun(run)) return undefined;
+			if (ref) right += run.text;
+			else left += run.text;
+		}
+	}
+	return ref ? { ref, left, right } : undefined;
+}
+
+function plainNote(note: Note): boolean {
+	return note.blocks.every(
+		(block) =>
+			plainParagraph(block) && block.runs.every((run) => run.noteMark || plainTextRun(run)),
+	);
+}
+
+function flankCounts(anchors: readonly (OrdinaryAnchor | undefined)[], side: 'left' | 'right') {
+	const counts = new Map<string, number>();
+	for (const anchor of anchors) {
+		if (!anchor) continue;
+		const text = anchor[side];
+		counts.set(text, (counts.get(text) ?? 0) + 1);
+	}
+	return counts;
+}
+
+/** An edited paragraph can keep its single note when a whole, unique flank stays anchored. */
+function editedAnchorPairs(original: Block[], revised: Block[]): Array<[Ref, Ref]> {
+	if (
+		original.length !== revised.length ||
+		original.some((block, index) => block.type !== revised[index]?.type)
+	)
+		return [];
+	const from = original.map(ordinaryAnchor);
+	const to = revised.map(ordinaryAnchor);
+	const leftBefore = flankCounts(from, 'left');
+	const leftAfter = flankCounts(to, 'left');
+	const rightBefore = flankCounts(from, 'right');
+	const rightAfter = flankCounts(to, 'right');
+	const unique = (text: string, a: Map<string, number>, b: Map<string, number>): boolean =>
+		a.get(text) === 1 &&
+		b.get(text) === 1 &&
+		(text.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu)?.length ?? 0) >= 2;
+	return from.flatMap((a, index) => {
+		const b = to[index];
+		if (!a || !b || a.ref.kind !== b.ref.kind) return [];
+		if (a.left === b.left && a.right === b.right) return [];
+		return (a.left === b.left && unique(a.left, leftBefore, leftAfter)) ||
+			(a.right === b.right && unique(a.right, rightBefore, rightAfter))
+			? [[a.ref, b.ref]]
+			: [];
+	});
+}
+
 interface NoteStory {
 	original: Note | undefined;
 	revised: Note | undefined;
@@ -53,7 +143,8 @@ interface NoteStory {
 
 /**
  * A note identifier is package-local. Pair only unique references to the same unchanged text
- * position; as with other unpaired content, preserve uncertain matches as deletions/insertions.
+ * position, or through an unchanged flank in a comparable edited paragraph. Preserve uncertain
+ * matches as deletions/insertions.
  */
 export function prepareNoteComparison(original: DocumentModel, revised: DocumentModel) {
 	const references = (model: DocumentModel) =>
@@ -86,24 +177,29 @@ export function prepareNoteComparison(original: DocumentModel, revised: Document
 	const revisions = { footnote: updated('footnote'), endnote: updated('endnote') };
 	const stories = new Map<string, NoteStory>();
 	let partial = false;
-	for (const [anchor, from] of originalAnchors) {
-		const to = revisedAnchors.get(anchor);
-		const a = from[0];
-		const b = to?.[0];
+	const pair = (a: Ref, b: Ref, plainOnly = false): void => {
+		const originalKey = referenceKey(a);
+		const revisedKey = referenceKey(b);
 		if (
-			from.length !== 1 ||
-			to?.length !== 1 ||
-			!a ||
-			!b ||
-			originalRefs.get(referenceKey(a)) !== 1 ||
-			revisedRefs.get(referenceKey(b)) !== 1
+			refIds.has(originalKey) ||
+			stories.has(revisedKey) ||
+			originalRefs.get(originalKey) !== 1 ||
+			revisedRefs.get(revisedKey) !== 1
 		)
-			continue;
+			return;
 		const oldNote = originals[a.kind].get(a.id);
 		const newNote = revisions[b.kind].get(b.id);
-		if (!oldNote || !newNote) continue;
-		refIds.set(referenceKey(a), b.id);
-		stories.set(referenceKey(b), { original: oldNote, revised: newNote, id: b.id, kind: b.kind });
+		if (!oldNote || !newNote || (plainOnly && (!plainNote(oldNote) || !plainNote(newNote)))) return;
+		refIds.set(originalKey, b.id);
+		stories.set(revisedKey, { original: oldNote, revised: newNote, id: b.id, kind: b.kind });
+	};
+	for (const [anchor, from] of originalAnchors) {
+		const to = revisedAnchors.get(anchor);
+		if (from.length !== 1 || to?.length !== 1) continue;
+		pair(from[0]!, to[0]!);
+	}
+	if (originalRefs.size > refIds.size && revisedRefs.size > stories.size) {
+		for (const [a, b] of editedAnchorPairs(original.blocks, revised.blocks)) pair(a, b, true);
 	}
 	const occupied = {
 		footnote: new Set(revisions.footnote.keys()),

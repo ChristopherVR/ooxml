@@ -10,19 +10,21 @@ const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const P = 'http://schemas.openxmlformats.org/package/2006/relationships';
 type Kind = 'footnote' | 'endnote';
-type Sample = readonly [Kind, number, string, string?];
+type Sample = readonly [Kind, number, string, string?, string?];
 
 async function fixture(...samples: Sample[]) {
 	const body = samples
 		.map(
-			([kind, id, , anchor]) =>
+			([kind, id, , anchor, after]) =>
 				'<w:p><w:r><w:t>' +
 				(anchor ?? (kind === 'footnote' ? 'Reference one' : 'Reference two')) +
 				'</w:t></w:r><w:r><w:' +
 				kind +
 				'Reference w:id="' +
 				id +
-				'"/></w:r></w:p>',
+				'"/></w:r>' +
+				(after ? '<w:r><w:t xml:space="preserve">' + after + '</w:t></w:r>' : '') +
+				'</w:p>',
 		)
 		.join('');
 	const zip = await JSZip.loadAsync(
@@ -138,4 +140,66 @@ it('does not match unrelated references that reuse a package-local note id', asy
 		const reloaded = await loadDocx(await loaded.save(resolve(loaded.model)));
 		expect(visibleNotes(reloaded.model)).toEqual([expected]);
 	}
+});
+
+it.each(['before', 'after'] as const)(
+	'keeps note references while nearby text changes %s them',
+	async (side) => {
+		const original = await fixture(
+			['footnote', 3, 'Old citation', 'The research report', ' lists safety findings.'],
+			['endnote', 4, 'Old appendix', 'The control group', ' has early results.'],
+		);
+		const revised = await fixture(
+			[
+				'footnote',
+				9,
+				'New citation',
+				side === 'before' ? 'Revised research report' : 'The research report',
+				side === 'after' ? ' is ready.' : ' lists safety findings.',
+			],
+			[
+				'endnote',
+				8,
+				'New appendix',
+				side === 'before' ? 'One specific control group' : 'The control group',
+				side === 'after' ? ' needs another sample.' : ' has early results.',
+			],
+		);
+		const result = await compareDocuments(original, revised, COMPARE_OPTIONS);
+		expect(result.notCompared).not.toContain('notes');
+		const zip = await JSZip.loadAsync(result.bytes);
+		const body = await zip.file('word/document.xml')!.async('string');
+		expect(body.match(/<w:(?:footnote|endnote)Reference\b/g)).toHaveLength(2);
+		for (const path of ['footnotes', 'endnotes']) {
+			const notes = await zip.file('word/' + path + '.xml')!.async('string');
+			expect(notes).toContain('<w:delText>Old</w:delText>');
+			expect(notes).toContain('<w:t>New</w:t>');
+		}
+		for (const [resolve, expected] of [
+			[acceptAllRevisions, 'New'],
+			[rejectAllRevisions, 'Old'],
+		] as const) {
+			const loaded = await loadDocx(result.bytes);
+			const reviewed = await loadDocx(await loaded.save(resolve(loaded.model)));
+			expect(visibleNotes(reviewed.model)).toEqual([
+				expected + ' citation',
+				expected + ' appendix',
+			]);
+		}
+	},
+);
+
+it('does not pair edited references that have the same repeated context', async () => {
+	const original = await fixture(
+		['footnote', 3, 'First old', 'Matching source', ' has an older page.'],
+		['footnote', 4, 'Second old', 'Matching source', ' has previous notes.'],
+	);
+	const revised = await fixture(
+		['footnote', 8, 'First new', 'Matching source', ' has different information.'],
+		['footnote', 9, 'Second new', 'Matching source', ' is an updated chapter.'],
+	);
+	const result = await compareDocuments(original, revised, COMPARE_OPTIONS);
+	const zip = await JSZip.loadAsync(result.bytes);
+	const body = await zip.file('word/document.xml')!.async('string');
+	expect(body.match(/<w:footnoteReference\b/g)).toHaveLength(4);
 });

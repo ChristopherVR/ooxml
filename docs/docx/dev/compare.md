@@ -87,8 +87,10 @@ makes one independently revisable copy per original story. Slots that shared the
 inputs stay shared. Conflicting parts that have their own relationships are kept as revised.
 
 Footnotes and endnotes pair at a unique position in unchanged paragraph text, even when Word
-renumbers the references. Other references and their available note text are shown as inserted
-or deleted instead of guessing a match.
+renumbers the references. A plain note can also stay paired when the same-position paragraph
+is edited, if its single reference still has a unique unchanged beginning or ending with at
+least two words. Other references and their available note text are shown as inserted or
+deleted instead of guessing a match.
 
 Uniquely matched DrawingML and standalone legacy VML text boxes in the main body and in paired
 table cells keep the revised drawing and track text changes inside it. A table row must stay in
