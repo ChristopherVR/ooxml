@@ -1070,6 +1070,7 @@ export function adaptDocumentModel(
 						: undefined,
 				emptyLineFont:
 					mark || legacyPictureLeading ? fontOf(withFontFallback(mark ?? markRun())) : undefined,
+				emptyLineShadow: mark?.textShadow,
 				paragraphMarkFont,
 				blankLastLineFont: blankEnd ? fontOf(withFontFallback(markRun())) : undefined,
 				align:
