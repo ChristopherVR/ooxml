@@ -236,10 +236,15 @@ export async function buildPwa(out) {
 			.digest('base64');
 	const json = JSON.stringify(table);
 	const version = createHash('sha256').update(json).digest('hex');
-	// The install saves the shell and the workspace graph; every other file of the table (the
-	// editors, languages, dialogs) is saved the first time it is used (scripts/pwa/service-worker.js).
+	// Workspace removal was part of the shell before it became lazy: keep it available the
+	// first time it is used offline, without adding it to the pages' modulepreloads.
+	const removalChunks = files
+		.filter((file) => /^suite-assets\/remove-workspace-file-[\w-]+\.js$/u.test(file))
+		.map((file) => posix.basename(file));
+	const offlineGraph = new Set([...graph, ...(await staticGraph(out, removalChunks))]);
+	// Other lazy assets (editors, languages, dialogs) still cache on first use.
 	const precache = files
-		.filter((file) => !file.startsWith('suite-assets/') || graph.includes(file))
+		.filter((file) => !file.startsWith('suite-assets/') || offlineGraph.has(file))
 		.map((file) => (stamped.has(file) ? `${file}?v=${stamp}` : file));
 	const worker = await readFile(new URL('../pwa/service-worker.js', import.meta.url), 'utf8');
 	await writeFile(

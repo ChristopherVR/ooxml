@@ -44,8 +44,12 @@ async function deploy(boot) {
 			`import{s as e}from"./shared-1.js";globalThis.booted = ${JSON.stringify(boot)};` +
 			'const t=()=>import(`./main-1.js`);',
 		'suite-assets/shared-1.js': 'export const s = 1;',
-		'suite-assets/main-1.js': 'import"./dep-1.js";const e=()=>import("./editor-1.js");',
+		'suite-assets/main-1.js':
+			'import"./dep-1.js";const e=()=>import("./editor-1.js"),r=()=>import("./remove-workspace-file-1.js");',
 		'suite-assets/dep-1.js': 'export const d = 1;',
+		'suite-assets/remove-workspace-file-1.js':
+			'import "./remove-helper-1.js"; export const removeWorkspaceFile = () => true;',
+		'suite-assets/remove-helper-1.js': 'export const helper = true;',
 		// An editor: loaded only when a document opens.
 		'suite-assets/editor-1.js': 'export const editor = true;',
 		'suite-assets/xlsx-locale-de-DE123.js': 'export const home = "Start";',
@@ -244,6 +248,17 @@ async function runningA(clients = ['w1']) {
 	await a.run('fetch', navigate(`${ORIGIN}index.html?suite`, 'w1'));
 	return a;
 }
+
+test('workspace removal and its imports are installed for a first offline use', async () => {
+	const app = await runningA();
+	const down = worker(builds.A, { network: offline, stores: app.stores, clients: ['w1'] });
+	for (const name of ['remove-workspace-file-1.js', 'remove-helper-1.js']) {
+		assert.ok(app.fetches.includes(`${ORIGIN}suite-assets/${name}`), `${name} is installed`);
+		const response = await down.run('fetch', chunk(name, 'w1'));
+		assert.equal(await response.text(), read(builds.A, `suite-assets/${name}`).toString());
+	}
+	assert.deepEqual(down.fetches, [], 'first removal can load without the network');
+});
 
 test('Excel language files remain available on demand and cache only after use', async () => {
 	const app = await runningA();

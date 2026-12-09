@@ -163,6 +163,65 @@ for (const action of ['Download', 'Restore']) {
 	});
 }
 
+test.describe('workspace removal download', () => {
+	test.use({ serviceWorkers: 'block' });
+
+	test('loads workspace removal only when selected and reports an unavailable action', async ({
+		page,
+	}) => {
+		let requests = 0;
+		await page.route('**/suite-assets/remove-workspace-file-*.js', (route) => {
+			requests++;
+			return route.abort();
+		});
+		await openDocument(page, 'docx');
+		expect(requests).toBe(0);
+		const tab = page.getByRole('tab', { name: /Accessible report\.docx/u });
+		await tab.click({ button: 'right' });
+		const remove = page.getByRole('menuitem', { name: /^Remove from workspace/u });
+		await expect(remove).toBeVisible();
+		expect(requests).toBe(0);
+		await remove.click();
+
+		await expect(page.getByRole('region', { name: 'Office errors' })).toContainText(
+			'Office could not open file removal. Reload the workspace and try again.',
+		);
+		expect(requests).toBe(1);
+		await expect(page.getByRole('dialog', { name: 'Remove file' })).toBeHidden();
+		await expect(tab).toBeVisible();
+		await expect(page.locator('docx-editor .ProseMirror').first()).toContainText('Annual report');
+	});
+});
+
+test('first workspace removal still works offline after the shell is installed', async ({
+	page,
+	context,
+}) => {
+	await openDocument(page, 'docx');
+	await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, {
+		timeout: 20_000,
+	});
+	await context.setOffline(true);
+	try {
+		const tab = page.getByRole('tab', { name: /Accessible report\.docx/u });
+		await tab.click({ button: 'right' });
+		const loaded = page.waitForResponse('**/suite-assets/remove-workspace-file-*.js');
+		await page.getByRole('menuitem', { name: /^Remove from workspace/u }).click();
+		const dialog = page.getByRole('dialog', { name: 'Remove file' });
+		await dialog.getByRole('button', { name: 'Remove from workspace', exact: true }).click();
+		expect((await loaded).fromServiceWorker()).toBe(true);
+		await expect(tab).toHaveCount(0);
+		const undo = page.getByRole('button', { name: 'Undo removal', exact: true });
+		await undo.click();
+		await expect(undo).toBeHidden();
+		await expect(
+			page.locator('#files [data-open]').filter({ hasText: 'Accessible report.docx' }),
+		).toBeVisible();
+	} finally {
+		await context.setOffline(false);
+	}
+});
+
 test('a failed workspace removal is explained in the dialog and can be retried', async ({
 	page,
 }) => {
