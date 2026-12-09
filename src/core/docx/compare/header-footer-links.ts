@@ -53,8 +53,9 @@ function replacesOneAnchoredWord(before: string, after: string): boolean {
 }
 
 /**
- * Word keeps a retargeted hyperlink as an entire field. When both adjoining runs also change,
- * only admit a whole-word replacement bounded by unchanged context in each run.
+ * A stable link anchors separate text edits. Word keeps a retargeted link as an entire field.
+ * When both adjoining runs change, only admit a whole-word replacement bounded by unchanged
+ * context in each run.
  */
 export function canCompareLinkNeighbours(
 	before: SimpleHeaderFooterLink,
@@ -73,16 +74,16 @@ export function canCompareLinkNeighbours(
 		!leadingAfter ||
 		!trailingBefore ||
 		!trailingAfter ||
-		before.run.text !== after.run.text ||
-		before.run.link?.href === after.run.link?.href
+		before.run.text !== after.run.text
 	)
 		return false;
+	const sameDestination = before.run.link?.href === after.run.link?.href;
+	if (!sameDestination && (samePrefix || sameSuffix)) return true;
 	return (
-		samePrefix ||
-		sameSuffix ||
-		(granularity === 'word' &&
-			replacesOneAnchoredWord(leadingBefore, leadingAfter) &&
-			replacesOneAnchoredWord(trailingBefore, trailingAfter))
+		(!sameDestination || before.run.style === after.run.style) &&
+		granularity === 'word' &&
+		replacesOneAnchoredWord(leadingBefore, leadingAfter) &&
+		replacesOneAnchoredWord(trailingBefore, trailingAfter)
 	);
 }
 

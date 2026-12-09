@@ -156,19 +156,23 @@ export function compareHeadersAndFooters(
 	const compareLink = ([before, after]: NonNullable<ReturnType<typeof linkPair>>): Block[] => {
 		const { paragraph: original, run: oldLink } = before;
 		const { paragraph: revised, run: newLink, prefix, suffix } = after;
-		if (oldLink.text === newLink.text && oldLink.link?.href === newLink.link?.href) {
+		const sameLink = oldLink.text === newLink.text && oldLink.link?.href === newLink.link?.href;
+		if (sameLink && before.prefix?.text === prefix?.text && before.suffix?.text === suffix?.text)
 			return compareStory([original], [revised], context);
-		}
-		// Replace the complete hyperlink separately from any admitted plain text change.
-		const previous = context.importRun(oldLink)!;
+		// The unchanged link anchors the neighbours; only a changed link becomes tracked fields.
+		const link = sameLink
+			? [newLink]
+			: [
+					...trackedLinkField(context.importRun(oldLink)!, context.revision('delete')),
+					...trackedLinkField(newLink, context.revision('insert')),
+				];
 		const formatRevision = context.paragraphFormat(original, revised);
 		return [
 			{
 				...revised,
 				runs: [
 					...comparePlainLinkNeighbour(before.prefix, prefix, context),
-					...trackedLinkField(previous, context.revision('delete')),
-					...trackedLinkField(newLink, context.revision('insert')),
+					...link,
 					...comparePlainLinkNeighbour(before.suffix, suffix, context),
 				],
 				...(formatRevision && { formatRevision }),
