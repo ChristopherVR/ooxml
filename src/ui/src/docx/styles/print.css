@@ -345,6 +345,11 @@ a.dve-link[data-anchor^='_Toc'] {
 [data-print-view] .dve-notes-container {
 	display: none;
 }
+/* Every page draws its own header and footer: the continuous surface's previews give way, unless
+ * one hosts the story editor (Insert > Header > Edit Header, a Header & Footer option change). */
+[data-print-view] > :is(.dve-header, .dve-footer):not(:has(.dve-header-footer-editing)) {
+	display: none;
+}
 
 /* Word draws superscript and subscript at about two thirds size without growing the line. */
 .dve-paper sup,
