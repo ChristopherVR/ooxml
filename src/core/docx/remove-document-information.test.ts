@@ -92,14 +92,15 @@ describe('removeDocumentInformation', () => {
 	});
 
 	it('keeps the name a Word in another language gave a removed author', () => {
-		// 83: a French Word wrote "Auteur"; every later save rewrote each comment as "Author".
+		// 83: a French Word wrote "Auteur", 3038 a Chinese one "作者"; every later save rewrote
+		// each comment as "Author".
 		expect(
 			scrubPersonalXml(
-				`<w:comment w:id="0" w:author="Auteur" w:initials="A"/><w:ins w:id="1" w:author='Autor'/><w:del w:id="2" w:author="Jane Roe"/>`,
+				`<w:comment w:id="0" w:author="Auteur" w:initials="A"/><w:ins w:id="1" w:author='Autor'/><w:del w:id="2" w:author="Jane Roe"/><w:comment w:id="3" w:author="作者"/>`,
 				false,
 			),
 		).toBe(
-			`<w:comment w:id="0" w:author="Auteur" w:initials="A"/><w:ins w:id="1" w:author='Autor'/><w:del w:id="2" w:author="Author"/>`,
+			`<w:comment w:id="0" w:author="Auteur" w:initials="A"/><w:ins w:id="1" w:author='Autor'/><w:del w:id="2" w:author="Author"/><w:comment w:id="3" w:author="作者"/>`,
 		);
 	});
 

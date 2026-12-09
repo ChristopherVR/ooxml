@@ -17,10 +17,10 @@ export const ANONYMOUS_INITIALS = 'A';
 
 /**
  * The name Word writes for a removed author in its main languages (English, French and Dutch,
- * German, Spanish, Portuguese and Polish, Italian). A document a French Word made anonymous says
+ * German, Spanish, Portuguese and Polish, Italian, Chinese). A document a French Word made anonymous says
  * "Auteur": every save rewrote each of its comments and revisions as "Author".
  */
-const ANONYMOUS_AUTHORS = new Set([ANONYMOUS_AUTHOR, 'Auteur', 'Autor', 'Autore']);
+const ANONYMOUS_AUTHORS = new Set([ANONYMOUS_AUTHOR, 'Auteur', 'Autor', 'Autore', '作者']);
 
 /** Authors and (with `dates`) revision and comment dates in WordprocessingML text, replaced. */
 export function scrubPersonalXml(xml: string, dates: boolean): string {
