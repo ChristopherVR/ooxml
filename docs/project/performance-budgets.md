@@ -503,6 +503,20 @@ edited slide and core document properties changed. Its package fingerprint exclu
 core properties part because the saved modification time can vary. Use
 `--deck small --runs 1` for a four-slide smoke test. There is no timing gate.
 
+### PowerPoint: find and replace text in a large deck
+
+After `bun run build`, run `node scripts/perf/bench-pptx-find-replace.mjs`. This times only
+the packaged operations the Find and Replace bar uses: find all matches and apply them.
+It opens a generated 180-slide workstream deck, then searches for the literal
+`Release [draft]` across styled runs and replaces it with `Release [approved]`.
+
+Each sample checks the exact match locations, preserved text and bold/italic formatting.
+The 360 replacements leave 1,800 other text boxes and all 180 speaker notes untouched.
+The benchmark checks that the input did not change, then saves and reopens the final
+result to verify the same rich-text fingerprint. Those checks, open/save, the UI and
+browser rendering are outside the timing. One first pass and nine warm passes are
+reported separately, with no timing gate. Use `--slides 3 --runs 1` for a smoke test.
+
 ### Shared OPC: reconcile two PowerPoint snapshots
 
 From a clean checkout, run `bun run build` and then
