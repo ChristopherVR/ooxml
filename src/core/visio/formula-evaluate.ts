@@ -106,6 +106,13 @@ export function evaluateVisioFormula(
 				return formulaFailure('arity', `Invalid ${name} argument count`);
 		};
 		const arg = (index: number) => evaluate(node.args[index]!, depth + 1);
+		if (name === 'IS1D') {
+			arity(0);
+			const result = limits.oneDimensional?.();
+			if (result === undefined)
+				return formulaFailure('unsupported', 'IS1D requires proven local shape context');
+			return { value: result ? 1 : 0, unit: 'scalar' };
+		}
 		if (name === 'PAGENUMBER' || name === 'PAGECOUNT') {
 			arity(0);
 			const value = name === 'PAGENUMBER' ? limits.pageNumber : limits.pageCount;

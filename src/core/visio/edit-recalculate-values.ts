@@ -1,5 +1,5 @@
 import { visioDateCacheSerialForFormula } from './date-cache';
-import { attribute } from './sheet';
+import { attribute, child } from './sheet';
 import { fail } from './package-common';
 import { deferTextSize, textSizeFormula } from './edit-text-size-formula';
 import {
@@ -14,6 +14,7 @@ import {
 	indexContext,
 	bound,
 	isBooleanLiteral,
+	key,
 	type IndexedCell,
 	type VisioRecalculationOptions,
 } from './edit-recalculate-index';
@@ -23,6 +24,33 @@ const isUnsupportedFormula = (error: unknown): boolean =>
 
 // Exact error cache spellings specified by MS-VSDX Cell_Type.
 const savedCellErrors = new Set(['#DIM!', '#DIV/0!', '#VALUE!', '#REF!', '#NUM!', '#N/A']);
+
+// MS-VSDX Is1D: the presence of any 1D transform cell matters, not its value.
+// Use the indexed direct cells only after proving this is an ordinary local leaf sheet.
+function localOneDimensional(cells: ReadonlyMap<string, IndexedCell>, item: IndexedCell) {
+	if (!item.shapeId || item.unsafe) return undefined;
+	const node = cells.get(key({ ...item, cell: 'Width' }))?.node?.parentNode;
+	if (!node || node.nodeType !== 1) return undefined;
+	const shape = node as Element;
+	const type = attribute(shape, 'Type');
+	const page = shape.parentNode?.parentNode;
+	if (
+		shape.localName !== 'Shape' ||
+		attribute(shape, 'ID') !== item.shapeId ||
+		!page ||
+		page.nodeType !== 1 ||
+		(page as Element).localName !== 'PageContents' ||
+		(type !== undefined && type !== 'Shape') ||
+		shape.hasAttribute('Master') ||
+		shape.hasAttribute('MasterShape') ||
+		child(shape, 'ForeignData') ||
+		child(shape, 'Shapes')
+	)
+		return undefined;
+	return ['BeginX', 'BeginY', 'EndX', 'EndY'].some(
+		(cell) => cells.get(key({ ...item, cell }))?.node?.parentNode === shape,
+	);
+}
 
 /** Read-only bounded evaluation reused by cache recalculation and transform-source admission. */
 export function createVisioCellEvaluator(
@@ -146,6 +174,7 @@ export function createVisioCellEvaluator(
 							: evaluate(referenceKey(ref, item, context)),
 					{
 						...options.pageContext?.get(item.pageId),
+						oneDimensional: () => localOneDimensional(cells, item),
 						...(options.textOf
 							? {
 									textOf: (ref) => options.textOf!(item.pageId, ref.shapeId ?? item.shapeId),

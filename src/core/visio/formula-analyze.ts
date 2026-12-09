@@ -31,6 +31,7 @@ export const supported = new Set([
 	'ISERR',
 	'ISERRNA',
 	'ISERRVALUE',
+	'IS1D',
 	'NA',
 	'INDIRECT',
 	'EVALCELL',

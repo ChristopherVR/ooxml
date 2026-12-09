@@ -8,6 +8,15 @@ the edited drawing, and checks that the distance and a dependent user cell updat
 without replacing their formulas. Unit-bearing arguments remain unsupported.
 See [Visio MAGNITUDE](https://learn.microsoft.com/en-us/office/client-developer/visio/magnitude-function).
 
+## ShapeSheet dimensionality in local edits
+
+[IS1D](https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/2ade9be3-8b1b-44ff-ab56-b807960a9e8e)
+checks whether the current shape contains any of the four 1D transform cells.
+It does not read their numeric values. A proven local straight line and rectangle
+refresh their own dependent cache when an endpoint is moved or the rectangle is
+resized. Both save and reopen without replacing the formula. Page, group,
+inherited and foreign shape contexts are not inferred.
+
 ## Bounded ShapeSheet DATETIME
 
 `DATETIME` converts a plain OLE serial or an existing date/time value to a
