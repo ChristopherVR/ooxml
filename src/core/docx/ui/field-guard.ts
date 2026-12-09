@@ -46,6 +46,18 @@ export function fieldsBalanced(doc: ProseMirrorNode): boolean {
 }
 
 /**
+ * Whether the fields of `before` that had a separator still have it in `after`, unless the edit
+ * removed whole fields: a field with no separator is still balanced, but its result would turn
+ * into field code (Word's `PAGE` field showing `7` as part of its instruction).
+ */
+function separatorsKept(before: ProseMirrorNode, after: ProseMirrorNode): boolean {
+	const count = (kinds: string[], kind: string) => kinds.filter((item) => item === kind).length;
+	const old = markerKinds(before);
+	const now = markerKinds(after);
+	return count(old, 'separate') - count(now, 'separate') <= count(old, 'begin') - count(now, 'begin');
+}
+
+/**
  * Keeps complex fields structurally intact: an edit that would delete only part of a field (its
  * begin, separator or end marker) is rejected, while editing the result text or deleting a whole
  * field is allowed. Documents that arrive unbalanced are left alone.
@@ -108,7 +120,7 @@ export function fieldGuardPlugin(): Plugin {
 		filterTransaction(transaction, state) {
 			if (!transaction.docChanged) return true;
 			if (!hasFieldMarker(state.doc) || !fieldsBalanced(state.doc)) return true;
-			return fieldsBalanced(transaction.doc);
+			return fieldsBalanced(transaction.doc) && separatorsKept(state.doc, transaction.doc);
 		},
 	});
 }
