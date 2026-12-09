@@ -35,6 +35,7 @@ import { NO_TWIPS, twipsToPx } from './units';
 import { textBoxGrids } from './text-box-grid';
 import { applyDocumentGrid } from './document-grid';
 import { footerWrapExclusions } from './footer-wrap';
+import { footerFloatingTables } from './footer-floating-tables';
 import { compatibilityProfile } from '../compatibility';
 
 const DEFAULT_DISTANCE_PX = 48;
@@ -43,18 +44,9 @@ function storyHeight(
 	boxes: readonly LayoutBlockBox[],
 	blocks: readonly LayoutBlock[],
 	footer = false,
+	page?: DrawingSizePage,
 ): number {
 	let heightPx = 0;
-	// Word reserves a footer as tall as a floating table placed against the page or the margins,
-	// although the table sits at its own position: the body stops the footer distance plus the
-	// table's height above the page bottom (R-pied-tableau-flottant.docx, 2462).
-	if (footer)
-		for (const box of boxes) {
-			if (box.kind !== 'table' || !box.floating) continue;
-			const block = blocks.find((candidate) => candidate.id === box.blockId);
-			const anchor = block?.kind === 'table' ? block.floating?.relativeFromV : undefined;
-			if (anchor === 'page' || anchor === 'margin') heightPx = Math.max(heightPx, box.heightPx);
-		}
 	let lastBox: LayoutBlockBox | undefined;
 	for (const box of boxes) {
 		if (!inFlow(box)) continue;
@@ -68,7 +60,10 @@ function storyHeight(
 		if (block?.kind === 'paragraph' && block.spacingAfterTwips)
 			heightPx += twipsToPx(block.spacingAfterTwips);
 	}
-	return heightPx;
+	if (!footer) return heightPx;
+	// The footer's own flow first, its floating tables after (`footer-floating-tables.ts`).
+	const tables = footerFloatingTables(boxes, blocks, page);
+	return Math.max(heightPx + tables.shiftPx, tables.reservePx);
 }
 
 /** Uses the body layout for story paragraphs, tables and text boxes at the page's text width. */
@@ -135,7 +130,12 @@ export function flowStory(
 					storyPageBeforeWrap,
 					physicalPage,
 					footerDistancePx,
-					storyHeight(storyPageBeforeWrap.columns[0]?.blocks ?? [], storyBlocks, true),
+					storyHeight(
+						storyPageBeforeWrap.columns[0]?.blocks ?? [],
+						storyBlocks,
+						true,
+						physicalPage,
+					),
 				)
 			: [];
 	// Paragraph and line anchors wrap within their stories, as do intersecting bottom-margin
@@ -234,7 +234,7 @@ export function flowStory(
 				heightPx: Math.max(box.heightPx, next.yPx - box.yPx) - (box.frame.topPx ?? 0),
 			};
 	}
-	const heightPx = storyHeight(boxes, storyBlocks, footerDistancePx !== undefined);
+	const heightPx = storyHeight(boxes, storyBlocks, footerDistancePx !== undefined, physicalPage);
 	return {
 		input,
 		storyPage,

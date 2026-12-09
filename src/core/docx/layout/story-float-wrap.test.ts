@@ -1,6 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
-import { loadDocx, twips, type InlineImage, type Paragraph } from '../index';
+import {
+	createDocument,
+	loadDocx,
+	signedTwips,
+	twips,
+	type InlineImage,
+	type Paragraph,
+} from '../index';
+import type { Table } from '../model';
 import { createFakeMeasurer, createPageStories, layoutDocumentModel } from './index';
 import { flowStory } from './story-flow';
 import type { LayoutPageBox } from './result';
@@ -245,4 +253,61 @@ it('keeps header text over a behind-text picture that also carries a wrap settin
 		() => {},
 	);
 	expect(withPicture.heightPx).toBe(plain.heightPx);
+});
+
+// Word 16, 2462: the default header holds a table floating against the page bottom (tblpYSpec
+// bottom), above the body's bottom margin. The body line that would reach the table goes to the
+// next page, as beside a header picture: Word starts page 3 with « réception du bon de commande ».
+it('keeps body lines off a header table floating against the page', () => {
+	const model = createDocument();
+	model.blocks = Array.from({ length: 80 }, (_, index) => ({
+		type: 'paragraph' as const,
+		id: `b${index}`,
+		runs: [{ text: `line ${index}` }],
+	}));
+	const rows = Array.from({ length: 8 }, (_, index) => [
+		{ paragraphs: [{ type: 'paragraph' as const, id: `c${index}`, runs: [{ text: 'cell' }] }] },
+	]);
+	const table: Table = {
+		type: 'table',
+		id: 'floating',
+		grid: [twips(9000)],
+		floating: {
+			horizontalAnchor: 'page',
+			xAlign: 'center',
+			verticalAnchor: 'page',
+			yAlign: 'bottom',
+		},
+		rows,
+	};
+	model.sections = [
+		{
+			endsAtBlockId: 'b79',
+			type: 'nextPage',
+			pageWidthTwips: twips(11906),
+			pageHeightTwips: twips(16838),
+			orientation: 'portrait',
+			columns: { count: 1, equalWidth: true },
+			marginTopTwips: signedTwips(1417),
+			marginRightTwips: twips(1417),
+			marginBottomTwips: signedTwips(1417),
+			marginLeftTwips: twips(1417),
+			headerDistanceTwips: twips(284),
+			headers: { default: { blocks: [table, { type: 'paragraph', id: 'h', runs: [] }] } },
+		},
+	];
+	const { pages } = layoutDocumentModel(model, measure);
+	const page = at(pages, 0);
+	const placed = at(createPageStories(model, pages, measure)(0), 0);
+	const box = placed.blocks.find((block) => block.kind === 'table');
+	if (!box) throw new Error('Expected the header table');
+	const top = placed.y + box.yPx;
+	expect(top + box.heightPx).toBeCloseTo(page.heightPx, 3);
+	expect(top).toBeLessThan(page.heightPx - page.marginBottomPx);
+	const lines = bodyLines(page);
+	expect(lines.length).toBeGreaterThan(0);
+	// Without the table the page holds lines down to its bottom margin, past the table's top.
+	for (const line of lines) expect(line.yPx).toBeLessThan(top);
+	const last = at(lines, lines.length - 1);
+	expect(last.yPx).toBeGreaterThan(top - 2 * last.heightPx - 12);
 });
