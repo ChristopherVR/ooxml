@@ -11,6 +11,13 @@ const isInstruction = (element: XmlElement) =>
 const isLineBreak = (element: XmlElement) => named(element, 'br') && !hasSpecialBreak(element);
 const isCarriageReturn = (element: XmlElement) =>
 	named(element, 'cr') && !element.attributes.length;
+/**
+ * Run content the editor holds as text: in a result it is result text like a `w:t` (the
+ * non-breaking hyphen of a caption number « 3‑7 »), as the editor marks it once its paragraph is
+ * edited; left out, that edit rewrites the paragraph.
+ */
+const isResultCharacter = (element: XmlElement) =>
+	named(element, 'noBreakHyphen') || named(element, 'softHyphen') || named(element, 'sym');
 
 /** Word can pair carriage returns and text-wrapping breaks with instructions in one run. */
 export function runFieldInstruction(content: readonly XmlElement[]): string | undefined {
@@ -89,6 +96,7 @@ export function createFieldTracker() {
 					top?.inResult &&
 					(named(child, 't') ||
 						named(child, 'delText') ||
+						isResultCharacter(child) ||
 						isLineBreak(child) ||
 						isCarriageReturn(child))
 				) {

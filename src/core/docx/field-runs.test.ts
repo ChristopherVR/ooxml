@@ -22,6 +22,25 @@ async function loadParagraph(content: string) {
 
 const resultRuns = (paragraph: Paragraph) => paragraph.runs.filter((run) => run.text);
 
+describe('field result characters', () => {
+	it('tags a non-breaking hyphen, soft hyphen or symbol run in a result as result text', async () => {
+		// The editor marks every text of a result; a hyphen run left out (a caption number « 3‑7 »)
+		// made any edit of its paragraph rewrite it.
+		const loaded = await loadParagraph(
+			`${marker('begin')}${code(' REF _Ref1 \\h ')}${marker('separate')}${text('3')}<w:r><w:noBreakHyphen/></w:r><w:r><w:softHyphen/></w:r><w:r><w:sym w:font="Symbol" w:char="F0B7"/></w:r>${text('7')}${marker('end')}${text('outside')}`,
+		);
+		const runs = resultRuns(loaded.model.blocks[0] as Paragraph);
+		expect(runs.map((run) => run.field?.instr ?? null)).toEqual([
+			'REF _Ref1 \\h',
+			'REF _Ref1 \\h',
+			'REF _Ref1 \\h',
+			'REF _Ref1 \\h',
+			'REF _Ref1 \\h',
+			null,
+		]);
+	});
+});
+
 describe('nested complex field results', () => {
 	it('tags the innermost result and resumes the enclosing result after its end', async () => {
 		const loaded = await loadParagraph(
