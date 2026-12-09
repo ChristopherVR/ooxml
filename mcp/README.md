@@ -68,7 +68,7 @@ ooxml-tools --root /path/to/documents --formats docx,xlsx      # only these
 
 | Format     | Tools                                                                                                                                                                                          |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Word       | `docx_inspect`, `docx_list_form_fields`, `docx_create`, `docx_set_run_text`, `docx_suggest_run_text` (the same edit as tracked changes), `docx_fill_form_fields`                               |
+| Word       | `docx_inspect`, `docx_list_form_fields`, `docx_create`, `docx_set_run_text`, `docx_suggest_run_text` (the same edit as tracked changes), `docx_fill_form_fields`, `docx_export_pdf`            |
 | Excel      | `xlsx_inspect`, `xlsx_read_range`, `xlsx_read_filled_cells`, `xlsx_find`, `xlsx_read_table`, `xlsx_create`, `xlsx_set_cells`, `xlsx_propose_edits` and `xlsx_apply_proposal` (a reviewed edit) |
 | Visio      | `visio_inspect`, `visio_edit` (an atomic batch of text and conservative geometry edits)                                                                                                        |
 | PowerPoint | 74 tools under their established unprefixed names, such as `get_slide`, `add_slide` and `batch_update_elements`; reads accept `.pptx` and `.ppt`, edits write `.pptx`                          |
@@ -78,7 +78,7 @@ Excel reads are bounded (at most 10,000 cells per read and 1,000 matches per fin
 ## Safety and limits
 
 - **Confined to one folder.** Every tool takes a path inside `--root`. Paths that leave it, UNC and device paths, and names Windows would reinterpret are refused on their text, before the disk is touched.
-- **Bounded reads, careful writes.** Reads never return file bytes and cap what they return; creates never overwrite; edits replace the file atomically or write to `outputPath`.
+- **Bounded reads, careful writes.** Reads never return file bytes and cap what they return; creates and exports never overwrite; edits replace the file atomically or write to `outputPath`.
 - **Safe for untrusted prompts.** Excel writes refuse formulas that could send workbook data out of the file (web, RTD, cube, macro and AI functions, external references), and no tool parameter turns that check off.
 - **Versioned schemas.** Each tool carries an integer schema version, sent to clients as `_meta.schemaVersion`, so a breaking schema change is always visible.
 - **Honest results.** An unsupported edit returns an error or the core's diagnostics instead of a damaged file. These tools are not Office and claim neither Office parity nor lossless export; open gaps are in the [parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).

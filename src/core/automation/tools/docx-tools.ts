@@ -1,13 +1,17 @@
 import { z } from 'zod';
 import { createDocx, inspectDocx, setDocxRunText, suggestDocxRunText } from '../docx';
 import { fillDocxFormFields, listDocxFormFields } from '../docx-forms';
-import { createTool, editTool, id, index, longText, readTool } from './define';
+import { exportDocxToPdf } from '../docx-pdf';
+import { createTool, editTool, exportTool, id, index, longText, readTool } from './define';
 import type { AutomationTool } from './types';
 
 const format = 'docx';
 const extensions = ['.docx'];
 
-/** Word tools: inspect, create, edit runs directly or as tracked changes, and fill forms. */
+/**
+ * Word tools: inspect, create, edit runs directly or as tracked changes, fill forms, and save as
+ * PDF.
+ */
 export const docxTools: readonly AutomationTool[] = [
 	readTool({
 		name: 'docx_inspect',
@@ -70,5 +74,19 @@ export const docxTools: readonly AutomationTool[] = [
 			partial: z.boolean().optional(),
 		},
 		run: (bytes, p) => fillDocxFormFields(bytes, p.values, p.partial ? { partial: true } : {}),
+	}),
+	exportTool({
+		name: 'docx_export_pdf',
+		description:
+			"Save the document as a PDF, as Word's Save as PDF does: Print Layout pages with tracked changes accepted and real text, all pages or from one page to another (1-based, inclusive). Fonts the document embeds are used; other families are measured with estimated metrics and written with a standard PDF font, so line and page breaks can differ from Word's. Returns the report: pages written, fonts substituted, characters no font could write, objects left out, and the layout's approximations.",
+		format,
+		extensions,
+		outputExtension: '.pdf',
+		input: {
+			pages: z
+				.strictObject({ from: z.number().int().min(1), to: z.number().int().min(1) })
+				.optional(),
+		},
+		run: (bytes, p) => exportDocxToPdf(bytes, p),
 	}),
 ];

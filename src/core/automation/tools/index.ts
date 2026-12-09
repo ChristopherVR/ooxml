@@ -7,6 +7,8 @@ export type {
 	AutomationCreateTool,
 	AutomationEditResult,
 	AutomationEditTool,
+	AutomationExportResult,
+	AutomationExportTool,
 	AutomationFormat,
 	AutomationReadTool,
 	AutomationTool,

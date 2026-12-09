@@ -45,21 +45,22 @@ The combined [`ooxml-mcp`](https://www.npmjs.com/package/ooxml-mcp) server calls
 
 ## Tools
 
-| Group  | Tool                    | What it does                                                                                                                                     |
-| ------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Read   | `docx_inspect`          | Lists the document's blocks with stable paragraph ids, runs, properties and warnings.                                                            |
-| Read   | `docx_list_form_fields` | Lists content controls and legacy form fields with their ids, kinds, values and choices, and any editing restriction.                            |
-| Create | `docx_create`           | Creates a document with one paragraph per string.                                                                                                |
-| Edit   | `docx_set_run_text`     | Sets the text of one ordinary run and keeps its formatting.                                                                                      |
-| Edit   | `docx_suggest_run_text` | Proposes new text for runs as tracked changes (with an optional `author`), which the user accepts or rejects in Word.                            |
-| Edit   | `docx_fill_form_fields` | Fills form fields by id: text, a checkbox, a choice or a `YYYY-MM-DD` date. If any value is refused nothing is written, unless `partial` is set. |
+| Group  | Tool                    | What it does                                                                                                                                                                              |
+| ------ | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read   | `docx_inspect`          | Lists the document's blocks with stable paragraph ids, runs, properties and warnings.                                                                                                     |
+| Read   | `docx_list_form_fields` | Lists content controls and legacy form fields with their ids, kinds, values and choices, and any editing restriction.                                                                     |
+| Create | `docx_create`           | Creates a document with one paragraph per string.                                                                                                                                         |
+| Edit   | `docx_set_run_text`     | Sets the text of one ordinary run and keeps its formatting.                                                                                                                               |
+| Edit   | `docx_suggest_run_text` | Proposes new text for runs as tracked changes (with an optional `author`), which the user accepts or rejects in Word.                                                                     |
+| Edit   | `docx_fill_form_fields` | Fills form fields by id: text, a checkbox, a choice or a `YYYY-MM-DD` date. If any value is refused nothing is written, unless `partial` is set.                                          |
+| Export | `docx_export_pdf`       | Saves the document as a PDF at `outputPath` (all pages, or `pages` from one to another) and returns the report: pages, substituted fonts, characters no font could write, approximations. |
 
-Every tool takes a `filePath` under the root; edit tools also take an optional `outputPath`. The tools, their schemas and their bounds are `docxTools` in `ooxml-core/automation`, shared with the Office suite's assistant and any host backend, and their schemas are versioned (see [MCP tools](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md) and the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md#mcp-schema-versioning)).
+Every tool takes a `filePath` under the root; edit tools also take an optional `outputPath`, and `docx_export_pdf` a required one. The tools, their schemas and their bounds are `docxTools` in `ooxml-core/automation`, shared with the Office suite's assistant and any host backend, and their schemas are versioned (see [MCP tools](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md) and the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md#mcp-schema-versioning)).
 
 ## Safety and limits
 
 - **Confined to the root.** Every path must resolve inside the root, links and real paths included, and must end in `.docx`. UNC and device paths and paths starting with a backslash are refused everywhere; on Windows, so are names Windows would reinterpret (reserved characters, trailing dots or spaces, device names such as `NUL`, and drive-relative forms such as `C:x`).
-- **Never overwritten by accident.** `docx_create` never replaces an existing file. Edit tools update the source unless `outputPath` names another `.docx`, and an edit that changes nothing writes nothing.
+- **Never overwritten by accident.** `docx_create` never replaces an existing file. Edit tools update the source unless `outputPath` names another `.docx`, and an edit that changes nothing writes nothing. `docx_export_pdf` never replaces an existing file either.
 - **Written atomically.** Output goes to a temporary file that replaces the target only once it is complete. Files over 64 MiB are refused.
 - **Checked by the core.** Documents open through the core's guarded zip reader and size limits, edits the core cannot save safely are refused, and unsupported features come back as warnings.
 - **Narrow on purpose.** The tools cover inspection, run text, tracked-change suggestions and form filling; they do not lay out pages or edit tables, styles or drawings. A run that holds a field, a picture, an equation or a revision is refused rather than rewritten. Saving keeps the parts the model does not cover, but it is not a lossless round trip for every feature Word can write; see the [preservation guarantee](https://christophervr.github.io/ooxml/docx/preservation).
