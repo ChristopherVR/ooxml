@@ -1041,7 +1041,21 @@ export function adaptDocumentModel(
 			runs.some((run) => run.object?.contentType.startsWith('image/') && !run.object.chart);
 		// Word formats the number with the paragraph mark (`w:pPr/w:rPr`, the style, the defaults),
 		// never with the first run of the text.
-		const marker = label ? labelRun(label, mark ?? markRun(), markStyle().formatting) : undefined;
+		// Word draws no number for a list paragraph that holds only a page break, at the foot of
+		// the page it leaves or on the next (R-saut-numerote: cases A to D; M-97's « 1. »).
+		// Every run counts in the anchors' source offsets, as in the lines; hidden ones float nothing.
+		const anchored = floatsOf(
+			paragraph,
+			model.theme,
+			textBoxes,
+			honoursLayoutInCell(compatibility),
+			(run) => isRunHiddenForReview(run, reviewMode),
+			options.chartMeasurer,
+			options.shortDateFormat,
+		);
+		const breakOnly = isPageBreakOnly(runs) && !anchored.floats?.length;
+		const marker =
+			label && !breakOnly ? labelRun(label, mark ?? markRun(), markStyle().formatting) : undefined;
 		const paragraphMarkFont = options.includeLineEndMarks
 			? fontOf(withFontFallback(markRun()))
 			: undefined;
@@ -1080,16 +1094,7 @@ export function adaptDocumentModel(
 						].sort((a, b) => a.posPx - b.posPx),
 					}
 				: {}),
-			// Every run counts in the anchors' source offsets, as in the lines; hidden ones float nothing.
-			...floatsOf(
-				paragraph,
-				model.theme,
-				textBoxes,
-				honoursLayoutInCell(compatibility),
-				(run) => isRunHiddenForReview(run, reviewMode),
-				options.chartMeasurer,
-				options.shortDateFormat,
-			),
+			...anchored,
 			...definedProps({
 				defaultTabStopPx:
 					model.defaultTabStopTwips !== undefined
@@ -1576,5 +1581,17 @@ function withPageEdgeRoom(roomPx: number | undefined, blocks: LayoutBlock[]): La
 		block.kind === 'paragraph' && block.tabsPastMarginStayOnLine
 			? { ...block, pageEdgeRoomPx: roomPx }
 			: block,
+	);
+}
+
+/**
+ * A paragraph whose only visible content is one or more page breaks: no text (not even spaces),
+ * no inline object and no column or line break. Anchored objects are checked by the caller.
+ */
+function isPageBreakOnly(runs: readonly LayoutRun[]): boolean {
+	const visible = runs.filter((run) => !run.hidden);
+	return (
+		visible.some((run) => run.breakAfter === 'page') &&
+		visible.every((run) => !run.object && run.text === '' && run.breakAfter !== 'column')
 	);
 }
