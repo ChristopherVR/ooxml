@@ -1332,6 +1332,9 @@ export function adaptDocumentModel(
 	}
 	const indexById = new Map(model.blocks.map((block, index) => [block.id, index]));
 	let start = 0;
+	// The empty mark that ends a section before a new page is not laid out, but its space after is
+	// still the last one the next section's first paragraph collapses with (M-76, 3270, M-135).
+	const droppedMarks = new Map<number, LayoutParagraph>();
 	const result: LayoutSection[] = sections.map((section, index) => {
 		const nextSection = sections[index + 1];
 		const endIndex = nextSection
@@ -1516,7 +1519,10 @@ export function adaptDocumentModel(
 					// between two continuous breaks. Its line stays above the following continuous
 					// section on the same page.
 					if (slice.length === 1 && nextSectionStart === 'continuous') return [block];
-					if (slice[offset - 1]?.kind !== 'table') return [];
+					if (slice[offset - 1]?.kind !== 'table') {
+						if (nextSectionStart !== 'continuous') droppedMarks.set(index, block);
+						return [];
+					}
 					// A continuous break to another paper size still starts a new page: its mark
 					// stays on the table's page like a new-page mark (M-74 p. 16).
 					if (nextSectionStart === 'continuous' && !changesPaper)
@@ -1548,7 +1554,7 @@ export function adaptDocumentModel(
 						),
 					}
 				: section;
-			const last = result[index - 1]?.blocks.at(-1);
+			const last = droppedMarks.get(index - 1) ?? result[index - 1]?.blocks.at(-1);
 			const after = last?.kind === 'paragraph' ? last.spacingAfterTwips : undefined;
 			return !addParagraphSpacing && after
 				? { ...withGrid, leadingSpacingAfterPx: twipsToPx(after) }
