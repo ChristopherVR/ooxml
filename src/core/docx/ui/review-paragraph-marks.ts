@@ -47,10 +47,14 @@ export function resolveParagraphMarkRange(
 	}
 	if (!following || following.type !== node.type)
 		throw new Error('Cannot merge different paragraph node types.');
-	const merged = following.type.create(
+	// Join the two paragraphs where they meet, so the text of both keeps its positions: replacing
+	// both with a merged copy read as all of their text deleted, which dropped every bookmark
+	// anchored in either. The merged paragraph takes the following paragraph's properties.
+	tr.join(nextPos);
+	tr.setNodeMarkup(
+		pos,
+		undefined,
 		{ ...following.attrs, ...paragraphAttrs(result) },
-		node.content.append(following.content),
 		following.marks,
 	);
-	tr.replaceWith(pos, nextPos + following.nodeSize, merged);
 }
