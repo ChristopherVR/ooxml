@@ -320,6 +320,22 @@ is separate from repeated samples; it is not a cold application launch. Use
 `--fixture small --runs 1` for a smoke test. This checks the headless pagination
 engine, not browser typing latency or native Word. The timings are not a CI gate.
 
+### Word: accept or reject a dense Track Changes review
+
+After `bun run build`, run `node scripts/perf/bench-docx-review-all.mjs --runs=7`.
+It loads synthetic 120- and 600-paragraph dispatch DOCX packages, with a matching old/new
+tracked text replacement in every other paragraph. The packaged Word revision commands accept
+or reject the changes, then save the result back to DOCX. Timings report the decision and save
+separately: the first sample is after opening the source, not a browser cold start, and repeated
+samples alternate which decision runs first. Set `--paragraphs=2400` for a slower stress run.
+
+Outside the timed sections it reloads every result, expects no remaining revisions, checks every
+paragraph's text and bold formatting and the untouched summary table. It also compares CRC-verified
+hashes of unaffected package parts.
+The original model must retain its revisions after both decisions. Report the exact input revision
+count and fixture, saved main-part and resolved model digests with the observed timings; this is a
+reproducible local reference, not a wall-clock CI limit or a desktop Word/whole-suite comparison.
+
 ### Teams workspace restore and search
 
 From a clean checkout, run `bun run build` and then `node scripts/perf/bench-teams-search.mjs`.
