@@ -218,7 +218,9 @@ export function layoutRow(
 		};
 		const leftBorder = frameBorders ? (cell.borders?.left?.widthPx ?? 0) : 0;
 		const rightBorder = frameBorders ? (cell.borders?.right?.widthPx ?? 0) : 0;
-		const top = margins.top + (cell.borders?.top?.widthPx ?? 0);
+		// Outside the frame model too, the text of every cell sits below the row's widest top edge
+		// (M-100, M-115: a label cell without a top rule beside cells with one was set 0.5 pt high).
+		const top = margins.top + Math.max(0, ...row.cells.map((c) => c.borders?.top?.widthPx ?? 0));
 		const padding = frameBorders
 			? {
 					top: margins.top + rowTopBorder,

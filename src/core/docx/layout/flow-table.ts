@@ -464,7 +464,16 @@ export function placeTable(
 			if (keepNext && !cantSplit && remainingRow.heightPx + nextHeight > remaining + 1e-6) {
 				cut = keepNext.cut(remainingRow, remaining, nextHeight, fresh || oversizedFloatingKeep);
 			}
-			if (remainingRow.heightPx <= remaining && cut >= remainingRow.heightPx) {
+			// The bottom rule of a row may run past the bottom margin: Word keeps a row whose lines fit
+			// (M-100 p. 1: the two lines of « Recognition… / Reconnaissance… » above a double rule).
+			const overhangPx = Math.min(
+				remainingRow.borderBottomPx ?? 0,
+				remainingRow.heightPx - remaining,
+			);
+			if (
+				remainingRow.heightPx - Math.max(0, overhangPx) <= remaining + 1e-6 &&
+				cut + Math.max(0, overhangPx) >= remainingRow.heightPx - 1e-6
+			) {
 				putRow(remainingRow);
 				remainingRow = null;
 				continue;
