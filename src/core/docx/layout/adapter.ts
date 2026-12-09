@@ -891,6 +891,7 @@ export function adaptDocumentModel(
 		});
 	}
 	const betweenBorders = new Map<LayoutParagraph, LayoutParagraphBorders['top']>();
+	const withoutScript = ({ script: _script, ...run }: LayoutRun): LayoutRun => run;
 	function withFontFallback(run: LayoutRun): LayoutRun {
 		const fallback = run.fontFamily && model.fontFallbacks?.get(run.fontFamily.toLowerCase());
 		return fallback ? { ...run, fontFallback: fallback } : run;
@@ -1068,8 +1069,12 @@ export function adaptDocumentModel(
 					model.defaultTabStopTwips !== undefined
 						? twipsToPx(model.defaultTabStopTwips)
 						: undefined,
+				// A superscript or subscript mark makes its line as tall as its unscaled size, as a
+				// script run does (M-123: an empty superscript paragraph in Arial 12 is 13.8 pt).
 				emptyLineFont:
-					mark || legacyPictureLeading ? fontOf(withFontFallback(mark ?? markRun())) : undefined,
+					mark || legacyPictureLeading
+						? fontOf(withFontFallback(withoutScript(mark ?? markRun())))
+						: undefined,
 				paragraphMarkFont,
 				blankLastLineFont: blankEnd ? fontOf(withFontFallback(markRun())) : undefined,
 				align:
