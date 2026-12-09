@@ -14,7 +14,8 @@ export function linkFromMarks(child: ProseMirrorNode): TextRun['link'] {
 	if (link.attrs.href) info.href = link.attrs.href;
 	if (link.attrs.anchor) info.anchor = link.attrs.anchor;
 	if (link.attrs.tooltip) info.tooltip = link.attrs.tooltip;
-	return info.href || info.anchor ? info : undefined;
+	if (link.attrs.relationshipId) info.relationshipId = link.attrs.relationshipId;
+	return info.href || info.anchor || info.relationshipId ? info : undefined;
 }
 
 /** Copies run formatting carried by a node's marks onto `run` (text runs and note references). */

@@ -88,3 +88,26 @@ describe('fieldHyperlink', () => {
 		expect(fieldHyperlink('HYPERLINK')).toBeUndefined();
 	});
 });
+
+describe('hyperlinks whose relationship is missing', () => {
+	it('keeps the hyperlink and its r:id when its paragraph is rebuilt', async () => {
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>' +
+				'<w:p><w:r><w:t xml:space="preserve">See </w:t></w:r><w:hyperlink r:id="rId99" w:history="1"><w:r><w:t>the plan</w:t></w:r></w:hyperlink><w:r><w:t>.</w:t></w:r></w:p>' +
+				'<w:sectPr/></w:body></w:document>',
+		);
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const paragraph = expectParagraph(loaded.model.blocks[0]);
+		expect(paragraph.runs[1]).toMatchObject({ link: { relationshipId: 'rId99' } });
+		paragraph.runs[0]!.text = 'Read ';
+		paragraph.runs[1]!.text = 'the whole plan';
+		const saved = await loaded.save(loaded.model);
+		const xml = (await (await JSZip.loadAsync(saved)).file('word/document.xml')?.async('string'))!;
+		expect(xml).toMatch(
+			/<w:hyperlink r:id="rId99"[^>]*><w:r><w:t>the whole plan<\/w:t><\/w:r><\/w:hyperlink>/,
+		);
+		expect(xml).toContain('Read ');
+	});
+});

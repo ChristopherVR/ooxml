@@ -12,6 +12,7 @@ export function marksForRun(run: TextRun, schema: Schema): Mark[] {
 				href: run.link.href ?? null,
 				anchor: run.link.anchor ?? null,
 				tooltip: run.link.tooltip ?? null,
+				relationshipId: run.link.relationshipId ?? null,
 			}),
 		);
 	if (run.bold) marks.push(expectDefined(schema.marks.bold, 'bold mark').create());

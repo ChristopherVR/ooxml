@@ -31,6 +31,7 @@ export function resolveHyperlink(
 	if (relId) {
 		const rel = rels.get(relId);
 		if (rel && rel.mode === 'External') info.href = rel.target;
+		else info.relationshipId = relId;
 	}
 	const anchor = getW(element, 'anchor');
 	if (anchor) info.anchor = anchor;

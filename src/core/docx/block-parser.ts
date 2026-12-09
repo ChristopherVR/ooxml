@@ -190,7 +190,9 @@ function parseParagraph(node: XmlElement, id: string, fields?: FieldResultMetada
 	const resolveInlineLink = (hyperlink: XmlElement) => {
 		if (!activeContext) return undefined;
 		const link = resolveHyperlink(hyperlink, activeContext.rels);
-		return link.href !== undefined || link.anchor !== undefined ? link : undefined;
+		return link.href !== undefined || link.anchor !== undefined || link.relationshipId !== undefined
+			? link
+			: undefined;
 	};
 	const attachBidiControl = (element: XmlElement, runs: TextRun[]): TextRun[] => {
 		const isDir = named(element, 'dir');
