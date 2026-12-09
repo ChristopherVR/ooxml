@@ -73,6 +73,7 @@ import {
 	runsWithEmbeddedFallback,
 	runsWithGlyphFallback,
 	runInWordFace,
+	runsWithWordSymbolFallback,
 } from './glyph-fallback';
 import { automaticTextColor } from '../../color/contrast';
 import { wordHighlightColors } from '../highlight';
@@ -934,9 +935,9 @@ export function adaptDocumentModel(
 	/** `run` split by the face that draws each of its characters. */
 	function glyphRuns(run: LayoutRun): LayoutRun[] {
 		const face = runInWordFace(withFontFallback(run), embeddedFamilies);
-		return runsWithEmbeddedFallback(face, embedded).flatMap((item) =>
-			runsWithGlyphFallback(item, options.fontForGrapheme),
-		);
+		return runsWithEmbeddedFallback(face, embedded)
+			.flatMap((item) => runsWithWordSymbolFallback(item, embedded))
+			.flatMap((item) => runsWithGlyphFallback(item, options.fontForGrapheme));
 	}
 	function adaptParagraph(
 		paragraph: Paragraph,
