@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseTrueType } from '../../text/index';
 import { pairKerning } from '../../text/truetype/kerning';
 import { parseFontTable } from '../font-table';
+import { cssFontStack } from '../layout/fonts';
 import { DocxPdfFontFiles } from './font-files';
 import { createEstimatedMeasurer, createFontFileMeasurer } from './font-measurer';
 
@@ -131,6 +132,28 @@ describe('createFontFileMeasurer', () => {
 			{ family: 'MS Mincho', data },
 		]);
 		expect(withRequested.files.match(family)).toEqual({ family: 'MS Mincho', source: 'supplied' });
+	});
+
+	it('draws a Latin semicolon family name as one name, like Word (2454)', () => {
+		// Word 16 (R-police-pv): LibreOffice's "Univers;Arial" is a font Word neither has nor knows,
+		// even with Univers and Arial at hand; only a first name Word aliases is honoured.
+		const data = font('LiberationSerif-Regular');
+		const files = new DocxPdfFontFiles(
+			['Univers', 'Arial', 'Tahoma', 'Caladea', 'Times New Roman', 'Segoe UI'].map((family) => ({
+				family,
+				data,
+			})),
+		);
+		const substitute = (family: string) => ({ family, source: 'substitute' });
+		expect(files.match('Univers;Arial')).toEqual(substitute('Caladea'));
+		expect(files.match('Tahoma;Arial')).toEqual(substitute('Caladea'));
+		expect(files.match('Helvetica;Arial')).toEqual(substitute('Arial'));
+		expect(files.match('Liberation Sans;Arial')).toEqual(substitute('Arial'));
+		expect(files.match('CG Times;Times New Roman')).toEqual(substitute('Times New Roman'));
+		expect(files.match('Lucida Grande;Arial')).toEqual(substitute('Segoe UI'));
+		expect(files.match('Univers')).toEqual({ family: 'Univers', source: 'supplied' });
+		expect(cssFontStack('Univers;Arial')).toContain('"Cambria", "Caladea"');
+		expect(cssFontStack('Lucida Grande;Arial')).toContain('"Segoe UI"');
 	});
 
 	it('keeps Word’s line height and baseline when a legacy East Asian glyph uses a substitute', () => {
