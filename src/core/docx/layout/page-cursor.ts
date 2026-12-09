@@ -234,6 +234,13 @@ export class PageCursor {
 			? Math.min(height, this.balance.heightPx)
 			: height;
 	}
+	/**
+	 * Notes print below this column's body. A paragraph's space after may run past the bottom margin,
+	 * but not into the separator above the notes (R-apres-sur-notes).
+	 */
+	get notesBelowBody(): boolean {
+		return this.footnotes.reserved(this.page, this.noteColumnIndex) > 0 || this.pendingHeightPx() > 0;
+	}
 	/** Only physical column bottoms permit space below the final baseline to run past the limit. */
 	get allowsLineSpacingOverhang(): boolean {
 		return (

@@ -306,9 +306,15 @@ export function placeParagraph(
 				line.extraBelowPx && !insetBottom && lineHeight(line, i) && cursor.allowsLineSpacingOverhang
 					? line.extraBelowPx
 					: 0;
+			// Above a note area the final space after must fit too; only the bottom margin takes it.
+			const afterAboveNotes =
+				i === layout.lines.length - 1 && spacingAfterPx > 0 && cursor.notesBelowBody
+					? spacingAfterPx
+					: 0;
 			// A final line may need its spacing after for either constraint; count it once.
 			const fitSpaceAfter =
 				spaceAboveNotes ||
+				afterAboveNotes ||
 				(placement.spacingAfterBesideWrapAtBottom && line.besideWrap ? finalSpaceAfter : 0);
 			const pastBottom =
 				cumulative + height + insetTop + insetBottom + fitSpaceAfter - overhang > budget + 1e-6;
