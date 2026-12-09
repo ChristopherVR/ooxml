@@ -14,6 +14,8 @@ export interface TabPlacement {
 	flush?: true;
 	/** An aligned custom stop whose width a legacy line may omit when aligning. */
 	forgetAlignment?: true;
+	/** A right stop in the right indent: where the text after it may end (see `placeTab`). */
+	reachPx?: number;
 }
 
 /**
@@ -23,6 +25,10 @@ export interface TabPlacement {
  * next tab or line end, used by right, center and decimal stops; `beforeDecimalPx` is the part
  * of it before the first decimal separator. A right stop past `rightEdgePx` (the line's right
  * limit) acts as if it were at that edge: Word ends the text there rather than wrapping it.
+ * `reachEdgePx` (the right margin, when the right indent stops short of it) lets a right stop
+ * in the right indent keep its place, as Word's table of contents styles rely on (a right
+ * indent of 360 twips, page numbers on a stop at the margin; M-106): `reachPx` then tells the
+ * caller how far the text after the tab may run.
  */
 export function placeTab(
 	positionPx: number,
@@ -33,14 +39,14 @@ export function placeTab(
 	defaultStopPx = DEFAULT_TAB_STOP_PX,
 	rightEdgePx = Infinity,
 	options?: { listSuffix?: boolean; forgetLastAlignment?: true },
+	reachEdgePx = rightEdgePx,
 ): TabPlacement {
 	const { custom, hangingFirst } = nextStop(positionPx, stops, hangingStopPx, options?.listSuffix);
 	if (custom && !hangingFirst) {
 		const rightAligned = custom.align === 'right' || custom.align === 'end';
+		const edgePx = Math.max(rightEdgePx, reachEdgePx);
 		const stopPx =
-			rightAligned && custom.posPx > rightEdgePx && positionPx < rightEdgePx
-				? rightEdgePx
-				: custom.posPx;
+			rightAligned && custom.posPx > edgePx && positionPx < edgePx ? edgePx : custom.posPx;
 		let shift = rightAligned ? followingPx : 0;
 		let end = stopPx;
 		if (custom.align === 'center') end += shift = followingPx / 2;
@@ -48,15 +54,18 @@ export function placeTab(
 		// Centre or decimal text that would end past the line's right limit is moved left to end
 		// at it, as Word does, when it still clears the text before the tab. Text that cannot fit
 		// even moved fills the line from the tab word by word, moving left as it grows (#442).
-		if (shift > 0 && end > rightEdgePx && positionPx + followingPx > rightEdgePx)
+		// A right stop in the right indent lets its text run to the stop.
+		const limitPx = rightAligned ? edgePx : rightEdgePx;
+		if (shift > 0 && end > limitPx && positionPx + followingPx > limitPx)
 			return { widthPx: 0, flush: true };
-		const lead = shift > 0 && end > rightEdgePx ? end - rightEdgePx : 0;
+		const lead = shift > 0 && end > limitPx ? end - limitPx : 0;
 		const distance = stopPx - lead - positionPx;
 		return {
 			widthPx: Math.max(0, distance - shift),
 			...(shift > 0 && distance >= shift ? { endPx: end - lead } : {}),
 			...(options?.forgetLastAlignment && shift > 0 ? { forgetAlignment: true } : {}),
 			...(custom.leader && custom.leader !== 'none' ? { leader: custom.leader } : {}),
+			...(rightAligned && stopPx > rightEdgePx && stopPx <= edgePx ? { reachPx: stopPx } : {}),
 		};
 	}
 	if (hangingFirst && hangingStopPx !== undefined)

@@ -989,7 +989,10 @@ function measureParagraph(
 							...(paragraph.forgetLastTabAlignment ? { forgetLastAlignment: true } : {}),
 						}
 					: undefined,
+				contentWidthPx - Math.max(0, boxFor(lines.length).rightInsetPx),
 			);
+			if (tab.reachPx !== undefined)
+				marginReachPx = Math.max(marginReachPx, tab.reachPx - lineStart(lines.length));
 			alignedEndPx = tab.endPx;
 			followsAlignedTab = lineHasAlignedTab;
 			if (tab.endPx !== undefined) lineHasAlignedTab = true;
