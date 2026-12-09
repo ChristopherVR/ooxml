@@ -143,12 +143,14 @@ export function noteNumberingPlugin(): Plugin {
 			state.doc.descendants((node, pos) => {
 				if (node.type !== schema.nodes.noteReference) return true;
 				if (typeof node.attrs.customMark === 'string') return false;
+				// The number and label are set as attributes, so the reference is not replaced: a
+				// bookmark around it (a cross-reference's `_Ref` target) stays in place.
 				const kind = node.attrs.kind as NoteKind;
 				const number = (counters[kind] ?? 0) + 1;
 				counters[kind] = number;
 				const label = formatNoteNumber(number, formats[kind]);
-				if (node.attrs.number !== number || node.attrs.label !== label)
-					tr.setNodeMarkup(pos, undefined, { ...node.attrs, number, label });
+				if (node.attrs.number !== number) tr.setNodeAttribute(pos, 'number', number);
+				if (node.attrs.label !== label) tr.setNodeAttribute(pos, 'label', label);
 				return false;
 			});
 			return tr.docChanged ? tr.setMeta(DERIVED_TRANSACTION_META, true) : null;
