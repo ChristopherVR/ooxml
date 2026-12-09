@@ -232,6 +232,28 @@ export function placeTable(
 				height + row.heightPx - (index + 1 < rows.length ? (row.borderBottomPx ?? 0) : 0),
 			0,
 		);
+	// One anchored to the text keeps its w:tblpY below the anchor paragraph, and moves with that
+	// paragraph to the next page when its first row cannot start on this one below the offset
+	// (M-115 p. 3: w:tblpY 238 twips, a full-width table that cannot fit under the last line of
+	// page 2; Word starts it 11.9 pt below the body top of page 3, and the text after it follows).
+	if (
+		table.floating &&
+		table.floating.relativeFromV === 'paragraph' &&
+		!table.floating.alignV &&
+		table.floating.offsetYPx > 0 &&
+		table.rows[0]
+	) {
+		const offset = table.floating.offsetYPx;
+		const first = table.rows[0];
+		const firstLayout = layoutRow(first, cursor.columnWidthPx, measurer, note);
+		const minimum =
+			first.heightRule === 'exact'
+				? firstLayout.heightPx
+				: Math.min(rowStartHeight(first, firstLayout), firstLayout.heightPx);
+		if (!cursor.atColumnTop && offset + minimum > cursor.remainingHeightPx() + 1e-6)
+			cursor.newPage();
+		cursor.advanceTo(cursor.y + offset);
+	}
 	// An all-header table moves as a group before falling back to ordinary row pagination.
 	if (firstBodyRow === -1 && !cursor.atColumnTop && !table.allHeaderTableStaysInPlace) {
 		const group = table.rows.map((row) => layoutRow(row, cursor.columnWidthPx, measurer, note));
