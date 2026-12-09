@@ -237,21 +237,23 @@ try {
 	await renameInput.fill('new-name.xlsx');
 	await renameSubmit.click();
 	await expect(renameError).toHaveText('Keep the .docx extension.');
-	await page.evaluate(() => {
-		const transaction = IDBDatabase.prototype.transaction;
-		IDBDatabase.prototype.transaction = function (names, mode, ...rest) {
-			if (
-				this.name === 'ooxml-suite-documents' &&
-				mode === 'readwrite' &&
-				Array.isArray(names) &&
-				names.includes('documents')
-			) {
-				IDBDatabase.prototype.transaction = transaction;
-				throw new DOMException('Private diagnostic from rename storage.', 'UnknownError');
-			}
-			return transaction.call(this, names, mode, ...rest);
-		};
-	});
+	const failNextDocumentWrite = () =>
+		page.evaluate(() => {
+			const transaction = IDBDatabase.prototype.transaction;
+			IDBDatabase.prototype.transaction = function (names, mode, ...rest) {
+				if (
+					this.name === 'ooxml-suite-documents' &&
+					mode === 'readwrite' &&
+					Array.isArray(names) &&
+					names.includes('documents')
+				) {
+					IDBDatabase.prototype.transaction = transaction;
+					throw new DOMException('Private diagnostic from document storage.', 'UnknownError');
+				}
+				return transaction.call(this, names, mode, ...rest);
+			};
+		});
+	await failNextDocumentWrite();
 	await renameInput.fill('new-name.docx');
 	await renameSubmit.click();
 	await expect(renameError).toHaveText(
@@ -267,6 +269,34 @@ try {
 	await expect(
 		page.locator('.file-tab [data-open]').filter({ hasText: 'new-name.docx' }),
 	).toBeVisible();
+
+	const renamedTab = page.locator('.file-tab [data-open]').filter({ hasText: 'new-name.docx' });
+	const renamedId = await renamedTab.getAttribute('data-open');
+	const content = page.locator('docx-editor [contenteditable=true]').first();
+	await content.click();
+	await page.keyboard.press('Control+End');
+	await page.keyboard.type(' Retain this unsaved edit.');
+	await failNextDocumentWrite();
+	const saveDocument = async () => {
+		if (await page.locator('#save').isVisible()) await page.locator('#save').click();
+		else {
+			await page.locator('#actions-more').click();
+			await page.getByRole('menuitem', { name: 'Save', exact: true }).click();
+		}
+	};
+	await saveDocument();
+	await expect(page.locator('#workspace-errors li')).toHaveText(
+		'Could not save the file. Your edits are still open. Try saving again or download a copy.',
+	);
+	await expect(content).toContainText('Retain this unsaved edit.');
+	await page.locator('#dismiss-workspace-errors').click();
+	await saveDocument();
+	await expect(page.locator('#status')).toHaveText('Saved to this device');
+	await page.reload();
+	await expect(page.locator('docx-editor [contenteditable=true]').first()).toContainText(
+		'Retain this unsaved edit.',
+	);
+	await expect(page.locator(`.file-tab [data-open="${renamedId}"]`)).toBeVisible();
 
 	await page.locator('#rail [data-home]').click();
 	await page.setViewportSize({ width: 390, height: 844 });

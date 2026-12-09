@@ -139,12 +139,16 @@ export class SuiteSessions {
 				try {
 					await this.store.commit(changes);
 				} catch (error) {
-					if (/changed in another session/u.test(error.message))
+					if (/changed in another session/u.test(error?.message))
 						throw new Error(
 							'This file changed in another tab. Your edits are still open. Download a copy before reopening it.',
 							{ cause: error },
 						);
-					throw error;
+					if (error?.name === 'AbortError') throw error;
+					throw new Error(
+						'Could not save the file. Your edits are still open. Try saving again or download a copy.',
+						{ cause: error },
+					);
 				}
 				s.doc = child;
 				s.saved = version;
