@@ -12,7 +12,7 @@ async function load(runs: string) {
 	const zip = new JSZip();
 	zip.file(
 		'word/document.xml',
-		`<w:document xmlns:w="${WORD_NS}" xmlns:w14="${W14}"><w:body><w:p>${runs}</w:p><w:sectPr/></w:body></w:document>`,
+		`<w:document xmlns:w="${WORD_NS}" xmlns:w14="${W14}" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><w:body><w:p>${runs}</w:p><w:sectPr/></w:body></w:document>`,
 	);
 	const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
 	return { loaded, paragraph: expectParagraph(loaded.model.blocks[0]) };
@@ -78,5 +78,22 @@ describe('unmodelled run properties through run edits', () => {
 		await expect(loaded.save(loaded.model)).rejects.toThrow(
 			/Cannot edit paragraph .*changing run boundaries could drop unsupported run properties/,
 		);
+	});
+
+	it('lets text be typed in a paragraph with an equation beside opaque text (3010 USTO)', async () => {
+		const equation =
+			'<m:oMath><m:r><w:rPr><w:rFonts w:ascii="Cambria Math"/></w:rPr><m:t>x</m:t></m:r></m:oMath>';
+		const { loaded, paragraph } = await load(
+			styled('Shiny', EFFECT) + equation + '<w:r><w:t xml:space="preserve"> after</w:t></w:r>',
+		);
+		const [shiny, ...rest] = paragraph.runs;
+		const { sourceRunPropertiesXml: _source, ...plain } = must(shiny);
+		// Typing after the opaque text makes a run of its own, without the opaque properties.
+		paragraph.runs = [must(shiny), { ...plain, text: ' typed' }, ...rest];
+		const { xml, reopened } = await xmlOf(loaded);
+		expect(xml.match(/<w:effect w:val="shimmer"\/>/g)).toHaveLength(1);
+		expect(xml).toContain('<m:oMath>');
+		expect(reopened.runs.map((run) => run.text).join('')).toContain('Shiny typed');
+		expect(reopened.runs.some((run) => run.equation)).toBe(true);
 	});
 });

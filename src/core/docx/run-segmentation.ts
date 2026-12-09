@@ -49,6 +49,32 @@ function keepsUnmodeledProperties(
 }
 
 /**
+ * Whether every picture or equation of `base` whose run carries properties the model does not
+ * hold is still in the paragraph, unchanged: it is then written from its own source element, as
+ * text typed beside it does not touch it. A paragraph whose runs and source slots cannot be
+ * matched one to one keeps the strict answer (no object at all).
+ */
+function objectsKeepTheirProperties(
+	paragraph: Paragraph,
+	base: Paragraph,
+	slots: readonly InlineSlot[],
+): boolean {
+	const object = (run: TextRun) => Boolean(run.image || run.equation);
+	if (!paragraph.runs.some(object) && !base.runs.some(object)) return true;
+	const elements = slots.flatMap((slot) => (slot.element ? [slot.element] : []));
+	if (elements.length !== base.runs.length) return false;
+	return base.runs.every((run, index) => {
+		if (!object(run) || !runHasUnknownProperties(elements[index]!)) return true;
+		return paragraph.runs.some((next) =>
+			run.image?.partName
+				? samePictureSource(next.image, run.image)
+				: JSON.stringify(next.image ?? null) === JSON.stringify(run.image ?? null) &&
+					JSON.stringify(next.equation ?? null) === JSON.stringify(run.equation ?? null),
+		);
+	});
+}
+
+/**
  * Checks that the edit keeps the run properties the model does not hold, and returns the runs to
  * write on a new run element instead of over the source element at their place: runs without
  * source XML of their own where that element has such properties, once the run boundaries changed
@@ -118,14 +144,16 @@ export function runsToWriteAnew(
 	// then written on a new element, so that it takes none of the element's at its place.
 	const object = (run: TextRun) => Boolean(run.image || run.equation);
 	if (
-		!paragraph.runs.some(object) &&
-		!base.runs.some(object) &&
+		objectsKeepTheirProperties(paragraph, base, slots) &&
 		keepsUnmodeledProperties(base.runs, paragraph.runs)
 	)
 		return new Set(
 			paragraph.runs.flatMap((run, index) => {
 				const element = slots[index]?.element;
-				return !basisOf(run) && element && runHasUnknownProperties(element) ? [index] : [];
+				// A picture or an equation is matched by its source, not rewritten on a new element.
+				return !object(run) && !basisOf(run) && element && runHasUnknownProperties(element)
+					? [index]
+					: [];
 			}),
 		);
 	throw new Error(
