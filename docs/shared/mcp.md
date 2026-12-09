@@ -89,6 +89,9 @@ is a visible diff. See [stability.md](../project/stability.md).
   neighbour's formatting as Word's Enter, or an existing style; returns the new id),
   `docx_delete_paragraph` (refused where the document would break: the last paragraph of a story or
   cell, a section end, a field, bookmark or comment reaching past it, a note reference),
+  `docx_delete_paragraphs` (consecutive blocks from one paragraph to another, tables included, or
+  paragraphs of one cell, their bookmarks moved to the paragraph after them unless `keepBookmarks`
+  is false),
   `docx_split_run` (two runs with the same formatting), `docx_wrap_content_control` (a new rich
   text, plain text, checkbox, list or date control around runs of a paragraph, or a rich text
   control around consecutive body paragraphs, with its tag, title, lock and items),

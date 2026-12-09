@@ -7,7 +7,12 @@ import { loadDocx } from '../docx/parse';
 import { wrapDocxContentControl } from './docx-controls';
 import { setDocxRunFormat } from './docx-format';
 import { insertDocxField, removeDocxField } from './docx-fields';
-import { deleteDocxParagraph, insertDocxParagraph, splitDocxRun } from './docx-paragraphs';
+import {
+	deleteDocxParagraph,
+	deleteDocxParagraphs,
+	insertDocxParagraph,
+	splitDocxRun,
+} from './docx-paragraphs';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -171,6 +176,7 @@ describe('Word run tools in every story', () => {
 			const refused = [
 				insertDocxParagraph(bytes, { paragraphId: id, position: 'after', text: 'More' }),
 				deleteDocxParagraph(bytes, id),
+				deleteDocxParagraphs(bytes, { paragraphId: id }),
 				splitDocxRun(bytes, { paragraphId: id, runIndex: 0, offset: 2 }),
 				setDocxRunFormat(bytes, { paragraphId: id, runIndex: 0, set: { bold: true } }),
 				wrapDocxContentControl(bytes, { level: 'inline', paragraphId: id, firstRunIndex: 0 }),

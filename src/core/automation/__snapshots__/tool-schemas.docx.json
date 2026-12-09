@@ -69,6 +69,35 @@
 		}
 	},
 	{
+		"name": "docx_delete_paragraphs",
+		"kind": "edit",
+		"version": 1,
+		"extensions": [
+			".docx"
+		],
+		"inputSchema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {
+				"paragraphId": {
+					"type": "string",
+					"minLength": 1
+				},
+				"lastParagraphId": {
+					"type": "string",
+					"minLength": 1
+				},
+				"keepBookmarks": {
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"paragraphId"
+			],
+			"additionalProperties": false
+		}
+	},
+	{
 		"name": "docx_export_pdf",
 		"kind": "export",
 		"version": 1,

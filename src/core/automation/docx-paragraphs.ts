@@ -1,8 +1,15 @@
+import { documentParagraphs } from '../docx/cell-blocks';
 import { paragraphStyleId, styleCatalogsOf } from '../docx/edit-styles';
 import type { Block, DocumentModel, Paragraph, TextRun } from '../docx/model';
 import { withFieldCodeFormatting } from '../docx/field-result-spans';
 import { paragraphMarkRun } from '../docx/paragraph-mark';
 import { loadDocx } from '../docx/parse';
+import {
+	paragraphAnchors,
+	paragraphTextLength,
+	withWholeParagraphRanges,
+	type TextAnchor,
+} from '../docx/text-anchors';
 import { docxBodyParagraphs } from './docx';
 
 /** Headless Word paragraph and run structure edits, shared by MCP and other adapters. */
@@ -149,37 +156,109 @@ function crossesField(runs: readonly TextRun[]): boolean {
  * comment) or a note reference stay, with an error saying why.
  */
 export async function deleteDocxParagraph(bytes: Uint8Array, paragraphId: string) {
+	const { bytes: saved, warnings } = await deleteDocxParagraphs(bytes, {
+		paragraphId,
+		keepBookmarks: false,
+	});
+	return { bytes: saved, warnings };
+}
+
+export interface DocxParagraphsDeletion {
+	paragraphId: string;
+	/** The last paragraph deleted (inclusive), in the same story or cell; by default the first. */
+	lastParagraphId?: string | undefined;
+	/**
+	 * Move the bookmarks of what is deleted to the paragraph after it (the default), at its start,
+	 * instead of deleting them: a bookmark the deletion cuts then keeps its other edge.
+	 */
+	keepBookmarks?: boolean | undefined;
+}
+
+/** A paragraph's bookmark edges, a bookmark it names without placing it covering it whole. */
+const bookmarkEdges = (paragraph: Paragraph): TextAnchor[] =>
+	withWholeParagraphRanges(
+		paragraph.bookmarkAnchors?.anchors ?? [],
+		paragraph.bookmarks ?? [],
+		paragraphTextLength(paragraph.runs),
+	);
+
+/**
+ * Deletes consecutive blocks of the body, tables included, or consecutive paragraphs of a table
+ * cell: from the paragraph `paragraphId` to `lastParagraphId`. What would leave the document
+ * broken or lose something silently is refused with the reason: the end of the story or cell, a
+ * section end, a field or comment crossing the edge, a note reference. Bookmarks move to the
+ * paragraph after the deletion (to the end of the one before it at the end of a story), unless
+ * `keepBookmarks` is false: they then go, and a bookmark the deletion would cut is refused.
+ */
+export async function deleteDocxParagraphs(bytes: Uint8Array, deletion: DocxParagraphsDeletion) {
+	const { paragraphId, lastParagraphId = paragraphId, keepBookmarks = true } = deletion;
 	const loaded = await loadDocx(bytes);
 	const { model } = loaded;
 	refuseTracked(model);
-	const { list, index } = placeOf(model, paragraphId);
-	const paragraph = list[index] as Paragraph;
-	const rest = list.filter((block) => block !== paragraph);
+	const start = placeOf(model, paragraphId);
+	const end = placeOf(model, lastParagraphId);
+	if (start.list !== end.list || end.index < start.index)
+		throw new Error(
+			'The last paragraph must be in the same story or cell as the first, at or after it',
+		);
+	const { list } = start;
+	const removed = list.slice(start.index, end.index + 1);
+	const rest = [...list.slice(0, start.index), ...list.slice(end.index + 1)];
+	const paragraphs = documentParagraphs(removed);
+	const runs = paragraphs.flatMap((paragraph) => paragraph.runs);
+	const ids = new Set(paragraphs.map((paragraph) => paragraph.id));
 	// The last section is the body's own, which no paragraph ends.
 	const endsSection = model.sections
 		?.slice(0, -1)
-		.some((section) => section.endsAtBlockId === paragraphId);
+		.some((section) => section.endsAtBlockId !== undefined && ids.has(section.endsAtBlockId));
+	const edges = paragraphs.flatMap(bookmarkEdges);
+	const count = new Map<string, number>();
+	for (const edge of edges) count.set(edge.name, (count.get(edge.name) ?? 0) + 1);
+	const cut = [...count.values()].some((edgesIn) => edgesIn === 1);
+	const one = removed.length === 1;
 	const why = (
 		[
 			[rest.at(-1)?.type !== 'paragraph', 'a story or cell must still end with a paragraph'],
-			[endsSection, 'it ends a section'],
-			[crossesField(paragraph.runs), 'a field crosses its edge'],
-			[paragraph.runs.some((run) => run.commentIds?.length), 'it holds a comment range'],
-			[paragraph.runs.some((run) => run.noteReference), 'it holds a footnote or endnote reference'],
-			[halfBookmark(paragraph), 'a bookmark crosses its edge'],
+			[endsSection, one ? 'it ends a section' : 'one of them ends a section'],
+			[crossesField(runs), `a field crosses ${one ? 'its' : 'their'} edge`],
+			[
+				runs.some((run) => run.commentIds?.length),
+				`${one ? 'it holds' : 'they hold'} a comment range`,
+			],
+			[
+				runs.some((run) => run.noteReference),
+				`${one ? 'it holds' : 'they hold'} a footnote or endnote reference`,
+			],
+			[!keepBookmarks && cut, `a bookmark crosses ${one ? 'its' : 'their'} edge`],
 		] as const
 	).find(([hit]) => hit)?.[1];
-	if (why) throw new Error(`This paragraph cannot be deleted: ${why}`);
-	list.splice(index, 1);
-	return { bytes: await loaded.save(), warnings: model.warnings };
-}
-
-/** Whether a bookmark has only one of its edges in the paragraph. */
-function halfBookmark(paragraph: Paragraph): boolean {
-	const edges = new Map<string, number>();
-	for (const anchor of paragraph.bookmarkAnchors?.anchors ?? [])
-		edges.set(anchor.name, (edges.get(anchor.name) ?? 0) + 1);
-	return [...edges.values()].some((count) => count === 1);
+	if (why)
+		throw new Error(`${one ? 'This paragraph' : 'These paragraphs'} cannot be deleted: ${why}`);
+	const moved = keepBookmarks ? [...new Set(edges.map((edge) => edge.name))] : [];
+	if (moved.length) {
+		const after = list[end.index + 1];
+		const before = list[start.index - 1];
+		const [target, offset] =
+			after?.type === 'paragraph'
+				? [after, 0]
+				: before?.type === 'paragraph'
+					? [before, paragraphTextLength(before.runs)]
+					: [documentParagraphs(after ? [after] : [])[0]!, 0];
+		const placed = edges.map(({ name, edge }): TextAnchor => ({ name, edge, offset }));
+		target.bookmarkAnchors = paragraphAnchors(target.runs, [
+			...(target.bookmarkAnchors?.anchors ?? []),
+			...placed,
+		]);
+		const starts = placed.filter((edge) => edge.edge === 'start').map((edge) => edge.name);
+		if (starts.length) target.bookmarks = [...(target.bookmarks ?? []), ...starts];
+	}
+	list.splice(start.index, removed.length);
+	return {
+		bytes: await loaded.save(),
+		deleted: removed.length,
+		movedBookmarks: moved,
+		warnings: model.warnings,
+	};
 }
 
 export interface DocxRunSplit {

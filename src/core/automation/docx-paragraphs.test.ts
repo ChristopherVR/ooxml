@@ -4,7 +4,12 @@ import { createDocument, type Paragraph, type Table } from '../docx/model';
 import { loadDocx } from '../docx/parse';
 import { saveDocx } from '../docx/save';
 import { WORD_NS } from '../docx/xml';
-import { deleteDocxParagraph, insertDocxParagraph, splitDocxRun } from './docx-paragraphs';
+import {
+	deleteDocxParagraph,
+	deleteDocxParagraphs,
+	insertDocxParagraph,
+	splitDocxRun,
+} from './docx-paragraphs';
 import { findAutomationTool } from './tools/index';
 
 const SECTION = '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>';
@@ -141,6 +146,118 @@ describe('deleting a paragraph', () => {
 		);
 		await expect(deleteDocxParagraph(marked, 'p0')).rejects.toThrow('a bookmark crosses');
 		await expect(deleteDocxParagraph(input, 'missing')).rejects.toThrow('does not exist');
+	});
+});
+
+describe('deleting several paragraphs', () => {
+	const TABLE = (text: string, marks = '') =>
+		`<w:tbl><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p>${marks}<w:r><w:t>${text}</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`;
+	const p = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
+
+	/** The text and bookmark markers of the body in order, an end named by its bookmark. */
+	async function marks(bytes: Uint8Array) {
+		const xml = await documentXml(bytes);
+		const names = new Map(
+			[...xml.matchAll(/<w:bookmarkStart w:id="(\d+)" w:name="(\w+)"\/>/gu)].map(([, id, name]) => [
+				id,
+				name,
+			]),
+		);
+		return [
+			...xml.matchAll(
+				/<w:bookmarkStart w:id="\d+" w:name="(\w+)"\/>|<w:bookmarkEnd w:id="(\d+)"\/>|<w:t>(\w+)<\/w:t>/gu,
+			),
+		].map(([, start, end, text]) => text ?? (start ? `Start:${start}` : `End:${names.get(end!)}`));
+	}
+
+	it('deletes paragraphs and the tables between them, keeping the rest', async () => {
+		const input = await docx(p('A') + p('B') + TABLE('Cell') + p('C') + p('D'));
+		const { bytes, deleted, movedBookmarks } = await deleteDocxParagraphs(input, {
+			paragraphId: 'p1',
+			lastParagraphId: 'p3',
+		});
+		expect(deleted).toBe(3);
+		expect(movedBookmarks).toEqual([]);
+		expect(await texts(bytes)).toEqual(['A', 'D']);
+	});
+
+	it('moves the bookmarks of what it deletes to the next paragraph, or deletes them', async () => {
+		const input = await docx(
+			'<w:p><w:bookmarkStart w:id="0" w:name="Cut"/><w:r><w:t>One</w:t></w:r></w:p>' +
+				'<w:p><w:r><w:t>Two</w:t></w:r><w:bookmarkEnd w:id="0"/><w:bookmarkStart w:id="1" w:name="Inside"/><w:r><w:t>Three</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>' +
+				TABLE('Cell', '<w:bookmarkStart w:id="2" w:name="Cell"/>').replace(
+					'</w:t></w:r>',
+					'</w:t></w:r><w:bookmarkEnd w:id="2"/>',
+				) +
+				p('Four') +
+				p('Five'),
+		);
+		// After Two and Three comes a table: the bookmarks go to the end of One.
+		const kept = await deleteDocxParagraphs(input, { paragraphId: 'p1' });
+		expect(kept.movedBookmarks).toEqual(['Cut', 'Inside']);
+		expect(await marks(kept.bytes)).toEqual([
+			'Start:Cut',
+			'One',
+			'End:Cut',
+			'Start:Inside',
+			'End:Inside',
+			'Start:Cell',
+			'Cell',
+			'End:Cell',
+			'Four',
+			'Five',
+		]);
+		const span = await deleteDocxParagraphs(input, { paragraphId: 'p1', lastParagraphId: 'p3' });
+		expect(span.movedBookmarks).toEqual(['Cut', 'Inside', 'Cell']);
+		expect(await marks(span.bytes)).toEqual([
+			'Start:Cut',
+			'One',
+			'End:Cut',
+			'Start:Inside',
+			'Start:Cell',
+			'End:Inside',
+			'End:Cell',
+			'Five',
+		]);
+		await expect(
+			deleteDocxParagraphs(input, { paragraphId: 'p1', keepBookmarks: false }),
+		).rejects.toThrow('a bookmark crosses its edge');
+		const gone = await deleteDocxParagraphs(input, {
+			paragraphId: 'p0',
+			lastParagraphId: 'p1',
+			keepBookmarks: false,
+		});
+		expect(gone.movedBookmarks).toEqual([]);
+		expect(await marks(gone.bytes)).toEqual(['Start:Cell', 'Cell', 'End:Cell', 'Four', 'Five']);
+	});
+
+	it('refuses what would break the document', async () => {
+		const input = await docx(BODY);
+		await expect(
+			deleteDocxParagraphs(input, { paragraphId: 'p1', lastParagraphId: 'p3' }),
+		).rejects.toThrow('one of them ends a section');
+		await expect(
+			deleteDocxParagraphs(input, { paragraphId: 'p1', lastParagraphId: 'p0' }),
+		).rejects.toThrow('at or after it');
+		const table = (await blocks(input))[2] as Table;
+		await expect(
+			deleteDocxParagraphs(input, {
+				paragraphId: 'p1',
+				lastParagraphId: table.rows[0]![0]!.paragraphs[0]!.id,
+			}),
+		).rejects.toThrow('same story or cell');
+		await expect(
+			deleteDocxParagraphs(input, { paragraphId: table.rows[0]![0]!.paragraphs[0]!.id }),
+		).rejects.toThrow('must still end with a paragraph');
+		const field = await docx(
+			'<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> TOC </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>One</w:t></w:r></w:p><w:p><w:r><w:t>Two</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p><w:p/>',
+		);
+		await expect(deleteDocxParagraphs(field, { paragraphId: 'p1' })).rejects.toThrow(
+			'a field crosses its edge',
+		);
+		// Both paragraphs of the field go together.
+		const both = await deleteDocxParagraphs(field, { paragraphId: 'p0', lastParagraphId: 'p1' });
+		expect(await documentXml(both.bytes)).not.toContain('fldChar');
 	});
 });
 
