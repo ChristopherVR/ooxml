@@ -308,6 +308,28 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		}
 	});
 
+	it('keeps the bytes of the markup around a typed paragraph and of the final section', async () => {
+		// 138: a source not written by Word (`<w:spacing />`, `<w:cols ...></w:cols>`) had its
+		// final section properties and the markup beside the typed paragraph serialised again.
+		const between = `<w:bookmarkStart w:id='30' w:name='Odd' /><w:bookmarkEnd w:id='30' />`;
+		const section = `<w:sectPr w:rsidR='00A1B2C3' ><w:pgSz w:w='12240' w:h='15840' /><w:pgMar w:top='1440' w:right='1440' w:bottom='1440' w:left='1440' w:header='720' w:footer='720' w:gutter='0' /><w:cols w:space='720' ></w:cols></w:sectPr>`;
+		const odd = DOCUMENT.replace(
+			paragraph(run('Last paragraph')),
+			`${between}${paragraph(run('Last paragraph'))}${between.replaceAll('30', '31').replace('Odd', 'Odder')}`,
+		).replace('<w:sectPr w:rsidR="00A1B2C3"><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>', section);
+		const before = bodySplicing.spliced;
+		const { spliced, full } = await bothWays(await fixture(odd), [
+			EDITS['types into the last paragraph']!,
+		]);
+		expect(bodySplicing.spliced).toBe(before + 1);
+		expect(canonical(spliced['word/document.xml']!)).toBe(canonical(full['word/document.xml']!));
+		const xml = spliced['word/document.xml']!;
+		expect(xml).toContain('Last paragraphX');
+		expect(xml).toContain(section);
+		expect(xml).toContain(between);
+		expect(xml).toContain(between.replaceAll('30', '31').replace('Odd', 'Odder'));
+	});
+
 	it('takes the full path when an edit changes the block control itself', async () => {
 		const withControl = DOCUMENT.replace(
 			'<w:proofErr w:type="spellStart"/>',
