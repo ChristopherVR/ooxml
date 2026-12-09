@@ -164,9 +164,11 @@ export const ENGINEERING_FUNCTIONS: FunctionSpec[] = [
 		1,
 		1,
 		(args) => {
-			const text = str(args[0]).trim().toUpperCase();
+			const text = str(args[0]).trim();
+			// Excel accepts at most 255 characters, giving a maximum result of 255,000.
+			if (text.length > 255) fail(ERR.VALUE);
 			const negative = text.startsWith('-');
-			const body = negative ? text.slice(1) : text;
+			const body = (negative ? text.slice(1) : text).toUpperCase();
 			if (!/^[MDCLXVI]*$/.test(body)) fail(ERR.VALUE);
 			const value: Record<string, number> = { M: 1000, D: 500, C: 100, L: 50, X: 10, V: 5, I: 1 };
 			let total = 0;
