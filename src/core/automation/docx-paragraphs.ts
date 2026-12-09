@@ -3,7 +3,7 @@ import type { Block, DocumentModel, Paragraph, TextRun } from '../docx/model';
 import { withFieldCodeFormatting } from '../docx/field-result-spans';
 import { paragraphMarkRun } from '../docx/paragraph-mark';
 import { loadDocx } from '../docx/parse';
-import { docxParagraphs } from './docx';
+import { docxBodyParagraphs } from './docx';
 
 /** Headless Word paragraph and run structure edits, shared by MCP and other adapters. */
 
@@ -127,9 +127,9 @@ export async function insertDocxParagraph(bytes: Uint8Array, insertion: DocxPara
 		runs: text ? [format] : [],
 	};
 	list.splice(position === 'after' ? index + 1 : index, 0, paragraph);
-	const at = docxParagraphs(model).indexOf(paragraph);
+	const at = docxBodyParagraphs(model).indexOf(paragraph);
 	const saved = await loaded.save();
-	const id = docxParagraphs((await loadDocx(saved)).model)[at]?.id;
+	const id = docxBodyParagraphs((await loadDocx(saved)).model)[at]?.id;
 	return { bytes: saved, id, warnings: model.warnings };
 }
 
@@ -196,7 +196,7 @@ export interface DocxRunSplit {
 export async function splitDocxRun(bytes: Uint8Array, split: DocxRunSplit) {
 	const { paragraphId, runIndex, offset } = split;
 	const loaded = await loadDocx(bytes);
-	const paragraph = docxParagraphs(loaded.model).find((item) => item.id === paragraphId);
+	const paragraph = docxBodyParagraphs(loaded.model).find((item) => item.id === paragraphId);
 	const run = paragraph?.runs[runIndex];
 	if (!paragraph || !run) throw new Error('Paragraph or run does not exist');
 	if (

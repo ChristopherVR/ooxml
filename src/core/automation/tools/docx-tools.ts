@@ -38,7 +38,8 @@ const listItems = z
 export const docxTools: readonly AutomationTool[] = [
 	readTool({
 		name: 'docx_inspect',
-		description: 'Inspect Word blocks, stable paragraph ids, runs, properties and warnings.',
+		description:
+			'Inspect Word blocks (tables, nested tables and text boxes included), headers, footers, footnotes and endnotes: stable paragraph ids, runs, properties and warnings.',
 		format,
 		extensions,
 		input: {},
@@ -64,7 +65,7 @@ export const docxTools: readonly AutomationTool[] = [
 	editTool({
 		name: 'docx_set_run_text',
 		description:
-			'Set one ordinary text run, preserving its formatting. Fields, images, equations and revisions are rejected.',
+			'Set one ordinary text run, preserving its formatting. The paragraph id may be one of the body, a table cell, a header, footer, footnote, endnote or text box. Fields, images, equations and revisions are rejected.',
 		format,
 		extensions,
 		input: { paragraphId: id, runIndex: index, text: longText },

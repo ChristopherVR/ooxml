@@ -6,7 +6,7 @@ import {
 import { chainOf } from '../docx/content-controls/chains';
 import type { Block, Paragraph, TextRun } from '../docx/model';
 import { loadDocx } from '../docx/parse';
-import { docxParagraphs } from './docx';
+import { docxBodyParagraphs } from './docx';
 
 /** Headless Word content control authoring (wrap, unwrap, properties), shared by MCP and others. */
 
@@ -109,7 +109,7 @@ export async function wrapDocxContentControl(bytes: Uint8Array, wrap: DocxContro
 	}
 	if (wrap.lastParagraphId !== undefined)
 		throw new Error('An inline control wraps runs of one paragraph: give run indexes');
-	const paragraph = docxParagraphs(model).find((item) => item.id === wrap.paragraphId);
+	const paragraph = docxBodyParagraphs(model).find((item) => item.id === wrap.paragraphId);
 	const first = wrap.firstRunIndex;
 	const last = wrap.lastRunIndex ?? first;
 	if (

@@ -1,7 +1,7 @@
 import type { StHighlightColor } from '../docx/generated/wml-simple-types';
 import type { TextRun } from '../docx/model';
 import { loadDocx } from '../docx/parse';
-import { docxParagraphs } from './docx';
+import { docxBodyParagraphs } from './docx';
 
 /** Headless Word character formatting of runs, shared by MCP and other adapters. */
 
@@ -99,7 +99,7 @@ export async function setDocxRunFormat(bytes: Uint8Array, formatting: DocxRunFor
 	const { model } = loaded;
 	if (model.trackChanges)
 		throw new Error('Track Changes is on in this document: this edit would not be tracked');
-	const paragraph = docxParagraphs(model).find((item) => item.id === paragraphId);
+	const paragraph = docxBodyParagraphs(model).find((item) => item.id === paragraphId);
 	const runs = paragraph?.runs.slice(runIndex, lastRunIndex + 1) ?? [];
 	if (!paragraph || lastRunIndex < runIndex || lastRunIndex >= paragraph.runs.length)
 		throw new Error('Paragraph or runs do not exist');
