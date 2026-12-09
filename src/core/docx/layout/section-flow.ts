@@ -288,6 +288,12 @@ export class SectionFlow {
 		const previous = index > 0 ? this.blocks[index - 1] : undefined;
 		if (index === 0 && !this.section.addParagraphSpacing)
 			return Math.max(0, layout.spacingBeforePx - (this.section.leadingSpacingAfterPx ?? 0));
+		// Contextual spacing compares a paragraph after a table with the last paragraph of its
+		// last cell (Word 16, R-espacement-contextuel-tableau.docx).
+		if (previous?.kind === 'table' && !previous.floating)
+			return suppressesSpacing(block, tableEdgeParagraph(previous, 'last'))
+				? 0
+				: layout.spacingBeforePx;
 		if (previous?.kind !== 'paragraph' || previous.textFrame) return layout.spacingBeforePx;
 		if (suppressesSpacing(block, previous)) return 0;
 		const before =
@@ -314,6 +320,10 @@ export class SectionFlow {
 			const first = cell?.blocks ? cell.blocks[0] : cell?.paragraphs[0];
 			return first?.kind === 'paragraph' && suppressesSpacing(block, first);
 		}
+		// Before a table, contextual spacing compares with the first paragraph of its first cell:
+		// 2462 has no space between an empty Normal paragraph and its table (Word 16).
+		if (block?.kind === 'paragraph' && !block.textFrame && next?.kind === 'table' && !next.floating)
+			return suppressesSpacing(block, tableEdgeParagraph(next, 'first'));
 		return (
 			next?.kind === 'paragraph' &&
 			!next.textFrame &&
@@ -763,4 +773,16 @@ export class SectionFlow {
 		}
 		this.cursor.finishFootnotes();
 	}
+}
+
+/** The first paragraph of a table's first cell, or the last paragraph of its last cell. */
+function tableEdgeParagraph(
+	table: Extract<LayoutBlock, { kind: 'table' }>,
+	edge: 'first' | 'last',
+): LayoutParagraph | undefined {
+	const row = edge === 'first' ? table.rows[0] : table.rows.at(-1);
+	const cell = edge === 'first' ? row?.cells[0] : row?.cells.at(-1);
+	const blocks = cell?.blocks ?? cell?.paragraphs ?? [];
+	const block = edge === 'first' ? blocks[0] : blocks.at(-1);
+	return block?.kind === 'paragraph' ? block : undefined;
 }
