@@ -8,7 +8,8 @@ export interface PictureRibbonState {
 	editable: boolean;
 	translate: (key: string) => string;
 	patch: (id: string, patch: Partial<PptxElement>) => void;
-	altText?: (() => void) | undefined;
+	/** Open and focus the description section of the selected object. */
+	altText?: ((section: 'picture' | 'altText') => void) | undefined;
 	selectionPane?: (() => void) | undefined;
 	loadImage?: ((path: string) => Promise<string | undefined>) | undefined;
 	slides?: readonly PptxSlide[] | undefined;

@@ -206,7 +206,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** Excel draws Picture Style inner shadows, reflections, soft edges and compound
       borders flat in the worksheet (they are saved).
 - [ ] **P1** Picture Format and Shape Format contextual tabs are partial in Word Picture Format (Wrap Text, Crop and Format only; Arrange is shared with Shape Format)
-      and in PowerPoint Shape Format (Arrange and single-shape Height/Width are done; Alt Text and multi-selection resize are open).
+      and in PowerPoint Shape Format (Arrange, single-shape Height/Width and the Alt Text pane launcher are done; multi-selection resize is open).
 - [x] **P1** Shared chart Format pane analysis: several trendlines per series (a section each, Add
       trendline) and custom error-bar sources as values or a range (`chart/edit/error-bar-source.ts`;
       Excel reads its workbook, Word and Visio only cells the chart caches). Stacked groups move

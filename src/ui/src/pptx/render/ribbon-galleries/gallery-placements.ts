@@ -84,6 +84,13 @@ export const CONTEXTUAL_TAB_GROUPS: Record<
 			label: 'Size',
 			galleries: [],
 		},
+		{
+			group: 'shapeFormat.accessibility',
+			contextualStrip: true,
+			labelKey: 'pptx.formatPane.altText',
+			label: 'Alt Text',
+			galleries: [],
+		},
 	],
 	pictureFormat: [
 		{

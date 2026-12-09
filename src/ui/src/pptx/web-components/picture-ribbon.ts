@@ -208,7 +208,7 @@ export function definePptxPictureRibbon(registry: CustomElementRegistry): void {
 			const picture = state?.element;
 			if (!state || !isDirectPicture(picture)) return;
 			if (action === 'altText') {
-				state.altText?.();
+				state.altText?.('picture');
 				return;
 			}
 			if (action === 'selectionPane') {

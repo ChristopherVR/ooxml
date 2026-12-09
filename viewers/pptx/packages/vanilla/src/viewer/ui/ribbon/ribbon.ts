@@ -419,7 +419,7 @@ export function createRibbon(
 				patch: (elementId, patch) =>
 					handlers.edit.applyRibbonGalleryResult({ kind: 'element', elementId, patch }),
 				altText: handlers.nav.requestFormatPane
-					? () => handlers.nav.requestFormatPane?.('picture')
+					? (section) => handlers.nav.requestFormatPane?.(section)
 					: undefined,
 				selectionPane: handlers.nav.openSelectionPane,
 			};

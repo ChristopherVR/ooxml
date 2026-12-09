@@ -1,5 +1,6 @@
 import { html, nothing } from 'lit';
 import { canInteractWithElement } from '../render/element-locks';
+import { shouldShowAccessibilitySection } from '../render/element-non-visual-description';
 import { quarterTurnPatch } from '../render/ribbon-drawing-arrange';
 import { renderShapeSizeControls } from './contextual-shape-size';
 import { renderMediaControls } from './contextual-media-ribbon';
@@ -27,6 +28,19 @@ export function renderContextualControls(context: ContextualControls) {
 		return html`<div class="contextual-fields"
 			>${renderShapeSizeControls(context, fields, element)}</div
 		>`;
+	}
+	if (context.group === 'shapeFormat.accessibility' && element) {
+		const { altText, selectedIds } = context.state;
+		const { command, text, unavailable } = fields;
+		const singleSelection =
+			!selectedIds?.length || (selectedIds.length === 1 && selectedIds[0] === element.id);
+		const reason =
+			altText && singleSelection && shouldShowAccessibilitySection(element)
+				? undefined
+				: unavailable;
+		return html`<div class="contextual-fields">
+			${command('altText', text('pptx.formatPane.altText', 'Alt Text'), () => altText?.('altText'), reason)}
+		</div>`;
 	}
 	const controls =
 		element?.type === 'media'

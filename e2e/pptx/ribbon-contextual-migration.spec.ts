@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 
 import { savePptxViaBackstage } from './save-pptx';
 import { elementsOfType, elementWithText, fixture, loadDeck, selectElement } from './support/deck';
+import { formatSection, openFormatSection } from './support/format-pane';
 import { revealRibbonControl } from './support/ribbon-fold';
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -27,7 +28,8 @@ test('every contextual tab uses shared groups and gallery views', async ({ page 
 					: type === 'smartArt'
 						? elementWithText(page, 'Alpha')
 						: elementsOfType(page, type).first();
-		await selectElement(page, element);
+		if (type === 'shape') await element.click();
+		else await selectElement(page, element);
 		const button = page.locator(`[data-ribbon-contextual-tab="${tab}"]`).first();
 		await expect(button).toBeVisible();
 		await button.click();
@@ -49,7 +51,7 @@ test('every contextual tab uses shared groups and gallery views', async ({ page 
 
 async function shapeSizeFields(page: Page, deck: string) {
 	await loadDeck(page, deck);
-	await selectElement(page, elementWithText(page, 'GALLERY SHAPE'));
+	await elementWithText(page, 'GALLERY SHAPE').click();
 	await page.locator('[data-ribbon-contextual-tab="shapeFormat"]').first().click();
 	// The Size group can fold into a single button on narrower ribbons.
 	const height = page.locator('[data-ribbon-control="shapeFormat.size.height"] input');
@@ -75,4 +77,37 @@ test('Shape Format edits and saves a shape’s exact height and width', async ({
 	const reopened = await shapeSizeFields(await context.newPage(), file);
 	await expect(reopened.height).toHaveValue('120');
 	await expect(reopened.width).toHaveValue('280');
+});
+
+test('Shape Format Alt Text reveals, edits and saves the selected shape description', async ({
+	page,
+}, info) => {
+	const deck = fixture('ribbon-galleries.pptx');
+	await loadDeck(page, deck);
+	await elementWithText(page, 'GALLERY SHAPE').click();
+	await page.locator('[data-ribbon-contextual-tab="shapeFormat"]').first().click();
+	const command = page.locator('[data-ribbon-control="shapeFormat.accessibility.altText"]');
+	await expect(command).toBeAttached();
+	await revealRibbonControl(command);
+	await command.getByRole('button', { name: 'Alt Text' }).click();
+
+	const description = 'Yellow alert: stock is running low.';
+	const section = formatSection(page, 'altText');
+	await expect(section).toHaveAttribute('open', '');
+	await expect(section.locator('summary')).toBeFocused();
+	const field = section.getByPlaceholder('Describe this element for accessibility');
+	await field.fill(description);
+	await field.press('Tab');
+
+	const file = info.outputPath('shape-alt-text.pptx');
+	await (await savePptxViaBackstage(page)).saveAs(file);
+	const context = page.context();
+	await page.close();
+	const reopened = await context.newPage();
+	await loadDeck(reopened, file);
+	await elementWithText(reopened, 'GALLERY SHAPE').click();
+	const reopenedSection = await openFormatSection(reopened, 'altText');
+	await expect(
+		reopenedSection.getByPlaceholder('Describe this element for accessibility'),
+	).toHaveValue(description);
 });

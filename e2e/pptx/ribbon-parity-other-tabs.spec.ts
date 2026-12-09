@@ -213,7 +213,7 @@ const CONTEXTUAL: {
 		label: 'Shape Format',
 		fixture: 'ribbon-galleries.pptx',
 		tab: 'shapeFormat',
-		groups: ['Shape Styles', 'WordArt Styles', 'Arrange'],
+		groups: ['Shape Styles', 'WordArt Styles', 'Arrange', 'Size', 'Alt Text'],
 		pick: (page) => elementWithText(page, 'GALLERY SHAPE'),
 	},
 	{
@@ -257,7 +257,9 @@ for (const entry of CONTEXTUAL) {
 	test(`${entry.label} appears for its object with the expected groups`, async ({ page }) => {
 		await loadDeck(page, fixture(entry.fixture));
 		await expect(page.locator(`[data-ribbon-contextual-tab="${entry.tab}"]`)).toHaveCount(0);
-		await selectElement(page, entry.pick(page));
+		const object = entry.pick(page);
+		if (entry.tab === 'shapeFormat') await object.click();
+		else await selectElement(page, object);
 		const tab = page.locator(`[data-ribbon-contextual-tab="${entry.tab}"]`).first();
 		await expect(tab).toBeVisible();
 		await expect(tab).toContainText(entry.label);

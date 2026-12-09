@@ -130,7 +130,7 @@ export class RibbonContextualSectionComponent {
 				this.loader?.getHandler()?.getImageData(path) ?? Promise.resolve(undefined),
 			updateSlides: (update) => this.editor.applyReplacement(update([...this.editor.slides()])),
 			altText: this.inspector
-				? () => this.inspector?.formatPane.requestFormatPane('picture', { focus: true })
+				? (section) => this.inspector?.formatPane.requestFormatPane(section, { focus: true })
 				: undefined,
 			selectionPane: this.inspector ? () => this.inspector?.togglePanel('selection') : undefined,
 		};

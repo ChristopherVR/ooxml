@@ -169,6 +169,7 @@ export const RIBBON_CATALOG_TAIL_TABS = {
 			},
 		},
 		size: { label: 'Size', controls: { height: 'Height', width: 'Width' } },
+		accessibility: { label: 'Alt Text', controls: { altText: 'Alt Text' } },
 	},
 	pictureFormat: {
 		adjust: {

@@ -434,7 +434,7 @@ export function Toolbar(p: ToolbarProps): React.ReactElement {
 									p.picture && {
 										...p.picture,
 										translate: t,
-										altText: () => formatPane.requestFormatPane('picture', { focus: true }),
+										altText: (section) => formatPane.requestFormatPane(section, { focus: true }),
 										selectionPane: p.onToggleSelectionPane,
 									}
 								}

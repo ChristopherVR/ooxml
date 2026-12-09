@@ -43,7 +43,7 @@
 		patch: (id, patch) => editor.applyElementPatch(id, patch),
 		loadImage: (path) => editor.getHandler()?.getImageData(path) ?? Promise.resolve(undefined),
 		updateSlides: (update) => editor.commitSlides(update(editor.slides)),
-		altText: chromeUi && (() => chromeUi.formatPane.requestFormatPane('picture', { focus: true })),
+		altText: chromeUi && ((section) => chromeUi.formatPane.requestFormatPane(section, { focus: true })),
 		selectionPane: onselectionpane,
 	});
 </script>

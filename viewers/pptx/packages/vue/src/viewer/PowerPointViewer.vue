@@ -87,7 +87,7 @@ import {
 	findTextHighlightsByElement,
 	installSvgIdScope,
 } from 'ooxml-ui/pptx';
-import type { RibbonDisplayMode } from 'ooxml-ui/pptx';
+import type { PictureRibbonState, RibbonDisplayMode } from 'ooxml-ui/pptx';
 import { hasShapeProperties, PptxHandler } from 'pptx-viewer-core';
 import type {
 	PptxElement,
@@ -2230,8 +2230,8 @@ const ribbonProps = computed(() => ({
 			slides.value = update(slides.value);
 			autosave.isDirty.value = true;
 		},
-		altText: () => formatPane.requestFormatPane('picture', { focus: true }),
-	},
+		altText: (section) => formatPane.requestFormatPane(section, { focus: true }),
+	} satisfies Omit<PictureRibbonState, 'translate'>,
 }));
 
 // -- Imperative surface (implements the shared PowerPointViewerAPI) ----

@@ -80,7 +80,7 @@ describe('picture ribbon', () => {
 	it('offers Alt Text for a read-only selection and reports why Picture Layout is disabled', () => {
 		const { state, command } = mount('picture-accessibility', false);
 		command('accessibility.altText').click();
-		expect(state.altText).toHaveBeenCalledOnce();
+		expect(state.altText).toHaveBeenCalledExactlyOnceWith('picture');
 		const layout = mount('picture-styles').command('pictureStyles.layout');
 		expect(layout.disabled).toBe(true);
 		expect(layout.title).toMatch(/from a selection/u);

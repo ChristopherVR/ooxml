@@ -251,3 +251,38 @@ it.each([
 	inputDimension(height, '180');
 	expect(patch).not.toHaveBeenCalled();
 });
+
+it('opens the shape description without editing it and disables ambiguous or read-only selections', async () => {
+	const strip = document.createElement('pptx-ui-contextual-ribbon');
+	const altText = vi.fn();
+	const patch = vi.fn();
+	const element = { id: 'outline', type: 'shape', x: 0, y: 0, width: 160, height: 90 } as const;
+	const state = { element, editable: true, translate: (key: string) => key, altText, patch };
+	strip.group = 'shapeFormat.accessibility';
+	strip.state = { ...state, selectedIds: [] };
+	document.body.append(strip);
+	const button = await vi.waitFor(() => {
+		const command = strip.querySelector(
+			'[data-ribbon-control="shapeFormat.accessibility.altText"]',
+		);
+		const rendered = command?.shadowRoot?.querySelector('button');
+		if (!rendered) throw new Error('Alt Text command not rendered.');
+		return rendered;
+	});
+	expect(button.disabled).toBe(false);
+	button.click();
+	expect(altText).toHaveBeenCalledExactlyOnceWith('altText');
+	expect(patch).not.toHaveBeenCalled();
+
+	for (const override of [
+		{ selectedIds: ['outline', 'second'] },
+		{ selectedIds: ['stale'] },
+		{ editable: false },
+		{ altText: undefined },
+	]) {
+		strip.state = { ...state, ...override };
+		await vi.waitFor(() => expect(button.disabled).toBe(true));
+		button.click();
+	}
+	expect(altText).toHaveBeenCalledTimes(1);
+});
