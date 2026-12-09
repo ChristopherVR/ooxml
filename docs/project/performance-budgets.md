@@ -398,3 +398,20 @@ one section and a personalized header per letter, and no leftover merge fields. 
 report fingerprints both inputs, the output ZIP, and the reopened text and headers. Use
 `--recipients 2 --runs 1` for a smoke test. Compare the same input fingerprints on the same
 runtime and computer. There is no timing gate.
+
+### Office picture compression: Word and PowerPoint
+
+From a clean checkout, run `bun run build` and then `node scripts/perf/bench-picture-compression.mjs`.
+The default is the community newsletter DOCX. Use `--fixture portfolio` for the studio
+portfolio PPTX. The benchmark calls the headless package compressor at 150 ppi with its
+default JPEG quality and without removing crop rectangles. It reports the first call and
+five warm samples separately. Timings include reading the in-memory package, resizing
+and encoding pictures, and saving the new package; not disk I/O, Office rendering or
+output verification.
+
+Each output ZIP must reopen with the expected resized pictures, updated relationships
+and unchanged bytes for every other part except content types. Image inspection checks
+the format and dimensions, not rendered pixel fidelity. The report includes matching
+input and output fingerprints, picture and untouched-part counts, and timing ranges.
+Use `--runs 1` for a smoke test. Compare the same input and compression profile on the
+same runtime and computer. There is no timing gate.
