@@ -163,6 +163,59 @@ for (const action of ['Download', 'Restore']) {
 	});
 }
 
+test('a failed workspace removal is explained in the dialog and can be retried', async ({
+	page,
+}) => {
+	await openDocument(page, 'docx');
+	const tab = page.getByRole('tab', { name: /Accessible report\.docx/u });
+	const openRemoval = async () => {
+		await tab.click({ button: 'right' });
+		await page.getByRole('menuitem', { name: /^Remove from workspace/u }).click();
+	};
+	const dialog = page.getByRole('dialog', { name: 'Remove file' });
+	await openRemoval();
+	await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page.locator('#workspace-error-panel')).toBeHidden();
+	await expect(tab).toBeVisible();
+
+	await openRemoval();
+	await page.evaluate(() => {
+		const transaction = IDBDatabase.prototype.transaction;
+		IDBDatabase.prototype.transaction = function (stores, mode, options) {
+			if (
+				this.name === 'ooxml-suite-documents' &&
+				mode === 'readwrite' &&
+				Array.isArray(stores) &&
+				stores.includes('documents')
+			) {
+				IDBDatabase.prototype.transaction = transaction;
+				throw new DOMException('PRIVATE-REMOVE-STORAGE-DIAGNOSTIC', 'UnknownError');
+			}
+			return transaction.call(this, stores, mode, options);
+		};
+	});
+	const confirm = dialog.getByRole('button', { name: 'Remove from workspace', exact: true });
+	await confirm.click();
+	await expect(dialog.getByRole('alert')).toHaveText(
+		'Office could not remove the file from this workspace. Try Remove from workspace again.',
+	);
+	await expect(page.locator('#workspace-error-panel')).toBeHidden();
+	await expect(page.locator('body')).not.toContainText('PRIVATE-REMOVE-STORAGE-DIAGNOSTIC');
+	await expect(confirm).toBeFocused();
+	await expect(tab).toBeVisible();
+
+	await confirm.click();
+	await expect(dialog).toBeHidden();
+	await expect(tab).toHaveCount(0);
+	const undo = page.getByRole('button', { name: 'Undo removal', exact: true });
+	await undo.click();
+	await expect(undo).toBeHidden();
+	await page.locator('#files [data-open]').filter({ hasText: 'Accessible report.docx' }).click();
+	await expect(page.locator('docx-editor .ProseMirror').first()).toContainText('Annual report');
+	await expect(page.locator('#workspace-error-panel')).toBeHidden();
+});
+
 test('Version history shows a failed download inside the dialog and retries the same version', async ({
 	page,
 }) => {
