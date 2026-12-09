@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { createDocument } from 'ooxml-core/docx';
+import { createDocument, type StyleEdit } from 'ooxml-core/docx';
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { localizedStyleName } from './builtin-style-names';
+import { DocxEditorElement, registerDocxEditor } from './index';
+import { createStyleDialog } from './style-dialog';
 import { createRibbon } from './ribbon';
 import { schema } from './schema';
 import { resetStylePicker, syncStylePicker } from './styles-group';
 
+registerDocxEditor();
 afterEach(() => document.body.replaceChildren());
 
 describe('localized built-in style names', () => {
@@ -56,5 +59,70 @@ describe('localized built-in style names', () => {
 			ribbon.querySelector('.style-tile[data-style-id="Heading1"]')!.getAttribute('aria-label'),
 		).toBe('Heading 1');
 		resetStylePicker(ribbon);
+	});
+});
+
+describe('localized built-in style names in dialogs and Tell me', () => {
+	const selection = {
+		runFormatting: {},
+		paragraphFormatting: {},
+		paragraphId: 'Heading1',
+		characterId: '',
+		tableId: '',
+	};
+	const modifyDialog = (edits: StyleEdit[]) => {
+		const model = createDocument();
+		const dialog = createStyleDialog({
+			model,
+			locale: 'fr',
+			modify: true,
+			selection,
+			submit: (edit) => Boolean(edits.push(edit)),
+		});
+		document.body.append(dialog.element);
+		dialog.open();
+		const root = dialog.element;
+		return {
+			name: root.querySelector<HTMLInputElement>('[data-localearialabel="Style name"]')!,
+			ok: () =>
+				[...root.querySelectorAll('button')].find((button) => button.textContent === 'OK')!.click(),
+		};
+	};
+
+	it('shows a built-in style’s localized name in Modify Style and keeps the stored one', () => {
+		const edits: StyleEdit[] = [];
+		const { name, ok } = modifyDialog(edits);
+		expect(name.value).toBe('Titre 1');
+		ok();
+		expect(edits[0]).toMatchObject({ id: 'Heading1', name: 'heading 1' });
+	});
+
+	it('renames the style when the localized name is changed', () => {
+		const edits: StyleEdit[] = [];
+		const { name, ok } = modifyDialog(edits);
+		name.value = 'Titre principal';
+		ok();
+		expect(edits[0]).toMatchObject({ id: 'Heading1', name: 'Titre principal' });
+	});
+
+	it('finds a built-in style under its localized name in Tell me', async () => {
+		const editor = document.createElement('docx-editor') as DocxEditorElement;
+		editor.locale = 'fr';
+		editor.documentModel = createDocument();
+		document.body.append(editor);
+		const bar = editor.shadowRoot!.querySelector('office-ui-title-bar') as HTMLElement & {
+			updateComplete: Promise<unknown>;
+		};
+		await bar.updateComplete;
+		const inner = bar.shadowRoot ?? bar;
+		const search = inner.querySelector<HTMLElement & { value: string }>('office-ui-search')!;
+		const options = async (text: string) => {
+			search.value = text;
+			search.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+			await bar.updateComplete;
+			return [...inner.querySelectorAll('[role=option]')].map((o) => o.textContent?.trim());
+		};
+		expect(await options('titre 1')).toContain('Titre 1');
+		expect(await options('heading 1')).not.toContain('Heading 1');
 	});
 });

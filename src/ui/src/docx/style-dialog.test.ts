@@ -70,8 +70,9 @@ it('chooses the current style to modify and cancels without submitting', () => {
 	const root = dialog.element;
 	document.body.append(root);
 	dialog.open();
+	// A French Word names the built-in style it modifies "Titre 1".
 	expect(root.querySelector<HTMLInputElement>('[aria-label="Nom du style"]')?.value).toBe(
-		'heading 1',
+		'Titre 1',
 	);
 	expect(root.querySelector<HTMLSelectElement>('[aria-label="Type de style"]')?.disabled).toBe(
 		true,

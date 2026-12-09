@@ -118,16 +118,25 @@ const NAMES: Readonly<Partial<Record<EditorLocale, Names>>> = {
 };
 
 /**
- * The name Word shows for `style` in `locale`: the localized name of a built-in style (one not
- * marked `w:customStyle`), then its aliases; any other style keeps `styleDisplayName`.
+ * The localized name of a built-in style (one not marked `w:customStyle`) in `locale`, without
+ * its aliases; undefined for any other style, or when `locale` has no name for it.
+ */
+export function builtinStyleLabel(
+	style: Pick<StyleMetadata, 'id' | 'name' | 'customStyle'>,
+	locale: EditorLocale,
+): string | undefined {
+	return style.customStyle ? undefined : NAMES[locale]?.[(style.name || style.id).toLowerCase()];
+}
+
+/**
+ * The name Word shows for `style` in `locale`: the localized name of a built-in style, then its
+ * aliases; any other style keeps `styleDisplayName`.
  */
 export function localizedStyleName(
 	style: Pick<StyleMetadata, 'id' | 'name' | 'aliases' | 'customStyle'>,
 	locale: EditorLocale,
 ): string {
-	const localized = style.customStyle
-		? undefined
-		: NAMES[locale]?.[(style.name || style.id).toLowerCase()];
+	const localized = builtinStyleLabel(style, locale);
 	if (!localized) return styleDisplayName(style);
 	return style.aliases ? `${localized},${style.aliases}` : localized;
 }
