@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { parse } from 'yaml';
 
 import {
+	cacheUse,
 	lintActionSecurity,
 	lintWorkflowSecurity,
 	lintWorkflowsSecurity,
@@ -93,6 +94,52 @@ test('a computed checkout in a privileged job that caches is cache poisoning', (
 			),
 		),
 		[],
+	);
+});
+
+test('cache inputs only turn off explicitly guarded steps in a composite', () => {
+	const writeCache = { uses: 'actions/cache/save@0000000000000000000000000000000000000000' };
+	const readCache = { uses: 'actions/cache/restore@0000000000000000000000000000000000000000' };
+	for (const guard of ["inputs.cache == 'true'", "${{ inputs.cache == 'true' }}"]) {
+		const cases = [
+			[[{ ...writeCache, if: guard }], null],
+			[[{ ...writeCache, if: guard }, readCache], 'restore'],
+			[[{ ...readCache, if: guard }, writeCache], 'save'],
+			[[{ ...writeCache, if: "inputs.mode == 'warm'" }], 'save'],
+		];
+		for (const [steps, expected] of cases) {
+			const toggle = { inputs: { cache: { default: 'false' } }, runs: { steps } };
+			const usage = cacheUse({ uses: './toggle' }, '.', () => toggle);
+			assert.equal(usage, expected, JSON.stringify(steps));
+		}
+	}
+});
+
+test('sibling calls to a composite resolve their own cache inputs', () => {
+	const actions = {
+		'./parent': {
+			runs: {
+				steps: [
+					{ uses: './toggle', with: { cache: 'false' } },
+					{ uses: './toggle', with: { cache: 'true' } },
+				],
+			},
+		},
+		'./toggle': {
+			inputs: { cache: { default: 'false' } },
+			runs: {
+				steps: [
+					{
+						if: "inputs.cache == 'true'",
+						uses: 'actions/cache/save@0000000000000000000000000000000000000000',
+					},
+				],
+			},
+		},
+	};
+	assert.equal(
+		cacheUse({ uses: './parent' }, '.', (_, uses) => actions[uses]),
+		'save',
 	);
 });
 

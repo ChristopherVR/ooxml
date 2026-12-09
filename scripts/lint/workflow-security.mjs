@@ -133,6 +133,17 @@ export function computedCheckout(step, env = {}) {
 
 const disabled = (value) => value === false || value === 'false' || value === '';
 
+// A false cache input says nothing about other steps in the composite. Only omit
+// steps whose entire condition is the setup action's explicit opt-in predicate.
+function requiresCacheInput(step) {
+	const condition = typeof step.if === 'string' ? step.if.trim() : '';
+	const body =
+		condition.startsWith('${{') && condition.endsWith('}}')
+			? condition.slice(3, -2).trim()
+			: condition;
+	return /^inputs\.cache\s*==\s*'true'$/u.test(body);
+}
+
 /** How a step uses a cache: 'save' (can write one), 'restore', or null. */
 export function cacheUse(step, root, readAction = readLocalAction, seen = new Set()) {
 	const uses = String(step.uses ?? '');
@@ -146,15 +157,15 @@ export function cacheUse(step, root, readAction = readLocalAction, seen = new Se
 		return action === 'actions/setup-go' && cache === undefined ? 'save' : null;
 	}
 	if (uses.startsWith('./') && !seen.has(uses)) {
-		seen.add(uses);
+		const ancestry = new Set([...seen, uses]);
 		const local = readAction(root, uses);
-		// A local action that declares a `cache` input caches only when it is not turned off.
-		if (local?.inputs?.cache !== undefined) {
-			const cache = step.with?.cache ?? local.inputs.cache.default;
-			if (cache !== undefined && disabled(cache)) return null;
-		}
+		const input = local?.inputs?.cache;
+		const cache = step.with?.cache ?? input?.default;
+		const skipGuardedSteps = input !== undefined && cache !== undefined && disabled(cache);
 		const steps = local?.runs?.steps ?? [];
-		const found = steps.map((inner) => cacheUse(inner, root, readAction, seen));
+		const found = steps
+			.filter((inner) => !skipGuardedSteps || !requiresCacheInput(inner))
+			.map((inner) => cacheUse(inner, root, readAction, ancestry));
 		return found.includes('save') ? 'save' : found.includes('restore') ? 'restore' : null;
 	}
 	return null;
