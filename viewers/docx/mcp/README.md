@@ -47,10 +47,10 @@ The combined [`ooxml-mcp`](https://www.npmjs.com/package/ooxml-mcp) server calls
 
 | Group  | Tool                    | What it does                                                                                                                                     |
 | ------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Read   | `docx_inspect`          | Lists the document's blocks with stable paragraph ids, runs, properties and warnings.                                                            |
+| Read   | `docx_inspect`          | Lists the blocks of the body, headers, footers and notes with stable paragraph ids, runs, properties and warnings.                               |
 | Read   | `docx_list_form_fields` | Lists content controls and legacy form fields with their ids, kinds, values and choices, and any editing restriction.                            |
 | Create | `docx_create`           | Creates a document with one paragraph per string.                                                                                                |
-| Edit   | `docx_set_run_text`     | Sets the text of one ordinary run and keeps its formatting.                                                                                      |
+| Edit   | `docx_set_run_text`     | Sets the text of one ordinary run, in the body, a table, a header, footer, note or text box, and keeps its formatting.                           |
 | Edit   | `docx_suggest_run_text` | Proposes new text for runs as tracked changes (with an optional `author`), which the user accepts or rejects in Word.                            |
 | Edit   | `docx_fill_form_fields` | Fills form fields by id: text, a checkbox, a choice or a `YYYY-MM-DD` date. If any value is refused nothing is written, unless `partial` is set. |
 
