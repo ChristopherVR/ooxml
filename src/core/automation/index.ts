@@ -1,6 +1,7 @@
 export * from './docx';
 export * from './docx-controls';
 export * from './docx-custom-xml';
+export * from './docx-format';
 export * from './docx-forms';
 export * from './docx-paragraphs';
 export * from './xlsx';
