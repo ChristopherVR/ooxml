@@ -208,11 +208,32 @@ describe('security lint rules', () => {
 		);
 	});
 
-	it('checks URL substrings in test-support helpers but not in tests', () => {
+	it('checks URL substrings in tests and test-support helpers, which code scanning reports', () => {
 		const source =
 			"const REL = 'http://schemas.microsoft.com/office/2006/relationships/vbaProject'; export const f = (x: string) => x.includes(REL);";
 		assert.deepEqual(findings(source, 'test-support/case.ts'), ['no-url-substring-check']);
-		assert.deepEqual(findings(source, 'test-support/case.test.ts'), []);
+		assert.deepEqual(findings(source, 'test-support/case.test.ts'), ['no-url-substring-check']);
+		// The alert that put tests in scope: a webhook URL searched for in a test's output.
+		const webhook =
+			"const webhook = 'https://example.invalid/webhooks/test-only'; export const leaked = (out) => !out.includes(webhook);";
+		assert.deepEqual(findings(webhook, 'alerts.test.mjs'), ['no-url-substring-check']);
+	});
+
+	it('checks URL prefixes that stop at the host and host suffixes without a dot', () => {
+		for (const flagged of [
+			"export const f = (x: string) => x.startsWith('https://upload.example');",
+			"export const f = (x: string) => x.startsWith('//cdn.example.com:8080');",
+			"const HOST = 'login.example.com'; export const f = (x: string) => x.endsWith(HOST);",
+		])
+			assert.deepEqual(findings(flagged), ['no-url-substring-check'], flagged);
+		for (const allowed of [
+			"export const f = (x: string) => x.startsWith('https://upload.example/');",
+			"export const f = (x: string) => new URL(x).origin === 'https://upload.example';",
+			"export const f = (x: string) => x.endsWith('.example.com');",
+			"export const f = (x: string) => x.endsWith('report.docx');",
+			"export const f = (x: string) => x.startsWith('http://');",
+		])
+			assert.deepEqual(findings(allowed), [], allowed);
 	});
 
 	it('leaves tests to feed hostile input', () => {
