@@ -10,6 +10,7 @@ import { resetStylePicker } from './paragraph-styles';
 import { secondaryDrawingDecorations, selectOnDrawingMouseDown } from './arrange-selection';
 import { bodyImageNodeViews } from './body-image-node-views';
 import { docxCollaborationStack } from './collaboration-loader';
+import { emit } from './events';
 
 /** Rebuilds the ProseMirror view for the current model (or the detached state kept while unmounted). */
 export function renderDocument(core: EditorCore): void {
@@ -30,6 +31,8 @@ export function renderDocument(core: EditorCore): void {
 				pictureUrl: (partName, contentType) => core.imageMedia.urlFor(partName, contentType),
 				reviewAuthor: () => core.reviewAuthor,
 				highlightEditableRegions: () => core.highlightEditableRegions,
+				atomicFields: () => core.atomicFields,
+				fieldSelect: (field) => emit(core.element, 'field-select', field),
 				reviewDisplayMode: () => core.reviewDisplayMode,
 				reviewMarkup: () => core.reviewMarkup,
 				insertNote: (kind) => core.parts.insertNote(kind, canvas, paper),

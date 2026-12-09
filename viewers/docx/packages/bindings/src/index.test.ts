@@ -108,6 +108,7 @@ describe('shared option keys', () => {
 			'ribbon-customize': undefined,
 			'office-ribbon-add-in': undefined,
 			'collaboration-change': undefined,
+			'field-select': undefined,
 		});
 		options.onDocumentChange?.(model);
 		expect(change).toHaveBeenCalledWith(model);
@@ -132,6 +133,19 @@ describe('customisation, page and save bindings', () => {
 		expect(binding.element.showThumbnails).toBe(false);
 		expect(binding.element.showToolbar).toBe(true);
 		expect(binding.element.hiddenActions).toEqual([]);
+		binding.destroy();
+	});
+	it('forwards atomicFields and reports field-select to onFieldSelect', () => {
+		const host = document.createElement('div');
+		document.body.append(host);
+		const onFieldSelect = vi.fn();
+		const binding = mountEditor(host, { atomicFields: true, onFieldSelect });
+		expect(binding.element.atomicFields).toBe(true);
+		const field = { instruction: 'MERGEFIELD City', paragraphId: 'p1', runIndex: 2 };
+		binding.element.dispatchEvent(new CustomEvent('field-select', { detail: field }));
+		expect(onFieldSelect).toHaveBeenCalledWith(field);
+		binding.update({});
+		expect(binding.element.atomicFields).toBe(false);
 		binding.destroy();
 	});
 	it('forwards de, es and zh-CN locales and their region variants', () => {

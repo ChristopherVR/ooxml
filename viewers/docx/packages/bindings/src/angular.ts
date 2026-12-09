@@ -19,6 +19,7 @@ import type {
 	DocxEditorElement,
 	EditorTheme,
 	EditorThemeMode,
+	FieldSelection,
 	FileCommandDetail,
 	HostFontsOption,
 	PageChangeDetail,
@@ -60,6 +61,7 @@ export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy 
 	@Input() locale = 'en';
 	@Input() theme: EditorThemeMode = 'auto';
 	@Input() showThumbnails = false;
+	@Input() atomicFields = false;
 	@Input() readAloud?: ReadAloudOptions | null;
 	@Input() showToolbar = true;
 	@Input() hiddenActions: readonly RibbonActionInput[] = [];
@@ -87,6 +89,7 @@ export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy 
 	@Output() ribbonCustomize = new EventEmitter<readonly string[]>();
 	@Output() ribbonAddIn = new EventEmitter<RibbonAddInCommandDetail>();
 	@Output() collaborationChange = new EventEmitter<DocxCollaborationState>();
+	@Output() fieldSelect = new EventEmitter<FieldSelection>();
 	private host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private binding?: EditorBinding;
 	static {

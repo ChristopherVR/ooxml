@@ -13,8 +13,9 @@
     onribboncustomize?: EditorEventHandlers['ribbon-customize'];
     onribbonaddin?: EditorEventHandlers['office-ribbon-add-in'];
     oncollaborationchange?: EditorEventHandlers['collaboration-change'];
+    onfieldselect?: EditorEventHandlers['field-select'];
   };
-  let { documentModel, fileName, reviewAuthor, reviewDisplay, themeColors, readOnly = false, locale = 'en', theme = 'auto', showThumbnails = false, readAloud, showToolbar = true, hiddenActions = [], ribbonAddIns, collaboration, customization, storage, fileProviders, onlineVideoHosts, onlineVideoSearch, buildingBlocksStore, documentSigner, fonts, limits, ondocumentchange, ondocumenterror, ondocumentwarning, onpagechange, ondirtychange, onfilecommand, onreadonlychange, onribbonaction, onribboncustomize, onribbonaddin, oncollaborationchange }: Props = $props();
+  let { documentModel, fileName, reviewAuthor, reviewDisplay, themeColors, readOnly = false, locale = 'en', theme = 'auto', showThumbnails = false, atomicFields = false, readAloud, showToolbar = true, hiddenActions = [], ribbonAddIns, collaboration, customization, storage, fileProviders, onlineVideoHosts, onlineVideoSearch, buildingBlocksStore, documentSigner, fonts, limits, ondocumentchange, ondocumenterror, ondocumentwarning, onpagechange, ondirtychange, onfilecommand, onreadonlychange, onribbonaction, onribboncustomize, onribbonaddin, oncollaborationchange, onfieldselect }: Props = $props();
   let binding: EditorBinding | undefined;
   const handle = deferredHandle(() => binding);
   // Live `element` and `dirty`, the same handle vocabulary as the other frameworks (`EDITOR_HANDLE_KEYS`).
@@ -39,4 +40,4 @@
   export function isDirty() { return handle.dirty; }
   export { element, dirty };
 </script>
-<div use:attach={{ documentModel, fileName, reviewAuthor, reviewDisplay, themeColors, readOnly, locale, theme, showThumbnails, readAloud, showToolbar, hiddenActions, ribbonAddIns, collaboration, customization, storage, fileProviders, onlineVideoHosts, onlineVideoSearch, buildingBlocksStore, documentSigner, fonts, limits, ondocumentchange, ondocumenterror, ondocumentwarning, onpagechange, ondirtychange, onfilecommand, onreadonlychange, onribbonaction, onribboncustomize, onribbonaddin, oncollaborationchange }}></div>
+<div use:attach={{ documentModel, fileName, reviewAuthor, reviewDisplay, themeColors, readOnly, locale, theme, showThumbnails, atomicFields, readAloud, showToolbar, hiddenActions, ribbonAddIns, collaboration, customization, storage, fileProviders, onlineVideoHosts, onlineVideoSearch, buildingBlocksStore, documentSigner, fonts, limits, ondocumentchange, ondocumenterror, ondocumentwarning, onpagechange, ondirtychange, onfilecommand, onreadonlychange, onribbonaction, onribboncustomize, onribbonaddin, oncollaborationchange, onfieldselect }}></div>
