@@ -43,7 +43,7 @@ export { positionFloats } from './position-floats';
 export { paragraphBorderBands } from './adapt-paragraph-box';
 export { paragraphShadowRects, type ParagraphShadowRect } from './paragraph-shadow';
 export { kerningMode } from './paragraph-tokens';
-export { cssFontStack, wordFaceVerticalMetrics } from './fonts';
+export { cssFontStack, wordFaceVerticalMetrics, wordOwnVerticalMetrics } from './fonts';
 export { legacyTextStartPx } from './legacy-marker';
 export { createPageStories, type PlacedStory } from './story-flow';
 export { collectDocxWebfontRuns } from './webfont-runs';
