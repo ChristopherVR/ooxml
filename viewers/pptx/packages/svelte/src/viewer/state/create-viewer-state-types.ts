@@ -278,6 +278,8 @@ export interface ViewerStateBag {
 	readonly signatureWarningOpen: boolean;
 
 	enterPresenterView(): void;
+	endPresenterShow(): void;
+	togglePresenterAudience(): void;
 	closeSignatureWarning(): void;
 	/** File > Open > "Browse this device" (host override, else the native picker). */
 	openFile(): void;

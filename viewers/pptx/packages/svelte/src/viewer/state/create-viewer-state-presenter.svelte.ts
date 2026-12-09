@@ -1,8 +1,9 @@
-import { endAudienceDisplay } from 'ooxml-ui/pptx';
+import { createPresenterShowGuard, endAudienceDisplay } from 'ooxml-ui/pptx';
 import { onDestroy, onMount } from 'svelte';
 
 import { PresenterSession } from '../presentation';
 import type { CreateViewerStateOptions } from './create-viewer-state-types';
+import { exitFullscreen } from './fullscreen';
 import type { ViewerState } from './viewer-state.svelte';
 
 export interface PresenterClusterDeps {
@@ -23,6 +24,9 @@ export interface PresenterCluster {
 	/** `Date.now()` of the last {@link enterPresenterView}; the elapsed-time display. */
 	readonly presenterStartedAt: number;
 	enterPresenterView(): void;
+	endPresenterShow(): void;
+	togglePresenterAudience(): void;
+	onFullscreenExit(): void;
 }
 
 /**
@@ -38,6 +42,7 @@ export function usePresenterCluster(deps: PresenterClusterDeps): PresenterCluste
 
 	let presenterMode = $state(false);
 	let presenterStartedAt = $state(Date.now());
+	const showGuard = createPresenterShowGuard();
 
 	const presenterSession = new PresenterSession({
 		getSource: options.getSource,
@@ -50,6 +55,11 @@ export function usePresenterCluster(deps: PresenterClusterDeps): PresenterCluste
 			}
 		},
 	});
+	const closePresenter = (): void => {
+		showGuard.disarm();
+		presenterMode = false;
+		presenterSession.closeAudience();
+	};
 	onMount(() => {
 		presenterSession.connect();
 		if (presenterSession.isAudience) {
@@ -75,6 +85,32 @@ export function usePresenterCluster(deps: PresenterClusterDeps): PresenterCluste
 		enterPresenterView(): void {
 			presenterStartedAt = Date.now();
 			presenterMode = true;
+		},
+		endPresenterShow(): void {
+			closePresenter();
+			const root = options.getRootEl();
+			if (root?.contains(root.ownerDocument.fullscreenElement)) {
+				void exitFullscreen();
+			}
+		},
+		togglePresenterAudience(): void {
+			if (presenterSession.audienceOpen) {
+				presenterSession.closeAudience();
+				return;
+			}
+			if (viewer.isFullscreen) {
+				showGuard.expectAudienceBounce();
+			}
+			if (!presenterSession.openAudience()) {
+				showGuard.disarm();
+			}
+		},
+		onFullscreenExit(): void {
+			// Opening an audience popup can drop the presenter out of native fullscreen.
+			// That intentional bounce must not close the console or the new audience window.
+			if (showGuard.classifyFullscreenExit() === 'end-show') {
+				closePresenter();
+			}
 		},
 	};
 }

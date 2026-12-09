@@ -208,15 +208,9 @@
 			: null}
 		{authoredRange}
 		onmove={move}
-		onaudience={() =>
-			presenterSession.audienceOpen
-				? presenterSession.closeAudience()
-				: presenterSession.openAudience()}
+		onaudience={vm.togglePresenterAudience}
 		onswap={() => void presenterSession.swapDisplays()}
-		onexit={() => {
-			presenterSession.closeAudience();
-			vm.presenterMode = false;
-		}}
+		onexit={vm.endPresenterShow}
 		snapshot={presenterSession.snapshot}
 		onupdate={(patch) => presenterSession.updateSnapshot(patch)}
 		onnavigate={(index) => viewer.goTo(index)}

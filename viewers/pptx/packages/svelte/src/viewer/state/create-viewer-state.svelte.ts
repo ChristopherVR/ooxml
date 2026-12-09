@@ -599,6 +599,8 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 			return collabCluster.signatureWarningOpen;
 		},
 		enterPresenterView: presenter.enterPresenterView,
+		endPresenterShow: presenter.endPresenterShow,
+		togglePresenterAudience: presenter.togglePresenterAudience,
 		closeSignatureWarning: collabCluster.closeSignatureWarning,
 		openFile: createOpenFile(loader, () => options.onopenfile, cloudDocument.clear),
 		cloudDocument,
@@ -615,7 +617,13 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		onNotesToggle: exportNotes.onNotesToggle,
 		onNotesCommit: exportNotes.onNotesCommit,
 		onFullscreenToggle: presentationCluster.onFullscreenToggle,
-		onFullscreenChange: presentationCluster.onFullscreenChange,
+		onFullscreenChange: () => {
+			const wasFullscreen = viewer.isFullscreen;
+			presentationCluster.onFullscreenChange();
+			if (wasFullscreen && !viewer.isFullscreen) {
+				presenter.onFullscreenExit();
+			}
+		},
 		onKeydown: presentationCluster.onKeydown,
 		onWheel: presentationCluster.onWheel,
 		downloadPptx: editingApi.downloadPptx,
