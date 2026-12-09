@@ -77,7 +77,8 @@ function flatten(ctx: CallContext, args: Value[]): Scalar[] {
 			const v = byCol ? m.get(b, a) : m.get(a, b);
 			if ((ignore === 1 || ignore === 3) && v === null) continue;
 			if ((ignore === 2 || ignore === 3) && isError(v)) continue;
-			values.push(v);
+			// Retained blank references are numeric zero, including inside another formula.
+			values.push(v ?? 0);
 		}
 	}
 	return values;

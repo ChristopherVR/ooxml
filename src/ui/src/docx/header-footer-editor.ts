@@ -14,6 +14,7 @@ import { assignMissingParagraphIds, docToModel, modelToDoc } from './model-adapt
 import { editorKeymap } from './editor-commands';
 import { focusView } from './focus-view';
 import { browserClickCountPlugin } from './click-count';
+import { keyboardCaretPlugin } from './keyboard-caret';
 import { renderStoryPreview } from './story-render';
 import type { PictureSource } from './picture-paint';
 import { translateUiText } from './localization';
@@ -93,6 +94,7 @@ export function openBlocksEditor(
 			plugins: [
 				history(),
 				browserClickCountPlugin(),
+				keyboardCaretPlugin(),
 				...(options.history
 					? [
 							keymap({
