@@ -39,8 +39,22 @@ import { compatibilityProfile } from '../compatibility';
 
 const DEFAULT_DISTANCE_PX = 48;
 
-function storyHeight(boxes: readonly LayoutBlockBox[], blocks: readonly LayoutBlock[]): number {
+function storyHeight(
+	boxes: readonly LayoutBlockBox[],
+	blocks: readonly LayoutBlock[],
+	footer = false,
+): number {
 	let heightPx = 0;
+	// Word reserves a footer as tall as a floating table placed against the page or the margins,
+	// although the table sits at its own position: the body stops the footer distance plus the
+	// table's height above the page bottom (R-pied-tableau-flottant.docx, 2462).
+	if (footer)
+		for (const box of boxes) {
+			if (box.kind !== 'table' || !box.floating) continue;
+			const block = blocks.find((candidate) => candidate.id === box.blockId);
+			const anchor = block?.kind === 'table' ? block.floating?.relativeFromV : undefined;
+			if (anchor === 'page' || anchor === 'margin') heightPx = Math.max(heightPx, box.heightPx);
+		}
 	let lastBox: LayoutBlockBox | undefined;
 	for (const box of boxes) {
 		if (!inFlow(box)) continue;
@@ -121,7 +135,7 @@ export function flowStory(
 					storyPageBeforeWrap,
 					physicalPage,
 					footerDistancePx,
-					storyHeight(storyPageBeforeWrap.columns[0]?.blocks ?? [], storyBlocks),
+					storyHeight(storyPageBeforeWrap.columns[0]?.blocks ?? [], storyBlocks, true),
 				)
 			: [];
 	// Paragraph and line anchors wrap within their stories, as do intersecting bottom-margin
@@ -220,7 +234,7 @@ export function flowStory(
 				heightPx: Math.max(box.heightPx, next.yPx - box.yPx) - (box.frame.topPx ?? 0),
 			};
 	}
-	const heightPx = storyHeight(boxes, storyBlocks);
+	const heightPx = storyHeight(boxes, storyBlocks, footerDistancePx !== undefined);
 	return {
 		input,
 		storyPage,
