@@ -249,6 +249,24 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		}
 	});
 
+	it('edits a paragraph whose field is written in one run', async () => {
+		// 2276, 2366, 4323, 4324, 4329, 4240: begin, instruction, separator, result and end in one
+		// run; any edit of the paragraph was refused.
+		const field = `<w:r><w:fldChar w:fldCharType="begin"/><w:instrText xml:space="preserve"> PAGE </w:instrText><w:fldChar w:fldCharType="separate"/><w:t>4</w:t><w:fldChar w:fldCharType="end"/></w:r>`;
+		const odd = DOCUMENT.replace(
+			paragraph(run('Last paragraph')),
+			paragraph(`${run('Last paragraph')}${field}`),
+		);
+		const { spliced, full } = await bothWays(await fixture(odd), [
+			EDITS['types into the last paragraph']!,
+		]);
+		for (const xml of [spliced['word/document.xml']!, full['word/document.xml']!]) {
+			expect(xml).toContain('Last paragraphX');
+			expect(xml).toContain('> PAGE </w:instrText>');
+			expect(xml).toContain('<w:t>4</w:t>');
+		}
+	});
+
 	it('takes the full path for a block content control', async () => {
 		const withControl = DOCUMENT.replace(
 			'<w:proofErr w:type="spellStart"/>',
