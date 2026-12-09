@@ -218,15 +218,29 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		expect(spliced['word/document.xml']).not.toContain('Title textX');
 	});
 
-	it('takes the full path for a block content control', async () => {
+	it('splices an edit beside a block content control, and keeps the control as it was', async () => {
+		// 23 documents of the corpus hold one (110, 119, 132, 140, 85, 86): a typed letter outside it
+		// reserialised every paragraph of document.xml.
+		const control = `<w:sdt><w:sdtPr><w:id w:val="12"/></w:sdtPr><w:sdtContent>${paragraph(run('In a control'))}<w:sdt><w:sdtPr><w:id w:val="13"/></w:sdtPr><w:sdtContent>${paragraph(run('l&apos;été'))}</w:sdtContent></w:sdt></w:sdtContent></w:sdt>`;
+		const withControl = DOCUMENT.replace('<w:proofErr w:type="spellStart"/>', control);
+		for (const edit of ['types into the first paragraph', 'types into the last paragraph']) {
+			const before = bodySplicing.spliced;
+			const { spliced, full } = await bothWays(await fixture(withControl), [EDITS[edit]!]);
+			expect(bodySplicing.spliced, edit).toBe(before + 1);
+			expect(canonical(spliced['word/document.xml']!), edit).toBe(
+				canonical(full['word/document.xml']!),
+			);
+			expect(spliced['word/document.xml'], edit).toContain(control);
+		}
+	});
+
+	it('takes the full path for an edit inside a block content control', async () => {
 		const withControl = DOCUMENT.replace(
 			'<w:proofErr w:type="spellStart"/>',
 			`<w:sdt><w:sdtPr><w:id w:val="12"/></w:sdtPr><w:sdtContent>${paragraph(run('In a control'))}</w:sdtContent></w:sdt>`,
 		);
 		const before = bodySplicing.spliced;
-		const { spliced, full } = await bothWays(await fixture(withControl), [
-			EDITS['types into the first paragraph']!,
-		]);
+		const { spliced, full } = await bothWays(await fixture(withControl), [typeInto('In a control')]);
 		expect(bodySplicing.spliced).toBe(before);
 		expect(spliced['word/document.xml']).toBe(full['word/document.xml']);
 	});
