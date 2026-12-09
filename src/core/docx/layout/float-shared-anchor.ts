@@ -21,12 +21,17 @@ export function trackBesideWrappingSiblings(
 	const exclusions = floats.flatMap(({ float, position }) => {
 		if (!wrapsText(float)) return [];
 		const { widthPx, heightPx } = float;
-		const box = floatExclusion({
-			...float,
-			...position,
-			widthPx: float.chart?.shape ? wordShapeExtentPx(widthPx) : widthPx,
-			heightPx: float.chart?.shape ? wordShapeExtentPx(heightPx) : heightPx,
-		});
+		// This legacy rule keeps only the effect extent above and below (not distT/distB).
+		const box = floatExclusion(
+			{
+				...float,
+				...position,
+				widthPx: float.chart?.shape ? wordShapeExtentPx(widthPx) : widthPx,
+				heightPx: float.chart?.shape ? wordShapeExtentPx(heightPx) : heightPx,
+			},
+			undefined,
+			{ vertical: false },
+		);
 		if (!box.contour) {
 			const top = float.effectExtentPx?.top ?? 0;
 			box.yPx -= top;

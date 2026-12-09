@@ -57,10 +57,19 @@ export function wrapsText(float: Pick<LayoutFloatBox, 'wrap'>): boolean {
 export function floatExclusion(
 	float: Pick<
 		LayoutFloatBox,
-		'xPx' | 'yPx' | 'widthPx' | 'heightPx' | 'wrap' | 'wrapText' | 'wrapSidesPx' | 'wrapPolygon'
+		| 'xPx'
+		| 'yPx'
+		| 'widthPx'
+		| 'heightPx'
+		| 'wrap'
+		| 'wrapText'
+		| 'wrapSidesPx'
+		| 'wrapVerticalPx'
+		| 'wrapPolygon'
 	> &
 		Partial<Pick<LayoutFloatBox, 'chart'>>,
 	anchorParagraphId?: string,
+	{ vertical = true }: { vertical?: boolean } = {},
 ): Exclusion {
 	const contoured = float.wrap === 'tight' || float.wrap === 'through';
 	const authored = contoured ? float.wrapPolygon : undefined;
@@ -76,8 +85,12 @@ export function floatExclusion(
 		: turn
 			? turnedCorners(float, turn)
 			: undefined;
-	let top = float.yPx;
-	let bottom = top + float.heightPx;
+	// Text also keeps `distT`/`distB` (plus the effect extent) clear above and below the object, in
+	// the body as in a footer (3316: a top-and-bottom logo's 36 pt distB puts the title 36 pt lower).
+	// `vertical: false` leaves it to the caller (text boxes in the body, the legacy shared anchor).
+	const spacing = vertical ? float.wrapVerticalPx : undefined;
+	let top = float.yPx - (spacing?.top ?? 0);
+	let bottom = float.yPx + float.heightPx + (spacing?.bottom ?? 0);
 	for (const point of vertices ?? []) {
 		top = Math.min(top, point.y);
 		bottom = Math.max(bottom, point.y);
@@ -175,10 +188,12 @@ export function wrapExclusions(
 		const list: Exclusion[] = (page.floats ?? [])
 			.filter((float) => wrapsText(float) && !float.inCell && !flowedWraps?.has(float))
 			.map((float) => {
-				const exclusion = floatExclusion(float, float.blockId);
 				const textBox =
 					float.textBox &&
 					(float.wrap === 'square' || float.wrap === 'tight' || float.wrap === 'through');
+				// A wrapped text box keeps its distT/distB only from empty paragraph marks
+				// (`textBoxWrapPadding`, section-flow.ts); Word sets text lines against its box.
+				const exclusion = floatExclusion(float, float.blockId, { vertical: !textBox });
 				return {
 					...exclusion,
 					anchorFloatIndex: float.index,

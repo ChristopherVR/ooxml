@@ -191,19 +191,22 @@ it('keeps wrapping on pages that only exist after reflow', async () => {
 	}
 });
 
-it('turns only wrapping page floats into exclusions with side clearance', async () => {
+it('turns only wrapping page floats into exclusions with side and vertical clearance', async () => {
 	const model = await load('header-shape-wrap-square');
 	const { pages } = layoutDocumentModel(model, measure);
 	const picture = at(at(createPageStories(model, pages, measure)(0), 0).floats, 0);
+	// distT/distB (45720 EMU) keep the text clear above and below the picture too.
+	const { top, bottom } = picture.wrapVerticalPx ?? { top: 0, bottom: 0 };
+	expect(top).toBeCloseTo(4.8, 6);
 	expect(
 		floatExclusions([picture, { ...picture, inCell: true }, { ...picture, wrap: 'none' }]),
 	).toEqual([
 		{
 			anchorParagraphId: picture.blockId,
 			xPx: picture.xPx - 12,
-			yPx: picture.yPx,
+			yPx: picture.yPx - top,
 			widthPx: picture.widthPx + 24,
-			heightPx: picture.heightPx,
+			heightPx: picture.heightPx + top + bottom,
 			topAndBottom: false,
 			bothSides: true,
 		},

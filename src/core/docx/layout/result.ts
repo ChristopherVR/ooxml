@@ -447,8 +447,9 @@ export interface LayoutFloatBox {
 	wrapText?: string;
 	/** Clear space left and right of the object for wrapping text, from `distL`/`distR` and `effectExtent`. */
 	wrapSidesPx?: { left: number; right: number };
-	wrapPolygon?: NonNullable<import('../inline-model').PicturePlacement['wrapPolygon']>;
+	/** Clear space above and below the object for wrapping text, from `distT`/`distB` and `effectExtent`. */
 	wrapVerticalPx?: { top: number; bottom: number };
+	wrapPolygon?: NonNullable<import('../inline-model').PicturePlacement['wrapPolygon']>;
 	/** Laid out in its table cell: the cell's text wraps around it, the page's other text does not. */
 	inCell?: true;
 }
