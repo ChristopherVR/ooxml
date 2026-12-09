@@ -2,7 +2,7 @@ import { toText } from '../coerce';
 import type { CallContext } from '../context';
 import { MAX_CELL_TEXT } from '../operators';
 import { chargeText, ERR, fail, isError, Matrix, type Scalar, type Value } from '../values';
-import { bool, int, optBool, optNum, scalar, spec, str } from './helpers';
+import { bool, int, num, optNum, scalar, spec, str } from './helpers';
 import { TEXT_REGEX_FUNCTIONS } from './text-regex';
 import type { FunctionSpec } from './types';
 
@@ -76,19 +76,24 @@ function occurrences(
 function textAround(args: Value[], ctx: CallContext, before: boolean): Value {
 	const text = str(args[0]);
 	const delimiters = delimitersOf(ctx, args[1]);
-	const instance = Math.trunc(optNum(args, 2, 1));
-	const insensitive = optNum(args, 3, 0) === 1;
-	const matchEnd = optBool(args, 4, false);
-	const notFound = args.length > 5 ? (scalar(args[5]) ?? ERR.NA) : ERR.NA;
-	if (instance === 0 || Math.abs(instance) > text.length + 1) fail(ERR.VALUE);
-	if (delimiters.length === 0 || delimiters.every((d) => d === '')) {
-		return before ? (instance > 0 ? '' : text) : instance > 0 ? text : '';
-	}
+	const defaultInstance = ctx.isArgumentOmitted(2);
+	const instance = defaultInstance ? 1 : Math.floor(num(args[2]));
+	const matchMode = int(args[3]);
+	const matchEnd = int(args[4]);
+	if (instance === 0 || (matchMode !== 0 && matchMode !== 1) || (matchEnd !== 0 && matchEnd !== 1))
+		fail(ERR.VALUE);
+
 	const fromEnd = instance < 0;
-	const found = occurrences(text, delimiters, insensitive, { fromEnd });
-	if (matchEnd) found.push({ at: fromEnd ? 0 : text.length, length: 0, row: false });
+	if (delimiters.length === 0 || delimiters.includes('')) {
+		return before === fromEnd ? text : '';
+	}
+	if (!defaultInstance && Math.abs(instance) > text.length) fail(ERR.VALUE);
+
+	const found = occurrences(text, delimiters, matchMode === 1, { fromEnd });
+	if (matchEnd === 1 && text !== '')
+		found.push({ at: fromEnd ? 0 : text.length, length: 0, row: false });
 	const hit = found[Math.abs(instance) - 1];
-	if (!hit) return notFound;
+	if (!hit) return ctx.isArgumentOmitted(5) ? ERR.NA : str(args[5]);
 	return before ? text.slice(0, hit.at) : text.slice(hit.at + hit.length);
 }
 

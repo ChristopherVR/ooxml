@@ -90,7 +90,7 @@ export function callFunction(node: Extract<FormulaAst, { type: 'call' }>, frame:
 		node.args.slice(0, spec.minArgs).some((arg) => arg.type === 'missing')
 	)
 		return err(spec.missingRequiredError);
-	const ctx = createContext(frame);
+	const ctx = createContext(frame, node.args);
 	if (spec.lazy) {
 		const lazy = spec.lazy;
 		const args: LazyArg[] = node.args.map((arg) => ({
@@ -178,7 +178,7 @@ function toElement(value: Value, ctx: CallContext): Scalar {
 }
 
 /** Builds the context passed to function implementations. */
-export function createContext(frame: Frame): CallContext {
+export function createContext(frame: Frame, args: readonly FormulaAst[]): CallContext {
 	const host = frame.host;
 	return {
 		frame,
@@ -187,6 +187,7 @@ export function createContext(frame: Frame): CallContext {
 		row: frame.row,
 		col: frame.col,
 		date1904: currentDate1904(),
+		isArgumentOmitted: (index) => args[index] === undefined || args[index]?.type === 'missing',
 		toMatrix: (value) => toMatrix(host, value),
 		toScalar: (value) => implicitIntersection(value, frame),
 		forEach(value, visit) {

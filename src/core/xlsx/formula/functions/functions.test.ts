@@ -57,6 +57,59 @@ describe('TEXTBEFORE and TEXTAFTER occurrence direction', () => {
 	});
 });
 
+describe('TEXTBEFORE and TEXTAFTER optional arguments', () => {
+	it.each([
+		['"a,b",",",,0,0,"fallback"', 'a', 'b'],
+		['"a,b",",",Z1,0,0,"fallback"', E.VALUE, E.VALUE],
+		['"a,b",",",0,0,0,"fallback"', E.VALUE, E.VALUE],
+		['"a,b",",","1",,,"fallback"', 'a', 'b'],
+		['"a,b",",",TRUE,,,"fallback"', 'a', 'b'],
+		['"a,b",",",0.9,,,"fallback"', E.VALUE, E.VALUE],
+		['"a,b",",",-0.9,,,"fallback"', 'a', 'b'],
+		['"a,b",",",-1.9,,,"fallback"', 'fallback', 'fallback'],
+		['"ab",",",3,,,"fallback"', E.VALUE, E.VALUE],
+		['"ab",",",-3,,,"fallback"', E.VALUE, E.VALUE],
+		['"aaa","a",4,0,1,"fallback"', E.VALUE, E.VALUE],
+		['"aaa","a",3.1,0,1,"fallback"', 'aa', ''],
+		['"a,A","A",1,0.9,0,"fallback"', 'a,', ''],
+		['"a,A","A",1,1.9,0,"fallback"', '', ',A'],
+		['"a,A","A",1,"1",0,"fallback"', '', ',A'],
+		['"a,A","A",1,-1,0,"fallback"', E.VALUE, E.VALUE],
+		['"a,A","A",1,"TRUE",0,"fallback"', E.VALUE, E.VALUE],
+		['"abc","-",1,0,0.9,"fallback"', 'fallback', 'fallback'],
+		['"abc","-",1,0,"1","fallback"', 'abc', ''],
+		['"abc","-",1,0,TRUE,"fallback"', 'abc', ''],
+		['"abc","-",1,0,2,"fallback"', E.VALUE, E.VALUE],
+		['"abc","-",1,0,"TRUE","fallback"', E.VALUE, E.VALUE],
+		['"",","', E.NA, E.NA],
+		['"",",",,,1,"fallback"', 'fallback', 'fallback'],
+		['"",",",1,0,0,"fallback"', E.VALUE, E.VALUE],
+		['"ab","",4,,,"fallback"', '', 'ab'],
+		['"ab","",-3,,,"fallback"', 'ab', ''],
+		['"ab","",0,,,"fallback"', E.VALUE, E.VALUE],
+		['"a","",1,0,2,"fallback"', E.VALUE, E.VALUE],
+		['"a:b,c",{"",":"},2', '', 'a:b,c'],
+		['"a:b,c",{":",""},-1', 'a:b,c', ''],
+		['"abc","-",,,,Z1', '', ''],
+		['"abc","-",,,,0', '0', '0'],
+		['"abc","-",,,,FALSE', 'FALSE', 'FALSE'],
+		['"abc","-",,,,', E.NA, E.NA],
+		['"a,b",",",,,,NA()', 'a', 'b'],
+	])('matches Excel 16 for (%s)', (args, before, after) => {
+		expect(calc(`TEXTBEFORE(${args})`)).toEqual(before);
+		expect(calc(`TEXTAFTER(${args})`)).toEqual(after);
+	});
+
+	it('broadcasts array fallbacks and keeps empty fallback cells as text', () => {
+		expect(calcArray('TEXTBEFORE("abc","-",,,,{"A","B"})', {}, 1, 2)).toEqual([['A', 'B']]);
+		expect(calcArray('TEXTAFTER("a,b",",",,,,{"A","B"})', {}, 1, 2)).toEqual([['b', 'b']]);
+		expect(calcArray('TEXTBEFORE("abc","-",,,,Z1:Z2)', { Z2: 'next' }, 2, 1)).toEqual([
+			[''],
+			['next'],
+		]);
+	});
+});
+
 describe('TEXTSPLIT row and column delimiters', () => {
 	it.each([
 		['TEXTSPLIT("a/b/c","/","/")', '{"a","b","c"}'],

@@ -139,8 +139,12 @@ Excel options, interactions or visual details in that area are implemented.
    cubes). Core makes zero network requests: without a configured provider, cached results survive
    initial loading and newly entered formulas return `#NAME?`. Native Excel 16 checks
    confirm that negative occurrences in `TEXTBEFORE` and `TEXTAFTER` scan from
-   the right and skip overlaps in that direction. In two-dimensional `TEXTSPLIT`, the first
-   delimiter wins across axes, a column delimiter wins a tie at the same position, and
+   the right and skip overlaps in that direction. These functions round occurrences down,
+   require the match flags to be 0 or 1 after truncation, and distinguish an omitted slot
+   from a blank worksheet cell. An empty delimiter, including one in a delimiter array,
+   takes precedence over the input-length limit. Fallback values return as text unless
+   they are errors. In two-dimensional `TEXTSPLIT`, the first delimiter wins across axes,
+   a column delimiter wins a tie at the same position, and
    the longest wins within one axis. With `ignore_empty` enabled, rows with no remaining
    cells are omitted; an empty spill returns `#CALC!`. Empty input and explicit empty
    delimiters return `#VALUE!`. `ignore_empty` uses logical coercion, and `match_mode`

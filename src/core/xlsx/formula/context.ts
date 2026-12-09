@@ -110,6 +110,8 @@ export interface CallContext {
 	readonly row: number;
 	readonly col: number;
 	readonly date1904: boolean;
+	/** Whether the caller left this slot empty, as opposed to passing a blank worksheet cell. */
+	isArgumentOmitted(index: number): boolean;
 	/** A dense matrix of a value (refs are read cell by cell). Throws `#VALUE!` for unions. */
 	toMatrix(value: Value): Matrix;
 	/** A single value by implicit intersection. */
