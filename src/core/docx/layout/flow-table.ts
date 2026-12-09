@@ -20,6 +20,7 @@ import { paragraphFramedTableGroups } from './adapt-table-floating';
 import type { TextMeasurer } from './measure';
 import type { LayoutTable, LayoutTableRow, OversizedCantSplitRow } from './input';
 import type { LayoutTableBox, LayoutTableRowBox } from './result';
+import type { Exclusion } from './wrap';
 import { placeRotatedTableCells } from './rotated-table-cell-layout';
 import { placeSplitFloatingTable } from './flow-split-floating-table';
 
@@ -155,21 +156,25 @@ export function placeTable(
 			'Ordinary table border occupancy remains approximate for missing edges, non-solid or conflicting shared borders and changing row grids.',
 		);
 
-	// Word moves an in-flow table below an overlapping text frame. It can place the same
+	// Word moves an in-flow table below an overlapping text frame or wrapped picture (3266: a
+	// header logo, wrapTight, reaches 17 pt into the body; Word starts the full-width table under
+	// it, at 87.5 pt for a logo box ending at 89 pt and an unedited polygon ending at 87.2 pt), a
+	// picture with an authored polygon below that polygon, as its text does. It can place the
 	// table beside a floating table when there is enough room (#595).
 	const pageExclusions = exclusions?.(cursor.page.index);
 	if (!table.floating && pageExclusions?.length) {
 		const tableWidth = tableFrameWidth(table.widthPx ?? cursor.columnWidthPx, profile);
 		const columnLeft = cursor.page.marginLeftPx + cursor.column.xPx;
+		const bottomOf = (ex: Exclusion) =>
+			ex.contour ? Math.max(...ex.contour.vertices.map((point) => point.y)) : ex.yPx + ex.heightPx;
 		for (let guard = 0; guard < 8; guard++) {
 			const tableTop = cursor.page.marginTopPx + cursor.y;
 			const tableLeft = columnLeft + xPosition();
 			const tableRight = tableLeft + tableWidth;
 			const blocker = pageExclusions.find(
 				(ex) =>
-					(ex.fromTable || ex.fromTextFrame) &&
 					ex.yPx < tableTop + 1 &&
-					ex.yPx + ex.heightPx > tableTop + 1e-6 &&
+					bottomOf(ex) > tableTop + 1e-6 &&
 					(ex.topAndBottom ||
 						(ex.xPx < tableRight - 1e-6 && ex.xPx + ex.widthPx > tableLeft + 1e-6)),
 			);
@@ -179,7 +184,7 @@ export function placeTable(
 				sideOffsetXPx = rightStart;
 				break;
 			}
-			const belowY = blocker.yPx + blocker.heightPx - cursor.page.marginTopPx;
+			const belowY = bottomOf(blocker) - cursor.page.marginTopPx;
 			if (belowY <= cursor.y + 1e-6) break;
 			cursor.advanceTo(belowY);
 		}
