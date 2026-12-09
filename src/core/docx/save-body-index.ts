@@ -88,8 +88,14 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 		return null;
 	}
 	const root = document.documentElement;
-	const body = elementsOf(root).next().value;
-	if (!body || !isWord(body, 'body') || body.innerStart === undefined) return null;
+	// The body follows the page colour (`w:background`) when the document has one.
+	let body: LiteElement | undefined;
+	for (const child of elementsOf(root))
+		if (isWord(child, 'body')) {
+			body = child;
+			break;
+		} else if (!isWord(child, 'background')) return null;
+	if (!body || body.innerStart === undefined) return null;
 	// Offsets are into the parser's text, which drops a byte order mark and turns line ends into
 	// line feeds (Word ends its XML declaration with CR LF): only splice when the source is that
 	// text from the body on, shifted by what the parser dropped before it.
