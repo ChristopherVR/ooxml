@@ -230,8 +230,7 @@ export class PageCursor {
 	}
 	get columnHeightPx(): number {
 		const height = this.physicalColumnHeightPx;
-		return this.balance?.pageIndex === this.page.index &&
-			!(this.balance.lastColumnFull && this.columnIndex === this.columns.count - 1)
+		return this.balance?.pageIndex === this.page.index
 			? Math.min(height, this.balance.heightPx)
 			: height;
 	}

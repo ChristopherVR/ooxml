@@ -6,48 +6,28 @@ export interface ColumnBalance {
 	pageIndex: number;
 	heightPx: number;
 	paragraphSpacing?: true;
-	/** The last column takes what the earlier ones leave, up to the page (two-column text bands). */
-	lastColumnFull?: true;
 }
 
 /**
- * The height Word weighs a column of a balanced text band by: its lines, and each gap between two
- * lines (paragraph spacing) rounded up to whole heights of the line after it; the gap above the
- * column's first line does not count. R-equilibre-colonnes-b/-c (34 variants, Word 16): Word picks
- * the shortest first column that weighs at least as much as the second (V12 [3][6 lines, 6 pt
- * before]: 3 + 1 lines and a 6 pt gap against 5 lines; V2 [7][4, 18 pt before]: not 6 lines against
- * 1 + 4 lines and an 18 pt gap, but 7).
+ * The step Word grows a balanced text band by: the height of its shortest line. Word takes the
+ * smallest whole number of these steps at which the first column, filled line by line, leaves
+ * the rest room in the second, the gap above the second column's first line included (it is
+ * drawn there). 72 probes (R-equilibre-colonnes-b..-f, Word 16): [7][18 pt before, 4] of 13.8 pt
+ * lines does not split 6 / 5 at 83 pt, between 6 and 7 steps, but 7 / 4; [3][10 twips before,
+ * 6] splits 3 + 1 / 5 at 5 steps; 3054's band (lines of 15.9, 13.2 and 12 pt) splits 8 / 9 at
+ * 11 steps of 12 pt, and 7 / 10 at 10 steps without its 17 and 7 twip gaps.
  */
-/** Fraction of a line a gap must exceed to weigh as one more line (between 0.065 and 0.3, probes). */
-const BALANCE_GAP_SLACK = 0.25;
-
-export function balancedColumnWeight(column: LayoutColumnBox | undefined): number {
-	let weight = 0;
-	let previousBottom: number | undefined;
-	for (const block of column?.blocks ?? []) {
-		if (block.kind !== 'paragraph' || block.floating) continue;
-		for (const line of block.lines) {
-			const top = block.yPx + line.yPx;
-			const height = Math.max(line.heightPx, 1e-6);
-			if (previousBottom !== undefined) {
-				const gap = top - previousBottom;
-				// A gap of a few twips is not rounded up: 3054 (7 and 17 twips before) keeps two lines of
-				// « Campos » in the first column, where a whole line per gap would leave one.
-				if (gap > 0.01) weight += Math.ceil(gap / height - BALANCE_GAP_SLACK) * height;
-			}
-			weight += line.heightPx;
-			previousBottom = top + line.heightPx;
+export function balanceStepPx(page: LayoutPageBox | undefined, sectionIndex: number): number | undefined {
+	let step: number | undefined;
+	for (const column of page?.columns ?? []) {
+		if (column.sectionIndex !== undefined && column.sectionIndex !== sectionIndex) continue;
+		for (const block of column.blocks) {
+			if (block.kind !== 'paragraph' || block.floating) continue;
+			for (const line of block.lines)
+				if (line.heightPx > 0) step = Math.min(step ?? line.heightPx, line.heightPx);
 		}
 	}
-	return weight;
-}
-
-/** Whether a two-column trial page satisfies Word's balance (`balancedColumnWeight`). */
-export function balancedByWeight(page: LayoutPageBox | undefined): boolean {
-	// The band's own columns are the last two of the page.
-	const columns = page?.columns.slice(-2) ?? [];
-	if (columns.length !== 2) return true;
-	return balancedColumnWeight(columns[0]) >= balancedColumnWeight(columns[1]) - 1e-3;
+	return step;
 }
 
 export function endingParagraphSpacing(block: LayoutBlockBox | undefined): number {
@@ -132,7 +112,7 @@ export function balanceColumns<T extends { balanceValid: boolean }>(
 	fullHeightPx: number,
 	run: (pages: LayoutPageBox[], heightPx: number) => T,
 	baseTail?: LayoutPageBox,
-	accept: (pages: LayoutPageBox[]) => boolean = () => true,
+	stepPx?: number,
 ): { pages: LayoutPageBox[]; flow: T; heightPx: number } {
 	// Earlier pages in basePages are read-only during a trial; only the continued tail page
 	// (if any) can be appended to, so cloning only that single tail page avoids up to 18
@@ -143,19 +123,32 @@ export function balanceColumns<T extends { balanceValid: boolean }>(
 		const flow = run(pages, heightPx);
 		return { pages, flow };
 	};
+	const fits = (candidate: { pages: LayoutPageBox[]; flow: T }) =>
+		candidate.pages.length <= pageIndex + 1 && candidate.flow.balanceValid;
+	let best = { ...attempt(fullHeightPx), heightPx: fullHeightPx };
+	if (stepPx) {
+		// Whole steps; a hair above each so that lines exactly filling it fit.
+		let low = 0;
+		let high = Math.floor(fullHeightPx / stepPx);
+		while (high - low > 1) {
+			const steps = Math.floor((low + high) / 2);
+			const heightPx = steps * stepPx + 1e-3;
+			const candidate = attempt(heightPx);
+			if (fits(candidate)) {
+				high = steps;
+				best = { ...candidate, heightPx };
+			} else low = steps;
+		}
+		return best;
+	}
 	let low = 0;
 	let high = fullHeightPx;
-	let best = { ...attempt(high), heightPx: high };
 	// Word capacities are in twips. Resolve below one twip without requiring a font-specific
 	// line height or splitting a keep-together group at the trial page height.
 	for (let step = 0; step < 16 && high - low > 1 / 15; step++) {
 		const middle = (low + high) / 2;
 		const candidate = attempt(middle);
-		if (
-			candidate.pages.length <= pageIndex + 1 &&
-			candidate.flow.balanceValid &&
-			accept(candidate.pages)
-		) {
+		if (fits(candidate)) {
 			high = middle;
 			best = { ...candidate, heightPx: middle };
 		} else low = middle;
