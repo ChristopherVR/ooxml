@@ -25,6 +25,13 @@ interface DelimiterHit {
 	row: boolean;
 }
 
+function foldDelimiterText(text: string): string {
+	const lower = text.toLowerCase();
+	// Excel matches dotted capital I to i without adding a combining character. Offsets
+	// from this search must still index the original text, not an expanded lowercase string.
+	return lower.length === text.length ? lower : text.replaceAll('\u0130', 'i').toLowerCase();
+}
+
 /** Positions of non-overlapping delimiters, in the requested search direction. */
 function occurrences(
 	text: string,
@@ -32,7 +39,7 @@ function occurrences(
 	insensitive: boolean,
 	{ fromEnd = false, rowDelimiters = [] }: { fromEnd?: boolean; rowDelimiters?: string[] } = {},
 ): DelimiterHit[] {
-	const fold = (value: string) => (insensitive ? value.toLowerCase() : value);
+	const fold = (value: string) => (insensitive ? foldDelimiterText(value) : value);
 	const hay = fold(text);
 	const needles: { value: string; row: boolean; next: number | null }[] = [
 		...delimiters.map((value) => ({ value: fold(value), row: false, next: null })),

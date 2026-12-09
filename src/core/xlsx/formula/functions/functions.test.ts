@@ -110,6 +110,34 @@ describe('TEXTBEFORE and TEXTAFTER optional arguments', () => {
 	});
 });
 
+describe('TEXTBEFORE, TEXTAFTER and TEXTSPLIT delimiter offsets', () => {
+	it.each([
+		['TEXTBEFORE("İaBc","b",1,1)', 'İa'],
+		['TEXTAFTER("İaBc","b",1,1)', 'c'],
+		['TEXTBEFORE("İaBİcBz","b",-1,1)', 'İaBİc'],
+		['TEXTAFTER("İaBİcBz","b",-2,1)', 'İcBz'],
+		['TEXTAFTER("xİb","İ",1,1)', 'b'],
+		['TEXTAFTER("xİb","i",1,1)', 'b'],
+		['TEXTAFTER("xİb","I",1,1)', 'b'],
+		['TEXTAFTER("xİb","i\u0307",1,1)', E.NA],
+		['TEXTAFTER("xi\u0307Y","İ",1,1)', '\u0307Y'],
+		['TEXTAFTER("xİb","İ",1,0)', 'b'],
+		['TEXTAFTER("İaBc","b",1,0)', E.NA],
+	])('matches the Excel 16 source positions for %s', (formula, expected) => {
+		expect(calc(formula)).toEqual(expected);
+	});
+
+	it('keeps the original characters in spills with insensitive delimiters', () => {
+		expect(calcArray('TEXTSPLIT("İaBİcDz",{"b","d"},,FALSE,1)', {}, 1, 3)).toEqual([
+			['İa', 'İc', 'z'],
+		]);
+		expect(calcArray('TEXTSPLIT("İaBİcDz","b","d",FALSE,1)', {}, 2, 2)).toEqual([
+			['İa', 'İc'],
+			['z', E.NA],
+		]);
+	});
+});
+
 describe('TEXTSPLIT row and column delimiters', () => {
 	it.each([
 		['TEXTSPLIT("a/b/c","/","/")', '{"a","b","c"}'],
