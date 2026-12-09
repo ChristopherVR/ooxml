@@ -486,6 +486,23 @@ export class SectionFlow {
 	}
 
 	/**
+	 * Whether the paragraph at `index` is the empty mark of a continuous break that ends, right after
+	 * a table, a section set in several columns. Word lays that mark under floating tables instead
+	 * of wrapping it around them (R-sect-flottant-2, Word 16: in two columns the shaded mark stays at
+	 * the top of its column beneath a table centred, left or right, wide or narrow, at any vertical
+	 * offset; in one column, or with text in the mark, the line goes below the table): 10 starts its
+	 * second section at the bottom of the table, not one line lower.
+	 */
+	private isColumnSectionMark(index: number): boolean {
+		const block = this.blocks[index];
+		return (
+			(this.section.columns?.count ?? 1) > 1 &&
+			block?.kind === 'paragraph' &&
+			Boolean(block.afterTableSectionBreak)
+		);
+	}
+
+	/**
 	 * Lay the remaining paragraph around the wrapped objects on the current page.
 	 */
 	private layoutAtCursor(
@@ -495,8 +512,10 @@ export class SectionFlow {
 		suppressHyphenOnLines?: ReadonlySet<number>,
 	): ParagraphLayoutResult {
 		const page = this.cursor.page;
-		let exclusions = this.reanchoredExclusions(index);
 		const block = this.blocks[index] as Extract<LayoutBlock, { kind: 'paragraph' }>;
+		let exclusions = this.reanchoredExclusions(index);
+		if (exclusions && this.isColumnSectionMark(index))
+			exclusions = exclusions.filter((item) => !item.fromTable);
 		const width = this.cursor.columnWidthPx;
 		const plain =
 			start || suppressHyphenOnLines
