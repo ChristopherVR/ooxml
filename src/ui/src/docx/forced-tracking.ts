@@ -19,6 +19,24 @@ export function withForcedTracking(model: DocumentModel): DocumentModel {
 		: { ...model, trackChanges: true, trackFormatting: true };
 }
 
+/**
+ * The model to save: with `restoreOnSave`, the tracking settings `opened` holds (the document's own,
+ * as opened) instead of the forced ones; the recorded changes stay.
+ */
+export function savedTracking(
+	model: DocumentModel,
+	restore: boolean,
+	opened: Pick<DocumentModel, 'trackChanges' | 'trackFormatting'>,
+): DocumentModel {
+	if (!restore) return model;
+	const { trackChanges: _changes, trackFormatting: _formatting, ...rest } = model;
+	return {
+		...rest,
+		...(opened.trackChanges !== undefined && { trackChanges: opened.trackChanges }),
+		...(opened.trackFormatting !== undefined && { trackFormatting: opened.trackFormatting }),
+	};
+}
+
 /** Whether `tr` turns Track Changes or formatting tracking off. */
 const stopsRecording = (tr: { steps: readonly unknown[] }): boolean =>
 	tr.steps.some((step) => {

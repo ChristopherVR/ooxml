@@ -56,6 +56,15 @@ export type WordRegionRenderer = HostRegionRenderer<HTMLElement, WordRegionConte
 export type WordBackstagePage = HostBackstagePage<WordRegionRenderer>;
 export type WordMenuCommand = HostMenuCommand<WordMenuContext>;
 
+/** `customization.forceTrackChanges` in its object form (the same as `true`, with options). */
+export interface WordForcedTracking {
+	/**
+	 * Saves the Track Changes and formatting tracking settings the document was opened with rather
+	 * than the forced ones: the recorded changes are kept, and Word opens the file as it was set.
+	 */
+	readonly restoreOnSave?: boolean | undefined;
+}
+
 /** The whole `customization` object of `<docx-editor>`. Every field is optional. */
 export type WordCustomization = EditorCustomization<
 	WordCapabilityId,
@@ -67,9 +76,10 @@ export type WordCustomization = EditorCustomization<
 	 * Keeps Track Changes on, as Word's tracked-changes protection does, while changes can still be
 	 * accepted and rejected: the document opens with Track Changes and formatting tracking on,
 	 * nothing turns them off, and commands whose effect is not tracked (Design, style authoring)
-	 * are unavailable.
+	 * are unavailable. Nothing is written to `w:documentProtection`; `{ restoreOnSave: true }` also
+	 * saves the tracking settings the document was opened with.
 	 */
-	readonly forceTrackChanges?: boolean | undefined;
+	readonly forceTrackChanges?: boolean | WordForcedTracking | undefined;
 };
 
 /** A customisation resolved into what each render site asks. */
@@ -91,8 +101,10 @@ export interface ResolvedWordCustomization {
 	readonly hiddenTabs: ReadonlySet<string>;
 	/** True when `file` is hidden: the File tab and its backstage are gone. */
 	readonly fileHidden: boolean;
-	/** `customization.forceTrackChanges`. */
+	/** `customization.forceTrackChanges` (`true` or an object). */
 	readonly forceTrackChanges: boolean;
+	/** `customization.forceTrackChanges.restoreOnSave`. */
+	readonly restoreTrackingOnSave: boolean;
 }
 
 /** Resolves a host customisation (none: everything on, nothing added). */
@@ -103,6 +115,7 @@ export function resolveWordCustomization(
 	const set = <T extends string>(map: CapabilityActionMap<WordCapabilityId, T>) =>
 		new Set(capabilityHiddenActions(capabilities, map));
 	const configuredTabs = hiddenRibbonTabs(customization?.ribbon);
+	const forced = customization?.forceTrackChanges;
 	const hiddenTabs: ReadonlySet<string> = configuredTabs.has('table')
 		? new Set([...configuredTabs, 'table-design', 'table-layout'])
 		: configuredTabs;
@@ -118,7 +131,8 @@ export function resolveWordCustomization(
 		menuCommands: customization?.contextMenu?.extraCommands ?? [],
 		hiddenTabs,
 		fileHidden: hiddenTabs.has(FILE_RIBBON_TAB),
-		forceTrackChanges: customization?.forceTrackChanges === true,
+		forceTrackChanges: forced === true || (typeof forced === 'object' && forced !== null),
+		restoreTrackingOnSave: typeof forced === 'object' && forced?.restoreOnSave === true,
 	};
 }
 
