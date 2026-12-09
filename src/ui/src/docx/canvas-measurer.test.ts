@@ -18,7 +18,8 @@ const FACES: Record<string, { ascent: number; descent: number; line: number }> =
 };
 
 const sizeOf = (font: string) => Number(/([\d.]+)px/u.exec(font)?.[1] ?? NaN);
-const faceOf = (font: string) => Object.entries(FACES).find(([name]) => font.includes(name))?.[1];
+const faceOf = (font: string, faces = FACES) =>
+	Object.entries(faces).find(([name]) => font.includes(name))?.[1];
 // Chromium draws a font at its size rounded down to 1/100 px (14.66 px for 11 pt) and joins "tt"
 // into a glyph 73 units narrower than the two letters unless ligatures are turned off.
 const drawnSize = (size: number) => Math.floor(size * 100) / 100;
@@ -28,7 +29,7 @@ const widthAt = (text: string, size: number, ligatures: boolean) =>
 
 afterEach(() => vi.restoreAllMocks());
 
-function mockBrowser() {
+function mockBrowser(faces = FACES) {
 	vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function () {
 		const context = {
 			font: '',
@@ -36,7 +37,7 @@ function mockBrowser() {
 			textRendering: 'auto',
 			measureText: (text: string) => {
 				const size = sizeOf(context.font);
-				const face = faceOf(context.font);
+				const face = faceOf(context.font, faces);
 				return {
 					width: widthAt(text, drawnSize(size), context.textRendering !== 'optimizeSpeed'),
 					...(face && {
@@ -52,7 +53,7 @@ function mockBrowser() {
 		this: HTMLElement,
 	) {
 		const size = sizeOf(this.style.font);
-		const face = faceOf(this.style.font);
+		const face = faceOf(this.style.font, faces);
 		const ligatures = !/none|no-common-ligatures/.test(this.style.fontVariantLigatures);
 		return {
 			height: face ? Math.round((size * face.line) / 2048) : 0,
