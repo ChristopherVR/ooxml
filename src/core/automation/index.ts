@@ -1,4 +1,5 @@
 export * from './docx';
+export * from './docx-format';
 export * from './docx-forms';
 export * from './xlsx';
 export {

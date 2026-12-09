@@ -68,7 +68,7 @@ ooxml-tools --root /path/to/documents --formats docx,xlsx      # only these
 
 | Format     | Tools                                                                                                                                                                                          |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Word       | `docx_inspect`, `docx_list_form_fields`, `docx_create`, `docx_set_run_text`, `docx_suggest_run_text` (the same edit as tracked changes), `docx_fill_form_fields`                               |
+| Word       | `docx_inspect`, `docx_list_form_fields`, `docx_create`, `docx_set_run_text`, `docx_suggest_run_text` (the same edit as tracked changes), `docx_fill_form_fields`, `docx_set_run_format`        |
 | Excel      | `xlsx_inspect`, `xlsx_read_range`, `xlsx_read_filled_cells`, `xlsx_find`, `xlsx_read_table`, `xlsx_create`, `xlsx_set_cells`, `xlsx_propose_edits` and `xlsx_apply_proposal` (a reviewed edit) |
 | Visio      | `visio_inspect`, `visio_edit` (an atomic batch of text and conservative geometry edits)                                                                                                        |
 | PowerPoint | 74 tools under their established unprefixed names, such as `get_slide`, `add_slide` and `batch_update_elements`; reads accept `.pptx` and `.ppt`, edits write `.pptx`                          |

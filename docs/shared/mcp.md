@@ -62,7 +62,9 @@ is a visible diff. See [stability.md](../project/stability.md).
 
 - Word: `docx_inspect` (blocks, stable paragraph ids, runs), `docx_list_form_fields`,
   `docx_create`, `docx_set_run_text` (ordinary runs only), `docx_suggest_run_text` (the same
-  edit as tracked changes) and `docx_fill_form_fields`.
+  edit as tracked changes), `docx_fill_form_fields` and `docx_set_run_format` (bold, italic,
+  underline, caps, small caps, highlight, shading, color, font and size set or removed on a range
+  of runs of one paragraph, field results included).
 - Excel, reads first and every read bounded: `xlsx_inspect` (sheets and their sizes; start here),
   `xlsx_read_range` (at most 10,000 cells), `xlsx_read_filled_cells` (one sheet or all, at most
   10,000 cells, default 2,000, with per-sheet totals and omitted counts; the function behind it,

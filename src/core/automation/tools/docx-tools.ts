@@ -1,13 +1,17 @@
 import { z } from 'zod';
 import { createDocx, inspectDocx, setDocxRunText, suggestDocxRunText } from '../docx';
+import { setDocxRunFormat } from '../docx-format';
 import { fillDocxFormFields, listDocxFormFields } from '../docx-forms';
+import { ST_HighlightColor } from '../../docx/generated/wml-simple-types';
 import { createTool, editTool, id, index, longText, readTool } from './define';
 import type { AutomationTool } from './types';
 
 const format = 'docx';
 const extensions = ['.docx'];
+const toggle = z.boolean().nullable().optional();
+const rgb = z.string().regex(/^#?[0-9a-fA-F]{6}$/u);
 
-/** Word tools: inspect, create, edit runs directly or as tracked changes, and fill forms. */
+/** Word tools: inspect, create, edit and format runs directly or as tracked changes, fill forms. */
 export const docxTools: readonly AutomationTool[] = [
 	readTool({
 		name: 'docx_inspect',
@@ -70,5 +74,33 @@ export const docxTools: readonly AutomationTool[] = [
 			partial: z.boolean().optional(),
 		},
 		run: (bytes, p) => fillDocxFormFields(bytes, p.values, p.partial ? { partial: true } : {}),
+	}),
+	editTool({
+		name: 'docx_set_run_format',
+		description:
+			'Set or remove direct character formatting on runs runIndex to lastRunIndex (inclusive) of one paragraph, field result runs included: bold, italic, underline (single), caps, smallCaps, highlight (a Word highlight color or none), shading and color (RRGGBB, color also auto), font (the Latin font) and size (points, in half points). A value sets the property, null removes the direct formatting so the run takes it from its styles, a property left out is kept. A document tracking changes is rejected.',
+		format,
+		extensions,
+		input: {
+			paragraphId: id,
+			runIndex: index,
+			lastRunIndex: index.optional(),
+			set: z.strictObject({
+				bold: toggle,
+				italic: toggle,
+				underline: toggle,
+				caps: toggle,
+				smallCaps: toggle,
+				highlight: z.enum(ST_HighlightColor).nullable().optional(),
+				shading: rgb.nullable().optional(),
+				color: z
+					.union([rgb, z.literal('auto')])
+					.nullable()
+					.optional(),
+				font: z.string().min(1).max(255).nullable().optional(),
+				size: z.number().min(1).max(1638).multipleOf(0.5).nullable().optional(),
+			}),
+		},
+		run: (bytes, p) => setDocxRunFormat(bytes, p),
 	}),
 ];
