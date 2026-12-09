@@ -18,7 +18,8 @@ const FACES: Record<string, { ascent: number; descent: number; line: number }> =
 };
 
 const sizeOf = (font: string) => Number(/([\d.]+)px/u.exec(font)?.[1] ?? NaN);
-const faceOf = (font: string) => Object.entries(FACES).find(([name]) => font.includes(name))?.[1];
+let faces = FACES;
+const faceOf = (font: string) => Object.entries(faces).find(([name]) => font.includes(name))?.[1];
 // Chromium draws a font at its size rounded down to 1/100 px (14.66 px for 11 pt) and joins "tt"
 // into a glyph 73 units narrower than the two letters unless ligatures are turned off.
 const drawnSize = (size: number) => Math.floor(size * 100) / 100;
@@ -26,9 +27,13 @@ const ADVANCE = 1000;
 const widthAt = (text: string, size: number, ligatures: boolean) =>
 	((text.length * ADVANCE - (ligatures ? (text.match(/tt/g)?.length ?? 0) * 73 : 0)) * size) / 2048;
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+	vi.restoreAllMocks();
+	faces = FACES;
+});
 
-function mockBrowser() {
+function mockBrowser(reported: typeof FACES = FACES) {
+	faces = reported;
 	vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function () {
 		const context = {
 			font: '',
@@ -170,6 +175,85 @@ describe('where the line gap goes (#382)', () => {
 		const font = { family: 'Calibri', sizePx };
 		expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * 1950) / 2048, 3);
 		expect(measurer.lineHeightOf(font)).toBeCloseTo((sizePx * 2500) / 2048, 3);
+	});
+
+	it.each([
+		['Calibri', 'Calibri', undefined],
+		// A font Word lacks is drawn with Calibri: the stand-in the browser has takes its baseline.
+		['Marianne', 'Calibri', { familyClass: 'swiss' }],
+		// So is one whose font table alternate names that face (M-104: altName Calibri, modern).
+		['Marianne', 'Calibri', { familyClass: 'modern', alternate: 'Calibri' }],
+		['Candara', 'Candara', undefined],
+	] as const)(
+		'keeps the Windows descent of %s (as %s) where the browser reads hhea metrics (M-104)',
+		(family, face, fallback) => {
+			// Chromium on Linux: Calibri's hhea ascender 1536 and descender 512 with a 452 unit gap.
+			mockBrowser({ ...FACES, [face]: { ascent: 1536, descent: 512, line: 2500 } });
+			const measurer = createCanvasMeasurer();
+			const font = { family, sizePx, ...(fallback ? { fallback } : {}) };
+			// The Office table keeps four decimals of the em.
+			expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * 1950) / 2048, 2);
+			expect(measurer.lineHeightOf(font)).toBeCloseTo((sizePx * 2500) / 2048, 3);
+		},
+	);
+
+	it('gives Corbel the Windows line Word does, not its shorter hhea line (2149)', () => {
+		// Chromium on Linux: hhea 1523 + 525 with a 425 unit gap (2473), Windows 1950 + 550 (2500).
+		mockBrowser({ ...FACES, Corbel: { ascent: 1523, descent: 525, line: 2473 } });
+		const measurer = createCanvasMeasurer();
+		const font = { family: 'Corbel', sizePx };
+		expect(measurer.lineHeightOf(font)).toBeCloseTo((sizePx * 2500) / 2048, 2);
+		expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * 1950) / 2048, 2);
+	});
+
+	it('gives Segoe UI Emoji the Windows line Word does, not its hhea line 24% shorter (R-emoji-ligne)', () => {
+		// Chromium on Linux: hhea 1491 + 431 with a 269 unit gap (2191), Windows 2210 + 514 (2724).
+		mockBrowser({ ...FACES, 'Segoe UI Emoji': { ascent: 1491, descent: 431, line: 2191 } });
+		const measurer = createCanvasMeasurer();
+		const font = { family: 'Segoe UI Emoji', sizePx };
+		expect(measurer.lineHeightOf(font)).toBeCloseTo((sizePx * 2724) / 2048, 2);
+		expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * 2210) / 2048, 2);
+	});
+
+	it('leaves a box far from both Segoe UI Emoji lines to the browser', () => {
+		// Another emoji face drawn in its place (Noto Color Emoji: 1.17 em).
+		mockBrowser({ ...FACES, 'Segoe UI Emoji': { ascent: 1950, descent: 446, line: 2396 } });
+		const measurer = createCanvasMeasurer();
+		const font = { family: 'Segoe UI Emoji', sizePx };
+		expect(measurer.lineHeightOf(font)).toBeCloseTo((sizePx * 2396) / 2048, 2);
+	});
+
+	it('keeps the line of a font the browser has, whatever its alternate or Word default (52, 3270)', () => {
+		// Word draws Roboto Light (font table alternate Times New Roman) and Source Sans Pro (a font
+		// it is taken not to know, so Calibri's table) with the fonts themselves: their own lines,
+		// on Roboto's Windows metrics (1946 + 512) where the browser reads hhea (1900 + 500).
+		// Listed first: the mock measures the first face of the CSS stack it knows.
+		mockBrowser({
+			'Roboto Light': { ascent: 1900, descent: 500, line: 2400 },
+			'Source Sans Pro': { ascent: 2015, descent: 559, line: 2574 },
+			...FACES,
+		});
+		const measurer = createCanvasMeasurer();
+		const roboto = { family: 'Roboto Light', sizePx, fallback: { alternate: 'Times New Roman' } };
+		expect(measurer.lineHeightOf(roboto)).toBeCloseTo((sizePx * 2458) / 2048, 2);
+		const source = { family: 'Source Sans Pro', sizePx, fallback: { familyClass: 'swiss' as const } };
+		expect(measurer.lineHeightOf(source)).toBeCloseTo((sizePx * 2574) / 2048, 2);
+	});
+
+	it('leaves a font outside the Office table on the browser metrics', () => {
+		mockBrowser({ ...FACES, 'Open Sans': { ascent: 1567, descent: 492, line: 2789 } });
+		const measurer = createCanvasMeasurer();
+		const font = { family: 'Open Sans', sizePx };
+		expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * (2789 - 492)) / 2048, 3);
+	});
+
+	it('gives MS Gothic the 1.3 em line Word does, not its 1 em glyph box (R-msgothic-ligne)', () => {
+		// 220 + 36 of 256 units in every table; Word adds 38 above and below (93.4 pt at 72 pt).
+		mockBrowser({ ...FACES, 'MS Gothic': { ascent: 1760, descent: 288, line: 2048 } });
+		const measurer = createCanvasMeasurer();
+		const font = { family: 'MS Gothic', sizePx };
+		expect(measurer.lineHeightOf(font)).toBeCloseTo((sizePx * 332) / 256, 2);
+		expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * 258) / 256, 2);
 	});
 
 	it('splits the typographic gap of a USE_TYPO_METRICS font above and below the text', () => {

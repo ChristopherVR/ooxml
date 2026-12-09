@@ -2,19 +2,27 @@ import {
 	angsanaNewWidthEm,
 	createFakeMeasurer,
 	cssFontStack,
+	wordFaceVerticalMetrics,
+	wordOwnVerticalMetrics,
 	ligatureCss,
 	type LayoutFontSpec,
 	type TextMeasurer,
 } from 'ooxml-core/docx/layout';
 import { smallCapsRuns } from 'ooxml-core/docx/ui';
 import { usesSyntheticItalic } from './print-font-style';
-import { typoLineGapEm } from 'ooxml-core/text';
+import { typoLineGapEm, wordEastAsianLineMetrics } from 'ooxml-core/text';
 import {
 	createReferenceTextMeasurer,
 	REFERENCE_FONT_PX,
 	type ReferenceTextMeasurer,
 } from '../fonts/reference-measure';
 import { isFontFamilyInstalledLocally } from '../fonts/webfonts-browser';
+
+/**
+ * The CSS normal line, in ems, of the Office faces whose hhea ascender, descender and gap make a
+ * box more than 3% off their Windows one, as a browser reading hhea metrics measures them.
+ */
+const HHEA_LINE_EM = new Map([['segoe ui emoji', (1491 + 431 + 269) / 2048]]);
 
 export interface CanvasMeasurerOptions {
 	/**
@@ -105,6 +113,46 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 			ascent: (ascent + above) / referencePx,
 			height: height / referencePx,
 		};
+		// Word lays an Office font's line out on its Windows metrics (and the hhea leading past
+		// them): ascent + descent + leading from the Office table. A browser that reads the hhea
+		// ascender and descender instead (Chromium on Linux) splits Calibri's 1950 + 550 units as
+		// 1536 + 452 of gap above and 512 below, each line's baseline 0.019 em low and a Symbol
+		// bullet's line 0.019 em short (M-104); and it makes Corbel's line its hhea 2473 units
+		// rather than Windows' 2500, 1.1% short (2149). When the browser's box is within 3% of the
+		// table's, the table's height and descent place the line; a box further off is another
+		// face than the one the table describes. The table of a font's alternate or of Word's
+		// default face describes the face the browser measured only when the boxes agree: a font
+		// the browser has (Roboto Light, alternate Times New Roman, in 52; Source Sans Pro, taken
+		// for a font Word draws with Calibri, in 3270) keeps its own height, as in Word, which
+		// has these fonts too; only its descent may follow the table.
+		const word = wordFaceVerticalMetrics(font.family, font.fallback);
+		if (word && !word.lineGap) {
+			const total = word.ascent + word.descent;
+			const off = Math.abs(metrics.height - total);
+			const own = wordOwnVerticalMetrics(font.family) !== undefined;
+			// A face whose hhea box is not its Windows one: the browser's box matching the hhea box
+			// is the face the table describes (Segoe UI Emoji: hhea 0.728 + 0.210 + 0.131, Windows
+			// 1.079 + 0.251, the line Word gives an emoji: R-emoji-ligne).
+			const hhea = own ? HHEA_LINE_EM.get(font.family.trim().toLowerCase()) : undefined;
+			if (hhea !== undefined && Math.abs(metrics.height - hhea) < 0.005 * hhea) {
+				metrics.height = total;
+				metrics.ascent = word.ascent;
+			}
+			// The table keeps four decimals: within them, the browser's box is the table's already.
+			const heightOff = off > 0.002;
+			const descentOff = Math.abs(metrics.height - metrics.ascent - word.descent) > 0.002;
+			if (off < (own ? 0.03 * total : 0.005) && (heightOff || descentOff)) {
+				if (heightOff && own) metrics.height = total;
+				metrics.ascent = metrics.height - word.descent;
+			}
+		}
+		// Word gives a legacy East Asian font (MS Gothic, MS Mincho, SimSun…) a line 0.3 em taller
+		// than its glyph box, as the PDF export's file measurer does: a browser reads 1 em.
+		const eastAsian = wordEastAsianLineMetrics(font.family);
+		if (eastAsian) {
+			metrics.ascent = eastAsian.ascent;
+			metrics.height = eastAsian.ascent + eastAsian.descent;
+		}
 		if (metricCache.size >= 256) metricCache.delete(metricCache.keys().next().value!);
 		metricCache.set(faceKey, metrics);
 		return metrics;

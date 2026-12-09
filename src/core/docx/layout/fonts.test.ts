@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { loadDocx, type DocumentModel } from '../index';
 import { adaptDocumentModel } from './adapter';
-import { cssFontStack } from './fonts';
+import { cssFontStack, wordFaceVerticalMetrics, wordOwnVerticalMetrics } from './fonts';
 import type { LayoutParagraph } from './input';
 import { layoutDocumentModel } from './layout';
 import type { TextMeasurer } from './measure';
@@ -107,5 +107,49 @@ describe('font fidelity', () => {
 		expect(at(heading.runs, 1).bold).toBe(true);
 		expect(body.runs.map((run) => run.text)).toEqual(['', 'CAPS']);
 		expect(at(body.runs, 1)).toMatchObject({ fontFamily: 'Calibri', fontSizePt: 11 });
+	});
+});
+
+describe('cssFontStack for a font Word neither has nor knows', () => {
+	it('measures it with the face Word draws it with, after an installed copy', () => {
+		// Marianne (the French State face) listed with family auto: Word draws it with Calibri.
+		expect(cssFontStack('Marianne', { familyClass: 'auto' })).toBe(
+			'"Marianne", "Calibri", "Carlito", sans-serif',
+		);
+		// Not in the font table: Word takes Cambria.
+		expect(cssFontStack('Marianne')).toContain('"Cambria", "Caladea"');
+		// A font Word knows keeps its own metric clones only.
+		expect(cssFontStack('Arial')).not.toContain('Calibri');
+	});
+
+	it('draws Linux Libertine with Cambria, whatever its font table class (R-police-auto, M-112)', () => {
+		// Word 16: the entry LibreOffice saves (family auto) under this name -> Cambria; the same
+		// entry under an unknown name -> Calibri.
+		const auto = { familyClass: 'auto' as const, panose: '02000503000000000000' };
+		expect(cssFontStack('Linux Libertine Display G', auto)).toContain('"Cambria", "Caladea"');
+		expect(cssFontStack('Linux Libertine G', auto)).not.toContain('Calibri');
+		expect(cssFontStack('Inconnue A', auto)).toContain('"Calibri"');
+		// Its lines are Cambria's, not those of the Libertine face Word does not draw.
+		expect(wordOwnVerticalMetrics('Linux Libertine Display G')).toBeUndefined();
+		expect(wordFaceVerticalMetrics('Linux Libertine Display G', auto)).toStrictEqual(
+			wordFaceVerticalMetrics('Cambria'),
+		);
+	});
+	it('follows Word\'s alias table for plain names it maps (R-police-pv-2)', () => {
+		// Word 16: "Futura" -> Century Gothic, "Palatino" -> Palatino Linotype, "Times" -> Times New Roman.
+		expect(cssFontStack('Futura')).toContain('"Century Gothic"');
+		expect(cssFontStack('Futura')).not.toContain('Cambria');
+		expect(cssFontStack('Palatino')).toContain('"Palatino Linotype"');
+		expect(cssFontStack('Times')).toContain('"Times New Roman"');
+		// Lines on the Windows metrics of the face Word draws.
+		expect(wordFaceVerticalMetrics('Palatino')).toStrictEqual(
+			wordFaceVerticalMetrics('Palatino Linotype'),
+		);
+		expect(wordFaceVerticalMetrics('Times')).toStrictEqual(
+			wordFaceVerticalMetrics('Times New Roman'),
+		);
+		expect(wordFaceVerticalMetrics('Futura')).toStrictEqual(
+			wordFaceVerticalMetrics('Century Gothic'),
+		);
 	});
 });

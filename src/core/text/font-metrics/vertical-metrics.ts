@@ -12,7 +12,8 @@
  * @module text/font-metrics/vertical-metrics
  */
 
-import { OFFICE_FONT_METRICS } from './office-font-metrics.generated';
+import { OFFICE_FONT_LEADING } from './office-font-leading.generated';
+import { OFFICE_FONT_METRICS, type OfficeFontMetrics } from './office-font-metrics.generated';
 
 /** A font's ascent and descent as fractions of the em. */
 export interface VerticalMetrics {
@@ -39,6 +40,32 @@ export function namedFontVerticalMetrics(family: string | undefined): VerticalMe
 }
 
 /**
+ * Office cloud fonts outside the Windows font folder whose Windows metrics differ from their
+ * `hhea` ones, as `[ascent, descent, lineGap]` em: Word lays their lines out on `winAscent` and
+ * `winDescent` like any font without `USE_TYPO_METRICS`, while a browser reads `hhea`. Read from
+ * the files Word downloads: Roboto Light and Roboto Condensed Medium are 1946 + 512 of 2048 units
+ * on Windows, 1900 + 500 in `hhea` (52: each Roboto line 0.028 em short in a browser).
+ */
+const CLOUD_FONT_METRICS: ReadonlyMap<string, OfficeFontMetrics> = new Map(
+	['roboto', 'roboto light', 'roboto condensed', 'roboto condensed medium'].map(
+		(name) => [name, [1946 / 2048, 512 / 2048, 0] as const],
+	),
+);
+
+/**
+ * The ascent and descent (em) Word lays a line of a legacy East Asian Office font out on: its
+ * 220 + 36 of 256 units with 38 more above and below, 1.297 em (R-msgothic-ligne, 72 pt: MS
+ * Gothic, MS Mincho and SimSun lines 93.4 pt; with Segoe UI Symbol, 1.0791 em of ascent plus
+ * 0.29 of descent). `undefined` for any other font.
+ */
+export function wordEastAsianLineMetrics(family: string | undefined): VerticalMetrics | undefined {
+	const metrics = namedFontVerticalMetrics(family);
+	return metrics
+		? { ascent: metrics.ascent + 38 / 256, descent: metrics.descent + 38 / 256 }
+		: undefined;
+}
+
+/**
  * The vertical metrics PowerPoint lays `family` out on, when it is one of the
  * fonts that ship with Windows and Office (see `office-font-metrics.generated`),
  * else `undefined`. Matching ignores case. Unlike {@link namedFontVerticalMetrics}
@@ -47,7 +74,8 @@ export function namedFontVerticalMetrics(family: string | undefined): VerticalMe
  * ascent and descent of the ones the browser does not have.
  */
 export function officeFontVerticalMetrics(family: string | undefined): VerticalMetrics | undefined {
-	const known = family ? OFFICE_FONT_METRICS.get(family.trim().toLowerCase()) : undefined;
+	const key = family?.trim().toLowerCase();
+	const known = key ? (OFFICE_FONT_METRICS.get(key) ?? CLOUD_FONT_METRICS.get(key)) : undefined;
 	if (!known) {
 		return undefined;
 	}
@@ -83,4 +111,18 @@ const TYPO_LINE_GAP: ReadonlyMap<string, number> = new Map([
 export function typoLineGapEm(family: string | undefined): number {
 	const own = family ? TYPO_LINE_GAP.get(family.trim().toLowerCase()) : undefined;
 	return own ?? officeFontVerticalMetrics(family)?.lineGap ?? 0;
+}
+
+/**
+ * An Office font's metrics as Word lays a line out on them: a font without a typographic line gap
+ * keeps its Windows ascent and descent and gets the leading its `hhea` gap adds past them above
+ * the ascent (Arial and Times New Roman: 2355/2048 em; Calibri: none, 1950 + 550). A font with
+ * `USE_TYPO_METRICS` keeps its typographic metrics and gap. `undefined` for a font not in the
+ * Windows and Office table. Matching ignores case.
+ */
+export function wordOfficeVerticalMetrics(family: string | undefined): VerticalMetrics | undefined {
+	const metrics = officeFontVerticalMetrics(family);
+	if (!metrics || metrics.lineGap || !family) return metrics;
+	const leading = OFFICE_FONT_LEADING.get(family.trim().toLowerCase()) ?? 0;
+	return { ascent: metrics.ascent + leading, descent: metrics.descent };
 }

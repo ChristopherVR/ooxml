@@ -64,7 +64,12 @@ import { isLiteralSoftHyphen } from '../literal-soft-hyphens';
 import { allCapsText, smallCapsText } from '../caps-display';
 import { formFieldDisplayText } from '../form-fields';
 import { formCheckboxObject } from './form-checkbox';
-import { runsWithGlyphFallback } from './glyph-fallback';
+import {
+	embeddedCoverage,
+	runsWithEmbeddedFallback,
+	runsWithGlyphFallback,
+	runsWithWordSymbolFallback,
+} from './glyph-fallback';
 import { automaticTextColor } from '../../color/contrast';
 import { wordHighlightColors } from '../highlight';
 import { paragraphMarkRun } from '../paragraph-mark';
@@ -260,6 +265,7 @@ interface AdaptContextFingerprint {
 	tableStyles: DocumentModel['tableStyles'];
 	theme: DocumentModel['theme'];
 	fontFallbacks: DocumentModel['fontFallbacks'];
+	embeddedFonts: DocumentModel['embeddedFonts'];
 	compatibilityKey: string;
 	defaultTabStopTwips: DocumentModel['defaultTabStopTwips'];
 	formFieldShading: DocumentModel['formFieldShading'];
@@ -305,6 +311,7 @@ function sameAdaptFingerprint(a: AdaptContextFingerprint, b: AdaptContextFingerp
 		a.tableStyles === b.tableStyles &&
 		a.theme === b.theme &&
 		a.fontFallbacks === b.fontFallbacks &&
+		a.embeddedFonts === b.embeddedFonts &&
 		a.compatibilityKey === b.compatibilityKey &&
 		a.defaultTabStopTwips === b.defaultTabStopTwips &&
 		a.formFieldShading === b.formFieldShading &&
@@ -430,6 +437,7 @@ export function adaptDocumentModel(
 			tableStyles: model.tableStyles,
 			theme: model.theme,
 			fontFallbacks: model.fontFallbacks,
+			embeddedFonts: model.embeddedFonts,
 			compatibilityKey: `${addParagraphSpacing ? 1 : 0}${squeeze ? 1 : 0}${halfAverageSqueeze ? 1 : 0}${keepSpaceBeforePageBreak ? 1 : 0}${keepWrappingFloatsAboveBottomMargin ? 1 : 0}${compatibility.doNotExpandShiftReturn ? 1 : 0}${forgetLastTab ? 1 : 0}${honoursLayoutInCell(compatibility) ? 1 : 0}${model.doNotBreakWrappedTables ? 1 : 0}${openType ? 1 : 0}${model.usesImplicitNormalStyle ? 1 : 0}${model.compatibilityMode ?? ''}${balancedSpaces ?? ''}`,
 			defaultTabStopTwips: model.defaultTabStopTwips,
 			formFieldShading: model.formFieldShading,
@@ -895,6 +903,13 @@ export function adaptDocumentModel(
 		const fallback = run.fontFamily && model.fontFallbacks?.get(run.fontFamily.toLowerCase());
 		return fallback ? { ...run, fontFallback: fallback } : run;
 	}
+	const embedded = embeddedCoverage(model.embeddedFonts);
+	/** `run` split by the face that draws each of its characters. */
+	function glyphRuns(run: LayoutRun): LayoutRun[] {
+		return runsWithEmbeddedFallback(withFontFallback(run), embedded)
+			.flatMap((item) => runsWithWordSymbolFallback(item, embedded))
+			.flatMap((item) => runsWithGlyphFallback(item, options.fontForGrapheme));
+	}
 	function adaptParagraph(
 		paragraph: Paragraph,
 		markLabel?: string,
@@ -934,7 +949,7 @@ export function adaptDocumentModel(
 				tableStyleRun,
 			);
 			return (formatting ? scriptLayoutRuns(adapted, formatting, theme) : [adapted]).flatMap(
-				(item) => runsWithGlyphFallback(withFontFallback(item), options.fontForGrapheme),
+				glyphRuns,
 			);
 		}
 		// A symbol that shares its run with text is drawn in its own font, the text in the run's.
@@ -1034,9 +1049,7 @@ export function adaptDocumentModel(
 			...(compatibility.doNotExpandShiftReturn && resolved.justification !== 'distribute'
 				? { doNotExpandShiftReturn: true }
 				: {}),
-			runs: (marker ? [marker, ...taggedRuns] : taggedRuns).flatMap((run) =>
-				runsWithGlyphFallback(withFontFallback(run), options.fontForGrapheme),
-			),
+			runs: (marker ? [marker, ...taggedRuns] : taggedRuns).flatMap(glyphRuns),
 			...(footnotes.length ? { footnotes } : {}),
 			...box,
 			...(resolved.tabStops?.length || label?.tabStopTwips !== undefined

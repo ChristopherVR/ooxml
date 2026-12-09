@@ -1,8 +1,43 @@
 import type { FontFallback } from '../font-table';
 import { metricFontFamily } from '../../text/metric-font-family';
 import { DEFAULT_FONT_FAMILY } from './units';
+import {
+	wordOfficeVerticalMetrics,
+	type VerticalMetrics,
+} from '../../text/font-metrics/vertical-metrics';
+import { familyKeys, wordDefaultFaces, wordNamedDefaultFaces } from '../word-default-faces';
 
-/** Word's pagination policy uses metric-compatible substitutes from shared text. */
+/**
+ * Word's pagination policy uses metric-compatible substitutes from shared text. A font Word
+ * neither has nor knows is measured with the face Word draws it with (Calibri or Cambria, or their
+ * clones), as the PDF export draws it, rather than with the browser's generic family: an installed
+ * copy of the font still comes first.
+ */
 export function cssFontStack(family: string | undefined, fallback?: FontFallback): string {
-	return metricFontFamily(family?.trim() || DEFAULT_FONT_FAMILY, fallback);
+	const name = family?.trim() || DEFAULT_FONT_FAMILY;
+	return metricFontFamily(name, fallback, wordDefaultFaces(familyKeys(name, fallback), fallback));
+}
+
+/**
+ * The vertical metrics (em) Word lays a line of `family` out on: those of the Office font itself
+ * or of its font table alternate (Marianne's Calibri), or of the face Word draws a font it neither has nor knows with (Calibri or Cambria). `undefined`
+ * for a font outside the Windows and Office table, whose own metrics are all there is.
+ */
+/** The Office table's metrics (em) for `family` itself, without its alternate or Word's default face. */
+export function wordOwnVerticalMetrics(family: string | undefined): VerticalMetrics | undefined {
+	const name = family?.trim() || DEFAULT_FONT_FAMILY;
+	return wordNamedDefaultFaces(familyKeys(name)) ? undefined : wordOfficeVerticalMetrics(name);
+}
+
+export function wordFaceVerticalMetrics(
+	family: string | undefined,
+	fallback?: FontFallback,
+): VerticalMetrics | undefined {
+	const name = family?.trim() || DEFAULT_FONT_FAMILY;
+	const named = wordNamedDefaultFaces(familyKeys(name));
+	if (named) return wordOfficeVerticalMetrics(named[0]);
+	const own = wordOfficeVerticalMetrics(name) ?? wordOfficeVerticalMetrics(fallback?.alternate);
+	if (own) return own;
+	const face = wordDefaultFaces(familyKeys(name, fallback), fallback)?.[0];
+	return face ? wordOfficeVerticalMetrics(face) : undefined;
 }
