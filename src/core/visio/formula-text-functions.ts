@@ -60,15 +60,54 @@ function hasArgument(node: VisioFormulaAst | undefined): node is VisioFormulaAst
 	return node !== undefined && (node.kind !== 'string' || !node.omitted);
 }
 
+const DECIMAL_TEXT = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/u;
+
 function numericTextOption(value: string): number | undefined {
 	const normalized = value.trim().toLowerCase();
 	if (normalized === 'true') return 1;
 	if (normalized === 'false') return 0;
-	if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/u.test(normalized)) {
+	if (DECIMAL_TEXT.test(normalized)) {
 		const numeric = Number(normalized);
 		if (Number.isFinite(numeric)) return numeric;
 	}
 	return undefined;
+}
+
+function unicharTextNumber(source: string): number {
+	// Trim ASCII spaces only. Do not parse generated text as a ShapeSheet expression.
+	if (/[^\x20-\x7e]/u.test(source))
+		return unsupported('UNICHAR argument could not be evaluated as a scalar');
+	const value = source.trim().toLowerCase();
+	if (value === 'true') return 1;
+	if (value === 'false' || value === '') return 0;
+	if (DECIMAL_TEXT.test(value)) return Number(value);
+	if (/^[+-]?0x[\da-f]+$/u.test(value)) {
+		const unsigned = Number(value.replace(/^[+-]/u, ''));
+		return value.startsWith('-') ? -unsigned : unsigned;
+	}
+	return unsupported('UNICHAR argument could not be evaluated as a scalar');
+}
+
+function isTextValue(node: VisioFormulaAst): boolean {
+	return (
+		node.kind === 'string' ||
+		(node.kind === 'binary' && node.operator === '&') ||
+		(node.kind === 'call' && textResultFunctions.has(node.name))
+	);
+}
+
+function unicharScalarNumber(node: VisioFormulaAst, context: VisioTextContext): number {
+	let argument: VisioFormulaValue;
+	try {
+		argument = context.number(node);
+	} catch (error) {
+		// An unknown coercion must not accidentally trigger an IFERROR fallback.
+		if (error instanceof VisioFormulaError && error.code === 'value')
+			return unsupported('UNICHAR argument could not be evaluated as a scalar');
+		throw error;
+	}
+	if (argument.unit !== 'scalar') return unsupported('UNICHAR with a unit-bearing argument');
+	return argument.value;
 }
 
 function substituteOccurrence(context: VisioTextContext, node: VisioFormulaAst): number {
@@ -212,19 +251,12 @@ export function evaluateFormulaText(
 	}
 	if (name === 'UNICHAR') {
 		arity(1);
-		let argument: VisioFormulaValue;
-		try {
-			argument = context.number(args[0]!);
-		} catch (error) {
-			// Native Visio also coerces text expressions. Do not read a numeric evaluator
-			// failure as a native value error and accidentally trigger an IFERROR fallback.
-			if (error instanceof VisioFormulaError && error.code === 'value')
-				return unsupported('UNICHAR argument could not be evaluated as a scalar');
-			throw error;
-		}
-		if (argument.unit !== 'scalar') return unsupported('UNICHAR with a unit-bearing argument');
+		const argument = args[0]!;
+		const value = isTextValue(argument)
+			? unicharTextNumber(text(argument, name))
+			: unicharScalarNumber(argument, context);
 		// Visio truncates to a signed 32-bit integer, then outputs one UTF-16 code unit.
-		const code = Math.trunc(argument.value);
+		const code = Math.trunc(value);
 		const unit = code & 0xffff;
 		if (code < -0x8000_0000 || code > 0x7fff_ffff || unit === 0)
 			return formulaFailure('value', 'UNICHAR requires a nonzero UTF-16 code unit');

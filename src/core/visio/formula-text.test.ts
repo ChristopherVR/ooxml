@@ -167,8 +167,35 @@ describe('ShapeSheet string functions on literal text', () => {
 		expect(number(formula)).toBe(expected);
 	});
 
+	it.each([
+		['STRSAME(UNICHAR("65"),"A")', 1],
+		['STRSAME(UNICHAR(" +065.99 "),"A")', 1],
+		['STRSAME(UNICHAR("6.5e1"),"A")', 1],
+		['STRSAME(UNICHAR("65."),"A")', 1],
+		['STRSAME(UNICHAR(" -65471.9 "),"A")', 1],
+		['STRSAME(UNICHAR(" TrUe "),UNICHAR(1))', 1],
+		['STRSAME(UNICHAR("0X41"),"A")', 1],
+		['STRSAME(UNICHAR("+0x10041"),"A")', 1],
+		['STRSAME(UNICHAR("-0x41"),UNICHAR(65471))', 1],
+		['STRSAME(UNICHAR("6"&INT(5)),"A")', 1],
+		['STRSAME(UNICHAR(TRIM(" 65 ")),"A")', 1],
+		['STRSAME(UNICHAR(LEFT("65x",2)),"A")', 1],
+		['STRSAME(UNICHAR("2147483647.9"),UNICHAR(65535))', 1],
+		['IFERROR(LEN(UNICHAR("65536")),77)', 77],
+		['IFERROR(LEN(UNICHAR("2147483648")),77)', 77],
+		['IFERROR(LEN(UNICHAR("1e99999")),77)', 77],
+		['IFERROR(LEN(UNICHAR("FALSE")),77)', 77],
+		['IFERROR(LEN(UNICHAR(" ")),77)', 77],
+	])('matches native UNICHAR scalar text coercion for %s', (formula, expected) => {
+		expect(run(formula).value).toBe(expected);
+	});
+
 	it('does not hide unsupported native UNICHAR coercion in IFERROR', () => {
 		expect(() => run('IFERROR(LEN(UNICHAR("2^6+1")),77)')).toThrow(/as a scalar/);
+		expect(() => run('IFERROR(LEN(UNICHAR("2^"&"6+1")),77)')).toThrow(/as a scalar/);
+		expect(() => run('IFERROR(LEN(UNICHAR("65 in")),77)')).toThrow(/as a scalar/);
+		expect(() => run('IFERROR(LEN(UNICHAR("\t65")),77)')).toThrow(/as a scalar/);
+		expect(() => run('IFERROR(LEN(UNICHAR("\u00a065")),77)')).toThrow(/as a scalar/);
 		expect(() => run('IFERROR(LEN(UNICHAR(65 cm)),77)')).toThrow(/unit-bearing/);
 	});
 
@@ -385,11 +412,23 @@ it('refreshes CHAR- and UNICHAR-derived numeric caches after a resize without re
 			before: 77,
 			after: 1,
 		},
+		{
+			name: 'UnicodeTextChoice',
+			formula: 'IF(STRSAME(UNICHAR("6"&INT(Width/(1 in)+3)),"A"),11,22)',
+			before: 11,
+			after: 22,
+		},
+		{
+			name: 'UnicodeTextBoundary',
+			formula: 'IFERROR(LEN(UNICHAR("6553"&INT(Width/(1 in)+5))),77)',
+			before: 1,
+			after: 77,
+		},
 	];
 	const inputs = values
 		.map(
 			({ name, formula, before }) =>
-				`<Row N="${name}">${cell('Value', before, formula.replaceAll('"', '&quot;'))}</Row>`,
+				`<Row N="${name}">${cell('Value', before, formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;'))}</Row>`,
 		)
 		.join('');
 	const dimensions = cell('PinX', 2) + cell('PinY', 2) + cell('Width', 2) + cell('Height', 1);

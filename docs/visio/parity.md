@@ -5,8 +5,11 @@
 `UNICHAR` can feed numeric text formulas such as `LEN` and `FIND`. Desktop
 Visio 16 truncates a scalar to a signed 32-bit integer and uses its low 16 bits
 as one UTF-16 code unit. A zero code unit or a value outside the signed range returns
-`#VALUE!`. Unlike `CHAR`, it does not decode Windows-1252 bytes. Text expression
-and unit coercion are outside this check.
+`#VALUE!`. Unlike `CHAR`, it does not decode Windows-1252 bytes. Literal and
+computed text can supply a decimal number, a signed hexadecimal number, or
+`TRUE` or `FALSE`; leading and trailing ASCII spaces are ignored. Blank text
+returns `#VALUE!`. The evaluator does not reparse text as a ShapeSheet formula
+or coerce units and other unverified text forms.
 
 See [Visio UNICHAR](https://learn.microsoft.com/en-us/office/client-developer/visio/unichar-function)
 for the documented input range of 1–65,535. Native checks also covered scalar
