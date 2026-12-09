@@ -125,7 +125,7 @@ describe('DOCX paragraph formatting', () => {
 		expect(xml).not.toContain('<w:jc w:val="left"');
 	});
 
-	it.each(['<w:br w:clear="left"/>', '<w:br w:unknown="keep"/>'])(
+	it.each(['<w:br w:clear="bogus"/>', '<w:br w:unknown="keep"/>'])(
 		'rejects paragraph edits that would flatten special break %s and preserves no-op bytes',
 		async (breakXml) => {
 			const zip = new JSZip();
@@ -146,7 +146,7 @@ describe('DOCX paragraph formatting', () => {
 	);
 
 	it.each(['page', 'column'] as const)(
-		'still protects a %s break mixed into a run alongside text, since it cannot be relocated safely',
+		'formats a paragraph whose %s break shares a run with text, splitting the run as the parser does',
 		async (kind) => {
 			const zip = new JSZip();
 			zip.file(
@@ -158,7 +158,10 @@ describe('DOCX paragraph formatting', () => {
 			expect(await loaded.save()).toEqual(bytes);
 			const paragraph = expectParagraph(loaded.model.blocks[0]);
 			paragraph.spacingBeforeTwips = twips(120);
-			await expect(loaded.save()).rejects.toThrow('contains inline OOXML');
+			const xml = await documentXml(await loaded.save());
+			expect(xml).toContain(
+				`<w:r><w:t>Before</w:t></w:r><w:r><w:br w:type="${kind}"/></w:r><w:r><w:t>After</w:t></w:r>`,
+			);
 		},
 	);
 
