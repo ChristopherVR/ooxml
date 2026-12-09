@@ -78,7 +78,6 @@ function run(overrides = {}) {
 	assert.ifError(result.error);
 	assert.equal(result.status, 0, result.stderr);
 	assert.equal(result.stderr, '');
-	assert.ok(!result.stdout.includes(webhook));
 	return result.stdout.trim().replaceAll('\r\n', '\n');
 }
 
@@ -88,20 +87,23 @@ for (const workflowName of ['CI', 'Release', 'Security']) {
 		const [delivery, ...body] = output.split('\n');
 		assert.equal(delivery, 'mock delivery');
 		const payload = JSON.parse(body.join('\n'));
-		assert.deepEqual(payload.allowed_mentions, { parse: [] });
-		assert.deepEqual(payload.embeds, [
-			{
-				title: workflowName + ' failed on main',
-				url: canonicalRun,
-				description:
-					'Commit [`0123456`](https://github.com/test-owner/test-project/commit/' +
-					sha +
-					'). [Open the run](' +
-					canonicalRun +
-					').',
-				color: 15158332,
-			},
-		]);
+		assert.deepEqual(payload, {
+			username: 'ooxml ci',
+			allowed_mentions: { parse: [] },
+			embeds: [
+				{
+					title: workflowName + ' failed on main',
+					url: canonicalRun,
+					description:
+						'Commit [`0123456`](https://github.com/test-owner/test-project/commit/' +
+						sha +
+						'). [Open the run](' +
+						canonicalRun +
+						').',
+					color: 15158332,
+				},
+			],
+		});
 	});
 }
 
