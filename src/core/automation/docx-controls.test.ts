@@ -192,7 +192,9 @@ describe('wrapping a passage in a content control', () => {
 		);
 		const inline = (extra: object) =>
 			wrapDocxContentControl(bytes, { level: 'inline', paragraphId: ids[0]!, ...extra });
-		await expect(inline({ firstRunIndex: 0, lastRunIndex: 1 })).rejects.toThrow('field');
+		await expect(inline({ firstRunIndex: 0, lastRunIndex: 1, kind: 'text' })).rejects.toThrow(
+			'field',
+		);
 		await expect(inline({ firstRunIndex: 2, lastRunIndex: 1 })).rejects.toThrow('do not exist');
 		await expect(inline({ firstRunIndex: 0, kind: 'checkbox' })).rejects.toThrow('checkbox');
 		await expect(inline({ firstRunIndex: 0, kind: 'comboBox' })).rejects.toThrow('needs items');
@@ -308,6 +310,69 @@ describe('wrapping a passage in a content control', () => {
 		expect(tags?.join('')).toBe(
 			'<w:tag w:val="Section"/>>One<>Two<<w:tag w:val="Condition"/>>Added<</w:sdt></w:sdt>',
 		);
+	});
+
+	it('wraps a whole simple or complex field, not part of one', async () => {
+		const r = (text: string) => `<w:r><w:t xml:space="preserve">${text}</w:t></w:r>`;
+		const char = (type: string) => `<w:r><w:fldChar w:fldCharType="${type}"/></w:r>`;
+		const code = (instr: string) =>
+			`<w:r><w:instrText xml:space="preserve">${instr}</w:instrText></w:r>`;
+		const complex = (instr: string, result: string) =>
+			char('begin') + code(instr) + char('separate') + r(result) + char('end');
+		const simple = (instr: string, ...results: string[]) =>
+			`<w:fldSimple w:instr="${instr}">${results.map(r).join('')}</w:fldSimple>`;
+		const zip = await JSZip.loadAsync(await saveDocx(createDocument()));
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${WORD_NS}"><w:body>` +
+				`<w:p>${r('Total ')}${simple(' MERGEFIELD Total ', '«Total»')}${r(', page ')}${complex(' PAGE ', '1')}${r('.')}</w:p>` +
+				`<w:p>${simple(' = 2 + 2 ', '0', '0')}</w:p>` +
+				`<w:p>${char('begin')}${code(' IF ')}${complex(' = 3 ', '3')}${code(' = 3 "yes" "no" ')}${char('separate')}${r('yes')}${char('end')}</w:p>` +
+				'<w:sectPr/></w:body></w:document>',
+		);
+		const bytes = await zip.generateAsync({ type: 'uint8array' });
+		const ids = (await paragraphs(bytes)).map((paragraph) => paragraph.id);
+		const inline = (paragraph: number, first: number, last = first, extra: object = {}) =>
+			wrapDocxContentControl(bytes, {
+				level: 'inline',
+				paragraphId: ids[paragraph]!,
+				firstRunIndex: first,
+				lastRunIndex: last,
+				...extra,
+			});
+		const [simpleField, complexField] = [await inline(0, 1), await inline(0, 3, 7)];
+		const fields = (xml: string) =>
+			xml.match(/<w:sdtContent>.*?<\/w:sdtContent>/gu)?.map((content) =>
+				content
+					.replace(/<w:fldSimple w:instr="([^"]*)">/gu, '{S$1:')
+					.replace(/<w:fldChar w:fldCharType="(\w+)"\/>/gu, '{$1}')
+					.replace(/<w:instrText[^>]*>([^<]*)<\/w:instrText>/gu, '$1')
+					.replace(/<w:t[^>]*>([^<]*)<\/w:t>/gu, '$1')
+					.replace(/<\/w:fldSimple>/gu, '}')
+					.replace(/<[^>]+>/gu, ''),
+			);
+		expect(fields(await documentXml(simpleField.bytes))).toEqual(['{S MERGEFIELD Total :«Total»}']);
+		expect(fields(await documentXml(complexField.bytes))).toEqual([
+			'{begin} PAGE {separate}1{end}',
+		]);
+		const [reread] = await paragraphs(complexField.bytes);
+		expect(reread!.runs.map((run) => run.contentControl?.id)).toEqual([
+			undefined,
+			undefined,
+			undefined,
+			...Array(5).fill(complexField.id),
+			undefined,
+		]);
+		for (const [paragraph, first, last] of [
+			[0, 3, 5],
+			[0, 6, 6],
+			[0, 7, 8],
+			[1, 0, 0],
+			[2, 2, 6],
+		] as const)
+			await expect(inline(paragraph, first, last)).rejects.toThrow('whole fields only');
+		await expect(inline(0, 1, 1, { kind: 'text' })).rejects.toThrow('rich text');
+		await expect(inline(2, 0, 10)).resolves.toMatchObject({ id: expect.any(String) });
 	});
 
 	it('runs through the shared tool definitions', async () => {
