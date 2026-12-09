@@ -1,18 +1,17 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
-// Inline content controls holding another container: a control (a text form field in a control in
-// a control, as in some university templates), a hyperlink or a simple field. The paragraph writer
-// rebuilds one container around each group of runs, so it cannot write such a nest back. When an
-// edit leaves every run of a nest as it was, the nest is kept exactly as read: it stands in for the
-// writer as one plain placeholder run of the same character length (so markers and comment ranges
-// keep their positions), and goes back in the placeholder's place once the rest of the paragraph is
-// rebuilt. An edit inside one control of a nest is nested-control-edits.ts; any other edit of a
-// nest is refused, so no control is ever lost.
+// Inline content controls nested in others (a text form field in a control in a control, as in
+// some university templates). The paragraph writer rebuilds one control around each group of runs,
+// so it cannot write such a nest back. When an edit leaves every run of a nest as it was, the nest
+// is kept exactly as read: it stands in for the writer as one plain placeholder run of the same
+// character length (so markers and comment ranges keep their positions), and goes back in the
+// placeholder's place once the rest of the paragraph is rebuilt. An edit inside a nest is still
+// refused, so no control is ever lost.
 import { isSdt, sdtContent } from './content-control';
 import { deepEqual } from './deep-equal';
 import { collectNestedInlineSlots } from './inline-slots';
 import { positionText } from './inline-marker-positions';
 import type { Paragraph, TextRun } from './model';
-import { getW, isElement, makeW, named, WORD_NS, type XmlDocument, type XmlElement } from './xml';
+import { getW, isElement, makeW, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
 /** Markers that pair a start with an end through `w:id`. */
 const PAIRED: Record<string, string> = {
@@ -36,7 +35,7 @@ const descendants = (element: XmlElement): XmlElement[] =>
 	Array.from(element.getElementsByTagNameNS('*', '*')) as XmlElement[];
 
 /** Whether a range marker in `element` has its other end outside it. */
-export function hasOpenRange(element: XmlElement, paragraph: XmlElement): boolean {
+function hasOpenRange(element: XmlElement, paragraph: XmlElement): boolean {
 	const inside = new Map<string, number>();
 	for (const child of descendants(element)) {
 		const kind = PAIRED[child.localName];
@@ -64,12 +63,7 @@ function fieldsBalanced(runs: readonly TextRun[]): boolean {
 }
 
 /** The length of the longest run list `a` and `b` share at their start (or end, `fromEnd`). */
-export function sharedRuns(
-	a: readonly TextRun[],
-	b: readonly TextRun[],
-	fromEnd: boolean,
-	limit: number,
-) {
+function sharedRuns(a: readonly TextRun[], b: readonly TextRun[], fromEnd: boolean, limit: number) {
 	let count = 0;
 	while (count < limit) {
 		const left = fromEnd ? a[a.length - 1 - count] : a[count];
@@ -78,56 +72,6 @@ export function sharedRuns(
 		count++;
 	}
 	return count;
-}
-
-/**
- * A run that shows and marks nothing (`<w:r><w:rPr>…</w:rPr></w:r>`): the editor does not keep
- * one, so a paragraph read back from it has lost such runs without any edit.
- */
-function isEmptyRun(run: TextRun): boolean {
-	return (
-		positionText(run) === '' &&
-		!run.commentIds?.length &&
-		!run.contentControl &&
-		!run.outerContentControls &&
-		!run.link &&
-		!run.formField &&
-		!run.symbol &&
-		!run.symbols &&
-		!run.positionalTab &&
-		!run.revision
-	);
-}
-
-/**
- * `now` with the empty runs of `base` it lacks put back where they were, in the runs the edit left
- * alone at the start and the end of the paragraph, so that those runs line up with the source.
- */
-export function withDroppedEmptyRuns(now: Paragraph, base: Paragraph): Paragraph {
-	const a = base.runs;
-	const b = now.runs;
-	const head: TextRun[] = [];
-	let i = 0;
-	let j = 0;
-	while (i < a.length && j < b.length) {
-		if (deepEqual(a[i], b[j])) {
-			head.push(b[j++]!);
-			i++;
-		} else if (isEmptyRun(a[i]!)) head.push(a[i++]!);
-		else break;
-	}
-	const tail: TextRun[] = [];
-	let k = a.length - 1;
-	let l = b.length - 1;
-	while (k >= i && l >= j) {
-		if (deepEqual(a[k], b[l])) {
-			tail.unshift(b[l--]!);
-			k--;
-		} else if (isEmptyRun(a[k]!)) tail.unshift(a[k--]!);
-		else break;
-	}
-	const runs = [...head, ...b.slice(j, l + 1), ...tail];
-	return runs.length === b.length ? now : { ...now, runs };
 }
 
 interface Nest {
@@ -139,29 +83,13 @@ interface Nest {
 	placeholder: string;
 }
 
-/** Whether a control holds another control, a hyperlink or a simple field. */
-export function holdsContainer(sdt: XmlElement): boolean {
-	const content = sdtContent(sdt);
-	return ['sdt', 'hyperlink', 'fldSimple'].some(
-		(name) => (content?.getElementsByTagNameNS(WORD_NS, name).length ?? 0) > 0,
-	);
-}
-
-/** Whether a hyperlink holds another hyperlink, which the writer cannot rebuild either. */
-function holdsHyperlink(hyperlink: XmlElement): boolean {
-	return hyperlink.getElementsByTagNameNS(WORD_NS, 'hyperlink').length > 0;
-}
-
-/**
- * The top-level controls of `node` holding another container, and its hyperlinks holding another
- * hyperlink, with their run ranges.
- */
+/** The top-level controls of `node` holding another control, with their run ranges. */
 function findNests(node: XmlElement, base: Paragraph, now: Paragraph): Nest[] | undefined {
 	const tops = Array.from(node.childNodes).filter(
 		(child): child is XmlElement =>
 			isElement(child) &&
-			((isSdt(child) && holdsContainer(child)) ||
-				(named(child, 'hyperlink') && holdsHyperlink(child))),
+			isSdt(child) &&
+			(sdtContent(child)?.getElementsByTagNameNS(WORD_NS, 'sdt').length ?? 0) > 0,
 	);
 	if (!tops.length) return undefined;
 	const slots = collectNestedInlineSlots(node);
@@ -231,7 +159,6 @@ export function writeAroundNestedControls(
 	write: (now: Paragraph, base: Paragraph) => XmlElement,
 ): XmlElement | undefined {
 	if (now.bookmarkAnchors || base.bookmarkAnchors) return undefined;
-	now = withDroppedEmptyRuns(now, base);
 	const nests = findNests(node, base, now);
 	if (!nests) return undefined;
 	// A bookmark inside a nest stays there: it must still be in the model.
