@@ -2,6 +2,8 @@ import type { LayoutRun } from './input';
 import type { LayoutReviewOptions } from './review-display';
 import { fontOf } from './paragraph-tokens';
 import type { EmbeddedFontRef } from '../font-table';
+import { knownToWord, wordDefaultFaces } from '../word-default-faces';
+import { officeFontVerticalMetrics } from '../../text/font-metrics/vertical-metrics';
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
@@ -42,6 +44,38 @@ export function runsWithGlyphFallback(
 		...(family === font.family && fontFallback ? { fontFallback } : {}),
 		...(index === groups.length - 1 && breakAfter ? { breakAfter } : {}),
 	}));
+}
+
+/**
+ * Fonts Word neither has nor downloads, whatever the browser has: Google Docs' list bullet fonts.
+ * Word draws them with the font table alternate (M-150: "Noto Sans Symbols", altName Calibri, its
+ * "●" bullets on Calibri's line, 25.7 pt at 14 pt and 1.5 lines; the browser's copy, which lacks
+ * "●", makes the line its own 2.05 em), else with its default face for the font's class.
+ */
+const WORD_ABSENT_FAMILIES = new Set(['noto sans symbols', 'noto sans symbols 2']);
+
+/**
+ * `run` in the face Word draws it with when Word lacks its font (`WORD_ABSENT_FAMILIES`) and the
+ * document does not embed it (`embeddedFamilies`, lower-cased).
+ */
+export function runInWordFace(run: LayoutRun, embeddedFamilies: ReadonlySet<string>): LayoutRun {
+	const own = run.fontFamily?.trim().toLowerCase();
+	if (!own || !WORD_ABSENT_FAMILIES.has(own) || embeddedFamilies.has(own)) return run;
+	const alternate = run.fontFallback?.alternate?.trim();
+	const known =
+		alternate &&
+		(knownToWord(alternate.toLowerCase()) || officeFontVerticalMetrics(alternate) !== undefined);
+	const { alternate: _alternate, ...rest } = run.fontFallback ?? {};
+	const face = known
+		? alternate
+		: wordDefaultFaces([own], run.fontFallback ? rest : undefined)?.[0];
+	if (!face) return run;
+	const { fontFallback: _fontFallback, ...style } = run;
+	return {
+		...style,
+		fontFamily: face,
+		authoredFontFamily: run.authoredFontFamily ?? run.fontFamily!,
+	};
 }
 
 /** The family Word draws a character in when the run's embedded face lacks it. */
