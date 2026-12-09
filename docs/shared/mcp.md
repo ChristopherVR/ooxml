@@ -14,24 +14,24 @@ The standalone packages live in this repository, one per viewer, and only regist
 
 Word, Excel and Visio tools are defined once, in `ooxml-core/automation`
 (`src/core/automation/tools/`): `docxTools`, `xlsxTools` and `visioTools`, also grouped as
-`automationTools` and looked up with `findAutomationTool(name)`. Each definition carries its
-name, description, kind (`read`, `create`, `edit` or `export`), accepted extensions, its parameters (a Zod
+`automationTools` and looked up with `findAutomationTool(name)`. Each definition carries its name,
+description, kind (`read`, `create`, `edit` or `export`), accepted extensions, its parameters (a Zod
 raw shape as `input`, and JSON Schema from `jsonSchema()`) and `run`, a function over the file's
 bytes that validates its parameters itself. Reads never return bytes; edits return the new bytes
 with a report (warnings, results); exports return the bytes of a file in another format (its
-`outputExtension`, such as `.pdf`) with a report, and are not offered on a live editor. No parameter is a file path: where the bytes come from is the
-caller's business. So the MCP servers, the suite's assistant and a host's own backend call the
-same code and get the same validation and bounds. A host that has an editor open on screen can
-run the same tools against it with `createLiveToolHost` (see `docs/shared/embedding.md`, "Letting your
-assistant drive the open editor").
+`outputExtension`, such as `.pdf`) with a report, and are not offered on a live editor. No parameter
+is a file path: where the bytes come from is the caller's business. So the MCP servers, the suite's
+assistant and a host's own backend call the same code and get the same validation and bounds. A host
+that has an editor open on screen can run the same tools against it with `createLiveToolHost` (see
+`docs/shared/embedding.md`, "Letting your assistant drive the open editor").
 
-`ooxml-core/automation/node` adds the local filesystem: `runAutomationFileTool(files, tool,
-params)` runs a tool on a file confined to a root (reads never write, creates never overwrite,
-edits replace the source atomically unless `outputPath` is given, exports write a new file at the
-required `outputPath` and never overwrite), and
-`registerAutomationTools(server, tools, { rootDir })` registers a list on an MCP SDK server with
-`filePath` (and `outputPath` for edits and exports), the read-only and destructive hints, JSON text results
-and tool errors. Core types that server structurally and never imports the MCP SDK at runtime.
+`ooxml-core/automation/node` adds the local filesystem: `runAutomationFileTool(files, tool, params)`
+runs a tool on a file confined to a root (reads never write, creates never overwrite, edits replace
+the source atomically unless `outputPath` is given, exports write a new file at the required
+`outputPath` and never overwrite), and `registerAutomationTools(server, tools, { rootDir })`
+registers a list on an MCP SDK server with `filePath` (and `outputPath` for edits and exports), the
+read-only and destructive hints, JSON text results and tool errors. Core types that server
+structurally and never imports the MCP SDK at runtime.
 
 A path is judged on its text before any filesystem call, so a refused path is never contacted.
 Use a path relative to the root, or an absolute path inside it, in any spelling that resolves there
