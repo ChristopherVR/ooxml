@@ -16,7 +16,8 @@ import { fillDocxFormFields, listDocxFormFields } from '../docx-forms';
 import { deleteDocxParagraph, insertDocxParagraph, splitDocxRun } from '../docx-paragraphs';
 import { ST_HighlightColor } from '../../docx/generated/wml-simple-types';
 import { acceptDocxRevisions, setDocxTrackChanges } from '../docx-revisions';
-import { createTool, editTool, id, index, longText, readTool } from './define';
+import { exportDocxToPdf } from '../docx-pdf';
+import { createTool, editTool, exportTool, id, index, longText, readTool } from './define';
 import type { AutomationTool } from './types';
 
 const format = 'docx';
@@ -31,8 +32,8 @@ const listItems = z
 	.max(1000);
 
 /**
- * Word tools: inspect, create, edit and format runs, paragraphs, controls, forms, custom XML, and
- * accept tracked changes or turn Track Changes on and off.
+ * Word tools: inspect, create, edit and format runs, paragraphs, controls, forms, custom XML,
+ * accept tracked changes or turn Track Changes on and off, and save as PDF.
  */
 export const docxTools: readonly AutomationTool[] = [
 	readTool({
@@ -254,5 +255,19 @@ export const docxTools: readonly AutomationTool[] = [
 		extensions,
 		input: { enabled: z.boolean() },
 		run: (bytes, p) => setDocxTrackChanges(bytes, p.enabled),
+	}),
+	exportTool({
+		name: 'docx_export_pdf',
+		description:
+			"Save the document as a PDF, as Word's Save as PDF does: Print Layout pages with tracked changes accepted and real text, all pages or from one page to another (1-based, inclusive). Fonts the document embeds are used; other families are measured with estimated metrics and written with a standard PDF font, so line and page breaks can differ from Word's. Returns the report: pages written, fonts substituted, characters no font could write, objects left out, and the layout's approximations.",
+		format,
+		extensions,
+		outputExtension: '.pdf',
+		input: {
+			pages: z
+				.strictObject({ from: z.number().int().min(1), to: z.number().int().min(1) })
+				.optional(),
+		},
+		run: (bytes, p) => exportDocxToPdf(bytes, p),
 	}),
 ];

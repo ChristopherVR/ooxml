@@ -1,4 +1,5 @@
 import { createLiveToolHost, liveEditorFromElement, type LiveEditor } from './live';
+import { createDocx } from './docx';
 import { createXlsxFromSheets } from './outline';
 import { automationTools } from './tools/index';
 
@@ -142,6 +143,9 @@ test('describe lists only tools for open formats and requires a target', async (
 	expect(described.every((tool) => tool.format === 'xlsx')).toBe(true);
 	// Create tools have no document to target, so they are not offered.
 	expect(described.some((tool) => tool.name === 'xlsx_create')).toBe(false);
+	host.register('letter', fakeEditor('docx', await createDocx(['Item'])));
+	// Exports write another file, which a live document has no place for.
+	expect(host.describe().some((tool) => tool.name === 'docx_export_pdf')).toBe(false);
 	for (const tool of described)
 		expect(tool.inputSchema).toMatchObject({ required: ['target'], type: 'object' });
 });

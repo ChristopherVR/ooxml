@@ -101,7 +101,8 @@ export function createLiveToolHost(
 	options: LiveToolHostOptions = {},
 ): LiveToolHost {
 	const editors = new Map<string, LiveEditor>();
-	const serve = tools.filter((tool) => tool.kind !== 'create');
+	// A live document is read or edited in place: creating and exporting write other files.
+	const serve = tools.filter((tool) => tool.kind === 'read' || tool.kind === 'edit');
 	// One edit at a time per document: two overlapping calls would both start from the same bytes.
 	const queues = new Map<string, Promise<unknown>>();
 

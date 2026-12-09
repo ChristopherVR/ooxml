@@ -209,6 +209,22 @@ export function createFileOperations(rootDir = process.cwd()) {
 				return { ...result, filePath: await rel(output), saved: true };
 			});
 		},
+		/** Write what `convert` makes of a file to a new file of another format; never overwrites. */
+		async export<T extends { bytes: Uint8Array }>(
+			file: string,
+			extensions: readonly string[],
+			convert: (bytes: Uint8Array) => Promise<T>,
+			outputPath: string,
+			outputExtension: string,
+		) {
+			const path = await pathFor(file, extensions);
+			const output = await pathFor(outputPath, [outputExtension]);
+			return serial(path, async () => {
+				const { bytes, ...result } = await convert(await read(path));
+				await serial(output, () => write(output, bytes, false));
+				return { ...result, filePath: await rel(output), saved: true };
+			});
+		},
 		/** Read a confined file (no serialisation; use inside {@link exclusive}). */
 		async readFile(file: string, extensions: readonly string[]) {
 			return read(await pathFor(file, extensions));
@@ -240,13 +256,14 @@ type FileOperations = ReturnType<typeof createFileOperations>;
 /** What `runAutomationFileTool` takes: the tool's own parameters plus where the file is. */
 export interface FileToolParams extends Record<string, unknown> {
 	filePath: string;
-	/** Edit tools only: save to this path instead of replacing the source. */
+	/** Edit tools: save to this path instead of replacing the source. Export tools: required. */
 	outputPath?: string;
 }
 
 /**
  * Runs a headless tool against a file under the root: reads never write, creates never
- * overwrite, and edits replace the source atomically unless `outputPath` is given.
+ * overwrite, edits replace the source atomically unless `outputPath` is given, and exports write a
+ * new file at `outputPath`.
  */
 export async function runAutomationFileTool(
 	files: FileOperations,
@@ -257,6 +274,11 @@ export async function runAutomationFileTool(
 		return files.inspect(filePath, tool.extensions, (bytes) => tool.run(bytes, params));
 	if (tool.kind === 'create')
 		return files.create(filePath, tool.extensions, () => tool.run(params));
+	if (tool.kind === 'export') {
+		if (!outputPath) throw new Error(`${tool.name} needs an outputPath`);
+		const convert = (bytes: Uint8Array) => tool.run(bytes, params);
+		return files.export(filePath, tool.extensions, convert, outputPath, tool.outputExtension);
+	}
 	return files.edit(filePath, tool.extensions, (bytes) => tool.run(bytes, params), outputPath);
 }
 
@@ -283,11 +305,12 @@ const NOTES = {
 	read: '',
 	create: ' Existing files are never overwritten.',
 	edit: ' Without outputPath the source is updated.',
+	export: ' The source is not changed, and an existing file at outputPath is never overwritten.',
 };
 
 /**
  * Registers headless tools on an MCP server as file tools confined to `rootDir`: each gains a
- * `filePath` (and, for edits, `outputPath`), returns its result as JSON text and reports a
+ * `filePath` (and, for edits and exports, `outputPath`), returns its result as JSON text and reports a
  * failure as a tool error. This is all an MCP package needs; the tools themselves live in core.
  */
 export function registerAutomationTools(
@@ -301,7 +324,11 @@ export function registerAutomationTools(
 		const config: ToolConfig = {
 			description: tool.description + NOTES[tool.kind],
 			inputSchema: tool.fileInput,
-			annotations: { readOnlyHint: readOnly, destructiveHint: !readOnly, openWorldHint: false },
+			annotations: {
+				readOnlyHint: readOnly,
+				destructiveHint: !readOnly && tool.kind !== 'export',
+				openWorldHint: false,
+			},
 			_meta: { schemaVersion: tool.version },
 		};
 		const handler: ToolHandler = async (params) => {

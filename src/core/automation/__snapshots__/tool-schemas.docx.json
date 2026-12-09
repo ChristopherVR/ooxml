@@ -69,6 +69,41 @@
 		}
 	},
 	{
+		"name": "docx_export_pdf",
+		"kind": "export",
+		"version": 1,
+		"extensions": [
+			".docx"
+		],
+		"inputSchema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {
+				"pages": {
+					"type": "object",
+					"properties": {
+						"from": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 9007199254740991
+						},
+						"to": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 9007199254740991
+						}
+					},
+					"required": [
+						"from",
+						"to"
+					],
+					"additionalProperties": false
+				}
+			},
+			"additionalProperties": false
+		}
+	},
+	{
 		"name": "docx_fill_form_fields",
 		"kind": "edit",
 		"version": 1,
