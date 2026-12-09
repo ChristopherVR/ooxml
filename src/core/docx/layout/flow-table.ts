@@ -112,6 +112,24 @@ export function placeTable(
 		)
 	)
 		return false;
+	// A table positioned on the page that splits is laid out in the flow, but it still starts at its
+	// frame's top when that is further down the page than the text (M-115: w:tblpY 3745 twips from
+	// the page edge, under four title lines; Word starts it there and continues it on the next page).
+	if (
+		table.floating &&
+		table.floating.relativeFromV !== 'paragraph' &&
+		!table.floating.alignV &&
+		table.floating.offsetYPx >= 0
+	) {
+		const { yPx } = floatingTablePosition(
+			cursor,
+			table.floating,
+			table.widthPx ?? cursor.columnWidthPx,
+			0,
+		);
+		const top = yPx - cursor.page.marginTopPx;
+		if (top > cursor.y && top < cursor.y + cursor.remainingHeightPx()) cursor.advanceTo(top);
+	}
 	// Word only repeats the contiguous header group starting at the first row.
 	// A tblHeader flag after the first body row is ignored (ECMA-376 17.4.50).
 	const firstBodyRow = table.rows.findIndex((row) => !row.isHeader);
