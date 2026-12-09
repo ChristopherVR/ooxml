@@ -121,8 +121,8 @@ describe('mail merge saves Word field runs', () => {
 					expect(xml).toContain('<w:br/><w:instrText xml:space="preserve">" ');
 					expect(xml).not.toContain('«Invoice»');
 					if (Invoice) {
-						expect(xml).toContain('<w:instrText xml:space="preserve">F-1</w:instrText>');
-						expect(xml).toContain('<w:instrText xml:space="preserve">30</w:instrText>');
+						expect(xml).toContain('<w:instrText>F-1</w:instrText>');
+						expect(xml).toContain('<w:instrText>30</w:instrText>');
 					}
 				}
 			}
