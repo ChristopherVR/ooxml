@@ -17,7 +17,7 @@
 import { deepEqual } from './deep-equal';
 import { pageColorChanged } from './page-background';
 import { commentContinuations, continuationKey } from './comment-spans';
-import type { Block, DocumentModel } from './model';
+import type { Block, DocumentModel, HeaderFooterContent, HeaderFooterSlots } from './model';
 import type { PackageContext } from './parse';
 import type { BodyIndex } from './save-body-index';
 import { buildXml, parseXml, WORD_NS, type XmlDocument, type XmlElement } from './xml';
@@ -28,6 +28,27 @@ const SENTINEL = 'ooxml-body-splice-';
  * The body blocks a full write would rewrite (`writeParagraphImpl` and `writeTable` return the
  * others untouched), or undefined when this save must take the full path.
  */
+/**
+ * What the body's section properties hold: a header or footer is referenced by its part, and its
+ * text lives in that part, which `applyHeaderFooterEdits` saves on its own. Editing a header's
+ * text therefore leaves the body to be spliced (before, it rewrote the whole of document.xml).
+ */
+function sectionsInBody(sections: DocumentModel['sections']): unknown {
+	const parts = (slots: HeaderFooterSlots | undefined) =>
+		slots &&
+		Object.fromEntries(
+			Object.entries(slots).map(([slot, content]: [string, HeaderFooterContent | undefined]) => [
+				slot,
+				content && { partName: content.partName, sourcePartName: content.sourcePartName },
+			]),
+		);
+	return sections?.map(({ headers, footers, ...section }) => ({
+		...section,
+		headers: parts(headers),
+		footers: parts(footers),
+	}));
+}
+
 export function changedBlocks(
 	model: DocumentModel,
 	base: DocumentModel,
@@ -37,7 +58,7 @@ export function changedBlocks(
 		model.blocks.length !== base.blocks.length ||
 		index.blocks.length !== base.blocks.length ||
 		pageColorChanged(model, base) ||
-		!deepEqual(model.sections, base.sections)
+		!deepEqual(sectionsInBody(model.sections), sectionsInBody(base.sections))
 	)
 		return undefined;
 	// Every section break in the source ends a section of the model (the writer removes others).
