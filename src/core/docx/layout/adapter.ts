@@ -99,7 +99,8 @@ import { foldDropCaps } from './adapt-drop-cap';
 import { adaptTextFrame, isTextFrame } from './flow-text-frame';
 import { groupParagraphBorders, paragraphBox } from './adapt-paragraph-box';
 import {
-	endnoteBlocks,
+	endnoteGroups,
+	endnoteSections,
 	noteLabels,
 	notesInReferenceOrder,
 	paragraphFootnotes,
@@ -1209,10 +1210,8 @@ export function adaptDocumentModel(
 				);
 	}
 
-	const blocks = [
-		...model.blocks.map(adaptBlock),
-		...endnoteBlocks(visibleModel, noteLabel, adaptNoteBlock),
-	];
+	const endnotes = endnoteGroups(visibleModel, noteLabel, adaptNoteBlock);
+	const blocks = [...model.blocks.map(adaptBlock), ...endnotes.flatMap((group) => group.blocks)];
 	const hiddenDropped = joinHiddenMarkParagraphs(model.blocks, blocks);
 	groupParagraphBorders(blocks, betweenBorders, hiddenDropped);
 	const folded = foldDropCaps(model.blocks, blocks);
@@ -1287,12 +1286,30 @@ export function adaptDocumentModel(
 		};
 	}
 	const indexById = new Map(model.blocks.map((block, index) => [block.id, index]));
+	// `w:endnotePr/w:pos` sectEnd: each section's endnotes follow its last paragraph, under its
+	// headers (M-100: the endnotes of the second of three sections fill pages 4 and 5, then the third
+	// section starts page 6). A section with `w:noEndnote` passes its endnotes on to the next.
+	const endnotesBySection = new Map<number, LayoutBlock[]>();
+	if (model.endnotePosition === 'sectEnd' && sections.length > 1) {
+		const where = endnoteSections(visibleModel);
+		let carried: LayoutBlock[] = [];
+		for (const [index, section] of sections.entries()) {
+			const own = endnotes.filter((group) => where.get(group.id) === index);
+			carried = [...carried, ...own.flatMap((group) => group.blocks)];
+			if (section.noEndnote && index + 1 < sections.length) continue;
+			endnotesBySection.set(index, carried);
+			carried = [];
+		}
+	}
+	const sectionEndnotes = endnotesBySection.size > 0;
 	let start = 0;
 	const result: LayoutSection[] = sections.map((section, index) => {
 		const nextSection = sections[index + 1];
 		const endIndex = nextSection
 			? (indexById.get(section.endsAtBlockId) ?? start - 1) + 1
-			: blocks.length;
+			: sectionEndnotes
+				? model.blocks.length
+				: blocks.length;
 		const end = Math.max(start, endIndex);
 		const slice = blocks.slice(start, end);
 		start = end;
@@ -1424,57 +1441,64 @@ export function adaptDocumentModel(
 			// end moves to the next line, as in mode 15.
 			blocks: withPageEdgeRoom(
 				section.columns.count > 1 ? undefined : marginRight,
-				slice.flatMap<LayoutBlock>((sourceBlock, offset) => {
-					if (folded.has(sourceBlock)) return [];
-					let block = applyDocumentGrid(sourceBlock, section.documentGrid);
-					if (
-						block.kind === 'paragraph' &&
-						block.align === 'justify' &&
-						nextSection &&
-						block.id === section.endsAtBlockId &&
-						compatibility.generation === 'legacy' &&
-						!compatibility.doNotExpandShiftReturn
-					)
-						block = { ...block, justifySectionEnd: true };
-					if (
-						block.kind === 'paragraph' &&
-						sourceBlock === terminalParagraph &&
-						ignoredBreakRun !== -1
-					) {
-						const runs = [...block.runs];
-						const { breakAfter: _break, ...rest } = runs[ignoredBreakRun]!;
-						runs[ignoredBreakRun] = rest;
-						const emptyPageMarker =
-							ignoredBreak === 'page' &&
-							!markerId &&
-							!block.floats?.length &&
-							!block.footnotes?.length &&
-							!runs.some((run) => run.text || run.object || run.breakAfter);
-						return [
-							{ ...block, runs, ...(emptyPageMarker ? { beforePageSectionBreak: true } : {}) },
-						];
-					}
-					if (block.kind !== 'paragraph') return [block];
-					if (block.id !== markerId) {
-						const legacy = compatibility.generation === 'legacy';
-						if (!nextSectionStart || block.id !== section.endsAtBlockId) return [block];
-						if (splitTerminalPageMark) return [{ ...block, terminalSectionPageBreak: 'splitMark' }];
-						// Legacy Word also consumes a trailing page break at a continuous boundary.
-						return nextSectionStart !== 'continuous' || legacy
-							? [{ ...block, terminalSectionPageBreak: 'absorb' }]
+				slice
+					.flatMap<LayoutBlock>((sourceBlock, offset) => {
+						if (folded.has(sourceBlock)) return [];
+						let block = applyDocumentGrid(sourceBlock, section.documentGrid);
+						if (
+							block.kind === 'paragraph' &&
+							block.align === 'justify' &&
+							nextSection &&
+							block.id === section.endsAtBlockId &&
+							compatibility.generation === 'legacy' &&
+							!compatibility.doNotExpandShiftReturn
+						)
+							block = { ...block, justifySectionEnd: true };
+						if (
+							block.kind === 'paragraph' &&
+							sourceBlock === terminalParagraph &&
+							ignoredBreakRun !== -1
+						) {
+							const runs = [...block.runs];
+							const { breakAfter: _break, ...rest } = runs[ignoredBreakRun]!;
+							runs[ignoredBreakRun] = rest;
+							const emptyPageMarker =
+								ignoredBreak === 'page' &&
+								!markerId &&
+								!block.floats?.length &&
+								!block.footnotes?.length &&
+								!runs.some((run) => run.text || run.object || run.breakAfter);
+							return [
+								{ ...block, runs, ...(emptyPageMarker ? { beforePageSectionBreak: true } : {}) },
+							];
+						}
+						if (block.kind !== 'paragraph') return [block];
+						if (block.id !== markerId) {
+							const legacy = compatibility.generation === 'legacy';
+							if (!nextSectionStart || block.id !== section.endsAtBlockId) return [block];
+							if (splitTerminalPageMark)
+								return [{ ...block, terminalSectionPageBreak: 'splitMark' }];
+							// Legacy Word also consumes a trailing page break at a continuous boundary.
+							return nextSectionStart !== 'continuous' || legacy
+								? [{ ...block, terminalSectionPageBreak: 'absorb' }]
+								: [block];
+						}
+						// A section can consist of a single formatted mark, at the top of a new page or
+						// between two continuous breaks. Its line stays above the following continuous
+						// section on the same page.
+						if (slice.length === 1 && nextSectionStart === 'continuous') return [block];
+						if (slice[offset - 1]?.kind !== 'table') return [];
+						if (nextSectionStart === 'continuous')
+							return [{ ...block, afterTableSectionBreak: true }];
+						return nextSectionStart === 'nextPage'
+							? [{ ...block, beforePageSectionBreak: true }]
 							: [block];
-					}
-					// A section can consist of a single formatted mark, at the top of a new page or
-					// between two continuous breaks. Its line stays above the following continuous
-					// section on the same page.
-					if (slice.length === 1 && nextSectionStart === 'continuous') return [block];
-					if (slice[offset - 1]?.kind !== 'table') return [];
-					if (nextSectionStart === 'continuous')
-						return [{ ...block, afterTableSectionBreak: true }];
-					return nextSectionStart === 'nextPage'
-						? [{ ...block, beforePageSectionBreak: true }]
-						: [block];
-				}),
+					})
+					.concat(
+						(endnotesBySection.get(index) ?? [])
+							.filter((block) => !folded.has(block))
+							.map((block) => applyDocumentGrid(block, section.documentGrid)),
+					),
 			),
 		};
 	});

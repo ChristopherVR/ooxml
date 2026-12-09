@@ -337,6 +337,7 @@ export async function readPackage(
 	if (parts.endnotes) model.endnotes = parts.endnotes;
 	if (parts.footnoteNumFmt) model.footnoteNumFmt = parts.footnoteNumFmt;
 	if (parts.endnoteNumFmt) model.endnoteNumFmt = parts.endnoteNumFmt;
+	if (parts.endnotePosition) model.endnotePosition = parts.endnotePosition;
 	if (parts.evenAndOddHeaders) model.evenAndOddHeaders = true;
 	if (parts.balanceSingleByteDoubleByteWidth) model.balanceSingleByteDoubleByteWidth = true;
 	if (parts.gutterAtTop) model.gutterAtTop = true;
