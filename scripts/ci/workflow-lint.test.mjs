@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -54,6 +54,21 @@ ${steps.replace(/^/gmu, '      ')}
 
 test('the repository follows the policy', () => {
 	assert.deepEqual(lintRepository(), []);
+});
+
+test('CI checkouts do not leave credentials available to later steps', () => {
+	const workflow = parse(
+		readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8'),
+	);
+	const checkouts = Object.entries(workflow.jobs).flatMap(([job, config]) =>
+		(config.steps ?? [])
+			.filter((step) => step.uses?.startsWith('actions/checkout@'))
+			.map((step) => ({ job, step })),
+	);
+	assert.ok(checkouts.length > 0, 'CI must exercise the checkout credential policy');
+	for (const { job, step } of checkouts) {
+		assert.equal(step.with?.['persist-credentials'], false, job);
+	}
 });
 
 test('locked commands are the workspaces dependencies and their bins', () => {
