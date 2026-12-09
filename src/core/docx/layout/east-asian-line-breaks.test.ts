@@ -193,9 +193,11 @@ describe('hanging punctuation (w:overflowPunct)', () => {
 		]);
 	});
 
-	it('hangs a terminal comma attached to a Latin word in an East Asian run', () => {
+	it('does not hang a Latin comma that ends a word in an East Asian run', () => {
+		// Word 16 wraps « ghi, » in a justified ja-JP or zh-CN paragraph rather than hang its comma, in
+		// modes 11 and 15 (R-ponct-pendante); 20 wraps « compte rendu, » the same way.
 		const latin = ja('hello tail, next');
-		expect(lines([latin], justify)).toEqual(['hello tail,', 'next']);
+		expect(lines([latin], justify)).toEqual(['hello', 'tail, next']);
 		expect(lines([latin], { ...justify, overflowPunct: false })).toEqual(['hello', 'tail, next']);
 	});
 

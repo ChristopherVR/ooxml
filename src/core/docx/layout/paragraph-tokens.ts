@@ -279,8 +279,10 @@ function applyAutoSpace(paragraph: LayoutParagraph, tokens: BreakToken[]): void 
 }
 
 /**
- * The text before a single hanging mark (`w:overflowPunct`), which may be part of a Latin word
- * or a separate kinsoku-glued token. Undefined when the last mark cannot hang.
+ * The text before a single hanging East Asian mark (`w:overflowPunct`), which may be part of a
+ * word or a separate kinsoku-glued token. Undefined when the last mark cannot hang. A Latin mark
+ * (`,` `.` `;` `)`) never hangs, even in a run with an East Asian language: Word 16 wraps the word
+ * it ends, in modes 11 and 15, ja-JP and zh-CN alike (R-ponct-pendante; 20's « compte rendu, »).
  */
 export function prefixBeforeHangingMark(
 	paragraph: LayoutParagraph,
@@ -296,7 +298,7 @@ export function prefixBeforeHangingMark(
 	if (!language || !sets) return undefined;
 	const chars = graphemesOf(token.text);
 	const mark = chars.pop();
-	if (!mark || !hangsAtLineEnd(mark, language)) return undefined;
+	if (!mark || mark.codePointAt(0)! < 0x2e80 || !hangsAtLineEnd(mark, language)) return undefined;
 	const previous = chars.at(-1);
 	if (
 		previous
