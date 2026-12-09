@@ -9,8 +9,8 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
-		"@ai-sdk/openai-compatible": "^3.0.99",
-		"ai": "^7.1.0",
+		"@ai-sdk/openai-compatible": "^3.0.100",
+		"ai": "^7.1.1",
 		"emf-converter": "5.0.9",
 		"fast-xml-parser": "^5.12.1",
 		"jszip": "^3.10.2",
