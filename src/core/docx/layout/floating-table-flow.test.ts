@@ -364,6 +364,28 @@ describe('floating table placement', () => {
 		expect(result.pages.length).toBe(2);
 	});
 
+	// 2293: a page-positioned table (w:tblpY 1774 twips) after the last line that fits on page 1.
+	// Its anchor, the next paragraph, starts page 2, so Word puts the table there at its position
+	// and leaves page 1's text where it is.
+	it('puts a page-anchored table on the page where its anchor paragraph starts', () => {
+		const lines = Array.from({ length: 40 }, (_, index) => paragraph(`l${index}`));
+		const placed = floatingTable(5, {
+			widthPx: 600,
+			floating: { ...frame, relativeFromV: 'page', offsetYPx: 120 },
+		});
+		const result = layoutDocument(input([...lines, placed, paragraph('anchor')]), measurer);
+		const pageOf = (id: string) =>
+			result.pages.findIndex((sheet) =>
+				sheet.columns.some((column) => column.blocks.some((block) => block.blockId === id)),
+			);
+		expect(pageOf('l39')).toBe(0);
+		expect(pageOf('t')).toBe(1);
+		expect(pageOf('anchor')).toBe(1);
+		expect(tables(result)[0]!.yPx).toBe(20);
+		const first = result.pages[0]!.columns[0]!.blocks.find((block) => block.blockId === 'l0');
+		expect(first?.yPx).toBe(0);
+	});
+
 	it('lets a continuous section start below the flow, not below the table', () => {
 		const low: LayoutTable = floatingTable(2, {
 			floating: { ...frame, relativeFromV: 'page', offsetYPx: 600 },
