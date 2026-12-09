@@ -73,7 +73,7 @@ import { first, parseXml } from '../xml';
 import { isEmptyParagraph } from '../paragraph-content';
 import { isLineHeightSpacing } from './line-metrics';
 import { fontOf } from './paragraph-tokens';
-import { adaptTable, border } from './adapt-table';
+import { adaptTable, border, suppressTableStartSpacing } from './adapt-table';
 import {
 	adaptBlockContentControlTags,
 	adaptContentControlTags,
@@ -1213,7 +1213,7 @@ export function adaptDocumentModel(
 	}
 
 	const blocks = [
-		...model.blocks.map(adaptBlock),
+		...suppressTableStartSpacing(model.blocks.map(adaptBlock)),
 		...endnoteBlocks(visibleModel, noteLabel, adaptNoteBlock),
 	];
 	const hiddenDropped = joinHiddenMarkParagraphs(model.blocks, blocks);
