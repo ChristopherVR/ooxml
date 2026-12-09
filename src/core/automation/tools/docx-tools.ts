@@ -15,7 +15,12 @@ import { findDocxText, listDocxFields } from '../docx-find';
 import { insertDocxField, removeDocxField } from '../docx-fields';
 import { setDocxRunFormat } from '../docx-format';
 import { fillDocxFormFields, listDocxFormFields } from '../docx-forms';
-import { deleteDocxParagraph, insertDocxParagraph, splitDocxRun } from '../docx-paragraphs';
+import {
+	deleteDocxParagraph,
+	deleteDocxParagraphs,
+	insertDocxParagraph,
+	splitDocxRun,
+} from '../docx-paragraphs';
 import { ST_HighlightColor } from '../../docx/generated/wml-simple-types';
 import { acceptDocxRevisions, setDocxTrackChanges } from '../docx-revisions';
 import { exportDocxToPdf } from '../docx-pdf';
@@ -146,6 +151,19 @@ export const docxTools: readonly AutomationTool[] = [
 		extensions,
 		input: { paragraphId: id },
 		run: (bytes, p) => deleteDocxParagraph(bytes, p.paragraphId),
+	}),
+	editTool({
+		name: 'docx_delete_paragraphs',
+		description:
+			'Delete consecutive blocks of the body from the paragraph paragraphId to lastParagraphId (inclusive), the tables between them included, or consecutive paragraphs of one table cell, and return how many blocks went. The bookmarks they hold move to the start of the paragraph after them (the end of the one before at the end of a story) unless keepBookmarks is false, when they go and a bookmark the deletion would cut is refused. The end of a story or cell, a section end, a field or comment crossing the edge and note references are refused. The ids after them change.',
+		format,
+		extensions,
+		input: {
+			paragraphId: id,
+			lastParagraphId: id.optional(),
+			keepBookmarks: z.boolean().optional(),
+		},
+		run: (bytes, p) => deleteDocxParagraphs(bytes, p),
 	}),
 	editTool({
 		name: 'docx_split_run',
