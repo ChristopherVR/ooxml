@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
+import JSZip from 'jszip';
 import { loadDocx } from '../index';
 import { layoutDocumentModel } from './layout';
 import { layoutParagraph } from './paragraph-layout';
@@ -114,6 +115,60 @@ describe('a left tab whose following text does not fit (#420)', () => {
 		const control = await lines('issue-420-left-tab-text-fits-control');
 		expect(control).toHaveLength(2);
 		expect(words(control[0]!).at(-1)!.x).toBeCloseTo(533.33, 1);
+	});
+});
+
+// R-coupure-pied-17.docx (Word 16): the footer of doc 17 (text, two tabs, then « 10/29 » as page fields,
+// as text runs, or as one run) in a right-aligned paragraph. Whatever its runs, the word that does not
+// fit takes the tab before it to the next line: the first line ends at the right stop, not past it.
+describe('a left tab before a word split across runs that does not fit', () => {
+	const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+	const r = (text: string) => `<w:r><w:t xml:space="preserve">${text}</w:t></w:r>`;
+	const tab = '<w:r><w:tab/></w:r>';
+	const field = (instr: string, result: string) =>
+		`<w:r><w:fldChar w:fldCharType="begin" w:fldLock="1"/></w:r><w:r><w:instrText> ${instr} </w:instrText></w:r>` +
+		`<w:r><w:fldChar w:fldCharType="separate"/></w:r>${r(result)}<w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+	const ends = {
+		word: r('10/29'),
+		runs: r('10') + r('/') + r('29'),
+		fields: field('PAGE', '10') + r('/') + field('NUMPAGES', '29'),
+	};
+	async function firstLines() {
+		const ppr =
+			'<w:pPr><w:tabs><w:tab w:val="center" w:pos="4536"/><w:tab w:val="right" w:pos="9072"/></w:tabs>' +
+			'<w:spacing w:after="0"/><w:ind w:left="2160" w:right="100"/><w:jc w:val="right"/></w:pPr>';
+		const body = Object.values(ends)
+			.map(
+				(end) =>
+					`<w:p>${ppr}${r('[Indiquer le Nom du projet] -Accord de consortium')}${tab}${tab}${end}</w:p>`,
+			)
+			.join('');
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${W}"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>` +
+				'<w:pgMar w:top="851" w:right="1077" w:bottom="851" w:left="1077" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>',
+		);
+		zip.file(
+			'word/settings.xml',
+			`<w:settings xmlns:w="${W}"><w:defaultTabStop w:val="709"/></w:settings>`,
+		);
+		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const { pages } = layoutDocumentModel(model, {
+			widthOf: (text, font) => [...text].length * font.sizePx * 0.507,
+			lineHeightOf: (font) => font.sizePx * 1.22,
+		});
+		return pages[0]!.columns[0]!.blocks.map((block) =>
+			block.kind === 'paragraph'
+				? block.lines.map((line) => line.fragments.map((f) => f.text || '⇥').join(''))
+				: [],
+		);
+	}
+	it('moves the tab with the word, as for a word in one run', async () => {
+		const [word, runs, fields] = await firstLines();
+		expect(word![0]!.endsWith('consortium⇥')).toBe(true);
+		expect(runs).toEqual(word);
+		expect(fields).toEqual(word);
 	});
 });
 
