@@ -139,10 +139,12 @@ export function storeAnchors(
 	attr: string,
 	expected: ReadonlyMap<number, TextAnchor[]>,
 	derive?: (anchors: readonly TextAnchor[]) => Record<string, unknown>,
+	touched?: (from: number, to: number) => boolean,
 ): Transaction {
 	const updates: { at: number; anchors: TextAnchor[]; derived: Record<string, unknown> }[] = [];
 	tr.doc.descendants((node, pos) => {
 		if (!node.isTextblock) return true;
+		if (touched && !touched(pos, pos + node.nodeSize)) return false;
 		const anchors = expected.get(pos) ?? [];
 		const derived = derive?.(anchors) ?? {};
 		if (
@@ -260,7 +262,24 @@ export function anchorMappingPlugin(options: {
 			const maps = stepMaps?.(trs) ?? trs.flatMap((tr) => tr.mapping.maps);
 			const mapped = mapAnchors(anchors, maps, rules);
 			const placed = pasting ? [...mapped, ...pastedCut(cut, trs, newState.doc, mapped)] : mapped;
-			const tr = storeAnchors(newState.tr, attr, anchorsByTextblock(newState.doc, placed), derive);
+			// Only the textblocks the edit changed (or that border it, where the anchors of deleted
+			// text go) take new anchors: the others keep the ones they were read with, which a
+			// reading of anchors that are not modelled exactly (two bookmarks of one name, edges
+			// between blocks) would otherwise rewrite on every edit (105, 128, 140).
+			let changed: { from: number; to: number }[] = [];
+			for (const map of maps) {
+				changed = changed.map(({ from, to }) => ({ from: map.map(from, -1), to: map.map(to, 1) }));
+				map.forEach((_oldStart, _oldEnd, from, to) => changed.push({ from, to }));
+			}
+			const touched = (from: number, to: number) =>
+				pasting || changed.some((range) => from <= range.to + 1 && to >= range.from - 1);
+			const tr = storeAnchors(
+				newState.tr,
+				attr,
+				anchorsByTextblock(newState.doc, placed),
+				derive,
+				touched,
+			);
 			markDocument(tr.doc, attr);
 			const taken =
 				rules.paste === 'cut' && event(trs, 'cut') ? cutRanges(oldState, anchors, mapped) : null;
