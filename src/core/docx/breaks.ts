@@ -55,9 +55,9 @@ function isDrawing(child: XmlElement): boolean {
 		.find((node) => node.localName === 'Choice');
 	return Boolean(
 		choice &&
-			Array.from(choice.childNodes)
-				.filter(isElement)
-				.some((node) => named(node, 'drawing') || named(node, 'pict') || named(node, 'object')),
+		Array.from(choice.childNodes)
+			.filter(isElement)
+			.some((node) => named(node, 'drawing') || named(node, 'pict') || named(node, 'object')),
 	);
 }
 
@@ -76,9 +76,14 @@ export function splitBreakRun(run: XmlElement): XmlElement[] {
 	// A run of several drawings (LibreOffice writes two anchored pictures in one run, 2254) is a
 	// run per drawing: the model holds one picture per run, and kept whole the others were lost.
 	const drawings = content.filter(isDrawing).length > 1;
-	// Field characters alone in one run (`<w:fldChar separate/><w:fldChar end/>`, 4305): the model
-	// holds one per run, and the paragraph could not be edited at all.
-	const fieldChars = content.every((child) => named(child, 'fldChar'));
+	// A field's characters in one run, alone (`<w:fldChar separate/><w:fldChar end/>`, 4305) or with
+	// its instruction and result (`begin`, `instrText`, `separate`, `w:t`, `end`: 2276, 2366, 4323):
+	// the model holds one per run, and the paragraph could not be edited at all.
+	const fieldChars =
+		content.some((child) => named(child, 'fldChar')) &&
+		content.every((child) =>
+			['fldChar', 'instrText', 't', 'tab'].some((name) => named(child, name)),
+		);
 	const isBreak = (child: XmlElement) =>
 		(named(child, 'br') && isModeledBreak(child)) ||
 		(drawings && isDrawing(child)) ||
