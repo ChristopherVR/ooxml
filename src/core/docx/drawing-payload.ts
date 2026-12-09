@@ -5,6 +5,7 @@ import { NS, first as firstChild } from '../xml/index';
 import type { DrawingContext } from './drawing';
 import type { InlineDrawingPayload, InlineImage } from './inline-model';
 import { contentTypeForPart, resolveInternalTarget } from './package-parts';
+import { vmlFloat } from './vml-placement';
 import { getR, getW, type XmlElement } from './xml';
 
 export const VML_NS = 'urn:schemas-microsoft-com:vml';
@@ -78,7 +79,11 @@ export function parseOleDrawing(node: XmlElement, context: DrawingContext): Inli
 	const preview = previewFor(context, getR(imagedata, 'id'), 'ole');
 	const style = shape?.getAttribute('style') ?? '';
 	const title = shape?.getAttribute('alt') || imagedata?.getAttributeNS(OFFICE_VML_NS, 'title');
+	// An object whose VML shape is absolutely positioned floats like a VML picture (3185: the
+	// emblem beside a header row's text does not make the row its own height in Word).
+	const float = shape ? vmlFloat(shape, imagedata ?? undefined) : undefined;
 	return {
+		...(float && preview ? float : {}),
 		...(preview ?? {
 			relId: localRelId ?? '',
 			partName: '',
