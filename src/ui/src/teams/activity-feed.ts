@@ -7,6 +7,7 @@ import {
 	filterActivity,
 } from 'ooxml-core/teams';
 import { definer } from '../registry';
+import { activityShortcutLabel } from './activity-shortcuts';
 import { TeamsElement, dayKind, formatTime, withStyles } from './base';
 import { describeActivityIn } from './i18n/describe';
 import { teamsI18n } from './i18n/translator';
@@ -58,16 +59,20 @@ export class OfficeUiActivityFeed extends TeamsElement {
 		items: { attribute: false },
 		filter: { type: String, reflect: true },
 		selectedId: { type: String, attribute: 'selected-id' },
+		keyboardShortcuts: { type: Boolean, attribute: 'keyboard-shortcuts' },
 	};
 	declare items: ActivityItem[];
 	declare filter: ActivityFilter;
 	declare selectedId: string;
+	/** Expose key hints when the host handles Activity shortcuts for this feed. */
+	declare keyboardShortcuts: boolean;
 
 	constructor() {
 		super();
 		this.items = [];
 		this.filter = 'all';
 		this.selectedId = '';
+		this.keyboardShortcuts = false;
 	}
 
 	private get unread(): number {
@@ -83,6 +88,7 @@ export class OfficeUiActivityFeed extends TeamsElement {
 				<button
 					type="button"
 					class="read-all"
+					aria-keyshortcuts=${this.keyboardShortcuts ? activityShortcutLabel('readAll') : nothing}
 					?disabled=${unread === 0}
 					@click=${() => this.fire('office-activity-read-all', {})}
 				>
@@ -95,6 +101,7 @@ export class OfficeUiActivityFeed extends TeamsElement {
 						html`<button
 							type="button"
 							aria-pressed=${String(this.filter === value)}
+							aria-keyshortcuts=${this.keyboardShortcuts && (value === 'unread' || value === 'mentions') ? activityShortcutLabel(value) : nothing}
 							@click=${() => {
 								this.filter = value;
 								this.fire('office-activity-filter', { filter: value });

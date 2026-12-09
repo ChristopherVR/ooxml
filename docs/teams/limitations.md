@@ -20,6 +20,8 @@ parity. It implements:
 
 Press Ctrl+Alt+E while focused in the workspace to jump to message search. Use Up and Down to
 move between results, then press Enter to open the conversation and focus the matching post or reply.
+In Activity, Ctrl+Alt+U shows unread items, Ctrl+Alt+M shows @mentions, and Ctrl+Alt+K marks all
+items as read. These shortcuts do not run when typing in a field or interacting with a dialog.
 In Followed threads, a post without text is identified by its first attachment's filename.
 
 It does **not** implement recording, background blur, live captions, push or email notifications

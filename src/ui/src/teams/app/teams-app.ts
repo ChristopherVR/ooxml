@@ -63,6 +63,7 @@ import { defineTeamsProfileMenu } from './profile-menu';
 import { SignInFlow } from './sign-in-flow';
 import { defineTeamsSignIn } from './teams-sign-in';
 import { defineTeamsPinnedBar } from './pinned-bar';
+import { activityShortcut } from '../activity-shortcuts';
 import { watchActivity } from './activity';
 import { browserDeliveryEnv, deliverNotification } from './notify-delivery';
 import { defineTeamsAddTabDialog } from './add-tab-dialog';
@@ -655,6 +656,20 @@ export class TeamsApp extends TeamsLitElement {
 		return listed && this.mobileView === 'list' && !(this.meeting && s.call) ? 'list' : 'content';
 	}
 
+	private handleActivityShortcut(event: KeyboardEvent): boolean {
+		if (this.rail !== 'activity' || this.settingsOpen) return false;
+		const action = activityShortcut(event);
+		if (action === undefined) return false;
+		if (action === 'readAll') {
+			const client = this.teams.client;
+			if (!client || !this.teams.state?.activityUnread) return false;
+			client.markAllActivityRead();
+		} else {
+			this.activityFilter = action;
+		}
+		return true;
+	}
+
 	private focusMessageSearch(event: KeyboardEvent): boolean {
 		if (
 			event.defaultPrevented ||
@@ -696,7 +711,11 @@ export class TeamsApp extends TeamsLitElement {
 				class="shell"
 				data-mobile-view=${this.mobileScreen(s)}
 				@keydown=${(event: KeyboardEvent) => {
-					if (this.focusMessageSearch(event) || moveTeamsRegion(this.renderRoot, event))
+					if (
+						this.focusMessageSearch(event) ||
+						this.handleActivityShortcut(event) ||
+						moveTeamsRegion(this.renderRoot, event)
+					)
 						event.preventDefault();
 				}}
 				@office-chat-open-tab=${(event: CustomEvent<{ tabId: string }>) => {
@@ -1030,6 +1049,7 @@ export class TeamsApp extends TeamsLitElement {
 				</button>`;
 		if (this.rail === 'activity')
 			return html`<office-ui-activity-feed
+				keyboard-shortcuts
 				.items=${s.activity}
 				.filter=${this.activityFilter}
 				@office-activity-filter=${(e: CustomEvent<{ filter: ActivityFilter }>) => (this.activityFilter = e.detail.filter)}

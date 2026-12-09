@@ -71,6 +71,73 @@ test('mentions: picker, highlighting, emphasis for you, and edits keep them', as
 	await context.close();
 });
 
+test('Activity keyboard shortcuts filter the feed and mark it read only in Activity', async ({
+	browser,
+}) => {
+	const room = `activity-keys-${Date.now()}`;
+	const context = await browser.newContext();
+	try {
+		const ada = await open(context, 'Ada', room);
+		const bob = await open(context, 'Bob', room);
+		await post(ada, 'Review the plan');
+		const bobsView = row(bob, 'Review the plan');
+		await expect(bobsView).toBeVisible();
+		await bobsView.hover();
+		await bobsView.getByRole('button', { name: 'Pin', exact: true }).click();
+		await post(bob, 'FYI @Ada the plan is ready');
+		await expect(activityButton(ada)).toContainText('2');
+
+		// With focus in another rail item, the Activity shortcut is inactive.
+		await rail(ada).getByRole('button', { name: 'Teams', exact: true }).focus();
+		await ada.keyboard.press('Control+Alt+K');
+		await expect(activityButton(ada)).toContainText('2');
+
+		await activityButton(ada).click();
+		const filters = ada.getByRole('group', { name: 'Filter activity' });
+		const mentions = filters.getByRole('button', { name: 'Mentions', exact: true });
+		const unread = filters.getByRole('button', { name: /^Unread/u });
+		const feed = ada.getByRole('list', { name: 'Activity feed' });
+		const readAll = ada.getByRole('button', { name: 'Mark all as read' });
+
+		await ada.keyboard.press('Control+Alt+M');
+		await expect(mentions).toHaveAttribute('aria-pressed', 'true');
+		await expect(feed.getByRole('listitem')).toHaveCount(1);
+		await expect(feed.getByText('Bob mentioned you in # General')).toBeVisible();
+
+		await ada.keyboard.press('Control+Alt+U');
+		await expect(unread).toHaveAttribute('aria-pressed', 'true');
+		await expect(feed.getByRole('listitem')).toHaveCount(2);
+
+		const search = ada.getByRole('searchbox', { name: 'Search messages', exact: true });
+		await search.focus();
+		await search.press('Control+Alt+M');
+		await search.press('Control+Alt+K');
+		await expect(search).toBeFocused();
+		await expect(unread).toHaveAttribute('aria-pressed', 'true');
+		await expect(activityButton(ada)).toContainText('2');
+
+		await ada.getByRole('button', { name: 'Settings and more', exact: true }).click();
+		await ada.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+		const closeSettings = ada.getByRole('button', { name: 'Close settings', exact: true });
+		await closeSettings.focus();
+		await closeSettings.press('Control+Alt+K');
+		await closeSettings.click();
+		await expect(activityButton(ada)).toContainText('2');
+
+		await unread.focus();
+		await ada.keyboard.press('Control+Alt+K');
+		await expect(rail(ada).locator('.badge')).toHaveCount(0);
+		await expect(readAll).toBeDisabled();
+		await expect(ada.getByText('You are all caught up.')).toBeVisible();
+
+		await expect(unread).toHaveAttribute('aria-keyshortcuts', 'Control+Alt+U');
+		await expect(mentions).toHaveAttribute('aria-keyshortcuts', 'Control+Alt+M');
+		await expect(readAll).toHaveAttribute('aria-keyshortcuts', 'Control+Alt+K');
+	} finally {
+		await context.close();
+	}
+});
+
 test('activity: feed, filters, read state and opening an item', async ({ browser }) => {
 	const room = `activity-${Date.now()}`;
 	const context = await browser.newContext();

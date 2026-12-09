@@ -116,6 +116,19 @@ describe('office-ui-activity-feed', () => {
 		expect(el.shadowRoot!.querySelector('.preview')!.textContent).toContain('<img');
 	});
 
+	it('only advertises the keyboard shortcuts when the host enables them', async () => {
+		const el = await mount(items);
+
+		expect(qa(el, '[aria-keyshortcuts]')).toHaveLength(0);
+
+		el.keyboardShortcuts = true;
+		await el.updateComplete;
+
+		expect(
+			qa(el, '[aria-keyshortcuts]').map((button) => button.getAttribute('aria-keyshortcuts')),
+		).toEqual(['Control+Alt+K', 'Control+Alt+U', 'Control+Alt+M']);
+	});
+
 	it('shows the time today and the date otherwise', () => {
 		const now = new Date(2026, 9, 15, 14, 5).getTime();
 		expect(activityTime(now, now)).toMatch(/\d/u);
