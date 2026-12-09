@@ -45,15 +45,15 @@ export function assertDrawing(drawing, expected) {
 	assert.equal(edited?.text?.plainText, expected, 'The target label did not round-trip');
 }
 
-export function verifySavedParts(before, after, changedParts) {
-	assert.deepEqual(changedParts, [PART], 'The edit must only write the target page');
+export function verifySavedParts(before, after, changedParts, part = PART) {
+	assert.deepEqual(changedParts, [part], 'The edit must only write the target page');
 	assert.ok(after, 'The exported bytes must be a valid ZIP package');
 	assert.deepEqual(after.order, before.order, 'ZIP parts or their order changed');
 	let retainedCompressedBytes = 0;
 	for (const [name, old] of before.entries) {
 		const entry = after.entries.get(name);
 		assert.ok(entry, 'A ZIP part is missing: ' + name);
-		if (name === PART) {
+		if (name === part) {
 			assert.notEqual(entry.crc, old.crc, 'The edited page bytes did not change');
 			continue;
 		}

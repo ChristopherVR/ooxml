@@ -241,6 +241,24 @@ contain the expected label and preserve the other pages. The cached reopen is ch
 a separate full read outside the timed region. Input and output fingerprints identify the
 work done. Use `--runs 1` for a smoke test. There is no timing gate.
 
+### Visio: edit one site in a large drawing
+
+After `bun run build`, run `node scripts/perf/bench-visio-portfolio.mjs`. It extends that
+same architecture sample to 31 pages (1,830 top-level shapes and 1,026 connectors), using the
+authored deployment page for separate sites that share its masters and title-block background.
+Fixture construction, disk I/O, module startup, rendering, worker messaging and verification
+are outside the timed intervals. `--fixture small --runs 1` checks the workflow on five pages.
+
+The benchmark measures a full open, one label edit and save, and two ways of reading the
+same result: an uncached full read and a changed-page read using the already populated
+document cache. That second path exercises the partial read and page merge used by the
+editor when it receives a remote page edit; it does not estimate first-edit or visual
+presentation latency. The report separates
+the first pass from five warm runs, alternates the read order, and records wall and CPU
+times plus input, engine and output fingerprints. Each sample must retain all untouched
+compressed parts and reuse every other page object, and the merged model must match a
+separate full read. There is no timing gate.
+
 ### Word technical report to PDF
 
 From a clean checkout, run `bun run build` and then `node scripts/perf/bench-docx-pdf.mjs`.
