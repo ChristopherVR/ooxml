@@ -131,9 +131,7 @@ export function createStoryMargins(
 		// A negative margin tells Word to use the exact distance, allowing story overlap.
 		if (nominal < 0) return -nominal;
 		const content = headerFooterForPage(model, page, number, kind);
-		const height = content
-			? heightOf(content, width, page, number, displayed, kind, distance)
-			: 0;
+		const height = content ? heightOf(content, width, page, number, displayed, kind, distance) : 0;
 		return height ? Math.max(nominal, distance + height) : nominal;
 	};
 	const fn: StoryMargins = (pages) => {
