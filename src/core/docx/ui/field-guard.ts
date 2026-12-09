@@ -1,5 +1,6 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin, TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
+import { AttrStep } from 'prosemirror-transform';
 import { fieldClipboardSlice } from './field-clipboard';
 import { inlineNodeRun } from './run-adapter';
 import type { ExtraRunProperties } from './run-extra-mark';
@@ -88,7 +89,7 @@ export function fieldGuardPlugin(): Plugin {
 		},
 		appendTransaction: (transactions, _old, state) => {
 			if (transactions.some((transaction) => transaction.docChanged)) {
-				const repair = markFieldResults(state);
+				const repair = markFieldResults(state, editedTextblocks(transactions, state.doc));
 				if (repair) return repair;
 				if (
 					transactions.some(
@@ -122,20 +123,70 @@ export function deleteFieldSelection(state: EditorState): Transaction | null {
 }
 
 /**
+ * The ranges of `doc` (the document after `transactions`) the transactions inserted or replaced
+ * content in, widened to the textblocks around them. An edit that changes only attributes (a
+ * header, footer or note, which the body keeps in document attributes) edits no range.
+ */
+function editedTextblocks(
+	transactions: readonly Transaction[],
+	doc: ProseMirrorNode,
+): { from: number; to: number }[] {
+	let ranges: { from: number; to: number }[] = [];
+	for (const transaction of transactions)
+		transaction.steps.forEach((step, index) => {
+			const map = transaction.mapping.maps[index]!;
+			ranges = ranges.map(({ from, to }) => ({ from: map.map(from, -1), to: map.map(to, 1) }));
+			map.forEach((_oldStart, _oldEnd, newStart, newEnd) =>
+				ranges.push({ from: newStart, to: newEnd }),
+			);
+			// A node's attributes (a field marker's lock state) change without a step map.
+			if (step instanceof AttrStep) ranges.push({ from: step.pos, to: step.pos + 1 });
+		});
+	return ranges.map(({ from, to }) => {
+		const $from = doc.resolve(Math.min(from, doc.content.size));
+		const $to = doc.resolve(Math.min(to, doc.content.size));
+		return {
+			from: $from.parent.isTextblock ? $from.start() : from,
+			to: $to.parent.isTextblock ? $to.end() : to,
+		};
+	});
+}
+
+/**
  * Tags text typed into a complex field's result (between its separator and end) with the field
  * mark, so replacing a whole result keeps it a field result as it does in Word. The innermost
- * begin marker owns the result's lock state; cached run formatting remains independent.
+ * begin marker owns the result's lock state; cached run formatting remains independent. Only the
+ * textblocks an edit touched are repaired: the results it did not touch (the entries of a table
+ * of contents after the paragraph its field begins in) keep their runs, which saving would
+ * otherwise rewrite.
  */
-function markFieldResults(state: EditorState): Transaction | null {
+function markFieldResults(
+	state: EditorState,
+	edited: readonly { from: number; to: number }[],
+): Transaction | null {
+	if (!edited.length) return null;
 	const fieldMark = state.schema.marks.field;
 	if (!fieldMark) return null;
-	const stack: { code: string; inResult: boolean; locked: boolean | undefined }[] = [];
+	const touches = (from: number, to: number) =>
+		edited.some((range) => from < range.to && to > range.from);
+	// A field whose begin marker an edit touched (its lock state) has its whole result repaired.
+	const stack: {
+		code: string;
+		inResult: boolean;
+		locked: boolean | undefined;
+		touched: boolean;
+	}[] = [];
 	const transaction = state.tr;
 	state.doc.descendants((node, pos) => {
 		if (node.type.name === 'fieldMarker') {
 			const kind = node.attrs.kind;
 			if (kind === 'begin')
-				stack.push({ code: '', inResult: false, locked: inlineNodeRun(node)?.fieldFlags?.locked });
+				stack.push({
+					code: '',
+					inResult: false,
+					locked: inlineNodeRun(node)?.fieldFlags?.locked,
+					touched: touches(pos, pos + node.nodeSize),
+				});
 			else if (kind === 'code' && stack.length) {
 				const open = stack[stack.length - 1];
 				if (open) open.code += node.attrs.code ?? '';
@@ -146,7 +197,7 @@ function markFieldResults(state: EditorState): Transaction | null {
 			return false;
 		}
 		const top = stack.at(-1);
-		if (node.isText && top?.inResult) {
+		if (node.isText && top?.inResult && (top.touched || touches(pos, pos + node.nodeSize))) {
 			const end = pos + node.nodeSize;
 			if (!fieldMark.isInSet(node.marks))
 				transaction.addMark(pos, end, fieldMark.create({ instr: top.code.trim(), simple: false }));

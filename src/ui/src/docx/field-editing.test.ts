@@ -77,6 +77,37 @@ describe('editable fields in the editor', () => {
 		expect(fieldsBalanced(whole.doc)).toBe(true);
 	});
 
+	it('leaves the paragraphs of a result an edit does not touch as they are (23-ompi)', () => {
+		// A table of contents: its field begins in the first entry and ends after the last; the
+		// entries after the first hold result text without the field's metadata, as read.
+		const model = createDocument();
+		model.blocks = [
+			{
+				type: 'paragraph',
+				id: 'e1',
+				runs: [
+					{ text: '', fieldChar: 'begin' },
+					{ text: '', fieldCode: ' TOC \\o "1-3" ' },
+					{ text: '', fieldChar: 'separate' },
+					{ text: 'Entry 1', field: { instr: 'TOC \\o "1-3"' } },
+				],
+			},
+			{ type: 'paragraph', id: 'e2', runs: [{ text: 'Entry 2' }] },
+			{ type: 'paragraph', id: 'e3', runs: [{ text: '', fieldChar: 'end' }] },
+			{ type: 'paragraph', id: 'body', runs: [{ text: 'Body' }] },
+		];
+		let state = EditorState.create({ doc: modelToDoc(model), plugins: [fieldGuardPlugin()] });
+		const entry = state.doc.child(1);
+		const end = state.doc.content.size - 1;
+		state = state.apply(state.tr.insertText('!', end));
+		expect(state.doc.child(3).textContent).toBe('Body!');
+		expect(state.doc.child(1)).toBe(entry);
+		// Text typed into that entry joins the result.
+		state = state.apply(state.tr.insertText('X', state.doc.child(0).nodeSize + 2));
+		const runs = (docToModel(state.doc, model).blocks[1] as Paragraph).runs;
+		expect(runs.every((run) => run.field?.instr === 'TOC \\o "1-3"')).toBe(true);
+	});
+
 	it('does not merge typed text after a field into its result', () => {
 		const model = fieldModel();
 		const doc = modelToDoc(model);
