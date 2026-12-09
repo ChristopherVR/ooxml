@@ -585,8 +585,8 @@ export class SectionFlow {
 		// top-and-bottom drawings) it would reach.
 		const lastLineClears =
 			(lastLineY: number, heightPx: number, useSide: boolean): LineBoxFn =>
-			(yPx, guessPx, firstLine) => {
-				const box = boxes(yPx, guessPx, firstLine);
+			(yPx, guessPx, firstLine, stepPx) => {
+				const box = boxes(yPx, guessPx, firstLine, stepPx);
 				if (Math.abs(yPx - lastLineY) > 1e-6 || box.gapBeforePx) return box;
 				const tableBox = tableBoxes(yPx, heightPx, firstLine);
 				if (tableBox.gapBeforePx > 0) return { ...box, gapBeforePx: tableBox.gapBeforePx };
