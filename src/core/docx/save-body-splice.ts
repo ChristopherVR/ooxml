@@ -25,10 +25,6 @@ import type { ApplyModelResult, WriteScope } from './write';
 
 const SENTINEL = 'ooxml-body-splice-';
 /**
- * The body blocks a full write would rewrite (`writeParagraphImpl` and `writeTable` return the
- * others untouched), or undefined when this save must take the full path.
- */
-/**
  * What the body's section properties hold: a header or footer is referenced by its part, and its
  * text lives in that part, which `applyHeaderFooterEdits` saves on its own. Editing a header's
  * text therefore leaves the body to be spliced (before, it rewrote the whole of document.xml).
@@ -49,6 +45,10 @@ function sectionsInBody(sections: DocumentModel['sections']): unknown {
 	}));
 }
 
+/**
+ * The body blocks a full write would rewrite (`writeParagraphImpl` and `writeTable` return the
+ * others untouched), or undefined when this save must take the full path.
+ */
 export function changedBlocks(
 	model: DocumentModel,
 	base: DocumentModel,
