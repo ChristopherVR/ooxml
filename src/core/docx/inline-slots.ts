@@ -98,7 +98,8 @@ function runIsSafe(run: XmlElement): boolean {
 /**
  * Collects the slots and markers of `parent`'s children: the paragraph itself, or a container
  * (hyperlink, simple field or control content) or wrapper inside it, within the tracked change
- * `revision` if any. Inline content controls are read only at the paragraph's level.
+ * `revision` if any. Inline content controls are read only at the paragraph's level, unless
+ * `nested` also reads controls inside controls (to count their runs, see nested-inline-controls.ts).
  */
 function runsOf(
 	parent: XmlElement,
@@ -107,6 +108,7 @@ function runsOf(
 	markers: InlineMarker[],
 	paragraph: XmlElement,
 	revision?: XmlElement,
+	nested = false,
 ): boolean {
 	const inContainer = { ...(container && { container }), ...(revision && { revision }) };
 	for (const child of Array.from(parent.childNodes)) {
@@ -142,18 +144,19 @@ function runsOf(
 					...inContainer,
 				});
 			edge('start');
-			if (!runsOf(child, container, slots, markers, paragraph, revision)) return false;
+			if (!runsOf(child, container, slots, markers, paragraph, revision, nested)) return false;
 			edge('end');
 		} else if (isRevisionWrapperElement(child) && (!container || isSdt(container))) {
-			if (!runsOf(child, container, slots, markers, paragraph, child)) return false;
-		} else if (isSdt(child) && parent === paragraph) {
+			if (!runsOf(child, container, slots, markers, paragraph, child, nested)) return false;
+		} else if (isSdt(child) && (parent === paragraph || (nested && isSdt(container)))) {
 			const content = sdtContent(child);
 			const before = slots.length;
-			if (content && !runsOf(content, child, slots, markers, paragraph)) return false;
+			if (content && !runsOf(content, child, slots, markers, paragraph, undefined, nested))
+				return false;
 			if (slots.length === before) slots.push({ container: child });
 		} else if ((named(child, 'hyperlink') || named(child, 'fldSimple')) && !container) {
 			const before = slots.length;
-			if (!runsOf(child, child, slots, markers, paragraph, revision)) return false;
+			if (!runsOf(child, child, slots, markers, paragraph, revision, nested)) return false;
 			// The parser shows a placeholder for a simple field without a cached result.
 			if (named(child, 'fldSimple') && slots.length === before) slots.push({ container: child });
 		} else if (!isCommentAnchorElement(child) || container) return false;
@@ -172,6 +175,16 @@ export function collectInlineSlots(
 	const slots: InlineSlot[] = [];
 	const markers: InlineMarker[] = [];
 	return runsOf(paragraph, undefined, slots, markers, paragraph) ? { slots, markers } : undefined;
+}
+
+/**
+ * The paragraph's run slots like `collectInlineSlots`, also reading inline content controls nested
+ * in others. The writer cannot rebuild those (it writes one control per run); this only tells
+ * which runs each top-level element holds.
+ */
+export function collectNestedInlineSlots(paragraph: XmlElement): InlineSlot[] | undefined {
+	const slots: InlineSlot[] = [];
+	return runsOf(paragraph, undefined, slots, [], paragraph, undefined, true) ? slots : undefined;
 }
 
 /** Top-level paragraph children that `buildInlineContent` output replaces. */
