@@ -119,3 +119,69 @@ test('resuming a channel draft on a phone opens the composer instead of the chan
 	await expect(message).toHaveValue('Unsent phone message');
 	await expect(message).toBeFocused();
 });
+
+test('names attachment-only drafts before and after reload and resumes the right thread', async ({
+	page,
+}) => {
+	const room = `draft-attachment-names-${Date.now()}`;
+	await page.goto(`/?local=1&name=Ada&room=${room}`);
+	const general = page.getByRole('heading', { name: '# General', exact: true });
+	await expect(general).toBeVisible({ timeout: 15_000 });
+	const root = await page.locator('teams-app').evaluate((element) => {
+		const client = (element as TeamsApp).client!;
+		return client.workspace.chat.post(client.getState().selectedChannelId, {
+			text: 'Quarterly review thread',
+		})!.id;
+	});
+	const fixture = (name: string) => ({
+		name,
+		mimeType: 'application/octet-stream',
+		buffer: Buffer.from('synthetic file contents'),
+	});
+	await page
+		.locator('office-ui-chat-composer input[type=file]')
+		.setInputFiles(fixture('Quarterly budget.xlsx'));
+	const post = page.locator(`[data-message-id="${root}"]`);
+	await post.hover();
+	await post.getByRole('button', { name: 'Reply', exact: true }).click();
+	const thread = page.getByRole('complementary', { name: 'Thread', exact: true });
+	await thread
+		.locator('office-ui-chat-composer input[type=file]')
+		.setInputFiles(fixture('Review notes.docx'));
+	await thread.getByRole('button', { name: 'Close thread', exact: true }).click();
+
+	const openDrafts = () => page.getByRole('button', { name: 'Drafts', exact: true }).click();
+	const drafts = page.getByRole('region', { name: 'Drafts', exact: true });
+	const review = drafts.getByRole('button', {
+		name: 'Resume draft in General: Review notes.docx',
+		exact: true,
+	});
+	const expectDraftRows = async () => {
+		for (const filename of ['Quarterly budget.xlsx', 'Review notes.docx']) {
+			const row = drafts.getByRole('listitem').filter({ hasText: filename });
+			await expect(row.getByText(filename, { exact: true })).toBeVisible();
+			await expect(
+				row.getByRole('button', { name: 'Discard draft', exact: true }),
+			).toHaveAccessibleDescription(`# General ${filename}`);
+		}
+		await expect(review).toBeVisible();
+	};
+
+	await openDrafts();
+	await expectDraftRows();
+	await expect
+		.poll(() => page.evaluate((id) => localStorage.getItem(`teams:doc:2:${id}`), room))
+		.not.toBeNull();
+	await page.reload();
+	await expect(general).toBeVisible({ timeout: 15_000 });
+	await openDrafts();
+	await expectDraftRows();
+
+	await review.press('Enter');
+	await expect(thread.getByText('Quarterly review thread', { exact: true })).toBeVisible();
+	await expect(
+		thread.getByRole('button', { name: 'Discard missing Review notes.docx', exact: true }),
+	).toBeVisible();
+	await expect(thread.getByRole('textbox', { name: 'Message', exact: true })).toBeFocused();
+	await expect(thread.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled();
+});

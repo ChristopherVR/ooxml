@@ -16,22 +16,27 @@ export function draftList(
 		<ul>
 			${
 				state.drafts.length
-					? state.drafts.map((draft) => {
+					? state.drafts.map((draft, index) => {
 							const channel = state.channels.find((item) => item.id === draft.context.channelId);
 							const chat = state.chats.find((item) => item.id === draft.context.channelId);
 							const name = chat?.title ?? channel?.name;
 							if (name === undefined) return nothing;
-							const body = draft.text || t('drafts.attachments');
+							const text = draft.text.trim();
+							const body =
+								text || (draft.files[0]?.name ?? draft.missingFiles[0] ?? t('drafts.attachments'));
+							const locationId = `draft-location-${index}`;
+							const previewId = `draft-preview-${index}`;
 							return html`<li>
 								<button
 									type="button"
 									aria-label=${t('drafts.resume', {
 										channel: name,
-										text: draft.text.slice(0, 80) || t('drafts.attachments'),
+										text: text.slice(0, 80) || body,
 									})}
 									@click=${() => open(draft.context)}
 								>
-									<strong>${chat ? name : `# ${name}`}</strong><span>${body}</span
+									<strong id=${locationId}>${chat ? name : `# ${name}`}</strong
+									><span id=${previewId}>${body}</span
 									><small
 										>${draft.context.editId ? t('drafts.edit') : draft.context.threadId ? t('drafts.threadReply') : t(chat ? 'rail.chat' : 'drafts.newPost')}
 										·
@@ -39,6 +44,7 @@ export function draftList(
 									></button
 								><button
 									type="button"
+									aria-describedby=${`${locationId} ${previewId}`}
 									@click=${(event: Event) =>
 										void confirmTeams(
 											{ t, host: event.currentTarget as Element },
