@@ -196,7 +196,12 @@ export function lineMetrics(
 			? ptToPx(run.fontSizePt ?? DEFAULT_FONT_SIZE_PT)
 			: (fonts[token.runIndex]?.sizePx ?? 0);
 		if (run?.marker) {
-			marker = { ...extent, sizePx, symbol: normaliseFamily(run.fontFamily) === 'symbol' };
+			// A picture bullet stands on the baseline in place of its level's font, whose line
+			// height Word does not take (3395).
+			const picture = run.marker.picture;
+			marker = picture
+				? { above: picture.heightPx, below: 0, sizePx, symbol: false }
+				: { ...extent, sizePx, symbol: normaliseFamily(run.fontFamily) === 'symbol' };
 			continue;
 		}
 		if (token.kind === 'object' && !metrics) {
