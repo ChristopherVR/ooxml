@@ -469,6 +469,8 @@ function canReuseShiftedTail(
 	if (shift === 0) return true;
 	if (hasParitySensitiveFloat && shift % 2 !== 0) return false;
 	if (!marginInfo) return true;
+	// Moved pages show other page numbers, which can change their header or footer height.
+	if (marginInfo.numberDependent) return false;
 	if (marginInfo.firstDiffers && oldPageInSection === 0) return false;
 	if (marginInfo.parityDiffers && (shift % 2 !== 0 || marginInfo.usesNumberRestarts)) return false;
 	return true;

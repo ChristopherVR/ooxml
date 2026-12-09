@@ -256,7 +256,12 @@ export interface PlacedStory {
 	distancePx: number;
 }
 
-function fillFields(blocks: Block[], values: PageFieldContext, model: DocumentModel): Block[] {
+/** `blocks` with their page, date and header merge fields showing `values`, or `blocks` unchanged. */
+export function fillFields(
+	blocks: Block[],
+	values: PageFieldContext,
+	model: DocumentModel,
+): Block[] {
 	const paragraph = (p: Extract<Block, { type: 'paragraph' }>) => {
 		const paragraphValues: PageFieldContext = {
 			...values,
