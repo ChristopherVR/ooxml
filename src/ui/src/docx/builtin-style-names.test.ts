@@ -20,6 +20,9 @@ describe('localized built-in style names', () => {
 		expect(localizedStyleName({ id: 'Quote', name: 'Quote' }, 'es')).toBe('Cita');
 		expect(localizedStyleName({ id: 'Strong', name: 'Strong' }, 'zh-CN')).toBe('要点');
 		expect(localizedStyleName({ id: 'TOC2', name: 'toc 2' }, 'fr')).toBe('TM 2');
+		expect(localizedStyleName({ id: 'FootnoteText', name: 'footnote text' }, 'de')).toBe(
+			'Fußnotentext',
+		);
 		expect(localizedStyleName({ id: 'Heading1', name: 'heading 1', aliases: 'H1' }, 'fr')).toBe(
 			'Titre 1,H1',
 		);

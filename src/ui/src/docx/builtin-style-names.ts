@@ -62,7 +62,7 @@ const NAMES: Readonly<Partial<Record<EditorLocale, Names>>> = {
 		footer: 'Fußzeile',
 		caption: 'Beschriftung',
 		hyperlink: 'Hyperlink',
-		'footnote text': 'Funotentext',
+		'footnote text': 'Fußnotentext',
 		'toc heading': 'Inhaltsverzeichnisüberschrift',
 		...numbered('toc', 'Verzeichnis'),
 		'table grid': 'Tabellenraster',
