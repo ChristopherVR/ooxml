@@ -330,6 +330,20 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		expect(xml).toContain(between.replaceAll('30', '31').replace('Odd', 'Odder'));
 	});
 
+	it('splices after a header edit that gave sections without headers an empty set of slots', async () => {
+		// 02, 2056, 23, 2354, 3010: the editor rebuilds every section's slots when one header is
+		// edited, and a section without headers came back with `{}`: document.xml was written whole.
+		const before = bodySplicing.spliced;
+		const { spliced, full } = await bothWays(await fixture(), [
+			(model) => ({
+				...typeInto('Last paragraph')(model),
+				sections: model.sections?.map((section) => ({ ...section, headers: {}, footers: {} })),
+			}),
+		]);
+		expect(bodySplicing.spliced).toBe(before + 1);
+		expect(canonical(spliced['word/document.xml']!)).toBe(canonical(full['word/document.xml']!));
+	});
+
 	it('takes the full path when an edit changes the block control itself', async () => {
 		const withControl = DOCUMENT.replace(
 			'<w:proofErr w:type="spellStart"/>',
