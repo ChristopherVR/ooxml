@@ -190,6 +190,8 @@ export type LineBoxFn = (
 	yPx: number,
 	heightPx: number,
 	firstLine?: boolean,
+	/** How far down to retry a line a wrap contour blocks (a single line height of its text). */
+	stepPx?: number,
 ) => {
 	leftInsetPx: number;
 	rightInsetPx: number;
@@ -360,16 +362,20 @@ function measureParagraph(
 			: gridPitch
 				? Math.ceil(naturalGuess / gridPitch) * gridPitch
 				: naturalGuess;
+	// Word retries a line a wrap contour blocks one single line height of its text lower each time.
+	const contourStepPx = lineBox
+		? Math.max(naturalGuess, ...fonts.map((font) => measurer.lineHeightOf(font)))
+		: undefined;
 	const boxFor = (lineIndex: number) => {
 		if (!boxes[lineIndex]) {
 			let gap = 0;
 			let ownBottomClampedWrap = false;
-			let box = lineBox?.(runningY, guessHeight, lineIndex === 0);
+			let box = lineBox?.(runningY, guessHeight, lineIndex === 0, contourStepPx);
 			// Skipping below one picture can reach another; settle within a few steps.
 			for (let step = 0; box && box.gapBeforePx > 0 && step < 8; step++) {
 				gap += box.gapBeforePx;
 				ownBottomClampedWrap ||= box.ownBottomClampedWrap === true;
-				box = lineBox!(runningY + gap, guessHeight, lineIndex === 0);
+				box = lineBox!(runningY + gap, guessHeight, lineIndex === 0, contourStepPx);
 			}
 			boxes[lineIndex] = {
 				leftInsetPx: box?.leftInsetPx ?? 0,
