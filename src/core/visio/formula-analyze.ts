@@ -134,9 +134,11 @@ const dynamic = new Set([
 	'PARENT',
 	'PAR',
 ]);
+// These functions read the Visio user's locale, never a ShapeSheet cell.
+const localeSeparator = (name: string) => name === 'DECIMALSEP' || name === 'LISTSEP';
 /** A function the analyser classifies by name, whether or not it can evaluate it. */
 export const isClassifiedVisioFunction = (name: string): boolean =>
-	supported.has(name) || staticUnsupported.has(name) || dynamic.has(name);
+	supported.has(name) || staticUnsupported.has(name) || dynamic.has(name) || localeSeparator(name);
 export interface VisioFormulaAnalysis {
 	references: VisioFormulaReference[];
 	unsupportedFunctions: string[];
@@ -242,10 +244,9 @@ export function analyzeVisioFormula(
 				limits.shapeTextReads === true &&
 				node.args.length === 1 &&
 				isTheText(node.args[0]!);
-			if (
-				(dynamic.has(node.name) && !shapeText) ||
-				(!supported.has(node.name) && !staticUnsupported.has(node.name))
-			) {
+			const staticCall =
+				staticUnsupported.has(node.name) || (!node.args.length && localeSeparator(node.name));
+			if ((dynamic.has(node.name) && !shapeText) || (!supported.has(node.name) && !staticCall)) {
 				unsafe = true;
 				dynamicCalls.add(node.name);
 			}
@@ -253,7 +254,7 @@ export function analyzeVisioFormula(
 				opaqueFunctions.has(node.name) ||
 				(node.name === 'SHAPETEXT' && !shapeText) ||
 				(!supported.has(node.name) &&
-					!staticUnsupported.has(node.name) &&
+					!staticCall &&
 					!dynamic.has(node.name) &&
 					node.name !== '_SHEETCALL')
 			)
