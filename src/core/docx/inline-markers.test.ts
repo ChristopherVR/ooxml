@@ -1354,9 +1354,41 @@ describe('editing paragraphs with smart tags, symbols, positional tabs and speci
 		}
 	});
 
-	it('still refuses a run that holds two different symbols', async () => {
+	it('writes back a run that holds two different symbols when text beside it is edited', async () => {
+		const symbols =
+			'<w:r><w:rPr><w:rFonts w:ascii="Wingdings" w:hAnsi="Wingdings"/></w:rPr>' +
+			'<w:sym w:font="Wingdings" w:char="f06e"/><w:sym w:font="Wingdings" w:char="f0a0"/></w:r>';
+		const { loaded, paragraph } = await load(`<w:p>${symbols}${run('A')}</w:p>`);
+		at(paragraph.runs, 1).text = 'C';
+		const saved = await loaded.save();
+		const xml = await savedParagraph(loaded);
+		expect(xml).toContain(symbols);
+		expect(xml).toContain('>C<');
+		const reread = expectParagraph((await loadDocx(saved)).model.blocks[0]);
+		expect(at(reread.runs, 0).symbols?.map(({ font, char }) => `${font} ${char}`)).toEqual([
+			'Wingdings f06e',
+			'Wingdings f0a0',
+		]);
+	});
+
+	it('writes each of the different symbols of a run back when text is typed into the run', async () => {
 		const { loaded, paragraph } = await load(
-			`<w:p>${run('A')}<w:r><w:sym w:font="Wingdings" w:char="F0FE"/><w:sym w:font="Symbol" w:char="F0B7"/></w:r></w:p>`,
+			`<w:p><w:r><w:sym w:font="Wingdings" w:char="F0FE"/><w:sym w:font="Symbol" w:char="F0B7"/></w:r></w:p>`,
+		);
+		const symbolRun = at(paragraph.runs, 0);
+		symbolRun.text = `ok \uF0B7 x \uF0FE`;
+		await loaded.save();
+		expectInOrder(await savedParagraph(loaded), [
+			'>ok <',
+			'<w:sym w:font="Symbol" w:char="F0B7"/>',
+			'> x <',
+			'<w:sym w:font="Wingdings" w:char="F0FE"/>',
+		]);
+	});
+
+	it('still refuses a run whose different symbols show the same character', async () => {
+		const { loaded, paragraph } = await load(
+			`<w:p>${run('A')}<w:r><w:sym w:font="Wingdings" w:char="F0FE"/><w:sym w:font="Webdings" w:char="F0FE"/></w:r></w:p>`,
 		);
 		at(paragraph.runs, 0).text = 'C';
 		await expect(loaded.save()).rejects.toThrow('cannot safely relocate');
