@@ -4,7 +4,8 @@
 //
 //   node scripts/ci/ci-plan.mjs --base <sha> --event <push|pull_request|schedule|workflow_dispatch>
 //     [--scope full|changed]   (manual runs only: plan from --base instead of everything)
-//     [--on-base true]         (with scope changed: run that plan on the base commit itself)
+//     [--head <rev>]           (manual, scope changed: plan from the changes between this commit
+//                               and its ancestor HEAD, the dispatched commit, and run them there)
 //
 // Prints the plan as JSON and, with GITHUB_OUTPUT set, writes it as the `plan` output. The planner is
 // deliberately conservative: anything it cannot place (a root manifest, a tsconfig, this file, the
@@ -795,14 +796,17 @@ function tryGit(...args) {
 	}
 }
 
-/** The files changed since `base`, or undefined when the base is unusable (new branch, shallow). */
-export function changedSince(base) {
+/**
+ * The files changed from `base` to `head` (the checkout by default), or undefined when the base is
+ * unusable (new branch, shallow).
+ */
+export function changedSince(base, head = 'HEAD') {
 	if (!base || ZERO_SHA.test(base)) return undefined;
 	try {
-		return git('diff', '--name-only', `${base}...HEAD`).split('\n');
+		return git('diff', '--name-only', `${base}...${head}`).split('\n');
 	} catch {
 		try {
-			return git('diff', '--name-only', base, 'HEAD').split('\n');
+			return git('diff', '--name-only', base, head).split('\n');
 		} catch {
 			return undefined;
 		}
@@ -831,10 +835,13 @@ export function plannedFiles(event, base, scope, diff = changedSince) {
 }
 
 /**
- * A baseline run (manual, scope `changed`, `--on-base true`) plans from the branch's changes but
- * runs on the base commit, so a failure can be checked against upstream in the same CI
- * environment. Files the branch adds are left out (they do not exist on the base), and the core
- * tests run as `vitest related` on the changed sources, since `--changed` finds nothing there.
+ * A baseline run (manual, scope `changed`, `--head <branch commit>`, dispatched on the base) plans
+ * from the branch's changes but runs on the dispatched base commit, so a failure can be checked
+ * against upstream in the same CI environment. Every job checks out the commit that triggered the
+ * run, never one the planner computed: a computed checkout would run code the event did not name
+ * with the default branch's cache scope (docs/project/security-lint.md). Files the branch adds are
+ * left out (they do not exist on the base), and the core tests run as `vitest related` on the
+ * changed sources, since `--changed` finds nothing there.
  */
 export function onBasePlan(result, changed) {
 	const sources = changed.filter((file) => file.startsWith('src/core/'));
@@ -853,8 +860,12 @@ function existsAt(ref, file) {
 	}
 }
 
-/** Resolves the manual checkout target without letting it leave the event commit's history. */
-function baselineCheckoutRef(revision) {
+/**
+ * Resolves the branch commit a baseline run plans from. It must descend from the dispatched
+ * commit, which is the base the branch started from. Only its file list is read: none of its code
+ * is checked out or run.
+ */
+function baselineHead(revision) {
 	const commit = tryGit(
 		'rev-parse',
 		'--verify',
@@ -862,11 +873,11 @@ function baselineCheckoutRef(revision) {
 		'--end-of-options',
 		`${revision}^{commit}`,
 	);
-	if (!commit) throw new Error('The requested baseline does not resolve to a commit.');
+	if (!commit) throw new Error('The requested head does not resolve to a commit.');
 	try {
-		execFileSync('git', ['merge-base', '--is-ancestor', commit, 'HEAD'], { stdio: 'ignore' });
+		execFileSync('git', ['merge-base', '--is-ancestor', 'HEAD', commit], { stdio: 'ignore' });
 	} catch {
-		throw new Error('The requested baseline must be an ancestor of the event commit.');
+		throw new Error('The dispatched commit must be an ancestor of the requested head.');
 	}
 	return commit;
 }
@@ -878,16 +889,19 @@ async function main() {
 	let base = value('--base');
 	const requested = base;
 	const scope = value('--scope');
-	const onBase = value('--on-base') === 'true';
-	if (onBase && (event !== 'workflow_dispatch' || scope !== 'changed' || !base))
-		throw new Error('A run on the base needs a manual run with scope "changed" and a base commit.');
-	if (onBase) base = baselineCheckoutRef(base);
+	const requestedHead = value('--head') ?? '';
+	const onBase = requestedHead !== '';
+	if (onBase && (event !== 'workflow_dispatch' || scope !== 'changed'))
+		throw new Error('A run on the base needs a manual run with scope "changed" and a head commit.');
+	// The base of a baseline run is the dispatched commit itself, which the jobs check out.
+	const head = onBase ? baselineHead(requestedHead) : 'HEAD';
+	if (onBase) base = tryGit('rev-parse', 'HEAD');
 	// A push plans from the newest green ancestor (see ci-base.mjs) when the workflow asks for it.
 	let baseSource = '';
 	if (event === 'push' && value('--green-base') === 'true')
 		({ base, source: baseSource } = await pushBase({ before: base }));
-	let changed = plannedFiles(event, base, scope);
-	if (onBase && changed === undefined) throw new Error(`Cannot diff against the base ${base}.`);
+	let changed = plannedFiles(event, base, scope, (from) => changedSince(from, head));
+	if (onBase && changed === undefined) throw new Error(`Cannot diff ${base} against ${head}.`);
 	if (onBase) changed = changed.filter((file) => file && existsAt(base, file));
 	// bun.lock and src/core/package.json are classified by what changed in them (ci-manifests.mjs).
 	let deps = true;
@@ -900,7 +914,8 @@ async function main() {
 	const reach = full ? undefined : repositoryGraph();
 	let result = plan(changed ?? [], { full, reference, reach });
 	if (!result.full && result.test.run) {
-		const count = countTestFiles(base);
+		// On the base, `--changed <head>` counts the tests the branch's changes reach.
+		const count = countTestFiles(onBase ? head : base);
 		result = { ...result, test: { ...result.test, shards: shardsFor(count, false), files: count } };
 	}
 	if (onBase && !result.full) result = onBasePlan(result, changed);
@@ -913,16 +928,10 @@ async function main() {
 		const left = tryGit('merge-base', 'HEAD', 'origin/main');
 		result.a11y.base = baselineBase([result.base, requested, left, 'HEAD^'], commitOf);
 	}
-	// The commit every job checks out: the base for a baseline run, otherwise the event's own.
-	result.ref = onBase ? base : '';
+	if (onBase) result.head = head;
 	console.log(JSON.stringify(result, null, 2));
 	if (process.env.GITHUB_OUTPUT)
-		appendFileSync(
-			process.env.GITHUB_OUTPUT,
-			`plan=${JSON.stringify(result)}
-ref=${result.ref}
-`,
-		);
+		appendFileSync(process.env.GITHUB_OUTPUT, `plan=${JSON.stringify(result)}\n`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1]))
