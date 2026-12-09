@@ -190,6 +190,19 @@ export function evaluateFormulaText(
 	return index >= 0 && index < items.length ? items[index]! : '';
 }
 
+function findIgnoreCase(context: VisioTextContext, node: VisioFormulaAst): boolean {
+	if (node.kind !== 'string') return context.number(node).value !== 0;
+	const value = node.value.trim().toLowerCase();
+	if (value === 'true') return true;
+	if (value === 'false') return false;
+	if (value === '') return formulaFailure('value', 'FIND ignore_case is empty');
+	if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/u.test(value)) {
+		const numeric = Number(value);
+		if (Number.isFinite(numeric)) return numeric !== 0;
+	}
+	return unsupported('FIND ignore_case with unrecognised text');
+}
+
 /** `LEN`, `FIND`, `STRSAME` and `LOOKUP`: numeric results of text arguments. */
 export function evaluateTextNumberFunction(
 	name: string,
@@ -207,14 +220,19 @@ export function evaluateTextNumberFunction(
 		return scalar(text(0).length);
 	}
 	if (name === 'FIND') {
-		// FIND(find, within[, start]): 1-based, case-sensitive, #VALUE! when it is not there.
-		arity(2, 3);
+		arity(2, 4);
 		const find = text(0),
 			within = text(1);
-		const start = args[2] ? integer(context, args[2], name) : 1;
-		if (start < 1 || start > within.length)
+		const start = args[2] ? integer(context, args[2], name) >>> 0 : 1;
+		const ignoreCase = args[3] ? findIgnoreCase(context, args[3]) : false;
+		if (start === 0 || (find !== '' && start > within.length))
 			return formulaFailure('value', 'FIND start is outside the text');
-		const at = within.indexOf(find, start - 1);
+		if (find === '') return scalar(Math.min(start, within.length + 1));
+		if (ignoreCase && (/\P{ASCII}/u.test(find) || /\P{ASCII}/u.test(within)))
+			return unsupported('FIND with locale-dependent case conversion');
+		const at = ignoreCase
+			? within.toLowerCase().indexOf(find.toLowerCase(), start - 1)
+			: within.indexOf(find, start - 1);
 		if (at < 0) return formulaFailure('value', 'FIND did not find the text');
 		return scalar(at + 1);
 	}

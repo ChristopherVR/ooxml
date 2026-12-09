@@ -1,5 +1,18 @@
 # Visio capability ledger
 
+## ShapeSheet FIND search options
+
+`FIND` matches literal text at or after the one-based starting position. The
+fourth argument enables case-insensitive ASCII matching; it accepts numeric
+flags, literal Boolean text, and decimal numeric text. Scalar starts are
+truncated to their unsigned low 32 bits. With an empty needle, a positive
+start beyond the text returns the boundary immediately after the last
+character. A zero start still returns `#VALUE!`. Locale-dependent case folding,
+unverified text coercions, and dimensional starts are not recalculated.
+
+See [Visio FIND](https://learn.microsoft.com/en-us/office/client-developer/visio/find-function)
+for its optional arguments.
+
 ## ShapeSheet MID positions and lengths
 
 Native Visio 16 truncates scalar positions and lengths and uses their low 32

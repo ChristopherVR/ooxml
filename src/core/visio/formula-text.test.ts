@@ -8,6 +8,8 @@ import { analyzeVisioFormula, evaluateVisioFormula, type VisioFormulaValue } fro
 // Expected values were recorded from Visio 16 (scripts/office/visio/record-visio-formula-functions.ps1).
 const resolve = (reference: { cell: string }): VisioFormulaValue => {
 	if (reference.cell === 'Width') return { value: 3, unit: 'length' };
+	if (reference.cell === 'TRUE' || reference.cell === 'FALSE')
+		return { value: Number(reference.cell === 'TRUE'), unit: 'scalar' };
 	if (reference.cell === 'Name') throw new Error('not numeric');
 	throw new Error(`Unknown cell ${reference.cell}`);
 };
@@ -24,6 +26,30 @@ describe('ShapeSheet string functions on literal text', () => {
 		expect(() => run('FIND("L","hello")')).toThrow(/did not find/);
 		expect(() => run('FIND("l","hello",0)')).toThrow(/outside/);
 		expect(() => run('FIND("l","hello",6)')).toThrow(/outside/);
+	});
+
+	it.each([
+		['FIND("L","hello",1,TRUE)', 3],
+		['FIND("L","hello",4,TRUE)', 4],
+		['IFERROR(FIND("L","hello",1,FALSE),77)', 77],
+		['FIND("L","hello",1,-1)', 3],
+		['FIND("L","hello",1,0.2)', 3],
+		['FIND("L","hello",1," true ")', 3],
+		['FIND("l","hello",1,"FALSE")', 3],
+		['FIND("L","hello",1,"1e2")', 3],
+		['IFERROR(FIND("l","hello",1,""),77)', 77],
+		['FIND("a","ABC",4294967297,1)', 1],
+		['FIND("","")', 1],
+		['FIND("","abc",5)', 4],
+		['FIND("","abc",-1)', 4],
+		['IFERROR(FIND("","abc",0),77)', 77],
+		['IFERROR(FIND("*","ABC",1,TRUE),77)', 77],
+	])('matches native Visio FIND for %s', (formula, expected) => {
+		expect(number(formula)).toBe(expected);
+	});
+
+	it('does not guess locale-dependent case conversion in FIND', () => {
+		expect(() => run('FIND("i","İ",1,TRUE)')).toThrow(/locale-dependent/);
 	});
 
 	it('compares text with STRSAME and finds list items with LOOKUP', () => {
@@ -168,8 +194,20 @@ describe('ShapeSheet angle, sum and point functions', () => {
 	});
 });
 
-it('refreshes text extraction caches without changing their formulas when a shape is resized', async () => {
+it('refreshes text function caches without changing their formulas when a shape is resized', async () => {
 	const originalValues = [
+		{
+			name: 'FindPosition',
+			formula: 'IFERROR(FIND("L","hello",Width/1 in,TRUE),77)',
+			before: 3,
+			after: 77,
+		},
+		{
+			name: 'FindCase',
+			formula: 'IFERROR(FIND("L","hello",1,Width/1 in>4),77)',
+			before: 77,
+			after: 3,
+		},
 		{ name: 'Start', formula: 'LEN(LEFT("ABCDE",Width/1 in-0.1))', before: 2, after: 5 },
 		{ name: 'Middle', formula: 'LEN(MID("ABCDE",4.1-Width/1 in,2))', before: 2, after: 0 },
 		{ name: 'End', formula: 'LEN(RIGHT("ABCDE",Width/1 in-0.1))', before: 2, after: 5 },
