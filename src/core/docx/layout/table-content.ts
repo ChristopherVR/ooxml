@@ -1,4 +1,19 @@
+import { sameTextFrame } from './same-text-frame';
+import type { LayoutParagraph } from './input';
 import type { LayoutLine, LayoutParagraphBox } from './result';
+
+/**
+ * Whether `paragraph` enters or leaves a Word text frame after `previous` (or moves to another
+ * one). Word adds the space after and the space before across that boundary even inside a table
+ * cell, where it lays the framed paragraphs in the cell's flow and ignores the frame's position.
+ */
+export function crossesTextFrame(
+	previous: LayoutParagraph | undefined,
+	paragraph: LayoutParagraph,
+): boolean {
+	if (!previous || (!previous.textFrame && !paragraph.textFrame)) return false;
+	return !sameTextFrame(previous.textFrame, paragraph.textFrame);
+}
 
 /** Extra space before a paragraph after the previous paragraph's space has been reserved. */
 export function cellSpacingBefore(

@@ -15,7 +15,7 @@ import type { TextMeasurer } from './measure';
 import { layoutParagraph, type ParagraphLayoutResult } from './paragraph-layout';
 import type { LayoutCellFloat, LayoutPageBox, LayoutParagraphBox } from './result';
 import { offsetParagraphFrame } from './result';
-import { cellSpacingBefore } from './table-content';
+import { cellSpacingBefore, crossesTextFrame } from './table-content';
 import { floatExclusion, lineBoxesFor, wrapsText, type Exclusion } from './wrap';
 import { sizeRelativeFloat, type DrawingSizePage } from './float-relative-size';
 
@@ -122,7 +122,7 @@ export function stackFloatingCell(
 		cellSpacingBefore(
 			layout.spacingBeforePx,
 			plain[index - 1]?.spacingAfterPx ?? 0,
-			addParagraphSpacing,
+			addParagraphSpacing || crossesTextFrame(paragraphs[index - 1], paragraphs[index]!),
 		),
 	);
 	const heightPx = plain.reduce(

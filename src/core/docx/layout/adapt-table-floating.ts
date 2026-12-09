@@ -1,6 +1,6 @@
 import { twipsToPixels, type SignedTwips } from '../index';
 import type { TableFloatingPosition } from '../table-model';
-import { sameTextFrame } from './flow-text-frame';
+import { sameTextFrame } from './same-text-frame';
 import type { LayoutTable, LayoutTableFloating, LayoutTableRow, LayoutTextFrame } from './input';
 
 /**
