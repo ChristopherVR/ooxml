@@ -79,6 +79,8 @@ export interface SearchHit {
 	channelId: string;
 	channelName: string;
 	message: Message;
+	/** The first attachment whose filename matched the query, if any. */
+	attachmentName?: string | undefined;
 }
 
 export const callRoomId = (workspaceId: string, channelId: string): string =>
@@ -191,7 +193,7 @@ export function allFilesOf(
 		.sort((a, b) => b.ts - a.ts);
 }
 
-/** Case-insensitive message search across channels; newest first, capped. */
+/** Case-insensitive search by message text, sender or shared filename; newest first, capped. */
 export function searchMessages(
 	channels: Channel[],
 	messagesOf: (channelId: string) => Message[],
@@ -203,12 +205,18 @@ export function searchMessages(
 	const hits: SearchHit[] = [];
 	for (const c of channels) {
 		if (c.archived) continue;
-		for (const m of messagesOf(c.id))
+		for (const m of messagesOf(c.id)) {
+			if (m.deleted) continue;
+			const attachmentName = m.attachments.find((file) =>
+				file.name.toLowerCase().includes(q),
+			)?.name;
 			if (
-				!m.deleted &&
-				(m.text.toLowerCase().includes(q) || m.authorName.toLowerCase().includes(q))
+				attachmentName ||
+				m.text.toLowerCase().includes(q) ||
+				m.authorName.toLowerCase().includes(q)
 			)
-				hits.push({ channelId: c.id, channelName: c.name, message: m });
+				hits.push({ channelId: c.id, channelName: c.name, message: m, attachmentName });
+		}
 	}
 	return hits.sort((a, b) => b.message.ts - a.message.ts).slice(0, limit);
 }

@@ -10,26 +10,32 @@ export function activityShortcutLabel(action: ActivityShortcut): string {
 	return `Control+Alt+${ACTIVITY_KEYS[action].toUpperCase()}`;
 }
 
-export function activityShortcut(event: KeyboardEvent): ActivityShortcut | undefined {
-	if (
+/** Workspace shortcuts share one chord; only global navigation can leave an editor. */
+export function allowsTeamsShortcut(event: KeyboardEvent, globalKey?: string): boolean {
+	return !(
 		event.defaultPrevented ||
-		event.repeat ||
 		event.isComposing ||
 		event.getModifierState('AltGraph') ||
 		!event.ctrlKey ||
 		!event.altKey ||
 		event.shiftKey ||
 		event.metaKey ||
+		(globalKey ? event.key.toLowerCase() !== globalKey : event.repeat) ||
 		event
 			.composedPath()
 			.some(
 				(node) =>
 					node instanceof HTMLElement &&
-					(node.isContentEditable ||
-						node.matches('input, textarea, select, [role="textbox"], dialog, [role="dialog"]')),
+					(node.matches('dialog, [role="dialog"]') ||
+						(!globalKey &&
+							(node.isContentEditable ||
+								node.matches('input, textarea, select, [role="textbox"]')))),
 			)
-	)
-		return undefined;
+	);
+}
+
+export function activityShortcut(event: KeyboardEvent): ActivityShortcut | undefined {
+	if (!allowsTeamsShortcut(event)) return undefined;
 
 	switch (event.key.toLowerCase()) {
 		case ACTIVITY_KEYS.unread:

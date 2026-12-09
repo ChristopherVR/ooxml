@@ -104,6 +104,9 @@ describe('chats in the client', () => {
 		const id = ada.openDirectChat('bob')!;
 		expect(id).toBeTruthy();
 		await ada.send({ text: 'secret plans' });
+		ada.workspace.chat.post(id, {
+			attachments: [{ name: 'Private-plan.xlsx', kind: 'xlsx' }],
+		});
 		expect(await until(() => bob.getState().chats.some((c) => c.id === id))).toBe(true);
 		bob.select(id);
 		expect(await until(() => bob.getState().messages.some((m) => m.text === 'secret plans'))).toBe(
@@ -112,7 +115,15 @@ describe('chats in the client', () => {
 		expect(bob.getState().chats[0]!.title).toBe('Ada');
 		// Cy shares the workspace and can see the directory row, but never the chat or its messages.
 		await sleep(100);
+		bob.search('private-plan');
+		cy.search('private-plan');
+		expect(
+			await until(() =>
+				bob.getState().searchResults.some((hit) => hit.attachmentName === 'Private-plan.xlsx'),
+			),
+		).toBe(true);
 		expect(cy.getState().chats).toEqual([]);
+		expect(cy.getState().searchResults).toEqual([]);
 		expect(cy.workspace.chat.messages(id)).toEqual([]);
 		expect(cy.workspace.chat.post(id, { text: 'let me in' })).toBeNull();
 		expect(cy.workspace.chat.react('anything', '👍', id)).toBeUndefined();

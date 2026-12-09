@@ -63,7 +63,7 @@ import { defineTeamsProfileMenu } from './profile-menu';
 import { SignInFlow } from './sign-in-flow';
 import { defineTeamsSignIn } from './teams-sign-in';
 import { defineTeamsPinnedBar } from './pinned-bar';
-import { activityShortcut } from '../activity-shortcuts';
+import { activityShortcut, allowsTeamsShortcut } from '../activity-shortcuts';
 import { watchActivity } from './activity';
 import { browserDeliveryEnv, deliverNotification } from './notify-delivery';
 import { defineTeamsAddTabDialog } from './add-tab-dialog';
@@ -671,21 +671,7 @@ export class TeamsApp extends TeamsLitElement {
 	}
 
 	private focusMessageSearch(event: KeyboardEvent): boolean {
-		if (
-			event.defaultPrevented ||
-			event.isComposing ||
-			event.getModifierState('AltGraph') ||
-			!event.ctrlKey ||
-			!event.altKey ||
-			event.shiftKey ||
-			event.metaKey ||
-			event.key.toLowerCase() !== 'e' ||
-			this.settingsOpen ||
-			event
-				.composedPath()
-				.some((node) => node instanceof HTMLElement && node.matches('dialog, [role="dialog"]'))
-		)
-			return false;
+		if (this.settingsOpen || !allowsTeamsShortcut(event, 'e')) return false;
 		const search = this.renderRoot.querySelector<HTMLInputElement>('.topbar input[type="search"]');
 		if (!search) return false;
 		search.focus();
@@ -706,6 +692,11 @@ export class TeamsApp extends TeamsLitElement {
 		if (this.signIn.phase !== 'open') return this.signInScreen();
 		const s = this.teams.state;
 		if (!s) return this.welcome();
+		const badges: Partial<Record<RailView, number>> = {
+			calls: s.channels.reduce((count, channel) => count + Number(channel.live), 0),
+			activity: s.activityUnread,
+			chat: s.chats.reduce((count, chat) => count + chat.unread, 0),
+		};
 		return html`
 			<div
 				class="shell"
@@ -728,7 +719,7 @@ export class TeamsApp extends TeamsLitElement {
 				<div class="body">
 					<office-ui-app-rail
 						.hideLabels=${!this.showAppNames}
-						.items=${RAIL.map((i) => ({ ...i, label: this.t(i.label), ...('shortLabel' in i ? { shortLabel: this.t(i.shortLabel) } : {}), ...(i.id === 'calls' && s.channels.some((c) => c.live) ? { badge: s.channels.filter((c) => c.live).length } : {}), ...(i.id === 'activity' && s.activityUnread ? { badge: s.activityUnread } : {}), ...(i.id === 'chat' && s.chats.some((c) => c.unread) ? { badge: s.chats.reduce((n, c) => n + c.unread, 0) } : {}) }))}
+						.items=${RAIL.map((i) => ({ ...i, label: this.t(i.label), ...('shortLabel' in i ? { shortLabel: this.t(i.shortLabel) } : {}), badge: badges[i.id] ?? 0 }))}
 						selected=${this.rail}
 						@office-rail-select=${(e: CustomEvent<{ id: RailView }>) => this.selectRail(e.detail.id)}
 					></office-ui-app-rail>
@@ -939,7 +930,9 @@ export class TeamsApp extends TeamsLitElement {
 																<span class="in"
 																	>${this.t('search.in', { where: `${s.chats.some((c) => c.id === h.channelId) ? '' : '# '}${h.channelName}` })}</span
 																>
-																<span class="snippet">${h.message.text.slice(0, 100)}</span>
+																<span class="snippet"
+																	>${h.attachmentName ?? h.message.text.slice(0, 100)}</span
+																>
 															</button>
 														</li>`,
 												)
@@ -1459,11 +1452,11 @@ export class TeamsApp extends TeamsLitElement {
 		const lists = this.renderRoot.querySelectorAll<LitElement>(
 			useThread ? '.thread-pane office-ui-chat-list' : 'office-ui-chat-list',
 		);
-		await Promise.all([...lists].map((list) => list.updateComplete));
 		for (const list of lists) {
-			const row = [
-				...(list.shadowRoot?.querySelectorAll<HTMLElement>('[data-message-id]') ?? []),
-			].find((element) => element.dataset.messageId === id);
+			await list.updateComplete;
+			const row = list.shadowRoot?.querySelector<HTMLElement>(
+				`[data-message-id="${CSS.escape(id)}"]`,
+			);
 			if (!row) continue;
 			row.focus({ preventScroll: true });
 			row.scrollIntoView({ block: 'center' });

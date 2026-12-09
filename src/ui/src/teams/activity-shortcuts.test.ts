@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { activityShortcut, activityShortcutLabel } from './activity-shortcuts';
+import { activityShortcut, activityShortcutLabel, allowsTeamsShortcut } from './activity-shortcuts';
 
 const modifiers = { ctrlKey: true, altKey: true, bubbles: true, composed: true };
 
@@ -39,6 +39,18 @@ describe('the Activity keyboard shortcut contract', () => {
 
 		expect(activityShortcut(altGraph)).toBeUndefined();
 		expect(activityShortcut(consumed)).toBeUndefined();
+	});
+
+	it.each([
+		['textarea', true],
+		['dialog', false],
+	] as const)('keeps global search available from %s only when appropriate', (tag, expected) => {
+		const element = document.createElement(tag);
+		const listener = vi.fn();
+		element.addEventListener('keydown', (event) => listener(allowsTeamsShortcut(event, 'e')));
+		element.dispatchEvent(new KeyboardEvent('keydown', { ...modifiers, key: 'E', repeat: true }));
+
+		expect(listener).toHaveBeenCalledExactlyOnceWith(expected);
 	});
 
 	it.each(['input', 'dialog'] as const)('respects a shadow-local %s', (tag) => {

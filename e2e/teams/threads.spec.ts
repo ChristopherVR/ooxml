@@ -259,3 +259,44 @@ test('selects a particular search result with Arrow keys and Enter', async ({ pa
 	await expect(match).toHaveAttribute('data-highlight', 'true');
 	await expect(search).toHaveValue('');
 });
+
+test('finds a shared filename and opens its owning reply from the keyboard', async ({ page }) => {
+	await page.goto(`/?local=1&name=Ada&room=search-attachments-${Date.now()}`);
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible({
+		timeout: 15_000,
+	});
+	const replyId = await page.locator('teams-app').evaluate((element) => {
+		const client = (element as TeamsApp).client!;
+		const channel = client.getState().selectedChannelId;
+		const post = client.workspace.chat.post(channel, { text: 'Delivery discussion' })!;
+		return client.workspace.chat.post(channel, {
+			replyTo: post.id,
+			attachments: [
+				{ name: 'Readme.docx', kind: 'docx' },
+				{ name: 'Quarterly-Budget.xlsx', kind: 'xlsx' },
+			],
+		})!.id;
+	});
+
+	await page.getByRole('button', { name: 'Add channel', exact: true }).click();
+	await page.getByRole('textbox', { name: 'Channel name', exact: true }).fill('Design');
+	await page.getByRole('button', { name: 'Create', exact: true }).click();
+	await expect(page.getByRole('heading', { name: '# Design', exact: true })).toBeVisible();
+
+	const search = page.getByRole('searchbox', { name: 'Search messages', exact: true });
+	await search.fill('QUARTERLY-BUDGET');
+	const hit = page
+		.getByRole('list', { name: 'Search results' })
+		.getByRole('button', { name: /Quarterly-Budget\.xlsx/ });
+	await expect(hit).toHaveCount(1);
+	await expect(hit.getByText('Readme.docx', { exact: true })).toHaveCount(0);
+	await search.press('ArrowDown');
+	await expect(hit).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	const thread = page.getByRole('complementary', { name: 'Thread', exact: true });
+	const reply = thread.locator(`[data-message-id="${replyId}"]`);
+	await expect(reply).toBeFocused();
+	await expect(reply).toContainText('Quarterly-Budget.xlsx');
+	await expect(search).toHaveValue('');
+});

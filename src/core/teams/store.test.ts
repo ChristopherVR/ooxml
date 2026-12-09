@@ -770,6 +770,31 @@ describe('view projections', () => {
 		};
 		expect(filesOf([a, b, gone]).map((f) => f.name)).toEqual(['b.pptx', 'a.xlsx']);
 	});
+	it('finds posts by any shared filename without showing deleted or archived posts', () => {
+		const first: Message = {
+			...msg('file-only', '', 1),
+			attachments: [
+				{ name: 'Notes.docx', kind: 'docx' },
+				{ name: 'Budget.xlsx', kind: 'xlsx' },
+			],
+		};
+		const second: Message = {
+			...msg('captioned', 'Planning attachments', 2),
+			attachments: [{ name: 'Budget-v2.xlsx', kind: 'xlsx' }],
+		};
+		const archived = { ...first, id: 'archived' };
+		const deleted = { ...second, id: 'deleted', deleted: true };
+		const hits = searchMessages(
+			[ch('c'), ch('old', true)],
+			(id) => (id === 'c' ? [first, second, deleted] : [archived]),
+			'  BuDgEt  ',
+		);
+		expect(hits.map((hit) => [hit.message.id, hit.attachmentName])).toEqual([
+			['captioned', 'Budget-v2.xlsx'],
+			['file-only', 'Budget.xlsx'],
+		]);
+	});
+
 	it('finds by text or author, skipping archived channels', () => {
 		const hits = searchMessages(
 			[ch('c'), ch('old', true)],
