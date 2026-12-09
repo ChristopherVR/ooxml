@@ -179,6 +179,12 @@ export interface TextRun extends NumberTypography {
 	};
 	/** Tracked-change metadata for this run; absent means the run has no pending revision. */
 	revision?: Revision;
+	/**
+	 * The insertion of a run that was then deleted with tracking (`w:ins` and `w:del` around it, in
+	 * either order): `revision` is the deletion, this is the insertion, kept for saving and for
+	 * rejecting the deletion.
+	 */
+	insertion?: Revision;
 	/** IDs of comments whose range covers this run. */
 	commentIds?: string[];
 	/** Direct `w:color/@w:themeColor` (+ themeTint/themeShade); drawn in the document theme, wins over `color`. */
