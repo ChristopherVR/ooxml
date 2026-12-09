@@ -853,6 +853,24 @@ function existsAt(ref, file) {
 	}
 }
 
+/** Resolves the manual checkout target without letting it leave the event commit's history. */
+function baselineCheckoutRef(revision) {
+	const commit = tryGit(
+		'rev-parse',
+		'--verify',
+		'--quiet',
+		'--end-of-options',
+		`${revision}^{commit}`,
+	);
+	if (!commit) throw new Error('The requested baseline does not resolve to a commit.');
+	try {
+		execFileSync('git', ['merge-base', '--is-ancestor', commit, 'HEAD'], { stdio: 'ignore' });
+	} catch {
+		throw new Error('The requested baseline must be an ancestor of the event commit.');
+	}
+	return commit;
+}
+
 async function main() {
 	const args = process.argv.slice(2);
 	const value = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
@@ -863,6 +881,7 @@ async function main() {
 	const onBase = value('--on-base') === 'true';
 	if (onBase && (event !== 'workflow_dispatch' || scope !== 'changed' || !base))
 		throw new Error('A run on the base needs a manual run with scope "changed" and a base commit.');
+	if (onBase) base = baselineCheckoutRef(base);
 	// A push plans from the newest green ancestor (see ci-base.mjs) when the workflow asks for it.
 	let baseSource = '';
 	if (event === 'push' && value('--green-base') === 'true')
@@ -895,7 +914,7 @@ async function main() {
 		result.a11y.base = baselineBase([result.base, requested, left, 'HEAD^'], commitOf);
 	}
 	// The commit every job checks out: the base for a baseline run, otherwise the event's own.
-	result.ref = onBase ? git('rev-parse', `${base}^{commit}`) : '';
+	result.ref = onBase ? base : '';
 	console.log(JSON.stringify(result, null, 2));
 	if (process.env.GITHUB_OUTPUT)
 		appendFileSync(

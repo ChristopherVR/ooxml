@@ -31,7 +31,7 @@ on:
         required: false
         default: ''
       on_base:
-        description: 'With scope "changed": run the same checks on the base commit instead, to see whether a failure is already there.'
+        description: 'With scope "changed": run the same checks on a base commit in the selected branch history instead, to see whether a failure is already there.'
         type: boolean
         default: false
   schedule:
