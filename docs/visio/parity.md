@@ -1,5 +1,17 @@
 # Visio capability ledger
 
+## Bounded scalar ShapeSheet REPT
+
+`REPT` supplies repeated text to functions such as `LEN`, `LEFT` and
+`STRSAME`. Desktop Visio 16 truncates nonnegative scalar counts and returns
+empty text when the count is zero. Numeric text, including ordinary decimal
+and hexadecimal forms, and Boolean text also work. The editor limits the total
+repeated text per formula, and it does not coerce unit-bearing or negative
+counts. A VSDX resize updates dependent numeric values without replacing the
+formulas with their results.
+
+See [Visio REPT](https://learn.microsoft.com/en-us/office/client-developer/visio/rept-function).
+
 ## ShapeSheet TRIM whitespace
 
 `TRIM` removes whitespace from both ends and keeps the first character of

@@ -146,6 +146,39 @@ describe('ShapeSheet string functions on literal text', () => {
 		expect(number('STRSAME(TRIM("  a   b  "),"a b")')).toBe(1);
 	});
 
+	it.each([
+		['LEN(REPT("abc",0))', 0],
+		['LEN(REPT("abc",0.9))', 0],
+		['LEN(REPT("abc",2.75))', 6],
+		['LEN(REPT("",5))', 0],
+		['STRSAME(REPT("ab",2.9),"abab")', 1],
+		['STRSAME(REPT("😀",2),"😀😀")', 1],
+		['STRSAME(REPT(TRIM(" a  b "),2),"a ba b")', 1],
+		['STRSAME(REPT(REPT("ab",2),3),"abababababab")', 1],
+		['STRSAME(LEFT(REPT("ab",3),3),"aba")', 1],
+		['LEN(REPT("z"," 2.9 "))', 2],
+		['LEN(REPT("z","0x3"))', 3],
+		['LEN(REPT("z","2e1"))', 20],
+		['LEN(REPT("z","TRUE"))', 1],
+		['LEN(REPT("z","FALSE"))', 0],
+	])('matches native Visio REPT for %s', (formula, expected) => {
+		expect(number(formula)).toBe(expected);
+	});
+
+	it('keeps unsupported REPT counts and repeated-text limits out of IFERROR', () => {
+		for (const count of ['-1', '2 cm', '"a"']) {
+			expect(() => run(`IFERROR(LEN(REPT("a",${count})),77)`)).toThrow(
+				expect.objectContaining({ code: 'unsupported' }),
+			);
+		}
+		expect(() => run('IFERROR(LEN(REPT("ab",4097)),77)')).toThrow(
+			expect.objectContaining({ code: 'limit' }),
+		);
+		expect(() => run('LEN(REPT("ab",2100)&REPT("ab",2100))')).toThrow(
+			expect.objectContaining({ code: 'limit' }),
+		);
+	});
+
 	it('matches all Windows-1252 high bytes recorded from desktop Visio CHAR', () => {
 		const points = [
 			8364, 129, 8218, 402, 8222, 8230, 8224, 8225, 710, 8240, 352, 8249, 338, 141, 381, 143, 144,
@@ -601,5 +634,44 @@ it('recalculates dependent TRIM caches on a VSDX resize and preserves their form
 		]),
 	);
 	for (const { formula, after } of values) expect(caches.get(formula), formula).toBe(String(after));
+	expect(result.changedParts).toEqual(['visio/pages/page1.xml']);
+});
+
+it('refreshes numeric REPT-dependent values and keeps the original VSDX formulas', async () => {
+	const formulas = [
+		['LEN(REPT("ab",Width/(1 in)+1.75))', 6, 4],
+		['LEN(TRIM(REPT(" a ",Width/(1 in)+1)))', 5, 3],
+		['FIND("ba",REPT("ab",Width/(1 in)+2),3)+INT(Width/(1 in))', 6, 5],
+		['IF(STRSAME(REPT("a"&INT(Width/(1 in)),Width/(1 in)),"a1"),10,15)', 15, 10],
+	] as const;
+	const rows = formulas
+		.map(
+			([formula, before], index) =>
+				`<Row N="Count${index}">${cell('Value', before, formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;'))}</Row>`,
+		)
+		.join('');
+	const drawing = await fixture({
+		pages: [
+			{
+				id: '0',
+				contents: `<Shapes>${shape('1', cell('PinX', 2) + cell('PinY', 3) + cell('Width', 2) + cell('Height', 1) + rectangle + section('User', rows))}</Shapes>`,
+			},
+		],
+	});
+	const result = await editVsdx(drawing, [
+		{ type: 'resize-shape', pageId: '0', shapeId: '1', width: 1, height: 1 },
+	]);
+	const archive = await JSZip.loadAsync(result.bytes);
+	const root = parseXml(
+		await archive.file('visio/pages/page1.xml')!.async('string'),
+	).documentElement;
+	const values = new Map(
+		Array.from(root.getElementsByTagName('Cell')).map((node) => [
+			node.getAttribute('F'),
+			node.getAttribute('V'),
+		]),
+	);
+	for (const [formula, , after] of formulas)
+		expect(values.get(formula), formula).toBe(String(after));
 	expect(result.changedParts).toEqual(['visio/pages/page1.xml']);
 });

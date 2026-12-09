@@ -33,6 +33,8 @@ import type {
 	VisioFormulaValue,
 } from './formula';
 
+const MAX_REPEATED_TEXT_UNITS = 8192;
+
 export function evaluateVisioFormula(
 	source: string | VisioFormulaAst,
 	resolve: (reference: VisioFormulaReference) => VisioFormulaValue,
@@ -44,6 +46,7 @@ export function evaluateVisioFormula(
 	// Validate caller-supplied ASTs as well as parsed ones before recursive evaluation.
 	traverse(ast, limits, () => {});
 	let steps = 0;
+	let repeatedTextUnits = 0;
 	const shapeFrame = (sheet: VisioFormulaAst) => evaluatedShapeFrame(sheet, resolve);
 	const evaluate = (node: VisioFormulaAst, depth = 0): VisioFormulaValue => {
 		if (++steps > maxSteps || depth > maxDepth)
@@ -110,6 +113,11 @@ export function evaluateVisioFormula(
 			...(limits.textOf ? { textOf: limits.textOf } : {}),
 			tick: () => {
 				if (++steps > maxSteps) formulaFailure('limit', 'Formula evaluation limit');
+			},
+			reserveRepeatedText: (units: number) => {
+				if (units > MAX_REPEATED_TEXT_UNITS - repeatedTextUnits)
+					formulaFailure('limit', 'Formula repeated text limit');
+				repeatedTextUnits += units;
 			},
 		};
 		if (textNumberFunctions.has(name))

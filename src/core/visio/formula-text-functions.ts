@@ -19,6 +19,7 @@ export const textResultFunctions: ReadonlySet<string> = new Set([
 	'UPPER',
 	'LOWER',
 	'TRIM',
+	'REPT',
 	'SUBSTITUTE',
 	'REPLACE',
 	'CHAR',
@@ -46,6 +47,8 @@ export interface VisioTextContext {
 	textOf?(reference: VisioFormulaReference): string | undefined;
 	/** Count one evaluation step. */
 	tick(): void;
+	/** Reserve UTF-16 output from repeat operations before allocating it. */
+	reserveRepeatedText(units: number): void;
 }
 
 const unsupported = (message: string): never => formulaFailure('unsupported', message);
@@ -73,19 +76,19 @@ function numericTextOption(value: string): number | undefined {
 	return undefined;
 }
 
-function unicharTextNumber(source: string): number {
+function asciiTextNumber(source: string, name: 'UNICHAR' | 'REPT'): number {
 	// Trim ASCII spaces only. Do not parse generated text as a ShapeSheet expression.
 	if (/[^\x20-\x7e]/u.test(source))
-		return unsupported('UNICHAR argument could not be evaluated as a scalar');
+		return unsupported(`${name} argument could not be evaluated as a scalar`);
 	const value = source.trim().toLowerCase();
 	if (value === 'true') return 1;
-	if (value === 'false' || value === '') return 0;
+	if (value === 'false' || (name === 'UNICHAR' && value === '')) return 0;
 	if (DECIMAL_TEXT.test(value)) return Number(value);
 	if (/^[+-]?0x[\da-f]+$/u.test(value)) {
 		const unsigned = Number(value.replace(/^[+-]/u, ''));
 		return value.startsWith('-') ? -unsigned : unsigned;
 	}
-	return unsupported('UNICHAR argument could not be evaluated as a scalar');
+	return unsupported(`${name} argument could not be evaluated as a scalar`);
 }
 
 function isTextValue(node: VisioFormulaAst): boolean {
@@ -203,6 +206,20 @@ export function evaluateFormulaText(
 			offset === 0 || offset + run.length === source.length ? '' : run.charAt(0),
 		);
 	}
+	if (name === 'REPT') {
+		arity(2);
+		const argument = args[1]!;
+		const count = isTextValue(argument)
+			? { value: asciiTextNumber(text(argument, name), name), unit: 'scalar' }
+			: context.number(argument);
+		if (count.unit !== 'scalar' || !Number.isFinite(count.value) || count.value < 0)
+			return unsupported('REPT needs a nonnegative scalar count');
+		const source = text(args[0], name);
+		const repeats = Math.trunc(count.value);
+		if (repeats === 0 || source.length === 0) return '';
+		context.reserveRepeatedText(source.length * repeats);
+		return source.repeat(repeats);
+	}
 	if (name === 'SUBSTITUTE') {
 		arity(3, 5);
 		const source = text(args[0], name),
@@ -256,7 +273,7 @@ export function evaluateFormulaText(
 		arity(1);
 		const argument = args[0]!;
 		const value = isTextValue(argument)
-			? unicharTextNumber(text(argument, name))
+			? asciiTextNumber(text(argument, name), name)
 			: unicharScalarNumber(argument, context);
 		// Visio truncates to a signed 32-bit integer, then outputs one UTF-16 code unit.
 		const code = Math.trunc(value);
