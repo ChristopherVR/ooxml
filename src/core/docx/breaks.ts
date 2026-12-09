@@ -46,10 +46,26 @@ export function isModeledBreak(element: XmlElement): boolean {
 	return true;
 }
 
+/** A drawing run child: a DrawingML or VML drawing, an object, or Word's alternative around one. */
+function isDrawing(child: XmlElement): boolean {
+	if (named(child, 'drawing') || named(child, 'pict') || named(child, 'object')) return true;
+	if (child.localName !== 'AlternateContent') return false;
+	const choice = Array.from(child.childNodes)
+		.filter(isElement)
+		.find((node) => node.localName === 'Choice');
+	return Boolean(
+		choice &&
+			Array.from(choice.childNodes)
+				.filter(isElement)
+				.some((node) => named(node, 'drawing') || named(node, 'pict') || named(node, 'object')),
+	);
+}
+
 /**
- * Splits a run that holds a page or column break next to other content into one run per piece
- * (each keeps the run's `w:rPr`), so the break is a break run of its own as the model expects.
- * Runs with a single content child, field characters or instructions are returned unchanged.
+ * Splits a run that holds a page or column break, or several drawings, next to other content into
+ * one run per piece (each keeps the run's `w:rPr`), so the break or drawing is a run of its own as
+ * the model expects. Runs with a single content child, field characters or instructions are
+ * returned unchanged.
  */
 export function splitBreakRun(run: XmlElement): XmlElement[] {
 	const children = Array.from(run.childNodes).filter(isElement);
@@ -57,7 +73,11 @@ export function splitBreakRun(run: XmlElement): XmlElement[] {
 		(child) => child.localName !== 'rPr' && !isCachedPageBreak(child),
 	);
 	if (content.length < 2) return [run];
-	const isBreak = (child: XmlElement) => named(child, 'br') && isModeledBreak(child);
+	// A run of several drawings (LibreOffice writes two anchored pictures in one run, 2254) is a
+	// run per drawing: the model holds one picture per run, and kept whole the others were lost.
+	const drawings = content.filter(isDrawing).length > 1;
+	const isBreak = (child: XmlElement) =>
+		(named(child, 'br') && isModeledBreak(child)) || (drawings && isDrawing(child));
 	if (!content.some(isBreak)) return [run];
 	if (content.some((child) => named(child, 'fldChar') || named(child, 'instrText'))) return [run];
 	const props = children.find((child) => child.localName === 'rPr');
