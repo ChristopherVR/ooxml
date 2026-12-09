@@ -280,17 +280,16 @@ export function lineMetrics(
 		if (!run?.contentControlTagUncounted) countedAbove = Math.max(countedAbove, extent.above);
 	}
 	countedAbove = Math.min(countedAbove, above);
-	// An oversized label or Symbol bullet adds room above the text without increasing its descent.
+	// A list label adds room above the text without increasing its descent, whatever its size or
+	// font: Word's line under a label with a deeper descent keeps the text's (R-etiquette-2454: an
+	// Univers "-" over Cambria 10 pt is Univers' ascent plus Cambria's descent, 12.11 pt, not
+	// 12.39; R-fleche-titre: a Cambria Math label raises a 72 pt Arial heading 1 pt, not 1.7).
 	// In an empty numbered item, the paragraph mark takes the place of the text (#632).
 	// The line's own height before an oversized label raises it: Word spaces the line from it.
 	const unraisedHeight = above + below;
 	const raisedByMarker = !!marker && marker.above > above;
 	if (marker && marker.above > above) {
-		const markerDescent =
-			marker.symbol || (textSizePx && marker.sizePx > textSizePx)
-				? below
-				: Math.max(marker.below, below);
-		below = Math.max(markerDescent, objectDescent, above + below - marker.above);
+		below = Math.max(below, objectDescent);
 		above = marker.above;
 		countedAbove = Math.max(countedAbove, above);
 	}

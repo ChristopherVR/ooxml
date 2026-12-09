@@ -140,6 +140,29 @@ it('takes the larger descent of a same-size list label and its text (#395)', () 
 	expect(lines[0]?.baselinePx).toBeCloseTo((11.06 * 4) / 3, 1);
 });
 
+it("keeps the text's descent under a same-size list label with a deeper one (R-etiquette-2454)", () => {
+	// Univers 10 pt (ascent 9.89 pt, descent 2.5 pt) labels Cambria 10 pt (9.5 pt, 2.22 pt) in 2454:
+	// Word's line is Univers' ascent plus Cambria's descent, 12.11 pt, not 12.39 pt.
+	const fonts: TextMeasurer = {
+		...measurer,
+		lineHeightOf: (font) => font.sizePx * (font.family === 'Univers' ? 1.2388 : 1.1724),
+		ascentOf: (font) => font.sizePx * (font.family === 'Univers' ? 0.9888 : 0.9502),
+	};
+	const item = paragraph([
+		{
+			text: '-\t',
+			fontFamily: 'Univers',
+			fontSizePt: 10,
+			synthetic: true,
+			marker: { length: 1, alignment: 'left' },
+		},
+		{ text: 'Item', fontFamily: 'Cambria', fontSizePt: 10 },
+	]);
+	const { lines } = layoutParagraph(item, 300, fonts, () => {});
+	expect(lines[0]?.heightPx).toBeCloseTo(((9.888 + 2.222) * 4) / 3, 1);
+	expect(lines[0]?.baselinePx).toBeCloseTo((9.888 * 4) / 3, 1);
+});
+
 it('keeps a line at the height of its text when a space in a larger run joins it (#393)', () => {
 	const sized = (text: string, fontSizePt: number) => ({ text, fontSizePt });
 	const measured: TextMeasurer = { ...measurer, lineHeightOf: (font) => font.sizePx * 1.2 };
