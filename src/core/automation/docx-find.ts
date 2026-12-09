@@ -12,15 +12,19 @@ import { docxParagraphs } from './docx';
 
 /**
  * Bounds on a regular expression search, whose backtracking runs without a time limit: the
- * pattern's length, the characters searched per paragraph (the rest of a longer one is not), and
- * the product of the choices its quantifiers and alternatives leave to backtrack over at each
- * position, an unbounded quantifier counting as `unbounded` choices.
+ * pattern's length, the characters searched per paragraph (the rest of a longer one is not), the
+ * product of the choices its quantifiers and alternatives leave to backtrack over at each
+ * position, an unbounded quantifier counting as `unbounded` choices, and the time a search may
+ * take in all (checked between paragraphs and matches, since one paragraph's search cannot be
+ * interrupted): an accepted pattern can still take a fraction of a second per long paragraph, and
+ * a document can hold thousands of them.
  */
 export const DOCX_FIND_REGEX_LIMITS = {
 	pattern: 200,
 	paragraph: 10_000,
 	choices: 10_000,
 	unbounded: 1000,
+	milliseconds: 2000,
 } as const;
 
 /**
@@ -134,7 +138,9 @@ function bound(max: number, limit: number): number {
  * Word's Find sees them: a match runs across run boundaries, field codes and deleted text are not
  * searched, field results are. `from` is the first character, `to` the position just after the
  * last one. Bounded by `maxResults`; `total` counts every match, also those past it, and
- * `clipped` the paragraphs a regular expression searched only in part.
+ * `clipped` the paragraphs a regular expression searched only in part. A regular expression search
+ * stops after `DOCX_FIND_REGEX_LIMITS.milliseconds`; `unsearched` counts the paragraphs it did not
+ * reach (or finished in part) then.
  */
 export async function findDocxText(bytes: Uint8Array, text: string, options: DocxFindOptions = {}) {
 	if (!text) throw new Error('The search text is empty');
@@ -148,10 +154,18 @@ export async function findDocxText(bytes: Uint8Array, text: string, options: Doc
 	}
 	if (options.regex) checkRegex(source);
 	const { model } = await loadDocx(bytes);
+	const paragraphs = docxParagraphs(model);
+	const deadline = performance.now() + DOCX_FIND_REGEX_LIMITS.milliseconds;
+	const late = () => Boolean(options.regex) && performance.now() > deadline;
 	const matches = [];
 	let total = 0;
 	let clipped = 0;
-	for (const paragraph of docxParagraphs(model)) {
+	let unsearched = 0;
+	for (const [index, paragraph] of paragraphs.entries()) {
+		if (late()) {
+			unsearched = paragraphs.length - index;
+			break;
+		}
 		const texts = paragraph.runs.map(shownText);
 		const all = texts.join('');
 		const searched =
@@ -174,6 +188,10 @@ export async function findDocxText(bytes: Uint8Array, text: string, options: Doc
 			return { runIndex, offset: char - starts[runIndex]! };
 		};
 		for (const match of searched.matchAll(pattern)) {
+			if (late()) {
+				unsearched = paragraphs.length - index;
+				break;
+			}
 			if (!match[0]) continue;
 			if (++total > max) continue;
 			const start = match.index;
@@ -189,8 +207,9 @@ export async function findDocxText(bytes: Uint8Array, text: string, options: Doc
 				},
 			});
 		}
+		if (unsearched) break;
 	}
-	return { matches, total, truncated: total > max, clipped, warnings: model.warnings };
+	return { matches, total, truncated: total > max, clipped, unsearched, warnings: model.warnings };
 }
 
 /**

@@ -132,6 +132,19 @@ describe('bounding a regular expression', () => {
 		expect(worst).toMatchObject({ total: 0, clipped: 1 });
 		expect((await findDocxText(input, 'a;')).total).toBe(1);
 	});
+
+	it('stops a regular expression search after its time budget, however many paragraphs', async () => {
+		// Each paragraph costs the worst accepted pattern a fraction of a second, so without the
+		// budget forty of them would block for many seconds; a literal search is not limited.
+		const long = paragraph(run(`${'a'.repeat(DOCX_FIND_REGEX_LIMITS.paragraph)};`));
+		const input = await docx(long.repeat(40));
+		const started = performance.now();
+		const worst = await findDocxText(input, '\\w{1,10}\\w+;', { regex: true });
+		expect(performance.now() - started).toBeLessThan(DOCX_FIND_REGEX_LIMITS.milliseconds + 3000);
+		expect(worst.unsearched).toBeGreaterThan(0);
+		expect(worst.unsearched).toBeLessThan(40);
+		expect(await findDocxText(input, 'a;')).toMatchObject({ total: 40, unsearched: 0 });
+	});
 });
 
 describe('reading every story', () => {

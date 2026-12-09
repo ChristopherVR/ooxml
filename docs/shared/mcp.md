@@ -71,7 +71,8 @@ is a visible diff. See [stability.md](../project/stability.md).
   match, also past the limit; a regular expression is refused when it can backtrack
   catastrophically: over 200 characters, more than one unbounded quantifier, a repeated group
   holding a quantifier or an alternative such as `(a+)+`, a backreference, or more than 10,000
-  choices from quantifiers and alternatives at each position (an unbounded one counts as 1,000), and it searches the first 10,000 characters of each paragraph),
+  choices from quantifiers and alternatives at each position (an unbounded one counts as 1,000); it searches the first 10,000 characters of each paragraph
+  and stops after 2 seconds in all, `unsearched` counting the paragraphs it did not finish),
   `docx_list_fields` (each field's paragraph id, first run, instruction and shown result, in every
   story, at most 10,000, default 1,000), `docx_create`, `docx_set_run_text` (ordinary runs only),
   `docx_suggest_run_text` (the same edit as tracked changes), `docx_fill_form_fields`,
