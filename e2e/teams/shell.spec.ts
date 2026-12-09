@@ -232,3 +232,37 @@ test('reads channel and thread messages with F6 and arrow keys', async ({ page }
 	await threadRoot.press('ArrowDown');
 	await expect(threadReply).toBeFocused();
 });
+
+test('highlights the keyboard-focused message and system notice', async ({ page }) => {
+	await page.goto(`/?local=1&name=Ada&room=message-focus-${Date.now()}`);
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	await page.locator('teams-app').evaluate((element) => {
+		const client = (element as TeamsApp).client!;
+		const channel = client.getState().selectedChannelId;
+		if (!channel) throw new Error('Missing synthetic channel');
+		client.workspace.chat.post(channel, { text: 'Synthetic system notice', system: true });
+	});
+
+	const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+	await composer.fill('Synthetic review message');
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	const message = page.getByRole('article').filter({ hasText: 'Synthetic review message' });
+	const notice = page.getByText('Synthetic system notice', { exact: true });
+	await expect(message).toBeVisible();
+	await expect(notice).toBeVisible();
+	await composer.press('Shift+F6');
+	await expect(message).toBeFocused();
+	await expect(message).toHaveCSS('outline-style', 'solid');
+
+	await message.press('ArrowUp');
+	await expect(notice).toBeFocused();
+	await expect(message).toHaveCSS('outline-style', 'none');
+	await expect(notice).toHaveCSS('outline-style', 'solid');
+
+	await page.emulateMedia({ forcedColors: 'active' });
+	await expect(notice).toBeFocused();
+	await expect(notice).toHaveCSS('outline-style', 'solid');
+	expect(
+		await notice.evaluate((element) => parseFloat(getComputedStyle(element).outlineWidth)),
+	).toBeGreaterThan(0);
+});

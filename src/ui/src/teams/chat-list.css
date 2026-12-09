@@ -193,8 +193,8 @@ blockquote strong {
 	background: var(--office-selected);
 }
 
-.msg:focus {
-	outline: none;
+[data-message-id]:focus-visible {
+	outline: var(--office-focus-width) solid var(--office-ring);
 }
 .pin-mark {
 	display: inline-flex;
@@ -247,9 +247,6 @@ blockquote strong {
 	color: var(--office-teams-text-subtle);
 	font-size: var(--office-font-size-sm);
 	text-align: center;
-}
-.system:focus {
-	outline: none;
 }
 
 .meeting-card {

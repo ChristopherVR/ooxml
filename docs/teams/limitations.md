@@ -26,8 +26,9 @@ Press Alt+Shift+R to focus the visible conversation or thread composer, followin
 [Microsoft Teams web shortcut](https://support.microsoft.com/en-us/accessibility/teams/keyboard-shortcuts-for-microsoft-teams).
 The shortcut does not move focus out of a text field or dialog and leaves the draft unchanged.
 When F6 or Shift+F6 enters a message pane, focus lands on its latest message. Up and Down
-then move between messages without leaving that conversation or thread. Arrow keys on message
-buttons keep their normal behavior.
+then move between messages without leaving that conversation or thread. A focus ring follows the
+focused message or system notice, including in high contrast. Arrow keys on message buttons
+keep their normal behavior.
 In Activity, Ctrl+Alt+U shows unread items, Ctrl+Alt+M shows @mentions, and Ctrl+Alt+K marks all
 items as read. These shortcuts do not run when typing in a field or interacting with a dialog.
 In Followed threads, a post without text is identified by its first attachment's filename.
