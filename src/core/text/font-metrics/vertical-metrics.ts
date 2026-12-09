@@ -12,6 +12,7 @@
  * @module text/font-metrics/vertical-metrics
  */
 
+import { OFFICE_FONT_LEADING } from './office-font-leading.generated';
 import { OFFICE_FONT_METRICS } from './office-font-metrics.generated';
 
 /** A font's ascent and descent as fractions of the em. */
@@ -83,4 +84,18 @@ const TYPO_LINE_GAP: ReadonlyMap<string, number> = new Map([
 export function typoLineGapEm(family: string | undefined): number {
 	const own = family ? TYPO_LINE_GAP.get(family.trim().toLowerCase()) : undefined;
 	return own ?? officeFontVerticalMetrics(family)?.lineGap ?? 0;
+}
+
+/**
+ * An Office font's metrics as Word lays a line out on them: a font without a typographic line gap
+ * keeps its Windows ascent and descent and gets the leading its `hhea` gap adds past them above
+ * the ascent (Arial and Times New Roman: 2355/2048 em; Calibri: none, 1950 + 550). A font with
+ * `USE_TYPO_METRICS` keeps its typographic metrics and gap. `undefined` for a font not in the
+ * Windows and Office table. Matching ignores case.
+ */
+export function wordOfficeVerticalMetrics(family: string | undefined): VerticalMetrics | undefined {
+	const metrics = officeFontVerticalMetrics(family);
+	if (!metrics || metrics.lineGap || !family) return metrics;
+	const leading = OFFICE_FONT_LEADING.get(family.trim().toLowerCase()) ?? 0;
+	return { ascent: metrics.ascent + leading, descent: metrics.descent };
 }

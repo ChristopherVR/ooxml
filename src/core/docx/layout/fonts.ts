@@ -1,6 +1,10 @@
 import type { FontFallback } from '../font-table';
 import { metricFontFamily } from '../../text/metric-font-family';
 import { DEFAULT_FONT_FAMILY } from './units';
+import {
+	wordOfficeVerticalMetrics,
+	type VerticalMetrics,
+} from '../../text/font-metrics/vertical-metrics';
 import { familyKeys, wordDefaultFaces } from '../word-default-faces';
 
 /**
@@ -12,4 +16,20 @@ import { familyKeys, wordDefaultFaces } from '../word-default-faces';
 export function cssFontStack(family: string | undefined, fallback?: FontFallback): string {
 	const name = family?.trim() || DEFAULT_FONT_FAMILY;
 	return metricFontFamily(name, fallback, wordDefaultFaces(familyKeys(name, fallback), fallback));
+}
+
+/**
+ * The vertical metrics (em) Word lays a line of `family` out on: those of the Office font itself,
+ * or of the face Word draws a font it neither has nor knows with (Calibri or Cambria). `undefined`
+ * for a font outside the Windows and Office table, whose own metrics are all there is.
+ */
+export function wordFaceVerticalMetrics(
+	family: string | undefined,
+	fallback?: FontFallback,
+): VerticalMetrics | undefined {
+	const name = family?.trim() || DEFAULT_FONT_FAMILY;
+	const own = wordOfficeVerticalMetrics(name);
+	if (own) return own;
+	const face = wordDefaultFaces(familyKeys(name, fallback), fallback)?.[0];
+	return face ? wordOfficeVerticalMetrics(face) : undefined;
 }
