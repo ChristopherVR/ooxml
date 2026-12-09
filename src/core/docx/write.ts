@@ -20,7 +20,9 @@ import { writeTable as writeTableContent } from './write-table';
 import { writeTablePropertyRevisions, writeTrackedTable } from './write-property-revisions';
 import { placeTableControl } from './write-table-controls';
 import { buildNewTableProperties, newTableGridWidths, tableColumnCount } from './table-defaults';
-import { twips as twipsOf } from './units';
+import { twips as twipsOf, twipsToPixels } from './units';
+import { deepEqual } from './deep-equal';
+import { parseSectionPaper } from './sections';
 import { buildCellProperties, buildRowProperties } from './table-cell-write';
 import { orderSectionProperties } from './element-order';
 import { applySectionEdits } from './write-sections';
@@ -207,6 +209,22 @@ export interface ApplyModelResult {
 	newRelationships: readonly NewRelationship[];
 }
 
+/** Whether the model keeps the page and the section a body without `w:sectPr` was read with. */
+function unsectioned(model: DocumentModel, baseSections: readonly SectionProperties[]): boolean {
+	const paper = parseSectionPaper(undefined);
+	const page = model.page;
+	return (
+		baseSections.length <= 1 &&
+		deepEqual(model.sections ?? baseSections, baseSections) &&
+		page.width === twipsToPixels(paper.pageWidthTwips) &&
+		page.height === twipsToPixels(paper.pageHeightTwips) &&
+		page.marginTop === twipsToPixels(paper.marginTopTwips) &&
+		page.marginRight === twipsToPixels(paper.marginRightTwips) &&
+		page.marginBottom === twipsToPixels(paper.marginBottomTwips) &&
+		page.marginLeft === twipsToPixels(paper.marginLeftTwips)
+	);
+}
+
 /** The document's first `w:body`: the root's first element child in every real part. */
 function firstBody(doc: XmlDocument): XmlElement | undefined {
 	let node = doc.documentElement?.firstChild;
@@ -251,6 +269,10 @@ export function applyModel(
 		scope,
 	);
 	let section = children(body, 'sectPr').at(-1);
+	// A body without section properties (pandoc writes none, 4398) gets none while its page and
+	// sections are the defaults it was read with: one written with them changed nothing but the file.
+	if (!section && original.length && unsectioned(model, baseSections))
+		return { newRelationships: allocator.newRelationships };
 	if (!section) {
 		section = makeW(doc, 'sectPr');
 		body.appendChild(section);
