@@ -1,4 +1,5 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
+import { keptAlternates } from './alternate-text';
 import { orderChildren, RPR_ORDER } from './element-order';
 import { writeLigatures } from './ligatures';
 import { writeNumberTypography } from './number-typography';
@@ -399,6 +400,22 @@ function lineBreak(doc: XmlDocument, run: TextRun): XmlElement {
  */
 const EDGE_SPACE = /^[ \t\r\n]|[ \t\r\n]$/;
 
+/** A run of text alone: no break, field part, note mark, symbol, tab or deletion. */
+function isPlainText(run: TextRun): boolean {
+	return (
+		!run.break &&
+		!run.fieldChar &&
+		run.fieldCode === undefined &&
+		!run.noteReference &&
+		!run.noteMark &&
+		!run.noteSeparator &&
+		!run.symbol &&
+		!run.symbols &&
+		!run.positionalTab &&
+		run.revision?.kind !== 'delete'
+	);
+}
+
 /** The run's content after its `w:rPr`: text, a break, a field character, a note mark. */
 function writeRunContent(
 	doc: XmlDocument,
@@ -418,6 +435,8 @@ function writeRunContent(
 		!Array.from(node.childNodes).some(
 			(child) => child.nodeType === 1 && (child as XmlElement).localName !== 'rPr',
 		);
+	// Emoji Word wrote with an alternative (`w16se:symEx`), put back where their text is unchanged.
+	const alternates = isPlainText(run) ? keptAlternates(node, run.text) : undefined;
 	for (const child of Array.from(node.childNodes))
 		if (child.nodeType !== 1 || (child as XmlElement).localName !== 'rPr') node.removeChild(child);
 	if (run.break) {
@@ -478,7 +497,31 @@ function writeRunContent(
 		}
 		return node;
 	}
-	for (const { text: piece, special: isSpecial } of textPieces(run)) {
+	let at = 0;
+	for (const alternate of alternates ?? []) {
+		appendTextPieces(doc, node, run, at, alternate.start);
+		node.appendChild(alternate.element);
+		at = alternate.end;
+	}
+	appendTextPieces(doc, node, run, at, run.text.length);
+	if (!run.text && !empty) node.appendChild(makeW(doc, 't'));
+	return node;
+}
+
+/** The run's text from `from` to `to` (UTF-16 offsets) as `w:t` and its special characters. */
+function appendTextPieces(
+	doc: XmlDocument,
+	node: XmlElement,
+	run: TextRun,
+	from: number,
+	to: number,
+): void {
+	let offset = 0;
+	for (const { text: whole, special: isSpecial } of textPieces(run)) {
+		const start = offset;
+		offset += whole.length;
+		if (offset <= from || start >= to) continue;
+		const piece = isSpecial ? whole : whole.slice(Math.max(0, from - start), to - start);
 		const special = isSpecial
 			? piece === '\n'
 				? lineBreak(doc, run)
@@ -494,6 +537,4 @@ function writeRunContent(
 			node.appendChild(text);
 		}
 	}
-	if (!run.text && !empty) node.appendChild(makeW(doc, 't'));
-	return node;
 }
