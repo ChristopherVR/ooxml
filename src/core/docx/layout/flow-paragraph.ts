@@ -180,6 +180,10 @@ export function placeParagraph(
 	let carriedPx = 0;
 	const leadPx = () => (firstSegment ? spacingBeforePx : carriedPx);
 	let collapsedPageBreak: LayoutLine | undefined;
+	// Borders and shading start with the text after a leading page break: Word draws none at the
+	// foot of the page it leaves, consumed or not (R-saut-bordure).
+	let afterCollapsedBreak = false;
+	const opensFrame = () => firstSegment || afterCollapsedBreak;
 	// A first line that only the space below a wrapping object pushes past an empty column's
 	// bottom moves on once, as Word moves it: the next column has its own objects (or none).
 	let deferredPastWrapGap = false;
@@ -299,7 +303,7 @@ export function placeParagraph(
 			// spacing's extra space below the text may run past the bottom margin (#360).
 			// The borders around the paragraph, with their `w:space`, must fit above the bottom
 			// margin too: unlike the space after, they cannot run past it (#389).
-			const insetTop = firstSegment ? layout.insetTopPx : 0;
+			const insetTop = opensFrame() ? layout.insetTopPx : 0;
 			const insetBottom = i === layout.lines.length - 1 ? layout.insetBottomPx : 0;
 			// Overhang at a trial limit can admit a line that makes the balancing trial fail.
 			const overhang =
@@ -343,7 +347,6 @@ export function placeParagraph(
 					layout.pageBreakAfterLine.has(i) &&
 					line.sourceStart === line.sourceEnd &&
 					line.fragments.every((fragment) => !fragment.text && !fragment.object) &&
-					!layout.frame &&
 					!paragraph.floats?.length &&
 					!paragraph.footnotes?.length
 				) {
@@ -375,7 +378,7 @@ export function placeParagraph(
 			end === layout.lines.length &&
 			(placement.keepNextAfterPx ?? 0) > 0 &&
 			cumulative +
-				(firstSegment ? layout.insetTopPx : 0) +
+				(opensFrame() ? layout.insetTopPx : 0) +
 				layout.insetBottomPx +
 				(placement.keepNextAfterPx ?? 0) >
 				cursor.remainingHeightPx() - leadPx() + 1e-6 &&
@@ -459,7 +462,7 @@ export function placeParagraph(
 		const first = expectDefined(layout.lines[lineCursor], 'first line of paragraph segment');
 		const leadingGapPx =
 			keepLeadingGap && first !== collapsedPageBreak ? (first.gapBeforePx ?? 0) : 0;
-		const origin = first.yPx - leadingGapPx - (firstSegment ? layout.insetTopPx : 0);
+		const origin = first.yPx - leadingGapPx - (opensFrame() ? layout.insetTopPx : 0);
 		const placedLines = layout.lines.slice(lineCursor, lineCursor + placedCount);
 		const last = expectDefined(placedLines.at(-1), 'last line of paragraph segment');
 		const committedNotes = hold(
@@ -483,7 +486,14 @@ export function placeParagraph(
 		const segmentHeight =
 			(lastLine ? lastLine.yPx + lastLine.heightPx : 0) +
 			(isLastSegment ? layout.insetBottomPx : 0);
-		const frame = offsetParagraphFrame(layout.frame, leadingGapPx);
+		const leadingBreak =
+			first === collapsedPageBreak ||
+			(firstSegment &&
+				forced === 'page' &&
+				placedCount === 1 &&
+				first.sourceStart === first.sourceEnd &&
+				first.fragments.every((fragment) => !fragment.text && !fragment.object));
+		const frame = leadingBreak ? undefined : offsetParagraphFrame(layout.frame, leadingGapPx);
 		const box: LayoutParagraphBox = {
 			kind: 'paragraph',
 			blockId: paragraph.id,
@@ -508,6 +518,7 @@ export function placeParagraph(
 			forced === 'page' && firstSegment && breakOnly && placement.keepSpaceBeforePageBreak
 				? placement.spacingBeforePx
 				: 0;
+		afterCollapsedBreak = leadingBreak && !isFinal;
 		firstSegment = false;
 		// Keep the paragraph mark on this page when the break ends the document or the section.
 		if (forced === 'page') {
