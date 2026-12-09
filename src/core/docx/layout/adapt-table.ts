@@ -112,6 +112,7 @@ const NO_THEME = {};
 interface BorderCacheEntry {
 	normal?: LayoutBorder | null;
 	preserve?: LayoutBorder | null;
+	rowEdge?: LayoutBorder | null;
 }
 const borderCacheByTheme = new WeakMap<object, WeakMap<TableBorderSide, BorderCacheEntry>>();
 
@@ -119,6 +120,8 @@ export function border(
 	side: TableBorderSide | undefined,
 	theme: DocumentModel['theme'],
 	preserveSingleWidth = false,
+	/** A cell's top or bottom edge: the room a row reserves for it (a double takes its nominal width). */
+	rowEdge = false,
 ): LayoutBorder | undefined {
 	if (!side?.style || side.style === 'none' || side.style === 'nil') return undefined;
 	const themeKey = theme ?? NO_THEME;
@@ -128,7 +131,7 @@ export function border(
 		borderCacheByTheme.set(themeKey, bySide);
 	}
 	let entry = bySide.get(side);
-	const cached = preserveSingleWidth ? entry?.preserve : entry?.normal;
+	const cached = rowEdge ? entry?.rowEdge : preserveSingleWidth ? entry?.preserve : entry?.normal;
 	if (cached !== undefined) return cached ?? undefined;
 
 	const style: LayoutBorder['style'] = side.style.startsWith('double')
@@ -154,9 +157,16 @@ export function border(
 	// Word reserves the authored width of a dotted or dashed stroke too (sz 4: 0.5 pt per row).
 	const thinStroke = preserveSingleWidth && style !== 'double';
 	// `sz` is in eighths of a point; a compound border takes the sum of its bands and gaps.
-	const widthPx = compound
-		? compound.reduce((sum, width) => sum + width, 0)
-		: Math.max(
+	// Word draws a double rule's bands floored to 0.12 pt steps, but a row lays its top or bottom
+	// double out on the nominal three widths, 3 x sz / 8 pt (R-filet-double: rows 20 pt high stand
+	// 20.75, 21.5, 22.25, 23, 24.5, 26.75 and 29 pt apart for sz 2 to 24; 2228). Its vertical
+	// position and drawing stay on the bands.
+	const widthPx =
+		rowEdge && compound && style === 'double'
+			? (((side.sizeEighthPoints ?? 4) * 3) / 8) * (96 / 72)
+			: compound
+				? compound.reduce((sum, width) => sum + width, 0)
+				: Math.max(
 				style === 'double' ? 3 : thinStroke ? 0 : 1,
 				(((side.sizeEighthPoints ?? 4) / 8) * 96) / 72,
 			);
@@ -171,7 +181,8 @@ export function border(
 		entry = {};
 		bySide.set(side, entry);
 	}
-	if (preserveSingleWidth) entry.preserve = result;
+	if (rowEdge) entry.rowEdge = result;
+	else if (preserveSingleWidth) entry.preserve = result;
 	else entry.normal = result;
 	return result;
 }
@@ -388,7 +399,7 @@ export function adaptTable(
 				let borders: LayoutCellBorders | undefined;
 				let mergeEdges: LayoutCellBorders | undefined;
 				if (visuals.borders) {
-					const declaredTop = border(visuals.borders.top, model.theme, true);
+					const declaredTop = border(visuals.borders.top, model.theme, true, true);
 					if (defaultMergeMark)
 						mergedRowTopBorderPx = Math.max(mergedRowTopBorderPx, declaredTop?.widthPx ?? 0);
 					const top = cell.verticalMerge === 'continue' ? undefined : declaredTop;
@@ -396,14 +407,14 @@ export function adaptTable(
 					const bottom =
 						hasVerticalMerge && cellAt(rowIndex + 1, start)?.verticalMerge === 'continue'
 							? undefined
-							: border(visuals.borders.bottom, model.theme, true);
+							: border(visuals.borders.bottom, model.theme, true, true);
 					const left = border(visuals.borders.left, model.theme, true);
 					// The edges a merge hides inside it close and reopen it at a page break.
 					const hiddenTop = top ? undefined : declaredTop;
 					const hiddenBottom =
 						bottom || !hasVerticalMerge
 							? undefined
-							: border(visuals.borders.bottom, model.theme, true);
+							: border(visuals.borders.bottom, model.theme, true, true);
 					if (hiddenTop || hiddenBottom)
 						mergeEdges = {
 							...(hiddenTop ? { top: hiddenTop } : {}),
