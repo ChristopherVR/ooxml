@@ -197,6 +197,15 @@ describe('where the line gap goes (#382)', () => {
 		},
 	);
 
+	it('gives Corbel the Windows line Word does, not its shorter hhea line (2149)', () => {
+		// Chromium on Linux: hhea 1523 + 525 with a 425 unit gap (2473), Windows 1950 + 550 (2500).
+		mockBrowser({ ...FACES, Corbel: { ascent: 1523, descent: 525, line: 2473 } });
+		const measurer = createCanvasMeasurer();
+		const font = { family: 'Corbel', sizePx };
+		expect(measurer.lineHeightOf(font)).toBeCloseTo((sizePx * 2500) / 2048, 2);
+		expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * 1950) / 2048, 2);
+	});
+
 	it('leaves a font outside the Office table on the browser metrics', () => {
 		mockBrowser({ ...FACES, 'Open Sans': { ascent: 1567, descent: 492, line: 2789 } });
 		const measurer = createCanvasMeasurer();
