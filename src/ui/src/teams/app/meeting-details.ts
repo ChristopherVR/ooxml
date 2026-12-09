@@ -22,7 +22,8 @@ export interface MeetingChange {
  * A meeting's details with its actions. Properties: `open`, `meeting`, `occurrenceStart` (the
  * occurrence that was opened), `occurrenceId` (its original series start), `zone` (the viewer's),
  * `channelName`. Emits `teams-meeting-join`,
- * `teams-meeting-chat`, `teams-meeting-ics` (all `{ meetingId }`), `teams-meeting-edit` and
+ * `teams-meeting-chat`, `teams-meeting-ics` (all `{ meetingId }`; the export event is cancelable
+ * when the host cannot start a download), `teams-meeting-edit` and
  * `teams-meeting-cancel` (`{ meetingId, scope, recurrenceId }`; a repeating meeting first asks
  * whether the change is for this event or the series) and `teams-dialog-close`.
  */
@@ -37,6 +38,7 @@ export class TeamsMeetingDetails extends TeamsDialog {
 		channelName: { type: String },
 		pending: { state: true },
 		scope: { state: true },
+		icsFailed: { state: true },
 	};
 	declare meeting: MeetingView | null;
 	declare occurrenceStart: number;
@@ -45,6 +47,7 @@ export class TeamsMeetingDetails extends TeamsDialog {
 	declare channelName: string;
 	declare pending: 'edit' | 'cancel' | null;
 	declare scope: MeetingScope;
+	declare icsFailed: boolean;
 
 	constructor() {
 		super();
@@ -62,8 +65,15 @@ export class TeamsMeetingDetails extends TeamsDialog {
 			changed.has('meeting') ||
 			changed.has('occurrenceStart') ||
 			changed.has('occurrenceId')
-		)
+		) {
 			this.pending = null;
+			this.icsFailed = false;
+		}
+	}
+
+	private exportIcs(): void {
+		if (this.meeting)
+			this.icsFailed = !this.fire('teams-meeting-ics', { meetingId: this.meeting.id }, true);
 	}
 
 	private emit(name: string): void {
@@ -182,6 +192,7 @@ export class TeamsMeetingDetails extends TeamsDialog {
 				}
 				${description ? html`<p class="description">${description}</p>` : nothing}
 				${this.pending ? this.scopeChoice(this.pending) : nothing}
+				${this.icsFailed ? html`<p class="issue" role="alert">${this.t('app.downloadFailed')}</p>` : nothing}
 				<footer ?hidden=${this.pending !== null}>
 					<button type="button" class="primary" @click=${() => this.emit('teams-meeting-join')}>
 						${this.t(m.live ? 'call.joinNow' : 'call.join')}
@@ -193,9 +204,7 @@ export class TeamsMeetingDetails extends TeamsDialog {
 								</button>`
 							: nothing
 					}
-					<button type="button" @click=${() => this.emit('teams-meeting-ics')}>
-						${this.t('details.exportIcs')}
-					</button>
+					<button type="button" @click=${this.exportIcs}>${this.t('details.exportIcs')}</button>
 					${
 						m.mine
 							? html`<button type="button" @click=${() => this.change('edit')}>

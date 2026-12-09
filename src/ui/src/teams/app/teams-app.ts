@@ -75,7 +75,7 @@ import { defineTeamsChatPeopleDialog } from './chat-people-dialog';
 import { defineTeamsMeetingDialog } from './meeting-dialog';
 import { type MeetingChange, defineTeamsMeetingDetails } from './meeting-details';
 import { chatHeader, meetingCards } from './chat-app';
-import { downloadText } from './calendar-app';
+import { downloadIcs } from './calendar-app';
 
 export type { FileUploader } from 'ooxml-core/teams';
 export interface OpenFileDetail {
@@ -1697,8 +1697,7 @@ export class TeamsApp extends TeamsLitElement {
 				}}
 				@teams-meeting-ics=${(e: CustomEvent<{ meetingId: string }>) => {
 					const file = c?.meetingIcs(e.detail.meetingId);
-					if (file && !downloadText(file.name, file.text))
-						this.notify(this.t('app.downloadFailed'));
+					if (!file || !downloadIcs(file.name, file.text)) e.preventDefault();
 				}}
 				@teams-dialog-close=${() => (this.meetingDetails = null)}
 			></teams-meeting-details>

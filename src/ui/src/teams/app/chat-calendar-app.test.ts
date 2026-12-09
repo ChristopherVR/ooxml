@@ -1,3 +1,5 @@
+import type { OfficeUiCalendarAgenda } from '../calendar-agenda';
+import type { TeamsMeetingDetails } from './meeting-details';
 import type { TeamsApp } from './teams-app';
 import { defineTeamsApp } from './teams-app';
 
@@ -253,6 +255,70 @@ describe('<teams-app> Chat and Calendar', () => {
 		);
 		el.remove();
 	});
+
+	it.each(['no object URLs', 'click throws'])(
+		'shows a failed calendar export in the open meeting dialog and lets the user retry (%s)',
+		async (failure) => {
+			const el = await mount();
+			const start = Date.now() + 1_800_000;
+			el.client!.createMeeting({ title: 'Retry me', start, end: start + 1_800_000 });
+			select(el, 'calendar');
+			await el.updateComplete;
+			const agenda = q<OfficeUiCalendarAgenda>(el.shadowRoot, 'office-ui-calendar-agenda');
+			await agenda.updateComplete;
+			q<HTMLButtonElement>(agenda.shadowRoot, 'button.row').click();
+			await el.updateComplete;
+			const details = q<TeamsMeetingDetails>(el.shadowRoot, 'teams-meeting-details');
+			await details.updateComplete;
+			const dialog = q<HTMLDialogElement>(details.shadowRoot, 'dialog');
+			const exportButton = [...dialog.querySelectorAll('button')].find(
+				(button) => button.textContent?.trim() === 'Export .ics',
+			)!;
+			const descriptor = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+			const click = HTMLAnchorElement.prototype.click;
+			const files: Blob[] = [];
+			let downloaded: string | undefined;
+			let failClick = failure === 'click throws';
+			HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+				if (failClick) throw new Error('Simulated failure to dispatch the download');
+				downloaded = this.download;
+			};
+			try {
+				const objectUrl = (blob: Blob) => (files.push(blob), 'blob:test');
+				Object.defineProperty(URL, 'createObjectURL', {
+					configurable: true,
+					writable: true,
+					value: failClick ? objectUrl : undefined,
+				});
+				exportButton.click();
+				await details.updateComplete;
+				expect(dialog.open).toBe(true);
+				expect(dialog.querySelector('[role="alert"]')?.textContent ?? '').toContain(
+					'Could not start the download',
+				);
+				expect(downloaded).toBeUndefined();
+				expect(document.querySelector('a[download]')).toBeNull();
+
+				failClick = false;
+				Object.defineProperty(URL, 'createObjectURL', {
+					configurable: true,
+					writable: true,
+					value: objectUrl,
+				});
+				exportButton.click();
+				await details.updateComplete;
+				expect(dialog.open).toBe(true);
+				expect(dialog.querySelector('[role="alert"]')).toBeNull();
+				expect(downloaded).toBe('Retry-me.ics');
+				expect(await files.at(-1)!.text()).toContain('SUMMARY:Retry me');
+			} finally {
+				if (descriptor) Object.defineProperty(URL, 'createObjectURL', descriptor);
+				else Reflect.deleteProperty(URL, 'createObjectURL');
+				HTMLAnchorElement.prototype.click = click;
+				el.remove();
+			}
+		},
+	);
 
 	it('downloads an .ics for a meeting', async () => {
 		const el = await mount();
