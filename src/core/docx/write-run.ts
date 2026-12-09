@@ -1,4 +1,5 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
+import { keepsAlternateText } from './alternate-text';
 import { orderChildren, RPR_ORDER } from './element-order';
 import { writeLigatures } from './ligatures';
 import { writeNumberTypography } from './number-typography';
@@ -373,8 +374,26 @@ export function writeRunPropertiesOf(
 	setRunProperties(doc, node, run, base);
 }
 
+/** A run of text alone: no break, field part, note mark, symbol, tab or deletion. */
+function isPlainText(run: TextRun): boolean {
+	return (
+		!run.break &&
+		!run.fieldChar &&
+		run.fieldCode === undefined &&
+		!run.noteReference &&
+		!run.noteMark &&
+		!run.noteSeparator &&
+		!run.symbol &&
+		!run.symbols &&
+		!run.positionalTab &&
+		run.revision?.kind !== 'delete'
+	);
+}
+
 /** The run's content after its `w:rPr`: text, a break, a field character, a note mark. */
 function writeRunContent(doc: XmlDocument, node: XmlElement, run: TextRun): XmlElement {
+	// Text Word wrote with an alternative (an emoji) stays as written while it reads the same.
+	if (isPlainText(run) && keepsAlternateText(node, run.text)) return node;
 	// A form field's own data element, kept so an unchanged field is written back byte for byte.
 	const formData = run.formField ? first(first(node, 'fldChar'), 'ffData') : undefined;
 	for (const child of Array.from(node.childNodes))

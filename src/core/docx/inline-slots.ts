@@ -1,6 +1,7 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Reads a source paragraph's inline content back into the slots the model's runs came from, and
 // the position markers between them, so the writer can rebuild the paragraph without losing XML.
+import { alternateFallbackText } from './alternate-text';
 import { alternateContentDrawing } from './write-drawing';
 import { isSdt, sdtContent } from './content-control';
 import { customNoteReference } from './custom-note-mark';
@@ -70,8 +71,10 @@ function runIsSafe(run: XmlElement): boolean {
 		if (element.localName === 'cr' && element.attributes.length > 0) return false;
 		// A shape or text box Word wrote for old readers too: its `mc:Choice` drawing is the model.
 		if (element.localName === 'AlternateContent') {
-			if (!alternateContentDrawing(element)) return false;
-			kinds.add('drawing');
+			// Or text for older readers, such as an emoji (alternate-text.ts).
+			if (alternateFallbackText(element)) kinds.add('t');
+			else if (!alternateContentDrawing(element)) return false;
+			else kinds.add('drawing');
 			continue;
 		}
 		const allowed = [

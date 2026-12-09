@@ -1,6 +1,7 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Paragraph/table/run parsing shared by the main document body, headers, footers, footnotes and
 // endnotes (moved out of parse.ts so every container can reuse the identical parser).
+import { alternateFallbackText } from './alternate-text';
 import {
 	isCommentEdgeRun,
 	resolveCommentEdges,
@@ -62,7 +63,8 @@ let openMoves: OpenMoves | undefined;
 function runContent(node: XmlElement): XmlElement[] {
 	return Array.from(node.childNodes)
 		.filter(isElement)
-		.filter((child) => child.localName !== 'rPr' && !isCachedPageBreak(child));
+		.filter((child) => child.localName !== 'rPr' && !isCachedPageBreak(child))
+		.flatMap((child) => alternateFallbackText(child) ?? [child]);
 }
 
 /** The run's drawing, looking inside `mc:AlternateContent` at the `mc:Choice` Word 2010+ reads. */
