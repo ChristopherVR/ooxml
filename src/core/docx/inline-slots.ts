@@ -9,7 +9,7 @@ import { isModeledFormFieldData } from './form-fields';
 import { runFieldInstruction } from './field-runs';
 import { annotationEdge } from './inline-annotations';
 import { isAnnotationWrapper, isPositionMarker, type InlineMarker } from './inline-markers';
-import { runPositionalTab, runSymbol } from './special-characters';
+import { distinctRunSymbols, runPositionalTab, runSymbol } from './special-characters';
 import { hasSpecialBreak, isCachedPageBreak, isModeledBreak, splitBreakRun } from './breaks';
 import { isCommentReferenceRun } from './parse-revisions';
 import { isCommentAnchorElement, isRevisionWrapperElement } from './write-revisions';
@@ -70,8 +70,10 @@ function runIsSafe(run: XmlElement): boolean {
 		);
 	}
 	if (runFieldInstruction(content) !== undefined) return true;
-	// One kind of symbol and one kind of positional tab per run, as the model holds them.
-	if (runSymbol(content) === null || runPositionalTab(content) === null) return false;
+	// One kind of symbol, or symbols each told apart by its character, and one kind of positional
+	// tab per run, as the model holds them.
+	if (runSymbol(content) === null && !distinctRunSymbols(content)) return false;
+	if (runPositionalTab(content) === null) return false;
 	const kinds = new Set<string>();
 	for (const element of content) {
 		if (element.localName === 'br' && hasSpecialBreak(element)) return false;
