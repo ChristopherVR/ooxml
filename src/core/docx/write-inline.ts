@@ -39,7 +39,7 @@ function newHyperlink(
 		if (!allocator)
 			throw new Error('A relationship allocator is required to write new hyperlinks.');
 		container.setAttributeNS(REL_NS, 'r:id', allocator.addExternalHyperlink(link.href));
-	}
+	} else if (link.relationshipId) container.setAttributeNS(REL_NS, 'r:id', link.relationshipId);
 	if (link.anchor) setW(container, 'anchor', link.anchor);
 	if (link.tooltip) setW(container, 'tooltip', link.tooltip);
 	if (!getW(container, 'history')) setW(container, 'history', '1');

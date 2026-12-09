@@ -241,4 +241,9 @@ export interface HyperlinkInfo {
 	href?: string;
 	anchor?: string;
 	tooltip?: string;
+	/**
+	 * The `r:id` of a hyperlink whose relationship is missing or not an external target: written
+	 * back as read, so the hyperlink is not lost on save.
+	 */
+	relationshipId?: string;
 }

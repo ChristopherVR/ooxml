@@ -27,7 +27,12 @@ export type ContainerGroup =
 function sameLink(a: HyperlinkInfo | undefined, b: HyperlinkInfo | undefined): boolean {
 	if (!a && !b) return true;
 	if (!a || !b) return false;
-	return a.href === b.href && a.anchor === b.anchor && a.tooltip === b.tooltip;
+	return (
+		a.href === b.href &&
+		a.anchor === b.anchor &&
+		a.tooltip === b.tooltip &&
+		a.relationshipId === b.relationshipId
+	);
 }
 
 /** The wrapper a run is written inside: a hyperlink, or a simple field (`w:fldSimple`). */
