@@ -21,7 +21,7 @@ const measurer: TextMeasurer = {
 	ascentOf: (font) => font.sizePx * 0.905,
 };
 
-async function baselines(body: string): Promise<number[]> {
+async function baselines(body: string, textMeasurer = measurer): Promise<number[]> {
 	const zip = new JSZip();
 	zip.file(
 		'[Content_Types].xml',
@@ -36,7 +36,7 @@ async function baselines(body: string): Promise<number[]> {
 		`<w:document xmlns:w="${w}" xmlns:w14="${w14}"><w:body>${body}<w:sectPr/></w:body></w:document>`,
 	);
 	const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
-	const [page] = layoutDocumentModel(model, measurer).pages;
+	const [page] = layoutDocumentModel(model, textMeasurer).pages;
 	return (page?.columns ?? []).flatMap((column) =>
 		column.blocks.flatMap((block) =>
 			block.kind === 'paragraph'
@@ -113,6 +113,7 @@ it('scales the room of a w14:shadow with the size of its run (R-effets-taille)',
 	expect(Math.abs(sorbonne.next - 2.62)).toBeLessThan(0.15);
 });
 
+
 it('makes a line taller for the w14:shadow of a paragraph mark that supplies it (2159)', async () => {
 	// 2159 heads its first page with paragraphs holding only a tab and a shadowed 22 pt mark at
 	// 1.5 lines: Word lowers what follows by about 3.9 pt for each of them.
@@ -143,4 +144,31 @@ it('adds the room of a w14:glow to the line height (R-effets-taille)', async () 
 	const small = await glowSteps(127000, 22);
 	expect(Math.abs(small.title - 2.16)).toBeLessThan(0.15);
 	expect(Math.abs(small.next - 4.2)).toBeLessThan(0.2);
+});
+
+it('adds the room of a w14:reflection below the line (R-reflet)', async () => {
+	// Arial with Word's line: 0.938 em above the baseline (ascent and leading), 0.212 below. Word 16
+	// at 22 pt lowers the next line by 2.62 pt for a reflection ending at 35 %, 14.02 at 90 %, 16.06
+	// at 100 %, nothing at 20 %; 4.78 at 90 % scaled to half; 5.04 more for a 4 pt distance.
+	const word: TextMeasurer = {
+		widthOf: (text, font) => text.length * font.sizePx * 0.5,
+		lineHeightOf: (font) => font.sizePx * 1.15,
+		ascentOf: (font) => font.sizePx * 0.938,
+	};
+	const reflection = (endPos: number, sy = -100000, dist = 0) =>
+		`<w14:reflection w14:blurRad="6350" w14:stA="52000" w14:stPos="0" w14:endA="300" w14:endPos="${endPos}" w14:dist="${dist}" w14:dir="5400000" w14:fadeDir="5400000" w14:sx="100000" w14:sy="${sy}" w14:kx="0" w14:ky="0" w14:algn="bl"/>`;
+	const drop = async (effect: string) => {
+		const body = (props: string) =>
+			line('Title', `<w:sz w:val="44"/>${props}`) + line('Next', '<w:sz w:val="22"/>');
+		const [plainTitle = 0, plainNext = 0] = await baselines(body(''), word);
+		const [title = 0, next = 0] = await baselines(body(effect), word);
+		expect(Math.abs(title - plainTitle)).toBeLessThan(0.01);
+		return next - plainNext;
+	};
+	expect(Math.abs((await drop(reflection(35000))) - 2.62)).toBeLessThan(0.2);
+	expect(Math.abs((await drop(reflection(90000))) - 14.02)).toBeLessThan(0.2);
+	expect(Math.abs((await drop(reflection(100000))) - 16.06)).toBeLessThan(0.2);
+	expect(await drop(reflection(20000))).toBeCloseTo(0, 5);
+	expect(Math.abs((await drop(reflection(90000, -50000))) - 4.78)).toBeLessThan(0.2);
+	expect(Math.abs((await drop(reflection(35000, -100000, 50800))) - 7.66)).toBeLessThan(0.2);
 });

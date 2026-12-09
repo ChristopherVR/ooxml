@@ -71,6 +71,25 @@ function parseTextGlow(props: XmlElement): TextRun['textGlow'] {
 	return Number.isFinite(rad) && rad > 0 ? { rad } : undefined;
 }
 
+/** The run's `w14:reflection` text effect, or undefined without one. */
+function parseTextReflection(props: XmlElement): TextRun['textReflection'] {
+	const reflection = elements(props).find(
+		(element) => element.namespaceURI === WORD_2010_NS && element.localName === 'reflection',
+	);
+	if (!reflection) return undefined;
+	const number = (name: string, fallback: number) => {
+		const value = Number(reflection.getAttributeNS(WORD_2010_NS, name) ?? Number.NaN);
+		return reflection.hasAttributeNS(WORD_2010_NS, name) && Number.isFinite(value) ? value : fallback;
+	};
+	// DrawingML defaults: no blur or distance, visible to the end, unscaled.
+	return {
+		blurRad: number('blurRad', 0),
+		dist: number('dist', 0),
+		endPos: number('endPos', 100000),
+		sy: number('sy', 100000),
+	};
+}
+
 /** Parsed snapshots allocate fresh objects; compare values before rewriting opaque XML. */
 export function runPropertyChanged(
 	run: TextRun,
@@ -123,6 +142,8 @@ function parseIndexedRunProperties(
 	if (textShadow) result.textShadow = textShadow;
 	const textGlow = parseTextGlow(props);
 	if (textGlow) result.textGlow = textGlow;
+	const textReflection = parseTextReflection(props);
+	if (textReflection) result.textReflection = textReflection;
 	const textScene = parseTextScene3d(props);
 	if (textScene) result.textScene3d = textScene;
 	parseOpenTypeRunProperties(props, result);
