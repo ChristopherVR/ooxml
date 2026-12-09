@@ -206,6 +206,23 @@ describe('where the line gap goes (#382)', () => {
 		expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * 1950) / 2048, 2);
 	});
 
+	it('gives Segoe UI Emoji the Windows line Word does, not its hhea line 24% shorter (R-emoji-ligne)', () => {
+		// Chromium on Linux: hhea 1491 + 431 with a 269 unit gap (2191), Windows 2210 + 514 (2724).
+		mockBrowser({ ...FACES, 'Segoe UI Emoji': { ascent: 1491, descent: 431, line: 2191 } });
+		const measurer = createCanvasMeasurer();
+		const font = { family: 'Segoe UI Emoji', sizePx };
+		expect(measurer.lineHeightOf(font)).toBeCloseTo((sizePx * 2724) / 2048, 2);
+		expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * 2210) / 2048, 2);
+	});
+
+	it('leaves a box far from both Segoe UI Emoji lines to the browser', () => {
+		// Another emoji face drawn in its place (Noto Color Emoji: 1.17 em).
+		mockBrowser({ ...FACES, 'Segoe UI Emoji': { ascent: 1950, descent: 446, line: 2396 } });
+		const measurer = createCanvasMeasurer();
+		const font = { family: 'Segoe UI Emoji', sizePx };
+		expect(measurer.lineHeightOf(font)).toBeCloseTo((sizePx * 2396) / 2048, 2);
+	});
+
 	it('keeps the line of a font the browser has, whatever its alternate or Word default (52, 3270)', () => {
 		// Word draws Roboto Light (font table alternate Times New Roman) and Source Sans Pro (a font
 		// it is taken not to know, so Calibri's table) with the fonts themselves: their own lines,

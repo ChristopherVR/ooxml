@@ -139,12 +139,26 @@ function coverageIncludes(ranges: readonly number[], code: number): boolean {
 	return false;
 }
 
+const SEGOE_UI_EMOJI = 'Segoe UI Emoji';
+
+/**
+ * Whether Word draws `grapheme` as a colour emoji: an emoji presentation character or a sequence
+ * asking for one (U+FE0F), not one asking for text (U+FE0E).
+ */
+function isEmojiPresentation(grapheme: string): boolean {
+	return (
+		!grapheme.includes('\uFE0E') &&
+		(grapheme.includes('\uFE0F') || /\p{Emoji_Presentation}/u.test(grapheme))
+	);
+}
+
 /**
  * Splits `run` where its font lacks a symbol Word draws in another face (`wordSymbolFallbackFamily`):
  * Word lays the line out on that face too, so the line of "⇒" in Calibri is Cambria Math's, not
  * Calibri's (M-143). White space follows the characters beside it. A list label stays one run and
  * takes the face when every character it draws falls back to the same one. A face the document
- * embeds is Word's own (`runsWithEmbeddedFallback`).
+ * embeds is Word's own (`runsWithEmbeddedFallback`). An emoji ("😀 ✅" in Calibri, Arial or Times New
+ * Roman) is drawn in Segoe UI Emoji and lays the line out on its Windows metrics (R-emoji-ligne).
  */
 export function runsWithWordSymbolFallback(
 	run: LayoutRun,
@@ -162,15 +176,19 @@ export function runsWithWordSymbolFallback(
 	)
 		return [run];
 	const own = run.fontFamily;
+	// A run already in an emoji or symbol face draws its emoji itself.
+	const emojiFace = own && /^segoe ui (emoji|symbol)$/iu.test(own.trim()) ? own : SEGOE_UI_EMOJI;
 	const groups: { family: string | undefined; text: string }[] = [];
 	const shown = run.marker && !run.marker.picture ? run.text.slice(0, run.marker.length) : run.text;
 	if (run.marker?.picture) return [run];
 	for (const { segment } of graphemes.segment(shown)) {
 		const family = /^\s+$/u.test(segment)
 			? undefined
-			: [...segment].length === 1 && !/\p{Emoji_Presentation}/u.test(segment)
-				? (wordSymbolFallbackFamily(segment, own, run.fontFallback) ?? own ?? '')
-				: (own ?? '');
+			: isEmojiPresentation(segment)
+				? emojiFace
+				: [...segment].length === 1
+					? (wordSymbolFallbackFamily(segment, own, run.fontFallback) ?? own ?? '')
+					: (own ?? '');
 		const last = groups.at(-1);
 		if (last && (family === undefined || last.family === undefined || last.family === family)) {
 			last.text += segment;
