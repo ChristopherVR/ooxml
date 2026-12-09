@@ -3,15 +3,18 @@
  * parts are parsed, patched and serialised whole: a letter typed into one footnote wrote every
  * other note, and every other paragraph of a header, the way the serialiser writes them (a byte
  * order mark dropped, `<w:b />` as `<w:b/>`, `&#xA;` as `&#10;`). Here the written part is laid
- * over the source: an element that reads the same in both keeps its source bytes, and the root
- * and the elements just under it (a note, the paragraphs of a note or a header) are walked into
- * when they differ only inside, so only what changed takes the written markup.
+ * over the source: an element that reads the same in both keeps its source bytes, and an element
+ * that differs only inside (the root, a note, a control, a paragraph, a run) is walked into, so
+ * only what changed takes the written markup.
  */
 import { parseLiteDocument } from '../xml/lite-doc';
 import { serializeLiteElement, type LiteElement } from '../xml/lite-node';
 
-/** How many levels under the root are walked into (root, note or paragraph, its runs). */
-const DEPTH = 2;
+/**
+ * How many levels under the root are walked into: a paragraph of a page number control in a footer
+ * (`w:ftr/w:sdt/w:sdtContent/w:p`), its runs and their properties.
+ */
+const DEPTH = 6;
 
 interface Parsed {
 	text: string;

@@ -15,6 +15,15 @@ describe('keeping the bytes a part writer left as they were', () => {
 		);
 	});
 
+	it('walks into a page number control of a footer', () => {
+		// 2056: the typed paragraph is in a w:sdt; the whole control took the written markup.
+		const control = (text: string, close: string) =>
+			`<w:ftr ${W}><w:sdt><w:sdtPr><w:id w:val="-7"${close}</w:sdtPr><w:sdtContent><w:p><w:pPr><w:jc w:val="right"${close}</w:pPr><w:r><w:t>${text}</w:t></w:r><w:r><w:fldChar w:fldCharType="begin"${close}</w:r></w:p></w:sdtContent></w:sdt></w:ftr>`;
+		expect(keepUntouchedMarkup(control('Page', ' />'), control('PageX', '/>'))).toBe(
+			control('Page', ' />').replace('<w:t>Page</w:t>', '<w:t>PageX</w:t>'),
+		);
+	});
+
 	it('takes the written part when the root or its elements do not line up', () => {
 		const source = `<w:hdr ${W}><w:p><w:r><w:t>One</w:t></w:r></w:p></w:hdr>`;
 		const added = `<w:hdr ${W}><w:p><w:r><w:t>One</w:t></w:r></w:p><w:p/></w:hdr>`;
