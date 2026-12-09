@@ -17,11 +17,47 @@ export function widowControlCut(
 	row: RowLayout,
 	available: number,
 ): number | undefined {
+	const cuts = widowControlCuts(source, row, available);
+	const set = cuts.filter((cut): cut is number => cut !== undefined);
+	return set.length ? Math.min(...set) : undefined;
+}
+
+/**
+ * Per-cell cuts for widow and orphan control when every cell keeps some of its content on the
+ * page: Word then moves only the lines the rule moves, in their own cell, and fills the other
+ * cells to the page end (15: « la thèse) » stays at the foot of page 3 in the French column while
+ * the English column's next paragraph moves on). `undefined` when the rule changes nothing or
+ * would leave a cell with content empty on the page, where the row is cut at one height
+ * ({@link widowControlCut}).
+ */
+export function widowControlCellCuts(
+	source: LayoutTableRow,
+	row: RowLayout,
+	available: number,
+): number[] | undefined {
+	const cuts = widowControlCuts(source, row, available);
+	if (!cuts.some((cut) => cut !== undefined)) return undefined;
+	const keepsContent = row.cells.every((cell, index) => {
+		const cut = cuts[index];
+		if (cut === undefined || !cell.length) return true;
+		const first = cell[0]!;
+		const line = first.lines[0];
+		return first.yPx + (line ? line.yPx + line.heightPx : 0) <= cut;
+	});
+	return keepsContent ? cuts.map((cut) => cut ?? available) : undefined;
+}
+
+function widowControlCuts(
+	source: LayoutTableRow,
+	row: RowLayout,
+	available: number,
+): (number | undefined)[] {
 	const paragraphs = new Map(
 		source.cells.flatMap(cellParagraphs).map((paragraph) => [paragraph.id, paragraph] as const),
 	);
-	let lowest: number | undefined;
+	const cuts: (number | undefined)[] = row.cells.map(() => undefined);
 	row.cells.forEach((cell, index) => {
+		let lowest: number | undefined;
 		const padding = row.cellPadding?.[index]?.bottom ?? 0;
 		const cut = available - padding;
 		for (const box of cell) {
@@ -30,8 +66,9 @@ export function widowControlCut(
 			const at = paragraphWidowCut(box, cut);
 			if (at !== undefined) lowest = Math.min(lowest ?? Infinity, at + padding);
 		}
+		cuts[index] = lowest;
 	});
-	return lowest;
+	return cuts;
 }
 
 /** Cut just before the lines of a single story that widow/orphan control moves forward. */
