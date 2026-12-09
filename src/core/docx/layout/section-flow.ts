@@ -226,7 +226,20 @@ export class SectionFlow {
 					};
 				});
 				const stacked = stackParagraphs(adapted, width, measurer, note);
-				const result = { heightPx: stacked.heightPx, paragraphs: stacked.boxes };
+				// Before mode 15 Word keeps the continuation notice's height under the notes of every
+				// page that has some, even when no note continues (R-note-pied2: an empty notice of
+				// Calibri 11 raises the notes by 13.43 pt; without a notice, or in mode 15, it does not).
+				const notice = section.modernFootnoteSeparator
+					? undefined
+					: section.footnoteSeparators?.continuationNotice;
+				const trailingPx = notice?.length
+					? stackParagraphs(notice, width, measurer, note).heightPx
+					: 0;
+				const result = {
+					heightPx: stacked.heightPx,
+					paragraphs: stacked.boxes,
+					...(trailingPx > 0 ? { trailingPx } : {}),
+				};
 				separatorCache.set(key, result);
 				return result;
 			},

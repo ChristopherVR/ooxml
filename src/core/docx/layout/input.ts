@@ -645,7 +645,11 @@ export interface LayoutSection {
 	legacyFootnoteColumns?: boolean;
 	/** Measured mode 14 can defer a later note while keeping its reference line. */
 	legacyLaterFootnoteReference?: boolean;
-	footnoteSeparators?: { separator?: LayoutParagraph[]; continuationSeparator?: LayoutParagraph[] };
+	footnoteSeparators?: {
+		separator?: LayoutParagraph[];
+		continuationSeparator?: LayoutParagraph[];
+		continuationNotice?: LayoutParagraph[];
+	};
 	page: LayoutPageGeometry;
 	columns?: LayoutColumns;
 	blocks: LayoutBlock[];

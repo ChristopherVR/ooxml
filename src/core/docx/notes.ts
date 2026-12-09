@@ -3,7 +3,7 @@ import type { Block, Note, TextRun } from './model';
 import { cellSourceBlocks } from './cell-blocks';
 import { children, getW, parseXml, type XmlElement } from './xml';
 
-const skippedTypes = new Set(['separator', 'continuationSeparator']);
+const skippedTypes = new Set(['separator', 'continuationSeparator', 'continuationNotice']);
 
 /** Parses `word/footnotes.xml` or `word/endnotes.xml`, skipping Word's separator marks. */
 export function parseNotesPart(
@@ -29,12 +29,13 @@ export function parseNotesPart(
 export function parseFootnoteSeparators(
 	xml: string,
 	parseBlocks: (container: XmlElement, idPrefix: string) => Block[],
-): { separator?: Note; continuationSeparator?: Note } {
+): { separator?: Note; continuationSeparator?: Note; continuationNotice?: Note } {
 	const root = parseXml(xml).documentElement;
-	const result: { separator?: Note; continuationSeparator?: Note } = {};
+	const result: { separator?: Note; continuationSeparator?: Note; continuationNotice?: Note } = {};
 	for (const element of children(root, 'footnote')) {
 		const type = getW(element, 'type');
-		if (type !== 'separator' && type !== 'continuationSeparator') continue;
+		if (type !== 'separator' && type !== 'continuationSeparator' && type !== 'continuationNotice')
+			continue;
 		// Split mixed-content runs so the rule retains its position among surrounding text.
 		for (const run of Array.from(element.getElementsByTagNameNS(root.namespaceURI!, 'r'))) {
 			const content = Array.from(run.childNodes)

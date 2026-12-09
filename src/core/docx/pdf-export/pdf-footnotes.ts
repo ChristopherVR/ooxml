@@ -1,5 +1,5 @@
 /** The page's footnote area for the Word PDF export, placed as Print Layout places it. DOM-free. */
-import type { LayoutPageBox, LayoutParagraphBox } from '../layout/index';
+import { footnoteTrailingPx, type LayoutPageBox, type LayoutParagraphBox } from '../layout/index';
 import { paintBlock, paintParagraph, type DocxPdfPainter } from './pdf-blocks';
 import { fillWith } from './pdf-text';
 
@@ -29,7 +29,7 @@ export function paintFootnotes(painter: DocxPdfPainter, page: LayoutPageBox): vo
 	const heightPx = page.footnoteHeightPx ?? notes.reduce((sum, note) => sum + note.heightPx, 0);
 	const widthPx = page.widthPx - page.marginLeftPx - page.marginRightPx;
 	const left = page.marginLeftPx;
-	const top = page.heightPx - page.marginBottomPx - heightPx;
+	const top = page.heightPx - page.marginBottomPx - footnoteTrailingPx(page) - heightPx;
 	// The separators are decoration, not text, in a tagged PDF.
 	const tagger = painter.hooks?.tagger;
 	tagger?.suspend();

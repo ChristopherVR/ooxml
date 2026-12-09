@@ -369,7 +369,7 @@ export interface LayoutPageBox {
 	/** Maximum column height of an independently balanced native footnote area. */
 	footnoteHeightPx?: number;
 	/** Selected custom story; absent means the default rule, empty means no separator. */
-	footnoteSeparator?: { heightPx: number; paragraphs: LayoutParagraphBox[] };
+	footnoteSeparator?: FootnoteSeparatorBox;
 	/** Legacy Word attaches independently bottom-aligned note areas to individual body columns. */
 	footnoteColumnAreas?: {
 		columnIndex: number;
@@ -378,8 +378,27 @@ export interface LayoutPageBox {
 		yPx: number;
 		heightPx: number;
 		continued: boolean;
-		separator?: { heightPx: number; paragraphs: LayoutParagraphBox[] };
+		separator?: FootnoteSeparatorBox;
 	}[];
+}
+
+/** A custom footnote separator story as laid out above a page's notes. */
+export interface FootnoteSeparatorBox {
+	heightPx: number;
+	paragraphs: LayoutParagraphBox[];
+	/**
+	 * Room kept under the notes. Before compatibility mode 15 Word keeps the height of the
+	 * continuation notice below the notes of every page that has some, continued or not.
+	 */
+	trailingPx?: number;
+}
+
+/** Room a page keeps under its footnotes (the legacy continuation notice). */
+export function footnoteTrailingPx(page: LayoutPageBox): number {
+	return Math.max(
+		page.footnoteSeparator?.trailingPx ?? 0,
+		...(page.footnoteColumnAreas ?? []).map((area) => area.separator?.trailingPx ?? 0),
+	);
 }
 
 export interface LayoutFootnoteBox {
