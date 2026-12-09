@@ -51,6 +51,12 @@ export interface EmbeddedFontRef {
 	partName: string;
 	/** The `w:fontKey` GUID the first 32 bytes of the part are XORed with (ISO/IEC 29500-2 §14.2.1). */
 	fontKey: string;
+	/**
+	 * The code points the face maps, as sorted inclusive `[first, last]` ranges flattened into one
+	 * array (`embedded-coverage.ts`), read when the package loads; absent when the face could not
+	 * be read. A character outside them is drawn by Word in a fallback face.
+	 */
+	coverage?: readonly number[];
 }
 
 const EMBEDS = [
