@@ -109,3 +109,16 @@ describe('font fidelity', () => {
 		expect(at(body.runs, 1)).toMatchObject({ fontFamily: 'Calibri', fontSizePt: 11 });
 	});
 });
+
+describe('cssFontStack for a font Word neither has nor knows', () => {
+	it('measures it with the face Word draws it with, after an installed copy', () => {
+		// Marianne (the French State face) listed with family auto: Word draws it with Calibri.
+		expect(cssFontStack('Marianne', { familyClass: 'auto' })).toBe(
+			'"Marianne", "Calibri", "Carlito", sans-serif',
+		);
+		// Not in the font table: Word takes Cambria.
+		expect(cssFontStack('Marianne')).toContain('"Cambria", "Caladea"');
+		// A font Word knows keeps its own metric clones only.
+		expect(cssFontStack('Arial')).not.toContain('Calibri');
+	});
+});
