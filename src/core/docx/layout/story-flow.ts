@@ -38,29 +38,82 @@ import { compatibilityProfile } from '../compatibility';
 
 const DEFAULT_DISTANCE_PX = 48;
 
+/** Where a footer table floating against the page stands on the physical page, if known. */
+function pageTableSpan(
+	box: LayoutBlockBox,
+	block: LayoutBlock | undefined,
+	page: DrawingSizePage,
+): { topPx: number; bottomPx: number } | undefined {
+	const floating = block?.kind === 'table' ? block.floating : undefined;
+	if (floating?.relativeFromV !== 'page') return undefined;
+	const { alignV } = floating;
+	const topPx =
+		alignV === 'bottom'
+			? page.heightPx - box.heightPx
+			: alignV === 'top'
+				? 0
+				: alignV === 'center'
+					? (page.heightPx - box.heightPx) / 2
+					: alignV === undefined
+						? floating.offsetYPx
+						: undefined;
+	if (topPx === undefined) return undefined;
+	return {
+		topPx: topPx - floating.distance.topPx,
+		bottomPx: topPx + box.heightPx + floating.distance.bottomPx,
+	};
+}
+
 function storyHeight(
 	boxes: readonly LayoutBlockBox[],
 	blocks: readonly LayoutBlock[],
 	footer = false,
+	page?: DrawingSizePage,
+	distancePx?: number,
 ): number {
 	let heightPx = 0;
-	// Word reserves a footer as tall as a floating table placed against the page or the margins,
-	// although the table sits at its own position: the body stops the footer distance plus the
-	// table's height above the page bottom (R-pied-tableau-flottant.docx, 2462).
+	const spans: { topPx: number; bottomPx: number }[] = [];
 	if (footer)
 		for (const box of boxes) {
 			if (box.kind !== 'table' || !box.floating) continue;
 			const block = blocks.find((candidate) => candidate.id === box.blockId);
+			const span = page && distancePx !== undefined ? pageTableSpan(box, block, page) : undefined;
+			if (span) {
+				spans.push(span);
+				continue;
+			}
+			// Word reserves a footer as tall as a floating table placed against the margins,
+			// although the table sits at its own position: the body stops the footer distance plus
+			// the table's height above the page bottom.
 			const anchor = block?.kind === 'table' ? block.floating?.relativeFromV : undefined;
 			if (anchor === 'page' || anchor === 'margin') heightPx = Math.max(heightPx, box.heightPx);
 		}
+	// Word lays a footer's text out from the top of the bottom margin, around the tables floating
+	// against the page: a paragraph that meets such a table moves below it, and the footer then
+	// reaches from that top down to the paragraph, whatever the table's own height. A table that
+	// meets none of the footer's text takes no room from the body (R-pied-flottant-fin.docx, 2462).
+	let shiftPx = 0;
+	if (spans.length && page && distancePx !== undefined) {
+		// From the margin's top even when the footer distance leaves less room below it.
+		const startPx = page.heightPx - Math.abs(page.marginBottomPx);
+		for (const box of boxes) {
+			if (!inFlow(box)) continue;
+			const topPx = startPx + box.yPx + shiftPx;
+			for (const span of spans)
+				if (topPx < span.bottomPx && topPx + box.heightPx > span.topPx)
+					shiftPx += span.bottomPx - (startPx + box.yPx + shiftPx);
+		}
+	}
 	let lastBox: LayoutBlockBox | undefined;
+	let movedPx = 0;
 	for (const box of boxes) {
 		if (!inFlow(box)) continue;
 		const bottom = box.yPx + box.heightPx;
 		if (bottom >= heightPx) lastBox = box;
 		heightPx = Math.max(heightPx, bottom);
+		movedPx = shiftPx;
 	}
+	heightPx += movedPx;
 	// Word keeps the last paragraph's space after inside the header or footer.
 	if (lastBox?.kind === 'paragraph') {
 		const block = blocks.find((candidate) => candidate.id === lastBox.blockId);
@@ -133,7 +186,13 @@ export function flowStory(
 					storyPageBeforeWrap,
 					physicalPage,
 					footerDistancePx,
-					storyHeight(storyPageBeforeWrap.columns[0]?.blocks ?? [], storyBlocks, true),
+					storyHeight(
+						storyPageBeforeWrap.columns[0]?.blocks ?? [],
+						storyBlocks,
+						true,
+						physicalPage,
+						footerDistancePx,
+					),
 				)
 			: [];
 	// Paragraph and line anchors wrap within their stories, as do intersecting bottom-margin
@@ -228,7 +287,13 @@ export function flowStory(
 				heightPx: Math.max(box.heightPx, next.yPx - box.yPx) - (box.frame.topPx ?? 0),
 			};
 	}
-	const heightPx = storyHeight(boxes, storyBlocks, footerDistancePx !== undefined);
+	const heightPx = storyHeight(
+		boxes,
+		storyBlocks,
+		footerDistancePx !== undefined,
+		physicalPage,
+		footerDistancePx,
+	);
 	return {
 		input,
 		storyPage,
