@@ -200,6 +200,7 @@ function parseOneSection(section: XmlElement, endsAtBlockId: string): RawSection
 		type: typeValue ?? 'nextPage',
 		...parseSectionPaper(section),
 		...(onOffElement(first(section, 'rtlGutter')) === true ? { rtlGutter: true } : {}),
+		...(onOffElement(first(section, 'bidi')) === true ? { rightToLeft: true as const } : {}),
 		...(firstTray !== undefined || otherTray !== undefined
 			? {
 					paperSource: {

@@ -9,6 +9,8 @@ export interface PrintLineNumbering {
 	start: number;
 	restart: 'newPage' | 'newSection' | 'continuous';
 	distanceTwips?: number;
+	/** A right-to-left section (`w:bidi`) numbers its lines in the right margin. */
+	rightToLeft?: boolean;
 }
 
 /** One printed line number: its line's box on the page, and where the number ends. */
@@ -16,6 +18,11 @@ export interface LineNumberMark {
 	number: number;
 	/** The number's right edge: the column's left edge less the numbering distance. */
 	rightPx: number;
+	/**
+	 * In a right-to-left section, the number's LEFT edge instead: the column's right edge plus the
+	 * numbering distance (4020: Word prints « 1 » … « 15 » from x 572.5, 13 pt right of the text).
+	 */
+	leftPx?: number;
 	topPx: number;
 	heightPx: number;
 	/** The line's baseline on the page. */
@@ -25,7 +32,12 @@ export interface LineNumberMark {
 }
 
 type Page = LayoutResult['pages'][number];
-type OnLineNumberMark = (line: LayoutLine, mark: LineNumberMark, columnLeftPx: number) => void;
+type OnLineNumberMark = (
+	line: LayoutLine,
+	mark: LineNumberMark,
+	columnLeftPx: number,
+	columnRightPx: number,
+) => void;
 
 /** Advances the body-line counter across columns/pages, skipping suppressed paragraphs. */
 export function lineNumberMarks(
@@ -47,21 +59,23 @@ export function lineNumberMarks(
 	const gap = (settings.distanceTwips || 360) / 15;
 	for (const column of page.columns) {
 		const columnLeftPx = page.marginLeftPx + column.xPx;
+		const columnRightPx = columnLeftPx + column.widthPx;
 		for (const block of column.blocks) {
 			if (block.kind !== 'paragraph' || block.floating || suppressed?.has(block.blockId)) continue;
 			for (const line of block.lines) {
 				const number = counter.next++;
 				if (number % settings.countBy !== 0) continue;
 				const topPx = page.marginTopPx + block.yPx + line.yPx;
-				const mark = {
+				const mark: LineNumberMark = {
 					number,
 					rightPx: columnLeftPx - gap,
+					...(settings.rightToLeft ? { leftPx: columnRightPx + gap } : {}),
 					topPx,
 					heightPx: line.heightPx,
 					baselinePx: topPx + (line.baselinePx ?? line.heightPx * 0.8),
 				};
 				marks.push(mark);
-				onMark?.(line, mark, columnLeftPx);
+				onMark?.(line, mark, columnLeftPx, columnRightPx);
 			}
 		}
 	}
