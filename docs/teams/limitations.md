@@ -23,6 +23,7 @@ move between results, then press Enter to open the conversation and focus the ma
 In Activity, Ctrl+Alt+U shows unread items, Ctrl+Alt+M shows @mentions, and Ctrl+Alt+K marks all
 items as read. These shortcuts do not run when typing in a field or interacting with a dialog.
 In Followed threads, a post without text is identified by its first attachment's filename.
+The read and unfollow buttons give assistive technology the channel and post preview as context.
 
 It does **not** implement recording, background blur, live captions, push or email notifications
 (notifications work only while the app is open), invitations outside the workspace or RSVP.

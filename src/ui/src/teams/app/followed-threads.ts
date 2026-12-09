@@ -47,38 +47,44 @@ export function followedThreads(
 		<ul>
 			${
 				threads.length
-					? threads.map(
-							(thread) =>
-								html`<li data-unread=${String(thread.unread > 0)}>
-									<button
-										type="button"
-										@click=${() => open(thread)}
-										aria-label=${t('followed.open', {
-											channel: thread.channelName,
-											text: thread.root.deleted ? t('followed.deletedMessage') : preview(thread),
-										})}
+					? threads.map((thread, index) => {
+							const channelLabel = `followed-channel-${index}`;
+							const threadLabel = `followed-preview-${index}`;
+							const description = `${channelLabel} ${threadLabel}`;
+							return html`<li data-unread=${String(thread.unread > 0)}>
+								<button
+									type="button"
+									@click=${() => open(thread)}
+									aria-label=${t('followed.open', {
+										channel: thread.channelName,
+										text: thread.root.deleted ? t('followed.deletedMessage') : preview(thread),
+									})}
+								>
+									<strong id=${channelLabel}># ${thread.channelName}</strong
+									><span id=${threadLabel}
+										>${thread.root.deleted ? t('chat.deleted') : preview(thread)}</span
 									>
-										<strong># ${thread.channelName}</strong
-										><span>${thread.root.deleted ? t('chat.deleted') : preview(thread)}</span>
-										<small
-											>${tn('chat.replies', thread.replyCount)} ·
-											${new Date(thread.updatedAt).toLocaleString(i18n.intl)}</small
-										></button
-									><span
-										>${thread.unread > 0 ? t('followed.unreadCount', { count: thread.unread }) : t('followed.read')}</span
-									><button
-										type="button"
-										@click=${() => client.markThreadRead(thread.channelId, thread.root.id, thread.unread > 0)}
-									>
-										${t(thread.unread > 0 ? 'activity.markRead' : 'activity.markUnread')}</button
-									><button
-										type="button"
-										@click=${() => client.followThread(thread.channelId, thread.root.id, false)}
-									>
-										${t('thread.unfollow')}
-									</button>
-								</li>`,
-						)
+									<small
+										>${tn('chat.replies', thread.replyCount)} ·
+										${new Date(thread.updatedAt).toLocaleString(i18n.intl)}</small
+									></button
+								><span
+									>${thread.unread > 0 ? t('followed.unreadCount', { count: thread.unread }) : t('followed.read')}</span
+								><button
+									type="button"
+									aria-describedby=${description}
+									@click=${() => client.markThreadRead(thread.channelId, thread.root.id, thread.unread > 0)}
+								>
+									${t(thread.unread > 0 ? 'activity.markRead' : 'activity.markUnread')}</button
+								><button
+									type="button"
+									aria-describedby=${description}
+									@click=${() => client.followThread(thread.channelId, thread.root.id, false)}
+								>
+									${t('thread.unfollow')}
+								</button>
+							</li>`;
+						})
 					: html`<li>${t(unreadOnly ? 'followed.noneUnread' : 'followed.none')}</li>`
 			}
 		</ul>

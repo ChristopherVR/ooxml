@@ -210,6 +210,17 @@ test('identifies followed file-only threads by their attachment name', async ({ 
 	await page.getByRole('button', { name: 'Followed threads', exact: true }).click();
 	const followed = page.getByRole('region', { name: 'Followed threads', exact: true });
 	await expect(followed.getByText('Budget.xlsx', { exact: true })).toBeVisible();
+	for (const name of ['Budget.xlsx', 'Forecast.xlsx']) {
+		const row = followed.getByRole('listitem').filter({ hasText: name });
+		for (const action of [
+			row.getByRole('button', { name: /^Mark as (?:un)?read$/ }),
+			row.getByRole('button', { name: 'Unfollow thread', exact: true }),
+		]) {
+			await action.focus();
+			await expect(action).toBeFocused();
+			await expect(action).toHaveAccessibleDescription(`# General ${name}`);
+		}
+	}
 	await followed
 		.getByRole('button', { name: 'Open thread in General: Forecast.xlsx', exact: true })
 		.click();
