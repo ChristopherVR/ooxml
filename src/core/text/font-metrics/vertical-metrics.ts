@@ -13,7 +13,7 @@
  */
 
 import { OFFICE_FONT_LEADING } from './office-font-leading.generated';
-import { OFFICE_FONT_METRICS } from './office-font-metrics.generated';
+import { OFFICE_FONT_METRICS, type OfficeFontMetrics } from './office-font-metrics.generated';
 
 /** A font's ascent and descent as fractions of the em. */
 export interface VerticalMetrics {
@@ -40,6 +40,19 @@ export function namedFontVerticalMetrics(family: string | undefined): VerticalMe
 }
 
 /**
+ * Office cloud fonts outside the Windows font folder whose Windows metrics differ from their
+ * `hhea` ones, as `[ascent, descent, lineGap]` em: Word lays their lines out on `winAscent` and
+ * `winDescent` like any font without `USE_TYPO_METRICS`, while a browser reads `hhea`. Read from
+ * the files Word downloads: Roboto Light and Roboto Condensed Medium are 1946 + 512 of 2048 units
+ * on Windows, 1900 + 500 in `hhea` (52: each Roboto line 0.028 em short in a browser).
+ */
+const CLOUD_FONT_METRICS: ReadonlyMap<string, OfficeFontMetrics> = new Map(
+	['roboto', 'roboto light', 'roboto condensed', 'roboto condensed medium'].map(
+		(name) => [name, [1946 / 2048, 512 / 2048, 0] as const],
+	),
+);
+
+/**
  * The vertical metrics PowerPoint lays `family` out on, when it is one of the
  * fonts that ship with Windows and Office (see `office-font-metrics.generated`),
  * else `undefined`. Matching ignores case. Unlike {@link namedFontVerticalMetrics}
@@ -48,7 +61,8 @@ export function namedFontVerticalMetrics(family: string | undefined): VerticalMe
  * ascent and descent of the ones the browser does not have.
  */
 export function officeFontVerticalMetrics(family: string | undefined): VerticalMetrics | undefined {
-	const known = family ? OFFICE_FONT_METRICS.get(family.trim().toLowerCase()) : undefined;
+	const key = family?.trim().toLowerCase();
+	const known = key ? (OFFICE_FONT_METRICS.get(key) ?? CLOUD_FONT_METRICS.get(key)) : undefined;
 	if (!known) {
 		return undefined;
 	}
