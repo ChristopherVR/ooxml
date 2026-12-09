@@ -185,13 +185,40 @@ it('tries the font table alternate followed by a matching generic family (#337)'
 
 it('uses explicit fixed pitch and keeps proportional modern fonts proportional (#337)', async () => {
 	const cases = [
-		{ name: 'Montserrat', family: 'modern', pitch: 'variable', expected: 'sans-serif' },
-		{ name: 'Modern Default', family: 'modern', pitch: 'default', expected: 'sans-serif' },
-		{ name: 'Modern Unspecified', family: 'modern', expected: 'sans-serif' },
-		{ name: 'Modern Fixed', family: 'modern', pitch: 'fixed', expected: 'monospace' },
-		{ name: 'Swiss Fixed', family: 'swiss', pitch: 'fixed', expected: 'monospace' },
-		{ name: 'Unclassified Fixed', pitch: 'fixed', expected: 'monospace' },
-		{ name: 'Roman Variable', family: 'roman', pitch: 'variable', expected: 'serif' },
+		// Word draws a font it neither has nor knows with Calibri, Cambria for a roman one (#734): the
+		// layout measures with those faces before the generic family the pitch selects.
+		{
+			name: 'Montserrat',
+			family: 'modern',
+			pitch: 'variable',
+			expected: '"Calibri", "Carlito", sans-serif',
+		},
+		{
+			name: 'Modern Default',
+			family: 'modern',
+			pitch: 'default',
+			expected: '"Calibri", "Carlito", sans-serif',
+		},
+		{ name: 'Modern Unspecified', family: 'modern', expected: '"Calibri", "Carlito", sans-serif' },
+		{
+			name: 'Modern Fixed',
+			family: 'modern',
+			pitch: 'fixed',
+			expected: '"Calibri", "Carlito", monospace',
+		},
+		{
+			name: 'Swiss Fixed',
+			family: 'swiss',
+			pitch: 'fixed',
+			expected: '"Calibri", "Carlito", monospace',
+		},
+		{ name: 'Unclassified Fixed', pitch: 'fixed', expected: '"Calibri", "Carlito", monospace' },
+		{
+			name: 'Roman Variable',
+			family: 'roman',
+			pitch: 'variable',
+			expected: '"Cambria", "Caladea", serif',
+		},
 	];
 	const ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 	const zip = new JSZip();
