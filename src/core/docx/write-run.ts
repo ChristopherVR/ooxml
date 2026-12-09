@@ -373,6 +373,12 @@ export function writeRunPropertiesOf(
 	setRunProperties(doc, node, run, base);
 }
 
+/**
+ * Text that needs `xml:space="preserve"`: XML white space at an edge (a no-break space is text,
+ * and Word writes `<w:t>Erreur\u00a0</w:t>` and `<w:instrText>PAGE</w:instrText>` without it).
+ */
+const EDGE_SPACE = /^[ \t\r\n]|[ \t\r\n]$/;
+
 /** The run's content after its `w:rPr`: text, a break, a field character, a note mark. */
 function writeRunContent(doc: XmlDocument, node: XmlElement, run: TextRun): XmlElement {
 	// A form field's own data element, kept so an unchanged field is written back byte for byte.
@@ -402,7 +408,8 @@ function writeRunContent(doc: XmlDocument, node: XmlElement, run: TextRun): XmlE
 			}
 			if (!part && run.fieldCode) continue;
 			const code = makeW(doc, 'instrText');
-			code.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+			if (EDGE_SPACE.test(part))
+				code.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
 			code.appendChild(doc.createTextNode(part));
 			node.appendChild(code);
 		}
@@ -444,7 +451,7 @@ function writeRunContent(doc: XmlDocument, node: XmlElement, run: TextRun): XmlE
 		if (special) node.appendChild(special);
 		else if (piece) {
 			const text = makeW(doc, 't');
-			if (/^\s|\s$/.test(piece))
+			if (EDGE_SPACE.test(piece))
 				text.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
 			text.appendChild(doc.createTextNode(piece));
 			node.appendChild(text);

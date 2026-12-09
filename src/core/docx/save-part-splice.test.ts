@@ -23,6 +23,26 @@ describe('keeping the bytes a part writer left as they were', () => {
 		expect(keepUntouchedMarkup(source, declared)).toBe(declared);
 	});
 
+	it('writes a field code or text with no XML space at its edges without xml:space', async () => {
+		// 2084, 86, 90: Word writes `<w:instrText>PAGE</w:instrText>` and `<w:t>Erreur\u00a0</w:t>`;
+		// typing beside them gave both an xml:space="preserve" they do not need.
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document ${W}><w:body><w:p><w:r><w:t>Page </w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>PAGE</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:r><w:t>Erreur\u00a0</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`,
+		);
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const model = structuredClone(loaded.model);
+		const paragraph = model.blocks[0]!;
+		if (paragraph.type !== 'paragraph') throw new Error('expected a paragraph');
+		paragraph.runs[0] = { ...paragraph.runs[0]!, text: 'Folio ' };
+		const saved = await JSZip.loadAsync(await loaded.save(model));
+		const xml = await saved.file('word/document.xml')!.async('string');
+		expect(xml).toContain('<w:instrText>PAGE</w:instrText>');
+		expect(xml).toContain('<w:t>Erreur\u00a0</w:t>');
+		expect(xml).toContain('<w:t xml:space="preserve">Folio </w:t>');
+	});
+
 	it('writes back only the footnote typed into', async () => {
 		// 2056: a letter typed into one endnote rewrote all 45 kB of endnotes.xml.
 		const note = (id: number, text: string) =>
