@@ -77,6 +77,13 @@ export const CONTEXTUAL_TAB_GROUPS: Record<
 			arrange: true,
 			galleries: [],
 		},
+		{
+			group: 'shapeFormat.size',
+			contextualStrip: true,
+			labelKey: 'pptx.ribbon.groupSize',
+			label: 'Size',
+			galleries: [],
+		},
 	],
 	pictureFormat: [
 		{

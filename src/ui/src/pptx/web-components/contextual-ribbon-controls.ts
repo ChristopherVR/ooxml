@@ -1,6 +1,7 @@
 import { html, nothing } from 'lit';
 import { canInteractWithElement } from '../render/element-locks';
 import { quarterTurnPatch } from '../render/ribbon-drawing-arrange';
+import { renderShapeSizeControls } from './contextual-shape-size';
 import { renderMediaControls } from './contextual-media-ribbon';
 import { renderSmartArtControls } from './contextual-smartart-ribbon';
 import { renderSmartArtDesignControls } from './contextual-smartart-design';
@@ -21,6 +22,11 @@ export function renderContextualControls(context: ContextualControls) {
 			${command('rotateLeft', text('pptx.pictureFormat.rotateLeft', 'Rotate Left 90°'), () => patch(quarterTurnPatch(element, false)), reason, 'rotate-left')}
 			${selectionPane ? command('selectionPane', text('pptx.selectionPane.title', 'Selection Pane'), selectionPane, undefined, 'list') : nothing}
 		</div>`;
+	}
+	if (context.group === 'shapeFormat.size' && element) {
+		return html`<div class="contextual-fields"
+			>${renderShapeSizeControls(context, fields, element)}</div
+		>`;
 	}
 	const controls =
 		element?.type === 'media'

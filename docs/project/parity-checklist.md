@@ -206,7 +206,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** Excel draws Picture Style inner shadows, reflections, soft edges and compound
       borders flat in the worksheet (they are saved).
 - [ ] **P1** Picture Format and Shape Format contextual tabs are partial in Word Picture Format (Wrap Text, Crop and Format only; Arrange is shared with Shape Format)
-      and in PowerPoint Shape Format (Arrange is done; Size and Alt Text are open).
+      and in PowerPoint Shape Format (Arrange and single-shape Height/Width are done; Alt Text and multi-selection resize are open).
 - [x] **P1** Shared chart Format pane analysis: several trendlines per series (a section each, Add
       trendline) and custom error-bar sources as values or a range (`chart/edit/error-bar-source.ts`;
       Excel reads its workbook, Word and Visio only cells the chart caches). Stacked groups move
@@ -3425,6 +3425,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (function commands), commands placed on built-in Office tabs, identity and SSO, content
       add-ins, and full XSD and JSON Schema validation (see `docs/suite/office-addins-plan.md`).
 - [x] **P1** Video Format, Audio Format, Playback and SmartArt Format tabs (2026-11-27).
+- [x] **P2** Shape Format > Size edits Height and Width in slide pixels for a selected shape or
+      text box and preserves authored resize and aspect locks. The shared controls serve all five
+      bindings; `e2e/pptx/ribbon-contextual-migration.spec.ts` saves and reopens the resized shape.
 - [ ] **P2** SmartArt Format's shape and style galleries are disabled, with a reason, for diagrams
       without editable drawing shapes.
 - [ ] **P1** Picture Format: Compress, Change Picture, Reset Picture (and size), Picture Border,

@@ -168,6 +168,7 @@ export const RIBBON_CATALOG_TAIL_TABS = {
 				selectionPane: 'Selection Pane',
 			},
 		},
+		size: { label: 'Size', controls: { height: 'Height', width: 'Width' } },
 	},
 	pictureFormat: {
 		adjust: {

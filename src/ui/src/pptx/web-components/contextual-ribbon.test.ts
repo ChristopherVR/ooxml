@@ -159,3 +159,95 @@ it('adds a bookmark when randomUUID is unavailable', async () => {
 		randomUUID.mockRestore();
 	}
 });
+
+async function mountShapeSize(
+	options: {
+		editable?: boolean;
+		noResize?: boolean;
+		noChangeAspect?: boolean;
+		selectedIds?: string[];
+		type?: 'shape' | 'text';
+	} = {},
+) {
+	const strip = document.createElement('pptx-ui-contextual-ribbon');
+	const patch = vi.fn();
+	strip.group = 'shapeFormat.size';
+	strip.state = {
+		element: {
+			...video,
+			id: 'shape',
+			type: options.type ?? 'shape',
+			locks: {
+				noResize: options.noResize ?? false,
+				noChangeAspect: options.noChangeAspect ?? false,
+			},
+		},
+		editable: options.editable ?? true,
+		selectedIds: options.selectedIds,
+		translate: (key) => key,
+		patch,
+	};
+	document.body.append(strip);
+	const fields = await vi.waitFor(() => {
+		const fields = [
+			...strip.querySelectorAll<HTMLInputElement>('.contextual-number input[type="number"]'),
+		];
+		expect(fields).toHaveLength(2);
+		return fields;
+	});
+	return { height: fields[0]!, width: fields[1]!, patch };
+}
+
+function inputDimension(field: HTMLInputElement, value: string) {
+	field.value = value;
+	field.dispatchEvent(new Event('change'));
+}
+
+it.each(['shape', 'text'] as const)(
+	'edits the selected %s dimensions independently',
+	async (type) => {
+		const { height, width, patch } = await mountShapeSize({ type });
+		expect(height.value).toBe('90');
+		expect(width.value).toBe('160');
+		inputDimension(height, '120.5');
+		inputDimension(width, '200');
+		expect(patch.mock.calls).toEqual([
+			['shape', { height: 120.5 }],
+			['shape', { width: 200 }],
+		]);
+		inputDimension(height, '0');
+		inputDimension(width, '');
+		expect(patch).toHaveBeenCalledTimes(2);
+	},
+);
+
+it('accepts a binding’s primary-only selection with an empty ID list', async () => {
+	const { width, patch } = await mountShapeSize({ selectedIds: [] });
+	expect(width.disabled).toBe(false);
+	inputDimension(width, '280');
+	expect(patch).toHaveBeenCalledWith('shape', { width: 280 });
+});
+
+it('preserves an authored aspect lock from either field', async () => {
+	const { height, width, patch } = await mountShapeSize({ noChangeAspect: true });
+	inputDimension(height, '180');
+	inputDimension(width, '80');
+	expect(patch.mock.calls).toEqual([
+		['shape', { height: 180, width: 320 }],
+		['shape', { width: 80, height: 45 }],
+	]);
+});
+
+it.each([
+	{ noResize: true },
+	{ editable: false },
+	{ selectedIds: ['shape', 'second'] },
+	{ selectedIds: ['stale'] },
+])('refuses a dimension edit when the selection is not resizable: %j', async (options) => {
+	const { width, height, patch } = await mountShapeSize(options);
+	expect(width.disabled).toBe(true);
+	expect(height.disabled).toBe(true);
+	inputDimension(width, '320');
+	inputDimension(height, '180');
+	expect(patch).not.toHaveBeenCalled();
+});

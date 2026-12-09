@@ -997,6 +997,7 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 | `shapeFormat.shapeStyles`           | Shape Styles                 |
 | `shapeFormat.wordArtStyles`         | WordArt Styles               |
 | `shapeFormat.arrange`               | Arrange                      |
+| `shapeFormat.size`                  | Size                         |
 | `pictureFormat.adjust`              | Adjust                       |
 | `pictureFormat.pictureStyles`       | Picture Styles               |
 | `pictureFormat.size`                | Size                         |
@@ -1260,6 +1261,8 @@ Format Painter uses `home.clipboard.formatPainter`. SmartArt Format retains
 | `shapeFormat.arrange.rotateRight`                 | Rotate Right 90°                                                              |
 | `shapeFormat.arrange.rotateLeft`                  | Rotate Left 90°                                                               |
 | `shapeFormat.arrange.selectionPane`               | Selection Pane                                                                |
+| `shapeFormat.size.height`                         | Height                                                                        |
+| `shapeFormat.size.width`                          | Width                                                                         |
 | `pictureFormat.adjust.corrections`                | Corrections gallery                                                           |
 | `pictureFormat.adjust.color`                      | Color gallery                                                                 |
 | `pictureFormat.adjust.artisticEffects`            | Artistic Effects gallery                                                      |
