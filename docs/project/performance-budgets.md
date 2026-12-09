@@ -302,6 +302,24 @@ includes document and PDF fingerprints, work counts, and export warnings. It exc
 disk I/O, browser rendering, font file loading, and module startup. Use `--runs 1` for a
 smoke test and use matching input fingerprints for comparisons. There is no timing gate.
 
+### Word incremental pagination after a text edit
+
+After `bun run build`, run `node scripts/perf/bench-docx-incremental-layout.mjs`.
+This opens a synthetic dispatch document with a header and table through the packaged
+Word reader. It uses the packaged layout session to make a single middle-paragraph
+status edit on both the full-layout and incremental paths, then repeats the layout
+without changing the document. Both paths use identical fixed font metrics and are
+primed with the original document before timing. Fixture creation, parsing, session
+priming, and output verification are outside the measured edit.
+
+Every incremental result must match full pagination, show the edited text, preserve
+other paragraphs, and reuse untouched page objects. The report includes the fixture
+and layout hashes, actual placed-block count, first reflow page, reused pages, and
+wall and CPU time. An unchanged pass must place no blocks. The first measured pass
+is separate from repeated samples; it is not a cold application launch. Use
+`--fixture small --runs 1` for a smoke test. This checks the headless pagination
+engine, not browser typing latency or native Word. The timings are not a CI gate.
+
 ### Teams workspace restore and search
 
 From a clean checkout, run `bun run build` and then `node scripts/perf/bench-teams-search.mjs`.
