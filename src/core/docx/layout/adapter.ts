@@ -1,3 +1,4 @@
+import { hasHyphenationPatterns } from '../word-hyphenation';
 import { overridesTableStyleFontSizeAndJustification } from '../compatibility';
 import { withAutoTextColor } from './auto-text-color';
 import { resolveThemeFontReference } from '../default-theme';
@@ -693,7 +694,7 @@ export function adaptDocumentModel(
 							? smallCapsText(text, formatting.language)
 							: text,
 		};
-		if (model.autoHyphenation && formatting.language && !/^en(?:-|$)/i.test(formatting.language)) {
+		if (model.autoHyphenation && !hasHyphenationPatterns(formatting.language)) {
 			adapted.suppressAutoHyphens = true;
 		}
 		if (name === 'MERGEFIELD' || name === 'ADDRESSBLOCK' || name === 'GREETINGLINE')

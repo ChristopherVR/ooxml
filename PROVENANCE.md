@@ -20,6 +20,11 @@ The WebAssembly bytes ship inline and the encoder loads on demand.
 `src/core/text/hyphenation-english-patterns.ts` uses `en/hyph_en_US.dic` from LibreOffice/dictionaries at commit `79195b017e6d70151337856c59e7d13d311d6630`.
 It retains ASCII letter patterns in source order and drops encoding, compound-word directives and patterns outside the ASCII alphabet. The original license notice is in `src/core/THIRD-PARTY-LICENSES`.
 
+## French hyphenation patterns
+
+`src/core/text/hyphenation-french-patterns.ts` uses `hyph-utf8/tex/generic/hyph-utf8/patterns/tex/hyph-fr.tex` from hyphenation/tex-hyphen at commit `7a314a175529815602e8883d9fea57ff2a054bd2` (MIT).
+It retains the `\patterns{…}` block in source order (comments dropped). The original license notice is in `src/core/THIRD-PARTY-LICENSES`.
+
 ## Shared PowerPoint PDF page assembly
 
 Source repository ChristopherVR/ooxml at commit `0b05ab4d8d`.

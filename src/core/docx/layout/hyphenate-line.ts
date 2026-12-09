@@ -63,13 +63,19 @@ export function findHyphenSplit<T extends { widthPx: number }>(
 			: DEFAULT_HYPHENATION_ZONE_PX;
 	if (gapPx <= zonePx) return undefined;
 
-	const points = hyphenationPoints(word, {
+	const french = !!language && /^fr(?:-|$)/iu.test(language);
+	// French has no syllable rules to fall back on: without its patterns it is not hyphenated.
+	if (french && !hyphenation.englishDictionary) return undefined;
+	// After an elision (« l'organisation », « d’un ») only the word that follows is hyphenated.
+	const elision = french ? Math.max(word.lastIndexOf("'"), word.lastIndexOf('\u2019')) + 1 : 0;
+	const points = hyphenationPoints(word.slice(elision), {
 		...(hyphenation.doNotHyphenateCaps && { doNotHyphenateCaps: true }),
 		...(hyphenation.englishDictionary &&
-			(!language || /^en(?:-US)?$/iu.test(language)) && {
+			(french || !language || /^en(?:-US)?$/iu.test(language)) && {
 				dictionary: hyphenation.englishDictionary,
+				...(language && { language }),
 			}),
-	});
+	}).map((point) => point + elision);
 	let best: T | undefined;
 	for (let i = points.length - 1; i >= 0; i--) {
 		const split = measure(points[i]!);

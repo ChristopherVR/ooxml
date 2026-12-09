@@ -15,12 +15,15 @@ export interface HyphenationOptions {
 	rightMin?: number;
 	/** Dictionary for lower-case words, returning undefined for spelling it does not cover. */
 	dictionary?: HyphenationDictionary;
+	/** Proofing language of the word, passed to the dictionary (`fr-FR`, `en-US`). */
+	language?: string;
 }
 
 export type HyphenationDictionary = (
 	word: string,
 	leftMin: number,
 	rightMin: number,
+	language?: string,
 ) => readonly number[] | undefined;
 
 const LATIN_LETTER = /\p{Script=Latin}/u;
@@ -181,7 +184,7 @@ export function hyphenationPoints(word: string, options?: HyphenationOptions): n
 	if (options?.doNotHyphenateCaps && isAllCapsWord(core)) return [];
 
 	const lower = core.toLowerCase();
-	const dictionaryPoints = options?.dictionary?.(lower, leftMin, rightMin);
+	const dictionaryPoints = options?.dictionary?.(lower, leftMin, rightMin, options.language);
 	if (dictionaryPoints) return dictionaryPoints.map((position) => position + offset);
 	const breaks = new Set<number>();
 
