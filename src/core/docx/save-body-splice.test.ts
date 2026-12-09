@@ -525,6 +525,25 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		expect(spliced['word/document.xml']).toContain(kept);
 	});
 
+	it('splices a body with CR LF line ends inside it', async () => {
+		// EndNote breaks a citation's w:fldData into CR LF lines (3138, 4137, 4097…), and some
+		// pictures are written indented with CR LF: every edit wrote the whole body again.
+		const lines =
+			'<w:r><w:fldChar w:fldCharType="begin"><w:fldData xml:space="preserve">PEVuZE5vdGU+PENp\r\ndGU+PC9DaXRlPg==\r\n</w:fldData></w:fldChar></w:r>' +
+			'<w:r><w:instrText xml:space="preserve"> ADDIN EN.CITE.DATA </w:instrText></w:r>' +
+			'<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>(Smith)</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>';
+		const source = DOCUMENT.replace(
+			paragraph(run('Last paragraph')),
+			`${paragraph(lines)}\r\n  ${paragraph(run('Last paragraph'))}`,
+		);
+		const before = bodySplicing.spliced;
+		const { spliced, full } = await bothWays(await fixture(source), [typeInto('Last paragraph')]);
+		expect(bodySplicing.spliced).toBe(before + 1);
+		expect(spliced['word/document.xml']).toContain(`${paragraph(lines)}\r\n  <w:p`);
+		expect(spliced['word/document.xml']).toContain('Last paragraphX');
+		expect(canonical(spliced['word/document.xml']!)).toBe(canonical(full['word/document.xml']!));
+	});
+
 	it('takes the full path when an edit changes the block control itself', async () => {
 		const withControl = DOCUMENT.replace(
 			'<w:proofErr w:type="spellStart"/>',

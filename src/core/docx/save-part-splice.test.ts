@@ -24,6 +24,16 @@ describe('keeping the bytes a part writer left as they were', () => {
 		);
 	});
 
+	it('keeps a part with CR LF line ends inside it', () => {
+		// EndNote breaks a citation's w:fldData into CR LF lines in notes too: the whole part was
+		// written again.
+		const data = (close: string) =>
+			`<w:r><w:fldChar w:fldCharType="begin"><w:fldData xml:space="preserve">PEVu\r\nZE5v\r\n</w:fldData></w:fldChar></w:r><w:r><w:rPr><w:b${close}</w:rPr><w:t>(Smith)</w:t></w:r>`;
+		const source = `<?xml version="1.0"?>\r\n<w:ftr ${W}><w:p>${data(' />')}</w:p>\r\n<w:p><w:r><w:t>Two</w:t></w:r></w:p></w:ftr>`;
+		const written = `<?xml version="1.0"?>\n<w:ftr ${W}><w:p>${data('/>').replaceAll('\r\n', '\n')}</w:p>\n<w:p><w:r><w:t>TwoX</w:t></w:r></w:p></w:ftr>`;
+		expect(keepUntouchedMarkup(source, written)).toBe(source.replace('Two<', 'TwoX<'));
+	});
+
 	it('takes the written part when the root or its elements do not line up', () => {
 		const source = `<w:hdr ${W}><w:p><w:r><w:t>One</w:t></w:r></w:p></w:hdr>`;
 		const added = `<w:hdr ${W}><w:p><w:r><w:t>One</w:t></w:r></w:p><w:p/></w:hdr>`;
