@@ -94,7 +94,16 @@ function applyCellParagraphSpacing(
 		const { beforeTwips, afterTwips } = contextualSpacingTwips(previous, withStyle(block), next);
 		const crossCell =
 			index === 0 && before && suppressesContextualSpacing(withStyle(block), withStyle(before));
-		const spaceBefore = autoBefore || crossCell ? 0 : beforeTwips;
+		// After a nested table, Word compares with the last paragraph of its last cell, as in the body
+		// (2056 p. 2: an empty Normal paragraph under a table ending in Normal text loses its 4 pt).
+		const tableBefore = blocks[index - 1];
+		const tableEnd =
+			tableBefore?.kind === 'table' && !tableBefore.floating
+				? lastCellParagraph(tableBefore)
+				: undefined;
+		const afterTable =
+			!!tableEnd && suppressesContextualSpacing(withStyle(block), withStyle(tableEnd));
+		const spaceBefore = autoBefore || crossCell || afterTable ? 0 : beforeTwips;
 		const after = autoAfter ? 0 : afterTwips;
 		return {
 			...block,
@@ -102,6 +111,13 @@ function applyCellParagraphSpacing(
 			...(after !== undefined ? { spacingAfterTwips: twips(after) } : {}),
 		};
 	});
+}
+
+/** The last paragraph of a table's last cell, where contextual spacing after the table compares. */
+function lastCellParagraph(table: LayoutTable): LayoutParagraph | undefined {
+	const cell = table.rows.at(-1)?.cells.at(-1);
+	const last = cell?.blocks ? cell.blocks.at(-1) : cell?.paragraphs.at(-1);
+	return last?.kind === 'paragraph' ? last : undefined;
 }
 
 function cellPaddingPx(margins: ReturnType<typeof resolveTableCellMargins>): LayoutCellPadding {

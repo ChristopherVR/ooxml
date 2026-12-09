@@ -63,3 +63,43 @@ describe('contextual spacing at the start of a cell', () => {
 		expect(right).toBeCloseTo(left!);
 	});
 });
+
+/** The tops of the paragraphs that follow a table nested in a one-cell table, in px. */
+async function afterNestedTops(after: string) {
+	const zip = new JSZip();
+	const nested = table([[p('Dernier', NC), p('Fin', NC)]]);
+	zip.file(
+		'word/document.xml',
+		`<w:document xmlns:w="${W}"><w:body><w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr>` +
+			`<w:tblGrid><w:gridCol w:w="7000"/></w:tblGrid><w:tr>${cell(nested + after + p('Repère', NC))}</w:tr></w:tbl>` +
+			'<w:sectPr/></w:body></w:document>',
+	);
+	zip.file(
+		'word/styles.xml',
+		`<w:styles xmlns:w="${W}"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/>` +
+			'<w:pPr><w:spacing w:after="0"/></w:pPr></w:style>' +
+			'<w:style w:type="paragraph" w:styleId="Autre"><w:name w:val="Autre"/><w:basedOn w:val="Normal"/></w:style></w:styles>',
+	);
+	const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+	const { pages } = layoutDocumentModel(model, {
+		widthOf: (t) => t.length * 6,
+		lineHeightOf: () => 16,
+	});
+	const outer = pages[0]!.columns[0]!.blocks.find(
+		(block): block is LayoutTableBox => block.kind === 'table',
+	)!;
+	const paragraphs = outer.rows[0]!.cells[0]!.filter(
+		(box): box is LayoutParagraphBox => box.kind === 'paragraph',
+	);
+	return paragraphs.at(-1)!.yPx;
+}
+
+// 2056 p. 2 (Word 16): an empty Normal paragraph with contextual spacing right under a nested table
+// whose last cell ends in Normal text loses its 4 pt before, as after a table in the body.
+describe('contextual spacing after a nested table', () => {
+	it('drops the space before beside the last paragraph of the last cell', async () => {
+		const same = await afterNestedTops(p('', CB));
+		const other = await afterNestedTops(p('', CB + '<w:pStyle w:val="Autre"/>'));
+		expect(other - same).toBeCloseTo(32);
+	});
+});
