@@ -116,7 +116,8 @@ const frame = (document: XmlDocument) => {
 	// The page colour before the body is the full save's to change (`pageColorChanged`), not ours.
 	let siblings = '';
 	for (let child = root.firstChild; child; child = child.nextSibling)
-		if (child !== body && child.nodeType === 1) siblings += `\u0002${buildXml(child as XmlElement)}`;
+		if (child !== body && child.nodeType === 1)
+			siblings += `\u0002${buildXml(child as XmlElement)}`;
 	return `${root.childNodes.length}\u0001${attributeText(root)}\u0001${attributeText(body)}${siblings}`;
 };
 

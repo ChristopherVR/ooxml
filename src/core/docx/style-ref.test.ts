@@ -224,9 +224,9 @@ describe('STYLEREF styles', () => {
 			numbering: `<w:numbering xmlns:w="${w}"><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="upperLetter"/><w:lvlText w:val="附录\u00a0%1\u3000"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`,
 		});
 		const target = styleTarget(model, '1')!;
-		expect(styleRefSource(model).results(0, parseStyleReference('STYLEREF 1 \\n')!, target)).toEqual([
-			'附录\u00a0A\u3000',
-		]);
+		expect(
+			styleRefSource(model).results(0, parseStyleReference('STYLEREF 1 \\n')!, target),
+		).toEqual(['附录\u00a0A\u3000']);
 	});
 
 	it('keeps the result of a field with \\t when words stand between the levels of its number', async () => {

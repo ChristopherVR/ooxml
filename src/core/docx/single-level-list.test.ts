@@ -28,7 +28,10 @@ async function fixture(type: string | undefined, deeper = '') {
 				`<w:p><w:pPr><w:numPr><w:ilvl w:val="${level}"/><w:numId w:val="4"/></w:numPr></w:pPr><w:r><w:t>Item ${i}</w:t></w:r></w:p>`,
 		)
 		.join('');
-	zip.file('word/document.xml', `<w:document xmlns:w="${w}"><w:body>${items}<w:sectPr/></w:body></w:document>`);
+	zip.file(
+		'word/document.xml',
+		`<w:document xmlns:w="${w}"><w:body>${items}<w:sectPr/></w:body></w:document>`,
+	);
 	const kind = type ? `<w:multiLevelType w:val="${type}"/>` : '';
 	zip.file(
 		'word/numbering.xml',

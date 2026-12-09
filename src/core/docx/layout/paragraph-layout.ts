@@ -1243,8 +1243,7 @@ function measureParagraph(
 				: limit - lineWidthPx;
 			if (
 				width > available &&
-				(breaksAfterTabs ||
-					placed.every(({ token }) => paragraph.runs[token.runIndex]?.synthetic))
+				(breaksAfterTabs || placed.every(({ token }) => paragraph.runs[token.runIndex]?.synthetic))
 			) {
 				const resume = jump ? undefined : tryHyphenate(tokenIndex, limit);
 				if (resume !== undefined) {

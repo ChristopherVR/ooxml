@@ -240,7 +240,9 @@ describe('saving an edit by splicing the changed body blocks', () => {
 			`<w:sdt><w:sdtPr><w:id w:val="12"/></w:sdtPr><w:sdtContent>${paragraph(run('In a control'))}</w:sdtContent></w:sdt>`,
 		);
 		const before = bodySplicing.spliced;
-		const { spliced, full } = await bothWays(await fixture(withControl), [typeInto('In a control')]);
+		const { spliced, full } = await bothWays(await fixture(withControl), [
+			typeInto('In a control'),
+		]);
 		expect(bodySplicing.spliced).toBe(before);
 		expect(spliced['word/document.xml']).toBe(full['word/document.xml']);
 	});
@@ -248,10 +250,10 @@ describe('saving an edit by splicing the changed body blocks', () => {
 	it('splices a body that follows a page colour, and keeps its other blocks as they were', async () => {
 		// LibreOffice and Word write w:background before w:body (2232, 139, 74): the full path
 		// reserialised every paragraph (&apos; -> ', empty runs) for one typed letter.
-		const coloured = DOCUMENT.replace('<w:body>', '<w:background w:color="FFFFCC"/><w:body>').replace(
-			run('Title text'),
-			`${run('Title text')}<w:r><w:rPr/></w:r>${run('l&apos;été')}`,
-		);
+		const coloured = DOCUMENT.replace(
+			'<w:body>',
+			'<w:background w:color="FFFFCC"/><w:body>',
+		).replace(run('Title text'), `${run('Title text')}<w:r><w:rPr/></w:r>${run('l&apos;été')}`);
 		const before = bodySplicing.spliced;
 		const { spliced, full } = await bothWays(await fixture(coloured), [
 			EDITS['types into the last paragraph']!,

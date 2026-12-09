@@ -93,7 +93,8 @@ function keepMarkersWithBlocks(
 	const target: Node[] = [];
 	let next = 0;
 	const added = () => {
-		while (next < nextNodes.length && !oldIndex.has(nextNodes[next]!)) target.push(nextNodes[next++]!);
+		while (next < nextNodes.length && !oldIndex.has(nextNodes[next]!))
+			target.push(nextNodes[next++]!);
 	};
 	for (let child = parent.firstChild; child; child = child.nextSibling) {
 		if (child === anchor) added();

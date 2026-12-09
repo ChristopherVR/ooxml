@@ -189,26 +189,32 @@ describe('a run inserted and then deleted', () => {
 		return loadDocx(await zip.generateAsync({ type: 'uint8array' }));
 	};
 
-	it.each(Object.entries(nestings))('keeps both changes of %s through an edit', async (_, nested) => {
-		const loaded = await load(nested);
-		const paragraph = expectParagraph(loaded.model.blocks[0]);
-		expect(paragraph.runs[1]).toMatchObject({
-			revision: { kind: 'delete', author: 'Ben' },
-			insertion: { kind: 'insert', author: 'Ann' },
-		});
-		const edited = structuredClone(loaded.model);
-		expectParagraph(edited.blocks[0]).runs[0]!.text = 'Kept ';
-		const zip = await JSZip.loadAsync(await loaded.save(edited));
-		const xml = await zip.file('word/document.xml')!.async('string');
-		expect(xml).toMatch(
-			/<w:ins w:id="1" w:author="Ann"[^>]*><w:del w:id="2" w:author="Ben"[^>]*><w:r><w:delText>gone<\/w:delText><\/w:r><\/w:del><\/w:ins>/,
-		);
-	});
+	it.each(Object.entries(nestings))(
+		'keeps both changes of %s through an edit',
+		async (_, nested) => {
+			const loaded = await load(nested);
+			const paragraph = expectParagraph(loaded.model.blocks[0]);
+			expect(paragraph.runs[1]).toMatchObject({
+				revision: { kind: 'delete', author: 'Ben' },
+				insertion: { kind: 'insert', author: 'Ann' },
+			});
+			const edited = structuredClone(loaded.model);
+			expectParagraph(edited.blocks[0]).runs[0]!.text = 'Kept ';
+			const zip = await JSZip.loadAsync(await loaded.save(edited));
+			const xml = await zip.file('word/document.xml')!.async('string');
+			expect(xml).toMatch(
+				/<w:ins w:id="1" w:author="Ann"[^>]*><w:del w:id="2" w:author="Ben"[^>]*><w:r><w:delText>gone<\/w:delText><\/w:r><\/w:del><\/w:ins>/,
+			);
+		},
+	);
 
 	it('leaves the insertion when the deletion is rejected, nothing when accepted', async () => {
 		const loaded = await load(nestings['w:ins in w:del']);
 		const rejected = expectParagraph(rejectRevision(loaded.model, '2').blocks[0]);
-		expect(rejected.runs[1]).toMatchObject({ text: 'gone', revision: { kind: 'insert', author: 'Ann' } });
+		expect(rejected.runs[1]).toMatchObject({
+			text: 'gone',
+			revision: { kind: 'insert', author: 'Ann' },
+		});
 		expect(rejected.runs[1]!.insertion).toBeUndefined();
 		const accepted = expectParagraph(acceptRevision(loaded.model, '2').blocks[0]);
 		expect(accepted.runs.map((run) => run.text).join('')).toBe('Keep ');

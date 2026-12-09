@@ -24,7 +24,10 @@ describe('a word wider than the line after the tabs that start it', () => {
 			`<w:document xmlns:w="${W}"><w:body><w:p><w:pPr>${tabs}<w:spacing w:after="0"/></w:pPr>${runs}</w:p>` +
 				'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>',
 		);
-		zip.file('word/settings.xml', `<w:settings xmlns:w="${W}"><w:defaultTabStop w:val="708"/></w:settings>`);
+		zip.file(
+			'word/settings.xml',
+			`<w:settings xmlns:w="${W}"><w:defaultTabStop w:val="708"/></w:settings>`,
+		);
 		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
 		// 6 px a character: the dots are 900 px, the line 604.7 px.
 		const measurer: TextMeasurer = {
@@ -35,7 +38,8 @@ describe('a word wider than the line after the tabs that start it', () => {
 		if (block.kind !== 'paragraph') throw new Error('paragraph expected');
 		return block.lines.map((line) => line.fragments.map((f) => f.text).join(''));
 	}
-	const tabs36 = '<w:tabs><w:tab w:val="clear" w:pos="708"/><w:tab w:val="left" w:pos="72"/></w:tabs>';
+	const tabs36 =
+		'<w:tabs><w:tab w:val="clear" w:pos="708"/><w:tab w:val="left" w:pos="72"/></w:tabs>';
 	const filled = 'x'.repeat(98) + ' :';
 
 	it('breaks a field glued to its dots after the tab, not below it (36)', async () => {

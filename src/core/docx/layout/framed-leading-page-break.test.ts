@@ -29,14 +29,22 @@ const framed = (): LayoutParagraph => ({
 const table = (heightPx: number): LayoutTable => ({
 	kind: 'table',
 	id: 'table',
-	rows: [{ heightPx, heightRule: 'exact', cells: [{ paragraphs: [{ kind: 'paragraph', id: 'row', runs: [{ text: 'A' }] }] }] }],
+	rows: [
+		{
+			heightPx,
+			heightRule: 'exact',
+			cells: [{ paragraphs: [{ kind: 'paragraph', id: 'row', runs: [{ text: 'A' }] }] }],
+		},
+	],
 });
 const boxes = (heightPx: number) =>
-	layoutSections({ sections: [{ page: PAGE, blocks: [table(heightPx), framed()] }] }, measurer).pages.map(
-		(page) =>
-			page.columns.flatMap((column) =>
-				column.blocks.filter((block): block is LayoutParagraphBox => block.blockId === 'framed'),
-			),
+	layoutSections(
+		{ sections: [{ page: PAGE, blocks: [table(heightPx), framed()] }] },
+		measurer,
+	).pages.map((page) =>
+		page.columns.flatMap((column) =>
+			column.blocks.filter((block): block is LayoutParagraphBox => block.blockId === 'framed'),
+		),
 	);
 
 describe('a bordered paragraph that opens with a page break (R-saut-bordure)', () => {
