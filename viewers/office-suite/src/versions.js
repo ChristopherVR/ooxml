@@ -5,7 +5,6 @@
  */
 import { VersionHistorySaveError } from './errors.js';
 import { currentProfile } from './profile-state.js';
-import { $, choose, download, escape, notify, task } from './ui.js';
 
 const LIMIT = 30;
 const databases = new Map();
@@ -36,7 +35,8 @@ async function run(mode, action) {
 		const tx = db.transaction('versions', mode);
 		const request = action(tx.objectStore('versions'));
 		tx.oncomplete = () => resolve(request?.result);
-		tx.onerror = () => reject(tx.error);
+		tx.onabort = tx.onerror = () =>
+			reject(tx.error ?? new Error('Version history did not finish.'));
 	});
 }
 const same = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i]);
@@ -91,82 +91,12 @@ export function withVersions(store, enabled = () => true) {
 	return store;
 }
 
-const when = (time) =>
-	new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const size = (bytes) => `${Math.max(1, Math.round(bytes.length / 1024))} KB`;
-
-/** The version history dialog for one document, with restore and download. */
-export async function showVersions({ id, store, sessions, refresh }) {
-	const doc = await store.get(id);
-	const list = await versions.list(id).catch((cause) => {
-		throw new Error(
-			'Office could not open version history on this device. Open Version history again to retry.',
-			{ cause },
-		);
+/** Load the dialog only when selected; saving continues to use the local history store. */
+export async function showVersions(options) {
+	const { openVersionHistory } = await import('./version-history-dialog.js').catch((cause) => {
+		throw new Error('Office could not load Version history. Reload the workspace and try again.', {
+			cause,
+		});
 	});
-	const content = document.createElement('div');
-	content.className = 'version-list';
-	content.innerHTML =
-		`<p>Earlier versions of <strong>${escape(doc.name)}</strong> kept on this device. Restoring keeps the current version too, so you can always go back.</p>` +
-		(list.length
-			? `<ol>${list
-					.map(
-						(v) =>
-							`<li><span><strong>${escape(when(v.modified))}</strong><small>Replaced by: ${escape(v.reason)} · ${escape(when(v.created))} · ${size(v.bytes)}</small></span><button type="button" data-version-download="${v.id}">Download</button><button type="button" class="primary" data-version-restore="${v.id}">Restore</button></li>`,
-					)
-					.join('')}</ol>`
-			: '<p class="version-empty">No earlier versions yet. One is kept each time this file is saved or changed by the assistant.</p>');
-	const downloadAlert = document.createElement('div');
-	downloadAlert.setAttribute('role', 'alert');
-	content.prepend(downloadAlert);
-	async function requireVersion(versionId) {
-		const version = await versions.get(versionId);
-		if (version) return version;
-		// Another tab can prune the version while this history dialog is open.
-		const dialog = $('dialog');
-		if (dialog.open && content.isConnected) dialog.close();
-		throw new Error(
-			'This version is no longer available. Open Version history again to refresh the list.',
-		);
-	}
-	content.addEventListener('click', (event) => {
-		const restore = event.target.closest('[data-version-restore]')?.dataset.versionRestore;
-		const save = event.target.closest('[data-version-download]')?.dataset.versionDownload;
-		if (save)
-			task(async () => {
-				downloadAlert.textContent = '';
-				const v = await requireVersion(save);
-				try {
-					download({
-						name: v.name.replace(/(\.\w+)$/u, ` (${when(v.modified).replace(/[/:]/gu, '-')})$1`),
-						bytes: v.bytes,
-					});
-				} catch (error) {
-					if (error?.name === 'AbortError') return;
-					if (!$('dialog').open || !content.isConnected) throw error;
-					downloadAlert.textContent =
-						'The browser could not start downloading this version. Try Download again.';
-				}
-			});
-		if (restore)
-			task(async () => {
-				const v = await requireVersion(restore);
-				const current = await sessions.save(id);
-				const next = {
-					...current,
-					bytes: v.bytes,
-					revision: current.revision + 1,
-					modified: Date.now(),
-				};
-				await store.commit(
-					[{ document: next, expected: current.revision }],
-					'Restored an earlier version',
-				);
-				await sessions.reload(next);
-				await refresh();
-				$('dialog').close();
-				notify(`Restored the version from ${when(v.modified)}`);
-			});
-	});
-	choose('Version history', content);
+	return openVersionHistory({ ...options, versions });
 }

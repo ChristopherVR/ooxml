@@ -26,6 +26,7 @@ Local profiles are organizational conveniences, not authentication or authorizat
 
 - Import native DOCX, XLSX, PPTX and VSDX files into one IndexedDB library. One persistent document id maps to one live editor tab. Tabs preserve edits while switching applications. Save and Download serialize the current editor model.
 - Create blank documents, workbooks and presentations using the existing engines.
+- Version history keeps download errors in the dialog, including an interrupted local storage read. Retry downloads the same earlier version without changing the current document.
 - Share a local document reference in Teams, reopen it in its existing editor and return to the captured channel. Local channel links point to the same saved document. Download actions are intercepted by the host so they return file bytes, not the launcher HTML. Pinned file tabs use the same opening contract.
 - With a configured Teams server, upload through its authenticated storage endpoint and save edited documents as new channel copies. Existing remote attachments are imported as local copies; they are never silently overwritten.
 - Open native Office packages from a parent's `embeddings` directory. Saving updates child and parent atomically, with revision checks. Reopen a child after its parent changes. Binary OLE containers are offered for download only. If preparing an embedded copy or downloading an embedded file fails, the dialog explains the failure and lets you retry. Updating a chart workbook does not regenerate every external chart cache or object preview.

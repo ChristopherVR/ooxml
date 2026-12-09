@@ -236,12 +236,14 @@ export async function buildPwa(out) {
 			.digest('base64');
 	const json = JSON.stringify(table);
 	const version = createHash('sha256').update(json).digest('hex');
-	// Workspace removal was part of the shell before it became lazy: keep it available the
-	// first time it is used offline, without adding it to the pages' modulepreloads.
-	const removalChunks = files
-		.filter((file) => /^suite-assets\/remove-workspace-file-[\w-]+\.js$/u.test(file))
+	// These file actions were part of the shell before becoming lazy: keep them available the
+	// first time they are used offline, without adding them to the pages' modulepreloads.
+	const offlineActionChunks = files
+		.filter((file) =>
+			/^suite-assets\/(?:remove-workspace-file|version-history-dialog)-[\w-]+\.js$/u.test(file),
+		)
 		.map((file) => posix.basename(file));
-	const offlineGraph = new Set([...graph, ...(await staticGraph(out, removalChunks))]);
+	const offlineGraph = new Set([...graph, ...(await staticGraph(out, offlineActionChunks))]);
 	// Other lazy assets (editors, languages, dialogs) still cache on first use.
 	const precache = files
 		.filter((file) => !file.startsWith('suite-assets/') || offlineGraph.has(file))

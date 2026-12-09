@@ -319,6 +319,135 @@ test('Version history shows a failed download inside the dialog and retries the 
 	await expect(editable).toContainText('Newer edits stay open.');
 });
 
+test('Version history explains an interrupted version read and downloads only once when retried', async ({
+	page,
+}) => {
+	await openDocument(page, 'docx');
+	const editable = page.locator('docx-editor .ProseMirror').first();
+	await editable.focus();
+	await page.keyboard.press('Control+End');
+	await page.keyboard.type(' Current version stays open.');
+	await page.keyboard.press('Control+s');
+	await expect(page.locator('footer.statusbar #status')).toHaveText('Saved to this device');
+	await page.locator('#actions-more').click();
+	await page.getByRole('menuitem', { name: 'Versions', exact: true }).click();
+	const history = page.getByRole('dialog', { name: 'Version history' });
+	const download = history.getByRole('button', { name: 'Download', exact: true });
+	await expect(download).toBeVisible();
+	await page.evaluate(() => {
+		const get = IDBObjectStore.prototype.get;
+		IDBObjectStore.prototype.get = function (key) {
+			const request = get.call(this, key);
+			if (this.name === 'versions' && this.transaction.mode === 'readonly') {
+				IDBObjectStore.prototype.get = get;
+				this.transaction.abort();
+			}
+			return request;
+		};
+	});
+
+	const downloads: string[] = [];
+	page.on('download', (file) => downloads.push(file.suggestedFilename()));
+	await download.click();
+	const alert = history.getByRole('alert');
+	await expect(alert).toHaveText(
+		'Office could not read this version on this device. Try Download again.',
+	);
+	await expect(download).toBeFocused();
+	await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
+	expect(downloads).toEqual([]);
+
+	const [file] = await Promise.all([
+		page.waitForEvent('download'),
+		download.evaluate((button) => {
+			if (!(button instanceof HTMLButtonElement)) throw new Error('Expected Download button');
+			button.click();
+			button.click();
+		}),
+	]);
+	const zip = await JSZip.loadAsync(await readFile(await file.path()));
+	const xml = await zip.file('word/document.xml')?.async('string');
+	expect(xml).toContain('Annual report');
+	expect(xml).not.toContain('Current version stays open.');
+	await expect(alert).toBeEmpty();
+	await expect(history).toBeVisible();
+	await history.getByRole('button', { name: 'Close' }).click();
+	await expect(editable).toContainText('Current version stays open.');
+	expect(downloads).toEqual([file.suggestedFilename()]);
+});
+
+test.describe('version history dialog loading', () => {
+	test.use({ serviceWorkers: 'block' });
+
+	test('loads only when requested and clearly reports an unavailable dialog', async ({ page }) => {
+		let requests = 0;
+		const chunk = '**/suite-assets/version-history-dialog-*.js';
+		await page.route(chunk, (route) => {
+			requests++;
+			return route.abort();
+		});
+		await openDocument(page, 'docx');
+		const openHistory = async () => {
+			await page.locator('#actions-more').click();
+			await page.getByRole('menuitem', { name: 'Versions', exact: true }).click();
+		};
+		expect(requests).toBe(0);
+		await openHistory();
+		const errors = page.getByRole('region', { name: 'Office errors' });
+		await expect(errors.getByRole('listitem')).toHaveText(
+			'Office could not load Version history. Reload the workspace and try again.',
+		);
+		expect(requests).toBe(1);
+		const history = page.getByRole('dialog', { name: 'Version history' });
+		await expect(history).toBeHidden();
+		const editable = page.locator('docx-editor .ProseMirror').first();
+		await expect(editable).toContainText('Annual report');
+
+		await page.unroute(chunk);
+		await page.reload();
+		await expect(editable).toContainText('Annual report');
+		await openHistory();
+		await expect(history).toContainText('No earlier versions yet.');
+		await expect(errors).toBeHidden();
+	});
+});
+
+test('first Version history download works offline after the shell is installed', async ({
+	page,
+	context,
+}) => {
+	await openDocument(page, 'docx');
+	const editable = page.locator('docx-editor .ProseMirror').first();
+	await editable.focus();
+	await page.keyboard.press('Control+End');
+	await page.keyboard.type(' Later local changes.');
+	await page.keyboard.press('Control+s');
+	await expect(page.locator('footer.statusbar #status')).toHaveText('Saved to this device');
+	await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, {
+		timeout: 20_000,
+	});
+
+	await context.setOffline(true);
+	try {
+		const loaded = page.waitForResponse('**/suite-assets/version-history-dialog-*.js');
+		await page.locator('#actions-more').click();
+		await page.getByRole('menuitem', { name: 'Versions', exact: true }).click();
+		const history = page.getByRole('dialog', { name: 'Version history' });
+		const [file] = await Promise.all([
+			page.waitForEvent('download'),
+			history.getByRole('button', { name: 'Download', exact: true }).click(),
+		]);
+		expect((await loaded).fromServiceWorker()).toBe(true);
+		const zip = await JSZip.loadAsync(await readFile(await file.path()));
+		const xml = await zip.file('word/document.xml')?.async('string');
+		expect(xml).toContain('Annual report');
+		expect(xml).not.toContain('Later local changes.');
+		await expect(history.getByRole('alert')).toBeEmpty();
+	} finally {
+		await context.setOffline(false);
+	}
+});
+
 for (const order of ['first', 'last']) {
 	test('a rejected file does not hide a valid file: ' + order, async ({ page }, testInfo) => {
 		await openHome(page);
