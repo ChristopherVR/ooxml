@@ -108,8 +108,9 @@ is a visible diff. See [stability.md](../project/stability.md).
   `docx_inspect` lists (a header's are `wordheader1xml-p0`, a footnote's `fn2-p0`); the two reads
   give a header or footer several sections share once, and the field tools edit every section's
   copy of it alike; the format, paragraph, split and wrap tools reach the body and its tables'
-  cells. The wrap tool refuses runs already in a control, a hyperlink or a field. Paragraph ids are positions: after an
-  insertion or a deletion, the ids that follow change.
+  cells. The wrap tool refuses runs already in a control or a hyperlink, and takes a field only
+  whole, in a rich text control. Paragraph ids are positions: after an insertion or a deletion, the
+  ids that follow change.
 - Excel, reads first and every read bounded: `xlsx_inspect` (sheets and their sizes; start here),
   `xlsx_read_range` (at most 10,000 cells), `xlsx_read_filled_cells` (one sheet or all, at most
   10,000 cells, default 2,000, with per-sheet totals and omitted counts; the function behind it,

@@ -4,7 +4,8 @@ import {
 	type ContentControlLock,
 } from '../docx/content-control-model';
 import { chainOf } from '../docx/content-controls/chains';
-import type { Block, Paragraph } from '../docx/model';
+import { fieldResultSpans } from '../docx/field-result-spans';
+import type { Block, Paragraph, TextRun } from '../docx/model';
 import { loadDocx } from '../docx/parse';
 import { docxBodyParagraphs } from './docx';
 import { inField, wrapped } from './docx-run-guards';
@@ -66,7 +67,8 @@ function blockParagraphs(body: readonly Block[], wrap: DocxControlWrap): Paragra
 /**
  * Wraps runs of a paragraph (`inline`) or consecutive body paragraphs (`block`) in a new content
  * control and returns its id. A new inline control goes only around runs in no control or
- * hyperlink yet and never holds a field or a tracked change; a block control is rich text.
+ * hyperlink yet, holds a field only whole and in rich text, and never holds a tracked change; a
+ * block control is rich text.
  */
 export async function wrapDocxContentControl(bytes: Uint8Array, wrap: DocxControlWrap) {
 	const { level, kind = 'richText', items, dateFormat } = wrap;
@@ -114,8 +116,14 @@ export async function wrapDocxContentControl(bytes: Uint8Array, wrap: DocxContro
 	const runs = paragraph.runs.slice(first, last + 1);
 	if (runs.some((run) => wrapped(run)))
 		throw new Error('The runs are already in a content control or a hyperlink');
-	if (runs.some((run) => inField(run) || run.revision))
-		throw new Error('An inline control cannot hold a field or a tracked change');
+	if (runs.some((run) => run.revision || run.formField))
+		throw new Error('An inline control cannot hold a tracked change or a legacy form field');
+	if (!wholeFields(paragraph.runs, first, last))
+		throw new Error(
+			'An inline control holds whole fields only: wrap a field from its start to its end',
+		);
+	if (kind !== 'richText' && runs.some(inField))
+		throw new Error('Only a rich text control holds a field');
 	if (kind === 'checkbox') {
 		const checked = BOXES.get(runs.map((run) => run.text).join(''));
 		if (checked === undefined) throw new Error('A checkbox wraps a single ☐ or ☒ character');
@@ -123,6 +131,24 @@ export async function wrapDocxContentControl(bytes: Uint8Array, wrap: DocxContro
 	}
 	for (const run of runs) run.contentControl = control;
 	return { bytes: await loaded.save(), id: control.id, warnings: model.warnings };
+}
+
+/**
+ * Whether runs `first` to `last` hold only whole fields: every field they touch, simple or complex
+ * (its begin marker to its end), lies among them, and none of them is in a field that begins or
+ * ends outside, in this paragraph or another.
+ */
+function wholeFields(runs: readonly TextRun[], first: number, last: number): boolean {
+	const touched = fieldResultSpans(runs, { resultless: true }).filter(
+		(span) => span.to >= first && span.from <= last,
+	);
+	if (touched.some((span) => span.from < first || span.to > last)) return false;
+	return runs
+		.slice(first, last + 1)
+		.every(
+			(run, at) =>
+				!inField(run) || touched.some((span) => span.from <= first + at && first + at <= span.to),
+		);
 }
 
 /** What carries a control in the model: a block, a table row or cell, or a run. */
