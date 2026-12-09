@@ -94,22 +94,31 @@ export type SpliceWrite = (
 	scope: WriteScope,
 ) => ApplyModelResult;
 
-const firstElement = (node: ParentNode | null | undefined): XmlElement | undefined => {
-	for (let child = node?.firstChild; child; child = child.nextSibling)
-		if (child.nodeType === 1) return child as XmlElement;
-	return undefined;
-};
-
 const attributeText = (element: XmlElement) =>
 	Array.from(element.attributes, (attribute) => `${attribute.name}=${attribute.value}`).join('\0');
+
+/** The body element, after the page colour (`w:background`) when there is one. */
+const bodyOf = (document: XmlDocument): XmlElement | undefined => {
+	for (let child = document.documentElement?.firstChild; child; child = child.nextSibling)
+		if (
+			child.nodeType === 1 &&
+			(child as XmlElement).localName === 'body' &&
+			(child as XmlElement).namespaceURI === WORD_NS
+		)
+			return child as XmlElement;
+	return undefined;
+};
 
 /** What the writer may not change in the part around the stretches it was given. */
 const frame = (document: XmlDocument) => {
 	const root = document.documentElement;
-	const body = firstElement(root);
-	return root && body
-		? `${root.childNodes.length}\u0001${attributeText(root)}\u0001${attributeText(body)}`
-		: undefined;
+	const body = bodyOf(document);
+	if (!root || !body) return undefined;
+	// The page colour before the body is the full save's to change (`pageColorChanged`), not ours.
+	let siblings = '';
+	for (let child = root.firstChild; child; child = child.nextSibling)
+		if (child !== body && child.nodeType === 1) siblings += `\u0002${buildXml(child as XmlElement)}`;
+	return `${root.childNodes.length}\u0001${attributeText(root)}\u0001${attributeText(body)}${siblings}`;
 };
 
 /** Changed paragraphs hold a section break exactly where the model ends a section. */
@@ -119,7 +128,7 @@ function sectionBreaksKept(
 	ends: ReadonlySet<string>,
 ): boolean {
 	const written: XmlElement[] = [];
-	for (let node = firstElement(document.documentElement)?.firstChild; node; node = node.nextSibling)
+	for (let node = bodyOf(document)?.firstChild; node; node = node.nextSibling)
 		if (
 			node.nodeType === 1 &&
 			(node as XmlElement).namespaceURI === WORD_NS &&
