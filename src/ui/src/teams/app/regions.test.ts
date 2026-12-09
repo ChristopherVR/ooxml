@@ -82,4 +82,38 @@ describe('Teams region keys', () => {
 		press(true);
 		expect(inRegion('office-ui-chat-composer')).toBe(true);
 	});
+
+	it('lands on the latest message and walks rows without taking over nested buttons', async () => {
+		const { el, root, message, press, deepActive } = await workspace('tr-message-keys');
+		await el.client!.send({ text: 'First message', files: [] });
+		await el.client!.send({ text: 'Latest message', files: [] });
+		await el.updateComplete;
+		const list = root.querySelector('office-ui-chat-list')!;
+		const rows = [...list.shadowRoot!.querySelectorAll<HTMLElement>('article')];
+		const first = rows[0]!,
+			latest = rows[1]!;
+		const arrow = (key: string, target: HTMLElement, options: KeyboardEventInit = {}) => {
+			const event = new KeyboardEvent('keydown', {
+				key,
+				bubbles: true,
+				composed: true,
+				cancelable: true,
+				...options,
+			});
+			target.dispatchEvent(event);
+			return event.defaultPrevented;
+		};
+		message.focus();
+		press(true);
+		expect(deepActive()).toBe(latest);
+		expect(arrow('ArrowUp', latest)).toBe(true);
+		expect(deepActive()).toBe(first);
+		expect(arrow('ArrowUp', first)).toBe(false);
+		expect(arrow('ArrowDown', first, { isComposing: true })).toBe(false);
+		expect(arrow('ArrowDown', first)).toBe(true);
+		expect(deepActive()).toBe(latest);
+		const replyButton = latest.querySelector('button')!;
+		expect(arrow('ArrowUp', replyButton)).toBe(false);
+		expect(deepActive()).toBe(latest);
+	});
 });

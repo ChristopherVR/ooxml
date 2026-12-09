@@ -10,11 +10,17 @@ import {
 	type WindowRegion,
 } from '../../region-focus';
 
+import { OfficeUiChatList } from '../chat-list';
+
+const focusMessage = (region: HTMLElement): boolean =>
+	region instanceof OfficeUiChatList && region.focusMessage();
+
 const TEAMS_REGIONS: readonly WindowRegion[] = [
 	{ selector: 'office-ui-app-rail' },
 	{ selector: 'office-ui-channel-list, office-ui-chat-sidebar' },
 	{ selector: 'header.channel-head' },
-	{ selector: 'office-ui-chat-list' },
+	{ selector: '.conversation-main office-ui-chat-list', focus: focusMessage },
+	{ selector: '.thread-pane office-ui-chat-list', focus: focusMessage },
 	// The composer hands the keyboard to its message box, not to Attach or Send.
 	{ selector: 'office-ui-chat-composer', entry: 'textarea' },
 ];

@@ -100,10 +100,48 @@ export class OfficeUiChatList extends TeamsElement {
 		super.connectedCallback();
 		this.setAttribute('role', 'log');
 		this.setAttribute('aria-live', 'polite');
+		this.addEventListener('keydown', this.handleMessageKey);
 		this.addEventListener('scroll', () => {
 			this.stickToBottom = this.scrollHeight - this.scrollTop - this.clientHeight < 64;
 		});
 	}
+
+	/** Focus the most recent message, or the first message in the given sibling direction. */
+	focusMessage(
+		start: Element | null = this.renderRoot.lastElementChild,
+		direction: 'previousElementSibling' | 'nextElementSibling' = 'previousElementSibling',
+	): boolean {
+		for (let row = start; row; row = row[direction]) {
+			if (!(row instanceof HTMLElement) || !row.hasAttribute('data-message-id')) continue;
+			row.focus({ preventScroll: true });
+			if (this.shadowRoot?.activeElement !== row) return false;
+			row.scrollIntoView?.({ block: 'nearest' });
+			return true;
+		}
+		return false;
+	}
+
+	private readonly handleMessageKey = (event: KeyboardEvent): void => {
+		const direction =
+			event.key === 'ArrowUp'
+				? 'previousElementSibling'
+				: event.key === 'ArrowDown'
+					? 'nextElementSibling'
+					: undefined;
+		if (
+			!direction ||
+			event.defaultPrevented ||
+			event.isComposing ||
+			event.altKey ||
+			event.ctrlKey ||
+			event.metaKey ||
+			event.shiftKey
+		)
+			return;
+		const row = event.composedPath()[0];
+		if (!(row instanceof HTMLElement) || !row.hasAttribute('data-message-id')) return;
+		if (this.focusMessage(row[direction], direction)) event.preventDefault();
+	};
 
 	protected override hostLabel(): string {
 		return this.t('chat.messages');

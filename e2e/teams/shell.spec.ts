@@ -183,3 +183,52 @@ test('the Teams web composer shortcut focuses the visible conversation or thread
 	await expect(close).toBeFocused();
 	await expect(reply).toBeHidden();
 });
+
+test('reads channel and thread messages with F6 and arrow keys', async ({ page }) => {
+	await page.goto(`/?local=1&name=Ada&room=message-keys-${Date.now()}`);
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+	const send = page.getByRole('button', { name: 'Send message', exact: true });
+	await composer.fill('Earlier channel message');
+	await send.click();
+	await composer.fill('Latest channel message');
+	await send.click();
+	const earlier = page.getByRole('article').filter({ hasText: 'Earlier channel message' });
+	const latest = page.getByRole('article').filter({ hasText: 'Latest channel message' });
+	await expect(latest).toBeVisible();
+	await composer.fill('Keep this draft');
+	await composer.press('Shift+F6');
+	await expect(latest).toBeFocused();
+	await latest.press('ArrowUp');
+	await expect(earlier).toBeFocused();
+	await earlier.press('ArrowDown');
+	await expect(latest).toBeFocused();
+	await latest.press('ArrowDown');
+	await expect(latest).toBeFocused();
+	await latest.press('Shift+ArrowUp');
+	await expect(latest).toBeFocused();
+	await expect(composer).toHaveValue('Keep this draft');
+	await latest.hover();
+	const reaction = latest.getByRole('button', { name: /^React / }).first();
+	await reaction.focus();
+	await reaction.press('ArrowUp');
+	await expect(reaction).toBeFocused();
+
+	await earlier.hover();
+	await earlier.getByRole('button', { name: 'Reply', exact: true }).click();
+	const thread = page.getByRole('complementary', { name: 'Thread', exact: true });
+	const reply = thread.getByRole('textbox', { name: 'Message', exact: true });
+	await reply.fill('Synthetic thread reply');
+	await thread.getByRole('button', { name: 'Send message', exact: true }).click();
+	const threadReply = thread.getByRole('article').filter({ hasText: 'Synthetic thread reply' });
+	const threadRoot = thread.getByRole('article').filter({
+		has: page.locator('.text').filter({ hasText: /^Earlier channel message$/ }),
+	});
+	await expect(threadReply).toBeVisible();
+	await reply.press('Shift+F6');
+	await expect(threadReply).toBeFocused();
+	await threadReply.press('ArrowUp');
+	await expect(threadRoot).toBeFocused();
+	await threadRoot.press('ArrowDown');
+	await expect(threadReply).toBeFocused();
+});
