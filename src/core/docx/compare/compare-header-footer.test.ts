@@ -490,14 +490,23 @@ const plainLinkEdits = [
 	{
 		side: 'trailing',
 		flanks: [inlineFlanks[0], ' (external reference)'],
-		originalWord: 'internal',
-		revisedWord: 'external',
+		base: inlineFlanks,
+		words: [['internal', 'external']],
 	},
 	{
 		side: 'leading',
 		flanks: ['Review pending: ', inlineFlanks[1]],
-		originalWord: '',
-		revisedWord: 'pending',
+		base: inlineFlanks,
+		words: [['', 'pending']],
+	},
+	{
+		side: 'leading and trailing',
+		base: ['Review current: ', inlineFlanks[1]],
+		flanks: ['Review revised: ', ' (published reference)'],
+		words: [
+			['current', 'revised'],
+			['internal', 'published'],
+		],
 	},
 ] as const;
 
@@ -511,23 +520,23 @@ it.each(
 	'tracks an inherited $kind link retarget and its $edit.side plain edit ($relink)',
 	async ({ edit, kind, relink }) => {
 		const first = [kind, 'default', 1, 'Reference'] as const;
-		const linked = await linkedStoryFixture(first, undefined, false, inlineFlanks);
+		const linked = await linkedStoryFixture(first, undefined, false, edit.base);
 		const explicit = await linkedStoryFixture(
 			first,
 			[kind, 'default', 2, 'Reference'],
 			false,
-			inlineFlanks,
+			edit.base,
 			edit.flanks,
 		);
 		const [before, after] = relink ? [explicit, linked] : [linked, explicit];
-		const [deletedWord, insertedWord] = relink
-			? [edit.revisedWord, edit.originalWord]
-			: [edit.originalWord, edit.revisedWord];
+		const pairs = edit.words.map(([original, revised]) =>
+			relink ? [revised, original] : [original, revised],
+		);
 		const result = await compareDocuments(before, after, COMPARE_OPTIONS);
 		expect(result.notCompared).not.toContain('headersAndFooters');
 		expect(result.summary).toMatchObject({
-			insertions: 1 + Number(Boolean(insertedWord)),
-			deletions: 1 + Number(Boolean(deletedWord)),
+			insertions: 1 + pairs.filter(([, word]) => word).length,
+			deletions: 1 + pairs.filter(([word]) => word).length,
 		});
 
 		const loaded = await loadDocx(result.bytes);
@@ -536,11 +545,15 @@ it.each(
 		if (paragraph?.type !== 'paragraph') throw new Error('Expected a compared story paragraph');
 		const trackedWords = paragraph.runs
 			.map((run) => [run.text.trim(), run.revision?.kind])
-			.filter(([word]) => word && (word === deletedWord || word === insertedWord));
-		expect(trackedWords).toEqual([
-			...(deletedWord ? [[deletedWord, 'delete']] : []),
-			...(insertedWord ? [[insertedWord, 'insert']] : []),
-		]);
+			.filter(
+				([word]) => word && pairs.some((pair) => pair.some((candidate) => candidate === word)),
+			);
+		expect(trackedWords).toEqual(
+			pairs.flatMap(([deleted, inserted]) => [
+				...(deleted ? [[deleted, 'delete']] : []),
+				...(inserted ? [[inserted, 'insert']] : []),
+			]),
+		);
 
 		for (const [resolve, takeOverride] of [
 			[acceptAllRevisions, !relink],
@@ -552,7 +565,7 @@ it.each(
 			const selected = secondSection?.[slots]?.default?.blocks[0];
 			if (firstParagraph?.type !== 'paragraph' || selected?.type !== 'paragraph')
 				throw new Error('Expected stories retained in first and second sections');
-			const flanks = takeOverride ? edit.flanks : inlineFlanks;
+			const flanks = takeOverride ? edit.flanks : edit.base;
 			expect(selected.runs.map((run) => run.text).join('')).toBe(
 				flanks[0] + 'Reference' + flanks[1],
 			);
@@ -594,6 +607,29 @@ it.each([
 		expect(await actual.file('word/header2.xml')?.async('string')).toBe(expected);
 	},
 );
+
+it('keeps neighbouring two-flank link edits untouched at character granularity', async () => {
+	const first = ['header', 'default', 1, 'Reference'] as const;
+	const { base, flanks } = plainLinkEdits[2];
+	const before = await linkedStoryFixture(first, undefined, false, base);
+	const revised = await linkedStoryFixture(
+		first,
+		['header', 'default', 2, 'Reference'],
+		false,
+		base,
+		flanks,
+	);
+	const result = await compareDocuments(before, revised, {
+		...COMPARE_OPTIONS,
+		granularity: 'character',
+	});
+	expect(result.notCompared).toContain('headersAndFooters');
+	const source = await JSZip.loadAsync(revised);
+	const actual = await JSZip.loadAsync(result.bytes);
+	for (const path of ['word/header2.xml', 'word/_rels/header2.xml.rels']) {
+		expect(await actual.file(path)!.async('string')).toBe(await source.file(path)!.async('string'));
+	}
+});
 
 it('keeps an inherited hyperlink override with extra relationships as revised', async () => {
 	const first = ['header', 'default', 1, 'Reference'] as const;

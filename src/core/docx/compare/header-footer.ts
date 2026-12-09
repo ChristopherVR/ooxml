@@ -149,7 +149,8 @@ export function compareHeadersAndFooters(
 	const linkPair = (a: HeaderFooterContent, b: HeaderFooterContent) => {
 		const before = a.partName ? links.original.get(a.partName) : undefined;
 		const after = b.partName ? links.revised.get(b.partName) : undefined;
-		if (before && after && canCompareLinkNeighbours(before, after)) return [before, after] as const;
+		if (before && after && canCompareLinkNeighbours(before, after, context.granularity))
+			return [before, after] as const;
 		return undefined;
 	};
 	const compareLink = ([before, after]: NonNullable<ReturnType<typeof linkPair>>): Block[] => {

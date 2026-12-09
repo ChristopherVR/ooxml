@@ -82,8 +82,9 @@ When both effective stories are a single paragraph with one plain HTTP(S) hyperl
 tracks changes to its label or destination as a whole field. An unchanged plain text run on either
 side stays outside the revisions. If the destination changes and a plain run on one side is edited,
 the text edit tracks separately when the link label and a plain run on the other side still match.
-Other neighbouring edits keep the override as revised. This does not copy other relationships or
-change the link in earlier sections.
+At word granularity, one replacement on each side also tracks separately when both runs retain
+their surrounding text and spacing. Other neighbouring edits keep the override as revised.
+This does not copy other relationships or change the link in earlier sections.
 If several explicit slots share a plain revised part but used different parts before, the comparison
 makes one independently revisable copy per original story. Slots that shared the same story in both
 inputs stay shared. Conflicting parts that have their own relationships are kept as revised.

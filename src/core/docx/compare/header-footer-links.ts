@@ -5,6 +5,7 @@ import type { DocumentModel, HeaderFooterContent, Paragraph, Revision, TextRun }
 import { elements, getR, named, parseReadOnly, REL_NS, WORD_NS, type XmlElement } from '../xml';
 import type { CompareContext } from './context';
 import { compareStory } from './story';
+import type { CompareGranularity } from './types';
 
 function isLiteralWebLink(href: unknown): href is string {
 	return isWordNavigableHref(href) && /^https?:\/\/.+/i.test(href) && !/["\\\s]/u.test(href);
@@ -32,24 +33,56 @@ interface SimpleHeaderFooterLink {
 	suffix: TextRun | undefined;
 }
 
+const LINK_NEIGHBOUR_TOKENS =
+	/[\p{L}\p{N}\p{M}]+(?:['’-][\p{L}\p{N}\p{M}]+)*|[^\p{L}\p{N}\p{M}]+/gu;
+const SIMPLE_WORD = /^[\p{L}\p{N}\p{M}]+$/u;
+
+function replacesOneAnchoredWord(before: string, after: string): boolean {
+	const a = before.match(LINK_NEIGHBOUR_TOKENS) ?? [];
+	const b = after.match(LINK_NEIGHBOUR_TOKENS) ?? [];
+	const changed = a.findIndex((token, index) => token !== b[index]);
+	return (
+		a.length === b.length &&
+		changed > 0 &&
+		changed < a.length - 1 &&
+		SIMPLE_WORD.test(a[changed]!) &&
+		SIMPLE_WORD.test(b[changed]!) &&
+		a.every((token, index) => index === changed || token === b[index]) &&
+		a.some((token, index) => index !== changed && SIMPLE_WORD.test(token))
+	);
+}
+
 /**
- * Word compares a retargeted link with its unchanged label as a whole field, separate from an
- * independently edited plain run on one side, while the other side stays unchanged.
+ * Word keeps a retargeted hyperlink as an entire field. When both adjoining runs also change,
+ * only admit a whole-word replacement bounded by unchanged context in each run.
  */
 export function canCompareLinkNeighbours(
 	before: SimpleHeaderFooterLink,
 	after: SimpleHeaderFooterLink,
+	granularity: CompareGranularity,
 ): boolean {
-	const samePrefix = before.prefix?.text === after.prefix?.text;
-	const sameSuffix = before.suffix?.text === after.suffix?.text;
+	const leadingBefore = before.prefix?.text;
+	const leadingAfter = after.prefix?.text;
+	const trailingBefore = before.suffix?.text;
+	const trailingAfter = after.suffix?.text;
+	const samePrefix = leadingBefore === leadingAfter;
+	const sameSuffix = trailingBefore === trailingAfter;
 	if (samePrefix && sameSuffix) return true;
-	if (!samePrefix && !sameSuffix) return false;
+	if (
+		!leadingBefore ||
+		!leadingAfter ||
+		!trailingBefore ||
+		!trailingAfter ||
+		before.run.text !== after.run.text ||
+		before.run.link?.href === after.run.link?.href
+	)
+		return false;
 	return (
-		Boolean(
-			before.prefix?.text && after.prefix?.text && before.suffix?.text && after.suffix?.text,
-		) &&
-		before.run.text === after.run.text &&
-		before.run.link?.href !== after.run.link?.href
+		samePrefix ||
+		sameSuffix ||
+		(granularity === 'word' &&
+			replacesOneAnchoredWord(leadingBefore, leadingAfter) &&
+			replacesOneAnchoredWord(trailingBefore, trailingAfter))
 	);
 }
 
