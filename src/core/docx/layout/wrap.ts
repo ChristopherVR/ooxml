@@ -39,6 +39,13 @@ export interface Exclusion {
 	textBoxWrapPadding?: { top: number; bottom: number };
 	/** The transformed wrap contour, with padding applied to the line's occupied interval. */
 	contour?: { vertices: Point[]; left: number; right: number };
+	/**
+	 * The body paragraph a picture is anchored to, when the picture sits at or below that
+	 * paragraph's top: it cannot reach text laid out before its anchor in a consistent layout.
+	 */
+	anchorBlockId?: string;
+	/** Top of that paragraph's frame (`originYPx`) when the picture was placed. */
+	anchorOriginPx?: number;
 }
 
 /** Whether text wraps around a floating object (any wrapping but none, in front or behind). */
@@ -142,6 +149,12 @@ function sameContour(a: Exclusion['contour'], b: Exclusion['contour']): boolean 
 	);
 }
 
+/** A picture positioned from its paragraph that starts at or below that paragraph's top. */
+function belowOwnAnchorTop(float: LayoutFloatBox): boolean {
+	const rel = float.relativeFromV;
+	return (rel === undefined || rel === 'paragraph') && float.yPx >= float.originYPx - 1e-6;
+}
+
 export function floatExclusions(floats: readonly LayoutFloatBox[]): Exclusion[] {
 	return floats
 		.filter((float) => wrapsText(float) && !float.inCell)
@@ -169,6 +182,9 @@ export function wrapExclusions(
 				return {
 					...exclusion,
 					anchorFloatIndex: float.index,
+					...(belowOwnAnchorTop(float)
+						? { anchorBlockId: float.blockId, anchorOriginPx: float.originYPx }
+						: {}),
 					...(float.bottomClamped &&
 						float.yPx + float.heightPx <= page.heightPx + 1e-6 && { bottomClamped: true }),
 					...(textBox && { textBox: true }),
