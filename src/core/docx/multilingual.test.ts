@@ -87,6 +87,21 @@ describe('DOCX multilingual metadata', () => {
 		await expect(loaded.save()).rejects.toThrow('Invalid BCP 47 language tag');
 	});
 
+	it('saves an edit beside a language value no language tag reads as', async () => {
+		// 4237: another producer wrote w:lang w:val="undefined" on 333 runs; every edit was refused.
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${ns}"><w:body><w:p><w:r><w:rPr><w:lang w:val="undefined" w:bidi="undefined"/></w:rPr><w:t>Odd</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`,
+		);
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const paragraph = expectParagraph(loaded.model.blocks[0]);
+		at(paragraph.runs, 0).text = 'Odd text';
+		const xml = await xmlOf(await loaded.save());
+		expect(xml).toContain('Odd text');
+		expect(xml).toContain('<w:lang w:val="undefined" w:bidi="undefined"/>');
+	});
+
 	it('preserves supported language and explicit RTL-off metadata when a formatted run is split', async () => {
 		const { loaded } = await fixture();
 		const paragraph = expectParagraph(loaded.model.blocks[1]);

@@ -1,4 +1,5 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
+import { isValidLanguageTag } from './language';
 import type { RunFormatting } from './run-style-model';
 import type { TextRun } from './model';
 import {
@@ -88,7 +89,7 @@ export function parseDirectRunProperties(
 		['bidi', 'bidiLanguage'],
 	] as const) {
 		const value = getW(language, attribute);
-		if (value !== undefined) result[key] = value;
+		if (value !== undefined && readableLanguage(value)) result[key] = value;
 	}
 	const rtl = onOffElement(properties.get('rtl'));
 	if (rtl !== undefined) result.rtl = rtl;
@@ -96,6 +97,13 @@ export function parseDirectRunProperties(
 	if (style) result.style = style;
 	return result;
 }
+
+/**
+ * A language the model can carry. Another producer's value that is none (`w:val="undefined"`,
+ * 4237) stays in the run's source properties: in the model it made every save of an edit fail
+ * validation.
+ */
+const readableLanguage = (value: string) => value === '' || isValidLanguageTag(value);
 
 /** Shared `w:rPr` -> `RunFormatting` parsing, used for direct runs, docDefaults and style catalogs. */
 export function parseRunProperties(props: XmlElement | undefined): RunFormatting {
@@ -108,7 +116,7 @@ function parseIndexedRunProperties(
 ): RunFormatting {
 	const result: RunFormatting = {};
 	const language = getW(properties.get('lang'), 'val');
-	if (language !== undefined) result.language = language;
+	if (language !== undefined && readableLanguage(language)) result.language = language;
 	const textShadow = parseTextShadow(props);
 	if (textShadow) result.textShadow = textShadow;
 	const textScene = parseTextScene3d(props);
