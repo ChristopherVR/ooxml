@@ -10,9 +10,10 @@
  * so it makes the choices it makes in the full DOM, and the rewritten markup replaces those
  * stretches of the source text. Everything else keeps its source bytes.
  *
- * An edit inside a block content control that stays as it was gives the writer the whole control,
- * and takes back only the changed blocks' own elements when the writer left the rest of it as it
- * was.
+ * An edit inside a block content control that stays as it was gives the writer the whole control.
+ * Only the changed blocks' own elements take the written markup when the writer left the rest of
+ * what it was given (controls, other blocks, markup between blocks, the final section properties)
+ * as the source has it, so a source a serialiser would write otherwise keeps its bytes there.
  *
  * Whatever the writer could do outside those stretches sends the save down the full path: copies,
  * edited block content controls, section or page colour edits, added, removed or moved blocks, a
@@ -60,8 +61,9 @@ export interface BlockRegion {
 	model: readonly [number, number];
 	base: readonly [number, number];
 	/**
-	 * The blocks of a region around block controls that changed: only their own elements take the
-	 * written markup when the writer left the rest of the controls as they were.
+	 * The blocks of the region that changed: only their own elements take the written markup when
+	 * the writer left the rest of the region (block controls around them, unchanged blocks, the
+	 * markup between blocks) as the source has it.
 	 */
 	changed?: readonly number[];
 }
@@ -129,7 +131,7 @@ export function changedBlocks(
 		regions.push({
 			model: [from, to + 1],
 			base: [from, to + 1],
-			...(inside.length < to + 1 - from && { changed: inside }),
+			changed: inside,
 		});
 	}
 	return regions;
@@ -290,8 +292,8 @@ export function spliceBody(
 			.join('') +
 		source.slice(index.innerEnd);
 	const document = parseXml(fragment);
-	// The fragment as the source has it, to tell what the writer changed around controls' blocks.
-	const pristine = regions.some((region) => region.changed) ? parseXml(fragment) : undefined;
+	// The fragment as the source has it, to tell what the writer changed around the changed blocks.
+	const pristine = parseXml(fragment);
 	const before = frame(document);
 	const blocks = regions.flatMap(({ model: [from, to] }) => model.blocks.slice(from, to));
 	// New blocks go after the source blocks of their region, before its end marker.
@@ -320,7 +322,7 @@ export function spliceBody(
 		!sectionBreaksKept(document, blocks, ends)
 	)
 		return undefined;
-	const pieces = pristine && changedPieces(document, pristine, regions, index, marker);
+	const pieces = changedPieces(document, pristine, regions, index, marker);
 	const written = buildXml(document);
 	let xml = '';
 	let cursor = 0;
@@ -330,7 +332,7 @@ export function spliceBody(
 		const close = open < 0 ? -1 : written.indexOf(marker(at, true), open);
 		if (close < 0) return undefined;
 		xml += source.slice(cursor, stretch.start);
-		const own = pieces?.get(at);
+		const own = pieces.get(at);
 		if (own) {
 			// Only the changed blocks' own elements: the rest of their controls keeps its bytes.
 			let inner = stretch.start;
@@ -383,10 +385,10 @@ function stretchText(
 }
 
 /**
- * For each region around block controls whose writer changed nothing but its changed blocks'
- * own elements (the controls, the other blocks and the markup between them as the source has
- * them), markers around those written elements, by stretch. A region the writer changed more of
- * is written whole.
+ * For each region whose writer changed nothing but its changed blocks' own elements (the block
+ * controls around them, the other blocks and the markup between blocks as the source has them),
+ * markers around those written elements, by stretch; none for the final section properties when
+ * they are as the source has them. A stretch the writer changed more of is written whole.
  */
 function changedPieces(
 	document: XmlDocument,
@@ -434,5 +436,10 @@ function changedPieces(
 		writtenAt += model[1] - model[0];
 		sourceAt += base[1] - base[0];
 	});
+	// The final section properties, which the writer reads but this save does not change.
+	const last = regions.length;
+	const [open, close] = [data(marker(last)), data(marker(last, true))];
+	if (stretchText(document, open, close, []) === stretchText(pristine, open, close, []))
+		pieces.set(last, []);
 	return pieces;
 }
