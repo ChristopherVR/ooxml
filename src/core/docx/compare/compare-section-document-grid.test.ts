@@ -11,6 +11,7 @@ type Grid = NonNullable<SectionProperties['documentGrid']>;
 
 const lines: Grid = { type: 'lines', linePitchTwips: twips(468) };
 const spacing: Grid = { type: 'linesAndChars', linePitchTwips: twips(684), charSpace: 40960 };
+const inactiveWithPitch: Grid = { type: 'default', linePitchTwips: twips(360) };
 
 async function documentWithGrid(grid?: Grid) {
 	const zip = await JSZip.loadAsync(await docx(p('Grid control')));
@@ -28,6 +29,7 @@ async function documentWithGrid(grid?: Grid) {
 it.each([
 	[lines, spacing],
 	[spacing, lines],
+	[inactiveWithPitch, lines],
 ])('reopens either selected explicit document-grid setting', async (original, revised) => {
 	const originalBytes = await documentWithGrid(original);
 	const revisedBytes = await documentWithGrid(revised);
@@ -58,13 +60,35 @@ it.each([
 	}
 });
 
-it('still reports an omitted comparison when an absent original grid is not reversible', async () => {
-	const result = await compareDocuments(
-		await documentWithGrid(),
-		await documentWithGrid(lines),
-		COMPARE_OPTIONS,
-	);
-	expect(result.notCompared).toContain('sections');
-	expect(result.model.sections?.[0]?.documentGrid).toEqual(lines);
-	expect(listRevisions(result.model)).toEqual([]);
-});
+it.each([lines, spacing])(
+	'restores no grid when rejecting an added document grid',
+	async (grid) => {
+		const result = await compareDocuments(
+			await documentWithGrid(),
+			await documentWithGrid(grid),
+			COMPARE_OPTIONS,
+		);
+		expect(result.notCompared).not.toContain('sections');
+		expect(listRevisions(result.model)).toEqual([
+			expect.objectContaining({ kind: 'sectionChange' }),
+		]);
+		const zipped = await JSZip.loadAsync(result.bytes);
+		const xml = await zipped.file('word/document.xml')!.async('string');
+		const snapshot = xml.match(/<w:sectPrChange[^>]*>([\s\S]*?)<\/w:sectPrChange>/)?.[1];
+		expect(snapshot).toMatch(/<w:docGrid w:type="default"\s*\/>/u);
+
+		const compared = await loadDocx(result.bytes);
+		const accepted = await loadDocx(await compared.save(acceptAllRevisions(compared.model)));
+		expect(accepted.model.sections?.[0]?.documentGrid).toEqual(grid);
+		const rejectedBytes = await compared.save(rejectAllRevisions(compared.model));
+		const rejected = await loadDocx(rejectedBytes);
+		expect(rejected.model.sections?.[0]?.documentGrid).toBeUndefined();
+		expect(rejected.model.sections?.[0]?.documentLineGrid).toBeUndefined();
+		expect(rejected.model.sections?.[0]?.marginTopTwips).toBe(960);
+		expect(listRevisions(rejected.model)).toEqual([]);
+		const rejectedZip = await JSZip.loadAsync(rejectedBytes);
+		expect(await rejectedZip.file('word/document.xml')!.async('string')).not.toContain(
+			'<w:docGrid',
+		);
+	},
+);

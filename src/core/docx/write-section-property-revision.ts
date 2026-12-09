@@ -51,6 +51,7 @@ const SECTION_DEFAULTS: Record<string, Record<string, string>> = {
 	pgNumType: {},
 	pgBorders: {},
 	paperSrc: {},
+	docGrid: { type: 'default' },
 };
 /** The `w:sectPr` children that hold `keys`. */
 const sectionElementsOf = (keys: string[]) =>
