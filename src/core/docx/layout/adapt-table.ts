@@ -213,11 +213,6 @@ export function adaptTable(
 ): LayoutTable {
 	const fixedGrid = fixedTableGrid(table);
 	const grid = fixedGrid?.map(twipsToPx);
-	// A percentage table width sized the grid for the nominal text column; flow rescales it.
-	const fixedWidthFraction =
-		table.layout === 'fixed' && table.widthPercent !== undefined && fixedGrid !== table.grid
-			? table.widthPercent
-			: undefined;
 	const rowOverrides = table.rows.map((_, index) => table.rowProperties?.[index]?.tableOverrides);
 	const layoutFor = (index: number) => rowOverrides[index]?.layout ?? table.layout;
 	const autofit = table.rows.some((_, index) => layoutFor(index) === 'autofit');
@@ -309,6 +304,17 @@ export function adaptTable(
 			: undefined;
 	};
 	const firstCellLeftMarginPx = legacyCellPadding(0)?.left ?? 0;
+	// A fixed table with a percentage width takes that share of the column it is laid out in, its
+	// authored grid scaled to it (R-pct-fixe-11/-15: a grid of 6000 twips or of the text width, at
+	// 100 % or 80 %, comes out as wide in Word). Legacy Word takes the share of the column plus the
+	// first cell's left and last cell's right margin, so the cells' text spans the share of the
+	// column (M-87: columns 3-4 of a 100 % table 7.4 and 9 pt further right than its grid gives).
+	const fixedWidthFraction =
+		table.layout === 'fixed' && table.widthPercent !== undefined ? table.widthPercent : undefined;
+	const fixedLegacyMarginsPx =
+		fixedWidthFraction !== undefined && profile.generation === 'legacy'
+			? firstCellLeftMarginPx + (legacyCellPadding((firstRow?.length ?? 0) - 1)?.right ?? 0)
+			: undefined;
 	const lastCellRightMarginPx = table.floating
 		? (legacyCellPadding((firstRow?.length ?? 0) - 1)?.right ?? 0)
 		: 0;
@@ -554,6 +560,7 @@ export function adaptTable(
 		id: table.id,
 		...(grid ? { widthPx: grid.reduce((sum, width) => sum + width, 0) } : {}),
 		...(fixedWidthFraction !== undefined ? { fixedWidthFraction } : {}),
+		...(fixedLegacyMarginsPx !== undefined ? { fixedLegacyMarginsPx } : {}),
 		...(effectiveIndentPx ? { indentPx: effectiveIndentPx } : {}),
 		...(alignFirstCellText ? { alignFirstCellText: true } : {}),
 		...(profile.generation === 'legacy'

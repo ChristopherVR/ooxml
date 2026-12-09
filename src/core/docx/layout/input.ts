@@ -521,10 +521,15 @@ export interface LayoutTable {
 	/** Total grid width, for aligning the table in its column. */
 	widthPx?: number;
 	/**
-	 * A fixed table whose percentage `w:tblW` sized a percentage-cell grid for the nominal text
-	 * column: its columns scale to this fraction of the column it is laid out in.
+	 * A fixed table with a percentage `w:tblW`: its columns scale to this fraction of the column it
+	 * is laid out in.
 	 */
 	fixedWidthFraction?: number;
+	/**
+	 * Before compatibility mode 15: the first cell's left and last cell's right margin, added to
+	 * the column before taking `fixedWidthFraction` of it.
+	 */
+	fixedLegacyMarginsPx?: number;
 	/** `w:tblInd`: offset from the column's left edge. */
 	indentPx?: number;
 	/** Legacy left-justified tables align the first cell's text with the authored indent. */
