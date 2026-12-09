@@ -305,13 +305,69 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		expect(spliced['word/document.xml']).toBe(full['word/document.xml']);
 	});
 
-	it('takes the full path when blocks are added or removed', async () => {
+	const fresh = (id: string, text: string): Paragraph => ({ type: 'paragraph', id, runs: [{ text }] });
+	const insertAt =
+		(at: (model: DocumentModel) => number, ...added: Paragraph[]): Edit =>
+		(model) => {
+			const blocks = model.blocks.slice();
+			blocks.splice(at(model), 0, ...added);
+			return { ...model, blocks };
+		};
+	const removeAt =
+		(at: (model: DocumentModel) => number, count = 1): Edit =>
+		(model) => {
+			const blocks = model.blocks.slice();
+			blocks.splice(at(model), count);
+			return { ...model, blocks };
+		};
+	const ADDED_OR_REMOVED: Record<string, Edit> = {
+		'removes the last paragraph': removeAt((model) => model.blocks.length - 1),
+		'removes the first paragraph': removeAt(() => 0),
+		'removes the table': removeAt((model) => model.blocks.findIndex((b) => b.type === 'table')),
+		'removes two paragraphs inside a spanning comment': removeAt(
+			(model) => findBlock(model, 'Inside the comment'),
+			2,
+		),
+		'splits a paragraph (Enter)': (model) =>
+			insertAt((m) => findBlock(m, 'Title text') + 1, fresh('p-new', 'second half'))(
+				typeInto('Title text', '')(model),
+			),
+		'adds a paragraph at the start': insertAt(() => 0, fresh('p-new', 'First')),
+		'adds paragraphs at the end': insertAt(
+			(model) => model.blocks.length,
+			fresh('p-new', 'Last one'),
+			fresh('p-new2', 'Last two'),
+		),
+		'adds a paragraph after the table': insertAt(
+			(model) => model.blocks.findIndex((b) => b.type === 'table') + 1,
+			fresh('p-new', 'Below the table'),
+		),
+		'adds a paragraph and types far away': (model) =>
+			insertAt(() => 1, fresh('p-new', 'Second'))(typeInto('Last paragraph')(model)),
+	};
+	for (const [name, edit] of Object.entries(ADDED_OR_REMOVED))
+		it(`${name}: splices it as a full save does, keeping the other blocks as they were`, async () => {
+			// Enter or Backspace across paragraphs sent every save down the full path, which
+			// reserialised all of document.xml.
+			const before = bodySplicing.spliced;
+			const { spliced, full } = await bothWays(await fixture(), [edit]);
+			expect(bodySplicing.spliced).toBe(before + 1);
+			expect(canonical(spliced['word/document.xml']!)).toBe(canonical(full['word/document.xml']!));
+			for (const part of Object.keys(full))
+				if (part !== 'word/document.xml') expect(spliced[part], part).toBe(full[part]);
+		});
+
+	it('splices a block moved within the stretch it rewrites, as a full save does', async () => {
 		const before = bodySplicing.spliced;
 		const { spliced, full } = await bothWays(await fixture(), [
-			(model) => ({ ...model, blocks: model.blocks.slice(0, -1) }),
+			(model) => {
+				const blocks = model.blocks.slice(1);
+				blocks.splice(4, 0, model.blocks[0]!);
+				return { ...model, blocks: blocks.slice(0, -1) };
+			},
 		]);
-		expect(bodySplicing.spliced).toBe(before);
-		expect(spliced['word/document.xml']).toBe(full['word/document.xml']);
+		expect(bodySplicing.spliced).toBe(before + 1);
+		expect(canonical(spliced['word/document.xml']!)).toBe(canonical(full['word/document.xml']!));
 	});
 
 	it('gives back the ids and drawing ids an abandoned attempt took', () => {
