@@ -358,6 +358,8 @@ export interface LayoutParagraph {
 	emptyLineFont?: import('./measure').LayoutFontSpec;
 	/** The paragraph mark font for a last line that holds only the spaces or tabs after the text. */
 	blankLastLineFont?: import('./measure').LayoutFontSpec;
+	/** The paragraph mark's `w14:shadow`, which makes a line it supplies taller (2159). */
+	emptyLineShadow?: LayoutRun['textShadow'];
 	/** Font of the trailing space Word writes for the paragraph mark in PDF. */
 	paragraphMarkFont?: import('./measure').LayoutFontSpec;
 	/** The final line carries only a table cell mark, which can be excluded from row height. */
