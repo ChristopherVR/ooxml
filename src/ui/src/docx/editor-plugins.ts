@@ -39,6 +39,7 @@ import { browserClickCountPlugin } from './click-count';
 import { keyboardCaretPlugin } from './keyboard-caret';
 import { bookmarkAnchorsPlugin } from './bookmark-anchors';
 import { bookmarkMarksPlugin } from './bookmark-marks-view';
+import { forcedTrackingPlugin } from './forced-tracking';
 
 /** Word's paste: its HTML read as Word means it, Paste Options after it, Paste Special. */
 function pastePlugins(host: BodyPluginHost): Plugin[] {
@@ -62,6 +63,8 @@ export interface BodyPluginHost {
 	/** Object URL of a picture bullet's image part, when its bytes are loaded. */
 	pictureUrl?(partName: string, contentType: string): string | undefined;
 	reviewAuthor(): string;
+	/** `customization.forceTrackChanges`: recording stays on (see `forced-tracking.ts`). */
+	forceTrackChanges?(): boolean;
 	highlightEditableRegions?(): boolean;
 	/** Whether each field is one unit whose result cannot be edited. */
 	atomicFields?(): boolean;
@@ -135,9 +138,13 @@ export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 			() => host.reviewDisplayMode(),
 			(partName, contentType) => host.pictureUrl?.(partName, contentType),
 		),
+		forcedTrackingPlugin(() => host.forceTrackChanges?.() ?? false),
 		trackChangesPlugin(
 			() => host.reviewAuthor(),
-			() => Boolean(host.model().trackChanges) || forcesTrackChanges(host.model().protection),
+			() =>
+				Boolean(host.model().trackChanges) ||
+				forcesTrackChanges(host.model().protection) ||
+				(host.forceTrackChanges?.() ?? false),
 			host.revisionIds,
 		),
 		// After tracked changes, which redo a deletion as a revision that keeps the text.

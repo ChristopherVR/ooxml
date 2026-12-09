@@ -11,6 +11,7 @@ import {
 	type WordRegionContext,
 } from './customization';
 import { applyViewOptions } from './view-options';
+import { enforceTracking } from './forced-tracking';
 
 /** Replaces the customisation (an equal object identity is a no-op) and re-applies it. */
 export function setWordCustomization(core: EditorCore, value: WordCustomization | null): void {
@@ -24,6 +25,10 @@ export function setWordCustomization(core: EditorCore, value: WordCustomization 
 	});
 	applyViewOptions(core);
 	core.shell.chrome?.applyCustomization();
+	if (viewOptions.customization.forceTrackChanges && core.view) {
+		enforceTracking(core.view);
+		core.refreshControls();
+	}
 }
 
 /** The context of a host region of `<docx-editor>` (a File tab page). */

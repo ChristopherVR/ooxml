@@ -3,6 +3,7 @@ import { EditorState, NodeSelection, Plugin } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import type { EditorCore } from './editor-core';
 import { modelToDoc, docToModel } from './model-adapter';
+import { withForcedTracking } from './forced-tracking';
 import { schema } from './schema';
 import { registerCellMarkResolver, registerTableRevisionResolver } from './review-table-properties';
 import { bodyPlugins } from './editor-plugins';
@@ -21,6 +22,8 @@ export function renderDocument(core: EditorCore): void {
 	paper.replaceChildren();
 	core.pages.refreshPageStyles();
 	const yjs = core.collab.yjs?.state(schema, { selectionVisible });
+	if (!yjs && core.viewOptions.customization.forceTrackChanges)
+		core.model = withForcedTracking(core.model);
 	const state =
 		(!yjs && core.detachedState) ||
 		EditorState.create({
@@ -30,6 +33,7 @@ export function renderDocument(core: EditorCore): void {
 				autoCorrectOptions: () => core.viewOptions.proofing,
 				pictureUrl: (partName, contentType) => core.imageMedia.urlFor(partName, contentType),
 				reviewAuthor: () => core.reviewAuthor,
+				forceTrackChanges: () => core.viewOptions.customization.forceTrackChanges,
 				highlightEditableRegions: () => core.highlightEditableRegions,
 				atomicFields: () => core.atomicFields,
 				fieldSelect: (field) => emit(core.element, 'field-select', field),

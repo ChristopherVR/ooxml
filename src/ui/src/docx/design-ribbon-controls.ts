@@ -31,7 +31,8 @@ export function canEditDesign(core: EditorCore): boolean {
 		!core.loading &&
 		core.view?.editable &&
 		core.host.canEditOutsideBody() &&
-		!core.model.protection?.enforced,
+		!core.model.protection?.enforced &&
+		!core.viewOptions.customization.forceTrackChanges,
 	);
 }
 

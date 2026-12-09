@@ -100,6 +100,13 @@ export type WordCustomization = EditorCustomization<
 	readonly headerFooterCues?: boolean | undefined;
 	/** Who may accept and who may reject tracked changes (`any`, `own` or `none` each). */
 	readonly revisions?: WordRevisionPolicy | null | undefined;
+	/**
+	 * Keeps Track Changes on, as Word's tracked-changes protection does, while changes can still be
+	 * accepted and rejected: the document opens with Track Changes and formatting tracking on,
+	 * nothing turns them off, and commands whose effect is not tracked (Design, style authoring)
+	 * are unavailable.
+	 */
+	readonly forceTrackChanges?: boolean | undefined;
 };
 
 /** Whether `rule` lets `currentAuthor` act on a comment written by `commentAuthor`. */
@@ -141,6 +148,8 @@ export interface ResolvedWordCustomization {
 	readonly headerFooterCues: boolean;
 	/** `customization.revisions` with its defaults (`any`). */
 	readonly revisions: ResolvedWordRevisionPolicy;
+	/** `customization.forceTrackChanges`. */
+	readonly forceTrackChanges: boolean;
 }
 
 /** Resolves a host customisation (none: everything on, nothing added). */
@@ -173,6 +182,7 @@ export function resolveWordCustomization(
 		},
 		headerFooterCues: customization?.headerFooterCues === true,
 		revisions: resolveRevisionPolicy(customization?.revisions),
+		forceTrackChanges: customization?.forceTrackChanges === true,
 	};
 }
 
