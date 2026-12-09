@@ -110,6 +110,26 @@ describe('TEXTBEFORE and TEXTAFTER optional arguments', () => {
 	});
 });
 
+describe('TEXTBEFORE and TEXTAFTER delimiter length limits', () => {
+	it.each([
+		['"a","long"', E.NA, E.NA],
+		['"a","long",,0,1,"miss"', 'miss', 'miss'],
+		['"a","long",1', E.VALUE, E.VALUE],
+		['"ab","long",-1,0,1,"miss"', E.VALUE, E.VALUE],
+		['"abcd","cd",3,0,0,"miss"', 'miss', 'miss'],
+		['"abcd","cd",-4,0,1,"miss"', E.VALUE, E.VALUE],
+		['"ab","ab",2,0,1,"miss"', E.VALUE, E.VALUE],
+		['"ab",{"abc","de"},1,0,1,"miss"', 'ab', ''],
+		['"ab",{"de","abc"},-2,0,1,"miss"', E.VALUE, E.VALUE],
+		['"ab",{"abc","b"},-1,0,0,"miss"', 'a', ''],
+		['"\u{1F642}","ab",1,0,0,"miss"', 'miss', 'miss'],
+		['"\u{1F642}","abc",1,0,0,"miss"', E.VALUE, E.VALUE],
+	])('matches Excel 16 for (%s)', (args, before, after) => {
+		expect(calc(`TEXTBEFORE(${args})`)).toEqual(before);
+		expect(calc(`TEXTAFTER(${args})`)).toEqual(after);
+	});
+});
+
 describe('TEXTBEFORE, TEXTAFTER and TEXTSPLIT delimiter offsets', () => {
 	it.each([
 		['TEXTBEFORE("İaBc","b",1,1)', 'İa'],

@@ -141,9 +141,12 @@ Excel options, interactions or visual details in that area are implemented.
    confirm that negative occurrences in `TEXTBEFORE` and `TEXTAFTER` scan from
    the right and skip overlaps in that direction. These functions round occurrences down,
    require the match flags to be 0 or 1 after truncation, and distinguish an omitted slot
-   from a blank worksheet cell. An empty delimiter, including one in a delimiter array,
-   takes precedence over the input-length limit. Fallback values return as text unless
-   they are errors. In insensitive delimiter searches, dotted capital I matches plain
+   from a blank worksheet cell. For nonempty delimiters, an explicit positive or negative
+   occurrence beyond the possible starting positions of the shortest delimiter returns
+   `#VALUE!`. If no delimiter is short enough to fit, an omitted occurrence returns the
+   fallback or `#N/A` even with end matching enabled. An empty delimiter, including one in
+   a delimiter array, takes precedence over the input-length limit. Fallback values return as
+   text unless they are errors. In insensitive delimiter searches, dotted capital I matches plain
    I or i without adding a combining dot or moving source positions. Native Excel 16
    also folds capital Greek sigma according to the following character, so a standalone
    capital sigma delimiter matches final sigma rather than medial sigma. Other Unicode

@@ -99,15 +99,21 @@ function textAround(args: Value[], ctx: CallContext, before: boolean): Value {
 		fail(ERR.VALUE);
 
 	const fromEnd = instance < 0;
-	if (delimiters.length === 0 || delimiters.includes('')) {
+	let shortestDelimiter = Infinity;
+	for (const delimiter of delimiters)
+		shortestDelimiter = Math.min(shortestDelimiter, delimiter.length);
+	if (delimiters.length === 0 || shortestDelimiter === 0) {
 		return before === fromEnd ? text : '';
 	}
-	if (!defaultInstance && Math.abs(instance) > text.length) fail(ERR.VALUE);
+	const possibleStarts = text.length - shortestDelimiter + 1;
+	const requested = Math.abs(instance);
+	if (!defaultInstance && requested > possibleStarts) fail(ERR.VALUE);
 
-	const found = occurrences(text, delimiters, matchMode === 1, { fromEnd });
-	if (matchEnd === 1 && text !== '')
+	const found =
+		possibleStarts > 0 ? occurrences(text, delimiters, matchMode === 1, { fromEnd }) : [];
+	if (matchEnd === 1 && possibleStarts > 0)
 		found.push({ at: fromEnd ? 0 : text.length, length: 0, row: false });
-	const hit = found[Math.abs(instance) - 1];
+	const hit = found[requested - 1];
 	if (!hit) return ctx.isArgumentOmitted(5) ? ERR.NA : str(args[5]);
 	return before ? text.slice(0, hit.at) : text.slice(hit.at + hit.length);
 }
