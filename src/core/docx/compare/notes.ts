@@ -183,13 +183,13 @@ function plainBodyRows(blocks: Block[]) {
 
 function bracketedAnchors(rows: PlainBodyRow[], stable: ReadonlySet<string>) {
 	const boundaries: string[] = [];
-	const gaps: (OrdinaryAnchor | undefined)[] = [];
+	const gaps: OrdinaryAnchor[][] = [];
 	let pending: OrdinaryAnchor[] = [];
 	for (const row of rows) {
 		if (row.kind === 'note') {
 			pending.push(row.anchor);
 		} else if (stable.has(row.text)) {
-			if (boundaries.length) gaps.push(pending.length === 1 ? pending[0] : undefined);
+			if (boundaries.length) gaps.push(pending);
 			boundaries.push(row.text);
 			pending = [];
 		}
@@ -210,7 +210,13 @@ function shiftedAnchorPairs(original: Block[], revised: Block[]): Array<[Ref, Re
 	const after = bracketedAnchors(to.rows, stable);
 	if (before.boundaries.some((text, index) => text !== after.boundaries[index])) return [];
 	const match = uniqueFlankMatcher(from.notes, to.notes);
-	return before.gaps.flatMap((anchor, index) => match(anchor, after.gaps[index]));
+	return before.gaps.flatMap((anchors, index) => {
+		const counterparts = after.gaps[index];
+		if (anchors.length !== counterparts?.length) return [];
+		// Pair the entire gap in order only when every reference has its own unique flank.
+		const pairs = anchors.flatMap((anchor, offset) => match(anchor, counterparts[offset]));
+		return pairs.length === anchors.length ? pairs : [];
+	});
 }
 
 /** An edited paragraph can keep its single note when a whole, unique flank stays anchored. */

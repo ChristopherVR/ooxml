@@ -269,13 +269,15 @@ async function addBodyParagraphs(bytes: Uint8Array, ...gaps: string[][]) {
 }
 
 it.each([
-	[false, false],
-	[true, false],
-	[false, true],
-	[true, true],
+	[false, false, false],
+	[true, false, false],
+	[false, true, false],
+	[true, true, false],
+	[false, true, true],
+	[true, true, true],
 ] as const)(
-	'keeps notes on edited paragraphs shifted by structural changes (reverse: %s, equal counts: %s)',
-	async (reverse, sameCount) => {
+	'keeps notes on edited paragraphs shifted by structural changes (reverse: %s, equal counts: %s, shared passage: %s)',
+	async (reverse, sameCount, sameGap) => {
 		const base = await addBodyParagraphs(
 			await fixture(
 				[
@@ -288,9 +290,13 @@ it.each([
 				['endnote', 4, 'Old appendix', 'Independent laboratory tests', ' confirm the findings.'],
 			),
 			['Project overview.'],
-			['Interim assessment.'],
+			sameGap ? [] : ['Interim assessment.'],
 			sameCount
-				? ['Omitted context from the draft.', 'Signed conclusion.']
+				? [
+						...(sameGap ? ['Interim assessment.'] : []),
+						'Omitted context from the draft.',
+						'Signed conclusion.',
+					]
 				: ['Signed conclusion.'],
 		);
 		const edited = await addBodyParagraphs(
@@ -305,8 +311,10 @@ it.each([
 				['endnote', 8, 'New appendix', 'Independent laboratory tests', ' validate fresh samples.'],
 			),
 			['Project overview.', 'Background for current readers.'],
-			['Interim assessment.'],
-			sameCount ? ['Signed conclusion.'] : ['Additional closing context.', 'Signed conclusion.'],
+			sameGap ? [] : ['Interim assessment.'],
+			sameCount
+				? [...(sameGap ? ['Interim assessment.'] : []), 'Signed conclusion.']
+				: ['Additional closing context.', 'Signed conclusion.'],
 		);
 		const result = await compareDocuments(
 			reverse ? edited : base,
@@ -333,6 +341,31 @@ it.each([
 		}
 	},
 );
+
+it('does not guess a partial match when another shifted note in the same passage has no stable flank', async () => {
+	const base = await addBodyParagraphs(
+		await fixture(
+			['footnote', 3, 'Old citation', 'The survey needs', ' a published field report.'],
+			['endnote', 4, 'Old appendix', 'Independent laboratory tests', ' confirm the findings.'],
+		),
+		['Project overview.'],
+		[],
+		['Signed conclusion.'],
+	);
+	const edited = await addBodyParagraphs(
+		await fixture(
+			['footnote', 9, 'New citation', 'Our reviewers consulted', ' a published field report.'],
+			['endnote', 8, 'New appendix', 'Sampling in May', ' yielded new observations.'],
+		),
+		['Project overview.', 'Background for current readers.'],
+		[],
+		['Signed conclusion.'],
+	);
+	const result = await compareDocuments(base, edited, COMPARE_OPTIONS);
+	const zip = await JSZip.loadAsync(result.bytes);
+	const body = await zip.file('word/document.xml')!.async('string');
+	expect(body.match(/<w:(?:footnote|endnote)Reference\b/g)).toHaveLength(4);
+});
 
 it.each([false, true])(
 	'does not pair shifted note references across a stable paragraph boundary (equal counts: %s)',
