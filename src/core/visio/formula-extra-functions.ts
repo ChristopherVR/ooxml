@@ -153,6 +153,24 @@ export function visioDateValue(value: VisioFormulaValue | string): VisioFormulaV
 	return { value: serial, unit: 'time' };
 }
 
+/**
+ * WEEKDAY uses the whole OLE day: 1899-12-30 was Saturday.
+ * https://learn.microsoft.com/en-us/office/client-developer/visio/weekday-function-visioshapesheet
+ */
+export function visioWeekday(value: VisioFormulaValue | string): VisioFormulaValue {
+	const date = typeof value === 'string' ? visioDateValue(value) : value;
+	if (date.unit !== 'scalar' && date.unit !== 'time')
+		return formulaFailure('unsupported', 'WEEKDAY requires a date serial');
+	if (date.value < 0 && date.unit === 'time')
+		return formulaFailure('unsupported', 'WEEKDAY with a negative date value');
+	if (date.value < 0 || date.value > 0xffff_ffff)
+		return formulaFailure('value', 'WEEKDAY date serial is out of range');
+	const day = Math.trunc(date.value);
+	if (day > 2_958_465)
+		return formulaFailure('unsupported', 'WEEKDAY beyond the canonical VSDX date range');
+	return { value: ((day + 5) % 7) + 1, unit: 'scalar' };
+}
+
 function timeComponent(value: VisioFormulaValue): number {
 	if (value.unit !== 'scalar') return formulaFailure('unit', 'TIME requires plain numbers');
 	// Visio truncates to a signed 32-bit integer and keeps only its low 16 bits.

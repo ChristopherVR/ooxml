@@ -34,6 +34,7 @@ export const supported = new Set([
 	'DATEVALUE',
 	'TIME',
 	'TIMEVALUE',
+	'WEEKDAY',
 	...dateTimePartFunctions,
 	'ANGLETOLOC',
 	'LOCTOPAR',

@@ -151,6 +151,52 @@ describe('bounded native DATEVALUE', () => {
 	});
 });
 
+describe('bounded native WEEKDAY', () => {
+	it.each([
+		['WEEKDAY(0.999999)', 6],
+		['WEEKDAY(1.999999)', 7],
+		['WEEKDAY(2.999999)', 1],
+		['WEEKDAY(3)', 2],
+		['WEEKDAY(4)', 3],
+		['WEEKDAY(5)', 4],
+		['WEEKDAY(6)', 5],
+		['WEEKDAY(35880.6337)', 4],
+		['WEEKDAY(2958465.999999)', 5],
+		['WEEKDAY(1,)', 7],
+		['WEEKDAY(DATE(2000,2,29))', 2],
+		['WEEKDAY(DATE(2020,2,29)+TIME(14,30,0))', 6],
+		['WEEKDAY("1999-05-30")', 7],
+		['WEEKDAY("2000-02-"&29)', 2],
+		['WEEKDAY("2026-12-09 23:59:59")', 3],
+		['WEEKDAY("8900-01-01 23:59:59")', 5],
+	] as const)('%s returns a Monday-based weekday without rounding the day', (formula, expected) => {
+		expect(run(formula)).toEqual({ value: expected, unit: 'scalar' });
+		expect(analyzeVisioFormula(formula).unsupportedFunctions).toEqual([]);
+	});
+
+	it.each(['-0.25', '-1', '4294967295.1', '4294967296', '""', '"2020-02-30"', '"8900-01-02"'])(
+		'keeps a native value error available to IFERROR (%s)',
+		(arg) => {
+			expect(number('IFERROR(WEEKDAY(' + arg + '),77)')).toBe(77);
+		},
+	);
+
+	it.each([
+		'"02/03/2004"',
+		'"1800-12-29"',
+		'DATE(1800,1,1)',
+		'1 in',
+		'1 deg',
+		'1,1033',
+		'2958466',
+		'4294967295',
+	])('does not guess a weekday or trigger IFERROR outside the verified scope (%s)', (arg) => {
+		expect(() => run('IFERROR(WEEKDAY(' + arg + '),77)')).toThrow(
+			expect.objectContaining({ code: 'unsupported' }),
+		);
+	});
+});
+
 describe('numeric Gregorian date components', () => {
 	// Native Visio 16 ShapeSheet cells, recorded with record-visio-formula-functions.ps1.
 	it.each([

@@ -293,6 +293,27 @@ describe('numeric formula cache transactions', () => {
 		expect(restore.get(day)).toBe('25');
 	});
 
+	it('refreshes transitive weekday and schedule values when a shape is resized', async () => {
+		const weekday = 'WEEKDAY(36582.75+Width/(1 in))';
+		const date = 'WEEKDAY(DATEVALUE(36582.75+Width/(1 in)))';
+		const pick = 'IF(User.Day>2,25,15)';
+		const original = await source(
+			'',
+			user('Day', 2, weekday) + user('Date', 2, date) + user('Schedule', 15, pick),
+		);
+		const resized = await editVsdx(original, [resize]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		const changed = (await caches(resized.bytes)).formulas;
+		expect(changed.get(weekday)).toBe('5');
+		expect(changed.get(date)).toBe('5');
+		expect(changed.get(pick)).toBe('25');
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const originals = (await caches(restored.bytes)).formulas;
+		expect(originals.get(weekday)).toBe('2');
+		expect(originals.get(date)).toBe('2');
+		expect(originals.get(pick)).toBe('15');
+	});
+
 	it('refreshes ShapeSheet clock fields when the shape is resized', async () => {
 		const fields = [
 			['Hour', 6, 12, 'HOUR(36526+Width/12 in)'],

@@ -26,6 +26,7 @@ import {
 	visioDateValue,
 	visioTimeSerial,
 	visioTimeValue,
+	visioWeekday,
 } from './formula-extra-functions';
 import { mathFormulaFunctions, evaluateMathFormulaFunction } from './formula-math-functions';
 import { formulaFailure, formulaLimit, parseVisioFormula, VisioFormulaError } from './formula';
@@ -173,14 +174,15 @@ export function evaluateVisioFormula(
 				return formulaFailure('unsupported', 'TIME with text arguments');
 			return visioTimeSerial({ hour: arg(0), minute: arg(1), second: arg(2) });
 		}
-		if (name === 'DATEVALUE' || name === 'TIMEVALUE') {
+		if (name === 'DATEVALUE' || name === 'TIMEVALUE' || name === 'WEEKDAY') {
 			arity(1, 2);
 			const locale = node.args[1];
 			if (locale && (name === 'TIMEVALUE' || locale.kind !== 'string' || !locale.omitted))
 				return formulaFailure('unsupported', name + ' with a locale argument');
 			const first = node.args[0]!;
 			const date = isFormulaTextValue(first) ? evaluateFormulaText(first, textContext, 1) : arg(0);
-			return name === 'DATEVALUE' ? visioDateValue(date) : visioTimeValue(date);
+			if (name === 'DATEVALUE') return visioDateValue(date);
+			return name === 'WEEKDAY' ? visioWeekday(date) : visioTimeValue(date);
 		}
 		if (name === 'SHEETREF' || name === 'LOCTOPAR')
 			return formulaFailure('unsupported', `${name} does not return a number`);

@@ -1,5 +1,20 @@
 # Visio capability ledger
 
+## Bounded ShapeSheet WEEKDAY
+
+`WEEKDAY` returns Monday as 1 through Sunday as 7. It discards the fractional
+day without rounding, including times near midnight. It accepts plain serials
+through the canonical VSDX date range (1899-12-30 through 9999-12-31) and
+supported date/time values or year-first calendar text. A negative plain
+serial or a plain serial above 4,294,967,295 returns `#VALUE!`. Resizing a shape
+refreshes dependent weekday and schedule caches without replacing formulas.
+
+Explicit locales, dimensional coercions, negative typed dates and large
+noncanonical dates within the numeric range remain unsupported. Text uses
+the same bounded year-first parsing as `DATEVALUE`.
+
+See [Visio WEEKDAY](https://learn.microsoft.com/en-us/office/client-developer/visio/weekday-function-visioshapesheet).
+
 ## Bounded ShapeSheet DATEVALUE
 
 `DATEVALUE` removes the time from nonnegative date serials and date or time
