@@ -72,6 +72,28 @@ ribbon tab; unlike `showToolbar`, this hides individual pieces rather than the w
 `'record'` hides both the quick-access Record control and the Record ribbon tab, since they surface
 the same feature.
 
+## Host-managed audience windows {#host-managed-audience}
+
+Presenter View normally shares the deck through IndexedDB and syncs over BroadcastChannel.
+A host embedding the vanilla viewer in an opaque-origin sandbox can keep the sandbox in place
+and provide the `presenterSession` transport instead. The browser must permit the user to open
+a popup; this option does not change iframe sandbox flags.
+
+Provide the relevant hooks on the presenter and audience viewers:
+
+| Hook                          | What it does                                                                                              |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `audienceUrl(sessionId)`      | Returns the trusted HTTP(S) audience page. The viewer adds its normal session fragment.                   |
+| `storeDeck(sessionId, bytes)` | Publishes the current deck to that authenticated audience session before navigation.                      |
+| `loadDeck(sessionId)`         | Retrieves the deck in the audience viewer when it was created without a `source`.                         |
+| `createChannel()`             | Opens the host’s snapshot transport. It implements `postMessage`, message event subscription and `close`. |
+| `clearDeck(sessionId)`        | Removes the host’s temporary bytes. Make it idempotent, and expire abandoned sessions.                    |
+
+The handoff contains the full presentation, including notes. Only route it to audience windows
+your application trusts. Authenticate the transport and verify peers and session IDs. The URL
+nonce identifies a session but does not grant access. Omitting these hooks retains the default
+same-origin storage and channel.
+
 ## UI customization {#ui-customization}
 
 | Option          | Type                  | Default | Description                                                                                                                                                                                                                                                                                                                                      |

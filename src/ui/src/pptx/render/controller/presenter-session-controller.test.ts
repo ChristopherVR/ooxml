@@ -74,6 +74,78 @@ describe('createPresenterSessionController', () => {
 		presenter.dispose();
 	});
 
+	it('uses an explicit audience route after a successful handoff', async () => {
+		const { win, popup, open } = fakeWindow();
+		const storeDeck = vi.fn(async () => undefined);
+		const audienceUrl = vi.fn(() => 'https://audience.example.test/slides?display=only#discard');
+		const presenter = createPresenterSessionController({
+			window: win,
+			audienceUrl,
+			createChannel: createBus(),
+			getSource: () => new Uint8Array([9]),
+			storeDeck,
+		});
+		expect(presenter.openAudience()).toBe(true);
+		expect(open).toHaveBeenCalledWith('about:blank', expect.any(String), expect.any(String));
+		const { sessionId } = presenter.getSnapshot();
+		await vi.waitFor(() => expect(popup.location.replace).toHaveBeenCalled());
+		expect(audienceUrl).toHaveBeenCalledWith(sessionId);
+		expect(storeDeck).toHaveBeenCalledWith(sessionId, new Uint8Array([9]));
+		expect(popup.location.replace).toHaveBeenCalledWith(
+			`https://audience.example.test/slides?display=only#pptx-audience&nonce=${sessionId}`,
+		);
+		presenter.dispose();
+	});
+
+	it('rejects a non-web audience route before handing off bytes', async () => {
+		const { win, popup } = fakeWindow();
+		const getSource = vi.fn(() => new Uint8Array([9]));
+		const storeDeck = vi.fn(async () => undefined);
+		const presenter = createPresenterSessionController({
+			window: win,
+			audienceUrl: () => 'data:,not-a-web-route',
+			createChannel: createBus(),
+			getSource,
+			storeDeck,
+		});
+		expect(presenter.openAudience()).toBe(true);
+		await vi.waitFor(() => expect(popup.close).toHaveBeenCalled());
+		expect(getSource).not.toHaveBeenCalled();
+		expect(storeDeck).not.toHaveBeenCalled();
+		expect(popup.location.replace).not.toHaveBeenCalled();
+		expect(presenter.getSnapshot().audienceOpen).toBe(false);
+		presenter.dispose();
+	});
+
+	it('clears a host deck that finishes storing after an audience session is closed', async () => {
+		const { win, popup } = fakeWindow();
+		let finishStore!: () => void;
+		const storeDeck = vi.fn(
+			() =>
+				new Promise<void>((resolve) => {
+					finishStore = resolve;
+				}),
+		);
+		const clearDeck = vi.fn(async () => undefined);
+		const presenter = createPresenterSessionController({
+			window: win,
+			createChannel: createBus(),
+			getSource: () => new Uint8Array([9]),
+			storeDeck,
+			clearDeck,
+		});
+		expect(presenter.openAudience()).toBe(true);
+		const { sessionId } = presenter.getSnapshot();
+		await vi.waitFor(() => expect(storeDeck).toHaveBeenCalledTimes(1));
+		presenter.closeAudience();
+		expect(clearDeck).toHaveBeenCalledTimes(1);
+		finishStore();
+		await vi.waitFor(() => expect(clearDeck).toHaveBeenCalledTimes(2));
+		expect(clearDeck).toHaveBeenLastCalledWith(sessionId);
+		expect(popup.location.replace).not.toHaveBeenCalled();
+		presenter.dispose();
+	});
+
 	it('navigates without a deck and reports a blocked popup', async () => {
 		const { win, popup, open } = fakeWindow();
 		const presenter = createPresenterSessionController({

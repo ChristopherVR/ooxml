@@ -11,6 +11,7 @@ import type {
 	CollaborationTransport,
 	ConnectionStatus,
 	PowerPointViewerAPI,
+	PresenterSessionControllerDeps,
 	RulerUnit,
 	ThemeCatalogEntry,
 	ToolbarActionId,
@@ -145,6 +146,14 @@ export interface PptxViewerCallbacks {
 	onOpenFile?: () => void;
 }
 
+/** Optional host transport for audience windows that cannot share the presenter’s browser storage. */
+export type PptxPresenterSessionOptions = Pick<
+	PresenterSessionControllerDeps,
+	'audienceUrl' | 'createChannel' | 'storeDeck' | 'clearDeck'
+> & {
+	/** Retrieve the bytes for the audience session when no source was supplied to its viewer. */
+	loadDeck?(sessionId: string): Promise<ArrayBuffer | Uint8Array | null>;
+};
 export interface PptxViewerOptions extends PptxViewerCallbacks, ViewportFitOptions {
 	/**
 	 * The presentation to open: raw `.pptx` bytes (ArrayBuffer / Uint8Array),
@@ -152,6 +161,8 @@ export interface PptxViewerOptions extends PptxViewerCallbacks, ViewportFitOptio
 	 * `loadFile` / `loadUrl` later.
 	 */
 	source?: PptxViewerSource;
+	/** Uses browser storage and BroadcastChannel when omitted. Set on both host viewer instances. */
+	presenterSession?: PptxPresenterSessionOptions;
 	/**
 	 * Licensed fonts supplied by the host application: font bytes (`{ family, data, bold?,
 	 * italic? }`), URL sources (`{ family, src }`) or `FontFace`s. Added to the page before a deck

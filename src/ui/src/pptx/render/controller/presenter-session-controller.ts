@@ -77,6 +77,8 @@ export interface PresenterSessionControllerDeps {
 	onAudienceClosed?(): void;
 	/** The first snapshot's slide; defaults to 0. */
 	initialSlideIndex?: number;
+	/** An HTTP(S) route owned by the host. The controller appends the audience session fragment. */
+	audienceUrl?(sessionId: string): string | URL;
 	createChannel?(): PresenterSessionChannel | null;
 	storeDeck?(sessionId: string, bytes: DeckBytes): Promise<void>;
 	clearDeck?(sessionId: string): Promise<void>;
@@ -130,6 +132,13 @@ export function createPresenterSessionController(
 	const storeDeck = deps.storeDeck ?? storePresentationDeck;
 	const clearDeck = deps.clearDeck ?? clearPresentationDeck;
 	const pollMs = deps.pollMs ?? 1000;
+	const clearSessionDeck = (sessionId: string): void => {
+		try {
+			void clearDeck(sessionId).catch(() => undefined);
+		} catch {
+			// Host cleanup is best-effort and must not prevent closing the window.
+		}
+	};
 	const store = createControllerStore<PresenterSessionState>({
 		role,
 		audienceOpen: false,
@@ -174,7 +183,7 @@ export function createPresenterSessionController(
 		}
 		if (sessionId) {
 			post({ type: 'presenter-exit', sessionId });
-			void clearDeck(sessionId);
+			clearSessionDeck(sessionId);
 		}
 		if (closeWindow) {
 			try {
@@ -208,7 +217,7 @@ export function createPresenterSessionController(
 			} else if (message.type === 'presenter-slide-change') {
 				deps.onAudienceSlide?.(message.slideIndex);
 			} else if (message.type === 'presenter-exit') {
-				void clearDeck(message.sessionId);
+				clearSessionDeck(message.sessionId);
 				deps.onAudienceExit?.();
 			}
 		} else if (message.type === 'audience-ready' && message.sessionId === state.sessionId) {
@@ -218,7 +227,7 @@ export function createPresenterSessionController(
 	const onUnload = (): void => {
 		const { sessionId } = store.getSnapshot();
 		if (sessionId && role === 'presenter') {
-			void clearDeck(sessionId);
+			clearSessionDeck(sessionId);
 		}
 	};
 
@@ -258,7 +267,6 @@ export function createPresenterSessionController(
 			popup = opened;
 			const sessionId = createPresentationSessionId();
 			store.update((state) => ({ ...state, audienceOpen: true, sessionId }));
-			const url = buildPresentationAudienceUrl(win.location.href, sessionId);
 			void resolveAudienceScreenPlacement(win).then((placement) => {
 				if (placement && popup === opened && !opened.closed) {
 					placeAudienceWindow(opened, placement);
@@ -268,20 +276,30 @@ export function createPresenterSessionController(
 			const current = (): boolean =>
 				popup === opened && !opened.closed && store.getSnapshot().sessionId === sessionId;
 			void Promise.resolve()
-				.then(() => deps.getSource?.())
-				.then(async (bytes) => {
+				.then(async () => {
+					if (!current()) return;
+					const target = deps.audienceUrl?.(sessionId);
+					let url = win.location.href;
+					if (target !== undefined) {
+						const resolved = new URL(target, url);
+						if (
+							(resolved.protocol !== 'http:' && resolved.protocol !== 'https:') ||
+							resolved.username ||
+							resolved.password
+						)
+							throw new TypeError('The audience route must be an HTTP(S) URL without credentials.');
+						url = resolved.href;
+					}
+					const bytes = await deps.getSource?.();
 					if (bytes && current()) {
 						await storeDeck(sessionId, bytes);
+						if (!current()) clearSessionDeck(sessionId);
 					}
-					if (current()) {
-						opened.location.replace(url);
-					}
-					return undefined;
+					if (current()) opened.location.replace(buildPresentationAudienceUrl(url, sessionId));
 				})
 				.catch(() => {
-					if (current()) {
-						endSession(true);
-					}
+					if (current()) endSession(true);
+					else clearSessionDeck(sessionId);
 				});
 			poll = setInterval(() => {
 				if (popup === opened && opened.closed) {

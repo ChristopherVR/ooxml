@@ -25,7 +25,12 @@ export type {
 	ExternalCollaborationSnapshot,
 } from 'ooxml-ui/pptx';
 export { createImageElementFromFile } from 'ooxml-ui/pptx';
-export type { PptxViewerCallbacks, PptxViewerInstance, PptxViewerOptions } from './viewer';
+export type {
+	PptxPresenterSessionOptions,
+	PptxViewerCallbacks,
+	PptxViewerInstance,
+	PptxViewerOptions,
+} from './viewer';
 export type { PptxViewerSource } from './viewer';
 export type { ViewerState, ZoomLevel } from './viewer';
 

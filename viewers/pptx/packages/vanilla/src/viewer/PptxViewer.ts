@@ -78,6 +78,7 @@ import type {
 	ElementUpdate,
 	ElementUpdateOptions,
 	PresentationSnapshot,
+	PresenterSessionController,
 	Rendering3DFlags,
 	ResolvedCustomization,
 	RibbonAddInTab,
@@ -237,29 +238,34 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	 * controller (window, deck hand-over, channel protocol, Swap Displays) that
 	 * every binding uses. It owns the snapshot both windows share.
 	 */
-	private readonly presenterSession = createPresenterSessionController({
-		// The audience gets the deck as edited, not as loaded.
-		getSource: () => {
-			const handler = this.loading.getHandler();
-			return handler ? handler.save(this.store.get().slides) : null;
-		},
-		onAudienceSnapshot: (snapshot) => {
-			// Same target as updatePresenterSnapshot: the chrome root, so the
-			// effects stay visible when this audience tab goes fullscreen.
-			renderAudienceEffects(this.lifecycle.chrome.root, snapshot);
-		},
-		onAudienceSlide: (index) => this.goToSlide(index),
-		onAudienceExit: () => {
-			// Close this tab; when the browser refuses, raise the black
-			// end-of-slide-show screen. Leaving presentation mode would drop the
-			// room into the editor.
-			if (endAudienceDisplay(window)) {
-				this.store.set({ endOfShow: true });
-			}
-		},
-		// The console's `audience` control flips back to "Open Audience Window".
-		onAudienceClosed: () => this.presenterView?.syncSnapshot(),
-	});
+	private readonly presenterSession: PresenterSessionController;
+
+	private createPresenterSession(): PresenterSessionController {
+		return createPresenterSessionController({
+			...this.options.presenterSession,
+			// The audience gets the deck as edited, not as loaded.
+			getSource: () => {
+				const handler = this.loading.getHandler();
+				return handler ? handler.save(this.store.get().slides) : null;
+			},
+			onAudienceSnapshot: (snapshot) => {
+				// Same target as updatePresenterSnapshot: the chrome root, so the
+				// effects stay visible when this audience tab goes fullscreen.
+				renderAudienceEffects(this.lifecycle.chrome.root, snapshot);
+			},
+			onAudienceSlide: (index) => this.goToSlide(index),
+			onAudienceExit: () => {
+				// Close this tab; when the browser refuses, raise the black
+				// end-of-slide-show screen. Leaving presentation mode would drop the
+				// room into the editor.
+				if (endAudienceDisplay(window)) {
+					this.store.set({ endOfShow: true });
+				}
+			},
+			// The console's `audience` control flips back to "Open Audience Window".
+			onAudienceClosed: () => this.presenterView?.syncSnapshot(),
+		});
+	}
 
 	private get presenterSnapshot(): PresentationSnapshot {
 		return this.presenterSession.getSnapshot().snapshot;
@@ -341,6 +347,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		// One id scheme for every painted copy of a slide: see `installSvgIdScope`.
 		this.releaseSvgIdScope = installSvgIdScope(this.doc);
 		this.options = options;
+		this.presenterSession = this.createPresenterSession();
 		this.hostAllowExternalContent = options.allowExternalContent;
 		this.customization = createViewerCustomizationLifecycle(options);
 		this.ribbonAddIns = options.ribbonAddIns ?? [];
@@ -1949,16 +1956,28 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			return;
 		}
 		if (this.options.source === undefined) {
-			void loadPresentationDeck(audienceSession).then(async (bytes) => {
-				if (!bytes) {
+			const loadDeck = this.options.presenterSession?.loadDeck ?? loadPresentationDeck;
+			void Promise.resolve()
+				.then(() => loadDeck(audienceSession))
+				.then(async (bytes) => {
+					if (!bytes || this.destroyed) {
+						return undefined;
+					}
+					// An audience-view handoff is a bootstrap too: nobody picked this
+					// deck during the session.
+					await this.loading.load(bytes, 'bootstrap');
+					if (this.destroyed) {
+						return undefined;
+					}
+					this.goToSlide(this.presenterSession.getSnapshot().snapshot.slideIndex);
+					await this.enterPresentation();
 					return undefined;
-				}
-				// An audience-view handoff is a bootstrap too: nobody picked this
-				// deck during the session.
-				await this.loading.load(bytes, 'bootstrap');
-				await this.enterPresentation();
-				return undefined;
-			});
+				})
+				.catch((error: unknown) => {
+					if (!this.destroyed) {
+						this.options.onError?.(this.t('pptx.viewer.loadError'), error);
+					}
+				});
 		}
 	}
 

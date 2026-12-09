@@ -33,10 +33,10 @@ function hasLocalStorage(): boolean {
 
 /** Read all persisted viewer preferences. Returns `{}` when unavailable, unset, or corrupt. */
 export function readStoredViewerPrefs(): StoredViewerPrefs {
-	if (!hasLocalStorage()) {
-		return {};
-	}
 	try {
+		if (!hasLocalStorage()) {
+			return {};
+		}
 		const raw = localStorage.getItem(VIEWER_PREFS_STORAGE_KEY);
 		if (!raw) {
 			return {};
@@ -50,10 +50,10 @@ export function readStoredViewerPrefs(): StoredViewerPrefs {
 
 /** Merge `patch` into the persisted viewer preferences. Silently no-ops when storage is unavailable. */
 export function writeStoredViewerPrefs(patch: Partial<StoredViewerPrefs>): void {
-	if (!hasLocalStorage()) {
-		return;
-	}
 	try {
+		if (!hasLocalStorage()) {
+			return;
+		}
 		const next = { ...readStoredViewerPrefs(), ...patch };
 		localStorage.setItem(VIEWER_PREFS_STORAGE_KEY, JSON.stringify(next));
 	} catch {
@@ -63,10 +63,10 @@ export function writeStoredViewerPrefs(patch: Partial<StoredViewerPrefs>): void 
 
 /** Remove all persisted viewer preferences. Silently no-ops when storage is unavailable. */
 export function clearStoredViewerPrefs(): void {
-	if (!hasLocalStorage()) {
-		return;
-	}
 	try {
+		if (!hasLocalStorage()) {
+			return;
+		}
 		localStorage.removeItem(VIEWER_PREFS_STORAGE_KEY);
 	} catch {
 		// Ignore

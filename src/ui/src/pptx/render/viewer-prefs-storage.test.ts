@@ -44,3 +44,24 @@ describe('clearStoredViewerPrefs', () => {
 		expect(readStoredViewerPrefs()).toStrictEqual({});
 	});
 });
+
+it('uses no preferences when the sandbox denies access to the localStorage getter', () => {
+	const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+	Object.defineProperty(globalThis, 'localStorage', {
+		configurable: true,
+		get() {
+			throw new DOMException('Access is denied for opaque origins', 'SecurityError');
+		},
+	});
+	try {
+		expect(readStoredViewerPrefs()).toStrictEqual({});
+		expect(() => writeStoredViewerPrefs({ localeCode: 'fr' })).not.toThrow();
+		expect(clearStoredViewerPrefs).not.toThrow();
+	} finally {
+		if (original) {
+			Object.defineProperty(globalThis, 'localStorage', original);
+		} else {
+			Reflect.deleteProperty(globalThis, 'localStorage');
+		}
+	}
+});
