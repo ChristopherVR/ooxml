@@ -17,6 +17,7 @@ import {
 } from './part-relationships';
 import type { DocPrIdAllocator } from './docpr-ids';
 import type { RelationshipAllocator } from './relationship-allocator';
+import { keepUntouchedMarkup } from './save-part-splice';
 import { buildXml, parseXml, type XmlDocument } from './xml';
 import { applyBlocks } from './write';
 import { ensureContentTypeOverride, ensureDocumentRelationship } from './zip-parts';
@@ -211,13 +212,14 @@ export async function applyHeaderFooterEdits(
 		// `model`, and only an error of that one is the save's.
 		const choices =
 			wanted && JSON.stringify(wanted) !== JSON.stringify(blocks) ? [wanted, blocks] : [blocks];
-		let built: { doc: XmlDocument; allocator: RelationshipAllocator } | undefined;
+		let built: { doc: XmlDocument; allocator: RelationshipAllocator; source: string } | undefined;
 		for (const [index, content] of choices.entries()) {
 			if (JSON.stringify(original) === JSON.stringify(content)) break;
 			const file = zip.file(partName);
 			if (!file) throw new Error(`Header/footer part ${partName} is missing from the package.`);
 			try {
-				const doc = parseXml(await file.async('string'));
+				const source = await file.async('string');
+				const doc = parseXml(source);
 				const allocator = await allocatorForPart(zip, partName, doc, docPrIds);
 				applyBlocks(
 					doc,
@@ -230,14 +232,14 @@ export async function applyHeaderFooterEdits(
 					copies,
 					model.paragraphStyles,
 				);
-				built = { doc, allocator };
+				built = { doc, allocator, source };
 				break;
 			} catch (error) {
 				if (index === choices.length - 1) throw error;
 			}
 		}
 		if (!built) continue;
-		zip.file(partName, buildXml(built.doc));
+		zip.file(partName, keepUntouchedMarkup(built.source, buildXml(built.doc)));
 		await writeNewRelationships(zip, partName, built.allocator.newRelationships, pendingMedia);
 	}
 }

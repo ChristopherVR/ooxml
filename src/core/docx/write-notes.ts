@@ -7,6 +7,7 @@ import { relatedDocumentPart } from './package-parts';
 import type { DocumentModel, Note, PendingMediaPart } from './model';
 import { allocatorForPart, writeNewRelationships } from './part-relationships';
 import type { DocPrIdAllocator } from './docpr-ids';
+import { keepUntouchedMarkup } from './save-part-splice';
 import { buildXml, children, getW, parseXml } from './xml';
 import { applyBlocks } from './write';
 import { ensureContentTypeOverride, ensureDocumentRelationship } from './zip-parts';
@@ -74,9 +75,8 @@ export async function applyNoteEdits(
 		if (!edited.length && !removed.length && !editedSeparators.length) continue;
 		const part = await relatedDocumentPart(zip, `${kind}s`, fallback);
 		const file = zip.file(part);
-		const doc = parseXml(
-			file ? await file.async('string') : await createNotesPart(zip, kind, part),
-		);
+		const source = file ? await file.async('string') : await createNotesPart(zip, kind, part);
+		const doc = parseXml(source);
 		const elements = new Map(
 			children(doc.documentElement, kind).map((element) => [getW(element, 'id'), element]),
 		);
@@ -129,7 +129,7 @@ export async function applyNoteEdits(
 				model.paragraphStyles,
 			);
 		}
-		zip.file(part, buildXml(doc));
+		zip.file(part, keepUntouchedMarkup(source, buildXml(doc)));
 		await writeNewRelationships(zip, part, allocator.newRelationships, pendingMedia);
 	}
 }
