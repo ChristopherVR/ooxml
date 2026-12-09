@@ -326,11 +326,14 @@ export function layoutRow(
 		...laidOut.map((cell, index) => ((row.cells[index]?.rowSpan ?? 1) > 1 ? 0 : cell.heightPx)),
 	);
 	// Word reserves the row's largest cell margins and its widest top edge around the minimum.
+	// Without the border frame model the text is still set below each cell's top edge
+	// (`wordCellInsets`), and the minimum, measured between the strokes, sits below the widest one.
+	const cellTopBorder = Math.max(0, ...row.cells.map((cell) => cell.borders?.top?.widthPx ?? 0));
 	const ownMinimumHeightPx = rowMinHeight
 		? rowMinHeight +
 			topMargin +
 			bottomMargin +
-			(frameBorders ? Math.max(topBorder, row.mergedRowMark?.topBorderPx ?? 0) : 0)
+			(frameBorders ? Math.max(topBorder, row.mergedRowMark?.topBorderPx ?? 0) : cellTopBorder)
 		: 0;
 	const minimumHeightPx = Math.max(row.mergedMinimumHeightPx ?? 0, ownMinimumHeightPx);
 	// MS-OI29500 §2.1.180: Word adds the largest bottom cell padding to an exact height.
