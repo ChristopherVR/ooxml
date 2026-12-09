@@ -79,7 +79,7 @@ export function flowStory(
 		undefined,
 		measurer,
 	).sections;
-	let storyBlocks = story?.blocks ?? [];
+	let storyBlocks = (story?.blocks ?? []).map(breakingAtPageFields);
 	const first = storyBlocks[0];
 	// Automatic spacing does not offset the first paragraph from the header or footer distance.
 	if (first?.kind === 'paragraph' && first.spacingBeforeAuto)
@@ -449,4 +449,24 @@ export function storyTextBoxLayouts(
 		note,
 		model.theme,
 	);
+}
+
+/** A header or footer block whose paragraphs may break at page number fields, in its cells too. */
+function breakingAtPageFields(block: LayoutBlock): LayoutBlock {
+	if (block.kind === 'paragraph')
+		return block.runs.some((run) => run.pageField) ? { ...block, breaksAtPageFields: true } : block;
+	if (block.kind !== 'table') return block;
+	return {
+		...block,
+		rows: block.rows.map((row) => ({
+			...row,
+			cells: row.cells.map((cell) => ({
+				...cell,
+				...(cell.paragraphs && {
+					paragraphs: cell.paragraphs.map((p) => breakingAtPageFields(p) as typeof p),
+				}),
+				...(cell.blocks && { blocks: cell.blocks.map((b) => breakingAtPageFields(b) as typeof b) }),
+			})),
+		})),
+	};
 }
