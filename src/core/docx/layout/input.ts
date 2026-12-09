@@ -362,6 +362,11 @@ export interface LayoutParagraph {
 	paragraphMarkFont?: import('./measure').LayoutFontSpec;
 	/** The final line carries only a table cell mark, which can be excluded from row height. */
 	hideCellEndMark?: true;
+	/**
+	 * A footnote paragraph: a page or column break ends its line as a text-wrapping break does,
+	 * the paragraph mark taking one more line after a break that ends the paragraph.
+	 */
+	breaksEndLines?: true;
 	align?: ParagraphAlign;
 	direction?: 'ltr' | 'rtl';
 	spacingBeforeTwips?: Twips;
