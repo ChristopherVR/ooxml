@@ -279,6 +279,11 @@ export interface DocumentModel {
 		continuationNotice?: Note;
 	};
 	endnotes?: Note[];
+	/**
+	 * The endnote separator stories, read for layout only (saving keeps `word/endnotes.xml`'s
+	 * separators as loaded).
+	 */
+	endnoteSeparators?: { separator?: Note; continuationSeparator?: Note; continuationNotice?: Note };
 	/** Raw `w:footnotePr/w:numFmt` token from settings.xml; defaults to `decimal`. */
 	footnoteNumFmt?: StNumberFormat;
 	/** Raw `w:endnotePr/w:numFmt` token from settings.xml; defaults to `lowerRoman`. */

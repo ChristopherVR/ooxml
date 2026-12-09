@@ -1263,8 +1263,27 @@ export function adaptDocumentModel(
 	}
 
 	const endnotes = endnoteGroups(visibleModel, noteLabel, adaptNoteBlock);
+	// Word sets the endnote separator story (a short rule, in its own paragraph) above the
+	// endnotes wherever they start (M-93: the separator does not fit under the last table of the
+	// section, so the endnotes start the next page).
+	let endnoteSeparatorUses = 0;
+	const endnoteSeparatorBlocks = (): LayoutBlock[] => {
+		const story = model.endnoteSeparators?.separator;
+		if (!story) return [];
+		const use = endnoteSeparatorUses++;
+		return story.blocks
+			.filter((block): block is Paragraph => block.type === 'paragraph')
+			.map((paragraph) => {
+				const adapted = adaptParagraph(paragraph);
+				if (use) adapted.id = `${adapted.id}-${use}`;
+				// The rule goes with the first endnote, never alone at a page bottom.
+				adapted.keepNext = true;
+				return adapted;
+			});
+	};
 	const blocks = [
 		...suppressTableStartSpacing(model.blocks.map(adaptBlock)),
+		...(endnotes.length ? endnoteSeparatorBlocks() : []),
 		...endnotes.flatMap((group) => group.blocks),
 	];
 	const hiddenDropped = joinHiddenMarkParagraphs(model.blocks, blocks);
@@ -1348,6 +1367,8 @@ export function adaptDocumentModel(
 		model.endnotePosition === 'sectEnd' && sections.length > 1
 			? endnotesAtSectionEnds(sections, endnotes, endnoteSections(visibleModel))
 			: new Map<number, LayoutBlock[]>();
+	for (const [index, carried] of endnotesBySection)
+		if (carried.length) endnotesBySection.set(index, [...endnoteSeparatorBlocks(), ...carried]);
 	const sectionEndnotes = endnotesBySection.size > 0;
 	let start = 0;
 	// The empty mark that ends a section before a new page is not laid out, but its space after is

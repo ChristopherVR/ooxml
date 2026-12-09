@@ -74,7 +74,8 @@ describe('endnotes at the end of each section (w:pos sectEnd)', () => {
 	it('keeps them at the end of the document otherwise', async () => {
 		const pages = await lay('docEnd');
 		expect(pages).toHaveLength(3);
-		expect(pages[2]!.join('|')).toMatch(/^Third section\.\|1 Note text\.$/);
+		// The endnote separator paragraph (an empty line holding the rule) comes before the note.
+		expect(pages[2]!.join('|')).toMatch(/^Third section\.\|\|1 Note text\.$/);
 	});
 
 	it('passes the endnotes of a w:noEndnote section on to the next section', async () => {
