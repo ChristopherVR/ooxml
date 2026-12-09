@@ -67,10 +67,10 @@ it('does not make a line taller for a default-position superscript (#394)', asyn
 		expect(Math.abs(value - (control[i] ?? NaN))).toBeLessThan(0.01);
 });
 
-async function shadowSteps(blurRad: number, dist: number) {
-	const effect = `<w14:shadow w14:blurRad="${blurRad}" w14:dist="${dist}" w14:dir="2700000" w14:sx="100000" w14:sy="100000" w14:kx="0" w14:ky="0" w14:algn="tl"><w14:srgbClr w14:val="000000"><w14:alpha w14:val="60000"/></w14:srgbClr></w14:shadow>`;
+async function shadowSteps(blurRad: number, dist: number, halfPoints = 28, dir = 2700000) {
+	const effect = `<w14:shadow w14:blurRad="${blurRad}" w14:dist="${dist}" w14:dir="${dir}" w14:sx="100000" w14:sy="100000" w14:kx="0" w14:ky="0" w14:algn="tl"><w14:srgbClr w14:val="000000"><w14:alpha w14:val="60000"/></w14:srgbClr></w14:shadow>`;
 	const body = (props: string) =>
-		line('Title', `<w:b/><w:sz w:val="28"/>${props}`) + line('Next', '<w:sz w:val="22"/>');
+		line('Title', `<w:b/><w:sz w:val="${halfPoints}"/>${props}`) + line('Next', '<w:sz w:val="22"/>');
 	const [plainTitle = 0, plainNext = 0] = await baselines(body(''));
 	const [title = 0, next = 0] = await baselines(body(effect));
 	return { title: title - plainTitle, next: next - plainNext };
@@ -90,4 +90,38 @@ it('adds the room of a w14:shadow to the line height, as Word does (#397)', asyn
 	expect(Math.abs(offset.title)).toBeLessThan(0.15);
 	expect(Math.abs(offset.next - 1.44)).toBeLessThan(0.15);
 	expect(await shadowSteps(0, 0)).toEqual({ title: 0, next: 0 });
+});
+
+it('scales the room of a w14:shadow with the size of its run (R-effets-taille)', async () => {
+	// Word 16, Arial at 11, 22 and 44 pt: a 3 pt blur adds 0.84, 1.32 and about 2.2 pt above the
+	// text and as much below; a 12 pt blur 3.39, 5.28 and 8.55 pt above.
+	for (const [halfPoints, blur3, blur12] of [
+		[22, 0.84, 3.39],
+		[44, 1.32, 5.28],
+		[88, 2.18, 8.55],
+	] as const) {
+		const small = await shadowSteps(38100, 0, halfPoints);
+		expect(Math.abs(small.title - blur3)).toBeLessThan(0.15);
+		expect(Math.abs(small.next - 2 * blur3)).toBeLessThan(0.3);
+		const large = await shadowSteps(152400, 0, halfPoints);
+		expect(Math.abs(large.title - blur12)).toBeLessThan(0.15);
+	}
+	// 2159: a 3 pt blur offset 1.5 pt at 45 degrees on 22 pt text, 0.84 pt above and 1.78 below.
+	const sorbonne = await shadowSteps(38100, 19050, 44);
+	expect(Math.abs(sorbonne.title - 0.84)).toBeLessThan(0.15);
+	expect(Math.abs(sorbonne.next - 2.62)).toBeLessThan(0.15);
+});
+
+
+it('makes a line taller for the w14:shadow of a paragraph mark that supplies it (2159)', async () => {
+	// 2159 heads its first page with paragraphs holding only a tab and a shadowed 22 pt mark at
+	// 1.5 lines: Word lowers what follows by about 3.9 pt for each of them.
+	const shadow =
+		'<w14:shadow w14:blurRad="38100" w14:dist="19050" w14:dir="2700000" w14:sx="100000" w14:sy="100000" w14:kx="0" w14:ky="0" w14:algn="tl"><w14:srgbClr w14:val="000000"><w14:alpha w14:val="60000"/></w14:srgbClr></w14:shadow>';
+	const body = (effect: string) =>
+		`<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="360" w:lineRule="auto"/><w:rPr>${fonts}<w:sz w:val="44"/>${effect}</w:rPr></w:pPr><w:r><w:tab/></w:r></w:p>` +
+		line('Next', '<w:sz w:val="22"/>');
+	const [, plain = 0] = await baselines(body(''));
+	const [, shadowed = 0] = await baselines(body(shadow));
+	expect(Math.abs(shadowed - plain - 3.93)).toBeLessThan(0.15);
 });
