@@ -91,18 +91,21 @@ const layoutSharedAreas: NonNullable<Options['esbuildPlugins']>[number] = {
  * `part-relationships.ts`) only for a document with a diagram, which splits those engines off in
  * the split builds. A build that does not split would wrap every module behind those imports for
  * lazy evaluation and keep whole barrels it reaches, so there the imports stay static, as before:
- * the engines are in that bundle anyway.
+ * the engines are in that bundle anyway. Compare follows the same rule: its already-async public
+ * entry loads the comparison engine on first use, without lifting shared dependency wrappers into
+ * the non-splitting layout and UI packages.
  */
-const DOCX_CHART_LOADERS = /[\\/]docx[\\/](?:chart-engine|parse|save|part-relationships)\.ts$/;
-const docxChartEngineInline: NonNullable<Options['esbuildPlugins']>[number] = {
-	name: 'docx-chart-engine-inline',
+const DOCX_LAZY_LOADERS =
+	/[\\/]docx[\\/](?:(?:chart-engine|parse|save|part-relationships)\.ts|compare[\\/]index\.ts)$/;
+const docxLazyEnginesInline: NonNullable<Options['esbuildPlugins']>[number] = {
+	name: 'docx-lazy-engines-inline',
 	setup(build) {
 		if (build.initialOptions.splitting) return;
-		build.onLoad({ filter: DOCX_CHART_LOADERS }, async ({ path }) => {
+		build.onLoad({ filter: DOCX_LAZY_LOADERS }, async ({ path }) => {
 			const source = await readFile(path, 'utf8');
 			const modules: string[] = [];
 			const contents = source.replace(
-				/(?<!typeof )import\('(\.\/(?:chart(?:-paint|-save)?|diagram-(?:resolve|save|cache|data-xml)))'\)/g,
+				/(?<!typeof )import\('(\.\/(?:chart(?:-paint|-save)?|diagram-(?:resolve|save|cache|data-xml)|compare))'\)/g,
 				(_, specifier: string) => {
 					modules.push(specifier);
 					return `Promise.resolve(__docxChartEngine${modules.length - 1})`;
@@ -300,7 +303,7 @@ const shared = {
 	// shared ole2 codecs (a devDependency), like the pptx bundle.
 	noExternal: [/^@christophervr\/ole2(?:\/|$)/, 'mtx-decompressor'],
 	esbuildPlugins: [
-		docxChartEngineInline,
+		docxLazyEnginesInline,
 		visioChartReaderInline,
 		{
 			name: 'teams-workbook-entry',
@@ -386,7 +389,7 @@ const configs: Options[] = [
 		entry: { 'docx/layout/index': docxLayout },
 		format: ['esm'],
 		splitting: false,
-		esbuildPlugins: [layoutSharedAreas, docxChartEngineInline],
+		esbuildPlugins: [layoutSharedAreas, docxLazyEnginesInline],
 	},
 	// The automation entry splits its ESM build, so what its operations import on first use (the
 	// chart, SmartArt and geometry kits, the package writers, the image decoders) are chunks of
@@ -523,7 +526,7 @@ const configs: Options[] = [
 		// Keep optional tools independently downloadable. Shared code can stay together in
 		// the initial bundle instead of being split across several separately gzipped files.
 		esbuildPlugins: [
-			docxChartEngineInline,
+			docxLazyEnginesInline,
 			{
 				name: 'word-ui-lazy-tools',
 				setup(build) {
