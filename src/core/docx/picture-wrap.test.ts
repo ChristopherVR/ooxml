@@ -89,6 +89,18 @@ describe('Wrap Text on a picture', () => {
 		expect(square(0, 10).hole).toEqual({ startPx: 84, endPx: 212 });
 	});
 
+	it('wraps to an unedited polygon as to an edited one (Word 16, R-polygone-non-edite)', async () => {
+		const figure = pictureOf(
+			await load(anchor(`<wp:wrapTight wrapText="bothSides">${POLYGON}</wp:wrapTight>`)),
+		);
+		expect(figure.placement?.wrapPolygon?.vertices).toEqual([
+			{ x: 0, y: 0 },
+			{ x: 0, y: 21007 / 21600 },
+			{ x: 18460 / 21600, y: 21007 / 21600 },
+			{ x: 0, y: 0 },
+		]);
+	});
+
 	it('maps each choice onto the model and back', () => {
 		const image: InlineImage = {
 			relId: 'r',
