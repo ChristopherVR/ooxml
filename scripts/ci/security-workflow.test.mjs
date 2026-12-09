@@ -157,3 +157,20 @@ test('release retention confines authentication to gh and does not use package c
 		['Prune old releases'],
 	);
 });
+
+test('CI artifact producers do not persist checkout credentials', () => {
+	const ci = parse(
+		readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8'),
+	);
+	const checkouts = Object.entries(ci.jobs).flatMap(([name, { steps = [] }]) =>
+		steps.some(({ uses }) => uses?.startsWith('actions/upload-artifact@'))
+			? steps
+					.filter(({ uses }) => uses?.startsWith('actions/checkout@'))
+					.map((step) => [name, step])
+			: [],
+	);
+	assert.ok(checkouts.length > 0);
+	for (const [name, checkout] of checkouts) {
+		assert.equal(checkout.with?.['persist-credentials'], false, name);
+	}
+});
