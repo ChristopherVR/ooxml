@@ -37,12 +37,13 @@ const dependencyAudit = parse(
 	readFileSync(new URL('../../.github/workflows/dependency-audit.yml', import.meta.url), 'utf8'),
 );
 
-test('dependency audit covers both committed lockfiles before and after merge', () => {
+test('dependency audit covers committed npm and Rust lockfiles before and after merge', () => {
 	for (const event of ['pull_request', 'push']) {
 		assert.deepEqual(dependencyAudit.on[event]?.branches, ['main']);
 		assert.deepEqual(dependencyAudit.on[event]?.paths, [
 			'bun.lock',
 			'desktop/bun.lock',
+			'desktop/src-tauri/Cargo.lock',
 			'.github/workflows/dependency-audit.yml',
 		]);
 	}
@@ -56,12 +57,28 @@ test('dependency audit covers both committed lockfiles before and after merge', 
 
 test('dependency audit reads PR data without a writable or persisted checkout token', () => {
 	assert.deepEqual(dependencyAudit.permissions, { contents: 'read' });
-	assert.equal(dependencyAudit.jobs.audit.permissions, undefined);
 	assert.equal(dependencyAudit.on.pull_request_target, undefined);
-	const checkout = dependencyAudit.jobs.audit.steps.find(({ uses }) =>
-		uses?.startsWith('actions/checkout@'),
+	for (const name of ['audit', 'audit-cargo']) {
+		const { permissions, steps } = dependencyAudit.jobs[name];
+		assert.equal(permissions, undefined, name);
+		const checkout = steps.find(({ uses }) => uses?.startsWith('actions/checkout@'));
+		assert.equal(checkout?.with['persist-credentials'], false, name);
+	}
+});
+
+test('desktop Rust audit checks a committed snapshot from an isolated directory', () => {
+	const { env, steps } = dependencyAudit.jobs['audit-cargo'];
+	assert.match(env.CARGO_AUDIT_VERSION, /^\d+\.\d+\.\d+$/u);
+	assert.match(env.CARGO_AUDIT_SHA256, /^[a-f0-9]{64}$/u);
+	const { run } = steps.find(({ name }) => name === 'Check the desktop lockfile against RustSec');
+	assert.match(
+		run,
+		/git show HEAD:desktop\/src-tauri\/Cargo\.lock > "\$audit_dir\/Cargo\.lock"\ncd "\$audit_dir"/u,
 	);
-	assert.equal(checkout?.with['persist-credentials'], false);
+	assert.match(
+		run,
+		/sha256sum --check --strict\ntar -xzf .*\n\.\/cargo-audit audit --file Cargo\.lock --db advisory-db\n$/u,
+	);
 });
 
 test('comment scanner coverage checks run on changes without a writable token', () => {
