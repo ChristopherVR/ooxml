@@ -1,6 +1,6 @@
 import { wordCellInset } from './table-cell-inset';
 import { reflowNestedFragments } from './nested-fragment-edges';
-import { cellContentBottom, cellSpacingBefore } from './table-content';
+import { cellContentBottom, cellSpacingBefore, crossesTextFrame } from './table-content';
 import type { TextMeasurer } from './measure';
 import { layoutParagraph } from './paragraph-layout';
 import { tokenPosition, type TokenPosition } from './text-breaks';
@@ -103,11 +103,12 @@ export function stackParagraphs(
 			undefined,
 			startTokens?.get(paragraph.id) ?? 0,
 		);
-		// Word collapses adjacent after/before spacing inside cells too unless doNotUseHTMLParagraphAutoSpacing (#604).
+		// Word collapses adjacent after/before spacing inside cells too unless doNotUseHTMLParagraphAutoSpacing
+		// (#604), but not where a text frame starts or ends.
 		const spacingBeforePx = cellSpacingBefore(
 			layout.spacingBeforePx,
 			previousAfterPx,
-			addParagraphSpacing,
+			addParagraphSpacing || crossesTextFrame(paragraphs[i - 1], paragraph),
 		);
 		y += spacingBeforePx;
 		const top = y;
