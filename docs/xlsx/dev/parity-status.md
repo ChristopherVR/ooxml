@@ -163,7 +163,10 @@ Excel options, interactions or visual details in that area are implemented.
    cells are omitted; an empty spill returns `#CALC!`. Empty input and explicit empty
    delimiters return `#VALUE!`. `ignore_empty` uses logical coercion, and `match_mode`
    must truncate to 0 or 1. Saved string spill cells use Excel’s
-   formula result type rather than shared-string indices. `FILTERXML`, `INFO`, `ASC`, `DBCS`,
+   formula result type rather than shared-string indices. Excel 16 validates a supplied
+   fourth argument to `SUBSTITUTE` even when its search text is empty. After truncation,
+   numeric occurrences must be from 1 to 2,147,483,646; logicals are rejected.
+   `FILTERXML`, `INFO`, `ASC`, `DBCS`,
    `JIS`, `PHONETIC` and `EUROCONVERT` are implemented locally.
 10. Data tools and auditing (View > Split is implemented: `layout/split.ts`, `SheetView.split`):
     Flash Fill, Subtotal, Consolidate and Advanced filter are wired on the Data tab (`src/ui/src/xlsx/ribbon/tabs/formulas-data.ts`) with their dialogs and undo. Formula auditing (Trace

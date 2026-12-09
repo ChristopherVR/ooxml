@@ -1,8 +1,8 @@
-import { toText } from '../coerce';
+import { toNumber, toText } from '../coerce';
 import { MAX_CELL_TEXT } from '../operators';
 import type { CallContext } from '../context';
 import { chargeText, ERR, fail, isError, type Value } from '../values';
-import { bool, num, optNum, spec, str, wildcardRegex } from './helpers';
+import { bool, num, optNum, scalar, spec, str, wildcardRegex } from './helpers';
 import type { FunctionSpec } from './types';
 import { TEXT_CONVERT } from './text-convert';
 import { left, lower, proper, right, upper } from './text-case';
@@ -156,10 +156,16 @@ export const TEXT_FUNCTIONS: FunctionSpec[] = [
 			const text = str(args[0]);
 			const oldText = str(args[1]);
 			const newText = str(args[2]);
+			let instance: number | undefined;
+			if (args.length >= 4) {
+				const occurrence = scalar(args[3]);
+				if (typeof occurrence === 'boolean') fail(ERR.VALUE);
+				instance = Math.trunc(toNumber(occurrence));
+				// Excel rejects the signed 32-bit maximum itself, even with no match.
+				if (instance < 1 || instance >= 0x7fff_ffff) fail(ERR.VALUE);
+			}
 			if (oldText === '') return text;
-			if (args.length < 4) return limit(text.split(oldText).join(newText));
-			const instance = Math.trunc(num(args[3]));
-			if (instance < 1) fail(ERR.VALUE);
+			if (instance === undefined) return limit(text.split(oldText).join(newText));
 			let at = -1;
 			for (let i = 0; i < instance; i++) {
 				at = text.indexOf(oldText, at + 1);
