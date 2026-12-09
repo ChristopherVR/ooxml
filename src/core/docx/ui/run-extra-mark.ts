@@ -16,6 +16,7 @@ export const extraRunFields = [
 	'revisionSessionId',
 	'formattingSessionId',
 	'formatRevision',
+	'insertion',
 	'fontFamilyHAnsi',
 	'fontHAnsiInherited',
 	'fontFamilyEastAsia',

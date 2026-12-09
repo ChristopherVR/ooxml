@@ -190,6 +190,7 @@ export const linkMarkSpec: MarkSpec = {
 		href: { default: null },
 		anchor: { default: null },
 		tooltip: { default: null },
+		relationshipId: { default: null },
 	},
 	inclusive: false,
 	parseDOM: [

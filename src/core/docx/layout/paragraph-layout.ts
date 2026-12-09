@@ -989,7 +989,10 @@ function measureParagraph(
 							...(paragraph.forgetLastTabAlignment ? { forgetLastAlignment: true } : {}),
 						}
 					: undefined,
+				contentWidthPx - Math.max(0, boxFor(lines.length).rightInsetPx),
 			);
+			if (tab.reachPx !== undefined)
+				marginReachPx = Math.max(marginReachPx, tab.reachPx - lineStart(lines.length));
 			alignedEndPx = tab.endPx;
 			followsAlignedTab = lineHasAlignedTab;
 			if (tab.endPx !== undefined) lineHasAlignedTab = true;
@@ -1107,8 +1110,27 @@ function measureParagraph(
 			(token.kind === 'tab'
 				? countedWidthPx + width <= limit + 1e-6
 				: countedWidthPx + (uncounted ? 0 : fitAdvance) <= limit);
+		// A word wider than a whole line, after only the tabs that start the line, breaks there: Word
+		// does not leave the tabs alone on a line (R-tab-mot-long, 36's FILLIN field and its dots).
+		const onlyLeadingTabs = (kept: number) =>
+			kept > 0 &&
+			placed
+				.slice(0, kept)
+				.every(
+					({ token: t }) => t.kind === 'tab' || paragraph.runs[t.runIndex]?.synthetic === true,
+				) &&
+			placed.slice(0, kept).some(({ token: t }) => t.kind === 'tab');
+		const overlongAfterTabs = (kept: number) =>
+			token.kind === 'word' &&
+			!jump &&
+			!hole &&
+			onlyLeadingTabs(kept) &&
+			wholeWordAdvancePx(tokenIndex, advance) > availableWidth(lineIndex);
+		const breaksAfterTabs = !fits && overlongAfterTabs(placed.length);
 		const wouldFit =
-			fits || placed.every((placed) => paragraph.runs[placed.token.runIndex]?.synthetic);
+			fits ||
+			breaksAfterTabs ||
+			placed.every((placed) => paragraph.runs[placed.token.runIndex]?.synthetic);
 		// A word that no longer fits before a picture continues after it, on the same line.
 		const pastHole =
 			!fits && hole && !jump && token.kind === 'word'
@@ -1132,7 +1154,11 @@ function measureParagraph(
 		} else if (!wouldFit && token.kind !== 'space' && !hanging) {
 			// The first word after a left tab does not fit: Word moves the tab to the next line, where
 			// it goes to the first stop after the line's start, instead of leaving it behind (#420).
-			const tabRun = placed.length > 1 ? placed.at(-1) : undefined;
+			const carry = jump || !token.glue ? 0 : gluedCarry(tokens, tokenIndex, placedTokens(), true);
+			// The same when the word is split across runs (page fields, R-coupure-pied-17): the tab goes
+			// down with the pieces of the word already on the line.
+			const tabAt = placed.length - 1 - (carry < placed.length ? carry : 0);
+			const tabRun = tabAt > 0 ? placed[tabAt] : undefined;
 			if (
 				token.kind === 'word' &&
 				!jump &&
@@ -1141,13 +1167,13 @@ function measureParagraph(
 				!paragraph.runs[tabRun.token.runIndex]?.positionalTab &&
 				!paragraph.runs[tabRun.token.runIndex]?.marker?.legacy
 			) {
-				placed.pop();
-				tokenCursor = tokenIndex - 1;
+				const moved = placed.length - tabAt;
+				placed.splice(tabAt);
+				tokenCursor = tokenIndex - moved;
 				flushLine(false, undefined);
-				tokenIndex -= 2;
+				tokenIndex -= moved + 1;
 				continue;
 			}
-			const carry = jump || !token.glue ? 0 : gluedCarry(tokens, tokenIndex, placedTokens(), true);
 			if (token.kind === 'word' && !jump) {
 				// Legacy squeezing accounts for existing hyphens above. Its interaction with automatic
 				// hyphenation is unmeasured.
@@ -1173,7 +1199,7 @@ function measureParagraph(
 				}
 			}
 			// Kinsoku and words split across runs: the glued tokens before this one go down with it.
-			if (carry && carry < placed.length) {
+			if (carry && carry < placed.length && !overlongAfterTabs(placed.length - carry)) {
 				placed.splice(placed.length - carry);
 				tokenCursor = tokenIndex - carry;
 				flushLine(false, undefined);
@@ -1217,7 +1243,7 @@ function measureParagraph(
 				: limit - lineWidthPx;
 			if (
 				width > available &&
-				placed.every(({ token }) => paragraph.runs[token.runIndex]?.synthetic)
+				(breaksAfterTabs || placed.every(({ token }) => paragraph.runs[token.runIndex]?.synthetic))
 			) {
 				const resume = jump ? undefined : tryHyphenate(tokenIndex, limit);
 				if (resume !== undefined) {

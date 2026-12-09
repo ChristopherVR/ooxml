@@ -24,7 +24,7 @@ export interface BodyIndex {
 	innerEnd: number;
 	/** The body's element children, in order. */
 	children: Child[];
-	/** The child index of each body block (`w:p` or `w:tbl`), in model order. */
+	/** The child index of each body block (`w:p` or `w:tbl`, or the control around it), in model order. */
 	blocks: number[];
 	/** The child index of the body's final `w:sectPr`. */
 	section: number;
@@ -88,8 +88,14 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 		return null;
 	}
 	const root = document.documentElement;
-	const body = elementsOf(root).next().value;
-	if (!body || !isWord(body, 'body') || body.innerStart === undefined) return null;
+	// The body follows the page colour (`w:background`) when the document has one.
+	let body: LiteElement | undefined;
+	for (const child of elementsOf(root))
+		if (isWord(child, 'body')) {
+			body = child;
+			break;
+		} else if (!isWord(child, 'background')) return null;
+	if (!body || body.innerStart === undefined) return null;
 	// Offsets are into the parser's text, which drops a byte order mark and turns line ends into
 	// line feeds (Word ends its XML declaration with CR LF): only splice when the source is that
 	// text from the body on, shifted by what the parser dropped before it.
@@ -101,16 +107,31 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 	const blocks: number[] = [];
 	const sectionBreaks: number[] = [];
 	let section = -1;
+	const comment = (element: LiteElement) =>
+		isWord(element, 'commentRangeStart') || isWord(element, 'commentRangeEnd');
+	// The blocks of a block content control, in the order `flatBlocks` reads them (through nested
+	// controls; a control without content holds none). They all splice as the control's own
+	// stretch: an edit inside a control takes the full path (`changedBlocks`), an edit beside one
+	// leaves it as it was. False when a comment range edge sits between its blocks.
+	const controlBlocks = (sdt: LiteElement, index: number): boolean => {
+		const content = wordChild(sdt, 'sdtContent');
+		if (content)
+			for (const element of elementsOf(content)) {
+				if (comment(element)) return false;
+				if (isWord(element, 'sdt')) {
+					if (!controlBlocks(element, index)) return false;
+				} else if (isWord(element, 'p') || isWord(element, 'tbl')) {
+					if (wordChild(wordChild(element, 'pPr'), 'sectPr')) sectionBreaks.push(blocks.length);
+					blocks.push(index);
+				}
+			}
+		return true;
+	};
 	for (const child of elementsOf(body)) {
-		// Block content controls are placed by id across the whole body: not here. Nor a comment
-		// range edge between blocks, which tells every paragraph's writer where that range is.
-		if (
-			isWord(child, 'sdt') ||
-			isWord(child, 'commentRangeStart') ||
-			isWord(child, 'commentRangeEnd')
-		)
-			return null;
+		// A comment range edge between blocks tells every paragraph's writer where that range is.
+		if (comment(child)) return null;
 		const index = children.length;
+		if (isWord(child, 'sdt') && !controlBlocks(child, index)) return null;
 		if (isWord(child, 'p') || isWord(child, 'tbl')) {
 			if (wordChild(wordChild(child, 'pPr'), 'sectPr')) sectionBreaks.push(blocks.length);
 			blocks.push(index);

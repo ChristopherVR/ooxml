@@ -110,6 +110,8 @@ export interface SectionProperties {
 	 * filling in forms (Word protects every other section). Read only.
 	 */
 	formProtection?: false;
+	/** `w:bidi`: a right-to-left section; Word prints its line numbers in the right margin. Read only. */
+	rightToLeft?: true;
 	verticalAlign?: StVerticalJc;
 	pageNumbering?: SectionPageNumbering;
 	/** `w:lnNumType` is present (line numbers are on for this section). */

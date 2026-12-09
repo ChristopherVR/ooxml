@@ -197,8 +197,11 @@ function measureColumns(
 		const cell = row.at(-1);
 		return cell ? cell.start + cell.span : 0;
 	});
+	// A column that only exists inside merged cells has no content of its own: Word sizes it from
+	// the preferred widths of the merged cells around it (2405: a 37.5 pt column between a
+	// three-column and a two-column merge), with or without a table width.
 	const usedPreferredSpans =
-		table.autofit?.widthPx !== undefined &&
+		(table.autofit?.widthPx !== undefined || ownCell.includes(false)) &&
 		rowEnds.includes(count) &&
 		(rowEnds.some((end) => end > 0 && end < count) ||
 			ownCell.includes(false) ||
@@ -307,7 +310,10 @@ const PERCENT_TABLE_STROKES_PX = 8 * TWIP_PX;
 /** A fixed percentage-width table laid out for its own text column (see `fixedTableGrid`). */
 function scaleFixedPercentTable(table: LayoutTable, fraction: number, availablePx: number) {
 	const width = table.widthPx ?? 0;
-	const target = fraction * Math.max(0, availablePx - PERCENT_TABLE_STROKES_PX);
+	const target =
+		table.fixedLegacyMarginsPx !== undefined
+			? fraction * (availablePx + table.fixedLegacyMarginsPx)
+			: fraction * Math.max(0, availablePx - PERCENT_TABLE_STROKES_PX);
 	if (!(width > 0) || Math.abs(target - width) < 1e-6) return table;
 	const k = target / width;
 	return {

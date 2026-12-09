@@ -73,6 +73,7 @@ export function runToInlineNodes(
 							href: run.link.href ?? null,
 							anchor: run.link.anchor ?? null,
 							tooltip: run.link.tooltip ?? null,
+							relationshipId: run.link.relationshipId ?? null,
 						}),
 					]
 				: [];

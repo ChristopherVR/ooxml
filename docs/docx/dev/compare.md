@@ -116,9 +116,9 @@ place and have unique, unchanged text outside the text box. Existing individuall
 
 Tracked page setup includes first-page and subsequent-page printer tray choices. Rejecting the
 change restores the original choices or removes an override if no tray was specified before.
-When both versions define a document grid, rejecting a change restores its earlier line and
-character spacing. An absent original grid is still reported as not compared. When a changed
-section break originally started on the next page, rejecting restores that default even when
+Rejecting a document grid change restores its earlier line and character spacing, or removes a
+grid added to a section that had none. When a changed section break originally started on the
+next page, rejecting restores that default even when
 the original document did not specify a break type explicitly.
 
 A single otherwise unchanged move to or from the final body paragraph keeps the separate

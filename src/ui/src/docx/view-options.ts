@@ -4,6 +4,7 @@ import type { ReadAloudOptions } from './read-aloud-session';
 import { findLocalizedControl } from './localization';
 import type { RibbonActionId } from 'ooxml-core/docx/ui';
 import { applyRibbonVisibility } from './ribbon-visibility';
+import { setFontFamilyItems } from './ribbon-combo';
 import { mergeHiddenActions } from 'ooxml-core/embedding';
 import { applyHostRibbonTabs } from '../embedding/host-ribbon-tabs';
 import {
@@ -34,6 +35,7 @@ export function applyViewOptions(core: EditorCore): void {
 	const { showThumbnails, showToolbar, hiddenActions, customization } = core.viewOptions;
 	navigator?.setOpen(showThumbnails);
 	if (!toolbar) return;
+	setFontFamilyItems(toolbar, customization.fontFamilies);
 	applyRibbonVisibility(
 		toolbar,
 		showToolbar,

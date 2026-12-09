@@ -89,6 +89,11 @@ export interface AbstractNumDefinition {
 	 * The levels of that list's definition replace this definition's own (Word draws them).
 	 */
 	linkedNumId?: string;
+	/**
+	 * `w:multiLevelType w:val="singleLevel"`: Word numbers every `w:ilvl` of such a list with its
+	 * level 0 (counter, text and indents), even when deeper levels are defined.
+	 */
+	singleLevel?: true;
 }
 export interface NumLevelOverride {
 	startOverride?: number;

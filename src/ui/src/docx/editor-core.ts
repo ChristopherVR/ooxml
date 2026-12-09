@@ -29,7 +29,11 @@ import { modelForAcceptedEdit } from './apply-model';
 import type { SearchPanelHandle } from './search-panel';
 import { CollaborationSession } from './collaboration-session';
 import { roomFor, type DocxRoom } from './collaboration-room';
-import { repairCollaborativeDocumentIds, isWordYjsRemoteTransaction } from 'ooxml-core/docx/ui';
+import {
+	forcesTrackChanges,
+	repairCollaborativeDocumentIds,
+	isWordYjsRemoteTransaction,
+} from 'ooxml-core/docx/ui';
 import type { EditorTheme, EditorThemeMode } from 'ooxml-core/docx/ui';
 import type { EditorLocale } from './localization';
 import { findLocalizedControl, formatPageStatus } from './localization';
@@ -291,6 +295,7 @@ export class EditorCore {
 			model: () => this.model,
 			canDefineList: () => !this.readOnly && !this.collab.active,
 			theme: () => this.model.theme,
+			fontFamilies: () => this.viewOptions.customization.fontFamilies,
 			zoom: {
 				percent: () => Math.round(this.pages.zoom * 100),
 				setPercent: (percent) => this.pages.setZoom(percent),
@@ -391,6 +396,10 @@ export class EditorCore {
 			...this.host,
 			reviewDisplayMode: () => this.reviewDisplayMode,
 			savedModel: () => this.loaded?.model,
+			tracksChanges: () =>
+				Boolean(this.model.trackChanges) || forcesTrackChanges(this.model.protection),
+			reviewAuthor: () => this.reviewAuthor,
+			revisionIds: () => this.collab.ids,
 			images: () => this.imageMedia,
 			plugins: () => this.inserts.plugins(),
 			sectionIndex: () => (this.view ? currentSectionIndex(this.view, this.model) : 0),

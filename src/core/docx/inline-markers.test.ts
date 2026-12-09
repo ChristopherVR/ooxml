@@ -48,6 +48,20 @@ const heldBy = (xml: string, tag: string, needles: string[]) =>
 	);
 
 describe('editing paragraphs that hold position markers', () => {
+	it('gives each part of a run split at a marker its own xml:space', async () => {
+		// 90: a run split at a bookmark kept `xml:space="preserve"` on a part without edge spaces.
+		const { loaded, paragraph } = await load(
+			`<w:p><w:r><w:t>ab</w:t></w:r><w:bookmarkStart w:id="2" w:name="B"/>${run(' cd ')}<w:bookmarkEnd w:id="2"/></w:p>`,
+		);
+		paragraph.runs = [{ text: 'ab cd ', bold: true }];
+		expectInOrder(await savedParagraph(loaded), [
+			'<w:t>ab</w:t>',
+			'<w:bookmarkStart w:id="2" w:name="B"/>',
+			'<w:t xml:space="preserve"> cd </w:t>',
+			'<w:bookmarkEnd w:id="2"/>',
+		]);
+	});
+
 	it.each(['dir', 'bdo'])(
 		'keeps text inside a %s wrapper when loading and editing',
 		async (tag) => {

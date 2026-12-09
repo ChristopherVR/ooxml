@@ -1695,6 +1695,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       merges (`cellIns`, `cellDel`, `cellMerge`, which Word 16 itself no longer writes) are read,
       listed as Word's Inserted, Deleted and Merged Cells, marked in Word's cell colours, resolved
       singly or together in the core and the editor, and saved (`docx/table-cell-revisions.test.ts`).
+- [x] **P1** With Track Changes on, typing and deleting in an existing header, footer, footnote or
+      endnote (double-click to edit) is recorded as tracked changes, as in the body, and Accept All
+      and Reject All resolve them (`src/ui/src/docx/track-story-edits.test.ts`).
 - [x] **P1** Review > Show Markup (Formatting and Specific People) filters what All Markup marks,
       Accept and Reject All Changes Shown follow it, and Accept or Reject All Formatting resolve only
       formatting; All Markup draws Word's "Formatted: ..." balloons and the pilcrow of an inserted or
@@ -1715,6 +1718,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`markup: 'original'`), joining a paragraph whose mark was inserted and dropping inserted
       rows, and its markup pane shows list-number and cell-mark balloons
       (`docx/pdf-export/export-pdf-review-views.test.ts`).
+- [x] **P1** With Track Changes on, inserting a page or column break or a footnote or endnote
+      reference records an insertion, and deleting one keeps it as a tracked deletion, as Word
+      does; rejecting an inserted reference removes its note (`docx/ui/hard-break-revisions.ts`,
+      `src/ui/src/docx/track-breaks-and-notes.test.ts`). The text of a new note is not tracked.
 - [x] **P1** Fields update as in Word: each shows its saved result until updated (F9 on the
       selection, right-click Update Field, Ctrl+A then F9, References > Update Fields), and PAGE,
       NUMPAGES and SECTIONPAGES (with `\*` number formats) follow the pagination in the body,

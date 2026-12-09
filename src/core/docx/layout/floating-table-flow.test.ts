@@ -350,6 +350,20 @@ describe('floating table placement', () => {
 		expect(floated.pages[0]!.footnotes?.[0]?.yPx).toBe(plain.pages[0]!.footnotes?.[0]?.yPx);
 	});
 
+	// M-115: a full-width table positioned 3745 twips from the top of the page, under four title
+	// lines, too long for the page. Word starts it at its position and continues it on the next page.
+	it('starts a page-anchored table that splits at its position, not under the text', () => {
+		const long = floatingTable(60, {
+			widthPx: 600,
+			floating: { ...frame, relativeFromV: 'page', offsetYPx: 300 },
+		});
+		const result = layoutDocument(input([paragraph('title'), long, paragraph('after')]), measurer);
+		const [first, second] = tables(result);
+		expect(first!.yPx).toBe(200);
+		expect(second!.yPx).toBe(0);
+		expect(result.pages.length).toBe(2);
+	});
+
 	it('lets a continuous section start below the flow, not below the table', () => {
 		const low: LayoutTable = floatingTable(2, {
 			floating: { ...frame, relativeFromV: 'page', offsetYPx: 600 },

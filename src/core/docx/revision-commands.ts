@@ -236,7 +236,11 @@ export const rejectRevision = (model: DocumentModel, id: string): DocumentModel 
 
 function clearRunRevision(paragraph: Paragraph, runIndex: number): void {
 	const run = paragraph.runs[runIndex];
-	if (run) delete run.revision;
+	if (!run) return;
+	// A run inserted and then deleted is left as the insertion when its deletion is rejected.
+	if (run.revision?.kind === 'delete' && run.insertion) run.revision = run.insertion;
+	else delete run.revision;
+	delete run.insertion;
 }
 
 /** Keeps (`remove` false) or removes a tracked row; a table left without rows goes too. */
@@ -364,6 +368,16 @@ function applyAll(
 		if (!live) continue;
 		current = apply(current, entry.id);
 	}
+	// A run inserted and then deleted shows its insertion once the deletion is rejected: Reject All
+	// takes it too, as Word does.
+	const hidden = new Set(
+		documentParagraphs(model).flatMap((paragraph) =>
+			paragraph.runs.flatMap((run) => (run.insertion ? [run.insertion.id] : [])),
+		),
+	);
+	for (const entry of hidden.size ? listRevisions(current) : [])
+		if (hidden.delete(entry.id) && entry.kind === 'insert' && matches(entry, filter))
+			current = apply(current, entry.id);
 	return current;
 }
 

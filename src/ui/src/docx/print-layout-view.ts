@@ -224,7 +224,11 @@ export function createPrintLayoutController(
 				measurer,
 				dictionary,
 			),
-			lineNumbers: (model.sections ?? []).map((section) => section.lineNumberSettings),
+			lineNumbers: (model.sections ?? []).map((section) =>
+				section.lineNumberSettings && section.rightToLeft
+					? { ...section.lineNumberSettings, rightToLeft: true }
+					: section.lineNumberSettings,
+			),
 			pageBorders: (model.sections ?? []).map((section) =>
 				themedPageBorders(section.pageBorders, model.theme),
 			),

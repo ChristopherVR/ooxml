@@ -10,7 +10,7 @@ import { runFieldInstruction } from './field-runs';
 import { annotationEdge } from './inline-annotations';
 import { isAnnotationWrapper, isPositionMarker, type InlineMarker } from './inline-markers';
 import { runPositionalTab, runSymbol } from './special-characters';
-import { hasSpecialBreak, isCachedPageBreak, isModeledBreak } from './breaks';
+import { hasSpecialBreak, isCachedPageBreak, isModeledBreak, splitBreakRun } from './breaks';
 import { isCommentReferenceRun } from './parse-revisions';
 import { isCommentAnchorElement, isRevisionWrapperElement } from './write-revisions';
 import { getW, isElement, named, type XmlElement } from './xml';
@@ -104,7 +104,9 @@ function runIsSafe(run: XmlElement): boolean {
  * (hyperlink, simple field or control content) or wrapper inside it, within the tracked change
  * `revision` if any. An inline content control is read at the paragraph's level or directly in
  * another one's content (`nested`, the controls inside `container`, outermost first); a hyperlink
- * or simple field in a control's content is the run's `wrapper`.
+ * or simple field in a control's content is the run's `wrapper`. `countNested` instead reads every
+ * control inside a control as a container of its own, only to count its runs (see
+ * nested-inline-controls.ts).
  */
 function runsOf(
 	parent: XmlElement,
@@ -115,6 +117,7 @@ function runsOf(
 	revision?: XmlElement,
 	nested: readonly XmlElement[] = [],
 	wrapper?: XmlElement,
+	countNested = false,
 ): boolean {
 	const inContainer = {
 		...(container && { container }),
@@ -138,8 +141,13 @@ function runsOf(
 			// A comment's reference run is carried like a marker (comment-anchors-write.ts).
 			if (isCommentReferenceRun(child))
 				markers.push({ element: child, boundary: slots.length, ...markerAt });
-			else if (!runIsSafe(child)) return false;
-			else slots.push({ element: child, ...inSlot });
+			else
+				// A page or column break beside other content is a run of its own in the model
+				// (parse-revisions.ts), so each piece is a slot; the pieces replace the run.
+				for (const piece of splitBreakRun(child)) {
+					if (!runIsSafe(piece)) return false;
+					slots.push({ element: piece, ...inSlot });
+				}
 		} else if (
 			isPositionMarker(child) ||
 			named(child, 'commentRangeStart') ||
@@ -158,15 +166,24 @@ function runsOf(
 					...markerAt,
 				});
 			edge('start');
-			if (!runsOf(child, container, slots, markers, paragraph, revision, nested, wrapper))
+			if (
+				!runsOf(child, container, slots, markers, paragraph, revision, nested, wrapper, countNested)
+			)
 				return false;
 			edge('end');
 		} else if (isRevisionWrapperElement(child) && (!container || (isSdt(container) && !wrapper))) {
-			if (!runsOf(child, container, slots, markers, paragraph, child, nested)) return false;
-		} else if (isSdt(child) && parent === paragraph) {
+			if (
+				!runsOf(child, container, slots, markers, paragraph, child, nested, undefined, countNested)
+			)
+				return false;
+		} else if (isSdt(child) && (parent === paragraph || (countNested && isSdt(container)))) {
 			const content = sdtContent(child);
 			const before = slots.length;
-			if (content && !runsOf(content, child, slots, markers, paragraph)) return false;
+			if (
+				content &&
+				!runsOf(content, child, slots, markers, paragraph, undefined, [], undefined, countNested)
+			)
+				return false;
 			if (slots.length === before) slots.push({ container: child });
 		} else if (isSdt(child) && container && parent === sdtContent(nested.at(-1) ?? container)) {
 			// A control directly in a control's content, as Word nests them (no tracked change).
@@ -183,13 +200,16 @@ function runsOf(
 			!wrapper
 		) {
 			const before = slots.length;
-			if (!runsOf(child, container, slots, markers, paragraph, revision, nested, child))
+			if (
+				!runsOf(child, container, slots, markers, paragraph, revision, nested, child, countNested)
+			)
 				return false;
 			if (named(child, 'fldSimple') && slots.length === before)
 				slots.push({ container, ...(nested.length && { nested: [...nested] }), wrapper: child });
 		} else if ((named(child, 'hyperlink') || named(child, 'fldSimple')) && !container) {
 			const before = slots.length;
-			if (!runsOf(child, child, slots, markers, paragraph, revision)) return false;
+			if (!runsOf(child, child, slots, markers, paragraph, revision, [], undefined, countNested))
+				return false;
 			// The parser shows a placeholder for a simple field without a cached result.
 			if (named(child, 'fldSimple') && slots.length === before) slots.push({ container: child });
 		} else if (!isCommentAnchorElement(child) || container) return false;
@@ -208,6 +228,18 @@ export function collectInlineSlots(
 	const slots: InlineSlot[] = [];
 	const markers: InlineMarker[] = [];
 	return runsOf(paragraph, undefined, slots, markers, paragraph) ? { slots, markers } : undefined;
+}
+
+/**
+ * The paragraph's run slots like `collectInlineSlots`, also reading inline content controls nested
+ * in others. The writer cannot rebuild those (it writes one control per run); this only tells
+ * which runs each top-level element holds.
+ */
+export function collectNestedInlineSlots(paragraph: XmlElement): InlineSlot[] | undefined {
+	const slots: InlineSlot[] = [];
+	return runsOf(paragraph, undefined, slots, [], paragraph, undefined, [], undefined, true)
+		? slots
+		: undefined;
 }
 
 /** Top-level paragraph children that `buildInlineContent` output replaces. */

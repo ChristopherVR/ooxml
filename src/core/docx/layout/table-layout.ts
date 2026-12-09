@@ -218,7 +218,9 @@ export function layoutRow(
 		};
 		const leftBorder = frameBorders ? (cell.borders?.left?.widthPx ?? 0) : 0;
 		const rightBorder = frameBorders ? (cell.borders?.right?.widthPx ?? 0) : 0;
-		const top = margins.top + (cell.borders?.top?.widthPx ?? 0);
+		// Outside the frame model too, the text of every cell sits below the row's widest top edge
+		// (M-100, M-115: a label cell without a top rule beside cells with one was set 0.5 pt high).
+		const top = margins.top + Math.max(0, ...row.cells.map((c) => c.borders?.top?.widthPx ?? 0));
 		const padding = frameBorders
 			? {
 					top: margins.top + rowTopBorder,
@@ -326,11 +328,14 @@ export function layoutRow(
 		...laidOut.map((cell, index) => ((row.cells[index]?.rowSpan ?? 1) > 1 ? 0 : cell.heightPx)),
 	);
 	// Word reserves the row's largest cell margins and its widest top edge around the minimum.
+	// Without the border frame model the text is still set below each cell's top edge
+	// (`wordCellInsets`), and the minimum, measured between the strokes, sits below the widest one.
+	const cellTopBorder = Math.max(0, ...row.cells.map((cell) => cell.borders?.top?.widthPx ?? 0));
 	const ownMinimumHeightPx = rowMinHeight
 		? rowMinHeight +
 			topMargin +
 			bottomMargin +
-			(frameBorders ? Math.max(topBorder, row.mergedRowMark?.topBorderPx ?? 0) : 0)
+			(frameBorders ? Math.max(topBorder, row.mergedRowMark?.topBorderPx ?? 0) : cellTopBorder)
 		: 0;
 	const minimumHeightPx = Math.max(row.mergedMinimumHeightPx ?? 0, ownMinimumHeightPx);
 	// MS-OI29500 §2.1.180: Word adds the largest bottom cell padding to an exact height.

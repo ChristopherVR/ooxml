@@ -255,7 +255,8 @@ export function styleRefSource(model: DocumentModel): StyleRefSource {
 			if (prefix && text.startsWith(prefix)) text = text.slice(prefix.length);
 			if (suffix && text.endsWith(suffix)) text = text.slice(0, -suffix.length);
 		}
-		return text.trim().replace(/\.+$/, '');
+		// Word keeps an ideographic space that ends the number (`附录\u00a0%1\u3000`, 3095).
+		return text.replace(/^[^\S\u3000]+|[^\S\u3000]+$/gu, '').replace(/\.+$/, '');
 	};
 	const portions = (
 		at: number,

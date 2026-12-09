@@ -218,17 +218,52 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		expect(spliced['word/document.xml']).not.toContain('Title textX');
 	});
 
-	it('takes the full path for a block content control', async () => {
+	it('splices an edit beside a block content control, and keeps the control as it was', async () => {
+		// 23 documents of the corpus hold one (110, 119, 132, 140, 85, 86): a typed letter outside it
+		// reserialised every paragraph of document.xml.
+		const control = `<w:sdt><w:sdtPr><w:id w:val="12"/></w:sdtPr><w:sdtContent>${paragraph(run('In a control'))}<w:sdt><w:sdtPr><w:id w:val="13"/></w:sdtPr><w:sdtContent>${paragraph(run('l&apos;été'))}</w:sdtContent></w:sdt></w:sdtContent></w:sdt>`;
+		const withControl = DOCUMENT.replace('<w:proofErr w:type="spellStart"/>', control);
+		for (const edit of ['types into the first paragraph', 'types into the last paragraph']) {
+			const before = bodySplicing.spliced;
+			const { spliced, full } = await bothWays(await fixture(withControl), [EDITS[edit]!]);
+			expect(bodySplicing.spliced, edit).toBe(before + 1);
+			expect(canonical(spliced['word/document.xml']!), edit).toBe(
+				canonical(full['word/document.xml']!),
+			);
+			expect(spliced['word/document.xml'], edit).toContain(control);
+		}
+	});
+
+	it('takes the full path for an edit inside a block content control', async () => {
 		const withControl = DOCUMENT.replace(
 			'<w:proofErr w:type="spellStart"/>',
 			`<w:sdt><w:sdtPr><w:id w:val="12"/></w:sdtPr><w:sdtContent>${paragraph(run('In a control'))}</w:sdtContent></w:sdt>`,
 		);
 		const before = bodySplicing.spliced;
 		const { spliced, full } = await bothWays(await fixture(withControl), [
-			EDITS['types into the first paragraph']!,
+			typeInto('In a control'),
 		]);
 		expect(bodySplicing.spliced).toBe(before);
 		expect(spliced['word/document.xml']).toBe(full['word/document.xml']);
+	});
+
+	it('splices a body that follows a page colour, and keeps its other blocks as they were', async () => {
+		// LibreOffice and Word write w:background before w:body (2232, 139, 74): the full path
+		// reserialised every paragraph (&apos; -> ', empty runs) for one typed letter.
+		const coloured = DOCUMENT.replace(
+			'<w:body>',
+			'<w:background w:color="FFFFCC"/><w:body>',
+		).replace(run('Title text'), `${run('Title text')}<w:r><w:rPr/></w:r>${run('l&apos;été')}`);
+		const before = bodySplicing.spliced;
+		const { spliced, full } = await bothWays(await fixture(coloured), [
+			EDITS['types into the last paragraph']!,
+		]);
+		expect(bodySplicing.spliced).toBe(before + 1);
+		const xml = spliced['word/document.xml']!;
+		expect(canonical(xml)).toBe(canonical(full['word/document.xml']!));
+		const last = coloured.indexOf(paragraph(run('Last paragraph')));
+		expect(xml.startsWith(coloured.slice(0, last))).toBe(true);
+		expect(xml).toContain('<w:background w:color="FFFFCC"/>');
 	});
 
 	it('takes the full path when blocks are added or removed', async () => {
@@ -256,5 +291,42 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		expect(drawings.next()).toBe('5');
 		restore();
 		expect(drawings.next()).toBe('5');
+	});
+});
+
+describe('saving a header or footer edit', () => {
+	it('splices the body and keeps document.xml as it was', async () => {
+		const { letterheadFixture } = await import('./test-support/letterhead-fixture');
+		const bytes = await letterheadFixture();
+		const loaded = await loadDocx(bytes);
+		const header = loaded.model.sections?.[0]?.headers?.first;
+		const first = header?.blocks[0];
+		if (!header || first?.type !== 'paragraph') throw new Error('Expected a header paragraph');
+		const before = bodySplicing.spliced;
+		const edited: DocumentModel = {
+			...loaded.model,
+			sections: loaded.model.sections!.map((section, index) =>
+				index
+					? section
+					: {
+							...section,
+							headers: {
+								...section.headers,
+								first: {
+									...header,
+									blocks: [
+										{ ...first, runs: [...first.runs, { text: ' edited' }] },
+										...header.blocks.slice(1),
+									],
+								},
+							},
+						},
+			),
+		};
+		const parts = await partsOf(await loaded.save(edited, undefined, { now, ids: seeded() }));
+		const source = await partsOf(bytes);
+		expect(bodySplicing.spliced).toBe(before + 1);
+		expect(parts['word/header1.xml']).toContain('edited');
+		expect(canonical(parts['word/document.xml']!)).toBe(canonical(source['word/document.xml']!));
 	});
 });

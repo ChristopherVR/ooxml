@@ -20,6 +20,7 @@ import { paragraphFramedTableGroups } from './adapt-table-floating';
 import type { TextMeasurer } from './measure';
 import type { LayoutTable, LayoutTableRow, OversizedCantSplitRow } from './input';
 import type { LayoutTableBox, LayoutTableRowBox } from './result';
+import type { Exclusion } from './wrap';
 import { placeRotatedTableCells } from './rotated-table-cell-layout';
 import { placeSplitFloatingTable } from './flow-split-floating-table';
 
@@ -112,6 +113,24 @@ export function placeTable(
 		)
 	)
 		return false;
+	// A table positioned on the page that splits is laid out in the flow, but it still starts at its
+	// frame's top when that is further down the page than the text (M-115: w:tblpY 3745 twips from
+	// the page edge, under four title lines; Word starts it there and continues it on the next page).
+	if (
+		table.floating &&
+		table.floating.relativeFromV !== 'paragraph' &&
+		!table.floating.alignV &&
+		table.floating.offsetYPx >= 0
+	) {
+		const { yPx } = floatingTablePosition(
+			cursor,
+			table.floating,
+			table.widthPx ?? cursor.columnWidthPx,
+			0,
+		);
+		const top = yPx - cursor.page.marginTopPx;
+		if (top > cursor.y && top < cursor.y + cursor.remainingHeightPx()) cursor.advanceTo(top);
+	}
 	// Word only repeats the contiguous header group starting at the first row.
 	// A tblHeader flag after the first body row is ignored (ECMA-376 17.4.50).
 	const firstBodyRow = table.rows.findIndex((row) => !row.isHeader);
@@ -155,21 +174,25 @@ export function placeTable(
 			'Ordinary table border occupancy remains approximate for missing edges, non-solid or conflicting shared borders and changing row grids.',
 		);
 
-	// Word moves an in-flow table below an overlapping text frame. It can place the same
+	// Word moves an in-flow table below an overlapping text frame or wrapped picture (3266: a
+	// header logo, wrapTight, reaches 17 pt into the body; Word starts the full-width table under
+	// it, at 87.5 pt for a logo box ending at 89 pt and an unedited polygon ending at 87.2 pt), a
+	// picture with an authored polygon below that polygon, as its text does. It can place the
 	// table beside a floating table when there is enough room (#595).
 	const pageExclusions = exclusions?.(cursor.page.index);
 	if (!table.floating && pageExclusions?.length) {
 		const tableWidth = tableFrameWidth(table.widthPx ?? cursor.columnWidthPx, profile);
 		const columnLeft = cursor.page.marginLeftPx + cursor.column.xPx;
+		const bottomOf = (ex: Exclusion) =>
+			ex.contour ? Math.max(...ex.contour.vertices.map((point) => point.y)) : ex.yPx + ex.heightPx;
 		for (let guard = 0; guard < 8; guard++) {
 			const tableTop = cursor.page.marginTopPx + cursor.y;
 			const tableLeft = columnLeft + xPosition();
 			const tableRight = tableLeft + tableWidth;
 			const blocker = pageExclusions.find(
 				(ex) =>
-					(ex.fromTable || ex.fromTextFrame) &&
 					ex.yPx < tableTop + 1 &&
-					ex.yPx + ex.heightPx > tableTop + 1e-6 &&
+					bottomOf(ex) > tableTop + 1e-6 &&
 					(ex.topAndBottom ||
 						(ex.xPx < tableRight - 1e-6 && ex.xPx + ex.widthPx > tableLeft + 1e-6)),
 			);
@@ -179,7 +202,7 @@ export function placeTable(
 				sideOffsetXPx = rightStart;
 				break;
 			}
-			const belowY = blocker.yPx + blocker.heightPx - cursor.page.marginTopPx;
+			const belowY = bottomOf(blocker) - cursor.page.marginTopPx;
 			if (belowY <= cursor.y + 1e-6) break;
 			cursor.advanceTo(belowY);
 		}
@@ -209,6 +232,28 @@ export function placeTable(
 				height + row.heightPx - (index + 1 < rows.length ? (row.borderBottomPx ?? 0) : 0),
 			0,
 		);
+	// One anchored to the text keeps its w:tblpY below the anchor paragraph, and moves with that
+	// paragraph to the next page when its first row cannot start on this one below the offset
+	// (M-115 p. 3: w:tblpY 238 twips, a full-width table that cannot fit under the last line of
+	// page 2; Word starts it 11.9 pt below the body top of page 3, and the text after it follows).
+	if (
+		table.floating &&
+		table.floating.relativeFromV === 'paragraph' &&
+		!table.floating.alignV &&
+		table.floating.offsetYPx > 0 &&
+		table.rows[0]
+	) {
+		const offset = table.floating.offsetYPx;
+		const first = table.rows[0];
+		const firstLayout = layoutRow(first, cursor.columnWidthPx, measurer, note);
+		const minimum =
+			first.heightRule === 'exact'
+				? firstLayout.heightPx
+				: Math.min(rowStartHeight(first, firstLayout), firstLayout.heightPx);
+		if (!cursor.atColumnTop && offset + minimum > cursor.remainingHeightPx() + 1e-6)
+			cursor.newPage();
+		cursor.advanceTo(cursor.y + offset);
+	}
 	// An all-header table moves as a group before falling back to ordinary row pagination.
 	if (firstBodyRow === -1 && !cursor.atColumnTop && !table.allHeaderTableStaysInPlace) {
 		const group = table.rows.map((row) => layoutRow(row, cursor.columnWidthPx, measurer, note));
@@ -464,7 +509,16 @@ export function placeTable(
 			if (keepNext && !cantSplit && remainingRow.heightPx + nextHeight > remaining + 1e-6) {
 				cut = keepNext.cut(remainingRow, remaining, nextHeight, fresh || oversizedFloatingKeep);
 			}
-			if (remainingRow.heightPx <= remaining && cut >= remainingRow.heightPx) {
+			// The bottom rule of a row may run past the bottom margin: Word keeps a row whose lines fit
+			// (M-100 p. 1: the two lines of « Recognition… / Reconnaissance… » above a double rule).
+			const overhangPx = Math.min(
+				remainingRow.borderBottomPx ?? 0,
+				remainingRow.heightPx - remaining,
+			);
+			if (
+				remainingRow.heightPx - Math.max(0, overhangPx) <= remaining + 1e-6 &&
+				cut + Math.max(0, overhangPx) >= remainingRow.heightPx - 1e-6
+			) {
 				putRow(remainingRow);
 				remainingRow = null;
 				continue;

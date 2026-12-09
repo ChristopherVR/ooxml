@@ -46,7 +46,7 @@ function newHyperlink(
 		if (!allocator)
 			throw new Error('A relationship allocator is required to write new hyperlinks.');
 		container.setAttributeNS(REL_NS, 'r:id', allocator.addExternalHyperlink(link.href));
-	}
+	} else if (link.relationshipId) container.setAttributeNS(REL_NS, 'r:id', link.relationshipId);
 	if (link.anchor) setW(container, 'anchor', link.anchor);
 	if (link.tooltip) setW(container, 'tooltip', link.tooltip);
 	if (!getW(container, 'history')) setW(container, 'history', '1');
@@ -87,7 +87,12 @@ function runNodes(
 	if (wrapped) {
 		if (revision.kind === 'delete') convertToDeleteText(doc, node);
 		wrapper = revisionWrapper(doc, revision, node);
-		nodes.push(wrapper);
+		// Inserted, then deleted: the deletion inside the insertion, as Word writes it.
+		nodes.push(
+			revision.kind === 'delete' && run.insertion
+				? revisionWrapper(doc, run.insertion, wrapper)
+				: wrapper,
+		);
 	} else nodes.push(node);
 	for (const edge of [...closes].reverse()) nodes.push(...rangeEndNodes(doc, edge));
 	const text =

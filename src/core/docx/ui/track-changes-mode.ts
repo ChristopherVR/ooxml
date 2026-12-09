@@ -1,6 +1,6 @@
 import { expectDefined } from './defined';
 import { Plugin, PluginKey, type Transaction } from 'prosemirror-state';
-import { Mapping, ReplaceStep, Transform } from 'prosemirror-transform';
+import { DocAttrStep, Mapping, ReplaceStep, Transform, type Step } from 'prosemirror-transform';
 import { Fragment, Slice, type Mark, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { createClientId } from '../../collab/identity';
 import { createCollaborationIdGenerator } from './collaboration-identity';
@@ -10,7 +10,11 @@ import { trackParagraphFormatting } from './track-paragraph-formatting';
 import { trackSectionFormatting } from './track-section-formatting';
 import { trackTableFormatting } from './table-property-revision';
 import { trackTableStructure } from './track-table-rows';
-import { canonicalHardBreak, canonicalizeHardBreaks } from './hard-break-revisions';
+import {
+	canonicalHardBreak,
+	canonicalizeHardBreaks,
+	isRevisedInline,
+} from './hard-break-revisions';
 import { inlineTextRevision } from './review-inline-revisions';
 import { trackSimpleFieldDeletion } from './track-simple-field-deletion';
 import { trackParagraphBoundary } from './track-paragraph-boundaries';
@@ -28,11 +32,18 @@ interface TrackMeta {
 export const trackChangesPluginKey = new PluginKey<TrackState>('dve-track-changes');
 /** Transactions carrying this meta (remote collaboration steps) are never re-tracked. */
 export const REMOTE_TRANSACTION_META = 'dve-remote';
+/**
+ * Transactions carrying this meta only recompute derived state (note reference numbers); their
+ * plugin computes it again after a tracked replay, so they are never tracked.
+ */
+export const DERIVED_TRANSACTION_META = 'dve-derived';
+
+const isNotePartsStep = (step: Step) => step instanceof DocAttrStep && step.attr === 'noteParts';
 
 function withMark(fragment: Fragment, mark: Mark): Fragment {
 	const children: ProseMirrorNode[] = [];
 	fragment.forEach((node) => {
-		if (node.isText || node.type.name === 'hardBreak')
+		if (isRevisedInline(node))
 			children.push(canonicalHardBreak(node.mark(mark.addToSet(node.marks))));
 		else children.push(node.copy(withMark(node.content, mark)));
 	});
@@ -43,11 +54,13 @@ interface Segment {
 	from: number;
 	to: number;
 	ownInsertion: boolean;
+	/** Content already deleted with tracking, which a deletion over it leaves as it is. */
+	deleted?: boolean;
 }
 function segmentsOf(doc: ProseMirrorNode, from: number, to: number, author: string): Segment[] {
 	const segments: Segment[] = [];
 	doc.nodesBetween(from, to, (node, pos) => {
-		if (!node.isText && node.type.name !== 'hardBreak') return true;
+		if (!isRevisedInline(node)) return true;
 		const start = Math.max(pos, from);
 		const end = Math.min(pos + node.nodeSize, to);
 		if (end <= start) return true;
@@ -55,9 +68,17 @@ function segmentsOf(doc: ProseMirrorNode, from: number, to: number, author: stri
 		const ownInsertion = Boolean(
 			revision && ['insert', 'moveTo'].includes(revision.kind) && revision.author === author,
 		);
+		// Text a reviewer already deleted keeps that deletion (its author and date), as in Word.
+		const deleted = Boolean(revision && ['delete', 'moveFrom'].includes(revision.kind));
 		const last = segments.at(-1);
-		if (last && last.ownInsertion === ownInsertion && last.to === start) last.to = end;
-		else segments.push({ from: start, to: end, ownInsertion });
+		if (
+			last &&
+			last.ownInsertion === ownInsertion &&
+			Boolean(last.deleted) === deleted &&
+			last.to === start
+		)
+			last.to = end;
+		else segments.push({ from: start, to: end, ownInsertion, ...(deleted && { deleted }) });
 		return true;
 	});
 	return segments;
@@ -70,6 +91,8 @@ function segmentsOf(doc: ProseMirrorNode, from: number, to: number, author: stri
  */
 interface TrackedChange {
 	deletionIds: string[];
+	/** The edit removed content already deleted with tracking, which stays as it was. */
+	keptDeleted?: boolean;
 	deletedText: string;
 	insertionId?: string;
 	insertedText: string;
@@ -100,9 +123,13 @@ function applyTrackedReplace(
 		.reduce((sum, segment) => sum + (segment.to - segment.from), 0);
 	const insertAt = from + keptLength;
 	for (const segment of segments)
-		if (!segment.ownInsertion)
+		if (!segment.ownInsertion && !segment.deleted)
 			change.deletedText += transform.doc.textBetween(segment.from, segment.to, '\n');
 	for (const segment of [...segments].reverse()) {
+		if (segment.deleted) {
+			change.keptDeleted = true;
+			continue;
+		}
 		if (segment.ownInsertion) transform.delete(segment.from, segment.to);
 		else {
 			const id = nextRevisionId();
@@ -140,8 +167,8 @@ const nextMoveName = () => `move${createClientId().replaceAll('-', '')}`;
 function markMove(tr: Transaction, ids: ReadonlySet<string>, name: string): void {
 	const move = JSON.stringify({ name });
 	tr.doc.descendants((node, pos) => {
-		if (!node.isText && node.type.name !== 'hardBreak') return true;
-		if (node.type.name === 'hardBreak' && node.type.spec.attrs?.format) {
+		if (!isRevisedInline(node)) return true;
+		if (!node.isText && node.type.spec.attrs?.format) {
 			const revision = inlineTextRevision(node);
 			if (revision && ids.has(revision.id)) {
 				const format = JSON.parse(node.attrs.format);
@@ -220,10 +247,17 @@ export function trackChangesPlugin(
 			)
 				return null;
 			const relevant = transactions.filter(
-				(tr) => tr.docChanged && !tr.getMeta(FIELD_RESULT_REPAIR_META),
+				(tr) =>
+					tr.docChanged &&
+					!tr.getMeta(FIELD_RESULT_REPAIR_META) &&
+					!tr.getMeta(DERIVED_TRANSACTION_META),
 			);
 			if (!relevant.length) return null;
-			const steps = relevant.flatMap((tr) => tr.steps);
+			// The note parts an inserted note reference brings are kept as they are, after the
+			// tracked replay of the edit.
+			const noteParts = relevant.flatMap((tr) => tr.steps.filter(isNotePartsStep));
+			const steps = relevant.flatMap((tr) => tr.steps.filter((step) => !isNotePartsStep(step)));
+			if (!steps.length) return null;
 			const author = getAuthor() || 'Author';
 			const date = new Date(Date.now()).toISOString();
 			// A table edit (inserted or deleted rows, an inserted column) is tracked as Word does.
@@ -270,7 +304,8 @@ export function trackChangesPlugin(
 					() => idGenerator('revision'),
 				);
 			});
-			if (!transform.docChanged) return null;
+			// An edit that only removed content already deleted is undone and leaves nothing.
+			if (!transform.docChanged && !changes.some((change) => change.keptDeleted)) return null;
 			// newState already contains the untracked edit: undo it first so the tracked steps,
 			// computed against oldState.doc, apply to the document they were derived from. Undo
 			// derived field repairs too; fieldGuardPlugin projects them again after tracked replay.
@@ -285,6 +320,7 @@ export function trackChangesPlugin(
 				);
 			for (const { step, doc } of [...applied].reverse()) result.step(step.invert(doc));
 			for (const step of transform.steps) result.step(step);
+			for (const step of noteParts) result.step(step);
 			const meta: TrackMeta = { tracked: true };
 			const events = new Set(relevant.map((tr) => tr.getMeta('uiEvent')));
 			if (lastInput && Date.now() - lastInput.at < 1000) events.add(lastInput.event);

@@ -48,6 +48,12 @@ describe('shared mark-to-run conversion', () => {
 		expect(original.formatRevision?.author).toBe('Grace');
 	});
 
+	it('keeps the relationship id of a hyperlink whose relationship is missing', () => {
+		const original: TextRun = { text: 'plan', link: { relationshipId: 'rId99' } };
+		const node = schema.text(original.text, marksForRun(original, schema));
+		expect(linkFromMarks(node)).toEqual({ relationshipId: 'rId99' });
+	});
+
 	it('retains applied bold while an opaque mark carries an inherited explicit off', () => {
 		const original: TextRun = { text: 'Text', bold: false, fontFamilyComplexScript: 'Amiri' };
 		const node = schema.text('Text', [

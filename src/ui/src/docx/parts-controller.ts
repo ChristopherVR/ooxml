@@ -21,6 +21,7 @@ import { buildNotesElement } from './notes-view';
 import { attachNoteEditing, withMark, withoutMark } from './note-editor';
 import { convertNotesInView, insertNote, type NoteKind } from './note-commands';
 import { sectionPartsJson, HEADER_FOOTER_INPUT } from 'ooxml-core/docx/ui';
+import { trackChangesPlugin } from './track-changes-mode';
 import { effectiveHeaderFooter, withHeaderFooterLink } from './header-footer-link';
 import type { HeaderFooterContext } from './header-footer-ribbon';
 import { storyPreview, selectSectionStart } from './header-footer-navigation';
@@ -42,6 +43,12 @@ export interface PartsControllerHost extends EditorHost {
 	reviewDisplayMode?(): ReviewDisplayMode;
 	/** The model as last loaded or saved, whose note ids a conversion must not reuse. */
 	savedModel?(): DocumentModel | undefined;
+	/** Whether edits are recorded as tracked changes, in headers, footers and notes as in the body. */
+	tracksChanges?(): boolean;
+	/** The author tracked changes are recorded under. */
+	reviewAuthor?(): string;
+	/** Collision-resistant ids for recorded revisions (shared with a collaboration session). */
+	revisionIds?(): ((kind: string) => string) | undefined;
 }
 
 /** Headers, footers, footnotes and endnotes around the continuous editing surface. */
@@ -234,6 +241,12 @@ export class PartsController {
 			},
 			plugins: [
 				...this.host.plugins(),
+				// Typing in a header, footer or note is recorded like typing in the body, as in Word.
+				trackChangesPlugin(
+					() => this.host.reviewAuthor?.() ?? 'Author',
+					() => this.host.tracksChanges?.() ?? false,
+					...(this.host.revisionIds?.() ? [this.host.revisionIds()!] : []),
+				),
 				reviewDisplayPlugin(this.reviewMode),
 				reviewRunMarksPlugin(this.reviewMode),
 				runStylesPlugin(() => this.host.model(), this.reviewMode),

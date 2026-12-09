@@ -87,8 +87,10 @@ function wrap(ctx: CallContext, args: Value[], byRows: boolean): Value {
 	const values = ctx.toMatrix(args[0] ?? null);
 	if (values.rows !== 1 && values.cols !== 1) return ERR.VALUE;
 	const flat = values.flat();
-	const count = intAt(ctx, args, 1) ?? 0;
-	if (count < 1) return ERR.NUM;
+	const requested = intAt(ctx, args, 1) ?? 0;
+	if (requested < 1) return ERR.NUM;
+	// An entire vector that fits uses one row or column without adding padding.
+	const count = Math.min(requested, flat.length || requested);
 	const pad: Scalar = args.length > 2 ? ctx.toScalar(args[2] ?? null) : ERR.NA;
 	const other = Math.ceil(flat.length / count);
 	return byRows

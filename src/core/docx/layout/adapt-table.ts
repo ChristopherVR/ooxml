@@ -35,7 +35,11 @@ import { floatingFrame } from './adapt-table-floating';
 import { withAutoTextColor } from './auto-text-color';
 import { resolveTableCellMargins } from '../table-margins';
 import { cellSourceBlocks } from '../cell-blocks';
-import { contextualSpacingTwips, contextualStyleId } from '../contextual-spacing';
+import {
+	contextualSpacingTwips,
+	contextualStyleId,
+	suppressesContextualSpacing,
+} from '../contextual-spacing';
 import { isEmptyParagraph } from '../paragraph-content';
 import { fontOf } from './paragraph-tokens';
 import { sameList } from './keep-rules';
@@ -53,10 +57,15 @@ import type {
 
 const twipsToPx = twipsToPixels;
 
-/** Word drops automatic spacing at cell edges and compares the final paragraph with the end mark. */
+/**
+ * Word drops automatic spacing at cell edges and compares the final paragraph with the end mark. The
+ * first paragraph compares with the paragraph before it in the document, the last of the previous
+ * cell (R-contextuel-debut-cellule: a cell's contextual space before goes beside its own style).
+ */
 function applyCellParagraphSpacing(
 	blocks: (LayoutParagraph | LayoutTable)[],
 	defaultStyle: { styleId: string },
+	before?: LayoutParagraph,
 ): (LayoutParagraph | LayoutTable)[] {
 	const withStyle = (paragraph: LayoutParagraph) =>
 		paragraph.styleId ? paragraph : { ...paragraph, styleId: defaultStyle.styleId };
@@ -82,11 +91,13 @@ function applyCellParagraphSpacing(
 			? defaultStyle
 			: (following ?? (first?.kind === 'paragraph' ? withStyle(first) : undefined));
 		const { beforeTwips, afterTwips } = contextualSpacingTwips(previous, withStyle(block), next);
-		const before = autoBefore ? 0 : beforeTwips;
+		const crossCell =
+			index === 0 && before && suppressesContextualSpacing(withStyle(block), withStyle(before));
+		const spaceBefore = autoBefore || crossCell ? 0 : beforeTwips;
 		const after = autoAfter ? 0 : afterTwips;
 		return {
 			...block,
-			...(before !== undefined ? { spacingBeforeTwips: twips(before) } : {}),
+			...(spaceBefore !== undefined ? { spacingBeforeTwips: twips(spaceBefore) } : {}),
 			...(after !== undefined ? { spacingAfterTwips: twips(after) } : {}),
 		};
 	});
@@ -213,11 +224,6 @@ export function adaptTable(
 ): LayoutTable {
 	const fixedGrid = fixedTableGrid(table);
 	const grid = fixedGrid?.map(twipsToPx);
-	// A percentage table width sized the grid for the nominal text column; flow rescales it.
-	const fixedWidthFraction =
-		table.layout === 'fixed' && table.widthPercent !== undefined && fixedGrid !== table.grid
-			? table.widthPercent
-			: undefined;
 	const rowOverrides = table.rows.map((_, index) => table.rowProperties?.[index]?.tableOverrides);
 	const layoutFor = (index: number) => rowOverrides[index]?.layout ?? table.layout;
 	const autofit = table.rows.some((_, index) => layoutFor(index) === 'autofit');
@@ -309,6 +315,17 @@ export function adaptTable(
 			: undefined;
 	};
 	const firstCellLeftMarginPx = legacyCellPadding(0)?.left ?? 0;
+	// A fixed table with a percentage width takes that share of the column it is laid out in, its
+	// authored grid scaled to it (R-pct-fixe-11/-15: a grid of 6000 twips or of the text width, at
+	// 100 % or 80 %, comes out as wide in Word). Legacy Word takes the share of the column plus the
+	// first cell's left and last cell's right margin, so the cells' text spans the share of the
+	// column (M-87: columns 3-4 of a 100 % table 7.4 and 9 pt further right than its grid gives).
+	const fixedWidthFraction =
+		table.layout === 'fixed' && table.widthPercent !== undefined ? table.widthPercent : undefined;
+	const fixedLegacyMarginsPx =
+		fixedWidthFraction !== undefined && profile.generation === 'legacy'
+			? firstCellLeftMarginPx + (legacyCellPadding((firstRow?.length ?? 0) - 1)?.right ?? 0)
+			: undefined;
 	const lastCellRightMarginPx = table.floating
 		? (legacyCellPadding((firstRow?.length ?? 0) - 1)?.right ?? 0)
 		: 0;
@@ -343,6 +360,8 @@ export function adaptTable(
 		return found < 0 ? undefined : table.rows[rowIndex]?.[found];
 	};
 	let mergedRowParagraph: LayoutParagraph | undefined;
+	// The last paragraph of the cell before, in document order, for contextual spacing.
+	let previousCellLast: LayoutParagraph | undefined;
 	const rows: LayoutTableRow[] = table.rows.map((row, rowIndex) => {
 		const look = tableLookForRow(table, rowIndex);
 		const overrides = rowOverrides[rowIndex];
@@ -497,7 +516,10 @@ export function adaptTable(
 							: adaptTable(block, model, adaptParagraph, layoutFor(rowIndex) ?? 'fixed'),
 					),
 					defaultParagraphStyle,
+					previousCellLast,
 				);
+				const lastBlock = cellBlocks.at(-1);
+				previousCellLast = lastBlock?.kind === 'paragraph' ? lastBlock : undefined;
 				const textRotation =
 					parentLayout === undefined &&
 					cellBlocks.every(
@@ -554,6 +576,7 @@ export function adaptTable(
 		id: table.id,
 		...(grid ? { widthPx: grid.reduce((sum, width) => sum + width, 0) } : {}),
 		...(fixedWidthFraction !== undefined ? { fixedWidthFraction } : {}),
+		...(fixedLegacyMarginsPx !== undefined ? { fixedLegacyMarginsPx } : {}),
 		...(effectiveIndentPx ? { indentPx: effectiveIndentPx } : {}),
 		...(alignFirstCellText ? { alignFirstCellText: true } : {}),
 		...(profile.generation === 'legacy'
@@ -603,4 +626,39 @@ export function adaptTable(
 			: {}),
 		rows,
 	};
+}
+
+/**
+ * The first paragraph of a table's first cell compares its contextual space before with the
+ * paragraph before the table (R-contextuel-debut-cellule, cases D to D4 and D8).
+ */
+export function suppressTableStartSpacing<
+	T extends LayoutParagraph | LayoutTable | { kind: string },
+>(blocks: T[]): T[] {
+	return blocks.map((block, index) => {
+		const before = blocks[index - 1];
+		if (block.kind !== 'table' || before?.kind !== 'paragraph') return block;
+		const table = block as unknown as LayoutTable;
+		const paragraph = before as unknown as LayoutParagraph;
+		if (table.floating || paragraph.textFrame) return block;
+		const [row, ...rows] = table.rows;
+		const [cell, ...cells] = row?.cells ?? [];
+		const own = cell?.blocks ?? cell?.paragraphs;
+		const first = own?.[0];
+		if (
+			!row ||
+			!cell ||
+			first?.kind !== 'paragraph' ||
+			!first.spacingBeforeTwips ||
+			!suppressesContextualSpacing(first, paragraph)
+		)
+			return block;
+		const spaced = { ...first, spacingBeforeTwips: NO_TWIPS };
+		const replaced = {
+			...cell,
+			...(cell.blocks ? { blocks: [spaced, ...cell.blocks.slice(1)] } : {}),
+			...(cell.paragraphs ? { paragraphs: [spaced, ...cell.paragraphs.slice(1)] } : {}),
+		};
+		return { ...table, rows: [{ ...row, cells: [replaced, ...cells] }, ...rows] } as unknown as T;
+	});
 }

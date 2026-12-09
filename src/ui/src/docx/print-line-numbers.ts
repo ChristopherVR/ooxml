@@ -19,7 +19,8 @@ export function lineNumberLabel(mark: LineNumberMark): HTMLElement {
 	label.className = 'dve-print-line-number';
 	label.textContent = String(mark.number);
 	Object.assign(label.style, {
-		left: `${mark.rightPx - LABEL_WIDTH_PX}px`,
+		left: `${mark.leftPx ?? mark.rightPx - LABEL_WIDTH_PX}px`,
+		...(mark.leftPx !== undefined ? { textAlign: 'left' } : {}),
 		top: `${mark.topPx}px`,
 		height: `${mark.heightPx}px`,
 		lineHeight: `${mark.heightPx}px`,

@@ -35,6 +35,7 @@ import { overstrikeFields, overstrikeObject } from './legacy-eq';
 import type { TextMeasurer } from './measure';
 import { standaloneMathAlignment } from '../equation';
 import { resolveStyleListIndents } from '../paragraph-styles';
+import { listTabClears } from '../list-tab-clears';
 import { shapePaint } from './shape-paint';
 import type { TextBoxLayouts } from './text-box-layout';
 import { DEFAULT_FONT_SIZE_PT, NO_TWIPS, ptToPx } from './units';
@@ -63,7 +64,7 @@ import {
 import { isLiteralSoftHyphen } from '../literal-soft-hyphens';
 import { allCapsText, smallCapsText } from '../caps-display';
 import { formFieldDisplayText } from '../form-fields';
-import { formCheckboxObject } from './form-checkbox';
+import { checkboxRunsWithCodeFormatting, formCheckboxObject } from './form-checkbox';
 import { runsWithGlyphFallback } from './glyph-fallback';
 import { automaticTextColor } from '../../color/contrast';
 import { wordHighlightColors } from '../highlight';
@@ -73,7 +74,7 @@ import { first, parseXml } from '../xml';
 import { isEmptyParagraph } from '../paragraph-content';
 import { isLineHeightSpacing } from './line-metrics';
 import { fontOf } from './paragraph-tokens';
-import { adaptTable, border } from './adapt-table';
+import { adaptTable, border, suppressTableStartSpacing } from './adapt-table';
 import {
 	adaptBlockContentControlTags,
 	adaptContentControlTags,
@@ -920,12 +921,20 @@ export function adaptDocumentModel(
 		const styleListIndents =
 			label && !levelWins && catalog ? resolveStyleListIndents(paragraph, catalog) : undefined;
 		const indents = levelWins ? paragraph : (styleListIndents ?? resolved);
+		const labelTabTwips =
+			label?.tabStopTwips !== undefined &&
+			!listTabClears(paragraph, catalog, levelWins).has(label.tabStopTwips)
+				? label.tabStopTwips
+				: undefined;
 		const ownFirstLine = indents.firstLineTwips !== undefined || indents.hangingTwips !== undefined;
 		const mathAlignment = standaloneMathAlignment(paragraph.runs, model.mathDisplayAlignment);
 		const overstrikes =
 			textMeasurer && paragraph.runs.some((run) => run.fieldChar === 'begin')
 				? overstrikeFields(paragraph.runs)
 				: undefined;
+		const checkboxRuns = paragraph.runs.some((run) => run.formField?.kind === 'checkbox')
+			? checkboxRunsWithCodeFormatting(paragraph.runs)
+			: undefined;
 		function adaptOperand(run: TextRun): LayoutRun[] {
 			const { adapted, formatting } = adaptRunWithFormatting(
 				run,
@@ -947,7 +956,7 @@ export function adaptDocumentModel(
 					if (object) return [{ text: '', sourceLength: 1, object }];
 				}
 				const dropHyperlinkStyle = tocHyperlinkRuns.has(run);
-				return symbolSegments(run).flatMap((segment) => {
+				return symbolSegments(checkboxRuns?.get(run) ?? run).flatMap((segment) => {
 					const math = segment.equation;
 					const { adapted, formatting } = adaptRunWithFormatting(
 						math && mathAlignment && !math.display
@@ -1039,7 +1048,7 @@ export function adaptDocumentModel(
 			),
 			...(footnotes.length ? { footnotes } : {}),
 			...box,
-			...(resolved.tabStops?.length || label?.tabStopTwips !== undefined
+			...(resolved.tabStops?.length || labelTabTwips !== undefined
 				? {
 						tabStops: [
 							...(resolved.tabStops ?? []).map((stop) => ({
@@ -1047,8 +1056,8 @@ export function adaptDocumentModel(
 								align: stop.align,
 								...(stop.leader ? { leader: stop.leader } : {}),
 							})),
-							...(label?.tabStopTwips !== undefined
-								? [{ posPx: twipsToPx(label.tabStopTwips), align: 'left' as const }]
+							...(labelTabTwips !== undefined
+								? [{ posPx: twipsToPx(labelTabTwips), align: 'left' as const }]
 								: []),
 						].sort((a, b) => a.posPx - b.posPx),
 					}
@@ -1210,7 +1219,7 @@ export function adaptDocumentModel(
 	}
 
 	const blocks = [
-		...model.blocks.map(adaptBlock),
+		...suppressTableStartSpacing(model.blocks.map(adaptBlock)),
 		...endnoteBlocks(visibleModel, noteLabel, adaptNoteBlock),
 	];
 	const hiddenDropped = joinHiddenMarkParagraphs(model.blocks, blocks);

@@ -55,7 +55,8 @@ function deletedAround(map: StepMap, pos: number): boolean {
 /**
  * Moves anchors through the step maps of an edit by Word's rules (see the top of this file). A
  * block end (after a paragraph mark) takes in text typed at the end of its paragraph. Anchors of
- * a deleted range are left out.
+ * a deleted range are left out. The others keep the order they came in, so edges at one place
+ * stay in the order Word wrote them.
  */
 export function mapAnchors(
 	anchors: readonly PlacedAnchor[],
@@ -68,7 +69,8 @@ export function mapAnchors(
 		range[anchor.edge] ??= anchor;
 		ranges.set(anchor.name, range);
 	}
-	const result: PlacedAnchor[] = [];
+	const order = new Map<PlacedAnchor, number>(anchors.map((anchor, index) => [anchor, index]));
+	const result: { anchor: PlacedAnchor; index: number }[] = [];
 	for (const { start, end } of ranges.values()) {
 		let from = start?.pos;
 		let to = end?.pos;
@@ -85,10 +87,12 @@ export function mapAnchors(
 			if (to !== undefined) to = map.map(to, assoc(end));
 		}
 		if (deleted) continue;
-		if (start && from !== undefined) result.push({ ...start, pos: from });
-		if (end && to !== undefined) result.push({ ...end, pos: Math.max(to, from ?? to) });
+		if (start && from !== undefined)
+			result.push({ anchor: { ...start, pos: from }, index: order.get(start)! });
+		if (end && to !== undefined)
+			result.push({ anchor: { ...end, pos: Math.max(to, from ?? to) }, index: order.get(end)! });
 	}
-	return result;
+	return result.sort((a, b) => a.index - b.index).map(({ anchor }) => anchor);
 }
 
 /** The textblock position (`before`) and offset an anchor at `pos` belongs to in `doc`. */
@@ -179,13 +183,42 @@ export function markAnchorsCurrent(node: ProseMirrorNode, attr: string): void {
 export const anchorsCurrentIn = (node: ProseMirrorNode, attr: string): boolean =>
 	maintained.get(attr)?.has(node) ?? false;
 
-/** Marks every textblock of `doc` holding anchors in `attr` as current. */
-function markDocument(doc: ProseMirrorNode, attr: string): void {
-	doc.descendants((node) => {
+/**
+ * Marks every textblock of `doc` holding anchors in `attr` as current, except those at `stale`
+ * positions. A textblock left over from `before` keeps what it was: anchors that were not current
+ * (a paragraph whose markers the reader could not place, given a range around the whole paragraph
+ * for display) do not become the paragraph's real anchors because some other text was edited.
+ */
+function markDocument(
+	doc: ProseMirrorNode,
+	attr: string,
+	before?: ProseMirrorNode,
+	stale?: ReadonlySet<number>,
+): void {
+	const kept = new Set<ProseMirrorNode>();
+	before?.descendants((node) => {
 		if (!node.isTextblock) return true;
-		if ((node.attrs[attr] as unknown[] | null)?.length) markAnchorsCurrent(node, attr);
+		if (!anchorsCurrentIn(node, attr)) kept.add(node);
 		return false;
 	});
+	doc.descendants((node, pos) => {
+		if (!node.isTextblock) return true;
+		if ((node.attrs[attr] as unknown[] | null)?.length && !kept.has(node) && !stale?.has(pos))
+			markAnchorsCurrent(node, attr);
+		return false;
+	});
+}
+
+/** Names of the anchors held by textblocks of `doc` whose anchors are not current. */
+function staleNames(doc: ProseMirrorNode, attr: string): Set<string> {
+	const names = new Set<string>();
+	doc.descendants((node) => {
+		if (!node.isTextblock) return true;
+		if (!anchorsCurrentIn(node, attr))
+			for (const anchor of (node.attrs[attr] as TextAnchor[] | null) ?? []) names.add(anchor.name);
+		return false;
+	});
+	return names;
 }
 
 /** Whether a transaction set the anchors itself (an anchor command, or undo and redo). */
@@ -250,7 +283,7 @@ export function anchorMappingPlugin(options: {
 			if (trs.some(fromRoom)) return null;
 			// Undo, redo and anchor commands set the anchors themselves.
 			if (trs.some((tr) => setsAnchors(tr, attr))) {
-				markDocument(newState.doc, attr);
+				markDocument(newState.doc, attr, oldState.doc);
 				return null;
 			}
 			const anchors = collectAnchors(oldState.doc, attr);
@@ -261,7 +294,16 @@ export function anchorMappingPlugin(options: {
 			const mapped = mapAnchors(anchors, maps, rules);
 			const placed = pasting ? [...mapped, ...pastedCut(cut, trs, newState.doc, mapped)] : mapped;
 			const tr = storeAnchors(newState.tr, attr, anchorsByTextblock(newState.doc, placed), derive);
-			markDocument(tr.doc, attr);
+			// A textblock that receives anchors which were not current stays not current: the
+			// model keeps its earlier anchors and the writer moves the markers by a text diff.
+			const names = staleNames(oldState.doc, attr);
+			const stale = new Set<number>();
+			for (const anchor of placed)
+				if (names.has(anchor.name)) {
+					const place = home(tr.doc, anchor);
+					if (place) stale.add(place.at);
+				}
+			markDocument(tr.doc, attr, oldState.doc, stale);
 			const taken =
 				rules.paste === 'cut' && event(trs, 'cut') ? cutRanges(oldState, anchors, mapped) : null;
 			if (taken) tr.setMeta(key, { cut: taken });

@@ -69,4 +69,37 @@ describe('legacy form fields in Print Layout', () => {
 	it('leaves form fields unshaded when the document turns shading off', () => {
 		expect(layoutRuns({ formFieldShading: false }).every((run) => !run.background)).toBe(true);
 	});
+
+	it('sizes a check box from its field code, not from its begin marker (R-case-cocher)', () => {
+		// Word: a 12 pt begin run (16: the default) before a 10 pt code draws a 10 pt box on a 10 pt
+		// line; a 10 pt begin before a 20 pt code a 20 pt box, in modes 11 and 15 alike.
+		const box = (beginPt: number, codePt: number) => {
+			const input = adaptDocumentModel({
+				blocks: [
+					{
+						type: 'paragraph',
+						id: 'p1',
+						runs: [
+							{
+								text: '',
+								fieldChar: 'begin',
+								formField: { kind: 'checkbox', checkBox: { default: false, sizeAuto: true } },
+								fontSize: beginPt,
+							},
+							{ text: '', fieldCode: ' FORMCHECKBOX ', fontSize: codePt },
+							{ text: '', fieldChar: 'separate', fontSize: codePt },
+							{ text: '', fieldChar: 'end', fontSize: codePt },
+						],
+					},
+				],
+				page,
+				warnings: [],
+			});
+			const run = (input.sections[0]!.blocks[0] as LayoutParagraph).runs.find((r) => r.object);
+			return { sizePt: run!.fontSizePt, heightPt: (run!.object!.heightPx * 3) / 4 };
+		};
+		expect(box(12, 10)).toEqual({ sizePt: 10, heightPt: 10 });
+		expect(box(10, 20)).toEqual({ sizePt: 20, heightPt: 20 });
+		expect(box(20, 10)).toEqual({ sizePt: 10, heightPt: 10 });
+	});
 });

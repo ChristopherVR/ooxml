@@ -351,6 +351,22 @@ and workload fingerprints, and median/minimum/maximum wall and CPU timing after 
 Use `--paragraphs 10 --runs 1` for a smoke test. Compare matching workloads on the same
 runtime with at least five paired runs. There is no timing gate.
 
+### Shared XML: decode and normalize encoded Word parts
+
+After `bun run build`, run `node scripts/perf/bench-xml-decode.mjs`. This sends the same
+synthetic 12,000-paragraph multilingual Word part through the published XML entry in UTF-8,
+UTF-16LE and UTF-16BE, each with and without a byte order mark. It measures strict byte
+decoding separately from loading a part and encoding its normalized text for UTF-8 resave.
+Every result is checked against the complete expected text or bytes, including supplementary
+characters, original declarations in strict reads, BOM preservation only for UTF-8 inputs on
+resave, and the rewritten UTF-16 declarations. It excludes XML parsing, ZIP I/O and app startup.
+
+The report records each input's byte count and SHA-256, exact text/output fingerprints and
+first measured and warm wall/CPU timings. Fixture generation, hashing and verification are
+outside the timed operations. A first measurement is not a cold process or app launch.
+Use `--paragraphs 10 --runs 1` for a smoke test, or compare matching fingerprints and
+at least five repeated warm measurements on the same runtime. There is no timing gate.
+
 ### Excel in the browser: open, switch sheets, edit and download
 
 Build `ooxml-core` and `ooxml-ui` with `bun run build` and `bun run --cwd src/ui build`,

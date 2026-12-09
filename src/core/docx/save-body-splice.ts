@@ -17,13 +17,34 @@
 import { deepEqual } from './deep-equal';
 import { pageColorChanged } from './page-background';
 import { commentContinuations, continuationKey } from './comment-spans';
-import type { Block, DocumentModel } from './model';
+import type { Block, DocumentModel, HeaderFooterContent, HeaderFooterSlots } from './model';
 import type { PackageContext } from './parse';
 import type { BodyIndex } from './save-body-index';
 import { buildXml, parseXml, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 import type { ApplyModelResult, WriteScope } from './write';
 
 const SENTINEL = 'ooxml-body-splice-';
+/**
+ * What the body's section properties hold: a header or footer is referenced by its part, and its
+ * text lives in that part, which `applyHeaderFooterEdits` saves on its own. Editing a header's
+ * text therefore leaves the body to be spliced (before, it rewrote the whole of document.xml).
+ */
+function sectionsInBody(sections: DocumentModel['sections']): unknown {
+	const parts = (slots: HeaderFooterSlots | undefined) =>
+		slots &&
+		Object.fromEntries(
+			Object.entries(slots).map(([slot, content]: [string, HeaderFooterContent | undefined]) => [
+				slot,
+				content && { partName: content.partName, sourcePartName: content.sourcePartName },
+			]),
+		);
+	return sections?.map(({ headers, footers, ...section }) => ({
+		...section,
+		headers: parts(headers),
+		footers: parts(footers),
+	}));
+}
+
 /**
  * The body blocks a full write would rewrite (`writeParagraphImpl` and `writeTable` return the
  * others untouched), or undefined when this save must take the full path.
@@ -37,7 +58,7 @@ export function changedBlocks(
 		model.blocks.length !== base.blocks.length ||
 		index.blocks.length !== base.blocks.length ||
 		pageColorChanged(model, base) ||
-		!deepEqual(model.sections, base.sections)
+		!deepEqual(sectionsInBody(model.sections), sectionsInBody(base.sections))
 	)
 		return undefined;
 	// Every section break in the source ends a section of the model (the writer removes others).
@@ -72,22 +93,32 @@ export type SpliceWrite = (
 	scope: WriteScope,
 ) => ApplyModelResult;
 
-const firstElement = (node: ParentNode | null | undefined): XmlElement | undefined => {
-	for (let child = node?.firstChild; child; child = child.nextSibling)
-		if (child.nodeType === 1) return child as XmlElement;
-	return undefined;
-};
-
 const attributeText = (element: XmlElement) =>
 	Array.from(element.attributes, (attribute) => `${attribute.name}=${attribute.value}`).join('\0');
+
+/** The body element, after the page colour (`w:background`) when there is one. */
+const bodyOf = (document: XmlDocument): XmlElement | undefined => {
+	for (let child = document.documentElement?.firstChild; child; child = child.nextSibling)
+		if (
+			child.nodeType === 1 &&
+			(child as XmlElement).localName === 'body' &&
+			(child as XmlElement).namespaceURI === WORD_NS
+		)
+			return child as XmlElement;
+	return undefined;
+};
 
 /** What the writer may not change in the part around the stretches it was given. */
 const frame = (document: XmlDocument) => {
 	const root = document.documentElement;
-	const body = firstElement(root);
-	return root && body
-		? `${root.childNodes.length}\u0001${attributeText(root)}\u0001${attributeText(body)}`
-		: undefined;
+	const body = bodyOf(document);
+	if (!root || !body) return undefined;
+	// The page colour before the body is the full save's to change (`pageColorChanged`), not ours.
+	let siblings = '';
+	for (let child = root.firstChild; child; child = child.nextSibling)
+		if (child !== body && child.nodeType === 1)
+			siblings += `\u0002${buildXml(child as XmlElement)}`;
+	return `${root.childNodes.length}\u0001${attributeText(root)}\u0001${attributeText(body)}${siblings}`;
 };
 
 /** Changed paragraphs hold a section break exactly where the model ends a section. */
@@ -97,7 +128,7 @@ function sectionBreaksKept(
 	ends: ReadonlySet<string>,
 ): boolean {
 	const written: XmlElement[] = [];
-	for (let node = firstElement(document.documentElement)?.firstChild; node; node = node.nextSibling)
+	for (let node = bodyOf(document)?.firstChild; node; node = node.nextSibling)
 		if (
 			node.nodeType === 1 &&
 			(node as XmlElement).namespaceURI === WORD_NS &&

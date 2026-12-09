@@ -4,7 +4,7 @@ import { documentParagraphs } from './cell-blocks';
 import { isEmptyParagraph } from './paragraph-content';
 import type { NumberingCatalog, ParagraphListLabel } from './numbering-model';
 import { definedProps } from './defined-props';
-import { resolveNumberingLevel } from './numbering-parse';
+import { levelSource, resolveNumberingLevel } from './numbering-parse';
 import { NumberingCounters, substituteLvlText } from './numbering-counters';
 import { ListNumberFields } from './list-number-fields';
 import { resolveStyleNumbering } from './paragraph-styles';
@@ -89,7 +89,11 @@ function paragraphLabel(
 	// taking the last level's.
 	if (numbering.level > 8) return undefined;
 	const numId = String(numbering.numId);
-	const level = Math.max(0, numbering.level);
+	// A single-level list numbers every `w:ilvl` with its level 0 (R-niveau-absent: lists A and D,
+	// ilvl 1 and 2 counted on as 2), 3), …); other list types draw nothing for an undefined level.
+	const num = Object.hasOwn(catalog.nums, numId) ? catalog.nums[numId] : undefined;
+	const singleLevel = num ? levelSource(catalog, num.abstractNumId)?.singleLevel : undefined;
+	const level = singleLevel ? 0 : Math.max(0, numbering.level);
 	const def = resolveNumberingLevel(catalog, numId, level);
 	if (!def || def.numFmt === 'none') return undefined;
 	counters.advance(numId, level, def, catalog);

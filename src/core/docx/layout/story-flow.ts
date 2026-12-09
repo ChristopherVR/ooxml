@@ -1,7 +1,12 @@
 import type { Block, DocumentModel, HeaderFooterContent } from '../model';
 import { withComputedFieldRuns } from './computed-field-runs';
 import { adaptDocumentModel } from './adapter';
-import type { LayoutBlock, LayoutDocumentInput, LayoutTextFrame } from './input';
+import type {
+	LayoutBlock,
+	LayoutDocumentInput,
+	LayoutTableFloating,
+	LayoutTextFrame,
+} from './input';
 import type { TextMeasurer } from './measure';
 import {
 	headerFooterForPage,
@@ -98,6 +103,7 @@ export function flowStory(
 					...(physicalPage ? { drawingSizePage: physicalPage } : {}),
 				},
 				...(story?.addParagraphSpacing ? { addParagraphSpacing: true } : {}),
+				story: true,
 			},
 		],
 	};
@@ -223,10 +229,29 @@ export function flowStory(
 /** Move out-of-flow text frames from the measuring page to the physical page's anchors. */
 function storyColumn(flow: ReturnType<typeof flowStory>, page: LayoutPageBox, storyTopPx: number) {
 	const { column, storyPage, textFrames } = flow;
-	if (!column || !storyPage || !textFrames.size) return column;
+	// A floating table placed against the page or the margins is laid out on the story's measuring
+	// page; it goes to the same place on the physical page (2462: a footer table aligned to the
+	// page's bottom was drawn a million pixels down, off the page).
+	const tables = new Map<string, LayoutTableFloating>();
+	for (const block of flow.input.sections[0]?.blocks ?? [])
+		if (block.kind === 'table' && block.floating && block.floating.relativeFromV !== 'paragraph')
+			tables.set(block.id, block.floating);
+	if (!column || !storyPage || (!textFrames.size && !tables.size)) return column;
 	const before = pageFrames(storyPage, column, { topPx: 0, heightPx: 0 });
 	const after = pageFrames(page, column, { topPx: storyTopPx, heightPx: 0 });
 	const blocks = column.blocks.map((box) => {
+		if (box.kind === 'table' && box.floating) {
+			const floating = tables.get(box.blockId);
+			if (!floating) return box;
+			const point = { ...floating, widthPx: 0, heightPx: 0 };
+			const local = placeInFrames(point, before);
+			const physical = placeInFrames(point, after);
+			return {
+				...box,
+				xPx: (box.xPx ?? 0) + physical.xPx - local.xPx - page.marginLeftPx,
+				yPx: box.yPx + physical.yPx - local.yPx - storyTopPx,
+			};
+		}
 		if (box.kind !== 'paragraph' || !box.floating) return box;
 		const anchor = textFrames.get(box.blockId);
 		if (!anchor) return box;

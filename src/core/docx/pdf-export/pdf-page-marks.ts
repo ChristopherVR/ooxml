@@ -118,7 +118,11 @@ export function pageMarks(
 	model: DocumentModel,
 	pages: readonly LayoutPageBox[],
 ): DocxPdfPageMarks[] {
-	const numbering = (model.sections ?? []).map((section) => section.lineNumberSettings);
+	const numbering = (model.sections ?? []).map((section) =>
+		section.lineNumberSettings && section.rightToLeft
+			? { ...section.lineNumberSettings, rightToLeft: true }
+			: section.lineNumberSettings,
+	);
 	const numbered = numbering.some(Boolean);
 	const suppressed = numbered ? suppressedLineNumberParagraphs(model) : undefined;
 	const counter = { next: 1, section: -1 };
@@ -126,11 +130,21 @@ export function pageMarks(
 		const borders = model.sections?.[page.sectionIndex]?.pageBorders;
 		const lineNumbers = new Map<LayoutLine, LineNumberMark>();
 		if (numbered)
-			pageLineNumberMarks(page, numbering, counter, suppressed, (line, mark, columnLeftPx) => {
-				// Word snaps the column and the numbering distance separately to the printer grid.
-				const rightPx = wordPdfBoxOriginPx(columnLeftPx) - wordPdfPx(columnLeftPx - mark.rightPx);
-				lineNumbers.set(line, { ...mark, rightPx });
-			});
+			pageLineNumberMarks(
+				page,
+				numbering,
+				counter,
+				suppressed,
+				(line, mark, columnLeftPx, columnRightPx) => {
+					// Word snaps the column and the numbering distance separately to the printer grid.
+					const rightPx = wordPdfBoxOriginPx(columnLeftPx) - wordPdfPx(columnLeftPx - mark.rightPx);
+					const leftPx =
+						mark.leftPx === undefined
+							? undefined
+							: wordPdfBoxOriginPx(columnRightPx) + wordPdfPx(mark.leftPx - columnRightPx);
+					lineNumbers.set(line, { ...mark, rightPx, ...(leftPx === undefined ? {} : { leftPx }) });
+				},
+			);
 		return {
 			...(borders ? { borders } : {}),
 			lineNumbers,
@@ -264,7 +278,13 @@ export function lineNumberPainter(
 			sourceStart: 0,
 			sourceEnd: 0,
 		};
-		painter.text.draw(painter.page, fragment, mark.rightPx - deviceWidthPx, line, mark.topPx);
+		painter.text.draw(
+			painter.page,
+			fragment,
+			mark.leftPx ?? mark.rightPx - deviceWidthPx,
+			line,
+			mark.topPx,
+		);
 	};
 }
 

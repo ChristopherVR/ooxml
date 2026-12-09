@@ -103,6 +103,7 @@ export function validateRun(c: Checker, run: TextRun): void {
 		'must be "baseline", "superscript" or "subscript"',
 	);
 	validateRevision(c, 'revision', run.revision);
+	validateRevision(c, 'insertion', run.insertion);
 	if (run.image) {
 		const image = c.at('.image');
 		for (const key of ['widthPx', 'heightPx'] as const)
