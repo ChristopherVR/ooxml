@@ -267,9 +267,9 @@ export interface FileToolParams extends Record<string, unknown> {
 /**
  * Runs a headless tool against a file under the root: reads never write, creates never
  * overwrite, edits replace the source atomically unless `outputPath` is given, and exports write a
- * new file at `outputPath`. A Word tool also takes a template (`.dotx`), read as the new document
- * it makes; an edit writes that document to `outputPath`, a new `.docx`, and the template never
- * changes.
+ * new file at `outputPath`. A Word tool also takes a template (`.dotx`), read or exported as the
+ * new document it makes; an edit writes that document to `outputPath`, a new `.docx`, and the
+ * template never changes.
  */
 export async function runAutomationFileTool(
 	files: FileOperations,
@@ -277,18 +277,18 @@ export async function runAutomationFileTool(
 	{ filePath, outputPath, ...params }: FileToolParams,
 ): Promise<unknown> {
 	const template = tool.format === 'docx' && extname(filePath).toLowerCase() === TEMPLATE;
+	const extensions = template ? [TEMPLATE] : tool.extensions;
+	const opened = async (bytes: Uint8Array) => (template ? docxFromTemplate(bytes) : bytes);
 	if (tool.kind === 'read')
-		return template
-			? files.inspect(filePath, [TEMPLATE], async (bytes) =>
-					tool.run(await docxFromTemplate(bytes), params),
-				)
-			: files.inspect(filePath, tool.extensions, (bytes) => tool.run(bytes, params));
+		return files.inspect(filePath, extensions, async (bytes) =>
+			tool.run(await opened(bytes), params),
+		);
 	if (tool.kind === 'create')
 		return files.create(filePath, tool.extensions, () => tool.run(params));
 	if (tool.kind === 'export') {
 		if (!outputPath) throw new Error(`${tool.name} needs an outputPath`);
-		const convert = (bytes: Uint8Array) => tool.run(bytes, params);
-		return files.export(filePath, tool.extensions, convert, outputPath, tool.outputExtension);
+		const convert = async (bytes: Uint8Array) => tool.run(await opened(bytes), params);
+		return files.export(filePath, extensions, convert, outputPath, tool.outputExtension);
 	}
 	if (template) return editTemplate(files, tool, filePath, outputPath, params);
 	return files.edit(filePath, tool.extensions, (bytes) => tool.run(bytes, params), outputPath);
@@ -344,9 +344,13 @@ const NOTES = {
 	export: ' The source is not changed, and an existing file at outputPath is never overwritten.',
 };
 
-/** Added to Word read and edit tools. */
-const TEMPLATE_NOTE =
-	' A .dotx template is read as the new document it makes; an edit writes that document to outputPath, a new .docx, and leaves the template unchanged.';
+/** Added to the Word tools that open a file: a template is taken as the document it makes. */
+const TEMPLATE_NOTES = {
+	read: ' A .dotx template is read as the new document it makes.',
+	create: '',
+	edit: ' A .dotx template is read as the new document it makes; an edit writes that document to outputPath, a new .docx, and leaves the template unchanged.',
+	export: ' A .dotx template is exported as the new document it makes.',
+};
 
 /**
  * Registers headless tools on an MCP server as file tools confined to `rootDir`: each gains a
@@ -365,9 +369,7 @@ export function registerAutomationTools(
 			description:
 				tool.description +
 				NOTES[tool.kind] +
-				(tool.format === 'docx' && (tool.kind === 'read' || tool.kind === 'edit')
-					? TEMPLATE_NOTE
-					: ''),
+				(tool.format === 'docx' ? TEMPLATE_NOTES[tool.kind] : ''),
 			inputSchema: tool.fileInput,
 			annotations: {
 				readOnlyHint: readOnly,
