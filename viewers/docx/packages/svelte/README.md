@@ -81,7 +81,7 @@ Every prop is optional.
 | `readAloud`      | Read Aloud options, such as `stopOnEdit`.                                                                                                                                                              |
 | `storage`        | Your storage for File > Save and Open, instead of downloads and file pickers.                                                                                                                          |
 | `fileProviders`  | Cloud places in File > Open, such as OneDrive with sign-in your application supplies.                                                                                                                  |
-| `fonts`          | Font files you supply (`{ family, data, bold?, italic? }`, a `FontFace` or `{ family, src }`), registered before the document is laid out, used to measure and draw it and embedded in its PDF export. |
+| `fonts`          | Font files you supply (`{ family, data, bold?, italic? }`, a `FontFace` or `{ family, src }`), registered before the document is laid out, used to measure and draw it, and embedded in its PDF export when they are TrueType or OpenType files (WOFF and WOFF2 files are drawn on screen only; the PDF uses a standard font instead and lists it in the export report's `substitutedFonts`). |
 | `collaboration`  | Share the document in a room while set; `null` leaves.                                                                                                                                                 |
 
 `bind:this` gives the component's exports: `load(bytes)`, `save()`, `download(fileName?)`, `markClean()`, `openCloudFile(file)`, and the live `element` (the `<docx-editor>`) and `dirty`.
