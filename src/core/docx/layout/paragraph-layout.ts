@@ -192,6 +192,8 @@ export type LineBoxFn = (
 	firstLine?: boolean,
 	/** How far down to retry a line a wrap contour blocks (a single line height of its text). */
 	stepPx?: number,
+	/** The line holds only the paragraph mark (an empty paragraph). */
+	markOnly?: boolean,
 ) => {
 	leftInsetPx: number;
 	rightInsetPx: number;
@@ -366,16 +368,28 @@ function measureParagraph(
 	const contourStepPx = lineBox
 		? Math.max(naturalGuess, ...fonts.map((font) => measurer.lineHeightOf(font)))
 		: undefined;
+	// A paragraph with no content: its only line is the paragraph mark.
+	const markOnly =
+		!!lineBox &&
+		!tokens
+			.slice(startIndex)
+			.some(
+				(token) =>
+					token.kind === 'object' ||
+					token.kind === 'tab' ||
+					token.kind === 'space' ||
+					(token.kind === 'word' && token.text.length > 0),
+			);
 	const boxFor = (lineIndex: number) => {
 		if (!boxes[lineIndex]) {
 			let gap = 0;
 			let ownBottomClampedWrap = false;
-			let box = lineBox?.(runningY, guessHeight, lineIndex === 0, contourStepPx);
+			let box = lineBox?.(runningY, guessHeight, lineIndex === 0, contourStepPx, markOnly);
 			// Skipping below one picture can reach another; settle within a few steps.
 			for (let step = 0; box && box.gapBeforePx > 0 && step < 8; step++) {
 				gap += box.gapBeforePx;
 				ownBottomClampedWrap ||= box.ownBottomClampedWrap === true;
-				box = lineBox!(runningY + gap, guessHeight, lineIndex === 0, contourStepPx);
+				box = lineBox!(runningY + gap, guessHeight, lineIndex === 0, contourStepPx, markOnly);
 			}
 			boxes[lineIndex] = {
 				leftInsetPx: box?.leftInsetPx ?? 0,
