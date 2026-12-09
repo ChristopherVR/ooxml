@@ -172,8 +172,9 @@ describe('Word performance regression coverage', () => {
 			const measurer = createCanvasMeasurer();
 			const font = { family: 'Arial', sizePx: 16 };
 			for (let i = 0; i < 100; i++) {
-				// Arial's 0.05 em of leading sits wholly above its ascent, as Word places it (#382).
-				expect(measurer.ascentOf!(font)).toBeCloseTo(14.88);
+				// Arial's leading sits wholly above its ascent, as Word places it (#382), and its
+				// baseline one Windows descent (0.2119 em) above the line's bottom.
+				expect(measurer.ascentOf!(font)).toBeCloseTo((1.15 - 0.2119) * 16);
 				expect(measurer.lineHeightOf(font)).toBeCloseTo(18.4);
 			}
 			expect(measureText).toHaveBeenCalledTimes(3);
