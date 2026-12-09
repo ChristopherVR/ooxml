@@ -2,6 +2,7 @@ import {
 	angsanaNewWidthEm,
 	createFakeMeasurer,
 	cssFontStack,
+	wordFaceVerticalMetrics,
 	ligatureCss,
 	type LayoutFontSpec,
 	type TextMeasurer,
@@ -105,6 +106,21 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 			ascent: (ascent + above) / referencePx,
 			height: height / referencePx,
 		};
+		// Word sets an Office font's baseline one Windows descent above the bottom of its line. A
+		// browser that reads the hhea ascender and descender instead (Chromium on Linux) splits
+		// Calibri's 1950 + 550 units as 1536 + 452 of gap above and 512 below: each line's
+		// baseline 0.019 em low, and a Symbol bullet's line 0.019 em short, since the bullet's
+		// taller ascent then meets a shallower descent (M-104). When the box is the face's own
+		// height, the table's descent places the baseline.
+		const word = wordFaceVerticalMetrics(font.family, font.fallback);
+		if (
+			word &&
+			!word.lineGap &&
+			Math.abs(metrics.height - word.ascent - word.descent) < 0.005 &&
+			// The table keeps four decimals: a descent within them is the browser's already.
+			Math.abs(metrics.height - metrics.ascent - word.descent) > 0.002
+		)
+			metrics.ascent = metrics.height - word.descent;
 		if (metricCache.size >= 256) metricCache.delete(metricCache.keys().next().value!);
 		metricCache.set(faceKey, metrics);
 		return metrics;
