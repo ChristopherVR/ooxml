@@ -268,9 +268,14 @@ async function addBodyParagraphs(bytes: Uint8Array, ...gaps: string[][]) {
 	return zip.generateAsync({ type: 'uint8array' });
 }
 
-it.each([false, true])(
-	'keeps notes on edited paragraphs shifted by neighboring insertions or deletions (reverse: %s)',
-	async (reverse) => {
+it.each([
+	[false, false],
+	[true, false],
+	[false, true],
+	[true, true],
+] as const)(
+	'keeps notes on edited paragraphs shifted by structural changes (reverse: %s, equal counts: %s)',
+	async (reverse, sameCount) => {
 		const base = await addBodyParagraphs(
 			await fixture(
 				[
@@ -284,7 +289,9 @@ it.each([false, true])(
 			),
 			['Project overview.'],
 			['Interim assessment.'],
-			['Signed conclusion.'],
+			sameCount
+				? ['Omitted context from the draft.', 'Signed conclusion.']
+				: ['Signed conclusion.'],
 		);
 		const edited = await addBodyParagraphs(
 			await fixture(
@@ -299,7 +306,7 @@ it.each([false, true])(
 			),
 			['Project overview.', 'Background for current readers.'],
 			['Interim assessment.'],
-			['Additional closing context.', 'Signed conclusion.'],
+			sameCount ? ['Signed conclusion.'] : ['Additional closing context.', 'Signed conclusion.'],
 		);
 		const result = await compareDocuments(
 			reverse ? edited : base,
@@ -327,31 +334,36 @@ it.each([false, true])(
 	},
 );
 
-it('does not pair shifted note references across a stable paragraph boundary', async () => {
-	const original = await addBodyParagraphs(
-		await fixture([
-			'footnote',
-			3,
-			'Old citation',
-			'Independent laboratory tests',
-			' confirm the findings.',
-		]),
-		['Project overview.'],
-		['Interim assessment.', 'Signed conclusion.'],
-	);
-	const revised = await addBodyParagraphs(
-		await fixture([
-			'footnote',
-			9,
-			'New citation',
-			'Independent laboratory tests',
-			' validate fresh samples.',
-		]),
-		['Project overview.', 'Interim assessment.', 'New background.'],
-		['Signed conclusion.'],
-	);
-	const result = await compareDocuments(original, revised, COMPARE_OPTIONS);
-	const zip = await JSZip.loadAsync(result.bytes);
-	const body = await zip.file('word/document.xml')!.async('string');
-	expect(body.match(/<w:footnoteReference\b/g)).toHaveLength(2);
-});
+it.each([false, true])(
+	'does not pair shifted note references across a stable paragraph boundary (equal counts: %s)',
+	async (sameCount) => {
+		const original = await addBodyParagraphs(
+			await fixture([
+				'footnote',
+				3,
+				'Old citation',
+				'Independent laboratory tests',
+				' confirm the findings.',
+			]),
+			['Project overview.'],
+			sameCount
+				? ['Interim assessment.', 'Omitted context from the draft.', 'Signed conclusion.']
+				: ['Interim assessment.', 'Signed conclusion.'],
+		);
+		const revised = await addBodyParagraphs(
+			await fixture([
+				'footnote',
+				9,
+				'New citation',
+				'Independent laboratory tests',
+				' validate fresh samples.',
+			]),
+			['Project overview.', 'Interim assessment.', 'New background.'],
+			['Signed conclusion.'],
+		);
+		const result = await compareDocuments(original, revised, COMPARE_OPTIONS);
+		const zip = await JSZip.loadAsync(result.bytes);
+		const body = await zip.file('word/document.xml')!.async('string');
+		expect(body.match(/<w:footnoteReference\b/g)).toHaveLength(2);
+	},
+);

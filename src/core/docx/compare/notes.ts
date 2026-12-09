@@ -220,7 +220,7 @@ function editedAnchorPairs(
 	granularity: CompareGranularity,
 	exactIds: ReadonlyMap<string, string>,
 ): Array<[Ref, Ref]> {
-	if (original.length !== revised.length) return shiftedAnchorPairs(original, revised);
+	if (original.length !== revised.length) return [];
 	if (original.some((block, index) => block.type !== revised[index]?.type)) return [];
 	const from: (OrdinaryAnchor | undefined)[] = [];
 	const to: (OrdinaryAnchor | undefined)[] = [];
@@ -322,10 +322,14 @@ export function prepareNoteComparison(
 		if (from.length !== 1 || to?.length !== 1) continue;
 		pair(from[0]!, to[0]!);
 	}
-	if (originalRefs.size > refIds.size && revisedRefs.size > stories.size) {
+	const hasUnpairedReferences = () =>
+		originalRefs.size > refIds.size && revisedRefs.size > stories.size;
+	if (hasUnpairedReferences())
 		for (const [a, b] of editedAnchorPairs(original.blocks, revised.blocks, granularity, refIds))
 			pair(a, b, true);
-	}
+	// Insertions and deletions can cancel out without keeping individual paragraph positions.
+	if (hasUnpairedReferences())
+		for (const [a, b] of shiftedAnchorPairs(original.blocks, revised.blocks)) pair(a, b, true);
 	const occupied = {
 		footnote: new Set(revisions.footnote.keys()),
 		endnote: new Set(revisions.endnote.keys()),
