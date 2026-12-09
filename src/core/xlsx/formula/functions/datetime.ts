@@ -148,7 +148,7 @@ export const DATETIME_FUNCTIONS: FunctionSpec[] = [
 		'The day of the week.',
 		1,
 		2,
-		(args, ctx) => weekday(serialArg(args[0]), Math.trunc(optNum(args, 1, 1)), ctx),
+		(args, ctx) => weekday(serialArg(args[0], ctx.date1904), Math.trunc(optNum(args, 1, 1)), ctx),
 	),
 	withScalarRefs(
 		[0, 1],
@@ -159,11 +159,11 @@ export const DATETIME_FUNCTIONS: FunctionSpec[] = [
 			'The week number of the year.',
 			1,
 			2,
-			(args, ctx) => weekNum(serialArg(args[0]), Math.trunc(optNum(args, 1, 1)), ctx),
+			(args, ctx) => weekNum(serialArg(args[0], ctx.date1904), Math.trunc(optNum(args, 1, 1)), ctx),
 		),
 	),
 	spec('ISOWEEKNUM', C, 'ISOWEEKNUM(date)', 'The ISO week number of the year.', 1, 1, (args, ctx) =>
-		isoWeek(serialArg(args[0]), ctx),
+		isoWeek(serialArg(args[0], ctx.date1904), ctx),
 	),
 	withScalarRefs(
 		[0, 1],

@@ -12,11 +12,13 @@ import { ERR, fail, type Value } from '../values';
 import { num } from './helpers';
 
 const MAX_SERIAL = 2_958_465;
+const MAX_SERIAL_1904 = monthStartSerial(10_000, 0, true) - 1;
 
-/** A date serial argument: numbers and date text, truncated; negative or too large is #NUM!. */
-export function serialArg(value: Value | undefined): number {
+/** Coerces a date serial; negative numbers or days beyond the selected system's end are #NUM!. */
+export function serialArg(value: Value | undefined, date1904 = false): number {
 	const n = num(value);
-	if (n < 0 || n > MAX_SERIAL + 0.99999999) fail(ERR.NUM);
+	const max = date1904 ? MAX_SERIAL_1904 : MAX_SERIAL;
+	if (n < 0 || n > max + 0.99999999) fail(ERR.NUM);
 	return n;
 }
 
