@@ -22,7 +22,9 @@ const lise = { kind: 'delete', id: '9', author: 'Lise', date: '2024-01-01T00:00:
 function mount(deleted: TextRun) {
 	const model = createDocument();
 	model.trackChanges = true;
-	model.blocks = [{ type: 'paragraph', id: 'p', runs: [{ text: 'Hello' }, deleted, { text: 'world' }] }];
+	model.blocks = [
+		{ type: 'paragraph', id: 'p', runs: [{ text: 'Hello' }, deleted, { text: 'world' }] },
+	];
 	model.sections = sectionsOf(model);
 	const element = document.createElement('docx-editor') as DocxEditorElement;
 	element.reviewAuthor = 'Ann';
