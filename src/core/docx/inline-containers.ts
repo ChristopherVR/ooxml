@@ -30,9 +30,16 @@ function sameLink(a: HyperlinkInfo | undefined, b: HyperlinkInfo | undefined): b
 	return a.href === b.href && a.anchor === b.anchor && a.tooltip === b.tooltip;
 }
 
-/** The wrapper a run is written inside: a hyperlink, or a simple field (`w:fldSimple`). */
+/** The wrapper a run is written inside: a content control, a hyperlink, or a simple field. */
 export function containerGroup(run: TextRun): ContainerGroup | undefined {
 	if (run.contentControl) return { kind: 'control', control: run.contentControl };
+	return wrapperGroup(run);
+}
+
+/** The hyperlink or simple field (`w:fldSimple`) a run is written inside, in its control if any. */
+export function wrapperGroup(
+	run: TextRun,
+): Exclude<ContainerGroup, { kind: 'control' }> | undefined {
 	if (run.link) return { kind: 'link', link: run.link };
 	if (run.field?.simple)
 		return {

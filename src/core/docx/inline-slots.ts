@@ -22,6 +22,8 @@ import { getW, isElement, named, type XmlElement } from './xml';
 export interface InlineSlot {
 	element?: XmlElement;
 	container?: XmlElement;
+	/** The hyperlink or simple field inside `container`, a content control, that wrapped the run. */
+	wrapper?: XmlElement;
 	/** The tracked change (`w:ins`, `w:del`, `w:moveFrom`, `w:moveTo`) the run was read in. */
 	revision?: XmlElement;
 }
@@ -98,7 +100,8 @@ function runIsSafe(run: XmlElement): boolean {
 /**
  * Collects the slots and markers of `parent`'s children: the paragraph itself, or a container
  * (hyperlink, simple field or control content) or wrapper inside it, within the tracked change
- * `revision` if any. Inline content controls are read only at the paragraph's level.
+ * `revision` if any. Inline content controls are read only at the paragraph's level; a hyperlink
+ * or simple field in a control's content is the run's `wrapper`.
  */
 function runsOf(
 	parent: XmlElement,
@@ -107,8 +110,10 @@ function runsOf(
 	markers: InlineMarker[],
 	paragraph: XmlElement,
 	revision?: XmlElement,
+	wrapper?: XmlElement,
 ): boolean {
 	const inContainer = { ...(container && { container }), ...(revision && { revision }) };
+	const inSlot = { ...inContainer, ...(wrapper && { wrapper }) };
 	for (const child of Array.from(parent.childNodes)) {
 		if (!isElement(child)) {
 			if ((child.nodeType === 3 || typeof child === 'string') && nodeText(child)?.trim())
@@ -117,13 +122,13 @@ function runsOf(
 		}
 		if (parent === paragraph && named(child, 'pPr')) continue;
 		if (isEquationElement(child)) {
-			slots.push({ element: child, ...inContainer });
+			slots.push({ element: child, ...inSlot });
 		} else if (named(child, 'r')) {
 			// A comment's reference run is carried like a marker (comment-anchors-write.ts).
 			if (isCommentReferenceRun(child))
 				markers.push({ element: child, boundary: slots.length, ...inContainer });
 			else if (!runIsSafe(child)) return false;
-			else slots.push({ element: child, ...inContainer });
+			else slots.push({ element: child, ...inSlot });
 		} else if (
 			isPositionMarker(child) ||
 			named(child, 'commentRangeStart') ||
@@ -142,15 +147,25 @@ function runsOf(
 					...inContainer,
 				});
 			edge('start');
-			if (!runsOf(child, container, slots, markers, paragraph, revision)) return false;
+			if (!runsOf(child, container, slots, markers, paragraph, revision, wrapper)) return false;
 			edge('end');
-		} else if (isRevisionWrapperElement(child) && (!container || isSdt(container))) {
+		} else if (isRevisionWrapperElement(child) && (!container || (isSdt(container) && !wrapper))) {
 			if (!runsOf(child, container, slots, markers, paragraph, child)) return false;
 		} else if (isSdt(child) && parent === paragraph) {
 			const content = sdtContent(child);
 			const before = slots.length;
 			if (content && !runsOf(content, child, slots, markers, paragraph)) return false;
 			if (slots.length === before) slots.push({ container: child });
+		} else if (
+			(named(child, 'hyperlink') || named(child, 'fldSimple')) &&
+			container &&
+			isSdt(container) &&
+			!wrapper
+		) {
+			const before = slots.length;
+			if (!runsOf(child, container, slots, markers, paragraph, revision, child)) return false;
+			if (named(child, 'fldSimple') && slots.length === before)
+				slots.push({ container, wrapper: child });
 		} else if ((named(child, 'hyperlink') || named(child, 'fldSimple')) && !container) {
 			const before = slots.length;
 			if (!runsOf(child, child, slots, markers, paragraph, revision)) return false;
