@@ -8,7 +8,7 @@ import { createFakeMeasurer, type LayoutFontSpec, type TextMeasurer } from '../l
 import { angsanaNewWidthEm } from '../layout/angsana-new';
 import { designTextWidthEm, isEastAsianChar, officeAverageCharWidthEm } from '../../text/index';
 import {
-	namedFontVerticalMetrics,
+	wordEastAsianLineMetrics,
 	wordOfficeVerticalMetrics,
 	type VerticalMetrics,
 } from '../../text/font-metrics/vertical-metrics';
@@ -18,10 +18,7 @@ export function wordEastAsianVerticalEm({
 	authoredFamily,
 	family,
 }: LayoutFontSpec): VerticalMetrics | undefined {
-	const metrics = namedFontVerticalMetrics(authoredFamily ?? family);
-	return metrics
-		? { ascent: metrics.ascent + 38 / 256, descent: metrics.descent + 38 / 256 }
-		: undefined;
+	return wordEastAsianLineMetrics(authoredFamily ?? family);
 }
 
 function homoglyphs(letters: string, latin: string): Record<string, string> {

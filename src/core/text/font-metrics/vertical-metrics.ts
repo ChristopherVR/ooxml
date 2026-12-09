@@ -53,6 +53,19 @@ const CLOUD_FONT_METRICS: ReadonlyMap<string, OfficeFontMetrics> = new Map(
 );
 
 /**
+ * The ascent and descent (em) Word lays a line of a legacy East Asian Office font out on: its
+ * 220 + 36 of 256 units with 38 more above and below, 1.297 em (R-msgothic-ligne, 72 pt: MS
+ * Gothic, MS Mincho and SimSun lines 93.4 pt; with Segoe UI Symbol, 1.0791 em of ascent plus
+ * 0.29 of descent). `undefined` for any other font.
+ */
+export function wordEastAsianLineMetrics(family: string | undefined): VerticalMetrics | undefined {
+	const metrics = namedFontVerticalMetrics(family);
+	return metrics
+		? { ascent: metrics.ascent + 38 / 256, descent: metrics.descent + 38 / 256 }
+		: undefined;
+}
+
+/**
  * The vertical metrics PowerPoint lays `family` out on, when it is one of the
  * fonts that ship with Windows and Office (see `office-font-metrics.generated`),
  * else `undefined`. Matching ignores case. Unlike {@link namedFontVerticalMetrics}
