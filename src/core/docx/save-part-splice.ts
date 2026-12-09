@@ -9,6 +9,7 @@
  */
 import { parseLiteDocument } from '../xml/lite-doc';
 import { serializeLiteElement, type LiteElement } from '../xml/lite-node';
+import { sourceOffsets, type SourceOffsets } from '../xml/source-offsets';
 
 /** How many levels under the root are walked into (root, note or paragraph, its runs). */
 const DEPTH = 2;
@@ -16,8 +17,8 @@ const DEPTH = 2;
 interface Parsed {
 	text: string;
 	root: LiteElement;
-	/** What the parser dropped before the root (a byte order mark, line ends it normalised). */
-	shift: number;
+	/** Parser offsets mapped to the part's (a byte order mark and CR LF line ends dropped). */
+	at: SourceOffsets;
 }
 
 function parse(text: string): Parsed | undefined {
@@ -25,11 +26,9 @@ function parse(text: string): Parsed | undefined {
 		const document = parseLiteDocument(text, { label: 'DOCX', recordSpans: true });
 		const root = document.documentElement;
 		if (root.sourceStart === undefined || root.innerStart === undefined) return undefined;
-		// Offsets are into the parser's text: only use them when the part is that text from the
-		// root on, shifted by what the parser dropped before it.
-		const shift = text.length - document.source.length;
-		if (shift < 0 || !text.endsWith(document.source.slice(root.sourceStart))) return undefined;
-		return { text, root, shift };
+		// Offsets are into the parser's text, which reads line ends as line feeds.
+		const at = sourceOffsets(text, document.source);
+		return at && { text, root, at };
 	} catch {
 		return undefined;
 	}
@@ -64,7 +63,7 @@ function overlay(
 	out: string[],
 ): void {
 	const own = (element: LiteElement, parsed: Parsed) =>
-		parsed.text.slice(element.sourceStart! + parsed.shift, element.sourceEnd! + parsed.shift);
+		parsed.text.slice(parsed.at.start(element.sourceStart!), parsed.at.end(element.sourceEnd!));
 	if (serializeLiteElement(from) === serializeLiteElement(to)) {
 		out.push(own(from, source));
 		return;
@@ -74,14 +73,14 @@ function overlay(
 		return;
 	}
 	// The start tag and the markup between the children as the source has them.
-	let cursor = from.sourceStart! + source.shift;
+	let cursor = source.at.start(from.sourceStart!);
 	const theirs = elementsOf(to);
 	elementsOf(from).forEach((child, at) => {
-		out.push(source.text.slice(cursor, child.sourceStart! + source.shift));
+		out.push(source.text.slice(cursor, source.at.start(child.sourceStart!)));
 		overlay(source, written, child, theirs[at]!, depth + 1, out);
-		cursor = child.sourceEnd! + source.shift;
+		cursor = source.at.end(child.sourceEnd!);
 	});
-	out.push(source.text.slice(cursor, from.sourceEnd! + source.shift));
+	out.push(source.text.slice(cursor, source.at.end(from.sourceEnd!)));
 }
 
 /**
@@ -94,9 +93,9 @@ export function keepUntouchedMarkup(source: string, written: string): string {
 	const before = parse(source);
 	const after = parse(written);
 	if (!before || !after || !sameShell(before.root, after.root)) return written;
-	const out: string[] = [before.text.slice(0, before.root.sourceStart! + before.shift)];
+	const out: string[] = [before.text.slice(0, before.at.start(before.root.sourceStart!))];
 	overlay(before, after, before.root, after.root, 0, out);
-	out.push(before.text.slice(before.root.sourceEnd! + before.shift));
+	out.push(before.text.slice(before.at.end(before.root.sourceEnd!)));
 	const merged = out.join('');
 	// What the writer meant, whatever the bytes: the merged part must read as the written one.
 	const check = parse(merged);

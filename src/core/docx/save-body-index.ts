@@ -8,6 +8,7 @@ import type { PackageContext } from './parse';
 import { REL_NS, WORD_NS } from './xml';
 import { NS } from '../xml/namespaces';
 import { parseLiteDocument } from '../xml/lite-doc';
+import { sourceOffsets } from '../xml/source-offsets';
 import type { LiteElement } from '../xml/lite-node';
 
 const VML_NS = 'urn:schemas-microsoft-com:vml';
@@ -101,11 +102,11 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 			break;
 		} else if (!isWord(child, 'background')) return null;
 	if (!body || body.innerStart === undefined) return null;
-	// Offsets are into the parser's text, which drops a byte order mark and turns line ends into
-	// line feeds (Word ends its XML declaration with CR LF): only splice when the source is that
-	// text from the body on, shifted by what the parser dropped before it.
-	const shift = sourceXml.length - document.source.length;
-	if (shift < 0 || !sourceXml.endsWith(document.source.slice(body.innerStart))) return null;
+	// Offsets are into the parser's text, which reads line ends as line feeds: they are mapped back
+	// to the source's.
+	const offsets = sourceOffsets(sourceXml, document.source);
+	if (!offsets) return null;
+	const { start, end } = offsets;
 	const relationshipIds = new Set<string>();
 	const drawingIds: number[] = [];
 	const children: Child[] = [];
@@ -124,7 +125,7 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 				else if (isWord(element, 'p') || isWord(element, 'tbl')) {
 					if (wordChild(wordChild(element, 'pPr'), 'sectPr')) sectionBreaks.push(blocks.length);
 					blocks.push(index);
-					spans.push({ start: element.sourceStart! + shift, end: element.sourceEnd! + shift });
+					spans.push({ start: start(element.sourceStart!), end: end(element.sourceEnd!) });
 				}
 			}
 	};
@@ -134,12 +135,12 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 		if (isWord(child, 'p') || isWord(child, 'tbl')) {
 			if (wordChild(wordChild(child, 'pPr'), 'sectPr')) sectionBreaks.push(blocks.length);
 			blocks.push(index);
-			spans.push({ start: child.sourceStart! + shift, end: child.sourceEnd! + shift });
+			spans.push({ start: start(child.sourceStart!), end: end(child.sourceEnd!) });
 		}
 		if (isWord(child, 'sectPr')) section = index;
 		children.push({
-			start: child.sourceStart! + shift,
-			end: child.sourceEnd! + shift,
+			start: start(child.sourceStart!),
+			end: end(child.sourceEnd!),
 			maxId: scan(child, relationshipIds, drawingIds),
 		});
 	}
@@ -166,8 +167,8 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 		if (sibling !== body)
 			outsideMaxId = Math.max(outsideMaxId, scan(sibling, relationshipIds, drawingIds));
 	return {
-		innerStart: body.innerStart + shift,
-		innerEnd: body.innerEnd! + shift,
+		innerStart: start(body.innerStart),
+		innerEnd: end(body.innerEnd!),
 		children,
 		blocks,
 		spans,
