@@ -24,6 +24,8 @@ export interface InlineSlot {
 	container?: XmlElement;
 	/** The content controls inside `container` around the run, outermost first. */
 	nested?: XmlElement[];
+	/** The hyperlink or simple field inside a content control's content that wrapped the run. */
+	wrapper?: XmlElement;
 	/** The tracked change (`w:ins`, `w:del`, `w:moveFrom`, `w:moveTo`) the run was read in. */
 	revision?: XmlElement;
 }
@@ -101,7 +103,8 @@ function runIsSafe(run: XmlElement): boolean {
  * Collects the slots and markers of `parent`'s children: the paragraph itself, or a container
  * (hyperlink, simple field or control content) or wrapper inside it, within the tracked change
  * `revision` if any. An inline content control is read at the paragraph's level or directly in
- * another one's content (`nested`, the controls inside `container`, outermost first).
+ * another one's content (`nested`, the controls inside `container`, outermost first); a hyperlink
+ * or simple field in a control's content is the run's `wrapper`.
  */
 function runsOf(
 	parent: XmlElement,
@@ -111,12 +114,14 @@ function runsOf(
 	paragraph: XmlElement,
 	revision?: XmlElement,
 	nested: readonly XmlElement[] = [],
+	wrapper?: XmlElement,
 ): boolean {
 	const inContainer = {
 		...(container && { container }),
 		...(nested.length && { nested: [...nested] }),
 		...(revision && { revision }),
 	};
+	const inSlot = { ...inContainer, ...(wrapper && { wrapper }) };
 	// A marker goes back into the innermost control it was read in.
 	const within = nested.at(-1) ?? container;
 	const markerAt = { ...(within && { container: within }), ...(revision && { revision }) };
@@ -128,13 +133,13 @@ function runsOf(
 		}
 		if (parent === paragraph && named(child, 'pPr')) continue;
 		if (isEquationElement(child)) {
-			slots.push({ element: child, ...inContainer });
+			slots.push({ element: child, ...inSlot });
 		} else if (named(child, 'r')) {
 			// A comment's reference run is carried like a marker (comment-anchors-write.ts).
 			if (isCommentReferenceRun(child))
 				markers.push({ element: child, boundary: slots.length, ...markerAt });
 			else if (!runIsSafe(child)) return false;
-			else slots.push({ element: child, ...inContainer });
+			else slots.push({ element: child, ...inSlot });
 		} else if (
 			isPositionMarker(child) ||
 			named(child, 'commentRangeStart') ||
@@ -153,9 +158,10 @@ function runsOf(
 					...markerAt,
 				});
 			edge('start');
-			if (!runsOf(child, container, slots, markers, paragraph, revision, nested)) return false;
+			if (!runsOf(child, container, slots, markers, paragraph, revision, nested, wrapper))
+				return false;
 			edge('end');
-		} else if (isRevisionWrapperElement(child) && (!container || isSdt(container))) {
+		} else if (isRevisionWrapperElement(child) && (!container || (isSdt(container) && !wrapper))) {
 			if (!runsOf(child, container, slots, markers, paragraph, child, nested)) return false;
 		} else if (isSdt(child) && parent === paragraph) {
 			const content = sdtContent(child);
@@ -170,6 +176,17 @@ function runsOf(
 			if (content && !runsOf(content, container, slots, markers, paragraph, undefined, inner))
 				return false;
 			if (slots.length === before) slots.push({ container, nested: inner });
+		} else if (
+			(named(child, 'hyperlink') || named(child, 'fldSimple')) &&
+			container &&
+			isSdt(container) &&
+			!wrapper
+		) {
+			const before = slots.length;
+			if (!runsOf(child, container, slots, markers, paragraph, revision, nested, child))
+				return false;
+			if (named(child, 'fldSimple') && slots.length === before)
+				slots.push({ container, ...(nested.length && { nested: [...nested] }), wrapper: child });
 		} else if ((named(child, 'hyperlink') || named(child, 'fldSimple')) && !container) {
 			const before = slots.length;
 			if (!runsOf(child, child, slots, markers, paragraph, revision)) return false;

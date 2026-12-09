@@ -20,7 +20,13 @@ import { takeSimpleFieldCommentEdges } from './simple-field-comments';
 import { writeFieldFlags } from './field-flags';
 import { isEquationElement, writeEquation } from './equation';
 import { chainOf } from './content-controls/chains';
-import { containerGroup, containerSources, sameGroup } from './inline-containers';
+import {
+	containerGroup,
+	containerSources,
+	sameGroup,
+	wrapperGroup,
+	type ContainerGroup,
+} from './inline-containers';
 import type { PlacedRun } from './inline-markers';
 import type { InlineSlot } from './inline-slots';
 import { convertToDeleteText, revisionWrapper } from './write-revisions';
@@ -45,6 +51,18 @@ function newHyperlink(
 	if (link.tooltip) setW(container, 'tooltip', link.tooltip);
 	if (!getW(container, 'history')) setW(container, 'history', '1');
 	return container;
+}
+
+/** A new hyperlink or simple field (`w:fldSimple`) element for `group`. */
+function newWrapper(
+	doc: XmlDocument,
+	group: Exclude<ContainerGroup, { kind: 'control' }>,
+	allocator?: RelationshipAllocator,
+): XmlElement {
+	if (group.kind === 'link') return newHyperlink(doc, group.link, allocator);
+	const field = makeW(doc, 'fldSimple');
+	setW(field, 'instr', ` ${group.instr} `);
+	return field;
 }
 
 /** Builds one run's nodes: its range starts, the (revision-wrapped) run, and range ends. */
@@ -135,9 +153,11 @@ export function buildInlineContent(
 	const sourceFor = inlineSourceLookup(runs, base);
 	const placed: PlacedRun[] = [];
 	const containers = new Map<XmlElement, Set<XmlElement>>();
+	const sourceIndexes: (number | undefined)[] = [];
 	const nodesFor = (index: number) => {
 		// The source run is looked up once: picture lookups take their match.
 		const sourceIndex = sourceFor(index);
+		sourceIndexes[index] = sourceIndex;
 		const written = runNodesAt(index, sourceIndex);
 		// A run still in a tracked change of the kind it was read in continues that change.
 		const revision = sourceIndex === undefined ? undefined : slots[sourceIndex]?.revision;
@@ -166,6 +186,49 @@ export function buildInlineContent(
 			styles,
 		);
 	};
+	const usedWrappers = new Set<XmlElement>();
+	/**
+	 * Writes runs `from` to `to` into a control's content, each inside its hyperlink or simple
+	 * field: the source element one of them was read in when there is one (a copy once it is taken).
+	 */
+	const fillWrappers = (parent: XmlElement, from: number, to: number) => {
+		let item = from;
+		while (item < to) {
+			const start = item++;
+			const group = wrapperGroup(runAt(start));
+			if (group) while (item < to && sameGroup(wrapperGroup(runAt(item)), group)) item++;
+			const edges =
+				group?.kind === 'simpleField'
+					? takeSimpleFieldCommentEdges(doc, runs, start, item, opens, closes)
+					: { before: [], after: [] };
+			const nodes: XmlElement[] = [];
+			for (let at = start; at < item; at++) {
+				nodes.push(...nodesFor(at));
+				placed[at] = { ...placed[at], parent };
+			}
+			let wrapper: XmlElement | undefined;
+			if (group) {
+				const kind = group.kind === 'link' ? 'hyperlink' : 'fldSimple';
+				const old = sourceIndexes.slice(start, item).flatMap((at) => {
+					const source = at === undefined ? undefined : base?.[at];
+					const element = at === undefined ? undefined : slots[at]?.wrapper;
+					return element?.localName === kind && source && sameGroup(wrapperGroup(source), group)
+						? [element]
+						: [];
+				})[0];
+				if (old && usedWrappers.has(old)) wrapper = old.cloneNode(false) as XmlElement;
+				else if (old) {
+					wrapper = old;
+					usedWrappers.add(old);
+					for (const child of Array.from(old.childNodes)) old.removeChild(child);
+				} else wrapper = newWrapper(doc, group, allocator);
+				if (group.kind === 'simpleField') writeFieldFlags(wrapper, runAt(start).fieldFlags);
+				for (const node of nodes) wrapper.appendChild(node);
+			}
+			for (const node of [...edges.before, ...(wrapper ? [wrapper] : nodes), ...edges.after])
+				parent.appendChild(node);
+		}
+	};
 	const nested = nestedControlElements(base, slots);
 	/**
 	 * Writes runs `from` to `to` into `parent`, each inside the controls it is in below `depth` of
@@ -175,13 +238,12 @@ export function buildInlineContent(
 		let item = from;
 		while (item < to) {
 			const control = chainOf(runAt(item))[depth];
+			const start = item;
 			if (!control) {
-				for (const node of nodesFor(item)) parent.appendChild(node);
-				placed[item] = { ...placed[item], parent };
-				item++;
+				while (item < to && !chainOf(runAt(item))[depth]) item++;
+				fillWrappers(parent, start, item);
 				continue;
 			}
-			const start = item;
 			while (item < to && chainOf(runAt(item))[depth]?.id === control.id) item++;
 			const old = nested.get(control.id);
 			nested.delete(control.id);
@@ -227,11 +289,7 @@ export function buildInlineContent(
 			const created = createContentControl(doc, group.control);
 			container = created.sdt;
 			target = created.content;
-		} else if (group.kind === 'link') container = newHyperlink(doc, group.link, allocator);
-		else {
-			container = makeW(doc, 'fldSimple');
-			setW(container, 'instr', ` ${group.instr} `);
-		}
+		} else container = newWrapper(doc, group, allocator);
 		if (group.kind === 'simpleField') writeFieldFlags(container, runAt(start).fieldFlags);
 		const edges =
 			group.kind === 'simpleField'
@@ -240,7 +298,12 @@ export function buildInlineContent(
 		const parent = target ?? container;
 		if (oldContainers.size === 1 && onlyContainer)
 			containers.set(onlyContainer, (containers.get(onlyContainer) ?? new Set()).add(parent));
-		fill(parent, start, index, 1);
+		if (group.kind === 'control') fill(parent, start, index, 1);
+		else
+			for (let item = start; item < index; item++) {
+				for (const node of nodesFor(item)) parent.appendChild(node);
+				placed[item] = { ...placed[item], parent };
+			}
 		output.push(...edges.before, container, ...edges.after);
 	}
 	return { nodes: output, placed, containers };

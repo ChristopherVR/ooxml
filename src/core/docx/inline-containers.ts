@@ -37,6 +37,13 @@ function sameLink(a: HyperlinkInfo | undefined, b: HyperlinkInfo | undefined): b
 export function containerGroup(run: TextRun): ContainerGroup | undefined {
 	const control = run.outerContentControls?.[0] ?? run.contentControl;
 	if (control) return { kind: 'control', control };
+	return wrapperGroup(run);
+}
+
+/** The hyperlink or simple field (`w:fldSimple`) a run is written inside, in its control if any. */
+export function wrapperGroup(
+	run: TextRun,
+): Exclude<ContainerGroup, { kind: 'control' }> | undefined {
 	if (run.link) return { kind: 'link', link: run.link };
 	if (run.field?.simple)
 		return {
