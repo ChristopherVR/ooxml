@@ -21,7 +21,7 @@ import { writeAroundNestedControls } from './nested-inline-controls';
 import type { RelationshipAllocator } from './relationship-allocator';
 import { runsToWriteAnew } from './run-segmentation';
 import { writeParagraphMark } from './write-paragraph-mark';
-import { deepEqual } from './deep-equal';
+import { equivalentBlocks } from './equivalent-blocks';
 
 export { setAttribute } from './write-paragraph-mark';
 
@@ -37,7 +37,7 @@ export function writeParagraphImpl(
 	const continuation = spans?.next.get(full.id);
 	const sameRanges =
 		continuationKey(continuation) === continuationKey(spans?.original.get(full.id));
-	if (fullBase && sameRanges && deepEqual(full, fullBase)) return node;
+	if (fullBase && sameRanges && equivalentBlocks(full, fullBase)) return node;
 	// Comment points are no source runs: their anchors are carried like markers.
 	const paragraph = withoutCommentPoints(full);
 	const base = fullBase && withoutCommentPoints(fullBase);
