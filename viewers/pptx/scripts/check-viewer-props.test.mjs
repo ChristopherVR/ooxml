@@ -65,3 +65,25 @@ test('the report lists each difference', () => {
 	assert.match(report, /1 difference between/u);
 	assert.match(report, /\[vanilla\]/u);
 });
+
+test('the presenter session transport is a required surface entry only in Vanilla', () => {
+	const noTransport = clone();
+	noTransport.vanilla.props = noTransport.vanilla.props.filter(
+		(name) => name !== 'presenterSession',
+	);
+	const missing = messages(noTransport);
+	assert.equal(missing.length, 1);
+	assert.match(missing[0], /^vanilla: vanilla lacks the prop\/input\/option "presenterSession"/u);
+
+	for (const binding of VIEWER_BINDINGS) {
+		if (binding === 'vanilla') continue;
+		const accidentalTransport = clone();
+		accidentalTransport[binding].props.push('presenterSession');
+		const found = messages(accidentalTransport);
+		assert.equal(found.length, 1, binding);
+		assert.match(
+			found[0],
+			/exposes .* "presenterSession" although the manifest lists it as absent/u,
+		);
+	}
+});
