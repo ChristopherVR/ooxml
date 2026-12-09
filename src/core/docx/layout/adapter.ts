@@ -1323,6 +1323,10 @@ export function adaptDocumentModel(
 			);
 		const sectionStart = index === 0 ? undefined : sectionBreak(section.type, reportOnce);
 		const nextSectionStart = nextSection && sectionBreak(nextSection.type, reportOnce);
+		const changesPaper =
+			!!nextSection &&
+			(nextSection.pageWidthTwips !== section.pageWidthTwips ||
+				nextSection.pageHeightTwips !== section.pageHeightTwips);
 		const terminalParagraph = slice.at(markerId ? -2 : -1);
 		const splitTerminalPageMark =
 			compatibility.generation === 'legacy' && model.splitPageBreakAndParagraphMark;
@@ -1469,8 +1473,12 @@ export function adaptDocumentModel(
 					// section on the same page.
 					if (slice.length === 1 && nextSectionStart === 'continuous') return [block];
 					if (slice[offset - 1]?.kind !== 'table') return [];
-					if (nextSectionStart === 'continuous')
+					// A continuous break to another paper size still starts a new page: its mark
+					// stays on the table's page like a new-page mark (M-74 p. 16).
+					if (nextSectionStart === 'continuous' && !changesPaper)
 						return [{ ...block, afterTableSectionBreak: true }];
+					if (nextSectionStart === 'continuous')
+						return [{ ...block, beforePageSectionBreak: true }];
 					return nextSectionStart === 'nextPage'
 						? [{ ...block, beforePageSectionBreak: true }]
 						: [block];
