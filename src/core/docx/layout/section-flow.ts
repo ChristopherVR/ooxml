@@ -400,6 +400,87 @@ export class SectionFlow {
 		return total;
 	}
 
+	private blockIndexes?: Map<string, number>;
+	/** Where this pass placed each paragraph's frame top (first fragment), for its pictures. */
+	private readonly anchorOrigins = new Map<string, { pageIndex: number; originPx: number }>();
+	private readonly anchoredWraps = new Map<number, Exclusion[]>();
+
+	/**
+	 * The previous pass's wraps for this page, with the pictures that sit at or below the top of
+	 * their anchor paragraph moved to where this pass placed that anchor: such a picture cannot reach
+	 * text laid out before its anchor, and follows its anchor from page to page (2139: a ruled answer
+	 * box under item 1.7 pushed the item's second line 57 pt down; 2465: chart anchors flipping
+	 * between pages from one pass to the next).
+	 */
+	private reanchoredExclusions(index: number): readonly Exclusion[] | undefined {
+		const page = this.cursor.page;
+		const exclusions = this.exclusions?.(page.index);
+		// Across columns a later anchor can sit higher on the page than this text.
+		if (!this.exclusions || (this.section.columns?.count ?? 1) > 1) return exclusions;
+		let anchored = this.anchoredWraps.get(page.index);
+		if (!anchored) {
+			const seen = new Set<Exclusion>();
+			anchored = [];
+			for (let at = Math.max(0, page.index - 2); at <= page.index + 2; at++)
+				for (const item of this.exclusions(at) ?? [])
+					if (item.anchorBlockId !== undefined && !seen.has(item)) {
+						seen.add(item);
+						anchored.push(item);
+					}
+			this.anchoredWraps.set(page.index, anchored);
+		}
+		const own = exclusions?.filter((item) => item.anchorBlockId === undefined) ?? [];
+		if (!anchored.length) return exclusions;
+		this.blockIndexes ??= new Map(this.blocks.map((block, at) => [block.id, at]));
+		const onThisPage = new Set(exclusions ?? []);
+		for (const item of anchored) {
+			const anchor = this.blockIndexes.get(item.anchorBlockId!);
+			if (anchor !== undefined && anchor > index) continue;
+			const placed =
+				anchor === index
+					? { pageIndex: page.index, originPx: page.marginTopPx + this.cursor.y }
+					: this.anchorOrigins.get(item.anchorBlockId!);
+			if (anchor === undefined || !placed || item.anchorOriginPx === undefined) {
+				if (onThisPage.has(item)) own.push(item);
+				continue;
+			}
+			if (placed.pageIndex !== page.index) continue;
+			const shift = placed.originPx - item.anchorOriginPx;
+			own.push(
+				Math.abs(shift) < 1e-6
+					? item
+					: {
+							...item,
+							yPx: item.yPx + shift,
+							...(item.contour && {
+								contour: {
+									...item.contour,
+									vertices: item.contour.vertices.map(({ x, y }) => ({ x, y: y + shift })),
+								},
+							}),
+						},
+			);
+		}
+		return own.length ? own : undefined;
+	}
+
+	/** Records where the paragraph just placed starts, for the pictures anchored to it. */
+	private recordAnchor(block: LayoutBlock, firstPageIndex: number): void {
+		if (block.kind !== 'paragraph' || !block.floats?.length) return;
+		for (let at = firstPageIndex; at < this.cursor.pages.length; at++) {
+			const sheet = this.cursor.pages[at]!;
+			for (const column of sheet.columns)
+				for (const box of column.blocks)
+					if (box.blockId === block.id && box.kind === 'paragraph') {
+						this.anchorOrigins.set(block.id, {
+							pageIndex: sheet.index,
+							originPx: sheet.marginTopPx + box.yPx - (box.spaceBeforePx ?? 0),
+						});
+						return;
+					}
+		}
+	}
+
 	/**
 	 * Lay the remaining paragraph around the wrapped objects on the current page.
 	 */
@@ -410,7 +491,7 @@ export class SectionFlow {
 		suppressHyphenOnLines?: ReadonlySet<number>,
 	): ParagraphLayoutResult {
 		const page = this.cursor.page;
-		let exclusions = this.exclusions?.(page.index);
+		let exclusions = this.reanchoredExclusions(index);
 		const block = this.blocks[index] as Extract<LayoutBlock, { kind: 'paragraph' }>;
 		const width = this.cursor.columnWidthPx;
 		const plain =
@@ -681,6 +762,7 @@ export class SectionFlow {
 				requiredTogetherPx <= this.cursor.physicalColumnHeightPx
 			)
 				this.balanceValid = false;
+			const pageBefore = this.cursor.page.index;
 			const columnBefore = this.cursor.column;
 			const yBefore = this.cursor.y;
 			placeParagraph(
@@ -724,6 +806,7 @@ export class SectionFlow {
 				},
 				this.note,
 			);
+			this.recordAnchor(block, pageBefore);
 			if (block.keepNext) {
 				if (keepChainStart?.column !== this.cursor.column)
 					keepChainStart = {
