@@ -342,7 +342,7 @@ export function createRun(
 	}
 	writeRunPropertiesOf(doc, node, run, base, old);
 	if (run.image) return node;
-	return writeRunContent(doc, node, run);
+	return writeRunContent(doc, node, run, old);
 }
 
 /**
@@ -374,9 +374,20 @@ export function writeRunPropertiesOf(
 }
 
 /** The run's content after its `w:rPr`: text, a break, a field character, a note mark. */
-function writeRunContent(doc: XmlDocument, node: XmlElement, run: TextRun): XmlElement {
+function writeRunContent(
+	doc: XmlDocument,
+	node: XmlElement,
+	run: TextRun,
+	old?: XmlElement,
+): XmlElement {
 	// A form field's own data element, kept so an unchanged field is written back byte for byte.
 	const formData = run.formField ? first(first(node, 'fldChar'), 'ffData') : undefined;
+	// A source run with nothing but its properties (Word leaves them inside fields) stays so.
+	const empty =
+		old !== undefined &&
+		!Array.from(node.childNodes).some(
+			(child) => child.nodeType === 1 && (child as XmlElement).localName !== 'rPr',
+		);
 	for (const child of Array.from(node.childNodes))
 		if (child.nodeType !== 1 || (child as XmlElement).localName !== 'rPr') node.removeChild(child);
 	if (run.break) {
@@ -450,6 +461,6 @@ function writeRunContent(doc: XmlDocument, node: XmlElement, run: TextRun): XmlE
 			node.appendChild(text);
 		}
 	}
-	if (!run.text) node.appendChild(makeW(doc, 't'));
+	if (!run.text && !empty) node.appendChild(makeW(doc, 't'));
 	return node;
 }
