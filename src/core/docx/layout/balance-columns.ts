@@ -1,6 +1,7 @@
 import type { LayoutBlockBox, LayoutColumnBox, LayoutPageBox } from './result';
 import type { LayoutBlock } from './input';
 import { wrapsText } from './wrap';
+import { laidOutInCell } from './cell-floats';
 
 export interface ColumnBalance {
 	pageIndex: number;
@@ -27,12 +28,14 @@ export function balancedParagraphBottom(columns: readonly LayoutColumnBox[]): nu
 }
 
 /** Only layouts whose trial flow can preserve every indivisible unit are balanced. */
-export function canBalanceBlock(block: LayoutBlock): boolean {
+export function canBalanceBlock(block: LayoutBlock, inCell = false): boolean {
 	if (block.kind === 'paragraph')
 		// A column break can advance within the band. Trials that run out of columns fail the
 		// page-count check, so the break never ends up on an extra page just to balance the band.
 		return (
-			!block.floats?.some(wrapsText) &&
+			// An object laid out in its table cell only makes its row taller (M-112: a figure
+			// table in a balanced two-column section; Word balances the band around it).
+			!block.floats?.some((float) => wrapsText(float) && !(inCell && laidOutInCell(float))) &&
 			!block.textFrame &&
 			!block.runs.some((run) => run.breakAfter === 'page')
 		);
@@ -41,7 +44,7 @@ export function canBalanceBlock(block: LayoutBlock): boolean {
 		block.rows.every((row) =>
 			row.cells.every((cell) =>
 				cell.paragraphs.every(
-					(paragraph) => !paragraph.footnotes?.length && canBalanceBlock(paragraph),
+					(paragraph) => !paragraph.footnotes?.length && canBalanceBlock(paragraph, true),
 				),
 			),
 		)
