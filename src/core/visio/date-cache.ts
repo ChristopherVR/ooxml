@@ -1,3 +1,5 @@
+import type { VisioFormulaAst } from './formula';
+
 const epochMs = Date.UTC(1899, 11, 30);
 const millisecondsPerDay = 86_400_000;
 
@@ -25,6 +27,14 @@ export function visioIsoDateSerial(text: string): number | undefined {
 	)
 		return undefined;
 	return (date.getTime() - epochMs) / millisecondsPerDay;
+}
+
+/** A direct TIMEVALUE keeps its live fraction but saves a DATE cache rounded to seconds. */
+export function visioDateCacheSerialForFormula(formula: VisioFormulaAst, serial: number): number {
+	const secondsPerDay = millisecondsPerDay / 1000;
+	return formula.kind === 'call' && formula.name === 'TIMEVALUE'
+		? Math.round(serial * secondsPerDay) / secondsPerDay
+		: serial;
 }
 
 /** Write the timezone-free ISO cache that Visio uses for nonnegative DATE serials. */

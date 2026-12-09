@@ -1,5 +1,20 @@
 # Visio capability ledger
 
+## Bounded ShapeSheet TIMEVALUE
+
+`TIMEVALUE` accepts nonnegative numeric date serials and ASCII clock text such
+as `14:30`, `03:45:27` and `7:30 PM`. It discards the date portion without
+rounding the live fraction used by other formulas. A direct `TIMEVALUE` result
+saved in a DATE cell rounds its cache to whole seconds, as desktop Visio 16
+does, while retaining the formula. Blank text and out-of-range components in
+the supported clock forms return `#VALUE!`.
+
+Explicit locale arguments, calendar text, nonstandard clock spellings,
+elapsed-unit spellings such as `eh`, negative serials, and fractions whose
+saved time would carry across midnight remain outside this support.
+
+See [Visio TIMEVALUE](https://learn.microsoft.com/en-us/office/client-developer/visio/timevalue-function-visioshapesheet).
+
 ## Bounded scalar ShapeSheet REPT
 
 `REPT` supplies repeated text to functions such as `LEN`, `LEFT` and

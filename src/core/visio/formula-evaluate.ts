@@ -13,6 +13,7 @@ import {
 import {
 	evaluateFormulaText,
 	evaluateTextNumberFunction,
+	isFormulaTextValue,
 	textNumberFunctions,
 	textResultFunctions,
 } from './formula-text-functions';
@@ -23,6 +24,7 @@ import {
 	visioDateTimePart,
 	visioDateSerial,
 	visioTimeSerial,
+	visioTimeValue,
 } from './formula-extra-functions';
 import { mathFormulaFunctions, evaluateMathFormulaFunction } from './formula-math-functions';
 import { formulaFailure, formulaLimit, parseVisioFormula, VisioFormulaError } from './formula';
@@ -169,6 +171,15 @@ export function evaluateVisioFormula(
 			if (node.args.some((part) => part.kind === 'string'))
 				return formulaFailure('unsupported', 'TIME with text arguments');
 			return visioTimeSerial({ hour: arg(0), minute: arg(1), second: arg(2) });
+		}
+		if (name === 'TIMEVALUE') {
+			arity(1, 2);
+			if (node.args.length === 2)
+				return formulaFailure('unsupported', 'TIMEVALUE with a locale argument');
+			const first = node.args[0]!;
+			return visioTimeValue(
+				isFormulaTextValue(first) ? evaluateFormulaText(first, textContext, 1) : arg(0),
+			);
 		}
 		if (name === 'SHEETREF' || name === 'LOCTOPAR')
 			return formulaFailure('unsupported', `${name} does not return a number`);

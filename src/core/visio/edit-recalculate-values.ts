@@ -1,3 +1,4 @@
+import { visioDateCacheSerialForFormula } from './date-cache';
 import { attribute } from './sheet';
 import { fail } from './package-common';
 import { deferTextSize, textSizeFormula } from './edit-text-size-formula';
@@ -162,7 +163,11 @@ export function createVisioCellEvaluator(
 			fail('EDIT_FORMULA_VALUE', 'Affected formula cache exceeds supported magnitude.');
 		if (verifyCaches && item.node) {
 			const cachedValue = visioFormulaCachedValue(attribute(item.node, 'V') ?? '', declared);
-			if (Math.abs(cachedValue.value - result.value) > 1e-10 * Math.max(1, Math.abs(result.value)))
+			const cacheSerial =
+				item.formula && declared?.toUpperCase() === 'DATE'
+					? visioDateCacheSerialForFormula(item.formula, result.value)
+					: result.value;
+			if (Math.abs(cachedValue.value - cacheSerial) > 1e-10 * Math.max(1, Math.abs(cacheSerial)))
 				fail('EDIT_FORMULA_CACHE', 'Source formula and numeric cache disagree.');
 		}
 		values.set(id, result);

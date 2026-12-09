@@ -91,7 +91,8 @@ function asciiTextNumber(source: string, name: 'UNICHAR' | 'REPT'): number {
 	return unsupported(`${name} argument could not be evaluated as a scalar`);
 }
 
-function isTextValue(node: VisioFormulaAst): boolean {
+/** Whether the supported syntax yields text rather than a numeric cell value. */
+export function isFormulaTextValue(node: VisioFormulaAst): boolean {
 	return (
 		node.kind === 'string' ||
 		(node.kind === 'binary' && node.operator === '&') ||
@@ -209,7 +210,7 @@ export function evaluateFormulaText(
 	if (name === 'REPT') {
 		arity(2);
 		const argument = args[1]!;
-		const count = isTextValue(argument)
+		const count = isFormulaTextValue(argument)
 			? { value: asciiTextNumber(text(argument, name), name), unit: 'scalar' }
 			: context.number(argument);
 		if (count.unit !== 'scalar' || !Number.isFinite(count.value) || count.value < 0)
@@ -272,7 +273,7 @@ export function evaluateFormulaText(
 	if (name === 'UNICHAR') {
 		arity(1);
 		const argument = args[0]!;
-		const value = isTextValue(argument)
+		const value = isFormulaTextValue(argument)
 			? asciiTextNumber(text(argument, name), name)
 			: unicharScalarNumber(argument, context);
 		// Visio truncates to a signed 32-bit integer, then outputs one UTF-16 code unit.

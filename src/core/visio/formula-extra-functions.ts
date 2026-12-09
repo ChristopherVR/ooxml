@@ -147,6 +147,46 @@ export function visioTimeSerial({
 	return { value: (seconds % secondsPerDay) / secondsPerDay, unit: 'time' };
 }
 
+const clockText = /^(\d{1,2})(?: *: *(\d{1,2})(?: *: *(\d{1,2}))?)?(?: *([ap])m?)?$/iu;
+
+function clockTextSeconds(source: string): number {
+	if (source.length > 64 || /[^\x20-\x7e]/u.test(source))
+		return formulaFailure('unsupported', 'TIMEVALUE with locale-dependent clock text');
+	const clock = source.trim();
+	if (clock === '') return formulaFailure('value', 'TIMEVALUE requires a clock time');
+	const match = clockText.exec(clock);
+	if (!match) return formulaFailure('unsupported', 'TIMEVALUE with locale-dependent clock text');
+	const [, hours, minutes, seconds, meridiem] = match;
+	let hour = Number(hours);
+	const minute = Number(minutes ?? 0),
+		second = Number(seconds ?? 0);
+	if ((minutes === undefined && meridiem === undefined) || hour > 23 || minute > 59 || second > 59)
+		return formulaFailure('value', 'TIMEVALUE clock component is out of range');
+	if (meridiem !== undefined) {
+		if (hour < 1 || hour > 12)
+			return formulaFailure('unsupported', 'TIMEVALUE with a nonstandard meridiem hour');
+		hour = (hour % 12) + (meridiem.toLowerCase() === 'p' ? 12 : 0);
+	}
+	return hour * 3600 + minute * 60 + second;
+}
+
+/** TIMEVALUE for nonnegative date serials and the supported ASCII clock spellings. */
+export function visioTimeValue(value: VisioFormulaValue | string): VisioFormulaValue {
+	if (typeof value === 'string')
+		return { value: clockTextSeconds(value) / secondsPerDay, unit: 'time' };
+	if (value.unit !== 'scalar' && value.unit !== 'time')
+		return formulaFailure('unsupported', 'TIMEVALUE with a unit-bearing non-date argument');
+	if (value.value < 0)
+		return formulaFailure('unsupported', 'TIMEVALUE with a negative date serial');
+	const fraction = value.value % 1;
+	if (Math.round(fraction * secondsPerDay) === secondsPerDay)
+		return formulaFailure(
+			'unsupported',
+			'TIMEVALUE cache rounding across midnight is not supported',
+		);
+	return { value: fraction, unit: 'time' };
+}
+
 export interface ShapeFrame {
 	pinX: number;
 	pinY: number;

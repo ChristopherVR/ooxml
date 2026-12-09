@@ -32,6 +32,7 @@ export const supported = new Set([
 	'EVALCELL',
 	'DATE',
 	'TIME',
+	'TIMEVALUE',
 	...dateTimePartFunctions,
 	'ANGLETOLOC',
 	'LOCTOPAR',

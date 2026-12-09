@@ -1,4 +1,8 @@
-import { visioDateCacheText, visioIsoDateSerial } from './date-cache';
+import {
+	visioDateCacheSerialForFormula,
+	visioDateCacheText,
+	visioIsoDateSerial,
+} from './date-cache';
 import { createVisioCellEvaluator } from './edit-recalculate-values';
 import { children, attribute } from './sheet';
 import { fail } from './package-common';
@@ -91,13 +95,15 @@ export function recalculateVisioCells(
 		try {
 			const value = evaluate(id);
 			values.set(id, value);
-			const node = cells.get(id)?.node;
-			if (cells.get(id)?.formula && node?.getAttribute('U')?.toUpperCase() === 'DATE') {
+			const item = cells.get(id);
+			const node = item?.node;
+			if (item?.formula && node?.getAttribute('U')?.toUpperCase() === 'DATE') {
+				const serial = visioDateCacheSerialForFormula(item.formula, value.value);
 				const old = node.getAttribute('V');
-				if (old !== null && visioIsoDateSerial(old) === value.value) {
+				if (old !== null && visioIsoDateSerial(old) === serial) {
 					dateCaches.set(id, old);
 				} else {
-					const cache = visioDateCacheText(value.value);
+					const cache = visioDateCacheText(serial);
 					if (cache === undefined)
 						fail('EDIT_FORMULA_VALUE', 'Affected DATE cache is outside the supported range.');
 					dateCaches.set(id, cache);

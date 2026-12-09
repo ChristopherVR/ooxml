@@ -235,3 +235,48 @@ describe('INDIRECT', () => {
 		expect(analyzeVisioFormula('INDIRECT("1+")').dynamic).toBe(true);
 	});
 });
+
+describe('TIMEVALUE', () => {
+	it.each([
+		['TIMEVALUE(45000.875)', 75600],
+		['TIMEVALUE(TIME(3,21,13))', 12073],
+		['TIMEVALUE("14:30")', 52200],
+		['TIMEVALUE(" 8 : 3 : 2 ")', 28982],
+		['TIMEVALUE("7 p")', 68400],
+		['TIMEVALUE("12:00 AM")', 0],
+		['TIMEVALUE("12:00 PM")', 43200],
+		['TIMEVALUE("7:30"&" PM")', 70200],
+	])('returns native time %s corresponding to %i seconds', (formula, seconds) => {
+		expect(run(formula)).toEqual({ value: seconds / 86400, unit: 'time' });
+	});
+
+	it.each(['""', '"14"', '"24:00"', '"2:72"', '"2:15:60"'])(
+		'reports a native value error for %s',
+		(argument) => {
+			expect(() => run(`TIMEVALUE(${argument})`)).toThrow(
+				expect.objectContaining({ code: 'value' }),
+			);
+			expect(number(`IFERROR(HOUR(TIMEVALUE(${argument})),-99)`)).toBe(-99);
+		},
+	);
+
+	it('retains the live fraction before rounding clock fields or a saved cache', () => {
+		expect(run('TIMEVALUE(0.6337)')).toEqual({ value: 0.6337, unit: 'time' });
+		expect(number('SECOND(TIMEVALUE(0.6337))')).toBe(32);
+		expect(run('TIMEVALUE(0.00000679)')).toEqual({ value: 0.00000679, unit: 'time' });
+		expect(number('SECOND(TIMEVALUE(0.00000679))')).toBe(1);
+		expect(run('TIMEVALUE(DATE(2026,12,9)+TIME(3,21,13))')).toEqual({
+			value: 0.13973379629896954,
+			unit: 'time',
+		});
+	});
+
+	it.each(['"2020-01-01 13:15"', '"07:30",1033', '2 in', '-0.5', '1.9999996'])(
+		'leaves unverified conversion %s unsupported rather than using an IFERROR fallback',
+		(argument) => {
+			expect(() => run(`IFERROR(HOUR(TIMEVALUE(${argument})),-99)`)).toThrow(
+				expect.objectContaining({ code: 'unsupported' }),
+			);
+		},
+	);
+});
