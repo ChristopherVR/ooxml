@@ -13,6 +13,7 @@ import { AttrStep, type StepMap } from 'prosemirror-transform';
 import { Fragment, Slice, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { edgeAssoc, RANGE_RULES, type RangeRules } from '../range-rules';
 import { sameAnchorList, sortAnchors, type TextAnchor } from '../text-anchors';
+import { changedRanges } from './changed-ranges';
 import { cutRanges, pastedCut, type CutRanges } from './cut-anchors';
 import { fromRoom } from './pasted-ranges';
 
@@ -136,18 +137,28 @@ export function anchorsByTextblock(
 
 /**
  * Sets `attr` of every textblock of `tr.doc` to `expected` (and the attributes `derive` gives for
- * it), where they differ.
+ * it), where they differ. With `touched`, a textblock it does not hold keeps its anchors unless
+ * `expected` brings it one it does not store (an anchor whose text the edit deleted, sent to the
+ * next paragraph, however far): a reading of anchors that are not modelled exactly (two bookmarks
+ * of one name, edges between blocks) would otherwise rewrite paragraphs no edit touched.
  */
 export function storeAnchors(
 	tr: Transaction,
 	attr: string,
 	expected: ReadonlyMap<number, TextAnchor[]>,
 	derive?: (anchors: readonly TextAnchor[]) => Record<string, unknown>,
+	touched?: (from: number, to: number) => boolean,
 ): Transaction {
 	const updates: { at: number; anchors: TextAnchor[]; derived: Record<string, unknown> }[] = [];
 	tr.doc.descendants((node, pos) => {
 		if (!node.isTextblock) return true;
 		const anchors = expected.get(pos) ?? [];
+		if (
+			touched &&
+			!touched(pos, pos + node.nodeSize) &&
+			anchorsWithin(anchors, node.attrs[attr] as TextAnchor[] | null)
+		)
+			return false;
 		const derived = derive?.(anchors) ?? {};
 		if (
 			!sameAnchorList(node.attrs[attr] as TextAnchor[] | null, anchors) ||
@@ -163,6 +174,11 @@ export function storeAnchors(
 		for (const [name, value] of Object.entries(derived)) tr.setNodeAttribute(at, name, value);
 	}
 	return tr;
+}
+
+/** Whether every anchor of `anchors` is one of `stored`. */
+function anchorsWithin(anchors: readonly TextAnchor[], stored: readonly TextAnchor[] | null) {
+	return anchors.every((anchor) => stored?.some((each) => sameAnchorList([each], [anchor])));
 }
 
 /** Textblocks whose anchors were kept up to date with their text, by anchor attribute. */
@@ -293,7 +309,18 @@ export function anchorMappingPlugin(options: {
 			const maps = stepMaps?.(trs) ?? trs.flatMap((tr) => tr.mapping.maps);
 			const mapped = mapAnchors(anchors, maps, rules);
 			const placed = pasting ? [...mapped, ...pastedCut(cut, trs, newState.doc, mapped)] : mapped;
-			const tr = storeAnchors(newState.tr, attr, anchorsByTextblock(newState.doc, placed), derive);
+			// The textblocks the steps changed take the anchors mapped into them; the others only take
+			// anchors they do not hold yet (105, 128, 140).
+			const changed = changedRanges(maps);
+			const touched = (from: number, to: number) =>
+				pasting || changed.some((range) => from <= range.to && to >= range.from);
+			const tr = storeAnchors(
+				newState.tr,
+				attr,
+				anchorsByTextblock(newState.doc, placed),
+				derive,
+				touched,
+			);
 			// A textblock that receives anchors which were not current stays not current: the
 			// model keeps its earlier anchors and the writer moves the markers by a text diff.
 			const names = staleNames(oldState.doc, attr);

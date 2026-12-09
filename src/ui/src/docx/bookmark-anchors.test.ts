@@ -264,6 +264,57 @@ describe('bookmarks of a paragraph whose markers were not placed', () => {
 	});
 });
 
+describe('bookmarks of paragraphs an edit does not touch', () => {
+	it('stay as Word wrote them, whatever their names (105, 128, 140)', async () => {
+		// Two bookmarks of one name, and a bookmark whose start is in an earlier paragraph.
+		const first = `<w:p>${start(1, 'dup')}${run('One')}${end(1)}${start(3, 'span')}</w:p>`;
+		const later = `<w:p>${run('Two')}${end(3)}${start(2, 'dup')}${run('Three')}${end(2)}</w:p>`;
+		const editor = await open(`${first}<w:p>${run('Edit')}</w:p>${later}`);
+		const at = editor.state.doc.child(0).nodeSize + 3;
+		editor.apply((tr) => tr.insertText('X', at));
+		const bytes = await editor.loaded.save(docToModel(editor.state.doc, editor.loaded.model));
+		const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+		expect(xml).toContain(first);
+		expect(xml).toContain(later);
+		expect(xml).toContain('EdXit');
+	});
+});
+
+describe('bookmarks an edit sends to a paragraph it does not touch', () => {
+	const cell = (inner: string) =>
+		`<w:tbl><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p>${inner}</w:p></w:tc></w:tr></w:tbl>`;
+	/** Deletes the paragraphs `first` to `last` (child indexes of the body) whole. */
+	const deleteParagraphs = (
+		editor: Awaited<ReturnType<typeof open>>,
+		first: number,
+		last = first,
+	) =>
+		editor.apply((tr, state) => {
+			let from = 0;
+			for (let index = 0; index < first; index++) from += state.doc.child(index).nodeSize;
+			let to = from;
+			for (let index = first; index <= last; index++) to += state.doc.child(index).nodeSize;
+			return tr.delete(from, to);
+		});
+
+	it('keeps a start whose paragraph is deleted right before a table', async () => {
+		// The start goes to the first paragraph of the first cell, past the table, row and cell.
+		const editor = await open(
+			`<w:p>${run('Keep')}</w:p><w:p>${start(1, 'b')}${run('Gone')}</w:p>${cell(`${run('Cell')}${end(1)}`)}<w:p>${run('After')}</w:p>`,
+		);
+		deleteParagraphs(editor, 1);
+		expect(await editor.saved()).toEqual(['Keep', '[bCellb]', 'After']);
+	});
+
+	it('keeps a start when several paragraphs before a table are deleted', async () => {
+		const editor = await open(
+			`<w:p>${run('Keep')}</w:p><w:p>${start(1, 'b')}${run('Gone')}</w:p><w:p>${run('Also gone')}</w:p>${cell(`${run('Cell')}${end(1)}`)}<w:p>${run('After')}</w:p>`,
+		);
+		deleteParagraphs(editor, 1, 2);
+		expect(await editor.saved()).toEqual(['Keep', '[bCellb]', 'After']);
+	});
+});
+
 describe('the Bookmark commands on a selection', () => {
 	it('adds a bookmark around the selection and saves it there', async () => {
 		const editor = await open(`<w:p>${run('Hello world here')}</w:p>`);
