@@ -75,9 +75,13 @@ function splitRun(run: XmlElement, offset: number): XmlElement | undefined {
 			for (const node of Array.from(child.childNodes)) child.removeChild(node);
 			child.appendChild(run.ownerDocument!.createTextNode(text.slice(0, offset - seen)));
 			tail.appendChild(run.ownerDocument!.createTextNode(text.slice(offset - seen)));
+			// Each part keeps `xml:space="preserve"` only if its own text has XML white space at an
+			// edge, as Word writes it (the copy of the split element would otherwise carry it to both;
+			// a no-break space is text).
 			for (const part of [child, tail])
-				if (/^\s|\s$/.test(part.textContent ?? ''))
+				if (/^[ \t\r\n]|[ \t\r\n]$/.test(part.textContent ?? ''))
 					part.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+				else part.removeAttributeNS('http://www.w3.org/XML/1998/namespace', 'space');
 			second.appendChild(tail);
 		}
 		seen += length;
