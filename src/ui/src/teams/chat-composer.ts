@@ -196,11 +196,12 @@ export class OfficeUiChatComposer extends TeamsElement {
 	private pickerKey(event: KeyboardEvent): boolean {
 		const options = this.pickerOptions();
 		if (!this.picker || options.length === 0) return false;
+		const selected = Math.min(this.pickerIndex, options.length - 1);
 		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 			const step = event.key === 'ArrowDown' ? 1 : -1;
-			this.pickerIndex = (this.pickerIndex + step + options.length) % options.length;
+			this.pickerIndex = (selected + step + options.length) % options.length;
 		} else if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Tab') {
-			this.chooseMention(options[Math.min(this.pickerIndex, options.length - 1)]!);
+			this.chooseMention(options[selected]!);
 		} else if (event.key === 'Escape') this.picker = null;
 		else return false;
 		event.preventDefault();
@@ -256,8 +257,7 @@ export class OfficeUiChatComposer extends TeamsElement {
 			: this.t('composer.typingMany', { names: n.join(', ') });
 	}
 
-	private mentionList() {
-		const options = this.pickerOptions();
+	private mentionList(options: readonly MentionTarget[], selected: number) {
 		if (options.length === 0) return nothing;
 		return html`<ul
 			id="mention-list"
@@ -271,7 +271,7 @@ export class OfficeUiChatComposer extends TeamsElement {
 					html`<li
 						id=${`mention-option-${index}`}
 						role="option"
-						aria-selected=${String(index === this.pickerIndex)}
+						aria-selected=${String(index === selected)}
 						@click=${() => this.chooseMention(target)}
 					>
 						${
@@ -291,6 +291,8 @@ export class OfficeUiChatComposer extends TeamsElement {
 	}
 
 	protected override render() {
+		const options = this.pickerOptions();
+		const selected = Math.min(this.pickerIndex, options.length - 1);
 		const banner = this.editing
 			? this.t('composer.editing')
 			: this.replyingTo !== null
@@ -352,14 +354,14 @@ export class OfficeUiChatComposer extends TeamsElement {
 							</div>`
 						: nothing
 				}
-				${this.mentionList()}
+				${this.mentionList(options, selected)}
 				<textarea
 					rows="1"
 					aria-label=${this.t('composer.message')}
 					aria-keyshortcuts=${this.focusShortcut && !this.disabled ? COMPOSE_SHORTCUT_LABEL : nothing}
 					aria-haspopup="listbox"
-					aria-controls=${this.pickerOptions().length ? 'mention-list' : nothing}
-					aria-activedescendant=${this.pickerOptions().length ? `mention-option-${this.pickerIndex}` : nothing}
+					aria-controls=${options.length ? 'mention-list' : nothing}
+					aria-activedescendant=${options.length ? `mention-option-${selected}` : nothing}
 					.value=${live(this.value)}
 					placeholder=${this.placeholder || this.t('composer.placeholder')}
 					?disabled=${this.disabled}

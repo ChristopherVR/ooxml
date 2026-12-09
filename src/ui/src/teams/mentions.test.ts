@@ -90,6 +90,23 @@ describe('the @ picker in office-ui-chat-composer', () => {
 		expect(el.value).toBe('Ada Lovelace ');
 	});
 
+	it('keeps the active option in the list after mention targets shrink', async () => {
+		const { el, area, type, key } = await setup();
+		await type('hi @');
+		await key('ArrowDown');
+		await key('ArrowDown');
+
+		el.mentionTargets = [ada, everyone];
+		await el.updateComplete;
+		expect(area.getAttribute('aria-activedescendant')).toBe('mention-option-1');
+		expect(q(el, '#mention-option-1').getAttribute('aria-selected')).toBe('true');
+
+		await key('ArrowUp');
+		expect(q(el, '#mention-option-0').getAttribute('aria-selected')).toBe('true');
+		await key('Enter');
+		expect(el.value).toBe('hi Ada Lovelace ');
+	});
+
 	it('offers @channel with a hint', async () => {
 		const { el, type } = await setup();
 		await type('@chan');

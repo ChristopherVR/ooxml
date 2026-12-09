@@ -351,3 +351,44 @@ test('chat composition keys do not hijack the mention picker while an IME is act
 	await expect(input).not.toHaveValue('Please tell @');
 	await expect(row(page, 'Please tell')).toHaveCount(0);
 });
+
+test('keeps keyboard mention selection valid when a local participant leaves', async ({
+	browser,
+}) => {
+	const context = await browser.newContext();
+	try {
+		const room = 'mention-departure-' + Date.now();
+		const ada = await open(context, 'Ada', room);
+		const bob = await open(context, 'Bob', room);
+		const draft = composer(ada);
+		await draft.pressSequentially('Review @');
+		const picker = ada.getByRole('listbox', { name: 'People to mention' });
+		const peer = picker.getByRole('option', { name: /Bob/u });
+		const channel = picker.getByRole('option', { name: /^channel\b/u });
+		const team = picker.getByRole('option', { name: /^team\b/u });
+		await expect(peer).toBeVisible();
+		await expect(picker.getByRole('option')).toHaveCount(3);
+		await draft.press('ArrowDown');
+		await draft.press('ArrowDown');
+		await expect(team).toHaveAttribute('aria-selected', 'true');
+
+		// Bob never posted, so leaving removes him from the channel's live mention targets.
+		await bob.goto('about:blank');
+		await expect(peer).toHaveCount(0);
+		await expect(picker.getByRole('option')).toHaveCount(2);
+		await expect(team).toHaveAttribute('aria-selected', 'true');
+		await expect(draft).toHaveAttribute('aria-activedescendant', 'mention-option-1');
+		await expect(draft).toBeFocused();
+
+		await draft.press('ArrowUp');
+		await expect(channel).toHaveAttribute('aria-selected', 'true');
+		await draft.press('ArrowDown');
+		await expect(team).toHaveAttribute('aria-selected', 'true');
+		await draft.press('Enter');
+		await expect(draft).toHaveValue('Review team ');
+		await expect(picker).toBeHidden();
+		await expect(row(ada, 'Review team')).toHaveCount(0);
+	} finally {
+		await context.close();
+	}
+});

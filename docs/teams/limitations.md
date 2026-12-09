@@ -25,6 +25,8 @@ Search matches message text, sender names or shared filenames. It does not read 
 Press Alt+Shift+R to focus the visible conversation or thread composer, following the
 [Microsoft Teams web shortcut](https://support.microsoft.com/en-us/accessibility/teams/keyboard-shortcuts-for-microsoft-teams).
 The shortcut does not move focus out of a text field or dialog and leaves the draft unchanged.
+If someone leaves while @mention suggestions are open, any remaining options keep a valid
+keyboard selection without moving focus out of the draft.
 When F6 or Shift+F6 enters a message pane, focus lands on its latest message. Up and Down
 then move between messages without leaving that conversation or thread. A focus ring follows the
 focused message or system notice, including in high contrast. Arrow keys on message buttons
