@@ -314,7 +314,10 @@ describe('saving an edit by splicing the changed body blocks', () => {
 			expect(xml).toContain('Only paragraphX');
 			expect(xml).not.toContain('sectPr');
 		}
-		const wider: Edit = (model) => ({ ...model, page: { ...model.page, width: model.page.width + 96 } });
+		const wider: Edit = (model) => ({
+			...model,
+			page: { ...model.page, width: model.page.width + 96 },
+		});
 		const { full: resized } = await bothWays(await fixture(bare), [wider]);
 		expect(resized['word/document.xml']).toContain('<w:pgSz w:w="13680"');
 	});
