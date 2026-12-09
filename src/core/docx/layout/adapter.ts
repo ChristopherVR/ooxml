@@ -1012,7 +1012,11 @@ export function adaptDocumentModel(
 			runs.some((run) => run.object?.contentType.startsWith('image/') && !run.object.chart);
 		// Word formats the number with the paragraph mark (`w:pPr/w:rPr`, the style, the defaults),
 		// never with the first run of the text.
-		const marker = label ? labelRun(label, mark ?? markRun(), markStyle().formatting) : undefined;
+		// Word draws no number for a list paragraph that holds only a page break, at the foot of
+		// the page it leaves or on the next (R-saut-numerote: cases A to D; M-97's « 1. »).
+		const breakOnly = !hasText && runs.some((run) => !run.hidden && run.breakAfter === 'page');
+		const marker =
+			label && !breakOnly ? labelRun(label, mark ?? markRun(), markStyle().formatting) : undefined;
 		const paragraphMarkFont = options.includeLineEndMarks
 			? fontOf(withFontFallback(markRun()))
 			: undefined;
