@@ -154,4 +154,36 @@ describe('fields inside content controls', () => {
 			runs: [{}, {}, { text: 'top', link: { anchor: 'Start' }, contentControl: { tag: 'Nav' } }],
 		});
 	});
+
+	it('keeps a hyperlink and a simple field read inside a nested inline control in it', async () => {
+		const link = `<w:hyperlink w:anchor="Start" w:history="1">${run('top')}</w:hyperlink>`;
+		const inner = sdt('Inner', 5, `${run('to ')}${link}${run(' as ')}${simple('Name')}`);
+		const loaded = await loadDocx(
+			await docx(`<w:p>${run('Go ')}${sdt('Outer', 4, `${run('back ')}${inner}`)}</w:p>`),
+		);
+		const source = '(Go [Outer back [Inner to {L Start:top} as {S MERGEFIELD Name :«Name»}]])';
+		expect(await shape(await loaded.save())).toBe(source);
+		const paragraph = loaded.model.blocks[0] as Paragraph;
+		paragraph.runs[0]!.text = 'Run ';
+		paragraph.runs.find((item) => item.text === ' as ')!.text = ' named ';
+		const saved = await loaded.save();
+		expect(await shape(saved)).toBe(source.replace('Go ', 'Run ').replace(' as ', ' named '));
+		const reloaded = (await loadDocx(saved)).model.blocks[0] as Paragraph;
+		expect(reloaded.runs.map((item) => item.outerContentControls?.map((c) => c.tag))).toEqual([
+			undefined,
+			undefined,
+			['Outer'],
+			['Outer'],
+			['Outer'],
+			['Outer'],
+		]);
+		expect(reloaded.runs).toMatchObject([
+			{ text: 'Run ' },
+			{ text: 'back ', contentControl: { tag: 'Outer' } },
+			{ text: 'to ', contentControl: { tag: 'Inner' } },
+			{ text: 'top', link: { anchor: 'Start' }, contentControl: { tag: 'Inner' } },
+			{ text: ' named ', contentControl: { tag: 'Inner' } },
+			{ text: '«Name»', field: { simple: true }, contentControl: { tag: 'Inner' } },
+		]);
+	});
 });
