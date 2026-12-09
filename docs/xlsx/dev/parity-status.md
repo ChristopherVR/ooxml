@@ -142,7 +142,9 @@ Excel options, interactions or visual details in that area are implemented.
    the right and skip overlaps in that direction. In two-dimensional `TEXTSPLIT`, the first
    delimiter wins across axes, a column delimiter wins a tie at the same position, and
    the longest wins within one axis. With `ignore_empty` enabled, rows with no remaining
-   cells are omitted; an empty spill returns `#CALC!`. Saved string spill cells use Excel’s
+   cells are omitted; an empty spill returns `#CALC!`. Empty input and explicit empty
+   delimiters return `#VALUE!`. `ignore_empty` uses logical coercion, and `match_mode`
+   must truncate to 0 or 1. Saved string spill cells use Excel’s
    formula result type rather than shared-string indices. `FILTERXML`, `INFO`, `ASC`, `DBCS`,
    `JIS`, `PHONETIC` and `EUROCONVERT` are implemented locally.
 10. Data tools and auditing (View > Split is implemented: `layout/split.ts`, `SheetView.split`):

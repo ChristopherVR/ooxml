@@ -2,7 +2,7 @@ import { toText } from '../coerce';
 import type { CallContext } from '../context';
 import { MAX_CELL_TEXT } from '../operators';
 import { chargeText, ERR, fail, isError, Matrix, type Scalar, type Value } from '../values';
-import { optBool, optNum, scalar, spec, str } from './helpers';
+import { bool, int, optBool, optNum, scalar, spec, str } from './helpers';
 import { TEXT_REGEX_FUNCTIONS } from './text-regex';
 import type { FunctionSpec } from './types';
 
@@ -157,12 +157,18 @@ export const TEXT_EXTRA_FUNCTIONS: FunctionSpec[] = [
 			const text = str(ctx.toScalar(args[0] ?? null));
 			const colDelims = delimitersOf(ctx, args[1]);
 			const rowDelims = delimitersOf(ctx, args[2]);
-			const ignoreEmpty =
-				args.length > 3 && args[3] !== null && Boolean(scalar(ctx.toScalar(args[3] ?? null)));
-			const insensitive = args.length > 4 && optNum([ctx.toScalar(args[4] ?? null)], 0, 0) === 1;
+			const ignoreEmpty = bool(ctx.toScalar(args[3] ?? null));
+			const matchMode = int(ctx.toScalar(args[4] ?? null));
 			const pad: Scalar = args.length > 5 ? ctx.toScalar(args[5] ?? null) : ERR.NA;
-			if (colDelims.length === 0 && rowDelims.length === 0) fail(ERR.VALUE);
-			const rows = splitText(text, colDelims, rowDelims, insensitive, ignoreEmpty);
+			if (
+				text === '' ||
+				(colDelims.length === 0 && rowDelims.length === 0) ||
+				colDelims.includes('') ||
+				rowDelims.includes('') ||
+				(matchMode !== 0 && matchMode !== 1)
+			)
+				fail(ERR.VALUE);
+			const rows = splitText(text, colDelims, rowDelims, matchMode === 1, ignoreEmpty);
 			if (rows.length === 0) fail(ERR.CALC);
 			const width = rows.reduce((w, r) => Math.max(w, r.length), 0);
 			return Matrix.build(rows.length, width, (r, c) => rows[r]?.[c] ?? pad);

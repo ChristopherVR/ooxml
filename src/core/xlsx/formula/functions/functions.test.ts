@@ -83,6 +83,37 @@ describe('TEXTSPLIT row and column delimiters', () => {
 	});
 });
 
+describe('TEXTSPLIT argument validation', () => {
+	it.each([
+		['TEXTSPLIT("",",")', E.VALUE],
+		['TEXTSPLIT("abc","")', E.VALUE],
+		['TEXTSPLIT("a,b","",",")', E.VALUE],
+		['TEXTSPLIT("a,b",",","")', E.VALUE],
+		['TEXTSPLIT("a,b",{"",","})', E.VALUE],
+		['TEXTSPLIT("a,b",A35,",")', E.VALUE],
+		['TEXTSPLIT("",#N/A)', E.NA],
+		['TEXTSPLIT("abc","",,#N/A)', E.NA],
+		['TEXTSPLIT("abc","",,,#N/A)', E.NA],
+		['TEXTSPLIT("a,b",,",")', '{"a";"b"}'],
+		['TEXTSPLIT("a,b",",",)', '{"a","b"}'],
+		['TEXTSPLIT("a,,b",",",,"false")', '{"a","","b"}'],
+		['TEXTSPLIT("a,,b",",",,"TRUE")', '{"a","b"}'],
+		['TEXTSPLIT("a,,b",",",," true ")', E.VALUE],
+		['TEXTSPLIT("a,,b",",",,"0")', E.VALUE],
+		['TEXTSPLIT("a,,b",",",,0.1)', '{"a","b"}'],
+		['TEXTSPLIT("aXb","x",,,-0.9)', '{"aXb"}'],
+		['TEXTSPLIT("aXb","x",,,-1.1)', E.VALUE],
+		['TEXTSPLIT("aXb","x",,,1.9)', '{"a","b"}'],
+		['TEXTSPLIT("aXb","x",,,2)', E.VALUE],
+		['TEXTSPLIT("aXb","x",,,"1")', '{"a","b"}'],
+		['TEXTSPLIT("aXb","x",,,"TRUE")', E.VALUE],
+		['TEXTSPLIT("a,b;c",",",";",FALSE,0,)', '{"a","b";"c",}'],
+	])('matches Excel 16 for %s', (formula, expected) => {
+		const actual = typeof expected === 'string' ? calc(`ARRAYTOTEXT(${formula},1)`) : calc(formula);
+		expect(actual).toEqual(expected);
+	});
+});
+
 describe('dynamic array functions', () => {
 	const data = { A1: 3, A2: 1, A3: 2, B1: 'c', B2: 'a', B3: 'b' };
 
