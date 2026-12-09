@@ -6,15 +6,10 @@
  */
 import { createFakeMeasurer, type LayoutFontSpec, type TextMeasurer } from '../layout/index';
 import { angsanaNewWidthEm } from '../layout/angsana-new';
-import {
-	designTextWidthEm,
-	isEastAsianChar,
-	officeAverageCharWidthEm,
-	officeFontVerticalMetrics,
-} from '../../text/index';
-import { OFFICE_FONT_LEADING } from '../../text/font-metrics/office-font-leading.generated';
+import { designTextWidthEm, isEastAsianChar, officeAverageCharWidthEm } from '../../text/index';
 import {
 	namedFontVerticalMetrics,
+	wordOfficeVerticalMetrics,
 	type VerticalMetrics,
 } from '../../text/font-metrics/vertical-metrics';
 
@@ -27,18 +22,6 @@ export function wordEastAsianVerticalEm({
 	return metrics
 		? { ascent: metrics.ascent + 38 / 256, descent: metrics.descent + 38 / 256 }
 		: undefined;
-}
-
-/**
- * An Office font's metrics as Word lays a line out on them: a font without a typographic line gap
- * gets the leading its `hhea` gap adds past its Windows ascent and descent above the ascent, as
- * the font-file measurer gives a supplied file (Arial and Times New Roman: 2355/2048 em).
- */
-function wordOfficeVerticalEm(family: string): VerticalMetrics | undefined {
-	const metrics = officeFontVerticalMetrics(family);
-	if (!metrics || metrics.lineGap) return metrics;
-	const leading = OFFICE_FONT_LEADING.get(family.trim().toLowerCase()) ?? 0;
-	return { ascent: metrics.ascent + leading, descent: metrics.descent };
 }
 
 function homoglyphs(letters: string, latin: string): Record<string, string> {
@@ -98,7 +81,7 @@ function charWidthEm(char: string, family: string, bold: boolean): number | unde
 export function createEstimatedMeasurer(): TextMeasurer {
 	const fake = createFakeMeasurer();
 	const vertical = (font: LayoutFontSpec) =>
-		wordEastAsianVerticalEm(font) ?? wordOfficeVerticalEm(font.family);
+		wordEastAsianVerticalEm(font) ?? wordOfficeVerticalMetrics(font.family);
 	return {
 		widthOf(text, font) {
 			const isAngsana = font.family.trim().toLowerCase() === 'angsana new';
