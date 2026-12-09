@@ -1599,6 +1599,19 @@ refused: formulas that do not parse, `Polyline`/`NURBS` data, an edit that itsel
 inherited cell, cells only a master defines, and the static admission guards for edits of a dynamic cell. The `ROUND` digits meaning is from the function's
 documentation and is not yet checked against Visio.
 
+### ShapeSheet guards recognize stable saved cell errors, 2026-12-09
+
+`ISERR` distinguishes a known error from an unavailable value, and `ISERRNA` matches only
+unavailability. `NA()` supplies that result; `ISERROR` and `IFERROR` can also handle it.
+During a geometry edit a guard can read a recognized [VSDX cell error][Cell_Type] from
+an unchanged, provable dependency. Resizing a shape recomputes the guarded numeric value
+but does not rewrite the error cell. A self-authored VSDX verifies the resize and save/reopen
+in both directions. Affected or unknown error caches, unhandled errors, unsupported functions,
+and resource limits are not treated as valid values. This does not yet write new error caches
+or verify the resulting drawing in desktop Visio.
+
+[Cell_Type]: https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/6f23bcc4-af93-4023-a380-3e78a228e166
+
 ## Right-angle connectors route around placeable shapes, 2026-10-10
 
 Right-angle connectors drawn here now avoid other shapes the way Visio's do.

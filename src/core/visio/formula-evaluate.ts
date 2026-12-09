@@ -226,16 +226,28 @@ export function evaluateVisioFormula(
 					return formulaFailure('unit', 'PNT requires lengths');
 			return finite({ value: picked.value, unit: 'length' });
 		}
-		if (name === 'ISERROR' || name === 'IFERROR') {
-			arity(name === 'ISERROR' ? 1 : 2);
+		if (name === 'NA') {
+			arity(0);
+			return formulaFailure('na', 'Unavailable ShapeSheet value');
+		}
+		if (name === 'ISERROR' || name === 'IFERROR' || name === 'ISERR' || name === 'ISERRNA') {
+			const fallback = name === 'IFERROR';
+			arity(fallback ? 2 : 1);
 			try {
 				const result = arg(0);
-				return name === 'ISERROR' ? { value: 0, unit: 'scalar' } : result;
+				return fallback ? result : { value: 0, unit: 'scalar' };
 			} catch (error) {
-				// Only a value error (#VALUE!, #DIV/0!) is an error to the sheet; a function this
-				// evaluator cannot run, or a limit, must still refuse the formula.
-				if (!(error instanceof VisioFormulaError) || error.code !== 'value') throw error;
-				return name === 'ISERROR' ? { value: 1, unit: 'scalar' } : arg(1);
+				// A known cell error is not an evaluator limit, unsupported function, or missing
+				// input. The guards must not turn those uncertain calculations into valid values.
+				if (
+					!(error instanceof VisioFormulaError) ||
+					(error.code !== 'value' && error.code !== 'na' && error.code !== 'saved-cell-error')
+				)
+					throw error;
+				if (fallback) return arg(1);
+				const unavailable = error.code === 'na';
+				const match = name === 'ISERROR' || (name === 'ISERRNA' ? unavailable : !unavailable);
+				return { value: match ? 1 : 0, unit: 'scalar' };
 			}
 		}
 		if (numericFormulaFunctions.has(name))

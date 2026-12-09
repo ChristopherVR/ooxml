@@ -21,6 +21,9 @@ import {
 const isUnsupportedFormula = (error: unknown): boolean =>
 	error instanceof VisioFormulaError && error.code === 'unsupported';
 
+// Exact error cache spellings specified by MS-VSDX Cell_Type.
+const savedCellErrors = new Set(['#DIM!', '#DIV/0!', '#VALUE!', '#REF!', '#NUM!', '#N/A']);
+
 /** Read-only bounded evaluation reused by cache recalculation and transform-source admission. */
 export function createVisioCellEvaluator(
 	cells: ReadonlyMap<string, IndexedCell>,
@@ -68,8 +71,24 @@ export function createVisioCellEvaluator(
 					? `Affected formula cannot be evaluated: ${item.refusal}`
 					: 'Affected formula references missing, inherited or grouped cells.',
 			);
-		if (item.node?.hasAttribute('E'))
+		const savedError = attribute(item.node, 'E');
+		if (savedError !== undefined) {
+			// Only a stable, fully scoped dependency can supply a saved ShapeSheet error.
+			// Do not recalculate, erase, or bypass the guard on an affected error cell.
+			if (
+				options.follow &&
+				options.affected?.has(id) === false &&
+				!item.keepCache &&
+				!item.opaque &&
+				!item.crossUnresolved &&
+				savedCellErrors.has(savedError)
+			)
+				throw new VisioFormulaError(
+					savedError === '#N/A' ? 'na' : 'saved-cell-error',
+					'Saved ShapeSheet cell error',
+				);
 			fail('EDIT_FORMULA_ERROR', 'Affected ShapeSheet cell has an error cache.');
+		}
 		active.add(id);
 		try {
 			return evaluateCell(id, item);
@@ -173,5 +192,16 @@ export function createVisioCellEvaluator(
 		values.set(id, result);
 		return result;
 	};
-	return evaluate;
+	return (id) => {
+		try {
+			return evaluate(id);
+		} catch (error) {
+			if (
+				error instanceof VisioFormulaError &&
+				(error.code === 'na' || error.code === 'saved-cell-error')
+			)
+				fail('EDIT_FORMULA_ERROR', 'Affected ShapeSheet formula has an unhandled cell error.');
+			throw error;
+		}
+	};
 }

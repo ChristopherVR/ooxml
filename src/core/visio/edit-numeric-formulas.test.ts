@@ -58,6 +58,64 @@ async function caches(bytes: Uint8Array) {
 	return { zip, formulas };
 }
 describe('numeric formula cache transactions', () => {
+	it('refreshes guarded references to unchanged saved cell errors without rewriting them', async () => {
+		const errors =
+			'<Row N="Unavailable"><Cell N="Value" V="12" F="NA()" E="#N/A"/></Row>' +
+			'<Row N="Division"><Cell N="Value" V="13" F="1/0" E="#DIV/0!"/></Row>';
+		const formulas = [
+			['IF(ISERRNA(User.Unavailable),Height/1in,99)', 4, 2],
+			['IF(ISERR(User.Division),Width/1in,99)', 3, 6],
+			['IF(ISERR(User.Unavailable),99,Width/1in)', 3, 6],
+			['IF(ISERROR(User.Unavailable),Width/1in,99)', 3, 6],
+			['IF(ISERRNA(User.Division),99,Width/1in)', 3, 6],
+			['IFERROR(User.Unavailable,Height/1in)', 4, 2],
+		] as const;
+		const original = await source(
+			'',
+			errors + formulas.map(([formula, before], i) => user('Guard' + i, before, formula)).join(''),
+		);
+		const result = await editVsdx(original, [resize]);
+		expect(result.changedParts).toEqual(['visio/pages/page1.xml']);
+		expect(result.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+		const saved = await caches(result.bytes);
+		for (const [formula, , after] of formulas)
+			expect(saved.formulas.get(formula)).toBe(String(after));
+		const page = await saved.zip.file('visio/pages/page1.xml')!.async('string');
+		expect(page).toContain('V="12" F="NA()" E="#N/A"');
+		expect(page).toContain('V="13" F="1/0" E="#DIV/0!"');
+		const reopenedDrawing = await parseVsdx(result.bytes);
+		const edited = reopenedDrawing.pages[0]!.shapes[0]!;
+		expect(edited.width).toBe(6);
+		expect(edited.height).toBe(2);
+		const reverted = await caches(
+			(await editVsdx(result.bytes, [{ ...resize, width: 3, height: 4 }])).bytes,
+		);
+		for (const [formula, before] of formulas)
+			expect(reverted.formulas.get(formula)).toBe(String(before));
+		expect(await saved.zip.file('custom/unknown.bin')!.async('uint8array')).toEqual(
+			await (await caches(original)).zip.file('custom/unknown.bin')!.async('uint8array'),
+		);
+	});
+
+	it('still refuses unguarded, unrecognized or affected saved cell errors', async () => {
+		const invalid = [
+			'<Row N="Bad"><Cell N="Value" V="12" F="NA()" E="#N/A"/></Row>' +
+				user('Use', 3, 'Width/1in+User.Bad'),
+			'<Row N="Bad"><Cell N="Value" V="12" F="NA()" E="#OTHER!"/></Row>' +
+				user('Use', 3, 'IFERROR(User.Bad,Width/1in)'),
+			'<Row N="Bad"><Cell N="Value" V="12" F="IF(Width/1in>0,NA(),1)" E="#N/A"/></Row>' +
+				user('Use', 3, 'IFERROR(User.Bad,Width/1in)'),
+		];
+		for (const formulas of invalid) {
+			const original = await source('', formulas);
+			const input = original.slice();
+			await expect(editVsdx(original, [resize])).rejects.toMatchObject({
+				code: 'EDIT_FORMULA_ERROR',
+			});
+			expect(original).toEqual(input);
+		}
+	});
+
 	it('recalculates transitive bit/logical geometry and squared-distance caches atomically', async () => {
 		const original = await source(),
 			snapshot = original.slice();

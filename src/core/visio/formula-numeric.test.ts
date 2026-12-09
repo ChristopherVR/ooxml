@@ -13,6 +13,30 @@ const resolve = ({ cell }: { cell: string }): VisioFormulaValue => {
 	return values[cell]!;
 };
 describe('bounded numeric ShapeSheet extension', () => {
+	it('distinguishes unavailable, known value and evaluator failures in error guards', () => {
+		for (const [source, expected] of [
+			['ISERRNA(NA())', 1],
+			['ISERRNA(1/0)', 0],
+			['ISERRNA(0)', 0],
+			['ISERR(NA())', 0],
+			['ISERR(1/0)', 1],
+			['ISERR(0)', 0],
+			['ISERROR(NA())', 1],
+			['IFERROR(NA(),7)', 7],
+			['IFERROR(9,Missing)', 9],
+		] as const)
+			expect(evaluateVisioFormula(source, resolve)).toEqual({ value: expected, unit: 'scalar' });
+		expect(() => evaluateVisioFormula('NA()', resolve)).toThrow(
+			expect.objectContaining({ code: 'na' }),
+		);
+		expect(() => evaluateVisioFormula('ISERRNA(Missing)', resolve)).toThrow(/Unknown cell/);
+		expect(() => evaluateVisioFormula('ISERR(Away())', resolve)).toThrow(/Unsupported function/);
+		expect(() => evaluateVisioFormula('ISERROR(NA(9))', resolve)).toThrow(/argument count/);
+		expect(() => evaluateVisioFormula('IFERROR(NA(),7)', resolve, { maxSteps: 1 })).toThrow(
+			/limit/,
+		);
+	});
+
 	it('evaluates logical expressions and retains dependencies from all branches', () => {
 		for (const [source, expected] of [
 			['AND(1,2,-1)', 1],
