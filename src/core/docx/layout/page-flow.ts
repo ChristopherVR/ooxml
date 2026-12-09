@@ -3,7 +3,13 @@ import { FOOTNOTE_SEPARATOR_PX } from './page-cursor';
 import { balanceColumns, canBalanceBlock } from './balance-columns';
 import type { TextMeasurer } from './measure';
 import { withParagraphCache } from './paragraph-cache';
-import type { LayoutDocumentInput, LayoutSection, StoryExclusions, StoryMargins } from './input';
+import type {
+	LayoutDocumentInput,
+	LayoutParagraph,
+	LayoutSection,
+	StoryExclusions,
+	StoryMargins,
+} from './input';
 import type { LayoutPageBox, LayoutResult } from './result';
 import { inFlow } from './result';
 import { floatingTableExclusion, type Exclusion } from './wrap';
@@ -79,6 +85,37 @@ function joinGroupedParagraphBorders(pages: LayoutPageBox[], section: LayoutSect
 	}
 }
 
+/**
+ * The bottom, from the top of the text area, of the pictures anchored in this page's paragraphs
+ * at a set offset from the page or its top margin. Word counts them in the content it centres or
+ * bottom-aligns (`w:vAlign`): a probe with a background picture behind the title page centres the
+ * text in the space left below the picture, and not at all when the picture reaches the bottom
+ * margin (3316).
+ */
+function pageFloatBottom(page: LayoutPageBox, paragraphs: ReadonlyMap<string, LayoutParagraph>) {
+	let bottom = 0;
+	for (const column of page.columns)
+		for (const block of column.blocks) {
+			if (block.kind !== 'paragraph') continue;
+			for (const float of paragraphs.get(block.blockId)?.floats ?? []) {
+				if (float.alignV || float.offsetYPercent !== undefined) continue;
+				const from = float.relativeFromV;
+				const start =
+					from === 'page' || from === 'topMargin'
+						? 0
+						: from === 'margin'
+							? page.marginTopPx
+							: undefined;
+				if (start === undefined) continue;
+				bottom = Math.max(
+					bottom,
+					start + (float.offsetYPx ?? 0) + float.heightPx - page.marginTopPx,
+				);
+			}
+		}
+	return bottom;
+}
+
 /** Shifts each page's content down for centered or bottom-aligned sections (`w:vAlign`). */
 function alignVertically(
 	pages: LayoutPageBox[],
@@ -91,6 +128,9 @@ function alignVertically(
 		note('Vertically justified sections are laid out top-aligned.');
 		return;
 	}
+	const paragraphs = new Map<string, LayoutParagraph>();
+	for (const block of section.blocks)
+		if (block.kind === 'paragraph' && block.floats?.length) paragraphs.set(block.id, block);
 	for (const page of pages) {
 		const footnoteHeight = page.footnoteColumnAreas?.length
 			? Math.max(
@@ -109,6 +149,7 @@ function alignVertically(
 			...page.columns.flatMap((column) =>
 				column.blocks.filter(inFlow).map((block) => block.yPx + block.heightPx),
 			),
+			paragraphs.size ? pageFloatBottom(page, paragraphs) : 0,
 		);
 		const shift = (available - used) / (align === 'center' ? 2 : 1);
 		if (shift <= 0) continue;

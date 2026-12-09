@@ -323,6 +323,55 @@ describe('layoutSections: odd/even section breaks and vertical alignment', () =>
 		expect(layout('center')).toBe(40);
 		expect(layout('bottom')).toBe(80);
 	});
+
+	it('centers below a picture placed on the page behind the text (3316)', () => {
+		// Word probe: a background picture anchored at a set offset from the page counts in the
+		// centred content; reaching the bottom margin, it leaves the text at the top.
+		const top = (heightPx: number, relativeFromV = 'page') =>
+			at(
+				at(
+					at(
+						layoutSections(
+							{
+								sections: [
+									{
+										page: { ...geometry(200, 120), marginTopPx: 10, marginBottomPx: 10 },
+										verticalAlign: 'center',
+										blocks: [
+											para('p1', 1, {
+												floats: [
+													{
+														partName: '/word/media/fond.png',
+														contentType: 'image/png',
+														widthPx: 200,
+														heightPx,
+														relativeFromV,
+														offsetYPx: 0,
+														behindText: true,
+														wrap: 'none',
+													},
+												],
+											}),
+										],
+									},
+								],
+							},
+							measurer,
+						).pages,
+						0,
+					).columns,
+					0,
+				).blocks,
+				0,
+			).yPx;
+		// 100 px of text area, one 20 px line: centred at 40 without the picture.
+		expect(top(5)).toBe(40);
+		// Picture bottom 70 px from the page top = 60 px into the text area: (100 - 60) / 2.
+		expect(top(70)).toBe(20);
+		expect(top(120)).toBe(0);
+		// Positioned from the paragraph, it moves with the text and does not count.
+		expect(top(70, 'paragraph')).toBe(40);
+	});
 });
 
 describe('layoutSections: page bottom', () => {
