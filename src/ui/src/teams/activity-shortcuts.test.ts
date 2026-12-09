@@ -47,7 +47,9 @@ describe('the Activity keyboard shortcut contract', () => {
 	] as const)('keeps global search available from %s only when appropriate', (tag, expected) => {
 		const element = document.createElement(tag);
 		const listener = vi.fn();
-		element.addEventListener('keydown', (event) => listener(allowsTeamsShortcut(event, 'e')));
+		element.addEventListener('keydown', (event) => {
+			if (event instanceof KeyboardEvent) listener(allowsTeamsShortcut(event, 'e'));
+		});
 		element.dispatchEvent(new KeyboardEvent('keydown', { ...modifiers, key: 'E', repeat: true }));
 
 		expect(listener).toHaveBeenCalledExactlyOnceWith(expected);
