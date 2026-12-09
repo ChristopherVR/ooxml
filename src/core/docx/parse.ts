@@ -332,6 +332,7 @@ export async function readPackage(
 			parts.overrideTableStyleFontSizeAndJustification;
 	if (parts.doNotUseHtmlParagraphAutoSpacing) model.doNotUseHtmlParagraphAutoSpacing = true;
 	if (parts.doNotExpandShiftReturn) model.doNotExpandShiftReturn = true;
+	if (parts.noLeading) model.noLeading = true;
 	if (parts.adjustLineHeightInTable) model.adjustLineHeightInTable = true;
 	if (parts.forgetLastTabAlignment) model.forgetLastTabAlignment = true;
 	if (parts.splitPageBreakAndParagraphMark) model.splitPageBreakAndParagraphMark = true;

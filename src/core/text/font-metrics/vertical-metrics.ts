@@ -12,6 +12,7 @@
  * @module text/font-metrics/vertical-metrics
  */
 
+import { OFFICE_FONT_LEADING } from './office-font-leading.generated';
 import { OFFICE_FONT_METRICS } from './office-font-metrics.generated';
 
 /** A font's ascent and descent as fractions of the em. */
@@ -96,4 +97,15 @@ const TYPO_LINE_GAP: ReadonlyMap<string, number> = new Map([
 export function typoLineGapEm(family: string | undefined): number {
 	const own = family ? TYPO_LINE_GAP.get(family.trim().toLowerCase()) : undefined;
 	return own ?? officeFontVerticalMetrics(family)?.lineGap ?? 0;
+}
+
+/**
+ * The leading (em) Word adds above an Office font's Windows ascent: the part of its `hhea` line
+ * past `winAscent` + `winDescent` (Times New Roman: 87 of 2048 units), 0 for a font with a
+ * typographic line gap or outside the table. Matching ignores case.
+ */
+export function officeFontLeadingEm(family: string | undefined): number {
+	const metrics = officeFontVerticalMetrics(family);
+	if (!metrics || metrics.lineGap || !family) return 0;
+	return OFFICE_FONT_LEADING.get(family.trim().toLowerCase()) ?? 0;
 }

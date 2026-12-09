@@ -281,6 +281,7 @@ export async function parseDocumentParts(
 			? { doNotUseHtmlParagraphAutoSpacing: true }
 			: {}),
 		...(settings.doNotExpandShiftReturn ? { doNotExpandShiftReturn: true } : {}),
+		...(settings.noLeading ? { noLeading: true } : {}),
 		...(settings.adjustLineHeightInTable ? { adjustLineHeightInTable: true } : {}),
 		...(settings.forgetLastTabAlignment ? { forgetLastTabAlignment: true } : {}),
 		...(settings.splitPageBreakAndParagraphMark ? { splitPageBreakAndParagraphMark: true } : {}),
