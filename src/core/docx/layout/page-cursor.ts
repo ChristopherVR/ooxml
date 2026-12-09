@@ -243,14 +243,14 @@ export class PageCursor {
 	}
 	get physicalColumnHeightPx(): number {
 		const nominalBottom = this.geometry.marginBottomPx;
-		// A continuous band shares the footer on this physical page. Its own margin can
-		// exceed the footer inset or explicitly allow overlap with a negative margin.
+		// A continuous band shares the bottom of the physical page, which keeps the margin and footer
+		// of the section that opened it: 01 and M-01 run their two-column band past its own 2410 tw
+		// bottom margin down to the first section's footer (Word 16). A negative margin of the band
+		// still allows it to overlap the footer.
 		const bottom =
-			this.page.sectionIndex === this.sectionIndex
+			this.page.sectionIndex === this.sectionIndex || nominalBottom >= 0
 				? this.page.marginBottomPx
-				: nominalBottom < 0
-					? -nominalBottom
-					: Math.max(nominalBottom, this.page.footerInsetPx ?? 0);
+				: -nominalBottom;
 		const pageHeight = this.page.heightPx - this.page.marginTopPx - bottom;
 		const own = this.columns.widths?.[this.columnIndex]?.heightPx;
 		return Math.max(
