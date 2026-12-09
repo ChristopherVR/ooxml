@@ -58,7 +58,8 @@ for (const scope of ['inner', 'enclosing'] as const)
 			expect(adapted.rows.every((row) => row.cells.length === 2)).toBe(true);
 			expect(
 				adapted.rows[0]!.cells[0]![merge === 'horizontal' ? 'gridSpan' : 'verticalMerge'],
-			).toBe(merge === 'horizontal' ? 2 : merge);
+				// A first-row `continue` starts the merge, as Word lays it out (orphan-merge-continuation).
+			).toBe(merge === 'horizontal' ? 2 : merge === 'continue' ? 'restart' : merge);
 			if (scope === 'inner') expect(nestedFragmentEdges(inner)).toBeUndefined();
 			expect(reflowNestedFragments(outer.rows[0]!)).toBe(false);
 			const bytes = await loaded.save(loaded.model);
