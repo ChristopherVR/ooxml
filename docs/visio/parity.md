@@ -1,5 +1,17 @@
 # Visio capability ledger
 
+## ShapeSheet REPLACE positions and lengths
+
+Native Visio 16 truncates scalar positions and lengths and uses their low 32
+bits as unsigned integers. A zero position returns `#VALUE!`. A position
+beyond the source appends the new text; a length beyond the remaining
+characters replaces through the end. A zero length inserts without deleting.
+Numeric formulas using `REPLACE` refresh after a shape edit without changing
+their formulas. Inputs with units are unchanged.
+
+See [Visio REPLACE](https://learn.microsoft.com/en-us/office/client-developer/visio/replace-function-visioshapesheet)
+for the one-based syntax.
+
 ## ShapeSheet FIND search options
 
 `FIND` matches literal text at or after the one-based starting position. The

@@ -163,12 +163,12 @@ export function evaluateFormulaText(
 	if (name === 'REPLACE') {
 		arity(4);
 		const source = text(args[0], name),
-			start = integer(context, args[1]!, name),
-			count = integer(context, args[2]!, name),
+			start = integer(context, args[1]!, name) >>> 0,
+			count = integer(context, args[2]!, name) >>> 0,
 			insert = text(args[3], name);
-		if (start < 1) return formulaFailure('value', 'REPLACE start must be at least 1');
-		if (count < 0) return unsupported('REPLACE with a negative count');
-		return source.slice(0, start - 1) + insert + source.slice(start - 1 + count);
+		if (start === 0) return formulaFailure('value', 'REPLACE start must be at least 1');
+		const offset = start - 1;
+		return source.slice(0, offset) + insert + source.slice(offset + count);
 	}
 	if (name === 'CHAR') {
 		arity(1);

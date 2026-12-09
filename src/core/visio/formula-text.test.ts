@@ -121,6 +121,21 @@ describe('ShapeSheet string functions on literal text', () => {
 		expect(() => run('LEN(CHAR(300))')).toThrow(/1 to 255/);
 	});
 
+	it.each([
+		['STRSAME(REPLACE("ABCDE",-1,2,"XX"),"ABCDEXX")', 1],
+		['STRSAME(REPLACE("ABCDE",2,-1,"XX"),"AXX")', 1],
+		['STRSAME(REPLACE("ABCDE",2,-0.9,"XX"),"AXXBCDE")', 1],
+		['STRSAME(REPLACE("ABCDE",4294967297,2,"XX"),"XXCDE")', 1],
+		['STRSAME(REPLACE("ABCDE",2,4294967297,"XX"),"AXXCDE")', 1],
+		['STRSAME(REPLACE("ABCDE",1,4294967296,"XX"),"XXABCDE")', 1],
+		['IFERROR(LEN(REPLACE("ABCDE",4294967296,2,"XX")),77)', 77],
+		['STRSAME(REPLACE("ABCDE",-1,-1,"XX"),"ABCDEXX")', 1],
+		['STRSAME(REPLACE("",1,2,"XX"),"XX")', 1],
+		['STRSAME(REPLACE("ABCDE",7,2,"XX"),"ABCDEXX")', 1],
+	])('matches native Visio REPLACE scalar positions and lengths for %s', (formula, expected) => {
+		expect(number(formula)).toBe(expected);
+	});
+
 	it('picks list items with INDEX and joins numbers with &', () => {
 		expect(number('LEN(INDEX(0,"abc;d"))')).toBe(3);
 		expect(number('LEN(INDEX(2.7,"a;bb;ccc"))')).toBe(3);
@@ -196,6 +211,18 @@ describe('ShapeSheet angle, sum and point functions', () => {
 
 it('refreshes text function caches without changing their formulas when a shape is resized', async () => {
 	const originalValues = [
+		{
+			name: 'ReplacePosition',
+			formula: 'LEN(REPLACE("ABCDE",4.1-Width/1 in,2,"XX"))',
+			before: 5,
+			after: 7,
+		},
+		{
+			name: 'ReplaceLength',
+			formula: 'LEN(REPLACE("ABCDE",2,4.1-Width/1 in,"XX"))',
+			before: 6,
+			after: 3,
+		},
 		{
 			name: 'FindPosition',
 			formula: 'IFERROR(FIND("L","hello",Width/1 in,TRUE),77)',
