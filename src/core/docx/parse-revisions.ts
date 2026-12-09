@@ -1,5 +1,5 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
-import { splitBreakRun, wrapInRun } from './breaks';
+import { isCachedPageBreak, splitBreakRun, wrapInRun } from './breaks';
 import { commentEdgeRun, isCommentEdgeRun } from './comment-points';
 import { expectDefined } from './expect-defined';
 import type { Revision, TextRun } from './model';
@@ -56,8 +56,10 @@ function trackMoveRange(item: XmlElement, moves: OpenMoves): boolean {
 
 /** A `w:r` whose only content is a `w:commentReference`: a comment anchor, not document text. */
 export function isCommentReferenceRun(run: XmlElement): boolean {
+	// Word's pagination cache (`w:lastRenderedPageBreak`) may sit in the reference run too.
 	const content = Array.from(run.childNodes).filter(
-		(child): child is XmlElement => isElement(child) && !named(child, 'rPr'),
+		(child): child is XmlElement =>
+			isElement(child) && !named(child, 'rPr') && !isCachedPageBreak(child),
 	);
 	return content.length > 0 && content.every((child) => named(child, 'commentReference'));
 }
