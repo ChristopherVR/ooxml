@@ -98,6 +98,7 @@ export function flowStory(
 					...(physicalPage ? { drawingSizePage: physicalPage } : {}),
 				},
 				...(story?.addParagraphSpacing ? { addParagraphSpacing: true } : {}),
+				story: true,
 			},
 		],
 	};

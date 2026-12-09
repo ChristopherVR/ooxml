@@ -426,7 +426,13 @@ export class SectionFlow {
 					)
 				: this.paragraphLayout(index);
 		const topPx = page.marginTopPx + this.cursor.y + spacingBeforePx;
-		const ownWraps = start ? undefined : paragraphStartWraps(block, this.section.columns);
+		const ownWraps = start
+			? undefined
+			: paragraphStartWraps(
+					block,
+					this.section.columns,
+					this.section.story ? undefined : this.section.page,
+				);
 		if (ownWraps) {
 			// Compute from this pass's cursor, not from the preceding pass's anchored positions (#646).
 			// For wrapping, start at the spaced text top so the space before falls below the float (#642).
@@ -675,7 +681,13 @@ export class SectionFlow {
 						? spacingBeforePx + layout.contentHeightPx + layout.spacingAfterPx
 						: 0;
 			const moveOversizedKeepChain = keepNextChainPx > 0 && !leadingPageBreak;
-			const wrapsAtAnchor = Boolean(paragraphStartWraps(block, this.section.columns));
+			const wrapsAtAnchor = Boolean(
+				paragraphStartWraps(
+					block,
+					this.section.columns,
+					this.section.story ? undefined : this.section.page,
+				),
+			);
 			if (
 				requiredTogetherPx > this.cursor.columnHeightPx &&
 				requiredTogetherPx <= this.cursor.physicalColumnHeightPx

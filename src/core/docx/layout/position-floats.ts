@@ -40,7 +40,11 @@ function anchorParagraphs(
 			if (block.kind === 'paragraph') {
 				add(block);
 				if (flowWraps)
-					for (const float of paragraphStartWraps(block, section.columns) ?? [])
+					for (const float of paragraphStartWraps(
+						block,
+						section.columns,
+						section.story ? undefined : section.page,
+					) ?? [])
 						flowWraps.add(float);
 			} else
 				for (const row of block.rows)

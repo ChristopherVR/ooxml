@@ -653,6 +653,11 @@ export interface LayoutSection {
 	break?: 'nextPage' | 'continuous' | 'evenPage' | 'oddPage';
 	/** `w:vAlign`: where content sits vertically on each page of the section. */
 	verticalAlign?: 'top' | 'center' | 'both' | 'bottom';
+	/**
+	 * A header, footer or note laid out as a section: its drawings wrap its text only through
+	 * `story-flow.ts`, which follows the story rules (behind-text tight pictures do not wrap it).
+	 */
+	story?: true;
 }
 
 /**
