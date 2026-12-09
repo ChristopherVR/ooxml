@@ -48,7 +48,8 @@ describe('paragraph spacing in a table cell around text frames', () => {
 		expect(await cellTops([false, true, true])).toEqual([8, 49.3, 82.7]);
 	});
 
-	it('adds them again where the frame ends', async () => {
-		expect(await cellTops([true, false])).toEqual([8, 49.3]);
+	it('collapses them where the frame ends (Ministry internship agreement, right-hand cell)', async () => {
+		expect(await cellTops([true, false])).toEqual([8, 41.3]);
+		expect(await cellTops([false, true, false])).toEqual([8, 49.3, 82.7]);
 	});
 });
