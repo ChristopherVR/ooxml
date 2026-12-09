@@ -18,7 +18,7 @@
  * The penalties are a fit (small whole numbers that reproduce every measured choice), not Word's
  * own values.
  */
-import { parsePanoseString } from '../../text/index';
+import { parsePanoseString } from '../text/index';
 
 /** The symbol fonts Word substitutes, each with its PANOSE. */
 const CANDIDATES = [

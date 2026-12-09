@@ -49,6 +49,21 @@ describe('exportDocxPdf embedded fonts', () => {
 		]);
 	});
 
+	it("keeps the embedded face ahead of Word's default face for the missing font", async () => {
+		// Chivo is classed auto, so without its embedded file Word would draw it with Calibri: a
+		// supplied Carlito must not take its place while the document carries the face.
+		const { model } = await loadDocx(await docx(true));
+		const carlito = syntheticTrueType([], 1, 0);
+		const { report } = await exportDocxPdf(model, {
+			fonts: [{ family: 'Carlito', data: carlito }],
+		});
+		expect(report.fontMeasurement).toContainEqual({
+			family: 'Chivo',
+			font: 'Chivo',
+			source: 'supplied',
+		});
+	});
+
 	it('leaves a family the host supplies to the host', async () => {
 		const { model } = await loadDocx(await docx(true));
 		const host = syntheticTrueType([], 1, 0);
