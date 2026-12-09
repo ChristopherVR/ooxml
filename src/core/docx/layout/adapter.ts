@@ -1198,14 +1198,19 @@ export function adaptDocumentModel(
 			reportOnce(
 				'Nested tables are projected as read-only cell paragraphs in Print Layout; vertical merge and repeated header geometry are not rendered.',
 			);
-		return adaptTable(block, model, adaptParagraph);
+		return adaptTable(block, model, adaptParagraph, undefined, betweenBorders);
 	}
 
 	function adaptNoteBlock(block: Block, markLabel: string): LayoutBlock {
 		return block.type === 'paragraph'
 			? adaptParagraph(block, markLabel)
-			: adaptTable(block, model, (paragraph, _, style, suppressAutoBefore) =>
-					adaptParagraph(paragraph, markLabel, style, suppressAutoBefore),
+			: adaptTable(
+					block,
+					model,
+					(paragraph, _, style, suppressAutoBefore) =>
+						adaptParagraph(paragraph, markLabel, style, suppressAutoBefore),
+					undefined,
+					betweenBorders,
 				);
 	}
 

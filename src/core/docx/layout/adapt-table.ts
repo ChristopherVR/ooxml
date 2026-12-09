@@ -30,7 +30,7 @@ import {
 	autofitOverhangsCellMargins,
 	compatibilityProfile,
 } from '../compatibility';
-import { compoundBorder } from './adapt-paragraph-box';
+import { compoundBorder, groupParagraphBorders } from './adapt-paragraph-box';
 import { floatingFrame } from './adapt-table-floating';
 import { withAutoTextColor } from './auto-text-color';
 import { resolveTableCellMargins } from '../table-margins';
@@ -46,6 +46,7 @@ import type {
 	LayoutCellBorders,
 	LayoutCellPadding,
 	LayoutParagraph,
+	LayoutParagraphBorders,
 	LayoutTable,
 	LayoutTableCell,
 	LayoutTableRow,
@@ -210,6 +211,7 @@ export function adaptTable(
 		suppressAutoBefore?: boolean,
 	) => LayoutParagraph,
 	parentLayout?: NonNullable<Table['layout']>,
+	betweenBorders: Map<LayoutParagraph, LayoutParagraphBorders['top']> = new Map(),
 ): LayoutTable {
 	const fixedGrid = fixedTableGrid(table);
 	const grid = fixedGrid?.map(twipsToPx);
@@ -468,8 +470,14 @@ export function adaptTable(
 					}
 					const adapted = withAutoTextColor(laidOut, laidOut.shading ?? fill);
 					adapted.inTableCell = true;
+					const between = betweenBorders.get(laidOut);
+					if (between) betweenBorders.set(adapted, between);
 					if (last?.id !== paragraph.id) return adapted;
-					if (cell.hideMark) return { ...adapted, hideCellEndMark: true };
+					if (cell.hideMark) {
+						const hidden: LayoutParagraph = { ...adapted, hideCellEndMark: true };
+						if (between) betweenBorders.set(hidden, between);
+						return hidden;
+					}
 					if (
 						!nestedTableEnd ||
 						!isEmptyParagraph(paragraph) ||
@@ -490,12 +498,22 @@ export function adaptTable(
 						lineSpacingTwips: NO_TWIPS,
 					};
 				};
+				const adaptedBlocks = blocks.map((block) =>
+					block.type === 'paragraph'
+						? adaptCellParagraph(block)
+						: adaptTable(
+								block,
+								model,
+								adaptParagraph,
+								layoutFor(rowIndex) ?? 'fixed',
+								betweenBorders,
+							),
+				);
+				// Consecutive paragraphs of a cell with identical borders share one box, as in the body
+				// (M-123: bordered form lines in a cell; Word adds no border gaps between them).
+				groupParagraphBorders(adaptedBlocks, betweenBorders);
 				const cellBlocks = applyCellParagraphSpacing(
-					blocks.map((block) =>
-						block.type === 'paragraph'
-							? adaptCellParagraph(block)
-							: adaptTable(block, model, adaptParagraph, layoutFor(rowIndex) ?? 'fixed'),
-					),
+					adaptedBlocks,
 					defaultParagraphStyle,
 				);
 				const textRotation =
