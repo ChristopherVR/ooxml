@@ -10,6 +10,31 @@ export function inlineSourceLookup(
 	base: TextRun[] | undefined,
 ): (index: number) => number | undefined {
 	const usedPictures = new Set<number>();
+	const usedDrawings = new Set<number>();
+	/** Drawings without a media part (shapes, text boxes, charts), in order, model and source. */
+	const drawingsOf = (list: readonly TextRun[]) =>
+		list.flatMap((each, at) => (each.image && !each.image.partName && !each.image.ink ? [at] : []));
+	const drawings = drawingsOf(runs);
+	const sourceDrawings = drawingsOf(base ?? []);
+	/**
+	 * The source of a drawing without a media part: the one its model is unchanged from, the one at
+	 * its place, else the one at its rank among the drawings. Text typed before it moves it along the
+	 * runs, and matching it by position gave it another run's source (77: the save was refused).
+	 */
+	const drawingSource = (index: number): number | undefined => {
+		const key = JSON.stringify(runs[index]!.image);
+		const free = (at: number) => sourceDrawings.includes(at) && !usedDrawings.has(at);
+		const same = (at: number) => free(at) && JSON.stringify(base![at]!.image) === key;
+		let at = same(index) ? index : sourceDrawings.find(same);
+		if (at === undefined && free(index)) at = index;
+		if (at === undefined && drawings.length === sourceDrawings.length) {
+			const ranked = sourceDrawings[drawings.indexOf(index)];
+			if (ranked !== undefined && free(ranked)) at = ranked;
+		}
+		if (at === undefined) return base?.[index]?.image ? undefined : index;
+		usedDrawings.add(at);
+		return at;
+	};
 	/** A copy of ink is matched once: the second drawing gets a part of its own. */
 	const usedInk = new Set<number>();
 	return (index) => {
@@ -35,6 +60,7 @@ export function inlineSourceLookup(
 		}
 		// Another drawing where ink was takes none of its markup; text keeps its own match.
 		if (run.image && base?.[index]?.image?.ink) return undefined;
+		if (run.image && !run.image.partName) return drawingSource(index);
 		if (!run.image?.partName) return index;
 		const candidates = (base ?? []).flatMap((source, at) =>
 			samePictureSource(source.image, run.image) ? [at] : [],
