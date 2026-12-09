@@ -27,17 +27,27 @@ interface DelimiterHit {
 
 const EXCEL_SIGMA_BREAKS = `\t\n\r !"#$%&'+,-./:;<=>?@[\\]_{|}`;
 
-const DELIMITER_CASE_EXCEPTIONS = /[\u0130\u03a3\u1e9e\u2126\u212a\u212b]/;
+// Insensitive delimiters keep these measured script characters distinct even
+// where JavaScript folds them together. Other string functions are unchanged.
+const DELIMITER_CASE_EXCEPTIONS =
+	/[\u0130\u03a3\u10a0-\u10cf\u13a0-\u13f5\u1c90-\u1cbf\u1e9e\u2126\u212a\u212b\u2c00-\u2c2f\u2c80-\u2cff\u{10400}-\u{10427}\u{104b0}-\u{104d3}\u{10570}-\u{10595}\u{10c80}-\u{10cb2}\u{118a0}-\u{118bf}\u{16e40}-\u{16e5f}\u{1e900}-\u{1e921}]/u;
+
+// A broad UTF-16 prefilter avoids scanning ordinary text with the full Unicode pattern.
+const DELIMITER_CASE_CANDIDATES =
+	/[\u0130\u03a3\u10a0-\u1e9e\u2126-\u212b\u2c00-\u2cff\ud801-\ud806\ud81b\ud83a]/;
 
 function foldDelimiterText(text: string): string {
-	if (!DELIMITER_CASE_EXCEPTIONS.test(text)) return text.toLowerCase();
+	const lower = text.toLowerCase();
+	if (lower === text || !DELIMITER_CASE_CANDIDATES.test(text)) return lower;
 
+	// Reuse the folded slices unless a character such as dotted I changed their width.
+	const sameWidth = lower.length === text.length;
 	let folded = '';
 	let from = 0;
-	for (const match of text.matchAll(new RegExp(DELIMITER_CASE_EXCEPTIONS, 'g'))) {
+	for (const match of text.matchAll(new RegExp(DELIMITER_CASE_EXCEPTIONS, 'gu'))) {
 		const at = match.index;
 		const character = match[0];
-		folded += text.slice(from, at).toLowerCase();
+		folded += sameWidth ? lower.slice(from, at) : text.slice(from, at).toLowerCase();
 		if (character === '\u0130') {
 			// Keep the original UTF-16 width instead of adding a combining dot.
 			folded += 'i';
@@ -46,12 +56,13 @@ function foldDelimiterText(text: string): string {
 			const next = text[at + 1];
 			folded += next === undefined || EXCEL_SIGMA_BREAKS.includes(next) ? '\u03c2' : '\u03c3';
 		} else {
-			// Capital sharp S and the ohm, kelvin and angstrom signs remain distinct.
+			// Keep the matched code point instead of applying the JavaScript case map.
 			folded += character;
 		}
-		from = at + 1;
+		from = at + character.length;
 	}
-	return folded + text.slice(from).toLowerCase();
+	if (from === 0) return lower;
+	return folded + (sameWidth ? lower.slice(from) : text.slice(from).toLowerCase());
 }
 
 /** Positions of non-overlapping delimiters, in the requested search direction. */

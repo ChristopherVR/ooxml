@@ -245,6 +245,38 @@ describe('distinct Unicode characters in insensitive delimiter searches', () => 
 	});
 });
 
+describe('script-specific casing in insensitive delimiters', () => {
+	it.each([
+		['\u{10400}', '\u{10428}'],
+		['\u1c90', '\u10d0'],
+		['\u13a0', '\uab70'],
+		['\u10a0', '\u2d00'],
+		['\u2c00', '\u2c30'],
+		['\u2c80', '\u2c81'],
+		['\u{104b0}', '\u{104d8}'],
+		['\u{10570}', '\u{10597}'],
+		['\u{10c80}', '\u{10cc0}'],
+		['\u{118a0}', '\u{118c0}'],
+		['\u{16e40}', '\u{16e60}'],
+		['\u{1e900}', '\u{1e922}'],
+	])('keeps %s and %s distinct while matching repeated original code points', (upper, lower) => {
+		const source = `a${upper}b${lower}c${upper}d`;
+		expect(calc(`TEXTBEFORE("${source}","${lower}",1,1)`)).toBe(`a${upper}b`);
+		expect(calc(`TEXTBEFORE("${source}","${upper}",-2,1)`)).toBe('a');
+		expect(calc(`TEXTAFTER("${source}","${upper}",-2,1)`)).toBe(`b${lower}c${upper}d`);
+		expect(calc(`TEXTAFTER("${source}","${lower}",1,1)`)).toBe(`c${upper}d`);
+		const grid = `1${upper}2|3${lower}4`;
+		expect(calcArray(`TEXTSPLIT("${grid}","${upper}","|",FALSE,1,"pad")`, {}, 2, 2)).toEqual([
+			['1', '2'],
+			[`3${lower}4`, 'pad'],
+		]);
+		expect(calcArray(`TEXTSPLIT("${grid}","|","${upper}",FALSE,1,"pad")`, {}, 2, 2)).toEqual([
+			['1', 'pad'],
+			['2', `3${lower}4`],
+		]);
+	});
+});
+
 describe('TEXTSPLIT row and column delimiters', () => {
 	it.each([
 		['TEXTSPLIT("a/b/c","/","/")', '{"a","b","c"}'],
