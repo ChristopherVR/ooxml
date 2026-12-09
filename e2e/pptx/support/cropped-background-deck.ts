@@ -1,0 +1,46 @@
+import JSZip from 'jszip';
+import { PresentationBuilder } from 'pptx-viewer-core';
+
+import { encodePng } from '../../../src/core/drawingml/raster-encode';
+
+/** Colour bands make the crop visible without relying on image interpolation at an edge. */
+export async function croppedBackgroundDeck(): Promise<Uint8Array> {
+	const side = 64;
+	const rgb = new Uint8Array(side * side * 3);
+	for (let y = 0; y < side; y++) {
+		for (let x = 0; x < side; x++) {
+			const offset = (y * side + x) * 3;
+			rgb[offset] = 20 + Math.floor(x / 16) * 60;
+			rgb[offset + 1] = 20 + Math.floor(y / 16) * 60;
+			rgb[offset + 2] = 180;
+		}
+	}
+	const { handler, createSlide } = await PresentationBuilder.create();
+	try {
+		const slide = createSlide('Blank')
+			.addShape('rect', {
+				x: 420,
+				y: 200,
+				width: 100,
+				height: 40,
+				fill: { type: 'solid', color: '#eecc00' },
+			})
+			.build();
+		slide.backgroundImage = `data:image/png;base64,${Buffer.from(encodePng(side, side, rgb)).toString('base64')}`;
+		const zip = await JSZip.loadAsync(await handler.save([slide]));
+		const path = 'ppt/slides/slide1.xml';
+		const xml = await zip.file(path)?.async('string');
+		if (!xml?.includes('</a:blip><a:stretch>'))
+			throw new Error('Missing authored background image');
+		zip.file(
+			path,
+			xml.replace(
+				'</a:blip><a:stretch>',
+				'</a:blip><a:srcRect l="25000" t="25000" b="25000"/><a:stretch>',
+			),
+		);
+		return await zip.generateAsync({ type: 'uint8array' });
+	} finally {
+		handler.dispose();
+	}
+}

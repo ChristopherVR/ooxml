@@ -3054,10 +3054,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       deck is reopened (the canvas does not resolve the slide background onto it); no gradient
       presets, direction gallery or per-stop brightness; the picture fill has no tile offsets,
       scale, alignment or mirror fields.
-- [ ] **P2** A slide background picture's crop (`a:srcRect`) and tile (`a:tile`) are drawn only
-      by React (`SlideBackgroundImageLayer`, with the shared picture fit and tiling styles); Vue,
-      Svelte, Angular and vanilla stretch the whole picture over the slide
-      (`getSlideBackgroundStyle`), and they leave out its transparency (`a:alphaModFix`). Its
+- [ ] **P2** Stretched slide background pictures honour positive `a:srcRect` insets in all five
+      bindings. The same embedded-picture deck matched four interior PNG pixels in PowerPoint 16
+      build 20625 and reopened after Save in each binding
+      (`e2e/pptx/slide-background-source-crop.spec.ts`). Negative insets, nonzero stretch
+      destination offsets (`a:fillRect`), tiling (`a:tile`), and transparency (`a:alphaModFix`) still
+      use the image layer in React but are not drawn by the other bindings. The picture's
       colour effects (duotone, grey scale, colour change, brightness and contrast, ...) are baked
       into the picture when the deck loads, for a picture the slide, layout or master sets itself
       (`p:bgPr`) and a theme picture reached through `p:bgRef` alike, so every binding and the PDF

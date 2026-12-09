@@ -44,7 +44,8 @@ describe('slide background fill drawn live', () => {
 			backgroundImage: 'var(--pptx-slide-bg-image, none)',
 			backgroundSize: 'var(--pptx-slide-bg-size, 100% 100%)',
 			backgroundRepeat: 'var(--pptx-slide-bg-repeat, no-repeat)',
-			backgroundPosition: '-40px -25px',
+			backgroundPosition:
+				'calc(var(--pptx-slide-bg-x, 0px) - 40px) calc(var(--pptx-slide-bg-y, 0px) - 25px)',
 		});
 	});
 

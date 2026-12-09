@@ -16,9 +16,68 @@
  *
  * @module render/slide-background-fill
  */
-import type { PptxElement, ShapeStyle } from 'ooxml-core/pptx';
+import type { PptxElement, PptxImageProperties, ShapeStyle } from 'ooxml-core/pptx';
 
 import type { CssStyleMap } from './element-style-transform';
+
+interface BackgroundCropAxis {
+	retained: number;
+	start: number;
+}
+
+export interface StretchedBackgroundCrop {
+	horizontal: BackgroundCropAxis;
+	vertical: BackgroundCropAxis;
+}
+
+function cropAxis(start: number, end: number): BackgroundCropAxis | undefined {
+	const retained = 1 - start - end;
+	return Number.isFinite(retained) && start >= 0 && end >= 0 && retained >= 0.01
+		? { retained, start }
+		: undefined;
+}
+
+export function stretchedBackgroundCrop(
+	image: PptxImageProperties | undefined,
+): StretchedBackgroundCrop | undefined {
+	if (
+		!image ||
+		image.tileScaleX !== undefined ||
+		image.tileScaleY !== undefined ||
+		image.tileOffsetX !== undefined ||
+		image.tileOffsetY !== undefined ||
+		image.tileAlignment !== undefined ||
+		image.tileFlip !== undefined ||
+		image.fillRectLeft ||
+		image.fillRectRight ||
+		image.fillRectTop ||
+		image.fillRectBottom
+	) {
+		return undefined;
+	}
+	const horizontal = cropAxis(image.cropLeft ?? 0, image.cropRight ?? 0);
+	const vertical = cropAxis(image.cropTop ?? 0, image.cropBottom ?? 0);
+	if (!horizontal || !vertical || (horizontal.retained === 1 && vertical.retained === 1)) {
+		return undefined;
+	}
+	return { horizontal, vertical };
+}
+
+function alignCropAxis({ retained, start }: BackgroundCropAxis): string {
+	// CSS aligns a percentage of the image with the same percentage of the
+	// slide. With a larger image, this shifts its cropped-away start outside.
+	return start === 0 ? '0%' : `${(100 * start) / (1 - retained)}%`;
+}
+
+export function stretchedBackgroundStyle({
+	horizontal,
+	vertical,
+}: StretchedBackgroundCrop): CssStyleMap {
+	return {
+		'background-size': `${100 / horizontal.retained}% ${100 / vertical.retained}%`,
+		'background-position': `${alignCropAxis(horizontal)} ${alignCropAxis(vertical)}`,
+	};
+}
 
 /** The custom properties a slide stage publishes for background-filled shapes. */
 export const SLIDE_BACKGROUND_VARIABLES = {
@@ -26,6 +85,8 @@ export const SLIDE_BACKGROUND_VARIABLES = {
 	image: '--pptx-slide-bg-image',
 	size: '--pptx-slide-bg-size',
 	repeat: '--pptx-slide-bg-repeat',
+	x: '--pptx-slide-bg-x',
+	y: '--pptx-slide-bg-y',
 } as const;
 
 /**
@@ -35,6 +96,7 @@ export const SLIDE_BACKGROUND_VARIABLES = {
 export function slideBackgroundVariables(
 	style: CssStyleMap,
 	slideSize?: { widthPx: number; heightPx: number },
+	crop?: StretchedBackgroundCrop,
 ): CssStyleMap {
 	const image = style['background-image'];
 	const pattern = style['background-repeat'] === 'repeat';
@@ -42,9 +104,17 @@ export function slideBackgroundVariables(
 		[SLIDE_BACKGROUND_VARIABLES.color]: style['background-color'] ?? 'transparent',
 		[SLIDE_BACKGROUND_VARIABLES.image]: image ?? 'none',
 		[SLIDE_BACKGROUND_VARIABLES.repeat]: pattern ? 'repeat' : 'no-repeat',
+		[SLIDE_BACKGROUND_VARIABLES.x]: '0px',
+		[SLIDE_BACKGROUND_VARIABLES.y]: '0px',
 	};
 	if (!pattern && slideSize && slideSize.widthPx > 0 && slideSize.heightPx > 0) {
-		vars[SLIDE_BACKGROUND_VARIABLES.size] = `${slideSize.widthPx}px ${slideSize.heightPx}px`;
+		const width = slideSize.widthPx / (crop?.horizontal.retained ?? 1);
+		const height = slideSize.heightPx / (crop?.vertical.retained ?? 1);
+		vars[SLIDE_BACKGROUND_VARIABLES.size] = `${width}px ${height}px`;
+		if (crop) {
+			vars[SLIDE_BACKGROUND_VARIABLES.x] = `${-crop.horizontal.start * width}px`;
+			vars[SLIDE_BACKGROUND_VARIABLES.y] = `${-crop.vertical.start * height}px`;
+		}
 	} else if (pattern) {
 		vars[SLIDE_BACKGROUND_VARIABLES.size] = 'auto';
 	}
@@ -73,6 +143,6 @@ export function slideBackgroundShapeFill(element: PptxElement): {
 		backgroundImage: `var(${v.image}, none)`,
 		backgroundSize: `var(${v.size}, 100% 100%)`,
 		backgroundRepeat: `var(${v.repeat}, no-repeat)`,
-		backgroundPosition: `${-(element.x ?? 0)}px ${-(element.y ?? 0)}px`,
+		backgroundPosition: `calc(var(${v.x}, 0px) - ${element.x ?? 0}px) calc(var(${v.y}, 0px) - ${element.y ?? 0}px)`,
 	};
 }

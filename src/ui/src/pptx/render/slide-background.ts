@@ -15,7 +15,11 @@ import { resolveShadeToTitleBackgroundImage } from './background-shade-to-title'
 import type { ShadeToTitleSource } from './background-shade-to-title';
 import type { CssStyleMap } from './element-style-transform';
 import { getPatternSvg } from './fill-style';
-import { slideBackgroundVariables } from './slide-background-fill';
+import {
+	slideBackgroundVariables,
+	stretchedBackgroundCrop,
+	stretchedBackgroundStyle,
+} from './slide-background-fill';
 
 /** Default slide stage colour when a slide carries no usable background. */
 export const DEFAULT_SLIDE_BACKGROUND = '#ffffff';
@@ -37,7 +41,7 @@ export interface SlideBackgroundSize {
  */
 export type SlideBackgroundSource = Pick<
 	PptxSlide,
-	'backgroundColor' | 'backgroundImage' | 'backgroundPattern'
+	'backgroundColor' | 'backgroundImage' | 'backgroundImageProperties' | 'backgroundPattern'
 > &
 	ShadeToTitleSource;
 
@@ -52,6 +56,9 @@ export function getSlideBackgroundStyle(
 	slideSize?: SlideBackgroundSize,
 ): CssStyleMap {
 	const style: CssStyleMap = {};
+	const crop = slide?.backgroundImage
+		? stretchedBackgroundCrop(slide.backgroundImageProperties)
+		: undefined;
 
 	// Base solid colour. For pattern fills the parser leaves `backgroundColor`
 	// set to the foreground colour, so prefer the pattern's `bgColor` as the
@@ -69,6 +76,7 @@ export function getSlideBackgroundStyle(
 		style['background-image'] = `url(${slide.backgroundImage})`;
 		style['background-size'] = '100% 100%';
 		style['background-repeat'] = 'no-repeat';
+		if (crop) Object.assign(style, stretchedBackgroundStyle(crop));
 	} else if (slide?.backgroundGradient) {
 		// `slide.backgroundShadeToTitle` (legacy PowerPoint 97-2003
 		// `<p:bgPr shadeToTitle="1">`) anchors the gradient on the slide's title
@@ -98,5 +106,5 @@ export function getSlideBackgroundStyle(
 
 	// The same paint as custom properties, for a shape inside the stage that
 	// fills with the slide background (`slide-background-fill.ts`).
-	return { ...style, ...slideBackgroundVariables(style, slideSize) };
+	return { ...style, ...slideBackgroundVariables(style, slideSize, crop) };
 }

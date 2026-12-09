@@ -45,6 +45,41 @@ describe('getSlideBackgroundStyle', () => {
 		expect(style['background-image']).toBe('url(data:image/png;base64,AAA)');
 	});
 
+	it('maps the selected source rectangle into the full slide rather than showing uncropped image edges', () => {
+		const style = getSlideBackgroundStyle(
+			slide({
+				backgroundImage: 'data:image/png;base64,AAA',
+				backgroundImageProperties: { cropLeft: 0.25, cropTop: 0.25, cropBottom: 0.25 },
+			}),
+			{ widthPx: 960, heightPx: 540 },
+		);
+
+		expect(style['background-size']).toBe('133.33333333333334% 200%');
+		expect(style['background-position']).toBe('100% 50%');
+		expect(style['--pptx-slide-bg-size']).toBe('1280px 1080px');
+		expect(style['--pptx-slide-bg-x']).toBe('-320px');
+		expect(style['--pptx-slide-bg-y']).toBe('-270px');
+	});
+
+	it.each([
+		{ cropLeft: 0.25, tileScaleX: 2 },
+		{ cropLeft: 0.25, fillRectLeft: 0.1 },
+		{ cropLeft: 0.25, cropTop: -0.1 },
+		{ cropLeft: 0.8, cropRight: 0.3 },
+		{ cropLeft: Number.NaN },
+	])('keeps the existing fallback for unsupported or invalid crop geometry: %j', (properties) => {
+		const style = getSlideBackgroundStyle(
+			slide({
+				backgroundImage: 'data:image/png;base64,AAA',
+				backgroundImageProperties: properties,
+			}),
+			{ widthPx: 960, heightPx: 540 },
+		);
+		expect(style['background-size']).toBe('100% 100%');
+		expect(style['background-position']).toBeUndefined();
+		expect(style['--pptx-slide-bg-x']).toBe('0px');
+	});
+
 	it('gives a gradient precedence over a pattern', () => {
 		const gradient = 'linear-gradient(#000, #fff)';
 		const style = getSlideBackgroundStyle(

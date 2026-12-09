@@ -1,0 +1,57 @@
+import { writeFile } from 'node:fs/promises';
+
+/* oxlint-disable vitest/prefer-importing-vitest-globals -- Playwright spec */
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+import { savePptxViaBackstage } from './save-pptx';
+import { croppedBackgroundDeck } from './support/cropped-background-deck';
+import { loadDeck } from './support/deck';
+
+async function sampleSlideBackground(page: Page): Promise<number[][]> {
+	const stage = page.locator('[data-pptx-viewport] [aria-roledescription="slide"]').first();
+	await expect(stage).toBeVisible();
+	const screenshot = await stage.screenshot();
+	return page.evaluate(async (base64) => {
+		const response = await fetch(`data:image/png;base64,${base64}`);
+		const bitmap = await createImageBitmap(await response.blob());
+		const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+		const context = canvas.getContext('2d');
+		if (!context) throw new Error('No canvas to read slide colours');
+		context.drawImage(bitmap, 0, 0);
+		const points: readonly [number, number][] = [
+			[0.12, 0.18],
+			[0.77, 0.18],
+			[0.12, 0.65],
+			[0.77, 0.65],
+		];
+		return points.map(([x, y]) =>
+			Array.from(
+				context.getImageData(Math.floor(x * bitmap.width), Math.floor(y * bitmap.height), 1, 1)
+					.data,
+			),
+		);
+	}, screenshot.toString('base64'));
+}
+
+test('stretched slide background matches native PowerPoint srcRect on open and after save', async ({
+	page,
+}, info) => {
+	const source = info.outputPath('asymmetric-background.pptx');
+	await writeFile(source, await croppedBackgroundDeck());
+	await loadDeck(page, source);
+	// PowerPoint 16 PNG samples for this synthetic test, including a left-inset
+	// crop and symmetric vertical crop. The sample points are not on band edges.
+	const native = [
+		[80, 80, 180, 255],
+		[200, 80, 180, 255],
+		[80, 140, 180, 255],
+		[200, 140, 180, 255],
+	];
+	await expect.poll(() => sampleSlideBackground(page)).toEqual(native);
+
+	const saved = info.outputPath('saved-asymmetric-background.pptx');
+	await (await savePptxViaBackstage(page)).saveAs(saved);
+	await loadDeck(page, saved);
+	await expect.poll(() => sampleSlideBackground(page)).toEqual(native);
+});
