@@ -10,7 +10,7 @@ import type { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
 import type { DocxPdfSymbolTables } from './pdf-text';
 import { isSymbolEncodedFont } from '../../text/index';
 import type { SymbolMissingGlyph } from '../../text/symbol-fonts';
-import { wordDefaultFamily } from './font-files';
+import { wordDefaultFamily } from '../word-default-faces';
 
 /** The private-use characters (U+E000..U+F8FF), which no text font covers: Word draws glyph 0. */
 const PRIVATE_USE = /^[-]$/u;
