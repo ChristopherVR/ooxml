@@ -13,7 +13,6 @@ import { cellParagraphs } from './table-cell-layout';
 import { alignMergedCells, MergedRowPlan } from './table-merged-rows';
 import { deferRotatedCellText, layOutRotatedCellText } from './table-rotated-text';
 import { placeRotatedTableCells, type RotatedTableCell } from './rotated-table-cell-layout';
-import { tableKeepNext } from './table-keep-next';
 import { FLOATING_TABLE_MIN_SIDE_WIDTH_PX } from './wrap';
 import type { PageCursor } from './page-cursor';
 import type { TextMeasurer } from './measure';
@@ -97,13 +96,12 @@ function nonOverlappingTop(
 	return topPx;
 }
 
-/** Fragment boundaries cannot cut a vertical merge or a keep-with-next row chain. */
+/** Fragment boundaries cannot cut a vertical merge (keepNext does not link floating rows). */
 function breakableRows(rows: readonly LayoutTableRow[]): number[] {
 	const boundaries = [0];
 	let through = 0;
 	for (const [index, row] of rows.entries()) {
 		through = Math.max(through, index + Math.max(1, ...row.cells.map((cell) => cell.rowSpan ?? 1)));
-		if (tableKeepNext(row)?.trailsRow) through = Math.max(through, index + 2);
 		if (index + 1 >= through || index + 1 === rows.length) boundaries.push(index + 1);
 	}
 	return boundaries;
