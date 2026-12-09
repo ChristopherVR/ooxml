@@ -36,7 +36,12 @@ const lines = (id: string, count: number): LayoutParagraph => ({
 	runs: [{ text: Array.from({ length: count }, (_, index) => `L${index}`).join('\n') }],
 });
 // 10px of space after.
-const test: LayoutParagraph = { kind: 'paragraph', id: 'test', runs: [{ text: 'T' }], spacingAfterTwips: twips(150) };
+const test: LayoutParagraph = {
+	kind: 'paragraph',
+	id: 'test',
+	runs: [{ text: 'T' }],
+	spacingAfterTwips: twips(150),
+};
 const pageOf = (result: LayoutResult, id: string) =>
 	result.pages.findIndex((sheet) =>
 		sheet.columns.some((column) => column.blocks.some((block) => block.blockId === id)),

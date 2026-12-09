@@ -241,7 +241,9 @@ export class PageCursor {
 	 * but not into the separator above the notes (R-apres-sur-notes).
 	 */
 	get notesBelowBody(): boolean {
-		return this.footnotes.reserved(this.page, this.noteColumnIndex) > 0 || this.pendingHeightPx() > 0;
+		return (
+			this.footnotes.reserved(this.page, this.noteColumnIndex) > 0 || this.pendingHeightPx() > 0
+		);
 	}
 	/** Only physical column bottoms permit space below the final baseline to run past the limit. */
 	get allowsLineSpacingOverhang(): boolean {
