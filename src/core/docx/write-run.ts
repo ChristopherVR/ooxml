@@ -377,6 +377,9 @@ export function writeRunPropertiesOf(
 function writeRunContent(doc: XmlDocument, node: XmlElement, run: TextRun): XmlElement {
 	// A form field's own data element, kept so an unchanged field is written back byte for byte.
 	const formData = run.formField ? first(first(node, 'fldChar'), 'ffData') : undefined;
+	// A field's private data (`w:fldData`: an EndNote citation's record), which the model does not
+	// hold: kept from the source marker.
+	const fieldData = run.fieldChar === 'begin' ? first(first(node, 'fldChar'), 'fldData') : undefined;
 	for (const child of Array.from(node.childNodes))
 		if (child.nodeType !== 1 || (child as XmlElement).localName !== 'rPr') node.removeChild(child);
 	if (run.break) {
@@ -391,6 +394,7 @@ function writeRunContent(doc: XmlDocument, node: XmlElement, run: TextRun): XmlE
 		writeFieldFlags(marker, run.fieldFlags);
 		if (run.fieldChar === 'begin' && run.formField)
 			marker.appendChild(writeFormFieldData(doc, run.formField, formData));
+		else if (fieldData) marker.appendChild(fieldData);
 		node.appendChild(marker);
 		return node;
 	}

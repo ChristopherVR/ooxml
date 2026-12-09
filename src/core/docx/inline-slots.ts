@@ -57,8 +57,12 @@ function runIsSafe(run: XmlElement): boolean {
 		);
 		if (!data.length) return ['begin', 'separate', 'end'].includes(type);
 		const [ffData] = data;
+		// A field's private data (`w:fldData`, an EndNote citation) is kept from the source marker.
 		return (
-			type === 'begin' && data.length === 1 && isElement(ffData!) && isModeledFormFieldData(ffData)
+			type === 'begin' &&
+			data.length === 1 &&
+			isElement(ffData!) &&
+			(isModeledFormFieldData(ffData) || named(ffData, 'fldData'))
 		);
 	}
 	if (runFieldInstruction(content) !== undefined) return true;
