@@ -2,6 +2,7 @@ import type { LayoutRun } from './input';
 import type { LayoutReviewOptions } from './review-display';
 import { fontOf } from './paragraph-tokens';
 import type { EmbeddedFontRef } from '../font-table';
+import { wordSymbolFallbackFamily } from './word-symbol-fallback';
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
@@ -136,4 +137,65 @@ function coverageIncludes(ranges: readonly number[], code: number): boolean {
 		else return true;
 	}
 	return false;
+}
+
+/**
+ * Splits `run` where its font lacks a symbol Word draws in another face (`wordSymbolFallbackFamily`):
+ * Word lays the line out on that face too, so the line of "⇒" in Calibri is Cambria Math's, not
+ * Calibri's (M-143). White space follows the characters beside it. A list label stays one run and
+ * takes the face when every character it draws falls back to the same one. A face the document
+ * embeds is Word's own (`runsWithEmbeddedFallback`).
+ */
+export function runsWithWordSymbolFallback(
+	run: LayoutRun,
+	embedded?: EmbeddedCoverage,
+): LayoutRun[] {
+	if (
+		!run.text ||
+		(run.fontFamily && embedded?.has(run.fontFamily.trim().toLowerCase())) ||
+		run.hidden ||
+		run.object ||
+		run.fontFallback?.symbol ||
+		/^[\x00-↏]*$/.test(run.text) ||
+		(run.sourceLength !== undefined && run.sourceLength !== run.text.length) ||
+		(run.synthetic && !run.marker)
+	)
+		return [run];
+	const own = run.fontFamily;
+	const groups: { family: string | undefined; text: string }[] = [];
+	const shown = run.marker && !run.marker.picture ? run.text.slice(0, run.marker.length) : run.text;
+	if (run.marker?.picture) return [run];
+	for (const { segment } of graphemes.segment(shown)) {
+		const family = /^\s+$/u.test(segment)
+			? undefined
+			: [...segment].length === 1 && !/\p{Emoji_Presentation}/u.test(segment)
+				? (wordSymbolFallbackFamily(segment, own, run.fontFallback) ?? own ?? '')
+				: (own ?? '');
+		const last = groups.at(-1);
+		if (last && (family === undefined || last.family === undefined || last.family === family)) {
+			last.text += segment;
+			last.family ??= family;
+		} else groups.push({ family, text: segment });
+	}
+	const fallback = (family: string | undefined) => family !== undefined && family !== (own ?? '');
+	if (!groups.some((group) => fallback(group.family))) return [run];
+	const authored = { authoredFontFamily: run.authoredFontFamily ?? own };
+	if (run.marker) {
+		if (groups.length !== 1) return [run];
+		const { fontFallback, ...style } = run;
+		return [{ ...style, fontFamily: groups[0]!.family!, ...(own ? authored : {}) }];
+	}
+	const { breakAfter, fontFallback, ...style } = run;
+	return groups.map(({ family, text }, index) => ({
+		...style,
+		text,
+		...(fallback(family)
+			? { fontFamily: family!, ...(own ? authored : {}) }
+			: {
+					...(own ? { fontFamily: own } : {}),
+					...(fontFallback ? { fontFallback } : {}),
+				}),
+		sourceLength: text.length,
+		...(index === groups.length - 1 && breakAfter ? { breakAfter } : {}),
+	}));
 }
