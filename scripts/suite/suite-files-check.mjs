@@ -225,6 +225,49 @@ try {
 		page.locator('.file-tab [data-open]').filter({ hasText: 'imported.docx' }),
 	).toBeVisible();
 	await page.locator('#dismiss-workspace-errors').click();
+	if (await page.locator('#rename').isVisible()) await page.locator('#rename').click();
+	else {
+		await page.locator('#actions-more').click();
+		await page.getByRole('menuitem', { name: 'Rename', exact: true }).click();
+	}
+	const renameDialog = page.getByRole('dialog', { name: 'Rename file' });
+	const renameInput = renameDialog.getByRole('textbox', { name: 'File name' });
+	const renameSubmit = renameDialog.getByRole('button', { name: 'Rename', exact: true });
+	const renameError = renameDialog.getByRole('alert');
+	await renameInput.fill('new-name.xlsx');
+	await renameSubmit.click();
+	await expect(renameError).toHaveText('Keep the .docx extension.');
+	await page.evaluate(() => {
+		const transaction = IDBDatabase.prototype.transaction;
+		IDBDatabase.prototype.transaction = function (names, mode, ...rest) {
+			if (
+				this.name === 'ooxml-suite-documents' &&
+				mode === 'readwrite' &&
+				Array.isArray(names) &&
+				names.includes('documents')
+			) {
+				IDBDatabase.prototype.transaction = transaction;
+				throw new DOMException('Private diagnostic from rename storage.', 'UnknownError');
+			}
+			return transaction.call(this, names, mode, ...rest);
+		};
+	});
+	await renameInput.fill('new-name.docx');
+	await renameSubmit.click();
+	await expect(renameError).toHaveText(
+		'Could not rename the file. Try again, or reopen the file and retry.',
+	);
+	await expect(renameInput).toHaveValue('new-name.docx');
+	await expect(
+		page.locator('.file-tab [data-open]').filter({ hasText: 'imported.docx' }),
+	).toBeVisible();
+	await expect(page.locator('#workspace-error-panel')).toBeHidden();
+	await renameSubmit.click();
+	await expect(renameDialog).toBeHidden();
+	await expect(
+		page.locator('.file-tab [data-open]').filter({ hasText: 'new-name.docx' }),
+	).toBeVisible();
+
 	await page.locator('#rail [data-home]').click();
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.locator('[data-storage]').first().click();

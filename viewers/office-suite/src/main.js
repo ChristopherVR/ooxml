@@ -632,18 +632,35 @@ $('rename').onclick = () =>
 	task(async () => {
 		const doc = await sessions.save(active);
 		const content = document.createElement('form');
-		content.innerHTML = `<label>File name<input name="name" value="${escape(doc.name)}" required /></label><button class="primary">Rename</button>`;
+		content.innerHTML = `<label>File name<input name="name" value="${escape(doc.name)}" required /></label><button class="primary">Rename</button><p role="alert"></p>`;
+		const feedback = content.querySelector('[role="alert"]');
+		const submit = content.querySelector('button');
 		content.onsubmit = (event) => {
 			event.preventDefault();
+			if (submit.disabled) return;
+			feedback.textContent = '';
 			task(async () => {
 				const name = new FormData(content).get('name').trim();
 				const extension = doc.name.split('.').at(-1);
-				if (!name.toLowerCase().endsWith(`.${extension.toLowerCase()}`))
-					throw new Error(`Keep the .${extension} extension.`);
+				if (!name.toLowerCase().endsWith(`.${extension.toLowerCase()}`)) {
+					feedback.textContent = `Keep the .${extension} extension.`;
+					return;
+				}
 				const next = { ...doc, name, revision: doc.revision + 1 };
-				await store.commit([{ document: next, expected: doc.revision }]);
-				sessions.sessions.get(doc.id).doc = next;
-				$('dialog').close();
+				submit.disabled = true;
+				try {
+					await store.commit([{ document: next, expected: doc.revision }]);
+				} catch (error) {
+					if (error?.name !== 'AbortError')
+						feedback.textContent =
+							'Could not rename the file. Try again, or reopen the file and retry.';
+					return;
+				} finally {
+					submit.disabled = false;
+				}
+				const session = sessions.sessions.get(doc.id);
+				if (session) session.doc = next;
+				if (content.isConnected) $('dialog').close();
 				await refresh();
 			});
 		};
