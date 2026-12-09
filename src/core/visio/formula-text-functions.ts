@@ -197,8 +197,11 @@ export function evaluateFormulaText(
 	}
 	if (name === 'TRIM') {
 		arity(1);
-		// Leading and trailing spaces go, and runs of spaces inside collapse to one.
-		return text(args[0], name).replace(/ {2,}/g, ' ').replace(/^ | $/g, '');
+		const source = text(args[0], name);
+		// Visio retains the first character in interior runs and also treats U+180E as whitespace.
+		return source.replace(/[\p{White_Space}\u180e]+/gu, (run, offset: number) =>
+			offset === 0 || offset + run.length === source.length ? '' : run.charAt(0),
+		);
 	}
 	if (name === 'SUBSTITUTE') {
 		arity(3, 5);

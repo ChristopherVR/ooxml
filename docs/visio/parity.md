@@ -1,5 +1,17 @@
 # Visio capability ledger
 
+## ShapeSheet TRIM whitespace
+
+`TRIM` removes whitespace from both ends and keeps the first character of
+each internal whitespace run. Desktop Visio 16 preserves that character's
+identity, such as a tab or non-breaking space, instead of substituting an ASCII
+space. It includes U+180E as whitespace but keeps U+200B and U+FEFF. A VSDX
+resize also refreshes the numeric caches that depend on `TRIM` without
+changing their formulas. This does not change how other value types are
+converted to text.
+
+See [Visio TRIM](https://learn.microsoft.com/en-us/office/client-developer/visio/trim-function).
+
 ## Scalar ShapeSheet UNICHAR
 
 `UNICHAR` can feed numeric text formulas such as `LEN` and `FIND`. Desktop

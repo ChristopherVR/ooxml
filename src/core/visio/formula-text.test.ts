@@ -121,6 +121,31 @@ describe('ShapeSheet string functions on literal text', () => {
 		expect(() => run('LEN(CHAR(300))')).toThrow(/1 to 255/);
 	});
 
+	it('removes edge whitespace and keeps the first code unit of each interior run in TRIM', () => {
+		// Desktop Visio 16.0.20625 classified these code points as whitespace.
+		const codes = [
+			9, 10, 11, 12, 13, 32, 133, 160, 5760, 6158, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199,
+			8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288,
+		];
+		for (const code of codes) {
+			const char = `UNICHAR(${code})`;
+			const source = `${char}&" "&"a"&${char}&" "&CHAR(9)&"b"&${char}`;
+			expect(number(`STRSAME(TRIM(${source}),"a"&${char}&"b")`), char).toBe(1);
+			expect(number(`LEN(TRIM(${char}&" "&CHAR(9)))`), char).toBe(0);
+		}
+	});
+
+	it('preserves zero-width formatting characters and follows the order of mixed whitespace in TRIM', () => {
+		for (const code of [8203, 8204, 8205, 8288, 65279]) {
+			const char = `UNICHAR(${code})`;
+			expect(number(`STRSAME(TRIM(" "&${char}&UNICHAR(160)),${char})`), char).toBe(1);
+		}
+		expect(number('STRSAME(TRIM("a"&CHAR(13)&CHAR(10)&"b"),"a"&CHAR(13)&"b")')).toBe(1);
+		expect(number('STRSAME(TRIM("a"&CHAR(10)&CHAR(13)&"b"),"a"&CHAR(10)&"b")')).toBe(1);
+		expect(number('STRSAME(TRIM("a "&CHAR(9)&"b"),"a b")')).toBe(1);
+		expect(number('STRSAME(TRIM("  a   b  "),"a b")')).toBe(1);
+	});
+
 	it('matches all Windows-1252 high bytes recorded from desktop Visio CHAR', () => {
 		const points = [
 			8364, 129, 8218, 402, 8222, 8230, 8224, 8225, 710, 8240, 352, 8249, 338, 141, 381, 143, 144,
@@ -514,5 +539,67 @@ it('refreshes text function caches without changing their formulas when a shape 
 		if (formula) caches.set(formula, Number(node.getAttribute('V')));
 	}
 	for (const { formula, after } of originalValues) expect(caches.get(formula)).toBe(after);
+	expect(result.changedParts).toEqual(['visio/pages/page1.xml']);
+});
+
+it('recalculates dependent TRIM caches on a VSDX resize and preserves their formulas', async () => {
+	const values = [
+		{
+			name: 'TabEdges',
+			formula:
+				'LEN(TRIM(LEFT(CHAR(9)&CHAR(9),INT(Width/(1 in)))&"a"&LEFT(UNICHAR(160)&UNICHAR(160),INT(Width/(1 in)))))+INT(Width/(1 in))',
+			before: 3,
+			after: 2,
+		},
+		{
+			name: 'FirstGap',
+			formula:
+				'IF(STRSAME(TRIM("a"&LEFT(CHAR(9)&" ",INT(Width/(1 in)))&"b"),"a"&CHAR(9)&"b"),INT(Width/(1 in)),77)',
+			before: 2,
+			after: 1,
+		},
+		{
+			name: 'CrLf',
+			formula: 'LEN(TRIM("a"&LEFT(CHAR(13)&CHAR(10),INT(Width/(1 in)))&"b"))+INT(Width/(1 in))',
+			before: 5,
+			after: 4,
+		},
+		{
+			name: 'Unicode',
+			formula:
+				'LEN(TRIM(LEFT(UNICHAR(8239)&UNICHAR(8239),INT(Width/(1 in)))&"a"&UNICHAR(8195)&UNICHAR(8287)&"b"))+INT(Width/(1 in))',
+			before: 5,
+			after: 4,
+		},
+	];
+	const inputs = values
+		.map(
+			({ name, formula, before }) =>
+				`<Row N="${name}">${cell('Value', before, formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;'))}</Row>`,
+		)
+		.join('');
+	const dimensions = cell('PinX', 2) + cell('PinY', 3) + cell('Width', 2) + cell('Height', 1);
+	const input = await fixture({
+		pages: [
+			{
+				id: '0',
+				contents: `<Shapes>${shape('1', dimensions + rectangle + section('User', inputs))}</Shapes>`,
+			},
+		],
+	});
+	const result = await editVsdx(input, [
+		{ type: 'resize-shape', pageId: '0', shapeId: '1', width: 1, height: 1 },
+	]);
+	const archive = await JSZip.loadAsync(result.bytes);
+	const root = parseXml(
+		await archive.file('visio/pages/page1.xml')!.async('string'),
+	).documentElement;
+	const caches = new Map(
+		Array.from(root.getElementsByTagName('Cell')).map((node) => [
+			node.getAttribute('F'),
+			node.getAttribute('V'),
+		]),
+	);
+	for (const { formula, after } of values) expect(caches.get(formula), formula).toBe(String(after));
 	expect(result.changedParts).toEqual(['visio/pages/page1.xml']);
 });
