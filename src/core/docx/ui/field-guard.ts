@@ -54,7 +54,9 @@ function separatorsKept(before: ProseMirrorNode, after: ProseMirrorNode): boolea
 	const count = (kinds: string[], kind: string) => kinds.filter((item) => item === kind).length;
 	const old = markerKinds(before);
 	const now = markerKinds(after);
-	return count(old, 'separate') - count(now, 'separate') <= count(old, 'begin') - count(now, 'begin');
+	return (
+		count(old, 'separate') - count(now, 'separate') <= count(old, 'begin') - count(now, 'begin')
+	);
 }
 
 /**

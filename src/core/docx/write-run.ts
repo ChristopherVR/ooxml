@@ -397,7 +397,8 @@ function writeRunContent(
 	const formData = run.formField ? first(first(node, 'fldChar'), 'ffData') : undefined;
 	// A field's private data (`w:fldData`: an EndNote citation's record), which the model does not
 	// hold: kept from the source marker.
-	const fieldData = run.fieldChar === 'begin' ? first(first(node, 'fldChar'), 'fldData') : undefined;
+	const fieldData =
+		run.fieldChar === 'begin' ? first(first(node, 'fldChar'), 'fldData') : undefined;
 	// A source run with nothing but its properties (Word leaves them inside fields) stays so.
 	const empty =
 		old !== undefined &&

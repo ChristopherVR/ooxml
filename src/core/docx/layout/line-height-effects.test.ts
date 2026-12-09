@@ -70,7 +70,8 @@ it('does not make a line taller for a default-position superscript (#394)', asyn
 async function shadowSteps(blurRad: number, dist: number, halfPoints = 28, dir = 2700000) {
 	const effect = `<w14:shadow w14:blurRad="${blurRad}" w14:dist="${dist}" w14:dir="${dir}" w14:sx="100000" w14:sy="100000" w14:kx="0" w14:ky="0" w14:algn="tl"><w14:srgbClr w14:val="000000"><w14:alpha w14:val="60000"/></w14:srgbClr></w14:shadow>`;
 	const body = (props: string) =>
-		line('Title', `<w:b/><w:sz w:val="${halfPoints}"/>${props}`) + line('Next', '<w:sz w:val="22"/>');
+		line('Title', `<w:b/><w:sz w:val="${halfPoints}"/>${props}`) +
+		line('Next', '<w:sz w:val="22"/>');
 	const [plainTitle = 0, plainNext = 0] = await baselines(body(''));
 	const [title = 0, next = 0] = await baselines(body(effect));
 	return { title: title - plainTitle, next: next - plainNext };
@@ -111,7 +112,6 @@ it('scales the room of a w14:shadow with the size of its run (R-effets-taille)',
 	expect(Math.abs(sorbonne.title - 0.84)).toBeLessThan(0.15);
 	expect(Math.abs(sorbonne.next - 2.62)).toBeLessThan(0.15);
 });
-
 
 it('makes a line taller for the w14:shadow of a paragraph mark that supplies it (2159)', async () => {
 	// 2159 heads its first page with paragraphs holding only a tab and a shadowed 22 pt mark at

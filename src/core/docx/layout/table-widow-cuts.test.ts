@@ -244,6 +244,14 @@ describe('table rows and widow control', () => {
 				},
 			],
 		};
-		expect(pages(true, source)).toEqual([[[[1, 1, 1, 2], [1, 1, 1, 1]]], [[[], [2]]]]);
+		expect(pages(true, source)).toEqual([
+			[
+				[
+					[1, 1, 1, 2],
+					[1, 1, 1, 1],
+				],
+			],
+			[[[], [2]]],
+		]);
 	});
 });

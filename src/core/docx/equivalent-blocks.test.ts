@@ -62,8 +62,17 @@ describe('paragraphs whose run was split and given back as it was', () => {
 		return {
 			...model,
 			blocks: [
-				{ ...entry!, runs: [{ ...entry!.runs[0]!, text: 'Introduction edited' }, ...entry!.runs.slice(1)] },
-				{ ...body!, runs: [{ ...run, ...first, text: 'Bo' }, { ...run, text: 'dy' }] },
+				{
+					...entry!,
+					runs: [{ ...entry!.runs[0]!, text: 'Introduction edited' }, ...entry!.runs.slice(1)],
+				},
+				{
+					...body!,
+					runs: [
+						{ ...run, ...first, text: 'Bo' },
+						{ ...run, text: 'dy' },
+					],
+				},
 			],
 		};
 	};

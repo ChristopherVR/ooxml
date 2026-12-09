@@ -78,5 +78,7 @@ it('keeps a body field whole when an edit would delete only its separator', asyn
 		if (node.type.name === 'fieldMarker' && node.attrs.kind === 'end') end = pos + 1;
 	});
 	view.dispatch(view.state.tr.delete(begin, end));
-	expect((editor.documentModel!.blocks[0] as { runs: TextRun[] }).runs.some((run) => run.fieldChar)).toBe(false);
+	expect(
+		(editor.documentModel!.blocks[0] as { runs: TextRun[] }).runs.some((run) => run.fieldChar),
+	).toBe(false);
 });

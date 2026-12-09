@@ -30,7 +30,10 @@ const EMPTY_PROPERTIES = /^<w:rPr(?:\s+xmlns(?::\w+)?="[^"]*")*\s*\/>$/;
 
 /** `run` without an empty restored properties snapshot. */
 function withoutEmptySnapshot(run: TextRun): TextRun {
-	if (run.restoredRunPropertiesXml === undefined || !EMPTY_PROPERTIES.test(run.restoredRunPropertiesXml))
+	if (
+		run.restoredRunPropertiesXml === undefined ||
+		!EMPTY_PROPERTIES.test(run.restoredRunPropertiesXml)
+	)
 		return run;
 	const { restoredRunPropertiesXml: _empty, ...rest } = run;
 	return rest;
@@ -38,10 +41,28 @@ function withoutEmptySnapshot(run: TextRun): TextRun {
 
 /** Run content that a join would change: offsets into the text, objects, field parts, markers. */
 const NOT_JOINED = [
-	'literalSoftHyphens', 'symbol', 'symbols', 'positionalTab', 'break', 'noteReference', 'noteMark',
-	'noteSeparator', 'field', 'fieldInstanceId', 'fieldFlags', 'fieldChar', 'fieldCode', 'formField',
-	'image', 'equation', 'revision', 'formatRevision', 'commentIds', 'contentControl',
-	'outerContentControls', 'bidiControls',
+	'literalSoftHyphens',
+	'symbol',
+	'symbols',
+	'positionalTab',
+	'break',
+	'noteReference',
+	'noteMark',
+	'noteSeparator',
+	'field',
+	'fieldInstanceId',
+	'fieldFlags',
+	'fieldChar',
+	'fieldCode',
+	'formField',
+	'image',
+	'equation',
+	'revision',
+	'formatRevision',
+	'commentIds',
+	'contentControl',
+	'outerContentControls',
+	'bidiControls',
 ] satisfies readonly (keyof TextRun)[];
 
 /** Whether `next` continues `run`: plain text runs that differ by nothing but their text. */
@@ -60,7 +81,8 @@ function canonicalRuns(runs: readonly TextRun[]): TextRun[] {
 		if (isEmptyRun(each)) continue;
 		const run = withoutEmptySnapshot(each);
 		const last = result.at(-1);
-		if (last && continues(last, run)) result[result.length - 1] = { ...last, text: last.text + run.text };
+		if (last && continues(last, run))
+			result[result.length - 1] = { ...last, text: last.text + run.text };
 		else result.push(run);
 	}
 	return result;

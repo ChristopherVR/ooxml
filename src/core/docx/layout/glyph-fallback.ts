@@ -99,9 +99,7 @@ export function runsWithEmbeddedFallback(
 	// Each grapheme's face: the run's, the fallback, or undefined for white space.
 	const groups: { family: string | undefined; text: string }[] = [];
 	for (const { segment } of graphemes.segment(run.text)) {
-		const codes = [...segment.replace(/[︎️‍]/g, '')].map(
-			(char) => char.codePointAt(0)!,
-		);
+		const codes = [...segment.replace(/[︎️‍]/g, '')].map((char) => char.codePointAt(0)!);
 		const family = /^\s+$/u.test(segment)
 			? undefined
 			: codes.every((code) => coverageIncludes(coverage, code))
