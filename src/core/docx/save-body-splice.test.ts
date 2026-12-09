@@ -337,7 +337,11 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		const { spliced, full } = await bothWays(await fixture(), [
 			(model) => ({
 				...typeInto('Last paragraph')(model),
-				sections: model.sections?.map((section) => ({ ...section, headers: {}, footers: {} })),
+				sections: (model.sections ?? []).map((section) => ({
+					...section,
+					headers: {},
+					footers: {},
+				})),
 			}),
 		]);
 		expect(bodySplicing.spliced).toBe(before + 1);
