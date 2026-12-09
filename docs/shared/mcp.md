@@ -66,8 +66,14 @@ is a visible diff. See [stability.md](../project/stability.md).
   paragraph of the body or a table cell, with its neighbour's formatting as Word's Enter, or an
   existing style; returns the new id), `docx_delete_paragraph` (refused where the document would
   break: the last paragraph of a story or cell, a section end, a field, bookmark or comment
-  reaching past it, a note reference) and `docx_split_run` (two runs with the same formatting).
-  Paragraph ids are positions: after an insertion or a deletion, the ids that follow change.
+  reaching past it, a note reference), `docx_split_run` (two runs with the same formatting),
+  `docx_wrap_content_control` (a new rich text, plain text, checkbox, list or date control around
+  runs of a paragraph, or a rich text control around consecutive body paragraphs, with its tag,
+  title, lock and items), `docx_unwrap_content_control` (removes a control, keeping its content)
+  and `docx_set_content_control_properties` (tag, title, lock, list items, date format). Inline
+  controls do not nest: saving writes a run's own control only, so runs already in a control, a
+  hyperlink or a field are refused. Paragraph ids are positions: after an insertion or a
+  deletion, the ids that follow change.
 - Excel, reads first and every read bounded: `xlsx_inspect` (sheets and their sizes; start here),
   `xlsx_read_range` (at most 10,000 cells), `xlsx_read_filled_cells` (one sheet or all, at most
   10,000 cells, default 2,000, with per-sheet totals and omitted counts; the function behind it,

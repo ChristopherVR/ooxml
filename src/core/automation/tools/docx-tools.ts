@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { createDocx, inspectDocx, setDocxRunText, suggestDocxRunText } from '../docx';
+import {
+	setDocxContentControlProperties,
+	unwrapDocxContentControl,
+	wrapDocxContentControl,
+} from '../docx-controls';
 import { fillDocxFormFields, listDocxFormFields } from '../docx-forms';
 import { deleteDocxParagraph, insertDocxParagraph, splitDocxRun } from '../docx-paragraphs';
 import { createTool, editTool, id, index, longText, readTool } from './define';
@@ -8,7 +13,13 @@ import type { AutomationTool } from './types';
 const format = 'docx';
 const extensions = ['.docx'];
 
-/** Word tools: inspect, create, edit runs directly or as tracked changes, paragraphs, forms. */
+const label = z.string().min(1).max(255);
+const listItems = z
+	.array(z.strictObject({ display: label, value: label.optional() }))
+	.min(1)
+	.max(1000);
+
+/** Word tools: inspect, create, edit runs directly or as tracked changes, paragraphs, controls, forms. */
 export const docxTools: readonly AutomationTool[] = [
 	readTool({
 		name: 'docx_inspect',
@@ -103,5 +114,55 @@ export const docxTools: readonly AutomationTool[] = [
 		extensions,
 		input: { paragraphId: id, runIndex: index, offset: index },
 		run: (bytes, p) => splitDocxRun(bytes, p),
+	}),
+	editTool({
+		name: 'docx_wrap_content_control',
+		description:
+			'Wrap a passage in a new content control and return its id. inline wraps runs firstRunIndex to lastRunIndex (inclusive) of one paragraph; block wraps body paragraphs paragraphId to lastParagraphId as rich text. Inline controls do not nest: runs already in a control, a hyperlink, a field or a revision are rejected. A checkbox wraps a single ☐ or ☒ character; lists need items; placeholder marks the wrapped text as the prompt Word shows until the user types.',
+		format,
+		extensions,
+		input: {
+			level: z.enum(['inline', 'block']),
+			paragraphId: id,
+			firstRunIndex: index.optional(),
+			lastRunIndex: index.optional(),
+			lastParagraphId: id.optional(),
+			kind: z.enum(['richText', 'text', 'checkbox', 'dropDownList', 'comboBox', 'date']).optional(),
+			tag: label.optional(),
+			alias: label.optional(),
+			lock: z.enum(['sdtLocked', 'contentLocked', 'sdtContentLocked']).optional(),
+			placeholder: z.boolean().optional(),
+			items: listItems.optional(),
+			dateFormat: label.optional(),
+		},
+		run: (bytes, p) => wrapDocxContentControl(bytes, p),
+	}),
+	editTool({
+		name: 'docx_unwrap_content_control',
+		description:
+			'Remove a content control of the body and keep its content where it was, with its formatting. id is control:<id> or tag:<tag> from docx_list_form_fields, or the id docx_inspect shows.',
+		format,
+		extensions,
+		input: { id },
+		run: (bytes, p) => unwrapDocxContentControl(bytes, p.id),
+	}),
+	editTool({
+		name: 'docx_set_content_control_properties',
+		description:
+			'Change the tag, title (alias), lock, list items or date format of a content control of the body, named as for docx_unwrap_content_control. An empty tag or alias removes it; lock none unlocks. Items fit only a dropDownList or comboBox, dateFormat only a date.',
+		format,
+		extensions,
+		input: {
+			id,
+			tag: z.string().max(255).optional(),
+			alias: z.string().max(255).optional(),
+			lock: z.enum(['none', 'sdtLocked', 'contentLocked', 'sdtContentLocked']).optional(),
+			items: listItems.optional(),
+			dateFormat: label.optional(),
+		},
+		run: (bytes, p) => {
+			const { id: ref, ...properties } = p;
+			return setDocxContentControlProperties(bytes, ref, properties);
+		},
 	}),
 ];
