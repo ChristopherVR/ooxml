@@ -72,7 +72,9 @@ describe('embedded objects with an absolutely positioned VML shape', () => {
 		if (table.type !== 'table') throw new Error('expected a table');
 		const image = table.rows[0]![0]!.paragraphs[0]!.runs.find((run) => run.image)!.image!;
 		image.placement = { ...image.placement!, offsetXPx: 40 };
-		const saved = await (await JSZip.loadAsync(await loaded.save(loaded.model)))
+		const saved = await (
+			await JSZip.loadAsync(await loaded.save(loaded.model))
+		)
 			.file('word/document.xml')!
 			.async('string');
 		expect(saved).toContain('margin-left:30pt');

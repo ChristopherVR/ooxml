@@ -220,7 +220,10 @@ describe('saving an edit by splicing the changed body blocks', () => {
 
 	it('keeps both drawings of a run that holds two when its paragraph is typed into', async () => {
 		// 2254: LibreOffice wrote two anchored pictures in one run; typing beside them lost one.
-		const two = picture(7).replace('</w:drawing></w:r>', `</w:drawing>${picture(8).slice('<w:r>'.length)}`);
+		const two = picture(7).replace(
+			'</w:drawing></w:r>',
+			`</w:drawing>${picture(8).slice('<w:r>'.length)}`,
+		);
 		const odd = DOCUMENT.replace(picture(7), two);
 		const { spliced, full } = await bothWays(await fixture(odd), [typeInto('With a picture')]);
 		for (const xml of [spliced['word/document.xml']!, full['word/document.xml']!]) {

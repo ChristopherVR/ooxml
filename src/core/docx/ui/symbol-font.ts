@@ -32,7 +32,11 @@ function nodeDecorations(node: Node, pos: number): Decoration[] {
 	const decorations: Decoration[] = [];
 	for (const [character, symbol] of symbols) {
 		const style = `font-family:"${symbol.font.replace(/["';{}\\]/g, '')}"`;
-		for (let at = node.text!.indexOf(character); at >= 0; at = node.text!.indexOf(character, at + 1))
+		for (
+			let at = node.text!.indexOf(character);
+			at >= 0;
+			at = node.text!.indexOf(character, at + 1)
+		)
 			decorations.push(Decoration.inline(pos + at, pos + at + character.length, { style }));
 	}
 	return decorations.sort((a, b) => a.from - b.from);

@@ -103,9 +103,7 @@ export function splitBreakRun(run: XmlElement): XmlElement[] {
 			['fldChar', 'instrText', 't', 'tab'].some((name) => named(child, name)),
 		);
 	const isBreak = (child: XmlElement) =>
-		(named(child, 'br') && isModeledBreak(child)) ||
-		(drawings && isDrawing(child)) ||
-		fieldChars;
+		(named(child, 'br') && isModeledBreak(child)) || (drawings && isDrawing(child)) || fieldChars;
 	if (!content.some(isBreak)) return [run];
 	if (!fieldChars && content.some((child) => named(child, 'fldChar') || named(child, 'instrText')))
 		return [run];

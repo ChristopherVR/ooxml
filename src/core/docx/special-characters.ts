@@ -198,9 +198,7 @@ export function distinctRunSymbols(content: readonly XmlElement[]): boolean {
 		char: getW(child, 'char') ?? '',
 	}));
 	if (!entries.length || entries.some((entry) => !entry.font || !entry.char)) return false;
-	const map = symbolsByCharacter(
-		entries.map((entry) => ({ ...entry, offset: 0, length: 1 })),
-	);
+	const map = symbolsByCharacter(entries.map((entry) => ({ ...entry, offset: 0, length: 1 })));
 	if (!map) return false;
 	return !content.some(
 		(child) =>
