@@ -31,6 +31,7 @@ export type RunFormatting = Pick<
 	| 'fontHAnsiTheme'
 	| 'fontFamilyEastAsia'
 	| 'fontFamilyComplexScript'
+	| 'fontHint'
 	| 'forceComplexScript'
 	| 'fontSizeComplexScript'
 	| 'boldComplexScript'

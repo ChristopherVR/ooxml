@@ -51,6 +51,41 @@ export function segmentByFontSlot(
 	return pieces;
 }
 
+/** The East Asian font Word takes for a `w:hint="eastAsia"` run that names none (M-74, R-hint-ea). */
+const HINTED_EAST_ASIAN_FALLBACK = 'MS Mincho';
+
+/**
+ * `segmentByFontSlot` for a run with `w:hint="eastAsia"`: the characters of U+2000-U+2BFF (general
+ * punctuation, currency, arrows, symbols, shapes, dingbats) take the East Asian font, the others
+ * their usual slot. R-hint-ea (Word, Calibri runs): "— “ € → ✓ ■ ☐" are drawn in the East Asian
+ * font (MS Mincho when the run and its theme name none), "Hx é" stay in Calibri.
+ */
+function hintedSegments(
+	text: string,
+	fonts: Parameters<typeof segmentByFontSlot>[1],
+	eastAsian: string,
+): { text: string; fontFamily: string; script: string }[] {
+	const pieces: { text: string; fontFamily: string; script: string }[] = [];
+	let rest = '';
+	const flush = () => {
+		if (rest) pieces.push(...segmentByFontSlot(rest, fonts));
+		rest = '';
+	};
+	for (const char of text) {
+		const code = char.codePointAt(0)!;
+		if (code < 0x2000 || code > 0x2bff) {
+			rest += char;
+			continue;
+		}
+		flush();
+		const last = pieces.at(-1);
+		if (last?.fontFamily === eastAsian && last.script === 'eastAsia') last.text += char;
+		else pieces.push({ text: char, fontFamily: eastAsian, script: 'eastAsia' });
+	}
+	flush();
+	return pieces;
+}
+
 /** Split only literal source text; generated fields and objects keep their source mapping. */
 export function scriptLayoutRuns(
 	run: LayoutRun,
@@ -81,7 +116,9 @@ export function scriptLayoutRuns(
 		hAnsi: hAnsiFont(latin, formatting, theme),
 	};
 	const complexSize = formatting.fontSizeComplexScript ?? run.fontSizePt;
+	const hinted = formatting.fontHint === 'eastAsia' && /[\u2000-\u2bff]/.test(run.text);
 	if (
+		!hinted &&
 		fonts.hAnsi === latin &&
 		fonts.eastAsia === latin &&
 		fonts.complexScript === latin &&
@@ -90,7 +127,14 @@ export function scriptLayoutRuns(
 		return [run];
 	const { breakAfter, ...style } = run;
 	const pieces: LayoutRun[] = [];
-	for (const piece of segmentByFontSlot(run.text, fonts)) {
+	const eastAsian = hinted
+		? formatting.fontFamilyEastAsia ||
+			resolveThemeFontReference(theme, formatting.fontTheme?.eastAsia, 'eastAsia') ||
+			HINTED_EAST_ASIAN_FALLBACK
+		: undefined;
+	for (const piece of eastAsian
+		? hintedSegments(run.text, fonts, eastAsian)
+		: segmentByFontSlot(run.text, fonts)) {
 		const fontFamily = piece.fontFamily;
 		const fontSizePt = piece.script === 'complexScript' ? complexSize : run.fontSizePt;
 		const previous = pieces.at(-1);

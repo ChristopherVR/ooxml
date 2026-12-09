@@ -250,6 +250,7 @@ export function setRunProperties(
 			}
 			if (run.fontFamilyEastAsia) setAttribute(fonts, 'eastAsia', run.fontFamilyEastAsia);
 			if (run.fontFamilyComplexScript) setAttribute(fonts, 'cs', run.fontFamilyComplexScript);
+			if (run.fontHint) setAttribute(fonts, 'hint', run.fontHint);
 			for (const script of ['ascii', 'hAnsi', 'eastAsia', 'cs'] as const) {
 				const ref = run.fontTheme?.[script];
 				const [attribute, suffix] = THEME_FONT_ATTRIBUTES[script];

@@ -176,6 +176,7 @@ function parseIndexedRunProperties(
 	else if (family && !hAnsi) result.fontHAnsiInherited = true;
 	const eastAsia = getW(fonts, 'eastAsia');
 	if (eastAsia) result.fontFamilyEastAsia = eastAsia;
+	if (getW(fonts, 'hint') === 'eastAsia') result.fontHint = 'eastAsia';
 	const complexScript = getW(fonts, 'cs');
 	if (complexScript) result.fontFamilyComplexScript = complexScript;
 	const fontTheme: RunFormatting['fontTheme'] = {};
