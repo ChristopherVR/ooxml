@@ -1,5 +1,5 @@
 import { windows1252CodePoint } from '../text/windows-1252';
-import { formulaFailure } from './formula';
+import { formulaFailure, VisioFormulaError } from './formula';
 import type { VisioFormulaAst, VisioFormulaReference, VisioFormulaValue } from './formula';
 import { formatNumberPicture, strSameEx } from './formula-extra-functions';
 
@@ -22,6 +22,7 @@ export const textResultFunctions: ReadonlySet<string> = new Set([
 	'SUBSTITUTE',
 	'REPLACE',
 	'CHAR',
+	'UNICHAR',
 	'INDEX',
 	'FORMAT',
 	'SHAPETEXT',
@@ -208,6 +209,26 @@ export function evaluateFormulaText(
 		if (code < 1 || code > 255) return formulaFailure('value', 'CHAR requires 1 to 255');
 		// Desktop Visio on Western Windows uses Windows-1252, retaining its unmapped C1 bytes.
 		return String.fromCharCode(windows1252CodePoint(code));
+	}
+	if (name === 'UNICHAR') {
+		arity(1);
+		let argument: VisioFormulaValue;
+		try {
+			argument = context.number(args[0]!);
+		} catch (error) {
+			// Native Visio also coerces text expressions. Do not read a numeric evaluator
+			// failure as a native value error and accidentally trigger an IFERROR fallback.
+			if (error instanceof VisioFormulaError && error.code === 'value')
+				return unsupported('UNICHAR argument could not be evaluated as a scalar');
+			throw error;
+		}
+		if (argument.unit !== 'scalar') return unsupported('UNICHAR with a unit-bearing argument');
+		// Visio truncates to a signed 32-bit integer, then outputs one UTF-16 code unit.
+		const code = Math.trunc(argument.value);
+		const unit = code & 0xffff;
+		if (code < -0x8000_0000 || code > 0x7fff_ffff || unit === 0)
+			return formulaFailure('value', 'UNICHAR requires a nonzero UTF-16 code unit');
+		return String.fromCharCode(unit);
 	}
 	if (name === 'FORMAT') {
 		// FORMAT(number, picture): numeric pictures only (formula-extra-functions.ts).

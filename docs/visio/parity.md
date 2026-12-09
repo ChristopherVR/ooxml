@@ -1,5 +1,17 @@
 # Visio capability ledger
 
+## Scalar ShapeSheet UNICHAR
+
+`UNICHAR` can feed numeric text formulas such as `LEN` and `FIND`. Desktop
+Visio 16 truncates a scalar to a signed 32-bit integer and uses its low 16 bits
+as one UTF-16 code unit. A zero code unit or a value outside the signed range returns
+`#VALUE!`. Unlike `CHAR`, it does not decode Windows-1252 bytes. Text expression
+and unit coercion are outside this check.
+
+See [Visio UNICHAR](https://learn.microsoft.com/en-us/office/client-developer/visio/unichar-function)
+for the documented input range of 1–65,535. Native checks also covered scalar
+values outside that range.
+
 ## ShapeSheet SUBSTITUTE occurrences and case
 
 Native Visio 16 truncates scalar occurrence numbers and uses their low 32 bits

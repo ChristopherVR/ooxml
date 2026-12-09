@@ -144,6 +144,35 @@ describe('ShapeSheet string functions on literal text', () => {
 	});
 
 	it.each([
+		['STRSAME(UNICHAR(65.9),"A")', 1],
+		['STRSAME(UNICHAR(937),"\u03a9")', 1],
+		['STRSAME(UNICHAR(19968),"\u4e00")', 1],
+		['STRSAME(UNICHAR(128),CHAR(128))', 0],
+		['FIND(UNICHAR(8364),"A"&CHAR(128)&"B")', 2],
+		['LEN(UNICHAR(9))', 1],
+		['STRSAME(UNICHAR(65536+65),"A")', 1],
+		['STRSAME(UNICHAR(-65471.9),"A")', 1],
+		['STRSAME(UNICHAR(128512),UNICHAR(62976))', 1],
+		['STRSAME(UNICHAR(2147483647.99),UNICHAR(65535))', 1],
+		['STRSAME(UNICHAR(-2147483647.99),UNICHAR(1))', 1],
+		['LEN(UNICHAR(55357))', 1],
+		['STRSAME(UNICHAR(55357)&UNICHAR(56832),"\u{1f600}")', 1],
+		['LEN(UNICHAR(55357)&UNICHAR(56832))', 2],
+		['IFERROR(LEN(UNICHAR(-0.9)),77)', 77],
+		['IFERROR(LEN(UNICHAR(65536)),77)', 77],
+		['IFERROR(LEN(UNICHAR(2147483648)),77)', 77],
+		['IFERROR(LEN(UNICHAR(-2147483649)),77)', 77],
+		['IFERROR(LEN(UNICHAR(4294967297)),77)', 77],
+	])('matches native scalar ShapeSheet UNICHAR for %s', (formula, expected) => {
+		expect(number(formula)).toBe(expected);
+	});
+
+	it('does not hide unsupported native UNICHAR coercion in IFERROR', () => {
+		expect(() => run('IFERROR(LEN(UNICHAR("2^6+1")),77)')).toThrow(/as a scalar/);
+		expect(() => run('IFERROR(LEN(UNICHAR(65 cm)),77)')).toThrow(/unit-bearing/);
+	});
+
+	it.each([
 		['STRSAME(REPLACE("ABCDE",-1,2,"XX"),"ABCDEXX")', 1],
 		['STRSAME(REPLACE("ABCDE",2,-1,"XX"),"AXX")', 1],
 		['STRSAME(REPLACE("ABCDE",2,-0.9,"XX"),"AXXBCDE")', 1],
@@ -318,7 +347,7 @@ it('refreshes native SUBSTITUTE-derived values and retains formulas after a resi
 	expect(result.changedParts).toEqual(['visio/pages/page1.xml']);
 });
 
-it('refreshes CHAR-derived numeric caches after a resize without rewriting the formulas', async () => {
+it('refreshes CHAR- and UNICHAR-derived numeric caches after a resize without rewriting the formulas', async () => {
 	const values = [
 		{
 			name: 'EuroGate',
@@ -337,6 +366,24 @@ it('refreshes CHAR-derived numeric caches after a resize without rewriting the f
 			formula: 'IF(STRSAME(CHAR(162-48*Width/(1 in)),"B"),200,20)',
 			before: 200,
 			after: 20,
+		},
+		{
+			name: 'UnicodePosition',
+			formula: '1+FIND(UNICHAR(Width/(1 in)+64),"ABBA")',
+			before: 3,
+			after: 2,
+		},
+		{
+			name: 'UnicodeWrapped',
+			formula: 'IF(STRSAME(UNICHAR(65600+Width/(1 in)),"A"),11,22)',
+			before: 22,
+			after: 11,
+		},
+		{
+			name: 'UnicodeBoundary',
+			formula: 'IFERROR(LEN(UNICHAR(65534+Width/(1 in))),77)',
+			before: 77,
+			after: 1,
 		},
 	];
 	const inputs = values
