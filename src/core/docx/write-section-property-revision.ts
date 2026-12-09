@@ -41,6 +41,8 @@ export function writeSectionPropertyRevision(
 
 /** The value Word writes for a property a section did not set before the change. */
 const SECTION_DEFAULTS: Record<string, Record<string, string>> = {
+	// The active section omits the default break, but the relative snapshot must name it.
+	type: { val: 'nextPage' },
 	vAlign: { val: 'top' },
 	lnNumType: { countBy: '0' },
 	titlePg: { val: '0' },
