@@ -6,6 +6,7 @@ import { withFieldCodeRuns } from './field-code-runs';
 import { layoutSections } from './page-flow';
 import { FLOAT_WRAP_NOTE } from './floats';
 import { positionFloats } from './position-floats';
+import { pinRaisedFloats, type RaisedFloatPins } from './raised-float-pins';
 import {
 	FloatAnchorMigrations,
 	fixedPictureReservation,
@@ -98,6 +99,8 @@ function layoutDocumentWithAnchors(
 	);
 	const flowedWraps = new WeakSet<LayoutFloatBox>();
 	const pictures = positionFloats(input, result.pages, undefined, flowedWraps);
+	const pins: RaisedFloatPins = new Map();
+	pinRaisedFloats(result.pages, pins);
 	const frames = input.sections.some((section) =>
 		section.blocks.some((block) => block.kind === 'paragraph' && block.textFrame),
 	);
@@ -147,6 +150,7 @@ function layoutDocumentWithAnchors(
 		sectionEndPages = nextEndPages;
 		sectionNotes = nextNotes;
 		positionFloats(input, result.pages, undefined, flowedWraps);
+		pinRaisedFloats(result.pages, pins);
 		const laidOutBody = body;
 		body = wrapExclusions(result.pages, flowedWraps);
 		story = input.storyWrap?.(result.pages);
