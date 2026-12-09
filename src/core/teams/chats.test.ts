@@ -105,6 +105,7 @@ describe('chats in the client', () => {
 		expect(id).toBeTruthy();
 		await ada.send({ text: 'secret plans' });
 		ada.workspace.chat.post(id, {
+			text: '',
 			attachments: [{ name: 'Private-plan.xlsx', kind: 'xlsx' }],
 		});
 		expect(await until(() => bob.getState().chats.some((c) => c.id === id))).toBe(true);
