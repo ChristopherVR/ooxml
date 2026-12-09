@@ -259,6 +259,20 @@ times plus input, engine and output fingerprints. Each sample must retain all un
 compressed parts and reuse every other page object, and the merged model must match a
 separate full read. There is no timing gate.
 
+### Visio: refresh linked shape data by asset key
+
+After `bun run build`, run `node scripts/perf/bench-visio-data-refresh.mjs`. The benchmark
+builds a synthetic, disconnected inventory drawing with 480 rows and 120 linked shapes,
+then refreshes it using reverse row order, changed values, and a mix of removed and new
+asset keys. Use `--fixture small --runs 1` for a 48-row smoke test.
+
+It times the refresh preview, refresh and save, and reopen using the published Visio ESM
+entry. It reports a first measured pass after fixture setup separately from warm repetitions;
+this is not a cold browser or worker measurement. Each run checks the saved rows and link
+identities, values retained on unlinked shapes, the three expected changed ZIP members, and
+the bytes of all untouched ZIP members. Timings are descriptive, not a CI threshold. The
+benchmark does not connect to an inventory provider or claim native Visio acceptance.
+
 ### Word technical report to PDF
 
 From a clean checkout, run `bun run build` and then `node scripts/perf/bench-docx-pdf.mjs`.
