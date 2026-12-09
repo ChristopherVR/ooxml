@@ -686,6 +686,7 @@ export class EditorCore {
 			);
 		syncPageState(this);
 		chrome?.ribbonActions.setCommentsOpen(Boolean(review?.commentsOpen));
+		if (toolbar) review?.syncCommentControls(toolbar);
 	}
 
 	/** Scrolling only changes page state, never formatting controls or document statistics. */

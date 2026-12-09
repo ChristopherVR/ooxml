@@ -33,6 +33,7 @@ import {
 } from './review-commands';
 import type { RibbonAction } from './ribbon';
 import { commentRuleAllows, type ResolvedWordCustomization } from './customization';
+import { findLocalizedControl } from './localization';
 
 /** Narrow view of the host element `ReviewController` needs; keeps component.ts's own diff small. */
 export interface ReviewHost {
@@ -131,6 +132,19 @@ export class ReviewController {
 	mayDelete(id: string): boolean {
 		const rule = this.host.getCommentPolicy?.().delete ?? 'any';
 		return commentRuleAllows(rule, this.author(id), this.host.getReviewAuthor());
+	}
+
+	/**
+	 * Disables Review > Delete Comment when `customization.comments.delete` refuses the comment it
+	 * would delete (the first one at the selection). Runs after `refreshEditorControls`, which only
+	 * knows whether a comment is there.
+	 */
+	syncCommentControls(toolbar: HTMLElement): void {
+		const view = this.host.getView();
+		const id = view && commentIdsAtSelection(view)[0];
+		if (id === undefined || this.mayDelete(id)) return;
+		const button = findLocalizedControl<HTMLButtonElement>(toolbar, 'Delete comment');
+		if (button) button.disabled = true;
 	}
 
 	/** Removes a comment, its replies and its anchored range in one go. */
