@@ -77,10 +77,10 @@ function isDrawing(child: XmlElement): boolean {
 }
 
 /**
- * Splits a run that holds a page or column break, or several drawings, next to other content into
- * one run per piece (each keeps the run's `w:rPr`), so the break or drawing is a run of its own as
- * the model expects. Runs with a single content child, field characters or instructions are
- * returned unchanged.
+ * Splits a run that holds a page or column break, or a drawing, next to other content into one run
+ * per piece (each keeps the run's `w:rPr`), so the break or drawing is a run of its own as the
+ * model expects. Runs with a single content child, field characters or instructions are returned
+ * unchanged.
  */
 export function splitBreakRun(run: XmlElement): XmlElement[] {
 	const children = Array.from(run.childNodes).filter(isElement);
@@ -90,7 +90,10 @@ export function splitBreakRun(run: XmlElement): XmlElement[] {
 	if (content.length < 2) return [run];
 	// A run of several drawings (LibreOffice writes two anchored pictures in one run, 2254) is a
 	// run per drawing: the model holds one picture per run, and kept whole the others were lost.
-	const drawings = content.filter(isDrawing).length > 1;
+	// A drawing beside text in one run (ONLYOFFICE writes a picture and a space, 4240) is split the
+	// same way: the model reads the run as the picture alone, and its text was lost.
+	const drawingCount = content.filter(isDrawing).length;
+	const drawings = drawingCount > 1 || (drawingCount === 1 && content.length > drawingCount);
 	// A field's characters in one run, alone (`<w:fldChar separate/><w:fldChar end/>`, 4305) or with
 	// its instruction and result (`begin`, `instrText`, `separate`, `w:t`, `end`: 2276, 2366, 4323):
 	// the model holds one per run, and the paragraph could not be edited at all.

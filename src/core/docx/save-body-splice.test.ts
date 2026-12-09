@@ -230,6 +230,27 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		}
 	});
 
+	it('keeps the text beside a picture in its run when its paragraph is typed into', async () => {
+		// 4240 (ONLYOFFICE): `<w:r><w:drawing/><w:t xml:space="preserve"> </w:t></w:r>`; the space was
+		// lost on reading, so any edit of the paragraph was refused.
+		const beside = picture(7).replace(
+			'</w:drawing></w:r>',
+			'</w:drawing><w:t xml:space="preserve"> ZZ</w:t></w:r>',
+		);
+		const odd = DOCUMENT.replace(picture(7), beside);
+		const loaded = await loadDocx(await fixture(odd));
+		const runs = loaded.model.blocks.flatMap((block) =>
+			block.type === 'paragraph' ? block.runs : [],
+		);
+		expect(runs.some((item) => item.text === ' ZZ')).toBe(true);
+		const { spliced, full } = await bothWays(await fixture(odd), [typeInto('With a picture')]);
+		for (const xml of [spliced['word/document.xml']!, full['word/document.xml']!]) {
+			expect(xml).toContain('With a picture X');
+			expect(xml).toContain('<wp:docPr id="7" name="Picture 7"/>');
+			expect(xml).toContain('<w:t xml:space="preserve"> ZZ</w:t>');
+		}
+	});
+
 	it('edits a paragraph whose run holds a field separator and end together', async () => {
 		// 4305: `<w:r><w:fldChar w:fldCharType="separate"/><w:fldChar w:fldCharType="end"/></w:r>`
 		// made the paragraph impossible to edit: the save was refused.
