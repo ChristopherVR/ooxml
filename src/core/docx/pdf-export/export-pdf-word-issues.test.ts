@@ -67,7 +67,8 @@ describe('Word PDF export regressions', () => {
 				formField: { kind: 'checkbox', name, checkBox },
 				fontSize: 12,
 			},
-			{ text: '', fieldCode: ' FORMCHECKBOX ' },
+			// Word sizes an automatic box from its field code's formatting (R-case-cocher).
+			{ text: '', fieldCode: ' FORMCHECKBOX ', fontSize: 12 },
 			{ text: '', fieldChar: 'end' },
 			{ text: ` ${name} ` },
 		];

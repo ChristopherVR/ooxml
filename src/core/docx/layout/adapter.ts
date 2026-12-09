@@ -63,7 +63,7 @@ import {
 import { isLiteralSoftHyphen } from '../literal-soft-hyphens';
 import { allCapsText, smallCapsText } from '../caps-display';
 import { formFieldDisplayText } from '../form-fields';
-import { formCheckboxObject } from './form-checkbox';
+import { checkboxRunsWithCodeFormatting, formCheckboxObject } from './form-checkbox';
 import { runsWithGlyphFallback } from './glyph-fallback';
 import { automaticTextColor } from '../../color/contrast';
 import { wordHighlightColors } from '../highlight';
@@ -926,6 +926,9 @@ export function adaptDocumentModel(
 			textMeasurer && paragraph.runs.some((run) => run.fieldChar === 'begin')
 				? overstrikeFields(paragraph.runs)
 				: undefined;
+		const checkboxRuns = paragraph.runs.some((run) => run.formField?.kind === 'checkbox')
+			? checkboxRunsWithCodeFormatting(paragraph.runs)
+			: undefined;
 		function adaptOperand(run: TextRun): LayoutRun[] {
 			const { adapted, formatting } = adaptRunWithFormatting(
 				run,
@@ -947,7 +950,7 @@ export function adaptDocumentModel(
 					if (object) return [{ text: '', sourceLength: 1, object }];
 				}
 				const dropHyperlinkStyle = tocHyperlinkRuns.has(run);
-				return symbolSegments(run).flatMap((segment) => {
+				return symbolSegments(checkboxRuns?.get(run) ?? run).flatMap((segment) => {
 					const math = segment.equation;
 					const { adapted, formatting } = adaptRunWithFormatting(
 						math && mathAlignment && !math.display
