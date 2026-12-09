@@ -20,11 +20,26 @@ const REF = `<w:bookmarkStart w:id="11" w:name="_Ref1"/><w:r><w:rPr><w:vertAlign
 const BODY = `<w:p><w:r><w:t>First paragraph here.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">See </w:t></w:r>${REF}<w:r><w:t xml:space="preserve"> and more text.</w:t></w:r></w:p>`;
 async function file(body: string): Promise<Uint8Array> {
 	const zip = new JSZip();
-	zip.file('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>');
-	zip.file('_rels/.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
-	zip.file('word/_rels/document.xml.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>');
-	zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:document xmlns:w="${W}"><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`);
-	zip.file('word/footnotes.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:footnotes xmlns:w="${W}"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="1"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> Note one.</w:t></w:r></w:p></w:footnote></w:footnotes>`);
+	zip.file(
+		'[Content_Types].xml',
+		'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>',
+	);
+	zip.file(
+		'_rels/.rels',
+		'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+	);
+	zip.file(
+		'word/_rels/document.xml.rels',
+		'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>',
+	);
+	zip.file(
+		'word/document.xml',
+		`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:document xmlns:w="${W}"><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`,
+	);
+	zip.file(
+		'word/footnotes.xml',
+		`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:footnotes xmlns:w="${W}"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="1"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> Note one.</w:t></w:r></w:p></w:footnote></w:footnotes>`,
+	);
 	return zip.generateAsync({ type: 'uint8array' });
 }
 it('keeps the bookmark around a note reference that a new note renumbers', async () => {
@@ -37,13 +52,23 @@ it('keeps the bookmark around a note reference that a new note renumbers', async
 	view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)));
 	view.focus();
 	view.dom.dispatchEvent(
-		new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, altKey: true, bubbles: true, cancelable: true }),
+		new KeyboardEvent('keydown', {
+			key: 'f',
+			ctrlKey: true,
+			altKey: true,
+			bubbles: true,
+			cancelable: true,
+		}),
 	);
 	const labels: string[] = [];
 	view.state.doc.descendants((node) => {
 		if (node.type.name === 'noteReference') labels.push(String(node.attrs.label));
 	});
 	expect(labels).toEqual(['1', '2']);
-	const doc = await (await JSZip.loadAsync(await editor.saveBytes())).file('word/document.xml')!.async('string');
+	const doc = await (
+		await JSZip.loadAsync(await editor.saveBytes())
+	)
+		.file('word/document.xml')!
+		.async('string');
 	expect(doc).toContain(`See ${'</w:t></w:r>'}${REF}`);
 });
