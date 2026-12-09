@@ -432,3 +432,19 @@ The saved workbook is reopened without recalculating to verify those cached valu
 the preservation of all 743 formulas. First-pass and five warm samples are separate;
 every sample opens a fresh workbook and creates its own session. Output verification,
 file I/O and rendering are not timed. Use `--runs 1` for a smoke test. There is no timing gate.
+
+### PowerPoint: open, edit and save a large deck
+
+From a clean checkout, run `bun run build` and then
+`node scripts/perf/bench-pptx-open-edit-save.mjs`. The benchmark opens a generated 180-slide
+deck with 12 labeled shapes per slide, moves one rectangle on the middle slide, saves the
+presentation and reopens the result. It reports time to the first preview, full open,
+save and full reopen, with the first pass separate from five warm samples. Each sample
+uses fresh engine instances. Fixture generation, output assertions, disk I/O and any
+browser rendering are outside the timing.
+
+Every original and reopened shape must have the expected position, size and text. The
+benchmark checks all slide-preview callbacks and verifies that no package part except the
+edited slide and core document properties changed. Its package fingerprint excludes the
+core properties part because the saved modification time can vary. Use
+`--deck small --runs 1` for a four-slide smoke test. There is no timing gate.
