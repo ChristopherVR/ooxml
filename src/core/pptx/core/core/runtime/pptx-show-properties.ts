@@ -1,5 +1,6 @@
 import type { PptxPresentationProperties, XmlObject } from '../../types';
 import { colorsEqual } from '../../utils/color-xml-preservation';
+import { parseKioskRestartTime } from './pptx-kiosk-restart';
 import { writeShowExtensions } from './pptx-show-extensions';
 
 /**
@@ -36,7 +37,7 @@ export function hasShowPropertyEdits(properties: PptxPresentationProperties): bo
 		properties.showSlidesFrom !== undefined ||
 		properties.showSlidesTo !== undefined ||
 		properties.showSlidesCustomShowId !== undefined ||
-		properties.kioskRestartTime !== undefined ||
+		parseKioskRestartTime(properties.kioskRestartTime) !== undefined ||
 		properties.penColor !== undefined ||
 		properties.showScrollbar !== undefined
 	);
@@ -82,20 +83,15 @@ function applyShowChoice(
 		return;
 	}
 	const existingKiosk = existing['p:kiosk'] as XmlObject | undefined;
+	const restartMs = parseKioskRestartTime(properties.kioskRestartTime);
 	if (
 		properties.showType === 'kiosk' ||
-		(properties.showType === undefined &&
-			existingKiosk !== undefined &&
-			properties.kioskRestartTime !== undefined &&
-			properties.kioskRestartTime > 0)
+		(properties.showType === undefined && existingKiosk !== undefined && restartMs !== undefined)
 	) {
 		const kiosk: XmlObject = {};
-		if (properties.kioskRestartTime !== undefined && properties.kioskRestartTime > 0) {
-			kiosk['@_restart'] = String(properties.kioskRestartTime);
-		} else if (
-			properties.kioskRestartTime === undefined &&
-			existingKiosk?.['@_restart'] !== undefined
-		) {
+		if (restartMs !== undefined) {
+			kiosk['@_restart'] = String(restartMs);
+		} else if (existingKiosk?.['@_restart'] !== undefined) {
 			kiosk['@_restart'] = existingKiosk['@_restart'];
 		}
 		target['p:kiosk'] = kiosk;

@@ -461,7 +461,7 @@ export interface PptxPresentationProperties {
 	penColorOriginal?: string;
 	/** @see penColorOriginal */
 	penColorXml?: XmlObject;
-	/** Kiosk auto-restart interval in milliseconds (from `p:kiosk/@restart`). Only meaningful when showType is "kiosk". */
+	/** Kiosk auto-restart interval as an unsigned 32-bit count of milliseconds, including zero. Only meaningful when showType is "kiosk". */
 	kioskRestartTime?: number;
 	/**
 	 * `p:showPr/p:browse/@showScrollbar` (CT_ShowInfoBrowse §19.2.1.10 /

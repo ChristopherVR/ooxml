@@ -25,12 +25,26 @@ describe('Set Up Slide Show kiosk restart', () => {
 
 	it.each([
 		[{ kioskRestartTime: 90_000 }, 90_000],
+		[{ kioskRestartTime: 0 }, 0],
+		[{ kioskRestartTime: 4_294_967_295 }, 4_294_967_295],
 		[{ showType: 'kiosk', showWithNarration: false }, 45_000],
 	] as const)('round-trips a kiosk edit %j', async (edit, restart) => {
 		const { properties, xml } = await roundTrip(edit, kiosk);
 		expect(properties).toMatchObject({ showType: 'kiosk', kioskRestartTime: restart });
 		expect(xml).toContain(`<p:kiosk restart="${restart}"`);
 	});
+
+	it.each([1.5, -1, 4_294_967_296, Number.NaN])(
+		'keeps the authored timer on an invalid edit %j',
+		async (invalid) => {
+			const { properties, xml } = await roundTrip(
+				{ showType: 'kiosk', kioskRestartTime: invalid },
+				kiosk,
+			);
+			expect(properties?.kioskRestartTime).toBe(45_000);
+			expect(xml).toContain('<p:kiosk restart="45000"');
+		},
+	);
 
 	it('does not switch a presented deck to kiosk when only a timer is supplied', async () => {
 		const { properties, xml } = await roundTrip(

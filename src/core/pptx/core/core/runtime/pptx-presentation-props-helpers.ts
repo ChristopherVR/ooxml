@@ -1,5 +1,6 @@
 import { XmlObject } from '../../types';
 import type { PptxPresentationProperties } from '../../types';
+import { parseKioskRestartTime } from './pptx-kiosk-restart';
 import {
 	readLaserPointerColor,
 	readShowBrowseStatus,
@@ -63,12 +64,9 @@ export function parseShowProperties(
 		props.showType = 'kiosk';
 		// Parse kiosk restart interval (in ms)
 		const kioskNode = showPr['p:kiosk'] as XmlObject;
-		const restartRaw = kioskNode?.['@_restart'];
-		if (restartRaw !== undefined) {
-			const restartMs = Number.parseInt(String(restartRaw), 10);
-			if (Number.isFinite(restartMs) && restartMs > 0) {
-				props.kioskRestartTime = restartMs;
-			}
+		const restartMs = parseKioskRestartTime(kioskNode?.['@_restart']);
+		if (restartMs !== undefined) {
+			props.kioskRestartTime = restartMs;
 		}
 	}
 

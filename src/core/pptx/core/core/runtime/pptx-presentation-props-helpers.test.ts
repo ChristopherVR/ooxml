@@ -160,17 +160,18 @@ describe('parseShowProperties', () => {
 		expect(result.kioskRestartTime).toBeUndefined();
 	});
 
-	it('should ignore zero or negative kioskRestartTime', () => {
-		const result = parseShowProperties({
-			'p:kiosk': { '@_restart': '0' },
-		});
-		expect(result.kioskRestartTime).toBeUndefined();
-
-		const result2 = parseShowProperties({
-			'p:kiosk': { '@_restart': '-1000' },
-		});
-		expect(result2.kioskRestartTime).toBeUndefined();
+	it.each(['0', ' +0 ', '-0', '4294967295'])('reads a schema-valid kiosk interval %j', (raw) => {
+		const props = parseShowProperties({ 'p:kiosk': { '@_restart': raw } });
+		expect(props.kioskRestartTime).toBe(Math.abs(Number(raw)));
 	});
+
+	it.each(['-1000', '45000ms', '1.5', '4E3', '4294967296', ''])(
+		'ignores a malformed kiosk interval %j',
+		(raw) => {
+			const props = parseShowProperties({ 'p:kiosk': { '@_restart': raw } });
+			expect(props.kioskRestartTime).toBeUndefined();
+		},
+	);
 
 	// P1-G1: p:browse/@showScrollbar
 	it('should parse showScrollbar as false from p:browse/@_showScrollbar="0"', () => {
