@@ -306,6 +306,19 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		}
 	});
 
+	it('adds no section properties to a body that has none', async () => {
+		// 4398 (pandoc): any edit wrote a w:sectPr with default page size and margins.
+		const bare = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:document xmlns:w="${W}"><w:body>${paragraph(run('Only paragraph'))}</w:body></w:document>`;
+		const { spliced, full } = await bothWays(await fixture(bare), [typeInto('Only paragraph')]);
+		for (const xml of [spliced['word/document.xml']!, full['word/document.xml']!]) {
+			expect(xml).toContain('Only paragraphX');
+			expect(xml).not.toContain('sectPr');
+		}
+		const wider: Edit = (model) => ({ ...model, page: { ...model.page, width: model.page.width + 96 } });
+		const { full: resized } = await bothWays(await fixture(bare), [wider]);
+		expect(resized['word/document.xml']).toContain('<w:pgSz w:w="13680"');
+	});
+
 	it('takes the full path for an edit inside a block content control', async () => {
 		const withControl = DOCUMENT.replace(
 			'<w:proofErr w:type="spellStart"/>',
