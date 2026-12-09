@@ -178,23 +178,21 @@ describe('where the line gap goes (#382)', () => {
 	});
 
 	it.each([
-		['Calibri', 'Calibri', 1950],
+		['Calibri', 'Calibri', undefined],
 		// A font Word lacks is drawn with Calibri: the stand-in the browser has takes its baseline.
-		['Marianne', 'Calibri', 1950],
-		['Candara', 'Candara', 1950],
-	])(
-		'keeps the Windows descent of %s where the browser reads its hhea metrics (M-104)',
-		(family, face, winAscent) => {
+		['Marianne', 'Calibri', { familyClass: 'swiss' }],
+		// So is one whose font table alternate names that face (M-104: altName Calibri, modern).
+		['Marianne', 'Calibri', { familyClass: 'modern', alternate: 'Calibri' }],
+		['Candara', 'Candara', undefined],
+	] as const)(
+		'keeps the Windows descent of %s (as %s) where the browser reads hhea metrics (M-104)',
+		(family, face, fallback) => {
 			// Chromium on Linux: Calibri's hhea ascender 1536 and descender 512 with a 452 unit gap.
 			mockBrowser({ ...FACES, [face]: { ascent: 1536, descent: 512, line: 2500 } });
 			const measurer = createCanvasMeasurer();
-			const font = {
-				family,
-				sizePx,
-				...(family === face ? {} : { fallback: { familyClass: 'swiss' as const } }),
-			};
+			const font = { family, sizePx, ...(fallback ? { fallback } : {}) };
 			// The Office table keeps four decimals of the em.
-			expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * winAscent) / 2048, 2);
+			expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * 1950) / 2048, 2);
 			expect(measurer.lineHeightOf(font)).toBeCloseTo((sizePx * 2500) / 2048, 3);
 		},
 	);
