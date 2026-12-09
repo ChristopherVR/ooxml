@@ -220,6 +220,38 @@ describe('bookmarks follow their text in the editor', () => {
 	});
 });
 
+/**
+ * A paragraph whose bookmark markers the parser cannot place among its runs (a content control
+ * nested in another, as Word's forms write it): the writer keeps its markers where they are.
+ */
+const sdt = (id: number, content: string) =>
+	`<w:sdt><w:sdtPr><w:id w:val="${id}"/></w:sdtPr><w:sdtContent>${content}</w:sdtContent></w:sdt>`;
+const NESTED = `<w:p>${run('Je ')}${sdt(1, sdt(2, run('nom')))}${run(' sous ')}${start(5, 'Texte2')}${run('champ')}${end(5)}${run(' fin')}</w:p>`;
+
+describe('bookmarks of a paragraph whose markers were not placed', () => {
+	const paragraphXml = async (editor: Awaited<ReturnType<typeof open>>) => {
+		const bytes = await editor.loaded.save(docToModel(editor.state.doc, editor.loaded.model));
+		const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+		return [...xml.matchAll(/<w:p\b[\s\S]*?<\/w:p>/g)].map(([paragraph]) => paragraph);
+	};
+
+	it('are not spread over the paragraph by an edit elsewhere (107)', async () => {
+		const editor = await open(`<w:p>${run('Hello')}</w:p>${NESTED}`);
+		editor.apply((tr) => tr.insertText('X', 6));
+		const [first, nested] = await paragraphXml(editor);
+		expect(first).toContain('HelloX');
+		expect(nested).toBe(NESTED);
+	});
+
+	it('stay around their text when the paragraph itself is edited', async () => {
+		const editor = await open(`<w:p>${run('Hello')}</w:p>${NESTED}`);
+		editor.apply((tr) => tr.insertText('X', 6));
+		const end = editor.state.doc.content.size - 1;
+		editor.apply((tr) => tr.insertText('Z', end));
+		expect((await editor.saved())[1]).toBe('Je nom sous [Texte2champTexte2] finZ');
+	});
+});
+
 describe('the Bookmark commands on a selection', () => {
 	it('adds a bookmark around the selection and saves it there', async () => {
 		const editor = await open(`<w:p>${run('Hello world here')}</w:p>`);
