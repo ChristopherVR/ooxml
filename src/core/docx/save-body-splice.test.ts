@@ -428,14 +428,39 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		}
 	});
 
-	it('takes the full path for an edit inside a block content control', async () => {
+	it('splices an edit inside a block content control that stays as it was', async () => {
+		// Forms (2486: 126 controls, 86) are typed into inside their controls.
+		const control = `<w:sdt><w:sdtPr><w:id w:val="12"/></w:sdtPr><w:sdtContent>${paragraph(run('First in a control'))}<w:sdt><w:sdtPr><w:id w:val="13"/></w:sdtPr><w:sdtContent>${paragraph(run('Nested in a control'))}</w:sdtContent></w:sdt>${paragraph(run('Last in a control'))}</w:sdtContent></w:sdt>`;
+		const withControl = DOCUMENT.replace('<w:proofErr w:type="spellStart"/>', control);
+		for (const text of ['First in a control', 'Nested in a control', 'Last in a control']) {
+			const before = bodySplicing.spliced;
+			const { spliced, full } = await bothWays(await fixture(withControl), [typeInto(text)]);
+			expect(bodySplicing.spliced, text).toBe(before + 1);
+			expect(canonical(spliced['word/document.xml']!), text).toBe(
+				canonical(full['word/document.xml']!),
+			);
+			const xml = spliced['word/document.xml']!;
+			expect(xml.startsWith(withControl.slice(0, withControl.indexOf('<w:sdt>'))), text).toBe(true);
+			expect(xml, text).toContain(`${text}X`);
+		}
+	});
+
+	it('takes the full path when an edit changes the block control itself', async () => {
 		const withControl = DOCUMENT.replace(
 			'<w:proofErr w:type="spellStart"/>',
 			`<w:sdt><w:sdtPr><w:id w:val="12"/></w:sdtPr><w:sdtContent>${paragraph(run('In a control'))}</w:sdtContent></w:sdt>`,
 		);
 		const before = bodySplicing.spliced;
 		const { spliced, full } = await bothWays(await fixture(withControl), [
-			typeInto('In a control'),
+			(model: DocumentModel) => {
+				const index = findBlock(model, 'In a control');
+				const block = paragraphAt(model, index);
+				return withBlock(model, index, {
+					...block,
+					runs: [...block.runs, { text: 'X' }],
+					contentControl: { ...block.contentControl!, tag: 'changed' },
+				});
+			},
 		]);
 		expect(bodySplicing.spliced).toBe(before);
 		expect(spliced['word/document.xml']).toBe(full['word/document.xml']);

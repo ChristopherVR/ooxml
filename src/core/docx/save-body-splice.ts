@@ -17,6 +17,7 @@
 import { deepEqual } from './deep-equal';
 import { equivalentBlocks } from './equivalent-blocks';
 import { pageColorChanged } from './page-background';
+import { flatBlocks } from './parse-content-control';
 import { commentContinuations, continuationKey } from './comment-spans';
 import type { Block, DocumentModel, HeaderFooterContent, HeaderFooterSlots } from './model';
 import type { PackageContext } from './parse';
@@ -68,6 +69,7 @@ export function changedBlocks(
 	const next = commentContinuations(model.blocks);
 	const original = commentContinuations(base.blocks);
 	const changed: number[] = [];
+	const controls = new Set<number>();
 	for (let at = 0; at < model.blocks.length; at++) {
 		const block = model.blocks[at]!;
 		const before = base.blocks[at]!;
@@ -77,14 +79,28 @@ export function changedBlocks(
 			(block.type !== 'paragraph' ||
 				continuationKey(next.get(block.id)) === continuationKey(original.get(block.id)));
 		if (same) continue;
-		if (block.contentControl || before.contentControl || block.outerContentControls)
-			return undefined;
 		// Row and cell controls take fresh ids from every control in the part.
 		if (block.type === 'table' && JSON.stringify([block, before]).includes('"contentControl"'))
 			return undefined;
+		if (block.contentControl || before.contentControl || block.outerContentControls) {
+			// An edit inside a block control that stays as it was rewrites the whole control, which
+			// the writer places by id among its blocks (`placeBlocksById`) as in the full body.
+			if (
+				!block.contentControl ||
+				!deepEqual(block.contentControl, before.contentControl) ||
+				!deepEqual(block.outerContentControls, before.outerContentControls)
+			)
+				return undefined;
+			controls.add(index.blocks[at]!);
+		}
 		changed.push(at);
 	}
-	return changed;
+	if (!controls.size) return changed;
+	const whole = new Set(changed);
+	index.blocks.forEach((child, at) => {
+		if (controls.has(child)) whole.add(at);
+	});
+	return [...whole].sort((a, b) => a - b);
 }
 
 export type SpliceWrite = (
@@ -128,14 +144,9 @@ function sectionBreaksKept(
 	blocks: readonly Block[],
 	ends: ReadonlySet<string>,
 ): boolean {
-	const written: XmlElement[] = [];
-	for (let node = bodyOf(document)?.firstChild; node; node = node.nextSibling)
-		if (
-			node.nodeType === 1 &&
-			(node as XmlElement).namespaceURI === WORD_NS &&
-			['p', 'tbl'].includes((node as XmlElement).localName)
-		)
-			written.push(node as XmlElement);
+	// Through block controls, as the writer reads the body.
+	const body = bodyOf(document);
+	const written = body ? flatBlocks(body).map((entry) => entry.element) : [];
 	if (written.length !== blocks.length) return false;
 	return blocks.every((block, at) => {
 		const element = written[at]!;
