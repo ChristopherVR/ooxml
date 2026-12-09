@@ -80,8 +80,10 @@ in an independent part. As in Word, that section retains the explicit override a
 or rejecting, while subsequent inheriting sections follow it. Unrelated slots keep their links.
 When both effective stories are a single paragraph with one plain HTTP(S) hyperlink, comparison
 tracks changes to its label or destination as a whole field. An unchanged plain text run on either
-side stays outside the revisions. This does not copy other relationships or change the link in
-earlier sections. If the neighbouring text also changes, that inherited override stays as revised.
+side stays outside the revisions. If only the destination changes and a trailing plain run is
+edited, the text edit tracks separately, provided the link label and a leading plain run still match.
+Other neighbouring edits keep the override as revised. This does not copy other relationships or
+change the link in earlier sections.
 If several explicit slots share a plain revised part but used different parts before, the comparison
 makes one independently revisable copy per original story. Slots that shared the same story in both
 inputs stay shared. Conflicting parts that have their own relationships are kept as revised.

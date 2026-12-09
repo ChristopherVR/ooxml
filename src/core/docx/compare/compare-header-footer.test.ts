@@ -394,10 +394,12 @@ async function linkedStoryFixture(
 	second?: Slot,
 	extraRelationship = false,
 	flanks?: readonly [prefix: string, suffix: string],
+	overrideFlanks = flanks,
 ) {
 	const zip = await JSZip.loadAsync(await packageWithStories([first], second ? [second] : [], []));
 	for (const slot of second ? [first, second] : [first]) {
 		const [kind, , id, text] = slot;
+		const nearby = second?.[2] === id ? overrideFlanks : flanks;
 		const path = 'word/' + kind + id + '.xml';
 		const root = kind === 'header' ? 'hdr' : 'ftr';
 		const href = 'https://example.org/ref' + id;
@@ -405,7 +407,7 @@ async function linkedStoryFixture(
 			value ? `<w:r><w:t xml:space="preserve">${value}</w:t></w:r>` : '';
 		zip.file(
 			path,
-			`<w:${root} xmlns:w="${W}" xmlns:r="${R}"><w:p>${plain(flanks?.[0])}<w:hyperlink r:id="rId1" w:history="1"><w:r><w:t>${text}</w:t></w:r></w:hyperlink>${plain(flanks?.[1])}</w:p></w:${root}>`,
+			`<w:${root} xmlns:w="${W}" xmlns:r="${R}"><w:p>${plain(nearby?.[0])}<w:hyperlink r:id="rId1" w:history="1"><w:r><w:t>${text}</w:t></w:r></w:hyperlink>${plain(nearby?.[1])}</w:p></w:${root}>`,
 		);
 		const extra = extraRelationship
 			? `<Relationship Id="rId2" Type="${R}/hyperlink" Target="https://example.org/unrelated" TargetMode="External"/>`
@@ -484,37 +486,97 @@ it.each([
 	},
 );
 
-it('keeps an inherited inline hyperlink override when the adjacent text also changes', async () => {
-	const first = ['header', 'default', 1, 'Reference'] as const;
-	const before = await linkedStoryFixture(first, undefined, false, inlineFlanks);
-	const override = await linkedStoryFixture(
-		first,
-		['header', 'default', 2, 'Updated manual'],
-		false,
-		inlineFlanks,
-	);
-	const source = await JSZip.loadAsync(override);
-	const path = 'word/header2.xml';
-	const xml = (await source.file(path)!.async('string')).replace('Review:', 'Update:');
-	source.file(path, xml);
-	const result = await compareDocuments(
-		before,
-		await source.generateAsync({ type: 'uint8array' }),
-		COMPARE_OPTIONS,
-	);
-	expect(result.notCompared).toContain('headersAndFooters');
-	const actual = await JSZip.loadAsync(result.bytes);
-	expect(await actual.file(path)!.async('string')).toBe(xml);
-});
+it.each([
+	{ kind: 'header', relink: false },
+	{ kind: 'footer', relink: false },
+	{ kind: 'header', relink: true },
+	{ kind: 'footer', relink: true },
+] as const)(
+	'reviews an inherited link retarget and its trailing plain edit: %j',
+	async ({ kind, relink }) => {
+		const first = [kind, 'default', 1, 'Reference'] as const;
+		const linked = await linkedStoryFixture(first, undefined, false, inlineFlanks);
+		const explicit = await linkedStoryFixture(
+			first,
+			[kind, 'default', 2, 'Reference'],
+			false,
+			inlineFlanks,
+			[inlineFlanks[0], ' (external reference)'],
+		);
+		const [before, after] = relink ? [explicit, linked] : [linked, explicit];
+		const result = await compareDocuments(before, after, COMPARE_OPTIONS);
+		expect(result.notCompared).not.toContain('headersAndFooters');
+		expect(result.summary).toMatchObject({ insertions: 2, deletions: 2 });
+
+		const loaded = await loadDocx(result.bytes);
+		const slots = kind === 'header' ? 'headers' : 'footers';
+		const paragraph = loaded.model.sections?.[1]?.[slots]?.default?.blocks[0];
+		if (paragraph?.type !== 'paragraph') throw new Error('Expected a compared story paragraph');
+		expect(
+			paragraph.runs
+				.filter((run) => /^(internal|external)$/u.test(run.text))
+				.map((run) => [run.text, run.revision?.kind]),
+		).toEqual([
+			[relink ? 'external' : 'internal', 'delete'],
+			[relink ? 'internal' : 'external', 'insert'],
+		]);
+		for (const [resolve, takeOverride] of [
+			[acceptAllRevisions, !relink],
+			[rejectAllRevisions, relink],
+		] as const) {
+			const reviewed = await loadDocx(await loaded.save(resolve(loaded.model)));
+			const [firstSection, secondSection, thirdSection] = reviewed.model.sections ?? [];
+			const firstParagraph = firstSection?.[slots]?.default?.blocks[0];
+			const selected = secondSection?.[slots]?.default?.blocks[0];
+			if (firstParagraph?.type !== 'paragraph' || selected?.type !== 'paragraph')
+				throw new Error('Expected stories retained in first and second sections');
+			const word = takeOverride ? 'external' : 'internal';
+			expect(selected.runs.map((run) => run.text).join('')).toBe(
+				'Review: Reference (' + word + ' reference)',
+			);
+			const link = selected.runs.find((run) => run.text === 'Reference');
+			expect(link?.link?.href ?? (link?.field && fieldHyperlink(link.field.instr)?.href)).toBe(
+				'https://example.org/ref' + (takeOverride ? 2 : 1),
+			);
+			expect(firstParagraph.runs.find((run) => run.link)?.link?.href).toBe(
+				'https://example.org/ref1',
+			);
+			expect(thirdSection?.[slots]?.default).toBeUndefined();
+			expect(listRevisions(reviewed.model)).toEqual([]);
+		}
+	},
+);
+
+it.each([
+	{ label: 'Updated manual', leading: 'Review: ', trailing: ' (external reference)' },
+	{ label: 'Reference', leading: 'Updated review: ', trailing: ' (external reference)' },
+	{ label: 'Reference', leading: 'Review: ', trailing: '' },
+])(
+	'keeps an inherited link override with a less certain text match as revised: %j',
+	async ({ label, leading, trailing }) => {
+		const first = ['header', 'default', 1, 'Reference'] as const;
+		const before = await linkedStoryFixture(first, undefined, false, inlineFlanks);
+		const revised = await linkedStoryFixture(
+			first,
+			['header', 'default', 2, label],
+			false,
+			inlineFlanks,
+			[leading, trailing],
+		);
+		const result = await compareDocuments(before, revised, COMPARE_OPTIONS);
+		expect(result.notCompared).toContain('headersAndFooters');
+		const source = await JSZip.loadAsync(revised);
+		const expected = await source.file('word/header2.xml')?.async('string');
+		const actual = await JSZip.loadAsync(result.bytes);
+		expect(expected).toBeDefined();
+		expect(await actual.file('word/header2.xml')?.async('string')).toBe(expected);
+	},
+);
 
 it('keeps an inherited hyperlink override with extra relationships as revised', async () => {
 	const first = ['header', 'default', 1, 'Reference'] as const;
 	const before = await linkedStoryFixture(first);
-	const revised = await linkedStoryFixture(
-		first,
-		['header', 'default', 2, 'Updated manual'],
-		true,
-	);
+	const revised = await linkedStoryFixture(first, ['header', 'default', 2, 'Updated manual'], true);
 	const result = await compareDocuments(before, revised, COMPARE_OPTIONS);
 	expect(result.notCompared).toContain('headersAndFooters');
 	const actual = await JSZip.loadAsync(result.bytes);

@@ -1,6 +1,11 @@
 import type { Block, HeaderFooterContent, HeaderFooterSlots, SectionProperties } from '../model';
 import type { CompareContext } from './context';
-import { trackedLinkField, type SimpleHeaderFooterLinks } from './header-footer-links';
+import {
+	canCompareLinkNeighbours,
+	comparedLinkSuffix,
+	trackedLinkField,
+	type SimpleHeaderFooterLinks,
+} from './header-footer-links';
 import { compareStory } from './story';
 import { compareStoryTextBoxes } from './text-boxes';
 import { isAtomicRun } from './tokens';
@@ -144,13 +149,7 @@ export function compareHeadersAndFooters(
 	const linkPair = (a: HeaderFooterContent, b: HeaderFooterContent) => {
 		const before = a.partName ? links.original.get(a.partName) : undefined;
 		const after = b.partName ? links.revised.get(b.partName) : undefined;
-		if (
-			before &&
-			after &&
-			before.prefix?.text === after.prefix?.text &&
-			before.suffix?.text === after.suffix?.text
-		)
-			return [before, after] as const;
+		if (before && after && canCompareLinkNeighbours(before, after)) return [before, after] as const;
 		return undefined;
 	};
 	const compareLink = ([before, after]: NonNullable<ReturnType<typeof linkPair>>): Block[] => {
@@ -159,7 +158,7 @@ export function compareHeadersAndFooters(
 		if (oldLink.text === newLink.text && oldLink.link?.href === newLink.link?.href) {
 			return compareStory([original], [revised], context);
 		}
-		// Replace the complete hyperlink, keeping unchanged neighbouring runs outside the revisions.
+		// Replace the complete hyperlink separately from any admitted plain text change.
 		const previous = context.importRun(oldLink)!;
 		const formatRevision = context.paragraphFormat(original, revised);
 		return [
@@ -169,7 +168,7 @@ export function compareHeadersAndFooters(
 					...(prefix ? [prefix] : []),
 					...trackedLinkField(previous, context.revision('delete')),
 					...trackedLinkField(newLink, context.revision('insert')),
-					...(suffix ? [suffix] : []),
+					...comparedLinkSuffix(before.suffix, suffix, context),
 				],
 				...(formatRevision && { formatRevision }),
 			},

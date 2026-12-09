@@ -3,6 +3,8 @@ import { openZip } from '../../opc/zip-limits';
 import { isWordNavigableHref } from '../hyperlink';
 import type { DocumentModel, HeaderFooterContent, Paragraph, Revision, TextRun } from '../model';
 import { elements, getR, named, parseReadOnly, REL_NS, WORD_NS, type XmlElement } from '../xml';
+import type { CompareContext } from './context';
+import { compareStory } from './story';
 
 function isLiteralWebLink(href: unknown): href is string {
 	return isWordNavigableHref(href) && /^https?:\/\/.+/i.test(href) && !/["\\\s]/u.test(href);
@@ -28,6 +30,41 @@ interface SimpleHeaderFooterLink {
 	index: number;
 	prefix: TextRun | undefined;
 	suffix: TextRun | undefined;
+}
+
+/**
+ * Word compares a retargeted link with its unchanged label as a whole field, separate from an
+ * independently edited trailing plain run. Keep more ambiguous changes on the preserved path.
+ */
+export function canCompareLinkNeighbours(
+	before: SimpleHeaderFooterLink,
+	after: SimpleHeaderFooterLink,
+): boolean {
+	if (before.prefix?.text !== after.prefix?.text) return false;
+	if (before.suffix?.text === after.suffix?.text) return true;
+	return (
+		Boolean(before.prefix?.text && before.suffix?.text && after.suffix?.text) &&
+		before.run.text === after.run.text &&
+		before.run.link?.href !== after.run.link?.href
+	);
+}
+
+export function comparedLinkSuffix(
+	before: TextRun | undefined,
+	after: TextRun | undefined,
+	context: CompareContext,
+): TextRun[] {
+	if (!after) return [];
+	if (!before || before.text === after.text) return [after];
+	// Diff the plain words alone so that no unchanged punctuation or text joins the link's field.
+	const id = context.blockId();
+	const [paragraph] = compareStory(
+		[{ type: 'paragraph', id, runs: [before] }],
+		[{ type: 'paragraph', id, runs: [after] }],
+		context,
+	);
+	if (paragraph?.type !== 'paragraph') throw new Error('Expected a compared plain suffix.');
+	return paragraph.runs;
 }
 
 function singleLinkParagraph(story: HeaderFooterContent): SimpleHeaderFooterLink | undefined {
