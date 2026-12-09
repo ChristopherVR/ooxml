@@ -142,6 +142,7 @@ export interface DocumentPartsResult extends CompatibilitySettings {
 	footnotes?: Note[];
 	footnoteSeparators?: import('./model').DocumentModel['footnoteSeparators'];
 	endnotes?: Note[];
+	endnoteSeparators?: import('./model').DocumentModel['endnoteSeparators'];
 	kinsoku?: KinsokuSettings;
 	characterSpacingControl?: PunctuationCompression;
 	footnoteNumFmt?: StNumberFormat;
@@ -242,9 +243,15 @@ export async function parseDocumentParts(
 		footnotesXml && footnotesParse
 			? parseFootnoteSeparators(footnotesXml, footnotesParse)
 			: undefined;
-	const endnotes = endnotesXml
-		? parseNotesPart(endnotesXml, 'endnote', await notesParser(endnotesPath))
-		: undefined;
+	const endnotesParse = endnotesXml ? await notesParser(endnotesPath) : undefined;
+	const endnotes =
+		endnotesXml && endnotesParse
+			? parseNotesPart(endnotesXml, 'endnote', endnotesParse)
+			: undefined;
+	const endnoteSeparators =
+		endnotesXml && endnotesParse
+			? parseFootnoteSeparators(endnotesXml, endnotesParse, 'endnote')
+			: undefined;
 
 	if (sections.some((section) => section.columns.count > 1))
 		warnings.push(
@@ -294,6 +301,7 @@ export async function parseDocumentParts(
 		...(footnotes ? { footnotes } : {}),
 		...(footnoteSeparators ? { footnoteSeparators } : {}),
 		...(endnotes ? { endnotes } : {}),
+		...(endnoteSeparators?.separator ? { endnoteSeparators } : {}),
 		...(settings.footnoteNumFmt ? { footnoteNumFmt: settings.footnoteNumFmt } : {}),
 		...(settings.endnoteNumFmt ? { endnoteNumFmt: settings.endnoteNumFmt } : {}),
 		...(settings.endnotePosition ? { endnotePosition: settings.endnotePosition } : {}),

@@ -335,6 +335,7 @@ export async function readPackage(
 	if (parts.footnotes) model.footnotes = parts.footnotes;
 	if (parts.footnoteSeparators) model.footnoteSeparators = parts.footnoteSeparators;
 	if (parts.endnotes) model.endnotes = parts.endnotes;
+	if (parts.endnoteSeparators) model.endnoteSeparators = parts.endnoteSeparators;
 	if (parts.footnoteNumFmt) model.footnoteNumFmt = parts.footnoteNumFmt;
 	if (parts.endnoteNumFmt) model.endnoteNumFmt = parts.endnoteNumFmt;
 	if (parts.endnotePosition) model.endnotePosition = parts.endnotePosition;

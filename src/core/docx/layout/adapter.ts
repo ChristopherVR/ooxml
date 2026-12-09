@@ -1211,7 +1211,29 @@ export function adaptDocumentModel(
 	}
 
 	const endnotes = endnoteGroups(visibleModel, noteLabel, adaptNoteBlock);
-	const blocks = [...model.blocks.map(adaptBlock), ...endnotes.flatMap((group) => group.blocks)];
+	// Word sets the endnote separator story (a short rule, in its own paragraph) above the
+	// endnotes wherever they start (M-93: the separator does not fit under the last table of the
+	// section, so the endnotes start the next page).
+	let endnoteSeparatorUses = 0;
+	const endnoteSeparatorBlocks = (): LayoutBlock[] => {
+		const story = model.endnoteSeparators?.separator;
+		if (!story) return [];
+		const use = endnoteSeparatorUses++;
+		return story.blocks
+			.filter((block): block is Paragraph => block.type === 'paragraph')
+			.map((paragraph) => {
+				const adapted = adaptParagraph(paragraph);
+				if (use) adapted.id = `${adapted.id}-${use}`;
+				// The rule goes with the first endnote, never alone at a page bottom.
+				adapted.keepNext = true;
+				return adapted;
+			});
+	};
+	const blocks = [
+		...model.blocks.map(adaptBlock),
+		...(endnotes.length ? endnoteSeparatorBlocks() : []),
+		...endnotes.flatMap((group) => group.blocks),
+	];
 	const hiddenDropped = joinHiddenMarkParagraphs(model.blocks, blocks);
 	groupParagraphBorders(blocks, betweenBorders, hiddenDropped);
 	const folded = foldDropCaps(model.blocks, blocks);
@@ -1297,7 +1319,10 @@ export function adaptDocumentModel(
 			const own = endnotes.filter((group) => where.get(group.id) === index);
 			carried = [...carried, ...own.flatMap((group) => group.blocks)];
 			if (section.noEndnote && index + 1 < sections.length) continue;
-			endnotesBySection.set(index, carried);
+			endnotesBySection.set(
+				index,
+				carried.length ? [...endnoteSeparatorBlocks(), ...carried] : carried,
+			);
 			carried = [];
 		}
 	}

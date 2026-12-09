@@ -29,10 +29,12 @@ export function parseNotesPart(
 export function parseFootnoteSeparators(
 	xml: string,
 	parseBlocks: (container: XmlElement, idPrefix: string) => Block[],
+	kind: 'footnote' | 'endnote' = 'footnote',
 ): { separator?: Note; continuationSeparator?: Note } {
 	const root = parseXml(xml).documentElement;
 	const result: { separator?: Note; continuationSeparator?: Note } = {};
-	for (const element of children(root, 'footnote')) {
+	const prefix = kind === 'footnote' ? 'fn' : 'en';
+	for (const element of children(root, kind)) {
 		const type = getW(element, 'type');
 		if (type !== 'separator' && type !== 'continuationSeparator') continue;
 		// Split mixed-content runs so the rule retains its position among surrounding text.
@@ -51,7 +53,10 @@ export function parseFootnoteSeparators(
 			}
 			run.parentNode!.removeChild(run);
 		}
-		result[type] = { id: getW(element, 'id') ?? type, blocks: parseBlocks(element, `fn-${type}-`) };
+		result[type] = {
+			id: getW(element, 'id') ?? type,
+			blocks: parseBlocks(element, `${prefix}-${type}-`),
+		};
 	}
 	return result;
 }
