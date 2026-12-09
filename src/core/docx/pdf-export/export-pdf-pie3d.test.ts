@@ -86,8 +86,9 @@ it('prints a shallow styled 3-D pie in its authored plot with independent label 
 	expect(raised.face.x1 - raised.face.x0).toBeLessThan(manual.face.x1 - manual.face.x0);
 	const wall = manual.page.paths?.find(({ fill }) => fill === '#6262a3');
 	expect(wall).toBeDefined();
-	expect(wall!.y1 - manual.face.y1).toBeGreaterThan(2);
-	expect(wall!.y1 - manual.face.y1).toBeLessThan(12);
+	// Word 16 draws this wall 14.8 pt tall (0.242 of the drawn radius times cos rotX, issue #884).
+	expect(wall!.y1 - manual.face.y1).toBeGreaterThan(11);
+	expect(wall!.y1 - manual.face.y1).toBeLessThan(17);
 	expect(
 		manual.page.paths?.filter(({ fill, stroke }) => !fill && stroke === '#000000'),
 	).toHaveLength(2);

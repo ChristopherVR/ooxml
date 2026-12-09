@@ -66,6 +66,24 @@ describe('manual plot layout', () => {
 		expect(svg).toContain('250,90');
 		expect(svg).not.toEqual(render(''));
 	});
+	it('fits flat and 3-D pies to an inner plot rectangle', () => {
+		const pie = (layout: string, view = '') =>
+			renderChartSpaceSvg(
+				parseChartSpace(
+					xml(layout)
+						.replace('<c:plotArea>', `${view}<c:plotArea>`)
+						.replace(/lineChart>/g, view ? 'pie3DChart>' : 'pieChart>'),
+				).chartSpace,
+				{ width: 400, height: 300 },
+			);
+		// The inner rectangle is x 100 to 300, y 60 to 210: the flat pie's top is at its centre.
+		expect(pie(manual('inner'))).toMatch(/M200,135 L200,60 /);
+		expect(pie(manual('inner'))).not.toEqual(pie(''));
+		const tilted = pie(manual('inner'), '<c:view3D><c:rotX val="30"/></c:view3D>');
+		const top = /M(200),([\d.]+) L200,([\d.]+) /.exec(tilted);
+		// A 30 degree disc 0.975 of the width-limited 200 px box: rx 97.5, ry 48.75.
+		expect(Number(top?.[2]) - Number(top?.[3])).toBeCloseTo(48.75, 1);
+	});
 	it('insets outer layouts for axis bands while retaining explicit inner bounds', () => {
 		const auto = { x: 30, y: 10, width: 300, height: 250 };
 		const bands = { left: 20, top: 5, right: 10, bottom: 25 };

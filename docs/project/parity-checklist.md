@@ -131,6 +131,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       wireframe and 2-D `surfaceChart` contour (`chart-3d-surface.ts`), and projected 3-D data
       labels (`chart-3d-labels.ts`; `chart-3d-detail.test.ts`) are implemented. Still open:
       pixel-level measurement against Office renders.
+- [x] **P1** `pie3D` and flat pies honour the plot area's manual layout; a 3-D pie's size, side wall
+      and dragged best-fit labels (outside, with bent leaders) follow Word 16 within 2 pt for the
+      three charts of #884 (`chart-3d-pie.ts`, `export-pdf-pie3d-word-extents.test.ts`). Approximate:
+      the wall (0.242 of the radius times cos `rotX`, `depthPercent` ignored as Word does), the
+      automatic plot (11 pt in from the chart, 86.5% x 85% of that with data labels) and the
+      label offset were fitted to Word renders of one 463.5 x 126.75 pt chart with 8 pt labels, at
+      `rotX` 5 to 60 and explosion 0 to 50%; Excel and Visio share the painter unmeasured, and
+      PowerPoint's on-slide 3-D pie keeps its own renderer. Open: Word's choice between inside
+      and outside for an undragged best-fit label, which stays inside unless the slice is small.
 - [x] **P1** Pareto charts draw in the shared painter (bars in descending order, the cumulative
       line on a 0 to 100% secondary axis; `chart/pareto.ts`, `chart/ex/create-family.test.ts`), and
       Word, Excel and PowerPoint insert pareto charts as Office writes them (an owned `paretoLine`

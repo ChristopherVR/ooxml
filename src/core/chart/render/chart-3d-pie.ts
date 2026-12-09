@@ -1,5 +1,5 @@
 // A 3-D pie: the disc seen at elevation `rotX` is an ellipse (minor / major = sin rotX), thickened
-// by an extrusion whose height follows `depthPercent` and the tilt. Slices start at twelve
+// by a side wall whose height follows the radius and the tilt. Slices start at twelve
 // o'clock (plus `firstSliceAngle`) and run clockwise like the flat pie. Exploded slices shift
 // outward along their bisector, expose their radial cut walls and are depth-sorted back-to-front.
 import { applyLabelManualLayout, hasManualLayoutFields } from '../manual-layout';
@@ -10,13 +10,13 @@ import { strokeAttributes } from './chart-svg-analysis';
 import { chartAreaRect } from './chart-svg-appearance';
 import { chartPlotRect } from './chart-svg-plot-layout';
 import type { ChartSvgOptions } from './chart-svg-text-metrics';
-import { draw, hasOutsideLabels, measure } from './chart-svg-labels';
+import { draw, measure } from './chart-svg-labels';
 import { n, type Rect } from './chart-svg-util';
 import type { ChartSeriesView, ChartViewModel } from './chart-view';
 import { pieSliceExplosions } from './pie-slice-explosion';
 
 const STEP = Math.PI / 45;
-const LABEL_GAP = 4;
+const OUTSIDE_LABEL_GAP = chartPointsToPixels(1.75);
 const WORD_LEADER_TEXT_GAP = chartPointsToPixels(1.6);
 const WORD_LEADER_TAIL = chartPointsToPixels(4.5);
 
@@ -30,49 +30,33 @@ export interface Chart3DPieGeometry {
 	thickness: number;
 }
 
-/** The pie ellipse and thickness that fit `area` for a tilt and depth. */
-export function chart3DPieGeometry(area: Rect, view: Chart3DViewInput): Chart3DPieGeometry {
-	const tilt = resolveChart3DProjection('pie3D', view).rotXDeg;
-	const sin = Math.min(1, Math.max(0.08, Math.sin((Math.abs(tilt) * Math.PI) / 180)));
-	const cos = Math.cos((Math.min(90, Math.abs(tilt)) * Math.PI) / 180);
-	const depth = Math.min(2000, Math.max(20, view.depthPercent ?? 100)) / 100;
-	const rx0 = Math.max(1, Math.min(area.w / 2, area.h / 2 / sin) - 4);
-	const thickness = rx0 * 0.35 * cos * depth;
-	const rx = Math.min(rx0, Math.max(1, (area.h - thickness) / 2 / sin));
-	const ry = rx * sin;
-	const thick = Math.min(thickness, Math.max(0, area.h - ry * 2));
-	return {
-		cx: area.x + area.w / 2,
-		cy: area.y + (area.h - thick) / 2 + ry,
-		rx,
-		ry,
-		thickness: thick,
-	};
-}
+// Measured from Word 16 PDFs of one 2-slice pie at rotX 5 to 60, explosion 0 to 50% and
+// depthPercent 50 to 200 (issue #884): the side wall is 0.242 of the drawn radius times
+// cos rotX whatever the depth, the exploded pie's box fills 97.5% of the plot, and the automatic
+// plot sits 11 pt inside the chart (the painter's area is already 6 pt in) and shrinks to
+// 86.5% x 85% around the centre when the series shows data labels.
+const WALL = 0.242;
+const FILL = 0.975;
+const AUTO_INSET = chartPointsToPixels(5);
+const LABEL_FIT_W = 0.865;
+const LABEL_FIT_H = 0.85;
 
-/** Word fits a shallow pie into the authored plot box, or reserves space around an automatic plot. */
-function wordPieGeometry(
+/**
+ * The drawn pie ellipse and wall that fit `area` for a tilt and the largest slice explosion
+ * (a fraction of the radius). The unexploded body is centred in `area`.
+ */
+export function chart3DPieGeometry(
 	area: Rect,
 	view: Chart3DViewInput,
-	manual: boolean,
-	hasLabels: boolean,
+	explosion = 0,
 ): Chart3DPieGeometry {
 	const tilt =
 		(Math.min(90, Math.abs(resolveChart3DProjection('pie3D', view).rotXDeg)) * Math.PI) / 180;
-	const cos = Math.cos(tilt);
-	// The automatic plot's effective ellipse is slightly taller than the orthographic
-	// disc. Retain the authored plot's sizing; its rectangle already frames the pie.
-	const sin = Math.min(1, Math.max(0.08, Math.sin(tilt) + (manual ? 0 : 0.042 * cos)));
-	const depth = Math.min(2000, Math.max(20, view.depthPercent ?? 100)) / 100;
-	// At 15° and 30° Word leaves a narrow, tilt-dependent visible rim, not a third of the radius.
-	const wall = 0.13 * cos * depth;
-	// Word's automatic layout leaves room around the pie, then reserves a label band on
-	// both axes even for best-fit labels that eventually end up over their slices.
-	const labelFit = hasLabels && !manual ? 0.86 : 1;
-	const width = (manual ? area.w : area.w * 0.96 - 15) * labelFit;
-	const height = (manual ? area.h : area.h - 11) * labelFit;
-	const rx = Math.max(1, Math.min(width / 2, height / (2 * sin + wall)));
-	const thickness = Math.min(rx * wall, Math.max(0, height - rx * sin * 2));
+	const sin = Math.min(1, Math.max(0.08, Math.sin(tilt)));
+	const wall = WALL * Math.cos(tilt);
+	const grow = 1 + Math.max(0, explosion);
+	const rx = Math.max(1, FILL * Math.min(area.w / 2 / grow, area.h / (grow * 2 * sin + wall)));
+	const thickness = rx * wall;
 	return {
 		cx: area.x + area.w / 2,
 		cy: area.y + (area.h - thickness) / 2,
@@ -80,6 +64,13 @@ function wordPieGeometry(
 		ry: rx * sin,
 		thickness,
 	};
+}
+
+/** Word's automatic plot: inset from the chart, then shrunk around its centre for labels. */
+function automaticPieArea(area: Rect, hasLabels: boolean): Rect {
+	const w = Math.max(1, area.w - AUTO_INSET * 2) * (hasLabels ? LABEL_FIT_W : 1);
+	const h = Math.max(1, area.h - AUTO_INSET * 2) * (hasLabels ? LABEL_FIT_H : 1);
+	return { x: area.x + (area.w - w) / 2, y: area.y + (area.h - h) / 2, w, h };
 }
 
 const pt = (cx: number, cy: number, rx: number, ry: number, a: number, dy: number): string =>
@@ -138,8 +129,7 @@ function drawPie3DLabels(
 	model: ChartViewModel,
 	series: ChartSeriesView,
 	slices: readonly PieSlice3D[],
-	rx: number,
-	ry: number,
+	{ rx, ry, thickness }: Chart3DPieGeometry,
 	out: string[],
 	options: ChartSvgOptions,
 ): void {
@@ -151,10 +141,10 @@ function drawPie3DLabels(
 		const ux = Math.cos(slice.mid);
 		const uy = Math.sin(slice.mid);
 		const position = label.position ?? 'bestFit';
+		// A dragged best-fit label (one with a manual layout) is placed outside with a leader.
+		const moved = hasManualLayoutFields(label.layout);
 		const outside =
-			position === 'outEnd' ||
-			(position === 'bestFit' &&
-				((options.wordPieLayout && hasManualLayoutFields(label.layout)) || slice.sweep < 0.35));
+			position === 'outEnd' || (position === 'bestFit' && (moved || slice.sweep < 0.35));
 		let lx: number;
 		let ly: number;
 		if (position === 'ctr') {
@@ -164,11 +154,17 @@ function drawPie3DLabels(
 			lx = slice.scx + rx * 0.78 * ux;
 			ly = slice.scy + ry * 0.78 * uy;
 		} else if (outside) {
+			// Word anchors an outside label on the rim, at the foot of the side wall for the front
+			// slices, and sets it off along the radius as it runs on the tilted disc (issue #884).
 			const rimX = slice.scx + rx * ux;
-			const rimY = slice.scy + ry * uy;
-			lx = rimX + (LABEL_GAP + m.w / 2) * ux;
-			ly = rimY + (LABEL_GAP + m.h / 2) * uy;
-			if (label.showLeaderLines !== false) {
+			const rimY = slice.scy + ry * uy + (uy > 0 ? thickness : 0);
+			const dx = ux;
+			const dy = uy * (ry / rx);
+			const length = Math.hypot(dx, dy) || 1;
+			const reach = (Math.abs(dx) * m.w + Math.abs(dy) * m.h) / 2 / length + OUTSIDE_LABEL_GAP;
+			lx = rimX + (dx / length) * reach;
+			ly = rimY + (dy / length) * reach;
+			if (label.showLeaderLines !== false && (moved || !options.wordPieLayout)) {
 				const auto = { x: lx, y: ly };
 				const placed = model.frameSize
 					? applyLabelManualLayout(label.layout, model.frameSize, auto)
@@ -177,11 +173,17 @@ function drawPie3DLabels(
 				const side = placed.x >= rimX ? 1 : -1;
 				const edgeX = placed.x - side * (m.w / 2 + WORD_LEADER_TEXT_GAP);
 				const run = side * (edgeX - rimX);
-				if (options.wordPieLayout && m.lines.length === 1 && run > 0) {
-					// A sideways single-line Word label has a short horizontal tail at the glyph
-					// baseline. Stop outside the measured text instead of crossing to its centre.
+				if (options.wordPieLayout && run > 0) {
+					// A sideways Word label has a short horizontal tail at the baseline of the line
+					// nearest its anchor. Stop outside the measured text instead of crossing to its centre.
+					const lineStep = m.h / m.lines.length;
+					const firstBaseline = placed.y - m.h / 2 + m.baseline;
+					const line = Math.min(
+						m.lines.length - 1,
+						Math.max(0, Math.round((rimY - firstBaseline) / lineStep)),
+					);
+					const baselineY = firstBaseline + line * lineStep;
 					const elbowX = edgeX - side * Math.min(WORD_LEADER_TAIL, run / 2);
-					const baselineY = placed.y - m.h / 2 + m.baseline;
 					out.push(
 						`<path d="M${n(rimX)},${n(rimY)} L${n(elbowX)},${n(baselineY)} L${n(edgeX)},${n(baselineY)}" fill="none" ${stroke} data-chart-part="leaderLine"/>`,
 					);
@@ -212,36 +214,11 @@ export function chart3DPieSvg(
 	const total = series.values.reduce<number>((sum, v) => sum + (v !== null && v > 0 ? v : 0), 0);
 	if (total <= 0) return background;
 	const manual = hasManualLayoutFields(model.plotLayout) && model.frameSize !== undefined;
-	const margin =
-		!manual && !options.wordPieLayout && hasOutsideLabels(model)
-			? Math.min(plot.w, plot.h) * 0.12
-			: 0;
-	const fitArea: Rect =
-		margin > 0
-			? {
-					x: plot.x + margin,
-					y: plot.y + margin,
-					w: Math.max(1, plot.w - margin * 2),
-					h: Math.max(1, plot.h - margin * 2),
-				}
-			: plot;
-	const baseGeom = options.wordPieLayout
-		? wordPieGeometry(
-				fitArea,
-				view,
-				manual,
-				series.labels?.some((label, i) => !!label && (series.values[i] ?? 0) > 0) ?? false,
-			)
-		: chart3DPieGeometry(fitArea, view);
+	const hasLabels =
+		series.labels?.some((label, i) => !!label && (series.values[i] ?? 0) > 0) ?? false;
+	const fitArea = manual ? plot : automaticPieArea(plot, hasLabels);
 	const { fractions: explosions, maximum: maxExplosion } = pieSliceExplosions(series);
-	const scale = 1 / (1 + maxExplosion);
-	const g: Chart3DPieGeometry = {
-		cx: baseGeom.cx,
-		cy: baseGeom.cy,
-		rx: baseGeom.rx * scale,
-		ry: baseGeom.ry * scale,
-		thickness: baseGeom.thickness * scale,
-	};
+	const g = chart3DPieGeometry(fitArea, view, maxExplosion);
 	const slices: PieSlice3D[] = [];
 	// A Word pie's view azimuth rotates the top faces, side walls and label anchors together.
 	const azimuth = options.wordPieLayout ? (view.rotY ?? 0) % 360 : 0;
@@ -315,6 +292,6 @@ export function chart3DPieSvg(
 		for (const s of slices) out.push(...s.walls);
 		for (const s of slices) out.push(s.top);
 	}
-	drawPie3DLabels(model, series, slices, g.rx, g.ry, out, options);
+	drawPie3DLabels(model, series, slices, g, out, options);
 	return out.join('');
 }

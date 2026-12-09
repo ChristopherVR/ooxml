@@ -10,6 +10,7 @@ import { hasOutsideLabels, pointLabels, type PointMark } from './chart-svg-label
 import { strokeAttributes } from './chart-svg-analysis';
 import { POWERPOINT_PRINT_CHART_INSET } from './chart-svg-powerpoint-print';
 import { pieSliceExplosions } from './pie-slice-explosion';
+import { chartPlotRect } from './chart-svg-plot-layout';
 import type { ChartSvgOptions } from './chart-svg-text-metrics';
 
 const MAX_RADAR_SPOKES = 360;
@@ -47,17 +48,20 @@ function slicePath(
 /** Pie (first series) and doughnut (one ring per series) charts. */
 export function pieSvg(model: ChartViewModel, area: Rect, options: ChartSvgOptions = {}): string {
 	const powerpointPrint = !!options.powerpointPrint;
-	const out: string[] = [chartAreaRect(model, 'plotArea', area)];
-	const cx = area.x + area.w / 2;
-	const cy = area.y + area.h / 2;
-	// Labels outside the pie (`outEnd`, `bestFit`) need a margin around it.
-	const margin = hasOutsideLabels(model) ? Math.min(area.w, area.h) * 0.12 : 0;
-	const inset = powerpointPrint ? POWERPOINT_PRINT_CHART_INSET - CHART_INSET_PX : 4;
+	// An authored inner plot rectangle frames the pie itself, as it does the cartesian plots.
+	const plot = chartPlotRect(model, area, area, model.frameSize);
+	const manual = plot !== area;
+	const out: string[] = [chartAreaRect(model, 'plotArea', plot)];
+	const cx = plot.x + plot.w / 2;
+	const cy = plot.y + plot.h / 2;
+	// Labels outside the pie (`outEnd`, `bestFit`) need a margin around an automatic plot.
+	const margin = !manual && hasOutsideLabels(model) ? Math.min(plot.w, plot.h) * 0.12 : 0;
+	const inset = manual ? 0 : powerpointPrint ? POWERPOINT_PRINT_CHART_INSET - CHART_INSET_PX : 4;
 	const slices: SliceMark[] = [];
 	const rings = model.type === 'doughnut' ? model.series : model.series.slice(0, 1);
 	const explosions = rings.map(pieSliceExplosions);
 	const maximum = explosions.reduce((max, ring) => Math.max(max, ring.maximum), 0);
-	const radius = Math.max(1, Math.min(area.w, area.h) / 2 - inset - margin) / (1 + maximum);
+	const radius = Math.max(1, Math.min(plot.w, plot.h) / 2 - inset - margin) / (1 + maximum);
 	const hole =
 		model.type === 'doughnut'
 			? (radius * Math.min(90, Math.max(1, model.holeSize ?? 50))) / 100
