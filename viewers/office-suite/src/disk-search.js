@@ -8,6 +8,7 @@ import {
 	entries,
 	readEntry,
 	locationRecords,
+	replaceFolderConnection,
 } from './disk-access.js';
 const officeKind = (name) => /\.(docx|xlsx|pptx|vsdx)$/i.exec(name)?.[1].toLowerCase();
 export function mountDiskSearch({ store, open, refresh }) {
@@ -30,23 +31,35 @@ export function mountDiskSearch({ store, open, refresh }) {
 	}
 	async function connect(replaceId) {
 		showFolderError();
+		let folder;
 		try {
-			const folder = await chooseFolder();
-			if (!folder) return;
-			if (typeof replaceId === 'string' && replaceId !== folder.id) {
-				await locationRecords('folders', 'delete', replaceId);
-				forgetSnapshot(replaceId);
-				folders = folders.filter((f) => f.id !== replaceId);
-			}
-			if (folder.type !== 'snapshot') await locationRecords('folders', 'put', folder);
-			folders = folders.filter((f) => f.id !== folder.id);
-			folders.push(folder);
-			renderStorage();
-			search(lastFilter);
+			folder = await chooseFolder();
 		} catch (error) {
 			if (error?.name !== 'AbortError')
 				showFolderError('Could not connect the folder. Choose it again and allow access.');
+			return;
 		}
+		if (!folder) return;
+		const previous =
+			typeof replaceId === 'string' && replaceId !== folder.id ? replaceId : undefined;
+		try {
+			if (previous) await replaceFolderConnection(previous, folder);
+			else if (folder.type !== 'snapshot') await locationRecords('folders', 'put', folder);
+		} catch (error) {
+			if (folder.type === 'snapshot') forgetSnapshot(folder.id);
+			if (error?.name !== 'AbortError')
+				showFolderError(
+					previous
+						? 'Could not save the folder connection. Your previous connection is unchanged. Try reconnecting again.'
+						: 'Could not save the folder connection. Try connecting again.',
+				);
+			return;
+		}
+		if (previous) forgetSnapshot(previous);
+		folders = folders.filter((f) => f.id !== previous && f.id !== folder.id);
+		folders.push(folder);
+		renderStorage();
+		search(lastFilter);
 	}
 	async function restoreFolders() {
 		if (loadedFolders) return true;

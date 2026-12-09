@@ -622,6 +622,69 @@ test('a temporary failure loading connected folders can be retried without reloa
 	await expect(errors.getByRole('listitem')).toHaveCount(1);
 });
 
+for (const failure of ['put', 'transaction'] as const) {
+	test(`a folder reconnect keeps the old search after a replacement ${failure} failure`, async ({
+		page,
+	}) => {
+		await page.addInitScript(() => {
+			Object.defineProperty(window, '__TAURI_INTERNALS__', {
+				value: {
+					async invoke(command: string, args: { root: string }) {
+						if (command === 'disk_choose_folder') {
+							const used = sessionStorage.getItem('test-original-folder-selected');
+							sessionStorage.setItem('test-original-folder-selected', '1');
+							return used ? 'D:/Synthetic/Replacement' : 'C:/Synthetic/Original';
+						}
+						if (command === 'disk_scan') {
+							const name = args.root.endsWith('/Original') ? 'Old sheet.xlsx' : 'New sheet.xlsx';
+							return { files: [{ name, path: name }] };
+						}
+						throw new Error('Unexpected desktop command in the folder fixture.');
+					},
+				},
+			});
+		});
+		await openHome(page);
+		const storage = page.locator('#storage-menu');
+		const toggle = page.locator('#storage-toggle');
+		await toggle.click();
+		await storage.getByRole('button', { name: 'Connect folder…' }).click();
+		await expect(storage.getByText('Original', { exact: true })).toBeVisible();
+		await page.evaluate((mode) => {
+			const put = IDBObjectStore.prototype.put;
+			IDBObjectStore.prototype.put = function (value, key) {
+				if (this.name !== 'folders' || value.name !== 'Replacement')
+					return key === undefined ? put.call(this, value) : put.call(this, value, key);
+				IDBObjectStore.prototype.put = put;
+				if (mode === 'put')
+					throw new DOMException('Private quota diagnostic', 'QuotaExceededError');
+				const request = key === undefined ? put.call(this, value) : put.call(this, value, key);
+				request.addEventListener('success', () => request.transaction?.abort(), { once: true });
+				return request;
+			};
+		}, failure);
+		await storage.getByRole('button', { name: 'Reconnect' }).click();
+		await expect(storage.getByRole('alert')).toHaveText(
+			'Could not save the folder connection. Your previous connection is unchanged. Try reconnecting again.',
+		);
+		await expect(storage.getByText('Original', { exact: true })).toBeVisible();
+		await expect(storage.getByText('Replacement', { exact: true })).toHaveCount(0);
+
+		await page.reload();
+		const search = page.locator('#disk-search');
+		await expect(search.getByRole('button', { name: /^Old sheet\.xlsx/u })).toBeVisible();
+		await toggle.click();
+		await expect(storage.getByText('Original', { exact: true })).toBeVisible();
+		await storage.getByRole('button', { name: 'Reconnect' }).click();
+		await expect(storage.getByText('Replacement', { exact: true })).toBeVisible();
+		await expect(storage.getByText('Original', { exact: true })).toHaveCount(0);
+		await expect(storage.getByRole('alert')).toBeEmpty();
+		await page.keyboard.press('Escape');
+		await expect(search.getByRole('button', { name: /^New sheet\.xlsx/u })).toBeVisible();
+		await expect(search.getByRole('button', { name: /^Old sheet\.xlsx/u })).toHaveCount(0);
+	});
+}
+
 test('canceling the connected-folder picker does not report an error', async ({ page }) => {
 	await openHome(page);
 	await page.evaluate(() => {

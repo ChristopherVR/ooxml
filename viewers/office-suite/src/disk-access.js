@@ -28,6 +28,23 @@ export async function locationRecords(store, action, value) {
 		request.onerror = () => reject(request.error);
 	});
 }
+// Keep the existing connection if the replacement cannot be stored.
+export async function replaceFolderConnection(previous, folder) {
+	const database = await locationDatabase();
+	return new Promise((resolve, reject) => {
+		const tx = database.transaction('folders', 'readwrite');
+		tx.oncomplete = () => resolve();
+		tx.onabort = () => reject(tx.error);
+		const records = tx.objectStore('folders');
+		try {
+			if (folder.type !== 'snapshot') records.put(folder);
+			records.delete(previous);
+		} catch (error) {
+			tx.abort();
+			reject(error);
+		}
+	});
+}
 export const desktop = !!window.__TAURI_INTERNALS__;
 export async function native(command, args = {}) {
 	const { invoke } = await import('@tauri-apps/api/core');
