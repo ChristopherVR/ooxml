@@ -24,6 +24,8 @@ export const METRIC_FONT_SUBSTITUTES: Record<string, { fallbacks: string[]; gene
 export function metricFontFamily(
 	name: string,
 	fallback?: { alternate?: string; generic?: string },
+	/** Faces tried after the metric clones and before the generic family. */
+	substitutes: readonly string[] = [],
 ): string {
 	const key = name.trim();
 	const known = Object.hasOwn(METRIC_FONT_SUBSTITUTES, key.toLowerCase())
@@ -39,6 +41,7 @@ export function metricFontFamily(
 		...(alternate ? [alternate] : []),
 		...(known?.fallbacks ?? []),
 		...(alternateMetrics?.fallbacks ?? []),
+		...substitutes,
 		fallback?.generic ?? known?.generic ?? alternateMetrics?.generic ?? 'sans-serif',
 	]);
 }
