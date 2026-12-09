@@ -20,9 +20,10 @@ export function trackBesideWrappingSiblings(
 	if (!column || !floats.some(({ float }) => !wrapsText(float))) return;
 	const exclusions = floats.flatMap(({ float, position }) => {
 		if (!wrapsText(float)) return [];
-		const { widthPx, heightPx } = float;
+		// This legacy rule keeps only the effect extent above and below (not distT/distB).
+		const { widthPx, heightPx, wrapVerticalPx: _vertical, ...unspaced } = float;
 		const box = floatExclusion({
-			...float,
+			...unspaced,
 			...position,
 			widthPx: float.chart?.shape ? wordShapeExtentPx(widthPx) : widthPx,
 			heightPx: float.chart?.shape ? wordShapeExtentPx(heightPx) : heightPx,
