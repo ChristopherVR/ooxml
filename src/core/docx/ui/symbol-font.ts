@@ -6,25 +6,36 @@ import { Plugin, type Transaction } from 'prosemirror-state';
 import { AddMarkStep, RemoveMarkStep } from 'prosemirror-transform';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import type { TextRun } from '../model';
-import { symbolCharacter } from '../special-characters';
+import { symbolCharacter, symbolsByCharacter } from '../special-characters';
 
-const symbolOf = (node: Node): TextRun['symbol'] =>
-	(
-		node.marks.find((mark) => mark.type.name === 'runProperties')?.attrs.props as {
-			symbol?: TextRun['symbol'];
-		} | null
-	)?.symbol;
+const propsOf = (node: Node) =>
+	node.marks.find((mark) => mark.type.name === 'runProperties')?.attrs.props as Pick<
+		TextRun,
+		'symbol' | 'symbols'
+	> | null;
+
+/** The symbol each character of a text node stands for: its run's symbol, or its different ones. */
+function symbolsOf(node: Node): Map<string, NonNullable<TextRun['symbol']>> | undefined {
+	const props = propsOf(node);
+	const symbol = props?.symbol;
+	if (symbol) {
+		const character = symbolCharacter(symbol.char, symbol.font);
+		return character ? new Map([[character, symbol]]) : undefined;
+	}
+	return symbolsByCharacter(props?.symbols);
+}
 
 /** The decorations for the symbol characters of the text node at `pos`. */
 function nodeDecorations(node: Node, pos: number): Decoration[] {
-	const symbol = symbolOf(node);
-	const character = symbol && symbolCharacter(symbol.char, symbol.font);
-	if (!symbol || !character) return [];
-	const style = `font-family:"${symbol.font.replace(/["';{}\\]/g, '')}"`;
+	const symbols = symbolsOf(node);
+	if (!symbols) return [];
 	const decorations: Decoration[] = [];
-	for (let at = node.text!.indexOf(character); at >= 0; at = node.text!.indexOf(character, at + 1))
-		decorations.push(Decoration.inline(pos + at, pos + at + character.length, { style }));
-	return decorations;
+	for (const [character, symbol] of symbols) {
+		const style = `font-family:"${symbol.font.replace(/["';{}\\]/g, '')}"`;
+		for (let at = node.text!.indexOf(character); at >= 0; at = node.text!.indexOf(character, at + 1))
+			decorations.push(Decoration.inline(pos + at, pos + at + character.length, { style }));
+	}
+	return decorations.sort((a, b) => a.from - b.from);
 }
 
 /** Recomputes the decorations of every text node between `from` and `to`. */

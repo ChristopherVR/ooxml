@@ -40,6 +40,31 @@ export function symbolOnly(run: TextRun): boolean {
  * symbols can be drawn in the symbol's font and the text in the run's own.
  */
 export function symbolSegments(run: TextRun): TextRun[] {
+	// Symbols told apart by their characters stay drawn right once the run's text is edited.
+	const byCharacter = !run.symbol ? symbolsByCharacter(run.symbols) : undefined;
+	if (byCharacter) {
+		const segments: TextRun[] = [];
+		let start = 0;
+		let piece: NonNullable<TextRun['symbol']> | null | undefined;
+		const flush = (end: number) => {
+			if (end <= start) return;
+			const part = sliceRunText(run, start, end);
+			delete part.symbols;
+			delete part.symbol;
+			if (piece) part.symbol = piece;
+			segments.push(part);
+			start = end;
+		};
+		let at = 0;
+		for (const character of run.text) {
+			const symbol = byCharacter.get(character) ?? null;
+			if (at > start && (symbol !== piece || symbol)) flush(at);
+			piece = symbol;
+			at += character.length;
+		}
+		flush(at);
+		return segments.length ? segments : [run];
+	}
 	if (run.symbols?.length) {
 		const segments: TextRun[] = [];
 		let cursor = 0;
@@ -139,6 +164,51 @@ export function runSymbols(
 	return entries.length ? entries : undefined;
 }
 
+/**
+ * The symbol each character stands for, from a run's per-offset symbols (a run Word wrote with
+ * several different `w:sym`); `undefined` when one character would stand for two different
+ * symbols or a symbol's character is not one only a symbol could show (see `runSymbol`). Keyed
+ * by character, it still holds once text is typed into or cut out of the run.
+ */
+export function symbolsByCharacter(
+	symbols: TextRun['symbols'],
+): Map<string, NonNullable<TextRun['symbol']>> | undefined {
+	if (!symbols?.length) return undefined;
+	const map = new Map<string, NonNullable<TextRun['symbol']>>();
+	for (const { font, char } of symbols) {
+		const shown = symbolCharacter(char, font);
+		const textFont = font !== '' && !isWordSymbolFont(font);
+		if (!shown || (!textFont && !isSymbolFontCharacter(shown))) return undefined;
+		const known = map.get(shown);
+		if (known && (known.font !== font || known.char !== char)) return undefined;
+		map.set(shown, { font, char });
+	}
+	return map;
+}
+
+/**
+ * Whether a run whose `w:sym` differ (so `runSymbol` gives `null`) can still be written back:
+ * each symbol is readable, one character stands for one symbol, and the run's own text holds
+ * none of those characters, so every one of them in the model's text is a symbol.
+ */
+export function distinctRunSymbols(content: readonly XmlElement[]): boolean {
+	const symbols = content.filter((child) => named(child, 'sym'));
+	const entries = symbols.map((child) => ({
+		font: getW(child, 'font') ?? '',
+		char: getW(child, 'char') ?? '',
+	}));
+	if (!entries.length || entries.some((entry) => !entry.font || !entry.char)) return false;
+	const map = symbolsByCharacter(
+		entries.map((entry) => ({ ...entry, offset: 0, length: 1 })),
+	);
+	if (!map) return false;
+	return !content.some(
+		(child) =>
+			(named(child, 't') || named(child, 'delText')) &&
+			[...map.keys()].some((character) => child.textContent?.includes(character)),
+	);
+}
+
 /** A run's positional tab; `null` when it mixes positional tabs of different kinds or with tabs. */
 export function runPositionalTab(
 	content: readonly XmlElement[],
@@ -236,5 +306,7 @@ export function specialCharacterElement(
 	if (character === NON_BREAKING_HYPHEN) return makeW(doc, 'noBreakHyphen');
 	if (run.symbol && character === symbolCharacter(run.symbol.char, run.symbol.font))
 		return element(doc, 'sym', { font: run.symbol.font, char: run.symbol.char });
+	const symbol = !run.symbol ? symbolsByCharacter(run.symbols)?.get(character) : undefined;
+	if (symbol) return element(doc, 'sym', { font: symbol.font, char: symbol.char });
 	return undefined;
 }

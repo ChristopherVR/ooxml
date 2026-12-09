@@ -29,6 +29,7 @@ import {
 	SOFT_HYPHEN,
 	specialCharacterElement,
 	symbolCharacter,
+	symbolsByCharacter,
 } from './special-characters';
 
 function setAttribute(element: XmlElement, local: string, value: string): void {
@@ -297,12 +298,15 @@ export function setRunProperties(
 /** A run's text as ordinary stretches and the single characters Word stores as elements. */
 function textPieces(run: TextRun): { text: string; special?: true }[] {
 	const symbol = run.symbol && symbolCharacter(run.symbol.char, run.symbol.font);
+	// A run Word wrote with different symbols: each symbol's character is written back as its own.
+	const symbols = !run.symbol ? symbolsByCharacter(run.symbols) : undefined;
 	const special = new Set([
 		'\n',
 		'\t',
 		SOFT_HYPHEN,
 		NON_BREAKING_HYPHEN,
 		...(symbol ? [symbol] : []),
+		...(symbols?.keys() ?? []),
 	]);
 	const pieces: { text: string; special?: true }[] = [];
 	let text = '';

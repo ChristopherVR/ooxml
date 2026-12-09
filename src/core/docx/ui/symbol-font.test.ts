@@ -43,6 +43,23 @@ const decorated = (state: EditorState) =>
 afterEach(() => vi.restoreAllMocks());
 
 describe('symbol font in the editor', () => {
+	it('draws each of the different symbols of a run in its own font', () => {
+		const symbols = [
+			{ offset: 0, length: 1, font: 'Wingdings', char: 'F0FE' },
+			{ offset: 2, length: 1, font: 'Symbol', char: 'F0B7' },
+		];
+		const state = stateOf([[{ text: '\uF0FE \uF0B7', symbols }]]);
+		expect(decorated(state)).toEqual([
+			{ text: '\uF0FE', style: 'font-family:"Wingdings"' },
+			{ text: '\uF0B7', style: 'font-family:"Symbol"' },
+		]);
+		// The symbols ride the run's properties, so the writer still sees them after an edit.
+		const props = state.doc.firstChild!.firstChild!.marks.find(
+			(mark) => mark.type.name === 'runProperties',
+		)?.attrs.props as TextRun;
+		expect(props.symbols).toEqual(symbols);
+	});
+
 	it('draws each symbol in its font and follows typing, deleting and formatting', () => {
 		let state = stateOf([[{ text: 'Done \uF0FE ok', symbol }], [{ text: 'Other' }]]);
 		const font = 'font-family:"Wingdings"';
