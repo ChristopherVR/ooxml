@@ -130,6 +130,40 @@ it('takes the ascent of the Symbol bullet and the descent of the text (#645)', (
 	expect(at(result.lines, 0).heightPx).toBeCloseTo(12 * (1.01 + 1.2 - 0.99));
 });
 
+// 3395: a picture bullet (w:lvlPicBulletId) whose level font is Symbol. Word draws the picture with
+// its bottom on the baseline and does not take the line height of the font it replaces, so the
+// line is no taller than a line of the text.
+it('does not size a line to the font of a picture bullet', () => {
+	const marker = {
+		text: '\uf0b7\t',
+		fontFamily: 'Symbol',
+		fontSizePt: 9,
+		synthetic: true,
+		marker: {
+			length: 1,
+			alignment: 'left' as const,
+			widthPx: 9,
+			picture: {
+				partName: '/word/media/image1.gif',
+				contentType: 'image/gif',
+				widthPx: 9,
+				heightPx: 9,
+			},
+		},
+	};
+	const sizeOf = (runs: LayoutRun[]) =>
+		at(layoutParagraph(paragraph(runs), 300, measurer, noop).lines, 0).heightPx;
+	expect(sizeOf([marker, { text: 'item', fontSizePt: 9 }])).toBeCloseTo(
+		sizeOf([{ text: 'item', fontSizePt: 9 }]),
+	);
+	// A picture taller than the text still raises the line, from the baseline.
+	const tall = {
+		...marker,
+		marker: { ...marker.marker, picture: { ...marker.marker.picture, heightPx: 30 } },
+	};
+	expect(sizeOf([tall, { text: 'item', fontSizePt: 9 }])).toBeCloseTo(30 + 12 * (1.2 - 0.99));
+});
+
 it.each(['  ', '\t', '  \t '])(
 	'sizes a whitespace-only line to the paragraph mark (%j, #648)',
 	(text) => {
