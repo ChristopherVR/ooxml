@@ -161,34 +161,41 @@ export function placeTable(
 	// it, at 87.5 pt for a logo box ending at 89 pt and an unedited polygon ending at 87.2 pt), a
 	// picture with an authored polygon below that polygon, as its text does. It can place the
 	// table beside a floating table when there is enough room (#595).
-	const pageExclusions = exclusions?.(cursor.page.index);
-	if (!table.floating && pageExclusions?.length) {
-		const tableWidth = tableFrameWidth(table.widthPx ?? cursor.columnWidthPx, profile);
-		const columnLeft = cursor.page.marginLeftPx + cursor.column.xPx;
-		const bottomOf = (ex: Exclusion) =>
-			ex.contour ? Math.max(...ex.contour.vertices.map((point) => point.y)) : ex.yPx + ex.heightPx;
-		for (let guard = 0; guard < 8; guard++) {
-			const tableTop = cursor.page.marginTopPx + cursor.y;
-			const tableLeft = columnLeft + xPosition();
-			const tableRight = tableLeft + tableWidth;
-			const blocker = pageExclusions.find(
-				(ex) =>
-					ex.yPx < tableTop + 1 &&
-					bottomOf(ex) > tableTop + 1e-6 &&
-					(ex.topAndBottom ||
-						(ex.xPx < tableRight - 1e-6 && ex.xPx + ex.widthPx > tableLeft + 1e-6)),
-			);
-			if (!blocker) break;
-			const rightStart = blocker.xPx + blocker.widthPx - columnLeft;
-			if (blocker.fromTable && rightStart + tableWidth <= cursor.columnWidthPx + 1e-6) {
-				sideOffsetXPx = rightStart;
-				break;
+	// The fragments a table continues with on later pages clear that page's wrapped objects too
+	// (3266 p. 2: the header logo again; Word starts the continued table under it, 15.5 pt lower).
+	const moveBelowWrappedObjects = () => {
+		const pageExclusions = exclusions?.(cursor.page.index);
+		if (!table.floating && pageExclusions?.length) {
+			const tableWidth = tableFrameWidth(table.widthPx ?? cursor.columnWidthPx, profile);
+			const columnLeft = cursor.page.marginLeftPx + cursor.column.xPx;
+			const bottomOf = (ex: Exclusion) =>
+				ex.contour
+					? Math.max(...ex.contour.vertices.map((point) => point.y))
+					: ex.yPx + ex.heightPx;
+			for (let guard = 0; guard < 8; guard++) {
+				const tableTop = cursor.page.marginTopPx + cursor.y;
+				const tableLeft = columnLeft + xPosition();
+				const tableRight = tableLeft + tableWidth;
+				const blocker = pageExclusions.find(
+					(ex) =>
+						ex.yPx < tableTop + 1 &&
+						bottomOf(ex) > tableTop + 1e-6 &&
+						(ex.topAndBottom ||
+							(ex.xPx < tableRight - 1e-6 && ex.xPx + ex.widthPx > tableLeft + 1e-6)),
+				);
+				if (!blocker) break;
+				const rightStart = blocker.xPx + blocker.widthPx - columnLeft;
+				if (blocker.fromTable && rightStart + tableWidth <= cursor.columnWidthPx + 1e-6) {
+					sideOffsetXPx = rightStart;
+					break;
+				}
+				const belowY = bottomOf(blocker) - cursor.page.marginTopPx;
+				if (belowY <= cursor.y + 1e-6) break;
+				cursor.advanceTo(belowY);
 			}
-			const belowY = bottomOf(blocker) - cursor.page.marginTopPx;
-			if (belowY <= cursor.y + 1e-6) break;
-			cursor.advanceTo(belowY);
 		}
-	}
+	};
+	moveBelowWrappedObjects();
 
 	const layoutRow = (
 		row: LayoutTableRow,
@@ -323,6 +330,7 @@ export function placeTable(
 	function startNewFragment() {
 		flushFragment();
 		cursor.newColumn();
+		moveBelowWrappedObjects();
 		if (headersPlaced) addHeaders();
 	}
 	function addHeaders() {
