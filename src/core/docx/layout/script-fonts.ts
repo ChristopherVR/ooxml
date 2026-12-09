@@ -51,6 +51,30 @@ export function segmentByFontSlot(
 	return pieces;
 }
 
+/**
+ * The English names of the East Asian Office fonts a theme lists by their localized names (M-74's
+ * theme: Jpan "ＭＳ 明朝", which Word draws as MS Mincho).
+ */
+const LOCALIZED_EAST_ASIAN_NAMES: ReadonlyMap<string, string> = new Map([
+	['ＭＳ 明朝', 'MS Mincho'],
+	['ＭＳ Ｐ明朝', 'MS PMincho'],
+	['ＭＳ ゴシック', 'MS Gothic'],
+	['ＭＳ Ｐゴシック', 'MS PGothic'],
+	['游明朝', 'Yu Mincho'],
+	['游ゴシック', 'Yu Gothic'],
+	['メイリオ', 'Meiryo'],
+	['宋体', 'SimSun'],
+	['新宋体', 'NSimSun'],
+	['黑体', 'SimHei'],
+	['等线', 'DengXian'],
+	['微软雅黑', 'Microsoft YaHei'],
+	['新細明體', 'PMingLiU'],
+	['細明體', 'MingLiU'],
+	['맑은 고딕', 'Malgun Gothic'],
+	['바탕', 'Batang'],
+	['굴림', 'Gulim'],
+]);
+
 /** The East Asian font Word takes for a `w:hint="eastAsia"` run that names none (M-74, R-hint-ea). */
 const HINTED_EAST_ASIAN_FALLBACK = 'MS Mincho';
 
@@ -127,9 +151,12 @@ export function scriptLayoutRuns(
 		return [run];
 	const { breakAfter, ...style } = run;
 	const pieces: LayoutRun[] = [];
-	const eastAsian = hinted
+	const named = hinted
 		? formatting.fontFamilyEastAsia ||
-			resolveThemeFontReference(theme, formatting.fontTheme?.eastAsia, 'eastAsia') ||
+			resolveThemeFontReference(theme, formatting.fontTheme?.eastAsia, 'eastAsia')
+		: undefined;
+	const eastAsian = hinted
+		? (named && (LOCALIZED_EAST_ASIAN_NAMES.get(named.trim()) ?? named)) ||
 			HINTED_EAST_ASIAN_FALLBACK
 		: undefined;
 	for (const piece of eastAsian

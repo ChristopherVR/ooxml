@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { loadDocx } from '../index';
 import { layoutDocumentModel } from './layout';
 import type { TextMeasurer } from './measure';
+import { scriptLayoutRuns } from './script-fonts';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const run = (text: string, fonts: string) =>
@@ -47,6 +48,16 @@ describe('w:hint="eastAsia"', () => {
 				run('☐', 'w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="MS Gothic" w:hint="eastAsia"'),
 			),
 		).toEqual(['☐|MS Gothic']);
+	});
+
+	it("reads a theme's localized East Asian font name as Word does", () => {
+		const theme = { fonts: { minor: { latin: 'Cambria', eastAsia: '宋体' } } };
+		const [box] = scriptLayoutRuns(
+			{ text: '☐', fontFamily: 'Calibri' },
+			{ fontHint: 'eastAsia', fontTheme: { eastAsia: 'minor' } },
+			theme as never,
+		);
+		expect(box?.fontFamily).toBe('SimSun');
 	});
 
 	it('leaves a run without the hint to its own font slots', async () => {
