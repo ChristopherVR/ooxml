@@ -201,6 +201,38 @@ describe('numeric formula cache transactions', () => {
 		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('60');
 	});
 
+	it('resaves the Gregorian day-of-year cache for dimension-derived date text', async () => {
+		const formula = 'DAYOFYEAR("2024-02-"&INT(Width/1 in))';
+		const original = await source(
+			'',
+			user('Ordinal', 34, formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;')),
+		);
+		const resized = await editVsdx(original, [resize]);
+		const saved = await caches(resized.bytes);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		expect(resized.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+		expect(saved.formulas.get(formula)).toBe('37');
+		expect((await parseVsdx(resized.bytes)).pages[0]!.shapes[0]!.width).toBe(6);
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('34');
+	});
+
+	it('retains the cache and marks locale-specific day-of-year text stale', async () => {
+		const formula = 'DAYOFYEAR("02/"&INT(Width/1 in)&"/2024")';
+		const original = await source(
+			'',
+			user('Ordinal', 34, formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;')),
+		);
+		const result = await editVsdx(original, [resize]);
+		expect(result.diagnostics).toContainEqual(
+			expect.objectContaining({
+				code: 'FORMULA_STALE',
+				message: expect.stringContaining('Ordinal'),
+			}),
+		);
+		expect((await caches(result.bytes)).formulas.get(formula)).toBe('34');
+	});
+
 	it('updates MAGNITUDE and dependent scalar caches when a VSDX shape is resized', async () => {
 		const distance = 'MAGNITUDE(1,Width/(1 in),2,Height/(2 in))';
 		const category = 'IF(User.Distance>10,2,1)';

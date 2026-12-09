@@ -259,6 +259,22 @@ describe('numeric Gregorian date components', () => {
 	});
 });
 
+describe('DAYOFYEAR on unambiguous Gregorian date text', () => {
+	it.each([
+		['DAYOFYEAR("2024-02-29 23:59:59")', 60],
+		['DAYOFYEAR("2023-12-31")', 365],
+		['DAYOFYEAR("2024-12-31")', 366],
+		['DAYOFYEAR(LEFT("2024-01-01 12:00:00",10))', 1],
+	] as const)('%s returns %s without rounding the clock', (formula, day) => {
+		expect(run(formula)).toEqual({ value: day, unit: 'scalar' });
+	});
+	it('rejects invalid dates and does not guess locale-dependent formats or LCIDs', () => {
+		expect(number('IFERROR(DAYOFYEAR("2023-02-29"),-1)')).toBe(-1);
+		expect(() => run('DAYOFYEAR("02/03/2024")')).toThrow(/locale-dependent/);
+		expect(() => run('DAYOFYEAR("2024-02-29",1033)')).toThrow(/locale/);
+	});
+});
+
 describe('numeric ShapeSheet clock components', () => {
 	// Native Visio 16 ShapeSheet ResultStrU values.
 	it.each([
