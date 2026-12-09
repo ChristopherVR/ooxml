@@ -1,0 +1,225 @@
+import { paragraphStyleId, styleCatalogsOf } from '../docx/edit-styles';
+import type { Block, DocumentModel, Paragraph, TextRun } from '../docx/model';
+import { withFieldCodeFormatting } from '../docx/field-result-spans';
+import { paragraphMarkRun } from '../docx/paragraph-mark';
+import { loadDocx } from '../docx/parse';
+import { docxParagraphs } from './docx';
+
+/** Headless Word paragraph and run structure edits, shared by MCP and other adapters. */
+
+/** The list a paragraph sits in (the body, or a cell of a body table) and its index there. */
+function placeOf(model: DocumentModel, paragraphId: string): { list: Block[]; index: number } {
+	const lists: Block[][] = [model.blocks];
+	for (const block of model.blocks)
+		if (block.type === 'table')
+			for (const row of block.rows)
+				for (const cell of row) {
+					if (!cell.paragraphs.some((paragraph) => paragraph.id === paragraphId)) continue;
+					// Such a cell is written in its source order, which these edits do not update.
+					if (cell.sourceBlocks)
+						throw new Error(
+							'Paragraphs of a cell holding a nested table cannot be added or removed',
+						);
+					lists.push(cell.paragraphs);
+				}
+	for (const list of lists) {
+		const index = list.findIndex((block) => block.type === 'paragraph' && block.id === paragraphId);
+		if (index >= 0) return { list, index };
+	}
+	throw new Error('Paragraph does not exist');
+}
+
+/** An edit there would not be tracked, so these tools leave tracked documents alone. */
+function refuseTracked(model: DocumentModel): void {
+	if (model.trackChanges)
+		throw new Error('Track Changes is on in this document: this edit would not be tracked');
+}
+
+/** The paragraph's own formatting a new neighbour takes, as Word's Enter copies it. */
+function formattingOf(paragraph: Paragraph): Partial<Paragraph> {
+	const {
+		type: _type,
+		id: _id,
+		runs: _runs,
+		markRevision: _mark,
+		markInsertion: _insertion,
+		formatRevision: _format,
+		numberingRevision: _numbering,
+		bookmarks: _bookmarks,
+		bookmarkAnchors: _anchors,
+		permissions: _permissions,
+		restoredParagraphPropertiesXml: _restored,
+		sourceParagraphPropertiesXml: _source,
+		dropCap: _dropCap,
+		...formatting
+	} = paragraph;
+	return structuredClone(formatting);
+}
+
+/** A paragraph style named by its id or its name. */
+function styleIdOf(model: DocumentModel, style: string): string {
+	const styles = model.paragraphStyles?.styles ?? {};
+	if (Object.hasOwn(styles, style)) return style;
+	const named = Object.entries(styles).find(
+		([, definition]) => definition.name?.toLowerCase() === style.toLowerCase(),
+	);
+	if (!named) throw new Error(`No paragraph style has the id or name ${JSON.stringify(style)}`);
+	return named[0];
+}
+
+/**
+ * Text typed after Enter continues the character formatting at the caret: the neighbour's last
+ * text run after it, its first before it, else its paragraph mark's.
+ */
+function typedLike(neighbour: Paragraph, position: 'before' | 'after', text: string): TextRun {
+	const texts = neighbour.runs.filter(
+		(run) => run.text && !run.symbol && !run.symbols && !run.positionalTab,
+	);
+	const run = position === 'after' ? texts.at(-1) : texts[0];
+	return withFieldCodeFormatting({ text: '' }, run ?? paragraphMarkRun(neighbour), text);
+}
+
+export interface DocxParagraphInsertion {
+	paragraphId: string;
+	position: 'before' | 'after';
+	text?: string | undefined;
+	/** An existing paragraph style, by id or name. */
+	style?: string | undefined;
+}
+
+/**
+ * Inserts a paragraph before or after another, in the body or in a table cell, and returns the id
+ * the new paragraph has when the document is read again (paragraph ids are positions, so those
+ * after it change). Like Enter in Word it takes the neighbour's paragraph formatting, its block
+ * content controls and the character formatting at its edge (`typedLike`), or, after a
+ * paragraph whose style names a following style (and that is not in a list), that style alone.
+ * An explicit `style` gives the new paragraph that style and no direct formatting.
+ */
+export async function insertDocxParagraph(bytes: Uint8Array, insertion: DocxParagraphInsertion) {
+	const { paragraphId, position, text = '' } = insertion;
+	const loaded = await loadDocx(bytes);
+	const { model } = loaded;
+	refuseTracked(model);
+	const { list, index } = placeOf(model, paragraphId);
+	const neighbour = list[index] as Paragraph;
+	const own = paragraphStyleId(styleCatalogsOf(model), neighbour.style);
+	const following = own && model.paragraphStyles?.styles[own]?.next;
+	const next =
+		position === 'after' &&
+		following &&
+		following !== own &&
+		!neighbour.numbering &&
+		Object.hasOwn(model.paragraphStyles?.styles ?? {}, following)
+			? following
+			: undefined;
+	const style = insertion.style === undefined ? next : styleIdOf(model, insertion.style);
+	const controls = {
+		...(neighbour.contentControl && { contentControl: neighbour.contentControl }),
+		...(neighbour.outerContentControls && {
+			outerContentControls: neighbour.outerContentControls,
+		}),
+	};
+	const format: TextRun = style ? { text } : typedLike(neighbour, position, text);
+	const paragraph: Paragraph = {
+		...(style ? { ...controls, style } : formattingOf(neighbour)),
+		type: 'paragraph',
+		id: `${neighbour.id}-inserted`,
+		runs: text ? [format] : [],
+	};
+	list.splice(position === 'after' ? index + 1 : index, 0, paragraph);
+	const at = docxParagraphs(model).indexOf(paragraph);
+	const saved = await loaded.save();
+	const id = docxParagraphs((await loadDocx(saved)).model)[at]?.id;
+	return { bytes: saved, id, warnings: model.warnings };
+}
+
+/** Whether a field opens in the runs and closes in another paragraph, or the reverse. */
+function crossesField(runs: readonly TextRun[]): boolean {
+	let depth = 0;
+	for (const run of runs) {
+		if (run.fieldChar === 'begin') depth++;
+		else if (run.fieldChar === 'end' && --depth < 0) return true;
+	}
+	return depth !== 0;
+}
+
+/**
+ * Deletes a paragraph of the body or of a table cell. The last paragraph of its story or cell, a
+ * paragraph ending a section, and one holding what reaches past it (a field, a bookmark, a
+ * comment) or a note reference stay, with an error saying why.
+ */
+export async function deleteDocxParagraph(bytes: Uint8Array, paragraphId: string) {
+	const loaded = await loadDocx(bytes);
+	const { model } = loaded;
+	refuseTracked(model);
+	const { list, index } = placeOf(model, paragraphId);
+	const paragraph = list[index] as Paragraph;
+	const rest = list.filter((block) => block !== paragraph);
+	// The last section is the body's own, which no paragraph ends.
+	const endsSection = model.sections
+		?.slice(0, -1)
+		.some((section) => section.endsAtBlockId === paragraphId);
+	const why = (
+		[
+			[rest.at(-1)?.type !== 'paragraph', 'a story or cell must still end with a paragraph'],
+			[endsSection, 'it ends a section'],
+			[crossesField(paragraph.runs), 'a field crosses its edge'],
+			[paragraph.runs.some((run) => run.commentIds?.length), 'it holds a comment range'],
+			[paragraph.runs.some((run) => run.noteReference), 'it holds a footnote or endnote reference'],
+			[halfBookmark(paragraph), 'a bookmark crosses its edge'],
+		] as const
+	).find(([hit]) => hit)?.[1];
+	if (why) throw new Error(`This paragraph cannot be deleted: ${why}`);
+	list.splice(index, 1);
+	return { bytes: await loaded.save(), warnings: model.warnings };
+}
+
+/** Whether a bookmark has only one of its edges in the paragraph. */
+function halfBookmark(paragraph: Paragraph): boolean {
+	const edges = new Map<string, number>();
+	for (const anchor of paragraph.bookmarkAnchors?.anchors ?? [])
+		edges.set(anchor.name, (edges.get(anchor.name) ?? 0) + 1);
+	return [...edges.values()].some((count) => count === 1);
+}
+
+export interface DocxRunSplit {
+	paragraphId: string;
+	runIndex: number;
+	/** Where in the run's text, in UTF-16 code units, strictly inside it. */
+	offset: number;
+}
+
+/**
+ * Splits an ordinary text run in two at `offset`, both halves keeping its formatting, hyperlink
+ * and content control, so another tool can reach a passage that starts or ends inside a run.
+ */
+export async function splitDocxRun(bytes: Uint8Array, split: DocxRunSplit) {
+	const { paragraphId, runIndex, offset } = split;
+	const loaded = await loadDocx(bytes);
+	const paragraph = docxParagraphs(loaded.model).find((item) => item.id === paragraphId);
+	const run = paragraph?.runs[runIndex];
+	if (!paragraph || !run) throw new Error('Paragraph or run does not exist');
+	if (
+		run.field ||
+		run.fieldChar ||
+		run.fieldCode !== undefined ||
+		run.formField ||
+		run.revision ||
+		run.equation ||
+		run.image ||
+		run.break ||
+		run.noteReference ||
+		run.noteMark
+	)
+		throw new Error('Only ordinary text runs can be split');
+	const low = run.text.charCodeAt(offset);
+	if (offset <= 0 || offset >= run.text.length || (low >= 0xdc00 && low <= 0xdfff))
+		throw new Error(`The offset must be a character position from 1 to ${run.text.length - 1}`);
+	paragraph.runs.splice(
+		runIndex,
+		1,
+		{ ...run, text: run.text.slice(0, offset) },
+		{ ...structuredClone(run), text: run.text.slice(offset) },
+	);
+	return { bytes: await loaded.save(), warnings: loaded.model.warnings };
+}

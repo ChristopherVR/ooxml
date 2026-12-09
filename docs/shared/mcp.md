@@ -62,7 +62,12 @@ is a visible diff. See [stability.md](../project/stability.md).
 
 - Word: `docx_inspect` (blocks, stable paragraph ids, runs), `docx_list_form_fields`,
   `docx_create`, `docx_set_run_text` (ordinary runs only), `docx_suggest_run_text` (the same
-  edit as tracked changes) and `docx_fill_form_fields`.
+  edit as tracked changes), `docx_fill_form_fields`, `docx_insert_paragraph` (before or after a
+  paragraph of the body or a table cell, with its neighbour's formatting as Word's Enter, or an
+  existing style; returns the new id), `docx_delete_paragraph` (refused where the document would
+  break: the last paragraph of a story or cell, a section end, a field, bookmark or comment
+  reaching past it, a note reference) and `docx_split_run` (two runs with the same formatting).
+  Paragraph ids are positions: after an insertion or a deletion, the ids that follow change.
 - Excel, reads first and every read bounded: `xlsx_inspect` (sheets and their sizes; start here),
   `xlsx_read_range` (at most 10,000 cells), `xlsx_read_filled_cells` (one sheet or all, at most
   10,000 cells, default 2,000, with per-sheet totals and omitted counts; the function behind it,

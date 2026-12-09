@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import { createDocx, inspectDocx, setDocxRunText, suggestDocxRunText } from '../docx';
 import { fillDocxFormFields, listDocxFormFields } from '../docx-forms';
+import { deleteDocxParagraph, insertDocxParagraph, splitDocxRun } from '../docx-paragraphs';
 import { createTool, editTool, id, index, longText, readTool } from './define';
 import type { AutomationTool } from './types';
 
 const format = 'docx';
 const extensions = ['.docx'];
 
-/** Word tools: inspect, create, edit runs directly or as tracked changes, and fill forms. */
+/** Word tools: inspect, create, edit runs directly or as tracked changes, paragraphs, forms. */
 export const docxTools: readonly AutomationTool[] = [
 	readTool({
 		name: 'docx_inspect',
@@ -70,5 +71,37 @@ export const docxTools: readonly AutomationTool[] = [
 			partial: z.boolean().optional(),
 		},
 		run: (bytes, p) => fillDocxFormFields(bytes, p.values, p.partial ? { partial: true } : {}),
+	}),
+	editTool({
+		name: 'docx_insert_paragraph',
+		description:
+			"Insert a paragraph before or after another (in the body or a table cell) and return its id. Like Enter in Word it takes the neighbour's paragraph formatting and block content controls, or the following style its style names; style (an existing paragraph style id or name) gives it that style alone. Paragraph ids are positions: the ids after it change, so inspect again.",
+		format,
+		extensions,
+		input: {
+			paragraphId: id,
+			position: z.enum(['before', 'after']),
+			text: longText.optional(),
+			style: z.string().min(1).max(255).optional(),
+		},
+		run: (bytes, p) => insertDocxParagraph(bytes, p),
+	}),
+	editTool({
+		name: 'docx_delete_paragraph',
+		description:
+			'Delete a paragraph of the body or a table cell. The last paragraph of a story or cell, a paragraph ending a section, and one holding a field, bookmark or comment that reaches past it or a note reference are refused. The ids after it change.',
+		format,
+		extensions,
+		input: { paragraphId: id },
+		run: (bytes, p) => deleteDocxParagraph(bytes, p.paragraphId),
+	}),
+	editTool({
+		name: 'docx_split_run',
+		description:
+			'Split an ordinary text run in two at a character offset (strictly inside it); both runs keep its formatting, hyperlink and content control, so a passage that starts or ends inside a run can be reached by run index.',
+		format,
+		extensions,
+		input: { paragraphId: id, runIndex: index, offset: index },
+		run: (bytes, p) => splitDocxRun(bytes, p),
 	}),
 ];
