@@ -103,24 +103,27 @@ export function mountProfile({ beforeSwitch, changed }) {
 		<p class="profile-privacy">Your display name is also used in Teams. Your email and photo stay in this browser.</p><p class="form-error" role="alert"></p><div class="form-footer"><button type="button" data-cancel>Cancel</button><button class="primary">Save profile</button></div>`;
 		let photoLoading = false;
 		const submit = form.querySelector('.form-footer .primary');
-		const failure = (error) => {
-			form.querySelector('.form-error').textContent = error.message;
-		};
-		form.querySelector('[name=photo]').onchange = async (event) => {
+		const feedback = form.querySelector('.form-error');
+		const preview = form.querySelector('#photo-preview');
+		const field = form.querySelector('[name=photo]');
+		const photoError = 'Could not read the photo. Try again with a PNG, JPEG or WebP up to 8 MB.';
+		field.onchange = async () => {
+			const file = field.files[0];
+			if (!file) return;
+			photoLoading = true;
+			submit.disabled = true;
 			try {
-				const file = event.target.files[0];
-				if (!file) return;
-				photoLoading = true;
-				submit.disabled = true;
 				if (
 					!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
 					file.size > 8 * 1024 * 1024
-				)
-					throw new Error('Choose a PNG, JPEG or WebP photo smaller than 8 MB.');
+				) {
+					feedback.textContent = photoError;
+					return;
+				}
 				const candidate = await new Promise((resolve, reject) => {
 					const reader = new FileReader();
 					reader.onload = () => resolve(reader.result);
-					reader.onerror = reject;
+					reader.onerror = reader.onabort = reject;
 					reader.readAsDataURL(file);
 				});
 				const image = new Image();
@@ -132,20 +135,20 @@ export function mountProfile({ beforeSwitch, changed }) {
 				canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
 				canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
 				photo = canvas.toDataURL('image/png');
-				form.querySelector('#photo-preview').innerHTML = avatar({ ...p, photo }, true);
-				form.querySelector('.form-error').textContent = '';
-			} catch (error) {
-				failure(error);
+				preview.innerHTML = avatar({ ...p, photo }, true);
+				feedback.textContent = '';
+			} catch {
+				feedback.textContent = photoError;
 			} finally {
 				photoLoading = false;
 				submit.disabled = false;
-				event.target.value = '';
+				field.value = '';
 			}
 		};
 		form.querySelector('[data-remove-photo]').onclick = () => {
 			if (photoLoading) return;
 			photo = '';
-			form.querySelector('#photo-preview').innerHTML = avatar({ ...p, photo }, true);
+			preview.innerHTML = avatar({ ...p, photo }, true);
 		};
 		form.querySelector('[data-cancel]').onclick = () => $('dialog').close();
 		form.onsubmit = (event) => {
@@ -155,7 +158,7 @@ export function mountProfile({ beforeSwitch, changed }) {
 				updateProfile({ ...Object.fromEntries(new FormData(form)), photo });
 				$('dialog').close();
 			} catch (error) {
-				failure(error);
+				feedback.textContent = error.message;
 			}
 		};
 		choose('My profile', form);
