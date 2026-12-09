@@ -226,6 +226,21 @@ and SHA-256 fingerprints so two runs can confirm they did the same work. Use `--
 smoke test or the same repeated-run procedure as the spreadsheet benchmark for comparisons.
 There is no timing gate.
 
+### Shared OPC: stream a worksheet preview
+
+After `bun run build`, run `node scripts/perf/bench-opc-worksheet-stream.mjs`. It creates
+an ordinary XLSX with 24,000 synthetic shipment rows, follows its workbook relationships,
+and opens the selected worksheet entry with the same protected package stream used by Excel
+row reading. It requests the first 50 rows in one pass and all the worksheet bytes in another.
+Use `--fixture small --runs 1` for a 512-row smoke test.
+
+The harness verifies the exact prefix text and the digest of the complete, independently
+generated worksheet. It counts bytes and chunks delivered to each consumer, not all bytes
+the inflater may have produced ahead of it. The report measures package open and relationship
+lookup, reading the prefix, and reading the full part with its digest. The first measured
+pass follows fixture creation; it is not a cold launch. These times describe shared OPC
+work, not the full spreadsheet row parser, UI or workbook import, and do not gate CI.
+
 ### Visio open, edit and save
 
 From a clean checkout, run `bun run build` and then `node scripts/perf/bench-visio.mjs`.
