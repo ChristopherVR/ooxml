@@ -191,21 +191,29 @@ export function collectParagraphRuns(
 		if (!start && index >= 0) active.splice(index, 1);
 		return true;
 	};
+	// The schema lets a hyperlink hold another (EG_PContent): the inner runs take the inner target.
+	const readHyperlink = (item: XmlElement, outer: TextRun['link']) => {
+		const link = resolveLink?.(item) ?? outer;
+		for (const child of Array.from(item.childNodes).filter(isElement)) {
+			if (anchor(child) || (named(child, 'r') && isCommentReferenceRun(child))) continue;
+			if (named(child, 'hyperlink')) {
+				readHyperlink(child, link);
+				continue;
+			}
+			for (const parsed of named(child, 'r')
+				? splitBreakRun(child).map((piece) => parseRun(piece))
+				: (parseOther?.(child) ?? [])) {
+				if (link) parsed.link = link;
+				push(parsed);
+			}
+		}
+	};
 	for (const item of Array.from(node.childNodes).filter(isElement)) {
 		if (named(item, 'r')) {
 			if (!isCommentReferenceRun(item))
 				for (const piece of splitBreakRun(item)) push(parseRun(piece));
 		} else if (named(item, 'hyperlink')) {
-			const link = resolveLink?.(item);
-			for (const child of Array.from(item.childNodes).filter(isElement)) {
-				if (anchor(child) || (named(child, 'r') && isCommentReferenceRun(child))) continue;
-				for (const parsed of named(child, 'r')
-					? splitBreakRun(child).map((piece) => parseRun(piece))
-					: (parseOther?.(child) ?? [])) {
-					if (link) parsed.link = link;
-					push(parsed);
-				}
-			}
+			readHyperlink(item, undefined);
 		} else if (
 			(!item.namespaceURI || item.namespaceURI === WORD_NS) &&
 			Object.hasOwn(REVISION_WRAPPERS, item.localName)

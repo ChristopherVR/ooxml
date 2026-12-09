@@ -130,3 +130,37 @@ describe('nested inline content controls through edits', () => {
 		await expect(loaded.save(loaded.model)).rejects.toThrow(/cannot safely relocate/);
 	});
 });
+
+describe('hyperlinks nested in hyperlinks', () => {
+	// Aix-Marseille University's thesis template: endnote references each in a hyperlink to the
+	// notes, the later ones inside the first one's hyperlink (the schema allows it).
+	const reference = (id: number) =>
+		`<w:r><w:rPr><w:rStyle w:val="EndnoteReference"/></w:rPr><w:endnoteReference w:id="${id}"/></w:r>`;
+	const NEST =
+		`<w:hyperlink w:anchor="_Notes">${reference(4)}` +
+		`<w:hyperlink w:anchor="_Notes">${reference(5)}</w:hyperlink>` +
+		`<w:hyperlink r:id="rId11" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${reference(6)}</w:hyperlink>` +
+		'</w:hyperlink>';
+	const source = `<w:r><w:t xml:space="preserve">Lorem</w:t></w:r>${NEST}<w:r><w:t xml:space="preserve"> ipsum</w:t></w:r>`;
+
+	it('reads the inner hyperlinks with their own targets', async () => {
+		const { paragraph } = await load(source);
+		expect(paragraph.runs).toMatchObject([
+			{ text: 'Lorem' },
+			{ noteReference: { id: '4' }, link: { anchor: '_Notes' } },
+			{ noteReference: { id: '5' }, link: { anchor: '_Notes' } },
+			{ noteReference: { id: '6' }, link: { href: 'https://example.org/plan' } },
+			{ text: ' ipsum' },
+		]);
+	});
+
+	it('keeps the nest byte for byte when text is typed outside it', async () => {
+		const { loaded, paragraph } = await load(source);
+		const last = must(paragraph.runs.at(-1));
+		paragraph.runs = [...paragraph.runs.slice(0, -1), { ...last, text: ' ipsum dolor' }];
+		const { xml, reopened } = await save(loaded);
+		expect(xml).toContain(NEST);
+		expect(xml).toContain(' ipsum dolor');
+		expect(reopened.runs.filter((run) => run.noteReference)).toHaveLength(3);
+	});
+});

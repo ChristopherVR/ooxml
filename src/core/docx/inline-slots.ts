@@ -157,7 +157,9 @@ function runsOf(
 			if (slots.length === before) slots.push({ container: child });
 		} else if (
 			(named(child, 'hyperlink') || named(child, 'fldSimple')) &&
-			(!container || (nested && isSdt(container)))
+			(!container ||
+				(nested &&
+					(isSdt(container) || (named(child, 'hyperlink') && named(container, 'hyperlink')))))
 		) {
 			const before = slots.length;
 			if (!runsOf(child, child, slots, markers, paragraph, revision, nested)) return false;
