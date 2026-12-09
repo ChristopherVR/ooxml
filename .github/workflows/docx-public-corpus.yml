@@ -53,7 +53,11 @@ jobs:
           path: word-corpus-cache
           ssh-key: ${{ secrets.OOXML_DOCX_CORPUS_READ_KEY }}
           persist-credentials: false
+      # A release call checks out the release commit, not the one that started the run, so the
+      # job installs without the shared Bun cache (docs/project/security-lint.md).
       - uses: ./.github/actions/setup
+        with:
+          cache: 'false'
       - name: Install the PDF comparison versions recorded in the accepted baseline
         shell: pwsh
         run: |

@@ -7,6 +7,7 @@ import { loadXlsx } from '../read/index';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write/index';
 import { mergeWorkbookSnapshots } from './merge-snapshots';
+import { relatesType } from '../../test-support/security-corpus/rels';
 
 const VBA_REL = 'http://schemas.microsoft.com/office/2006/relationships/vbaProject';
 const XLSM = 'application/vnd.ms-excel.sheet.macroEnabled.main+xml';
@@ -27,7 +28,7 @@ async function saved(bytes: Uint8Array) {
 		type: (await zip.file('[Content_Types].xml')!.async('string')).match(
 			/PartName="\/xl\/workbook.xml" ContentType="([^"]+)"/,
 		)?.[1],
-		project: (await zip.file('xl/_rels/workbook.xml.rels')!.async('string')).includes(VBA_REL),
+		project: relatesType(await zip.file('xl/_rels/workbook.xml.rels')!.async('string'), VBA_REL),
 	};
 }
 

@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 
 import { PresentationBuilder } from '../../core/builders/sdk/PresentationBuilder';
 import { PptxHandler } from '../../core/PptxHandler';
+import { relatesType } from '../../../test-support/security-corpus/rels';
 
 const COMMENT_AUTHORS_REL_TYPE =
 	'http://schemas.openxmlformats.org/officeDocument/2006/relationships/commentAuthors';
@@ -65,7 +66,7 @@ async function authorPackageState(bytes: Uint8Array | ArrayBuffer): Promise<{
 	const contentTypes = await zip.file('[Content_Types].xml')!.async('string');
 	return {
 		part: await zip.file('ppt/commentAuthors.xml')?.async('string'),
-		rel: rels.includes(COMMENT_AUTHORS_REL_TYPE) && rels.includes('commentAuthors.xml'),
+		rel: relatesType(rels, COMMENT_AUTHORS_REL_TYPE) && rels.includes('commentAuthors.xml'),
 		override: contentTypes.includes('/ppt/commentAuthors.xml'),
 	};
 }

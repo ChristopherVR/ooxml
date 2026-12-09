@@ -152,7 +152,7 @@ function shellReason(script, root) {
 }
 
 /** Why a step runs third-party code, or null when it is first-party throughout. */
-export function stepReason(step, root, readAction = defaultReadAction) {
+export function stepReason(step, root, readAction = readLocalAction) {
 	if (step.uses) {
 		if (step.uses.startsWith('./')) {
 			const action = readAction(root, step.uses);
@@ -169,7 +169,8 @@ export function stepReason(step, root, readAction = defaultReadAction) {
 	return typeof step.run === 'string' ? shellReason(step.run, root) : null;
 }
 
-function defaultReadAction(root, uses) {
+/** A local composite action's parsed `action.yml`, or null. */
+export function readLocalAction(root, uses) {
 	for (const name of ['action.yml', 'action.yaml']) {
 		try {
 			return parse(readFileSync(join(root, uses, name), 'utf8'));
@@ -244,7 +245,7 @@ export function lintRepository(root = ROOT) {
 	const actions = join(root, '.github/actions');
 	for (const name of readdirSync(actions).sort()) {
 		const uses = `./.github/actions/${name}`;
-		const action = defaultReadAction(root, uses);
+		const action = readLocalAction(root, uses);
 		findings.push(...lintAction(action, { file: `.github/actions/${name}`, locked }));
 	}
 	return findings;

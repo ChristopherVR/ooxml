@@ -8,6 +8,7 @@ import { loadWorkbook } from '../load/detect';
 import { loadXlsx } from '../read/index';
 import { createWorkbook } from '../workbook';
 import { saveXlsx, xlsxSaveExtension } from './index';
+import { relatesType } from '../../test-support/security-corpus/rels';
 
 const VBA_REL = 'http://schemas.microsoft.com/office/2006/relationships/vbaProject';
 const SHEET_REL = 'http://schemas.microsoft.com/office/2006/relationships/xlMacrosheet';
@@ -80,8 +81,9 @@ async function runnable(bytes: Uint8Array) {
 	const rels = await zip.file('xl/_rels/workbook.xml.rels')!.async('string');
 	return {
 		macroEnabled: types.includes(XLSM_TYPE),
-		project: rels.includes(VBA_REL),
-		macroSheet: rels.includes(SHEET_REL) || rels.includes(INTL_REL) || types.includes('macrosheet'),
+		project: relatesType(rels, VBA_REL),
+		macroSheet:
+			relatesType(rels, SHEET_REL) || relatesType(rels, INTL_REL) || types.includes('macrosheet'),
 	};
 }
 

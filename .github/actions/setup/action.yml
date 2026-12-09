@@ -7,6 +7,12 @@ inputs:
   node-version:
     description: Node version
     default: '24'
+  cache:
+    description: >-
+      'false' installs without the Bun cache. A job that checks out a commit other than the one
+      that triggered it must pass it: its code would otherwise hold the cache scope of the
+      triggering ref (scripts/lint/workflow-security.mjs).
+    default: 'true'
 outputs:
   playwright-version:
     description: The Playwright version the lockfile installs. It names the browsers Playwright downloads, so it keys their cache.
@@ -33,6 +39,7 @@ runs:
         echo "packages=$packages" >> "$GITHUB_OUTPUT"
         echo "playwright=$playwright" >> "$GITHUB_OUTPUT"
     - id: cache
+      if: inputs.cache == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: ~/.bun/install/cache
@@ -43,6 +50,6 @@ runs:
     # A cache restored from an older key still holds the versions that lockfile resolved, and the
     # job saves it under the new key when it ends: drop them first, so the cache stays the size of
     # one lockfile instead of every one since it was created.
-    - if: steps.cache.outputs.cache-hit != 'true'
+    - if: inputs.cache == 'true' && steps.cache.outputs.cache-hit != 'true'
       run: node scripts/ci/prune-bun-cache.mjs ~/.bun/install/cache bun.lock
       shell: bash

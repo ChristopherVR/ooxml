@@ -87,16 +87,16 @@ describe('OneDrive host adapter', () => {
 	it('opens with one unselected request, and asks again when the download URL is missing', async () => {
 		const plain = createTestDrive({ bytes: new Uint8Array([1, 2, 3]) });
 		await plain.client.open(plain.shareUrl);
-		const plainCalls = plain.requests.filter((request) =>
-			request.url.includes('graph.microsoft.com'),
+		const plainCalls = plain.requests.filter(
+			(request) => new URL(request.url).host === 'graph.microsoft.com',
 		);
 		expect(plainCalls).toHaveLength(1);
 		expect(plainCalls[0]!.url).not.toContain('$select');
 		const drive = createTestDrive({ bytes: new Uint8Array([1, 2, 3]), omitDownloadUrl: 1 });
 		const opened = await drive.client.open(drive.shareUrl);
 		expect([...opened.bytes]).toEqual([1, 2, 3]);
-		const graphCalls = drive.requests.filter((request) =>
-			request.url.includes('graph.microsoft.com'),
+		const graphCalls = drive.requests.filter(
+			(request) => new URL(request.url).host === 'graph.microsoft.com',
 		);
 		expect(graphCalls).toHaveLength(2);
 		expect(graphCalls[1]!.url).not.toContain('$select');
@@ -203,7 +203,7 @@ describe('OneDrive host adapter', () => {
 				if (String(url).includes('/shares/')) return json(item);
 				if (String(url).includes('/createUploadSession'))
 					return json({ uploadUrl: 'https://upload.example/file' });
-				if (String(url).startsWith('https://upload.example')) {
+				if (new URL(String(url)).origin === 'https://upload.example') {
 					methods.push(String(init.method));
 					if (init.method === 'DELETE') return new Response(null, { status: 204 });
 					return ++puts === 1

@@ -6,6 +6,7 @@ import { SYNTHETIC_PROJECT } from '../opc/__fixtures__/vba-packages';
 import { createDocument } from './model';
 import { loadDocx } from './parse';
 import { saveDocx } from './save';
+import { relatesType } from '../test-support/security-corpus/rels';
 
 const DOCM = 'application/vnd.ms-word.document.macroEnabled.main+xml';
 const VBA_REL = 'http://schemas.microsoft.com/office/2006/relationships/vbaProject';
@@ -31,7 +32,7 @@ async function macros(bytes: Uint8Array) {
 		type: (await zip.file('[Content_Types].xml')!.async('string')).match(
 			/PartName="\/word\/document.xml" ContentType="([^"]+)"/i,
 		)?.[1],
-		project: (await zip.file('word/_rels/document.xml.rels')!.async('string')).includes(VBA_REL),
+		project: relatesType(await zip.file('word/_rels/document.xml.rels')!.async('string'), VBA_REL),
 	};
 }
 

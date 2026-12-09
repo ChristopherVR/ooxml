@@ -9,6 +9,10 @@
  *   node scripts/lint/security-lint.mjs --update        rewrite the baseline after fixing findings
  *   --format=github                                     print new findings as workflow annotations
  *
+ * A full run, or one given a workflow or composite action under `.github/`, also runs the workflow
+ * checks of `workflow-security.mjs` (YAML, which oxlint does not read). Those have no baseline: the
+ * tree passes them, so any finding fails.
+ *
  * The baseline (`security-baseline.json`) counts each rule's findings per file, so a line moving in
  * a file never fails the check, and a new finding of a rule in a file that already had one does.
  * `--update` refuses to record more findings than the baseline has; fix them instead (see
@@ -20,11 +24,15 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { main as workflowSecurity } from './workflow-security.mjs';
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
 const CONFIG = path.join(here, 'security.oxlintrc.json');
 export const BASELINE = path.join(here, 'security-baseline.json');
 const LINTED = /\.(?:[cm]?[jt]sx?)$/;
+/** The workflow files `workflow-security.mjs` checks. */
+export const WORKFLOW = /^\.github\/(?:workflows\/[^/]+|actions\/[^/]+\/action)\.ya?ml$/;
 
 const slash = (file) => file.replaceAll('\\', '/');
 
@@ -113,14 +121,22 @@ function readBaseline() {
 }
 
 function main(argv) {
+	const files = argv.filter((arg) => !arg.startsWith('--'));
+	const relative = files.map((file) => slash(path.relative(root, path.resolve(file))));
+	const workflows =
+		argv.includes('--update') || (files.length && !relative.some((file) => WORKFLOW.test(file)))
+			? 0
+			: workflowSecurity({ github: argv.includes('--format=github') });
+	return Math.max(workflows, lintSources(argv, files, relative));
+}
+
+function lintSources(argv, files, relative) {
 	const update = argv.includes('--update');
 	const github = argv.includes('--format=github');
-	const files = argv.filter((arg) => !arg.startsWith('--'));
 	const tracked = trackedFiles();
 	let targets;
 	let scope;
 	if (files.length) {
-		const relative = files.map((file) => slash(path.relative(root, path.resolve(file))));
 		scope = new Set(relative.filter((file) => LINTED.test(file) && !file.startsWith('..')));
 		targets = [...scope];
 		if (!targets.length) return 0;

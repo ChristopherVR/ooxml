@@ -18,6 +18,8 @@ export interface VisioFormulaLimits {
 	/** Explicit document context, required for numeric page functions. */
 	pageNumber?: number;
 	pageCount?: number;
+	/** Local shape dimensionality, or unknown if the host cannot prove the ShapeSheet. */
+	oneDimensional?: () => boolean | undefined;
 	maxLength?: number;
 	maxNodes?: number;
 	maxDepth?: number;

@@ -37,12 +37,11 @@
 		{
 			// Tests feed hostile input on purpose and never ship: only the rules about what a test
 			// itself does (prototype writes, identity replacements, message handlers) stay on, and
-			// URL substring checks outside the test files themselves (code scanning reports those
-			// in test-support helpers such as the security corpus).
+			// URL substring checks, which code scanning reports in tests and test-support helpers
+			// alike (compare a relationship type with `relatesType`, a host with `new URL`).
 			"files": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "**/test-support/**", "**/e2e/**"],
 			"rules": {
 				"regexp/no-super-linear-backtracking": "off",
-				"security/no-url-substring-check": "off",
 				"security/no-incomplete-escape": "off",
 				"security/no-incomplete-url-scheme-check": "off",
 				"security/no-loose-host-regexp": "off",
@@ -51,14 +50,6 @@
 				"security/no-regex-markup-removal": "off",
 				"security/no-unanchored-trailing-match": "off"
 			}
-		},
-		{
-			"files": ["**/test-support/**"],
-			"rules": { "security/no-url-substring-check": "error" }
-		},
-		{
-			"files": ["**/*.test.*", "**/*.spec.*"],
-			"rules": { "security/no-url-substring-check": "off" }
 		}
 	]
 }

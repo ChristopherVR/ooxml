@@ -79,14 +79,25 @@ function trackModuleStrings(context) {
 const URL_LIKE =
 	/^(?:[a-z][a-z\d+.-]*:)?\/\/[a-z\d-]+(?:\.[a-z\d-]+)+(?:[:/?#]|$)|^(?:[a-z\d-]+\.)+(?:com|org|net|io|dev|app|gov|edu|co|uk|de|info|test|example)(?:[:/?#]|$)/i;
 
+// A URL that stops at its host (`https://example.com`, `//example.com:8080`, `example.com`): as a
+// prefix it also matches `https://example.com.attacker.example`.
+const OPEN_ENDED_HOST = /^(?:(?:[a-z][a-z\d+.-]*:)?\/\/)?[a-z\d-]+(?:\.[a-z\d-]+)+(?::\d+)?$/i;
+// A bare host name with no leading dot: as a suffix it also matches `attackerexample.com`.
+const BARE_HOST = /^[a-z\d-]+(?:\.[a-z\d-]+)+$/i;
+
 const noUrlSubstringCheck = {
 	meta: {
 		type: 'problem',
 		docs: {
-			description: 'Do not decide on a URL or namespace by searching for it as a substring.',
+			description:
+				'Do not decide on a URL or namespace by searching for it as a substring, or by a prefix or suffix that stops at the host.',
 		},
 		messages: {
 			url: "'{{value}}' can appear anywhere in the text, with any host around it. Parse it (new URL(...).host, or the parsed XML root's namespaceURI) and compare exactly, or skip cheaply on a fragment that is not a URL.",
+			prefix:
+				"'{{value}}' ends at the host, so '{{value}}.attacker.example' also starts with it. Parse it and compare new URL(...).origin or .host exactly, or end the prefix with '/'.",
+			suffix:
+				"'{{value}}' has no leading dot, so 'attacker{{value}}' also ends with it. Parse it and compare new URL(...).hostname exactly, or test for '.{{value}}' as well.",
 		},
 		schema: [],
 	},
@@ -96,10 +107,14 @@ const noUrlSubstringCheck = {
 			Program: strings.Program,
 			CallExpression(node) {
 				const name = methodName(node);
-				if (name !== 'includes' && name !== 'indexOf' && name !== 'lastIndexOf') return;
 				const value = strings.resolve(node.arguments[0]);
-				if (value !== undefined && URL_LIKE.test(value)) {
+				if (value === undefined || !URL_LIKE.test(value)) return;
+				if (name === 'includes' || name === 'indexOf' || name === 'lastIndexOf') {
 					context.report({ node, messageId: 'url', data: { value } });
+				} else if (name === 'startsWith' && OPEN_ENDED_HOST.test(value)) {
+					context.report({ node, messageId: 'prefix', data: { value } });
+				} else if (name === 'endsWith' && BARE_HOST.test(value)) {
+					context.report({ node, messageId: 'suffix', data: { value } });
 				}
 			},
 		};

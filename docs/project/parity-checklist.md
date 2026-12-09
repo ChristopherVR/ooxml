@@ -3010,8 +3010,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       cannot sign, and saving an edit removes the signatures.
 - [ ] **P2** 3-D models: `am3d:preTrans` is parsed, not applied; `rot` handedness and
       orthographic scale are unverified.
-- [ ] **P2** `p:smartTags` is parsed and its recognizer part is kept, but has no editable model;
-      `p:revisionInfo` survival is unverified.
+- [ ] **P2** `p:smartTags` is parsed and its recognizer part is kept, but has no editable model.
+- [x] **P2** A presentation's existing [Revision Information part](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-pptx/ca43e072-32cf-47db-99e2-f751fa624118)
+      survives a slide rename and reorder, including its original bytes, content type and internal
+      relationship. The package test reopens and saves the result again; it does not establish
+      revision authoring or interoperability with PowerPoint's revision workflow.
 
 ### Editing and slide show
 

@@ -30,10 +30,10 @@ on:
         description: 'Base commit for scope "changed", for example the upstream commit a fork branch started from.'
         required: false
         default: ''
-      on_base:
-        description: 'With scope "changed": run the same checks on a base commit in the selected branch history instead, to see whether a failure is already there.'
-        type: boolean
-        default: false
+      head:
+        description: 'With scope "changed", dispatched on a branch or tag at your base: plan from the changes up to this branch commit, but run them on the base, to see whether a failure is already there.'
+        required: false
+        default: ''
   schedule:
     - cron: '17 3 * * *' # nightly full run: the safety net for `vitest --changed`
 
@@ -60,8 +60,6 @@ jobs:
       actions: read
     outputs:
       plan: ${{ steps.plan.outputs.plan }}
-      # The commit the other jobs check out: empty (the event's own) unless a run on the base.
-      ref: ${{ steps.plan.outputs.ref }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -74,10 +72,10 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || inputs.base }}
           SCOPE: ${{ inputs.scope || 'full' }}
-          ON_BASE: ${{ inputs.on_base || false }}
+          HEAD_REF: ${{ inputs.head || '' }}
           GITHUB_TOKEN: ${{ github.token }}
         # `--green-base` (pushes only) widens BASE to the newest successful ancestor commit.
-        run: node scripts/ci/ci-plan.mjs --event "$EVENT" --base "$BASE" --scope "$SCOPE" --on-base "$ON_BASE" --green-base true
+        run: node scripts/ci/ci-plan.mjs --event "$EVENT" --base "$BASE" --scope "$SCOPE" --head "$HEAD_REF" --green-base true
 
   lint:
     needs: plan
@@ -87,7 +85,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       # `github` output turns each finding into an annotation on the changed line.
@@ -101,7 +98,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -122,7 +118,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: bun run lint:security --format=github
@@ -134,7 +129,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: bun run typecheck:strict
@@ -146,7 +140,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: bun run typecheck:pptx
@@ -158,7 +151,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -181,7 +173,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
           # A full run and `vitest related` only need the checked-out tree.
           fetch-depth: ${{ fromJSON(needs.plan.outputs.plan).test.mode == 'changed' && '0' || '1' }}
@@ -221,7 +212,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: bun run build
@@ -255,7 +245,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: >-
@@ -276,7 +265,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -302,7 +290,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -335,7 +322,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -371,7 +357,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: bun run test:scripts
@@ -387,7 +372,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - name: Cache NuGet packages
@@ -404,7 +388,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: bun run test:mcp
@@ -428,7 +411,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -475,7 +457,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - id: setup
         uses: ./.github/actions/setup
@@ -537,7 +518,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -627,7 +607,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
           fetch-depth: 0
       - id: setup
@@ -703,7 +682,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -722,7 +700,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -762,7 +739,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -808,7 +784,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - id: setup
         uses: ./.github/actions/setup
@@ -922,7 +897,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - id: setup
         uses: ./.github/actions/setup
@@ -979,7 +953,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

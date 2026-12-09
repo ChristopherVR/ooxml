@@ -589,8 +589,25 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          ref: ${{ needs.release.outputs.release_sha }}
+          # The default branch, never a computed ref: the release commit is pinned below only
+          # after it is shown to be on main (docs/project/security-lint.md, workflow checks).
+          ref: main
           persist-credentials: false
+
+      - name: Pin the release commit
+        if: inputs.tag == ''
+        env:
+          RELEASE_SHA: ${{ needs.release.outputs.release_sha }}
+        run: |
+          if ! printf '%s' "$RELEASE_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::The release job reported no release commit."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$RELEASE_SHA" HEAD; then
+            echo "::error::The release commit $RELEASE_SHA is not on main."
+            exit 1
+          fi
+          git checkout --quiet --detach "$RELEASE_SHA"
 
       - name: Checkout the dispatched commit (re-publish)
         if: inputs.tag != ''
@@ -651,8 +668,25 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          ref: ${{ needs.release.outputs.release_sha }}
+          # The default branch, never a computed ref: the release commit is pinned below only
+          # after it is shown to be on main (docs/project/security-lint.md, workflow checks).
+          ref: main
           persist-credentials: false
+
+      - name: Pin the release commit
+        if: inputs.tag == ''
+        env:
+          RELEASE_SHA: ${{ needs.release.outputs.release_sha }}
+        run: |
+          if ! printf '%s' "$RELEASE_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::The release job reported no release commit."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$RELEASE_SHA" HEAD; then
+            echo "::error::The release commit $RELEASE_SHA is not on main."
+            exit 1
+          fi
+          git checkout --quiet --detach "$RELEASE_SHA"
 
       # Re-publish mode: the dispatched commit, which the guard above pins to main (the manifest
       # check ties it to the tag, and publish-plan checked the tag is an ancestor of main).
