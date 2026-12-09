@@ -13,6 +13,7 @@ import {
 	type TrueTypeSubset,
 } from '../../text/index';
 import type { PairKerning } from '../../text/truetype/kerning';
+import { sfntFromWebFont } from '../../text/truetype/woff';
 import { standardLatinLigatureClusters } from '../../text/truetype/glyph-substitution';
 import { toUnicodeCMap, type PdfCidFont, type PdfFontParts } from './pdf-cid-font';
 import { PdfTextLayerFont } from './pdf-text-layer-font';
@@ -70,7 +71,10 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		this.italic = !!file.italic || font.italicAngle !== 0;
 		if (roundWidths) this.pdfWidth = (text) => roundWidths(this.width(text) * 1000);
 	}
-	/** `undefined` when the bytes are not TrueType or the font's licence forbids embedding. */
+	/**
+	 * `undefined` when the bytes are neither TrueType/OpenType nor WOFF 1.0 (WOFF2 is not unpacked),
+	 * or the font's licence forbids embedding.
+	 */
 	static create(
 		file: PdfFontFile,
 		symbolGlyph?: PdfSymbolGlyph,
@@ -79,7 +83,8 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		truncateWidths?: boolean,
 		roundWidths?: (width: number) => number,
 	): PdfEmbeddedFont | undefined {
-		const font = parseTrueType(file.data);
+		// A WOFF 1.0 web font (what a host often passes for the screen) is unpacked to its sfnt.
+		const font = parseTrueType(sfntFromWebFont(file.data));
 		// A PDF carries a subset of the outlines: restricted, no-subsetting and bitmap-only faces
 		// may not be embedded that way.
 		if (!font || !mayEmbedFontSubset(embeddingPermission(font.embeddingFlags))) return undefined;
