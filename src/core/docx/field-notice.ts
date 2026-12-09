@@ -74,6 +74,17 @@ const OUTSIDE: ReadonlySet<string> = new Set([
 	'INFO',
 ]);
 
+/**
+ * Whether an instruction names a field whose result comes from outside the document (`OUTSIDE`).
+ * Updating some of them makes Word read a file (INCLUDETEXT, INCLUDEPICTURE), reach a network path
+ * (a UNC path sends the user's credentials) or start another program (LINK, DDE, DDEAUTO), so the
+ * tools that write field instructions refuse all of them. The name is the instruction's leading
+ * letters, so a name glued to its argument (`INCLUDETEXT"path"`) is caught too.
+ */
+export function fieldFromOutside(instr: string): boolean {
+	return OUTSIDE.has(/^\s*([a-z]+)/iu.exec(instr)?.[1]?.toUpperCase() ?? '');
+}
+
 function visitParagraphs(blocks: readonly Block[], visit: (paragraph: Paragraph) => void): void {
 	for (const block of blocks) {
 		if (block.type === 'paragraph') {

@@ -6,6 +6,7 @@ import { docxParagraphs, inspectDocx, setDocxRunText, suggestDocxRunText } from 
 import { loadDocx } from '../docx/parse';
 import { wrapDocxContentControl } from './docx-controls';
 import { setDocxRunFormat } from './docx-format';
+import { insertDocxField, removeDocxField } from './docx-fields';
 import { deleteDocxParagraph, insertDocxParagraph, splitDocxRun } from './docx-paragraphs';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -132,6 +133,34 @@ describe('Word run tools in every story', () => {
 		await expect(setDocxRunText(copied, 'txbx5-p0', 0, 'x')).rejects.toThrow(
 			'more than one paragraph',
 		);
+	});
+
+	it('inserts and removes a field in a shared header, a note and a text box', async () => {
+		const shared = await fixture({ sections: 2 });
+		const fields = [
+			['wordheader1xml-p0', 0, 'word/header1.xml'],
+			['fn1-p0', 1, 'word/footnotes.xml'],
+			['txbx5-p0', 0, 'word/document.xml'],
+		] as const;
+		for (const [id, runIndex, part] of fields) {
+			const { bytes } = await insertDocxField(shared, {
+				paragraphId: id,
+				runIndex,
+				offset: 0,
+				instruction: 'MERGEFIELD City',
+			});
+			expect(await partXml(bytes, part)).toContain(
+				'<w:fldSimple w:instr=" MERGEFIELD City "><w:r><w:t>«City»</w:t></w:r></w:fldSimple>',
+			);
+			expect(await textOf(bytes, id)).toMatch(/^ ?«City»/u);
+			const removed = await removeDocxField(bytes, {
+				paragraphId: id,
+				runIndex,
+				keepResult: false,
+			});
+			expect(await partXml(removed.bytes, part)).not.toContain('fldSimple');
+			expect(await textOf(removed.bytes, id)).toMatch(/City$/u);
+		}
 	});
 
 	it('keeps the paragraph, split, format and wrap tools to the body and its tables', async () => {
