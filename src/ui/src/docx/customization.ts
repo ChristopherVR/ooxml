@@ -62,7 +62,15 @@ export type WordCustomization = EditorCustomization<
 	WordRegionRenderer,
 	WordMenuContext,
 	WordRibbonTabId | 'table'
->;
+> & {
+	/**
+	 * Keeps Track Changes on, as Word's tracked-changes protection does, while changes can still be
+	 * accepted and rejected: the document opens with Track Changes and formatting tracking on,
+	 * nothing turns them off, and commands whose effect is not tracked (Design, style authoring)
+	 * are unavailable.
+	 */
+	readonly forceTrackChanges?: boolean | undefined;
+};
 
 /** A customisation resolved into what each render site asks. */
 export interface ResolvedWordCustomization {
@@ -83,6 +91,8 @@ export interface ResolvedWordCustomization {
 	readonly hiddenTabs: ReadonlySet<string>;
 	/** True when `file` is hidden: the File tab and its backstage are gone. */
 	readonly fileHidden: boolean;
+	/** `customization.forceTrackChanges`. */
+	readonly forceTrackChanges: boolean;
 }
 
 /** Resolves a host customisation (none: everything on, nothing added). */
@@ -108,6 +118,7 @@ export function resolveWordCustomization(
 		menuCommands: customization?.contextMenu?.extraCommands ?? [],
 		hiddenTabs,
 		fileHidden: hiddenTabs.has(FILE_RIBBON_TAB),
+		forceTrackChanges: customization?.forceTrackChanges === true,
 	};
 }
 

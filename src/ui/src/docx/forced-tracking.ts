@@ -1,0 +1,61 @@
+/**
+ * `customization.forceTrackChanges`: Track Changes stays on, as under Word's tracked-changes
+ * protection (`w:edit="trackedChanges"`), but without that protection's other rules: changes can
+ * still be accepted and rejected (as `review` and `customization.revisions` allow). Turning it on
+ * records formatting too, the way Word does when it enforces tracked changes.
+ */
+import type { DocumentModel } from 'ooxml-core/docx';
+import { Plugin } from 'prosemirror-state';
+import { DocAttrStep } from 'prosemirror-transform';
+import type { EditorView } from 'prosemirror-view';
+import { findLocalizedControl } from './localization';
+
+const RECORDING = ['trackChanges', 'trackFormatting'] as const;
+
+/** `model` with Track Changes and formatting tracking on (the same object when they already are). */
+export function withForcedTracking(model: DocumentModel): DocumentModel {
+	return model.trackChanges && model.trackFormatting !== false
+		? model
+		: { ...model, trackChanges: true, trackFormatting: true };
+}
+
+/** Whether `tr` turns Track Changes or formatting tracking off. */
+const stopsRecording = (tr: { steps: readonly unknown[] }): boolean =>
+	tr.steps.some((step) => {
+		if (!(step instanceof DocAttrStep)) return false;
+		const { attr, value } = step as unknown as { attr: string; value: unknown };
+		return (RECORDING as readonly string[]).includes(attr) && !value;
+	});
+
+/**
+ * Refuses local transactions that turn Track Changes or formatting tracking off while it is
+ * forced, whatever runs them (the ribbon, Tracking Options, undo, a host script). Collaboration
+ * steps from other peers pass.
+ */
+export function forcedTrackingPlugin(isForced: () => boolean): Plugin {
+	return new Plugin({
+		filterTransaction: (tr) =>
+			!isForced() || tr.getMeta('y-sync$') !== undefined || !stopsRecording(tr),
+	});
+}
+
+/** Turns recording on in an open document when the customisation starts forcing it. */
+export function enforceTracking(view: EditorView): void {
+	const { state } = view;
+	const tr = state.tr;
+	if (!state.doc.attrs.trackChanges) tr.setDocAttribute('trackChanges', true);
+	if (state.doc.attrs.trackFormatting === false) tr.setDocAttribute('trackFormatting', true);
+	if (tr.docChanged) view.dispatch(tr.setMeta('addToHistory', false));
+}
+
+/** While forced, Review > Track Changes shows pressed and disabled, Tracking Options disabled. */
+export function syncForcedTrackingControls(toolbar: HTMLElement, forced: boolean): void {
+	if (!forced) return;
+	const track = findLocalizedControl<HTMLButtonElement>(toolbar, 'Track changes');
+	if (track) {
+		track.setAttribute('aria-pressed', 'true');
+		track.disabled = true;
+	}
+	const options = findLocalizedControl<HTMLButtonElement>(toolbar, 'Tracking options');
+	if (options) options.disabled = true;
+}
