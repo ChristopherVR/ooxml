@@ -40,6 +40,7 @@ export function sameRuns(left: TextRun[], right: TextRun[]) {
 				'color',
 				'style',
 				'break',
+				'breakClear',
 			];
 			// A page or column break is a run of its own, never merged into the one before it: two
 			// breaks in a row (Insert > Blank page) must compare as two, or an edit that adds the
@@ -83,6 +84,7 @@ export function sameRuns(left: TextRun[], right: TextRun[]) {
 		'color',
 		'style',
 		'break',
+		'breakClear',
 	];
 	const sameNoteReference = (x?: TextRun['noteReference'], y?: TextRun['noteReference']) =>
 		x?.kind === y?.kind && x?.id === y?.id;

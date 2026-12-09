@@ -10,7 +10,7 @@ import {
 import type { Block, Paragraph, Revision, Table, TextRun } from './model';
 import { first, getW, isElement, named, buildXml, type XmlElement } from './xml';
 import { runPropertiesHaveUnknownContent } from './write-run-validation';
-import { classifyBreak, isCachedPageBreak } from './breaks';
+import { breakClear, classifyBreak, isCachedPageBreak } from './breaks';
 import { customNoteReference } from './custom-note-mark';
 import { parseDirectRunProperties } from './run-properties';
 import { parseDirectParagraphProperties } from './paragraph-properties';
@@ -108,6 +108,7 @@ function parseRun(node: XmlElement, revision?: Revision): TextRun {
 		return run;
 	}
 	let breakKind: 'page' | 'column' | undefined;
+	let clear: TextRun['breakClear'];
 	let noteReference = customNoteReference(content);
 	let noteMark: TextRun['noteMark'];
 	let noteSeparator: TextRun['noteSeparator'];
@@ -118,6 +119,7 @@ function parseRun(node: XmlElement, revision?: Revision): TextRun {
 		if (named(only, 'br')) {
 			const kind = classifyBreak(only);
 			if (kind === 'page' || kind === 'column') breakKind = kind;
+			clear = breakClear(only);
 		} else if (named(only, 'footnoteReference')) {
 			const id = getW(only, 'id');
 			if (id) noteReference = { kind: 'footnote', id };
@@ -151,6 +153,7 @@ function parseRun(node: XmlElement, revision?: Revision): TextRun {
 	if (positionalTab) run.positionalTab = positionalTab;
 	if (props && runPropertiesHaveUnknownContent(props)) run.sourceRunPropertiesXml = buildXml(props);
 	if (breakKind) run.break = breakKind;
+	if (clear) run.breakClear = clear;
 	if (noteReference) run.noteReference = noteReference;
 	if (noteMark) run.noteMark = noteMark;
 	if (noteSeparator) run.noteSeparator = noteSeparator;

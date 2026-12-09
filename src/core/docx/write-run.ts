@@ -373,6 +373,13 @@ export function writeRunPropertiesOf(
 	setRunProperties(doc, node, run, base);
 }
 
+/** A line break, with the side past floating objects where Word restarts the text. */
+function lineBreak(doc: XmlDocument, run: TextRun): XmlElement {
+	const br = makeW(doc, 'br');
+	if (run.breakClear) setAttribute(br, 'clear', run.breakClear);
+	return br;
+}
+
 /** The run's content after its `w:rPr`: text, a break, a field character, a note mark. */
 function writeRunContent(doc: XmlDocument, node: XmlElement, run: TextRun): XmlElement {
 	// A form field's own data element, kept so an unchanged field is written back byte for byte.
@@ -382,6 +389,7 @@ function writeRunContent(doc: XmlDocument, node: XmlElement, run: TextRun): XmlE
 	if (run.break) {
 		const br = makeW(doc, 'br');
 		setAttribute(br, 'type', run.break);
+		if (run.breakClear) setAttribute(br, 'clear', run.breakClear);
 		node.appendChild(br);
 		return node;
 	}
@@ -437,7 +445,7 @@ function writeRunContent(doc: XmlDocument, node: XmlElement, run: TextRun): XmlE
 	for (const { text: piece, special: isSpecial } of textPieces(run)) {
 		const special = isSpecial
 			? piece === '\n'
-				? makeW(doc, 'br')
+				? lineBreak(doc, run)
 				: (specialCharacterElement(doc, run, piece) ??
 					(piece === '\t' ? makeW(doc, 'tab') : undefined))
 			: undefined;

@@ -125,7 +125,7 @@ describe('DOCX paragraph formatting', () => {
 		expect(xml).not.toContain('<w:jc w:val="left"');
 	});
 
-	it.each(['<w:br w:clear="left"/>', '<w:br w:unknown="keep"/>'])(
+	it.each(['<w:br w:clear="bogus"/>', '<w:br w:unknown="keep"/>'])(
 		'rejects paragraph edits that would flatten special break %s and preserves no-op bytes',
 		async (breakXml) => {
 			const zip = new JSZip();

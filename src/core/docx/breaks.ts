@@ -1,4 +1,5 @@
 import { LiteElement } from '../xml/lite';
+import type { TextRun } from './model-run';
 import { getW, isElement, named, WORD_NS, type XmlElement } from './xml';
 
 /** A calculated pagination cache marker, not an authored break. Changed runs invalidate it. */
@@ -32,16 +33,30 @@ export function classifyBreak(element: XmlElement): 'page' | 'column' | 'textWra
 	return type === 'page' || type === 'column' ? type : 'textWrapping';
 }
 
+const CLEAR_VALUES = ['none', 'left', 'right', 'all'];
+
 /**
- * A page or column break with no other attributes. These are modeled explicitly (`TextRun.break`)
- * and are safe to relocate on edit; other special breaks (e.g. `w:clear`) remain unsupported.
+ * `w:br/@w:clear` when it restarts the text past floating objects (`left`, `right` or `all`). The
+ * model keeps it (`TextRun.breakClear`) so the writer puts it back.
+ */
+export function breakClear(element: XmlElement): TextRun['breakClear'] {
+	const clear = getW(element, 'clear');
+	return clear === 'left' || clear === 'right' || clear === 'all' ? clear : undefined;
+}
+
+/**
+ * A page or column break, or a line break that restarts the text past floating objects
+ * (`w:clear`), with no other attributes. These are modeled explicitly (`TextRun.break`,
+ * `TextRun.breakClear`) and are safe to relocate on edit.
  */
 export function isModeledBreak(element: XmlElement): boolean {
 	const kind = classifyBreak(element);
-	if (kind === 'textWrapping') return false;
+	if (kind === 'textWrapping' && !breakClear(element)) return false;
 	for (const attribute of Array.from(element.attributes)) {
 		if (attribute.namespaceURI === 'http://www.w3.org/2000/xmlns/') continue;
-		if (attribute.namespaceURI !== WORD_NS || attribute.localName !== 'type') return false;
+		if (attribute.namespaceURI !== WORD_NS) return false;
+		if (attribute.localName === 'clear' && CLEAR_VALUES.includes(attribute.value)) continue;
+		if (attribute.localName !== 'type') return false;
 	}
 	return true;
 }

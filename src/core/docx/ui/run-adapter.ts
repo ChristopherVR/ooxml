@@ -354,6 +354,9 @@ export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void 
 	if (
 		previous?.text &&
 		!previous.break &&
+		// A line break that clears floating objects keeps its own run (`TextRun.breakClear`).
+		!previous.breakClear &&
+		!run.breakClear &&
 		!previous.image &&
 		!previous.equation &&
 		!previous.noteReference &&

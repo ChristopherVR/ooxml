@@ -7,6 +7,37 @@ import { insertPageBreak, insertColumnBreak } from './page-break-command';
 import { schema } from './schema';
 
 describe('page/column break adapter', () => {
+	it('keeps a line break that clears floating objects as its own run through the editor', () => {
+		const model = createDocument();
+		model.blocks = [
+			{
+				type: 'paragraph',
+				id: 'p1',
+				runs: [
+					{ text: 'Graduate School' },
+					{ text: '\n', breakClear: 'all' },
+					{ text: 'of Florida' },
+					{ text: '', break: 'page', breakClear: 'all' },
+				],
+			},
+		];
+		const doc = modelToDoc(model);
+		expect(doc.firstChild!.content.content.map((node) => node.type.name)).toEqual([
+			'text',
+			'hardBreak',
+			'text',
+			'pageBreak',
+		]);
+		expect(docToModel(doc, model).blocks[0]).toMatchObject({
+			runs: [
+				{ text: 'Graduate School' },
+				{ text: '\n', breakClear: 'all' },
+				{ text: 'of Florida' },
+				{ text: '', break: 'page', breakClear: 'all' },
+			],
+		});
+	});
+
 	it('renders a page-break run as a visible marker node and round-trips it', () => {
 		const model = createDocument();
 		model.blocks = [
