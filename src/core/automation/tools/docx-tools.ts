@@ -159,7 +159,7 @@ export const docxTools: readonly AutomationTool[] = [
 	editTool({
 		name: 'docx_wrap_content_control',
 		description:
-			'Wrap a passage in a new content control and return its id. inline wraps runs firstRunIndex to lastRunIndex (inclusive) of one paragraph; block wraps body paragraphs paragraphId to lastParagraphId as rich text. Runs already in a control, a hyperlink, a field or a revision are rejected. A checkbox wraps a single ☐ or ☒ character; lists need items; placeholder marks the wrapped text as the prompt Word shows until the user types.',
+			'Wrap a passage in a new content control and return its id. inline wraps runs firstRunIndex to lastRunIndex (inclusive) of one paragraph; block wraps body paragraphs paragraphId to lastParagraphId as rich text. The new control goes inside the controls the whole passage is in and around those wholly in it, as Word nests them (only a rich text or group control holds others); a passage that cuts a control, or runs in a hyperlink, a field or a revision, are rejected. A checkbox wraps a single ☐ or ☒ character; lists need items; placeholder marks the wrapped text as the prompt Word shows until the user types.',
 		format,
 		extensions,
 		input: {

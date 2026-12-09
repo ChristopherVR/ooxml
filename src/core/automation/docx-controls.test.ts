@@ -9,6 +9,7 @@ import {
 	wrapDocxContentControl,
 } from './docx-controls';
 import { fillDocxFormFields, listDocxFormFields } from './docx-forms';
+import { insertDocxParagraph } from './docx-paragraphs';
 import { findAutomationTool } from './tools/index';
 
 const documentXml = async (bytes: Uint8Array) =>
@@ -132,7 +133,7 @@ describe('wrapping a passage in a content control', () => {
 		expect(reloaded[1]!.contentControl).toMatchObject({ level: 'block', alias: 'Terms' });
 	});
 
-	it('refuses nesting, fields and kinds that do not fit the passage', async () => {
+	it('refuses fields and kinds that do not fit the passage', async () => {
 		const { bytes, ids } = await docx(
 			[{ text: 'a' }, { text: 'b', field: { instr: 'PAGE', simple: true } }, { text: 'c' }],
 			[{ text: 'd' }],
@@ -146,20 +147,115 @@ describe('wrapping a passage in a content control', () => {
 		await expect(inline({ firstRunIndex: 0, items: [{ display: 'x' }] })).rejects.toThrow(
 			'needs items',
 		);
-		const once = await inline({ firstRunIndex: 0 });
-		await expect(
-			wrapDocxContentControl(once.bytes, {
+		const block = (extra: object) =>
+			wrapDocxContentControl(bytes, { level: 'block', paragraphId: ids[1]!, ...extra });
+		await expect(block({ kind: 'date' })).rejects.toThrow('rich text');
+		await expect(block({ lastParagraphId: ids[0]! })).rejects.toThrow('at or after');
+	});
+
+	it('nests a control inside the controls a passage is in and around those it holds', async () => {
+		const start = await docx(
+			[{ text: 'Ship to ' }, { text: 'Main Street, ' }, { text: 'Seattle' }, { text: ' today.' }],
+			[{ text: 'One' }],
+			[{ text: 'Two' }],
+		);
+		let bytes = start.bytes;
+		const wrap = async (extra: object) => {
+			const result = await wrapDocxContentControl(bytes, {
 				level: 'inline',
-				paragraphId: ids[0]!,
-				firstRunIndex: 0,
+				paragraphId: start.ids[0]!,
+				...extra,
+			});
+			bytes = result.bytes;
+			return result.id;
+		};
+		const address = await wrap({ firstRunIndex: 1, lastRunIndex: 2, tag: 'Address' });
+		const city = await wrap({ firstRunIndex: 2, kind: 'text', tag: 'City' });
+		await expect(wrap({ firstRunIndex: 0, lastRunIndex: 1 })).rejects.toThrow(
+			'cuts a content control',
+		);
+		await expect(wrap({ firstRunIndex: 2, tag: 'Inner' })).rejects.toThrow(
+			'Only a rich text or group control holds another control',
+		);
+		await expect(wrap({ firstRunIndex: 1, lastRunIndex: 2, kind: 'text' })).rejects.toThrow(
+			'Only a rich text control holds other controls',
+		);
+		const outer = await wrap({ firstRunIndex: 0, lastRunIndex: 3, tag: 'Outer' });
+		const [paragraph] = await paragraphs(bytes);
+		expect(
+			paragraph!.runs.map((run) => [
+				run.text,
+				...(run.outerContentControls ?? []).map((control) => control.id),
+				run.contentControl?.id,
+			]),
+		).toEqual([
+			['Ship to ', outer],
+			['Main Street, ', outer, address],
+			['Seattle', outer, address, city],
+			[' today.', outer],
+		]);
+		const tags = (await documentXml(bytes)).match(/<w:tag w:val="\w+"\/>|<\/w:sdt>|>[^<]+</gu);
+		expect(tags?.join('')).toBe(
+			'<w:tag w:val="Outer"/>>Ship to <<w:tag w:val="Address"/>>Main Street, <' +
+				'<w:tag w:val="City"/>>Seattle<</w:sdt></w:sdt>> today.<</w:sdt>>One<>Two<',
+		);
+
+		const block = async (extra: object) => {
+			const result = await wrapDocxContentControl(bytes, {
+				level: 'block',
+				paragraphId: start.ids[1]!,
+				...extra,
+			});
+			bytes = result.bytes;
+			return result.id;
+		};
+		const section = await block({ lastParagraphId: start.ids[2]!, tag: 'Section' });
+		const condition = await block({ tag: 'Condition' });
+		await expect(
+			wrapDocxContentControl(bytes, {
+				level: 'block',
+				paragraphId: start.ids[0]!,
+				lastParagraphId: start.ids[1]!,
 			}),
-		).rejects.toThrow('already in a content control');
-		const block = (bytesIn: Uint8Array, extra: object) =>
-			wrapDocxContentControl(bytesIn, { level: 'block', paragraphId: ids[1]!, ...extra });
-		await expect(block(bytes, { kind: 'date' })).rejects.toThrow('rich text');
-		await expect(block(bytes, { lastParagraphId: ids[0]! })).rejects.toThrow('at or after');
-		const wrapped = await block(bytes, {});
-		await expect(block(wrapped.bytes, {})).rejects.toThrow('already in a block content control');
+		).rejects.toThrow('cuts a content control');
+		const around = await block({ lastParagraphId: start.ids[2]!, tag: 'Group' });
+		const [, one, two] = await paragraphs(bytes);
+		const chain = (paragraph: Paragraph) =>
+			[...(paragraph.outerContentControls ?? []), paragraph.contentControl].map((c) => c?.id);
+		expect([chain(one!), chain(two!)]).toEqual([
+			[section, around, condition],
+			[section, around],
+		]);
+		expect(
+			(await documentXml(bytes)).match(/<w:tag w:val="\w+"\/>|<\/w:sdt>|>[^<]+</gu)?.join(''),
+		).toContain(
+			'<w:tag w:val="Section"/><w:tag w:val="Group"/><w:tag w:val="Condition"/>>One<</w:sdt>>Two<</w:sdt></w:sdt>',
+		);
+	});
+
+	it('wraps a paragraph added in a block control, inside that control', async () => {
+		const start = await docx([{ text: 'One' }], [{ text: 'Two' }]);
+		let { bytes } = await wrapDocxContentControl(start.bytes, {
+			level: 'block',
+			paragraphId: start.ids[0]!,
+			lastParagraphId: start.ids[1]!,
+			tag: 'Section',
+		});
+		// A paragraph added after the last one takes its controls, as pressing Enter does.
+		const added = await insertDocxParagraph(bytes, {
+			paragraphId: start.ids[1]!,
+			position: 'after',
+			text: 'Added',
+		});
+		({ bytes } = await wrapDocxContentControl(added.bytes, {
+			level: 'block',
+			paragraphId: added.id!,
+			tag: 'Condition',
+		}));
+		const tags = (await documentXml(bytes)).match(/<w:tag w:val="\w+"\/>|<\/w:sdt>|>[^<]+</gu);
+		expect(tags?.join('')).toBe(
+			'<w:tag w:val="Section"/>>One<>Two<<w:tag w:val="Condition"/>>Added<</w:sdt></w:sdt>',
+		);
 	});
 
 	it('runs through the shared tool definitions', async () => {

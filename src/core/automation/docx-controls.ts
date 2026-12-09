@@ -7,7 +7,7 @@ import { chainOf } from '../docx/content-controls/chains';
 import type { Block, Paragraph } from '../docx/model';
 import { loadDocx } from '../docx/parse';
 import { docxBodyParagraphs } from './docx';
-import { inField, wrapped } from './docx-run-guards';
+import { inField } from './docx-run-guards';
 
 /** Headless Word content control authoring (wrap, unwrap, properties), shared by MCP and others. */
 
@@ -49,8 +49,48 @@ const BOXES = new Map([
 	['☒', true],
 ]);
 
-/** The paragraphs a block control wraps: consecutive body paragraphs, none in a control yet. */
-function blockParagraphs(body: readonly Block[], wrap: DocxControlWrap): Paragraph[] {
+/** Controls that hold other controls in Word; a plain text, list, date or checkbox one does not. */
+const HOLDS = new Set<ContentControl['kind']>(['richText', 'group']);
+
+/**
+ * Where a new control goes among the controls around runs or blocks `start` to `end` (inclusive):
+ * inside the ones they all share, outermost first (a passage that is all of a control's content
+ * goes inside it), around the others, which must lie wholly in the passage.
+ */
+function sharedControls(
+	items: readonly Holder[],
+	start: number,
+	end: number,
+	kind: ContentControl['kind'],
+): ContentControl[] {
+	const chains = items.map(chainOf);
+	const inside = chains.slice(start, end + 1);
+	let depth = 0;
+	while (inside.every((chain) => chain[depth] && chain[depth]!.id === inside[0]![depth]!.id))
+		depth++;
+	const cut = [chains[start - 1], chains[end + 1]].some((chain) => {
+		const edge = chain?.[depth];
+		return edge && inside.some((other) => other[depth]?.id === edge.id);
+	});
+	if (cut) throw new Error('The passage cuts a content control: wrap all of it or none of it');
+	const around = inside[0]!.slice(0, depth);
+	if (around.length && !HOLDS.has(around.at(-1)!.kind))
+		throw new Error('Only a rich text or group control holds another control');
+	if (inside.some((chain) => chain.length > depth) && kind !== 'richText')
+		throw new Error('Only a rich text control holds other controls');
+	return around;
+}
+
+/** Puts `control` in the chain of `holder` right after the `depth` controls it goes inside. */
+function nest(holder: Holder, control: ContentControl, depth: number): void {
+	const chain = chainOf(holder);
+	const next = [...chain.slice(0, depth), control, ...chain.slice(depth)];
+	holder.contentControl = next.at(-1)!;
+	if (next.length > 1) holder.outerContentControls = next.slice(0, -1);
+}
+
+/** The paragraphs a block control wraps (consecutive body paragraphs) and the controls it goes in. */
+function blockParagraphs(body: readonly Block[], wrap: DocxControlWrap) {
 	const start = body.findIndex((block) => block.id === wrap.paragraphId);
 	const end = body.findIndex((block) => block.id === (wrap.lastParagraphId ?? wrap.paragraphId));
 	if (start < 0 || end < start)
@@ -58,15 +98,14 @@ function blockParagraphs(body: readonly Block[], wrap: DocxControlWrap): Paragra
 	const range = body.slice(start, end + 1);
 	if (!range.every((block): block is Paragraph => block.type === 'paragraph'))
 		throw new Error('A block control wraps consecutive paragraphs, not tables');
-	if (range.some((paragraph) => paragraph.contentControl))
-		throw new Error('A paragraph is already in a block content control');
-	return range;
+	return { range, depth: sharedControls(body, start, end, 'richText').length };
 }
 
 /**
  * Wraps runs of a paragraph (`inline`) or consecutive body paragraphs (`block`) in a new content
- * control and returns its id. A new inline control goes only around runs in no control or
- * hyperlink yet and never holds a field or a tracked change; a block control is rich text.
+ * control and returns its id. It nests inside the controls the whole passage is in and around
+ * those wholly in it (`sharedControls`). An inline control never holds a field, a hyperlink or a
+ * tracked change; a block control is rich text.
  */
 export async function wrapDocxContentControl(bytes: Uint8Array, wrap: DocxControlWrap) {
 	const { level, kind = 'richText', items, dateFormat } = wrap;
@@ -95,7 +134,8 @@ export async function wrapDocxContentControl(bytes: Uint8Array, wrap: DocxContro
 		if (wrap.firstRunIndex !== undefined || wrap.lastRunIndex !== undefined)
 			throw new Error('A block control wraps paragraphs: give lastParagraphId, not run indexes');
 		if (kind !== 'richText') throw new Error('A block control is rich text');
-		for (const paragraph of blockParagraphs(model.blocks, wrap)) paragraph.contentControl = control;
+		const { range, depth } = blockParagraphs(model.blocks, wrap);
+		for (const paragraph of range) nest(paragraph, control, depth);
 		return { bytes: await loaded.save(), id: control.id, warnings: model.warnings };
 	}
 	if (wrap.lastParagraphId !== undefined)
@@ -112,8 +152,8 @@ export async function wrapDocxContentControl(bytes: Uint8Array, wrap: DocxContro
 	)
 		throw new Error('Paragraph or runs do not exist');
 	const runs = paragraph.runs.slice(first, last + 1);
-	if (runs.some((run) => wrapped(run)))
-		throw new Error('The runs are already in a content control or a hyperlink');
+	// Saving writes a hyperlink inside a run's controls, never a control inside a hyperlink.
+	if (runs.some((run) => run.link)) throw new Error('The runs are in a hyperlink');
 	if (runs.some((run) => inField(run) || run.revision))
 		throw new Error('An inline control cannot hold a field or a tracked change');
 	if (kind === 'checkbox') {
@@ -121,7 +161,8 @@ export async function wrapDocxContentControl(bytes: Uint8Array, wrap: DocxContro
 		if (checked === undefined) throw new Error('A checkbox wraps a single ☐ or ☒ character');
 		control.checked = checked;
 	}
-	for (const run of runs) run.contentControl = control;
+	const depth = sharedControls(paragraph.runs, first, last, kind).length;
+	for (const run of runs) nest(run, control, depth);
 	return { bytes: await loaded.save(), id: control.id, warnings: model.warnings };
 }
 
