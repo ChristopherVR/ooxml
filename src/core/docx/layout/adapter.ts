@@ -718,6 +718,7 @@ export function adaptDocumentModel(
 		if (openType && formatting.numForm !== undefined) adapted.numForm = formatting.numForm;
 		if (formatting.textShadow !== undefined) adapted.textShadow = formatting.textShadow;
 		if (formatting.textGlow !== undefined) adapted.textGlow = formatting.textGlow;
+		if (formatting.textReflection !== undefined) adapted.textReflection = formatting.textReflection;
 		if (formatting.textScene3d !== undefined) adapted.textScene3d = formatting.textScene3d;
 		const effects = layoutTextEffects(formatting);
 		if (effects) adapted.textEffects = effects;

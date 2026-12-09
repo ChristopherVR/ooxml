@@ -75,6 +75,8 @@ export interface LayoutRun extends NumberTypography {
 	textShadow?: TextRun['textShadow'];
 	/** `w14:glow`: the room its radius takes above and below the line (EMU). */
 	textGlow?: TextRun['textGlow'];
+	/** `w14:reflection`: the room its visible part takes below the line. */
+	textReflection?: TextRun['textReflection'];
 	textScene3d?: TextRun['textScene3d'];
 	textEffects?: LayoutTextEffects;
 	/** `#rrggbb`, display only. */

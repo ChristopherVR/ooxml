@@ -59,6 +59,26 @@ function shadowRoomPx(
 }
 
 /**
+ * The room a `w14:reflection` takes below its text: the text above the baseline mirrored under it,
+ * cut at `endPos` and scaled by `sy`, pushed down by `dist` and spread by its blur like a glow, less
+ * the descent already there; nothing above. Word 16 (R-reflet, Arial, Times New Roman and Calibri,
+ * 11 to 60 pt, end 0 to 100 %, distance 0 to 4 pt, blur 0 to 6 pt, sy -50 and -100 %): within 0.12 pt
+ * for the end, size and scale; blur and distance measured at 22 pt.
+ */
+function reflectionRoomPx(
+	reflection: LayoutRun['textReflection'],
+	sizePt: number,
+	{ ascent, descent }: { ascent: number; descent: number },
+): number {
+	if (!reflection || reflection.endPos <= 0) return 0;
+	const emuToPx = 96 / 914400;
+	const mirrored = (Math.abs(reflection.sy) / 100000) * (reflection.endPos / 100000) * ascent;
+	const blur = reflection.blurRad * emuToPx * 0.77 * shadowRoomShare(sizePt);
+	const dist = reflection.dist * emuToPx * 1.26;
+	return Math.max(0, mirrored + blur + dist - descent);
+}
+
+/**
  * The room a run's `w14:shadow` and `w14:glow` take above and below its text, the larger of the
  * two on each side. A glow takes the room of a shadow blurred to 0.77 of its radius, at 11, 22
  * and 44 pt (R-effets-texte, R-effets-taille, Word 16).
@@ -66,11 +86,16 @@ function shadowRoomPx(
 function effectRoomPx(
 	run: LayoutRun | undefined,
 	sizePt: number,
+	metrics: { ascent: number; descent: number },
 ): { above: number; below: number } {
 	const shadow = shadowRoomPx(run?.textShadow, sizePt);
-	if (!run?.textGlow) return shadow;
+	const reflection = reflectionRoomPx(run?.textReflection, sizePt, metrics);
+	if (!run?.textGlow) return { above: shadow.above, below: Math.max(shadow.below, reflection) };
 	const glow = (run.textGlow.rad * 96 * 0.77 * shadowRoomShare(sizePt)) / 914400;
-	return { above: Math.max(shadow.above, glow), below: Math.max(shadow.below, glow) };
+	return {
+		above: Math.max(shadow.above, glow),
+		below: Math.max(shadow.below, glow, reflection),
+	};
 }
 
 const tagExtent = {
@@ -138,7 +163,7 @@ export function tokenExtent(
 	if (forLine) {
 		// A script measures at its unscaled size for line height. Its rise or drop only moves the glyph.
 		const lineShift = run?.positionPx ?? 0;
-		const room = effectRoomPx(run, run?.fontSizePt ?? DEFAULT_FONT_SIZE_PT);
+		const room = effectRoomPx(run, run?.fontSizePt ?? DEFAULT_FONT_SIZE_PT, { ascent, descent });
 		const border = run?.textBorder;
 		const inset = border ? border.widthPx + border.spacePx : 0;
 		return {

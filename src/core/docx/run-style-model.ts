@@ -46,6 +46,7 @@ export type RunFormatting = Pick<
 	| 'numForm'
 	| 'textShadow'
 	| 'textGlow'
+	| 'textReflection'
 	| 'textScene3d'
 	| 'kerningHalfPoints'
 	| 'positionHalfPoints'
