@@ -1154,7 +1154,11 @@ function measureParagraph(
 		} else if (!wouldFit && token.kind !== 'space' && !hanging) {
 			// The first word after a left tab does not fit: Word moves the tab to the next line, where
 			// it goes to the first stop after the line's start, instead of leaving it behind (#420).
-			const tabRun = placed.length > 1 ? placed.at(-1) : undefined;
+			const carry = jump || !token.glue ? 0 : gluedCarry(tokens, tokenIndex, placedTokens(), true);
+			// The same when the word is split across runs (page fields, R-coupure-pied-17): the tab goes
+			// down with the pieces of the word already on the line.
+			const tabAt = placed.length - 1 - (carry < placed.length ? carry : 0);
+			const tabRun = tabAt > 0 ? placed[tabAt] : undefined;
 			if (
 				token.kind === 'word' &&
 				!jump &&
@@ -1163,13 +1167,13 @@ function measureParagraph(
 				!paragraph.runs[tabRun.token.runIndex]?.positionalTab &&
 				!paragraph.runs[tabRun.token.runIndex]?.marker?.legacy
 			) {
-				placed.pop();
-				tokenCursor = tokenIndex - 1;
+				const moved = placed.length - tabAt;
+				placed.splice(tabAt);
+				tokenCursor = tokenIndex - moved;
 				flushLine(false, undefined);
-				tokenIndex -= 2;
+				tokenIndex -= moved + 1;
 				continue;
 			}
-			const carry = jump || !token.glue ? 0 : gluedCarry(tokens, tokenIndex, placedTokens(), true);
 			if (token.kind === 'word' && !jump) {
 				// Legacy squeezing accounts for existing hyphens above. Its interaction with automatic
 				// hyphenation is unmeasured.
