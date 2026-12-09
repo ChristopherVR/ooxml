@@ -63,6 +63,8 @@ Not every Excel function exists: an unknown one shows `#NAME?`. `WEBSERVICE` is 
 
 [WRAPROWS](https://support.microsoft.com/en-us/excel/functions/wraprows-function) and [WRAPCOLS](https://support.microsoft.com/en-us/excel/functions/wrapcols-function) spill just one unpadded row or column when the full input vector fits. A shorter final row or column is still padded when the vector takes more than one.
 
+[TOCOL](https://support.microsoft.com/en-us/excel/functions/tocol-function) and [TOROW](https://support.microsoft.com/en-us/excel/functions/torow-function) return numeric zero for retained blank cells, including when nested inside another formula. The ignore modes still control which blank and error cells are dropped.
+
 Circular references are reported and left at 0 unless iterative calculation is on. Turn it on in File > Options > Formulas (Enable iterative calculation, with Maximum iterations and Maximum change); the setting is saved with the workbook (`calcPr iterate`, `iterateCount`, `iterateDelta`). A circular group is then recalculated up to the maximum iterations and stops once no cell changes by more than the maximum change. Turning it on or off is not an undo step.
 
 Calculation can be switched between Automatic and Manual (Formulas > Calculation Options, or File > Options); the mode is saved with the workbook. Calculate Now (F9) and Calculate Sheet (Shift+F9) recalculate on demand. Show Formulas (Ctrl+\`) displays formula text instead of results.
