@@ -62,7 +62,13 @@ export type WordCustomization = EditorCustomization<
 	WordRegionRenderer,
 	WordMenuContext,
 	WordRibbonTabId | 'table'
->;
+> & {
+	/**
+	 * The font names the Font box and the Font dialog offer instead of Word's list: the fonts the
+	 * readers have, the house fonts among them. Unset or empty: Word's list.
+	 */
+	readonly fontFamilies?: readonly string[] | null | undefined;
+};
 
 /** A customisation resolved into what each render site asks. */
 export interface ResolvedWordCustomization {
@@ -83,6 +89,8 @@ export interface ResolvedWordCustomization {
 	readonly hiddenTabs: ReadonlySet<string>;
 	/** True when `file` is hidden: the File tab and its backstage are gone. */
 	readonly fileHidden: boolean;
+	/** The host's font names (trimmed, blanks left out), or undefined for Word's list. */
+	readonly fontFamilies: readonly string[] | undefined;
 }
 
 /** Resolves a host customisation (none: everything on, nothing added). */
@@ -108,7 +116,13 @@ export function resolveWordCustomization(
 		menuCommands: customization?.contextMenu?.extraCommands ?? [],
 		hiddenTabs,
 		fileHidden: hiddenTabs.has(FILE_RIBBON_TAB),
+		fontFamilies: hostFontFamilies(customization?.fontFamilies),
 	};
+}
+
+function hostFontFamilies(value: readonly string[] | null | undefined) {
+	const families = (value ?? []).map((family) => family.trim()).filter(Boolean);
+	return families.length ? families : undefined;
 }
 
 /** The resolution of "no customisation", shared so it is allocated once. */

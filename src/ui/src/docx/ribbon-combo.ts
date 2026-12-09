@@ -1,4 +1,5 @@
 import { emit } from './events';
+import { findLocalizedControl } from './localization';
 import type { RibbonAction } from './ribbon-action';
 import { openListPopover } from './ribbon-popover';
 import { ribbonIcon } from './ribbon-icons';
@@ -26,6 +27,26 @@ export const FONT_FAMILIES = [
 	'Trebuchet MS',
 	'Verdana',
 ];
+
+/**
+ * The Font box entries for `families` (the host's `fontFamilies`, else Word's list): blanks and
+ * repeats left out, in the given order.
+ */
+export function fontFamilyItems(families: readonly string[] = FONT_FAMILIES): string[] {
+	return buildFontCatalog({ allFonts: families }).flatMap((group) =>
+		group.entries.map((entry) => entry.family),
+	);
+}
+
+/**
+ * Offers the host's `customization.fontFamilies` (none: Word's list) in the ribbon's Font box.
+ * Only the offered names change: a document's own fonts still show and apply, and any family can
+ * still be typed.
+ */
+export function setFontFamilyItems(toolbar: HTMLElement, families?: readonly string[]): void {
+	const combo = findLocalizedControl<ComboInput>(toolbar, 'Font family');
+	if (combo?.comboItems) combo.comboItems = fontFamilyItems(families);
+}
 
 /** Word's font size ladder, offered in the list; any size from 1 to 1638 pt can be typed. */
 export const FONT_SIZES = [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72];
@@ -71,11 +92,7 @@ export function comboBox(
 	input.setAttribute('aria-expanded', 'false');
 	input.autocomplete = 'off';
 	input.spellcheck = false;
-	input.comboItems = options.preview
-		? buildFontCatalog({ allFonts: items }).flatMap((group) =>
-				group.entries.map((entry) => entry.family),
-			)
-		: [...items];
+	input.comboItems = options.preview ? fontFamilyItems(items) : [...items];
 	let committed = '';
 	const commit = (raw: string) => {
 		const value = parse(raw);
