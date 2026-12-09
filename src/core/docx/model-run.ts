@@ -124,6 +124,11 @@ export interface TextRun extends NumberTypography {
 	 */
 	break?: 'page' | 'column';
 	/**
+	 * `w:br/@w:clear` of the run's break: where the text restarts past floating objects (`left`,
+	 * `right` or `all`). On a line break the run's text is the single `\n` of that break.
+	 */
+	breakClear?: 'left' | 'right' | 'all';
+	/**
 	 * A run that is itself a footnote/endnote reference mark (`w:footnoteReference` /
 	 * `w:endnoteReference`) instead of visible text. `text` is empty on these runs; the numeric
 	 * mark is derived from document order, not stored here.

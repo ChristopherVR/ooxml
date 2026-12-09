@@ -119,6 +119,50 @@ describe('page and column breaks', () => {
 		});
 	});
 
+	it('edits a paragraph whose line break clears floating objects (University of Florida thesis)', async () => {
+		const { bytes } = await fixture(
+			'<w:p><w:r><w:t>Presented to the Graduate School</w:t></w:r><w:r w:rsidR="001949BD"><w:br w:type="textWrapping" w:clear="all"/><w:t xml:space="preserve">of the University of Florida </w:t></w:r></w:p>' +
+				'<w:p><w:r><w:t>Part</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:br w:type="page" w:clear="all"/></w:r></w:p>',
+		);
+		const loaded = await loadDocx(bytes);
+		const lines = expectParagraph(loaded.model.blocks[0]);
+		expect(lines.runs).toMatchObject([
+			{ text: 'Presented to the Graduate School' },
+			{ text: '\n', breakClear: 'all' },
+			{ text: 'of the University of Florida ' },
+		]);
+		expect(expectParagraph(loaded.model.blocks[1]).runs[1]).toMatchObject({
+			break: 'page',
+			breakClear: 'all',
+		});
+		lines.runs[0]!.text = 'Presented to the Graduate School,';
+		lines.runs[2]!.text = 'of the University of Florida, ';
+		const part = expectParagraph(loaded.model.blocks[1]);
+		part.runs[0]!.text = 'Part one';
+		const xml = await documentXml(await loaded.save());
+		expect(
+			xml.match(/<w:br w:clear="all"\/>|<w:br w:type="textWrapping" w:clear="all"\/>/g),
+		).toHaveLength(1);
+		expect(xml).toContain('<w:br w:type="page" w:clear="all"/>');
+		expect(xml).toContain('of the University of Florida, ');
+	});
+
+	it('writes a cleared line break back when its run is new', async () => {
+		const { bytes } = await fixture('<w:p><w:r><w:t>A</w:t></w:r></w:p>');
+		const loaded = await loadDocx(bytes);
+		expectParagraph(loaded.model.blocks[0]).runs.push(
+			{ text: '\n', breakClear: 'left' },
+			{ text: 'B' },
+		);
+		const saved = await loaded.save();
+		expect(await documentXml(saved)).toContain('<w:br w:clear="left"/>');
+		expect(expectParagraph((await loadDocx(saved)).model.blocks[0]).runs).toEqual([
+			{ text: 'A' },
+			{ text: '\n', breakClear: 'left' },
+			{ text: 'B' },
+		]);
+	});
+
 	it('models a column break run and round-trips it', async () => {
 		const { bytes } = await fixture('<w:p><w:r><w:br w:type="column"/></w:r></w:p>');
 		const loaded = await loadDocx(bytes);
