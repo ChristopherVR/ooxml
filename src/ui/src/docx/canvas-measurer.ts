@@ -106,6 +106,26 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 			ascent: (ascent + above) / referencePx,
 			height: height / referencePx,
 		};
+		// Word lays an Office font's line out on its Windows metrics (and the hhea leading past
+		// them): ascent + descent + leading from the Office table. A browser that reads the hhea
+		// ascender and descender instead (Chromium on Linux) splits Calibri's 1950 + 550 units as
+		// 1536 + 452 of gap above and 512 below, each line's baseline 0.019 em low and a Symbol
+		// bullet's line 0.019 em short (M-104); and it makes Corbel's line its hhea 2473 units
+		// rather than Windows' 2500, 1.1% short (2149). When the browser's box is within 3% of the
+		// table's, the table's height and descent place the line; a box further off is another
+		// face than the one the table describes.
+		const word = wordFaceVerticalMetrics(font.family, font.fallback);
+		if (word && !word.lineGap) {
+			const total = word.ascent + word.descent;
+			const off = Math.abs(metrics.height - total);
+			// The table keeps four decimals: within them, the browser's box is the table's already.
+			const heightOff = off > 0.002;
+			const descentOff = Math.abs(metrics.height - metrics.ascent - word.descent) > 0.002;
+			if (off < 0.03 * total && (heightOff || descentOff)) {
+				if (heightOff) metrics.height = total;
+				metrics.ascent = metrics.height - word.descent;
+			}
+		}
 		// Word gives a legacy East Asian font (MS Gothic, MS Mincho, SimSun…) a line 0.3 em taller
 		// than its glyph box, as the PDF export's file measurer does: a browser reads 1 em.
 		const eastAsian = wordEastAsianLineMetrics(font.family);
@@ -113,21 +133,6 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 			metrics.ascent = eastAsian.ascent;
 			metrics.height = eastAsian.ascent + eastAsian.descent;
 		}
-		// Word sets an Office font's baseline one Windows descent above the bottom of its line. A
-		// browser that reads the hhea ascender and descender instead (Chromium on Linux) splits
-		// Calibri's 1950 + 550 units as 1536 + 452 of gap above and 512 below: each line's
-		// baseline 0.019 em low, and a Symbol bullet's line 0.019 em short, since the bullet's
-		// taller ascent then meets a shallower descent (M-104). When the box is the face's own
-		// height, the table's descent places the baseline.
-		const word = wordFaceVerticalMetrics(font.family, font.fallback);
-		if (
-			word &&
-			!word.lineGap &&
-			Math.abs(metrics.height - word.ascent - word.descent) < 0.005 &&
-			// The table keeps four decimals: a descent within them is the browser's already.
-			Math.abs(metrics.height - metrics.ascent - word.descent) > 0.002
-		)
-			metrics.ascent = metrics.height - word.descent;
 		if (metricCache.size >= 256) metricCache.delete(metricCache.keys().next().value!);
 		metricCache.set(faceKey, metrics);
 		return metrics;
