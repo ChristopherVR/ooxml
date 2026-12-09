@@ -23,6 +23,7 @@ import {
 	localToParent,
 	visioDateTimePart,
 	visioDateSerial,
+	visioDateValue,
 	visioTimeSerial,
 	visioTimeValue,
 } from './formula-extra-functions';
@@ -172,14 +173,14 @@ export function evaluateVisioFormula(
 				return formulaFailure('unsupported', 'TIME with text arguments');
 			return visioTimeSerial({ hour: arg(0), minute: arg(1), second: arg(2) });
 		}
-		if (name === 'TIMEVALUE') {
+		if (name === 'DATEVALUE' || name === 'TIMEVALUE') {
 			arity(1, 2);
-			if (node.args.length === 2)
-				return formulaFailure('unsupported', 'TIMEVALUE with a locale argument');
+			const locale = node.args[1];
+			if (locale && (name === 'TIMEVALUE' || locale.kind !== 'string' || !locale.omitted))
+				return formulaFailure('unsupported', name + ' with a locale argument');
 			const first = node.args[0]!;
-			return visioTimeValue(
-				isFormulaTextValue(first) ? evaluateFormulaText(first, textContext, 1) : arg(0),
-			);
+			const date = isFormulaTextValue(first) ? evaluateFormulaText(first, textContext, 1) : arg(0);
+			return name === 'DATEVALUE' ? visioDateValue(date) : visioTimeValue(date);
 		}
 		if (name === 'SHEETREF' || name === 'LOCTOPAR')
 			return formulaFailure('unsupported', `${name} does not return a number`);

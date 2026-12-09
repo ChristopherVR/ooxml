@@ -374,7 +374,7 @@ describe('ShapeSheet angle, sum and point functions', () => {
 	});
 
 	it('still refuses what Visio documents but this evaluator does not run', () => {
-		for (const name of ['ANGLETOPAR', 'LOCTOLOC', 'FORMATEX', 'DATEVALUE', 'EVALTEXT'])
+		for (const name of ['ANGLETOPAR', 'LOCTOLOC', 'FORMATEX', 'EVALTEXT'])
 			expect(() => run(`${name}(1)`)).toThrow();
 	});
 });

@@ -82,6 +82,75 @@ describe('DATE', () => {
 	});
 });
 
+describe('bounded native DATEVALUE', () => {
+	it.each([
+		['DATEVALUE(0.9999996)', 0],
+		['DATEVALUE(1.9999996)', 1],
+		['DATEVALUE(35580.6337)', 35580],
+		['DATEVALUE(2958465.999)', 2958465],
+		['DATEVALUE(1,)', 1],
+		['DATEVALUE(DATE(2020,2,29))', 43890],
+		['DATEVALUE(TIME(14,30,0))', 0],
+		['DATEVALUE("1899-12-30")', 0],
+		['DATEVALUE("  2020-2-29  ")', 43890],
+		['DATEVALUE("2020-"&"02-29")', 43890],
+		['DATEVALUE("1900-02-28")', 60],
+		['DATEVALUE("2099-12-31")', 73050],
+		['DATEVALUE("2400-2-29 1:9:8")', 182682],
+		['DATEVALUE("8000-12-31  23:59:59")', 2228346],
+		['DATEVALUE("8900-01-01 23:59:59")', 2556700],
+	] as const)('%s removes the time without losing the date type', (formula, value) => {
+		expect(run(formula)).toEqual({ value, unit: 'time' });
+		expect(analyzeVisioFormula(formula).unsupportedFunctions).toEqual([]);
+	});
+
+	it.each([
+		'""',
+		'" "',
+		'"1900-02-29"',
+		'"2020-02-30"',
+		'"2021-02-29"',
+		'"2020-00-31"',
+		'"2020-13-01"',
+		'"2020-02-29 24:00"',
+		'"2020-02-29 23:59:60"',
+		'"8900-01-02"',
+		'"9999-12-31"',
+	])('returns a native value error for a blank or invalid supported date %s', (quoted) => {
+		expect(() => run('DATEVALUE(' + quoted + ')')).toThrow(
+			expect.objectContaining({ code: 'value' }),
+		);
+		expect(number('IFERROR(DATEVALUE(' + quoted + '),-1)')).toBe(-1);
+	});
+
+	it.each([
+		'"-1/-2/2026"',
+		'"02/03/2004"',
+		'"0001-01-01"',
+		'"1600-02-29"',
+		'"1899-12-29"',
+		'"2020-02-29T01:00:00"',
+		'2 in',
+		'-1.25',
+		'2958466',
+		'1,1033',
+	])(
+		'does not write guessed values for unverified locale and noncanonical cache inputs %s',
+		(arg) => {
+			expect(() => run('IFERROR(DATEVALUE(' + arg + '),-1)')).toThrow(
+				expect.objectContaining({ code: 'unsupported' }),
+			);
+		},
+	);
+
+	it('feeds the calendar and clock readers with the same typed day', () => {
+		expect(number('YEAR(DATEVALUE("2000-02-29"))')).toBe(2000);
+		expect(number('MONTH(DATEVALUE("2000-02-29"))')).toBe(2);
+		expect(number('DAY(DATEVALUE("2000-02-29"))')).toBe(29);
+		expect(number('SECOND(DATEVALUE(36585.999999999))')).toBe(0);
+	});
+});
+
 describe('numeric Gregorian date components', () => {
 	// Native Visio 16 ShapeSheet cells, recorded with record-visio-formula-functions.ps1.
 	it.each([

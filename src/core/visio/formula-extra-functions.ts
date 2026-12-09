@@ -125,6 +125,34 @@ export function visioDateSerial(year: number, month: number, day: number): numbe
 	return (date.getTime() - dateEpochMs) / millisecondsPerDay;
 }
 
+const dateValueText = /^ *(\d{4})-(\d{1,2})-(\d{1,2})(?: +(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)? *$/u;
+
+/** DATEVALUE strips the time while preserving a date in the canonical VSDX cache range. */
+export function visioDateValue(value: VisioFormulaValue | string): VisioFormulaValue {
+	let serial: number;
+	if (typeof value === 'string') {
+		if (/^ *$/u.test(value)) return formulaFailure('value', 'DATEVALUE requires a date');
+		const date = value.length <= 64 ? dateValueText.exec(value) : null;
+		if (!date) return formulaFailure('unsupported', 'DATEVALUE with locale-dependent date text');
+		const [, year, month, day, hour = '0', minute = '0', second = '0'] = date;
+		// Pre-epoch dates cannot be saved by the canonical writer.
+		if (Number(year) < 1899)
+			return formulaFailure('unsupported', 'DATEVALUE text outside the supported calendar');
+		if (Number(hour) > 23 || Number(minute) > 59 || Number(second) > 59)
+			return formulaFailure('value', 'DATEVALUE clock component is out of range');
+		serial = visioDateSerial(Number(year), Number(month), Number(day));
+		// Desktop Visio parses calendar text through 8900-01-01, unlike numeric serials.
+		if (serial > 2_556_700) return formulaFailure('value', 'DATEVALUE text date is out of range');
+	} else {
+		if ((value.unit !== 'scalar' && value.unit !== 'time') || value.value < 0)
+			return formulaFailure('unsupported', 'DATEVALUE requires a nonnegative date serial');
+		serial = Math.trunc(value.value);
+	}
+	if (serial < 0 || serial > 2_958_465)
+		return formulaFailure('unsupported', 'DATEVALUE outside the canonical VSDX date range');
+	return { value: serial, unit: 'time' };
+}
+
 function timeComponent(value: VisioFormulaValue): number {
 	if (value.unit !== 'scalar') return formulaFailure('unit', 'TIME requires plain numbers');
 	// Visio truncates to a signed 32-bit integer and keeps only its low 16 bits.

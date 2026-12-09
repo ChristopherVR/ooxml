@@ -268,6 +268,31 @@ describe('numeric formula cache transactions', () => {
 		expect(restoredCaches.get(seconds)).toBe('24');
 	});
 
+	it('refreshes scalar and computed-text DATEVALUE caches after a resize', async () => {
+		const fromSerial = 'DATEVALUE(36582.75+Width/(1 in))';
+		const fromText = 'DATEVALUE("2000-02-"&(22+Width/(1 in)))';
+		const day = 'DAY(User.FromText)';
+		const original = await source(
+			'',
+			'<Row N="FromSerial"><Cell N="Value" V="2000-02-29T00:00:00" U="DATE" F="' +
+				fromSerial +
+				'"/></Row>' +
+				'<Row N="FromText"><Cell N="Value" V="2000-02-25T00:00:00" U="DATE" F="DATEVALUE(&quot;2000-02-&quot;&amp;(22+Width/(1 in)))"/></Row>' +
+				user('Day', 25, day),
+		);
+		const resized = await editVsdx(original, [resize]);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		const values = (await caches(resized.bytes)).formulas;
+		expect(values.get(fromSerial)).toBe('2000-03-03T00:00:00');
+		expect(values.get(fromText)).toBe('2000-02-28T00:00:00');
+		expect(values.get(day)).toBe('28');
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const restore = (await caches(restored.bytes)).formulas;
+		expect(restore.get(fromSerial)).toBe('2000-02-29T00:00:00');
+		expect(restore.get(fromText)).toBe('2000-02-25T00:00:00');
+		expect(restore.get(day)).toBe('25');
+	});
+
 	it('refreshes ShapeSheet clock fields when the shape is resized', async () => {
 		const fields = [
 			['Hour', 6, 12, 'HOUR(36526+Width/12 in)'],

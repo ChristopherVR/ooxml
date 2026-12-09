@@ -1,5 +1,20 @@
 # Visio capability ledger
 
+## Bounded ShapeSheet DATEVALUE
+
+`DATEVALUE` removes the time from nonnegative date serials and date or time
+values that fit the VSDX date cache. It accepts ASCII year-first calendar
+text such as `2026-12-09` or `2026-12-09 14:30:15` in the verified text
+range, from December 30, 1899 through January 1, 8900. A resize refreshes
+dependent date caches at midnight without changing their formulas. Blank
+and invalid dates in the supported notation return `#VALUE!`.
+
+Explicit locale arguments, two-digit years, other date layouts, and clocks
+with a timezone or meridiem are not evaluated. Negative serials and dates
+that cannot be stored in the canonical cache remain unsupported.
+
+See [Visio DATEVALUE](https://learn.microsoft.com/en-us/office/client-developer/visio/datevalue-function-visioshapesheet).
+
 ## Bounded ShapeSheet TIMEVALUE
 
 `TIMEVALUE` accepts nonnegative numeric date serials and ASCII clock text such
