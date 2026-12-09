@@ -1,4 +1,4 @@
-import { supported, traverse } from './formula-analyze';
+import { directRgbArgument, rgbChannels, supported, traverse } from './formula-analyze';
 import { evaluateBound } from './formula-bound';
 import { binaryOperator as binary, evaluatedShapeFrame } from './formula-operators';
 import {
@@ -202,6 +202,20 @@ export function evaluateVisioFormula(
 		}
 		if (name === 'SHEETREF' || name === 'LOCTOPAR')
 			return formulaFailure('unsupported', `${name} does not return a number`);
+		if (name === 'RED' || name === 'GREEN' || name === 'BLUE') {
+			// Read the RGB components directly; no document palette index is allocated or guessed.
+			// https://learn.microsoft.com/en-us/office/client-developer/visio/red-function
+			arity(1);
+			const rgb = directRgbArgument(node);
+			if (!rgb) return formulaFailure('unsupported', `${name} requires an explicit RGB color`);
+			const components = rgb.args.map((part) => {
+				const { unit, value } = evaluate(part, depth + 2);
+				if (unit !== 'scalar' || !Number.isInteger(value) || value < 0 || value > 255)
+					return formulaFailure('unsupported', 'RGB channels must be integers from 0 to 255');
+				return value;
+			});
+			return { value: components[rgbChannels.indexOf(name)]!, unit: 'scalar' };
+		}
 		if (name === 'ANGLETOLOC') {
 			arity(2);
 			const angle = arg(1);

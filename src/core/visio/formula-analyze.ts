@@ -7,7 +7,19 @@ import { mathFormulaFunctions } from './formula-math-functions';
 import { formulaFailure, formulaLimit, parseVisioFormula } from './formula';
 import type { VisioFormulaAst, VisioFormulaLimits, VisioFormulaReference } from './formula';
 
+export const rgbChannels = ['RED', 'GREEN', 'BLUE'];
+
+export function directRgbArgument(node: VisioFormulaAst | undefined) {
+	if (node?.kind !== 'call' || node.args.length !== 1 || !rgbChannels.includes(node.name))
+		return undefined;
+	const argument = node.args[0];
+	return argument?.kind === 'call' && argument.name === 'RGB' && argument.args.length === 3
+		? argument
+		: undefined;
+}
+
 export const supported = new Set([
+	...rgbChannels,
 	'GUARD',
 	'IF',
 	'ABS',
@@ -155,20 +167,20 @@ const opaqueFunctions = new Set([
 export function traverse(
 	ast: VisioFormulaAst,
 	limits: VisioFormulaLimits,
-	visit: (node: VisioFormulaAst) => void,
+	visit: (node: VisioFormulaAst, sourceCall?: VisioFormulaAst) => void,
 ): void {
 	const maxNodes = formulaLimit(limits.maxNodes, 1024),
 		maxDepth = formulaLimit(limits.maxDepth, 64);
-	const queue: [VisioFormulaAst, number][] = [[ast, 0]];
+	const queue: [VisioFormulaAst, number, VisioFormulaAst?][] = [[ast, 0]];
 	let count = 0;
 	while (queue.length) {
-		const [node, depth] = queue.pop()!;
+		const [node, depth, sourceCall] = queue.pop()!;
 		if (++count > maxNodes || depth > maxDepth)
 			return formulaFailure('limit', 'Formula analysis limit');
-		visit(node);
+		visit(node, sourceCall);
 		if (node.kind === 'unary') queue.push([node.operand, depth + 1]);
 		if (node.kind === 'binary') queue.push([node.left, depth + 1], [node.right, depth + 1]);
-		if (node.kind === 'call') for (const arg of node.args) queue.push([arg, depth + 1]);
+		if (node.kind === 'call') for (const arg of node.args) queue.push([arg, depth + 1, node]);
 	}
 }
 const analysisCache = new WeakMap<VisioFormulaAst, (VisioFormulaAnalysis | undefined)[]>();
@@ -190,7 +202,7 @@ export function analyzeVisioFormula(
 	let unsafe = false,
 		opaque = false,
 		guarded = false;
-	traverse(ast, limits, (node) => {
+	traverse(ast, limits, (node, sourceCall) => {
 		if (node.kind === 'reference')
 			references.set(
 				`${node.reference.page ?? ''}|${node.reference.sheet ?? ''}|${node.reference.shapeId ?? ''}!${node.reference.cell.toLowerCase()}`,
@@ -218,7 +230,13 @@ export function analyzeVisioFormula(
 					dynamicCalls.add('INDIRECT');
 				}
 			}
-			if (!supported.has(node.name)) unsupportedFunctions.add(node.name);
+			// RGB is evaluable here only as the immediate, explicitly constructed input of a
+			// channel extractor. Its standalone palette-index behavior remains unsupported.
+			if (
+				!supported.has(node.name) &&
+				!(node.name === 'RGB' && directRgbArgument(sourceCall) === node)
+			)
+				unsupportedFunctions.add(node.name);
 			const shapeText =
 				node.name === 'SHAPETEXT' &&
 				limits.shapeTextReads === true &&
