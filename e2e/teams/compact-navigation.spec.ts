@@ -140,7 +140,7 @@ test('continues to an exact search result after discarding workbook edits', asyn
 
 	const search = page.getByRole('searchbox', { name: 'Search messages', exact: true });
 	await search.fill('Design discussion');
-	const hit = page.getByRole('listbox', { name: 'Search results' }).getByRole('button');
+	const hit = page.getByRole('list', { name: 'Search results' }).getByRole('button');
 	await hit.click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel', exact: true }).click();
 	await expect(formula).toHaveValue('Unsaved budget');

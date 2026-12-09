@@ -860,11 +860,41 @@ export class TeamsApp extends TeamsLitElement {
 			: nothing;
 	}
 
+	private moveSearchFocus(event: KeyboardEvent): void {
+		if (
+			event.defaultPrevented ||
+			event.isComposing ||
+			event.altKey ||
+			event.ctrlKey ||
+			event.metaKey ||
+			event.shiftKey ||
+			(event.key !== 'ArrowDown' && event.key !== 'ArrowUp') ||
+			!(event.currentTarget instanceof HTMLElement)
+		)
+			return;
+		const input = event.currentTarget.querySelector<HTMLInputElement>('input[type="search"]');
+		const results = Array.from(
+			event.currentTarget.querySelectorAll<HTMLButtonElement>('.results button'),
+		);
+		if (!input || !results.length) return;
+		const down = event.key === 'ArrowDown';
+		const index = results.findIndex((button) => button === event.target);
+		if (index < 0 && event.target !== input) return;
+		event.preventDefault();
+		const next =
+			event.target === input
+				? results.at(down ? 0 : -1)
+				: !down && index === 0
+					? input
+					: results[index + (down ? 1 : -1)];
+		next?.focus();
+	}
+
 	private topbar(s: TeamsState) {
 		return html`
 			<header class="topbar">
 				<div class="brand"><span class="logo">T</span><span>${this.t('rail.teams')}</span></div>
-				<div class="search">
+				<div class="search" @keydown=${this.moveSearchFocus}>
 					<input
 						type="search"
 						aria-keyshortcuts="Control+Alt+E"
@@ -875,7 +905,7 @@ export class TeamsApp extends TeamsLitElement {
 					/>
 					${
 						s.searchQuery
-							? html`<ul class="results" role="listbox" aria-label=${this.t('search.results')}>
+							? html`<ul class="results" role="list" aria-label=${this.t('search.results')}>
 									${
 										s.searchResults.length === 0
 											? html`<li class="none">${this.t('search.none')}</li>`

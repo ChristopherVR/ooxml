@@ -18,8 +18,8 @@ parity. It implements:
 - files shared in the conversation as links, with Word, Excel, PowerPoint and Visio files
   recognised by name.
 
-Press Ctrl+Alt+E while focused in the workspace to jump to message search. Selecting a search
-result opens its conversation and focuses the matching post or reply.
+Press Ctrl+Alt+E while focused in the workspace to jump to message search. Use Up and Down to
+move between results, then press Enter to open the conversation and focus the matching post or reply.
 In Followed threads, a post without text is identified by its first attachment's filename.
 
 It does **not** implement recording, background blur, live captions, push or email notifications

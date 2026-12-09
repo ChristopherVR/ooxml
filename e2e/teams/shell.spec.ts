@@ -85,7 +85,9 @@ test('opens global message search with the Teams web shortcut without losing a d
 	await expect(search).toBeFocused();
 	await search.fill('Quarterly forecast');
 	await expect(
-		page.getByRole('listbox').getByText('Quarterly forecast', { exact: true }),
+		page
+			.getByRole('list', { name: 'Search results' })
+			.getByText('Quarterly forecast', { exact: true }),
 	).toBeVisible();
 	await expect(composer).toHaveValue('Unsent note');
 

@@ -113,7 +113,7 @@ test('opens channel threads, synchronizes replies and retains deleted parents', 
 	await expect(page.getByRole('button', { name: '5 replies', exact: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: '5 replies', exact: true })).toBeFocused();
 	await page.getByRole('searchbox', { name: 'Search messages', exact: true }).fill('Peer review');
-	await page.getByRole('listbox', { name: 'Search results' }).getByRole('button').click();
+	await page.getByRole('list', { name: 'Search results' }).getByRole('button').click();
 	await expect(thread.getByText('Peer review', { exact: true })).toBeVisible();
 	const matchedReply = thread.locator('[data-message-id]', { hasText: 'Peer review' });
 	await expect(matchedReply).toBeFocused();
@@ -186,7 +186,7 @@ test('search opens a different channel and focuses the matching post', async ({ 
 
 	const search = page.getByRole('searchbox', { name: 'Search messages', exact: true });
 	await search.fill('Delivery plan');
-	await page.getByRole('listbox', { name: 'Search results' }).getByRole('button').click();
+	await page.getByRole('list', { name: 'Search results' }).getByRole('button').click();
 	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
 	const thread = page.getByRole('complementary', { name: 'Thread', exact: true });
 	const match = thread.locator('[data-message-id]', { hasText: 'Delivery plan for Friday' });
@@ -216,4 +216,35 @@ test('identifies followed file-only threads by their attachment name', async ({ 
 	const thread = page.getByRole('complementary', { name: 'Thread', exact: true });
 	await expect(thread.getByText('Review Forecast.xlsx', { exact: true })).toBeVisible();
 	await expect(thread.getByText('Review Budget.xlsx', { exact: true })).toHaveCount(0);
+});
+
+test('selects a particular search result with Arrow keys and Enter', async ({ page }) => {
+	await page.goto(`/?local=1&name=Ada&room=search-keys-${Date.now()}`);
+	await expect(page.getByRole('heading', { name: '# General', exact: true })).toBeVisible();
+	const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+	await composer.fill('Delivery plan for Friday');
+	await composer.press('Enter');
+	await composer.fill('Delivery plan for Monday');
+	await composer.press('Enter');
+	const search = page.getByRole('searchbox', { name: 'Search messages', exact: true });
+	await search.fill('Delivery plan');
+	const hits = page.getByRole('button', { name: /delivery plan for/i });
+	await expect(hits).toHaveCount(2);
+	await search.press('ArrowDown');
+	await expect(hits.first()).toBeFocused();
+	await page.keyboard.press('ArrowUp');
+	await expect(search).toBeFocused();
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('ArrowDown');
+	await expect(hits.nth(1)).toBeFocused();
+	const selected = (await hits.nth(1).innerText()).match(
+		/Delivery plan for (?:Friday|Monday)/,
+	)?.[0];
+	expect(selected).toBeDefined();
+	await page.keyboard.press('Enter');
+	const thread = page.getByRole('complementary', { name: 'Thread', exact: true });
+	const match = thread.locator('[data-message-id]', { hasText: selected! });
+	await expect(match).toBeFocused();
+	await expect(match).toHaveAttribute('data-highlight', 'true');
+	await expect(search).toHaveValue('');
 });
