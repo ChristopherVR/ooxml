@@ -166,6 +166,9 @@ Excel options, interactions or visual details in that area are implemented.
    formula result type rather than shared-string indices. Excel 16 validates a supplied
    fourth argument to `SUBSTITUTE` even when its search text is empty. After truncation,
    numeric occurrences must be from 1 to 2,147,483,646; logicals are rejected.
+   `FIND`, `FINDB`, `SEARCH` and `SEARCHB` truncate the optional start position before
+   checking bounds. With an empty search string, `FIND` and `FINDB` accept the position
+   just after the end; `SEARCH` and `SEARCHB` still require a position within the text.
    `FILTERXML`, `INFO`, `ASC`, `DBCS`,
    `JIS`, `PHONETIC` and `EUROCONVERT` are implemented locally.
 10. Data tools and auditing (View > Split is implemented: `layout/split.ts`, `SheetView.split`):

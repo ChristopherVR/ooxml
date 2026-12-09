@@ -20,10 +20,10 @@ const joined = (text: string): string =>
 function find(args: Value[], insensitive: boolean): number {
 	const needle = str(args[0]);
 	const haystack = str(args[1]);
-	const start = optNum(args, 2, 1);
-	// FIND may start just past the end (FIND("","abc",4) is 4); SEARCH may not.
+	const start = Math.trunc(optNum(args, 2, 1));
+	// Excel truncates before checking the bounds. FIND can start just past the end; SEARCH cannot.
 	if (start < 1 || start > haystack.length + (insensitive ? 0 : 1)) fail(ERR.VALUE);
-	const from = Math.trunc(start) - 1;
+	const from = start - 1;
 	if (needle === '') return from + 1;
 	if (!insensitive) {
 		const at = haystack.indexOf(needle, from);
