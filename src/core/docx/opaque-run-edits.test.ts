@@ -62,10 +62,11 @@ describe('unmodelled run properties through run edits', () => {
 			styled('Sh', `${EFFECT}${GLOW}`) + styled('iny', `${EFFECT}${GLOW}`),
 		);
 		const [a] = paragraph.runs;
-		paragraph.runs = [{ ...must(a), text: 'Shiny' }];
+		// Joined and typed into: joined alone, the paragraph is its source and keeps its two runs.
+		paragraph.runs = [{ ...must(a), text: 'Shiny!' }];
 		const { xml, reopened } = await xmlOf(loaded);
 		expect(reopened.runs).toHaveLength(1);
-		expect(reopened.runs[0]?.text).toBe('Shiny');
+		expect(reopened.runs[0]?.text).toBe('Shiny!');
 		expect(xml.match(/<w14:glow /g)).toHaveLength(1);
 	});
 

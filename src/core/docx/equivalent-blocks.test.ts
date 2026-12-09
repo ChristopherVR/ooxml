@@ -51,3 +51,37 @@ describe('paragraphs that lost only empty runs', () => {
 		expect(xml).not.toContain('Introduction');
 	});
 });
+
+describe('paragraphs whose run was split and given back as it was', () => {
+	// A format change taken back (Reject on a reviewer's own bold) leaves the run in two pieces, the
+	// first with the empty properties snapshot it was restored from.
+	const restored = `<w:rPr xmlns:w="${WORD_NS}"/>`;
+	const split = (model: DocumentModel, first: object) => {
+		const [entry, body] = model.blocks as Paragraph[];
+		const run = body!.runs[0]!;
+		return {
+			...model,
+			blocks: [
+				{ ...entry!, runs: [{ ...entry!.runs[0]!, text: 'Introduction edited' }, ...entry!.runs.slice(1)] },
+				{ ...body!, runs: [{ ...run, ...first, text: 'Bo' }, { ...run, text: 'dy' }] },
+			],
+		};
+	};
+
+	it('keeps the source XML of the paragraph', async () => {
+		for (const first of [{}, { restoredRunPropertiesXml: restored }]) {
+			const loaded = await load();
+			const bytes = await loaded.save(split(loaded.model, first));
+			const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+			expect(xml).toContain('Introduction edited');
+			expect(xml).toContain('<w:p><w:r><w:t>Body</w:t></w:r></w:p>');
+		}
+	});
+
+	it('still writes pieces that differ', async () => {
+		const loaded = await load();
+		const bytes = await loaded.save(split(loaded.model, { bold: true }));
+		const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+		expect(xml).toContain('<w:b/>');
+	});
+});
