@@ -52,7 +52,10 @@ export function annotationIdAllocator(
 			forEachParagraph(blocks, (paragraph) => {
 				reserve(paragraph.markRevision?.id);
 				reserve(paragraph.markInsertion?.id);
-				for (const run of paragraph.runs) reserve(run.revision?.id);
+				for (const run of paragraph.runs) {
+					reserve(run.revision?.id);
+					reserve(run.insertion?.id);
+				}
 			});
 			for (const element of Array.from(doc.getElementsByTagNameNS(WORD_NS, '*')))
 				reserve(getW(element, 'id'));
