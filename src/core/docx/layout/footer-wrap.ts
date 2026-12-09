@@ -50,8 +50,6 @@ export function footerWrapExclusions(
 			xPx: float.xPx - page.marginLeftPx,
 			yPx: float.yPx - float.originYPx,
 		});
-		exclusion.yPx -= top;
-		exclusion.heightPx += top + bottom;
 		exclusions.push(exclusion);
 	}
 	return exclusions;
