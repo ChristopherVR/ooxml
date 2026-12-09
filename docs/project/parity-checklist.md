@@ -3054,13 +3054,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       deck is reopened (the canvas does not resolve the slide background onto it); no gradient
       presets, direction gallery or per-stop brightness; the picture fill has no tile offsets,
       scale, alignment or mirror fields.
-- [ ] **P2** Stretched slide background pictures honour positive `a:srcRect` insets in all five
-      bindings. The same embedded-picture deck matched four interior PNG pixels in PowerPoint 16
-      build 20625 and reopened after Save in each binding
-      (`e2e/pptx/slide-background-source-crop.spec.ts`). Negative insets, nonzero stretch
-      destination offsets (`a:fillRect`), tiling (`a:tile`), and transparency (`a:alphaModFix`) still
-      use the image layer in React but are not drawn by the other bindings. The picture's
-      colour effects (duotone, grey scale, colour change, brightness and contrast, ...) are baked
+- [ ] **P2** Stretched slide background pictures honour positive source `a:srcRect` insets or
+      separate signed stretch destination `a:fillRect` insets in all five bindings. Both synthetic
+      embedded-picture decks match PowerPoint 16 build 20625 on open and after a Save round trip,
+      including the uncovered margins of the destination
+      (`e2e/pptx/slide-background-source-crop.spec.ts`). Combined source and destination
+      insets, negative source insets, translated full-size destinations, tiling (`a:tile`),
+      and transparency (`a:alphaModFix`) remain outside the shared CSS path.
+      The picture's colour effects (duotone, grey scale, colour change, brightness and contrast,
+      ...) are baked
       into the picture when the deck loads, for a picture the slide, layout or master sets itself
       (`p:bgPr`) and a theme picture reached through `p:bgRef` alike, so every binding and the PDF
       draw it recoloured and a save writes the original picture and effects. Still drawn

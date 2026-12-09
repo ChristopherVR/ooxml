@@ -16,6 +16,10 @@ import type { ShadeToTitleSource } from './background-shade-to-title';
 import type { CssStyleMap } from './element-style-transform';
 import { getPatternSvg } from './fill-style';
 import {
+	stretchedBackgroundDestination,
+	stretchedDestinationStyle,
+} from './slide-background-destination';
+import {
 	slideBackgroundVariables,
 	stretchedBackgroundCrop,
 	stretchedBackgroundStyle,
@@ -72,11 +76,16 @@ export function getSlideBackgroundStyle(
 
 	// Image fill takes precedence over a gradient; the gradient string from the
 	// parser is already a complete `linear-gradient(...)` / `radial-gradient(...)`.
+	const destination =
+		!crop && slide?.backgroundImage
+			? stretchedBackgroundDestination(slide.backgroundImageProperties)
+			: undefined;
 	if (slide?.backgroundImage) {
 		style['background-image'] = `url(${slide.backgroundImage})`;
 		style['background-size'] = '100% 100%';
 		style['background-repeat'] = 'no-repeat';
 		if (crop) Object.assign(style, stretchedBackgroundStyle(crop));
+		else if (destination) Object.assign(style, stretchedDestinationStyle(destination));
 	} else if (slide?.backgroundGradient) {
 		// `slide.backgroundShadeToTitle` (legacy PowerPoint 97-2003
 		// `<p:bgPr shadeToTitle="1">`) anchors the gradient on the slide's title
@@ -106,5 +115,5 @@ export function getSlideBackgroundStyle(
 
 	// The same paint as custom properties, for a shape inside the stage that
 	// fills with the slide background (`slide-background-fill.ts`).
-	return { ...style, ...slideBackgroundVariables(style, slideSize, crop) };
+	return { ...style, ...slideBackgroundVariables(style, slideSize, crop, destination) };
 }

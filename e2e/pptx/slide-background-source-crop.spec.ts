@@ -8,30 +8,46 @@ import { savePptxViaBackstage } from './save-pptx';
 import { croppedBackgroundDeck } from './support/cropped-background-deck';
 import { loadDeck } from './support/deck';
 
-async function sampleSlideBackground(page: Page): Promise<number[][]> {
+type SamplePoint = readonly [x: number, y: number];
+const sourceSamples: readonly SamplePoint[] = [
+	[0.12, 0.18],
+	[0.77, 0.18],
+	[0.12, 0.65],
+	[0.77, 0.65],
+];
+const destinationSamples: readonly SamplePoint[] = [
+	[0.12, 0.18],
+	[0.42, 0.18],
+	[0.77, 0.18],
+	[0.42, 0.65],
+	[0.77, 0.65],
+	[0.77, 0.93],
+];
+
+async function sampleSlideBackground(
+	page: Page,
+	points: readonly SamplePoint[],
+): Promise<number[][]> {
 	const stage = page.locator('[data-pptx-viewport] [aria-roledescription="slide"]').first();
 	await expect(stage).toBeVisible();
 	const screenshot = await stage.screenshot();
-	return page.evaluate(async (base64) => {
-		const response = await fetch(`data:image/png;base64,${base64}`);
-		const bitmap = await createImageBitmap(await response.blob());
-		const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-		const context = canvas.getContext('2d');
-		if (!context) throw new Error('No canvas to read slide colours');
-		context.drawImage(bitmap, 0, 0);
-		const points: readonly [number, number][] = [
-			[0.12, 0.18],
-			[0.77, 0.18],
-			[0.12, 0.65],
-			[0.77, 0.65],
-		];
-		return points.map(([x, y]) =>
-			Array.from(
-				context.getImageData(Math.floor(x * bitmap.width), Math.floor(y * bitmap.height), 1, 1)
-					.data,
-			),
-		);
-	}, screenshot.toString('base64'));
+	return page.evaluate(
+		async ({ base64, points }) => {
+			const response = await fetch(`data:image/png;base64,${base64}`);
+			const bitmap = await createImageBitmap(await response.blob());
+			const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+			const context = canvas.getContext('2d');
+			if (!context) throw new Error('No canvas to read slide colours');
+			context.drawImage(bitmap, 0, 0);
+			return points.map(([x, y]) =>
+				Array.from(
+					context.getImageData(Math.floor(x * bitmap.width), Math.floor(y * bitmap.height), 1, 1)
+						.data,
+				),
+			);
+		},
+		{ base64: screenshot.toString('base64'), points },
+	);
 }
 
 test('stretched slide background matches native PowerPoint srcRect on open and after save', async ({
@@ -48,10 +64,33 @@ test('stretched slide background matches native PowerPoint srcRect on open and a
 		[80, 140, 180, 255],
 		[200, 140, 180, 255],
 	];
-	await expect.poll(() => sampleSlideBackground(page)).toEqual(native);
+	await expect.poll(() => sampleSlideBackground(page, sourceSamples)).toEqual(native);
 
 	const saved = info.outputPath('saved-asymmetric-background.pptx');
 	await (await savePptxViaBackstage(page)).saveAs(saved);
 	await loadDeck(page, saved);
-	await expect.poll(() => sampleSlideBackground(page)).toEqual(native);
+	await expect.poll(() => sampleSlideBackground(page, sourceSamples)).toEqual(native);
+});
+
+test('stretched slide background matches native PowerPoint fillRect on open and after save', async ({
+	page,
+}, info) => {
+	const source = info.outputPath('signed-picture-destination.pptx');
+	await writeFile(source, await croppedBackgroundDeck('destination'));
+	await loadDeck(page, source);
+	// Desktop PowerPoint keeps the uncovered margins white instead of stretching the bitmap over them.
+	const native = [
+		[255, 255, 255, 255],
+		[80, 80, 180, 255],
+		[200, 80, 180, 255],
+		[80, 200, 180, 255],
+		[200, 200, 180, 255],
+		[255, 255, 255, 255],
+	];
+	await expect.poll(() => sampleSlideBackground(page, destinationSamples)).toEqual(native);
+
+	const saved = info.outputPath('saved-signed-picture-destination.pptx');
+	await (await savePptxViaBackstage(page)).saveAs(saved);
+	await loadDeck(page, saved);
+	await expect.poll(() => sampleSlideBackground(page, destinationSamples)).toEqual(native);
 });

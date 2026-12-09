@@ -19,6 +19,11 @@
 import type { PptxElement, PptxImageProperties, ShapeStyle } from 'ooxml-core/pptx';
 
 import type { CssStyleMap } from './element-style-transform';
+import {
+	hasTileMetadata,
+	roundDestinationLength,
+	type SlideBackgroundDestination,
+} from './slide-background-destination';
 
 interface BackgroundCropAxis {
 	retained: number;
@@ -42,12 +47,7 @@ export function stretchedBackgroundCrop(
 ): StretchedBackgroundCrop | undefined {
 	if (
 		!image ||
-		image.tileScaleX !== undefined ||
-		image.tileScaleY !== undefined ||
-		image.tileOffsetX !== undefined ||
-		image.tileOffsetY !== undefined ||
-		image.tileAlignment !== undefined ||
-		image.tileFlip !== undefined ||
+		hasTileMetadata(image) ||
 		image.fillRectLeft ||
 		image.fillRectRight ||
 		image.fillRectTop ||
@@ -97,6 +97,7 @@ export function slideBackgroundVariables(
 	style: CssStyleMap,
 	slideSize?: { widthPx: number; heightPx: number },
 	crop?: StretchedBackgroundCrop,
+	destination?: SlideBackgroundDestination,
 ): CssStyleMap {
 	const image = style['background-image'];
 	const pattern = style['background-repeat'] === 'repeat';
@@ -108,6 +109,16 @@ export function slideBackgroundVariables(
 		[SLIDE_BACKGROUND_VARIABLES.y]: '0px',
 	};
 	if (!pattern && slideSize && slideSize.widthPx > 0 && slideSize.heightPx > 0) {
+		if (destination) {
+			const width = roundDestinationLength(slideSize.widthPx * destination.width);
+			const height = roundDestinationLength(slideSize.heightPx * destination.height);
+			vars[SLIDE_BACKGROUND_VARIABLES.size] = `${width}px ${height}px`;
+			vars[SLIDE_BACKGROUND_VARIABLES.x] =
+				`${roundDestinationLength(slideSize.widthPx * destination.left)}px`;
+			vars[SLIDE_BACKGROUND_VARIABLES.y] =
+				`${roundDestinationLength(slideSize.heightPx * destination.top)}px`;
+			return vars;
+		}
 		const width = slideSize.widthPx / (crop?.horizontal.retained ?? 1);
 		const height = slideSize.heightPx / (crop?.vertical.retained ?? 1);
 		vars[SLIDE_BACKGROUND_VARIABLES.size] = `${width}px ${height}px`;

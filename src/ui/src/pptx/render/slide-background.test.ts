@@ -1,7 +1,7 @@
 import type { PptxElement, PptxSlide } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
-import { getSlideBackgroundStyle } from './slide-background';
+import { DEFAULT_SLIDE_BACKGROUND, getSlideBackgroundStyle } from './slide-background';
 
 function slide(overrides: Partial<PptxSlide>): PptxSlide {
 	return { id: 'slide1', rId: 'rId1', slideNumber: 1, elements: [], ...overrides };
@@ -61,12 +61,38 @@ describe('getSlideBackgroundStyle', () => {
 		expect(style['--pptx-slide-bg-y']).toBe('-270px');
 	});
 
+	it('places a stretched picture in the signed destination without filling the uncovered slide', () => {
+		const style = getSlideBackgroundStyle(
+			slide({
+				backgroundImage: 'data:image/png;base64,AAA',
+				backgroundImageProperties: {
+					fillRectLeft: 0.2,
+					fillRectRight: 0.1,
+					fillRectTop: -0.25,
+					fillRectBottom: 0.15,
+				},
+			}),
+			{ widthPx: 960, heightPx: 540 },
+		);
+
+		expect(style['background-color']).toBe(DEFAULT_SLIDE_BACKGROUND);
+		expect(style['background-size']).toBe('70% 110%');
+		expect(style['background-position']).toBe('66.666667% 250%');
+		expect(style['background-repeat']).toBe('no-repeat');
+		expect(style['--pptx-slide-bg-size']).toBe('672px 594px');
+		expect(style['--pptx-slide-bg-x']).toBe('192px');
+		expect(style['--pptx-slide-bg-y']).toBe('-135px');
+	});
+
 	it.each([
 		{ cropLeft: 0.25, tileScaleX: 2 },
 		{ cropLeft: 0.25, fillRectLeft: 0.1 },
 		{ cropLeft: 0.25, cropTop: -0.1 },
 		{ cropLeft: 0.8, cropRight: 0.3 },
 		{ cropLeft: Number.NaN },
+		{ fillRectLeft: 0.6, fillRectRight: 0.5 },
+		{ fillRectLeft: 0.2, fillRectRight: -0.2 },
+		{ fillRectTop: Number.NaN },
 	])('keeps the existing fallback for unsupported or invalid crop geometry: %j', (properties) => {
 		const style = getSlideBackgroundStyle(
 			slide({
