@@ -110,6 +110,64 @@ describe('svgExporter', () => {
 		expect(svg).toContain('font-weight="bold"');
 	});
 
+	it.each([false, true])(
+		'keeps single strike and underline together (physical text: %s)',
+		(physicalTextSize) => {
+			const slide = makeSlide({
+				elements: [
+					{
+						type: 'text',
+						id: 'decorated',
+						x: 10,
+						y: 10,
+						width: 700,
+						height: 90,
+						text: 'Struck Both Plain',
+						textSegments: [
+							{ text: 'Struck ', style: { strikethrough: true, strikeType: 'sngStrike' } },
+							{ text: 'Both ', style: { strikethrough: true, underline: true } },
+							{ text: 'Plain', style: { strikethrough: false } },
+						],
+					},
+				],
+			});
+			const svg = SvgExporter.exportSlide(slide, 960, 540, { physicalTextSize });
+			expect(svg).toMatch(/<tspan[^>]* text-decoration="line-through"[^>]*>Struck\s*<\/tspan>/u);
+			expect(svg).toMatch(
+				/<tspan[^>]* text-decoration="underline line-through"[^>]*>Both\s*<\/tspan>/u,
+			);
+			expect(svg).toMatch(/<tspan(?![^>]*text-decoration)[^>]*>Plain<\/tspan>/u);
+		},
+	);
+
+	it('keeps the strike when the vector PDF adds hyperlink underlining', () => {
+		const slide = makeSlide({
+			elements: [
+				{
+					type: 'text',
+					id: 'link',
+					x: 10,
+					y: 10,
+					width: 300,
+					height: 90,
+					text: 'Example',
+					textSegments: [
+						{
+							text: 'Example',
+							style: { hyperlink: 'https://example.com/', strikethrough: true },
+						},
+					],
+				},
+			],
+		});
+		const svg = SvgExporter.exportSlide(slide, 960, 540, {
+			physicalTextSize: true,
+			hyperlinkColor: '#0055cc',
+		});
+		expect(svg).toContain('data-pdf-text-link="https://example.com/"');
+		expect(svg).toContain('fill="#0055cc" text-decoration="underline line-through"');
+	});
+
 	it('renders text segments with per-run formatting', () => {
 		const slide = makeSlide({
 			elements: [

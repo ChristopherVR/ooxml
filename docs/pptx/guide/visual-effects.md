@@ -7,6 +7,15 @@ description: How specific PowerPoint visual effects are reproduced in CSS/SVG, a
 
 Slides render as HTML/CSS/SVG rather than Canvas (sharp text at any zoom, native accessibility, DOM interactivity), so a few PowerPoint effects with no exact CSS/SVG equivalent are reproduced with a specific, deliberate technique instead. This page documents the techniques that have been checked against real PowerPoint output and hold up; see [Limitations](/guide/limitations) for effects that are still open gaps.
 
+## Text decoration in headless exports
+
+Headless SVG and vector PDF keep single strikethrough on a text run, including runs with an
+underline. PowerPoint 16 exported plain, struck, and struck-and-underlined Arial runs as native
+PNG and PDF. The CLI SVG in Chromium and the headless PDF showed the same decoration pattern:
+no added stroke, a stroke through the text, and a stroke through and below the text. PDF text
+remains selectable. Exact stroke placement and double strikethrough are not covered by this
+parity check.
+
 ## Reflections (`a:effectLst/a:reflection`)
 
 Rendered as a mirrored sibling node that reflects the element's full rendered content: fill, outline and its own text body for a shape or picture, and every child (with its own fill/outline/text) for a group, recursively. `@sx` / `@sy` / `@kx` / `@ky` / `@rot` / `@fadeDir` / `@algn` are all honoured, in every one of the five bindings.

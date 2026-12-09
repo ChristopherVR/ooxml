@@ -544,9 +544,7 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 		if (segStyle.italic) {
 			segAttrs['font-style'] = 'italic';
 		}
-		if (segStyle.underline) {
-			segAttrs['text-decoration'] = 'underline';
-		}
+		let underline = segStyle.underline === true;
 		if (defaults.physicalTextSize) {
 			const target = segStyle.hyperlinkTargetSlideIndex;
 			segAttrs['data-pdf-text-link'] =
@@ -558,9 +556,13 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 				!segStyle.hyperlinkExtensionXml
 			) {
 				segAttrs.fill = defaults.hyperlinkColor;
-				segAttrs['text-decoration'] = 'underline';
+				underline = true;
 			}
 		}
+		const singleStrike = segStyle.strikethrough === true && segStyle.strikeType !== 'dblStrike';
+		if (underline)
+			segAttrs['text-decoration'] = singleStrike ? 'underline line-through' : 'underline';
+		else if (singleStrike) segAttrs['text-decoration'] = 'line-through';
 
 		const advance = defaults.substituteTextWidth?.(seg.text, {
 			family: segStyle.fontFamily ?? fontFamily,
