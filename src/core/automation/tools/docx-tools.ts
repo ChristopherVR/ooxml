@@ -15,6 +15,7 @@ import { setDocxRunFormat } from '../docx-format';
 import { fillDocxFormFields, listDocxFormFields } from '../docx-forms';
 import { deleteDocxParagraph, insertDocxParagraph, splitDocxRun } from '../docx-paragraphs';
 import { ST_HighlightColor } from '../../docx/generated/wml-simple-types';
+import { acceptDocxRevisions, setDocxTrackChanges } from '../docx-revisions';
 import { createTool, editTool, id, index, longText, readTool } from './define';
 import type { AutomationTool } from './types';
 
@@ -29,7 +30,10 @@ const listItems = z
 	.min(1)
 	.max(1000);
 
-/** Word tools: inspect, create, edit and format runs, paragraphs, controls, forms, custom XML. */
+/**
+ * Word tools: inspect, create, edit and format runs, paragraphs, controls, forms, custom XML, and
+ * accept tracked changes or turn Track Changes on and off.
+ */
 export const docxTools: readonly AutomationTool[] = [
 	readTool({
 		name: 'docx_inspect',
@@ -232,5 +236,23 @@ export const docxTools: readonly AutomationTool[] = [
 			}),
 		},
 		run: (bytes, p) => setDocxRunFormat(bytes, p),
+	}),
+	editTool({
+		name: 'docx_accept_revisions',
+		description:
+			"Accept the document's tracked changes, or only those by author, as Word's Accept All Changes does: insertions, deletions, moves, formatting, table and section changes, in the body, headers, footers, notes and text boxes. Returns how many were accepted and how many remain. Track Changes stays on if it was: docx_set_track_changes turns it off.",
+		format,
+		extensions,
+		input: { author: z.string().min(1).max(255).optional() },
+		run: (bytes, p) => acceptDocxRevisions(bytes, p),
+	}),
+	editTool({
+		name: 'docx_set_track_changes',
+		description:
+			'Turn Track Changes on or off for later edits. Edit tools that write directly refuse a document with Track Changes on, since their edits would not be tracked: turn it off first, or keep it on and use docx_suggest_run_text. Tracked changes already in the document stay; docx_accept_revisions resolves them.',
+		format,
+		extensions,
+		input: { enabled: z.boolean() },
+		run: (bytes, p) => setDocxTrackChanges(bytes, p.enabled),
 	}),
 ];
