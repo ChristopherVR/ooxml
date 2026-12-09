@@ -14,7 +14,7 @@ import { placeBlocksById, wrapNewBlockControls } from './write-block-placement';
 import { replaceSlots } from './write-slots';
 import { children, first, makeW, type XmlDocument, type XmlElement, WORD_NS } from './xml';
 import { commentContinuations } from './comment-spans';
-import { outsideCommentAnchors } from './comment-anchors-write';
+import { outsideCommentAnchors, type OutsideCommentAnchors } from './comment-anchors-write';
 import { annotationIdAllocator, newMoveRangeIds, type CommentSpans } from './write-ranges';
 import { writeTable as writeTableContent } from './write-table';
 import { writeTablePropertyRevisions, writeTrackedTable } from './write-property-revisions';
@@ -98,6 +98,8 @@ export interface WriteScope {
 	original: Block[];
 	/** The largest annotation `w:id` in the part outside the XML being written. */
 	documentMaxId: number;
+	/** The comment range edges between the part's blocks, written or not. */
+	outside?: OutsideCommentAnchors;
 }
 
 /**
@@ -124,7 +126,7 @@ export function applyBlocks(
 		original: commentContinuations(scope?.original ?? original),
 		rangeIds: newMoveRangeIds(scope?.blocks ?? blocks, nextId),
 		nextId,
-		outside: outsideCommentAnchors(container),
+		outside: scope?.outside ?? outsideCommentAnchors(container),
 		bookmarks: bookmarkIds(doc, nextId),
 	};
 	const boundWriteParagraph = (

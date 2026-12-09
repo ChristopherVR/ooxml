@@ -204,7 +204,7 @@ export function spliceBody(
 		document,
 		{ ...rest, blocks },
 		changed.map((at) => base[at]!),
-		{ blocks: model.blocks, original: base, documentMaxId },
+		{ blocks: model.blocks, original: base, documentMaxId, outside: index.outsideComments },
 	);
 	const ends = new Set((model.sections ?? []).slice(0, -1).map((entry) => entry.endsAtBlockId));
 	if (
