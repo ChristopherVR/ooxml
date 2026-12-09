@@ -601,3 +601,29 @@ test('connected file open and share report failures in their dialogs and keep re
 	await expect(shareDialog.getByRole('status')).toContainText('OneDrive link ready.');
 	await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
 });
+
+test('Office reports a denied storage protection request and lets the user retry', async ({
+	page,
+}) => {
+	await page.addInitScript(() => {
+		let attempts = 0;
+		Object.defineProperties(StorageManager.prototype, {
+			estimate: { configurable: true, value: async () => ({ usage: 1000, quota: 1_000_000 }) },
+			persisted: { configurable: true, value: async () => attempts === 2 },
+			persist: { configurable: true, value: async () => ++attempts === 2 },
+		});
+	});
+	await openHome(page);
+	await page.locator('#theme-picker').click();
+	const dialog = page.locator('office-ui-options-dialog[open]');
+	await dialog.getByText('Privacy', { exact: true }).click();
+	const request = dialog.getByRole('button', { name: 'Keep my files when space runs low' });
+	const status = dialog.locator('[data-storage-persist-status]');
+	await request.click();
+	await expect(status).toContainText('The browser did not grant storage protection.');
+	await expect(request).toBeEnabled();
+	await request.click();
+	await expect(status).toContainText('Storage protection is on.');
+	await expect(request).toBeHidden();
+	await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
+});

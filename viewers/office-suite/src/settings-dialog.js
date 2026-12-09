@@ -26,6 +26,7 @@ import {
 	fontServerError,
 	fontsPane,
 	privacyPane,
+	requestStoragePersistence,
 } from './settings-panes.js';
 
 let dialog;
@@ -103,11 +104,7 @@ function onPaneClick(event) {
 		dialog.category = button.dataset.goto;
 		dialog.shadowRoot?.querySelector('nav [aria-selected="true"]')?.focus();
 	}
-	if (button.hasAttribute('data-persist'))
-		void navigator.storage
-			.persist()
-			.then(() => describeStorage(button.closest('.settings-pane')))
-			.catch(notify);
+	if (button.hasAttribute('data-persist')) void requestStoragePersistence(button);
 	if (button.hasAttribute('data-assistant')) {
 		dialog.open = false;
 		void import('./ai/settings.js').then(({ openPreferences }) => openPreferences()).catch(notify);

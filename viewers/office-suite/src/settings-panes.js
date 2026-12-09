@@ -145,7 +145,7 @@ export function privacyPane(slot, { assistant, cloud }) {
 			),
 		].join(
 			'',
-		)}</ul><p class="settings-note">Every connection also sends what any web request sends: your IP address and browser details. Text boxes use your browser's spell checker; some browsers' enhanced spell check sends text to the browser's maker.</p></section><section><h3>On this device</h3><p class="settings-desc">Your documents, versions, attachments and chat history are kept in this browser for each profile, and your settings in its local storage. Nothing here is uploaded. Clearing this site's data in your browser removes it.</p><div class="settings-storage"><span data-storage>Checking storage...</span><button type="button" data-persist hidden>Keep my files when space runs low</button></div></section><p class="settings-links"><a href="${REPO}/PRIVACY.md" target="_blank" rel="noopener">Read the full privacy statement</a></p>`,
+		)}</ul><p class="settings-note">Every connection also sends what any web request sends: your IP address and browser details. Text boxes use your browser's spell checker; some browsers' enhanced spell check sends text to the browser's maker.</p></section><section><h3>On this device</h3><p class="settings-desc">Your documents, versions, attachments and chat history are kept in this browser for each profile, and your settings in its local storage. Nothing here is uploaded. Clearing this site's data in your browser removes it.</p><div class="settings-storage"><span data-storage>Checking storage...</span><button type="button" data-persist hidden>Keep my files when space runs low</button></div><p class="settings-note" data-storage-persist-status role="status" tabindex="-1"></p></section><p class="settings-links"><a href="${REPO}/PRIVACY.md" target="_blank" rel="noopener">Read the full privacy statement</a></p>`,
 	);
 }
 
@@ -169,6 +169,28 @@ export async function describeStorage(element) {
 		if (persist) persist.hidden = kept || typeof storage?.persist !== 'function';
 	} catch {
 		line.textContent = 'This browser does not report how much space the app uses.';
+	}
+}
+
+/** Report the result beside the storage control without exposing browser diagnostics. */
+export async function requestStoragePersistence(button) {
+	const pane = button.closest('.settings-pane');
+	const status = pane?.querySelector('[data-storage-persist-status]');
+	if (!status || button.disabled) return;
+	button.disabled = true;
+	status.textContent = 'Asking the browser to protect these files…';
+	try {
+		const granted = await navigator.storage.persist();
+		status.textContent = granted
+			? 'Storage protection is on. The browser keeps these files when space runs low.'
+			: 'The browser did not grant storage protection. Keep a copy of important files outside Office.';
+		if (granted && document.activeElement === button) status.focus();
+		await describeStorage(pane);
+	} catch {
+		status.textContent =
+			'Could not ask the browser to protect these files. Try again or keep a copy outside Office.';
+	} finally {
+		button.disabled = false;
 	}
 }
 
