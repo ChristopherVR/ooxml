@@ -124,3 +124,45 @@ test('full-size picture background matches native PowerPoint offset on open and 
 	await loadDeck(page, saved);
 	await expect.poll(() => sampleSlideBackground(page, points)).toEqual(native);
 });
+
+test('fixed picture-background opacity multiplies the source alpha after open and save', async ({
+	page,
+}, info) => {
+	const points: readonly SamplePoint[] = [
+		[0.12, 0.18], // Fully transparent source stays transparent.
+		[0.37, 0.18], // 128/255 source opacity becomes 64/255.
+		[0.64, 0.18], // Opaque source becomes half opaque.
+		[0.37, 0.305], // The foreground shape is not faded with the background.
+	];
+	const expected = [
+		[255, 255, 255, 255],
+		[211, 196, 236, 255],
+		[198, 138, 218, 255],
+		[238, 204, 0, 255],
+	];
+	// ISO/IEC 29500-1 §20.1.8.6: alphaModFix scales source alpha, not the RGB.
+	// Allow one rounding level for the browser's premultiplied compositing.
+	async function checkPixels(target: Page) {
+		await expect
+			.poll(async () => {
+				const samples = await sampleSlideBackground(target, points);
+				return Math.max(
+					...samples.flatMap((pixel, i) =>
+						pixel.map((value, channel) => Math.abs(value - expected[i]![channel]!)),
+					),
+				);
+			})
+			.toBeLessThanOrEqual(1);
+	}
+	const source = info.outputPath('translucent-picture-background.pptx');
+	await writeFile(source, await croppedBackgroundDeck('alpha'));
+	await loadDeck(page, source);
+	await checkPixels(page);
+
+	const saved = info.outputPath('saved-translucent-picture-background.pptx');
+	await (await savePptxViaBackstage(page)).saveAs(saved);
+	const reopened = await page.context().newPage();
+	await page.close();
+	await loadDeck(reopened, saved);
+	await checkPixels(reopened);
+});

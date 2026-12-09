@@ -9,13 +9,15 @@
  *
  * Precedence (highest first): image fill -> gradient -> pattern -> solid colour.
  */
-import type { PptxSlide } from 'ooxml-core/pptx';
+import { colorWithOpacity } from 'ooxml-core/color';
+import type { PptxImageProperties, PptxSlide } from 'ooxml-core/pptx';
 
 import { resolveShadeToTitleBackgroundImage } from './background-shade-to-title';
 import type { ShadeToTitleSource } from './background-shade-to-title';
 import type { CssStyleMap } from './element-style-transform';
 import { getPatternSvg } from './fill-style';
 import {
+	hasTileMetadata,
 	stretchedBackgroundDestination,
 	stretchedDestinationStyle,
 } from './slide-background-destination';
@@ -48,6 +50,38 @@ export type SlideBackgroundSource = Pick<
 > &
 	ShadeToTitleSource;
 
+function picturePaint(
+	url: string,
+	properties: PptxImageProperties | undefined,
+	baseColor: string,
+): string {
+	const picture = `url(${url})`;
+	const effects = properties?.imageEffects;
+	const amount = effects?.alphaModFix;
+	if (
+		!effects ||
+		amount === undefined ||
+		!Number.isFinite(amount) ||
+		amount < 0 ||
+		amount >= 100 ||
+		(properties && hasTileMetadata(properties)) ||
+		effects.alphaInv ||
+		effects.alphaCeiling ||
+		effects.alphaFloor ||
+		effects.alphaMod ||
+		effects.alphaRepl !== undefined ||
+		effects.alphaBiLevel !== undefined
+	) {
+		return picture;
+	}
+	if (amount === 0) return 'none';
+	const veil = colorWithOpacity(baseColor, (100 - amount) / 100);
+	if (veil === baseColor) return picture;
+	// Over the same opaque color, this layer multiplies every source pixel's alpha.
+	// It inherits the picture's geometry, unlike opacity on the whole slide stage.
+	return `linear-gradient(${veil}, ${veil}), ${picture}`;
+}
+
 /**
  * Build the background portion of the slide stage style from a slide's
  * resolved background fields. Returns only `background-*` properties, and the
@@ -71,7 +105,8 @@ export function getSlideBackgroundStyle(
 		slide?.backgroundColor && slide.backgroundColor !== 'transparent'
 			? slide.backgroundColor
 			: undefined;
-	style['background-color'] = pattern?.bgColor ?? solid ?? DEFAULT_SLIDE_BACKGROUND;
+	const baseColor = pattern?.bgColor ?? solid ?? DEFAULT_SLIDE_BACKGROUND;
+	style['background-color'] = baseColor;
 
 	// Image fill takes precedence over a gradient; the gradient string from the
 	// parser is already a complete `linear-gradient(...)` / `radial-gradient(...)`.
@@ -80,7 +115,11 @@ export function getSlideBackgroundStyle(
 			? stretchedBackgroundDestination(slide.backgroundImageProperties, slideSize)
 			: undefined;
 	if (slide?.backgroundImage) {
-		style['background-image'] = `url(${slide.backgroundImage})`;
+		style['background-image'] = picturePaint(
+			slide.backgroundImage,
+			slide.backgroundImageProperties,
+			baseColor,
+		);
 		style['background-size'] = '100% 100%';
 		style['background-repeat'] = 'no-repeat';
 		if (crop) Object.assign(style, stretchedBackgroundStyle(crop));

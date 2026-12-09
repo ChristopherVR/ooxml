@@ -3058,9 +3058,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       separate signed stretch destination `a:fillRect` insets in all five bindings. Both synthetic
       embedded-picture decks match PowerPoint 16 build 20625 on open and after a Save round trip,
       including the uncovered margins of the destination
-      (`e2e/pptx/slide-background-source-crop.spec.ts`). Combined source and destination
-      insets, negative source insets, translated full-size destinations, tiling (`a:tile`),
-      and transparency (`a:alphaModFix`) remain outside the shared CSS path.
+      (`e2e/pptx/slide-background-source-crop.spec.ts`). The shared CSS path also draws a
+      translated full-size destination when the stage has its logical dimensions. For a
+      non-tiled picture, a standalone fixed multiplier (`a:alphaModFix`, 0–100%) scales
+      the source alpha over the slide's opaque background, without fading foreground shapes.
+      Combined source and destination insets, negative source insets, tiling (`a:tile`),
+      and combinations with other alpha effects or amplification above 100% remain open.
       The picture's colour effects (duotone, grey scale, colour change, brightness and contrast,
       ...) are baked
       into the picture when the deck loads, for a picture the slide, layout or master sets itself

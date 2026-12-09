@@ -45,6 +45,51 @@ describe('getSlideBackgroundStyle', () => {
 		expect(style['background-image']).toBe('url(data:image/png;base64,AAA)');
 	});
 
+	it.each([
+		[0, 'none'],
+		[
+			50,
+			'linear-gradient(rgba(18, 52, 86, 0.5), rgba(18, 52, 86, 0.5)), url(data:image/png;base64,AAA)',
+		],
+		[100, 'url(data:image/png;base64,AAA)'],
+	] as const)(
+		'composites a fixed picture opacity (%i%%) over the stage color',
+		(amount, expected) => {
+			const style = getSlideBackgroundStyle(
+				slide({
+					backgroundColor: '#123456',
+					backgroundImage: 'data:image/png;base64,AAA',
+					backgroundImageProperties: {
+						imageEffects: { alphaModFix: amount },
+						fillRectLeft: 0.2,
+					},
+				}),
+				{ widthPx: 960, heightPx: 540 },
+			);
+			expect(style['background-image']).toBe(expected);
+			expect(style['--pptx-slide-bg-image']).toBe(expected);
+			expect(style['background-color']).toBe('#123456');
+			expect(style['background-size']).toBe('80% 100%');
+			expect(style['--pptx-slide-bg-size']).toBe('768px 540px');
+		},
+	);
+
+	it.each([
+		{ imageEffects: { alphaModFix: Number.NaN } },
+		{ imageEffects: { alphaModFix: -5 } },
+		{ imageEffects: { alphaModFix: 125 } },
+		{ tileScaleX: 200, imageEffects: { alphaModFix: 50 } },
+		{ imageEffects: { alphaModFix: 50, alphaInv: {} } },
+	])('leaves unsupported picture effects unchanged: %j', (properties) => {
+		const style = getSlideBackgroundStyle(
+			slide({
+				backgroundImage: 'data:image/png;base64,AAA',
+				backgroundImageProperties: properties,
+			}),
+		);
+		expect(style['background-image']).toBe('url(data:image/png;base64,AAA)');
+	});
+
 	it('maps the selected source rectangle into the full slide rather than showing uncropped image edges', () => {
 		const style = getSlideBackgroundStyle(
 			slide({
