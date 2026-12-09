@@ -150,7 +150,7 @@ function sameContour(a: Exclusion['contour'], b: Exclusion['contour']): boolean 
 }
 
 /** A picture positioned from its paragraph that starts at or below that paragraph's top. */
-function belowOwnAnchorTop(float: LayoutFloatBox): boolean {
+export function belowOwnAnchorTop(float: LayoutFloatBox): boolean {
 	const rel = float.relativeFromV;
 	return (rel === undefined || rel === 'paragraph') && float.yPx >= float.originYPx - 1e-6;
 }

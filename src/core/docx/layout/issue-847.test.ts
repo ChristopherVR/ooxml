@@ -4,8 +4,9 @@ import { layoutDocumentIncremental, type IncrementalMemory } from './incremental
 import type { LayoutBlock, LayoutDocumentInput, LayoutFloat, LayoutParagraph } from './input';
 import { layoutDocument } from './layout';
 import type { TextMeasurer } from './measure';
-import type { LayoutTableBox } from './result';
-import { firstChangedExclusionPage, lineBoxesFor } from './wrap';
+import { layoutSections } from './page-flow';
+import type { LayoutPageBox, LayoutTableBox } from './result';
+import { firstChangedExclusionPage, lineBoxesFor, wrapExclusions } from './wrap';
 
 const page = {
 	widthPx: 500,
@@ -525,4 +526,106 @@ it('keeps the extra proof pass unavailable for sections without only ordinary in
 		rows: [{ cells: [{ paragraphs: [paragraph('cell', 1)], blocks: [simple] }] }],
 	};
 	expect(anchorReservationPasses({ ...first, blocks: [...first.blocks, simple, nested] })).toBe(3);
+});
+
+describe('float passes that stop without settling (#888)', () => {
+	// Every block but the one marked `false` starts a new page; `p` rows are plain paragraphs.
+	const unsettled: [string, number, number?, number?, boolean?][] = [
+		['f0', 1, 96, 68],
+		['f1', 1, 124, 84],
+		['f2', 1, 40, 120],
+		['f3', 5, 38, 120],
+		['f4', 5, 150, 68],
+		['f5', 3, 146, 132],
+		['f6', 1, 128, 84],
+		['p7', 5],
+		['f8', 5, 46, 76],
+		['f9', 1, 74, 118, false],
+		['f10', 5, 124, 64],
+		['f11', 1, 148, 44],
+	];
+	function build(preamble: boolean): LayoutDocumentInput {
+		const blocks = unsettled.map(([id, lines, y, h, newPage = true]) => ({
+			...(y === undefined || h === undefined
+				? paragraph(id, lines)
+				: marginFigure(id, lines, y, h)),
+			pageBreakBefore: newPage,
+		}));
+		return {
+			sections: preamble
+				? [
+						{ page, blocks: [paragraph('preamble', 2)] },
+						{ page, blocks, break: 'nextPage' },
+					]
+				: [{ page, blocks }],
+		};
+	}
+	// The text of each page is laid out around exactly the pictures drawn on it: laying it out
+	// again around them changes nothing.
+	function selfConsistent(input: LayoutDocumentInput, result: ReturnType<typeof layoutDocument>) {
+		const again = layoutSections(input, measurer, wrapExclusions(result.pages));
+		const lines = ({ pages }: { pages: LayoutPageBox[] }) =>
+			pages.map((sheet) =>
+				sheet.columns.flatMap((column) =>
+					column.blocks.map((block) =>
+						block.kind === 'paragraph'
+							? [block.blockId, block.yPx, ...block.lines.map((line) => line.yPx)]
+							: [block.blockId],
+					),
+				),
+			);
+		expect(lines(again)).toEqual(lines(result));
+	}
+	function pictureAndAnchorPages(result: ReturnType<typeof layoutDocument>, id: string) {
+		return {
+			picture: result.pages.find((sheet) => sheet.floats?.some((float) => float.blockId === id))
+				?.index,
+			anchor: result.pages
+				.filter((sheet) =>
+					sheet.columns.some((column) => column.blocks.some((block) => block.blockId === id)),
+				)
+				.map((sheet) => sheet.index),
+		};
+	}
+
+	it('keeps the picture that pushes its anchor away where the text left room for it', () => {
+		const input = build(false);
+		const full = layoutDocument(input, measurer);
+		const incremental = layoutDocumentIncremental(input, measurer, {});
+		for (const result of [full, incremental]) {
+			expect(crossings(result)).toBe(0);
+			selfConsistent(input, result);
+			expect(result.pages).toHaveLength(13);
+			// f9's picture pushes the end of f8 and its own line to the next page and stays.
+			expect(pictureAndAnchorPages(result, 'f9')).toEqual({ picture: 9, anchor: [10] });
+		}
+	});
+
+	it('settles the same way when an edit relays out a later section', () => {
+		const input = build(true);
+		const memory: IncrementalMemory = {};
+		const initial = layoutDocumentIncremental(input, measurer, memory);
+		const section = input.sections[1]!;
+		const start = section.blocks[0];
+		if (start?.kind !== 'paragraph') throw new Error('Missing opening paragraph');
+		section.blocks = [{ ...start, runs: [{ text: 'edit' }] }, ...section.blocks.slice(1)];
+		const edited = layoutDocumentIncremental(input, measurer, memory);
+		expect(edited.pages[0]).toBe(initial.pages[0]);
+		for (const result of [initial, edited, layoutDocument(input, measurer)]) {
+			expect(crossings(result)).toBe(0);
+			selfConsistent(input, result);
+			expect(pictureAndAnchorPages(result, 'f9')).toEqual({ picture: 10, anchor: [11] });
+		}
+	});
+
+	// The layouts of the issue now settle by reserving a page for their one oscillating anchor.
+	it.each([true, false])('draws no text through the pictures of the issue (%s)', (first) => {
+		const input = exhausted(first);
+		const full = layoutDocument(input, measurer);
+		const incremental = layoutDocumentIncremental(input, measurer, {});
+		for (const result of [full, incremental]) expect(crossings(result)).toBe(0);
+		const pictures = (result: typeof full) =>
+			result.pages.map((sheet) => sheet.floats?.map((float) => float.blockId) ?? []);
+		expect(pictures(incremental)).toEqual(pictures(full));
+	});
 });

@@ -2,6 +2,7 @@ import { layoutDocument } from './layout';
 import { hasFramedTableRows } from './adapt-table-floating';
 import { SectionFlow } from './section-flow';
 import { positionFloats } from './position-floats';
+import { settleAroundPinnedWraps, WrapPlaces } from './float-pins';
 import {
 	FloatAnchorMigrations,
 	fixedPictureReservation,
@@ -359,6 +360,8 @@ function layoutGeneralSection(
 		const singleInput: LayoutDocumentInput = { sections: [section] };
 		const flowedWraps = new WeakSet<LayoutFloatBox>();
 		const pictures = positionFloats(singleInput, sectionPages, undefined, flowedWraps);
+		const places = new WrapPlaces();
+		places.observe(sectionPages, flowedWraps);
 		let body = wrapExclusions(sectionPages, flowedWraps);
 		let prev = EMPTY_EXCLUSIONS;
 		let passes = 3;
@@ -370,10 +373,12 @@ function layoutGeneralSection(
 		for (let pass = 0; body.size && pass < passes; pass++) {
 			const changed = firstChangedExclusionPage(prev, body);
 			if (changed === Infinity) break;
+			places.next(settled);
 			const nextPass = runOnePass(body);
 			sectionPages = nextPass.sectionPages;
 			notes = nextPass.notes;
 			positionFloats(singleInput, sectionPages, undefined, flowedWraps);
+			places.observe(sectionPages, flowedWraps);
 			const nextBody = wrapExclusions(sectionPages, flowedWraps);
 			migrations?.observe(body, nextBody);
 			if (verifyFloatCycle) {
@@ -419,6 +424,7 @@ function layoutGeneralSection(
 		}
 		if (beforeReconciliation) {
 			const plan = migrations?.plan([section]);
+			let reserved = false;
 			if (plan) {
 				const planned = applyAnchorReservation(section, plan.paragraph);
 				const input = { sections: [planned] };
@@ -437,13 +443,28 @@ function layoutGeneralSection(
 								replay.sectionPages,
 								plan.firstPage,
 							)
-						)
+						) {
 							beforeReconciliation = replay;
+							reserved = true;
+						}
 						break;
 					}
 					body = actual;
 				}
 			}
+			const pinned =
+				!reserved &&
+				settleAroundPinnedWraps(
+					{ pages: sectionPages, notes },
+					places,
+					flowedWraps,
+					(exclusions) => {
+						const next = runOnePass(exclusions);
+						positionFloats(singleInput, next.sectionPages, undefined, flowedWraps);
+						return { pages: next.sectionPages, notes: next.notes };
+					},
+				);
+			if (pinned) beforeReconciliation = { sectionPages: pinned.pages, notes: pinned.notes };
 			({ sectionPages, notes } = beforeReconciliation);
 		}
 		if (pictures) notes.add(FLOAT_WRAP_NOTE);

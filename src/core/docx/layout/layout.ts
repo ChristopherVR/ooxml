@@ -6,6 +6,7 @@ import { withFieldCodeRuns } from './field-code-runs';
 import { layoutSections } from './page-flow';
 import { FLOAT_WRAP_NOTE } from './floats';
 import { positionFloats } from './position-floats';
+import { settleAroundPinnedWraps, WrapPlaces } from './float-pins';
 import {
 	FloatAnchorMigrations,
 	fixedPictureReservation,
@@ -123,8 +124,11 @@ function layoutDocumentWithAnchors(
 		| { result: LayoutResult; story: StoryExclusions | undefined; firstStalePage: number }
 		| undefined;
 	let migrations: FloatAnchorMigrations | undefined;
+	const places = new WrapPlaces();
+	places.observe(result.pages, flowedWraps);
 	for (let pass = 0; exclusions.size && pass < passes; pass++) {
 		const beforePage = firstChangedExclusionPage(prevExclusions, exclusions);
+		places.next(settled);
 		const nextEndPages: number[] = [];
 		const nextNotes: string[][] = [];
 		result = layoutSections(
@@ -147,6 +151,7 @@ function layoutDocumentWithAnchors(
 		sectionEndPages = nextEndPages;
 		sectionNotes = nextNotes;
 		positionFloats(input, result.pages, undefined, flowedWraps);
+		places.observe(result.pages, flowedWraps);
 		const laidOutBody = body;
 		body = wrapExclusions(result.pages, flowedWraps);
 		story = input.storyWrap?.(result.pages);
@@ -238,7 +243,24 @@ function layoutDocumentWithAnchors(
 				beforeReconciliation.firstStalePage,
 			);
 		if (independent) return independent;
-		({ result, story } = beforeReconciliation);
+		const pinned = settleAroundPinnedWraps(result, places, flowedWraps, (body, previous) => {
+			const next = layoutSections(
+				input,
+				activeMeasurer,
+				body,
+				input.storyWrap?.(previous.pages),
+				undefined,
+				undefined,
+				undefined,
+				pinnedFloatingTables,
+			);
+			positionFloats(input, next.pages, undefined, flowedWraps);
+			return next;
+		});
+		if (pinned) {
+			result = pinned;
+			story = input.storyWrap?.(result.pages);
+		} else ({ result, story } = beforeReconciliation);
 	}
 	if (exact) onExact?.();
 	const notes =
