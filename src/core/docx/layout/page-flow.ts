@@ -12,7 +12,7 @@ import type {
 	StoryMargins,
 } from './input';
 import type { LayoutPageBox, LayoutResult } from './result';
-import { inFlow } from './result';
+import { footnoteTrailingPx, inFlow } from './result';
 import { floatingTableExclusion, type Exclusion } from './wrap';
 
 /**
@@ -152,9 +152,10 @@ function alignVertically(
 					...page.footnoteColumnAreas.map(
 						(area) => area.heightPx + (area.separator?.heightPx ?? FOOTNOTE_SEPARATOR_PX),
 					),
-				)
+				) + footnoteTrailingPx(page)
 			: page.footnotes?.length
 				? (page.footnoteSeparator?.heightPx ?? FOOTNOTE_SEPARATOR_PX) +
+					footnoteTrailingPx(page) +
 					(page.footnoteHeightPx ??
 						page.footnotes.reduce((sum, footnote) => sum + footnote.heightPx, 0))
 				: 0;

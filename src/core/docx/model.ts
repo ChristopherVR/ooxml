@@ -273,7 +273,11 @@ export interface DocumentModel {
 	/** Standalone equation alignment from math settings. False uses paragraph formatting. */
 	mathDisplayAlignment?: import('./equation').MathDisplayAlignment | false;
 	/** Custom separator stories, including explicitly empty separators. */
-	footnoteSeparators?: { separator?: Note; continuationSeparator?: Note };
+	footnoteSeparators?: {
+		separator?: Note;
+		continuationSeparator?: Note;
+		continuationNotice?: Note;
+	};
 	endnotes?: Note[];
 	/** Raw `w:footnotePr/w:numFmt` token from settings.xml; defaults to `decimal`. */
 	footnoteNumFmt?: StNumberFormat;

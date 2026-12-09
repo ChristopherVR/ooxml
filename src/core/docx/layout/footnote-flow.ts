@@ -114,11 +114,10 @@ export class FootnoteFlow {
 	private readonly reflowNote: ReflowFootnote = (note, width) =>
 		this.reflowFor(note.id)(note, width);
 
+	/** The separator above the notes and the room kept under them (legacy continuation notice). */
 	private separatorHeight(page: LayoutPageBox, notes = this.pending?.notes ?? []): number {
-		return (
-			(page.footnoteSeparator ?? this.separator?.(page, !!notes[0]?.continued))?.heightPx ??
-			FOOTNOTE_SEPARATOR_PX
-		);
+		const separator = page.footnoteSeparator ?? this.separator?.(page, !!notes[0]?.continued);
+		return (separator?.heightPx ?? FOOTNOTE_SEPARATOR_PX) + (separator?.trailingPx ?? 0);
 	}
 
 	get hasContinuation(): boolean {

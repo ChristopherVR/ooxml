@@ -118,4 +118,27 @@ describe('footnote editing', () => {
 		const reloaded = await loadDocx(await saved.generateAsync({ type: 'uint8array' }));
 		expect(reloaded.model.footnotes).toHaveLength(1);
 	});
+
+	it('refuses to save a new note over the element of a special note with its id', async () => {
+		// A continuation notice is a separator story, not a note; a new note given its id would
+		// keep its type on save and vanish on reopening.
+		const zip = await JSZip.loadAsync(await fixture());
+		const xml = await zip.file('word/footnotes.xml')!.async('string');
+		zip.file(
+			'word/footnotes.xml',
+			xml.replace(
+				'<w:footnote w:id="2">',
+				'<w:footnote w:id="5" w:type="continuationNotice"><w:p/></w:footnote><w:footnote w:id="2">',
+			),
+		);
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		expect(loaded.model.footnotes?.map((note) => note.id)).toEqual(['2']);
+		expect(loaded.model.footnoteSeparators?.continuationNotice?.id).toBe('5');
+		const next = structuredClone(loaded.model);
+		next.footnotes!.push({
+			id: '5',
+			blocks: [{ type: 'paragraph', id: 'fn5-p0', runs: [{ text: 'New' }] }],
+		});
+		await expect(loaded.save(next)).rejects.toThrow(/continuationNotice/);
+	});
 });

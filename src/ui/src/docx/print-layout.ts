@@ -7,6 +7,7 @@ import {
 	paragraphFrameBounds,
 	paragraphShadowRects,
 	fontMetrics,
+	footnoteTrailingPx,
 	DEFAULT_FONT_FAMILY,
 	DEFAULT_FONT_SIZE_PT,
 	runFontSizePt,
@@ -411,7 +412,7 @@ function footnoteArea(
 	Object.assign(area.style, {
 		left: `${page.marginLeftPx}px`,
 		width: `${widthPx}px`,
-		top: `${page.heightPx - page.marginBottomPx - heightPx}px`,
+		top: `${page.heightPx - page.marginBottomPx - footnoteTrailingPx(page) - heightPx}px`,
 		height: `${heightPx}px`,
 	});
 

@@ -28,10 +28,22 @@ const STYLES: Record<NoteKind, { text: string; reference: string }> = {
 	endnote: { text: 'EndnoteText', reference: 'EndnoteReference' },
 };
 
-/** The next free note id: Word numbers user notes from 1 (separators use -1 and 0). */
-export function nextNoteId(notes: Note[] | undefined): string {
-	const used = (notes ?? []).map((note) => Number(note.id)).filter(Number.isFinite);
+/**
+ * The next free note id: Word numbers user notes from 1 (separators use -1 and 0). `reserved`
+ * holds the ids of the special notes the model keeps apart, such as a continuation notice that
+ * Word saves as id 1, so a new note never takes over their element.
+ */
+export function nextNoteId(notes: Note[] | undefined, reserved: Iterable<string> = []): string {
+	const used = [...(notes ?? []).map((note) => note.id), ...reserved]
+		.map(Number)
+		.filter(Number.isFinite);
 	return String(Math.max(0, ...used) + 1);
+}
+
+/** The ids of the separator stories of a note kind, which ordinary notes must not reuse. */
+function specialNoteIds(model: DocumentModel, kind: NoteKind): string[] {
+	const stories = kind === 'footnote' ? model.footnoteSeparators : undefined;
+	return Object.values(stories ?? {}).flatMap((note) => (note ? [note.id] : []));
 }
 
 /** The formatting Word gives a note reference and a note's own number mark. */
@@ -57,7 +69,7 @@ export function insertNote(
 	kind: NoteKind,
 ): { model: DocumentModel; id: string } {
 	const key = kind === 'footnote' ? 'footnotes' : 'endnotes';
-	const id = nextNoteId(model[key]);
+	const id = nextNoteId(model[key], specialNoteIds(model, kind));
 	const formatting = referenceFormatting(model, kind);
 	const textStyle = STYLES[kind].text;
 	const paragraph: Paragraph = {

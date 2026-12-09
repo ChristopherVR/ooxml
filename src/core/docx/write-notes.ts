@@ -112,6 +112,13 @@ export async function applyNoteEdits(
 			const original = baseNotes.get(note.id);
 			if (original && !element)
 				throw new Error(`${kind} ${note.id} is missing from ${part}; it was not saved.`);
+			// A new note never takes over a separator or continuation notice that has its id: its
+			// type would hide the note on reopening.
+			const type = element && getW(element, 'type');
+			if (!original && type && type !== 'normal')
+				throw new Error(
+					`${kind} ${note.id} is the id of the ${type} in ${part}; it was not saved.`,
+				);
 			if (!element) {
 				element = doc.createElementNS(WORD_NS, `w:${kind}`);
 				element.setAttributeNS(WORD_NS, 'w:id', note.id);

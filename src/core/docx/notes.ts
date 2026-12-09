@@ -17,7 +17,10 @@ export function parseNotesPart(
 	const notes: Note[] = [];
 	for (const element of children(document.documentElement, tag)) {
 		const type = getW(element, 'type');
-		if (type && skippedTypes.has(type)) continue;
+		// The footnote continuation notice is a separator story (`parseFootnoteSeparators`); an
+		// endnote one stays a note so that its id stays taken.
+		if (type && (skippedTypes.has(type) || (kind === 'footnote' && type === 'continuationNotice')))
+			continue;
 		const id = getW(element, 'id');
 		if (!id) continue;
 		notes.push({ id, blocks: parseBlocks(element, `${idPrefix}${id}-`) });
@@ -29,12 +32,13 @@ export function parseNotesPart(
 export function parseFootnoteSeparators(
 	xml: string,
 	parseBlocks: (container: XmlElement, idPrefix: string) => Block[],
-): { separator?: Note; continuationSeparator?: Note } {
+): { separator?: Note; continuationSeparator?: Note; continuationNotice?: Note } {
 	const root = parseXml(xml).documentElement;
-	const result: { separator?: Note; continuationSeparator?: Note } = {};
+	const result: { separator?: Note; continuationSeparator?: Note; continuationNotice?: Note } = {};
 	for (const element of children(root, 'footnote')) {
 		const type = getW(element, 'type');
-		if (type !== 'separator' && type !== 'continuationSeparator') continue;
+		if (type !== 'separator' && type !== 'continuationSeparator' && type !== 'continuationNotice')
+			continue;
 		// Split mixed-content runs so the rule retains its position among surrounding text.
 		for (const run of Array.from(element.getElementsByTagNameNS(root.namespaceURI!, 'r'))) {
 			const content = Array.from(run.childNodes)
