@@ -7,6 +7,7 @@ import { glyphRect, caretRect } from './print-editing-geometry';
 import { affinityOnLine, lineForCaret, type CaretAffinity } from './print-caret-affinity';
 import type { EditorView } from 'prosemirror-view';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
+import { flashRects } from './print-reveal';
 
 export interface PrintEditingBridge {
 	setActive(active: boolean): void;
@@ -15,6 +16,8 @@ export interface PrintEditingBridge {
 	select(blockId: string, offset: number, extend?: boolean, affinity?: CaretAffinity): boolean;
 	/** Place the caret on the line nearest a viewport point (the gutter beside the pages). */
 	selectNearest(clientX: number, clientY: number): boolean;
+	/** Scrolls the range `from..to` into view and highlights it a moment; false when no page shows it. */
+	reveal(from: number, to: number): boolean;
 }
 
 /** Keep native ProseMirror input, composition, clipboard and history behind the page projection. */
@@ -85,25 +88,16 @@ export function createPrintEditingBridge(
 		const selectionRects: DOMRect[] = [];
 		index.update(view.state.doc);
 		for (const { id, start, end } of index.between(from, to)) {
-			const block = index.block(id);
-			if (head >= start && head <= end) {
-				const offset = head - start;
-				const line = lineForCaret(block, offset, head === affinityHead ? affinity : 'downstream');
-				if (line) caret = caretRect(line, offset);
-			}
-			if (!empty && from <= end && to >= start) {
-				for (const line of block) {
-					const a = Math.max(from - start, Number(line.dataset.sourceStart));
-					const b = Math.min(to - start, Number(line.dataset.sourceEnd));
-					if (b <= a) continue;
-					for (const fragment of line.querySelectorAll<HTMLElement>('[data-source-start]')) {
-						const low = Math.max(a, Number(fragment.dataset.sourceStart));
-						const high = Math.min(b, Number(fragment.dataset.sourceEnd));
-						if (high > low) selectionRects.push(glyphRect(fragment, low, high));
-					}
-				}
-			}
+			if (head < start || head > end) continue;
+			const offset = head - start;
+			const line = lineForCaret(
+				index.block(id),
+				offset,
+				head === affinityHead ? affinity : 'downstream',
+			);
+			if (line) caret = caretRect(line, offset);
 		}
+		if (!empty) selectionRects.push(...rangeRects(from, to));
 		const showCaret = Boolean(
 			caret && view.hasFocus() && !(view.state.selection instanceof NodeSelection),
 		);
@@ -157,6 +151,25 @@ export function createPrintEditingBridge(
 				}
 			}
 		}
+	}
+
+	/** The glyph boxes of the range `from..to` on the pages in the DOM. */
+	function rangeRects(from: number, to: number): DOMRect[] {
+		const rects: DOMRect[] = [];
+		for (const { id, start, end } of index.between(from, to)) {
+			if (from > end || to < start) continue;
+			for (const line of index.block(id)) {
+				const a = Math.max(from - start, Number(line.dataset.sourceStart));
+				const b = Math.min(to - start, Number(line.dataset.sourceEnd));
+				if (b <= a) continue;
+				for (const fragment of line.querySelectorAll<HTMLElement>('[data-source-start]')) {
+					const low = Math.max(a, Number(fragment.dataset.sourceStart));
+					const high = Math.min(b, Number(fragment.dataset.sourceEnd));
+					if (high > low) rects.push(glyphRect(fragment, low, high));
+				}
+			}
+		}
+		return rects;
 	}
 
 	function currentHead(): number {
@@ -389,5 +402,15 @@ export function createPrintEditingBridge(
 		refresh,
 		select,
 		selectNearest,
+		reveal(from, to) {
+			const view = getView();
+			if (destroyed || !active || !view || view.isDestroyed) return false;
+			index.update(view.state.doc);
+			const [first] = index.between(from, to);
+			// The page that holds the start may not be in the DOM yet: lay it out first.
+			if (first) ensureBlock?.(first.id, Math.max(0, from - first.start));
+			index.update(view.state.doc);
+			return flashRects(pages, rangeRects(from, to));
+		},
 	};
 }

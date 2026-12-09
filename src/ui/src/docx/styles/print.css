@@ -451,9 +451,32 @@ a.dve-link[data-anchor^='_Toc'] {
 		opacity: 0;
 	}
 }
+/* reveal(): a highlight that fades out (print-reveal.ts removes it after the same time). */
+.dve-print-reveal-layer {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 3;
+}
+.dve-print-reveal {
+	position: absolute;
+	background: var(--office-accent, #2b579a);
+	opacity: 0;
+	animation: dve-print-reveal 1.6s ease-out;
+}
+@keyframes dve-print-reveal {
+	0%,
+	60% {
+		opacity: 0.35;
+	}
+	100% {
+		opacity: 0;
+	}
+}
 @media print {
 	.dve-print-input,
-	.dve-print-selection-layer {
+	.dve-print-selection-layer,
+	.dve-print-reveal-layer {
 		display: none !important;
 	}
 }
