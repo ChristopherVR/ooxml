@@ -196,7 +196,8 @@ function isBuiltInHyperlinkStyle(
 
 /**
  * Joins paragraphs whose paragraph mark is hidden (`w:pPr/w:rPr/w:vanish`) with the following
- * paragraph, and drops empty paragraphs with a hidden mark (#588).
+ * paragraph, and drops empty paragraphs with a hidden mark (#588). A joined paragraph keeps its
+ * place in the list numbering but its label is not drawn.
  */
 function joinHiddenMarkParagraphs(
 	sourceBlocks: readonly Block[],
@@ -216,7 +217,8 @@ function joinHiddenMarkParagraphs(
 			layout.runs.some((run) => !run.hidden && (run.text || run.object || run.breakAfter)) ||
 			Boolean(layout.floats?.length);
 		if (head) {
-			head.runs = [...head.runs, ...layout.runs];
+			// Word draws no list label for a paragraph joined to the one before (Word 16).
+			head.runs = [...head.runs, ...layout.runs.filter((run) => !run.marker)];
 			if (layout.footnotes?.length)
 				head.footnotes = [...(head.footnotes ?? []), ...layout.footnotes];
 			if (layout.floats?.length) head.floats = [...(head.floats ?? []), ...layout.floats];
