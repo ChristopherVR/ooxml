@@ -22,6 +22,7 @@ import { layoutSections } from './page-flow';
 import { isParagraphAnchoredV, pageFrames, placeInFrames } from './floats';
 import { drawingSizeKey, drawingSizePage, type DrawingSizePage } from './float-relative-size';
 import { positionFloats } from './position-floats';
+import { pinRaisedFloats, type RaisedFloatPins, shiftPinnedFloats } from './raised-float-pins';
 import { sameExclusions, wrapExclusions } from './wrap';
 import { inFlow, type LayoutBlockBox, type LayoutFloatBox, type LayoutPageBox } from './result';
 import type { LayoutReviewOptions } from './review-display';
@@ -179,11 +180,15 @@ export function flowStory(
 			exclusions.set(0, [...(exclusions.get(0) ?? []), ...footerExclusions]);
 		return exclusions;
 	};
+	let raisedShifts: Map<string, number> | undefined;
 	if (placeStoryFloats()) {
+		const pins: RaisedFloatPins = new Map();
+		raisedShifts = pinRaisedFloats(result.pages, pins);
 		let exclusions = storyFloatExclusions();
 		for (let pass = 0; exclusions.size && pass < 3; pass++) {
 			result = layoutSections(computedInput, measurer, exclusions);
 			placeStoryFloats();
+			raisedShifts = pinRaisedFloats(result.pages, pins);
 			const next = storyFloatExclusions();
 			if (sameExclusions(next, exclusions)) break;
 			exclusions = next;
@@ -223,6 +228,7 @@ export function flowStory(
 		heightPx,
 		textFrames,
 		wrappedFooter: footerExclusions.length > 0,
+		raisedShifts,
 	};
 }
 
@@ -427,6 +433,7 @@ export function createPageStories(
 			if (flow.wrappedFooter)
 				frame.marginBottomPx = Math.max(sizePage.marginBottomPx, distancePx + flow.heightPx);
 			positionFloats(flow.input, [frame], y, undefined, pageNumber);
+			shiftPinnedFloats(frame.floats, flow.raisedShifts);
 			placed.push({
 				kind,
 				x: page.marginLeftPx,

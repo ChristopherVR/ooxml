@@ -7,6 +7,7 @@ import { layoutSections } from './page-flow';
 import { FLOAT_WRAP_NOTE } from './floats';
 import { positionFloats } from './position-floats';
 import { settleAroundPinnedWraps, WrapPlaces } from './float-pins';
+import { pinRaisedFloats, type RaisedFloatPins } from './raised-float-pins';
 import {
 	FloatAnchorMigrations,
 	fixedPictureReservation,
@@ -99,6 +100,8 @@ function layoutDocumentWithAnchors(
 	);
 	const flowedWraps = new WeakSet<LayoutFloatBox>();
 	const pictures = positionFloats(input, result.pages, undefined, flowedWraps);
+	const pins: RaisedFloatPins = new Map();
+	pinRaisedFloats(result.pages, pins);
 	const frames = input.sections.some((section) =>
 		section.blocks.some((block) => block.kind === 'paragraph' && block.textFrame),
 	);
@@ -151,6 +154,7 @@ function layoutDocumentWithAnchors(
 		sectionEndPages = nextEndPages;
 		sectionNotes = nextNotes;
 		positionFloats(input, result.pages, undefined, flowedWraps);
+		pinRaisedFloats(result.pages, pins);
 		places.observe(result.pages, flowedWraps);
 		const laidOutBody = body;
 		body = wrapExclusions(result.pages, flowedWraps);
@@ -255,6 +259,7 @@ function layoutDocumentWithAnchors(
 				pinnedFloatingTables,
 			);
 			positionFloats(input, next.pages, undefined, flowedWraps);
+			pinRaisedFloats(next.pages, pins);
 			return next;
 		});
 		if (pinned) {

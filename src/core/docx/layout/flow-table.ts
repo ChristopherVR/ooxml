@@ -306,7 +306,15 @@ export function placeTable(
 					cursor.tablesPushedByFloat.set(blocker.tableId, cursor.page.index);
 				if (!blocker) break;
 				const rightStart = blocker.xPx + blocker.widthPx - columnLeft;
-				if (blocker.fromTable && rightStart + tableWidth <= cursor.columnWidthPx + 1e-6) {
+				// So does a picture that rises from a later paragraph over the table, wrapped beside the
+				// text (R-ancre-negative N2/N5: a 113.6 pt table under a square picture 51.4 pt above its
+				// paragraph starts where the text beside the picture would; 4020's header table); a
+				// table too wide for the room beside it goes under the picture (N3).
+				const besideRaised = blocker.raised && !blocker.topAndBottom;
+				if (
+					(blocker.fromTable || besideRaised) &&
+					rightStart + tableWidth <= cursor.columnWidthPx + 1e-6
+				) {
 					sideOffsetXPx = rightStart;
 					break;
 				}
