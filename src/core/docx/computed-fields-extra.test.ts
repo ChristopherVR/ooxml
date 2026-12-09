@@ -162,6 +162,30 @@ describe('computedFields and refreshComputedFields integration', () => {
 });
 
 describe('Word COMPARE and QUOTE fields', () => {
+	it('keeps the result of a formula over a nested field, whose code leaves the nested result out', () => {
+		// 3319: `= {NUMPAGES} - 2` in a footer read as `= - 2`; each save wrote -2 over Word's 1.
+		const nested: Paragraph = {
+			type: 'paragraph',
+			id: 'f',
+			runs: [
+				{ text: '', fieldChar: 'begin' },
+				{ text: '', fieldCode: ' = ' },
+				{ text: '', fieldChar: 'begin' },
+				{ text: '', fieldCode: ' NUMPAGES ' },
+				{ text: '', fieldChar: 'separate' },
+				{ text: '', fieldCode: '3' },
+				{ text: '', fieldChar: 'end' },
+				{ text: '', fieldCode: ' - 2 ' },
+				{ text: '', fieldChar: 'separate' },
+				{ text: '1' },
+				{ text: '', fieldChar: 'end' },
+			],
+		};
+		const model = emptyModel([nested]);
+		expect(computedFields(model).result({ from: 0, instr: '=  - 2' }, nested)).toBeUndefined();
+		expect((refreshComputedFields(model).blocks[0] as Paragraph).runs[9]?.text).toBe('1');
+	});
+
 	it('compares as IF does, giving 1 or 0', () => {
 		expect(compareFieldResult('COMPARE 3 >= 2')).toBe('1');
 		expect(compareFieldResult('COMPARE "apple" = "a*"')).toBe('1');
