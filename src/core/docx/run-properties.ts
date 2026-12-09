@@ -79,7 +79,9 @@ function parseTextReflection(props: XmlElement): TextRun['textReflection'] {
 	if (!reflection) return undefined;
 	const number = (name: string, fallback: number) => {
 		const value = Number(reflection.getAttributeNS(WORD_2010_NS, name) ?? Number.NaN);
-		return reflection.hasAttributeNS(WORD_2010_NS, name) && Number.isFinite(value) ? value : fallback;
+		return reflection.hasAttributeNS(WORD_2010_NS, name) && Number.isFinite(value)
+			? value
+			: fallback;
 	};
 	// DrawingML defaults: no blur or distance, visible to the end, unscaled.
 	return {

@@ -113,7 +113,6 @@ it('scales the room of a w14:shadow with the size of its run (R-effets-taille)',
 	expect(Math.abs(sorbonne.next - 2.62)).toBeLessThan(0.15);
 });
 
-
 it('makes a line taller for the w14:shadow of a paragraph mark that supplies it (2159)', async () => {
 	// 2159 heads its first page with paragraphs holding only a tab and a shadowed 22 pt mark at
 	// 1.5 lines: Word lowers what follows by about 3.9 pt for each of them.
