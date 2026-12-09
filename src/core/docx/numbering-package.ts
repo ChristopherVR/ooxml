@@ -147,7 +147,9 @@ function buildLevelElement(doc: XmlDocument, def: NumberingLevelDefinition): Xml
 function buildAbstractNumElement(doc: XmlDocument, def: AbstractNumDefinition): XmlElement {
 	const element = makeW(doc, 'abstractNum');
 	setAttribute(element, 'abstractNumId', def.id);
-	element.appendChild(valueElement(doc, 'multiLevelType', 'hybridMultilevel'));
+	element.appendChild(
+		valueElement(doc, 'multiLevelType', def.singleLevel ? 'singleLevel' : 'hybridMultilevel'),
+	);
 	for (const level of Object.values(def.levels).sort((a, b) => a.level - b.level))
 		element.appendChild(buildLevelElement(doc, level));
 	return element;
