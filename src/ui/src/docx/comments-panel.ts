@@ -8,6 +8,9 @@ export interface CommentsPanelOptions {
 	getModel: () => DocumentModel;
 	canAdd: () => boolean;
 	canEdit?: () => boolean;
+	/** Whether a thread may be resolved or reopened, and a comment deleted (comment ids). */
+	canResolve?: (id: string) => boolean;
+	canDelete?: (id: string) => boolean;
 	/** The thread anchored at the caret, highlighted in the pane. */
 	activeId?: () => string | undefined;
 	onAdd: (text: string) => void;
@@ -106,6 +109,10 @@ export function createCommentsPanel(options: CommentsPanelOptions): CommentsPane
 	function refresh() {
 		panel.readOnly = !(options.canEdit?.() ?? true);
 		panel.addDisabled = !options.canAdd();
+		panel.canResolve = options.canResolve ? (thread) => options.canResolve!(thread.id) : null;
+		panel.canDelete = options.canDelete
+			? (_thread, comment) => options.canDelete!(comment.id)
+			: null;
 		panel.activeThreadId = options.activeId?.() ?? null;
 		panel.threads = wordCommentThreads(options.getModel().comments ?? []);
 	}

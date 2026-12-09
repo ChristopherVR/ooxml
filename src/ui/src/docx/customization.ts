@@ -56,13 +56,43 @@ export type WordRegionRenderer = HostRegionRenderer<HTMLElement, WordRegionConte
 export type WordBackstagePage = HostBackstagePage<WordRegionRenderer>;
 export type WordMenuCommand = HostMenuCommand<WordMenuContext>;
 
+/**
+ * Who may act on a comment: everyone (`any`, the default), only the comment's author (`own`,
+ * matched against `reviewAuthor`) or nobody (`none`).
+ */
+export type WordCommentRule = 'any' | 'own' | 'none';
+
+/**
+ * `customization.comments`: who may resolve or reopen a thread (its first comment's author for
+ * `own`) and who may delete a comment. A review workflow policy, not document protection: the
+ * comment capability and `w:documentProtection` still decide whether comments can change at all.
+ */
+export interface WordCommentPolicy {
+	readonly resolve?: WordCommentRule | undefined;
+	readonly delete?: WordCommentRule | undefined;
+}
+
 /** The whole `customization` object of `<docx-editor>`. Every field is optional. */
 export type WordCustomization = EditorCustomization<
 	WordCapabilityId,
 	WordRegionRenderer,
 	WordMenuContext,
 	WordRibbonTabId | 'table'
->;
+> & {
+	readonly comments?: WordCommentPolicy | null | undefined;
+};
+
+/** Whether `rule` lets `currentAuthor` act on a comment written by `commentAuthor`. */
+export function commentRuleAllows(
+	rule: WordCommentRule,
+	commentAuthor: string | undefined,
+	currentAuthor: string,
+): boolean {
+	return (
+		rule === 'any' ||
+		(rule === 'own' && commentAuthor !== undefined && commentAuthor === currentAuthor)
+	);
+}
 
 /** A customisation resolved into what each render site asks. */
 export interface ResolvedWordCustomization {
@@ -83,6 +113,8 @@ export interface ResolvedWordCustomization {
 	readonly hiddenTabs: ReadonlySet<string>;
 	/** True when `file` is hidden: the File tab and its backstage are gone. */
 	readonly fileHidden: boolean;
+	/** `customization.comments` with its defaults (`any`). */
+	readonly comments: Required<{ [K in keyof WordCommentPolicy]: WordCommentRule }>;
 }
 
 /** Resolves a host customisation (none: everything on, nothing added). */
@@ -108,6 +140,10 @@ export function resolveWordCustomization(
 		menuCommands: customization?.contextMenu?.extraCommands ?? [],
 		hiddenTabs,
 		fileHidden: hiddenTabs.has(FILE_RIBBON_TAB),
+		comments: {
+			resolve: customization?.comments?.resolve ?? 'any',
+			delete: customization?.comments?.delete ?? 'any',
+		},
 	};
 }
 

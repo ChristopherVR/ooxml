@@ -32,6 +32,7 @@ import {
 	rejectChangeAtCursor,
 } from './review-commands';
 import type { RibbonAction } from './ribbon';
+import { commentRuleAllows, type ResolvedWordCustomization } from './customization';
 
 /** Narrow view of the host element `ReviewController` needs; keeps component.ts's own diff small. */
 export interface ReviewHost {
@@ -44,6 +45,8 @@ export interface ReviewHost {
 	getCollaborationIds(): ((kind: string) => string) | undefined;
 	getYjs(): WordYjsCollaboration | undefined;
 	canEditComments(): boolean;
+	/** `customization.comments`, resolved; omitted, everyone may resolve and delete. */
+	getCommentPolicy?(): ResolvedWordCustomization['comments'];
 	notifyChange(): void;
 	refresh(): void;
 }
@@ -55,6 +58,8 @@ export class ReviewController {
 		this.commentsPanel = createCommentsPanel({
 			getModel: () => host.getModel(),
 			canEdit: () => host.canEditComments(),
+			canResolve: (id) => this.mayResolve(id),
+			canDelete: (id) => this.mayDelete(id),
 			canAdd: () => {
 				const view = host.getView();
 				return host.canEditComments() && view?.editable === true;
@@ -83,7 +88,7 @@ export class ReviewController {
 				);
 			},
 			onResolve: (id, resolved) => {
-				if (!host.canEditComments()) return;
+				if (!host.canEditComments() || !this.mayResolve(id)) return;
 				const yjs = host.getYjs();
 				if (yjs) {
 					yjs.comments.resolve(id, resolved);
@@ -114,9 +119,23 @@ export class ReviewController {
 		);
 	}
 
+	private author(id: string): string | undefined {
+		return (this.host.getModel().comments ?? []).find((comment) => comment.id === id)?.author;
+	}
+	/** Whether `customization.comments.resolve` lets the current author resolve thread `id`. */
+	mayResolve(id: string): boolean {
+		const rule = this.host.getCommentPolicy?.().resolve ?? 'any';
+		return commentRuleAllows(rule, this.author(id), this.host.getReviewAuthor());
+	}
+	/** Whether `customization.comments.delete` lets the current author delete comment `id`. */
+	mayDelete(id: string): boolean {
+		const rule = this.host.getCommentPolicy?.().delete ?? 'any';
+		return commentRuleAllows(rule, this.author(id), this.host.getReviewAuthor());
+	}
+
 	/** Removes a comment, its replies and its anchored range in one go. */
 	private deleteById(id: string) {
-		if (!this.host.canEditComments()) return;
+		if (!this.host.canEditComments() || !this.mayDelete(id)) return;
 		const view = this.host.getView();
 		const yjs = this.host.getYjs();
 		if (yjs) {

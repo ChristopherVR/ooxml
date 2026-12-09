@@ -27,7 +27,8 @@ const INTERACTIVE = new Set(['BUTTON', 'TEXTAREA', 'INPUT', 'A', 'SELECT']);
  *
  * Properties: `threads`, `activeThreadId`, `readOnly` (controls shown but disabled),
  * `listOnly` (no composer, replies or actions: a navigation list), `closable`, `addDisabled`,
- * `currentAuthor`, `labels` (partial, English defaults), `classNames` (product hook classes),
+ * `currentAuthor`, `canResolve` and `canDelete` (host hooks; a control they refuse is left out),
+ * `labels` (partial, English defaults), `classNames` (product hook classes),
  * `locale` (time formatting). Events (bubbling, composed): `comment-add` `{ text }`,
  * `comment-reply` `{ threadId, text }`, `comment-edit` `{ threadId, commentId, text }`,
  * `comment-delete` `{ threadId, commentId }`, `thread-resolve`, `thread-reopen` and
@@ -43,6 +44,8 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		closable: flag,
 		addDisabled: { attribute: 'add-disabled', ...flag },
 		currentAuthor: { attribute: 'current-author', type: String },
+		canResolve: { attribute: false },
+		canDelete: { attribute: false },
 		labels: { attribute: false },
 		classNames: { attribute: false },
 		locale: { type: String },
@@ -54,6 +57,10 @@ export class OfficeUiCommentsPane extends OfficeElement {
 	declare closable: boolean;
 	declare addDisabled: boolean;
 	declare currentAuthor: string | null;
+	/** Whether a thread offers Resolve or Reopen; omitted, every thread does. */
+	declare canResolve: ((thread: OfficeCommentThread) => boolean) | null;
+	/** Whether a comment offers Delete; omitted, every comment does. */
+	declare canDelete: ((thread: OfficeCommentThread, comment: OfficeComment) => boolean) | null;
 	declare labels: Partial<OfficeCommentsLabels>;
 	declare classNames: OfficeCommentsClassNames;
 	declare locale: string | null;
@@ -69,6 +76,8 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		this.closable = false;
 		this.addDisabled = false;
 		this.currentAuthor = null;
+		this.canResolve = null;
+		this.canDelete = null;
 		this.labels = {};
 		this.classNames = {};
 		this.locale = null;
@@ -207,14 +216,20 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		const own = Boolean(this.currentAuthor) && comment.author === this.currentAuthor;
 		const threadId = thread.id;
 		const status = thread.resolved ? 'reopen' : 'resolve';
+		const resolvable = first && (this.canResolve?.(thread) ?? true);
+		const deletable = this.canDelete?.(thread, comment) ?? true;
 		return html`<div class="actions"
-			>${first ? html`<button type="button" data-action=${status} ?disabled=${locked} @click=${() => (thread.resolved ? this.fire('thread-reopen', { threadId }) : this.fire('thread-resolve', { threadId }))}>${thread.resolved ? l.reopen : l.resolve}</button>` : nothing}${own && this.editingId !== comment.id ? html`<button type="button" data-action="edit" ?disabled=${locked} @click=${() => this.startEdit(comment.id)}>${l.edit}</button>` : nothing}<button
-				type="button"
-				data-action="delete"
-				?disabled=${locked}
-				@click=${() => this.fire('comment-delete', { threadId, commentId: comment.id })}
-				>${l.delete}</button
-			></div
+			>${resolvable ? html`<button type="button" data-action=${status} ?disabled=${locked} @click=${() => (thread.resolved ? this.fire('thread-reopen', { threadId }) : this.fire('thread-resolve', { threadId }))}>${thread.resolved ? l.reopen : l.resolve}</button>` : nothing}${own && this.editingId !== comment.id ? html`<button type="button" data-action="edit" ?disabled=${locked} @click=${() => this.startEdit(comment.id)}>${l.edit}</button>` : nothing}${
+				deletable
+					? html`<button
+							type="button"
+							data-action="delete"
+							?disabled=${locked}
+							@click=${() => this.fire('comment-delete', { threadId, commentId: comment.id })}
+							>${l.delete}</button
+						>`
+					: nothing
+			}</div
 		>`;
 	}
 

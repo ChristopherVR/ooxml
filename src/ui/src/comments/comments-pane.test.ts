@@ -149,6 +149,21 @@ describe('office-ui-comments-pane events', () => {
 		expect(close).toHaveBeenCalledOnce();
 	});
 
+	it('leaves out Resolve, Reopen and Delete that the host hooks refuse', () => {
+		const el = pane((p) => {
+			p.canResolve = (thread) => thread.id === 't3';
+			p.canDelete = (_thread, comment) => comment.author === 'Grace';
+		});
+		expect(cards(el)[0]!.querySelector('[data-action="resolve"]')).toBeNull();
+		expect(cards(el)[1]!.querySelector('[data-action="reopen"]')).toBeNull();
+		expect(cards(el)[2]!.querySelector('[data-action="resolve"]')).not.toBeNull();
+		const deletes = [...root(el).querySelectorAll<HTMLButtonElement>('[data-action="delete"]')];
+		expect(deletes).toHaveLength(1);
+		const remove = listen(el, 'comment-delete');
+		deletes[0]!.click();
+		expect(remove).toHaveBeenCalledWith({ threadId: 't1', commentId: 'c2' });
+	});
+
 	it('edits only the current author comments, and Escape cancels the edit', () => {
 		const el = pane((p) => (p.currentAuthor = 'Grace'));
 		const edit = listen(el, 'comment-edit');

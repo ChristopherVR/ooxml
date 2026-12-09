@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DocxEditorElement, registerDocxEditor, type WordCustomization } from './index';
-import { resolveWordCustomization } from './customization';
+import { commentRuleAllows, resolveWordCustomization } from './customization';
 import type { EditorView } from 'prosemirror-view';
 
 registerDocxEditor();
@@ -26,6 +26,26 @@ const select = (editor: DocxEditorElement, id: string) =>
 	backstage(editor).dispatchEvent(
 		new CustomEvent('office-backstage-select', { detail: { id }, cancelable: true }),
 	);
+
+describe('<docx-editor> comment policy', () => {
+	it('defaults to everyone and resolves the host rules', () => {
+		expect(resolveWordCustomization().comments).toEqual({ resolve: 'any', delete: 'any' });
+		expect(
+			resolveWordCustomization({ comments: { resolve: 'none', delete: 'own' } }).comments,
+		).toEqual({
+			resolve: 'none',
+			delete: 'own',
+		});
+	});
+
+	it('matches own comments against the review author', () => {
+		expect(commentRuleAllows('any', 'Ada', 'Grace')).toBe(true);
+		expect(commentRuleAllows('own', 'Grace', 'Grace')).toBe(true);
+		expect(commentRuleAllows('own', 'Ada', 'Grace')).toBe(false);
+		expect(commentRuleAllows('own', undefined, 'Grace')).toBe(false);
+		expect(commentRuleAllows('none', 'Grace', 'Grace')).toBe(false);
+	});
+});
 
 describe('<docx-editor> customization', () => {
 	it('resolves capabilities into ribbon, file, page, shortcut and menu removals', () => {
