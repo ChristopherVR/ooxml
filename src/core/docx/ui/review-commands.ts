@@ -1,10 +1,14 @@
-import { TextSelection } from 'prosemirror-state';
+import { TextSelection, type Transaction } from 'prosemirror-state';
 import type { Revision } from '../model';
 import type { RevisionFilter } from '../revision-commands';
 import type { EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
 import { dispatchIsolatedCommand } from './command-history';
-import { inlineTextRevision, clearInlineTextRevisions } from './review-inline-revisions';
+import {
+	inlineTextRevision,
+	clearInlineTextRevisions,
+	restoreRunInsertions,
+} from './review-inline-revisions';
 import { trackChangesPluginKey } from './track-changes-mode';
 import { emptySimpleFieldResult } from './simple-field-input';
 import { hasNoteRevisions, resolveNoteRevisions } from './note-parts';
@@ -286,6 +290,7 @@ function resolveRanges(view: EditorView, ranges: RevisionRange[], mode: 'accept'
 				to,
 				view.state.schema.marks[range.kind === 'insert' ? 'insertion' : 'deletion'],
 			);
+			if (range.kind === 'delete') restoreRunInsertions(tr, from, to);
 		}
 	}
 	// Resolve text and formatting first, then boundaries from the end, so adjacent merges retain
@@ -359,12 +364,38 @@ export const rangeMatches = (range: RevisionRange, filter: RevisionFilter): bool
 	(!filter.authors || filter.authors.includes(range.author)) &&
 	(filter.formatting === undefined || filter.formatting === FORMATTING.has(range.kind));
 
+/**
+ * Reject All on text inserted and then deleted: rejecting the deletion leaves the insertion
+ * (`restoreRunInsertions`), which Reject All takes too, as Word does, when its reviewer is one the
+ * filter names.
+ */
+function rejectRestoredInsertions(before: Node, tr: Transaction, filter: RevisionFilter): void {
+	const hidden = new Set<string>();
+	before.descendants((node) => {
+		const props = node.isText
+			? (node.marks.find((mark) => mark.type.name === 'runProperties')?.attrs.props as {
+					insertion?: Revision;
+				} | null)
+			: undefined;
+		if (props?.insertion) hidden.add(String(props.insertion.id));
+	});
+	if (!hidden.size) return;
+	const restored = collectRevisionRanges(tr.doc)
+		.filter(
+			(range) => range.kind === 'insert' && hidden.has(range.id) && rangeMatches(range, filter),
+		)
+		.sort((a, b) => b.from - a.from);
+	for (const range of restored)
+		if (!emptySimpleFieldResult(tr, range.from, range.to)) tr.delete(range.from, range.to);
+}
+
 function applyToAll(view: EditorView, mode: 'accept' | 'reject', filter: RevisionFilter): boolean {
 	if (!view.editable) return false;
 	const ranges = collectRevisionRanges(view.state.doc).filter((range) =>
 		rangeMatches(range, filter),
 	);
 	const tr = resolveRanges(view, ranges, mode);
+	if (mode === 'reject') rejectRestoredInsertions(view.state.doc, tr, filter);
 	const notes = resolveNoteRevisions(view.state.doc, tr.doc, mode, filter);
 	const parts = resolveSectionPartRevisions(view.state.doc, mode, filter);
 	if (!ranges.length && !notes && !parts) return false;
