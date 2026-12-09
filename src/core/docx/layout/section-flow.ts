@@ -405,7 +405,6 @@ export class SectionFlow {
 		return total;
 	}
 
-	private blockIndexes?: Map<string, number>;
 	/** Where this pass placed each paragraph's frame top (first fragment), for its pictures. */
 	private readonly anchorOrigins = new Map<string, { pageIndex: number; originPx: number }>();
 	private readonly anchoredWraps = new Map<number, Exclusion[]>();
