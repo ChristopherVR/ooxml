@@ -76,10 +76,16 @@ export function splitBreakRun(run: XmlElement): XmlElement[] {
 	// A run of several drawings (LibreOffice writes two anchored pictures in one run, 2254) is a
 	// run per drawing: the model holds one picture per run, and kept whole the others were lost.
 	const drawings = content.filter(isDrawing).length > 1;
+	// Field characters alone in one run (`<w:fldChar separate/><w:fldChar end/>`, 4305): the model
+	// holds one per run, and the paragraph could not be edited at all.
+	const fieldChars = content.every((child) => named(child, 'fldChar'));
 	const isBreak = (child: XmlElement) =>
-		(named(child, 'br') && isModeledBreak(child)) || (drawings && isDrawing(child));
+		(named(child, 'br') && isModeledBreak(child)) ||
+		(drawings && isDrawing(child)) ||
+		fieldChars;
 	if (!content.some(isBreak)) return [run];
-	if (content.some((child) => named(child, 'fldChar') || named(child, 'instrText'))) return [run];
+	if (!fieldChars && content.some((child) => named(child, 'fldChar') || named(child, 'instrText')))
+		return [run];
 	const props = children.find((child) => child.localName === 'rPr');
 	const pieces: XmlElement[] = [];
 	let segment: XmlElement[] = [];
