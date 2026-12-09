@@ -1,5 +1,9 @@
 import type { PptxTableCellParagraph, PptxTableCellStyle, XmlObject } from '../../types';
-import { serializeColorChoiceWithRef } from '../../utils/color-xml-preservation';
+import {
+	buildSrgbColorChoice,
+	colorsEqual,
+	serializeColorChoiceWithRef,
+} from '../../utils/color-xml-preservation';
 import { ensureXmlChildOrCreate, ensureXmlChildren } from '../../utils/xml-access';
 
 /**
@@ -127,44 +131,32 @@ export function writeCellFill(
 	}
 }
 
-/** Write diagonal border lines (a:lnTlToBr, a:lnBlToTr). */
+/** Write diagonal border lines, keeping unchanged sRGB paint and its transforms. */
 export function writeDiagonalBorders(
 	tcPr: XmlObject,
 	style: PptxTableCellStyle,
 	emuPerPx: number,
+	resolveColorXml?: ColorXmlResolver,
 ): void {
-	if (style.borderDiagDownWidth !== undefined || style.borderDiagDownColor !== undefined) {
-		if (!tcPr['a:lnTlToBr']) {
-			tcPr['a:lnTlToBr'] = {};
+	const write = (tag: string, width: number | undefined, color: string | undefined): void => {
+		if (width === undefined && color === undefined) {
+			return;
 		}
-		const diagDown = tcPr['a:lnTlToBr'] as XmlObject;
-		if (style.borderDiagDownWidth !== undefined) {
-			diagDown['@_w'] = String(Math.round(style.borderDiagDownWidth * emuPerPx));
+		const line = ensureXmlChildOrCreate(tcPr, tag);
+		if (width !== undefined) {
+			line['@_w'] = String(Math.round(width * emuPerPx));
 		}
-		if (style.borderDiagDownColor) {
-			diagDown['a:solidFill'] = {
-				'a:srgbClr': {
-					'@_val': style.borderDiagDownColor.replace('#', ''),
-				},
-			};
+		const fill = line['a:solidFill'] as XmlObject | undefined;
+		// Compare only theme-independent paint. A deck-level resolver can give a scheme
+		// colour a different RGB than the slide/layout it was authored on.
+		const originalRgb = fill?.['a:srgbClr'] === undefined ? undefined : resolveColorXml?.(fill);
+		if (color && !colorsEqual(originalRgb, color)) {
+			line['a:solidFill'] = buildSrgbColorChoice(color);
 		}
-	}
-	if (style.borderDiagUpWidth !== undefined || style.borderDiagUpColor !== undefined) {
-		if (!tcPr['a:lnBlToTr']) {
-			tcPr['a:lnBlToTr'] = {};
-		}
-		const diagUp = tcPr['a:lnBlToTr'] as XmlObject;
-		if (style.borderDiagUpWidth !== undefined) {
-			diagUp['@_w'] = String(Math.round(style.borderDiagUpWidth * emuPerPx));
-		}
-		if (style.borderDiagUpColor) {
-			diagUp['a:solidFill'] = {
-				'a:srgbClr': {
-					'@_val': style.borderDiagUpColor.replace('#', ''),
-				},
-			};
-		}
-	}
+	};
+
+	write('a:lnTlToBr', style.borderDiagDownWidth, style.borderDiagDownColor);
+	write('a:lnBlToTr', style.borderDiagUpWidth, style.borderDiagUpColor);
 }
 
 /**

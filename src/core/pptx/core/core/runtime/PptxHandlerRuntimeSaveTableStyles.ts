@@ -135,7 +135,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		// Background fill — pass a resolver so preserved colour-choice XML
 		// can be re-emitted verbatim when the resolved hex still matches.
-		writeCellFill(tcPr, style, (colorXml) => this.parseColor(colorXml));
+		const resolveColorXml = (colorXml: XmlObject) => this.parseColor(colorXml);
+		writeCellFill(tcPr, style, resolveColorXml);
 
 		// Vertical alignment
 		if (style.vAlign) {
@@ -197,7 +198,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		delete tcPr['a:tcMar'];
 
 		// Diagonal borders
-		writeDiagonalBorders(tcPr, style, PptxHandlerRuntime.EMU_PER_PX);
+		writeDiagonalBorders(tcPr, style, emuPerPx, resolveColorXml);
 
 		// Font properties — update all runs across all paragraphs.
 		// #68: `writeCellTextFormatting` stamps the single cell-level
