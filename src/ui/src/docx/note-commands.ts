@@ -13,6 +13,7 @@ import {
 } from 'ooxml-core/docx';
 import { schema } from './schema';
 import {
+	DERIVED_TRANSACTION_META,
 	inlineNodeRun,
 	notePartsJson,
 	NotePartsStep,
@@ -150,7 +151,7 @@ export function noteNumberingPlugin(): Plugin {
 					tr.setNodeMarkup(pos, undefined, { ...node.attrs, number, label });
 				return false;
 			});
-			return tr.docChanged ? tr : null;
+			return tr.docChanged ? tr.setMeta(DERIVED_TRANSACTION_META, true) : null;
 		},
 	});
 }
