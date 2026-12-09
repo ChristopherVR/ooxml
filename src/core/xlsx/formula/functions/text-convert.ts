@@ -10,6 +10,11 @@ const C = 'Text';
 /** The longest format TEXT takes and the longest text it returns. */
 const MAX_TEXT_RESULT = 255;
 
+/** UTF-16 surrogate code units are not standalone Unicode scalar values. */
+function isSurrogate(codePoint: number): boolean {
+	return codePoint >= 0xd800 && codePoint <= 0xdfff;
+}
+
 /** Formats with thousands separators and fixed decimals (FIXED, DOLLAR). */
 function fixed(value: number, decimals: number, commas: boolean): string {
 	const d = Math.trunc(decimals);
@@ -115,12 +120,14 @@ export const TEXT_CONVERT: FunctionSpec[] = [
 	spec('UNICHAR', C, 'UNICHAR(number)', 'The Unicode character for a code point.', 1, 1, (args) => {
 		const n = int(args[0]);
 		if (n < 1 || n > 0x10ffff) fail(ERR.VALUE);
+		if (isSurrogate(n)) fail(ERR.NA);
 		return String.fromCodePoint(n);
 	}),
 	spec('UNICODE', C, 'UNICODE(text)', 'The code point of the first character.', 1, 1, (args) => {
-		const text = str(args[0]);
-		if (text === '') fail(ERR.VALUE);
-		return text.codePointAt(0) ?? fail(ERR.VALUE);
+		const codePoint = str(args[0]).codePointAt(0);
+		// codePointAt combines a valid pair but returns a lone code unit otherwise.
+		if (codePoint === undefined || isSurrogate(codePoint)) fail(ERR.VALUE);
+		return codePoint;
 	}),
 	spec('T', C, 'T(value)', 'The text of a value, or empty text.', 1, 1, (args) => {
 		const v = scalar(args[0]);
