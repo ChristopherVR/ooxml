@@ -14,7 +14,7 @@ import {
 } from '../../text/index';
 import { OFFICE_FONT_LEADING } from '../../text/font-metrics/office-font-leading.generated';
 import {
-	namedFontVerticalMetrics,
+	wordEastAsianLineMetrics,
 	type VerticalMetrics,
 } from '../../text/font-metrics/vertical-metrics';
 
@@ -23,10 +23,7 @@ export function wordEastAsianVerticalEm({
 	authoredFamily,
 	family,
 }: LayoutFontSpec): VerticalMetrics | undefined {
-	const metrics = namedFontVerticalMetrics(authoredFamily ?? family);
-	return metrics
-		? { ascent: metrics.ascent + 38 / 256, descent: metrics.descent + 38 / 256 }
-		: undefined;
+	return wordEastAsianLineMetrics(authoredFamily ?? family);
 }
 
 /**

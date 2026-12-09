@@ -8,7 +8,7 @@ import {
 } from 'ooxml-core/docx/layout';
 import { smallCapsRuns } from 'ooxml-core/docx/ui';
 import { usesSyntheticItalic } from './print-font-style';
-import { typoLineGapEm } from 'ooxml-core/text';
+import { typoLineGapEm, wordEastAsianLineMetrics } from 'ooxml-core/text';
 import {
 	createReferenceTextMeasurer,
 	REFERENCE_FONT_PX,
@@ -105,6 +105,13 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 			ascent: (ascent + above) / referencePx,
 			height: height / referencePx,
 		};
+		// Word gives a legacy East Asian font (MS Gothic, MS Mincho, SimSun…) a line 0.3 em taller
+		// than its glyph box, as the PDF export's file measurer does: a browser reads 1 em.
+		const eastAsian = wordEastAsianLineMetrics(font.family);
+		if (eastAsian) {
+			metrics.ascent = eastAsian.ascent;
+			metrics.height = eastAsian.ascent + eastAsian.descent;
+		}
 		if (metricCache.size >= 256) metricCache.delete(metricCache.keys().next().value!);
 		metricCache.set(faceKey, metrics);
 		return metrics;
