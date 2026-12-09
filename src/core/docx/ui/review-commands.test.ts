@@ -8,6 +8,7 @@ import { reviewMarks } from './review-schema';
 import {
 	acceptAllChanges,
 	acceptRevisionRange,
+	changeAtCursor,
 	collectRevisionRanges,
 	hasAnyChange,
 	hasChangeAtCursor,
@@ -89,6 +90,14 @@ describe('shared revision resolution', () => {
 		rejectRevisionRange(editor, collectRevisionRanges(editor.state.doc)[0]!);
 		expect(editor.state.doc.textContent).toBe('Grace');
 		expect(collectRevisionRanges(editor.state.doc)[0]!.author).toBe('Grace');
+	});
+	it('names the change at the caret, else the next one, with its author', () => {
+		const editor = view();
+		expect(changeAtCursor(undefined)).toBeUndefined();
+		editor.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 5)));
+		expect(changeAtCursor(editor)).toMatchObject({ author: 'Grace', from: 4, to: 9 });
+		editor.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1)));
+		expect(changeAtCursor(editor)?.author).toBe('Ada');
 	});
 	it('accepts one author without accepting a colliding peer revision', () => {
 		const editor = view();

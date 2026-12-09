@@ -25,13 +25,19 @@ import {
 import { createCommentsPanel, type CommentsPanelHandle } from './comments-panel';
 import {
 	acceptAllChanges,
-	acceptChangeAtCursor,
+	acceptRevisionRange,
+	changeAtCursor,
 	goToNextChange,
 	goToPreviousChange,
 	rejectAllChanges,
-	rejectChangeAtCursor,
+	rejectRevisionRange,
 } from './review-commands';
 import type { RibbonAction } from './ribbon';
+import {
+	revisionRuleAllows,
+	revisionRuleFilter,
+	type ResolvedWordRevisionPolicy,
+} from './revision-policy';
 
 /** Narrow view of the host element `ReviewController` needs; keeps component.ts's own diff small. */
 export interface ReviewHost {
@@ -44,6 +50,8 @@ export interface ReviewHost {
 	getCollaborationIds(): ((kind: string) => string) | undefined;
 	getYjs(): WordYjsCollaboration | undefined;
 	canEditComments(): boolean;
+	/** `customization.revisions`, resolved; omitted, everyone may accept and reject. */
+	getRevisionPolicy?(): ResolvedWordRevisionPolicy;
 	notifyChange(): void;
 	refresh(): void;
 }
@@ -165,19 +173,42 @@ export class ReviewController {
 		}
 		const view = this.host.getView();
 		if (!view) return;
+		const one = (mode: 'accept' | 'reject') => (view: EditorView) => this.resolveOne(view, mode);
+		const all = (mode: 'accept' | 'reject', filter: RevisionFilter) => (view: EditorView) =>
+			this.resolveAll(view, mode, filter);
 		const byKey: Record<string, (view: EditorView) => boolean> = {
-			acceptOne: acceptChangeAtCursor,
-			rejectOne: rejectChangeAtCursor,
-			acceptAll: (view) => acceptAllChanges(view),
-			rejectAll: (view) => rejectAllChanges(view),
-			acceptShown: (view) => acceptAllChanges(view, this.shown(view)),
-			rejectShown: (view) => rejectAllChanges(view, this.shown(view)),
-			acceptFormatting: (view) => acceptAllChanges(view, { formatting: true }),
-			rejectFormatting: (view) => rejectAllChanges(view, { formatting: true }),
+			acceptOne: one('accept'),
+			rejectOne: one('reject'),
+			acceptAll: all('accept', {}),
+			rejectAll: all('reject', {}),
+			acceptShown: (view) => this.resolveAll(view, 'accept', this.shown(view)),
+			rejectShown: (view) => this.resolveAll(view, 'reject', this.shown(view)),
+			acceptFormatting: all('accept', { formatting: true }),
+			rejectFormatting: all('reject', { formatting: true }),
 			previous: goToPreviousChange,
 			next: goToNextChange,
 		};
 		byKey[key]?.(view);
+	}
+	private policy(): ResolvedWordRevisionPolicy {
+		return this.host.getRevisionPolicy?.() ?? { accept: 'any', reject: 'any' };
+	}
+	/** Whether `customization.revisions` lets the current author accept or reject a change by `author`. */
+	mayResolveChange(mode: 'accept' | 'reject', author: string | undefined): boolean {
+		return revisionRuleAllows(this.policy()[mode], author, this.host.getReviewAuthor());
+	}
+	/** Accept or Reject: the change at the caret, when the policy lets this author resolve it. */
+	private resolveOne(view: EditorView, mode: 'accept' | 'reject'): boolean {
+		const range = changeAtCursor(view);
+		if (!view.editable || !range || !this.mayResolveChange(mode, range.author)) return false;
+		(mode === 'accept' ? acceptRevisionRange : rejectRevisionRange)(view, range);
+		return true;
+	}
+	/** Accept or Reject All (shown, formatting): `own` keeps only the current author's changes. */
+	private resolveAll(view: EditorView, mode: 'accept' | 'reject', filter: RevisionFilter): boolean {
+		const allowed = revisionRuleFilter(this.policy()[mode], filter, this.host.getReviewAuthor());
+		if (!allowed) return false;
+		return (mode === 'accept' ? acceptAllChanges : rejectAllChanges)(view, allowed);
 	}
 	/** The changes Show Markup shows, for Accept and Reject All Changes Shown. */
 	private shown(view: EditorView): RevisionFilter {

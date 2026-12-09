@@ -2,6 +2,7 @@ export {
 	collectRevisionRanges,
 	hasAnyChange,
 	hasChangeAtCursor,
+	changeAtCursor,
 	acceptRevisionRange,
 	rejectRevisionRange,
 	acceptChangeAtCursor,

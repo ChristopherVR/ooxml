@@ -21,7 +21,8 @@ import { syncPictureFormat } from './picture-format-ribbon';
 import { syncChartDesign } from './chart-design-ribbon';
 import { tablePropertiesContext } from './table-properties';
 import { syncRuler } from './ruler-sync';
-import { hasAnyChange, hasChangeAtCursor } from './review-commands';
+import { changeAtCursor, hasAnyChange } from './review-commands';
+import { revisionRuleAllows, type ResolvedWordRevisionPolicy } from './revision-policy';
 import { commentIdsAtSelection, hasCommentAnchors } from './comment-commands';
 import { syncProtectionControls } from './protection-controls';
 
@@ -74,6 +75,10 @@ export function refreshEditorControls(
 	canEditComments = !readOnly && !collaboration,
 	canAuthorStyles = !readOnly && !collaboration && !model.protection?.enforced,
 	printLayout = false,
+	revisions: { policy: ResolvedWordRevisionPolicy; author: string } = {
+		policy: { accept: 'any', reject: 'any' },
+		author: '',
+	},
 ): { pageText: string; wordText: string } | undefined {
 	toolbar
 		?.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>(
@@ -147,17 +152,23 @@ export function refreshEditorControls(
 		trackButton?.setAttribute('aria-pressed', String(Boolean(model.trackChanges)));
 		const commentsButton = findLocalizedControl<HTMLButtonElement>(toolbar, 'Comments');
 		commentsButton?.setAttribute('aria-pressed', String(commentsOpen));
-		const changeAtCursor = hasChangeAtCursor(view);
+		// `customization.revisions`: Accept and Reject follow the author of the change at the caret.
+		const atCursor = changeAtCursor(view);
+		const may = (mode: 'accept' | 'reject') =>
+			atCursor !== undefined &&
+			revisionRuleAllows(revisions.policy[mode], atCursor.author, revisions.author);
 		const anyChange = hasAnyChange(view);
+		const acceptAny = anyChange && revisions.policy.accept !== 'none';
+		const rejectAny = anyChange && revisions.policy.reject !== 'none';
 
 		const hasComments = hasCommentAnchors(view);
 		for (const [label, enabled] of [
-			['Accept', changeAtCursor],
-			['Reject', changeAtCursor],
-			['Accept all', anyChange],
-			['Reject all', anyChange],
-			['Accept options', anyChange],
-			['Reject options', anyChange],
+			['Accept', may('accept')],
+			['Reject', may('reject')],
+			['Accept all', acceptAny],
+			['Reject all', rejectAny],
+			['Accept options', acceptAny],
+			['Reject options', rejectAny],
 			['Previous change', anyChange],
 			['Next change', anyChange],
 			['Delete comment', canEditComments && commentIdsAtSelection(view).length > 0],

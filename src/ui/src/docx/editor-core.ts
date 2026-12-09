@@ -639,6 +639,7 @@ export class EditorCore {
 				!this.collab.active &&
 				!this.model.protection?.enforced,
 			this.pages.viewMode === 'print',
+			{ policy: this.viewOptions.customization.revisions, author: this.reviewAuthor },
 		);
 		if (toolbar) syncDesignControls(this, toolbar);
 		if (

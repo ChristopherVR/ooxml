@@ -30,6 +30,11 @@ import {
 	type WordRibbonTabId,
 	type WordShortcutId,
 } from 'ooxml-core/docx/ui';
+import {
+	resolveRevisionPolicy,
+	type ResolvedWordRevisionPolicy,
+	type WordRevisionPolicy,
+} from './revision-policy';
 
 /** What a host region (a File tab page) of `<docx-editor>` receives. */
 export interface WordRegionContext extends HostRegionContextBase {
@@ -62,7 +67,10 @@ export type WordCustomization = EditorCustomization<
 	WordRegionRenderer,
 	WordMenuContext,
 	WordRibbonTabId | 'table'
->;
+> & {
+	/** Who may accept and who may reject tracked changes (`any`, `own` or `none` each). */
+	readonly revisions?: WordRevisionPolicy | null | undefined;
+};
 
 /** A customisation resolved into what each render site asks. */
 export interface ResolvedWordCustomization {
@@ -83,6 +91,8 @@ export interface ResolvedWordCustomization {
 	readonly hiddenTabs: ReadonlySet<string>;
 	/** True when `file` is hidden: the File tab and its backstage are gone. */
 	readonly fileHidden: boolean;
+	/** `customization.revisions` with its defaults (`any`). */
+	readonly revisions: ResolvedWordRevisionPolicy;
 }
 
 /** Resolves a host customisation (none: everything on, nothing added). */
@@ -108,6 +118,7 @@ export function resolveWordCustomization(
 		menuCommands: customization?.contextMenu?.extraCommands ?? [],
 		hiddenTabs,
 		fileHidden: hiddenTabs.has(FILE_RIBBON_TAB),
+		revisions: resolveRevisionPolicy(customization?.revisions),
 	};
 }
 
