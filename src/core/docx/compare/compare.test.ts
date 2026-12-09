@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DocumentModel } from '../model';
 import { loadDocx } from '../parse';
 import { acceptAllRevisions, listRevisions, rejectAllRevisions } from '../revision-commands';
@@ -10,6 +10,30 @@ import { acceptForComparison, compareDocuments } from './compare';
 import { revisionSpans } from './spans';
 
 const OPTIONS = COMPARE_OPTIONS;
+
+/** A paragraph id whose next save the writer refuses, as it does runs it cannot split. */
+const refusal = vi.hoisted(() => ({ paragraph: undefined as string | undefined }));
+vi.mock('../parse', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('../parse')>();
+	return {
+		...actual,
+		loadDocx: async (...args: Parameters<typeof actual.loadDocx>) => {
+			const loaded = await actual.loadDocx(...args);
+			const save = loaded.save;
+			return {
+				...loaded,
+				save: (...saveArgs: Parameters<typeof save>) => {
+					const id = refusal.paragraph;
+					if (id && saveArgs[0]?.blocks.some((block) => block.id === id)) {
+						refusal.paragraph = undefined;
+						throw new Error(`Cannot edit paragraph ${id}: runs carry formatting it cannot split.`);
+					}
+					return save(...saveArgs);
+				},
+			};
+		},
+	};
+});
 
 describe('compareDocuments', () => {
 	it('records nothing for identical documents and lists what it never compares', async () => {
@@ -161,7 +185,7 @@ describe('compareDocuments', () => {
 		expect(warnings).toHaveLength(1);
 	});
 
-	it('shows a paragraph whose runs the writer cannot split inserted whole', async () => {
+	it('compares word by word runs with unmodelled formatting beside fields and equations', async () => {
 		const corpus = join(__dirname, '..', '__fixtures__', 'word-corpus');
 		const [original, revisedBytes] = await Promise.all([
 			readFile(join(corpus, '13-equation-shapes.docx')),
@@ -172,6 +196,34 @@ describe('compareDocuments', () => {
 		zip.file('word/document.xml', xml.replaceAll('<w:rPr><w:noProof/>', '<w:rPr><w:outline/>'));
 		const revised = await zip.generateAsync({ type: 'uint8array' });
 		const result = await compareDocuments(original, revised, OPTIONS);
+		expect(result.warnings.join(' ')).not.toContain('shown inserted whole');
+		const warnings: string[] = [];
+		expect(bodyText(acceptAllRevisions(result.model))).toEqual(
+			bodyText(acceptForComparison((await loadDocx(revised)).model, warnings)),
+		);
+		expect(bodyText(rejectAllRevisions(result.model))).toEqual(
+			bodyText(acceptForComparison((await loadDocx(original)).model, warnings)),
+		);
+	});
+
+	it('shows a paragraph whose runs the writer cannot split inserted whole', async () => {
+		const corpus = join(__dirname, '..', '__fixtures__', 'word-corpus');
+		const [original, revisedBytes] = await Promise.all([
+			readFile(join(corpus, '13-equation-shapes.docx')),
+			readFile(join(corpus, '09-fields-toc.docx')),
+		]);
+		const zip = await JSZip.loadAsync(revisedBytes);
+		const xml = await zip.file('word/document.xml')!.async('string');
+		zip.file('word/document.xml', xml.replaceAll('<w:rPr><w:noProof/>', '<w:rPr><w:outline/>'));
+		const revised = await zip.generateAsync({ type: 'uint8array' });
+		// The writer now splits these runs (they lose nothing: fix/opaque-runs-beside-objects): the
+		// refusal it still makes for runs it cannot split is staged on the first text paragraph.
+		const first = (await loadDocx(revised)).model.blocks.find(
+			(block) => block.type === 'paragraph' && block.runs.some((run) => run.text.trim()),
+		);
+		refusal.paragraph = first?.id;
+		const result = await compareDocuments(original, revised, OPTIONS);
+		expect(refusal.paragraph).toBeUndefined();
 		expect(result.warnings.join(' ')).toContain('shown inserted whole');
 		const warnings: string[] = [];
 		expect(bodyText(acceptAllRevisions(result.model))).toEqual(
