@@ -41,6 +41,11 @@ export function registerWorker() {
 				}),
 			);
 			return reg;
+		})
+		.catch((error) => {
+			// Share the in-flight attempt, but let an explicit retry recover from a failure.
+			registration = undefined;
+			throw error;
 		});
 	return registration;
 }
