@@ -14,7 +14,9 @@ export function mountDiskSearch({ store, open, refresh }) {
 	let folders = [],
 		controller,
 		results = [],
-		lastFilter = '';
+		lastFilter = '',
+		loadingFolders,
+		loadedFolders = false;
 	const panel = $('disk-search'),
 		menu = $('storage-menu');
 	function cancel() {
@@ -46,10 +48,38 @@ export function mountDiskSearch({ store, open, refresh }) {
 				showFolderError('Could not connect the folder. Choose it again and allow access.');
 		}
 	}
+	async function restoreFolders() {
+		if (loadedFolders) return true;
+		loadingFolders ??= locationRecords('folders', 'getAll')
+			.then((saved) => {
+				const known = new Set(folders.map((folder) => folder.id));
+				folders = [...saved.filter((folder) => !known.has(folder.id)), ...folders];
+				loadedFolders = true;
+				const refreshFocused = document.activeElement?.matches('[data-refresh-folders]');
+				renderStorage();
+				if (refreshFocused) menu.querySelector('[data-refresh-folders]').focus();
+				return true;
+			})
+			.catch((error) => {
+				if (error?.name !== 'AbortError')
+					showFolderError('Could not load saved folders. Refresh folder search to try again.');
+				return false;
+			})
+			.finally(() => {
+				loadingFolders = undefined;
+			});
+		return loadingFolders;
+	}
+	function refreshFolders() {
+		showFolderError();
+		return task(async () => {
+			if (await restoreFolders()) await search(lastFilter);
+		});
+	}
 	function renderStorage() {
-		menu.innerHTML = `<div class="storage-menu-heading"><h2>Storage & folders</h2><p>Your app library stores editable copies. Connect folders to find files on disk by name.</p></div><button data-connect-folder>Connect folder…</button><button data-refresh-folders>Refresh folder search</button><p class="storage-folder-error" role="alert"></p><div class="connected-folders">${folders.map((f) => `<div><strong>${escape(f.name)}</strong><small>${f.type === 'native' ? 'Desktop folder' : f.type === 'snapshot' ? 'Selected files, this session only' : 'Connected folder'}</small><button data-reconnect="${escape(f.id)}">Reconnect</button><button data-disconnect="${escape(f.id)}">Disconnect</button></div>`).join('') || '<p>No folders connected.</p>'}</div><p class="storage-note">${desktop ? 'Files are searched only inside folders you choose.' : window.showDirectoryPicker ? 'Your browser may ask to renew folder access after reopening.' : 'This browser can search a selected folder snapshot. Select it again to refresh; access ends when this page closes.'}</p>`;
+		menu.innerHTML = `<div class="storage-menu-heading"><h2>Storage & folders</h2><p>Your app library stores editable copies. Connect folders to find files on disk by name.</p></div><button data-connect-folder>Connect folder…</button><button data-refresh-folders>Refresh folder search</button><p class="storage-folder-error" role="alert"></p><div class="connected-folders">${folders.map((f) => `<div><strong>${escape(f.name)}</strong><small>${f.type === 'native' ? 'Desktop folder' : f.type === 'snapshot' ? 'Selected files, this session only' : 'Connected folder'}</small><button data-reconnect="${escape(f.id)}">Reconnect</button><button data-disconnect="${escape(f.id)}">Disconnect</button></div>`).join('') || (loadedFolders ? '<p>No folders connected.</p>' : '<p>Saved folders have not loaded yet.</p>')}</div><p class="storage-note">${desktop ? 'Files are searched only inside folders you choose.' : window.showDirectoryPicker ? 'Your browser may ask to renew folder access after reopening.' : 'This browser can search a selected folder snapshot. Select it again to refresh; access ends when this page closes.'}</p>`;
 		menu.querySelector('[data-connect-folder]').onclick = connect;
-		menu.querySelector('[data-refresh-folders]').onclick = () => search(lastFilter);
+		menu.querySelector('[data-refresh-folders]').onclick = refreshFolders;
 		menu.querySelectorAll('[data-disconnect]').forEach(
 			(b) =>
 				(b.onclick = () =>
@@ -189,10 +219,7 @@ export function mountDiskSearch({ store, open, refresh }) {
 	document.addEventListener('click', (event) => {
 		if (event.target.closest('[data-storage]')) menu.showPopover();
 	});
-	task(async () => {
-		folders = await locationRecords('folders', 'getAll');
-		renderStorage();
-		if (folders.length) search();
-	});
+	renderStorage();
+	void refreshFolders();
 	return { search, cancel, locate };
 }

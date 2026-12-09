@@ -323,6 +323,81 @@ test('a file removed after a connected-folder search tells the user how to refre
 	await expect(file).toHaveCount(0);
 });
 
+test('a temporary failure loading connected folders can be retried without reloading Office', async ({
+	page,
+}) => {
+	await openHome(page);
+	const file = await excelWorkbook();
+	await page.evaluate(
+		async ({ name, bytes }) => {
+			const root = await navigator.storage.getDirectory();
+			const folder = await root.getDirectoryHandle('Saved folder', { create: true });
+			const handle = await folder.getFileHandle(name, { create: true });
+			const writer = await handle.createWritable();
+			await writer.write(Uint8Array.from(bytes));
+			await writer.close();
+			Object.defineProperty(window, 'showDirectoryPicker', { value: async () => folder });
+		},
+		{ name: file.name, bytes: Array.from(file.buffer) },
+	);
+	const storage = page.locator('#storage-menu');
+	await page.locator('#storage-toggle').click();
+	await storage.getByRole('button', { name: 'Connect folder…' }).click();
+	await expect(storage.getByText('Saved folder', { exact: true })).toBeVisible();
+
+	await page.addInitScript(() => {
+		const open = IDBFactory.prototype.open;
+		let failures = 0;
+		IDBFactory.prototype.open = function (name, version) {
+			if (name === 'ooxml-suite-documents-locations') {
+				if (++failures === 2) IDBFactory.prototype.open = open;
+				throw new DOMException('Private saved folder diagnostic', 'UnknownError');
+			}
+			return version === undefined ? open.call(this, name) : open.call(this, name, version);
+		};
+	});
+	await page.reload();
+
+	const errors = page.getByRole('region', { name: 'Office errors' });
+	await expect(errors.getByRole('listitem')).toHaveText(
+		'Could not load saved folders. Refresh folder search to try again.',
+	);
+	await page.locator('#storage-toggle').click();
+	const refresh = storage.getByRole('button', { name: 'Refresh folder search' });
+	await refresh.click();
+	await expect(storage.getByRole('alert')).toHaveText(
+		'Could not load saved folders. Refresh folder search to try again.',
+	);
+	await refresh.click();
+	await expect(storage.getByText('Saved folder', { exact: true })).toBeVisible();
+	await expect(refresh).toBeFocused();
+	await page.keyboard.press('Escape');
+	const result = page
+		.locator('#disk-search')
+		.getByRole('button', { name: /^Accessible sales\.xlsx/u });
+	await expect(result).toBeVisible();
+	await result.click();
+	await expect(page.locator('xlsx-editor')).toBeVisible();
+	await expect(errors.getByRole('listitem')).toHaveCount(1);
+});
+
+test('canceling the connected-folder picker does not report an error', async ({ page }) => {
+	await openHome(page);
+	await page.evaluate(() => {
+		Object.defineProperty(window, 'showDirectoryPicker', {
+			value: async () => {
+				throw new DOMException('Picker canceled', 'AbortError');
+			},
+		});
+	});
+	const storage = page.locator('#storage-menu');
+	await page.locator('#storage-toggle').click();
+	await storage.getByRole('button', { name: 'Connect folder…' }).click();
+	await expect(storage.getByText('No folders connected.')).toBeVisible();
+	await expect(storage.getByRole('alert')).toBeEmpty();
+	await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
+});
+
 for (const source of ['menu', 'keyboard']) {
 	test(`saving with the ${source} remains retryable when the previous version cannot be read`, async ({
 		page,

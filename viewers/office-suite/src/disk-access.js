@@ -1,15 +1,22 @@
 import { documentDatabase } from './profile-state.js';
-const db = new Promise((resolve, reject) => {
-	const request = indexedDB.open(`${documentDatabase()}-locations`, 1);
-	request.onupgradeneeded = () => {
-		request.result.createObjectStore('folders', { keyPath: 'id' });
-		request.result.createObjectStore('sources', { keyPath: 'id' });
-	};
-	request.onsuccess = () => resolve(request.result);
-	request.onerror = () => reject(request.error);
-});
+let opening;
+function locationDatabase() {
+	opening ??= new Promise((resolve, reject) => {
+		const request = indexedDB.open(`${documentDatabase()}-locations`, 1);
+		request.onupgradeneeded = () => {
+			request.result.createObjectStore('folders', { keyPath: 'id' });
+			request.result.createObjectStore('sources', { keyPath: 'id' });
+		};
+		request.onsuccess = () => resolve(request.result);
+		request.onerror = () => reject(request.error);
+	}).catch((error) => {
+		opening = undefined;
+		throw error;
+	});
+	return opening;
+}
 export async function locationRecords(store, action, value) {
-	const database = await db;
+	const database = await locationDatabase();
 	return new Promise((resolve, reject) => {
 		const tx = database.transaction(
 			store,
