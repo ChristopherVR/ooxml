@@ -30,7 +30,7 @@ import type { TextMeasurer } from './measure';
 import type { LayoutReviewOptions } from './review-display';
 import { reviewDocumentFormatting, reviewFormattingWarnings } from '../review-document-formatting';
 import { storyTextBoxLayouts } from './story-flow';
-import { createStoryMargins } from './story-margins';
+import { createStoryMargins, savedStoryPageCount } from './story-margins';
 import { createStoryWrap } from './story-floats';
 import { withParagraphCache } from './paragraph-cache';
 import { isMemoizedMeasurer, memoizedMeasurer } from './measure-memo';
@@ -366,7 +366,15 @@ export function layoutDocumentModel(
 	);
 	const document = projected.model;
 	const input = adaptDocumentModel(document, note, options, textBoxes, adaptCache, measurer);
-	const storyMargins = createStoryMargins(projected.model, measurer, options, note);
+	// NUMPAGES in a header or footer starts from the count Word saved, then from pagination's.
+	let storyPageCount = savedStoryPageCount(projected.model);
+	const storyMargins = createStoryMargins(
+		projected.model,
+		measurer,
+		options,
+		note,
+		() => storyPageCount,
+	);
 	if (storyMargins) input.storyMargins = storyMargins;
 	const storyWrap = createStoryWrap(projected.model, measurer, options, note);
 	if (storyWrap) input.storyWrap = storyWrap;
@@ -383,6 +391,12 @@ export function layoutDocumentModel(
 			measurer,
 		);
 	let result = paginate();
+	// A footer measured with another page count than pagination gives can move text.
+	for (let pass = 0; storyMargins && pass < 2; pass++) {
+		if (storyPageCount === undefined || storyPageCount === result.pages.length) break;
+		storyPageCount = result.pages.length;
+		result = paginate();
+	}
 	// PAGE, NUMPAGES and SECTIONPAGES in the body show where pagination put them, as Word's
 	// repagination updates them. The first layout drew the saved results; lay out again only when
 	// a result differs, since a different result can move text.

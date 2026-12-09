@@ -2,8 +2,11 @@ import type { DocumentModel, HeaderFooterContent } from '../model';
 import type { LayoutPageGeometry, StoryMargins } from './input';
 import type { TextMeasurer } from './measure';
 import type { LayoutPageBox } from './result';
-import { headerFooterForPage, pageNumberValues } from './page-fields';
-import { flowStory } from './story-flow';
+import { headerFooterForPage, pageNumberValues, type PageFieldContext } from './page-fields';
+import { fillFields, flowStory } from './story-flow';
+import { formatNoteNumber } from '../notes';
+import { fieldName } from '../field-runs';
+import { documentParagraphs } from '../cell-blocks';
 import { drawingSizeKey, drawingSizePage } from './float-relative-size';
 import type { LayoutReviewOptions } from './review-display';
 import { twipsToPx } from './units';
@@ -16,6 +19,8 @@ export interface SectionStoryMarginInfo {
 	firstDiffers: boolean;
 	parityDiffers: boolean;
 	usesNumberRestarts: boolean;
+	/** A PAGE or NUMPAGES result changes the height of a header or footer from page to page. */
+	numberDependent?: boolean;
 }
 
 type StoryMarginsProbe = (sectionIndex: number, page: LayoutPageGeometry) => SectionStoryMarginInfo;
@@ -35,11 +40,34 @@ export function getStoryMarginsInfo(
 	return storyMarginsProbes.get(storyMargins)?.(sectionIndex, page);
 }
 
+/**
+ * The page count a NUMPAGES field of a header or footer last showed, as Word saved it: the
+ * estimate pagination starts from before it knows the document's length.
+ */
+export function savedStoryPageCount(model: DocumentModel): number | undefined {
+	for (const section of model.sections ?? [])
+		for (const slots of [section.headers, section.footers])
+			for (const content of Object.values(slots ?? {}) as (HeaderFooterContent | undefined)[])
+				for (const paragraph of documentParagraphs(content?.blocks ?? []))
+					for (const run of paragraph.runs) {
+						if (!run.field || fieldName(run.field.instr) !== 'NUMPAGES') continue;
+						const count = Number.parseInt(run.text, 10);
+						if (count > 0) return count;
+					}
+	return undefined;
+}
+
+/**
+ * Body margins that clear each page's header and footer. Word measures a story with that page's
+ * PAGE and NUMPAGES results, so a footer whose page number wraps onto another line only from
+ * page 10 on takes room from those pages' body. `pageCount` gives NUMPAGES during pagination.
+ */
 export function createStoryMargins(
 	model: DocumentModel,
 	measurer: TextMeasurer,
 	options: LayoutReviewOptions,
 	note: (message: string) => void,
+	pageCount: () => number | undefined = () => undefined,
 ): StoryMargins | undefined {
 	const { sections, ...base } = model;
 	if (!sections?.some((section) => section.headers || section.footers)) return undefined;
@@ -53,18 +81,32 @@ export function createStoryMargins(
 		widthPx: number,
 		page: LayoutPageBox,
 		number: number,
+		displayed: number,
 		kind: 'headers' | 'footers',
 		distancePx: number,
 	): number => {
 		let heights = cache!.get(content);
 		if (!heights) cache!.set(content, (heights = new Map()));
 		const sizePage = drawingSizePage(page, number);
-		const key = `${drawingSizeKey(sizePage)}:${kind}:${distancePx}`;
+		const count = pageCount();
+		const values: PageFieldContext = {
+			page: formatNoteNumber(
+				displayed,
+				sections[page.sectionIndex]?.pageNumbering?.format ?? 'decimal',
+			),
+			pageNumber: displayed,
+			numPages: String(count ?? displayed),
+			sectionPages: String(count ?? displayed),
+			...(options.now ? { now: options.now } : {}),
+		};
+		const filled = fillFields(content.blocks, values, model);
+		const fields = filled === content.blocks ? '' : `:${values.page}:${values.numPages}`;
+		const key = `${drawingSizeKey(sizePage)}:${kind}:${distancePx}${fields}`;
 		const cached = heights.get(key);
 		if (cached !== undefined) return cached;
 		const height = flowStory(
 			base,
-			content.blocks,
+			filled,
 			widthPx,
 			measurer,
 			options,
@@ -84,12 +126,13 @@ export function createStoryMargins(
 		kind: 'headers' | 'footers',
 		nominal: number,
 		distance: number,
+		displayed = number,
 	) => {
 		// A negative margin tells Word to use the exact distance, allowing story overlap.
 		if (nominal < 0) return -nominal;
 		const content = headerFooterForPage(model, page, number, kind);
 		const height = content
-			? heightOf(content, width, page, number, kind, distance)
+			? heightOf(content, width, page, number, displayed, kind, distance)
 			: 0;
 		return height ? Math.max(nominal, distance + height) : nominal;
 	};
@@ -97,10 +140,10 @@ export function createStoryMargins(
 		const page = pages.at(-1)!;
 		const section = sections[page.sectionIndex];
 		const physicalNumber = page.index + 1;
-		const number =
-			model.evenAndOddHeaders && usesNumberRestarts
-				? (pageNumberValues(model, pages).at(-1) ?? physicalNumber)
-				: physicalNumber;
+		const displayed = usesNumberRestarts
+			? (pageNumberValues(model, pages).at(-1) ?? physicalNumber)
+			: physicalNumber;
+		const number = model.evenAndOddHeaders ? displayed : physicalNumber;
 		const width = Math.max(1, page.widthPx - page.marginLeftPx - page.marginRightPx);
 		const footerInsetPx = computeMargin(
 			page,
@@ -109,6 +152,7 @@ export function createStoryMargins(
 			'footers',
 			0,
 			twipsToPx(section?.footerDistanceTwips ?? DEFAULT_STORY_DISTANCE),
+			displayed,
 		);
 		return {
 			marginTopPx: computeMargin(
@@ -118,6 +162,7 @@ export function createStoryMargins(
 				'headers',
 				page.marginTopPx,
 				twipsToPx(section?.headerDistanceTwips ?? DEFAULT_STORY_DISTANCE),
+				displayed,
 			),
 			marginBottomPx:
 				page.marginBottomPx < 0
@@ -131,7 +176,7 @@ export function createStoryMargins(
 		const width = Math.max(1, page.widthPx - page.marginLeftPx - page.marginRightPx);
 		const headerDist = twipsToPx(section?.headerDistanceTwips ?? DEFAULT_STORY_DISTANCE);
 		const footerDist = twipsToPx(section?.footerDistanceTwips ?? DEFAULT_STORY_DISTANCE);
-		const probe = (pageInSection: number, number: number) => {
+		const probe = (pageInSection: number, number: number, displayed = number) => {
 			const stub: LayoutPageBox = {
 				index: number - 1,
 				sectionIndex,
@@ -145,8 +190,16 @@ export function createStoryMargins(
 				columns: [],
 			};
 			return {
-				t: computeMargin(stub, number, width, 'headers', page.marginTopPx, headerDist),
-				b: computeMargin(stub, number, width, 'footers', page.marginBottomPx, footerDist),
+				t: computeMargin(stub, number, width, 'headers', page.marginTopPx, headerDist, displayed),
+				b: computeMargin(
+					stub,
+					number,
+					width,
+					'footers',
+					page.marginBottomPx,
+					footerDist,
+					displayed,
+				),
 			};
 		};
 		const firstOdd = probe(0, 1);
@@ -163,8 +216,14 @@ export function createStoryMargins(
 			firstOdd.b !== firstEven.b ||
 			laterOdd.t !== laterEven.t ||
 			laterOdd.b !== laterEven.b;
+		// Longer page numbers can wrap a story onto another line: compare the number widths.
+		const numberDependent = [9, 99, 999].some((digits) => {
+			const wide = probe(1, 1, digits + 1);
+			return wide.t !== laterOdd.t || wide.b !== laterOdd.b;
+		});
 		return {
-			key: `${firstOdd.t},${firstOdd.b}|${firstEven.t},${firstEven.b}|${laterOdd.t},${laterOdd.b}|${laterEven.t},${laterEven.b}|${usesNumberRestarts ? 1 : 0}`,
+			...(numberDependent ? { numberDependent } : {}),
+			key: `${numberDependent ? 'n' : ''}${firstOdd.t},${firstOdd.b}|${firstEven.t},${firstEven.b}|${laterOdd.t},${laterOdd.b}|${laterEven.t},${laterEven.b}|${usesNumberRestarts ? 1 : 0}`,
 			firstDiffers,
 			parityDiffers,
 			usesNumberRestarts,
