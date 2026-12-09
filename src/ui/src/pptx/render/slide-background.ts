@@ -29,10 +29,9 @@ import {
 export const DEFAULT_SLIDE_BACKGROUND = '#ffffff';
 
 /**
- * The slide's own pixel size, needed only to anchor a `shadeToTitle`
- * gradient on the title placeholder's bounds (see
- * `background-shade-to-title.ts`). Optional: a caller that omits it still
- * gets the plain authored gradient, matching this project's prior behaviour.
+ * The slide's logical pixel size, used to anchor title gradients, full-size
+ * offset pictures and background-filled shapes. Without it, title gradients
+ * remain unanchored and full-size offset pictures use the ordinary image fill.
  */
 export interface SlideBackgroundSize {
 	widthPx: number;
@@ -78,14 +77,14 @@ export function getSlideBackgroundStyle(
 	// parser is already a complete `linear-gradient(...)` / `radial-gradient(...)`.
 	const destination =
 		!crop && slide?.backgroundImage
-			? stretchedBackgroundDestination(slide.backgroundImageProperties)
+			? stretchedBackgroundDestination(slide.backgroundImageProperties, slideSize)
 			: undefined;
 	if (slide?.backgroundImage) {
 		style['background-image'] = `url(${slide.backgroundImage})`;
 		style['background-size'] = '100% 100%';
 		style['background-repeat'] = 'no-repeat';
 		if (crop) Object.assign(style, stretchedBackgroundStyle(crop));
-		else if (destination) Object.assign(style, stretchedDestinationStyle(destination));
+		else if (destination) Object.assign(style, stretchedDestinationStyle(destination, slideSize));
 	} else if (slide?.backgroundGradient) {
 		// `slide.backgroundShadeToTitle` (legacy PowerPoint 97-2003
 		// `<p:bgPr shadeToTitle="1">`) anchors the gradient on the slide's title

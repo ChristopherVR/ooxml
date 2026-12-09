@@ -1,6 +1,7 @@
 import type { PptxImageProperties } from 'ooxml-core/pptx';
 
 import type { CssStyleMap } from './element-style-transform';
+import type { SlideBackgroundSize } from './slide-background';
 
 export interface SlideBackgroundDestination {
 	left: number;
@@ -20,19 +21,27 @@ export function hasTileMetadata(image: PptxImageProperties): boolean {
 	);
 }
 
-function destinationSpan(leading: number, trailing: number): number | undefined {
+const needsLengthPosition = (offset: number, span: number): boolean =>
+	offset !== 0 && Math.abs(1 - span) <= 1e-7;
+
+function destinationSpan(
+	leading: number,
+	trailing: number,
+	length: number | undefined,
+): number | undefined {
 	const span = 1 - leading - trailing;
-	// A full-size image offset within its frame needs length positioning, not percentages.
 	return Math.abs(leading) <= 1 &&
 		Math.abs(trailing) <= 1 &&
 		span >= 0.01 &&
-		(leading === 0 || Math.abs(1 - span) > 1e-7)
+		(!needsLengthPosition(leading, span) ||
+			(length !== undefined && Number.isFinite(length) && length > 0))
 		? span
 		: undefined;
 }
 
 export function stretchedBackgroundDestination(
 	image: PptxImageProperties | undefined,
+	slideSize?: SlideBackgroundSize,
 ): SlideBackgroundDestination | undefined {
 	if (
 		!image ||
@@ -48,24 +57,27 @@ export function stretchedBackgroundDestination(
 	const top = image.fillRectTop ?? 0;
 	const bottom = image.fillRectBottom ?? 0;
 	if (left === 0 && right === 0 && top === 0 && bottom === 0) return undefined;
-	const width = destinationSpan(left, right);
-	const height = destinationSpan(top, bottom);
+	const width = destinationSpan(left, right, slideSize?.widthPx);
+	const height = destinationSpan(top, bottom, slideSize?.heightPx);
 	return width && height ? { left, top, width, height } : undefined;
 }
 
 export const roundDestinationLength = (value: number): number => Number(value.toFixed(6));
 const percent = (fraction: number) => `${roundDestinationLength(fraction * 100)}%`;
-const position = (offset: number, span: number) =>
-	offset === 0 ? '0%' : percent(offset / (1 - span));
+function position(offset: number, span: number, length: number | undefined): string {
+	if (offset === 0) return '0%';
+	// An equal-size image has no remaining space to resolve a CSS percentage against.
+	if (length !== undefined && needsLengthPosition(offset, span))
+		return `${roundDestinationLength(offset * length)}px`;
+	return percent(offset / (1 - span));
+}
 
-export function stretchedDestinationStyle({
-	left,
-	top,
-	width,
-	height,
-}: SlideBackgroundDestination): CssStyleMap {
+export function stretchedDestinationStyle(
+	{ left, top, width, height }: SlideBackgroundDestination,
+	slideSize?: SlideBackgroundSize,
+): CssStyleMap {
 	return {
 		'background-size': `${percent(width)} ${percent(height)}`,
-		'background-position': `${position(left, width)} ${position(top, height)}`,
+		'background-position': `${position(left, width, slideSize?.widthPx)} ${position(top, height, slideSize?.heightPx)}`,
 	};
 }

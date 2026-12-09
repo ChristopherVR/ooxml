@@ -84,6 +84,30 @@ describe('getSlideBackgroundStyle', () => {
 		expect(style['--pptx-slide-bg-y']).toBe('-135px');
 	});
 
+	it('places a full-size shifted picture with slide-relative lengths, not percentages', () => {
+		const shifted = slide({
+			backgroundImage: 'data:image/png;base64,AAA',
+			backgroundImageProperties: {
+				fillRectLeft: 0.25,
+				fillRectRight: -0.25,
+				fillRectTop: -0.2,
+				fillRectBottom: 0.2,
+			},
+		});
+		const style = getSlideBackgroundStyle(shifted, { widthPx: 960, heightPx: 540 });
+
+		expect(style['background-size']).toBe('100% 100%');
+		expect(style['background-position']).toBe('240px -108px');
+		expect(style['--pptx-slide-bg-x']).toBe('240px');
+		expect(style['--pptx-slide-bg-y']).toBe('-108px');
+		expect(getSlideBackgroundStyle(shifted)['background-position']).toBeUndefined();
+		expect(
+			getSlideBackgroundStyle(shifted, { widthPx: Number.NaN, heightPx: 540 })[
+				'background-position'
+			],
+		).toBeUndefined();
+	});
+
 	it.each([
 		{ cropLeft: 0.25, tileScaleX: 2 },
 		{ cropLeft: 0.25, fillRectLeft: 0.1 },
@@ -91,7 +115,6 @@ describe('getSlideBackgroundStyle', () => {
 		{ cropLeft: 0.8, cropRight: 0.3 },
 		{ cropLeft: Number.NaN },
 		{ fillRectLeft: 0.6, fillRectRight: 0.5 },
-		{ fillRectLeft: 0.2, fillRectRight: -0.2 },
 		{ fillRectTop: Number.NaN },
 	])('keeps the existing fallback for unsupported or invalid crop geometry: %j', (properties) => {
 		const style = getSlideBackgroundStyle(

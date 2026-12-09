@@ -5,7 +5,7 @@ import { encodePng } from '../../../src/core/drawingml/raster-encode';
 
 /** Colour bands make the crop visible without relying on image interpolation at an edge. */
 export async function croppedBackgroundDeck(
-	geometry: 'source' | 'destination' = 'source',
+	geometry: 'source' | 'destination' | 'offset' = 'source',
 ): Promise<Uint8Array> {
 	const side = 64;
 	const rgb = new Uint8Array(side * side * 3);
@@ -42,7 +42,9 @@ export async function croppedBackgroundDeck(
 					)
 				: xml.replace(
 						'<a:stretch><a:fillRect></a:fillRect></a:stretch>',
-						'<a:stretch><a:fillRect l="20000" r="10000" t="-25000" b="15000"/></a:stretch>',
+						geometry === 'offset'
+							? '<a:stretch><a:fillRect l="25000" r="-25000" t="25000" b="-25000"/></a:stretch>'
+							: '<a:stretch><a:fillRect l="20000" r="10000" t="-25000" b="15000"/></a:stretch>',
 					);
 		if (authoredBack === xml) throw new Error('Missing background picture stretch');
 		zip.file(path, authoredBack);

@@ -94,3 +94,33 @@ test('stretched slide background matches native PowerPoint fillRect on open and 
 	await loadDeck(page, saved);
 	await expect.poll(() => sampleSlideBackground(page, destinationSamples)).toEqual(native);
 });
+
+test('full-size picture background matches native PowerPoint offset on open and after save', async ({
+	page,
+}, info) => {
+	const points: readonly SamplePoint[] = [
+		[0.12, 0.42],
+		[0.42, 0.18],
+		[0.42, 0.42],
+		[0.65, 0.6],
+		[0.875, 0.875],
+		[0.875, 0.42],
+	];
+	const native = [
+		[255, 255, 255, 255],
+		[255, 255, 255, 255],
+		[20, 20, 180, 255],
+		[80, 80, 180, 255],
+		[140, 140, 180, 255],
+		[140, 20, 180, 255],
+	];
+	const source = info.outputPath('offset-picture-destination.pptx');
+	await writeFile(source, await croppedBackgroundDeck('offset'));
+	await loadDeck(page, source);
+	await expect.poll(() => sampleSlideBackground(page, points)).toEqual(native);
+
+	const saved = info.outputPath('saved-offset-picture-destination.pptx');
+	await (await savePptxViaBackstage(page)).saveAs(saved);
+	await loadDeck(page, saved);
+	await expect.poll(() => sampleSlideBackground(page, points)).toEqual(native);
+});
