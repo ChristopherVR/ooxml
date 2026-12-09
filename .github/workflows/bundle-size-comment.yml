@@ -24,6 +24,7 @@ jobs:
     name: Comment the bundle size
     if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
       actions: read
@@ -33,7 +34,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          sparse-checkout: scripts/perf/bundle-size.mjs
+          sparse-checkout: |
+            /scripts/perf/bundle-size.mjs
+            /scripts/ci/bundle-measurement-artifact.mjs
           sparse-checkout-cone-mode: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -47,8 +50,12 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
         with:
           script: |
-            const { execFileSync } = require('node:child_process');
             const fs = require('node:fs');
+            const { join } = require('node:path');
+            const { pathToFileURL } = require('node:url');
+            const { checkBundleArchiveSize, stageBundleMeasurement } = await import(
+              pathToFileURL(join(process.env.GITHUB_WORKSPACE, 'scripts/ci/bundle-measurement-artifact.mjs')).href
+            );
 
             // The newest unexpired `bundle-size` artifact of a run, or of any run on main.
             async function latest(filter) {
@@ -62,14 +69,15 @@ jobs:
                 .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
             }
             async function save(artifact, directory) {
+              checkBundleArchiveSize(artifact.size_in_bytes);
               const { data } = await github.rest.actions.downloadArtifact({
                 ...context.repo,
                 artifact_id: artifact.id,
                 archive_format: 'zip',
+                request: { signal: AbortSignal.timeout(15_000) },
               });
-              fs.mkdirSync(directory, { recursive: true });
-              fs.writeFileSync(`${directory}.zip`, Buffer.from(data));
-              execFileSync('unzip', ['-o', '-q', `${directory}.zip`, 'bundle-size.json', '-d', directory]);
+              fs.mkdirSync(directory);
+              stageBundleMeasurement(Buffer.from(data), directory);
             }
 
             const runId = Number(process.env.RUN_ID);
@@ -78,7 +86,8 @@ jobs:
               core.info('This run measured nothing (the build was skipped); no comment.');
               return;
             }
-            await save(head, 'head');
+            const temp = fs.mkdtempSync(join(process.env.RUNNER_TEMP, 'bundle-size-'));
+            await save(head, join(temp, 'head'));
             // A fork's branch can be called main too: the baseline must come from this repository.
             const base = await latest(
               (artifact) =>
@@ -87,23 +96,29 @@ jobs:
                 artifact.workflow_run?.id !== runId,
             );
             if (base) {
-              await save(base, 'base');
+              await save(base, join(temp, 'base'));
               core.setOutput('label', `main (${base.workflow_run.head_sha.slice(0, 7)})`);
             } else {
               core.setOutput('label', 'main (no measurement yet)');
             }
+            core.setOutput('directory', temp);
             core.setOutput('measured', 'true');
 
       - name: Compare
         if: steps.download.outputs.measured == 'true'
         env:
           LABEL: ${{ steps.download.outputs.label }}
-        run: node scripts/perf/bundle-size.mjs compare base/bundle-size.json head/bundle-size.json "$LABEL" > comment.md
+          MEASUREMENT_DIR: ${{ steps.download.outputs.directory }}
+        run: |
+          node scripts/perf/bundle-size.mjs compare \
+            "$MEASUREMENT_DIR/base/bundle-size.json" "$MEASUREMENT_DIR/head/bundle-size.json" "$LABEL" \
+            > "$MEASUREMENT_DIR/comment.md"
 
       - name: Comment on the pull request
         if: steps.download.outputs.measured == 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
+          MEASUREMENT_DIR: ${{ steps.download.outputs.directory }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
@@ -111,7 +126,8 @@ jobs:
           script: |
             const fs = require('node:fs');
             const marker = '<!-- ooxml-bundle-size -->';
-            const body = fs.readFileSync('comment.md', 'utf8');
+            const { join } = require('node:path');
+            const body = fs.readFileSync(join(process.env.MEASUREMENT_DIR, 'comment.md'), 'utf8');
 
             // The open PR whose head is the measured commit (a fork's PR is not listed on the run).
             const pulls = await github.paginate(github.rest.pulls.list, {
