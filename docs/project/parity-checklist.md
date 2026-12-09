@@ -1715,6 +1715,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       formatting; All Markup draws Word's "Formatted: ..." balloons and the pilcrow of an inserted or
       deleted paragraph mark, and No Markup, Simple Markup and Original join a paragraph to the next
       where its mark's change shows resolved (`src/ui/src/docx/review-markup.test.ts`).
+- [x] **P1** With Track Changes on, the paragraph marks that a multi-paragraph paste or Enter over
+      a selection inserts are recorded as inserted marks (the last part of a split paragraph keeps
+      its own mark and formatting), and deleting or replacing a selection that spans paragraphs
+      records the deleted marks, so Accept and Reject give back the paragraphs, as in Word
+      (`docx/ui/track-paragraph-marks.ts`, `src/ui/src/docx/track-paragraph-marks.test.ts`). A
+      split paragraph that carries paragraph-level bookmarks is still split untracked.
 - [x] **P1** With Track Changes on, inserting a table row records Word 16's one row insertion
       (`w:trPr/w:ins` and the cells' paragraph marks) and deleting one keeps it as a tracked
       deletion with its text; deleting a row inserted while tracking removes it, an inserted column
