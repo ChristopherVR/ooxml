@@ -54,6 +54,40 @@ import { drawingSizePage } from './float-relative-size';
  * `blockId`, since a single result box can only live in one column.
  * Returns whether an oversized keep chain should flow directly after the last row.
  */
+/** The previous pass put this float over an earlier in-flow table that cannot move below it. */
+function blocksEarlierTable(
+	cursor: PageCursor,
+	float: Exclusion | undefined,
+	previousTableId: string | undefined,
+): boolean {
+	if (!float || !previousTableId) return false;
+	const page = cursor.page;
+	const floatBottom = float.yPx + float.heightPx;
+	return page.columns.some((column) =>
+		column.blocks.some((block) => {
+			if (block.kind !== 'table' || block.floating || block.blockId !== previousTableId) return false;
+			const top = page.marginTopPx + block.yPx;
+			const left = page.marginLeftPx + column.xPx + (block.xPx ?? 0);
+			if (
+				float.yPx >= top + block.heightPx - 1e-6 ||
+				floatBottom <= top + 1e-6 ||
+				float.xPx >= left + (block.widthPx ?? column.widthPx) - 1e-6 ||
+				float.xPx + float.widthPx <= left + 1e-6
+			)
+				return false;
+			const continued = cursor.pages.some(
+				(earlier) =>
+					earlier.index < page.index &&
+					earlier.columns.some((col) => col.blocks.some((item) => item.blockId === block.blockId)),
+			);
+			return (
+				continued ||
+				floatBottom + block.heightPx > page.heightPx - page.marginBottomPx + 1e-6
+			);
+		}),
+	);
+}
+
 export function placeTable(
 	cursor: PageCursor,
 	source: LayoutTable,
@@ -67,6 +101,10 @@ export function placeTable(
 		releaseRowLinks?: boolean;
 		/** The rows of a floating table, which Word splits whatever `w:keepNext` its paragraphs carry. */
 		floatingRows?: true;
+		/** The next floating table in the flow, before any other in-flow table. */
+		nextFloatingTableId?: string;
+		/** For a floating table: the last in-flow table before it in the flow. */
+		previousTableId?: string;
 	},
 	pinnedFloatingTables?: Map<string, { pageIndex: number; yPx: number }>,
 	exclusions?: (pageIndex: number) => readonly import('./wrap').Exclusion[] | undefined,
@@ -93,6 +131,23 @@ export function placeTable(
 			);
 		return false;
 	}
+	// One positioned on the page over the in-flow table before it that cannot move below it (a
+	// table continued from the page before, or one too tall to fit under it) goes to the next page
+	// (M-126: over the continued form; R-flottant-page-haut-3 K10: over a 30-row table).
+	// Unless it already pushed an earlier table below itself on this page (R-flottant-page-haut-3,
+	// K4: Word keeps it over that table and lets only the anchor move on).
+	if (
+		table.floating &&
+		table.floating.relativeFromV !== 'paragraph' &&
+		!cursor.atColumnTop &&
+		cursor.tablesPushedByFloat.get(table.id) !== cursor.page.index &&
+		blocksEarlierTable(
+			cursor,
+			exclusions?.(cursor.page.index)?.find((ex) => ex.tableId === table.id),
+			keeps?.previousTableId,
+		)
+	)
+		cursor.newPage();
 	if (
 		table.floating &&
 		placeFloatingTable(
@@ -169,7 +224,26 @@ export function placeTable(
 	// table beside a floating table when there is enough room (#595).
 	// The fragments a table continues with on later pages clear that page's wrapped objects too
 	// (3266 p. 2: the header logo again; Word starts the continued table under it, 15.5 pt lower).
-	const moveBelowWrappedObjects = () => {
+	// The floating table that follows in the flow, anchored lower on this page, also pushes the whole
+	// table below it when the table's rows would reach it and it fits there (M-126: page-anchored w:tblpY under a full-page
+	// form; probes R-flottant-page-haut-2/-3: Word starts the table under the float, or sends the float
+	// and its anchor to the next page when the table no longer fits).
+	// Rows share their inner borders, as groupHeight counts them.
+	let rowLayouts: RowLayout[] | undefined;
+	const tableRows = () =>
+		(rowLayouts ??= table.rows.map((row) =>
+			layoutRow(row, cursor.columnWidthPx, measurer, () => {}),
+		));
+	const rowsReach = (gapPx: number) => {
+		const rows = tableRows();
+		for (let count = 1; count <= rows.length; count++)
+			if (groupHeight(rows.slice(0, count)) > gapPx + 1e-6) return true;
+		return false;
+	};
+	const fitsBelow = (bottomPx: number) =>
+		bottomPx - cursor.page.marginTopPx + groupHeight(tableRows()) <=
+		cursor.y + cursor.remainingHeightPx() + 1e-6;
+	const moveBelowWrappedObjects = (wholeTable = false) => {
 		const pageExclusions = exclusions?.(cursor.page.index);
 		if (!table.floating && pageExclusions?.length) {
 			const tableWidth = tableFrameWidth(table.widthPx ?? cursor.columnWidthPx, profile);
@@ -182,13 +256,25 @@ export function placeTable(
 				const tableTop = cursor.page.marginTopPx + cursor.y;
 				const tableLeft = columnLeft + xPosition();
 				const tableRight = tableLeft + tableWidth;
-				const blocker = pageExclusions.find(
-					(ex) =>
-						ex.yPx < tableTop + 1 &&
-						bottomOf(ex) > tableTop + 1e-6 &&
-						(ex.topAndBottom ||
-							(ex.xPx < tableRight - 1e-6 && ex.xPx + ex.widthPx > tableLeft + 1e-6)),
-				);
+				const across = (ex: Exclusion) =>
+					ex.topAndBottom || (ex.xPx < tableRight - 1e-6 && ex.xPx + ex.widthPx > tableLeft + 1e-6);
+				const blocker =
+					pageExclusions.find(
+						(ex) => ex.yPx < tableTop + 1 && bottomOf(ex) > tableTop + 1e-6 && across(ex),
+					) ??
+					(wholeTable
+						? pageExclusions.find(
+								(ex) =>
+									ex.fromTable &&
+									ex.tableId === keeps?.nextFloatingTableId &&
+									ex.yPx >= tableTop + 1 &&
+									across(ex) &&
+									rowsReach(ex.yPx - tableTop) &&
+									fitsBelow(bottomOf(ex)),
+							)
+						: undefined);
+				if (blocker?.tableId && blocker.yPx >= tableTop + 1)
+					cursor.tablesPushedByFloat.set(blocker.tableId, cursor.page.index);
 				if (!blocker) break;
 				const rightStart = blocker.xPx + blocker.widthPx - columnLeft;
 				if (blocker.fromTable && rightStart + tableWidth <= cursor.columnWidthPx + 1e-6) {
@@ -201,7 +287,6 @@ export function placeTable(
 			}
 		}
 	};
-	moveBelowWrappedObjects();
 
 	const layoutRow = (
 		row: LayoutTableRow,
@@ -227,6 +312,7 @@ export function placeTable(
 				height + row.heightPx - (index + 1 < rows.length ? (row.borderBottomPx ?? 0) : 0),
 			0,
 		);
+	moveBelowWrappedObjects(true);
 	// One anchored to the text keeps its w:tblpY below the anchor paragraph, and moves with that
 	// paragraph to the next page when its first row cannot start on this one below the offset
 	// (M-115 p. 3: w:tblpY 238 twips, a full-width table that cannot fit under the last line of
