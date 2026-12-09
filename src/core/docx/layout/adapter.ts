@@ -3,6 +3,7 @@ import { withAutoTextColor } from './auto-text-color';
 import { resolveThemeFontReference } from '../default-theme';
 import { applyLineGrid } from './line-grid';
 import { applyDocumentGrid } from './document-grid';
+import { wrapsText } from './wrap';
 import { implicitNormalParagraphStyles, implicitNormalRunStyles } from '../default-styles';
 import { scriptLayoutRuns } from './script-fonts';
 import type {
@@ -116,6 +117,7 @@ import {
 import type {
 	LayoutBlock,
 	LayoutDocumentInput,
+	LayoutFloat,
 	LayoutParagraph,
 	LayoutParagraphBorders,
 	LayoutRun,
@@ -1346,6 +1348,22 @@ export function adaptDocumentModel(
 			isEmptyParagraph(lastBlock)
 				? lastBlock.id
 				: undefined;
+		// Before mode 15, the section's last paragraph that holds nothing but floating objects that
+		// do not wrap takes no line above the section's endnotes: the objects keep the place where
+		// the endnotes start (R-note-fin3-11 F, M-82 p. 10). Mode 15 lays the paragraph out.
+		const ownEndnotes = endnotesBySection.get(index) ?? [];
+		const floatOnlyMarkId =
+			compatibility.generation === 'legacy' &&
+			nextSection &&
+			!markerId &&
+			ownEndnotes[0]?.kind === 'paragraph' &&
+			lastBlock?.id === section.endsAtBlockId &&
+			lastBlock.type === 'paragraph' &&
+			lastBlock.runs.some((run) => run.image?.anchored) &&
+			isEmptyParagraph({ ...lastBlock, runs: lastBlock.runs.filter((run) => !run.image?.anchored) })
+				? lastBlock.id
+				: undefined;
+		let floatOnlyMarkFloats: LayoutFloat[] | undefined;
 		if (legacyFootnoteColumns && section.footnoteColumns)
 			reportOnce(
 				'Independent footnote column counts are preserved but ignored in measured compatibility modes 12 and 14; Print Layout attaches notes to body columns.',
@@ -1498,6 +1516,14 @@ export function adaptDocumentModel(
 							];
 						}
 						if (block.kind !== 'paragraph') return [block];
+						if (
+							block.id === floatOnlyMarkId &&
+							block.floats?.length &&
+							!block.floats.some(wrapsText)
+						) {
+							floatOnlyMarkFloats = block.floats;
+							return [];
+						}
 						if (block.id !== markerId) {
 							const legacy = compatibility.generation === 'legacy';
 							if (!nextSectionStart || block.id !== section.endsAtBlockId) return [block];
@@ -1520,9 +1546,17 @@ export function adaptDocumentModel(
 							: [block];
 					})
 					.concat(
-						(endnotesBySection.get(index) ?? [])
+						ownEndnotes
 							.filter((block) => !folded.has(block))
-							.map((block) => applyDocumentGrid(block, section.documentGrid)),
+							.map((block, at) => {
+								const gridded = applyDocumentGrid(block, section.documentGrid);
+								return at === 0 && floatOnlyMarkFloats && gridded.kind === 'paragraph'
+									? {
+											...gridded,
+											floats: [...floatOnlyMarkFloats, ...(gridded.floats ?? [])],
+										}
+									: gridded;
+							}),
 					),
 			),
 		};
