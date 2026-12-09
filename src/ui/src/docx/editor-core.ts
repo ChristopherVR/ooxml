@@ -200,6 +200,8 @@ export class EditorCore {
 	 * Anyway lifts it after warning that editing removes the signatures.
 	 */
 	signatureLocked = false;
+	/** The tracking settings of the document as opened, which `forceTrackChanges.restoreOnSave` saves. */
+	trackingAtOpen: Pick<DocumentModel, 'trackChanges' | 'trackFormatting'> = {};
 	pendingWordDesign: Promise<void> | undefined;
 	/** Cloud places File > Open offers next to this device (`fileProviders`). */
 	fileProviders: readonly CloudFileProvider[] = [];

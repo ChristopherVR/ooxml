@@ -77,6 +77,15 @@ export interface WordCommentPolicy {
 	readonly delete?: WordCommentRule | undefined;
 }
 
+/** `customization.forceTrackChanges` in its object form (the same as `true`, with options). */
+export interface WordForcedTracking {
+	/**
+	 * Saves the Track Changes and formatting tracking settings the document was opened with rather
+	 * than the forced ones: the recorded changes are kept, and Word opens the file as it was set.
+	 */
+	readonly restoreOnSave?: boolean | undefined;
+}
+
 /** The whole `customization` object of `<docx-editor>`. Every field is optional. */
 export type WordCustomization = EditorCustomization<
 	WordCapabilityId,
@@ -104,9 +113,10 @@ export type WordCustomization = EditorCustomization<
 	 * Keeps Track Changes on, as Word's tracked-changes protection does, while changes can still be
 	 * accepted and rejected: the document opens with Track Changes and formatting tracking on,
 	 * nothing turns them off, and commands whose effect is not tracked (Design, style authoring)
-	 * are unavailable.
+	 * are unavailable. Nothing is written to `w:documentProtection`; `{ restoreOnSave: true }` also
+	 * saves the tracking settings the document was opened with.
 	 */
-	readonly forceTrackChanges?: boolean | undefined;
+	readonly forceTrackChanges?: boolean | WordForcedTracking | undefined;
 };
 
 /** Whether `rule` lets `currentAuthor` act on a comment written by `commentAuthor`. */
@@ -148,8 +158,10 @@ export interface ResolvedWordCustomization {
 	readonly headerFooterCues: boolean;
 	/** `customization.revisions` with its defaults (`any`). */
 	readonly revisions: ResolvedWordRevisionPolicy;
-	/** `customization.forceTrackChanges`. */
+	/** `customization.forceTrackChanges` (`true` or an object). */
 	readonly forceTrackChanges: boolean;
+	/** `customization.forceTrackChanges.restoreOnSave`. */
+	readonly restoreTrackingOnSave: boolean;
 }
 
 /** Resolves a host customisation (none: everything on, nothing added). */
@@ -160,6 +172,7 @@ export function resolveWordCustomization(
 	const set = <T extends string>(map: CapabilityActionMap<WordCapabilityId, T>) =>
 		new Set(capabilityHiddenActions(capabilities, map));
 	const configuredTabs = hiddenRibbonTabs(customization?.ribbon);
+	const forced = customization?.forceTrackChanges;
 	const hiddenTabs: ReadonlySet<string> = configuredTabs.has('table')
 		? new Set([...configuredTabs, 'table-design', 'table-layout'])
 		: configuredTabs;
@@ -182,7 +195,8 @@ export function resolveWordCustomization(
 		},
 		headerFooterCues: customization?.headerFooterCues === true,
 		revisions: resolveRevisionPolicy(customization?.revisions),
-		forceTrackChanges: customization?.forceTrackChanges === true,
+		forceTrackChanges: forced === true || (typeof forced === 'object' && forced !== null),
+		restoreTrackingOnSave: typeof forced === 'object' && forced?.restoreOnSave === true,
 	};
 }
 

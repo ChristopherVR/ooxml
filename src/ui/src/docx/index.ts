@@ -92,6 +92,7 @@ export type { ReadAloudOptions } from './read-aloud-session';
 export type {
 	WordBackstagePage,
 	WordCustomization,
+	WordForcedTracking,
 	WordMenuCommand,
 	WordMenuContext,
 	WordRegionContext,

@@ -575,6 +575,10 @@ export class DocxEditorElement extends DocxEditorApi {
 		this.recovery.reset();
 		core.loaded = session;
 		core.model = model;
+		core.trackingAtOpen = {
+			...(model.trackChanges !== undefined && { trackChanges: model.trackChanges }),
+			...(model.trackFormatting !== undefined && { trackFormatting: model.trackFormatting }),
+		};
 		const signed = model.signatures?.state;
 		core.signatureLocked = signed === 'verified' || signed === 'verified-untrusted';
 		core.endCloudFile();

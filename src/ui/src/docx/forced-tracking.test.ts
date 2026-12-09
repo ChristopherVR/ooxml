@@ -3,6 +3,7 @@ import { listRevisions, loadDocx, type DocumentModel } from 'ooxml-core/docx';
 import { undo } from 'prosemirror-history';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import JSZip from 'jszip';
 import { afterEach, describe, expect, it } from 'vitest';
 import { docx } from '../../../core/docx/test-support/compare-docs';
 import { DocxEditorElement, registerDocxEditor, type WordCustomization } from './index';
@@ -35,12 +36,30 @@ function type(editor: DocxEditorElement, text: string): void {
 const authors = (editor: DocxEditorElement) =>
 	listRevisions(editor.documentModel!).map((revision) => revision.author);
 
+/** A Word file saved with Track Changes off, formatting tracking off and no protection. */
+async function untrackedFile(): Promise<Uint8Array> {
+	const zip = await JSZip.loadAsync(await docx('<w:p><w:r><w:t>Agreement text.</w:t></w:r></w:p>'));
+	zip.file(
+		'word/settings.xml',
+		'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:zoom w:percent="100"/><w:doNotTrackFormatting/><w:defaultTabStop w:val="720"/></w:settings>',
+	);
+	return zip.generateAsync({ type: 'uint8array' });
+}
+async function saved(editor: DocxEditorElement, part: string): Promise<string> {
+	return (await JSZip.loadAsync(await editor.saveBytes())).file(part)!.async('string');
+}
+
 describe('customization.forceTrackChanges', () => {
 	afterEach(() => document.body.replaceChildren());
 
 	it('resolves to false unless the host sets it', () => {
 		expect(resolveWordCustomization().forceTrackChanges).toBe(false);
 		expect(resolveWordCustomization({ forceTrackChanges: true }).forceTrackChanges).toBe(true);
+		expect(resolveWordCustomization({ forceTrackChanges: {} }).forceTrackChanges).toBe(true);
+		expect(resolveWordCustomization({ forceTrackChanges: true }).restoreTrackingOnSave).toBe(false);
+		expect(
+			resolveWordCustomization({ forceTrackChanges: { restoreOnSave: true } }).restoreTrackingOnSave,
+		).toBe(true);
 	});
 
 	it('opens with Track Changes and formatting tracking on, and records typing', async () => {
@@ -87,6 +106,28 @@ describe('customization.forceTrackChanges', () => {
 		];
 		expect(design.length).toBeGreaterThan(0);
 		expect(design.every((control) => control.disabled)).toBe(true);
+	});
+
+	it('saves no protection, and the opened tracking settings when the host asks', async () => {
+		for (const restoreOnSave of [false, true]) {
+			const editor = document.createElement('docx-editor') as DocxEditorElement;
+			editor.reviewAuthor = 'Ann';
+			editor.customization = { forceTrackChanges: restoreOnSave ? { restoreOnSave } : true };
+			document.body.append(editor);
+			const source = await untrackedFile();
+			await editor.load(source);
+			type(editor, 'New ');
+			const settings = await saved(editor, 'word/settings.xml');
+			expect(settings).not.toContain('documentProtection');
+			expect(await saved(editor, 'word/document.xml')).toMatch(/<w:ins [^>]*w:author="Ann"/);
+			if (restoreOnSave)
+				expect(settings).toBe(
+					await (await JSZip.loadAsync(source)).file('word/settings.xml')!.async('string'),
+				);
+			else expect(settings).toContain('<w:trackRevisions');
+			expect(editor.documentModel!.trackChanges).toBe(true);
+			editor.remove();
+		}
 	});
 
 	it('turns Track Changes on when the customisation starts forcing it', async () => {
