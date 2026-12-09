@@ -25,11 +25,19 @@ interface DelimiterHit {
 	row: boolean;
 }
 
+const EXCEL_SIGMA_BREAKS = `\t\n\r !"#$%&'+,-./:;<=>?@[\\]_{|}`;
+
 function foldDelimiterText(text: string): string {
-	const lower = text.toLowerCase();
-	// Excel matches dotted capital I to i without adding a combining character. Offsets
-	// from this search must still index the original text, not an expanded lowercase string.
-	return lower.length === text.length ? lower : text.replaceAll('\u0130', 'i').toLowerCase();
+	const sigmaFolded = text.includes('\u03a3')
+		? text.replaceAll('\u03a3', (_, offset: number) => {
+				// Excel uses the next character, not JavaScript's contextual Unicode rule.
+				const next = text[offset + 1];
+				return next === undefined || EXCEL_SIGMA_BREAKS.includes(next) ? '\u03c2' : '\u03c3';
+			})
+		: text;
+	const lower = sigmaFolded.toLowerCase();
+	// Dotted capital I must not expand, since hits index the original UTF-16 text.
+	return lower.length === text.length ? lower : sigmaFolded.replaceAll('\u0130', 'i').toLowerCase();
 }
 
 /** Positions of non-overlapping delimiters, in the requested search direction. */

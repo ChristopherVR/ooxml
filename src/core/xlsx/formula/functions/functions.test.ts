@@ -138,6 +138,39 @@ describe('TEXTBEFORE, TEXTAFTER and TEXTSPLIT delimiter offsets', () => {
 	});
 });
 
+describe('insensitive Greek sigma delimiters', () => {
+	it.each([
+		['TEXTBEFORE("A\u03a3B\u03a3","\u03a3",1,1)', 'A\u03a3B'],
+		['TEXTBEFORE("A\u03a3B\u03a3","\u03a3",-1,1)', 'A\u03a3B'],
+		['TEXTAFTER("A\u03c2B","\u03a3",1,1)', 'B'],
+		['TEXTBEFORE("A\u03c3B","\u03a3",1,1)', E.NA],
+		['TEXTBEFORE("\u03a3A","\u03a3",1,1)', E.NA],
+		['TEXTAFTER("A\u03a31X","\u03c3",1,1)', '1X'],
+		['TEXTAFTER("A\u03a3\u0027X","\u03c2",1,1)', '\u0027X'],
+		['TEXTAFTER("A\u03a3\u2019X","\u03c3",1,1)', '\u2019X'],
+		['TEXTAFTER("A\u03a3\u0301","\u03c3",1,1)', '\u0301'],
+		['TEXTAFTER("A\u03a3\u{1f600}","\u03c3",1,1)', '\u{1f600}'],
+		['TEXTBEFORE("A\u03a3B\u03a3","\u03a3",1,0)', 'A'],
+	])('matches Excel 16 for %s', (formula, expected) => {
+		expect(calc(formula)).toEqual(expected);
+	});
+
+	it('applies the same folding on either split axis without changing original text', () => {
+		expect(calcArray('TEXTSPLIT("A\u03a3B;C\u03a3","\u03a3",";",FALSE,1,"pad")', {}, 2, 2)).toEqual(
+			[
+				['A\u03a3B', 'pad'],
+				['C', ''],
+			],
+		);
+		expect(calcArray('TEXTSPLIT("A\u03a3B;C\u03a3",";","\u03a3",FALSE,1,"pad")', {}, 2, 2)).toEqual(
+			[
+				['A\u03a3B', 'C'],
+				['', 'pad'],
+			],
+		);
+	});
+});
+
 describe('TEXTSPLIT row and column delimiters', () => {
 	it.each([
 		['TEXTSPLIT("a/b/c","/","/")', '{"a","b","c"}'],

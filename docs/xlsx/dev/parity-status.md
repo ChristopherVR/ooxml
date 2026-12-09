@@ -144,7 +144,9 @@ Excel options, interactions or visual details in that area are implemented.
    from a blank worksheet cell. An empty delimiter, including one in a delimiter array,
    takes precedence over the input-length limit. Fallback values return as text unless
    they are errors. In insensitive delimiter searches, dotted capital I matches plain
-   I or i without adding a combining dot or moving any source positions. Other Unicode
+   I or i without adding a combining dot or moving source positions. Native Excel 16
+   also folds capital Greek sigma according to the following character, so a standalone
+   capital sigma delimiter matches final sigma rather than medial sigma. Other Unicode
    case equivalences are not fully matched. In two-dimensional `TEXTSPLIT`, the first
    delimiter wins across axes, a column delimiter wins a tie at the same position, and
    the longest wins within one axis. With `ignore_empty` enabled, rows with no remaining
