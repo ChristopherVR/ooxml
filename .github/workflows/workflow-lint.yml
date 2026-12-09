@@ -2,7 +2,7 @@ name: Workflow lint
 
 # Checks the workflows and composite actions themselves: actionlint for syntax, expressions and the
 # shell inside `run:` blocks (through shellcheck, preinstalled on the runner), and zizmor for
-# security mistakes such as template injection, over-broad tokens and unpinned third-party actions
+# security mistakes such as template injection, over-broad tokens and unpinned actions
 # (policy in .github/zizmor.yml). Both report as annotations on the PR's diff. The policy job adds
 # the rules neither checks (scripts/ci/workflow-lint.mjs): every bunx or npx runs a package bun.lock
 # pins, and no job whose token can write runs third-party code.

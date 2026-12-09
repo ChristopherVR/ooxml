@@ -3,10 +3,7 @@ rules:
   unpinned-uses:
     config:
       policies:
-        # GitHub's own actions may follow a major tag; every third-party action is pinned to a
-        # commit SHA (with the version in a comment, which Dependabot keeps up to date).
-        actions/*: ref-pin
-        github/*: ref-pin
+        # Require a full commit SHA for all remote actions, including GitHub-maintained actions.
         '*': hash-pin
   # Dependabot waits three days before proposing a new version (.github/dependabot.yml).
   dependabot-cooldown:
