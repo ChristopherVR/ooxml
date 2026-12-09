@@ -283,6 +283,8 @@ export interface DocumentModel {
 	footnoteNumFmt?: StNumberFormat;
 	/** Raw `w:endnotePr/w:numFmt` token from settings.xml; defaults to `lowerRoman`. */
 	endnoteNumFmt?: StNumberFormat;
+	/** `w:endnotePr/w:pos` from settings.xml: `sectEnd` puts each section's endnotes at its end. */
+	endnotePosition?: 'sectEnd' | 'docEnd';
 	/** Comment threads parsed from comments.xml / commentsExtended.xml. */
 	comments?: Comment[];
 	/** settings.xml `w:trackRevisions`; toggling this changes how the editor records new edits. */
