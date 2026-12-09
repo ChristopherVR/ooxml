@@ -3,10 +3,9 @@
 `compareDocuments(original, revised, options)` is Word's Review > Compare: it returns a new DOCX
 package whose content is the revised document, with everything that changed since the original
 recorded as tracked changes by one author. Accepting every change gives the revised body text;
-rejecting every change gives the original body text. Only the body is compared (see
-[Not compared](#not-compared)): rejecting does not bring back the original's headers, footers,
-notes, paragraph formatting, or the pictures and note references the result could not carry. The
-code is in `src/core/docx/compare/`; it is DOM-free and changes neither input.
+rejecting every change gives the original body text. Supported changes in headers, footers, notes
+and formatting are also tracked. See [Not compared](#not-compared) for what may not be restored.
+The code is in `src/core/docx/compare/`; it is DOM-free and changes neither input.
 
 ```ts
 import { compareDocuments, listRevisions } from 'ooxml-core/docx';
@@ -90,8 +89,9 @@ Footnotes and endnotes pair at a unique position in unchanged paragraph text, ev
 renumbers the references. A plain note can also stay paired when the same-position paragraph
 is edited, if its single reference still has a unique unchanged beginning or ending with at
 least two words. This also applies to corresponding cells in a single ordinary rectangular table
-when its rows remain aligned in place. Other references and their available note text are shown as inserted or
-deleted instead of guessing a match.
+when its rows remain aligned in place. Ordinary main-body paragraphs can shift after a paragraph
+insertion or deletion if one note anchor stays between the same two uniquely unchanged paragraphs.
+Other references and their available note text are shown as inserted or deleted instead of guessing a match.
 
 Uniquely matched DrawingML and standalone legacy VML text boxes in the main body and in paired
 table cells keep the revised drawing and track text changes inside it. A table row must stay in

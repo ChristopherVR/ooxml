@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import type { DocumentModel } from '../model';
 import { loadDocx } from '../parse';
 import { acceptAllRevisions, rejectAllRevisions } from '../revision-commands';
-import { COMPARE_OPTIONS, docx, texts } from '../test-support/compare-docs';
+import { COMPARE_OPTIONS, docx, p, texts } from '../test-support/compare-docs';
 import { compareDocuments } from './compare';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -254,4 +254,104 @@ it('does not guess edited table-note identities when the row structure differs',
 		const reviewed = await loadDocx(await loaded.save(resolve(loaded.model)));
 		expect(visibleNotes(reviewed.model)).toEqual(expected);
 	}
+});
+
+async function addBodyParagraphs(bytes: Uint8Array, ...gaps: string[][]) {
+	const zip = await JSZip.loadAsync(bytes);
+	const path = 'word/document.xml';
+	const body = await zip.file(path)!.async('string');
+	let index = 0;
+	zip.file(
+		path,
+		body.replace(/<w:p>|<w:sectPr\/>/g, (tag) => p(...(gaps[index++] ?? [])) + tag),
+	);
+	return zip.generateAsync({ type: 'uint8array' });
+}
+
+it.each([false, true])(
+	'keeps notes on edited paragraphs shifted by neighboring insertions or deletions (reverse: %s)',
+	async (reverse) => {
+		const base = await addBodyParagraphs(
+			await fixture(
+				[
+					'footnote',
+					3,
+					'Old citation',
+					'This survey covers environmental research',
+					' in a published report.',
+				],
+				['endnote', 4, 'Old appendix', 'Independent laboratory tests', ' confirm the findings.'],
+			),
+			['Project overview.'],
+			['Interim assessment.'],
+			['Signed conclusion.'],
+		);
+		const edited = await addBodyParagraphs(
+			await fixture(
+				[
+					'footnote',
+					9,
+					'New citation',
+					'This survey includes vetted environmental research',
+					' in a published report.',
+				],
+				['endnote', 8, 'New appendix', 'Independent laboratory tests', ' validate fresh samples.'],
+			),
+			['Project overview.', 'Background for current readers.'],
+			['Interim assessment.'],
+			['Additional closing context.', 'Signed conclusion.'],
+		);
+		const result = await compareDocuments(
+			reverse ? edited : base,
+			reverse ? base : edited,
+			COMPARE_OPTIONS,
+		);
+		expect(result.notCompared).not.toContain('notes');
+		const zip = await JSZip.loadAsync(result.bytes);
+		const body = await zip.file('word/document.xml')!.async('string');
+		expect(body.match(/<w:(?:footnote|endnote)Reference\b/g)).toHaveLength(2);
+		for (const [resolve, useRevised] of [
+			[acceptAllRevisions, true],
+			[rejectAllRevisions, false],
+		] as const) {
+			const loaded = await loadDocx(result.bytes);
+			const reviewed = await loadDocx(await loaded.save(resolve(loaded.model)));
+			const matchesEdited = useRevised !== reverse;
+			expect(visibleNotes(reviewed.model)).toEqual(
+				matchesEdited ? ['New citation', 'New appendix'] : ['Old citation', 'Old appendix'],
+			);
+			expect(texts(reviewed.model.blocks)).toEqual(
+				texts((await loadDocx(matchesEdited ? edited : base)).model.blocks),
+			);
+		}
+	},
+);
+
+it('does not pair shifted note references across a stable paragraph boundary', async () => {
+	const original = await addBodyParagraphs(
+		await fixture([
+			'footnote',
+			3,
+			'Old citation',
+			'Independent laboratory tests',
+			' confirm the findings.',
+		]),
+		['Project overview.'],
+		['Interim assessment.', 'Signed conclusion.'],
+	);
+	const revised = await addBodyParagraphs(
+		await fixture([
+			'footnote',
+			9,
+			'New citation',
+			'Independent laboratory tests',
+			' validate fresh samples.',
+		]),
+		['Project overview.', 'Interim assessment.', 'New background.'],
+		['Signed conclusion.'],
+	);
+	const result = await compareDocuments(original, revised, COMPARE_OPTIONS);
+	const zip = await JSZip.loadAsync(result.bytes);
+	const body = await zip.file('word/document.xml')!.async('string');
+	expect(body.match(/<w:footnoteReference\b/g)).toHaveLength(2);
 });

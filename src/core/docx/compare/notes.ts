@@ -135,6 +135,84 @@ function rectangularCellAnchors(table: Table): (OrdinaryAnchor | undefined)[] | 
 	return anchors;
 }
 
+function uniqueFlankMatcher(
+	from: readonly (OrdinaryAnchor | undefined)[],
+	to: readonly (OrdinaryAnchor | undefined)[],
+) {
+	const leftBefore = flankCounts(from, 'left');
+	const leftAfter = flankCounts(to, 'left');
+	const rightBefore = flankCounts(from, 'right');
+	const rightAfter = flankCounts(to, 'right');
+	const unique = (text: string, a: Map<string, number>, b: Map<string, number>): boolean =>
+		a.get(text) === 1 &&
+		b.get(text) === 1 &&
+		(text.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu)?.length ?? 0) >= 2;
+	return (a?: OrdinaryAnchor, b?: OrdinaryAnchor): Array<[Ref, Ref]> => {
+		if (!a || !b || a.ref.kind !== b.ref.kind) return [];
+		if (a.left === b.left && a.right === b.right) return [];
+		return (a.left === b.left && unique(a.left, leftBefore, leftAfter)) ||
+			(a.right === b.right && unique(a.right, rightBefore, rightAfter))
+			? [[a.ref, b.ref]]
+			: [];
+	};
+}
+
+type PlainBodyRow = { kind: 'text'; text: string } | { kind: 'note'; anchor: OrdinaryAnchor };
+
+function plainBodyRows(blocks: Block[]) {
+	const rows: PlainBodyRow[] = [];
+	const counts = new Map<string, number>();
+	const notes: OrdinaryAnchor[] = [];
+	for (const block of blocks) {
+		if (!plainParagraph(block) || block.sourceParagraphPropertiesXml?.includes(':sectPr'))
+			return undefined;
+		const anchor = ordinaryAnchor(block);
+		if (anchor) {
+			rows.push({ kind: 'note', anchor });
+			notes.push(anchor);
+		} else {
+			if (!block.runs.every(plainTextRun)) return undefined;
+			const text = block.runs.map((run) => run.text).join('');
+			if (!text.trim()) continue;
+			rows.push({ kind: 'text', text });
+			counts.set(text, (counts.get(text) ?? 0) + 1);
+		}
+	}
+	return { rows, counts, notes };
+}
+
+function bracketedAnchors(rows: PlainBodyRow[], stable: ReadonlySet<string>) {
+	const boundaries: string[] = [];
+	const gaps: (OrdinaryAnchor | undefined)[] = [];
+	let pending: OrdinaryAnchor[] = [];
+	for (const row of rows) {
+		if (row.kind === 'note') {
+			pending.push(row.anchor);
+		} else if (stable.has(row.text)) {
+			if (boundaries.length) gaps.push(pending.length === 1 ? pending[0] : undefined);
+			boundaries.push(row.text);
+			pending = [];
+		}
+	}
+	return { boundaries, gaps };
+}
+
+/** Separate paragraph insertions or deletions may shift a note without moving it to another passage. */
+function shiftedAnchorPairs(original: Block[], revised: Block[]): Array<[Ref, Ref]> {
+	const from = plainBodyRows(original);
+	const to = plainBodyRows(revised);
+	if (!from?.notes.length || !to?.notes.length) return [];
+	const stable = new Set<string>();
+	for (const [text, count] of from.counts)
+		if (count === 1 && to.counts.get(text) === 1) stable.add(text);
+	if (stable.size < 2) return [];
+	const before = bracketedAnchors(from.rows, stable);
+	const after = bracketedAnchors(to.rows, stable);
+	if (before.boundaries.some((text, index) => text !== after.boundaries[index])) return [];
+	const match = uniqueFlankMatcher(from.notes, to.notes);
+	return before.gaps.flatMap((anchor, index) => match(anchor, after.gaps[index]));
+}
+
 /** An edited paragraph can keep its single note when a whole, unique flank stays anchored. */
 function editedAnchorPairs(
 	original: Block[],
@@ -142,11 +220,8 @@ function editedAnchorPairs(
 	granularity: CompareGranularity,
 	exactIds: ReadonlyMap<string, string>,
 ): Array<[Ref, Ref]> {
-	if (
-		original.length !== revised.length ||
-		original.some((block, index) => block.type !== revised[index]?.type)
-	)
-		return [];
+	if (original.length !== revised.length) return shiftedAnchorPairs(original, revised);
+	if (original.some((block, index) => block.type !== revised[index]?.type)) return [];
 	const from: (OrdinaryAnchor | undefined)[] = [];
 	const to: (OrdinaryAnchor | undefined)[] = [];
 	const singleTable = original.filter((block) => block.type === 'table').length === 1;
@@ -175,23 +250,8 @@ function editedAnchorPairs(
 			}
 		}
 	}
-	const leftBefore = flankCounts(from, 'left');
-	const leftAfter = flankCounts(to, 'left');
-	const rightBefore = flankCounts(from, 'right');
-	const rightAfter = flankCounts(to, 'right');
-	const unique = (text: string, a: Map<string, number>, b: Map<string, number>): boolean =>
-		a.get(text) === 1 &&
-		b.get(text) === 1 &&
-		(text.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu)?.length ?? 0) >= 2;
-	return from.flatMap((a, index) => {
-		const b = to[index];
-		if (!a || !b || a.ref.kind !== b.ref.kind) return [];
-		if (a.left === b.left && a.right === b.right) return [];
-		return (a.left === b.left && unique(a.left, leftBefore, leftAfter)) ||
-			(a.right === b.right && unique(a.right, rightBefore, rightAfter))
-			? [[a.ref, b.ref]]
-			: [];
-	});
+	const match = uniqueFlankMatcher(from, to);
+	return from.flatMap((anchor, index) => match(anchor, to[index]));
 }
 
 interface NoteStory {
