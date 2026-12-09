@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { loadDocx } from '../index';
 import { obfuscateFont } from '../../opc/font-obfuscation';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
+import { toWoff } from '../../text/truetype/test-support/woff';
 import { exportDocxPdf } from './export-pdf';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -57,6 +58,20 @@ describe('exportDocxPdf embedded fonts', () => {
 		const { report } = await exportDocxPdf(model, {
 			fonts: [{ family: 'Carlito', data: carlito }],
 		});
+		expect(report.fontMeasurement).toContainEqual({
+			family: 'Chivo',
+			font: 'Chivo',
+			source: 'supplied',
+		});
+	});
+
+	it('measures and embeds a family the host passes as WOFF 1.0', async () => {
+		const { model } = await loadDocx(await docx(false));
+		const { bytes, report } = await exportDocxPdf(model, {
+			fonts: [{ family: 'Chivo', data: toWoff(syntheticTrueType()) }],
+		});
+		expect(report.embeddedFonts).toEqual(['Chivo']);
+		expect(Buffer.from(bytes).toString('latin1')).toMatch(/\/FontFile2/);
 		expect(report.fontMeasurement).toContainEqual({
 			family: 'Chivo',
 			font: 'Chivo',

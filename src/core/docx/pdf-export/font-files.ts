@@ -15,6 +15,7 @@ import {
 	parseTrueType,
 	type TrueTypeFont,
 } from '../../text/index';
+import { sfntFromWebFont } from '../../text/truetype/woff';
 import { familyKeys, wordDefaultFaces, wordSymbolFace } from '../word-default-faces';
 
 /** Where the file that stands in for a family came from. */
@@ -50,7 +51,8 @@ export class DocxPdfFontFiles {
 
 	constructor(files: readonly PdfFontFile[], substitutions: Readonly<Record<string, string>> = {}) {
 		this.faces = files.flatMap((file) => {
-			const font = parseTrueType(file.data);
+			// A WOFF 1.0 web font is measured from its unpacked sfnt, as the PDF embeds it.
+			const font = parseTrueType(sfntFromWebFont(file.data));
 			return font ? [{ family: file.family, bold: !!file.bold, italic: !!file.italic, font }] : [];
 		});
 		for (const face of this.faces) {
