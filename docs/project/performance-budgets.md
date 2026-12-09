@@ -377,6 +377,23 @@ label, unchanged other pages, and byte-for-byte compressed payload preservation
 for every part except the edited page. Use `--runs 1` for a smoke test. There is
 no timing gate.
 
+### Visio in the browser: export a drawing to PDF
+
+Build both packages with `bun run build` and `bun run --cwd src/ui build`, then run
+`node scripts/perf/bench-visio-browser-pdf.mjs` with Playwright Chromium installed.
+The built suite opens the public platform-architecture drawing, exports both foreground
+pages, repeats that export, and exports just page two through File > Export. Each sample
+uses a fresh browser context, with a separate first sample and five further samples by default.
+
+The timers run from clicking Create PDF to the completed download. Site build, browser
+launch, opening the drawing, choosing a range and checking the PDF are not timed.
+The first export can load the PDF code that repeat exports already have. The benchmark
+checks the viewer's vector report and reopens all three PDFs. It verifies the dimensions,
+foreground page order, visible labels on each page, shared title block, vector work,
+and that the ranged PDF preserves page two. The report includes page work counts and
+fingerprints. Use `--runs 1` for a smoke test, and compare matched builds, browser and
+fixture fingerprints. These local timings are not a CI gate.
+
 ### Email: MIME import, offline HTML and PDF
 
 From a clean checkout, run `bun run build` and then `node scripts/perf/bench-email.mjs`.
