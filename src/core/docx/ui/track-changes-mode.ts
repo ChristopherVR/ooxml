@@ -54,6 +54,8 @@ interface Segment {
 	from: number;
 	to: number;
 	ownInsertion: boolean;
+	/** Content already deleted with tracking, which a deletion over it leaves as it is. */
+	deleted?: boolean;
 }
 function segmentsOf(doc: ProseMirrorNode, from: number, to: number, author: string): Segment[] {
 	const segments: Segment[] = [];
@@ -66,9 +68,17 @@ function segmentsOf(doc: ProseMirrorNode, from: number, to: number, author: stri
 		const ownInsertion = Boolean(
 			revision && ['insert', 'moveTo'].includes(revision.kind) && revision.author === author,
 		);
+		// Text a reviewer already deleted keeps that deletion (its author and date), as in Word.
+		const deleted = Boolean(revision && ['delete', 'moveFrom'].includes(revision.kind));
 		const last = segments.at(-1);
-		if (last && last.ownInsertion === ownInsertion && last.to === start) last.to = end;
-		else segments.push({ from: start, to: end, ownInsertion });
+		if (
+			last &&
+			last.ownInsertion === ownInsertion &&
+			Boolean(last.deleted) === deleted &&
+			last.to === start
+		)
+			last.to = end;
+		else segments.push({ from: start, to: end, ownInsertion, ...(deleted && { deleted }) });
 		return true;
 	});
 	return segments;
@@ -81,6 +91,8 @@ function segmentsOf(doc: ProseMirrorNode, from: number, to: number, author: stri
  */
 interface TrackedChange {
 	deletionIds: string[];
+	/** The edit removed content already deleted with tracking, which stays as it was. */
+	keptDeleted?: boolean;
 	deletedText: string;
 	insertionId?: string;
 	insertedText: string;
@@ -111,9 +123,13 @@ function applyTrackedReplace(
 		.reduce((sum, segment) => sum + (segment.to - segment.from), 0);
 	const insertAt = from + keptLength;
 	for (const segment of segments)
-		if (!segment.ownInsertion)
+		if (!segment.ownInsertion && !segment.deleted)
 			change.deletedText += transform.doc.textBetween(segment.from, segment.to, '\n');
 	for (const segment of [...segments].reverse()) {
+		if (segment.deleted) {
+			change.keptDeleted = true;
+			continue;
+		}
 		if (segment.ownInsertion) transform.delete(segment.from, segment.to);
 		else {
 			const id = nextRevisionId();
@@ -288,7 +304,8 @@ export function trackChangesPlugin(
 					() => idGenerator('revision'),
 				);
 			});
-			if (!transform.docChanged) return null;
+			// An edit that only removed content already deleted is undone and leaves nothing.
+			if (!transform.docChanged && !changes.some((change) => change.keptDeleted)) return null;
 			// newState already contains the untracked edit: undo it first so the tracked steps,
 			// computed against oldState.doc, apply to the document they were derived from. Undo
 			// derived field repairs too; fieldGuardPlugin projects them again after tracked replay.
