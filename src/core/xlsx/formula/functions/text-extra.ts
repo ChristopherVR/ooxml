@@ -19,29 +19,51 @@ function delimitersOf(ctx: CallContext, value: Value | undefined): string[] {
 		});
 }
 
+interface DelimiterHit {
+	at: number;
+	length: number;
+	row: boolean;
+}
+
 /** Positions of non-overlapping delimiters, in the requested search direction. */
 function occurrences(
 	text: string,
 	delimiters: string[],
 	insensitive: boolean,
-	fromEnd = false,
-): { at: number; length: number }[] {
-	const hay = insensitive ? text.toLowerCase() : text;
-	const needles = delimiters.map((d) => (insensitive ? d.toLowerCase() : d));
-	const out: { at: number; length: number }[] = [];
+	{ fromEnd = false, rowDelimiters = [] }: { fromEnd?: boolean; rowDelimiters?: string[] } = {},
+): DelimiterHit[] {
+	const fold = (value: string) => (insensitive ? value.toLowerCase() : value);
+	const hay = fold(text);
+	const needles: { value: string; row: boolean; next: number | null }[] = [
+		...delimiters.map((value) => ({ value: fold(value), row: false, next: null })),
+		...rowDelimiters.map((value) => ({ value: fold(value), row: true, next: null })),
+	];
+	const out: DelimiterHit[] = [];
 	let cursor = fromEnd ? hay.length : 0;
 	while (true) {
-		let best: { at: number; length: number } | undefined;
-		for (const n of needles) {
-			if (n === '' || (fromEnd && n.length > cursor)) continue;
-			const at = fromEnd ? hay.lastIndexOf(n, cursor - n.length) : hay.indexOf(n, cursor);
+		let best: DelimiterHit | undefined;
+		for (const needle of needles) {
+			const { value, row } = needle;
+			const length = value.length;
+			if (length === 0 || (fromEnd && length > cursor)) continue;
+			// Keep a future match (or an exhausted search) while advancing past other delimiters.
+			if (
+				needle.next === null ||
+				(needle.next >= 0 && (fromEnd ? needle.next + length > cursor : needle.next < cursor))
+			) {
+				needle.next = fromEnd
+					? hay.lastIndexOf(value, cursor - length)
+					: hay.indexOf(value, cursor);
+			}
+			const at = needle.next;
 			if (
 				at >= 0 &&
 				(!best ||
 					(fromEnd ? at > best.at : at < best.at) ||
-					(at === best.at && n.length > best.length))
+					// TEXTSPLIT gives the column delimiter priority at the same character.
+					(at === best.at && (row === best.row ? length > best.length : !row)))
 			) {
-				best = { at, length: n.length };
+				best = { at, length, row };
 			}
 		}
 		if (!best) break;
@@ -63,8 +85,8 @@ function textAround(args: Value[], ctx: CallContext, before: boolean): Value {
 		return before ? (instance > 0 ? '' : text) : instance > 0 ? text : '';
 	}
 	const fromEnd = instance < 0;
-	const found = occurrences(text, delimiters, insensitive, fromEnd);
-	if (matchEnd) found.push({ at: fromEnd ? 0 : text.length, length: 0 });
+	const found = occurrences(text, delimiters, insensitive, { fromEnd });
+	if (matchEnd) found.push({ at: fromEnd ? 0 : text.length, length: 0, row: false });
 	const hit = found[Math.abs(instance) - 1];
 	if (!hit) return notFound;
 	return before ? text.slice(0, hit.at) : text.slice(hit.at + hit.length);
@@ -72,19 +94,28 @@ function textAround(args: Value[], ctx: CallContext, before: boolean): Value {
 
 function splitText(
 	text: string,
-	delimiters: string[],
+	colDelimiters: string[],
+	rowDelimiters: string[],
 	insensitive: boolean,
 	ignoreEmpty: boolean,
-): string[] {
-	if (delimiters.length === 0) return [text];
-	const parts: string[] = [];
+): string[][] {
+	const rows: string[][] = [];
+	let row: string[] = [];
 	let last = 0;
-	for (const hit of occurrences(text, delimiters, insensitive)) {
-		parts.push(text.slice(last, hit.at));
+	const addCell = (end: number) => {
+		if (!ignoreEmpty || end > last) row.push(text.slice(last, end));
+	};
+	for (const hit of occurrences(text, colDelimiters, insensitive, { rowDelimiters })) {
+		addCell(hit.at);
+		if (hit.row) {
+			if (row.length > 0) rows.push(row);
+			row = [];
+		}
 		last = hit.at + hit.length;
 	}
-	parts.push(text.slice(last));
-	return ignoreEmpty ? parts.filter((p) => p !== '') : parts;
+	addCell(text.length);
+	if (row.length > 0) rows.push(row);
+	return rows;
 }
 
 function valueToText(value: Scalar, strict: boolean): string {
@@ -131,11 +162,10 @@ export const TEXT_EXTRA_FUNCTIONS: FunctionSpec[] = [
 			const insensitive = args.length > 4 && optNum([ctx.toScalar(args[4] ?? null)], 0, 0) === 1;
 			const pad: Scalar = args.length > 5 ? ctx.toScalar(args[5] ?? null) : ERR.NA;
 			if (colDelims.length === 0 && rowDelims.length === 0) fail(ERR.VALUE);
-			const rows = splitText(text, rowDelims, insensitive, ignoreEmpty).map((line) =>
-				splitText(line, colDelims, insensitive, ignoreEmpty),
-			);
+			const rows = splitText(text, colDelims, rowDelims, insensitive, ignoreEmpty);
+			if (rows.length === 0) fail(ERR.CALC);
 			const width = rows.reduce((w, r) => Math.max(w, r.length), 0);
-			return new Matrix(rows.map((r) => Array.from({ length: width }, (_, i) => r[i] ?? pad)));
+			return Matrix.build(rows.length, width, (r, c) => rows[r]?.[c] ?? pad);
 		},
 		['any'],
 	),

@@ -57,6 +57,32 @@ describe('TEXTBEFORE and TEXTAFTER occurrence direction', () => {
 	});
 });
 
+describe('TEXTSPLIT row and column delimiters', () => {
+	it.each([
+		['TEXTSPLIT("a/b/c","/","/")', '{"a","b","c"}'],
+		['TEXTSPLIT("a--b","-","--")', '{"a","","b"}'],
+		['TEXTSPLIT("a--b","--","-")', '{"a","b"}'],
+		['TEXTSPLIT("a|-b","-","|-")', '{"a";"b"}'],
+		['TEXTSPLIT("a|-b","|-","-")', '{"a","b"}'],
+		['TEXTSPLIT("a--b",{"-","--"})', '{"a","b"}'],
+		['TEXTSPLIT("a--b",",",{"-","--"})', '{"a";"b"}'],
+		['TEXTSPLIT("aXbX","x","X",FALSE,1)', '{"a","b",""}'],
+		['TEXTSPLIT("a,;,;b,c",",",";",TRUE)', '{"a",#N/A;"b","c"}'],
+		['TEXTSPLIT("a,;,;b,c",",",";",FALSE)', '{"a","";"","";"b","c"}'],
+		['TEXTSPLIT(";,x,;",",",";",TRUE)', '{"x"}'],
+	])('matches Excel 16 for %s', (formula, expected) => {
+		expect(calc(`ARRAYTOTEXT(${formula},1)`)).toEqual(expected);
+	});
+
+	it('drops rows with no retained cells and only pads rows that remain', () => {
+		expect(calcArray('TEXTSPLIT("a,b;,;c",",",";",TRUE,0,"PAD")', {}, 2, 2)).toEqual([
+			['a', 'b'],
+			['c', 'PAD'],
+		]);
+		expect(calc('TEXTSPLIT(";,",",",";",TRUE)')).toEqual(E.CALC);
+	});
+});
+
 describe('dynamic array functions', () => {
 	const data = { A1: 3, A2: 1, A3: 2, B1: 'c', B2: 'a', B3: 'b' };
 

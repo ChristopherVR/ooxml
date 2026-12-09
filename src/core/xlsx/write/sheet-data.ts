@@ -118,8 +118,9 @@ function cellXml(
 		if (header !== undefined)
 			return `${openCellTag(r, s, 's', undefined, undefined)}><v>${ctx.strings.id(header)}</v></c>`;
 	}
+	const spilled = isSpilledCell(source);
 	// A spilled value is written only inside the range its anchor records (as Excel does).
-	if (isSpilledCell(source) && !forced && !spills.covered(source, row, col))
+	if (spilled && !forced && !spills.covered(source, row, col))
 		return `${openCellTag(r, s, undefined, undefined, undefined)}/>`;
 	let f = '';
 	let cm: number | undefined;
@@ -152,7 +153,8 @@ function cellXml(
 		v = value ? '1' : '0';
 	} else if (typeof value === 'string') {
 		const text = value.length > MAX_CELL_TEXT ? value.slice(0, MAX_CELL_TEXT) : value;
-		if (cell.formula) {
+		// Spill followers cache formula results too; Excel rejects shared-string IDs here.
+		if (cell.formula || spilled) {
 			t = 'str';
 			v = escapeText(encodeEscapes(text));
 		} else {

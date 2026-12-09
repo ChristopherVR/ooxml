@@ -45,6 +45,25 @@ describe('dynamic arrays on save', () => {
 		);
 	});
 
+	it('writes string spill followers as formula results rather than shared strings', async () => {
+		const wb = createWorkbook();
+		const session = createEditSession(wb);
+		session.setCellInput(0, 0, 0, '=TEXTSPLIT("a,,b&c",",")');
+		session.setCellValue(0, 1, 0, 'ordinary text');
+		const bytes = await saveXlsx(wb);
+		const sheet = await part(bytes, 'xl/worksheets/sheet1.xml');
+		expect(sheet).toContain('<c r="B1" t="str"><v></v></c>');
+		expect(sheet).toContain('<c r="C1" t="str"><v>b&amp;c</v></c>');
+		expect(sheet).toContain('<c r="A2" t="s">');
+		const back = await loadXlsx(bytes);
+		expect([0, 1, 2].map((col) => getCell(back.sheets[0]!, 0, col)?.value)).toEqual([
+			'a',
+			'',
+			'b&c',
+		]);
+		expect(isSpilledCell(getCell(back.sheets[0]!, 0, 1))).toBe(true);
+	});
+
 	it('writes no metadata part without dynamic arrays', async () => {
 		const wb = createWorkbook();
 		createEditSession(wb).setCellInput(0, 0, 0, '=1+1');
