@@ -60,19 +60,23 @@ is a visible diff. See [stability.md](../project/stability.md).
 
 ## Coverage
 
-- Word: `docx_inspect` (blocks, stable paragraph ids, runs), `docx_list_form_fields`,
-  `docx_create`, `docx_set_run_text` (ordinary runs only), `docx_suggest_run_text` (the same
-  edit as tracked changes), `docx_fill_form_fields`, `docx_insert_paragraph` (before or after a
-  paragraph of the body or a table cell, with its neighbour's formatting as Word's Enter, or an
-  existing style; returns the new id), `docx_delete_paragraph` (refused where the document would
-  break: the last paragraph of a story or cell, a section end, a field, bookmark or comment
-  reaching past it, a note reference), `docx_split_run` (two runs with the same formatting),
-  `docx_wrap_content_control` (a new rich text, plain text, checkbox, list or date control around
-  runs of a paragraph, or a rich text control around consecutive body paragraphs, with its tag,
-  title, lock and items), `docx_unwrap_content_control` (removes a control, keeping its content)
-  and `docx_set_content_control_properties` (tag, title, lock, list items, date format). The wrap
-  tool refuses runs already in a control, a hyperlink or a field. Paragraph ids are positions: after an insertion or a
-  deletion, the ids that follow change.
+- Word: `docx_inspect` (blocks, stable paragraph ids, runs), `docx_list_form_fields`, `docx_create`,
+  `docx_set_run_text` (ordinary runs only), `docx_suggest_run_text` (the same edit as tracked
+  changes), `docx_fill_form_fields`, `docx_insert_paragraph` (before or after a paragraph of the
+  body or a table cell, with its neighbour's formatting as Word's Enter, or an existing style;
+  returns the new id), `docx_delete_paragraph` (refused where the document would break: the last
+  paragraph of a story or cell, a section end, a field, bookmark or comment reaching past it, a note
+  reference), `docx_split_run` (two runs with the same formatting), `docx_wrap_content_control` (a
+  new rich text, plain text, checkbox, list or date control around runs of a paragraph, or a rich
+  text control around consecutive body paragraphs, with its tag, title, lock and items),
+  `docx_unwrap_content_control` (removes a control, keeping its content),
+  `docx_set_content_control_properties` (tag, title, lock, list items, date format), and for custom
+  XML parts (data an application stores in the document and reads back, which data-bound content
+  controls show) `docx_list_custom_xml_parts`, `docx_set_custom_xml_part` (creates or replaces the
+  part named by its root namespace, keeping its store id; well-formed UTF-8 up to 1,000,000
+  characters, no DTD or entities) and `docx_remove_custom_xml_part` (refused while controls are
+  bound to it). The wrap tool refuses runs already in a control, a hyperlink or a field. Paragraph
+  ids are positions: after an insertion or a deletion, the ids that follow change.
 - Excel, reads first and every read bounded: `xlsx_inspect` (sheets and their sizes; start here),
   `xlsx_read_range` (at most 10,000 cells), `xlsx_read_filled_cells` (one sheet or all, at most
   10,000 cells, default 2,000, with per-sheet totals and omitted counts; the function behind it,

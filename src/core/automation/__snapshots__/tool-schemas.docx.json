@@ -144,6 +144,20 @@
 		}
 	},
 	{
+		"name": "docx_list_custom_xml_parts",
+		"kind": "read",
+		"version": 1,
+		"extensions": [
+			".docx"
+		],
+		"inputSchema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {},
+			"additionalProperties": false
+		}
+	},
+	{
 		"name": "docx_list_form_fields",
 		"kind": "read",
 		"version": 1,
@@ -154,6 +168,31 @@
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
 			"type": "object",
 			"properties": {},
+			"additionalProperties": false
+		}
+	},
+	{
+		"name": "docx_remove_custom_xml_part",
+		"kind": "edit",
+		"version": 1,
+		"extensions": [
+			".docx"
+		],
+		"inputSchema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {
+				"namespace": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 2048
+				},
+				"storeId": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 64
+				}
+			},
 			"additionalProperties": false
 		}
 	},
@@ -221,6 +260,29 @@
 			},
 			"required": [
 				"id"
+			],
+			"additionalProperties": false
+		}
+	},
+	{
+		"name": "docx_set_custom_xml_part",
+		"kind": "edit",
+		"version": 1,
+		"extensions": [
+			".docx"
+		],
+		"inputSchema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {
+				"xml": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 1000000
+				}
+			},
+			"required": [
+				"xml"
 			],
 			"additionalProperties": false
 		}
