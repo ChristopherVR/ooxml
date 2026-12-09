@@ -135,7 +135,7 @@ describe('createFontFileMeasurer', () => {
 	});
 
 	it('draws a Latin semicolon family name as one name, like Word (2454)', () => {
-		// Word 16 (R-police-pv): LibreOffice's "Univers;Arial" is a font Word neither has nor knows,
+		// Word 16 (R-police-pv, R-police-pv-2): LibreOffice's "Univers;Arial" is a font Word neither has nor knows,
 		// even with Univers and Arial at hand; only a first name Word aliases is honoured.
 		const data = font('LiberationSerif-Regular');
 		const files = new DocxPdfFontFiles(
@@ -151,6 +151,8 @@ describe('createFontFileMeasurer', () => {
 		expect(files.match('Liberation Sans;Arial')).toEqual(substitute('Arial'));
 		expect(files.match('CG Times;Times New Roman')).toEqual(substitute('Times New Roman'));
 		expect(files.match('Lucida Grande;Arial')).toEqual(substitute('Segoe UI'));
+		expect(files.match('Calibri;Arial')).toEqual(substitute('Caladea'));
+		expect(files.match('Times-Roman;Times New Roman')).toEqual(substitute('Times New Roman'));
 		expect(files.match('Univers')).toEqual({ family: 'Univers', source: 'supplied' });
 		expect(cssFontStack('Univers;Arial')).toContain('"Cambria", "Caladea"');
 		expect(cssFontStack('Lucida Grande;Arial')).toContain('"Segoe UI"');
