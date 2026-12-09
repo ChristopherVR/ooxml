@@ -12,5 +12,5 @@ tauri-build = { version = "2.7.6", features = [] }
 [dependencies]
 tauri = { version = "2.12.7", features = [] }
 
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 rfd = "0.18"
