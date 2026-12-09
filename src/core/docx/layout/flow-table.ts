@@ -22,6 +22,7 @@ import type { LayoutTable, LayoutTableRow, OversizedCantSplitRow } from './input
 import type { LayoutTableBox, LayoutTableRowBox } from './result';
 import { placeRotatedTableCells } from './rotated-table-cell-layout';
 import { placeSplitFloatingTable } from './flow-split-floating-table';
+import { PAGE_BOTTOM_TOLERANCE_PX } from './units';
 
 /** The first row and any rows that must follow it without a page break. */
 export function tableKeepStartHeight(
@@ -464,7 +465,10 @@ export function placeTable(
 			if (keepNext && !cantSplit && remainingRow.heightPx + nextHeight > remaining + 1e-6) {
 				cut = keepNext.cut(remainingRow, remaining, nextHeight, fresh || oversizedFloatingKeep);
 			}
-			if (remainingRow.heightPx <= remaining && cut >= remainingRow.heightPx) {
+			if (
+				remainingRow.heightPx <= remaining + PAGE_BOTTOM_TOLERANCE_PX &&
+				cut >= remainingRow.heightPx - PAGE_BOTTOM_TOLERANCE_PX
+			) {
 				putRow(remainingRow);
 				remainingRow = null;
 				continue;
