@@ -310,7 +310,10 @@ const PERCENT_TABLE_STROKES_PX = 8 * TWIP_PX;
 /** A fixed percentage-width table laid out for its own text column (see `fixedTableGrid`). */
 function scaleFixedPercentTable(table: LayoutTable, fraction: number, availablePx: number) {
 	const width = table.widthPx ?? 0;
-	const target = fraction * Math.max(0, availablePx - PERCENT_TABLE_STROKES_PX);
+	const target =
+		table.fixedLegacyMarginsPx !== undefined
+			? fraction * (availablePx + table.fixedLegacyMarginsPx)
+			: fraction * Math.max(0, availablePx - PERCENT_TABLE_STROKES_PX);
 	if (!(width > 0) || Math.abs(target - width) < 1e-6) return table;
 	const k = target / width;
 	return {
