@@ -5,7 +5,7 @@ import {
 	wordOfficeVerticalMetrics,
 	type VerticalMetrics,
 } from '../../text/font-metrics/vertical-metrics';
-import { familyKeys, wordDefaultFaces } from '../word-default-faces';
+import { familyKeys, wordDefaultFaces, wordNamedDefaultFaces } from '../word-default-faces';
 
 /**
  * Word's pagination policy uses metric-compatible substitutes from shared text. A font Word
@@ -23,7 +23,8 @@ export function cssFontStack(family: string | undefined, fallback?: FontFallback
  * face.
  */
 export function wordOwnVerticalMetrics(family: string | undefined): VerticalMetrics | undefined {
-	return wordOfficeVerticalMetrics(family?.trim() || DEFAULT_FONT_FAMILY);
+	const name = family?.trim() || DEFAULT_FONT_FAMILY;
+	return wordNamedDefaultFaces(familyKeys(name)) ? undefined : wordOfficeVerticalMetrics(name);
 }
 
 /**
@@ -37,6 +38,8 @@ export function wordFaceVerticalMetrics(
 	fallback?: FontFallback,
 ): VerticalMetrics | undefined {
 	const name = family?.trim() || DEFAULT_FONT_FAMILY;
+	const named = wordNamedDefaultFaces(familyKeys(name));
+	if (named) return wordOfficeVerticalMetrics(named[0]);
 	const own = wordOfficeVerticalMetrics(name) ?? wordOfficeVerticalMetrics(fallback?.alternate);
 	if (own) return own;
 	const face = wordDefaultFaces(familyKeys(name, fallback), fallback)?.[0];
