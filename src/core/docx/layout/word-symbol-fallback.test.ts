@@ -14,6 +14,7 @@ const LINE: Record<string, number> = {
 	Arial: 1.149,
 	'Cambria Math': 1.172,
 	'Segoe UI Symbol': 1.33,
+	'Segoe UI Emoji': 1.33,
 };
 
 const run = (text: string, font: string) =>
@@ -96,6 +97,23 @@ describe("Word's face for a symbol the run's font lacks", () => {
 		expect(check).toEqual({ height: 95.8, fonts: ['✓|Segoe UI Symbol'] });
 		expect(mixed!.height).toBe(88);
 		expect(mixed!.fonts).toEqual(['H|Calibri', '⇒|Cambria Math']);
+	});
+
+	it('draws an emoji in Segoe UI Emoji and lays its line out on that face (R-emoji-ligne)', async () => {
+		const [face, check, heart, text, explicit] = await lines([
+			paragraph(run('Hxg \u{1F600} visage', 'Calibri')),
+			paragraph(run('Hxg \u2705 coche', 'Arial')),
+			paragraph(run('\u2764\uFE0F', 'Times New Roman')),
+			paragraph(run('\u263A\uFE0E', 'Arial')),
+			paragraph(run('\u{1F600}', 'Segoe UI Symbol')),
+		]);
+		expect(face!.fonts).toEqual(['Hxg|Calibri', '\u{1F600}|Segoe UI Emoji', 'visage|Calibri']);
+		expect(face!.height).toBe(95.8);
+		expect(check!.fonts).toEqual(['Hxg|Arial', '\u2705|Segoe UI Emoji', 'coche|Arial']);
+		expect(heart!.fonts).toEqual(['\u2764\uFE0F|Segoe UI Emoji']);
+		// Text presentation asked for: the run's font, which has the character.
+		expect(text!.fonts).toEqual(['\u263A\uFE0E|Arial']);
+		expect(explicit!.fonts).toEqual(['\u{1F600}|Segoe UI Symbol']);
 	});
 
 	it('gives a list label the face of the symbol it draws (M-143)', async () => {

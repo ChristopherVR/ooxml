@@ -18,6 +18,12 @@ import {
 } from '../fonts/reference-measure';
 import { isFontFamilyInstalledLocally } from '../fonts/webfonts-browser';
 
+/**
+ * The CSS normal line, in ems, of the Office faces whose hhea ascender, descender and gap make a
+ * box more than 3% off their Windows one, as a browser reading hhea metrics measures them.
+ */
+const HHEA_LINE_EM = new Map([['segoe ui emoji', (1491 + 431 + 269) / 2048]]);
+
 export interface CanvasMeasurerOptions {
 	/**
 	 * Measure widths at the drawn size, as the browser lays DOM text out, instead of Word's exact
@@ -124,6 +130,14 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 			const total = word.ascent + word.descent;
 			const off = Math.abs(metrics.height - total);
 			const own = wordOwnVerticalMetrics(font.family) !== undefined;
+			// A face whose hhea box is not its Windows one: the browser's box matching the hhea box
+			// is the face the table describes (Segoe UI Emoji: hhea 0.728 + 0.210 + 0.131, Windows
+			// 1.079 + 0.251, the line Word gives an emoji: R-emoji-ligne).
+			const hhea = own ? HHEA_LINE_EM.get(font.family.trim().toLowerCase()) : undefined;
+			if (hhea !== undefined && Math.abs(metrics.height - hhea) < 0.005 * hhea) {
+				metrics.height = total;
+				metrics.ascent = word.ascent;
+			}
 			// The table keeps four decimals: within them, the browser's box is the table's already.
 			const heightOff = off > 0.002;
 			const descentOff = Math.abs(metrics.height - metrics.ascent - word.descent) > 0.002;
