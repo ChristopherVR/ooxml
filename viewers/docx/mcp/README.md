@@ -45,14 +45,16 @@ The combined [`ooxml-mcp`](https://www.npmjs.com/package/ooxml-mcp) server calls
 
 ## Tools
 
-| Group  | Tool                    | What it does                                                                                                                                     |
-| ------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Read   | `docx_inspect`          | Lists the document's blocks with stable paragraph ids, runs, properties and warnings.                                                            |
-| Read   | `docx_list_form_fields` | Lists content controls and legacy form fields with their ids, kinds, values and choices, and any editing restriction.                            |
-| Create | `docx_create`           | Creates a document with one paragraph per string.                                                                                                |
-| Edit   | `docx_set_run_text`     | Sets the text of one ordinary run and keeps its formatting.                                                                                      |
-| Edit   | `docx_suggest_run_text` | Proposes new text for runs as tracked changes (with an optional `author`), which the user accepts or rejects in Word.                            |
-| Edit   | `docx_fill_form_fields` | Fills form fields by id: text, a checkbox, a choice or a `YYYY-MM-DD` date. If any value is refused nothing is written, unless `partial` is set. |
+| Group  | Tool                     | What it does                                                                                                                                                      |
+| ------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read   | `docx_inspect`           | Lists the document's blocks with stable paragraph ids, runs, properties and warnings.                                                                             |
+| Read   | `docx_list_form_fields`  | Lists content controls and legacy form fields with their ids, kinds, values and choices, and any editing restriction.                                             |
+| Create | `docx_create`            | Creates a document with one paragraph per string.                                                                                                                 |
+| Edit   | `docx_set_run_text`      | Sets the text of one ordinary run and keeps its formatting.                                                                                                       |
+| Edit   | `docx_suggest_run_text`  | Proposes new text for runs as tracked changes (with an optional `author`), which the user accepts or rejects in Word.                                             |
+| Edit   | `docx_fill_form_fields`  | Fills form fields by id: text, a checkbox, a choice or a `YYYY-MM-DD` date. If any value is refused nothing is written, unless `partial` is set.                  |
+| Edit   | `docx_accept_revisions`  | Accepts every tracked change, or only those by `author`, in the body, headers, footers, notes and text boxes; returns how many were accepted and how many remain. |
+| Edit   | `docx_set_track_changes` | Turns Track Changes on or off. The tools that write directly refuse a document recording changes.                                                                 |
 
 Every tool takes a `filePath` under the root; edit tools also take an optional `outputPath`. The tools, their schemas and their bounds are `docxTools` in `ooxml-core/automation`, shared with the Office suite's assistant and any host backend, and their schemas are versioned (see [MCP tools](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md) and the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md#mcp-schema-versioning)).
 

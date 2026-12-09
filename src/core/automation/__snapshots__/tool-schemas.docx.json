@@ -1,5 +1,25 @@
 [
 	{
+		"name": "docx_accept_revisions",
+		"kind": "edit",
+		"version": 1,
+		"extensions": [
+			".docx"
+		],
+		"inputSchema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {
+				"author": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 255
+				}
+			},
+			"additionalProperties": false
+		}
+	},
+	{
 		"name": "docx_create",
 		"kind": "create",
 		"version": 1,
@@ -125,6 +145,27 @@
 				"paragraphId",
 				"runIndex",
 				"text"
+			],
+			"additionalProperties": false
+		}
+	},
+	{
+		"name": "docx_set_track_changes",
+		"kind": "edit",
+		"version": 1,
+		"extensions": [
+			".docx"
+		],
+		"inputSchema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {
+				"enabled": {
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"enabled"
 			],
 			"additionalProperties": false
 		}
