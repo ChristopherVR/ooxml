@@ -174,7 +174,7 @@ it('spaces a line its Symbol bullet raises from the text, adding only the overfl
 	};
 	const result = layoutParagraph(
 		paragraph([marker, { text: 'item', fontSizePt: 9 }], {
-			lineSpacingTwips: 288,
+			lineSpacingTwips: signedTwips(288),
 			lineSpacingRule: 'auto',
 		}),
 		300,
