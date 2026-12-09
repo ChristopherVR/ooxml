@@ -18,7 +18,7 @@ const AUTHORS = [
 	{ id: 'max', name: 'Max Schmidt' },
 	{ id: 'jordan', name: 'Jordan Lee' },
 ];
-const QUERIES = {
+export const SEARCH_QUERIES = {
 	broad: '  DEPLOYMENT  ',
 	narrow: 'deployment amber',
 	author: 'jordan lee',
@@ -54,9 +54,9 @@ class EmptyBroadcastChannel {
 	postMessage(_message) {}
 }
 
-function openClient(createTeamsClient, data) {
+function openClient(createTeamsClient, data, workspaceId = WORKSPACE) {
 	return createTeamsClient({
-		workspaceId: WORKSPACE,
+		workspaceId,
 		user: { id: 'benchmark-reader', name: 'Benchmark Reader' },
 		BroadcastChannel: EmptyBroadcastChannel,
 		storage: {
@@ -122,9 +122,9 @@ export function verifySearchResults(state, query, expected) {
 	return { results: actual.length, sha256: sha256(JSON.stringify(actual)) };
 }
 
-async function seed({ createTeamsClient, createChatStore }, messages) {
+async function seed({ createTeamsClient, createChatStore }, workspaceId, messages) {
 	const data = new Map();
-	const client = openClient(createTeamsClient, data);
+	const client = openClient(createTeamsClient, data, workspaceId);
 	const { session, chat } = client.workspace;
 	const stores = new Map(
 		AUTHORS.map((author) => [author.id, createChatStore(session.doc, author)]),
@@ -145,6 +145,7 @@ async function seed({ createTeamsClient, createChatStore }, messages) {
 		});
 		// The client finalizes first-sync setup on a later turn; let it persist its normal schema.
 		await setImmediate();
+		client.select(messages[0].channelId);
 		client.flushStorage();
 	} finally {
 		for (const store of stores.values()) store.destroy();
@@ -171,12 +172,33 @@ function search(client, query) {
 	});
 }
 
-export async function benchmarkTeamsSearch(engine, { rows, runs }) {
+export async function createTeamsSearchFixture(engine, rows, workspaceId = WORKSPACE) {
 	const messages = searchWorkload(rows);
-	const expected = expectedSearchResults(messages);
-	const data = await seed(engine, messages);
+	return {
+		data: await seed(engine, workspaceId, messages),
+		initial: {
+			channelName: messages[0].channelName,
+			message: messages.findLast(({ channelId, deleted }) => channelId === 'bench-0' && !deleted)
+				?.text,
+		},
+		expected: expectedSearchResults(messages),
+		info: {
+			channels: topics.length,
+			archivedChannels: 1,
+			messages: messages.length,
+			deletedMessages: messages.filter(({ deleted }) => deleted).length,
+			authors: AUTHORS.length,
+			semanticSha256: sha256(JSON.stringify(messages)),
+		},
+	};
+}
+
+export async function benchmarkTeamsSearch(engine, { rows, runs }) {
+	const { data, expected, info } = await createTeamsSearchFixture(engine, rows);
 	const outputs = {};
-	const measurements = Object.fromEntries(['restore', ...Object.keys(QUERIES)].map((k) => [k, []]));
+	const measurements = Object.fromEntries(
+		['restore', ...Object.keys(SEARCH_QUERIES)].map((k) => [k, []]),
+	);
 	for (let run = 0; run <= runs; run++) {
 		const measure = (name, operation) =>
 			time(operation, run === 0 ? undefined : measurements[name]);
@@ -188,7 +210,7 @@ export async function benchmarkTeamsSearch(engine, { rows, runs }) {
 				topics.length - 1,
 				'the public channel history was not restored',
 			);
-			for (const [name, query] of Object.entries(QUERIES)) {
+			for (const [name, query] of Object.entries(SEARCH_QUERIES)) {
 				const state = await measure(name, () => search(client, query));
 				outputs[name] = verifySearchResults(state, query, expected[name]);
 			}
@@ -206,14 +228,7 @@ export async function benchmarkTeamsSearch(engine, { rows, runs }) {
 	return {
 		runs,
 		warmups: 1,
-		fixture: {
-			channels: topics.length,
-			archivedChannels: 1,
-			messages: messages.length,
-			deletedMessages: messages.filter(({ deleted }) => deleted).length,
-			authors: AUTHORS.length,
-			semanticSha256: sha256(JSON.stringify(messages)),
-		},
+		fixture: info,
 		outputs,
 		timing: summarizeTimings(measurements),
 	};

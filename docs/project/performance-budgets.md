@@ -288,6 +288,25 @@ The report includes wall and CPU timing ranges and stable content fingerprints. 
 `--rows 8 --runs 1` for a smoke test, or alternate five or more paired samples on clean
 builds with matching fixture and result fingerprints. There is no timing gate.
 
+### Teams in the browser: search and open a message
+
+Build both packages with `bun run build` and `bun run --cwd src/ui build`, then run
+`node scripts/perf/bench-teams-browser.mjs` with Playwright Chromium installed.
+The built suite restores the headless search benchmark's 7,200-message workspace
+in a fresh browser context. It searches for a topic, narrows it, searches by author,
+checks a miss, and clears the results. It then follows a result to another channel.
+
+Each sample checks the rendered author, channel and snippet of every result in
+order. The final navigation must open the expected thread and focus its highlighted
+message. Timings stop after the expected history, result or message is visible and
+two animation-frame callbacks have run; clearing stops when the results are gone.
+The report separates the first sample from five further samples and fingerprints
+the workload, visible results and built suite entry. It includes browser automation
+overhead, not physical display paint or network sync. Build and launch time,
+fixture setup and result verification are outside the timings. Use
+`--rows 8 --runs 1` for a smoke test. Compare matching fingerprints on the same
+runtime and computer. There is no timing gate.
+
 ### Shared XML read, edit and write
 
 From a clean checkout, run `bun run build` and then `node scripts/perf/bench-xml.mjs`.
