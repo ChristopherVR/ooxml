@@ -212,6 +212,23 @@ describe('STYLEREF styles', () => {
 		expect(source.results(0, parseStyleReference('STYLEREF 1 \\s')!, target)).toEqual(['2.01']);
 	});
 
+	it('keeps the ideographic space that ends a number with \\n, as Word does', async () => {
+		// 3095: Word's header shows `附录\u00a0A\u3000`; every save of an edit dropped the space.
+		const w = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+		const model = await load({
+			body: paragraph(
+				'',
+				undefined,
+				'<w:pPr><w:pStyle w:val="Heading1"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>Data</w:t></w:r>',
+			),
+			numbering: `<w:numbering xmlns:w="${w}"><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="upperLetter"/><w:lvlText w:val="附录\u00a0%1\u3000"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`,
+		});
+		const target = styleTarget(model, '1')!;
+		expect(styleRefSource(model).results(0, parseStyleReference('STYLEREF 1 \\n')!, target)).toEqual([
+			'附录\u00a0A\u3000',
+		]);
+	});
+
 	it('keeps the result of a field with \\t when words stand between the levels of its number', async () => {
 		const w = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 		const model = await load({
