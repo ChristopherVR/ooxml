@@ -8,6 +8,7 @@ import {
 	type FontBoxMeasure,
 	powerPointBaseline,
 	powerPointDescent,
+	referenceBox,
 	resolveParagraphBaselineShift,
 } from './paragraph-baseline';
 import { typoLineGapEm } from './font-line-gap';
@@ -321,5 +322,19 @@ describe('fontSizePx', () => {
 		expect(fontSizePx('0'.repeat(50000))).toBeNaN();
 		expect(fontSizePx(`${'0'.repeat(50000)}px`)).toBe(0);
 		expect(performance.now() - started).toBeLessThan(200);
+	});
+});
+
+describe('referenceBox for an Office cloud font the browser lacks', () => {
+	it('lays Roboto out on its Windows metrics, as PowerPoint does', () => {
+		// PowerPoint on Windows, like Word, reads winAscent and winDescent (1946 + 512 of 2048)
+		// for a font without USE_TYPO_METRICS, not the hhea 1900 + 500 a browser reads.
+		const stand = { ascent: 905, descent: 212, provisional: true };
+		const box = referenceBox(stand, 'Roboto');
+		expect(box?.ascent).toBeCloseTo((1946 / 2048) * 1000, 1);
+		expect(box?.descent).toBeCloseTo((512 / 2048) * 1000, 1);
+		// An installed Roboto keeps the box the browser measured.
+		const own = { ascent: 928, descent: 244 };
+		expect(referenceBox(own, 'Roboto')).toBe(own);
 	});
 });

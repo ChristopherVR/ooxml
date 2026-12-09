@@ -19,16 +19,19 @@ export function cssFontStack(family: string | undefined, fallback?: FontFallback
 }
 
 /**
+ * The Office table's metrics (em) for `family` itself, without its alternate or Word's default
+ * face.
+ */
+export function wordOwnVerticalMetrics(family: string | undefined): VerticalMetrics | undefined {
+	return wordOfficeVerticalMetrics(family?.trim() || DEFAULT_FONT_FAMILY);
+}
+
+/**
  * The vertical metrics (em) Word lays a line of `family` out on: those of the Office font itself
  * or of its font table alternate (Marianne's Calibri), or of the face Word draws a font it neither
  * has nor knows with (Calibri or Cambria). `undefined` for a font outside the Windows and Office
  * table, whose own metrics are all there is.
  */
-/** The Office table's metrics (em) for `family` itself, without its alternate or Word's default face. */
-export function wordOwnVerticalMetrics(family: string | undefined): VerticalMetrics | undefined {
-	return wordOfficeVerticalMetrics(family?.trim() || DEFAULT_FONT_FAMILY);
-}
-
 export function wordFaceVerticalMetrics(
 	family: string | undefined,
 	fallback?: FontFallback,

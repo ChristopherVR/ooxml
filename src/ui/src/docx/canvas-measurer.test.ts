@@ -213,7 +213,8 @@ describe('where the line gap goes (#382)', () => {
 
 	it('keeps the line of a font the browser has, whatever its alternate or Word default (52, 3270)', () => {
 		// Word draws Roboto Light (font table alternate Times New Roman) and Source Sans Pro (a font
-		// it is taken not to know, so Calibri's table) with the fonts themselves: their own lines.
+		// it is taken not to know, so Calibri's table) with the fonts themselves: their own lines,
+		// on Roboto's Windows metrics (1946 + 512) where the browser reads hhea (1900 + 500).
 		// Listed first: the mock measures the first face of the CSS stack it knows.
 		mockBrowser({
 			'Roboto Light': { ascent: 1900, descent: 500, line: 2400 },
@@ -222,8 +223,12 @@ describe('where the line gap goes (#382)', () => {
 		});
 		const measurer = createCanvasMeasurer();
 		const roboto = { family: 'Roboto Light', sizePx, fallback: { alternate: 'Times New Roman' } };
-		expect(measurer.lineHeightOf(roboto)).toBeCloseTo((sizePx * 2400) / 2048, 2);
-		const source = { family: 'Source Sans Pro', sizePx, fallback: { familyClass: 'swiss' as const } };
+		expect(measurer.lineHeightOf(roboto)).toBeCloseTo((sizePx * 2458) / 2048, 2);
+		const source = {
+			family: 'Source Sans Pro',
+			sizePx,
+			fallback: { familyClass: 'swiss' as const },
+		};
 		expect(measurer.lineHeightOf(source)).toBeCloseTo((sizePx * 2574) / 2048, 2);
 	});
 
