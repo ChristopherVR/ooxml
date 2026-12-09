@@ -234,6 +234,39 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		}
 	});
 
+	it('splices beside comment range edges written between blocks, as a full save does', async () => {
+		// Word ends a comment on a whole table after the table (17, 81, 83): those edges sent every
+		// save down the full path, which reserialised all of document.xml.
+		const table = DOCUMENT.slice(DOCUMENT.indexOf('<w:tbl>'), DOCUMENT.indexOf('</w:tbl>') + 8);
+		const ranged = DOCUMENT.replace(
+			table,
+			`<w:commentRangeStart w:id="1"/>${table}<w:commentRangeEnd w:id="1"/>${paragraph(`<w:r><w:commentReference w:id="1"/></w:r>${run('After the table')}`)}`,
+		)
+			.replace('<w:commentRangeStart w:id="1"/>' + run('Comment starts here'), run('Comment starts here'))
+			.replace(`${run('Comment ends')}<w:commentRangeEnd w:id="1"/><w:r><w:commentReference w:id="1"/></w:r>`, run('Comment ends'));
+		const edits = {
+			last: EDITS['types into the last paragraph']!,
+			reference: typeInto('After the table'),
+			cell: EDITS['types into a table cell']!,
+			uncomment: (model: DocumentModel) => ({
+				...model,
+				blocks: model.blocks.map((block) =>
+					block.type === 'paragraph'
+						? { ...block, runs: block.runs.map(({ commentIds: _ids, ...rest }) => rest) }
+						: block,
+				),
+			}),
+		};
+		for (const [name, edit] of Object.entries(edits)) {
+			const before = bodySplicing.spliced;
+			const { spliced, full } = await bothWays(await fixture(ranged), [edit]);
+			if (name !== 'uncomment') expect(bodySplicing.spliced, name).toBe(before + 1);
+			expect(canonical(spliced['word/document.xml']!), name).toBe(
+				canonical(full['word/document.xml']!),
+			);
+		}
+	});
+
 	it('takes the full path for an edit inside a block content control', async () => {
 		const withControl = DOCUMENT.replace(
 			'<w:proofErr w:type="spellStart"/>',
