@@ -247,6 +247,29 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		}
 	});
 
+	it('saves text typed just before a drawing that has no media part', async () => {
+		// 77, 84, 86, 2079, 3338, 4138: a shape or text box run was matched to its source by position,
+		// so text typed before it gave it the wrong source and the save was refused.
+		for (const typed of ['ZZ', 'ZZ YY']) {
+			const edit: Edit = (model) => {
+				const index = findBlock(model, 'With a picture');
+				const block = paragraphAt(model, index);
+				const at = block.runs.findIndex((each) => each.image);
+				const runs = [
+					...block.runs.slice(0, at),
+					...typed.split(' ').map((text) => ({ text })),
+					...block.runs.slice(at),
+				];
+				return withBlock(model, index, { ...block, runs });
+			};
+			const { spliced, full } = await bothWays(await fixture(), [edit]);
+			for (const xml of [spliced['word/document.xml']!, full['word/document.xml']!]) {
+				expect(xml).toContain('<wp:docPr id="7" name="Picture 7"/>');
+				expect(xml).toContain('>ZZ<');
+			}
+		}
+	});
+
 	it('takes the full path for an edit inside a block content control', async () => {
 		const withControl = DOCUMENT.replace(
 			'<w:proofErr w:type="spellStart"/>',
