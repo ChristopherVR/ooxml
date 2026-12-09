@@ -136,7 +136,9 @@ function contourRange(contour: NonNullable<Exclusion['contour']>, top: number, b
 	const { vertices } = contour;
 	let a = vertices.at(-1)!;
 	for (const b of vertices) {
-		if (b.y >= top && b.y <= bottom) include(b.x);
+		// A contour that ends at the band's top leaves the line free: a line can start right at a
+		// contour's bottom (R-polygone-pas).
+		if (b.y > top && b.y <= bottom) include(b.x);
 		const low = Math.min(a.y, b.y);
 		const high = Math.max(a.y, b.y);
 		for (const edge of [top, bottom])
@@ -144,6 +146,30 @@ function contourRange(contour: NonNullable<Exclusion['contour']>, top: number, b
 		a = b;
 	}
 	return min <= max ? { start: min - contour.left, end: max + contour.right } : undefined;
+}
+
+/**
+ * How far a line blocked by a wrap contour moves down. Word 16 retries it a step lower each time,
+ * a step being the single line height of its text, until the contour leaves it room:
+ * the line lands on the first step at or below the contour's bottom, which can be past the
+ * picture's box (R-polygone-pas: unedited tight polygons ending at 2000 to 21438 of 21600, at
+ * 11 and 22 pt). A square wrap moves it straight to the bottom of the box instead.
+ */
+function contourStepGap(
+	contour: NonNullable<Exclusion['contour']>,
+	top: number,
+	heightPx: number,
+	stepPx: number,
+	blocks: (band: { start: number; end: number }) => boolean,
+): number {
+	const bottom = Math.max(...contour.vertices.map((point) => point.y));
+	let gap = stepPx;
+	while (top + gap < bottom - 1e-6) {
+		const band = contourRange(contour, top + gap, top + gap + heightPx);
+		if (!band || !blocks(band)) break;
+		gap += stepPx;
+	}
+	return gap;
 }
 
 function sameContour(a: Exclusion['contour'], b: Exclusion['contour']): boolean {
@@ -424,7 +450,7 @@ export function lineBoxesFor(
 	track?: { topPx: number; bottomPx: number; emptyMarkHeightPx?: number },
 	paragraphSpacing?: { id: string; beforePx: number },
 ): LineBoxFn {
-	return (yPx, heightPx, firstLine) => {
+	return (yPx, heightPx, firstLine, stepPx) => {
 		const top = topPx + yPx;
 		// A line that runs past the bottom margin is not placed on this page: it is laid out again
 		// where it lands. Wrapping it around this page's objects would change how many lines the
@@ -479,10 +505,16 @@ export function lineBoxesFor(
 					!exclusion.fromTextFrame &&
 					!exclusion.fromTable;
 				const gap =
-					exclusion.yPx +
-					exclusion.heightPx -
-					top +
-					(preserveBefore ? paragraphSpacing.beforePx : 0);
+					exclusion.contour && !exclusion.topAndBottom && stepPx
+						? contourStepGap(exclusion.contour, top, heightPx, stepPx, (band) => {
+								const sideLeft = Math.max(0, band.start - columnLeftPx);
+								const sideRight = Math.max(0, columnWidthPx - (band.end - columnLeftPx));
+								return Math.max(sideLeft, sideRight) + 1e-6 < minSide;
+							})
+						: exclusion.yPx +
+							exclusion.heightPx -
+							top +
+							(preserveBefore ? paragraphSpacing.beforePx : 0);
 				if (gap > gapBeforePx) {
 					gapBeforePx = gap;
 					ownBottomClampedWrap =
