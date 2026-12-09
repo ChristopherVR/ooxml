@@ -230,9 +230,17 @@ export function evaluateVisioFormula(
 			arity(0);
 			return formulaFailure('na', 'Unavailable ShapeSheet value');
 		}
-		if (name === 'ISERROR' || name === 'IFERROR' || name === 'ISERR' || name === 'ISERRNA') {
+		if (
+			name === 'ISERROR' ||
+			name === 'IFERROR' ||
+			name === 'ISERR' ||
+			name === 'ISERRNA' ||
+			name === 'ISERRVALUE'
+		) {
 			const fallback = name === 'IFERROR';
 			arity(fallback ? 2 : 1);
+			if (name === 'ISERRVALUE' && node.args[0]?.kind !== 'reference')
+				return formulaFailure('unsupported', 'ISERRVALUE requires a direct cell reference');
 			try {
 				const result = arg(0);
 				return fallback ? result : { value: 0, unit: 'scalar' };
@@ -241,10 +249,20 @@ export function evaluateVisioFormula(
 				// input. The guards must not turn those uncertain calculations into valid values.
 				if (
 					!(error instanceof VisioFormulaError) ||
-					(error.code !== 'value' && error.code !== 'na' && error.code !== 'saved-cell-error')
+					(error.code !== 'value' &&
+						error.code !== 'na' &&
+						error.code !== 'saved-cell-error' &&
+						error.code !== 'saved-value-error')
 				)
 					throw error;
 				if (fallback) return arg(1);
+				if (name === 'ISERRVALUE') {
+					// The evaluator's generic value failure also covers divide-by-zero and
+					// invalid numeric caches. Only a proven value error may produce TRUE.
+					if (error.code === 'value')
+						return formulaFailure('unsupported', 'ISERRVALUE requires a known cell error type');
+					return { value: error.code === 'saved-value-error' ? 1 : 0, unit: 'scalar' };
+				}
 				const unavailable = error.code === 'na';
 				const match = name === 'ISERROR' || (name === 'ISERRNA' ? unavailable : !unavailable);
 				return { value: match ? 1 : 0, unit: 'scalar' };

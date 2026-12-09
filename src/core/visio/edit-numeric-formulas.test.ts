@@ -97,6 +97,41 @@ describe('numeric formula cache transactions', () => {
 		);
 	});
 
+	it('refreshes caches guarded by a saved value error while rejecting other error kinds', async () => {
+		// Microsoft documents 5 + "House" as a value error, not a division or unavailable error.
+		const errors = [
+			'<Row N="WrongType"><Cell N="Value" V="12" F="5+&quot;House&quot;" E="#VALUE!"/></Row>',
+			'<Row N="Division"><Cell N="Value" V="13" F="1/0" E="#DIV/0!"/></Row>',
+			'<Row N="Unavailable"><Cell N="Value" V="14" F="NA()" E="#N/A"/></Row>',
+		];
+		const formulas = [
+			['IF(ISERRVALUE(User.WrongType),Width/1in,99)', 3, 6],
+			['IF(ISERRVALUE(User.Division),99,Height/1in)', 4, 2],
+			['IF(ISERRVALUE(User.Unavailable),99,Width/1in)', 3, 6],
+		] as const;
+		const original = await source(
+			'',
+			errors.join('') +
+				formulas.map(([formula, before], i) => user('ValueGuard' + i, before, formula)).join(''),
+		);
+		const result = await editVsdx(original, [resize]);
+		expect(result.changedParts).toEqual(['visio/pages/page1.xml']);
+		expect(result.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+		const saved = await caches(result.bytes);
+		const page = await saved.zip.file('visio/pages/page1.xml')!.async('string');
+		for (const error of errors) expect(page).toContain(error);
+		for (const [formula, , after] of formulas)
+			expect(saved.formulas.get(formula)).toBe(String(after));
+		const reopenedDrawing = await parseVsdx(result.bytes);
+		const edited = reopenedDrawing.pages[0]!.shapes[0]!;
+		expect([edited.width, edited.height]).toEqual([6, 2]);
+		const restored = await caches(
+			(await editVsdx(result.bytes, [{ ...resize, width: 3, height: 4 }])).bytes,
+		);
+		for (const [formula, before] of formulas)
+			expect(restored.formulas.get(formula)).toBe(String(before));
+	});
+
 	it('still refuses unguarded, unrecognized or affected saved cell errors', async () => {
 		const invalid = [
 			'<Row N="Bad"><Cell N="Value" V="12" F="NA()" E="#N/A"/></Row>' +

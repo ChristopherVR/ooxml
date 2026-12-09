@@ -84,7 +84,11 @@ export function createVisioCellEvaluator(
 				savedCellErrors.has(savedError)
 			)
 				throw new VisioFormulaError(
-					savedError === '#N/A' ? 'na' : 'saved-cell-error',
+					savedError === '#N/A'
+						? 'na'
+						: savedError === '#VALUE!'
+							? 'saved-value-error'
+							: 'saved-cell-error',
 					'Saved ShapeSheet cell error',
 				);
 			fail('EDIT_FORMULA_ERROR', 'Affected ShapeSheet cell has an error cache.');

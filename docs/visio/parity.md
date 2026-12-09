@@ -1603,6 +1603,9 @@ documentation and is not yet checked against Visio.
 
 `ISERR` distinguishes a known error from an unavailable value, and `ISERRNA` matches only
 unavailability. `NA()` supplies that result; `ISERROR` and `IFERROR` can also handle it.
+[`ISERRVALUE`](https://learn.microsoft.com/en-us/office/client-developer/visio/iserrvalue-function)
+matches only an exact saved `#VALUE!` on a direct cell reference. It does not match saved
+division or unavailable errors, and it leaves unclassified evaluator errors unsupported.
 During a geometry edit a guard can read a recognized [VSDX cell error][Cell_Type] from
 an unchanged, provable dependency. Resizing a shape recomputes the guarded numeric value
 but does not rewrite the error cell. A self-authored VSDX verifies the resize and save/reopen

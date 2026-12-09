@@ -37,6 +37,42 @@ describe('bounded numeric ShapeSheet extension', () => {
 		);
 	});
 
+	it('recognizes only proven value errors at direct cell references', () => {
+		const read = (reference: { cell: string }): VisioFormulaValue => {
+			const code = new Map([
+				['WrongType', 'saved-value-error'],
+				['Divided', 'saved-cell-error'],
+				['Unavailable', 'na'],
+				['Uncertain', 'value'],
+			]).get(reference.cell);
+			if (code) throw new VisioFormulaError(code, reference.cell);
+			return resolve(reference);
+		};
+		for (const [source, value] of [
+			['ISERRVALUE(WrongType)', 1],
+			['ISERRVALUE(Divided)', 0],
+			['ISERRVALUE(Unavailable)', 0],
+			['ISERRVALUE(Width)', 0],
+			['ISERR(WrongType)', 1],
+			['IFERROR(WrongType,7)', 7],
+		] as const)
+			expect(evaluateVisioFormula(source, read)).toEqual({ value, unit: 'scalar' });
+		for (const [source, code] of [
+			['ISERRVALUE(1/0)', 'unsupported'],
+			['ISERRVALUE(Uncertain)', 'unsupported'],
+			['ISERRVALUE(Missing)', 'reference'],
+			['ISERRVALUE()', 'arity'],
+		] as const)
+			expect(() => evaluateVisioFormula(source, read)).toThrow(expect.objectContaining({ code }));
+		const analysis = analyzeVisioFormula('IF(ISERRVALUE(User.WrongType),Height,Width)');
+		expect(analysis.unsupportedFunctions).toEqual([]);
+		expect(analysis.references.map((ref) => ref.cell).sort()).toEqual([
+			'Height',
+			'User.WrongType',
+			'Width',
+		]);
+	});
+
 	it('evaluates logical expressions and retains dependencies from all branches', () => {
 		for (const [source, expected] of [
 			['AND(1,2,-1)', 1],

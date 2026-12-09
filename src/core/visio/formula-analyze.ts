@@ -30,6 +30,7 @@ export const supported = new Set([
 	'IFERROR',
 	'ISERR',
 	'ISERRNA',
+	'ISERRVALUE',
 	'NA',
 	'INDIRECT',
 	'EVALCELL',
