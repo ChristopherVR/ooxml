@@ -510,6 +510,21 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		expect(canonical(spliced['word/document.xml']!)).toBe(canonical(full['word/document.xml']!));
 	});
 
+	it('keeps the bytes of the untouched runs of the paragraph typed into', async () => {
+		// 78, 107: a picture's `o:gfxdata="...&#xA;..."` beside the typed run came back as `&#10;`.
+		const kept = `<w:r><w:rPr><w:b /><w:color w:val='FF0000' /></w:rPr><w:t xml:space='preserve'>Kept </w:t></w:r><w:r><w:pict xmlns:v='urn:schemas-microsoft-com:vml'><v:line from='0,0' to='1&#xA;,1' /></w:pict></w:r>`;
+		const odd = DOCUMENT.replace(
+			paragraph(run('Last paragraph')),
+			paragraph(`${kept}${run('Last paragraph')}`),
+		);
+		const { spliced, full } = await bothWays(await fixture(odd), [
+			EDITS['types into the last paragraph']!,
+		]);
+		expect(canonical(spliced['word/document.xml']!)).toBe(canonical(full['word/document.xml']!));
+		expect(spliced['word/document.xml']).toContain('Last paragraphX');
+		expect(spliced['word/document.xml']).toContain(kept);
+	});
+
 	it('takes the full path when an edit changes the block control itself', async () => {
 		const withControl = DOCUMENT.replace(
 			'<w:proofErr w:type="spellStart"/>',

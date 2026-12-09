@@ -107,3 +107,21 @@ export function keepUntouchedMarkup(source: string, written: string): string {
 		? merged
 		: written;
 }
+
+/**
+ * `keepUntouchedMarkup` for one element of a part: `source` and `written` are the element's markup
+ * in a part that `before` and `after` complete (the root and body start and end tags), which
+ * gives both the same namespace declarations. Returns the merged element markup.
+ */
+export function keepUntouchedElement(
+	source: string,
+	written: string,
+	before: string,
+	after: string,
+): string {
+	if (source === written) return written;
+	const merged = keepUntouchedMarkup(before + source + after, before + written + after);
+	return merged.startsWith(before) && merged.endsWith(after)
+		? merged.slice(before.length, merged.length - after.length)
+		: written;
+}

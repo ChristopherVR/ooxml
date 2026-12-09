@@ -22,6 +22,7 @@
 import { deepEqual } from './deep-equal';
 import { equivalentBlocks } from './equivalent-blocks';
 import { pageColorChanged } from './page-background';
+import { keepUntouchedElement } from './save-part-splice';
 import { flatBlocks } from './parse-content-control';
 import { commentContinuations, continuationKey } from './comment-spans';
 import type { Block, DocumentModel, HeaderFooterContent, HeaderFooterSlots } from './model';
@@ -349,7 +350,15 @@ export function spliceBody(
 				const begin = written.indexOf(piece.open, open);
 				const end = begin < 0 ? -1 : written.indexOf(piece.close, begin);
 				if (end < 0 || end > close) return undefined;
-				xml += source.slice(inner, piece.start) + written.slice(begin + piece.open.length, end);
+				// Inside a changed block too, what the writer left as it was keeps its bytes (a
+				// picture's `&#xA;` beside the typed run).
+				const block = keepUntouchedElement(
+					source.slice(piece.start, piece.end),
+					written.slice(begin + piece.open.length, end),
+					source.slice(0, index.innerStart),
+					source.slice(index.innerEnd),
+				);
+				xml += source.slice(inner, piece.start) + block;
 				inner = piece.end;
 			}
 			xml += source.slice(inner, stretch.end);
