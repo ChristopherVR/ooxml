@@ -140,13 +140,28 @@ export function stackFloatingCell(
 		const spaceBeforePx = spacesBefore[index]!;
 		y += spaceBeforePx;
 		const top = y;
+		// Only this paragraph's own pictures give its space before back below them.
+		const ownExclusions = new Set<Exclusion>();
 		const wrapped = () =>
 			layoutParagraph(
 				paragraph,
 				widthPx,
 				measurer,
 				note,
-				lineBoxesFor(exclusions, top, 0, widthPx),
+				ownExclusions.size
+					? lineBoxesFor(
+							exclusions.map((item) => {
+								if (!item.keepsSpaceBefore || ownExclusions.has(item)) return item;
+								const { keepsSpaceBefore: _other, ...rest } = item;
+								return rest;
+							}),
+							top,
+							0,
+							widthPx,
+							undefined,
+							{ id: paragraph.id, beforePx: spaceBeforePx },
+						)
+					: lineBoxesFor(exclusions, top, 0, widthPx),
 				start(paragraph),
 			);
 		if (overlaps(exclusions, top, layout.contentHeightPx)) layout = wrapped();
@@ -171,7 +186,13 @@ export function stackFloatingCell(
 			});
 			if (!wrapsText(float)) continue;
 			wraps = true;
-			exclusions.push(floatExclusion({ ...float, ...placed }));
+			// Placed from the paragraph's top, before its space before (`placeInCell`).
+			const exclusion: Exclusion = {
+				...floatExclusion({ ...float, ...placed }, paragraph.id),
+				keepsSpaceBefore: true,
+			};
+			ownExclusions.add(exclusion);
+			exclusions.push(exclusion);
 			bottom = Math.max(bottom, placed.yPx + placed.heightPx);
 		}
 		if (wraps && overlaps(exclusions, top, layout.contentHeightPx)) layout = wrapped();

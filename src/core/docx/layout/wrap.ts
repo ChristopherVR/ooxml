@@ -33,6 +33,11 @@ export interface Exclusion {
 	minSideWidthPx?: number;
 	/** True when this exclusion comes from a floating table (`w:tblpPr`). */
 	fromTable?: true;
+	/**
+	 * A picture placed from the top of the paragraph it is anchored to, before that paragraph's
+	 * space before (in a table cell): a first line pushed below it keeps that space above it.
+	 */
+	keepsSpaceBefore?: true;
 	/** The floating table's block id, to tell a table placed again in this pass from its last place. */
 	tableId?: string;
 	/** A paragraph's last line fits above this table only with its spacing after (before mode 15). */
@@ -501,9 +506,12 @@ export function lineBoxesFor(
 				: Math.max(left, right) + 1e-6 < minSide;
 			if (exclusion.topAndBottom || tooNarrow) {
 				// A first line pushed below a floating table keeps the paragraph's space before
-				// above it (R-avant-sous-flottant: tblpY 0 and 100 twips, 10 and 20 pt before; M-143).
+				// above it (R-avant-sous-flottant: tblpY 0 and 100 twips, 10 and 20 pt before; M-143),
+				// as below its own picture in a cell (R-cote-etroit D, G4, T30: 6 pt).
 				const keptSpacePx =
-					exclusion.fromTable && yPx <= 1e-6 ? (paragraphSpacing?.beforePx ?? 0) : 0;
+					(exclusion.fromTable || exclusion.keepsSpaceBefore) && yPx <= 1e-6
+						? (paragraphSpacing?.beforePx ?? 0)
+						: 0;
 				// Word preserves the collapsed before-spacing below a preceding top-and-bottom
 				// picture when it displaces the first line (#817). Don't apply it again for a
 				// picture anchored in this paragraph, whether positioned now or on a prior pass.
