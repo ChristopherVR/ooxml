@@ -28,20 +28,38 @@ const key = (family: string) =>
 		.toLowerCase();
 
 // A LibreOffice fallback list saved as one Latin family name ("Univers;Arial"): Word does not fall
-// back to the second font, it looks the whole name up and finds only the fonts its own table
-// aliases by their first name; any other name is a font it neither has nor knows. Word 16
-// (R-police-pv): "Univers;Arial", "Tahoma;Arial", "Verdana;Arial", "Gill Sans;Arial" -> Cambria
-// (2454); "Helvetica;Arial", "Liberation Sans;Arial", "Arial;Univers" -> Arial; "CG Times;Times
-// New Roman" -> Times New Roman; "Lucida Grande;Arial" -> Segoe UI; "Futura;Arial" -> Century Gothic.
+// back to the second font, it looks the whole name up and honours only a first name its own alias
+// table knows; any other is a font it neither has nor knows, drawn with its default face. Word 16
+// (R-police-pv, R-police-pv-2, 51 names): "Univers;Arial", "Tahoma;Arial", "Calibri;Arial",
+// "Georgia;Arial", "Liberation Mono;Courier New", "Nimbus Roman No9 L;Times New Roman" -> Cambria
+// (2454); the first names below -> the faces listed ("Raleway;Times New Roman" -> Trebuchet MS).
 const ARIAL = ['Arial', 'Liberation Sans', 'Arimo'];
 const TIMES = ['Times New Roman', 'Liberation Serif', 'Tinos'];
+const COURIER = ['Courier New', 'Liberation Mono', 'Cousine'];
+const SEGOE = ['Segoe UI', 'Selawik'];
 const SEMICOLON_ALIASES: Record<string, readonly string[]> = {
 	arial: ARIAL,
+	arialmt: ARIAL,
+	'arial mt': ARIAL,
+	'arial (w1)': ARIAL,
+	arialnarrow: ARIAL,
 	helvetica: ARIAL,
+	geneva: ARIAL,
+	andalus: ARIAL,
 	'liberation sans': ARIAL,
+	'times new roman': TIMES,
+	'times-roman': TIMES,
 	'liberation serif': TIMES,
 	'cg times': TIMES,
-	'lucida grande': ['Segoe UI', 'Selawik'],
+	'courier new': COURIER,
+	courier: COURIER,
+	'calibri-bold': ['Calibri', 'Carlito'],
+	palatino: ['Palatino Linotype'],
+	raleway: ['Trebuchet MS'],
+	eurostile: ['Agency FB'],
+	'segoe ui': SEGOE,
+	'lucida grande': SEGOE,
+	'myriad pro cond': SEGOE,
 	futura: ['Century Gothic', 'URW Gothic'],
 };
 const LATIN_NAME = /^[\p{Script=Latin}\p{Script=Common}]+$/u;
