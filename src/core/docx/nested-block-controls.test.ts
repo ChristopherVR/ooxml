@@ -61,6 +61,15 @@ async function rechain(
 	return loaded.save();
 }
 
+/** A paragraph the edit adds, in the controls of `chain` (outermost first). */
+const added = (text: string, chain: ContentControl[]): Paragraph => ({
+	type: 'paragraph',
+	id: `added-${text}`,
+	runs: [{ text }],
+	contentControl: chain.at(-1)!,
+	outerContentControls: chain.slice(0, -1),
+});
+
 const chainsOf = async (bytes: Uint8Array) =>
 	((await loadDocx(bytes)).model.blocks as Paragraph[]).map((paragraph) =>
 		[...(paragraph.outerContentControls ?? []), paragraph.contentControl]
@@ -107,6 +116,31 @@ describe('new block controls among the ones a document has', () => {
 		);
 		expect(await shape(saved)).toBe('{Before}[Outer [Part {A}]{B}]');
 		expect(await chainsOf(saved)).toEqual(['', 'Outer>Part', 'Outer']);
+	});
+
+	it('writes a new paragraph in a new control at the start of an existing one', async () => {
+		const loaded = await loadDocx(
+			await docx(p('Before') + sdt('Section', 1, p('One')) + p('After')),
+		);
+		const blocks = loaded.model.blocks as Paragraph[];
+		const section = blocks[1]!.contentControl!;
+		blocks.splice(1, 0, added('New', [section, control('Condition', '20')]));
+		const saved = await loaded.save();
+		expect(await shape(saved)).toBe('{Before}[Section [Condition {New}]{One}]{After}');
+		expect(await chainsOf(saved)).toEqual(['', 'Section>Condition', 'Section', '']);
+	});
+
+	it('writes new paragraphs in the new control around an existing one', async () => {
+		const loaded = await loadDocx(await docx(p('Before') + sdt('Section', 1, p('One')) + p('B')));
+		const blocks = loaded.model.blocks as Paragraph[];
+		const outer = control('Outer', '20');
+		blocks[1]!.outerContentControls = [outer];
+		blocks[2]!.contentControl = outer;
+		blocks.splice(3, 0, added('Last', [outer]));
+		blocks.splice(1, 0, added('First', [outer]));
+		const saved = await loaded.save();
+		expect(await shape(saved)).toBe('{Before}[Outer {First}[Section {One}]{B}{Last}]');
+		expect(await chainsOf(saved)).toEqual(['', 'Outer', 'Outer>Section', 'Outer', 'Outer']);
 	});
 
 	it('writes a new control inside an existing one in a table cell', async () => {
