@@ -55,7 +55,8 @@ function deletedAround(map: StepMap, pos: number): boolean {
 /**
  * Moves anchors through the step maps of an edit by Word's rules (see the top of this file). A
  * block end (after a paragraph mark) takes in text typed at the end of its paragraph. Anchors of
- * a deleted range are left out.
+ * a deleted range are left out. The others keep the order they came in, so edges at one place
+ * stay in the order Word wrote them.
  */
 export function mapAnchors(
 	anchors: readonly PlacedAnchor[],
@@ -68,7 +69,8 @@ export function mapAnchors(
 		range[anchor.edge] ??= anchor;
 		ranges.set(anchor.name, range);
 	}
-	const result: PlacedAnchor[] = [];
+	const order = new Map<PlacedAnchor, number>(anchors.map((anchor, index) => [anchor, index]));
+	const result: { anchor: PlacedAnchor; index: number }[] = [];
 	for (const { start, end } of ranges.values()) {
 		let from = start?.pos;
 		let to = end?.pos;
@@ -85,10 +87,12 @@ export function mapAnchors(
 			if (to !== undefined) to = map.map(to, assoc(end));
 		}
 		if (deleted) continue;
-		if (start && from !== undefined) result.push({ ...start, pos: from });
-		if (end && to !== undefined) result.push({ ...end, pos: Math.max(to, from ?? to) });
+		if (start && from !== undefined)
+			result.push({ anchor: { ...start, pos: from }, index: order.get(start)! });
+		if (end && to !== undefined)
+			result.push({ anchor: { ...end, pos: Math.max(to, from ?? to) }, index: order.get(end)! });
 	}
-	return result;
+	return result.sort((a, b) => a.index - b.index).map(({ anchor }) => anchor);
 }
 
 /** The textblock position (`before`) and offset an anchor at `pos` belongs to in `doc`. */

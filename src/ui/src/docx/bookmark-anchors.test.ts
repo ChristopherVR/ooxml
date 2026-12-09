@@ -220,6 +220,18 @@ describe('bookmarks follow their text in the editor', () => {
 	});
 });
 
+describe('bookmark markers at one place', () => {
+	it('keep the order Word wrote them in when other text is edited (23-ompi)', async () => {
+		// Word ends "c" between "a" and "b", all after the last character.
+		const marked = `<w:p>${start(1, 'a')}${start(2, 'b')}${run('Heading ')}${start(3, 'c')}${run('text')}${end(1)}${end(3)}${end(2)}</w:p>`;
+		const editor = await open(`<w:p>${run('Hello')}</w:p>${marked}`);
+		editor.apply((tr) => tr.insertText('X', 6));
+		const bytes = await editor.loaded.save(docToModel(editor.state.doc, editor.loaded.model));
+		const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+		expect(xml).toContain(marked);
+	});
+});
+
 describe('the Bookmark commands on a selection', () => {
 	it('adds a bookmark around the selection and saves it there', async () => {
 		const editor = await open(`<w:p>${run('Hello world here')}</w:p>`);
