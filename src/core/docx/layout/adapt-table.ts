@@ -207,11 +207,6 @@ function rowLayout(
 }
 
 /**
- * Converts a model table for pagination: grid positions and widths (merged cells span grid
- * columns), cell margins, resolved borders and shading (table style, table and cell layers), and
- * vertical merges drawn as one cell by hiding the borders between the merged cells.
- */
-/**
  * Word starts a vertical merge at a `continue` cell with no merged cell above it: M-114's header
  * table has only `continue` cells, and Word shows and sizes its first row's text, while the
  * content of a real continuation is neither drawn nor sized (R-vmerge-suite, Word 16).
@@ -239,6 +234,11 @@ function startOrphanMerges(table: Table): Table {
 	return changed ? { ...table, rows } : table;
 }
 
+/**
+ * Converts a model table for pagination: grid positions and widths (merged cells span grid
+ * columns), cell margins, resolved borders and shading (table style, table and cell layers), and
+ * vertical merges drawn as one cell by hiding the borders between the merged cells.
+ */
 export function adaptTable(
 	table: Table,
 	model: DocumentModel,
