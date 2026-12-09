@@ -83,6 +83,13 @@ const bitArg = (value: Value | undefined): number => {
 	return n;
 };
 
+// Excel rejects shifts larger than 53 bits in either direction, even for a result of zero.
+const bitShiftAmount = (value: Value | undefined): number => {
+	const shift = int(value);
+	if (Math.abs(shift) > 53) fail(ERR.NUM);
+	return shift;
+};
+
 const bitwise = (a: number, b: number, op: (x: number, y: number) => number): number => {
 	const hi = op(Math.floor(a / 2 ** 24), Math.floor(b / 2 ** 24));
 	const lo = op(a % 2 ** 24, b % 2 ** 24);
@@ -104,11 +111,11 @@ export const ENGINEERING_FUNCTIONS: FunctionSpec[] = [
 		bitwise(bitArg(args[0]), bitArg(args[1]), (x, y) => x ^ y),
 	),
 	spec('BITLSHIFT', C, 'BITLSHIFT(number, shift_amount)', 'Shifts bits left.', 2, 2, (args) => {
-		const out = Math.floor(bitArg(args[0]) * Math.pow(2, int(args[1])));
+		const out = Math.floor(bitArg(args[0]) * Math.pow(2, bitShiftAmount(args[1])));
 		return out >= 2 ** 48 ? fail(ERR.NUM) : out;
 	}),
 	spec('BITRSHIFT', C, 'BITRSHIFT(number, shift_amount)', 'Shifts bits right.', 2, 2, (args) => {
-		const out = Math.floor(bitArg(args[0]) / Math.pow(2, int(args[1])));
+		const out = Math.floor(bitArg(args[0]) / Math.pow(2, bitShiftAmount(args[1])));
 		return out >= 2 ** 48 ? fail(ERR.NUM) : out;
 	}),
 	numeric(
