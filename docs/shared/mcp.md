@@ -76,7 +76,13 @@ is a visible diff. See [stability.md](../project/stability.md).
   `docx_list_fields` (each field's paragraph id, first run, instruction and shown result, in every
   story, at most 10,000, default 1,000), `docx_create`, `docx_set_run_text` (ordinary runs only),
   `docx_suggest_run_text` (the same edit as tracked changes), `docx_fill_form_fields`,
-  `docx_set_run_format` (bold, italic, underline, caps, small caps, highlight, shading, color, font
+  `docx_insert_field` (a `w:fldSimple` such as a MERGEFIELD, IF or DATE at a character offset of an
+  ordinary run, taking its formatting and its rich text content controls; fields whose result comes
+  from outside the document are refused: INCLUDETEXT, INCLUDEPICTURE, LINK, DDE and DDEAUTO, which
+  read a file, reach a network path or start a program when Word updates them, and DATABASE,
+  FILESIZE, TEMPLATE, USERNAME, USERINITIALS, USERADDRESS and INFO), `docx_remove_field` (the
+  innermost field holding a run, keeping its result as plain text unless `keepResult` is false;
+  fields that span paragraphs are not reached), `docx_set_run_format` (bold, italic, underline, caps, small caps, highlight, shading, color, font
   and size set or removed on a range of runs of one paragraph, field results included),
   `docx_insert_paragraph` (before or after a paragraph of the body or a table cell, with its
   neighbour's formatting as Word's Enter, or an existing style; returns the new id),
@@ -95,12 +101,13 @@ is a visible diff. See [stability.md](../project/stability.md).
   content controls show): `docx_list_custom_xml_parts`, `docx_set_custom_xml_part` (creates or
   replaces the part named by its root namespace, keeping its store id; well-formed UTF-8 up to
   1,000,000 characters, no DTD or entities) and `docx_remove_custom_xml_part` (refused while
-  controls are bound to it). `docx_find_text`, `docx_list_fields`, `docx_set_run_text` and
-  `docx_suggest_run_text` reach every story: the body, tables and nested tables, headers, footers,
-  footnotes, endnotes and text boxes, by the paragraph ids `docx_inspect` lists (a header's are
-  `wordheader1xml-p0`, a footnote's `fn2-p0`), and the two reads give a header or footer several
-  sections share once; the format, paragraph, split and wrap tools reach the body and its tables' cells. The wrap tool
-  refuses runs already in a control, a hyperlink or a field. Paragraph ids are positions: after an
+  controls are bound to it). `docx_find_text`, `docx_list_fields`, `docx_set_run_text`,
+  `docx_suggest_run_text` and the two field tools reach every story: the body, tables and nested
+  tables, headers, footers, footnotes, endnotes and text boxes, by the paragraph ids
+  `docx_inspect` lists (a header's are `wordheader1xml-p0`, a footnote's `fn2-p0`); the two reads
+  give a header or footer several sections share once, and the field tools edit every section's
+  copy of it alike; the format, paragraph, split and wrap tools reach the body and its tables'
+  cells. The wrap tool refuses runs already in a control, a hyperlink or a field. Paragraph ids are positions: after an
   insertion or a deletion, the ids that follow change.
 - Excel, reads first and every read bounded: `xlsx_inspect` (sheets and their sizes; start here),
   `xlsx_read_range` (at most 10,000 cells), `xlsx_read_filled_cells` (one sheet or all, at most

@@ -2,6 +2,7 @@ export * from './docx';
 export * from './docx-controls';
 export * from './docx-custom-xml';
 export * from './docx-find';
+export * from './docx-fields';
 export * from './docx-format';
 export * from './docx-forms';
 export * from './docx-paragraphs';

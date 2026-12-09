@@ -180,6 +180,50 @@
 		}
 	},
 	{
+		"name": "docx_insert_field",
+		"kind": "edit",
+		"version": 1,
+		"extensions": [
+			".docx"
+		],
+		"inputSchema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {
+				"paragraphId": {
+					"type": "string",
+					"minLength": 1
+				},
+				"runIndex": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 9007199254740991
+				},
+				"offset": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 9007199254740991
+				},
+				"instruction": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 4096
+				},
+				"result": {
+					"type": "string",
+					"maxLength": 1000000
+				}
+			},
+			"required": [
+				"paragraphId",
+				"runIndex",
+				"offset",
+				"instruction"
+			],
+			"additionalProperties": false
+		}
+	},
+	{
 		"name": "docx_insert_paragraph",
 		"kind": "edit",
 		"version": 1,
@@ -302,6 +346,37 @@
 					"maxLength": 64
 				}
 			},
+			"additionalProperties": false
+		}
+	},
+	{
+		"name": "docx_remove_field",
+		"kind": "edit",
+		"version": 1,
+		"extensions": [
+			".docx"
+		],
+		"inputSchema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {
+				"paragraphId": {
+					"type": "string",
+					"minLength": 1
+				},
+				"runIndex": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 9007199254740991
+				},
+				"keepResult": {
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"paragraphId",
+				"runIndex"
+			],
 			"additionalProperties": false
 		}
 	},

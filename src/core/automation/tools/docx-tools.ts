@@ -12,6 +12,7 @@ import {
 	setDocxCustomXmlPart,
 } from '../docx-custom-xml';
 import { findDocxText, listDocxFields } from '../docx-find';
+import { insertDocxField, removeDocxField } from '../docx-fields';
 import { setDocxRunFormat } from '../docx-format';
 import { fillDocxFormFields, listDocxFormFields } from '../docx-forms';
 import { deleteDocxParagraph, insertDocxParagraph, splitDocxRun } from '../docx-paragraphs';
@@ -33,8 +34,8 @@ const listItems = z
 	.max(1000);
 
 /**
- * Word tools: inspect, find, create, edit and format runs, paragraphs, controls, forms, custom XML,
- * accept tracked changes or turn Track Changes on and off, and save as PDF.
+ * Word tools: inspect, find, create, edit and format runs, paragraphs, controls, fields, forms,
+ * custom XML, accept tracked changes or turn Track Changes on and off, and save as PDF.
  */
 export const docxTools: readonly AutomationTool[] = [
 	readTool({
@@ -280,6 +281,30 @@ export const docxTools: readonly AutomationTool[] = [
 		extensions,
 		input: { enabled: z.boolean() },
 		run: (bytes, p) => setDocxTrackChanges(bytes, p.enabled),
+	}),
+	editTool({
+		name: 'docx_insert_field',
+		description:
+			'Insert a field (MERGEFIELD, IF, DATE...) as a w:fldSimple at a character offset of an ordinary text run, in any story (body, tables, headers, footers, notes, text boxes; every section copy of a shared header or footer): the run is split there and the field takes its formatting, its content controls included. A runIndex equal to the number of runs (offset 0) appends to the end of the paragraph, also an empty one. result is the text shown until Word updates the field (fields saving calculates, such as DATE or IF, show the calculated one); a MERGEFIELD shows «Name» by default. Fields whose result comes from outside the document are refused: INCLUDETEXT, INCLUDEPICTURE, LINK, DDE and DDEAUTO (updating them reads a file, reaches a network path or starts a program), DATABASE, FILESIZE, TEMPLATE, USERNAME, USERINITIALS, USERADDRESS and INFO. Runs in fields, hyperlinks, revisions or content controls other than unlocked rich text ones, images and equations are rejected.',
+		format,
+		extensions,
+		input: {
+			paragraphId: id,
+			runIndex: index,
+			offset: index,
+			instruction: z.string().min(1).max(4096),
+			result: longText.optional(),
+		},
+		run: (bytes, p) => insertDocxField(bytes, p),
+	}),
+	editTool({
+		name: 'docx_remove_field',
+		description:
+			"Remove the innermost field holding a run (a marker, its instruction or its result) of one paragraph, in any story. By default its result stays as plain text with its formatting, as Word's Unlink does; keepResult false deletes it too. Fields spanning paragraphs and fields in tracked changes are rejected.",
+		format,
+		extensions,
+		input: { paragraphId: id, runIndex: index, keepResult: z.boolean().optional() },
+		run: (bytes, p) => removeDocxField(bytes, p),
 	}),
 	exportTool({
 		name: 'docx_export_pdf',

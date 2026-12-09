@@ -4,21 +4,12 @@ import {
 	type ContentControlLock,
 } from '../docx/content-control-model';
 import { chainOf } from '../docx/content-controls/chains';
-import type { Block, Paragraph, TextRun } from '../docx/model';
+import type { Block, Paragraph } from '../docx/model';
 import { loadDocx } from '../docx/parse';
 import { docxBodyParagraphs } from './docx';
+import { inField, wrapped } from './docx-run-guards';
 
 /** Headless Word content control authoring (wrap, unwrap, properties), shared by MCP and others. */
-
-const inField = (run: TextRun): boolean =>
-	Boolean(run.field || run.fieldChar || run.formField) || run.fieldCode !== undefined;
-
-/**
- * The tool adds a control only around runs in no wrapper yet: no content control (around it or
- * its own), no hyperlink.
- */
-const wrapped = (run: TextRun): boolean =>
-	Boolean(run.link || run.contentControl || run.outerContentControls?.length);
 
 export type DocxNewControlKind =
 	| 'richText'
