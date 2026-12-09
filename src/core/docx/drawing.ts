@@ -438,9 +438,13 @@ const WRAPS: [string, PicturePlacement['wrap']][] = [
 	['wrapNone', 'none'],
 ];
 
+/**
+ * The wrap polygon Word follows. An unedited one (`edited="0"`, the outline Word traced itself)
+ * counts as much as an edited one: Word 16 wraps text the same around both (R-polygone-non-edite).
+ */
 function authoredWrapVertices(wrap: XmlElement | undefined) {
 	const polygon = firstNS(wrap, WP_NS, 'wrapPolygon');
-	if (!polygon || !/^(?:1|true|on)$/.test(polygon.getAttribute('edited') ?? '')) return undefined;
+	if (!polygon) return undefined;
 	const start = firstNS(polygon, WP_NS, 'start');
 	if (!start) return undefined;
 	const ends = Array.from(polygon.childNodes).filter(
