@@ -4,6 +4,8 @@ import type { HeaderFooterSlotName } from './header-footer-editor';
 import { effectiveHeaderFooter } from './header-footer-link';
 import { newHeaderFooterId } from './header-footer-commands';
 import { headerFooterElement } from './print-header-footer';
+import { HEADER_FOOTER_CUES, addStoryCues, removeStoryCues } from './print-story-cues';
+import type { EditorLocale } from './localization';
 
 export interface PrintStoryHost {
 	/** The `.dve-print-pages` element. */
@@ -13,9 +15,14 @@ export interface PrintStoryHost {
 	printActive(): boolean;
 	/** `page` is the zero-based index of the page the open editor lives on. */
 	holdLayout(held: boolean, page?: number): void;
+	/** The interface language, for the story tabs `customization.headerFooterCues` draws. */
+	locale?(): EditorLocale;
 }
 
 const EDITING = 'dve-print-story-editing';
+const isPages = (node: Node) =>
+	node instanceof HTMLElement &&
+	(node.classList.contains('dve-print-pages') || node.classList.contains('dve-print-page'));
 
 /** The header or footer area of a page under a viewport point, or undefined for the body. */
 function areaAt(
@@ -44,10 +51,31 @@ function areaAt(
 export function attachPrintStoryEditing(host: PrintStoryHost): () => void {
 	const controller = new AbortController();
 	let editing: HTMLElement | undefined;
+	let cues: MutationObserver | undefined;
 	const finish = () => {
 		editing = undefined;
+		cues?.disconnect();
+		cues = undefined;
+		removeStoryCues(host.pages);
 		host.pages.classList.remove(EDITING);
 		host.holdLayout(false);
+	};
+	// customization.headerFooterCues: every page shown while the story is open is marked, those
+	// Print Layout draws later (scrolling) too.
+	const showCues = (open: { sheet: HTMLElement; kind: 'headers' | 'footers' }) => {
+		if (!host.pages.classList.contains(HEADER_FOOTER_CUES)) return;
+		const mark = () => {
+			const model = host.model();
+			const locale = host.locale?.() ?? 'en';
+			for (const sheet of host.pages.querySelectorAll<HTMLElement>('.dve-print-page'))
+				addStoryCues(sheet, model, locale, open);
+		};
+		mark();
+		// Only pages added or redrawn matter, not typing in the open story.
+		cues = new MutationObserver((records) => {
+			if (records.some(({ target }) => isPages(target))) mark();
+		});
+		cues.observe(host.pages, { childList: true, subtree: true });
 	};
 	host.pages.addEventListener(
 		'dblclick',
@@ -100,6 +128,7 @@ export function attachPrintStoryEditing(host: PrintStoryHost): () => void {
 			}
 			editing = target;
 			host.pages.classList.add(EDITING);
+			showCues({ sheet, kind: area.kind });
 			event.preventDefault();
 			event.stopPropagation();
 		},

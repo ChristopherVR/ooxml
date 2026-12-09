@@ -375,6 +375,7 @@ function attachPrintEditing(core: EditorCore): void {
 		model: () => core.model,
 		printActive: () => core.pages.viewMode === 'print',
 		holdLayout: (held, page) => printLayout.holdLayout(held, page),
+		locale: () => core.locale,
 	});
 	shell.printNoteEditing = attachPrintNoteEditing({
 		pages: printLayout.element,

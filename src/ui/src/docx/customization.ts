@@ -86,6 +86,13 @@ export type WordCustomization = EditorCustomization<
 	readonly fontFamilies?: readonly string[] | null | undefined;
 	/** Who may resolve, reopen and delete comments (a review policy, not protection). */
 	readonly comments?: WordCommentPolicy | null | undefined;
+	/**
+	 * Word's on-screen cues for headers and footers in Print Layout: they are drawn faded while the
+	 * body is edited and at full strength while one is open; an open header or footer is marked by
+	 * a dashed line across each page and a tab naming the story. Printing and PDF export are
+	 * unchanged.
+	 */
+	readonly headerFooterCues?: boolean | undefined;
 };
 
 /** Whether `rule` lets `currentAuthor` act on a comment written by `commentAuthor`. */
@@ -123,6 +130,8 @@ export interface ResolvedWordCustomization {
 	readonly fontFamilies: readonly string[] | undefined;
 	/** `customization.comments` with its defaults (`any`). */
 	readonly comments: Required<{ [K in keyof WordCommentPolicy]: WordCommentRule }>;
+	/** `customization.headerFooterCues`. */
+	readonly headerFooterCues: boolean;
 }
 
 /** Resolves a host customisation (none: everything on, nothing added). */
@@ -153,6 +162,7 @@ export function resolveWordCustomization(
 			resolve: customization?.comments?.resolve ?? 'any',
 			delete: customization?.comments?.delete ?? 'any',
 		},
+		headerFooterCues: customization?.headerFooterCues === true,
 	};
 }
 

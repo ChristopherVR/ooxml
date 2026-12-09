@@ -12,6 +12,7 @@ import {
 	type ResolvedWordCustomization,
 	type WordCustomization,
 } from './customization';
+import { HEADER_FOOTER_CUES } from './print-story-cues';
 
 /** Host-controlled UI customisation; each value maps to one element property and attribute. */
 export class ViewOptions {
@@ -31,9 +32,10 @@ export class ViewOptions {
 
 /** Pushes the current options into the built shell; a no-op until the element connects. */
 export function applyViewOptions(core: EditorCore): void {
-	const { toolbar, navigator } = core.shell;
+	const { toolbar, navigator, printLayout } = core.shell;
 	const { showThumbnails, showToolbar, hiddenActions, customization } = core.viewOptions;
 	navigator?.setOpen(showThumbnails);
+	printLayout?.element.classList.toggle(HEADER_FOOTER_CUES, customization.headerFooterCues);
 	if (!toolbar) return;
 	setFontFamilyItems(toolbar, customization.fontFamilies);
 	applyRibbonVisibility(
