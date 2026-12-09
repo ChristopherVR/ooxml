@@ -91,7 +91,8 @@ is a visible diff. See [stability.md](../project/stability.md).
   cell, a section end, a field, bookmark or comment reaching past it, a note reference),
   `docx_split_run` (two runs with the same formatting), `docx_wrap_content_control` (a new rich
   text, plain text, checkbox, list or date control around runs of a paragraph, or a rich text
-  control around consecutive body paragraphs, with its tag, title, lock and items),
+  control around consecutive body paragraphs or a row of a body table, with its tag, title, lock
+  and items),
   `docx_unwrap_content_control` (removes a control, keeping its content),
   `docx_set_content_control_properties` (tag, title, lock, list items, date format),
   `docx_accept_revisions` (every tracked change, or one reviewer's), `docx_set_track_changes` (the
