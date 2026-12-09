@@ -13,6 +13,14 @@ export const NO_TWIPS = twips(0);
 export function pxToTwips(px: number): SignedTwips {
 	return roundSignedTwips((px * 1440) / 96);
 }
+/**
+ * How far a line or row may run past the bottom of the body and still fit, in px. Word lays a page
+ * out in whole units: one twip too many sends the last line over (R-bas-tolerance, body and cell),
+ * so a smaller excess is the rounding of font metrics summed down the page, not an overflow
+ * (M-100 p. 1: the last cell line ends 0.0006 pt past the bottom with a browser's measured
+ * metrics, exactly on it with the font files; Word keeps it). A tenth of a twip.
+ */
+export const PAGE_BOTTOM_TOLERANCE_PX = 0.1 * twipsToPx(twips(1));
 /** Points (Word's native unit for font sizes). */
 export function ptToPx(pt: number): number {
 	return (pt * 96) / 72;

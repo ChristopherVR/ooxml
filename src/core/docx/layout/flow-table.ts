@@ -23,6 +23,7 @@ import type { LayoutTableBox, LayoutTableRowBox } from './result';
 import type { Exclusion } from './wrap';
 import { placeRotatedTableCells } from './rotated-table-cell-layout';
 import { placeSplitFloatingTable } from './flow-split-floating-table';
+import { PAGE_BOTTOM_TOLERANCE_PX } from './units';
 
 /** The first row and any rows that must follow it without a page break. */
 export function tableKeepStartHeight(
@@ -533,8 +534,8 @@ export function placeTable(
 				remainingRow.heightPx - remaining,
 			);
 			if (
-				remainingRow.heightPx - Math.max(0, overhangPx) <= remaining + 1e-6 &&
-				cut + Math.max(0, overhangPx) >= remainingRow.heightPx - 1e-6
+				remainingRow.heightPx - Math.max(0, overhangPx) <= remaining + PAGE_BOTTOM_TOLERANCE_PX &&
+				cut + Math.max(0, overhangPx) >= remainingRow.heightPx - PAGE_BOTTOM_TOLERANCE_PX
 			) {
 				putRow(remainingRow);
 				remainingRow = null;

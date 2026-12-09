@@ -3,6 +3,7 @@ import { clipTableFrames } from './table-frames';
 import type { LayoutParagraphBox } from './result';
 import type { RowLayout } from './table-layout';
 import { expectDefined } from '../expect-defined';
+import { PAGE_BOTTOM_TOLERANCE_PX } from './units';
 
 interface CellSplit {
 	before: LayoutParagraphBox[];
@@ -27,7 +28,7 @@ export function splitCellAtHeight(
 	let afterTrailingPx = 0;
 	for (const box of boxes) {
 		// The same twip boundary can round differently through page geometry and cell padding.
-		const cut = (paragraphCuts?.get(box.blockId) ?? cutHeightPx) + 1e-6;
+		const cut = (paragraphCuts?.get(box.blockId) ?? cutHeightPx) + PAGE_BOTTOM_TOLERANCE_PX;
 		const trailing = box === boxes.at(-1) ? trailingPx : 0;
 		const frameBottom = box.tableFragmentBottomPx ?? box.tableFrameInsets?.bottom ?? 0;
 		const contentBottom = box.yPx + box.heightPx + frameBottom;

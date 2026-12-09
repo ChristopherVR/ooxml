@@ -7,6 +7,7 @@ import type { LayoutColumnBox, LayoutFootnoteBox, LayoutLine, LayoutParagraphBox
 import { inFlow, offsetParagraphFrame } from './result';
 import { tokenPosition, type TokenPosition } from './text-breaks';
 import { expectDefined } from '../expect-defined';
+import { PAGE_BOTTOM_TOLERANCE_PX } from './units';
 
 export interface ParagraphPlacement {
 	/** Measured Word compatibility modes do not reserve a text line for an empty column-break marker. */
@@ -321,7 +322,8 @@ export function placeParagraph(
 				afterAboveNotes ||
 				(placement.spacingAfterBesideWrapAtBottom && line.besideWrap ? finalSpaceAfter : 0);
 			const pastBottom =
-				cumulative + height + insetTop + insetBottom + fitSpaceAfter - overhang > budget + 1e-6;
+				cumulative + height + insetTop + insetBottom + fitSpaceAfter - overhang >
+				budget + PAGE_BOTTOM_TOLERANCE_PX;
 			const onlyWrapGapPastBottom =
 				pastBottom &&
 				i === lineCursor &&
