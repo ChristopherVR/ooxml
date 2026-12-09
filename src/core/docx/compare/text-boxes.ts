@@ -79,6 +79,7 @@ export function compareStoryTextBoxes(
 	context: CompareContext,
 	compareInner: (original: Block[], revised: Block[], context: CompareContext) => Block[],
 ): { original: Block[]; revised: Block[] } {
+	if (!context.compareTextBoxes) return { original, revised };
 	const aBoxes = candidates(original, context);
 	const bBoxes = candidates(revised, context);
 	if (!aBoxes.size || !bBoxes.size) return { original, revised };

@@ -10,8 +10,28 @@ export interface CompareDocumentsOptions {
 	date?: string | Date;
 	/** Default `word`. */
 	granularity?: CompareGranularity;
-	/** Record differences in run and paragraph formatting; default true. */
+	/**
+	 * Record differences in run, paragraph, table and section formatting (`w:rPrChange`,
+	 * `w:pPrChange`, `w:tblPrChange`, `w:trPrChange`, `w:tcPrChange`, `w:sectPrChange`); default
+	 * true, as Word's `CompareFormatting`.
+	 */
 	compareFormatting?: boolean;
+	/** Compare headers and footers section by section; default true, as Word's `CompareHeaders`. */
+	compareHeaders?: boolean;
+	/**
+	 * Compare the text of paired footnotes and endnotes; default true, as Word's `CompareFootnotes`.
+	 * When off, paired notes keep the revised text; added and deleted references stay tracked.
+	 */
+	compareFootnotes?: boolean;
+	/** Compare the text inside matched text boxes; default true, as Word's `CompareTextboxes`. */
+	compareTextBoxes?: boolean;
+	/**
+	 * Keep the original's comments (on unchanged text and on deleted text); default true, as Word's
+	 * `CompareComments`. When off, the result holds the revised document's comments only.
+	 */
+	compareComments?: boolean;
+	/** Record moved paragraphs as `w:moveFrom`/`w:moveTo`; default true, as Word's `CompareMoves`. */
+	compareMoves?: boolean;
 }
 
 /** Document parts a comparison may report as omitted or incomplete. */
@@ -24,7 +44,7 @@ export const UNCOMPARED_DOCUMENT_PARTS = [
 	'comments',
 	/** Text boxes or shapes without a matching supported story remain whole objects. */
 	'textBoxes',
-	/** Moves other than unique, whole unchanged body paragraphs may remain insertions and deletions. */
+	/** Moves turned off, or moved text that is not a unique, whole body paragraph left as delete and insert. */
 	'moves',
 	/** Paragraph formatting keeps the revised document's; no `w:pPrChange` is recorded. */
 	'paragraphFormatting',

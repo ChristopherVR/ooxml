@@ -17,7 +17,7 @@ import { createContext, revisionDate } from './context';
 import { compareHeadersAndFooters } from './header-footer';
 import { simpleHeaderFooterLinks } from './header-footer-links';
 import { compareNotes, prepareNoteComparison } from './notes';
-import { markParagraphMoves } from './paragraph-moves';
+import { hasUnrecordedMoves, markParagraphMoves } from './paragraph-moves';
 import { compareSections } from './section-format';
 import { compareStory } from './story';
 import { tableLayout } from './table';
@@ -129,6 +129,12 @@ export async function compareDocuments(
 	const originalAccepted = acceptForComparison(originalDocument.model, accepted);
 	const after = acceptForComparison(revisedDocument.model, accepted);
 	const granularity = options.granularity ?? 'word';
+	const compareFormatting = options.compareFormatting ?? true;
+	const compareHeaders = options.compareHeaders ?? true;
+	const compareFootnotes = options.compareFootnotes ?? true;
+	const compareTextBoxes = options.compareTextBoxes ?? true;
+	const compareComments = options.compareComments ?? true;
+	const compareMoves = options.compareMoves ?? true;
 	const notes = prepareNoteComparison(originalAccepted, after, granularity);
 	const archivePartNames = (input: typeof revised) => {
 		let partNames: ReadonlySet<string> | undefined;
@@ -175,6 +181,8 @@ export async function compareDocuments(
 	for (;;) {
 		const warnings = [...accepted];
 		const importedComments = planImportedComments(before, after);
+		// Without comment comparison the original's comments are not carried into the result.
+		const importCommentAnchor = compareComments ? importedComments.importAnchor : () => undefined;
 		if (whole.size)
 			warnings.push(
 				'Paragraphs whose runs carry formatting the writer cannot split are shown inserted whole, with the original text deleted.',
@@ -183,39 +191,42 @@ export async function compareDocuments(
 			author: options.author,
 			date: revisionDate(options.date),
 			granularity,
-			compareFormatting: options.compareFormatting ?? true,
+			compareFormatting,
+			compareTextBoxes,
 			revised: after,
 			original: before,
-			importCommentAnchor: importedComments.importAnchor,
+			importCommentAnchor,
 			canImportNote: (reference) => notes.stories.has(reference.kind + ':' + reference.id),
 			sourceLayouts,
 			whole,
 			warnings,
 		});
-		const comparisonBlocks = commonComments.apply(importedComments.importAnchor, whole);
+		const comparisonBlocks = compareComments
+			? commonComments.apply(importCommentAnchor, whole)
+			: after.blocks;
 		const boxes = compareStoryTextBoxes(before.blocks, comparisonBlocks, context, compareStory);
-		const blocks = markParagraphMoves(
-			before.blocks,
-			after.blocks,
-			compareStory(
-				boxes.original,
-				boxes.revised,
-				context,
-				originalTextBoxCount > 0 && revisedTextBoxCount > 0,
-			),
+		const body = compareStory(
+			boxes.original,
+			boxes.revised,
 			context,
+			compareTextBoxes && originalTextBoxCount > 0 && revisedTextBoxCount > 0,
 		);
-		const { sections: stories, complete } = compareHeadersAndFooters(
-			before.sections,
-			after.sections,
-			context,
-			revisedPartNames,
-			originalPartNames,
-			Boolean(before.evenAndOddHeaders && after.evenAndOddHeaders),
-			unmatchedOriginalStories,
-			unmatchedRevisedStories,
-			{ original: originalLinks, revised: revisedLinks },
-		);
+		const blocks = compareMoves
+			? markParagraphMoves(before.blocks, after.blocks, body, context)
+			: body;
+		const { sections: stories, complete } = compareHeaders
+			? compareHeadersAndFooters(
+					before.sections,
+					after.sections,
+					context,
+					revisedPartNames,
+					originalPartNames,
+					Boolean(before.evenAndOddHeaders && after.evenAndOddHeaders),
+					unmatchedOriginalStories,
+					unmatchedRevisedStories,
+					{ original: originalLinks, revised: revisedLinks },
+				)
+			: { sections: after.sections, complete: false };
 		const sections = compareSections(before.sections, stories, blocks, context);
 		if (before.evenAndOddHeaders !== after.evenAndOddHeaders) context.omitted.add('sections');
 		const comparedNotes = compareNotes(
@@ -230,6 +241,7 @@ export async function compareDocuments(
 				footnoteSeparators: {},
 			}).flat(),
 			context,
+			compareFootnotes,
 		);
 
 		const result: DocumentModel = structuredClone({
@@ -261,13 +273,15 @@ export async function compareDocuments(
 			warnings,
 			notCompared: UNCOMPARED_DOCUMENT_PARTS.filter((part) => {
 				if (part === 'headersAndFooters') return !complete;
-				if (part === 'notes') return context.omitted.has(part);
-				if (part === 'comments') return !commonComments.complete(whole);
+				if (part === 'notes') return !compareFootnotes || context.omitted.has(part);
+				if (part === 'comments') return !compareComments || !commonComments.complete(whole);
 				if (part === 'textBoxes')
 					return (
+						!compareTextBoxes ||
 						context.textBoxesMatched !== originalTextBoxCount ||
 						context.textBoxesMatched !== revisedTextBoxCount
 					);
+				if (part === 'moves') return !compareMoves || hasUnrecordedMoves(blocks);
 				if (part === 'sections' || part === 'tableFormatting')
 					return !context.compareFormatting || context.omitted.has(part);
 				if (part === 'paragraphFormatting')

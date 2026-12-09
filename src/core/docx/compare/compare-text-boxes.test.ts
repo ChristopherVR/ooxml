@@ -322,3 +322,22 @@ it('does not project changes into a structurally different fallback textbox', as
 		await (await JSZip.loadAsync(revised)).file('word/header1.xml')!.async('string'),
 	);
 });
+
+it('compares a text box as a whole object when compareTextBoxes is off', async () => {
+	const result = await compareDocuments(
+		await fixture('An old label'),
+		await fixture('A new label'),
+		{ ...COMPARE_OPTIONS, compareTextBoxes: false },
+	);
+	expect(result.notCompared).toContain('textBoxes');
+	const xml = await (
+		await JSZip.loadAsync(result.bytes)
+	)
+		.file('word/document.xml')!
+		.async('string');
+	const story = xml.slice(xml.indexOf('<w:txbxContent'), xml.indexOf('</w:txbxContent>'));
+	expect(story).not.toMatch(/<w:(ins|del) /);
+	const loaded = await loadDocx(result.bytes);
+	const accepted = await loadDocx(await loaded.save(acceptAllRevisions(loaded.model)));
+	expect(boxText(accepted.model)).toEqual(['A new label']);
+});

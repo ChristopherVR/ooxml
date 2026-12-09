@@ -744,3 +744,23 @@ it('keeps an inherited hyperlink override with extra relationships as revised', 
 		);
 	}
 });
+
+it('keeps the revised headers and footers untracked when compareHeaders is off', async () => {
+	const a = await packageWithStories([
+		['header', 'default', 1, 'Original header'],
+		['footer', 'default', 2, 'Original footer'],
+	]);
+	const b = await packageWithStories([
+		['header', 'default', 3, 'Updated header'],
+		['footer', 'default', 4, 'Updated footer'],
+	]);
+	const result = await compareDocuments(a, b, { ...COMPARE_OPTIONS, compareHeaders: false });
+	expect(result.notCompared).toContain('headersAndFooters');
+	expect(listRevisions(result.model)).toEqual([]);
+	const [section] = result.model.sections ?? [];
+	expect(texts(section!.headers!.default!.blocks)).toEqual(['Updated header']);
+	expect(texts(section!.footers!.default!.blocks)).toEqual(['Updated footer']);
+	const compared = await compareDocuments(a, b, COMPARE_OPTIONS);
+	expect(compared.notCompared).not.toContain('headersAndFooters');
+	expect(listRevisions(compared.model)).toHaveLength(4);
+});

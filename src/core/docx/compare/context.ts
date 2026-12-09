@@ -18,6 +18,8 @@ export interface CompareContext {
 	/** Revised paragraphs never aligned with the original: they show inserted with their runs kept. */
 	whole: ReadonlySet<string>;
 	compareFormatting: boolean;
+	/** Whether text inside matched text boxes is compared (Word's `CompareTextboxes`). */
+	compareTextBoxes: boolean;
 	/** A new revision with a provisional id; saving numbers it with the document's allocator. */
 	revision(kind: ChangeKind, previousPropertiesXml?: string): Revision;
 	/** A new block id, for content carried over from the original. */
@@ -45,6 +47,7 @@ export interface ContextOptions {
 	date: string;
 	granularity: CompareGranularity;
 	compareFormatting: boolean;
+	compareTextBoxes: boolean;
 	/** The revised document: its catalogs decide which original styles and lists can be kept. */
 	revised: DocumentModel;
 	original: DocumentModel;
@@ -99,6 +102,7 @@ export function createContext(options: ContextOptions): CompareContext {
 		granularity: options.granularity,
 		whole: options.whole,
 		compareFormatting: options.compareFormatting,
+		compareTextBoxes: options.compareTextBoxes,
 		revision: revisionFor,
 		omitted,
 		textBoxesMatched: 0,

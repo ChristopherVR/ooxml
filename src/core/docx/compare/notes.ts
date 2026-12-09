@@ -387,6 +387,7 @@ export function compareNotes(
 	revised: DocumentModel,
 	comparedBlocks: Block[],
 	context: CompareContext,
+	compareText = true,
 ): Pick<DocumentModel, 'footnotes' | 'endnotes'> {
 	const present = new Set(
 		paragraphs(comparedBlocks).flatMap((p) =>
@@ -399,6 +400,9 @@ export function compareNotes(
 		const next = new Map((revised[key] ?? []).map((note) => [note.id, note]));
 		for (const [id, story] of prepared.stories) {
 			if (story.kind !== kind || !present.has(id)) continue;
+			// Without note comparison a paired note keeps its revised text; a deleted note is still
+			// shown as deleted text so rejecting its reference gives the original note back.
+			if (!compareText && story.original && story.revised) continue;
 			const before = story.original?.blocks ?? [
 				{ type: 'paragraph' as const, id: context.blockId(), runs: [] },
 			];

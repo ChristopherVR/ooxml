@@ -161,3 +161,43 @@ export function markParagraphMoves(
 	}
 	return changes.size ? result.map((block, index) => changes.get(index) ?? block) : result;
 }
+
+/** Words of a tracked span, so spacing at its edges does not hide a move. */
+const spanWords = (text: string) => text.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu) ?? [];
+
+/**
+ * Whether the compared body still shows the same text of at least three words both deleted and
+ * inserted (in paragraphs or table cells): moved text that was not recorded as a move.
+ */
+export function hasUnrecordedMoves(blocks: Block[]): boolean {
+	const spans = { insert: new Set<string>(), delete: new Set<string>() };
+	const collect = (paragraph: Paragraph) => {
+		let kind: 'insert' | 'delete' | undefined;
+		let text = '';
+		const flush = () => {
+			const words = spanWords(text);
+			if (kind && words.length >= 3) spans[kind].add(words.join(' '));
+			kind = undefined;
+			text = '';
+		};
+		for (const run of paragraph.runs) {
+			const next = run.revision?.kind;
+			if (next !== 'insert' && next !== 'delete') {
+				flush();
+				continue;
+			}
+			if (next !== kind) flush();
+			kind = next;
+			text += run.text;
+		}
+		flush();
+	};
+	const visit = (list: Block[]) => {
+		for (const block of list)
+			if (block.type === 'paragraph') collect(block);
+			else for (const row of block.rows) for (const cell of row) visit(cell.paragraphs);
+	};
+	visit(blocks);
+	for (const text of spans.delete) if (spans.insert.has(text)) return true;
+	return false;
+}

@@ -143,3 +143,25 @@ it('reports a rich original comment omitted rather than cloning only its text', 
 	expect(result.notCompared).toContain('comments');
 	expect(anchors(result.model)).toEqual([]);
 });
+
+it('keeps only the revised comments when compareComments is off', async () => {
+	const original = await withComment('Old', 'Original note');
+	const revised = await withComment('New', 'Revised note');
+	const result = await compareDocuments(original, revised, {
+		...COMPARE_OPTIONS,
+		compareComments: false,
+	});
+	expect(result.notCompared).toContain('comments');
+	expect(anchors(result.model)).toEqual([['New', 'Revised note']]);
+	expect(result.model.comments?.map((comment) => comment.text)).toEqual(['Revised note']);
+	for (const [resolve, text] of [
+		[acceptAllRevisions, 'Clause New'],
+		[rejectAllRevisions, 'Clause Old'],
+	] as const) {
+		const loaded = await loadDocx(result.bytes);
+		const reloaded = await loadDocx(await loaded.save(resolve(loaded.model)));
+		const block = reloaded.model.blocks[0];
+		expect(block?.type === 'paragraph' && block.runs.map((run) => run.text).join('')).toBe(text);
+		expect(listRevisions(reloaded.model)).toEqual([]);
+	}
+});

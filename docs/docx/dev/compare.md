@@ -13,6 +13,13 @@ import { compareDocuments, listRevisions } from 'ooxml-core/docx';
 const result = await compareDocuments(v1Bytes, v2Bytes, {
 	author: 'Reviewer',
 	granularity: 'word', // or 'character'
+	// Each part is on by default, as in Word's Compare dialog:
+	compareFormatting: true, // CompareFormatting
+	compareHeaders: true, // CompareHeaders
+	compareFootnotes: true, // CompareFootnotes (footnotes and endnotes)
+	compareTextBoxes: true, // CompareTextboxes
+	compareComments: true, // CompareComments
+	compareMoves: true, // CompareMoves
 });
 await writeFile('compared.docx', result.bytes);
 console.log(result.summary); // { insertions, deletions, formatChanges }
@@ -20,8 +27,23 @@ listRevisions(result.model); // the same changes, as the editor lists them
 ```
 
 `result.model` is the saved package loaded again, so the model and the bytes agree. `warnings`
-names content the comparison could not carry over, and `notCompared` lists every part it never
-looks at (see below).
+names content the comparison could not carry over, and `notCompared` lists every part it did not
+compare in full (see below).
+
+## Options
+
+The part options follow `Application.CompareDocuments` and default to on, as Word's do. A part
+turned off keeps the revised document's content without tracked changes and is always listed in
+`notCompared`:
+
+| Option              | Word option         | When off                                                                                                                   |
+| ------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `compareFormatting` | `CompareFormatting` | No `w:rPrChange`, `w:pPrChange`, table or section property changes (`paragraphFormatting`, `tableFormatting`, `sections`). |
+| `compareHeaders`    | `CompareHeaders`    | Headers and footers stay as revised (`headersAndFooters`).                                                                 |
+| `compareFootnotes`  | `CompareFootnotes`  | Paired footnotes and endnotes keep the revised text; added and deleted references and their notes stay tracked (`notes`).  |
+| `compareTextBoxes`  | `CompareTextboxes`  | Text boxes are compared as whole objects (`textBoxes`).                                                                    |
+| `compareComments`   | `CompareComments`   | The result holds the revised document's comments only (`comments`).                                                        |
+| `compareMoves`      | `CompareMoves`      | Moved paragraphs show as a deletion and an insertion (`moves`).                                                            |
 
 ## How it compares
 
@@ -67,7 +89,7 @@ from both inputs. An edited comment appears as the original and revised comment,
 change. Accepting or rejecting text revisions does not resolve those independent comments, as in
 Word. Unchanged comments at the same character range are not duplicated.
 
-## Not compared
+## Headers, footers, notes, text boxes and moves
 
 Matched headers and footers track text changes in their own parts. The match uses the section
 position and the default, first-page or even-page slot, not the file name. A shared part is
@@ -101,7 +123,13 @@ Uniquely matched DrawingML and standalone legacy VML text boxes in the main body
 table cells keep the revised drawing and track text changes inside it. A table row must stay in
 place and have unique, unchanged text outside the text box. Existing individually matched header and footer parts also track nested text changes. An identical standalone VML fallback tracks the same edits. If the fallback differs from the primary story, comparison keeps the revised header or footer unchanged and reports the omission. Grouped, linked, WordArt, and other complex stories are not matched.
 
-`notCompared` lists parts that the comparison did not cover in full:
+A paragraph moved elsewhere unchanged, with the same formatting, whose text is unique in both
+documents, is recorded as `w:moveFrom` and `w:moveTo` with linked move ranges. `listRevisions`
+reports both halves under one move name; accepting gives the new position, rejecting the old one.
+
+## Not compared
+
+`notCompared` lists parts that the comparison did not cover in full, besides those turned off:
 
 | Part                  | What the result shows                                                                                                            |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -109,7 +137,7 @@ place and have unique, unchanged text outside the text box. Existing individuall
 | `notes`               | References without note content to compare.                                                                                      |
 | `comments`            | Threaded, rich or ambiguously anchored comments are not compared. Original comments anchored to deleted text are retained.       |
 | `textBoxes`           | Unmatched or unsupported boxes, including linked and grouped stories, remain whole objects.                                      |
-| `moves`               | Moves outside unique, wholly tracked body paragraphs remain delete and insert changes.                                           |
+| `moves`               | The same text of three or more words left both deleted and inserted (not a unique, whole, unchanged paragraph move).             |
 | `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored.               |
 | `tableFormatting`     | Formatting disabled, or some grid, row, cell or table properties could not be restored safely.                                   |
 | `sections`            | Formatting disabled, or unmatched boundaries and untracked page setup settings.                                                  |

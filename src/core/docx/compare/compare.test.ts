@@ -8,7 +8,6 @@ import { acceptAllRevisions, listRevisions, rejectAllRevisions } from '../revisi
 import { bodyText, COMPARE_OPTIONS, docx, p } from '../test-support/compare-docs';
 import { acceptForComparison, compareDocuments } from './compare';
 import { revisionSpans } from './spans';
-import { UNCOMPARED_DOCUMENT_PARTS } from './types';
 
 const OPTIONS = COMPARE_OPTIONS;
 
@@ -18,18 +17,7 @@ describe('compareDocuments', () => {
 		const result = await compareDocuments(bytes, bytes, OPTIONS);
 		expect(result.summary).toEqual({ insertions: 0, deletions: 0, formatChanges: 0 });
 		expect(listRevisions(result.model)).toEqual([]);
-		expect(result.notCompared).toEqual(
-			UNCOMPARED_DOCUMENT_PARTS.filter(
-				(part) =>
-					part !== 'headersAndFooters' &&
-					part !== 'comments' &&
-					part !== 'paragraphFormatting' &&
-					part !== 'notes' &&
-					part !== 'sections' &&
-					part !== 'tableFormatting' &&
-					part !== 'textBoxes',
-			),
-		);
+		expect(result.notCompared).toEqual([]);
 	});
 
 	it('marks changed words, stamps the author and date and numbers ids as decimals', async () => {
@@ -476,4 +464,34 @@ it('does not infer a boundary move alongside an unrelated paragraph edit', async
 		const resolved = await loadDocx(await loaded.save(resolve(loaded.model)));
 		expect(bodyText(resolved.model)).toEqual(wanted);
 	}
+});
+
+it('reports moves compared only when every moved paragraph is recorded as a move', async () => {
+	const original = await docx(p('First.', 'Relocated passage here.', 'Second.', 'Third.', 'Last.'));
+	const revised = await docx(p('First.', 'Second.', 'Third.', 'Relocated passage here.', 'Last.'));
+	const moved = await compareDocuments(original, revised, OPTIONS);
+	expect(moved.notCompared).not.toContain('moves');
+	expect(listRevisions(moved.model).some((entry) => entry.kind === 'moveTo')).toBe(true);
+
+	const off = await compareDocuments(original, revised, { ...OPTIONS, compareMoves: false });
+	expect(off.notCompared).toContain('moves');
+	expect(listRevisions(off.model).map((entry) => entry.kind)).not.toContain('moveFrom');
+	for (const [resolve, expected] of [
+		[acceptAllRevisions, ['First.', 'Second.', 'Third.', 'Relocated passage here.', 'Last.']],
+		[rejectAllRevisions, ['First.', 'Relocated passage here.', 'Second.', 'Third.', 'Last.']],
+	] as const) {
+		const loaded = await loadDocx(off.bytes);
+		const reloaded = await loadDocx(await loaded.save(resolve(loaded.model)));
+		expect(bodyText(reloaded.model)).toEqual(expected);
+	}
+
+	// The same text moved with new formatting is not a Word move: it stays a delete and insert.
+	const bold = await docx(
+		p('First.', 'Second.', 'Third.') +
+			'<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Relocated passage here.</w:t></w:r></w:p>' +
+			p('Last.'),
+	);
+	const unrecorded = await compareDocuments(original, bold, OPTIONS);
+	expect(listRevisions(unrecorded.model).some((entry) => entry.move)).toBe(false);
+	expect(unrecorded.notCompared).toContain('moves');
 });

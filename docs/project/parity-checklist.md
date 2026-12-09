@@ -2014,10 +2014,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       native nested content control.
 - [ ] **P1** Compare is core only (`docx/compare/`, `docs/docx/dev/compare.md`): body text and tables
       become tracked changes at word or character level, matching Word 16's CompareDocuments on 8
-      fixture pairs. Not compared: moves, headers and footers, notes, comments, text boxes,
-      paragraph, table and section formatting; tables with column changes, merged or nested cells
-      show as replaced. Combine Documents, the Compare/Combine UI and the accessibility checker
-      remain open.
+      fixture pairs. Headers and footers (by section and slot), footnotes and endnotes (paired by
+      reference), text boxes, simple comments, whole-paragraph moves (`w:moveFrom`/`w:moveTo`),
+      paragraph, table and section formatting are tracked too, each with Word's per-part option
+      (`compareHeaders`, `compareFootnotes`, `compareTextBoxes`, `compareComments`, `compareMoves`,
+      `compareFormatting`). Open: moves within or across paragraphs, unmatched header and footer
+      slots when section counts differ, grouped and linked text boxes, threaded or rich comments;
+      tables with column changes, merged or nested cells show as replaced. Combine Documents, the
+      Compare/Combine UI and the accessibility checker remain open.
 - [ ] **P1** Paste: Word's clipboard HTML pastes as real lists with Word's levels and formats, its
       paragraph styles where the document defines them, and Word-only run formatting
       (`docx/clipboard/`); a Paste Options button (or Ctrl) re-pastes as Keep Source Formatting,

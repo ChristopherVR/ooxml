@@ -400,3 +400,31 @@ it.each([false, true])(
 		expect(body.match(/<w:footnoteReference\b/g)).toHaveLength(2);
 	},
 );
+
+it('keeps paired notes revised but still tracks a deleted note when compareFootnotes is off', async () => {
+	const original = await fixture(
+		['footnote', 3, 'Old citation', 'Reference one'],
+		['endnote', 4, 'Removed appendix', 'Reference two'],
+	);
+	const revised = await fixture(['footnote', 8, 'New citation', 'Reference one']);
+	const result = await compareDocuments(original, revised, {
+		...COMPARE_OPTIONS,
+		compareFootnotes: false,
+	});
+	expect(result.notCompared).toContain('notes');
+	const zip = await JSZip.loadAsync(result.bytes);
+	const footnotes = await zip.file('word/footnotes.xml')!.async('string');
+	expect(footnotes).not.toMatch(/<w:(ins|del) /);
+	expect(footnotes).toContain('New citation');
+	expect(await zip.file('word/endnotes.xml')!.async('string')).toContain(
+		'<w:delText>Removed appendix</w:delText>',
+	);
+	for (const [resolve, expected] of [
+		[acceptAllRevisions, ['New citation']],
+		[rejectAllRevisions, ['New citation', 'Removed appendix']],
+	] as const) {
+		const loaded = await loadDocx(result.bytes);
+		const reloaded = await loadDocx(await loaded.save(resolve(loaded.model)));
+		expect(visibleNotes(reloaded.model)).toEqual(expected);
+	}
+});
