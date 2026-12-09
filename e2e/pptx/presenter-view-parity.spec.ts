@@ -37,7 +37,7 @@ import {
 import { fixture, loadDeckAt } from './support/deck';
 import { acrossFrameworks, splitReference } from './support/parity';
 import { nextPaint } from './support/render-ready';
-import { waitForShowSettled } from './support/show';
+import { inFullscreen, presenterKeepsFullscreen, waitForShowSettled } from './support/show';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 // The reference project loads and presents five real decks in one comparison.
@@ -98,19 +98,21 @@ interface ConsoleProbe {
 	hasNotes: boolean;
 }
 
-/**
- * Start the show and open presenter view through the show toolbar's own
- * `presenter-view` toggle, which every binding already exposes under the same
- * `data-pptx-present-control` contract. Going through the ribbon instead would
- * make this spec a test of five different ribbons.
- */
-async function openPresenterView(page: Page, origin: string, deck: string = DECK): Promise<void> {
-	await loadDeckAt(page, origin, deck);
+async function enterSlideShow(page: Page): Promise<void> {
 	await page
 		.getByRole('button', { name: /^present$|slide show/iu })
 		.first()
 		.click({ force: true });
 	await waitForShowSettled(page);
+}
+
+async function startSlideShow(page: Page, origin: string, deck: string): Promise<void> {
+	await loadDeckAt(page, origin, deck);
+	await enterSlideShow(page);
+}
+
+/** Open the presenter via the neutral show-bar control, not a binding-specific ribbon. */
+async function showPresenterView(page: Page): Promise<void> {
 	// The show bar auto-hides until the pointer moves. Measured off the live
 	// viewport rather than hard-coded: a phone viewport is narrower than the
 	// desktop x the two moves used to use, so the pointer landed outside the
@@ -128,6 +130,11 @@ async function openPresenterView(page: Page, origin: string, deck: string = DECK
 	await page.locator('[data-pptx-present-control="presenter-view"]').first().click({ force: true });
 	await page.locator('[data-pptx-presenter-control]').first().waitFor();
 	await nextPaint(page);
+}
+
+async function openPresenterView(page: Page, origin: string, deck: string = DECK): Promise<void> {
+	await startSlideShow(page, origin, deck);
+	await showPresenterView(page);
 }
 
 async function probeConsole(page: Page): Promise<ConsoleProbe> {
@@ -380,20 +387,47 @@ test.describe('cross-binding presenter view', () => {
 	);
 });
 
-for (const exit of ['leaving fullscreen', 'End Show'] as const) {
-	test(`presenter console closes when the show ends via ${exit}`, async ({ page, baseURL }) => {
-		await openPresenterView(page, baseURL!, ONE_SLIDE_DECK);
+async function expectShowEnded(page: Page): Promise<void> {
+	await expect(page.locator('[data-pptx-presenting]')).toHaveCount(0);
+	await expect(page.locator('[data-pptx-presenter-control="end"]')).toHaveCount(0);
+}
+
+async function leaveBrowserFullscreen(page: Page): Promise<void> {
+	// Playwright's Escape key goes to the page, not the browser's fullscreen chrome.
+	await page.evaluate(() => document.exitFullscreen());
+}
+
+for (const exit of ['browser fullscreen', 'End Show'] as const) {
+	test(`slide show and presenter shut down via ${exit}`, async ({ page, baseURL }, testInfo) => {
+		const presenterFullscreen = presenterKeepsFullscreen(testInfo);
+		await startSlideShow(page, baseURL!, ONE_SLIDE_DECK);
+		if (presenterFullscreen !== undefined) {
+			await expect.poll(() => inFullscreen(page)).toBe(true);
+		}
+		await showPresenterView(page);
+		if (presenterFullscreen !== undefined) {
+			await expect.poll(() => inFullscreen(page)).toBe(presenterFullscreen);
+		}
 		const end = page.locator('[data-pptx-presenter-control="end"]');
 		await expect(end).toBeVisible();
 
-		if (exit === 'leaving fullscreen') {
-			// Playwright's keyboard does not send Escape to the browser's own fullscreen chrome.
-			await page.evaluate(() => document.exitFullscreen());
-		} else {
+		if (exit === 'End Show' || presenterFullscreen === false) {
 			await end.click();
+		} else {
+			await leaveBrowserFullscreen(page);
 		}
+		await expectShowEnded(page);
 
-		await expect(page.locator('[data-pptx-presenting]')).toHaveCount(0);
-		await expect(end).toHaveCount(0);
+		if (exit === 'browser fullscreen' && presenterFullscreen === false) {
+			// Opening this inline console already left fullscreen. Exercise an actual native
+			// fullscreen exit on a separate ordinary show, not an impossible exit on the console.
+			await enterSlideShow(page);
+			await expect.poll(() => inFullscreen(page)).toBe(true);
+			await leaveBrowserFullscreen(page);
+			await expectShowEnded(page);
+		}
+		if (presenterFullscreen !== undefined) {
+			await expect.poll(() => inFullscreen(page)).toBe(false);
+		}
 	});
 }

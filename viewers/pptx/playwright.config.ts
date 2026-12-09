@@ -161,7 +161,7 @@ export default defineConfig({
 		{
 			name: 'react',
 			// Has the `?blocks=1` building-blocks page (`e2e/pptx/building-blocks.spec.ts`).
-			metadata: { buildingBlocks: true },
+			metadata: { buildingBlocks: true, presenterKeepsFullscreen: false },
 			use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${REACT_PORT}` },
 		},
 		{
@@ -173,13 +173,13 @@ export default defineConfig({
 		{
 			name: 'angular',
 			// Has the `?blocks=1` building-blocks page (`e2e/pptx/building-blocks.spec.ts`).
-			metadata: { buildingBlocks: true },
+			metadata: { buildingBlocks: true, presenterKeepsFullscreen: false },
 			use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${ANGULAR_PORT}` },
 		},
 		{
 			name: 'vanilla',
 			// Has the `?blocks=1` building-blocks page (`e2e/pptx/building-blocks.spec.ts`).
-			metadata: { buildingBlocks: true },
+			metadata: { buildingBlocks: true, presenterKeepsFullscreen: true },
 			use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${VANILLA_PORT}` },
 		},
 		{

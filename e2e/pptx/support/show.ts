@@ -8,7 +8,7 @@
  * the deck is parsed, the slide is selected, the show stage is up and nothing
  * on it is still moving.
  */
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 
 import { resetTabSession } from './deck';
 import { nextPaint } from './render-ready';
@@ -181,4 +181,15 @@ export async function startShowOnSlide(
 	await openDeckFile(page, file, slideCount);
 	await goToSlide(page, slideNumber);
 	await startPresenting(page);
+}
+
+/** Whether this browsing context currently owns native browser fullscreen. */
+export function inFullscreen(page: Page): Promise<boolean> {
+	return page.evaluate(() => Boolean(document.fullscreenElement));
+}
+
+/** A declared presenter/fullscreen contract, when the project needs a specific mode asserted. */
+export function presenterKeepsFullscreen(testInfo: TestInfo): boolean | undefined {
+	const expected = testInfo.project.metadata.presenterKeepsFullscreen;
+	return typeof expected === 'boolean' ? expected : undefined;
 }
