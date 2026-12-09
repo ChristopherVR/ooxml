@@ -1,6 +1,6 @@
 import { reflowNestedFragments } from './nested-fragment-edges';
 import { tableParagraphKeeps } from './table-paragraph-keeps';
-import { widowControlCut } from './table-widow-cuts';
+import { widowControlCellCuts, widowControlCut } from './table-widow-cuts';
 import { widowControlEnabled } from './keep-rules';
 import { keptRowsHeight, tableKeepNext, type TableKeepNext } from './table-keep-next';
 import { independentNoteStories, measuredNoteReferences } from './table-note-stories';
@@ -601,10 +601,12 @@ export function placeTable(
 				paragraphCuts || table.rowSplitIgnoresParagraphKeeps
 					? undefined
 					: widowControlCut(row, remainingRow, cut);
+			const widowCellCuts =
+				widowCut === undefined ? undefined : widowControlCellCuts(row, remainingRow, cut);
 			let { before, after } = splitRowAtHeight(
 				remainingRow,
-				Math.max(0, Math.min(cut, widowCut ?? Infinity)),
-				undefined,
+				Math.max(0, widowCellCuts ? cut : Math.min(cut, widowCut ?? Infinity)),
+				widowCellCuts?.map((cellCut) => Math.max(0, Math.min(cut, cellCut))),
 				paragraphCuts,
 			);
 			// An oversized row still keeps widows and orphans when its earlier lines fit on this page.

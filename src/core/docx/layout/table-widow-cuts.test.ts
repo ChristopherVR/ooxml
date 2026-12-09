@@ -224,4 +224,32 @@ describe('table rows and widow control', () => {
 		expect(pages(true, table(true), true)).toEqual([[whole, whole], [whole]]);
 		expect(pages(false, table(false), true)).toEqual([[whole, whole, [[1], [1]]], [[[1], []]]]);
 	});
+	// 15 (Word 16, mode 15): each cell keeps what fits; only the paragraph widow control moves
+	// leaves its cell (the French column's two-line paragraph stays whole at the page foot while
+	// the English column's next two-line paragraph moves on).
+	it('cuts each cell for itself when every cell keeps content on the page', () => {
+		const one = (id: string): LayoutParagraph => ({ kind: 'paragraph', id, runs: [{ text: id }] });
+		const source: LayoutTable = {
+			kind: 'table',
+			id: 'table',
+			widthPx: 200,
+			rows: [
+				{
+					cells: [
+						{
+							widthPx: 100,
+							xPx: 0,
+							paragraphs: [one('a'), one('b'), one('c'), paragraph('d', true)],
+						},
+						{
+							widthPx: 100,
+							xPx: 100,
+							paragraphs: [one('e'), one('f'), one('g'), one('h'), paragraph('i', true)],
+						},
+					],
+				},
+			],
+		};
+		expect(pages(true, source)).toEqual([[[[1, 1, 1, 2], [1, 1, 1, 1]]], [[[], [2]]]]);
+	});
 });
