@@ -713,7 +713,17 @@ export function placeTable(
 				oversizedFloatingKeep = Boolean(
 					table.floating && !cantSplit && chainHeight > cursor.columnHeightPx + 1e-6,
 				);
-				if (chainHeight > cursor.columnHeightPx + 1e-6) {
+				// Before mode 15 a keepNext chain that reached the table counts too: Word ignores the
+				// whole chain when it cannot fit a page (R-keepnext-tableau-36, mode 14: a chain running
+				// from the top of the page through the table and its followers leaves the table where it
+				// starts). Mode 15 still moves the kept rows (keepnext-tables compat15 control).
+				const precedingPx =
+					table.rowSplitIgnoresParagraphKeeps &&
+					index === 0 &&
+					fragmentRows.every((item) => item.repeated)
+						? (keeps?.precedingHeightPx ?? 0)
+						: 0;
+				if (chainHeight + precedingPx > cursor.columnHeightPx + 1e-6) {
 					// Word starts an oversized chain of table rows wherever the first row fits.
 					overflowingKeepColumn = cursor.column;
 				} else if (canMove) {

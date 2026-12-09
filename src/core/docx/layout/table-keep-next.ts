@@ -35,7 +35,10 @@ export function tableKeepNext(
 	if (!kept.size) return undefined;
 	const first = cells[0] ?? [];
 	return {
-		wholeRow: linkRows && first.length > 0 && first.every((p) => kept.has(p.id)),
+		// Word links the whole row to the next when every paragraph of its first cell has
+		// `w:keepNext`, even in the modes whose row cuts ignore the chains inside a cell (mode 14,
+		// R-keepnext-tableau-36: the three rows move to the next page together).
+		wholeRow: linkRows && first.length > 0 && first.every((p) => p.keepNext),
 		trailsRow: linkRows && !!first.at(-1)?.keepNext,
 		cut(row, available, following, fresh) {
 			let cut = available;
