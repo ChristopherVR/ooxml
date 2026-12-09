@@ -96,6 +96,29 @@ describe('page and column breaks', () => {
 		});
 	});
 
+	it('edits a paragraph whose page break shares a run with text (Toulouse Capitole agreement)', async () => {
+		const props = '<w:rPr><w:sz w:val="22"/></w:rPr>';
+		const { bytes } = await fixture(
+			`<w:p><w:r>${props}<w:t>Parties.</w:t></w:r><w:r w:rsidR="00701750">${props}<w:br w:type="page"/><w:t xml:space="preserve"> </w:t></w:r></w:p>`,
+		);
+		const loaded = await loadDocx(bytes);
+		const paragraph = expectParagraph(loaded.model.blocks[0]);
+		expect(paragraph.runs).toMatchObject([
+			{ text: 'Parties.' },
+			{ text: '', break: 'page' },
+			{ text: ' ' },
+		]);
+		paragraph.runs[0]!.text = 'The Parties.';
+		const saved = await loaded.save();
+		const xml = await documentXml(saved);
+		// The run is written as the parser read it: the break, then the text, in runs of their own.
+		expect(xml.match(/<w:br w:type="page"\/>/g)).toHaveLength(1);
+		expect(xml.match(/<w:sz w:val="22"\/>/g)).toHaveLength(3);
+		expect((await loadDocx(saved)).model.blocks[0]).toMatchObject({
+			runs: [{ text: 'The Parties.' }, { text: '', break: 'page' }, { text: ' ' }],
+		});
+	});
+
 	it('models a column break run and round-trips it', async () => {
 		const { bytes } = await fixture('<w:p><w:r><w:br w:type="column"/></w:r></w:p>');
 		const loaded = await loadDocx(bytes);
