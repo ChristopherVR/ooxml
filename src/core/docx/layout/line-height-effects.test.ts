@@ -125,3 +125,22 @@ it('makes a line taller for the w14:shadow of a paragraph mark that supplies it 
 	const [, shadowed = 0] = await baselines(body(shadow));
 	expect(Math.abs(shadowed - plain - 3.93)).toBeLessThan(0.15);
 });
+
+it('adds the room of a w14:glow to the line height (R-effets-taille)', async () => {
+	// Word 16: a 5 pt glow on 22 pt Arial adds 1.68 pt above the text and 1.54 below; 10 pt on
+	// 11 pt text 2.16 and 2.04.
+	const glowSteps = async (rad: number, halfPoints: number) => {
+		const effect = `<w14:glow w14:rad="${rad}"><w14:schemeClr w14:val="accent1"><w14:alpha w14:val="60000"/></w14:schemeClr></w14:glow>`;
+		const body = (props: string) =>
+			line('Title', `<w:sz w:val="${halfPoints}"/>${props}`) + line('Next', '<w:sz w:val="22"/>');
+		const [plainTitle = 0, plainNext = 0] = await baselines(body(''));
+		const [title = 0, next = 0] = await baselines(body(effect));
+		return { title: title - plainTitle, next: next - plainNext };
+	};
+	const large = await glowSteps(63500, 44);
+	expect(Math.abs(large.title - 1.68)).toBeLessThan(0.15);
+	expect(Math.abs(large.next - 3.22)).toBeLessThan(0.2);
+	const small = await glowSteps(127000, 22);
+	expect(Math.abs(small.title - 2.16)).toBeLessThan(0.15);
+	expect(Math.abs(small.next - 4.2)).toBeLessThan(0.2);
+});

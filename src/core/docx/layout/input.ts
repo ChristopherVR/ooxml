@@ -73,6 +73,8 @@ export interface LayoutRun extends NumberTypography {
 	script?: 'super' | 'sub';
 	/** `w14:shadow`: the room its blur and offset take above and below the line (EMU, 60000ths of a degree). */
 	textShadow?: TextRun['textShadow'];
+	/** `w14:glow`: the room its radius takes above and below the line (EMU). */
+	textGlow?: TextRun['textGlow'];
 	textScene3d?: TextRun['textScene3d'];
 	textEffects?: LayoutTextEffects;
 	/** `#rrggbb`, display only. */

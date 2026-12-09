@@ -58,6 +58,21 @@ function shadowRoomPx(
 	};
 }
 
+/**
+ * The room a run's `w14:shadow` and `w14:glow` take above and below its text, the larger of the
+ * two on each side. A glow takes the room of a shadow blurred to 0.77 of its radius, at 11, 22
+ * and 44 pt (R-effets-texte, R-effets-taille, Word 16).
+ */
+function effectRoomPx(
+	run: LayoutRun | undefined,
+	sizePt: number,
+): { above: number; below: number } {
+	const shadow = shadowRoomPx(run?.textShadow, sizePt);
+	if (!run?.textGlow) return shadow;
+	const glow = (run.textGlow.rad * 96 * 0.77 * shadowRoomShare(sizePt)) / 914400;
+	return { above: Math.max(shadow.above, glow), below: Math.max(shadow.below, glow) };
+}
+
 const tagExtent = {
 	above: ptToPx(contentControlTagMetrics.lineAscentPt),
 	below: ptToPx(contentControlTagMetrics.lineDescentPt),
@@ -123,7 +138,7 @@ export function tokenExtent(
 	if (forLine) {
 		// A script measures at its unscaled size for line height. Its rise or drop only moves the glyph.
 		const lineShift = run?.positionPx ?? 0;
-		const room = shadowRoomPx(run?.textShadow, run?.fontSizePt ?? DEFAULT_FONT_SIZE_PT);
+		const room = effectRoomPx(run, run?.fontSizePt ?? DEFAULT_FONT_SIZE_PT);
 		const border = run?.textBorder;
 		const inset = border ? border.widthPx + border.spacePx : 0;
 		return {
