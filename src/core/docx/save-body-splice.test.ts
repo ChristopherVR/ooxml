@@ -218,6 +218,18 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		expect(spliced['word/document.xml']).not.toContain('Title textX');
 	});
 
+	it('keeps both drawings of a run that holds two when its paragraph is typed into', async () => {
+		// 2254: LibreOffice wrote two anchored pictures in one run; typing beside them lost one.
+		const two = picture(7).replace('</w:drawing></w:r>', `</w:drawing>${picture(8).slice('<w:r>'.length)}`);
+		const odd = DOCUMENT.replace(picture(7), two);
+		const { spliced, full } = await bothWays(await fixture(odd), [typeInto('With a picture')]);
+		for (const xml of [spliced['word/document.xml']!, full['word/document.xml']!]) {
+			expect(xml).toContain('With a picture X');
+			expect(xml).toContain('<wp:docPr id="7" name="Picture 7"/>');
+			expect(xml).toContain('<wp:docPr id="8" name="Picture 8"/>');
+		}
+	});
+
 	it('splices an edit beside a block content control, and keeps the control as it was', async () => {
 		// 23 documents of the corpus hold one (110, 119, 132, 140, 85, 86): a typed letter outside it
 		// reserialised every paragraph of document.xml.
