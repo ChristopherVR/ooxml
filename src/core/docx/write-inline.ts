@@ -19,6 +19,7 @@ import { inlineSourceLookup } from './inline-source';
 import { takeSimpleFieldCommentEdges } from './simple-field-comments';
 import { writeFieldFlags } from './field-flags';
 import { isEquationElement, writeEquation } from './equation';
+import { chainOf } from './content-controls/chains';
 import { containerGroup, containerSources, sameGroup } from './inline-containers';
 import type { PlacedRun } from './inline-markers';
 import type { InlineSlot } from './inline-slots';
@@ -91,6 +92,26 @@ function runNodes(
 }
 
 /**
+ * The source element of each control read inside another one (`InlineSlot.nested`), by its id;
+ * an id read on two elements has none.
+ */
+function nestedControlElements(
+	base: readonly TextRun[] | undefined,
+	slots: readonly InlineSlot[],
+): Map<string, XmlElement> {
+	const found = new Map<string, XmlElement | undefined>();
+	for (const [at, slot] of slots.entries()) {
+		const chain = chainOf(base?.[at]);
+		for (const [depth, element] of (slot.nested ?? []).entries()) {
+			const id = chain[depth + 1]?.id;
+			if (id === undefined) continue;
+			found.set(id, found.has(id) && found.get(id) !== element ? undefined : element);
+		}
+	}
+	return new Map([...found].flatMap(([id, element]) => (element ? [[id, element] as const] : [])));
+}
+
+/**
  * Builds the paragraph's ordered top-level inline nodes from the model's flat run list, where
  * each run was written (inside its hyperlink or content control when it has one), and what was
  * written in place of each source hyperlink, simple field or content control (`containers`: the
@@ -145,6 +166,33 @@ export function buildInlineContent(
 			styles,
 		);
 	};
+	const nested = nestedControlElements(base, slots);
+	/**
+	 * Writes runs `from` to `to` into `parent`, each inside the controls it is in below `depth` of
+	 * its chain: a control is written over its source element, the first time it is written.
+	 */
+	const fill = (parent: XmlElement, from: number, to: number, depth: number) => {
+		let item = from;
+		while (item < to) {
+			const control = chainOf(runAt(item))[depth];
+			if (!control) {
+				for (const node of nodesFor(item)) parent.appendChild(node);
+				placed[item] = { ...placed[item], parent };
+				item++;
+				continue;
+			}
+			const start = item;
+			while (item < to && chainOf(runAt(item))[depth]?.id === control.id) item++;
+			const old = nested.get(control.id);
+			nested.delete(control.id);
+			const written = old
+				? { sdt: old, content: resetContentControl(doc, old, control) }
+				: createContentControl(doc, control);
+			if (old) containers.set(old, new Set([written.content]));
+			parent.appendChild(written.sdt);
+			fill(written.content, start, item, depth + 1);
+		}
+	};
 	const output: XmlElement[] = [];
 	let index = 0;
 	while (index < runs.length) {
@@ -192,10 +240,7 @@ export function buildInlineContent(
 		const parent = target ?? container;
 		if (oldContainers.size === 1 && onlyContainer)
 			containers.set(onlyContainer, (containers.get(onlyContainer) ?? new Set()).add(parent));
-		for (let item = start; item < index; item++) {
-			for (const node of nodesFor(item)) parent.appendChild(node);
-			placed[item] = { ...placed[item], parent };
-		}
+		fill(parent, start, index, 1);
 		output.push(...edges.before, container, ...edges.after);
 	}
 	return { nodes: output, placed, containers };
