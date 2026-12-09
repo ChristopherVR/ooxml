@@ -1,5 +1,6 @@
 import {
 	freshControlId,
+	isContentControlLocked,
 	type ContentControl,
 	type ContentControlLock,
 } from '../docx/content-control-model';
@@ -79,11 +80,18 @@ function sharedControls(
 	});
 	if (cut) throw new Error('The passage cuts a content control: wrap all of it or none of it');
 	const around = inside[0]!.slice(0, depth);
+	refuseLockedContent(around);
 	if (around.length && !HOLDS.has(around.at(-1)!.kind))
 		throw new Error('Only a rich text or group control holds another control');
 	if (inside.some((chain) => chain.length > depth) && kind !== 'richText')
 		throw new Error('Only a rich text control holds other controls');
 	return around;
+}
+
+/** A control whose content is locked takes no new control inside it, as no other edit goes there. */
+function refuseLockedContent(controls: readonly ContentControl[]): void {
+	if (controls.some((control) => isContentControlLocked(control, 'content')))
+		throw new Error('The passage is in a content control whose content is locked');
 }
 
 /** Puts `control` in the chain of `holder` right after the `depth` controls it goes inside. */
@@ -117,6 +125,7 @@ function tableRow(body: readonly Block[], paragraphId: string): TableRowProperti
 			cells.some((cell) => cell.paragraphs.some((paragraph) => paragraph.id === paragraphId)),
 		);
 		if (index < 0) continue;
+		refuseLockedContent(chainOf(block));
 		const properties = (block.rowProperties ??= []);
 		block.rows.forEach((_, at) => (properties[at] ??= {}));
 		const row = properties[index]!;

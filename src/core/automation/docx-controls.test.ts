@@ -183,6 +183,12 @@ describe('wrapping a passage in a content control', () => {
 		await expect(wrap(bytes, { kind: 'text' })).rejects.toThrow('rich text');
 		await expect(wrap(bytes, { paragraphId: 'p0' })).rejects.toThrow('cell of a body table');
 		await expect(wrap(out, {})).rejects.toThrow('already in a content control');
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${WORD_NS}"><w:body><w:p/><w:sdt><w:sdtPr><w:lock w:val="contentLocked"/><w:id w:val="5"/></w:sdtPr><w:sdtContent>${table(row('Item', 'Price'), row('Name', 'Cost'))}</w:sdtContent></w:sdt><w:p/><w:sectPr/></w:body></w:document>`,
+		);
+		const locked = await zip.generateAsync({ type: 'uint8array' });
+		await expect(wrap(locked, {})).rejects.toThrow('content is locked');
 	});
 
 	it('refuses fields and kinds that do not fit the passage', async () => {
@@ -285,6 +291,39 @@ describe('wrapping a passage in a content control', () => {
 		).toContain(
 			'<w:tag w:val="Section"/><w:tag w:val="Group"/><w:tag w:val="Condition"/>>One<</w:sdt>>Two<</w:sdt></w:sdt>',
 		);
+	});
+
+	it('nests nothing inside a control whose content is locked', async () => {
+		const start = await docx([{ text: 'Fixed ' }, { text: 'terms' }], [{ text: 'One' }]);
+		const wrap = (bytes: Uint8Array, extra: object) =>
+			wrapDocxContentControl(bytes, { paragraphId: start.ids[0]!, ...extra } as never);
+		for (const lock of ['contentLocked', 'sdtContentLocked'] as const) {
+			const inline = await wrap(start.bytes, {
+				level: 'inline',
+				firstRunIndex: 0,
+				lastRunIndex: 1,
+				lock,
+			});
+			await expect(wrap(inline.bytes, { level: 'inline', firstRunIndex: 1 })).rejects.toThrow(
+				'content is locked',
+			);
+			const block = await wrap(start.bytes, {
+				level: 'block',
+				lastParagraphId: start.ids[1],
+				lock,
+			});
+			await expect(wrap(block.bytes, { level: 'block' })).rejects.toThrow('content is locked');
+		}
+		// A control only its removal is locked against still takes one inside it.
+		const locked = await wrap(start.bytes, {
+			level: 'inline',
+			firstRunIndex: 0,
+			lastRunIndex: 1,
+			lock: 'sdtLocked',
+		});
+		await expect(wrap(locked.bytes, { level: 'inline', firstRunIndex: 1 })).resolves.toMatchObject({
+			id: expect.any(String),
+		});
 	});
 
 	it('wraps a paragraph added in a block control, inside that control', async () => {
