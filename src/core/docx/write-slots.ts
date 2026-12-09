@@ -18,6 +18,7 @@ export function replaceSlots(
 ): void {
 	if (oldNodes.length === nextNodes.length && oldNodes.every((node, i) => node === nextNodes[i]))
 		return;
+	if (keepMarkersWithBlocks(parent, oldNodes, nextNodes, anchor)) return;
 	const lastSlot = new Map<Node, number>();
 	nextNodes.forEach((node, index) => lastSlot.set(node, index));
 	const placedAt = (index: number): XmlElement | undefined => {
@@ -54,6 +55,58 @@ export function replaceSlots(
 		return { owner, target };
 	});
 	for (const { owner, target } of targets) reorderChildren(owner, target);
+}
+
+/**
+ * Blocks added or removed among blocks that stay in order, all in `parent`: each kept block keeps
+ * the markup around it (a bookmark or comment range edge between blocks, `w:proofErr`), so a
+ * range written between blocks still starts or ends at the same text. A new block goes where the
+ * block it follows a removed one was, or else just before the next kept block (or `anchor`).
+ * False, having moved nothing, when blocks move or sit in other parents (the slot rule applies).
+ */
+function keepMarkersWithBlocks(
+	parent: XmlElement,
+	oldNodes: readonly XmlElement[],
+	nextNodes: readonly XmlElement[],
+	anchor: XmlElement | null,
+): boolean {
+	if (oldNodes.length === nextNodes.length) return false;
+	const oldIndex = new Map<Node, number>();
+	for (const [index, node] of oldNodes.entries()) {
+		if (node.parentNode !== parent || oldIndex.has(node)) return false;
+		oldIndex.set(node, index);
+	}
+	const seen = new Set<Node>();
+	let last = -1;
+	for (const node of nextNodes) {
+		if (seen.has(node)) return false;
+		seen.add(node);
+		const index = oldIndex.get(node);
+		if (index === undefined) {
+			if (node.parentNode) return false;
+			continue;
+		}
+		if (index < last) return false;
+		last = index;
+	}
+	if (anchor && anchor.parentNode !== parent) return false;
+	const target: Node[] = [];
+	let next = 0;
+	const added = () => {
+		while (next < nextNodes.length && !oldIndex.has(nextNodes[next]!)) target.push(nextNodes[next++]!);
+	};
+	for (let child = parent.firstChild; child; child = child.nextSibling) {
+		if (child === anchor) added();
+		if (!oldIndex.has(child)) target.push(child);
+		else if (seen.has(child)) {
+			added();
+			target.push(child);
+			next++;
+		} else added();
+	}
+	added();
+	reorderChildren(parent, target);
+	return true;
 }
 
 /** Gives `owner` exactly the children `target`, moving the fewest nodes. */
