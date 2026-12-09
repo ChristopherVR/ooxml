@@ -83,7 +83,7 @@ describe('legacy form fields in Print Layout', () => {
 							{
 								text: '',
 								fieldChar: 'begin',
-								formField: { kind: 'checkbox', checkBox: { sizeAuto: true } },
+								formField: { kind: 'checkbox', checkBox: { default: false, sizeAuto: true } },
 								fontSize: beginPt,
 							},
 							{ text: '', fieldCode: ' FORMCHECKBOX ', fontSize: codePt },
