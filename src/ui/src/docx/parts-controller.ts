@@ -20,7 +20,12 @@ import { imageNodeView, type ImageMediaCache } from './image-media';
 import { buildNotesElement } from './notes-view';
 import { attachNoteEditing, withMark, withoutMark } from './note-editor';
 import { convertNotesInView, insertNote, type NoteKind } from './note-commands';
-import { sectionPartsJson, HEADER_FOOTER_INPUT } from 'ooxml-core/docx/ui';
+import {
+	fieldGuardPlugin,
+	sectionPartsJson,
+	tableStructureGuardPlugin,
+	HEADER_FOOTER_INPUT,
+} from 'ooxml-core/docx/ui';
 import { trackChangesPlugin } from './track-changes-mode';
 import { effectiveHeaderFooter, withHeaderFooterLink } from './header-footer-link';
 import type { HeaderFooterContext } from './header-footer-ribbon';
@@ -241,6 +246,10 @@ export class PartsController {
 			},
 			plugins: [
 				...this.host.plugins(),
+				// A header, footer or note keeps its fields and locked tables whole, as the body does:
+				// an edit that would delete only a field's begin, separator or end is refused.
+				fieldGuardPlugin(),
+				tableStructureGuardPlugin(),
 				// Typing in a header, footer or note is recorded like typing in the body, as in Word.
 				trackChangesPlugin(
 					() => this.host.reviewAuthor?.() ?? 'Author',
