@@ -52,10 +52,13 @@ export const supported = new Set([
 ]);
 // Known pure functions may be independent of an edit even when evaluation is unsupported.
 const staticUnsupported = new Set([
-	// FONT reads the font table by name, not a hidden ShapeSheet reference.
+	// These read the font table by name, not a hidden ShapeSheet reference.
 	// Keep evaluation unsupported: identifiers depend on the document/system.
 	// https://learn.microsoft.com/en-us/office/client-developer/visio/font-function
 	'FONT',
+	// FONTTOID is the legacy font-ID lookup used before FONT.
+	// https://learn.microsoft.com/en-us/office/client-developer/visio/fonttoid-function
+	'FONTTOID',
 	// USE names a master (a data graphic's, by name or GUID) and reads no ShapeSheet cell.
 	'USE',
 	// Page-name lookup has explicit arguments but returns a string, outside numeric evaluation.
