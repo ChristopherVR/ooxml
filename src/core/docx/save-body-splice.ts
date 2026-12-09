@@ -37,14 +37,21 @@ const SENTINEL = 'ooxml-body-splice-';
  * text therefore leaves the body to be spliced (before, it rewrote the whole of document.xml).
  */
 function sectionsInBody(sections: DocumentModel['sections']): unknown {
-	const parts = (slots: HeaderFooterSlots | undefined) =>
-		slots &&
-		Object.fromEntries(
-			Object.entries(slots).map(([slot, content]: [string, HeaderFooterContent | undefined]) => [
-				slot,
-				content && { partName: content.partName, sourcePartName: content.sourcePartName },
-			]),
+	// A section without headers may come back with no slots at all or an empty set of them (an
+	// editor that rebuilt every section's slots after editing another section's header).
+	const parts = (slots: HeaderFooterSlots | undefined) => {
+		const entries = Object.entries(slots ?? {}).filter(
+			(entry): entry is [string, HeaderFooterContent] => entry[1] !== undefined,
 		);
+		return entries.length
+			? Object.fromEntries(
+					entries.map(([slot, content]) => [
+						slot,
+						{ partName: content.partName, sourcePartName: content.sourcePartName },
+					]),
+				)
+			: undefined;
+	};
 	return sections?.map(({ headers, footers, ...section }) => ({
 		...section,
 		headers: parts(headers),
