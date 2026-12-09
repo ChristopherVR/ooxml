@@ -57,7 +57,15 @@ export function wrapsText(float: Pick<LayoutFloatBox, 'wrap'>): boolean {
 export function floatExclusion(
 	float: Pick<
 		LayoutFloatBox,
-		'xPx' | 'yPx' | 'widthPx' | 'heightPx' | 'wrap' | 'wrapText' | 'wrapSidesPx' | 'wrapPolygon'
+		| 'xPx'
+		| 'yPx'
+		| 'widthPx'
+		| 'heightPx'
+		| 'wrap'
+		| 'wrapText'
+		| 'wrapSidesPx'
+		| 'wrapVerticalPx'
+		| 'wrapPolygon'
 	> &
 		Partial<Pick<LayoutFloatBox, 'chart'>>,
 	anchorParagraphId?: string,
@@ -76,8 +84,10 @@ export function floatExclusion(
 		: turn
 			? turnedCorners(float, turn)
 			: undefined;
-	let top = float.yPx;
-	let bottom = top + float.heightPx;
+	// Text also keeps `distT`/`distB` (plus the effect extent) clear above and below the object, in
+	// the body as in a footer (3316: a top-and-bottom logo's 36 pt distB puts the title 36 pt lower).
+	let top = float.yPx - (float.wrapVerticalPx?.top ?? 0);
+	let bottom = float.yPx + float.heightPx + (float.wrapVerticalPx?.bottom ?? 0);
 	for (const point of vertices ?? []) {
 		top = Math.min(top, point.y);
 		bottom = Math.max(bottom, point.y);
