@@ -120,12 +120,38 @@ describe('inserting a field', () => {
 		['LINK', 'LINK Excel.Sheet.12 "C:\\data\\sales.xlsx" "Sheet1!R1C1" \\a'],
 		['DDE', 'DDE Excel "C:\\data\\sales.xlsx" "R1C1"'],
 		['DDEAUTO', 'DDEAUTO Excel "C:\\data\\sales.xlsx" "R1C1"'],
-	])('refuses a %s field, whose result comes from outside the document', async (_, instr) => {
+		// Older names Word 16 still reads as INCLUDETEXT and INCLUDEPICTURE.
+		['INCLUDE', 'INCLUDE "\\\\host\\share\\notes.docx"'],
+		['IMPORT', 'IMPORT "\\\\host\\share\\picture.png"'],
+	])('refuses a %s field, whose result comes from outside the document', async (name, instr) => {
 		const { bytes, ids } = await docx([{ text: 'See ' }]);
-		for (const instruction of [instr, ` ${instr.toLowerCase()} `, instr.replace(' "', '"')])
+		const rest = instr.slice(name.length);
+		// Word 16 reads the name in each of these spellings: any case, glued to its argument, in
+		// quotes or after a backslash.
+		const spellings = [
+			instr,
+			` ${instr.toLowerCase()} `,
+			instr.replace(' "', '"'),
+			`"${name}"${rest}`,
+			`\\${instr}`,
+			` "\\${name}"${rest}`,
+		];
+		for (const instruction of spellings)
 			await expect(
 				insertDocxField(bytes, { paragraphId: ids[0]!, runIndex: 0, offset: 4, instruction }),
 			).rejects.toThrow('outside the document');
+	});
+
+	it('refuses a name quoted in part, as Word reads `"INCLUDE"TEXT` as INCLUDE', async () => {
+		const { bytes, ids } = await docx([{ text: 'See ' }]);
+		await expect(
+			insertDocxField(bytes, {
+				paragraphId: ids[0]!,
+				runIndex: 0,
+				offset: 4,
+				instruction: '"INCLUDE"TEXT "\\\\host\\share\\notes.docx"',
+			}),
+		).rejects.toThrow('outside the document');
 	});
 
 	it('writes a field in a run of a rich text control, nested ones too, inside those controls', async () => {

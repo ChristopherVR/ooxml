@@ -78,8 +78,9 @@ is a visible diff. See [stability.md](../project/stability.md).
   `docx_suggest_run_text` (the same edit as tracked changes), `docx_fill_form_fields`,
   `docx_insert_field` (a `w:fldSimple` such as a MERGEFIELD, IF or DATE at a character offset of an
   ordinary run, taking its formatting and its rich text content controls; fields whose result comes
-  from outside the document are refused: INCLUDETEXT, INCLUDEPICTURE, LINK, DDE and DDEAUTO, which
-  read a file, reach a network path or start a program when Word updates them, and DATABASE,
+  from outside the document are refused, under any spelling Word reads (any case, quoted, after a
+  backslash): INCLUDETEXT and its older name INCLUDE, INCLUDEPICTURE and IMPORT, LINK, DDE and
+  DDEAUTO, which read a file, reach a network path or start a program when Word updates them, and DATABASE,
   FILESIZE, TEMPLATE, USERNAME, USERINITIALS, USERADDRESS and INFO), `docx_remove_field` (the
   innermost field holding a run, keeping its result as plain text unless `keepResult` is false;
   fields that span paragraphs are not reached), `docx_set_run_format` (bold, italic, underline, caps, small caps, highlight, shading, color, font

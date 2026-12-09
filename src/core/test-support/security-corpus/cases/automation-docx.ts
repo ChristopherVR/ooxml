@@ -1,3 +1,4 @@
+import { insertDocxField } from '../../../automation/docx-fields';
 import { findDocxText } from '../../../automation/docx-find';
 import { createDocument } from '../../../docx/model';
 import { saveDocx } from '../../../docx/save';
@@ -13,6 +14,32 @@ async function refusal(work: Promise<unknown>): Promise<string> {
 }
 
 export const cases: readonly SecurityCase[] = [
+	{
+		// Word 16 reads each of these as a field that loads a file or a network path on update.
+		name: 'an inserted field never names a source outside the document, however it is spelled',
+		limits: { ms: 2000, heapMb: 64 },
+		async run() {
+			const model = createDocument();
+			model.blocks = [{ type: 'paragraph', id: 'p0', runs: [{ text: 'See ' }] }];
+			const bytes = await saveDocx(model);
+			const spellings = [
+				'"INCLUDETEXT" "\\\\host.test\\share\\a.docx"',
+				'\\INCLUDETEXT "\\\\host.test\\share\\a.docx"',
+				'"INCLUDE"TEXT "\\\\host.test\\share\\a.docx"',
+				'IMPORT "\\\\host.test\\share\\a.png"',
+			];
+			return Promise.all(
+				spellings.map((instruction) =>
+					refusal(
+						insertDocxField(bytes, { paragraphId: 'p0', runIndex: 0, offset: 4, instruction }),
+					),
+				),
+			);
+		},
+		expected: Array(4).fill(
+			'A field whose result comes from outside the document (a file, a link, another program, the user or the machine) is refused',
+		),
+	},
 	{
 		// Sixty paragraphs of 10,000 characters: the worst pattern the guard accepts is quadratic in
 		// each (a fraction of a second), so a search without its time budget blocks for many seconds.
