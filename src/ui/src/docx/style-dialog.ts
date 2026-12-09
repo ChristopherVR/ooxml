@@ -3,7 +3,6 @@ import {
 	compareStylePriority,
 	isListedStyle,
 	listedStyles,
-	styleDisplayName,
 	stylesOf,
 	type DocumentModel,
 	type ParagraphFormatting,
@@ -11,6 +10,7 @@ import {
 	type StyleEdit,
 	type StyleKind,
 } from 'ooxml-core/docx';
+import { builtinStyleLabel, localizedStyleName } from './builtin-style-names';
 import { twipsFromPoints } from 'ooxml-core/units';
 import {
 	dialogButton,
@@ -134,7 +134,7 @@ export function createStyleDialog(options: StyleDialogOptions) {
 		)
 		.sort((a, b) => compareStylePriority(a.style, b.style));
 	for (const { style, kind } of choices)
-		chosen.add(new Option(styleDisplayName(style), kind + ':' + style.id));
+		chosen.add(new Option(localizedStyleName(style, locale), kind + ':' + style.id));
 	if (modify) {
 		const selected =
 			choices.find(
@@ -151,6 +151,9 @@ export function createStyleDialog(options: StyleDialogOptions) {
 		value === undefined ? '' : value ? 'on' : 'off';
 	const toggleState = (value: string) => (value ? value === 'on' : undefined);
 	let id: string | undefined;
+	// A built-in style's Name shows its localized name; left unchanged, the stored name is kept.
+	let storedName: string | undefined;
+	let shownName: string | undefined;
 	let run: RunFormatting = {};
 	let paragraph: ParagraphFormatting = {};
 	function reload() {
@@ -158,14 +161,16 @@ export function createStyleDialog(options: StyleDialogOptions) {
 		const kind = current?.kind ?? kindOf(type.value);
 		type.value = kind;
 		id = current?.style.id;
-		if (current) name.value = current.style.name ?? current.style.id;
+		storedName = current && (current.style.name ?? current.style.id);
+		shownName = current && (builtinStyleLabel(current.style, locale) ?? storedName);
+		if (shownName !== undefined) name.value = shownName;
 		const styles = stylesOf(model, kind);
 		const bases = listedStyles(
 			Object.values(styles).filter((style) => canBaseStyleOn(styles, style.id, id)),
 		);
 		basedOn.replaceChildren(
 			new Option(translate(locale, 'None'), ''),
-			...bases.map((style) => new Option(styleDisplayName(style), style.id)),
+			...bases.map((style) => new Option(localizedStyleName(style, locale), style.id)),
 		);
 		const sourceBase =
 			current?.style.basedOn ??
@@ -188,7 +193,7 @@ export function createStyleDialog(options: StyleDialogOptions) {
 		const followingStyles = listedStyles(Object.values(stylesOf(model, 'paragraph')));
 		following.replaceChildren(
 			new Option(translate(locale, 'Same style'), ''),
-			...followingStyles.map((style) => new Option(styleDisplayName(style), style.id)),
+			...followingStyles.map((style) => new Option(localizedStyleName(style, locale), style.id)),
 		);
 		if (paragraphStyle?.next && !followingStyles.some((style) => style.id === paragraphStyle.next))
 			following.add(new Option(paragraphStyle.next, paragraphStyle.next));
@@ -271,7 +276,7 @@ export function createStyleDialog(options: StyleDialogOptions) {
 		const kind = kindOf(type.value);
 		const common = {
 			...(id !== undefined && { id }),
-			name: name.value,
+			name: storedName !== undefined && name.value === shownName ? storedName : name.value,
 			...(basedOn.value && { basedOn: basedOn.value }),
 			runFormatting,
 		};
