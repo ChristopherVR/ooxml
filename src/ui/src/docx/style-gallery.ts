@@ -1,9 +1,14 @@
 import { resolveRunFormatting, type DocumentModel, type TextRun } from 'ooxml-core/docx';
 
-/** One tile: a style id (`''` is the paragraph's own default) and the name shown under its sample. */
+/**
+ * One tile: a style id (`''` is the paragraph's own default) and its name. `label`, when set, is
+ * the name shown instead (a built-in style's name in the interface language); the gallery's
+ * rules still read `name`.
+ */
 export interface GalleryStyle {
 	id: string;
 	name: string;
+	label?: string;
 }
 
 export type StyleKind = 'paragraph' | 'character';
@@ -67,7 +72,7 @@ export function createStyleTile(
 	tile.className = 'style-tile';
 	tile.dataset.styleId = style.id;
 	tile.dataset.styleKind = kind;
-	const displayName = displayStyleName(style.name);
+	const displayName = style.label ?? displayStyleName(style.name);
 	tile.setAttribute('aria-label', displayName);
 	tile.title = displayName;
 	tile.addEventListener('mousedown', (event) => event.preventDefault());

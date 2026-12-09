@@ -25,6 +25,7 @@ import {
 	type GalleryStyle,
 } from './style-gallery';
 import { createStylesPane, type StylesPane } from './styles-pane';
+import { localizedStyleName } from './builtin-style-names';
 import { openStylesGallery, type StylesData } from './styles-popover';
 
 interface Latest {
@@ -170,8 +171,8 @@ function currentData(
 	const latent = latentStyleChoices(model, model.latentStyles);
 	const offered = [...definitions, ...latent.filter((style) => style.kind === 'paragraph')];
 	const all: GalleryStyle[] = [
-		{ id: '', name: normal?.name || translate(locale, 'styles.inherit') },
-		...listedStyles(offered.filter((style) => !style.isDefault)).map(galleryEntry),
+		defaultEntry(normal, locale),
+		...listedStyles(offered.filter((style) => !style.isDefault)).map(galleryEntry(locale)),
 	];
 	const characterDefinitions = listedStyles([
 		...Object.values(model.characterStyles?.styles ?? {}).filter(
@@ -179,10 +180,10 @@ function currentData(
 		),
 		...latent.filter((style) => style.kind === 'character'),
 	]);
-	const characters = characterDefinitions.map(galleryEntry);
+	const characters = characterDefinitions.map(galleryEntry(locale));
 	return {
 		paragraph: galleryStyles(all, offered),
-		character: galleryCharacterStyles(characterDefinitions, definitions),
+		character: galleryCharacterStyles(characterDefinitions, definitions, locale),
 		allParagraph: all,
 		allCharacter: characters,
 		selectedParagraph: String(view.state.selection.$from.parent.attrs.style ?? ''),
@@ -228,21 +229,23 @@ export function syncStylePicker(
 	);
 	const options = [
 		{ id: '', name: translate(locale, 'styles.inherit') },
-		...listedStyles([...definitions, ...latent]).map(galleryEntry),
+		...listedStyles([...definitions, ...latent]).map(galleryEntry(locale)),
 	];
 	if (selected && !options.some((style) => style.id === selected)) {
 		const style = model.paragraphStyles?.styles[selected];
-		options.push(style ? galleryEntry(style) : { id: selected, name: selected });
+		options.push(style ? galleryEntry(locale)(style) : { id: selected, name: selected });
 	}
-	select.replaceChildren(...options.map((style) => new Option(style.name, style.id)));
+	select.replaceChildren(
+		...options.map((style) => new Option(style.label ?? style.name, style.id)),
+	);
 	select.value = selected;
 	select.disabled = !view.editable || !definitions.length;
 	const normal = definitions.find((style) => style.isDefault);
 	const offered = [...definitions, ...latent];
 	const tiles = galleryStyles(
 		[
-			{ id: '', name: normal?.name || translate(locale, 'styles.inherit') },
-			...listedStyles(offered.filter((style) => !style.isDefault)).map(galleryEntry),
+			defaultEntry(normal, locale),
+			...listedStyles(offered.filter((style) => !style.isDefault)).map(galleryEntry(locale)),
 		],
 		offered,
 	);
@@ -271,10 +274,20 @@ export function resetStylePicker(toolbar?: HTMLElement): void {
 	controls.group.remove();
 }
 
-const galleryEntry = (style: StyleMetadata): GalleryStyle => ({
-	id: style.id,
-	name: styleDisplayName(style),
-});
+/** A style as the gallery, the pane and the list show it: its name, and its name in `locale`. */
+const galleryEntry =
+	(locale: EditorLocale) =>
+	(style: StyleMetadata): GalleryStyle => {
+		const name = styleDisplayName(style);
+		const label = localizedStyleName(style, locale);
+		return label === name ? { id: style.id, name } : { id: style.id, name, label };
+	};
+
+/** The first tile: the document's default paragraph style, or "Style default" without one. */
+const defaultEntry = (normal: StyleMetadata | undefined, locale: EditorLocale): GalleryStyle =>
+	normal?.name
+		? { ...galleryEntry(locale)(normal), id: '', name: normal.name }
+		: { id: '', name: translate(locale, 'styles.inherit') };
 
 /** Whether the document marks its gallery styles (`w:qFormat`), as files Word saves do. */
 const marksGallery = (definitions: readonly StyleMetadata[]) =>
@@ -296,10 +309,12 @@ function galleryStyles(
 function galleryCharacterStyles(
 	characters: readonly StyleMetadata[],
 	paragraphs: readonly StyleMetadata[],
+	locale: EditorLocale,
 ): GalleryStyle[] {
+	const entry = galleryEntry(locale);
 	if (!marksGallery([...paragraphs, ...characters]))
-		return recommendedCharacterStyles(characters.map(galleryEntry));
-	return characters.filter((style) => isGalleryStyle(style, true)).map(galleryEntry);
+		return recommendedCharacterStyles(characters.map(entry));
+	return characters.filter((style) => isGalleryStyle(style, true)).map(entry);
 }
 
 const previews = new WeakMap<object, DocumentModel>();

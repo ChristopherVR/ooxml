@@ -3,7 +3,6 @@ import {
 	compareStylePriority,
 	isListedStyle,
 	listedStyles,
-	styleDisplayName,
 	stylesOf,
 	type DocumentModel,
 	type ParagraphFormatting,
@@ -11,6 +10,7 @@ import {
 	type StyleEdit,
 	type StyleKind,
 } from 'ooxml-core/docx';
+import { localizedStyleName } from './builtin-style-names';
 import { twipsFromPoints } from 'ooxml-core/units';
 import {
 	dialogButton,
@@ -134,7 +134,7 @@ export function createStyleDialog(options: StyleDialogOptions) {
 		)
 		.sort((a, b) => compareStylePriority(a.style, b.style));
 	for (const { style, kind } of choices)
-		chosen.add(new Option(styleDisplayName(style), kind + ':' + style.id));
+		chosen.add(new Option(localizedStyleName(style, locale), kind + ':' + style.id));
 	if (modify) {
 		const selected =
 			choices.find(
@@ -165,7 +165,7 @@ export function createStyleDialog(options: StyleDialogOptions) {
 		);
 		basedOn.replaceChildren(
 			new Option(translate(locale, 'None'), ''),
-			...bases.map((style) => new Option(styleDisplayName(style), style.id)),
+			...bases.map((style) => new Option(localizedStyleName(style, locale), style.id)),
 		);
 		const sourceBase =
 			current?.style.basedOn ??
@@ -188,7 +188,7 @@ export function createStyleDialog(options: StyleDialogOptions) {
 		const followingStyles = listedStyles(Object.values(stylesOf(model, 'paragraph')));
 		following.replaceChildren(
 			new Option(translate(locale, 'Same style'), ''),
-			...followingStyles.map((style) => new Option(styleDisplayName(style), style.id)),
+			...followingStyles.map((style) => new Option(localizedStyleName(style, locale), style.id)),
 		);
 		if (paragraphStyle?.next && !followingStyles.some((style) => style.id === paragraphStyle.next))
 			following.add(new Option(paragraphStyle.next, paragraphStyle.next));
