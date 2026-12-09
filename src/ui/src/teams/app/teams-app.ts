@@ -870,7 +870,7 @@ export class TeamsApp extends TeamsLitElement {
 			: nothing;
 	}
 
-	private moveSearchFocus(event: KeyboardEvent): void {
+	private searchKey(event: KeyboardEvent): void {
 		if (
 			event.defaultPrevented ||
 			event.isComposing ||
@@ -878,15 +878,24 @@ export class TeamsApp extends TeamsLitElement {
 			event.ctrlKey ||
 			event.metaKey ||
 			event.shiftKey ||
-			(event.key !== 'ArrowDown' && event.key !== 'ArrowUp') ||
+			(event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Escape') ||
 			!(event.currentTarget instanceof HTMLElement)
 		)
 			return;
 		const input = event.currentTarget.querySelector<HTMLInputElement>('input[type="search"]');
+		if (!input) return;
+		if (event.key === 'Escape') {
+			if (!input.value) return;
+			event.preventDefault();
+			event.stopPropagation();
+			this.teams.client?.search('');
+			input.focus();
+			return;
+		}
 		const results = Array.from(
 			event.currentTarget.querySelectorAll<HTMLButtonElement>('.results button'),
 		);
-		if (!input || !results.length) return;
+		if (!results.length) return;
 		const down = event.key === 'ArrowDown';
 		const index = results.findIndex((button) => button === event.target);
 		if (index < 0 && event.target !== input) return;
@@ -904,7 +913,7 @@ export class TeamsApp extends TeamsLitElement {
 		return html`
 			<header class="topbar">
 				<div class="brand"><span class="logo">T</span><span>${this.t('rail.teams')}</span></div>
-				<div class="search" @keydown=${this.moveSearchFocus}>
+				<div class="search" @keydown=${this.searchKey}>
 					<input
 						type="search"
 						aria-keyshortcuts="Control+Alt+E"

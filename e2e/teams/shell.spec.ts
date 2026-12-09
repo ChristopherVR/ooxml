@@ -99,3 +99,44 @@ test('opens global message search with the Teams web shortcut without losing a d
 	await expect(close).toBeFocused();
 	await expect(search).not.toBeFocused();
 });
+
+test('Escape clears workspace search and returns focus without changing a draft', async ({
+	page,
+}) => {
+	await page.goto(`/?local=1&name=Ada&room=search-escape-${Date.now()}`);
+	const general = page.getByRole('heading', { name: '# General', exact: true });
+	await expect(general).toBeVisible();
+	const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+	await composer.fill('Release review notes');
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	await expect(page.getByText('Release review notes', { exact: true })).toBeVisible();
+	await composer.fill('Keep this draft');
+	await composer.press('Control+Alt+e');
+
+	const search = page.getByRole('searchbox', { name: 'Search messages', exact: true });
+	const results = page.getByRole('list', { name: 'Search results', exact: true });
+	await expect(search).toBeFocused();
+	await search.fill('Release review');
+	const hit = results.getByRole('button', { name: /Release review notes/u });
+	await expect(hit).toBeVisible();
+	await search.press('ArrowDown');
+	await expect(hit).toBeFocused();
+	await hit.press('Escape');
+	await expect(results).toHaveCount(0);
+	await expect(search).toHaveValue('');
+	await expect(search).toBeFocused();
+	await expect(general).toBeVisible();
+	await expect(page.getByRole('complementary', { name: 'Thread', exact: true })).toHaveCount(0);
+	await expect(composer).toHaveValue('Keep this draft');
+
+	await search.fill('an unrelated query');
+	await expect(results.getByText('No results', { exact: true })).toBeVisible();
+	await search.dispatchEvent('keydown', { key: 'Escape', isComposing: true });
+	await expect(search).toHaveValue('an unrelated query');
+	await expect(results).toBeVisible();
+	await search.press('Escape');
+	await expect(results).toHaveCount(0);
+	await expect(search).toHaveValue('');
+	await expect(search).toBeFocused();
+	await expect(composer).toHaveValue('Keep this draft');
+});
