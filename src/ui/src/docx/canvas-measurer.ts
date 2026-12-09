@@ -3,6 +3,7 @@ import {
 	createFakeMeasurer,
 	cssFontStack,
 	wordFaceVerticalMetrics,
+	wordOwnVerticalMetrics,
 	ligatureCss,
 	type LayoutFontSpec,
 	type TextMeasurer,
@@ -113,16 +114,21 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 		// bullet's line 0.019 em short (M-104); and it makes Corbel's line its hhea 2473 units
 		// rather than Windows' 2500, 1.1% short (2149). When the browser's box is within 3% of the
 		// table's, the table's height and descent place the line; a box further off is another
-		// face than the one the table describes.
+		// face than the one the table describes. The table of a font's alternate or of Word's
+		// default face describes the face the browser measured only when the boxes agree: a font
+		// the browser has (Roboto Light, alternate Times New Roman, in 52; Source Sans Pro, taken
+		// for a font Word draws with Calibri, in 3270) keeps its own height, as in Word, which
+		// has these fonts too; only its descent may follow the table.
 		const word = wordFaceVerticalMetrics(font.family, font.fallback);
 		if (word && !word.lineGap) {
 			const total = word.ascent + word.descent;
 			const off = Math.abs(metrics.height - total);
+			const own = wordOwnVerticalMetrics(font.family) !== undefined;
 			// The table keeps four decimals: within them, the browser's box is the table's already.
 			const heightOff = off > 0.002;
 			const descentOff = Math.abs(metrics.height - metrics.ascent - word.descent) > 0.002;
-			if (off < 0.03 * total && (heightOff || descentOff)) {
-				if (heightOff) metrics.height = total;
+			if (off < (own ? 0.03 * total : 0.005) && (heightOff || descentOff)) {
+				if (heightOff && own) metrics.height = total;
 				metrics.ascent = metrics.height - word.descent;
 			}
 		}
