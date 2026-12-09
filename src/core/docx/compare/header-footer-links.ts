@@ -2,7 +2,7 @@ import { RELATIONSHIP_TYPES, parseRelationships, relationshipsPartFor } from '..
 import { openZip } from '../../opc/zip-limits';
 import { isWordNavigableHref } from '../hyperlink';
 import type { DocumentModel, HeaderFooterContent, Paragraph, Revision, TextRun } from '../model';
-import { elements, getR, named, parseReadOnly, REL_NS, WORD_NS } from '../xml';
+import { elements, getR, named, parseReadOnly, REL_NS, WORD_NS, type XmlElement } from '../xml';
 
 function isLiteralWebLink(href: unknown): href is string {
 	return isWordNavigableHref(href) && /^https?:\/\/.+/i.test(href) && !/["\\\s]/u.test(href);
@@ -22,41 +22,71 @@ export function trackedLinkField(run: TextRun, revision: Revision): TextRun[] {
 	];
 }
 
-function singleLinkParagraph(story: HeaderFooterContent): Paragraph | undefined {
-	const [block] = story.blocks;
-	const run = block?.type === 'paragraph' && block.runs.length === 1 ? block.runs[0] : undefined;
-	return story.blocks.length === 1 &&
-		block?.type === 'paragraph' &&
-		(!block.style || block.style === 'Header' || block.style === 'Footer') &&
-		run?.text &&
-		(!run.style || run.style === 'Hyperlink') &&
-		!run.field &&
-		isLiteralWebLink(run.link?.href) &&
-		!run.link?.anchor &&
-		!run.link?.tooltip
-		? block
-		: undefined;
+interface SimpleHeaderFooterLink {
+	paragraph: Paragraph;
+	run: TextRun;
+	index: number;
+	prefix: TextRun | undefined;
+	suffix: TextRun | undefined;
 }
 
-/** Certify that rebuilding this story only requires a plain paragraph and one safe external link. */
+function singleLinkParagraph(story: HeaderFooterContent): SimpleHeaderFooterLink | undefined {
+	const [paragraph] = story.blocks;
+	if (
+		story.blocks.length !== 1 ||
+		paragraph?.type !== 'paragraph' ||
+		(paragraph.style && paragraph.style !== 'Header' && paragraph.style !== 'Footer')
+	)
+		return undefined;
+	const index = paragraph.runs.findIndex((run) => run.link);
+	const run = paragraph.runs[index];
+	if (
+		!run?.text ||
+		index > 1 ||
+		paragraph.runs.length - index > 2 ||
+		(run.style && run.style !== 'Hyperlink') ||
+		run.field ||
+		!isLiteralWebLink(run.link?.href) ||
+		run.link?.anchor ||
+		run.link?.tooltip
+	)
+		return undefined;
+	return {
+		paragraph,
+		run,
+		index,
+		prefix: paragraph.runs[index - 1],
+		suffix: paragraph.runs[index + 1],
+	};
+}
+
+function isPlainTextRun(node: XmlElement): boolean {
+	if (!named(node, 'r')) return false;
+	const contents = elements(node);
+	return contents.length === 1 && named(contents[0], 't');
+}
+
+export type SimpleHeaderFooterLinks = ReadonlyMap<string, SimpleHeaderFooterLink>;
+
+/** Certify that rebuilding this story only requires plain text and one safe external link. */
 export async function simpleHeaderFooterLinks(
 	input: Uint8Array,
 	model: DocumentModel,
-): Promise<ReadonlySet<string>> {
-	const candidates = new Map<string, Paragraph>();
+): Promise<SimpleHeaderFooterLinks> {
+	const candidates = new Map<string, SimpleHeaderFooterLink>();
 	for (const section of model.sections ?? []) {
 		for (const slots of [section.headers, section.footers]) {
 			for (const story of [slots?.default, slots?.first, slots?.even]) {
 				if (!story?.partName) continue;
-				const paragraph = singleLinkParagraph(story);
-				if (paragraph) candidates.set(story.partName, paragraph);
+				const link = singleLinkParagraph(story);
+				if (link) candidates.set(story.partName, link);
 			}
 		}
 	}
-	const verified = new Set<string>();
+	const verified = new Map<string, SimpleHeaderFooterLink>();
 	if (!candidates.size) return verified;
 	const zip = await openZip(input);
-	for (const [part, paragraph] of candidates) {
+	for (const [part, candidate] of candidates) {
 		const xml = await zip.file(part)?.async('string');
 		if (!xml) continue;
 		const root = parseReadOnly(xml).documentElement;
@@ -68,9 +98,10 @@ export async function simpleHeaderFooterLinks(
 			const properties = elements(items.shift()!);
 			if (properties.length > 1 || properties.some((node) => !named(node, 'pStyle'))) continue;
 		}
-		const [link] = items;
+		const link = items[candidate.index];
 		if (
-			items.length !== 1 ||
+			items.length !== candidate.paragraph.runs.length ||
+			items.some((item, index) => index !== candidate.index && !isPlainTextRun(item)) ||
 			!link ||
 			!named(link, 'hyperlink') ||
 			Array.from(link.attributes).some(
@@ -98,9 +129,9 @@ export async function simpleHeaderFooterLinks(
 			relation &&
 			relation.type === RELATIONSHIP_TYPES.hyperlink &&
 			relation.mode === 'External' &&
-			relation.target === paragraph.runs[0]!.link?.href
+			relation.target === candidate.run.link?.href
 		)
-			verified.add(part);
+			verified.set(part, candidate);
 	}
 	return verified;
 }

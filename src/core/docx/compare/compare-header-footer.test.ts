@@ -389,71 +389,128 @@ it('tracks linked plain header and footer overrides without changing unrelated o
 	}
 });
 
-async function linkedHeaderFixture(first: Slot, second?: Slot, extraRelationship = false) {
+async function linkedStoryFixture(
+	first: Slot,
+	second?: Slot,
+	extraRelationship = false,
+	flanks?: readonly [prefix: string, suffix: string],
+) {
 	const zip = await JSZip.loadAsync(await packageWithStories([first], second ? [second] : [], []));
 	for (const slot of second ? [first, second] : [first]) {
-		const [, , id, text] = slot;
-		const path = 'word/header' + id + '.xml';
+		const [kind, , id, text] = slot;
+		const path = 'word/' + kind + id + '.xml';
+		const root = kind === 'header' ? 'hdr' : 'ftr';
 		const href = 'https://example.org/ref' + id;
+		const plain = (value: string | undefined) =>
+			value ? `<w:r><w:t xml:space="preserve">${value}</w:t></w:r>` : '';
 		zip.file(
 			path,
-			`<w:hdr xmlns:w="${W}" xmlns:r="${R}"><w:p><w:hyperlink r:id="rId1" w:history="1"><w:r><w:t>${text}</w:t></w:r></w:hyperlink></w:p></w:hdr>`,
+			`<w:${root} xmlns:w="${W}" xmlns:r="${R}"><w:p>${plain(flanks?.[0])}<w:hyperlink r:id="rId1" w:history="1"><w:r><w:t>${text}</w:t></w:r></w:hyperlink>${plain(flanks?.[1])}</w:p></w:${root}>`,
 		);
 		const extra = extraRelationship
 			? `<Relationship Id="rId2" Type="${R}/hyperlink" Target="https://example.org/unrelated" TargetMode="External"/>`
 			: '';
 		zip.file(
-			'word/_rels/header' + id + '.xml.rels',
+			'word/_rels/' + kind + id + '.xml.rels',
 			`<Relationships xmlns="${P}"><Relationship Id="rId1" Type="${R}/hyperlink" Target="${href}" TargetMode="External"/>${extra}</Relationships>`,
 		);
 	}
 	return zip.generateAsync({ type: 'uint8array' });
 }
 
-it.each([
+const inlineFlanks = ['Review: ', ' (internal reference)'] as const;
+const reviewLinkCases = [
 	{ addedOverride: true, revisedLabel: 'Updated manual' },
 	{ addedOverride: false, revisedLabel: 'Updated manual' },
 	{ addedOverride: true, revisedLabel: 'Reference' },
-])('reviews one inherited hyperlink override: %j', async ({ addedOverride, revisedLabel }) => {
-	const first = ['header', 'default', 1, 'Reference'] as const;
-	const linked = await linkedHeaderFixture(first);
-	const override = await linkedHeaderFixture(first, ['header', 'default', 2, revisedLabel]);
-	const [before, after] = addedOverride ? [linked, override] : [override, linked];
-	const result = await compareDocuments(before, after, COMPARE_OPTIONS);
-	expect(result.notCompared).not.toContain('headersAndFooters');
-	expect(result.summary).toMatchObject({ insertions: 1, deletions: 1 });
+];
+it.each([
+	...reviewLinkCases.map((test) => ({ ...test, kind: 'header' as const, inline: false })),
+	...(['header', 'footer'] as const).flatMap((kind) =>
+		reviewLinkCases.map((test) => ({ ...test, kind, inline: true })),
+	),
+])(
+	'reviews one inherited hyperlink override: %j',
+	async ({ addedOverride, revisedLabel, kind, inline }) => {
+		const first = [kind, 'default', 1, 'Reference'] as const;
+		const flanks = inline ? inlineFlanks : undefined;
+		const linked = await linkedStoryFixture(first, undefined, false, flanks);
+		const override = await linkedStoryFixture(
+			first,
+			[kind, 'default', 2, revisedLabel],
+			false,
+			flanks,
+		);
+		const [before, after] = addedOverride ? [linked, override] : [override, linked];
+		const result = await compareDocuments(before, after, COMPARE_OPTIONS);
+		expect(result.notCompared).not.toContain('headersAndFooters');
+		expect(result.summary).toMatchObject({ insertions: 1, deletions: 1 });
+		const slots = kind === 'header' ? 'headers' : 'footers';
 
-	for (const [resolve, takeOverride] of [
-		[acceptAllRevisions, addedOverride],
-		[rejectAllRevisions, !addedOverride],
-	] as const) {
-		const load = await loadDocx(result.bytes);
-		const reviewed = await loadDocx(await load.save(resolve(load.model)));
-		const sections = reviewed.model.sections!;
-		const selected = sections[1]?.headers?.default?.blocks[0];
-		expect(selected?.type).toBe('paragraph');
-		if (selected?.type !== 'paragraph') throw new Error('Expected a header paragraph');
-		expect(
-			selected.runs
+		for (const [resolve, takeOverride] of [
+			[acceptAllRevisions, addedOverride],
+			[rejectAllRevisions, !addedOverride],
+		] as const) {
+			const load = await loadDocx(result.bytes);
+			const reviewed = await loadDocx(await load.save(resolve(load.model)));
+			const sections = reviewed.model.sections!;
+			const firstBlock = sections[0]?.[slots]?.default?.blocks[0];
+			const selected = sections[1]?.[slots]?.default?.blocks[0];
+			expect(firstBlock?.type).toBe('paragraph');
+			expect(selected?.type).toBe('paragraph');
+			if (selected?.type !== 'paragraph' || firstBlock?.type !== 'paragraph')
+				throw new Error('Expected header or footer paragraphs');
+			const linkText = takeOverride ? revisedLabel : 'Reference';
+			const href = 'https://example.org/ref' + (takeOverride ? 2 : 1);
+			const linkRuns = selected.runs
 				.filter((run) => run.text)
 				.map(({ text, link, field }) => [
 					text,
 					link?.href ?? (field && fieldHyperlink(field.instr)?.href),
-				]),
-		).toEqual([
-			[
-				takeOverride ? revisedLabel : 'Reference',
-				'https://example.org/ref' + (takeOverride ? 2 : 1),
-			],
-		]);
-		expect(sections[2]?.headers?.default).toBeUndefined();
-	}
+				]);
+			expect(linkRuns).toEqual(
+				flanks
+					? [
+							[flanks[0], undefined],
+							[linkText, href],
+							[flanks[1], undefined],
+						]
+					: [[linkText, href]],
+			);
+			expect(firstBlock.runs.find((run) => run.link)?.link?.href).toBe('https://example.org/ref1');
+			expect(sections[2]?.[slots]?.default).toBeUndefined();
+			expect(listRevisions(reviewed.model)).toEqual([]);
+		}
+	},
+);
+
+it('keeps an inherited inline hyperlink override when the adjacent text also changes', async () => {
+	const first = ['header', 'default', 1, 'Reference'] as const;
+	const before = await linkedStoryFixture(first, undefined, false, inlineFlanks);
+	const override = await linkedStoryFixture(
+		first,
+		['header', 'default', 2, 'Updated manual'],
+		false,
+		inlineFlanks,
+	);
+	const source = await JSZip.loadAsync(override);
+	const path = 'word/header2.xml';
+	const xml = (await source.file(path)!.async('string')).replace('Review:', 'Update:');
+	source.file(path, xml);
+	const result = await compareDocuments(
+		before,
+		await source.generateAsync({ type: 'uint8array' }),
+		COMPARE_OPTIONS,
+	);
+	expect(result.notCompared).toContain('headersAndFooters');
+	const actual = await JSZip.loadAsync(result.bytes);
+	expect(await actual.file(path)!.async('string')).toBe(xml);
 });
 
 it('keeps an inherited hyperlink override with extra relationships as revised', async () => {
 	const first = ['header', 'default', 1, 'Reference'] as const;
-	const before = await linkedHeaderFixture(first);
-	const revised = await linkedHeaderFixture(
+	const before = await linkedStoryFixture(first);
+	const revised = await linkedStoryFixture(
 		first,
 		['header', 'default', 2, 'Updated manual'],
 		true,

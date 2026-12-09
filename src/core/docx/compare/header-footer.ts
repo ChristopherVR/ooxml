@@ -1,12 +1,6 @@
-import type {
-	Block,
-	HeaderFooterContent,
-	HeaderFooterSlots,
-	Paragraph,
-	SectionProperties,
-} from '../model';
+import type { Block, HeaderFooterContent, HeaderFooterSlots, SectionProperties } from '../model';
 import type { CompareContext } from './context';
-import { trackedLinkField } from './header-footer-links';
+import { trackedLinkField, type SimpleHeaderFooterLinks } from './header-footer-links';
 import { compareStory } from './story';
 import { compareStoryTextBoxes } from './text-boxes';
 import { isAtomicRun } from './tokens';
@@ -84,7 +78,7 @@ export function compareHeadersAndFooters(
 	bothEven: boolean,
 	unmatchedOriginalStories: ReadonlySet<string>,
 	unmatchedRevisedStories: ReadonlySet<string>,
-	links: { original: ReadonlySet<string>; revised: ReadonlySet<string> },
+	links: { original: SimpleHeaderFooterLinks; revised: SimpleHeaderFooterLinks },
 ): { sections: SectionProperties[] | undefined; complete: boolean } {
 	const before = original ?? [];
 	const after = revised ?? [];
@@ -147,25 +141,35 @@ export function compareHeadersAndFooters(
 		);
 	};
 
-	const linkPair = (a: HeaderFooterContent, b: HeaderFooterContent): boolean =>
-		!!a.partName && !!b.partName && links.original.has(a.partName) && links.revised.has(b.partName);
-	const compareLink = (a: HeaderFooterContent, b: HeaderFooterContent): Block[] => {
-		const original = a.blocks[0] as Paragraph;
-		const revised = b.blocks[0] as Paragraph;
-		const oldLink = original.runs[0]!;
-		const newLink = revised.runs[0]!;
+	const linkPair = (a: HeaderFooterContent, b: HeaderFooterContent) => {
+		const before = a.partName ? links.original.get(a.partName) : undefined;
+		const after = b.partName ? links.revised.get(b.partName) : undefined;
+		if (
+			before &&
+			after &&
+			before.prefix?.text === after.prefix?.text &&
+			before.suffix?.text === after.suffix?.text
+		)
+			return [before, after] as const;
+		return undefined;
+	};
+	const compareLink = ([before, after]: NonNullable<ReturnType<typeof linkPair>>): Block[] => {
+		const { paragraph: original, run: oldLink } = before;
+		const { paragraph: revised, run: newLink, prefix, suffix } = after;
 		if (oldLink.text === newLink.text && oldLink.link?.href === newLink.link?.href) {
-			return compareStory(a.blocks, b.blocks, context);
+			return compareStory([original], [revised], context);
 		}
-		// An entire hyperlink is replaced even if its displayed address text did not change.
+		// Replace the complete hyperlink, keeping unchanged neighbouring runs outside the revisions.
 		const previous = context.importRun(oldLink)!;
 		const formatRevision = context.paragraphFormat(original, revised);
 		return [
 			{
 				...revised,
 				runs: [
+					...(prefix ? [prefix] : []),
 					...trackedLinkField(previous, context.revision('delete')),
 					...trackedLinkField(newLink, context.revision('insert')),
+					...(suffix ? [suffix] : []),
 				],
 				...(formatRevision && { formatRevision }),
 			},
@@ -219,14 +223,14 @@ export function compareHeadersAndFooters(
 				if (!b && a?.partName && ((blankAllowed && plainStory(a)) || linkedB)) {
 					const partName = nextStoryName(kind);
 					if (partName) {
+						const hyperlink = linkedB && linkPair(a, linkedB);
 						restoreStory(
 							{ index, kind, slot },
 							{
 								partName,
-								blocks:
-									linkedB && linkPair(a, linkedB)
-										? compareLink(a, linkedB)
-										: compareStory(a.blocks, linkedB?.blocks ?? emptyStory(context), context),
+								blocks: hyperlink
+									? compareLink(hyperlink)
+									: compareStory(a.blocks, linkedB?.blocks ?? emptyStory(context), context),
 							},
 						);
 						continue;
@@ -273,8 +277,9 @@ export function compareHeadersAndFooters(
 			groups.length === 1 &&
 			(links.original.has(first.original.partName) || links.revised.has(partName))
 		) {
-			if (linkPair(first.original, first.revised)) {
-				compared.set(partName, compareLink(first.original, first.revised));
+			const hyperlink = linkPair(first.original, first.revised);
+			if (hyperlink) {
+				compared.set(partName, compareLink(hyperlink));
 			} else {
 				complete = false;
 			}
