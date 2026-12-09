@@ -10,7 +10,7 @@ import { runFieldInstruction } from './field-runs';
 import { annotationEdge } from './inline-annotations';
 import { isAnnotationWrapper, isPositionMarker, type InlineMarker } from './inline-markers';
 import { runPositionalTab, runSymbol } from './special-characters';
-import { hasSpecialBreak, isCachedPageBreak, isModeledBreak } from './breaks';
+import { hasSpecialBreak, isCachedPageBreak, isModeledBreak, splitBreakRun } from './breaks';
 import { isCommentReferenceRun } from './parse-revisions';
 import { isCommentAnchorElement, isRevisionWrapperElement } from './write-revisions';
 import { getW, isElement, named, type XmlElement } from './xml';
@@ -124,8 +124,13 @@ function runsOf(
 			// A comment's reference run is carried like a marker (comment-anchors-write.ts).
 			if (isCommentReferenceRun(child))
 				markers.push({ element: child, boundary: slots.length, ...inContainer });
-			else if (!runIsSafe(child)) return false;
-			else slots.push({ element: child, ...inContainer });
+			else
+				// A page or column break beside other content is a run of its own in the model
+				// (parse-revisions.ts), so each piece is a slot; the pieces replace the run.
+				for (const piece of splitBreakRun(child)) {
+					if (!runIsSafe(piece)) return false;
+					slots.push({ element: piece, ...inContainer });
+				}
 		} else if (
 			isPositionMarker(child) ||
 			named(child, 'commentRangeStart') ||
