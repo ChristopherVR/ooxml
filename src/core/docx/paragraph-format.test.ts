@@ -146,7 +146,7 @@ describe('DOCX paragraph formatting', () => {
 	);
 
 	it.each(['page', 'column'] as const)(
-		'still protects a %s break mixed into a run alongside text, since it cannot be relocated safely',
+		'splits a %s break mixed into a run alongside text into runs of their own when edited',
 		async (kind) => {
 			const zip = new JSZip();
 			zip.file(
@@ -158,7 +158,12 @@ describe('DOCX paragraph formatting', () => {
 			expect(await loaded.save()).toEqual(bytes);
 			const paragraph = expectParagraph(loaded.model.blocks[0]);
 			paragraph.spacingBeforeTwips = twips(120);
-			await expect(loaded.save()).rejects.toThrow('contains inline OOXML');
+			const xml = await documentXml(await loaded.save());
+			expect(xml).toContain('w:before="120"');
+			expect(xml.match(new RegExp(`<w:br w:type="${kind}"/>`, 'g'))).toHaveLength(1);
+			expect(xml).toMatch(
+				new RegExp(`<w:t>Before</w:t></w:r><w:r><w:br w:type="${kind}"/></w:r><w:r><w:t>After`),
+			);
 		},
 	);
 
