@@ -18,7 +18,8 @@ const FACES: Record<string, { ascent: number; descent: number; line: number }> =
 };
 
 const sizeOf = (font: string) => Number(/([\d.]+)px/u.exec(font)?.[1] ?? NaN);
-const faceOf = (font: string) => Object.entries(FACES).find(([name]) => font.includes(name))?.[1];
+let faces = FACES;
+const faceOf = (font: string) => Object.entries(faces).find(([name]) => font.includes(name))?.[1];
 // Chromium draws a font at its size rounded down to 1/100 px (14.66 px for 11 pt) and joins "tt"
 // into a glyph 73 units narrower than the two letters unless ligatures are turned off.
 const drawnSize = (size: number) => Math.floor(size * 100) / 100;
@@ -26,9 +27,13 @@ const ADVANCE = 1000;
 const widthAt = (text: string, size: number, ligatures: boolean) =>
 	((text.length * ADVANCE - (ligatures ? (text.match(/tt/g)?.length ?? 0) * 73 : 0)) * size) / 2048;
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+	vi.restoreAllMocks();
+	faces = FACES;
+});
 
-function mockBrowser() {
+function mockBrowser(reported: typeof FACES = FACES) {
+	faces = reported;
 	vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function () {
 		const context = {
 			font: '',
@@ -170,6 +175,35 @@ describe('where the line gap goes (#382)', () => {
 		const font = { family: 'Calibri', sizePx };
 		expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * 1950) / 2048, 3);
 		expect(measurer.lineHeightOf(font)).toBeCloseTo((sizePx * 2500) / 2048, 3);
+	});
+
+	it.each([
+		['Calibri', 'Calibri', 1950],
+		// A font Word lacks is drawn with Calibri: the stand-in the browser has takes its baseline.
+		['Marianne', 'Calibri', 1950],
+		['Candara', 'Candara', 1950],
+	])(
+		'keeps the Windows descent of %s where the browser reads its hhea metrics (M-104)',
+		(family, face, winAscent) => {
+			// Chromium on Linux: Calibri's hhea ascender 1536 and descender 512 with a 452 unit gap.
+			mockBrowser({ ...FACES, [face]: { ascent: 1536, descent: 512, line: 2500 } });
+			const measurer = createCanvasMeasurer();
+			const font = {
+				family,
+				sizePx,
+				...(family === face ? {} : { fallback: { familyClass: 'swiss' as const } }),
+			};
+			// The Office table keeps four decimals of the em.
+			expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * winAscent) / 2048, 2);
+			expect(measurer.lineHeightOf(font)).toBeCloseTo((sizePx * 2500) / 2048, 3);
+		},
+	);
+
+	it('leaves a font outside the Office table on the browser metrics', () => {
+		mockBrowser({ ...FACES, 'Open Sans': { ascent: 1567, descent: 492, line: 2789 } });
+		const measurer = createCanvasMeasurer();
+		const font = { family: 'Open Sans', sizePx };
+		expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * (2789 - 492)) / 2048, 3);
 	});
 
 	it('splits the typographic gap of a USE_TYPO_METRICS font above and below the text', () => {
