@@ -4,6 +4,9 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { docxParagraphs, inspectDocx, setDocxRunText, suggestDocxRunText } from './docx';
 import { loadDocx } from '../docx/parse';
+import { wrapDocxContentControl } from './docx-controls';
+import { setDocxRunFormat } from './docx-format';
+import { deleteDocxParagraph, insertDocxParagraph, splitDocxRun } from './docx-paragraphs';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -129,5 +132,23 @@ describe('Word run tools in every story', () => {
 		await expect(setDocxRunText(copied, 'txbx5-p0', 0, 'x')).rejects.toThrow(
 			'more than one paragraph',
 		);
+	});
+
+	it('keeps the paragraph, split, format and wrap tools to the body and its tables', async () => {
+		// A shared header has a copy per section, which these one-paragraph edits would not keep alike.
+		const bytes = await fixture({ sections: 2 });
+		for (const id of ['wordheader1xml-p0', 'fn1-p0']) {
+			expect(await textOf(bytes, id)).toMatch(/City/u);
+			const refused = [
+				insertDocxParagraph(bytes, { paragraphId: id, position: 'after', text: 'More' }),
+				deleteDocxParagraph(bytes, id),
+				splitDocxRun(bytes, { paragraphId: id, runIndex: 0, offset: 2 }),
+				setDocxRunFormat(bytes, { paragraphId: id, runIndex: 0, set: { bold: true } }),
+				wrapDocxContentControl(bytes, { level: 'inline', paragraphId: id, firstRunIndex: 0 }),
+			];
+			for (const result of refused)
+				await expect(result).rejects.toThrow(/does not exist|do not exist/u);
+		}
+		expect(await textOf(bytes, 'wordheader1xml-p0')).toBe('Header City');
 	});
 });
