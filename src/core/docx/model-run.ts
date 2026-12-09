@@ -227,6 +227,8 @@ export interface TextRun extends NumberTypography {
 	 * a degree. Read for the line height; the source XML keeps the effect on save.
 	 */
 	textShadow?: { blurRad: number; dist: number; dir: number };
+	/** Office 2010 `w14:glow` text effect radius in EMU. Read for the line height; the XML keeps it. */
+	textGlow?: { rad: number };
 	/** Word 2010 camera and lighting for text. The original effect XML is retained on save. */
 	textScene3d?: {
 		scene: import('../drawingml/text-3d-model').DrawingScene3D;
