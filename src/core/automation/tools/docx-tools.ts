@@ -11,6 +11,7 @@ import {
 	removeDocxCustomXmlPart,
 	setDocxCustomXmlPart,
 } from '../docx-custom-xml';
+import { findDocxText, listDocxFields } from '../docx-find';
 import { setDocxRunFormat } from '../docx-format';
 import { fillDocxFormFields, listDocxFormFields } from '../docx-forms';
 import { deleteDocxParagraph, insertDocxParagraph, splitDocxRun } from '../docx-paragraphs';
@@ -32,7 +33,7 @@ const listItems = z
 	.max(1000);
 
 /**
- * Word tools: inspect, create, edit and format runs, paragraphs, controls, forms, custom XML,
+ * Word tools: inspect, find, create, edit and format runs, paragraphs, controls, forms, custom XML,
  * accept tracked changes or turn Track Changes on and off, and save as PDF.
  */
 export const docxTools: readonly AutomationTool[] = [
@@ -53,6 +54,29 @@ export const docxTools: readonly AutomationTool[] = [
 		extensions,
 		input: {},
 		run: (bytes) => listDocxFormFields(bytes),
+	}),
+	readTool({
+		name: 'docx_find_text',
+		description:
+			"Find text in every story (body, tables, headers, footers, footnotes, endnotes, text boxes; a header or footer several sections share is searched once) as Word's Find does, across run boundaries: case-insensitive unless matchCase, literal unless regex (a JavaScript regular expression). Field results are searched, field codes and deleted tracked text are not. Each match gives its paragraphId, which names its story as docx_inspect lists it and the edit tools take it (wordheader1xml-p0, fn2-p0, txbx5-p0), from (its first character) and to (just after its last) as {runIndex, offset} with offsets in UTF-16 code units of the run's text, its text and up to 40 characters before and after it. A regular expression is bounded: at most 200 characters, at most one unbounded quantifier (*, +, {n,}), no repeated group holding a quantifier or an alternative such as (a+)+ or (a|b)*, no backreference, at most 10,000 choices from quantifiers and alternatives at each position (an unbounded quantifier counts as 1000, so it leaves 10 to the rest); it searches the first 10,000 characters of each paragraph, and clipped counts the paragraphs it searched only in part. Returns at most maxResults matches (default 100); total counts every match in the searched text, also those past maxResults.",
+		format,
+		extensions,
+		input: {
+			text: id.max(32_767),
+			regex: z.boolean().optional(),
+			matchCase: z.boolean().optional(),
+			maxResults: z.number().int().min(1).max(1000).optional(),
+		},
+		run: (bytes, { text, ...options }) => findDocxText(bytes, text, options),
+	}),
+	readTool({
+		name: 'docx_list_fields',
+		description:
+			'List the fields (MERGEFIELD, IF, DATE, form fields...) of every story (body, tables, headers, footers, notes, text boxes) in document order, an outer field before those nested in it: paragraphId (naming its story, as the edit tools take it), runIndex (the run starting the field), instruction (a nested field appears as {its instruction}), the text it shows and whether it is a simple field. Fields spanning paragraphs are not listed. Returns at most maxResults fields (default 1000) and the total.',
+		format,
+		extensions,
+		input: { maxResults: z.number().int().min(1).max(10_000).optional() },
+		run: (bytes, p) => listDocxFields(bytes, p),
 	}),
 	createTool({
 		name: 'docx_create',
