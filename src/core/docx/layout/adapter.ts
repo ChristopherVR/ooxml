@@ -1002,7 +1002,7 @@ export function adaptDocumentModel(
 		const visible = visibleReviewParagraph(paragraph, reviewMode);
 		const footnotes =
 			markLabel === undefined
-				? paragraphFootnotes(visible, visibleModel, noteLabel, adaptNoteBlock)
+				? paragraphFootnotes(visible, visibleModel, noteLabel, adaptFootnoteBlock)
 				: [];
 		const { betweenBorder, ...box } = paragraphBox(resolved, model.theme);
 		const edges = blockTags.get(paragraph);
@@ -1228,6 +1228,15 @@ export function adaptDocumentModel(
 			: adaptTable(block, model, (paragraph, _, style, suppressAutoBefore) =>
 					adaptParagraph(paragraph, markLabel, style, suppressAutoBefore),
 				);
+	}
+
+	// A footnote cannot break the page: Word ends the line at a page or column break as at a
+	// text-wrapping break (M-93: a note paragraph holding only a page break takes two lines).
+	function adaptFootnoteBlock(block: Block, markLabel: string): LayoutBlock {
+		const adapted = adaptNoteBlock(block, markLabel);
+		if (adapted.kind === 'paragraph' && adapted.runs.some((run) => run.breakAfter))
+			adapted.breaksEndLines = true;
+		return adapted;
 	}
 
 	const blocks = [

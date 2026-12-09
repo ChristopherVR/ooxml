@@ -907,7 +907,10 @@ function measureParagraph(
 		if (token.kind === 'pageBreak' || token.kind === 'columnBreak') {
 			if (!placed.length) firstToken = tokenIndex;
 			const opensParagraph = !placed.length && lines.length === firstLineIndex;
-			flushLine(true, token.kind === 'pageBreak' ? 'page' : 'column');
+			flushLine(
+				true,
+				paragraph.breaksEndLines ? undefined : token.kind === 'pageBreak' ? 'page' : 'column',
+			);
 			if (opensParagraph) firstLineIndex = lines.length;
 			keepLeadingSpaces = true;
 			continue;
@@ -1320,9 +1323,15 @@ function measureParagraph(
 	// A cell's terminal paragraph with no content consists solely of its end mark.
 	const hiddenCellMark = paragraph.hideCellEndMark && tokens.length === 0;
 	// Measured in Word 16: a text-wrapping break that ends the paragraph ends its line and the
-	// paragraph mark takes one more, empty, line (a page or column break does not). A hidden cell
-	// end mark takes none (Word COM, cell-end-marker fixture).
-	const endsWithLineBreak = tokens.at(-1)?.kind === 'lineBreak' && !paragraph.hideCellEndMark;
+	// paragraph mark takes one more, empty, line (a page or column break does not, except in a
+	// footnote, where it acts as a text-wrapping break). A hidden cell end mark takes none (Word
+	// COM, cell-end-marker fixture).
+	const lastKind = tokens.at(-1)?.kind;
+	const endsWithLineBreak =
+		(lastKind === 'lineBreak' ||
+			(paragraph.breaksEndLines === true &&
+				(lastKind === 'pageBreak' || lastKind === 'columnBreak'))) &&
+		!paragraph.hideCellEndMark;
 	if (!hiddenCellMark) flushLine(lines.length === 0 || endsWithLineBreak, undefined);
 
 	const lastIndex = lines.length - 1;
