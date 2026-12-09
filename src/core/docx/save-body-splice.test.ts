@@ -291,3 +291,40 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		expect(drawings.next()).toBe('5');
 	});
 });
+
+describe('saving a header or footer edit', () => {
+	it('splices the body and keeps document.xml as it was', async () => {
+		const { letterheadFixture } = await import('./test-support/letterhead-fixture');
+		const bytes = await letterheadFixture();
+		const loaded = await loadDocx(bytes);
+		const header = loaded.model.sections?.[0]?.headers?.first;
+		const first = header?.blocks[0];
+		if (!header || first?.type !== 'paragraph') throw new Error('Expected a header paragraph');
+		const before = bodySplicing.spliced;
+		const edited: DocumentModel = {
+			...loaded.model,
+			sections: loaded.model.sections!.map((section, index) =>
+				index
+					? section
+					: {
+							...section,
+							headers: {
+								...section.headers,
+								first: {
+									...header,
+									blocks: [
+										{ ...first, runs: [...first.runs, { text: ' edited' }] },
+										...header.blocks.slice(1),
+									],
+								},
+							},
+						},
+			),
+		};
+		const parts = await partsOf(await loaded.save(edited, undefined, { now, ids: seeded() }));
+		const source = await partsOf(bytes);
+		expect(bodySplicing.spliced).toBe(before + 1);
+		expect(parts['word/header1.xml']).toContain('edited');
+		expect(canonical(parts['word/document.xml']!)).toBe(canonical(source['word/document.xml']!));
+	});
+});
