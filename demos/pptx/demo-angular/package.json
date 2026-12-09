@@ -10,12 +10,12 @@
 		"typecheck": "tsc --noEmit -p tsconfig.json"
 	},
 	"dependencies": {
-		"@ai-sdk/openai-compatible": "^3.0.99",
+		"@ai-sdk/openai-compatible": "^3.0.100",
 		"@angular/common": "^22.3.2",
 		"@angular/core": "^22.3.2",
 		"@angular/platform-browser": "^22.3.2",
 		"@ngx-translate/core": "^18.1.0",
-		"ai": "^7.1.0",
+		"ai": "^7.1.1",
 		"emf-converter": "5.0.9",
 		"fast-xml-parser": "^5.12.1",
 		"html2canvas-pro": "^2.6.6",
