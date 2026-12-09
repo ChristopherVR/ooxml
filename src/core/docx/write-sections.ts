@@ -24,6 +24,7 @@ const WRITABLE = new Set([
 	'headerDistanceTwips',
 	'footerDistanceTwips',
 	'gutterTwips',
+	'paperSource',
 	'rtlGutter',
 	'columns',
 	'documentLineGrid',

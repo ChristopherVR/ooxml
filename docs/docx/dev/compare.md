@@ -114,6 +114,9 @@ place and have unique, unchanged text outside the text box. Existing individuall
 | `tableFormatting`     | Formatting disabled, or some grid, row, cell or table properties could not be restored safely.                                   |
 | `sections`            | Formatting disabled, or unmatched boundaries and untracked page setup settings.                                                  |
 
+Tracked page setup includes first-page and subsequent-page printer tray choices. Rejecting the
+change restores the original choices or removes an override if no tray was specified before.
+
 A single otherwise unchanged move to or from the final body paragraph keeps the separate
 tracked paragraph breaks that Word uses.
 
