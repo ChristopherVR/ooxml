@@ -21,7 +21,7 @@ import { dialogColorField } from './dialog-color-field';
 import { closeRibbonPopover } from './ribbon-popover';
 import { focusView } from './focus-view';
 import { type EditorLocale } from './localization';
-import { FONT_FAMILIES, parseFontFamily, parseFontSize } from './ribbon-combo';
+import { FONT_FAMILIES, fontFamilyItems, parseFontFamily, parseFontSize } from './ribbon-combo';
 import { createFontAdvanced } from './font-advanced';
 import { createFontDialogTabs } from './font-dialog-tabs';
 import { closeHistory } from 'prosemirror-history';
@@ -59,6 +59,7 @@ const styleOf = (bold: boolean, italic: boolean): Style =>
 export function createFontDialog(
 	getView: () => EditorView | undefined,
 	getHistoryView = getView,
+	getFamilies: () => readonly string[] | undefined = () => undefined,
 ): FormatDialog {
 	const element = createDialogShell('Font', 'dve-format-dialog dve-font-dialog');
 	const dirty = new Set<keyof FontFormat>();
@@ -247,6 +248,7 @@ export function createFontDialog(
 		open() {
 			const view = getView();
 			if (!view?.editable) return;
+			list.replaceChildren(...fontFamilyItems(getFamilies()).map((name) => new Option(name)));
 			element.replaceChildren(...content);
 			localizeDialog(element, locale);
 			initial = readFontFormat(view.state);

@@ -295,6 +295,7 @@ export class EditorCore {
 			model: () => this.model,
 			canDefineList: () => !this.readOnly && !this.collab.active,
 			theme: () => this.model.theme,
+			fontFamilies: () => this.viewOptions.customization.fontFamilies,
 			zoom: {
 				percent: () => Math.round(this.pages.zoom * 100),
 				setPercent: (percent) => this.pages.setZoom(percent),

@@ -96,6 +96,8 @@ export interface FormatDialogsHost {
 	inspector?: Omit<DocumentInspectorHost, 'model' | 'restoreFocus'>;
 	/** The document theme, for chart previews. */
 	theme?(): ThemeCatalog | undefined;
+	/** The host's font names for the Font dialog (`customization.fontFamilies`); none: Word's. */
+	fontFamilies?(): readonly string[] | undefined;
 }
 
 /** The Font and Paragraph dialogs opened from the ribbon's group launchers. */
@@ -109,6 +111,7 @@ export class FormatDialogs {
 			font: createFontDialog(
 				() => host.view(),
 				() => host.historyView?.() ?? host.view(),
+				() => host.fontFamilies?.(),
 			),
 			paragraph: createParagraphDialog(
 				() => host.view(),

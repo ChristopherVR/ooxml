@@ -41,6 +41,19 @@ describe('<docx-editor> customization', () => {
 		expect(resolved.canEdit).toBe(true);
 	});
 
+	it('fontFamilies replaces the names the Font box offers', () => {
+		type Combo = HTMLInputElement & { comboItems: string[] };
+		const fontBox = (editor: DocxEditorElement) =>
+			root(editor).querySelector<Combo>('input[aria-label="Font family"]')!;
+		expect(resolveWordCustomization({ fontFamilies: [' ', ''] }).fontFamilies).toBeUndefined();
+		const editor = mount({ fontFamilies: [' Marianne ', 'Luciole', 'Arial', 'marianne'] });
+		// The font at the caret (the blank document's Calibri) is added, as for any document font.
+		expect(fontBox(editor).comboItems).toEqual(['Arial', 'Calibri', 'Luciole', 'Marianne']);
+		editor.customization = null;
+		expect(fontBox(editor).comboItems).toContain('Times New Roman');
+		expect(fontBox(editor).comboItems).not.toContain('Marianne');
+	});
+
 	it('capabilities hide ribbon controls without touching hiddenActions', () => {
 		const editor = mount({ capabilities: { print: false, find: false } });
 		expect(hidden(editor, 'Print')).toBe(true);
