@@ -75,6 +75,12 @@ describe('DOCX multilingual metadata', () => {
 		const paragraph = expectParagraph(loaded.model.blocks[0]);
 		at(paragraph.runs, 0).eastAsiaLanguage = 'zh-Hans-CN';
 		expect(await loaded.save()).toBeInstanceOf(Uint8Array);
+		// Word writes a Spanish run with the traditional sort as es-ES_tradnl (2134, 3047, 4034…):
+		// any edit of a document holding one was refused.
+		at(paragraph.runs, 0).language = 'es-ES_tradnl';
+		expect(await xmlOf(await loaded.save())).toContain('w:val="es-ES_tradnl"');
+		at(paragraph.runs, 0).language = '0409';
+		expect(await loaded.save()).toBeInstanceOf(Uint8Array);
 		at(paragraph.runs, 0).language = 'en--US';
 		await expect(loaded.save()).rejects.toThrow('Invalid BCP 47 language tag: en--US');
 		at(paragraph.runs, 0).language = 'en"><evil';
