@@ -1,4 +1,4 @@
-import type { LayoutColumns, LayoutFloat, LayoutParagraph } from './input';
+import type { LayoutColumns, LayoutFloat, LayoutPageGeometry, LayoutParagraph } from './input';
 import type { LayoutColumnBox, LayoutFloatBox, LayoutLine, LayoutPageBox } from './result';
 import { pxToTwips, twipsToPx } from './units';
 import { floatExclusion, wrapsText } from './wrap';
@@ -113,20 +113,49 @@ export function isParagraphAnchoredV(float: Pick<FloatFrame, 'relativeFromV'>): 
 export function paragraphStartWraps(
 	paragraph: LayoutParagraph,
 	columns: LayoutColumns | undefined,
+	page?: Pick<LayoutPageGeometry, 'widthPx' | 'marginLeftPx' | 'marginRightPx'>,
 ): LayoutFloat[] | undefined {
 	// An object reaching another column, or an out-of-flow frame, still needs page-wide wrapping.
 	if (!paragraph.floats?.length || paragraph.textFrame || (columns?.count ?? 1) > 1) return;
+	const columnWidthPx =
+		page &&
+		(columns?.widths?.[0]?.widthPx ?? page.widthPx - page.marginLeftPx - page.marginRightPx);
 	const floats = paragraph.floats.filter(
 		(float) =>
-			float.wrap === 'topAndBottom' &&
 			(float.sourceOffset ?? 0) === 0 &&
 			(!float.relativeFromV || float.relativeFromV === 'paragraph') &&
-			(float.alignV === 'top' || (!float.alignV && !float.offsetYPx && !float.offsetYPercent)) &&
 			float.relativeFromH !== 'character' &&
-			!float.textBox,
+			!float.textBox &&
+			((float.wrap === 'topAndBottom' &&
+				(float.alignV === 'top' || (!float.alignV && !float.offsetYPx && !float.offsetYPercent))) ||
+				fillsColumnFromTop(float, columnWidthPx)),
 	);
 	return floats.length ? floats : undefined;
 }
+
+/**
+ * A square, tight or through object starting at (or just above) its paragraph's top that leaves
+ * no room for text on either side of the column: like a top-and-bottom one, its paragraph's text
+ * starts below it (2465: a 471 pt wide wrapTight chart 0.15 pt above its paragraph in a 453.6 pt
+ * column; Word puts the paragraph's first line under it).
+ */
+function fillsColumnFromTop(float: LayoutFloat, columnWidthPx: number | undefined): boolean {
+	if (columnWidthPx === undefined) return false;
+	if (float.wrap !== 'square' && float.wrap !== 'tight' && float.wrap !== 'through') return false;
+	if (float.alignV || float.offsetYPercent || (float.offsetYPx ?? 0) > 0) return false;
+	if (float.alignH || float.offsetXPercent) return false;
+	if (float.relativeFromH && float.relativeFromH !== 'column' && float.relativeFromH !== 'margin')
+		return false;
+	const authored = float.wrap === 'square' ? undefined : float.wrapPolygon;
+	const sideLeft = authored?.leftPx ?? float.wrapSidesPx?.left ?? 0;
+	const sideRight = authored?.rightPx ?? float.wrapSidesPx?.right ?? 0;
+	const left = (float.offsetXPx ?? 0) - sideLeft;
+	const right = (float.offsetXPx ?? 0) + (float.widthPx ?? 0) + sideRight;
+	return left < MIN_TEXT_SIDE_PX && columnWidthPx - right < MIN_TEXT_SIDE_PX;
+}
+
+/** Narrowest room Word sets text in beside a wrapped object (wrap.ts uses the same 36 pt). */
+const MIN_TEXT_SIDE_PX = 48;
 
 /**
  * The frames of a body paragraph's float: the page, its margins, the column and the paragraph;
