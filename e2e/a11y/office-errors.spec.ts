@@ -739,3 +739,75 @@ test('Office reports a denied storage protection request and lets the user retry
 	await expect(request).toBeHidden();
 	await expect(page.getByRole('region', { name: 'Office errors' })).toBeHidden();
 });
+
+test('embedded file failures are explained in the open dialog and can be retried', async ({
+	page,
+}) => {
+	const parent = await wordDocument();
+	const child = await excelWorkbook();
+	const zip = await JSZip.loadAsync(parent.buffer);
+	const note = 'Synthetic non-executable embedded bytes.';
+	zip.file('word/embeddings/' + child.name, child.buffer);
+	zip.file('word/embeddings/Legacy note.bin', note);
+	await openHome(page);
+	await page.locator('#file-input').setInputFiles({
+		...parent,
+		buffer: await zip.generateAsync({ type: 'nodebuffer' }),
+	});
+	await expect(page.locator('docx-editor')).toBeVisible();
+	await expect(page.locator('footer.statusbar #status')).toHaveText('Ready');
+	await page.locator('#actions-more').click();
+	await page.getByRole('menuitem', { name: 'Embedded files', exact: true }).click();
+
+	const dialog = page.getByRole('dialog', { name: 'Embedded documents' });
+	const message = dialog.getByRole('alert');
+	const legacy = dialog.getByRole('button', { name: /Legacy note/u });
+	await page.evaluate(() => {
+		const click = HTMLAnchorElement.prototype.click;
+		let attempts = 0;
+		HTMLAnchorElement.prototype.click = function () {
+			if (this.download !== 'Legacy note.bin') return click.call(this);
+			if (++attempts === 1) {
+				document.body.dataset.embeddedDownloadCanceled = '';
+				throw new DOMException('A synthetic cancellation.', 'AbortError');
+			}
+			HTMLAnchorElement.prototype.click = click;
+			throw new Error('Private diagnostic about the embedded download.');
+		};
+	});
+	await legacy.click();
+	await expect(page.locator('body')).toHaveAttribute('data-embedded-download-canceled', '');
+	await expect(dialog.getByText('Could not download the embedded file. Try again.')).toHaveCount(0);
+	await expect(page.locator('#workspace-error-panel')).toBeHidden();
+	await legacy.click();
+	await expect(message).toHaveText('Could not download the embedded file. Try again.');
+	await expect(legacy).toBeFocused();
+	const [download] = await Promise.all([page.waitForEvent('download'), legacy.click()]);
+	expect(download.suggestedFilename()).toBe('Legacy note.bin');
+	expect(await readFile(await download.path(), 'utf8')).toBe(note);
+	await expect(message).toHaveText('');
+
+	await page.evaluate(() => {
+		const transaction = IDBDatabase.prototype.transaction;
+		IDBDatabase.prototype.transaction = function (stores, mode, options) {
+			if (this.name === 'ooxml-suite-documents' && mode === 'readwrite') {
+				IDBDatabase.prototype.transaction = transaction;
+				throw new DOMException('Private diagnostic about the embedded copy.', 'QuotaExceededError');
+			}
+			return transaction.call(this, stores, mode, options);
+		};
+	});
+	const workbook = dialog.getByRole('button', { name: child.name, exact: true });
+	await workbook.click();
+	await expect(message).toHaveText('Could not prepare the embedded file. Try again.');
+	await expect(workbook).toBeFocused();
+	await expect(dialog).not.toContainText('Private diagnostic');
+	await expect(page.locator('#workspace-error-panel')).toBeHidden();
+	await workbook.click();
+	await expect(dialog).toBeHidden();
+	await expect(
+		page.locator('xlsx-editor .xg-tx').getByText('Quarter', { exact: true }),
+	).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Parent document' })).toBeVisible();
+	await expect(page.locator('#workspace-error-panel')).toBeHidden();
+});

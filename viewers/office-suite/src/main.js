@@ -459,33 +459,48 @@ async function embeddings() {
 		'<p>Open an embedded document in its editor. Saving writes it back into this package. Linked chart previews may require refresh in the originating Office application.</p>';
 	if (!embedded.length)
 		content.insertAdjacentHTML('beforeend', '<p>No embedded Office packages in this file.</p>');
+	const feedback = document.createElement('div');
+	feedback.setAttribute('role', 'alert');
+	content.prepend(feedback);
 	for (const item of embedded) {
 		const button = document.createElement('button');
+		const downloadOnly = item.kind === 'unsupported';
 		button.className = 'embedded-file';
-		button.textContent = `${item.name}${item.kind === 'unsupported' ? ' (legacy OLE: download only)' : ''}`;
+		button.textContent = `${item.name}${downloadOnly ? ' (legacy OLE: download only)' : ''}`;
 		button.onclick = () =>
 			task(async () => {
-				if (item.kind === 'unsupported') {
-					download({ name: item.name, bytes: item.bytes });
+				feedback.textContent = '';
+				let child;
+				try {
+					if (downloadOnly) {
+						download(item);
+						return;
+					}
+					const existing = (await store.listInfo()).find(
+						(d) =>
+							d.parent?.id === doc.id &&
+							d.parent.path === item.path &&
+							d.parent.revision === doc.revision,
+					);
+					child =
+						existing ??
+						(await store.create(item.name, item.bytes, {
+							parent: { id: doc.id, path: item.path, revision: doc.revision },
+						}));
+				} catch (error) {
+					if (error?.name !== 'AbortError' && dialog.open && content.isConnected)
+						feedback.textContent = downloadOnly
+							? 'Could not download the embedded file. Try again.'
+							: 'Could not prepare the embedded file. Try again.';
 					return;
 				}
-				const existing = (await store.listInfo()).find(
-					(d) =>
-						d.parent?.id === doc.id &&
-						d.parent.path === item.path &&
-						d.parent.revision === doc.revision,
-				);
-				const child =
-					existing ??
-					(await store.create(item.name, item.bytes, {
-						parent: { id: doc.id, path: item.path, revision: doc.revision },
-					}));
-				$('dialog').close();
+				if (!dialog.open || !content.isConnected) return;
+				dialog.close();
 				await open(child.id, undefined, { focus: true });
 			});
 		content.append(button);
 	}
-	choose('Embedded documents', content);
+	const dialog = choose('Embedded documents', content);
 }
 async function share(id = active) {
 	// A connected file is shared where it lives: the link needs no save, and saving first turned
