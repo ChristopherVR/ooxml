@@ -4,6 +4,7 @@ import { loadDocx, twips } from '../index';
 import { WORD_COMPAT_URI } from '../compatibility';
 import { SOFT_HYPHEN } from '../../text/hyphenation';
 import { adaptDocumentModel } from './adapter';
+import { loadWordHyphenation } from '../word-hyphenation';
 import type { LayoutParagraph, LayoutRun } from './input';
 import { layoutDocumentModel } from './layout';
 import { layoutSections } from './page-flow';
@@ -400,6 +401,32 @@ describe('DOCX settings & suppressAutoHyphens end-to-end layout', () => {
 			['See', 'formatting'],
 			['See for-', 'matting'],
 			['See for-', 'matting'],
+		]);
+	});
+
+	it('hyphenates French runs with the French patterns, after an elision, and Dutch not at all', async () => {
+		// Word 2013+ documents load the modern hyphenation patterns.
+		const settings =
+			'<w:autoHyphenation/><w:hyphenationZone w:val="0"/>' +
+			`<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="${WORD_COMPAT_URI}" w:val="15"/></w:compat>`;
+		const styles =
+			'<w:docDefaults><w:rPrDefault><w:rPr><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault></w:docDefaults>';
+		const body = [
+			"<w:p><w:r><w:t>Voir l'organisation</w:t></w:r></w:p>",
+			'<w:p><w:r><w:t>Le établissement</w:t></w:r></w:p>',
+			'<w:p><w:r><w:rPr><w:lang w:val="nl-NL"/></w:rPr><w:t>See formatting</w:t></w:r></w:p>',
+		].join('');
+		const { model } = await loadDocx(await buildDocx(body, settings, styles));
+		const englishHyphenation = await loadWordHyphenation(model);
+		expect(englishHyphenation).toBeDefined();
+		const paragraphs = at(
+			adaptDocumentModel(model, undefined, { englishHyphenation: englishHyphenation! }).sections,
+			0,
+		).blocks.filter((block): block is LayoutParagraph => block.kind === 'paragraph');
+		expect(paragraphs.map((paragraph) => allLines(paragraph, 100))).toEqual([
+			["Voir l'or-", 'ganisation'],
+			['Le éta-', 'blissement'],
+			['See', 'formatting'],
 		]);
 	});
 });

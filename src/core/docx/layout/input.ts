@@ -288,6 +288,7 @@ export interface LayoutHyphenation {
 	consecutiveLimit?: number;
 	/** `w:doNotHyphenateCaps`: skip ALL-CAPS words during automatic hyphenation. */
 	doNotHyphenateCaps?: boolean;
+	/** Word's hyphenation patterns: US English, and French for runs in French (by language). */
 	englishDictionary?: import('../../text/hyphenation').HyphenationDictionary;
 }
 

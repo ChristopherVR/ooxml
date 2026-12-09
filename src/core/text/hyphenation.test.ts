@@ -7,6 +7,7 @@ import {
 	stripSoftHyphens,
 } from './hyphenation';
 import { americanEnglishHyphenation } from './hyphenation-english';
+import { frenchHyphenation } from './hyphenation-french';
 
 function splitWord(word: string, options?: Parameters<typeof hyphenationPoints>[1]): string {
 	const points = hyphenationPoints(word, options);
@@ -21,6 +22,14 @@ function splitWord(word: string, options?: Parameters<typeof hyphenationPoints>[
 }
 
 describe('hyphenationPoints', () => {
+	it('hyphenates French words with the French patterns', () => {
+		const options = { dictionary: frenchHyphenation, language: 'fr-FR' };
+		expect(splitWord('établissement', options)).toBe('éta-blis-se-ment');
+		expect(splitWord('organisation', options)).toBe('or-ga-ni-sa-tion');
+		expect(splitWord('Université', options)).toBe('Uni-ver-sité');
+		// The French patterns never break « con- » at the start of a word.
+		expect(splitWord('convention', options)).toBe('conven-tion');
+	});
 	it('honors dictionary break points without falling back on words it chose to leave whole', () => {
 		const options = { dictionary: americanEnglishHyphenation };
 		expect(splitWord('"nations,"', options)).toBe('"na-tions,"');
