@@ -499,6 +499,10 @@ export function lineBoxesFor(
 				? Math.max(left, right) <= minSide + 1e-6
 				: Math.max(left, right) + 1e-6 < minSide;
 			if (exclusion.topAndBottom || tooNarrow) {
+				// A first line pushed below a floating table keeps the paragraph's space before
+				// above it (R-avant-sous-flottant: tblpY 0 and 100 twips, 10 and 20 pt before; M-143).
+				const keptSpacePx =
+					exclusion.fromTable && yPx <= 1e-6 ? (paragraphSpacing?.beforePx ?? 0) : 0;
 				// Word preserves the collapsed before-spacing below a preceding top-and-bottom
 				// picture when it displaces the first line (#817). Don't apply it again for a
 				// picture anchored in this paragraph, whether positioned now or on a prior pass.
@@ -519,6 +523,7 @@ export function lineBoxesFor(
 						: exclusion.yPx +
 							exclusion.heightPx -
 							top +
+							keptSpacePx +
 							(preserveBefore ? paragraphSpacing.beforePx : 0);
 				if (gap > gapBeforePx) {
 					gapBeforePx = gap;
