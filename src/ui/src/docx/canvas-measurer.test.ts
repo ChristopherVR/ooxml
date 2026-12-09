@@ -206,6 +206,22 @@ describe('where the line gap goes (#382)', () => {
 		expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * 1950) / 2048, 2);
 	});
 
+	it('keeps the line of a font the browser has, whatever its alternate or Word default (52, 3270)', () => {
+		// Word draws Roboto Light (font table alternate Times New Roman) and Source Sans Pro (a font
+		// it is taken not to know, so Calibri's table) with the fonts themselves: their own lines.
+		// Listed first: the mock measures the first face of the CSS stack it knows.
+		mockBrowser({
+			'Roboto Light': { ascent: 1900, descent: 500, line: 2400 },
+			'Source Sans Pro': { ascent: 2015, descent: 559, line: 2574 },
+			...FACES,
+		});
+		const measurer = createCanvasMeasurer();
+		const roboto = { family: 'Roboto Light', sizePx, fallback: { alternate: 'Times New Roman' } };
+		expect(measurer.lineHeightOf(roboto)).toBeCloseTo((sizePx * 2400) / 2048, 2);
+		const source = { family: 'Source Sans Pro', sizePx, fallback: { familyClass: 'swiss' as const } };
+		expect(measurer.lineHeightOf(source)).toBeCloseTo((sizePx * 2574) / 2048, 2);
+	});
+
 	it('leaves a font outside the Office table on the browser metrics', () => {
 		mockBrowser({ ...FACES, 'Open Sans': { ascent: 1567, descent: 492, line: 2789 } });
 		const measurer = createCanvasMeasurer();
