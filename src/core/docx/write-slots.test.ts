@@ -33,11 +33,34 @@ describe('replaceSlots', () => {
 		const [a, b, c, s] = ['a', 'b', 'c', 's'].map(byName) as XmlElement[];
 		const x = parent.ownerDocument.createElementNS(W, 'w:p');
 		x.setAttribute('n', 'x');
-		// Inserting x first shifts every block one slot on; the marker keeps its place.
+		// Inserting x first keeps the marker after a: a range ending between a and b still ends
+		// there (it used to stay in the second slot, after x, cutting a out of the range).
 		replaceSlots(parent, [a!, b!, c!], [x, a!, b!, c!], s!);
-		expect(order(parent)).toBe('x m a b c s');
+		expect(order(parent)).toBe('x a m b c s');
 		replaceSlots(parent, [x, a!, b!, c!], [a!, c!], s!);
 		expect(order(parent)).toBe('a m c s');
+	});
+
+	it('keeps a range edge between blocks with its block when blocks are removed or added', () => {
+		const { body: parent, byName } = body(
+			'<w:p n="a"/><w:bookmarkStart n="m"/><w:p n="b"/><w:p n="c"/><w:proofErr n="e"/><w:p n="d"/><w:sectPr n="s"/>',
+		);
+		const [a, b, c, d, s] = ['a', 'b', 'c', 'd', 's'].map(byName) as XmlElement[];
+		// Removing a used to put b in its slot, before the bookmark start that opened before b.
+		replaceSlots(parent, [a!, b!, c!, d!], [b!, c!, d!], s!);
+		expect(order(parent)).toBe('m b c e d s');
+		const x = parent.ownerDocument.createElementNS(W, 'w:p');
+		x.setAttribute('n', 'x');
+		const y = parent.ownerDocument.createElementNS(W, 'w:p');
+		y.setAttribute('n', 'y');
+		// Enter after c: the new paragraph follows c, the marker after c stays before d.
+		replaceSlots(parent, [b!, c!, d!], [b!, c!, x, d!, y], s!);
+		expect(order(parent)).toBe('m b c e x d y s');
+		// A new paragraph in place of removed ones takes the place of the first.
+		const z = parent.ownerDocument.createElementNS(W, 'w:p');
+		z.setAttribute('n', 'z');
+		replaceSlots(parent, [b!, c!, x, d!, y], [b!, z, d!], s!);
+		expect(order(parent)).toBe('m b z e d s');
 	});
 
 	it('replaces slots inside a content control in place and keeps a repeated node in its last slot', () => {
