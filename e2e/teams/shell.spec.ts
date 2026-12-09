@@ -140,3 +140,46 @@ test('Escape clears workspace search and returns focus without changing a draft'
 	await expect(search).toBeFocused();
 	await expect(composer).toHaveValue('Keep this draft');
 });
+
+test('the Teams web composer shortcut focuses the visible conversation or thread draft', async ({
+	page,
+}) => {
+	await page.goto(`/?local=1&name=Ada&room=compose-shortcut-${Date.now()}`);
+	const general = page.getByRole('heading', { name: '# General', exact: true });
+	await expect(general).toBeVisible();
+	const compose = page.getByRole('textbox', { name: 'Message', exact: true });
+	const more = page.getByRole('button', { name: 'Settings and more', exact: true });
+	await compose.fill('Synthetic discussion');
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	await expect(page.getByText('Synthetic discussion', { exact: true })).toBeVisible();
+
+	await compose.fill('Unsent channel draft');
+	await more.press('Alt+Shift+r');
+	await expect(compose).toBeFocused();
+	await expect(compose).toHaveValue('Unsent channel draft');
+	await expect(compose).toHaveAttribute('aria-keyshortcuts', 'Alt+Shift+R');
+
+	const search = page.getByRole('searchbox', { name: 'Search messages', exact: true });
+	await search.fill('Synthetic discussion');
+	await search.press('Alt+Shift+r');
+	await expect(search).toBeFocused();
+	await expect(search).toHaveValue('Synthetic discussion');
+	await search.press('Escape');
+
+	await page.getByText('Synthetic discussion', { exact: true }).hover();
+	await page.getByRole('button', { name: 'Reply', exact: true }).click();
+	const thread = page.getByRole('complementary', { name: 'Thread', exact: true });
+	const reply = thread.getByRole('textbox', { name: 'Message', exact: true });
+	await reply.fill('Unsent thread draft');
+	await thread.getByRole('button', { name: 'Close thread', exact: true }).press('Alt+Shift+r');
+	await expect(reply).toBeFocused();
+	await expect(reply).toHaveValue('Unsent thread draft');
+	await expect(reply).toHaveAttribute('aria-keyshortcuts', 'Alt+Shift+R');
+
+	await more.click();
+	await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+	const close = page.getByRole('button', { name: 'Close settings', exact: true });
+	await close.press('Alt+Shift+r');
+	await expect(close).toBeFocused();
+	await expect(reply).toBeHidden();
+});

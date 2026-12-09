@@ -57,6 +57,7 @@ export function threadPane(
 			@office-chat-open-file=${(e: CustomEvent<{ attachment: Attachment }>) => openFile(e.detail.attachment)}
 		></office-ui-chat-list>
 		<office-ui-chat-composer
+			.focusShortcut=${true}
 			.typing=${state.typing}
 			.replyingTo=${state.replyingTo?.authorName ?? null}
 			.editing=${state.editing !== null}

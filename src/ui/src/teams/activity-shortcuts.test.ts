@@ -48,7 +48,7 @@ describe('the Activity keyboard shortcut contract', () => {
 		const element = document.createElement(tag);
 		const listener = vi.fn();
 		element.addEventListener('keydown', (event) => {
-			if (event instanceof KeyboardEvent) listener(allowsTeamsShortcut(event, 'e'));
+			if (event instanceof KeyboardEvent) listener(allowsTeamsShortcut(event, 'search'));
 		});
 		element.dispatchEvent(new KeyboardEvent('keydown', { ...modifiers, key: 'E', repeat: true }));
 
@@ -66,5 +66,35 @@ describe('the Activity keyboard shortcut contract', () => {
 		blocked.dispatchEvent(new KeyboardEvent('keydown', { ...modifiers, key: 'k' }));
 
 		expect(listener).toHaveBeenCalledExactlyOnceWith(undefined);
+	});
+});
+
+describe('the Microsoft Teams web composer shortcut', () => {
+	it.each([
+		[{ key: 'R' }, true],
+		[{ key: 'r' }, true],
+		[{ key: 'e' }, false],
+		[{ key: 'r', shiftKey: false }, false],
+		[{ key: 'r', ctrlKey: true }, false],
+		[{ key: 'r', metaKey: true }, false],
+		[{ key: 'r', modifierAltGraph: true }, false],
+		[{ key: 'r', isComposing: true }, false],
+	] as const)('accepts only the compose navigation chord: %j', (input, expected) => {
+		expect(
+			allowsTeamsShortcut(
+				new KeyboardEvent('keydown', { altKey: true, shiftKey: true, ...input }),
+				'compose',
+			),
+		).toBe(expected);
+	});
+
+	it.each(['textarea', 'dialog'] as const)('does not steal focus from %s', (tag) => {
+		const element = document.createElement(tag);
+		const listener = vi.fn();
+		element.addEventListener('keydown', (event) => {
+			if (event instanceof KeyboardEvent) listener(allowsTeamsShortcut(event, 'compose'));
+		});
+		element.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', altKey: true, shiftKey: true }));
+		expect(listener).toHaveBeenCalledExactlyOnceWith(false);
 	});
 });

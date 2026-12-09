@@ -3,6 +3,7 @@ import { live } from 'lit/directives/live.js';
 import { definer } from '../registry';
 import { TeamsElement, withStyles } from './base';
 import { icon } from './icons';
+import { COMPOSE_SHORTCUT_LABEL } from './activity-shortcuts';
 import css from './chat-composer.css?raw';
 import {
 	MAX_ATTACHMENTS,
@@ -66,6 +67,7 @@ export class OfficeUiChatComposer extends TeamsElement {
 		editing: { type: Boolean },
 		disabled: { type: Boolean, reflect: true },
 		placeholder: { type: String },
+		focusShortcut: { attribute: false },
 		value: { type: String },
 		files: { state: true },
 		missingFiles: { attribute: false },
@@ -79,6 +81,7 @@ export class OfficeUiChatComposer extends TeamsElement {
 	declare editing: boolean;
 	declare disabled: boolean;
 	declare placeholder: string;
+	declare focusShortcut: boolean;
 	declare value: string;
 	declare files: ChatDraft['files'];
 	declare missingFiles: string[];
@@ -96,6 +99,7 @@ export class OfficeUiChatComposer extends TeamsElement {
 		this.editing = false;
 		this.disabled = false;
 		this.placeholder = '';
+		this.focusShortcut = false;
 		this.value = '';
 		this.files = [];
 		this.missingFiles = [];
@@ -352,6 +356,7 @@ export class OfficeUiChatComposer extends TeamsElement {
 				<textarea
 					rows="1"
 					aria-label=${this.t('composer.message')}
+					aria-keyshortcuts=${this.focusShortcut && !this.disabled ? COMPOSE_SHORTCUT_LABEL : nothing}
 					aria-haspopup="listbox"
 					aria-controls=${this.pickerOptions().length ? 'mention-list' : nothing}
 					aria-activedescendant=${this.pickerOptions().length ? `mention-option-${this.pickerIndex}` : nothing}

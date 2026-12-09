@@ -6,28 +6,33 @@ const ACTIVITY_KEYS = {
 
 type ActivityShortcut = keyof typeof ACTIVITY_KEYS;
 
+export const COMPOSE_SHORTCUT_LABEL = 'Alt+Shift+R';
+
+type WorkspaceShortcut = 'search' | 'compose';
+
 export function activityShortcutLabel(action: ActivityShortcut): string {
 	return `Control+Alt+${ACTIVITY_KEYS[action].toUpperCase()}`;
 }
 
-/** Workspace shortcuts share one chord; only global navigation can leave an editor. */
-export function allowsTeamsShortcut(event: KeyboardEvent, globalKey?: string): boolean {
+/** Only global message search can leave a text field. */
+export function allowsTeamsShortcut(event: KeyboardEvent, shortcut?: WorkspaceShortcut): boolean {
+	const compose = shortcut === 'compose';
 	return !(
 		event.defaultPrevented ||
 		event.isComposing ||
 		event.getModifierState('AltGraph') ||
-		!event.ctrlKey ||
+		event.ctrlKey === compose ||
 		!event.altKey ||
-		event.shiftKey ||
+		event.shiftKey !== compose ||
 		event.metaKey ||
-		(globalKey ? event.key.toLowerCase() !== globalKey : event.repeat) ||
+		(shortcut ? event.key.toLowerCase() !== (compose ? 'r' : 'e') : event.repeat) ||
 		event
 			.composedPath()
 			.some(
 				(node) =>
 					node instanceof HTMLElement &&
-					(node.matches('dialog, [role="dialog"]') ||
-						(!globalKey &&
+					(node.matches('dialog, [role="dialog"], [role="alertdialog"]') ||
+						(shortcut !== 'search' &&
 							(node.isContentEditable ||
 								node.matches('input, textarea, select, [role="textbox"]')))),
 			)

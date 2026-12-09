@@ -671,11 +671,21 @@ export class TeamsApp extends TeamsLitElement {
 	}
 
 	private focusMessageSearch(event: KeyboardEvent): boolean {
-		if (this.settingsOpen || !allowsTeamsShortcut(event, 'e')) return false;
+		if (this.settingsOpen || !allowsTeamsShortcut(event, 'search')) return false;
 		const search = this.renderRoot.querySelector<HTMLInputElement>('.topbar input[type="search"]');
 		if (!search) return false;
 		search.focus();
 		return true;
+	}
+
+	private focusComposer(event: KeyboardEvent): boolean {
+		if (this.settingsOpen || !allowsTeamsShortcut(event, 'compose')) return false;
+		const composer = this.renderRoot.querySelector('main office-ui-chat-composer:not([disabled])');
+		const root = composer?.shadowRoot;
+		const input = root?.querySelector<HTMLTextAreaElement>('textarea:not(:disabled)');
+		if (!input) return false;
+		input.focus({ preventScroll: true });
+		return root?.activeElement === input;
 	}
 
 	// ---- template ---------------------------------------------------------------------------
@@ -704,6 +714,7 @@ export class TeamsApp extends TeamsLitElement {
 				@keydown=${(event: KeyboardEvent) => {
 					if (
 						this.focusMessageSearch(event) ||
+						this.focusComposer(event) ||
 						this.handleActivityShortcut(event) ||
 						moveTeamsRegion(this.renderRoot, event)
 					)
@@ -1398,6 +1409,7 @@ export class TeamsApp extends TeamsLitElement {
 										s.thread && !compact
 											? nothing
 											: html`<office-ui-chat-composer
+													.focusShortcut=${true}
 													.typing=${s.typing}
 													.replyingTo=${s.replyingTo?.authorName ?? null}
 													.editing=${s.editing !== null}
