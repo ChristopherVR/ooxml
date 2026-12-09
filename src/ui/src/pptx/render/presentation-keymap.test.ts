@@ -150,6 +150,24 @@ describe('mapPresentationKey', () => {
 		it.each(['Escape', '-'])('ends on %s', (key) => {
 			expect(mapPresentationKey(press(key))).toStrictEqual({ action: 'end' });
 		});
+
+		it('ends on the exact macOS Command+period chord and clears a pending slide number', () => {
+			const buffer = createPresentationKeyBuffer();
+			mapPresentationKey(press('3'), buffer);
+			expect(mapPresentationKey(press('.', { metaKey: true }), buffer)).toStrictEqual({
+				action: 'end',
+			});
+			expect(buffer.digits).toBe('');
+		});
+
+		it.each([
+			{ ctrlKey: true },
+			{ metaKey: true, ctrlKey: true },
+			{ metaKey: true, altKey: true },
+			{ metaKey: true, shiftKey: true },
+		])('does not end or blank the show on another period chord (%j)', (modifiers) => {
+			expect(mapPresentationKey(press('.', modifiers))).toStrictEqual({ action: 'none' });
+		});
 	});
 
 	it('ignores unmapped keys', () => {

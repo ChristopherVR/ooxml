@@ -131,6 +131,29 @@ describe('the F5/Shift+F5 start-show keys', () => {
 	});
 });
 
+describe('the macOS Command+period shortcut', () => {
+	it.each([true, false])('is consumed only while presenting (%s)', (presenting) => {
+		const toggleBlank = vi.fn();
+		const { root, handlers, detach } = harness({ isPresenting: () => presenting, toggleBlank });
+		try {
+			const event = new KeyboardEvent('keydown', {
+				key: '.',
+				metaKey: true,
+				bubbles: true,
+				cancelable: true,
+			});
+			root.dispatchEvent(event);
+
+			expect(event.defaultPrevented).toBe(presenting);
+			expect(handlers.escape).toHaveBeenCalledTimes(presenting ? 1 : 0);
+			expect(toggleBlank).not.toHaveBeenCalled();
+		} finally {
+			detach();
+			root.remove();
+		}
+	});
+});
+
 describe('slide-show chrome shortcuts', () => {
 	it('the Ctrl+H chord toggles the show chrome', () => {
 		const { root, handlers, detach } = harness();

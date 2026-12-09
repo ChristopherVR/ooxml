@@ -16,7 +16,7 @@
  *   erase-all E                         ink markup Ctrl+M
  *   hide UI   Ctrl+H                    all slides Ctrl+S
  *   subtitles J                         menu       Shift+F10
- *   end       Esc or `-`
+ *   end       Esc, `-`, or Command+Period (macOS)
  *
  * Note the deliberate collisions with editor shortcuts: during a show `Ctrl+S`
  * is "All Slides", not save, and `Ctrl+A` is "arrow pointer", not select-all.
@@ -114,6 +114,11 @@ export function mapPresentationKey(
 	// -- Ctrl/Cmd chords ----------------------------------------------------
 	// Checked first: Ctrl+P is the pen, while a bare P is "previous slide".
 	if (isControlChord(input)) {
+		// PowerPoint for macOS uses Command+Period to end, not to toggle the black screen.
+		if (key === '.' && input.metaKey && !input.ctrlKey && !input.shiftKey) {
+			buffer.digits = '';
+			return { action: 'end' };
+		}
 		switch (key.toLowerCase()) {
 			case 'l':
 				return { action: 'pointerTool', tool: 'laser' };
