@@ -99,7 +99,8 @@ function runIsSafe(run: XmlElement): boolean {
  * Collects the slots and markers of `parent`'s children: the paragraph itself, or a container
  * (hyperlink, simple field or control content) or wrapper inside it, within the tracked change
  * `revision` if any. Inline content controls are read only at the paragraph's level, unless
- * `nested` also reads controls inside controls (to count their runs, see nested-inline-controls.ts).
+ * `nested` also reads controls, hyperlinks and simple fields inside controls (to count their runs,
+ * see nested-inline-controls.ts).
  */
 function runsOf(
 	parent: XmlElement,
@@ -154,7 +155,10 @@ function runsOf(
 			if (content && !runsOf(content, child, slots, markers, paragraph, undefined, nested))
 				return false;
 			if (slots.length === before) slots.push({ container: child });
-		} else if ((named(child, 'hyperlink') || named(child, 'fldSimple')) && !container) {
+		} else if (
+			(named(child, 'hyperlink') || named(child, 'fldSimple')) &&
+			(!container || (nested && isSdt(container)))
+		) {
 			const before = slots.length;
 			if (!runsOf(child, child, slots, markers, paragraph, revision, nested)) return false;
 			// The parser shows a placeholder for a simple field without a cached result.
