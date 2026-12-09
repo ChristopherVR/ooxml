@@ -103,7 +103,9 @@ function textAround(args: Value[], ctx: CallContext, before: boolean): Value {
 	for (const delimiter of delimiters)
 		shortestDelimiter = Math.min(shortestDelimiter, delimiter.length);
 	if (delimiters.length === 0 || shortestDelimiter === 0) {
-		return before === fromEnd ? text : '';
+		// Excel matches at the end for a single UTF-16 code unit, even when searching forward.
+		const matchAtEnd = fromEnd || text.length === 1;
+		return before === matchAtEnd ? text : '';
 	}
 	const possibleStarts = text.length - shortestDelimiter + 1;
 	const requested = Math.abs(instance);

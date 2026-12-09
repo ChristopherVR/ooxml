@@ -110,6 +110,32 @@ describe('TEXTBEFORE and TEXTAFTER optional arguments', () => {
 	});
 });
 
+describe('TEXTBEFORE and TEXTAFTER empty delimiter boundaries', () => {
+	it.each([
+		['"a",""', 'a', ''],
+		['"a","",-1', 'a', ''],
+		['" ","",2,0,1,"miss"', ' ', ''],
+		['"\u00e9","",1,1,0,NA()', '\u00e9', ''],
+		['"\u0301",{"-",""},1,0,1,"miss"', '\u0301', ''],
+		['"a","",0,0,1,"miss"', E.VALUE, E.VALUE],
+		['"a","",1,0,2,"miss"', E.VALUE, E.VALUE],
+		['"","",1', '', ''],
+		['"ab","",2', '', 'ab'],
+		['"ab","",-2', 'ab', ''],
+		['"\u{1F642}",""', '', '\u{1F642}'],
+		['"e\u0301",""', '', 'e\u0301'],
+	])('matches Excel 16 for (%s)', (args, before, after) => {
+		expect(calc(`TEXTBEFORE(${args})`)).toEqual(before);
+		expect(calc(`TEXTAFTER(${args})`)).toEqual(after);
+	});
+
+	it('uses the empty delimiter when a range also has an exact match', () => {
+		expect(calc('TEXTBEFORE("a",Z1)')).toBe('a');
+		expect(calc('TEXTBEFORE("a",Z1:Z2)', { Z2: 'a' })).toBe('a');
+		expect(calc('TEXTAFTER("a",Z1:Z2)', { Z1: 'a', Z2: '' })).toBe('');
+	});
+});
+
 describe('TEXTBEFORE and TEXTAFTER delimiter length limits', () => {
 	it.each([
 		['"a","long"', E.NA, E.NA],
