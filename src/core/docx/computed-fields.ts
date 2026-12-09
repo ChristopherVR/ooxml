@@ -256,6 +256,9 @@ export function computedFields(
 				return text === undefined ? undefined : { text };
 			}
 			if (name === '=') {
+				// A formula over a nested field (`= {NUMPAGES} - 2`, 3319): the instruction leaves out
+				// the nested result, so it read `= - 2` and wrote -2 over Word's 1 in the footer.
+				if (hasNestedCode(paragraph, field.from)) return undefined;
 				// Word recalculates a formula over table cells only when asked, as it does any field.
 				const references =
 					options.errors && options.tableReferences
