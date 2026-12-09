@@ -246,13 +246,15 @@ export function placeCellParagraphs(
 	nodes: XmlElement[],
 ): void {
 	const controlled = flat.some((entry) => entry.sdt) || paragraphs.some((p) => p.contentControl);
-	if (controlled && placeBlocksById(doc, tc, flat, paragraphs, nodes, null)) return;
-	replaceSlots(
-		tc,
-		flat.map((entry) => entry.element),
-		nodes,
-	);
-	syncBlockControls(doc, flat, paragraphs, nodes);
+	if (!controlled || !placeBlocksById(doc, tc, flat, paragraphs, nodes, null)) {
+		replaceSlots(
+			tc,
+			flat.map((entry) => entry.element),
+			nodes,
+		);
+		syncBlockControls(doc, flat, paragraphs, nodes);
+	}
+	if (controlled) wrapAddedBlockControls(doc, tc, flat, paragraphs, nodes);
 }
 
 /** Wrap consecutive authored blocks, retaining the source wrappers that already hold blocks. */
@@ -276,4 +278,56 @@ export function wrapNewBlockControls(
 		}
 		active.content.appendChild(node);
 	}
+}
+
+/** The element sibling of `node` on `side`, past text between elements. */
+function elementSibling(node: XmlElement, side: 'previousSibling' | 'nextSibling') {
+	let sibling = node[side];
+	while (sibling && !isElement(sibling)) sibling = sibling[side];
+	return sibling as XmlElement | null;
+}
+
+/**
+ * Wraps the kept elements of `container` in the controls their model chain adds inside or around
+ * the `w:sdt` elements already around them (a conditional section added in a repeating one), so
+ * that the placement, which keeps a kept element's wrappers as they are, does not lose them.
+ * Consecutive elements share one new `w:sdt`. Only an element whose model says which controls are
+ * around it (`outerContentControls` set) is wrapped; run it after `wrapNewBlockControls`.
+ */
+export function wrapAddedBlockControls(
+	doc: XmlDocument,
+	container: XmlElement,
+	flat: readonly FlatBlock[],
+	holders: readonly ControlHolder[],
+	nodes: readonly XmlElement[],
+): void {
+	const ids = sourceIds(flat);
+	const idOf = (sdt: XmlElement) => ids.get(sdt) ?? getW(first(first(sdt, 'sdtPr'), 'id'), 'val');
+	const kept = new Set(flat.map((entry) => entry.element));
+	nodes.forEach((node, index) => {
+		const holder = holders[index];
+		if (!kept.has(node) || !tracksOuter(holder)) return;
+		const chain = blockChain(holder);
+		chain.forEach((control, depth) => {
+			const path = [...sdtAncestors(node, container), node];
+			if (path.some((item) => item !== node && idOf(item) === control.id)) return;
+			// Inside the deepest `w:sdt` of the controls before it in the chain, around what it holds.
+			const before = new Set(chain.slice(0, depth).map((item) => item.id));
+			let inner = path.length - 2;
+			while (inner >= 0 && !before.has(idOf(path[inner]!) ?? '')) inner--;
+			const child = path[inner + 1]!;
+			const previous = elementSibling(child, 'previousSibling');
+			const next = elementSibling(child, 'nextSibling');
+			if (previous && isSdt(previous) && idOf(previous) === control.id)
+				return void sdtContent(previous)?.appendChild(child);
+			if (next && isSdt(next) && idOf(next) === control.id) {
+				const content = sdtContent(next);
+				return void content?.insertBefore(child, content.firstChild);
+			}
+			const { sdt, content } = createContentControl(doc, control);
+			ids.set(sdt, control.id);
+			child.parentNode!.insertBefore(sdt, child);
+			content.appendChild(child);
+		});
+	});
 }
