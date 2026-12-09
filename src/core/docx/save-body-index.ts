@@ -3,6 +3,7 @@
  * where the body and each of its children start and end, and the ids every save reserves, read
  * once per loaded package by the lightweight parser, whose tree is not kept.
  */
+import type { OutsideCommentAnchors } from './comment-anchors-write';
 import type { PackageContext } from './parse';
 import { REL_NS, WORD_NS } from './xml';
 import { NS } from '../xml/namespaces';
@@ -36,6 +37,8 @@ export interface BodyIndex {
 	relationshipIds: ReadonlySet<string>;
 	/** Every drawing id the part uses (`DocPrIdAllocator.reserveFromDocument`). */
 	drawingIds: readonly number[];
+	/** The comment range edges of the body that no paragraph holds (`outsideCommentAnchors`). */
+	outsideComments: OutsideCommentAnchors;
 }
 
 const indexes = new WeakMap<PackageContext, BodyIndex | null>();
@@ -107,31 +110,24 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 	const blocks: number[] = [];
 	const sectionBreaks: number[] = [];
 	let section = -1;
-	const comment = (element: LiteElement) =>
-		isWord(element, 'commentRangeStart') || isWord(element, 'commentRangeEnd');
 	// The blocks of a block content control, in the order `flatBlocks` reads them (through nested
 	// controls; a control without content holds none). They all splice as the control's own
 	// stretch: an edit inside a control takes the full path (`changedBlocks`), an edit beside one
-	// leaves it as it was. False when a comment range edge sits between its blocks.
-	const controlBlocks = (sdt: LiteElement, index: number): boolean => {
+	// leaves it as it was.
+	const controlBlocks = (sdt: LiteElement, index: number): void => {
 		const content = wordChild(sdt, 'sdtContent');
 		if (content)
 			for (const element of elementsOf(content)) {
-				if (comment(element)) return false;
-				if (isWord(element, 'sdt')) {
-					if (!controlBlocks(element, index)) return false;
-				} else if (isWord(element, 'p') || isWord(element, 'tbl')) {
+				if (isWord(element, 'sdt')) controlBlocks(element, index);
+				else if (isWord(element, 'p') || isWord(element, 'tbl')) {
 					if (wordChild(wordChild(element, 'pPr'), 'sectPr')) sectionBreaks.push(blocks.length);
 					blocks.push(index);
 				}
 			}
-		return true;
 	};
 	for (const child of elementsOf(body)) {
-		// A comment range edge between blocks tells every paragraph's writer where that range is.
-		if (comment(child)) return null;
 		const index = children.length;
-		if (isWord(child, 'sdt') && !controlBlocks(child, index)) return null;
+		if (isWord(child, 'sdt')) controlBlocks(child, index);
 		if (isWord(child, 'p') || isWord(child, 'tbl')) {
 			if (wordChild(wordChild(child, 'pPr'), 'sectPr')) sectionBreaks.push(blocks.length);
 			blocks.push(index);
@@ -143,6 +139,20 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 			maxId: scan(child, relationshipIds, drawingIds),
 		});
 	}
+	// A comment range edge between blocks tells every paragraph's writer where that range is: the
+	// writer is told the body's, as a full save reads them from the whole body.
+	const starts = new Set<string>();
+	const ends = new Set<string>();
+	const outside = (element: LiteElement): void => {
+		for (const child of elementsOf(element)) {
+			if (isWord(child, 'p')) continue;
+			const id = child.getAttributeNS(WORD_NS, 'id');
+			if (isWord(child, 'commentRangeStart') && id !== null) starts.add(id);
+			else if (isWord(child, 'commentRangeEnd') && id !== null) ends.add(id);
+			else outside(child);
+		}
+	};
+	outside(body);
 	// The final section's properties close the body, after every block.
 	if (section < 0 || (blocks.length && blocks.at(-1)! > section)) return null;
 	let outsideMaxId = Math.max(annotationId(root), annotationId(body));
@@ -161,6 +171,7 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 		outsideMaxId,
 		relationshipIds,
 		drawingIds,
+		outsideComments: { starts, ends },
 	};
 }
 
