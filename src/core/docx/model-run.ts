@@ -108,6 +108,11 @@ export interface TextRun extends NumberTypography {
 	fontHAnsiTheme?: ThemeFontReference;
 	/** Direct East Asian font (`w:rFonts/@w:eastAsia`). */
 	fontFamilyEastAsia?: string;
+	/**
+	 * `w:rFonts/@w:hint="eastAsia"`: characters both East Asian and Western fonts carry (general
+	 * punctuation, symbols) take the East Asian font.
+	 */
+	fontHint?: 'eastAsia';
 	/** Direct complex-script font (`w:rFonts/@w:cs`). */
 	fontFamilyComplexScript?: string;
 	/** Complex-script font size in points (`w:szCs`). */

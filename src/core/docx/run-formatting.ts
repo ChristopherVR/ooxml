@@ -44,6 +44,7 @@ const OVERRIDE_KEYS = [
 	'fontFamilyHAnsi',
 	'fontFamilyEastAsia',
 	'fontFamilyComplexScript',
+	'fontHint',
 	'forceComplexScript',
 	'fontTheme',
 	'color',
