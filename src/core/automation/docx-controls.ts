@@ -6,6 +6,7 @@ import {
 import { chainOf } from '../docx/content-controls/chains';
 import type { Block, Paragraph } from '../docx/model';
 import { loadDocx } from '../docx/parse';
+import type { TableRowProperties } from '../docx/table-model';
 import { docxBodyParagraphs } from './docx';
 import { inField, wrapped } from './docx-run-guards';
 
@@ -20,8 +21,11 @@ export type DocxNewControlKind =
 	| 'date';
 
 export interface DocxControlWrap {
-	/** `inline` wraps runs of one paragraph, `block` whole body paragraphs. */
-	level: 'inline' | 'block';
+	/**
+	 * `inline` wraps runs of one paragraph, `block` whole body paragraphs, `row` the row of a body
+	 * table holding the paragraph.
+	 */
+	level: 'inline' | 'block' | 'row';
 	paragraphId: string;
 	/** Inline: the first and last runs wrapped (inclusive); the last defaults to the first. */
 	firstRunIndex?: number | undefined;
@@ -64,9 +68,30 @@ function blockParagraphs(body: readonly Block[], wrap: DocxControlWrap): Paragra
 }
 
 /**
- * Wraps runs of a paragraph (`inline`) or consecutive body paragraphs (`block`) in a new content
- * control and returns its id. A new inline control goes only around runs in no control or
- * hyperlink yet and never holds a field or a tracked change; a block control is rich text.
+ * The row a row control wraps: the one of a body table holding the paragraph, not in a control
+ * yet. Word reads a rich text control around several rows as that many tables, so it holds one.
+ */
+function tableRow(body: readonly Block[], paragraphId: string): TableRowProperties {
+	for (const block of body) {
+		if (block.type !== 'table') continue;
+		const index = block.rows.findIndex((cells) =>
+			cells.some((cell) => cell.paragraphs.some((paragraph) => paragraph.id === paragraphId)),
+		);
+		if (index < 0) continue;
+		const properties = (block.rowProperties ??= []);
+		block.rows.forEach((_, at) => (properties[at] ??= {}));
+		const row = properties[index]!;
+		if (row.contentControl) throw new Error('This row is already in a content control');
+		return row;
+	}
+	throw new Error('The paragraph must be in a cell of a body table');
+}
+
+/**
+ * Wraps runs of a paragraph (`inline`), consecutive body paragraphs (`block`) or a row of a body
+ * table (`row`, as a list's repeated row is) in a new content control and returns its id. A new
+ * inline control goes only around runs in no control or hyperlink yet and never holds a field or
+ * a tracked change; a block or row control is rich text.
  */
 export async function wrapDocxContentControl(bytes: Uint8Array, wrap: DocxControlWrap) {
 	const { level, kind = 'richText', items, dateFormat } = wrap;
@@ -96,6 +121,17 @@ export async function wrapDocxContentControl(bytes: Uint8Array, wrap: DocxContro
 			throw new Error('A block control wraps paragraphs: give lastParagraphId, not run indexes');
 		if (kind !== 'richText') throw new Error('A block control is rich text');
 		for (const paragraph of blockParagraphs(model.blocks, wrap)) paragraph.contentControl = control;
+		return { bytes: await loaded.save(), id: control.id, warnings: model.warnings };
+	}
+	if (level === 'row') {
+		if (
+			wrap.firstRunIndex !== undefined ||
+			wrap.lastRunIndex !== undefined ||
+			wrap.lastParagraphId !== undefined
+		)
+			throw new Error('A row control wraps the one row holding paragraphId: give nothing else');
+		if (kind !== 'richText') throw new Error('A row control is rich text');
+		tableRow(model.blocks, wrap.paragraphId).contentControl = control;
 		return { bytes: await loaded.save(), id: control.id, warnings: model.warnings };
 	}
 	if (wrap.lastParagraphId !== undefined)

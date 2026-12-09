@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import { createDocument, type Paragraph, type TextRun } from '../docx/model';
 import { loadDocx } from '../docx/parse';
 import { saveDocx } from '../docx/save';
+import { WORD_NS } from '../docx/xml';
 import {
 	setDocxContentControlProperties,
 	unwrapDocxContentControl,
@@ -130,6 +131,57 @@ describe('wrapping a passage in a content control', () => {
 			['Two', id, 'Terms'],
 		]);
 		expect(reloaded[1]!.contentControl).toMatchObject({ level: 'block', alias: 'Terms' });
+	});
+
+	it('wraps a table row in a row control, as a repeated list row is', async () => {
+		const cell = (text: string) => `<w:tc><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:tc>`;
+		const row = (...texts: string[]) => `<w:tr>${texts.map(cell).join('')}</w:tr>`;
+		const table = (...rows: string[]) =>
+			`<w:tbl><w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/></w:tblGrid>${rows.join('')}</w:tbl>`;
+		const zip = await JSZip.loadAsync(await saveDocx(createDocument()));
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${WORD_NS}"><w:body><w:p/>${table(row('Item', 'Price'), row('Name', 'Cost'), row('Total', 'Sum'))}<w:sectPr/></w:body></w:document>`,
+		);
+		const bytes = await zip.generateAsync({ type: 'uint8array' });
+		const [, body] = (await loadDocx(bytes)).model.blocks;
+		if (body?.type !== 'table') throw new Error('expected a table');
+		const at = (r: number, c = 0) => body.rows[r]![c]!.paragraphs[0]!.id;
+		const { bytes: out, id } = await wrapDocxContentControl(bytes, {
+			level: 'row',
+			paragraphId: at(1, 1),
+			tag: 'Items',
+			alias: 'Items',
+		});
+		const xml = await documentXml(out);
+		expect(xml.match(/<w:sdt>/gu)).toHaveLength(1);
+		expect(xml).toMatch(
+			new RegExp(
+				`<w:t>Price</w:t></w:r></w:p></w:tc></w:tr><w:sdt><w:sdtPr><w:alias w:val="Items"/><w:tag w:val="Items"/><w:id w:val="${id}"/>(<w:richText/>)?</w:sdtPr><w:sdtContent><w:tr>.*?<w:t>Name</w:t>.*?</w:tr></w:sdtContent></w:sdt><w:tr>.*?<w:t>Total</w:t>`,
+				'u',
+			),
+		);
+		const reloaded = (await loadDocx(out)).model.blocks[1];
+		if (reloaded?.type !== 'table') throw new Error('expected a table');
+		expect(reloaded.rowProperties?.map((r) => r.contentControl?.tag)).toEqual([
+			undefined,
+			'Items',
+			undefined,
+		]);
+		expect(reloaded.rowProperties?.[1]?.contentControl).toMatchObject({
+			id,
+			level: 'row',
+			kind: 'richText',
+		});
+		const unwrapped = await unwrapDocxContentControl(out, 'tag:Items');
+		expect(await documentXml(unwrapped.bytes)).not.toContain('<w:sdt>');
+		const wrap = (bytesIn: Uint8Array, extra: object) =>
+			wrapDocxContentControl(bytesIn, { level: 'row', paragraphId: at(1), ...extra });
+		await expect(wrap(bytes, { lastParagraphId: at(2) })).rejects.toThrow('one row');
+		await expect(wrap(bytes, { firstRunIndex: 0 })).rejects.toThrow('one row');
+		await expect(wrap(bytes, { kind: 'text' })).rejects.toThrow('rich text');
+		await expect(wrap(bytes, { paragraphId: 'p0' })).rejects.toThrow('cell of a body table');
+		await expect(wrap(out, {})).rejects.toThrow('already in a content control');
 	});
 
 	it('refuses nesting, fields and kinds that do not fit the passage', async () => {

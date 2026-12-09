@@ -831,7 +831,8 @@
 					"type": "string",
 					"enum": [
 						"inline",
-						"block"
+						"block",
+						"row"
 					]
 				},
 				"paragraphId": {
