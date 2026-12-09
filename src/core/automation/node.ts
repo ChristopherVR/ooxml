@@ -365,7 +365,9 @@ export function registerAutomationTools(
 			description:
 				tool.description +
 				NOTES[tool.kind] +
-				(tool.format === 'docx' && (tool.kind === 'read' || tool.kind === 'edit') ? TEMPLATE_NOTE : ''),
+				(tool.format === 'docx' && (tool.kind === 'read' || tool.kind === 'edit')
+					? TEMPLATE_NOTE
+					: ''),
 			inputSchema: tool.fileInput,
 			annotations: {
 				readOnlyHint: readOnly,
