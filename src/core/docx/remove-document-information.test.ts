@@ -5,6 +5,7 @@ import {
 	INSPECTION_CATEGORIES,
 	type InspectionCategory,
 } from './inspect-document';
+import { scrubPersonalXml } from './personal-information';
 import { removeDocumentInformation } from './remove-document-information';
 import { AUTHOR, inspectFixture, REVIEWER, xmlParts } from './test-support/inspect-fixture';
 
@@ -88,6 +89,18 @@ describe('removeDocumentInformation', () => {
 			expect(xml, name).not.toContain(REVIEWER);
 			expect(xml, name).not.toMatch(/\sw:date=|dateUtc=/);
 		}
+	});
+
+	it('keeps the name a Word in another language gave a removed author', () => {
+		// 83: a French Word wrote "Auteur"; every later save rewrote each comment as "Author".
+		expect(
+			scrubPersonalXml(
+				`<w:comment w:id="0" w:author="Auteur" w:initials="A"/><w:ins w:id="1" w:author='Autor'/><w:del w:id="2" w:author="Jane Roe"/>`,
+				false,
+			),
+		).toBe(
+			`<w:comment w:id="0" w:author="Auteur" w:initials="A"/><w:ins w:id="1" w:author='Autor'/><w:del w:id="2" w:author="Author"/>`,
+		);
 	});
 
 	it('removes custom XML data parts and their relationships', async () => {

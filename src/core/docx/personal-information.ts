@@ -15,10 +15,19 @@ import {
 export const ANONYMOUS_AUTHOR = 'Author';
 export const ANONYMOUS_INITIALS = 'A';
 
+/**
+ * The name Word writes for a removed author in its main languages (English, French and Dutch,
+ * German, Spanish, Portuguese and Polish, Italian). A document a French Word made anonymous says
+ * "Auteur": every save rewrote each of its comments and revisions as "Author".
+ */
+const ANONYMOUS_AUTHORS = new Set([ANONYMOUS_AUTHOR, 'Auteur', 'Autor', 'Autore']);
+
 /** Authors and (with `dates`) revision and comment dates in WordprocessingML text, replaced. */
 export function scrubPersonalXml(xml: string, dates: boolean): string {
 	let next = xml
-		.replace(/(\sw:author=)("[^"]*"|'[^']*')/g, `$1"${ANONYMOUS_AUTHOR}"`)
+		.replace(/(\sw:author=)("[^"]*"|'[^']*')/g, (attribute, name: string, value: string) =>
+			ANONYMOUS_AUTHORS.has(value.slice(1, -1)) ? attribute : `${name}"${ANONYMOUS_AUTHOR}"`,
+		)
 		.replace(/(\sw:initials=)("[^"]*"|'[^']*')/g, `$1"${ANONYMOUS_INITIALS}"`);
 	if (dates) next = next.replace(/\s(?:w:date|w16du:dateUtc)=(?:"[^"]*"|'[^']*')/g, '');
 	return next;
