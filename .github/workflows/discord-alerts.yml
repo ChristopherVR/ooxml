@@ -3,13 +3,14 @@ name: Discord alerts
 # Posts to Discord when CI, a release or the security scan fails on `main`, so a red trunk is seen
 # without watching the Actions tab. Runs on `workflow_run`, which executes this file from `main`
 # with access to secrets; it never checks out or runs the failing code and builds the message from
-# a fixed template plus values passed through the environment (never interpolated into a script).
+# a fixed template and canonical GitHub links (event values are never interpolated into the shell).
 # Skipped when DISCORD_WEBHOOK_CI is not set. Set it with `node scripts/release/discord-webhook.mjs ci`,
 # see docs/project/discord.md.
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] posts a fixed message, never runs the triggering code
     workflows: [CI, Release, Security]
     types: [completed]
+    branches: [main]
 
 permissions: {}
 
@@ -18,27 +19,36 @@ jobs:
     if: >-
       github.event.workflow_run.conclusion == 'failure' &&
       github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.event != 'pull_request'
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
+      contains(fromJSON('["push", "schedule", "workflow_dispatch"]'), github.event.workflow_run.event)
     runs-on: ubuntu-latest
+    timeout-minutes: 2
     steps:
       - name: Post the failure
         env:
           WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_CI }}
           WORKFLOW: ${{ github.event.workflow_run.name }}
-          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
           SHA: ${{ github.event.workflow_run.head_sha }}
           REPO: ${{ github.repository }}
+        shell: bash
         run: |
           if [ -z "$WEBHOOK" ]; then
             echo "DISCORD_WEBHOOK_CI is not set; skipping."
             exit 0
           fi
+          if [[ ! "$RUN_ID" =~ ^[1-9][0-9]*$ || ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::warning::Discord alert skipped: missing or invalid GitHub run metadata"
+            exit 0
+          fi
+          run_url="https://github.com/$REPO/actions/runs/$RUN_ID"
           payload=$(jq -n \
             --arg title "$WORKFLOW failed on main" \
-            --arg url "$RUN_URL" \
-            --arg desc "Commit [\`${SHA:0:7}\`](https://github.com/$REPO/commit/$SHA). [Open the run]($RUN_URL)." \
+            --arg url "$run_url" \
+            --arg desc "Commit [\`${SHA:0:7}\`](https://github.com/$REPO/commit/$SHA). [Open the run]($run_url)." \
             '{username: "ooxml ci", allowed_mentions: {parse: []},
               embeds: [{title: $title, url: $url, description: $desc, color: 15158332}]}')
-          curl --fail --silent --show-error --retry 3 \
-            -H 'content-type: application/json' -d "$payload" "$WEBHOOK" \
+          curl --proto '=https' --fail --silent --output /dev/null \
+            --connect-timeout 5 --max-time 15 --retry 3 --retry-max-time 30 \
+            -H 'content-type: application/json' -d "$payload" -- "$WEBHOOK" \
             || echo "::warning::Discord alert failed"
