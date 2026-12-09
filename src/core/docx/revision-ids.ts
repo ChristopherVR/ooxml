@@ -26,6 +26,7 @@ export function numberRevisionIds(model: DocumentModel, reservedMax = -1): Docum
 			collect(paragraph.numberingRevision);
 			for (const run of paragraph.runs) {
 				collect(run.revision);
+				collect(run.insertion);
 				collect(run.formatRevision);
 			}
 			return paragraph;
@@ -57,6 +58,7 @@ export function numberRevisionIds(model: DocumentModel, reservedMax = -1): Docum
 		runs: block.runs.map((run) => ({
 			...run,
 			...(run.revision ? { revision: rename(run.revision) } : {}),
+			...(run.insertion ? { insertion: rename(run.insertion) } : {}),
 			...(run.formatRevision ? { formatRevision: rename(run.formatRevision) } : {}),
 		})),
 	});

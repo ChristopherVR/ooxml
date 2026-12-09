@@ -68,7 +68,12 @@ function runNodes(
 	if (wrapped) {
 		if (revision.kind === 'delete') convertToDeleteText(doc, node);
 		wrapper = revisionWrapper(doc, revision, node);
-		nodes.push(wrapper);
+		// Inserted, then deleted: the deletion inside the insertion, as Word writes it.
+		nodes.push(
+			revision.kind === 'delete' && run.insertion
+				? revisionWrapper(doc, run.insertion, wrapper)
+				: wrapper,
+		);
 	} else nodes.push(node);
 	for (const edge of [...closes].reverse()) nodes.push(...rangeEndNodes(doc, edge));
 	const text =

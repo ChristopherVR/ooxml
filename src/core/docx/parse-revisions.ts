@@ -235,6 +235,15 @@ export function collectParagraphRuns(
 				if (!parsed.revision || parsed.revision.kind === 'formatChange') {
 					if (parsed.revision) parsed.formatRevision = parsed.revision;
 					parsed.revision = revision;
+				} else if (
+					!parsed.insertion &&
+					((parsed.revision.kind === 'insert' && kind === 'delete') ||
+						(parsed.revision.kind === 'delete' && kind === 'insert'))
+				) {
+					// Inserted, then deleted (Word nests w:del in w:ins; some files the other way).
+					const inner = parsed.revision;
+					parsed.revision = kind === 'delete' ? revision : inner;
+					parsed.insertion = kind === 'delete' ? inner : revision;
 				}
 				runs.push(parsed);
 			}
