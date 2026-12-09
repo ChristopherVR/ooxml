@@ -277,6 +277,7 @@ export function buildShell(core: EditorCore, api: ShellApi): void {
 		canEditComments: () =>
 			core.canEditBody() && (!core.collab.active || Boolean(core.collab.yjs?.sharedComments)),
 		getCommentPolicy: () => core.viewOptions.customization.comments,
+		getRevisionPolicy: () => core.viewOptions.customization.revisions,
 		notifyChange: () => core.notifyChange(),
 		refresh: () => core.refreshControls(),
 	});

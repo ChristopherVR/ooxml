@@ -231,6 +231,13 @@ export function hasAnyChange(view: EditorView | undefined): boolean {
 export function hasChangeAtCursor(view: EditorView | undefined): boolean {
 	return Boolean(view && revisionNear(view));
 }
+/**
+ * The change Review > Accept and Reject act on: the one at the selection, else the next one after
+ * it. Hosts read its `author` to decide whether the current reviewer may resolve it.
+ */
+export function changeAtCursor(view: EditorView | undefined): RevisionRange | undefined {
+	return view ? revisionNear(view) : undefined;
+}
 
 /**
  * The current ranges `range` resolves with: every range of the same revision id (re-located in
