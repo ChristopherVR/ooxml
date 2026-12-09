@@ -14,6 +14,11 @@ import { canonicalHardBreak, canonicalizeHardBreaks } from './hard-break-revisio
 import { inlineTextRevision } from './review-inline-revisions';
 import { trackSimpleFieldDeletion } from './track-simple-field-deletion';
 import { trackParagraphBoundary } from './track-paragraph-boundaries';
+import {
+	paragraphMarksWithin,
+	trackDeletedParagraphMarks,
+	trackInsertedParagraphMarks,
+} from './track-paragraph-marks';
 import { FIELD_RESULT_REPAIR_META } from './field-guard';
 
 /** Text removed by the latest tracked cut, so pasting it back records a move. */
@@ -80,8 +85,9 @@ function applyTrackedReplace(
 	{ from, to, slice }: Pick<ReplaceStep, 'from' | 'to' | 'slice'>,
 	author: string,
 	date: string,
-	nextRevisionId: () => string,
+	nextId: (kind: string) => string,
 ): TrackedChange {
+	const nextRevisionId = () => nextId('revision');
 	const fieldDeletion = trackSimpleFieldDeletion(
 		transform,
 		from,
@@ -95,10 +101,8 @@ function applyTrackedReplace(
 	const schema = transform.doc.type.schema;
 	const change: TrackedChange = { deletionIds: [], deletedText: '', insertedText: '' };
 	const segments = segmentsOf(transform.doc, from, to, author);
-	const keptLength = segments
-		.filter((segment) => !segment.ownInsertion)
-		.reduce((sum, segment) => sum + (segment.to - segment.from), 0);
-	const insertAt = from + keptLength;
+	const start = transform.steps.length;
+	const paragraphMarks = paragraphMarksWithin(transform.doc, from, to);
 	for (const segment of segments)
 		if (!segment.ownInsertion)
 			change.deletedText += transform.doc.textBetween(segment.from, segment.to, '\n');
@@ -115,6 +119,15 @@ function applyTrackedReplace(
 			canonicalizeHardBreaks(transform, segment.from, segment.to);
 		}
 	}
+	const who = { author, date, nextId };
+	const removed = transform.mapping.slice(start);
+	trackDeletedParagraphMarks(
+		transform,
+		paragraphMarks.map((pos) => removed.map(pos, 1)),
+		who,
+	);
+	// The insertion follows the content kept as deleted.
+	const insertAt = transform.mapping.slice(start).map(to, -1);
 	if (slice.size) {
 		const id = nextRevisionId();
 		change.insertionId = id;
@@ -124,10 +137,20 @@ function applyTrackedReplace(
 			date,
 			id,
 		});
+		const original = transform.doc.resolve(insertAt).parent;
+		const before = transform.steps.length;
 		transform.replace(
 			insertAt,
 			insertAt,
 			new Slice(withMark(slice.content, mark), slice.openStart, slice.openEnd),
+		);
+		const added = transform.mapping.slice(before);
+		trackInsertedParagraphMarks(
+			transform,
+			added.map(insertAt, -1),
+			added.map(insertAt, 1),
+			original,
+			who,
 		);
 	}
 	return change;
@@ -267,7 +290,7 @@ export function trackChangesPlugin(
 					{ from, to, slice: replace.slice },
 					author,
 					date,
-					() => idGenerator('revision'),
+					idGenerator,
 				);
 			});
 			if (!transform.docChanged) return null;
