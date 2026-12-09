@@ -4,6 +4,19 @@ Status: local Windows development evidence, 2026-10-09. Full Microsoft Visio par
 
 Entries that cite commits or CI runs of `ChristopherVR/visio-viewer` refer to the former standalone repository, whose history is now part of `viewers/visio` in this repository.
 
+## ShapeSheet CHAR on Western Windows, 2026-12-09
+
+Visio 16.0 build 20625 on a Windows-1252 system returned matching text for all 32
+byte values 128–159 after saving and reopening a drawing. Undefined Windows-1252
+slots retained their control code points. The core uses the same mapping when
+`CHAR` feeds a numeric formula. This check does not cover other system code pages
+or coercion of text and units into a `CHAR` argument.
+
+Resizing a Visio-authored rectangle from 2 to 1 inch updated three numeric
+formula caches and preserved their formulas. Visio opened the core output
+without repair. All three results matched a native resize, including after
+forced recalculation, native save, and reopening.
+
 ## Native Visio edit-family checks, 2026-10-29
 
 Product and build: Microsoft Visio, `Application.Version` 16.0, `Application.Build` 20527, driven through `Visio.InvisibleApp` COM on Windows 11 (earlier statements that no Visio COM class is registered no longer hold). Nothing in this section establishes Visio parity.

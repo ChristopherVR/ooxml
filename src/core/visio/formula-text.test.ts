@@ -121,6 +121,28 @@ describe('ShapeSheet string functions on literal text', () => {
 		expect(() => run('LEN(CHAR(300))')).toThrow(/1 to 255/);
 	});
 
+	it('matches all Windows-1252 high bytes recorded from desktop Visio CHAR', () => {
+		const points = [
+			8364, 129, 8218, 402, 8222, 8230, 8224, 8225, 710, 8240, 352, 8249, 338, 141, 381, 143, 144,
+			8216, 8217, 8220, 8221, 8226, 8211, 8212, 732, 8482, 353, 8250, 339, 157, 382, 376,
+		];
+		for (const [i, point] of points.entries()) {
+			const code = 128 + i;
+			expect(
+				number(`STRSAME(CHAR(${code}),"${String.fromCharCode(point)}")`),
+				`CHAR(${code})`,
+			).toBe(1);
+		}
+	});
+
+	it('keeps CHAR scalar truncation and range errors', () => {
+		expect(number('STRSAME(CHAR(128.1),"€")')).toBe(1);
+		expect(number('STRSAME(CHAR(255.9),"ÿ")')).toBe(1);
+		expect(number('IFERROR(LEN(CHAR(0.9)),77)')).toBe(77);
+		expect(number('IFERROR(LEN(CHAR(256)),77)')).toBe(77);
+		expect(number('IFERROR(LEN(CHAR(4294967424)),77)')).toBe(77);
+	});
+
 	it.each([
 		['STRSAME(REPLACE("ABCDE",-1,2,"XX"),"ABCDEXX")', 1],
 		['STRSAME(REPLACE("ABCDE",2,-1,"XX"),"AXX")', 1],
@@ -268,6 +290,59 @@ it('refreshes native SUBSTITUTE-derived values and retains formulas after a resi
 		.map(
 			({ name, formula, before }) =>
 				`<Row N="${name}">${cell('Value', before, formula.replaceAll('"', '&quot;').replaceAll('>', '&gt;'))}</Row>`,
+		)
+		.join('');
+	const dimensions = cell('PinX', 2) + cell('PinY', 2) + cell('Width', 2) + cell('Height', 1);
+	const input = await fixture({
+		pages: [
+			{
+				id: '0',
+				contents: `<Shapes>${shape('1', dimensions + rectangle + section('User', inputs))}</Shapes>`,
+			},
+		],
+	});
+	const result = await editVsdx(input, [
+		{ type: 'resize-shape', pageId: '0', shapeId: '1', width: 1, height: 1 },
+	]);
+	const archive = await JSZip.loadAsync(result.bytes);
+	const root = parseXml(
+		await archive.file('visio/pages/page1.xml')!.async('string'),
+	).documentElement;
+	const cells = new Map(
+		Array.from(root.getElementsByTagName('Cell')).map((node) => [
+			node.getAttribute('F'),
+			node.getAttribute('V'),
+		]),
+	);
+	for (const { formula, after } of values) expect(cells.get(formula)).toBe(String(after));
+	expect(result.changedParts).toEqual(['visio/pages/page1.xml']);
+});
+
+it('refreshes CHAR-derived numeric caches after a resize without rewriting the formulas', async () => {
+	const values = [
+		{
+			name: 'EuroGate',
+			formula: 'IF(STRSAME(CHAR(192-64*Width/(1 in)),"€"),100,10)',
+			before: 10,
+			after: 100,
+		},
+		{
+			name: 'C1Run',
+			formula: 'IFERROR(FIND(CHAR(128),CHAR(192-64*Width/(1 in))),0)',
+			before: 0,
+			after: 1,
+		},
+		{
+			name: 'AsciiGate',
+			formula: 'IF(STRSAME(CHAR(162-48*Width/(1 in)),"B"),200,20)',
+			before: 200,
+			after: 20,
+		},
+	];
+	const inputs = values
+		.map(
+			({ name, formula, before }) =>
+				`<Row N="${name}">${cell('Value', before, formula.replaceAll('"', '&quot;'))}</Row>`,
 		)
 		.join('');
 	const dimensions = cell('PinX', 2) + cell('PinY', 2) + cell('Width', 2) + cell('Height', 1);

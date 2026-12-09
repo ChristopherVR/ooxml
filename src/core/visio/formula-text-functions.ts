@@ -1,3 +1,4 @@
+import { windows1252CodePoint } from '../text/windows-1252';
 import { formulaFailure } from './formula';
 import type { VisioFormulaAst, VisioFormulaReference, VisioFormulaValue } from './formula';
 import { formatNumberPicture, strSameEx } from './formula-extra-functions';
@@ -205,9 +206,8 @@ export function evaluateFormulaText(
 		arity(1);
 		const code = integer(context, args[0]!, name);
 		if (code < 1 || code > 255) return formulaFailure('value', 'CHAR requires 1 to 255');
-		// 128 to 159 are Windows-1252 characters that Latin-1 does not hold.
-		if (code >= 128 && code <= 159) return unsupported('CHAR in the Windows-1252 range');
-		return String.fromCharCode(code);
+		// Desktop Visio on Western Windows uses Windows-1252, retaining its unmapped C1 bytes.
+		return String.fromCharCode(windows1252CodePoint(code));
 	}
 	if (name === 'FORMAT') {
 		// FORMAT(number, picture): numeric pictures only (formula-extra-functions.ts).
