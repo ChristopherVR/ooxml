@@ -61,7 +61,13 @@ export function placeTable(
 	note: (message: string) => void,
 	resolveFootnotes?: ReferenceFootnotes,
 	oversizedCantSplitRow: OversizedCantSplitRow = 'split',
-	keeps?: { followingHeight: () => number; precedingHeightPx?: number; releaseRowLinks?: boolean },
+	keeps?: {
+		followingHeight: () => number;
+		precedingHeightPx?: number;
+		releaseRowLinks?: boolean;
+		/** The rows of a floating table, which Word splits whatever `w:keepNext` its paragraphs carry. */
+		floatingRows?: true;
+	},
 	pinnedFloatingTables?: Map<string, { pageIndex: number; yPx: number }>,
 	exclusions?: (pageIndex: number) => readonly import('./wrap').Exclusion[] | undefined,
 ): boolean {
@@ -618,8 +624,14 @@ export function placeTable(
 
 	const merged = new MergedRowPlan(table.rows);
 	let overflowingKeepColumn: import('./result').LayoutColumnBox | undefined;
+	// A floating table splits where the page ends whatever keeps its paragraphs carry, between its
+	// rows and inside them (R-flottant-garder-suivant: every cell paragraph keepNext, wide, narrow
+	// or cantSplit rows; M-130 p. 2: Word ends the second of two full-width floating tables after
+	// its third row at the bottom of the page).
 	const rowKeeps = table.rows.map((row) =>
-		tableKeepNext(row, !keeps?.releaseRowLinks, !table.rowSplitIgnoresParagraphKeeps),
+		table.floating || keeps?.floatingRows
+			? undefined
+			: tableKeepNext(row, !keeps?.releaseRowLinks, !table.rowSplitIgnoresParagraphKeeps),
 	);
 	const lastRow = table.rows.at(-1);
 	const lastKeep = rowKeeps.at(-1);
@@ -796,7 +808,10 @@ function paginateFloatingRows(
 		{ pageIndex: 0, heightPx: bottomPx - marginTopPx },
 	);
 	scratch.advanceTo(topPx - marginTopPx);
-	placeTable(scratch, table, measurer, () => {});
+	placeTable(scratch, table, measurer, () => {}, undefined, 'split', {
+		followingHeight: () => 0,
+		floatingRows: true,
+	});
 	const fragments = scratch.pages.map((item) =>
 		item.columns[0]?.blocks.find((block): block is LayoutTableBox => block.kind === 'table'),
 	);
