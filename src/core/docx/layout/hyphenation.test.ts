@@ -429,6 +429,27 @@ describe('DOCX settings & suppressAutoHyphens end-to-end layout', () => {
 			['See', 'formatting'],
 		]);
 	});
+
+	it('hyphenates French in a Word 2010 compatibility document but keeps English on its syllable rules', async () => {
+		const settings =
+			'<w:autoHyphenation/><w:hyphenationZone w:val="0"/>' +
+			`<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="${WORD_COMPAT_URI}" w:val="14"/></w:compat>`;
+		const body = [
+			'<w:p><w:r><w:rPr><w:lang w:val="fr-FR"/></w:rPr><w:t>Le établissement</w:t></w:r></w:p>',
+			'<w:p><w:r><w:rPr><w:lang w:val="en-US"/></w:rPr><w:t>See formatting</w:t></w:r></w:p>',
+		].join('');
+		const { model } = await loadDocx(await buildDocx(body, settings));
+		const dictionary = await loadWordHyphenation(model);
+		expect(dictionary?.('formatting', 2, 3, 'en-US')).toBeUndefined();
+		const paragraphs = at(
+			adaptDocumentModel(model, undefined, { englishHyphenation: dictionary! }).sections,
+			0,
+		).blocks.filter((block): block is LayoutParagraph => block.kind === 'paragraph');
+		expect(paragraphs.map((paragraph) => allLines(paragraph, 100))).toEqual([
+			['Le éta-', 'blissement'],
+			['See for-', 'matting'],
+		]);
+	});
 });
 
 it('keeps a literal soft hyphen visible and unbreakable in imported text', async () => {
