@@ -1107,8 +1107,27 @@ function measureParagraph(
 			(token.kind === 'tab'
 				? countedWidthPx + width <= limit + 1e-6
 				: countedWidthPx + (uncounted ? 0 : fitAdvance) <= limit);
+		// A word wider than a whole line, after only the tabs that start the line, breaks there: Word
+		// does not leave the tabs alone on a line (R-tab-mot-long, 36's FILLIN field and its dots).
+		const onlyLeadingTabs = (kept: number) =>
+			kept > 0 &&
+			placed
+				.slice(0, kept)
+				.every(
+					({ token: t }) => t.kind === 'tab' || paragraph.runs[t.runIndex]?.synthetic === true,
+				) &&
+			placed.slice(0, kept).some(({ token: t }) => t.kind === 'tab');
+		const overlongAfterTabs = (kept: number) =>
+			token.kind === 'word' &&
+			!jump &&
+			!hole &&
+			onlyLeadingTabs(kept) &&
+			wholeWordAdvancePx(tokenIndex, advance) > availableWidth(lineIndex);
+		const breaksAfterTabs = !fits && overlongAfterTabs(placed.length);
 		const wouldFit =
-			fits || placed.every((placed) => paragraph.runs[placed.token.runIndex]?.synthetic);
+			fits ||
+			breaksAfterTabs ||
+			placed.every((placed) => paragraph.runs[placed.token.runIndex]?.synthetic);
 		// A word that no longer fits before a picture continues after it, on the same line.
 		const pastHole =
 			!fits && hole && !jump && token.kind === 'word'
@@ -1173,7 +1192,7 @@ function measureParagraph(
 				}
 			}
 			// Kinsoku and words split across runs: the glued tokens before this one go down with it.
-			if (carry && carry < placed.length) {
+			if (carry && carry < placed.length && !overlongAfterTabs(placed.length - carry)) {
 				placed.splice(placed.length - carry);
 				tokenCursor = tokenIndex - carry;
 				flushLine(false, undefined);
@@ -1217,7 +1236,8 @@ function measureParagraph(
 				: limit - lineWidthPx;
 			if (
 				width > available &&
-				placed.every(({ token }) => paragraph.runs[token.runIndex]?.synthetic)
+				(breaksAfterTabs ||
+					placed.every(({ token }) => paragraph.runs[token.runIndex]?.synthetic))
 			) {
 				const resume = jump ? undefined : tryHyphenate(tokenIndex, limit);
 				if (resume !== undefined) {
