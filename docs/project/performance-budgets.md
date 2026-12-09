@@ -415,3 +415,20 @@ the format and dimensions, not rendered pixel fidelity. The report includes matc
 input and output fingerprints, picture and untouched-part counts, and timing ranges.
 Use `--runs 1` for a smoke test. Compare the same input and compression profile on the
 same runtime and computer. There is no timing gate.
+
+### Excel: recalculate a five-year financial model
+
+From a clean checkout, run `bun run build` and then
+`node scripts/perf/bench-xlsx-financial-scenarios.mjs`. The workbook is the repository's
+fictitious Brindlemoor Bakehouse sample, not a private workbook. The benchmark opens it,
+starts an edit session, sets the scenario first to Expansion and then to Cautious,
+saves the Cautious workbook, and undoes the second edit. This uses the Excel engine's
+normal automatic calculation and save path.
+
+Every stage is checked against native Excel results for the same workbook: 40 values
+across the assumptions, revenue, costs, income statement, balance sheet, cash flow
+and dashboard. Monetary results must match to the cent; store counts must match exactly.
+The saved workbook is reopened without recalculating to verify those cached values and
+the preservation of all 743 formulas. First-pass and five warm samples are separate;
+every sample opens a fresh workbook and creates its own session. Output verification,
+file I/O and rendering are not timed. Use `--runs 1` for a smoke test. There is no timing gate.
