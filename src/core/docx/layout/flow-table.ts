@@ -86,6 +86,17 @@ export function placeTable(
 			);
 		return false;
 	}
+	// A floating table belongs to the paragraph after it: one positioned on the page or its margin
+	// goes to the page where that paragraph starts (2293: the anchor does not fit under the last
+	// line of page 1, so Word puts the table at its w:tblpY on page 2, not over page 1's text).
+	if (
+		table.floating &&
+		table.floating.relativeFromV !== 'paragraph' &&
+		!cursor.atColumnTop &&
+		keeps &&
+		keeps.followingHeight() > cursor.remainingHeightPx() + 1e-6
+	)
+		cursor.newPage();
 	if (
 		table.floating &&
 		placeFloatingTable(
