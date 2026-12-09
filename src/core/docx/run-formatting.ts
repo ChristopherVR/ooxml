@@ -55,6 +55,7 @@ const OVERRIDE_KEYS = [
 	'numSpacing',
 	'numForm',
 	'textShadow',
+	'textGlow',
 	'textScene3d',
 	'kerningHalfPoints',
 	'positionHalfPoints',

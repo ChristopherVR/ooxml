@@ -61,6 +61,16 @@ function parseTextShadow(props: XmlElement): TextRun['textShadow'] {
 	return { blurRad: number('blurRad'), dist: number('dist'), dir: number('dir') };
 }
 
+/** The run's `w14:glow` text effect radius, or undefined without one. */
+function parseTextGlow(props: XmlElement): TextRun['textGlow'] {
+	const glow = elements(props).find(
+		(element) => element.namespaceURI === WORD_2010_NS && element.localName === 'glow',
+	);
+	if (!glow) return undefined;
+	const rad = Number(glow.getAttributeNS(WORD_2010_NS, 'rad'));
+	return Number.isFinite(rad) && rad > 0 ? { rad } : undefined;
+}
+
 /** Parsed snapshots allocate fresh objects; compare values before rewriting opaque XML. */
 export function runPropertyChanged(
 	run: TextRun,
@@ -111,6 +121,8 @@ function parseIndexedRunProperties(
 	if (language !== undefined) result.language = language;
 	const textShadow = parseTextShadow(props);
 	if (textShadow) result.textShadow = textShadow;
+	const textGlow = parseTextGlow(props);
+	if (textGlow) result.textGlow = textGlow;
 	const textScene = parseTextScene3d(props);
 	if (textScene) result.textScene3d = textScene;
 	parseOpenTypeRunProperties(props, result);
