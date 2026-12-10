@@ -4,6 +4,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { expect, it } from 'vitest';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { loadDocx, type Paragraph, type TextRun } from '../index';
+import { equivalentBlocks } from '../equivalent-blocks';
 import { fieldMarkerNodeSpec } from './break-note-schema';
 import { fieldClipboardSlice } from './field-clipboard';
 import { selectedField } from './field-atomic';
@@ -27,9 +28,10 @@ const code = (instr: string) =>
 const text = (value: string) => `<w:r><w:t xml:space="preserve">${value}</w:t></w:r>`;
 
 /** `To {QUOTE ab{PAGE 1}}.` as Word writes it: complex fields, the PAGE one nested in the result. */
-async function loaded(): Promise<Paragraph> {
+async function loaded(
+	field = `${marker('begin')}${code(' QUOTE ')}${marker('separate')}${text('ab')}${marker('begin')}${code(' PAGE ')}${marker('separate')}${text('1')}${marker('end')}${marker('end')}`,
+): Promise<Paragraph> {
 	const zip = new JSZip();
-	const field = `${marker('begin')}${code(' QUOTE ')}${marker('separate')}${text('ab')}${marker('begin')}${code(' PAGE ')}${marker('separate')}${text('1')}${marker('end')}${marker('end')}`;
 	zip.file(
 		'word/document.xml',
 		`<w:document xmlns:w="${W}"><w:body><w:p>${text('To ')}${field}${text('.')}</w:p><w:sectPr/></w:body></w:document>`,
@@ -89,4 +91,19 @@ it('gives a copied complex field no id, so that a pasted copy never shares one',
 	// Both fields stay whole: three markers each.
 	expect(runs.filter((run) => run.fieldChar).length).toBe(6);
 	expect(runs.some((run) => run.fieldInstanceId)).toBe(false);
+});
+
+it('gives an empty run of a field no id, so the paragraph is unchanged without it', async () => {
+	// A table of contents entry's PAGEREF as Word writes it: a run with only properties before
+	// the separator. The editor leaves it out; the paragraph must still keep its source XML.
+	const empty = '<w:r><w:rPr><w:noProof/><w:webHidden/></w:rPr></w:r>';
+	const paragraph = await loaded(
+		`${marker('begin')}${code(' PAGEREF _Toc1 \\h ')}${empty}${marker('separate')}${text('3')}${marker('end')}`,
+	);
+	const run = paragraph.runs.find((item) => item.noProof);
+	expect(run).toMatchObject({ text: '' });
+	expect(run?.fieldInstanceId).toBeUndefined();
+	const back = { ...paragraph, runs: runsOf(docOf(paragraph)) };
+	expect(back.runs).toHaveLength(paragraph.runs.length - 1);
+	expect(equivalentBlocks(back, paragraph)).toBe(true);
 });

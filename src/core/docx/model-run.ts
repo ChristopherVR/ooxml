@@ -158,7 +158,8 @@ export interface TextRun extends NumberTypography {
 	 * Imported field identity, not an OOXML attribute and never written. A simple field's result
 	 * runs share `<paragraph id>:simple-field-<n>`; every run of a complex field (markers,
 	 * instruction, result) shares `<paragraph id>:field-<n>`, numbered in the paragraph of its
-	 * `begin`. A run of a nested field carries the innermost field's.
+	 * `begin`, except a run with only properties. A run of a nested field carries the innermost
+	 * field's.
 	 */
 	fieldInstanceId?: string;
 	/** Structural flags on a simple wrapper or a complex marker, not cached-result formatting. */

@@ -38,6 +38,7 @@ import { parseInlineControl, flatChildren } from './parse-content-control';
 import { parseFieldFlags } from './field-flags';
 import { parseFormField } from './form-fields';
 import { isAnnotationWrapper } from './inline-markers';
+import { positionText } from './inline-marker-positions';
 import { runPositionalTab, runSymbol, runSymbols, runTextAndHyphens } from './special-characters';
 import {
 	collectParagraphRuns,
@@ -198,15 +199,19 @@ function parseParagraph(node: XmlElement, id: string, fields?: FieldResultMetada
 		if (formattingSession && /^[0-9a-f]{8}$/i.test(formattingSession))
 			run.formattingSessionId = formattingSession.toUpperCase();
 		const result = fields ? fields.results.get(element) : trackField(element);
+		applyFieldResult(run, result);
 		// A complex field's identity, numbered in the paragraph where it is first met (its `begin`),
 		// shared by its markers, instruction and result: the innermost field's for a nested one.
 		const owner = story.owners.get(element);
 		if (owner) {
 			let fieldId = story.ids.get(owner);
 			if (!fieldId) story.ids.set(owner, (fieldId = `${id}:field-${complexFieldIndex++}`));
-			run.fieldInstanceId = fieldId;
+			// A run with only properties (a table of contents entry's PAGEREF holds one before its
+			// separator) gets none: it stays an empty run the editor leaves out, and the paragraph
+			// keeps its source XML when it comes back so (`equivalentBlocks`).
+			if (positionText(run) !== '') run.fieldInstanceId = fieldId;
 		}
-		return applyFieldResult(run, result);
+		return run;
 	};
 	const resolveInlineLink = (hyperlink: XmlElement) => {
 		if (!activeContext) return undefined;
