@@ -266,3 +266,35 @@ it.each([
 		if (linked) expect(reopened.model.characterStyles?.styles[linked]?.linkedStyle).toBe(id);
 	},
 );
+
+it.each([
+	['Date', 'Date', 'DateChar', undefined],
+	['Signature', 'Signature', 'SignatureChar', '<w:ind w:left="4320"/>'],
+	['EnvelopeAddress', 'envelope address', undefined, '<w:framePr '],
+	['EnvelopeReturn', 'envelope return', undefined, '<w:sz w:val="20"/>'],
+] as const)(
+	'first-use %s survives saving with its native definition',
+	async (id, name, linked, rawProperty) => {
+		const loaded = await opened(NORMAL);
+		const catalogs = stylesForApply(loaded.model, undefined, id);
+		expect(catalogs?.paragraphStyles?.styles[id]).toMatchObject({ name, basedOn: 'Normal' });
+		if (!catalogs) throw new Error('Expected a built-in style');
+		if (linked) expect(catalogs.characterStyles?.styles[linked]?.linkedStyle).toBe(id);
+		Object.assign(loaded.model, catalogs);
+		loaded.model.blocks = [{ type: 'paragraph', id: 'p', style: id, runs: [{ text: 'Sample' }] }];
+		const saved = await loaded.save();
+		if (rawProperty) {
+			const zip = await JSZip.loadAsync(saved);
+			const xml = await zip.file('word/styles.xml')!.async('string');
+			const own = [...xml.matchAll(/<w:style\b[^>]*>[^]*?<\/w:style>/g)].find(([entry]) =>
+				entry.includes('w:styleId="' + id + '"'),
+			)?.[0];
+			expect(own).toContain(rawProperty);
+		}
+		const reopened = await loadDocx(saved);
+		expect(reopened.model.blocks[0]).toMatchObject({ type: 'paragraph', style: id });
+		expect(reopened.model.paragraphStyles?.styles[id]).toEqual(
+			catalogs.paragraphStyles?.styles[id],
+		);
+	},
+);

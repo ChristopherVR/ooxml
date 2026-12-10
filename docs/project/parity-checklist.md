@@ -1847,6 +1847,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P3** Five Word 16 List Continue paragraph styles and four legacy styles (Macro Text,
       Message Header, Note Heading and Normal (Web)) materialize on first apply. List Continue
       styles retain native indentation and contextual spacing without adding a numbering part.
+- [x] **P3** Date, Signature, Envelope Address and Envelope Return materialize on first apply.
+      Envelope Address keeps Word's frame definition in the saved style; layout of that frame
+      in the editor and PDF export is not verified here.
 - [ ] **P3** Built-in styles other than those captured are not offered until a document defines
       them. Remaining groups include numbered and bulleted list styles and other legacy styles.
       List definitions also need numbering, not just style XML.
