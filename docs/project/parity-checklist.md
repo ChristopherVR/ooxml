@@ -1838,6 +1838,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       is not implemented here.
 - [x] **P3** Ten Word 16 HTML-derived paragraph and character styles materialize on first
       apply, including linked character styles for HTML Address and HTML Preformatted.
+- [x] **P3** Five Word 16 List Continue paragraph styles and four legacy styles (Macro Text,
+      Message Header, Note Heading and Normal (Web)) materialize on first apply. List Continue
+      styles retain native indentation and contextual spacing without adding a numbering part.
 - [ ] **P3** Built-in styles other than those captured are not offered until a document defines
       them. Remaining groups include numbered and bulleted list styles and other legacy styles.
       List definitions also need numbering, not just style XML.

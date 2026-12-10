@@ -30,6 +30,7 @@ const filenameNames = new Map([['E-mail-Signature', 'E-mail Signature']]);
 const xmlNames = new Map([
 	['Comment Text', 'annotation text'],
 	['Comment Reference', 'annotation reference'],
+	['Macro Text', 'macro'],
 ]);
 for (const file of readdirSync(folder).filter((f) => f.endsWith('.docx') && f !== 'blank.docx')) {
 	const stem = file.replace(/\.docx$/, '');

@@ -19,7 +19,9 @@ $names = @(
 	'Block Text', 'Plain Text', 'Bibliography', 'Balloon Text', 'Comment Text', 'Comment Reference',
 	'Document Map', 'Line Number', 'Page Number', 'E-mail Signature', 'Salutation', 'Closing',
 	'HTML Acronym', 'HTML Address', 'HTML Cite', 'HTML Code', 'HTML Definition',
-	'HTML Keyboard', 'HTML Preformatted', 'HTML Sample', 'HTML Typewriter', 'HTML Variable'
+	'HTML Keyboard', 'HTML Preformatted', 'HTML Sample', 'HTML Typewriter', 'HTML Variable',
+	'List Continue', 'List Continue 2', 'List Continue 3', 'List Continue 4', 'List Continue 5',
+	'Macro Text', 'Message Header', 'Note Heading', 'Normal (Web)'
 )
 Add-Type -AssemblyName System.IO.Compression
 New-Item -ItemType Directory -Force $Out | Out-Null

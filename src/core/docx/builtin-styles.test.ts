@@ -208,3 +208,61 @@ it('uses the serialized annotation names in Word latent settings', async () => {
 	});
 	expect(installed?.characterStyles?.styles.CommentTextChar?.linkedStyle).toBe('CommentText');
 });
+
+it.each([
+	['ListContinue', 360],
+	['ListContinue2', 720],
+	['ListContinue3', 1080],
+	['ListContinue4', 1440],
+	['ListContinue5', 1800],
+] as const)(
+	'first-use %s keeps Word’s indentation without creating numbering',
+	async (id, left) => {
+		const loaded = await opened(NORMAL);
+		const catalogs = stylesForApply(loaded.model, undefined, id);
+		expect(catalogs?.paragraphStyles?.styles[id]).toMatchObject({ basedOn: 'Normal' });
+		if (!catalogs) throw new Error('Expected native list continuation style');
+		Object.assign(loaded.model, catalogs);
+		loaded.model.blocks = [{ type: 'paragraph', id: 'p', style: id, runs: [{ text: 'x' }] }];
+		const saved = await loaded.save();
+		const zip = await JSZip.loadAsync(saved);
+		const xml = await zip.file('word/styles.xml')!.async('string');
+		const definition = /<w:style\b[^>]*>[^]*?<\/w:style>/g;
+		const style = [...xml.matchAll(definition)].find(([entry]) =>
+			entry.includes('w:styleId="' + id + '"'),
+		)?.[0];
+		expect(style).toContain('<w:ind w:left="' + left + '"/>');
+		expect(style).toContain('<w:contextualSpacing/>');
+		expect(style).not.toContain('<w:numPr');
+		expect(zip.file('word/numbering.xml')).toBeNull();
+		const reopened = await loadDocx(saved);
+		expect(reopened.model.blocks[0]).toMatchObject({ type: 'paragraph', style: id });
+		expect(reopened.model.paragraphStyles?.styles[id]).toEqual(
+			catalogs.paragraphStyles?.styles[id],
+		);
+	},
+);
+
+it.each([
+	['MacroText', 'macro', 'MacroTextChar'],
+	['MessageHeader', 'Message Header', 'MessageHeaderChar'],
+	['NoteHeading', 'Note Heading', 'NoteHeadingChar'],
+	['NormalWeb', 'Normal (Web)', null],
+] as const)(
+	'first-use %s writes the native paragraph and linked styles',
+	async (id, name, linked) => {
+		const loaded = await opened(NORMAL);
+		const catalogs = stylesForApply(loaded.model, undefined, id);
+		expect(catalogs?.paragraphStyles?.styles[id]?.name).toBe(name);
+		if (!catalogs) throw new Error('Expected native paragraph style');
+		if (linked) expect(catalogs.characterStyles?.styles[linked]?.linkedStyle).toBe(id);
+		Object.assign(loaded.model, catalogs);
+		loaded.model.blocks = [{ type: 'paragraph', id: 'p', style: id, runs: [{ text: 'x' }] }];
+		const reopened = await loadDocx(await loaded.save());
+		expect(reopened.model.blocks[0]).toMatchObject({ type: 'paragraph', style: id });
+		expect(reopened.model.paragraphStyles?.styles[id]).toEqual(
+			catalogs.paragraphStyles?.styles[id],
+		);
+		if (linked) expect(reopened.model.characterStyles?.styles[linked]?.linkedStyle).toBe(id);
+	},
+);
