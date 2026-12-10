@@ -30,7 +30,9 @@ watch(
  * The viewer also leaves from `pagehide`; this is the earlier, cleaner signal.
  */
 function signalLeave(): void {
-	frame.value?.contentWindow?.postMessage({ type: COLLAB_LEAVE_MESSAGE }, '*');
+	// Only to the demo the pane loaded: if the frame has navigated elsewhere, the browser drops it.
+	const origin = new URL(props.src, window.location.href).origin;
+	frame.value?.contentWindow?.postMessage({ type: COLLAB_LEAVE_MESSAGE }, origin);
 }
 
 defineExpose({ signalLeave });

@@ -114,6 +114,11 @@ createPptxViewer(frameRoot, { source, presenterSession: presenterOptions });
 createPptxViewer(audienceRoot, { presenterSession: audienceOptions });
 ```
 
+The demos' `?hostAudience=1` mode (`demos/pptx/shared/demo-presenter-session.ts`) shows the
+non-opaque case only: both windows are the demo's own page, so it posts every message to that
+page's origin and accepts one only from the expected window at that origin. It is not a pattern
+for an opaque frame.
+
 The frame still needs `allow-popups` to open an audience window. The option does not change
 any sandbox flags; the popup may inherit the frame's restrictions and have an opaque origin
 even when its address is HTTP(S). Do not relax the sandbox solely to make this feature work.

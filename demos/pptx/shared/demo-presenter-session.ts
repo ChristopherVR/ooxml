@@ -6,6 +6,12 @@
  * opened, as a host with the viewer in an opaque-origin sandboxed frame would (no IndexedDB, no
  * BroadcastChannel). The audience window opens this same demo page with the same flag.
  *
+ * Both windows are this site's own page, so every message names this page's origin as its target
+ * and is accepted only from the expected window at that origin: the deck and speaker notes never go
+ * to whatever document the other window holds by then. A host whose frame really is opaque cannot
+ * name an origin that way and must not fall back to `'*'`; it sets up a verified channel instead
+ * (see "Sandboxed frames and the audience window" in `docs/pptx/guide/runtime-environments.md`).
+ *
  * Without the flag nothing is returned and the viewers keep their defaults. Structurally the
  * bindings' `PptxPresenterSessionOptions`; the page's audience branch reads its deck through
  * {@link loadDemoAudienceDeck}.
@@ -54,16 +60,33 @@ function isDemoMessage(data: unknown): data is DemoMessage {
 	return typeof data === 'object' && data !== null && (data as { tag?: unknown }).tag === TAG;
 }
 
+/** The origin of both windows: the audience window opens this page's own address. */
+const ownOrigin = (): string => window.location.origin;
+
+/** Whether a message's `source` window and `origin` are `peer` at this page's origin. */
+const fromPeer = (
+	source: MessageEventSource | null,
+	origin: string,
+	peer: Window | null,
+): boolean => peer !== null && source === peer && origin === ownOrigin();
+
 /** A snapshot transport over `postMessage` to the window `peer()` returns. */
 function windowChannel(peer: () => Window | null): PresenterSessionChannel {
 	const wrapped = new Map<(event: MessageEvent) => void, (event: MessageEvent) => void>();
 	return {
 		postMessage: (message) =>
-			peer()?.postMessage({ tag: TAG, kind: 'snapshot', message } satisfies DemoMessage, '*'),
+			peer()?.postMessage(
+				{ tag: TAG, kind: 'snapshot', message } satisfies DemoMessage,
+				ownOrigin(),
+			),
 		addEventListener: (_type, listener) => {
 			const onMessage = (event: MessageEvent): void => {
 				const data: unknown = event.data;
-				if (event.source === peer() && isDemoMessage(data) && data.kind === 'snapshot') {
+				if (
+					fromPeer(event.source, event.origin, peer()) &&
+					isDemoMessage(data) &&
+					data.kind === 'snapshot'
+				) {
 					listener(new MessageEvent('message', { data: data.message }));
 				}
 			};
@@ -88,7 +111,11 @@ function createPresenterSide(): DemoPresenterSessionOptions {
 	const decks = new Map<string, Uint8Array>();
 	window.addEventListener('message', (event) => {
 		const data: unknown = event.data;
-		if (event.source !== audience || !isDemoMessage(data) || data.kind !== 'need-deck') {
+		if (
+			!fromPeer(event.source, event.origin, audience) ||
+			!isDemoMessage(data) ||
+			data.kind !== 'need-deck'
+		) {
 			return;
 		}
 		const reply: DemoMessage = {
@@ -97,7 +124,7 @@ function createPresenterSide(): DemoPresenterSessionOptions {
 			sessionId: data.sessionId ?? '',
 			bytes: decks.get(data.sessionId ?? '') ?? null,
 		};
-		audience?.postMessage(reply, '*');
+		audience?.postMessage(reply, ownOrigin());
 	});
 	return {
 		audienceUrl: () => `${window.location.origin}${window.location.pathname}?hostAudience=1`,
@@ -120,7 +147,7 @@ function createAudienceSide(): DemoPresenterSessionOptions {
 				const onMessage = (event: MessageEvent): void => {
 					const data: unknown = event.data;
 					if (
-						event.source !== presenter() ||
+						!fromPeer(event.source, event.origin, presenter()) ||
 						!isDemoMessage(data) ||
 						data.kind !== 'deck' ||
 						data.sessionId !== sessionId
@@ -133,7 +160,7 @@ function createAudienceSide(): DemoPresenterSessionOptions {
 				window.addEventListener('message', onMessage);
 				presenter()?.postMessage(
 					{ tag: TAG, kind: 'need-deck', sessionId } satisfies DemoMessage,
-					'*',
+					ownOrigin(),
 				);
 			}),
 		channel: windowChannel(presenter),
