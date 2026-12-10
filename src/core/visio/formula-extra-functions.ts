@@ -79,8 +79,18 @@ export const dateTimePartFunctions = new Set([
 	'SECOND',
 ]);
 
-/** Read a calendar or clock component from a Visio date serial. */
-export function visioDateTimePart(name: string, serial: VisioFormulaValue): VisioFormulaValue {
+/** Read a calendar or clock component from a Visio date serial or supported text. */
+export function visioDateTimePart(
+	name: string,
+	serial: VisioFormulaValue | string,
+): VisioFormulaValue {
+	const clockPart = name === 'HOUR' || name === 'MINUTE' || name === 'SECOND';
+	if (typeof serial === 'string') {
+		if (name === 'DAYOFYEAR') serial = visioDateValue(serial);
+		else if (clockPart)
+			serial = { value: clockTextSeconds(serial, true) / secondsPerDay, unit: 'time' };
+		else return formulaFailure('unsupported', name + ' with locale or text date arguments');
+	}
 	if (serial.unit !== 'scalar' && serial.unit !== 'time')
 		return formulaFailure('unsupported', `${name} requires a date serial`);
 	if (serial.value < 0)
@@ -88,7 +98,7 @@ export function visioDateTimePart(name: string, serial: VisioFormulaValue): Visi
 			serial.unit === 'time' ? 'unsupported' : 'value',
 			`${name} requires a nonnegative date serial`,
 		);
-	if (name === 'HOUR' || name === 'MINUTE' || name === 'SECOND') {
+	if (clockPart) {
 		if (serial.value > 0xffff_ffff)
 			return formulaFailure('value', `${name} date serial is outside the supported clock range`);
 		// Clock fields round the fractional day to whole seconds. Near midnight,
@@ -212,13 +222,14 @@ export function visioTimeSerial({
 
 const clockText = /^(\d{1,2})(?: *: *(\d{1,2})(?: *: *(\d{1,2}))?)?(?: *([ap])m?)?$/iu;
 
-function clockTextSeconds(source: string): number {
+function clockTextSeconds(source: string, clockPart = false): number {
 	if (source.length > 64 || /[^\x20-\x7e]/u.test(source))
 		return formulaFailure('unsupported', 'TIMEVALUE with locale-dependent clock text');
 	const clock = source.trim();
 	if (clock === '') return formulaFailure('value', 'TIMEVALUE requires a clock time');
 	const match = clockText.exec(clock);
-	if (!match) return formulaFailure('unsupported', 'TIMEVALUE with locale-dependent clock text');
+	if (!match || (clockPart && (!match[2] || match[4])))
+		return formulaFailure('unsupported', 'TIMEVALUE with locale-dependent clock text');
 	const [, hours, minutes, seconds, meridiem] = match;
 	let hour = Number(hours);
 	const minute = Number(minutes ?? 0),

@@ -217,6 +217,33 @@ describe('numeric formula cache transactions', () => {
 		expect((await caches(restored.bytes)).formulas.get(formula)).toBe('34');
 	});
 
+	it('updates 24-hour text clock caches when a resize changes the clock', async () => {
+		const formulas = ['HOUR', 'MINUTE', 'SECOND'].map(
+			(name) => name + '("1"&INT(Width/1 in)&":4"&INT(Width/1 in)&":2"&INT(Width/1 in))',
+		);
+		const original = await source(
+			'',
+			formulas
+				.map((formula, i) =>
+					user(
+						'Clock' + i,
+						[13, 43, 23][i]!,
+						formula.replaceAll('&', '&amp;').replaceAll('"', '&quot;'),
+					),
+				)
+				.join(''),
+		);
+		const resized = await editVsdx(original, [resize]);
+		const saved = await caches(resized.bytes);
+		expect(resized.changedParts).toEqual(['visio/pages/page1.xml']);
+		expect(resized.diagnostics.map(({ code }) => code)).not.toContain('FORMULA_STALE');
+		expect(formulas.map((formula) => saved.formulas.get(formula))).toEqual(['16', '46', '26']);
+		expect((await parseVsdx(resized.bytes)).pages[0]!.shapes[0]!.width).toBe(6);
+		const restored = await editVsdx(resized.bytes, [{ ...resize, width: 3, height: 4 }]);
+		const reopened = await caches(restored.bytes);
+		expect(formulas.map((formula) => reopened.formulas.get(formula))).toEqual(['13', '43', '23']);
+	});
+
 	it('retains the cache and marks locale-specific day-of-year text stale', async () => {
 		const formula = 'DAYOFYEAR("02/"&INT(Width/1 in)&"/2024")';
 		const original = await source(

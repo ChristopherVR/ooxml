@@ -170,13 +170,12 @@ export function evaluateVisioFormula(
 		if (dateTimePartFunctions.has(name)) {
 			arity(1, 2);
 			const first = node.args[0]!;
-			// DAYOFYEAR accepts date text. Reuse the locale-independent Gregorian DATEVALUE subset.
-			// https://learn.microsoft.com/en-us/office/client-developer/visio/dayofyear-function
-			if (name === 'DAYOFYEAR' && node.args.length === 1 && isFormulaTextValue(first))
-				return visioDateTimePart(name, visioDateValue(evaluateFormulaText(first, textContext, 1)));
-			if (node.args.length === 2 || first.kind === 'string')
-				return formulaFailure('unsupported', `${name} with locale or text date arguments`);
-			return visioDateTimePart(name, arg(0));
+			if (node.args.length === 2)
+				return formulaFailure('unsupported', name + ' with a locale argument');
+			return visioDateTimePart(
+				name,
+				isFormulaTextValue(first) ? evaluateFormulaText(first, textContext, 1) : arg(0),
+			);
 		}
 		if (name === 'DATE') {
 			// DATE(year, month, day): an OLE date serial; the unit keeps it from posing as a plain number.

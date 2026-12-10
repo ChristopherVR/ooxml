@@ -301,9 +301,33 @@ describe('numeric ShapeSheet clock components', () => {
 		expect(number('IFERROR(SECOND(-0.25),-1)')).toBe(-1);
 		expect(number('IFERROR(HOUR(4294967295.25),-1)')).toBe(-1);
 		expect(() => run('HOUR()')).toThrow(/argument count/);
-		expect(() => run('HOUR("06:00")')).toThrow(/unsupported|locale/i);
+		expect(() => run('HOUR("06.00")')).toThrow(/unsupported|locale/i);
 		expect(() => run('MINUTE(0,1033)')).toThrow(/unsupported|locale/i);
 		expect(() => run('SECOND(1 in)')).toThrow(/date serial/);
+	});
+});
+
+describe('ShapeSheet clock components from 24-hour text', () => {
+	it.each([
+		['HOUR("15:45")', 15],
+		['MINUTE("13:45:24")', 45],
+		['SECOND("13:45:32")', 32],
+		['HOUR("00:00:00")', 0],
+		['SECOND("23:59:59")', 59],
+		['MINUTE(RIGHT("time 6:07",4))', 7],
+	] as const)('%s returns %s', (formula, expected) => {
+		expect(run(formula)).toEqual({ value: expected, unit: 'scalar' });
+		expect(analyzeVisioFormula(formula).unsupportedFunctions).toEqual([]);
+	});
+
+	it('retains locale-dependent cases and rejects out-of-range components', () => {
+		expect(number('IFERROR(HOUR("24:00"),-1)')).toBe(-1);
+		expect(number('IFERROR(MINUTE("12:60"),-1)')).toBe(-1);
+		expect(number('IFERROR(SECOND("12:00:60"),-1)')).toBe(-1);
+		expect(() => run('HOUR("3:45 PM")')).toThrow(/locale/);
+		// Visio interprets the bare string as a date serial, not as a six-hour clock.
+		expect(() => run('HOUR("6")')).toThrow(/unsupported|locale/i);
+		expect(() => run('MINUTE("15:45",1033)')).toThrow(/locale/);
 	});
 });
 
