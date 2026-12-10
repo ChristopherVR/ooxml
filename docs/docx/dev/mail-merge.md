@@ -260,6 +260,13 @@ if (data.records.length && issues.length === 0) {
 - `previewMailMerge(model, data, recordNumber, options?)` returns a view model with evaluated
   fields replaced by their values. `skipped` reports a matching `SKIPIF`. The input model stays
   available for editing and saving.
+- `projectMerge(model, data, start, sequence, options, hooks?)` is the projection the preview
+  and the finish functions run, for a host that shows one record over the document it edits.
+  `start` is the zero-based record index and `sequence` the one-based copy number that `MERGESEQ`
+  shows. `hooks.keepFields` keeps each field and gives it the record's value as its result
+  (headers and footers included), and `hooks.missing: 'keep'` leaves a field the record lacks
+  with the result it has. It returns `{ model, skipped, nextIndex, issues }`:
+  `projectMerge(model, { records: [record] }, 0, 1, { locale }, { keepFields: true, missing: 'keep' })`.
 - `checkMailMerge(model, data, options?)` runs the merge rules without creating output files.
   It reports an empty recipient list, unknown field names, unsupported fields, invalid
   instructions, and record rules in unsupported locations. Field issues include the block ID,
