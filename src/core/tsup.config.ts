@@ -105,7 +105,7 @@ const docxLazyEnginesInline: NonNullable<Options['esbuildPlugins']>[number] = {
 			const source = await readFile(path, 'utf8');
 			const modules: string[] = [];
 			const contents = source.replace(
-				/(?<!typeof )import\('(\.\/(?:chart(?:-paint|-save)?|diagram-(?:resolve|save|cache|data-xml)|compare))'\)/g,
+				/(?<!typeof )import\('(\.\/(?:chart(?:-paint|-save)?|diagram-(?:resolve|save|cache|data-xml)|compare|save))'\)/g,
 				(_, specifier: string) => {
 					modules.push(specifier);
 					return `Promise.resolve(__docxChartEngine${modules.length - 1})`;
@@ -115,6 +115,26 @@ const docxLazyEnginesInline: NonNullable<Options['esbuildPlugins']>[number] = {
 				(specifier, index) => `import * as __docxChartEngine${index} from '${specifier}';\n`,
 			);
 			return { contents: imports.join('') + contents, loader: 'ts' };
+		});
+	},
+};
+
+/**
+ * `loadDocx` (`parse.ts`) imports Word's writer on the first save, so the loader entry
+ * (`docx/load`) and the PDF importer do not download it. The model and embedded entries export
+ * `saveDocx` themselves, so the writer is in their bundle anyway: there the import stays static
+ * rather than splitting the writer into a chunk of its own beside the entry.
+ */
+const docxWriterInline: NonNullable<Options['esbuildPlugins']>[number] = {
+	name: 'docx-writer-inline',
+	setup(build) {
+		build.onLoad({ filter: /[\\/]docx[\\/]parse\.ts$/ }, async ({ path }) => {
+			const source = await readFile(path, 'utf8');
+			const contents = source.replace(
+				/(?<!typeof )import\('\.\/save'\)/g,
+				'Promise.resolve(__docxWriter)',
+			);
+			return { contents: `import * as __docxWriter from './save';\n${contents}`, loader: 'ts' };
 		});
 	},
 };
@@ -363,11 +383,17 @@ const lazyHintedFaces = (entry: string): NonNullable<Options['esbuildPlugins']>[
 // Word's model, embedded and loader entries each split their own ESM build, so a part only some
 // documents need (the signature verifier) is a chunk loaded on first use instead of code every
 // consumer downloads.
-const ownChunks = (name: string, file: string, chunks: string): Options => ({
+const ownChunks = (
+	name: string,
+	file: string,
+	chunks: string,
+	plugins: NonNullable<Options['esbuildPlugins']> = [],
+): Options => ({
 	...shared,
 	entry: { [name]: file },
 	format: ['esm'],
 	splitting: true,
+	esbuildPlugins: [...shared.esbuildPlugins, ...plugins],
 	esbuildOptions(options) {
 		options.chunkNames = `${chunks}/[name]-[hash]`;
 	},
@@ -412,8 +438,8 @@ const configs: Options[] = [
 		splitting: false,
 	},
 	{ ...shared, format: ['cjs'], splitting: false },
-	ownChunks('docx/index', docx, 'docx/chunks'),
-	ownChunks('docx/embedded', docxEmbedded, 'docx/embedded-chunks'),
+	ownChunks('docx/index', docx, 'docx/chunks', [docxWriterInline]),
+	ownChunks('docx/embedded', docxEmbedded, 'docx/embedded-chunks', [docxWriterInline]),
 	ownChunks('docx/load/index', docxLoad, 'docx/load/chunks'),
 	// The package signer (`signature.signPackage`) downloads on the first signing, as a file of its
 	// own beside the OPC entry, so reading and verifying packages does not carry it.

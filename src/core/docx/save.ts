@@ -61,7 +61,7 @@ import {
 	mainDocumentPart,
 	parseRelationships,
 } from './package-parts';
-import { sharedWeakMap } from './shared-state';
+import { packageContextOf } from './save-context';
 import { scanUsedRelationshipIds } from './relationship-allocator';
 import { ReplayableIds, spliceIndex, trySplice } from './save-splice';
 import {
@@ -71,17 +71,6 @@ import {
 	textBodyForSave,
 } from './save-text-body';
 
-// Written by `loadDocx` in whichever entry loaded the package (`ooxml-core/docx/load` too), read
-// by `saveDocx` in the entry that saves it.
-const contexts = sharedWeakMap<DocumentModel, PackageContext>('docx.packageContexts.v1');
-
-/**
- * Saves of `model` patch the package `context` was read from. Saving never changes
- * `context.base` (the model as loaded), so every model saved against one package shares it.
- */
-export function remember(model: DocumentModel, context: PackageContext): void {
-	contexts.set(model, context);
-}
 function newDocument(): XmlDocument {
 	return parseXml(
 		'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body/></w:document>',
@@ -146,7 +135,7 @@ export async function saveDocx(
 						ids.add(paragraph.id);
 					}
 	}
-	const binding = contexts.get(model);
+	const binding = packageContextOf(model);
 	const copies = blockCopiesOf(model);
 	// Macros the package does not trust are removed by every save (one decision, taken at load).
 	const vbaProject =

@@ -22,7 +22,7 @@ import {
 	resolvePartPath,
 } from '../opc/index';
 import { buildXml, children, first, getW, parseReadOnly, parseXml, type XmlDocument } from './xml';
-import { remember, saveDocx } from './save';
+import { remember } from './save-context';
 import { clonePlain } from './deep-clone';
 import { sourceBookmarkEnds } from './bookmarks';
 import { blockBookmarkTargets } from './block-bookmarks';
@@ -500,9 +500,10 @@ export async function loadDocx(
 			vba?.hasProject
 				? (await import('../opc/vba')).vbaProjectBytes(context.original, context.zipLimits)
 				: undefined,
-		save: (next = model, pendingMedia, options) => {
+		save: async (next = model, pendingMedia, options) => {
 			if (next !== model) remember(next, context);
-			return saveDocx(next, pendingMedia, options);
+			// The writer is downloaded on the first save, not with the loader.
+			return (await import('./save')).saveDocx(next, pendingMedia, options);
 		},
 	};
 }
