@@ -166,7 +166,8 @@ describe('Print Layout headers, footers and page fields', () => {
 		const runs = (loaded.model.blocks[0] as Paragraph).runs.filter((run) => run.text);
 		expect(runs).toEqual([
 			{ text: 'Page ' },
-			{ text: '7', field: { instr: 'PAGE' } },
+			// The result also carries the field's model id, as every run of a complex field does.
+			{ text: '7', field: { instr: 'PAGE' }, fieldInstanceId: 'p0:field-0' },
 			{ text: ' end' },
 		]);
 	});
