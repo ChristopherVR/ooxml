@@ -1,3 +1,4 @@
+/* oxlint-disable security/no-exponential-regexp -- the rule tests feed it the shapes it reports */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
