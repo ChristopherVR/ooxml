@@ -657,6 +657,8 @@ export interface LayoutSection {
 	suppressTrackBottomHyphenation?: true | 'moveLine';
 	/** Mode 15 limits paragraph-relative wrapping floats to the body text area. */
 	keepWrappingFloatsAboveBottomMargin?: true;
+	/** Mode 15 fits a body paragraph's last space after above the notes separator; earlier modes let it run in. */
+	spacingAfterAboveNotes?: true;
 	/** Legacy Word moves a non-wrapping sibling with text displaced sideways by wrapping floats. */
 	nonWrappingFloatsFollowText?: true;
 	/** Before mode 15 a paragraph's last line, even an empty mark, fits above a top-and-bottom drawing only with its spacing after. */

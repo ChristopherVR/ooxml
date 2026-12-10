@@ -5,6 +5,7 @@ import {
 	attachesFootnotesToBodyColumns,
 	autofitOverhangsCellMargins,
 	compatibilityProfile,
+	fitsSpaceAfterAboveNotes,
 	keepsSpaceBeforePageBreak,
 	keepsWrappingFloatsAboveBottomMargin,
 	readCompatibilitySettings,
@@ -111,6 +112,14 @@ describe('compatibilityProfile', () => {
 			expect(keepsSpaceBeforePageBreak(profile)).toBe(keepSpace);
 			expect(usesModernFootnoteLayout(profile)).toBe(modernNotes);
 			expect(attachesFootnotesToBodyColumns(profile)).toBe(bodyColumnNotes);
+		},
+	);
+
+	it.each([undefined, 11, 12, 14, 15, 16])(
+		'fits the last space after above the notes only from mode 15 (mode %s, #1095)',
+		(value) => {
+			const profile = compatibilityProfile(value === undefined ? {} : { compatibilityMode: value });
+			expect(fitsSpaceAfterAboveNotes(profile)).toBe(value !== undefined && value >= 15);
 		},
 	);
 

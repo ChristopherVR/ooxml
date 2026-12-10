@@ -24,6 +24,8 @@ export interface ParagraphPlacement {
 	keepWholeFootnotes?: true;
 	suppressTrackBottomHyphenation?: LayoutSection['suppressTrackBottomHyphenation'];
 	keepWrappingFloatsAboveBottomMargin?: true;
+	/** Mode 15: the last line's space after must fit above the notes separator (R-apres-sur-notes). */
+	spacingAfterAboveNotes?: true;
 	spacingAfterBesideWrapAtBottom?: true;
 	/** Spacing-after in px when it differs from the paragraph's own (contextual spacing). */
 	spacingAfterPx?: number;
@@ -311,9 +313,13 @@ export function placeParagraph(
 				line.extraBelowPx && !insetBottom && lineHeight(line, i) && cursor.allowsLineSpacingOverhang
 					? line.extraBelowPx
 					: 0;
-			// Above a note area the final space after must fit too; only the bottom margin takes it.
+			// In mode 15 the final space after must fit above a note area too; only the bottom margin
+			// takes it. Earlier modes let it run into the separator (#1095).
 			const afterAboveNotes =
-				i === layout.lines.length - 1 && spacingAfterPx > 0 && cursor.notesBelowBody
+				i === layout.lines.length - 1 &&
+				spacingAfterPx > 0 &&
+				placement.spacingAfterAboveNotes &&
+				cursor.notesBelowBody
 					? spacingAfterPx
 					: 0;
 			// A final line may need its spacing after for either constraint; count it once.

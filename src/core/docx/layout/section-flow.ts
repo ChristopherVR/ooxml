@@ -404,8 +404,12 @@ export class SectionFlow {
 						? layout.contentHeightPx + layout.spacingAfterPx
 						: this.canSplitParagraph(block, layout)
 							? this.leadingLinesHeight(layout, leadingLines)
-							: // A whole follower above the notes brings its space after (R-apres-sur-notes).
-								layout.contentHeightPx + (this.cursor.notesBelowBody ? spacingAfterPx : 0));
+							: // In mode 15 a whole follower above the notes brings its space after
+								// (R-apres-sur-notes); earlier modes let it run into the separator (#1095).
+								layout.contentHeightPx +
+								(this.section.spacingAfterAboveNotes && this.cursor.notesBelowBody
+									? spacingAfterPx
+									: 0));
 				break;
 			}
 			// Without keepLines, a splittable multi-line keepNext paragraph breaks the unbroken
@@ -832,6 +836,7 @@ export class SectionFlow {
 					...(this.section.keepWrappingFloatsAboveBottomMargin
 						? { keepWrappingFloatsAboveBottomMargin: true }
 						: {}),
+					...(this.section.spacingAfterAboveNotes ? { spacingAfterAboveNotes: true } : {}),
 					...(this.section.spacingAfterBesideWrapAtBottom
 						? { spacingAfterBesideWrapAtBottom: true }
 						: {}),

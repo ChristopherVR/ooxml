@@ -202,6 +202,16 @@ export function keepsSpaceBeforePageBreak(profile: CompatibilityProfile): boolea
 	return profile.mode !== 15;
 }
 
+/**
+ * Mode 15 fits a body paragraph's last space after above the separator of the page's notes, moving
+ * the paragraph (or a whole keep-with-next follower) to the next page when it would reach it
+ * (#1067). Modes 11, 12 and 14 let the space after run into the separator, as it runs past the
+ * bottom margin, and keep the paragraph on its page (#1095). Measured with Word 16.
+ */
+export function fitsSpaceAfterAboveNotes(profile: CompatibilityProfile): boolean {
+	return profile.generation === 'modern';
+}
+
 /** Modes below 15 move a keepNext paragraph whole when its follower has to move (#637). */
 export function keepsKeepNextParagraphsWhole(profile: CompatibilityProfile): boolean {
 	return profile.mode !== undefined && profile.generation === 'legacy';

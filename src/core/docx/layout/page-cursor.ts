@@ -237,8 +237,8 @@ export class PageCursor {
 			: height;
 	}
 	/**
-	 * Notes print below this column's body. A paragraph's space after may run past the bottom margin,
-	 * but not into the separator above the notes (R-apres-sur-notes).
+	 * Notes print below this column's body. A paragraph's space after may run past the bottom margin;
+	 * in mode 15 it may not run into the separator above the notes (R-apres-sur-notes, #1095).
 	 */
 	get notesBelowBody(): boolean {
 		return (

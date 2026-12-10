@@ -94,6 +94,7 @@ import {
 	compatibilityProfile,
 	forgetsLastTabAlignment,
 	enablesOpenTypeFeatures,
+	fitsSpaceAfterAboveNotes,
 	honoursLayoutInCell,
 	keepsSpaceBeforePageBreak,
 	keepsKeepNextParagraphsWhole,
@@ -417,6 +418,7 @@ export function adaptDocumentModel(
 	const keepSpaceBeforePageBreak = keepsSpaceBeforePageBreak(compatibility);
 	const keepNextParagraphsWhole = keepsKeepNextParagraphsWhole(compatibility);
 	const keepWrappingFloatsAboveBottomMargin = keepsWrappingFloatsAboveBottomMargin(compatibility);
+	const spacingAfterAboveNotes = fitsSpaceAfterAboveNotes(compatibility);
 	// MS-DOCX treats an omitted useWord2013TrackBottomHyphenation as true.
 	const suppressTrackBottomHyphenation =
 		!model.autoHyphenation || model.allowHyphenationAtTrackBottom
@@ -1349,6 +1351,7 @@ export function adaptDocumentModel(
 					...(keepWrappingFloatsAboveBottomMargin
 						? { keepWrappingFloatsAboveBottomMargin: true }
 						: {}),
+					...(spacingAfterAboveNotes ? { spacingAfterAboveNotes: true as const } : {}),
 					...(compatibility.generation === 'legacy'
 						? {
 								nonWrappingFloatsFollowText: true,
@@ -1525,6 +1528,7 @@ export function adaptDocumentModel(
 				: {}),
 			...(suppressTrackBottomHyphenation ? { suppressTrackBottomHyphenation } : {}),
 			...(keepWrappingFloatsAboveBottomMargin ? { keepWrappingFloatsAboveBottomMargin: true } : {}),
+			...(spacingAfterAboveNotes ? { spacingAfterAboveNotes: true as const } : {}),
 			...(compatibility.generation === 'legacy'
 				? {
 						nonWrappingFloatsFollowText: true,
