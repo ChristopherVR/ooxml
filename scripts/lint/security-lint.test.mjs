@@ -109,6 +109,21 @@ describe('security lint rules', () => {
 			"export const f = (find: (pattern: string) => boolean) => find('a+$');",
 		],
 		[
+			'no-fs-check-then-use',
+			"import { existsSync, readFileSync } from 'node:fs'; export const f = (p: string) => (existsSync(p) ? readFileSync(p, 'utf8') : '');",
+			"import { readFileSync } from 'node:fs'; export const f = (p: string) => { try { return readFileSync(p, 'utf8'); } catch { return ''; } };",
+		],
+		[
+			'no-fs-check-then-use',
+			"import { writeFileSync, statSync } from 'node:fs'; export const f = (p: string) => { if (statSync(p, { throwIfNoEntry: false })) return; writeFileSync(p, 'x'); };",
+			"import { writeFileSync } from 'node:fs'; export const f = (p: string) => { writeFileSync(p, 'x', { flag: 'wx' }); };",
+		],
+		[
+			'no-fs-check-then-use',
+			"import { access, readFile } from 'node:fs/promises'; import fs from 'node:fs'; export const f = async (p: string) => { await fs.promises.access(p); return readFile(p); };",
+			"import { readFile } from 'node:fs/promises'; export const f = async (p: string, q: string) => { try { return await readFile(p); } catch { return readFile(q); } };",
+		],
+		[
 			'no-super-linear-backtracking',
 			'export const f = (x: string) => /r="(\\w*?)(\\d+)"/.test(x);',
 			'export const f = (x: string) => /r="([A-Z]*)(\\d+)"/.test(x);',
@@ -120,6 +135,18 @@ describe('security lint rules', () => {
 			assert.deepEqual(findings(allowed), []);
 		});
 	}
+
+	it('no-fs-check-then-use ignores a different path, another function and a test file', () => {
+		const other =
+			"import { existsSync, readFileSync } from 'node:fs'; export const f = (a: string, b: string) => (existsSync(a) ? readFileSync(b) : undefined);";
+		assert.deepEqual(findings(other), []);
+		const split =
+			"import { existsSync, readFileSync } from 'node:fs'; export const f = (p: string) => existsSync(p); export const g = (p: string) => readFileSync(p);";
+		assert.deepEqual(findings(split), []);
+		const guard =
+			"import { existsSync, readFileSync } from 'node:fs'; export const f = (p: string) => (existsSync(p) ? readFileSync(p) : undefined);";
+		assert.deepEqual(findings(guard, 'case.test.ts'), []);
+	});
 
 	it('checks named message callbacks registered through local aliases of the global scope', () => {
 		const source =

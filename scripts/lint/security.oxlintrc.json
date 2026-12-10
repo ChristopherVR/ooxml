@@ -23,6 +23,7 @@
 		"security/no-dynamic-option-copy": "error",
 		"security/no-insecure-randomness": "error",
 		"security/no-predictable-temp-path": "error",
+		"security/no-fs-check-then-use": "error",
 		"security/no-regex-markup-removal": "error",
 		"security/no-unanchored-trailing-match": "error",
 		"security/no-wildcard-post-message": "error",
@@ -50,6 +51,12 @@
 				"security/no-predictable-temp-path": "off",
 				"security/no-unanchored-trailing-match": "off"
 			}
+		},
+		{
+			// A test guards on a committed fixture it only reads (`if (!existsSync(fixture)) return`);
+			// nothing there can be raced, and the fixture writers and build scripts stay checked.
+			"files": ["**/*.test.*", "**/*.spec.*"],
+			"rules": { "security/no-fs-check-then-use": "off" }
 		}
 	]
 }

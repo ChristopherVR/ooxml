@@ -885,6 +885,93 @@ const noExponentialRegExp = {
 	},
 };
 
+const FS_CHECKS = new Set(['existsSync', 'statSync', 'lstatSync', 'accessSync']);
+const FS_PROMISE_CHECKS = new Set(['exists', 'stat', 'lstat', 'access']);
+const FS_ALL_CHECKS = new Set([...FS_CHECKS, ...FS_PROMISE_CHECKS]);
+const FS_USES = new Set(
+	[
+		'readFile',
+		'writeFile',
+		'appendFile',
+		'unlink',
+		'open',
+		'rm',
+		'rename',
+		'copyFile',
+		'truncate',
+		'createReadStream',
+		'createWriteStream',
+	].flatMap((name) => [name, `${name}Sync`]),
+);
+
+/** Whether `node` is the `fs`, `fsp`, `promises` or `fs.promises` object of a method call. */
+function isFsObject(node) {
+	if (node?.type === 'Identifier') return /^(?:fs|fsp|fsPromises|promises)$/u.test(node.name);
+	return node?.type === 'MemberExpression' && propertyName(node) === 'promises';
+}
+
+/** The called file-system function of `call`: a bare imported name, or a method of an fs object. */
+function fsCallName(call, bareNames, methodNames) {
+	const callee = call.callee;
+	if (callee.type === 'Identifier') return bareNames.has(callee.name) ? callee.name : undefined;
+	if (callee.type !== 'MemberExpression' || !isFsObject(callee.object)) return undefined;
+	const name = propertyName(callee);
+	return name !== undefined && methodNames.has(name) ? name : undefined;
+}
+
+const noFsCheckThenUse = {
+	meta: {
+		type: 'problem',
+		docs: {
+			description: 'Do not test a path with existsSync/stat/access and then use the same path.',
+		},
+		messages: {
+			race: "{{use}}({{path}}) follows a check of the same path ({{check}} on line {{line}}), so the file can change in between (js/file-system-race). Do the operation and handle the error (an ENOENT catch, the 'wx' flag, or a write to a temporary file followed by a rename).",
+		},
+		schema: [],
+	},
+	create(context) {
+		const source = context.sourceCode ?? context.getSourceCode();
+		/** One frame per enclosing function: the path checks seen so far, by path text. */
+		const frames = [{ checks: new Map() }];
+		const enter = () => frames.push({ checks: new Map() });
+		const leave = () => frames.pop();
+		return {
+			FunctionDeclaration: enter,
+			'FunctionDeclaration:exit': leave,
+			FunctionExpression: enter,
+			'FunctionExpression:exit': leave,
+			ArrowFunctionExpression: enter,
+			'ArrowFunctionExpression:exit': leave,
+			CallExpression(node) {
+				const arg = node.arguments[0];
+				if (!arg || arg.type === 'Literal' || arg.type === 'ObjectExpression') return;
+				const frame = frames[frames.length - 1];
+				const text = source.getText(arg);
+				const check = fsCallName(node, FS_CHECKS, FS_ALL_CHECKS);
+				if (check) {
+					if (!frame.checks.has(text)) frame.checks.set(text, { check, node });
+					return;
+				}
+				const use = fsCallName(node, FS_USES, FS_USES);
+				const earlier = use ? frame.checks.get(text) : undefined;
+				if (use && earlier && earlier.node.range[0] < node.range[0]) {
+					context.report({
+						node,
+						messageId: 'race',
+						data: {
+							use,
+							path: text,
+							check: earlier.check,
+							line: String(earlier.node.loc.start.line),
+						},
+					});
+				}
+			},
+		};
+	},
+};
+
 export default {
 	meta: { name: 'security' },
 	rules: {
@@ -902,5 +989,6 @@ export default {
 		'no-unanchored-trailing-match': noUnanchoredTrailingMatch,
 		'no-wildcard-post-message': noWildcardPostMessage,
 		'no-exponential-regexp': noExponentialRegExp,
+		'no-fs-check-then-use': noFsCheckThenUse,
 	},
 };
