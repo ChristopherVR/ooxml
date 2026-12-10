@@ -19,30 +19,51 @@ export interface BookmarkIds {
 	nameOf(id: string): string | undefined;
 }
 
+/** The bookmark `w:id` of each name, and the name of each id, as the source part has them. */
+export interface SourceBookmarks {
+	ids: ReadonlyMap<string, string>;
+	names: ReadonlyMap<string, string>;
+}
+
+/** Records a `w:bookmarkStart`'s id and name; the first of a name or an id wins. */
+export function recordBookmark(
+	read: { ids: Map<string, string>; names: Map<string, string> },
+	id: string | null | undefined,
+	name: string | null | undefined,
+): void {
+	if (id === undefined || id === null || !name) return;
+	if (!read.ids.has(name)) read.ids.set(name, id);
+	if (!read.names.has(id)) read.names.set(id, name);
+}
+
 /**
  * The bookmark ids of `doc`, read before any paragraph is rewritten (so a marker an edit removes is
- * still known); new names take ids from `nextId`.
+ * still known); new names take ids from `nextId`. `part` gives them for the whole part when `doc`
+ * holds only some of it (a spliced save), so an edge carried next to a start outside `doc` takes
+ * its id.
  */
-export function bookmarkIds(doc: XmlDocument, nextId: () => string): BookmarkIds {
+export function bookmarkIds(
+	doc: XmlDocument,
+	nextId: () => string,
+	part?: SourceBookmarks,
+): BookmarkIds {
 	const read = { ids: new Map<string, string>(), names: new Map<string, string>() };
-	for (const start of Array.from(doc.getElementsByTagNameNS(WORD_NS, 'bookmarkStart'))) {
-		const id = getW(start, 'id');
-		const name = getW(start, 'name');
-		if (id === undefined || !name) continue;
-		if (!read.ids.has(name)) read.ids.set(name, id);
-		if (!read.names.has(id)) read.names.set(id, name);
-	}
-	const source = () => read;
+	if (part) {
+		for (const [name, id] of part.ids) read.ids.set(name, id);
+		for (const [id, name] of part.names) read.names.set(id, name);
+	} else
+		for (const start of Array.from(doc.getElementsByTagNameNS(WORD_NS, 'bookmarkStart')))
+			recordBookmark(read, getW(start, 'id'), getW(start, 'name'));
 	const added = new Map<string, string>();
 	return {
 		idFor(name) {
-			const known = source().ids.get(name) ?? added.get(name);
+			const known = read.ids.get(name) ?? added.get(name);
 			if (known !== undefined) return known;
 			const id = nextId();
 			added.set(name, id);
 			return id;
 		},
-		nameOf: (id) => source().names.get(id),
+		nameOf: (id) => read.names.get(id),
 	};
 }
 

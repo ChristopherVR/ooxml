@@ -4,6 +4,7 @@
  * once per loaded package by the lightweight parser, whose tree is not kept.
  */
 import type { OutsideCommentAnchors } from './comment-anchors-write';
+import { recordBookmark, type SourceBookmarks } from './write-bookmark-anchors';
 import type { PackageContext } from './parse';
 import { REL_NS, WORD_NS } from './xml';
 import { NS } from '../xml/namespaces';
@@ -39,6 +40,8 @@ export interface BodyIndex {
 	drawingIds: readonly number[];
 	/** The comment range edges of the body that no paragraph holds (`outsideCommentAnchors`). */
 	outsideComments: OutsideCommentAnchors;
+	/** The bookmark ids of the part, as `bookmarkIds` reads them from the whole source. */
+	bookmarks: SourceBookmarks;
 }
 
 const indexes = new WeakMap<PackageContext, BodyIndex | null>();
@@ -63,13 +66,22 @@ function annotationId(element: LiteElement): number {
 	return id && Number.isSafeInteger(value) ? value : -1;
 }
 
-/** Walks a subtree for the ids every save reserves; returns its largest annotation id. */
-function scan(root: LiteElement, relationshipIds: Set<string>, drawingIds: number[]): number {
+/**
+ * Walks a subtree for the ids every save reserves, and its bookmark starts; returns its largest
+ * annotation id.
+ */
+function scan(
+	root: LiteElement,
+	relationshipIds: Set<string>,
+	drawingIds: number[],
+	bookmarks: LiteElement[],
+): number {
 	let max = -1;
 	const stack = [root];
 	while (stack.length) {
 		const element = stack.pop()!;
 		max = Math.max(max, annotationId(element));
+		if (isWord(element, 'bookmarkStart')) bookmarks.push(element);
 		for (const attribute of element.attributes)
 			if (attribute.namespaceURI === REL_NS) relationshipIds.add(attribute.value);
 		if (element.localName === 'docPr' && element.namespaceURI === NS.wp)
@@ -81,6 +93,19 @@ function scan(root: LiteElement, relationshipIds: Set<string>, drawingIds: numbe
 		for (const child of elementsOf(element)) stack.push(child);
 	}
 	return max;
+}
+
+/** The bookmark ids of `starts`, in document order (the first of a name or an id wins). */
+function bookmarksOf(starts: LiteElement[]): SourceBookmarks {
+	const read = { ids: new Map<string, string>(), names: new Map<string, string>() };
+	starts.sort((a, b) => a.sourceStart! - b.sourceStart!);
+	for (const start of starts)
+		recordBookmark(
+			read,
+			start.getAttributeNS(WORD_NS, 'id'),
+			start.getAttributeNS(WORD_NS, 'name'),
+		);
+	return read;
 }
 
 function buildIndex(sourceXml: string): BodyIndex | null {
@@ -106,6 +131,7 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 	if (shift < 0 || !sourceXml.endsWith(document.source.slice(body.innerStart))) return null;
 	const relationshipIds = new Set<string>();
 	const drawingIds: number[] = [];
+	const starts: LiteElement[] = [];
 	const children: Child[] = [];
 	const blocks: number[] = [];
 	const sectionBreaks: number[] = [];
@@ -136,18 +162,18 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 		children.push({
 			start: child.sourceStart! + shift,
 			end: child.sourceEnd! + shift,
-			maxId: scan(child, relationshipIds, drawingIds),
+			maxId: scan(child, relationshipIds, drawingIds, starts),
 		});
 	}
 	// A comment range edge between blocks tells every paragraph's writer where that range is: the
 	// writer is told the body's, as a full save reads them from the whole body.
-	const starts = new Set<string>();
+	const commentStarts = new Set<string>();
 	const ends = new Set<string>();
 	const outside = (element: LiteElement): void => {
 		for (const child of elementsOf(element)) {
 			if (isWord(child, 'p')) continue;
 			const id = child.getAttributeNS(WORD_NS, 'id');
-			if (isWord(child, 'commentRangeStart') && id !== null) starts.add(id);
+			if (isWord(child, 'commentRangeStart') && id !== null) commentStarts.add(id);
 			else if (isWord(child, 'commentRangeEnd') && id !== null) ends.add(id);
 			else outside(child);
 		}
@@ -160,7 +186,7 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 		if (attribute.namespaceURI === REL_NS) relationshipIds.add(attribute.value);
 	for (const sibling of elementsOf(root))
 		if (sibling !== body)
-			outsideMaxId = Math.max(outsideMaxId, scan(sibling, relationshipIds, drawingIds));
+			outsideMaxId = Math.max(outsideMaxId, scan(sibling, relationshipIds, drawingIds, starts));
 	return {
 		innerStart: body.innerStart + shift,
 		innerEnd: body.innerEnd! + shift,
@@ -171,7 +197,8 @@ function buildIndex(sourceXml: string): BodyIndex | null {
 		outsideMaxId,
 		relationshipIds,
 		drawingIds,
-		outsideComments: { starts, ends },
+		outsideComments: { starts: commentStarts, ends },
+		bookmarks: bookmarksOf(starts),
 	};
 }
 

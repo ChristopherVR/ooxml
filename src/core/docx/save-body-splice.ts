@@ -297,6 +297,7 @@ export function spliceBody(
 			original: base,
 			documentMaxId,
 			outside: index.outsideComments,
+			bookmarks: index.bookmarks,
 			...(anchor && { anchor }),
 		},
 	);

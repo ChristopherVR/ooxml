@@ -30,7 +30,7 @@ import { applySectionEdits } from './write-sections';
 import { setAttribute, writeParagraphImpl } from './write-paragraph';
 import type { DocPrIdAllocator } from './docpr-ids';
 import { RelationshipAllocator, type NewRelationship } from './relationship-allocator';
-import { bookmarkIds } from './write-bookmark-anchors';
+import { bookmarkIds, type SourceBookmarks } from './write-bookmark-anchors';
 
 const twips = (pixels: number): string => String(Math.round(pixels * 15));
 /** A new table with the property change recorded in the editor that it may carry. */
@@ -56,6 +56,8 @@ export interface WriteScope {
 	outside?: OutsideCommentAnchors;
 	/** Where blocks beyond the written source blocks go (instead of before the final `w:sectPr`). */
 	anchor?: XmlElement;
+	/** The bookmark ids of the whole part, read from its source. */
+	bookmarks?: SourceBookmarks;
 }
 
 /**
@@ -83,7 +85,7 @@ export function applyBlocks(
 		rangeIds: newMoveRangeIds(scope?.blocks ?? blocks, nextId),
 		nextId,
 		outside: scope?.outside ?? outsideCommentAnchors(container),
-		bookmarks: bookmarkIds(doc, nextId),
+		bookmarks: bookmarkIds(doc, nextId, scope?.bookmarks),
 	};
 	const boundWriteParagraph = (
 		writeDoc: XmlDocument,

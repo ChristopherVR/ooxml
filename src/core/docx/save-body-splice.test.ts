@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import type { IdSource } from '../opc/reproducible';
 import type { Block, DocumentModel, Paragraph, Table } from './model';
 import { loadDocx } from './parse';
+import { paragraphAnchors } from './text-anchors';
 import { DocPrIdAllocator } from './docpr-ids';
 import { bodySplicing, ReplayableIds } from './save-splice';
 import { buildXml, parseXml } from './xml';
@@ -536,6 +537,33 @@ describe('saving an edit by splicing the changed body blocks', () => {
 			for (const part of Object.keys(full))
 				if (part !== 'word/document.xml') expect(spliced[part], part).toBe(full[part]);
 		});
+
+	it('keeps the id of a bookmark whose start is outside the blocks it rewrites', async () => {
+		// Deleting the paragraph a bookmark ends in moves the end to the next paragraph. The writer
+		// read bookmark ids from the blocks it was given only, so that end took an id no start has.
+		const marked = DOCUMENT.replace(
+			run('Title text'),
+			`<w:bookmarkStart w:id="40" w:name="Far"/>${run('Title text')}`,
+		).replace(run('With a picture '), `${run('With a picture ')}<w:bookmarkEnd w:id="40"/>`);
+		const moveEnd: Edit = (model) => {
+			const index = findBlock(model, 'Last paragraph');
+			const block = paragraphAt(model, index);
+			const anchors = [...(block.bookmarkAnchors?.anchors ?? [])];
+			anchors.push({ name: 'Far', edge: 'end', offset: 0 });
+			const moved = withBlock(model, index, {
+				...block,
+				bookmarkAnchors: paragraphAnchors(block.runs, anchors),
+			});
+			return removeAt(() => findBlock(moved, 'With a picture'))(moved);
+		};
+		const before = bodySplicing.spliced;
+		const { spliced, full } = await bothWays(await fixture(marked), [moveEnd]);
+		expect(bodySplicing.spliced).toBe(before + 1);
+		const xml = spliced['word/document.xml']!;
+		expect(canonical(xml)).toBe(canonical(full['word/document.xml']!));
+		expect(xml).toContain('<w:bookmarkStart w:id="40" w:name="Far"/>');
+		expect(xml).toMatch(/<w:bookmarkEnd w:id="40"\/>(<w:r [^>]*>)?<w:t[^>]*>Last paragraph/);
+	});
 
 	it('splices a block moved within the stretch it rewrites, as a full save does', async () => {
 		const before = bodySplicing.spliced;
