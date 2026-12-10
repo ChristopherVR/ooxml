@@ -4,6 +4,7 @@ import { Schema } from 'prosemirror-model';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { createPrintEditingBridge } from './print-editing';
+import type { ShadedRange } from './field-shading';
 const schema = new Schema({
 	nodes: {
 		doc: { content: 'paragraph+' },
@@ -16,7 +17,7 @@ afterEach(() => {
 	vi.useRealTimers();
 	document.body.replaceChildren();
 });
-function setup(count = 1, shaded?: () => { from: number; to: number }[]) {
+function setup(count = 1, shaded?: () => ShadedRange[]) {
 	vi.useFakeTimers();
 	const paper = document.createElement('div'),
 		pages = document.createElement('div');
@@ -56,7 +57,7 @@ function setup(count = 1, shaded?: () => { from: number; to: number }[]) {
 }
 describe('ProseMirror print input bridge', () => {
 	it('shades the ranges it is given on every draw, under the selection, without the focus', () => {
-		let ranges = [{ from: 2, to: 4 }];
+		let ranges: ShadedRange[] = [{ from: 2, to: 4, className: 'dve-print-editable-control' }];
 		const { bridge, pages, view } = setup(1, () => ranges);
 		vi.spyOn(view, 'hasFocus').mockReturnValue(false);
 		bridge.refresh();
@@ -70,6 +71,13 @@ describe('ProseMirror print input bridge', () => {
 		const layer = pages.querySelector('.dve-print-selection-layer')!;
 		expect(layer.firstElementChild!.className).toBe('dve-print-editable-control');
 		expect(layer.lastElementChild!.className).toBe('dve-print-selection');
+		// Each box takes its range's class, and its part when it has one.
+		ranges = [{ from: 2, to: 4, className: 'dve-print-decoration to-check', part: 'to-check' }];
+		bridge.refresh();
+		vi.advanceTimersByTime(20);
+		const decoration = pages.querySelector<HTMLElement>('.dve-print-decoration.to-check')!;
+		expect(decoration.getAttribute('part')).toBe('to-check');
+		expect(boxes()).toHaveLength(0);
 		ranges = [];
 		bridge.refresh();
 		vi.advanceTimersByTime(20);

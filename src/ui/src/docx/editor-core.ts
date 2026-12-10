@@ -8,6 +8,7 @@ import { ProductVba } from '../vba/product';
 import type { OnlineVideoSearchProvider } from './online-video-search';
 import { SharedBuildingBlocks } from './building-blocks-shared';
 import type { signature } from 'ooxml-core/opc';
+import type { DocxDecoration, DocxFieldShading } from 'ooxml-core/docx/ui';
 type PackageSigner = signature.PackageSigner;
 import { bodyImageNodeViews } from './body-image-node-views';
 import { WORD_DESIGN_DEFAULT, type WordDesignPreferences } from './design-preferences';
@@ -501,6 +502,12 @@ export class EditorCore {
 
 	/** Print Layout shades the controls the reader can type in (`highlightEditableControls`). */
 	highlightEditableControls = false;
+
+	/** Print Layout shades fields: never, those the selection touches, or all (`fieldShading`). */
+	fieldShading: DocxFieldShading = 'never';
+
+	/** Classes Print Layout draws over a host's targets (`decorations`). */
+	decorations: readonly DocxDecoration[] = [];
 
 	/** Starts or stops Review > Restrict Editing; saving writes it to settings.xml. */
 	applyProtection(protection: DocumentModel['protection']): void {

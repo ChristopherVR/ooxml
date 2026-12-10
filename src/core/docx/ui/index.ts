@@ -85,6 +85,7 @@ export { controlOccurrences } from './content-control-occurrences';
 export { changesContentControlTags } from './content-control-tag-changes';
 export * from './content-control-spans';
 export * from './reveal-range';
+export * from './field-shading-ranges';
 export * from './editable-control-ranges';
 export * from './selection-range';
 export * from './symbol-font';

@@ -158,6 +158,18 @@ describe('customisation, page and save bindings', () => {
 		expect(binding.element.highlightEditableControls).toBe(false);
 		binding.destroy();
 	});
+	it('forwards fieldShading and decorations, off and empty when omitted', () => {
+		const host = document.createElement('div');
+		document.body.append(host);
+		const decorations = [{ target: { contentControlTag: 'City' }, className: 'to-check' }];
+		const binding = mountEditor(host, { fieldShading: 'always', decorations });
+		expect(binding.element.fieldShading).toBe('always');
+		expect(binding.element.decorations).toEqual(decorations);
+		binding.update({});
+		expect(binding.element.fieldShading).toBe('never');
+		expect(binding.element.decorations).toEqual([]);
+		binding.destroy();
+	});
 	it('forwards de, es and zh-CN locales and their region variants', () => {
 		const host = document.createElement('div');
 		document.body.append(host);

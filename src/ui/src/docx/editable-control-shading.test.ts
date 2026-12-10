@@ -33,8 +33,9 @@ const shading = (edit?: string) =>
 
 describe('editableControlShading', () => {
 	it('shades an open control the reader can type in', () => {
-		expect(shading()).toEqual([{ from: 1, to: 4 }]);
-		expect(shading('forms')).toEqual([{ from: 1, to: 4 }]);
+		const box = { from: 1, to: 4, className: 'dve-print-editable-control' };
+		expect(shading()).toEqual([box]);
+		expect(shading('forms')).toEqual([box]);
 	});
 
 	it('shades nothing when Restrict Editing allows only reading or comments', () => {

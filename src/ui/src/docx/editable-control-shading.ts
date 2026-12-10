@@ -1,7 +1,6 @@
 import { editableControlRanges, editRestrictionOf } from 'ooxml-core/docx/ui';
 import type { EditorCore } from './editor-core';
-
-type Ranges = ReturnType<typeof editableControlRanges>;
+import type { ShadedRange } from './field-shading';
 
 const readsOnly = (core: EditorCore): boolean => {
 	const restriction = editRestrictionOf(core.model.protection);
@@ -14,13 +13,20 @@ const readsOnly = (core: EditorCore): boolean => {
  * allows only reading or comments (typing is then refused in the controls too). Computed once per
  * document, since the pages are drawn again on every scroll.
  */
-export function editableControlShading(core: EditorCore): () => Ranges {
-	let last: { doc: unknown; ranges: Ranges } | undefined;
+export function editableControlShading(core: EditorCore): () => readonly ShadedRange[] {
+	let last: { doc: unknown; ranges: ShadedRange[] } | undefined;
 	return () => {
 		const doc = core.view?.state.doc;
 		if (!doc || !core.highlightEditableControls || !core.canEditBody() || readsOnly(core))
 			return [];
-		if (last?.doc !== doc) last = { doc, ranges: editableControlRanges(doc) };
+		if (last?.doc !== doc)
+			last = {
+				doc,
+				ranges: editableControlRanges(doc).map((range) => ({
+					...range,
+					className: 'dve-print-editable-control',
+				})),
+			};
 		return last.ranges;
 	};
 }

@@ -5,6 +5,8 @@ import type { signature } from 'ooxml-core/opc';
 type PackageSigner = signature.PackageSigner;
 import type {
 	DocxCollaborationOptions,
+	DocxDecoration,
+	DocxFieldShading,
 	ReadAloudOptions,
 	ReviewDisplayMode,
 	EditorTheme,
@@ -36,6 +38,8 @@ export const WordEditor = defineVueBinding({
 		showThumbnails: Boolean,
 		atomicFields: Boolean,
 		highlightEditableControls: Boolean,
+		fieldShading: String as PropType<DocxFieldShading>,
+		decorations: Array as PropType<readonly DocxDecoration[]>,
 		readAloud: Object as PropType<ReadAloudOptions | null>,
 		showToolbar: { type: Boolean, default: true },
 		hiddenActions: Array as PropType<readonly RibbonActionInput[]>,

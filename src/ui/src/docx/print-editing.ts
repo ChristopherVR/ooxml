@@ -8,6 +8,7 @@ import { affinityOnLine, lineForCaret, type CaretAffinity } from './print-caret-
 import type { EditorView } from 'prosemirror-view';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import { flashRects } from './print-reveal';
+import type { ShadedRange } from './field-shading';
 
 export interface PrintEditingBridge {
 	setActive(active: boolean): void;
@@ -28,8 +29,11 @@ export function createPrintEditingBridge(
 	resolveHit: (target: Element, clientX: number) => { blockId: string; offset: number } | null,
 	scrollContainer: HTMLElement = pages.parentElement ?? pages,
 	ensureBlock?: (id: string, offset: number) => void,
-	/** Ranges to shade on the pages for as long as they are returned (editable content controls). */
-	shadedRanges?: () => readonly { from: number; to: number }[],
+	/**
+	 * Ranges to shade on the pages for as long as they are returned (editable content controls,
+	 * fields, a host's decorations), each box with the range's class and CSS part, in order.
+	 */
+	shadedRanges?: () => readonly ShadedRange[],
 ): PrintEditingBridge {
 	let active = false;
 	let destroyed = false;
@@ -101,7 +105,7 @@ export function createPrintEditingBridge(
 		}
 		if (!empty) selectionRects.push(...rangeRects(from, to));
 		const shadedRects = (shadedRanges?.() ?? []).flatMap((range) =>
-			rangeRects(range.from, range.to),
+			rangeRects(range.from, range.to).map((rect) => ({ rect, range })),
 		);
 		const showCaret = Boolean(
 			caret && view.hasFocus() && !(view.state.selection instanceof NodeSelection),
@@ -112,9 +116,10 @@ export function createPrintEditingBridge(
 		const scale = pages.offsetWidth ? parent.width / pages.offsetWidth : 1;
 		const batch = document.createDocumentFragment();
 		// Before the selection, which paints over the shading.
-		for (const rect of shadedRects) {
+		for (const { rect, range } of shadedRects) {
 			const box = createBox(rect, parent, scale);
-			box.className = 'dve-print-editable-control';
+			box.className = range.className;
+			if (range.part) box.setAttribute('part', range.part);
 			batch.append(box);
 		}
 		for (const rect of selectionRects) {
