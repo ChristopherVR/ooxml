@@ -110,6 +110,7 @@ export function trackInsertedParagraphMarks(
 	});
 	if (restoreTail && original?.attrs.id) used.add(String(original.attrs.id));
 	if (restoreTail) transform.setNodeMarkup(tail, undefined, { ...original?.attrs });
+	else trackClosedInsertionAtEnd(transform, from, to, used, who);
 	for (const pos of inserted) {
 		const node = expectNode(transform.doc, pos);
 		let id = String(node.attrs.id ?? '');
@@ -121,6 +122,51 @@ export function trackInsertedParagraphMarks(
 			markRevision: revision(who, 'insert'),
 		});
 	}
+}
+
+/**
+ * Whole paragraphs inserted after the last paragraph of the body or a cell: the last one has no
+ * paragraph after it, so its mark cannot be recorded. As when Word inserts paragraphs before the
+ * final mark, the paragraph before them ends with the inserted mark instead (a fresh id) and the
+ * last inserted paragraph ends with that paragraph's original mark, attributes and identity, so
+ * rejecting the inserted marks gives the original paragraph back without an empty one after it.
+ */
+function trackClosedInsertionAtEnd(
+	transform: Transform,
+	from: number,
+	to: number,
+	used: Set<string>,
+	who: MarkAuthor,
+): void {
+	const doc = transform.doc;
+	const $from = doc.resolve(from);
+	const $to = doc.resolve(to);
+	const previous = $from.nodeBefore;
+	const last = $to.nodeBefore;
+	if (
+		!previous ||
+		!last ||
+		$to.nodeAfter ||
+		$from.depth !== $to.depth ||
+		previous.type.name !== 'paragraph' ||
+		last.type !== previous.type ||
+		!previous.type.spec.attrs?.markRevision ||
+		previous.attrs.markRevision ||
+		last.attrs.markRevision ||
+		// Paragraph-level bookmarks cannot be safely moved to another paragraph.
+		previous.attrs.bookmarks?.length
+	)
+		return;
+	const previousPos = from - previous.nodeSize;
+	let id = '';
+	while (!id || used.has(id)) id = who.nextId('paragraph');
+	used.add(id);
+	transform.setNodeMarkup(to - last.nodeSize, undefined, { ...previous.attrs });
+	transform.setNodeMarkup(previousPos, undefined, {
+		...previous.attrs,
+		id,
+		markRevision: revision(who, 'insert'),
+	});
 }
 
 function expectNode(doc: Node, pos: number): Node {

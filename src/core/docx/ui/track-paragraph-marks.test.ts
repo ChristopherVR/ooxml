@@ -93,3 +93,16 @@ it('leaves the pending mark of a split paragraph on its last part only', () => {
 	expect(result.child(1).attrs).toMatchObject({ id: 'a', markRevision: pending });
 	expect(result.child(0).attrs.id).not.toBe('a');
 });
+
+it('moves the last mark of a cell to whole paragraphs inserted after it', () => {
+	const doc = schema.node('doc', null, [schema.node('cell', null, [p('a', 'One')]), p('b', 'Two')]);
+	const end = 1 + doc.firstChild!.content.size;
+	const slice = new Slice(Fragment.from([p('', 'New'), p('', 'Last')]), 0, 0);
+	const result = apply(doc, (state) => state.tr.replace(end, end, slice));
+	const cell = result.firstChild!;
+	expect(cell.childCount).toBe(3);
+	expect(cell.child(0).attrs.id).not.toBe('a');
+	expect(cell.child(0).attrs.markRevision).toMatchObject({ kind: 'insert', author: 'Ada' });
+	expect(cell.child(1).attrs.markRevision).toMatchObject({ kind: 'insert', author: 'Ada' });
+	expect(cell.child(2).attrs).toMatchObject({ id: 'a', markRevision: null });
+});

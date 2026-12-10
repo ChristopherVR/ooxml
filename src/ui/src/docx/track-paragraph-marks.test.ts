@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createDocument, sectionsOf } from 'ooxml-core/docx';
 import { collectRevisionRanges } from 'ooxml-core/docx/ui';
 import { TextSelection } from 'prosemirror-state';
-import type { Node } from 'prosemirror-model';
+import { Fragment, Slice, type Node } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { closeHistory, undo } from 'prosemirror-history';
 import { DocxEditorElement, registerDocxEditor } from './index';
@@ -19,12 +19,12 @@ beforeAll(() => {
 });
 afterEach(() => document.body.replaceChildren());
 
-function mount() {
+function mount(last = 'Second') {
 	const model = createDocument();
 	model.trackChanges = true;
 	model.blocks = [
 		{ type: 'paragraph', id: 'first', align: 'center', runs: [{ text: 'Hello world' }] },
-		{ type: 'paragraph', id: 'second', align: 'right', runs: [{ text: 'Second' }] },
+		{ type: 'paragraph', id: 'second', align: 'right', runs: last ? [{ text: last }] : [] },
 	];
 	model.sections = sectionsOf(model);
 	const element = document.createElement('docx-editor') as DocxEditorElement;
@@ -166,4 +166,51 @@ describe('tracked paragraph marks', () => {
 		press(view, 'Backspace');
 		expect(view.state.doc.eq(original)).toBe(true);
 	});
+
+	/** Pastes at the end of the document: in the last paragraph's text, or whole paragraphs after it. */
+	function pasteAtEnd(view: EditorView, how: 'caret' | 'closed') {
+		const end = view.state.doc.content.size;
+		if (how === 'caret') {
+			select(view, end - 1);
+			view.pasteHTML('<p>One</p><p>Two</p>', new Event('paste') as ClipboardEvent);
+			return;
+		}
+		const { schema } = view.state;
+		const paragraph = schema.nodes.paragraph!;
+		const pasted = [
+			paragraph.create(null, schema.text('One')),
+			paragraph.create(null, schema.text('Two')),
+		];
+		view.dispatch(view.state.tr.replace(end, end, new Slice(Fragment.from(pasted), 0, 0)));
+	}
+	const terminal = [
+		{ name: 'at the end of the last paragraph', last: 'Second', how: 'caret' },
+		{ name: 'into an empty last paragraph', last: '', how: 'caret' },
+		{ name: 'as whole paragraphs after the last one', last: 'Second', how: 'closed' },
+	] as const;
+	for (const { name, last, how } of terminal) {
+		it(`restores the document when a paste ${name} is rejected`, () => {
+			const { view } = mount(last);
+			const original = view.state.doc;
+			pasteAtEnd(view, how);
+			expect(marks(view.state.doc)).toEqual(['Author', 'Author'].slice(how === 'closed' ? 0 : 1));
+			resolve(view, 'reject');
+			expect(view.state.doc.eq(original)).toBe(true);
+		});
+
+		it(`keeps the pasted paragraphs when a paste ${name} is accepted`, () => {
+			const { view } = mount(last);
+			pasteAtEnd(view, how);
+			resolve(view, 'accept');
+			const texts = paragraphs(view).map((row) => row.text);
+			expect(texts).toEqual(
+				how === 'closed'
+					? ['Hello world', 'Second', 'One', 'Two']
+					: ['Hello world', `${last}One`, 'Two'],
+			);
+			// The last paragraph still ends with the document's original last mark.
+			expect(paragraphs(view).at(-1)).toMatchObject({ id: 'second', align: 'right' });
+			expect(new Set(paragraphs(view).map((row) => row.id)).size).toBe(texts.length);
+		});
+	}
 });

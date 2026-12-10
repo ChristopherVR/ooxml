@@ -1720,7 +1720,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       its own mark and formatting), and deleting or replacing a selection that spans paragraphs
       records the deleted marks, so Accept and Reject give back the paragraphs, as in Word
       (`docx/ui/track-paragraph-marks.ts`, `src/ui/src/docx/track-paragraph-marks.test.ts`). A
-      split paragraph that carries paragraph-level bookmarks is still split untracked.
+      split paragraph that carries paragraph-level bookmarks is still split untracked. Whole
+      paragraphs inserted after the last paragraph of the body or a cell move that paragraph's
+      mark to the last inserted one, so Reject leaves no empty paragraph behind.
 - [x] **P1** With Track Changes on, inserting a table row records Word 16's one row insertion
       (`w:trPr/w:ins` and the cells' paragraph marks) and deleting one keeps it as a tracked
       deletion with its text; deleting a row inserted while tracking removes it, an inserted column
