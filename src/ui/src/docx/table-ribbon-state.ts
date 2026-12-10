@@ -65,7 +65,7 @@ function tableControlSignature(
 		core.canEditBody(),
 		core.collab.active,
 		core.model.protection?.enforced,
-		core.model.trackChanges,
+		core.recordsChanges(),
 		forcesTrackChanges(core.model.protection),
 		core.shell.canvas?.hasAttribute('data-table-gridlines'),
 		core.shell.canvas?.dataset.tableDraw,

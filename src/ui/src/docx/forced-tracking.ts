@@ -5,10 +5,11 @@
  * records formatting too, the way Word does when it enforces tracked changes.
  */
 import type { DocumentModel } from 'ooxml-core/docx';
-import { Plugin } from 'prosemirror-state';
+import { Plugin, type Transaction } from 'prosemirror-state';
 import { DocAttrStep } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
 import { findLocalizedControl } from './localization';
+import { REMOTE_TRANSACTION_META } from './track-changes-mode';
 
 const RECORDING = ['trackChanges', 'trackFormatting'] as const;
 
@@ -27,15 +28,20 @@ const stopsRecording = (tr: { steps: readonly unknown[] }): boolean =>
 		return (RECORDING as readonly string[]).includes(attr) && !value;
 	});
 
+/** A change that came from a collaboration room: the body binding or the room's settings map. */
+const isRemote = (tr: Transaction): boolean =>
+	tr.getMeta('y-sync$') !== undefined || Boolean(tr.getMeta(REMOTE_TRANSACTION_META));
+
 /**
  * Refuses local transactions that turn Track Changes or formatting tracking off while it is
- * forced, whatever runs them (the ribbon, Tracking Options, undo, a host script). Collaboration
- * steps from other peers pass.
+ * forced, whatever runs them (the ribbon, Tracking Options, undo, a host script). A room's
+ * settings changed by another peer still reach this editor, so it stays in step with the room;
+ * it keeps recording anyway (`EditorCore.recordsChanges` and the formatting predicate of
+ * `trackChangesPlugin`).
  */
 export function forcedTrackingPlugin(isForced: () => boolean): Plugin {
 	return new Plugin({
-		filterTransaction: (tr) =>
-			!isForced() || tr.getMeta('y-sync$') !== undefined || !stopsRecording(tr),
+		filterTransaction: (tr) => !isForced() || isRemote(tr) || !stopsRecording(tr),
 	});
 }
 

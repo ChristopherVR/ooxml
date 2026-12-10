@@ -26,7 +26,9 @@ export function setWordCustomization(core: EditorCore, value: WordCustomization 
 	applyViewOptions(core);
 	core.shell.chrome?.applyCustomization();
 	if (viewOptions.customization.forceTrackChanges && core.view) {
-		enforceTracking(core.view);
+		// In a collaboration room the room's own setting is left to its peers: this editor records
+		// its edits anyway (`EditorCore.recordsChanges`).
+		if (!core.collab.active) enforceTracking(core.view);
 		core.refreshControls();
 	}
 }

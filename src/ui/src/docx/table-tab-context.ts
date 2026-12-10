@@ -1,6 +1,5 @@
 import type { Node } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
-import { forcesTrackChanges } from 'ooxml-core/docx/ui';
 import type { EditorCore } from './editor-core';
 import type { TableTabAction } from './table-ribbon';
 import { loadTablePanels } from './ribbon';
@@ -39,12 +38,7 @@ export function tableTabReason(core: EditorCore, key: TableTabAction['key'], con
 	if (!context.plain && !(gridAware && context.node.attrs.restructurable))
 		return 'tableTab.rectangular';
 	if (key === 'select') return;
-	if (
-		key !== 'formula' &&
-		key !== 'pen' &&
-		(core.model.trackChanges || forcesTrackChanges(core.model.protection))
-	)
-		return 'tableTab.tracking';
+	if (key !== 'formula' && key !== 'pen' && core.recordsChanges()) return 'tableTab.tracking';
 	if (!bodyEditable(core)) return 'tableTab.editable';
 	if (key === 'repeat' && !canRepeatAt(context)) return 'tableTab.headerStart';
 	if (
@@ -68,8 +62,7 @@ const bodyEditable = (core: EditorCore): boolean =>
  * merged tables (through the merge-aware structure path), and Draw Table also outside a table.
  */
 export function freeformTableReason(core: EditorCore) {
-	if (core.model.trackChanges || forcesTrackChanges(core.model.protection))
-		return 'tableTab.tracking';
+	if (core.recordsChanges()) return 'tableTab.tracking';
 	if (!bodyEditable(core)) return 'tableTab.editable';
 }
 

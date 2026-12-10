@@ -397,8 +397,8 @@ export class EditorCore {
 			...this.host,
 			reviewDisplayMode: () => this.reviewDisplayMode,
 			savedModel: () => this.loaded?.model,
-			tracksChanges: () =>
-				Boolean(this.model.trackChanges) || forcesTrackChanges(this.model.protection),
+			tracksChanges: () => this.recordsChanges(),
+			forcesTracking: () => this.viewOptions.customization.forceTrackChanges,
 			reviewAuthor: () => this.reviewAuthor,
 			revisionIds: () => this.collab.ids,
 			images: () => this.imageMedia,
@@ -433,7 +433,21 @@ export class EditorCore {
 			reviewAuthor: () => this.reviewAuthor,
 			collaborating: () => this.collab.active,
 			revisionIds: () => this.collab.ids,
+			forcesTracking: () => this.viewOptions.customization.forceTrackChanges,
 		});
+	}
+
+	/**
+	 * Whether edits are recorded as tracked changes: the document's setting, tracked-changes
+	 * protection or `customization.forceTrackChanges`. The last holds whatever the document or a
+	 * collaboration room says, so a peer turning the room's setting off does not stop this editor.
+	 */
+	recordsChanges(): boolean {
+		return (
+			Boolean(this.model.trackChanges) ||
+			forcesTrackChanges(this.model.protection) ||
+			this.viewOptions.customization.forceTrackChanges
+		);
 	}
 
 	/** File > Options > Display, Update fields before printing: run before printing and PDF export. */

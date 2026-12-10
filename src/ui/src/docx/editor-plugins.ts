@@ -146,6 +146,7 @@ export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 				forcesTrackChanges(host.model().protection) ||
 				(host.forceTrackChanges?.() ?? false),
 			host.revisionIds,
+			() => host.forceTrackChanges?.() ?? false,
 		),
 		// After tracked changes, which redo a deletion as a revision that keeps the text.
 		bookmarkAnchorsPlugin(),

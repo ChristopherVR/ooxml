@@ -1,5 +1,4 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import { forcesTrackChanges } from 'ooxml-core/docx/ui';
 import { VbaHostError, wordVbaHost } from 'ooxml-core/vba/run';
 import { DEFAULT_FILE_NAME } from './editor-attributes';
 import type { EditorCore } from './editor-core';
@@ -56,7 +55,7 @@ export function documentVbaHost(core: EditorCore) {
 			const view = core.view;
 			if (!view || view.isDestroyed || !view.editable || core.collab.active)
 				throw new VbaHostError(70, 'The document is read-only.');
-			if (core.model.trackChanges || forcesTrackChanges(core.model.protection))
+			if (core.recordsChanges())
 				throw new VbaHostError(4605, 'Range.Text editing requires Track Changes to be off.');
 			const { doc } = view.state;
 			const { paragraphs, text } = story(doc);

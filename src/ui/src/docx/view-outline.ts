@@ -85,6 +85,7 @@ export function mountView(host: ViewHost): ViewPresentation {
 		editable: view.editable,
 		model: host.model(),
 		collaborating: host.collaborating?.() ?? false,
+		forcesTracking: host.forcesTracking?.() ?? false,
 		author: host.reviewAuthor?.() ?? 'Author',
 		revisionIds: host.revisionIds?.(),
 	});

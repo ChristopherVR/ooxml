@@ -45,6 +45,8 @@ export interface PartsControllerHost extends EditorHost {
 	savedModel?(): DocumentModel | undefined;
 	/** Whether edits are recorded as tracked changes, in headers, footers and notes as in the body. */
 	tracksChanges?(): boolean;
+	/** `customization.forceTrackChanges`: formatting is recorded too, whatever the document says. */
+	forcesTracking?(): boolean;
 	/** The author tracked changes are recorded under. */
 	reviewAuthor?(): string;
 	/** Collision-resistant ids for recorded revisions (shared with a collaboration session). */
@@ -245,7 +247,8 @@ export class PartsController {
 				trackChangesPlugin(
 					() => this.host.reviewAuthor?.() ?? 'Author',
 					() => this.host.tracksChanges?.() ?? false,
-					...(this.host.revisionIds?.() ? [this.host.revisionIds()!] : []),
+					this.host.revisionIds?.(),
+					() => this.host.forcesTracking?.() ?? false,
 				),
 				reviewDisplayPlugin(this.reviewMode),
 				reviewRunMarksPlugin(this.reviewMode),

@@ -9,4 +9,6 @@ Word's tracked-changes protection, which also forbids everyone to accept or reje
 document opens with Track Changes and formatting tracking on, the Track Changes button stays pressed
 and disabled, and nothing turns recording off, not even Undo. Accept and Reject keep working, so a
 reviewer can take back their own suggestions. Design and style authoring, whose changes would not be
-tracked, are unavailable while it is on.
+tracked, are unavailable while it is on. In a collaboration
+room the editor keeps recording its own edits even when another peer turns the room's Track Changes
+off.

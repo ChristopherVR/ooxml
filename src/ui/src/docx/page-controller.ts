@@ -48,6 +48,8 @@ export interface PageControllerHost extends EditorHost {
 	reviewAuthor?(): string;
 	/** True while a collaboration session shares the body. */
 	collaborating?(): boolean;
+	/** `customization.forceTrackChanges`: Outline moves are tracked whatever the document says. */
+	forcesTracking?(): boolean;
 	/** The collaboration room's id generator, so new revisions and paragraphs never collide. */
 	revisionIds?(): ((kind: string) => string) | undefined;
 }

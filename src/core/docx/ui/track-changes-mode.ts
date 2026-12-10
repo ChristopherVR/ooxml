@@ -228,6 +228,8 @@ export function trackChangesPlugin(
 	getAuthor: () => string,
 	isEnabled: () => boolean,
 	idGenerator = createCollaborationIdGenerator(createClientId()),
+	/** True while the host forces formatting tracking, whatever the document's own setting says. */
+	forcesFormatting: () => boolean = () => false,
 ): Plugin {
 	// Browsers may perform a cut, paste or drop natively (ProseMirror then only sees the DOM change,
 	// without its `uiEvent` tag), so the input type of the latest `beforeinput` is kept as well.
@@ -292,7 +294,7 @@ export function trackChangesPlugin(
 			const boundary = trackParagraphBoundary(steps, oldState, newState, author, date, idGenerator);
 			if (boundary) return boundary.setMeta(trackChangesPluginKey, { tracked: true });
 			if (!steps.length || !steps.every((step) => step instanceof ReplaceStep)) {
-				if (newState.doc.attrs.trackFormatting === false) return null;
+				if (newState.doc.attrs.trackFormatting === false && !forcesFormatting()) return null;
 				const formatting =
 					trackRunFormatting(steps, oldState, newState, author, date, () =>
 						idGenerator('revision'),

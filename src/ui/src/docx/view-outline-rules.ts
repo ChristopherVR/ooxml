@@ -23,6 +23,8 @@ export interface OutlineEditContext {
 	editable: boolean;
 	model: DocumentModel;
 	collaborating: boolean;
+	/** `customization.forceTrackChanges`: moves are tracked whatever the document says. */
+	forcesTracking?: boolean;
 	author: string;
 	revisionIds?: ((kind: string) => string) | undefined;
 }
@@ -83,7 +85,8 @@ export function outlineMoveEdit(
 	direction: -1 | 1,
 ): Transaction | undefined {
 	if (!canEdit(context)) return undefined;
-	if (!tracksOutlineEdits(context.model)) return moveOutline(state, entries, entry, direction);
+	if (!(tracksOutlineEdits(context.model) || context.forcesTracking === true))
+		return moveOutline(state, entries, entry, direction);
 	return trackedMoveOutline(state, entries, entry, direction, {
 		author: context.author || 'Author',
 		...(context.revisionIds ? { nextId: context.revisionIds } : {}),
@@ -131,9 +134,10 @@ export function outlineAvailability(
 		['down', 1],
 	] as const) {
 		if (!outlinePeer(entries, entry, direction)) continue;
-		const refusal = tracksOutlineEdits(context.model)
-			? trackedOutlineMoveRefusal(state, entries, entry, direction)
-			: undefined;
+		const refusal =
+			tracksOutlineEdits(context.model) || context.forcesTracking === true
+				? trackedOutlineMoveRefusal(state, entries, entry, direction)
+				: undefined;
 		if (refusal) reasons.set(key, MOVE_REASONS[refusal]);
 		else enabled.add(key);
 	}

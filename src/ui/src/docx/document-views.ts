@@ -40,6 +40,8 @@ export interface ViewHost extends EditorHost {
 	leave(): void;
 	reviewAuthor?(): string;
 	collaborating?(): boolean;
+	/** `customization.forceTrackChanges`: structural edits are tracked whatever the document says. */
+	forcesTracking?(): boolean;
 	revisionIds?(): ((kind: string) => string) | undefined;
 }
 
