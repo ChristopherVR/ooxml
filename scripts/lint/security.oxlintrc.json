@@ -24,7 +24,9 @@
 		"security/no-insecure-randomness": "error",
 		"security/no-predictable-temp-path": "error",
 		"security/no-regex-markup-removal": "error",
-		"security/no-unanchored-trailing-match": "error"
+		"security/no-unanchored-trailing-match": "error",
+		"security/no-wildcard-post-message": "error",
+		"security/no-exponential-regexp": "error"
 	},
 	"ignorePatterns": [
 		"**/dist/**",
@@ -42,12 +44,10 @@
 			"files": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "**/test-support/**", "**/e2e/**"],
 			"rules": {
 				"regexp/no-super-linear-backtracking": "off",
-				"security/no-incomplete-escape": "off",
 				"security/no-incomplete-url-scheme-check": "off",
 				"security/no-loose-host-regexp": "off",
 				"security/no-insecure-randomness": "off",
 				"security/no-predictable-temp-path": "off",
-				"security/no-regex-markup-removal": "off",
 				"security/no-unanchored-trailing-match": "off"
 			}
 		}

@@ -1,0 +1,232 @@
+/**
+ * A cheap structural check for the regular expressions CodeQL's `js/redos` reports: a group repeated
+ * without bound whose body can match the same text in more than one way, so a failing match
+ * backtracks through exponentially many splits. Two shapes:
+ *
+ * - a nested repetition: every part of the repeated group that must match is one unbounded
+ *   repetition (`(a+)+`, `(a*)*`, `(\w+\s?)+`, `(?:x+){2,}`);
+ * - an overlapping alternation: two alternatives of the repeated group made of single characters
+ *   that can all be one and the same character (`(a|a)+`, `(a|aa)*`, `(\w|\d)+`).
+ *
+ * It is syntactic and approximate (it does not prove ambiguity, like CodeQL does), so it errs
+ * towards these shapes and leaves alternatives that start differently (`(?:\\.|[^"\\])*`) alone.
+ * Used by `security/no-exponential-regexp` in `security-plugin.mjs`.
+ */
+
+/** @typedef {{ min: number, max: number }} Quantifier */
+/** @typedef {{ kind: 'char' | 'group' | 'zero', source: string, alternatives?: Term[][], capture?: boolean }} Atom */
+/** @typedef {{ atom: Atom, quantifier?: Quantifier }} Term */
+
+const UNBOUNDED = Number.POSITIVE_INFINITY;
+
+/** Parses `pattern` into alternatives of terms, or undefined when it is not a pattern this reads. */
+export function parsePattern(pattern) {
+	let i = 0;
+	const fail = () => {
+		throw new SyntaxError('unreadable');
+	};
+
+	const readClass = () => {
+		const start = i;
+		i++; // [
+		if (pattern[i] === '^') i++;
+		if (pattern[i] === ']') i++;
+		while (i < pattern.length && pattern[i] !== ']') {
+			if (pattern[i] === '\\') i++;
+			else if (pattern[i] === '[') fail(); // v-flag set syntax: not read
+			i++;
+		}
+		if (pattern[i] !== ']') fail();
+		i++;
+		return pattern.slice(start, i);
+	};
+
+	const readEscape = () => {
+		const start = i;
+		i++; // backslash
+		const char = pattern[i];
+		if (char === undefined) fail();
+		if (char === 'b' || char === 'B') {
+			i++;
+			return { kind: 'zero', source: pattern.slice(start, i) };
+		}
+		if (/[1-9]/.test(char) || char === 'k') fail(); // backreferences: not read
+		if (char === 'u' && pattern[i + 1] === '{') i = pattern.indexOf('}', i) + 1 || fail();
+		else if (char === 'u') i += 5;
+		else if (char === 'x') i += 3;
+		else if (char === 'c') i += 2;
+		else if ((char === 'p' || char === 'P') && pattern[i + 1] === '{')
+			i = pattern.indexOf('}', i) + 1 || fail();
+		else i++;
+		return { kind: 'char', source: pattern.slice(start, i) };
+	};
+
+	const readQuantifier = () => {
+		const char = pattern[i];
+		let quantifier;
+		if (char === '*') quantifier = { min: 0, max: UNBOUNDED };
+		else if (char === '+') quantifier = { min: 1, max: UNBOUNDED };
+		else if (char === '?') quantifier = { min: 0, max: 1 };
+		else if (char === '{') {
+			const match = /^\{(\d+)(,(\d*))?\}/.exec(pattern.slice(i));
+			if (!match) return undefined;
+			const min = Number(match[1]);
+			const max = match[2] === undefined ? min : match[3] === '' ? UNBOUNDED : Number(match[3]);
+			i += match[0].length - 1;
+			quantifier = { min, max };
+		} else return undefined;
+		i++;
+		if (pattern[i] === '?') i++; // lazy
+		return quantifier;
+	};
+
+	const readAlternatives = () => {
+		const alternatives = [[]];
+		while (i < pattern.length && pattern[i] !== ')') {
+			const char = pattern[i];
+			if (char === '|') {
+				alternatives.push([]);
+				i++;
+				continue;
+			}
+			let atom;
+			if (char === '(') {
+				const start = i;
+				i++;
+				let capture = true;
+				let zero = false;
+				if (pattern[i] === '?') {
+					capture = false;
+					const head = /^\?(?::|=|!|<=|<!|<[A-Za-z_$][\w$]*>|[ims-]+:)/.exec(pattern.slice(i));
+					if (!head) fail();
+					zero = /^\?(?:=|!|<=|<!)$/.test(head[0]);
+					if (head[0].startsWith('?<') && !zero) capture = true;
+					i += head[0].length;
+				}
+				const inner = readAlternatives();
+				if (pattern[i] !== ')') fail();
+				i++;
+				atom = {
+					kind: zero ? 'zero' : 'group',
+					source: pattern.slice(start, i),
+					alternatives: inner,
+					capture,
+				};
+			} else if (char === '[') {
+				atom = { kind: 'char', source: readClass() };
+			} else if (char === '\\') {
+				atom = readEscape();
+			} else if (char === '^' || char === '$') {
+				i++;
+				atom = { kind: 'zero', source: char };
+			} else if ('*+?{'.includes(char) && !(char === '{' && !/^\{\d/.test(pattern.slice(i)))) {
+				fail(); // a quantifier with nothing to repeat
+			} else {
+				i++;
+				atom = { kind: 'char', source: char };
+			}
+			const quantifier = readQuantifier();
+			alternatives.at(-1).push(quantifier ? { atom, quantifier } : { atom });
+		}
+		return alternatives;
+	};
+
+	try {
+		const alternatives = readAlternatives();
+		return i === pattern.length ? alternatives : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+const minOf = (term) => term.quantifier?.min ?? 1;
+const unbounded = (term) => term.quantifier?.max === UNBOUNDED;
+
+/** Whether `term` repeats without bound by itself: `x+`, or a plain or optional group holding only that. */
+function repeats(term) {
+	if (unbounded(term)) return true;
+	if ((term.quantifier && term.quantifier.max > 1) || term.atom.kind !== 'group') return false;
+	return term.atom.alternatives.some(onlyRepetition);
+}
+
+/** Whether every part of `sequence` that must match is a single unbounded repetition. */
+function onlyRepetition(sequence) {
+	const parts = sequence.filter((term) => term.atom.kind !== 'zero');
+	if (!parts.some(repeats)) return false;
+	const required = parts.filter((term) => minOf(term) > 0);
+	return required.length === 0 || (required.length === 1 && repeats(required[0]));
+}
+
+// The characters an overlap is looked for in: printable ASCII, the common white space and a letter
+// outside ASCII.
+const SAMPLE = [
+	...Array.from({ length: 0x7f - 0x20 }, (_, n) => String.fromCharCode(0x20 + n)),
+	'\t',
+	'\n',
+	'\r',
+	'é',
+];
+
+/** The sample characters a single-character atom matches. */
+function charsOf(atom, flags) {
+	const extra = flags.replace(/[^imsuv]/g, '').replace('v', 'u');
+	for (const mode of [extra, extra.replace('u', '')]) {
+		try {
+			const test = new RegExp(`^(?:${atom.source})$`, mode);
+			return new Set(SAMPLE.filter((char) => test.test(char)));
+		} catch {
+			// try again without the u flag
+		}
+	}
+	return new Set();
+}
+
+/** The atoms of an alternative made only of single characters (any quantifier), else undefined. */
+function singleChars(sequence) {
+	const parts = sequence.filter((term) => term.atom.kind !== 'zero');
+	if (!parts.length || parts.some((term) => term.atom.kind !== 'char')) return undefined;
+	return parts.map((term) => term.atom);
+}
+
+/** Whether two alternatives of single characters can all be one and the same character. */
+function overlapping(left, right, flags) {
+	const sets = [...left, ...right].map((atom) => charsOf(atom, flags));
+	const [first, ...rest] = sets;
+	return [...first].some((char) => rest.every((set) => set.has(char)));
+}
+
+/** The first repeated group of `alternatives` with an exponential shape, with the reason. */
+function findShape(alternatives, flags) {
+	for (const sequence of alternatives) {
+		for (const term of sequence) {
+			const { atom } = term;
+			if (atom.kind !== 'group' && atom.kind !== 'zero') continue;
+			if (atom.alternatives && unbounded(term) && atom.kind === 'group') {
+				if (atom.alternatives.some(onlyRepetition)) {
+					return { group: `${atom.source}`, reason: 'nested' };
+				}
+				const simple = atom.alternatives.map(singleChars);
+				for (let a = 0; a < simple.length; a++) {
+					for (let b = a + 1; b < simple.length; b++) {
+						if (simple[a] && simple[b] && overlapping(simple[a], simple[b], flags)) {
+							return { group: atom.source, reason: 'overlap' };
+						}
+					}
+				}
+			}
+			const inner = atom.alternatives && findShape(atom.alternatives, flags);
+			if (inner) return inner;
+		}
+	}
+	return undefined;
+}
+
+/**
+ * The exponential shape of a regular expression source, `{ group, reason }` with `reason` one of
+ * `nested` or `overlap`, or undefined when it has neither (or is not a pattern this reads).
+ */
+export function exponentialShape(pattern, flags = '') {
+	if (!/\)(?:[*+]|\{\d+,)/.test(pattern)) return undefined;
+	const alternatives = parsePattern(pattern);
+	return alternatives && findShape(alternatives, flags);
+}

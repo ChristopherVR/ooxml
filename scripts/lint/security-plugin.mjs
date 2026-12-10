@@ -1,4 +1,5 @@
 /* oxlint-disable security/no-incomplete-url-scheme-check -- the rule names the scheme it looks for */
+/* oxlint-disable security/no-exponential-regexp -- the messages show the shape they report */
 /**
  * Oxlint plugin: the patterns code scanning (CodeQL) has flagged in this repository, caught at lint
  * time. Each rule is a syntactic approximation of one CodeQL query; it cannot follow data flow, so
@@ -6,6 +7,8 @@
  * (with eslint-plugin-regexp for polynomial regular expressions) against a baseline that may only
  * shrink; see `docs/project/security-lint.md`.
  */
+
+import { exponentialShape } from './security-plugin-regexp.mjs';
 
 /** The string a literal or expression-free template literal holds, if any. */
 function staticString(node) {
@@ -175,23 +178,54 @@ const noIdentityReplacement = {
 	},
 };
 
-// Characters an escape routine must replace everywhere, not once.
-const ESCAPED = new Set(['\\', "'", '"', '`', '<', '>', '&', '\n', '\r']);
+// The characters CodeQL's `js/incomplete-sanitization` treats as meta-characters: a routine that
+// escapes or removes one must do it everywhere, not once.
+const ESCAPED = new Set([
+	'\\',
+	"'",
+	'"',
+	'`',
+	'<',
+	'>',
+	'&',
+	'\n',
+	'\r',
+	'\t',
+	'*',
+	'|',
+	'{',
+	'}',
+	'[',
+	']',
+	'%',
+	'$',
+]);
+// Path segments a sanitiser removes; once is not enough (`....//` leaves `../`).
+const PATH_SEGMENTS = new Set(['..', '/..', '../', '/../']);
+const CONTROL = { n: '\n', r: '\r', t: '\t' };
 
 /** Whether a regular expression source only matches characters an escape routine replaces. */
 function escapesOnly(pattern) {
-	const text = literalText(pattern);
-	if (text !== undefined) return text.length === 1 && ESCAPED.has(text);
+	const text = literalText(pattern) ?? CONTROL[/^\\([nrt])$/.exec(pattern)?.[1]];
+	if (text !== undefined)
+		return (text.length === 1 && ESCAPED.has(text)) || PATH_SEGMENTS.has(text);
 	const set = /^\[((?:\\.|[^\]\\])+)\]$/.exec(pattern)?.[1];
 	if (!set || set.startsWith('^')) return false;
-	const chars = set.replace(/\\(.)/g, (_, c) => (c === 'n' ? '\n' : c === 'r' ? '\r' : c));
+	const chars = set.replace(/\\(.)/g, (_, c) => CONTROL[c] ?? c);
 	return [...chars].every((c) => ESCAPED.has(c));
+}
+
+/** Whether `replace(matched, replacement)` turns white space into white space, which is not escaping. */
+function spacing(matched, replacement) {
+	return /^\s+$/.test(matched ?? '') && /^\s+$/.test(replacement ?? '');
 }
 
 const noIncompleteEscape = {
 	meta: {
 		type: 'problem',
-		docs: { description: 'Escape every occurrence of a special character, not the first.' },
+		docs: {
+			description: 'Escape or remove every occurrence of a special character, not the first.',
+		},
 		messages: {
 			first:
 				"This replaces only the first '{{value}}'. Use replaceAll, or a regular expression with the g flag.",
@@ -203,9 +237,13 @@ const noIncompleteEscape = {
 			CallExpression(node) {
 				if (methodName(node) !== 'replace') return;
 				const pattern = node.arguments[0];
+				const replacement = staticString(node.arguments[1]);
 				const text = staticString(pattern);
 				if (text !== undefined) {
-					if (text.length === 1 && ESCAPED.has(text)) {
+					if (
+						((text.length === 1 && ESCAPED.has(text)) || PATH_SEGMENTS.has(text)) &&
+						!spacing(text, replacement)
+					) {
 						context.report({ node, messageId: 'first', data: { value: JSON.stringify(text) } });
 					}
 					return;
@@ -215,7 +253,8 @@ const noIncompleteEscape = {
 					regex &&
 					!regex.flags.includes('g') &&
 					!regex.flags.includes('y') &&
-					escapesOnly(regex.pattern)
+					escapesOnly(regex.pattern) &&
+					!spacing(CONTROL[/^\\([nrt])$/.exec(regex.pattern)?.[1]], replacement)
 				) {
 					context.report({ node, messageId: 'first', data: { value: regex.pattern } });
 				}
@@ -705,7 +744,7 @@ const noRegexMarkupRemoval = {
 				if (!regex || insideLoop(node)) return;
 				const pattern = regex.pattern;
 				if (
-					/<(?:\/?\??script|!--|\/?\\?\[\^?>|\/?\\?w|\/?\[a-z|\/?\.)/i.test(pattern) ||
+					/<(?:\/?\??script|!--|\/?\\?\[\^?>|\/?\\w|\/?\[a-z|\/?\.)/i.test(pattern) ||
 					pattern.includes('-->')
 				) {
 					context.report({ node, messageId: 'markup' });
@@ -753,6 +792,99 @@ const noUnanchoredTrailingMatch = {
 	},
 };
 
+/** Whether `node` is a `postMessage` target origin of `'*'`, as a string or `{ targetOrigin }`. */
+function wildcardOrigin(node) {
+	if (staticString(node) === '*') return true;
+	if (node?.type !== 'ObjectExpression') return false;
+	return node.properties.some(
+		(property) =>
+			property.type === 'Property' &&
+			!property.computed &&
+			(property.key.name ?? property.key.value) === 'targetOrigin' &&
+			staticString(property.value) === '*',
+	);
+}
+
+const noWildcardPostMessage = {
+	meta: {
+		type: 'problem',
+		docs: { description: "Post a window message to a known origin, not '*'." },
+		messages: {
+			wildcard:
+				"postMessage(..., '*') hands the message to whatever document the window holds when it arrives (js/cross-window-information-leak). Post to the recipient's origin (new URL(url).origin, or location.origin for this site's own pages). Where the recipient is opaque and '*' is the only target, disable this rule on the line with a reason that says what the message holds and why no other page can receive it.",
+		},
+		schema: [],
+	},
+	create(context) {
+		return {
+			CallExpression(node) {
+				if (methodName(node) !== 'postMessage' || node.arguments.length < 2) return;
+				if (wildcardOrigin(node.arguments[1])) context.report({ node, messageId: 'wildcard' });
+			},
+		};
+	},
+};
+
+const noExponentialRegExp = {
+	meta: {
+		type: 'problem',
+		docs: {
+			description:
+				'Do not repeat a group that can match the same text in more than one way (js/redos).',
+		},
+		messages: {
+			nested:
+				"The repeated group {{group}} holds nothing but another unbounded repetition, so a failing match backtracks through every way of splitting the text between them: exponential (js/redos). Repeat the inner part once ('a+', not '(a+)+'), or make each iteration start with something the repetition cannot match.",
+			overlap:
+				'Two alternatives of the repeated group {{group}} can match the same character, so a failing match tries every way of choosing between them: exponential (js/redos). Merge them into one character class, or make the alternatives disjoint.',
+		},
+		schema: [],
+	},
+	create(context) {
+		const check = (node, pattern, flags) => {
+			if (pattern === undefined) return;
+			const shape = exponentialShape(pattern, flags);
+			if (shape) context.report({ node, messageId: shape.reason, data: { group: shape.group } });
+		};
+		/** The flags of `new RegExp(node, flags)` when `node` is its pattern argument. */
+		const constructorFlags = (node) => {
+			const call = node.parent;
+			if (
+				(call?.type === 'NewExpression' || call?.type === 'CallExpression') &&
+				call.callee.type === 'Identifier' &&
+				call.callee.name === 'RegExp' &&
+				call.arguments[0] === node
+			) {
+				return staticString(call.arguments[1]) ?? '';
+			}
+			return '';
+		};
+		return {
+			// Regular expression literals, and every string literal: a pattern string reaches
+			// `new RegExp` through calls a syntactic rule cannot follow (a search option, a table).
+			Literal(node) {
+				if (node.regex) check(node, node.regex.pattern, node.regex.flags);
+				else if (typeof node.value === 'string') check(node, node.value, constructorFlags(node));
+			},
+			TemplateLiteral(node) {
+				const tagged = node.parent?.type === 'TaggedTemplateExpression' ? node.parent : undefined;
+				if (!tagged) return check(node, staticString(node), constructorFlags(node));
+				// String.raw`...` is the usual way to write a pattern; its text is the raw source.
+				const tag = tagged.tag;
+				if (
+					node.expressions.length === 0 &&
+					tag.type === 'MemberExpression' &&
+					tag.object.type === 'Identifier' &&
+					tag.object.name === 'String' &&
+					propertyName(tag) === 'raw'
+				) {
+					check(node, node.quasis[0]?.value.raw, constructorFlags(tagged));
+				}
+			},
+		};
+	},
+};
+
 export default {
 	meta: { name: 'security' },
 	rules: {
@@ -768,5 +900,7 @@ export default {
 		'no-predictable-temp-path': noPredictableTempPath,
 		'no-regex-markup-removal': noRegexMarkupRemoval,
 		'no-unanchored-trailing-match': noUnanchoredTrailingMatch,
+		'no-wildcard-post-message': noWildcardPostMessage,
+		'no-exponential-regexp': noExponentialRegExp,
 	},
 };

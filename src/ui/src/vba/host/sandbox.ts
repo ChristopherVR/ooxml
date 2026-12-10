@@ -75,6 +75,7 @@ export async function createVbaSandboxChannel(
 	const work = new MessageChannel();
 	const control = new MessageChannel();
 	// The frame's origin is opaque, so no origin can be named; the ports carry the conversation.
+	// oxlint-disable-next-line security/no-wildcard-post-message -- an opaque srcdoc frame made just above holds our own document (sandboxed without allow-top-navigation, nothing else can navigate it); the message carries the public Worker script and the ports, no document data
 	target.postMessage({ type: VBA_SANDBOX_START, source }, '*', [work.port2, control.port2]);
 	let stopped = false;
 	return {

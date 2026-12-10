@@ -98,6 +98,16 @@ describe('security lint rules', () => {
 			"export const f = (x: string) => x.replace(/(?<!\\s)\\s*[:：]\\s*$/u, '');",
 		],
 		[
+			'no-wildcard-post-message',
+			"export const f = (w: Window, deck: Uint8Array) => w.postMessage({ deck }, '*');",
+			'export const f = (w: Window, deck: Uint8Array) => w.postMessage({ deck }, location.origin);',
+		],
+		[
+			'no-exponential-regexp',
+			"export const f = (find: (pattern: string) => boolean) => find('(a+)+$');",
+			"export const f = (find: (pattern: string) => boolean) => find('a+$');",
+		],
+		[
 			'no-super-linear-backtracking',
 			'export const f = (x: string) => /r="(\\w*?)(\\d+)"/.test(x);',
 			'export const f = (x: string) => /r="([A-Z]*)(\\d+)"/.test(x);',
@@ -236,9 +246,92 @@ describe('security lint rules', () => {
 			assert.deepEqual(findings(allowed), [], allowed);
 	});
 
-	it('leaves tests to feed hostile input', () => {
+	it('flags single-occurrence removal of the meta-characters code scanning lists', () => {
+		for (const flagged of [
+			"export const f = (x: string) => x.replace('\\t', '');",
+			"export const f = (x: string) => x.replace('%', '');",
+			"export const f = (x: string) => x.replace('$', '');",
+			"export const f = (x: string) => x.replace('../', '');",
+			"export const f = (x: string) => x.replace(/\\t/, '');",
+			"export const f = (x: string) => x.replace(/[{}]/, '');",
+		])
+			assert.deepEqual(findings(flagged), ['no-incomplete-escape'], flagged);
+		for (const allowed of [
+			"export const f = (x: string) => x.replaceAll('\\t', '');",
+			"export const f = (x: string) => x.replace('\\n', ' ');",
+			"export const f = (x: string) => x.replace(/\\t/g, '');",
+			"export const f = (x: string) => x.replace('a', '');",
+		])
+			assert.deepEqual(findings(allowed), [], allowed);
+	});
+
+	it('flags wildcard targets however they are given, and allows a justified one', () => {
 		assert.deepEqual(
-			findings("export const f = (x: string) => x.replace(/<script[^>]*>/gi, '');", 'case.test.ts'),
+			findings("export const f = (w: Window) => w.postMessage('hi', { targetOrigin: '*' });"),
+			['no-wildcard-post-message'],
+		);
+		assert.deepEqual(
+			findings('export const f = (port: MessagePort) => port.postMessage({ a: 1 }, []);'),
+			[],
+		);
+		assert.deepEqual(
+			findings(
+				"export const f = (w: Window) => {\n\t// oxlint-disable-next-line security/no-wildcard-post-message -- an opaque frame made here; no data\n\tw.postMessage('start', '*');\n};",
+			),
+			[],
+		);
+		assert.deepEqual(
+			findings("export const f = (w: Window) => w.postMessage('hi', '*');", 'a.test.ts'),
+			['no-wildcard-post-message'],
+		);
+	});
+
+	it('flags exponential patterns in literals, RegExp strings and plain strings, in tests too', () => {
+		for (const flagged of [
+			'export const r = /(a*)*b/;',
+			'export const r = /(?:\\w+\\s?){2,}$/u;',
+			'export const r = /^(a|aa)+$/;',
+			'export const r = /(\\w|\\d)+x/;',
+			"export const r = new RegExp('((a+))+$');",
+			'export const r = new RegExp(String.raw`(\\w+\\s?)+$`);',
+			// A pattern string passed to a function that compiles it, which a lint cannot follow.
+			"export const r = (find: (p: string) => void) => find('(a+)+$');",
+		])
+			// In tests, where eslint-plugin-regexp's polynomial check is off and code scanning still
+			// reports these as js/redos.
+			assert.deepEqual(findings(flagged, 'case.test.ts'), ['no-exponential-regexp'], flagged);
+		for (const allowed of [
+			'export const r = /(?:\\\\.|[^"\\\\])*/;',
+			'export const r = /(\\s*,\\s*\\w+)*/;',
+			'export const r = /(?:\\r\\n|\\n)+/;',
+			'export const r = /((a+)b)+/;',
+			"export const formula = '(A1+B1)*2';",
+		])
+			assert.deepEqual(findings(allowed), [], allowed);
+	});
+
+	it('checks escaping and markup removal in tests, which code scanning reports', () => {
+		assert.deepEqual(
+			findings("export const f = (x: string) => x.replace('\\t', '');", 'a.test.ts'),
+			['no-incomplete-escape'],
+		);
+		assert.deepEqual(
+			findings("export const f = (x: string) => x.replace(/<[^>]+>/gu, '');", 'case.test.ts'),
+			['no-regex-markup-removal'],
+		);
+		// Removing one named OOXML element cannot leave a tag behind.
+		assert.deepEqual(
+			findings("export const f = (x: string) => x.replace(/<w:sectPr\\/>/gu, '');", 'case.test.ts'),
+			[],
+		);
+	});
+
+	it('leaves tests to feed hostile input to the data-flow rules', () => {
+		assert.deepEqual(
+			findings(
+				'export const f = (x: string) => /^https:\\/\\/www.example.com\\//.test(x);',
+				'case.test.ts',
+			),
 			[],
 		);
 	});

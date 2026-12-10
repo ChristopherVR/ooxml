@@ -4,6 +4,8 @@ name: Security
 # PR (dependency review comments, CodeQL annotations on the diff) and in the repository's Security
 # tab. Dependabot alerts and security updates are repository settings, not a workflow.
 on:
+  # Every folder of code CodeQL scans: a change only to a demo, a browser test, a script or the
+  # site is scanned when it lands, not first by the weekly run.
   pull_request:
     paths:
       - 'bun.lock'
@@ -12,12 +14,22 @@ on:
       - 'src/**'
       - 'mcp/**'
       - 'viewers/**'
+      - 'demos/**'
+      - 'e2e/**'
+      - 'scripts/**'
+      - 'site/**'
+      - 'docs/**/.vitepress/**'
   push:
     branches: [main]
     paths:
       - 'src/**'
       - 'mcp/**'
       - 'viewers/**'
+      - 'demos/**'
+      - 'e2e/**'
+      - 'scripts/**'
+      - 'site/**'
+      - 'docs/**/.vitepress/**'
       - '.github/workflows/security.yml'
   schedule:
     - cron: '41 4 * * 1' # weekly: new advisories and new queries apply to unchanged code
@@ -66,11 +78,14 @@ jobs:
         with:
           languages: javascript-typescript
           queries: security-extended
-          # Fixtures, generated output and the vendored demos are not our code.
+          # Captured fixture data and generated output are not our code. The fixture builders and
+          # generator scripts next to that data are, like the tests, and stay in the scan.
           config: |
             paths-ignore:
-              - '**/__fixtures__/**'
-              - '**/fixtures/**'
+              - '**/__fixtures__/**/*.html'
+              - '**/fixtures/**/*.html'
+              - '**/__fixtures__/**/*.json'
+              - '**/fixtures/**/*.json'
               - '**/dist/**'
               - 'node_modules/**'
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
