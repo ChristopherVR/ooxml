@@ -6,6 +6,17 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.1.1](https://github.com/ChristopherVR/ooxml/releases/tag/@christophervr/pptx-viewer@3.1.1) - 2026-12-10
+
+### Bug Fixes
+
+- **deps:** Accept framer-motion 15 in the react viewer peers ([#1011](https://github.com/ChristopherVR/ooxml/issues/1011)) ([1d4e714](https://github.com/ChristopherVR/ooxml/commit/1d4e714debf5fc77765008a18434b0975cefde21))
+- **pptx:** Close code scanning file-system race and escape alerts ([0367cfa](https://github.com/ChristopherVR/ooxml/commit/0367cfa0b19a7b1fda3c3482ddcae350c959799f))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group with 6 updates ([623b2ff](https://github.com/ChristopherVR/ooxml/commit/623b2ff0dd6c82014b074c0786cc6d65a51a94af))
+
 ## [3.1.0](https://github.com/ChristopherVR/ooxml/releases/tag/@christophervr/pptx-viewer@3.1.0) - 2026-12-05
 
 ### Documentation

@@ -6,6 +6,26 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.2.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-mcp@2.2.0) - 2026-12-10
+
+### Features
+
+- **automation:** Add word paragraph insert, delete and run split tools ([6b33d4e](https://github.com/ChristopherVR/ooxml/commit/6b33d4e75d7dd1f1b4a917044883440440f8030d))
+- **automation:** Add word content control authoring tools ([ddf28c7](https://github.com/ChristopherVR/ooxml/commit/ddf28c7c1321e961b336b49228637b342d3ada10))
+- **automation:** Add word custom xml part tools ([e15ceb3](https://github.com/ChristopherVR/ooxml/commit/e15ceb388f4c6e216555e79a213c6f179653bf8d))
+- **automation:** Add a word tool to format runs ([8caf6ad](https://github.com/ChristopherVR/ooxml/commit/8caf6ad3a4f828404a0f7b5b64cbc535d4a994f5))
+- **automation:** Add word tools to accept tracked changes and turn tracking off ([4553a47](https://github.com/ChristopherVR/ooxml/commit/4553a47063dd6323528b81d40ec216abfb524378))
+- **automation:** Add a word tool to save a document as pdf ([60d4e12](https://github.com/ChristopherVR/ooxml/commit/60d4e122510392fc6254b21e61e525a561d906a0))
+- **automation:** Accept a word template as input to the file tools ([02330e3](https://github.com/ChristopherVR/ooxml/commit/02330e3065a047cc5e07228a308c56ba1ee4d22c))
+- **automation:** Add word tools to find text and list fields ([a81caa9](https://github.com/ChristopherVR/ooxml/commit/a81caa9387d95890d6e0aa8d340877c454354cef))
+- **automation:** Add word tools to insert and remove fields ([c3d6eeb](https://github.com/ChristopherVR/ooxml/commit/c3d6eeb258ee000fc9c50896f991130f445fd9b0))
+- **automation:** Add a word tool to delete a run of paragraphs ([62f044d](https://github.com/ChristopherVR/ooxml/commit/62f044d5e9b460d1407499bee3eac9480af36d96))
+- **automation:** Export a word template to pdf ([f781788](https://github.com/ChristopherVR/ooxml/commit/f7817880e8c7e969f051b473c85c53f213ba25a0))
+
+### Bug Fixes
+
+- **automation:** Refuse outside fields in any word spelling ([#1001](https://github.com/ChristopherVR/ooxml/issues/1001)) ([60afa05](https://github.com/ChristopherVR/ooxml/commit/60afa053be5ecf2c4e23d3235a161c22e14ff2a5))
+
 ## [2.1.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-mcp@2.1.0) - 2026-12-05
 
 ### Documentation

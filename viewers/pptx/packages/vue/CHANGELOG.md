@@ -6,6 +6,64 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.12.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vue-viewer@5.12.0) - 2026-12-10
+
+### Features
+
+- **pptx:** Open shape alt text from the format ribbon ([e2c7db4](https://github.com/ChristopherVR/ooxml/commit/e2c7db431569391546dbfe9c2e6ee98caa6031e0))
+- **automation:** Add word paragraph insert, delete and run split tools ([6b33d4e](https://github.com/ChristopherVR/ooxml/commit/6b33d4e75d7dd1f1b4a917044883440440f8030d))
+- **automation:** Add word content control authoring tools ([ddf28c7](https://github.com/ChristopherVR/ooxml/commit/ddf28c7c1321e961b336b49228637b342d3ada10))
+- **automation:** Add word custom xml part tools ([e15ceb3](https://github.com/ChristopherVR/ooxml/commit/e15ceb388f4c6e216555e79a213c6f179653bf8d))
+- **automation:** Add a word tool to format runs ([8caf6ad](https://github.com/ChristopherVR/ooxml/commit/8caf6ad3a4f828404a0f7b5b64cbc535d4a994f5))
+- **automation:** Add word tools to accept tracked changes and turn tracking off ([4553a47](https://github.com/ChristopherVR/ooxml/commit/4553a47063dd6323528b81d40ec216abfb524378))
+- **automation:** Add a word tool to save a document as pdf ([60d4e12](https://github.com/ChristopherVR/ooxml/commit/60d4e122510392fc6254b21e61e525a561d906a0))
+- **automation:** Reach headers, footers, notes and text boxes in the word run tools ([f887ce9](https://github.com/ChristopherVR/ooxml/commit/f887ce9c0a3e614a5e83fb6fce7cee2231fe8f47))
+- **automation:** Accept a word template as input to the file tools ([02330e3](https://github.com/ChristopherVR/ooxml/commit/02330e3065a047cc5e07228a308c56ba1ee4d22c))
+- **automation:** Add word tools to find text and list fields ([a81caa9](https://github.com/ChristopherVR/ooxml/commit/a81caa9387d95890d6e0aa8d340877c454354cef))
+- **automation:** Add word tools to insert and remove fields ([c3d6eeb](https://github.com/ChristopherVR/ooxml/commit/c3d6eeb258ee000fc9c50896f991130f445fd9b0))
+- **pptx:** Let the host carry the audience window hand-off ([cd85727](https://github.com/ChristopherVR/ooxml/commit/cd85727ce5d11eccba21950a60800b3eaa59cfe0))
+- **automation:** Add a word tool to delete a run of paragraphs ([62f044d](https://github.com/ChristopherVR/ooxml/commit/62f044d5e9b460d1407499bee3eac9480af36d96))
+- **automation:** Wrap a word table row in a content control ([9104dd5](https://github.com/ChristopherVR/ooxml/commit/9104dd51bad4cf49e6117f58260524ff76a74471))
+- **automation:** Nest content controls in the word wrap tool ([a047372](https://github.com/ChristopherVR/ooxml/commit/a0473722eb49a4531742832cce06e94ea06eb04d))
+- **automation:** Wrap a whole word field in an inline content control ([38011d7](https://github.com/ChristopherVR/ooxml/commit/38011d7df9df371158f372566a8e5a00b80558fe))
+- **automation:** Export a word template to pdf ([f781788](https://github.com/ChristopherVR/ooxml/commit/f7817880e8c7e969f051b473c85c53f213ba25a0))
+
+### Bug Fixes
+
+- **docx:** Size and rotate automatic 3-D pie charts ([d2c59d4](https://github.com/ChristopherVR/ooxml/commit/d2c59d4efa81132ed208779baf4058666269cfdb))
+- **docx:** Keep 3-D pie leaders outside label text ([f59557d](https://github.com/ChristopherVR/ooxml/commit/f59557d86dfb1f539c496995d8e09dbcd483afd2))
+- **pptx:** Switch the active named slide show on partial save ([8cc2c0f](https://github.com/ChristopherVR/ooxml/commit/8cc2c0fa46defdc0162e7b9b2c2618d3209487ae))
+- **pptx:** End the Vue slide show from presenter view ([5d80ba5](https://github.com/ChristopherVR/ooxml/commit/5d80ba543673783452024e7a40fa844c2c47908f))
+- **pptx:** Retain single strikethrough in slide exports ([23b4f8d](https://github.com/ChristopherVR/ooxml/commit/23b4f8d950d68003a2b19e36cae3df9e875f432e))
+- **docx:** Give legacy East Asian fonts Word's line in the browser ([931f3b7](https://github.com/ChristopherVR/ooxml/commit/931f3b7dcd1d8dc7f64367bdda6426410dde4831))
+- **automation:** Reuse the control chain helper and drop the nesting claim ([#1002](https://github.com/ChristopherVR/ooxml/issues/1002)) ([c6c656b](https://github.com/ChristopherVR/ooxml/commit/c6c656b6ab0ec361ce45bf7b0db1bfef7fce9d41))
+- **automation:** Bound a regular expression find in time ([#1072](https://github.com/ChristopherVR/ooxml/issues/1072)) ([83f87a7](https://github.com/ChristopherVR/ooxml/commit/83f87a781620884a057f68494ac587f668f5e731))
+- **automation:** Refuse outside fields in any word spelling ([#1001](https://github.com/ChristopherVR/ooxml/issues/1001)) ([60afa05](https://github.com/ChristopherVR/ooxml/commit/60afa053be5ecf2c4e23d3235a161c22e14ff2a5))
+- **chart:** Fit 3-d pies to word's plot, wall and label placement ([1f042e2](https://github.com/ChristopherVR/ooxml/commit/1f042e23b0186f006aba0a475c768579363ce4be))
+- **automation:** Refuse new controls inside content-locked controls ([#1081](https://github.com/ChristopherVR/ooxml/issues/1081)) ([73d2cf3](https://github.com/ChristopherVR/ooxml/commit/73d2cf3ad4ff89d0b57b71e06b1b4f92781044a6))
+- **pptx:** Close code scanning file-system race and escape alerts ([0367cfa](https://github.com/ChristopherVR/ooxml/commit/0367cfa0b19a7b1fda3c3482ddcae350c959799f))
+- **pptx:** Draw on-slide 3-d pies with the shared pie geometry ([384df8c](https://github.com/ChristopherVR/ooxml/commit/384df8c0441ef982154b36038dcb7b4e1670b201))
+
+### Testing
+
+- Compare relationship types and hosts exactly in assertions ([567a7c4](https://github.com/ChristopherVR/ooxml/commit/567a7c46d8e5450b2492967b1ed5d608f3c41e0b))
+- **pptx:** Verify revision information survives presentation edits ([bb114a1](https://github.com/ChristopherVR/ooxml/commit/bb114a1e862c5a05b4389b86d5b8431640ec98d0))
+- **automation:** Keep the body-only word tools off headers and notes ([#1074](https://github.com/ChristopherVR/ooxml/issues/1074)) ([1770ac9](https://github.com/ChristopherVR/ooxml/commit/1770ac9fe52d72afa33a19b3514187a4085591e6))
+- **automation:** Widen the wall-clock bound of the worst accepted regex ([3872a6c](https://github.com/ChristopherVR/ooxml/commit/3872a6c3909699de0cde0ed2ccbc50c90960c658))
+- **docx:** Fix the sanitising and regex shapes code scanning flags ([70ed263](https://github.com/ChristopherVR/ooxml/commit/70ed2634a4e8000d4f344e14b695f04677e6d1f6))
+
+### Styling
+
+- **automation:** Format the template file tools ([#1078](https://github.com/ChristopherVR/ooxml/issues/1078)) ([6ec27b8](https://github.com/ChristopherVR/ooxml/commit/6ec27b81c8d3086eacc361923b67c559848c79f4))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group with 16 updates ([75abde9](https://github.com/ChristopherVR/ooxml/commit/75abde939b14d6b21d8dfeeaccef1dd6720eaa35))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group with 6 updates ([eeca393](https://github.com/ChristopherVR/ooxml/commit/eeca39314794f966ef934f647fb07b54ebff6dc2))
+
 ## [5.11.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vue-viewer@5.11.0) - 2026-12-08
 
 ### Features

@@ -7,6 +7,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-10
+
+_Releases: openteams-server@2.1.1_
+
+### Bug Fixes
+
+- **pptx:** Close code scanning file-system race and escape alerts ([0367cfa](https://github.com/ChristopherVR/ooxml/commit/0367cfa0b19a7b1fda3c3482ddcae350c959799f))
+
 ## 2026-12-05
 
 _Releases: openteams-react-viewer@2.1.0, openteams-vue-viewer@2.1.0, openteams-angular-viewer@2.1.0, openteams-svelte-viewer@2.1.0, openteams-solid-viewer@2.1.0, openteams-vanilla-viewer@2.1.0, openteams-server@2.1.0_

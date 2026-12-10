@@ -6,6 +6,88 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.15.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.15.0) - 2026-12-10
+
+### Features
+
+- **teams:** Focus message search with the web shortcut ([c7888d5](https://github.com/ChristopherVR/ooxml/commit/c7888d593cd4cbc2137e8e73e63ea1df9ac861ec))
+- **teams:** Navigate message search results by keyboard ([a5c6168](https://github.com/ChristopherVR/ooxml/commit/a5c616851dcb25903c4c6539311640dd2fdce36e))
+- **teams:** Add Activity feed keyboard shortcuts ([14de2f4](https://github.com/ChristopherVR/ooxml/commit/14de2f4a390be57276991158c9ae33ac3712e743))
+- **pptx:** Allow host-managed audience handoffs ([08e33e5](https://github.com/ChristopherVR/ooxml/commit/08e33e5a123db11d7a2b93b9579511a347f10604))
+- **teams:** Find shared files by name in workspace search ([e1c773a](https://github.com/ChristopherVR/ooxml/commit/e1c773a492334ef1c3d205aee8b76b5adde560ae))
+- **pptx:** Add Shape Format size controls ([b72d7ab](https://github.com/ChristopherVR/ooxml/commit/b72d7ab260c49bc9b51c5ebe38af31b79a128de1))
+- **pptx:** Open shape alt text from the format ribbon ([e2c7db4](https://github.com/ChristopherVR/ooxml/commit/e2c7db431569391546dbfe9c2e6ee98caa6031e0))
+- **teams:** Focus the active composer by shortcut ([d0330e1](https://github.com/ChristopherVR/ooxml/commit/d0330e1a027c176f3ab7892a1a5ee8ebe93bc760))
+- **teams:** Read messages with region and arrow keys ([e29035b](https://github.com/ChristopherVR/ooxml/commit/e29035bb0df21644cd284305ca35694cb4872f3d))
+- **docx:** Let hosts choose the fonts the font list offers ([4d977df](https://github.com/ChristopherVR/ooxml/commit/4d977df4a15417bc9e3563ecc92321dd200c440c))
+- **docx:** Show built-in style names in the interface language ([769725e](https://github.com/ChristopherVR/ooxml/commit/769725e55e0cf2bd4a396cf8f17106962bbe2064))
+- **docx:** Show a built-in style's localized name in Modify Style ([eb9c524](https://github.com/ChristopherVR/ooxml/commit/eb9c52435ecfd78dd7b2176003cc5bb391e28201))
+- **pptx:** Let the host carry the audience window hand-off ([cd85727](https://github.com/ChristopherVR/ooxml/commit/cd85727ce5d11eccba21950a60800b3eaa59cfe0))
+- **docx:** Atomic fields and a field-select event for hosts ([edfffef](https://github.com/ChristopherVR/ooxml/commit/edfffefc57004a652d42b77d45525ed1d2fc21c5))
+- **docx:** Reveal a field or a content control ([159c689](https://github.com/ChristopherVR/ooxml/commit/159c6899436be321d1902bd6916bca941daeca92))
+
+### Bug Fixes
+
+- **teams:** Open drafts in their original conversation view ([a9fe031](https://github.com/ChristopherVR/ooxml/commit/a9fe031d0dca7e4c12fe89a869e97156dad9b2bf))
+- **teams:** Close threads with Escape and preserve drafts ([fe11248](https://github.com/ChristopherVR/ooxml/commit/fe11248145c4271fb8e22cbaf811f1bb610d55d8))
+- **teams:** Identify followed file threads by filename ([ab4fcdb](https://github.com/ChristopherVR/ooxml/commit/ab4fcdbb9ab2f3762e7fdf37cb451abde0f82b9f))
+- **teams:** Describe followed thread actions in context ([1822563](https://github.com/ChristopherVR/ooxml/commit/18225637dcaa8be25135013901ab31c8d6a3c30b))
+- **teams:** Publish activity shortcuts in the UI manifest ([384e69f](https://github.com/ChristopherVR/ooxml/commit/384e69f50f7d77cf24d0d6014d25bd60db02a3f1))
+- **teams:** Distinguish attachment-only drafts ([6d57b46](https://github.com/ChristopherVR/ooxml/commit/6d57b46d2b7cd71e290003ee59dba8a808e28cd0))
+- **teams:** Dismiss workspace search with Escape ([2749c7f](https://github.com/ChristopherVR/ooxml/commit/2749c7f0e6b98562f5ec20c08e62dff346104bad))
+- **pptx:** Register the Vanilla presenter session option ([cf251c1](https://github.com/ChristopherVR/ooxml/commit/cf251c1264ee7b03ff4f917382d7a1255ea70cf9))
+- **pptx:** Crop stretched slide background pictures ([005c26d](https://github.com/ChristopherVR/ooxml/commit/005c26d2fd4ba9b7128e89b8da587f7ab1671dff))
+- **docx:** Keep bookmark edges at one place in the order Word wrote them ([9e15847](https://github.com/ChristopherVR/ooxml/commit/9e1584739099a3d4272b816a5111214688b98c9a))
+- **print-layout:** Stop showing the Draft header and footer previews above the pages ([7787fa5](https://github.com/ChristopherVR/ooxml/commit/7787fa542ea3c3ec8ab03ee48603b153e14b0250))
+- **docx:** Print a right-to-left section's line numbers on the right ([ad6d50e](https://github.com/ChristopherVR/ooxml/commit/ad6d50ed58111204e5154ff9fd1d47bacc077ad1))
+- **docx:** Keep unplaced bookmark markers when other text is edited ([55a8f2b](https://github.com/ChristopherVR/ooxml/commit/55a8f2bcc449fe16f708ba19ac628d883f435dcd))
+- **docx:** Track edits in headers, footers and notes ([141367b](https://github.com/ChristopherVR/ooxml/commit/141367b2ba6ef70a6424d48bce33c458b58240c5))
+- **docx:** Track inserted and deleted breaks and note references ([c37481c](https://github.com/ChristopherVR/ooxml/commit/c37481c85f51936d733cc210ff8ce657b9afc5fd))
+- **docx:** Keep a reviewer's deletion when another deletion covers it ([411717d](https://github.com/ChristopherVR/ooxml/commit/411717da1d7bd95da8926d2529e52ef29cf31655))
+- **docx:** Spell the German Footnote Text style name ([#971](https://github.com/ChristopherVR/ooxml/issues/971)) ([1870370](https://github.com/ChristopherVR/ooxml/commit/1870370f72b7459e68b48e40f5acc56545117401))
+- **docx:** Keep fields whole in headers, footers and notes ([be641fd](https://github.com/ChristopherVR/ooxml/commit/be641fdb977018e68cc4f63bc8fbc1f2fe332e4a))
+- **docx:** Keep line and page breaks that clear floating objects through edits ([187a96b](https://github.com/ChristopherVR/ooxml/commit/187a96b68c2624ecc18299a0c81e8f57f455a99f))
+- **docx:** Give legacy East Asian fonts Word's line in the browser ([931f3b7](https://github.com/ChristopherVR/ooxml/commit/931f3b7dcd1d8dc7f64367bdda6426410dde4831))
+- **deps:** Keep prosemirror-view on 1.43 for the word editor ([#1009](https://github.com/ChristopherVR/ooxml/issues/1009)) ([2975d9f](https://github.com/ChristopherVR/ooxml/commit/2975d9f5b5df3bc70faab6df769c39c77e782050))
+- **docx:** Keep a bookmark around a note reference when notes renumber ([6e6f338](https://github.com/ChristopherVR/ooxml/commit/6e6f3380b60fab0d86e3aaed9fd9c1bf6c55ff6f))
+- **docx:** Track inserted and deleted breaks and note references ([9dc821b](https://github.com/ChristopherVR/ooxml/commit/9dc821bd38d2f3a4eb0becb5d869b64a48b07cef))
+- **docx:** Track inserted, deleted and dragged inline pictures ([c8dd20a](https://github.com/ChristopherVR/ooxml/commit/c8dd20a45931bf78d60df4e5d08fa5941b2ec5cb))
+- **docx:** Keep keyboard caret moves made right after focus ([9369fba](https://github.com/ChristopherVR/ooxml/commit/9369fba9b24c7a2eb0e4c201e811fa82992dc9a5))
+- **pptx:** Close code scanning file-system race and escape alerts ([0367cfa](https://github.com/ChristopherVR/ooxml/commit/0367cfa0b19a7b1fda3c3482ddcae350c959799f))
+- **docx:** Delete comments whose whole range a resolved change removes ([8979558](https://github.com/ChristopherVR/ooxml/commit/897955886c49bbef876137af596aa47f55f6c7f9))
+- **pptx:** Draw on-slide 3-d pies with the shared pie geometry ([384df8c](https://github.com/ChristopherVR/ooxml/commit/384df8c0441ef982154b36038dcb7b4e1670b201))
+- **docx:** Paint a behind-text header picture under the header text ([1b293c4](https://github.com/ChristopherVR/ooxml/commit/1b293c4607ac505af6eb5e7f1c3db0ad1fec2108))
+
+### Reverts
+
+- **docx:** Take out #986's story field guards ([599f3d1](https://github.com/ChristopherVR/ooxml/commit/599f3d173971941e66af1f7a1c2e2bd455b98b8b))
+
+### Testing
+
+- **teams:** Narrow the workspace shortcut keyboard event ([17a21a4](https://github.com/ChristopherVR/ooxml/commit/17a21a43b0618a7e994dad7e36c331884e09ad1c))
+- **docx:** Let the canvas measurer mock take the faces of a test ([#1022](https://github.com/ChristopherVR/ooxml/issues/1022)) ([6daaa3d](https://github.com/ChristopherVR/ooxml/commit/6daaa3d99961de0cffc0af26eaf9d305f1d3175a))
+- **docx:** Fix the sanitising and regex shapes code scanning flags ([70ed263](https://github.com/ChristopherVR/ooxml/commit/70ed2634a4e8000d4f344e14b695f04677e6d1f6))
+
+### Build & CI
+
+- **ci:** Lint the window message and regex shapes code scanning flags ([51d715e](https://github.com/ChristopherVR/ooxml/commit/51d715e6397a890f64c405c60782ea4ec93190f0))
+
+### Styling
+
+- **docx:** Format the earlier-deletion tracking test ([#964](https://github.com/ChristopherVR/ooxml/issues/964)) ([16fedb1](https://github.com/ChristopherVR/ooxml/commit/16fedb18796abef5cd3c2fcf8860986d5bacdfa0))
+- **docx:** Format the files merged in sweep w2 ([8312709](https://github.com/ChristopherVR/ooxml/commit/831270906fe0b2045892786b358ec10fd10c9e6d))
+- **docx:** Format the note numbering bookmark test ([#1063](https://github.com/ChristopherVR/ooxml/issues/1063)) ([6b8740f](https://github.com/ChristopherVR/ooxml/commit/6b8740ff1f913e24dfd4c3b0f34c809bfb080236))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group with 16 updates ([75abde9](https://github.com/ChristopherVR/ooxml/commit/75abde939b14d6b21d8dfeeaccef1dd6720eaa35))
+- **deps:** Bump prosemirror-view to 1.44.x ([e2c59cc](https://github.com/ChristopherVR/ooxml/commit/e2c59ccc6255a4486532a62e291b87214ccdb81c))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group with 6 updates ([eeca393](https://github.com/ChristopherVR/ooxml/commit/eeca39314794f966ef934f647fb07b54ebff6dc2))
+- **ui:** Regenerate custom-elements.json for composer focusShortcut ([b93dc17](https://github.com/ChristopherVR/ooxml/commit/b93dc1728b72432d47f4537f2120056e5218ad9f))
+
 ## [2.14.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.14.0) - 2026-12-08
 
 ### Features

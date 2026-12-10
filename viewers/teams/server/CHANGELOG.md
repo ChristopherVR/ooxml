@@ -6,6 +6,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.1.1](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-server@2.1.1) - 2026-12-10
+
+### Bug Fixes
+
+- **pptx:** Close code scanning file-system race and escape alerts ([0367cfa](https://github.com/ChristopherVR/ooxml/commit/0367cfa0b19a7b1fda3c3482ddcae350c959799f))
+
 ## [2.1.0](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-server@2.1.0) - 2026-12-05
 
 ### Documentation

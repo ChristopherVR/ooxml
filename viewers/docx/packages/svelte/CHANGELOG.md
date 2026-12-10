@@ -6,6 +6,20 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.5.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-svelte-viewer@2.5.0) - 2026-12-10
+
+### Features
+
+- **docx:** Atomic fields and a field-select event for hosts ([edfffef](https://github.com/ChristopherVR/ooxml/commit/edfffefc57004a652d42b77d45525ed1d2fc21c5))
+
+### Bug Fixes
+
+- **xlsx:** Preserve print titles with continuous page numbers ([465636b](https://github.com/ChristopherVR/ooxml/commit/465636b2418e0f7fc990246a214cd2111c768c7a))
+
+### Documentation
+
+- **docx:** Say which font files the pdf export embeds ([ca77ecf](https://github.com/ChristopherVR/ooxml/commit/ca77ecfd14ad21887f73ea8373e6b84ac9e4e8dd))
+
 ## [2.4.1](https://github.com/ChristopherVR/ooxml/releases/tag/docx-svelte-viewer@2.4.1) - 2026-12-06
 
 ### Bug Fixes
