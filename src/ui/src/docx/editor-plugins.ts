@@ -10,6 +10,8 @@ import {
 	contentControlPlugin,
 	editRestrictionPlugin,
 	fieldGuardPlugin,
+	fieldSelectPlugin,
+	type FieldSelection,
 	forcesTrackChanges,
 	formFieldGuardPlugin,
 	positionalTabInputPlugin,
@@ -61,6 +63,10 @@ export interface BodyPluginHost {
 	pictureUrl?(partName: string, contentType: string): string | undefined;
 	reviewAuthor(): string;
 	highlightEditableRegions?(): boolean;
+	/** Whether each field is one unit whose result cannot be edited. */
+	atomicFields?(): boolean;
+	/** The selection came onto another field. */
+	fieldSelect?(field: FieldSelection): void;
 	reviewDisplayMode(): ReviewDisplayMode;
 	/** Review > Show Markup (formatting and reviewers); everything when absent. */
 	reviewMarkup?(): ReviewMarkup;
@@ -91,7 +97,8 @@ export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 		...pastePlugins(host),
 		noteNumberingPlugin(),
 		sectionBreaksPlugin(),
-		fieldGuardPlugin(),
+		fieldGuardPlugin(() => host.atomicFields?.() ?? false),
+		...(host.fieldSelect ? [fieldSelectPlugin(host.fieldSelect)] : []),
 		tableStructureGuardPlugin(),
 		tableCellSelectionPlugin(),
 		contentControlPlugin(),

@@ -215,6 +215,18 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 		return this.core.collab.presence?.leave() ?? null;
 	}
 
+	/**
+	 * Makes each body field one unit, as a field whose result must not change: a click in it selects
+	 * the whole field, typing never edits its result, and Backspace or Delete removes it whole (the
+	 * first press beside it selects it). Default false. `field-select` reports the field either way.
+	 */
+	get atomicFields(): boolean {
+		return this.core.atomicFields;
+	}
+	set atomicFields(value: boolean) {
+		this.core.atomicFields = Boolean(value);
+	}
+
 	/** Shows the left rail of page thumbnails. Needs Print Layout; reflected to `show-thumbnails`. */
 	get showThumbnails(): boolean {
 		return this.core.viewOptions.showThumbnails;

@@ -1,5 +1,11 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin, TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
+import {
+	atomicFieldArrow,
+	atomicFieldDelete,
+	atomicFieldSelection,
+	atomicFieldText,
+} from './field-atomic';
 import { fieldClipboardSlice } from './field-clipboard';
 import { inlineNodeRun } from './run-adapter';
 import type { ExtraRunProperties } from './run-extra-mark';
@@ -48,14 +54,16 @@ export function fieldsBalanced(doc: ProseMirrorNode): boolean {
 /**
  * Keeps complex fields structurally intact: an edit that would delete only part of a field (its
  * begin, separator or end marker) is rejected, while editing the result text or deleting a whole
- * field is allowed. Documents that arrive unbalanced are left alone.
+ * field is allowed. Documents that arrive unbalanced are left alone. With `atomic` returning true,
+ * every field is one unit instead (`field-atomic.ts`): its result cannot be edited.
  */
-export function fieldGuardPlugin(): Plugin {
+export function fieldGuardPlugin(atomic: () => boolean = () => false): Plugin {
 	return new Plugin({
 		props: {
 			handleDOMEvents: {
 				cut: (view, event) => {
-					if (!view.editable || !event.clipboardData) return false;
+					// Atomic fields leave the cut to ProseMirror, which deletes the whole selection.
+					if (!view.editable || !event.clipboardData || atomic()) return false;
 					const tr = deleteFieldSelection(view.state);
 					if (!tr) return false;
 					const { dom, text } = view.serializeForClipboard(view.state.selection.content());
@@ -69,17 +77,27 @@ export function fieldGuardPlugin(): Plugin {
 			},
 			transformCopied: fieldClipboardSlice,
 			transformPasted: (slice, view) =>
-				simpleFieldPasteSlice(fieldClipboardSlice(slice), view?.state),
+				atomic()
+					? fieldClipboardSlice(slice)
+					: simpleFieldPasteSlice(fieldClipboardSlice(slice), view?.state),
 			handleTextInput: (view, from, to, text) => {
 				const transaction =
+					(atomic() ? atomicFieldText(view.state, from, to, text) : null) ??
 					replaceAroundMarkers(view.state, from, to, text) ??
 					replaceSimpleFieldResult(view.state, from, to, text);
 				if (transaction) view.dispatch(transaction);
 				return Boolean(transaction);
 			},
 			handleKeyDown: (view, event) => {
+				const plain = !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey;
+				if (atomic() && plain && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+					const transaction = atomicFieldArrow(view.state, event.key === 'ArrowLeft');
+					if (transaction) view.dispatch(transaction);
+					return Boolean(transaction);
+				}
 				if (event.key !== 'Backspace' && event.key !== 'Delete') return false;
 				const transaction =
+					(atomic() ? atomicFieldDelete(view.state, event.key === 'Backspace') : null) ??
 					deleteAroundMarkers(view.state, event.key === 'Backspace') ??
 					deleteSimpleFieldResult(view.state, event.key === 'Backspace');
 				if (transaction) view.dispatch(transaction);
@@ -99,11 +117,9 @@ export function fieldGuardPlugin(): Plugin {
 					const caret = enterEmptyFieldResult(state);
 					if (caret) return caret;
 				}
-				return null;
-			}
-			return transactions.some((transaction) => transaction.selectionSet)
-				? trimSelection(state)
-				: null;
+				if (!atomic()) return null;
+			} else if (!transactions.some((transaction) => transaction.selectionSet)) return null;
+			return atomic() ? atomicFieldSelection(state) : trimSelection(state);
 		},
 		filterTransaction(transaction, state) {
 			if (!transaction.docChanged) return true;

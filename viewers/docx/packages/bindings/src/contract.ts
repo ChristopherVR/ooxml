@@ -11,6 +11,7 @@ import {
 	type EditorLocaleInput,
 	type EditorTheme,
 	type EditorThemeMode,
+	type FieldSelection,
 	type FileCommandDetail,
 	type HostFontsOption,
 	type PageChangeDetail,
@@ -64,6 +65,11 @@ export interface EditorProps {
 	themeColors?: Partial<EditorTheme> | undefined;
 	/** Left rail of page thumbnails (needs Print Layout). Default false. */
 	showThumbnails?: boolean | undefined;
+	/**
+	 * Each body field is one unit whose result cannot be edited: a click selects the whole field,
+	 * Backspace or Delete removes it whole. Default false.
+	 */
+	atomicFields?: boolean | undefined;
 	/**
 	 * Read Aloud behaviour. `stopOnEdit` (default false) also stops playback when the document is
 	 * edited; replacing or reloading the document and unmounting always stop it.
@@ -149,6 +155,8 @@ export interface EditorEventOptions {
 	onRibbonAddIn?: ((detail: RibbonAddInCommandDetail) => void) | undefined;
 	/** Sharing started, stopped, reconnected or the people in the room changed. */
 	onCollaborationChange?: ((state: DocxCollaborationState) => void) | undefined;
+	/** The selection came onto another body field (a click in it, or a selection of it). */
+	onFieldSelect?: ((field: FieldSelection) => void) | undefined;
 }
 export interface EditorOptions extends EditorProps, EditorEventOptions {}
 
@@ -179,6 +187,7 @@ export const EDITOR_PROP_KEYS = [
 	'locale',
 	'theme',
 	'showThumbnails',
+	'atomicFields',
 	'readAloud',
 	'showToolbar',
 	'hiddenActions',
@@ -213,6 +222,7 @@ export const EDITOR_EVENT_NAMES = [
 	'ribbon-customize',
 	'office-ribbon-add-in',
 	'collaboration-change',
+	'field-select',
 ] as const satisfies readonly DocxEditorEventName[];
 export type EditorEventName = (typeof EDITOR_EVENT_NAMES)[number];
 
@@ -242,6 +252,7 @@ export const EDITOR_CONTRACT: BindingContract<
 		},
 		theme: { forward: 'always', fallback: 'auto' },
 		showThumbnails: { forward: 'always', fallback: false },
+		atomicFields: { forward: 'always', fallback: false },
 		readAloud: {
 			forward: 'changed',
 			fallback: null,
@@ -312,6 +323,7 @@ export const EDITOR_CONTRACT: BindingContract<
 		'ribbon-customize': { option: 'onRibbonCustomize' },
 		'office-ribbon-add-in': { option: 'onRibbonAddIn' },
 		'collaboration-change': { option: 'onCollaborationChange' },
+		'field-select': { option: 'onFieldSelect' },
 	},
 	handle: {
 		element: 'get',

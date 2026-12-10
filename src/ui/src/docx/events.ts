@@ -1,6 +1,6 @@
 import type { DocumentModel } from 'ooxml-core/docx';
 import type { RibbonAddInCommandDetail } from 'ooxml-core/ribbon';
-import type { StepBatch } from 'ooxml-core/docx/ui';
+import type { FieldSelection, StepBatch } from 'ooxml-core/docx/ui';
 import type { DocxCollaborationState } from './collaboration-types';
 import type { FileCommandDetail } from './file-commands';
 import type { PageChangeDetail } from './page-sync';
@@ -47,6 +47,11 @@ export interface DocxEditorEventMap {
 	'collaboration-change': CustomEvent<DocxCollaborationState>;
 	/** A command of a host tab (`ribbonAddIns`) was chosen. */
 	'office-ribbon-add-in': CustomEvent<RibbonAddInCommandDetail>;
+	/**
+	 * The selection came onto another body field: a click or a caret in it, or a selection within
+	 * it (the whole field when `atomicFields` is on). Names the field as the model holds it.
+	 */
+	'field-select': CustomEvent<FieldSelection>;
 }
 
 export type DocxEditorEventName = keyof DocxEditorEventMap;
@@ -69,6 +74,7 @@ export const DOCX_EDITOR_EVENTS = [
 	'collaboration-send',
 	'collaboration-change',
 	'office-ribbon-add-in',
+	'field-select',
 ] as const satisfies readonly DocxEditorEventName[];
 
 /** Typed listener for plain elements (such as the ribbon) that are not a `<docx-editor>`. */

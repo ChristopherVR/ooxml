@@ -478,6 +478,9 @@ export class EditorCore {
 	/** Review > Restrict Editing > Highlight the regions I can edit. */
 	highlightEditableRegions = true;
 
+	/** Each body field is one unit whose result cannot be edited (`atomicFields`). */
+	atomicFields = false;
+
 	/** Starts or stops Review > Restrict Editing; saving writes it to settings.xml. */
 	applyProtection(protection: DocumentModel['protection']): void {
 		const { protection: _previous, ...rest } = this.model;
