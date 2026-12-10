@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { loadDocx } from './index';
-import type { DocumentModel, Paragraph } from './model';
+import { equivalentBlocks } from './equivalent-blocks';
+import type { DocumentModel, Paragraph, TextRun } from './model';
 import { WORD_NS } from './xml';
 
 // A table of contents line as Word saves it: an empty run with properties before the separator.
@@ -49,5 +50,60 @@ describe('paragraphs that lost only empty runs', () => {
 		const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
 		expect(xml).toContain('Preface');
 		expect(xml).not.toContain('Introduction');
+	});
+});
+
+describe('equivalentBlocks', () => {
+	const paragraph = (runs: TextRun[]): Paragraph => ({ type: 'paragraph', id: 'p', runs });
+	const text: TextRun = { text: 'Introduction' };
+	const empty: TextRun = { text: '', noProof: true };
+
+	it('holds a source paragraph whose empty runs the edited one lost', () => {
+		expect(equivalentBlocks(paragraph([text]), paragraph([text, empty]))).toBe(true);
+	});
+
+	it('does not hold an empty run inserted in the edited paragraph', () => {
+		expect(equivalentBlocks(paragraph([text, empty]), paragraph([text]))).toBe(false);
+	});
+
+	it('does not hold an empty run whose formatting changed', () => {
+		const changed = { ...empty, bold: true };
+		expect(equivalentBlocks(paragraph([text, changed]), paragraph([text, empty]))).toBe(false);
+	});
+
+	const meaningful: [string, TextRun][] = [
+		[
+			'a formatting revision',
+			{ ...empty, formatRevision: { id: '1', kind: 'formatChange', author: 'A' } },
+		],
+		['an insertion', { ...empty, insertion: { id: '2', kind: 'insert', author: 'A' } }],
+		['an empty-result simple field', { text: '', field: { instr: ' PAGE ', simple: true } }],
+		['a simple field boundary', { text: '', fieldInstanceId: 'f1' }],
+		['field flags', { text: '', fieldFlags: { dirty: true } }],
+		['a bidi wrapper', { text: '', bidiControls: [{ kind: 'dir', direction: 'rtl' }] }],
+	];
+	it.each(meaningful)('does not drop an empty run holding %s', (_, run) => {
+		expect(equivalentBlocks(paragraph([text]), paragraph([text, run]))).toBe(false);
+	});
+});
+
+describe('a simple field with an empty result', () => {
+	const FIELD = '<w:p><w:r><w:t>Page </w:t></w:r><w:fldSimple w:instr=" PAGE "/></w:p>';
+
+	it('is rewritten when the edit deleted the field', async () => {
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${WORD_NS}"><w:body>${FIELD}<w:sectPr/></w:body></w:document>`,
+		);
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const paragraph = loaded.model.blocks[0] as Paragraph;
+		// The reader keeps an empty-result simple field as field markers, which are no empty runs.
+		expect(paragraph.runs.some((run) => run.fieldCode === ' PAGE ')).toBe(true);
+		const runs = paragraph.runs.filter((run) => !run.fieldChar && run.fieldCode === undefined);
+		const bytes = await loaded.save({ ...loaded.model, blocks: [{ ...paragraph, runs }] });
+		const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
+		expect(xml).toContain('Page ');
+		expect(xml).not.toContain('fldSimple');
 	});
 });

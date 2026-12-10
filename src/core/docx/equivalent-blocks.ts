@@ -1,14 +1,21 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
-// Blocks that differ only by empty runs. Word leaves runs with properties and no content
-// (`<w:r><w:rPr>…</w:rPr></w:r>`, for example around a table of contents' page numbers), and the
-// editor does not keep them: a paragraph read back from the editor has lost them without any edit.
-// Such a paragraph is the source paragraph, so the writer keeps its source XML (and the body splice
-// leaves it out) instead of rewriting it.
+// Blocks that differ only by the empty runs the editor leaves out. Word leaves runs with properties
+// and no content (`<w:r><w:rPr>…</w:rPr></w:r>`, for example around a table of contents' page
+// numbers), and the editor does not keep them: a paragraph read back from the editor has lost them
+// without any edit. Such a paragraph is the source paragraph, so the writer keeps its source XML
+// (and the body splice leaves it out) instead of rewriting it.
+//
+// The comparison is one way: only the source side loses its empty runs. An empty run the edited
+// model holds (one inserted, or one whose formatting changed) still makes the blocks differ.
 import { deepEqual } from './deep-equal';
 import { positionText } from './inline-marker-positions';
 import type { TextRun } from './model';
 
-/** A run that shows nothing and marks nothing: no text, object, field part, comment or control. */
+/**
+ * A run that shows nothing and carries nothing but formatting: no text or object, and none of the
+ * structure or history a run can hold (field, comment, control, link, symbol, bidi wrapper or
+ * tracked change, including a formatting revision).
+ */
 function isEmptyRun(run: TextRun): boolean {
 	return (
 		positionText(run) === '' &&
@@ -16,11 +23,17 @@ function isEmptyRun(run: TextRun): boolean {
 		!run.contentControl &&
 		!run.outerContentControls &&
 		!run.link &&
+		!run.field &&
+		!run.fieldInstanceId &&
+		!run.fieldFlags &&
 		!run.formField &&
 		!run.symbol &&
 		!run.symbols &&
 		!run.positionalTab &&
-		!run.revision
+		!run.bidiControls?.length &&
+		!run.revision &&
+		!run.insertion &&
+		!run.formatRevision
 	);
 }
 
@@ -36,7 +49,10 @@ function withoutEmptyRuns(value: unknown): unknown {
 	return Object.fromEntries(entries);
 }
 
-/** Whether two blocks (or paragraphs) are the same once empty runs are left out. */
-export function equivalentBlocks(a: unknown, b: unknown): boolean {
-	return deepEqual(a, b) || deepEqual(withoutEmptyRuns(a), withoutEmptyRuns(b));
+/**
+ * Whether the edited block (or paragraph) `next` is the source block `source`, or the source with
+ * only its empty runs left out, as the editor gives it back.
+ */
+export function equivalentBlocks(next: unknown, source: unknown): boolean {
+	return deepEqual(next, source) || deepEqual(next, withoutEmptyRuns(source));
 }
