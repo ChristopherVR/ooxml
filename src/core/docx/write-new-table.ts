@@ -5,6 +5,7 @@ import { buildNewTableProperties, newTableGridWidths, tableColumnCount } from '.
 import { buildCellProperties, buildRowProperties } from './table-cell-write';
 import { twips as twipsOf } from './units';
 import { patchTableWritten } from './write-table-extra-properties';
+import { wrapNewBlockControls } from './write-block-placement';
 import { placeTableControl } from './write-table-controls';
 import type { ParagraphWriter } from './write-table-structure';
 import { makeW, type XmlDocument, type XmlElement } from './xml';
@@ -43,12 +44,15 @@ export function createTable(
 					: cell,
 			);
 			if (tcPr) tc.appendChild(tcPr);
-			for (const block of cellSourceBlocks(cell))
-				tc.appendChild(
-					block.type === 'paragraph'
-						? writeParagraph(doc, block, makeW(doc, 'p'), undefined)
-						: createTable(doc, block, Math.max(1, gridWidth), writeParagraph),
-				);
+			const blocks = cellSourceBlocks(cell);
+			const nodes = blocks.map((block) =>
+				block.type === 'paragraph'
+					? writeParagraph(doc, block, makeW(doc, 'p'), undefined)
+					: createTable(doc, block, Math.max(1, gridWidth), writeParagraph),
+			);
+			for (const written of nodes) tc.appendChild(written);
+			// Block controls around paragraphs or tables of the cell, as the body's are wrapped.
+			wrapNewBlockControls(doc, blocks, nodes);
 			if (!cell.paragraphs.length) tc.appendChild(makeW(doc, 'p'));
 			tr.appendChild(tc);
 			placeTableControl(doc, tc, cell.contentControl, undefined);
