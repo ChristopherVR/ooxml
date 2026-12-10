@@ -67,6 +67,7 @@ describe('typed event contract', () => {
 			'collaboration-change': true,
 			'office-ribbon-add-in': true,
 			'field-select': true,
+			'selection-change': true,
 		};
 		expect([...DOCX_EDITOR_EVENTS].sort()).toEqual(Object.keys(complete).sort());
 	});

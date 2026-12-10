@@ -19,6 +19,7 @@ import type {
 	DocxEditorElement,
 	EditorTheme,
 	EditorThemeMode,
+	DocxSelectionRange,
 	FieldSelection,
 	FileCommandDetail,
 	HostFontsOption,
@@ -91,6 +92,7 @@ export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy 
 	@Output() ribbonAddIn = new EventEmitter<RibbonAddInCommandDetail>();
 	@Output() collaborationChange = new EventEmitter<DocxCollaborationState>();
 	@Output() fieldSelect = new EventEmitter<FieldSelection>();
+	@Output() selectionChange = new EventEmitter<DocxSelectionRange | null>();
 	private host = inject<ElementRef<HTMLElement>>(ElementRef);
 	private binding?: EditorBinding;
 	static {

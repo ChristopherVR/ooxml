@@ -11,6 +11,7 @@ import {
 	type EditorLocaleInput,
 	type EditorTheme,
 	type EditorThemeMode,
+	type DocxSelectionRange,
 	type FieldSelection,
 	type FileCommandDetail,
 	type HostFontsOption,
@@ -163,6 +164,8 @@ export interface EditorEventOptions {
 	onCollaborationChange?: ((state: DocxCollaborationState) => void) | undefined;
 	/** The selection came onto another body field (a click in it, or a selection of it). */
 	onFieldSelect?: ((field: FieldSelection) => void) | undefined;
+	/** The body selection moved, in the positions the automation tools take; null outside body paragraphs. */
+	onSelectionChange?: ((range: DocxSelectionRange | null) => void) | undefined;
 }
 export interface EditorOptions extends EditorProps, EditorEventOptions {}
 
@@ -230,6 +233,7 @@ export const EDITOR_EVENT_NAMES = [
 	'office-ribbon-add-in',
 	'collaboration-change',
 	'field-select',
+	'selection-change',
 ] as const satisfies readonly DocxEditorEventName[];
 export type EditorEventName = (typeof EDITOR_EVENT_NAMES)[number];
 
@@ -332,6 +336,7 @@ export const EDITOR_CONTRACT: BindingContract<
 		'office-ribbon-add-in': { option: 'onRibbonAddIn' },
 		'collaboration-change': { option: 'onCollaborationChange' },
 		'field-select': { option: 'onFieldSelect' },
+		'selection-change': { option: 'onSelectionChange' },
 	},
 	handle: {
 		element: 'get',
