@@ -56,6 +56,118 @@ function setup(count = 1, shaded?: () => ShadedRange[]) {
 	return { bridge, paper, pages, view };
 }
 describe('ProseMirror print input bridge', () => {
+	it('draws one block box over a table and the lines around it, not one per cell', () => {
+		vi.useFakeTimers();
+		const paper = document.createElement('div'),
+			pages = document.createElement('div');
+		document.body.append(paper, pages);
+		// In one column: Start, a 2x2 table indented past the column's left edge, then End.
+		const ids = ['start', 'a1', 'b1', 'a2', 'b2', 'end'];
+		const line = (id: string) =>
+			`<div class="dve-print-line" data-block-id="${id}" data-source-start="0" data-source-end="2"><span data-source-start="0" data-source-end="2">${id.slice(0, 2)}</span></div>`;
+		pages.innerHTML = `<div class="dve-print-page"><div class="dve-print-column">${line('start')}<div class="dve-print-table">${ids
+			.slice(1, 5)
+			.map((id) => `<div class="dve-print-cell">${line(id)}</div>`)
+			.join('')}</div>${line('end')}</div></div>`;
+		// Start and End span the column, 100 to 400; the cells are 90 to 240 and 240 to 390.
+		const rects: Record<string, DOMRect> = {
+			start: new DOMRect(100, 20, 300, 20),
+			a1: new DOMRect(90, 40, 150, 20),
+			b1: new DOMRect(240, 40, 150, 20),
+			a2: new DOMRect(90, 60, 150, 20),
+			b2: new DOMRect(240, 60, 150, 20),
+			end: new DOMRect(100, 80, 300, 20),
+		};
+		for (const element of pages.querySelectorAll<HTMLElement>('.dve-print-line')) {
+			const rect = rects[element.dataset.blockId!]!;
+			vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(rect);
+			vi.spyOn(element.querySelector('span')!, 'getBoundingClientRect').mockReturnValue(
+				new DOMRect(rect.left + 5, rect.top, 20, rect.height),
+			);
+		}
+		const view = new EditorView(paper, {
+			state: EditorState.create({
+				doc: schema.node(
+					'doc',
+					null,
+					ids.map((id) => schema.node('paragraph', { id }, schema.text(id.slice(0, 2)))),
+				),
+			}),
+		});
+		vi.spyOn(view, 'hasFocus').mockReturnValue(false);
+		const bridge = createPrintEditingBridge(
+			pages,
+			paper,
+			() => view,
+			() => null,
+			undefined,
+			undefined,
+			() => [{ from: 0, to: view.state.doc.content.size, className: 'block', box: 'block' }],
+		);
+		bridge.setActive(true);
+		vi.advanceTimersByTime(20);
+		const boxes = [...pages.querySelectorAll<HTMLElement>('.block')].map((box) => [
+			box.style.left,
+			box.style.top,
+			box.style.width,
+			box.style.height,
+		]);
+		expect(boxes).toEqual([['90px', '20px', '310px', '80px']]);
+		bridge.destroy();
+		view.destroy();
+	});
+	it('draws one shaded box per line, or one block box over the lines', () => {
+		vi.useFakeTimers();
+		const paper = document.createElement('div'),
+			pages = document.createElement('div');
+		document.body.append(paper, pages);
+		// "Two words here" on two lines: two fragments on the first, one on the second.
+		pages.innerHTML = `<div class="dve-print-page"><div class="dve-print-line" data-block-id="p" data-source-start="0" data-source-end="9"><span data-source-start="0" data-source-end="4">Two </span><span data-source-start="4" data-source-end="9">words</span></div><div class="dve-print-line" data-block-id="p" data-source-start="9" data-source-end="14"><span data-source-start="9" data-source-end="14"> here</span></div></div>`;
+		const [first, second] = pages.querySelectorAll<HTMLElement>('.dve-print-line');
+		const [two, words, here] = pages.querySelectorAll<HTMLElement>('span');
+		vi.spyOn(first!, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 20, 300, 20));
+		vi.spyOn(second!, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 40, 300, 20));
+		vi.spyOn(two!, 'getBoundingClientRect').mockReturnValue(new DOMRect(110, 20, 40, 20));
+		vi.spyOn(words!, 'getBoundingClientRect').mockReturnValue(new DOMRect(150, 22, 50, 16));
+		vi.spyOn(here!, 'getBoundingClientRect').mockReturnValue(new DOMRect(110, 40, 50, 20));
+		const view = new EditorView(paper, {
+			state: EditorState.create({
+				doc: schema.node('doc', null, [
+					schema.node('paragraph', { id: 'p' }, schema.text('Two words here')),
+				]),
+			}),
+		});
+		vi.spyOn(view, 'hasFocus').mockReturnValue(false);
+		let ranges: ShadedRange[] = [{ from: 1, to: 15, className: 'inline' }];
+		const bridge = createPrintEditingBridge(
+			pages,
+			paper,
+			() => view,
+			() => null,
+			undefined,
+			undefined,
+			() => ranges,
+		);
+		bridge.setActive(true);
+		vi.advanceTimersByTime(20);
+		const boxes = (name: string) =>
+			[...pages.querySelectorAll<HTMLElement>(`.${name}`)].map((box) => [
+				box.style.left,
+				box.style.top,
+				box.style.width,
+				box.style.height,
+			]);
+		expect(boxes('inline')).toEqual([
+			['110px', '20px', '90px', '20px'],
+			['110px', '40px', '50px', '20px'],
+		]);
+		ranges = [{ from: 1, to: 15, className: 'block', box: 'block' }];
+		bridge.refresh();
+		vi.advanceTimersByTime(20);
+		expect(boxes('block')).toEqual([['100px', '20px', '300px', '40px']]);
+		bridge.destroy();
+		view.destroy();
+	});
 	it('shades the ranges it is given on every draw, under the selection, without the focus', () => {
 		let ranges: ShadedRange[] = [{ from: 2, to: 4, className: 'dve-print-editable-control' }];
 		const { bridge, pages, view } = setup(1, () => ranges);

@@ -264,8 +264,9 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 
 	/**
 	 * Classes for a host's targets, for display only: in Print Layout, the text of each target (as
-	 * `reveal()` names it: a field, a content control, a paragraph) is covered by boxes carrying
-	 * the class `className`, also exposed as a CSS part, so the page can style them with
+	 * `reveal()` names it: a field, a content control, a paragraph) is covered by one box per line,
+	 * or with `box: 'block'` by one box over all its lines, edge to edge of the text area. The boxes
+	 * carry the class `className`, also exposed as a CSS part, so the page can style them with
 	 * `docx-editor::part(<className>)`. Follows the edits; a target the document no longer holds is
 	 * skipped. Never printed, exported or saved. Default none.
 	 */

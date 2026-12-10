@@ -82,7 +82,8 @@ describe('decorationRanges', () => {
 		const decorations: DocxDecoration[] = [
 			{ target: { fieldInstanceId: 'p0:f0' }, className: 'to-check' },
 			{ target: { contentControlTag: 'City' }, className: ' place ' },
-			{ target: { paragraphId: 'p1' }, className: 'row' },
+			{ target: { paragraphId: 'p1' }, className: 'row', box: 'block' },
+			{ target: { paragraphId: 'p2' }, className: 'line', box: 'inline' },
 			{ target: { contentControlTag: 'Country' }, className: 'gone' },
 			{ target: { contentControlId: '7' }, className: '' },
 			{ target: {} as DocxRevealTarget, className: 'malformed' },
@@ -92,7 +93,8 @@ describe('decorationRanges', () => {
 		expect(decorationRanges(doc, decorations)).toEqual([
 			{ from: 4, to: 7, className: 'to-check' },
 			{ from: 23, to: 27, className: 'place' },
-			{ from: 9, to: 21, className: 'row' },
+			{ from: 9, to: 21, className: 'row', box: 'block' },
+			{ from: 23, to: 27, className: 'line' },
 		]);
 	});
 });

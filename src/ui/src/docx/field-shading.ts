@@ -8,6 +8,8 @@ export interface ShadedRange {
 	to: number;
 	className: string;
 	part?: string;
+	/** `block`: one box over the range's lines, edge to edge of their text area. */
+	box?: 'block';
 }
 
 /**
