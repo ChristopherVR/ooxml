@@ -7,7 +7,13 @@
 import { defineOptionsDialog } from 'ooxml-ui/controls';
 import { notify } from './ui.js';
 import { DEFAULT_THEME, onTheme, setThemePreferences, themePreferences } from './themes.js';
-import { fontDownloads, normalizeFontServer, setFontDownloads } from './font-downloads.js';
+import {
+	fontDownloads,
+	hasUnsavedFontDownloads,
+	normalizeFontServer,
+	persistFontDownloads,
+	setFontDownloads,
+} from './font-downloads.js';
 import { displayLanguage, resetSettings, settings, updateSettings } from './settings.js';
 import { currentProfile } from './profile-state.js';
 import { assistantEnabled, isManaged } from './ai/policy.js';
@@ -49,6 +55,7 @@ function renderSlots() {
 			break;
 		case 'fonts':
 			dialog.append(fontsPane('pane-fonts'));
+			renderFontSaveStatus();
 			break;
 		case 'privacy': {
 			const element = privacyPane('pane-privacy', {
@@ -76,6 +83,20 @@ function onPaneChange(event) {
 	if (target.name === 'fonts' || target.name === 'font-server') applyFontChoice();
 }
 
+function renderFontSaveStatus() {
+	const notice = dialog.querySelector('[data-font-save-status]');
+	const retry = dialog.querySelector('[data-font-save-retry]');
+	if (!notice || !retry) return;
+	const pending = hasUnsavedFontDownloads();
+	const message = pending
+		? 'Could not save the font setting. Your choice applies in this tab, but may reset when you reload.'
+		: '';
+	if (notice.textContent !== message) notice.textContent = message;
+	if (!pending && retry === document.activeElement)
+		dialog.querySelector('input[name=fonts]:checked')?.focus();
+	retry.hidden = !pending;
+}
+
 function applyFontChoice() {
 	const mode = dialog.querySelector('input[name=fonts]:checked')?.value;
 	const field = dialog.querySelector('input[name=font-server]');
@@ -85,6 +106,7 @@ function applyFontChoice() {
 	if (error) error.textContent = '';
 	if (!custom) {
 		setFontDownloads({ mode });
+		renderFontSaveStatus();
 		return;
 	}
 	const message = fontServerError(field?.value ?? '');
@@ -95,6 +117,7 @@ function applyFontChoice() {
 		return;
 	}
 	setFontDownloads({ mode, server: normalizeFontServer(field.value) });
+	renderFontSaveStatus();
 }
 
 function onPaneClick(event) {
@@ -105,6 +128,10 @@ function onPaneClick(event) {
 		dialog.shadowRoot?.querySelector('nav [aria-selected="true"]')?.focus();
 	}
 	if (button.hasAttribute('data-persist')) void requestStoragePersistence(button);
+	if (button.hasAttribute('data-font-save-retry')) {
+		persistFontDownloads();
+		renderFontSaveStatus();
+	}
 	if (button.hasAttribute('data-assistant')) {
 		dialog.open = false;
 		void import('./ai/settings.js').then(({ openPreferences }) => openPreferences()).catch(notify);

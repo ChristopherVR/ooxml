@@ -45,6 +45,19 @@ try {
 
 export const fontDownloads = () => ({ ...preferences });
 
+let fontSavePending = false;
+export const hasUnsavedFontDownloads = () => fontSavePending;
+
+/** Retry saving the active choice without changing it or notifying editor listeners. */
+export function persistFontDownloads() {
+	try {
+		localStorage.setItem(key, JSON.stringify(preferences));
+		fontSavePending = false;
+	} catch {
+		fontSavePending = true;
+	}
+}
+
 /**
  * Save a choice. A custom server that is not a valid URL turns downloads off rather than
  * silently falling back to Google.
@@ -54,9 +67,7 @@ export function setFontDownloads(next) {
 	// Switching away from a custom server keeps its address for the next time it is chosen.
 	const server = normalizeFontServer(next?.server ?? preferences.server);
 	preferences = { mode: mode === 'custom' && !server ? 'off' : mode, server };
-	try {
-		localStorage.setItem(key, JSON.stringify(preferences));
-	} catch {}
+	persistFontDownloads();
 	for (const listener of listeners) listener(fontDownloads());
 	return fontDownloads();
 }
@@ -85,7 +96,7 @@ export function onFontDownloads(listener) {
 
 // Another tab of the suite changed the choice.
 globalThis.addEventListener?.('storage', (event) => {
-	if (event.key !== key) return;
+	if (event.key !== key || fontSavePending) return;
 	preferences = read(event.newValue);
 	for (const listener of listeners) listener(fontDownloads());
 });

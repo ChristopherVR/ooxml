@@ -266,8 +266,11 @@
 	margin: 4px 0 0;
 	color: var(--danger);
 }
-.settings-error:empty {
+.settings-error:empty:not([data-font-save-status]) {
 	display: none;
+}
+.settings-error[data-font-save-status]:empty {
+	margin: 0;
 }
 .settings-apps {
 	display: grid;

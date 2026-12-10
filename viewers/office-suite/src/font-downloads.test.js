@@ -5,7 +5,9 @@ import {
 	fontDownloads,
 	editorGoogleFonts,
 	googleFontsOption,
+	hasUnsavedFontDownloads,
 	normalizeFontServer,
+	persistFontDownloads,
 	setFontDownloads,
 } from './font-downloads.js';
 
@@ -66,4 +68,38 @@ test('Word, Excel and Visio get the Google choice explicitly, since unset means 
 	assert.deepEqual(editorGoogleFonts({ mode: 'custom', server: 'https://f.example/css2' }), {
 		baseUrl: 'https://f.example/css2',
 	});
+});
+
+test('a blocked save keeps local fonts off and can save the same choice on retry', () => {
+	const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+	const previous = fontDownloads();
+	let blocked = true;
+	let saved;
+	Object.defineProperty(globalThis, 'localStorage', {
+		configurable: true,
+		value: {
+			setItem(key, value) {
+				assert.equal(key, 'ooxml-suite-fonts');
+				if (blocked) throw new DOMException('storage blocked', 'QuotaExceededError');
+				saved = JSON.parse(value);
+			},
+		},
+	});
+	try {
+		setFontDownloads({ mode: 'off' });
+		assert.equal(hasUnsavedFontDownloads(), true);
+		assert.equal(editorGoogleFonts(), false);
+		assert.equal(saved, undefined);
+		persistFontDownloads();
+		assert.equal(hasUnsavedFontDownloads(), true);
+		blocked = false;
+		persistFontDownloads();
+		assert.equal(hasUnsavedFontDownloads(), false);
+		assert.deepEqual(saved, fontDownloads());
+		assert.equal(editorGoogleFonts(), false);
+	} finally {
+		setFontDownloads(previous);
+		if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
+		else delete globalThis.localStorage;
+	}
 });
