@@ -1,6 +1,16 @@
 import type { CallContext } from '../context';
 import type { CellError } from '../../model';
-import { chargeWork, ERR, fail, isError, Matrix, RefValue, type Value } from '../values';
+import { parseNumberText } from '../text-number';
+import {
+	chargeArrayCells,
+	chargeWork,
+	ERR,
+	fail,
+	isError,
+	Matrix,
+	RefValue,
+	type Value,
+} from '../values';
 import { collectNumbers, num, numeric, optNum, spec } from './helpers';
 import type { FunctionSpec } from './types';
 import { BOND_FUNCTIONS } from './bonds';
@@ -77,19 +87,57 @@ function xnpvFlows(ctx: CallContext, valuesArg: Value, datesArg: Value) {
 	return validateDatedFlows(values, serials);
 }
 
-/** Excel reads explicit arrays in order without skipping text or logical entries. */
+function xirrRange(ctx: CallContext, arg: Value | undefined) {
+	if (arg instanceof Matrix) return arg;
+	if (arg instanceof RefValue && arg.areas.length === 1) {
+		const area = arg.first!;
+		const { start, end } = area.range;
+		// Keep the existing sparse path for large ranges; it does not allocate every blank.
+		if ((end.row - start.row + 1) * (end.col - start.col + 1) <= 100_000) return ctx.toMatrix(arg);
+	}
+	return undefined;
+}
+
+function readXirrRange(matrix: Matrix, reference: boolean): number[] {
+	const result: number[] = [];
+	for (let row = 0; row < matrix.rows; row++) {
+		for (let col = 0; col < matrix.cols; col++) {
+			const value = matrix.get(row, col);
+			if (isError(value)) fail(value);
+			if (typeof value === 'number') result.push(value);
+			else if (reference && value === null) result.push(0);
+			else if (reference && typeof value === 'string') {
+				const number = parseNumberText(value);
+				if (number === undefined) fail(ERR.VALUE);
+				result.push(number);
+			} else fail(ERR.VALUE);
+		}
+	}
+	return result;
+}
+
+/** Read both schedules with their original positions intact. */
 function xirrFlows(ctx: CallContext, args: Value[]): { values: number[]; dates: number[] } {
 	const [valuesArg, datesArg] = args;
-	if (!(valuesArg instanceof Matrix) || !(datesArg instanceof Matrix)) return datedFlows(ctx, args);
-	const count = valuesArg.rows * valuesArg.cols;
-	if (count === 0 || count !== datesArg.rows * datesArg.cols) fail(ERR.NUM);
+	const valuesRange = xirrRange(ctx, valuesArg);
+	const datesRange = xirrRange(ctx, datesArg);
+	if (!valuesRange || !datesRange) return datedFlows(ctx, args);
+	// Interior blanks preserve pairing. A leading blank also affects Excel's root
+	// search; keep the existing path until that solver behavior is implemented.
+	if (
+		(valuesArg instanceof RefValue && valuesRange.get(0, 0) === null) ||
+		(datesArg instanceof RefValue && datesRange.get(0, 0) === null)
+	)
+		return datedFlows(ctx, args);
+	const count = valuesRange.rows * valuesRange.cols;
+	if (count === 0 || count !== datesRange.rows * datesRange.cols) fail(ERR.NUM);
 	chargeWork(count * 2);
-	const values = readNumericSchedule(ctx, valuesArg);
-	if (isError(values)) fail(values);
-	if (!values) fail(ERR.VALUE);
-	const serials = readNumericSchedule(ctx, datesArg);
-	if (isError(serials)) fail(serials);
-	if (!serials) fail(ERR.VALUE);
+	chargeArrayCells(count * 2);
+	// Desktop Excel checks the date range's errors before those of the cash range.
+	const twoReferences = valuesArg instanceof RefValue && datesArg instanceof RefValue;
+	const checkedDates = twoReferences ? readXirrRange(datesRange, true) : undefined;
+	const values = readXirrRange(valuesRange, valuesArg instanceof RefValue);
+	const serials = checkedDates ?? readXirrRange(datesRange, datesArg instanceof RefValue);
 	const dates = serials.map(Math.floor);
 	const first = dates[0] as number;
 	if (dates.some((date, i) => date < 0 || (values[i] !== 0 && date < first))) fail(ERR.NUM);

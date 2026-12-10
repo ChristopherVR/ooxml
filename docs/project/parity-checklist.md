@@ -803,8 +803,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** XIRR checks explicit array sizes and retains invalid-entry errors instead of silently
       dropping values or dates. Excel 16 cases cover numeric and nonnumeric entries, earlier
       dates attached to zero cash flows, invalid starting guesses, and save and reopen.
-- [ ] **P2** XIRR range inputs need position-preserving blank handling and native error precedence.
-      Some solver convergence boundaries still differ from Excel.
+- [x] **P2** XIRR preserves interior blanks in bounded, single-area ranges and retains the
+      observed errors in paired cash-flow and date schedules. Excel 16 controls cover two
+      references and mixed reference/array inputs, plus save and reopen.
+- [ ] **P2** XIRR solver behavior still differs for leading zero or blank entries and some starting
+      guesses. Large and multi-area references retain the earlier calculation path.
 
 - [x] **P1** Text compares as Excel's does. The comparison operators, criteria (COUNTIF and the
       other IF and IFS functions), XMATCH, XLOOKUP, UNIQUE, SORT and SWITCH compare
