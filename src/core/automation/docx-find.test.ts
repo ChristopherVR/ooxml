@@ -126,9 +126,11 @@ describe('bounding a regular expression', () => {
 			expect((await findDocxText(input, pattern, { regex: true })).matches[0]?.text).toBe(text);
 		// The worst pattern accepted, an unbounded quantifier beside ten bounded choices that fails at
 		// every start, stays quadratic in the 10,000 characters searched; the `;` after them is not.
+		// It takes a fraction of a second here and about two on a loaded CI runner; a pattern that
+		// backtracks exponentially would take minutes, so the bound only has to separate the two.
 		const started = performance.now();
 		const worst = await findDocxText(input, '\\w{1,10}\\w+;', { regex: true });
-		expect(performance.now() - started).toBeLessThan(2000);
+		expect(performance.now() - started).toBeLessThan(10_000);
 		expect(worst).toMatchObject({ total: 0, clipped: 1 });
 		expect((await findDocxText(input, 'a;')).total).toBe(1);
 	});
