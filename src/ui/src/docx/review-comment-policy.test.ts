@@ -77,4 +77,25 @@ describe('customization.comments on the ribbon', () => {
 		editor.customization = {};
 		expect(deleteButton(editor).disabled).toBe(false);
 	});
+
+	it('resolve own or none: the editor refuses a resolve event the policy forbids', () => {
+		const pane = (editor: DocxEditorElement) =>
+			editor.shadowRoot!.querySelector<HTMLElement>('.dve-comments-panel')!;
+		const resolve = (editor: DocxEditorElement, threadId: string) =>
+			pane(editor).dispatchEvent(new CustomEvent('thread-resolve', { detail: { threadId } }));
+		const resolved = (editor: DocxEditorElement) =>
+			(editor.documentModel!.comments ?? []).filter((c) => c.resolved).map((c) => c.id);
+
+		const own = mount({ comments: { resolve: 'own' } });
+		resolve(own, 'b1');
+		expect(resolved(own)).toEqual([]);
+		resolve(own, 'a1');
+		expect(resolved(own)).toEqual(['a1']);
+		document.body.replaceChildren();
+
+		const none = mount({ comments: { resolve: 'none' } });
+		resolve(none, 'a1');
+		resolve(none, 'b1');
+		expect(resolved(none)).toEqual([]);
+	});
 });
