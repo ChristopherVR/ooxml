@@ -106,6 +106,13 @@ export function evaluateVisioFormula(
 				return formulaFailure('arity', `Invalid ${name} argument count`);
 		};
 		const arg = (index: number) => evaluate(node.args[index]!, depth + 1);
+		if (name === 'TYPE') {
+			arity(0);
+			const value = limits.objectType?.();
+			if (value === undefined)
+				return formulaFailure('unsupported', 'TYPE requires proven local shape context');
+			return { value, unit: 'scalar' };
+		}
 		if (name === 'IS1D') {
 			arity(0);
 			const result = limits.oneDimensional?.();

@@ -8,6 +8,13 @@ the edited drawing, and checks that the distance and a dependent user cell updat
 without replacing their formulas. Unit-bearing arguments remain unsupported.
 See [Visio MAGNITUDE](https://learn.microsoft.com/en-us/office/client-developer/visio/magnitude-function).
 
+## ShapeSheet object type in local edits
+
+Visio 16 reports `72` for both an ordinary rectangle and an ordinary line.
+Resizing those shapes or moving a line endpoint updates dependent `TYPE()`
+cells without rewriting their formulas. Other sheet kinds, including page sheets,
+are not evaluated by this path. See [Visio TYPE](https://learn.microsoft.com/en-us/office/client-developer/visio/type-function).
+
 ## ShapeSheet dimensionality in local edits
 
 [IS1D](https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/2ade9be3-8b1b-44ff-ab56-b807960a9e8e)

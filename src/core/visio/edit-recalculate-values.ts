@@ -25,9 +25,8 @@ const isUnsupportedFormula = (error: unknown): boolean =>
 // Exact error cache spellings specified by MS-VSDX Cell_Type.
 const savedCellErrors = new Set(['#DIM!', '#DIV/0!', '#VALUE!', '#REF!', '#NUM!', '#N/A']);
 
-// MS-VSDX Is1D: the presence of any 1D transform cell matters, not its value.
-// Use the indexed direct cells only after proving this is an ordinary local leaf sheet.
-function localOneDimensional(cells: ReadonlyMap<string, IndexedCell>, item: IndexedCell) {
+/** Prove the indexed cell belongs to an ordinary local top-level shape. */
+function ordinaryLocalShape(cells: ReadonlyMap<string, IndexedCell>, item: IndexedCell) {
 	if (!item.shapeId || item.unsafe) return undefined;
 	const node = cells.get(key({ ...item, cell: 'Width' }))?.node?.parentNode;
 	if (!node || node.nodeType !== 1) return undefined;
@@ -47,6 +46,13 @@ function localOneDimensional(cells: ReadonlyMap<string, IndexedCell>, item: Inde
 		child(shape, 'Shapes')
 	)
 		return undefined;
+	return shape;
+}
+
+// MS-VSDX Is1D checks the presence of 1D transform cells, not their values.
+function localOneDimensional(cells: ReadonlyMap<string, IndexedCell>, item: IndexedCell) {
+	const shape = ordinaryLocalShape(cells, item);
+	if (!shape) return undefined;
 	return ['BeginX', 'BeginY', 'EndX', 'EndY'].some(
 		(cell) => cells.get(key({ ...item, cell }))?.node?.parentNode === shape,
 	);
@@ -175,6 +181,7 @@ export function createVisioCellEvaluator(
 					{
 						...options.pageContext?.get(item.pageId),
 						oneDimensional: () => localOneDimensional(cells, item),
+						objectType: () => (ordinaryLocalShape(cells, item) ? 72 : undefined),
 						...(options.textOf
 							? {
 									textOf: (ref) => options.textOf!(item.pageId, ref.shapeId ?? item.shapeId),
