@@ -62,7 +62,6 @@ export function compareHeadersAndFooters(
 		headers: {},
 		footers: {},
 	};
-	const canUseEmpty = before.length === 1 && after.length === 1;
 	let occupied: Set<string> | undefined;
 	const nextIndices = new Map<StoryKind, number>();
 	const nextStoryName = (kind: StoryKind) => {
@@ -203,9 +202,11 @@ export function compareHeadersAndFooters(
 					((insertableStory(inheritedB) && carriableStory(a, context)) || linkPair(a, inheritedB))
 						? inheritedB
 						: undefined;
-				const blankAllowed = canUseEmpty && enabled;
-				const compareFromEmpty = Boolean(blankAllowed && !a && b);
-				if (!b && a?.partName && ((blankAllowed && carriableStory(a, context)) || linkedB)) {
+				// A story that nothing showed before (no earlier section's either) is compared with an
+				// empty one, and so is a story that nothing shows after.
+				const compareFromEmpty = Boolean(enabled && !a && !inheritedA && b);
+				const compareToEmpty = Boolean(enabled && !inheritedB && a && carriableStory(a, context));
+				if (!b && a?.partName && (compareToEmpty || linkedB)) {
 					const partName = nextStoryName(kind);
 					if (partName) {
 						const hyperlink = linkedB && linkPair(a, linkedB);

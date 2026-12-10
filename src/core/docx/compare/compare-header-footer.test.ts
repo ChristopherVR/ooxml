@@ -334,17 +334,11 @@ it('does not materialize disabled page variants that cannot be paired', async ()
 	expect(result.model.sections![0]!.headers?.even).toBeUndefined();
 });
 
-it('does not synthesize a paired story if a multi-section slot has no inherited source', async () => {
+it('compares a later section story with an empty one when no section shows one after', async () => {
 	const original = await packageWithStories([], [['header', 'default', 2, 'Independent header']]);
 	const revised = await packageWithStories([], []);
-	const result = await compareDocuments(original, revised, COMPARE_OPTIONS);
-	expect(result.notCompared).toContain('headersAndFooters');
-	expect(result.model.sections?.[1]?.headers?.default).toBeUndefined();
-	const zip = await JSZip.loadAsync(result.bytes);
-	expect(Object.keys(zip.files).filter((name) => /^word\/header[^/]+\.xml$/u.test(name))).toEqual(
-		[],
-	);
-	expect(listRevisions(result.model)).toEqual([]);
+	await expectHeadersResolve(original, revised);
+	await expectHeadersResolve(revised, original);
 });
 
 it('tracks linked plain header and footer overrides without changing unrelated or downstream links', async () => {
