@@ -1,5 +1,6 @@
 import type { CallContext } from '../context';
-import { ERR, fail, type Value } from '../values';
+import type { CellError } from '../../model';
+import { ERR, fail, isError, Matrix, RefValue, type Value } from '../values';
 import { collectNumbers, num, numeric, optNum, spec } from './helpers';
 import type { FunctionSpec } from './types';
 import { BOND_FUNCTIONS } from './bonds';
@@ -17,12 +18,63 @@ const npv = (rate: number, values: number[]): number =>
 	values.reduce((acc, v, i) => acc + v / Math.pow(1 + rate, i + 1), 0);
 
 function datedFlows(ctx: CallContext, args: Value[]): { values: number[]; dates: number[] } {
-	const values = collectNumbers(ctx, [args[0] ?? null]);
-	const dates = collectNumbers(ctx, [args[1] ?? null]).map(Math.floor);
+	return validateDatedFlows(
+		collectNumbers(ctx, [args[0] ?? null]),
+		collectNumbers(ctx, [args[1] ?? null]),
+	);
+}
+
+function validateDatedFlows(values: number[], serials: number[]) {
+	const dates = serials.map(Math.floor);
 	if (values.length !== dates.length || values.length === 0) fail(ERR.NUM);
 	const first = dates[0] as number;
 	if (dates.some((d) => d < first)) fail(ERR.NUM);
 	return { values, dates };
+}
+
+type XnpvSchedule = number[] | CellError | undefined;
+
+// Each input stops at its first invalid cell. In particular, a blank occupies a position
+// in the schedule, unlike the blanks skipped by the usual sparse aggregate traversal.
+function readXnpvSchedule(ctx: CallContext, input: Value): XnpvSchedule {
+	const numbers: number[] = [];
+	if (input instanceof RefValue) {
+		for (const {
+			sheet,
+			range: { start, end },
+		} of input.areas) {
+			for (let row = start.row; row <= end.row; row++) {
+				for (let col = start.col; col <= end.col; col++) {
+					const cell = ctx.readCell(sheet, row, col);
+					if (typeof cell !== 'number') return isError(cell) ? cell : undefined;
+					numbers.push(cell);
+				}
+			}
+		}
+	} else if (input instanceof Matrix) {
+		for (let row = 0; row < input.rows; row++) {
+			for (let col = 0; col < input.cols; col++) {
+				const cell = input.get(row, col);
+				if (typeof cell !== 'number') return isError(cell) ? cell : undefined;
+				numbers.push(cell);
+			}
+		}
+	} else if (typeof input === 'number') {
+		numbers.push(input);
+	} else {
+		return isError(input) ? input : undefined;
+	}
+	return numbers;
+}
+
+function xnpvFlows(ctx: CallContext, valuesArg: Value, datesArg: Value) {
+	const values = readXnpvSchedule(ctx, valuesArg);
+	const serials = readXnpvSchedule(ctx, datesArg);
+	// Excel preserves an explicit error found before any invalid cell in either input.
+	if (isError(values)) fail(values);
+	if (isError(serials)) fail(serials);
+	if (!values || !serials) fail(ERR.NUM);
+	return validateDatedFlows(values, serials);
 }
 
 const xnpv = (rate: number, values: number[], dates: number[]): number =>
@@ -152,7 +204,7 @@ export const FINANCIAL_FUNCTIONS: FunctionSpec[] = [
 		3,
 		3,
 		(args, ctx) => {
-			const { values, dates } = datedFlows(ctx, args.slice(1));
+			const { values, dates } = xnpvFlows(ctx, args[1] ?? null, args[2] ?? null);
 			return xnpv(num(args[0]), values, dates);
 		},
 		['value', 'any'],
