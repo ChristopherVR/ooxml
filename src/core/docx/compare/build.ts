@@ -12,7 +12,7 @@ export type StreamOp =
 	| { kind: 'insert'; b: Token };
 
 /** The direct formatting of a run, as compared; text, revisions and identities are not part of it. */
-function formatSignature(run: TextRun): string {
+export function formatSignature(run: TextRun): string {
 	return JSON.stringify(DIRECT_RUN_PROPERTY_KEYS.map((key) => run[key] ?? null));
 }
 
@@ -134,7 +134,9 @@ export class StoryBuilder {
 		}
 		if (op.a.kind === 'mark') {
 			const paragraph = this.context.importParagraph(op.a.paragraph);
-			return this.close({ ...paragraph, id: this.context.blockId() }, 'delete');
+			const id = this.context.blockId();
+			this.context.deletedParagraphs.set(id, op.a.paragraph);
+			return this.close({ ...paragraph, id }, 'delete');
 		}
 		for (const piece of this.pieces(op.a)) {
 			if (!this.imported.has(piece.run))

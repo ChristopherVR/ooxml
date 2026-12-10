@@ -24,6 +24,8 @@ export interface CompareContext {
 	revision(kind: ChangeKind, previousPropertiesXml?: string): Revision;
 	/** A new block id, for content carried over from the original. */
 	blockId(): string;
+	/** The original paragraph behind each result paragraph whose mark the result shows deleted. */
+	deletedParagraphs: Map<string, Paragraph>;
 	paragraphFormat(before: Paragraph, after: Paragraph): Revision | undefined;
 	omitted: Set<UncomparedDocumentPart>;
 	/** Number of unchanged drawing anchors whose inner stories were compared. */
@@ -118,6 +120,7 @@ export function createContext(options: ContextOptions): CompareContext {
 			return prior ? revisionFor('paragraphChange', prior) : undefined;
 		},
 		blockId: () => `compare-block-${++blocks}`,
+		deletedParagraphs: new Map(),
 		importRun(source) {
 			if (source.image) {
 				warn('Pictures and drawings deleted from the original are not shown in the comparison.');

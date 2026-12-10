@@ -485,13 +485,14 @@ it('reports moves compared only when every moved paragraph is recorded as a move
 		expect(bodyText(reloaded.model)).toEqual(expected);
 	}
 
-	// The same text moved with new formatting is not a Word move: it stays a delete and insert.
+	// The same text moved with new formatting is a Word move with a formatting change.
 	const bold = await docx(
 		p('First.', 'Second.', 'Third.') +
 			'<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Relocated passage here.</w:t></w:r></w:p>' +
 			p('Last.'),
 	);
-	const unrecorded = await compareDocuments(original, bold, OPTIONS);
-	expect(listRevisions(unrecorded.model).some((entry) => entry.move)).toBe(false);
-	expect(unrecorded.notCompared).toContain('moves');
+	const reformatted = await compareDocuments(original, bold, OPTIONS);
+	const kinds = listRevisions(reformatted.model).map((entry) => entry.kind);
+	expect(kinds).toEqual(expect.arrayContaining(['moveFrom', 'moveTo', 'formatChange']));
+	expect(reformatted.notCompared).not.toContain('moves');
 });
