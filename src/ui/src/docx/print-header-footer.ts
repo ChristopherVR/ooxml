@@ -134,7 +134,10 @@ export function createPageDecorator(
 				if (float.behindText) picture.classList.add('dve-print-float-behind');
 				picture.style.left = `${float.xPx}px`;
 				picture.style.top = `${float.yPx}px`;
-				sheet.append(picture);
+				// A behind-text picture shares the header's stack level (z-index 0 against auto), so
+				// tree order decides: placed before its story, the story's text paints over it (#1087).
+				if (float.behindText) element.before(picture);
+				else sheet.append(picture);
 			}
 			if (story.kind === 'header') {
 				const mark = watermarkElement(story.content, page, reviewDisplayMode, pictureUrl);
