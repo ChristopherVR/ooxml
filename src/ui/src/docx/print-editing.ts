@@ -28,6 +28,8 @@ export function createPrintEditingBridge(
 	resolveHit: (target: Element, clientX: number) => { blockId: string; offset: number } | null,
 	scrollContainer: HTMLElement = pages.parentElement ?? pages,
 	ensureBlock?: (id: string, offset: number) => void,
+	/** Ranges to shade on the pages for as long as they are returned (editable content controls). */
+	shadedRanges?: () => readonly { from: number; to: number }[],
 ): PrintEditingBridge {
 	let active = false;
 	let destroyed = false;
@@ -98,14 +100,23 @@ export function createPrintEditingBridge(
 			if (line) caret = caretRect(line, offset);
 		}
 		if (!empty) selectionRects.push(...rangeRects(from, to));
+		const shadedRects = (shadedRanges?.() ?? []).flatMap((range) =>
+			rangeRects(range.from, range.to),
+		);
 		const showCaret = Boolean(
 			caret && view.hasFocus() && !(view.state.selection instanceof NodeSelection),
 		);
-		if (selectionRects.length === 0 && !showCaret) return;
+		if (selectionRects.length === 0 && shadedRects.length === 0 && !showCaret) return;
 		// Measure the pages container once before batching all overlay writes to avoid read/write layout thrashing.
 		const parent = pages.getBoundingClientRect();
 		const scale = pages.offsetWidth ? parent.width / pages.offsetWidth : 1;
 		const batch = document.createDocumentFragment();
+		// Before the selection, which paints over the shading.
+		for (const rect of shadedRects) {
+			const box = createBox(rect, parent, scale);
+			box.className = 'dve-print-editable-control';
+			batch.append(box);
+		}
 		for (const rect of selectionRects) {
 			batch.append(createBox(rect, parent, scale, false));
 		}

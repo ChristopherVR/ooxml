@@ -35,6 +35,7 @@ export const WordEditor = defineVueBinding({
 		theme: String as PropType<EditorThemeMode>,
 		showThumbnails: Boolean,
 		atomicFields: Boolean,
+		highlightEditableControls: Boolean,
 		readAloud: Object as PropType<ReadAloudOptions | null>,
 		showToolbar: { type: Boolean, default: true },
 		hiddenActions: Array as PropType<readonly RibbonActionInput[]>,

@@ -62,6 +62,7 @@ export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy 
 	@Input() theme: EditorThemeMode = 'auto';
 	@Input() showThumbnails = false;
 	@Input() atomicFields = false;
+	@Input() highlightEditableControls = false;
 	@Input() readAloud?: ReadAloudOptions | null;
 	@Input() showToolbar = true;
 	@Input() hiddenActions: readonly RibbonActionInput[] = [];

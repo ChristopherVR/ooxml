@@ -18,6 +18,7 @@ import { createSearchPanel } from './search-panel';
 import { closeStoryWhenFindBlurs, editorSearchStories } from './search-story-host';
 import { createPrintLayoutController } from './print-layout-view';
 import { createPrintEditingBridge } from './print-editing';
+import { editableControlShading } from './editable-control-shading';
 import { attachPrintNoteEditing } from './print-note-editing';
 import { attachPrintFloatSelection } from './print-float-selection';
 import { attachPrintStoryEditing } from './print-story-editing';
@@ -363,6 +364,7 @@ function attachPrintEditing(core: EditorCore): void {
 		shell.printLayout.resolveClick,
 		shell.canvas,
 		(id, offset) => shell.printLayout?.ensureBlock(id, offset),
+		editableControlShading(core),
 	);
 	shell.printEditing.setActive(core.pages.viewMode === 'print');
 	const { printLayout } = shell;

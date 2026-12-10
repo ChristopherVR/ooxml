@@ -481,6 +481,9 @@ export class EditorCore {
 	/** Each body field is one unit whose result cannot be edited (`atomicFields`). */
 	atomicFields = false;
 
+	/** Print Layout shades the controls the reader can type in (`highlightEditableControls`). */
+	highlightEditableControls = false;
+
 	/** Starts or stops Review > Restrict Editing; saving writes it to settings.xml. */
 	applyProtection(protection: DocumentModel['protection']): void {
 		const { protection: _previous, ...rest } = this.model;

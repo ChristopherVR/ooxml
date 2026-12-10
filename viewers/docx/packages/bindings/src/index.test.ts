@@ -148,6 +148,15 @@ describe('customisation, page and save bindings', () => {
 		expect(binding.element.atomicFields).toBe(false);
 		binding.destroy();
 	});
+	it('forwards highlightEditableControls, false when omitted', () => {
+		const host = document.createElement('div');
+		document.body.append(host);
+		const binding = mountEditor(host, { highlightEditableControls: true });
+		expect(binding.element.highlightEditableControls).toBe(true);
+		binding.update({});
+		expect(binding.element.highlightEditableControls).toBe(false);
+		binding.destroy();
+	});
 	it('forwards de, es and zh-CN locales and their region variants', () => {
 		const host = document.createElement('div');
 		document.body.append(host);
