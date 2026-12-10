@@ -58,7 +58,8 @@ describe('customization.forceTrackChanges', () => {
 		expect(resolveWordCustomization({ forceTrackChanges: {} }).forceTrackChanges).toBe(true);
 		expect(resolveWordCustomization({ forceTrackChanges: true }).restoreTrackingOnSave).toBe(false);
 		expect(
-			resolveWordCustomization({ forceTrackChanges: { restoreOnSave: true } }).restoreTrackingOnSave,
+			resolveWordCustomization({ forceTrackChanges: { restoreOnSave: true } })
+				.restoreTrackingOnSave,
 		).toBe(true);
 	});
 
@@ -128,6 +129,24 @@ describe('customization.forceTrackChanges', () => {
 			expect(editor.documentModel!.trackChanges).toBe(true);
 			editor.remove();
 		}
+	});
+
+	it('saves the settings of the document shown, not of one opened before it', async () => {
+		const editor = document.createElement('docx-editor') as DocxEditorElement;
+		editor.reviewAuthor = 'Ann';
+		editor.customization = { forceTrackChanges: { restoreOnSave: true } };
+		document.body.append(editor);
+		await editor.load(await untrackedFile());
+		// A document set through the property after the file, saved with tracking on.
+		editor.documentModel = { ...(await untracked()), trackChanges: true, trackFormatting: true };
+		type(editor, 'New ');
+		expect(await saved(editor, 'word/settings.xml')).toContain('<w:trackRevisions');
+		// And a new blank document, whose settings leave tracking off.
+		editor.documentModel = null;
+		type(editor, 'Blank ');
+		expect(await saved(editor, 'word/settings.xml')).not.toContain('<w:trackRevisions');
+		expect(authors(editor)).toEqual(['Ann']);
+		editor.remove();
 	});
 
 	it('turns Track Changes on when the customisation starts forcing it', async () => {

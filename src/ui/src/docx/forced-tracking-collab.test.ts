@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { createDocument, listRevisions, saveDocx, type DocumentModel } from 'ooxml-core/docx';
+import {
+	createDocument,
+	listRevisions,
+	loadDocx,
+	saveDocx,
+	type DocumentModel,
+} from 'ooxml-core/docx';
 import {
 	createCollabSession,
 	createMemoryHub,
@@ -35,7 +41,7 @@ function mount(author: string, forced: boolean): DocxEditorElement {
 	return editor;
 }
 /** Two peers in one room whose document has Track Changes and formatting tracking off. */
-function room(): [DocxEditorElement, DocxEditorElement] {
+function room(annOpened: Partial<DocumentModel> = {}): [DocxEditorElement, DocxEditorElement] {
 	const hub = createMemoryHub({});
 	const join = (name: string) => {
 		const session = createCollabSession({
@@ -55,7 +61,7 @@ function room(): [DocxEditorElement, DocxEditorElement] {
 	model.trackFormatting = false;
 	const ann = mount('Ann', false);
 	const ben = mount('Ben', false);
-	ann.documentModel = structuredClone(model);
+	ann.documentModel = { ...structuredClone(model), ...annOpened };
 	ben.documentModel = structuredClone(model);
 	// Ben opens the room; Ann joins it, the room's settings as Ben's document has them.
 	ben.startYjsCollaboration(peers[1], { documentId: 'source', initializeIfEmpty: true });
@@ -110,6 +116,19 @@ describe('customization.forceTrackChanges in a collaboration room', () => {
 			expect.arrayContaining(['insert', 'formatChange']),
 		);
 		expect(trackButton(ann).getAttribute('aria-pressed')).toBe('true');
+	});
+});
+
+describe('customization.forceTrackChanges.restoreOnSave in a collaboration room', () => {
+	it('saves the room’s settings, not those of the document opened before joining', async () => {
+		// Ann had opened a copy saved with tracking on; the room has it off.
+		const [ann] = room({ trackChanges: true, trackFormatting: true });
+		ann.customization = { forceTrackChanges: { restoreOnSave: true } };
+		typeAt(viewOf(ann), 'New ');
+		const saved = await ann.saveBytes();
+		const reopened = (await loadDocx(saved)).model;
+		expect(reopened.trackChanges).toBeFalsy();
+		expect(kinds(reopened, 'Ann')).toEqual(['insert']);
 	});
 });
 
