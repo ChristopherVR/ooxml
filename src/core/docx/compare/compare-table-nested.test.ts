@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import type { DocumentModel, Table } from '../model';
+import { cellSourceBlocks } from '../cell-blocks';
+import type { Block, DocumentModel, Table } from '../model';
 import { loadDocx } from '../parse';
 import { acceptAllRevisions, listRevisions, rejectAllRevisions } from '../revision-commands';
 import { COMPARE_OPTIONS, docx, p, texts } from '../test-support/compare-docs';
@@ -108,5 +109,53 @@ describe('compareDocuments nested tables', () => {
 		expect(xml.match(/<w:tcPrChange\b/g)).toHaveLength(2);
 		expect(listRevisions(result.model).map((entry) => entry.kind)).toEqual(['tableChange']);
 		expect(result.summary.formatChanges).toBe(1);
+	});
+
+	/** Each table of a body with the tables nested in its cells, as text, depth first. */
+	const allTables = (model: DocumentModel): string[] => {
+		const out: string[] = [];
+		const visit = (blocks: readonly Block[], depth: number) => {
+			for (const block of blocks)
+				if (block.type === 'table') {
+					out.push(`${depth}:${texts([block]).join('|')}`);
+					for (const row of block.rows)
+						for (const item of row) visit(cellSourceBlocks(item), depth + 1);
+				}
+		};
+		visit(model.blocks, 0);
+		return out;
+	};
+	const plain =
+		p('Before the table.') +
+		table([cell(run('Outer cell') + '<w:p/>') + cell(run('Right cell'))]) +
+		p('After the table.');
+	const twoRows = (first: string) =>
+		p('Before the table.') +
+		table([first, cell(run('Second row')) + cell(run('Kept'))]) +
+		p('After the table.');
+
+	it.each([
+		['gains a nested table', plain, outer(inner())],
+		['loses a nested table', outer(inner()), plain],
+		[
+			'deletes a row holding a nested table',
+			twoRows(cell(run('Outer cell') + inner() + '<w:p/>') + cell(run('Right cell'))),
+			p('Before the table.') +
+				table([cell(run('Second row')) + cell(run('Kept'))]) +
+				p('After the table.'),
+		],
+	])('shows a cell that %s inserted or deleted whole', async (_name, before, after) => {
+		const original = await docx(before);
+		const changed = await docx(after);
+		const result = await compareDocuments(original, changed, COMPARE_OPTIONS);
+		expect(result.notCompared).toEqual([]);
+		expect(result.warnings).toEqual([]);
+		expect(listRevisions(result.model).length).toBeGreaterThan(0);
+		expect(allTables(await resolved(result.bytes, 'accept'))).toEqual(
+			allTables((await loadDocx(changed)).model),
+		);
+		expect(allTables(await resolved(result.bytes, 'reject'))).toEqual(
+			allTables((await loadDocx(original)).model),
+		);
 	});
 });

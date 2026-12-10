@@ -1,5 +1,6 @@
 import type { Block, Paragraph, Table } from '../model';
-import type { TableRowProperties } from '../table-model';
+import { cellSourceBlocks } from '../cell-blocks';
+import type { TableCell, TableRowProperties } from '../table-model';
 import type { CompareContext } from './context';
 import { compareStory, wholeStory } from './story';
 import {
@@ -32,11 +33,14 @@ function paragraphsOf(blocks: Block[]): Paragraph[] {
 	return blocks.filter((block): block is Paragraph => block.type === 'paragraph');
 }
 
+/** An original row shown deleted, the tables nested in its cells shown deleted too. */
 function deletedRow(row: Row, context: CompareContext): Row {
-	return row.map((cell) => ({
-		...context.importCell(cell),
-		paragraphs: paragraphsOf(wholeStory(cell.paragraphs, 'delete', context)),
-	}));
+	return row.map((cell) => {
+		const blocks = wholeStory(cellSourceBlocks(cell), 'delete', context);
+		const result: TableCell = { ...context.importCell(cell), paragraphs: paragraphsOf(blocks) };
+		if (blocks.some((block) => block.type === 'table')) result.sourceBlocks = blocks;
+		return result;
+	});
 }
 function insertedRow(row: Row, context: CompareContext): Row {
 	return row.map((cell) => ({

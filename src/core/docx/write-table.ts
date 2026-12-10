@@ -4,9 +4,9 @@ import {
 	patchTableFloating,
 	patchTableWritten,
 } from './write-table-extra-properties';
-import { writeTablePropertyRevisions, writeTrackedTable } from './write-property-revisions';
+import { writeNestedTables } from './write-nested-tables';
 import { expectDefined } from './expect-defined';
-import type { Block, Paragraph, Table, TableCell } from './model';
+import type { Paragraph, Table, TableCell } from './model';
 import {
 	patchCellBorders,
 	patchCellShading,
@@ -81,48 +81,6 @@ function assertNoDescriptorEdits(table: Table, base: Table | undefined, layoutEd
 		}
 }
 
-/** Patch edited paragraphs of tables nested in a cell back into their untouched source XML. */
-function writeNestedTables(
-	doc: XmlDocument,
-	tc: XmlElement,
-	cell: TableCell,
-	base: TableCell | undefined,
-	writeParagraph: ParagraphWriter,
-): void {
-	const tables = (blocks: Block[] | undefined) =>
-		(blocks ?? []).filter((block): block is Table => block.type === 'table');
-	const next = tables(cell.sourceBlocks);
-	const before = tables(base?.sourceBlocks);
-	const nodes = children(tc, 'tbl');
-	if (!base && !nodes.length && next.length) {
-		const written = children(tc, 'p');
-		const paragraphs = new Map(
-			cell.paragraphs.map((paragraph, index) => [paragraph.id, written[index]]),
-		);
-		let before: XmlElement | null = null;
-		for (const block of [...cell.sourceBlocks!].reverse()) {
-			if (block.type === 'paragraph') before = paragraphs.get(block.id) ?? before;
-			else {
-				const table = writeTable(doc, block, makeW(doc, 'tbl'), undefined, writeParagraph, true);
-				writeTablePropertyRevisions(doc, block, table, undefined, undefined);
-				tc.insertBefore(table, before);
-				before = table;
-			}
-		}
-		// Word requires a paragraph after a table that ends a cell.
-		if (cell.sourceBlocks!.at(-1)?.type === 'table') tc.appendChild(makeW(doc, 'p'));
-		return;
-	}
-	next.forEach((table, index) => {
-		const node = nodes[index];
-		const base = before[index];
-		if (node && base)
-			writeTrackedTable(doc, table, node, base, (resolved) =>
-				writeTable(doc, resolved, node, base, writeParagraph, true),
-			);
-	});
-}
-
 export function writeTable(
 	doc: XmlDocument,
 	table: Table,
@@ -155,7 +113,7 @@ export function writeTable(
 	) {
 		assertNoDescriptorEdits(table, base, true);
 		return writeRestructuredTable(doc, table, node, base, writeParagraph, (d, tc, cell, before) =>
-			writeNestedTables(d, tc, cell, before, writeParagraph),
+			writeNestedTables(d, tc, cell, before, writeParagraph, writeTable),
 		);
 	}
 	assertNoDescriptorEdits(table, base);
@@ -292,7 +250,7 @@ export function writeTable(
 			});
 			// A block control around a cell's paragraphs follows the model as in the body.
 			placeCellParagraphs(doc, tc, flatParagraphs, cell.paragraphs, nextParagraphs);
-			writeNestedTables(doc, tc, cell, source?.model, writeParagraph);
+			writeNestedTables(doc, tc, cell, source?.model, writeParagraph, writeTable);
 			return tc;
 		});
 		replaceSlots(tr, oldCells, nextCells);

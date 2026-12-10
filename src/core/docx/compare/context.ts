@@ -203,8 +203,6 @@ export function createContext(options: ContextOptions): CompareContext {
 		},
 		importCell(source) {
 			const cell: TableCell = { ...source, paragraphs: [] };
-			if (cell.nestedTables?.length || cell.sourceBlocks)
-				warn('Tables nested in deleted table rows are not shown in the comparison.');
 			delete cell.nestedTables;
 			delete cell.sourceBlocks;
 			delete cell.contentControl;

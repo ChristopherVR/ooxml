@@ -25,19 +25,21 @@ function compareCellBlocks(a: TableCell, b: TableCell, context: CompareContext) 
 	const before = cellSourceBlocks(a);
 	const after = cellSourceBlocks(b);
 	const revisedTables = tablesOf(after);
-	if (tablesOf(before).length !== revisedTables.length) return undefined;
 	const summary = { ...context.summary };
 	const matched = context.textBoxesMatched;
 	const boxes = context.compareTextBoxes
 		? compareStoryTextBoxes(before, after, context, compareStory)
 		: { original: before, revised: after };
 	const blocks = compareStory(boxes.original, boxes.revised, context, context.compareTextBoxes);
-	const tables = tablesOf(blocks);
-	if (
-		tables.length === revisedTables.length &&
-		tables.every((table, index) => table.id === revisedTables[index]!.id)
-	)
-		return blocks;
+	const revisedIds = new Set(revisedTables.map((table) => table.id));
+	// Each nested table is the revised one compared in place, or one shown inserted or deleted whole.
+	const whole = (table: Table) =>
+		table.rows.length > 0 &&
+		table.rows.every((_, index) => {
+			const kind = table.rowProperties?.[index]?.revision?.kind;
+			return kind === 'insert' || kind === 'delete';
+		});
+	if (tablesOf(blocks).every((table) => revisedIds.has(table.id) || whole(table))) return blocks;
 	Object.assign(context.summary, summary);
 	context.textBoxesMatched = matched;
 	return undefined;
@@ -79,7 +81,7 @@ export function keptRow(a: Row, b: Row, context: CompareContext): Row {
 			...(formatRevision && { formatRevision }),
 			...(blocks && {
 				paragraphs: blocks.filter((block): block is Paragraph => block.type === 'paragraph'),
-				...(cell.sourceBlocks && { sourceBlocks: blocks }),
+				...(blocks.some((block) => block.type === 'table') && { sourceBlocks: blocks }),
 			}),
 		};
 	});

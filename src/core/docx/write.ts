@@ -8,7 +8,6 @@ import type {
 	Table,
 } from './model';
 import { cloneSourceElement, copySourceBlock, type BlockCopies } from './block-copies';
-import { cellSourceBlocks } from './cell-blocks';
 import { flatBlocks } from './parse-content-control';
 import {
 	placeBlocksById,
@@ -21,72 +20,19 @@ import { commentContinuations } from './comment-spans';
 import { outsideCommentAnchors } from './comment-anchors-write';
 import { annotationIdAllocator, newMoveRangeIds, type CommentSpans } from './write-ranges';
 import { writeTable as writeTableContent } from './write-table';
+import { createTable } from './write-new-table';
 import { writeTablePropertyRevisions, writeTrackedTable } from './write-property-revisions';
-import { placeTableControl } from './write-table-controls';
-import { buildNewTableProperties, newTableGridWidths, tableColumnCount } from './table-defaults';
-import { twips as twipsOf, twipsToPixels } from './units';
+import { twipsToPixels } from './units';
 import { deepEqual } from './deep-equal';
 import { parseSectionPaper } from './sections';
-import { buildCellProperties, buildRowProperties } from './table-cell-write';
-import { patchTableWritten } from './write-table-extra-properties';
 import { orderSectionProperties } from './element-order';
 import { applySectionEdits } from './write-sections';
 import { setAttribute, writeParagraphImpl } from './write-paragraph';
-import type { ParagraphWriter } from './write-table-structure';
 import type { DocPrIdAllocator } from './docpr-ids';
 import { RelationshipAllocator, type NewRelationship } from './relationship-allocator';
 import { bookmarkIds } from './write-bookmark-anchors';
 
 const twips = (pixels: number): string => String(Math.round(pixels * 15));
-function createTable(
-	doc: XmlDocument,
-	table: Extract<Block, { type: 'table' }>,
-	contentWidthTwips: number,
-	writeParagraph: ParagraphWriter,
-): XmlElement {
-	const node = makeW(doc, 'tbl');
-	const { tblPr, tblGrid } = buildNewTableProperties(doc, table, contentWidthTwips);
-	node.appendChild(tblPr);
-	node.appendChild(tblGrid);
-	patchTableWritten(doc, node, table);
-	const columns = tableColumnCount(table);
-	const grid = newTableGridWidths(table, contentWidthTwips);
-	table.rows.forEach((row, rowIndex) => {
-		const tr = makeW(doc, 'tr');
-		const spanned = row.reduce((sum, cell) => sum + (cell.gridSpan ?? 1), 0);
-		const trPr = buildRowProperties(doc, table.rowProperties?.[rowIndex], columns - spanned);
-		if (trPr) tr.appendChild(trPr);
-		let start = 0;
-		for (const cell of row) {
-			const tc = makeW(doc, 'tc');
-			// Word sizes an AutoFit table without cell widths from its content, ignoring the grid:
-			// give each new cell its grid width as its preferred width, as Word's Insert Table does.
-			const span = cell.gridSpan ?? 1;
-			const gridWidth = grid.slice(start, start + span).reduce((sum, width) => sum + width, 0);
-			start += span;
-			const tcPr = buildCellProperties(
-				doc,
-				cell.widthTwips === undefined && cell.widthPercent === undefined && gridWidth > 0
-					? { ...cell, widthTwips: twipsOf(gridWidth) }
-					: cell,
-			);
-			if (tcPr) tc.appendChild(tcPr);
-			for (const block of cellSourceBlocks(cell))
-				tc.appendChild(
-					block.type === 'paragraph'
-						? writeParagraph(doc, block, makeW(doc, 'p'), undefined)
-						: createTable(doc, block, Math.max(1, gridWidth), writeParagraph),
-				);
-			if (!cell.paragraphs.length) tc.appendChild(makeW(doc, 'p'));
-			tr.appendChild(tc);
-			placeTableControl(doc, tc, cell.contentControl, undefined);
-		}
-		node.appendChild(tr);
-		placeTableControl(doc, tr, table.rowProperties?.[rowIndex]?.contentControl, undefined);
-	});
-	return node;
-}
-
 /** A new table with the property change recorded in the editor that it may carry. */
 function newTable(doc: XmlDocument, table: Table, created: XmlElement): XmlElement {
 	writeTablePropertyRevisions(doc, table, created, undefined, undefined);
