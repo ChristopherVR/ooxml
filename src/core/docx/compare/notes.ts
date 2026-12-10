@@ -305,8 +305,18 @@ export function prepareNoteComparison(
 		new Map((revised[NOTE_KEYS[kind]] ?? []).map((note) => [note.id, note]));
 	const originals = { footnote: old('footnote'), endnote: old('endnote') };
 	const revisions = { footnote: updated('footnote'), endnote: updated('endnote') };
+	// A reference without a note is compared as one to an empty note, which is how Word repairs it.
+	for (const [notes, refs, side] of [
+		[originals, beforeReferences, 'a'],
+		[revisions, afterReferences, 'b'],
+	] as const)
+		for (const ref of refs)
+			if (!notes[ref.kind].has(ref.id))
+				notes[ref.kind].set(ref.id, {
+					id: ref.id,
+					blocks: [{ type: 'paragraph', id: `compare-${side}-${ref.kind}-${ref.id}`, runs: [] }],
+				});
 	const stories = new Map<string, NoteStory>();
-	let partial = false;
 	const pair = (a: Ref, b: Ref, plainOnly = false): void => {
 		const originalKey = referenceKey(a);
 		const revisedKey = referenceKey(b);
@@ -358,13 +368,11 @@ export function prepareNoteComparison(
 				id,
 				kind: ref.kind,
 			});
-		else partial = true;
 	}
 	for (const ref of afterReferences) {
 		const key = referenceKey(ref);
 		const note = revisions[ref.kind].get(ref.id);
-		if (!note) partial = true;
-		else if (!stories.has(key))
+		if (note && !stories.has(key))
 			stories.set(key, { original: undefined, revised: note, id: ref.id, kind: ref.kind });
 	}
 	const normalized = refIds.size
@@ -377,7 +385,7 @@ export function prepareNoteComparison(
 				}),
 			}))
 		: original;
-	return { normalized, stories, partial };
+	return { normalized, stories };
 }
 
 export type PreparedNotes = ReturnType<typeof prepareNoteComparison>;
@@ -412,10 +420,6 @@ export function compareNotes(
 			next.set(story.id, { id: story.id, blocks: compareStory(before, after, context) });
 		}
 		if (next.size || revised[key]) result[key] = [...next.values()];
-	}
-	if (prepared.partial) {
-		context.omitted.add('notes');
-		context.warn('Some footnote or endnote references have no corresponding note to compare.');
 	}
 	return result;
 }

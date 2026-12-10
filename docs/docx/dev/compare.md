@@ -118,6 +118,9 @@ least two words. This also applies to corresponding cells in a single ordinary r
 when its rows remain aligned in place. Ordinary main-body paragraphs can shift after a paragraph
 insertion or deletion if one note anchor stays between the same two uniquely unchanged paragraphs.
 Other references and their available note text are shown as inserted or deleted instead of guessing a match.
+A reference whose note is missing from the notes part is compared as a reference to an empty note,
+which is how Word repairs such a file, so the result gives it an empty note and rejecting a deleted
+one restores it.
 
 Uniquely matched DrawingML and standalone legacy VML text boxes in the main body and in paired
 table cells keep the revised drawing and track text changes inside it. A table row must stay in
@@ -138,7 +141,7 @@ under one move name; accepting gives the new position, rejecting the old one.
 | Part                  | What the result shows                                                                                                            |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `headersAndFooters`   | Unmatched slots, conflicting shared parts with relationships or non-plain content, and differing section counts stay as revised. |
-| `notes`               | References without note content to compare.                                                                                      |
+| `notes`               | Only when `compareFootnotes` is off, or a deleted reference sits in a story whose note could not be located.                     |
 | `comments`            | Threaded, rich or ambiguously anchored comments are not compared. Original comments anchored to deleted text are retained.       |
 | `textBoxes`           | Unmatched or unsupported boxes, including linked and grouped stories, remain whole objects.                                      |
 | `moves`               | Only when `compareMoves` is off: moved text then shows as a deletion and an insertion.                                           |
