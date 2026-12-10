@@ -35,10 +35,10 @@ async function fragments(runs: string): Promise<string[]> {
 describe('w:hint="eastAsia"', () => {
 	it('draws symbols and punctuation in MS Mincho when the run names no East Asian font', async () => {
 		const hint = 'w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri" w:hint="eastAsia"';
-		expect(await fragments(run('☐', hint) + run(' Hxé', hint) + run('—€', hint))).toEqual([
+		expect(await fragments(run('☐', hint) + run(' Hxé', hint) + run('\u2014€', hint))).toEqual([
 			'☐|MS Mincho',
 			'Hxé|Calibri',
-			'—|MS Mincho',
+			'\u2014|MS Mincho',
 			'€|MS Mincho',
 		]);
 	});
@@ -62,7 +62,7 @@ describe('w:hint="eastAsia"', () => {
 	});
 
 	it('leaves a run without the hint to its own font slots', async () => {
-		expect(await fragments(run('—', 'w:ascii="Calibri" w:hAnsi="Calibri"'))).toEqual(['—|Calibri']);
+		expect(await fragments(run('\u2014', 'w:ascii="Calibri" w:hAnsi="Calibri"'))).toEqual(['\u2014|Calibri']);
 	});
 
 	it('takes the East Asian font from General Punctuation to Dingbats only', () => {
@@ -80,13 +80,13 @@ describe('w:hint="eastAsia"', () => {
 	it('leaves a right-to-left or complex script run to its complex script font', () => {
 		const formatting = { fontHint: 'eastAsia' as const, fontFamilyComplexScript: 'Arial' };
 		const rtl = scriptLayoutRuns(
-			{ text: '—', fontFamily: 'Calibri', rtl: true },
+			{ text: '\u2014', fontFamily: 'Calibri', rtl: true },
 			formatting,
 			undefined,
 		);
 		expect(rtl.map((box) => box.fontFamily)).not.toContain('MS Mincho');
 		const complex = scriptLayoutRuns(
-			{ text: '—', fontFamily: 'Calibri' },
+			{ text: '\u2014', fontFamily: 'Calibri' },
 			{ ...formatting, forceComplexScript: true },
 			undefined,
 		);

@@ -1,4 +1,4 @@
-import { hasHyphenationPatterns } from '../word-hyphenation';
+import { hasHyphenationPatterns } from '../hyphenation-languages';
 import { overridesTableStyleFontSizeAndJustification } from '../compatibility';
 import { withAutoTextColor } from './auto-text-color';
 import { resolveThemeFontReference } from '../default-theme';

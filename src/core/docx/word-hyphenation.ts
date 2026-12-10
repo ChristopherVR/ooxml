@@ -2,10 +2,7 @@ import { compatibilityProfile } from './compatibility';
 import type { DocumentModel } from './model';
 import type { HyphenationDictionary } from '../text/hyphenation';
 
-/** Whether automatic hyphenation has patterns for runs in `language` (English and French). */
-export function hasHyphenationPatterns(language: string | undefined): boolean {
-	return !language || /^(?:en|fr)(?:-|$)/iu.test(language);
-}
+export { hasHyphenationPatterns } from './hyphenation-languages';
 
 const isFrench = (language: string | undefined) => !!language && /^fr(?:-|$)/iu.test(language);
 

@@ -91,7 +91,7 @@ const HINTED_EAST_ASIAN_CHARACTER = /[\u2000-\u27bf]/u;
 
 /**
  * `segmentByFontSlot` for a run with `w:hint="eastAsia"`: the characters {@link isHintedEastAsian}
- * accepts take the East Asian font, the others their usual slot. R-hint-ea (Word, Calibri runs): "— “ € → ✓ ■ ☐" are drawn in the East Asian
+ * accepts take the East Asian font, the others their usual slot. R-hint-ea (Word, Calibri runs): "U+2014 “ € → ✓ ■ ☐" are drawn in the East Asian
  * font (MS Mincho when the run and its theme name none), "Hx é" stay in Calibri.
  */
 function hintedSegments(
