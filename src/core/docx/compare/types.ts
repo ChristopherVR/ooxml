@@ -52,7 +52,7 @@ export const UNCOMPARED_DOCUMENT_PARTS = [
 	'textBoxes',
 	/** Moves turned off, or moved text that is not a unique, whole body paragraph left as delete and insert. */
 	'moves',
-	/** Paragraph formatting keeps the revised document's; no `w:pPrChange` is recorded. */
+	/** Formatting turned off, or prior paragraph formatting that names a style, list or relationship that cannot be restored. */
 	'paragraphFormatting',
 	/** Some table properties, including changed grids, remain untracked. */
 	'tableFormatting',
