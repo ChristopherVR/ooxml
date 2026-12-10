@@ -20,6 +20,7 @@ export const extraRunFields = [
 	'fontFamilyHAnsi',
 	'fontHAnsiInherited',
 	'fontFamilyEastAsia',
+	'fontHint',
 	'fontFamilyComplexScript',
 	'fontSizeComplexScript',
 	'forceComplexScript',

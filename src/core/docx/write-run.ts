@@ -129,6 +129,7 @@ export function setRunProperties(
 			run.fontFamily ||
 			run.fontFamilyHAnsi ||
 			run.fontFamilyEastAsia ||
+			run.fontHint ||
 			run.fontFamilyComplexScript ||
 			run.fontSizeComplexScript !== undefined ||
 			run.boldComplexScript !== undefined ||
@@ -240,10 +241,17 @@ export function setRunProperties(
 		changed('fontFamilyHAnsi') ||
 		changed('fontTheme') ||
 		changed('fontFamilyEastAsia') ||
-		changed('fontFamilyComplexScript')
+		changed('fontFamilyComplexScript') ||
+		changed('fontHint')
 	) {
 		removeChildren(props, 'rFonts');
-		if (run.fontFamily || run.fontTheme || run.fontFamilyEastAsia || run.fontFamilyComplexScript) {
+		if (
+			run.fontFamily ||
+			run.fontTheme ||
+			run.fontFamilyEastAsia ||
+			run.fontFamilyComplexScript ||
+			run.fontHint
+		) {
 			const fonts = makeW(doc, 'rFonts');
 			if (run.fontFamily) {
 				setAttribute(fonts, 'ascii', run.fontFamily);

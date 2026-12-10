@@ -112,3 +112,12 @@ it('preserves literal soft hyphens through a text insertion before a mixed run',
 		{ text: 'here', bold: true },
 	]);
 });
+
+it('carries a w:hint="eastAsia" run through an edit in the editor', () => {
+	const run: TextRun = { text: '☐ box', fontFamily: 'Calibri', fontHint: 'eastAsia' };
+	const nodes = runToInlineNodes(run, schema);
+	const content = schema.node('doc', null, [schema.text('New ', nodes[0]?.marks), ...nodes]);
+	const result: TextRun[] = [];
+	content.forEach((node) => appendInlineNode(result, node));
+	expect(result).toEqual([{ text: 'New ☐ box', fontFamily: 'Calibri', fontHint: 'eastAsia' }]);
+});

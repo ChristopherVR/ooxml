@@ -79,9 +79,19 @@ const LOCALIZED_EAST_ASIAN_NAMES: ReadonlyMap<string, string> = new Map([
 const HINTED_EAST_ASIAN_FALLBACK = 'MS Mincho';
 
 /**
- * `segmentByFontSlot` for a run with `w:hint="eastAsia"`: the characters of U+2000-U+2BFF (general
- * punctuation, currency, arrows, symbols, shapes, dingbats) take the East Asian font, the others
- * their usual slot. R-hint-ea (Word, Calibri runs): "— “ € → ✓ ■ ☐" are drawn in the East Asian
+ * The characters `w:hint="eastAsia"` sends to the East Asian font: the blocks from General
+ * Punctuation to Dingbats (U+2000-U+27BF: punctuation, super- and subscripts, currency, letterlike
+ * symbols, number forms, arrows, mathematical operators, technical symbols, enclosed
+ * alphanumerics, box drawing, block elements, geometric shapes, miscellaneous symbols, dingbats),
+ * the range ECMA-376 Part 1 (17.3.2.26, `rFonts`) lists as taking the `eastAsia` font under the
+ * hint. Later blocks keep their usual slot.
+ */
+const isHintedEastAsian = (code: number) => code >= 0x2000 && code <= 0x27bf;
+const HINTED_EAST_ASIAN_CHARACTER = /[\u2000-\u27bf]/u;
+
+/**
+ * `segmentByFontSlot` for a run with `w:hint="eastAsia"`: the characters {@link isHintedEastAsian}
+ * accepts take the East Asian font, the others their usual slot. R-hint-ea (Word, Calibri runs): "— “ € → ✓ ■ ☐" are drawn in the East Asian
  * font (MS Mincho when the run and its theme name none), "Hx é" stay in Calibri.
  */
 function hintedSegments(
@@ -97,7 +107,7 @@ function hintedSegments(
 	};
 	for (const char of text) {
 		const code = char.codePointAt(0)!;
-		if (code < 0x2000 || code > 0x2bff) {
+		if (!isHintedEastAsian(code)) {
 			rest += char;
 			continue;
 		}
@@ -140,7 +150,10 @@ export function scriptLayoutRuns(
 		hAnsi: hAnsiFont(latin, formatting, theme),
 	};
 	const complexSize = formatting.fontSizeComplexScript ?? run.fontSizePt;
-	const hinted = formatting.fontHint === 'eastAsia' && /[\u2000-\u2bff]/.test(run.text);
+	// A right-to-left run takes its complex script font, whatever the hint (a `w:cs` run returned
+	// above).
+	const hinted =
+		formatting.fontHint === 'eastAsia' && !run.rtl && HINTED_EAST_ASIAN_CHARACTER.test(run.text);
 	if (
 		!hinted &&
 		fonts.hAnsi === latin &&
