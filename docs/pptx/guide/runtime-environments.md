@@ -89,86 +89,36 @@ The `presenterSession` option, available on every binding (React, Vue, Angular, 
 
 Pass the same option to the presenter's viewer and to the audience page's viewer. In React, Vue, Angular and Svelte the option is read when the viewer (Vue: the slide show) mounts; the Angular audience connects after its first render, once its inputs are set.
 
-The example below carries the deck and the snapshots over `postMessage` between the sandboxed frame and the `Window` it opened. Both sides check `event.source` rather than `event.origin`, since an opaque origin is reported as `"null"`, and post with `"*"` for the same reason; the session id ties each message to one hand-off.
+**Treat the hand-off as a private data transfer.** It includes the whole deck and speaker
+notes. Snapshots can also carry captions and ink. The viewer does not choose a network
+transport; the host is responsible for verifying the recipient before sharing any of this
+data. The session ID correlates messages; it does not authenticate a recipient.
+
+- **When using `window.postMessage` with a non-opaque recipient:** configure the expected
+  origin, including its scheme, host and port. Use that exact `targetOrigin` when sending
+  private data. When receiving, verify the sender's expected `event.origin` and
+  `event.source`, then check the session ID and message shape before accepting it.
+  A window reference identifies the window, not the document currently loaded there.
+  See [MDN's guidance for sending window messages](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns).
+- **When a participant is opaque:** the string `"null"` does not identify a trusted origin.
+  Do not pass deck bytes or snapshots in wildcard window messages. Have the trusted host
+  establish a private, verified channel for the two participants before transferring data,
+  for example by supplying a per-session port through an existing authenticated host bridge.
+  If the host cannot verify the hand-off, refuse it instead of retrying with a wildcard.
+
+Wire the host's verified transport into the viewer on both sides:
 
 ```ts
-import type { PptxPresenterSessionOptions, PresenterSessionChannel } from 'pptx-vanilla-viewer';
-
-const TAG = 'my-app:audience';
-
-/** A snapshot transport over `postMessage` to the window `peer()` returns. */
-function windowChannel(peer: () => Window | null): PresenterSessionChannel {
-	const wrapped = new Map<(event: MessageEvent) => void, (event: MessageEvent) => void>();
-	return {
-		postMessage: (message) => peer()?.postMessage({ tag: TAG, kind: 'snapshot', message }, '*'),
-		addEventListener: (_type, listener) => {
-			const onMessage = (event: MessageEvent) => {
-				if (event.source === peer() && event.data?.tag === TAG && event.data.kind === 'snapshot') {
-					listener(new MessageEvent('message', { data: event.data.message }));
-				}
-			};
-			wrapped.set(listener, onMessage);
-			window.addEventListener('message', onMessage);
-		},
-		removeEventListener: (_type, listener) => {
-			const onMessage = wrapped.get(listener);
-			if (onMessage) window.removeEventListener('message', onMessage);
-			wrapped.delete(listener);
-		},
-		close: () => undefined,
-	};
-}
-
-/** In the sandboxed frame: the presenter's viewer. */
-export function presenterHandOff(): PptxPresenterSessionOptions {
-	let audience: Window | null = null;
-	const decks = new Map<string, Uint8Array>();
-	// The audience page asks for its deck once it has loaded.
-	window.addEventListener('message', (event) => {
-		const data = event.data;
-		if (event.source !== audience || data?.tag !== TAG || data.kind !== 'need-deck') return;
-		const bytes = decks.get(data.sessionId) ?? null;
-		audience?.postMessage({ tag: TAG, kind: 'deck', sessionId: data.sessionId, bytes }, '*');
-	});
-	return {
-		audienceUrl: () => 'https://viewer.example.com/audience.html',
-		storeDeck: (sessionId, bytes, { audienceWindow }) => {
-			audience = audienceWindow;
-			decks.set(sessionId, new Uint8Array(bytes));
-		},
-		clearDeck: (sessionId) => void decks.delete(sessionId),
-		channel: windowChannel(() => audience),
-	};
-}
-
-/** On the audience page (opened by the frame, so `window.opener` is the frame). */
-export function audienceHandOff(): PptxPresenterSessionOptions {
-	return {
-		loadDeck: (sessionId) =>
-			new Promise((resolve) => {
-				const onMessage = (event: MessageEvent) => {
-					const data = event.data;
-					if (event.source !== window.opener || data?.tag !== TAG || data.kind !== 'deck') return;
-					if (data.sessionId !== sessionId) return;
-					window.removeEventListener('message', onMessage);
-					resolve(data.bytes);
-				};
-				window.addEventListener('message', onMessage);
-				window.opener?.postMessage({ tag: TAG, kind: 'need-deck', sessionId }, '*');
-			}),
-		channel: windowChannel(() => window.opener),
-	};
-}
+// Host-provided PptxPresenterSessionOptions for the presenter and audience roles.
+createPptxViewer(frameRoot, { source, presenterSession: presenterOptions });
+createPptxViewer(audienceRoot, { presenterSession: audienceOptions });
 ```
 
-```ts
-// Presenter (in the frame) and audience page, vanilla. The other bindings take the same object
-// as their `presenterSession` prop or input.
-createPptxViewer(frameRoot, { source, presenterSession: presenterHandOff() });
-createPptxViewer(audienceRoot, { presenterSession: audienceHandOff() });
-```
-
-The frame still needs `allow-popups` for the audience window to open; this option does not change any sandbox flag, and without `allow-popups-to-escape-sandbox` the audience window is sandboxed too, which the example does not mind. The hand-off carries the whole presentation, speaker notes included: route it only to an audience page you trust, and treat the session id as an identifier, not a credential. The option adds no network request of its own; whatever transport the host plugs in is the host's (see `PRIVACY.md`).
+The frame still needs `allow-popups` to open an audience window. The option does not change
+any sandbox flags; the popup may inherit the frame's restrictions and have an opaque origin
+even when its address is HTTP(S). Do not relax the sandbox solely to make this feature work.
+Discard the stored deck and tear down host-owned listeners or ports when a session ends
+or the verified hand-off fails. See [Privacy](../../../PRIVACY.md) for what the viewer shares.
 
 ### Run program actions (`ppaction://program`)
 
