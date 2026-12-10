@@ -40,9 +40,14 @@ export function decorationRanges(
 	doc: ProseMirrorNode,
 	decorations: readonly DocxDecoration[],
 ): { from: number; to: number; className: string }[] {
-	return decorations.flatMap(({ target, className }) => {
+	// A host's list is checked here, since it is read on every draw: an entry or a target that is
+	// not an object is skipped rather than thrown on (`'paragraphId' in 'text'` throws).
+	return decorations.flatMap((decoration) => {
+		if (!decoration || typeof decoration !== 'object') return [];
+		const { target, className } = decoration;
 		const name = typeof className === 'string' ? className.trim() : '';
-		const range = name && target ? revealRange(doc, target) : undefined;
+		const range =
+			name && target && typeof target === 'object' ? revealRange(doc, target) : undefined;
 		return range && range.from < range.to ? [{ ...range, className: name }] : [];
 	});
 }

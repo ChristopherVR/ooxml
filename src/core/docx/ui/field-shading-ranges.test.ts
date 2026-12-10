@@ -86,6 +86,8 @@ describe('decorationRanges', () => {
 			{ target: { contentControlTag: 'Country' }, className: 'gone' },
 			{ target: { contentControlId: '7' }, className: '' },
 			{ target: {} as DocxRevealTarget, className: 'malformed' },
+			{ target: 'City' as unknown as DocxRevealTarget, className: 'not-an-object' },
+			null as unknown as DocxDecoration,
 		];
 		expect(decorationRanges(doc, decorations)).toEqual([
 			{ from: 4, to: 7, className: 'to-check' },
