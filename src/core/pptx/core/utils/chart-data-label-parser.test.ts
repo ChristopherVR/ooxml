@@ -152,6 +152,20 @@ describe('chartML data label parsing', () => {
 		expect(at(parseSeriesDataLabels(series, lookup), 0).text).toBe(' 1,444 ');
 	});
 
+	it('reads each paragraph of a rich label as a line (issue #884)', () => {
+		const series: XmlObject = {
+			'c:dLbls': {
+				'c:dLbl': {
+					'c:idx': { '@_val': '0' },
+					'c:tx': {
+						'c:rich': { 'a:p': [{ 'a:r': { 'a:t': 'Yes' } }, { 'a:r': { 'a:t': '79%' } }] },
+					},
+				},
+			},
+		};
+		expect(at(parseSeriesDataLabels(series, lookup), 0).text).toBe('Yes\n79%');
+	});
+
 	describe('"Value From Cells" data labels (C2-G13)', () => {
 		const fieldTableExtLst: XmlObject = {
 			'c:ext': {

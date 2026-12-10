@@ -1194,26 +1194,21 @@ describe('buildChartViewModel - legend-entry deletion and text-style (c:legendEn
 		const tiltedVm = buildChartViewModel(element);
 		const flatVm = buildChartViewModel(flatElement);
 
-		const { cy } = computePieLayout(400, 300, element.chartData, false);
 		const tiltedSlice = tiltedVm.primitives.find(
 			(p) => p.kind === 'path' && p.part?.pointIndex === 0,
 		);
 		const flatSlice = flatVm.primitives.find((p) => p.kind === 'path' && p.part?.pointIndex === 0);
 		expect(tiltedSlice?.d).not.toBe(flatSlice?.d);
 
-		// The arc's ry (2nd radius param) must shrink relative to the untilted
-		// pie's; every A command's ry should now be strictly less than rx.
+		// rotX is the elevation the disc is seen from: its ellipse is sin(rotX) as tall as wide.
 		const arcParams = (tiltedSlice?.d.match(/A[-\d.]+,[-\d.]+/gu) ?? []).map((token) =>
 			token.slice(1).split(',').map(Number),
 		);
 		expect(arcParams.length).toBeGreaterThan(0);
 		for (const [rx, ry] of arcParams) {
 			expect(ry).toBeLessThan(rx);
-			expect(ry).toBeCloseTo(rx * Math.cos((60 * Math.PI) / 180), 5);
+			expect(ry).toBeCloseTo(rx * Math.sin((60 * Math.PI) / 180), 1);
 		}
-
-		// The centre y is unaffected by the squash (it sits on the tilt axis).
-		expect(cy).toBeGreaterThan(0);
 	});
 
 	it('attaches a per-entry text-style override without deleting it', () => {

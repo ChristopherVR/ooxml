@@ -137,8 +137,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       the wall (0.242 of the radius times cos `rotX`, `depthPercent` ignored as Word does), the
       automatic plot (11 pt in from the chart, 86.5% x 85% of that with data labels) and the
       label offset were fitted to Word renders of one 463.5 x 126.75 pt chart with 8 pt labels, at
-      `rotX` 5 to 60 and explosion 0 to 50%; Excel and Visio share the painter unmeasured, and
-      PowerPoint's on-slide 3-D pie keeps its own renderer. Open: Word's choice between inside
+      `rotX` 5 to 60 and explosion 0 to 50%. PowerPoint 16's slide export of the same charts
+      matches Word's within 1 pt, and PowerPoint's on-slide 3-D pie uses the same geometry, labels
+      and leaders (`chart-3d-pie-geometry.ts`, `chart-view-model-pie3d.test.ts`); Excel and Visio
+      share the painter unmeasured. Approximate on the slide: the side wall's flat shading (Office
+      shades it in a gradient) and no perspective. Open: Word's choice between inside
       and outside for an undragged best-fit label, which stays inside unless the slice is small.
 - [x] **P1** Pareto charts draw in the shared painter (bars in descending order, the cumulative
       line on a 0 to 100% secondary axis; `chart/pareto.ts`, `chart/ex/create-family.test.ts`), and

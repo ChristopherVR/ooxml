@@ -42,7 +42,7 @@ import { resolveChartKind } from './chart-view-model-kinds';
 import type { SupportedChartKind } from './chart-view-model-kinds';
 import { withManualLayouts } from './chart-view-model-manual';
 import { buildFallbackViewModel, buildPieViewModel } from './chart-view-model-pie';
-import { computePieLayout } from './chart-view-model-points';
+import { buildPie3DViewModel } from './chart-view-model-pie3d';
 import { buildRadarViewModel } from './chart-view-model-radar';
 import type { ChartViewModel } from './chart-view-model-types';
 import { buildRegionMapViewModel, buildWaterfallViewModel } from './chart-waterfall-map';
@@ -108,18 +108,19 @@ function buildChartViewModelInner(element: PptxElement): ChartViewModel {
 		);
 	}
 
+	// A 3-D pie is laid out by the chart painter's shared geometry (plot layout, wall, labels).
+	if (chartType === 'pie3D') {
+		return finishViewModel(
+			buildPie3DViewModel(element, chartData, categoryLabels),
+			chartData,
+			element,
+		);
+	}
+
 	// 3D chart kinds keep their flat geometry but get an oblique depth pass driven
 	// by c:view3D so they read as 3D instead of collapsing to a flat plot.
 	const flat = buildFlatViewModel(element, chartData, categoryLabels, kind);
 	if (is3DChartType(chartType)) {
-		// pie3D's ellipse tilt foreshortens about the same centre buildPieViewModel
-		// laid the slices out from (doughnut3D does not exist in OOXML, so this is
-		// always a hole-less pie layout).
-		let pieCenter: { cx: number; cy: number } | undefined;
-		if (chartType === 'pie3D') {
-			const pieLayout = computePieLayout(element.width, element.height, chartData, false);
-			pieCenter = { cx: pieLayout.cx, cy: pieLayout.cy };
-		}
 		const walls = {
 			floor: chartData.floor,
 			sideWall: chartData.sideWall,
@@ -132,15 +133,7 @@ function buildChartViewModelInner(element: PptxElement): ChartViewModel {
 		const bar3DPicture =
 			chartType === 'bar3D' ? { series: chartData.series, elementId: element.id } : undefined;
 		return finishViewModel(
-			applyChart3DDepth(
-				flat,
-				chartType,
-				chartData.view3D,
-				walls,
-				chartData.grouping,
-				pieCenter,
-				bar3DPicture,
-			),
+			applyChart3DDepth(flat, chartType, chartData.view3D, walls, chartData.grouping, bar3DPicture),
 			chartData,
 			element,
 		);
@@ -257,12 +250,7 @@ function withUserShapeOverlay(vm: ChartViewModel, chartData: PptxChartData): Cha
 
 /** Whether a chart type carries an inherent 3D depth treatment. */
 function is3DChartType(chartType: string): boolean {
-	return (
-		chartType === 'bar3D' ||
-		chartType === 'pie3D' ||
-		chartType === 'line3D' ||
-		chartType === 'area3D'
-	);
+	return chartType === 'bar3D' || chartType === 'line3D' || chartType === 'area3D';
 }
 
 /** Build the flat (2D) view-model for a resolved chart kind. */

@@ -19,6 +19,7 @@ import {
 import { parseDefRPrTextStyle, parseRichTextStyle, resolveTxPrDefRPr } from './chart-def-rpr-style';
 import { parseChartManualLayout } from './chart-layout';
 import { parseShapeProps } from './chart-series-detail-parser';
+import { richParagraphText } from './chart-datalabel-rich-text';
 import { collectAllText } from './chart-title-xml-ops';
 
 interface XmlLookupLike {
@@ -181,7 +182,8 @@ export function parseSeriesDataLabels(
 			const values: string[] = [];
 			collectAllText(rich, localNameOf, values);
 			if (values.length) {
-				result.text = values.join('');
+				// Each `a:p` is a line of the label, as PowerPoint draws it ("Yes" over "79%").
+				result.text = richParagraphText(rich, localNameOf);
 			}
 		}
 		// PowerPoint 2013+ "Value From Cells": when enabled for this point AND

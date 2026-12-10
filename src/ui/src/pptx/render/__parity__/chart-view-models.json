@@ -17,7 +17,7 @@
 	"synthetic/combo": "72fc2e500d2bad6a",
 	"synthetic/bar3D": "c108e21a378708ec",
 	"synthetic/line3D": "b23e5d4120af70cc",
-	"synthetic/pie3D": "545381ad2c38a414",
+	"synthetic/pie3D": "e7167ab86b818116",
 	"synthetic/area3D": "9d473785702917bd",
 	"synthetic/surface": "0f9db55d63c691d1",
 	"synthetic/histogram": "03ecedc04068eeb1",
@@ -102,7 +102,7 @@
 	"e2e/issue-132-hr-deck.pptx#5.1": "042edef9bec4fc17",
 	"e2e/issue-132-hr-deck.pptx#6.1": "36a51049e0c45884",
 	"e2e/issue-132-hr-deck.pptx#6.2": "b2bf3ed6fb94b902",
-	"e2e/pie3d.pptx#1.1": "95e34fb44b2caef4",
+	"e2e/pie3d.pptx#1.1": "a31f967eb2b9d74f",
 	"e2e/ribbon-galleries.pptx#1.1": "87d9577faa7d726e",
 	"e2e/stacked-line-legend.pptx#1.1": "64c0dc73068cb3f9",
 	"e2e/three-d-parity/three-d-charts.pptx#1.1": "2c21a57589130d19",
@@ -118,8 +118,8 @@
 	"e2e/three-d-parity/three-d-charts.pptx#11.1": "3f8da494c4db1f3d",
 	"e2e/three-d-parity/three-d-charts.pptx#12.1": "fafec5be0f935ebe",
 	"e2e/three-d-parity/three-d-charts.pptx#13.1": "d52b513e735ba6d2",
-	"e2e/three-d-parity/three-d-charts.pptx#14.1": "8be90c2e86dc98cf",
-	"e2e/three-d-parity/three-d-charts.pptx#15.1": "b71f0721f2c00f01",
+	"e2e/three-d-parity/three-d-charts.pptx#14.1": "5ea07f3f882e550c",
+	"e2e/three-d-parity/three-d-charts.pptx#15.1": "ed9f8b01cced0cce",
 	"e2e/three-d-parity/three-d-charts.pptx#16.1": "fec4adfc15c280ed",
 	"e2e/three-d-parity/three-d-charts.pptx#17.1": "d6f5fbcc1cb63be6"
 }

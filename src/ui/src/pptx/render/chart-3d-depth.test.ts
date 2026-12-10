@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { applyChart3DDepth, computeDepthVector, translateSlicePath } from './chart-3d-depth';
+import { applyChart3DDepth, computeDepthVector } from './chart-3d-depth';
 import { resolveUntargetedBarFaceFill } from './chart-bar3d-face-picture';
 import {
 	ensureBarFacePicturePixelSampled,
@@ -47,18 +47,6 @@ describe('computeDepthVector', () => {
 	});
 });
 
-describe('translateSlicePath', () => {
-	it('shifts M/L/endpoint coordinates but preserves arc radii', () => {
-		const d = 'M100,100 L150,100 A50,50 0 0 1 100,150 Z';
-		const out = translateSlicePath(d, 0, 10);
-		expect(out).toContain('M100,110');
-		expect(out).toContain('L150,110');
-		// arc radii unchanged, endpoint shifted down by 10.
-		expect(out).toContain('A50,50,0,0,1,100,160');
-		expect(out.endsWith('Z')).toBeTruthy();
-	});
-});
-
 describe('applyChart3DDepth', () => {
 	const barRect: SvgRect = {
 		kind: 'rect',
@@ -78,15 +66,10 @@ describe('applyChart3DDepth', () => {
 		expect(vm.primitives[vm.primitives.length - 1].kind).toBe('rect');
 	});
 
-	it('adds downward thickness copies for pie3D', () => {
-		const slice: SvgPath = {
-			kind: 'path',
-			d: 'M100,100 L150,100 A50,50 0 0 1 100,150 Z',
-			fill: '#ED7D31',
-		};
-		const vm = applyChart3DDepth(emptyVm([slice]), 'pie3D', undefined);
-		const paths = vm.primitives.filter((p) => p.kind === 'path');
-		expect(paths).toHaveLength(2);
+	it('leaves pie3D to its own view model', () => {
+		const slice: SvgPath = { kind: 'path', d: 'M0,0 L10,0 A10,10 0 0 1 0,10 Z', fill: '#ED7D31' };
+		const vm0 = emptyVm([slice]);
+		expect(applyChart3DDepth(vm0, 'pie3D', { rotX: 45 })).toBe(vm0);
 	});
 
 	it('leaves non-3D types unchanged', () => {
@@ -121,46 +104,6 @@ describe('applyChart3DDepth', () => {
 		expect(polys[1].fill).toBe('#CCCCCC');
 		// Panels sit behind everything, including the extrusion.
 		expect(vm.primitives[vm.primitives.length - 1].kind).toBe('rect');
-	});
-
-	it('does not paint wall/floor panels for pie3D (no plot rectangle to wall in)', () => {
-		const slice: SvgPath = { kind: 'path', d: 'M0,0 L10,0 A10,10 0 0 1 0,10 Z', fill: '#ED7D31' };
-		const vm = applyChart3DDepth(emptyVm([slice]), 'pie3D', undefined, {
-			floor: { spPr: { fillColor: '#CCCCCC' } },
-		});
-		expect(vm.primitives.filter((p) => p.kind === 'polygon' && p.fill === '#CCCCCC')).toHaveLength(
-			0,
-		);
-	});
-
-	it('leaves the pie perfectly round when no pieCenter is supplied (backward compatible)', () => {
-		const slice: SvgPath = {
-			kind: 'path',
-			d: 'M200,150 L250,150 A50,50 0 0 1 200,200 Z',
-			fill: '#ED7D31',
-		};
-		const vm = applyChart3DDepth(emptyVm([slice]), 'pie3D', { rotX: 45 });
-		const frontSlice = vm.primitives.find(
-			(p): p is SvgPath => p.kind === 'path' && p.fill === '#ED7D31',
-		);
-		expect(frontSlice?.d).toBe(slice.d);
-	});
-
-	it('squashes the pie face and its extrusion vertically when pieCenter + rotX are given', () => {
-		const slice: SvgPath = {
-			kind: 'path',
-			d: 'M200,150 L250,150 A50,50 0 0 1 200,200 Z',
-			fill: '#ED7D31',
-		};
-		const vm = applyChart3DDepth(emptyVm([slice]), 'pie3D', { rotX: 60 }, undefined, undefined, {
-			cx: 200,
-			cy: 150,
-		});
-		const frontSlice = vm.primitives.find(
-			(p): p is SvgPath => p.kind === 'path' && p.fill === '#ED7D31',
-		);
-		// rotX=60 -> scaleY = cos(60deg) = 0.5; endpoint y=200 (50 below cy=150) -> 175.
-		expect(frontSlice?.d).toMatch(/A50,25(\.\d+)?,0,0,1,200,175(\.\d+)?/u);
 	});
 });
 
@@ -239,18 +182,10 @@ describe('applyChart3DDepth - bar3D picture-fill face targeting', () => {
 	}
 
 	it('paints both side and end faces when no applyTo* flags are set (COM: absent = all faces)', () => {
-		const vm = applyChart3DDepth(
-			emptyVm([barRect]),
-			'bar3D',
-			undefined,
-			undefined,
-			undefined,
-			undefined,
-			{
-				series: seriesWithPicture({}),
-				elementId: 'chart1',
-			},
-		);
+		const vm = applyChart3DDepth(emptyVm([barRect]), 'bar3D', undefined, undefined, undefined, {
+			series: seriesWithPicture({}),
+			elementId: 'chart1',
+		});
 		const [topFace, sideFace] = vm.primitives.filter((p): p is SvgPolygon => p.kind === 'polygon');
 		expect(topFace.fill).toMatch(/^url\(#chart1-chart-dpt-pic-0-0-end\)$/u);
 		expect(sideFace.fill).toMatch(/^url\(#chart1-chart-dpt-pic-0-0-side\)$/u);
@@ -258,18 +193,10 @@ describe('applyChart3DDepth - bar3D picture-fill face targeting', () => {
 	});
 
 	it('paints only the targeted face, leaving the other on its tinted/shaded solid', () => {
-		const vm = applyChart3DDepth(
-			emptyVm([barRect]),
-			'bar3D',
-			undefined,
-			undefined,
-			undefined,
-			undefined,
-			{
-				series: seriesWithPicture({ applyToFront: true, applyToSides: true, applyToEnd: false }),
-				elementId: 'chart1',
-			},
-		);
+		const vm = applyChart3DDepth(emptyVm([barRect]), 'bar3D', undefined, undefined, undefined, {
+			series: seriesWithPicture({ applyToFront: true, applyToSides: true, applyToEnd: false }),
+			elementId: 'chart1',
+		});
 		const [topFace, sideFace] = vm.primitives.filter((p): p is SvgPolygon => p.kind === 'polygon');
 		expect(topFace.fill).not.toMatch(/^url\(/u);
 		expect(sideFace.fill).toBe('url(#chart1-chart-dpt-pic-0-0-side)');
@@ -299,7 +226,6 @@ describe('applyChart3DDepth - bar3D picture-fill face targeting', () => {
 				undefined,
 				undefined,
 				undefined,
-				undefined,
 				pictureContext,
 			);
 			const [topFace, sideFace] = vm.primitives.filter(
@@ -318,7 +244,6 @@ describe('applyChart3DDepth - bar3D picture-fill face targeting', () => {
 					undefined,
 					undefined,
 					undefined,
-					undefined,
 					pictureContext,
 				);
 				const [topFace] = vm.primitives.filter((p): p is SvgPolygon => p.kind === 'polygon');
@@ -328,7 +253,6 @@ describe('applyChart3DDepth - bar3D picture-fill face targeting', () => {
 			const vm = applyChart3DDepth(
 				emptyVm([barRect]),
 				'bar3D',
-				undefined,
 				undefined,
 				undefined,
 				undefined,
@@ -343,18 +267,10 @@ describe('applyChart3DDepth - bar3D picture-fill face targeting', () => {
 	});
 
 	it('leaves both extrusion faces solid when the point has no picture', () => {
-		const vm = applyChart3DDepth(
-			emptyVm([barRect]),
-			'bar3D',
-			undefined,
-			undefined,
-			undefined,
-			undefined,
-			{
-				series: [{}],
-				elementId: 'chart1',
-			},
-		);
+		const vm = applyChart3DDepth(emptyVm([barRect]), 'bar3D', undefined, undefined, undefined, {
+			series: [{}],
+			elementId: 'chart1',
+		});
 		const polys = vm.primitives.filter((p): p is SvgPolygon => p.kind === 'polygon');
 		for (const poly of polys) {
 			expect(poly.fill).not.toMatch(/^url\(/u);

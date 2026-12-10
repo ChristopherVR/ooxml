@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { XmlObject } from '../types';
-import { buildDataLabelTx } from './chart-datalabel-rich-text';
+import { buildDataLabelTx, richParagraphText } from './chart-datalabel-rich-text';
 
 const getLocalName = (key: string): string => key.slice(key.indexOf(':') + 1);
 
@@ -50,5 +50,29 @@ describe('buildDataLabelTx', () => {
 		expect(buildDataLabelTx(undefined, 'Peak', getLocalName)).toStrictEqual({
 			'c:rich': { 'a:bodyPr': {}, 'a:lstStyle': {}, 'a:p': { 'a:r': { 'a:t': 'Peak' } } },
 		});
+	});
+
+	it('reads each paragraph as a line and keeps an unchanged multi-line label', () => {
+		const authored: XmlObject = {
+			'c:rich': {
+				'a:bodyPr': {},
+				'a:p': [{ 'a:r': { 'a:rPr': rPr, 'a:t': 'Yes' } }, { 'a:r': { 'a:t': '79%' } }],
+			},
+		};
+		const rich = authored['c:rich'] as XmlObject;
+		expect(richParagraphText(rich, getLocalName)).toBe('Yes\n79%');
+		expect(buildDataLabelTx(authored, 'Yes\n79%', getLocalName)).toBe(authored);
+	});
+
+	it('writes each line of edited text as a paragraph', () => {
+		const authored = tx({ 'a:r': { 'a:rPr': rPr, 'a:t': 'Yes' } });
+		expect(paragraphOf(buildDataLabelTx(authored, 'No\n21%', getLocalName))).toStrictEqual([
+			{ 'a:r': { 'a:rPr': rPr, 'a:t': 'No' } },
+			{ 'a:r': { 'a:rPr': rPr, 'a:t': '21%' } },
+		]);
+		expect(paragraphOf(buildDataLabelTx(undefined, 'No\n21%', getLocalName))).toStrictEqual([
+			{ 'a:r': { 'a:t': 'No' } },
+			{ 'a:r': { 'a:t': '21%' } },
+		]);
 	});
 });

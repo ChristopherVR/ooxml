@@ -1,15 +1,16 @@
 /**
  * chart-3d-depth.ts: pseudo-3D depth treatment for the flat chart engine.
  *
- * The shared chart engine projects `bar3D` / `pie3D` / `line3D` / `area3D` with
- * their 2D geometry (folded onto `bar` / `pie` / `line` / `area`). This module
+ * The shared chart engine projects `bar3D` / `line3D` / `area3D` with their 2D
+ * geometry (folded onto `bar` / `line` / `area`); a `pie3D` has its own view
+ * model (`chart-view-model-pie3d.ts`). This module
  * layers a lightweight oblique-projection depth pass on top of that flat output,
  * driven by the chart's `c:view3D` parameters (`rotX`, `rotY`, `depthPercent`),
  * so a 3D chart reads as 3D instead of collapsing to a flat plot.
  *
  * The pass is deliberately additive: it inserts shaded "extrusion" primitives
- * BEHIND the existing flat marks (top + side faces for bars, a downward thickness
- * band for pie slices, an offset ribbon for line/area). It never mutates the
+ * BEHIND the existing flat marks (top + side faces for bars, an offset ribbon
+ * for line/area). It never mutates the
  * front-face geometry, so interactivity (`part` refs, value-drag) is unchanged.
  *
  * @module chart-3d-depth
@@ -22,11 +23,9 @@ import type { BarFacePictureContext } from './chart-bar3d-face-picture';
 import { resolveExtrusionFaceFill } from './chart-bar3d-face-picture';
 import { computeSeriesDepth, sortSeriesBackToFront } from './chart-bar3d-series-depth';
 import { shade } from './chart-palette';
-import { applyPieTiltForeshortening, computePieTiltScale } from './chart-pie3d-tilt';
 import type {
 	ChartSvgDef,
 	ChartViewModel,
-	SvgPath,
 	SvgPolygon,
 	SvgPolyline,
 	SvgPrimitive,
@@ -102,60 +101,6 @@ function barExtrusion(
 	return { polygons: [topFace, sideFace], defs };
 }
 
-/** Translate a generated pie-slice path (`M`/`L`/`A`/`Z` grammar) by (dx, dy). */
-export function translateSlicePath(d: string, dx: number, dy: number): string {
-	const tokens = d.match(/[MLAZ][^MLAZ]*/gu);
-	if (!tokens) {
-		return d;
-	}
-	return tokens
-		.map((token) => {
-			const cmd = token[0];
-			const nums = token
-				.slice(1)
-				.trim()
-				.split(/[ ,]+/u)
-				.filter((s) => s.length > 0)
-				.map(Number);
-			if (cmd === 'M' || cmd === 'L') {
-				const out: number[] = [];
-				for (let i = 0; i < nums.length; i += 2) {
-					out.push(nums[i] + dx, nums[i + 1] + dy);
-				}
-				return `${cmd}${pairs(out)}`;
-			}
-			if (cmd === 'A') {
-				// rx ry xrot large sweep x y -> translate only the endpoint (last pair).
-				const head = nums.slice(0, 5);
-				const ex = nums[5] + dx;
-				const ey = nums[6] + dy;
-				return `A${head.join(',')},${ex},${ey}`;
-			}
-			return 'Z';
-		})
-		.join('');
-}
-
-function pairs(nums: number[]): string {
-	const out: string[] = [];
-	for (let i = 0; i < nums.length; i += 2) {
-		out.push(`${nums[i]},${nums[i + 1]}`);
-	}
-	return out.join(' ');
-}
-
-/** Shaded downward thickness copies of each pie slice (drawn behind the flat pie). */
-function pieExtrusion(paths: SvgPath[], depth: DepthVector): SvgPath[] {
-	const offsetY = Math.max(depth.magnitude, 6);
-	return paths.map((p) => ({
-		kind: 'path',
-		d: translateSlicePath(p.d, 0, offsetY),
-		fill: shade(p.fill, 0.32),
-		stroke: shade(p.fill, 0.4),
-		strokeWidth: 0.5,
-	}));
-}
-
 /** Shaded offset copies of line/area marks (drawn behind for a depth ribbon). */
 function ribbonExtrusion(prims: SvgPrimitive[], depth: DepthVector): SvgPrimitive[] {
 	const out: SvgPrimitive[] = [];
@@ -204,14 +149,11 @@ export function applyChart3DDepth(
 	view3D: PptxChartView3D | undefined,
 	surfaces?: Chart3DSurfaces,
 	grouping?: 'clustered' | 'stacked' | 'percentStacked',
-	pieCenter?: { cx: number; cy: number },
 	picture?: BarFacePictureContext,
 ): ChartViewModel {
 	const depth = computeDepthVector(view3D);
 	let extrusion: SvgPrimitive[] = [];
 	const extrusionDefs: ChartSvgDef[] = [];
-	let isCartesian = false;
-	let workingVm = vm;
 
 	if (chartType === 'bar3D') {
 		const bars = vm.primitives.filter(
@@ -242,33 +184,22 @@ export function applyChart3DDepth(
 					.flatMap((r) => extrudeBar(r, seriesDepth));
 			});
 		}
-		isCartesian = true;
-	} else if (chartType === 'pie3D') {
-		const tiltScale = computePieTiltScale(view3D);
-		if (pieCenter && tiltScale < 1) {
-			workingVm = applyPieTiltForeshortening(vm, pieCenter.cy, tiltScale);
-		}
-		const slices = workingVm.primitives.filter((p): p is SvgPath => p.kind === 'path');
-		extrusion = pieExtrusion(slices, depth);
 	} else if (chartType === 'line3D' || chartType === 'area3D') {
 		extrusion = ribbonExtrusion(vm.primitives, depth);
-		isCartesian = true;
 	} else {
 		return vm;
 	}
 
 	// c:floor / c:sideWall / c:backWall only apply to a cartesian 3D plot
-	// (bar3D/line3D/area3D); pie3D has no plot rectangle to wall in, matching
-	// PowerPoint's own behaviour.
-	const panels =
-		isCartesian && surfaces ? build3DSurfacePanels(workingVm.primitives, surfaces, depth) : [];
+	// (bar3D/line3D/area3D), matching PowerPoint's own behaviour.
+	const panels = surfaces ? build3DSurfacePanels(vm.primitives, surfaces, depth) : [];
 
 	if (extrusion.length === 0 && panels.length === 0) {
-		return workingVm;
+		return vm;
 	}
 	return {
-		...workingVm,
-		primitives: [...panels, ...extrusion, ...workingVm.primitives],
-		...(extrusionDefs.length > 0 ? { defs: [...(workingVm.defs ?? []), ...extrusionDefs] } : {}),
+		...vm,
+		primitives: [...panels, ...extrusion, ...vm.primitives],
+		...(extrusionDefs.length > 0 ? { defs: [...(vm.defs ?? []), ...extrusionDefs] } : {}),
 	};
 }

@@ -10,7 +10,7 @@
    `--fix` cannot do this safely once a non-declaration statement sits between
    them) would churn geometry code far beyond this change's scope. */
 
-import type { PptxChartData, PptxElement } from 'ooxml-core/pptx';
+import type { PptxChartData, PptxChartSeries, PptxElement } from 'ooxml-core/pptx';
 
 import { DEFAULT_CHART_AREA_FILL } from './chart-area-fill';
 import { resolveChartTitleText } from './chart-auto-title';
@@ -21,6 +21,7 @@ import { resolveDataPointExplosion, resolveVaryColorFill } from './chart-datapoi
 import { chartTextFontFamily } from './chart-font';
 import { resolveLegendPlacement } from './chart-legend-placement';
 import { buildPieDataLabels } from './chart-pie-labels';
+import type { PieLabelContent } from './chart-pie-labels';
 import { chartTitleReservePx } from './chart-title-band';
 import { computePieLayout, computePieSlices } from './chart-view-model-points';
 import { buildMarkTooltip, paletteColor } from './chart-view-model-scale';
@@ -114,9 +115,7 @@ export function buildPieViewModel(
 					d,
 					// Pie/doughnut vary colours per slice (c:varyColors defaults on), so each
 					// slice takes its palette colour, with a per-point c:dPt fill overriding.
-					fill: pieSeries
-						? resolveVaryColorFill(pieSeries, i, paletteColor(i, chartData.colorPalette))
-						: paletteColor(i, chartData.colorPalette),
+					fill: flatSliceFill(chartData, i),
 					stroke: '#ffffff',
 					strokeWidth: 1.5,
 					part: { role: 'dataPoint', seriesIndex: 0, pointIndex: i },
@@ -157,30 +156,7 @@ export function buildPieViewModel(
 					pieSeries?.dataLabelOptions?.leaderLineStyle ??
 					chartData.style.dataLabels?.leaderLineStyle,
 				numberFormat: chartData.series[0]?.numberFormat,
-				labelText: pieSeries
-					? (pointIndex, value) => {
-							const built = buildDataLabelText({
-								chartData,
-								series: pieSeries,
-								pointIndex,
-								value,
-								percentBase,
-							});
-							if (!built) {
-								return undefined;
-							}
-							const style = resolveDataLabelTextStyle(chartData, pieSeries, pointIndex);
-							const fontFamily = chartTextFontFamily(style);
-							return {
-								...built,
-								...(fontFamily ? { fontFamily } : {}),
-								...(style?.fontSize !== undefined ? { fontSize: style.fontSize } : {}),
-								...(style?.bold !== undefined ? { bold: style.bold } : {}),
-								// The label's own `txPr` colour (a number-format colour wins).
-								...(!built.color && style?.color ? { color: style.color } : {}),
-							};
-						}
-					: undefined,
+				labelText: pieSeries ? pieLabelContent(chartData, pieSeries, percentBase) : undefined,
 				layoutFor: pieSeries
 					? (pointIndex) => pieSeries.dataLabels?.find((label) => label.idx === pointIndex)?.layout
 					: undefined,
@@ -206,15 +182,94 @@ export function buildPieViewModel(
 		primitives.push(...labelResult.leaderLines, ...labelResult.boxes);
 	}
 
+	const { legend, legendX, legendY, legendAnchor, ...head } = pieChrome(
+		chartData,
+		categoryLabels,
+		svgWidth,
+		svgHeight,
+	);
+	return {
+		svgWidth,
+		svgHeight,
+		...head,
+		primitives,
+		dataLabels,
+		legend,
+		legendX,
+		legendY,
+		legendAnchor,
+	};
+}
+
+/**
+ * The text of a pie's data label (`c:showPercent`, `c:showCatName`, `c:separator`, a rich
+ * override) with its per-point font, or `undefined` for a deleted label.
+ */
+export function pieLabelContent(
+	chartData: PptxChartData,
+	pieSeries: PptxChartSeries,
+	percentBase: number,
+): (pointIndex: number, value: number) => PieLabelContent | undefined {
+	return (pointIndex, value) => {
+		const built = buildDataLabelText({
+			chartData,
+			series: pieSeries,
+			pointIndex,
+			value,
+			percentBase,
+		});
+		if (!built) {
+			return undefined;
+		}
+		const style = resolveDataLabelTextStyle(chartData, pieSeries, pointIndex);
+		const fontFamily = chartTextFontFamily(style);
+		return {
+			...built,
+			...(fontFamily ? { fontFamily } : {}),
+			...(style?.fontSize !== undefined ? { fontSize: style.fontSize } : {}),
+			...(style?.bold !== undefined ? { bold: style.bold } : {}),
+			// The label's own `txPr` colour (a number-format colour wins).
+			...(!built.color && style?.color ? { color: style.color } : {}),
+		};
+	};
+}
+
+/** A flat pie's slice colour: the point's own `c:dPt` fill, else the palette's. */
+function flatSliceFill(chartData: PptxChartData, i: number): string {
+	const pieSeries = chartData.series[0];
+	return pieSeries
+		? resolveVaryColorFill(pieSeries, i, paletteColor(i, chartData.colorPalette))
+		: paletteColor(i, chartData.colorPalette);
+}
+
+/**
+ * A pie's title and its legend of slice colours (`sliceFill`), placed in a
+ * `svgWidth x svgHeight` view.
+ */
+export function pieChrome(
+	chartData: PptxChartData,
+	categoryLabels: ReadonlyArray<string>,
+	svgWidth: number,
+	svgHeight: number,
+	sliceFill: (pointIndex: number) => string = (i) => flatSliceFill(chartData, i),
+): Pick<
+	ChartViewModel,
+	| 'title'
+	| 'titleX'
+	| 'titleY'
+	| 'gridlines'
+	| 'axisLabels'
+	| 'zeroLine'
+	| 'categoryLabels'
+	| 'legend'
+	| 'legendX'
+	| 'legendY'
+	| 'legendAnchor'
+> {
 	const legendPos = chartData.style?.legendPosition ?? 'b',
 		// Legend swatches must match the slices: a per-point `c:dPt` fill overrides
 		// the palette on the slice, so it overrides it on the swatch too.
-		legend: LegendEntry[] = categoryLabels.map((label, i) => ({
-			color: pieSeries
-				? resolveVaryColorFill(pieSeries, i, paletteColor(i, chartData.colorPalette))
-				: paletteColor(i, chartData.colorPalette),
-			label,
-		}));
+		legend: LegendEntry[] = categoryLabels.map((label, i) => ({ color: sliceFill(i), label }));
 	let legendX = svgWidth / 2;
 	let legendY = svgHeight - 8;
 	let legendAnchor: 'start' | 'middle' | 'end' = 'middle';
@@ -235,8 +290,6 @@ export function buildPieViewModel(
 	const title = resolveChartTitleText(chartData);
 
 	return {
-		svgWidth,
-		svgHeight,
 		title,
 		titleX: svgWidth / 2,
 		titleY: 14,
@@ -244,8 +297,6 @@ export function buildPieViewModel(
 		axisLabels: [],
 		zeroLine: undefined,
 		categoryLabels: [],
-		primitives,
-		dataLabels,
 		legend: chartData.style?.hasLegend ? legend : [],
 		legendX,
 		legendY,

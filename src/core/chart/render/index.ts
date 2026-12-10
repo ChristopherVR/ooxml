@@ -56,6 +56,20 @@ export {
 	type Vec3,
 } from './chart-3d-mesh';
 export { chart3DApplies, chart3DSvg } from './chart-3d-svg';
+export {
+	chart3DPieFitArea,
+	chart3DPieGeometry,
+	chart3DPieInsideLabel,
+	chart3DPieLabelOutside,
+	chart3DPieLeader,
+	chart3DPieOutsideLabel,
+	chart3DPiePaintOrder,
+	chart3DPieSlices,
+	type Chart3DPieGeometry,
+	type Chart3DPieLabelBox,
+	type Chart3DPieSlice,
+	type Chart3DPieWall,
+} from './chart-3d-pie-geometry';
 export { barShapeMesh, type BarShapeBounds } from './chart-3d-shapes';
 export { chartContourSvg } from './chart-3d-surface';
 export type { Chart3DSurfaceStyle, Chart3DSurfacesView } from './chart-3d-walls';

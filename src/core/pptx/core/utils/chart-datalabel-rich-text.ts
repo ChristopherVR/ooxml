@@ -44,12 +44,32 @@ function labelRunProperties(
 }
 
 /**
+ * The text of a `c:rich`: its paragraphs' runs and fields, one line per `a:p`
+ * (PowerPoint draws "Yes" over "79%" for two paragraphs).
+ */
+export function richParagraphText(rich: XmlObject, getLocalName: GetLocalName): string {
+	const key = findKey(rich, 'p', getLocalName);
+	const value = key ? rich[key] : undefined;
+	const paragraphs = (Array.isArray(value) ? value : [value]).filter(
+		(item): item is XmlObject => !!item && typeof item === 'object',
+	);
+	return (paragraphs.length > 0 ? paragraphs : [rich])
+		.map((paragraph) => {
+			const values: string[] = [];
+			collectAllText(paragraph, getLocalName, values);
+			return values.join('');
+		})
+		.join('\n');
+}
+
+/**
  * The `c:tx` for a label with literal text.
  *
  * An authored `c:rich` whose text is unchanged is kept as it is. When the text
  * was edited, it is written as one run that keeps the first run's `a:rPr`, and
  * the first paragraph keeps its `a:pPr` and `a:endParaRPr`, so the label keeps
- * its font, size and colour. A label with no `c:rich` gets a plain one.
+ * its font, size and colour. Each line of the text is a paragraph. A label with
+ * no `c:rich` gets a plain one.
  */
 export function buildDataLabelTx(
 	existingTx: XmlObject | undefined,
@@ -59,13 +79,12 @@ export function buildDataLabelTx(
 	const richKey = existingTx ? findKey(existingTx, 'rich', getLocalName) : undefined;
 	const rich = richKey ? firstNode(existingTx?.[richKey]) : undefined;
 	if (!existingTx || !richKey || !rich) {
+		const lines = text.split('\n').map((line) => ({ 'a:r': { 'a:t': line } }));
 		return {
-			'c:rich': { 'a:bodyPr': {}, 'a:lstStyle': {}, 'a:p': { 'a:r': { 'a:t': text } } },
+			'c:rich': { 'a:bodyPr': {}, 'a:lstStyle': {}, 'a:p': lines.length === 1 ? lines[0] : lines },
 		};
 	}
-	const authored: string[] = [];
-	collectAllText(rich, getLocalName, authored);
-	if (authored.join('') === text) {
+	if (richParagraphText(rich, getLocalName) === text) {
 		return existingTx;
 	}
 	const pKey = findKey(rich, 'p', getLocalName) ?? 'a:p';
@@ -73,17 +92,19 @@ export function buildDataLabelTx(
 	const pPr = child(paragraph, 'pPr', getLocalName);
 	const rPr = labelRunProperties(paragraph, getLocalName);
 	const endParaRPr = child(paragraph, 'endParaRPr', getLocalName);
-	const run: XmlObject = rPr ? { 'a:rPr': rPr, 'a:t': text } : { 'a:t': text };
-	const newParagraph: XmlObject = {};
-	if (pPr) {
-		newParagraph['a:pPr'] = pPr;
-	}
-	newParagraph['a:r'] = run;
-	if (endParaRPr) {
-		newParagraph['a:endParaRPr'] = endParaRPr;
-	}
+	const newParagraphs = text.split('\n').map((line) => {
+		const newParagraph: XmlObject = {};
+		if (pPr) {
+			newParagraph['a:pPr'] = pPr;
+		}
+		newParagraph['a:r'] = rPr ? { 'a:rPr': rPr, 'a:t': line } : { 'a:t': line };
+		if (endParaRPr) {
+			newParagraph['a:endParaRPr'] = endParaRPr;
+		}
+		return newParagraph;
+	});
 	const newRich: XmlObject = { ...rich };
-	newRich[pKey] = newParagraph;
+	newRich[pKey] = newParagraphs.length === 1 ? newParagraphs[0] : newParagraphs;
 	const tx: XmlObject = { ...existingTx };
 	tx[richKey] = newRich;
 	return tx;
