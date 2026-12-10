@@ -404,8 +404,14 @@ describe('saving an edit by splicing the changed body blocks', () => {
 			table,
 			`<w:commentRangeStart w:id="1"/>${table}<w:commentRangeEnd w:id="1"/>${paragraph(`<w:r><w:commentReference w:id="1"/></w:r>${run('After the table')}`)}`,
 		)
-			.replace('<w:commentRangeStart w:id="1"/>' + run('Comment starts here'), run('Comment starts here'))
-			.replace(`${run('Comment ends')}<w:commentRangeEnd w:id="1"/><w:r><w:commentReference w:id="1"/></w:r>`, run('Comment ends'));
+			.replace(
+				'<w:commentRangeStart w:id="1"/>' + run('Comment starts here'),
+				run('Comment starts here'),
+			)
+			.replace(
+				`${run('Comment ends')}<w:commentRangeEnd w:id="1"/><w:r><w:commentReference w:id="1"/></w:r>`,
+				run('Comment ends'),
+			);
 		const edits = {
 			last: EDITS['types into the last paragraph']!,
 			reference: typeInto('After the table'),
@@ -584,7 +590,11 @@ describe('saving an edit by splicing the changed body blocks', () => {
 		expect(xml).toContain('<w:background w:color="FFFFCC"/>');
 	});
 
-	const fresh = (id: string, text: string): Paragraph => ({ type: 'paragraph', id, runs: [{ text }] });
+	const fresh = (id: string, text: string): Paragraph => ({
+		type: 'paragraph',
+		id,
+		runs: [{ text }],
+	});
 	const insertAt =
 		(at: (model: DocumentModel) => number, ...added: Paragraph[]): Edit =>
 		(model) => {
@@ -608,9 +618,10 @@ describe('saving an edit by splicing the changed body blocks', () => {
 			2,
 		),
 		'splits a paragraph (Enter)': (model) =>
-			insertAt((m) => findBlock(m, 'Title text') + 1, fresh('p-new', 'second half'))(
-				typeInto('Title text', '')(model),
-			),
+			insertAt(
+				(m) => findBlock(m, 'Title text') + 1,
+				fresh('p-new', 'second half'),
+			)(typeInto('Title text', '')(model)),
 		'adds a paragraph at the start': insertAt(() => 0, fresh('p-new', 'First')),
 		'adds paragraphs at the end': insertAt(
 			(model) => model.blocks.length,

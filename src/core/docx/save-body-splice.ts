@@ -178,10 +178,13 @@ function addedOrRemoved(
 	};
 	const written = blocks.slice(...region.model);
 	const replaced = base.slice(...region.base);
-	const kept = new Set([...base.slice(0, head), ...base.slice(base.length - tail)].map((b) => b.id));
+	const kept = new Set(
+		[...base.slice(0, head), ...base.slice(base.length - tail)].map((b) => b.id),
+	);
 	const ids = new Set<string>();
 	for (const block of [...written, ...replaced]) {
-		if (block.contentControl || block.outerContentControls || tableControls(block)) return undefined;
+		if (block.contentControl || block.outerContentControls || tableControls(block))
+			return undefined;
 	}
 	for (const block of written) {
 		if (kept.has(block.id) || ids.has(block.id)) return undefined;
@@ -297,7 +300,9 @@ export function spliceBody(
 	const fragment =
 		source.slice(0, index.innerStart) +
 		stretches
-			.map((stretch, at) => marker(at) + source.slice(stretch.start, stretch.end) + marker(at, true))
+			.map(
+				(stretch, at) => marker(at) + source.slice(stretch.start, stretch.end) + marker(at, true),
+			)
 			.join('') +
 		source.slice(index.innerEnd);
 	const document = parseXml(fragment);

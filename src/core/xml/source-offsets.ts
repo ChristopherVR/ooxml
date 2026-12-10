@@ -14,10 +14,7 @@ export interface SourceOffsets {
  * into CR LF lines; some pictures come indented with them), and turns a lone CR into a line feed.
  * Undefined when the parser's text is not the source read that way (XML 1.1 line ends).
  */
-export function sourceOffsets(
-	sourceXml: string,
-	parsed: string,
-): SourceOffsets | undefined {
+export function sourceOffsets(sourceXml: string, parsed: string): SourceOffsets | undefined {
 	// Parser offsets of the dropped characters, in order: a dropped character k, at source offset
 	// s, sits before parser offset s - k.
 	const dropped: number[] = [];
