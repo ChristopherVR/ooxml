@@ -1,5 +1,5 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
-import { isValidLanguageTag } from './language';
+import { isWordLanguageId } from './language';
 import type { RunFormatting } from './run-style-model';
 import type { TextRun } from './model';
 import {
@@ -134,7 +134,7 @@ export function parseDirectRunProperties(
  * 4237) stays in the run's source properties: in the model it made every save of an edit fail
  * validation.
  */
-const readableLanguage = (value: string) => value === '' || isValidLanguageTag(value);
+const readableLanguage = (value: string) => value === '' || isWordLanguageId(value);
 
 /** Shared `w:rPr` -> `RunFormatting` parsing, used for direct runs, docDefaults and style catalogs. */
 export function parseRunProperties(props: XmlElement | undefined): RunFormatting {

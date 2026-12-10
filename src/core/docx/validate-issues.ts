@@ -2,7 +2,7 @@
 // Shared plumbing for pre-save model validation: issue records, the typed error and the
 // primitive schema-value predicates every rule is built from.
 import { isStThemeColor } from './generated/wml-simple-types';
-import { isValidLanguageTag } from './language';
+import { isWordLanguageId } from './language';
 import { parseHexColor } from './simple-types';
 
 /** One schema-invalid value found in a document model. */
@@ -117,7 +117,7 @@ export class Checker {
 	language(field: string, value: unknown): void {
 		// The empty string clears the attribute on write.
 		if (value === undefined || value === '') return;
-		if (typeof value !== 'string' || !isValidLanguageTag(value))
+		if (typeof value !== 'string' || !isWordLanguageId(value))
 			this.fail(field, value, `Invalid BCP 47 language tag: ${String(value)}`);
 	}
 }

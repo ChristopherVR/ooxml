@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isValidLanguageTag, isWordLanguageId } from './language';
 import JSZip from 'jszip';
 import { loadDocx } from './index';
 import { at, expectParagraph } from './test-support/access';
@@ -21,6 +22,16 @@ async function xmlOf(bytes: Uint8Array): Promise<string> {
 	const zip = await JSZip.loadAsync(bytes);
 	return (await zip.file('word/document.xml')?.async('string')) ?? '';
 }
+
+describe('Word language ids and BCP 47 tags', () => {
+	it('keeps the Word forms out of the BCP 47 check', () => {
+		for (const id of ['0409', 'es-ES_tradnl', 'de-DE_phoneb', 'en-US'])
+			expect(isWordLanguageId(id)).toBe(true);
+		for (const id of ['0409', 'es-ES_tradnl']) expect(isValidLanguageTag(id)).toBe(false);
+		for (const id of ['en--US', 'en_', '_tradnl', 'es-ES_trad_nl', '04090', 'en"><evil'])
+			expect(isWordLanguageId(id)).toBe(false);
+	});
+});
 
 describe('DOCX multilingual metadata', () => {
 	it('reads direct paragraph direction, script languages, run RTL and Unicode verbatim', async () => {

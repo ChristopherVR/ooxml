@@ -1,7 +1,7 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import { elements, first, getW, type XmlElement, WORD_NS, WORD_DATE_UTC_NS } from './xml';
 import { isWordHighlightToken } from './highlight';
-import { isValidLanguageTag } from './language';
+import { isWordLanguageId } from './language';
 import { isWordUnderlineStyle } from './underline';
 import { isThemeColorToken } from './theme-color';
 import { isLigatures, WORD_2010_NS } from './ligatures';
@@ -173,7 +173,7 @@ export function runPropertiesHaveUnknownContent(properties: XmlElement | undefin
 			property.localName === 'lang' &&
 			['val', 'eastAsia', 'bidi'].some((key) => {
 				const language = getW(property, key);
-				return language !== undefined && !isValidLanguageTag(language);
+				return language !== undefined && !isWordLanguageId(language);
 			})
 		)
 			return true;

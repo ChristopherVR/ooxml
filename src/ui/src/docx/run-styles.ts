@@ -3,6 +3,7 @@ import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import { Decoration } from 'prosemirror-view';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import {
+	isValidLanguageTag,
 	resolveRunFormatting,
 	reviewRunFormatting,
 	type DocumentModel,
@@ -147,7 +148,9 @@ export function runStylesPlugin(
 						const originalAttrs =
 							mode === 'original'
 								? {
-										...(run.language ? { lang: run.language } : {}),
+										...(run.language && isValidLanguageTag(run.language)
+											? { lang: run.language }
+											: {}),
 										...(run.rtl !== undefined ? { dir: run.rtl ? 'rtl' : 'ltr' } : {}),
 										...(projected.error ? { 'data-review-format-error': projected.error } : {}),
 									}
@@ -157,7 +160,9 @@ export function runStylesPlugin(
 							localDecorations.push(
 								builder.node(start + offset, start + offset + child.nodeSize, {
 									style: `${runFormattingCss(resolved, model.theme, undefined, model.fontFallbacks)};${reviewRunCss(resolved)}`,
-									...(run.language ? { lang: run.language } : {}),
+									...(run.language && isValidLanguageTag(run.language)
+										? { lang: run.language }
+										: {}),
 									...(run.rtl !== undefined ? { dir: run.rtl ? 'rtl' : 'ltr' } : {}),
 									...(projected.error ? { 'data-review-format-error': projected.error } : {}),
 									...(hidden ? { class: 'dve-hidden-text' } : {}),

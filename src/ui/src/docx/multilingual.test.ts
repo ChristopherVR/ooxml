@@ -107,4 +107,50 @@ describe('multilingual editor metadata', () => {
 		expect(actions).toContainEqual({ type: 'paragraphDirection', value: 'rtl' });
 		expect(actions).toContainEqual({ type: 'search' });
 	});
+
+	it('keeps Word language ids out of the custom BCP 47 field', async () => {
+		const ribbon = createRibbon();
+		document.body.append(ribbon);
+		(await ribbonTab(ribbon, 'review')).click();
+		const actions: RibbonAction[] = [];
+		ribbon.addEventListener('ribbon-action', (event) =>
+			actions.push((event as CustomEvent<RibbonAction>).detail),
+		);
+		const custom = ribbon.querySelector<HTMLInputElement>(
+			'[aria-label="Custom text language tag"]',
+		)!;
+		for (const value of ['0409', 'es-ES_tradnl']) {
+			custom.value = value;
+			custom.dispatchEvent(new Event('change', { bubbles: true }));
+			expect(custom.validationMessage).not.toBe('');
+		}
+		expect(actions.filter((action) => action.type === 'language')).toEqual([]);
+	});
+
+	it('keeps a Word language id through the editor without making it an HTML lang', () => {
+		const model = createDocument();
+		model.blocks = [
+			{
+				type: 'paragraph',
+				id: 'ids',
+				runs: [
+					{ text: 'Hola', language: 'es-ES_tradnl' },
+					{ text: 'Hello', language: '0409' },
+					{ text: 'Hi', language: 'en-GB' },
+				],
+			},
+		];
+		const editorDoc = modelToDoc(model);
+		expect(docToModel(editorDoc, model).blocks).toEqual(model.blocks);
+		const spans: unknown[] = [];
+		editorDoc.firstChild!.forEach((node) => {
+			const mark = node.marks.find((item) => item.type === schema.marks.language)!;
+			spans.push((schema.marks.language.spec.toDOM!(mark, true) as unknown as unknown[])[1]);
+		});
+		expect(spans).toEqual([
+			{ 'data-docx-language': 'es-ES_tradnl' },
+			{ 'data-docx-language': '0409' },
+			{ lang: 'en-GB' },
+		]);
+	});
 });

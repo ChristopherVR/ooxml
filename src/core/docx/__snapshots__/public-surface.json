@@ -427,6 +427,7 @@
 	"isValidPictureCrop",
 	"isWordClipboardHtml",
 	"isWordHighlightToken",
+	"isWordLanguageId",
 	"isWordUnderlineStyle",
 	"latentStyleChoices",
 	"lineSpacingLabel",

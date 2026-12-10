@@ -1,5 +1,6 @@
 import type { DOMOutputSpec, MarkSpec } from 'prosemirror-model';
 import { isWordHighlightToken, wordHighlightColors } from '../index';
+import { isValidLanguageTag } from '../language';
 import { reviewMarks } from './review-schema';
 import { runPropertiesMark } from './run-extra-mark';
 import { linkMarkSpec } from './inline-content-schema';
@@ -132,9 +133,10 @@ export const markSpecs = {
 		},
 		parseDOM: [
 			{
-				tag: 'span[lang], span[data-docx-east-asia-language], span[data-docx-bidi-language]',
+				tag: 'span[lang], span[data-docx-language], span[data-docx-east-asia-language], span[data-docx-bidi-language]',
 				getAttrs: (el) => ({
-					language: (el as HTMLElement).getAttribute('lang'),
+					language:
+						(el as HTMLElement).dataset.docxLanguage || (el as HTMLElement).getAttribute('lang'),
 					eastAsiaLanguage: (el as HTMLElement).dataset.docxEastAsiaLanguage || null,
 					bidiLanguage: (el as HTMLElement).dataset.docxBidiLanguage || null,
 				}),
@@ -142,7 +144,10 @@ export const markSpecs = {
 		],
 		toDOM: (mark) => {
 			const attrs: Record<string, string> = {};
-			if (mark.attrs.language) attrs.lang = mark.attrs.language;
+			// Only a BCP 47 tag is an HTML language; a Word id (`0409`, `es-ES_tradnl`) rides along.
+			if (mark.attrs.language && isValidLanguageTag(mark.attrs.language))
+				attrs.lang = mark.attrs.language;
+			else if (mark.attrs.language) attrs['data-docx-language'] = mark.attrs.language;
 			if (mark.attrs.eastAsiaLanguage)
 				attrs['data-docx-east-asia-language'] = mark.attrs.eastAsiaLanguage;
 			if (mark.attrs.bidiLanguage) attrs['data-docx-bidi-language'] = mark.attrs.bidiLanguage;
