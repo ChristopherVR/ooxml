@@ -1,7 +1,7 @@
 import { evaluatePresetShape } from '../../../geometry/preset-shape-evaluator';
 
 const CONNECTOR_PRESET = /^(?:bent|curved)connector[2-5]$/iu;
-const PATH_TOKEN = /[MLQCZ]|[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/giu;
+const PATH_TOKEN = /[MLQCZ]|[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/giu;
 const COMMAND_ARITY: Readonly<Record<string, number>> = {
 	M: 2,
 	L: 2,

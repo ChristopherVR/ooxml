@@ -32,7 +32,7 @@ const POINTS_PER_UNIT: Record<string, number> = {
 
 /** A length (`.25in`, `-18.0pt`, `1.0cm`) in points, or `undefined` for other values. */
 export function cssPoints(value: string | undefined): number | undefined {
-	const match = /^\s*(-?(?:\d+\.?\d*|\.\d+))\s*(pt|in|cm|mm|pc|px)?\s*$/i.exec(value ?? '');
+	const match = /^\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s*(pt|in|cm|mm|pc|px)?\s*$/i.exec(value ?? '');
 	if (!match) return undefined;
 	const number = Number(match[1]);
 	if (!Number.isFinite(number)) return undefined;

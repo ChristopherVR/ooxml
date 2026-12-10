@@ -98,7 +98,7 @@ function dateOf(value: MailMergeValue): Date | undefined {
 	return undefined;
 }
 
-const NUMBER = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i;
+const NUMBER = /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i;
 
 function validDate(value: MailMergeValue): Date | undefined {
 	const date = dateOf(value);

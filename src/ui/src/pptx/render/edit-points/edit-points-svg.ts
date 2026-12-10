@@ -13,8 +13,8 @@ import type { EditGeometryPen } from './edit-points-pen';
 import type { EditPoint } from './edit-points-types';
 
 const COMMAND_RE = /[MLHVCSQTAZ][^MLHVCSQTAZ]*/gi;
-const NUMBER_RE = /[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi;
-const LEADING_NUMBER_RE = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/i;
+const NUMBER_RE = /[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/gi;
+const LEADING_NUMBER_RE = /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/i;
 
 /** How many numbers one repetition of each command consumes. */
 const ARITY: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7 };

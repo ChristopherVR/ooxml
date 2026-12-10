@@ -22,7 +22,7 @@ import { gzipSync } from 'node:zlib';
 
 export const MARKER = '<!-- ooxml-bundle-size -->';
 const STATIC_IMPORT =
-	/\b(?:import|export)\s*(?:[\w*{}\s,$]*?\s*from\s*)?['"](\.{1,2}\/[^'"]+)['"]/g;
+	/\b(?:import|export)\s*(?:[\w*{}\s,$]*?from\s*)?['"](\.{1,2}\/[^'"]+)['"]/g;
 
 /** The ESM file of an `exports` target, or undefined for types, JSON and CSS-only entries. */
 function esmTarget(target) {
@@ -63,7 +63,7 @@ export function measurePackage(directory) {
 	const escaped = manifest.name.replace(/[^\w-]/g, (character) => `\\${character}`);
 	const own = {
 		pattern: new RegExp(
-			String.raw`\b(?:import|export)\s*(?:[\w*{}\s,$]*?\s*from\s*)?['"](${escaped}(?:/[\w./-]+)?)['"]`,
+			String.raw`\b(?:import|export)\s*(?:[\w*{}\s,$]*?from\s*)?['"](${escaped}(?:/[\w./-]+)?)['"]`,
 			'g',
 		),
 		resolveSelf(specifier) {

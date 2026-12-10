@@ -67,7 +67,7 @@ interface ParsedToken {
  * each prefix attached to the value it qualifies.
  */
 const VALUE_TOKEN =
-	/(?:(['"!])\s*)?(\?|\*|-?#[\da-fA-F]+|-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/gu;
+	/(?:(['"!])\s*)?(\?|\*|-?#[\da-fA-F]+|-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)/gu;
 
 /** Scan one comma-delimited point into its channel value tokens. */
 function scanValueTokens(rawPoint: string, channelCount: number): string[] {

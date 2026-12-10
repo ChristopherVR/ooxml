@@ -51,7 +51,7 @@ export const sameSpec = (a: RefSpec, b: RefSpec): boolean =>
 const needsQuote = (name: string): boolean =>
 	!/^[A-Za-z_¡-￿][A-Za-z0-9_.¡-￿]*$/.test(name) ||
 	/^[A-Za-z]{1,3}\d+$/.test(name) ||
-	/^(?:R\d*C?\d*|C\d*)$/i.test(name) ||
+	/^(?:R\d*(?:C\d*)?|C\d*)$/i.test(name) ||
 	/^(?:TRUE|FALSE)$/i.test(name);
 
 /** The text of a sheet prefix (`Sheet1!`, `'My Sheet'!`), quoted when needed. */

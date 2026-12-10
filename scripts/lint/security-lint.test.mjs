@@ -338,6 +338,32 @@ describe('security lint rules', () => {
 			assert.deepEqual(findings(allowed), [], allowed);
 	});
 
+	it('flags two unbounded runs of one character with only optional text between them', () => {
+		// The shape of code scanning alert 538 (js/polynomial-redos) and its relatives. Every flagged
+		// pattern is also eslint-plugin-regexp's, whose findings a file's baseline can absorb; this
+		// rule has no baseline, so the shape cannot come back.
+		for (const flagged of [
+			'export const r = /^[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?$/i;',
+			'export const r = /-?\\d*\\.?\\d+/g;',
+			'export const r = /^R\\d*C?\\d*$/i;',
+			'export const r = /\\bimport\\s*\\(?\\s*["\']/g;',
+			'export const r = /^\\d*\\d+$/;',
+			"export const r = new RegExp('^\\\\s*,?\\\\s*$');",
+		])
+			assert.ok(findings(flagged).includes('no-adjacent-overlapping-runs'), flagged);
+		for (const allowed of [
+			'export const r = /^[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[-+]?\\d+)?$/i;',
+			'export const r = /-?(?:\\d*\\.)?\\d+/g;',
+			'export const r = /^R\\d*(?:C\\d*)?$/i;',
+			'export const r = /\\bimport\\s*(?:\\(\\s*)?["\']/g;',
+			'export const r = /^\\s*:\\s*$/;',
+			'export const r = /^[a-z]+\\d*$/;',
+		])
+			assert.deepEqual(findings(allowed), [], allowed);
+		// Off in tests, like the polynomial check: code scanning reports it only on outside input.
+		assert.deepEqual(findings('export const r = /^\\d+\\.?\\d*$/;', 'case.test.ts'), []);
+	});
+
 	it('checks escaping and markup removal in tests, which code scanning reports', () => {
 		assert.deepEqual(
 			findings("export const f = (x: string) => x.replace('\\t', '');", 'a.test.ts'),

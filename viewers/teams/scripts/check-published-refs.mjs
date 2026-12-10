@@ -34,7 +34,7 @@ export const PUBLISHED_DIRS = {
 // `from '<x>'`, bare `import '<x>'`, `import('<x>')` and `require('<x>')`; the specifier must look
 // like a module id so prose such as `from": "` inside a string never matches.
 const SPECIFIER =
-	/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["']((?:@[\w.-]+\/)?[\w.-]+(?:\/[\w./-]*)?|\.{1,2}\/[\w./-]*)["']/gu;
+	/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)["']((?:@[\w.-]+\/)?[\w.-]+(?:\/[\w./-]*)?|\.{1,2}\/[\w./-]*)["']/gu;
 
 /** Module specifiers a source file imports, de-duplicated, relative ones excluded. */
 export function importedPackages(source) {

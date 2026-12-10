@@ -118,7 +118,7 @@ function prepare(field: FormFieldInfo, value: FormFieldValue): PreparedValue {
 		return { text: shown, date };
 	}
 	if (field.type === 'number') {
-		if (typeof value !== 'number' && !/^[-+]?(\d+\.?\d*|\.\d+)$/u.test(text.trim()))
+		if (typeof value !== 'number' && !/^[-+]?(\d+(?:\.\d*)?|\.\d+)$/u.test(text.trim()))
 			return { reason: 'expected a number' };
 		const amount = Number(text);
 		return { text: (field.format && formatNumber(amount, field.format)) || String(amount) };

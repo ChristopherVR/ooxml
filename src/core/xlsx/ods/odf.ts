@@ -75,7 +75,7 @@ const UNIT_POINTS: Record<string, number> = {
 
 /** An ODF length (`1.5cm`, `14pt`, `0.3in`) in points, or undefined. */
 export function lengthToPoints(raw: string | undefined): number | undefined {
-	const m = /^\s*(-?\d*\.?\d+(?:[eE][+-]?\d+)?)\s*(pt|cm|mm|in|pc|px)\s*$/.exec(raw ?? '');
+	const m = /^\s*(-?(?:\d*\.)?\d+(?:[eE][+-]?\d+)?)\s*(pt|cm|mm|in|pc|px)\s*$/.exec(raw ?? '');
 	if (!m) return undefined;
 	const value = Number(m[1]) * (UNIT_POINTS[m[2] as string] as number);
 	return Number.isFinite(value) ? value : undefined;

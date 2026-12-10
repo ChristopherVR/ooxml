@@ -7,7 +7,7 @@ import { mergeBorder, mergeFont } from './style-view';
 /** A literal number or string operand, evaluated without the formula engine. */
 export function literal(formula: string): CellValue | undefined {
 	const text = formula.trim();
-	if (/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(text)) return Number(text);
+	if (/^[+-]?(\d+(?:\.\d*)?|\.\d+)(e[+-]?\d+)?$/i.test(text)) return Number(text);
 	const quoted = /^"((?:[^"]|"")*)"$/.exec(text);
 	if (quoted) return (quoted[1] ?? '').replace(/""/g, '"');
 	if (/^TRUE$/i.test(text)) return true;

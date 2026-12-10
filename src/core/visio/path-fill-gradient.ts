@@ -21,7 +21,7 @@ export function pathFillGradient(
 	const commands = path.match(/[A-Za-z]/g)?.join('');
 	if (commands === 'MAAZ') {
 		// Canonical axis-aligned Ellipse output from geometry.ts; never flatten its curve.
-		const values = path.match(/-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g)?.map(Number);
+		const values = path.match(/-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/g)?.map(Number);
 		const expected = [
 			width,
 			height / 2,

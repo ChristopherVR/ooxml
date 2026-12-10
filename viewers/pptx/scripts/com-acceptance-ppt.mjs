@@ -301,21 +301,21 @@ async function runHyperlinkCase() {
 	// ppActionEndShow=6.
 	const expectations = [
 		{
-			re: /^SHAPE \d+ .*?\s+action=7 address=https:\/\/example\.com\/path\?q=1/m,
+			re: /^SHAPE \d+ .*?\saction=7 address=https:\/\/example\.com\/path\?q=1/m,
 			label: 'url shape',
 		},
-		{ re: /^SHAPE \d+ .*?\s+action=7 address= subaddress=258,3,/m, label: 'slide-jump shape' },
-		{ re: /^SHAPE \d+ .*?\s+action=1 /m, label: 'next-slide shape' },
-		{ re: /^SHAPE \d+ .*?\s+action=2 /m, label: 'previous-slide shape' },
-		{ re: /^SHAPE \d+ .*?\s+action=3 /m, label: 'first-slide shape' },
-		{ re: /^SHAPE \d+ .*?\s+action=4 /m, label: 'last-slide shape' },
-		{ re: /^SHAPE \d+ .*?\s+action=6 /m, label: 'end-show shape' },
+		{ re: /^SHAPE \d+ .*?\saction=7 address= subaddress=258,3,/m, label: 'slide-jump shape' },
+		{ re: /^SHAPE \d+ .*?\saction=1 /m, label: 'next-slide shape' },
+		{ re: /^SHAPE \d+ .*?\saction=2 /m, label: 'previous-slide shape' },
+		{ re: /^SHAPE \d+ .*?\saction=3 /m, label: 'first-slide shape' },
+		{ re: /^SHAPE \d+ .*?\saction=4 /m, label: 'last-slide shape' },
+		{ re: /^SHAPE \d+ .*?\saction=6 /m, label: 'end-show shape' },
 		{
-			re: /^SHAPE \d+ .*?\s+action=7 address=mailto:test@example\.com/m,
+			re: /^SHAPE \d+ .*?\saction=7 address=mailto:test@example\.com/m,
 			label: 'mailto shape',
 		},
 		{
-			re: /^RUN \d+ .*linked.*\s+action=7 address=https:\/\/run-level\.example\.com\//m,
+			re: /^RUN \d+ .*linked.*\saction=7 address=https:\/\/run-level\.example\.com\//m,
 			label: 'run-level hyperlink',
 		},
 	];

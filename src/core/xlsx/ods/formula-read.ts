@@ -159,7 +159,7 @@ export function openFormulaToExcel(source: string): string | undefined {
 			out += m[0];
 			i += m[0].length;
 		} else if (/[0-9]/.test(ch) || (ch === '.' && /[0-9]/.test(source[i + 1] ?? ''))) {
-			const m = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(source.slice(i)) as RegExpExecArray;
+			const m = /^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/.exec(source.slice(i)) as RegExpExecArray;
 			out += m[0];
 			i += m[0].length;
 		} else if (/[A-Za-z_¡-￿]/.test(ch)) {

@@ -31,7 +31,7 @@ export const FIELDVALUE = spec(
 			if (value === '0' || value === 'false') return false;
 			return ERR.VALUE;
 		}
-		if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?$/.test(value)) return ERR.VALUE;
+		if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$/.test(value)) return ERR.VALUE;
 		const number = Number(value);
 		return Number.isFinite(number) && (type !== 'i' || Number.isInteger(number))
 			? number

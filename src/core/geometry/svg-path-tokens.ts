@@ -15,7 +15,7 @@ export interface SvgPathToken {
 	values: number[];
 }
 
-const NUMBER_RE = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/uy;
+const NUMBER_RE = /[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/uy;
 const UNICODE_SPACE = /\s/u;
 
 function isCommandCode(code: number): boolean {

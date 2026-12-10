@@ -44,7 +44,7 @@ const PATTERNS = [
 	// import x from '...', export { y } from '...', across lines
 	/\b(?:import|export)\b[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]/g,
 	// import '...' and import('...')
-	/\bimport\s*\(?\s*['"]([^'"]+)['"]/g,
+	/\bimport\s*(?:\(\s*)?['"]([^'"]+)['"]/g,
 	/\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
 	/\bnew\s+URL\s*\(\s*['"]([^'"]+)['"]\s*,\s*import\.meta\.url/g,
 	/@import\s+(?:url\(\s*)?['"]([^'"]+)['"]/g,
@@ -52,7 +52,7 @@ const PATTERNS = [
 /** Imports whose target is only partly written: the folder they name stands for all of it. */
 const PARTIAL = [
 	/\bimport\s*\(\s*`([^`$]*)/g,
-	/\bimport\.meta\.glob\s*\(\s*\[?\s*['"]([^'"*{]*)/g,
+	/\bimport\.meta\.glob\s*\(\s*(?:\[\s*)?['"]([^'"*{]*)/g,
 	/\bnew\s+URL\s*\(\s*`([^`$]*)`?[^)]*import\.meta\.url/g,
 ];
 

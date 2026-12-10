@@ -75,8 +75,8 @@ export class PdfLexer {
 		const start = this.pos;
 		while (this.pos < bytes.length && isRegular(bytes[this.pos])) this.pos++;
 		const word = latin1(bytes, start, this.pos);
-		if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(word)) return Number(word);
-		if (/^[+-]?\d*\.?\d*$/.test(word) && /\d/.test(word)) return Number.parseFloat(word) || 0;
+		if (/^[+-]?(\d+(?:\.\d*)?|\.\d+)$/.test(word)) return Number(word);
+		if (/^[+-]?\d*(?:\.\d*)?$/.test(word) && /\d/.test(word)) return Number.parseFloat(word) || 0;
 		if (word === 'true') return true;
 		if (word === 'false') return false;
 		if (word === 'null') return null;

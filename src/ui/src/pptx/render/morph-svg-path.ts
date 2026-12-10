@@ -36,7 +36,7 @@ export function parseSvgPath(d: string): SvgPathCommand[] {
 
 		if (rest.length > 0) {
 			// Extract numbers (including negative and decimal)
-			const nums = rest.match(/-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/gu);
+			const nums = rest.match(/-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/gu);
 			if (nums) {
 				for (const n of nums) {
 					const val = Number.parseFloat(n);

@@ -79,7 +79,7 @@ export const TEXT_CONVERT: FunctionSpec[] = [
 			text = text.split(group).join('');
 			if (decimal !== '.') text = text.replace(decimal, '.');
 			const value = Number(text);
-			if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(text) || !Number.isFinite(value))
+			if (!/^[+-]?(\d+(?:\.\d*)?|\.\d+)(e[+-]?\d+)?$/i.test(text) || !Number.isFinite(value))
 				fail(ERR.VALUE);
 			return value / Math.pow(100, percent);
 		},

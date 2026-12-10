@@ -99,7 +99,7 @@ export function countAuthoredInkPathSamples(path: string): number | undefined {
 	let commands = 0;
 	let numbers = 0;
 	let singleCoordinate = false;
-	const tokens = /[a-df-z]|[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/giu;
+	const tokens = /[a-df-z]|[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/giu;
 	let match = tokens.exec(path);
 	while (match) {
 		if (/^[a-z]/iu.test(match[0])) {

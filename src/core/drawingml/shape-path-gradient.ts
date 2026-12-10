@@ -124,7 +124,7 @@ const ARG_COUNT: Record<string, number> = { M: 2, L: 2, Q: 4, C: 6, A: 7, Z: 0 }
  * `undefined` for any other command, so the caller can fall back.
  */
 export function scalePathAbout(d: string, s: number, fx: number, fy: number): string | undefined {
-	const tokens = d.match(/[A-Za-z]|-?\d*\.?\d+(?:e[-+]?\d+)?/gu);
+	const tokens = d.match(/[A-Za-z]|-?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gu);
 	if (!tokens) return undefined;
 	const out: string[] = [];
 	let i = 0;

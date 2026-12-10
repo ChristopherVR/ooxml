@@ -7,7 +7,7 @@
 import { splitCssList, splitCssTokens } from './css-top-level-split';
 import type { ShadowLayer } from './morph-effect-shadow';
 
-const LENGTH = /^-?(?:\d+\.?\d*|\.\d+)(?:px)?$/u;
+const LENGTH = /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:px)?$/u;
 
 /** Parse a CSS colour this module can fade: `rgb()`, `rgba()` or hex. */
 function parseColor(token: string): [number, number, number, number] | undefined {

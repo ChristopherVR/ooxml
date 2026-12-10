@@ -18,7 +18,7 @@ export interface CalculatedItemFormula {
 const PLACEHOLDER = '__PIVOTITEM';
 const MAX_FORMULA = 8192;
 const SIMPLE = /^[A-Za-z_][A-Za-z0-9_.]*$/;
-const NUMBER = /^(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?/;
+const NUMBER = /^(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?/;
 const NAME_START = /[A-Za-z_À-￿]/;
 const NAME_PART = /[A-Za-z0-9_.À-￿]/;
 

@@ -83,7 +83,7 @@ function* shippedFiles(root, directory, ignored) {
 const JSZIP_BINDINGS = [
 	/\bimport\s+(?!type\b)(?:\*\s+as\s+)?([\w$]+)\s+from\s+['"]jszip['"]/g,
 	/\bimport\s*\{[^}]*\bdefault\s+as\s+([\w$]+)[^}]*\}\s*from\s+['"]jszip['"]/g,
-	/\b(?:const|let|var)\s+([\w$]+)\s*=\s*\(?\s*(?:await\s+)?(?:import|require)\(\s*['"]jszip['"]\s*\)/g,
+	/\b(?:const|let|var)\s+([\w$]+)\s*=\s*(?:\(\s*)?(?:await\s+)?(?:import|require)\(\s*['"]jszip['"]\s*\)/g,
 ];
 const ALIAS =
 	/\b(?:const|let|var)\s+([\w$]+)(?:\s*:[^=\n]+)?\s*=\s*(?:new\s+)?([\w$]+)(?:\.default)?\s*(?:\(\s*\))?\s*(?:;|$)/gm;

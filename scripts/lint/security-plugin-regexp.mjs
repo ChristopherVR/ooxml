@@ -230,3 +230,67 @@ export function exponentialShape(pattern, flags = '') {
 	const alternatives = parsePattern(pattern);
 	return alternatives && findShape(alternatives, flags);
 }
+
+/** Whether two single-character atoms can match one and the same character. */
+function sharesChar(left, right, flags) {
+	if (left.source === right.source) return true;
+	const chars = charsOf(right, flags);
+	return [...charsOf(left, flags)].some((char) => chars.has(char));
+}
+
+/** The first run pair of `sequence` (searching groups too) that can trade characters. */
+function findRunPair(alternatives, flags) {
+	for (const sequence of alternatives) {
+		for (let a = 0; a < sequence.length; a++) {
+			const term = sequence[a];
+			if (term.atom.alternatives) {
+				const inner = findRunPair(term.atom.alternatives, flags);
+				if (inner) return inner;
+			}
+			if (term.atom.kind !== 'char' || !unbounded(term)) continue;
+			for (let b = a + 1; b < sequence.length; b++) {
+				const next = sequence[b];
+				if (next.atom.kind !== 'char') break;
+				if (unbounded(next) && sharesChar(term.atom, next.atom, flags)) {
+					return { left: term, right: next, between: sequence.slice(a + 1, b) };
+				}
+				if (minOf(next) > 0) break;
+			}
+		}
+	}
+	return undefined;
+}
+
+const termSource = (term) => {
+	const { quantifier } = term;
+	if (!quantifier) return term.atom.source;
+	const { min, max } = quantifier;
+	const suffix =
+		max === UNBOUNDED
+			? min === 0
+				? '*'
+				: min === 1
+					? '+'
+					: `{${min},}`
+			: min === 0 && max === 1
+				? '?'
+				: min === max
+					? `{${min}}`
+					: `{${min},${max}}`;
+	return `${term.atom.source}${suffix}`;
+};
+
+/**
+ * Two unbounded runs that can match the same character with nothing but optional characters
+ * between them (`\d+\.?\d*`, `\d*\d+`, `\s*,?\s*`), as `{ runs }` naming them, or undefined. When
+ * the optional part is skipped, a long run of that character can be split between the two runs in
+ * as many ways as it is long, at every start position: CodeQL reports this as
+ * `js/polynomial-redos`. Used by `security/no-adjacent-overlapping-runs` in `security-plugin.mjs`.
+ */
+export function adjacentRunsShape(pattern, flags = '') {
+	if (!/[*+}]/.test(pattern)) return undefined;
+	const alternatives = parsePattern(pattern);
+	const pair = alternatives && findRunPair(alternatives, flags);
+	if (!pair) return undefined;
+	return { runs: [pair.left, ...pair.between, pair.right].map(termSource).join('') };
+}

@@ -169,7 +169,7 @@ function authoredSpace(root: unknown): { width: number; height: number } | undef
 }
 
 const AUTHORED_POINT =
-	/([ML])\s*(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)[,\s]+(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)/giu;
+	/([ML])\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)[,\s]+(-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)/giu;
 
 /** An authored path stretched from the space it was drawn in onto `box`, else as it is. */
 function scaleAuthoredPath(

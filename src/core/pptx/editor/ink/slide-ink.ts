@@ -23,7 +23,7 @@ function slidePoints(element: PptxElement, path: string): InkCoordinate[] {
 		return [];
 	}
 	const samples = path.matchAll(
-		/([ML])\s*(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)[,\s]+(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)/giu,
+		/([ML])\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)[,\s]+(-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)/giu,
 	);
 	const angle = ((element.rotation ?? 0) * Math.PI) / 180;
 	const cos = Math.cos(angle);

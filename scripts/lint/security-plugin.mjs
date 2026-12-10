@@ -8,7 +8,7 @@
  * shrink; see `docs/project/security-lint.md`.
  */
 
-import { exponentialShape } from './security-plugin-regexp.mjs';
+import { adjacentRunsShape, exponentialShape } from './security-plugin-regexp.mjs';
 
 /** The string a literal or expression-free template literal holds, if any. */
 function staticString(node) {
@@ -825,6 +825,37 @@ const noWildcardPostMessage = {
 	},
 };
 
+const noAdjacentOverlappingRuns = {
+	meta: {
+		type: 'problem',
+		docs: {
+			description:
+				'Do not put two unbounded runs of the same character next to each other (js/polynomial-redos).',
+		},
+		messages: {
+			runs: "In {{runs}} the two unbounded runs can match the same character with only optional text between them, so a long run of it is split between them in every possible way before a match fails: quadratic (js/polynomial-redos). Make the second run part of the optional piece ('\\d+(?:\\.\\d*)?', not '\\d+\\.?\\d*'), or drop the redundant run ('\\d+', not '\\d*\\d+').",
+		},
+		schema: [],
+	},
+	create(context) {
+		const check = (node, regex) => {
+			const shape = regex && adjacentRunsShape(regex.pattern, regex.flags);
+			if (shape) context.report({ node, messageId: 'runs', data: { runs: shape.runs } });
+		};
+		return {
+			Literal(node) {
+				if (node.regex) check(node, node.regex);
+			},
+			NewExpression(node) {
+				check(node, staticRegExp(node));
+			},
+			CallExpression(node) {
+				check(node, staticRegExp(node));
+			},
+		};
+	},
+};
+
 const noExponentialRegExp = {
 	meta: {
 		type: 'problem',
@@ -981,6 +1012,7 @@ export default {
 		'no-message-without-origin-check': noMessageWithoutOriginCheck,
 		'no-incomplete-url-scheme-check': noIncompleteUrlSchemeCheck,
 		'no-loose-host-regexp': noLooseHostRegExp,
+		'no-adjacent-overlapping-runs': noAdjacentOverlappingRuns,
 		'no-prototype-polluting-assignment': noPrototypePollutingAssignment,
 		'no-dynamic-option-copy': noDynamicOptionCopy,
 		'no-insecure-randomness': noInsecureRandomness,

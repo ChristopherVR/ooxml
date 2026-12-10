@@ -103,7 +103,7 @@ function flattenArc(
 
 /** Flatten absolute `M L H V C Q A Z` path data into polylines, or `undefined` for anything else. */
 export function flattenPath(d: string): Point[][] | undefined {
-	const tokens = d.match(/[A-Za-z]|-?\d*\.?\d+(?:e[-+]?\d+)?/giu);
+	const tokens = d.match(/[A-Za-z]|-?(?:\d*\.)?\d+(?:e[-+]?\d+)?/giu);
 	if (!tokens) {
 		return undefined;
 	}

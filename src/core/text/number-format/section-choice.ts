@@ -1,7 +1,7 @@
 import type { Condition } from './types';
 
 export function numberFormatCondition(content: string): Condition | undefined {
-	const match = /^(<=|>=|<>|<|>|=)\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)$/i.exec(content);
+	const match = /^(<=|>=|<>|<|>|=)\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)$/i.exec(content);
 	const op = match?.[1];
 	switch (op) {
 		case '<':

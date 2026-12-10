@@ -108,7 +108,7 @@ export function scanSource(source, fileName = 'inline.spec.ts') {
 			const fixtures = callback?.parameters?.[0]?.name.getText(sourceFile) ?? '';
 			const body = callback?.body?.getText(sourceFile) ?? '';
 			if (
-				!/^\{\s*browser\s*,?\s*\}$/.test(fixtures) ||
+				!/^\{\s*browser\s*(?:,\s*)?\}$/.test(fixtures) ||
 				!body.includes('acrossFrameworks(') ||
 				/browser\.(newPage|newContext)/.test(body)
 			) {

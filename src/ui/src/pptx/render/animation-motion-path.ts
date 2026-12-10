@@ -43,7 +43,7 @@ function allFinite(values: number[]): boolean {
  * points. Returns an empty array for an unparseable path.
  */
 export function parseMotionPathPoints(motionPath: string): MotionPoint[] {
-	const tokens = motionPath.match(/[MLCZmlcz]|-?\d*\.?\d+(?:[eE][-+]?\d+)?/gu);
+	const tokens = motionPath.match(/[MLCZmlcz]|-?(?:\d*\.)?\d+(?:[eE][-+]?\d+)?/gu);
 	if (!tokens) {
 		return [];
 	}

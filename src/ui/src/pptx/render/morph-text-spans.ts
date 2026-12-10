@@ -58,4 +58,4 @@ export function spanWidth(
 }
 
 /** The font family of a canvas `font` shorthand. */
-export const familyOf = (font: string): string => font.replace(/^.*?[\d.]+px\s*/u, '');
+export const familyOf = (font: string): string => font.replace(/^.*?(?<![\d.])[\d.]+px\s*/u, '');

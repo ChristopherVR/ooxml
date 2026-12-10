@@ -110,7 +110,7 @@ export function renderMarkdown(source) {
 			i++;
 			continue;
 		}
-		if (line.includes('|') && /^\s*\|?\s*:?-{3,}/u.test(lines[i + 1] ?? '')) {
+		if (line.includes('|') && /^\s*(?:\|\s*)?:?-{3,}/u.test(lines[i + 1] ?? '')) {
 			const rows = [];
 			while (i < lines.length && lines[i].includes('|')) rows.push(lines[i++]);
 			out.append(table(rows));

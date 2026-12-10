@@ -50,7 +50,7 @@ const ARGS_PER_COMMAND: Readonly<Record<string, number>> = { M: 2, L: 2, C: 6, Q
 const COUNTER_CLOCKWISE_PRESETS = new Set(['ellipse', 'oval', 'flowchartconnector']);
 
 function parseFigure(d: string): ParsedFigure | undefined {
-	const tokens = d.match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/giu);
+	const tokens = d.match(/[A-Za-z]|-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/giu);
 	if (!tokens) return undefined;
 	let start: Point | undefined;
 	const segments: Segment[] = [];

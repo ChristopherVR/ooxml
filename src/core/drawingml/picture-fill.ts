@@ -41,7 +41,7 @@ export function parseDrawingPictureFill(
 	if (rect)
 		for (const key of ['l', 't', 'r', 'b']) {
 			const raw = rect.getAttribute(key);
-			if (raw !== null && !/^[-+]?(?:\d+\.?\d*|\.\d+)%?$/.test(raw))
+			if (raw !== null && !/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)%?$/.test(raw))
 				unsupported.push(`fillRect:${key}`);
 		}
 	if (

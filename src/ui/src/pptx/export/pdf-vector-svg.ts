@@ -35,7 +35,7 @@ const PROPERTIES = [
 
 /** `url("http://page#id")` and `url(#id)` as `url(#id)`. */
 const localUrl = (value: string) =>
-	value.replace(/url\(\s*['"]?[^#'")]*#([^'")]+)['"]?\s*\)/g, 'url(#$1)');
+	value.replace(/url\(\s*(?:['"][^#'")]*|[^#'")\s][^#'")]*)?#([^'")]+)['"]?\s*\)/g, 'url(#$1)');
 
 function copyStyles(live: Element, copy: Element, view: Window): void {
 	const style = view.getComputedStyle(live);

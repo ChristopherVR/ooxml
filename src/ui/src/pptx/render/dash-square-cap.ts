@@ -28,7 +28,7 @@ import { normalizeStrokeDashType } from './element-style-transform';
 type Point = readonly [number, number];
 
 function parsePolyline(d: string): Point[] | undefined {
-	const tokens = d.match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/giu);
+	const tokens = d.match(/[A-Za-z]|-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/giu);
 	if (!tokens || tokens[0] !== 'M') return undefined;
 	const points: Point[] = [];
 	let cmd = '';

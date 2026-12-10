@@ -25,7 +25,7 @@ const COUNTS: Record<string, number> = {
 /** Parse path data. Returns `undefined` if it is malformed or exceeds the bounds. */
 export function parsePath(d: string): PathSegment[] | undefined {
 	if (d.length > MAX_PATH_CHARS) return undefined;
-	const tokens = d.match(/[a-zA-Z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g);
+	const tokens = d.match(/[a-zA-Z]|[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/g);
 	if (!tokens) return [];
 	const out: PathSegment[] = [];
 	let x = 0,

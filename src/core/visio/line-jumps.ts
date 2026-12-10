@@ -30,7 +30,7 @@ interface Segment {
 }
 type Polyline = Point[];
 
-const TOKEN = /([MLZmlz]|[A-Za-z])|([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)/g;
+const TOKEN = /([MLZmlz]|[A-Za-z])|([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)/g;
 
 /** Replace the cached semicircles on a right-angle route with their original straight runs. */
 function withoutCachedJumps(path: string): string {

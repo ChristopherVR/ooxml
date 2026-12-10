@@ -97,7 +97,7 @@ export function anchorsOf(text) {
 	const seen = new Map();
 	for (const row of scanLines(text)) {
 		if (row.fenced) continue;
-		const h = /^#{1,6}\s+(.*?)\s*#*\s*$/.exec(row.raw);
+		const h = /^#{1,6}\s+(.*?)\s*(?:#+\s*)?$/.exec(row.raw);
 		if (h) {
 			const explicit = /\{#([^}\s]+)\}\s*$/.exec(h[1]);
 			if (explicit) found.add(explicit[1]);
@@ -290,7 +290,7 @@ export function checkCodePaths(root, file, text, ignore = {}) {
 				.trim()
 				.replace(/[.,;:]+$/, '')
 				.replace(/:\d+(?:-\d+)?$/, '');
-			token = token.replace(/#L\d+.*$/, '').replace(/\/+$/, '');
+			token = token.replace(/#L\d.*$/, '').replace(/\/+$/, '');
 			const t = PATH_TOKEN.exec(token);
 			if (!t || token.includes('..') || /\.\.\./.test(m[2])) continue;
 			if (t[1].startsWith('packages/') && !file.startsWith('viewers/') && !viewer) continue;

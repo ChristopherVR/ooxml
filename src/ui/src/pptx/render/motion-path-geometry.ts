@@ -51,7 +51,7 @@ const ARITY: Record<string, number> = { m: 2, l: 2, c: 6, z: 0 };
  * of silently corrupting the geometry.
  */
 function scanPath(path: string): PathSegment[] | undefined {
-	const tokens = path.match(/[A-Za-z]|-?\d*\.?\d+(?:[eE][-+]?\d+)?/gu);
+	const tokens = path.match(/[A-Za-z]|-?(?:\d*\.)?\d+(?:[eE][-+]?\d+)?/gu);
 	if (!tokens) {
 		return undefined;
 	}

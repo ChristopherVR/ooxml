@@ -118,7 +118,7 @@ export function parseNumberText(input: string): number | undefined {
 		sign = -1;
 		text = text.slice(1, -1).trim();
 	}
-	const signed = /^([+-]?)\s*\$?\s*([+-]?)\s*/.exec(text);
+	const signed = /^([+-]?)\s*(?:\$\s*)?([+-]?)\s*/.exec(text);
 	const signText = `${signed?.[1] ?? ''}${signed?.[2] ?? ''}`;
 	if (signText.length <= 1) {
 		const body = text.slice(signed?.[0].length ?? 0);
