@@ -19,6 +19,7 @@ import { closeStoryWhenFindBlurs, editorSearchStories } from './search-story-hos
 import { createPrintLayoutController } from './print-layout-view';
 import { createPrintEditingBridge } from './print-editing';
 import { editableControlShading } from './editable-control-shading';
+import { decorationShading, fieldShading } from './field-shading';
 import { attachPrintNoteEditing } from './print-note-editing';
 import { attachPrintFloatSelection } from './print-float-selection';
 import { attachPrintStoryEditing } from './print-story-editing';
@@ -366,7 +367,7 @@ function attachPrintEditing(core: EditorCore): void {
 		shell.printLayout.resolveClick,
 		shell.canvas,
 		(id, offset) => shell.printLayout?.ensureBlock(id, offset),
-		editableControlShading(core),
+		shadedRanges(core),
 	);
 	shell.printEditing.setActive(core.pages.viewMode === 'print');
 	const { printLayout } = shell;
@@ -387,4 +388,15 @@ function attachPrintEditing(core: EditorCore): void {
 		holdLayout: (held, page) => printLayout.holdLayout(held, page),
 		showBlock: (id, offset) => printLayout.ensureBlock(id, offset),
 	});
+}
+
+/**
+ * What Print Layout shades, painted in this order: editable content controls, fields, then the
+ * host's decorations over them.
+ */
+function shadedRanges(core: EditorCore) {
+	const editable = editableControlShading(core);
+	const fields = fieldShading(core);
+	const decorations = decorationShading(core);
+	return () => [...editable(), ...fields(), ...decorations()];
 }

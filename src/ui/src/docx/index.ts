@@ -38,6 +38,8 @@ export {
 } from 'ooxml-core/docx/ui';
 export type { LegacyRibbonLabel, RibbonActionId, RibbonActionInput } from 'ooxml-core/docx/ui';
 export type {
+	DocxDecoration,
+	DocxFieldShading,
 	DocxRevealTarget,
 	DocxRunPosition,
 	DocxSelectionRange,

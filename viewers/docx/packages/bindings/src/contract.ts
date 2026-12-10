@@ -5,7 +5,9 @@ import {
 	normalizeRibbonActions,
 	type DocxCollaborationOptions,
 	type DocxCollaborationState,
+	type DocxDecoration,
 	type DocxEditorElement,
+	type DocxFieldShading,
 	type DocxEditorEventDetail,
 	type DocxEditorEventName,
 	type EditorLocaleInput,
@@ -77,6 +79,16 @@ export interface EditorProps {
 	 * or comments. Default false.
 	 */
 	highlightEditableControls?: boolean | undefined;
+	/**
+	 * Word's Field shading, display only: Print Layout shades body fields `'always'` or only those
+	 * the selection touches (`'selected'`). Default `'never'`.
+	 */
+	fieldShading?: DocxFieldShading | undefined;
+	/**
+	 * Display only: Print Layout covers each target's text (as `reveal()` names it) with boxes
+	 * carrying `className`, also a CSS part. Default none.
+	 */
+	decorations?: readonly DocxDecoration[] | undefined;
 	/**
 	 * Read Aloud behaviour. `stopOnEdit` (default false) also stops playback when the document is
 	 * edited; replacing or reloading the document and unmounting always stop it.
@@ -198,6 +210,8 @@ export const EDITOR_PROP_KEYS = [
 	'showThumbnails',
 	'atomicFields',
 	'highlightEditableControls',
+	'fieldShading',
+	'decorations',
 	'readAloud',
 	'showToolbar',
 	'hiddenActions',
@@ -265,6 +279,8 @@ export const EDITOR_CONTRACT: BindingContract<
 		showThumbnails: { forward: 'always', fallback: false },
 		atomicFields: { forward: 'always', fallback: false },
 		highlightEditableControls: { forward: 'always', fallback: false },
+		fieldShading: { forward: 'always', fallback: 'never' },
+		decorations: { forward: 'changed', fallback: [] },
 		readAloud: {
 			forward: 'changed',
 			fallback: null,

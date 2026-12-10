@@ -482,7 +482,9 @@ a.dve-link[data-anchor^='_Toc'] {
 }
 .dve-print-caret,
 .dve-print-selection,
-.dve-print-editable-control {
+.dve-print-editable-control,
+.dve-print-field-shading,
+.dve-print-decoration {
 	position: absolute;
 	pointer-events: none;
 }
@@ -498,6 +500,11 @@ a.dve-link[data-anchor^='_Toc'] {
 .dve-print-editable-control {
 	background: var(--dve-editable-control, rgba(43, 87, 154, 0.12));
 }
+/* fieldShading: Word's grey field shading (#d9d9d9 over white). */
+.dve-print-field-shading {
+	background: var(--dve-field-shading, rgba(0, 0, 0, 0.15));
+}
+/* decorations: the host styles each box through its part, docx-editor::part(<className>). */
 @keyframes dve-print-caret-blink {
 	50% {
 		opacity: 0;

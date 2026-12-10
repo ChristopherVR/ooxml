@@ -22,7 +22,12 @@ import {
 import { emit } from './events';
 import { focusText, selectionRangeOf, textSelection, type DocxTextRange } from './text-focus';
 import { revealTarget } from './reveal';
-import type { DocxRevealTarget, DocxSelectionRange } from 'ooxml-core/docx/ui';
+import type {
+	DocxDecoration,
+	DocxFieldShading,
+	DocxRevealTarget,
+	DocxSelectionRange,
+} from 'ooxml-core/docx/ui';
 import { applyViewOptions } from './view-options';
 import type { WordCustomization } from './customization';
 import { setWordCustomization } from './customization-apply';
@@ -243,6 +248,35 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 		this.core.shell.printEditing?.refresh();
 	}
 
+	/**
+	 * Word's Field shading option, for display only: in Print Layout, shades each body field from
+	 * its start to its end (a nested field with the field holding it), `'always'` or only for the
+	 * fields the selection touches (`'selected'`). Never printed, exported or saved. The colour is
+	 * `--dve-field-shading`. Default `'never'`.
+	 */
+	get fieldShading(): DocxFieldShading {
+		return this.core.fieldShading;
+	}
+	set fieldShading(value: DocxFieldShading) {
+		this.core.fieldShading = value === 'always' || value === 'selected' ? value : 'never';
+		this.core.shell.printEditing?.refresh();
+	}
+
+	/**
+	 * Classes for a host's targets, for display only: in Print Layout, the text of each target (as
+	 * `reveal()` names it: a field, a content control, a paragraph) is covered by boxes carrying
+	 * the class `className`, also exposed as a CSS part, so the page can style them with
+	 * `docx-editor::part(<className>)`. Follows the edits; a target the document no longer holds is
+	 * skipped. Never printed, exported or saved. Default none.
+	 */
+	get decorations(): readonly DocxDecoration[] {
+		return this.core.decorations;
+	}
+	set decorations(value: readonly DocxDecoration[]) {
+		this.core.decorations = Array.isArray(value) ? [...value] : [];
+		this.core.shell.printEditing?.refresh();
+	}
+
 	/** Shows the left rail of page thumbnails. Needs Print Layout; reflected to `show-thumbnails`. */
 	get showThumbnails(): boolean {
 		return this.core.viewOptions.showThumbnails;
@@ -365,10 +399,10 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 	}
 
 	/**
-	 * Scrolls to a simple field (`{ fieldInstanceId }`) or a content control (`{ contentControlId }`,
-	 * or `{ contentControlTag }` for the first with that tag) in the body, and in Print Layout
-	 * highlights it for a moment. Changes neither the document nor the selection. False when the
-	 * document has no such field or control.
+	 * Scrolls to a simple field (`{ fieldInstanceId }`), a content control (`{ contentControlId }`,
+	 * or `{ contentControlTag }` for the first with that tag) or a paragraph (`{ paragraphId }`) in
+	 * the body, and in Print Layout highlights it for a moment. Changes neither the document nor
+	 * the selection. False when the document has no such target.
 	 */
 	reveal(target: DocxRevealTarget): boolean {
 		return revealTarget(this.core, target);
