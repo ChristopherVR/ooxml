@@ -13,6 +13,7 @@ import {
 } from '../revision-commands';
 import { readCommentContent, type CommentContent } from './comment-content';
 import { addOriginalParts, readDrawingSources } from './drawing-source';
+import { trackLinkFields } from './link-fields';
 import { OriginalParts } from './part-import';
 import { alignSections } from './section-align';
 import { finishComments, planImportedComments } from './comments';
@@ -262,13 +263,9 @@ export async function compareDocuments(
 			compareFootnotes,
 		);
 
-		const result: DocumentModel = structuredClone({
-			...after,
-
-			...comparedNotes,
-			blocks,
-			...(sections && { sections }),
-		});
+		const result: DocumentModel = trackLinkFields(
+			structuredClone({ ...after, ...comparedNotes, blocks, ...(sections && { sections }) }),
+		);
 		if (context.importedTableStyles.size)
 			result.tableStyles = {
 				warnings: after.tableStyles?.warnings ?? [],

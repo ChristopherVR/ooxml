@@ -80,12 +80,14 @@ export async function relatedPackage(
 	body: string,
 	parts: readonly RelatedPart[] = [],
 	sectPr = '<w:sectPr/>',
+	/** Further relationships of the main document (links). */
+	relationships: readonly StoryRelationship[] = [],
 ): Promise<Uint8Array> {
 	const zip = new JSZip();
 	const overrides = [
 		`<Override PartName="/word/document.xml" ContentType="${WML}.document.main+xml"/>`,
 	];
-	const documentRelationships: StoryRelationship[] = [];
+	const documentRelationships: StoryRelationship[] = [...relationships];
 	for (const part of parts) {
 		zip.file(part.name, part.content);
 		if (part.contentType)

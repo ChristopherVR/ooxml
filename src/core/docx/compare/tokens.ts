@@ -83,8 +83,18 @@ function splitText(text: string, granularity: CompareGranularity): string[] {
 	return granularity === 'character' ? Array.from(text) : (text.match(WORD) ?? []);
 }
 
-/** Text tokens of consecutive text runs: tokens may cross run boundaries. */
+/**
+ * What a run's hyperlink adds to its text's keys: text that gained, lost or changed its link
+ * differs, so it shows deleted and inserted, as Word 16 records it (OOXML cannot track a link).
+ */
+const linkKey = (run: TextRun): string =>
+	run.link && (run.link.href !== undefined || run.link.anchor !== undefined)
+		? '\u0002' + JSON.stringify([run.link.href ?? null, run.link.anchor ?? null])
+		: '';
+
+/** Text tokens of consecutive text runs of one link: tokens may cross run boundaries. */
 function textTokens(runs: TextRun[], granularity: CompareGranularity): Token[] {
+	const link = runs[0] ? linkKey(runs[0]) : '';
 	const text = runs.map((run) => run.text).join('');
 	const tokens: Token[] = [];
 	let runIndex = 0;
@@ -103,7 +113,7 @@ function textTokens(runs: TextRun[], granularity: CompareGranularity): Token[] {
 				offset = 0;
 			}
 		}
-		tokens.push({ kind: 'text', key: part, pieces });
+		tokens.push({ kind: 'text', key: part + link, pieces });
 	}
 	return tokens;
 }
@@ -121,8 +131,11 @@ export function paragraphTokens(paragraph: Paragraph, granularity: CompareGranul
 		// paragraph written back keeps every run it had.
 		if (isAtomicRun(run) || !run.text) {
 			flush();
-			tokens.push({ kind: 'atomic', key: atomicKey(run), run });
-		} else pending.push(run);
+			tokens.push({ kind: 'atomic', key: atomicKey(run) + linkKey(run), run });
+		} else {
+			if (pending.length && linkKey(pending[0]!) !== linkKey(run)) flush();
+			pending.push(run);
+		}
 	}
 	flush();
 	return tokens;

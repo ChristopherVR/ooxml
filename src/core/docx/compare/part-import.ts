@@ -84,8 +84,14 @@ export class OriginalParts {
 
 	/** A new part name beside `part`: `word/charts/chart1.xml` becomes `chartCompare1.xml`. */
 	private freshName(part: string): string {
-		const match = /^(.*\/)?([^/]*?)(\d*)(\.[^./]+)?$/.exec(part)!;
-		const [, folder = '', stem = 'part', , extension = ''] = match;
+		const slash = part.lastIndexOf('/') + 1;
+		const folder = part.slice(0, slash);
+		const file = part.slice(slash);
+		const dot = file.lastIndexOf('.');
+		const extension = dot > 0 ? file.slice(dot) : '';
+		let stem = dot > 0 ? file.slice(0, dot) : file;
+		while (stem && stem.at(-1)! >= '0' && stem.at(-1)! <= '9') stem = stem.slice(0, -1);
+		stem ||= 'part';
 		for (let n = 1; ; n++) {
 			const name = `${folder}${stem}Compare${n}${extension}`;
 			const key = name.toLowerCase();

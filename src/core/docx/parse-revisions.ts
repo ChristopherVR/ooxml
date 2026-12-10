@@ -196,15 +196,13 @@ export function collectParagraphRuns(
 			if (!isCommentReferenceRun(item))
 				for (const piece of splitBreakRun(item)) push(parseRun(piece));
 		} else if (named(item, 'hyperlink')) {
+			// Its runs, tracked changes inside it included (w:hyperlink/w:ins, as a comparison writes).
 			const link = resolveLink?.(item);
-			for (const child of Array.from(item.childNodes).filter(isElement)) {
-				if (anchor(child) || (named(child, 'r') && isCommentReferenceRun(child))) continue;
-				for (const parsed of named(child, 'r')
-					? splitBreakRun(child).map((piece) => parseRun(piece))
-					: (parseOther?.(child) ?? [])) {
-					if (link) parsed.link = link;
-					push(parsed);
-				}
+			const inner = collectParagraphRuns(item, parseRun, parseOther, resolveLink, active, moves);
+			hasMove ||= inner.hasMove;
+			for (const parsed of inner.runs) {
+				if (link && !isCommentEdgeRun(parsed)) parsed.link = link;
+				runs.push(parsed);
 			}
 		} else if (
 			(!item.namespaceURI || item.namespaceURI === WORD_NS) &&

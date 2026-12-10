@@ -7,7 +7,12 @@ import {
 	trackedLinkField,
 	type SimpleHeaderFooterLinks,
 } from './header-footer-links';
-import { carriableStory, carriedBlocks, plainStory, rememberStory } from './header-footer-stories';
+import {
+	carriableStory,
+	carriedBlocks,
+	insertableStory,
+	rememberStory,
+} from './header-footer-stories';
 import { compareStory } from './story';
 import { compareStoryTextBoxes } from './text-boxes';
 
@@ -195,7 +200,7 @@ export function compareHeadersAndFooters(
 					enabled &&
 					inheritedB?.partName &&
 					a &&
-					((plainStory(inheritedB) && carriableStory(a, context)) || linkPair(a, inheritedB))
+					((insertableStory(inheritedB) && carriableStory(a, context)) || linkPair(a, inheritedB))
 						? inheritedB
 						: undefined;
 				const blankAllowed = canUseEmpty && enabled;
@@ -258,12 +263,11 @@ export function compareHeadersAndFooters(
 			(links.original.has(first.original.partName) || links.revised.has(partName))
 		) {
 			const hyperlink = linkPair(first.original, first.revised);
+			// Other link changes are compared as text, each link shown deleted and inserted whole.
 			if (hyperlink) {
 				compared.set(partName, compareLink(hyperlink));
-			} else {
-				complete = false;
+				continue;
 			}
-			continue;
 		}
 		const originalBlocks = first.original?.blocks ?? emptyStory(context);
 		const revisedBlocks = first.revised.blocks;

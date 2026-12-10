@@ -62,6 +62,14 @@ export function carriableStory(content: HeaderFooterContent, context: CompareCon
 	);
 }
 
+/**
+ * Whether a revised story can be shown inserted in a new part: plain, or without drawings (its
+ * links are written from their targets).
+ */
+export function insertableStory(content: HeaderFooterContent): boolean {
+	return plainStory(content) || storyRuns(content.blocks).every((run) => !run.image);
+}
+
 /** An original story's blocks with each drawing replaced by the original's XML; undefined if one cannot be. */
 export function carriedBlocks(
 	blocks: readonly Block[],

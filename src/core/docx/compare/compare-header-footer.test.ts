@@ -596,6 +596,48 @@ it.each(
 	},
 );
 
+/** Each section's effective default header: its text, each link written `[label](target)`. */
+function effectiveHeaders(model: import('../model').DocumentModel): string[] {
+	let last = '';
+	return (model.sections ?? []).map((section) => {
+		const blocks = section.headers?.default?.blocks;
+		if (blocks)
+			last = blocks
+				.flatMap((block) =>
+					block.type === 'paragraph'
+						? [
+								block.runs
+									.map((run) => {
+										const href =
+											run.link?.href ?? (run.field && fieldHyperlink(run.field.instr)?.href);
+										return href ? `[${run.text}](${href})` : run.text;
+									})
+									.join(''),
+							]
+						: [],
+				)
+				.join('|');
+		return last;
+	});
+}
+
+/** Accepting gives the revised headers and rejecting the original ones, all compared. */
+async function expectHeadersResolve(before: Uint8Array, revised: Uint8Array, options = {}) {
+	const result = await compareDocuments(before, revised, { ...COMPARE_OPTIONS, ...options });
+	expect(result.notCompared).not.toContain('headersAndFooters');
+	expect(listRevisions(result.model).length).toBeGreaterThan(0);
+	const loaded = await loadDocx(result.bytes);
+	for (const [resolve, expected] of [
+		[acceptAllRevisions, revised],
+		[rejectAllRevisions, before],
+	] as const) {
+		const reviewed = await loadDocx(await loaded.save(resolve(loaded.model)));
+		expect(effectiveHeaders(reviewed.model)).toEqual(
+			effectiveHeaders((await loadDocx(expected)).model),
+		);
+	}
+}
+
 it.each([
 	{
 		label: 'Updated manual',
@@ -612,7 +654,7 @@ it.each([
 	{ label: 'Reference', leading: 'Review: ', trailing: '', stable: false },
 	{ label: 'Reference', leading: 'Different memo: ', trailing: inlineFlanks[1], stable: true },
 ])(
-	'keeps an inherited link override with a less certain text match as revised: %j',
+	'compares an inherited link override with a less certain text match: %j',
 	async ({ label, leading, trailing, stable }) => {
 		const first = ['header', 'default', 1, 'Reference'] as const;
 		const href = stable ? () => 'https://example.org/stable' : undefined;
@@ -632,15 +674,7 @@ it.each([
 			[leading, trailing],
 			href,
 		);
-		const result = await compareDocuments(before, revised, COMPARE_OPTIONS);
-		expect(result.notCompared).toContain('headersAndFooters');
-		const source = await JSZip.loadAsync(revised);
-		const actual = await JSZip.loadAsync(result.bytes);
-		for (const path of ['word/header2.xml', 'word/_rels/header2.xml.rels']) {
-			expect(await actual.file(path)!.async('string')).toBe(
-				await source.file(path)!.async('string'),
-			);
-		}
+		await expectHeadersResolve(before, revised);
 	},
 );
 
@@ -714,7 +748,7 @@ it.each(
 );
 
 it.each([false, true])(
-	'keeps neighbouring two-flank edits untouched at character granularity (stable link: %s)',
+	'compares neighbouring two-flank edits at character granularity (stable link: %s)',
 	async (sameHref) => {
 		const first = ['header', 'default', 1, 'Reference'] as const;
 		const { base, flanks } = plainLinkEdits[2];
@@ -728,34 +762,15 @@ it.each([false, true])(
 			flanks,
 			hrefForId,
 		);
-		const result = await compareDocuments(before, revised, {
-			...COMPARE_OPTIONS,
-			granularity: 'character',
-		});
-		expect(result.notCompared).toContain('headersAndFooters');
-		const source = await JSZip.loadAsync(revised);
-		const actual = await JSZip.loadAsync(result.bytes);
-		for (const path of ['word/header2.xml', 'word/_rels/header2.xml.rels']) {
-			expect(await actual.file(path)!.async('string')).toBe(
-				await source.file(path)!.async('string'),
-			);
-		}
+		await expectHeadersResolve(before, revised, { granularity: 'character' });
 	},
 );
 
-it('keeps an inherited hyperlink override with extra relationships as revised', async () => {
+it('compares an inherited hyperlink override with extra relationships', async () => {
 	const first = ['header', 'default', 1, 'Reference'] as const;
 	const before = await linkedStoryFixture(first);
 	const revised = await linkedStoryFixture(first, ['header', 'default', 2, 'Updated manual'], true);
-	const result = await compareDocuments(before, revised, COMPARE_OPTIONS);
-	expect(result.notCompared).toContain('headersAndFooters');
-	const actual = await JSZip.loadAsync(result.bytes);
-	const expected = await JSZip.loadAsync(revised);
-	for (const path of ['word/header2.xml', 'word/_rels/header2.xml.rels']) {
-		expect(await actual.file(path)!.async('string')).toBe(
-			await expected.file(path)!.async('string'),
-		);
-	}
+	await expectHeadersResolve(before, revised);
 });
 
 it('keeps the revised headers and footers untracked when compareHeaders is off', async () => {

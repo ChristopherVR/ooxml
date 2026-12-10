@@ -177,7 +177,10 @@ function runsOf(
 			)
 				return false;
 			edge('end');
-		} else if (isRevisionWrapperElement(child) && (!container || (isSdt(container) && !wrapper))) {
+		} else if (
+			isRevisionWrapperElement(child) &&
+			(!container || (isSdt(container) && !wrapper) || (named(container, 'hyperlink') && !revision))
+		) {
 			if (
 				!runsOf(child, container, slots, markers, paragraph, child, nested, undefined, countNested)
 			)
