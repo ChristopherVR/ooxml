@@ -16,7 +16,36 @@ const grid =
 const tables = {
 	simple: `<w:tbl>${grid}<w:tr>${cell('A1')}${cell('A2')}</w:tr><w:tr>${cell('B1')}${cell('B2')}</w:tr></w:tbl>`,
 	merged: `<w:tbl>${grid}<w:tr>${cell('A1', '<w:vMerge w:val="restart"/>')}${cell('A2')}</w:tr><w:tr>${cell('', '<w:vMerge/>')}${cell('B2')}</w:tr></w:tbl>`,
+	spanned: `<w:tbl>${grid}<w:tr>${cell('A1', '<w:gridSpan w:val="2"/>')}</w:tr><w:tr>${cell('B1')}${cell('B2')}</w:tr></w:tbl>`,
+	nested: `<w:tbl>${grid}<w:tr><w:tc><w:tcPr><w:tcW w:w="3120" w:type="dxa"/></w:tcPr><w:tbl>${grid}<w:tr>${cell('N1')}${cell('N2')}</w:tr></w:tbl><w:p><w:r><w:t>A1</w:t></w:r></w:p></w:tc>${cell('A2')}</w:tr></w:tbl>`,
 };
+
+/** The structure Word reads from a saved table: merges, spans, nested tables and cell text. */
+function structure(table: Table): unknown {
+	return table.rows.map((row) =>
+		row.map((cell) => ({
+			verticalMerge: cell.verticalMerge ?? null,
+			gridSpan: cell.gridSpan ?? 1,
+			text: cell.paragraphs.map((p) => p.runs.map((run) => run.text).join('')),
+			nested: (cell.sourceBlocks ?? [])
+				.filter((block): block is Table => block.type === 'table')
+				.map((inner) => structure(inner)),
+		})),
+	);
+}
+/** Every block id of a table, nested tables and their paragraphs included. */
+function blockIds(table: Table): string[] {
+	return [
+		table.id,
+		...table.rows.flat().flatMap((cell) => [
+			...cell.paragraphs.map((p) => p.id),
+			// `sourceBlocks` repeat the cell's paragraphs beside its nested tables.
+			...(cell.sourceBlocks ?? []).flatMap((block) =>
+				block.type === 'table' ? blockIds(block) : [],
+			),
+		]),
+	];
+}
 
 async function mount(table: string): Promise<DocxEditorElement> {
 	const body = `<w:p><w:r><w:t>Before</w:t></w:r></w:p>${table}<w:p><w:r><w:t>After</w:t></w:r></w:p>`;
@@ -60,9 +89,22 @@ describe('a table copied by Ctrl+drag', () => {
 				expect(paragraphIds(kept)).toEqual(paragraphIds(original!));
 				expect(copy.id).not.toBe(original!.id);
 				expect(paragraphIds(copy).some((id) => paragraphIds(original!).includes(id))).toBe(false);
-				const zip = await JSZip.loadAsync(await editor.saveBytes());
+				const saved = await editor.saveBytes();
+				const zip = await JSZip.loadAsync(saved);
 				const xml = await zip.file('word/document.xml')!.async('string');
-				expect(xml.match(/<w:tbl>/g)).toHaveLength(2);
 				expect(xml.match(/<w:t>A1<\/w:t>/g)).toHaveLength(2);
+				// After a reopen both tables have the original's structure and no id is shared.
+				const reopened = (await loadDocx(saved)).model.blocks.filter(
+					(block): block is Table => block.type === 'table',
+				);
+				expect(reopened).toHaveLength(2);
+				const [first, second] = reopened.map(structure);
+				expect(first).toEqual(structure(original!));
+				expect(second).toEqual(structure(original!));
+				// The editor's model, which the save checks, repeats no id either.
+				const edited = after.flatMap(blockIds);
+				expect(new Set(edited).size).toBe(edited.length);
+				const ids = reopened.flatMap(blockIds);
+				expect(new Set(ids).size).toBe(ids.length);
 			});
 });

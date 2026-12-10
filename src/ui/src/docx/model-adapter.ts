@@ -37,6 +37,7 @@ import {
 	tableFormattingFromNode,
 	tablePropertiesFromNode,
 } from './table-model-adapter';
+import { withOwnIds } from './table-copy';
 import { sectionLayoutJson, sectionsFromLayout } from 'ooxml-core/docx';
 import { sectionsOf } from './section-commands';
 import { sectionPartsJson, restoreSectionParts } from 'ooxml-core/docx/ui';
@@ -396,17 +397,39 @@ function convertDocToModel(
 		return convertParagraphNode(node, previous, () => `p-edit-${++nextId}`);
 	};
 
+	// Ids the document already holds, read once when a copied table needs new ones.
+	let docIds: Set<string> | undefined;
+	const freshId = (prefix: string): string => {
+		if (!docIds) {
+			const ids = new Set<string>();
+			doc.descendants((node) => {
+				if (node.attrs.id) ids.add(String(node.attrs.id));
+			});
+			docIds = ids;
+		}
+		let id = '';
+		do id = `${prefix}-edit-${++nextId}`;
+		while (docIds.has(id));
+		docIds.add(id);
+		return id;
+	};
+
 	const convertTable = (node: ProseMirrorNode): Table => {
 		const id = String(node.attrs.id || `t-edit-${++nextId}`);
-		const prior = priorTables.get(id);
+		// A copy has a new id; its structure comes from the table it was copied from.
+		const copiedFrom = node.attrs.copiedFrom;
+		const prior =
+			priorTables.get(id) ??
+			(typeof copiedFrom === 'string' ? priorTables.get(copiedFrom) : undefined);
 		const asParagraph = (n: unknown) => convertParagraph(n as typeof doc);
 		if (
 			prior &&
 			(prior.structureEditable === false ||
 				(node.attrs.structureEditable === false && node.attrs.restructurable))
-		)
-			return convertStructuredTable(node, prior, asParagraph);
-		else {
+		) {
+			const table = { ...convertStructuredTable(node, prior, asParagraph), id };
+			return prior.id === id ? table : withOwnIds(table, prior, freshId);
+		} else {
 			const {
 				style: priorStyle,
 				look: _look,
@@ -611,6 +634,8 @@ export function assignMissingParagraphIds(
 			transaction = transaction.setNodeMarkup(item.pos, undefined, {
 				...item.attrs,
 				id: generated,
+				// A copied table keeps where it came from, so its structure is built from that table.
+				...(prefix === 't' && { copiedFrom: item.attrs.copiedFrom ?? item.attrs.id }),
 			});
 		}
 	};

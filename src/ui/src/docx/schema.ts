@@ -330,6 +330,12 @@ export const schema = new Schema({
 				contentControl: { default: null },
 				/** The table's tracked property change ("Formatted Table"), see `TablePropertyRevision`. */
 				propertyRevision: { default: null },
+				/**
+				 * The id of the table a copy (Ctrl+drag, an internal paste) was made from: the copy takes
+				 * a new id, and the model adapter builds it from that table's structure (merges, nested
+				 * tables), not from its visible cells alone. Never written to the document.
+				 */
+				copiedFrom: { default: null },
 			},
 			parseDOM: [{ tag: 'table' }],
 			toDOM: (node) => {
