@@ -1,6 +1,8 @@
 export * from './data-source';
 export * from './authoring';
 export * from './merge';
+export { projectMerge } from './project';
+export type { MergeFieldEvent, MergeHooks } from './merge-hooks';
 export type { MergeFieldInfo } from './list-fields';
 export type {
 	HeaderFooterSlot,
