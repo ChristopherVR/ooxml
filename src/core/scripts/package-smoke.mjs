@@ -22,7 +22,14 @@ const npm = 'npm';
 const run = (command, args, cwd) => {
 	const executable = command === 'npm' && npmCli ? process.execPath : command;
 	const executableArgs = command === 'npm' && npmCli ? [npmCli, ...args] : args;
-	const result = spawnSync(executable, executableArgs, { cwd, encoding: 'utf8' });
+	const result = spawnSync(executable, executableArgs, {
+		cwd,
+		encoding: 'utf8',
+		// npm pack --json lists every file; the complete manifest can exceed Node's 1 MiB default.
+		maxBuffer: 16 * 1024 * 1024,
+	});
+	if (result.error)
+		throw new Error(`${command} failed to run: ${result.error.message}`, { cause: result.error });
 	if (result.status !== 0)
 		throw new Error(`${command} ${args.join(' ')} failed\n${result.stdout}\n${result.stderr}`);
 	return result.stdout;
