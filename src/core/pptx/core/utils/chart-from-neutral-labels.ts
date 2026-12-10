@@ -137,8 +137,11 @@ export function labelOptionsFromNeutral(
 	return out;
 }
 
-/** One point's label (`c:dLbl`); its text and layout stay with the object-tree reader. */
+/** One point's label (`c:dLbl`); keep the object-tree layout and field metadata. */
 function pointLabelFromNeutral(label: ChartDataLabel, out: PptxChartDataLabel): void {
+	// The ordered DrawingML reader preserves soft breaks and empty paragraphs that the
+	// object projection can collapse. Do not override a value sourced from worksheet cells.
+	if (label.tx?.rich && out.text !== undefined && !out.textFromCells) out.text = label.tx.rich.text;
 	setOrRemove(out, 'deleted', label.deleted);
 	setOrRemove(out, 'showVal', label.showValue);
 	setOrRemove(out, 'showCatName', label.showCategoryName);

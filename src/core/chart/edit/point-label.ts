@@ -2,8 +2,8 @@ import type { ChartSpace } from '../model';
 import type { ChartDataLabelOptions } from '../model-series';
 import type { ChartManualLayout } from '../manual-layout';
 import { assertChartLabelPosition } from '../label-positions';
-import { assignOrDelete, chartSeriesEntryAt, editChartSpace } from './draft';
-import { chartTitleWithText } from './title';
+import { chartSeriesEntryAt, editChartSpace } from './draft';
+import { chartPointLabelWithText } from './point-label-text';
 import { editChartTextBody, type ChartTextEdit } from './text';
 import { editChartLayout } from './layout';
 import { editChartShapeProperties, type ChartShapeEdit } from './shape-properties';
@@ -52,12 +52,7 @@ export function setChartPointLabel(
 		Object.assign(label, structuredClone(options));
 		if (text !== undefined) {
 			if (text === null) delete label.tx;
-			else {
-				const title = chartTitleWithText(label.tx ? { tx: label.tx } : undefined, text, {
-					preserveRuns: true,
-				});
-				assignOrDelete(label, 'tx', title.tx);
-			}
+			else label.tx = chartPointLabelWithText(label.tx, text);
 		}
 		if (font) {
 			label.txPr = editChartTextBody(label.txPr, font);

@@ -147,6 +147,9 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       line on a 0 to 100% secondary axis; `chart/pareto.ts`, `chart/ex/create-family.test.ts`), and
       Word, Excel and PowerPoint insert pareto charts as Office writes them (an owned `paretoLine`
       series and a percentage axis, observed from Excel 16's `AddChart2(-1, xlPareto)`).
+- [x] **P2** Editing point labels in classic PowerPoint charts keeps soft line breaks,
+      paragraph breaks and empty paragraphs across save and reopen. Four native PowerPoint
+      decks verified; unedited chart XML is unchanged. ChartEx is outside this scope.
 - [x] **P1** Word and Excel ChartEx editing covers axis visibility, title, gridlines, number format
       and display units, series names, histogram and pareto bins, funnel gap width and region map
       projection, area and labels, with native re-save evidence (delivery ledger, 2026-11-16).
