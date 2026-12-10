@@ -52,6 +52,28 @@ function setup(count = 1) {
 	return { bridge, paper, pages, view };
 }
 describe('ProseMirror print input bridge', () => {
+	it('reveals a range with a highlight that goes by itself, the selection kept', () => {
+		const { bridge, pages, view } = setup(1);
+		const scroll = vi.fn();
+		Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+			value: scroll,
+			configurable: true,
+		});
+		try {
+			const selection = view.state.selection.toJSON();
+			expect(bridge.reveal(2, 4)).toBe(true);
+			expect(pages.querySelectorAll('.dve-print-reveal-layer .dve-print-reveal')).toHaveLength(1);
+			expect(scroll).toHaveBeenCalledOnce();
+			expect(view.state.selection.toJSON()).toEqual(selection);
+			vi.advanceTimersByTime(1600);
+			expect(pages.querySelector('.dve-print-reveal-layer')).toBeNull();
+			expect(bridge.reveal(20, 30)).toBe(false);
+		} finally {
+			delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+		}
+		bridge.destroy();
+		view.destroy();
+	});
 	it('selects the nearest line for a point in the gutter beside the pages', () => {
 		const { bridge, view } = setup(1);
 		expect(bridge.selectNearest(5, 300)).toBe(true);

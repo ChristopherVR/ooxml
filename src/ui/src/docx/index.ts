@@ -37,7 +37,7 @@ export {
 	isRibbonActionId,
 } from 'ooxml-core/docx/ui';
 export type { LegacyRibbonLabel, RibbonActionId, RibbonActionInput } from 'ooxml-core/docx/ui';
-export type { FieldSelection } from 'ooxml-core/docx/ui';
+export type { DocxRevealTarget, FieldSelection } from 'ooxml-core/docx/ui';
 export type { PageChangeDetail } from './page-sync';
 export type { FileCommand, FileCommandDetail } from './file-commands';
 export { exportDocxPdf } from './pdf/export-pdf-entry';

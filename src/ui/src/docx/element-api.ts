@@ -21,6 +21,8 @@ import {
 } from 'ooxml-core/docx/ui';
 import { emit } from './events';
 import { focusText, textSelection, type DocxTextRange } from './text-focus';
+import { revealTarget } from './reveal';
+import type { DocxRevealTarget } from 'ooxml-core/docx/ui';
 import { applyViewOptions } from './view-options';
 import type { WordCustomization } from './customization';
 import { setWordCustomization } from './customization-apply';
@@ -335,6 +337,16 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 	/** Focuses the body text, with the selection at `range` (clamped to the document) when given. */
 	focusText(range?: DocxTextRange | null): void {
 		focusText(this.core, range);
+	}
+
+	/**
+	 * Scrolls to a simple field (`{ fieldInstanceId }`) or a content control (`{ contentControlId }`,
+	 * or `{ contentControlTag }` for the first with that tag) in the body, and in Print Layout
+	 * highlights it for a moment. Changes neither the document nor the selection. False when the
+	 * document has no such field or control.
+	 */
+	reveal(target: DocxRevealTarget): boolean {
+		return revealTarget(this.core, target);
 	}
 
 	/** Declares the current content saved, for hosts that persist the result of `save()` themselves. */
