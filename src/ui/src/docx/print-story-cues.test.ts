@@ -116,6 +116,40 @@ describe('customization.headerFooterCues', () => {
 		]);
 	});
 
+	it('follows the option turned on and off while a story is open, until it closes', async () => {
+		const { pages, open, close } = setup({ cues: false });
+		const settle = () => new Promise((resolve) => setTimeout(resolve));
+		open(0);
+		expect(cues(pages)).toEqual([]);
+		// applyViewOptions toggles the class at runtime.
+		pages.classList.add(HEADER_FOOTER_CUES);
+		await settle();
+		expect(cues(pages)).toHaveLength(4);
+		expect(cues(pages.firstElementChild!)[0]).toMatchObject({ active: true });
+		pages.classList.remove(HEADER_FOOTER_CUES);
+		await settle();
+		expect(cues(pages)).toEqual([]);
+		// A page drawn (scrolling) while the option is off stays unmarked, then is marked with
+		// the others when it is turned back on.
+		pages.append(sheet(2));
+		await settle();
+		expect(cues(pages)).toEqual([]);
+		pages.classList.add(HEADER_FOOTER_CUES);
+		await settle();
+		expect(cues(pages)).toHaveLength(6);
+		// A page redrawn in place is marked again.
+		pages.lastElementChild!.replaceWith(sheet(2));
+		await settle();
+		expect(cues(pages.lastElementChild!)).toHaveLength(2);
+		close();
+		expect(cues(pages)).toEqual([]);
+		// Once the story is closed, the option draws nothing until one is opened again.
+		pages.classList.remove(HEADER_FOOTER_CUES);
+		pages.classList.add(HEADER_FOOTER_CUES);
+		await settle();
+		expect(cues(pages)).toEqual([]);
+	});
+
 	it('draws nothing without the option', () => {
 		const { pages, open } = setup({ cues: false });
 		open(0);

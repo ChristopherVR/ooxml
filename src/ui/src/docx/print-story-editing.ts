@@ -61,21 +61,35 @@ export function attachPrintStoryEditing(host: PrintStoryHost): () => void {
 		host.holdLayout(false);
 	};
 	// customization.headerFooterCues: every page shown while the story is open is marked, those
-	// Print Layout draws later (scrolling) too.
+	// Print Layout draws later (scrolling) too. The option can change while the story is open
+	// (`applyViewOptions` toggles the class), so the cues follow the class until the story closes.
 	const showCues = (open: { sheet: HTMLElement; kind: 'headers' | 'footers' }) => {
-		if (!host.pages.classList.contains(HEADER_FOOTER_CUES)) return;
-		const mark = () => {
+		const sync = () => {
+			if (!host.pages.classList.contains(HEADER_FOOTER_CUES)) {
+				removeStoryCues(host.pages);
+				return;
+			}
 			const model = host.model();
 			const locale = host.locale?.() ?? 'en';
 			for (const sheet of host.pages.querySelectorAll<HTMLElement>('.dve-print-page'))
 				addStoryCues(sheet, model, locale, open);
 		};
-		mark();
-		// Only pages added or redrawn matter, not typing in the open story.
+		sync();
+		// Only pages added or redrawn and the option's class matter, not typing in the open story.
 		cues = new MutationObserver((records) => {
-			if (records.some(({ target }) => isPages(target))) mark();
+			if (
+				records.some(({ type, target }) =>
+					type === 'attributes' ? target === host.pages : isPages(target),
+				)
+			)
+				sync();
 		});
-		cues.observe(host.pages, { childList: true, subtree: true });
+		cues.observe(host.pages, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			attributeFilter: ['class'],
+		});
 	};
 	host.pages.addEventListener(
 		'dblclick',
