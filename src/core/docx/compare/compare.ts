@@ -252,6 +252,14 @@ export async function compareDocuments(
 			blocks,
 			...(sections && { sections }),
 		});
+		if (context.importedTableStyles.size)
+			result.tableStyles = {
+				warnings: after.tableStyles?.warnings ?? [],
+				styles: {
+					...after.tableStyles?.styles,
+					...Object.fromEntries(structuredClone([...context.importedTableStyles])),
+				},
+			};
 		const comments = importedComments.comments(result);
 		if (comments) result.comments = comments;
 		let bytes: Uint8Array;

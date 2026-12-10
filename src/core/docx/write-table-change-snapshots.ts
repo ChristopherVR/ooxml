@@ -4,6 +4,7 @@
  * `w:trPrChange`, `w:tcPrChange`): the source properties patched to the prior fields the revision
  * recorded. A change without recorded fields keeps the source properties as its prior ones.
  */
+import { patchCellFlags, patchTableFloating } from './write-table-extra-properties';
 import type { Revision, Table, TableCell } from './model';
 import type { TableRowProperties } from './table-model';
 import { patchTableProperties, patchCellWidth } from './write-table-level-properties';
@@ -41,6 +42,7 @@ function tableSnapshot(
 	const fields = { ...(base ?? { type: 'table', id: '', rows: [] }), ...prior } as Table;
 	patchTableProperties(doc, fields, temp, base);
 	patchTableMargins(doc, fields, temp, base);
+	patchTableFloating(doc, temp, fields.floating, base?.floating);
 	return first(temp, 'tblPr');
 }
 
@@ -78,6 +80,7 @@ function cellSnapshot(
 	patchCellMargins(doc, temp, fields.margins, before.margins);
 	patchCellVerticalAlignment(doc, temp, fields.verticalAlign, before.verticalAlign);
 	patchCellTextDirection(doc, temp, fields.textDirection, before.textDirection);
+	patchCellFlags(doc, temp, fields, before);
 	return first(temp, 'tcPr');
 }
 

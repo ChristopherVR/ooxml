@@ -1,159 +1,17 @@
-import type { Block, Paragraph, Table, TableCell } from '../model';
+import type { Block, Paragraph, Table } from '../model';
 import type { TableRowProperties } from '../table-model';
 import type { CompareContext } from './context';
-import { diffKeys } from './diff';
 import { compareStory, wholeStory } from './story';
-import { compareCellFormat, compareRowFormat, compareTableFormat } from './table-format';
+import {
+	compareGrid,
+	compareRowFormat,
+	compareTableFormat,
+	compareCellFormat,
+} from './table-format';
+import { keptRow, rowSteps, uniqueTextRows, type Row } from './table-rows';
 import { compareStoryTextBoxes } from './text-boxes';
-import { rowKey } from './tokens';
-import type { CompareGranularity } from './types';
 
-type Row = TableCell[];
-
-/** Below this word overlap two rows of a changed stretch are a deletion and an insertion. */
-const ROW_SIMILARITY = 0.25;
-
-function rowWords(row: Row): string[] {
-	return row
-		.flatMap((cell) => cell.paragraphs)
-		.flatMap((paragraph) => paragraph.runs.map((run) => run.text).join(''))
-		.join(' ')
-		.split(/\s+/u)
-		.filter(Boolean);
-}
-
-/** Dice coefficient of the two rows' words. */
-function similarity(a: Row, b: Row): number {
-	const left = rowWords(a);
-	const right = rowWords(b);
-	if (!left.length && !right.length) return 1;
-	const counts = new Map<string, number>();
-	for (const word of left) counts.set(word, (counts.get(word) ?? 0) + 1);
-	let shared = 0;
-	for (const word of right) {
-		const count = counts.get(word) ?? 0;
-		if (count > 0) {
-			shared++;
-			counts.set(word, count - 1);
-		}
-	}
-	return (2 * shared) / (left.length + right.length);
-}
-
-/** Rows that can be compared cell by cell: same cells, no nested tables. */
-function comparable(a: Row, b: Row): boolean {
-	return (
-		a.length === b.length &&
-		a.every(
-			(cell, index) =>
-				cell.gridSpan === b[index]!.gridSpan &&
-				!cell.nestedTables?.length &&
-				!b[index]!.nestedTables?.length &&
-				!cell.sourceBlocks &&
-				!b[index]!.sourceBlocks,
-		)
-	);
-}
-
-/** Stable visible row text distinguishes cell stories without using the drawing's own text. */
-function uniqueTextRows(table: Table): (string | undefined)[] {
-	const counts = new Map<string, number>();
-	const rows = table.rows.map((row) => {
-		const values = row.map((cell) =>
-			cell.paragraphs.map((paragraph) =>
-				paragraph.runs
-					.filter((run) => !run.image)
-					.map((run) => run.text)
-					.join(''),
-			),
-		);
-		if (!values.some((cell) => cell.some((text) => text.trim()))) return undefined;
-		const key = JSON.stringify(values);
-		counts.set(key, (counts.get(key) ?? 0) + 1);
-		return key;
-	});
-	return rows.map((key) => (key && counts.get(key) === 1 ? key : undefined));
-}
-
-type RowStep =
-	| { kind: 'pair'; a: number; b: number }
-	/** The same text in cells that cannot be compared (nested tables): the revised row as it is. */
-	| { kind: 'keep'; b: number }
-	| { kind: 'delete'; a: number }
-	| { kind: 'insert'; b: number };
-
-/** Pairs the rows of a changed stretch in order, maximising their total similarity. */
-function pairGap(original: Row[], revised: Row[], aRows: number[], bRows: number[]): RowStep[] {
-	const n = aRows.length;
-	const m = bRows.length;
-	const score = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
-	for (let i = n - 1; i >= 0; i--)
-		for (let j = m - 1; j >= 0; j--) {
-			const a = original[aRows[i]!]!;
-			const b = revised[bRows[j]!]!;
-			const value = similarity(a, b);
-			const pair = comparable(a, b) && value >= ROW_SIMILARITY ? value + score[i + 1]![j + 1]! : -1;
-			score[i]![j] = Math.max(pair, score[i + 1]![j]!, score[i]![j + 1]!);
-		}
-	const steps: RowStep[] = [];
-	let i = 0;
-	let j = 0;
-	while (i < n && j < m) {
-		const a = original[aRows[i]!]!;
-		const b = revised[bRows[j]!]!;
-		const value = similarity(a, b);
-		if (
-			comparable(a, b) &&
-			value >= ROW_SIMILARITY &&
-			score[i]![j] === value + score[i + 1]![j + 1]!
-		) {
-			steps.push({ kind: 'pair', a: aRows[i++]!, b: bRows[j++]! });
-		} else if (score[i]![j] === score[i + 1]![j]) steps.push({ kind: 'delete', a: aRows[i++]! });
-		else steps.push({ kind: 'insert', b: bRows[j++]! });
-	}
-	while (i < n) steps.push({ kind: 'delete', a: aRows[i++]! });
-	while (j < m) steps.push({ kind: 'insert', b: bRows[j++]! });
-	return steps;
-}
-
-function rowSteps(original: Table, revised: Table, granularity: CompareGranularity): RowStep[] {
-	const keys = (table: Table) => table.rows.map((row) => rowKey(row, granularity));
-	const steps: RowStep[] = [];
-	let aGap: number[] = [];
-	let bGap: number[] = [];
-	const flush = () => {
-		steps.push(...pairGap(original.rows, revised.rows, aGap, bGap));
-		aGap = [];
-		bGap = [];
-	};
-	for (const op of diffKeys(keys(original), keys(revised))) {
-		if (op.kind === 'delete') aGap.push(op.aIndex);
-		else if (op.kind === 'insert') bGap.push(op.bIndex);
-		else {
-			flush();
-			// Same text, but compared cell by cell for formatting when the cells line up.
-			if (comparable(original.rows[op.aIndex]!, revised.rows[op.bIndex]!))
-				steps.push({ kind: 'pair', a: op.aIndex, b: op.bIndex });
-			else steps.push({ kind: 'keep', b: op.bIndex });
-		}
-	}
-	flush();
-	return steps;
-}
-
-/** True when the table comparison pairs every row at its existing position. */
-export function matchesRowsInPlace(
-	original: Table,
-	revised: Table,
-	granularity: CompareGranularity,
-): boolean {
-	return (
-		original.rows.length === revised.rows.length &&
-		rowSteps(original, revised, granularity).every(
-			(step) => step.kind === 'pair' && step.a === step.b,
-		)
-	);
-}
+export { matchesRowsInPlace } from './table-rows';
 
 /** A result row's properties; a row of the original keeps no content control. */
 function rowProperties(
@@ -190,8 +48,7 @@ function insertedRow(row: Row, context: CompareContext): Row {
  * table only from rows of one width, so a merged original table shows as deleted paragraphs.
  */
 export function deletedTable(table: Table, context: CompareContext): Block[] {
-	const width = table.rows[0]?.length ?? 0;
-	if (!width || table.rows.some((row) => row.length !== width)) {
+	if (!table.rows.length) {
 		context.warn('A deleted table with merged cells is shown as deleted paragraphs.');
 		return wholeStory(
 			table.rows.flatMap((row) => row.flatMap((cell) => cell.paragraphs)),
@@ -239,8 +96,7 @@ export function insertedTable(table: Table, context: CompareContext): Block[] {
 		),
 	};
 	if (writable(result, table, context)) return [result];
-	const width = table.rows[0]?.length ?? 0;
-	if (!width || table.rows.some((row) => row.length !== width)) {
+	if (!table.rows.length) {
 		context.warn('An inserted table with merged cells is shown as inserted paragraphs.');
 		return paragraphsOf(
 			wholeStory(
@@ -278,13 +134,14 @@ export function compareTables(
 ): Block[] {
 	const summary = { ...context.summary };
 	const textBoxesMatched = context.textBoxesMatched;
-	if (context.compareFormatting && JSON.stringify(original.grid) !== JSON.stringify(revised.grid))
-		context.omitted.add('tableFormatting');
 	const originalTextRows = compareCellTextBoxes ? uniqueTextRows(original) : [];
 	const revisedTextRows = compareCellTextBoxes ? uniqueTextRows(revised) : [];
 	const rows: Row[] = [];
 	const properties: TableRowProperties[] = [];
-	for (const step of rowSteps(original, revised, context.granularity)) {
+	const steps = rowSteps(original, revised, context.granularity);
+	if (steps.some((step) => step.kind === 'remerge')) return replaced(original, revised, context);
+	for (const step of steps) {
+		if (step.kind === 'remerge') continue;
 		if (step.kind === 'pair') {
 			const a = original.rows[step.a]!;
 			const stableText = originalTextRows[step.a];
@@ -313,9 +170,16 @@ export function compareTables(
 			if (format) row.formatRevision = format;
 			properties.push(row);
 		} else if (step.kind === 'keep') {
-			if (context.compareFormatting) context.omitted.add('tableFormatting');
-			rows.push(revised.rows[step.b]!);
-			properties.push({ ...revised.rowProperties?.[step.b] });
+			const kept = keptRow(original.rows[step.a]!, revised.rows[step.b]!, context);
+			rows.push(kept);
+			const row = rowProperties(revised.rowProperties?.[step.b]);
+			const format = compareRowFormat(
+				original.rowProperties?.[step.a],
+				revised.rowProperties?.[step.b],
+				context,
+			);
+			if (format) row.formatRevision = format;
+			properties.push(row);
 		} else if (step.kind === 'delete') {
 			rows.push(deletedRow(original.rows[step.a]!, context));
 			properties.push(
@@ -329,16 +193,21 @@ export function compareTables(
 	const result: Table = { ...revised, rows };
 	const format = compareTableFormat(original, revised, context);
 	if (format) result.formatRevision = format;
+	const grid = compareGrid(original, revised, context);
+	if (grid) result.gridRevision = grid;
 	if (revised.rowProperties || properties.some((entry) => Object.keys(entry).length))
 		result.rowProperties = properties;
 	if (!writable(result, revised, context)) {
 		Object.assign(context.summary, summary);
 		context.textBoxesMatched = textBoxesMatched;
-		if (context.compareFormatting) context.omitted.add('tableFormatting');
-		context.warn(
-			'A table whose rows or columns cannot be restructured is shown deleted and inserted whole.',
-		);
-		return [...deletedTable(original, context), ...insertedTable(revised, context)];
+		return replaced(original, revised, context);
 	}
 	return [result];
+}
+
+function replaced(original: Table, revised: Table, context: CompareContext): Block[] {
+	context.warn(
+		'A table whose rows or columns cannot be restructured is shown deleted and inserted whole.',
+	);
+	return [...deletedTable(original, context), ...insertedTable(revised, context)];
 }

@@ -50,16 +50,9 @@ function compareProperties<T extends object>(
 }
 
 export function compareTableFormat(before: Table, after: Table, context: CompareContext) {
-	if (
-		context.compareFormatting &&
-		before.style !== after.style &&
-		before.style &&
-		!context.tableStyle(before.style)
-	) {
-		context.omitted.add('tableFormatting');
-		context.warn('A prior table style is not defined in the revised document.');
-		return undefined;
-	}
+	// The prior style joins the result's styles when only the original defines it; a style neither
+	// document defines is restored as the same unresolved reference.
+	if (context.compareFormatting && before.style !== after.style) context.tableStyle(before.style);
 	return compareProperties(
 		before,
 		after,
@@ -100,4 +93,15 @@ export function compareCellFormat(before: TableCell, after: TableCell, context: 
 		priorCellProperties,
 		context,
 	);
+}
+
+/** `w:tblGridChange` with the original column widths when the grid changed. */
+export function compareGrid(before: Table, after: Table, context: CompareContext) {
+	if (!context.compareFormatting || same(before.grid, after.grid)) return undefined;
+	if (!before.grid) {
+		context.omitted.add('tableFormatting');
+		context.warn('A table grid added to a table that had none cannot be restored.');
+		return undefined;
+	}
+	return { ...context.revision('tableChange'), previousProperties: { grid: before.grid } };
 }

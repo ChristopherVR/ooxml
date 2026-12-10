@@ -1,4 +1,5 @@
 import type { DocumentModel, Paragraph, Revision, TableCell, TextRun } from '../model';
+import type { TableStyleDefinition } from '../table-model';
 import type { CompareGranularity, CompareSummary, UncomparedDocumentPart } from './types';
 import { priorParagraphProperties } from './paragraph-format';
 
@@ -38,8 +39,13 @@ export interface CompareContext {
 	importCell(cell: TableCell): TableCell;
 	/** The paragraph-id layout of a table in the revised package as saved, before acceptance. */
 	sourceLayout(tableId: string): string | undefined;
-	/** The style id when the revised package defines it, else undefined. */
+	/**
+	 * The style id when the revised package defines it, or when the original does: that definition
+	 * (and the styles it is based on) then joins the result's styles ({@link importedTableStyles}).
+	 */
 	tableStyle(style: string | undefined): string | undefined;
+	/** Table styles of the original the result must define. */
+	importedTableStyles: Map<string, TableStyleDefinition>;
 	summary: CompareSummary;
 	warn(message: string): void;
 }
@@ -84,6 +90,7 @@ export function createContext(options: ContextOptions): CompareContext {
 	const nums = revised.numberingCatalog?.nums ?? {};
 	const summary: CompareSummary = { insertions: 0, deletions: 0, formatChanges: 0 };
 	const omitted = new Set<UncomparedDocumentPart>();
+	const importedTableStyles = new Map<string, TableStyleDefinition>();
 	const revisionFor = (kind: ChangeKind, previous?: string): Revision => {
 		if (kind === 'insert') summary.insertions++;
 		else if (kind === 'delete') summary.deletions++;
@@ -179,7 +186,20 @@ export function createContext(options: ContextOptions): CompareContext {
 			return cell;
 		},
 		sourceLayout: (tableId) => options.sourceLayouts.get(tableId),
-		tableStyle: (style) => (style && tableStyles[style] ? style : undefined),
+		tableStyle(style) {
+			if (!style) return undefined;
+			if (tableStyles[style]) return style;
+			const originals = options.original.tableStyles?.styles ?? {};
+			if (!originals[style]) return undefined;
+			for (let id: string | undefined = style; id && !tableStyles[id];) {
+				const definition: TableStyleDefinition | undefined = originals[id];
+				if (!definition || importedTableStyles.has(id)) break;
+				importedTableStyles.set(id, definition);
+				id = definition.basedOn;
+			}
+			return style;
+		},
+		importedTableStyles,
 		summary,
 		warn,
 	};

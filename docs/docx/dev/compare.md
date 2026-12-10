@@ -70,11 +70,20 @@ The rules follow Word 16's observable output (`Application.CompareDocuments`, ne
 - **Tables** are compared row by row: rows with the same text pair, the rows of a changed stretch
   pair by their words, paired rows are compared cell by cell, and the rest are tracked row
   insertions and deletions (`w:trPr/w:ins`, `w:trPr/w:del`) with their content marked. Rows
-  with nested tables are kept as they are when their text is the same. A table the result cannot
-  be saved over is shown deleted and inserted whole: one whose rows the writer cannot restructure
-  (merged cells, nested tables, tracked changes inside its cells in the source), or one that
-  gained or lost a column. A deleted or inserted table with merged cells shows as deleted or
-  inserted paragraphs.
+  with nested tables are kept as they are when their text is the same, with their row and cell
+  property changes tracked. A table the result cannot be saved over is shown deleted and inserted
+  whole, merged cells included: one whose rows the writer cannot restructure (merged cells,
+  nested tables, tracked changes inside its cells in the source), one that gained or lost a
+  column, or one whose rows of the same text are merged differently. Rejecting gives the original
+  table back and accepting the revised one.
+- **Table properties** are tracked as `w:tblPrChange`, `w:trPrChange` and `w:tcPrChange` with the
+  original values, and a changed grid as `w:tblGridChange`. The fields compared are the table's
+  width, layout, floating position, alignment, indent, borders, style, look and cell margins;
+  the row's height, keep-together and header flags; the cell's width, alignment, text
+  direction, no-wrap and hide-mark flags, shading, borders and margins. A table style that only
+  the original defines is copied into the result so rejecting can restore it. Properties the
+  model does not read (table shading and caption, cell spacing, row alignment and hidden rows,
+  fit-text cells) keep the revised values without a tracked change.
 - Pictures, field markers, breaks and other non-text runs are compared whole, never split. A
   simple field (`w:fldSimple`) is marked through its result runs only: rejecting its insertion
   in Word removes the result text but keeps the field, which Word then updates.
@@ -146,8 +155,13 @@ under one move name; accepting gives the new position, rejecting the old one.
 | `textBoxes`           | Unmatched or unsupported boxes, including linked and grouped stories, remain whole objects.                                      |
 | `moves`               | Only when `compareMoves` is off: moved text then shows as a deletion and an insertion.                                           |
 | `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored.               |
-| `tableFormatting`     | Formatting disabled, or some grid, row, cell or table properties could not be restored safely.                                   |
-| `sections`            | Formatting disabled, or unmatched boundaries and untracked page setup settings.                                                  |
+| `tableFormatting`     | Formatting disabled, or the formatting inside a nested table changed (nested tables are read-only in the model).                 |
+| `sections`            | Formatting disabled, the section counts differ, or the even and odd headers setting differs (see below).                         |
+
+**Not representable:** different odd and even pages (`w:evenAndOddHeaders`) is a document setting
+in `settings.xml`, and OOXML has no tracked-change markup for settings. Word 16 keeps the
+original's setting in its result without a revision, so neither accepting nor rejecting gives
+both documents there; the comparison keeps the revised setting and lists `sections`.
 
 Tracked page setup includes first-page and subsequent-page printer tray choices. Rejecting the
 change restores the original choices or removes an override if no tray was specified before.

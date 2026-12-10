@@ -1,4 +1,5 @@
 import { flatCellParagraphs, flatCells, flatRows } from './parse-content-control';
+import { patchCellFlags, patchTableFloating } from './write-table-extra-properties';
 import { expectDefined } from './expect-defined';
 import type { Block, Paragraph, Table, TableCell } from './model';
 import {
@@ -149,6 +150,7 @@ export function writeTable(
 	}
 	assertNoDescriptorEdits(table, base);
 	patchTableProperties(doc, table, node, base);
+	patchTableFloating(doc, node, table.floating, base?.floating);
 	patchTableMargins(doc, table, node, base);
 	const structural = base && JSON.stringify(layout(table)) !== JSON.stringify(layout(base));
 	if (structural && !canEditTableStructure(node))
@@ -259,6 +261,7 @@ export function writeTable(
 			patchCellMargins(doc, tc, cell.margins, source?.model.margins);
 			patchCellVerticalAlignment(doc, tc, cell.verticalAlign, source?.model.verticalAlign);
 			patchCellTextDirection(doc, tc, cell.textDirection, source?.model.textDirection);
+			patchCellFlags(doc, tc, cell, source?.model);
 			const flatParagraphs = flatCellParagraphs(tc);
 			const oldParagraphs = flatParagraphs.map((entry) => entry.element);
 			const sourceIndexById =
