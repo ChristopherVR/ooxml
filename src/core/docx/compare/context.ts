@@ -1,4 +1,4 @@
-import type { DocumentModel, Paragraph, Revision, TableCell, TextRun } from '../model';
+import type { DocumentModel, InlineImage, Paragraph, Revision, TableCell, TextRun } from '../model';
 import type { TableStyleDefinition } from '../table-model';
 import type { CompareGranularity, CompareSummary, UncomparedDocumentPart } from './types';
 import { priorParagraphProperties } from './paragraph-format';
@@ -63,6 +63,8 @@ export interface ContextOptions {
 	original: DocumentModel;
 	importCommentAnchor(id: string): string | undefined;
 	canImportNote(reference: NonNullable<TextRun['noteReference']>): boolean;
+	/** The run XML of drawings of the original that a deletion may carry over as written. */
+	drawingSources?: ReadonlyMap<InlineImage, { xml: string; images: Record<string, string> }>;
 	/** Table layouts of the revised package as loaded (`tableLayout`), keyed by table id. */
 	sourceLayouts: ReadonlyMap<string, string>;
 	whole: ReadonlySet<string>;
@@ -137,16 +139,23 @@ export function createContext(options: ContextOptions): CompareContext {
 		deletedParagraphs: new Map(),
 		importComments,
 		importRun(source) {
-			if (source.image) {
-				warn('Pictures and drawings deleted from the original are not shown in the comparison.');
-				return undefined;
+			let image = source.image;
+			if (image) {
+				const source = options.drawingSources?.get(image);
+				if (!source) {
+					if (image.textBoxContent || image.textBoxText || image.shape?.groupChildren)
+						omitted.add('textBoxes');
+					warn('Pictures and drawings deleted from the original are not shown in the comparison.');
+					return undefined;
+				}
+				image = { ...image, sourceXml: source.xml, sourceImages: source.images };
 			}
 			if (source.noteReference && !options.canImportNote(source.noteReference)) {
 				omitted.add('notes');
 				warn('Footnote and endnote references deleted from the original are not shown.');
 				return undefined;
 			}
-			const run: TextRun = { ...source };
+			const run: TextRun = { ...source, ...(image && { image }) };
 			delete run.revision;
 			delete run.formatRevision;
 			if (source.commentIds) {

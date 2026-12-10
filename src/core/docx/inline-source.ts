@@ -13,7 +13,9 @@ export function inlineSourceLookup(
 	const usedDrawings = new Set<number>();
 	/** Drawings without a media part (shapes, text boxes, charts), in order, model and source. */
 	const drawingsOf = (list: readonly TextRun[]) =>
-		list.flatMap((each, at) => (each.image && !each.image.partName && !each.image.ink ? [at] : []));
+		list.flatMap((each, at) =>
+			each.image && !each.image.partName && !each.image.ink && !each.image.sourceXml ? [at] : [],
+		);
 	const drawings = drawingsOf(runs);
 	const sourceDrawings = drawingsOf(base ?? []);
 	/**
@@ -39,6 +41,8 @@ export function inlineSourceLookup(
 	const usedInk = new Set<number>();
 	return (index) => {
 		const run = runs[index]!;
+		// A drawing a comparison carried over from the other document has no source here.
+		if (run.image?.sourceXml) return undefined;
 		if (run.equation)
 			return base?.findIndex(
 				(source) =>

@@ -60,11 +60,23 @@ const ATOMIC_FIELDS = [
 	'break',
 	'noteSeparator',
 ];
+/** The text of a drawing's boxes and shapes (group members included), which the fields omit. */
+function drawingText(run: TextRun): string {
+	const image = run.image;
+	if (!image?.textBoxContent && !image?.shape) return '';
+	const parts: string[] = [];
+	JSON.stringify([image.textBoxContent, image.shape], (key, value: unknown) => {
+		if (key === 'text' && typeof value === 'string') parts.push(value);
+		return value;
+	});
+	return parts.length ? '\u0001' + JSON.stringify(parts) : '';
+}
+
 const atomicKey = (run: TextRun): string => {
 	const ref = run.noteReference;
 	return ref
 		? '\uFFFCnote:' + JSON.stringify([ref.kind, ref.id, ref.customMark])
-		: '\uFFFC' + JSON.stringify(run, ATOMIC_FIELDS);
+		: '\uFFFC' + JSON.stringify(run, ATOMIC_FIELDS) + drawingText(run);
 };
 
 function splitText(text: string, granularity: CompareGranularity): string[] {

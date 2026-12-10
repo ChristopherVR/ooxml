@@ -12,6 +12,7 @@ import {
 	listRevisions,
 } from '../revision-commands';
 import { readCommentContent, type CommentContent } from './comment-content';
+import { readDrawingSources } from './drawing-source';
 import { finishComments, planImportedComments } from './comments';
 import { createContext, revisionDate } from './context';
 import { compareHeadersAndFooters } from './header-footer';
@@ -163,6 +164,7 @@ export async function compareDocuments(
 		]);
 	const originalTextBoxCount = countTextBoxes(before);
 	const revisedTextBoxCount = countTextBoxes(after);
+	const drawingSources = await readDrawingSources(toBytes(original), before.blocks);
 	const commentContent = compareComments
 		? await readCommentContent(toBytes(original))
 		: new Map<string, CommentContent>();
@@ -195,6 +197,7 @@ export async function compareDocuments(
 			original: before,
 			importCommentAnchor,
 			canImportNote: (reference) => notes.stories.has(reference.kind + ':' + reference.id),
+			drawingSources: drawingSources.xml,
 			sourceLayouts,
 			whole,
 			warnings,
@@ -257,7 +260,7 @@ export async function compareDocuments(
 		const commentsShown = finishComments(result, importedComments, before, commentContent);
 		let bytes: Uint8Array;
 		try {
-			bytes = await revisedDocument.save(result);
+			bytes = await revisedDocument.save(result, drawingSources.media);
 		} catch (error) {
 			const id = /^Cannot edit paragraph (\S+?):/.exec((error as Error).message)?.[1];
 			// Other refusals (a picture the writer cannot replace in place) name no paragraph:
@@ -278,10 +281,12 @@ export async function compareDocuments(
 				if (part === 'notes') return !compareFootnotes || context.omitted.has(part);
 				if (part === 'comments') return !compareComments || !commentsShown;
 				if (part === 'textBoxes')
+					// Each box is compared in place, or shown deleted or inserted whole.
 					return (
 						!compareTextBoxes ||
-						context.textBoxesMatched !== originalTextBoxCount ||
-						context.textBoxesMatched !== revisedTextBoxCount
+						context.omitted.has(part) ||
+						context.textBoxesMatched + countTextBoxes(result, 'delete') !== originalTextBoxCount ||
+						context.textBoxesMatched + countTextBoxes(result, 'insert') !== revisedTextBoxCount
 					);
 				if (part === 'moves') return !compareMoves || hasUnrecordedMoves(blocks);
 				if (part === 'sections' || part === 'tableFormatting')

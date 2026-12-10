@@ -136,6 +136,13 @@ export interface InlineImage {
 	 * when floating, through its style).
 	 */
 	legacyInk?: import('./vml-ink').LegacyVmlInk;
+	/**
+	 * A drawing a comparison carried over from the other document: its run XML as written there,
+	 * written in place of a new drawing. Not kept on load.
+	 */
+	sourceXml?: string;
+	/** The pictures {@link sourceXml} names, by its relationship id: the part each is saved as. */
+	sourceImages?: Record<string, string>;
 }
 /** A Word text watermark (`PowerPlusWaterMarkObject`), carried by an inline object run in a header. */
 export interface WatermarkSpec {

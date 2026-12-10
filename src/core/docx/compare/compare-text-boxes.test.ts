@@ -172,7 +172,7 @@ it.each([
 	},
 );
 
-it('does not guess which repeated table row owns the text box', async () => {
+it('replaces the text boxes of repeated table rows whole', async () => {
 	const duplicateRow = async (value: string) => {
 		const zip = await JSZip.loadAsync(await tableFixture(await legacyBoxFixture(value)));
 		const xml = await zip.file('word/document.xml')!.async('string');
@@ -192,8 +192,29 @@ it('does not guess which repeated table row owns the text box', async () => {
 		await duplicateRow('New label'),
 		COMPARE_OPTIONS,
 	);
-	expect(result.notCompared).toContain('textBoxes');
-	expect(listRevisions(result.model)).toEqual([]);
+	// Neither box is compared in place: each is replaced whole, so both directions are exact.
+	expect(result.notCompared).not.toContain('textBoxes');
+	expect(listRevisions(result.model).map((revision) => revision.kind)).toEqual([
+		'delete',
+		'insert',
+		'delete',
+		'insert',
+	]);
+	for (const [resolve, label] of [
+		[acceptAllRevisions, 'New label'],
+		[rejectAllRevisions, 'Old label'],
+	] as const) {
+		const loaded = await loadDocx(result.bytes);
+		const xml = await (
+			await JSZip.loadAsync(await loaded.save(resolve(loaded.model)))
+		)
+			.file('word/document.xml')!
+			.async('string');
+		expect(xml.match(/<w:t>(Old|New) label<\/w:t>/g)).toEqual([
+			`<w:t>${label}</w:t>`,
+			`<w:t>${label}</w:t>`,
+		]);
+	}
 });
 
 async function withStoryTextBoxes(text: string, differingFallback = false) {
@@ -340,4 +361,6 @@ it('compares a text box as a whole object when compareTextBoxes is off', async (
 	const loaded = await loadDocx(result.bytes);
 	const accepted = await loadDocx(await loaded.save(acceptAllRevisions(loaded.model)));
 	expect(boxText(accepted.model)).toEqual(['A new label']);
+	const rejected = await loadDocx(await loaded.save(rejectAllRevisions(loaded.model)));
+	expect(boxText(rejected.model)).toEqual(['An old label']);
 });

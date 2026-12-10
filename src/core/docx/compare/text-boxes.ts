@@ -37,7 +37,6 @@ function candidates(blocks: Block[], context: CompareContext): Map<string, Inlin
 				!image ||
 				!content?.blocks.length ||
 				content.wordArt ||
-				content.link ||
 				image.vmlFloat ||
 				image.partName ||
 				image.shape?.groupChildren ||
@@ -103,12 +102,18 @@ export function compareStoryTextBoxes(
 	};
 }
 
-export function countTextBoxes(model: DocumentModel): number {
+/**
+ * The text boxes (and groups) of a document; with `kind`, only those a comparison shows
+ * deleted or inserted whole (moves included).
+ */
+export function countTextBoxes(model: DocumentModel, kind?: 'delete' | 'insert'): number {
+	const kinds = kind && [kind, kind === 'delete' ? 'moveFrom' : 'moveTo'];
 	let count = 0;
 	for (const blocks of documentRevisionBlockLists(model))
 		mapBlockParagraphs(blocks, (paragraph) => {
 			for (const run of paragraph.runs) {
 				const image = run.image;
+				if (kinds && !kinds.includes(run.revision?.kind ?? '')) continue;
 				if (image?.textBoxContent || image?.textBoxText || image?.shape?.groupChildren) count++;
 			}
 			return paragraph;

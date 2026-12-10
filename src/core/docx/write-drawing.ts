@@ -44,6 +44,7 @@ import {
 } from './write-drawing-payload';
 import { isElement, makeNS, makeW, named, REL_NS, type XmlDocument, type XmlElement } from './xml';
 import { patchVmlFloat } from './vml-placement';
+import { writeSourceDrawing } from './write-source-drawing';
 
 const A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const WP_NS = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
@@ -282,6 +283,8 @@ export function createImageRun(
 		throw new Error(
 			'Cannot safely insert a picture here: this position lines up with a different existing picture. Edit further away from surrounding pictures, then save.',
 		);
+	if (!base && image.sourceXml)
+		return writeSourceDrawing(doc, node, { ...image, sourceXml: image.sourceXml }, allocator);
 	if (base && oldDrawing && image.textBoxEditable && base.textBoxEditable) {
 		patchTextBox(doc, oldDrawing, image, base);
 		patchArrangement(doc, oldDrawing, image, base);

@@ -87,8 +87,12 @@ The rules follow Word 16's observable output (`Application.CompareDocuments`, ne
 - Pictures, field markers, breaks and other non-text runs are compared whole, never split. A
   simple field (`w:fldSimple`) is marked through its result runs only: rejecting its insertion
   in Word removes the result text but keeps the field, which Word then updates.
-  Pictures deleted from the original are not carried into the result (a
-  warning says so); deleted text keeps its direct formatting and any style or list the revised
+  A drawing deleted from the main story of the original (a picture, text box, shape, group or
+  WordArt) is carried into the result as the original wrote it, its pictures copied under new
+  part names; one whose relationships name anything but pictures (a chart, diagram, embedded
+  object or link), or one deleted from a header, footer or note, is not carried (a warning says
+  so, and `textBoxes` is listed when it held a box). A drawing whose box or shape text changed
+  is shown deleted and inserted whole unless the box is compared in place. Deleted text keeps its direct formatting and any style or list the revised
   document also defines. A revised paragraph whose runs carry formatting the writer cannot split
   (and, when the writer refuses a picture, every paragraph with a picture) is shown inserted
   whole with the original text deleted, so the result still saves; a warning says so.
@@ -136,7 +140,7 @@ one restores it.
 
 Uniquely matched DrawingML and standalone legacy VML text boxes in the main body and in paired
 table cells keep the revised drawing and track text changes inside it. A table row must stay in
-place and have unique, unchanged text outside the text box. Existing individually matched header and footer parts also track nested text changes. An identical standalone VML fallback tracks the same edits. If the fallback differs from the primary story, comparison keeps the revised header or footer unchanged and reports the omission. Grouped, linked, WordArt, and other complex stories are not matched.
+place and have unique, unchanged text outside the text box. Existing individually matched header and footer parts also track nested text changes. An identical standalone VML fallback tracks the same edits. If the fallback differs from the primary story, comparison keeps the revised header or footer unchanged and reports the omission. The first box of a linked chain is compared in place like any other (the chain's text lives in it; Word 16 records nothing for such a change). Grouped boxes and WordArt are compared as whole objects, as Word 16 does: a changed one is shown deleted and inserted whole, and accepting or rejecting gives either document exactly.
 
 A paragraph moved elsewhere is recorded as `w:moveFrom` and `w:moveTo` with linked move ranges.
 Paragraphs whose text repeats pair in order, and a moved paragraph that was also reformatted
@@ -150,16 +154,16 @@ under one move name; accepting gives the new position, rejecting the old one.
 
 `notCompared` lists parts that the comparison did not cover in full, besides those turned off:
 
-| Part                  | What the result shows                                                                                                                                                      |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `headersAndFooters`   | Unmatched slots, conflicting shared parts with relationships or non-plain content, and differing section counts stay as revised.                                           |
-| `notes`               | Only when `compareFootnotes` is off, or a deleted reference sits in a story whose note could not be located.                                                               |
-| `comments`            | An original comment whose body refers to the comments part's relationships (a link or picture) keeps only its text, or a comment anchored on a deleted picture is dropped. |
-| `textBoxes`           | Unmatched or unsupported boxes, including linked and grouped stories, remain whole objects.                                                                                |
-| `moves`               | Only when `compareMoves` is off: moved text then shows as a deletion and an insertion.                                                                                     |
-| `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored.                                                         |
-| `tableFormatting`     | Formatting disabled, or the formatting inside a nested table changed (nested tables are read-only in the model).                                                           |
-| `sections`            | Formatting disabled, the section counts differ, or the even and odd headers setting differs (see below).                                                                   |
+| Part                  | What the result shows                                                                                                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `headersAndFooters`   | Unmatched slots, conflicting shared parts with relationships or non-plain content, and differing section counts stay as revised.                                                                                                     |
+| `notes`               | Only when `compareFootnotes` is off, or a deleted reference sits in a story whose note could not be located.                                                                                                                         |
+| `comments`            | An original comment whose body refers to the comments part's relationships (a link or picture) keeps only its text, or a comment anchored on a deleted picture is dropped.                                                           |
+| `textBoxes`           | Only when `compareTextBoxes` is off, or a box could be neither compared in place nor shown deleted and inserted whole (a box deleted from a header, footer or note, or one whose drawing names a chart, diagram or embedded object). |
+| `moves`               | Only when `compareMoves` is off: moved text then shows as a deletion and an insertion.                                                                                                                                               |
+| `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored.                                                                                                                   |
+| `tableFormatting`     | Formatting disabled, or the formatting inside a nested table changed (nested tables are read-only in the model).                                                                                                                     |
+| `sections`            | Formatting disabled, the section counts differ, or the even and odd headers setting differs (see below).                                                                                                                             |
 
 **Not representable:** different odd and even pages (`w:evenAndOddHeaders`) is a document setting
 in `settings.xml`, and OOXML has no tracked-change markup for settings. Word 16 keeps the

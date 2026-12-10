@@ -17,6 +17,8 @@ interface Span {
 	end: number;
 	kind: 'insert' | 'delete';
 	key: string;
+	/** Its rank among the spans, in document order. */
+	order: number;
 }
 
 /** Each paragraph's maximal runs of one insertion or deletion, in document order. */
@@ -34,7 +36,14 @@ function trackedSpans(blocks: Block[]): Span[] {
 					.slice(start, end)
 					.map((run) => run.text)
 					.join('');
-				spans.push({ paragraph, start, end, kind, key: spanWords(text).join(' ') });
+				spans.push({
+					paragraph,
+					start,
+					end,
+					kind,
+					key: spanWords(text).join(' '),
+					order: spans.length,
+				});
 			}
 			start = end;
 		}
@@ -67,8 +76,13 @@ function trimEdges(runs: TextRun[]): [TextRun[], TextRun[], TextRun[]] {
 	return [lead, core, trail];
 }
 
+const whole = (span: Span) => span.start === 0 && span.end === span.paragraph.runs.length;
+
+/** Next to each other: in one paragraph, or as a whole paragraph replaced by the next one. */
 const adjacent = (a: Span, b: Span) =>
-	a.paragraph === b.paragraph && (a.end === b.start || b.end === a.start);
+	a.paragraph === b.paragraph
+		? a.end === b.start || b.end === a.start
+		: Math.abs(a.order - b.order) === 1 && whole(a) && whole(b);
 
 /**
  * Deleted and inserted texts with the same words (at least three), each paired once in document
