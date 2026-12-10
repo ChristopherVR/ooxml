@@ -4,6 +4,7 @@ import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
 import { afterEach, beforeAll, expect, it } from 'vitest';
+import { collectRevisionRanges } from 'ooxml-core/docx/ui';
 import { DocxEditorElement, registerDocxEditor } from './index';
 import { rejectAllChanges } from './review-commands';
 
@@ -27,11 +28,12 @@ const LATER =
 	'<w:r w:rsidR="009D0819"><w:rPr><w:rtl/></w:rPr></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>' +
 	'<w:r><w:t>3</w:t></w:r><w:r><w:noBreakHyphen/></w:r><w:r><w:t>7</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>';
 const BODY = `<w:p><w:r><w:t>First paragraph here.</w:t></w:r></w:p>${LATER}`;
-async function file(body: string): Promise<Uint8Array> {
+/** A document with `body`; `tracked` turns on Track Changes in its settings (`w:trackRevisions`). */
+async function file(body: string, tracked = false): Promise<Uint8Array> {
 	const zip = new JSZip();
 	zip.file(
 		'[Content_Types].xml',
-		'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>',
+		'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>',
 	);
 	zip.file(
 		'_rels/.rels',
@@ -39,7 +41,7 @@ async function file(body: string): Promise<Uint8Array> {
 	);
 	zip.file(
 		'word/_rels/document.xml.rels',
-		'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>',
+		'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>',
 	);
 	zip.file(
 		'word/document.xml',
@@ -49,6 +51,10 @@ async function file(body: string): Promise<Uint8Array> {
 		'word/footnotes.xml',
 		`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:footnotes xmlns:w="${W}"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="1"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> Note one.</w:t></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> Note two.</w:t></w:r></w:p></w:footnote></w:footnotes>`,
 	);
+	zip.file(
+		'word/settings.xml',
+		`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:settings xmlns:w="${W}">${tracked ? '<w:trackRevisions/>' : ''}</w:settings>`,
+	);
 	return zip.generateAsync({ type: 'uint8array' });
 }
 for (const tracked of [false, true])
@@ -57,9 +63,8 @@ for (const tracked of [false, true])
 		// empty run dropped, run properties rewritten) when a note inserted before it renumbered it.
 		const editor = document.createElement('docx-editor') as DocxEditorElement;
 		editor.reviewAuthor = 'Ann';
-		if (tracked) editor.customization = { forceTrackChanges: { restoreOnSave: true } };
 		document.body.append(editor);
-		await editor.load(await file(BODY));
+		await editor.load(await file(BODY, tracked));
 		const view = (editor as unknown as { view: EditorView }).view;
 		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)));
 		view.focus();
@@ -78,8 +83,10 @@ for (const tracked of [false, true])
 		});
 		expect(labels).toEqual(['1', '2']);
 		if (tracked) {
+			expect(collectRevisionRanges(view.state.doc).map(({ kind }) => kind)).toContain('insert');
 			view.dispatch(closeHistory(view.state.tr));
-			rejectAllChanges(view, { authors: ['Ann'] });
+			expect(rejectAllChanges(view, { authors: ['Ann'] })).toBe(true);
+			expect(collectRevisionRanges(view.state.doc)).toEqual([]);
 		}
 		const doc = await (
 			await JSZip.loadAsync(await editor.saveBytes())
@@ -97,9 +104,8 @@ it('keeps a paragraph whose note a deleted note renumbers as it was, the deletio
 	const body = `<w:p><w:r><w:t>First paragraph here.</w:t></w:r>${first}</w:p>${LATER}`;
 	const editor = document.createElement('docx-editor') as DocxEditorElement;
 	editor.reviewAuthor = 'Ann';
-	editor.customization = { forceTrackChanges: { restoreOnSave: true } };
 	document.body.append(editor);
-	await editor.load(await file(body));
+	await editor.load(await file(body, true));
 	const view = (editor as unknown as { view: EditorView }).view;
 	let at = -1;
 	view.state.doc.descendants((node, pos) => {
@@ -108,8 +114,10 @@ it('keeps a paragraph whose note a deleted note renumbers as it was, the deletio
 	});
 	view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at, at + 1)));
 	view.dispatch(view.state.tr.deleteSelection());
+	expect(collectRevisionRanges(view.state.doc).map(({ kind }) => kind)).toEqual(['delete']);
 	view.dispatch(closeHistory(view.state.tr));
-	rejectAllChanges(view, { authors: ['Ann'] });
+	expect(rejectAllChanges(view, { authors: ['Ann'] })).toBe(true);
+	expect(collectRevisionRanges(view.state.doc)).toEqual([]);
 	const doc = await (
 		await JSZip.loadAsync(await editor.saveBytes())
 	)
