@@ -5,6 +5,8 @@
  * Accept and Reject command, and the ribbon disables the controls it refuses.
  */
 import type { RevisionFilter } from 'ooxml-core/docx';
+import type { Node } from 'prosemirror-model';
+import { otherChangeAuthorsInRow, type RevisionRange } from './review-commands';
 
 /**
  * Who may resolve a tracked change: everyone (`any`, the default), only the change's author
@@ -60,4 +62,22 @@ export function revisionRuleFilter(
 		? filter.authors.filter((author) => author === currentAuthor)
 		: [currentAuthor];
 	return { ...filter, authors };
+}
+
+/**
+ * Whether `rule` lets `currentAuthor` accept or reject `range` in `doc`. A tracked row is kept or
+ * removed whole, so under `own` a row holding another reviewer's change is refused: resolving it
+ * would decide that change too.
+ */
+export function revisionPolicyAllows(
+	rule: WordRevisionRule,
+	range: RevisionRange | undefined,
+	doc: Node,
+	currentAuthor: string,
+): boolean {
+	if (!range || !revisionRuleAllows(rule, range.author, currentAuthor)) return false;
+	return (
+		rule !== 'own' ||
+		otherChangeAuthorsInRow(doc, range).every((author) => author === currentAuthor)
+	);
 }

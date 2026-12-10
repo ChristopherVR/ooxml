@@ -52,15 +52,24 @@ export function restoreRunInsertions(tr: Transaction, from: number, to: number):
 	}
 }
 
-/** Retained atoms carry history in their own properties instead of inheritable text marks. */
-export function clearInlineTextRevisions(tr: Transaction, from: number, to: number): void {
+/**
+ * Retained atoms carry history in their own properties instead of inheritable text marks. With
+ * `author`, only that author's revisions are cleared.
+ */
+export function clearInlineTextRevisions(
+	tr: Transaction,
+	from: number,
+	to: number,
+	author?: string,
+): void {
 	const atoms: { pos: number; format: Partial<TextRun> }[] = [];
 	tr.doc.nodesBetween(from, to, (node, pos) => {
 		if (!node.isInline || node.isText || typeof node.attrs.format !== 'string') return;
 		const format = { ...JSON.parse(node.attrs.format) } as Partial<TextRun>;
 		if (
 			!format.revision ||
-			!['insert', 'delete', 'moveTo', 'moveFrom'].includes(format.revision.kind)
+			!['insert', 'delete', 'moveTo', 'moveFrom'].includes(format.revision.kind) ||
+			(author !== undefined && format.revision.author !== author)
 		)
 			return;
 		// An atom inserted and then deleted is left as its insertion when the deletion is rejected.

@@ -93,11 +93,19 @@ export function resolveRowRanges(
 		}
 		const markType = row.type.schema.marks[revision.kind === 'insert' ? 'insertion' : 'deletion'];
 		const end = pos + row.nodeSize;
-		if (markType) tr.removeMark(pos, end, markType);
-		clearInlineTextRevisions(tr, pos, end);
+		// Only the changes the row stands for (its kind and author) are kept with it; another
+		// reviewer's change inside the row stays pending.
+		const own = (author: unknown) => author === revision.author;
+		if (markType)
+			tr.doc.nodesBetween(pos, end, (node, at) => {
+				const mark = markType.isInSet(node.marks);
+				if (node.isInline && mark && own(mark.attrs.author))
+					tr.removeMark(at, at + node.nodeSize, mark);
+			});
+		clearInlineTextRevisions(tr, pos, end, revision.author);
 		tr.doc.nodesBetween(pos, end, (node, at) => {
 			const mark = node.attrs.markRevision as Revision | null | undefined;
-			if (node.type.name === 'paragraph' && mark?.kind === revision.kind)
+			if (node.type.name === 'paragraph' && mark?.kind === revision.kind && own(mark.author))
 				tr.setNodeAttribute(at, 'markRevision', null);
 			return node.type.name !== 'paragraph';
 		});

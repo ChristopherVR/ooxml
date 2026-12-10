@@ -22,7 +22,7 @@ import { syncChartDesign } from './chart-design-ribbon';
 import { tablePropertiesContext } from './table-properties';
 import { syncRuler } from './ruler-sync';
 import { changeAtCursor, hasAnyChange } from './review-commands';
-import { revisionRuleAllows, type ResolvedWordRevisionPolicy } from './revision-policy';
+import { revisionPolicyAllows, type ResolvedWordRevisionPolicy } from './revision-policy';
 import { commentIdsAtSelection, hasCommentAnchors } from './comment-commands';
 import { syncProtectionControls } from './protection-controls';
 
@@ -155,8 +155,7 @@ export function refreshEditorControls(
 		// `customization.revisions`: Accept and Reject follow the author of the change at the caret.
 		const atCursor = changeAtCursor(view);
 		const may = (mode: 'accept' | 'reject') =>
-			atCursor !== undefined &&
-			revisionRuleAllows(revisions.policy[mode], atCursor.author, revisions.author);
+			revisionPolicyAllows(revisions.policy[mode], atCursor, view.state.doc, revisions.author);
 		const anyChange = hasAnyChange(view);
 		const acceptAny = anyChange && revisions.policy.accept !== 'none';
 		const rejectAny = anyChange && revisions.policy.reject !== 'none';

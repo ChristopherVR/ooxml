@@ -400,10 +400,39 @@ function rejectRestoredInsertions(before: Node, tr: Transaction, filter: Revisio
 		if (!emptySimpleFieldResult(tr, range.from, range.to)) tr.delete(range.from, range.to);
 }
 
+/**
+ * The authors of the changes inside a tracked row other than the ones the row stands for (its own
+ * kind and author), for example another reviewer's insertion in a row someone inserted. Resolving
+ * the row keeps or removes it whole, so those changes go with it. Empty for any other range.
+ */
+export function otherChangeAuthorsInRow(doc: Node, range: RevisionRange): string[] {
+	if (range.rowPos === undefined) return [];
+	const authors = new Set<string>();
+	for (const inner of collectRevisionRanges(doc))
+		if (
+			inner.from >= range.from &&
+			inner.to <= range.to &&
+			!(inner.id === range.id && inner.rowPos !== undefined) &&
+			inner.author !== range.author
+		)
+			authors.add(inner.author);
+	return [...authors];
+}
+
 function applyToAll(view: EditorView, mode: 'accept' | 'reject', filter: RevisionFilter): boolean {
 	if (!view.editable) return false;
-	const ranges = collectRevisionRanges(view.state.doc).filter((range) =>
-		rangeMatches(range, filter),
+	const all = collectRevisionRanges(view.state.doc);
+	// A bulk action limited to some reviewers leaves a tracked row pending when another reviewer's
+	// change is inside it: resolving the row would keep or remove that change too.
+	const named = filter.authors;
+	const ranges = all.filter(
+		(range) =>
+			rangeMatches(range, filter) &&
+			!(
+				named &&
+				range.rowPos !== undefined &&
+				otherChangeAuthorsInRow(view.state.doc, range).some((author) => !named.includes(author))
+			),
 	);
 	const tr = resolveRanges(view, ranges, mode);
 	if (mode === 'reject') rejectRestoredInsertions(view.state.doc, tr, filter);

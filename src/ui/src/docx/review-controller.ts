@@ -36,7 +36,7 @@ import type { RibbonAction } from './ribbon';
 import { commentRuleAllows, type ResolvedWordCustomization } from './customization';
 import { findLocalizedControl } from './localization';
 import {
-	revisionRuleAllows,
+	revisionPolicyAllows,
 	revisionRuleFilter,
 	type ResolvedWordRevisionPolicy,
 } from './revision-policy';
@@ -226,14 +226,16 @@ export class ReviewController {
 	private policy(): ResolvedWordRevisionPolicy {
 		return this.host.getRevisionPolicy?.() ?? { accept: 'any', reject: 'any' };
 	}
-	/** Whether `customization.revisions` lets the current author accept or reject a change by `author`. */
-	mayResolveChange(mode: 'accept' | 'reject', author: string | undefined): boolean {
-		return revisionRuleAllows(this.policy()[mode], author, this.host.getReviewAuthor());
-	}
 	/** Accept or Reject: the change at the caret, when the policy lets this author resolve it. */
 	private resolveOne(view: EditorView, mode: 'accept' | 'reject'): boolean {
 		const range = changeAtCursor(view);
-		if (!view.editable || !range || !this.mayResolveChange(mode, range.author)) return false;
+		const author = this.host.getReviewAuthor();
+		if (
+			!view.editable ||
+			!range ||
+			!revisionPolicyAllows(this.policy()[mode], range, view.state.doc, author)
+		)
+			return false;
 		(mode === 'accept' ? acceptRevisionRange : rejectRevisionRange)(view, range);
 		return true;
 	}

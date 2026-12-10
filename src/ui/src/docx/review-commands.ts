@@ -3,6 +3,7 @@ export {
 	hasAnyChange,
 	hasChangeAtCursor,
 	changeAtCursor,
+	otherChangeAuthorsInRow,
 	acceptRevisionRange,
 	rejectRevisionRange,
 	acceptChangeAtCursor,
