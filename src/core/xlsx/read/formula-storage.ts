@@ -40,7 +40,7 @@ function storeField(reference: Token, field: Token): void {
 }
 
 /** Matches `#`, `@`, or a dot starting a field access (never a decimal digit like `1.08`). */
-const STORED_SYNTAX_HINT = /[#@]|\.(?:[A-Za-z_\[\\]|[^\x00-\x7F])/;
+const STORED_SYNTAX_HINT = /[#@]|\.(?:[A-Za-z_[\\]|[^\x00-\x7F])/;
 
 /** Writes reference operators in SpreadsheetML syntax, including `A1.Field` as `_FV`. */
 export function toStoredSyntax(formula: string): string {

@@ -81,7 +81,7 @@ export const afterRemoval =
 	(book: number): number | undefined =>
 		book > removed ? book - 1 : undefined;
 const CARRIED_PART = /^xl\/(?:charts|tables|pivotCache)\/[^/]+\.xml$/i;
-const EXTERNAL_REF = /(?:^|[^A-Za-z0-9_.\]\)])\[(\d+)\]/g;
+const EXTERNAL_REF = /(?:^|[^A-Za-z0-9_.\])])\[(\d+)\]/g;
 
 /**
  * Parts carried verbatim (charts, tables, PivotTable caches) whose formulas read link `fromBook`

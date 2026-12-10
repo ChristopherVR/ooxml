@@ -35,12 +35,17 @@ function main() {
 		renameSync(cssPath, snapshotPath);
 		console.log(`[vue-css-merge] set aside the SFC stylesheet`);
 	} else if (mode === 'merge') {
-		if (!existsSync(snapshotPath)) {
-			throw new Error(
-				`[vue-css-merge] missing snapshot at ${snapshotPath}; did the "save" step run first?`,
-			);
+		let sfcCss;
+		try {
+			sfcCss = readFileSync(snapshotPath, 'utf8');
+		} catch (error) {
+			if (error?.code === 'ENOENT') {
+				throw new Error(
+					`[vue-css-merge] missing snapshot at ${snapshotPath}; did the "save" step run first?`,
+				);
+			}
+			throw error;
 		}
-		const sfcCss = readFileSync(snapshotPath, 'utf8');
 		writeFileSync(cssPath, mergeScopedCss(readFileSync(cssPath, 'utf8'), sfcCss));
 		unlinkSync(snapshotPath);
 		console.log(`[vue-css-merge] appended ${sfcCss.length} bytes of SFC CSS`);

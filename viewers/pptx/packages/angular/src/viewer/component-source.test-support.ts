@@ -28,8 +28,10 @@ export function componentSource(dir: string, file: string): string {
 	const base = path.join(dir, file.replace(/\.ts$/u, ''));
 	const parts = [readFileSync(path.join(dir, file), 'utf8')];
 	for (const ext of ['.html', '.css']) {
-		if (existsSync(base + ext)) {
+		try {
 			parts.push(readFileSync(base + ext, 'utf8'));
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
 		}
 	}
 	return parts.join('\n');

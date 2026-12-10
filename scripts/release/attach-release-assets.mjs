@@ -33,12 +33,18 @@ function attachTarget(target, directory, dryRun) {
 		console.warn(`::warning::No GitHub release ${tag}; nothing to attach to.`);
 		return true;
 	}
-	if (!existsSync(tarball) || !existsSync(bundle)) {
+	let tarballBytes;
+	try {
+		tarballBytes = readFileSync(tarball);
+	} catch (error) {
+		if (error?.code !== 'ENOENT') throw error;
+	}
+	if (!tarballBytes || !existsSync(bundle)) {
 		console.warn(`::warning::${tag} was not signed; nothing to attach.`);
 		return true;
 	}
 	const registry = run('npm', ['view', tag, 'dist.integrity']);
-	if (registry.status !== 0 || registry.stdout.trim() !== integrityOf(readFileSync(tarball))) {
+	if (registry.status !== 0 || registry.stdout.trim() !== integrityOf(tarballBytes)) {
 		console.error(`::error::${tag}: the signed tarball is not the one the npm registry serves.`);
 		return false;
 	}

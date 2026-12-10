@@ -185,7 +185,14 @@ function main([command, ...args]) {
 	}
 	if (command === 'compare' && args.length >= 2) {
 		const [basePath, headPath, baseLabel] = args;
-		const read = (path) => (existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {});
+		const read = (path) => {
+			try {
+				return JSON.parse(readFileSync(path, 'utf8'));
+			} catch (error) {
+				if (error?.code === 'ENOENT') return {};
+				throw error;
+			}
+		};
 		const { body } = compare(read(basePath), read(headPath), baseLabel ? { baseLabel } : {});
 		process.stdout.write(body);
 		return 0;

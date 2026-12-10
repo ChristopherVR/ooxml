@@ -92,8 +92,15 @@ export function mediaResolver({ root, postsDir, name, assets, relatedPage }) {
 	const media = (url) => {
 		if (/^(?:[a-z][\w+.-]*:|\/\/)/i.test(url)) return { src: url };
 		const file = find(decodeURIComponent(url));
-		if (!existsSync(file)) throw new Error(`The picture ${url} does not exist`);
-		const info = { src: copy(file), ...imageSize(readFileSync(file)) };
+		let bytes;
+		try {
+			bytes = readFileSync(file);
+		} catch (error) {
+			if (error?.code === 'ENOENT')
+				throw new Error(`The picture ${url} does not exist`, { cause: error });
+			throw error;
+		}
+		const info = { src: copy(file), ...imageSize(bytes) };
 		const stem = join(dirname(file), basename(file, extname(file)));
 		const gif = extname(file).toLowerCase() === '.gif';
 		const poster = ['.poster.webp', '.poster.png', '.poster.jpg']

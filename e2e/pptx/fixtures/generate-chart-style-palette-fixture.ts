@@ -105,7 +105,7 @@ export async function generateChartStylePaletteFixture(): Promise<string> {
 	const themePath = Object.keys(zip.files).find((p) => /^ppt\/theme\/theme\d+\.xml$/u.test(p));
 	const themeXml = themePath ? await zip.file(themePath)!.async('string') : '';
 	if (
-		!new RegExp(`<a:accent1>\s*<a:srgbClr val="${CHART_STYLE_PALETTE_ACCENT1}"`, 'iu').test(
+		!new RegExp(`<a:accent1>\\s*<a:srgbClr val="${CHART_STYLE_PALETTE_ACCENT1}"`, 'iu').test(
 			themeXml,
 		)
 	) {

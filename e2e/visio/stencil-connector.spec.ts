@@ -129,7 +129,7 @@ test('curved stencil connectors keep two-span previews, saved geometry and undo'
 	const result = await saved(viewer);
 	const line = /<Shape ID="3".*?<\/Shape>/s.exec(result)![0];
 	expect(line).toContain('T="NURBSTo"');
-	const nurbs = /F="NURBS\(([^\"]+)\)"/.exec(line)![1]!.split(',');
+	const nurbs = /F="NURBS\(([^"]+)\)"/.exec(line)![1]!.split(',');
 	expect(nurbs).toHaveLength(16);
 	expect(Number(nurbs[0])).toBeGreaterThan(0);
 	await viewer.evaluate((node) => (node as VisioViewerElement).undo());

@@ -14,9 +14,6 @@ interface PackageJsonShape {
 }
 
 function readJson(path: string): PackageJsonShape | null {
-	if (!existsSync(path)) {
-		return null;
-	}
 	try {
 		return JSON.parse(readFileSync(path, 'utf8')) as PackageJsonShape;
 	} catch {

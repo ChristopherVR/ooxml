@@ -5,7 +5,7 @@ import { sanitizeAttachment, sanitizeChannelName, type Attachment } from './mode
 import type { UploadableFile } from './store';
 
 export const storageFileName = (raw: string): string =>
-	sanitizeChannelName(raw).replace(/[\/\\\u0000-\u001f\u007f]/gu, '');
+	sanitizeChannelName(raw).replace(/[/\\\u0000-\u001f\u007f]/gu, '');
 export function validateStorageFile(file: UploadableFile): void {
 	if (!storageFileName(file.name) || file.size > 33_554_432)
 		throw new Error('This file cannot be saved to the channel');

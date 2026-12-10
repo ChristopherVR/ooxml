@@ -58,10 +58,14 @@ function hasFlag(args: string[], flag: string): boolean {
  */
 function readFileBytes(filePath: string): Uint8Array {
 	const resolved = path.resolve(filePath);
-	if (!fs.existsSync(resolved)) {
-		throw new Error(`File not found: ${resolved}`);
+	try {
+		return new Uint8Array(fs.readFileSync(resolved));
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+			throw new Error(`File not found: ${resolved}`, { cause: error });
+		}
+		throw error;
 	}
-	return new Uint8Array(fs.readFileSync(resolved));
 }
 
 /**

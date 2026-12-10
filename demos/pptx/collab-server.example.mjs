@@ -59,7 +59,7 @@
  */
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import * as decoding from 'lib0/decoding';
@@ -143,9 +143,13 @@ function getRoom(name) {
 		return room;
 	}
 	const doc = new Y.Doc();
-	if (PERSIST && existsSync(snapshotPath(name))) {
-		Y.applyUpdate(doc, new Uint8Array(readFileSync(snapshotPath(name))));
-		console.log(`[collab] restored "${name}" from disk`);
+	if (PERSIST) {
+		try {
+			Y.applyUpdate(doc, new Uint8Array(readFileSync(snapshotPath(name))));
+			console.log(`[collab] restored "${name}" from disk`);
+		} catch (error) {
+			if (error?.code !== 'ENOENT') throw error;
+		}
 	}
 	const awareness = new awarenessProtocol.Awareness(doc);
 	awareness.setLocalState(null);

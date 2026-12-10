@@ -51,9 +51,11 @@ export function demoStamp(binding: string): string {
 }
 
 export function demoIsFresh(binding: string, hash: string): boolean {
-	return (
-		existsSync(join(demoDir(binding), 'dist/index.html')) &&
-		existsSync(demoStamp(binding)) &&
-		readFileSync(demoStamp(binding), 'utf8') === hash
-	);
+	if (!existsSync(join(demoDir(binding), 'dist/index.html'))) return false;
+	try {
+		return readFileSync(demoStamp(binding), 'utf8') === hash;
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+		throw error;
+	}
 }

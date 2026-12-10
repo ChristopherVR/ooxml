@@ -9,7 +9,7 @@ import { openEmbeddedPackage, worksheetPathsByName } from './writer';
 function categoryCell(source: ChartDataSource | undefined) {
 	if (source?.kind !== 'numRef' || !source.formula || !source.cache) return undefined;
 	const range = parseChartFormulaRange(source.formula);
-	if (!range || /[\[\]:]/u.test(range.sheetName)) return undefined;
+	if (!range || /[[\]:]/u.test(range.sheetName)) return undefined;
 	const cache = source.cache;
 	const count = cache.pointCount ?? cache.points.length;
 	const cellAt = rangeCellAddress(range, count);

@@ -32,7 +32,7 @@ function trimQuotes(text: string): string {
 
 /** A valid, unused sheet name close to `wanted`. */
 function sheetNameFor(workbook: Workbook, wanted: string): string {
-	const base = trimQuotes(wanted.replace(/[\/?*[\]:]/g, ' '))
+	const base = trimQuotes(wanted.replace(/[/?*[\]:]/g, ' '))
 		.trim()
 		.slice(0, 28);
 	for (const candidate of [base, ...Array.from({ length: 99 }, (_, i) => `${base} ${i + 2}`)])

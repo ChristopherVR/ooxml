@@ -16,7 +16,7 @@ const caption = (id: string, label: string, number: string, text: string): Parag
 	id,
 	runs: [
 		{ text: `${label} ` },
-		{ text: number, field: { instr: ` SEQ ${label} \* ARABIC `, simple: true } },
+		{ text: number, field: { instr: ` SEQ ${label} \\* ARABIC `, simple: true } },
 		{ text: `: ${text}` },
 	],
 });
@@ -49,7 +49,7 @@ describe('table of figures', () => {
 		const next = docToModel(view.state.doc, model);
 		expect(texts(next).slice(0, 2)).toEqual(['Figure 1: Chart\t1', 'Figure 2: Map\t2']);
 		const first = next.blocks[0] as Paragraph;
-		expect(first.runs.some((run) => run.fieldCode?.includes('\c "Figure"'))).toBe(true);
+		expect(first.runs.some((run) => run.fieldCode?.includes('\\c "Figure"'))).toBe(true);
 		// A heading TOC lookup ignores it; removing figures leaves the captions (the empty paragraph it replaced is gone).
 		expect(removeTableOfContents(view, next)).toBe(false);
 		expect(removeTableOfContents(view, next, 'Figure')).toBe(true);

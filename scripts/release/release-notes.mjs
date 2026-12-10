@@ -26,7 +26,7 @@
  * (`git show HEAD:<changelog>`), where it still reads `Unreleased`, is checked too.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -138,7 +138,12 @@ function main() {
 	}
 	const pkg = loadPackage(key);
 	const changelog = join(ROOT, pkg.changelog);
-	const text = existsSync(changelog) ? readFileSync(changelog, 'utf8') : '';
+	let text = '';
+	try {
+		text = readFileSync(changelog, 'utf8');
+	} catch (error) {
+		if (error?.code !== 'ENOENT') throw error;
+	}
 	const crafted = craftedNotes(pkg, [text, committedChangelog(pkg)]);
 	if (crafted) {
 		// Every GitHub release body opens with the link to the illustrated notes across packages.

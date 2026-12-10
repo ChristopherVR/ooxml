@@ -121,7 +121,11 @@ export function hashInputs({ dirs, files = [], extra = [], lsFiles, root }) {
 	for (const file of files) {
 		const path = join(root, file);
 		hash.update(`file ${file}\n`);
-		if (existsSync(path)) hash.update(readFileSync(path));
+		try {
+			hash.update(readFileSync(path));
+		} catch (error) {
+			if (error?.code !== 'ENOENT') throw error;
+		}
 	}
 	for (const value of extra) hash.update(`extra ${value}\n`);
 	return hash.digest('hex');
@@ -138,8 +142,13 @@ export function stampPath(distDir) {
 /** Why `dist` can be reused, or false. */
 export function stampMatches(distDir, hash) {
 	const stamp = stampPath(distDir);
-	if (!existsSync(distDir) || !existsSync(stamp)) return false;
-	return readFileSync(stamp, 'utf8').trim() === hash;
+	if (!existsSync(distDir)) return false;
+	try {
+		return readFileSync(stamp, 'utf8').trim() === hash;
+	} catch (error) {
+		if (error?.code === 'ENOENT') return false;
+		throw error;
+	}
 }
 
 /** Drop the stamp before a build starts so a half-written `dist` is never trusted. */

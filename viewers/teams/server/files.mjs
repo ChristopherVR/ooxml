@@ -114,9 +114,13 @@ export function createFileStore({ filesDir, metaDir, log = () => {} }) {
 		/** Delete one file; false when it does not exist. */
 		remove(scope, name) {
 			const file = join(dirOf(scope), name);
-			if (!existsSync(file)) return false;
 			const size = sizeOf(scope, name);
-			unlinkSync(file);
+			try {
+				unlinkSync(file);
+			} catch (error) {
+				if (error?.code === 'ENOENT') return false;
+				throw error;
+			}
 			count(usage, quotaKeyOf(scope), -size);
 			const owners = readOwners(scope);
 			if (name in owners) {

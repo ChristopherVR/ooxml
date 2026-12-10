@@ -3,7 +3,7 @@ import { MANIFEST_DEPTH, invalid } from './validation';
 /** Check keys before JSON.parse collapses duplicates, including equivalent escaped keys. */
 export function parseManifestJson(source: string): unknown {
 	const token =
-		/\s*("(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*"|[{}\[\]:,]|true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/y;
+		/\s*("(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*"|[{}[\]:,]|true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/y;
 	let cursor = 0;
 	const take = (): string => {
 		token.lastIndex = cursor;

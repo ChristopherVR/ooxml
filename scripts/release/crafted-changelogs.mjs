@@ -30,7 +30,7 @@
  * `node:` builtins.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -204,7 +204,12 @@ export function craftedNotes(pkg, texts) {
 
 const read = (root, path) => {
 	const file = join(root, path);
-	return existsSync(file) ? readFileSync(file, 'utf8') : '';
+	try {
+		return readFileSync(file, 'utf8');
+	} catch (error) {
+		if (error?.code === 'ENOENT') return '';
+		throw error;
+	}
 };
 
 /** Whether the git tag `name` exists in the repository at `root`. */

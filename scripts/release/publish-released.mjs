@@ -54,7 +54,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -124,9 +124,16 @@ export function publishManifest(
 	dir = publishDirOf(target),
 ) {
 	const path = resolve(root, dir, 'package.json');
-	if (!existsSync(path))
-		throw new Error(`${dir}/package.json does not exist: build ${target.npm} first.`);
-	const manifest = JSON.parse(readFileSync(path, 'utf8'));
+	let manifest;
+	try {
+		manifest = JSON.parse(readFileSync(path, 'utf8'));
+	} catch (error) {
+		if (error?.code === 'ENOENT')
+			throw new Error(`${dir}/package.json does not exist: build ${target.npm} first.`, {
+				cause: error,
+			});
+		throw error;
+	}
 	if (manifest.name !== target.npm)
 		throw new Error(`${dir} is ${manifest.name}, not ${target.npm}.`);
 	if (manifest.version !== target.version) {

@@ -36,9 +36,15 @@ const names = (list) =>
 
 /** The names `file` exports, followed through its `export * from` and `export { } from` files. */
 export function exportsOf(file, seen = new Set()) {
-	if (seen.has(file) || !existsSync(file)) return new Set();
+	if (seen.has(file)) return new Set();
 	seen.add(file);
-	const code = readFileSync(file, 'utf8');
+	let code;
+	try {
+		code = readFileSync(file, 'utf8');
+	} catch (error) {
+		if (error?.code === 'ENOENT') return new Set();
+		throw error;
+	}
 	const out = new Set();
 	for (const [, list] of code.matchAll(LIST)) {
 		for (const part of names(list)) out.add(part.split(/\s+as\s+/).pop());

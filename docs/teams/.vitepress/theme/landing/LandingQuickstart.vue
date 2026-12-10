@@ -33,7 +33,7 @@ export function App() {
 		code: `<script setup lang="ts">
 import { Teams } from 'openteams-vue-viewer';
 const config = { mode: 'local', iceServers: [] } as const;
-<\/script>
+<\u002Fscript>
 
 <template>
 	<Teams workspace-id="acme" user-name="Ada" :config="config" />

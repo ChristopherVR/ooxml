@@ -150,7 +150,7 @@ export async function parseVsdx(
 	for (const path of pkg.paths()) {
 		if (path !== '_rels/.rels' && !/(^|\/)_rels\/[^/]+\.rels$/.test(path)) continue;
 		const source =
-			path === '_rels/.rels' ? '' : path.replace(/(^|\/)\_rels\/([^/]+)\.rels$/, '$1$2');
+			path === '_rels/.rels' ? '' : path.replace(/(^|\/)_rels\/([^/]+)\.rels$/, '$1$2');
 		relTargets.push({ path, source });
 	}
 	const relMaps = await Promise.all(relTargets.map(({ source }) => pkg.relationships(source)));

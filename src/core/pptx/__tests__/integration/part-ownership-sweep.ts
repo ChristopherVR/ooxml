@@ -196,7 +196,7 @@ export function describePartOwnershipSweep(group: DeckGroup): void {
 								}
 								if (OUT) {
 									mkdirSync(OUT, { recursive: true });
-									const name = `${deckName.replace(/[\/]/gu, '_')}__${operationName.replace(/[^a-z]+/giu, '-')}.pptx`;
+									const name = `${deckName.replace(/[/]/gu, '_')}__${operationName.replace(/[^a-z]+/giu, '-')}.pptx`;
 									writeFileSync(path.join(OUT, name), saved);
 								}
 							} finally {

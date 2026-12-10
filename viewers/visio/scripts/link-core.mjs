@@ -13,6 +13,7 @@ if (installed && resolve(dirname(dependency), readlinkSync(dependency)) === core
 	console.log(`Installed ooxml-core already points at ${coreDirectory}.`);
 } else {
 	mkdirSync(dirname(dependency), { recursive: true });
+	// oxlint-disable-next-line security/no-fs-check-then-use -- a developer's own node_modules link, checked above to be a symlink; unlinkSync removes the link, never its target
 	if (installed) unlinkSync(dependency);
 	symlinkSync(relative(dirname(dependency), coreDirectory), dependency, 'junction');
 	console.log(

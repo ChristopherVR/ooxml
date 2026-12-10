@@ -40,7 +40,7 @@ const quote = (value: string) => `"${value.replace(/[\\"]/g, (char) => `\\${char
 export function hyperlinkInstruction(link: HyperlinkInfo): string {
 	const parts = ['HYPERLINK'];
 	if (link.href) parts.push(quote(link.href));
-	if (link.anchor) parts.push('\l', quote(link.anchor));
-	if (link.tooltip) parts.push('\o', quote(link.tooltip));
+	if (link.anchor) parts.push('\\l', quote(link.anchor));
+	if (link.tooltip) parts.push('\\o', quote(link.tooltip));
 	return ` ${parts.join(' ')} `;
 }

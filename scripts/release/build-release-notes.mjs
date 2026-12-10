@@ -500,7 +500,12 @@ export function writeReleasePages(out, { root = ROOT } = {}) {
 		const guide = `${POSTS_DIR}/${name}/migration.md`;
 		const hasGuide = existsSync(join(root, guide));
 		const config = join(dir, name, 'showcase.json');
-		const showcase = existsSync(config) ? JSON.parse(readFileSync(config, 'utf8')) : undefined;
+		let showcase;
+		try {
+			showcase = JSON.parse(readFileSync(config, 'utf8'));
+		} catch (error) {
+			if (error?.code !== 'ENOENT') throw error;
+		}
 		const render = (source, relatedPage, show) => {
 			const path = join(root, source);
 			return renderReleasePage(readFileSync(path, 'utf8'), template, {
@@ -528,8 +533,13 @@ export function writeReleasePages(out, { root = ROOT } = {}) {
 		if (hasGuide)
 			writeFileSync(join(target, 'migration.html'), render(guide, { source: post, href: './' }));
 		for (const [to, from] of assets) {
-			if (!existsSync(from)) throw new Error(`${file}: the picture ${from} does not exist`);
-			copyFileSync(from, join(target, to));
+			try {
+				copyFileSync(from, join(target, to));
+			} catch (error) {
+				if (error?.code === 'ENOENT')
+					throw new Error(`${file}: the picture ${from} does not exist`, { cause: error });
+				throw error;
+			}
 		}
 		names.push(name);
 	}
@@ -557,8 +567,13 @@ function writeLatestPage(out, { root, template, shared, posts }) {
 		}),
 	);
 	for (const [to, from] of assets) {
-		if (!existsSync(from)) throw new Error(`${LATEST}: the picture ${from} does not exist`);
-		copyFileSync(from, join(target, to));
+		try {
+			copyFileSync(from, join(target, to));
+		} catch (error) {
+			if (error?.code === 'ENOENT')
+				throw new Error(`${LATEST}: the picture ${from} does not exist`, { cause: error });
+			throw error;
+		}
 	}
 	return { name: LATEST, title: LATEST_TITLE, date: date ? longDate(date) : '', latest: true };
 }

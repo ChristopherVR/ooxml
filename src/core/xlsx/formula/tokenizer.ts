@@ -168,7 +168,7 @@ function readField(source: string, start: number): Token | undefined {
 	const at = start + 1;
 	if (source[at] === '[') {
 		const end = at + readBrackets(source, at);
-		const value = source.slice(at + 1, end - 1).replace(/'(['\[\]#@])/g, '$1');
+		const value = source.slice(at + 1, end - 1).replace(/'(['[\]#@])/g, '$1');
 		return { kind: 'field', text: source.slice(start, end), start, value };
 	}
 	const name = matchAt(NAME_AT, source, at)?.[0];

@@ -3,7 +3,7 @@
  * `releases/index.html` page, styled with the same template and tokens as the crafted release
  * posts (`releases/2.5/`, `releases/2.0/`).
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { escapeHtml, renderInline } from './release-markdown.mjs';
 
@@ -291,8 +291,14 @@ export function writeCombinedChangelogPage(out, { root, template, tile, posts = 
 	const latestVersions = [];
 	for (const source of CHANGELOG_SOURCES) {
 		const full = join(root, source.path);
-		if (!existsSync(full)) continue;
-		const entries = parseChangelog(readFileSync(full, 'utf8'), source);
+		let text;
+		try {
+			text = readFileSync(full, 'utf8');
+		} catch (error) {
+			if (error?.code === 'ENOENT') continue;
+			throw error;
+		}
+		const entries = parseChangelog(text, source);
 		parsed.push(entries);
 		if (source.package && entries[0]?.version)
 			latestVersions.push(`${source.package}@${entries[0].version}`);

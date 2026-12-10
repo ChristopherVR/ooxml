@@ -112,7 +112,12 @@ const GLOB_TOKENS = { '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]' }
  */
 export function packageSideEffects(packageDir) {
 	const manifest = join(packageDir, 'package.json');
-	const { sideEffects } = existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : {};
+	let sideEffects;
+	try {
+		({ sideEffects } = JSON.parse(readFileSync(manifest, 'utf8')));
+	} catch (error) {
+		if (error?.code !== 'ENOENT') throw error;
+	}
 	if (sideEffects === undefined || sideEffects === true) {
 		return () => true;
 	}

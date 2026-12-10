@@ -21,7 +21,7 @@ export function wildcardSource(query: string): WildcardSource {
 
 /** A character inside `[ ]`, escaped where the class syntax needs it. */
 function classCharacter(char: string): string {
-	return /[\\\]\[^-]/u.test(char) ? `\\${char}` : char;
+	return /[\\\][^-]/u.test(char) ? `\\${char}` : char;
 }
 
 class WildcardParser {

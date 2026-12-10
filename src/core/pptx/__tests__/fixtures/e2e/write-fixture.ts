@@ -13,7 +13,7 @@
  * keeping the working tree clean. A genuine generator change still surfaces
  * as a real, reviewable fixture diff.
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 // JSZip is a dependency of `pptx-viewer-core` (bundled, not re-exported) and
@@ -73,11 +73,17 @@ export async function writeFixtureDeterministic(outPath: string, bytes: Uint8Arr
 		platform: 'DOS',
 	});
 
-	if (existsSync(outPath)) {
+	// No existence check before reading or writing: read and handle the missing file, then write a
+	// sibling temporary file and rename it over the fixture, so a reader never sees a partial one.
+	try {
 		const existing = readFileSync(outPath);
 		if (existing.length === output.length && existing.equals(Buffer.from(output))) {
 			return;
 		}
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
 	}
-	writeFileSync(outPath, output);
+	const temporary = `${outPath}.${process.pid}.tmp`;
+	writeFileSync(temporary, output, { flag: 'wx' });
+	renameSync(temporary, outPath);
 }

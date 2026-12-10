@@ -73,6 +73,7 @@ export function pruneCache(cache, locked) {
 		for (const link of readdirSync(dir)) {
 			const path = join(dir, link);
 			if (lstatSync(path).isSymbolicLink() && removed.has(resolve(dir, readlinkSync(path))))
+				// oxlint-disable-next-line security/no-fs-check-then-use -- the cache is pruned by one process, and rmSync removes the link itself, never what it points at
 				rmSync(path, { force: true });
 		}
 	}

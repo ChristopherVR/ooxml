@@ -9,7 +9,7 @@
 // `manifest.json` lists, per file and per chart in document order, the series names and values
 // Word must read back, the cells the embedded workbook must hold and, for formatted and resized
 // charts, the first series' fill, the legend position and the drawing size in points.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import JSZip from 'jszip';
 import {
@@ -214,8 +214,16 @@ appendChart(blank, newDocxChart({ kind: 'bar', barDirection: 'bar', grouping: 's
 await write('new-charts.docx', await saveDocx(blank));
 
 const source = join(out, 'word-source.docx');
-if (existsSync(source)) {
-	const bytes = new Uint8Array(readFileSync(source));
+const sourceBytes = (() => {
+	try {
+		return readFileSync(source);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+		throw error;
+	}
+})();
+if (sourceBytes) {
+	const bytes = new Uint8Array(sourceBytes);
 	await edited(
 		bytes,
 		'word-value.docx',

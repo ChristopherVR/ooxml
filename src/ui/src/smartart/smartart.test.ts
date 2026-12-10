@@ -89,7 +89,7 @@ describe('office-ui-smartart', () => {
 		art.drawing = { issues: [], shapes: [base] };
 		let text = art.shadowRoot!.querySelector('text')!;
 		expect(text.getAttribute('fill')).toBe('#FF0000');
-		expect(text.getAttribute('font-family')).toMatch(/^\"Courier New\",.*monospace$/);
+		expect(text.getAttribute('font-family')).toMatch(/^"Courier New",.*monospace$/);
 		base.text!.paragraphs[0]!.runs[0]!.typeface = '+mj-lt';
 		art.drawing = { issues: [], shapes: [base] };
 		expect(art.shadowRoot!.querySelector('text')!.getAttribute('font-family')).toContain(

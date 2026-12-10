@@ -49,7 +49,7 @@ run(vitepressCli, ['build', '.'], docs);
 
 for (const { dir, route } of demos) {
 	const outDir = resolve(dist, route);
-	if (existsSync(outDir)) rmSync(outDir, { recursive: true, force: true });
+	rmSync(outDir, { recursive: true, force: true });
 	mkdirSync(outDir, { recursive: true });
 	run(
 		viteCli,

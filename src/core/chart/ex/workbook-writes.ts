@@ -21,7 +21,7 @@ export function chartExLocalRange(formula: string, resolve?: ChartExFormulaResol
 	const range = direct ? parseChartFormulaRange(direct.replace(/^=/, '')) : undefined;
 	if (
 		!range ||
-		/[\[\]:]/.test(range.sheetName) ||
+		/[[\]:]/.test(range.sheetName) ||
 		range.start.row < 0 ||
 		range.start.col < 0 ||
 		range.end.row < range.start.row ||

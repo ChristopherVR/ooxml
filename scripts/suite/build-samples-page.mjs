@@ -10,7 +10,7 @@
  *
  *   node scripts/suite/build-samples-page.mjs [out]      # default: suite-dist
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SAMPLE_ID } from '../../viewers/office-suite/src/samples.js';
@@ -173,9 +173,14 @@ export function writeSamplesPage(out, { root = ROOT } = {}) {
 	for (const sample of manifest.samples)
 		for (const path of [sample.file, sample.thumbnail]) {
 			const from = join(root, 'samples', path);
-			if (!existsSync(from)) throw new Error(`samples/${path} does not exist`);
 			mkdirSync(dirname(join(target, path)), { recursive: true });
-			copyFileSync(from, join(target, path));
+			try {
+				copyFileSync(from, join(target, path));
+			} catch (error) {
+				if (error?.code === 'ENOENT')
+					throw new Error(`samples/${path} does not exist`, { cause: error });
+				throw error;
+			}
 		}
 	return manifest.samples.map((sample) => sample.id);
 }

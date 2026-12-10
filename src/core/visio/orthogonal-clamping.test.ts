@@ -114,7 +114,7 @@ describe('native-observed ordered connector clamping', () => {
 			const transformed = points.map(([x, y]) => [x * sx! + 3, y * sy! - 7] as const);
 			const rounded = roundedOrthogonalPath(transformed, 0.25, serialize)!;
 			const arcs = [
-				...rounded.path.matchAll(/A ([\d.]+) ([\d.]+) 0 0 ([01]) ([\d.\-]+) ([\d.\-]+)/g),
+				...rounded.path.matchAll(/A ([\d.]+) ([\d.]+) 0 0 ([01]) ([\d.-]+) ([\d.-]+)/g),
 			];
 			expect(arcs.map((arc) => Number(arc[1]))).toEqual(radii);
 			expect(arcs.map((arc) => Number(arc[2]))).toEqual(radii);

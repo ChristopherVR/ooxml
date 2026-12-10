@@ -58,7 +58,7 @@ export function renameTableColumnInFormula(
 			continue;
 		// Match the innermost column brackets, preserving item selectors and range punctuation.
 		const next = token.text.replace(
-			/\[(@?)((?:[^\[\]']|'[\s\S])*)\]/g,
+			/\[(@?)((?:[^[\]']|'[\s\S])*)\]/g,
 			(original, at: string, name: string) => {
 				if (
 					name.startsWith('#') ||

@@ -11,7 +11,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -80,7 +80,7 @@ export function syncWorkspaceMetadata(text, readManifest) {
 	const section = /^  "workspaces": \{\r?\n[\s\S]*?^  \},?/mu;
 	if (!section.test(text)) throw new Error('Could not locate the workspaces block in bun.lock');
 	const block = JSON.stringify(lock.workspaces, null, 2)
-		.replace(/([^\s{\[])\n(?= *[}\]])/gu, '$1,\n')
+		.replace(/([^\s{[])\n(?= *[}\]])/gu, '$1,\n')
 		.replace(/\n/gu, '\n  ');
 	return text.replace(section, (original) => {
 		const lineEnding = original.includes('\r\n') ? '\r\n' : '\n';
@@ -152,7 +152,12 @@ function main() {
 	const root = dirname(file);
 	const readManifest = (path) => {
 		const manifest = join(root, path, 'package.json');
-		return existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : null;
+		try {
+			return JSON.parse(readFileSync(manifest, 'utf8'));
+		} catch (error) {
+			if (error?.code === 'ENOENT') return null;
+			throw error;
+		}
 	};
 	const original = readFileSync(file, 'utf8');
 	const sync = argv.includes('--sync-workspaces');

@@ -83,7 +83,7 @@ export async function appendChartWorkbookSheet(
 	} else {
 		const names = new Set(entries.map((sheet) => (sheet.getAttribute('name') ?? '').toLowerCase()));
 		const base = options.nameBase ?? 'ChartData';
-		if (!base.trim() || /[\\/?*\[\]:]/u.test(base) || base.startsWith("'") || base.endsWith("'"))
+		if (!base.trim() || /[\\/?*[\]:]/u.test(base) || base.startsWith("'") || base.endsWith("'"))
 			throw new RangeError('Invalid chart data sheet name.');
 		const sheetName = freeName(
 			(candidate) => names.has(candidate.toLowerCase()),

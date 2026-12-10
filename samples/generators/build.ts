@@ -22,6 +22,12 @@ import { fileURLToPath } from 'node:url';
 import { normalizePackage } from './lib/package';
 import type { SampleDefinition, SampleProduct } from './lib/types';
 
+/** A `.catch` handler for a read: a missing file is `undefined`, anything else is thrown. */
+const missing = (error: NodeJS.ErrnoException): undefined => {
+	if (error.code === 'ENOENT') return undefined;
+	throw error;
+};
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** U+2014, which the repository's style bans; built from its code so this file holds none. */
 const EM_DASH = String.fromCharCode(0x2014);
@@ -112,7 +118,7 @@ for (const sample of samples) {
 		if (!Buffer.from(again).equals(Buffer.from(raw)))
 			problems.push(`${file}: two runs of its generator gave different bytes`);
 	} else if (check) {
-		const committed = existsSync(path) ? await readFile(path) : undefined;
+		const committed = await readFile(path).catch(missing);
 		if (!committed) problems.push(`${file} is missing`);
 		else if (!committed.equals(bytes))
 			problems.push(`${file} differs from what its generator writes now`);
@@ -137,7 +143,7 @@ const manifestText = `${JSON.stringify(
 )}\n`;
 if (!partial) {
 	if (check) {
-		const committed = existsSync(manifestPath) ? await readFile(manifestPath, 'utf8') : '';
+		const committed = (await readFile(manifestPath, 'utf8').catch(missing)) ?? '';
 		if (committed !== manifestText) problems.push('manifest.json does not match the generators');
 	} else {
 		await writeFile(manifestPath, manifestText);

@@ -177,7 +177,12 @@ const sleep = (ms: number) =>
 	});
 
 function readPids(): Record<string, number> {
-	return existsSync(PIDS) ? (JSON.parse(readFileSync(PIDS, 'utf8')) as Record<string, number>) : {};
+	try {
+		return JSON.parse(readFileSync(PIDS, 'utf8')) as Record<string, number>;
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+		throw error;
+	}
 }
 
 function kill(pid: number): void {

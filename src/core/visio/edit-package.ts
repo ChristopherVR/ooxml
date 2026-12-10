@@ -115,9 +115,9 @@ export async function openEditablePackage(
 		// Defense in depth: preparation strips digital signatures (standard and non-standard);
 		// any remaining signature relationship, or a VBA relationship in a package that does not
 		// advertise macros, would be saved as stale or inconsistent data, so refuse the edit.
-		if (path === '_rels/.rels' || /(^|\/)\_rels\/[^/]+\.rels$/.test(path)) {
+		if (path === '_rels/.rels' || /(^|\/)_rels\/[^/]+\.rels$/.test(path)) {
 			const source =
-				path === '_rels/.rels' ? '' : path.replace(/(^|\/)\_rels\/([^/]+)\.rels$/, '$1$2');
+				path === '_rels/.rels' ? '' : path.replace(/(^|\/)_rels\/([^/]+)\.rels$/, '$1$2');
 			for (const rel of (await pkg.relationships(source)).values())
 				if (/digital-signature/i.test(rel.type) || (!macroEnabled && /vbaProject/i.test(rel.type)))
 					fail(

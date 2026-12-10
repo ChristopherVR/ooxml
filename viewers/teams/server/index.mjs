@@ -144,6 +144,16 @@ export function defaultMaxSyncBytes(heapBytes = getHeapStatistics().heap_size_li
 
 const sameSecret = sameCredential;
 
+/** The file's bytes, or undefined when it does not exist (no check first: it can vanish between). */
+const readIfPresent = (path) => {
+	try {
+		return readFileSync(path);
+	} catch (error) {
+		if (error?.code === 'ENOENT') return undefined;
+		throw error;
+	}
+};
+
 const quietSize = (path) => {
 	try {
 		return statSync(path).size;
@@ -438,14 +448,15 @@ export function createTeamsServer(options = {}) {
 		const live = syncRooms.get(name);
 		if (live) return { members: roomMembers(live.doc), started: live.doc.store.clients.size > 0 };
 		const file = snapshotPath(name);
-		if (!existsSync(file)) return { members: new Set(), started: false };
-		const size = quietSize(file);
+		const snapshot = readIfPresent(file);
+		if (!snapshot) return { members: new Set(), started: false };
+		const size = snapshot.length;
 		const listed = readMemberList(name);
 		if (listed?.size === size)
 			return { members: new Set(listed.members.filter(isUserId)), started: true };
 		const doc = new Y.Doc();
 		try {
-			Y.applyUpdate(doc, readFileSync(file));
+			Y.applyUpdate(doc, snapshot);
 			const members = roomMembers(doc);
 			writeMemberList(name, members, size);
 			return { members, started: true, read: true };
@@ -476,9 +487,10 @@ export function createTeamsServer(options = {}) {
 		const doc = new Y.Doc();
 		const file = snapshotPath(name);
 		let bytes = 0;
-		if (existsSync(file)) {
+		const stored = readIfPresent(file);
+		if (stored) {
 			try {
-				const snapshot = readFileSync(file);
+				const snapshot = stored;
 				Y.applyUpdate(doc, snapshot);
 				bytes = snapshot.length;
 				// Re-encode as one compact update when that is smaller (see compactRooms).
@@ -849,6 +861,7 @@ export function createTeamsServer(options = {}) {
 			return plain(res, 404);
 		}
 		if (!stat.isFile()) return plain(res, 404);
+		// oxlint-disable-next-line security/no-fs-check-then-use -- the stat only rejects directories; the stream's own error handler below answers a file that vanished or changed
 		const stream = createReadStream(file);
 		stream.on('error', () => (res.headersSent ? res.destroy() : plain(res, 500)));
 		stream.on('open', () => {
@@ -1442,10 +1455,11 @@ export function createTeamsServer(options = {}) {
 			if (live) return live.doc.store.clients.size === 0;
 			if (!ROOM.test(room)) return true;
 			const file = snapshotPath(room);
-			if (!existsSync(file)) return true;
+			const snapshot = readIfPresent(file);
+			if (!snapshot) return true;
 			const doc = new Y.Doc();
 			try {
-				Y.applyUpdate(doc, readFileSync(file));
+				Y.applyUpdate(doc, snapshot);
 				return doc.store.clients.size === 0;
 			} catch {
 				return true;

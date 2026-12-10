@@ -37,7 +37,7 @@ export function scrubShareLinks(message) {
 		}
 		removed.push(...links);
 		const rest = line.replace(SHARE_LINK_RE, '').replace(TRAILER_RE, '').trim();
-		if (/^[-*:(<\[\]>)\s]*$/u.test(rest)) continue;
+		if (/^[-*:(<[\]>)\s]*$/u.test(rest)) continue;
 		kept.push(
 			line
 				.replace(SHARE_LINK_RE, '')

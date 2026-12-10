@@ -163,7 +163,7 @@ describe('accessible shared document text search UI', () => {
 	});
 	it('keeps HTML-like text and hostile IDs inert in search results and selection', () => {
 		const model = structuredClone(demoDocument);
-		model.pages[0]!.shapes[0]!.id = '\"]<img src=x onerror=bad>';
+		model.pages[0]!.shapes[0]!.id = '"]<img src=x onerror=bad>';
 		model.pages[0]!.shapes[0]!.text.plainText = '<script>alert(1)</script>';
 		const { viewer, root, query, next, status } = mounted();
 		viewer.update({ document: model });
