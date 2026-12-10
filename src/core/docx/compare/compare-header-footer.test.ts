@@ -152,36 +152,49 @@ it('splits a changed shared plain story by the original part, preserving the oth
 	}
 });
 
-it('keeps an ambiguous shared story intact when either input has a relationship sidecar', async () => {
+it('splits a shared story whose parts have relationship sidecars', async () => {
 	const split = await packageWithStories(
 		[['header', 'default', 1, 'Old header']],
 		[['header', 'default', 2, 'Other header']],
 	);
-	const shared = await packageWithStories(
-		[['header', 'default', 3, 'New header']],
-		[['header', 'default', 3, 'New header']],
+	const shared = await JSZip.loadAsync(
+		await packageWithStories(
+			[['header', 'default', 3, 'New header']],
+			[['header', 'default', 3, 'New header']],
+		),
 	);
-	for (const originalSidecar of [false, true]) {
-		const packageWithSidecar = await JSZip.loadAsync(originalSidecar ? split : shared);
-		const sidecarName = 'word/_rels/header' + (originalSidecar ? '2' : '3') + '.xml.rels';
-		const sidecar = '<Relationships xmlns="' + P + '"/>';
-		packageWithSidecar.file(sidecarName, sidecar);
-		const marked = await packageWithSidecar.generateAsync({ type: 'uint8array' });
-		const result = await compareDocuments(
-			originalSidecar ? marked : split,
-			originalSidecar ? shared : marked,
-			COMPARE_OPTIONS,
-		);
-		expect(result.notCompared).toContain('headersAndFooters');
-		expect(result.warnings).toEqual([expect.stringContaining('differently shared')]);
-		expect(listRevisions(result.model)).toEqual([]);
-		const [first, second] = result.model.sections!;
-		expect(first!.headers!.default!.partName).toBe('word/header3.xml');
-		expect(second!.headers!.default!.partName).toBe('word/header3.xml');
-		if (!originalSidecar)
-			expect(await (await JSZip.loadAsync(result.bytes)).file(sidecarName)!.async('string')).toBe(
-				sidecar,
-			);
+	// The shared revised header has relationships of its own, which each copy keeps.
+	shared.file(
+		'word/_rels/header3.xml.rels',
+		'<Relationships xmlns="' +
+			P +
+			'"><Relationship Id="link" Type="' +
+			R +
+			'/hyperlink" Target="https://example.com/" TargetMode="External"/></Relationships>',
+	);
+	const original = await JSZip.loadAsync(split);
+	original.file('word/_rels/header2.xml.rels', '<Relationships xmlns="' + P + '"/>');
+	const result = await compareDocuments(
+		await original.generateAsync({ type: 'uint8array' }),
+		await shared.generateAsync({ type: 'uint8array' }),
+		COMPARE_OPTIONS,
+	);
+	expect(result.notCompared).not.toContain('headersAndFooters');
+	const parts = result.model.sections!.map((section) => section.headers!.default!.partName!);
+	expect(new Set(parts).size).toBe(2);
+	const zip = await JSZip.loadAsync(result.bytes);
+	for (const part of parts)
+		expect(
+			await zip.file(part.replace('word/', 'word/_rels/') + '.rels')!.async('string'),
+		).toContain('https://example.com/');
+	for (const [resolve, expected] of [
+		[acceptAllRevisions, [['New header'], ['New header']]],
+		[rejectAllRevisions, [['Old header'], ['Other header']]],
+	] as const) {
+		const loaded = await loadDocx(result.bytes);
+		const reopened = await loadDocx(await loaded.save(resolve(loaded.model)));
+		const sections = reopened.model.sections!;
+		expect(sections.map((section) => texts(section.headers!.default!.blocks))).toEqual(expected);
 	}
 });
 

@@ -196,6 +196,10 @@ export function resolveParagraphMark(
 			}
 			const merged = mergeIntoNext(list, paragraph.id);
 			list.splice(0, list.length, ...merged);
+			// A section break goes with its mark: the text before it joins the following section.
+			const ended = list === next.blocks ? (next.sections?.slice(0, -1) ?? []) : [];
+			const section = ended.findIndex((entry) => entry.endsAtBlockId === paragraph.id);
+			if (section >= 0) next.sections!.splice(section, 1);
 			return next;
 		}
 	}

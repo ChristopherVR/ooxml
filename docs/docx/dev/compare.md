@@ -123,9 +123,19 @@ the text edit tracks separately when the link label and a plain run on the other
 At word granularity, one replacement on each side also tracks separately when both runs retain
 their surrounding text and spacing. Other neighbouring edits keep the override as revised.
 This does not copy other relationships or change the link in earlier sections.
-If several explicit slots share a plain revised part but used different parts before, the comparison
-makes one independently revisable copy per original story. Slots that shared the same story in both
-inputs stay shared. Conflicting parts that have their own relationships are kept as revised.
+If several explicit slots share a revised part but used different plain parts before, the comparison
+makes one independently revisable copy per original story; each copy starts from the shared part,
+its relationships included. Slots that shared the same story in both inputs stay shared.
+
+Sections pair by their section-break marks, as in Word 16, so the documents may have different
+numbers of sections; the final sections pair with each other. A break only the revised document has
+ends a paragraph shown inserted, and its section keeps its headers and footers untracked: rejecting
+the paragraph removes the break, and the text before it joins the following section, as in Word. A
+break only the original has ends a paragraph shown deleted that carries the original's section
+properties and its headers and footers, copied into new parts. A paragraph that gained or lost a
+break while its text matched is shown deleted and inserted whole, since paragraph properties cannot
+track a section. Original headers and footers with their own relationships cannot be copied that
+way and are reported.
 
 Footnotes and endnotes pair at a unique position in unchanged paragraph text, even when Word
 renumbers the references. A plain note can also stay paired when the same-position paragraph
@@ -156,14 +166,14 @@ under one move name; accepting gives the new position, rejecting the old one.
 
 | Part                  | What the result shows                                                                                                                                                                                                                |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `headersAndFooters`   | Unmatched slots, conflicting shared parts with relationships or non-plain content, and differing section counts stay as revised.                                                                                                     |
+| `headersAndFooters`   | A slot whose page mode or link to the previous section cannot be tracked, a shared part whose original stories are not plain, or a section only the original has whose headers have relationships.                                   |
 | `notes`               | Only when `compareFootnotes` is off, or a deleted reference sits in a story whose note could not be located.                                                                                                                         |
 | `comments`            | An original comment whose body refers to the comments part's relationships (a link or picture) keeps only its text, or a comment anchored on a deleted picture is dropped.                                                           |
 | `textBoxes`           | Only when `compareTextBoxes` is off, or a box could be neither compared in place nor shown deleted and inserted whole (a box deleted from a header, footer or note, or one whose drawing names a chart, diagram or embedded object). |
 | `moves`               | Only when `compareMoves` is off: moved text then shows as a deletion and an insertion.                                                                                                                                               |
 | `paragraphFormatting` | Formatting disabled, or original properties refer to a style, list or relationship that cannot safely be restored.                                                                                                                   |
 | `tableFormatting`     | Formatting disabled, or the formatting inside a nested table changed (nested tables are read-only in the model).                                                                                                                     |
-| `sections`            | Formatting disabled, the section counts differ, or the even and odd headers setting differs (see below).                                                                                                                             |
+| `sections`            | Formatting disabled, a section break that ends on a table, or the even and odd headers setting differs (see below).                                                                                                                  |
 
 **Not representable:** different odd and even pages (`w:evenAndOddHeaders`) is a document setting
 in `settings.xml`, and OOXML has no tracked-change markup for settings. Word 16 keeps the

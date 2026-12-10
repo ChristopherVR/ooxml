@@ -27,6 +27,8 @@ export interface CompareContext {
 	blockId(): string;
 	/** The original paragraph behind each result paragraph whose mark the result shows deleted. */
 	deletedParagraphs: Map<string, Paragraph>;
+	/** Paragraphs of the original whose mark matched one of the revised: original id to revised id. */
+	pairedMarks: Map<string, string>;
 	paragraphFormat(before: Paragraph, after: Paragraph): Revision | undefined;
 	omitted: Set<UncomparedDocumentPart>;
 	/** Number of unchanged drawing anchors whose inner stories were compared. */
@@ -137,6 +139,7 @@ export function createContext(options: ContextOptions): CompareContext {
 		},
 		blockId: () => `compare-block-${++blocks}`,
 		deletedParagraphs: new Map(),
+		pairedMarks: new Map(),
 		importComments,
 		importRun(source) {
 			let image = source.image;

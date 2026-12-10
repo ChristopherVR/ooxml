@@ -134,6 +134,8 @@ export class StoryBuilder {
 	/** Adds one aligned step; tables come in through {@link addBlock}. */
 	add(op: StreamOp): void {
 		if (op.kind === 'equal') {
+			if (op.b.kind === 'mark' && op.a.kind === 'mark')
+				this.context.pairedMarks.set(op.a.paragraph.id, op.b.paragraph.id);
 			if (op.b.kind === 'mark')
 				return this.close(
 					op.b.paragraph,

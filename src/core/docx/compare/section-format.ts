@@ -13,7 +13,9 @@ export function compareSections(
 	if (!context.compareFormatting) return revised;
 	if ((original?.length ?? 0) !== (revised?.length ?? 0)) {
 		context.omitted.add('sections');
-		context.warn('Section properties were kept as revised because the section counts differ.');
+		context.warn(
+			'Section properties were kept as revised because the section breaks could not be paired.',
+		);
 		return revised;
 	}
 	const available = new Set(blocks.map((block) => block.id));

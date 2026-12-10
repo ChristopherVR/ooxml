@@ -1,5 +1,6 @@
 import type { Block, HeaderFooterContent, HeaderFooterSlots, SectionProperties } from '../model';
 import type { CompareContext } from './context';
+import type { SectionAlignment } from './section-align';
 import {
 	canCompareLinkNeighbours,
 	comparePlainLinkNeighbour,
@@ -84,6 +85,7 @@ export function compareHeadersAndFooters(
 	unmatchedOriginalStories: ReadonlySet<string>,
 	unmatchedRevisedStories: ReadonlySet<string>,
 	links: { original: SimpleHeaderFooterLinks; revised: SimpleHeaderFooterLinks },
+	alignment?: SectionAlignment,
 ): { sections: SectionProperties[] | undefined; complete: boolean } {
 	const before = original ?? [];
 	const after = revised ?? [];
@@ -128,23 +130,14 @@ export function compareHeadersAndFooters(
 		else byKind.footers = slots;
 		restored.set(index, byKind);
 	};
-	const canSplit = (groups: StoryPair[], part: string, kind: StoryKind): boolean => {
-		const revisedNames = partNames();
-		const originalNames = originalPartNames();
-		return (
-			!!revisedNames &&
-			!!originalNames &&
-			!hasRelationshipSidecar(part, revisedNames) &&
-			plainStory(groups[0]!.revised) &&
-			groups.every(
-				({ original, uses }) =>
-					!!original?.partName &&
-					!hasRelationshipSidecar(original.partName, originalNames) &&
-					plainStory(original) &&
-					uses.every((use) => use.kind === kind),
-			)
+	// Each copy of the shared part starts from it (its XML and relationships), so the revised
+	// story may hold links and pictures; the original stories, shown deleted, must be plain.
+	const canSplit = (groups: StoryPair[], kind: StoryKind): boolean =>
+		!!partNames() &&
+		groups.every(
+			({ original, uses }) =>
+				!!original?.partName && plainStory(original) && uses.every((use) => use.kind === kind),
 		);
-	};
 
 	const linkPair = (a: HeaderFooterContent, b: HeaderFooterContent) => {
 		const before = a.partName ? links.original.get(a.partName) : undefined;
@@ -180,12 +173,22 @@ export function compareHeadersAndFooters(
 		];
 	};
 	let complete = true;
+	// A section only the original has keeps the original's stories, in new parts.
+	const carry = (use: StoryUse, story: HeaderFooterContent) => {
+		const names = originalPartNames();
+		const partName =
+			names && story.partName && !hasRelationshipSidecar(story.partName, names)
+				? nextStoryName(use.kind)
+				: undefined;
+		if (partName) restoreStory(use, { ...story, partName });
+		else complete = false;
+	};
 	if (before.length !== after.length) {
 		const hasStories = [...before, ...after].some((section) =>
 			KINDS.some((kind) => SLOTS.some((slot) => section[kind]?.[slot])),
 		);
 		if (hasStories)
-			context.warn('Headers and footers were kept because the section counts differ.');
+			context.warn('Headers and footers were kept because the section breaks could not be paired.');
 		return { sections: revised, complete: !hasStories };
 	}
 	for (const [index, section] of after.entries())
@@ -195,9 +198,18 @@ export function compareHeadersAndFooters(
 				const b = section[kind]?.[slot];
 				const inheritedA = inheritedBefore[kind][slot];
 				const inheritedB = inheritedAfter[kind][slot];
-				rememberStory(inheritedBefore[kind], slot, a);
-				rememberStory(inheritedAfter[kind], slot, b);
+				// A section only one document has is not part of the other's inheritance.
+				const added = alignment?.added.has(index);
+				const carried = alignment?.carried.has(index);
+				if (!added) rememberStory(inheritedBefore[kind], slot, a);
+				if (!carried) rememberStory(inheritedAfter[kind], slot, b);
 				if (!a && !b) continue;
+				// A section only the revised document has keeps its stories, as Word does.
+				if (added) continue;
+				if (carried) {
+					if (a) carry({ index, kind, slot }, a);
+					continue;
+				}
 				const enabled =
 					slot === 'default' ||
 					(slot === 'first' && before[index]?.titlePage && section.titlePage) ||
@@ -260,7 +272,7 @@ export function compareHeadersAndFooters(
 			continue;
 		}
 		const kind = first.uses[0]!.kind;
-		if (groups.length > 1 && !canSplit(groups, partName, kind)) {
+		if (groups.length > 1 && !canSplit(groups, kind)) {
 			complete = false;
 			continue;
 		}
@@ -306,6 +318,7 @@ export function compareHeadersAndFooters(
 			}
 			const story = {
 				partName: fresh,
+				sourcePartName: partName,
 				blocks: compareStory(pair.original.blocks, pair.revised.blocks, context),
 			};
 			for (const use of pair.uses) restoreStory(use, story);

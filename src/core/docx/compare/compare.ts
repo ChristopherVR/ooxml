@@ -13,6 +13,7 @@ import {
 } from '../revision-commands';
 import { readCommentContent, type CommentContent } from './comment-content';
 import { readDrawingSources } from './drawing-source';
+import { alignSections } from './section-align';
 import { finishComments, planImportedComments } from './comments';
 import { createContext, revisionDate } from './context';
 import { compareHeadersAndFooters } from './header-footer';
@@ -212,10 +213,18 @@ export async function compareDocuments(
 		const blocks = compareMoves
 			? markTextMoves(markParagraphMoves(before.blocks, after.blocks, body, context), context)
 			: body;
+		const aligned = alignSections(before.sections, after.sections, blocks, context);
+		const forced = aligned.force.filter((id) => !whole.has(id));
+		if (forced.length && whole.size + forced.length <= MAX_WHOLE_PARAGRAPHS) {
+			for (const id of forced) whole.add(id);
+			continue;
+		}
+		const sectionsBefore = aligned.alignment?.before ?? before.sections;
+		const sectionsAfter = aligned.alignment?.after ?? after.sections;
 		const { sections: stories, complete } = compareHeaders
 			? compareHeadersAndFooters(
-					before.sections,
-					after.sections,
+					sectionsBefore,
+					sectionsAfter,
 					context,
 					revisedPartNames,
 					originalPartNames,
@@ -223,9 +232,10 @@ export async function compareDocuments(
 					unmatchedOriginalStories,
 					unmatchedRevisedStories,
 					{ original: originalLinks, revised: revisedLinks },
+					aligned.alignment,
 				)
-			: { sections: after.sections, complete: false };
-		const sections = compareSections(before.sections, stories, blocks, context);
+			: { sections: sectionsAfter, complete: false };
+		const sections = compareSections(sectionsBefore, stories, blocks, context);
 		if (before.evenAndOddHeaders !== after.evenAndOddHeaders) context.omitted.add('sections');
 		const comparedNotes = compareNotes(
 			notes,
