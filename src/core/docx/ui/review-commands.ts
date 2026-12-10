@@ -4,6 +4,7 @@ import type { RevisionFilter } from '../revision-commands';
 import type { EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
 import { dispatchIsolatedCommand } from './command-history';
+import { inlineNodeRun } from './run-adapter';
 import {
 	inlineTextRevision,
 	clearInlineTextRevisions,
@@ -372,11 +373,14 @@ export const rangeMatches = (range: RevisionRange, filter: RevisionFilter): bool
 function rejectRestoredInsertions(before: Node, tr: Transaction, filter: RevisionFilter): void {
 	const hidden = new Set<string>();
 	before.descendants((node) => {
+		if (!node.isInline) return;
+		// Text keeps the insertion in its run properties, an atom (picture, equation, field) in
+		// its own format, which `clearInlineTextRevisions` turns back into its revision.
 		const props = node.isText
 			? (node.marks.find((mark) => mark.type.name === 'runProperties')?.attrs.props as {
 					insertion?: Revision;
 				} | null)
-			: undefined;
+			: inlineNodeRun(node);
 		if (props?.insertion) hidden.add(String(props.insertion.id));
 	});
 	if (!hidden.size) return;
