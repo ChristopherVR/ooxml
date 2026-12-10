@@ -2,6 +2,8 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { editVsdx } from './edit';
 import { parseVsdx } from './parser';
+import { snapshotEdits } from './ui/edit-commands';
+import type { VisioLayerPropertiesEdit } from './edit-layer-properties';
 import { cell, fixture, shape } from './test-fixtures';
 
 const PAGES = 'visio/pages/pages.xml';
@@ -23,6 +25,26 @@ const set = (bytes: Uint8Array, layerId: string, flags: object) =>
 	editVsdx(bytes, [{ type: 'set-layer-properties', pageId: '0', layerId, ...flags }]);
 
 describe('Layer Properties', () => {
+	it('keeps explicit Snap and Glue flags when a mixed edit is queued', async () => {
+		const bytes = await source();
+		const edit: VisioLayerPropertiesEdit = {
+			type: 'set-layer-properties',
+			pageId: '0',
+			layerId: '1',
+			visible: false,
+			snap: false,
+			glue: true,
+		};
+		const queued = snapshotEdits([edit]);
+		edit.snap = true;
+		edit.glue = false;
+		const saved = await editVsdx(bytes, queued);
+		expect(saved.changedParts).toEqual([PAGES]);
+		const xml = await pagesXml(saved.bytes);
+		expect(xml).toContain('<Cell N="Snap" V="0"/>');
+		expect(xml).toContain('<Cell N="Glue" V="1"/>');
+		expect((await editVsdx(saved.bytes, queued)).changedParts).toEqual([]);
+	});
 	it('saves Visible, Print and Lock on one layer row and nothing else', async () => {
 		const bytes = await source();
 		const saved = await set(bytes, '1', { visible: false, print: false, lock: true });

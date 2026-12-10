@@ -8,8 +8,8 @@ import { serializeEditedXml } from './edit-text';
 import type { EditVsdxResult } from './edit';
 
 /**
- * Home > Editing > Layers > Layer Properties: set a page layer's Visible, Print or Lock flag. These
- * are the Visible, Print and Lock cells of the layer's row in the page's Layer section. Omitted
+ * Home > Editing > Layers > Layer Properties: set a page layer's Visible, Print, Lock, Snap or Glue flag. These
+ * are the corresponding cells of the layer's row in the page's Layer section. Omitted
  * flags are left as they are.
  */
 export interface VisioLayerPropertiesEdit {
@@ -20,12 +20,16 @@ export interface VisioLayerPropertiesEdit {
 	visible?: boolean;
 	print?: boolean;
 	lock?: boolean;
+	snap?: boolean;
+	glue?: boolean;
 }
 
 const FLAGS = [
 	['visible', 'Visible'],
 	['print', 'Print'],
 	['lock', 'Lock'],
+	['snap', 'Snap'],
+	['glue', 'Glue'],
 ] as const;
 
 /** Copy and validate the command; page admission stays with the transaction. */
